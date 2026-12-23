@@ -37,15 +37,18 @@ describe('the outline says a bar by hand', () => {
   })
 })
 
+/** The other bars are pulled about a bar by hand, so a place by hand that comes or goes lays the Sankey anew. */
+const LAID_ANEW = 'laid out the Sankey sk1 anew: its bars and bands stand where the amounts put them'
+
 describe('the list of changes says a bar by hand', () => {
-  it('says the bar that was set by hand and no line of a layout that did not change', () => {
+  it('says the bar that was set by hand, and that the Sankey lies anew about it', () => {
     const before = made()
-    expect(describeChanges(before, byHand(before, { Rent: { x: 40, z: 30 } }))).toEqual(['set n4 "Rent" of the Sankey sk1 by hand: 40 along, 30 across'])
+    expect(describeChanges(before, byHand(before, { Rent: { x: 40, z: 30 } }))).toEqual(['set n4 "Rent" of the Sankey sk1 by hand: 40 along, 30 across', LAID_ANEW])
   })
 
   it('says the bar that was put back', () => {
     const before = byHand(made(), { Rent: { x: 40, z: 30 } })
-    expect(describeChanges(before, byHand(before, null))).toEqual(['put n4 "Rent" of the Sankey sk1 back where the Sankey lays it'])
+    expect(describeChanges(before, byHand(before, null))).toEqual(['put n4 "Rent" of the Sankey sk1 back where the Sankey lays it', LAID_ANEW])
   })
 
   it('counts more bars than three', () => {

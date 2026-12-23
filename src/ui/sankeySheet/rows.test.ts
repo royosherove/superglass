@@ -123,9 +123,10 @@ describe('the rows of a whole Sankey', () => {
       'to Food 10 10%',
       'to Travel 15 15%',
       'to Savings 25 25%',
-      'to Rent 30 30%',
       'to Fun 15 15%',
       'to Spending 5 5%',
+      // Rent stands low, beside the two bars that it feeds: its band leaves Budget last.
+      'to Rent 30 30%',
       'Rent: 30',
       'to Landlord 20 67%',
       'to Agency 10 33%',

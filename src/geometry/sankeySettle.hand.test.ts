@@ -8,6 +8,7 @@ import { sankeyLaid } from './sankeyLaid'
 import * as layoutFile from './sankeyLayout'
 import { withBarsInHand, withSankeysSettled } from './sankeySettle'
 import { moved, opened, wide } from './testing/sankeys'
+import { TANK_ROWS } from './testing/sankeysAsked'
 
 /**
  * A bar of a Sankey that a hand moved: a drag that is held asks at every step what the record says of it
@@ -50,7 +51,9 @@ describe('a bar that a hand moved', () => {
     const after = letGo(moved(was, ['Rent'], { x: -100, z: 60 }))
     expect(said(after)).toEqual({ Rent: { x: -100, z: 60 } })
     expect(at(after, 'Rent')).toEqual(plus(at(was, 'Rent'), { x: -100, z: 60 }))
-    for (const id of Object.keys(was.nodes).filter((bar) => bar !== 'Rent')) expect(after.nodes[id]).toBe(was.nodes[id])
+    // Every other bar stands where its Sankey lays it about Rent.
+    const { sankey, layout } = sankeyLaid(after, 'sk1')!
+    for (const id of Object.keys(was.nodes).filter((bar) => bar !== 'Rent')) expect(at(after, id)).toEqual({ x: sankey.at.x + layout.bars.get(id)!.x, z: sankey.at.z + layout.bars.get(id)!.z })
     const end = (doc: ArchDocument): Vec2 => sankeyLaid(doc, 'sk1')!.layout.bands.get('e-Budget-Rent')!.to
     expect(end(after)).toEqual(plus(end(was), { x: -100, z: 60 }))
     expect(end(after).x).toBe(at(after, 'Rent').x - after.nodes.Rent.size.width / 2)
@@ -74,7 +77,7 @@ describe('a bar that a hand moved', () => {
     expect(said(later)).toEqual({ Rent: { x: -120, z: 60 } })
     const after = letGo(later)
     expect(said(after)).toEqual(said(later))
-    expect(letGo(after)).toBe(after)
+    expect(letGo(after, after)).toBe(after)
   })
 
   it.each([
@@ -207,7 +210,8 @@ describe('a bar that cannot be kept where a hand put it', () => {
 
   it('goes back where it would end the place by hand of another bar', () => {
     const start = letGo(moved(was, ['Budget'], { x: 200, z: 0 }))
-    expect(said(start)).toEqual({ Budget: { x: 200 } })
+    // Budget stood 6 from its place in the even stack, where the pull laid it: it stays there, and the record says so.
+    expect(said(start)).toEqual({ Budget: { x: 200, z: -6 } })
     back(moved(start, ['Rent'], { x: -60, z: 0 }), start)
   })
 
@@ -358,5 +362,18 @@ describe('what a hand costs', () => {
     expect(layouts).toHaveBeenCalledTimes(1 + 6)
     letGo(held, start)
     expect(layouts).toHaveBeenCalledTimes(1 + 6 + 1)
+  })
+
+  it('lays a Sankey once more at a step where a bar by hand would be laid again out of reach of where it was put, and at no other step', () => {
+    const tank = opened(withSankeyOf(createDocument('Tank'), TANK_ROWS))
+    const start = letGo(moved(tank, ['Spring'], { x: 30, z: 120 }), tank)
+    // Six beside its place in the even stack, which lies far from where the Sankey would lay the bar.
+    const near = moved(start, ['Spring'], { x: -30, z: 6 - said(start)!.Spring.z! })
+    layouts.mockClear()
+    const held = withBarsInHand(start, near)
+    expect(said(held)).toEqual({ Spring: { z: 6 } })
+    expect(layouts).toHaveBeenCalledTimes(1 + 2)
+    expect(said(withBarsInHand(start, moved(held, ['Spring'], { x: 0, z: 60 })))).toEqual({ Spring: { z: 66 } })
+    expect(layouts).toHaveBeenCalledTimes(1 + 2 + 1)
   })
 })

@@ -142,7 +142,7 @@ describe('the first and the second pass of the opening of seeded Sankeys with ba
       const file = seed % 2 === 0 ? seededByHand(70_000 + seed, 16) : slotsSaid(9000 + seed)
       withLooks(1 + ((seed * 37) % 900), () => twice(`fewer looks ${seed}`, file))
     }
-    expect({ mark: texts.mark(), saying, turned }).toEqual({ mark: 'bfb2853ad7fcdb64', saying: 35, turned: [] })
+    expect({ mark: texts.mark(), saying, turned }).toEqual({ mark: '66c8fc41946c4e93', saying: 35, turned: [] })
   }, 240_000)
 })
 
@@ -155,7 +155,7 @@ describe('whether the laying of a Sankey ended read as laid', () => {
       if (Object.keys(drawing.sankeys?.sk1?.hand ?? {}).length > 0) byHand++
       if (!askings(serializeDocument(drawing), 2).every((yes) => yes === true)) no.push(seed)
     }
-    expect({ byHand, no }).toEqual({ byHand: 234, no: [] })
+    expect({ byHand, no }).toEqual({ byHand: 237, no: [] })
   })
 
   it('yes for a Sankey that says no place by hand', () => {

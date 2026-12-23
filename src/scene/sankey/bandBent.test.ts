@@ -25,7 +25,7 @@ vi.mock('../../geometry/sankeyBand', async (original) => {
 })
 
 /** The mesh of the budget with no bend, as it was drawn before a bend was: its points and colours flat, and the points of each of its gaps on a staircase. */
-const FIGURES = [42830424, 21692116, -47481161, -94043033]
+const FIGURES = [7761172, 21692116, -28197238, 42201825]
 
 /** The band from the budget to the rent: 30 of the 100. */
 const RENT = 'e-Budget-Rent'

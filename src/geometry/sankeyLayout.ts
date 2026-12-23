@@ -17,7 +17,11 @@ import type { Vec2 } from '../model/types'
  *    farthest of its feeders, and a bar that is fed and feeds nothing in the last column.
  * 3. One scale for the whole Sankey, so that the fullest column fits the room across.
  * 4. Places. The columns stand evenly along the frame; each is stacked in the order in which its bars stand,
- *    with a gap, and centred across the frame.
+ *    with a gap, and centred across the frame. Asked to pull, a few rounds then move each bar across the flow
+ *    toward where its bands run level, in its order and inside the frame, and the places of the smallest slant
+ *    seen stand. A chain, in which every column holds one bar, is not pulled: it keeps its form about the middle.
+ *    A bar that a hand holds stays where it stands, with its slot of the stack kept free, and the other bars are
+ *    pulled toward where their bands run level with it.
  * 5. Slots. On each side of a bar its bands are stacked from the bar's top, edge to edge.
  *
  * The layout never changes the order of a column by itself, so the layout of its own answer is that answer.
@@ -42,6 +46,12 @@ export const SANKEY_LAYOUT_RULES = {
    * stand in it: such a column then stands out of the frame, and the scale stays above nought.
    */
   leastRoomShare: 0.1,
+  /** The rounds of the pull: in each the bars are pulled once by what feeds them and once by what they feed ... */
+  pullRounds: 6,
+  /** ... in the first round the whole way to where their bands run level ... */
+  pullShare: 1,
+  /** ... and in each later round this share of the way of the round before. */
+  pullShrinks: 0.8,
 } as const
 
 export interface SankeyBarIn {
@@ -74,6 +84,19 @@ export interface SankeyLayoutIn {
   along: number
   /** ... and its room across it. */
   across: number
+  /**
+   * Pull each bar across the flow toward where its bands run level, as far as its column lets it: fewer bands
+   * then cross the picture on a long slant. Left out, and in a chain of one bar a column: each column is one even
+   * stack in the middle of the frame.
+   */
+  pulled?: boolean
+  /**
+   * Asked to pull: the bars that a hand holds, each with how far from where the even stack lays it, along the
+   * flow and across it. It is asked once, with the Sankey as the even stack lays it. A bar that is held is
+   * answered at that place of the stack, which stays its own, and the other bars are pulled toward where their
+   * bands run level with it as it stands.
+   */
+  held?: (evenly: SankeyLayout) => ReadonlyMap<string, Vec2>
 }
 
 /** What the layout says beside the places. Every list is in the order made, but `taken`: the order taken. */
@@ -124,6 +147,8 @@ export interface SankeyLayout extends SankeyNotes {
   scale: number | null
   /** How many bands of an amount above nought are thinner than 1. */
   thin: number
+  /** Asked to pull: the middle of each bar across the flow in the even stack, where the pull began. */
+  evenly?: Map<string, number>
 }
 
 /** A band as the steps read it: its bars by their number in the order made. */
@@ -367,6 +392,158 @@ function scaleOf(stacks: number[][], amount: Float64Array, across: number): numb
   return scale
 }
 
+/** The middle of each band's slot on the bar it leaves and on the bar it reaches, by its number in the order made. */
+interface Slots {
+  leaves: Float64Array
+  arrives: Float64Array
+}
+
+/** What the pull reads of a Sankey that is stacked: its bars and bands by their numbers. */
+interface Stacked {
+  /** The bars of each column from the top. */
+  stacks: number[][]
+  length: Float64Array
+  across: number
+  bands: Band[]
+  leaving: Band[][]
+  arriving: Band[][]
+  /** The slots of the bands where the bars have these tops. */
+  slotsAt: (top: Float64Array) => Slots
+  /** How far a hand holds each bar from its place in the even stack; nothing for a bar that no hand holds. */
+  held: ReadonlyArray<Vec2 | undefined>
+  /** The line of each bar along the flow, and how near two bars stand along it to lie in one line. */
+  lineOf: (bar: number) => number
+  inLine: number
+}
+
+/** A band pulls the bars at its two ends: one that goes forward, of an amount above nought. */
+const pulls = (band: Band): boolean => !band.back && band.amount > 0
+
+/** The slant: over the bands that pull, the amount times the distance across the flow between the middles of the two slots. */
+function slantOf(bands: Band[], { leaves, arrives }: Slots): number {
+  let slant = 0
+  for (const band of bands) if (pulls(band)) slant += band.amount * Math.abs(leaves[band.made] - arrives[band.made])
+  return slant
+}
+
+/** The bars of a column that the pull moves together: all of them, or those that stand between two bars that a hand holds. */
+interface Stretch {
+  stack: number[]
+  gap: number
+  /** The room of the bars across the flow. */
+  from: number
+  to: number
+  /** Whether a held bar bounds the room: the even stack may then lay a bar outside it. */
+  bounded: boolean
+}
+
+/** The bars of a stretch that has room, pushed apart in their order: from the top down, then from the bottom up. */
+function pushApart({ stack, gap, from, to }: Stretch, length: Float64Array, top: Float64Array): void {
+  let least = from
+  for (const bar of stack) {
+    top[bar] = Math.max(top[bar], least)
+    least = top[bar] + length[bar] + gap
+  }
+  let most = to
+  for (let i = stack.length - 1; i >= 0; i--) {
+    const bar = stack[i]
+    top[bar] = Math.min(top[bar], most - length[bar])
+    most = top[bar] - gap
+  }
+}
+
+/**
+ * The stretches of the columns that the pull moves. A column that is fuller than its room is none. A bar that a
+ * hand holds is in none: it keeps its slot of the even stack and, where it stands in the line of its column, the
+ * room in which it stands, and the bars above and below it are stretches of their own. Where one of those has no
+ * room for its bars, or a bar of another column is held in the line of the column, the column is none either.
+ */
+function stretchesOf(even: Float64Array, { stacks, length, across, held, lineOf, inLine }: Stacked): Stretch[] {
+  const heldLines = held.flatMap((by, bar) => (by ? [{ own: lineOf(bar), stands: lineOf(bar) + by.x }] : []))
+  return stacks.flatMap((stack) => {
+    if (stack.length === 0) return []
+    const gap = gapOf(stack.length, across)
+    const line = lineOf(stack[0])
+    if (heldLines.some((other) => other.own !== line && Math.abs(other.stands - line) < inLine)) return []
+    const stretches: Stretch[] = []
+    let open: Stretch = { stack: [], gap, from: 0, to: across, bounded: false }
+    for (const bar of stack) {
+      const by = held[bar]
+      if (!by) {
+        open.stack.push(bar)
+        continue
+      }
+      const aside = Math.abs(by.x) < inLine ? by.z : 0
+      stretches.push({ ...open, to: even[bar] + Math.min(0, aside) - gap, bounded: true })
+      open = { stack: [], gap, from: even[bar] + length[bar] + Math.max(0, aside) + gap, to: across, bounded: true }
+    }
+    stretches.push(open)
+    const moved = stretches.filter((stretch) => stretch.stack.length > 0)
+    const hasRoom = (stretch: Stretch): boolean => stretch.stack.reduce((sum, bar) => sum + length[bar], gap * (stretch.stack.length - 1)) < stretch.to - stretch.from
+    return moved.every(hasRoom) ? moved : []
+  })
+}
+
+/**
+ * The tops of the bars after the pull, which begins at the even stack; a bar that a hand holds has its top
+ * where it stands, and the bars beside it begin clear of it. In each round the bars are pulled twice, stretch by
+ * stretch (`stretchesOf`): by the bands that feed them, from the first column on, then by the bands that they
+ * feed, from the last column back. A bar goes a share of the way to where its bands on that side run level on
+ * the average by their amounts, and the bars of its stretch are then pushed apart in their order. A bar that no
+ * band pulls moves only where a neighbour pushes it. The places of the smallest slant seen are answered, those
+ * at which the pull begins being the first seen.
+ */
+function pulledFrom(even: Float64Array, stacked: Stacked): Float64Array {
+  const { length, bands, leaving, arriving, slotsAt, held } = stacked
+  const free = stretchesOf(even, stacked)
+  const top = Float64Array.from(even, (at, bar) => at + (held[bar]?.z ?? 0))
+  for (const stretch of free) if (stretch.bounded) pushApart(stretch, length, top)
+  let slots = slotsAt(top)
+  let best = Float64Array.from(top)
+  let least = slantOf(bands, slots)
+
+  /**
+   * One pull of the stretches by the bands of one side of their bars: each band pulls by how far its slot on the far
+   * bar lies from its slot on this bar. The slots are those stacked before the pull, each carried along with its bar.
+   */
+  const pull = (stretches: Stretch[], side: Band[][], near: Float64Array, far: Float64Array, farOf: (band: Band) => number, share: number) => {
+    const stood = Float64Array.from(top)
+    for (const stretch of stretches) {
+      for (const bar of stretch.stack) {
+        let weight = 0
+        let away = 0
+        for (const band of side[bar]) {
+          if (!pulls(band)) continue
+          const other = farOf(band)
+          weight += band.amount
+          away += band.amount * (far[band.made] + top[other] - stood[other] - (near[band.made] + top[bar] - stood[bar]))
+        }
+        if (weight > 0) top[bar] += (share * away) / weight
+      }
+      pushApart(stretch, length, top)
+    }
+  }
+  const seen = () => {
+    slots = slotsAt(top)
+    const slant = slantOf(bands, slots)
+    if (slant < least) {
+      least = slant
+      best = Float64Array.from(top)
+    }
+  }
+
+  const fromTheLast = [...free].reverse()
+  let share: number = RULES.pullShare
+  for (let round = 0; round < RULES.pullRounds; round++) {
+    pull(free, arriving, slots.arrives, slots.leaves, (band) => band.from, share)
+    seen()
+    pull(fromTheLast, leaving, slots.leaves, slots.arrives, (band) => band.to, share)
+    seen()
+    share *= RULES.pullShrinks
+  }
+  return best
+}
+
 /**
  * Where the bars and the bands of a Sankey lie (the steps at the head of this file). A second layout of what
  * the first answered, each bar standing at its `z` and each return marked, answers the same places.
@@ -392,12 +569,12 @@ export function sankeyLayout(input: SankeyLayoutIn): SankeyLayout {
   const thickness = bars.map((bar) => lengthOr0(bar.thickness))
   const widest = largestOf(thickness)
   const pitch = stacks.length > 1 ? Math.max(0, along - widest) / (stacks.length - 1) : 0
-  const top = new Float64Array(bars.length)
+  const even = new Float64Array(bars.length)
   for (const stack of stacks) {
     const gap = gapOf(stack.length, across)
     let at = (across - stack.reduce((sum, bar) => sum + length[bar], gap * (stack.length - 1))) / 2
     for (const bar of stack) {
-      top[bar] = at
+      even[bar] = at
       at += length[bar] + gap
     }
   }
@@ -408,11 +585,11 @@ export function sankeyLayout(input: SankeyLayoutIn): SankeyLayout {
     leaving[band.from].push(band)
     arriving[band.to].push(band)
   }
-  /** The middle of each band's slot on one side of each bar: the returns at the top, then by where the far end stands, then as made (a sort keeps that order). */
-  const slotsOf = (side: Band[][], far: (band: Band) => number): Float64Array => {
+  /** The middle of each band's slot on one side of each bar: the returns at the top, then by where the far end stands, then as made. */
+  const slotsOf = (side: Band[][], far: (band: Band) => number, top: Float64Array): Float64Array => {
     const middle = new Float64Array(bands.length)
     side.forEach((stack, bar) => {
-      stack.sort((a, b) => Number(b.back) - Number(a.back) || top[far(a)] - top[far(b)])
+      stack.sort((a, b) => Number(b.back) - Number(a.back) || top[far(a)] - top[far(b)] || a.made - b.made)
       let at = top[bar]
       for (const band of stack) {
         const width = band.amount * (scale ?? 0)
@@ -422,24 +599,38 @@ export function sankeyLayout(input: SankeyLayoutIn): SankeyLayout {
     })
     return middle
   }
-  const leaves = slotsOf(leaving, (band) => band.to)
-  const arrives = slotsOf(arriving, (band) => band.from)
-
+  const slotsAt = (top: Float64Array): Slots => ({ leaves: slotsOf(leaving, (band) => band.to, top), arrives: slotsOf(arriving, (band) => band.from, top) })
   const xOf = (bar: number) => widest / 2 + read.column[bar] * pitch
-  let thin = 0
-  const bandPlaces = new Map<string, SankeyBandPlace>()
-  for (const band of bands) {
-    const width = band.amount * (scale ?? 0)
-    if (band.amount > 0 && width < 1) thin++
-    bandPlaces.set(band.id, {
-      width,
-      back: band.back,
-      from: { x: xOf(band.from) + thickness[band.from] / 2, z: leaves[band.made] },
-      to: { x: xOf(band.to) - thickness[band.to] / 2, z: arrives[band.made] },
-    })
+  /** What the layout answers where the bars have these tops. A bar that a hand holds `heldAcross` away is answered at its place of the stack, and the ends of its bands with it. */
+  const answered = (stands: Float64Array, heldAcross: (bar: number) => number): SankeyLayout => {
+    const { leaves, arrives } = slotsAt(stands)
+    let thin = 0
+    const bandPlaces = new Map<string, SankeyBandPlace>()
+    for (const band of bands) {
+      const width = band.amount * (scale ?? 0)
+      if (band.amount > 0 && width < 1) thin++
+      bandPlaces.set(band.id, {
+        width,
+        back: band.back,
+        from: { x: xOf(band.from) + thickness[band.from] / 2, z: leaves[band.made] - heldAcross(band.from) },
+        to: { x: xOf(band.to) - thickness[band.to] / 2, z: arrives[band.made] - heldAcross(band.to) },
+      })
+    }
+    const barPlaces = new Map<string, SankeyBarPlace>(
+      bars.map((bar, i) => [bar.id, { column: read.column[i], x: xOf(i), z: stands[i] - heldAcross(i) + length[i] / 2, length: length[i], in: into[i], out: out[i] }]),
+    )
+    return { bars: barPlaces, bands: bandPlaces, scale, thin, ...notesOf(drawing, read) }
   }
-  const barPlaces = new Map<string, SankeyBarPlace>(
-    bars.map((bar, i) => [bar.id, { column: read.column[i], x: xOf(i), z: top[i] + length[i] / 2, length: length[i], in: into[i], out: out[i] }]),
-  )
-  return { bars: barPlaces, bands: bandPlaces, scale, thin, ...notesOf(drawing, read) }
+  const notHeld = (): number => 0
+  if (input.pulled !== true) return answered(even, notHeld)
+
+  const evenly = new Map(bars.map((bar, i) => [bar.id, even[i] + length[i] / 2]))
+  const byHand = input.held?.({ ...answered(even, notHeld), evenly })
+  if (stacks.every((stack) => stack.length < 2)) return { ...answered(even, notHeld), evenly }
+  const held = bars.map(({ id }) => {
+    const by = byHand?.get(id)
+    return by && Number.isFinite(by.x) && Number.isFinite(by.z) ? by : undefined
+  })
+  const stands = pulledFrom(even, { stacks, length, across, bands, leaving, arriving, slotsAt, held, lineOf: xOf, inLine: widest })
+  return { ...answered(stands, (bar) => held[bar]?.z ?? 0), evenly }
 }

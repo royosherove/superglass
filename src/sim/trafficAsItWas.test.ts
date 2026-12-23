@@ -32,7 +32,7 @@ describe('the traffic of Basic after ten seconds', () => {
   it.each([
     ['layered-system', '18 sent, 10 arrived, 10 alive, 10 on connectors, 192c4e88'],
     ['event-pipeline', '21 sent, 39 arrived, 22 alive, 21 on connectors, b2644685'],
-    ['household-budget', '401 sent, 192 arrived, 209 alive, 209 on connectors, 92dce123'],
+    ['household-budget', '405 sent, 190 arrived, 215 alive, 215 on connectors, d4007e5f'],
   ])('%s', (sample, written) => {
     expect(afterTenSeconds(sample)).toBe(written)
   })

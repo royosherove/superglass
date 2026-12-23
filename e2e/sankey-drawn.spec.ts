@@ -215,11 +215,19 @@ test('a band thinner than a line is a hairline of ink and a band of nought a dot
     const canvas = await seenAt(page, beside)
     /** How far from the canvas the page is at the most within a pixel of a place: a line of about a pixel lies on one of them. */
     const inkAt = async (place: Place, wide: number) => Math.max(...(await seenRound(page, place, wide, 1)).map((colour) => apart(colour, canvas)))
+    /**
+     * The least ink of the three columns of pixels round a place, each as inked as its most inked pixel. Tilted, a
+     * dot and the gap after it are about a pixel each: the gap lies in one of the columns, and a line without gaps in none.
+     */
+    const gapAt = async (place: Place) => {
+      const inks = (await seenRound(page, place, 1, 1)).map((colour) => apart(colour, canvas))
+      return Math.min(...[0, 1, 2].map((column) => Math.max(inks[column], inks[column + 3], inks[column + 6])))
+    }
     // The hairline is seen where it lies; a dot is seen, and the gap after it is the canvas.
     expect(await inkAt(hairline, 1), `the hairline, ${mode}`).toBeGreaterThan(24)
     const dotSeen = await inkAt(dot, 1)
     expect(dotSeen, `a dot, ${mode}`).toBeGreaterThan(24)
-    expect(await inkAt(gap, 0), `the gap after a dot, ${mode}`).toBeLessThan(dotSeen / 2)
+    expect(await gapAt(gap), `the gap after a dot, ${mode}`).toBeLessThan(dotSeen / 2)
   }
 
   // Both views drew the lines and nothing more was written or handed to the card.

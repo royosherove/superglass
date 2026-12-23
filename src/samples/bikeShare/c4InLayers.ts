@@ -183,11 +183,11 @@ export function c4InLayers(theme?: string): ArchDocument {
   addOutside(d)
   addMachines(d)
 
-  // The whole, looked down on steeply and nearly from the front. Every sheet covers the same rectangle, so the
-  // south edge of an upper sheet is seen over the cloud region, which is the last row before that edge. From 70
-  // degrees both upper edges are seen south of the names that hang under that row. Any steeper, and the name
-  // tab of the top sheet hides the two under it.
-  d.view('overview', 'Overview', orbitPose([20, 0, 0], 6, 70, 4300))
+  // The whole, looked down on from 60 degrees and a little from the west: as near as every shape, the three
+  // sheets and their name tabs stay in sight above the bars along the bottom of a window of 1280 by 720, so
+  // that the names of the shapes are as large as the whole allows. From much lower the name tabs of the two
+  // upper sheets lie on each other, and from nearer the bars cover the bottom sheet.
+  d.view('overview', 'Overview', orbitPose([20, 0, 160], -15, 60, 3900))
   // From the south-west and lower: the two people, the line from each down to its app, and each app's copy in its device beside it.
   d.view('who', 'Who uses it', orbitPose([-760, 0, -160], -20, 55, 2700))
   // As steep as the whole, for the same reason: Rentals, its dotted line, its copy in the cluster, and the database and its server.

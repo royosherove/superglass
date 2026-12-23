@@ -16,6 +16,7 @@ import { chain, counted, settledInto } from './testing/sankeys'
 
 /** The band from Salary into the budget: 80 of the 100 that come in. */
 const SALARY = 'e-Salary-Budget'
+const OTHER = 'e-Other-Budget'
 
 const SHARES = [0, 0.1, 0.25, 0.5, 0.8, 1]
 
@@ -57,8 +58,9 @@ describe('the route of a band of a Sankey', () => {
 
   it('is drawn through one point of the middle line for every piece of the band, with no straight piece at an end', () => {
     const doc = settledBudget()
-    const { middle } = bandIn(doc, SALARY)
-    const { samples } = getRoutes(doc).get(SALARY)!
+    // The band of Salary runs level: the one of Other arrives 12 farther up than it leaves.
+    const { middle } = bandIn(doc, OTHER)
+    const { samples } = getRoutes(doc).get(OTHER)!
     const pieces = bandPieces(middle.length)
     expect(samples).toEqual(Array.from({ length: pieces + 1 }, (_, piece) => middle.pointAt(piece / pieces)))
     expect(middle.from.z).not.toBe(middle.to.z)

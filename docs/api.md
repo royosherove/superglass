@@ -1640,7 +1640,7 @@ id. Four more fields are taken only beside `sankey`:
 | --- | --- |
 | `replace` | `true`, with `links`: the Sankey is left with these links alone. A band between two bars that no link names is removed. A bar that is left without a band is removed too, with every connector at it. |
 | `columns` | `{ "Rent": 3 }`: the column of a bar, by its id or label, 0 to 63. `null` for a bar gives it back the column of its flows, and `"columns": null` does that for every bar. |
-| `hand` | `{ "Rent": { "x": 90, "z": 70, "height": 60 } }`: where a bar stands by hand, by its id or label. `x` is how far it stands along the flow from where the Sankey lays it and `z` how far across, each from -40,000 to 40,000; `height` is its upright height, 2 to 100,000. Leave out what the Sankey should say. `null` for a bar puts it back, and `"hand": null` puts every bar back. |
+| `hand` | `{ "Rent": { "x": 90, "z": 70, "height": 60 } }`: where a bar stands by hand, by its id or label. `x` is how far it stands along the flow, and `z` how far across it, from its place when the bars of its column are stacked evenly, each from -40,000 to 40,000; `height` is its upright height, 2 to 100,000. Leave out what the Sankey should say. `null` for a bar puts it back, and `"hand": null` puts every bar back. |
 | `order` | `"tidy"` searches every column for an order with few crossings. A list of bars of one column, by id or label, puts those bars in that order from the top, in the places they hold among them. |
 
 ```json
@@ -1656,8 +1656,9 @@ stays in the drawing under its own word, and the result says which style is draw
 Changing a large Sankey many times in one batch counts towards the arranging that one batch may do, as its
 layouts do. A batch past that is refused whole; the same changes go through in smaller batches.
 
-**A bar by hand.** The Sankey lays every bar. `hand` moves a bar away from that place and keeps it there: its
-bands follow, and when the amounts change the bar stays as far from its new laid place.
+**A bar by hand.** The Sankey lays every bar where its bands run level. `hand` keeps a bar at a place of its
+own, measured from its place when the bars of its column are stacked evenly: its bands follow, the other bars
+settle around it, and when the amounts change the bar stays as far from that place.
 
 ```json
 { "op": "setSankey", "sankey": "sk1", "hand": { "Rent": { "x": 90, "z": 70 }, "Food": null } }

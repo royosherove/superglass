@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- The bars of a Sankey now lie where their bands run level, so fewer bands cross the picture on a
+  slant. A funnel keeps its shape. A bar that you place stays where you put it and the others settle
+  around it. A Sankey that you saved opens in the new arrangement, with every bar that you placed
+  where you left it.
+- Two examples are easier to read as they open. "A bike share in layers" opens on a nearer view
+  of its three layers, so more of the names of its shapes show. "A bike share's trust levels, on
+  storeys" opens on its saved view "From above", where every name and every picture on a shape
+  is large enough to read. Its view "From the side" is still among its saved views.
 - Your agent knows which phase you have in hand. When it asks what you are looking at (`get_view`,
   `superglass view <diagram>` or the view address of the server), the answer names the phase and its
   place, as in The phase in hand is “Pilot”, phase 2 of 3. In Bottleneck and Movie, where every

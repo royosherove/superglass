@@ -41,11 +41,10 @@ const ALLOWED: Record<string, Record<string, Allowed>> = {
     "A handbook team's page line": { names: 1, signs: 2 },
   },
   C4: {
-    'A bike share in layers': { names: 11, signs: 0 },
+    'A bike share in layers': { names: 6, signs: 0 },
   },
   Security: {
     "Threats to a rider's app, in layers": { names: 1, signs: 0 },
-    "A bike share's trust levels, on storeys": { names: 4, signs: 9 },
     "A bike share's data flows, with trust boundaries": { names: 8, signs: 0 },
   },
   Process: {

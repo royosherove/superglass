@@ -5,7 +5,10 @@ import { explanationOf, wordsOf } from '../../model/explanation'
 import { getRoutes } from '../../geometry/routing'
 import { footprintBounds } from '../../model/geometry'
 import { saysNoWork } from '../../model/saysNoWork'
-import type { ArchDocument, EdgeItem, NodeItem } from '../../model/types'
+import type { ArchDocument, CameraPose, EdgeItem, NodeItem } from '../../model/types'
+import { BAR_ROOM } from '../../scene/stage/constants'
+import { boxOf, cameraOf } from '../factory/stageTestkit'
+import type { Stage } from '../factory/stageTestkit'
 import { SAMPLES } from '../index'
 import { flowShape, plannedRoute } from '../quality'
 import { themesUnderTest } from '../testThemes'
@@ -64,6 +67,18 @@ function crossings(drawing: ArchDocument): string[] {
 }
 
 /** The payment provider as this drawing explains it. */
+/** The stage of a window of 1280 by 720 with the rail and the side panel open, in px. */
+const STAGE: Stage = { width: 932, height: 584 }
+
+/** The shapes that a camera does not show whole on that stage, above the strip that the bars along its bottom take: each by its name. */
+function cutOff(drawing: ArchDocument, pose: CameraPose): string[] {
+  const camera = cameraOf(pose, STAGE)
+  const inSight = (corner: { x: number; y: number }): boolean => corner.x > 0 && corner.x < STAGE.width && corner.y > 0 && corner.y < STAGE.height - BAR_ROOM
+  return Object.values(drawing.nodes)
+    .filter((node) => !boxOf(drawing, node, camera, STAGE).every(inSight))
+    .map(called)
+}
+
 const PROVIDER = { label: 'Payment provider\n[Software system]', says: "A service outside the bike share that charges a rider's card." }
 
 /**
@@ -264,6 +279,11 @@ describe('a bike share in layers', () => {
     const card = SAMPLES.find((sample) => sample.id === 'c4-in-layers')
     expect(card?.opens).toEqual({ mode: '3d', view: 'Overview' })
     expect(card?.description).toBe("A C4 model of a city's bike share on three layers: who uses it, the containers it is made of, and a dotted line from each to its machine.")
+  })
+
+  it('shows every shape of the three sheets whole on "Overview" in a window of 1280 by 720, above the bars along the bottom of the stage', () => {
+    const drawing = doc()
+    expect(cutOff(drawing, drawing.views[0].pose)).toEqual([])
   })
 
   it('is the same drawing every time it is built, apart from the document id', () => {

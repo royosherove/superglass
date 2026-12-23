@@ -37,7 +37,8 @@ describe('a Sankey that an edit carried whole', () => {
     const start = settled()
     const record = sankeyOf(start, 'sk1')!
     const step = { x: 300, z: 0 }
-    const byHand = { ...record, hand: Object.fromEntries(Object.keys(start.nodes).map((bar) => [bar, { x: step.x }])) }
+    // A place by hand is said from the even stack, and Budget stood 6 from its place there, where the pull laid it.
+    const byHand = { ...record, hand: Object.fromEntries(Object.keys(start.nodes).map((bar) => [bar, { x: step.x, ...(bar === 'Budget' && { z: -6 }) }])) }
     const laid = withSankeysSettled(undefined, withSankey(start, byHand))
     expect(stepsOf(start, laid)).toEqual(Object.keys(start.nodes).map(() => step))
     const again = (): ArchDocument => ({ ...laid, nodes: { ...laid.nodes } })

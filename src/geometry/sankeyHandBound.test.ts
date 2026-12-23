@@ -30,7 +30,9 @@ vi.mock('./sankeyLayout', async (original) => {
     ...file,
     sankeyLayout: (asked: layoutFile.SankeyLayoutIn) => {
       counts.layouts++
-      const layout = file.sankeyLayout(asked)
+      // The bars by hand are held against each other on the even stack, which the layout hands to whoever says which bars are held.
+      const { held } = asked
+      const layout = file.sankeyLayout({ ...asked, ...(held && { held: (evenly: layoutFile.SankeyLayout) => held({ ...evenly, bars: new Counted(evenly.bars) }) }) })
       return { ...layout, bars: new Counted(layout.bars) }
     },
   }
@@ -114,8 +116,8 @@ describe('what 2,000 bars by hand cost, whatever their record says', () => {
       expect(sankeyLaid({ nodes: countingItems(doc.nodes, () => reads++), edges: doc.edges, sankeys: doc.sankeys }, 'sk1')!.bars).toHaveLength(2001)
       return reads
     }
-    // The places at which the bars of a column may have their slots are made from three fields of each bar.
-    expect(readsOfShapes(off) - readsOfShapes(throughFile(inColumns))).toBeLessThanOrEqual(3 * 2000 + 12 * 2001)
+    // The places at which the bars of a column may have their slots are made from three fields of each bar, and a column that is no stack is gone through once more for its open bars.
+    expect(readsOfShapes(off) - readsOfShapes(throughFile(inColumns))).toBeLessThanOrEqual(4 * 2000 + 12 * 2001)
   })
 
   it('12 bars, each onto the place of the bar before it, are held against each other to the end: each says the bar that it lies over', () => {

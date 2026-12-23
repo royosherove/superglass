@@ -161,9 +161,9 @@ describe('a writer that does not ask for bands', () => {
     const drawn = Object.fromEntries(EXAMPLES.map((id) => [id, said(buildFlatDiagram(loadSample(id) as ArchDocument, { states: true }))]))
     expect(drawn).toMatchInlineSnapshot(`
       {
-        "agent-run-tokens": "5c91cbec52ceb1c2",
-        "energy-balance": "7e1565d4aecc4aea",
-        "household-budget": "6ee6ab045e74cff8",
+        "agent-run-tokens": "b06004a0be02b228",
+        "energy-balance": "a00baf8bce01d0f6",
+        "household-budget": "988faf84a851f362",
         "shop-funnel": "442a27a29548e6da",
       }
     `)

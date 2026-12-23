@@ -347,13 +347,15 @@ describe('a bar that stands by hand on a staircase', () => {
     ['the last bar of the first column', { Other: { x: 80, z: 30 } }, ['Other', 'Budget']],
     ['a height by hand', { Rent: { height: 150 } }, ['Budget', 'Rent']],
     ['a place and a height by hand', { Rent: { x: -220, z: -60, height: 150 } }, ['Budget', 'Rent']],
-  ])('%s: its band leaves and reaches the faces of its own two bars as high as a band hangs there, and no other band moves', (_, hand, [from, to]) => {
+  ])('%s: every band leaves and reaches the faces of its own two bars as high as a band hangs there, and each gap draws the bands that it drew', (_, hand, [from, to]) => {
     const [plain, doc] = [stairs(BUDGET, 70), stairs(BUDGET, 70, { hand })]
     expect([...sankeyLaid(doc, 'sk1')!.hand.values()].every((bar) => bar.followed)).toBe(true)
     const band = `e-${from}-${to}`
     const gap = gapsDrawn(doc, 'sk1')[from === 'Budget' ? 1 : 0]
     expectBetweenItsBars(doc, pointsIn(gap, band), [from, to])
-    expectTheOthersAsIn(plain, doc, band)
+    // The other bars are pulled about the bar by hand, and each of their bands runs between its own two bars as well.
+    for (const other of gapsDrawn(doc, 'sk1')) for (const { id } of other.bands) expectBetweenItsBars(doc, pointsIn(other, id), [id.split('-')[1], id.split('-')[2]])
+    expect(gapsDrawn(doc, 'sk1').map(({ bands }) => bands.map(({ id }) => id))).toEqual(gapsDrawn(plain, 'sk1').map(({ bands }) => bands.map(({ id }) => id)))
     expect(gapsDrawn(doc, 'sk1').map(({ at }) => [at.x, at.z])).toEqual(gapsDrawn(plain, 'sk1').map(({ at }) => [at.x, at.z]))
   })
 
@@ -472,7 +474,7 @@ describe('a Sankey with no bar by hand', () => {
     // The seeds are no easy ones: this many step down, have a band that passes over a column, and have one that goes back.
     const having = (holds: (doc: ArchDocument) => boolean): number => seeds.filter(holds).length
     expect([having((doc) => gapsDrawn(doc, 'sk1').length > 1), having((doc) => gapsDrawn(doc, 'sk1').some((gap) => gap.bands.some((band) => band.part))), having((doc) => Object.values(doc.edges).some((band) => band.back))]).toEqual([171, 157, 57])
-    expect([numbersOf(rows), numbersOf(seeds)]).toEqual(['3ebe5da9d3dfcaf6', '032130ccc0415d2c'])
+    expect([numbersOf(rows), numbersOf(seeds)]).toEqual(['374975e95ae16987', '7e287ce17ec84f39'])
   })
 })
 

@@ -45,8 +45,9 @@ describe('a Sankey after a batch of operations', () => {
       { op: 'updateShape', shape: 'Salary', position: { x: was.nodes.Salary.position.x - 70 } },
     ])
     expect(doc.nodes.Rent.position.z).toBeGreaterThan(doc.nodes.Spending.position.z)
-    expect(doc.nodes.Salary.position).toEqual({ x: was.nodes.Salary.position.x - 70, z: was.nodes.Salary.position.z })
-    expect(doc.sankeys!.sk1.hand).toEqual({ Salary: { x: -70 } })
+    // With Rent at the foot of its column Budget lies 9.6 lower and Salary beside it, where its band runs level: Salary is held there, 9.6 from its place in the even stack.
+    expect(doc.nodes.Salary.position).toEqual({ x: was.nodes.Salary.position.x - 70, z: was.nodes.Salary.position.z + 9.6 })
+    expect(doc.sankeys!.sk1.hand).toEqual({ Salary: { x: -70, z: 9.6 } })
   })
 
   it('carries the frame where a batch moves every bar by the same step', () => {

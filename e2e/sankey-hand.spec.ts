@@ -132,10 +132,11 @@ test('a bar that is dragged stays where it is put, flat: at every step, with one
   await expect.poll(() => bandsDrawn(page)).not.toBe(bandsLaid)
   const bandsHeld = await bandsDrawn(page)
   expect(await nodePosition(page, food)).toEqual(foodLaid)
+  // Let go: the bar stays where it was put and the other bars settle about it, so the bands are drawn once more.
   await letGo(page)
   expect(await nodePosition(page, rent)).toEqual(held)
   expect(await nodePosition(page, food)).toEqual(foodLaid)
-  await expect.poll(() => bandsDrawn(page)).toBe(bandsHeld)
+  await expect.poll(() => bandsDrawn(page)).not.toBe(bandsHeld)
   expect(await steps(page)).toBe(before + 1)
 
   // One Undo gives the place and the bands back.
@@ -266,10 +267,11 @@ test('a bar that is dragged by its body stays where it is put on a staircase in 
   const held = await standsAwayFrom(page, budget, laid)
   await expect.poll(() => bandsDrawn(page)).not.toBe(bandsLaid)
   const bandsHeld = await bandsDrawn(page)
+  // Let go: the bar stays where it was put and the other bars settle about it, so the bands are drawn once more.
   await letGo(page)
   expect(await nodePosition(page, budget)).toEqual(held)
   expect(await nodePosition(page, rent)).toEqual(rentLaid)
-  await expect.poll(() => bandsDrawn(page)).toBe(bandsHeld)
+  await expect.poll(() => bandsDrawn(page)).not.toBe(bandsHeld)
 
   await page.keyboard.press('ControlOrMeta+z')
   await expect.poll(() => nodePosition(page, budget)).toEqual(laid)

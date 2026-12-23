@@ -10,7 +10,7 @@ import { HELPERS } from './sankeyLayKit.ts'
  * Held, tilted: its bands are a mesh for each gap between two columns, each standing in the middle of its gap;
  * the card paints the far gap before the near one, from the usual camera and from the other side; and nothing is
  * written while the camera moves. Held, flat: from straight above the stage is the stage of the same Sankey
- * laid flat: no pixel is another colour. Held, with a bar by hand: its band ends at the face of that bar, as
+ * laid flat: no edge lies a pixel elsewhere. Held, with a bar by hand: its band ends at the face of that bar, as
  * high as a band hangs there.
  */
 
@@ -100,10 +100,10 @@ test('a Sankey that steps down is a mesh a gap, the far gap painted before the n
   expect(turned.gaps.map((gap) => [gap.written, gap.handed])).toEqual(usual.gaps.map((gap) => [gap.written, gap.handed]))
 })
 
-/** The largest step by which a channel of a pixel differs between two pictures of one size. */
-const largestStep = (page: Page, one: Buffer, other: Buffer): Promise<number> =>
+/** How many pixels of two pictures of one size differ in a channel by more than so many steps: every pixel where the sizes differ. */
+const pixelsApart = (page: Page, one: Buffer, other: Buffer, steps: number): Promise<number> =>
   page.evaluate(
-    async (pictures) => {
+    async ({ pictures, steps }) => {
       const [a, b] = await Promise.all(
         pictures.map(async (png) => {
           const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob())
@@ -112,12 +112,15 @@ const largestStep = (page: Page, one: Buffer, other: Buffer): Promise<number> =>
           return canvas.getImageData(0, 0, picture.width, picture.height).data
         }),
       )
-      return a.length === b.length ? a.reduce((most, value, at) => Math.max(most, Math.abs(value - b[at])), 0) : 255
+      if (a.length !== b.length) return Math.max(a.length, b.length) / 4
+      let apart = 0
+      for (let pixel = 0; pixel < a.length; pixel += 4) if ([0, 1, 2, 3].some((channel) => Math.abs(a[pixel + channel] - b[pixel + channel]) > steps)) apart++
+      return apart
     },
-    [one.toString('base64'), other.toString('base64')],
+    { pictures: [one.toString('base64'), other.toString('base64')], steps },
   )
 
-test('from straight above a Sankey that steps down is the Sankey laid flat: no pixel of the stage is another colour', async ({ page }) => {
+test('from straight above a Sankey that steps down is the Sankey laid flat: no edge of the stage lies a pixel elsewhere', async ({ page }) => {
   await openApp(page, 'sample=tiny&mode=2d')
   const stage = page.locator('canvas').first()
   // Each picture is taken once the page stands still: the readable names come in for a moment after the camera rests.
@@ -127,8 +130,9 @@ test('from straight above a Sankey that steps down is the Sankey laid flat: no p
   await layBudget(page, 40)
   expect((await gapsSeen(page)).gaps).toHaveLength(2)
   await pictureAtRest(page)
-  // A band that lay one pixel elsewhere would turn its edge by tens of steps; the card rounds a few pixels by one.
-  expect(await largestStep(page, flat, await stage.screenshot())).toBeLessThanOrEqual(2)
+  // A band that lay one pixel elsewhere would turn its whole edge, a hundred pixels and more, by tens of steps. The
+  // card rounds a few pixels by one, and by more the corner where a bar whose top lies between two pixels meets its band.
+  expect(await pixelsApart(page, flat, await stage.screenshot(), 2)).toBeLessThanOrEqual(4)
 })
 
 test('a bar that stands by hand on a staircase is reached by its band at its own face, as high as a band hangs there', async ({ page }) => {

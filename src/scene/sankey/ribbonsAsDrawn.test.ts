@@ -28,4 +28,4 @@ describe('a Sankey in Ribbons', () => {
 })
 
 /** The sums as the mesh stood while Ribbons was the one style that was drawn. */
-const HELD: { flat: string[]; stepped: string[] } = { flat: ['2352:ec28bab9 3136:db25525 2304:8a015005'], stepped: Array.from({ length: 3 }, () => '294:3446be9b 392:a7d06d89 288:58d8f265') }
+const HELD: { flat: string[]; stepped: string[] } = { flat: ['2352:6336cba6 3136:db25525 2304:8a015005'], stepped: Array.from({ length: 3 }, () => '294:3446be9b 392:a7d06d89 288:58d8f265') }

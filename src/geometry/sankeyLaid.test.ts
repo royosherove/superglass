@@ -103,7 +103,8 @@ describe('what a Sankey holds once it is settled', () => {
     const size = (depth: number) => ({ width: 16, depth, height: SANKEY_PICTURE.barHeight })
     expect(settled.bars.get('Salary')).toEqual({ position: { x: 1008, z: -40 }, size: size(272), rotation: 0, lift: 0 })
     expect(settled.bars.get('Other')).toEqual({ position: { x: 1008, z: 142 }, size: size(68), rotation: 0, lift: 0 })
-    expect(settled.bars.get('Budget')).toEqual({ position: { x: 1300, z: 0 }, size: size(340), rotation: 0, lift: 0 })
+    // Budget stands 6 above the middle of the frame, where the band of Salary runs level.
+    expect(settled.bars.get('Budget')).toEqual({ position: { x: 1300, z: -6 }, size: size(340), rotation: 0, lift: 0 })
     expect(settled.bars.get('Spending')!.position.x).toBe(1592)
     expect(settled.bars.size).toBe(9)
     expect(settled.drop).toBe(false)
@@ -253,24 +254,31 @@ describe('a bar that the record of a Sankey says by hand', () => {
     const doc = byHand(budget(), { Budget: { x: 90, z: 70 } })
     const laid = sankeyLaid(doc, 'sk1')!
     const moved = ({ x, z }: Vec2): Vec2 => ({ x: x + 90, z: z + 70 })
-    const was = plain.layout.bars.get('Budget')!
-    expect(laid.layout.bars.get('Budget')).toEqual({ ...was, ...moved(was) })
-    for (const [bar, place] of plain.layout.bars) if (bar !== 'Budget') expect(laid.layout.bars.get(bar)).toEqual(place)
-    for (const [band, place] of plain.layout.bands) {
-      expect(laid.layout.bands.get(band)).toEqual({ ...place, from: band.startsWith('e-Budget-') ? moved(place.from) : place.from, to: band.endsWith('-Budget') ? moved(place.to) : place.to })
+    // Its laid place is its place in the even stack, which the pull does not move.
+    const was = { ...plain.layout.bars.get('Budget')!, z: plain.layout.evenly!.get('Budget')! }
+    const stands = laid.layout.bars.get('Budget')!
+    expect(stands).toEqual({ ...was, ...moved(was) })
+    for (const [band, place] of laid.layout.bands) {
+      const end = band.startsWith('e-Budget-') ? place.from : band.endsWith('-Budget') ? place.to : undefined
+      if (!end) continue
+      expect(Math.abs(end.x - stands.x)).toBe(8)
+      expect(Math.abs(end.z - stands.z)).toBeLessThanOrEqual(stands.length / 2)
     }
     expect([...laid.hand]).toEqual([['Budget', { laid: { x: was.x, z: was.z }, followed: true }]])
     expect(laid.columnLines).toEqual(plain.columnLines)
     expect(settledOf(doc, 'sk1')!.bars.get('Budget')).toEqual({ ...settledOf(budget(), 'sk1')!.bars.get('Budget')!, position: { x: 390, z: 270 } })
   })
 
-  it('keeps the order of a column where its bars are laid: a bar by hand past its neighbours moves no other bar, in a second pass too', () => {
+  it('keeps the order of a column where its bars are laid: a bar by hand past its neighbours changes no order, in a second pass too', () => {
     const doc = settledInto(budget())
     const plain = settledOf(doc, 'sk1')!
     // Food stands 300 further across, past Travel and Savings, as a hand left it there.
     const held = byHand(across(doc, 'Food', 300), { Food: { z: 300 } })
     const settled = settledOf(held, 'sk1')!
-    for (const [bar, lies] of plain.bars) expect(settled.bars.get(bar)).toEqual(bar === 'Food' ? { ...lies, position: { x: lies.position.x, z: lies.position.z + 300 } } : lies)
+    const food = plain.bars.get('Food')!
+    expect(settled.bars.get('Food')).toEqual({ ...food, position: { x: food.position.x, z: food.position.z + 300 } })
+    const others = (says: typeof plain): string[] => ['Rent', 'Travel', 'Savings', 'Fun', 'Spending'].sort((one, other) => says.bars.get(one)!.position.z - says.bars.get(other)!.position.z)
+    expect(others(settled)).toEqual(others(plain))
     expect(settledOf(settledInto(held), 'sk1')).toEqual(settled)
   })
 

@@ -352,8 +352,9 @@ const REGISTRY: Sample[] = [
     name: "A bike share's trust levels, on storeys",
     description: 'A threat model of a bike share on three layers, the least trusted on top: a flow into more trust falls, a flow out of it climbs, and one flow goes from the street straight to the data.',
     category: 'security',
-    // A flow between two trust levels is a line between two sheets: that is seen from the side, so it opens in 3D there.
-    opens: { mode: '3d', view: 'From the side' },
+    // From above every name and every picture on a shape is large enough to read, so it opens there; from the side, its
+    // other saved view, each flow between two trust levels is seen as a line that falls or climbs.
+    opens: { mode: '3d', view: 'From above' },
     build: threatsByTrust,
   },
   {

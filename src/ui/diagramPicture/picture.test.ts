@@ -289,7 +289,7 @@ describe('the small picture of a diagram that holds a Sankey', () => {
   })
 
   it('draws the budget, and the budget of two colours, as the text that it is today', () => {
-    expect([budget(), twoColourBudget()].map((drawing) => said(withoutLayerId(pictureOfInside(drawing))))).toEqual(['aebd3a804871d86d', '2147a5226f5c2d33'])
+    expect([budget(), twoColourBudget()].map((drawing) => said(withoutLayerId(pictureOfInside(drawing))))).toEqual(['480864b2409a9e3e', 'e11ceeae02eb7eda'])
   })
 })
 

@@ -98,12 +98,13 @@ describe('what the settle step writes into a Sankey', () => {
 })
 
 describe('what an edit of a Sankey moves', () => {
-  it('moves only what a changed amount must: the bars of that column and the band itself', () => {
+  it('moves only what a changed amount must: the bar that grew shorter and the band itself', () => {
     const was = settledBudget()
     const next = withAmount(was, 'e-Other-Budget', 10)
     const after = withSankeysSettled(was, next)
     expect(after.nodes.Other.size.depth).toBe(34)
-    expect(changed(after.nodes, was.nodes)).toEqual(['Salary', 'Other'])
+    // Salary stays where its band to Budget runs level.
+    expect(changed(after.nodes, was.nodes)).toEqual(['Other'])
     expect(changed(after.edges, next.edges)).toEqual(['e-Other-Budget'])
     expect(after.sankeys).toBe(was.sankeys)
     expect(after.layers).toBe(was.layers)
@@ -142,7 +143,7 @@ describe('what an edit of a Sankey moves', () => {
   it('does not mix two Sankeys of one diagram', () => {
     const was = opened(withSankeyOf(withSankeyOf(createDocument('Two'), [['a', 'b', 4], ['a', 'c', 2]], 'sk1'), [['d', 'e', 4], ['d', 'f', 4]], 'sk2'))
     const after = withSankeysSettled(was, withAmount(was, 'e-a-c', 4))
-    expect(changed(after.nodes, was.nodes)).toEqual(['b', 'c'])
+    expect(changed(after.nodes, was.nodes)).toEqual(['a', 'b', 'c'])
     expect(after.nodes.b.size.depth).toBe(after.nodes.c.size.depth)
   })
 })
