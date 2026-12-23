@@ -1,6 +1,8 @@
-import { BLUEPRINT, END, NAMED_IN } from './fields'
+import { BLUEPRINT, END, NAMED_IN, SPAWNABLE_BY, SUITE_TASKS } from './fields'
+import type { Named } from './fields'
 import { SPEC_FINDINGS_LIMITS } from './limits'
 import type { SpecFindingsLimits } from './limits'
+import { isForeman } from './model'
 import type { Blueprint, Factory, Scope, Stage } from './model'
 import { FACTORY_FILE, placeOf } from './tree'
 import type { FactoryHolds } from './tree'
@@ -10,16 +12,19 @@ import type { YamlMap } from '../yaml'
 
 /**
  * What the Open Factory Spec asks of a factory folder that no schema says, because it takes more than the keys
- * of one file to see: a worker or a runner that a file names and the folder does not have, a transition to no
- * stage, an end that the start cannot reach, a scorer with no rubric. One function a rule. Pure: it is handed
+ * of one file to see: a worker, a runner, a stage or a task that a file names and the folder does not have, a
+ * transition to no stage, an end that the start cannot reach, a scorer with no rubric, a task file that its
+ * suite does not list, and two things that stand where the spec asks for none: the key spawnableBy beside a
+ * blueprint, and a worker of the blueprint that is not the foreman. One function a rule. Pure: it is handed
  * what was read, and which kinds of file were not all read. Nothing is opened, listed or followed here.
  */
 
 /** One thing that the folder lacks. `line` is the file's own; null where the thing is of the whole file. */
 export type AcrossFinding =
-  | { kind: 'workerNotThere' | 'runnerNotThere' | 'wayOnToNoStage'; file: string; line: number; /** The name that the file says. */ name: string }
+  | { kind: 'workerNotThere' | 'runnerNotThere' | 'wayOnToNoStage' | 'blueprintWorkerNotForeman' | 'stageNotThere' | 'stageWithNoBlueprint' | 'taskNotThere' | 'taskListedTwice'; file: string; line: number; /** The name that the file says. */ name: string }
   | { kind: 'endNotReached'; file: string; line: number | null; /** The stage whose inner stages they are; none for the blueprint itself. */ stage?: string }
-  | { kind: 'noRubric'; file: string; line: null }
+  | { kind: 'spawnableByWithBlueprint'; file: string; line: number }
+  | { kind: 'noRubric' | 'taskNotListed'; file: string; line: null }
 
 /** What a folder lacks, across its files. */
 export interface AcrossFiles {
@@ -30,8 +35,8 @@ export interface AcrossFiles {
 }
 
 /**
- * What was not read of a folder. A thing that was not read is never said to be missing: where a worker's or a
- * runner's file may be among these, the rule that asks for one is silent.
+ * What was not read of a folder. A thing that was not read is never said to be missing: where a worker's, a
+ * runner's or a task's file may be among these, the rule that asks for one is silent.
  */
 export interface NotRead {
   /** The kinds of which not every file was read. */
@@ -42,11 +47,37 @@ export interface NotRead {
 
 const missesSome = (kind: 'worker' | 'runner', { notWhole, leftOut }: NotRead): boolean => notWhole.includes(`${kind}s`) || leftOut.some((path) => placeOf(path)?.kind === kind)
 
+/** Whether a task file of this suite may be among what was not read. */
+function missesATaskOf(suite: string, { notWhole, leftOut }: NotRead): boolean {
+  if (notWhole.includes('benchmarks')) return true
+  return leftOut.some((path) => {
+    const place = placeOf(path)
+    return place?.kind === 'task' && place.benchmark === suite
+  })
+}
+
 /** The settings of a worker, an automation and a scorer begin on the file's second line, after the line of three dashes. */
 const LINES_ABOVE_SETTINGS = 1
 
 /** The names that a file's settings say at these places of the table, each with its line. */
 const namedAt = (settings: YamlMap | null | undefined, places: readonly string[]): Array<{ says: string; line: number }> => places.flatMap((keys) => namesAt(settings ?? undefined, keys.split('.'), []))
+
+/** A name that a file says, with the line of that file. */
+interface NamedHere {
+  file: string
+  says: string
+  line: number
+}
+
+/** The names that factory.yaml says at these places. */
+const namedInFactory = (factory: Factory, places: readonly string[]): NamedHere[] => namedAt(factory.settings, places).map(({ says, line }) => ({ file: FACTORY_FILE, says, line }))
+
+/** The kinds of file beside factory.yaml whose settings name things, in the order of the files. */
+const NAMING = ['worker', 'automation', 'scorer', 'benchmark'] as const
+
+/** The things of one kind that the files of these kinds name, at every place of the table. A suite is settings alone; the others begin with the line of three dashes. */
+const namedBeside = (factory: Factory, named: Named, kinds: ReadonlyArray<(typeof NAMING)[number]> = NAMING): NamedHere[] =>
+  kinds.flatMap((kind) => factory[`${kind}s`].flatMap(({ file, settings }) => namedAt(settings, NAMED_IN[kind][named]).map(({ says, line }) => ({ file, says, line: line + (kind === 'benchmark' ? 0 : LINES_ABOVE_SETTINGS) }))))
 
 /** The blueprint and each stage that holds stages, at any depth: each a scope of its own, with the stage that holds it. */
 function scopesWithin(blueprint: Blueprint): Array<{ scope: Scope; holder?: Stage }> {
@@ -74,14 +105,19 @@ export function endReached(scope: Scope): boolean {
   return false
 }
 
-/** (1) A worker that is named and not there: the worker of the blueprint and of each stage, where the folder has no worker of that name. */
+/**
+ * (1) A worker that is named and not there: the worker of the blueprint and of each stage, and the workers that
+ * a list spawnableBy, an automation, a scorer and a benchmark name, where the folder has no worker of that name.
+ * Beside a blueprint the names of spawnableBy are not judged: the key itself is said, by (6).
+ */
 function workersNotThere(factory: Factory): AcrossFinding[] {
   const workers = new Set(factory.workers.map((worker) => worker.name))
   const named = [
-    ...namedAt(factory.settings, NAMED_IN.factory.worker),
-    ...scopesOf(mapOf(valueOf(factory.settings, BLUEPRINT)), []).flatMap(({ scope }) => namedAt(scope, NAMED_IN.scope.worker)),
+    ...namedInFactory(factory, NAMED_IN.factory.worker),
+    ...scopesOf(mapOf(valueOf(factory.settings, BLUEPRINT)), []).flatMap(({ scope }) => namedAt(scope, NAMED_IN.scope.worker).map(({ says, line }) => ({ file: FACTORY_FILE, says, line }))),
+    ...namedBeside(factory, 'worker', factory.blueprint === undefined ? NAMING : NAMING.filter((kind) => kind !== 'worker')),
   ]
-  return named.filter(({ says }) => !workers.has(says)).map(({ says, line }) => ({ kind: 'workerNotThere', file: FACTORY_FILE, line, name: says }))
+  return named.filter(({ says }) => !workers.has(says)).map(({ file, says, line }) => ({ kind: 'workerNotThere', file, line, name: says }))
 }
 
 /** (2) A transition to no stage: one of the start or of a stage that names no stage of its own scope and is not the end. */
@@ -102,24 +138,60 @@ function endsNotReached(blueprint: Blueprint, line: number | null): AcrossFindin
 /** (4) A runner that is named and has no file: every place of the table that names a runner, where the folder has no runner of that name. */
 function runnersNotThere(factory: Factory): AcrossFinding[] {
   const runners = new Set(factory.runners.map((runner) => runner.name))
-  const fenced = (kind: 'worker' | 'automation' | 'scorer') => factory[`${kind}s`].map(({ file, settings }) => ({ file, settings, places: NAMED_IN[kind].runner, above: LINES_ABOVE_SETTINGS }))
-  const files = [
-    { file: FACTORY_FILE, settings: factory.settings, places: NAMED_IN.factory.runner, above: 0 },
-    ...fenced('worker'),
-    ...fenced('automation'),
-    ...fenced('scorer'),
-    ...factory.benchmarks.map(({ file, settings }) => ({ file, settings, places: NAMED_IN.benchmark.runner, above: 0 })),
-  ]
-  return files.flatMap(({ file, settings, places, above }) => namedAt(settings, places).filter(({ says }) => !runners.has(says)).map(({ says, line }): AcrossFinding => ({ kind: 'runnerNotThere', file, line: line + above, name: says })))
+  return [...namedInFactory(factory, NAMED_IN.factory.runner), ...namedBeside(factory, 'runner')].filter(({ says }) => !runners.has(says)).map(({ file, says, line }): AcrossFinding => ({ kind: 'runnerNotThere', file, line, name: says }))
 }
 
 /** (5) A scorer with no rubric: its text after its settings is empty, or blanks alone. */
 const scorersWithNoRubric = (factory: Factory): AcrossFinding[] => factory.scorers.filter((scorer) => scorer.body.trim() === '').map(({ file }) => ({ kind: 'noRubric', file, line: null }))
 
+/** (6) The key spawnableBy in the file of a worker, beside a blueprint: once a file, on the line of the key, whatever it holds. */
+function spawnableByBesideABlueprint(factory: Factory): AcrossFinding[] {
+  return factory.workers.flatMap(({ file, settings }): AcrossFinding[] => {
+    const key = settings?.entries.find((entry) => entry.key === SPAWNABLE_BY)
+    return key === undefined ? [] : [{ kind: 'spawnableByWithBlueprint', file, line: key.line + LINES_ABOVE_SETTINGS }]
+  })
+}
+
+/** (7) The worker of the blueprint that is a worker of the folder and not the foreman. One that is not there is said by (1). */
+function blueprintWorkersNotForeman(factory: Factory): AcrossFinding[] {
+  const workers = new Map(factory.workers.map((worker) => [worker.name, worker]))
+  return namedInFactory(factory, NAMED_IN.factory.worker).flatMap(({ file, says, line }): AcrossFinding[] => {
+    const worker = workers.get(says)
+    return worker === undefined || isForeman(worker) ? [] : [{ kind: 'blueprintWorkerNotForeman', file, line, name: says }]
+  })
+}
+
+/** (8) A stage that an automation, a scorer or a benchmark names: one that the blueprint has at no depth, and any stage where factory.yaml has no blueprint. */
+function stagesNotThere(factory: Factory): AcrossFinding[] {
+  const stages = factory.blueprint === undefined ? undefined : new Set(scopesWithin(factory.blueprint).flatMap(({ scope }) => scope.stages.map((stage) => stage.name)))
+  return namedBeside(factory, 'stage').flatMap(({ file, says, line }): AcrossFinding[] => {
+    if (stages === undefined) return [{ kind: 'stageWithNoBlueprint', file, line, name: says }]
+    return stages.has(says) ? [] : [{ kind: 'stageNotThere', file, line, name: says }]
+  })
+}
+
+/**
+ * (9) The tasks of each suite: a task of its list that has no file, a task that the list names again (at each
+ * naming after the first), and a task file that the list does not name, at its own file.
+ */
+function tasksOutOfStep(factory: Factory, notRead: NotRead): AcrossFinding[] {
+  return factory.benchmarks.flatMap((suite): AcrossFinding[] => {
+    const files = new Set(suite.tasks.map((task) => task.name))
+    const mayMiss = missesATaskOf(suite.name, notRead)
+    const listed = new Set<string>()
+    const ofTheList = namedAt(suite.settings, [SUITE_TASKS]).flatMap(({ says, line }): AcrossFinding[] => {
+      if (listed.has(says)) return [{ kind: 'taskListedTwice', file: suite.file, line, name: says }]
+      listed.add(says)
+      return mayMiss || files.has(says) ? [] : [{ kind: 'taskNotThere', file: suite.file, line, name: says }]
+    })
+    return [...ofTheList, ...suite.tasks.filter((task) => !listed.has(task.name)).map(({ file }): AcrossFinding => ({ kind: 'taskNotListed', file, line: null }))]
+  })
+}
+
 /**
  * What the folder lacks across its files, in the order of the files (factory.yaml, then the workers, the
- * automations, the scorers and the benchmarks) and of their lines, a thing of a whole file first: the same for
- * the same folder on any day. All are counted and the first are kept.
+ * automations, the scorers and the benchmarks, each suite with its task files after it) and of their lines, a
+ * thing of a whole file first: the same for the same folder on any day. All are counted and the first are kept.
  */
 export function acrossFiles(factory: Factory, notRead: NotRead, limits: SpecFindingsLimits = SPEC_FINDINGS_LIMITS): AcrossFiles {
   const blueprintLine = factory.settings?.entries.find((entry) => entry.key === BLUEPRINT)?.line ?? null
@@ -128,8 +200,13 @@ export function acrossFiles(factory: Factory, notRead: NotRead, limits: SpecFind
     ...(factory.blueprint === undefined ? [] : [...waysOnToNoStage(factory.blueprint), ...endsNotReached(factory.blueprint, blueprintLine)]),
     ...(missesSome('runner', notRead) ? [] : runnersNotThere(factory)),
     ...scorersWithNoRubric(factory),
+    ...(factory.blueprint === undefined ? [] : spawnableByBesideABlueprint(factory)),
+    ...blueprintWorkersNotForeman(factory),
+    ...stagesNotThere(factory),
+    ...tasksOutOfStep(factory, notRead),
   ]
-  const fileOrder = new Map([FACTORY_FILE, ...[factory.workers, factory.automations, factory.scorers, factory.benchmarks].flatMap((kind) => kind.map((one) => one.file))].map((file, nth) => [file, nth]))
+  const besideFactory = [...[factory.workers, factory.automations, factory.scorers].flatMap((kind) => kind.map((one) => one.file)), ...factory.benchmarks.flatMap((suite) => [suite.file, ...suite.tasks.map((task) => task.file)])]
+  const fileOrder = new Map([FACTORY_FILE, ...besideFactory].map((file, nth) => [file, nth]))
   const inOrder = all.map((finding) => ({ finding, file: fileOrder.get(finding.file) ?? 0, line: finding.line ?? 0 })).sort((a, b) => a.file - b.file || a.line - b.line)
   return { found: all.length, kept: inOrder.slice(0, limits.kept).map(({ finding }) => finding) }
 }

@@ -1,8 +1,9 @@
 import type { ViewCommandDef } from '../../../commands/defs/factory'
 import { factoryGraph } from '../../../factory'
-import { stationOf } from '../../../factory/advice'
+import { canBeMarked, stationOf } from '../../../factory/advice'
 import type { Finding } from '../../../factory/advice'
 import { ownKeys, usualOf } from '../../../factory/build'
+import { MARK_ALL_HINT, MARK_ALL_ID, MARK_ALL_TITLE, NONE_CAN_BE_LEFT } from '../../../factory/words/allIntended'
 import type { Station } from '../../../factory/engine/types'
 import { resolveEdgeFactory, resolveNodeFactory } from '../../../model/factory'
 import type { Doer, ID, LinkRole } from '../../../model/types'
@@ -14,6 +15,7 @@ import {
   editRunFields,
   fixOpenFinding,
   leaveOut,
+  markAllIntended,
   markIntended,
   nextRoleOfSelection,
   setDoer,
@@ -169,8 +171,15 @@ function nothingToApply(): string | undefined {
 /** "That is intended" is written on a shape: only a finding that has one to write it on can be left as it is. */
 function cannotBeIntended(): string | undefined {
   const open = openFinding()
-  const can = open !== undefined && open.intendedAt !== null && open.fixes.some((fix) => fix.id === 'intended')
+  const can = open !== undefined && open.intendedAt !== null && canBeMarked(open)
   return can ? undefined : 'Go to something that can be left as it is first'
+}
+
+/** One press marks every finding that the list shows and that can be left as it is: there while it shows one. */
+function nothingToMark(): string | undefined {
+  const shown = steppedFindings()
+  if (shown.some(canBeMarked)) return undefined
+  return shown.length > 0 ? NONE_CAN_BE_LEFT : NOTHING_TO_FIX
 }
 
 /** The factory as text says something once a shape is drawn: on the stage, or outside the diagram that is open. */
@@ -259,6 +268,14 @@ export function buildCommands(): ViewCommandDef[] {
       },
       enabled: () => cannotBeIntended() === undefined,
       meta: { hint: 'Written on the shape: the list stops saying it', unavailable: cannotBeIntended },
+    },
+    {
+      id: MARK_ALL_ID,
+      title: MARK_ALL_TITLE,
+      keywords: 'every whole list at once together deliberate on purpose leave as they are quiet',
+      run: () => markAllIntended(),
+      enabled: () => nothingToMark() === undefined,
+      meta: { hint: MARK_ALL_HINT, unavailable: nothingToMark },
     },
     {
       id: 'build.findings',

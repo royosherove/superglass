@@ -121,9 +121,13 @@ function takesPart(): boolean {
   return known
 }
 
-/** There is something to run: the diagram has a place where work starts, or the scenario says where and a shape can take it. */
+/**
+ * There is something to run or to tell: the diagram has a place where work starts, the scenario says where and a
+ * shape can take it, or the scenario is a tour, whose captions are told whatever the drawing holds.
+ */
 function somethingToRun(): boolean {
-  return factoryGraph().entries.length > 0 || (openScenario().starts.length > 0 && takesPart())
+  const scenario = openScenario()
+  return factoryGraph().entries.length > 0 || isTour(scenario) || (scenario.starts.length > 0 && takesPart())
 }
 
 /** The scenario has a run with something to step through. (A run of a diagram where nothing starts has no beats.) */

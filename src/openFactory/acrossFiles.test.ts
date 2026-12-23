@@ -252,14 +252,14 @@ describe('how much is kept', () => {
 })
 
 describe('the made-up folders that stand', () => {
-  it('pins how many things each lacks', () => {
-    expect(READABLE.map((name) => [name, acrossFiles(factoryOf(fixtureFiles(name)), EVERYTHING_READ).found])).toEqual([
-      ['tiny', 0],
-      ['ticket-line', 0],
-      ['page-line', 0],
-      ['odd', 0],
-      ['as-the-examples', 0],
-      ['busy', 0],
+  it('pins what each lacks: a task file under a suite with no list in two of them, and nothing in the others', () => {
+    expect(READABLE.map((name) => [name, acrossFiles(factoryOf(fixtureFiles(name)), EVERYTHING_READ).kept.map(({ kind, file }) => `${kind} ${file}`)])).toEqual([
+      ['tiny', []],
+      ['ticket-line', []],
+      ['page-line', []],
+      ['odd', ['taskNotListed benchmarks/sheets/tasks/a4.yaml']],
+      ['as-the-examples', []],
+      ['busy', ['taskNotListed benchmarks/rush-jobs/tasks/flyers.yaml']],
     ])
   })
 })

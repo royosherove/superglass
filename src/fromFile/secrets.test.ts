@@ -411,7 +411,7 @@ describe('the rule for a secret on thirty-eight made-up files, as people write t
     ])
   })
 
-  it('stops six of the eighteen that hold none, and says which: a test password, a placeholder, a made password, a prompt and two names', () => {
+  it('stops five of the eighteen that hold none, and says which: a test password, a placeholder, a prompt and two names', () => {
     expect(HARMLESS.map(verdict)).toEqual([
       'ci.yml: passes',
       'ci-db.yml: line 13, a password set to a plain value',
@@ -421,7 +421,7 @@ describe('the rule for a secret on thirty-eight made-up files, as people write t
       'test.yml: line 10, a password inside an address',
       'auth.yml: passes',
       'docker-compose.yml: passes',
-      'main.tf: line 8, a password set to a plain value',
+      'main.tf: passes',
       'db.tf: passes',
       'template.yaml: passes',
       'deployment.yaml: passes',
@@ -470,6 +470,16 @@ describe('the work of the rule for a secret, counted in the units of text its pa
     const text = '\n'.repeat(N)
     expect(unitsAsked(() => seemsSecret('', text))).toBe(0)
     expect(timesAsked(() => seemsSecret('', text))).toBe(8 * (N + 1) + 8)
+  })
+
+  it.each([
+    ['a password set to a value of letters and dots', `password = ${'made.'.repeat(N / 5)}`.slice(0, N), 599_982, 12],
+    ['one line that opens a heredoc again and again', '<<EOT '.repeat(N / 6), 480_056, 10_016],
+    ['60,001 empty lines', '\n'.repeat(N), 56, 8 * (N + 1) + 8],
+  ])('under the name of a Terraform file, for these texts of the bound: %s', (_, text, units, asks) => {
+    expect(text.length).toBeLessThanOrEqual(N)
+    expect(unitsAsked(() => seemsSecret('main.tf', text))).toBe(units)
+    expect(timesAsked(() => seemsSecret('main.tf', text))).toBe(asks)
   })
 
   it('reads no more of a text than an agent is handed: a line past the bound is not looked at', () => {

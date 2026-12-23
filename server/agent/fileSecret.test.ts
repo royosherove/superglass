@@ -98,6 +98,19 @@ describe('one file judged by its names and its text', () => {
     expect(says('/srv/shop/kept.tf', kept)).toBe(`"kept.tf" seems to hold a secret (line 2: a secret set to a plain value), ${AGAIN}`)
   })
 
+  it('a Terraform file whose password points at a made password is taken, and a made value under that line stops the message once at its own line', () => {
+    const made = 'resource "depot_database" "sorter" {\n  password = random_password.sorter.result\n'
+    expect(judged('/srv/shop/made.tf', `${made}}\n`)).toEqual({ stop: null, plainText: true })
+    expect(says('/srv/shop/under.tf', `${made}  api_token = "${['Made7Up', 'sorter', '0042'].join('-')}"\n}\n`)).toBe(`"under.tf" seems to hold a secret (line 3: a token set to a plain value), ${AGAIN}`)
+  })
+
+  it('a Terraform file whose password is three made words joined by dots, bare or inside a call, stops the message once at its line', () => {
+    const words = ['zqmade', 'up', 'value'].join('.')
+    for (const value of [words, `sensitive(${words})`]) {
+      expect(says('/srv/shop/words.tf', `resource "depot_database" "sorter" {\n  password = ${value}\n}\n`)).toBe(`"words.tf" seems to hold a secret (line 2: a password set to a plain value), ${AGAIN}`)
+    }
+  })
+
   it('a name of the table that is no key file and no state stops the message once: the name as written, then the name of the file that a link leads to', () => {
     expect(says('/shop/.env', 'plain')).toBe(`".env" seems to hold a secret (its name: a file of settings for a program), ${AGAIN}`)
     expect(says('/shop/notes.md', 'plain', '/shop/credentials.json')).toBe(`"notes.md" seems to hold a secret (the name of the file it leads to: a file of credentials), ${AGAIN}`)

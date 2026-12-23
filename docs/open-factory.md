@@ -61,11 +61,11 @@ a checker of its own, against a copy of the spec's schemas.
 The check looks at a part of what the spec asks. So the answer does not say whether the factory is valid by
 the spec: it says what this check of the keys found. Where it found nothing, one line of the answer says so.
 
-`--dry-run` also looks for five things that the spec asks for and that no single file shows: a worker that
-the blueprint or a stage names, a runner that a file names, a stage that a transition goes to, a way from
-the start to the end (in the blueprint, and in each stage that holds stages), and the rubric of a scorer.
-Where one is not in the folder, the answer says so in a line with the file and the line of the file. A
-scorer with no rubric has no line:
+`--dry-run` also looks for things that the spec asks for and that no single file shows: a worker, a runner
+or a stage that a file names, a way from the start to the end (in the blueprint, and in each stage that
+holds stages), the rubric of a scorer, and a file for each task that a suite lists. Where one is not in the
+folder, the answer says so in a line with the file and the line of the file. For a scorer with no rubric,
+the answer names the file and no line number:
 
 ```
 The keys of these 5 files were checked against version 0.1 of the Open Factory Spec: this check found nothing to refuse. It looks at a part of what the spec asks, so the spec may still refuse this folder.
@@ -78,10 +78,30 @@ The spec also asks for 5 things that are not in this folder:
 Nothing was made: --dry-run reads the folder and writes nothing.
 ```
 
+It also says, in the same way: a task that a suite lists more than once; a task file that its suite does
+not list; the key `spawnableBy` in a worker's file where `factory.yaml` has a blueprint; and a worker that
+runs the blueprint and is not the foreman. For a task file that is not listed, the answer names the file and
+no line number:
+
+```
+The keys of these 9 files were checked against version 0.1 of the Open Factory Spec: this check found nothing to refuse. It looks at a part of what the spec asks, so the spec may still refuse this folder.
+The spec also asks for 8 things that are not in this folder:
+  factory.yaml, line 8: the worker "picker" runs the blueprint here. The spec asks for the foreman there, and this worker is not the foreman.
+  workers/picker/worker.md, line 3: this worker has the key spawnableBy. The spec asks for none where factory.yaml has a blueprint: the blueprint says who starts whom.
+  automations/at-dawn/automation.md, line 3: the stage "cellar" is named here, and the blueprint has no stage of that name.
+  scorers/ripeness/scorer.md, line 5: the worker "carter" is named here, and the folder has no worker of that name.
+  benchmarks/harvests/suite.yaml, line 6: the task "windfalls" is in this list, and the suite has no file of that name under tasks.
+  benchmarks/harvests/suite.yaml, line 7: the task "early-apples" is in this list more than once. The spec asks for each task once.
+  benchmarks/harvests/suite.yaml, line 11: the worker "loader" is named here, and the folder has no worker of that name.
+  benchmarks/harvests/tasks/late-pears.yaml: this task file is not in the list of tasks of its suite.
+Nothing was made: --dry-run reads the folder and writes nothing.
+```
+
 Of these too the first 20 are printed and the rest are counted, and `--json` has the first 1,000. Where the
 check finds none, the answer has no such lines. A file that was not read is never said to be missing: where
 the file of a worker could not be read, or you left one out with `--leave-out`, no worker is said to be
-missing, and so it is for a runner. The spec asks for more across files than these five.
+missing, and so it is for a runner. Where you left out a task file, no task of its suite is said to be
+missing. The spec asks for more across files than this.
 
 ## In the app
 
@@ -320,8 +340,10 @@ you left out.
 - `acrossFiles`: with `--dry-run`, what the spec asks for that is not in the folder, as `{ found, things }`.
   `found` is how many things were found: `found: 0` does not say that the spec takes the folder. `things`
   has the first 1,000, each as `{ file, line, kind, sentence }`. `kind` is `workerNotThere`, `runnerNotThere`,
-  `wayOnToNoStage`, `endNotReached` or `noRubric`. `line` is `null` for `noRubric`, which is of the whole
-  file. The name that a file gives stands in `sentence`, 60 characters of it at the most.
+  `wayOnToNoStage`, `endNotReached`, `noRubric`, `blueprintWorkerNotForeman`, `spawnableByWithBlueprint`,
+  `stageNotThere`, `stageWithNoBlueprint`, `taskNotThere`, `taskListedTwice` or `taskNotListed`. `line` is
+  `null` for `noRubric` and `taskNotListed`, which are of the whole file. The name that a file gives stands
+  in `sentence`, 60 characters of it at the most.
 - `made`: `true` where a diagram was made, else `false`.
 - `stays`: `{ prompts, rubrics, conditions, inputsAndOutputs, descriptions, setupCommands, skills }`: how
   many of each stay in the folder and are not drawn.

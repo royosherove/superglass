@@ -34,6 +34,35 @@ const NOT_TEXT = /[^\P{Cc}\t\n]/gu
  */
 export const plainLines = (text: string): string => text.replaceAll('\r\n', '\n').replaceAll('\r', '\n').replace(NOT_TEXT, '')
 
+const CARRIAGE_RETURN = 0x0d
+const TAB = 0x09
+const SPACE = 0x20
+const DELETE = 0x7f
+
+/** The byte before each of the bytes 0x80 to 0x9f where they write a control: the two together are U+0080 to U+009F. */
+const BEFORE_CONTROL = 0xc2
+const LAST_CONTROL = 0x9f
+
+/**
+ * Whether bytes hold what `plainLines` turns into a line's end or takes away in the middle of a line: a
+ * carriage return with another byte than a line feed behind it, or a control but the tab and the line feed.
+ * A reader of the plain lines then reads other lines than a program that reads the bytes. Each byte is looked
+ * at once, with no pattern.
+ */
+export function turnsLines(bytes: Uint8Array): boolean {
+  for (let at = 0; at < bytes.length; at++) {
+    const byte = bytes[at]
+    const turned =
+      byte === CARRIAGE_RETURN
+        ? at + 1 < bytes.length && bytes[at + 1] !== LINE_FEED
+        : byte < SPACE
+          ? byte !== TAB && byte !== LINE_FEED
+          : byte === DELETE || (byte > DELETE && byte <= LAST_CONTROL && bytes[at - 1] === BEFORE_CONTROL)
+    if (turned) return true
+  }
+  return false
+}
+
 /** A byte that goes on a character begun before it: a text is never cut in front of one. */
 const goesOn = (byte: number | undefined): boolean => byte !== undefined && (byte & 0xc0) === 0x80
 

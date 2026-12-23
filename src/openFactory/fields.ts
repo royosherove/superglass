@@ -76,6 +76,12 @@ export const LEADS_TO = {
   judges: { workers: ['worker', 'workers'], stages: ['stage', 'stages'] },
 } as const
 
+/** The key of a worker under which it lists the workers that may start it. */
+export const SPAWNABLE_BY = 'spawnableBy'
+
+/** The key of a benchmark's suite under which it lists its tasks by the names of their files. */
+export const SUITE_TASKS = 'tasks'
+
 /** The things of a folder that a file names by their names. */
 export type Named = 'runner' | 'worker' | 'stage'
 
@@ -97,7 +103,7 @@ const waysOn = (from: string): string[] => [`${from}.to`, `${from}.to.stage`, `$
 export const NAMED_IN: Record<'factory' | 'scope' | 'worker' | 'automation' | 'scorer' | 'benchmark', Record<Named, readonly string[]>> = {
   factory: { runner: [`workerDefaults.${LEADS_TO.runner}`, 'scorerDefaults.runner'], worker: [`${BLUEPRINT}.worker`], stage: [...waysOn(`${BLUEPRINT}.start`), ...waysOn(`${BLUEPRINT}.${STAGES}.*`)] },
   scope: { runner: [], worker: [`${STAGES}.*.worker`], stage: [] },
-  worker: { runner: [LEADS_TO.runner], worker: ['spawnableBy'], stage: [] },
+  worker: { runner: [LEADS_TO.runner], worker: [SPAWNABLE_BY], stage: [] },
   automation: { runner: [LEADS_TO.runner], worker: [LEADS_TO.starts.worker], stage: [LEADS_TO.starts.stage] },
   scorer: { runner: [LEADS_TO.runner], worker: LEADS_TO.judges.workers, stage: LEADS_TO.judges.stages },
   benchmark: { runner: ['correctnessScorer.runner'], worker: [...LEADS_TO.judges.workers, 'configurations.*.workers.*.worker'], stage: LEADS_TO.judges.stages },

@@ -486,6 +486,8 @@ describe('superglass draw-from and a Terraform file that seems to hold a secret'
     ['listed.tf', `locals {\n  region = "eu-west-1"\n  depot_pass = ["${VALUE}"]\n}\n`, '3', `a password ${UNDER_NAME}`],
     ['late.tf', `${FILLER}${variable('depot_pass', `  default = "${VALUE}"`)}`, '4,002', `a password ${UNDER_NAME}`],
     ['late.yml', `${FILLER}env:\n  DEPOT_PASSWORD: ${VALUE}\n`, '4,002', 'a password set to a plain value'],
+    ['under-made.tf', `resource "depot_database" "main" {\n  password = random_password.depot.result\n  api_token = "${VALUE}"\n}\n`, '3', 'a token set to a plain value'],
+    ['three-words.tf', `resource "depot_database" "main" {\n  password = zqmade.up.${VALUE}\n}\n`, '2', 'a password set to a plain value'],
   ])('holds back %s: the line is said and never the value, nothing is stored, a chat stops it too, and --send-anyway is the way on', async (name, text, line, looks) => {
     const files = await folder(`held-files-${name}`)
     const dir = await folder(`held-${name}`)
@@ -512,6 +514,7 @@ describe('superglass draw-from and a Terraform file that seems to hold a secret'
     ['script.tf', machine('#!/bin/bash', 'export PATH=/usr/local/bin:$PATH', 'AWS_REGION=eu-west-1', 'PORT=8080', 'export DEPOT_PASS=${var.depot_pass}', 'DEPOT_PW=$(cat /run/depot/pw)', './start-depot')],
     ['policy.tf', machine('{', '  "Version": "2012-10-17",', '  "Statement": [{ "Effect": "Allow", "Action": "s3:GetObject", "Resource": "*" }]', '}')],
     ['list.tf', 'locals {\n  depot_pass = [var.first_pass, "<your password>"]\n  depot_hosts = ["db.example.com"]\n}\n'],
+    ['made.tf', 'resource "depot_database" "main" {\n  username = var.depot_user\n  password = random_password.depot.result\n}\n'],
   ])('prints %s, which holds no value of its own', async (name, text) => {
     const files = await folder(`goes-files-${name}`)
     await writeFile(path.join(files, name), text)

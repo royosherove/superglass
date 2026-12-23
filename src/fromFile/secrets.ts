@@ -1,5 +1,5 @@
 import { FILE_LIMITS } from '../files/limits'
-import { HANDED_MOST, linesIn, plainLines } from './bounds'
+import { HANDED_MOST, linesIn, plainLines, turnsLines } from './bounds'
 import type { Cut } from './bounds'
 import { TERRAFORM_ENDINGS } from './draft/forms/terraform'
 import { settingsAndHeredocs } from './terraformSettings'
@@ -18,7 +18,8 @@ import type { Field, Heredoc, Setting } from './terraformSettings'
  * bound, or its one open repeat ends the pattern (it gives no letter back), or the repeat holds no letter that
  * can begin the pattern. What is not a pattern is a walk that reads each letter of a line a fixed few times.
  *
- * A Terraform file, told by the ending of its name, is read block by block as well (`firstInBlocks`).
+ * A Terraform file, told by the ending of its name, is read block by block as well (`firstInBlocks`), and a
+ * line of it that only points at where a secret is kept sets no plain value (`linesThatPoint`).
  */
 export interface Seems {
   /** The line of the text, counted from 1; null where the file's name says it. */
@@ -256,17 +257,394 @@ function handsPassword(line: string): boolean {
   })
 }
 
-/** What in the lines seems a secret, by the first line that holds one. */
-function firstInText(lines: readonly string[], valueUnderName: boolean): OnLine | null {
+const isBlank = (unit: string): boolean => unit === ' ' || unit === '\t'
+const isLetter = (unit: string): boolean => (unit >= 'a' && unit <= 'z') || (unit >= 'A' && unit <= 'Z')
+const isDigit = (unit: string): boolean => unit >= '0' && unit <= '9'
+const isLowercase = (unit: string): boolean => unit >= 'a' && unit <= 'z'
+const beginsName = (unit: string): boolean => isLetter(unit) || unit === '_'
+const inName = (unit: string): boolean => beginsName(unit) || isDigit(unit) || unit === '-'
+const inLaterName = (unit: string): boolean => isLowercase(unit) || isDigit(unit) || unit === '_'
+
+/** Where a run of units of one kind ends that begins at `at`: `at` itself where none begins there. */
+function runEnd(line: string, at: number, ofRun: (unit: string) => boolean): number {
+  let end = at
+  while (end < line.length && ofRun(line[end])) end += 1
+  return end
+}
+
+/** Where a name of Terraform ends that begins at `at`: a letter or an underscore, then letters, digits, underscores and hyphens. */
+const nameEnd = (line: string, at: number): number => (at < line.length && beginsName(line[at]) ? runEnd(line, at + 1, inName) : at)
+
+/** Where a name behind a first name ends that begins at `at`: a lowercase letter or an underscore, then lowercase letters, digits and underscores. `at` where none begins there. */
+const laterNameEnd = (line: string, at: number): number => (at < line.length && !isDigit(line[at]) && inLaterName(line[at]) ? runEnd(line, at + 1, inLaterName) : at)
+
+/** The most digits of one number behind a first name: the place of an index, written with a point as a name that is a number alone (`depot_word.db.0.text`) or in square brackets (`depot_word.db[0].text`). */
+const NUMBER_MOST = 4
+
+/** The most digits of all such numbers of one value together. */
+const NUMBERS_MOST = 6
+
+/** Where a number of `NUMBER_MOST` digits at the most ends that begins at `at`: `at` where none begins there or it holds more digits. */
+function numberEnd(line: string, at: number): number {
+  const end = runEnd(line, at, isDigit)
+  return end - at <= NUMBER_MOST ? end : at
+}
+
+/** Where a number or a star in square brackets ends that may stand at `at`: `at` where none stands there, -1 where the brackets hold anything else or a number of more digits than `NUMBER_MOST`. */
+function indexEnd(line: string, at: number): number {
+  if (line[at] !== '[') return at
+  const inside = line[at + 1] === '*' ? at + 2 : numberEnd(line, at + 1)
+  return inside > at + 1 && line[inside] === ']' ? inside + 1 : -1
+}
+
+/** How many digits stand on a line from `from` to `to`. */
+function digitsIn(line: string, from: number, to: number): number {
+  let digits = 0
+  for (let i = from; i < to; i++) if (isDigit(line[i])) digits += 1
+  return digits
+}
+
+/**
+ * Terraform's own first names of a value that points elsewhere, each with how many names stand behind it at
+ * the least: `var.user`, `each.value`, `module.depot.address`, `resource.random_password.db.result`.
+ */
+const OWN_NAMES: ReadonlyMap<string, number> = new Map([
+  ['var', 1],
+  ['local', 1],
+  ['each', 1],
+  ['self', 1],
+  ['count', 1],
+  ['path', 1],
+  ['terraform', 1],
+  ['data', 2],
+  ['module', 2],
+  ['ephemeral', 2],
+  ['resource', 2],
+])
+
+/** How many names stand behind the type of a resource at the least: the name of the resource and one of its fields. */
+const BEHIND_TYPE = 2
+
+/** Whether a name has the form of a resource type: lowercase letters and digits, begun by a letter, with an underscore inside. */
+function isTypeName(name: string): boolean {
+  let underscores = 0
+  for (let i = 0; i < name.length; i++) {
+    if (name[i] === '_' && i > 0 && i < name.length - 1) underscores += 1
+    else if (!isLowercase(name[i]) && !(i > 0 && isDigit(name[i]))) return false
+  }
+  return underscores > 0
+}
+
+/** How many names must stand behind a first name: undefined for a first name that is neither a word of Terraform nor in the form of a resource type. */
+const namesBehind = (first: string): number | undefined => OWN_NAMES.get(first) ?? (isTypeName(first) ? BEHIND_TYPE : undefined)
+
+/**
+ * Where names joined by dots end whose first name stands from `at` to `first`, -1 where they point nowhere:
+ * the first name is a word of Terraform or has the form of a resource type and has names enough behind it
+ * (`random_password.db.result`); a later name holds lowercase letters, digits and underscores alone or is a
+ * number of `NUMBER_MOST` digits at the most, and each may bear such a number or a star in square brackets; the
+ * names that are numbers alone and the numbers in square brackets hold `NUMBERS_MOST` digits at the most
+ * together. Any other first name is no pointer, whatever stands behind it, and neither is a later name of any
+ * other spelling.
+ */
+function dottedEnd(line: string, at: number, first: number): number {
+  const behind = namesBehind(line.slice(at, first))
+  if (behind === undefined) return -1
+  let dots = 0
+  let end = indexEnd(line, first)
+  let digits = digitsIn(line, first, end)
+  for (; end >= 0 && line[end] === '.'; dots++) {
+    const name = end + 1
+    const number = numberEnd(line, name)
+    const part = Math.max(laterNameEnd(line, name), number)
+    if (part === name) return -1
+    end = indexEnd(line, part)
+    digits += number - name + digitsIn(line, part, end)
+  }
+  return dots >= behind && digits <= NUMBERS_MOST ? end : -1
+}
+
+/** The functions of Terraform by their names: a call by any other name is no pointer. */
+const FUNCTIONS: ReadonlySet<string> = new Set(
+  (
+    'abs abspath alltrue anytrue base64decode base64encode base64gzip base64sha256 base64sha512 basename bcrypt can ' +
+    'ceil chomp chunklist cidrhost cidrnetmask cidrsubnet cidrsubnets coalesce coalescelist compact concat contains ' +
+    'csvdecode dirname distinct element endswith ephemeralasnull file filebase64 filebase64sha256 filebase64sha512 ' +
+    'fileexists filemd5 fileset filesha1 filesha256 filesha512 flatten floor format formatdate formatlist indent index ' +
+    'issensitive join jsondecode jsonencode keys length log lookup lower matchkeys max md5 merge min nonsensitive one ' +
+    'parseint pathexpand plantimestamp pow range regex regexall replace reverse rsadecrypt sensitive setintersection ' +
+    'setproduct setsubtract setunion sha1 sha256 sha512 signum slice sort split startswith strcontains strrev substr ' +
+    'sum templatefile templatestring textdecodebase64 textencodebase64 timeadd timecmp timestamp title tobool tolist ' +
+    'tomap tonumber toset tostring transpose trim trimprefix trimspace trimsuffix try upper urlencode uuid uuidv5 ' +
+    'values yamldecode yamlencode zipmap'
+  ).split(' ')
+)
+
+/** What may stand inside a call beside its words, its numbers and its brackets: no quotation mark, no colon, no equals sign, and no point but inside a word. */
+const IN_CALL = '-,* \t'
+
+/** What a word inside a call stands behind. */
+const BEFORE_WORD = '([, \t'
+
+/** The words inside a call that point nowhere and set no value. */
+const CONSTANTS: readonly string[] = ['null', 'true', 'false']
+
+/** The most digits inside a call, in all its words and numbers. */
+const DIGITS_MOST = 6
+
+/** The bracket that closes the one that `unit` opens inside a call: undefined where it opens none. */
+const closedBy = (unit: string): string | undefined => (unit === '(' ? ')' : unit === '[' ? ']' : undefined)
+
+/**
+ * Where a word inside a call ends that begins at `at`, -1 for a word that may not stand there: `null`, `true`
+ * or `false` alone, or names joined by dots as `dottedEnd` takes them. So the name of a call inside the call is
+ * none.
+ */
+function wordEnd(line: string, at: number): number {
+  const first = nameEnd(line, at)
+  const goesOn = line[first] === '.' || line[first] === '[' || line[first] === '('
+  return !goesOn && CONSTANTS.includes(line.slice(at, first)) ? first : dottedEnd(line, at, first)
+}
+
+/**
+ * Where a call ends whose first bracket stands at `at`: its brackets close in their order on the line, every
+ * word in it is one that `wordEnd` takes, one of them points elsewhere, and no more than `DIGITS_MOST` digits
+ * stand in it in all, so no number with a point either. -1 for any other: a call around numbers alone points
+ * nowhere. The units of a word are read twice: by `wordEnd` where the word begins, and here for their digits.
+ */
+function callEnd(line: string, at: number): number {
+  let owed = ''
+  let points = false
+  let digits = 0
+  let word = at
+  for (let end = at; end < line.length; end++) {
+    const unit = line[end]
+    if (isDigit(unit) && ++digits > DIGITS_MOST) return -1
+    if (end < word) continue
+    const closer = closedBy(unit)
+    if (closer !== undefined) owed += closer
+    else if (unit === ')' || unit === ']') {
+      if (!owed.endsWith(unit)) return -1
+      owed = owed.slice(0, -1)
+      if (owed === '') return points ? end + 1 : -1
+    } else if (beginsName(unit)) {
+      word = BEFORE_WORD.includes(line[end - 1]) ? wordEnd(line, end) : -1
+      if (word < 0) return -1
+      points ||= !CONSTANTS.includes(line.slice(end, word))
+    } else if (!isDigit(unit) && !IN_CALL.includes(unit)) return -1
+  }
+  return -1
+}
+
+/**
+ * Where a value ends that begins at `at` and by its form only points elsewhere, -1 where none begins there:
+ * names joined by dots as `dottedEnd` takes them, or a call of one of Terraform's functions
+ * (`sensitive(var.db_password)`). The first name decides: a value under any other first name is held as a value
+ * written out, however many dots it has, and so is a call by any other name.
+ */
+function pointerEnd(line: string, at: number): number {
+  const first = nameEnd(line, at)
+  if (first === at) return -1
+  if (line[first] !== '(') return dottedEnd(line, at, first)
+  return FUNCTIONS.has(line.slice(at, first)) ? callEnd(line, first) : -1
+}
+
+/** What may stand behind such a value on its line beside blanks and one comma. */
+const CLOSING = ')]}'
+
+/** Where a line ends without the carriage return at its very end. */
+const beforeReturn = (line: string): number => (line.endsWith('\r') ? line.length - 1 : line.length)
+
+/** Whether nothing stands on a line from `at` on but blanks, closing brackets, one comma and a carriage return at its very end. */
+function endsLine(line: string, at: number): boolean {
+  const last = beforeReturn(line)
+  let commas = 0
+  for (let i = at; i < last; i++) {
+    if (line[i] === ',' ? ++commas > 1 : !isBlank(line[i]) && !CLOSING.includes(line[i])) return false
+  }
+  return true
+}
+
+/**
+ * Whether a line, whole, sets one name to a value that only points elsewhere, as Terraform writes it: blanks,
+ * the name (in quotation marks or not), an equals sign between blanks, the value, and nothing behind it that
+ * says more. So the line holds no quotation mark behind its name, no comment and no second setting. As much of
+ * a line is read as of one under a secret's name: a longer line is none.
+ */
+function pointsElsewhere(line: string): boolean {
+  if (line.length > VALUE_LINE_MOST) return false
+  const quote = runEnd(line, 0, isBlank)
+  const name = line[quote] === '"' ? quote + 1 : quote
+  const named = runEnd(line, name, (unit) => inName(unit) || unit === '.')
+  const closed = name > quote && line[named] === '"' ? named + 1 : named
+  const equals = runEnd(line, closed, isBlank)
+  if (named === name || closed - named !== name - quote || equals === closed || line[equals] !== '=' || !isBlank(line[equals + 1] ?? '')) return false
+  const end = pointerEnd(line, runEnd(line, equals + 1, isBlank))
+  return end >= 0 && endsLine(line, end)
+}
+
+/** Where a line ends without the blanks and the carriage return at its end. */
+function wordsEnd(line: string): number {
+  let end = beforeReturn(line)
+  while (end > 0 && isBlank(line[end - 1])) end -= 1
+  return end
+}
+
+/** A line without the blanks around it and the carriage return at its end: less than Terraform takes away, so no line is taken for a mark that Terraform does not take for one. */
+const alone = (line: string): string => line.slice(runEnd(line, 0, isBlank), wordsEnd(line))
+
+/**
+ * The mark of a heredoc that a line may open, and where its two less-than signs stand: the word that ends the
+ * line, where the two signs, and a hyphen or none, stand before it. Null where none does. Read from the line's
+ * end, whatever the line holds: `leftOpen` says whether the signs stand in code.
+ */
+function markOpened(line: string): { mark: string; signs: number } | null {
+  const end = wordsEnd(line)
+  let from = end
+  while (from > 0 && (inName(line[from - 1]) || line[from - 1] > '\u007f')) from -= 1
+  const mark = line.slice(line[from] === '-' ? from + 1 : from, end)
+  return mark !== '' && line[from - 1] === '<' && line[from - 2] === '<' ? { mark, signs: from - 2 } : null
+}
+
+/** What a line leaves open behind it: a comment that began with a slash and a star, and how many braces. */
+interface LeftOpen {
+  comment: boolean
+  braces: number
+}
+
+/** What one line says more: where a place of it stands, and whether a text in quotation marks is still open at its end. */
+interface LineRead extends LeftOpen {
+  signs: Stands
+  text: boolean
+}
+
+/** Where a place of a line stands: in code, in a text in quotation marks or what it holds in braces, or in a comment. */
+type Stands = 'code' | 'text' | 'comment'
+
+/**
+ * What a line outside every heredoc leaves open, read once. A text in quotation marks opens nothing, whatever
+ * it holds (`"/var/log/*"`, `"#"`), and neither does a text inside its `${` or `%{`; a backslash keeps the unit
+ * behind it. Outside a text a `#` or two slashes end the reading, and braces are counted. `signs`: a place of
+ * the line, of which the answer says where it stands. A text that the line does not close is said, not kept:
+ * Terraform reads on in it over the line's end, and this reading does not.
+ */
+function leftOpen(line: string, { comment, braces }: LeftOpen, signs = line.length): LineRead {
+  let stands: Stands | undefined
+  /** For each text that is open, the last one last: -1 while the reading stands in the text itself, else the braces open inside its `${`. */
+  const texts: number[] = []
+  for (let at = 0; at < line.length; at++) {
+    const unit = line[at]
+    const next = line[at + 1]
+    const inside = texts.at(-1)
+    if (at >= signs) stands ??= comment ? 'comment' : inside === undefined ? 'code' : 'text'
+    if (comment) {
+      if (unit === '*' && next === '/') {
+        comment = false
+        at += 1
+      }
+    } else if (inside === -1) {
+      const opens = unit === '$' || unit === '%'
+      if (unit === '"') texts.pop()
+      else if (unit === '\\') at += 1
+      else if (opens && next === unit && line[at + 2] === '{') at += 2
+      else if (opens && next === '{') {
+        texts.push(0)
+        at += 1
+      }
+    } else if (unit === '"') texts.push(-1)
+    else if (unit === '#' || (unit === '/' && next === '/')) break
+    else if (unit === '/' && next === '*') {
+      comment = true
+      at += 1
+    } else if (unit === '{') {
+      if (inside === undefined) braces += 1
+      else texts[texts.length - 1] += 1
+    } else if (unit === '}') {
+      if (inside === undefined) braces = Math.max(0, braces - 1)
+      else if (inside === 0) texts.pop()
+      else texts[texts.length - 1] -= 1
+    }
+  }
+  return { comment, braces, signs: stands ?? 'comment', text: texts.length > 0 }
+}
+
+/**
+ * Whether a line of a heredoc leaves nothing open that Terraform reads on behind the line's end: each `${` and
+ * `%{` of it closes on the line. In doubt it does not: what such braces hold beside a quotation mark, a hash
+ * or a slash may be a brace that is none.
+ */
+function closesItsBraces(line: string): boolean {
+  let open = 0
+  for (let at = 0; at < line.length; at++) {
+    const unit = line[at]
+    if (open > 0) {
+      if (unit === '"' || unit === '#' || unit === '/') return false
+      open += unit === '{' ? 1 : unit === '}' ? -1 : 0
+    } else if ((unit === '$' || unit === '%') && line[at + 1] === '{' && line[at - 1] !== unit) {
+      open = 1
+      at += 1
+    }
+  }
+  return open === 0
+}
+
+/**
+ * The lines of a Terraform text that only point at where a secret is kept (`pointsElsewhere`), each under an
+ * open brace and outside every heredoc and comment. One walk over the lines, whatever they hold: a line is
+ * handed to three readings at the most, of which the one that asks for a value reads the words of a call
+ * twice, and `walked` counts the units of a line once for each reading and once more for that, for a test:
+ * two for a line of code, three for a line of a heredoc, four for a line that is asked for a value.
+ *
+ * It errs to one side: where it cannot tell, a line is inside. A heredoc begins where a mark stands in code,
+ * with no bound of lines or of heredocs, and ends at the first line that is its mark alone, as Terraform ends
+ * it; a mark in a comment opens none. A line inside a heredoc may open a mark of its own, as a script does.
+ * Where the walk cannot be sure that it read what Terraform reads, no later line of the text points: where
+ * such a mark is still open at the heredoc's end, where a line is the heredoc's mark between blanks of another
+ * kind than a blank and a tab, where a line of a heredoc may leave an interpolation open,
+ * in which Terraform takes no line for the mark, and where a line of code leaves a text in quotation marks
+ * open, with a mark in it or without.
+ */
+export function linesThatPoint(lines: readonly string[], walked: { steps: number } = { steps: 0 }): ReadonlySet<number> {
+  const pointing = new Set<number>()
+  const marks = new Set<string>()
+  let began = ''
+  let open: LeftOpen = { comment: false, braces: 0 }
+  for (const [i, line] of lines.entries()) {
+    const opened = markOpened(line)
+    const asked = marks.size === 0 && !open.comment && open.braces > 0
+    walked.steps += (asked ? 4 : marks.size > 0 ? 3 : 2) * line.length
+    if (marks.size > 0) {
+      const here = alone(line)
+      marks.delete(here)
+      if (opened !== null) marks.add(opened.mark)
+      if ((here === began ? marks.size > 0 : line.trim() === began) || !closesItsBraces(line)) break
+      continue
+    }
+    if (asked && pointsElsewhere(line)) pointing.add(i)
+    const left = leftOpen(line, open, opened?.signs)
+    open = left
+    if (left.text) break
+    if (opened === null || left.signs === 'comment') continue
+    began = opened.mark
+    marks.add(began)
+  }
+  return pointing
+}
+
+const NO_LINE: ReadonlySet<number> = new Set()
+
+/** What in the lines seems a secret, by the first line that holds one. `pointing`: the lines that set no plain value, whatever a name is set to on them. */
+function firstInText(lines: readonly string[], valueUnderName: boolean, pointing: ReadonlySet<number>): OnLine | null {
   let named: { at: number; looks: string } | null = null
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
     const mark = MARKS.find((known) => known.mark.test(line))?.looks
     const on = mark === undefined ? namedOn(line) : null
+    const setsPlain = !pointing.has(i)
     const looks =
       mark ??
-      (on?.plain ? setPlain(on.looks) : undefined) ??
-      (valueUnderName && named !== null && i - named.at <= VALUE_WITHIN && setsPlainValue(line) ? underName(named.looks) : undefined) ??
+      (on?.plain && setsPlain ? setPlain(on.looks) : undefined) ??
+      (valueUnderName && named !== null && i - named.at <= VALUE_WITHIN && setsPlain && setsPlainValue(line) ? underName(named.looks) : undefined) ??
       (handsPassword(line) ? 'a password handed to a command' : undefined)
     if (looks !== undefined) return { line: i + 1, looks }
     if (on) named = { at: i, looks: on.looks }
@@ -419,8 +797,10 @@ export function keyFurtherOn(whole: Whole, cut: Cut | null): Seems | null {
  * a Terraform state by its form; else what the name says; else null. The first line of a Terraform file is the earlier of that line and of the first find in its blocks. The text is read as far as its caller says (`most`, in units of the text; left out:
  * as much as an agent is handed), and no more of the name than its first and its last units. `valueUnderName`: whether a plain value under a secret's name on a
  * line above counts, and with it a value in the block of a Terraform file; a caller whose files list the names of secrets above other values asks without it.
+ * `written`: the bytes that the text was made of, from a caller that made them plain lines: where they hold what turns lines (`turnsLines`), no line of a Terraform
+ * file points elsewhere, for Terraform reads the bytes.
  */
-export function seemsSecret(name: string, text: string, valueUnderName = true, most = HANDED_MOST): Seems | null {
+export function seemsSecret(name: string, text: string, valueUnderName = true, most = HANDED_MOST, written?: Uint8Array): Seems | null {
   const read = text.slice(0, most)
   const lines = read.split('\n')
   const called = spellings(name)
@@ -430,8 +810,9 @@ export function seemsSecret(name: string, text: string, valueUnderName = true, m
     const known = NAMES.find((one) => called.some((spelling) => one.name.test(spelling)))
     return known ? { line: null, looks: known.looks } : null
   }
-  const inText = firstInText(lines, valueUnderName)
-  const inBlocks = valueUnderName && isTerraform(called) ? firstInBlocks(read) : null
+  const terraform = isTerraform(called)
+  const inText = firstInText(lines, valueUnderName, terraform && !(written !== undefined && turnsLines(written)) ? linesThatPoint(lines) : NO_LINE)
+  const inBlocks = valueUnderName && terraform ? firstInBlocks(read) : null
   const first = inBlocks !== null && (inText === null || inBlocks.line < inText.line) ? inBlocks : inText
   const key = first === null || first.looks === PRIVATE_KEY ? first : keyUnder(lines, first.line)
   const found = key ?? first ?? byForm ?? byName()

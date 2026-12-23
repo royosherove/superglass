@@ -389,12 +389,36 @@ function roomForFact(facts: Readonly<Record<string, string>>, key: string): bool
  * The shapes a row is marked as intended at: every shape the row joins (each is a finding of its own that the
  * mark hides); for a chain or a row at a connector, the one shape the finding can be marked at (`intendedAt`).
  */
-function markedAt(c: Ctx): Station[] {
-  const at = c.seed.intendedAt
-  const home = at ? stationOf(c.g, at) : undefined
-  if (c.seed.code === 'unreached' && c.seed.level !== 'hint') return home ? [home] : []
-  const shapes = shapesOf(c.seed, c.g)
+function markedAt(seed: FindingSeed, g: FactoryGraph): Station[] {
+  const at = seed.intendedAt
+  const home = at ? stationOf(g, at) : undefined
+  if (seed.code === 'unreached' && seed.level !== 'hint') return home ? [home] : []
+  const shapes = shapesOf(seed, g)
   return shapes.length > 0 ? shapes : home ? [home] : []
+}
+
+/**
+ * The fact that marks a row as intended and the shapes it is written on. Null where there is no shape to write
+ * it on, or where a file would not keep the fact's own name (a code too long for one).
+ */
+export function intendedMarkOf(seed: FindingSeed, g: FactoryGraph): { key: string; shapes: Station[] } | null {
+  const shapes = markedAt(seed, g)
+  const key = intendedFact(seed.code)
+  return shapes.length === 0 || !isFactName(key) ? null : { key, shapes }
+}
+
+/**
+ * The facts a shape has now. What is stored replaces the usual facts of its kind, so a shape that stores none
+ * has the usual ones, and a mark is written beside them.
+ */
+export function factsNow(node: NodeItem): Readonly<Record<string, string>> {
+  return node.factory?.facts ?? CONCEPT_DEFAULTS[node.concept ?? '']?.facts ?? {}
+}
+
+/** Facts with a mark beside them: the same map where the mark is there already, null where there is no room for it. */
+export function withMark(facts: Readonly<Record<string, string>>, key: string): Readonly<Record<string, string>> | null {
+  if (facts[key] === 'yes') return facts
+  return roomForFact(facts, key) ? { ...facts, [key]: 'yes' } : null
 }
 
 /**
@@ -412,22 +436,22 @@ function intended(c: Ctx, label: string, say: string): Fix[] {
  * mark too would be lost with the next reload.
  */
 function marks(c: Ctx, id: string, label: string, say: string): Fix[] {
-  const shapes = markedAt(c)
-  const key = intendedFact(c.seed.code)
-  if (shapes.length === 0 || !isFactName(key) || !shapes.every((s) => roomForFact(s.facts, key))) return []
+  const mark = intendedMarkOf(c.seed, c.g)
+  if (!mark || !mark.shapes.every((s) => roomForFact(s.facts, mark.key))) return []
+  const { key, shapes } = mark
   return [
     change(c, id, label, say, (draft) => {
       const nodes: ID[] = []
       for (const s of shapes) {
         const node = shapeIn(draft, s.nodeId)
         if (!node) continue
-        // What is stored replaces the usual facts of the shape, so the usual ones are written with it. Read
-        // from the draft, never from the graph the list was made from: a fact the person took off the shape
-        // since is not written back.
-        const facts = node.factory?.facts ?? CONCEPT_DEFAULTS[node.concept ?? '']?.facts ?? {}
+        // Read from the draft, never from the graph the list was made from: a fact the person took off the
+        // shape since is not written back.
+        const facts = factsNow(node)
+        const marked = withMark(facts, key)
         // Marked already (the list was made before), or no room left since: nothing is written.
-        if (facts[key] === 'yes' || !roomForFact(facts, key)) continue
-        setRun(node, { facts: { ...facts, [key]: 'yes' } })
+        if (marked === null || marked === facts) continue
+        setRun(node, { facts: marked })
         nodes.push(node.id)
       }
       return { nodes, edges: [] }
@@ -602,7 +626,7 @@ function forNoSource(c: Ctx): Fix[] {
 
 /** "Marked as intended: …" for a code the table gives no sentence of its own. */
 function intendedSay(c: Ctx): string {
-  const names = markedAt(c).map(nameOf)
+  const names = markedAt(c.seed, c.g).map(nameOf)
   const who = listNames(names)
   switch (c.seed.code) {
     case 'noSource':
@@ -611,7 +635,7 @@ function intendedSay(c: Ctx): string {
       return c.seed.level === 'hint' ? `Marked as intended: no connector that carries work at ${who}.` : `Marked as intended: no work gets to ${who}.`
     case 'sourceGoesNowhere': {
       // A shape somebody made a source is a way in and does start work: its row says where that work ends.
-      const home = markedAt(c)[0]
+      const home = markedAt(c.seed, c.g)[0]
       return home && isEntry(c.g, home) ? `Marked as intended: what ${who} starts ends there.` : `Marked as intended: ${who} starts nothing.`
     }
     case 'loopWithoutLimit':

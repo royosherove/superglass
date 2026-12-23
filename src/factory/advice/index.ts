@@ -15,3 +15,4 @@ export * from './rules'
 // and the taker of a rule that is added puts it in force.
 export { onRulesChanged, registerRule } from './rulebook'
 export * from './fixes'
+export * from './intendedForAll'

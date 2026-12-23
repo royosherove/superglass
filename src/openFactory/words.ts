@@ -5,7 +5,7 @@ import { yamlRefusedSaid } from '../yaml'
 import type { AcrossFiles, AcrossFinding } from './acrossFiles'
 import { cutMarked } from './cut'
 import type { LinesLeft } from './draw'
-import { END } from './fields'
+import { END, SPAWNABLE_BY } from './fields'
 import type { Stays } from './fields'
 import { FACTORY_DRAWING_LIMITS, FACTORY_FOLDER_LIMITS, SPEC_FINDINGS_LIMITS } from './limits'
 import type { FactoryDrawingLimits, FactoryFolderLimits, SpecFindingsLimits } from './limits'
@@ -320,6 +320,20 @@ function lackSaid(finding: AcrossFinding): string {
       return `the transitions ${finding.stage === undefined ? 'of the blueprint' : `inside the stage ${show(finding.stage)}`} never lead from start to end.`
     case 'noRubric':
       return 'this scorer has no rubric: no text follows its settings.'
+    case 'blueprintWorkerNotForeman':
+      return `the worker ${show(finding.name)} runs the blueprint here. The spec asks for the foreman there, and this worker is not the foreman.`
+    case 'spawnableByWithBlueprint':
+      return `this worker has the key ${SPAWNABLE_BY}. The spec asks for none where ${FACTORY_FILE} has a blueprint: the blueprint says who starts whom.`
+    case 'stageNotThere':
+      return `the stage ${show(finding.name)} is named here, and the blueprint has no stage of that name.`
+    case 'stageWithNoBlueprint':
+      return `the stage ${show(finding.name)} is named here, and ${FACTORY_FILE} has no blueprint with stages.`
+    case 'taskNotThere':
+      return `the task ${show(finding.name)} is in this list, and the suite has no file of that name under tasks.`
+    case 'taskListedTwice':
+      return `the task ${show(finding.name)} is in this list more than once. The spec asks for each task once.`
+    case 'taskNotListed':
+      return 'this task file is not in the list of tasks of its suite.'
   }
 }
 

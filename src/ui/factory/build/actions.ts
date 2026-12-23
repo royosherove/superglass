@@ -1,8 +1,10 @@
 import { describeFactory } from '../../../api/factoryText'
-import { pickScenario, useRun } from '../../../factory'
-import { intendedFact, nodeOf } from '../../../factory/advice'
+import { keyHint } from '../../../commands/context'
+import { graphOfRun, pickScenario, useRun } from '../../../factory'
+import { intendedFact, intendedForAll, nodeOf } from '../../../factory/advice'
 import type { Finding, Fix, FixGo } from '../../../factory/advice'
 import { doerChange, nextRole, relookOthers, roleChange, roleChanges } from '../../../factory/build'
+import { markedAllSaid } from '../../../factory/words/allIntended'
 import { defaultLinkRole, resolveEdgeFactory, scenariosOf } from '../../../model/factory'
 import type { Doer, EdgePatch, ID, LinkRole, NodePatch, NodeRef } from '../../../model/types'
 import { openDiagramOf } from '../../../scene/diagramTransition'
@@ -146,6 +148,35 @@ export function unmarkIntended(ref: NodeRef, code: string): void {
     else if (Object.keys(others).length > 0) node.factory = others
     else delete node.factory
   })
+}
+
+/**
+ * "Mark all findings as intended": every row that the list shows and that can be left as it is, in whichever
+ * diagram its shape is, in one undo step and all of it or none. No diagram is opened, the camera and the
+ * selection stay; the open finding is closed where its row went. Said once: how many rows were marked, how many
+ * the list still shows, and the way back. Where nothing can be marked nothing is done or said.
+ */
+export function markAllIntended(): void {
+  const before = useDoc.getState().doc
+  // The graph that the list was made from says which shapes a row is marked at; the facts are the written document's.
+  const { writes, marked } = intendedForAll(before, graphOfRun(), steppedFindings())
+  if (marked === 0) return
+  try {
+    useDoc.getState().apply((draft) => {
+      for (const { at, facts } of writes) {
+        const node = nodeOf(draft, at)
+        if (node) node.factory = { ...node.factory, facts: { ...facts } }
+      }
+    })
+  } catch (error) {
+    sayFailed(error)
+    return
+  }
+  // A change that the document did not take was said by the document: it is not said to have been made.
+  if (useDoc.getState().doc === before) return
+  const build = useBuild.getState()
+  if (build.openFinding !== null && !findings().some((one) => one.id === build.openFinding)) build.setOpenFinding(null)
+  say(markedAllSaid(marked, steppedFindings().length, keyHint('edit.undo')))
 }
 
 /* ---------------------------------------------------------------------- connectors */

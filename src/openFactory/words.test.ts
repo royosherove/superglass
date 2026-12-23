@@ -667,6 +667,32 @@ describe('what is said of what a folder lacks across its files', () => {
     expect(acrossFilesAnswer({ found: 5, kept: FIVE }).things.map((thing) => `  ${thing.file}${thing.line === null ? '' : `, line ${thing.line}`}: ${thing.sentence}`)).toEqual(acrossFilesSaid({ found: 5, kept: FIVE }).slice(1))
   })
 
+  /** One of each kind beside the five, as an orchard's folder could lack them. */
+  const SEVEN_MORE: AcrossFinding[] = [
+    { kind: 'blueprintWorkerNotForeman', file: 'factory.yaml', line: 8, name: 'picker' },
+    { kind: 'spawnableByWithBlueprint', file: 'workers/picker/worker.md', line: 3 },
+    { kind: 'stageNotThere', file: 'automations/at-dawn/automation.md', line: 3, name: 'cellar' },
+    { kind: 'stageWithNoBlueprint', file: 'scorers/ripeness/scorer.md', line: 3, name: 'strain' },
+    { kind: 'taskNotThere', file: 'benchmarks/harvests/suite.yaml', line: 5, name: 'windfalls' },
+    { kind: 'taskListedTwice', file: 'benchmarks/harvests/suite.yaml', line: 6, name: 'early-apples' },
+    { kind: 'taskNotListed', file: 'benchmarks/harvests/tasks/late-pears.yaml', line: null },
+  ]
+
+  it('says each of the seven more kinds in a sentence of its own, and answers the same sentence', () => {
+    const said = [
+      '  factory.yaml, line 8: the worker "picker" runs the blueprint here. The spec asks for the foreman there, and this worker is not the foreman.',
+      '  workers/picker/worker.md, line 3: this worker has the key spawnableBy. The spec asks for none where factory.yaml has a blueprint: the blueprint says who starts whom.',
+      '  automations/at-dawn/automation.md, line 3: the stage "cellar" is named here, and the blueprint has no stage of that name.',
+      '  scorers/ripeness/scorer.md, line 3: the stage "strain" is named here, and factory.yaml has no blueprint with stages.',
+      '  benchmarks/harvests/suite.yaml, line 5: the task "windfalls" is in this list, and the suite has no file of that name under tasks.',
+      '  benchmarks/harvests/suite.yaml, line 6: the task "early-apples" is in this list more than once. The spec asks for each task once.',
+      '  benchmarks/harvests/tasks/late-pears.yaml: this task file is not in the list of tasks of its suite.',
+    ]
+    expect(acrossFilesSaid({ found: 7, kept: SEVEN_MORE })).toEqual(['The spec also asks for 7 things that are not in this folder:', ...said])
+    expect(acrossFilesAnswer({ found: 7, kept: SEVEN_MORE }).things.map((thing) => `  ${thing.file}${thing.line === null ? '' : `, line ${thing.line}`}: ${thing.sentence}`)).toEqual(said)
+    expect(acrossFilesAnswer({ found: 7, kept: SEVEN_MORE }).things.map((thing) => thing.kind)).toEqual(SEVEN_MORE.map((one) => one.kind))
+  })
+
   it('prints the first 20 and counts the rest, and says how many of them --json names', () => {
     const all = acrossFilesSaid({ found: 25, kept: many(25) })
     expect([all.length, all[0], all[21]]).toEqual([22, 'The spec also asks for 25 things that are not in this folder:', '  and 5 more: --json names them.'])
@@ -682,9 +708,19 @@ describe('what is said of what a folder lacks across its files', () => {
     ['workerNotThere', HOSTILE],
     ['runnerNotThere', HOSTILE],
     ['wayOnToNoStage', HOSTILE],
+    ['blueprintWorkerNotForeman', HOSTILE],
+    ['stageNotThere', HOSTILE],
+    ['stageWithNoBlueprint', HOSTILE],
+    ['taskNotThere', HOSTILE],
+    ['taskListedTwice', HOSTILE],
     ['workerNotThere', LONG],
     ['runnerNotThere', LONG],
     ['wayOnToNoStage', LONG],
+    ['blueprintWorkerNotForeman', LONG],
+    ['stageNotThere', LONG],
+    ['stageWithNoBlueprint', LONG],
+    ['taskNotThere', LONG],
+    ['taskListedTwice', LONG],
   ] as const)('says the name of a %s on one line, sixty letters of it at the most, with no mark that a terminal obeys', (kind, name) => {
     const lacks: AcrossFiles = { found: 2, kept: [{ kind, file: 'factory.yaml', line: 3, name }, { kind: 'endNotReached', file: 'factory.yaml', line: 9, stage: name }] }
     const said = acrossFilesSaid(lacks)
@@ -697,10 +733,10 @@ describe('what is said of what a folder lacks across its files', () => {
     expect(said[1].length).toBeLessThan(260)
   })
 
-  it('answers the path of a file cut as a word of a file is', () => {
+  it.each(['noRubric', 'taskNotListed'] as const)('answers the path of a file cut as a word of a file is: %s', (kind) => {
     const file = `scorers/${'g'.repeat(FACTORY_FOLDER_LIMITS.path + 40)}/scorer.md`
-    const [thing] = acrossFilesAnswer({ found: 1, kept: [{ kind: 'noRubric', file, line: null }] }).things
+    const [thing] = acrossFilesAnswer({ found: 1, kept: [{ kind, file, line: null }] }).things
     expect(thing.file.length).toBeLessThanOrEqual(FACTORY_FOLDER_LIMITS.path + 1)
-    expect(acrossFilesSaid({ found: 1, kept: [{ kind: 'noRubric', file, line: null }] })[1].length).toBeLessThan(160)
+    expect(acrossFilesSaid({ found: 1, kept: [{ kind, file, line: null }] })[1].length).toBeLessThan(160)
   })
 })

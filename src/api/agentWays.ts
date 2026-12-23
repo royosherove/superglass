@@ -603,6 +603,8 @@ const WAYS: AgentWayTable['ways'] = {
   'build.edit': { op: 'updateShape' },
   'build.fix': { op: 'updateShape' },
   'build.intended': { op: 'updateShape' },
+  // Every listed finding at once: an agent writes the same mark on each shape, in one batch.
+  'build.intendedAll': { op: 'updateShape' },
   'build.by.agent': { op: 'updateShape' },
   'build.by.code': { op: 'updateShape' },
   'build.by.person': { op: 'updateShape' },

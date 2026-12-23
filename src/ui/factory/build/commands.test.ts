@@ -10,6 +10,7 @@ import { registerAdvice, useRun } from '../../../factory'
 import { adviseFactory } from '../../../factory/advice'
 import type { Finding, Fix } from '../../../factory/advice'
 import { lineToFinishDoc } from '../../../factory/advice/testkit'
+import { MARK_ALL_ID, MARK_ALL_TITLE, NONE_CAN_BE_LEFT } from '../../../factory/words/allIntended'
 import { createDocument, createEdge, createNode } from '../../../model/defaults'
 import { resolveEdgeFactory, resolveNodeFactory } from '../../../model/factory'
 import type { ArchDocument } from '../../../model/types'
@@ -55,6 +56,7 @@ const SPECIFIED: Array<[id: string, title: string, ...chords: string[]]> = [
   ['build.finding.previous', 'Go to the previous thing to fix', 'Shift+8'],
   ['build.fix', 'Fix it: the first fix offered', 'Shift+Z'],
   ['build.intended', 'Mark this finding as intended'],
+  [MARK_ALL_ID, MARK_ALL_TITLE],
   ['build.findings', 'Show what to fix'],
   ['build.role.next', 'Connector: next kind (hand-off, call, use, relation)'],
   ['build.role.flow', 'Connector: make it a hand-off'],
@@ -80,7 +82,7 @@ const KEPT: Array<[id: string, title: string]> = [
 ]
 
 /** The whole list in the order of the Factory menu's "Build" submenu. */
-const TABLE: Array<[id: string, title: string, ...chords: string[]]> = [...SPECIFIED.slice(0, 16), ...KEPT, ...SPECIFIED.slice(16)]
+const TABLE: Array<[id: string, title: string, ...chords: string[]]> = [...SPECIFIED.slice(0, 17), ...KEPT, ...SPECIFIED.slice(17)]
 const IDS = TABLE.map(([id]) => id)
 
 /** The six chords a view may have (2.6), and what each is in Build. Shift+6 adds a block, later: nothing yet. */
@@ -267,6 +269,7 @@ describe('the list of commands', () => {
       'build.finding.previous',
       'build.fix',
       'build.intended',
+      MARK_ALL_ID,
       'build.role.next',
       'build.role.flow',
       'build.role.call',
@@ -678,6 +681,33 @@ describe('what to fix', () => {
     expect(enabled('build.intended')).toBe(true)
     run('build.intended')
     expect(actions.markIntended).toHaveBeenLastCalledWith(oneReview)
+    expect(node('n_main').factory?.facts).toEqual({ 'intended.oneReview': 'yes' })
+    undo()
+    expect(node('n_main').factory).toBeUndefined()
+  })
+
+  it('"Mark all findings as intended" is there while the list shows a finding that can be left as it is, and says why when not', () => {
+    listIs()
+    expect(enabled(MARK_ALL_ID)).toBe(false)
+    expect(why(MARK_ALL_ID)).toBe('Nothing to fix')
+    listIs(noWayIn)
+    expect(enabled(MARK_ALL_ID)).toBe(false)
+    expect(why(MARK_ALL_ID)).toBe(NONE_CAN_BE_LEFT)
+    // An idea counts only while ideas are shown.
+    listIs(noWayIn, { ...idea, fixes: [intended], intendedAt: { node: 'n_bedrock' } })
+    expect(enabled(MARK_ALL_ID)).toBe(false)
+    useBuild.getState().setShowIdeas(true)
+    expect(enabled(MARK_ALL_ID)).toBe(true)
+    expect(why(MARK_ALL_ID)).toBeUndefined()
+    useBuild.getState().setShowIdeas(false)
+  })
+
+  it('"Mark all findings as intended" marks every listed finding that can be left, with none open, in one undo step', () => {
+    listIs(oneReview, noWayIn)
+    expect(useBuild.getState().openFinding).toBeNull()
+    expect(getCommand(MARK_ALL_ID)?.keys ?? []).toEqual([])
+    run(MARK_ALL_ID)
+    expect(actions.markAllIntended).toHaveBeenCalledTimes(1)
     expect(node('n_main').factory?.facts).toEqual({ 'intended.oneReview': 'yes' })
     undo()
     expect(node('n_main').factory).toBeUndefined()

@@ -523,8 +523,8 @@ A factory folder written in the Open Factory Spec may come from somebody else. `
   path can be. Four words of a file are said by the same rule: the factory's name, its `schemaVersion`, a key
   that is written twice and a mark that a text may not begin with, all but the `schemaVersion` between
   quotation marks even where they are plain. With `--dry-run`, so are the name of a stage, and the name that a
-  file gives to a worker, to a runner or to the stage that a transition goes to, where the answer says that
-  one is not in the folder. With `--dry-run`, so are a key that the spec does not know and a
+  file gives to a worker, to a runner, to a stage or to a task, where the answer says what the spec asks for
+  that is not in the folder. With `--dry-run`, so are a key that the spec does not know and a
   value where the spec fixes another, with its key. So are the keys above them and above a key that is
   missing, such as the name of a stage or a gate. The files are judged against a copy of the spec's schemas,
   and no schema is read from a folder. No other text of a file is said. In the answer of `--json` a name

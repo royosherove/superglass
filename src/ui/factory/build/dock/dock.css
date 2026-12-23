@@ -58,8 +58,8 @@
   overflow-wrap: anywhere;
 }
 
-/* The line that says how many findings are not listed, with its button: above the list, in the room of its lines.
-   In a narrow dock the button goes under the sentence. */
+/* A line with a button above the list, in the room of its lines: how many findings are not listed, and how many
+   of the listed ones can be left as they are. In a narrow dock the button goes under the sentence. */
 .build-dock__rest {
   display: flex;
   flex: none;

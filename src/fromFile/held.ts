@@ -94,7 +94,7 @@ export function held(name: string, file?: { head: Uint8Array; size: number; whol
   // How far the file is judged: all of a file that its caller holds whole, else as far as the caller read.
   const [bytes, most] = whole === undefined ? [file.head, file.most] : [whole, whole.length]
   const judged = `${lines}${asText ? furtherOn(bytes, cut, can === 'offer', most) : ''}`
-  const seems = seemsSecret(name, judged, true, most)
+  const seems = seemsSecret(name, judged, true, most, bytes)
   const never = seems !== null && seems.line !== null && !seems.mayBeSent ? neverSent(name, judged, most) : null
   return { seems, ...(never === null ? {} : { never }), can, handed }
 }

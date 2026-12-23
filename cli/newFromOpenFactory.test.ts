@@ -13,6 +13,7 @@ import { bytesOfKept, keptFilesOf } from '../src/model/factoryFolder'
 import { FACTORY_LIMITS, LIMITS, parseDocument, serializeDocument } from '../src/model/validate'
 import { factoryOf, fixtureFiles } from '../src/testing/factoryFolders'
 import { FACTORY_DRAWING_LIMITS, FACTORY_FOLDER_LIMITS, SPEC_FINDINGS_LIMITS } from '../src/openFactory'
+import type { AcrossFinding } from '../src/openFactory'
 import { EXIT } from './errors'
 import { commandName } from './host/installed'
 import type { Io } from './io'
@@ -1195,8 +1196,209 @@ describe('superglass new --from-open-factory <folder> --dry-run: what the folder
     expect(guide).toContain('`acrossFiles`: with `--dry-run`, what the spec asks for that is not in the folder, as `{ found, things }`.')
     const { things } = JSON.parse((await dryRun(await folderOf(KILN_LACKS_FIVE), '--json')).out).acrossFiles
     for (const kind of new Set<string>(things.map((thing: { kind: string }) => thing.kind))) expect(guide).toContain(`\`${kind}\``)
-    expect(await read('SECURITY.md')).toContain('With `--dry-run`, so are the name of a stage, and the name that a file gives to a worker, to a runner or to the stage that a transition goes to, where the answer says that one is not in the folder.')
+    expect(await read('SECURITY.md')).toContain('With `--dry-run`, so are the name of a stage, and the name that a file gives to a worker, to a runner, to a stage or to a task, where the answer says what the spec asks for that is not in the folder.')
     expect((await said(['new', '--help'])).out).toContain('what the spec asks for that is not in the folder, such\n')
+  })
+})
+
+/** An orchard: a grower (the foreman), a picker, a barrow to run in, a press that holds one more stage, and a suite of harvests with two tasks. */
+const ORCHARD_FACTORY = [
+  'schemaVersion: "0.1"', // 1
+  'name: orchard', // 2
+  'repositories: []', // 3
+  'workerDefaults:', // 4
+  '  model: auto', // 5
+  '  runner: barrow', // 6
+  'blueprint:', // 7
+  '  worker: grower', // 8
+  '  start:', // 9
+  '    to: pick', // 10
+  '  stages:', // 11
+  '    pick:', // 12
+  '      worker: picker', // 13
+  '      prompt: Pick the ripe ones.', // 14
+  '      to: press', // 15
+  '    press:', // 16
+  '      worker: grower', // 17
+  '      to: end', // 18
+  '      start:', // 19
+  '        to: strain', // 20
+  '      stages:', // 21
+  '        strain:', // 22
+  '          worker: picker', // 23
+  '          prompt: Strain the juice.', // 24
+  '          to: end', // 25
+]
+/** The orchard's factory.yaml with some of its lines written anew, each by its number. */
+const orchardFactory = (lines: Record<number, string>): string => `${ORCHARD_FACTORY.map((line, nth) => lines[nth + 1] ?? line).join('\n')}\n`
+const orchardPicker = (...more: string[]): string => ['---', 'description: Picks the fruit.', ...more, '---', 'Pick the fruit.', ''].join('\n')
+/** An automation that starts at dawn: `starts` is its line 3. */
+const orchardAtDawn = (starts: string): string => ['---', 'enabled: true', starts, 'triggers:', '  - provider: schedule', '    event: cron_fired', '    schedule:', '      name: every dawn', '      cron: "0 5 * * *"', '---', 'Begin the day.', ''].join('\n')
+/** A scorer of ripeness: `judges` are its lines from 4 on. */
+const orchardRipeness = (...judges: string[]): string =>
+  ['---', 'name: ripeness', 'description: Judges how ripe a crate is.', ...judges, 'labels:', '  - value: ripe', '    score: 1.0', '    description: Every fruit is ripe.', '  - value: green', '    score: 0.0', '    description: Some are not.', 'passingScore: 0.5', '---', 'Is every fruit in the crate ripe?', ''].join('\n')
+/** The suite of the harvests: `judges` is its line 3 and `tasks` are its lines from 5 on; `worker` is the worker of its one configuration. */
+const orchardHarvests = (judges: string, tasks: readonly string[], worker = 'picker'): string =>
+  ['name: harvests', 'description: Crates from two weeks of the season.', judges, 'tasks:', ...tasks.map((task) => `  - ${task}`), 'configurations:', '  - name: usual', '    workers:', `      - worker: ${worker}`, '        model: auto', ''].join('\n')
+const orchardTask = (fruit: string): string => `title: A crate of ${fruit}\nprompt: Strain a crate of ${fruit}.\nsuccessCriteria: The juice is clear.\n`
+const ORCHARD: Record<string, string> = {
+  'factory.yaml': orchardFactory({}),
+  'workers/grower/worker.md': '---\ndescription: Tends the orchard.\nworkerRole: foreman\n---\nTend the orchard.\n',
+  'workers/picker/worker.md': orchardPicker(),
+  'runners/barrow.yaml': 'description: A barrow under the trees.\nplatform:\n  os: linux\n  linux:\n    dockerImage: orchard:1\n',
+  'automations/at-dawn/automation.md': orchardAtDawn('stage: strain'),
+  'scorers/ripeness/scorer.md': orchardRipeness('stages:', '  - strain'),
+  'benchmarks/harvests/suite.yaml': orchardHarvests('stage: strain', ['early-apples', 'late-pears']),
+  'benchmarks/harvests/tasks/early-apples.yaml': orchardTask('early apples'),
+  'benchmarks/harvests/tasks/late-pears.yaml': orchardTask('late pears'),
+}
+/** The orchard with each rule of the names broken once: every one that can be broken beside a blueprint. */
+const ORCHARD_LACKS: Record<string, string> = {
+  ...ORCHARD,
+  'factory.yaml': orchardFactory({ 8: '  worker: picker' }),
+  'workers/picker/worker.md': orchardPicker('spawnableBy:', '  - grower'),
+  'automations/at-dawn/automation.md': orchardAtDawn('stage: cellar'),
+  'scorers/ripeness/scorer.md': orchardRipeness('workers:', '  - carter'),
+  'benchmarks/harvests/suite.yaml': orchardHarvests('stage: strain', ['early-apples', 'windfalls', 'early-apples'], 'loader'),
+}
+const ORCHARD_LACKS_SAID = [
+  'The spec also asks for 8 things that are not in this folder:',
+  '  factory.yaml, line 8: the worker "picker" runs the blueprint here. The spec asks for the foreman there, and this worker is not the foreman.',
+  '  workers/picker/worker.md, line 3: this worker has the key spawnableBy. The spec asks for none where factory.yaml has a blueprint: the blueprint says who starts whom.',
+  '  automations/at-dawn/automation.md, line 3: the stage "cellar" is named here, and the blueprint has no stage of that name.',
+  '  scorers/ripeness/scorer.md, line 5: the worker "carter" is named here, and the folder has no worker of that name.',
+  '  benchmarks/harvests/suite.yaml, line 6: the task "windfalls" is in this list, and the suite has no file of that name under tasks.',
+  '  benchmarks/harvests/suite.yaml, line 7: the task "early-apples" is in this list more than once. The spec asks for each task once.',
+  '  benchmarks/harvests/suite.yaml, line 11: the worker "loader" is named here, and the folder has no worker of that name.',
+  '  benchmarks/harvests/tasks/late-pears.yaml: this task file is not in the list of tasks of its suite.',
+]
+/** The orchard with no blueprint, where a list spawnableBy names a worker that is not there and an automation names a stage. */
+const YARD_LACKS: Record<string, string> = {
+  ...ORCHARD,
+  'factory.yaml': `${ORCHARD_FACTORY.slice(0, 6).join('\n')}\n`,
+  'workers/picker/worker.md': orchardPicker('spawnableBy:', '  - grower', '  - carter'),
+  'scorers/ripeness/scorer.md': orchardRipeness('workers:', '  - picker'),
+  'benchmarks/harvests/suite.yaml': orchardHarvests('worker: picker', ['early-apples', 'late-pears']),
+}
+const YARD_LACKS_SAID = [
+  'The spec also asks for 2 things that are not in this folder:',
+  '  workers/picker/worker.md, line 5: the worker "carter" is named here, and the folder has no worker of that name.',
+  '  automations/at-dawn/automation.md, line 3: the stage "strain" is named here, and factory.yaml has no blueprint with stages.',
+]
+
+describe('superglass new --from-open-factory <folder> --dry-run: the names that the files beside factory.yaml say, and the tasks of a suite', () => {
+  const dryRun = (folder: string, ...more: string[]): Promise<{ exit: number; out: string; err: string }> => said(['new', '--from-open-factory', folder, '--dry-run', ...more])
+  const CHECKED = `The keys of these 9 files ${FOUND_NOTHING}`
+
+  it('says nothing more of the orchard, whose automation, scorer and suite enter a stage inside a stage', async () => {
+    const answer = await dryRun(await folderOf(ORCHARD))
+    expect([answer.exit, answer.out.split('\n').slice(-2)]).toEqual([EXIT.ok, [CHECKED, NOTHING_WAS_MADE]])
+  })
+
+  it('says each thing of a folder that breaks each rule once, a line each with its file and its line, after the check of the keys and before the last line, as docs/open-factory.md shows it', async () => {
+    const answer = await dryRun(await folderOf(ORCHARD_LACKS))
+    const shown = [CHECKED, ...ORCHARD_LACKS_SAID, NOTHING_WAS_MADE]
+    expect(answer.out.split('\n').slice(-shown.length)).toEqual(shown)
+    const page = await readFile(fileURLToPath(new URL('../docs/open-factory.md', import.meta.url)), 'utf8')
+    expect(page).toContain(`\`\`\`\n${shown.join('\n')}\n\`\`\``)
+  })
+
+  it('is told by docs/open-factory.md with every kind that the code can say, each of which one of the three made-up folders is said to lack', async () => {
+    /** Every kind, held whole by the type check: a new kind is no kind until it stands here. */
+    const EVERY_KIND: Record<AcrossFinding['kind'], true> = {
+      workerNotThere: true,
+      runnerNotThere: true,
+      wayOnToNoStage: true,
+      endNotReached: true,
+      noRubric: true,
+      blueprintWorkerNotForeman: true,
+      spawnableByWithBlueprint: true,
+      stageNotThere: true,
+      stageWithNoBlueprint: true,
+      taskNotThere: true,
+      taskListedTwice: true,
+      taskNotListed: true,
+    }
+    const guide = (await readFile(fileURLToPath(new URL('../docs/open-factory.md', import.meta.url)), 'utf8')).replace(/\s+/g, ' ')
+    const list = guide.slice(guide.indexOf('- `acrossFiles`: with `--dry-run`'), guide.indexOf('- `made`:'))
+    const said = new Set<string>()
+    for (const files of [KILN_LACKS_FIVE, ORCHARD_LACKS, YARD_LACKS]) {
+      for (const thing of JSON.parse((await dryRun(await folderOf(files), '--json')).out).acrossFiles.things) said.add(thing.kind)
+    }
+    expect([...said].sort()).toEqual(Object.keys(EVERY_KIND).sort())
+    expect(Object.keys(EVERY_KIND).filter((kind) => !list.includes(`\`${kind}\``))).toEqual([])
+    expect(list).toContain('`line` is `null` for `noRubric` and `taskNotListed`, which are of the whole file.')
+    expect(guide).toContain('no worker is said to be missing, and so it is for a runner. Where you left out a task file, no task of its suite is said to be missing.')
+  })
+
+  it('says a worker of a list spawnableBy and a stage that is named where factory.yaml has no blueprint', async () => {
+    const answer = await dryRun(await folderOf(YARD_LACKS))
+    const shown = [CHECKED, ...YARD_LACKS_SAID, NOTHING_WAS_MADE]
+    expect(answer.out.split('\n').slice(-shown.length)).toEqual(shown)
+  })
+
+  it('ends with the exit code that the folder has with nothing to say', async () => {
+    expect([(await dryRun(await folderOf(ORCHARD))).exit, (await dryRun(await folderOf(ORCHARD_LACKS))).exit, (await dryRun(await folderOf(YARD_LACKS))).exit]).toEqual([EXIT.ok, EXIT.ok, EXIT.ok])
+  })
+
+  it('answers the same things under the key acrossFiles of --json, each with its file, line, kind and sentence', async () => {
+    const answer = JSON.parse((await dryRun(await folderOf(ORCHARD_LACKS), '--json')).out)
+    const kinds = ['blueprintWorkerNotForeman', 'spawnableByWithBlueprint', 'stageNotThere', 'workerNotThere', 'taskNotThere', 'taskListedTwice', 'workerNotThere', 'taskNotListed']
+    expect(answer.acrossFiles.found).toBe(8)
+    expect(answer.acrossFiles.things.map((thing: { kind: string }) => thing.kind)).toEqual(kinds)
+    expect(answer.acrossFiles.things.map(({ file, line, sentence }: { file: string; line: number | null; sentence: string }) => `  ${file}${line === null ? '' : `, line ${line}`}: ${sentence}`)).toEqual(ORCHARD_LACKS_SAID.slice(1))
+    expect(Object.keys(answer)).toEqual(Object.keys(JSON.parse((await dryRun(await folderOf(ORCHARD), '--json')).out)))
+    const yard = JSON.parse((await dryRun(await folderOf(YARD_LACKS), '--json')).out)
+    expect(yard.acrossFiles.things.map((thing: { kind: string }) => thing.kind)).toEqual(['workerNotThere', 'stageWithNoBlueprint'])
+  })
+
+  it('has no line and no key for them where the folder is drawn', async () => {
+    const folder = await folderOf(ORCHARD_LACKS)
+    const drawn = await said(['new', '--from-open-factory', folder, '--dir', await emptyFolder()])
+    const answered = await said(['new', '--json', '--from-open-factory', folder, '--dir', await emptyFolder()])
+    expect([drawn.exit, drawn.out.includes('The spec also asks'), 'acrossFiles' in JSON.parse(answered.out)]).toEqual([EXIT.ok, false, false])
+  })
+
+  it('says no task to be missing where a task file of the suite was left out with --leave-out, and goes on saying the rest', async () => {
+    const folder = await folderOf(ORCHARD_LACKS)
+    const left = await dryRun(folder, '--leave-out', 'benchmarks/harvests/tasks/late-pears.yaml')
+    expect(left.exit).toBe(EXIT.ok)
+    expect(left.out).toContain('The spec also asks for 6 things that are not in this folder:')
+    expect(left.out).not.toContain('has no file of that name under tasks')
+    expect(left.out).not.toContain('this task file is not in the list')
+    expect(left.out).toContain('the task "early-apples" is in this list more than once.')
+  })
+
+  it('says no worker to be missing where a worker was left out with --leave-out, and goes on saying the rest', async () => {
+    const left = await dryRun(await folderOf(ORCHARD_LACKS), '--leave-out', 'workers/grower/worker.md')
+    expect(left.exit).toBe(EXIT.ok)
+    expect(left.out).toContain('The spec also asks for 6 things that are not in this folder:')
+    expect(left.out).not.toContain('has no worker of that name')
+    expect(left.out).toContain('the stage "cellar" is named here')
+  })
+
+  it('says nothing more of a foreman written in capitals, nor of a suite with no list and no task file', async () => {
+    const rest = Object.fromEntries(Object.entries(ORCHARD).filter(([file]) => !file.includes('/tasks/')))
+    const files = { ...rest, 'workers/grower/worker.md': '---\ndescription: Tends the orchard.\nworkerRole: FOREMAN\n---\nTend the orchard.\n', 'benchmarks/harvests/suite.yaml': orchardHarvests('stage: strain', []).replace('tasks:\n', '') }
+    const answer = await dryRun(await folderOf(files))
+    expect([answer.exit, answer.out.includes('The spec also asks'), answer.out.split('\n').at(-1)]).toEqual([EXIT.ok, false, NOTHING_WAS_MADE])
+  })
+
+  it('draws each of the six made-up folders that stand as before, and ends their dry run as before', async () => {
+    const rows: Array<[string, number, string | undefined, number]> = []
+    for (const name of ['tiny', 'ticket-line', 'page-line', 'odd', 'as-the-examples', 'busy']) {
+      const drawn = await said(['new', '--from-open-factory', name, '--file', path.join(await emptyFolder(), 'drawn.superglass.json')])
+      rows.push([name, drawn.exit, /\(\d+ layers?, \d+ shapes?, \d+ connectors?\)/.exec(drawn.out)?.[0], (await said(['new', '--from-open-factory', name, '--dry-run'])).exit])
+    }
+    // The counts are those of the drawer: none of what a dry run says is read where a folder is drawn.
+    expect(rows).toEqual([
+      ['tiny', EXIT.ok, '(2 layers, 2 shapes, 0 connectors)', EXIT.ok],
+      ['ticket-line', EXIT.ok, '(4 layers, 17 shapes, 17 connectors)', EXIT.ok],
+      ['page-line', EXIT.ok, '(4 layers, 22 shapes, 22 connectors)', EXIT.ok],
+      ['odd', EXIT.ok, '(4 layers, 13 shapes, 8 connectors)', EXIT.ok],
+      ['as-the-examples', EXIT.ok, '(3 layers, 6 shapes, 4 connectors)', EXIT.ok],
+      ['busy', EXIT.ok, '(4 layers, 28 shapes, 50 connectors)', EXIT.ok],
+    ])
   })
 })
 

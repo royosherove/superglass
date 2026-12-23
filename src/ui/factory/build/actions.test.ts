@@ -1,10 +1,13 @@
 import { OrthographicCamera } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { describeFactory } from '../../../api/factoryText'
+import { keyHint } from '../../../commands/context'
 import { registerAdvice, useRun } from '../../../factory'
-import { adviseFactory } from '../../../factory/advice'
+import { adviseFactory, canBeMarked } from '../../../factory/advice'
 import type { Finding, Fix } from '../../../factory/advice'
+import { ROOT_FACTS, seedNurseryDoc } from '../../../factory/advice/intendedForAll.testkit'
 import { gapsDoc, lineToFinishDoc } from '../../../factory/advice/testkit'
+import { markedAllSaid } from '../../../factory/words/allIntended'
 import { createDocument, createEdge, createNode } from '../../../model/defaults'
 import { connectDefaults, createScenario, edgeLookForRole, relookDefaults, resolveEdgeFactory } from '../../../model/factory'
 import type { ArchDocument, ID } from '../../../model/types'
@@ -13,6 +16,7 @@ import type { CameraApi } from '../../../scene/bridge'
 import { standInStage } from '../../../scene/overlay/testing/fakeStage'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
+import { withoutWayBack } from '../../lean/lineSays'
 import {
   applyFix,
   backToUsual,
@@ -20,6 +24,7 @@ import {
   editRunFields,
   fixOpenFinding,
   leaveOut,
+  markAllIntended,
   markIntended,
   nextRoleOfSelection,
   setDoer,
@@ -28,6 +33,7 @@ import {
   showFindings,
   unmarkIntended,
 } from './actions'
+import { steppedFindings } from './goTo'
 import { findings, useBuild } from './store'
 
 /**
@@ -511,6 +517,146 @@ describe('"That is intended"', () => {
     unmarkIntended(inside.intendedAt, inside.code)
     expect(doc().openDiagramId ?? null).toBeNull()
     expect(findings().some((one) => one.id === inside.id)).toBe(true)
+  })
+})
+
+describe('"Mark all findings as intended"', () => {
+  /** The ids of the rows that the list shows. */
+  const shown = (): string[] => steppedFindings().map((one) => one.id)
+  const mark = (code: string): Record<string, string> => ({ [`intended.${code}`]: 'yes' })
+  /** The rows that the list shows and a press cannot mark. */
+  const stays = (): string[] => steppedFindings().filter((one) => !canBeMarked(one)).map((one) => one.id)
+
+  beforeEach(() => {
+    useDoc.getState().setDocument(seedNurseryDoc())
+  })
+
+  it('marks every listed row that can be marked, on the stage and inside a shape, in one undo step', () => {
+    const rows = steppedFindings()
+    expect(rows.some((one) => canBeMarked(one) && one.intendedAt?.diagram === 'potting')).toBe(true)
+    expect(rows.some((one) => canBeMarked(one) && one.intendedAt?.diagram === undefined)).toBe(true)
+    const left = stays()
+    expect(left.length).toBeGreaterThan(0)
+    useUI.getState().select({ nodeIds: ['roots'] })
+    const past = steps()
+
+    markAllIntended()
+    expect(steps()).toBe(past + 1)
+    expect(shown()).toEqual(left)
+    expect(doc().nodes.roots.factory?.facts).toEqual({ ...ROOT_FACTS, ...mark('badEndsHere') })
+    expect(doc().diagrams?.potting.nodes.frame.factory?.facts).toEqual(mark('unreached'))
+    // No diagram is opened and nothing else is selected.
+    expect(doc().openDiagramId ?? null).toBeNull()
+    expect(useUI.getState().selection).toEqual({ nodeIds: ['roots'], edgeIds: [] })
+  })
+
+  it('is taken back whole by one Undo, and Redo marks every row again', () => {
+    const before = doc()
+    const listed = shown()
+    markAllIntended()
+    const after = shown()
+    useDoc.getState().undo()
+    expect(doc().nodes).toEqual(before.nodes)
+    expect(doc().diagrams).toEqual(before.diagrams)
+    expect(shown()).toEqual(listed)
+    useDoc.getState().redo()
+    expect(shown()).toEqual(after)
+    expect(doc().nodes.potter.factory?.facts).toEqual(mark('badEndsHere'))
+  })
+
+  it('marks no idea while ideas are not shown, and marks them while they are', () => {
+    const ideas = findings().filter((one) => one.level === 'hint').map((one) => one.id)
+    expect(ideas.length).toBeGreaterThan(0)
+    markAllIntended()
+    expect(findings().filter((one) => one.level === 'hint').map((one) => one.id)).toEqual(ideas)
+    useBuild.getState().setShowIdeas(true)
+    markAllIntended()
+    expect(findings().some((one) => one.level === 'hint')).toBe(false)
+    expect(doc().nodes.gauge.factory?.facts).toEqual(mark('unreached'))
+  })
+
+  it('says once how many rows were marked and how many are still listed, with the way back', () => {
+    useBuild.getState().setShowIdeas(true)
+    const can = steppedFindings().filter(canBeMarked).length
+    const left = stays().length
+    expect(can).toBeGreaterThan(1)
+    markAllIntended()
+    expect(said()).toEqual([markedAllSaid(can, left, keyHint('edit.undo'))])
+  })
+
+  it('says only how many were marked where no row is still listed', () => {
+    useDoc.getState().setDocument(lineToFinishDoc())
+    const can = steppedFindings().length
+    markAllIntended()
+    expect(shown()).toEqual([])
+    expect(said()).toEqual([markedAllSaid(can, 0, keyHint('edit.undo'))])
+  })
+
+  it('does and says nothing at a second press', () => {
+    markAllIntended()
+    const after = doc()
+    const past = steps()
+    useUI.setState({ toasts: [] })
+    markAllIntended()
+    expect(doc()).toBe(after)
+    expect(steps()).toBe(past)
+    expect(said()).toEqual([])
+  })
+
+  it('closes the open finding where its row went, and keeps open one that stays', () => {
+    const gone = steppedFindings().find(canBeMarked)!
+    const [kept] = stays()
+    useBuild.getState().setOpenFinding(gone.id)
+    markAllIntended()
+    expect(useBuild.getState().openFinding).toBeNull()
+
+    useDoc.getState().undo()
+    useBuild.getState().setOpenFinding(kept)
+    markAllIntended()
+    expect(useBuild.getState().openFinding).toBe(kept)
+  })
+
+  it('marks the rows of the other diagrams too with the diagram inside a shape on the stage, and stays there', () => {
+    useDoc.getState().enterDiagram('potter')
+    expect(doc().openDiagramId).toBe('potting')
+    const left = stays()
+    const past = steps()
+    markAllIntended()
+    expect(doc().openDiagramId).toBe('potting')
+    expect(steps()).toBe(past + 1)
+    expect(shown()).toEqual(left)
+    expect(doc().nodes.frame.factory?.facts).toEqual(mark('unreached'))
+    useDoc.getState().exitDiagram()
+    expect(doc().nodes.roots.factory?.facts).toEqual({ ...ROOT_FACTS, ...mark('badEndsHere') })
+  })
+
+  it('marks nothing where the document does not take the change, and says that nothing was changed', () => {
+    const before = doc()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(useDoc.getState(), 'apply').mockImplementation(() => {
+      throw new Error('not taken')
+    })
+    markAllIntended()
+    expect(doc()).toBe(before)
+    expect(said()).toEqual(['That fix did not work: nothing was changed.'])
+  })
+
+  it('writes on a shape of a locked layer, as the mark of one finding does', () => {
+    const locked = seedNurseryDoc()
+    locked.layers[0].locked = true
+    useDoc.getState().setDocument(locked)
+    markIntended(finding('badEndsHere'))
+    expect(doc().nodes.potter.factory?.facts).toEqual(mark('badEndsHere'))
+    markAllIntended()
+    expect(doc().nodes.roots.factory?.facts).toEqual({ ...ROOT_FACTS, ...mark('badEndsHere') })
+  })
+
+  it('is said beside the Undo of the simple interface without its last sentence, in 80 letters at the most', () => {
+    // The key of Undo on a Mac, by its number: the sign of the Command key and Z.
+    const key = '\u2318Z'
+    const beside = withoutWayBack(markedAllSaid(9999, 9999, ` (${key})`), key)
+    expect(beside).toBe('Marked 9,999 findings as intended. 9,999 are still listed.')
+    expect(beside.length).toBeLessThanOrEqual(80)
   })
 })
 

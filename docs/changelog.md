@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- A new page, `docs/layers.md`, says how a shape, a zone or a group goes to another layer: a drag onto
+  the sheet of the layer beside in the 3D view, the key that keeps it on its own layer, Shift and a
+  drag or two keys for a floor above or below, and the rows that name a layer where no sheet shows.
+  The list of pages in `docs/README.md` leads to it.
+- `superglass new --from-open-factory <folder> --dry-run` finds more across the files of a factory
+  folder that the spec does not take. It names a worker that an automation, a scorer, a benchmark or
+  a `spawnableBy` list names, or a stage that an automation, a scorer or a benchmark names, where
+  the folder does not have one of that name. It names a task that a suite lists and has no file for,
+  a task that it lists more than once, and a task file that it does not list. It names the key
+  `spawnableBy` in a worker's file where `factory.yaml` has a blueprint, and a worker that runs the
+  blueprint and is not the foreman. Each is one line with its file, and `--json` has them in
+  `acrossFiles`.
+- Draw from a file: a Terraform file whose password points at a made password, at another
+  resource or at a call (`password = random_password.db.result`) is no longer held back as if
+  it held a secret. A password written out in quotation marks still is.
+- In Story, a story that is captions alone can be stepped from its list of steps on a drawing
+  whose shapes take no part in a run (notes, zones, the shapes of a threat model): a press on a
+  row goes to that step. Copy the story as text and Export the story work on it too.
+- In Build, one press now marks every listed finding that can be left as it is: the button Mark
+  all as intended on a line above the list To fix, or the command Mark all findings as intended.
+  One Undo takes every mark back.
 - Add a gradient to a fill from the right-click menu. Right-click a plain shape or a zone, open
   More and choose "Add a gradient to the fill", under "Fill with a picture…": the fill of every
   selected shape that takes a gradient runs downward into a shade of its colour, in one Undo
