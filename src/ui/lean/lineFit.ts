@@ -1,6 +1,6 @@
-import { useLayoutEffect } from 'react'
+import { useCallback, useLayoutEffect, useSyncExternalStore } from 'react'
 import type { RefObject } from 'react'
-import { fitFreeRoom, useFreeRoom } from '../chrome/freeRoom'
+import { fitFreeRoom, FORM, useFreeRoom } from '../chrome/freeRoom'
 
 /*
  * The measured fit of the simple UI's (UI-v2's) lines, by the house's own rule (../chrome/freeRoom.ts): a line
@@ -25,8 +25,8 @@ export const PLACE_FORMS = ['whole', 'no-waits', 'no-counts', 'short-scenario', 
  * mode's name · the way back in its short words, the name of the interface it goes to · the sentence free to end in "…", but not before the end of its first clause · so that the clause
  * stands, the layer's button reads its word alone · and then the figure after "Fit" leaves · last: the sentence
  * gives down to nothing, and after that the facts of a state are cut. Never: "Sheets" (it stands in 3D only,
- * and in every form its room comes out of the sentence, of its first clause too), the layer's button, the way
- * back, the pair, "Fit", "3D", the kept words.
+ * and in every form its room comes out of the sentence, of its first clause too, but for a sentence that stands
+ * for a longer hint, which counts whole), the layer's button, the way back, the pair, "Fit", "3D", the kept words.
  */
 export const FOOT_FORMS = ['whole', 'no-dimmed', 'short-layer', 'short-find', 'no-mode-name', 'short-switch', 'short-says', 'layer-alone', 'no-zoom', 'least'] as const
 
@@ -37,7 +37,9 @@ const TEXT_SIZE = 'data-text-size'
  * Keeps a line fitted: as the house's rule does, when the room's width or the font changes; and whenever the
  * words inside the row change, by a watch of the row's own nodes (the classic run chip changes its words by
  * itself) and of their classes ("Said earlier" comes into the row and leaves it by a class), and when the size
- * of the interface's text changes. A form changes no node and no class, so this cannot loop.
+ * of the interface's text changes. A form changes no node and no class, so this cannot loop; the one part that
+ * reads the form (`useLineForm`) turns its words in the last form alone and keeps its claim, by which the line
+ * is in that form again.
  */
 export function useLineFit(room: RefObject<HTMLElement | null>, forms: readonly string[]): void {
   useFreeRoom(room, forms)
@@ -56,4 +58,26 @@ export function useLineFit(room: RefObject<HTMLElement | null>, forms: readonly 
       text.disconnect()
     }
   }, [room, forms])
+}
+
+/** Tells no change: a page with no room or no watcher of attributes has no form to hear of. */
+const NO_WATCH = (): void => {}
+
+/**
+ * The form that a line is laid in, for a part of the line that reads differently in one of them: null until the
+ * first fit, and drawn again whenever the fit lays the line in another form.
+ */
+export function useLineForm(room: RefObject<HTMLElement | null>): string | null {
+  const form = useCallback(() => room.current?.getAttribute(FORM) ?? null, [room])
+  const watch = useCallback(
+    (changed: () => void) => {
+      const element = room.current
+      if (!element || typeof MutationObserver === 'undefined') return NO_WATCH
+      const marked = new MutationObserver(changed)
+      marked.observe(element, { attributes: true, attributeFilter: [FORM] })
+      return () => marked.disconnect()
+    },
+    [room],
+  )
+  return useSyncExternalStore(watch, form, form)
 }

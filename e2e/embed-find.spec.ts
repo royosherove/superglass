@@ -18,7 +18,8 @@ import { rested } from './embedKit.ts'
 // turns the view or walks the saved views. Escape closes the field, and leaving the screen puts the view back.
 // The drawing is the same after all of it. The build of this file is the build of `npm run build:viewer` with
 // one thing more: the script of its frame ends with a handle that says what the drawing is as a file, where
-// the camera looks, which shape is lit, and how long the finder takes, and that goes inside a shape as a press does.
+// the camera looks, which shape is lit, where a shape stands in the frame, and how long the finder takes, and that
+// goes inside a shape as a press does.
 
 test.describe.configure({ mode: 'serial' })
 test.use({ viewport: { width: 1000, height: 700 }, colorScheme: 'dark' })
@@ -27,6 +28,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const FOLDER = join(ROOT, 'test-results', 'embed-find')
 const from = (file: string): string => JSON.stringify(join(ROOT, file))
 const WITH_A_HANDLE = `import ${from('src/embed/viewer/viewerFrame.tsx')}
+import { shapeInFrame } from ${from('src/embed/viewer/card/shapeInFrame')}
 import { goInside } from ${from('src/embed/viewer/wayInside')}
 import { MOST_NAMES, namesFound } from ${from('src/embed/viewer/nameFinder')}
 import { indexItems } from ${from('src/find/items')}
@@ -37,6 +39,7 @@ import { useUI } from ${from('src/store/uiStore')}
 import { asRead } from ${from('src/ui/wrap/words')}
 Object.assign(window, {
   __file: () => serializeDocument(useDoc.getState().doc),
+  __box: (shape) => shapeInFrame(shape),
   __inside: (shape) => goInside(shape),
   __lit: () => useUI.getState().hoveredNodeId,
   __looks: () => {
@@ -350,3 +353,82 @@ for (const [across, down] of [
     expect(said).toEqual([])
   })
 }
+
+/** A place of the page, in px. */
+interface Place {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+/** How far around the box of a shape its place reaches, in px: room for the outline of a lit shape. */
+const RING_ROOM = 12
+/** Whether two places share no pixel. */
+const apart = (one: Place, other: Place): boolean => one.x + one.width <= other.x || other.x + other.width <= one.x || one.y + one.height <= other.y || other.y + other.height <= one.y
+
+/** A picture of one place of the page once it stands still: two pictures a moment apart that are the same bytes. The pointer stays where it is: on the whole screen a pointer that comes onto a shape lights that shape. */
+async function placeAtRest(page: Page, clip: Place, file: string): Promise<Buffer> {
+  let earlier: Buffer = Buffer.alloc(0)
+  await expect
+    .poll(async () => {
+      const now = await page.screenshot({ path: join(FOLDER, file), clip })
+      const still = now.equals(earlier)
+      earlier = now
+      return still
+    })
+    .toBe(true)
+  return earlier
+}
+
+test('the slash: in the small frame it opens nothing; on the whole screen it opens the field with the keyboard in it and nothing typed, a name is typed and Enter goes to it; from a control of the bar the slash brings the keyboard back into the field with the name still in it, and in the field it is a letter; the stage draws a ring around the found shape for as long as it is lit', async ({ page }) => {
+  test.setTimeout(120_000)
+  const { frame, stage, strange, said } = await opened(page, diagram)
+  const file = await asked<string>(stage, '__file')
+  const fit = stage.locator('[data-control="fit"]')
+
+  // In the small frame the key is the page's, also while a control of the bar has the keyboard.
+  await fit.focus()
+  await page.keyboard.press('/')
+  expect([await controls(stage), await list(stage).count()]).toEqual([[...FIVE, 'screen'], 0])
+
+  await turnTheScreen(page, stage, frame, 'IFRAME')
+  await page.keyboard.press('/')
+  await expect(field(stage)).toBeFocused()
+  expect([await field(stage).inputValue(), await word(stage).getAttribute('aria-expanded'), await read(stage)]).toEqual(['', 'true', []])
+
+  await page.keyboard.type('van')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => asked<string | null>(stage, '__lit')).toBe('n_van')
+  await looksAt(stage)
+
+  // The keyboard goes to a control of the bar; the slash brings it back, and the name and the light of the shape stay.
+  await fit.focus()
+  await expect(fit).toBeFocused()
+  await page.keyboard.press('/')
+  await expect(field(stage)).toBeFocused()
+  expect([await field(stage).inputValue(), await asked<string | null>(stage, '__lit'), await list(stage).count()]).toEqual(['van', 'n_van', 1])
+
+  // In the field the slash is a letter.
+  await page.keyboard.press('/')
+  expect([await field(stage).inputValue(), await list(stage).count()]).toEqual(['van/', 1])
+
+  // The ring: the stage draws its outline of a lit shape around the shape that Find went to. The place of the shape,
+  // clear of its card, is one picture while the shape is lit and another once a key in the field has taken the light
+  // and moved nothing.
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => asked<string | null>(stage, '__lit')).toBe('n_van')
+  const there = await looksAt(stage)
+  const { left, top, right, bottom } = await asked<{ left: number; top: number; right: number; bottom: number }>(stage, '__box', 'n_van')
+  const place: Place = { x: Math.floor(left) - RING_ROOM, y: Math.floor(top) - RING_ROOM, width: Math.ceil(right - left) + 2 * RING_ROOM, height: Math.ceil(bottom - top) + 2 * RING_ROOM }
+  const card = await stage.locator('[data-card="shape"]').boundingBox()
+  expect(card !== null && apart(card, place)).toBe(true)
+  const lit = await placeAtRest(page, place, 'ring-lit.png')
+  await page.keyboard.press('Shift')
+  await expect.poll(() => asked<string | null>(stage, '__lit')).toBe(null)
+  const unlit = await placeAtRest(page, place, 'ring-unlit.png')
+  expect([lit.equals(unlit), await looksAt(stage), await field(stage).inputValue()]).toEqual([false, there, 'van'])
+
+  await turnTheScreen(page, stage, frame, null)
+  expect([await list(stage).count(), (await asked<string>(stage, '__file')) === file, strange(), said]).toEqual([0, true, [], []])
+})

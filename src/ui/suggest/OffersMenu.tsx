@@ -9,10 +9,11 @@ import { ContextMenu } from '../kit'
 import type { MenuItem } from '../kit'
 import { stageOnScreen } from '../whatIs/onStage'
 import { Picture } from './Picture'
+import { switchOffers } from './commands'
 import { closeOffersMenu, openOffersMenu, useOffers } from './store'
 import type { OffersMenuAt } from './store'
 import { takeOffer, takeRow } from './take'
-import { listLabel, MENU_LABEL, rowAdds, whyHas, whyNoTrigger } from './words'
+import { listLabel, MENU_LABEL, rowAdds, STOP_OFFERING, whyHas, whyNoTrigger } from './words'
 
 /** The choices of a row's list as rows of a menu: a choice that cannot be taken is greyed and says why. */
 function listRows(offer: ListOffer, host: NodeItem, theme: string): MenuItem[] {
@@ -49,12 +50,23 @@ function lightFirstRow(): void {
   document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown', bubbles: true, cancelable: true }))
 }
 
-/** The rows of the open menu and its name: the list of one row where an offer opened that list, else every row of the shape. */
-function menuOf(doc: ArchDocument, host: NodeItem, listOf: string | null): { items: MenuItem[]; label: string } {
+/**
+ * What ends the list that the offer "More…" opened: the row that turns the offers off. "These" are the offers
+ * that stand beside the shape, so the row stands in no list that was opened another way.
+ */
+const STOP_ROWS: MenuItem[] = [{ type: 'separator' }, { id: 'stop-offering', label: STOP_OFFERING, onSelect: () => switchOffers(false) }]
+
+/**
+ * The rows of the open menu and its name: the list of one row where an offer opened that list, else every row
+ * of the shape, and after them `STOP_ROWS` where the offer "More…" opened it.
+ */
+function menuOf(doc: ArchDocument, host: NodeItem, { listOf, besideOffers }: OffersMenuAt): { items: MenuItem[]; label: string } {
   const theme = shapeThemeOf(doc)
   const offers = offersFor(doc, host)
   const list = offers.filter(opensList).find((offer) => offer.row.id === listOf)
-  return list ? { items: listRows(list, host, theme), label: listLabel(host) } : { items: offers.map((offer) => menuRow(offer, host, theme)), label: MENU_LABEL }
+  if (list) return { items: listRows(list, host, theme), label: listLabel(host) }
+  const rows = offers.map((offer) => menuRow(offer, host, theme))
+  return { items: besideOffers ? [...rows, ...STOP_ROWS] : rows, label: MENU_LABEL }
 }
 
 /**
@@ -82,7 +94,7 @@ export function OffersMenu() {
   const host = menu ? shapeIn(doc.nodes, menu.nodeId) : undefined
   const open = menu !== null && host !== undefined
   const byKey = open && menu.byKey
-  const shown = open ? menuOf(doc, host, menu.listOf) : null
+  const shown = open ? menuOf(doc, host, menu) : null
   const label = shown?.label
 
   useEffect(() => {

@@ -1495,6 +1495,24 @@ const THE_GRADIENT_OF_A_FILL: FirstRows[] = [
   ...inStates(['PLAIN', 'PLAIN_BASIC', 'RUNS', 'RUNS_BASIC'], 'gradient', ['style.gradient', 'insert.asPicture'], A_GRADIENT_BY_ITS_WORD, { greyed: ['insert.asPicture'] }),
 ]
 
+/**
+ * The one command that fills the selected shapes with a picture stands behind (./stepsAside.ts) for every typing but "texture" and "tiled", which found
+ * nothing before it came. So "picture" leads with what it led with, the new command listed under those rows, with a plain shape selected too, where it can
+ * run. Its title typed out finds it alone: it leads there, greyed with nothing selected and with a shape of the example selected (an icon, which draws no
+ * picture on its top), and it can run with a plain shape selected, in both interfaces.
+ */
+const A_PICTURE_FILL_BY_ITS_WORDS = 'the title and the own words of the command that fills shapes with a picture lead with it, which stands behind for every other typing'
+const A_PICTURE_FILL_STANDS_BEHIND = 'the command that fills shapes with a picture takes no first row of “picture”: what led before it came leads'
+const WHAT_PICTURE_LED = ['view.background.picture', 'insert.asPicture', 'explain.showPicture']
+const A_PICTURE_ON_SHAPES: FirstRows[] = [
+  ...inStates(['PLAIN', 'PLAIN_BASIC'], 'fill with a picture', ['style.picture'], A_PICTURE_FILL_BY_ITS_WORDS, { whole: true }),
+  ...inStates(['B0', 'B1', 'BASIC'], 'fill with a picture', ['style.picture'], A_PICTURE_FILL_BY_ITS_WORDS, { whole: true, greyed: ['style.picture'] }),
+  ...inStates(['PLAIN', 'PLAIN_BASIC'], 'texture', ['style.picture'], A_PICTURE_FILL_BY_ITS_WORDS, { whole: true }),
+  ...inStates(['PLAIN', 'PLAIN_BASIC'], 'tiled', ['style.picture'], A_PICTURE_FILL_BY_ITS_WORDS, { whole: true }),
+  ...inStates(['PLAIN', 'PLAIN_BASIC'], 'picture', WHAT_PICTURE_LED, A_PICTURE_FILL_STANDS_BEHIND, { greyed: ['insert.asPicture', 'explain.showPicture'], listed: ['style.picture'] }),
+  ...inStates(['PLAIN', 'PLAIN_BASIC'], 'fill with', ['style.fill.ink'], A_PICTURE_FILL_STANDS_BEHIND, { listed: ['style.picture'] }),
+]
+
 const THE_HANDOFFS_PHRASES = 'the words and the questions of the hand-offs between teams lead with their command'
 const UNDER_THE_CONNECTORS_ROLE = 'steps aside for the row under it: what led before the command of the hand-offs came leads'
 const THE_HANDOFFS: FirstRows[] = [
@@ -2966,6 +2984,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...THE_DOCUMENTS_PHRASES,
   ...THE_FIELDS_OF_A_SHAPES_PHASES,
   ...THE_GRADIENT_OF_A_FILL,
+  ...A_PICTURE_ON_SHAPES,
   ...THE_HANDOFFS,
   ...THE_ICON_SETS,
   ...THE_KEPT_COPY_OF_A_LINKED_DIAGRAM,

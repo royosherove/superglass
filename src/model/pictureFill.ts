@@ -38,6 +38,11 @@ export function wearsPicture(kind: ShapeKind): boolean {
   return WEARS.has(kind)
 }
 
+/** Whether a shape of this kind draws a picture on its flat top on the stage today: what a person is offered a picture for. */
+export function drawsPictureOnTop(kind: ShapeKind): boolean {
+  return FLAT_TOPPED.has(kind)
+}
+
 /** The two words of a picture as they stand in memory, whatever the table says of them. */
 interface PictureWords {
   id: ID | undefined
@@ -90,7 +95,7 @@ export function shapePictureFill(doc: { files?: FileTable }, shape: Pick<NodeIte
  * a flat top. A zone keeps the word and draws its floor in its colour; so does every kind that wears none.
  */
 export function shapeFacePicture(doc: { files?: FileTable }, shape: Pick<NodeItem, 'kind' | 'style'>): PictureFill | undefined {
-  return FLAT_TOPPED.has(shape.kind) ? shapePictureFill(doc, shape) : undefined
+  return drawsPictureOnTop(shape.kind) ? shapePictureFill(doc, shape) : undefined
 }
 
 /** The picture that the canvas of a drawing wears: see `fillOf`. */
@@ -99,24 +104,51 @@ export function canvasPictureFill(doc: { files?: FileTable }, settings: DocSetti
 }
 
 /**
+ * THE RULE OF BOTH WRITERS: the two words that a seat will say with a picture laid (`id`) or taken off (no
+ * `id`), or nothing where the seat says them already. Beside a picture a width is always written: the one that
+ * is said (`tile`) where it is within its bounds, else the one that stood where that is, else the usual one.
+ * With no picture neither word stands, so a seat that still holds one of them as a key (`keyed`) is written.
+ */
+function wordsToWrite(stood: PictureWords, keyed: boolean, id: ID | undefined, tile: number | undefined): PictureWords | undefined {
+  const width = id === undefined ? undefined : [tile, stood.tile].find(isPictureTile) ?? PICTURE_TILE.usual
+  const saidAlready = stood.id === id && stood.tile === width && (id !== undefined || !keyed)
+  return saidAlready ? undefined : { id, tile: width }
+}
+
+/**
  * The settings of a drawing with the picture of its canvas laid (`id`), or taken off (no `id`): the one writer
- * of the two words of the canvas. Beside a picture a width is always written: the one that is said (`tile`)
- * where it is within its bounds, else the one that stood where that is, else the usual one. With no picture
- * neither word is a key. The settings that were given are not changed, and they are answered as they are where
- * they say that already.
+ * of the two words of the canvas, by the rule of `wordsToWrite`. With no picture neither word is a key. The
+ * settings that were given are not changed, and they are answered as they are where they say that already.
  */
 export function withCanvasPicture(settings: DocSettings, id: ID | undefined, tile?: number): DocSettings {
   const words = PICTURE_WORDS.canvas
-  const stood = canvasWords(settings)
-  const width = id === undefined ? undefined : [tile, stood.tile].find(isPictureTile) ?? PICTURE_TILE.usual
-  const bare = !(words.picture in settings || words.tile in settings)
-  if (stood.id === id && stood.tile === width && (id !== undefined || bare)) return settings
+  const write = wordsToWrite(canvasWords(settings), words.picture in settings || words.tile in settings, id, tile)
+  if (write === undefined) return settings
   const next = { ...settings }
   delete next[words.picture]
   delete next[words.tile]
-  if (id === undefined) return next
-  next[words.picture] = id
-  next[words.tile] = width
+  if (write.id === undefined) return next
+  next[words.picture] = write.id
+  next[words.tile] = write.tile
+  return next
+}
+
+/**
+ * The style of a shape with a picture laid (`id`), or taken off (no `id`): the one writer of the two words of a
+ * shape that a person or a command sets, by the rule of `wordsToWrite`. With no picture neither word is a key.
+ * No other word of the style moves: the fill stays under the picture. The style that was given is not changed,
+ * and it is answered as it is where it says that already.
+ */
+export function withShapePicture(style: NodeStyle, id: ID | undefined, tile?: number): NodeStyle {
+  const words = PICTURE_WORDS.shape
+  const write = wordsToWrite(shapeWords({ style }), words.picture in style || words.tile in style, id, tile)
+  if (write === undefined) return style
+  const next = { ...style }
+  delete next[words.picture]
+  delete next[words.tile]
+  if (write.id === undefined) return next
+  next[words.picture] = write.id
+  next[words.tile] = write.tile
   return next
 }
 

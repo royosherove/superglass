@@ -172,50 +172,91 @@ test('while the zone is held over the sheet of the layer beside the bar says whi
   expect(errors).toEqual([])
 })
 
-test('a selected shape at rest is told first that a drag onto the sheet beside moves it there; the simple interface shows that sentence whole; with the layer beside locked the line is the one of before', async ({ page }) => {
-  const TOLD = 'Drag it onto the sheet beside to move it to that layer.'
-  const TO_A_FLOOR = 'Hold Shift and drag up or down to move it to another layer.'
-  /** Splits the layer and selects one of the two shapes in the zone alone: a plain shape. Answers the layer beside. */
-  const splitAndPick = async (): Promise<string> => {
-    const made = await splitWithAZone(page)
-    await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), made.inside[0])
+test('a selection at rest is told first that a drag onto the sheet beside moves it there, and with the layer beside locked the way by Shift; the simple interface says one sentence of that line, whole, and the line at a rest of the pointer; in a window 1,024 px wide the sentence of the drag is whole too, and where a sentence has no room the line reads the first sentence of the whole line', async ({ page }) => {
+  const toAnotherLayer = (what: string): string => `Hold Shift and drag up or down to move ${what} to another layer.`
+  type Picked = 'zone' | 'shape' | 'shapes'
+  /** What is selected with a layer beside: what the bar of the classic interface says of it, and the one sentence of the foot line of the simple interface. */
+  const BESIDE: ReadonlyArray<{ what: Picked; classic: string; simple: string }> = [
+    { what: 'zone', classic: `Drag it onto the sheet beside and its shapes go with it. ${toAnotherLayer('them')}`, simple: 'Drag it onto the sheet beside and its shapes go with it.' },
+    { what: 'shape', classic: `Drag it onto the sheet beside to move it to that layer. ${toAnotherLayer('it')}`, simple: 'Drag it onto the sheet beside to move it to that layer.' },
+    { what: 'shapes', classic: `Drag them to the sheet beside to move them to that layer. ${toAnotherLayer('them')}`, simple: 'Drag them to the sheet beside to move them to that layer.' },
+  ]
+  /** The zone with the layer beside locked: no drag reaches that layer. */
+  const LOCKED = { classic: `Drag to move the zone and the shapes inside it. ${toAnotherLayer('them')}`, simple: toAnotherLayer('it and its shapes') }
+  /** Selects the zone, one of the two shapes in it alone (a plain shape), or the three shapes that the split took to the layer beside. */
+  const pick = async (made: Made, what: Picked): Promise<void> => {
+    await page.evaluate(
+      ([zone, shape, beside, picked]) => {
+        const { useDoc, useUI } = window.__app
+        const onBeside = (Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; layerId: string }>).filter((one) => one.layerId === beside).map((one) => one.id)
+        useUI.getState().select({ nodeIds: picked === 'zone' ? [zone] : picked === 'shape' ? [shape] : onBeside, edgeIds: [] })
+      },
+      [made.zone, made.inside[0], made.beside, what] as const,
+    )
     await settled(page)
-    return made.beside
   }
+  const lock = (made: Made, locked = true) => page.evaluate(([id, to]) => window.__app.useDoc.getState().updateLayer(id, { locked: to }), [made.beside, locked] as const)
 
   // The classic interface, in Basic: the bar says the whole line.
   const errors = await openApp(page, `${EXAMPLE}&app=basic`)
-  const beside = await splitAndPick()
+  const made = await splitWithAZone(page)
   const bar = page.locator('.chrome-status__hint')
-  await expect(bar).toHaveText(`${TOLD} ${TO_A_FLOOR}`)
-  await page.evaluate((id) => window.__app.useDoc.getState().updateLayer(id, { locked: true }), beside)
-  await expect(bar).toHaveText(`Drag to move it on its layer. ${TO_A_FLOOR} Drag the upright arrow to lift it. Press Enter for its options.`)
+  for (const { what, classic } of BESIDE) {
+    await pick(made, what)
+    await expect(bar).toHaveText(classic)
+  }
+  await lock(made)
+  await pick(made, 'zone')
+  await expect(bar).toHaveText(LOCKED.classic)
+  await pick(made, 'shape')
+  await expect(bar).toHaveText(`Drag to move it on its layer. ${toAnotherLayer('it')} Drag the upright arrow to lift it. Press Enter for its options.`)
 
-  // The simple interface, in Basic too: the foot line keeps the first sentence whole, with room for the mark of a cut after it.
+  // The simple interface, in Basic too: the foot line says one sentence of the line, and its words do not end early.
   const errorsSimple = await openApp(page, `${EXAMPLE}&app=basic&shell=lean`)
-  await splitAndPick()
-  const words = page.locator('[data-testid="lean-foot"] .lean-foot__words')
-  await expect(words).toHaveText(`${TOLD} ${TO_A_FLOOR}`)
-  const room = await words.evaluate((el, letters) => {
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-    let left = letters
-    let node = walker.nextNode()
-    while (node && (node.textContent ?? '').length < left) {
-      left -= (node.textContent ?? '').length
-      node = walker.nextNode()
-    }
-    const range = document.createRange()
-    range.setStart(el, 0)
-    range.setEnd(node!, left)
-    const pen = document.createElement('canvas').getContext('2d')!
-    pen.font = getComputedStyle(el).font
-    // The words are a box that takes no width from its letters: whether they are cut is asked of the letters.
-    const all = document.createRange()
-    all.selectNodeContents(el)
-    const box = el.getBoundingClientRect()
-    const cut = all.getBoundingClientRect().right <= box.right + 0.5 ? 0 : pen.measureText('…').width
-    return box.right - cut - range.getBoundingClientRect().right
-  }, TOLD.length)
-  expect(room).toBeGreaterThanOrEqual(-0.5)
+  const madeSimple = await splitWithAZone(page)
+  const says = page.locator('[data-testid="lean-foot"] .lean-foot__says')
+  const words = says.locator('.lean-foot__words')
+  /** Whether the words end early: as the line asks it of its boxes, and by the letters against the box of the words. */
+  const endEarly = () =>
+    says.evaluate((sentence) => {
+      const box = sentence.querySelector('.lean-foot__words')!
+      const letters = document.createRange()
+      letters.selectNodeContents(box)
+      return [sentence, ...sentence.querySelectorAll('*')].some((one) => one.scrollWidth > one.clientWidth) || letters.getBoundingClientRect().right > box.getBoundingClientRect().right + 0.5
+    })
+  const readsWhole = async (simple: string): Promise<void> => {
+    await expect(words).toHaveText(simple)
+    await settled(page)
+    expect(await endEarly()).toBe(false)
+  }
+  for (const { what, simple } of BESIDE) {
+    await pick(madeSimple, what)
+    await readsWhole(simple)
+  }
+  // At a rest of the pointer on the sentence: the whole line, as the classic bar says it.
+  await pick(madeSimple, 'zone')
+  await words.hover()
+  await expect(page.getByRole('tooltip')).toHaveText(BESIDE[0].classic)
+  await page.mouse.move(640, 200)
+  await lock(madeSimple)
+  await pick(madeSimple, 'zone')
+  await readsWhole(LOCKED.simple)
+  // In a window 1,024 px wide the line gives its other parts first. No form of it holds the 74 letters of the way by
+  // Shift beside the mode's button: the line reads the whole line, whose first sentence stands whole, and never
+  // the one sentence cut in its middle. The sentence of the drag stands whole.
+  await page.setViewportSize({ width: 1024, height: 720 })
+  await expect(words).toHaveText(LOCKED.classic)
+  await settled(page)
+  const firstSentenceWhole = await words.evaluate((box) => {
+    const first = document.createRange()
+    first.setStart(box.firstChild!, 0)
+    first.setEnd(box.firstChild!, box.textContent!.indexOf('.') + 1)
+    // The mark of the cut is narrower than one em.
+    return first.getBoundingClientRect().right + parseFloat(getComputedStyle(box).fontSize) <= box.getBoundingClientRect().right
+  })
+  expect(firstSentenceWhole).toBe(true)
+  await lock(madeSimple, false)
+  await pick(madeSimple, 'zone')
+  await readsWhole(BESIDE[0].simple)
   expect([...errors, ...errorsSimple]).toEqual([])
 })

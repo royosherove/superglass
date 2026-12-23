@@ -492,9 +492,9 @@ export function holdsDiagram(open: string | undefined): readonly string[] {
 /**
  * How the pointer takes what is selected to another layer in the 3D view: said at rest to one plain shape, to a
  * zone and to several shapes, which the same drag carries (scene/layerCarry). `what` is how the sentence before
- * it named them.
+ * it named them; where the sentence stands alone, a zone is named with its shapes.
  */
-function toAnotherLayerSays(what: 'it' | 'them', shift: string): string {
+function toAnotherLayerSays(what: 'it' | 'them' | 'it and its shapes', shift: string): string {
   return `Hold ${shift} and drag up or down to move ${what} to another layer.`
 }
 
@@ -507,6 +507,34 @@ function toAnotherLayerSays(what: 'it' | 'them', shift: string): string {
 function ontoTheSheetBesideSays(what: 'shape' | 'zone' | 'shapes'): string {
   if (what === 'zone') return 'Drag it onto the sheet beside and its shapes go with it.'
   return what === 'shape' ? 'Drag it onto the sheet beside to move it to that layer.' : 'Drag them to the sheet beside to move them to that layer.'
+}
+
+/** What a plain drag does with a zone and with several shapes: the first sentence of their lines where no drag takes them to a layer beside. */
+const MOVES_ON_ITS_LAYER = { zone: 'Drag to move the zone and the shapes inside it.', shapes: 'Drag to move them together.' } as const
+
+/** The line at rest in the 3D view of a selection with a layer beside: the drag onto that sheet, then the way by Shift. */
+function withALayerBesideSays(what: 'shape' | 'zone' | 'shapes', shift: string): string {
+  return `${ontoTheSheetBesideSays(what)} ${toAnotherLayerSays(what === 'shape' ? 'it' : 'them', shift)}`
+}
+
+/** The line at rest in the 3D view of a zone and of several shapes with no layer beside: the plain drag, then the way by Shift. */
+function withNoLayerBesideSays(what: 'zone' | 'shapes', shift: string): string {
+  return `${MOVES_ON_ITS_LAYER[what]} ${toAnotherLayerSays('them', shift)}`
+}
+
+/**
+ * The one sentence that a line of a selection comes down to where a line has room for one (the foot line of the
+ * simple interface, ui/lean/FootLine.tsx): for a selection at rest in the 3D view that a drag takes to another
+ * layer, the drag onto the sheet beside where a layer stands beside, else the way by Shift. `line` is a line as
+ * `selectionHint` writes it with these `keys`. Null for every other line: one plain shape with no layer beside
+ * is told four things and keeps them.
+ */
+export function layerChangeInOneSentence(line: string, keys: KeyNames): string | null {
+  for (const what of ['shape', 'zone', 'shapes'] as const) {
+    if (line === withALayerBesideSays(what, keys.shift)) return ontoTheSheetBesideSays(what)
+  }
+  if (line === withNoLayerBesideSays('zone', keys.shift)) return toAnotherLayerSays('it and its shapes', keys.shift)
+  return line === withNoLayerBesideSays('shapes', keys.shift) ? toAnotherLayerSays('them', keys.shift) : null
 }
 
 function selectionHint(ctx: HintContext, keys: KeyNames): string {
@@ -527,15 +555,15 @@ function selectionHint(ctx: HintContext, keys: KeyNames): string {
   if (nodes === 1 && edges === 0) {
     if (locked) return LOCKED_SHAPE.join(' ')
     if (onlyKind === 'zone') {
+      if (beside) return withALayerBesideSays('zone', keys.shift)
       // In the 3D view the way to another layer is said where the flat view says the key that leaves the shapes behind: that key speaks as the drag begins, and the line has room for one of the two.
-      const then = in3d ? toAnotherLayerSays('them', keys.shift) : `Hold ${keys.alt} while dragging to move the zone alone.`
-      return `${beside ? ontoTheSheetBesideSays('zone') : 'Drag to move the zone and the shapes inside it.'} ${then}`
+      return in3d ? withNoLayerBesideSays('zone', keys.shift) : `${MOVES_ON_ITS_LAYER.zone} Hold ${keys.alt} while dragging to move the zone alone.`
     }
     if (ctx.selection.hasDiagram) return holdsDiagram(ctx.commandKeys?.open).join(' ')
     // One shape of a group: that it is one of several, and how the whole group is selected again, is the thing to know, where the line would teach a plain shape.
     if (group?.kind === 'one') return oneOfGroupSays(group.shapes)
     // The line has room for two sentences beside the way to the layer beside: the upright arrow is on the stage and Enter answers as everywhere.
-    if (beside) return `${ontoTheSheetBesideSays('shape')} ${toAnotherLayerSays('it', keys.shift)}`
+    if (beside) return withALayerBesideSays('shape', keys.shift)
     if (in3d) {
       return `Drag to move it on its layer. ${toAnotherLayerSays('it', keys.shift)} Drag the upright arrow to lift it. Press Enter for its options.`
     }
@@ -560,7 +588,8 @@ function selectionHint(ctx: HintContext, keys: KeyNames): string {
   if (nodes === 0) return 'Restyle them together from the toolbar. Press Delete to remove them.'
   if (locked) return 'These shapes are locked. Unlock them from the Edit menu to change them.'
   if (group?.kind === 'whole') return wholeGroupSays(group.shapes, group.notSelected)
-  return `${beside ? ontoTheSheetBesideSays('shapes') : 'Drag to move them together.'} ${in3d ? toAnotherLayerSays('them', keys.shift) : 'Use the Arrange menu to line them up or space them evenly.'}`
+  if (beside) return withALayerBesideSays('shapes', keys.shift)
+  return in3d ? withNoLayerBesideSays('shapes', keys.shift) : `${MOVES_ON_ITS_LAYER.shapes} Use the Arrange menu to line them up or space them evenly.`
 }
 
 /**

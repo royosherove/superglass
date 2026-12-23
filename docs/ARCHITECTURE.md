@@ -640,7 +640,7 @@ for no frame itself.
 | Input | Result |
 | --- | --- |
 | Click a shape / connector | Select it. Shift-click adds or removes. Over a shape, and over the name written under one, a connector takes the pointer only where it is drawn (within 3 px of its line, as wide as its arrowhead, all of its label) and in front of the shape; anywhere else the press, the double-click and the hover are the shape's. A connector's end is therefore taken from outside the shape, or on the line itself where it is drawn in front of a wall. |
-| Drag a shape | Move it (and the rest of the selection) on its layer. In the 3D view with the sheets shown, a thing whose middle comes onto the sheet of another layer of the same floor (layers that stand side by side) joins that layer while it is held, together with the moving shapes of its layer; Cmd or Ctrl keeps it on the layer it was pressed on, and a drag from a later phase on, or of one bar of a Sankey, never crosses (`scene/layerAcross/across.ts` asks `model/layerAcross.ts`, which reckons the sheets without the shapes that move); at rest the status bar says first that this drag would take the selection there, where `besideTakes` (`scene/layerAcross/besideAtRest.ts`) finds that it would. Snaps to grid and to other shapes' edges / centres with guides. Shift constrains to one axis; in the 3D view Shift and a drag up or down the screen carries the shape, and all that is selected with it, to another layer instead (§4.9), and the two are told apart by where the pointer goes first, 12 px from the press (`alongTheStack` in `scene/layerCarry/carry.ts`). Alt-drag duplicates in the flat view; in the 3D view Alt + drag orbits wherever the press lands (shape, connector or empty space), and there, as in the flat view, holding Alt once the drag is under way turns it into a copy. A drag that copies and is let go where it began makes nothing. Connectors between shapes that move together keep their hand-placed bends. Dragging a zone moves the shapes inside it too (Alt moves the zone alone); a selected zone is dragged by anywhere on its inside, an unselected one by its border or title. On a layer seen edge-on (under about 15 degrees) the shape slides along the layer axis that runs across the screen only, and a toast says so; under about 6 degrees no shape can be added to the layer, and a toast says why. |
+| Drag a shape | Move it (and the rest of the selection) on its layer. In the 3D view with the sheets shown, a thing whose middle comes onto the sheet of another layer of the same floor (layers that stand side by side) joins that layer while it is held, together with the moving shapes of its layer; Cmd or Ctrl keeps it on the layer it was pressed on, and a drag from a later phase on, or of one bar of a Sankey, never crosses (`scene/layerAcross/across.ts` asks `model/layerAcross.ts`, which reckons the sheets without the shapes that move); at rest the status bar says first that this drag would take the selection there, where `besideTakes` (`scene/layerAcross/besideAtRest.ts`) finds that it would, and the foot line of the simple UI says that sentence alone, with the whole line at a rest of the pointer. Snaps to grid and to other shapes' edges / centres with guides. Shift constrains to one axis; in the 3D view Shift and a drag up or down the screen carries the shape, and all that is selected with it, to another layer instead (§4.9), and the two are told apart by where the pointer goes first, 12 px from the press (`alongTheStack` in `scene/layerCarry/carry.ts`). Alt-drag duplicates in the flat view; in the 3D view Alt + drag orbits wherever the press lands (shape, connector or empty space), and there, as in the flat view, holding Alt once the drag is under way turns it into a copy. A drag that copies and is let go where it began makes nothing. Connectors between shapes that move together keep their hand-placed bends. Dragging a zone moves the shapes inside it too (Alt moves the zone alone); a selected zone is dragged by anywhere on its inside, an unselected one by its border or title. On a layer seen edge-on (under about 15 degrees) the shape slides along the layer axis that runs across the screen only, and a toast says so; under about 6 degrees no shape can be added to the layer, and a toast says why. |
 | Drag on empty space, Cmd/Ctrl + drag on empty space, right-drag | What the person chose under "Mouse and track pad" in Settings (`pointer/gestures.ts`; kept in the browser, never in a file): one of the three pans, one orbits the 3D view and one selects with a box (Shift adds), and the box is never on the right-drag. The default: a drag on empty space pans, a right-drag orbits, Cmd/Ctrl + drag on empty space selects with a box. In the flat view a gesture that orbits pans. |
 | Click a piece of work (AI factory, Select tool) | Follows that piece of work; the press starts no marquee, no move and no pan, and selects nothing. The tile that stands for the work inside a shape selects that shape. With another tool the press is the tool's (§4.20). |
 | Double-click a shape or a connector | Opens its options (a text and a note: their words in place). In the simple UI, in Build and on a plain diagram, a shape opens its options all the same, and the one pressed connector opens its label in place, as Enter does there (`edit.name`, §6). |
@@ -3788,8 +3788,15 @@ say how it opens. Section 3's row "the canvas" says which file holds what.
   picture of the table of files (`picture`, with `pictureTile` for the width of one tile, 40 where none is
   said). `shapeFacePicture` of `src/model/pictureFill.ts` is the one function that answers which shape draws
   it on the stage: a box, a rounded box, an ellipse, a hexagon, a diamond and a parallelogram. An icon, a
-  picture shape, a text, a figure, a model shape and a zone keep the word and show their colour. No menu and
-  no operation lays the word yet: a file that holds it is drawn.
+  picture shape, a text, a figure, a model shape and a zone keep the word and show their colour. A person
+  lays it by "Fill with a picture…" (`style.picture`, of the group Style, with no key; a row under "More" of
+  the right click on a shape, there only while a selected shape draws a picture on its top, which
+  `drawsPictureOnTop` answers): `src/ui/canvas/shapePictureHand.ts` opens a file chooser for one picture,
+  sends the file the way of the canvas picture (`storedForDrawing`, then `layPicture`, of
+  `src/ui/canvas/canvasPicture.ts`) and writes the two words of every selected shape that draws one through
+  `withShapePicture`, the one writer of them, in the undo step that lays the entry: one Undo takes the picture
+  off every shape. The shapes are those that were selected when the chooser opened and still stand when the
+  store has answered. No operation lays the word yet.
   - `NodeMesh.tsx` mounts one `ShapeFace` beside the body of such a shape (`wornPicture.ts` reads the entry
     and the tile). Once the picture is drawn the face is one flat mesh of the piece that `flatTop` of
     `src/geometry/shapes3d.ts` answers: inside the rounded edge, a hair above the top, under a line drawn by
@@ -4096,7 +4103,10 @@ window" says which file holds what.
   the status bar's `Boundary`, which tells `src/ui/chrome/leanStands.ts` where the line fails (`footLineFailed`);
   the classic bar stands in the cell until the folder has come. It says the classic UI's own hint for the state
   (`useStatusHint`) through the table of rewordings (`rewordedFoot`: a menu by "Menu", and what a chip of the
-  place line says is not said a second time), then the facts of a state as the classic bar has them (live
+  place line says is not said a second time); for a selection at rest in the 3D view that a drag can take to
+  another layer it says one sentence where that hint says two (`layerChangeInSimpleWords` asks
+  `layerChangeInOneSentence` of `src/ui/chrome/hints.ts`: the drag onto the sheet beside where a layer stands
+  beside, else the way by Shift), and the whole hint at a rest of the pointer; then the facts of a state as the classic bar has them (live
   events, the chip of AWS, the dimmed layers; how far the run has played only where no bar on the drawing says
   it; no counts, which stand in the place line), then what never gives way: in 3D "Sheets" (lit while the
   drawing shows its layer sheets; a press runs `view.sheets`; its room comes out of the sentence, which ends that
@@ -4122,7 +4132,7 @@ window" says which file holds what.
   distraction-free build, the mode's name; then the way back reads its short words, "Advanced UI";
   then the sentence may
   end in "…" (whole at a rest of the pointer), though a sentence of two clauses not before the end of its
-  first, and the mode's button stands without its printed key; so that the clause stands, the layer's button
+  first, and the one sentence of a selection that can change its layer claims itself whole, and the mode's button stands without its printed key; so that the clause stands, the layer's button
   then reads its word alone; and then the figure after "Fit" leaves (a rest of the pointer on "Fit" says the
   zoom). In the last form the sentence gives down to nothing, and only there are the facts of a state cut at
   their own edge. No form takes "Sheets", the layer's button, "Change to advanced UI", the pair, "Fit", "3D" or the kept

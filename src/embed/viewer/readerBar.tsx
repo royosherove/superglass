@@ -23,7 +23,8 @@ import { useViewsOfTheBar } from './viewsOfTheBar'
  * the keyboard, while its list is open, and for a while after a touch (./readerBarShows.ts); the touch that brings it
  * presses none of its controls. The keyboard reaches it at any time, and its keys are heard while the frame has
  * the keyboard (./readerBarActs.ts): on the whole screen "Layers" and "Views" each have a key that does what a
- * press on the word does, and leaves the keyboard on the word.
+ * press on the word does, and leaves the keyboard on the word; the key of "Find" opens its field with the
+ * keyboard in it, or brings the keyboard back into the open field, and never closes it.
  *
  * It keeps the manners of a guest for as long as it stands (./guestManners.ts), and it stands beside the stage:
  * where the stage throws, the bar, its keys and the manners go with it.
@@ -73,7 +74,7 @@ function runTheKey(pressed: KeyboardEvent): void {
 }
 
 /** The key of a word of the whole screen, as its hint says it and as the keyboard at hand shows it. */
-const screenKeys = (word: 'layers' | 'views'): NonNullable<Drawn['keys']> => ({ said: SCREEN_KEYS[word], shown: screenKeyShown(word) })
+const screenKeys = (word: 'layers' | 'views' | 'find'): NonNullable<Drawn['keys']> => ({ said: SCREEN_KEYS[word], shown: screenKeyShown(word) })
 
 /**
  * Whether the focus that a control has is one that the browser shows with a ring: it came from the keyboard,
@@ -134,7 +135,9 @@ export function ReaderBar() {
   const listed = layers.list !== null || views.list !== null || finder.list !== null
   const pressLayers = oneList(layers, views, finder)
   const pressViews = oneList(views, layers, finder)
-  /** The words "Layers" and "Views": each gets the keyboard after its key. */
+  /** The key of "Find": the lists of the other words close, and the field opens or gets the keyboard back. */
+  const reachFind = oneList({ ...finder, turn: finder.reach }, layers, views)
+  /** The words "Layers" and "Views": each gets the keyboard after its key. The field of "Find" takes it by itself. */
   const layersWord = useRef<HTMLButtonElement | null>(null)
   const viewsWord = useRef<HTMLButtonElement | null>(null)
   // Heard anew at each drawing of the bar, so that a key meets the words as they are at its press. A key whose word the bar has not is left as it came.
@@ -143,9 +146,11 @@ export function ReaderBar() {
       key: (pressed) => {
         const asked = controlOfTheScreen(pressed)
         if (asked === undefined || asked === 'out') return
-        const [word, press, held] = asked === 'layers' ? [layers, pressLayers, layersWord] : [views, pressViews, viewsWord]
-        if (!word.offered) return
+        if (!{ layers, views, find: finder }[asked].offered) return
+        // Taken from the browser, which would else type the slash into the field that the key has just opened.
         pressed.preventDefault()
+        if (asked === 'find') return reachFind()
+        const [press, held] = asked === 'layers' ? [pressLayers, layersWord] : [pressViews, viewsWord]
         press()
         held.current?.focus()
       },
@@ -199,7 +204,7 @@ export function ReaderBar() {
         {finder.offered && <span style={RULE} />}
         {finder.offered && (
           <span style={WITH_A_LIST}>
-            {drawn({ name: 'find', ...FIND_WORDS, open: finder.list !== null, held: finder.word, run: oneList(finder, layers, views) })}
+            {drawn({ name: 'find', ...FIND_WORDS, keys: screenKeys('find'), open: finder.list !== null, held: finder.word, run: oneList(finder, layers, views) })}
             {finder.list}
           </span>
         )}

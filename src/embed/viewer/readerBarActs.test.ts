@@ -3,10 +3,11 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { editCommands } from '../../commands/defs/edit'
+import { FIND_A_COMMAND, helpCommands } from '../../commands/defs/help'
 import { layerCommands } from '../../commands/defs/layers'
 import { toolCommands } from '../../commands/defs/tools'
 import { PAN_STEP as PAN_OF_THE_APP, viewCommands, WAYS, ZOOM_STEP as STEP_OF_THE_APP } from '../../commands/defs/view'
-import { formatChord, isFunctionKey } from '../../commands/registry'
+import { chordsFromEvent, formatChord, isFunctionKey } from '../../commands/registry'
 import { onScreen } from '../../commands/screen'
 import { installScreenStandIn } from '../../commands/screenStandIn'
 import { createDocument } from '../../model/defaults'
@@ -248,11 +249,12 @@ describe('the keys of a drawing whose frame has the whole screen', () => {
 })
 
 describe('the keys that are the viewer’s own while its frame has the whole screen', () => {
-  const WORDS = ['layers', 'views', 'out'] as const satisfies readonly ScreenControl[]
+  const WORDS = ['layers', 'views', 'find', 'out'] as const satisfies readonly ScreenControl[]
   /** The command of the app that has the same key, and that a reader can never run: each read from the tables of the app. */
   const NEVER_A_READERS: Record<ScreenControl, { id: string; among: () => { id: string; keys?: readonly string[] }[] }> = {
     layers: { id: 'layer.addAbove', among: layerCommands },
     views: { id: 'tool.select', among: toolCommands },
+    find: { id: FIND_A_COMMAND, among: helpCommands },
     out: { id: 'edit.delete', among: editCommands },
   }
   /** The three keys as a keyboard sends them: what is typed, and the place of the key. */
@@ -262,6 +264,11 @@ describe('the keys that are the viewer’s own while its frame has the whole scr
     ['Backspace', 'Backspace'],
   ]
   const four = (): KeyboardEvent[] => [key('l', 'KeyL'), key('L', 'KeyL', { modifierCapsLock: true }), key('v', 'KeyV'), key('Backspace', 'Backspace')]
+  /** The slash as a US keyboard sends it: typed plain, at its own place. */
+  const SLASH: [typed: string, place: string] = ['/', 'Slash']
+  /** A letter typed alone, from which the registry learns what the keyboard at hand types: a Latin one, and one of another alphabet. */
+  const typeALatinLetter = (): void => void chordsFromEvent(key('e', 'KeyE'))
+  const typeAnotherAlphabet = (): void => void chordsFromEvent(key('\u05e9', 'KeyA'))
   beforeEach(() => {
     screen.reset()
     screen.change(document.documentElement)
@@ -283,6 +290,28 @@ describe('the keys that are the viewer’s own while its frame has the whole scr
     expect(controlOfTheScreen(new Event('keydown') as KeyboardEvent)).toBeUndefined()
   })
 
+  it('the slash finds Find on four keyboards: typed plain, with Shift at the place of 7, with Shift at the place of the period, and at its place where the layout types another alphabet', () => {
+    typeALatinLetter()
+    const latin = [key(...SLASH), key('/', 'Digit7', { shiftKey: true }), key('/', 'Period', { shiftKey: true })].map(controlOfTheScreen)
+    typeAnotherAlphabet()
+    const other = controlOfTheScreen(key('.', 'Slash'))
+    // The rows after this one read a Latin keyboard again.
+    typeALatinLetter()
+    expect([...latin, other]).toEqual(['find', 'find', 'find', 'find'])
+  })
+
+  it('the slash of the number pad finds Find too: it types the slash', () => {
+    typeALatinLetter()
+    expect(controlOfTheScreen(key('/', 'NumpadDivide'))).toBe('find')
+  })
+
+  it('the question mark answers nothing, nor does the slash with Ctrl, Cmd or Alt, at a repeat, or in the small frame', () => {
+    typeALatinLetter()
+    const onTheScreen = [key('?', 'Slash', { shiftKey: true }), ...['ctrlKey', 'metaKey', 'altKey', 'repeat'].map((with_) => key(...SLASH, { [with_]: true }))].map(controlOfTheScreen)
+    screen.reset()
+    expect([...onTheScreen, controlOfTheScreen(key(...SLASH))]).toEqual(Array.from({ length: 6 }, () => undefined))
+  })
+
   it('a key that says a name and types no letter at the place of L or V answers nothing: a dead key, a key of an input method', () => {
     expect([key('Dead', 'KeyL'), key('Process', 'KeyL'), key('Process', 'KeyV'), key('Unidentified', 'KeyV')].map(controlOfTheScreen)).toEqual([undefined, undefined, undefined, undefined])
   })
@@ -296,8 +325,8 @@ describe('the keys that are the viewer’s own while its frame has the whole scr
     const keys = Object.values(SCREEN_KEYS)
     const ofTheBar = CONTROLS.flatMap((control) => BAR_ACTS[control].keys)
     expect([Object.keys(SCREEN_KEYS), keys.filter((chord) => ofTheBar.includes(chord) || chord === OUT_KEY || isFunctionKey(chord) || /Mod|Ctrl|Alt|Shift/.test(chord))]).toEqual([[...WORDS], []])
-    const elsewhere = PRESSES.flatMap(([typed, place]) => [controlOfKey(key(typed, place)), keyOfTheScreen(key(typed, place), 0), keyOfTheScreen(key(typed, place), 3)])
-    expect(elsewhere).toEqual(Array.from({ length: 9 }, () => undefined))
+    const elsewhere = [...PRESSES, SLASH].flatMap(([typed, place]) => [controlOfKey(key(typed, place)), keyOfTheScreen(key(typed, place), 0), keyOfTheScreen(key(typed, place), 3)])
+    expect(elsewhere).toEqual(Array.from({ length: 12 }, () => undefined))
     expect(WORDS.map(screenKeyShown)).toEqual(keys.map((chord) => formatChord(chord)))
   })
 
@@ -334,6 +363,16 @@ describe('a key that is typed into a field', () => {
     screen.change(document.documentElement)
     const onTheScreen = KEYS.flatMap((typed) => [answered(typedInto('input', typed), 0), answered(typedInto('input', typed), 3), answered(typedInto('textarea', typed), 3)])
     expect([inTheSmallFrame, onTheScreen]).toEqual([inTheSmallFrame.map(() => nothing), onTheScreen.map(() => nothing)])
+  })
+
+  it('the slash is a letter of the field that it is typed into, an input or a textarea; on a control the whole screen answers it', () => {
+    screen.change(document.documentElement)
+    const slashInto = (tag: string) => answered(typedInto(tag, '/', { code: 'Slash' }), 3)
+    expect([slashInto('input'), slashInto('textarea'), slashInto('button')]).toEqual([
+      [undefined, undefined, false, undefined],
+      [undefined, undefined, false, undefined],
+      [undefined, undefined, false, 'find'],
+    ])
   })
 
   it('the same keys are answered where they come down on a control or on the stage: a digit by the bar, an arrow and the viewer’s own keys by the whole screen, Escape by the way out', () => {

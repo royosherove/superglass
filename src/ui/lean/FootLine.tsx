@@ -1,5 +1,6 @@
 import { TriangleAlert } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import type { RefObject } from 'react'
 import { nameKeptOpen, onEnterPassedOver } from '../../commands/palette/enterPassed'
 import { IS_MAC, keyWord, liveChord, onCommandsChanged, runCommand } from '../../commands/registry'
 import { EXAMPLE_IN_FRONT, FIND, FIT, LAYER_SHEETS, SAVES_A_FILE, typeItsName } from '../../factory/words/leanLines'
@@ -29,16 +30,17 @@ import { useRunInHand } from '../runDebug/shown'
 import { useGestures } from '../settings/choices'
 import { LayerList } from './LayerList'
 import { useLetterStartsAName } from './letterStarts'
-import { FOOT_FORMS, useLineFit } from './lineFit'
+import { FOOT_FORMS, useLineFit, useLineForm } from './lineFit'
 import { useRunOnStage } from './runOnStage'
-import { dragsInSimpleWords, footInSimpleWords } from './simpleWords'
+import { dragsInSimpleWords, footInSimpleWords, layerChangeInSimpleWords } from './simpleWords'
 
 /*
  * THE FOOT LINE of the simple UI (UI-v2), in the status bar's cell at the cell's own height: the sentence of
  * where the keys go (the classic UI's hint for the state, through the table of rewordings; at rest in Build on
- * a drawing that holds a shape, the drag that selects several and the drag that moves the view), the facts of a
- * state, then what never gives way: in 3D "Sheets", which shows or hides the layers' sheets and takes its room
- * out of the sentence, the layer in hand on a button that opens the list of layers (./LayerList.tsx), "Fit"
+ * a drawing that holds a shape, the drag that selects several and the drag that moves the view; for a selection
+ * that can change its layer, one sentence of the hint's two, with the whole hint at a rest of the pointer), the
+ * facts of a state, then what never gives way: in 3D "Sheets", which shows or hides the layers' sheets and takes its room
+ * out of the sentence (never out of that one sentence, which counts whole), the layer in hand on a button that opens the list of layers (./LayerList.tsx), "Fit"
  * with the zoom, "3D", "Find" with its key, where the work is kept in words (the classic UI's own red badge, whose press saves a file, while work
  * would be lost), "Classic UI", the pair "A− A+", and in the distraction-free build the mode's name and its
  * button. Every button of it wears one look, the kit's small framed button; every word that is no button
@@ -63,17 +65,22 @@ const SHEETS = 'view.sheets'
  * The sentence of where the keys go: the classic UI's hint for the state, in the simple UI's words. Where that
  * hint is Build's sentence of rest and the drawing holds a shape, the two drags stand in its place, by the
  * person's own arrangement of the pointer: on an empty drawing there is nothing to drag yet, and Build's
- * sentence stays.
+ * sentence stays. Where the hint tells a selection two ways to another layer, the line says one of them, which
+ * stands whole at 1,280 px, and `longer` is the hint whole, for a rest of the pointer; null at every other time.
  */
-function useSentence(): string {
+function useSentence(): { says: string; longer: string | null } {
   const enterPassed = useEnterPassedOver()
   const hint = useStatusHint()
   const gestures = useGestures()
   // The sentence of an empty drawing says what a typed letter does: drawn again when that changes.
   useLetterStartsAName()
   const holdsAShape = useDoc((s) => Object.keys(s.doc.nodes).length > 0)
-  const buildRests = holdsAShape && hint === startsDrawing(paletteKeyLabel())
-  return enterPassed ?? (buildRests ? dragsInSimpleWords(gestures, keyNames(IS_MAC).mod) : footInSimpleWords(hint))
+  const keys = keyNames(IS_MAC)
+  if (enterPassed !== null) return { says: enterPassed, longer: null }
+  if (holdsAShape && hint === startsDrawing(paletteKeyLabel())) return { says: dragsInSimpleWords(gestures, keys.mod), longer: null }
+  const whole = footInSimpleWords(hint)
+  const short = layerChangeInSimpleWords(hint, keys)
+  return short === null ? { says: whole, longer: null } : { says: short, longer: whole }
 }
 
 /** What the line says from the moment an Enter was passed over in a new shape's open name until that name is typed in, closed or left (src/commands/palette/enterPassed.ts); null at every other time. */
@@ -99,7 +106,8 @@ function insideAName(says: string, at: number): boolean {
  * What the sentence keeps where the line is short of room: its first clause, to its semicolon, or its first
  * sentence, to its full stop, whichever ends first, with the mark of the cut. The line's forms give this claim
  * its room before the layer's name and the figure after "Fit" keep theirs (./lineFit.ts); one sentence of one
- * clause claims nothing and gives down to nothing.
+ * clause claims nothing and gives down to nothing, but for the one sentence of a selection that can change its
+ * layer, which `Sentence` lets claim itself whole.
  */
 function claimOf(says: string): string | undefined {
   for (const end of says.matchAll(MAY_END)) {
@@ -131,25 +139,36 @@ function claimWithWayOut({ before, way }: { before: string; way: string }): stri
   return before.length > CLAUSE_KEPT ? `${cutTo(before, CLAUSE_KEPT)}…${way}` : `${before}${way}`
 }
 
+/** The line's last form: no form before it held the row whole (./lineFit.ts). */
+const LAST_FORM = FOOT_FORMS[FOOT_FORMS.length - 1]
+
 /** Whether words end early: in the sentence's own box, or in a box inside it where the sheet lays the words as a cell or in two parts. */
 const endsEarly = (sentence: HTMLElement): boolean => [sentence, ...sentence.querySelectorAll('*')].some((box) => box.scrollWidth > box.clientWidth)
 
 /**
  * Words that end in an ellipsis where the line is short of room: whole at a rest of the pointer then. They
  * stand in a part of their own, so that the sheet can measure the line by the sentence's claim. A sentence of
- * one clause and a way out claims the way out, and its words stand in two parts.
+ * one clause and a way out claims the way out, and its words stand in two parts. A sentence that stands for a
+ * longer hint claims itself whole, with no mark of a cut, and is marked as one that counts whole beside "Sheets"
+ * (./lean.css), so that the line gives its other parts before these words; it says the hint at a rest of the
+ * pointer whether or not its own words end early. Where no form holds it whole the line is in its last form, and
+ * there the words are the hint's, which begins with its first sentence, in the widest room the line has: never
+ * the one sentence cut in its middle. The claim stays the one sentence's, and the hint is the longer of the two:
+ * fitted again with the hint's words, the line is in its last form again.
  */
-function Sentence() {
-  const says = useSentence()
+function Sentence({ room }: { room: RefObject<HTMLElement | null> }) {
+  const { says, longer } = useSentence()
   const enterPassed = useEnterPassedOver()
   const [cut, setCut] = useState(false)
+  const noFormHoldsIt = useLineForm(room) === LAST_FORM
   const parts = wayOutOf(says)
   return (
     <>
-      <Tooltip content={cut ? says : null}>
+      <Tooltip content={longer ?? (cut ? says : null)}>
         <p
           className={parts ? 'chrome-status__hint lean-foot__says lean-foot__says--way-out' : 'chrome-status__hint lean-foot__says'}
-          data-claim={parts ? claimWithWayOut(parts) : claimOf(says)}
+          data-claim={parts ? claimWithWayOut(parts) : longer === null ? claimOf(says) : says}
+          data-whole={longer === null ? undefined : ''}
           onPointerEnter={(e) => setCut(endsEarly(e.currentTarget))}
         >
           {parts ? (
@@ -158,7 +177,7 @@ function Sentence() {
               <span className="lean-foot__way">{parts.way}</span>
             </span>
           ) : (
-            <span className="lean-foot__words">{says}</span>
+            <span className="lean-foot__words">{longer !== null && noFormHoldsIt ? longer : says}</span>
           )}
         </p>
       </Tooltip>
@@ -283,7 +302,7 @@ const SHEETS_WIDTH = '--lean-foot-sheets'
 /**
  * "Sheets", in 3D only: lit while the drawing shows its layer sheets, under the same word on and off, as "3D"
  * is. The flat view draws no sheets, so it has no button for them. In 3D the button's room comes out of the
- * sentence and out of nothing else (./lean.css): the line keeps the form that it has flat, and no button after
+ * sentence and out of nothing else (./lean.css; a sentence that stands for a longer hint counts whole): the line keeps the form that it has flat, and no button after
  * "Sheets" moves under the pointer when "3D" is pressed. For that the line is told how wide the button stands,
  * and is fitted again whenever that changes (the size of the text, a font). Laid flat while it holds the
  * keyboard, the button hands the keyboard to the next button of the line, the layer's.
@@ -362,7 +381,7 @@ export function FootLine() {
     <div className="chrome-status lean-foot" data-testid="lean-foot" data-mode={mode ? '' : undefined} ref={room}>
       <div className="lean-foot__row">
         <Boundary name="Status line">
-          <Sentence />
+          <Sentence room={room} />
           <div className="chrome-status__facts lean-foot__facts lean-foot__may-give">
             <Facts />
           </div>

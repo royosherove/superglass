@@ -13,10 +13,11 @@ import { startShell } from '../../store/shellChoice'
 import { chooseTypedLetters, resetTypedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
 import { contextHint } from '../chrome/hints'
+import type { HintContext } from '../chrome/hints'
 import { keyNames } from '../chrome/keyNames'
 import { forgetClassicBars, layRewording, saidInUse, setClassicBars } from '../chrome/leanPlace'
 import { asWhereNoFolderCame, pressedWordsFailed, toolLineFailed } from '../chrome/leanStands'
-import { dragsInSimpleWords, footInSimpleWords, inSimpleWords, startSimpleWords } from './simpleWords'
+import { dragsInSimpleWords, footInSimpleWords, inSimpleWords, layerChangeInSimpleWords, startSimpleWords } from './simpleWords'
 
 /*
  * The one way from the simple UI's lines to the table of rewordings: the words it hands the table, as they
@@ -314,6 +315,36 @@ describe('what the 3D view says at rest of a drag onto the sheet of the layer be
         expect(says).toContain('the sheet beside')
         expect([inSimpleWords(says), footInSimpleWords(says)]).toEqual([says, says])
       }
+    }
+  })
+})
+
+describe('the foot line’s one sentence of a selection that can change its layer in the 3D view', () => {
+  const zone = { nodes: 1, edges: 0, onlyKind: 'zone' } as const
+  const shape = { nodes: 1, edges: 0, onlyKind: 'box' } as const
+  const several = { nodes: 3, edges: 1 }
+  const written = (selection: HintContext['selection'], isMac: boolean, viewMode: HintContext['viewMode'] = '3d'): string =>
+    contextHint({ tool: 'select', gesture: null, viewMode, editing: false, placing: null, selection, empty: false, keys: keyNames(isMac) })
+
+  it('is the drag onto the sheet beside for a zone, one plain shape and several shapes with a layer beside, and the way by Shift for a zone and several shapes with none, in the simple UI’s words, for a Mac and for any other keyboard', () => {
+    const SHORT: ReadonlyArray<readonly [HintContext['selection'], string]> = [
+      [{ ...zone, besideTakes: true }, 'Drag it onto the sheet beside and its shapes go with it.'],
+      [{ ...shape, besideTakes: true }, 'Drag it onto the sheet beside to move it to that layer.'],
+      [{ ...several, besideTakes: true }, 'Drag them to the sheet beside to move them to that layer.'],
+      [zone, 'Hold Shift and drag up or down to move it and its shapes to another layer.'],
+      [several, 'Hold Shift and drag up or down to move them to another layer.'],
+    ]
+    for (const isMac of [true, false]) {
+      const said = SHORT.map(([selection]) => layerChangeInSimpleWords(written(selection, isMac), keyNames(isMac)))
+      expect(said).toEqual(SHORT.map(([, short]) => short))
+      expect(said).toEqual(SHORT.map(([, short]) => footInSimpleWords(short)))
+    }
+  })
+
+  it('is nothing for a line of today: the flat view, a lock, one plain shape with no layer beside', () => {
+    for (const isMac of [true, false]) {
+      const today = [written(zone, isMac, '2d'), written(several, isMac, '2d'), written({ ...zone, locked: true }, isMac), written({ nodes: 3, edges: 0, locked: true }, isMac), written(shape, isMac)]
+      expect(today.map((line) => layerChangeInSimpleWords(line, keyNames(isMac)))).toEqual(today.map(() => null))
     }
   })
 })

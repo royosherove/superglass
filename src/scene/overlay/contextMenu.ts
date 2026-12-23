@@ -5,6 +5,7 @@ import { LOOP_COLOURS, REVERSE_LOOP } from '../../commands/defs/homeLoopChange'
 import { ADD_POINT, PLAIN_SHAPE } from '../../commands/defs/homeLoopShape'
 import { ADD_POINT_ROW, COLOUR_ROW, HIDE_ROW, LOOP_MENU, PLAIN_ROW, REVERSE_ROW, TEXT_ROW } from '../../commands/defs/homeLoopWords'
 import type { LoopPart } from '../../commands/defs/homeLoopWords'
+import { PICTURE_FILL_COMMAND } from '../../commands/defs/pictureFillWords'
 import { pickedSankeys, SANKEY_BACK, SANKEY_COLOURS_CHOICES, SANKEY_COPY_TABLE, SANKEY_PLAIN, SANKEY_SELECT_WHOLE, SANKEY_STEPS, SANKEY_STRAIGHTEN, SANKEY_STYLE_CHOICES, SANKEY_TIDY, undrawnColours, undrawnStyles } from '../../commands/defs/sankey'
 import type { LookChoice, UndrawnWord } from '../../commands/defs/sankey'
 import { SANKEY_ADD } from '../../commands/defs/sankeyAddId'
@@ -321,6 +322,8 @@ function shapeMenu(at: Point): MenuItem[] {
       // selection (ui/putIn): the commands' rows, in the commands' words; the second in AI factory alone.
       ...(sankey.length > 0 ? turnInto : []),
       ...present([ofRegistry('suggest.open', at), ofRegistry(PUT_IN, at)]),
+      // A picture on the top of the selected shapes, only while one of them draws one: the command's row, in its words.
+      ...present([ofRegistry(PICTURE_FILL_COMMAND, at)]).filter((row) => !row.disabled),
       submenu('layer', 'Move to layer', moveToLayerItems(nodeIds)),
       // A shape's height, where a right click finds it in both views: the two commands' rows, in the commands' words.
       ...present([ofRegistry('arrange.taller', at), ofRegistry('arrange.shorter', at)]),

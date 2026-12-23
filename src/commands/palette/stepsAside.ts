@@ -1598,6 +1598,11 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The command that adds a gradient to the fill of the selected shapes and takes it off again bears titles that begin with "add a" and "remove": it led "add a", where "Add an extension from a file" leads. A new command takes no leading row from a typing that led before it came: it stands behind until "gradient" is typed whole, and there it leads by its title.',
   },
   {
+    commands: ['style.picture'],
+    words: ['texture', 'tiled'],
+    why: 'The command that fills the selected shapes with a picture says "fill" and "picture" in its title: it led "picture", "a picture" and "pictu", where the command that chooses a picture for the canvas and the row that shows the picture of an explanation lead, and "fill with", where the first colour of a fill leads. A new command takes no leading row from a typing that led before it came: it stands behind until "texture" or "tiled" is typed whole, which found nothing before it came, and it leads where it alone is found, as for its title typed out.',
+  },
+  {
     commands: ['tabs.new', 'tabs.duplicate', 'file.openInTab', 'tabs.close', 'tabs.closeOthers', 'tabs.closeRight', 'tabs.pin', 'tabs.unpin', 'tabs.next', 'tabs.previous', ...Array.from({ length: 9 }, (_, at) => `tabs.go.${at + 1}`)],
     words: ['tab'],
     why: 'The diagrams\' tabs: their titles are the shortest that begin with "new", "next", "previous", "close" and "go to", so "New tab" led for "n", "Next tab" for "next" where "Next step" did, "Close tab" for "close", "Open diagram in a new tab" for "open a", and nine rows "Go to tab …" stood between "Go to Story" and "Go to Observe". Until "tab" is typed each of those typings is what it was; "tab", "new tab", "close tab", "next tab" and "go to tab 2" lead with the tabs.',

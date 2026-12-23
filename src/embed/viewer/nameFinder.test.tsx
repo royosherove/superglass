@@ -19,6 +19,7 @@ import { asRead } from '../../ui/wrap/words'
 import { hearTheFrame } from './frameHearing'
 import { asAsked, handed, MOST_NAMES, MOST_OF_A_WORD, MOST_READ, MOST_WORDS, namesFound, rowWalkedTo } from './nameFinder'
 import { ReaderBar } from './readerBar'
+import { SCREEN_KEYS, screenKeyShown } from './readerBarActs'
 import { FIND_WORDS } from './readerBarWords'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -157,7 +158,7 @@ describe('Find in the bar of a reader', () => {
     document.body.replaceChildren()
   })
 
-  it('is not offered in the small frame; on the whole screen the bar has the word after Views and before the control of the screen, after a rule, with no key in its hint', () => {
+  it('is not offered in the small frame; on the whole screen the bar has the word after Views and before the control of the screen, after a rule, with its key in its tip and in its key hint', () => {
     drawn()
     const small = names()
     onTheScreen(true)
@@ -166,10 +167,10 @@ describe('Find in the bar of a reader', () => {
       ['flat', 'space', 'fit', 'zoomOut', 'zoomIn', 'layers', 'views', 'find', 'screen'],
       FIND_WORDS.shows,
       FIND_WORDS.does,
-      FIND_WORDS.does,
+      `${FIND_WORDS.does} (${screenKeyShown('find')})`,
       'false',
       'SPAN',
-      null,
+      SCREEN_KEYS.find,
       null,
     ])
   })
@@ -414,5 +415,52 @@ describe('Find in the bar of a reader', () => {
     const open = bar().style.opacity
     press(word())
     expect([open, list(), bar().style.opacity]).toEqual(['1', null, '0'])
+  })
+
+  /** The slash as a US keyboard sends it, come down in `into`. Answers whether it was taken from the browser. */
+  const slash = (into: EventTarget = document.body): boolean => keyDown('/', into, { code: 'Slash' })
+  /** The lists that are open under the words of the bar, each by its word. */
+  const openLists = () => [...bar().querySelectorAll<HTMLElement>('[data-open-list]')].map((one) => one.dataset.openList)
+  /** The drawing as it is held: its revision, its document and the mark of unsaved changes. */
+  const held = () => [useDoc.getState().revision, useDoc.getState().doc, useDoc.getState().dirty]
+
+  it('on the whole screen the slash opens the field: the field has the keyboard and holds nothing, the key is taken from the browser, and the drawing is as it was', () => {
+    drawn()
+    onTheScreen(true)
+    const before = held()
+    expect([slash(), document.activeElement === field(), field()?.value, openLists(), word()?.getAttribute('aria-expanded')]).toEqual([true, true, '', ['find'], 'true'])
+    expect(held()).toEqual(before)
+  })
+
+  it('with the list of Layers open the slash leaves one list open, and it is the field of Find', () => {
+    drawn()
+    onTheScreen(true)
+    press(bar().querySelector<HTMLButtonElement>('[data-control="layers"]'))
+    expect([openLists(), slash(), openLists(), document.activeElement === field()]).toEqual([['layers'], true, ['find'], true])
+  })
+
+  it('with the field open, a name gone to and the keyboard on a control, the slash brings the keyboard back into the same field: what was typed, the names and the light of the shape stay', () => {
+    drawn()
+    onTheScreen(true)
+    press(word())
+    typeIn('mill')
+    keyDown('Enter')
+    const before = { into: field(), names: read(), lit: lit(), held: held() }
+    const control = bar().querySelector<HTMLButtonElement>('[data-control="fit"]')!
+    act(() => control.focus())
+    expect([document.activeElement === control, slash(control), document.activeElement === before.into, field() === before.into, field()?.value, read(), lit(), openLists()]).toEqual([true, true, true, true, 'mill', before.names, 'b', ['find']])
+    expect(held()).toEqual(before.held)
+  })
+
+  it('with the keyboard in the field the slash is the field’s: it is not taken, and no list moves', () => {
+    drawn()
+    onTheScreen(true)
+    press(word())
+    expect([slash(field()!), openLists(), document.activeElement === field()]).toEqual([false, ['find'], true])
+  })
+
+  it('in the small frame the slash does nothing and is not taken', () => {
+    drawn()
+    expect([slash(), openLists(), field()]).toEqual([false, [], null])
   })
 })

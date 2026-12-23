@@ -5,6 +5,8 @@ import type { Swatch } from '../model/defaults'
 import { FILL_DIRECTIONS, FILL_RUN_WORDS, shapeFillRun, withFillChosen, withFillRun, withoutFillRun } from '../model/fillRun'
 import type { FillDirection } from '../model/fillRun'
 import type { Color, DrawingLook, ID, IconMode, NodeItem, NodeStyle, ShapeFont } from '../model/types'
+import { GLOW_BOUNDS, glowOf } from './glow'
+import type { SaysGlow } from './glow'
 import { LOOKS, shapeOutOfLook } from './palette'
 import type { LookOf } from './palette'
 import {
@@ -65,6 +67,21 @@ export function readFont(f: Written, style: Partial<NodeStyle>): void {
 export function readIconMode(f: Written, style: Partial<NodeStyle>): void {
   const iconMode = f.oneOf<WrittenIconMode>('iconMode', [...OFFERED_ICON_MODES, NONE])
   if (iconMode !== undefined) style.iconMode = iconMode === NONE ? undefined : iconMode
+}
+
+/** What the glow needs of that reader: a number inside two bounds, and a null that was written. */
+interface WrittenAmounts {
+  number(key: string, min: number, max: number): number | undefined
+  isNull(key: string): boolean
+}
+
+/**
+ * The glow of a style as an operation writes it, of a shape or of a connector: a number inside the bounds. null
+ * and 0 take the glow away, and are written as `undefined` as the font "none" is.
+ */
+export function readGlow(f: WrittenAmounts, style: SaysGlow): void {
+  const glow = f.isNull('glow') ? 0 : f.number('glow', GLOW_BOUNDS.least, GLOW_BOUNDS.most)
+  if (glow !== undefined) style.glow = glowOf({ glow }) > 0 ? glow : undefined
 }
 
 /** What an operation wrote of a gradient: an end that it left out is absent, and `to` is null where it takes the gradient off. */

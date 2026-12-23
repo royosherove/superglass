@@ -45,7 +45,7 @@ import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { sankeyOrder } from '../geometry/sankeyOrder'
 import { withBarsInHand, withSankeysSettled } from '../geometry/sankeySettle'
 import { glyphIds, hasGlyph } from '../glyphs'
-import { keepFont, keepIconMode, layFillRun, lookLinesAtEnd, present, readFillRun, readFont, readIconMode, sayCameInLook, sayFontWraps } from '../look/fields'
+import { keepFont, keepIconMode, layFillRun, lookLinesAtEnd, present, readFillRun, readFont, readGlow, readIconMode, sayCameInLook, sayFontWraps } from '../look/fields'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
 import { batchHand, began, beginsAgain, handWins, laidIntoLook } from '../look/hand'
 import type { BatchHand } from '../look/hand'
@@ -2247,6 +2247,7 @@ function readShapeStyle(f: Fields | undefined, fail: Fail): Partial<NodeStyle> |
   readIconMode(f, style)
   const opacity = f.number('opacity', 0, 1)
   if (opacity !== undefined) style.opacity = opacity
+  readGlow(f, style)
   f.finish()
   return style
 }
@@ -2308,6 +2309,7 @@ function readConnectorStyle(f: Fields | undefined): Partial<EdgeStyle> | undefin
       if (colour !== undefined) style[key] = colour
     }
   }
+  readGlow(f, style)
   f.finish()
   return style
 }
@@ -4725,8 +4727,8 @@ const connect: Handler = (c, f, scope) => {
   if (sourceOffset !== undefined && !isCompass(sourceSide)) c.fail(offsetNeedsSide('fromOffset', 'fromSide', sourceSide ?? 'auto'))
   if (targetOffset !== undefined && !isCompass(targetSide)) c.fail(offsetNeedsSide('toOffset', 'toSide', targetSide ?? 'auto'))
   const written = readConnectorStyle(f.object('style'))
-  // A new connector has no size and no colour of its text to give back: null says nothing there.
-  if (written) for (const key of ['fontSize', ...CONNECTOR_TEXT_COLOURS] as const) if (written[key] === undefined) delete written[key]
+  // A new connector has no size, no colour of its text and no glow to give back: null says nothing there.
+  if (written) for (const key of ['fontSize', ...CONNECTOR_TEXT_COLOURS, 'glow'] as const) if (written[key] === undefined) delete written[key]
   const flow = readConnectorFlow(f.object('flow'))
   const factoryFields = f.object('factory')
   const factory = readEdgeFactory(c, factoryFields)

@@ -5,6 +5,8 @@ import type { HandedWords } from '../../factory/words/reworded'
 import type { Gestures } from '../../pointer/gestures'
 import { gestureName, inSentence } from '../../pointer/words'
 import { useUI } from '../../store/uiStore'
+import { layerChangeInOneSentence } from '../chrome/hints'
+import type { KeyNames } from '../chrome/hints'
 import { layRewording, nameLeadsHere, placeNow } from '../chrome/leanPlace'
 import { pressedOnLine, toolLineStands } from '../chrome/leanStands'
 import { PART_TITLE } from '../inspector/partNames'
@@ -65,6 +67,17 @@ export const footInSimpleWords = (sentence: string): string => rewordedFoot(sent
  * UI's own sentence and names no part of the classic UI: it does not pass through the table.
  */
 export const dragsInSimpleWords = (gestures: Gestures, mod: string): string => dragsAtRest(gestureName(gestures.box, mod), inSentence(gestures.pan, mod))
+
+/**
+ * The foot line's one sentence of a selection that can change its layer, at rest in the 3D view: the classic
+ * UI's `hint` for that state says two, and the foot, which is short of room at 1,280 px, says the one that
+ * `layerChangeInOneSentence` hands, in the simple UI's words. Null for every other hint: the foot says it as the
+ * table answers it.
+ */
+export function layerChangeInSimpleWords(hint: string, keys: KeyNames): string | null {
+  const short = layerChangeInOneSentence(hint, keys)
+  return short === null ? null : footInSimpleWords(short)
+}
 
 /** Started once, as the folder's file loads: from here on a sentence that is read outside the two lines is said in the simple UI's words while the simple UI is in use. */
 export function startSimpleWords(): void {

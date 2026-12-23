@@ -809,6 +809,8 @@ const WAYS: AgentWayTable['ways'] = {
   'shape.putIn': { op: 'updateShape' },
   // Offers the shapes that go with a shape; an agent adds a shape and connects it.
   'suggest.open': { op: 'addShape' },
+  // Whether those offers come by themselves beside a new shape is kept by this browser alone.
+  'suggest.switch': { person: 'hand' },
   // The card of a shape is opened with the keyboard of the person in it.
   'whatIs.open': { person: 'hand' },
   // Where the keyboard is, and the right-click menu, are of the hand of the person.
@@ -861,6 +863,8 @@ const OWED: AgentWayTable['owed'] = {
   'arrange.tidyConnectors': 'tidy',
   'arrange.lanes.team': 'unplanned',
   'arrange.lanes.back': 'unplanned',
+  // A picture file of the person's computer on the top of the selected shapes: no operation sets the picture of a shape.
+  'style.picture': 'picture',
   // Room under a layer on the stage is kept by the page alone: no operation and no action lays it.
   'layer.raise': 'raise',
   'layer.letDown': 'raise',

@@ -1016,7 +1016,7 @@
  * the words, a box of their own, count for nothing when the row is measured: the row is as wide as everything
  * else whole and the claim, to the letter, at every size of the text, and the measured fit can tell when that
  * is wider than the line. The words end in "…" in the room that the rest leaves. A sentence of one clause
- * claims nothing. The mode's button stands without its printed key, which a rest of the pointer says.
+ * claims nothing, but for the one that stands for a longer hint, which claims itself whole. The mode's button stands without its printed key, which a rest of the pointer says.
  */
 .lean-foot[data-form='short-says'] .lean-foot__says::after,
 .lean-foot[data-form='layer-alone'] .lean-foot__says::after,
@@ -1073,7 +1073,7 @@
 
 /*
  * `least`: last of all the sentence gives, down to nothing: it counts for nothing in the row's own width and
- * stands in the room that the rest leaves; and only this form lets the row be narrower than its parts: the
+ * stands in the room that the rest leaves (a sentence that stands for a longer hint says that hint here); and only this form lets the row be narrower than its parts: the
  * facts of a state are then cut at their own edge.
  */
 .lean-foot[data-form='least'] .lean-foot__says {
@@ -1110,6 +1110,16 @@
 .lean-foot__row:has(> .lean-foot__sheets) .lean-foot__says::after {
   width: max-content;
   margin-right: calc(-1 * (var(--lean-foot-sheets, 0px) + var(--sp-4)));
+}
+
+/*
+ * A SENTENCE THAT STANDS FOR A LONGER HINT (`data-whole`, ./FootLine.tsx) COUNTS WHOLE BESIDE "SHEETS", its
+ * words and its claim: it is one short sentence so that it can be read to its end, and the line gives every
+ * part that may give before it ends early. It stands in 3D alone, so no press of "3D" finds it in the row.
+ */
+.lean-foot__row:has(> .lean-foot__sheets) .lean-foot__says[data-whole] .lean-foot__words,
+.lean-foot__row:has(> .lean-foot__sheets) .lean-foot__says[data-whole]::after {
+  margin-right: 0;
 }
 
 /*

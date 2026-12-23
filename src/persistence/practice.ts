@@ -121,6 +121,7 @@ const THROUGH: ReadonlySet<string> = new Set([
   browserKey('textSize'),
   browserKey('startEnd'),
   browserKey('names'),
+  browserKey('offers'),
   browserKey('roomLight'),
   browserKey('sidePanelWidth'),
   browserKey('sheetSliders'),

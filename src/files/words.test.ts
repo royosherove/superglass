@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { FILE_LIMITS } from './limits'
 import { cleanName } from './table'
-import { fileWords, sizeWords } from './words'
+import { canvasPictureWords, fileWords, shapePictureWords, sizeWords } from './words'
 
 const MB = 1024 * 1024
 
@@ -106,6 +106,30 @@ describe('a file’s name in the sentences that keep their own quotation marks',
 
   it('is said as “file” where nothing of it shows', () => {
     expect(fileWords.notSent('\u202e')).toBe('"file" was not added: the Superglass server did not take it. Try again.')
+  })
+})
+
+describe('what the hand that fills shapes with a picture says where it laid none', () => {
+  const sentences = (name: string): string[] => Object.values(shapePictureWords).map((says) => says(name))
+  const longestOf = (said: readonly string[]): string => said.reduce((longest, one) => (one.length > longest.length ? one : longest))
+
+  it('says a name of 10,000 letters by its first 59 and an ellipsis in each sentence: the longest of them, to the letter', () => {
+    const said = sentences(`${'n'.repeat(10_000)}.png`)
+    for (const sentence of said) expect(sentence.startsWith(`"${'n'.repeat(59)}…" did not fill `)).toBe(true)
+    expect(longestOf(said)).toBe(`"${'n'.repeat(59)}…" did not fill the shapes: the view moved to another diagram of this drawing meanwhile. Choose the picture again.`)
+  })
+
+  it('counts the sixty letters once the marks that show nothing are out, and says a name of sixty letters whole', () => {
+    const sixty = `${'m'.repeat(56)}.png`
+    for (const sentence of sentences(`${'\u202E'.repeat(100)}${sixty}`)) expect(sentence.startsWith(`"${sixty}" did not fill `)).toBe(true)
+  })
+})
+
+describe('what the hand that chooses a picture for the canvas says where it laid none', () => {
+  it('says a name of 10,000 letters by its first 59 and an ellipsis, and a name of sixty letters whole', () => {
+    expect(canvasPictureWords.otherDrawing(`${'n'.repeat(10_000)}.png`)).toBe(`"${'n'.repeat(59)}…" was not set as the canvas picture: another drawing was opened meanwhile. Choose the picture again.`)
+    const sixty = `${'m'.repeat(56)}.png`
+    expect(canvasPictureWords.otherDrawing(sixty)).toBe(`"${sixty}" was not set as the canvas picture: another drawing was opened meanwhile. Choose the picture again.`)
   })
 })
 

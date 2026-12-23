@@ -924,6 +924,8 @@ breaks; a link is shown and never opened;
 any other shape refuses it), `layer` (default: the ground layer),
 `position` (`{ "x", "z" }`, or `"auto"`, the default: the next free spot), `size` (`width`, `depth`,
 `height`), `style` (`fill`, `stroke`, `strokeWidth`, `textColor`, `fontSize`, `bold`, `italic`, `opacity`;
+`glow`, a number over 0 up to 1: how strongly a soft halo in the shape's own colour is drawn round it; `null`
+or `0` takes it off;
 `markColor`, the colour of the mark drawn on the shape, which is the sign of an icon tile or a picture's own
 drawing, as the toolbar's "Mark colour" sets it: a colour, `"auto"` for the ink that reads on the fill, `null`
 for the picture's own colours; on a shape with no mark it is left out and a warning says so; `get_diagram`
@@ -1061,7 +1063,8 @@ Leave the placing to `"auto"` and finish the batch with `layout`: that is the ea
 notes alone; `null` makes the note plain again, and is nothing to any other shape; `label` alone never changes
 it, so a note that reads as Markdown stays one; a note that becomes a shape that is no sticky note does not
 keep the word, and the answer says so), `artSvg`, `kind`, `concept`, `position` (`x` and /
-or `z`), `size`, `style` (as in [`addShape`](#addshape); on a shape that has a gradient `fillTo` alone keeps
+or `z`), `size`, `style` (as in [`addShape`](#addshape); `"glow": null` or `0` takes a glow off;
+on a shape that has a gradient `fillTo` alone keeps
 the first colour, and `fillFrom` or `fillDirection` alone changes where it starts or which way it runs: on a
 shape with no gradient those two are refused; `"fillTo": null` makes the shape one colour again, its first;
 `fill` alone makes it the colour you give, and a warning says that the gradient was taken off; in the Dark or
@@ -1173,6 +1176,7 @@ is neither word, the shapes with no state among them.
 [`updateShape`](#updateshape) takes for several shapes; `concept` and `kind` leave each shape consistent; `fillTo`
 alone in `style` starts the gradient of each shape at its own colour). For
 connectors: `label`, `means`, `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset`, `style`, `flow`, `phase`, `until`.
+`glow` in `style` lays one glow on every shape or connector that matches; `null` or `0` takes it off.
 
 `"everywhere": true` applies the rule in the main diagram and every sub-diagram at once (a layer or zone named in
 the rule then simply matches nothing where it does not exist); otherwise it works in one diagram, the main one or
@@ -1188,6 +1192,17 @@ the one named by `diagram`.
 ```
 
 With `?dryRun=1` the answer says what would match without changing anything.
+
+**A line that glows on a dark canvas.** Lay the look Neon by `setSettings` (or a dark `background` of your
+own), then a lively colour and a glow on the connectors by `updateWhere`:
+
+```json
+{ "op": "setSettings", "palette": "neon" }
+{ "op": "updateWhere", "connectors": {}, "set": { "style": { "color": "teal", "glow": 0.8 } } }
+```
+
+50 halos at the most are drawn at a time. No halo is drawn round a text shape. On a light canvas a halo is
+drawn only round a colour that has a hue of its own.
 
 ### removeShape
 
@@ -1230,7 +1245,7 @@ a zone that moved, `say` tells you how many shapes came with the zone and which 
 (`auto`, `n`, `s`, `e`, `w`, `up`, `down`: north is the top of the page, up is towards the layer above),
 `style` (`color`, `width`, `dash` `solid | dashed | dotted`, `arrowStart`, `arrowEnd` `none | arrow | dot | bar`
 (a `bar` is a short line across the end, lying against the shape),
-`opacity`, `fontSize` (the size of the label, 1 to 1000; `null` goes back to the size of the drawing), `textColor` and `textBackground` (the colour of the label and of the plate under it, written as `#` and three or six hex digits, like `#3d6dff`; `null` goes back to the usual colour)), `flow` (`enabled`, `speed`, `weight`, `color`, `size`), `waypoints` (bend points, `[{ "x", "z" }]`),
+`opacity`, `glow` (a number over 0 up to 1: how strongly a soft halo in the connector's own colour is drawn round it; `null` or `0` takes it off; a recipe stands under [`updateWhere`](#updatewhere)), `fontSize` (the size of the label, 1 to 1000; `null` goes back to the size of the drawing), `textColor` and `textBackground` (the colour of the label and of the plate under it, written as `#` and three or six hex digits, like `#3d6dff`; `null` goes back to the usual colour)), `flow` (`enabled`, `speed`, `weight`, `color`, `size`), `waypoints` (bend points, `[{ "x", "z" }]`),
 `explanation` (the words the connector's card shows, as in [`addShape`](#addshape)), `fromInside`, `toInside`
 (below), `value`, `back` (a band of a Sankey, below), `phase`, `until` (the phase the connector comes in with and the phase it is gone from, as in
 [`addShape`](#addshape)), `id`. The two shapes may be on different layers. Result: `id`. Where the connector
@@ -1392,7 +1407,7 @@ shapes must be bars of the same Sankey; to add a bar, use [`setSankey`](#setsank
 ### updateConnector
 
 `connector` (required), then any of `label`, `labelAlong`, `means` (as in [`connect`](#connect); `null` takes it off), `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset` (`null`
-lets the router place that end again), `style`, `flow`, `waypoints` (`null` or `[]` removes them), `explanation`
+lets the router place that end again), `style` (as in [`connect`](#connect); `"glow": null` or `0` takes a glow off), `flow`, `waypoints` (`null` or `[]` removes them), `explanation`
 (the words its card shows, as in [`addShape`](#addshape); `null` takes it off), `phase`, `until` (as in
 [`addShape`](#addshape); `null` takes one off), `logic` (what a connector from a shape to itself says, as in
 [`connect`](#connect): `"while"`, `"recursive"`, or `null` to take it off), `reverse: true`
@@ -3312,7 +3327,7 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
 - A shape line: `id "label" [concept, kind] at x,z`, then `label as markdown` for a sticky note that reads as
   Markdown, then only what differs from a fresh shape of its sort:
   `size WxDxH`, `fill #rrggbb`, `outline colour`, `outline width`, `text colour`, `text size`, `bold` or
-  `not bold`, `italic` and `opacity` where one was set, `dashed` or `dotted` for an outline in dashes or in dots, `lift`, `rotated`, `locked`, `state "<word>"` for a shape that has a state, `account id "<id>"` for a shape that keeps an account id, `in group <group id>` (a
+  `not bold`, `italic`, `opacity` and `glow` where one was set, `dashed` or `dotted` for an outline in dashes or in dots, `lift`, `rotated`, `locked`, `state "<word>"` for a shape that has a state, `account id "<id>"` for a shape that keeps an account id, `in group <group id>` (a
   shape that is in a group says so on its line: `in group u1`), `explodes into <sub-diagram id>`,
   `marks what leaves it (#rrggbb, icon <glyph>, form <form>)` for a shape with a mark,
   `data flow (role source, rate 2)` with the fields of the shape's own data flow that were set and are not the
@@ -3321,7 +3336,7 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
   layer, then in brackets the connector id, its label, `trusts` where the connector says that the shape at its start trusts the shape at its end, and what is unusual about it (`dashed`, `curved`,
   `no arrowheads`, `arrows both ways` where both ends are arrows, any other end that is not the usual one
   (nothing at the start, an arrow at the end) by its name: `dot at its end`, `bar at its start`,
-  `none at its end`, `bar at both ends`; a `colour`, `width`, `opacity`, `text size`, `text colour` or `text background` that was set; how many
+  `none at its end`, `bar at both ends`; a `colour`, `width`, `opacity`, `text size`, `text colour`, `text background` or `glow` that was set; how many
   bend points it has (`2 bends`: where they lie, and which sides its ends attach to, is in the connector in the
   JSON of the drawing); `label at 0.3 along` where the label was placed; `no data flow`).
 - After them, one line per loop that starts at the shape: `loop to <end> and back (<loop id>)`. Where it
@@ -3372,9 +3387,9 @@ brackets after it.
 
 | Line of | Word (field) | Sent in |
 | --- | --- | --- |
-| a shape | `fill`, `outline colour` (`stroke`), `outline width` (`strokeWidth`), `text colour` (`textColor`), `mark colour` (`markColor`), `text size` (`fontSize`), `bold`, `italic`, `font`, `opacity` | `style` of `addShape` and `updateShape` |
+| a shape | `fill`, `outline colour` (`stroke`), `outline width` (`strokeWidth`), `text colour` (`textColor`), `mark colour` (`markColor`), `text size` (`fontSize`), `bold`, `italic`, `font`, `opacity`, `glow` | `style` of `addShape` and `updateShape` |
 | a shape, in the brackets after `data flow` | `role`, `rate`, `delay`, `routing` | `flow` of `addShape` and `updateShape` |
-| a connector | `colour` (`color`), `width`, `opacity`, `text size` (`fontSize`), `text colour` (`textColor`), `text background` (`textBackground`) | `style` of `connect` and `updateConnector` |
+| a connector | `colour` (`color`), `width`, `opacity`, `text size` (`fontSize`), `text colour` (`textColor`), `text background` (`textBackground`), `glow` | `style` of `connect` and `updateConnector` |
 | a connector | `2 bends` (`waypoints`), `label at 0.3 along` (`labelAlong`) | `connect` and `updateConnector` |
 | a layer | `colour` (`color`) | `addLayer` and `updateLayer` |
 | a loop | `colour` (`color`) | `addLoop` and `updateLoop` |

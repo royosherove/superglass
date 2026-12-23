@@ -1,4 +1,6 @@
 import { CLASSIC_THEME } from '../art/registry'
+import { glowOf } from '../look/glow'
+import type { SaysGlow } from '../look/glow'
 import { DRAWING_LOOKS, GRID_STYLES, NODE_ROLES, NODE_ROUTINGS, PROJECTIONS } from '../model/choices'
 import { isHexColor } from '../model/colors'
 import { conceptById, createLayer, createNode, DEFAULT_EDGE_STYLE, DEFAULT_NODE_SIM, DEFAULT_SETTINGS } from '../model/defaults'
@@ -193,6 +195,12 @@ function amountSet(value: unknown, usual: number, near = 0): string | null {
   return typeof value === 'number' && Math.abs(value - usual) <= near ? null : amount(value)
 }
 
+/** How strongly a style glows, as a line says it: null where it does not glow. */
+function glowSet(style: SaysGlow): string | null {
+  const glow = glowOf(style)
+  return glow > 0 ? amount(glow) : null
+}
+
 /** Whether a shape is bold or italic, where that is not the usual of its sort: null where it is. */
 function flagSet(value: unknown, usual: boolean): boolean | null {
   return Boolean(value) === usual ? null : Boolean(value)
@@ -225,6 +233,7 @@ function shapeLooks(doc: ArchDocument, style: NodeStyle, usual: NodeStyle): stri
     bold: flagSet(style.bold, usual.bold),
     italic: flagSet(style.italic, usual.italic),
     opacity: amountSet(style.opacity, usual.opacity),
+    glow: glowSet(style),
   })
 }
 
@@ -244,6 +253,7 @@ function connectorLooks(content: DiagramContent, edge: EdgeItem): string[] {
     fontSize: style.fontSize === undefined ? null : amount(style.fontSize),
     textColor: style.textColor === undefined ? null : colour(style.textColor),
     textBackground: style.textBackground === undefined ? null : colour(style.textBackground),
+    glow: glowSet(style),
   })
   if (Array.isArray(waypoints) && waypoints.length > 0) looks.push(plural(waypoints.length, 'bend'))
   if (edge.labelAlong !== undefined) looks.push(`label at ${amount(edge.labelAlong)} along`)

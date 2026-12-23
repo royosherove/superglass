@@ -1,8 +1,8 @@
 /** Every sentence said of a file a diagram uses, in one place: the page, the server and the command line read them here. */
 
-import { isRecord, show, showSome } from '../api/fields'
+import { isRecord, LONGEST_SHOWN, show, showSome } from '../api/fields'
 import { variableWritten } from '../api/variables.mjs'
-import { firstFewSaid, nameOnOneLine } from '../drop/words'
+import { cutName, firstFewSaid, nameOnOneLine } from '../drop/words'
 import { NAME } from '../name.mjs'
 import type { FileType } from './kinds'
 import { FILE_LIMITS } from './limits'
@@ -76,6 +76,13 @@ const plain = (name: string): string => nameOnOneLine(name) || 'file'
 
 /** That name between straight quotation marks that no mark of its own closes: a straight mark in it is said as the single one. */
 const inStraightMarks = (name: string): string => `"${plain(name).replaceAll('"', "'")}"`
+
+/**
+ * That name between straight marks as a short sentence says it: sixty letters of it at the most, as the
+ * sentences of the table say a name (`show`), counted once the marks that show nothing are out, and ended with
+ * an ellipsis where it is cut.
+ */
+const shortInStraightMarks = (name: string): string => inStraightMarks(cutName(plain(name), LONGEST_SHOWN))
 
 /** What a file that is no picture is called on the picture shape that names it; any other is a "file". */
 const KIND: Partial<Record<FileType, string>> = {
@@ -205,7 +212,17 @@ export const fileWords = {
 /** What the hand that chooses a picture for the canvas says. */
 export const canvasPictureWords = {
   /** A chosen picture, where another drawing took the stage while the picture was on its way to the store: it was laid in neither. */
-  otherDrawing: (name: string): string => `${inStraightMarks(name)} was not set as the canvas picture: another drawing was opened meanwhile. Choose the picture again.`,
+  otherDrawing: (name: string): string => `${shortInStraightMarks(name)} was not set as the canvas picture: another drawing was opened meanwhile. Choose the picture again.`,
+} as const
+
+/** What the hand that fills selected shapes with a picture says where it laid none: the chosen file by its name. */
+export const shapePictureWords = {
+  /** Another drawing took the stage while the picture was on its way to the store: it was laid in neither. */
+  otherDrawing: (name: string): string => `${shortInStraightMarks(name)} did not fill the shapes: another drawing was opened meanwhile. Choose the picture again.`,
+  /** Another diagram of the same drawing has the stage once the store has answered, whether the stage went inside a shape or came back out. */
+  otherDiagram: (name: string): string => `${shortInStraightMarks(name)} did not fill the shapes: the view moved to another diagram of this drawing meanwhile. Choose the picture again.`,
+  /** None of the shapes that were selected at the press stands, or draws a picture, once the store has answered. */
+  shapesGone: (name: string): string => `${shortInStraightMarks(name)} did not fill a shape: the selected shapes were removed or changed meanwhile. Choose the picture again.`,
 } as const
 
 /** The card that an upload answers, as a refusal names it. */

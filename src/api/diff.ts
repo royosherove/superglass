@@ -431,6 +431,7 @@ export const SHAPE_STYLE_WORDS: Array<[keyof NodeStyle, string]> = [
   ['font', 'font'],
   ['iconMode', 'icon mode'],
   ['opacity', 'opacity'],
+  ['glow', 'glow'],
 ]
 
 /** What the line of a look of a shape ends with where the look was taken away and "to none" would say it wrongly: an outline with no dash is a solid line. */
@@ -446,6 +447,7 @@ export const CONNECTOR_STYLE_WORDS: Array<[keyof EdgeStyle, string]> = [
   ['fontSize', 'text size'],
   ['textColor', 'text colour'],
   ['textBackground', 'text background'],
+  ['glow', 'glow'],
 ]
 
 /** The colours that the text of a connector may say: its own and that of the plate under it. Each has a usual colour to go back to. */

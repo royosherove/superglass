@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- Your agent, a script or `superglass apply` can make a shape or a connector glow and take the glow
+  off again by one word, `glow`, in its style, and the outline says how strongly each one glows. The
+  pages for agents show how to make a line that glows on a dark canvas.
+- Fill shapes with a picture by hand. Select one or more plain shapes (a box, a rounded box, an
+  ellipse, a hexagon, a diamond or a parallelogram), right-click, open More and choose "Fill with
+  a picture…", or run the command of the same name from the list of commands. Choose one picture
+  file: it repeats across the top of every selected plain shape, 40 units a tile. One Undo takes
+  it off all of them. The row is not in the menu, and the command is greyed and says why, while
+  no selected shape can take a picture.
+- On the whole screen an embedded diagram takes one more key: the slash opens Find with the
+  keyboard in its field, ready for a name. Where the field is already open and the keyboard is
+  somewhere else, the slash brings it back to the field and keeps what you typed. In the field a
+  slash is a letter. It also works on keyboards that type the slash with Shift, and the tip of the
+  word Find names the key. It does not work in the small frame in the page: there the key stays
+  the page's. We tried it in Chrome only. The viewer file grew by 140 bytes (12 packed).
+- The offers beside a new shape can be turned off. Press "More…" beside the shape and choose "Do
+  not offer these again", or run "Offer what goes with an added shape" from the list of commands,
+  which shows a tick while the offers are on. Your browser remembers the choice. "Add what goes
+  with this shape…" still opens the list either way.
+- In the simple UI, the line at the foot now says one short sentence when you select a zone or shapes in
+  the 3D view: drag onto the sheet beside to move them to that layer, or hold Shift and drag up or down
+  where no layer is beside. It fits the line in a window 1,280 px wide. Rest the pointer on it to read
+  the longer line.
 - On the canvas the code of a sticky note now stands in a monospace font and keeps its columns, in
   2D and in 3D: the spaces before a line and between words stay, a tab goes to the next stop of
   four columns, and a block that is longer than its note ends at a whole line with three dots.
@@ -211,9 +234,8 @@
   figures, 3D model shapes and zones keep their colour. A shape that also has a gradient shows
   the picture and no gradient. The name of such a shape lies on a small plate in the colour of
   the shape, so the picture does not cross the words. Pictures that cannot be drawn get one
-  message that counts them and names the first, not one message each. No menu sets a picture
-  on a shape yet: it shows when the file says it. The viewer file grew by 7,362 bytes (2,637
-  packed).
+  message that counts them and names the first, not one message each. The viewer file grew by
+  7,362 bytes (2,637 packed).
 - A recording is kept when you press Stop. With Record on, open More and choose Recordings… (or
   find it in the list of commands) to see the kept recordings: the drawing's name, the day and the
   length, each with Play, Save again… and Forget. Play brings a kept recording back to the corner

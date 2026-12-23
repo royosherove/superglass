@@ -122,6 +122,8 @@ interface FinderOfTheBar {
   word: RefObject<HTMLButtonElement | null>
   /** Opens the field, or closes it. */
   turn: () => void
+  /** Opens the field where it is closed; where it is open, brings the keyboard back into it and closes nothing. */
+  reach: () => void
   /** Closes the field. */
   close: () => void
 }
@@ -228,7 +230,7 @@ export function useNameFinder(hasScreen: boolean, keep: () => boolean): FinderOf
     'list',
     drawn,
   )
-  return { offered: hasScreen, list: hasScreen && asked ? list : null, word, turn: () => (asked ? close() : ask(true)), close }
+  return { offered: hasScreen, list: hasScreen && asked ? list : null, word, turn: () => (asked ? close() : ask(true)), reach: () => (asked ? field.current?.focus() : ask(true)), close }
 }
 
 const FIELD: CSSProperties = { flex: 'none', boxSizing: 'border-box', minWidth: '200px', height: '30px', margin: '2px', padding: '0 8px', border: '1px solid GrayText', borderRadius: '6px', font: 'inherit', color: 'inherit', background: 'transparent' }

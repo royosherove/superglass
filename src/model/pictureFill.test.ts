@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FileTable } from '../files/table'
 import { DEFAULT_NODE_STYLE, DEFAULT_SETTINGS } from './defaults'
-import { PICTURE_TILE, PICTURE_WORDS, canvasPictureFill, canvasPictureId, readShapePictureWords, shapeFacePicture, shapePictureFill, shapePictureId, shapePictureLanded, wearsPicture, withCanvasPicture } from './pictureFill'
+import { PICTURE_TILE, PICTURE_WORDS, canvasPictureFill, drawsPictureOnTop, canvasPictureId, readShapePictureWords, shapeFacePicture, shapePictureFill, shapePictureId, shapePictureLanded, wearsPicture, withCanvasPicture, withShapePicture } from './pictureFill'
 import type { DocSettings, NodeStyle, ShapeKind } from './types'
 
 const HASH = 'ab'.repeat(32)
@@ -226,5 +226,83 @@ describe('shapeFacePicture: the picture that a shape draws on its top on the sta
     expect(shapeFacePicture(doc, { kind: 'box', ...shape({}) })).toBeUndefined()
     expect(shapeFacePicture(doc, wearing('box', { picture: 'f9' }))).toBeUndefined()
     expect(shapeFacePicture(doc, wearing('box', { picture: 'f2' }))).toBeUndefined()
+  })
+})
+
+describe('drawsPictureOnTop: the kinds of shape that draw a picture on their top', () => {
+  it.each<[ShapeKind, boolean]>([
+    ['box', true],
+    ['roundedBox', true],
+    ['ellipse', true],
+    ['hexagon', true],
+    ['diamond', true],
+    ['parallelogram', true],
+    ['zone', false],
+    ['cylinder', false],
+    ['art', false],
+    ['image', false],
+    ['text', false],
+  ])('%s: %s', (kind, draws) => {
+    expect(drawsPictureOnTop(kind)).toBe(draws)
+  })
+
+  it('is the one answer of what the stage draws: a shape of such a kind that names a picture has a face, and no other has', () => {
+    for (const kind of ['box', 'zone', 'cylinder'] as const) {
+      expect(shapeFacePicture(doc, { kind, ...shape({ picture: 'f1' }) }) !== undefined, kind).toBe(drawsPictureOnTop(kind))
+    }
+  })
+})
+
+describe('withShapePicture: the two words of a shape, laid and taken off', () => {
+  const { picture, tile } = PICTURE_WORDS.shape
+  const style = (more: Partial<NodeStyle>): NodeStyle => shape(more).style
+
+  it('lays the id and writes the usual width where the shape said none', () => {
+    expect(withShapePicture(style({}), 'f1')).toEqual(style({ picture: 'f1', pictureTile: PICTURE_TILE.usual }))
+  })
+
+  it('keeps the width that stood where a picture is chosen in place of another', () => {
+    expect(withShapePicture(style({ picture: 'f1', pictureTile: 64 }), 'f7')).toEqual(style({ picture: 'f7', pictureTile: 64 }))
+  })
+
+  it('writes a width beside a picture that stood with none', () => {
+    expect(withShapePicture(style({ picture: 'f1' }), 'f1')).toEqual(style({ picture: 'f1', pictureTile: PICTURE_TILE.usual }))
+  })
+
+  it('writes a width that is said within its bounds, at both of them too', () => {
+    for (const said of [PICTURE_TILE.least, 72.5, PICTURE_TILE.most]) expect(withShapePicture(style({}), 'f1', said).pictureTile).toBe(said)
+  })
+
+  it.each([PICTURE_TILE.least - 1, PICTURE_TILE.most + 1, Number.NaN, '60' as unknown as number])('writes no width of %s: the width that stood stays, or the usual where none stood', (said) => {
+    expect(withShapePicture(style({ picture: 'f1', pictureTile: 64 }), 'f1', said).pictureTile).toBe(64)
+    expect(withShapePicture(style({}), 'f1', said).pictureTile).toBe(PICTURE_TILE.usual)
+  })
+
+  it('takes both words off: neither is a key, and no other word of the style moves', () => {
+    const bare = withShapePicture(style({ picture: 'f1', pictureTile: 64, fill: '#204060', opacity: 0.5 }), undefined)
+    expect(Object.keys(bare)).not.toContain(picture)
+    expect(Object.keys(bare)).not.toContain(tile)
+    expect(bare).toEqual(style({ fill: '#204060', opacity: 0.5 }))
+  })
+
+  it('takes a width off that stood beside no picture', () => {
+    expect(Object.keys(withShapePicture(style({ pictureTile: 64 }), undefined))).not.toContain(tile)
+  })
+
+  it('answers the very style where it says that already: a writer then makes no step', () => {
+    const wearing = style({ picture: 'f1', pictureTile: 64 })
+    const bare = style({})
+    expect(withShapePicture(wearing, 'f1')).toBe(wearing)
+    expect(withShapePicture(wearing, 'f1', 64)).toBe(wearing)
+    expect(withShapePicture(wearing, 'f1', 4)).toBe(wearing)
+    expect(withShapePicture(bare, undefined)).toBe(bare)
+  })
+
+  it('changes nothing of the style that it was given, and writes no fill', () => {
+    const given = style({ picture: 'f1', pictureTile: 64, fill: '#204060' })
+    const before = JSON.stringify(given)
+    expect(withShapePicture(given, 'f7', 90).fill).toBe('#204060')
+    withShapePicture(given, undefined)
+    expect(JSON.stringify(given)).toBe(before)
   })
 })

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { acrossJoinedSays, acrossKeptSays, acrossLockedSays } from '../../commands/layerSend'
 import type { Gestures } from '../../pointer/gestures'
 import type { GestureKind, Tool } from '../../store/uiStore'
-import { contextHint, homeLoopRefusalSays, LOOP_END_WENT_BACK, loopEndRefusalSays, loopPassesNoLongerSays, statusHint } from './hints'
+import { contextHint, homeLoopRefusalSays, layerChangeInOneSentence, LOOP_END_WENT_BACK, loopEndRefusalSays, loopPassesNoLongerSays, statusHint } from './hints'
 import type { HintContext } from './hints'
 import { keyNames } from './keyNames'
 import { connectorHandle } from './useStatus'
@@ -650,6 +650,72 @@ describe('contextHint', () => {
         { nodes: 1, edges: 0, onlyKind: 'box', hasDiagram: true },
       ]
       for (const selection of speakFirst) expect(in3d({ ...selection, besideTakes: true })).toBe(in3d(selection))
+    })
+  })
+
+  describe('the one sentence of a selection that can change its layer, where a line has room for one', () => {
+    /** The letters that the foot line of the simple interface holds whole in a window 1,280 px wide, in the 3D view, where the layer in hand has a name of 16 letters. */
+    const ROOM = 79
+    const zone = { nodes: 1, edges: 0, onlyKind: 'zone' } as const
+    const shape = { nodes: 1, edges: 0, onlyKind: 'box' } as const
+    const several = { nodes: 3, edges: 1 }
+    const beside = { besideTakes: true }
+    /** The five selections whose line comes down to one sentence, each with that sentence as it reads with the key "Shift". */
+    const SHORT: ReadonlyArray<readonly [HintContext['selection'], string]> = [
+      [{ ...shape, ...beside }, 'Drag it onto the sheet beside to move it to that layer.'],
+      [{ ...zone, ...beside }, 'Drag it onto the sheet beside and its shapes go with it.'],
+      [{ ...several, ...beside }, 'Drag them to the sheet beside to move them to that layer.'],
+      [zone, 'Hold Shift and drag up or down to move it and its shapes to another layer.'],
+      [several, 'Hold Shift and drag up or down to move them to another layer.'],
+    ]
+    const in3d = (selection: HintContext['selection'], keys: HintContext['keys']): string => contextHint(ctx({ viewMode: '3d', selection, keys }))
+
+    it('is the drag onto the sheet beside where a layer stands beside, else the way by Shift, on both keyboards', () => {
+      for (const isMac of [false, true]) {
+        const keys = keyNames(isMac)
+        expect(SHORT.map(([selection]) => layerChangeInOneSentence(in3d(selection, keys), keys))).toEqual(SHORT.map(([, short]) => short))
+      }
+    })
+
+    it('names the key as the keyboard’s table does', () => {
+      const keys = { ...keyNames(true), shift: 'Maj' }
+      expect(SHORT.map(([selection]) => layerChangeInOneSentence(in3d(selection, keys), keys))).toEqual(SHORT.map(([, short]) => short.replace('Shift', 'Maj')))
+      // A line that was written with another word for the key is not one of the five.
+      expect(SHORT.map(([selection]) => layerChangeInOneSentence(in3d(selection, keyNames(true)), keys))).toEqual([null, null, null, null, null])
+    })
+
+    it('is 55, 56, 57, 74 and 61 letters: each stands whole in the foot line’s room', () => {
+      expect(SHORT.map(([, short]) => short.length)).toEqual([55, 56, 57, 74, 61])
+      expect(SHORT.every(([, short]) => short.length <= ROOM)).toBe(true)
+    })
+
+    it('answers nothing for every other line of a selection, in the flat view and in the 3D view', () => {
+      const keys = keyNames(true)
+      const selections: Array<HintContext['selection']> = [
+        { nodes: 0, edges: 0 },
+        shape,
+        zone,
+        several,
+        { nodes: 2, edges: 0 },
+        { ...shape, locked: true },
+        { ...zone, locked: true },
+        { nodes: 3, edges: 0, locked: true },
+        { ...shape, hasDiagram: true },
+        { ...shape, group: { kind: 'one', shapes: 3 } },
+        { nodes: 3, edges: 0, group: { kind: 'whole', shapes: 3, notSelected: 0 } },
+        { nodes: 1, edges: 0, onlyKind: 'note', stickyNote: true },
+        { nodes: 1, edges: 0, onlyKind: 'text' },
+        { nodes: 1, edges: 0, onlyKind: 'image', givesFile: true },
+        { nodes: 0, edges: 1 },
+        { nodes: 0, edges: 3 },
+      ]
+      const written = (['2d', '3d'] as const).flatMap((viewMode) => [false, true].flatMap((besideTakes) => selections.map((selection) => contextHint(ctx({ viewMode, selection: { ...selection, besideTakes }, keys })))))
+      const five = new Set(SHORT.map(([selection]) => in3d(selection, keys)))
+      const others = [...new Set(written)].filter((line) => !five.has(line))
+      expect([five.size, others.length]).toEqual([5, 16])
+      expect(others.map((line) => layerChangeInOneSentence(line, keys))).toEqual(others.map(() => null))
+      // One plain shape with no layer beside says four things and keeps them.
+      expect(layerChangeInOneSentence(in3d(shape, keys), keys)).toBeNull()
     })
   })
 

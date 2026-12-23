@@ -26,6 +26,7 @@ import {
 } from '../styleOps'
 import { gradientAgain, gradientTitle, turnGradient, whyNoGradient } from './gradientCommand'
 import { GRADIENT_COMMAND, GRADIENT_KEYWORDS } from './gradientWords'
+import { pictureFillCommand } from './pictureFillCommand'
 
 /**
  * The shapes a text-style command acts on: the selected ones, or the one whose label is being typed
@@ -428,6 +429,7 @@ export function styleCommands(): CommandDef[] {
       enabled: () => whyNoGradient() === undefined,
       meta: { hint: gradientAgain, unavailable: whyNoGradient },
     },
+    pictureFillCommand(),
     lineCommand('auto', 'Automatic', 'auto'),
     ...LINE_COLORS.map((swatch) => lineCommand(swatch.id, swatch.name, swatch.color)),
     ...TARGET_KINDS.map(shapeCommand),

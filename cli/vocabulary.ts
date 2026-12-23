@@ -3,6 +3,7 @@ import { EXPLANATION_MOST } from '../src/api/explanationField'
 import { didYouMean, LONGEST_SHOWN, show } from '../src/api/fields'
 import { DEFAULT_LAYOUT_STRATEGY, LAYOUT_DIRECTIONS, LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } from '../src/api/layoutStrategies'
 import { LIGHTS_BESIDE, LOOKS_WORN, SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
+import { GLOW_BOUNDS } from '../src/look/glow'
 import { LINE_MEANINGS, meaningReads } from '../src/model/lineMeaning'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
 import { SANKEY_LIMITS } from '../src/model/sankey'
@@ -33,13 +34,16 @@ export interface OpDoc {
   example: Record<string, unknown>
 }
 
+/** What the glow of a style is, of a shape and of a connector, said after its name. */
+export const GLOW_IS = `over ${GLOW_BOUNDS.least} up to ${GLOW_BOUNDS.most} (how strongly a soft halo in its own colour is drawn round it; null or 0 takes it off)`
+
 /** What the three words of a gradient do in the style of a shape, said after their names: the directions and what each word lays. */
 export const SHAPE_GRADIENT_IS = `${FILL_DIRECTIONS.join('|')} (a gradient from fillFrom into fillTo, each a colour as fill takes it; fillTo alone starts at the colour the shape has, fillTo: null makes one colour again; ${FILL_OF_A_GRADIENT})`
 
 /** Where a rule of updateWhere finds a shape that has a gradient: said beside the word fill of a rule. */
 const FOUND_BY_THE_MIDDLE = 'a shape with a gradient is found by the middle of its two colours'
 
-const SHAPE_STYLE = 'style {fill, fillFrom, fillTo, fillDirection: ' + SHAPE_GRADIENT_IS + ', stroke, strokeWidth, textColor, markColor (the colour of the sign on an icon tile or a picture, as the toolbar\'s "Mark colour" sets it: a colour, "auto" for the ink that reads on the fill, null for the picture\'s own colours), fontSize, bold, italic, opacity, font: mono|none (mono: the words of a text shape or a note in a monospace font, so that columns line up; none: the usual font again), iconMode: mono|none (how the shape\'s icon is drawn, as "Icons in one colour" sets it: mono for one colour, its sign in one ink on the shape\'s own fill; none for the icon as it was made; the ink is markColor where the shape has one, else the ink that reads on its fill), dash: dashed|dotted|solid (the outline in dashes or in dots: a zone is then a frame of dashes with no wall, any other shape keeps the word and draws its solid outline; solid takes the word off)}'
+const SHAPE_STYLE = 'style {fill, fillFrom, fillTo, fillDirection: ' + SHAPE_GRADIENT_IS + ', stroke, strokeWidth, textColor, markColor (the colour of the sign on an icon tile or a picture, as the toolbar\'s "Mark colour" sets it: a colour, "auto" for the ink that reads on the fill, null for the picture\'s own colours), fontSize, bold, italic, opacity, glow: ' + GLOW_IS + ', font: mono|none (mono: the words of a text shape or a note in a monospace font, so that columns line up; none: the usual font again), iconMode: mono|none (how the shape\'s icon is drawn, as "Icons in one colour" sets it: mono for one colour, its sign in one ink on the shape\'s own fill; none for the icon as it was made; the ink is markColor where the shape has one, else the ink that reads on its fill), dash: dashed|dotted|solid (the outline in dashes or in dots: a zone is then a frame of dashes with no wall, any other shape keeps the word and draws its solid outline; solid takes the word off)}'
 const SHAPE_FLOW = 'flow {role: auto|source|process|sink, rate, delay, routing: random|all|roundRobin}'
 /** What the app does with the state of a shape: the end of what the help and the MCP tool say of `state`. */
 export const STATE_KEPT_AND_DRAWN =
@@ -57,7 +61,7 @@ const SHAPE_STATE = `state (a short word of your own on where the shape stands, 
 export const ACCOUNT_ID_IS = `the id of the account that the zone stands for, as text in quotes ("123456789012", ${ACCOUNT_ID_MAX_LENGTH} characters at the most); refused on a shape whose concept is not ${accountZoneConcepts().join(' or ')}; kept in the file, said in the outline and drawn as a second line under the name of the zone`
 const SHAPE_ACCOUNT_ID = `accountId (for an account zone: ${ACCOUNT_ID_IS})`
 const SHAPE_MARK = 'mark {color, glyph (an icon in place of its kind\'s), form: dot|diamond|triangle} (what leaves the shape is drawn this way through every later shape)'
-const LINE_STYLE = 'style {color, width, dash: solid|dashed|dotted, arrowStart, arrowEnd: none|arrow|dot|bar (a short line across the end) or null (on a connector that stands: the head goes back to the app), opacity, fontSize: 1 to 1000 (the size of the label; null goes back to the size of the drawing), textColor, textBackground: #rgb or #rrggbb (the colour of the label and of the plate under it; null goes back to the usual colour)}'
+const LINE_STYLE = 'style {color, width, dash: solid|dashed|dotted, arrowStart, arrowEnd: none|arrow|dot|bar (a short line across the end) or null (on a connector that stands: the head goes back to the app), opacity, glow: ' + GLOW_IS + ', fontSize: 1 to 1000 (the size of the label; null goes back to the size of the drawing), textColor, textBackground: #rgb or #rrggbb (the colour of the label and of the plate under it; null goes back to the usual colour)}'
 const LINE_FLOW = 'flow {enabled, speed, weight, color, size}'
 const SHAPE_FACTORY =
   'factory {role: source|work|wait|none, by: agent|code|person|system, workers (at once; 0 = no limit), takes (seconds), varies: 0..1, hours: always|office|closed (closed: it does no work), holds, patience, gathers, joins, outcomes {name: share}, sends: one|all, laps, makes (a kind of work), every (a source: seconds between arrivals), cost, costPerHour, tokens, fails: 0..1, resumes, flaws: 0..1 (the share of visits that leave the work flawed with nobody knowing), catches: 0..1 (the chance that flawed work is caught here), budget, facts {key: text; "intended.<code>": "yes" marks a finding of that code as intended}} (what it does in a run; null for a field puts it back to its concept\'s default)'

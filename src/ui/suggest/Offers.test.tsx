@@ -255,7 +255,7 @@ describe('the offers beside a shape in hand', () => {
     act(() => useOffers.setState({ menu: null }))
     press('more')
     expect(useOffers.getState().menu).toMatchObject({ nodeId: 'agent', listOf: null, byKey: false })
-    expect(document.querySelectorAll('[role="menuitem"]')).toHaveLength(13)
+    expect(document.querySelectorAll('[role="menuitem"]')).toHaveLength(14)
   })
 })
 

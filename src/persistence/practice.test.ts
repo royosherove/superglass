@@ -905,6 +905,7 @@ describe('the switches this browser remembers are neither read nor changed (P7)'
       'superglass.textSize',
       'superglass.startEnd',
       'superglass.names',
+      'superglass.offers',
       'superglass.roomLight',
       'superglass.sidePanelWidth',
       'superglass.sheetSliders',

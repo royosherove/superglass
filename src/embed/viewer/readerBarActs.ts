@@ -114,29 +114,32 @@ export function isTheWayOut(pressed: KeyboardEvent): boolean {
   return pressed.key === OUT_KEY && !typedIntoAField(pressed) && !pressed.repeat && !(pressed.shiftKey || pressed.ctrlKey || pressed.metaKey || pressed.altKey) && !onScreen()
 }
 
-/** What has a key of the viewer's own while the frame has the whole screen: two words of the bar, and the way out of a diagram inside. */
-export type ScreenControl = 'layers' | 'views' | 'out'
+/** What has a key of the viewer's own while the frame has the whole screen: three words of the bar, and the way out of a diagram inside. */
+export type ScreenControl = 'layers' | 'views' | 'find' | 'out'
 
 /**
  * The keys that are the viewer's own while its frame has the whole screen, as the registry of the app writes a
- * chord. In the app each is the key of a command that a reader can never run, which a row holds.
+ * chord. In the app each is the key of a command that a reader can never run, which a row holds. The key of
+ * "Find" is the app's key for its list where a name is typed, which also goes to a shape of the drawing by its name.
  */
-export const SCREEN_KEYS: Readonly<Record<ScreenControl, string>> = { layers: 'L', views: 'V', out: 'Backspace' }
+export const SCREEN_KEYS: Readonly<Record<ScreenControl, string>> = { layers: 'L', views: 'V', find: '/', out: 'Backspace' }
 
 /** A key of the whole screen as the keyboard at hand shows it. */
 export const screenKeyShown = (control: ScreenControl): string => formatChord(SCREEN_KEYS[control])
 
 /**
  * What a key of the viewer's own asks while the frame has the whole screen, or nothing: the list of "Layers",
- * the list of "Views", or the way out of a diagram inside. In the small frame each of these keys is the page's.
- * A key that is typed into a field is the field's. With Shift, Ctrl, Cmd or Alt it is the browser's, and a key
- * held down is one press. A letter is read as the bar reads its keys, on every layout and under Caps Lock; a
- * key that says a name is a key of the table by that name alone, so a dead key or a key of an input method at
- * the place of a letter asks nothing. Nor does an event that says no key.
+ * the list of "Views", the field of "Find", or the way out of a diagram inside. In the small frame each of these
+ * keys is the page's. A key that is typed into a field is the field's. With Ctrl, Cmd or Alt it is the browser's,
+ * and a key held down is one press. A key that types is read as the bar reads its keys, on every layout and under
+ * Caps Lock: a letter held with Shift is another chord and asks nothing, the slash is the slash on a keyboard
+ * that types it with Shift, and the question mark is not the slash. A key that says a name is a key of the table
+ * by that name alone and with no Shift, so a dead key or a key of an input method at the place of a letter asks
+ * nothing. Nor does an event that says no key.
  */
 export function controlOfTheScreen(pressed: KeyboardEvent): ScreenControl | undefined {
-  if (!onScreen() || typedIntoAField(pressed) || pressed.repeat || pressed.shiftKey || pressed.ctrlKey || pressed.metaKey || pressed.altKey || !pressed.key) return undefined
-  const asked = pressed.key.length === 1 ? chordsFromEvent(pressed) : [pressed.key]
+  if (!onScreen() || typedIntoAField(pressed) || pressed.repeat || pressed.ctrlKey || pressed.metaKey || pressed.altKey || !pressed.key) return undefined
+  const asked = pressed.key.length === 1 ? chordsFromEvent(pressed) : pressed.shiftKey ? [] : [pressed.key]
   return (Object.keys(SCREEN_KEYS) as ScreenControl[]).find((control) => asked.includes(SCREEN_KEYS[control]))
 }
 

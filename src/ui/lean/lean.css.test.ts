@@ -203,13 +203,15 @@ describe('the sheet of the simple UI’s two lines', () => {
     }
   })
 
-  it('takes the room of “Sheets” out of the sentence alone: while the button stands in the row the sentence’s words are a box of their own that ends in “…”, and they and the sentence’s claim count in the row for their width less the button’s and the row’s gap; no rule hides the button or lays any other part by it', () => {
+  it('takes the room of “Sheets” out of the sentence alone: while the button stands in the row the sentence’s words are a box of their own that ends in “…”, and they and the sentence’s claim count in the row for their width less the button’s and the row’s gap, but for a sentence that stands for a longer hint, which counts whole, its words and its claim; no rule hides the button or lays any other part by it', () => {
     const WITH_SHEETS = '.lean-foot__row:has(> .lean-foot__sheets)'
     const LESS = 'calc(-1 * (var(--lean-foot-sheets, 0px) + var(--sp-4)))'
     expect(declared('.lean-foot__row').gap).toBe('var(--sp-4)')
     expect(declared(`${WITH_SHEETS} .lean-foot__words`)).toEqual({ display: 'block', width: '100%', 'margin-right': LESS, overflow: 'hidden', 'text-overflow': 'ellipsis' })
     expect(declared(`${WITH_SHEETS} .lean-foot__says::after`)).toEqual({ width: 'max-content', 'margin-right': LESS })
-    expect([...new Set(selectors.filter((selector) => selector.includes('lean-foot__sheets')))]).toEqual([`${WITH_SHEETS} .lean-foot__words`, `${WITH_SHEETS} .lean-foot__says::after`, `${WITH_SHEETS} .lean-foot__says--way-out::after`])
+    const WHOLE = `${WITH_SHEETS} .lean-foot__says[data-whole]`
+    expect([declared(`${WHOLE} .lean-foot__words`), declared(`${WHOLE}::after`)]).toEqual([{ 'margin-right': '0' }, { 'margin-right': '0' }])
+    expect([...new Set(selectors.filter((selector) => selector.includes('lean-foot__sheets')))]).toEqual([`${WITH_SHEETS} .lean-foot__words`, `${WITH_SHEETS} .lean-foot__says::after`, `${WHOLE} .lean-foot__words`, `${WHOLE}::after`, `${WITH_SHEETS} .lean-foot__says--way-out::after`])
   })
 
   it('lays a sentence that ends in a way out as two parts in the box of its words: what stands before the way out gives and ends in “…”, the way out never gives and keeps the space before it, and beside “Sheets” its claim keeps its whole width', () => {

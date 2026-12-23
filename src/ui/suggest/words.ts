@@ -15,6 +15,24 @@ export const TITLE = 'Add what goes with this shape…'
 export const HINT = 'A memory, a trigger, a worker: added and connected for you'
 export const KEYWORDS = 'recommended suggest attach offers usually goes with'
 
+/** The switch of the offers beside a new shape, as the list of commands names it. */
+export const SWITCH_TITLE = 'Offer what goes with an added shape'
+export const SWITCH_HINT = 'Beside a shape you just added, in Build of AI factory'
+export const SWITCH_KEYWORDS = 'offers do not offer stop offering turn off on hide recommended suggestions beside checkbox'
+/** The last row of the list that the offer "More…" opens: it turns the offers off. */
+export const STOP_OFFERING = 'Do not offer these again'
+
+/** Said once when the offers are turned on: where they stand. */
+export const OFFERS_ON_SAID = 'Offers are on: what goes with a new shape is offered beside it, in Build of AI factory.'
+
+/**
+ * Said once when the offers are turned off: the list is still there, and which command brings the offers back.
+ * @param listKey the key of the list as the app prints it in a sentence on this machine, or nothing where it has none
+ */
+export function offersOffSaid(listKey: string): string {
+  return `Nothing is offered beside a new shape any more. “${TITLE}”${listKey} still opens the list; the command “${SWITCH_TITLE}” brings the offers back.`
+}
+
 /** What the menu of every row is called for a screen reader. */
 export const MENU_LABEL = 'What goes with this shape'
 /** The offer that opens that menu. */

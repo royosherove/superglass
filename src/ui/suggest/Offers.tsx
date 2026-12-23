@@ -69,7 +69,7 @@ function One({ offer, host, theme }: { offer: Offer; host: NodeItem; theme: stri
 function More({ host }: { host: NodeItem }) {
   const typing = useUI((s) => s.editing !== null)
   const chord = liveChord(SUGGEST_OPEN)
-  const press = (event: ReactMouseEvent<HTMLButtonElement>): void => openOffersMenu({ nodeId: host.id, at: besideOffer(event.currentTarget), byKey: false, listOf: null })
+  const press = (event: ReactMouseEvent<HTMLButtonElement>): void => openOffersMenu({ nodeId: host.id, at: besideOffer(event.currentTarget), byKey: false, listOf: null, besideOffers: true })
   return (
     <button type="button" className="offers__one" tabIndex={-1} data-offer="more" aria-haspopup="menu" onClick={press}>
       <span>{MORE}</span>
@@ -214,12 +214,14 @@ function Beside({ hostId }: { hostId: ID }) {
 /** The shape the offers stand beside now, by everything that must hold; null while they stand beside none. */
 function useHost(): ID | null {
   const id = useUI(shapeOffersMayStandBy)
+  // While the person has turned the offers off none stands; what they put is noted all the same (./watch.ts).
+  const on = useOffers((s) => s.on)
   const put = useOffers((s) => id !== null && s.put.has(id))
   // A person who ends a lesson and builds on in that tab is offered again.
   const lesson = useTutorial((s) => s.phase !== 'none') && inPractice()
   // Read so that the answer is asked again when a layer is hidden or locked: such a layer takes no shape beside this one.
   useDoc((s) => s.doc.layers)
-  return put && !lesson && canAddConnected() ? id : null
+  return on && put && !lesson && canAddConnected() ? id : null
 }
 
 function OffersOfThePage() {

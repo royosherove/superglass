@@ -3,7 +3,7 @@ import { act, createElement, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it } from 'vitest'
 import { fitFreeRoom } from '../chrome/freeRoom'
-import { FOOT_FORMS, PLACE_FORMS, useLineFit } from './lineFit'
+import { FOOT_FORMS, PLACE_FORMS, useLineFit, useLineForm } from './lineFit'
 
 /*
  * The measured fit of the simple UI's (UI-v2's) lines. A page without layout lays nothing out, so the measure
@@ -21,6 +21,33 @@ function measured(room: HTMLElement, widths: () => Record<string, number>): void
 }
 
 describe('the measured fit of a line', () => {
+  it('hands a part of a line the form that the line is laid in: none before the first fit, and the new one whenever the fit lays the line in another', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const seen: Array<string | null> = []
+    function Line() {
+      const room = useRef<HTMLDivElement>(null)
+      seen.push(useLineForm(room))
+      return createElement('div', { ref: room }, createElement('div'))
+    }
+    const root = createRoot(host)
+    await act(async () => root.render(createElement(Line)))
+    const room = host.firstElementChild as HTMLElement
+    let widths: Record<string, number> = { whole: 1400, 'no-dimmed': 900 }
+    measured(room, () => widths)
+    const fit = () =>
+      act(async () => {
+        fitFreeRoom(room, FOOT_FORMS)
+        await Promise.resolve()
+      })
+    await fit()
+    widths = Object.fromEntries(FOOT_FORMS.map((form) => [form, 2000]))
+    await fit()
+    expect([...new Set(seen)]).toEqual([null, 'no-dimmed', 'least'])
+    act(() => root.unmount())
+    host.remove()
+  })
+
   it('names each line’s forms in their order, the roomiest first; a line is laid in the first form that holds its row whole, in the last where none does, and is fitted again when the words inside its row change', async () => {
     expect([...PLACE_FORMS]).toEqual(['whole', 'no-waits', 'no-counts', 'short-scenario', 'no-more', 'held', 'short-place', 'least'])
     // The foot line's: the layer's button is in every form: its name goes to its least where its words used to leave; the way back reads its short words; the sentence gives after that, to the end of its first clause; to keep that clause the button reads its word alone, and then the figure after "Fit" leaves; last of all the sentence gives down to nothing.

@@ -20,7 +20,9 @@ import { startShell } from '../../store/shellChoice'
 import { chooseTypedLetters, resetTypedLetters } from '../../store/typedLetters'
 import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { fitFreeRoom } from '../chrome/freeRoom'
 import { contextHint } from '../chrome/hints'
+import type { HintContext } from '../chrome/hints'
 import { keeping } from '../chrome/keeping'
 import type { BrowserCopy, Keeping, KeepingFacts, WorkspaceState } from '../chrome/keeping'
 import { keyNames } from '../chrome/keyNames'
@@ -34,6 +36,8 @@ import { cardComesWithAStep } from '../runDebug/shown'
 import { chooseGesture, resetGestures } from '../settings/choices'
 import { leanGivesSidePanelBack } from '../sidePanel/away'
 import { FootLine } from './FootLine'
+import { FOOT_FORMS } from './lineFit'
+import { footInSimpleWords } from './simpleWords'
 
 /*
  * The foot line of the simple UI (UI-v2), in a page without layout: its sentence, its facts, its six controls,
@@ -497,18 +501,90 @@ describe('the foot line of the simple UI', () => {
     expect([sentence().className, sentence().firstElementChild?.children.length, sentence().getAttribute('data-claim')]).toEqual(['chrome-status__hint lean-foot__says', 0, 'Drag to move the layer.…'])
   })
 
-  it('claims the sentence of a drag onto the sheet of the layer beside whole, to its full stop, with the mark of the cut, for one plain shape, a zone and several shapes', () => {
-    const selections = [
-      { nodes: 1, edges: 0, onlyKind: 'box', besideTakes: true },
-      { nodes: 1, edges: 0, onlyKind: 'zone', besideTakes: true },
-      { nodes: 3, edges: 0, besideTakes: true },
-    ] as const
-    const claims = selections.map((selection) => {
-      status.hint = contextHint({ tool: 'select', gesture: null, viewMode: '3d', editing: false, placing: null, selection, empty: false, keys: keyNames(IS_MAC) })
+  describe('a selection that can change its layer, at rest in the 3D view', () => {
+    const zone = { nodes: 1, edges: 0, onlyKind: 'zone' } as const
+    const shape = { nodes: 1, edges: 0, onlyKind: 'box' } as const
+    const several = { nodes: 3, edges: 0 }
+    /** The five selections whose line the foot says in one sentence, each with that sentence. */
+    const SHORT: ReadonlyArray<readonly [HintContext['selection'], string]> = [
+      [{ ...shape, besideTakes: true }, 'Drag it onto the sheet beside to move it to that layer.'],
+      [{ ...zone, besideTakes: true }, 'Drag it onto the sheet beside and its shapes go with it.'],
+      [{ ...several, besideTakes: true }, 'Drag them to the sheet beside to move them to that layer.'],
+      [zone, `Hold ${keyNames(IS_MAC).shift} and drag up or down to move it and its shapes to another layer.`],
+      [several, `Hold ${keyNames(IS_MAC).shift} and drag up or down to move them to another layer.`],
+    ]
+    const written = (selection: HintContext['selection'], viewMode: HintContext['viewMode'] = '3d'): string =>
+      contextHint({ tool: 'select', gesture: null, viewMode, editing: false, placing: null, selection, empty: false, keys: keyNames(IS_MAC) })
+    const sentence = () => foot().querySelector<HTMLElement>('.chrome-status__hint')!
+    /** What the foot reads of a hint of the classic UI: its words, its claim, and its words at a rest of the pointer. */
+    const reads = (hint: string) => {
+      status.hint = hint
       draw()
-      return foot().querySelector<HTMLElement>('.chrome-status__hint')!.getAttribute('data-claim')
+      return { says: says(), claim: sentence().getAttribute('data-claim'), tip: atARestOn(sentence()).says }
+    }
+
+    it('reads one sentence, the drag onto the sheet beside or the way by Shift, and claims it whole, with no mark of a cut', () => {
+      const read = SHORT.map(([selection]) => reads(written(selection)))
+      expect(read.map((one) => [one.says, one.claim])).toEqual(SHORT.map(([, short]) => [short, short]))
     })
-    expect(claims).toEqual(['Drag it onto the sheet beside to move it to that layer.…', 'Drag it onto the sheet beside and its shapes go with it.…', 'Drag them to the sheet beside to move them to that layer.…'])
+
+    it('says the whole line of the classic UI at a rest of the pointer, in the simple UI’s words, where its words stand whole too', () => {
+      const lines = SHORT.map(([selection]) => written(selection))
+      expect(lines.map((line) => reads(line).tip)).toEqual(lines.map((line) => footInSimpleWords(line)))
+    })
+
+    it('marks that one sentence, and no line of today, as a sentence that counts whole beside “Sheets”', () => {
+      const today = [written(zone, '2d'), written({ ...zone, locked: true }), written(shape)]
+      const marked = (line: string): boolean => {
+        reads(line)
+        return sentence().hasAttribute('data-whole')
+      }
+      expect([SHORT.map(([selection]) => marked(written(selection))), today.map(marked)]).toEqual([SHORT.map(() => true), today.map(() => false)])
+    })
+
+    it('says the whole line where no form holds the one sentence whole and the line is in its last form, still under the claim of the one sentence, so that the form stays; and the one sentence again once a form holds it', async () => {
+      const line = written(zone)
+      const [, short] = SHORT[3]
+      reads(line)
+      /** The line fitted in a room of 1,000 px with a row as wide as `row` in every form (a page without layout measures nothing): its form and what it reads. */
+      const fitted = async (row: number) => {
+        foot().getBoundingClientRect = () => ({ width: 1000 }) as DOMRect
+        foot().firstElementChild!.getBoundingClientRect = () => ({ width: row }) as DOMRect
+        await act(async () => {
+          fitFreeRoom(foot(), FOOT_FORMS)
+          await Promise.resolve()
+        })
+        return [foot().getAttribute('data-form'), says(), sentence().getAttribute('data-claim'), atARestOn(sentence()).says]
+      }
+      const whole = footInSimpleWords(line)
+      expect([await fitted(1200), await fitted(900)]).toEqual([
+        ['least', whole, short, whole],
+        ['whole', short, short, whole],
+      ])
+    })
+
+    it('reads a line of today as the table of rewordings answers it, and says nothing at a rest of the pointer where those words stand whole: the flat view, a lock, one plain shape with no layer beside', () => {
+      const today = [written(zone, '2d'), written(several, '2d'), written({ ...zone, locked: true }), written(shape)]
+      expect(today.map((line) => reads(line)).map((one) => [one.says, one.tip])).toEqual(today.map((line) => [footInSimpleWords(line), '']))
+    })
+
+    it('leaves the line to a voice that speaks before the selection: an Enter passed over in the open name of a new shape', () => {
+      status.hint = written(zone)
+      draw()
+      const name = { type: 'node', id: 'kiln' } as const
+      act(() => {
+        useUI.getState().setEditing(name)
+        useNameTyped.setState({ id: name.id, words: 'Kiln' })
+        enterOpenedTheName(name.id)
+        passesOverEnter(name, 'Kiln', false)
+      })
+      const told = typeItsName(keyWord('Enter'), 'Kiln')
+      expect([says(), sentence().getAttribute('data-claim'), atARestOn(sentence()).says]).toEqual([told, 'Type its name.…', ''])
+      act(() => {
+        useUI.getState().setEditing(null)
+        useNameTyped.setState(NOTHING_TYPED)
+      })
+    })
   })
 
   it('keeps the first clause of its sentence where the line is short of room: the sentence’s words stand in a part of their own and the sentence carries its claim, that clause to its semicolon with the mark of the cut; a sentence of one clause claims nothing; and the line is laid in the form that the measured fit names, the layer’s word alone before the figure after “Fit” leaves', async () => {

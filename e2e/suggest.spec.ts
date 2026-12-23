@@ -833,3 +833,75 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]
     }
   }
 }
+
+test('"More…", "Do not offer these again": the offers go and stay away after a reload while the key still opens the list; the ticked command of the list of commands brings them back', async ({ page }) => {
+  const switchId = 'suggest.switch'
+  const titleOf = (id: string) => page.evaluate((command) => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === command)?.title ?? '', id)
+  /** What the browser keeps of the switch: each key of the app that ends with its word, and the word kept under it. */
+  const kept = () => page.evaluate(() => Object.keys(localStorage).flatMap((key) => (key.endsWith('.offers') ? [localStorage.getItem(key)] : [])))
+  const on = 'Offers are on: what goes with a new shape is offered beside it, in Build of AI factory.'
+  /** What the app says of the switch now: its two sentences begin as no other message does. */
+  const saidNow = () =>
+    page.evaluate(() => (window.__app.useUI.getState().toasts as Array<{ message: string }>).map((toast) => toast.message).filter((message) => /^(Offers are on|Nothing is offered)/.test(message)))
+  const list = page.getByRole('menu', { name: 'What goes with this shape', exact: true })
+  /** A new agent with its name closed, alone in hand, the view at rest: where offers stand if any come. */
+  const newAgent = async (): Promise<void> => {
+    await page.keyboard.press('Escape')
+    await put(page, 'ai agent')
+    await page.keyboard.press('Enter')
+    await expect.poll(async () => (await drawing(page)).typing).toBe(false)
+    await viewAtRest(page)
+  }
+
+  await newDrawing(page)
+  await newAgent()
+  await expect.poll(() => offered(page)).toEqual(EVERY_OFFER)
+  expect(await kept()).toEqual([])
+
+  // The list that "More…" opened ends with the row; a list that the key opened has the same rows without it.
+  await offer(page, 'more').click()
+  await expect(list.getByRole('menuitem')).toHaveCount(14)
+  await expect(list.getByRole('separator')).toHaveCount(1)
+  await expect(list.getByRole('menuitem').last()).toHaveText('Do not offer these again')
+  const before = await drawing(page)
+  await list.getByRole('menuitem').last().click()
+
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(page.locator('.offers')).toHaveCount(0)
+  const off = `Nothing is offered beside a new shape any more. “${await titleOf('suggest.open')}” (Alt+R) still opens the list; the command “${await titleOf(switchId)}” brings the offers back.`
+  expect(await saidNow()).toEqual([off])
+  expect(await drawing(page)).toMatchObject({ steps: before.steps, unsaved: before.unsaved, whole: before.whole })
+  expect(await kept()).toEqual(['off'])
+
+  await newAgent()
+  expect(await labels(page)).toHaveLength(2)
+  await expect(page.locator('.offers')).toHaveCount(0)
+  await page.keyboard.press('Alt+r')
+  await expect(list.getByRole('menuitem')).toHaveCount(13)
+  await expect(list.getByRole('separator')).toHaveCount(0)
+  await expect(list.getByRole('menuitem').filter({ hasText: 'Do not offer these again' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  await page.reload()
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
+  await page.evaluate(() => document.fonts.ready)
+  await viewAtRest(page)
+  expect(await ui<string>(page, 'factoryView')).toBe('build')
+  await newAgent()
+  await expect(page.locator('.offers')).toHaveCount(0)
+
+  // The command, by its title as the registry says it: unticked now; a run ticks it, and the agent in hand has its offers.
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.keyboard.type(await titleOf(switchId), { delay: 10 })
+  const row = page.locator(`.palette__row[data-command="${switchId}"]`)
+  await expect(row).toHaveClass(/is-active/)
+  await expect(row.locator('.palette__lead svg')).toHaveCount(0)
+  await page.keyboard.press('Enter')
+
+  await expect.poll(() => offered(page)).toEqual(EVERY_OFFER)
+  expect(await kept()).toEqual(['on'])
+  expect(await saidNow()).toEqual([on])
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.keyboard.type(await titleOf(switchId), { delay: 10 })
+  await expect(row.locator('.palette__lead svg')).toHaveCount(1)
+})
