@@ -5,6 +5,7 @@ import {
   endDirections,
   headPath,
   headSize,
+  headSizeOn,
   leaveShape,
   planPolyline,
   pointAlong,
@@ -159,6 +160,53 @@ describe('line ends', () => {
     // The stroke stops inside the head, where the head is still wider than the stroke.
     const head = headSize('arrow', 4)
     expect((head.halfWidth * head.inset) / head.length).toBeGreaterThan(2)
+  })
+
+  it('keeps a line end whole on a line with room for it, and 0.45 of a shorter line while that is three times the line across', () => {
+    // An arrowhead of 13 has room on a line of 29: 0.45 of the line is its most.
+    expect(headSizeOn('arrow', 2.5, 29, false)).toEqual(headSize('arrow', 2.5))
+    expect(headSizeOn('arrow', 2.5, 29, true)).toEqual(headSize('arrow', 2.5))
+    const shared = headSizeOn('arrow', 2.5, 25, false)
+    expect(shared.length).toBeCloseTo(11.25, 9)
+    expect(shared.halfWidth).toBeCloseTo(4.5, 9)
+    expect(shared.inset).toBeCloseTo(6.75, 9)
+    expect(headSizeOn('none', 2.5, 0, false)).toEqual(headSize('none', 2.5))
+  })
+
+  it('keeps an arrowhead and a dot three times the line across on a short line, and no longer than the line', () => {
+    // Three times a line of 2.5 across is an arrowhead of 9.375: on a line of 10 it has room, on a line of 6 it is as long as the line.
+    const kept = headSizeOn('arrow', 2.5, 10, false)
+    expect(kept.length).toBeCloseTo(9.375, 9)
+    expect(kept.halfWidth).toBeCloseTo(3.75, 9)
+    expect(kept.inset).toBeCloseTo(5.625, 9)
+    const arrow = headSizeOn('arrow', 2.5, 6, false)
+    expect(arrow.length).toBe(6)
+    expect(arrow.halfWidth).toBeCloseTo(3.75, 9)
+    expect(arrow.inset).toBeCloseTo(3.6, 9)
+    // Beside another line end it has half the line.
+    expect(headSizeOn('arrow', 2.5, 6, true).length).toBe(3)
+    expect(headSizeOn('arrow', 2.5, 6, true).halfWidth).toBeCloseTo(3.75, 9)
+    // A dot stays round: as wide as the line is long where the line is shorter than that.
+    expect(headSizeOn('dot', 2.5, 10, false)).toEqual({ length: 7.5, halfWidth: 3.75, inset: 3.75 })
+    expect(headSizeOn('dot', 2.5, 6, false)).toEqual({ length: 6, halfWidth: 3, inset: 3 })
+    expect(headSizeOn('dot', 2.5, 3, false).halfWidth).toBe(1.5)
+  })
+
+  it('makes a bar on a short line thinner along the line and leaves it as wide across', () => {
+    expect(headSizeOn('bar', 2.5, 6, false)).toEqual(headSize('bar', 2.5))
+    const bar = headSizeOn('bar', 2.5, 4, false)
+    expect(bar.length).toBeCloseTo(1.8, 9)
+    expect(bar.inset).toBeCloseTo(0.9, 9)
+    expect(bar.halfWidth).toBe(headSize('bar', 2.5).halfWidth)
+  })
+
+  it('leaves a line between two line ends at every length', () => {
+    for (const kind of ['arrow', 'dot', 'bar'] as const) {
+      for (let length = 1; length <= 40; length += 0.5) {
+        const { inset } = headSizeOn(kind, 2.5, length, true)
+        expect(shortenPolyline([{ x: 0, y: 0 }, { x: length, y: 0 }], inset, inset)).not.toBeNull()
+      }
+    }
   })
 
   it('draws an arrow as a triangle with its tip at the end of the line', () => {

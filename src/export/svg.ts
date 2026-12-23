@@ -5,9 +5,10 @@ import type { Hears } from '../art/drawn'
 import { runKey, runSvgUnder, sixDigits } from '../art/run'
 import { sha256 } from '../files/sha256'
 import type { ArchDocument, ArrowHead, ID, NodeItem } from '../model/types'
+import { wearsBoth } from '../scene/edges/layout'
 import { artBox, buildFlatDiagram } from './flat/build'
 import { drawnOnPages, heldByDiagrams, shapesDrawn } from './flat/drawn'
-import { dashPattern, endDirections, headPath, headSize, pairInset, pairMeasure, pairOfLines, shortenPolyline } from './flat/connectors'
+import { dashPattern, endDirections, headPath, headSize, headSizeOn, pairInset, pairMeasure, pairOfLines, polylineLength, shortenPolyline } from './flat/connectors'
 import { insideTitle } from './flat/deck'
 import type { PageBackground } from './flat/deck'
 import { cutOf, fontFaceCss, loadedLabelFonts, loadLabelFonts } from './flat/fonts'
@@ -612,7 +613,8 @@ function pairPaths(written: readonly PathCommand[], apart: number): [PathCommand
  * A connector: one group that holds one path for its line and one for each of its heads. The line stops at the
  * plate of the label and goes on after it, as on the stage: the one path has a move for each stretch
  * (`lineAroundLabel`). `labelled` is the connector whose label the line gives way to: itself, or for a piece
- * of a connector with one end on the page the connector that it is a piece of.
+ * of a connector with one end on the page the connector that it is a piece of. Its length says how large the
+ * line ends are (`headSizeOn`): on a short connector as the stage sizes them, and the line gives way to them.
  *
  * A connector that says a pair (`FlatConnector.pair`) holds two paths for its line, each as wide as one line of
  * the pair: the line as it was shortened for its heads, cut at its label and drawn by the pen, moved to either
@@ -628,7 +630,13 @@ function connectorSvg(connector: FlatConnector, ctx: Context, labelled: FlatConn
   const openEnd = headByHand(connector, 'end')
   const { pair } = connector
   const roundEnds = connector.dash === 'dotted' || (connector.byHand !== undefined && connector.dash === 'solid')
-  const inset = (head: ArrowHead): number => (pair ? pairInset(head, width, pair, roundEnds) : headSize(head, width).inset)
+  // A line end is whole beside a pair, whose two lines end inside it, and on the short line of a connector
+  // between two layers, which is laid with room for it (`uprightMark`).
+  const whole = pair !== undefined || connector.upright === true
+  const length = polylineLength(labelled.points)
+  const paired = wearsBoth(labelled.startHead, labelled.endHead)
+  const size = (head: ArrowHead) => (whole ? headSize(head, width) : headSizeOn(head, width, length, paired))
+  const inset = (head: ArrowHead): number => (pair ? pairInset(head, width, pair, roundEnds) : size(head).inset)
   const line = shortenPolyline(points, openStart ? 0 : inset(connector.startHead), openEnd ? 0 : inset(connector.endHead))
   const dash = dashPattern(connector.dash, width)
   // The plate of the label is the rect that `connectorLabelSvg` draws: the block as it is laid here and the room of its plate.
@@ -667,8 +675,8 @@ function connectorSvg(connector: FlatConnector, ctx: Context, labelled: FlatConn
       )
     }
   }
-  const start = openStart ?? headPath(connector.startHead, points[0], connector.startFacing ?? directions.start, width)
-  const end = openEnd ?? headPath(connector.endHead, points[points.length - 1], connector.endFacing ?? directions.end, width)
+  const start = openStart ?? headPath(connector.startHead, points[0], connector.startFacing ?? directions.start, width, size(connector.startHead))
+  const end = openEnd ?? headPath(connector.endHead, points[points.length - 1], connector.endFacing ?? directions.end, width, size(connector.endHead))
   for (const head of [start, end]) {
     if (!head) continue
     const open = head === openStart || head === openEnd

@@ -4,7 +4,7 @@ import type { Dropped, HearingFault, NoPause } from '../../voice/recogniser'
 import type { SpokenAct } from '../../voice/spoken'
 import type { SendWay } from './sendWay'
 
-/** Every sentence a person reads of talking to the agent, in one place; the dialog "How the app hears" has its own (./hearing/words.ts). */
+/** Every sentence a person reads of talking to the agent, in one place; the part "How the app hears" of Settings has its own (./hearing/words.ts). */
 
 export const LISTEN_TITLE = 'Talk to the agent'
 export const LISTEN_KEYWORDS = 'microphone speak dictate hands free speech say'
@@ -23,6 +23,11 @@ export const HEARING_HINT = 'Start Whisper on your Mac, try it, choose when your
 export const ALOUD_TITLE = 'Read the agent’s answers aloud'
 export const ALOUD_KEYWORDS = 'out loud narrate'
 export const ALOUD_HINT = 'A voice of this computer reads each answer; nothing is sent'
+
+/** The command that opens Settings at the part where the voice that reads the answers is chosen. */
+export const CHOOSE_VOICE_TITLE = 'Choose a voice…'
+export const CHOOSE_VOICE_KEYWORDS = 'voices narrator pick'
+export const CHOOSE_VOICE_HINT = 'The voice that reads to you: Settings opens at that part'
 export const NO_VOICE_HERE = 'This browser has no voice on this computer to read aloud with'
 /** Said in its place where the browser lists voices of this computer and an online voice bears the name of each. */
 export const EVERY_VOICE_SHARES_ITS_NAME = 'Every voice of this computer shares its name with an online voice, so none is offered'

@@ -1,5 +1,6 @@
 import type { TwoLines } from '../../model/lineAtRest'
 import type { ArrowHead, DashStyle, EdgeStyle, NodeItem, Vec3 } from '../../model/types'
+import { headFit } from '../../scene/edges/layout'
 import { barSeat } from '../../ui/connectors/look/barFacing'
 import { polygon, ellipse } from './path'
 import type { PathCommand, Pt } from './path'
@@ -218,19 +219,33 @@ export function headSize(kind: ArrowHead, width: number): HeadSize {
   return { length: 0, halfWidth: 0, inset: 0 }
 }
 
+/**
+ * The size of a line end on a line of `lineLength`: `headSize` where the line has room for it, and on a short
+ * connector what the stage's rule makes of it (`headFit`): smaller, never too narrow to read on its line, never
+ * longer than the line, or than half of it where the other end wears a line end too (`paired`). The line runs
+ * as far into it as into a whole one, by its length.
+ */
+export function headSizeOn(kind: ArrowHead, width: number, lineLength: number, paired: boolean): HeadSize {
+  const size = headSize(kind, width)
+  // An end without a head and a bar of no thickness: a length of nought has no share of the line.
+  if (kind === 'none' || !(size.length > 0)) return size
+  const fitted = headFit(kind, { length: size.length, width: size.halfWidth * 2 }, width, lineLength, paired)
+  return { length: fitted.length, halfWidth: fitted.width / 2, inset: size.inset * (fitted.length / size.length) }
+}
+
 /** Where the middle of a bar's face stands: where its way says (`BarWay.at`), else at the end of its line. */
 export function barFace(tip: Pt, way: BarWay | undefined): Pt {
   return way?.at ?? tip
 }
 
 /**
- * The filled outline of a line end whose tip is at `tip`, pointing along the unit vector `direction`.
+ * The filled outline of a line end whose tip is at `tip`, pointing along the unit vector `direction`, as large
+ * as `size` says: the whole size for its line's width unless the caller has fitted it to a short line.
  * A bar whose way says where it stands (`BarWay.at`: across a dent of its shape) is drawn there.
  * Null for `'none'`.
  */
-export function headPath(kind: ArrowHead, tip: Pt, direction: BarWay, width: number): PathCommand[] | null {
+export function headPath(kind: ArrowHead, tip: Pt, direction: BarWay, width: number, size: HeadSize = headSize(kind, width)): PathCommand[] | null {
   if (kind === 'none') return null
-  const size = headSize(kind, width)
   if (kind === 'dot') {
     return ellipse(tip.x - direction.x * size.halfWidth, tip.y - direction.y * size.halfWidth, size.halfWidth, size.halfWidth)
   }

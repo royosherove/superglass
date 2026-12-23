@@ -384,8 +384,8 @@ describe('the command "Talk to the agent"', () => {
     set({ mic: 'asking' })
     for (const appMode of ['basic', 'factory'] as const) {
       act(() => useUI.setState({ appMode }))
-      expect(voiceCommands().map((command) => command.id)).toEqual([LISTEN, 'voice.hearing', 'voice.aloud'])
-      expect(allCommands().filter((command) => command.id.startsWith('voice.'))).toHaveLength(3)
+      expect(voiceCommands().map((command) => command.id)).toEqual([LISTEN, 'voice.hearing', 'voice.aloud', 'voice.choose'])
+      expect(allCommands().filter((command) => command.id.startsWith('voice.'))).toHaveLength(4)
       expect(getCommand(LISTEN)?.title).toBe('Talk to the agent')
       expect(getCommand(LISTEN)?.checked?.()).toBe(true)
       expect(voice.store.getState().mic).toBe('asking')

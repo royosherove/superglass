@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react'
+import { act, StrictMode } from 'react'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryStorage } from '../../store/testkit'
@@ -7,6 +7,7 @@ import { useUI } from '../../store/uiStore'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { OPEN_CONNECTIONS, settingsCommands } from './commands'
 import { CONNECTIONS_PART_ID, CONNECTIONS_TITLE, LOOK } from './connectionsWords'
+import { HEARS_PART_ID, HEARS_TITLE } from './hearsWords'
 import { openSettingsAt } from './openAt'
 import { COMES_WITH } from './packsWords'
 import { SETTINGS_PARTS } from './parts'
@@ -75,6 +76,41 @@ describe('Settings opened at a part', () => {
 
   it('opens on the first part of its first tab again once it has closed', () => {
     act(() => openSettingsAt(ZONE_WALLS_PART))
+    act(() => useUI.getState().openDialog(null))
+    act(() => useUI.getState().openDialog('settings'))
+    expect(partWithTheKeyboard()).toBe(SETTINGS_PARTS.find((part) => part.id === SETTINGS_TABS[0].parts[0])?.title)
+  })
+})
+
+describe('Settings opened at a part while a field of the page has the keyboard', () => {
+  /** The dialog beside a field that has the keyboard, drawn as the app draws it: every effect of what is new runs twice. */
+  const fromAField = (): HTMLTextAreaElement => {
+    act(() =>
+      page.root.render(
+        <StrictMode>
+          <textarea />
+          <SettingsDialog />
+        </StrictMode>,
+      ),
+    )
+    const field = page.host.querySelector('textarea')!
+    field.focus()
+    return field
+  }
+
+  it('puts the keyboard on the line of the part, open, and gives it back to the field when Settings closes: "How the app hears"', () => {
+    const field = fromAField()
+    act(() => openSettingsAt(HEARS_PART_ID))
+    const line = document.querySelector<HTMLElement>(`section[aria-label="${HEARS_TITLE}"] .settings__part-head button`)
+    expect([line?.textContent, line?.getAttribute('aria-expanded')]).toEqual([HEARS_TITLE, 'true'])
+    expect(document.activeElement).toBe(line)
+    act(() => useUI.getState().openDialog(null))
+    expect(document.activeElement).toBe(field)
+  })
+
+  it('opens where it always does the next time, on a row and not on the strip of tabs', () => {
+    fromAField()
+    act(() => openSettingsAt(HEARS_PART_ID))
     act(() => useUI.getState().openDialog(null))
     act(() => useUI.getState().openDialog('settings'))
     expect(partWithTheKeyboard()).toBe(SETTINGS_PARTS.find((part) => part.id === SETTINGS_TABS[0].parts[0])?.title)

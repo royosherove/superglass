@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- A short connector between two shapes that stand close together reads as an arrow. Its arrowhead
+  or dot stays wide enough to see and the line makes room for it, on the drawing and in a saved
+  SVG or PDF.
+- The list of commands has "Choose a voice…". It opens Settings on the tab "Agent" at Read the
+  agent’s answers aloud, where you pick the voice that reads the answers and hear it. Typing
+  "voice" finds it.
+- In the classic interface, in a window 1,280 px wide, the top bar shows the name of the drawing
+  whole again. Since 0.10.0 a name of about twenty letters ended in three dots there. The buttons
+  at the right of the bar now stand a little closer together in windows up to 1,384 px wide.
 - Draw from a file checks the environment of a function, a container or an app in a Terraform
   file for secrets. A name there that reads like a password, an API key, a token or a secret and
   is set to a plain text is held back. So is a private key or a deploy key that is set to a plain

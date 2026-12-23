@@ -13,7 +13,7 @@ import { measurePath } from '../../geometry/path'
 import { bodyOutlines } from '../../geometry/shapes3d'
 import { zoneDashLengths } from '../../geometry/zoneWall'
 import type { Color, ID, ShapeDash, ShapeKind, Vec3 } from '../../model/types'
-import { arrowPlace, liesLevel } from '../../scene/edges/layout'
+import { arrowPlace, liesLevel, wearsBoth } from '../../scene/edges/layout'
 import { planPolyline } from './connectors'
 import { polygon } from './path'
 import type { PathCommand, Pt } from './path'
@@ -256,7 +256,7 @@ export function headByHand(connector: Pick<FlatConnector, 'id' | 'dash' | 'width
   const atStart = end === 'start'
   if (!pen?.heads || connector.dash !== 'solid' || (atStart ? connector.startHead : connector.endHead) !== 'arrow') return null
   if (pen.way.length < 2 || !pen.way.every((at) => Number.isFinite(at.x + at.y + at.z))) return null
-  const { tip, direction, length } = arrowPlace(measurePath(pen.way), Math.max(0.1, connector.width), atStart)
+  const { tip, direction, length } = arrowPlace(measurePath(pen.way), Math.max(0.1, connector.width), atStart, wearsBoth(connector.startHead, connector.endHead))
   const drawn = connector.points[atStart ? 0 : connector.points.length - 1]
   if (!liesLevel(direction) || !(Math.hypot(drawn.x - tip.x, drawn.y - tip.z) < ON_THE_WAY)) return null
   const path = cubicsPath(freehandHead(connector.id, end, tip.x, tip.z, direction.x, direction.z, length, pen.passes))

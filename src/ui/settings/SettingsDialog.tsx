@@ -217,6 +217,23 @@ function PartsBehind({ line: { id, heading, says, notReset, parts }, strip }: { 
   )
 }
 
+/**
+ * Puts the keyboard on a row, not on the strip of tabs: on the first stop of the part that Settings was asked to
+ * open at (./openAt.ts), which comes to the top of its tab, or on the line of the heading that was, else on the
+ * first stop of the tab that shows. The first stop of a part that folds is the line of its heading. A tab whose
+ * panel is itself a stop of the Tab key takes the keyboard there: it is rows to read, and the keys that scroll
+ * them work at once. It runs as an effect of the dialog's own component (`Opened`), after the opening focus of
+ * the kit's dialog, which is a child's effect, each time those effects run: so the keyboard lands here from the
+ * drawing and from a field alike, and goes back to where it was when the dialog closes.
+ */
+function keyboardToItsPlace(): void {
+  const asked = document.querySelector<HTMLElement>(`[data-settings-part="${askedPart()}"], [data-settings-heading="${askedPart()}"]`)
+  asked?.scrollIntoView({ block: 'start' })
+  const opensAt = asked ?? document.querySelector<HTMLElement>('.settings__panel:not([hidden])')
+  const firstStop = opensAt?.tabIndex === 0 ? opensAt : opensAt && tabbables(opensAt)[0]
+  firstStop?.focus({ preventScroll: true })
+}
+
 /** The tab whose last line says what the Design tab holds for a drawing: what a person may look for among these parts. */
 const ENDS_WITH_DRAWINGS_LOOK: SettingsTabId = 'look'
 
@@ -235,6 +252,7 @@ const ENDS_WITH_DRAWINGS_LOOK: SettingsTabId = 'look'
 function Opened({ onClose }: { onClose: () => void }) {
   const strip = useId()
   const [shown, setShown] = useState(() => askedTab() ?? SETTINGS_TABS[0].id)
+  useEffect(keyboardToItsPlace, [])
   // The interface may change under the open dialog: the parts that are there now are drawn, and the foot is laid
   // anew so that it counts, hears and resets those parts and no other.
   const lean = useLeanInUse()
@@ -270,17 +288,9 @@ function Opened({ onClose }: { onClose: () => void }) {
 export function SettingsDialog() {
   const open = useUI((s) => s.dialog === 'settings')
   const close = (): void => useUI.getState().openDialog(null)
-  // The keyboard starts on a row, not on the strip of tabs: on the first row of the part that Settings was asked to
-  // open at (./openAt.ts), which comes to the top of its tab, or on the line of the heading that was, else of the tab that shows. A tab whose panel is
-  // itself a stop of the Tab key takes the keyboard there: it is rows to read, and the keys that scroll them work
-  // at once. The dialog's own opening focus is set by a child's effect, so this one runs after it.
+  // Closed, it forgets where it was asked to open: the next time it opens where it always does.
   useEffect(() => {
-    if (!open) return forgetAskedPart()
-    const asked = document.querySelector<HTMLElement>(`[data-settings-part="${askedPart()}"], [data-settings-heading="${askedPart()}"]`)
-    asked?.scrollIntoView({ block: 'start' })
-    const opensAt = asked ?? document.querySelector<HTMLElement>('.settings__panel:not([hidden])')
-    const firstStop = opensAt?.tabIndex === 0 ? opensAt : opensAt && tabbables(opensAt)[0]
-    firstStop?.focus({ preventScroll: true })
+    if (!open) forgetAskedPart()
   }, [open])
   return open ? <Opened onClose={close} /> : null
 }

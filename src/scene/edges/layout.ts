@@ -32,8 +32,10 @@ import type { DashPattern } from './look'
 /** A line lying on a layer keeps this far above it, beyond its own thickness. */
 const SHEET_MARGIN = 1
 
-/** A head never takes more than this share of a short connector. */
+/** A head takes no more than this share of a short connector, while that leaves it wide enough to read. */
 const MAX_HEAD_SHARE = 0.45
+/** An arrowhead and a dot are at least this many widths of their line across: narrower, the line hides them. */
+const LEAST_HEAD_ACROSS = 3
 /** The line runs this far (as a share of the head's length) into an arrowhead, so no gap can open between them. */
 const LINE_INTO_ARROW = 0.4
 /** A dotted line stops this far (in line widths) short of a head instead: its last dot stays whole, clear of the head. */
@@ -182,17 +184,42 @@ function endOf(path: MeasuredPath, atStart: boolean): { fromEnd: (distance: numb
   return { fromEnd, tip: pointAtDistance(path, fromEnd(0)), facing: atStart ? { x: -outward.x, y: -outward.y, z: -outward.z } : outward }
 }
 
+/** A line end by its two measures: along its line and across it. */
+export interface HeadMeasure {
+  length: number
+  width: number
+}
+
+/** Whether both ends of a connector wear a line end: each then has half the path at the most. */
+export function wearsBoth(start: ArrowHead, end: ArrowHead): boolean {
+  return start !== 'none' && end !== 'none'
+}
+
+/**
+ * How large a line end is on a path of that length. `whole` where the path has room for it. On a shorter path it
+ * takes `MAX_HEAD_SHARE` of the path while that leaves it `LEAST_HEAD_ACROSS` widths of its line across; from
+ * there it keeps that width and takes more of the path, and the line gives way. It is never longer than the
+ * path, or than half of it where the other end wears a line end too (`paired`): an arrowhead without room for
+ * its proportion is as wide and shorter, and a dot stays round. A bar gives way along its line alone: across it
+ * stays as wide. A saved picture sizes its line ends by it too.
+ */
+export function headFit(kind: Exclude<ArrowHead, 'none'>, whole: HeadMeasure, lineWidth: number, pathLength: number, paired: boolean): HeadMeasure {
+  const shared = pathLength * MAX_HEAD_SHARE
+  if (kind === 'bar') return { length: Math.min(whole.length, shared), width: whole.width }
+  const fit = Math.max(Math.min(1, shared / whole.length), Math.min(1, (lineWidth * LEAST_HEAD_ACROSS) / whole.width))
+  const length = Math.min(whole.length * fit, paired ? pathLength / 2 : pathLength)
+  return { length, width: kind === 'dot' ? length : whole.width * fit }
+}
+
 /**
  * Where the arrowhead of a line of that width stands at an end of the path, and how large it is: as large as its
- * line asks (look.ts), smaller on a short connector, and aimed from where it begins on the path, so that the
- * line always enters the middle of its base, bend or no bend.
+ * line asks (look.ts), smaller on a short connector (`headFit`), and aimed from where it begins on the path, so
+ * that the line always enters the middle of its base, bend or no bend.
  */
-export function arrowPlace(path: MeasuredPath, lineWidth: number, atStart: boolean): ArrowPlace {
+export function arrowPlace(path: MeasuredPath, lineWidth: number, atStart: boolean, paired: boolean): ArrowPlace {
   const { fromEnd, tip, facing } = endOf(path, atStart)
-  const size = arrowSize(lineWidth)
-  const fit = Math.min(1, (path.length * MAX_HEAD_SHARE) / size.length)
-  const length = size.length * fit
-  return { tip, direction: normalize(sub(tip, pointAtDistance(path, fromEnd(length))), facing), length, width: size.width * fit }
+  const { length, width } = headFit('arrow', arrowSize(lineWidth), lineWidth, path.length, paired)
+  return { tip, direction: normalize(sub(tip, pointAtDistance(path, fromEnd(length))), facing), length, width }
 }
 
 /** Whether an arrowhead that points along `direction` lies level: only such a head is drawn by hand. */
@@ -201,16 +228,17 @@ export function liesLevel(direction: Vec3): boolean {
 }
 
 /**
+ * `paired`: the other end of the path wears a line end too (`wearsBoth`).
  * `edge` is the connector whose end this is, for a bar that lies against the shape there; null where no shape stands at the head.
  * `open`: an arrowhead that lies level is the two strokes of a hand, and the line runs to its tip.
  */
-function placeHead(path: MeasuredPath, kind: ArrowHead, lineWidth: number, atStart: boolean, dotted: boolean, edge: ID | null, open = false): End {
+function placeHead(path: MeasuredPath, kind: ArrowHead, lineWidth: number, atStart: boolean, paired: boolean, dotted: boolean, edge: ID | null, open = false): End {
   if (kind === 'none' || !(path.length > 0)) return { head: null, trim: 0 }
-  const room = path.length * MAX_HEAD_SHARE
   const { fromEnd, tip, facing } = endOf(path, atStart)
 
   if (kind === 'dot') {
-    const radius = Math.min(dotRadius(lineWidth), room / 2)
+    const across = dotRadius(lineWidth) * 2
+    const radius = headFit(kind, { length: across, width: across }, lineWidth, path.length, paired).length / 2
     const centre = pointAtDistance(path, fromEnd(radius))
     return {
       head: { kind, at: centre, direction: facing, length: radius * 2, width: radius * 2, thickness: radius * 2 },
@@ -221,8 +249,7 @@ function placeHead(path: MeasuredPath, kind: ArrowHead, lineWidth: number, atSta
   if (kind === 'bar') {
     // A short line across the end, lying against the shape: as thick as the connector's own line and as wide
     // across as its arrowhead would be. The line runs to the middle of it, so no gap can open between them.
-    const along = Math.min(lineWidth, room)
-    const width = arrowSize(lineWidth).width
+    const { length: along, width } = headFit(kind, { length: lineWidth, width: arrowSize(lineWidth).width }, lineWidth, path.length, paired)
     // (Adding nought makes plain zeros of the negative ones a turned-round tangent has.)
     const direction = { x: facing.x + 0, y: facing.y + 0, z: facing.z + 0 }
     return {
@@ -239,7 +266,7 @@ function placeHead(path: MeasuredPath, kind: ArrowHead, lineWidth: number, atSta
     }
   }
 
-  const { direction, length, width } = arrowPlace(path, lineWidth, atStart)
+  const { direction, length, width } = arrowPlace(path, lineWidth, atStart, paired)
   const thickness = headThickness(width, Math.abs(direction.y))
   if (open && liesLevel(direction)) return { head: { kind, at: tip, direction, length, width, thickness, byHand: true }, trim: 0 }
   return {
@@ -378,7 +405,8 @@ function stillBefore({ head, trim }: End): number {
 export function stillEnds(path: MeasuredPath, style: EdgeGeometryStyle, open: boolean): StillEnds {
   const lineWidth = Math.max(0.1, style.width)
   const dotted = style.dash === 'dotted'
-  return [stillBefore(placeHead(path, style.arrowStart, lineWidth, true, dotted, null, open)), stillBefore(placeHead(path, style.arrowEnd, lineWidth, false, dotted, null, open))]
+  const paired = wearsBoth(style.arrowStart, style.arrowEnd)
+  return [stillBefore(placeHead(path, style.arrowStart, lineWidth, true, paired, dotted, null, open)), stillBefore(placeHead(path, style.arrowEnd, lineWidth, false, paired, dotted, null, open))]
 }
 
 /**
@@ -478,7 +506,7 @@ function drawnFromShown(whole: WholeLine, shown: EdgeEnd, stretch: ShownStretch 
 
   const near = fromSource ? whole.start.head : whole.end.head
   const way = measurePath(fromSource ? slicePath(path, 0, station(stretch.mark)) : slicePath(path, station(stretch.mark), path.length))
-  const flying = placeHead(way, fromSource ? style.arrowEnd : style.arrowStart, lineWidth, !fromSource, style.dash === 'dotted', null).head
+  const flying = placeHead(way, fromSource ? style.arrowEnd : style.arrowStart, lineWidth, !fromSource, false, style.dash === 'dotted', null).head
   const heads: HeadPlacement[] = []
   if (near) heads.push(near)
   if (flying) heads.push({ ...flying, inFlight: true })
@@ -509,8 +537,9 @@ export function layoutEdge(route: RoutedEdge, style: EdgeGeometryStyle, options:
   // A dashed or dotted line and a line with one end shown are read along one line: one pass, and solid heads.
   const plain = style.dash === 'solid' && !half
   const open = options.byHand !== undefined && plain && options.openHeads === true
-  const start = placeHead(path, style.arrowStart, lineWidth, true, dotted, route.id, open)
-  const end = placeHead(path, style.arrowEnd, lineWidth, false, dotted, route.id, open)
+  const paired = wearsBoth(style.arrowStart, style.arrowEnd)
+  const start = placeHead(path, style.arrowStart, lineWidth, true, paired, dotted, route.id, open)
+  const end = placeHead(path, style.arrowEnd, lineWidth, false, paired, dotted, route.id, open)
   const pen: Pen | null = options.byHand ? { id: route.id, passes: plain ? options.byHand : 1, most: options.pieces, still: [stillBefore(start), stillBefore(end)], cable: cableOf(route) } : null
   const from = start.trim
   /** Where the line stops once the connector is all there. */

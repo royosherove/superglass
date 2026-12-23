@@ -384,10 +384,15 @@ button.chrome-agent[aria-pressed='true']:enabled:hover {
   color: var(--flow);
 }
 
-/* A little narrower than roomy: the buttons on the right close up, so the name and where it is kept still fit whole. */
+/*
+ * A little narrower than roomy: the buttons on the right close up to the kit's smallest gap, so the name and where
+ * it is kept still fit whole. In a window of 1280 px, where the bar shows the app's name, "Present" with its word
+ * and the three parts of the interface switch at once, that leaves a name of about twenty letters whole
+ * (./laptopBarSum.test.tsx has the sum).
+ */
 @container chrome-top (max-width: 104.616em) {
   .chrome-top__side--right {
-    gap: 6px;
+    gap: var(--sp-1);
   }
 }
 

@@ -932,7 +932,7 @@ const OWED: AgentWayTable['owed'] = {
   'aws.playRecorded': 'unplanned',
   // Opens the picture of an explanation in a window of its own.
   'explain.showPicture': 'open',
-  // No action opens Settings at one of its parts, or the window of how the app hears.
+  // No action opens Settings at one of its parts.
   'settings.zoneWalls': 'open',
   'settings.cardStay': 'open',
   'settings.connections': 'open',
@@ -941,6 +941,7 @@ const OWED: AgentWayTable['owed'] = {
   'settings.drawingTextSizes': 'open',
   'settings.thisDrawing': 'open',
   'voice.hearing': 'open',
+  'voice.choose': 'open',
   // How the name of one shape is shown, whatever the drawing says, is written by hand alone: no operation writes it.
   'look.label.billboard': 'labelMode',
   'look.label.flat': 'labelMode',

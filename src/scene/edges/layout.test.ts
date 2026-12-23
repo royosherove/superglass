@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { measurePath, pointAtDistance, tangentAtDistance } from '../../geometry/path'
 import type { RoutedEdge } from '../../geometry/routeTypes'
-import type { Vec3 } from '../../model/types'
-import { aroundLabel, clearOfSheets, layoutEdge } from './layout'
+import type { ArrowHead, Vec3 } from '../../model/types'
+import { aroundLabel, clearOfSheets, headFit, layoutEdge } from './layout'
 import type { EdgeGeometryStyle } from './layout'
 import { arrowSize, dotRadius } from './look'
 
@@ -109,13 +109,13 @@ describe('layoutEdge', () => {
     expect(flat.thickness).toBeLessThan(flat.width / 2)
   })
 
-  it('shrinks heads to fit a very short connector', () => {
+  it('fits two heads on a very short connector: half of it each at the most, and a line between them', () => {
     const short = routeAlong([
       { x: 0, y: 12, z: 0 },
       { x: 10, y: 12, z: 0 },
     ])
     const layout = layoutEdge(short, { ...PLAIN, arrowStart: 'arrow', arrowEnd: 'arrow' }, NO_EXTRAS)
-    for (const head of layout.heads) expect(head.length).toBeLessThanOrEqual(4.5 + 1e-9)
+    for (const head of layout.heads) expect(head.length).toBeLessThanOrEqual(5 + 1e-9)
     expect(layout.segments.length).toBeGreaterThanOrEqual(2)
     expect(layout.segments[0].x).toBeLessThan(layout.segments[layout.segments.length - 1].x)
   })
@@ -515,5 +515,118 @@ describe('aroundLabel', () => {
     expect(aroundLabel(0, 200, 100, ACROSS, { halfWidth: none, halfHeight: none })).toEqual([[0, 200]])
     expect(aroundLabel(0, 200, 100, { x: 0, y: 0, z: 0 }, PLATE)).toEqual([])
     expect(aroundLabel(0, none, 100, ACROSS, PLATE)).toEqual([])
+  })
+})
+
+describe('the size of a line end on a path', () => {
+  const WHOLE = { length: 15, width: 13.2 }
+
+  it('is the whole line end where the path has room, and 0.45 of the path while that is three times its line across', () => {
+    expect(headFit('arrow', WHOLE, 2.5, 100, false)).toEqual(WHOLE)
+    const shared = headFit('arrow', WHOLE, 2.5, 20, false)
+    expect(shared.length).toBeCloseTo(9, 9)
+    expect(shared.width).toBeCloseTo(7.92, 9)
+  })
+
+  it('keeps an arrowhead three times its line across on a shorter path, by taking more of the path', () => {
+    const kept = headFit('arrow', WHOLE, 2.5, 10, false)
+    expect(kept.width).toBeCloseTo(7.5, 9)
+    expect(kept.length).toBeCloseTo((15 * 7.5) / 13.2, 9)
+    // Without room for its proportion it is as long as the path, or as half of it beside another line end.
+    const squat = headFit('arrow', WHOLE, 2.5, 3, false)
+    expect(squat.length).toBe(3)
+    expect(squat.width).toBeCloseTo(7.5, 9)
+    expect(headFit('arrow', WHOLE, 2.5, 6, true)).toEqual(squat)
+  })
+
+  it('keeps a dot round, and a bar as wide across at every length', () => {
+    const round = { length: 8, width: 8 }
+    expect(headFit('dot', round, 2.5, 100, false)).toEqual(round)
+    expect(headFit('dot', round, 2.5, 10, false)).toEqual({ length: 7.5, width: 7.5 })
+    expect(headFit('dot', round, 2.5, 6, false)).toEqual({ length: 6, width: 6 })
+    expect(headFit('dot', round, 2.5, 3, false)).toEqual({ length: 3, width: 3 })
+    expect(headFit('bar', { length: 2.5, width: 13.2 }, 2.5, 100, false)).toEqual({ length: 2.5, width: 13.2 })
+    expect(headFit('bar', { length: 2.5, width: 13.2 }, 2.5, 4, false)).toEqual({ length: 4 * 0.45, width: 13.2 })
+  })
+})
+
+describe('a line end on a short connector, on the stage', () => {
+  const APART = [3, 6, 10, 15, 20]
+  const WIDTHS = [1, 2.5, 6]
+  const HAIR = 1e-9
+  /** An arrowhead and a dot are at least this many widths of their line across. */
+  const LEAST = 3
+
+  /** A straight connector of that length as the stage lays it. */
+  const laid = (apart: number, width: number, arrowStart: ArrowHead, arrowEnd: ArrowHead, dash: EdgeGeometryStyle['dash'] = 'solid') =>
+    layoutEdge(routeAlong([{ x: 0, y: 12, z: 0 }, { x: apart, y: 12, z: 0 }]), { width, dash, arrowStart, arrowEnd }, NO_EXTRAS)
+
+  it('keeps an arrowhead at least three times as wide as its line and no longer than its path, at 3 to 20 apart', () => {
+    for (const apart of APART) {
+      for (const width of WIDTHS) {
+        const [head] = laid(apart, width, 'none', 'arrow').heads
+        expect(head.width, `${apart} apart, a line of ${width}`).toBeGreaterThanOrEqual(LEAST * width - HAIR)
+        expect(head.length, `${apart} apart, a line of ${width}`).toBeLessThanOrEqual(apart + HAIR)
+        expect(head.at.x).toBeCloseTo(apart, 9)
+      }
+    }
+  })
+
+  it('keeps a dot at least three times as wide as its line where its path is that long, and no longer than its path', () => {
+    for (const apart of APART) {
+      for (const width of WIDTHS) {
+        const [head] = laid(apart, width, 'none', 'dot').heads
+        expect(head.width, `${apart} apart, a line of ${width}`).toBeGreaterThanOrEqual(Math.min(LEAST * width, apart) - HAIR)
+        expect(head.length, `${apart} apart, a line of ${width}`).toBeLessThanOrEqual(apart + HAIR)
+        expect(head.length).toBe(head.width)
+      }
+    }
+  })
+
+  it('keeps a bar as wide across as on a long connector, and as thick as 0.45 of its path lets it be', () => {
+    for (const apart of APART) {
+      for (const width of WIDTHS) {
+        const [head] = laid(apart, width, 'none', 'bar').heads
+        expect(head.width).toBe(arrowSize(width).width)
+        expect(head.width).toBeGreaterThanOrEqual(2 * width)
+        expect(head.length).toBe(Math.min(width, apart * 0.45))
+      }
+    }
+  })
+
+  it('gives each of two line ends half the path at the most, so that they never lie over each other', () => {
+    for (const apart of APART) {
+      for (const width of WIDTHS) {
+        for (const sort of ['arrow', 'dot'] as const) {
+          const [start, end] = laid(apart, width, sort, sort).heads
+          expect(start.length + end.length, `${sort}s ${apart} apart, a line of ${width}`).toBeLessThanOrEqual(apart + HAIR)
+          expect(start.width).toBeGreaterThanOrEqual(Math.min(LEAST * width, sort === 'dot' ? apart / 2 : Infinity) - HAIR)
+        }
+      }
+    }
+  })
+
+  it('draws a connector with room for its whole line end to the numbers of a long one', () => {
+    for (const width of WIDTHS) {
+      const whole = arrowSize(width)
+      const [arrow] = laid(whole.length / 0.45 + 0.001, width, 'none', 'arrow').heads
+      expect([arrow.length, arrow.width]).toEqual([whole.length, whole.width])
+      const [dot] = laid((dotRadius(width) * 2) / 0.45 + 0.001, width, 'none', 'dot').heads
+      expect([dot.length, dot.width]).toEqual([dotRadius(width) * 2, dotRadius(width) * 2])
+    }
+    // And a head that 0.45 of the path leaves wider than three times its line is as large as that share.
+    const [shared] = laid(20, 2.5, 'none', 'arrow').heads
+    expect(shared.length).toBeCloseTo(9, 9)
+    expect(shared.width).toBeCloseTo(7.92, 9)
+  })
+
+  it('lets the line give way to the arrowhead: a short line behind it, and none where the line is dotted', () => {
+    const solid = laid(6, 2.5, 'none', 'arrow')
+    expect(solid.heads[0].length).toBe(6)
+    expect(solid.heads[0].width).toBeCloseTo(LEAST * 2.5, 9)
+    expect(drawnLength(solid.segments)).toBeCloseTo(6 - solid.heads[0].length * 0.6, 9)
+    const dotted = laid(6, 2.5, 'none', 'arrow', 'dotted')
+    expect(dotted.heads).toHaveLength(1)
+    expect(dotted.segments).toEqual([])
   })
 })

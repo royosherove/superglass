@@ -188,7 +188,7 @@ const stood = (presenting: boolean, sign: ReactElement, asks = false): ReactElem
  * commands alone it says "Paused" and that it goes on when the list closes, and then says "Listening" again; the sign of a fault
  * stays until it is closed: by its button, by the next press on the microphone or by Esc (`useEscCloses`).
  * WHILE PRESENTING its words take a room's size, by the window's width as the phases' plate does;
- * at a desk it is as it was. Where nothing can hear it offers "How the app hears…"; while "Try it" of that dialog
+ * at a desk it is as it was. Where nothing can hear it offers "How the app hears…"; while "Try it" of that part of Settings
  * holds a track, the sign behind the dialog says so in its head and nothing under it.
  * WHILE AN ANSWER IS READ ALOUD, and only then, its head says "Reading aloud" and its one button says "Quiet" and
  * silences the voice; with the microphone off the sign comes with the line and leaves with it. The button keeps
