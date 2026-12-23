@@ -91,3 +91,34 @@ describe('where an installed pack is from, in My shapes', () => {
     expect(row('buoys').getAttribute('aria-expanded')).toBe('true')
   })
 })
+
+describe('what a caller lays after the line', () => {
+  /** A line drawn alone with something to lay after it; what it was handed, and what stands in the page. */
+  async function lineWith(said: unknown): Promise<{ handed: string[]; laid: string[] }> {
+    const { default: PackFromLine } = await import('./PackFromLine')
+    const handed: string[] = []
+    const afterLine = (address: string) => {
+      handed.push(address)
+      return <button type="button">again</button>
+    }
+    await act(async () => root.render(<PackFromLine said={said} className="line" afterLine={afterLine} />))
+    return { handed: [...new Set(handed)], laid: [...host.children].map((one) => `${one.tagName.toLowerCase()}${one.hasAttribute('data-pack-from') ? ' the line' : ''}: ${one.querySelectorAll('button').length} inside`) }
+  }
+
+  it('is handed the address to write again, with what was asked and without the commit, and stands beside the line, never inside it', async () => {
+    expect(await lineWith(FROM)).toEqual({ handed: ['tidewater-yard/signal-shapes/sets/buoys@v3'], laid: ['span the line: 0 inside', 'button: 0 inside'] })
+  })
+
+  it('is not asked for where the address would be past the bound of an address, nor where the note fails a rule', async () => {
+    const longest = { ...FROM, owner: 'y'.repeat(39), repo: 'g'.repeat(100), folder: `${'b'.repeat(79)}/${'u'.repeat(79)}` }
+    expect(await lineWith(longest)).toEqual({ handed: [], laid: ['span the line: 0 inside'] })
+    expect(await lineWith({ ...FROM, host: 'example.org' })).toEqual({ handed: [], laid: [] })
+  })
+
+  it('My shapes lays nothing after the line of a pack with a note: its group gets no button from it', async () => {
+    await drawnAt('quay', [pack('quay', FROM)])
+    expect(fromLines()).toHaveLength(1)
+    expect([...group('quay').querySelectorAll('button')].filter((one) => /update/i.test(one.textContent ?? ''))).toEqual([])
+    expect(fromLines()[0].nextElementSibling?.matches('button') ?? false).toBe(false)
+  })
+})

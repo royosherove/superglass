@@ -51,8 +51,8 @@ const WORD = 32
 const STYLE = 200
 /** The most signs of a number that are kept: one more than are read, so that a longer number is seen to be longer. */
 const NUMBER = DOT_LIMITS.numberSigns + 1
-/** The most signs of a place that are kept: two numbers, the comma after the first and the sign that ends the second. */
-const PLACE = 2 * NUMBER
+/** The most signs of a place that are kept: two numbers, the comma after the first, the sign that ends the second, and one sign more, for a blank among them. */
+const PLACE = 2 * NUMBER + 1
 /** The most signs of a box that are kept: four numbers and the sign after each, so that a fifth number is seen by its comma. */
 const BOX = 4 * NUMBER
 
@@ -65,6 +65,17 @@ const ASIDES: ReadonlySet<string> = new Set(['xlabel', 'headlabel', 'taillabel']
 const DRAWN_BY_GRAPHVIZ: ReadonlySet<string> = new Set(
   'area class color colorscheme comment distortion fillcolor fixedsize fontcolor fontname fontsize gradientangle group id imagepos imagescale labelloc layer margin nojustify ordering orientation penwidth peripheries pin rects regular root samplepoints showboxes sides skew sortv vertices xlp z _draw_ _ldraw_'.split(' '),
 )
+
+/**
+ * What is kept of a value that numbers are read from: the whole of a value of no more signs than `most`. Of a
+ * longer one its first `most` signs as far as the last comma or mark of exclamation among them, the signs that
+ * end a number: a number that runs up to the cut may go on behind it, so nothing of it is kept.
+ */
+function numbersKept(value: Id, most: number): string {
+  if (value.text.length <= most) return value.text
+  const cut = value.text.slice(0, most)
+  return cut.slice(0, Math.max(cut.lastIndexOf(','), cut.lastIndexOf('!')) + 1)
+}
 
 /** The words of a `style`, which are written with commas between them. */
 const stylesOf = (value: Id): Set<string> => new Set(value.text.slice(0, STYLE).split(',').map((word) => word.trim()))
@@ -89,9 +100,9 @@ export function nodeSays(look: NodeLook, key: string, value: Id): void {
     look.invisible = styles.has('invis')
     look.bold = styles.has('bold')
   } else if (PICTURES.has(key)) look.picture = true
-  else if (key === 'pos') look.pos = value.text.slice(0, PLACE)
-  else if (key === 'width') look.width = value.text.slice(0, NUMBER)
-  else if (key === 'height') look.height = value.text.slice(0, NUMBER)
+  else if (key === 'pos') look.pos = numbersKept(value, PLACE)
+  else if (key === 'width') look.width = numbersKept(value, NUMBER)
+  else if (key === 'height') look.height = numbersKept(value, NUMBER)
   else if (!DRAWN_BY_GRAPHVIZ.has(key)) look.detail = true
 }
 
@@ -111,7 +122,7 @@ export function edgeSays(look: EdgeLook, key: string, value: Id): void {
 export function graphSays(look: GraphLook, key: string, value: Id): void {
   if (shared(look, key, value)) return
   if (key === 'rankdir') look.rankdir = value.text.slice(0, WORD)
-  else if (key === 'bb') look.bb = value.text.slice(0, BOX)
+  else if (key === 'bb') look.bb = numbersKept(value, BOX)
 }
 
 /** What braces take over of the braces around them: everything that those say of themselves but their box. */

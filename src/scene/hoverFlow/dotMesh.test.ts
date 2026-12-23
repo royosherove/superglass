@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { getRoutes } from '../../geometry/routing'
 import type { Flowing } from '../../hoverFlow/flowing'
 import { BEAT_MS } from '../../hoverFlow/pace'
 import { noRaycast } from '../nodes/constants'
 import { FLOW_NAME } from './dotMesh'
 import { HEAD_PER_DOT } from './figures'
-import { cameraAbove, HEIGHT, stage } from './testing'
+import { cameraAbove, HEIGHT, kiln, stage, stageOf } from './testing'
 
 /*
  * What the dots of the drawing cost, and when their list is made: the mesh with everything handed in and every
@@ -219,6 +220,20 @@ describe('what the dots cost', () => {
 
     expect(dots.frame(hub(), cameraAbove(0.05), HEIGHT)).toBe(false)
     expect(dots.mesh.visible).toBe(false)
+    expect(flow).toMatchObject({ connectors: 0, dots: 0, asked: 0, lists: 1 })
+  })
+
+  it('the card of a bar of a Sankey whose connectors are all bands, through 120 frames: the mesh is not visible, holds no mark and asked for no frame', () => {
+    const doc = kiln()
+    const { dots, flow, seen } = stageOf(doc, getRoutes(doc))
+    const camera = cameraAbove(4)
+    const bar: Flowing = { of: { shape: 'Kiln' }, since: 1000, travel: true }
+
+    const asked = Array.from({ length: 120 }, () => ((seen.now += 16), dots.frame(bar, camera, HEIGHT)))
+
+    expect(asked).not.toContain(true)
+    expect(dots.mesh.visible).toBe(false)
+    expect(dots.mesh.count).toBe(0)
     expect(flow).toMatchObject({ connectors: 0, dots: 0, asked: 0, lists: 1 })
   })
 })

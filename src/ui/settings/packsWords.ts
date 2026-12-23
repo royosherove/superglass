@@ -52,6 +52,9 @@ export const ADD_A_PACK = 'A folder of pictures: copy it into the folder of your
 export const ADD_A_SET = 'An icon set: ask the agent “make me a set of icons like ...”, or'
 export const ADD_FROM_FILE = 'Add from a file…'
 
+/** The button at the end of the row of a pack that came from an address: it opens the dialog that installs, with that address in its field. */
+export const UPDATE = 'Update…'
+
 /** The last line: it ends in the button that opens the dialog which says how a pack or an icon set is made. The words of File, Extensions. */
 export { MAKE_YOUR_OWN } from '../extend/words'
 

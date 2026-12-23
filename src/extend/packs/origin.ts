@@ -275,3 +275,18 @@ export interface OriginLine {
 export function originLine(from: PackFrom): OriginLine {
   return { word: FROM, chip: addressNamed(from, from.folder), after: commitAndDay(from) }
 }
+
+/**
+ * The address to write again for a pack that came from GitHub: the text of the chip, then "@" and what was asked
+ * for where the note says one. The commit that was read is no part of it. Null where the reader of an install's
+ * addresses would not read that text back as the same repository, the same one folder and the same thing asked:
+ * the longest chip with a branch after it is past the bound of an address. Null too where a commit's digits are
+ * what was asked for: written again, that address brings the same commit.
+ */
+export function addressAgain(from: PackFrom): string | null {
+  const address = `${addressNamed(from, from.folder)}${from.asked === null ? '' : `@${from.asked}`}`
+  const read = readPackAddresses([address])
+  if ('refused' in read || read.refIs === 'commit') return null
+  const same = read.owner === from.owner && read.repo === from.repo && (read.folders[0] ?? '') === from.folder && read.ref === from.asked
+  return same ? address : null
+}

@@ -22,7 +22,7 @@ export const PERSON_REASONS = {
 export type PersonReason = keyof typeof PERSON_REASONS
 
 /** What a command with no way for an agent waits for, in one word; `unplanned` where nothing is planned for it. */
-export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'page' | 'phaseStage' | 'fromPhase' | 'labelMode' | 'unplanned'
+export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'page' | 'fromPhase' | 'labelMode' | 'unplanned'
 
 /**
  * The way of one command: an operation of apply_ops, an action on the person's view, a tool of the MCP server
@@ -551,7 +551,8 @@ const WAYS: AgentWayTable['ways'] = {
   'view.panel.inspector': { person: 'hand' },
   'view.windowBack': { person: 'hand' },
   'view.buildOnly': { person: 'hand' },
-  'view.record': { person: 'hand' },
+  // The view action record starts a take, stops it, plays it and discards it, and its start turns the tab Record on; the list of kept recordings is the person's.
+  'view.record': { view: 'record' },
   'view.recordings': { person: 'hand' },
   'view.shell.lean': { person: 'hand' },
   'view.shell.full': { person: 'hand' },
@@ -750,6 +751,10 @@ const WAYS: AgentWayTable['ways'] = {
   'phase.comesIn': { op: 'updateShape' },
   'phase.leaves': { op: 'updateShape' },
   'phase.always': { op: 'updateShape' },
+  // The field "phase" of the view action puts a phase in hand on the canvas of the person: one on, one back, or every phase again.
+  'phase.next': { view: 'view' },
+  'phase.back': { view: 'view' },
+  'phase.everything': { view: 'view' },
   // The window of the phases and its chip are what the page of the person shows, and where.
   'phase.window': { person: 'hand' },
   'phase.windowHide': { person: 'hand' },
@@ -917,10 +922,6 @@ const OWED: AgentWayTable['owed'] = {
   'story.export': 'open',
   // The route of a story so far is drawn by the page alone: no action shows it.
   'story.route': 'unplanned',
-  // No action sets the phase that the stage of the person shows.
-  'phase.next': 'phaseStage',
-  'phase.back': 'phaseStage',
-  'phase.everything': 'phaseStage',
   // No action writes or takes back what a shape says from a later phase on.
   'phase.takeBack': 'fromPhase',
   'phase.same': 'fromPhase',

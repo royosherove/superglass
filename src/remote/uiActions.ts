@@ -1,4 +1,5 @@
 import { show } from '../api/fields'
+import { phaseStepHanded, phaseStepped } from '../api/phases'
 import { quoted } from '../api/labelSaid'
 import { BREAKPOINT_VERBS, DID, FACTORY_VIEW_NAMES, flatViewSaid, fliesCamera, FLOW_VERBS, goesToOnePage, HELD_PRESENTING, HELD_WHILE_PRESENTING, idSaid, MAX_CAMERA_FLIGHTS, MAX_TOAST, named, OF_3D_VIEW, ORBIT_END_SAID, orbitNoneSaid, PAN_WAYS, poseAsked, projectionNoneSaid, readFollow, readSlide, readSlides, refusedBecause, slideInHandSaid, TOO_MANY_CAMERA_FLIGHTS, wayToDiagram, workToFollow } from '../api/view'
 import type { SlidesSaid, UiFactoryLens, UiFactoryView, UiFollow, UiSlide, UiViewMode, UiViewpoint, ViewState } from '../api/view'
@@ -837,8 +838,12 @@ async function applyView(a: Record<string, unknown>, doc: ArchDocument, ui: UISt
   const pose = a.pose === undefined ? undefined : poseAsked(a.pose)
   if (typeof pose === 'string') return `dropped: ${pose}`
   if (pose && !stageShowsFrom(pose)) return 'dropped: the pose would show nothing of this diagram'
-  // The phase in hand, by its id: null is every phase again.
-  const phase = a.phase === null ? null : phasesOf(doc).find((one) => one.id === a.phase)?.id
+  // The phase in hand, by its id: null is every phase again. A step is of the phase that this page has in hand.
+  const phases = phasesOf(doc)
+  const step = phaseStepHanded(a.phase)
+  const stepped = step === undefined ? undefined : phaseStepped(phases, ui.phaseAt, step)
+  if (step !== undefined && !stepped) return 'dropped: this drawing has no phases'
+  const phase = stepped ? phases[stepped.to].id : a.phase === null ? null : phases.find((one) => one.id === a.phase)?.id
   if (a.phase !== undefined && phase === undefined) return `dropped: the phase ${show(a.phase)} is not there`
   // A step round and the projection are of the 3D view, as the person's own commands: in the flat view nothing is taken.
   const of3d = OF_3D_VIEW.find((word) => a[word] !== undefined)
@@ -849,8 +854,8 @@ async function applyView(a: Record<string, unknown>, doc: ArchDocument, ui: UISt
   const projection = a.projection === 'perspective' || a.projection === 'orthographic' ? a.projection : undefined
   if (a.projection !== undefined && !projection) return refusedBecause(projectionNoneSaid(a.projection))
   const preset = a.preset === 'top' || a.preset === 'front' || a.preset === 'side' || a.preset === 'iso' ? a.preset : undefined
-  // As a press on the phase bar: the tab, the interface and a presentation are left as they are.
-  if (phase !== undefined) showPhase(phase)
+  // As a press on the phase bar: the tab, the interface and a presentation are left as they are. A step that stays at an end takes nothing in hand again.
+  if (phase !== undefined && stepped?.moved !== false) showPhase(phase)
   let switched = false
   if ((a.mode === '2d' || a.mode === '3d') && a.mode !== ui.viewMode) {
     ui.setViewMode(a.mode)
@@ -882,10 +887,11 @@ async function applyView(a: Record<string, unknown>, doc: ArchDocument, ui: UISt
   if (pan) panView(pan)
   const atEnd = orbit ? orbitView(orbit) : null
   if (projection) ui.setProjection(projection)
-  if (atEnd === null) return doneBut(leftOut)
-  // The step turned nothing: "nothing to do" where the action asked for the step alone, else what else it did is done.
-  const more = ['mode', 'preset', 'fit', 'layers', 'zoom', 'pan', 'projection'].some((field) => a[field] !== undefined)
-  return [more ? DID.done : DID.nothing, ORBIT_END_SAID[atEnd], ...(leftOut.length > 0 ? [leftOutSaid(leftOut)] : [])].join('; ')
+  if (atEnd === null && !stepped) return doneBut(leftOut)
+  // A step that stayed, round the diagram or of the phases: "nothing to do" where the action asked for the step alone, else what else it did is done.
+  // Beside a step of the phases, a flight of the camera and a step round that turned are done too.
+  const more = ['mode', 'preset', 'fit', 'layers', 'zoom', 'pan', 'projection'].some((field) => a[field] !== undefined) || (stepped !== undefined && (stepped.moved || flown !== undefined || (orbit !== undefined && atEnd === null)))
+  return [more ? DID.done : DID.nothing, ...(stepped ? [stepped.said] : []), ...(atEnd === null ? [] : [ORBIT_END_SAID[atEnd]]), ...(leftOut.length > 0 ? [leftOutSaid(leftOut)] : [])].join('; ')
 }
 
 const NO_PRESENTATION = 'No presentation runs on this tab, so no slide was turned. "present": true starts one.'

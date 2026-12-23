@@ -162,7 +162,7 @@ describe('a placed DOT file that holds clusters', () => {
   it('keeps of a box no more signs than four numbers and the sign after each, however long it is', () => {
     const long = 'k'.repeat(1 << 20)
     const look: GraphLook = {}
-    graphSays(look, 'bb', { is: 'id', text: `1,2,3,4${long}`, how: 'quoted' })
+    graphSays(look, 'bb', { is: 'id', text: ','.repeat(1 << 20), how: 'quoted' })
     expect(look.bb?.length).toBe(4 * (SIGNS + 1))
     expect(zoneOf(`10,20,110,220${long}`)).toBeNull()
     expect(zoneOf(`10,20,110,${'7'.repeat(1 << 20)}`)).toBeNull()
@@ -172,6 +172,18 @@ describe('a placed DOT file that holds clusters', () => {
     expect(zoneOf(four)).toEqual(boxed([100, 100, 300, 400]))
     expect(zoneOf(`${four},5`)).toBeNull()
     expect(zoneOf(`${four}5`)).toBeNull()
+    // A blank before them fills what is kept: the box reads. One sign more and the fourth number may go on past the cut.
+    expect(zoneOf(` ${four}`)).toEqual(boxed([100, 100, 300, 400]))
+    expect(zoneOf(`${four}  `)).toBeNull()
+  })
+
+  it.each([
+    ['120 blanks and then four numbers', `${' '.repeat(120)}0,0,100,123456`],
+    ['four numbers with 41 blanks behind each, and a fifth', `${[0, 0, 100, 100].map((number) => number + ' '.repeat(41)).join(',')},5`],
+  ])('makes no zone of a box that is cut inside its fourth number, and counts its cluster once: %s', async (_what, bb) => {
+    const read = await diagramOf(digraph(lathe, saw, cluster('bay', 'Bay', box(bb))))
+    expect(shapesOf(read).map((shape) => shape.kind)).toEqual(['ellipse', 'ellipse'])
+    expect(read).toMatchObject({ laidOut: false, leftOut: [{ kind: 'notRead', count: 1 }] })
   })
 
   it.each([
@@ -189,15 +201,29 @@ describe('a placed DOT file that holds clusters', () => {
     expect(withoutRepair(read)).toBe(true)
   })
 
-  it('holds a zone whose box lies far from everything within the bounds of a diagram, and counts it as not read', async () => {
+  it('lays out a graph whose cluster says a box far from everything: its zone stands as a laid graph has it, and the places are said as left out', async () => {
     const far = IMPORT_LIMITS.place * 4
-    const read = await diagramOf(digraph(lathe, cluster('bay', 'Bay', box(`${far},0,${far + 100},50`))))
-    for (const shape of shapesOf(read)) {
-      for (const number of [shape.position.x, shape.position.z, shape.size.width, shape.size.depth]) expect(Number.isFinite(number)).toBe(true)
-      expect(Math.max(Math.abs(shape.position.x), Math.abs(shape.position.z))).toBeLessThanOrEqual(IMPORT_LIMITS.place)
-    }
+    const text = digraph(lathe, cluster('bay', 'Bay', box(`${far},0,${far + 100},50`)))
+    const read = await diagramOf(text)
+    expect(read.doc.nodes).toEqual(laidOf(text).nodes)
     expect(zonesOf(read)).toHaveLength(1)
-    expect(read.leftOut.map((one) => one.kind)).toEqual(['notRead'])
+    expect(read).toMatchObject({ laidOut: true, leftOut: [{ kind: 'places', count: 1 }] })
+    expect(withoutRepair(read)).toBe(true)
+  })
+
+  it('lays out a graph whose cluster says a box far from its nodes, which stood apart: no two of them on one spot', async () => {
+    const read = await diagramOf(digraph(node('a', { pos: '50,50' }), node('b', { pos: '400,300' }), cluster('bay', 'Bay', box('50000000,50000000,50000100,50000100'))))
+    const [a, b] = shapesOf(read).map(stoodOf)
+    expect([a.x, a.z]).not.toEqual([b.x, b.z])
+    expect(read).toMatchObject({ laidOut: true, leftOut: [{ kind: 'places', count: 1 }] })
+    expect(withoutRepair(read)).toBe(true)
+  })
+
+  it('lays out the most clusters that are opened beside one node that stands at the far end of what a number says', async () => {
+    const clusters = Array.from({ length: IMPORT_LIMITS.laidOfEach - 1 }, (_, at) => subgraph(`cluster_${at}`, box('10,10,90,90')))
+    const read = await diagramOf(digraph(node('a', { pos: '8.9e307,-8.9e307' }), ...clusters))
+    expect(read.counts.shapes).toBe(IMPORT_LIMITS.laidOfEach)
+    expect(read).toMatchObject({ laidOut: true, leftOut: [{ kind: 'places', count: 1 }] })
     expect(withoutRepair(read)).toBe(true)
   })
 

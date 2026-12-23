@@ -3,7 +3,7 @@ import { kindWord } from '../../src/api/extensions'
 import { NULL_TAKES_OFF } from '../../src/api/ops'
 import { removedBySankeySentence } from '../../src/api/sankeySaid'
 import { showWhole } from '../../src/api/fields'
-import { BREAKPOINT_VERBS, factoryAsked, FACTORY_VIEW_NAMES, phaseFromOutside, presentsAlone, readSlide, RECORD_VERBS, slideAsked } from '../../src/api/view'
+import { BREAKPOINT_VERBS, factoryAsked, FACTORY_VIEW_NAMES, phaseFromOutside, phaseStepOf, presentsAlone, readSlide, RECORD_VERBS, slideAsked, stepOrNamedSaid } from '../../src/api/view'
 import type { UiBreakpointVerb, UiRecordVerb } from '../../src/api/view'
 import { EXTENSION_LIMITS } from '../../src/extend/format'
 import { knownById, takenOut } from '../../src/extend/known'
@@ -403,6 +403,17 @@ function addedWhatIf(value: unknown): { name: string } | null {
 /** What the chat says of a word of Record that an agent sent: the word, since the view is not what it changes. */
 const RECORD_LINES: Record<UiRecordVerb, string> = { start: 'Started a recording', stop: 'Stopped the recording', play: 'Played the recording', discard: 'Discarded the recording' }
 
+/**
+ * A phase as the line names it, by the word that was sent: every phase for the word that means it; for the two
+ * words of a step, words that are true of a phase so named too (the call alone does not say which); else the word.
+ */
+function phaseShown(word: string): string {
+  if (phaseFromOutside(word) === null) return 'every phase'
+  const shown = showWhole(brief(word, 60))
+  const step = phaseStepOf(word)
+  return step ? stepOrNamedSaid(step, shown) : `the phase ${shown}`
+}
+
 function viewLine(input: Input): string {
   const record = RECORD_VERBS.find((verb) => verb === input.record)
   if (record !== undefined) return RECORD_LINES[record]
@@ -415,7 +426,7 @@ function viewLine(input: Input): string {
   if (typeof camera === 'string') parts.push(`looked from ${brief(camera, 24)}`)
   if (frame !== undefined) parts.push(frame === 'selection' ? 'framed the selection' : Array.isArray(frame) || isRecord(frame) ? 'framed some shapes' : 'framed everything')
   if (isRecord(input.pose)) parts.push('moved the camera to a given position')
-  if (said(input.phase)) parts.push(phaseFromOutside(input.phase) === null ? 'showed every phase' : `showed the phase ${showWhole(brief(input.phase, 60))}`)
+  if (said(input.phase)) parts.push(`showed ${phaseShown(input.phase)}`)
   if (parts.length === 0) return 'Changed the view'
   const line = listed(parts)
   return line[0].toUpperCase() + line.slice(1)

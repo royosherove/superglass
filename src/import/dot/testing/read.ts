@@ -48,3 +48,28 @@ export function laidOf(text: string, name = 'yard.gv') {
   if ('refused' in laid) throw new Error(`refused: ${laid.refused.kind}`)
   return laid.doc
 }
+
+/** A short sum of a text, so that a whole diagram is held without being written out. */
+function sumOf(text: string): string {
+  let sum = 0x811c9dc5
+  for (let at = 0; at < text.length; at++) sum = Math.imul(sum ^ text.charCodeAt(at), 0x01000193)
+  return (sum >>> 0).toString(16).padStart(8, '0')
+}
+
+/** What the reader answers of one file, a line for each thing: how it stands, the counts, what was left out, the name, the shapes, the connectors, and a sum of the whole answer but for the id of the diagram. */
+export function answerOf(read: Diagram, brief: boolean): string[] {
+  const shapes = Object.values(read.doc.nodes)
+  const lines = Object.values(read.doc.edges)
+  const numberOf = new Map(shapes.map((shape, at) => [shape.id, at + 1]))
+  const leftOut = read.leftOut.map((one) => `${one.kind} ${one.count}`).join(', ') || 'nothing'
+  return [
+    `${read.laidOut ? 'laid out' : 'placed'}; graphs ${read.counts.parts}, shapes ${read.counts.shapes}, connectors ${read.counts.connectors}; left out: ${leftOut}; named ${JSON.stringify(read.doc.name)}`,
+    ...(brief
+      ? [`${shapes.length} shapes, their middles summed: ${shapes.reduce((sum, shape) => sum + shape.position.x, 0)} and ${shapes.reduce((sum, shape) => sum + shape.position.z, 0)}; ${lines.length} connectors`]
+      : [
+          ...shapes.map((shape) => `shape ${shape.kind} ${JSON.stringify(shape.label)} at ${shape.position.x}, ${shape.position.z} sides ${shape.size.width} by ${shape.size.depth}`),
+          ...lines.map((line) => `connector ${numberOf.get(line.source.nodeId)} to ${numberOf.get(line.target.nodeId)} ${JSON.stringify(line.label)} heads ${line.style.arrowStart} and ${line.style.arrowEnd} ${line.style.dash}`),
+        ]),
+    `the whole: ${sumOf(JSON.stringify({ ...read, doc: { ...read.doc, id: '' } }))}`,
+  ]
+}

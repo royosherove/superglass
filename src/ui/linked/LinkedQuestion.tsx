@@ -75,7 +75,10 @@ function linkShapeTo(named: LinkAddress, pressed: Pressed, asked: LinkAddress): 
 
 function Question({ asked, namedByHost, pressed, justLinked }: { asked: LinkAddress; namedByHost: boolean; pressed: Pressed; justLinked: boolean }) {
   const [stage, setStage] = useState<Stage>({ at: 'asking' })
-  const { takesPresses, leaveByPress, leaveByButton } = useLeaving(endQuestion)
+  // The question shows something else once the download begins and once the answer comes: for a moment after
+  // each, a press beside it or on its close button leaves nothing. "Stop" and Esc are taken at once.
+  const stageTakesPresses = useTakesPresses(stage.at)
+  const { takesPresses, leaveByPress, leaveByButton } = useLeaving(endQuestion, stageTakesPresses)
   // How often a press found that a person does not see the end of the named host.
   const [unseen, setUnseen] = useState(0)
   // What an answer brings stands where "Download" stood a moment ago, so it waits as the question did. It waits
@@ -117,6 +120,7 @@ function Question({ asked, namedByHost, pressed, justLinked }: { asked: LinkAddr
     else setWaits('pointer')
   }
 
+  const downloads = stage.at === 'downloading'
   const sentOnTo = stage.at === 'answered' ? stage.to : undefined
   // The answer may come with the named host under the foot of the dialog: its end comes into view with it. Where
   // it does not fit, the button will take no press, and the question says so from the start.
@@ -167,9 +171,9 @@ function Question({ asked, namedByHost, pressed, justLinked }: { asked: LinkAddr
           <Button data-autofocus="" data-linked-no onClick={leaveByButton}>
             {stage.at === 'asking' ? QUESTION.no : stage.at === 'downloading' ? QUESTION.stop : QUESTION.close}
           </Button>
-          {/* It keeps its place while the download runs, dim: the second press of a double click lands on it, not on "Stop". */}
+          {/* It keeps its place while the download runs, dim, and the body over it keeps its height: the second press of a double click lands on it, not on "Stop" and not beside the question. */}
           {stage.at !== 'answered' && (
-            <Button variant="primary" aria-disabled={!takesPresses || stage.at === 'downloading' || undefined} data-linked-yes onClick={downloadByButton}>
+            <Button variant="primary" aria-disabled={!takesPresses || downloads || undefined} data-linked-yes onClick={downloadByButton}>
               {QUESTION.yes}
             </Button>
           )}
@@ -191,10 +195,27 @@ function Question({ asked, namedByHost, pressed, justLinked }: { asked: LinkAddr
           {asked.address}
         </p>
         {hasLookAlikeLetters(asked.host) && <p>{QUESTION.lookAlike}</p>}
-        {justLinked && stage.at === 'asking' && <p data-linked-stays>{QUESTION.linkStays}</p>}
-        {stage.at === 'asking' && <p data-linked-does>{QUESTION.does}</p>}
-        {stage.at === 'asking' && <p data-linked-later>{QUESTION.later}</p>}
-        {stage.at === 'downloading' && <p role="status">{QUESTION.downloading}</p>}
+        {stage.at !== 'answered' && (
+          <div className="linked-ask__asking">
+            {/* While the download runs the sentences of the asking keep their room, not seen and not said, and the line that says it runs stands in that room. */}
+            {downloads && (
+              <p className="linked-ask__runs" role="status">
+                {QUESTION.downloading}
+              </p>
+            )}
+            {justLinked && (
+              <p data-linked-stays aria-hidden={downloads || undefined}>
+                {QUESTION.linkStays}
+              </p>
+            )}
+            <p data-linked-does aria-hidden={downloads || undefined}>
+              {QUESTION.does}
+            </p>
+            <p data-linked-later aria-hidden={downloads || undefined}>
+              {QUESTION.later}
+            </p>
+          </div>
+        )}
         {stage.at === 'answered' && (
           <p role="alert" data-linked-says>
             {stage.says}

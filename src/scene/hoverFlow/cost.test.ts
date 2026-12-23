@@ -1,16 +1,27 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { getRoutes } from '../../geometry/routing'
 import type { Flowing } from '../../hoverFlow/flowing'
 import { drawing, wire } from '../../model/testing/drawing'
 import type { ArchDocument } from '../../model/types'
 import { flowLines, spaceDots } from './dots'
 import { ROOM } from './figures'
-import { cameraAbove, connectorsCounted, HEIGHT, hubOfTwelve, stageOf } from './testing'
+import { cameraAbove, connectorsCounted, HEIGHT, hubOfTwelve, hubWithBands, stageOf } from './testing'
 
 /*
  * What the dots cost on a large drawing, counted: how often the connectors of the drawing are walked, how many
  * lists are made and what the mesh reads, through 120 frames. The routes are handed in: nothing is routed here.
  */
+
+// Every reading of the Sankeys of a drawing is counted; the answer is the real one.
+const sankeys = vi.hoisted(() => ({ read: 0 }))
+vi.mock('../../model/sankey', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../model/sankey')>()
+  const readSankeys: typeof real.readSankeys = (content) => {
+    sankeys.read++
+    return real.readSankeys(content)
+  }
+  return { ...real, readSankeys }
+})
 
 const ZOOM = 4
 const hub: Flowing = { of: { shape: 'hub' }, since: 1000, travel: true }
@@ -42,6 +53,23 @@ describe('what the dots cost on a large drawing', () => {
     expect({ ...many, connectorsRead: 0 }).toEqual({ ...few, connectorsRead: 0 })
     // Each walk reads each of the other connectors once.
     expect(many.connectorsRead - few.connectorsRead).toBe(many.walks * (5000 - 12))
+  })
+
+  it('5,000 connectors of which some are the bands of a bar that has the card up: a list reads the Sankeys once, in one more walk of the connectors however many bands the bar has, and its twelve plain connectors alone get dots', () => {
+    const plain = getRoutes(hubOfTwelve())
+    /** What the card of "hub" costs where so many of the 5,000 connectors are its bands, each handed a route to be drawn on. */
+    const costWith = (bands: number) => {
+      const drawn = hubWithBands(5000, bands)
+      const routes = new Map(Object.keys(drawn.edges).map((id) => [id, plain.get(id) ?? plain.get('out:takes0')!]))
+      sankeys.read = 0
+      return { ...costOf(drawn, routes), connectorsOfDrawing: Object.keys(drawn.edges).length, sankeysRead: sankeys.read }
+    }
+    const few = costWith(3)
+    const many = costWith(300)
+
+    // Two lists were made, the second when the picture of a run changed: one reading each.
+    expect(many).toMatchObject({ connectorsOfDrawing: 5000, lists: 1, walks: 3, walksOfASecondList: 2, connectors: 12, asked: 120, sankeysRead: 2 })
+    expect({ ...many, connectorsRead: 0 }).toEqual({ ...few, connectorsRead: 0 })
   })
 
   it('one shape with 5,000 connectors that all carry: the dots stop at the room of the mesh, the first connectors of the document get theirs and the rest get none', () => {

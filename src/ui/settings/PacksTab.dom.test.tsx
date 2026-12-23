@@ -434,12 +434,14 @@ describe('where an installed pack is from', () => {
     expect(fromLines().map((line) => line.textContent)).toEqual(['From “harborworks/crane-shapes”, commit c0de9a7, installed on 2026-11-03.'])
   })
 
-  it('adds no button, no link and no stop of the Tab key to the dialog', async () => {
+  it('ends the row of a pack with a note in exactly one button and one stop of the Tab key more than the same pack by hand has, and no link; the line itself holds none', async () => {
     await shownAgainWith(listOf([HELLO]))
-    const without = controls()
+    const [buttons, links, stops] = controls()
     await shownAgainWith(listOf([HELLO_FROM(FROM)]))
     expect(fromLines()).toHaveLength(1)
-    expect(controls()).toEqual(without)
+    expect(controls()).toEqual([buttons + 1, links, stops + 1])
+    expect(fromLines()[0].querySelectorAll('a, button, [tabindex]')).toHaveLength(0)
+    expect(fromLines()[0].nextElementSibling?.textContent).toBe('Update…')
   })
 
   it.each([
@@ -460,5 +462,142 @@ describe('where an installed pack is from', () => {
     await shownAgainWith(listOf([HELLO_FROM(longest)]))
     expect(chips()).toEqual([`${longest.owner}/${longest.repo}/${longest.folder}`])
     expect(chips()[0]).toHaveLength(300)
+  })
+})
+
+/** Two packs that came from addresses of this file's own, and where: one from a folder at a tag, one from a repository alone. */
+const AT_TAG = { host: 'github.com', owner: 'tidewater-labs', repo: 'lantern-shapes', folder: 'sets/harbour', asked: 'release/2.4', commit: '5eed0fab'.repeat(5), at: '2026-12-18T06:45:00.000Z' }
+const LANTERN = { ...aPack('lantern', 'Lantern pack', ['wick'], ['lamp']), from: AT_TAG }
+const BEACON = { ...aPack('beacon', 'Beacon pack', ['flare'], ['mast']), from: { ...AT_TAG, repo: 'beacon-shapes', folder: '', asked: null } }
+const updates = () => [...packs().querySelectorAll<HTMLButtonElement>('button.settings-packs__update')]
+const installWindow = () => document.querySelector<HTMLElement>('.k-dialog.pack-install')
+const footOf = (dialog: HTMLElement) => [...dialog.querySelectorAll<HTMLButtonElement>('.k-dialog__foot button')]
+/** The install window once it stands, with the keyboard where the window put it. */
+async function opened(): Promise<HTMLElement> {
+  const dialog = await vi.waitFor(() => {
+    expect(installWindow()).not.toBeNull()
+    return installWindow()!
+  })
+  await answered()
+  return dialog
+}
+
+describe('“Update…” on the row of a pack that came from an address', () => {
+  it('is named for a listener by its own word and the name of its row, through ids that the app makes: no text of a pack is an attribute, and a pack by hand keeps its name without an id', async () => {
+    await shownAgainWith(listOf([LANTERN, BEACON, HELLO]))
+    expect(updates().map((one) => one.getAttribute('aria-labelledby')!.split(' ').map((id) => document.getElementById(id)?.textContent))).toEqual([['Update…', 'Lantern pack'], ['Update…', 'Beacon pack']])
+    const written = [...listUnder('Your packs')!.querySelectorAll('*')].flatMap((part) => part.getAttributeNames().map((name) => part.getAttribute(name)!))
+    expect(written.filter((value) => /lantern|beacon|tidewater|harbour|release|5eed0fab/i.test(value))).toEqual([])
+    expect([...listUnder('Your packs')!.querySelectorAll('.settings-packs__name')].map((name) => [name.textContent, name.id !== ''])).toEqual([['Lantern pack', true], ['Beacon pack', true], ['Hello pack', false]])
+  })
+
+  it('is not there where the address with what was asked would be past the bound of an address: the line stands alone', async () => {
+    const pastTheBound = { ...AT_TAG, owner: 't'.repeat(39), repo: 'l'.repeat(100), folder: `${'s'.repeat(79)}/${'h'.repeat(79)}`, asked: 'next' }
+    await shownAgainWith(listOf([{ ...LANTERN, from: pastTheBound }]))
+    expect([fromLines().length, updates().length]).toEqual([1, 0])
+  })
+
+  it.each([
+    ['in lower case: the line stands alone', 'a11ce5ed'.repeat(5), 1],
+    ['in capitals: such a note says no line either', 'A11CE5ED'.repeat(5), 0],
+  ])('is not there, and the name of the row bears no id, where the pack was installed at a commit by its 40 digits %s', async (_, asked, lines) => {
+    await shownAgainWith(listOf([{ ...LANTERN, from: { ...AT_TAG, asked } }]))
+    expect([fromLines().length, updates().length, listUnder('Your packs')!.querySelector('.settings-packs__name')!.id]).toEqual([lines, 0, ''])
+  })
+
+  it('opens the install window with the address that the pack came from in its field, the keyboard there and “Look” not greyed, and asks the server nothing; “Not now” hands the keyboard back to the button that was pressed', async () => {
+    await shownAgainWith(listOf([LANTERN, BEACON]))
+    const requests = vi.fn(() => Promise.reject(new Error('not stood in')))
+    vi.stubGlobal('fetch', requests)
+    for (const [at, address] of [[1, 'tidewater-labs/beacon-shapes'], [0, 'tidewater-labs/lantern-shapes/sets/harbour@release/2.4']] as const) {
+      updates()[at].focus()
+      press(updates()[at])
+      const dialog = await opened()
+      const field = document.activeElement as HTMLInputElement
+      expect([field.getAttribute('aria-label'), field.value, footOf(dialog).map((one) => `${one.textContent}${one.getAttribute('aria-disabled') === 'true' ? ' (greyed)' : ''}`)]).toEqual(['Address on GitHub', address, ['Not now', 'Look']])
+      press(footOf(dialog)[0])
+      expect([installWindow(), document.activeElement === updates()[at], useUI.getState().dialog]).toEqual([null, true, 'settings'])
+    }
+    expect(requests).toHaveBeenCalledTimes(0)
+  })
+
+  it('leaves “Install from an address…” its empty window: pressed after an “Update…”, the field holds nothing', async () => {
+    await shownAgainWith(listOf([LANTERN]))
+    press(updates()[0])
+    press(footOf(await opened())[0])
+    press(button('Install from an address…'))
+    await opened()
+    expect((document.activeElement as HTMLInputElement).value).toBe('')
+  })
+})
+
+describe('the list of the tab after an install through the window', () => {
+  const LATER = { ...LANTERN, from: { ...AT_TAG, commit: 'b0a7ed9c'.repeat(5), at: '2026-12-23T10:05:00.000Z' } }
+  const planned = (does: string, more: object = {}) => ({ id: 'lantern', name: 'Lantern pack', about: '', release: '1.0.0', shapes: 1, icons: 1, samples: [], left: [], notes: [], faults: [], does, ...more })
+  const answerOf = (more: object) => ({ from: 'github.com/tidewater-labs/lantern-shapes@release/2.4', folder: 'sets/harbour', commit: 'b0a7ed9c'.repeat(5), into: FOLDER, ...more })
+  const planOf = (pack: unknown) => answerOf({ said: [], notLookedAt: 0, packs: [pack], word: 'a-word-of-this-row' })
+
+  /** The server stood in for one row: the list as it is at that moment, and the answers of the route that installs, in turn. Every address asked is kept. */
+  function server(installs: unknown[]): { list: unknown; asked: string[] } {
+    const state = { list: listOf([LANTERN]) as unknown, asked: [] as string[] }
+    vi.stubGlobal('fetch', (address: string) => {
+      state.asked.push(address)
+      if (address.startsWith('/api/packs')) return Promise.resolve(new Response(JSON.stringify(state.list)))
+      if (address === '/api/pack-install' && installs.length > 0) return Promise.resolve(new Response(JSON.stringify(installs.shift())))
+      return Promise.reject(new Error('not stood in'))
+    })
+    return state
+  }
+  const count = (asked: string[], route: string): number => asked.filter((address) => address.startsWith(route)).length
+
+  beforeAll(async () => {
+    // What the look of the app loads before it asks: at hand before a row counts.
+    await import('../packs/raise')
+  })
+
+  it('is asked for by the tab exactly once more after an install that replaced the pack, beside the one look of the app, and the row says the new commit and day', async () => {
+    await shownAgainWith(listOf([LANTERN]))
+    const state = server([planOf(planned('replace', { replaces: 'lantern' })), answerOf({ installed: ['lantern'], replaced: [{ id: 'lantern', to: `${FOLDER}/.removed/lantern` }], notInstalled: [] })])
+    press(updates()[0])
+    const dialog = await opened()
+    press(footOf(dialog)[1])
+    await answered()
+    press(dialog.querySelector<HTMLInputElement>('input[type="checkbox"]')!)
+    state.list = listOf([LATER])
+    press(footOf(dialog)[2])
+    // The look of the app asks once it has loaded what raises the card; then nothing more comes.
+    await vi.waitFor(() => expect(count(state.asked, '/api/packs')).toBe(2), { timeout: 10_000 })
+    await answered()
+    await answered()
+    expect([count(state.asked, '/api/packs'), count(state.asked, '/api/pack-install')]).toEqual([2, 2])
+    expect(fromLines().map((line) => line.textContent)).toEqual(['From “tidewater-labs/lantern-shapes/sets/harbour”, commit b0a7ed9, installed on 2026-12-23.'])
+    expect(updates().map((one) => one.textContent)).toEqual(['Update…'])
+  })
+
+  it('is not asked for after a look alone, nor when the window is then left with “Not now”', async () => {
+    await shownAgainWith(listOf([LANTERN]))
+    const state = server([planOf(planned('same'))])
+    press(updates()[0])
+    const dialog = await opened()
+    press(footOf(dialog)[1])
+    await answered()
+    press(footOf(dialog)[0])
+    await answered()
+    expect([count(state.asked, '/api/packs'), count(state.asked, '/api/pack-install'), installWindow()]).toEqual([0, 1, null])
+  })
+
+  it('is asked for by the app alone after an install of a pack that is new: the window and Settings leave for the card, and the tab asks nothing as they go', async () => {
+    await shownAgainWith(listOf([LANTERN]))
+    const state = server([planOf({ ...planned('install'), id: 'skiff', name: 'Skiff pack' }), answerOf({ installed: ['skiff'], replaced: [], notInstalled: [] })])
+    press(updates()[0])
+    const dialog = await opened()
+    press(footOf(dialog)[1])
+    await answered()
+    state.list = listOf([LANTERN, aPack('skiff', 'Skiff pack', ['oar'], [])])
+    press(footOf(dialog)[2])
+    await vi.waitFor(() => expect(count(state.asked, '/api/packs')).toBe(1), { timeout: 10_000 })
+    await answered()
+    await answered()
+    expect([count(state.asked, '/api/packs'), count(state.asked, '/api/pack-install'), installWindow(), useUI.getState().dialog]).toEqual([1, 2, null, null])
   })
 })

@@ -1,3 +1,4 @@
+import { rectCenter, rectUnion, type Rect2 } from '../../model/geometry'
 import type { Drawn } from '../laid'
 import { laidSize } from '../laid/sizes'
 import { IMPORT_LIMITS } from '../limits'
@@ -71,6 +72,29 @@ export function standOf(look: Pick<NodeLook, 'pos' | 'width' | 'height'>): Stand
   return place && { ...place, width: sideOf(look.width), depth: sideOf(look.height) }
 }
 
+/** True where two stands say the same: one middle and the same sides. A side that is not said is the same as another such. */
+const sameStand = (one: Stand, other: Stand): boolean => one.x === other.x && one.z === other.z && one.width === other.width && one.depth === other.depth
+
+/**
+ * True where every thing stands inside the bounds of a drawing once the whole is moved round the middle of its
+ * outline, reckoned as a placed drawing is moved (../placed/document.ts): a middle that would lie past the bound
+ * there, or that is no number, would be held at the bound, away from where its file puts it.
+ */
+function standsWithin(shapes: readonly PlacedShape[]): boolean {
+  let outline: Rect2 | null = null
+  for (const { x, z, width, depth } of shapes) outline = rectUnion(outline, { minX: x - width / 2, maxX: x + width / 2, minZ: z - depth / 2, maxZ: z + depth / 2 })
+  if (!outline) return true
+  const middle = rectCenter(outline)
+  const within = (at: number): boolean => Math.abs(at) <= IMPORT_LIMITS.place
+  return shapes.every(({ x, z }) => within(x - middle.x) && within(z - middle.z))
+}
+
+/** A drawing as its file places it. `stands`: whether it can stand so; one that cannot is laid out here where that can be done. */
+export interface Written {
+  placed: Placed
+  stands: boolean
+}
+
 /**
  * The drawing as its file places it: every shape with its middle where the file puts it, at the sides that the
  * file says and, for a side that it does not say, at the one of a drawing that is laid out here. A zone of the
@@ -78,14 +102,18 @@ export function standOf(look: Pick<NodeLook, 'pos' | 'width' | 'height'>): Stand
  * and no shape is a zone by what lies on it. The connectors run between the same shapes, and the whole is moved
  * round its middle. `stands`: where each shape of the drawing stands. `boxes`: what the cluster of each zone says
  * as its box. Null: the drawing holds no shape, or a shape with no place: no drawing is half placed, and no box
- * is read then.
+ * is read then. It does not stand where two or more shapes all say one stand, which would lay them on one spot,
+ * and where it cannot stand inside the bounds as its file places it.
  */
-export function placedOf(drawn: Drawn, stands: ReadonlyArray<Stand | null>, boxes: ReadonlyArray<string | undefined>): Placed | null {
+export function placedOf(drawn: Drawn, stands: ReadonlyArray<Stand | null>, boxes: ReadonlyArray<string | undefined>): Written | null {
   if (drawn.shapes.length === 0) return null
   const shapes: PlacedShape[] = []
+  let onOneStand = drawn.shapes.length > 1
   for (const [at, { kind, label }] of drawn.shapes.entries()) {
     const stand = stands[at]
-    if (!stand) return null
+    const first = stands[0]
+    if (!stand || !first) return null
+    onOneStand &&= sameStand(stand, first)
     const usual = laidSize(kind, label)
     shapes.push({ kind, label, x: stand.x, z: stand.z, width: stand.width ?? usual.width, depth: stand.depth ?? usual.depth, zone: false })
   }
@@ -96,5 +124,5 @@ export function placedOf(drawn: Drawn, stands: ReadonlyArray<Stand | null>, boxe
   }
   const shapeOf = (end: Drawn['connectors'][number]['from']): number | null => ('shape' in end ? end.shape : null)
   const connectors = drawn.connectors.map(({ from, to, label, style }) => ({ from: shapeOf(from), to: shapeOf(to), label, style }))
-  return { shapes, connectors, centre: true }
+  return { placed: { shapes, connectors, centre: true }, stands: !onOneStand && standsWithin(shapes) }
 }

@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument, createLayer, createNode } from '../model/defaults'
 import { keepSheetBox, keepSheetShape, sheetBoxKept } from '../model/layerSheet'
+import { applyLayerSplit, planLayerSplit } from '../model/layerSplit'
+import type { LayerSplit } from '../model/layerSplit'
+import { sheetBoxRect } from '../model/sheetPlace'
 import { keepBeside, storeyRuns } from '../model/storey'
 import { stackOf } from '../model/testing/storeyStack'
 import type { ArchDocument, ID } from '../model/types'
-import { LIMITS, serializeDocument } from '../model/validate'
+import { LIMITS, parseDocument, serializeDocument } from '../model/validate'
 import { useDoc } from '../store/docStore'
 import { describeChanges } from './diff'
 import { OpError } from './fields'
@@ -332,6 +335,31 @@ describe('mergeLayers after a split', () => {
     const box = sheetBoxKept(halved.layers[1])
     const { doc: after } = applyOps(halved, [{ op: 'mergeLayers', layers: ['bak', 'att'], into: 'bak' }])
     expect(sheetBoxKept(after.layers[1])).toEqual(box)
+  })
+})
+
+describe('splitLayer where the shapes that go stand to one side of the shapes that stay', () => {
+  it('writes the two boxes that the model writes, one step of the grid apart, and mergeLayers gives the file of before', () => {
+    const doc = bakery()
+    const model = structuredClone(doc)
+    applyLayerSplit(model, planLayerSplit(model, 'bak', ['ladle']) as LayerSplit, 'half')
+    const { doc: halved } = split(doc, { shapes: ['ladle'], id: 'half' })
+    const sheets = (of: ArchDocument) => ['bak', 'half'].map((id) => sheetBoxRect(sheetBoxKept(of.layers.find((layer) => layer.id === id)!)!))
+    expect(sheets(halved)).toEqual(sheets(model))
+    const [staying, gone] = sheets(halved)
+    expect(gone.minZ - staying.maxZ).toBe(doc.settings.gridSize)
+    expect(serializeDocument(applyOps(halved, [mergeBack]).doc)).toBe(serializeDocument(doc))
+  })
+
+  it.each([['the new half first', 'ladle', ['again', 'half']], ['the half first', 'churn', ['half', 'again']]] as const)('the half split again, and the two merged back into the layer one after the other, give the file of before: %s', (_, onward, order) => {
+    const doc = bakery()
+    const steps = [
+      { op: 'splitLayer', layer: 'bak', shapes: ['churn', 'ladle'], id: 'half' },
+      { op: 'splitLayer', layer: 'half', shapes: [onward], id: 'again' },
+      ...order.map((back) => ({ op: 'mergeLayers', layers: ['bak', back], into: 'bak' })),
+    ]
+    const back = steps.reduce((drawing, step) => parseDocument(JSON.parse(serializeDocument(applyOps(drawing, [step]).doc))).doc, doc)
+    expect(serializeDocument(back)).toBe(serializeDocument(doc))
   })
 })
 

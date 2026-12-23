@@ -60,6 +60,11 @@ const QUAY = { ...HELLO, id: 'quay', name: 'Quay pack', from: QUAY_FROM }
 /** The longest address that the server can say: 300 letters. */
 const FAR_FROM = { ...QUAY_FROM, owner: 'h'.repeat(39), repo: 'c'.repeat(100), folder: `${'q'.repeat(79)}/${'y'.repeat(79)}` }
 const FAR = { ...HELLO, id: 'far', name: 'Far pack', from: FAR_FROM }
+/** Two packs that came from addresses of their own: one from a folder at a tag, one from a repository alone. */
+const LANTERN_FROM = { host: 'github.com', owner: 'tidewater-labs', repo: 'lantern-shapes', folder: 'sets/harbour', asked: 'release/2.4', commit: '5eed0fab'.repeat(5), at: '2026-12-18T06:45:00.000Z' }
+const LANTERN = { ...HELLO, id: 'lantern', name: 'Lantern pack', from: LANTERN_FROM }
+const LANTERN_ADDRESS = 'tidewater-labs/lantern-shapes/sets/harbour@release/2.4'
+const BEACON = { ...HELLO, id: 'beacon', name: 'Beacon pack', from: { ...LANTERN_FROM, repo: 'beacon-shapes', folder: '', asked: null } }
 
 /**
  * The page as a server that reads packs hands it out, with that server's mark (server/static.ts), or as plain
@@ -217,6 +222,51 @@ async function lookAt(page: Page, address: string): Promise<void> {
   await page.keyboard.press('Enter')
 }
 
+/** Fourteen packs that came from one address: more rows than the tab shows at once, so a person scrolls the list. */
+const MOORINGS = Array.from({ length: 14 }, (_, at) => ({ ...LANTERN, id: `mooring-${at + 1}`, name: `Mooring ${at + 1}` }))
+type Box = { x: number; y: number; width: number; height: number }
+
+/**
+ * The tab with the list scrolled so that “Update…” of the fifth row lies where “Look” of the install window comes:
+ * the place of “Look” is read from the window once, opened and left by keys. Answers a point that lies on both
+ * buttons; from then on the page keeps each click that it sees.
+ */
+async function underLook(page: Page, query: string, installs: Installs): Promise<{ x: number; y: number }> {
+  await installsAnswered(page, installs)
+  await openPacksOf(page, query, { packs: MOORINGS })
+  const update = list(page).getByRole('button', { name: 'Update… Mooring 5', exact: true })
+  await update.focus()
+  await page.keyboard.press('Enter')
+  await expect(addressField(page)).toBeFocused()
+  await installer(page).evaluate((opening) => Promise.all(opening.getAnimations().map((one) => one.finished)))
+  const look = (await footButton(page, 'Look').boundingBox())!
+  await page.keyboard.press('Escape')
+  await expect(installer(page)).toBeHidden()
+  const before = (await update.boundingBox())!
+  await list(page).evaluate((panel, by) => void (panel.scrollTop += by), before.y + before.height / 2 - (look.y + look.height / 2))
+  const button = (await update.boundingBox())!
+  const shared = (from: (box: Box) => [number, number]): [number, number] => [Math.max(from(button)[0], from(look)[0]), Math.min(from(button)[1], from(look)[1])]
+  const [left, right] = shared((box) => [box.x, box.x + box.width])
+  const [top, bottom] = shared((box) => [box.y, box.y + box.height])
+  expect([right - left > 12, bottom - top > 12]).toEqual([true, true])
+  await page.evaluate(() => {
+    const kept: Array<[number, string]> = []
+    ;(window as unknown as { clicksKept: typeof kept }).clicksKept = kept
+    window.addEventListener('click', (click) => kept.push([click.detail, (click.target as Element).closest('button')?.textContent ?? '']), true)
+  })
+  return { x: (left + right) / 2, y: (top + bottom) / 2 }
+}
+
+/** The clicks that the page saw since they were last read: each as its count in its run of clicks and the words of the button it fell on. */
+const clicksSeen = (page: Page): Promise<Array<[number, string]>> => page.evaluate(() => (window as unknown as { clicksKept: Array<[number, string]> }).clicksKept.splice(0))
+
+/** The install window left by its key, after it stood with the address of the row in its field. */
+async function leftWithAddress(page: Page): Promise<void> {
+  await expect(addressField(page)).toHaveValue(LANTERN_ADDRESS)
+  await page.keyboard.press('Escape')
+  await expect(installer(page)).toBeHidden()
+}
+
 for (const [name, query] of Object.entries(INTERFACES)) {
   test.describe(`in the ${name} interface`, () => {
     test('by keys alone to “Packs”: the icon sets that come with the app, each by its name and its folder’s name, “Done” alone in the foot, and no request for the packs; the last line of “Add more” leads to the dialog that says how the app is extended', async ({ page }) => {
@@ -345,6 +395,141 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await toSettingsTab(page, PACKS)
       await looked()
       expect(await page.evaluate(() => (window as unknown as { hits: number }).hits)).toBe(0)
+    })
+
+    test('by keys alone to “Update…” on the row of a pack that came from an address: Enter opens the install window with that address in its field and sends nothing; Enter asks once, for exactly that address; a tick and Install, and the row says the new commit and day after one more request of the tab for its list; at the largest text the button stays inside the tab and every name keeps its room', async ({ page }) => {
+      const listed: Listed = { packs: [LANTERN, BEACON, HELLO] }
+      const installs = installsOf(planOf([planned('lantern', 'Lantern pack', 'replace', { replaces: 'lantern' })]), { status: 200, json: didOf(['lantern'], ['lantern']) })
+      await installsAnswered(page, installs)
+      const asked = await openPacksOf(page, query, listed)
+      const yours = list(page).getByRole('list', { name: 'Your packs', exact: true })
+      const update = (pack: string): Locator => yours.getByRole('button', { name: `Update… ${pack}`, exact: true })
+      await expect(yours.getByRole('button')).toHaveText(['Update…', 'Update…'])
+      // Tab: the list, the fold, the copy button, then the button of the first row; the next stop is the second row's.
+      for (let stop = 0; stop < 4; stop++) await page.keyboard.press('Tab')
+      await expect(update('Lantern pack')).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(update('Beacon pack')).toBeFocused()
+      await page.keyboard.press('Shift+Tab')
+
+      await page.keyboard.press('Enter')
+      await expect(addressField(page)).toBeFocused()
+      await expect(addressField(page)).toHaveValue(LANTERN_ADDRESS)
+      expect(await footButton(page, 'Look').getAttribute('aria-disabled')).toBeNull()
+      await installer(page).evaluate((opening) => Promise.all(opening.getAnimations().map((one) => one.finished)))
+      expect([installs.sent, asked.length]).toEqual([[], 2])
+
+      await page.keyboard.press('Enter')
+      await expect(ticks(page).first()).toBeFocused()
+      expect(installs.sent).toEqual([{ address: LANTERN_ADDRESS }])
+      // A pack that would replace one waits for a person's tick, as after a typed address.
+      await expect(ticks(page).first()).not.toBeChecked()
+      await page.keyboard.press('Space')
+      // Tab: “Not now”, “Look”, then “Install”. The server writes the pack: its list says the new commit from here on.
+      for (let stop = 0; stop < 3; stop++) await page.keyboard.press('Tab')
+      await expect(footButton(page, 'Install')).toBeFocused()
+      const before = asked.length
+      listed.packs = [{ ...LANTERN, from: { ...LANTERN_FROM, commit: 'b0a7ed9c'.repeat(5), at: '2026-12-23T10:05:00.000Z' } }, BEACON, HELLO]
+      await page.keyboard.press('Enter')
+      await expect(yours.locator('[data-pack-from]').first()).toHaveText('From “tidewater-labs/lantern-shapes/sets/harbour”, commit b0a7ed9, installed on 2026-12-23.')
+      expect(installs.sent).toEqual([{ address: LANTERN_ADDRESS }, { word: WORD, write: [{ id: 'lantern', does: 'replace' }] }])
+      // The app looks once after an install that wrote a pack, and the tab asks once: two requests for the list, and no third a moment later.
+      await expect.poll(() => asked.length - before).toBe(2)
+      await page.waitForTimeout(300)
+      expect(asked.length - before).toBe(2)
+      // The window stays to say what was replaced; left, the keyboard is back on the button of the row.
+      await expect(installer(page)).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(installer(page)).toBeHidden()
+      await expect(update('Lantern pack')).toBeFocused()
+      expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, window.location.href]))).not.toMatch(/tidewater|lantern-shapes/)
+
+      await page.evaluate(() => window.localStorage.setItem('superglass.textSize', JSON.stringify({ step: '150' })))
+      await openApp(page, query)
+      await showSettings(page)
+      await toSettingsTab(page, PACKS)
+      await expect(yours.getByRole('button')).toHaveText(['Update…', 'Update…'])
+      const panel = (await list(page).boundingBox())!
+      for (const part of await yours.locator('.settings-packs__update, [data-pack-from]').all()) {
+        const box = (await part.boundingBox())!
+        expect(box.x >= panel.x && box.x + box.width <= panel.x + panel.width).toBe(true)
+      }
+      expect(await yours.locator('.settings-packs__update, .settings-packs__name').evaluateAll((parts) => parts.every((part) => part.scrollWidth <= part.clientWidth))).toBe(true)
+      expect(await list(page).evaluate((scrolls) => scrolls.scrollWidth <= scrolls.clientWidth)).toBe(true)
+    })
+
+    test('Enter held down on “Update…” opens the install window and looks at nothing: the repeats of the held key send nothing and the address stays in its field with the keyboard there; let go and pressed anew, Enter asks once, for that address', async ({ page }) => {
+      const installs = installsOf(planOf([planned('lantern', 'Lantern pack', 'replace', { replaces: 'lantern' })]))
+      await installsAnswered(page, installs)
+      await openPacksOf(page, query, { packs: [LANTERN, BEACON, HELLO] })
+      await list(page).getByRole('button', { name: 'Update… Lantern pack', exact: true }).focus()
+      await page.keyboard.down('Enter')
+      await expect(addressField(page)).toBeFocused()
+      await installer(page).evaluate((opening) => Promise.all(opening.getAnimations().map((one) => one.finished)))
+      // A key that goes down again before it was let go is the keyboard's own repeat.
+      for (let repeat = 0; repeat < 6; repeat++) await page.keyboard.down('Enter')
+      await page.waitForTimeout(300)
+      await expect(addressField(page)).toBeFocused()
+      await expect(addressField(page)).toHaveValue(LANTERN_ADDRESS)
+      expect(installs.sent).toEqual([])
+      await page.keyboard.up('Enter')
+      await page.keyboard.press('Enter')
+      await expect(ticks(page).first()).toBeFocused()
+      expect(installs.sent).toEqual([{ address: LANTERN_ADDRESS }])
+    })
+
+    test('a run of clicks that begins on “Update…” where the row lies at the height of “Look” asks nothing: a double click, two clicks 120 ms apart a few px aside and a triple click each leave the window standing with the address in its field', async ({ page }) => {
+      const installs = installsOf()
+      const at = await underLook(page, query, installs)
+
+      // Each run of clicks is held by itself: what the page saw and what it sent since the run before.
+      await page.mouse.dblclick(at.x, at.y)
+      await expect(addressField(page)).toHaveValue(LANTERN_ADDRESS)
+      await page.waitForTimeout(300)
+      expect.soft([await clicksSeen(page), installs.sent.splice(0)]).toEqual([[[1, 'Update…'], [2, 'Look']], []])
+      await leftWithAddress(page)
+
+      await page.mouse.click(at.x, at.y)
+      await page.waitForTimeout(120)
+      await page.mouse.click(at.x + 8, at.y + 3)
+      await page.waitForTimeout(300)
+      expect.soft([await clicksSeen(page), installs.sent.splice(0)]).toEqual([[[1, 'Update…'], [1, 'Look']], []])
+      await leftWithAddress(page)
+
+      await page.mouse.click(at.x, at.y, { clickCount: 3 })
+      await page.waitForTimeout(300)
+      expect.soft([await clicksSeen(page), installs.sent.splice(0)]).toEqual([[[1, 'Update…'], [2, 'Look'], [3, 'Look']], []])
+      await leftWithAddress(page)
+    })
+
+    test('“Look” takes the pointer once the window has stood for half a second, and the keyboard at once: a click 650 ms after the window came, Enter on “Look” as soon as it came and “Look” pressed by its name after 700 ms each ask once, for the address of the row', async ({ page }) => {
+      const nothingToTick = planOf([planned('here', 'Here pack', 'same')])
+      const installs = installsOf(nothingToTick, nothingToTick, nothingToTick)
+      const at = await underLook(page, query, installs)
+      const asked = (times: number): unknown[] => Array.from({ length: times }, () => ({ address: LANTERN_ADDRESS }))
+
+      await page.mouse.click(at.x, at.y)
+      await expect(addressField(page)).toBeFocused()
+      await page.waitForTimeout(650)
+      await page.mouse.click(at.x, at.y)
+      await expect.poll(() => installs.sent).toEqual(asked(1))
+      expect(await clicksSeen(page)).toEqual([[1, 'Update…'], [1, 'Look']])
+      await expect(planRows(page)).resolves.toHaveLength(1)
+      await leftWithAddress(page)
+
+      await page.mouse.click(at.x, at.y)
+      await footButton(page, 'Look').press('Enter')
+      await expect.poll(() => installs.sent).toEqual(asked(2))
+      expect(await clicksSeen(page)).toEqual([[1, 'Update…'], [0, 'Look']])
+      await leftWithAddress(page)
+
+      await page.mouse.click(at.x, at.y)
+      await expect(addressField(page)).toBeFocused()
+      await page.waitForTimeout(700)
+      await footButton(page, 'Look').click()
+      await expect.poll(() => installs.sent).toEqual(asked(3))
+      expect(await clicksSeen(page)).toEqual([[1, 'Update…'], [1, 'Look']])
+      await leftWithAddress(page)
     })
 
     test('with a pack in the workspace: the server is asked when the tab shows, not as Settings opens; the pack is a row; “Copy” puts the folder’s whole path on the clipboard; “My shapes…” opens that dialog', async ({ page, context }) => {

@@ -25,7 +25,7 @@ describe('view: the verb phase', () => {
   })
 
   it('is refused with no phase after it and with more than one', () => {
-    expect(refused('phase', [])).toBe('"view phase" takes one phase after it, by its name or its id, or none for every phase: not nothing.')
+    expect(refused('phase', [])).toMatch(/^"view phase" takes one phase after it, by its name or its id, or none for every phase: not nothing\. /)
     expect(refused('phase', ['Trial', 'yard'])).toMatch(/^"view phase" takes one phase after it, by its name or its id, or none for every phase: not /)
     expect(refused('phase', [''])).toMatch(/^"view phase" takes one phase after it/)
   })

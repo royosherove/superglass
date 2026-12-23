@@ -1,11 +1,28 @@
 /* The question before a linked diagram is downloaded (LinkedQuestion.tsx). */
 
-/* The host that another host named stands with what is said of its letters, as the lines of the body stand. */
+/* The host that another host named stands with what is said of its letters, and the sentences of the asking
+   stand together, as the lines of the body stand. */
 .linked-ask__body,
-.linked-ask__named {
+.linked-ask__named,
+.linked-ask__asking {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
+}
+
+/* While the download runs the sentences of the asking keep their room, not seen, and the line that says that
+   it runs stands at the head of that room: the dialog keeps its height, and its buttons their place. */
+.linked-ask__asking {
+  position: relative;
+}
+
+.linked-ask__asking [aria-hidden='true'] {
+  visibility: hidden;
+}
+
+.linked-ask__runs {
+  position: absolute;
+  inset: 0 0 auto;
 }
 
 .linked-ask__body {

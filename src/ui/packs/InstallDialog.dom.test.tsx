@@ -10,7 +10,7 @@ import withImage from '../../extend/icons/examples/hostile/image.superglass-ext.
 import withScript from '../../extend/icons/examples/hostile/script-element.superglass-ext.json'
 import { useUI } from '../../store/uiStore'
 import InstallDialog from './InstallDialog'
-import { openInstall, useInstallOpen } from './installOpen'
+import { openInstall, openInstallWith, useInstallOpen } from './installOpen'
 import { leave, useInstall } from './installStore'
 
 /**
@@ -72,6 +72,19 @@ const said = (role: 'alert' | 'status') => [...dialog()!.querySelectorAll(`[role
 const chips = () => [...dialog()!.querySelectorAll('.k-namechip')].map((chip) => chip.textContent)
 const settle = (): Promise<void> => act(async () => void (await new Promise((turn) => setTimeout(turn))))
 const press = (el: HTMLElement): void => act(() => el.click())
+/** The window laid anew by `open`, at a moment of the page's clock that the row names. */
+function laidAt(came: number, open: () => void): void {
+  press(button('Not now'))
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(came)
+  act(open)
+  clock.mockRestore()
+}
+/** A click of the pointer as a browser sends it: its count in its run of clicks, and its time on the page's clock. */
+function clicked(el: HTMLElement, count: number, at: number): void {
+  const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail: count })
+  Object.defineProperty(click, 'timeStamp', { value: at })
+  act(() => void el.dispatchEvent(click))
+}
 
 function type(text: string): void {
   act(() => {
@@ -80,6 +93,13 @@ function type(text: string): void {
   })
 }
 const newLine = (): void => act(() => void field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })))
+/** The key of a new line as a keyboard sends it again while it is held down, at the element that has the keyboard: so many times, each with its answer awaited. */
+async function newLineHeld(times: number): Promise<void> {
+  for (let repeats = 0; repeats < times; repeats += 1) {
+    act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true })))
+    await settle()
+  }
+}
 /** Types an address and looks, and waits for what the server answers. */
 async function looked(answer: Answer, address = 'octo/shapes/sets'): Promise<void> {
   answers.push(answer)
@@ -287,6 +307,29 @@ describe('the dialog “Install packs from GitHub”', () => {
     expect([...dialog()!.querySelectorAll('p, .pack-install__why')].filter((one) => one.textContent === '')).toEqual([])
   })
 
+  it('counts each install that wrote a pack, for the tab “Packs” to ask for its list again: one that replaced a pack and one that stopped after a pack count one each, one that stopped at its first pack none', async () => {
+    const wrote = (): number => useInstallOpen.getState().wrote
+    const before = wrote()
+    await looked(planOf([card('one', 'One', 'install'), card('two', 'Two', 'install')]))
+    answers.push(stoppedAt([], [{ id: 'one', why: DISK_REFUSED }, { id: 'two', why: NOT_TRIED }]))
+    press(button('Install'))
+    await settle()
+    expect(wrote() - before).toBe(0)
+
+    await looked(planOf([card('one', 'One', 'install'), card('two', 'Two', 'install')]))
+    answers.push(stoppedAt(['one'], [{ id: 'two', why: DISK_REFUSED }]))
+    press(button('Install'))
+    await settle()
+    expect(wrote() - before).toBe(1)
+
+    await looked(planOf([card('old', 'Old pack', 'replace', { replaces: 'old' })]))
+    press(ticks()[0])
+    answers.push({ status: 200, body: did(['old'], ['old']) })
+    press(button('Install'))
+    await settle()
+    expect(wrote() - before).toBe(2)
+  })
+
   it('is fed in these rows the sentences that the server says of an install that stopped', () => {
     expect(readFileSync('server/packInstall/write.ts', 'utf8')).toContain('const refusedByDisk = (what: string, code: string): string => `The disk refused to ${what} it (${code}).`')
     expect(readFileSync('server/packInstall/lookAddress.ts', 'utf8')).toContain(`export const NOT_TRIED = '${NOT_TRIED}'`)
@@ -347,6 +390,97 @@ describe('the dialog “Install packs from GitHub”', () => {
     expect([dialog(), sent[1].signal]).toEqual([null, undefined])
     await letGo()
     expect([start.lookAtOnce.mock.calls.length, useUI.getState().dialog, useInstall.getState()]).toEqual([1, 'settings', { looking: false, installing: false, refusal: null, plan: null, ticked: new Set(), outcome: null }])
+  })
+
+  it('opened with an address begins with it in its field, the keyboard there and “Look” not greyed, and has asked the server nothing; the key of a new line asks once, for that address', async () => {
+    press(button('Not now'))
+    act(() => openInstallWith('tidewater-labs/lantern-shapes/sets/harbour@release/2.4'))
+    expect([document.activeElement === field(), field().value, foot(), sent.length]).toEqual([true, 'tidewater-labs/lantern-shapes/sets/harbour@release/2.4', ['Not now', 'Look'], 0])
+    answers.push(planOf(FOUR))
+    newLine()
+    await settle()
+    expect(sent.map(({ body }) => body)).toEqual([{ address: 'tidewater-labs/lantern-shapes/sets/harbour@release/2.4' }])
+  })
+
+  it('looks at nothing while the key of a new line is held down: opened with an address, six repeats of the key ask nothing; the key pressed anew asks once, and six repeats of that press ask nothing more where no row can be ticked', async () => {
+    press(button('Not now'))
+    act(() => openInstallWith('tidewater-labs/lantern-shapes/sets/harbour@release/2.4'))
+    await newLineHeld(6)
+    expect(sent).toEqual([])
+    answers.push(planOf([FOUR[2], FOUR[3]]))
+    newLine()
+    await settle()
+    expect([sent.length, document.activeElement === field()]).toEqual([1, true])
+    await newLineHeld(6)
+    expect(sent.length).toBe(1)
+  })
+
+  it('looks once for a typed address however long the key is held: with the keyboard back in the field after a refusal, six repeats ask nothing more', async () => {
+    await looked(refusal(502, 'no-pack', 'The repository holds no pack.'))
+    expect(document.activeElement).toBe(field())
+    await newLineHeld(6)
+    expect(sent.length).toBe(1)
+  })
+
+  it('installs nothing at a held key: the repeats that follow a look land on the first tick box of the list, turn no tick and send no install', async () => {
+    await looked(planOf([FOUR[1], FOUR[0]]))
+    await newLineHeld(6)
+    expect([document.activeElement === ticks()[0], ticks().map((tick) => tick.checked), sent.map(({ body }) => Object.keys(body))]).toEqual([true, [false, true], [['address']]])
+  })
+
+  const LANTERN = 'tidewater-labs/lantern-shapes/sets/harbour@release/2.4'
+  /** Each click on “Look” as [its count in its run of clicks, milliseconds after the window came]. */
+  it.each<[string, Array<[number, number]>, number]>([
+    ['the second click of a double click asks nothing', [[2, 90]], 0],
+    ['the second click of a double click that comes late asks nothing', [[2, 900]], 0],
+    ['the second and the third click of a triple click ask nothing', [[2, 90], [3, 180]], 0],
+    ['a first click 120 ms after the window came asks nothing', [[1, 120]], 0],
+    ['a first click 500 ms after the window came asks nothing', [[1, 500]], 0],
+    ['a first click 501 ms after the window came asks once', [[1, 501]], 1],
+    ['a first click 650 ms after the window came asks once', [[1, 650]], 1],
+    ['a first click 700 ms after the window came asks once, and the second click of its double click nothing more', [[1, 700], [2, 790]], 1],
+  ])('opened with an address, the pointer on “Look”: %s', async (_says, clicks, asks) => {
+    laidAt(4_000, () => openInstallWith(LANTERN))
+    for (let times = 0; times < asks; times += 1) answers.push(planOf([FOUR[2], FOUR[3]]))
+    for (const [count, after] of clicks) {
+      clicked(button('Look'), count, 4_000 + after)
+      await settle()
+    }
+    expect([sent.map(({ body }) => body), field().value]).toEqual([Array.from({ length: asks }, () => ({ address: LANTERN })), LANTERN])
+  })
+
+  it('opened with an address, the keyboard on “Look” asks at once: a press with no count of clicks, at the moment the window came', async () => {
+    laidAt(4_000, () => openInstallWith(LANTERN))
+    answers.push(planOf([FOUR[2], FOUR[3]]))
+    clicked(button('Look'), 0, 4_000)
+    await settle()
+    expect(sent.map(({ body }) => body)).toEqual([{ address: LANTERN }])
+  })
+
+  it('opened without an address, “Look” takes the pointer the same way: with an address typed, the second click of a double click and a first click in the first half second ask nothing; a first click after it asks once', async () => {
+    laidAt(4_000, openInstall)
+    type('octo/shapes/sets')
+    clicked(button('Look'), 2, 4_090)
+    clicked(button('Look'), 1, 4_300)
+    expect(sent).toEqual([])
+    answers.push(planOf(FOUR))
+    clicked(button('Look'), 1, 4_650)
+    await settle()
+    expect(sent.map(({ body }) => body)).toEqual([{ address: 'octo/shapes/sets' }])
+  })
+
+  it('keeps that address only while it stands: left, the state holds none, and opened again without one it is empty', () => {
+    press(button('Not now'))
+    act(() => openInstallWith('tidewater-labs/lantern-shapes@next'))
+    press(button('Not now'))
+    expect(useInstallOpen.getState()).toMatchObject({ open: false, address: '' })
+    act(() => openInstallWith('tidewater-labs/lantern-shapes@next'))
+    act(() => useUI.getState().openDialog(null))
+    expect(useInstallOpen.getState()).toMatchObject({ open: false, address: '' })
+    act(() => useUI.getState().openDialog('settings'))
+    // A button hands its press to the opening: the press is not taken for an address.
+    act(() => (openInstall as (press: unknown) => void)({ type: 'click' }))
+    expect([field().value, foot()]).toEqual(['', ['Not now', 'Look (greyed)']])
   })
 
   it('is left when Settings closes under it', () => {

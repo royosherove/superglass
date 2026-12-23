@@ -42,6 +42,30 @@ const selectThreeOfServices = (page: Page) =>
     return ids.sort()
   }) as Promise<string[]>
 
+/** Selects the shapes of Services that stand in its north row, and answers their ids. */
+const selectNorthRowOfServices = (page: Page) =>
+  page.evaluate(() => {
+    const { useDoc, useUI } = window.__app
+    const { doc } = useDoc.getState()
+    const services = doc.layers.find((layer: { name: string }) => layer.name === 'Services')
+    const onIt = (Object.values(doc.nodes) as Array<{ id: string; layerId: string; position: { z: number } }>).filter((shape) => shape.layerId === services.id)
+    const north = Math.min(...onIt.map((shape) => shape.position.z))
+    const ids = onIt.filter((shape) => shape.position.z === north).map((shape) => shape.id)
+    useUI.getState().select({ nodeIds: ids, edgeIds: [] })
+    return ids.sort()
+  }) as Promise<string[]>
+
+/** The ground that the box of the sheet of each layer covers, by the layer's name, for the layers that keep a box. */
+const keptSheets = (page: Page) =>
+  page.evaluate(() => {
+    const layers = window.__app.useDoc.getState().doc.layers as Array<{ name: string; sheetX?: number; sheetZ?: number; sheetWidth?: number; sheetDepth?: number }>
+    return Object.fromEntries(
+      layers
+        .filter((layer) => layer.sheetWidth !== undefined)
+        .map((layer) => [layer.name, { west: layer.sheetX! - layer.sheetWidth! / 2, east: layer.sheetX! + layer.sheetWidth! / 2, north: layer.sheetZ! - layer.sheetDepth! / 2, south: layer.sheetZ! + layer.sheetDepth! / 2 }]),
+    )
+  }) as Promise<Record<string, { west: number; east: number; north: number; south: number }>>
+
 /** How high the sheet of each layer lies on the stage, by the layer's name, as the stage has drawn it. */
 const sheetHeights = (page: Page) =>
   page.evaluate(() => {
@@ -145,6 +169,31 @@ test('Split layer and then Merge down, with nothing moved between, give the draw
     await expect.poll(async () => (await drawn(page)).layers).toEqual(before.layers)
     expect((await drawn(page)).drawing).toBe(before.drawing)
   }
+  expect(errors).toEqual([])
+})
+
+test('the north row of Services, split off, lies on a sheet beside the sheet of Services with clear ground between; Merge down gives the drawing as it was', async ({ page }) => {
+  const errors = await openApp(page, EXAMPLE)
+  const before = await drawn(page)
+  const went = await selectNorthRowOfServices(page)
+  expect(went.length).toBeGreaterThan(0)
+  expect(went.length).toBeLessThan(before.layers[1].shapes.length)
+
+  await rowOf(page, 'Services').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: /^Split layer/ }).click()
+  await expect.poll(async () => (await drawn(page)).layers.map((layer) => layer.name)).toEqual(['Data', 'Services', 'Services 2', 'Experience'])
+  const split = await drawn(page)
+  expect([split.layers[2].shapes, split.places]).toEqual([went, before.places])
+
+  // The half lies north of Services, and no place of the ground is on both sheets.
+  const sheets = await keptSheets(page)
+  expect(Object.keys(sheets).sort()).toEqual(['Services', 'Services 2'])
+  expect(sheets.Services.north - sheets['Services 2'].south).toBeGreaterThan(0)
+
+  await rowOf(page, 'Services 2').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: /^Merge down/ }).click()
+  await expect.poll(async () => (await drawn(page)).layers).toEqual(before.layers)
+  expect((await drawn(page)).drawing).toBe(before.drawing)
   expect(errors).toEqual([])
 })
 

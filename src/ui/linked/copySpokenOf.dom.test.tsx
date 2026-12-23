@@ -39,6 +39,8 @@ vi.mock('../agent/agent', () => ({ mayAskServer: vi.fn(() => true) }))
 
 const FIRST: LinkAddress = { address: 'https://drawings.example/shop/orders.superglass.json', host: 'drawings.example' }
 const SECOND: LinkAddress = { address: 'https://plans.example/shop/billing.superglass.json', host: 'plans.example' }
+/** Another diagram at the host of the first. */
+const BESIDE_FIRST: LinkAddress = { address: 'https://drawings.example/shop/returns.superglass.json', host: FIRST.host }
 const UPDATE = 'diagram.updateLinked'
 const NOW = new Date(2026, 11, 21, 9, 30)
 const AT_0902 = new Date(2026, 11, 21, 9, 2).toISOString()
@@ -48,8 +50,10 @@ const WAITS = { name: 'Orders', host: FIRST.host, fetched: AT_0902, bytes: 1024,
 /** The card of the changed diagram once it is the copy. */
 const TAKEN = { ...WAITS, fetched: AT_0920, changed: false, previous: true }
 const TAKE_IT = `“${COPY_COMMANDS.update}”, in the list of commands or in the shape's menu, opens it in a new tab.`
-const CHANGED = `Changed online. ${TAKE_IT}`
-const CHANGED_A_MOMENT_AGO = `Checked a moment ago: changed online. ${TAKE_IT}`
+/** The sentence of a change ends with the host it is at. */
+const changedAt = (host: string): string => `Changed online. ${TAKE_IT} It is at ${host}.`
+const CHANGED = changedAt(FIRST.host)
+const CHANGED_A_MOMENT_AGO = `Checked a moment ago: changed online. ${TAKE_IT} It is at ${FIRST.host}.`
 
 const answered = (status: number, body: unknown): Response => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response
 const checked = (asked: LinkAddress, found: string, card: Record<string, unknown> = WAITS, more: Record<string, unknown> = {}): Response =>
@@ -399,9 +403,19 @@ describe('the button beside the message of a change', () => {
       expect(offer()).toBeNull()
     })
 
-    it('still takes the change of its own address alone after a plain saying of the same of the second', async () => {
-      fetched.mockResolvedValueOnce(checked(SECOND, 'changed'))
-      await act(() => checkByPress(SECOND))
+    it('says a change at each of two hosts in a message of its own, with the button on the one whose address the command speaks of', async () => {
+      select(second)
+      await changeFound(FIRST)
+      await changeFound(SECOND)
+      expect(up()).toEqual([
+        { message: CHANGED, tone: 'info', action: undefined },
+        { message: changedAt(SECOND.host), tone: 'info', action: UPDATE },
+      ])
+    })
+
+    it('still takes the change of its own address alone after a plain saying of the same of another address at its host', async () => {
+      fetched.mockResolvedValueOnce(checked(BESIDE_FIRST, 'changed'))
+      await act(() => checkByPress(BESIDE_FIRST))
       expect(up()).toEqual([{ message: CHANGED, tone: 'info', action: UPDATE }])
       page.mockClear()
       fetched.mockResolvedValueOnce(copy(FIRST, 'Orders, changed', TAKEN))
@@ -413,8 +427,9 @@ describe('the button beside the message of a change', () => {
     it('leaves alone the same sentence that was said anew once its own message had gone', async () => {
       act(() => useUI.getState().dismissToast(useUI.getState().toasts[0].id))
       select()
-      await changeFound(SECOND)
-      select(second)
+      const beside = shapeOf(BESIDE_FIRST)
+      await changeFound(BESIDE_FIRST)
+      select(beside)
       expect(up()).toEqual([{ message: CHANGED, tone: 'info', action: undefined }])
     })
   })

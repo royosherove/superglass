@@ -1,0 +1,143 @@
+# a graph as Graphviz writes it
+placed; graphs 1, shapes 5, connectors 4; left out: nothing; named "observatory"
+shape ellipse "Dome" at -180, -216 sides 396 by 72
+shape box "Lens" at -180, -72 sides 144 by 72
+shape ellipse "mount" at -324, 72 sides 108 by 72
+shape note "chart" at -36, 72 sides 108 by 72
+shape cylinder "clock" at 288, 216 sides 180 by 72
+connector 1 to 2 "turns" heads none and arrow solid
+connector 2 to 3 "" heads none and arrow solid
+connector 2 to 4 "" heads none and arrow solid
+connector 4 to 5 "" heads none and arrow solid
+the whole: 7b95d60b
+
+# the same with two clusters that each say a box, one inside the other
+placed; graphs 1, shapes 9, connectors 4; left out: nothing; named "observatory"
+shape ellipse "Dome" at -212, -216 sides 396 by 72
+shape box "Lens" at -212, -72 sides 144 by 72
+shape ellipse "mount" at -356, 72 sides 108 by 72
+shape note "chart" at -68, 72 sides 108 by 72
+shape cylinder "clock" at 256, 216 sides 180 by 72
+shape ellipse "vault" at 190, -148 sides 144 by 72
+shape ellipse "stair" at 320, -28 sides 108 by 72
+shape zone "Wing" at 250, -98 sides 320 by 300
+shape zone "Niche" at 320, -28 sides 140 by 120
+connector 1 to 2 "turns" heads none and arrow solid
+connector 2 to 3 "" heads none and arrow solid
+connector 2 to 4 "" heads none and arrow solid
+connector 4 to 5 "" heads none and arrow solid
+the whole: f641ddd8
+
+# placed nodes beside a cluster that says no box
+placed; graphs 1, shapes 6, connectors 4; left out: notRead 1; named "observatory"
+shape ellipse "Dome" at -180, -216 sides 396 by 72
+shape box "Lens" at -180, -72 sides 144 by 72
+shape ellipse "mount" at -324, 72 sides 108 by 72
+shape note "chart" at -36, 72 sides 108 by 72
+shape cylinder "clock" at 288, 216 sides 180 by 72
+shape ellipse "annex" at 222, -148 sides 144 by 72
+connector 1 to 2 "turns" heads none and arrow solid
+connector 2 to 3 "" heads none and arrow solid
+connector 2 to 4 "" heads none and arrow solid
+connector 4 to 5 "" heads none and arrow solid
+the whole: 92e96e68
+
+# a default place for all nodes and one node elsewhere
+placed; graphs 1, shapes 3, connectors 0; left out: nothing; named "observatory"
+shape box "dome" at -200, 0 sides 144 by 72
+shape box "lens" at -200, 0 sides 144 by 72
+shape box "mount" at 200, 0 sides 144 by 72
+the whole: c81ce2be
+
+# a small box on the middle of a large one
+placed; graphs 1, shapes 2, connectors 0; left out: nothing; named "observatory"
+shape box "vault" at 0, 0 sides 720 by 432
+shape box "clock" at 0, 0 sides 144 by 72
+the whole: d6497e6e
+
+# a pos with a third number and a mark of exclamation
+placed; graphs 1, shapes 3, connectors 1; left out: nothing; named "observatory"
+shape ellipse "dome" at -110, 120 sides 130 by 90
+shape ellipse "lens" at 110, 120 sides 130 by 90
+shape ellipse "mount" at 110, -120 sides 130 by 90
+connector 1 to 2 "" heads none and arrow solid
+the whole: d3ed4289
+
+# the longest numbers that read
+placed; graphs 1, shapes 2, connectors 1; left out: nothing; named "observatory"
+shape ellipse "dome" at 88, -195.5 sides 216 by 108
+shape ellipse "lens" at -131, 204.5 sides 130 by 90
+connector 1 to 2 "" heads none and arrow solid
+the whole: a2681087
+
+# a blank round each number
+placed; graphs 1, shapes 2, connectors 1; left out: nothing; named "observatory"
+shape ellipse "dome" at -78.5, 0 sides 216 by 108
+shape ellipse "lens" at 121.5, 0 sides 130 by 90
+connector 1 to 2 "" heads none and arrow solid
+the whole: 92a45709
+
+# a placed graph with a record, an invisible node, a dashed edge with a label and an edge from a node to itself
+placed; graphs 1, shapes 3, connectors 3; left out: hidden 2, tables 1; named "observatory"
+shape box "chart\nnorth\nsouth" at -160, -132.5 sides 160 by 120
+shape ellipse "lens" at -160, 147.5 sides 130 by 90
+shape box "mount" at 160, 147.5 sides 160 by 80
+connector 1 to 2 "feeds" heads none and arrow dashed
+connector 2 to 2 "" heads none and arrow solid
+connector 2 to 3 "" heads none and arrow solid
+the whole: c52a1625
+
+# rankdir RL on a placed graph
+placed; graphs 1, shapes 3, connectors 2; left out: nothing; named "observatory"
+shape ellipse "dome" at -200, 120 sides 130 by 90
+shape ellipse "lens" at 200, 120 sides 130 by 90
+shape ellipse "mount" at 200, -120 sides 130 by 90
+connector 1 to 2 "" heads none and arrow solid
+connector 2 to 3 "" heads none and arrow solid
+the whole: ee75af44
+
+# a wide drawing just inside the bounds: two million units from middle to middle
+placed; graphs 1, shapes 2, connectors 1; left out: nothing; named "observatory"
+shape ellipse "dome" at -1000000, 0 sides 144 by 144
+shape ellipse "lens" at 1000000, 0 sides 144 by 144
+connector 1 to 2 "" heads none and arrow solid
+the whole: 2942231b
+
+# a graph with no pos at all
+laid out; graphs 1, shapes 3, connectors 2; left out: nothing; named "observatory"
+shape ellipse "dome" at 0, -220 sides 130 by 90
+shape box "lens" at 0, 0 sides 160 by 80
+shape ellipse "mount" at 0, 220 sides 130 by 90
+connector 1 to 2 "" heads none and arrow solid
+connector 2 to 3 "" heads none and arrow solid
+the whole: 34c32ab3
+
+# one node with no pos among placed ones
+laid out; graphs 1, shapes 3, connectors 2; left out: places 1; named "observatory"
+shape ellipse "dome" at 0, -220 sides 130 by 90
+shape ellipse "lens" at 0, 0 sides 130 by 90
+shape ellipse "mount" at 0, 220 sides 130 by 90
+connector 1 to 2 "" heads none and arrow solid
+connector 2 to 3 "" heads none and arrow solid
+the whole: 3dd4dea7
+
+# one pos that does not read
+laid out; graphs 1, shapes 3, connectors 2; left out: places 1; named "observatory"
+shape ellipse "dome" at 0, -220 sides 130 by 90
+shape ellipse "lens" at 0, 0 sides 130 by 90
+shape ellipse "mount" at 0, 220 sides 130 by 90
+connector 1 to 2 "" heads none and arrow solid
+connector 2 to 3 "" heads none and arrow solid
+the whole: 3dd4dea7
+
+# a file of two graphs
+placed; graphs 2, shapes 2, connectors 1; left out: nothing; named "observatory"
+shape ellipse "dome" at -200, 0 sides 130 by 90
+shape ellipse "lens" at 200, 0 sides 130 by 90
+connector 1 to 2 "" heads none and arrow solid
+the whole: e77bf3e0
+
+# a thousand placed nodes on a grid
+placed; graphs 1, shapes 1000, connectors 39; left out: nothing; named "observatory"
+1000 shapes, their middles summed: 0 and 0; 39 connectors
+the whole: cc76b48d

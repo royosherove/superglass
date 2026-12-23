@@ -33,6 +33,8 @@ export interface SheetPlaces {
   whole: Rect2
   /** The sheet of each layer. */
   layers: Map<ID, Rect2>
+  /** The box around the shapes of each layer that holds a shape. */
+  shapes: Map<ID, Rect2>
 }
 
 /** Where a sheet lies on its plane: its box and, where it has an outline of its own, the rim of that in the box. */
@@ -51,6 +53,11 @@ export function onSheet({ rect, rim }: SheetReach, x: number, z: number): boolea
 /** The margin between a side of a kept box and the shapes of its layer, on a grid of that step. */
 export function keptSheetMargin(gridSize: number): number {
   return KEPT_MARGIN_STEPS * Math.max(1, gridSize)
+}
+
+/** The sheet of a layer that keeps no box and fits its own shapes, around the box of those shapes. */
+export function sheetOfShapes(shapes: Rect2, gridSize: number): Rect2 {
+  return sheetAround(shapes, gridSize, SHEET_MARGIN, OWN_LEAST)
 }
 
 /** A box said by its middle and its size, as the rectangle it covers. */
@@ -186,7 +193,7 @@ export function sheetPlaces(doc: Drawn, own: boolean): SheetPlaces {
   const worked = (layerId: ID): Rect2 => {
     if (!own || !all) return whole
     const shapes = shapesOn.get(layerId)
-    if (shapes) return sheetAround(shapes, grid, SHEET_MARGIN, OWN_LEAST)
+    if (shapes) return sheetOfShapes(shapes, grid)
     const x = (all.minX + all.maxX) / 2
     const z = (all.minZ + all.maxZ) / 2
     return (empty ??= sheetAround({ minX: x, maxX: x, minZ: z, maxZ: z }, grid, 0, OWN_LEAST))
@@ -197,7 +204,7 @@ export function sheetPlaces(doc: Drawn, own: boolean): SheetPlaces {
     const square = box ? grown(sheetBoxRect(box), shapesOn.get(layer.id), grid) : worked(layer.id)
     layers.set(layer.id, holding(sheetShapeOf(layer), square, cornersOn.get(layer.id), grid))
   }
-  return { whole, layers }
+  return { whole, layers, shapes: shapesOn }
 }
 
 /**
@@ -208,6 +215,14 @@ export function sheetPlaces(doc: Drawn, own: boolean): SheetPlaces {
  * over all the shapes so far only where a layer widens the box around them.
  */
 export function sheetsTakingIn(doc: Drawn, layerId: ID, taken: readonly ID[]): Rect2[] {
+  return takingIn(doc, layerId, taken).sheets
+}
+
+/**
+ * The sheets of `sheetsTakingIn`, and from the same walk the box around the shapes of each layer by itself: of
+ * `layerId` first, then of each of `taken` in their order; null for a layer with no shape.
+ */
+export function takingIn(doc: Drawn, layerId: ID, taken: readonly ID[]): { sheets: Rect2[]; shapes: (Rect2 | null)[] } {
   const grid = doc.settings.gridSize
   const outline = sheetShapeOf(doc.layers.find((layer) => layer.id === layerId) ?? {})
   const turnOf = new Map<ID, number>()
@@ -230,12 +245,12 @@ export function sheetsTakingIn(doc: Drawn, layerId: ID, taken: readonly ID[]): R
   const within = (inner: Rect2, outer: Rect2): boolean => inner.minX >= outer.minX && inner.maxX <= outer.maxX && inner.minZ >= outer.minZ && inner.maxZ <= outer.maxZ
   const worked = (): Rect2 => {
     if (!all) return sheetAround(all, grid)
-    if (shapes) return sheetAround(shapes, grid, SHEET_MARGIN, OWN_LEAST)
+    if (shapes) return sheetOfShapes(shapes, grid)
     const x = (all.minX + all.maxX) / 2
     const z = (all.minZ + all.maxZ) / 2
     return sheetAround({ minX: x, maxX: x, minZ: z, maxZ: z }, grid, 0, OWN_LEAST)
   }
-  return shapesOf.map((more, turn) => {
+  const sheets = shapesOf.map((more, turn) => {
     // A layer that brings no shape leaves the sheet as it is.
     if (sheet && !more) return sheet
     for (const corner of cornersOf[turn]) corners.push(corner)
@@ -245,4 +260,5 @@ export function sheetsTakingIn(doc: Drawn, layerId: ID, taken: readonly ID[]): R
     square = worked()
     return (sheet = holding(outline, square, corners, grid))
   })
+  return { sheets, shapes: shapesOf }
 }

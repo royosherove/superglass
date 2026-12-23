@@ -450,6 +450,13 @@
   font-size: var(--text-md);
 }
 
+/* "Update…" stands under the line that says where a pack is from, at the row's end: the line keeps the row's whole width, so its chip is cut no sooner than without the button. */
+.settings-packs__update {
+  grid-column: 1 / -1;
+  justify-self: end;
+  margin-block: var(--sp-1);
+}
+
 /* A sentence that is no row's: a state, or the server's own words, which may hold a long path. */
 .settings-packs__says {
   margin: 0;

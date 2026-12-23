@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- A DOT file whose places cannot stand on one drawing opens laid out by Superglass with every shape
+  in sight: a node or the box of a cluster lies very far from the rest, or all nodes say the same
+  place. So does a file with a place that is written too long to be read. The message after opening
+  says that the places were left out. A file whose places cannot stand and that is too wide to lay
+  out opens at its own places, as far as they fit on one drawing.
+- Sankey: rest the pointer on a bar and the fading of the other bands alone shows its flow. No small
+  dots move along the bands of the bar any more, and with less motion asked no arrowhead stands on
+  them. A plain connector between a bar and another shape keeps its moving dots.
+- Linked diagrams: the message that a linked diagram changed online now ends with the host it is
+  at, so changes at two hosts are two messages. A double click on "Download" no longer closes the
+  question: the buttons stay where they are while the download runs, and the host's answer is
+  shown. On a touch screen, a second tap close to the first is not taken for a press on a button
+  that just appeared under the finger.
+- Phases: an agent can go to the next phase or one back. Ask in the chat ("go to the next
+  phase"), or send `next` or `back` as the phase with the MCP tool `set_view`, with
+  `superglass view <diagram> phase next` or with the view action over HTTP. The answer names the
+  phase now shown and its place, and says so when the last or the first phase is already
+  shown. A phase that is itself called Next or Back is still shown by its name.
+- In Settings, under Packs, the row of a pack that you installed from GitHub now ends with Update…,
+  unless you installed it at a commit's 40 digits.
+  It opens the install window with the address that the pack came from already in the field: press
+  Look, tick the pack and install. The row then shows the new commit and day.
+- After Split layer, when the shapes you split off stand to one side of the rest, the two layers now
+  lie on sheets side by side with clear ground between them. You can see which sheet a spot belongs
+  to, and a shape dragged across joins the other layer where its sheet begins. Merge down still puts
+  the two back exactly as they were. The sheets can still share ground when the layer already had a
+  sheet of a set size or a sheet that is not square, or when the two groups stand closer than three
+  grid steps.
 - AWS: an agent or a script that asks for a shape called "IAM policy" or "AWS STS token" is told
   the id of AWS's own icon for it first, then the service where the words name one. The words are
   still refused, since no shape has that name: the next call can use the id, and draws the

@@ -1,0 +1,9 @@
+# one node far from the rest
+placed; graphs 1, shapes 702, connectors 699; left out: notRead 702; named "harbour"
+702 shapes, their middles summed: -700000000 and 136540; 699 connectors
+the whole: 837ce5b1
+
+# every node at one place, in zones that say no box
+placed; graphs 1, shapes 700, connectors 699; left out: notRead 2; named "harbour"
+700 shapes, their middles summed: 0 and 0; 699 connectors
+the whole: 24d147a9

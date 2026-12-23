@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import type { PlannedPack } from '../../extend/packs/install'
 import type { Sample } from '../../extend/packs/sampleFiles'
 import { insideCurlyMarks } from '../../model/line'
@@ -10,6 +10,7 @@ import { bringsOf, ownNameShown, packNameOf } from '../myShapes/packs'
 import { ArtIcon } from '../rail/ArtIcon'
 import { ShapeIcon } from '../rail/ShapeIcon'
 import './installDialog.css'
+import { useInstallOpen } from './installOpen'
 import { canBeTicked, install, leave, look, tick, useInstall } from './installStore'
 import type { Outcome } from './installStore'
 import { ADDRESS, CAME_FROM, HOW_TO_WRITE, ICON_SET, INSTALL, INSTALLED, INSTALLING, INSTALLING_SAYS, LOOK, LOOKING, LOOKING_SAYS, NOT_INSTALLED, NOT_NOW, PACK, REPLACES, replacedSays, SAME, SAMPLES, SET_DRAWN, TITLE } from './installWords'
@@ -185,18 +186,37 @@ function Came({ outcome }: { outcome: Outcome }) {
 /**
  * The dialog "Install packs from GitHub", over Settings: a person writes the address of a folder of packs, sees
  * what an install would do as a list with ticks, and says yes. The server is asked at a press of "Look" or at
- * the key of a new line in the field, never while a person types and not when the field is left. Every word of
+ * the key of a new line in the field, once however long that key is held, never while a person types and not
+ * when the field is left. Every word of
  * an answer is laid as text, and of a sample of a pack the app shows its own drawing: the outline of its shape,
  * then the artwork that the reader of a pack's picture wrote. Of the icon set of a pack it draws a few shapes
  * from what the check of a set wrote. Nothing more is asked for them. The dialog can be
- * left at any moment: a look is called off, an install runs on, and nothing of a sample is kept.
+ * left at any moment: a look is called off, an install runs on, and nothing of a sample is kept. Opened from
+ * the row of a pack, the field begins with the address that the pack came from; nothing is asked for it until a
+ * person looks.
  */
+/** How long the window has stood before its button “Look” takes a press of the pointer, in milliseconds. */
+const LOOK_RESTS_MS = 500
+
+/**
+ * Whether a click on “Look” is a person's press of it, in a window that came at `came` on the page's clock. The
+ * keyboard's press (a count of no clicks) always is. The pointer's is when it is the first click of its run and
+ * the window has stood for its rest: a run of clicks that began on what lay under the window, and a click that
+ * was on its way as the window came, were not aimed at the button.
+ */
+const pressesLook = (click: Pick<MouseEvent, 'detail' | 'timeStamp'>, came: number): boolean => click.detail === 0 || (click.detail === 1 && click.timeStamp - came > LOOK_RESTS_MS)
+
 export default function InstallDialog() {
-  const [address, setAddress] = useState('')
+  const [address, setAddress] = useState(() => useInstallOpen.getState().address)
   const { looking, installing, refusal, plan, ticked, outcome } = useInstall()
   const hint = useId()
   const field = useRef<HTMLInputElement>(null)
   const rows = useRef<HTMLUListElement>(null)
+  /** When the window came, on the page's clock: until it has, no moment is late enough. */
+  const came = useRef(Number.POSITIVE_INFINITY)
+  useEffect(() => {
+    came.current = performance.now()
+  }, [])
 
   // After a refusal the keyboard is in the field; when a list comes, on its first tick box, or in the field where no row can be ticked.
   useEffect(() => {
@@ -211,6 +231,8 @@ export default function InstallDialog() {
   const lookOnNewLine = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key !== 'Enter' || isImeKey(event.nativeEvent)) return
     event.preventDefault()
+    // A key that is held down repeats: only its first press looks.
+    if (event.repeat) return
     look(address)
   }
   // The key of a new line is the key that looked, and when a list comes the keyboard is on its first tick box: in the list that key turns no tick. The blank key does, as in every browser.
@@ -221,7 +243,7 @@ export default function InstallDialog() {
   const footer = (
     <>
       <Button onClick={leave}>{NOT_NOW}</Button>
-      <Button variant={offers ? 'default' : 'primary'} aria-disabled={busy || address.trim() === '' || undefined} onClick={() => look(address)}>
+      <Button variant={offers ? 'default' : 'primary'} aria-disabled={busy || address.trim() === '' || undefined} onClick={(click) => pressesLook(click, came.current) && look(address)}>
         {looking ? LOOKING : LOOK}
       </Button>
       {offers && (

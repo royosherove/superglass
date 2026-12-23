@@ -3,7 +3,9 @@ import { getRoutes } from '../../geometry/routing'
 import { BEAT_MS, phaseAt } from '../../hoverFlow/pace'
 import { createLayer, createNode } from '../../model/defaults'
 import { neighboursOf } from '../../model/neighbours'
+import { asPlainConnector, SANKEY_LIMITS } from '../../model/sankey'
 import { drawing, wire } from '../../model/testing/drawing'
+import { band, withSankeyOf, type Link } from '../../model/testing/sankeys'
 import type { ArchDocument, ID } from '../../model/types'
 import { agentPlatform } from '../../samples/factory/agentPlatform'
 import { useDoc } from '../../store/docStore'
@@ -12,10 +14,11 @@ import { keptFromHand } from '../../ui/connectTo/reach'
 import { sidesOf } from '../../ui/neighbours/map'
 import { onStageOf, wayOfTile } from '../../ui/neighbours/ways'
 import { shapeName } from '../../ui/wrap/words'
-import { sampleRoute } from '../flow/routeTable'
+import { routeTable, sampleRoute } from '../flow/routeTable'
 import { flowLines, placeDots, placeHeads, spaceDots } from './dots'
 import type { FlowLine } from './dots'
 import { HEAD_PER_DOT, MOST_A_LINE, SPACE_PX } from './figures'
+import { kiln, KILN, kilnWithYard } from './testing'
 
 /*
  * Which connectors of a shape get dots and where each dot stands at a moment of the beat: numbers alone, on a
@@ -405,5 +408,88 @@ describe('the example "Agent platform 2027" as it stands', () => {
     expect(ways.filter((way) => way < 0)).toHaveLength(1)
     expect(ways.filter((way) => way > 0)).toHaveLength(6)
     expect(lines.filter((line, at) => (doc.edges[line.id].target.nodeId === lead) === ways[at] < 0)).toHaveLength(7)
+  })
+})
+
+describe('a band of a Sankey: the fade says its flow', () => {
+  const ids = (lines: readonly FlowLine[]) => lines.map((line) => line.id)
+
+  it('a bar whose connectors are all bands, each with a route to be drawn on: no line', () => {
+    const doc = kiln()
+    const routes = getRoutes(doc)
+    const atKiln = ['e-Quarry-Kiln', 'e-Pit-Kiln', 'e-Kiln-Bricks', 'e-Kiln-Tiles']
+
+    expect(atKiln.map((id) => routeTable(routes.get(id)!).segments > 0)).toEqual([true, true, true, true])
+    expect(ids(flowLines(doc, 'Kiln', routes, everyShape, noWait))).toEqual([])
+  })
+
+  it('a bar with bands and one plain hand-off to a plain shape: one line, the plain one, and its dots move away from the bar', () => {
+    const doc = kilnWithYard()
+    const { before, after } = fromShape(doc, 'Kiln', 'toYard')
+
+    expect(ids(linesOf(doc, 'Kiln'))).toEqual(['toYard'])
+    expect(before.length).toBeGreaterThan(0)
+    before.forEach((was, dot) => expect(after[dot]).toBeGreaterThan(was))
+  })
+
+  it('the plain shape at the other end of that hand-off keeps its line, and its dots move toward it', () => {
+    const doc = kilnWithYard()
+    const { before, after } = fromShape(doc, 'Yard', 'toYard')
+
+    expect(ids(linesOf(doc, 'Yard'))).toEqual(['toYard'])
+    expect(before.length).toBeGreaterThan(0)
+    before.forEach((was, dot) => expect(after[dot]).toBeLessThan(was))
+  })
+
+  it('where arrowheads stand still: none on a band, one on the plain hand-off', () => {
+    expect([...headsOf(linesOf(kiln(), 'Kiln')).keys()]).toEqual([])
+    expect([...headsOf(linesOf(kilnWithYard(), 'Kiln')).keys()]).toEqual(['toYard'])
+  })
+})
+
+describe('a connector that the model reads as a plain one keeps its dots beside the bands of its bar', () => {
+  /** The Sankey of the kiln with its bars at one place. */
+  const unsettled = () => withSankeyOf(drawing([], []), KILN)
+  const drawnOnce = getRoutes(drawing(['from', 'to'], [wire('one', 'from', 'to')])).get('one')!
+  /** The lines of a shape where every connector of the drawing is handed the same route: nothing is routed. */
+  const idsAt = (doc: ArchDocument, shape: ID) => flowLines(doc, shape, new Map(Object.keys(doc.edges).map((id) => [id, drawnOnce])), everyShape, noWait).map((line) => line.id)
+
+  it('it says an amount and names a Sankey that the drawing does not hold', () => {
+    const doc = unsettled()
+    doc.edges.stray = band('gone', ['Kiln', 'Glass', 5], 'stray')
+
+    expect(idsAt(doc, 'Kiln')).toEqual(['stray'])
+  })
+
+  it('it stands at a bar of an earlier Sankey and names a later one', () => {
+    const doc = withSankeyOf(unsettled(), [['Mill', 'Loom', 9]], 'later')
+    doc.edges.across = band('later', ['Kiln', 'Loom', 7], 'across')
+
+    expect(idsAt(doc, 'Kiln')).toEqual(['across'])
+    expect(idsAt(doc, 'Loom')).toEqual(['across'])
+  })
+
+  it('it comes after the most bands that a Sankey has', () => {
+    const links = Array.from({ length: SANKEY_LIMITS.bands + 1 }, (_, at): Link => [`a${at % 50}`, `b${Math.floor(at / 50)}`, 1 + (at % 5)])
+    const doc = withSankeyOf(drawing([], []), links)
+
+    expect(Object.keys(doc.edges)).toHaveLength(SANKEY_LIMITS.bands + 1)
+    expect(idsAt(doc, 'a0')).toEqual(['e-a0-b40'])
+    expect(idsAt(doc, 'a1')).toEqual([])
+  })
+
+  it('it joins two bars of one Sankey and says no amount', () => {
+    const doc = unsettled()
+    doc.edges.plain = wire('plain', 'Quarry', 'Bricks')
+
+    expect(idsAt(doc, 'Quarry')).toEqual(['plain'])
+  })
+
+  it('it was a band and was made a plain connector again', () => {
+    const doc = unsettled()
+    doc.edges['e-Quarry-Kiln'] = asPlainConnector(doc.edges['e-Quarry-Kiln'])
+
+    expect(idsAt(doc, 'Quarry')).toEqual(['e-Quarry-Kiln'])
+    expect(idsAt(doc, 'Kiln')).toEqual(['e-Quarry-Kiln'])
   })
 })

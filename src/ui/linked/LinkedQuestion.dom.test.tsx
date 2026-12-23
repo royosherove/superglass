@@ -19,6 +19,7 @@ import { askAbout, useLinkedQuestion } from './ask'
 import { DAY_MS } from './checkDue'
 import { LOOK_BOUND_MS } from './kept'
 import { LinkedQuestion, TAKES_NO_PRESS_MS } from './LinkedQuestion'
+import { ELSEWHERE_BY_FINGER_PX } from './restingPointer'
 import { setYes } from './standingYes'
 import { ANSWER_IS_NO_DIAGRAM, COPY_COMMANDS, QUESTION, SERVER_SILENT, WAITS } from './words'
 
@@ -378,6 +379,68 @@ describe('the question before a linked diagram is downloaded', () => {
     expect(isOpen()).toBe(false)
     expect(tabNames()).toEqual(before)
     expect(toasts.messages()).toEqual([])
+  })
+
+  it('keeps the sentences of the asking in the body while it downloads, not seen and not said, with the line that says it downloads in their room', () => {
+    ask()
+    wait()
+    expect([part('does')!.hasAttribute('aria-hidden'), part('later')!.hasAttribute('aria-hidden')]).toEqual([false, false])
+    press(yes()!)
+    expect([part('does')!.textContent, part('later')!.textContent]).toEqual([QUESTION.does, QUESTION.later])
+    expect([part('does')!.getAttribute('aria-hidden'), part('later')!.getAttribute('aria-hidden')]).toEqual(['true', 'true'])
+    expect(part('does')!.closest('.linked-ask__body')).not.toBeNull()
+    expect(part('does')!.nextElementSibling).toBe(part('later'))
+    const runs = dialog()!.querySelector('[role="status"]')!
+    expect([runs.parentElement, runs.hasAttribute('aria-hidden')]).toEqual([part('does')!.parentElement, false])
+    expect([yes()!.textContent, yes()!.getAttribute('aria-disabled')]).toEqual(['Download', 'true'])
+  })
+
+  it('lets the sentences of the asking go once the answer came', async () => {
+    ask()
+    wait()
+    press(yes()!)
+    await act(async () => waiting[0](answered(500, { error: '…', code: 'failed' })))
+    await settle()
+    expect([part('does'), part('later'), part('says')!.textContent]).toEqual([null, null, 'Something went wrong on the server, and nothing was downloaded.'])
+  })
+
+  it('stays at a press beside it in the first moment after "Download": the one request runs on; after that moment the press leaves and ends the request', async () => {
+    ask()
+    wait()
+    press(yes()!)
+    pressBeside()
+    expect([isOpen(), sent.length, sent[0].init.signal!.aborted]).toEqual([true, 1, false])
+    expect(dialog()!.querySelector('[role="status"]')!.textContent).toBe('Downloading…')
+    wait()
+    pressBeside()
+    await settle()
+    expect([isOpen(), sent.length, sent[0].init.signal!.aborted]).toEqual([false, 1, true])
+  })
+
+  it('stays at a press on its cross in the first moment after "Download", and leaves at one after it', () => {
+    ask()
+    wait()
+    press(yes()!)
+    const cross = dialog()!.querySelector<HTMLButtonElement>('.k-dialog__head button')!
+    press(cross)
+    expect([isOpen(), sent[0].init.signal!.aborted]).toEqual([true, false])
+    wait()
+    press(cross)
+    expect(isOpen()).toBe(false)
+  })
+
+  it('stays at a press beside it in the first moment after the answer came and shows what the host answered; after that moment the press leaves', async () => {
+    ask()
+    wait()
+    press(yes()!)
+    wait()
+    await act(async () => waiting[0](answered(500, { error: '…', code: 'failed' })))
+    await settle()
+    pressBeside()
+    expect([isOpen(), part('says')!.textContent, sent.length]).toEqual([true, 'Something went wrong on the server, and nothing was downloaded.', 1])
+    wait()
+    pressBeside()
+    expect(isOpen()).toBe(false)
   })
 
   it('ends the request where the question is left by Esc while it runs', async () => {
@@ -784,6 +847,29 @@ describe('the question about a shape whose host names another address', () => {
     expect([linkOf('sheet'), steps()]).toEqual([ASKED.address, before])
     expect(said()).toEqual([`fetch ${ASKED.address}`])
     expect(part('waits')!.textContent).toBe(WAITS.pointer)
+  })
+
+  it('takes no tap of a finger that falls close to its tap on "Download": it links nothing, sends nothing and says why; a tap far enough beside links the shape once', async () => {
+    /** A tap of a finger on the element, at a place of the window: the finger goes down there, then the browser tells of the press. */
+    const tap = (el: Element, clientX: number): void =>
+      act(() => {
+        window.dispatchEvent(Object.assign(new MouseEvent('pointerdown', { clientX, clientY: 200 }), { pointerType: 'touch' }))
+        el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX, clientY: 200 }))
+      })
+    answer = sendsOnTo(NAMED.address)
+    act(() => askAbout(ASKED, false, 'sheet'))
+    wait()
+    tap(yes()!, 300)
+    await settle()
+    const before = steps()
+    answer = noCopy
+    wait(760)
+    tap(part('instead')!, 310)
+    await settle()
+    expect([linkOf('sheet'), steps(), said(), part('waits')!.textContent]).toEqual([ASKED.address, before, [`fetch ${ASKED.address}`], WAITS.pointer])
+    tap(part('instead')!, 300 + ELSEWHERE_BY_FINGER_PX)
+    await settle()
+    expect([linkOf('sheet'), steps(), said()]).toEqual([NAMED.address, before + 1, [`fetch ${ASKED.address}`, `open ${NAMED.address}`]])
   })
 
   it('links at the press of a pointer that moved, and the question that follows takes no press of that pointer while it rests there: nothing is downloaded from the named address', async () => {

@@ -482,7 +482,7 @@ for (const { where, shell } of INTERFACES) {
       // The host has another diagram now: the check says so and what takes it, and still opens nothing.
       hostHas = 'changed'
       await runFromList(page, check)
-      await expect(page.getByText(`Changed online. “${update}”, in the list of commands or in the shape's menu, opens it in a new tab.`).first()).toBeVisible()
+      await expect(page.getByText(`Changed online. “${update}”, in the list of commands or in the shape's menu, opens it in a new tab. It is at diagrams.example.`).first()).toBeVisible()
       await expect(page.locator(TAB)).toHaveCount(1)
       expect(sent).toEqual(['check', 'check'])
 
@@ -630,7 +630,7 @@ for (const { where, shell } of INTERFACES) {
       const asLinked = await shapeAsDrawn()
       const [update, itself] = await Promise.all(['diagram.updateLinked', 'diagram.itselfLinked'].map((command) => titleOf(page, command)))
       const keptLine = page.getByText(/^Kept in this workspace, your download of /)
-      const changedLine = page.getByText(`Changed online. “${update}”, in the list of commands or in the shape's menu, opens it in a new tab.`)
+      const changedLine = page.getByText(`Changed online. “${update}”, in the list of commands or in the shape's menu, opens it in a new tab. It is at diagrams.example.`)
       /** From the first drawing, the person goes inside the shape by the keyboard: the kept copy stands in its tab. */
       const insideAgain = async (): Promise<void> => {
         await page.locator(TAB).first().click()
@@ -938,12 +938,24 @@ for (const { width, height, larger } of [
   })
 }
 
+/** What the question says over its buttons where a button came up under a pointer and took no press. */
+const RESTS = 'This button came up where the pointer already was, so the press was not taken. Move the pointer, or press another part of the button.'
+
+interface Box {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+const inside = (box: Box, x: number, y: number): boolean => x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height
+const middleOf = (box: Box): { x: number; y: number } => ({ x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) })
+
 test('three presses of a pointer at one place download once: the button that comes up under the pointer links nothing and says why; the pointer that moved links the shape, and a key on a button is taken', async ({ page, request }) => {
   test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: the diagram of this case is made in its workspace.')
   const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
   const home = await make(request, `Home ${tag}`, [{ op: 'addShape', concept: CONCEPT, label: 'Elsewhere' }])
   const first = 'https://first.example/team/payments.superglass.json'
-  const RESTS = 'This button came up where the pointer already was, so the press was not taken. Move the pointer, or press another part of the button.'
   try {
     // The case answers the route itself: no copy is kept of anything, and the first host sends on to another.
     const sent: Array<{ address: string; do: string }> = []
@@ -962,8 +974,6 @@ test('three presses of a pointer at one place download once: the button that com
       await page.mouse.down()
       await page.mouse.up()
     }
-    const inside = (box: { x: number; y: number; width: number; height: number }, x: number, y: number): boolean =>
-      x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height
 
     await askByKey(page, id)
     await question(page).locator('[data-takes-presses="true"]').waitFor()
@@ -1011,6 +1021,145 @@ test('three presses of a pointer at one place download once: the button that com
   } finally {
     await request.delete(`/api/diagrams/${home.id}`).catch(() => null)
   }
+})
+
+test.describe('the question while it changes what it shows', () => {
+  interface Answer {
+    status: number
+    body: Record<string, unknown>
+  }
+  const NOT_REACHED: Answer = { status: 502, body: { error: '…', code: 'not-reached' } }
+  const NOT_REACHED_SAYS = 'The host could not be reached, or it did not send the whole diagram within 20 seconds.'
+
+  /**
+   * A drawing with one Diagram shape that links to the address, and the question about it once it takes presses.
+   * The case answers the route itself: a download as `host` answers it, when `host` lets it, and no copy is kept
+   * of anything. `then` gets the shape and the count of downloads that were sent.
+   */
+  async function withQuestion(page: Page, request: APIRequestContext, address: string, host: () => Promise<Answer>, then: (id: string, downloads: () => number) => Promise<void>): Promise<void> {
+    const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
+    const home = await make(request, `Ledger ${tag}`, [{ op: 'addShape', concept: CONCEPT, label: 'Quarter' }])
+    try {
+      const sent: string[] = []
+      await page.route('**/api/linked', async (route) => {
+        const told = route.request().postDataJSON() as { do: string }
+        sent.push(told.do)
+        const { status, body } = told.do === 'fetch' ? await host() : { status: 404, body: { error: '…', code: 'no-copy' } }
+        await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+      })
+      const errors = await openApp(page, `doc=${home.id}&mode=2d`)
+      await expect.poll(() => onStage(page)).toBe(home.name)
+      const id = await linkTheShape(page, address)
+      await askByKey(page, id)
+      await question(page).locator('[data-takes-presses="true"]').waitFor()
+      await then(id, () => sent.filter((word) => word === 'fetch').length)
+      expect(errors).toEqual([])
+    } finally {
+      await request.delete(`/api/diagrams/${home.id}`).catch(() => null)
+    }
+  }
+
+  /** One press of a pointer where it rests, as the given one of a row of presses. */
+  async function pressAs(page: Page, nth: number): Promise<void> {
+    await page.mouse.down({ clickCount: nth })
+    await page.mouse.up({ clickCount: nth })
+  }
+
+  for (const [times, presses] of [
+    ['double', 2],
+    ['triple', 3],
+  ] as const) {
+    test(`a ${times} click on "Download" whose answer comes between its presses downloads once: the question stands and shows the answer`, async ({ page, request }) => {
+      test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: the diagram of this case is made in its workspace.')
+      await withQuestion(
+        page,
+        request,
+        'https://ledgers.example/team/quarter.superglass.json',
+        async () => NOT_REACHED,
+        async (_id, downloads) => {
+          const at = middleOf((await question(page).locator('[data-linked-yes]').boundingBox())!)
+          await page.mouse.move(at.x, at.y, { steps: 3 })
+          await pressAs(page, 1)
+          const answer = question(page).locator('[data-linked-says]')
+          await answer.waitFor()
+          for (let nth = 2; nth <= presses; nth++) await pressAs(page, nth)
+          await expect(answer).toHaveText(NOT_REACHED_SAYS)
+          expect(downloads()).toBe(1)
+        },
+      )
+    })
+  }
+
+  test('a double click on "Download" while the host is slow: the button keeps its place, one download runs on, and its answer is shown', async ({ page, request }) => {
+    test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: the diagram of this case is made in its workspace.')
+    let answerNow = (): void => undefined
+    const held = new Promise<void>((resolve) => {
+      answerNow = resolve
+    })
+    await withQuestion(
+      page,
+      request,
+      'https://ledgers.example/team/year.superglass.json',
+      async () => {
+        await held
+        return NOT_REACHED
+      },
+      async (_id, downloads) => {
+        const download = question(page).locator('[data-linked-yes]')
+        const before = (await download.boundingBox())!
+        const at = middleOf(before)
+        await page.mouse.move(at.x, at.y, { steps: 3 })
+        await pressAs(page, 1)
+        await pressAs(page, 2)
+        await expect(question(page).locator('.linked-ask__body [role="status"]')).toHaveText('Downloading…')
+        await expect(download).toHaveAttribute('aria-disabled', 'true')
+        const during = (await download.boundingBox())!
+        for (const side of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(during[side] - before[side]), `${side} of "Download"`).toBeLessThanOrEqual(1)
+        expect(downloads()).toBe(1)
+        answerNow()
+        await expect(question(page).locator('[data-linked-says]')).toHaveText(NOT_REACHED_SAYS)
+        expect(downloads()).toBe(1)
+      },
+    )
+  })
+
+  test.describe('with a finger', () => {
+    test.use({ hasTouch: true })
+
+    test('a second tap close to the tap on "Download" links nothing and the question says why; a tap on another part of the button links the shape', async ({ page, request }) => {
+      test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: the diagram of this case is made in its workspace.')
+      const first = 'https://shelves.example/team/stock.superglass.json'
+      await withQuestion(
+        page,
+        request,
+        first,
+        async () => ({ status: 502, body: { error: '…', code: 'sends-on', to: ELSEWHERE } }),
+        async (id, downloads) => {
+          const steps = (): Promise<number> => page.evaluate(() => window.__app.useDoc.getState().past.length as number)
+          const before = await steps()
+          const at = middleOf((await question(page).locator('[data-linked-yes]').boundingBox())!)
+          await page.touchscreen.tap(at.x, at.y)
+          // The answer brings the one button under the finger, with room beside the tap.
+          const link = question(page).getByRole('button', { name: 'Link this shape to that address' })
+          await expect(link).not.toHaveAttribute('aria-disabled', 'true')
+          expect(inside((await link.boundingBox())!, at.x + 10, at.y)).toBe(true)
+          await page.touchscreen.tap(at.x + 10, at.y)
+          await expect(question(page).locator('[data-linked-waits]')).toHaveText(RESTS)
+          await page.touchscreen.tap(at.x, at.y)
+          await expect(question(page).locator('[data-linked-waits]')).toHaveText(RESTS)
+          expect([await linkOf(page, id), await steps(), downloads()]).toEqual([first, before, 1])
+
+          // The sentence took room over the buttons. The finger aims at another part of the button as it stands now.
+          const now = (await link.boundingBox())!
+          const aimed = { x: Math.round(now.x + 14), y: Math.round(now.y + now.height / 2) }
+          expect(Math.hypot(aimed.x - at.x, aimed.y - at.y)).toBeGreaterThanOrEqual(24)
+          await page.touchscreen.tap(aimed.x, aimed.y)
+          await expect(followed(page)).toBeVisible()
+          expect([await linkOf(page, id), await steps()]).toEqual([ELSEWHERE, before + 1])
+        },
+      )
+    })
+  })
 })
 
 test('a copy that lies in the workspace’s folder opens at once through the server’s own route: no question, no download, and the app says that it is not checked against the address', async ({ page, request }) => {
@@ -1134,7 +1283,7 @@ test('an update with nothing to take says what to choose first and is not offere
     const [check, update, previous] = await Promise.all(COPY_COMMANDS.map((command) => titleOf(page, command)))
     const said = (sentence: string): Promise<void> => expect(page.getByText(sentence).first()).toBeVisible()
     const offered = (): Promise<boolean[]> => Promise.all([canRun(page, COPY_COMMANDS[1]), canRun(page, COPY_COMMANDS[2])])
-    const takeIt = `“${update}”, in the list of commands or in the shape's menu, opens it in a new tab.`
+    const takeIt = `“${update}”, in the list of commands or in the shape's menu, opens it in a new tab. It is at diagrams.example.`
 
     await select(page, id)
     await runFromList(page, check)

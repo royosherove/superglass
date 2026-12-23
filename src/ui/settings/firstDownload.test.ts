@@ -22,7 +22,7 @@ describe('what the tab “Packs” of Settings names to list the added icon sets
 describe('what the tab “Packs” of Settings names of the dialog that installs packs from an address', () => {
   it('whether it stands, and the dialog itself only as something to load later', () => {
     const named = importsOf('src/ui/settings/PacksTab.tsx').filter(({ from }) => /install/i.test(from))
-    expect(named.map(({ from, takes }) => [from, takes])).toEqual([['../packs/installOpen', '{ openInstall, useInstallOpen }'], ['../packs/InstallDialog', '']])
-    expect(importsOf('src/ui/packs/installOpen.ts').map(({ from }) => from)).toEqual(['zustand'])
+    expect(named.map(({ from, takes }) => [from, takes])).toEqual([['../packs/installOpen', '{ openInstall, openInstallWith, useInstallOpen }'], ['../packs/InstallDialog', '']])
+    expect(importsOf('src/ui/packs/installOpen.ts').map(({ from }) => from)).toEqual(['zustand', '../../store/uiStore'])
   })
 })

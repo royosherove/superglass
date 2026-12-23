@@ -51,8 +51,64 @@ export const EVERY_PHASE = 'none'
 /** The `phase` of a `view` action as a door heard it: null for the word that means every phase, else the name or the id as written. */
 export const phaseFromOutside = (word: string): string | null => (word.trim().toLowerCase() === EVERY_PHASE ? null : word)
 
+/** The two words that step the phase in hand, as the two arrows of the phase bar: one phase on, one phase back. */
+export const PHASE_STEPS = ['next', 'back'] as const
+export type PhaseStepWord = (typeof PHASE_STEPS)[number]
+
+/** A step of the phase in hand as a `view` action carries it to a page: never a text, which there is the id of a phase. */
+export interface PhaseStep {
+  step: PhaseStepWord
+}
+
+/**
+ * THE ONE READER OF THE TWO WORDS: the step that a word asks for, letter case and blanks at its ends aside, and
+ * undefined for everything else. A phase of the drawing that bears the word as its name or its id comes first:
+ * whoever holds the drawing asks `phaseNamed` before this (`phaseAsked`).
+ */
+export function phaseStepOf(word: unknown): PhaseStepWord | undefined {
+  const said = typeof word === 'string' ? word.trim().toLowerCase() : undefined
+  return PHASE_STEPS.find((step) => step === said)
+}
+
+/** The step that a page was handed, read to the letter: the form of `PhaseStep` and nothing beside it. A text is never a step here. */
+export function phaseStepHanded(value: unknown): PhaseStepWord | undefined {
+  if (typeof value !== 'object' || value === null || Object.keys(value).join() !== 'step') return undefined
+  const { step } = value as { step: unknown }
+  return PHASE_STEPS.find((one) => one === step)
+}
+
+/**
+ * What a door says that it was asked for by one of the two words, where it has not read the drawing: true whether
+ * a step was meant or a phase that bears the word. `shown` is the word as that door shows a text.
+ */
+export const stepOrNamedSaid = (step: PhaseStepWord, shown: string): string => `the ${step === 'next' ? 'next phase' : 'phase before'} (or the phase named ${shown}, if the drawing has one)`
+
 /** A phase's name as an answer says it: whole, on one line, between curly marks that it cannot close. */
 const nameSaid = nameInMarksWhole
+
+/** Where a step of the phase in hand leads: the place of the phase that is in hand after it, whether that is another than before, and what a page says of it. */
+export interface PhaseStepped {
+  to: number
+  moved: boolean
+  said: string
+}
+
+/**
+ * A STEP FROM THE PHASE IN HAND (`inHand`: its id; null while every phase shows), as the arrows of the phase bar
+ * go: from every phase next is the first and back is the last, and AT AN END IT STAYS: nothing goes round and no
+ * phase is made. `said` names the phase now in hand with its place among the phases, or the end at which the
+ * step stayed. Undefined for a drawing with no phases.
+ */
+export function phaseStepped(phases: readonly Phase[], inHand: ID | null, step: PhaseStepWord): PhaseStepped | undefined {
+  if (phases.length === 0) return undefined
+  const at = phases.findIndex((phase) => phase.id === inHand)
+  const to = at < 0 ? (step === 'next' ? 0 : phases.length - 1) : at + (step === 'next' ? 1 : -1)
+  if (!phases[to]) return { to: at, moved: false, said: `${nameSaid(phases[at].name)} is the ${step === 'next' ? 'last' : 'first'} phase` }
+  return { to, moved: true, said: `the phase in hand is ${nameSaid(phases[to].name)}, phase ${to + 1} of ${phases.length}` }
+}
+
+/** What the server answers a step on a drawing with no phases, before anything is sent; the way to a first phase follows it. */
+const NO_PHASE_TO_STEP_TO = 'This drawing has no phases, so there is none to step to.'
 
 /** A phase as an answer names it: its id, then its name. */
 const named = (phase: Phase): string => `${saidBare(oneLine(phase.id, Number.POSITIVE_INFINITY))} ${nameSaid(phase.name)}`
@@ -76,6 +132,20 @@ export function noPhaseSays(doc: Pick<ArchDocument, 'phases'>, word: string): st
  */
 export function phaseMeant(doc: Pick<ArchDocument, 'phases'>, word: string, refuse: Fail): Phase {
   return phaseNamed(doc, word) ?? refuse(noPhaseSays(doc, word))
+}
+
+/**
+ * THE PHASE THAT A `view` ACTION ASKS FOR, as the server reads the word: a phase of the drawing first (`phaseNamed`:
+ * its id, then its name), then a step for one of the two words, which a drawing with no phases refuses with the
+ * way to a first one. Every other word is refused as a word that names no phase.
+ */
+export function phaseAsked(doc: Pick<ArchDocument, 'phases'>, word: string, refuse: Fail): ID | PhaseStep {
+  const phase = phaseNamed(doc, word)
+  if (phase) return phase.id
+  const step = phaseStepOf(word)
+  if (step === undefined) return refuse(noPhaseSays(doc, word))
+  if (phasesOf(doc).length === 0) return refuse(`${NO_PHASE_TO_STEP_TO} ${ADD_A_PHASE}`)
+  return { step }
 }
 
 /** The phase that a field of an operation names. Where the word is the id of one phase and the name of another, a warning says which was meant. */

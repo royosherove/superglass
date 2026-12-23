@@ -2497,8 +2497,11 @@ A person, by a command or through the agent, shows only the shapes they want to 
   by its one door for a layer inside a run (`addLayerBeside` of `src/model/layerList.ts`), and each of the two
   keeps a box of its sheet from then on, so the two sheets lie apart whatever a sheet is set to fit: the layer that
   is split the box it kept, else the sheet around the shapes that stay; an empty new layer the least sheet, one
-  step of the grid east of the other. A locked layer, a split that would take every shape of a layer and a split
-  in a diagram that holds as many layers as a diagram may are
+  step of the grid east of the other. Where the layer kept no box and the shapes that go stand to one side of
+  the shapes that stay, the two sides that face each other are drawn back toward their own shapes, onto two
+  lines one step of the grid apart where the gap between the two sets has room for them (`sheetsSideBySide` of
+  that file), and a merge back knows that box as well. A locked layer, a split that would take every shape of
+  a layer and a split in a diagram that holds as many layers as a diagram may are
   refused in one sentence, which the row shows under its name. "Merge down" on the new layer is the way back:
   a merge, by hand and by the operation `mergeLayers`, first lets go of the box that the split wrote on the layer
   that was split (`letGoOfSplitBox`), so that layer is as it was; a box that was moved or sized since stays.
@@ -4266,7 +4269,8 @@ shows an explanation or a decision names it.
   nothing: which connectors carry is `flowOf`, for which shape and since when is the place of the page, and how
   far the beat has gone is `phaseAt`, so the dots of the drawing and of the card are in step. Whether the shape
   at a connector's other end is on the stage it asks `onStageOf` (`src/ui/neighbours/ways.ts`), which reads
-  what the card keeps on its tiles; a connector that wears the sign of what work waits for gets no dots.
+  what the card keeps on its tiles; a connector that wears the sign of what work waits for gets no dots, and
+  neither does a band of a Sankey (`readSankeys` of the model, read once a list): its fade says its flow.
   `HoverFlow` also tells the place whether the run moves (`runIsMoving` of `src/factory`: the run plays or a
   step of it glides), so the dots and the marks of the card are gone meanwhile. The dots are one instanced mesh
   named `hover-flow` (`dotMesh.ts`); `dots.ts` works out where each dot stands and `figures.ts` holds the

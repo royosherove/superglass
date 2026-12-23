@@ -21,7 +21,8 @@ import { closest, Fields, isRecord, LONGEST_FOUND_ID, show } from './fields'
 import { readShapeFilter } from './filterRead'
 import { homeLoopListed, homeLoopPicked, LOOPS_TAKES_ONE, MOST_LOOPS_LISTED, noHomeLoopCalled, noLoopsList } from './homeLoopSaid'
 import { quoted, textSaid } from './labelSaid'
-import { phaseMeant } from './phases'
+import { phaseAsked } from './phases'
+import type { PhaseStep } from './phases'
 
 /**
  * The VIEW of a diagram in an open tab, as an agent sees and steers it (docs/ARCHITECTURE.md §4.16): the
@@ -165,9 +166,11 @@ export type UiAction =
    * (one step round, as the person's key) and `projection` (with or without perspective, as the person's switch).
    * `pose`: the whole camera at once, written as the `pose` of a saved view; the camera flies there as to a saved
    * view, with nothing else of the camera beside it. `phase`: the phase in hand on the canvas (by id; from outside
-   * by its name too; null: every phase again), as a press on the phase bar: the tab stays where it is.
+   * by its name too; null: every phase again), as a press on the phase bar: the tab stays where it is. From outside
+   * the words next and back, where no phase bears them, are a step from the phase in hand: the server hands it on as
+   * a `PhaseStep`, and the page that holds the phase in hand resolves it and says where it went.
    */
-  | ({ type: 'view'; mode?: UiViewMode; preset?: UiViewpoint; fit?: 'all' | 'selection' | ID[]; layers?: ID[]; keepZoom?: boolean; saved?: ID; pose?: CameraPose; zoom?: UiZoom; pan?: UiPan; orbit?: UiPan; projection?: Projection; phase?: ID | null } & EvenPresenting)
+  | ({ type: 'view'; mode?: UiViewMode; preset?: UiViewpoint; fit?: 'all' | 'selection' | ID[]; layers?: ID[]; keepZoom?: boolean; saved?: ID; pose?: CameraPose; zoom?: UiZoom; pan?: UiPan; orbit?: UiPan; projection?: Projection; phase?: ID | PhaseStep | null } & EvenPresenting)
   /**
    * Opens the diagram inside a shape (the shape must have one). `tab`: one page alone obeys, the one whose view
    * the server holds, and gives that diagram a tab of its own on its strip of open diagrams as well.
@@ -580,7 +583,7 @@ export interface ViewCamera {
   zoom: number
 }
 
-export { EVERY_PHASE, phaseFromOutside } from './phases'
+export { EVERY_PHASE, PHASE_STEPS, phaseFromOutside, phaseStepOf, stepOrNamedSaid } from './phases'
 
 /** A whole pose as a door shows how to write one. */
 export const POSE_LIKE = '{ "position": [300, 400, 500], "target": [0, 0, 0], "projection": "perspective", "zoom": 1 }'
@@ -1017,7 +1020,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         }
         if (raw.phase !== undefined) {
           if (raw.phase !== null && (typeof raw.phase !== 'string' || raw.phase.trim() === '')) return fail(`"phase" must be the id or the name of a phase, or null for every phase, not ${show(raw.phase)}.`)
-          action.phase = raw.phase === null ? null : phaseMeant(doc, raw.phase, fail).id
+          action.phase = raw.phase === null ? null : phaseAsked(doc, raw.phase, fail)
         }
         if (Object.keys(action).length === 1) return fail('give at least one of "mode", "preset", "fit", "layers", "saved", "pose", "zoom", "pan", "orbit", "projection" and "phase".')
         return { ...action, ...even() }

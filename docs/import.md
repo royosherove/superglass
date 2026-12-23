@@ -102,7 +102,11 @@ words, one field or row to a line. When every node says its place (`pos`), as in
 layout programs, the shapes stand where the file puts them, at its sizes, and Superglass draws the
 connectors between them. A cluster is then a zone at its own box in the file (`bb`), and a cluster that
 has no box of its own is left out. So is a cluster whose box cannot be read; the message after opening
-counts both. Any other graph Superglass lays out itself, to the right or downwards
+counts both. Superglass lays the file out itself, and the message after opening says that the places
+were left out, in four cases: a node lies very far from the rest; the box of a cluster lies very far
+from the rest; all nodes say the same place; a place is written too long to be read. In the first
+three, a file that is too wide to lay out opens at the places of the file, as far as they fit on one
+drawing. Any other graph Superglass lays out itself, to the right or downwards
 as the file asks, with each cluster as a zone around its nodes. Only the first graph of a file opens.
 Colours, fonts, pictures, ports and links are left out, and a shape that Superglass does not have becomes a
 plain box. An attribute of a node that is not one of Graphviz's own is not read: the message after opening

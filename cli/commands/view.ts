@@ -1,7 +1,7 @@
 import { FACTORY_LENS_IDS, FACTORY_VIEW_IDS } from '../../src/api'
 import { LONGEST_FOUND_ID, show, showId, showSome } from '../../src/api/fields'
 import { noPhasesSaid } from '../../src/api/phasesSaid'
-import { BREAKPOINT_VERBS, droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, phaseFromOutside, POSE_LIKE, presentsAlone, readSlide, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, SEND_3D_WITH_IT, SHOW_ONLY_FIELDS, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
+import { BREAKPOINT_VERBS, droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, PHASE_STEPS, phaseFromOutside, POSE_LIKE, presentsAlone, readSlide, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, SEND_3D_WITH_IT, SHOW_ONLY_FIELDS, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
 import type { ShowOnlyField, UiBreakpointVerb, UiSlide, ViewReport } from '../../src/api/view'
 import { jsonOf } from '../../src/model/line'
 import { NAME } from '../../src/name.mjs'
@@ -365,7 +365,7 @@ export function viewActions(
     }
     case 'phase': {
       const [phase, ...more] = rest
-      if (phase === undefined || phase.trim() === '' || more.length > 0) return usage(`"view phase" takes one phase after it, by its name or its id, or none for every phase: not ${rest.length === 0 ? 'nothing' : showSome(rest)}.`)
+      if (phase === undefined || phase.trim() === '' || more.length > 0) return usage(`"view phase" takes one phase after it, by its name or its id, or none for every phase: not ${rest.length === 0 ? 'nothing' : showSome(rest)}. The words ${PHASE_STEPS.join(' and ')} step one phase on or back; a phase of the drawing with such a name or id comes first.`)
       return [{ type: 'view', phase: phaseFromOutside(phase) }]
     }
     case 'pose': {
@@ -449,9 +449,12 @@ dropped whole and says so.
                              start a take of what happens on the canvas, stop it, play the take that is
                              held, or discard it; needs a tab that a person has open in Basic; the answer
                              says how the take stands; the person saves it as a film with Save beside Play
-  phase <phase|none>         put a phase of the drawing in hand on the canvas, by its name or id, as a
+  phase <phase|none|next|back>
+                             put a phase of the drawing in hand on the canvas, by its name or id, as a
                              press on the phase bar: the canvas shows the drawing as of that phase; none
-                             puts every phase back; the tab stays where it is
+                             puts every phase back; next and back step one phase on or back, as the
+                             arrows of the phase bar, and the answer names the phase now in hand (a
+                             phase with such a name or id comes first); the tab stays where it is
   pose '<json>'              lay the whole camera in one step, written as "camera" of the view says it
                              (position, target, projection, zoom): the camera flies there as to a saved
                              view, in the 2D or the 3D view that the pose is of

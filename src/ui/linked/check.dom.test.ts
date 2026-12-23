@@ -39,7 +39,7 @@ const CARD = { name: 'Payments', host: ASKED.host, fetched: AT_1402, bytes: 2048
 /** The card of the changed diagram once it is the copy: downloaded at 14:20, and the copy before it is kept. */
 const UPDATED = { ...CARD, fetched: AT_1420, previous: true }
 const ASKING = `Asking diagrams.example whether the diagram has changed… Choose “${COPY_COMMANDS.check}” again to stop.`
-const TAKE_IT = `“${COPY_COMMANDS.update}”, in the list of commands or in the shape's menu, opens it in a new tab.`
+const TAKE_IT = `“${COPY_COMMANDS.update}”, in the list of commands or in the shape's menu, opens it in a new tab. It is at diagrams.example.`
 
 const answered = (status: number, body: unknown): Response => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response
 const refused = (status: number, code: string, more: Record<string, unknown> = {}): Response => answered(status, { error: 'A sentence of the server.', code, ...more })

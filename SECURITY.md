@@ -377,7 +377,9 @@ folder is yours alone.
   a folder or a file where you run the command is never asked of GitHub. The server asks the same host in
   the same way, within the same bounds, for two requests of the app's own page (`POST /api/pack-install`).
   The first hands it such an address: the server answers what an install would do, with a
-  random word for that answer, and writes nothing. That answer also holds the files of up to six samples
+  random word for that answer, and writes nothing. The address is the one in the field: typed, or laid
+  there by "Update…" from the note beside a pack, which can come with a workspace from somebody else. It is
+  shown before it is sent, and sent only when you press Look. That answer also holds the files of up to six samples
   of each pack that would be installed, as text from that zip file. The page reads each sample with the
   readers that it uses for an installed pack and shows its own drawing of it; the name of a sample is plain
   text. The second names that word and the

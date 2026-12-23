@@ -18,9 +18,9 @@ import { CopyLine } from '../kit/CopyLine'
 import { layCopiedShapes } from '../myShapes/copiedShapes'
 import { MY_SHAPES } from '../myShapes/kept'
 import { packBrings, packNameOf } from '../myShapes/packs'
-import { openInstall, useInstallOpen } from '../packs/installOpen'
+import { openInstall, openInstallWith, useInstallOpen } from '../packs/installOpen'
 import { Fold } from './Fold'
-import { ADD_A_PACK, ADD_A_SET, ADD_FROM_FILE, ADD_MORE, COMES_WITH, COPY_FOLDER, folderSays, ICON_SETS, INSTALL_FROM, INSTALL_FROM_ADDRESS, LOOK_AGAIN, LOOKING, MAKE_YOUR_OWN, NO_SERVER, NONE_YET, NOT_ANSWERED, PLACE_FROM, serverSays, shapesInPacks, shapesSay, SWITCHED_OFF, YOUR_PACKS, YOUR_SETS } from './packsWords'
+import { ADD_A_PACK, ADD_A_SET, ADD_FROM_FILE, ADD_MORE, COMES_WITH, COPY_FOLDER, folderSays, ICON_SETS, INSTALL_FROM, INSTALL_FROM_ADDRESS, LOOK_AGAIN, LOOKING, MAKE_YOUR_OWN, NO_SERVER, NONE_YET, NOT_ANSWERED, PLACE_FROM, serverSays, shapesInPacks, shapesSay, SWITCHED_OFF, UPDATE, YOUR_PACKS, YOUR_SETS } from './packsWords'
 import { PACKS_TAB } from './tabs'
 import { TAB_PACKS } from './words'
 
@@ -58,15 +58,19 @@ interface RowProps {
   note?: string
   /** Where it lies: its folder's name; for an added icon set, what its file's name begins with. */
   where: string
+  /** The id of the name, only where a button of the row is named by it. */
+  nameId?: string
   /** What is said of it under the row. */
   children?: ReactNode
 }
 
 /** A row of words, not a control: what a thing is called, what is said of it, and where it lies. */
-function Row({ name, note, where, children }: RowProps) {
+function Row({ name, note, where, nameId, children }: RowProps) {
   return (
     <li className="settings-packs__row">
-      <span className="settings-packs__name">{name}</span>
+      <span className="settings-packs__name" id={nameId}>
+        {name}
+      </span>
       {note && <span className="settings-packs__holds">{note}</span>}
       <code className="settings-packs__folder">{where}</code>
       {children}
@@ -143,8 +147,9 @@ interface Looked {
 }
 
 /**
- * The workspace's packs as the server says them. They are asked for each time the tab comes to show and at each
- * `look`, never as Settings opens: the dialog is opened for the mouse or the text size too. Each list that comes
+ * The workspace's packs as the server says them. They are asked for each time the tab comes to show, at each
+ * `look`, and once more while the tab shows when an install through the dialog wrote a pack, so that the row of
+ * that pack says its new commit. Never as Settings opens: the dialog is opened for the mouse or the text size too. Each list that comes
  * is handed to the laying of the copied shapes, so that a pack copied in since stands in the list of commands, as
  * after "My shapes…". While an answer is on its way, what came before stays in sight.
  */
@@ -152,10 +157,13 @@ function usePacks(shown: boolean): Looked {
   /** How many times they were asked for. */
   const [asks, setAsks] = useState(0)
   const [wasShown, setWasShown] = useState(false)
-  if (shown !== wasShown) {
-    setWasShown(shown)
-    if (shown) setAsks(asks + 1)
-  }
+  const wrote = useInstallOpen((s) => s.wrote)
+  const [wroteThen, setWroteThen] = useState(wrote)
+  const comesToShow = shown && !wasShown
+  const aPackWasWritten = wrote !== wroteThen
+  if (shown !== wasShown) setWasShown(shown)
+  if (aPackWasWritten) setWroteThen(wrote)
+  if (comesToShow || (shown && aPackWasWritten)) setAsks(asks + 1)
   const [answer, setAnswer] = useState<Answer>()
   // The server is asked once for each count, also where development runs an effect twice.
   const made = useRef(0)
@@ -173,13 +181,46 @@ function usePacks(shown: boolean): Looked {
   return { list: answer?.list, looking: asks > 0 && answer?.to !== asks, look: () => setAsks((count) => count + 1) }
 }
 
-/** A pack of the workspace as a row; under it where it is from, for a pack of which the server said so, and what the server says of it, whole. */
-function PackRow({ pack }: { pack: Pack }) {
+interface UpdateProps {
+  /** The address that the pack came from, as the line that says so hands it on. */
+  address: string
+  /** The id that the name of the row bears while the button stands. */
+  names: string
+  /** Told whether the button stands. */
+  stands: (does: boolean) => void
+}
+
+/**
+ * The button after the line that says where a pack is from: it opens the dialog that installs, with the address
+ * that the pack came from in its field. The server is asked nothing until a person looks there. A listener hears
+ * its word and then the name of its row, by ids: no text of a pack is an attribute.
+ */
+function UpdateButton({ address, names, stands }: UpdateProps) {
+  const own = useId()
+  useEffect(() => {
+    stands(true)
+    return () => stands(false)
+  }, [stands])
   return (
-    <Row name={packNameOf(pack)} note={packBrings(pack)} where={folderSays(pack.id)}>
+    <Button id={own} size="sm" className="settings-packs__update" aria-labelledby={`${own} ${names}`} onClick={() => openInstallWith(address)}>
+      {UPDATE}
+    </Button>
+  )
+}
+
+/**
+ * A pack of the workspace as a row; under it where it is from, for a pack of which the server said so, then
+ * "Update…" where that address can be written again, and what the server says of it, whole. The button comes
+ * with the chunk of the line, and the name of the row bears an id only while the button stands.
+ */
+function PackRow({ pack }: { pack: Pack }) {
+  const name = useId()
+  const [updates, setUpdates] = useState(false)
+  return (
+    <Row name={packNameOf(pack)} note={packBrings(pack)} where={folderSays(pack.id)} nameId={updates ? name : undefined}>
       {'fromSaid' in pack && (
         <Suspense fallback={null}>
-          <PackFromLine said={pack.fromSaid} className="settings-packs__from" />
+          <PackFromLine said={pack.fromSaid} className="settings-packs__from" afterLine={(address) => <UpdateButton address={address} names={name} stands={setUpdates} />} />
         </Suspense>
       )}
       {serverSays(pack).map((sentence, index) => (

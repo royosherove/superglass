@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { moveLayer } from '../model/layerMove'
 import { sheetBoxKept } from '../model/layerSheet'
+import { applyLayerSplit, planLayerSplit } from '../model/layerSplit'
+import type { LayerSplit } from '../model/layerSplit'
+import { sheetBoxRect } from '../model/sheetPlace'
 import { FIXTURE_INSIDE, FIXTURE_MOVED, FIXTURE_PHASES, phasesFixture, phasesFixtureMoved } from '../model/phasesFixture'
 import { storeyRuns } from '../model/storey'
 import type { ID } from '../model/types'
@@ -118,6 +121,33 @@ describe('a layer split in the store', () => {
     const moved = sheetBoxKept(s().doc.layers.find((layer) => layer.id === depot)!)
     s().mergeLayers([half, depot], depot)
     expect([moved === null, sheetBoxKept(s().doc.layers.find((layer) => layer.id === depot)!)]).toEqual([false, moved])
+  })
+})
+
+describe('a layer split in the store where the shapes that go stand to one side of the shapes that stay', () => {
+  it('keeps the two boxes that the model writes, one step of the grid apart, and a merge back gives the file of before', () => {
+    const lock = s().addLayer({ relativeTo: s().doc.layers[0].id, where: 'above', name: 'Lock' })
+    const [, , sluice, winch] = ['Gauge', 'Weir', 'Sluice', 'Winch'].map((label, at) => s().addNode({ layerId: lock, label, x: at * 220 + (at > 1 ? 80 : 0), z: 0 }))
+    const before = serializeDocument(s().doc)
+    const model = structuredClone(s().doc)
+    const half = s().splitLayer(lock, [sluice, winch])!
+    applyLayerSplit(model, planLayerSplit(model, lock, [sluice, winch]) as LayerSplit, half)
+    const sheets = [lock, half].map((id) => sheetBoxRect(sheetBoxKept(s().doc.layers.find((layer) => layer.id === id)!)!))
+    expect(sheets).toEqual([lock, half].map((id) => sheetBoxRect(sheetBoxKept(model.layers.find((layer) => layer.id === id)!)!)))
+    expect(sheets[1].minX - sheets[0].maxX).toBe(s().doc.settings.gridSize)
+    s().mergeLayers([half, lock], lock)
+    expect(serializeDocument(s().doc)).toBe(before)
+  })
+
+  it.each([['the new half first', 0], ['the half first', 1]] as const)('the half split again, and the two merged back into the layer one after the other, give the file of before: %s', (_, first) => {
+    const lock = s().addLayer({ relativeTo: s().doc.layers[0].id, where: 'above', name: 'Lock' })
+    const [, weir, sluice] = ['Gauge', 'Weir', 'Sluice'].map((label, at) => s().addNode({ layerId: lock, label, x: at * 300, z: 0 }))
+    const before = serializeDocument(s().doc)
+    const half = s().splitLayer(lock, [weir, sluice])!
+    // The far shape goes on where the new half is merged first, the near one where the half is.
+    const again = s().splitLayer(half, [first === 0 ? sluice : weir])!
+    for (const back of first === 0 ? [again, half] : [half, again]) s().mergeLayers([lock, back], lock)
+    expect(serializeDocument(s().doc)).toBe(before)
   })
 })
 

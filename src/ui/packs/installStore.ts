@@ -4,7 +4,7 @@ import { askInstall, askPlan, isWritten, refusesTheAddress } from '../../extend/
 import type { Installed, Plan, PlannedPack, Refused, Tick } from '../../extend/packs/install'
 import { useUI } from '../../store/uiStore'
 import { lookAtOnce } from '../myShapes/start'
-import { useInstallOpen } from './installOpen'
+import { closeInstall, installWrote, leavesWith, useInstallOpen } from './installOpen'
 import { NOT_ANSWERED, SEE_WHAT_WAS_INSTALLED, stoppedSays } from './installWords'
 import { forgetSamples, readNoMore, readSamples } from './samplesDrawn'
 
@@ -109,7 +109,9 @@ export function install(): void {
  * leaves first and Settings after it. A person who left the dialog while it installed is left where they are:
  * the card stands when they close Settings. Where no pack is new the dialog stays and says what was done: of
  * an install that stopped at a pack, in the dialog's own sentence, that it stopped and how many packs were
- * installed and were not. The server's sentence about that pack is laid once, under the pack's name.
+ * installed and were not. The server's sentence about that pack is laid once, under the pack's name. Last, the
+ * tab "Packs" is told that a pack was written: where it still shows it asks for its list again, so a row says its
+ * new commit; Settings that closed for the card asks when the tab shows again.
  */
 function cameOf(plan: Plan, came: Installed | Refused): void {
   const stands = useInstallOpen.getState().open
@@ -123,10 +125,11 @@ function cameOf(plan: Plan, came: Installed | Refused): void {
   if (!stands || aPackIsNew) useInstall.setState(EMPTY)
   else useInstall.setState({ ...EMPTY, refusal: came.stopped === null ? null : { says: [stoppedSays(came.installed.length, came.notInstalled.length)], marksField: false }, outcome: { did: came, of: plan.packs } })
   if (stands && aPackIsNew) leaveForTheCard()
+  if (came.installed.length > 0) installWrote()
 }
 
 function leaveForTheCard(): void {
-  flushSync(() => useInstallOpen.setState({ open: false }))
+  flushSync(closeInstall)
   if (useUI.getState().dialog === 'settings') useUI.getState().openDialog(null)
 }
 
@@ -139,11 +142,9 @@ export function leave(): void {
   asked?.abort()
   asked = null
   forgetSamples()
-  useInstallOpen.setState({ open: false })
+  closeInstall()
   if (!useInstall.getState().installing) useInstall.setState(EMPTY)
 }
 
-// Settings closed under the dialog by another hand than a person's: the dialog is left with it.
-useUI.subscribe((ui) => {
-  if (ui.dialog !== 'settings' && useInstallOpen.getState().open) leave()
-})
+// Settings closed under the dialog by another hand than a person's: the dialog is left as a person leaves it.
+leavesWith(leave)

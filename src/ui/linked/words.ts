@@ -234,11 +234,15 @@ const A_MOMENT_AGO = 'Checked a moment ago:'
 /** A sentence as it goes on after the app's own words and a colon: its first letter small. No sentence of a refusal begins with a name. */
 const goingOn = (sentence: string): string => `${sentence.charAt(0).toLowerCase()}${sentence.slice(1)}`
 
-/** What a check found. A change is offered and never taken by itself, so the sentence names what takes it. */
+/**
+ * What a check found. A change is offered and never taken by itself, so the sentence names what takes it. It
+ * ends with the host, so the changes of two hosts are two sentences, and a line that is cut short loses the
+ * host and no word of the app.
+ */
 export function findingSays(host: string, finding: Pick<LinkedFinding, 'found' | 'soon'>): string {
   if (finding.found === 'same') return finding.soon ? `${A_MOMENT_AGO} no change.` : `No change at ${host}.`
   const changed = finding.soon ? `${A_MOMENT_AGO} changed online.` : 'Changed online.'
-  return `${changed} “${COPY_COMMANDS.update}”, in the list of commands or in the shape's menu, opens it in a new tab.`
+  return `${changed} “${COPY_COMMANDS.update}”, in the list of commands or in the shape's menu, opens it in a new tab. It is at ${host}.`
 }
 
 function notChecked(refusal: LinkedRefusal, copy: MetCopy | undefined, now: number): string {

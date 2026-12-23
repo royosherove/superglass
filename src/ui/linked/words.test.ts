@@ -205,12 +205,20 @@ describe('the words of a check for changes', () => {
     expect(CHECK_SAYS.stopped).toBe('Stopped. Nothing was changed.')
   })
 
-  it('says each finding in one sentence, and of a change what takes it', () => {
-    const take = `“${COPY_COMMANDS.update}”, in the list of commands or in the shape's menu, opens it in a new tab.`
+  it('says no change in one sentence', () => {
     expect(findingSays('example.com', { found: 'same', soon: false })).toBe('No change at example.com.')
     expect(findingSays('example.com', { found: 'same', soon: true })).toBe('Checked a moment ago: no change.')
-    expect(findingSays('example.com', { found: 'changed', soon: false })).toBe(`Changed online. ${take}`)
-    expect(findingSays('example.com', { found: 'changed', soon: true })).toBe(`Checked a moment ago: changed online. ${take}`)
+  })
+
+  it('says of a change what takes it, and names the host last, after every word of its own', () => {
+    const take = `“${COPY_COMMANDS.update}”, in the list of commands or in the shape's menu, opens it in a new tab.`
+    // The longest name a host can have: 253 letters.
+    const longest = `${'a'.repeat(63)}.${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(53)}.example`
+    expect(longest).toHaveLength(253)
+    for (const host of ['example.com', longest]) {
+      expect(findingSays(host, { found: 'changed', soon: false })).toBe(`Changed online. ${take} It is at ${host}.`)
+      expect(findingSays(host, { found: 'changed', soon: true })).toBe(`Checked a moment ago: changed online. ${take} It is at ${host}.`)
+    }
   })
 
   it('says of a host that was not reached when the person’s own copy is from, and of any other copy that it stays', () => {

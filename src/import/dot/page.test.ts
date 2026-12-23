@@ -26,7 +26,7 @@ describe('what the pages say of a DOT file', () => {
 
   it('docs/import.md says in its section what a graph becomes, and names no figure there', () => {
     const section = onOneLine(listed.slice(listed.indexOf(`### ${dot.name}`)))
-    for (const said of ['Each node is a shape', 'each cluster is a zone', 'one field or row to a line', 'Only the first graph of a file opens.', 'When every node says its place', 'the shapes stand where the file puts them', 'Superglass draws the connectors between them', 'A cluster is then a zone at its own box in the file', 'a cluster that has no box of its own is left out', 'Any other graph Superglass lays out itself', 'with each cluster as a zone around its nodes']) expect(section).toContain(said)
+    for (const said of ['Each node is a shape', 'each cluster is a zone', 'one field or row to a line', 'Only the first graph of a file opens.', 'When every node says its place', 'the shapes stand where the file puts them', 'Superglass draws the connectors between them', 'A cluster is then a zone at its own box in the file', 'a cluster that has no box of its own is left out', 'Superglass lays the file out itself, and the message after opening says that the places were left out, in four cases', 'a node lies very far from the rest', 'the box of a cluster lies very far from the rest', 'all nodes say the same place', 'a place is written too long to be read', 'In the first three, a file that is too wide to lay out opens at the places of the file', 'Any other graph Superglass lays out itself', 'with each cluster as a zone around its nodes']) expect(section).toContain(said)
     expect(figuresIn(section)).toEqual([])
   })
 

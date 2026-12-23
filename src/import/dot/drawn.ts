@@ -1,6 +1,6 @@
 import { labelOf } from '../../drawio/label'
 import { cutTo } from '../../model/line'
-import { leaveOut, leftOutOf } from '../leftOut'
+import { leaveOut, leftOutOf, type Tally } from '../leftOut'
 import { IMPORT_LIMITS } from '../limits'
 import type { LeftOut, Refused } from '../result'
 import type { Drawn } from '../laid'
@@ -13,14 +13,17 @@ import { walk, type Walk, type Walked } from './walk'
 
 /**
  * The drawing of a DOT text, with what it does not carry of the text and how many graphs the text holds.
- * `placed`: the same drawing where the file puts it, for a graph whose every shape says its place: its shapes, and
- * after them a zone for each cluster that says a box of its own.
+ * `placed`: the same drawing where the file puts it, for a graph whose every shape says its place and that can
+ * stand so: its shapes, and after them a zone for each cluster that says a box of its own.
+ * `asWritten`: for a graph whose every shape says its place and that cannot stand so, the drawing where the file
+ * puts it all the same, with what it does not carry there: what opens where the graph cannot be laid out.
  */
 export interface Read {
   drawn: Drawn
   placed: Placed | null
   parts: number
   leftOut: LeftOut[]
+  asWritten: { placed: Placed; leftOut: LeftOut[] } | null
 }
 
 /** What is read of a label, beside its words: whether it stands between angle brackets, and the keys beside it that are not carried. */
@@ -28,6 +31,17 @@ type Labelled = { angled?: boolean; link?: boolean; detail?: boolean; asides?: n
 
 /** A name as an escape of a label writes it out: no more of it than a label keeps, to a whole letter. */
 const named = (name: string): string => cutTo(name, DOT_LIMITS.labelCharacters)
+
+/**
+ * What a drawing does not carry where it stands as its file places it: no place is left out and no direction
+ * turns it, and each cluster that made no zone there is counted once.
+ */
+function leftAsPlaced(tally: Tally, withoutZone: number): LeftOut[] {
+  const left: Tally = new Map(tally)
+  left.delete('places')
+  leaveOut(left, 'notRead', withoutZone)
+  return leftOutOf(left)
+}
 
 /**
  * The drawing that a graph is: every node a shape of its kind, every cluster a zone, every edge a connector. An
@@ -110,14 +124,11 @@ export function drawnOf(walked: Walked): Read | Refused {
   if (shapes.length + zones.length === 0) return { kind: 'nothingDrawn' }
   const rankdir = walked.graph.rankdir?.toUpperCase()
   const drawn: Drawn = { shapes, zones, connectors, direction: rankdir === 'LR' || rankdir === 'RL' ? 'right' : 'down' }
-  const placed = placedOf(drawn, stands, walked.zones.map((zone) => zone.look.bb))
-  if (placed) {
-    // A drawing that stands where its file puts it leaves no place out, and no direction turns it.
-    tally.delete('places')
-    // A cluster that made no zone there is counted once.
-    leaveOut(tally, 'notRead', shapes.length + zones.length - placed.shapes.length)
-  } else if (rankdir === 'RL' || rankdir === 'BT') leaveOut(tally, 'notRead')
-  return { drawn, placed, parts: walked.parts, leftOut: leftOutOf(tally) }
+  const written = placedOf(drawn, stands, walked.zones.map((zone) => zone.look.bb))
+  const asWritten = written && { placed: written.placed, leftOut: leftAsPlaced(tally, shapes.length + zones.length - written.placed.shapes.length) }
+  if (asWritten && written.stands) return { drawn, ...asWritten, parts: walked.parts, asWritten: null }
+  if (rankdir === 'RL' || rankdir === 'BT') leaveOut(tally, 'notRead')
+  return { drawn, placed: null, parts: walked.parts, leftOut: leftOutOf(tally), asWritten }
 }
 
 /** What a reading that has come to its end holds: the drawing, or why the text is not opened. */

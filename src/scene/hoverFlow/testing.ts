@@ -1,6 +1,9 @@
 import { OrthographicCamera } from 'three'
 import { getRoutes } from '../../geometry/routing'
+import { settledInto } from '../../geometry/testing/sankeys'
+import { createDocument, createNode } from '../../model/defaults'
 import { drawing, wire } from '../../model/testing/drawing'
+import { withSankeyOf, type Link } from '../../model/testing/sankeys'
 import type { ArchDocument } from '../../model/types'
 import { createFlowMesh } from './dotMesh'
 import type { FlowFigures } from './dotMesh'
@@ -73,4 +76,33 @@ const twelve = [...feeds.map((id) => wire(`in:${id}`, id, 'hub')), ...takes.map(
 export function hubOfTwelve(connectors = twelve.length): ArchDocument {
   const rest = Array.from({ length: connectors - twelve.length }, (_, at) => wire(`other:${at}`, others[at % others.length], others[(at * 7 + 1 + Math.floor(at / others.length)) % others.length]))
   return drawing([...feeds, 'hub', ...takes, ...(rest.length > 0 ? others : [])], [...twelve, ...rest])
+}
+
+/** The links of a Sankey of seven bars: "Kiln" takes from "Quarry" and "Pit" and feeds "Bricks" and "Tiles"; "Sand" feeds "Glass" apart from them. */
+export const KILN: readonly Link[] = [
+  ['Quarry', 'Kiln', 40],
+  ['Pit', 'Kiln', 25],
+  ['Kiln', 'Bricks', 45],
+  ['Kiln', 'Tiles', 20],
+  ['Sand', 'Glass', 30],
+]
+
+/** A drawing whose one Sankey, `sk1`, has those links, its bars and bands laid where the layout puts them: every connector of it is a band. */
+export const kiln = (): ArchDocument => settledInto(withSankeyOf(createDocument('Kiln'), KILN))
+
+/** That drawing with a plain shape "Yard" below the Sankey and one plain hand-off to it from the bar "Kiln", `toYard`. */
+export function kilnWithYard(): ArchDocument {
+  const doc = kiln()
+  doc.nodes.Yard = createNode({ id: 'Yard', layerId: doc.layers[0].id, kind: 'box', label: 'Yard', x: 300, z: 700 })
+  doc.edges.toYard = wire('toYard', 'Kiln', 'Yard')
+  return doc
+}
+
+/**
+ * `hubOfTwelve` of so many connectors, of which `bands` are the bands of one Sankey that leave "hub" for a bar
+ * of their own each: "hub" is a bar with its twelve plain connectors beside its bands.
+ */
+export function hubWithBands(connectors: number, bands: number): ArchDocument {
+  const links = Array.from({ length: bands }, (_, at): Link => ['hub', `sink${at}`, 1 + (at % 9)])
+  return withSankeyOf(hubOfTwelve(connectors - bands), links)
 }

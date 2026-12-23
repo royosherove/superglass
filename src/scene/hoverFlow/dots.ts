@@ -1,5 +1,6 @@
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { flowOf } from '../../hoverFlow/rule'
+import { readSankeys } from '../../model/sankey'
 import type { ArchDocument, Color, ID, NodeItem } from '../../model/types'
 import { edgeLook, leastLinePx, ownWidth } from '../edges/look'
 import { routeTable, sampleRoute } from '../flow/routeTable'
@@ -9,7 +10,8 @@ import { DOT_PER_LINE, DOT_PX, HEAD_PER_DOT, MOST_A_LINE, ROOM, SPACE_PX } from 
 /*
  * The dots that show on the drawing which way a shape's connectors carry, as numbers: which connectors get a
  * row of dots, how far apart its dots stand for a camera, and where each stands at a moment of the beat. No
- * WebGL and no React: everything is handed in. Which connectors carry is the rule's (src/hoverFlow/rule.ts); a
+ * WebGL and no React: everything is handed in. Which connectors carry is the rule's (src/hoverFlow/rule.ts), and
+ * which of them is a band of a Sankey the model's (src/model/sankey.ts): a band gets no mark, its fade says its flow. A
  * route begins at the shape its connector leaves, so a row that runs from the start of its route to the end
  * moves toward the shape on what comes in and away from it on what goes out. Where less motion is asked, and on a large drawing, a line
  * gets one still arrowhead at its middle instead: its place and the direction of the line there.
@@ -39,13 +41,15 @@ const AT_REST = { selected: false, hovered: false }
 
 /**
  * The connectors of `shape` that get dots, in the document's order: those that carry (`flowOf`), but for one
- * that wears the sign of what work waits for and one that has no route to be drawn on.
+ * that wears the sign of what work waits for, one that has no route to be drawn on and a band of a Sankey, by
+ * one reading of the Sankeys a list.
  */
 export function flowLines(doc: ArchDocument, shape: ID, routes: ReadonlyMap<ID, RoutedEdge>, onStage: (shape: NodeItem) => boolean, wearsWait: (connector: ID) => boolean): FlowLine[] {
   const lines: FlowLine[] = []
+  const { isBand } = readSankeys(doc)
   for (const { connector } of flowOf(doc, shape, onStage)) {
     const route = routes.get(connector.id)
-    if (!route || wearsWait(connector.id)) continue
+    if (!route || wearsWait(connector.id) || isBand(connector)) continue
     const table = routeTable(route)
     if (table.segments === 0) continue
     lines.push({ id: connector.id, table, color: edgeLook(connector, doc.settings.background, AT_REST).line, width: ownWidth(connector), along: null, space: 0, px: 0, first: 0, slots: 0 })

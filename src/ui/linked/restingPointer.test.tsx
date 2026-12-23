@@ -81,3 +81,66 @@ describe('a press on a button that came up by itself', () => {
     expect(keyTaken()).toBe(true)
   })
 })
+
+describe('a tap of a finger on a button that came up by itself', () => {
+  /** How far a finger goes to be somewhere else, as the module says it. */
+  let byFingerPx: number
+
+  beforeEach(async () => {
+    byFingerPx = (await import('./restingPointer')).ELSEWHERE_BY_FINGER_PX
+  })
+
+  const beside = (px: number): Place => ({ clientX: ON_IT.clientX + px, clientY: ON_IT.clientY })
+  /** A pointer of a kind is heard at a place, as a browser tells of one that goes down there. */
+  const downAt = (at: Place, pointerType: string): void => act(() => void window.dispatchEvent(Object.assign(new MouseEvent('pointerdown', at), { pointerType })))
+  /** Whether a tap of a finger at a place is taken: the finger goes down there, then the browser tells of the press, which names no kind. */
+  const tapTaken = (at: Place): boolean => {
+    downAt(at, 'touch')
+    return taken(at)
+  }
+
+  it('is somewhere else from four times the measure of a mouse', () => {
+    expect([elsewherePx, byFingerPx]).toEqual([6, 24])
+  })
+
+  it('waits where the finger tapped when the button came and close beside it; from the measure of a finger on it is taken', () => {
+    downAt(ON_IT, 'touch')
+    buttonComes()
+    expect([0, 6, 10, byFingerPx - 1].map((px) => tapTaken(beside(px)))).toEqual([false, false, false, false])
+    expect(tapTaken(beside(byFingerPx))).toBe(true)
+  })
+
+  it('is taken back at the first place once the finger tapped anywhere else since the button came', () => {
+    downAt(ON_IT, 'touch')
+    buttonComes()
+    expect(tapTaken(ON_IT)).toBe(false)
+    downAt(FAR, 'touch')
+    expect(tapTaken(ON_IT)).toBe(true)
+  })
+
+  it('is taken at once on a page that heard no pointer before the button came', () => {
+    buttonComes()
+    expect(tapTaken(ON_IT)).toBe(true)
+  })
+
+  it('leaves a key on the button taken at once under a finger that rests', () => {
+    downAt(ON_IT, 'touch')
+    buttonComes()
+    expect(keyTaken()).toBe(true)
+  })
+
+  it.each(['mouse', 'pen'])('leaves a %s its own measure: its press that far beside where it rested is taken', (kind) => {
+    downAt(ON_IT, kind)
+    buttonComes()
+    expect(taken(ON_IT)).toBe(false)
+    downAt(beside(elsewherePx), kind)
+    expect(taken(beside(elsewherePx))).toBe(true)
+  })
+
+  it('goes by the pointer that tells the place: a finger that taps close beside where a mouse rested waits too', () => {
+    downAt(ON_IT, 'mouse')
+    buttonComes()
+    expect([elsewherePx, 10, byFingerPx - 1].map((px) => tapTaken(beside(px)))).toEqual([false, false, false])
+    expect(tapTaken(beside(byFingerPx))).toBe(true)
+  })
+})

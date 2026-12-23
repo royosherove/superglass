@@ -35,8 +35,12 @@ interface Leaving {
   leaveByButton: (e: ReactMouseEvent) => void
 }
 
-/** The first moment of a question that `leave` closes, and its ways out. `leave` is one function for as long as the question stands. */
-export function useLeaving(leave: () => void): Leaving {
+/**
+ * The first moment of a question that `leave` closes, and its ways out. `leave` is one function for as long as
+ * the question stands. While `settled` is false the question has just changed what it shows: a press beside it
+ * or on its close button may be the second of two that were aimed at what stood there before, and leaves nothing.
+ */
+export function useLeaving(leave: () => void, settled = true): Leaving {
   const takesPresses = useTakesPresses('the question')
 
   useEffect(() => {
@@ -73,7 +77,7 @@ export function useLeaving(leave: () => void): Leaving {
   return {
     takesPresses,
     leaveByPress: () => {
-      if (takesPresses) leave()
+      if (takesPresses && settled) leave()
     },
     leaveByButton: (e) => {
       if (e.detail === 0 || takesPresses) leave()

@@ -9,7 +9,7 @@ import { FACTORY_VIEW_IDS } from '../src/api'
 import type { UiAction, UiFactoryLens } from '../src/api'
 import { show, showBare, showId } from '../src/api/fields'
 import { noPhasesSaid } from '../src/api/phasesSaid'
-import { BREAKPOINT_VERBS, droppedSaid, EVERY_PHASE, FLOW_VERBS, isAddedViewId, leftUnopened, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, phaseFromOutside, POSE_LIKE, presentsAlone, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, slideAsked, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../src/api/view'
+import { BREAKPOINT_VERBS, droppedSaid, EVERY_PHASE, FLOW_VERBS, isAddedViewId, leftUnopened, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, PHASE_STEPS, phaseFromOutside, phaseStepOf, POSE_LIKE, presentsAlone, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, slideAsked, SLIDE_WORDS, stepOrNamedSaid, toldBack, ZOOM_PERCENT } from '../src/api/view'
 import type { ShapeIsField, ShowOnlyField, UiSlide } from '../src/api/view'
 import type { ArchDocument, Projection } from '../src/model/types'
 import type { Connection } from './backend'
@@ -49,9 +49,14 @@ interface ViewAsked {
   phase?: string
 }
 
+/** The two words that step the phase in hand, as a description of the tool names them. */
+const STEPS_SAID = PHASE_STEPS.map((step) => `"${step}"`).join(' and ')
+
 /** What set_view says the view is now: a part for each thing that was asked of it, none for what was left out. */
 export function viewWords(asked: ViewAsked): string[] {
   const { mode, viewpoint, frame, layers, keepZoom, saved, pose, zoom, pan, orbit, projection, phase } = asked
+  // The two words of a step: the drawing is not read here, and a phase that bears the word comes first.
+  const step = phaseStepOf(phase)
   return [
     // A viewpoint is looked from in 3D: asked together with "2d" the page ends in 3D, and the first line says no other.
     mode ? `the ${mode === '2d' && !viewpoint ? '2D' : '3D'} view${mode === '2d' && viewpoint ? ' (a viewpoint is of the 3D view, so not 2D)' : ''}` : '',
@@ -65,7 +70,7 @@ export function viewWords(asked: ViewAsked): string[] {
     pan ? `one step to the ${pan === 'up' ? 'top' : pan === 'down' ? 'bottom' : pan}` : '',
     orbit ? `one step round ${orbit === 'up' ? 'toward above' : orbit === 'down' ? 'toward the side' : `to the ${orbit}`}` : '',
     projection ? `${projection === 'orthographic' ? 'without' : 'with'} perspective` : '',
-    phase === undefined ? '' : phaseFromOutside(phase) === null ? 'every phase' : `the phase ${show(phase)} in hand`,
+    phase === undefined ? '' : phaseFromOutside(phase) === null ? 'every phase' : step ? stepOrNamedSaid(step, show(phase)) : `the phase ${show(phase)} in hand`,
   ].filter(Boolean)
 }
 
@@ -280,7 +285,7 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
     {
       title: 'Change how the diagram is looked at',
       description:
-        'Change the user\'s view of the diagram: the flat 2D view or the 3D view, a viewpoint in 3D (iso, top, front, side), and what fills the view (everything, the selection, or the shapes you name). For "show it in 3D", "look from the top", "zoom to the payment services", "fit everything", "zoom in", "go to the Data layer", "move a bit to the left", "turn it a little to the left", "show it without perspective". A zone is a shape: name it in "frame" to go to it and what stands in it. Give any of them: the view and the viewpoint come first, then what is framed, then "zoom", "pan", "orbit" and "projection". The answer ends with what the person now sees; while they drag, type or turn the view themselves, the command waits for their hand, and while they present their view is left alone and the answer says so (show_scenario drives a talk). This moves their camera, not the diagram; to keep a camera position in the diagram use the operation saveView. In the Basic interface it also drives the data flow: "flow" plays, pauses or stops it, and "flowOnly" shows only the data that the shapes you name send, like a click on their rows in the colour legend above the play bar. "phase" puts a phase of the drawing in hand on the canvas, and "pose" lays the whole camera in one step. There it records too: "record" starts or stops a take of what happens on the canvas, plays it or discards it. For "open the checkout diagram", "drawing" alone brings another diagram of the workspace to the front.',
+        `Change the user's view of the diagram: the flat 2D view or the 3D view, a viewpoint in 3D (iso, top, front, side), and what fills the view (everything, the selection, or the shapes you name). For "show it in 3D", "look from the top", "zoom to the payment services", "fit everything", "zoom in", "go to the Data layer", "move a bit to the left", "turn it a little to the left", "show it without perspective". A zone is a shape: name it in "frame" to go to it and what stands in it. Give any of them: the view and the viewpoint come first, then what is framed, then "zoom", "pan", "orbit" and "projection". The answer ends with what the person now sees; while they drag, type or turn the view themselves, the command waits for their hand, and while they present their view is left alone and the answer says so (show_scenario drives a talk). This moves their camera, not the diagram; to keep a camera position in the diagram use the operation saveView. In the Basic interface it also drives the data flow: "flow" plays, pauses or stops it, and "flowOnly" shows only the data that the shapes you name send, like a click on their rows in the colour legend above the play bar. "phase" puts a phase of the drawing in hand on the canvas, and "pose" lays the whole camera in one step. "phase": ${STEPS_SAID} step one phase on or back, and the answer names the phase now in hand. There it records too: "record" starts or stops a take of what happens on the canvas, plays it or discards it. For "open the checkout diagram", "drawing" alone brings another diagram of the workspace to the front.`,
       inputSchema: z.strictObject({
         id: diagramId,
         mode: z.enum(['2d', '3d']).optional().describe('"2d": flat, from above, like a classic diagram. "3d": the layers stacked in space.'),
@@ -307,7 +312,7 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
           .min(1)
           .max(200)
           .optional()
-          .describe(`Put a phase of the drawing in hand on the canvas, by its name ("Pilot") or id, as the person's press on the phase bar: the canvas shows the drawing as of that phase. "${EVERY_PHASE}" puts every phase back. The tab stays where it is and nothing presents.`),
+          .describe(`Put a phase of the drawing in hand on the canvas, by its name ("Pilot") or id, as the person's press on the phase bar: the canvas shows the drawing as of that phase. "${EVERY_PHASE}" puts every phase back. The tab stays where it is and nothing presents. ${STEPS_SAID} step one phase on or back from the phase in hand, as the arrows of the phase bar, and stay at an end: the answer names the phase now in hand. A phase with such a name or id comes first.`),
         flow: z.enum(FLOW_VERBS).optional().describe('The data flow of the Basic interface: "play", "pause" or "stop" it, like the buttons of its play bar. get_view says whether it is playing, paused or stopped.'),
         flowOnly: z
           .array(z.string().min(1).max(LONGEST_FLOW_NAME))
