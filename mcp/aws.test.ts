@@ -370,6 +370,7 @@ describe('drawing with AWS\'s concepts through the tools', () => {
     const short = await call('apply_ops', { id: 'agent-on-aws', ops: [{ op: 'addShape', concept: 'S3' }] })
     expect(short.isError).toBe(true)
     expect(short.text).toContain('"concept" "S3" is not in the catalogue. Did you mean "aws-simple-storage-service"?')
+    expect((await call('apply_ops', { id: 'agent-on-aws', ops: [{ op: 'addShape', concept: 'IAM policy' }] })).text).toContain('Did you mean "aws-res-identity-access-management-permissions" or "aws-identity-and-access-management"?')
     const turned = await call('apply_ops', { id: 'agent-on-aws', ops: [{ op: 'addShape', concept: 'aws-lambda', rotation: 30 }] })
     expect(turned.isError).toBe(true)
     expect(turned.text).toContain("AWS's icons are not turned.")

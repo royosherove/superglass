@@ -201,8 +201,9 @@ is answered:
 
 A shape is made of one as of any concept, by its id: `add_shapes { "id": "checkout", "shapes": [{ "concept":
 "aws-lambda", "label": "Resize" }] }`. What people call a service is not its id: `"concept": "S3"` is refused with
-`Did you mean "aws-simple-storage-service"?`, and so is an id that was guessed (`"aws-s3"`). AWS's icon is not
-turned and its `fill` paints nothing ([shape themes](api.md#get-apicatalogue)): an operation that asks for a
+`Did you mean "aws-simple-storage-service"?`, and so is an id that was guessed (`"aws-s3"`). A part written as
+people call it, such as `"IAM policy"`, is refused with the id of its icon first, then the service. AWS's icon is
+not turned and its `fill` paints nothing ([shape themes](api.md#get-apicatalogue)): an operation that asks for a
 `rotation` other than 0 on one is refused with `AWS's icons are not turned.`, and one that gives it a `fill` is
 taken with a warning that says so.
 

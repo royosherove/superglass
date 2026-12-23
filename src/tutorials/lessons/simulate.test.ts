@@ -7,9 +7,11 @@ import type { RunState } from '../../factory/runStore'
 import { factoryOf } from '../../model/factory'
 import { ticketToPullRequest } from '../../samples/factory/ticketToPullRequest'
 import { simulateCommands } from '../../ui/factory/simulate/commands'
+import { FACTORY_MENUS } from '../../ui/chrome/menuSpec'
 import { FACTORY_VIEW_INFO } from '../../ui/factory/views'
-import type { Facts } from '../types'
-import { asItBegins, checksOf, firstPrinted, itIsDoneByItsMoves, readAsDocument, shapesAsked, taskOf, withRun, withUi } from './shared/tableTesting'
+import type { Facts, Tutorial } from '../types'
+import { wordsAsText } from '../words'
+import { asItBegins, checksOf, firstPrinted, itIsDoneByItsMoves, printedWithSingleKeysOff, readAsDocument, shapesAsked, taskOf, withRun, withUi } from './shared/tableTesting'
 import type { Moves } from './shared/tableTesting'
 import { tutorial } from './simulate'
 
@@ -88,7 +90,7 @@ describe('the table of the tutorial about Simulate', () => {
     expect(taskOf(tutorial, 'whatIf').then).toMatch(/^A what-if changes one thing/)
   })
 
-  it('carries each task out by the command its sentence names: the one with no key by its row in the Factory menu', () => {
+  it('carries each task out by the command its sentence names: the one with no key by the list of commands or its row in the Factory menu', () => {
     expect(tutorial.tasks.map((task) => task.keys)).toEqual([
       [{ run: 'factory.view.simulate' }],
       [{ run: 'simulate.whatIf.next' }],
@@ -97,11 +99,30 @@ describe('the table of the tutorial about Simulate', () => {
       [{ run: 'edit.undo' }],
     ])
     expect(getCommand('simulate.whatIf.adopt')?.keys ?? []).toEqual([])
-    expect(taskOf(tutorial, 'make').say).toBe('In the Factory menu, choose {view:simulate}, then: “{title:simulate.whatIf.adopt}”.')
+    expect(taskOf(tutorial, 'make').say).toBe('Choose “{title:simulate.whatIf.adopt}” in the list of commands ({help.palette}), or under {view:simulate} in the Factory menu.')
     for (const id of ['open', 'whatIf', 'other', 'undo']) for (const act of taskOf(tutorial, id).keys) if ('run' in act) expect(taskOf(tutorial, id).say, id).toContain(`{${act.run}}`)
     // The command the end names has no key either: the end says where it is found.
     expect(getCommand('simulate.whatIf.none')?.keys ?? []).toEqual([])
     expect(tutorial.end).toBe('In the list of commands, “{title:simulate.whatIf.none}” shows the factory as it is drawn again.')
+  })
+
+  it('says both ways to the command with no key, the list of commands with its key first, in 120 characters at the most, with single-key shortcuts on and off', () => {
+    const title = getCommand('simulate.whatIf.adopt')?.title ?? ''
+    const menu = FACTORY_MENUS.find((bar) => bar.id === 'factory')?.label ?? ''
+    // A lesson that says the key of the list alone: how a card prints that key with the shortcuts off.
+    const theKeyAlone: Tutorial = { ...tutorial, tasks: [], end: '{help.palette}' }
+    const on = { said: wordsAsText(taskOf(tutorial, 'make').say), key: wordsAsText('{help.palette}') }
+    const off = { said: printedWithSingleKeysOff(tutorial).find(({ where }) => where === 'make.say')?.said ?? '', key: printedWithSingleKeysOff(theKeyAlone)[0].said }
+
+    expect([title, menu, on.key, off.key]).not.toContain('')
+    expect(off.key).not.toBe(on.key)
+    for (const { said, key } of [on, off]) {
+      expect(said).toContain(`the list of commands (${key})`)
+      expect(said.split(title)).toHaveLength(2)
+      expect(said).toContain(`under ${FACTORY_VIEW_INFO.simulate.name} in the ${menu} menu`)
+      expect(said.indexOf('the list of commands')).toBeLessThan(said.indexOf(`${menu} menu`))
+      expect(said.length, said).toBeLessThanOrEqual(120)
+    }
   })
 
   it('names no shape: no task selects or points at one', () => {

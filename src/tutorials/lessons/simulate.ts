@@ -13,9 +13,9 @@ import { rowOf } from './shared/row'
  *
  * Each task was carried out by real keys in the app before it was written down. What the app does that the
  * tasks stand on: the first what-if of the example sends twice the tickets; the command of the fourth task has
- * no key (its row is in the Factory menu), writes the what-if into the drawing and takes it off the stage; and
- * Undo then brings both back: the drawing as it was, with the what-if on the stage again. So the end names the
- * command that shows the factory as drawn.
+ * no key (the list of commands finds it, and it has a row in the Factory menu), writes the what-if into the
+ * drawing and takes it off the stage; and Undo then brings both back: the drawing as it was, with the what-if
+ * on the stage again. So the end names the command that shows the factory as drawn.
  */
 
 /** A what-if is on the stage, and it is another than as the task began: how "Next what-if" leaves the stage each time. */
@@ -54,10 +54,10 @@ export const tutorial: Tutorial = {
     },
     {
       id: 'make',
-      say: 'In the Factory menu, choose {view:simulate}, then: “{title:simulate.whatIf.adopt}”.',
+      say: 'Choose “{title:simulate.whatIf.adopt}” in the list of commands ({help.palette}), or under {view:simulate} in the Factory menu.',
       then: 'The drawing now is what the what-if tried.',
       point: { menu: 'factory', row: 'simulate.whatIf.adopt' },
-      // No key of its own: its row in the Factory menu, as the sentence says.
+      // No key of its own: the list of commands, as the clip shows, or its row in the Factory menu, where the ring stands.
       keys: [{ run: 'simulate.whatIf.adopt' }],
       // The drawing was changed, and the what-if is off the stage: it is the factory's own now.
       done: (now, began) => now.undo > began.undo && now.run.whatIf === null,

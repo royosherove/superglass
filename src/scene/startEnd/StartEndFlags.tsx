@@ -15,6 +15,7 @@ import { frameAt, motionInUse, phaseOf, untilNextStep, waves } from '../../start
 import type { FlagChoice } from '../../startEnd/flag/choice'
 import type { PointsOfShape } from '../../startEnd/points'
 import { useDoc } from '../../store/docStore'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { flagChoice, useFlagChoice } from '../../ui/settings/startEndChoices'
 import { pointsOnPage } from '../../ui/startEnd/onPage'
@@ -299,7 +300,7 @@ function viewNow(memory: Memory, { root, camera, size }: StageSeen, doc: ArchDoc
  */
 function standFlags(made: Drawing, memory: Memory, stage: StageSeen, points: ReadonlyMap<ID, PointsOfShape>, chosen: FlagChoice, view: { moving: boolean; turned: boolean }, now: number): boolean {
   const { root, camera, size, scene } = stage
-  const { doc } = useDoc.getState()
+  const doc = withShapesOnStage(useDoc.getState().doc)
   const motion = motionInUse(chosen.motion, prefersReducedMotion(), useUI.getState().exporting)
   const plays = somethingPlays()
   const stirring = view.moving || plays
@@ -425,7 +426,7 @@ export function StartEndFlags() {
     if (points.size === 0) return standNone(made, root, memory, inTransition)
     const now = performance.now()
     const stage: StageSeen = { scene, root, camera, size }
-    const view = viewNow(memory, stage, useDoc.getState().doc, now)
+    const view = viewNow(memory, stage, withShapesOnStage(useDoc.getState().doc), now)
     askNext(memory, standFlags(made, memory, stage, points, chosen, view, now), view.moving, now)
   }, -1)
 

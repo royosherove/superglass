@@ -394,7 +394,7 @@ export async function writeDiagramFile(file: string, document: ArchDocument): Pr
 const REPLACING = constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW
 
 /** Said of an export whose file is a link, at every door that writes one to a name that was given. */
-const throughALink = (target: string): CliError =>
+export const throughALink = (target: string): CliError =>
   new CliError(`${pathSaid(target)} is a link to another place, and an export is not written through a link, so nothing was written: give the path of the real file.`, EXIT.refused)
 
 /**

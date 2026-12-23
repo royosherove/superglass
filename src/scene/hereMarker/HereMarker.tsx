@@ -12,6 +12,7 @@ import { connectorTextSize } from '../../model/textSize'
 import type { ArchDocument, ID, Vec3 } from '../../model/types'
 import { nodeWorking } from '../../sim/pulse'
 import { useDoc } from '../../store/docStore'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { onBarPlacedAnew } from '../../ui/chrome/barPlaced'
 import { markerInUse, onMarkerChange } from '../../ui/settings/markerChoices'
@@ -209,7 +210,7 @@ export function HereMarker() {
     const made = plate.current
     if (!root || !made) return
     const ui = useUI.getState()
-    const { doc } = useDoc.getState()
+    const doc = withShapesOnStage(useDoc.getState().doc)
     const marker = markerInUse()
     const bearer = marker.shown === 'never' || ui.exporting || ui.diagramTransition !== null ? null : bearerNow()
     if (!bearer) arrived.current = null

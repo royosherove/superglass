@@ -291,7 +291,9 @@ names the icon that AWS drew for that very part first, and then the service:
 `Did you mean "aws-res-simple-storage-service-bucket" or "aws-simple-storage-service"?`. It names an icon so only
 where the words name AWS, by a service's short word or its name or by `aws` or `Amazon` in front
 (`"AWS NAT gateway"`), and the other words are the words of the part, each a whole word, in the singular or the
-plural (`"DynamoDB tables"`, `"VPC endpoint"`); `a`, `an`, `the`, `of`, `in`, `to` and `icon` are passed over. Every
+plural (`"DynamoDB tables"`, `"VPC endpoint"`); `a`, `an`, `the`, `of`, `in`, `to` and `icon` are passed over. Where
+AWS drew no part by the words, the icon of the part that people call so is named in its place: `"IAM policy"` is
+answered with IAM's Permissions icon, `"AWS STS token"` with its Temporary Security Credential. Every
 other text is answered as any text is, with no icon put first: a part that AWS did not draw for that service
 (`"KMS key"`, `"S3 bucket policy"`: the service alone), a part without its service and without the vendor's word
 (`"NAT gateway"`, `"load balancer"`), a word of the catalogue behind a small word (`"the agent"`: `agent`), words

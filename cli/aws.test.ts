@@ -277,6 +277,7 @@ describe('drawing with AWS\'s concepts from the command line', () => {
     const short = await arch3d(['add-shape', file, '--concept', 'S3'])
     expect(short.code).toBe(EXIT.refused)
     expect(short.err).toContain('"concept" "S3" is not in the catalogue. Did you mean "aws-simple-storage-service"?')
+    expect((await arch3d(['add-shape', file, '--concept', 'IAM policy'])).err).toContain('Did you mean "aws-res-identity-access-management-permissions" or "aws-identity-and-access-management"?')
     const turned = await arch3d(['apply', file, '-'], { stdin: '[{ "op": "addShape", "concept": "aws-lambda", "rotation": 30 }]' })
     expect(turned.code).toBe(EXIT.refused)
     expect(turned.err).toContain("AWS's icons are not turned.")

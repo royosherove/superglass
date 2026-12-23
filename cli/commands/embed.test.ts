@@ -546,7 +546,7 @@ describe('while the viewer is not published', () => {
     const SAID = 'The viewer is not published yet, and a note on standard error says so. Until it is, a page with the block shows one line of text in place of the diagram.'
     expect(notYet.split(` ${SAID}`).join('')).toBe(published)
     expect(published).not.toContain('not published yet,')
-    expect(published).toMatch(/modelsOutside, out, notPublished, id, .*; notPublished is the sentence of a viewer that is not published yet; note, picturesOutside, modelsOutside, out and notPublished only where there is one/)
+    expect(published).toMatch(/modelsOutside, out, beside, notPublished, id, .*; notPublished is the sentence of a viewer that is not published yet; note, picturesOutside, modelsOutside, out and notPublished only where there is one/)
   })
 
   it('the command of the list reads the fact where it is typed', async () => {

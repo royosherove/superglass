@@ -18,8 +18,8 @@ const times = (whole: string, part: string): number => whole.split(part).length 
 describe('the name of the notices file', () => {
   it('ends as plain text and is typed in one source file', () => {
     expect(NOTICES_FILE).toMatch(/^[a-z.]+\.txt$/)
-    const sources = [...plainFilesOf('src/embed/build'), 'scripts/build-viewer.mjs']
-    expect(sources.filter((file) => readFileSync(fromTheTop(file), 'utf8').includes(NOTICES_FILE))).toEqual(['src/embed/build/viewerNotices.ts'])
+    const sources = [...plainFilesOf('src/embed/build'), ...plainFilesOf('src/embed/block'), ...plainFilesOf('cli/commands'), 'scripts/build-viewer.mjs']
+    expect(sources.filter((file) => readFileSync(fromTheTop(file), 'utf8').includes(NOTICES_FILE))).toEqual(['src/embed/block/besideNames.ts'])
   })
 })
 

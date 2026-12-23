@@ -17,8 +17,10 @@ import type { Box } from '../../hereMarker/place'
 import { selectWhereTheyStand } from '../../commands/context'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
 import { nodeStandingTopY } from '../../model/geometry'
-import type { ArchDocument } from '../../model/types'
+import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
+import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { wearOnStage } from '../../store/shapeOnStage'
 import { memoryStorage } from '../../store/testkit'
 import { useUI } from '../../store/uiStore'
 import { barPlacedAnew } from '../../ui/chrome/barPlaced'
@@ -29,6 +31,7 @@ import { stageFrame } from '../factory/frame'
 import type { PlateUniforms } from '../factory/plate'
 import { setTextBoxes, textBoxesOf } from '../factory/stageText'
 import { ORDER } from '../handles/metrics'
+import { hold, moved } from '../stage/testing/laterPlace'
 import { STANDS_BACK } from './bearing'
 import { HERE_ORDER, HereMarker } from './HereMarker'
 import { pointOut } from './pointOut'
@@ -760,5 +763,140 @@ describe('the marker at the stage\'s top edge', () => {
     expect(side).toBe('up')
     expect(tip.y).toBeCloseTo(STAGE.height / 2 - 250 + 40 + TIP_GAP, 0)
     expect(box.y).toBeCloseTo(tip.y, 6)
+  })
+})
+
+describe('the marker while a phase is shown from which on a shape is drawn otherwise', () => {
+  const { today: FIRST, pilot: LATER } = FIXTURE_PHASES
+  /** A shape of the first phase, an empty place north of its row, and a footprint that is not its own. */
+  const BEARER = 'n_review'
+  const NORTH = { x: 96, z: -132 }
+  const WIDER = { width: 212, depth: 136 }
+  /** A shape of every phase that stands two steps west of the bearer in the file. */
+  const NEIGHBOUR = 'n_build'
+  /** A shape that is not there before the later phase. */
+  const COMES_LATER = 'n_reviewer_agent'
+
+  afterEach(() => {
+    act(() => {
+      wearOnStage(new Map())
+      hold(null)
+    })
+  })
+
+  /** The drawing of three phases with the bearer at that footprint: said of a phase on, or in the file itself. */
+  function sized(from: ID | null): ArchDocument {
+    const drawing = phasesFixture()
+    if (from === null) Object.assign(drawing.nodes[BEARER].size, WIDER)
+    else drawing.nodes[BEARER].later = [{ from, size: { ...WIDER } }]
+    return drawing
+  }
+
+  /** Opens that drawing with that phase shown and that shape selected, and draws it until the marker stands. */
+  function open(drawing: ArchDocument, phase: ID | null, shape: ID = BEARER): void {
+    select([])
+    act(() => {
+      useDoc.getState().setDocument(drawing)
+      hold(phase)
+    })
+    select([shape])
+    stand()
+  }
+
+  /** What the marker says of its place then; null where none is drawn. */
+  function said(drawing: ArchDocument, phase: ID | null, shape: ID = BEARER): Pick<Stands, 'box' | 'tip' | 'side'> | null {
+    open(drawing, phase, shape)
+    const now = marker()
+    return now && { box: now.box, tip: now.tip, side: now.side }
+  }
+
+  const through = (): unknown => state().scene.getObjectByName('here-marker')?.userData.through
+
+  it.each([
+    ['stands in another place', (from: ID | null) => moved(BEARER, NORTH, from)],
+    ['has another size', sized],
+  ])('says the box, the tip and the side of a drawing whose file has the shape so, where the shape %s from the phase shown on', (_, differing) => {
+    mount()
+    const drawn = said(differing(LATER), LATER)
+    expect(drawn).not.toBeNull()
+    expect(drawn).toEqual(said(differing(null), LATER))
+    expect(drawn).not.toEqual(said(phasesFixture(), LATER))
+  })
+
+  it.each([
+    ['no phase', null],
+    ['the first phase', FIRST],
+  ])('with %s shown it says, to the number, what it says on the drawing without the entry', (_, phase) => {
+    mount()
+    const plain = said(phasesFixture(), phase)
+    expect(plain).not.toBeNull()
+    expect(said(moved(BEARER, NORTH, LATER), phase)).toEqual(plain)
+    expect(said(sized(LATER), phase)).toEqual(plain)
+  })
+
+  it('stands where it stood while a story gives its shape another name, state and fill colour', () => {
+    mount()
+    const plain = said(phasesFixture(), null)
+    act(() => wearOnStage(new Map([[BEARER, { label: 'Second reading', state: 'waiting', style: { fill: '#2f6f8f' } }]])))
+    frame()
+    expect(marker()).toMatchObject(plain!)
+    expect(said(phasesFixture(), null)).toEqual(plain)
+  })
+
+  it('is seen through where the phase shown draws a neighbour under it, and whole over the place where only the file has that neighbour', () => {
+    mount()
+    const { box } = said(phasesFixture(), LATER)!
+    expect(through()).toBe(false)
+    const under = { x: box.x + box.width / 2 - STAGE.width / 2, z: box.y + box.height / 2 - STAGE.height / 2 }
+    open(moved(NEIGHBOUR, under, LATER), LATER)
+    expect(through()).toBe(true)
+    // The other way about: the file has the neighbour under the marker, and from the later phase on it stands back in its row.
+    const back = phasesFixture().nodes[NEIGHBOUR].position
+    const fileHasItUnder = moved(NEIGHBOUR, under, null)
+    fileHasItUnder.nodes[NEIGHBOUR].later = [{ from: LATER, position: { x: back.x, z: back.z } }]
+    open(fileHasItUnder, LATER)
+    expect(through()).toBe(false)
+    open(fileHasItUnder, FIRST)
+    expect(through()).toBe(true)
+  })
+
+  it('is none on a shape that is not there in the phase shown, and stands on it from its phase on', () => {
+    mount()
+    expect(said(phasesFixture(), FIRST, COMES_LATER)).toBeNull()
+    expect(textBoxesOf('here')).toEqual([])
+    expect(said(phasesFixture(), LATER, COMES_LATER)).not.toBeNull()
+  })
+
+  it('goes with its shape at a press on a phase and does not hop anew', () => {
+    mount()
+    open(moved(BEARER, NORTH, LATER), FIRST)
+    const before = stands().tip
+    act(() => hold(LATER))
+    frame()
+    const { tip, uniforms } = stands()
+    const home = phasesFixture().nodes[BEARER]
+    expect(tip.x - before.x).toBeCloseTo(NORTH.x - home.position.x, 0)
+    expect(tip.y - before.y).toBeCloseTo(NORTH.z - home.position.z, 0)
+    // No hop lifts the picture off its place. The book asked for one drawing, for the box that moved; a hop would ask on, drawing after drawing.
+    expect(uniforms.shiftPixels.value.y).toBeCloseTo(home.size.depth / 2 + TIP_GAP, 0)
+    vi.mocked(invalidate).mockClear()
+    frame()
+    frame()
+    expect(invalidate).not.toHaveBeenCalled()
+  })
+
+  it('asks for no more drawings and paints no more while a later phase stays than while no phase is shown', () => {
+    mount()
+    /** How many drawings the marker asked for, and how often it painted, in three drawings in which nothing changed. */
+    const stirredAt = (phase: ID | null): { asked: number; painted: number } => {
+      open(moved(BEARER, NORTH, LATER), phase)
+      frame()
+      vi.mocked(invalidate).mockClear()
+      const painted = paintings
+      for (let drawing = 0; drawing < 3; drawing++) frame()
+      return { asked: vi.mocked(invalidate).mock.calls.length, painted: paintings - painted }
+    }
+    expect(stirredAt(LATER)).toEqual(stirredAt(null))
+    expect(stirredAt(LATER)).toEqual({ asked: 0, painted: 0 })
   })
 })

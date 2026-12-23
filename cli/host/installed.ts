@@ -193,6 +193,11 @@ const INSTALL_AGAIN = `Install ${NAME.display} again`
 /** What makes a part be there again that such a copy lost. */
 export const A_FILE_IS_MISSING = `${INSTALL_AGAIN}: a file of this copy is missing.`
 
+/** What makes a part that should be built be there in a copy of a kind: the repository builds it, a release and a copy that npm installed only ever lost it. */
+export function makeWhole(kind: Installed = installedAs()): string {
+  return kind === 'release' ? 'Unpack the release again: a file of it is missing.' : kind === 'source' ? 'Build it with: npm run build' : A_FILE_IS_MISSING
+}
+
 /**
  * What `serve` and `status` say of a web app that is not there, and what `status` says of one that is older
  * than its server. The repository builds the app, and a release says the same words; every other copy came

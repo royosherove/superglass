@@ -8,7 +8,7 @@ import { aProductGivesWay } from '../model/productShapes'
 import { nameKey } from '../model/shapeFilter'
 import { NAME } from '../name.mjs'
 import { packOfCopiedShape } from '../packs/id'
-import { awsResourceDrawn } from './awsResourceIcons'
+import { ALSO_CALLED, awsResourceDrawn } from './awsResourceIcons'
 import { closest, distance, show } from './fields'
 import type { Fail } from './fields'
 import { isTooLongToSearch } from './searchWords'
@@ -211,14 +211,16 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
   // Where no icon is named so and no concept is called so, one icon more stands first only where the words name
   // AWS and AWS drew the very part that the other words say ("S3 Bucket", "aws_iam_role", "AWS NAT gateway"): AWS
   // is named by a service that a run of the words calls, as `byWords` reads a run, and then the icon is one of that
-  // service; or by the vendor's word. A text that names no AWS is answered without the icons' search ("the agent").
+  // service; or by the vendor's word. Where AWS drew no part by the words, the icon of the part that people call so
+  // is named in its place ("IAM policy" names IAM's Permissions). A text that names no AWS is answered without the
+  // icons' search ("the agent").
   const called = iconsSaidBy(plain)
   const drawn = (): ConceptSpec[] => {
     // A text longer than a search reads names no icon: it is not looked through for a service either.
     if (isTooLongToSearch(written)) return []
     const services = all.filter((spec) => spec.aws !== undefined).map(runOf).filter((run) => run.length > 0)
     const readings = vendor ? [...services, []] : services
-    const icon = readings.length > 0 ? awsResourceDrawn(written, readings) : undefined
+    const icon = readings.length > 0 ? awsResourceDrawn(written, readings, ALSO_CALLED) : undefined
     return icon ? [icon] : []
   }
   const icons = (called.length > 0 || exact.length > 0 ? called : drawn()).filter(mayBeNamed)

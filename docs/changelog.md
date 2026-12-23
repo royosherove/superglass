@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- AWS: an agent or a script that asks for a shape called "IAM policy" or "AWS STS token" is told
+  the id of AWS's own icon for it first, then the service where the words name one. The words are
+  still refused, since no shape has that name: the next call can use the id, and draws the
+  Permissions or the Temporary Security Credential icon of IAM.
+- Phases: the marker on what is selected and the start and end flags stand at a shape where the
+  phase shown draws it. Move or resize a shape with a later phase shown, then step through the
+  phases: both go with the shape, and in the first phase they stand where they stood.
+- In the tutorial "Simulate: a verdict and a what-if", the task that writes the what-if into the
+  drawing now says to choose the command in the list of commands, as its clip shows, and still
+  says where the command is in the Factory menu.
+- `superglass embed <diagram> -o report.html --offline` writes the page and, beside it, the viewer
+  (`viewer.min.js`) and its licences (`viewer.notices.txt`). The page then shows its diagram with no
+  internet, also when you open it by a double click: keep the three files together. A file that is
+  already there under either name is left if it is the same; if it is not, the command stops and writes
+  nothing. The option needs the built viewer of your copy of Superglass.
 - Get the embed block of a diagram in a few keys. Open the list of commands (Ctrl+K, or Cmd+K on a
   Mac), type "embed" and choose "Embed in HTML": the Export window opens on the block, with the
   keyboard on the button that copies it.

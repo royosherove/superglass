@@ -121,7 +121,7 @@ describe('the table of other names', () => {
   })
 })
 
-describe('what a refusal names is asked of an icon\'s own words alone', () => {
+describe('what a refusal names is asked of an icon\'s own words alone where no other names are handed', () => {
   it.each([
     ['iam policy', ['iam']],
     ['iam token', ['iam']],

@@ -2,11 +2,11 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultShapeTheme, loadOfficialArt, officialArtReady, shapeThemes } from '../art/registry'
 import { renderSvg } from '../export/svg'
 import { AWS_NAMED_BEFORE } from '../model/aws'
-import { AWS_CATEGORIES, AWS_CONCEPTS, CONCEPT_GROUPS, CONCEPTS, createDocument, createNode } from '../model/defaults'
+import { AWS_CATEGORIES, AWS_CONCEPTS, CONCEPT_GROUPS, CONCEPTS, conceptById, createDocument, createNode } from '../model/defaults'
 import type { ArchDocument, NodeItem } from '../model/types'
 import { awsForLibrary, awsListed, searchWithAws } from '../ui/rail/aws'
 import { libraryEntries } from '../ui/rail/library'
-import { awsResourceDrawn } from './awsResourceIcons'
+import { ALSO_CALLED, awsResourceDrawn } from './awsResourceIcons'
 import { catalogue, conceptAbout, findConcepts, isAwsConcept, listAwsConcepts, listConcepts } from './catalogue'
 import type { ConceptInfo } from './catalogue'
 import { closest, distance, OpError } from './fields'
@@ -551,7 +551,6 @@ describe('an operation takes an AWS concept', () => {
   })
 
   it('names the service alone where AWS drew no part that the other words say whole', () => {
-    expect(suggested('IAM policy')).toEqual(['aws-identity-and-access-management'])
     expect(suggested('S3 bucket policy')).toEqual(['aws-simple-storage-service'])
     // A part of another service, also where the service's word begins a word of it, and a part with a word that was not written.
     expect(suggested('Lambda role')).toEqual(['aws-lambda'])
@@ -560,6 +559,63 @@ describe('an operation takes an AWS concept', () => {
     // The beginning of a part's word is not the word, and a service's own name behind a small word is no part of it.
     expect(suggested('S3 buck')).toEqual(['aws-simple-storage-service'])
     expect(suggested('the auto scaling')).toEqual(['aws-auto-scaling'])
+  })
+
+  const IAM = 'aws-identity-and-access-management'
+  const PERMISSIONS = 'aws-res-identity-access-management-permissions'
+  const CREDENTIAL = 'aws-res-identity-access-management-temporary-security-credential'
+
+  it.each([
+    ['IAM policy', [PERMISSIONS, IAM]],
+    ['IAM policies', [PERMISSIONS, IAM]],
+    ['an IAM policy', [PERMISSIONS, IAM]],
+    ['iam/policy', [PERMISSIONS, IAM]],
+    ['aws_iam_policy', [PERMISSIONS, IAM]],
+    ['AWS IAM policy', [PERMISSIONS, IAM]],
+    ['Identity and Access Management policy', [PERMISSIONS, IAM]],
+    ['IAM token', [CREDENTIAL, IAM]],
+    ['IAM STS token', [CREDENTIAL, IAM]],
+    // No service of AWS is called STS: the vendor's word says whose the part is.
+    ['AWS STS token', [CREDENTIAL]],
+    ['aws-sts-token', [CREDENTIAL]],
+    ['Amazon STS tokens', [CREDENTIAL]],
+    ['AWS token', [CREDENTIAL]],
+  ])('answers a part that is written as people call it, "%s", with the icon that AWS drew for it, then the service that was named', (written, named) => {
+    expect(suggested(written)).toEqual(named)
+  })
+
+  it.each([
+    // A part of AWS's own stands before what people call another part, also behind the vendor's word.
+    ['AWS policy', ['aws-res-iot-policy', 'access-policy']],
+    ['IoT policy', ['aws-res-iot-policy']],
+    ['IAM permissions', [PERMISSIONS, IAM]],
+    ['IAM MFA token', ['aws-res-identity-access-management-mfa-token', IAM]],
+    // A word left over, and a service that the icon is not of.
+    ['IAM role policy', [IAM]],
+    ['IAM policy document', [IAM]],
+    ['S3 token', ['aws-simple-storage-service']],
+    // No AWS is named.
+    ['policy', ['access-policy']],
+    ['token', []],
+    ['STS token', []],
+  ])('answers "%s" without the icon of a part that people call so: an own part, a word left over or no AWS', (written, named) => {
+    expect(suggested(written)).toEqual(named)
+  })
+
+  it('draws an icon that people call otherwise by its id and by its name, and nothing by what people call it', () => {
+    for (const [id] of ALSO_CALLED) {
+      const made = applyOps(blank(), [
+        { op: 'addShape', id: 'a', concept: id },
+        { op: 'addShape', id: 'b', concept: conceptById(id)?.name },
+      ]).doc
+      expect(Object.values(made.nodes).map((node) => node.concept)).toEqual([id, id])
+    }
+    for (const written of ['IAM policy', 'AWS STS token']) {
+      const doc = blank()
+      const before = JSON.stringify(doc)
+      expect(refusal([{ op: 'addShape', concept: written }], doc)).toContain('is not in the catalogue. Did you mean')
+      expect(JSON.stringify(doc)).toBe(before)
+    }
   })
 
   it('names the icon of a part that was written without its service only behind the vendor\'s word', () => {

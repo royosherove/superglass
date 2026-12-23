@@ -34,7 +34,9 @@ superglass embed checkout -o look.html                   # one small page to loo
 superglass embed checkout --json                         # the block and its facts as data
 ```
 
-`--view` and `--height` take what `view` and `height` of the tool take.
+`--view` and `--height` take what `view` and `height` of the tool take. `--offline` goes with `-o`: it also
+writes the viewer and its licences beside the page, never over a file that is there. It alone needs the built
+viewer of this copy of Superglass.
 
 ## What to tell the person
 
@@ -42,7 +44,8 @@ Say these before the page goes out, each in a sentence:
 
 - The block holds the whole diagram, also what the page does not show at first (hidden layers, notes,
   decisions, kept runs): whoever can read the page can read all of it.
-- A page with the block needs the internet when it opens: it loads the viewer.
+- A page with the block needs the internet when it opens: it loads the viewer. A page that `-o` wrote with
+  `--offline` does not: the viewer stands beside it, so the page and the two files beside it go out together.
 - Pictures and 3D models whose bytes a workspace stores outside the diagram are not in the block.
 - A block holds 2.1 MB at the most. A heavier diagram is refused, and the refusal names a picture as the
   lighter way.

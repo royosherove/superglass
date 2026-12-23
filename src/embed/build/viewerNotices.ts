@@ -9,8 +9,8 @@ import { KEPT_TEXTS, type KeptText, keptTextOf, keptTextsHeld, pathOfKept } from
 import { type KeptLine, lineOf } from './packagesInside.ts'
 import { NOTICES_PAGE, offersAChoice, THE_OTHER_PACKAGES } from './pageOfNotices.ts'
 
-/** The name of the file, typed once. It ends as plain text, which no browser reads as a page. */
-export const NOTICES_FILE = 'viewer.notices.txt'
+/** The name of the file, as the folder of the block types it once. */
+export { NOTICES_FILE } from '../block/besideNames.ts'
 
 /**
  * Where a text of others is read: a file of the repository, whole or its first paragraph alone, the licence

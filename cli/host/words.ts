@@ -6,7 +6,7 @@ import { defaultServerUrl } from '../client'
 import { plural } from '../format'
 import { NO_HOME, startedIn } from '../io'
 import type { ClaudeAdd } from './claudeAdds'
-import { A_FILE_IS_MISSING, chromiumLine, commandLine, installedAs, PICTURES_IN_A_RELEASE } from './installed'
+import { chromiumLine, commandLine, installedAs, makeWhole, PICTURES_IN_A_RELEASE } from './installed'
 import type { Left } from '../mcpFile'
 import { pathSaid } from '../pathSaid'
 import { cliScript } from '../paths'
@@ -27,8 +27,8 @@ const START_LINE = `${RUN} start`
 const STOP_LINE = `${RUN} stop`
 /** The line that shows one diagram of the workspace in the browser: the app itself opens on its example or on what the browser last drew. */
 const OPEN_LINE = `${RUN} open <diagram>`
-/** What makes a part that should be built be there: the repository builds it, a release and a copy that npm installed only ever lost it. */
-const MAKE_WHOLE = KIND === 'release' ? 'Unpack the release again: a file of it is missing.' : KIND === 'source' ? 'Build it with: npm run build' : A_FILE_IS_MISSING
+/** What makes a part that should be built be there, in this copy. */
+const MAKE_WHOLE = makeWhole(KIND)
 const ADD_CHROMIUM_LINE = chromiumLine(KIND)
 const EXPORTS_WITHOUT = 'SVG, PowerPoint and JSON exports work without it.'
 

@@ -22,10 +22,13 @@ vi.mock('../../factory/breakStop', () => ({ runStandsAtStop: () => false }))
 import { useRun } from '../../factory'
 import { createDocument, createNode } from '../../model/defaults'
 import { nodeStandingTopY } from '../../model/geometry'
-import type { ArchDocument } from '../../model/types'
+import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
+import type { ArchDocument, ID } from '../../model/types'
+import { FIRST_SEAT } from '../../startEnd/flag/seats'
 import { FLUTTER_MS, STEP_MS } from '../../startEnd/flag/wave'
 import { useDoc } from '../../store/docStore'
 import { setBreakpoints, useRunDebug } from '../../store/runDebug'
+import { wearOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { chooseFlag, resetFlagChoice } from '../../ui/settings/startEndChoices'
 import { invalidate } from '../bridge'
@@ -36,6 +39,7 @@ import { createPlate } from '../factory/plate'
 import type { PlateUniforms } from '../factory/plate'
 import type { Box } from '../factory/plateLayout'
 import { setTextBoxes, textBoxes, textBoxesOf } from '../factory/stageText'
+import { hold, moved } from '../stage/testing/laterPlace'
 import { chipBox } from './standsThere'
 import { StartEndFlags } from './StartEndFlags'
 import { flagPictures } from './startEndPaint'
@@ -881,5 +885,136 @@ describe('the motion of a flag, on the stage', () => {
     frame()
     frame()
     expect(flagPictures()).toBe(painted + 1)
+  })
+})
+
+describe('the flags while a phase is shown from which on a shape is drawn otherwise', () => {
+  const { today: FIRST, pilot: LATER } = FIXTURE_PHASES
+  /** A shape of the first phase, an empty place north of its row, and a footprint that is not its own. */
+  const FLAGGED = 'n_review'
+  const NORTH = { x: 72, z: -156 }
+  const SMALLER = { width: 76, depth: 58 }
+  /** A shape of every phase that stands two steps west of the flagged one in the file. */
+  const NEIGHBOUR = 'n_build'
+  /** A shape that is not there before the later phase. */
+  const COMES_LATER = 'n_reviewer_agent'
+
+  afterEach(() => {
+    act(() => {
+      wearOnStage(new Map())
+      hold(null)
+    })
+  })
+
+  /** The drawing of three phases with the flagged shape at that footprint: said of a phase on, or in the file itself. */
+  function sized(from: ID | null): ArchDocument {
+    const drawing = phasesFixture()
+    if (from === null) Object.assign(drawing.nodes[FLAGGED].size, SMALLER)
+    else drawing.nodes[FLAGGED].later = [{ from, size: { ...SMALLER } }]
+    return drawing
+  }
+
+  /** The flag of that shape as it stands now: its pole, its seat, its size, its room, its box and what the book has under "starts". Null where the shape wears none. */
+  function standing(shape: ID = FLAGGED) {
+    const flag = flags().find((one) => one.shape === shape)
+    return flag ? { pole: flag.place.toArray(), seat: flag.seat, size: flag.size, room: (flag.mesh.userData.standing as { room: unknown }).room, box: flag.box, starts: textBoxesOf('starts') } : null
+  }
+
+  /** That flag once that drawing has come to rest with that phase shown and that shape a start; nothing is remembered from the drawing before, since a drawing with no point forgets every flag. */
+  function said(drawing: ArchDocument, phase: ID | null, shape: ID = FLAGGED) {
+    page.points = new Map()
+    frame()
+    act(() => {
+      useDoc.getState().setDocument(drawing)
+      hold(phase)
+    })
+    page.points = new Map([[shape, START]])
+    frame()
+    frame(HOLD_MS + FLUTTER_MS + STEP_MS)
+    frame()
+    return standing(shape)
+  }
+
+  it.each([
+    ['stands in another place', (from: ID | null) => moved(FLAGGED, NORTH, from)],
+    ['has another size', sized],
+  ])('stands its pole at the corner of the shape as drawn, with the seat, the room and the box of a drawing whose file has the shape so, where the shape %s from the phase shown on', (_, differing) => {
+    mount()
+    const drawn = said(differing(LATER), LATER)
+    expect(drawn).not.toBeNull()
+    expect(drawn).toEqual(said(differing(null), LATER))
+    expect(drawn).not.toEqual(said(phasesFixture(), LATER))
+  })
+
+  it.each([
+    ['no phase', null],
+    ['the first phase', FIRST],
+  ])('with %s shown it says, to the number, what it says on the drawing without the entry', (_, phase) => {
+    mount()
+    const plain = said(phasesFixture(), phase)
+    expect(plain).not.toBeNull()
+    expect(said(moved(FLAGGED, NORTH, LATER), phase)).toEqual(plain)
+    expect(said(sized(LATER), phase)).toEqual(plain)
+  })
+
+  it('stands where it stood while a story gives its shape another name, state and fill colour', () => {
+    mount()
+    const plain = said(phasesFixture(), null)
+    expect(plain).not.toBeNull()
+    act(() => wearOnStage(new Map([[FLAGGED, { label: 'Second reading', state: 'waiting', style: { fill: '#2f6f8f' } }]])))
+    frame()
+    expect(standing()).toEqual(plain)
+    expect(said(phasesFixture(), null)).toEqual(plain)
+  })
+
+  it('keeps off a neighbour where the phase shown draws it, and not off the place where only the file has it', () => {
+    mount()
+    const plain = said(phasesFixture(), LATER)!
+    expect(plain.seat).toBe(FIRST_SEAT)
+    // The neighbour north of the corner that the pole stands at: over the first place of the flag and over no other.
+    const corner = { x: plain.pole[0] - 40, z: plain.pole[2] - 60 }
+    expect(said(moved(NEIGHBOUR, corner, LATER), LATER)!.seat).not.toBe(FIRST_SEAT)
+    // The other way about: the file has the neighbour on that corner, and from the later phase on it stands back in its row.
+    const back = phasesFixture().nodes[NEIGHBOUR].position
+    const fileHasItThere = moved(NEIGHBOUR, corner, null)
+    fileHasItThere.nodes[NEIGHBOUR].later = [{ from: LATER, position: { x: back.x, z: back.z } }]
+    expect(said(fileHasItThere, LATER)).toEqual(plain)
+    expect(said(fileHasItThere, FIRST)!.seat).not.toBe(FIRST_SEAT)
+  })
+
+  it('flies none at a shape that is not there in the phase shown, and one from its phase on', () => {
+    mount()
+    expect(said(phasesFixture(), FIRST, COMES_LATER)).toBeNull()
+    expect(textBoxesOf('starts')).toEqual([])
+    expect(said(phasesFixture(), LATER, COMES_LATER)).not.toBeNull()
+  })
+
+  it('goes with its shape at a press on a phase and does not flutter anew', () => {
+    mount()
+    const before = said(moved(FLAGGED, NORTH, LATER), FIRST)!
+    act(() => hold(LATER))
+    frame()
+    const home = phasesFixture().nodes[FLAGGED].position
+    const { pole } = standing()!
+    expect([pole[0] - before.pole[0], pole[2] - before.pole[2]]).toEqual([NORTH.x - home.x, NORTH.z - home.z])
+    // A flag that newly stands shows a picture a step and asks for each: this one stays on picture one and asks for none.
+    for (let step = 0; step < 4; step++) {
+      frame(STEP_MS)
+      expect(flagOf(FLAGGED).frame).toBe(0)
+    }
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('comes to rest while a later phase stays: no more drawings asked than while no phase is shown, by the book or by a timer', () => {
+    mount()
+    /** What the flags asked for in ten drawings in which nothing changed. */
+    const stirredAt = (phase: ID | null): { asked: number; timers: number } => {
+      said(moved(FLAGGED, NORTH, LATER), phase)
+      vi.mocked(invalidate).mockClear()
+      for (let lone = 0; lone < 10; lone++) frame(70)
+      return { asked: vi.mocked(invalidate).mock.calls.length, timers: vi.getTimerCount() }
+    }
+    expect(stirredAt(LATER)).toEqual(stirredAt(null))
+    expect(stirredAt(LATER)).toEqual({ asked: 0, timers: 0 })
   })
 })

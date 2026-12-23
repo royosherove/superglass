@@ -498,7 +498,7 @@ Simulated in Superglass, run 1. 3 of 5 shapes run on usual numbers.
 | `superglass screenshot <diagram> --movie <name> --second <s> --out <file.png>` | ONE frame of that movie's film at that second, as the film's file has it (`--second` is needed: there is no default): look at what you authored (`superglass factory <diagram> --only movies` says each camera mark's second) |
 | `superglass screenshot <diagram> --out <file.png> [--view 3d\|2d] [--camera <name>] [--layer <layer>] [--shapes a,b] [--only a,b] [--phase <name>] [--labels billboard\|flat\|document]` | a 1600 x 1000 picture to look at: the whole diagram, one layer alone, or a close-up of some shapes. `--only a,b` shows those shapes alone, each where it stands in the picture of the whole diagram. `--labels flat` (and `document` on a diagram whose labels are flat) lays every shape name and zone title as the diagram has it, with no readable copy facing the screen; with `billboard` (the default) the name under a picture shape still lies on its layer, and one too small to read there is drawn again facing the screen; a connector's label always faces the camera, and a camera lower than 20 degrees (`front`, `side`) stands every name up |
 | `superglass screenshot <diagram> --scenario <name> [--part lead\|load] [--what-if <name>] [--lens <lens>] [--work <which>] [--beat <n> \| --time <s>] --out <file.png>` | the AI factory's stage with that scenario's run on it: the work at a step (1 is the first, and the default) or at a moment, a what-if, a lens with its legend, a piece of work followed. Add `--shapes` to close in on a step: the picture shows those shapes with the step lit. `superglass export` takes the same flags for a picture or a video |
-| `superglass embed <diagram> [--head \| --body] [--view 2d\|3d] [--height <pixels>] [-o <file.html>]` | the block of HTML that shows the diagram live in a page of your own: the element that holds the diagram, then the script line. A diagram file alone is enough: no server and no browser. See [A diagram in a page of your own](#a-diagram-in-a-page-of-your-own-superglass-embed) |
+| `superglass embed <diagram> [--head \| --body] [--view 2d\|3d] [--height <pixels>] [-o <file.html> [--offline]]` | the block of HTML that shows the diagram live in a page of your own: the element that holds the diagram, then the script line. A diagram file alone is enough: no server and no browser. With `-o` and `--offline` the viewer is written beside the page, and the page opens with no internet. See [A diagram in a page of your own](#a-diagram-in-a-page-of-your-own-superglass-embed) |
 | `superglass scaffold <diagram> [--out <folder>] [--dry-run] [--force] [--phase <name>]` | a starter repository made from the drawing: a README that tells its story and says where to begin, a folder for every agent, a page for every gate, store, model, tool, pipeline, test suite and environment, the drawing and its design under `docs`. Every place the drawing does not answer says `TO WRITE:`; nothing is invented. `--force` writes an earlier starter again and keeps every file a person changed. [scaffold.md](scaffold.md) |
 
 `--format` may be left out when `--out` has the extension; `--out` may be left out (the file is then named after
@@ -549,6 +549,7 @@ superglass embed checkout >> report.html          # the whole block, added to a 
 superglass embed --head >> report.html            # several diagrams in one page: the script line once,
 superglass embed checkout --body >> report.html   # then the element of each diagram
 superglass embed checkout -o look.html            # one small page to look at
+superglass embed checkout -o report/checkout.html --offline   # that page with the viewer beside it
 ```
 
 The block holds the whole diagram, also what the page does not show at first (hidden layers, notes, decisions,
@@ -560,7 +561,20 @@ picture of it is lighter. `-o` never replaces the diagram file that is read: a p
 refused.
 
 A page with the block loads the viewer over the network when it is opened, a page that the command wrote and a
-page of your own alike, unless the browser has kept the viewer.
+page of your own alike, unless the browser has kept the viewer. A page written with --offline has the viewer
+beside it and loads nothing over the network.
+
+`--offline` goes with `-o`. It also writes two files beside the page: the viewer, `viewer.min.js`, and its
+licences, `viewer.notices.txt`. The page then names the file alone. Keep the three files together and the page
+shows its diagram with no internet, also when it is opened by a double click. A file that is already there
+under either name is left if it is the same. If it is anything else, the command stops (exit 4) and writes
+nothing, not the page either: move the file away, or name a page in another folder. Neither of those two
+files is ever written over. The page itself is replaced, as `-o` always does. With `--offline` the command
+also stops (exit 4) if the page is a hard link to another file, or if its folder is inside the built app of
+Superglass: pick a folder of your own. If you stop the command while it writes, it removes its unfinished file
+first. If it is killed, a hidden file that ends in `.part` can stay: the next run tells you its name and leaves
+it for you to delete. This option alone needs the built viewer of your copy of Superglass (exit 5 without
+it); every other line of the command needs the diagram and nothing else.
 
 The viewer is published by hand, by the Pages workflow of the repository: on the tag of a release, or on main
 between releases. A start by hand is a dry run unless its box is cleared: it builds and checks the viewer and
@@ -606,7 +620,8 @@ is found by that name too: `--search "iam policy"` lists IAM's Permissions icon,
 Temporary Security Credential. A `--group` that is neither
 a section nor `AWS` nor a category is a usage error that names all three. A shape is added by the concept's id;
 what people call a service is answered with the id (`--concept S3`: `Did you mean "aws-simple-storage-service"?`),
-and so is an id that was guessed (`--concept aws-s3`). A `--fill` given to such a shape is kept and paints nothing:
+and so is an id that was guessed (`--concept aws-s3`). A part written as people call it
+(`--concept "IAM policy"`) is answered with the id of its icon first, then the service. A `--fill` given to such a shape is kept and paints nothing:
 the answer says so in a warning.
 
 #### What can be added: `superglass extend`
@@ -1162,7 +1177,7 @@ $ superglass apply checkout ops.json --json
 | `outline` | `{ id \| file, revision, outline, summary, warnings, keptProperties, keptPropertiesCount }` |
 | `show` | `{ id \| file, revision, warnings, keptProperties, keptPropertiesCount, document }` (without `--json`: the document itself) |
 | `export`, `screenshot` | `{ id \| file, format, out, bytes, mime, renderer }` |
-| `embed` | `{ contract, script, head, body, block, bytes, most, shapes, options, note, picturesOutside, modelsOutside, out, notPublished, id \| file, warnings, keptProperties, keptPropertiesCount }`: `block` is `body`, a line break, `head`; `bytes` is the size that `most` is held against; `picturesOutside` and `modelsOutside` are how many pictures and 3D models are not in the block; `notPublished` is the sentence of a viewer that is not published yet; `note`, `picturesOutside`, `modelsOutside`, `out` and `notPublished` only where there is one. With `--head`: `{ contract, script, head }` |
+| `embed` | `{ contract, script, head, body, block, bytes, most, shapes, options, note, picturesOutside, modelsOutside, out, beside, partsLeft, partsLeftCount, notPublished, id \| file, warnings, keptProperties, keptPropertiesCount }`: `block` is `body`, a line break, `head`; `bytes` is the size that `most` is held against; `picturesOutside` and `modelsOutside` are how many pictures and 3D models are not in the block; `notPublished` is the sentence of a viewer that is not published yet; `note`, `picturesOutside`, `modelsOutside`, `out` and `notPublished` only where there is one. With `--offline`: `beside` is the two files beside the page, each `{ file, out, bytes, written }`, `partsLeft` is the paths of up to 5 files there that an earlier run may have left unfinished and `partsLeftCount` is how many there are (only where there is one), `script` is the name of the viewer's file alone, and `head` and `block` hold that script line. With `--head`: `{ contract, script, head }` |
 | `factory` | `{ id \| file, shapes, apart, connectors, kinds, office, entries, problems, kept, basis, text }`: `problems` are the findings, each `{ level, group, code, title, say, at, fixes, canBeIntended }` ([GET …/factory](api.md#get-apidiagramsidfactory)) |
 | `scenarios`, `scenario` | `{ id \| file, scenarios }`; `{ id \| file, scenario }`: each scenario as it is stored, with `builtIn`, `problems` and `text` |
 | `check` | `{ id \| file, findings, checked, notChecked, keptProperties, keptPropertiesCount, factory }`: the picture's findings, the diagrams that were checked and (with `--in`) those that were not, the names of the look properties that the drawing keeps without knowing them, and `factory`, the findings about the factory (left out with `--in`) |

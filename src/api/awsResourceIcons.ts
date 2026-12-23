@@ -19,6 +19,10 @@ interface ResourceSearched {
   words: string[]
   /** The words of what people also call its part (`ALSO_CALLED`) that are none of its own: found by them too, after every icon that its own words find. */
   alsoCalled: string[]
+  /** Each of those other names whole, by its words ("sts token"): what a refusal holds a written part against. */
+  otherNames: string[][]
+  /** Its place in AWS's table. */
+  row: number
   /** Its name by its words ("ec2 instances"): the same words where AWS writes "Amazon" for "AWS". */
   name: string
 }
@@ -63,17 +67,18 @@ function resourcesForSearch(alsoCalled: AlsoCalled): readonly ResourceSearched[]
  * search reads their table again. The words do not depend on a shape theme.
  */
 function wordsOfIcons(alsoCalled: AlsoCalled): ResourceSearched[] {
-  const otherNames = new Map<string, string[]>()
-  for (const [id, ...names] of alsoCalled) otherNames.set(id, names)
+  const namesOf = new Map<string, string[]>()
+  for (const [id, ...names] of alsoCalled) namesOf.set(id, names)
   const services = new Map<string, string>()
   for (const row of AWS_ROWS) for (const filed of [row[1], row[2]]) if (filed !== '') services.set(serviceWords(filed), `${row[1]} ${row[2]} ${row[3]}`)
-  return AWS_RESOURCE_ROWS.flatMap(([id, service, part]) => {
+  return AWS_RESOURCE_ROWS.flatMap(([id, service, part], row) => {
     const spec = conceptById(id)
     if (!spec) return []
     const said = service === '' ? '' : (services.get(serviceWords(service)) ?? '')
     const words = [...new Set(iconWords(`${part} ${id} ${service} ${said}`))]
-    const alsoCalledWords = [...new Set(iconWords((otherNames.get(id) ?? []).join(' ')))].filter((word) => !words.includes(word))
-    return [{ spec, part: iconWords(part), words, alsoCalled: alsoCalledWords, name: iconWords(spec.name).join(' ') }]
+    const otherNames = (namesOf.get(id) ?? []).map(iconWords)
+    const alsoCalledWords = [...new Set(otherNames.flat())].filter((word) => !words.includes(word))
+    return [{ spec, part: iconWords(part), words, alsoCalled: alsoCalledWords, otherNames, row, name: iconWords(spec.name).join(' ') }]
   })
 }
 
@@ -198,22 +203,32 @@ function searched(query: string, alsoCalled: AlsoCalled): Searched {
  * word of its part, every word written but the service's is a word of its part, and the service's are words that
  * the icon is found by: of its service as the table of services says it ("IAM" for an icon that AWS files under
  * "AWS Identity Access Management"), or of its own part ("Amazon RDS Instance", which AWS files under Aurora).
- * What people also call a part names no icon here: "IAM policy" is answered as a part that AWS did not draw.
+ *
+ * What people also call a part (`alsoCalled`) is asked only where a caller hands it, and an own part stands before
+ * another name: only where no reading finds a part of AWS's own, the readings are asked again in their order for
+ * the icon of which the words written say one other name whole, as they say a part ("IAM policy" is IAM's
+ * Permissions, "policies" too; "IAM policy document" is none). Where a reading finds several, the first of AWS's table.
  */
-export function awsResourceDrawn(written: string, services: ReadonlyArray<readonly string[]>): ConceptSpec | undefined {
-  const { words, found } = searched(written, ALSO_CALLED)
+export function awsResourceDrawn(written: string, services: ReadonlyArray<readonly string[]>, alsoCalled?: AlsoCalled): ConceptSpec | undefined {
+  const { words, found, foundAlsoCalled } = searched(written, alsoCalled ?? ALSO_CALLED)
   const same = (forms: readonly string[], own: string): boolean => forms.includes(own) || wholeForms(askedOf(own)).includes(forms[0])
-  for (const service of services) {
-    const ofService = iconWords(service.join(' '))
-    const others = words.filter(([word]) => !ofService.includes(word))
-    if (others.length === 0) continue
-    const drawn = found.find(
-      (entry) =>
-        entry.part.every((own) => words.some((forms) => same(forms, own))) &&
-        others.every((forms) => entry.part.some((own) => same(forms, own))) &&
-        ofService.every((word) => entry.words.includes(word)),
-    )
+  const readings = services
+    .map((service) => {
+      const ofService = iconWords(service.join(' '))
+      return { ofService, others: words.filter(([word]) => !ofService.includes(word)) }
+    })
+    .filter(({ others }) => others.length > 0)
+  /** Whether the words written say a part, or another name of one, whole: they name its every word, and each of them but the service's is a word of it. */
+  const says = (others: readonly string[][], its: readonly string[]): boolean =>
+    its.every((own) => words.some((forms) => same(forms, own))) && others.every((forms) => its.some((own) => same(forms, own)))
+  for (const { ofService, others } of readings) {
+    const drawn = found.find((entry) => says(others, entry.part) && ofService.every((word) => entry.words.includes(word)))
     if (drawn) return drawn.spec
+  }
+  if (alsoCalled === undefined) return undefined
+  for (const { ofService, others } of readings) {
+    const called = [...found, ...foundAlsoCalled].filter((entry) => entry.otherNames.some((name) => says(others, name)) && ofService.every((word) => entry.words.includes(word)))
+    if (called.length > 0) return called.reduce((first, entry) => (entry.row < first.row ? entry : first)).spec
   }
   return undefined
 }

@@ -1,4 +1,4 @@
-import { VIEWER_FILE } from '../block/blockAddress.mjs'
+import { SCRIPT_LINE_BESIDE } from '../block/besideNames'
 import { makeBlock } from '../block/makeBlock'
 
 /**
@@ -15,8 +15,8 @@ export const FIRST_PAGE_FOLDER = 'dist-first-page'
 /** The name of the first page in its folder. */
 export const FIRST_PAGE_FILE = 'report.html'
 
-/** The script line of a page that has the viewer's file beside it: the line of every block, with the file's name alone as its address. */
-export const SCRIPT_LINE_BESIDE = `<script async src="${VIEWER_FILE}"></script>`
+/** The script line of a page that has the viewer's file beside it, as the folder of the block types it once. */
+export { SCRIPT_LINE_BESIDE }
 
 const STYLE = 'body{font:17px/1.55 system-ui,sans-serif;max-width:46rem;margin:2.5rem auto;padding:0 1.25rem;color:#1b1f24;background:#fff}h1{font-size:1.7rem;margin-bottom:.25rem}.note{color:#57606a;font-size:.9rem}'
 

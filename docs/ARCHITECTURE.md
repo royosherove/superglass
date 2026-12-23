@@ -4390,7 +4390,9 @@ points, so that it has no dot of one and a pull on its line writes nothing and s
 src/scene/handles/laterShape.ts), and every command that would take or write the bend points of the file asks
 that one question (`bendsAsideAmong` there; `showsBends` of src/ui/connectors/handling/shownBends.ts); the readable names (src/scene/names) are laid out from the same
 document, and one test lists who on the stage reads it: the readable names, the selection box, the sheets of the
-layers, the fit of the view with what the camera keeps, and the small 3D model of the diagram inside a shape
+layers, the fit of the view with what the camera keeps, the small 3D model of the diagram inside a shape, what
+a run and the data flow draw at a shape (src/scene/factory, src/scene/flow), the marker on what is selected
+(src/scene/hereMarker) and the start and end flags (src/scene/startEnd)
 (src/store/shapeOnStage.sources.test.ts).
 The document of the store stays the file: showing a phase writes
 nothing, and every edit goes to the shape of the file. While a shape is drawn at a place that an entry of its
