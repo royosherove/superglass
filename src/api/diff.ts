@@ -432,6 +432,7 @@ export const SHAPE_STYLE_WORDS: Array<[keyof NodeStyle, string]> = [
   ['iconMode', 'icon mode'],
   ['opacity', 'opacity'],
   ['glow', 'glow'],
+  ['radius', 'corner radius'],
 ]
 
 /** What the line of a look of a shape ends with where the look was taken away and "to none" would say it wrongly: an outline with no dash is a solid line. */

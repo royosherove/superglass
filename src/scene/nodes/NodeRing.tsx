@@ -59,6 +59,8 @@ export interface NodeRingProps {
   parent: RefObject<Group | null>
   kind: ShapeKind
   size: Size3
+  /** The corner radius that the shape's style answers (`radiusDrawn`). Absent: the corners of its kind. */
+  radius?: number
   /**
    * The shape's own outline (`nodeFootprint`), for a shape whose kind alone does not give it: one made of
    * artwork. The ring goes round the footprint as a whole, not round each part of the picture.
@@ -119,7 +121,7 @@ export interface NodeRingProps {
  * ring whose picture is not traced yet goes round the footprint at once, and round the paint in the first
  * frame after the picture is traced. Only a capture traces there and then.
  */
-export const NodeRing = memo(function NodeRing({ parent, kind, size, footprint, relief, opacity, front, light, top, lit = false, work = false, tint }: NodeRingProps) {
+export const NodeRing = memo(function NodeRing({ parent, kind, size, radius, footprint, relief, opacity, front, light, top, lit = false, work = false, tint }: NodeRingProps) {
   const { width, depth } = size
   /** Where the ground of a shape at work lies, just above the top of it, as the outline of a selected shape is traced round its top; null for a ring that washes none. */
   const ground = work ? Math.max(top ?? size.height, 1) + RING_LIFT : null
@@ -168,7 +170,7 @@ export const NodeRing = memo(function NodeRing({ parent, kind, size, footprint, 
   // Worked out when a ring is made, not before: a shape with no ring asks for none of it.
   const outline = useCallback((): readonly Vec2[] => {
     rough.current = false
-    if (!footprint) return footprintOutline(kind, width, depth)
+    if (!footprint) return footprintOutline(kind, width, depth, radius)
     if (!relief) return footprint
     let parts = outlinesKnown(relief)
     if (!parts) {
@@ -182,7 +184,7 @@ export const NodeRing = memo(function NodeRing({ parent, kind, size, footprint, 
     }
     const round = parts.length > 0 ? ringRound([footprint, ...parts]) : []
     return round.length >= 3 ? round : footprint
-  }, [footprint, relief, kind, width, depth, invalidate])
+  }, [footprint, relief, kind, width, depth, radius, invalidate])
   const remove = useCallback(() => {
     if (ring.current) disposeRing(ring.current)
     ring.current = null

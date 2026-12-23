@@ -4,10 +4,12 @@ import type { ArtElement, Artwork, Relief, ReliefRegion } from '../art'
 import { RUN_LIMITS, colourAt, middleOf, runKey } from '../art/run'
 import type { Run as FillRun } from '../art/run'
 import { wearsPicture } from '../model/pictureFill'
+import { radiusDrawn } from '../model/radiusWord'
 import type { Color, NodeItem, ShapeDash, ShapeKind, Size3, Vec2 } from '../model/types'
 import { bodyRun, RUN_TOP_TRIANGLES } from './bodyRun'
 import type { BodyRun, SeatRun } from './bodyRun'
 import { cornerRadius, footprintOutline, nodeFootprint, personIcon, pointInOutline } from './outline'
+import type { Footed } from './outline'
 import { runBands } from './runBands'
 import type { RunTop } from './runBands'
 import { isWalled, ZONE_WALLS_USUAL, zoneDashSection, zoneDashThick, zoneLineDashes, zoneWallProfile } from './zoneWall'
@@ -656,9 +658,10 @@ function piecesFor(arcLength: number, min: number, max: number): number {
  * The outline a body is built on. For curved kinds this is the same curve `footprintOutline` describes
  * (same radii, same corner radius, same starting point and direction) cut into more pieces: the shared
  * outline uses a fixed number, which shows as flat spots on a large circle or a corner seen at high zoom.
- * The two never differ by more than a fraction of a unit.
+ * The two never differ by more than a fraction of a unit. `radius` is the corner radius that the shape's own
+ * style answers (`cornerRadius` of outline.ts): the corners of a box and of a rounded box follow it.
  */
-function shapeOutline(kind: ShapeKind, width: number, depth: number): Vec2[] {
+function shapeOutline(kind: ShapeKind, width: number, depth: number, radius?: number): Vec2[] {
   const hw = Math.max(0.5, width / 2)
   const hd = Math.max(0.5, depth / 2)
   switch (kind) {
@@ -666,11 +669,12 @@ function shapeOutline(kind: ShapeKind, width: number, depth: number): Vec2[] {
     case 'cylinder':
     case 'actor':
       return ellipse(0, 0, hw, hd, 4 * piecesFor((Math.PI * (hw + hd)) / 4, 12, 48))
+    case 'box':
     case 'roundedBox':
     case 'zone':
     case 'note':
     case 'image': {
-      const r = Math.max(0, Math.min(cornerRadius(kind, width, depth), hw, hd))
+      const r = Math.max(0, Math.min(cornerRadius(kind, width, depth, radius), hw, hd))
       if (r < 0.01) return footprintOutline(kind, width, depth)
       const pieces = piecesFor((Math.PI / 2) * r * 2, 4, 16)
       const out: Vec2[] = []
@@ -849,8 +853,11 @@ function toParts(builders: Builders): NodeParts {
   }
 }
 
-/** The parts of a body. With `run` its fill runs; null where the top of such a body would be cut into more triangles than one may have. */
-function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: number, dash: ShapeDash | undefined, run: BodyRun | null): NodeParts | null {
+/**
+ * The parts of a body. With `run` its fill runs; null where the top of such a body would be cut into more
+ * triangles than one may have. With `corner` the corners of a box and of a rounded box have that radius.
+ */
+function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: number, dash: ShapeDash | undefined, run: BodyRun | null, corner: number | undefined): NodeParts | null {
   const { width, depth, height } = size
   if (kind === 'text') return { fill: new BufferGeometry(), rim: null, trim: null }
   let parts: NodeParts
@@ -885,7 +892,7 @@ function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: nu
         const wall = zoneWallProfile(size, strokeWidth, walls).map(({ part, from, to }) => straight(part, [1, ...from], [1, ...to]))
         recipes = [prism(outline, height, m, 0), { contour: prepareContour(outline), runs: wall, caps: [] }]
       } else recipes = [prism(outline, height, m, strokeWidth)]
-    } else recipes = [prism(shapeOutline(kind, width, depth), height, m, strokeWidth)]
+    } else recipes = [prism(shapeOutline(kind, width, depth, corner), height, m, strokeWidth)]
     // What runs is the first recipe: the whole of a plain shape, the floor of a zone.
     const paint = run ? bodyPaint(recipes[0], run) : null
     if (run && !paint) return null
@@ -934,6 +941,19 @@ function roundSize(size: Size3): Size3 {
   return { width: r(size.width, 1), depth: r(size.depth, 1), height: r(size.height, 0.1) }
 }
 
+/**
+ * The corner radius that a kept body or outline is built with, where the shape's own style answers one
+ * (`cornerRadius` of outline.ts): to a tenth of a unit, as a size is, so that shapes which differ by less share
+ * one geometry. Nothing where none is handed in, where the kind takes none, and where it is the corner that the
+ * kind has by itself: the answer is then the one that no radius gives, kept by the same key.
+ */
+function cornerKept(kind: ShapeKind, { width, depth }: Size3, radius: number | undefined): number | undefined {
+  if (radius === undefined) return undefined
+  const said = cornerRadius(kind, width, depth, radius)
+  if (said === cornerRadius(kind, width, depth)) return undefined
+  return Math.min(Math.max(0.1, Math.round(said * 10) / 10), Math.min(width, depth) / 2)
+}
+
 function trimCache(): void {
   if (cache.size <= CACHE_LIMIT) return
   for (const [key, entry] of cache) {
@@ -965,14 +985,17 @@ export function kindHasBody(kind: ShapeKind): boolean {
  * wall, line and dashes stay as they are. On any other kind, where both
  * colours are the same, and where the shape is too large for a run or its top would be cut too often, the body
  * is the one that no run gives.
- * Cached by kind, rounded size, stroke width, a zone's walls and dashes and the run: the same arguments return
- * the same objects. Do not modify or dispose them.
+ * `radius` is the corner radius that the shape's own style answers (`radiusDrawn`): the corners of a box and of
+ * a rounded box follow it; every other kind, and whoever hands nothing, has the body of the kind.
+ * Cached by kind, rounded size, stroke width, a zone's walls and dashes, the run and such a radius: the same
+ * arguments return the same objects. Do not modify or dispose them.
  */
-export function nodeParts(kind: ShapeKind, size: Size3, strokeWidth = 0, walls = ZONE_WALLS_USUAL, dash?: ShapeDash, run?: SeatRun): NodeParts {
+export function nodeParts(kind: ShapeKind, size: Size3, strokeWidth = 0, walls = ZONE_WALLS_USUAL, dash?: ShapeDash, run?: SeatRun, radius?: number): NodeParts {
   const rounded = roundSize(size)
   const stroke = Math.max(0, Math.round((Number.isFinite(strokeWidth) ? strokeWidth : 0) * 10) / 10)
   const lays = run && wearsPicture(kind) ? bodyRun(run, rounded) : null
-  const key = `${kind}|${rounded.width}|${rounded.depth}|${rounded.height}|${stroke}|${kind === 'zone' ? `${walls}|${dash ?? ''}` : ''}${lays ? `|${runKey(lays)}` : ''}`
+  const corner = cornerKept(kind, rounded, radius)
+  const key = `${kind}|${rounded.width}|${rounded.depth}|${rounded.height}|${stroke}|${kind === 'zone' ? `${walls}|${dash ?? ''}` : ''}${lays ? `|${runKey(lays)}` : ''}${corner === undefined ? '' : `|corner ${corner}`}`
   let entry = cache.get(key)
   if (entry) {
     // Re-insert so the entry counts as recently used.
@@ -980,8 +1003,8 @@ export function nodeParts(kind: ShapeKind, size: Size3, strokeWidth = 0, walls =
     cache.set(key, entry)
     return entry.parts
   }
-  const parts = buildParts(kind, rounded, stroke, walls, dash, lays)
-  if (!parts) return nodeParts(kind, size, strokeWidth, walls, dash)
+  const parts = buildParts(kind, rounded, stroke, walls, dash, lays, corner)
+  if (!parts) return nodeParts(kind, size, strokeWidth, walls, dash, undefined, radius)
   entry = { key, parts, holds: 0 }
   entryOf.set(entry.parts, entry)
   cache.set(key, entry)
@@ -1026,10 +1049,11 @@ export function releaseNodeParts(parts: NodeParts): void {
 /**
  * The outlines of a shape's body as seen from above, in footprint-local (x, z): one loop for most kinds, two
  * for the person pictogram (head, then shoulders). Clockwise on screen, not closed. These are the silhouettes
- * of `footprintOutline` / `personIcon`; curved ones are cut into finer pieces (see `shapeOutline`).
+ * of `footprintOutline` / `personIcon`; curved ones are cut into finer pieces (see `shapeOutline`). `radius` is
+ * the corner radius that the shape's own style answers, as `nodeParts` takes it.
  */
-export function bodyOutlines(kind: ShapeKind, width: number, depth: number): Vec2[][] {
-  return kind === 'person' ? personOutlines(width, depth) : [shapeOutline(kind, width, depth)]
+export function bodyOutlines(kind: ShapeKind, width: number, depth: number, radius?: number): Vec2[][] {
+  return kind === 'person' ? personOutlines(width, depth) : [shapeOutline(kind, width, depth, radius)]
 }
 
 /**
@@ -1047,15 +1071,17 @@ const loopCache = new Map<string, Vector3[][]>()
 
 /**
  * Every outline loop of a shape, as closed loops of points in the body's local frame (the first point is
- * repeated at the end, so a loop can be handed straight to a line). Cached: do not modify.
+ * repeated at the end, so a loop can be handed straight to a line). `radius` is the corner radius that the
+ * shape's own style answers, as `nodeParts` takes it. Cached: do not modify.
  */
-export function outlineLoops(kind: ShapeKind, size: Size3): Vector3[][] {
+export function outlineLoops(kind: ShapeKind, size: Size3, radius?: number): Vector3[][] {
   const rounded = roundSize(size)
-  const key = `${kind}|${rounded.width}|${rounded.depth}|${rounded.height}`
+  const corner = cornerKept(kind, rounded, radius)
+  const key = `${kind}|${rounded.width}|${rounded.depth}|${rounded.height}${corner === undefined ? '' : `|corner ${corner}`}`
   let loops = loopCache.get(key)
   if (!loops) {
     const y = outlineHeight(kind, rounded)
-    loops = bodyOutlines(kind, rounded.width, rounded.depth).map((outline) => {
+    loops = bodyOutlines(kind, rounded.width, rounded.depth, corner).map((outline) => {
       const loop = outline.map((p) => new Vector3(p.x, y, p.z))
       loop.push(loop[0].clone())
       return loop
@@ -1103,15 +1129,17 @@ export interface FlatTop {
 /**
  * The top of a shape inside its rounded edge (the floor of a zone), for whatever lays a picture on it: the cap of
  * the body that `nodeParts` builds with no line, point for point, with the size read as the body reads it. Null
- * for a kind that wears no picture and for a size past every number. The answer is the asker's own: nothing is
- * kept, and no body is built or changed.
+ * for a kind that wears no picture and for a size past every number. `radius` is the corner radius that the
+ * shape's own style answers, as `nodeParts` takes it: the top is cut to the same corner. The answer is the
+ * asker's own: nothing is kept, and no body is built or changed.
  */
-export function flatTop(kind: ShapeKind, size: Size3): FlatTop | null {
+export function flatTop(kind: ShapeKind, size: Size3, radius?: number): FlatTop | null {
   if (!wearsPicture(kind)) return null
-  const { width, depth, height } = roundSize(size)
+  const rounded = roundSize(size)
+  const { width, depth, height } = rounded
   if (!Number.isFinite(width) || !Number.isFinite(depth) || !Number.isFinite(height)) return null
   const inset = bevelRadius(height, Math.min(width, depth))
-  const ring = ringAt(prepareContour(shapeOutline(kind, width, depth)), 1, inset)
+  const ring = ringAt(prepareContour(shapeOutline(kind, width, depth, cornerKept(kind, rounded, radius))), 1, inset)
   if (ring.length < 3 || ring.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.z))) return null
   const corners = ring.map((p) => new Vector2(p.x, p.z))
   const triangles: number[] = []
@@ -1754,11 +1782,12 @@ export function nodeTopHeight(node: ArtNode): number {
 
 /**
  * The outlines of a particular shape as seen from above (see `bodyOutlines`). A shape made of artwork has
- * the outline of its artwork, which only the shape knows: prefer this whenever you have the node.
+ * the outline of its artwork, which only the shape knows: prefer this whenever you have the node. A box and a
+ * rounded box whose style says a corner radius have it.
  */
-export function nodeOutlines(node: Pick<NodeItem, 'kind' | 'size' | 'art' | 'artSvg'>): Vec2[][] {
+export function nodeOutlines(node: Footed): Vec2[][] {
   if (node.kind === 'art' && artworkFor(node)) return [nodeFootprint(node)]
-  return bodyOutlines(node.kind, node.size.width, node.size.depth)
+  return bodyOutlines(node.kind, node.size.width, node.size.depth, radiusDrawn(node.kind, node.size, node.style))
 }
 
 /**

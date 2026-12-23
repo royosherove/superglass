@@ -15,6 +15,8 @@ import { ribbonGeometry } from './ribbon'
 export interface NodeHighlightProps {
   kind: ShapeKind
   size: Size3
+  /** The corner radius that the shape's style answers (`radiusDrawn`). Absent: the corners of its kind. */
+  radius?: number
   color: Color
   selected: boolean
   /**
@@ -45,7 +47,7 @@ const GLOW_LIFT = 0.3
  * its marks, as faint as it is itself; one that has stepped back because something else is lit (the AI factory
  * interface) keeps them at full strength, so what is selected can always be told.
  */
-export const NodeHighlight = memo(function NodeHighlight({ kind, size, color, selected, footprint, relief, top }: NodeHighlightProps) {
+export const NodeHighlight = memo(function NodeHighlight({ kind, size, radius, color, selected, footprint, relief, top }: NodeHighlightProps) {
   const { width, depth, height } = size
   // Artwork is traced round the top of its tallest slab, as a basic shape is traced round its top face: the
   // outline frames the whole relief from any side instead of cutting through it at the height of its base.
@@ -68,15 +70,15 @@ export const NodeHighlight = memo(function NodeHighlight({ kind, size, color, se
         }) ?? null,
     [rings, level],
   )
-  const loops = traced ?? outlineLoops(kind, size)
+  const loops = traced ?? outlineLoops(kind, size, radius)
   const glowing = useUI((s) => selected && s.selection.nodeIds.length <= GLOW_MAX_SELECTED)
   const glow = useMemo(() => {
     if (!glowing) return null
     // Round a picture the glow has inside corners and gaps between parts to deal with (glow.ts); round a basic
     // shape it is a plain band.
     if (rings) return glowGeometry(rings, GLOW_LIFT, GLOW_WIDTH, GLOW_OPACITY)
-    return ribbonGeometry(bodyOutlines(kind, width, depth), GLOW_LIFT, 1, -GLOW_WIDTH, [GLOW_OPACITY, 0])
-  }, [glowing, kind, width, depth, rings])
+    return ribbonGeometry(bodyOutlines(kind, width, depth, radius), GLOW_LIFT, 1, -GLOW_WIDTH, [GLOW_OPACITY, 0])
+  }, [glowing, kind, width, depth, radius, rings])
   useEffect(() => () => glow?.dispose(), [glow])
   const marks = useRef<Group>(null)
   usePresencePaint((_shown, presence) => {

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- A box can have round corners of your choosing. Write `radius` into the style of a box or a
+  rounded box in its drawing file, in the units of the drawing, for example
+  `"style": { "radius": 24 }`, or let your agent, a script or `superglass apply` set it and take
+  it off again. The box stands with that corner in 3D and in the flat view, in a picture, a film
+  and a 3D model file, and in a saved SVG, PDF and PowerPoint deck, with the Hand-drawn icon set
+  too; in a deck it is a rounded rectangle that you can still edit. Its outline, its highlight,
+  its glow and the ends of its connectors follow the corner, and a click beside the corner misses
+  the box. A radius of more than half the short side draws half the short side. The outline says
+  the corner radius of each shape that has one, and the comparison of two versions says where it
+  changed. An older copy of the app keeps the word in the file and draws the box with its usual
+  corners.
 - A DOT file whose places cannot stand on one drawing opens laid out by Superglass with every shape
   in sight: a node or the box of a cluster lies very far from the rest, or all nodes say the same
   place. So does a file with a place that is written too long to be read. The message after opening

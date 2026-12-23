@@ -21,6 +21,8 @@ export interface ShapeHaloProps {
   kind: ShapeKind
   /** The size the outline of the shape is traced by: a zone's with its walls. */
   size: Size3
+  /** The corner radius that the shape's style answers (`radiusDrawn`). Absent: the corners of its kind. */
+  radius?: number
   /** The colour the shape glows in (`shapeHaloInk` of haloOfShape.ts). */
   color: Color
   /** The shape's own outline, for a shape made of artwork. */
@@ -40,14 +42,14 @@ export interface ShapeHaloProps {
  * outline. It is part of the drawing (a picture shows it), stands inside its shape, so it goes where the shape
  * goes, and is as faint as the shape is drawn. It hides nothing, takes no pointer and asks for no frame at rest.
  */
-export const ShapeHalo = memo(function ShapeHalo({ style, kind, size, color, footprint, relief, top, opacity }: ShapeHaloProps) {
+export const ShapeHalo = memo(function ShapeHalo({ style, kind, size, radius, color, footprint, relief, top, opacity }: ShapeHaloProps) {
   const { width, depth, height } = size
   const level = Math.max(top ?? height, 1)
   const geometry = useMemo(() => {
-    if (!footprint) return ribbonGeometry(bodyOutlines(kind, width, depth), level, 1, -SHAPE_HALO.reach, [1, 0])
+    if (!footprint) return ribbonGeometry(bodyOutlines(kind, width, depth, radius), level, 1, -SHAPE_HALO.reach, [1, 0])
     const parts = relief ? artOutlines(relief) : []
     return glowGeometry(parts.length > 0 ? parts : [footprint], level, SHAPE_HALO.reach, 1)
-  }, [footprint, relief, kind, width, depth, level])
+  }, [footprint, relief, kind, width, depth, radius, level])
   useEffect(() => () => geometry.dispose(), [geometry])
 
   const band = useRef<Mesh>(null)

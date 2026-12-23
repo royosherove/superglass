@@ -45,7 +45,7 @@ import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { sankeyOrder } from '../geometry/sankeyOrder'
 import { withBarsInHand, withSankeysSettled } from '../geometry/sankeySettle'
 import { glyphIds, hasGlyph } from '../glyphs'
-import { keepFont, keepIconMode, layFillRun, lookLinesAtEnd, present, readFillRun, readFont, readGlow, readIconMode, sayCameInLook, sayFontWraps } from '../look/fields'
+import { keepFont, keepIconMode, layFillRun, lookLinesAtEnd, present, readFillRun, readFont, readGlow, readIconMode, readRadius, sayCameInLook, sayFontWraps, sayRadiusKept } from '../look/fields'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
 import { batchHand, began, beginsAgain, handWins, laidIntoLook } from '../look/hand'
 import type { BatchHand } from '../look/hand'
@@ -2248,6 +2248,7 @@ function readShapeStyle(f: Fields | undefined, fail: Fail): Partial<NodeStyle> |
   const opacity = f.number('opacity', 0, 1)
   if (opacity !== undefined) style.opacity = opacity
   readGlow(f, style)
+  readRadius(f, style)
   f.finish()
   return style
 }
@@ -3623,6 +3624,7 @@ const addShape: Handler = (c, f, scope) => {
   keepColours(c, node, style)
   keepFont(c, node, style)
   keepIconMode(c, node, style)
+  sayRadiusKept(c, node, style)
   sayColumns(c, node)
   if (file !== undefined) node.file = file
   layLabelAs(c, node, labelAs, 'this shape is not: leave "labelAs" out')
@@ -3831,6 +3833,7 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
     keepColours(c, node, style)
     keepFont(c, node, style)
     keepIconMode(c, node, style, hadIconMode)
+    sayRadiusKept(c, node, style)
     // The style of this operation is on the shape as drawn when it goes into the look again: it is the hand's, and what the batch writes after it is too.
     if (sort) {
       node.style = shapeIntoLook(node, c.doc.settings).style

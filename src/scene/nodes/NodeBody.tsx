@@ -13,6 +13,8 @@ import { paintOpacity, usePresencePaint } from './presence'
 export interface NodeBodyProps {
   kind: ShapeKind
   size: Size3
+  /** The corner radius that the shape's style answers (`radiusDrawn`). Absent: the corners of its kind. */
+  radius?: number
   fill: Color
   /** The run of a fill that runs from one colour into another, as the shape draws it: `fill` is then its middle. Absent: one colour. */
   run?: RunInSeat
@@ -69,14 +71,14 @@ const AS_THE_CORNERS: Color = '#ffffff'
  * the run, and are as faint as the zone.
  */
 export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
-  const { kind, size, fill, run, fillOpacity, wash, stroke, strokeWidth, dash, canvas, highlight, floorOnly = false, bandAsFill = false, inkOpacity, shadow, pulse, rank = 0 } = props
+  const { kind, size, radius, fill, run, fillOpacity, wash, stroke, strokeWidth, dash, canvas, highlight, floorOnly = false, bandAsFill = false, inkOpacity, shadow, pulse, rank = 0 } = props
   const { width, depth, height } = size
   const walls = useZoneWallsInUse()
   const built = floorOnly ? NO_ZONE_WALLS : walls
   // The body is kept by the words of the run, so a run that is said anew in the same words is the same body.
   const runWords = run && `${run.direction} ${run.stops[0].color} ${run.stops[1].color}`
   // oxlint-disable-next-line react/exhaustive-deps -- `run` is read by its words: `runWords` stands for it
-  const parts = useMemo(() => nodeParts(kind, { width, depth, height }, strokeWidth, built, dash, run), [kind, width, depth, height, strokeWidth, built, dash, runWords])
+  const parts = useMemo(() => nodeParts(kind, { width, depth, height }, strokeWidth, built, dash, run, radius), [kind, width, depth, height, strokeWidth, built, dash, runWords, radius])
   const byCorners = parts.fill.hasAttribute('color')
   useEffect(() => {
     retainNodeParts(parts)

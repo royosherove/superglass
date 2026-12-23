@@ -6,6 +6,7 @@ import { exactRoutes } from '../../geometry/routing'
 import { bodyOutlines } from '../../geometry/shapes3d'
 import { ZONE_WALLS_USUAL } from '../../geometry/zoneWall'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
+import { radiusDrawn } from '../../model/radiusWord'
 import type { ArchDocument, EdgeItem, NodeItem, ShapeDash, ShapeKind } from '../../model/types'
 import { parseDocument, serializeDocument } from '../../model/validate'
 import { headsByHand, linePasses, linePieces } from '../../scene/edges/byHand'
@@ -145,7 +146,7 @@ export function outlinePoints(doc: ArchDocument): number {
     const dash = shape.kind === 'zone' ? shape.style.dash : undefined
     const passes = outlinePasses(doc, shape.kind, dash)
     if (passes === 0) continue
-    const whole = strokesOf(freehandOutline(shape.id, bodyOutlines(shape.kind, shape.size.width, shape.size.depth), passes))
+    const whole = strokesOf(freehandOutline(shape.id, bodyOutlines(shape.kind, shape.size.width, shape.size.depth, radiusDrawn(shape.kind, shape.size, shape.style)), passes))
     const dashes = dash && zoneDashesByHand(shape.size, shape.style.strokeWidth, ZONE_WALLS_USUAL, dash)
     for (const stroke of dashes ? dashesRound(whole, dashes.ink, dashes.gap, dashes.wide) : whole) points += stroke.length / 2
   }

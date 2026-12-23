@@ -20,6 +20,7 @@ import { nodeRotationY, nodeStandingHeight } from '../../model/geometry'
 import { labelFloats } from '../../model/labelFloats'
 import { isLayerLocked, layerElevation } from '../../model/layers'
 import { readsAsMarkdown } from '../../model/noteDoc'
+import { radiusDrawn } from '../../model/radiusWord'
 import type { ArchDocument, Color, ID, NodeItem } from '../../model/types'
 import { nodePulse, nodeWorking } from '../../sim/pulse'
 import { bodyParts, namesModel } from '../../solid/body'
@@ -193,6 +194,8 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   // border. Made once for a shape of its size and width: a move, a hover and a selection make nothing anew.
   const plain = !figure && !relief && !namesModel(node)
   const { width, depth } = size
+  // The corner that a box or a rounded box draws where its style says a radius: every piece of the shape goes round it.
+  const radius = radiusDrawn(kind, size, style)
   // What the outline of the shape is traced by: a zone's with its walls. Its line, its marks and its standing halo go round it.
   // A frame of dashes that the pen draws lies on the floor of its zone: there is no kerb under it.
   const dashByHand = kind === 'zone' && plain && passes > 0 ? style.dash : undefined
@@ -207,14 +210,14 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
     if (!plain || !passes) return null
     const dashes = dashByHand && zoneDashesByHand({ width, depth, height }, style.strokeWidth, walls, dashByHand)
     if (dashes) return outlineByHand(id, kind, { width, depth, height }, dashes.wide, passes, dashes)
-    const outline = outlineByHand(id, kind, { width, depth, height }, style.strokeWidth, passes)
+    const outline = outlineByHand(id, kind, { width, depth, height }, style.strokeWidth, passes, undefined, radius)
     if (!outline || !filled) return outline
     const block = nameWide !== undefined && nameDeep !== undefined ? { x: 0, z: 0, width: nameWide, depth: nameDeep } : undefined
-    return withFill(outline, id, kind, { width, depth, height }, style.strokeWidth, block)
-  }, [plain, passes, dashByHand, walls, id, kind, width, depth, height, style.strokeWidth, filled, nameWide, nameDeep])
+    return withFill(outline, id, kind, { width, depth, height }, style.strokeWidth, block, radius)
+  }, [plain, passes, dashByHand, walls, id, kind, width, depth, height, style.strokeWidth, filled, nameWide, nameDeep, radius])
   // In the 3D view a shape that wears that line wears its wire under it, where its kind has one.
   const lined = line !== null
-  const wire = useMemo(() => (lined && passes && in3d && wired ? wireByHand(id, kind, { width, depth, height }, passes) : null), [lined, passes, in3d, wired, id, kind, width, depth, height])
+  const wire = useMemo(() => (lined && passes && in3d && wired ? wireByHand(id, kind, { width, depth, height }, passes, radius) : null), [lined, passes, in3d, wired, id, kind, width, depth, height, radius])
   // The dashes of a walled zone are flat in the colour that reads on the canvas, as its exact dashes are.
   const dashPaint = useMemo(() => (dashByHand && isWalled(kind, walls) ? zoneDashPaint(style.fill, style.opacity, background) : null), [dashByHand, kind, walls, style.fill, style.opacity, background])
   const linePaint = useMemo(() => ({ ...zoneLinePaint(kind, walls, rank), ...(dashPaint && { strength: dashPaint.strength, flat: true }) }), [kind, walls, rank, dashPaint])
@@ -345,7 +348,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   const stroke = lineColor(node, background, line !== null)
   const place = asItStands().position
   /** What every ring of the shape is told of it. */
-  const ringed = { parent: group, kind, size, footprint, relief: relief?.relief, opacity: dim, front: selected, light: !isDark(background), top: standing }
+  const ringed = { parent: group, kind, size, radius, footprint, relief: relief?.relief, opacity: dim, front: selected, light: !isDark(background), top: standing }
 
   return (
     <PresenceContext value={presence}>
@@ -368,6 +371,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
           <NodeBody
             kind={kind}
             size={size}
+            radius={radius}
             fill={style.fill}
             run={run}
             fillOpacity={floorOpacity({ kind, style }, run !== undefined) * dim}
@@ -390,8 +394,8 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
         {line && <NodeFreehand ribbon={line} color={dashPaint?.color ?? stroke} fill={style.fill} highlight={highlight} opacity={dim} paint={linePaint} pulse={lineFlash} />}
         {wire && <NodeWire wire={wire} color={stroke} width={style.strokeWidth} opacity={dim} />}
         {kind === 'image' && <PictureOf node={node}>{(shown) => <NodePicture nodeId={node.id} src={shown.src} says={shown.says} size={size} fill={style.fill} opacity={style.opacity * dim} />}</PictureOf>}
-        {worn && <ShapeFace nodeId={id} kind={kind} size={size} file={worn.file} tile={worn.tile} opacity={style.opacity * dim} />}
-        {pickable && <NodePickTarget kind={kind} size={size} footprint={footprint} top={standing} />}
+        {worn && <ShapeFace nodeId={id} kind={kind} size={size} radius={radius} file={worn.file} tile={worn.tile} opacity={style.opacity * dim} />}
+        {pickable && <NodePickTarget kind={kind} size={size} radius={radius} footprint={footprint} top={standing} />}
         {/*
           Out of sight and out of the pointer's way while its field is open: nothing is made anew when it closes.
           The name is turned back by the shape's own turn: it stays level on the stage however the shape is rotated.
@@ -442,10 +446,10 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
         )}
         {wearsHalo(node) && (
           <HaloWithinBound kind="shapes" id={id}>
-            <ShapeHalo style={style} kind={kind} size={outlined} color={shapeHaloInk(node, background)} footprint={footprint} relief={relief?.relief} top={standing} opacity={dim} />
+            <ShapeHalo style={style} kind={kind} size={outlined} radius={radius} color={shapeHaloInk(node, background)} footprint={footprint} relief={relief?.relief} top={standing} opacity={dim} />
           </HaloWithinBound>
         )}
-        {highlight && <NodeHighlight kind={kind} size={outlined} color={highlight} selected={outlinedWhole} footprint={footprint} relief={relief?.relief} top={standing} />}
+        {highlight && <NodeHighlight kind={kind} size={outlined} radius={radius} color={highlight} selected={outlinedWhole} footprint={footprint} relief={relief?.relief} top={standing} />}
         <NodeRing {...ringed} tint={ring} />
         {factory && <NodeRing {...ringed} lit tint={spot} />}
         <WorkRing {...ringed} wear={work} />

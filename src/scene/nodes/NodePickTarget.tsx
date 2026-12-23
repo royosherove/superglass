@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo } from 'react'
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Matrix4, Mesh, PlaneGeometry, Vector3 } from 'three'
 import type { Intersection, Ray, Raycaster } from 'three'
 import { bodyOutlines, footprintSolid, nodeParts, offsetOutline, releaseNodeParts, retainNodeParts } from '../../geometry/shapes3d'
-import { bandSolid, floorSeenThroughWall, zoneWallThick, zoneWallTop } from '../../geometry/zoneWall'
+import { bandSolid, floorSeenThroughWall, ZONE_WALLS_USUAL, zoneWallThick, zoneWallTop } from '../../geometry/zoneWall'
 import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
 import type { ShapeKind, Size3, Vec2 } from '../../model/types'
 import { ZONE_GRIP_INSIDE, ZONE_GRIP_OUTSIDE } from './constants'
@@ -13,15 +13,17 @@ const UNIT_FLOOR = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
 export interface NodePickTargetProps {
   kind: ShapeKind
   size: Size3
+  /** The corner radius that the shape's style answers (`radiusDrawn`). Absent: the corners of its kind. */
+  radius?: number
   /** For a shape made of artwork: its outline (`nodeFootprint`) and how tall its relief stands. */
   footprint?: readonly Vec2[] | null
   top?: number
 }
 
 /** The whole body, as one mesh: what the pointer hits for anything solid. */
-function BodyTarget({ kind, size }: NodePickTargetProps) {
+function BodyTarget({ kind, size, radius }: NodePickTargetProps) {
   const { width, depth, height } = size
-  const parts = useMemo(() => nodeParts(kind, { width, depth, height }, 0), [kind, width, depth, height])
+  const parts = useMemo(() => nodeParts(kind, { width, depth, height }, 0, ZONE_WALLS_USUAL, undefined, undefined, radius), [kind, width, depth, height, radius])
   useEffect(() => {
     retainNodeParts(parts)
     return () => releaseNodeParts(parts)
@@ -136,10 +138,10 @@ function BorderTarget({ size }: { size: Size3 }) {
  * - a shape made of artwork by the solid that stands on its footprint;
  * - a zone only by its border (and its title), never by its inside.
  */
-export const NodePickTarget = memo(function NodePickTarget({ kind, size, footprint, top }: NodePickTargetProps) {
+export const NodePickTarget = memo(function NodePickTarget({ kind, size, radius, footprint, top }: NodePickTargetProps) {
   if (footprint) return <SolidTarget footprint={footprint} height={top ?? size.height} />
   if (kind === 'zone') return <BorderTarget size={size} />
   if (kind === 'text') return <FootprintTarget size={size} y={0.1} />
   if (kind === 'person') return <FootprintTarget size={size} y={size.height} />
-  return <BodyTarget kind={kind} size={size} />
+  return <BodyTarget kind={kind} size={size} radius={radius} />
 })

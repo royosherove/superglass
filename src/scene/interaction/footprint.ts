@@ -1,5 +1,7 @@
 import { nodeFootprint } from '../../geometry/outline'
+import type { Footed } from '../../geometry/outline'
 import { nodeStandingHeight, rotateLocal } from '../../model/geometry'
+import { radiusDrawn } from '../../model/radiusWord'
 import type { NodeItem, Vec2 } from '../../model/types'
 
 /**
@@ -8,11 +10,11 @@ import type { NodeItem, Vec2 } from '../../model/types'
  * Both are the foundation's own answers (`nodeFootprint`, `nodeStandingHeight`), which everything else draws
  * from. The pointer asks constantly (each connection dot is placed and hit-tested from the outline on every
  * frame, and every ray test needs both), so the outline of a basic shape, which is built afresh on every call,
- * is remembered here by kind and size. A shape made of artwork has the outline of its picture, which follows the
+ * is remembered here by kind and size, and by its corner radius where its style answers one. A shape made of artwork has the outline of its picture, which follows the
  * picture into its dents and is not convex; the foundation remembers that one itself.
  */
 
-type Shaped = Pick<NodeItem, 'kind' | 'size' | 'art' | 'artSvg'>
+type Shaped = Footed
 
 /** Sizes change continuously while a shape is resized: the memo may not grow without bound. */
 const LIMIT = 400
@@ -26,7 +28,8 @@ const basicOutlines = new Map<string, readonly Vec2[]>()
  */
 export function outlineOf(node: Shaped): readonly Vec2[] {
   if (node.kind === 'art') return nodeFootprint(node)
-  const key = `${node.kind}:${node.size.width}:${node.size.depth}`
+  const radius = radiusDrawn(node.kind, node.size, node.style)
+  const key = `${node.kind}:${node.size.width}:${node.size.depth}${radius === undefined ? '' : `:${radius}`}`
   let outline = basicOutlines.get(key)
   if (!outline) {
     if (basicOutlines.size >= LIMIT) basicOutlines.clear()

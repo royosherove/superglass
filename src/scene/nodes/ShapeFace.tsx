@@ -72,6 +72,7 @@ function FaceHolder({ file, faces, place }: { file: DocFile; faces: ShapeFaces; 
 interface FaceTilesProps {
   kind: ShapeKind
   size: Size3
+  radius: number | undefined
   tile: number
   twin: FaceTwin
   opacity: number
@@ -82,7 +83,7 @@ interface FaceTilesProps {
  * with the twin that every top of the picture shares. It is not lit, takes no pointer and throws no shadow; the
  * colour of the shape shows through the see-through parts of the picture; it is as faint as its shape.
  */
-function FaceTiles({ kind, size, tile, twin, opacity }: FaceTilesProps) {
+function FaceTiles({ kind, size, radius, tile, twin, opacity }: FaceTilesProps) {
   const mesh = useRef<Mesh>(null)
   const material = useRef<MeshBasicMaterial>(null)
   usePresencePaint((shown) => paintOpacity(material.current, opacity * shown, true))
@@ -91,12 +92,12 @@ function FaceTiles({ kind, size, tile, twin, opacity }: FaceTilesProps) {
   useLayoutEffect(() => {
     const drawn = mesh.current
     if (drawn === null) return
-    const held = holdFacePiece(kind, { width, depth, height }, tile, aspect)
+    const held = holdFacePiece(kind, { width, depth, height }, tile, aspect, radius)
     drawn.geometry = held?.piece.geometry ?? NO_PIECE
     drawn.position.y = (held?.piece.y ?? 0) + FACE_LIFT
     invalidate()
     return held?.giveBack
-  }, [kind, width, depth, height, tile, aspect])
+  }, [kind, width, depth, height, tile, aspect, radius])
   return (
     <mesh ref={mesh} name={SHAPE_FACE} geometry={NO_PIECE} raycast={noRaycast}>
       <meshBasicMaterial ref={material} map={twin.map} toneMapped={false} {...ON_THE_TOP} />
@@ -108,6 +109,8 @@ export interface ShapeFaceProps extends WornPicture {
   nodeId: ID
   kind: ShapeKind
   size: Size3
+  /** The corner radius that the shape's style answers (`radiusDrawn`). Absent: the corners of its kind. */
+  radius?: number
   /** 1, or less when the shape is dimmed or translucent. */
   opacity: number
 }
@@ -120,7 +123,7 @@ export interface ShapeFaceProps extends WornPicture {
  * The shapes of one stage that wear one picture share its texture, its weight in the count of the stage and
  * its one sentence (shapeFaceTable.ts): one of them holds the picture for all.
  */
-export const ShapeFace = memo(function ShapeFace({ nodeId, kind, size, file, tile, opacity }: ShapeFaceProps) {
+export const ShapeFace = memo(function ShapeFace({ nodeId, kind, size, radius, file, tile, opacity }: ShapeFaceProps) {
   const stage = useThree((state) => state.scene)
   const faces = useMemo(() => shapeFacesOn(stage), [stage])
   const place = useRef<Group>(null)
@@ -131,7 +134,7 @@ export const ShapeFace = memo(function ShapeFace({ nodeId, kind, size, file, til
   return (
     <group ref={place}>
       {holds && <FaceHolder file={file} faces={faces} place={place} />}
-      {twin !== null && <FaceTiles kind={kind} size={size} tile={tile} twin={twin} opacity={opacity} />}
+      {twin !== null && <FaceTiles kind={kind} size={size} radius={radius} tile={tile} twin={twin} opacity={opacity} />}
     </group>
   )
 })

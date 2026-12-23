@@ -77,15 +77,15 @@ function flanksByHand(id: ID, ring: readonly Vec2[], height: number, passes: 1 |
 
 /**
  * The wire by hand of a shape, in the shape's own frame with its foot at a height of nought. `size` is what
- * the outline of the shape is traced by, as for its top line.
+ * the outline of the shape is traced by, as for its top line, and `radius` the corner radius that its style answers.
  *
  * Nothing where there is no wire to draw: a size that is no size, a shape with no height under its top line,
  * rings that the pen does not draw. The edges of the shape are then the exact ones of its body alone.
  */
-export function wireByHand(id: ID, kind: ShapeKind, size: Size3, passes: 1 | 2): WireByHand | null {
+export function wireByHand(id: ID, kind: ShapeKind, size: Size3, passes: 1 | 2, radius?: number): WireByHand | null {
   const { width, depth } = size
   if (!(width > 0 && depth > 0 && Number.isFinite(width + depth))) return null
-  const wire = wireEdges(kind, bodyOutlines(kind, width, depth), outlineHeight(kind, size))
+  const wire = wireEdges(kind, bodyOutlines(kind, width, depth, radius), outlineHeight(kind, size))
   const pieces: number[] = []
   wire.foot.forEach((ring, r) => {
     for (const stroke of strokesOf(freehandRing(footOf(id, r), ring, passes))) {

@@ -270,7 +270,13 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   together (`shapeBoxes`), so that the layers' heights are asked once for them all.
 - Footprint outlines for every kind: `geometry/outline.ts` (`footprintOutline`, `footprintPath`, `outlineExit`,
   `pointInOutline`, `personIcon`, `cornerRadius`, …). **The single source of truth for a shape's silhouette**: the 3D
-  extrusion, the outline stroke, connector anchoring and the 2D exporters all use it.
+  extrusion, the outline stroke, connector anchoring and the 2D exporters all use it. A box and a rounded box whose
+  style says a `radius` have corners of that radius, at most half their short side: `radiusDrawn` of
+  `model/radiusWord.ts` answers it for a shape, `nodeFootprint` asks it, and `cornerRadius`, `footprintOutline` and
+  the builders of `geometry/shapes3d.ts` (`nodeParts`, `bodyOutlines`, `outlineLoops`, `flatTop`) take the answer as
+  their last argument. With nothing handed in each answers the corners of the kind. The stage and the 3D model
+  file hand it in. So do the saved SVG, PDF and deck: `export/flat/build.ts` asks once for each shape, and the
+  flat shape carries the answer (`FlatShape.radius`) to its symbol, its pen line and its slide.
 - Connector routes: `geometry/routing.ts` → `getRoutes(doc): Map<edgeId, RoutedEdge>` (memoised per document
   object, for the pictures its shapes have: when a set of pictures or official pictures come under a document
   that stays, the shapes whose picture is another are made anew (`shapeOf`, `picturesCount`), the lists, the
@@ -1873,8 +1879,9 @@ fine marks lying on top. The shape's name is a caption below it (`KINDS.art.labe
   parser must have nothing to say of a picture, and the set's rules hold); `scripts/art-sheet.mjs
   <folder> --out sheet.png` draws a contact sheet with a 3D relief preview.
 - Outlines: use `nodeFootprint(node)` from `geometry/outline.ts` wherever the node is at hand (connector anchoring,
-  picking, ghosts): for artwork it is the artwork's own outline. `footprintOutline(kind, …)` only knows the
-  basic kinds. The hover and selection marks of a shape made of artwork follow what the picture paints
+  picking, ghosts): for artwork it is the artwork's own outline, and for a box whose style says a `radius` the
+  outline with that corner. `footprintOutline(kind, …)` only knows the basic kinds, and a radius only where one is
+  handed in. The hover and selection marks of a shape made of artwork follow what the picture paints
   instead, one loop round every separate part (`artOutlines(relief)` in `src/scene/nodes/artOutline.ts`): the
   footprint closes every gap, so traced as a line it cuts across the stage to whatever stands apart from the
   body.

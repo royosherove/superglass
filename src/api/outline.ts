@@ -3,6 +3,8 @@ import { glowOf } from '../look/glow'
 import type { SaysGlow } from '../look/glow'
 import { DRAWING_LOOKS, GRID_STYLES, NODE_ROLES, NODE_ROUTINGS, PROJECTIONS } from '../model/choices'
 import { isHexColor } from '../model/colors'
+import { readRadiusWord } from '../model/radiusWord'
+import type { SaysRadius } from '../model/radiusWord'
 import { conceptById, createLayer, createNode, DEFAULT_EDGE_STYLE, DEFAULT_NODE_SIM, DEFAULT_SETTINGS } from '../model/defaults'
 import { DIM_AUTO } from '../model/dimSetting'
 import { flattenToRoot } from '../model/diagrams'
@@ -201,6 +203,12 @@ function glowSet(style: SaysGlow): string | null {
   return glow > 0 ? amount(glow) : null
 }
 
+/** The corner radius that a style says, as a line says it: null where it says none. */
+function radiusSet(style: SaysRadius): string | null {
+  const { radius } = readRadiusWord(style)
+  return radius === undefined ? null : amount(radius)
+}
+
 /** Whether a shape is bold or italic, where that is not the usual of its sort: null where it is. */
 function flagSet(value: unknown, usual: boolean): boolean | null {
   return Boolean(value) === usual ? null : Boolean(value)
@@ -234,6 +242,7 @@ function shapeLooks(doc: ArchDocument, style: NodeStyle, usual: NodeStyle): stri
     italic: flagSet(style.italic, usual.italic),
     opacity: amountSet(style.opacity, usual.opacity),
     glow: glowSet(style),
+    radius: radiusSet(style),
   })
 }
 

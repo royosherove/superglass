@@ -303,6 +303,8 @@ export interface FlatShape {
   fillOpacity: number
   /** A zone's frame in dashes (`style.dash`): its part `dashes` is drawn for its line. Absent: a solid line. */
   dash?: ShapeDash
+  /** The corner radius that a box or a rounded box draws where its style says one, at most half its short side. Absent: the corners of the kind. */
+  radius?: number
   parts: FlatPart[]
   image: FlatImage | null
   /**

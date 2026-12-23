@@ -24,8 +24,8 @@ interface Kept {
 /** Shapes of one kind, size, tile and proportion share one piece: kept while one of them draws it, so never more than the shapes that wear a picture. */
 const pieces = new Map<string, Kept>()
 
-function made(kind: ShapeKind, size: Size3, tile: number, proportion: number): FacePiece | null {
-  const top = flatTop(kind, size)
+function made(kind: ShapeKind, size: Size3, tile: number, proportion: number, radius: number | undefined): FacePiece | null {
+  const top = flatTop(kind, size, radius)
   if (top === null) return null
   const tileDepth = tile / proportion
   const positions = new Float32Array(top.ring.length * 3)
@@ -45,14 +45,15 @@ function made(kind: ShapeKind, size: Size3, tile: number, proportion: number): F
 /**
  * A shape of this kind and size begins to draw tiles `tile` wide of a picture of this proportion (its width
  * divided by its height): the piece, made once for all shapes that are alike, and what the shape says once when
- * it draws it no longer (the piece leaves the card with the last). Null for a shape with no flat top. Asked in
- * an effect, never while a shape is rendered.
+ * it draws it no longer (the piece leaves the card with the last). Null for a shape with no flat top. `radius`
+ * is the corner radius that the shape's style answers: the piece is cut to it, and shapes of one radius share
+ * one. Asked in an effect, never while a shape is rendered.
  */
-export function holdFacePiece(kind: ShapeKind, size: Size3, tile: number, proportion: number): { piece: FacePiece; giveBack: () => void } | null {
-  const key = `${kind} ${size.width} ${size.depth} ${size.height} ${tile} ${proportion}`
+export function holdFacePiece(kind: ShapeKind, size: Size3, tile: number, proportion: number, radius?: number): { piece: FacePiece; giveBack: () => void } | null {
+  const key = `${kind} ${size.width} ${size.depth} ${size.height} ${tile} ${proportion}${radius === undefined ? '' : ` ${radius}`}`
   let known = pieces.get(key)
   if (known === undefined) {
-    const piece = made(kind, size, tile, proportion)
+    const piece = made(kind, size, tile, proportion, radius)
     if (piece === null) return null
     known = { piece, holders: 0 }
     pieces.set(key, known)

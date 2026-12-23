@@ -74,16 +74,17 @@ export function zoneDashesByHand(size: Size3, strokeWidth: number, walls: number
  * The line by hand round a shape as one flat ribbon, `strokeWidth` wide, a hair above its top edge. `size` is
  * what the outline of the shape is traced by: a zone's with its wall, so that its line lies on the wall's top.
  * With `dashes` the line is cut into dashes that are seen `ink` long with `gap` between them, once round: a
- * line in dashes ends where it began, and no dash lies doubled.
+ * line in dashes ends where it began, and no dash lies doubled. `radius` is the corner radius that the shape's
+ * style answers: the pen goes round that corner.
  *
  * Nothing where there is no line to draw by hand: a width of nought, a size that is no size, a pen or a ribbon
  * that gives nothing. Who draws the shape then draws its exact border, or none.
  */
-export function outlineByHand(id: ID, kind: ShapeKind, size: Size3, strokeWidth: number, passes: 1 | 2, dashes?: Pick<DashesByHand, 'ink' | 'gap'>): StrokeRibbon | null {
+export function outlineByHand(id: ID, kind: ShapeKind, size: Size3, strokeWidth: number, passes: 1 | 2, dashes?: Pick<DashesByHand, 'ink' | 'gap'>, radius?: number): StrokeRibbon | null {
   const { width, depth } = size
   // A line of no width is no line; a size that is no size has no ring: the geometry would draw one of its own smallest.
   if (!(strokeWidth > 0 && width > 0 && depth > 0 && Number.isFinite(width + depth))) return null
-  const whole = strokesOf(freehandOutline(id, bodyOutlines(kind, width, depth), passes))
+  const whole = strokesOf(freehandOutline(id, bodyOutlines(kind, width, depth, radius), passes))
   // The two ends of a piece of ribbon are half its width longer: a dash is cut that much shorter, and is seen as long as asked.
   const strokes = dashes ? dashesRound(whole, dashes.ink, dashes.gap, strokeWidth) : whole
   const ribbon = strokeRibbon(strokes, strokeWidth, outlineHeight(kind, size) + LINE_LIFT)
@@ -140,12 +141,12 @@ export function nameBlock(node: NodeItem): FillBlock | undefined {
  * The line by hand of a shape with the lines of its fill, as the ONE ribbon of the shape: the pieces of
  * `outline` as they are, then the strokes of the fill, one pass each, half as wide as the line (`FILL`), at the
  * height of the line. `size` and `strokeWidth` are those that the line was made with; `block` is the room of the
- * name (`nameBlock`).
+ * name (`nameBlock`); `radius` is the one that the line was made with.
  *
  * The very ribbon of the line where the ground gives no fill line: the solid fill then stands alone.
  */
-export function withFill(outline: StrokeRibbon, id: ID, kind: ShapeKind, size: Size3, strokeWidth: number, block?: FillBlock): StrokeRibbon {
-  const strokes = strokesOf(freehandFill(id, bodyOutlines(kind, size.width, size.depth), strokeWidth, block))
+export function withFill(outline: StrokeRibbon, id: ID, kind: ShapeKind, size: Size3, strokeWidth: number, block?: FillBlock, radius?: number): StrokeRibbon {
+  const strokes = strokesOf(freehandFill(id, bodyOutlines(kind, size.width, size.depth, radius), strokeWidth, block))
   const fill = strokeRibbon(strokes, strokeWidth * FILL.widthShare, outlineHeight(kind, size) + LINE_LIFT)
   return fill.indices.length > 0 ? joinRibbons(outline, fill) : outline
 }

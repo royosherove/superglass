@@ -164,17 +164,19 @@ export function actorFigure(width: number, depth: number): Figure {
   return { head: { cx: 0, cy: -hd + r, r }, body }
 }
 
-/** The outlines a kind is drawn with, back to front. `text` has none; `image` has only its frame. A zone with `dashes` is its floor and that frame. */
-export function symbolParts(kind: ShapeKind, width: number, depth: number, dashes?: ZoneDashes): SymbolPart[] {
+/**
+ * The outlines a kind is drawn with, back to front. `text` has none; `image` has only its frame. A zone with `dashes` is its floor and that frame.
+ * A box and a rounded box take `radius`, the corner that their own style says (`FlatShape.radius`), in place of the corner of their kind.
+ */
+export function symbolParts(kind: ShapeKind, width: number, depth: number, dashes?: ZoneDashes, radius?: number): SymbolPart[] {
   const hw = Math.max(0.5, width / 2)
   const hd = Math.max(0.5, depth / 2)
   switch (kind) {
     case 'text':
       return []
     case 'box':
-      return [{ role: 'body', path: roundedRect(hw, hd, 0), tone: 'fill' }]
     case 'roundedBox':
-      return [{ role: 'body', path: roundedRect(hw, hd, cornerRadius(kind, width, depth)), tone: 'fill' }]
+      return [{ role: 'body', path: roundedRect(hw, hd, cornerRadius(kind, width, depth, radius)), tone: 'fill' }]
     case 'zone': {
       // Under the floor and its line, the wall seen from above: a band as wide as the USUAL wall, whatever
       // size of walls the person who exports has chosen for their own stage.
@@ -239,14 +241,14 @@ export function symbolParts(kind: ShapeKind, width: number, depth: number, dashe
 /**
  * The outline connectors stop at, as a closed polygon. It is the footprint outline (where the router anchors
  * them) except for the cans, whose symbol is wider than their round footprint at the corners: a line arriving
- * diagonally would otherwise end underneath the symbol.
+ * diagonally would otherwise end underneath the symbol. A box and a rounded box take `radius` as `symbolParts` does.
  */
-export function symbolSilhouette(kind: ShapeKind, width: number, depth: number): Vec2[] {
+export function symbolSilhouette(kind: ShapeKind, width: number, depth: number, radius?: number): Vec2[] {
   if (kind === 'cylinder' || kind === 'pipe') {
     const body = symbolParts(kind, width, depth)[0]
     return flatten(body.path, 8)[0].map((p) => ({ x: p.x, z: p.y }))
   }
-  return footprintOutline(kind, width, depth)
+  return footprintOutline(kind, width, depth, radius)
 }
 
 export interface InsideMark {
@@ -300,7 +302,7 @@ const TOWARD: Readonly<Record<Corner, { x: 1 | -1; y: 1 | -1 }>> = { 'top-right'
  * mark attached to the shape and clear of the label.
  *
  * `outline` is the drawn outline when the kind alone does not say it: a shape made of artwork has the outline
- * of its artwork (`nodeFootprint`).
+ * of its artwork (`nodeFootprint`), and a box that says a corner radius has that corner.
  */
 function markSeat(kind: ShapeKind, width: number, depth: number, corner: Corner, outline?: readonly Vec2[]): MarkSeat {
   const radius = Math.max(MARK_SIZE.min, Math.min(MARK_SIZE.max, Math.min(width, depth) * MARK_SIZE.share)) / 2

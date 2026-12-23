@@ -25,9 +25,10 @@ import { halfShownEdges } from '../../model/halfShown'
 import { ownWidth, strokeWidth, twoLines } from '../../model/lineAtRest'
 import type { TwoLines } from '../../model/lineAtRest'
 import { labelWords } from '../../model/noteDocPlain'
+import { radiusDrawn } from '../../model/radiusWord'
 import { CONNECTOR_TEXT_SIZE, connectorTextSize } from '../../model/textSize'
 import { unrotateLocal } from '../../model/geometry'
-import type { ArchDocument, Color, EdgeItem, ID, Layer, NodeItem, ShapeKind, SubDiagram } from '../../model/types'
+import type { ArchDocument, Color, EdgeItem, ID, Layer, NodeItem, ShapeKind, SubDiagram, Vec2 } from '../../model/types'
 import { stillEnds } from '../../scene/edges/layout'
 import { EDGE_LABEL } from '../../scene/edges/look'
 import { homeLoopTextSize } from '../../scene/homeLoops/labelPlace'
@@ -333,14 +334,25 @@ function drawnSize(node: NodeItem): { width: number; depth: number } {
   return { width: Math.hypot(width * c, depth * s), depth: Math.hypot(width * s, depth * c) }
 }
 
+/** The corner radius that a shape draws, asked with the kind and the size it is drawn at. Nothing: the corners of the kind. */
+function cornerDrawn(node: NodeItem): number | undefined {
+  return radiusDrawn(node.kind, drawnSize(node), node.style)
+}
+
 /**
  * The outline a shape is drawn with, which is where connectors stop and where the mark of a diagram inside
- * hangs: the kind's symbol at the size it is drawn at, or the artwork's own outline for a shape made of artwork.
+ * hangs: the kind's symbol at the size and with the corner it is drawn at, or the artwork's own outline for a
+ * shape made of artwork.
  */
 function drawnOutline(node: NodeItem) {
   if (node.kind === 'art') return nodeFootprint(node)
   const { width, depth } = drawnSize(node)
-  return symbolSilhouette(node.kind, width, depth)
+  return symbolSilhouette(node.kind, width, depth, cornerDrawn(node))
+}
+
+/** The drawn outline of a shape whose kind and size alone do not say it: artwork has its own, and a box that says a corner radius has that corner. */
+function outlineOfItsOwn(node: NodeItem): readonly Vec2[] | undefined {
+  return node.kind === 'art' || cornerDrawn(node) !== undefined ? drawnOutline(node) : undefined
 }
 
 /**
@@ -349,7 +361,7 @@ function drawnOutline(node: NodeItem) {
  */
 function buildInside(node: NodeItem, diagram: SubDiagram, inkBackground: Color): FlatInside {
   const { width, depth } = drawnSize(node)
-  const mark = insideMark(node.kind, width, depth, node.kind === 'art' ? drawnOutline(node) : undefined)
+  const mark = insideMark(node.kind, width, depth, outlineOfItsOwn(node))
   const ink = inkFor(inkBackground)
   return {
     diagramId: diagram.id,
@@ -378,6 +390,7 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   // The size the symbol is drawn at: the shape's own, or the room a turned upright symbol's shape takes.
   const { width, depth } = drawnSize(node)
   const style = node.style
+  const radius = cornerDrawn(node)
   const isZone = node.kind === 'zone'
   // A picture that is not handed to a browser (src/art/imageText.ts), or that a room of this page gave up (src/art/drawn.ts), is left out: its slab stands at the shape's size.
   const picture = node.kind === 'image' ? drawnHere(node.imageSrc, tell) : undefined
@@ -395,7 +408,7 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   const diagram = typeof node.explodesTo === 'string' && Object.hasOwn(diagrams, node.explodesTo) ? diagrams[node.explodesTo] : null
   const worn = marksWritten(node, states)
   const sign = signWritten(node, worn)
-  const marks = worn.flatMap((mark) => (mark.role === 'state' ? [seatedMark(mark, node.kind, width, depth, node.kind === 'art' ? drawnOutline(node) : undefined)] : []))
+  const marks = worn.flatMap((mark) => (mark.role === 'state' ? [seatedMark(mark, node.kind, width, depth, outlineOfItsOwn(node))] : []))
 
   // A symbol that stands upright does not turn with its shape.
   const turn = node.rotation || 0
@@ -406,7 +419,7 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   const parts: FlatPart[] = []
   // An image shape keeps its slab under the picture: the card that shows around a fitted picture and through
   // the transparent parts of one.
-  for (const part of art || solid ? [] : symbolParts(node.kind, width, depth, dashes)) {
+  for (const part of art || solid ? [] : symbolParts(node.kind, width, depth, dashes, radius)) {
     const fill = toneColor(part.tone, style.fill)
     if (!fill && !stroke) continue
     // A zone's wall is a band as strong as the stage paints the wall, with no line of its own: the line is the floor's.
@@ -445,8 +458,9 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
     opacity: isZone ? 1 : opacity,
     fillOpacity: isZone ? opacity : 1,
     ...(dashes && { dash: dashes.dash }),
+    ...(radius !== undefined && { radius }),
     // Under a set that draws lines by hand, the outline is the pen's, and so are the lines of the fill (flat/freehand.ts).
-    parts: partsByHand(parts, { id: node.id, kind: node.kind, width, depth, dash: dashes?.dash, ...(filled && { fill: { block: nameBlock(node) } }) }, plan),
+    parts: partsByHand(parts, { id: node.id, kind: node.kind, width, depth, radius, dash: dashes?.dash, ...(filled && { fill: { block: nameBlock(node) } }) }, plan),
     image: picture ? buildPicture(node, picture) : solid,
     art,
     label: shapeLabel(node, inkBackground, art, sign ? 2 * sign.radius : 0),

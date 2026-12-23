@@ -101,9 +101,10 @@ function addPresetBody(slide: Slide, shape: FlatShape, label: FlatLabel | null, 
   const adjust = (units: number) => adjustment(units, m)
   switch (kind) {
     case 'box':
-      return addBody(slide, 'rect', base, label, m, link)
     case 'roundedBox':
-      return addBody(slide, 'roundRect', { ...base, rectRadius: adjust(cornerRadius(kind, width, height)) }, label, m, link)
+      // A box is a plain rectangle until its style says a corner radius: then it is the rounded rectangle of that corner.
+      if (kind === 'box' && shape.radius === undefined) return addBody(slide, 'rect', base, label, m, link)
+      return addBody(slide, 'roundRect', { ...base, rectRadius: adjust(cornerRadius(kind, width, height, shape.radius)) }, label, m, link)
     case 'zone': {
       // The title begins after the sign that the zone wears before it.
       const title = zoneTitle({ width, fontSize: label?.fontSize ?? 0 }, shape.sign ? 2 * shape.sign.radius : 0)

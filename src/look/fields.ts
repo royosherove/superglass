@@ -4,6 +4,8 @@ import { PALETTE } from '../model/defaults'
 import type { Swatch } from '../model/defaults'
 import { FILL_DIRECTIONS, FILL_RUN_WORDS, shapeFillRun, withFillChosen, withFillRun, withoutFillRun } from '../model/fillRun'
 import type { FillDirection } from '../model/fillRun'
+import { RADIUS_BOUNDS, radiusDrawn, withRadius } from '../model/radiusWord'
+import type { SaysRadius } from '../model/radiusWord'
 import type { Color, DrawingLook, ID, IconMode, NodeItem, NodeStyle, ShapeFont } from '../model/types'
 import { GLOW_BOUNDS, glowOf } from './glow'
 import type { SaysGlow } from './glow'
@@ -82,6 +84,16 @@ interface WrittenAmounts {
 export function readGlow(f: WrittenAmounts, style: SaysGlow): void {
   const glow = f.isNull('glow') ? 0 : f.number('glow', GLOW_BOUNDS.least, GLOW_BOUNDS.most)
   if (glow !== undefined) style.glow = glowOf({ glow }) > 0 ? glow : undefined
+}
+
+/**
+ * The corner radius of a style as an operation writes it: a number inside the bounds that a file keeps, laid by
+ * the hand that lays the word in the model. null and 0 take the radius away, and are written as `undefined` as
+ * the glow is.
+ */
+export function readRadius(f: WrittenAmounts, style: SaysRadius): void {
+  const radius = f.isNull('radius') ? 0 : f.number('radius', RADIUS_BOUNDS.least, RADIUS_BOUNDS.most)
+  if (radius !== undefined) style.radius = withRadius<SaysRadius>({}, radius).radius
 }
 
 /** What an operation wrote of a gradient: an end that it left out is absent, and `to` is null where it takes the gradient off. */
@@ -190,6 +202,17 @@ export function keepIconMode(to: Answer, node: NodeItem, written: Partial<NodeSt
   delete node.style.iconMode
   if (had !== undefined) sayCounted(to, 'icon taken off', node.id, iconModeTakenOffSays)
   else if (!counted(to, 'icon taken off', node.id)) sayCounted(to, 'no icon', node.id, iconModeNotSetSays)
+}
+
+/** For shapes that keep a corner radius that an operation wrote and are of a kind that draws none. */
+function radiusNotDrawnSays(shapes: number): string {
+  return `"radius" rounds the corners of a box and a rounded box: ${shapes} other ${shapes === 1 ? 'shape keeps' : 'shapes keep'} the word and ${shapes === 1 ? 'draws' : 'draw'} no corner radius.`
+}
+
+/** Says that a shape keeps the corner radius that an operation wrote on it and draws none: every kind keeps the word, as a file does. */
+export function sayRadiusKept(to: Answer, node: NodeItem, written: Partial<NodeStyle> | undefined): void {
+  if (written?.radius === undefined || radiusDrawn(node.kind, node.size, node.style) !== undefined) return
+  sayCounted(to, 'radius not drawn', node.id, radiusNotDrawnSays)
 }
 
 /** Whether the look of the drawing coloured the fill of this shape: taken out of the look, the shape has another. */

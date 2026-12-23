@@ -2,6 +2,7 @@ import { ARROW_HEADS, DASHES, ICON_MODES, SHAPE_FONTS } from '../../model/choice
 import { isHexColor, parseHex, toHex } from '../../model/colors'
 import { DEFAULT_EDGE_STYLE, DEFAULT_NODE_STYLE, KINDS } from '../../model/defaults'
 import { HOME_LOOP_COLORS } from '../../model/homeLoop'
+import { readRadiusWord } from '../../model/radiusWord'
 import type { AutoColor, Color, DashStyle, EdgeItem, NodeItem, ShapeKind } from '../../model/types'
 
 /**
@@ -59,6 +60,8 @@ export function soundNode(node: NodeItem): NodeItem {
       italic: style.italic === true,
       ...(style.font !== undefined && SHAPE_FONTS.includes(style.font) && { font: style.font }),
       opacity: number(style.opacity, 1, 0, 1),
+      // The corner radius is a word of the drawing: it stays where it is a length, within its bounds.
+      ...readRadiusWord(style),
     },
   }
   if (typeof node.imageSrc !== 'string' || !node.imageSrc) delete sound.imageSrc

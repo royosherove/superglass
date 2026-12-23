@@ -1,6 +1,8 @@
 import { artworkFor } from '../art/registry'
 import { artFootprint } from '../art/relief'
 import { rotateLocal } from '../model/geometry'
+import { radiusDrawn } from '../model/radiusWord'
+import type { SaysRadius } from '../model/radiusWord'
 import type { NodeItem, ShapeKind, Vec2 } from '../model/types'
 
 /**
@@ -79,9 +81,13 @@ function cloudPoints(hw: number, hd: number, segments = 120): Vec2[] {
   return out
 }
 
-/** Corner radius used for rounded boxes of a given footprint. */
-export function cornerRadius(kind: ShapeKind, width: number, depth: number): number {
+/**
+ * Corner radius used for rounded boxes of a given footprint. `drawn` is the radius that the shape's own style
+ * answers (`radiusDrawn`): a box and a rounded box take it, at most half their short side, in place of their own.
+ */
+export function cornerRadius(kind: ShapeKind, width: number, depth: number, drawn?: number): number {
   const m = Math.min(width, depth)
+  if ((kind === 'box' || kind === 'roundedBox') && drawn !== undefined && drawn > 0) return Math.min(drawn, m / 2)
   if (kind === 'roundedBox') return Math.min(16, m * 0.28)
   if (kind === 'zone') return Math.min(14, m * 0.2)
   if (kind === 'note' || kind === 'image') return Math.min(3, m * 0.1)
@@ -98,16 +104,20 @@ export function hexagonInset(width: number, depth: number): number {
   return Math.min(width * 0.25, depth * 0.5)
 }
 
-/** Closed footprint polygon for a kind at the given footprint size, in footprint-local coordinates. */
-export function footprintOutline(kind: ShapeKind, width: number, depth: number): Vec2[] {
+/**
+ * Closed footprint polygon for a kind at the given footprint size, in footprint-local coordinates. `drawn` is
+ * the corner radius that the shape's own style answers (see `cornerRadius`).
+ */
+export function footprintOutline(kind: ShapeKind, width: number, depth: number, drawn?: number): Vec2[] {
   const hw = Math.max(0.5, width / 2)
   const hd = Math.max(0.5, depth / 2)
   switch (kind) {
+    case 'box':
     case 'roundedBox':
     case 'zone':
     case 'note':
     case 'image':
-      return roundedRectPoints(hw, hd, cornerRadius(kind, width, depth))
+      return roundedRectPoints(hw, hd, cornerRadius(kind, width, depth, drawn))
     case 'diamond':
       return [
         { x: 0, z: -hd },
@@ -141,7 +151,6 @@ export function footprintOutline(kind: ShapeKind, width: number, depth: number):
     }
     case 'cloud':
       return cloudPoints(hw, hd)
-    case 'box':
     case 'pipe':
     case 'person':
     case 'text':
@@ -151,16 +160,22 @@ export function footprintOutline(kind: ShapeKind, width: number, depth: number):
 }
 
 /**
+ * A shape as far as its footprint goes. Of its style the corner radius alone is read: a shape handed in without
+ * its style has the corners of its kind, which is all that a shape made of artwork has.
+ */
+export type Footed = Pick<NodeItem, 'kind' | 'size' | 'art' | 'artSvg'> & { style?: SaysRadius }
+
+/**
  * The footprint outline of a particular shape, in footprint-local coordinates.
  * Prefer this over `footprintOutline(kind, …)` whenever you have the node: a shape made of artwork (kind 'art')
  * has the outline of its artwork, which only the node knows.
  */
-export function nodeFootprint(node: Pick<NodeItem, 'kind' | 'size' | 'art' | 'artSvg'>): Vec2[] {
+export function nodeFootprint(node: Footed): Vec2[] {
   if (node.kind === 'art') {
     const art = artworkFor(node)
     if (art) return artFootprint(art, node.size.width, node.size.depth)
   }
-  return footprintOutline(node.kind, node.size.width, node.size.depth)
+  return footprintOutline(node.kind, node.size.width, node.size.depth, radiusDrawn(node.kind, node.size, node.style))
 }
 
 /**

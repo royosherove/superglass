@@ -100,6 +100,8 @@ export interface DrawnShape {
   kind: ShapeKind
   width: number
   depth: number
+  /** The corner radius that a box or a rounded box draws (`FlatShape.radius`): its ring goes round that corner. */
+  radius?: number
   /** The dash that a zone says: its frame of dashes is then ONE pass of the pen in the pattern of that frame. */
   dash?: ShapeDash
   /** For a shape whose fill gets lines (`fillLinesInFlat`): the room that they leave free for its name, where it has one on its face. */
@@ -126,11 +128,12 @@ export function partsByHand(parts: FlatPart[], shape: DrawnShape, plan: Freehand
   if (plan === null || !lineByHandInFlat(plan, shape.kind, shape.dash)) return parts
   // A size that is no size has no ring: the geometry would draw one of its own smallest.
   if (!(shape.width > 0 && shape.depth > 0 && Number.isFinite(shape.width + shape.depth))) return parts
-  const penLine = (passes: 1 | 2): PathCommand[] => cubicsPath(freehandOutline(shape.id, bodyOutlines(shape.kind, shape.width, shape.depth), passes))
+  const rings = bodyOutlines(shape.kind, shape.width, shape.depth, shape.radius)
+  const penLine = (passes: 1 | 2): PathCommand[] => cubicsPath(freehandOutline(shape.id, rings, passes))
   const frame = shape.dash && parts.find((part) => part.role === DASHES_ROLE && part.stroke !== null && part.strokeWidth > 0)
   if (shape.dash && frame) {
     const { ink, gap } = zoneDashLengths(frame.strokeWidth, shape.dash)
-    const dashes = strokesPath(dashesRound(strokesOf(freehandOutline(shape.id, bodyOutlines(shape.kind, shape.width, shape.depth), 1)), ink, gap))
+    const dashes = strokesPath(dashesRound(strokesOf(freehandOutline(shape.id, rings, 1)), ink, gap))
     return dashes.length === 0 ? parts : parts.map((part) => (part === frame ? { ...part, path: dashes, dash: null } : part))
   }
   const outlined = parts.filter((part) => part.fill !== null && part.stroke !== null && part.strokeWidth > 0)
@@ -141,7 +144,7 @@ export function partsByHand(parts: FlatPart[], shape: DrawnShape, plan: Freehand
   if (line.length === 0) return parts
   const byHand: FlatPart = { role: FREEHAND_ROLE, path: line, fill: null, stroke: first.stroke, strokeWidth: first.strokeWidth, dash: null, ...(first.strokeOpacity !== undefined && { strokeOpacity: first.strokeOpacity }) }
   // The very call of the stage (scene/nodes/freehandLine.ts): the same strokes on the stage and in a file.
-  const fillLines = shape.fill ? cubicsPath(freehandFill(shape.id, bodyOutlines(shape.kind, shape.width, shape.depth), first.strokeWidth, shape.fill.block)) : []
+  const fillLines = shape.fill ? cubicsPath(freehandFill(shape.id, rings, first.strokeWidth, shape.fill.block)) : []
   const filled: FlatPart[] = fillLines.length > 0 ? [{ ...byHand, role: FILL_LINES_ROLE, path: fillLines, strokeWidth: first.strokeWidth * FILL.widthShare }] : []
   return parts.flatMap((part) => {
     if (!outlined.includes(part)) return [part]
