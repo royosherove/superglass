@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { PACKS_SAID_OFF_THE_BAR } from '../src/testing/plainPacks.ts'
 import { openApp } from './helpers.ts'
 
 /**
@@ -14,12 +15,12 @@ const INTERFACES = [
 ]
 /** The two general packs: no category of the bar, and no icon of it by pack until they are ticked. */
 const GENERAL = ['Architecture', 'Flow']
-/** The packs that are no icon of the bar until they are ticked: the two general ones, Cloud, which holds only zones, and Azure services, Cloudflare services, Data platforms, Files and programs, Google Cloud services, Incident response, Network and Threat modelling, which say that they stay off. */
-const OFF_AT_FIRST = ['Architecture', 'Azure services', 'Cloud', 'Cloudflare services', 'Data platforms', 'Files and programs', 'Flow', 'Google Cloud services', 'Incident response', 'Network', 'Threat modelling']
 
 /** Names from A to Z, capitals and marks not counted: the order of the ticks. */
 const letters = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
 const fromAToZ = (names: readonly string[]) => [...names].sort((one, other) => (letters(one) < letters(other) ? -1 : 1))
+/** The packs that are no icon of the bar until they are ticked: the two general ones, Cloud, which holds only zones, and the packs whose small file says that they stay off. */
+const OFF_AT_FIRST = fromAToZ([...GENERAL, 'Cloud', ...PACKS_SAID_OFF_THE_BAR.map((pack) => pack.name)])
 
 const library = (page: Page) => page.locator('.rail-library')
 const libraryButton = (page: Page) => page.locator('[data-rail="library"]')

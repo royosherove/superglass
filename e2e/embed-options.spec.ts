@@ -1,11 +1,13 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { pathToFileURL } from 'node:url'
 import { expect, test } from '@playwright/test'
 import type { Frame, Locator, Page } from '@playwright/test'
 import { VIEWER_FILE } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_ATTRIBUTE, BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
 import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
+import { heardOf, ROOT, viewerWith } from './embedKit.ts'
+import type { ViewerBuilt } from './embedKit.ts'
 
 // The options of a block in a page of a person's own: a made-up page opened by its file address with the
 // viewer's file beside it. A block that asks a height stands that tall from the first measure, so nothing under
@@ -18,12 +20,10 @@ import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStat
 test.describe.configure({ mode: 'serial' })
 test.use({ viewport: { width: 1000, height: 700 } })
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const FOLDER = join(ROOT, 'test-results', 'embed-options')
 const SCRIPT_LINE = `<script async src="${VIEWER_FILE}"></script>`
 
-const WITH_A_HANDLE = `import ${JSON.stringify(join(ROOT, 'src/embed/viewer/viewerFrame.tsx'))}
-import { bridge } from ${JSON.stringify(join(ROOT, 'src/scene/bridge'))}
+const HANDLE = `import { bridge } from ${JSON.stringify(join(ROOT, 'src/scene/bridge'))}
 Object.assign(window, { __camera: () => bridge.store.getState().camera.type })
 `
 
@@ -31,20 +31,14 @@ Object.assign(window, { __camera: () => bridge.store.getState().camera.type })
 const [THROUGH_A_LENS, FLAT] = ['PerspectiveCamera', 'OrthographicCamera']
 
 /** What this file reads of the sources while it runs: they import their neighbours without their endings, which the type check of this folder does not follow. */
-let blockOf: (diagram: object, options?: { view?: '2d' | '3d'; height?: number }) => { div: string }
-let diagram: { name: string; views: unknown[] }
+let blockOf: ViewerBuilt['blockOf']
+let diagram: ViewerBuilt['diagram']
 let sentences: { 'no JSON': string }
 
 test.beforeAll(async () => {
   test.setTimeout(300_000)
-  mkdirSync(FOLDER, { recursive: true })
-  const entry = join(FOLDER, 'frame-with-a-handle.tsx')
-  writeFileSync(entry, WITH_A_HANDLE)
-  const build: { buildViewer: (how: { folder: string; firstPageIn: string; entry: string }) => Promise<unknown> } = await import(pathToFileURL(join(ROOT, 'scripts/build-viewer.mjs')).href)
-  await build.buildViewer({ folder: FOLDER, firstPageIn: FOLDER, entry })
-  ;({ blockOf } = await import(pathToFileURL(join(ROOT, 'src/embed/block/blockTestkit.ts')).href))
+  ;({ blockOf, diagram } = await viewerWith(FOLDER, HANDLE))
   ;({ SENTENCES: sentences } = await import(pathToFileURL(join(ROOT, 'src/embed/loader/viewerSentences.ts')).href))
-  diagram = JSON.parse(readFileSync(join(ROOT, 'src/embed/build/firstPageDiagram.json'), 'utf8'))
 })
 
 /** A text of the page that is taller than the window: what stands under it is out of sight until the page is scrolled. */
@@ -57,9 +51,7 @@ const pageOf = (...parts: string[]): string => `<!doctype html><meta charset="ut
 async function opened(page: Page, text: string): Promise<string[]> {
   const name = `page-${test.info().testId}.html`
   writeFileSync(join(FOLDER, name), text)
-  const said: string[] = []
-  page.on('console', (line) => void (['error', 'warning'].includes(line.type()) && said.push(line.text())))
-  page.on('pageerror', (error) => void said.push(String(error)))
+  const said = heardOf(page)
   await page.goto(`${pathToFileURL(`${FOLDER}/`).href}${name}`, { waitUntil: 'domcontentloaded' })
   return said
 }

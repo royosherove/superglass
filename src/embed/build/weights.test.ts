@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { marks } from '../block/blockTestkit'
-import { weightLines, weightsOf } from './weights.ts'
+import { filesHead, weightLines, weightsOf } from './weights.ts'
 
 const TOP = '/opt/checkout'
 const MADE = `${marks(0)}helper.js`
@@ -40,6 +40,23 @@ describe('what weighs in the built scripts of the viewer', () => {
 
   it('refuses a module that is neither of a package nor of the repository', () => {
     expect(() => weightsOf([{ id: '/srv/elsewhere/part.ts', length: 1 }], TOP)).toThrow('neither of a package nor of the repository')
+  })
+
+  it('names a file of the repository by its path from the top where the table is by file, and a package by its name', () => {
+    expect(weightsOf(modules, TOP, 'file')).toEqual([
+      { name: 'three', length: 500 },
+      { name: 'src/scene/names/plate.ts', length: 200 },
+      { name: '@panes/sash', length: 150 },
+      { name: 'src/scene/stage.ts', length: 120 },
+      { name: 'src/name.mjs', length: 20 },
+      { name: 'package.json', length: 10 },
+      { name: 'made by the bundler', length: 5 },
+    ])
+    expect(() => weightsOf([{ id: '/srv/elsewhere/part.ts', length: 1 }], TOP, 'file')).toThrow('neither of a package nor of the repository')
+  })
+
+  it('says before the heaviest files how many they are and that a package is one line', () => {
+    expect(filesHead(30)).toMatch(/^The 30 heaviest files of the viewer\b.*\bpackage\b/)
   })
 
   it('writes the heaviest each as its length, its share of all and its name, and the others together in a last line', () => {

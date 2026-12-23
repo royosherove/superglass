@@ -113,6 +113,11 @@ describe('the name of a copy', () => {
     expect(name.slice(0, -' copy'.length)).toBe(face.repeat((name.length - ' copy'.length) / 2))
   })
 
+  it('takes a flag written in several signs out whole where the cut falls inside it', () => {
+    const flag = String.fromCodePoint(0x1f3f4, 0xe0067, 0xe0062, 0xe0073, 0xe0063, 0xe0074, 0xe007f)
+    expect(copyName(`${'n'.repeat(LIMITS.name - 10)}${flag}`, [])).toBe(`${'n'.repeat(LIMITS.name - 10)} copy`)
+  })
+
   it('is the word alone for a name of spaces', () => {
     expect(copyName('   ', [])).toBe('copy')
   })

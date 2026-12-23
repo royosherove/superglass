@@ -1,12 +1,14 @@
-import { existsSync, readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
 import { NOT_FOUND_HERE, guardRows, testFiles } from '../../scripts/guard-rows.mjs'
 import { importsOf } from './imports'
 
 /**
- * `npm run guards` runs the tests that read the source files of the whole repository as text. No import leads
- * from a new file to such a test, so the command finds them by the walker that they name. These rows hold that
- * it finds them, and that it says which tests it cannot find.
+ * `npm run guards` runs the tests that read the source files of the whole repository as text and those that
+ * hold a file made from other files. No import leads from a new file to such a test, so the command finds them
+ * by the walker that they name. These rows hold that it finds them, and that it says which tests it cannot find.
  */
 const found = guardRows()
 const everyFound = [...found.unit, ...found.server]
@@ -28,6 +30,9 @@ describe('the tests that npm run guards runs', () => {
     'src/voice/standIns.test.ts',
     'src/remote/health.test.ts',
     'src/model/validate.bundles.test.ts',
+    // By a made file.
+    'src/api/packPages.test.ts',
+    'src/model/kept.test.ts',
   ])('%s is one of them', (file) => {
     expect(found.unit).toContain(file)
   })
@@ -37,6 +42,30 @@ describe('the tests that npm run guards runs', () => {
     const importing = [...all.unit, ...all.server].filter((file) => importsOf(file).some((one) => new RegExp(`\\b${walker}\\b`).test(one.takes)))
     expect(importing).not.toEqual([])
     expect(importing.filter((file) => !everyFound.includes(file))).toEqual([])
+  })
+
+  describe('in a checkout with a new test', () => {
+    const made: string[] = []
+    afterAll(() => {
+      for (const folder of made) rmSync(folder, { recursive: true, force: true })
+    })
+
+    /** A small checkout of its own: one test in src by each name, with the text given. */
+    function checkoutWith(tests: Record<string, string>): string {
+      const root = mkdtempSync(join(tmpdir(), 'guard-rows-'))
+      made.push(root)
+      for (const folder of ['src/pages', 'cli', 'server', 'mcp']) mkdirSync(join(root, folder), { recursive: true })
+      for (const [name, text] of Object.entries(tests)) writeFileSync(join(root, 'src/pages', name), text)
+      return root
+    }
+
+    it('a test that holds a made file is one of them the day it is written, and a test that holds none is not', () => {
+      const root = checkoutWith({
+        'sum.test.ts': "it('adds', () => expect(1 + 1).toBe(2))\n",
+        'page.test.ts': "it('holds the page', () => expect(pageOf('pack')).toMatchFileSnapshot('pack.md'))\n",
+      })
+      expect(guardRows(root)).toEqual({ unit: ['src/pages/page.test.ts'], server: [] })
+    })
   })
 
   it('the unit tests stand apart from those of cli, server and mcp, which run with their own configuration', () => {

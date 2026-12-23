@@ -13,6 +13,7 @@ import { registerCommands, runCommand } from '../commands/registry'
 import type { ArchDocument, ID } from '../model/types'
 import { createDocument } from '../model/defaults'
 import { homeLoopsOf } from '../model/homeLoop'
+import { phasesOf } from '../model/phases'
 import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
 import { MAX_POLAR } from '../scene/stage/constants'
@@ -303,6 +304,23 @@ describe('a saved view on the person’s screen', () => {
     const told = await onAFlatStage(() => applyAndTell([{ type: 'view', mode: '3d', saved: id }, { type: 'view', mode: '3d', saved: 'v-gone' }]))
     expect(told.map((one) => one.did)).toEqual([`dropped: the saved view ${id} would show nothing of this diagram`, 'dropped: the saved view "v-gone" is not there'])
     expect(useUI.getState().viewMode).toBe('2d')
+  })
+
+  it('a whole pose that a program sends is held to the same: one that would show nothing of the diagram is dropped with its reason, the camera stays, and so does the view mode', async () => {
+    const setPose = vi.fn(async () => {})
+    bridge.camera = { ...camera, setPose } as unknown as CameraApi
+    const [dropped] = await onAFlatStage(() => applyAndTell([{ type: 'view', pose: FAR }]))
+    expect(dropped.did).toBe('dropped: the pose would show nothing of this diagram')
+    expect(setPose).not.toHaveBeenCalled()
+    expect(useUI.getState().viewMode).toBe('2d')
+  })
+
+  it('a whole pose that would show nothing is dropped before the phase beside it is taken: every phase stays in hand', async () => {
+    useDoc.setState((s) => ({ doc: applyOps(s.doc, [{ op: 'setPhase', name: 'Pilot line' }, { op: 'setPhase', name: 'Second hall' }]).doc }))
+    const [, later] = phasesOf(useDoc.getState().doc)
+    const [dropped] = await onAFlatStage(() => applyAndTell([{ type: 'view', pose: FAR, phase: later.id }]))
+    expect(dropped.did).toBe('dropped: the pose would show nothing of this diagram')
+    expect(useUI.getState().phaseAt).toBeNull()
   })
 
   it('says the id of a saved view that is not there as a text that was sent: cut, on one line, a mark that is not seen written out', async () => {

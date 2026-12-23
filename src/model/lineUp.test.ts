@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createEdge, createLayer, createNode } from './defaults'
-import { bendsThatTravel, canChange, fixedBlocksStay, oneDistanceABlock, planMoves } from './lineUp'
+import { bendsThatTravel, canChange, fixedBlocksStay, movableIds, oneDistanceABlock, planMoves, zonePassengers } from './lineUp'
 import type { DiagramContent, NodeItem } from './types'
 
 /** A diagram as one inside a shape is kept: layers, shapes and connectors, with nothing of a whole drawing. */
@@ -98,5 +98,70 @@ describe('what planning the moves tells of its work', () => {
     }
     expect(() => planMoves(content, { outer: { x: 150, z: 0 }, beside: { x: 2_050, z: 0 } }, full)).toThrow('full')
     expect(told).toBe(1)
+  })
+})
+
+/** A zone with a zone in it and a shape for each way of standing on a zone or beside it. */
+function zoned(): DiagramContent {
+  const nodes: NodeItem[] = [
+    createNode({ id: 'shelf', layerId: 'base', x: 320, z: 0, size: { width: 40, depth: 40 } }),
+    createNode({ id: 'outer', layerId: 'base', kind: 'zone', x: 0, z: 0, size: { width: 600, depth: 400 } }),
+    createNode({ id: 'held', layerId: 'base', x: 100, z: 100, size: { width: 40, depth: 40 } }),
+    createNode({ id: 'inner', layerId: 'base', kind: 'zone', x: 250, z: 0, size: { width: 200, depth: 150 } }),
+    createNode({ id: 'pinned', layerId: 'base', x: -100, z: 0, size: { width: 40, depth: 40 } }),
+    createNode({ id: 'upstairs', layerId: 'upper', x: 0, z: 0, size: { width: 40, depth: 40 } }),
+    createNode({ id: 'onEdge', layerId: 'base', x: -300, z: 0, size: { width: 40, depth: 40 } }),
+    createNode({ id: 'pastEdge', layerId: 'base', x: -301, z: 0, size: { width: 40, depth: 40 } }),
+    createNode({ id: 'backdrop', layerId: 'base', x: 0, z: 0, size: { width: 600, depth: 400 } }),
+  ]
+  nodes[4].locked = true
+  return { layers: [createLayer('Base', 0, 'base'), createLayer('Upper', 1, 'upper')], groundLayerId: 'base', nodes: Object.fromEntries(nodes.map((node) => [node.id, node])), edges: {}, views: [] }
+}
+
+describe('what rides along with a zone', () => {
+  it('a zone in the zone and what stands on that one, each once, in the order of the drawing', () => {
+    // `shelf` stands on the inner zone and outside the outer one: it comes after the outer zone's own.
+    expect(zonePassengers(zoned(), ['outer'])).toEqual(['held', 'inner', 'onEdge', 'shelf'])
+    expect(zonePassengers(zoned(), ['inner'])).toEqual(['shelf'])
+    // Of the zones asked the last is walked first.
+    expect(zonePassengers(zoned(), ['outer', 'held', 'inner'])).toEqual(['shelf', 'onEdge'])
+  })
+
+  it('not a locked shape, a shape of another layer or a shape as large as the zone', () => {
+    const riders = zonePassengers(zoned(), ['outer'])
+    expect(riders).not.toContain('pinned')
+    expect(riders).not.toContain('upstairs')
+    expect(riders).not.toContain('backdrop')
+  })
+
+  it('a shape whose centre is on the edge, and not one a unit past it', () => {
+    const riders = zonePassengers(zoned(), ['outer'])
+    expect(riders).toContain('onEdge')
+    expect(riders).not.toContain('pastEdge')
+  })
+
+  it('nothing on a layer that is locked or hidden, and nothing for a shape that is no zone', () => {
+    const locked = zoned()
+    locked.layers[0].locked = true
+    expect(zonePassengers(locked, ['outer'])).toEqual([])
+    const hidden = zoned()
+    hidden.layers[0].visible = false
+    expect(zonePassengers(hidden, ['outer'])).toEqual([])
+    expect(zonePassengers(zoned(), ['backdrop', 'gone'])).toEqual([])
+  })
+})
+
+describe('the shapes that may move', () => {
+  it('those asked, in the order asked, without what is gone or locked', () => {
+    expect(movableIds(zoned(), ['upstairs', 'gone', 'pinned', 'outer', 'held', 'outer'])).toEqual(['upstairs', 'outer', 'held', 'outer'])
+  })
+
+  it('none on a layer that is locked or hidden', () => {
+    const doc = zoned()
+    doc.layers[1].locked = true
+    expect(movableIds(doc, ['upstairs', 'held'])).toEqual(['held'])
+    doc.layers[1].locked = false
+    doc.layers[1].visible = false
+    expect(movableIds(doc, ['upstairs', 'held'])).toEqual(['held'])
   })
 })

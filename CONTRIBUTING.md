@@ -14,7 +14,7 @@ How a change comes in:
    fails, it names each place and what to do. The unit tests need about fourteen minutes. In the
    output, `[THREE_CJS_DEPRECATED]`, `localStorage is not available` and the linter's warnings are no
    faults. While you work, `npm test -- src/<path>` runs the tests under one path, and `npm run guards`
-   the tests that read the whole tree (20 seconds). The tests need a newer Node than the app:
+   the tests that read the whole tree (a minute). The tests need a newer Node than the app:
    22.22.2 or newer of 22, 24.15 or newer of 24, or 26 and newer. They pass on Linux with Node 22.22, 24.22
    and 26. The server's tests may ask an agent program that is installed on your computer for its version
    (`claude --version` and the like, and `kiro-cli whoami`); they send no message to one.

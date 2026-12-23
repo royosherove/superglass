@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { cleanName } from '../../src/files/table'
+import { cleanName, wholeName } from '../../src/files/table'
 import { HANDED_MOST } from '../../src/fromFile/bounds'
 import { cardOf } from '../../src/fromFile/draft/tail'
 import { held } from '../../src/fromFile/held'
@@ -36,9 +36,9 @@ function wayOn(seems: Seems, sendAnyway: boolean): string {
   return sendAnyway ? ' --send-anyway does not print it either.' : ''
 }
 
-/** The file's text as an agent is handed it, by the one answer to "may this file be handed to an agent", which is given the whole file; a file that is no text, or seems to hold a secret, is refused in the piece's own words. */
-function toPrint(bytes: Buffer, name: string, sendAnyway: boolean): Pick<FileSubject, 'text' | 'cut' | 'sentAnyway'> {
-  const { can, handed, seems } = held(name, { head: bytes.subarray(0, HANDED_MOST + 1), size: bytes.length, whole: bytes })
+/** The file's text as an agent is handed it, by the one answer to "may this file be handed to an agent", which is given the whole file and the whole of its name (`judged`); a file that is no text, or seems to hold a secret, is refused in the piece's own words, under the name that is said. */
+function toPrint(bytes: Buffer, judged: string, name: string, sendAnyway: boolean): Pick<FileSubject, 'text' | 'cut' | 'sentAnyway'> {
+  const { can, handed, seems } = held(judged, { head: bytes.subarray(0, HANDED_MOST + 1), size: bytes.length, whole: bytes })
   // What the file is comes before what it seems to hold.
   if (handed === null) throw new CliError(can === 'notText' ? notPlainText(name, ANY_AGENT) : can === 'empty' ? refusals.empty(name) : refusals.notHandedOver(name), EXIT.refused)
   if (seems !== null && !(sendAnyway && seems.mayBeSent)) throw new CliError(`${seemsSecretSays(name, seems, ANY_AGENT)}${wayOn(seems, sendAnyway)}`, EXIT.refused)
@@ -67,10 +67,11 @@ export const newFromOps = (name: string, id: string): string => `${commandName()
 
 async function drawFrom(ctx: Context, args: Parsed): Promise<Outcome> {
   const file = path.resolve(ctx.io.cwd, expandHome(args.positionals[0], ctx.io.home))
-  const name = cleanName(text(args, 'name') ?? path.basename(file))
+  const written = text(args, 'name') ?? path.basename(file)
+  const name = cleanName(written)
   const bytes = await fileBytes(file, name, ctx.io.pipeWithin)
   // Judged before anything is stored or printed: of a file that is refused nothing is kept.
-  const handed = toPrint(bytes, name, flag(args, 'send-anyway') === true)
+  const handed = toPrint(bytes, wholeName(written), name, flag(args, 'send-anyway') === true)
   const where = await resolveWhere(ctx.globals, ctx.io)
   const card = cardOf(await stored(where, bytes, name))
   const id = freeId(name, await idsOf(where))

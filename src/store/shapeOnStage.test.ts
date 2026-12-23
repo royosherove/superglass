@@ -8,7 +8,7 @@ import { NOTHING_WORN } from '../factory/story/looksAt'
 import type { ShapeDiffers } from '../model/shapeDiffers'
 import type { ID, NodeItem } from '../model/types'
 import { useDoc } from './docStore'
-import { anotherShapeFrom, bendsAsideFrom, otherPlaceFrom, shapeOnStage, useDocWithShapesOnStage, useShapeOnStage, wearOnStage, withShapesOnStage } from './shapeOnStage'
+import { bendsAsideFrom, otherPlaceFrom, shapeOnStage, useDocWithShapesOnStage, useShapeOnStage, wearOnStage, withShapesOnStage } from './shapeOnStage'
 import { useUI } from './uiStore'
 
 /*
@@ -58,15 +58,6 @@ describe('a shape as the stage draws it', () => {
       hold(phase)
       for (const shape of Object.values(doc().nodes)) if (shape.id !== REVIEW) expect(shapeOnStage(doc(), shape)).toBe(shape)
     }
-  })
-
-  it('says from which phase on a shape is drawn as another shape, and nothing where it is drawn as the file has it', () => {
-    expect(anotherShapeFrom(doc(), review())).toBeUndefined()
-    hold(FIXTURE_PHASES.today)
-    expect(anotherShapeFrom(doc(), review())).toBeUndefined()
-    hold(FIXTURE_PHASES.scale)
-    expect(anotherShapeFrom(doc(), review())?.id).toBe(FIXTURE_PHASES.pilot)
-    expect(anotherShapeFrom(doc(), Object.values(doc().nodes).find((shape) => shape.id !== REVIEW)!)).toBeUndefined()
   })
 })
 
@@ -325,14 +316,13 @@ describe('a shape that stands in another place from a later phase on, as the sta
     expect(withShapesOnStage(doc())).toBe(drawn)
   })
 
-  it('says from which phase on it stands at a place of an entry, and is no other shape for that', () => {
+  it('says from which phase on it stands at a place of an entry', () => {
     expect(otherPlaceFrom(doc(), review())).toBeUndefined()
     hold(FIXTURE_PHASES.today)
     expect(otherPlaceFrom(doc(), review())).toBeUndefined()
     for (const phase of [FIXTURE_PHASES.pilot, FIXTURE_PHASES.scale]) {
       hold(phase)
       expect(otherPlaceFrom(doc(), review())?.name).toBe('Pilot')
-      expect(anotherShapeFrom(doc(), review())).toBeUndefined()
       expect(otherPlaceFrom(doc(), doc().nodes.n_build)).toBeUndefined()
     }
   })

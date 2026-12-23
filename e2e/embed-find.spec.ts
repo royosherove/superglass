@@ -9,6 +9,7 @@ import { BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
 import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
 import { BAR_WIDE } from '../src/embed/viewer/readerBarShows.ts'
 import { SHAPES_BOUND } from '../src/embed/viewer/stillBound.ts'
+import { rested } from './embedKit.ts'
 
 // "Find" of an embedded diagram on the whole screen: a made-up page with the viewer's file beside it. In the
 // small frame the bar of the reader has no such word. On the whole screen a press on "Find" opens a field that
@@ -109,17 +110,7 @@ const read = (stage: Frame): Promise<(string | null | undefined)[][]> =>
 const onTheScreen = (page: Page): Promise<string | null> => page.evaluate(() => document.fullscreenElement?.tagName ?? null)
 
 /** Where the camera of a stage looks once it has come to rest: two readings a moment apart that agree. */
-async function looksAt(stage: Frame): Promise<number[]> {
-  let earlier: number[] = []
-  await expect
-    .poll(async () => {
-      const [before, now] = [earlier, await asked<number[]>(stage, '__looks')]
-      earlier = now
-      return before.join() === now.join()
-    })
-    .toBe(true)
-  return earlier
-}
+const looksAt = (stage: Frame): Promise<number[]> => rested(() => asked<number[]>(stage, '__looks'))
 
 /** Presses the control of the whole screen and waits until the frame has it, or has it no more, and the bar has heard so. */
 async function turnTheScreen(page: Page, stage: Frame, frame: Locator, to: 'IFRAME' | null): Promise<void> {

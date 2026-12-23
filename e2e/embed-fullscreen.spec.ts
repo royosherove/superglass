@@ -6,6 +6,7 @@ import type { Frame, Locator, Page } from '@playwright/test'
 import { VIEWER_FILE } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
 import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
+import { rested } from './embedKit.ts'
 
 // An embedded diagram on the whole screen: a made-up page with the viewer's file beside it. The last control of
 // the reader's bar asks the browser for the whole screen inside its press; the frame then fills the screen, the
@@ -90,17 +91,7 @@ const namesOf = (stage: Frame): Promise<{ ask: string; leave: string }> => stage
 const view = (stage: Frame): Promise<number[]> => stage.evaluate(() => (window as unknown as { __view: () => number[] }).__view())
 
 /** The view of a stage once its camera has come to rest: two readings a moment apart that agree. */
-async function atRest(stage: Frame): Promise<number[]> {
-  let earlier: number[] = []
-  await expect
-    .poll(async () => {
-      const [before, now] = [earlier, await view(stage)]
-      earlier = now
-      return before.join() === now.join()
-    })
-    .toBe(true)
-  return earlier
-}
+const atRest = (stage: Frame): Promise<number[]> => rested(() => view(stage))
 
 /** Where the frame stands in its page and how large, and the size of the window of the page. */
 const placed = (frame: Locator): Promise<{ box: number[]; window: number[] }> =>

@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { CLASSIC_THEME, shapeThemes } from '../../art'
 import { useKeeping } from '../../persistence/status'
 import { PACKS_OFF_THE_BAR } from '../../testing/makerPacks'
+import { PACKS_SAID_OFF_THE_BAR } from '../../testing/plainPacks'
 import { useDoc } from '../../store/docStore'
 import { chooseShapeGrouping } from '../../store/shapeGrouping'
 import { useUI } from '../../store/uiStore'
@@ -87,7 +88,7 @@ describe('the list “On the left bar”', () => {
     expect([at('C4 model').checked, at('Flow').checked]).toEqual([false, true])
     expect(localStorage.getItem(KEY)).toBe('{"agents":false,"c4":false,"flow":true}')
     click(at('Agents'))
-    expect(PACKS.map((pack) => pack.group).filter((name) => !ticked().includes(name))).toEqual(['Architecture', 'Azure services', 'C4 model', 'Cloud', 'Cloudflare services', 'Data platforms', 'Files and programs', 'Google Cloud services', 'Incident response', 'Network', 'Threat modelling'])
+    expect(PACKS.map((pack) => pack.group).filter((name) => !ticked().includes(name))).toEqual(['Architecture', 'C4 model', 'Cloud', ...PACKS_SAID_OFF_THE_BAR.map((pack) => pack.name)].sort())
   })
 
   it.each(PACKS_OFF_THE_BAR)('has a row for $name, a pack that says it stays off the bar, with no tick in a browser that never chose, under the picture of its first shape; its tick is kept under the pack’s folder, and “Reset” takes it off again', ({ folder, name, first }) => {

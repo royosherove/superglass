@@ -24,6 +24,7 @@ import { homeLoopsOf } from '../model/homeLoop'
 import type { Rect2 } from '../model/geometry'
 import { newId } from '../model/ids'
 import { layerById, layerIndex } from '../model/layers'
+import { cleanText, cutTo, nameTyped } from '../model/line'
 import { isStickyNote, readsAsMarkdown } from '../model/noteDoc'
 import { readNotePictures } from '../model/noteDocPictures'
 import { connectorIn, shapeIn } from '../model/neighbours'
@@ -253,9 +254,16 @@ function isRecord(value: unknown): value is Raw {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function text(value: unknown, max = MAX_LABEL_LENGTH): string | undefined {
+function text(value: unknown, max: number): string | undefined {
   return typeof value === 'string' ? value.slice(0, max) : undefined
 }
+
+/** The words that a person reads, cleaned as the reader of a file cleans them and then cut at a whole letter. */
+function words(value: unknown, clean: (written: string) => string, max: number): string | undefined {
+  return typeof value === 'string' ? cutTo(clean(value), max) : undefined
+}
+
+const labelOf = (value: unknown): string | undefined => words(value, (written) => cleanText(written, 'label'), MAX_LABEL_LENGTH)
 
 function finite(value: unknown, min = -1e7, max = 1e7): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : undefined
@@ -368,7 +376,7 @@ function parseNode(raw: unknown, theme: string): NodeItem | null {
   const place = {
     id,
     layerId: text(raw.layerId, 200) ?? '',
-    label: text(raw.label),
+    label: labelOf(raw.label),
     x: finite(position.x),
     z: finite(position.z),
     lift: finite(raw.lift, 0, 1e5),
@@ -477,7 +485,7 @@ function parseEdge(raw: unknown, nodeIds: ReadonlySet<ID>, sankeys: ReadonlyMap<
     sourceOffset: finite(source.offset, -1, 1),
     targetOffset: finite(target.offset, -1, 1),
     routing: oneOf(raw.routing, ROUTINGS),
-    label: text(raw.label),
+    label: labelOf(raw.label),
     style: defined<Partial<EdgeStyle>>({
       color: autoColor(style.color),
       width: finite(style.width, 0.25, 100),
@@ -597,7 +605,7 @@ export function parseFragment(input: string): ClipboardFragment | null {
   for (const node of nodes) {
     const look = ownEntry(rawLooks, node.layerId)
     if (!isRecord(look) || layerLooks.has(node.layerId)) continue
-    const name = text(look.name, MAX_LAYER_NAME_LENGTH)?.trim()
+    const name = words(look.name, nameTyped, MAX_LAYER_NAME_LENGTH)?.trim()
     const tint = color(look.color)
     if (name || tint) layerLooks.set(node.layerId, { name: name ?? '', color: tint ?? '' })
   }

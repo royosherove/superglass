@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
+import * as model from '../../model/lineUp'
 import type { NewNodeInput } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
 import { edgesWithin, movableIds, moveSet, onZoneTitle, zonePassengers } from './zones'
@@ -78,6 +79,31 @@ describe('zonePassengers', () => {
       { id: 'b', x: 100, z: 0 },
     ])
     expect(zonePassengers(doc, ['zone', 'a'])).toEqual(['b'])
+  })
+
+  it('is the walk of the model, and the list of what may move is the model\'s', () => {
+    expect(zonePassengers).toBe(model.zonePassengers)
+    expect(movableIds).toBe(model.movableIds)
+  })
+})
+
+describe('a drag of a zone with what stands on it', () => {
+  const doc = docWith([
+    { id: 'outer', kind: 'zone', x: 0, z: 0, size: { width: 600, depth: 400 } },
+    { id: 'pinned', x: -100, z: 0, size: { width: 40, depth: 40 }, locked: true },
+    { id: 'upstairs', x: 0, z: 0, size: { width: 40, depth: 40 }, layerId: 'upper' },
+    { id: 'inner', kind: 'zone', x: 250, z: 0, size: { width: 200, depth: 150 } },
+    { id: 'shelf', x: 320, z: 0, size: { width: 40, depth: 40 } }, // on the inner zone, outside the outer one
+    { id: 'onEdge', x: -300, z: 0, size: { width: 40, depth: 40 } },
+    { id: 'pastEdge', x: -301, z: 0, size: { width: 40, depth: 40 } },
+  ])
+
+  it('takes the zone in it with its shape and the shape on the edge; not the locked one, the one upstairs or the one past the edge', () => {
+    expect(moveSet(doc, ['outer'], true)).toEqual(['outer', 'inner', 'onEdge', 'shelf'])
+  })
+
+  it('leaves a locked shape that was asked for and still takes what stands on the zone', () => {
+    expect(moveSet(doc, ['pinned', 'outer', 'upstairs'], true)).toEqual(['outer', 'upstairs', 'inner', 'onEdge', 'shelf'])
   })
 })
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { dataUrl } from './base64'
 import { FILE_LIMITS } from './limits'
 import { sha256 } from './sha256'
-import { addEntry, cleanName, entry, entryOf, factsOf, isFull, pastInside, readFiles, type DocFile } from './table'
+import { addEntry, cleanName, entry, entryOf, factsOf, isFull, pastInside, readFiles, wholeName, type DocFile } from './table'
 import { tableOf } from './tableTestkit'
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
@@ -33,6 +33,18 @@ describe('cleanName: a file’s name is a stranger’s text', () => {
 
   it('gives a name to what has none', () => {
     expect([cleanName(''), cleanName('..'), cleanName('dir/'), cleanName(7)]).toEqual(['file', 'file', 'file', 'file'])
+  })
+
+  it('keeps the whole of a long name for what judges a file, cleaned as the name that is said', () => {
+    const long = `dir/ ${'a'.repeat(300)}\u0000.env `
+    expect(wholeName(long)).toBe(`${'a'.repeat(300)}.env`)
+    expect(cleanName(long)).toBe('a'.repeat(FILE_LIMITS.name))
+  })
+
+  it('reads a name of 120 characters or fewer whole as it reads it cut', () => {
+    for (const name of ['../../etc/passwd', 'C:\\Users\\me\\photo.png', 'one\r\ntwo\u0000\u2028.txt', '', '..', 'dir/', 7, 'a'.repeat(FILE_LIMITS.name)]) {
+      expect(wholeName(name)).toBe(cleanName(name))
+    }
   })
 })
 

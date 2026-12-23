@@ -58,6 +58,13 @@ describe('the limits of the properties panel', () => {
     expect(withinLabelLimit(straddling)).toBe('x'.repeat(LABEL_LIMIT - 1))
   })
 
+  it('keeps a flag written in several signs whole at the limit, or takes none of it', () => {
+    const flag = String.fromCodePoint(0x1f3f4, 0xe0067, 0xe0062, 0xe0073, 0xe0063, 0xe0074, 0xe007f)
+    expect(withinLabelLimit(`${'x'.repeat(LABEL_LIMIT - 3)}${flag} and more`)).toBe('x'.repeat(LABEL_LIMIT - 3))
+    const fits = `${'x'.repeat(LABEL_LIMIT - flag.length)}${flag}`
+    expect(withinLabelLimit(`${fits} and more`)).toBe(fits)
+  })
+
   it('clamps', () => {
     expect(clampTo(5, 0, 10)).toBe(5)
     expect(clampTo(-5, 0, 10)).toBe(0)

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- A long text that is cut to its length keeps a flag of England, Scotland or Wales whole or leaves
+  it out in five more places: a text typed in the side panel, the texts of a story, the name of a
+  copy of a drawing, the sentence that "Draw from a file…" shows of an agent’s answer, and what
+  an agent is told that each of its actions did. Before, a part of the flag could stay at the end.
+- Draw from a file holds back a Terraform file that stores a secret as plain text: a field named
+  `secret_string`, `secret_data`, `secret_string_wo`, `secret_data_wo` or `secret_binary` that is
+  set to a plain text. It also holds back a script that hands a secret's text to a command with
+  `--secret-string`. You are told the line, never the value. A value that points elsewhere, such
+  as a variable or a `file://` path, is not held. A file that only names a stored secret by its
+  address (ARN) is no longer held back.
 - File, Browse examples has a third incident response playbook on the tab "Security": "Data
   leaves through a staff account", for what is often called an insider threat. It is drawn with
   the shapes of the pack Incident response: an Incident with a STRIDE mark that says I R, for

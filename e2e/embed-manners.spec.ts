@@ -10,6 +10,7 @@ import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStat
 import { SHAPES_BOUND } from '../src/embed/viewer/stillBound.ts'
 import { TECH } from '../src/name.mjs'
 import { CLICK_TRAVEL, DEFAULT_GESTURES, give } from '../src/pointer/gestures.ts'
+import { rested } from './embedKit.ts'
 
 // A diagram as a guest in a page of a person's own: a made-up report with two diagrams, text above, between
 // and under them, opened by its file address with the viewer's file beside it. The build of this file is the
@@ -120,17 +121,7 @@ const nearness = async (stage: Frame): Promise<number> => (await view(stage))[0]
  * The view of a stage once its camera has come to rest: two readings a moment apart that agree. A camera that
  * was told to move may not have begun: a case waits for the move itself first, then asks this.
  */
-async function atRest(stage: Frame): Promise<number[]> {
-  let earlier: number[] = []
-  await expect
-    .poll(async () => {
-      const [before, now] = [earlier, await view(stage)]
-      earlier = now
-      return before.join() === now.join()
-    })
-    .toBe(true)
-  return earlier
-}
+const atRest = (stage: Frame): Promise<number[]> => rested(() => view(stage))
 
 /** The report with two diagrams, both shown, the pointer over the middle of the first. */
 async function twoDiagrams(page: Page): Promise<{ first: Frame; second: Frame; at: { x: number; y: number }; said: string[] }> {

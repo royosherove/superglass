@@ -8,6 +8,7 @@ import { VIEWER_FILE } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
 import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
 import { BAR_WIDE } from '../src/embed/viewer/readerBarShows.ts'
+import { rested } from './embedKit.ts'
 
 // The saved views of an embedded diagram on the whole screen: a made-up page with the viewer's file beside it.
 // In the small frame the bar of the reader has no word for them and the arrows are the page's. On the whole
@@ -117,17 +118,7 @@ const read = (stage: Frame): Promise<(string | null | undefined)[][]> =>
 const onTheScreen = (page: Page): Promise<string | null> => page.evaluate(() => document.fullscreenElement?.tagName ?? null)
 
 /** Where the camera of a stage looks once it has come to rest: two readings a moment apart that agree. Flat: 0, the place looked at and the zoom in per cent; through the lens: 1, the place looked at and where the camera stands. */
-async function looksAt(stage: Frame): Promise<number[]> {
-  let earlier: number[] = []
-  await expect
-    .poll(async () => {
-      const [before, now] = [earlier, await asked<number[]>(stage, '__looks')]
-      earlier = now
-      return before.join() === now.join()
-    })
-    .toBe(true)
-  return earlier
-}
+const looksAt = (stage: Frame): Promise<number[]> => rested(() => asked<number[]>(stage, '__looks'))
 
 /** Presses the control of the whole screen and waits until the frame has it, or has it no more, and the bar has heard so. */
 async function turnTheScreen(page: Page, stage: Frame, frame: Locator, to: 'IFRAME' | null): Promise<void> {

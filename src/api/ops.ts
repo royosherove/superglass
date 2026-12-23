@@ -23,7 +23,7 @@ import { callAloneWords } from '../factory/advice/callAlone'
 import { startsAgainAt } from '../factory/advice/startAgain'
 import { isStickyNote, readsAsMarkdown } from '../model/noteDoc'
 import { goneNewlyNamed, picturesNotNamed } from '../model/noteDocBlocks'
-import { picturesLeftOutOfCopies, picturesThere } from '../model/noteDocPictures'
+import { picturesThere } from '../model/noteDocPictures'
 import { endElsewhereFirst, phasesOf, placeSaidFrom } from '../model/phases'
 import { canvasPictureFill, canvasPictureId, PICTURE_TILE, PICTURE_WORDS, withCanvasPicture } from '../model/pictureFill'
 import { markPatch } from '../model/shapeColours'
@@ -83,8 +83,8 @@ import type { SheetBox, SheetShape } from '../model/layerSheet'
 import { keptSheetMargin, rectSheetBox, sheetBoxRect } from '../model/sheetPlace'
 import { dropWhatItsKindHad } from '../model/wentWithKind'
 import { applyWrap, planWrap, wrapShape } from '../model/wrap'
-import { homeLoopsLetGoSentence, homeLoopsNotCopiedSentence, homeLoopsUnwrappedSentence } from '../model/homeLoopTravel'
-import { homeLoopsCopied, layCopies, sankeysCopied, shiftOnto, someFoundRoom, storeysLacking } from '../model/copy'
+import { homeLoopsLetGoSentence, homeLoopsUnwrappedSentence } from '../model/homeLoopTravel'
+import { homeLoopsCopied, layCopies, sankeysCopied, shiftOnto, storeysLacking } from '../model/copy'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
 import { gridColourReads } from '../model/gridLook'
@@ -174,6 +174,7 @@ import type {
 } from '../model/types'
 import { arrangedLeaves, leftToFixIn } from './arrangedLeaves'
 import { NOT_BUNDLED } from './bundlesSaid'
+import { copiesLaidSaid } from './copiesLaidSaid'
 import { arrangingCures, checkContent, checkWork, columnsWidth, loopsLeft, summarizeFindings } from './check'
 import type { LoopsKept } from './check'
 import { findConcept } from './conceptNamed'
@@ -182,7 +183,7 @@ import { CONNECTOR_TEXT_COLOURS } from './diff'
 import type { DecisionDoor } from './decisions'
 import { explanationField, heldByHandAlone } from './explanationField'
 import { didYouMean, distance, Fields, insideCurlyMarks, isRecord, isUsableId, LONGEST_SHOWN, MOST_IDS_SHOWN, OpError, show, showLines, showSome, showWhole } from './fields'
-import { HIDDEN_WORDS, homeLoopAdded, homeLoopListed, homeLoopsCopiedSaid, homeLoopPassesNoMore, homeLoopPassRefused, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, moreLeftHomeLoops, MOST_LEFT_SAID, noHomeLoopBetween, noLoopWide, noHomeLoopCalled, noHiddenTrip, noHomeLoopRef, noPassedList, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END, stillPassed, tooManyPassed } from './homeLoopSaid'
+import { HIDDEN_WORDS, homeLoopAdded, homeLoopListed, homeLoopPassesNoMore, homeLoopPassRefused, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, moreLeftHomeLoops, MOST_LEFT_SAID, noHomeLoopBetween, noLoopWide, noHomeLoopCalled, noHiddenTrip, noHomeLoopRef, noPassedList, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END, stillPassed, tooManyPassed } from './homeLoopSaid'
 import type { LoopShapesSaid, NoPassed, ShapeSaid } from './homeLoopSaid'
 import { behindSays, readBy, sayAsRead } from './connectorRead'
 import type { ConnectorNoted } from './connectorRead'
@@ -5618,14 +5619,21 @@ function layOrder(c: Context, content: DiagramContent, sankey: ID, order: OrderS
   return leave(column)
 }
 
-/**
- * `setSankey` on a Sankey that stands. Its links are laid first, then what `replace` takes away, then the
- * record with its columns, then the order: each reads what the one before it left. The Sankey is not laid out
- * here: the batch lays it out once, at its end.
- */
-function changeSankey(c: Context, f: Fields, scope: Scope, read: SankeysRead, was: Sankey): OpResult {
+type SankeyChangeSent = {
+  replace: boolean
+  links: LinkSent[]
+  layer: ID
+  record: SankeyPatch
+  columnsAsked: Record<string, unknown> | null | undefined
+  handAsked: Record<string, unknown> | null | undefined
+  order: OrderSent | undefined
+  /** Nothing but links was sent: no `replace`, no field of the record, no columns, no hand, no order. */
+  linksAlone: boolean
+}
+
+/** What a `setSankey` on a Sankey that stands was sent, each field refused in the order it is read. Nothing is laid here. */
+function sankeyChangeSent(c: Context, f: Fields, scope: Scope, bars: readonly NodeItem[], was: Sankey): SankeyChangeSent {
   const { content } = scope
-  const bars = read.barsOf(was.id)
   const replace = f.boolean('replace') ?? false
   const links = f.peek('links') === undefined ? [] : linksSent(c, f, bars, replace)
   if (replace && links.length === 0) return c.fail(REPLACE_NEEDS_LINKS)
@@ -5641,6 +5649,18 @@ function changeSankey(c: Context, f: Fields, scope: Scope, read: SankeysRead, wa
   f.finish()
   const linksAlone = !replace && Object.keys(record).length === 0 && columnsAsked === undefined && handAsked === undefined && order === undefined
   if (links.length === 0 && linksAlone) return c.fail(NOTHING_TO_LAY)
+  return { replace, links, layer, record, columnsAsked, handAsked, order, linksAlone }
+}
+
+/**
+ * `setSankey` on a Sankey that stands. Its links are laid first, then what `replace` takes away, then the
+ * record with its columns, then the order: each reads what the one before it left. The Sankey is not laid out
+ * here: the batch lays it out once, at its end.
+ */
+function changeSankey(c: Context, f: Fields, scope: Scope, read: SankeysRead, was: Sankey): OpResult {
+  const { content } = scope
+  const bars = read.barsOf(was.id)
+  const { replace, links, layer, record, columnsAsked, handAsked, order, linksAlone } = sankeyChangeSent(c, f, scope, bars, was)
   // A locked bar keeps its Sankey from every table, as it keeps it from a pasted one.
   const locked = links.length > 0 ? lockedBarsOf(content, was.id).map((bar) => bar.id) : []
   if (locked.length > 0) return c.fail(lockedBarsTakeNoLinks(was.id, listed(locked), locked[0], locked.length))
@@ -6807,15 +6827,7 @@ const copyShapes: Handler = (c, f, scope) => {
   const lines = [`Copied ${some(ids.length, 'shape')}${made.edgeIds.length > 0 ? ` and ${some(made.edgeIds.length, 'connector')}` : ''} ${where}: ${news}.`]
   if (came.size > 0) lines.push(`${came.size} of the shapes came with ${zonesOf(came)}.`)
   else if (notTaken.size > 0) lines.push(notTakenSays(notTaken, `${notTaken.size === 1 ? 'was' : 'were'} not copied`, 'copy'))
-  // Copied bars with the bands between them are a Sankey of their own, never bands of the Sankey of their originals.
-  if (made.sankeyIds.length > 0) lines.push(`The copied bands are ${made.sankeyIds.length === 1 ? 'a Sankey' : 'Sankeys'} of their own, ${listed(made.sankeyIds)}.`)
-  if (made.full) {
-    const found = made.sankeyIds.length > 0 ? someFoundRoom(made.sankeyIds.length, made.sankeysLeft ?? 0) : 'the copied bands are plain connectors'
-    lines.push(`${made.full === 'diagram' ? `${target.where[0].toUpperCase()}${target.where.slice(1)}` : 'The document'} holds ${counted(made.full === 'diagram' ? SANKEY_LIMITS.sankeys : SANKEY_LIMITS.sankeysOfDocument)} Sankeys, which is the most: ${found}.`)
-  }
-  if (made.picturesPast) lines.push(`${picturesLeftOutOfCopies(made.picturesPast, LIMITS.explanationPictures)} Each is a picture that is gone in its copy.`)
-  if (made.homeLoopIds) lines.push(homeLoopsCopiedSaid(made.homeLoopIds.length, listed(made.homeLoopIds)))
-  if (made.homeLoopsPast) lines.push(homeLoopsNotCopiedSentence(made.homeLoopsPast))
+  lines.push(...copiesLaidSaid(made, target.where, { sankeyIds: listed(made.sankeyIds), homeLoopIds: listed(made.homeLoopIds ?? []) }))
   if (storeys && storeys.added.length > 0) lines.push(`Added the ${storeys.added.length === 1 ? 'layer' : 'layers'} ${listed(storeys.added.map(nameLayer))} to keep the copies on the storeys of their originals.`)
   const opening = shapes.filter((node) => node.explodesTo).length
   if (opening > 0) lines.push(opening === 1 ? '1 copy opens the same diagram as its original.' : `${opening} copies open the same diagrams as their originals.`)

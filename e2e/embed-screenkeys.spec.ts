@@ -1,11 +1,13 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { pathToFileURL } from 'node:url'
 import { expect, test } from '@playwright/test'
 import type { Frame, Locator, Page } from '@playwright/test'
 import { VIEWER_FILE } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
 import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
+import { heardOf, ROOT, viewerWith } from './embedKit.ts'
+import type { ViewerBuilt } from './embedKit.ts'
 
 // The keys of an embedded diagram on the whole screen: a made-up page with the viewer's file beside it. In the
 // small frame L, V and Backspace change nothing. On the whole screen L opens and closes the list of "Layers"
@@ -18,11 +20,9 @@ import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStat
 
 test.use({ viewport: { width: 1000, height: 700 }, colorScheme: 'dark' })
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const FOLDER = join(ROOT, 'test-results', 'embed-screenkeys')
 const from = (file: string): string => JSON.stringify(join(ROOT, file))
-const WITH_A_HANDLE = `import ${from('src/embed/viewer/viewerFrame.tsx')}
-import { goInside } from ${from('src/embed/viewer/wayInside')}
+const HANDLE = `import { goInside } from ${from('src/embed/viewer/wayInside')}
 import { serializeDocument } from ${from('src/model/validate')}
 import { useDoc } from ${from('src/store/docStore')}
 Object.assign(window, {
@@ -32,22 +32,12 @@ Object.assign(window, {
 })
 `
 
-interface Drawing {
-  nodes: Record<string, { explodesTo?: string }>
-}
-
-let blockOf: (diagram: object, options?: { height?: number }) => { div: string }
-let diagram: Drawing
+let blockOf: ViewerBuilt['blockOf']
+let diagram: ViewerBuilt['diagram']
 
 test.beforeAll(async () => {
   test.setTimeout(300_000)
-  mkdirSync(FOLDER, { recursive: true })
-  const entry = join(FOLDER, 'frame-with-a-handle.tsx')
-  writeFileSync(entry, WITH_A_HANDLE)
-  const build: { buildViewer: (how: { folder: string; firstPageIn: string; entry: string }) => Promise<unknown> } = await import(pathToFileURL(join(ROOT, 'scripts/build-viewer.mjs')).href)
-  await build.buildViewer({ folder: FOLDER, firstPageIn: FOLDER, entry })
-  ;({ blockOf } = await import(pathToFileURL(join(ROOT, 'src/embed/block/blockTestkit.ts')).href))
-  diagram = JSON.parse(readFileSync(join(ROOT, 'src/embed/build/firstPageDiagram.json'), 'utf8'))
+  ;({ blockOf, diagram } = await viewerWith(FOLDER, HANDLE))
 })
 
 /** A page that holds the block. */
@@ -59,10 +49,8 @@ async function opened(page: Page): Promise<{ frame: Locator; stage: Frame; stran
   )
   const home = pathToFileURL(`${FOLDER}/`).href
   const asked: string[] = []
-  const said: string[] = []
   page.on('request', (request) => asked.push(request.url()))
-  page.on('console', (line) => void (['error', 'warning'].includes(line.type()) && said.push(line.text())))
-  page.on('pageerror', (error) => void said.push(String(error)))
+  const said = heardOf(page)
   await page.goto(`${home}${name}`, { waitUntil: 'domcontentloaded' })
   const block = page.locator(`div.${BLOCK_CLASS.written}`)
   await expect(block).toHaveAttribute(STATE_ATTRIBUTE, 'shown', { timeout: 60_000 })

@@ -2,6 +2,7 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PACKS_SAID_OFF_THE_BAR } from '../../testing/plainPacks'
 import { barPacks, packGroups } from './packGroups'
 
 /*
@@ -16,6 +17,8 @@ const KEY = 'superglass.railPacks'
 /** The bar before a choice: every pack but Flow, Architecture, the pack that holds only zones and the pack that says it stays off, in the bar's order. */
 const BEFORE_A_CHOICE = barPacks().map((pack) => pack.group)
 const FOLDERS = packGroups().map((pack) => pack.pack)
+/** The packs that are off the bar before a choice: the two general ones, the one that holds only zones, and those that say they stay off. */
+const OFF_BEFORE_A_CHOICE = ['Flow', 'Architecture', 'Cloud', ...PACKS_SAID_OFF_THE_BAR.map((pack) => pack.name)]
 
 /** The ticks loaded over what the browser keeps, with a reader that names the packs on the bar each time it is drawn. */
 async function loaded(kept?: string) {
@@ -48,11 +51,11 @@ afterEach(() => {
 })
 
 describe('the packs that a person ticked for the left bar', () => {
-  it('are, before a choice, every pack but Flow, Architecture, the pack that holds only zones and the packs that say they stay off, “Network”, “Files and programs”, “Data platforms”, “Threat modelling” and “Incident response” among them, in the bar’s order', async () => {
+  it('are, before a choice, every pack but Flow, Architecture, the pack that holds only zones and the packs that say they stay off, in the bar’s order', async () => {
     const { onBar } = await loaded()
     expect(onBar()).toEqual(BEFORE_A_CHOICE)
-    expect(onBar()).toHaveLength(FOLDERS.length - 11)
-    expect(onBar().filter((name) => name === 'Flow' || name === 'Architecture' || name === 'Cloud' || name === 'Cloudflare services' || name === 'Azure services' || name === 'Google Cloud services' || name === 'Network' || name === 'Files and programs' || name === 'Data platforms' || name === 'Threat modelling' || name === 'Incident response')).toEqual([])
+    expect(onBar()).toHaveLength(FOLDERS.length - OFF_BEFORE_A_CHOICE.length)
+    expect(onBar().filter((name) => OFF_BEFORE_A_CHOICE.includes(name))).toEqual([])
   })
 
   it('keeps each tick under one key of this browser, true or false for a pack’s folder, and draws again whoever shows the bar', async () => {
@@ -77,7 +80,7 @@ describe('the packs that a person ticked for the left bar', () => {
     expect(onBar()).toEqual([])
     expect(Object.values(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, boolean>)).toEqual(FOLDERS.map(() => false))
     tick(FOLDERS, true)
-    expect(onBar()).toEqual([...BEFORE_A_CHOICE.slice(0, -3), 'Flow', 'Architecture', 'C4 model', 'Open Factory Spec', 'Cloud', 'Abstract bindings', 'Cloudflare services', 'Azure services', 'Google Cloud services', 'Network', 'Files and programs', 'Data platforms', 'Threat modelling', 'Incident response'])
+    expect(onBar()).toEqual([...BEFORE_A_CHOICE.slice(0, -3), 'Flow', 'Architecture', 'C4 model', 'Open Factory Spec', 'Cloud', 'Abstract bindings', ...PACKS_SAID_OFF_THE_BAR.map((pack) => pack.name)])
     expect(onBar()).toHaveLength(FOLDERS.length)
   })
 

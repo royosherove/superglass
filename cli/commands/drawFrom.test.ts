@@ -145,13 +145,14 @@ describe('superglass draw-from', () => {
     expect(ran.out.split('\n').filter((line) => line.startsWith('{"op":"addShape","kind":"image"'))).toEqual([])
   })
 
-  it('judges a Terraform file by its blocks too: a short name set to a plain text in an environment and a field of a private key are refused with their line, and printed with --send-anyway', async () => {
+  it('judges a Terraform file by its blocks too: a short name set to a plain text in an environment, a field of a private key and the text of a kept secret are refused with their line, and printed with --send-anyway', async () => {
     const files = await folder('terraform-files')
     const dir = await folder('terraform')
     const value = ['Made7Up', 'sorter', '0042'].join('-')
     const worker = `resource "aws_lambda_function" "sorter" {\n  environment {\n    variables = {\n      SORTER_PASS = "${value}"\n    }\n  }\n}\n`
     const host = `resource "depot_host" "sorter" {\n  private_key = "${value}"\n}\n`
-    const made = [['worker.tf', worker, 'line 4: a password set to a plain value'], ['host.tf', host, 'line 2: a private key set to a plain value']] as const
+    const kept = `resource "depot_secret_version" "sorter" {\n  secret_string = "${value}"\n}\n`
+    const made = [['worker.tf', worker, 'line 4: a password set to a plain value'], ['host.tf', host, 'line 2: a private key set to a plain value'], ['kept.tf', kept, 'line 2: a secret set to a plain value']] as const
     for (const [name, text, where] of made) {
       await writeFile(path.join(files, name), text)
       const ran = await arch3d(['draw-from', path.join(files, name)], { cwd: dir })
@@ -423,6 +424,37 @@ describe('superglass draw-from', () => {
     // The tail's operations are JSON still, and name the file as it is called.
     const label = ran.out.split('\n').flatMap((line) => (line.startsWith('{"op":"addShape","kind":"image"') ? [(JSON.parse(line) as { label: string }).label] : []))
     expect(label).toEqual([name])
+  })
+
+  it('judges a file by the whole of its name: a Terraform file, a file of settings, a key file and a Terraform state whose names have 121 or 300 letters are refused as their short namesakes are, and nothing is stored', async () => {
+    const files = await folder('whole-name-files')
+    const dir = await folder('whole-name')
+    const value = ['Made7Up', 'depot', '0077'].join('-')
+    const terraform = path.join(files, 'depot.tf')
+    await writeFile(terraform, `resource "aws_lambda_function" "depot" {\n  environment {\n    variables = {\n      DEPOT_PASS = "${value}"\n    }\n  }\n}\n`)
+    /** What the command says of a refused file after its name. */
+    const said = (err: string): string => err.slice(err.indexOf(' seems to hold a secret'))
+    for (const [file, ending] of [[terraform, '.tf'], [DEPLOY, '.env'], [DEPLOY, '.tfvars'], [DEPLOY, '.pem'], [DEPLOY, '.tfstate']] as const) {
+      const short = await arch3d(['draw-from', file, '--name', `depot${ending}`], { cwd: dir })
+      expect([short.code, short.out, said(short.err).startsWith(' seems to hold a secret (')], ending).toEqual([EXIT.refused, '', true])
+      for (const letters of [121, 300]) {
+        const long = await arch3d(['draw-from', file, '--name', `${'d'.repeat(letters - ending.length)}${ending}`], { cwd: dir })
+        expect([long.code, long.out, said(long.err)], `${letters} letters, ${ending}`).toEqual([EXIT.refused, '', said(short.err)])
+        expect(long.err).not.toContain(value)
+      }
+    }
+    const onDisk = path.join(files, `${'e'.repeat(117)}.env`)
+    await writeFile(onDisk, await readFile(DEPLOY))
+    expect((await arch3d(['draw-from', onDisk], { cwd: dir })).code).toBe(EXIT.refused)
+    expect(await readdir(dir)).toEqual([])
+  })
+
+  it('prints an honest workflow whose name has 121 letters, and says and stores it under its first 120', async () => {
+    const dir = await folder('whole-name-honest')
+    const ran = await arch3d(['draw-from', DEPLOY, '--name', `${'w'.repeat(117)}.yml`], { cwd: dir })
+    expect(ran.code).toBe(EXIT.ok)
+    expect(fenced(ran.out)).toBe((await readFile(DEPLOY, 'utf8')).trimEnd())
+    expect(ran.out).not.toContain('w'.repeat(118))
   })
 
   it('names in its help the kinds of file that its row of the page names, a CloudFormation template among them', async () => {

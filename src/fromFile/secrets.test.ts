@@ -301,6 +301,84 @@ describe('a file that seems to hold a secret', () => {
 })
 
 /** A file's verdict as the two tables below name it: where and what, or that it passes. */
+describe('the address of a kept secret says where it is kept, and is no value', () => {
+  // Made up and put together here, as every value below is: an address as a file names a kept secret, and a value that no file of the repository holds whole.
+  const address = (...parts: string[]): string => ['arn', 'aws', 'secretsmanager', ...parts].join(':')
+  const ADDRESS = address('eu-north-1', '111122223333', 'secret', 'depot/sorter-AbCdEf')
+  const MADE = ['Made4Up', 'ledger', '7731'].join('-')
+  const text = (lines: readonly string[]): string => `${lines.join('\n')}\n`
+
+  /** What names the address, the file's name, its lines, and the line of the address. */
+  const FORMS: readonly [string, string, readonly string[], number][] = [
+    ['the secrets of a task in a Terraform file', 'depot.tf', ['resource "depot_task" "sorter" {', '  definitions = jsonencode([{', `    secrets = [{ name = "SORTER_PASSWORD", valueFrom = "${ADDRESS}" }]`, '  }])', '}'], 3],
+    ['one key of a kept secret in a Terraform file', 'depot.tf', ['resource "depot_task" "sorter" {', '  definitions = jsonencode([{', `    secrets = [{ name = "SORTER_PASSWORD", valueFrom = "${ADDRESS}:password::" }]`, '  }])', '}'], 3],
+    ['a policy in a Terraform file', 'depot.tf', ['data "depot_policy" "sorter" {', '  statement {', `    resources = ["${address('*', '*', 'secret', 'depot/*')}"]`, '  }', '}'], 3],
+    ['a policy in a template', 'stack.yml', ['Resources:', '  SorterPolicy:', '    Properties:', `      Resource: !Sub ${address('${AWS::Region}', '${AWS::AccountId}', 'secret', 'depot/*')}`], 4],
+    ['the secrets of a task in a template', 'stack.yml', ['Resources:', '  SorterTask:', '    Properties:', '      Secrets:', '        - Name: SORTER_PASSWORD', `          ValueFrom: ${ADDRESS}`], 6],
+    ['a step of a workflow that fetches kept secrets', 'deploy.yml', ['with:', '  secret-ids: |', `    SORTER, ${ADDRESS}`], 3],
+  ]
+
+  it.each(FORMS)('%s is let through', (_, name, lines) => {
+    expect(seemsSecret(name, text(lines))).toBeNull()
+  })
+
+  it.each(FORMS)('%s: a password set after the address on its line is a find there, and is in no answer', (_, name, lines, at) => {
+    const seems = seemsSecret(name, text(lines.map((line, i) => (i === at - 1 ? `${line} password: ${MADE}` : line))))
+    expect(seems).toEqual(onLine(at, 'a password set to a plain value'))
+    expect(JSON.stringify(seems)).not.toContain(MADE)
+    expect(seemsSecretSays(name, seems!, 'any agent')).not.toContain(MADE)
+  })
+
+  it.each<[string, string, string]>([
+    ['a name that a colon begins', `:password: ${MADE}`, 'a password'],
+    ['a name between two colons that stands in no address', `sorter:password:${MADE}`, 'a password'],
+    ['a name behind a word that only begins as an address does', `arn:password:${MADE}`, 'a password'],
+    ['a name behind an address that a blank has ended', `${ADDRESS} :token:${MADE}`, 'a token'],
+    ['a token behind a colon and set by an equals sign', `//registry.example.com/:_authToken=${MADE}`, 'a token'],
+    ['a map on one line', `depot: {user:sorter,password:${MADE}}`, 'a password'],
+    ['a token in what a web address asks', `in: https://depot.example.com/in?user=sorter&token=${MADE}`, 'a token'],
+  ])('%s stays a find', (_, line, looks) => {
+    expect(second(line)).toEqual(onLine(2, `${looks} set to a plain value`))
+  })
+
+  describe('the text that a command is handed to keep there is a value', () => {
+    const PUT = 'aws secretsmanager put-secret-value'
+    /** The command on one line: the secret by its address or by a name, and what the option is handed. */
+    const put = (handed: string, secret = ADDRESS): string => `${PUT} --secret-id ${secret} --secret-string ${handed}`
+    const VARIABLE = '"$SORTER_KEPT"'
+
+    it.each<[string, string, readonly string[], number]>([
+      ['on one line, the secret by its address', 'deploy.sh', [put(MADE)], 1],
+      ['on one line, the secret by its name', 'deploy.sh', [put(MADE, 'depot/sorter')], 1],
+      ['in quotation marks', 'deploy.sh', [put(`"${MADE}"`)], 1],
+      ['joined to the option by an equals sign', 'deploy.sh', [`${PUT} --secret-id ${ADDRESS} --secret-string=${MADE}`], 1],
+      ['folded over three lines, the secret by its address', 'deploy.sh', [`${PUT} \\`, `  --secret-id ${ADDRESS} \\`, `  --secret-string ${MADE}`], 3],
+      ['folded over three lines, the secret by its name', 'deploy.sh', [`${PUT} \\`, '  --secret-id depot/sorter \\', `  --secret-string ${MADE}`], 3],
+      ['folded, the option first on its line', 'deploy.sh', [`${PUT} --secret-id ${ADDRESS} \\`, `--secret-string ${MADE}`], 2],
+      ['a step of a workflow', 'deploy.yml', [`      - run: ${put(MADE)}`], 1],
+      ['a folded step of a workflow', 'deploy.yml', ['      - run: >-', `          ${PUT} --secret-id ${ADDRESS}`, `          --secret-string ${MADE}`], 3],
+    ])('%s: a find on the line of the option, and the value is in no answer', (_, name, lines, at) => {
+      const seems = seemsSecret(name, text(lines))
+      expect(seems).toEqual(onLine(at, 'a password handed to a command'))
+      expect(JSON.stringify(seems)).not.toContain(MADE)
+      expect(seemsSecretSays(name, seems!, 'any agent')).not.toContain(MADE)
+    })
+
+    it.each<[string, readonly string[]]>([
+      ['a pointer at a file', [put('file:///srv/depot/kept.json')]],
+      ['a pointer at a file of bytes, in quotation marks', [put('"fileb:///srv/depot/kept.bin"')]],
+      ['a variable of the shell', [put(VARIABLE)]],
+      ['a variable in braces', [put('"${SORTER_KEPT}"')]],
+      ['what another command prints', [put('"$(cat /srv/depot/kept.txt)"')]],
+      ['an expression of a workflow', [`          --secret-string ${'${{ secrets.SORTER }}'}`]],
+      ['a folded command with a variable', [`${PUT} \\`, `  --secret-id ${ADDRESS} \\`, `  --secret-string ${VARIABLE}`]],
+      ['a command that reads the secret', [`aws secretsmanager get-secret-value --secret-id ${ADDRESS} --query SecretString --output text`]],
+    ])('%s is let through', (_, lines) => {
+      expect(seemsSecret('deploy.sh', text(lines))).toBeNull()
+    })
+  })
+})
+
 function verdict({ name, text }: MadeFile): string {
   const seems = seemsSecret(name, text)
   if (seems === null) return `${name}: passes`
@@ -381,6 +459,8 @@ describe('the work of the rule for a secret, counted in the units of text its pa
     ['49 names of a secret, each with three lines of 400 blanks under it', UNDER_A_NAME.repeat(49), 49 * (8 * 5 + 3 * 9 * 400)],
     // What a command is handed is read for 200 units: here a reference of 198, asked of its two quotes and found one at its second unit.
     ['a command handed a reference of 198 units, again and again', fill(`curl -u a:\${${'a'.repeat(196)} `), 8 * N + 2 * 198 + 2],
+    // The same word after the option of a kept secret is asked of its two quotes twice: whether it points at a file, and whether it is a reference.
+    ['the text of a kept secret handed as a reference of 198 units, again and again', fill(`--secret-string \${${'a'.repeat(196)} `), 8 * N + 4 * 198 + 2],
   ])('asks its patterns of each unit ten times at the most, for these texts of the bound: %s', (_, text, units) => {
     expect(text.length).toBeLessThanOrEqual(N)
     expect(unitsAsked(() => seemsSecret('', text))).toBe(units)

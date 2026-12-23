@@ -1,6 +1,6 @@
 import { zoneTitle } from '../../geometry/zoneTitle'
-import { pointInFootprint, unrotateLocal } from '../../model/geometry'
-import { isNodeEditable } from '../../model/layers'
+import { unrotateLocal } from '../../model/geometry'
+import { movableIds, zonePassengers } from '../../model/lineUp'
 import { signSide } from '../cornerMarks/zoneSignRules'
 import type { ArchDocument, EdgeItem, ID, NodeItem, Vec2 } from '../../model/types'
 
@@ -9,44 +9,8 @@ import type { ArchDocument, EdgeItem, ID, NodeItem, Vec2 } from '../../model/typ
  * carry. Pure functions of the document.
  */
 
-function footprintArea(node: NodeItem): number {
-  return node.size.width * node.size.depth
-}
-
-/** The ids that may be moved: existing shapes that are not locked, on layers that are shown and not locked. */
-export function movableIds(doc: ArchDocument, ids: readonly ID[]): ID[] {
-  return ids.filter((id) => {
-    const node = doc.nodes[id]
-    return !!node && isNodeEditable(doc, node)
-  })
-}
-
-/**
- * The shapes that ride along with the zones among `ids`: editable shapes on the zone's own layer whose centre
- * lies inside it. A zone inside a zone brings its own contents too. Shapes already in `ids` are not repeated.
- *
- * Only shapes smaller than the zone count as being inside it: a big backdrop whose centre happens to fall
- * within a small zone must not be dragged off by it (nor two overlapping zones carry each other in circles).
- */
-export function zonePassengers(doc: ArchDocument, ids: readonly ID[]): ID[] {
-  const taken = new Set(ids)
-  const passengers: ID[] = []
-  const zones = ids.map((id) => doc.nodes[id]).filter((n): n is NodeItem => !!n && n.kind === 'zone')
-  const all = Object.values(doc.nodes)
-  while (zones.length > 0) {
-    const zone = zones.pop()!
-    const area = footprintArea(zone)
-    for (const node of all) {
-      if (taken.has(node.id) || node.layerId !== zone.layerId) continue
-      if (footprintArea(node) >= area || !isNodeEditable(doc, node)) continue
-      if (!pointInFootprint(zone, node.position)) continue
-      taken.add(node.id)
-      passengers.push(node.id)
-      if (node.kind === 'zone') zones.push(node)
-    }
-  }
-  return passengers
-}
+/** The ids that may be moved and the shapes that ride along with a zone: the model's, passed on to the stage. */
+export { movableIds, zonePassengers }
 
 /** Everything a drag of the selection moves: its editable shapes and, when zones carry, their passengers. */
 export function moveSet(doc: ArchDocument, selectedIds: readonly ID[], carryZoneContents: boolean): ID[] {

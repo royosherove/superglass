@@ -129,8 +129,8 @@ function footprintArea(node: NodeItem): number {
 
 /**
  * The shapes a zone carries when it moves: everything on its layer whose centre lies inside it and that is
- * smaller than the zone. This is the rule dragging uses (scene/interaction/zones.ts), so a zone behaves the
- * same under the pointer and under the arrow keys. The size test keeps a large backdrop from being carried
+ * smaller than the zone. This is the one place that says so: the pointer, the gizmo and the arrow keys all
+ * ask here, so a zone behaves the same under each. The size test keeps a large backdrop from being carried
  * off by a small zone on top of it, and two overlapping zones from dragging each other round in circles.
  */
 export function zoneContents(doc: Drawing, zone: NodeItem): NodeItem[] {
@@ -143,6 +143,33 @@ export function zoneContents(doc: Drawing, zone: NodeItem): NodeItem[] {
       footprintArea(node) < area &&
       pointInFootprint(zone, node.position),
   )
+}
+
+/** Those of `ids` that may be moved: shapes that exist and are not locked, on layers that are shown and not locked. */
+export function movableIds(doc: Drawing, ids: readonly ID[]): ID[] {
+  return ids.filter((id) => {
+    const node = doc.nodes[id]
+    return !!node && isNodeEditable(doc, node)
+  })
+}
+
+/**
+ * The shapes that ride along with the zones among `ids`: what stands on each (`zoneContents`) and may be
+ * edited. A zone inside a zone brings its own contents too. Shapes already in `ids` are not repeated.
+ */
+export function zonePassengers(doc: Drawing, ids: readonly ID[]): ID[] {
+  const taken = new Set(ids)
+  const passengers: ID[] = []
+  const zones = ids.map((id) => doc.nodes[id]).filter((node): node is NodeItem => !!node && node.kind === 'zone')
+  while (zones.length > 0) {
+    for (const node of zoneContents(doc, zones.pop()!)) {
+      if (taken.has(node.id) || !isNodeEditable(doc, node)) continue
+      taken.add(node.id)
+      passengers.push(node.id)
+      if (node.kind === 'zone') zones.push(node)
+    }
+  }
+  return passengers
 }
 
 /**

@@ -132,6 +132,9 @@ describe('the word of a page for each action, as it is passed on', () => {
     // A mark of two halves that stands at the cut is not said by its first half.
     const [halved] = readDid([`${'x'.repeat(LONGEST_DID - 1)}${String.fromCodePoint(0x1f600)}more`])
     expect(halved).toBe(`${'x'.repeat(LONGEST_DID - 1)}…`)
+    // A flag written in several signs that stands at the cut is not said by a part of it.
+    const [flagged] = readDid([`${'x'.repeat(LONGEST_DID - 3)}${String.fromCodePoint(0x1f3f4, 0xe0067, 0xe0062, 0xe0073, 0xe0063, 0xe0074, 0xe007f)}more`])
+    expect(flagged).toBe(`${'x'.repeat(LONGEST_DID - 3)}…`)
   })
 
   it('gives a refusal and a drop that say nothing more one sentence of the app', () => {

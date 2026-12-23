@@ -1,3 +1,4 @@
+import { cutTo } from '../../model/line'
 import { EXTENT, LIMITS, WORLD } from '../../model/validate'
 
 /**
@@ -19,10 +20,7 @@ export function clampTo(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value))
 }
 
-/** The first `LABEL_LIMIT` characters of a text, without leaving half of a character pair at the cut. */
+/** The first `LABEL_LIMIT` characters of a text, cut as `cutTo` cuts: no half of a character pair and no part of a flag at the cut. */
 export function withinLabelLimit(text: string): string {
-  if (text.length <= LABEL_LIMIT) return text
-  const last = text.charCodeAt(LABEL_LIMIT - 1)
-  const splitsPair = last >= 0xd800 && last <= 0xdbff
-  return text.slice(0, splitsPair ? LABEL_LIMIT - 1 : LABEL_LIMIT)
+  return cutTo(text, LABEL_LIMIT)
 }

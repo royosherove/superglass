@@ -58,12 +58,18 @@ const LONGEST_SIDE = 1_000_000
  */
 const SHORTEST_SIDE = 2 ** -149
 
-/** A file's name as plain text: what follows its last slash, without control characters, at most 120 characters. */
-export function cleanName(value: unknown): string {
+const named = (plain: string): string => (plain === '' || plain === '.' || plain === '..' ? UNNAMED : plain)
+
+/** A file's name as plain text, however long: what follows its last slash, without control characters. What judges a file by its name reads this one. */
+export function wholeName(value: unknown): string {
   if (typeof value !== 'string') return UNNAMED
   const last = value.slice(Math.max(value.lastIndexOf('/'), value.lastIndexOf('\\')) + 1)
-  const plain = Array.from(last.replace(NOT_PLAIN, '').trim()).slice(0, FILE_LIMITS.name).join('').trim()
-  return plain === '' || plain === '.' || plain === '..' ? UNNAMED : plain
+  return named(last.replace(NOT_PLAIN, '').trim())
+}
+
+/** A file's name as it is said and stored: its whole name, at most 120 characters. */
+export function cleanName(value: unknown): string {
+  return named(Array.from(wholeName(value)).slice(0, FILE_LIMITS.name).join('').trim())
 }
 
 /** The facts of bytes in hand: what they are, how many, and their hash. */

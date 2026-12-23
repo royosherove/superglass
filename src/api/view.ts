@@ -7,6 +7,7 @@ import { packOfSetId } from '../extend/packs/packIconSet'
 import { allNodes, flattenToRoot } from '../model/diagrams'
 import { hasLoad, isTour, scenarioIdFromOutside, scenariosOf } from '../model/factory'
 import { homeLoopsOf } from '../model/homeLoop'
+import { cutTo } from '../model/line'
 import { diagramIn } from '../model/ownEntry'
 import { PROJECTIONS } from '../model/choices'
 import type { ArchDocument, CameraPose, DiagramContent, ID, NodeItem, Projection, Scenario, Seconds } from '../model/types'
@@ -410,18 +411,11 @@ const HAND_WAS_BUSY_SAID = "The person's hand was busy: nothing was changed. Try
 /** What breaks a line or sets a text apart: a run of them is said as one blank. */
 const LINE_BREAKS = /[\t\n\v\f\r\u0085\u2028\u2029]+/g
 
-/** The first units of a text, `most` at the most, never ending in the first half alone of a mark that has two. */
-function headOf(text: string, most: number): string {
-  if (text.length <= most) return text
-  const last = text.charCodeAt(most - 1)
-  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? most - 1 : most)
-}
-
 /** One word of a page as it is passed on (`readDid`). What stands past the longest word is not read. */
 function didSaid(word: string): string {
-  const said = textSaid(headOf(word, LONGEST_DID).replace(LINE_BREAKS, ' ').trim())
+  const said = textSaid(cutTo(word, LONGEST_DID).replace(LINE_BREAKS, ' ').trim())
   // Written out, a mark takes six units: the cut never leaves a part of one.
-  const one = word.length > LONGEST_DID || said.length > LONGEST_DID ? `${headOf(said, LONGEST_DID).replace(/\\u[0-9a-f]{0,3}$/, '')}…` : said
+  const one = word.length > LONGEST_DID || said.length > LONGEST_DID ? `${cutTo(said, LONGEST_DID).replace(/\\u[0-9a-f]{0,3}$/, '')}…` : said
   if (one === DID.refused || one === `${DID.refused}:`) return refusedBecause(NO_REASON_SAID)
   if (one === DID.busy || one === `${DID.busy}.`) return `${DID.busy}. ${HAND_WAS_BUSY_SAID}`
   return one
@@ -1258,7 +1252,7 @@ const COUNT_ENDS = new RegExp(` (?:${[stopCount(0, 0), stopCount(0, null)].map((
 function headSaid(text: string, most: number): string {
   let head = ''
   let room = most
-  for (const mark of headOf(text, Math.max(0, most))) {
+  for (const mark of cutTo(text, most)) {
     room -= textSaid(mark).length
     if (room < 0) break
     head += mark

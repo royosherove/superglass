@@ -7,6 +7,7 @@ import { VIEWER_FILE } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
 import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
 import { BAR_WIDE } from '../src/embed/viewer/readerBarShows.ts'
+import { rested } from './embedKit.ts'
 
 // The layers of an embedded diagram on the whole screen: a made-up page with the viewer's file beside it. In
 // the small frame the bar of the reader has no word for them. On the whole screen it has "Layers" where the
@@ -137,17 +138,7 @@ const held = (stage: Frame): Promise<string | null | undefined> => stage.evaluat
 const onTheScreen = (page: Page): Promise<string | null> => page.evaluate(() => document.fullscreenElement?.tagName ?? null)
 
 /** The view of a stage once its camera has come to rest: two readings a moment apart that agree. */
-async function atRest(stage: Frame): Promise<number[]> {
-  let earlier: number[] = []
-  await expect
-    .poll(async () => {
-      const [before, now] = [earlier, await handle(stage, '__view')]
-      earlier = now
-      return before.join() === now.join()
-    })
-    .toBe(true)
-  return earlier
-}
+const atRest = (stage: Frame): Promise<number[]> => rested(() => handle(stage, '__view'))
 
 /** Presses the control of the whole screen and waits until the frame has it, or has it no more, and the bar has heard so. */
 async function turnTheScreen(page: Page, stage: Frame, frame: Locator, to: 'IFRAME' | null): Promise<void> {

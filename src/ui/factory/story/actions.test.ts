@@ -1507,6 +1507,12 @@ describe('the caption field and the name of the work', () => {
     setWorkName('n'.repeat(200))
     expect(workName(openScenario())).toBe('n'.repeat(80))
   })
+
+  it('a name of the work that is cut inside a flag written in several signs loses the whole flag', () => {
+    const flag = String.fromCodePoint(0x1f3f4, 0xe0067, 0xe0062, 0xe0073, 0xe0063, 0xe0074, 0xe007f)
+    setWorkName(`${'n'.repeat(77)}${flag}`)
+    expect(workName(openScenario())).toBe('n'.repeat(77))
+  })
 })
 
 describe('the route and the camera', () => {

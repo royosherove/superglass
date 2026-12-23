@@ -27,6 +27,11 @@ describe("what is read of an agent's words", () => {
     expect(readAnswer(`${'x'.repeat(298)}${String.fromCodePoint(0x1f600)}${'y'.repeat(20)}`).sentence).toBe(`${'x'.repeat(298)}…`)
   })
 
+  it('cuts a page before a flag written in several signs: no part of the flag is left', () => {
+    const flag = String.fromCodePoint(0x1f3f4, 0xe0067, 0xe0062, 0xe0073, 0xe0063, 0xe0074, 0xe007f)
+    expect(readAnswer(`${'x'.repeat(295)}${flag}${'y'.repeat(20)}`).sentence).toBe(`${'x'.repeat(295)}…`)
+  })
+
   it('reads the first 3,000 units of what an agent said, and asks no pattern of more', () => {
     const page = 'word '.repeat(200_000)
     expect(readAnswer(page).sentence).toHaveLength(300)

@@ -13,6 +13,7 @@ import { PLAY_KEY } from '../../../factory/words/playKey'
 import { factoryOf, isTour, kindsOf, scenariosOf } from '../../../model/factory'
 import { isHexColor } from '../../../model/colors'
 import { newId } from '../../../model/ids'
+import { cutTo } from '../../../model/line'
 import { connectorIn, shapeIn } from '../../../model/neighbours'
 import { emptyName, lookWritten } from '../../../model/shapeDiffers'
 import { sameName } from '../../../model/shapeFilter'
@@ -47,14 +48,6 @@ import type { StoryState } from './store'
 
 /* ------------------------------------------------------------------------ the words */
 
-/** Not more than `limit` characters, and never half of a character that takes two. */
-function clip(text: string, limit: number): string {
-  if (text.length <= limit) return text
-  const cut = text.slice(0, limit)
-  const last = cut.charCodeAt(cut.length - 1)
-  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut
-}
-
 /*
  * What a person types or pastes is cleaned as a file cleans it (`cleanText` of src/model/validate.ts: one kind
  * of line break, nothing a file takes out), so that what Story writes reads back from a file with nothing
@@ -63,12 +56,12 @@ function clip(text: string, limit: number): string {
 
 /** One line, as a file keeps a name or a title. */
 function oneLine(text: string, limit: number = LIMITS.name): string {
-  return clip(cleanText(text, 'line').trim(), limit)
+  return cutTo(cleanText(text, 'line').trim(), limit)
 }
 
 /** A caption, notes for the presenter or what a story shows, as a file keeps it: its line breaks stay. */
 function wording(text: string): string {
-  return clip(cleanText(text, 'label').trim(), FACTORY_LIMITS.text)
+  return cutTo(cleanText(text, 'label').trim(), FACTORY_LIMITS.text)
 }
 
 function count(n: number, one: string): string {
@@ -1066,7 +1059,7 @@ export function branch(): void {
   const steps = so.map((step) => ({ ...step, hops: step.hops.map((hop) => ({ ...hop })), id: newId('st') }))
   const { id: _id, ...rest } = source
   const suffix = ': another way'
-  const name = freeName(`${clip(source.name.trim(), LIMITS.name - suffix.length - 4)}${suffix}`)
+  const name = freeName(`${cutTo(source.name.trim(), LIMITS.name - suffix.length - 4)}${suffix}`)
   const own = factoryOf(useDoc.getState().doc).scenarios
   const place = own.findIndex((scenario) => scenario.id === source.id)
   const id = useDoc.getState().addScenario({ ...rest, name, steps }, place >= 0 ? place + 1 : undefined)
@@ -1300,7 +1293,7 @@ export function setLook(node: ID, change: LookChange): void {
   if ('asDrawn' in change) {
     look = without ? { ...ref, asDrawn: true } : undefined
   } else {
-    const name = 'name' in change ? clip(cleanText(change.name, 'label').trim(), LIMITS.label) : mine?.label
+    const name = 'name' in change ? cutTo(cleanText(change.name, 'label').trim(), LIMITS.label) : mine?.label
     const fill = 'fill' in change ? change.fill.trim().toLowerCase() : mine?.style?.fill
     if (fill !== undefined && !isHexColor(fill)) return
     const typed = 'state' in change ? stateTyped(change.state) : undefined

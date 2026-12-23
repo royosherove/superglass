@@ -151,19 +151,44 @@ interface Named {
   plain: boolean
 }
 
+/** The word that begins the address of a resource (an ARN), and how many colons stand before the part of it that names the resource. */
+const ADDRESS_BEGINS = 'arn'
+const ADDRESS_COLONS = 5
+
+/**
+ * The part of an address that names its resource, where the address goes on at `at`: from behind its fifth
+ * colon to the first white space or quotation mark. Empty where it has fewer colons. A walk, no pattern.
+ */
+function resourceOf(line: string, at: number): { from: number; to: number } {
+  let colons = 0
+  let from = -1
+  let to = at
+  for (; to < line.length && line[to].trim() !== '' && line[to] !== '"' && line[to] !== "'"; to++) {
+    if (line[to] === ':' && ++colons === ADDRESS_COLONS) from = to + 1
+  }
+  return { from: from < 0 ? to : from, to }
+}
+
 /**
  * The first name of a line that ends as a secret's does and is set speaks for the line: `password: hunter2`
  * sets one plainly, `password: ${{ secrets.DB }}` does not. Where none is set, the first that ends so names
  * one: `variable "db_password" {`. A carriage return at the line's end is white space like any other.
+ * A word between two colons in the part of an address that names its resource is a part of the address and
+ * no name: `arn:aws:secretsmanager:eu-north-1:111122223333:secret:depot/sorter` says where a secret is kept.
+ * An address is walked once: no word inside one begins another.
  * `secret`: what a name is a secret's by.
  */
 function namedOn(line: string, secret: (name: string) => string | undefined = secretBy): Named | null {
   let first: string | undefined
+  let resource = { from: 0, to: 0 }
   for (const name of line.matchAll(NAME)) {
-    const looks = secret(name[0])
+    const end = name.index + name[0].length
+    if (name[0] === ADDRESS_BEGINS && name.index >= resource.to) resource = resourceOf(line, end)
+    const ofAddress = name.index >= resource.from && end < resource.to && line[name.index - 1] === ':' && line[end] === ':'
+    const looks = ofAddress ? undefined : secret(name[0])
     if (looks === undefined) continue
     first ??= looks
-    const value = setTo(line.slice(name.index + name[0].length))
+    const value = setTo(line.slice(end))
     if (value !== null) return { looks, plain: isPlain(value) }
   }
   return first === undefined ? null : { looks: first, plain: false }
@@ -196,10 +221,24 @@ const underName = (looks: string): string => `${setPlain(looks)} under its name`
 /** How much is read of what follows a command's option. */
 const OPTION_WORD_MOST = 200
 
-/** The commands that are handed a password on their own line, the options it follows, and where in the option's word it stands. */
+/** What begins a word that points at a file which the command reads the text from. */
+const FILE_POINTERS: readonly string[] = ['file://', 'fileb://']
+
+/** Whether a word points at such a file, in quotation marks or without. */
+function pointsAtFile(word: string): boolean {
+  const read = bare(word)
+  return FILE_POINTERS.some((pointer) => read.startsWith(pointer))
+}
+
+/**
+ * The commands that are handed a password on their own line, the options it follows, and where in the option's word it stands.
+ * `--secret-string` is its own command: it is handed the text of a kept secret, and a command that is folded over
+ * lines has it on a line of its own. A word that points at a file is no text.
+ */
 const COMMANDS: readonly { command: string; options: readonly string[]; password: (word: string) => string | null }[] = [
   { command: 'login', options: [' -p ', ' --password ', ' --password='], password: (word) => word },
   { command: 'curl', options: [' -u ', ' --user '], password: (word) => (word.includes(':') ? word.slice(word.indexOf(':') + 1) : null) },
+  { command: '--secret-string', options: ['--secret-string ', '--secret-string='], password: (word) => (pointsAtFile(word) ? null : word) },
 ]
 
 /** Whether a line hands a plain password to a command: `docker login -p hunter2`, `curl -u admin:hunter2`. No pattern but the one of a reference is asked. */
@@ -252,28 +291,30 @@ function shortFormBy(name: string): string | undefined {
 const secretInTerraform = (name: string): string | undefined => secretBy(name) ?? shortFormBy(name)
 
 /**
- * The names of a field of a Terraform file that holds a private key or a deploy key, as a name ends. Read where
- * the walk hands a text under one, never on a line as it stands: `private_key = file(…)` points at a key.
+ * The names of a field of a Terraform file that holds a private key, a deploy key or the text of a kept secret,
+ * as a name ends. Read where the walk hands a text under one, never on a line as it stands:
+ * `private_key = file(…)` points at a key.
  */
-const KEY_FIELDS: readonly { end: string; looks: string }[] = [
+const KEPT_FIELDS: readonly { end: string; looks: string }[] = [
   ...['private_key', 'private-key', 'privatekey', 'private_key_pem'].map((end) => ({ end, looks: PRIVATE_KEY })),
   ...['deploy_key', 'deploy-key', 'deploykey'].map((end) => ({ end, looks: 'a deploy key' })),
+  ...['secret_string', 'secret_data', 'secret_string_wo', 'secret_data_wo', 'secret_binary'].map((end) => ({ end, looks: 'a secret' })),
 ]
-const keyFieldBy = byEnding(KEY_FIELDS)
+const keptFieldBy = byEnding(KEPT_FIELDS)
 
 /** The first of the texts that is plain and points at no other value anywhere in it (`${`). */
 const firstPlain = (texts: Setting['texts']): Setting['texts'][number] | undefined => texts.find(({ text }) => isPlain(text) && !text.includes('${'))
 
-/** A variable, an output or a local whose name is a secret's or a key's, or whose block says sensitive, set to a plain text. */
+/** A variable, an output or a local whose name is a secret's, a key's or a kept secret's, or whose block says sensitive, set to a plain text. */
 function inSetting({ name, sensitive, texts }: Setting): OnLine | null {
-  const looks = secretInTerraform(name) ?? keyFieldBy(name) ?? (sensitive ? 'a sensitive value' : undefined)
+  const looks = secretInTerraform(name) ?? keptFieldBy(name) ?? (sensitive ? 'a sensitive value' : undefined)
   const plain = looks === undefined ? undefined : firstPlain(texts)
   return looks === undefined || plain === undefined ? null : { line: plain.line, looks: underName(looks) }
 }
 
-/** A name set to a plain text outside those blocks: in an environment a name that is a secret's, and anywhere a field that holds a key by its name. */
+/** A name set to a plain text outside those blocks: in an environment a name that is a secret's, and anywhere a field that holds a key or a kept secret by its name. */
 function inField({ field, environment, texts }: Field): OnLine | null {
-  const looks = (environment ? secretInTerraform(field) : undefined) ?? keyFieldBy(field)
+  const looks = (environment ? secretInTerraform(field) : undefined) ?? keptFieldBy(field)
   const plain = looks === undefined ? undefined : firstPlain(texts)
   return looks === undefined || plain === undefined ? null : { line: plain.line, looks: setPlain(looks) }
 }
@@ -290,7 +331,7 @@ function inHeredoc({ heredoc }: Heredoc): OnLine | null {
 /**
  * What in a Terraform text seems a secret by its blocks, by the earliest line: a setting of its own wherever
  * in its block the text stands (`inSetting`), a line of a heredoc in whatever block (`inHeredoc`), and a name
- * set in an environment or a field of a key (`inField`). The walk is bound by counts (`settingsAndHeredocs`);
+ * set in an environment or a field of a key or of a kept secret (`inField`). The walk is bound by counts (`settingsAndHeredocs`);
  * the patterns of a name and of a plain value are asked of the beginning of a few texts of each block and of
  * each field, and of the lines that the walk hands of a heredoc.
  */

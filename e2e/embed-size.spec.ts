@@ -1,11 +1,13 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { pathToFileURL } from 'node:url'
 import { expect, test } from '@playwright/test'
 import type { Frame, Page } from '@playwright/test'
 import { VIEWER_FILE } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
 import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
+import { heardOf, ROOT, viewerWith } from './embedKit.ts'
+import type { ViewerBuilt } from './embedKit.ts'
 
 // An embedded diagram in a block that changes its size, in a page of a person's own: a made-up page opened by
 // its file address with the viewer's file beside it. A drawing that opened with its start view and that its
@@ -18,11 +20,9 @@ import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStat
 test.describe.configure({ mode: 'serial' })
 test.use({ viewport: { width: 1000, height: 700 } })
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const FOLDER = join(ROOT, 'test-results', 'embed-size')
 
-const WITH_A_HANDLE = `import ${JSON.stringify(join(ROOT, 'src/embed/viewer/viewerFrame.tsx'))}
-import { Vector3 } from 'three'
+const HANDLE = `import { Vector3 } from 'three'
 import { bridge } from ${JSON.stringify(join(ROOT, 'src/scene/bridge'))}
 import { stageView } from ${JSON.stringify(join(ROOT, 'src/scene/stage/viewState'))}
 import { useDoc } from ${JSON.stringify(join(ROOT, 'src/store/docStore'))}
@@ -92,16 +92,11 @@ const startingFrom = (position: [number, number, number], projection: 'orthograp
 /** How wide the part of the page that holds the block is at first, in pixels: the block is as wide, and five eighths as tall. */
 const WIDE = 400
 
-let blockOf: (diagram: object) => { div: string }
+let blockOf: ViewerBuilt['blockOf']
 
 test.beforeAll(async () => {
   test.setTimeout(300_000)
-  mkdirSync(FOLDER, { recursive: true })
-  const entry = join(FOLDER, 'frame-that-says-what-it-shows.tsx')
-  writeFileSync(entry, WITH_A_HANDLE)
-  const build: { buildViewer: (how: { folder: string; firstPageIn: string; entry: string }) => Promise<unknown> } = await import(pathToFileURL(join(ROOT, 'scripts/build-viewer.mjs')).href)
-  await build.buildViewer({ folder: FOLDER, firstPageIn: FOLDER, entry })
-  ;({ blockOf } = await import(pathToFileURL(join(ROOT, 'src/embed/block/blockTestkit.ts')).href))
+  ;({ blockOf } = await viewerWith(FOLDER, HANDLE))
 })
 
 /** What the stage shows once it is this wide and has this zoom, looked at in every picture. */
@@ -149,9 +144,7 @@ const wideOf = (seen: Seen, name: string): number => seen.shapes.find((one) => o
 
 /** The made-up page with one block of the drawing, in a part of the page whose width a case sets; what the page complained of comes with it. */
 async function opened(page: Page, drawing: object): Promise<{ stage: Frame; plotIs: (wide: number) => Promise<void>; said: string[] }> {
-  const said: string[] = []
-  page.on('console', (line) => void (['error', 'warning'].includes(line.type()) && said.push(line.text())))
-  page.on('pageerror', (error) => void said.push(String(error)))
+  const said = heardOf(page)
   const name = `page-${test.info().testId}.html`
   writeFileSync(
     join(FOLDER, name),

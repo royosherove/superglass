@@ -7,7 +7,7 @@ import { accountIdOf, isAccountId, isAccountZone } from '../../model/accountId'
 import { kindHasBody } from '../../geometry/shapes3d'
 import { KINDS } from '../../model/defaults'
 import type { SaidHeads } from '../../model/headsSaid'
-import { isNodeEditable } from '../../model/layers'
+import { movableIds as movableIn } from '../../model/lineUp'
 import { ownEntry } from '../../model/ownEntry'
 import { reversedInPlace } from '../../model/reverse'
 import { sameName } from '../../model/shapeFilter'
@@ -170,11 +170,7 @@ export function setNodeAccountId(ids: readonly ID[], text: string): void {
 
 /** The shapes that may be moved, resized, rotated or sent to another layer: not locked, on a visible unlocked layer. */
 export function movableIds(ids: readonly ID[]): ID[] {
-  const { doc } = useDoc.getState()
-  return ids.filter((id) => {
-    const node = doc.nodes[id]
-    return !!node && isNodeEditable(doc, node)
-  })
+  return movableIn(useDoc.getState().doc, ids)
 }
 
 /**

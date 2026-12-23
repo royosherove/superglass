@@ -299,3 +299,36 @@ describe('a field that holds a private key or a deploy key by its name is read w
     expect(seemsSecret('depot.tf', host('private_key = <<EOT', first, 'EOT'))).toEqual({ line: 3, looks: 'a private key', mayBeSent: false })
   })
 })
+
+describe('the text of a kept secret is read where a field of that name is set to a plain text', () => {
+  /** Put together in the row: no file of the repository holds it whole. */
+  const KEPT = ['Made9Up', 'vault', 'shelf', '0193'].join('-')
+  const SET_PLAIN = 'a secret set to a plain value'
+  const version = (...lines: string[]): string => block('resource "depot_secret_version" "sorter"', ...lines)
+
+  it.each<[string, string, number, string]>([
+    ['a text in quotation marks', version('secret_id     = depot_secret.sorter.id', `secret_string = "${KEPT}"`), 3, SET_PLAIN],
+    ['the field as another provider names it', block('resource "depot_kept_version" "sorter"', `secret_data = "${KEPT}"`, 'parent      = depot_kept.sorter.id'), 2, SET_PLAIN],
+    ['a heredoc under the field', version('secret_string = <<EOT', KEPT, 'EOT'), 3, SET_PLAIN],
+    ['the field that is written and not kept in the state', version('secret_id        = depot_secret.sorter.id', `secret_string_wo = "${KEPT}"`), 3, SET_PLAIN],
+    ['that field as another provider names it', block('resource "depot_kept_version" "sorter"', `secret_data_wo = "${KEPT}"`), 2, SET_PLAIN],
+    ['the field of bytes', version('secret_id     = depot_secret.sorter.id', `secret_binary = "${KEPT}"`), 3, SET_PLAIN],
+    ['a longer name that ends so, handed to a module', block('module "sorter"', 'source = "./sorter"', `SORTER_SECRET_STRING = "${KEPT}"`), 3, SET_PLAIN],
+    ['a variable', variable('sorter_secret_string', ...USUAL, `default = "${KEPT}"`), 5, `a secret ${UNDER_NAME}`],
+  ])('%s is a find on its line with a way on, and the value is in no answer', (_, body, line, looks) => {
+    const seems = seemsSecret('depot.tf', body)
+    expect(seems).toEqual({ line, looks, mayBeSent: true })
+    expect(JSON.stringify(seems)).not.toContain(KEPT)
+    expect(seemsSecretSays('depot.tf', seems!, 'any agent')).not.toContain(KEPT)
+  })
+
+  it.each<[string, string[]]>([
+    ['a variable and a local', ['secret_string = var.sorter_kept', 'secret_data = local.sorter_kept', 'secret_string_wo = var.sorter_kept', 'secret_data_wo = local.sorter_kept', 'secret_binary = var.sorter_bytes']],
+    ['a password that another resource makes', ['secret_string = random_password.sorter.result']],
+    ['a call of a function', ['secret_string = jsonencode({ user = var.sorter_user })', 'secret_data = file("/srv/depot/sorter.txt")']],
+    ['a text that points at another value', ['secret_string = "${var.sorter_kept}"', 'secret_data = "sorter-${var.stage}"']],
+    ['an empty text', ['secret_string = ""', 'secret_data = ""']],
+  ])('%s is none', (_, lines) => {
+    expect(seemsSecret('depot.tf', version(...lines))).toBeNull()
+  })
+})

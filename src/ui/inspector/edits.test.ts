@@ -6,6 +6,7 @@ import { getRoutes } from '../../geometry/routing'
 import { ACCOUNT_ID_MAX_LENGTH, accountZoneConcepts } from '../../model/accountId'
 import { createDocument, createEdge, createLayer, createNode, KINDS } from '../../model/defaults'
 import { homeLoopsOf } from '../../model/homeLoop'
+import { movableIds as movableIn } from '../../model/lineUp'
 import { ABC_WITH_MARKS_THAT_GO, TEXT_THAT_STAYS } from '../../model/testing/unseenMarks'
 import { READY_STATES, STATE_MAX_LENGTH } from '../../model/shapeState'
 import type { ArchDocument, CameraPose } from '../../model/types'
@@ -210,6 +211,15 @@ describe('shape edits', () => {
     // Looks are still editable: a lock protects where a shape is, not how it is painted.
     patchNodes(['a'], { style: { fill: '#00ff00' } })
     expect(doc().nodes.a.style.fill).toBe('#00ff00')
+  })
+
+  it('lists what may move as the model does for the drawing that is open, in the order asked', () => {
+    setLocked(['a'], true)
+    const asked = ['c', 'gone', 'b', 'a', 'b']
+    expect(movableIds(asked)).toEqual(['c', 'b', 'b'])
+    useDoc.getState().updateLayer('l_upper', { visible: false })
+    expect(movableIds(asked)).toEqual(['b', 'b'])
+    expect(movableIds(asked)).toEqual(movableIn(doc(), asked))
   })
 
   it('scales the width and depth of artwork together', () => {

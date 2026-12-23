@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
+import * as model from '../../model/lineUp'
 import type { ArchDocument } from '../../model/types'
 import { centreOfSeveral, topCentre, zonePassengers } from './moveSet'
 
@@ -44,6 +45,17 @@ describe('what a zone carries', () => {
   it('is not carried off by a smaller zone it happens to surround', () => {
     const doc = sample()
     expect(zonePassengers(doc, ['inner'])).not.toContain('zone')
+  })
+
+  it('takes a shape whose centre is on the edge of the zone, and not one a unit past it or one upstairs', () => {
+    const doc = sample()
+    doc.nodes.onEdge = createNode({ id: 'onEdge', layerId: doc.nodes.zone.layerId, x: 300, z: 0 })
+    doc.nodes.pastEdge = createNode({ id: 'pastEdge', layerId: doc.nodes.zone.layerId, x: 301, z: 0 })
+    expect(zonePassengers(doc, ['zone'])).toEqual(['inner', 'deep', 'in', 'onEdge'])
+  })
+
+  it('is the walk of the model, so an arrow of the gizmo and the pointer carry the same shapes', () => {
+    expect(zonePassengers).toBe(model.zonePassengers)
   })
 })
 

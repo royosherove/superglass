@@ -1,5 +1,6 @@
 import { flattenToRoot } from '../model/diagrams'
 import { newId } from '../model/ids'
+import { cutTo } from '../model/line'
 import type { ArchDocument } from '../model/types'
 import { LIMITS } from '../model/validate'
 
@@ -9,12 +10,6 @@ import { LIMITS } from '../model/validate'
  * the workspace takes it for the first. The ids inside the drawing stay: what points at them points at them in
  * the copy.
  */
-
-/** `name` in `most` letters at the most, never cut through the middle of a sign that is written in two halves. */
-function cutTo(name: string, most: number): string {
-  const cut = name.slice(0, most)
-  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut
-}
 
 /**
  * The name of a copy of the diagram called `name`: that name with "copy" at its end, and with a number from 2 on

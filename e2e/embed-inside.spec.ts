@@ -8,6 +8,7 @@ import { BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
 import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
 import { SENTENCES } from '../src/embed/loader/viewerSentences.ts'
 import { CONNECTORS_BOUND, ROUTE_STEPS_BOUND, SHAPES_BOUND } from '../src/embed/viewer/stillBound.ts'
+import { rested } from './embedKit.ts'
 
 // A reader of a page of a person's own goes into the diagram inside a shape and comes out again: a made-up
 // note about an oven with one diagram, opened by its file address with the viewer's file beside it. The
@@ -158,15 +159,7 @@ const keysHeard = (stage: Frame): Promise<Array<[string, boolean]>> => stage.eva
 /** The view of a stage once no diagram opens or closes any more and its camera has come to rest: two readings a moment apart that agree. */
 async function atRest(stage: Frame): Promise<number[]> {
   await expect.poll(() => handle(stage, '__steady')).toBe(true)
-  let earlier: number[] = []
-  await expect
-    .poll(async () => {
-      const [before, now] = [earlier, await handle(stage, '__view')]
-      earlier = now
-      return before.join() === now.join()
-    })
-    .toBe(true)
-  return earlier
+  return rested(() => handle(stage, '__view'))
 }
 
 /** A press of the pointer on the mark of the one shape of the open diagram that wears one. */

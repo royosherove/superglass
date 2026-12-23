@@ -1,7 +1,7 @@
 import { freeze } from 'immer'
 import { useRef, useSyncExternalStore } from 'react'
 import { type LooksWorn, NOTHING_WORN } from '../factory/story/looksAt'
-import { anotherSortFrom, endElsewhereFrom, placeSaidFrom, shapeAsOf, withShapesAsOf } from '../model/phases'
+import { endElsewhereFrom, placeSaidFrom, shapeAsOf, withShapesAsOf } from '../model/phases'
 import { type ShapeDiffers, withDiffers } from '../model/shapeDiffers'
 import type { ArchDocument, EdgeItem, ID, NodeItem, Phase } from '../model/types'
 import { useDoc } from './docStore'
@@ -81,14 +81,6 @@ function withLooks(doc: ArchDocument): ArchDocument {
  */
 export function shapeOnStage(doc: ArchDocument, shape: NodeItem): NodeItem {
   return wearing(shapeAsOf(doc, shape, phaseHeld()))
-}
-
-/**
- * The phase from which on the stage draws that shape as another sort of shape than the file's: the first phase,
- * in their order, as of which it is another. Undefined where the stage draws the sort of the file.
- */
-export function anotherShapeFrom(doc: ArchDocument, shape: NodeItem): Phase | undefined {
-  return anotherSortFrom(doc, shape, phaseHeld())
 }
 
 /**
