@@ -15,8 +15,15 @@ const AS_EVER = ['person', 'pipe']
 
 const SHAPES = [...Object.keys(WIRED), ...AS_EVER].map((kind, at) => ({ id: `n_${kind}`, kind, x: (at % 4) * 280, z: Math.floor(at / 4) * 220, label: kind }))
 
-/** A new drawing of those shapes, under the set that Shift+T leaves for the set by hand. */
-const drawShapes = (page: Page): Promise<string> =>
+/** Two shapes that step back, one of each kind of wire, beside a person, who wears none and is told to stand out. */
+const STEP_BACK = ['box', 'roundedBox'].map((kind) => `n_${kind}`)
+const STANDS_OUT = 'n_person'
+const BESIDE = [...STEP_BACK, STANDS_OUT].map((id, at) => ({ id, kind: id.slice(2), x: at * 320, z: 0, label: '' }))
+/** At or above this the lightest channel of a pixel is the bare page, where the page is white. */
+const PAGE = 250
+
+/** A new drawing of shapes, under the set that Shift+T leaves for the set by hand. */
+const drawShapes = (page: Page, shapes: ReadonlyArray<{ id: string; kind: string; x: number; z: number; label: string }> = SHAPES): Promise<string> =>
   page.evaluate(
     ({ shapes, set }) => {
       const store = window.__app.useDoc.getState()
@@ -29,7 +36,7 @@ const drawShapes = (page: Page): Promise<string> =>
       window.__app.bridge.camera.fit('all', { animate: false })
       return before
     },
-    { shapes: SHAPES, set: SET },
+    { shapes, set: SET },
   )
 
 const setNow = (page: Page): Promise<string> => page.evaluate(() => window.__app.useDoc.getState().doc.settings.shapeTheme as string)
@@ -179,6 +186,69 @@ function edgeOfEllipse({ sight, half }: SideLines): { x: number; z: number } {
   const reach = Math.hypot(x, z)
   return { x: (x * half.x) / reach, z: (z * half.z) / reach }
 }
+/** Shows or hides every wire by hand on the stage. */
+const showWires = (page: Page, shown: boolean): Promise<void> =>
+  page.evaluate(
+    ({ name, shown }) => {
+      const { root } = window.__app.bridge
+      root.scene.traverse((object: { name: string; visible: boolean }) => {
+        if (object.name === name) object.visible = shown
+      })
+      root.invalidate()
+    },
+    { name: WIRE, shown },
+  )
+
+/** A square of the stage's picture, in its pixels: nothing of the page's bars lies in it. */
+type Square = [left: number, top: number, side: number]
+
+/** The square that each of the shapes that step back stands in: about its middle, half the way to its neighbour on every side. */
+const squaresOf = (page: Page): Promise<Square[]> =>
+  page.evaluate((ids) => {
+    type Placed = { position: { clone(): unknown }; getWorldPosition(into: unknown): { project(camera: unknown): { x: number; y: number } } }
+    const { scene, camera, gl } = window.__app.bridge.root
+    const { clientWidth: width, clientHeight: height } = gl.domElement
+    const middles = ids.map((id) => {
+      const shape = scene.getObjectByName(`node:${id}`) as Placed
+      const { x, y } = shape.getWorldPosition(shape.position.clone()).project(camera)
+      return { x: ((x + 1) / 2) * width, y: ((1 - y) / 2) * height }
+    })
+    const side = Math.round(middles[1].x - middles[0].x)
+    return middles.map(({ x, y }): Square => [Math.round(x - side / 2), Math.round(y - side / 2), side])
+  }, STEP_BACK)
+
+/**
+ * The darkest pixel of a picture of the stage in each square, by its lightest channel. With `over`, a
+ * second picture of the same stage, only where that one shows the bare page: what the first draws over the page
+ * and the second does not.
+ */
+const darkest = (page: Page, picture: Buffer, squares: Square[], over?: Buffer): Promise<number[]> =>
+  page.evaluate(
+    async ({ pictures, squares, bare }) => {
+      const read = async (png: string): Promise<ImageData> => {
+        const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (letter) => letter.charCodeAt(0))], { type: 'image/png' }))
+        const pen = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+        pen.drawImage(image, 0, 0)
+        return pen.getImageData(0, 0, image.width, image.height)
+      }
+      const lightest = ({ data }: ImageData, at: number): number => Math.max(data[at], data[at + 1], data[at + 2])
+      const drawn = await read(pictures[0])
+      const under = pictures.length > 1 ? await read(pictures[1]) : null
+      return squares.map(([left, top, side]) => {
+        let least = 255
+        for (let y = top; y < top + side; y++) {
+          for (let x = left; x < left + side; x++) {
+            const at = 4 * (y * drawn.width + x)
+            if (under && lightest(under, at) < bare) continue
+            least = Math.min(least, lightest(drawn, at))
+          }
+        }
+        return least
+      })
+    },
+    { pictures: [picture, ...(over ? [over] : [])].map((one) => one.toString('base64')), squares, bare: PAGE },
+  )
+
 const setView = (page: Page, mode: '2d' | '3d'): Promise<void> => page.evaluate((to) => window.__app.useUI.getState().setViewMode(to), mode)
 
 test.describe('the wire drawn by hand in the 3D view', () => {
@@ -303,6 +373,46 @@ test.describe('the wire drawn by hand in the 3D view', () => {
 
     await page.keyboard.press('ControlOrMeta+Z')
     await expect.poll(() => wired(page)).toEqual([])
+    expect(errors).toEqual([])
+  })
+
+  test('a shape that steps back takes its foot and its uprights with it: over the page they are nearer to its faint line round the top than to the ink; whole, they are as dark as that line', async ({ page }) => {
+    const errors = await openApp(page, 'sample=tiny&mode=3d')
+    await drawShapes(page, BESIDE)
+    await page.evaluate(() => window.__app.useDoc.getState().updateSettings({ background: '#ffffff' }))
+    await page.keyboard.press('Shift+T')
+    await expect.poll(() => setNow(page)).toBe(SET)
+    await expect.poll(() => wired(page)).toEqual(STEP_BACK.map((id) => `node:${id}`).sort())
+    const stage = page.locator('canvas').first()
+    const squares = await squaresOf(page)
+    /** The stage as it stands, with its wires and without them. */
+    const both = async (): Promise<{ worn: Buffer; bare: Buffer }> => {
+      const worn = await pictureAtRest(page, stage)
+      await showWires(page, false)
+      const bare = await pictureAtRest(page, stage)
+      await showWires(page, true)
+      return { worn, bare }
+    }
+
+    const whole = await both()
+    const ink = await darkest(page, whole.worn, squares, whole.bare)
+    const topInk = await darkest(page, whole.bare, squares)
+
+    await page.evaluate((id) => window.__app.useUI.getState().setStandOut({ nodeIds: [id], edgeIds: [] }), STANDS_OUT)
+    await expect.poll(async () => Object.values(await wiresWorn(page)).every((wire) => wire.seeThrough)).toBe(true)
+    const faint = await both()
+    const top = await darkest(page, faint.bare, squares)
+    const edge = await darkest(page, faint.worn, squares, faint.bare)
+    // A picture of the stage has a pixel of its own for each of the page's.
+    expect(await page.evaluate(() => window.devicePixelRatio)).toBe(1)
+    for (const at of STEP_BACK.keys()) {
+      // Whole, a wire over the page is as dark as the line round the top.
+      expect(ink[at]).toBeLessThanOrEqual(topInk[at])
+      // The line round the top of a shape that stepped back is far lighter than the ink …
+      expect(top[at] - ink[at]).toBeGreaterThan(60)
+      // … and its wire went with it.
+      expect(edge[at]).toBeGreaterThan((ink[at] + top[at]) / 2)
+    }
     expect(errors).toEqual([])
   })
 })

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Under the icon set Hand-drawn, a shape in the 3D view that goes faint, because another stands
+  out or because its layer steps back, takes its edges with it: the pen lines at its foot and down
+  its sides are as faint as the line round its top.
 - File, Browse examples has a second incident response playbook on the tab "Security":
   "Ransomware in a cloud account". It is drawn with the shapes of the pack Incident response: an
   Incident with a STRIDE mark that says T D, for tampering and denial of service, four Response

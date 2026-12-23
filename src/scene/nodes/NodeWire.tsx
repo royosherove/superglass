@@ -4,8 +4,8 @@ import { memo, useLayoutEffect, useRef } from 'react'
 import { Vector2 } from 'three'
 import type { InterleavedBuffer, InterleavedBufferAttribute } from 'three'
 import type { Color, Vec2 } from '../../model/types'
-import { tuneLineMaterial } from '../edges/lineMaterial'
-import type { EdgeLineObject } from '../edges/lineMaterial'
+import { setSquareJoints, tuneLineMaterial } from '../edges/lineMaterial'
+import type { EdgeLineMaterial, EdgeLineObject } from '../edges/lineMaterial'
 import { MIN_LINE_PX } from '../edges/look'
 import { worldPerPixel } from '../edges/screen'
 import { noRaycast } from './constants'
@@ -35,6 +35,20 @@ const canvas = new Vector2()
 /** The numbers of every piece of a line object: the one buffer that the two ends of its pieces share. */
 function numbersOf(object: EdgeLineObject): InterleavedBuffer {
   return (object.geometry.getAttribute('instanceStart') as InterleavedBufferAttribute).data
+}
+
+/**
+ * Paints the wire at `opacity`. A whole wire has its edges softened through the samples of the canvas. A faint
+ * one is blended, and a line that asks for those samples writes its soft edge in the place of its opacity: so a
+ * faint wire does not ask for them, and is as faint as the line round the top. Its pieces then end where the
+ * next begins, as those of a faint connector do: laid on one another they would show as beads.
+ */
+function paintWire(material: EdgeLineMaterial | undefined, opacity: number): void {
+  if (!material) return
+  paintOpacity(material, opacity)
+  const faint = material.transparent
+  material.alphaToCoverage = !faint
+  setSquareJoints(material, faint)
 }
 
 /** Where the two side lines of a wire stand in the buffer of its line, and the sight that they were last asked by. */
@@ -98,7 +112,7 @@ export const NodeWire = memo(function NodeWire({ wire, color, width, opacity }: 
     invalidate()
   })
 
-  usePresencePaint((shown) => paintOpacity(line.current?.material, opacity * shown))
+  usePresencePaint((shown) => paintWire(line.current?.material, opacity * shown))
 
-  return <Line ref={line} name={WIRE_BY_HAND} segments points={wire.pieces} color={color} lineWidth={width} worldUnits alphaToCoverage toneMapped={false} {...IN_FRONT} raycast={noRaycast} />
+  return <Line ref={line} name={WIRE_BY_HAND} segments points={wire.pieces} color={color} lineWidth={width} worldUnits toneMapped={false} {...IN_FRONT} raycast={noRaycast} />
 })

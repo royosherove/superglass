@@ -243,6 +243,22 @@ describe('the wire of a plain shape in the 3D view under a set that draws lines 
     expect(wireOf('box').material.opacity).toBe(1)
   })
 
+  it('a faint wire is blended and no more: it asks the canvas to soften its edges while it is whole alone, and while it is faint its pieces end where the next begins', () => {
+    mount(['box'])
+    byHand()
+    frame()
+    const painted = (): [softened: boolean, squareJoints: number] => [wireOf('box').material.alphaToCoverage, wireOf('box').material.uniforms.edgeSquare.value]
+    expect(painted()).toEqual([true, 0])
+    emphasis.set('box', 0.25)
+    frame()
+    expect(painted()).toEqual([false, 1])
+    emphasis.delete('box')
+    frame()
+    expect(painted()).toEqual([true, 0])
+    // The painter alone says it: the line is not asked for it as it is mounted.
+    expect(wireOf('box').userData.asked).not.toHaveProperty('alphaToCoverage')
+  })
+
   it('goes with its shape: a shape that is taken away leaves no wire on the stage', () => {
     mount(['box', 'cloud'])
     byHand()
