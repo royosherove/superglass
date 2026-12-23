@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- A Mermaid entity relationship diagram with a stray `end` on a line of its own opens as the
+  drawing that its other lines say: that `end` is no longer a box named end. The message after
+  opening counts it as a thing that was not read.
+- `superglass response <diagram>` reads a drawing made with the pack "Incident response" and prints
+  what it shows: each Incident, the Response phases in their order, the steps of each with who holds
+  them, each fork with its ways out, and the Evidence. It says only what the drawing says.
+- A Sankey table copied from a web page often carries characters that show nothing, such as a
+  zero-width space or a soft hyphen, beside its numbers and units. They are no longer read: `50`,
+  `5k` and `5 kg` read as they show in a pasted table, a Mermaid Sankey, the Raw table,
+  `superglass sankey` and the amount typed onto a band. Where such a character stands inside the
+  number itself, that row is not read: under a first line `sankey` it is left out and counted,
+  otherwise the text is not read as a table. It is never drawn as another number.
+- When you add one text file to a message and Claude Code draws it as a new diagram without the note
+  of what it left out, the chat now says so in one line at the end of that answer. The app adds no
+  note itself.
+- Two more parts of AWS services are found by name: type `direct connect gateway` or `s3 express one zone`
+  after `/` or in the Library's search and click to place the shape. Each is drawn with the icon of its
+  service (AWS Direct Connect, Amazon S3), and an agent finds both in the search of the catalogue.
 - The My shapes window now says that it holds 3D models too: in the line under its title, in the
   line of In this diagram while that list is empty, and on the tile of a model, which says "Adds
   the 3D model" with its name where the pointer rests on it. The greyed command Keep in my shapes

@@ -1065,6 +1065,7 @@ aws-res-cloud-map-service {"takes":0.2,"varies":0.3}
 aws-res-cloud-wan-core-network-edge {"takes":0.2,"varies":0.3}
 aws-res-cloud-wan-segment-network {"takes":0.2,"varies":0.3}
 aws-res-cloud-wan-transit-gateway-route-table-attachment {"takes":0.2,"varies":0.3}
+aws-res-direct-connect-gateway {"takes":0.2,"varies":0.3}
 aws-res-transit-gateway-attachment {"takes":0.2,"varies":0.3}
 aws-res-elastic-load-balancing-application-load-balancer {"takes":0.2,"varies":0.3}
 aws-res-elastic-load-balancing-classic-load-balancer {"takes":0.2,"varies":0.3}
@@ -1132,6 +1133,7 @@ aws-res-simple-storage-service-directory-bucket {"takes":0.2,"varies":0.3}
 aws-res-simple-storage-service-general-access-points {"takes":0.2,"varies":0.3}
 aws-res-simple-storage-service-object {"takes":0.2,"varies":0.3}
 aws-res-simple-storage-service-s3-batch-operations {"takes":0.2,"varies":0.3}
+aws-res-simple-storage-service-s3-express-one-zone {"takes":0.2,"varies":0.3}
 aws-res-simple-storage-service-s3-files {"takes":0.2,"varies":0.3}
 aws-res-simple-storage-service-s3-glacier-deep-archive {"takes":0.2,"varies":0.3}
 aws-res-simple-storage-service-s3-glacier-flexible-retrieval {"takes":0.2,"varies":0.3}

@@ -1,8 +1,9 @@
 /**
  * AWS's resource icons as concepts: the signs AWS draws for the parts of its services (a bucket of Amazon Simple
- * Storage Service, a function of AWS Lambda), one row an icon of its package of 31 July 2026, in the order of
- * AWS's categories. `AWS_RESOURCE_CONCEPTS` in defaults.ts is made from it; scripts/aws-icons.table.json names
- * the same ids with AWS's files.
+ * Storage Service, a function of AWS Lambda), one row a part that has an icon in its package of 31 July 2026, in
+ * the order of AWS's categories. `AWS_RESOURCE_CONCEPTS` in defaults.ts is made from it; scripts/aws-icons.table.json
+ * names the same ids: with AWS's file under `resources` where the app holds the sign, and under `carries` with the
+ * service whose icon the part wears where it does not yet (a gateway of AWS Direct Connect, S3 Express One Zone).
  *
  * A row is [id, service, part, category]:
  * - service: the service AWS files the icon under, as its file says it ("Amazon Simple Storage Service"); ''
@@ -323,6 +324,7 @@ export const AWS_RESOURCE_ROWS: readonly AwsResourceRow[] = [
   ['aws-res-cloud-wan-core-network-edge', 'AWS Cloud WAN', 'Core Network Edge', 'Networking & Content Delivery'],
   ['aws-res-cloud-wan-segment-network', 'AWS Cloud WAN', 'Segment Network', 'Networking & Content Delivery'],
   ['aws-res-cloud-wan-transit-gateway-route-table-attachment', 'AWS Cloud WAN', 'Transit Gateway Route Table Attachment', 'Networking & Content Delivery'],
+  ['aws-res-direct-connect-gateway', 'AWS Direct Connect', 'Gateway', 'Networking & Content Delivery'],
   ['aws-res-transit-gateway-attachment', 'AWS Transit Gateway', 'Attachment', 'Networking & Content Delivery'],
   ['aws-res-elastic-load-balancing-application-load-balancer', 'Elastic Load Balancing', 'Application Load Balancer', 'Networking & Content Delivery'],
   ['aws-res-elastic-load-balancing-classic-load-balancer', 'Elastic Load Balancing', 'Classic Load Balancer', 'Networking & Content Delivery'],
@@ -390,6 +392,7 @@ export const AWS_RESOURCE_ROWS: readonly AwsResourceRow[] = [
   ['aws-res-simple-storage-service-general-access-points', 'Amazon Simple Storage Service', 'General Access Points', 'Storage'],
   ['aws-res-simple-storage-service-object', 'Amazon Simple Storage Service', 'Object', 'Storage'],
   ['aws-res-simple-storage-service-s3-batch-operations', 'Amazon Simple Storage Service', 'S3 Batch Operations', 'Storage'],
+  ['aws-res-simple-storage-service-s3-express-one-zone', 'Amazon Simple Storage Service', 'S3 Express One Zone', 'Storage'],
   ['aws-res-simple-storage-service-s3-files', 'Amazon Simple Storage Service', 'S3 Files', 'Storage'],
   ['aws-res-simple-storage-service-s3-glacier-deep-archive', 'Amazon Simple Storage Service', 'S3 Glacier Deep Archive', 'Storage'],
   ['aws-res-simple-storage-service-s3-glacier-flexible-retrieval', 'Amazon Simple Storage Service', 'S3 Glacier Flexible Retrieval', 'Storage'],

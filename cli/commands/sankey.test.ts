@@ -325,6 +325,19 @@ describe('superglass sankey', () => {
     expect(sankeysOf(await documentOf(file))).toHaveLength(2)
   })
 
+  it('reads the unit of a table without a mark that turns the line, and leaves out a row whose number a sign that shows nothing parts', async () => {
+    const [turn, noWidth] = [String.fromCodePoint(0x2066), String.fromCodePoint(0x200b)]
+    const table = ['sankey', `Well,Tank,40 k${turn}g`, `Field,Tank,1e${noWidth}3 kg`, `Tank,Barn,30 kg${noWidth}`].join('\n')
+    const said = await drawing()
+    const ran = await superglass(['sankey', said.file, '-'], { stdin: input(table) })
+    expect(ran.code).toBe(EXIT.ok)
+    expect(ran.out.split('\n')[0]).toBe(madeFromRows(2, [{ line: 3, fault: 'number' }]))
+    expect(sankeysOf(await documentOf(said.file)).map((sankey) => sankey.unit)).toEqual(['kg'])
+    const asJson = await superglass(['sankey', (await drawing()).file, '-', '--json'], { stdin: input(table) })
+    expect(JSON.parse(asJson.out)).toMatchObject({ rows: 2, leftOut: [{ line: 3, why: 'no amount' }] })
+    for (const mark of [turn, noWidth]) expect(`${ran.out}${ran.err}${asJson.out}${asJson.err}`).not.toContain(mark)
+  })
+
   it('--json: the Sankey, how many rows were read, each line that was left out with why, and what the operation answered', async () => {
     const { file } = await drawing()
     const ran = await superglass(['sankey', file, '-', '--json'], { stdin: input(WITH_TWO_LEFT_OUT) })
@@ -419,12 +432,6 @@ describe('superglass sankey', () => {
 
     /** A unit that no Sankey takes: a mark that turns the line stands in it. */
     const NO_UNIT = `k${String.fromCodePoint(0x2066)}g`
-
-    it('a unit that the table writes on every amount is said as the unit of the table, not as a flag that nobody typed', async () => {
-      const said = await refusedWith(`Tea,Sales,40 ${NO_UNIT}\nCoffee,Sales,25 ${NO_UNIT}`)
-      expect(said).toContain('The unit of the table must be one line of 1 to 12 characters')
-      expect(said).not.toContain('--unit')
-    })
 
     it('a unit that was typed is said as --unit', async () => {
       expect(await refusedWith(BUDGET_BETWEEN_COMMAS, '--unit', NO_UNIT)).toContain('--unit must be one line of 1 to 12 characters')

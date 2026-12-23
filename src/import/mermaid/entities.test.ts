@@ -103,10 +103,27 @@ describe('a Mermaid entity relationship diagram', () => {
     expect(left).toEqual({})
   })
 
-  it('reads the end of a subgraph as the end of its group, which is counted once as not read, and a lone end where no group is open as a name', () => {
+  it('reads the end of a subgraph as the end of its group, which is counted once as not read, and counts a lone end where no group is open as not read too: it names no box', () => {
     const { drawn, left } = read(['subgraph yard', 'subgraph "Inner yard"', relationship('DEPOT', 'CRATE', 'holds'), 'end', 'CRANE', 'end', 'end'])
-    expect(labels(drawn)).toEqual(['DEPOT', 'CRATE', 'CRANE', 'end'])
-    expect(left).toEqual({ styles: 1, notRead: 2 })
+    expect(labels(drawn)).toEqual(['DEPOT', 'CRATE', 'CRANE'])
+    expect(left).toEqual({ styles: 1, notRead: 3 })
+  })
+
+  it('counts an end alone on its line as a thing that was not read where no group is open: after a relationship, and after the end that closed the last group', () => {
+    const stray = read([relationship('SILO', 'GRAIN', 'stores'), 'end'])
+    expect(stray.drawn.shapes).toEqual([box('SILO'), box('GRAIN')])
+    expect(stray.drawn.connectors).toEqual([{ from: { shape: 0 }, to: { shape: 1 }, label: 'stores', style: plain }])
+    expect(stray.left).toEqual({ styles: 1, notRead: 1 })
+    const second = read(['subgraph mill', ...braced('SILO', ['int tons']), 'end', '  end  '])
+    expect(second.drawn.shapes).toEqual([box('SILO', 'int tons')])
+    expect(second.left).toEqual({ notRead: 2 })
+  })
+
+  it('reads end as a name as it is written where more stands on its line: a relationship, or the brace of its attributes', () => {
+    const { drawn, left } = read([relationship('end', 'GRAIN', 'feeds'), ...braced('end', ['int tons'])])
+    expect(drawn.shapes).toEqual([box('end', 'int tons'), box('GRAIN')])
+    expect(drawn.connectors).toEqual([{ from: { shape: 0 }, to: { shape: 1 }, label: 'feeds', style: plain }])
+    expect(left).toEqual({ styles: 1 })
   })
 
   it.each(['one or zero', 'zero or one', 'one or more', 'one or many', 'many(1)', '1+', 'zero or more', 'zero or many', 'many(0)', '0+', 'only one', '1'])('reads a relationship whose ends say how many in words: %s', (words) => {

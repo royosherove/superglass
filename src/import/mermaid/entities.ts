@@ -47,7 +47,7 @@ export function walkEntities(text: string, body: number): Walked {
   let open: number | undefined
   /** Whether a line was a statement of this grammar: a relationship or an entity with its braces. A line of one word is in any text. */
   let told = false
-  /** How many groups are open: the `end` that closes one is no name. */
+  /** How many groups are open: an `end` alone on its line closes one, and is no name. */
   let groups = 0
   let run = RUNS['']
   const place: Place = { text, at: body, stop: body }
@@ -123,7 +123,9 @@ export function walkEntities(text: string, body: number): Walked {
       groups++
       return false
     }
-    if (word === GROUP.closes && groups > 0 && pastBlanks(text, place.at) === place.stop) {
+    // An `end` alone that closes no group is counted as not read: it names no box.
+    if (word === GROUP.closes && pastBlanks(text, place.at) === place.stop) {
+      if (groups === 0) return false
       groups--
       return true
     }

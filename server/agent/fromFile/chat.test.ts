@@ -9,7 +9,7 @@ import { draftName, fileNamed } from '../../../src/fromFile/words'
 import { createDocument } from '../../../src/model/defaults'
 import { LIMITS } from '../../../src/model/validate'
 import { readUi, turnPrompt } from '../context'
-import { drawLines, theBlockCanSay } from './chat'
+import { drawLines, drawnName, theBlockCanSay } from './chat'
 
 /** What an agent of the chat is told under the one text file of a message: how to draw it as a new diagram. */
 
@@ -166,5 +166,16 @@ describe('the lines on drawing the one text file of a chat message', () => {
     }
     expect(wrong).toEqual([])
     expect(none).toBeGreaterThan(4096)
+  })
+
+  it('answers the name that the block says, or nothing where no block is told: the one place that decides it', () => {
+    expect(drawnName([text('slip.yml')])).toBe('slip.yml')
+    expect(drawnName([text('  slip.yml  ')])).toBe(cleanName('  slip.yml  '))
+    expect(drawnName([])).toBeNull()
+    expect(drawnName([other('slip.pdf')])).toBeNull()
+    expect(drawnName([text('slip.yml'), text('bisque.md')])).toBeNull()
+    expect(drawnName(bare([{ under: 'slip.yml', size: 842 }]))).toBeNull()
+    expect(drawnName([text(`sl${mark(0x7b)}ip.yml`)])).toBeNull()
+    for (const files of [[text('slip.yml')], [other('slip.pdf')], [text('slip.yml'), text('bisque.md')], [text(`sl${mark(0x7b)}ip.yml`)]]) expect(drawLines(files).length > 0).toBe(drawnName(files) !== null)
   })
 })

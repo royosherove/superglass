@@ -23,11 +23,14 @@ import { addressVariables } from './childEnv'
 import { STYLE_CHANGED } from '../../src/api/agentStyle'
 import { MOST_AT_WORK } from '../../src/api/atWork'
 import type { AtWorkFrom } from '../../src/api/atWork'
+import { leftNoNote } from '../../src/fromFile/words'
 import { NAME, TECH } from '../../src/name.mjs'
 import { readTutorial, readUi, systemPrompt, turnPrompt, tutorialPrompt } from './context'
 import type { EarlierTurn, TurnPictures, UiState } from './context'
 import { filesAsked, filesAtStart, filesTaken, wholeWebRefused } from './file'
 import type { MessageFile } from './file'
+import { drawnName } from './fromFile/chat'
+import { noteOwed } from './fromFile/noteOwed'
 import { filePlaces, MOST_PLACES_BODY, NEEDS_FOLDER, placesBody, placesGate, searchAsked, SEARCH_RUNS } from './find'
 import { folderAtStart, folderChanged, homeFolders, saidFromFolder, startFolder } from './folder'
 import { becomesProgram, checkedAsText, launcherEnded, launcherEnvironment } from './folderRule'
@@ -230,6 +233,8 @@ interface Turn {
   stopped?: boolean
   startedAt: string
   endedAt?: string
+  /** The look at the note of a drawn file at the end of a turn that goes well, from the moment it is asked (`endWell`). Never kept. */
+  noteLook?: Promise<void>
   /** The events of the turn so far, for a listener that joins while it runs. Emptied when it is over. */
   events: StreamEvent[]
   seq: number
@@ -889,6 +894,30 @@ export function createAgentService(context: AgentContext): AgentService {
     return values
   }
 
+  /** The files of a turn's message as the agent is told of them: each that has a place, with its name. The prompt is made from this list, and the good end of the turn asks the same list whether a file was to be drawn. */
+  const filesTold = (turn: Turn) => turn.messageFiles.flatMap((file) => (file.place ? [{ ...file.place, name: file.name }] : []))
+
+  /**
+   * The good end of a turn. Where the turn was told how to draw the one text file of its message and made a
+   * diagram, the workspace is asked first whether a diagram that it made holds the note of that file
+   * (./fromFile/noteOwed.ts); where none does, the turn says so as its line and then ends. It is asked once a
+   * turn, and a second caller waits for the same asking. Until it has answered the turn is not done: a stop or
+   * the bound of time ends it as they end any turn, and nothing is said of a note then. Every other turn ends
+   * in this very tick. A turn about a tutorial is told of no file.
+   */
+  const endWell = (chat: Chat, turn: Turn, subject: Subject): Promise<void> | void => {
+    if (turn.noteLook !== undefined) return turn.noteLook
+    const made = turn.items.flatMap((item) => (item.type === 'activity' && item.diagram !== undefined ? [item.diagram] : []))
+    const owed = turn.done ? false : noteOwed(subject.sort === 'tutorial' ? null : drawnName(filesTold(turn)), made, async (id) => (await workspace.get(id)).document)
+    if (owed === false) return end(chat, turn, { ok: true })
+    turn.noteLook = owed.then((said) => {
+      // The line opens nothing: it carries no id of a diagram.
+      if (said) did(chat, turn, leftNoNote(turn.harnessName), 'other')
+      end(chat, turn, { ok: true })
+    })
+    return turn.noteLook
+  }
+
   /**
    * What the agent is told before the person's message. Of a diagram: the document as the workspace holds it now,
    * and what changed since the chat's last turn. Of a tutorial: what the tab said of it, and no diagram is read.
@@ -913,7 +942,7 @@ export function createAgentService(context: AgentContext): AgentService {
       message: turn.message,
       folder,
       pictures,
-      messageFiles: turn.messageFiles.flatMap((file) => (file.place ? [{ ...file.place, name: file.name }] : [])),
+      messageFiles: filesTold(turn),
       style: style.text,
     })
   }
@@ -1005,8 +1034,12 @@ export function createAgentService(context: AgentContext): AgentService {
       // holds the temporary folder would else leave the scratch folder's name.
       const offFolders = (line: string): string => (folder === null ? offWorkdir(chat, turn, line) : saidFromFolder(offWorkdir(chat, turn, line), folder))
       const parser = scrubbedParser(recipe.output, keys, {
-        text: (delta) => say(chat, turn, delta),
+        // From its result on nothing more of the program is taken into the turn, also while a turn that went well waits for the look at its note.
+        text: (delta) => {
+          if (result === null) say(chat, turn, delta)
+        },
         activity: (line, kind, diagram, look) => {
+          if (result !== null) return
           // A look counts where the agent itself made it at the pictures of this message; one at an earlier message's
           // is said as that, a sub-agent's too.
           const here = look !== undefined && look.chat === chat.chatId && look.turn === turn.turn
@@ -1017,9 +1050,12 @@ export function createAgentService(context: AgentContext): AgentService {
           if (inItsFolder()) chat.session = { harness: recipe.id, id, folder }
         },
         result: (ok, message) => {
-          result ??= { ok, message }
+          // The first result alone counts.
+          if (result !== null) return
+          result = { ok, message }
           // The turn is over for whoever is watching the moment the harness says so; its processes follow.
-          end(chat, turn, ok ? { ok: true } : { ok: false, error: message ?? `${recipe.name} could not finish.` })
+          if (ok) void endWell(chat, turn, subject)
+          else end(chat, turn, { ok: false, error: message ?? `${recipe.name} could not finish.` })
           announce()
         },
       })
@@ -1061,7 +1097,7 @@ export function createAgentService(context: AgentContext): AgentService {
       live.add(child)
       timer = setTimeout(() => turn.stop('timeout'), limits.turnSeconds * 1000)
       child.onOutput((chunk) => {
-        if (turn.done) return
+        if (turn.done || result !== null) return
         bytes += Buffer.byteLength(chunk)
         if (bytes > mostOutput) turn.stop('output')
         else parser.push(chunk)
@@ -1071,23 +1107,26 @@ export function createAgentService(context: AgentContext): AgentService {
       // Over when the process is gone, or a little after it said so itself (then it is made to go).
       const exit = await Promise.race([child.exited, announced.then(() => wait(RESULT_GRACE_MS)).then(() => null)])
       if (exit === null) child.kill()
-      if (!turn.done) parser.end()
+      if (!turn.done && result === null) parser.end()
       const outcome = result as { ok: boolean; message?: string } | null
       // What the program wrote to standard error is asked once, now that it is gone: the launcher's own line is
       // read in it, and a failing sentence's detail.
       const complained = complaint.end()
       // A process that began as the launcher: the launcher's own two ends are told apart from the program's.
       const refused = launcher === null || !exit ? null : launcherEnded(exit.code, complained)
-      if (exit?.error) {
+      if (outcome?.ok) {
+        // The program said that it went well: the end that its result began, waited for.
+        await endWell(chat, turn, subject)
+      } else if (exit?.error) {
         end(chat, turn, { ok: false, error: `${recipe.name} could not be started: ${exit.error.message}` })
       } else if (refused === 'elsewhere') {
         end(chat, turn, { ok: false, error: folderChanged(turn.folder?.written ?? '') })
       } else if (refused !== null) {
         end(chat, turn, { ok: false, error: `${recipe.name} could not be started: ${refused.cannotStart}` })
       } else if (outcome) {
-        end(chat, turn, outcome.ok ? { ok: true } : { ok: false, error: outcome.message ?? `${recipe.name} could not finish.` })
+        end(chat, turn, { ok: false, error: outcome.message ?? `${recipe.name} could not finish.` })
       } else if (exit && exit.code === 0 && (recipe.output === 'text' || turn.text.trim() !== '')) {
-        end(chat, turn, { ok: true })
+        await endWell(chat, turn, subject)
       } else if (exit && exit.code === 0) {
         end(chat, turn, { ok: false, error: `${recipe.name} ended without an answer.` })
       } else {

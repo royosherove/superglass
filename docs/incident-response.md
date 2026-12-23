@@ -18,6 +18,8 @@ the forks, the alarms and the people are shapes of the other packs. Use three la
 
 Select a step and type who holds it in the row "Owner" of its panel. A fork is a "Decision" with its
 question as its name: each connector that leaves it says one answer, such as "yes" or "not yet".
+`superglass response <diagram>` prints what the drawing shows: each Incident, the Response phases in
+their order, the steps of each with who holds them, each fork with its ways out, and the Evidence.
 
 ## Three examples
 

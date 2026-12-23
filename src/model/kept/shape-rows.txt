@@ -1064,6 +1064,7 @@ aws-res-cloud-map-service 5c25e13e5a8d676a
 aws-res-cloud-wan-core-network-edge b75932e6d2ca745a
 aws-res-cloud-wan-segment-network 6db4705fd87010fb
 aws-res-cloud-wan-transit-gateway-route-table-attachment c2a5c34230e87566
+aws-res-direct-connect-gateway b2911c28b4440984
 aws-res-transit-gateway-attachment fad02a184f6ddd24
 aws-res-elastic-load-balancing-application-load-balancer c9869ce8984b1304
 aws-res-elastic-load-balancing-classic-load-balancer fe1ce504db4efca0
@@ -1131,6 +1132,7 @@ aws-res-simple-storage-service-directory-bucket dc67a7a767d0e4bb
 aws-res-simple-storage-service-general-access-points d9aa0f0ca531d5c0
 aws-res-simple-storage-service-object 52e9113a73900bb6
 aws-res-simple-storage-service-s3-batch-operations 05a443a43f1b1888
+aws-res-simple-storage-service-s3-express-one-zone b9a70991cc140c7d
 aws-res-simple-storage-service-s3-files 22835d793fc7f005
 aws-res-simple-storage-service-s3-glacier-deep-archive 57a16d7d74bed359
 aws-res-simple-storage-service-s3-glacier-flexible-retrieval f10be6fb1cb9e7af

@@ -569,6 +569,8 @@ sees the diagram and no files.
   an empty file, or for a file whose name holds curly braces or hidden characters. The guide is written for a
   CI workflow, for a CloudFormation template and for a Terraform file; another text is drawn too, and its note
   says that there is no guide for that kind of file yet.
+  If Claude Code makes the new diagram and leaves no note on it, the chat says so in one line when it has
+  finished; the app adds no note itself.
   With no folder in the field no chooser opens: the app says "First
   choose the folder your files are in: type or paste it here." and the keyboard goes to the field. While files wait
   and the row Web is at "The whole web", the message asks for the links in your message alone, and the line under

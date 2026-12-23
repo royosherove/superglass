@@ -65,9 +65,59 @@ function withoutMarks(words: string): string {
   return kept.join('')
 }
 
+const OPENS_A_TAG = '<'
+const CLOSES_A_TAG = '/'
+
+const isLetter = (sign: string | undefined): boolean => sign !== undefined && ((sign >= 'a' && sign <= 'z') || (sign >= 'A' && sign <= 'Z'))
+
+/** Whether the cleaning of a label keeps nothing of a sign: asked between two letters, where no edge of the label is trimmed with it. */
+const drawsNothing = (sign: string): boolean => labelOf(`a${sign}a`, false) === 'aa'
+
+/** The place after the signs from a place on that draw nothing. A pair of halves is one sign; a letter and a slash are asked of nobody. */
+function pastUnseen(words: string, from: number): number {
+  let at = from
+  while (at < words.length && !isLetter(words[at]) && words[at] !== CLOSES_A_TAG) {
+    const sign = String.fromCodePoint(words.codePointAt(at) as number)
+    if (!drawsNothing(sign)) break
+    at += sign.length
+  }
+  return at
+}
+
+/**
+ * The words with every tag in sight: the signs that draw nothing are gone from between an angle sign and the name
+ * of its tag, before the slash of a tag that closes and after it. The cleaning of the label would take them out
+ * after the tags were sought. Such signs anywhere else stay for the cleaning, which reads them by their neighbours.
+ * One walk: a run holds no angle sign, so no sign is asked twice.
+ */
+function withTagsInSight(words: string): string {
+  const kept: string[] = []
+  let from = 0
+  /** Leaves out the signs from a place up to another, where there are any. */
+  const cut = (run: number, end: number): void => {
+    if (end === run) return
+    kept.push(words.slice(from, run))
+    from = end
+  }
+  for (let at = words.indexOf(OPENS_A_TAG); at >= 0; at = words.indexOf(OPENS_A_TAG, at + 1)) {
+    const run = at + OPENS_A_TAG.length
+    const end = pastUnseen(words, run)
+    if (words[end] !== CLOSES_A_TAG) {
+      if (isLetter(words[end])) cut(run, end)
+      continue
+    }
+    cut(run, end)
+    const name = pastUnseen(words, end + CLOSES_A_TAG.length)
+    if (isLetter(words[name])) cut(end + CLOSES_A_TAG.length, name)
+  }
+  if (from === 0) return words
+  kept.push(words.slice(from))
+  return kept.join('')
+}
+
 /** Counts the pictures and the links that the tags of the words ask for. The tags themselves are taken off with the label's other tags. */
 function countTags(words: string, said: Tally): void {
-  for (let at = words.indexOf('<'); at >= 0; at = words.indexOf('<', at + 1)) {
+  for (let at = words.indexOf(OPENS_A_TAG); at >= 0; at = words.indexOf(OPENS_A_TAG, at + 1)) {
     const name = words.slice(at + 1, at + 5).toLowerCase()
     if (name.startsWith('img')) leaveOut(said, 'pictures')
     else if (name === 'a' || name.startsWith('a ') || name.startsWith('a>')) leaveOut(said, 'links')
@@ -111,11 +161,11 @@ function decoded(words: string): string {
 
 /**
  * The label of the words of a node, a link or a subgraph: text, never markup. An icon, a picture and a link are
- * counted and gone, a tag is taken off and its words kept, a written line break breaks the line, and the marks of
- * a Markdown string go. An entity code is read last, so the sign that it names is a letter of the label.
+ * counted and gone, a tag is taken off and its words kept, past the signs that draw nothing before its name, a
+ * written line break breaks the line, and the marks of a Markdown string go. An entity code is read last, so the sign that it names is a letter of the label.
  */
 export function labelOfWords(written: string, said: Tally): string {
-  const words = withoutMarkdown(written, said)
+  const words = withTagsInSight(withoutMarkdown(written, said))
   countTags(words, said)
   return labelOf(decoded(wordsOfHtml(onLines(words))), false)
 }

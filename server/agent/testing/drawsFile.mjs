@@ -4,6 +4,8 @@
 //                   by one call, as the tool create_diagram would: the operations of the recording of
 //                   deploy.yml, then the operations it was told to end on, the note's braces filled in.
 //                   Where its prompt holds no such lines it makes nothing and says so.
+//   fake:drawbare   the same call with the operations of the recording alone: the operations it was told to end
+//                   on are left out, so the new diagram has no note.
 import { readFileSync } from 'node:fs'
 import { AGENT_LABEL } from '../../../src/api/agentLabel.mjs'
 
@@ -39,8 +41,8 @@ const filled = (ops, said) =>
       : op,
   )
 
-/** Plays `drawfile` with the harness's own ways of naming a tool and of saying a call, its result and the answer. */
-export async function playDrawnFile({ written, server, say, tool, toolUse, toolResult, done }) {
+/** Plays `drawfile`, or `drawbare` where `withTail` is false, with the harness's own ways of naming a tool and of saying a call, its result and the answer. */
+export async function playDrawnFile({ written, withTail, server, say, tool, toolUse, toolResult, done }) {
   const told = toldToDraw(written)
   if (told === null) {
     say('The app told me of no file to draw, ', 'so I made nothing.')
@@ -48,7 +50,7 @@ export async function playDrawnFile({ written, server, say, tool, toolUse, toolR
   }
   const said = JSON.parse(readFileSync(RECORDING, 'utf8'))
   // The operations to end on are this one step: a play that ends without them lays no note.
-  const ops = [...said.ops, ...filled(told.tail, said)]
+  const ops = [...said.ops, ...(withTail ? filled(told.tail, said) : [])]
   toolUse('t1', tool('create_diagram'), { name: told.name, ops })
   const answer = await fetch(`${server}/api/diagrams`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Superglass-Client': AGENT_LABEL }, body: JSON.stringify({ name: told.name, ops }) })
   const made = await answer.json()

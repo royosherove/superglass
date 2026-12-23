@@ -74,6 +74,19 @@ describe('the amount of a band in the field in place', () => {
     expect([depthOf('Salary'), depthOf('Budget')]).toEqual([salary, budgetBar])
   })
 
+  it('refuses an amount whose number a sign that shows nothing parts, and reads one with the sign behind its multiplier as it shows', () => {
+    const noWidth = String.fromCodePoint(0x200b)
+    for (const typed of [`1e${noWidth}3`, `4${noWidth}5`, `1.${noWidth}5k`]) {
+      expect(amountRefused(SALARY, typed)).toBe(true)
+      expect(commitAmount(SALARY, typed)).toBe('refused')
+      expect(amountOf(SALARY)).toBe(80)
+    }
+    expect(commitAmount(SALARY, `5k${noWidth}`)).toBe('changed')
+    expect(amountOf(SALARY)).toBe(5000)
+    expect(commitAmount(SALARY, `${noWidth}45${noWidth}`)).toBe('changed')
+    expect(amountOf(SALARY)).toBe(45)
+  })
+
   it('takes the number it opened with, and the same number written another way, for no change', () => {
     const steps = store().past.length
     expect(commitAmount(SALARY, '80')).toBe('unchanged')

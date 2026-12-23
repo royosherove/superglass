@@ -99,8 +99,11 @@ describe('an entity relationship diagram that asks for more than is read', () =>
       const open = read(make(megabyte))
       expect([open.drawn.shapes.length, open.left]).toEqual([2, { styles: 1, notRead: lines }])
     }
-    // A megabyte of lines that each end a group that was never opened is a megabyte of one name: one box.
-    expect(read(entityDiagram([relationship('A', 'B'), ...many(Math.floor(megabyte / 8), () => 'end')])).drawn.shapes).toHaveLength(3)
+    // A megabyte of lines that each end a group that was never opened: each is counted, none is a box and nothing is kept for one.
+    const strays = Math.floor(megabyte / 8)
+    const [one, all] = [1, strays].map((count) => entityDiagram([relationship('A', 'B'), ...many(count, () => 'end')]))
+    expect([read(all).drawn.shapes.length, read(all).left]).toEqual([2, { styles: 1, notRead: strays }])
+    expect(added(all)).toBe(added(one))
   })
 
   itByTheClock.each(HEAVY)('reads %s in time that grows with the bytes: four times the bytes take far less than sixteen times as long', (_what, make) => {

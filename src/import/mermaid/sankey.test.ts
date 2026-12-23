@@ -148,12 +148,38 @@ describe('a Mermaid Sankey file with signs that draw nothing', () => {
     ['a space of no width between two digits', `5${NO_WIDTH}0`],
     ['an override between two digits', `1${OVERRIDE}05`],
     ['a soft hyphen between two digits', `1${SOFT_HYPHEN}5`],
-    ['a mark of direction before it', `${LEFT_TO_RIGHT}50`],
-    ['a space of no width after it', `50${NO_WIDTH}`],
   ])('an amount with %s is no number: its row is counted as not read', async (_, amount) => {
     const out = await opened(sankey(['Quay,Shed,5', `Yard,Gate,${amount}`]))
     expect(held(out.doc)).toEqual({ bars: ['Quay', 'Shed'], bands: [['Quay', 'Shed', 5]], unit: undefined })
     expect(out.leftOut).toEqual([{ kind: 'rows', count: 1 }])
+  })
+
+  it.each([
+    ['between the letter of a power of ten and its digits', `1e${NO_WIDTH}3`],
+    ['before the letter of a power of ten', `2${OVERRIDE}E6`],
+    ['beside the decimal mark', `1.${SOFT_HYPHEN}5 kg`],
+  ])('an amount with a sign that shows nothing %s is no number: its row is counted as not read', async (_, amount) => {
+    const out = await opened(sankey(['Well,Tank,5', `Field,Tank,${amount}`, 'Tank,Barn,4']))
+    expect(held(out.doc).bands).toEqual([['Well', 'Tank', 5], ['Tank', 'Barn', 4]])
+    expect(out.leftOut).toEqual([{ kind: 'rows', count: 1 }])
+  })
+
+  it.each([
+    ['a mark of direction before it', `${LEFT_TO_RIGHT}50`],
+    ['a space of no width after it', `50${NO_WIDTH}`],
+  ])('an amount with %s reads as the number that shows', async (_, amount) => {
+    const out = await opened(sankey(['Well,Tank,5', `Field,Tank,${amount}`]))
+    expect(held(out.doc).bands).toEqual([['Well', 'Tank', 5], ['Field', 'Tank', 50]])
+    expect(out.leftOut).toEqual([])
+  })
+
+  it('an amount with such a sign behind its multiplier, inside its unit or behind it reads as it shows, and the drawing keeps no sign', async () => {
+    const out = await opened(sankey(['Well,Tank,5 kg', `Field,Tank,2k${NO_WIDTH} k${OVERRIDE}g`, `Tank,Barn,4 kg${SOFT_HYPHEN}`]))
+    const { bands, unit } = held(out.doc)
+    expect(bands).toEqual([['Well', 'Tank', 5], ['Field', 'Tank', 2000], ['Tank', 'Barn', 4]])
+    expect(unit).toBe('kg')
+    expect(out.leftOut).toEqual([])
+    for (const mark of [NO_WIDTH, OVERRIDE, SOFT_HYPHEN]) expect(JSON.stringify(out.doc)).not.toContain(mark)
   })
 
   it('a first row whose amount holds such a sign is read as no other number', async () => {

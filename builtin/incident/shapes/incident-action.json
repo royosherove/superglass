@@ -2,10 +2,10 @@
   "name": "Response action",
   "label": "Action",
   "hint": "A step that changes the system, such as switching a key off",
-  "like": "human-step",
   "group": "Architecture",
   "kind": "roundedBox",
   "plain": true,
+  "like": "human-step",
   "style": { "fill": "#0f766e" },
   "order": 4675
 }

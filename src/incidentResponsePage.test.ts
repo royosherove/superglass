@@ -214,6 +214,7 @@ describe('the page on incident response', () => {
   it('names commands of the command line that the command line has', () => {
     const named = [...read(PAGE).matchAll(new RegExp(`\`${NAME.command} ([a-z-]+)`, 'g'))].map(([, command]) => command)
     expect(named).toContain('threats')
+    expect(named).toContain('response')
     const known = COMMANDS.map((command) => command.name)
     expect(named.filter((command) => !known.includes(command))).toEqual([])
   })

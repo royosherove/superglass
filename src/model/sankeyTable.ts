@@ -11,6 +11,7 @@
  * lines, written with tags, as JSON, as arrows) is written as rows between tabs by `./sankeyTableForms.ts`
  * and read here too: one place reads a heading, an amount and a name.
  */
+import { labelSigns } from '../import/labelSigns'
 import { cleanText, cutTo, withoutLoneHalves, withSingleSpaces } from './line'
 import { SANKEY_LIMITS } from './sankey'
 import { cellWritten, columnNamed, isBlank, TABLE_FORMS, tagRows, withoutEmphasis } from './sankeyTableForms'
@@ -237,12 +238,75 @@ function endsNoAmount(digits: string, word: string): boolean {
 
 const NO_NUMBER: AmountRead = { ok: false, fault: 'number' }
 
+/** A word as a label keeps it: without the signs that show nothing, but for a joiner or a break that its script needs. */
+const wordShown = (word: string): string => cleanText(labelSigns(word), 'label')
+
+/** Whether a text is another with some of its characters taken out and none written anew. */
+function isLeftOf(left: string, whole: string): boolean {
+  let at = 0
+  for (let from = 0; from < whole.length && at < left.length; from += 1) if (whole.charCodeAt(from) === left.charCodeAt(at)) at += 1
+  return at === left.length
+}
+
+/**
+ * What stands behind a number with each of its words as a label keeps it, the blanks between them as they are.
+ * Nothing where a word is written anew and not only shortened, as one that holds a carriage return is.
+ */
+function wordsShown(behind: string): string | undefined {
+  let shown = ''
+  for (let at = 0; at < behind.length; ) {
+    const from = afterBlanks(behind, at)
+    let end = from
+    while (end < behind.length && !isBlank(behind.charCodeAt(end))) end += 1
+    const word = behind.slice(from, end)
+    const kept = wordShown(word)
+    if (!isLeftOf(kept, word)) return undefined
+    shown += behind.slice(at, from) + kept
+    at = end
+  }
+  return shown
+}
+
+/**
+ * How many characters at the start of a cell show nothing, so that its number begins behind them. Nothing
+ * where its first word is written anew.
+ */
+function unseenBefore(cell: string): number | undefined {
+  let end = 0
+  while (end < cell.length && !isBlank(cell.charCodeAt(end))) end += 1
+  const word = cell.slice(0, end)
+  const kept = wordShown(word)
+  if (!isLeftOf(kept, word)) return undefined
+  return kept === '' ? end : word.indexOf(kept.charAt(0))
+}
+
+/**
+ * A cell as a person sees it: without the signs that show nothing before its number and behind it, so that the
+ * amount reads as it shows. Nothing where a sign parts the number itself, which would be another number
+ * without it ("1e" and "3", "5" and "0"), and where a word is written anew.
+ */
+function withoutUnseenSigns(cell: string, writing: Writing): string | undefined {
+  if (wordShown(cell) === cell) return cell
+  const before = unseenBefore(cell)
+  if (before === undefined) return undefined
+  const typed = cell.slice(before)
+  const from = leadOf(typed).end
+  const number = numberAt(typed, from, writing)
+  if (number === undefined) return typed
+  const behind = wordsShown(typed.slice(number.end))
+  if (behind === undefined) return undefined
+  const seen = typed.slice(0, number.end) + behind
+  return numberAt(seen, from, writing)?.end === number.end ? seen : undefined
+}
+
 /**
  * An amount as a person types it into a band or a cell: "45", "45.5", "1,250", "1.2M", "$45", "80 TWh", "45%".
  * A money sign before the number or one short word after it is its unit; `k`, `M` and `B` right after the
  * digits multiply. A number below nought is told as such and never read as the number above nought. The
  * decimals stand behind a full stop: one amount has no table that says otherwise. A time of day ("5pm"), a
  * place in an order ("3rd") and a number as code writes it ("0x10") are no amounts; a bare whole number is one.
+ * A sign that shows nothing before the number, behind it or in its unit is not read; one that parts the number
+ * makes it no amount.
  */
 export function readAmount(text: string): AmountRead {
   return amountIn(text, WITH_POINT)
@@ -250,7 +314,8 @@ export function readAmount(text: string): AmountRead {
 
 /** An amount in the writing of its table. */
 function amountIn(text: string, writing: Writing): AmountRead {
-  const typed = text.trim()
+  const typed = withoutUnseenSigns(text.trim(), writing)
+  if (typed === undefined) return NO_NUMBER
   const lead = leadOf(typed)
   const number = numberAt(typed, lead.end, writing)
   if (number === undefined) return NO_NUMBER
@@ -811,7 +876,7 @@ export function readSankeyTableOfTags(tagged: string): SankeyTableRead {
 
 /** An amount with its unit where `readAmount` reads the unit back: a money sign before it, any other word after it. */
 function amountWritten(value: number, unit: string | undefined): string {
-  if (unit === undefined || !isUnitWord(unit)) return String(value)
+  if (unit === undefined || !isUnitWord(unit) || wordShown(unit) !== unit) return String(value)
   return MONEY_SIGN.test(unit) ? `${unit}${value}` : `${value} ${unit}`
 }
 

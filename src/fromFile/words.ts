@@ -52,7 +52,8 @@ export const stillReading = (agent: string, file: string): string => `${agentNam
 export const cannotTell = (agent: string, file: string): string => `${agentNamed(agent)} cannot tell what ${quoted(file)} is. ${NOTHING_DRAWN}`
 export const notPlainText = (file: string, agent: string): string => `${quoted(file)} is not plain text: it cannot be handed to ${agentNamed(agent)} yet.`
 export const stoppedEarly = (agent: string): string => `${agentNamed(agent)} stopped before it finished.`
-export const leftNoNote = (agent: string): string => `${agentNamed(agent)} left no note of what it left out.`
+/** A line of a turn of the chat that drew the file of its message as a new diagram and laid no note on it. */
+export const leftNoNote = (agent: string): string => `${agentNamed(agent)} left no note on the new drawing of what it left out.`
 
 /**
  * The message the press sends: what a chat's turn holds of a file's turn. It holds no character of the file's

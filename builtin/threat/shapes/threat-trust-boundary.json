@@ -1,6 +1,5 @@
 {
   "name": "Trust boundary",
-  "label": "Trust boundary",
   "hint": "A zone of trust, in a data flow diagram: what stands inside it is trusted alike",
   "group": "Architecture",
   "kind": "zone",

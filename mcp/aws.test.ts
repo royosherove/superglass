@@ -395,6 +395,15 @@ describe('get_catalogue with "search" lists AWS\'s resource icons after the othe
     expect(text).not.toContain('resource icons match')
   })
 
+  it('a part that wears the icon of its service, first of the icons for the short word of its service with its part', async () => {
+    const gateway = await search('direct connect gateway')
+    expect(icons(gateway)[0]).toBe('aws-res-direct-connect-gateway')
+    expect(gateway).toMatch(/\n- aws-res-direct-connect-gateway \(picture, \d+x\d+, #[0-9a-f]{6}\): AWS Direct Connect: Gateway \(AWS resource icon, Networking & Content Delivery\)(\n|$)/)
+    const storage = await search('s3 express one zone')
+    expect(icons(storage)[0]).toBe('aws-res-simple-storage-service-s3-express-one-zone')
+    expect(storage).toMatch(/\n- aws-res-simple-storage-service-s3-express-one-zone \(picture, \d+x\d+, #[0-9a-f]{6}\): AWS Simple Storage Service: S3 Express One Zone \(AWS resource icon, Storage\)(\n|$)/)
+  })
+
   it('forty at the most, and one line that says how many more there are', async () => {
     const text = await search('iot')
     expect(icons(text)).toHaveLength(40)

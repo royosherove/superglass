@@ -115,6 +115,7 @@ const DOORS: Array<[door: string, args: string[], typed?: string]> = [
   ['outline', ['outline', 'ID']],
   ['check', ['check', 'ID']],
   ['threats', ['threats', 'ID']],
+  ['response', ['response', 'ID']],
   ['factory', ['factory', 'ID']],
   ['scenarios', ['scenarios', 'ID']],
   ['open', ['open', 'ID', '--print']],

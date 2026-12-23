@@ -59,9 +59,9 @@ describe('a search finds a resource icon by what people also call its part', () 
 })
 
 describe('an answer without the other names is the beginning of the answer with them', () => {
-  it('for each of the 417 icons, asked by its id, by its name and by each word of its part alone', () => {
-    expect(AWS_RESOURCE_ROWS).toHaveLength(417)
-    expect(ASKED_OF_EVERY_ICON.length).toBeGreaterThan(2 * 417)
+  it('for each of the 419 icons, asked by its id, by its name and by each word of its part alone', () => {
+    expect(AWS_RESOURCE_ROWS).toHaveLength(419)
+    expect(ASKED_OF_EVERY_ICON.length).toBeGreaterThan(2 * 419)
     expect(movedBy()).toEqual([])
   })
 

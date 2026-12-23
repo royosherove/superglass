@@ -1064,6 +1064,7 @@ aws-res-cloud-map-service
 aws-res-cloud-wan-core-network-edge
 aws-res-cloud-wan-segment-network
 aws-res-cloud-wan-transit-gateway-route-table-attachment
+aws-res-direct-connect-gateway
 aws-res-transit-gateway-attachment
 aws-res-elastic-load-balancing-application-load-balancer
 aws-res-elastic-load-balancing-classic-load-balancer
@@ -1131,6 +1132,7 @@ aws-res-simple-storage-service-directory-bucket
 aws-res-simple-storage-service-general-access-points
 aws-res-simple-storage-service-object
 aws-res-simple-storage-service-s3-batch-operations
+aws-res-simple-storage-service-s3-express-one-zone
 aws-res-simple-storage-service-s3-files
 aws-res-simple-storage-service-s3-glacier-deep-archive
 aws-res-simple-storage-service-s3-glacier-flexible-retrieval

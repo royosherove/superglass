@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { Seems } from './secrets'
 import * as words from './words'
@@ -65,6 +67,7 @@ describe('what the sentences of "Draw from a file" say of a name that a stranger
     expect(words.reading('Claude Code', 'ci.yml')).toBe('Claude Code is reading "ci.yml"…')
     expect(words.notPlainText('logo.png', words.YOUR_AGENT)).toBe('"logo.png" is not plain text: it cannot be handed to your agent yet.')
     expect(words.severalDrawn('Kiro', ['a', 'b'])).toBe('Kiro made 2 drawings ("a", "b"): open the one you want from File, Recent diagrams.')
+    expect(words.leftNoNote('Claude Code')).toBe('Claude Code left no note on the new drawing of what it left out.')
   })
 
   it("holds no name in the message that stands as the person's: a name there would be a stranger speaking as the person", () => {
@@ -99,5 +102,12 @@ describe('what the sentences of "Draw from a file" say of a name that a stranger
 
   it("keeps the words of the app's own command between the app's own marks", () => {
     expect(words.SELECT_FIRST).toBe("Select a file's shape first: “Any file from your computer…” brings one in")
+  })
+})
+
+describe('what the page of the agent says of a drawing that has no note', () => {
+  it('says when the line of the chat comes and that the app adds no note itself', () => {
+    const page = readFileSync(path.join(import.meta.dirname, '../../docs/agent.md'), 'utf8').replace(/\s+/g, ' ')
+    expect(page).toContain('If Claude Code makes the new diagram and leaves no note on it, the chat says so in one line when it has finished; the app adds no note itself.')
   })
 })

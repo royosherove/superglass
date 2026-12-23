@@ -30,16 +30,24 @@ export function theBlockCanSay(name: string): boolean {
 }
 
 /**
+ * The name that the lines on drawing a file say for the files of a message, or null where they are not told:
+ * the message has exactly one file, that file is plain text and the block can say its name (`theBlockCanSay`).
+ * The name is the one a stored file gets (`cleanName`), the same in the name of the drawing and on the note:
+ * the name of a drawing has a bound. The one place that decides whether a turn is told to draw a file.
+ */
+export function drawnName(files: readonly FileToDraw[]): string | null {
+  const [file] = files
+  if (files.length !== 1 || file.plainText !== true || file.name === undefined) return null
+  const name = cleanName(file.name)
+  return theBlockCanSay(name) ? name : null
+}
+
+/**
  * The lines under the list of the files of a message, or none: an empty line and the head of the chat
- * (src/fromFile/question.ts), where the message has exactly one file, that file is plain text and the block
- * can say its name (`theBlockCanSay`). The drawing keeps no shape of the file, so its note says that the file
- * is not kept. The name is the one a stored file gets (`cleanName`), the same in the name of the drawing and
- * on the note: the name of a drawing has a bound.
+ * (src/fromFile/question.ts), where the files have a name to draw (`drawnName`). The drawing keeps no shape of
+ * the file, so its note says that the file is not kept.
  */
 export function drawLines(files: readonly FileToDraw[]): string[] {
-  const [file] = files
-  if (files.length !== 1 || file.plainText !== true || file.name === undefined) return []
-  const name = cleanName(file.name)
-  if (!theBlockCanSay(name)) return []
-  return ['', ...chatQuestion(name, tailOps({ name, card: null, cut: null, sentAnyway: false }), guide())]
+  const name = drawnName(files)
+  return name === null ? [] : ['', ...chatQuestion(name, tailOps({ name, card: null, cut: null, sentAnyway: false }), guide())]
 }

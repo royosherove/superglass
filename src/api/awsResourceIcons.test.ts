@@ -75,7 +75,7 @@ describe('a search by words finds AWS\'s resource icons', () => {
   })
 
   it('finds every icon first by its id typed whole, and by its name as a row says it', () => {
-    expect(AWS_RESOURCE_CONCEPTS).toHaveLength(417)
+    expect(AWS_RESOURCE_CONCEPTS).toHaveLength(419)
     for (const icon of AWS_RESOURCE_CONCEPTS) {
       expect(found(icon.id)[0], icon.id).toBe(icon.id)
       expect(found(icon.name)[0], icon.name).toBe(icon.id)
@@ -125,6 +125,16 @@ describe('a search by words finds AWS\'s resource icons', () => {
     expect(iot.resources.length + iot.more).toBeGreaterThanOrEqual(ofIot)
     expect(moreAwsResources(12)).toBe("12 more of AWS's resource icons match. Write another word of the one you look for to see it.")
   })
+
+  it('finds the two parts that wear the icon of their service as it finds every part: first by the short word of the service with the part', () => {
+    for (const search of ['direct connect gateway', 'gateway of direct connect', 'AWS Direct Connect gateways']) expect(without(found(search))[0], search).toBe('direct-connect-gateway')
+    for (const search of ['s3 express one zone', 'express one zone', "Amazon S3's express zone"]) expect(without(found(search))[0], search).toBe('simple-storage-service-s3-express-one-zone')
+    const [gateway] = findAwsResources('direct connect gateway').resources
+    expect(gateway).toMatchObject({ id: 'aws-res-direct-connect-gateway', name: 'AWS Direct Connect: Gateway', label: 'Gateway', category: 'Networking & Content Delivery', picture: true })
+    expect(conceptAbout(gateway)).toBe('AWS Direct Connect: Gateway (AWS resource icon, Networking & Content Delivery)')
+    const [storage] = findAwsResources('s3 express one zone').resources
+    expect(storage).toMatchObject({ id: 'aws-res-simple-storage-service-s3-express-one-zone', name: 'AWS Simple Storage Service: S3 Express One Zone', label: 'S3 Express One Zone', category: 'Storage', picture: true })
+  })
 })
 
 describe('what a row of a resource icon says', () => {
@@ -134,7 +144,7 @@ describe('what a row of a resource icon says', () => {
     expect(conceptAbout(bucket)).toBe('AWS Simple Storage Service: Bucket (AWS resource icon, Storage)')
   })
 
-  it('is, for each of the 417, cells of the app\'s own table: an id of a plain alphabet and a name of letters, digits, blanks and four marks, each within its bound', () => {
+  it('is, for each of the 419, cells of the app\'s own table: an id of a plain alphabet and a name of letters, digits, blanks and four marks, each within its bound', () => {
     const rows = new Map(AWS_RESOURCE_ROWS.map((row) => [row[0], row]))
     for (const icon of AWS_RESOURCE_CONCEPTS) {
       const [said] = findAwsResources(icon.id).resources
@@ -178,11 +188,26 @@ describe('an operation and a filter take a resource icon', () => {
     expect(Object.values(made.nodes).map((node) => node.concept)).toEqual(['aws-res-simple-storage-service-bucket', 'aws-res-simple-storage-service-bucket', 'aws-res-simple-storage-service-bucket', 'aws-res-lambda-lambda-function'])
   })
 
-  it('by its name with the colon left out, set tight or set apart: each of the 417, but the one that is then a service\'s own name', () => {
+  it('takes a part that wears the icon of its service by its id and by its name, and lays it under the name of the part', () => {
+    const made = applyOps(blank(), [
+      { op: 'addShape', id: 'p', concept: 'aws-res-direct-connect-gateway' },
+      { op: 'addShape', id: 'q', concept: 'aws direct connect: gateway' },
+      { op: 'addShape', id: 'r', concept: 'aws-res-simple-storage-service-s3-express-one-zone' },
+      { op: 'addShape', id: 's', concept: 'Amazon Simple Storage Service: S3 Express One Zone' },
+    ]).doc
+    expect(Object.values(made.nodes).map((node) => [node.concept, node.label])).toEqual([
+      ['aws-res-direct-connect-gateway', 'Gateway'],
+      ['aws-res-direct-connect-gateway', 'Gateway'],
+      ['aws-res-simple-storage-service-s3-express-one-zone', 'S3 Express One Zone'],
+      ['aws-res-simple-storage-service-s3-express-one-zone', 'S3 Express One Zone'],
+    ])
+  })
+
+  it('by its name with the colon left out, set tight or set apart: each of the 419, but the one that is then a service\'s own name', () => {
     const written = AWS_RESOURCE_CONCEPTS.flatMap((icon) => [icon.name.replace(': ', ' '), icon.name.replace(': ', ':'), icon.name.replace(': ', ' : ')])
     const made = applyOps(blank(), written.map((concept, index) => ({ op: 'addShape', id: `s${index}`, concept }))).doc
     const meant = Object.values(made.nodes).map((node) => node.concept)
-    expect(meant).toHaveLength(3 * 417)
+    expect(meant).toHaveLength(3 * 419)
     // A service comes before an icon: "AWS EC2 Auto Scaling" is the service, as it was, and "AWS EC2: Auto Scaling" the icon.
     expect(written.flatMap((name, at) => (meant[at] === AWS_RESOURCE_CONCEPTS[Math.floor(at / 3)].id ? [] : [[name, meant[at]]]))).toEqual([['AWS EC2 Auto Scaling', 'aws-ec2-auto-scaling']])
   })

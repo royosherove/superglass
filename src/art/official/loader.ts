@@ -113,8 +113,9 @@ export function officialPictureOf(conceptId: string): string | undefined {
 }
 
 /**
- * Every concept id that is drawn with the icon of a SERVICE (its own or one it carries), sorted. The resource
- * icons are not among them: each is a concept of its own with a sign and no square.
+ * Every concept id that is drawn with the icon of a SERVICE (its own or one it carries), sorted. A part of a
+ * service is among them only where it carries its service's icon; a part that has its resource icon is drawn
+ * with that sign and no square.
  */
 export function officialConceptIds(): string[] {
   return [...Object.keys(index.pictures), ...Object.keys(index.carries)].sort()

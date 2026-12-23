@@ -375,6 +375,16 @@ describe('superglass catalogue --search lists AWS\'s resource icons after the ot
     expect(json.concepts.map((concept: { id: string }) => concept.id).slice(-3)).toEqual(BUCKETS)
   })
 
+  it('a part that wears the icon of its service, first of the icons for the short word of its service with its part', async () => {
+    const gateway = await arch3d(['catalogue', '--search', 'direct connect gateway'])
+    expect(gateway.code).toBe(EXIT.ok)
+    expect(icons(gateway.out)[0]).toBe('aws-res-direct-connect-gateway')
+    expect(gateway.out).toMatch(/aws-res-direct-connect-gateway +picture +\d+x\d+ +#[0-9a-f]{6} +AWS Direct Connect: Gateway \(AWS resource icon, Networking & Content Delivery\)\n/)
+    const storage = await arch3d(['catalogue', '--search', 's3 express one zone'])
+    expect(icons(storage.out)[0]).toBe('aws-res-simple-storage-service-s3-express-one-zone')
+    expect(storage.out).toMatch(/aws-res-simple-storage-service-s3-express-one-zone +picture +\d+x\d+ +#[0-9a-f]{6} +AWS Simple Storage Service: S3 Express One Zone \(AWS resource icon, Storage\)\n/)
+  })
+
   it('forty at the most, and one line that says how many more there are', async () => {
     const found = await arch3d(['catalogue', '--search', 'iot'])
     expect(icons(found.out)).toHaveLength(40)

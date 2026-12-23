@@ -17,6 +17,8 @@ const at = (name: string) => fileURLToPath(new URL(`./aws/${name}`, import.meta.
 const index = JSON.parse(readFileSync(at('index.json'), 'utf8')) as OfficialIndex
 const filesOf = (set: 'first' | 'rest') => readdirSync(at(set)).filter((name) => name.endsWith('.svg')).sort()
 const ids = Object.keys(index.pictures)
+/** What the converter is told of who carries whose picture: it writes the index from this. */
+const table = JSON.parse(readFileSync(fileURLToPath(new URL('../../../scripts/aws-icons.table.json', import.meta.url)), 'utf8')) as { carries: Record<string, string> }
 
 describe('the index of the official pictures', () => {
   it('names 303 pictures of the release of 31 July 2026 (302 service icons and AWS’s icon of AWS Context): 76 the first paint waits for, 227 that come later', () => {
@@ -36,9 +38,9 @@ describe('the index of the official pictures', () => {
     for (const set of ['first', 'rest', 'resources']) expect(readdirSync(at(set)).filter((name) => !name.endsWith('.svg')), set).toEqual([])
   })
 
-  it('gives every concept that has no picture of its own the picture of its service, and a part of AWS Continuum that of the part that has one', () => {
+  it('gives every concept that has no picture of its own the picture of its service, a part of AWS Continuum that of the part that has one, and the two parts whose sign is not here that of their service', () => {
     const carriers = Object.keys(index.carries)
-    expect(carriers).toHaveLength(49)
+    expect(carriers).toHaveLength(51)
     for (const concept of carriers) {
       expect(ids, concept).toContain(index.carries[concept])
       expect(ids, concept).not.toContain(concept)
@@ -47,12 +49,19 @@ describe('the index of the official pictures', () => {
     expect(index.carries['aws-bedrock-agentcore-runtime']).toBe('aws-bedrock-agentcore')
     expect(index.carries['aws-bedrock-anthropic-claude']).toBe('bedrock')
     expect(index.carries['aws-continuum-threats']).toBe('aws-security-agent')
+    expect(index.carries['aws-res-direct-connect-gateway']).toBe('aws-direct-connect')
+    expect(index.carries['aws-res-simple-storage-service-s3-express-one-zone']).toBe('aws-simple-storage-service')
     expect(officialConceptIds()).toEqual([...ids, ...carriers].sort())
     // The two services the catalogue had before keep its ids: there is no second concept for either.
     expect(ids).toContain('bedrock')
     expect(ids).toContain('codepipeline')
     expect(ids).not.toContain('aws-bedrock')
     expect(ids).not.toContain('aws-codepipeline')
+  })
+
+  it('names the carriers of the table the converter reads, each with the same picture, in the order the converter writes them', () => {
+    expect(index.carries).toEqual(table.carries)
+    expect(Object.keys(index.carries)).toEqual(Object.keys(table.carries).sort())
   })
 })
 
@@ -110,6 +119,18 @@ describe('each official picture, as its file', () => {
         elements: file.elements.map((e) => ({ ...e, role: undefined })),
       })
     }
+  })
+
+  it('hands a concept that carries a picture the very picture it carries', () => {
+    const carriers = Object.keys(index.carries)
+    expect(carriers.length).toBeGreaterThan(0)
+    for (const concept of carriers) {
+      const carried = packArtwork(`tiles/${index.carries[concept]}`)
+      expect(carried, concept).not.toBeNull()
+      expect(packArtwork(`tiles/${concept}`), concept).toEqual(carried)
+    }
+    expect(packArtwork('tiles/aws-res-direct-connect-gateway')?.bodyFill).toBe(index.pictures['aws-direct-connect'].colour)
+    expect(packArtwork('tiles/aws-res-simple-storage-service-s3-express-one-zone')?.bodyFill).toBe(index.pictures['aws-simple-storage-service'].colour)
   })
 })
 

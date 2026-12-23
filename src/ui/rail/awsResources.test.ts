@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { packArtwork } from '../../art'
 import { AWS_TODAY } from '../../model/aws'
 import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, CONCEPT_GROUPS, CONCEPTS } from '../../model/defaults'
 import { AWS_SECTION, awsEntries, awsForLibrary, awsPick, isAwsOnly, searchAws, searchWithAws } from './aws'
@@ -45,6 +46,20 @@ describe("AWS's resource icons where shapes are chosen", () => {
     expect(forLibrary.slice(0, first).some((entry) => entry.id.startsWith('aws-res-'))).toBe(false)
     expect(forLibrary.slice(first).every((entry) => entry.id.startsWith('aws-res-'))).toBe(true)
     expect(forLibrary).toHaveLength(AWS_SET + AWS_RESOURCE_CONCEPTS.length)
+  })
+
+  it('lists a part that has no sign of its own here under its name, with the picture of its service', () => {
+    for (const [typed, id, name, service] of [
+      ['direct connect gateway', 'aws-res-direct-connect-gateway', 'Gateway', 'aws-direct-connect'],
+      ['s3 express one zone', 'aws-res-simple-storage-service-s3-express-one-zone', 'S3 Express One Zone', 'aws-simple-storage-service'],
+    ]) {
+      expect(listed(typed), typed).toContain(id)
+      const entry = forLibrary.find((one) => one.id === id)!
+      expect(entry, id).toMatchObject({ name, group: AWS_SECTION, art: `tiles/${id}` })
+      expect(isAwsOnly(id), id).toBe(true)
+      expect(packArtwork(entry.art!), id).toEqual(packArtwork(`tiles/${service}`))
+      expect(packArtwork(entry.art!), id).not.toBeNull()
+    }
   })
 
   it('are not yet listed in the categories of the door "AWS", which lists the services', () => {

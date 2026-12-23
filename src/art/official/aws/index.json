@@ -349,6 +349,8 @@
     "aws-nova-sonic": "aws-nova",
     "aws-q-business": "aws-q",
     "aws-q-developer": "aws-q",
+    "aws-res-direct-connect-gateway": "aws-direct-connect",
+    "aws-res-simple-storage-service-s3-express-one-zone": "aws-simple-storage-service",
     "aws-sagemaker-ai-feature-store": "aws-sagemaker-ai",
     "aws-sagemaker-ai-jumpstart": "aws-sagemaker-ai",
     "aws-sagemaker-ai-model-registry": "aws-sagemaker-ai",

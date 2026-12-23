@@ -195,6 +195,61 @@ describe('a Mermaid sequence diagram', () => {
     expect(left).toEqual({})
   })
 
+  it.each([
+    ['participant', 'participant Host Guest->>Porter: knock'],
+    ['actor', 'actor Host Guest->>Porter: knock'],
+    ['the word in capitals', 'PARTICIPANT Host Guest->>Porter: knock'],
+    ['create before the word', 'create participant Host Guest->>Porter: knock'],
+    ['create before the word, each in its own case of letters', 'Create ACTOR Host Guest->>Porter: knock'],
+    ['actor alone before a blank and an arrow', 'actor ->>Porter: knock'],
+    ['participant alone before a blank and an arrow', 'participant ->>Porter: knock'],
+  ])('sends the message of a line that begins with %s and holds an arrow: the words before the arrow name its sender', (_what, statement) => {
+    const sender = statement.slice(0, statement.indexOf('->>')).trim()
+    const { drawn, left } = read([message('Till', 'Bar'), statement, message('Bar', 'Till', 'back')])
+    expect(labels(drawn)).toEqual(['Till', 'Bar', sender, 'Porter'])
+    expect(lines(drawn)).toEqual(['Till > Bar: go', `${sender} > Porter: knock`, 'Bar > Till: back'])
+    expect(left).toEqual({})
+  })
+
+  it.each([
+    ['names with a blank that are declared nowhere', ['Actor 1->>Actor 2: ask', 'Actor 2->>Actor 1: answer'], ['Actor 1', 'Actor 2'], ['Actor 1 > Actor 2: ask', 'Actor 2 > Actor 1: answer']],
+    [
+      'declared names that begin with the word',
+      ['participant Participant A', 'participant Participant B', 'Participant A->>Participant B: ask'],
+      ['Participant A', 'Participant B'],
+      ['Participant A > Participant B: ask'],
+    ],
+    ['the word, a name, blanks and an arrow', ['actor User ->> System: login'], ['actor User', 'System'], ['actor User > System: login']],
+    ['the word and two names', ['participant a b->>c: d'], ['participant a b', 'c'], ['participant a b > c: d']],
+  ])('opens a file whose every message begins with participant or actor: %s', (_what, statements, shapes, connectors) => {
+    const { drawn, left } = read(statements)
+    expect(labels(drawn)).toEqual(shapes)
+    expect(lines(drawn)).toEqual(connectors)
+    expect(left).toEqual({})
+  })
+
+  it.each([
+    ['participant alone', 'participant'],
+    ['actor alone', 'actor'],
+    ['the word in capitals alone', 'ACTOR'],
+    ['create before the word and no name', 'create participant'],
+    ['settings that are never closed', 'participant Host @{ "type": "queue"'],
+    ['two names with a comma between them', 'actor Host, Guest'],
+    ['an arrow and no words after a colon', 'participant Host->>Porter'],
+  ])('counts a line that begins with participant or actor and sends nothing as a thing that was not read: %s', (_what, statement) => {
+    const { drawn, left } = read([message('Till', 'Bar'), statement, message('Bar', 'Till', 'back')])
+    expect(labels(drawn)).toEqual(['Till', 'Bar'])
+    expect(lines(drawn)).toEqual(['Till > Bar: go', 'Bar > Till: back'])
+    expect(left).toEqual({ notRead: 1 })
+  })
+
+  it('sends the message of a name that is glued to its arrow, or that begins with a word that declares nobody', () => {
+    const { drawn, left } = read(['actor->>Porter: knock', 'Create order->>Porter: stamp', 'Activate desk->>Porter: ring'])
+    expect(labels(drawn)).toEqual(['actor', 'Porter', 'Create order', 'Activate desk'])
+    expect(lines(drawn)).toEqual(['actor > Porter: knock', 'Create order > Porter: stamp', 'Activate desk > Porter: ring'])
+    expect(left).toEqual({})
+  })
+
   it('makes text of a label: a tag is taken off, a line break breaks the line and a code is its sign', () => {
     const { drawn } = read([`participant T as ${tag('b')}Till${tag('/b')}${tag('br/')}two #35;1`, `T->>Cook: ${tag('i')}fry${tag('/i')}`])
     expect(labels(drawn)).toEqual(['Till\ntwo #1', 'Cook'])

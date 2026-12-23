@@ -134,7 +134,8 @@ server), which AWS draws twice, `_Light` with a dark sign and `_Dark` with a whi
 seen on the dark ground of the app, so they wait for the rule that picks the sign by the ground; and two signs
 the converter does not read yet and stops at rather than draw another way (AWS Direct Connect "Gateway", drawn as
 a polygon; Amazon Simple Storage Service "S3 Express One Zone", clipped by a rect that is not the whole
-picture).
+picture). Those two parts are shapes all the same, found by name as the other 417 are: until its sign is read,
+each is drawn with the icon of its service (`index.json` and the table list both under `carries`).
 
 The category icons and the group icons of the package are not here.
 

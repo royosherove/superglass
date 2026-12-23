@@ -203,7 +203,8 @@ Adding a shape:
 
 1. Write `builtin/<pack>/shapes/<id>.json`, in a folder that is here or in a new one with its own
    `superglass-pack.json`. The catalogue is these files and nothing else: no shape is written in the code.
-   `node scripts/shape-files.mjs` writes every file in the form the others have.
+   `node scripts/shape-files.mjs` writes every file in the form the others have. Add `--into <folder>` to
+   write them into that folder instead and see which files would change.
 2. `npm run dev`, then "/" and the shape's name: it stands in the list. How it is drawn while no icon set has a
    picture for it is under [What a set does](#what-a-set-does).
 3. `npx vitest run src/packs src/model`: the id and the name of every shape are kept as files,

@@ -2397,7 +2397,11 @@ stage ◀── the diagram's own event stream: document changes (they animate i
   `run` takes the folder off each line, as the disk really names it and as it was made, and `end` off the
   sentence a turn fails with. Where an agent whose
   calls the server sees ends a turn well without one look, the turn's last line says so
-  (`answeredWithoutLooking`). **The rule a maintainer keeps:** the bounds, the four kinds and the block's lines
+  (`answeredWithoutLooking`). A turn that was told how to draw the one text file of its message and made a
+  diagram ends through `endWell` (`server/agent/index.ts`): `noteOwed` (`server/agent/fromFile/noteOwed.ts`)
+  reads at most four of the diagrams it made, and where none holds the line of the note that names the file,
+  the turn says `leftNoNote` (`src/fromFile/words.ts`) as a line of its activity before done.
+  **The rule a maintainer keeps:** the bounds, the four kinds and the block's lines
   are in the one plain module, which the stand-in agent reads too (its word `fake:pictures` proves the road with
   no model): a figure or a kind written a second time is a fault. Tests: `src/api/chatPictures.test.ts`,
   `server/agent/pictures.test.ts`, `mcp/pictures.test.ts`.

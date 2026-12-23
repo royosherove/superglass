@@ -357,7 +357,9 @@
     "aws-continuum-software-supply-chain": "aws-security-agent",
     "aws-continuum-agents": "aws-security-agent",
     "aws-continuum-threats": "aws-security-agent",
-    "aws-continuum-web-app": "aws-security-agent"
+    "aws-continuum-web-app": "aws-security-agent",
+    "aws-res-direct-connect-gateway": "aws-direct-connect",
+    "aws-res-simple-storage-service-s3-express-one-zone": "aws-simple-storage-service"
   },
   "unused": [
     {"file":"Architecture-Service-Icons_07312026/Arch_Compute/64/Arch_AWS-Compute-Optimizer_64.svg","why":"AWS Compute Optimizer is one concept, aws-compute-optimizer, drawn with the file of Management Tools (the newer drawing); this older drawing in Compute is not used"},

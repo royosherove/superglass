@@ -28,4 +28,20 @@ describe("AWS's resource icons in the list of commands", () => {
     for (const concept of AWS_RESOURCE_CONCEPTS) expect(whatRowIs(`insert.concept.${concept.id}`), concept.id).toEqual({ kind: 'aws', concept: concept.id, resource: true })
     expect(whatRowIs('insert.concept.aws-lambda')).toEqual({ kind: 'aws', concept: 'aws-lambda' })
   })
+
+  it('a part that wears the icon of its service is a row like every part: named by service and part, and arms its own shape', () => {
+    const commands = new Map(insertCommands().map((command) => [command.id, command]))
+    for (const [id, title, part, hint] of [
+      ['aws-res-direct-connect-gateway', 'AWS Direct Connect: Gateway', 'Gateway', 'Part of AWS Direct Connect'],
+      ['aws-res-simple-storage-service-s3-express-one-zone', 'AWS Simple Storage Service: S3 Express One Zone', 'S3 Express One Zone', 'Part of AWS S3'],
+    ]) {
+      const row = commands.get(`insert.concept.${id}`)!
+      expect(row, id).toMatchObject({ title, group: 'Insert' })
+      expect(row.meta?.names, id).toContain(part)
+      expect(row.meta?.hint, id).toBe(hint)
+      expect(whatRowIs(row.id), id).toEqual({ kind: 'aws', concept: id, resource: true })
+      row.run()
+      expect(useUI.getState().placing, id).toMatchObject({ concept: id })
+    }
+  })
 })
