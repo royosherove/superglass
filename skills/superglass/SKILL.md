@@ -1,6 +1,6 @@
 ---
 name: superglass
-description: Draw, update, read and export software-architecture, workflow and AI-software-factory diagrams with a locally running Superglass (a diagram app with a 3D mode, where layers stack in space). Use when the user asks for an architecture or system diagram, a data-flow or agent-workflow drawing, a picture of a software factory, wants a Superglass diagram (.superglass.json or .arch3d.json) read, changed or tidied, wants a factory design run as a scenario and measured (lead time, cost, where work waits), wants one exported to PowerPoint, PDF, SVG, PNG, video or a 3D model, or wants to extend Superglass itself with a pack of shapes, an icon set, a view or a rule of their own (then read extend.md first).
+description: Draw, update, read and export software-architecture, workflow and AI-software-factory diagrams with a locally running Superglass (a diagram app with a 3D mode, where layers stack in space). Use when the user asks for an architecture or system diagram, a data-flow or agent-workflow drawing, a picture of a software factory, wants a Superglass diagram (.superglass.json or .arch3d.json) read, changed or tidied, wants a factory design run as a scenario and measured (lead time, cost, where work waits), wants one exported to PowerPoint, PDF, SVG, PNG, video or a 3D model, wants a diagram shown live in a web page or a report (then read embed.md first), or wants to extend Superglass itself with a pack of shapes, an icon set, a view or a rule of their own (then read extend.md first).
 ---
 
 # Superglass
@@ -176,6 +176,7 @@ Kinds (16): `roundedBox` `box` `diamond` `ellipse` `hexagon` `parallelogram` `cl
 `superglass export <diagram> --out file.<ext> [--view 2d|3d] [--camera iso|top|front|side|<saved view>] [--width --height] [--background transparent|<colour>]`
 / tool `export_diagram {id, format, options}`.
 **A picture for a slide**: `superglass export <diagram> --out slide.png --option projection=orthographic --width 1920 --height 1080 --background transparent` (for a dark slide give the slide's own colour in place of `transparent`, as `--background "#101820"`). `reference.md` has the rest under "Export options": the layer names left out, pictures that must lie on each other (`--only`), a saved view with `framing=view`, and a change for one export on a file copy; a deck step by step is there with the story operations (`"shows"` on a step).
+**A diagram live in a web page** (a report, a page of documentation): `superglass embed <diagram>` / tool `embed_diagram {id}` gives the block of HTML to write into the page. Read `embed.md` first: it also says what to tell the person.
 
 ## When something goes wrong
 

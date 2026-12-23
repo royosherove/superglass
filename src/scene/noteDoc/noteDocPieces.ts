@@ -5,6 +5,7 @@ import type { FontVariant } from '../nodes/fontMetrics'
 import { needsSystemFont } from '../nodes/labelText'
 import { fontVariant, LINE_HEIGHT } from '../nodes/textFit'
 import type { PageStyle } from './noteDocCut'
+import { CODE_SCALE } from './noteDocRows'
 import type { NoteDocRow } from './noteDocRows'
 import { nearestFirst, sharesOf, standsAlike } from './noteDocShares'
 import type { PageClaim, Shares } from './noteDocShares'
@@ -24,8 +25,8 @@ export const PIECES_ON_STAGE = 300
 /** The most texts that the pieces of one note make. */
 export const PIECES_A_NOTE = 40
 
-/** How large code is set inside a line, in sizes of the words about it: the monospace font draws its letters larger than the label font. */
-export const CODE_SCALE = 0.9
+/** How large code is set inside a line, in sizes of the words about it: the size of a block of code. */
+export { CODE_SCALE }
 /**
  * How far under the top of its line the baseline of a text stands, in sizes of the text, as the text renderer
  * sets a line: half the height of the line and half of what the font's ascender is more than its descender

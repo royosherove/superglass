@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { MONO_ADVANCE, MONO_LINE_HEIGHT } from '../../look/mono'
 import { bundledAdvance, UNITS_PER_EM } from '../nodes/fontMetrics'
 import { needsSystemFont } from '../nodes/labelText'
-import { fontVariant, layoutText } from '../nodes/textFit'
-import { cutPage, DOTS, PICTURE_HIGH, pictureRoom, TAG_LINES, tagWords } from './noteDocCut'
+import { fontVariant, layoutText, LINE_HEIGHT } from '../nodes/textFit'
+import { cutPage, DOTS, PICTURE_HIGH, pictureRoom, TAG_LINES, tagWords, withDots } from './noteDocCut'
 import type { LaidRow } from './noteDocCut'
 import { HEADING_SCALES } from '../../model/noteDoc'
-import { BLOCK_GAP } from './noteDocRows'
+import { BLOCK_GAP, CODE_SCALE, firstLineOf, noteDocRows } from './noteDocRows'
 import type { NoteDocRow, NotePicture } from './noteDocRows'
 
 /** How many letters the layout was asked to walk. */
@@ -238,6 +239,65 @@ describe('the heights that the drawn texts say', () => {
   })
 })
 
+describe('a block of code on a page of the label font', () => {
+  /** The size of a letter of code, how wide every one of them is, and how many stand on a line of the page. */
+  const SIZE = STYLE.fontSize * CODE_SCALE
+  const ADVANCE = MONO_ADVANCE * SIZE
+  const ACROSS = Math.floor(WIDTH / ADVANCE)
+  const code = (lines: string): NoteDocRow => ({ text: lines, scale: CODE_SCALE, bold: false, mono: true })
+  const tally = (count: number): string[] => Array.from({ length: count }, (_, index) => `crate ${index}`)
+
+  it('sets every letter one advance wide: a line of narrow letters and a line of wide ones fill the page at the same count', () => {
+    const narrow = 'i'.repeat(ACROSS)
+    const wide = 'M'.repeat(ACROSS)
+    // The font of the note says two widths for them.
+    const inLabelFont = (line: string): number => layoutText(line, SIZE, Infinity, 'regular').width
+    expect(inLabelFont(narrow)).toBeLessThan(WIDTH)
+    expect(inLabelFont(wide)).toBeGreaterThan(WIDTH)
+    expect(ACROSS * ADVANCE).toBeLessThanOrEqual(WIDTH)
+    expect(texts(page([code(`${narrow}\n${wide}`)], 200))).toEqual([`${narrow}\n${wide}`])
+    expect(texts(page([code(`${narrow}i\n${wide}M`)], 200))).toEqual([`${narrow}\ni\n${wide}\nM`])
+  })
+
+  it('is cut at a whole line with the dots, in its own font: as many lines as the room holds at the size of code', () => {
+    const room = 55
+    const held = Math.floor(room / (LINE_HEIGHT * SIZE))
+    // A line of the words of the note is higher: one line fewer of them stands in this room.
+    expect(held).toBe(Math.floor(room / LINE) + 1)
+    const lines = tally(30)
+    expect(page([code(lines.join('\n'))], room)).toEqual([{ row: code(`${lines.slice(0, held).join('\n')}${DOTS}`), top: 0 }])
+  })
+
+  it('stands a word of code that is wider than the page on lines of its own pieces, none wider than the page', () => {
+    const word = 'x'.repeat(2 * ACROSS + 5)
+    const [laid] = page([code(`crates ${word}`)], 200)
+    // The first piece goes under the word before it where the text is drawn: a line may break at the blank.
+    expect(laid.row.text).toBe(`crates ${'x'.repeat(ACROSS)}\n${'x'.repeat(ACROSS)}\nxxxxx`)
+    expect(layoutText(laid.row.text, SIZE, WIDTH, 'regular', 'mono')).toMatchObject({ lines: 4, wideWords: 0 })
+  })
+
+  it('stands at the line distance of the font itself where it holds a box character', () => {
+    const frame = String.fromCodePoint(0x2500).repeat(4)
+    const room = 63
+    const held = Math.floor(room / (MONO_LINE_HEIGHT * SIZE))
+    expect(held).toBe(Math.floor(room / (LINE_HEIGHT * SIZE)) + 1)
+    const lines = Array.from({ length: 30 }, () => frame)
+    expect(texts(page([code(lines.join('\n'))], room))).toEqual([`${lines.slice(0, held).join('\n')}${DOTS}`])
+  })
+
+  it('is cut at a whole line where it holds an arrow: the monospace font draws one', () => {
+    const lines = tally(30).map((line) => `${line} ${ARROW}`)
+    expect(texts(page([code(lines.join('\n'))], 2 * LINE_HEIGHT * SIZE))).toEqual([`${lines[0]}\n${lines[1]}${DOTS}`])
+  })
+
+  it('is kept whole or left out whole where it holds a letter that the monospace font lacks, never cut inside', () => {
+    const painted = code(`crates ${String.fromCodePoint(0x05d0)}\n${tally(4).join('\n')}`)
+    expect(needsSystemFont(painted.text, 'mono')).toBe(true)
+    expect(page([painted], 200)).toEqual([{ row: painted, top: 0, whole: 0 }])
+    expect(texts(page([text('one'), painted], LINE + GAP + LINE))).toEqual(['one', DOTS])
+  })
+})
+
 describe('the cost of a cut', () => {
   it('is of what fits, not of what the document holds: the layout walks a small part of a very long row', () => {
     const long = text(many(20_000))
@@ -339,5 +399,110 @@ describe('a picture in a page', () => {
   it('costs the layout nothing: no letter is walked for a picture', () => {
     page([picture(40, 30), picture(40, 30)], 200)
     expect(layout.letters).toBe(0)
+  })
+})
+
+/** Whole numbers that are the same at every run: a made text is the same text each time. */
+function numbers(seed: number): (under: number) => number {
+  let state = seed
+  return (under) => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return Math.floor((state / 2 ** 32) * under)
+  }
+}
+
+describe('the end of a beginning that does not stand before the dots', () => {
+  /** As one pattern took it off: white space, the marks that end a clause and first halves, to the end of the text. */
+  const byPattern = (beginning: string): string => beginning.replace(/[\s.,;:\uD800-\uDBFF]+$/, '') + DOTS
+  /** Every kind of white space, the four marks, the two halves of a letter of two, and what stays. */
+  const LETTERS = [0x20, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0xa0, 0x1680, 0x2003, 0x2028, 0x2029, 0x202f, 0x3000, 0xfeff]
+    .concat([0x2e, 0x2c, 0x3b, 0x3a, 0xd83d, 0xdbff, 0xde00, 0x61, 0x62, 0x2026, 0x200b, 0x85, 0x21, 0xd7ff, 0xdc00])
+    .map((code) => String.fromCharCode(code))
+
+  it('is taken off by a walk from the end as the pattern took it off: every text of three letters and forty thousand made texts', () => {
+    let differ = 0
+    let texts = 0
+    const same = (made: string): void => {
+      texts++
+      if (withDots(made) !== byPattern(made)) differ++
+    }
+    same('')
+    for (const first of LETTERS) {
+      same(first)
+      for (const second of LETTERS) {
+        same(first + second)
+        for (const third of LETTERS) same(first + second + third)
+      }
+    }
+    const next = numbers(7)
+    for (let made = 0; made < 40_000; made++) {
+      const length = 4 + next(60)
+      same(Array.from({ length }, () => LETTERS[next(LETTERS.length)].repeat(1 + next(3))).join(''))
+    }
+    expect(texts).toBe(1 + 29 + 29 ** 2 + 29 ** 3 + 40_000)
+    expect(differ).toBe(0)
+  })
+
+  it('leaves the dots alone where nothing stands before them', () => {
+    expect(withDots('')).toBe(DOTS)
+    expect(withDots(` ${String.fromCodePoint(0xa0)}\t.,;:\n`)).toBe(DOTS)
+    expect(withDots(`a.${String.fromCodePoint(0xa0).repeat(3)}`)).toBe(`a${DOTS}`)
+  })
+})
+
+describe('a page of made notes of code', () => {
+  const BLANK = String.fromCodePoint(0xa0)
+  const FRAME = [0x2500, 0x2502, 0x250c, 0x2588].map((code) => String.fromCodePoint(code))
+  const WORDS = ['const', 'x', '=', '}', '{', 'name:', 'if', 'return', '0;', 'a.b,', 'end.', 'longerNameOfAThing']
+
+  /** One made piece of a block: a word, a run of white space, of marks, of no-break blanks, a frame or a line feed. */
+  function piece(next: (under: number) => number): string {
+    const long = next(12) === 0 ? 40 + next(560) : 1 + next(6)
+    switch (next(9)) {
+      case 0:
+        return '\t'.repeat(long)
+      case 1:
+        return ' '.repeat(long)
+      case 2:
+        return BLANK.repeat(long)
+      case 3:
+        return ['.', ',', ';', ':'][next(4)].repeat(long)
+      case 4:
+        return '\n'.repeat(Math.min(long, 1 + next(40)))
+      case 5:
+        return FRAME[next(FRAME.length)].repeat(1 + next(12))
+      default:
+        return WORDS[next(WORDS.length)]
+    }
+  }
+
+  /** What `notes` made notes lay and what their tags carry, as one text. */
+  function laidOf(notes: number): { letters: number; cut: number; digest: string } {
+    const next = numbers(2614)
+    let digest = 0x811c9dc5
+    let letters = 0
+    let cut = 0
+    for (let note = 0; note < notes; note++) {
+      const font = next(2) === 0 ? undefined : ('mono' as const)
+      const style = { ...STYLE, font }
+      const room = { maxWidth: 30 + next(111), maxHeight: 14 + next(67) }
+      const code = Array.from({ length: 1 + next(24) }, () => piece(next)).join(next(3) === 0 ? '' : ' ')
+      const rows = [
+        ...(next(3) === 0 ? [text('Head of a note')] : []),
+        ...(next(4) === 0 ? [text(code)] : noteDocRows([{ block: 'code', text: code }], font)),
+        ...(next(3) === 0 ? [text('Foot.')] : []),
+      ].filter((row) => !needsSystemFont(row.text, row.mono ? 'mono' : font))
+      const laid = cutPage(rows, room, style, [])
+      const tag = tagWords(firstLineOf(rows), style, room.maxWidth)
+      const said = JSON.stringify([laid.map(({ row, top, whole }) => [row.text, top, whole ?? -1]), tag])
+      if (said.includes(DOTS)) cut++
+      letters += said.length
+      for (let at = 0; at < said.length; at++) digest = Math.imul(digest ^ said.charCodeAt(at), 0x01000193) >>> 0
+    }
+    return { letters, cut, digest: digest.toString(16) }
+  }
+
+  it('lays six hundred of them, cut or whole, to the letter as it laid them: the digest of their rows and tags is kept', () => {
+    expect(laidOf(600)).toEqual({ letters: 54_808, cut: 409, digest: 'eaff99b7' })
   })
 })

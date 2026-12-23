@@ -1,7 +1,8 @@
-import type { NodeStyle } from '../../model/types'
+import { MONO_LINE_HEIGHT } from '../../look/mono'
+import type { NodeStyle, ShapeFont } from '../../model/types'
 import type { LabelBox } from '../nodes/labelLayout'
 import { needsSystemFont } from '../nodes/labelText'
-import { fontVariant, layoutText } from '../nodes/textFit'
+import { fontVariant, layoutText, LINE_HEIGHT } from '../nodes/textFit'
 import type { TextBlock } from '../nodes/textFit'
 import { BLOCK_GAP } from './noteDocRows'
 import type { NoteDocRow, NotePicture } from './noteDocRows'
@@ -12,10 +13,11 @@ import type { NoteDocRow, NotePicture } from './noteDocRows'
  * never shrinks its words, so a word that is wider than the page stands on lines of its own pieces. Pure: no
  * canvas and no scene.
  *
- * Where the label font draws a row, the layout knows its lines and the row is cut at a whole line. A row that
- * the system's fonts paint is as high and as wide as those fonts make it, which only the painting knows: it is
- * kept whole or left out whole, with its words as they are. A picture is never drawn in part: it has its room
- * whole or is left out, and the dots stand where it would have begun.
+ * Where the font of a row draws it (`fontOf`: the font of the note, or the monospace font for a block of code),
+ * the layout knows its lines and the row is cut at a whole line. A row that the system's fonts paint is as high
+ * and as wide as those fonts make it, which only the painting knows: it is kept whole or left out whole, with
+ * its words as they are. A picture is never drawn in part: it has its room whole or is left out, and the dots
+ * stand where it would have begun.
  */
 
 /** What stands for the words that are left out: the one character of an ellipsis, which the label font draws. */
@@ -30,8 +32,10 @@ const UNMEASURED = 4 / 3
 const SLACK = 1e-6
 /** How long the first beginning of a text is that the layout is asked of. */
 const FIRST_ASKED = 256
-/** White space and the marks that end a clause do not stand before the dots, nor half of a letter of two halves. */
-const BEFORE_DOTS = /[\s.,;:\uD800-\uDBFF]+$/
+/** One letter that does not stand before the dots: white space, a mark that ends a clause, or the first half of a letter of two halves. */
+const BEFORE_DOTS = /[\s.,;:\uD800-\uDBFF]/
+/** The lowest line that a text stands on, in sizes of its text: words with a frame in the monospace font stand lower than others (`lineHeightOf`). */
+const LOWEST_LINE = Math.min(LINE_HEIGHT, MONO_LINE_HEIGHT)
 /** Where a word ends, as the layout takes it (`textFit.ts`): white space, but not the no-break space. */
 const WHITE_SPACE = /[^\S\u00A0]/
 const WORD = /[\S\u00A0]+/g
@@ -112,21 +116,29 @@ function wordsWithin(text: string, layout: (text: string) => TextBlock, letters:
   })
 }
 
+/** The font that a row is set, laid and cut in: the monospace font where the row says so, else the font of the note. */
+export function fontOf(row: NoteDocRow, style: PageStyle): ShapeFont | undefined {
+  return row.mono ? 'mono' : style.font
+}
+
 /** How the words of one row are set in a page. */
 interface Setting {
   /** A text as the page lays it: no word wider than the page (`wordsWithin`); as it is where the system's fonts paint the row. */
   within: (text: string) => string
   /** How high the tables of the label font say the text is as the page lays it. */
   heightOf: (text: string) => number
+  /** The least height of any text that begins with this one: its lines, each the lowest that a line is. */
+  lowestOf: (text: string) => number
 }
 
 function settingOf(row: NoteDocRow, style: PageStyle, width: number): Setting {
   const size = style.fontSize * row.scale
   const variant = fontVariant(row.bold || style.bold, style.italic)
-  const layout = (text: string): TextBlock => layoutText(text, size, width, variant, style.font)
-  const painted = needsSystemFont(row.text, style.font)
+  const font = fontOf(row, style)
+  const layout = (text: string): TextBlock => layoutText(text, size, width, variant, font)
+  const painted = needsSystemFont(row.text, font)
   const within = (text: string): string => (painted ? text : wordsWithin(text, layout, width / size))
-  return { within, heightOf: (text) => layout(within(text)).height }
+  return { within, heightOf: (text) => layout(within(text)).height, lowestOf: (text) => layout(within(text)).lines * size * LOWEST_LINE }
 }
 
 /**
@@ -146,26 +158,67 @@ function wordEnd(text: string, end: number): number {
   return alone ? line - 1 : at
 }
 
-const withDots = (beginning: string): string => beginning.replace(BEFORE_DOTS, '') + DOTS
+/**
+ * `beginning` with the dots after it, without the end that does not stand before them (`BEFORE_DOTS`). The end
+ * is walked from the last letter back, a letter a step: a long run of blanks costs its own length.
+ */
+export function withDots(beginning: string): string {
+  let end = beginning.length
+  while (end > 0 && BEFORE_DOTS.test(beginning[end - 1])) end--
+  return beginning.slice(0, end) + DOTS
+}
 
-/** The longest beginning of `text` at the end of a word that `fits` with the dots after it; the dots alone where no word does. */
-function dotted(text: string, fits: (text: string) => boolean): string {
+/**
+ * How far a cut of `text` can reach. `most`: the longest beginning that is not `tooHigh`, found by beginnings
+ * that double and halve. `reach`: that and the letters right after it that the dots take off, walked once.
+ */
+function reachOf(text: string, tooHigh: (text: string) => boolean): { most: number; reach: number } {
+  const most = longestFitting(text, (beginning) => !tooHigh(beginning))
+  let reach = most
+  while (reach < text.length && BEFORE_DOTS.test(text[reach])) reach++
+  return { most, reach }
+}
+
+/**
+ * The longest beginning of `text` at the end of a word that `fits` with the dots after it; the dots alone where
+ * no word does. `tooHigh` is true for a beginning that no text which begins with it can fit after.
+ *
+ * A beginning that is far too long is never laid. Most rows are cut within the first beginning that is asked;
+ * where that one fits, how far a cut can reach is found before a longer one is asked (`reachOf`). A cut that
+ * ends among the letters after `most` is the cut at the first of them; a beginning past `reach` holds the
+ * letter that made the text too high, and does not fit. So a row that is one run of blanks costs what fits of
+ * it, and the cut is the one that asking every beginning gives.
+ */
+function dotted(text: string, fits: (text: string) => boolean, tooHigh: (text: string) => boolean): string {
+  let reached: { most: number; reach: number } | undefined
+  /** `text` cut at `end` with the dots; no text where a cut so long cannot fit. */
+  const cutAt = (end: number): string => {
+    if (end <= FIRST_ASKED) return withDots(text.slice(0, end))
+    const { most, reach } = (reached ??= reachOf(text, tooHigh))
+    if (end > reach) return ''
+    return withDots(text.slice(0, end > most ? most + 1 : end))
+  }
+  const fitsCut = (cut: string): boolean => cut !== '' && fits(cut)
   let end = wordEnd(
     text,
-    longestFitting(text, (beginning) => fits(withDots(beginning))),
+    longestFitting(text, (beginning) => fitsCut(cutAt(beginning.length))),
   )
+  let cut = cutAt(end)
   // A shorter beginning is not always lower: in the monospace font words without a character of a frame stand
   // on higher lines than words with one (`lineHeightOf`).
-  while (end > 0 && !fits(withDots(text.slice(0, end)))) end = wordEnd(text, end - 1)
-  return withDots(text.slice(0, end))
+  while (end > 0 && !fitsCut(cut)) {
+    end = wordEnd(text, end - 1)
+    cut = cutAt(end)
+  }
+  return cut
 }
 
 /** `row` cut to its lines that fit in `under` with the dots; null where it is a picture, the system's fonts paint it or not one line of it fits. */
 function cutRow(row: NoteDocRow, style: PageStyle, width: number, under: number): NoteDocRow | null {
-  if (row.picture || needsSystemFont(row.text, style.font)) return null
-  const { within, heightOf } = settingOf(row, style, width)
+  if (row.picture || needsSystemFont(row.text, fontOf(row, style))) return null
+  const { within, heightOf, lowestOf } = settingOf(row, style, width)
   const fits = (text: string): boolean => heightOf(text) <= under
-  return fits(DOTS) ? { ...row, text: within(dotted(row.text, fits)) } : null
+  return fits(DOTS) ? { ...row, text: within(dotted(row.text, fits, (text) => lowestOf(text) > under)) } : null
 }
 
 /**
@@ -228,8 +281,9 @@ export function tagWords(line: string, style: PageStyle, width: number): string 
   if (needsSystemFont(line, style.font)) return line
   // A tag is as wide as its longest word: no word of it is broken.
   const variant = fontVariant(style.bold, style.italic)
-  const heightOf = (text: string): number => layoutText(text, style.fontSize, width, variant, style.font).height
-  const room = heightOf(DOTS) * TAG_LINES + SLACK
-  const fits = (text: string): boolean => heightOf(text) <= room
-  return longestFitting(line, fits) === line.length ? line : dotted(line, fits)
+  const laid = (text: string): TextBlock => layoutText(text, style.fontSize, width, variant, style.font)
+  const room = laid(DOTS).height * TAG_LINES + SLACK
+  const fits = (text: string): boolean => laid(text).height <= room
+  const tooHigh = (text: string): boolean => laid(text).lines * style.fontSize * LOWEST_LINE > room
+  return longestFitting(line, fits) === line.length ? line : dotted(line, fits, tooHigh)
 }

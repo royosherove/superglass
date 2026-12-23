@@ -35,10 +35,11 @@ export const keptTakes = (page: Page): Promise<Array<{ take: string; name: strin
 
 /**
  * Forgets the takes that a case left in the folder of the workspace, so that no run fills the folder for the
- * next: every take but those of a drawing named for a case of its own, or with `own` those alone.
+ * next: every take but those of a drawing named for a case of its own; or, with the name of such a drawing, its
+ * takes alone, so that a case forgets what it kept and nothing of a case that runs beside it.
  */
-export async function forgetKeptTakes(page: Page, own = false): Promise<void> {
+export async function forgetKeptTakes(page: Page, own?: string): Promise<void> {
   const takes = await keptTakes(page).catch(() => [])
-  const forgotten = takes.filter(({ name }) => name.startsWith(KEPT_CASE) === own).map(({ take }) => take)
+  const forgotten = takes.filter(({ name }) => (own === undefined ? !name.startsWith(KEPT_CASE) : name === own)).map(({ take }) => take)
   if (forgotten.length > 0) await page.evaluate((names) => Promise.all(names.map((take) => fetch(`/api/recordings/forget?take=${take}`, { method: 'POST' }).catch(() => null))).then(() => undefined), forgotten)
 }

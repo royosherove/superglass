@@ -5,7 +5,8 @@ import { useTake } from '../record/takeSession'
  * on Record. A take that the person began is theirs to forget: a program does not discard it, and does not take
  * the tab out of Basic under it. The fact is set when the take begins and cleared by a watch of the take the
  * moment none is in hand, so it never outlives its take. A take that a program began stays one that a program
- * began, whatever the person then does in it.
+ * began, whatever the person then does in it. A kept take that the person takes from the list of recordings
+ * comes into an empty hand (../record/takeSession.ts), so it is the person's, whoever began the take before it.
  */
 
 let byProgram = false

@@ -54,6 +54,7 @@ export const OF_OTHERS_IN_THE_REPOSITORY: readonly OfOthers[] = [
   { what: 'the names in the Azure pack', inside: ['builtin/azure/'], texts: [{ bullet: true }] },
   { what: 'the names in the Google Cloud pack', inside: ['builtin/gcp/'], texts: [{ bullet: true }] },
   { what: 'the names in the pack of data platforms', inside: ['builtin/data-platforms/'], texts: [{ bullet: true }] },
+  { what: 'the playbooks that the incident response examples follow', inside: ['src/samples/response/'], texts: [{ bullet: true }] },
   { what: 'the pictures that recall a logo', inside: ['builtin/tiles/iconSet/'], texts: [{ bullet: true }] },
 ]
 

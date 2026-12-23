@@ -9,11 +9,11 @@ import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { NOT_KEPT, SAVING_STOPPED } from '../ui/record/recordWords'
 import { HEAD_MOST_BYTES, RECORDINGS_FOLDER } from './keptTakeBounds'
-import { closeTake, discardTake, playTake, saveTake, startTake, stopTake, takeIsShown, takePlays, takeTime, useTake } from './takeSession'
+import { closeTake, discardTake, heldBy, playTake, saveTake, startTake, stopTake, takeFromList, takeIsShown, takePlays, takeTime, useTake } from './takeSession'
 import { doorRefuses, doorSays, folderStandIn, keepingSettled, listsOneTake, NO_FOLDER } from './takesKeptTestkit'
 import type { DoorAsked } from './takesKeptTestkit'
 import { readTake } from './takeWritten'
-import { filmOf } from './takeWrittenTestkit'
+import { filmOf, stillTake } from './takeWrittenTestkit'
 
 const depot = (): ArchDocument => applyOps(createDocument('Depot'), [{ op: 'addShape', id: 'crane', kind: 'box', label: 'Crane' }]).doc
 const move = (): void => useDoc.getState().apply((draft) => void (draft.nodes.crane.position.x += 3))
@@ -432,5 +432,60 @@ describe('a take is kept when its recording ends', () => {
     expect(phase()).toBe('playing')
     await keepingSettled()
     expect([phase(), useTake.getState().kept === null]).toEqual(['playing', false])
+  })
+})
+
+describe('a take from the list of the kept ones', () => {
+  const NAME = 'e'.repeat(32)
+  const held = () => heldBy(useTake.getState())
+  const inHand = () => [phase(), useTake.getState().kept, useTake.getState().listed]
+  afterEach(() => closeTake())
+
+  it('comes into an empty hand as after Stop, kept and from the list, and plays on its drawing; Close lets it go and it stays kept', () => {
+    const folder = folderStandIn()
+    const take = stillTake(useDoc.getState().doc)
+    expect([held(), takeFromList(take, NAME), inHand(), useTake.getState().take === take, takePlays()]).toEqual([null, true, ['taken', NAME, true], true, true])
+    closeTake()
+    expect([inHand(), folder.asked.length]).toEqual([['idle', null, false], 0])
+  })
+
+  it('takes the place of a kept take that is at rest, which stays kept; a take that is recorded after it is not from the list', async () => {
+    const folder = folderStandIn()
+    startTake()
+    frameAt(600)
+    stopTake()
+    await keepingSettled()
+    const take = stillTake(useDoc.getState().doc)
+    expect([held(), takeFromList(take, NAME), inHand(), folder.at('forget').length, folder.kept.size]).toEqual([null, true, ['taken', NAME, true], 0, 1])
+    closeTake()
+    startTake()
+    expect(inHand()).toEqual(['recording', null, false])
+    stopTake()
+  })
+
+  it('does not come where the hand holds a take that is not kept, or one that is recorded, played or saved: the hand keeps what it holds', () => {
+    folderStandIn({ list: () => doorRefuses(403, 'recordings-needs-this-computer') })
+    const take = stillTake(useDoc.getState().doc)
+    startTake()
+    expect([held(), takeFromList(take, NAME), phase()]).toEqual(['recording', false, 'recording'])
+    frameAt(600)
+    stopTake()
+    const mine = useTake.getState().take
+    expect([held(), takeFromList(take, NAME), useTake.getState().take === mine, inHand()]).toEqual(['not-kept', false, true, ['taken', null, false]])
+    useTake.setState({ kept: NAME })
+    clock = 2_000
+    playTake()
+    expect([held(), takeFromList(take, NAME), phase()]).toEqual(['playing', false, 'playing'])
+    stopTake()
+    useTake.setState({ phase: 'saving' })
+    expect([held(), takeFromList(take, NAME)]).toEqual(['saving', false])
+    useTake.setState({ phase: 'taken', kept: null })
+  })
+
+  it('leaves the hand when the tab Record goes off', () => {
+    folderStandIn()
+    takeFromList(stillTake(useDoc.getState().doc), NAME)
+    useUI.setState({ record: false })
+    expect(inHand()).toEqual(['idle', null, false])
   })
 })

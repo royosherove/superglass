@@ -18,7 +18,7 @@ import type { KeptWhy } from './takesKept'
  * a film. One take at the most. When its recording ends, the server of the app keeps a copy of it in the folder
  * of recordings of the workspace, where one answers: a take is sent nowhere before the folder has answered this
  * page. Discard ends the take and forgets that copy; Close, leaving the tab and a reload end the take in hand,
- * and the copy stays kept.
+ * and the copy stays kept. A kept take comes into the hand again from the list of the kept ones.
  */
 
 export type TakePhase = 'idle' | 'recording' | 'taken' | 'playing' | 'saving'
@@ -29,9 +29,13 @@ interface TakeSession {
   take: Take | null
   /** The name that the server gave the kept copy of the take; null while none is kept. */
   kept: string | null
+  /** The take came from the list of the kept ones: the list forgets it, and nothing discards it. */
+  listed: boolean
 }
 
-export const useTake = create<TakeSession>(() => ({ phase: 'idle', take: null, kept: null }))
+const NO_TAKE: TakeSession = { phase: 'idle', take: null, kept: null, listed: false }
+
+export const useTake = create<TakeSession>(() => NO_TAKE)
 
 let recording: Recording | null = null
 let replay: Replay | null = null
@@ -105,18 +109,47 @@ async function keepAtStop(take: Take): Promise<void> {
   }
 }
 
-/** Record: a take begins. Nothing where one is in hand. */
-export function startTake(): void {
-  if (useTake.getState().phase !== 'idle') return
+/** The take in hand leaves it when the tab Record goes off. */
+function watchTab(): void {
   stopWatchingTab = useUI.subscribe((ui) => {
     if (!ui.record) closeTake()
   })
+}
+
+/** Record: a take begins. Nothing where one is in hand. */
+export function startTake(): void {
+  if (useTake.getState().phase !== 'idle') return
+  watchTab()
   useTake.setState({ phase: 'recording', take: null })
   recording = record((take) => {
     recording = null
     useTake.setState({ phase: 'taken', take })
     void keepAtStop(take)
   })
+}
+
+/** What holds the hand against a take from the list: a take that is recorded, played or saved, or one at rest that is not kept. */
+export type HandHeld = 'recording' | 'playing' | 'saving' | 'not-kept'
+
+/** What holds the hand of `session`; null where a take from the list can come into it: it is empty, or holds a kept take at rest. */
+export function heldBy({ phase, kept }: TakeSession): HandHeld | null {
+  if (phase === 'idle') return null
+  if (phase === 'taken') return kept === null ? 'not-kept' : null
+  return phase
+}
+
+/**
+ * A kept take that the list read comes into the hand, as after Stop, with the name of its kept copy. The kept
+ * take that was in hand leaves it first and stays kept: the hand is empty between the two, so the new take is
+ * of whoever pressed in the list. False, and nothing is touched, where something holds the hand: nothing that
+ * is not kept is thrown away for a take from the list.
+ */
+export function takeFromList(take: Take, kept: string): boolean {
+  if (heldBy(useTake.getState()) !== null) return false
+  closeTake()
+  watchTab()
+  useTake.setState({ phase: 'taken', take, kept, listed: true })
+  return true
 }
 
 /** Stop: the take ends, or its replay does, or the making of its film. */
@@ -198,7 +231,7 @@ export function closeTake(): void {
   stopTake()
   stopWatchingTab?.()
   stopWatchingTab = null
-  useTake.setState({ phase: 'idle', take: null, kept: null })
+  useTake.setState(NO_TAKE)
 }
 
 /** Discard: the take is gone, and its kept copy with it. */

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- On the canvas the code of a sticky note now stands in a monospace font and keeps its columns, in
+  2D and in 3D: the spaces before a line and between words stay, a tab goes to the next stop of
+  four columns, and a block that is longer than its note ends at a whole line with three dots.
+- Duplicate layer now copies the loops between the shapes of the layer too: each copy keeps its colour,
+  its width, its bends, its two texts and its hidden trip, and one Undo takes the new layer with all of
+  it. Where the drawing has no room for more loops, a message says how many were not copied.
+- A new page, `docs/incident-response.md`, says how to draw an incident response playbook with the
+  pack Incident response, open the three examples and walk one as an exercise, track a real
+  response on a copy, what the six kinds of a STRIDE mark mean and where the examples come from.
+  The list of pages in `docs/README.md` leads to it.
+- The skill has a new page, `embed.md`, that tells your agent how to put a diagram live into a web
+  page. Ask your agent for a report with a diagram in it: it knows which tool or command gives the
+  block of HTML, and what to tell you before the page goes out. To get the page into a skill you
+  installed before: `superglass skill install --force`.
 - Your own agent can start a drawing from a pattern. Ask it to "list the patterns", or to "make a
   factory from the pattern ticket-to-production with 60 tickets a day". It reads the questions of
   the pattern, answers the ones you name and leaves the usual answer for the rest. Then it tells
@@ -202,8 +216,12 @@
   packed).
 - A recording is kept when you press Stop. With Record on, open More and choose Recordings… (or
   find it in the list of commands) to see the kept recordings: the drawing's name, the day and the
-  length, each with Forget. The list says where they are kept: the folder `.recordings` of your
-  workspace. Discard removes the kept recording too; Close lets the take go and leaves it kept.
+  length, each with Play, Save again… and Forget. Play brings a kept recording back to the corner
+  and plays it; Save again… brings it back and opens the Export window on it, so a recording can
+  still be played and saved after the page was loaded anew. A kept recording plays and saves on
+  the drawing it was recorded on: open that drawing first. The list says where they are kept: the
+  folder `.recordings` of your workspace. Discard removes the kept recording too; Close lets the
+  take go and leaves it kept.
   Recordings are kept when Superglass runs from its own server on your computer; a page with no
   such server records, plays and saves, shows no list and sends no recording anywhere. We tried it
   in Chrome only.
@@ -267,7 +285,7 @@
 - A sticky note keeps code as you type it. In the note's editor, put lines between two fences (a line
   of three backticks or three tildes before them and after them): the look beside the field shows them
   in a monospace font, letter for letter, and their stars, dashes and hashes stay signs. On the canvas
-  the lines are drawn as plain words, without the fences. Under "As it looks" such a note is shown and
+  the lines stand in the same font, without the fences. Under "As it looks" such a note is shown and
   not typed into: it is typed as Markdown.
 - In a diagram that stands in a web page, going into the diagram inside a shape and back out now
   moves as in the app: the view closes in on the shape, a veil in the colour of the drawing comes

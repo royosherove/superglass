@@ -21,18 +21,23 @@ type Answer = () => Response | Promise<Response>
 /** What a door answers: a status and a body as JSON. */
 export const doorSays = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
+/** What the door read answers: the bytes of a take to download, and the length that it says of them. */
+export const doorHandsOut = (bytes: Uint8Array<ArrayBuffer>, said: string | null = String(bytes.length)): Response =>
+  new Response(bytes, { status: 200, headers: { 'Content-Type': 'application/octet-stream', ...(said !== null && { 'Content-Length': said }) } })
+
 /** A refusal of a door by its code. */
 export const doorRefuses = (status: number, code: string): Response => doorSays(status, { error: 'A sentence of the server.', code })
 
 /**
- * A stand-in of the app's server in the place of `fetch`: a folder of recordings that keeps, lists and forgets
- * as the doors of `/api/recordings` do, and says what it was asked. `answers` gives a door another answer. It
+ * A stand-in of the app's server in the place of `fetch`: a folder of recordings that keeps, lists, hands out
+ * and forgets as the doors of `/api/recordings` do, and says what it was asked. `answers` gives a door another answer. It
  * stands as a page load does: nothing is known of a folder before it. An asking that its signal ends rejects,
  * also while its answer is awaited.
  */
-export function folderStandIn(answers: Partial<Record<'keep' | 'list' | 'forget', Answer>> = {}) {
+export function folderStandIn(answers: Partial<Record<'keep' | 'list' | 'read' | 'forget', Answer>> = {}) {
   const asked: DoorAsked[] = []
   const kept = new Map<string, { name: string; made: string; ms: number; bytes: number }>()
+  const written = new Map<string, Uint8Array<ArrayBuffer>>()
   let named = 0
   folderUnknown()
   const doors: Record<string, (one: DoorAsked) => Response> = {
@@ -41,9 +46,14 @@ export function folderStandIn(answers: Partial<Record<'keep' | 'list' | 'forget'
       const take = named.toString(16).padStart(32, '0')
       const head = { ...(JSON.parse(one.head ?? '{}') as { name: string; made: string; ms: number }), bytes: one.bytes?.length ?? 0 }
       kept.set(take, head)
+      if (one.bytes) written.set(take, new Uint8Array(one.bytes))
       return doorSays(201, { take: { take, ...head } })
     },
     list: () => doorSays(200, { takes: [...kept].reverse().map(([take, head]) => ({ take, ...head })), passedOver: 0, more: false }),
+    read: (one) => {
+      const bytes = kept.has(one.take ?? '') ? written.get(one.take ?? '') : undefined
+      return bytes ? doorHandsOut(bytes) : doorRefuses(404, 'no-take')
+    },
     forget: (one) => (kept.delete(one.take ?? '') ? doorSays(200, { forgotten: one.take }) : doorRefuses(404, 'no-take')),
   }
   vi.stubGlobal('fetch', async (address: string, sent: RequestInit = {}): Promise<Response> => {

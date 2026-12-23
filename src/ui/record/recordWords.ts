@@ -50,7 +50,22 @@ export const TAKE_LIST = {
   name: 'Recordings',
   /** In the place of the name of a drawing that has none. */
   untitled: 'Untitled diagram',
-  /** The one thing to press in a row, and the two answers of its question: the second holds the keyboard. */
+  /** In a row, before Forget: the recording comes back into the corner and plays; it comes back and the Export window opens on it. */
+  play: PLAY,
+  saveAgain: 'Save again…',
+  /** At a rest on Play and Save again of a row while they are greyed: what holds the corner. */
+  held: {
+    recording: 'Stop recording first',
+    playing: 'Stop the replay first',
+    saving: 'A recording is being saved',
+    'not-kept': 'The recording in the corner is not kept. Save or discard it first',
+    reading: 'A recording is being read',
+  },
+  /** Said where a row was pressed and its recording did not come back: the folder no longer keeps it; it did not hand it out; the reading was ended. */
+  gone: 'That recording is no longer in its folder.',
+  notOpened: 'That recording could not be read just now, so it was not opened.',
+  readEnded: 'Reading that recording was stopped, so it was not opened.',
+  /** The last thing to press in a row, and the two answers of its question: the second holds the keyboard. */
   forget: 'Forget',
   forgetIt: 'Forget it',
   keepIt: 'Keep it',

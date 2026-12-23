@@ -9,12 +9,14 @@ import { forgetKeptTakes, KEPT_CASE, keptTakes, serverIsBehind } from './record-
 /*
  * A take is kept when Stop is pressed, in the simple interface in Basic, by a real pointer at 1280 x 720: Close
  * stands after Discard, the row of More opens the list of the kept recordings under the corner, the list still
- * shows the take after the page is loaded anew, and Forget with its question removes it from the folder.
+ * shows the take after the page is loaded anew, and Forget with its question removes it from the folder. Play of
+ * its row brings a kept take back into the corner and plays it, and Save again opens the Export window on it.
  *
- * THE FIRST CASE NEEDS THE APP'S OWN SERVER BEHIND THE PAGE, with a workspace it may write in. Against a page with
- * no server it is skipped. Other cases keep takes in the same folder, so the drawing bears a name of this case alone.
+ * THE FIRST TWO CASES NEED THE APP'S OWN SERVER BEHIND THE PAGE, with a workspace it may write in. Against a page
+ * with no server they are skipped. Other cases keep takes in the same folder, so the drawing bears a name of its
+ * case alone, and a case forgets the takes of that name alone.
  *
- * The cases after it stand a host of plain files behind the page, whatever serves it: the doors of the folder are
+ * The cases after them stand a host of plain files behind the page, whatever serves it: the doors of the folder are
  * answered as such a host answers, and the host is sent no take.
  */
 
@@ -29,10 +31,8 @@ const RECORDINGS_COMMAND = 'view.recordings'
 const list = (page: Page) => page.getByRole('dialog', { name: TAKE_LIST.name, exact: true })
 const cornerHeight = (page: Page) => corner(page).evaluate((drawn) => drawn.getBoundingClientRect().height)
 
-/** Record on, and the list opened by its row of More. */
-async function openList(page: Page): Promise<void> {
-  await tab(page, RECORD).click()
-  await expect(corner(page).getByRole('button', { name: RECORD })).toBeVisible()
+/** The list opened by its row of More, while Record is on. */
+async function listFromMore(page: Page): Promise<void> {
   const row = page.locator(`.k-menu [data-menu-command="${RECORDINGS_COMMAND}"]`)
   // The row is there once the folder has answered.
   await expect(async () => {
@@ -44,17 +44,15 @@ async function openList(page: Page): Promise<void> {
   await expect(list(page)).toBeVisible()
 }
 
-test.afterEach(({ page }) => forgetKeptTakes(page, true))
+/** Record on, and the list opened by its row of More. */
+async function openList(page: Page): Promise<void> {
+  await tab(page, RECORD).click()
+  await expect(corner(page).getByRole('button', { name: RECORD })).toBeVisible()
+  await listFromMore(page)
+}
 
-test('a take is kept at Stop: Close stands after Discard, the list shows the take before and after the page is loaded anew, and Forget with its question removes it from the folder', async ({ page, request }) => {
-  test.skip(!(await serverIsBehind(request)), 'the app’s server keeps the recordings, and none answers behind this page')
-  const errors = await openApp(page, BASIC)
-  await viewAtRest(page)
-  const name = `${KEPT_CASE} ${test.info().workerIndex}-${test.info().repeatEachIndex}-${test.info().retry}`
-  await page.evaluate((to) => window.__app.useDoc.getState().renameDocument(to), name)
-  const mine = async () => (await keptTakes(page)).filter((take) => take.name === name).length
-  await forgetKeptTakes(page, true)
-
+/** A take of a turn of the wheel over the stage, from Record to Stop: it is kept, and the corner holds it. */
+async function recordATake(page: Page): Promise<void> {
   await tab(page, RECORD).click()
   await corner(page).getByRole('button', { name: RECORD }).click()
   const centre = await stageCentre(page)
@@ -64,6 +62,23 @@ test('a take is kept at Stop: Close stands after Discard, the list shows the tak
   await page.waitForTimeout(400)
   await corner(page).getByRole('button', { name: STOP }).click()
   await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD, CLOSE])
+}
+
+/** The name that the drawing of the case that runs bears, and no other case, run or try of it. */
+const ownName = (): string => `${KEPT_CASE} ${test.info().testId} ${test.info().workerIndex}-${test.info().repeatEachIndex}-${test.info().retry}`
+
+test.afterEach(({ page }) => forgetKeptTakes(page, ownName()))
+
+test('a take is kept at Stop: Close stands after Discard, the list shows the take before and after the page is loaded anew, and Forget with its question removes it from the folder', async ({ page, request }) => {
+  test.skip(!(await serverIsBehind(request)), 'the app’s server keeps the recordings, and none answers behind this page')
+  const errors = await openApp(page, BASIC)
+  await viewAtRest(page)
+  const name = ownName()
+  await page.evaluate((to) => window.__app.useDoc.getState().renameDocument(to), name)
+  const mine = async () => (await keptTakes(page)).filter((take) => take.name === name).length
+  await forgetKeptTakes(page, name)
+
+  await recordATake(page)
   expect(await mine()).toBe(1)
 
   // Close lets the take go, and it stays kept. The list hangs from the corner and moves nothing of it.
@@ -94,6 +109,50 @@ test('a take is kept at Stop: Close stands after Discard, the list shows the tak
   await expect.poll(mine).toBe(0)
   await page.keyboard.press('Escape')
   await expect(list(page)).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('Play of a row plays a kept take after the page was loaded anew: it comes back into the corner with Close and without Discard, and Save again of the row opens the Export window on it', async ({ page, request }) => {
+  test.skip(!(await serverIsBehind(request)), 'the app’s server keeps the recordings, and none answers behind this page')
+  // No example in the address: the page loaded anew shows the drawing that the browser kept, which the take was recorded on.
+  const errors = await openApp(page, 'app=basic&mode=2d&shell=lean')
+  await viewAtRest(page)
+  const name = ownName()
+  await page.evaluate((to) => window.__app.useDoc.getState().renameDocument(to), name)
+  const drawing = () => page.evaluate(() => window.__app.useDoc.getState().doc.id as string)
+  const recordedOn = await drawing()
+  await forgetKeptTakes(page, name)
+  await recordATake(page)
+
+  // The browser has kept the drawing by now.
+  await page.waitForTimeout(1_500)
+  await page.reload()
+  await page.waitForFunction(() => !!window.__app?.bridge?.root)
+  await viewAtRest(page)
+  expect(await drawing()).toBe(recordedOn)
+  await openList(page)
+  const row = list(page).getByRole('listitem').filter({ hasText: name })
+  await expect(row.getByRole('button')).toHaveText([TAKE_LIST.play, TAKE_LIST.saveAgain, TAKE_LIST.forget])
+
+  // Play: every state of the corner is noted from before the press, since a short take is over within a second.
+  await corner(page).evaluate((drawn) => {
+    const noted: string[] = []
+    Object.assign(window, { cornerWas: noted })
+    new MutationObserver(() => noted.push(drawn.getAttribute('data-phase') ?? '')).observe(drawn, { attributes: true, attributeFilter: ['data-phase'] })
+  })
+  const cornerWas = () => page.evaluate(() => (window as unknown as { cornerWas: string[] }).cornerWas)
+  await row.getByRole('button', { name: TAKE_LIST.play, exact: true }).click()
+  await expect.poll(async () => (await cornerWas()).slice(-2)).toEqual(['playing', 'taken'])
+  await expect(list(page)).toHaveCount(0)
+  expect(await reads(page)).toEqual([PLAY, SAVE, CLOSE])
+
+  // Save again of the row takes the place of the take in the corner and opens the Export window on it.
+  await listFromMore(page)
+  await row.getByRole('button', { name: TAKE_LIST.saveAgain, exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Export', exact: true })).toBeVisible()
+  await expect(list(page)).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, CLOSE])
   expect(errors).toEqual([])
 })
 

@@ -9,7 +9,7 @@ import type { NewEdgeInput, NewNodeInput } from '../model/defaults'
 import { loopLogicOf } from '../model/loopLogic'
 import { canEnter, contentOf, countLinks, newSubDiagram, subDiagramNameFor, subDiagramsOf, trailOf } from '../model/diagrams'
 import { followDecisions } from '../model/decisionsFollow'
-import { homeLoopsCopied, layCopies, sankeysCopied } from '../model/copy'
+import { homeLoopsCopied, layCopies, loopsOfCopies, sankeysCopied } from '../model/copy'
 import type { CopiesLaid } from '../model/copy'
 import type { Fragment } from '../model/copy'
 import { changeExplanation, explainItems, withoutUnshown } from '../model/explanation'
@@ -17,6 +17,7 @@ import { adoptChanges, BUILT_IN_SCENARIOS, createScenario, DEFAULT_FACTORY_DOC, 
 import { settleGroups } from '../model/group'
 import { countedOnce, grewPastABound, holdsNoMore } from '../model/held'
 import { createHomeLoop, dropHomeLoops, homeLoopsOf, patchedHomeLoop, putHomeLoop, withoutLostHomeLoops } from '../model/homeLoop'
+import { homeLoopsNotCopiedSentence } from '../model/homeLoopTravel'
 import { noteHeadsSaid } from '../model/headsSaid'
 import type { SaidHeads } from '../model/headsSaid'
 import { newId } from '../model/ids'
@@ -1165,9 +1166,13 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
   },
 
   duplicateLayer: (id) => {
-    const source = get().doc.layers.find((l) => l.id === id)
+    const before = get().doc
+    const source = before.layers.find((l) => l.id === id)
     if (!source) return null
     const newLayerId = newId('l')
+    const shapes = Object.values(before.nodes).filter((n) => n.layerId === id)
+    const homeLoops = homeLoopsCopied(before, shapes)
+    let loopsPast = 0
     get().apply((d) => {
       const index = d.layers.findIndex((l) => l.id === id)
       addLayerAt(d.layers, index + 1, {
@@ -1176,8 +1181,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
         name: uniqueLayerName(d as ArchDocument, `${source.name} copy`),
       })
       const map = new Map<ID, ID>()
-      for (const n of Object.values(d.nodes)) {
-        if (n.layerId !== id) continue
+      for (const n of shapes) {
         const copy: NodeItem = JSON.parse(JSON.stringify(n))
         copy.id = newId('n')
         copy.layerId = newLayerId
@@ -1194,8 +1198,13 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
         copy.target.nodeId = b
         d.edges[copy.id] = copy
       }
+      // The loops between the shapes of the layer come between their copies, by the one rule of copied loops.
+      loopsPast = loopsOfCopies(d as ArchDocument, d, { nodes: shapes, homeLoops }, map, newId).homeLoopsPast ?? 0
     })
-    return layerIndex(get().doc, newLayerId) >= 0 ? newLayerId : null
+    if (layerIndex(get().doc, newLayerId) < 0) return null
+    // Said here, once, so that every caller says it: only where the layer was laid, and after it.
+    if (loopsPast > 0) useUI.getState().toast(homeLoopsNotCopiedSentence(loopsPast))
+    return newLayerId
   },
 
   /* ------------------------------------------------------------- nodes */

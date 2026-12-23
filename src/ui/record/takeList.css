@@ -11,7 +11,7 @@
   gap: var(--sp-1);
   width: max-content;
   min-width: 100%;
-  max-width: min(420px, calc(100vw - 2 * var(--sp-3)));
+  max-width: min(560px, calc(100vw - 2 * var(--sp-3)));
   padding: var(--sp-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -36,6 +36,12 @@
   display: flex;
   align-items: center;
   gap: var(--sp-2);
+}
+
+/* Play and Save again while something holds the corner: greyed as a button that cannot be pressed, and still reached by the keyboard, which reads why. */
+.take-list__row .k-btn[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
 }
 
 /* The name takes the room that the rest leaves, and is cut where it has none. */

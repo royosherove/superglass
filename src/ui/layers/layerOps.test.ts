@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getCommand } from '../../commands/registry'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
+import { homeLoopsOf } from '../../model/homeLoop'
+import { homeLoopsNotCopiedSentence } from '../../model/homeLoopTravel'
+import { withManyHomeLoops } from '../../model/testing/homeLoops'
 import { MARKS_ALONE, PAYMENTS_WITH_MARKS } from '../../model/testing/namesTyped'
 import type { ArchDocument } from '../../model/types'
+import { LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import { startStoreSync } from '../../store/sync'
 import { whileTheStoreRefuses } from '../../store/testing/refuses'
@@ -335,6 +339,21 @@ describe('row menu', () => {
     expect(copy.name).toBe('Base copy')
     expect(ui().activeLayerId).toBe(copy.id)
     expect(Object.values(doc().nodes).filter((n) => n.layerId === copy.id)).toHaveLength(2)
+  })
+
+  it('duplicates a layer with the loops between its shapes, and says once how many found no room', () => {
+    useDoc.getState().setDocument(withManyHomeLoops(sample(), LIMITS.loops - 3))
+    const store = useDoc.getState()
+    const [d, e] = ['d', 'e'].map((label) => store.addNode({ layerId: 'mid', x: 0, z: 0, label }))
+    store.addHomeLoop({ home: 'c', end: d })
+    store.addHomeLoop({ home: d, end: e })
+    useUI.setState({ toasts: [] })
+
+    duplicateLayer('mid')
+
+    const copy = doc().layers[2].id
+    expect(homeLoopsOf(doc()).filter((loop) => doc().nodes[loop.home].layerId === copy)).toHaveLength(1)
+    expect(ui().toasts.map((toast) => toast.message)).toEqual([homeLoopsNotCopiedSentence(1)])
   })
 
   it('deletes a layer with its shapes, says so, and carries on with the neighbour below', () => {

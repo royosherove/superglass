@@ -231,7 +231,7 @@ export function carriedInLoopRoom<D extends Pick<DiagramContent, 'nodes' | 'loop
  * after the loops that stand in `into`, in the order it had. The first that find room in the diagram and in the
  * document are laid, and the answer counts the rest.
  */
-function loopsOfCopies(doc: ArchDocument, into: DiagramContent, fragment: Fragment, copyOf: ReadonlyMap<ID, ID>, id: CopyPlace['id']): Pick<CopiesLaid, 'homeLoopIds' | 'homeLoopsPast'> {
+export function loopsOfCopies(doc: ArchDocument, into: DiagramContent, fragment: Pick<Fragment, 'nodes' | 'homeLoops'>, copyOf: ReadonlyMap<ID, ID>, id: CopyPlace['id']): Pick<CopiesLaid, 'homeLoopIds' | 'homeLoopsPast'> {
   if (!fragment.homeLoops) return {}
   // A copy of the record: the carry takes its loops out of what gives, and the originals keep theirs.
   const giving = { nodes: tableOf(fragment.nodes), loops: JSON.parse(JSON.stringify(fragment.homeLoops)) as Record<ID, HomeLoop> }

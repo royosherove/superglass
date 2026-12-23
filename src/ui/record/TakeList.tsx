@@ -1,18 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { RECORDINGS_FOLDER } from '../../record/keptTakeBounds'
+import { openOnRecording } from '../../export/dialog/recordingEntry'
 import { timeSaid } from '../../record/take'
+import { heldBy, playTake, takePlays, useTake } from '../../record/takeSession'
 import type { KeptTake } from '../../record/takesKept'
-import { closeTakeList, forgetListed, useTakesListed } from '../../record/takesListed'
-import { Button } from '../kit'
+import { closeTakeList, forgetListed, takeListed, useTakesListed } from '../../record/takesListed'
+import { Button, Tooltip } from '../kit'
 import { useTakesPresses } from '../linked/firstMoment'
 import { TAKE_LIST } from './recordWords'
 import './takeList.css'
 
 /**
  * The list of the kept recordings: a small panel that hangs from the corner of Record over what stands under
- * it, and moves nothing. A row says the name of the drawing, the day and the length of a take, and has one thing
- * to press, Forget, which asks once in the row itself. Under the rows one line says where the recordings are
- * kept. Esc closes the list, and the keyboard goes back to where it was.
+ * it, and moves nothing. A row says the name of the drawing, the day and the length of a take, and has three
+ * things to press. Play brings the take back into the corner, as after Stop, and plays it; Save again brings it
+ * back and opens the Export window on it; both close the list, and both are greyed, with what holds the corner
+ * at a rest on them, while a take is recorded, played or saved, while one that is not kept is in the corner, and
+ * while a row is read. Forget asks once in the row itself. Under the rows one line says where the recordings
+ * are kept. Esc closes the list, and the keyboard goes back to where it was.
  *
  * A name is the text of whoever laid the folder: it is drawn as text inside an element that keeps its reading
  * order to itself, and stands in no attribute.
@@ -36,7 +41,36 @@ function Question({ take, keep }: { take: KeptTake; keep: () => void }) {
   )
 }
 
-function Row({ take }: { take: KeptTake }) {
+/** A press of the page is spared by a replay where it is of the corner's own buttons. */
+type Spares = (event: Event) => boolean
+
+/** Play and Save again of a row: greyed, and pressed for nothing, while `held` says what holds the corner. */
+function Again({ take, held, spares }: { take: KeptTake; held: string | null; spares: Spares }) {
+  const again = (then: () => void) => (): void => {
+    if (held === null) void takeListed(take.take, then)
+  }
+  const play = again(() => playTake(spares))
+  // On another drawing the take is in the corner, whose Save says where it saves.
+  const save = again(() => {
+    if (takePlays()) openOnRecording()
+  })
+  return (
+    <>
+      <Tooltip content={held ?? undefined} side="bottom">
+        <Button size="sm" variant="ghost" aria-disabled={held !== null || undefined} onClick={play}>
+          {TAKE_LIST.play}
+        </Button>
+      </Tooltip>
+      <Tooltip content={held ?? undefined} side="bottom">
+        <Button size="sm" variant="ghost" aria-disabled={held !== null || undefined} onClick={save}>
+          {TAKE_LIST.saveAgain}
+        </Button>
+      </Tooltip>
+    </>
+  )
+}
+
+function Row({ take, held, spares }: { take: KeptTake; held: string | null; spares: Spares }) {
   const [asks, setAsks] = useState(false)
   const forget = useRef<HTMLButtonElement>(null)
   const keep = (): void => {
@@ -58,6 +92,7 @@ function Row({ take }: { take: KeptTake }) {
         <>
           {take.made !== null && <span className="take-list__fact">{new Date(take.made).toLocaleDateString()}</span>}
           <span className="take-list__fact">{timeSaid(take.ms)}</span>
+          <Again take={take} held={held} spares={spares} />
           <Button ref={forget} size="sm" variant="ghost" onClick={() => setAsks(true)}>
             {TAKE_LIST.forget}
           </Button>
@@ -67,8 +102,11 @@ function Row({ take }: { take: KeptTake }) {
   )
 }
 
-function Panel() {
+function Panel({ spares }: { spares: Spares }) {
   const listed = useTakesListed((s) => s.listed)
+  const reading = useTakesListed((s) => s.reading !== null)
+  const hand = useTake(heldBy)
+  const held = reading ? TAKE_LIST.held.reading : hand && TAKE_LIST.held[hand]
   const panel = useRef<HTMLDivElement>(null)
   // The keyboard comes to the list, and goes back to where it was when the list closes.
   useEffect(() => {
@@ -100,7 +138,7 @@ function Panel() {
       {takes.length > 0 && (
         <ul className="take-list__rows">
           {takes.map((take) => (
-            <Row key={take.take} take={take} />
+            <Row key={take.take} take={take} held={held} spares={spares} />
           ))}
         </ul>
       )}
@@ -110,7 +148,7 @@ function Panel() {
   )
 }
 
-/** The list while it is open. */
-export function TakeList() {
-  return useTakesListed((s) => s.open) ? <Panel /> : null
+/** The list while it is open. `spares` says of a press that it is of the corner's own buttons. */
+export function TakeList({ spares }: { spares: Spares }) {
+  return useTakesListed((s) => s.open) ? <Panel spares={spares} /> : null
 }

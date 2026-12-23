@@ -25,7 +25,7 @@ import { PLATE_OPACITY } from './NoteDocPicture'
 import { picturesLeftBare } from './picturesLeftBare'
 import { rowInPieces } from './noteDocPieces'
 import { PICTURES_ON_STAGE } from './notePictureShares'
-import { BLOCK_GAP, noteDocRows, PAGE_FLOOR, PICTURES_FLOOR } from './noteDocRows'
+import { BLOCK_GAP, CODE_SCALE, noteDocRows, PAGE_FLOOR, PICTURES_FLOOR } from './noteDocRows'
 
 /** How often the reader of marks was asked. */
 const reader = vi.hoisted(() => ({ asked: 0 }))
@@ -164,6 +164,26 @@ describe('a sticky note on the stage', () => {
     for (const one of drawn) expect(one).toMatchObject({ anchorX: 'left', anchorY: 'top', maxWidth: room.maxWidth })
     expect(drawn[0].x).toBeCloseTo(-room.maxWidth / 2)
     expect(drawn[0].z).toBeCloseTo(-room.maxHeight / 2)
+  })
+
+  it('draws a block of code as one text in the monospace font at the size of code, in the bold cut where the note is bold, and the rows about it as before', () => {
+    const ticks = '```'
+    const held = (count: number): string => String.fromCodePoint(0xa0).repeat(count)
+    const typed = `# Stock\n\n${ticks}\ncrates   12\n\tlids 3\n${ticks}\n\nCount them.`
+    const made = note('doc', typed, true)
+    const bold = note('bold', typed, true, { x: 400, z: -600 })
+    act(() => useDoc.getState().updateNode('bold', { style: { ...bold.style, bold: true } }))
+    mount(['doc', 'bold'])
+    const drawn = texts('doc')
+    const size = made.style.fontSize
+    const { italic } = made.style
+    expect(drawn.map((one) => one.text)).toEqual(['Stock', `crates${held(3)}12\n${held(4)}lids 3`, 'Count them.'])
+    expect(drawn.map((one) => one.fontSize)).toEqual([size * HEADING_SCALE, size * CODE_SCALE, size])
+    expect(drawn.map((one) => one.font)).toEqual([labelFont(true, italic), labelFont(made.style.bold, italic, 'mono'), labelFont(made.style.bold, italic)])
+    expect(labelFont(false, italic, 'mono')).not.toBe(labelFont(false, italic))
+    const room = faceLabelBox('note', made.size, size)
+    for (const one of drawn) expect(one).toMatchObject({ anchorX: 'left', anchorY: 'top', maxWidth: room.maxWidth })
+    expect(texts('bold').map((one) => one.font)).toEqual([labelFont(true, italic), labelFont(true, italic, 'mono'), labelFont(true, italic)])
   })
 
   it('draws a heading of two hashes smaller than one of one hash, one of three smaller still, and a deeper one as the third, each bold', () => {

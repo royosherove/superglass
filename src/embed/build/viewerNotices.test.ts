@@ -35,8 +35,8 @@ describe('the things of others in the repository', () => {
   const [AWS, FONT, LUCIDE, SCHEMAS, ...NAMED] = OF_OTHERS_IN_THE_REPOSITORY.map(({ what }) => what)
   const LOGOS = NAMED.at(-1)
 
-  it('are nine, each inside only where a file of its folders is', () => {
-    expect(OF_OTHERS_IN_THE_REPOSITORY).toHaveLength(9)
+  it('are ten, each inside only where a file of its folders is', () => {
+    expect(OF_OTHERS_IN_THE_REPOSITORY).toHaveLength(10)
     expect(whats(['src/openFactory/schema/spec-0.1/factory.schema.json'])).toEqual([SCHEMAS])
     expect(whats(['src/openFactory/keptPath.ts', 'src/openFactory/schema/spec-0.2/factory.schema.json', 'src/openFactory/schema/spec-0.1'])).toEqual([])
     expect(whats([])).toEqual([])
@@ -48,9 +48,9 @@ describe('the things of others in the repository', () => {
     expect(whats(['builtin/tiles/iconSet/a.json', 'src/assets/fonts/dejavu-sans-mono/a.ttf', 'src/art/official/aws/a.ts'])).toEqual([AWS, FONT, LUCIDE, LOGOS])
   })
 
-  it('hold five whose notice is their bullet of the page of notices, each inside only where a file of its pack is', () => {
+  it('hold six whose notice is their bullet of the page of notices, each inside only where a file of its folder is', () => {
     expect(OF_OTHERS_IN_THE_REPOSITORY.filter(({ texts }) => texts.some((from) => 'bullet' in from)).map(({ what }) => what)).toEqual(NAMED)
-    expect(['builtin/cloudflare/shapes/a.json', 'builtin/azure/shapes/a.json', 'builtin/gcp/shapes/a.json', 'builtin/data-platforms/shapes/a.json', 'builtin/tiles/iconSet/a.svg'].map((file) => whats([file]).filter((what) => what !== LUCIDE))).toEqual(NAMED.map((what) => [what]))
+    expect(['builtin/cloudflare/shapes/a.json', 'builtin/azure/shapes/a.json', 'builtin/gcp/shapes/a.json', 'builtin/data-platforms/shapes/a.json', 'src/samples/response/a.ts', 'builtin/tiles/iconSet/a.svg'].map((file) => whats([file]).filter((what) => what !== LUCIDE))).toEqual(NAMED.map((what) => [what]))
     expect(whats(['builtin/cloud/shapes/a.json', 'builtin/azure.json', 'builtin/gcp', 'builtin/tiles/a.svg'])).toEqual([])
   })
 
@@ -72,17 +72,17 @@ describe('the things of others in the repository', () => {
     const made = OF_OTHERS_IN_THE_REPOSITORY.map(bulletOfARow)
     const DRAWN = OF_OTHERS_IN_THE_REPOSITORY[2]
 
-    it('are nine on the page, each with one row whose places are the paths that it names, in its order, and each row with one bullet', () => {
+    it('are ten on the page, each with one row whose places are the paths that it names, in its order, and each row with one bullet', () => {
       const page = readFileSync(fromTheTop('THIRD-PARTY-NOTICES.md'), 'utf8')
-      expect(bulletsInTheRepository(page)).toHaveLength(9)
+      expect(bulletsInTheRepository(page)).toHaveLength(10)
       expect(untied(page)).toEqual({ bullets: [], rows: [] })
       expect(untied(pageOf(made))).toEqual({ bullets: [], rows: [] })
       expect(DRAWN.inside).toHaveLength(6)
     })
 
     it('are not held by a page with one bullet more, by one with one bullet less, or by one that names the places of a bullet in another order', () => {
-      const tenth = '- **A tenth thing.** It lies in `src/made/up/`.'
-      expect(untied(pageOf([...made, tenth]))).toEqual({ bullets: [tenth.slice(2)], rows: [] })
+      const eleventh = '- **An eleventh thing.** It lies in `src/made/up/`.'
+      expect(untied(pageOf([...made, eleventh]))).toEqual({ bullets: [eleventh.slice(2)], rows: [] })
       expect(untied(pageOf(made.filter((_, at) => at !== 4)))).toEqual({ bullets: [], rows: [OF_OTHERS_IN_THE_REPOSITORY[4].what] })
       const turned = bulletOfARow({ inside: [...DRAWN.inside].reverse() }, 2)
       expect(untied(pageOf(made.map((bullet, at) => (at === 2 ? turned : bullet))))).toEqual({ bullets: [turned.slice(2)], rows: [DRAWN.what] })

@@ -14,7 +14,7 @@ import { LabelText } from '../nodes/NodeLabel'
 import type { LaidOutText } from '../nodes/NodeLabel'
 import { fontVariant, lineHeightOf } from '../nodes/textFit'
 import { farOf } from './farOfReader'
-import { cutPage, pictureRoom } from './noteDocCut'
+import { cutPage, fontOf, pictureRoom } from './noteDocCut'
 import { NoteDocPicture } from './NoteDocPicture'
 import { inPieces, pieceShares, rowInPieces } from './noteDocPieces'
 import type { NotePiece } from './noteDocPieces'
@@ -66,8 +66,10 @@ interface NoteDocBlockProps {
 
 /** One block: one text through the label's own text, which paints what the label font lacks and never fetches a font. */
 const NoteDocBlock = memo(function NoteDocBlock({ row, whole, style, color, opacity, maxWidth, onHeight, onLaid, onGone }: NoteDocBlockProps) {
-  // The note's own cut is the ground of its document; a heading is bold on top of it.
-  const cut = useMemo(() => (row.bold && !style.bold ? { ...style, bold: true } : style), [row.bold, style])
+  // The note's own cut is the ground of its document; a heading is bold on top of it, and a block of code is in its own font.
+  const bold = row.bold || style.bold
+  const font = fontOf(row, style)
+  const cut = useMemo(() => (bold === style.bold && font === style.font ? style : { ...style, bold, font }), [bold, font, style])
   const here = useStillHere(onGone)
   const onSync = useCallback(
     (text: LaidOutText) => {

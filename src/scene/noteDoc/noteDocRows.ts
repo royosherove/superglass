@@ -33,6 +33,13 @@ export const PICTURES_FLOOR = PAGE_FLOOR * 0.75
 export const SIGHT_MARGIN = 1.5
 /** What stands before an item of a list that is not numbered. */
 const DOT = '•'
+/**
+ * How large code is set among words of the label font, in sizes of those words: the monospace font draws its
+ * letters larger than the label font.
+ */
+export const CODE_SCALE = 0.9
+/** A tab in a block of code goes to the next column that is a multiple of this, as the look of the editor sets it. */
+const TAB_STOP = 4
 
 /** A picture of a note as the stage may draw it. */
 export interface NotePicture {
@@ -54,6 +61,10 @@ export interface NoteDocRow {
   runs?: readonly ExplanationRun[]
   /** The row is this picture, drawn whole in a room of its own. */
   picture?: NotePicture
+  /** The row is set, laid and cut in the monospace font, whatever the font of the note: a block of code. */
+  mono?: true
+  /** What a tag says of the row where that is not its first line: the line in the font of the note. */
+  tagLine?: string
 }
 
 /** The words of a line by their runs. A link is never pressed on the stage: it is its words, and after them where it leads (`linkWords`). */
@@ -102,7 +113,7 @@ function pictureRow(block: Extract<ExplanationBlock, { block: 'picture' }>): Not
   return rowOfRuns(block.alt === '' ? [{ text: picture }] : [{ text: block.alt, strong: true }, { text: ` ${picture}` }], 1, false)
 }
 
-function rowOf(block: ExplanationBlock): NoteDocRow {
+function rowOf(block: Exclude<ExplanationBlock, { block: 'code' }>): NoteDocRow {
   switch (block.block) {
     case 'heading':
       return rowOfRuns(said(block.runs), headingScale(block.level), true)
@@ -112,26 +123,59 @@ function rowOf(block: ExplanationBlock): NoteDocRow {
       return pictureRow(block)
     case 'text':
       return rowOfRuns(said(block.runs), 1, false)
-    case 'code':
-      // Its lines as plain words of the note: one text with no runs, and a tab one blank.
-      return { text: block.text.replace(/\t/g, ' '), scale: 1, bold: false }
   }
 }
 
-/** The rows of a note's blocks, each as a label is drawn in `font` (`displayText`); a block with no words to draw has no row. */
+/** `row` as a label is drawn in `font` (`displayText`); no row where it has no words to draw. */
+function drawnRow(row: NoteDocRow, font?: ShapeFont): NoteDocRow[] {
+  const text = displayText(row.text, font)
+  if (text === '') return []
+  if (text === row.text) return [row]
+  // Words that are drawn otherwise than they were read no longer stand run by run: such a row is one text.
+  return [{ text, scale: row.scale, bold: row.bold, ...(row.picture && { picture: row.picture }) }]
+}
+
+/**
+ * The lines of a block of code with every tab as the blanks that reach its next stop, counted in letters from
+ * the start of its line: one to four blanks, so the lines are at the most four times as long as the block.
+ */
+function atTabStops(code: string): string {
+  let lines = ''
+  let column = 0
+  for (const letter of code) {
+    const blanks = letter === '\t' ? TAB_STOP - (column % TAB_STOP) : 0
+    lines += blanks > 0 ? ' '.repeat(blanks) : letter
+    column = letter === '\n' ? 0 : column + Math.max(blanks, 1)
+  }
+  return lines
+}
+
+const firstLine = (text: string): string => text.split('\n', 1)[0]
+
+/**
+ * The row of a block of code: one text with no runs, its lines as a label in the monospace font is drawn, so
+ * the blanks before a line and every run of blanks stand as columns. Among words of the label font it is set at
+ * the size of code inside a line; in a note of the monospace font at the size of the note. A tag says its first
+ * line in the font of the note, as it says every first line.
+ */
+function codeRow(code: string, font?: ShapeFont): NoteDocRow[] {
+  const lines = atTabStops(code)
+  const text = displayText(lines, 'mono')
+  if (text === '') return []
+  const row: NoteDocRow = { text, scale: font === 'mono' ? 1 : CODE_SCALE, bold: false, mono: true }
+  const tagLine = firstLine(displayText(lines, font))
+  return [tagLine === firstLine(text) ? row : { ...row, tagLine }]
+}
+
+/** The rows of a note's blocks, each as a label is drawn in `font`, a block of code in the monospace font; a block with no words to draw has no row. */
 export function noteDocRows(blocks: readonly ExplanationBlock[], font?: ShapeFont): NoteDocRow[] {
-  return blocks.map(rowOf).flatMap((row) => {
-    const text = displayText(row.text, font)
-    if (text === '') return []
-    if (text === row.text) return [row]
-    // Words that are drawn otherwise than they were read no longer stand run by run: such a row is one text.
-    return [{ text, scale: row.scale, bold: row.bold, ...(row.picture && { picture: row.picture }) }]
-  })
+  return blocks.flatMap((block) => (block.block === 'code' ? codeRow(block.text, font) : drawnRow(rowOf(block), font)))
 }
 
 /** What a tag carries of the document where names stand up: its first line of words, or what its first picture is where it has no words. */
 export function firstLineOf(rows: readonly NoteDocRow[]): string {
-  return (rows.find((row) => row.picture === undefined) ?? rows[0])?.text.split('\n')[0] ?? ''
+  const row = rows.find((one) => one.picture === undefined) ?? rows[0]
+  return row === undefined ? '' : (row.tagLine ?? firstLine(row.text))
 }
 
 /**

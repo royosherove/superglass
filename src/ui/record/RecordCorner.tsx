@@ -20,7 +20,8 @@ import './recordCorner.css'
  * and Discard beside it, and Close where the take is kept; while the take plays, Stop and the time again. Save…
  * opens the Export window on the take, where its film is chosen and made; while the film is made the corner
  * reads Cancel, and the window says how far the film is. Discard forgets the kept take too; Close lets the take
- * go and it stays kept. The list of the kept recordings hangs from the corner while it is open (./TakeList.tsx).
+ * go and it stays kept. The list of the kept recordings hangs from the corner while it is open (./TakeList.tsx);
+ * a take that came back from it has no Discard, since the list forgets it.
  * The corner is in the page for as long as the tab Record is on, and the take leaves the hand with it.
  */
 
@@ -61,6 +62,7 @@ function Corner() {
   const phase = useTake((s) => s.phase)
   const take = useTake((s) => s.take)
   const kept = useTake((s) => s.kept)
+  const listed = useTake((s) => s.listed)
   const onItsDrawing = useDoc((s) => s.doc.id) === take?.drawing.id
   const corner = useRef<HTMLDivElement>(null)
   const top = useColumnTop('record', corner)
@@ -88,7 +90,7 @@ function Corner() {
           </Button>
         </Tooltip>
       )}
-      {(phase === 'taken' || phase === 'playing') && (
+      {(phase === 'taken' || phase === 'playing') && !listed && (
         <Button size="sm" variant="ghost" onClick={discardTake}>
           {DISCARD}
         </Button>
@@ -98,7 +100,7 @@ function Corner() {
           {CLOSE}
         </Button>
       )}
-      <TakeList />
+      <TakeList spares={own} />
     </div>
   )
 }

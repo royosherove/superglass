@@ -1,0 +1,48 @@
+# A diagram live in a web page
+
+Use this when the person wants a diagram to show live in a web page of their own, such as a report or a page of
+documentation. A reader of that page can move the diagram, zoom, and switch between flat and 3D. They cannot
+change it. For a still picture, export one: `SKILL.md`, "Exports".
+
+What goes into the page is a block of two lines of HTML: the element that holds the diagram, then the script
+line that loads the viewer. Write the block into the page as it comes and change no letter of it. A page with
+several diagrams takes one element for each diagram and the script line once.
+
+## With the tools
+
+`embed_diagram {id, view?, height?}` answers with what to know of the block, then the block, then its facts as JSON.
+
+- `view` takes 2d or 3d: what the diagram shows first. `height` takes a whole number of pixels from 100 to 4000:
+  how tall the diagram stands in the page. Leave both out unless the person asks.
+- A block of more than 40,000 letters is not in the answer. It is written as a whole web page into the folder
+  `exports` of the workspace, and the answer says the path and the two lines of that file where the block
+  stands. Copy those two lines into the person's page.
+- A drawing that keeps the files of a factory folder gets no block from the tool. The person copies it in the
+  Export window of the app: Embed in HTML, Copy the block.
+- The chat inside the app does not have the tool.
+
+## With the command
+
+`superglass embed` needs a diagram and nothing else: a diagram file alone is enough.
+
+```
+superglass embed checkout >> report.html                 # the whole block, added to a page
+superglass embed --head >> report.html                   # two diagrams in one page: the script line once,
+superglass embed checkout --body >> report.html          # then the element of each
+superglass embed payments --body --view 3d --height 480 >> report.html
+superglass embed checkout -o look.html                   # one small page to look at
+superglass embed checkout --json                         # the block and its facts as data
+```
+
+`--view` and `--height` take what `view` and `height` of the tool take.
+
+## What to tell the person
+
+Say these before the page goes out, each in a sentence:
+
+- The block holds the whole diagram, also what the page does not show at first (hidden layers, notes,
+  decisions, kept runs): whoever can read the page can read all of it.
+- A page with the block needs the internet when it opens: it loads the viewer.
+- Pictures and 3D models whose bytes a workspace stores outside the diagram are not in the block.
+- A block holds 2.1 MB at the most. A heavier diagram is refused, and the refusal names a picture as the
+  lighter way.

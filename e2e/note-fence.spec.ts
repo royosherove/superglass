@@ -1,12 +1,16 @@
 import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { MONO_ADVANCE } from '../src/look/mono.ts'
 import { FIELD, HOLDS_CODE, LOOKS_FIELD } from '../src/ui/noteDoc/noteDocWords.ts'
+import { viewAtRest } from './helpers.ts'
 import { AS_IT_LOOKS, noteOpen, way } from './noteLooksKit.ts'
 
 /*
  * A BLOCK OF CODE IN A STICKY NOTE. The lines between two fences of a note's Markdown are a block of code: the
  * look beside the field shows them to the letter in the monospace font, their stars, dashes and hashes as the
  * signs they are. Such a note is typed as Markdown: under "As it looks" the look says so and is not typed
- * into. After Done the note on the canvas is a document. By real keys and a real pointer, at 1280 x 720.
+ * into. After Done the note on the canvas is a document, and the block stands on it in the monospace font with
+ * its columns, in the flat view and in 3D. By real keys and a real pointer, at 1280 x 720.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -60,6 +64,58 @@ test('a block of code typed into the field of a sticky note shows to the letter 
     return { label: note.label, labelAs: note.labelAs }
   })
   expect(kept).toEqual({ label: TYPED, labelAs: 'markdown' })
+  expect(asked).toEqual([])
+  expect(errors).toEqual([])
+})
+
+/** Three lines of the tally as the canvas keeps them: a blank that stands is a no-break space, and a tab reaches the fourth column. */
+const held = (count: number): string => String.fromCodePoint(0xa0).repeat(count)
+const SHORT = ['plums    4', '  figs  12', '\tlimes 7']
+const COLUMNS = [`plums${held(4)}4`, `${held(2)}figs${held(2)}12`, `${held(4)}limes 7`]
+const CLOSING = 'Counted at noon.'
+
+interface TextDrawn {
+  text: string
+  /** The font file that the text renderer drew it with, its size, and how wide it laid the words, in the units of the drawing. */
+  font: string
+  size: number
+  wide: number
+}
+
+/** The texts of the stage that hold `words`, as the text renderer drew them. */
+const drawnWith = (page: Page, words: string): Promise<TextDrawn[]> =>
+  page.evaluate((sought) => {
+    type Drawn = { text?: unknown; font?: string; fontSize?: number; textRenderInfo?: { blockBounds: number[] } | null; traverse(visit: (one: Drawn) => void): void }
+    const found: TextDrawn[] = []
+    ;(window.__app.bridge.root!.scene as unknown as Drawn).traverse((one) => {
+      if (typeof one.text !== 'string' || !one.text.includes(sought) || !one.textRenderInfo) return
+      const [left, , right] = one.textRenderInfo.blockBounds
+      found.push({ text: one.text, font: one.font ?? '', size: one.fontSize ?? 0, wide: right - left })
+    })
+    return found
+  }, words)
+
+test('after Done the block of code stands on the canvas in the monospace font with its columns, in the flat view and in 3D', async ({ page }) => {
+  const { dialog, errors, asked } = await noteOpen(page, 'sample=tiny&mode=2d')
+  await dialog.getByRole('textbox', { name: FIELD }).fill(`${FENCE}\n${SHORT.join('\n')}\n${FENCE}\n\n${CLOSING}`)
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await expect(dialog).toBeHidden()
+
+  for (const view of ['flat', '3D']) {
+    if (view === '3D') await page.evaluate(() => window.__app.runCommand('view.3d'))
+    await viewAtRest(page)
+    await expect.poll(async () => (await drawnWith(page, COLUMNS[0])).length, { message: `the block in the ${view} view` }).toBe(1)
+    const [block] = await drawnWith(page, COLUMNS[0])
+    const [words] = await drawnWith(page, CLOSING)
+    expect(block.text).toBe(COLUMNS.join('\n'))
+    expect(block.font).toMatch(/mono/i)
+    expect(words.font).not.toMatch(/mono/i)
+    // A little smaller than the words about it; the unit rows of the page hold the size itself.
+    expect(block.size).toBeLessThan(words.size)
+    expect(block.size).toBeGreaterThan(words.size * 0.8)
+    // Every letter and every blank is one advance wide: the block is as wide as the eleven columns of its longest line.
+    expect(block.wide).toBeCloseTo(Math.max(...COLUMNS.map((line) => line.length)) * block.size * MONO_ADVANCE, 0)
+  }
   expect(asked).toEqual([])
   expect(errors).toEqual([])
 })

@@ -1061,7 +1061,9 @@ from the settings or from what is kept.
 - A loop goes with its two shapes into a copy: `Fragment.homeLoops` (`src/model/copy.ts`) holds the loops whose
   home and end are both copied, `layCopies` lays each between the two copies under a new id by the rule of
   `src/model/homeLoopTravel.ts`, and the clipboard's text holds them as a file does, read back by the reader of
-  whole documents.
+  whole documents. A duplicated layer lays the loops between its shapes by the same rule: `duplicateLayer`
+  (`src/store/docStore.ts`) hands `loopsOfCopies` the shapes of the layer with the map from each to its copy,
+  and says once how many loops found no room.
 - `addImageFromFile(file, at?)` in `src/commands/images.ts` turns an image file into an image shape (downscaling
   big pictures). Pasting an image and `insert.image` use it, and so does a picture dropped on the stage where the
   page has no server.
