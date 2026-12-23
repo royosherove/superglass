@@ -4,13 +4,13 @@ import type { Run } from '../art/run'
 import { freehandSet } from '../freehand/on'
 import { createEdge } from '../model/defaults'
 import { FILL_DIRECTIONS, withFillRun } from '../model/fillRun'
-import type { ArchDocument, NodeItem, ShapeKind } from '../model/types'
+import type { ArchDocument, NodeItem, NodeStyle, ShapeKind } from '../model/types'
 import { buildFlatDiagram } from './flat/build'
-import { DASHES_ROLE, WALL_ROLE } from './flat/symbols'
 import { renderFlatSvg, renderSvg } from './svg'
 import { coldKiln, coloursBehind, DUSK, entryOfShape, fillsByShape, kiln, kilns, MARKED, ownPairs, runOfShape, SNOW, withEachFlatShape, withoutTheWords } from './testing/kilnsThatRun'
 import type { Kiln } from './testing/kilnsThatRun'
 import { drawingOfPictures, entriesOf, fillsNamed, idsOf, kite, lantern, ROSE_TO_NAVY, TEAL_TO_OCHRE } from './testing/lanterns'
+import { inTheColourBehind, namesAGradient, pathsOfShape, saying, yards } from './testing/yardsThatRun'
 
 /*
  * A saved SVG shows a fill that runs from one colour into another: the body of the shape names a gradient that
@@ -131,7 +131,7 @@ describe('a saved SVG of a drawing in which no fill runs', () => {
     asWithoutTheWords({}, (node) => ({ ...node, style: { ...node.style, fill: '#3c8d5a' } }))
   })
 
-  it.each(['cylinder', 'note', 'image', 'zone'] as const satisfies readonly ShapeKind[])('shows a shape of the kind "%s" that wears the words in its one colour', (kind) => {
+  it.each(['cylinder', 'note', 'image'] as const satisfies readonly ShapeKind[])('shows a shape of the kind "%s" that wears the words in its one colour', (kind) => {
     asWithoutTheWords({ kind })
   })
 
@@ -200,22 +200,92 @@ describe('a saved SVG of a shape that runs and is turned, faded or drawn by hand
   })
 })
 
-describe('a saved SVG of a zone', () => {
-  it('shows a zone that wears the words as the same zone without them', () => {
-    const doc = kilns([{ kind: 'zone' }])
-    expect(svgOf(doc)).toBe(svgOf(withoutTheWords(doc)))
+describe('a saved SVG of a zone whose fill runs', () => {
+  /** What the yard k1 of a drawing writes: its floor (the one path that names a gradient) and its other paths, beside those of the same yard in one colour. */
+  const written = (doc: ArchDocument): { svg: string; floor: string; others: string[]; coldFloor: string; coldOthers: string[] } => {
+    const svg = svgOf(doc)
+    const paths = pathsOfShape(svg, 'k1')
+    const cold = pathsOfShape(svgOf(withoutTheWords(doc)), 'k1')
+    const at = paths.findIndex(namesAGradient)
+    const but = (list: string[]): string[] => list.filter((_, place) => place !== at)
+    return { svg, floor: paths[at], others: but(paths), coldFloor: cold[at], coldOthers: but(cold) }
+  }
+
+  it('holds one gradient in its head, in the units of the zone, under a marked id, and its floor names it with the one colour behind it', () => {
+    const doc = yards([{ width: 480, depth: 260, direction: 'right' }])
+    const { svg, floor } = written(doc)
+    const [entry, ...more] = entriesOf(svg)
+    expect(more).toEqual([])
+    expect(entry.id).toMatch(MARKED)
+    expect(entry.text).toBe(entryOfShape(doc.nodes.k1, entry.id))
+    expect(entry.text).toContain(' gradientUnits="userSpaceOnUse" x1="-240" y1="0" x2="240" y2="0"')
+    expect(fillsNamed(svg)).toEqual([entry.id])
+    expect(floor).toContain(` fill="url(#${entry.id}) ${doc.nodes.k1.style.fill}"`)
   })
 
-  it('keeps a zone whose floor bears a run in its one colour and names no gradient: the stage alone draws the gradient of a zone', () => {
-    const doc = kilns([{ kind: 'zone' }], coldKiln)
-    const flat = buildFlatDiagram(doc)
-    const run = runOfShape(kilns([{}]).nodes.k1)!
-    const floor = (role: string | undefined): boolean => role !== WALL_ROLE && role !== DASHES_ROLE
-    const worn = withEachFlatShape(flat, (shape) => ({ ...shape, fillOpacity: 0.16, parts: shape.parts.map((part) => (part.fill && floor(part.role) ? { ...part, run } : part)) }))
-    const cold = renderFlatSvg(withEachFlatShape(flat, (shape) => ({ ...shape, fillOpacity: 0.16 }))).svg
-    const svg = renderFlatSvg(worn).svg
+  it.each([
+    [0.16, '0.5'],
+    [0.5, '0.5'],
+    [0.8, '0.8'],
+  ])('writes the floor of a zone that says %s at %s, and its wall and its line as the same zone in one colour writes them, letter for letter', (opacity, strength) => {
+    const { floor, others, coldFloor, coldOthers } = written(saying(yards([{}]), { opacity }))
+    expect(floor).toContain(` fill-opacity="${strength}"`)
+    expect(inTheColourBehind(floor).replace(` fill-opacity="${strength}"`, ` fill-opacity="${opacity}"`)).toBe(coldFloor)
+    expect(coldFloor).toContain(' stroke=')
+    expect(others).toHaveLength(1)
+    expect(others).toEqual(coldOthers)
+  })
+
+  it('runs the floor of a zone that says a dash, and leaves its dashes their paint and their strength', () => {
+    const { floor, others, coldOthers } = written(saying(yards([{}]), { dash: 'dashed' }))
+    expect(floor).toContain(' fill-opacity="0.5"')
+    expect(others).toEqual(coldOthers)
+    expect(others.filter((path) => path.includes(' fill="none"') && path.includes(' stroke-opacity=') && path.includes(' stroke-dasharray='))).toHaveLength(1)
+  })
+
+  it('runs the floor of a zone under a set that draws lines by hand, and leaves the line of the pen its one colour', () => {
+    const doc = yards([{}])
+    doc.settings.shapeTheme = freehandSet()!
+    const { svg, floor, others, coldOthers } = written(doc)
+    expect(floor).toContain(' fill-opacity="0.5"')
+    expect(floor).not.toContain(' stroke=')
+    expect(others).toEqual(coldOthers)
+    expect(others.filter((path) => path.includes(' stroke-linecap="round"'))).toHaveLength(1)
+    expect(svg).not.toMatch(/stroke="url\(/)
+  })
+
+  it('names with a turned zone the gradient of the same zone unturned, on a path inside the group that turns', () => {
+    const svg = svgOf(yards([{ more: { rotation: 40 } }]))
+    expect(entriesOf(svg)).toEqual(entriesOf(svgOf(yards([{}]))))
+    expect(svg).not.toContain('gradientTransform')
+    expect(svg).toMatch(new RegExp(`<g transform="rotate\\(40\\)">\\n(?: *<path [^\\n]*\\n)*? *<path [^>]*fill="url\\(#${entriesOf(svg)[0].id}\\) #[0-9a-f]{6}"`))
+  })
+
+  it('holds one gradient for two zones of one run and one size, and both floors name it', () => {
+    const svg = svgOf(yards([{}, {}]))
+    const [entry, ...more] = entriesOf(svg)
+    expect(more).toEqual([])
+    expect(fillsNamed(svg)).toEqual([entry.id, entry.id])
+    for (const id of ['k1', 'k2']) expect(pathsOfShape(svg, id).filter(namesAGradient)).toHaveLength(1)
+  })
+
+  it.each<[string, Partial<NodeStyle>]>([
+    ['whose fill was chosen after the run', { fill: '#3c8d5a' }],
+    ['with an end that is no colour', { fillTo: 'deep blue' }],
+  ])('writes a zone %s as the file of the same zone in one colour, to the byte', (_which, style) => {
+    const doc = saying(yards([{}]), style)
+    const svg = svgOf(doc)
     expect(entriesOf(svg)).toEqual([])
-    expect(svg).toBe(cold)
+    expect(svg).toContain(' fill-opacity="0.16"')
+    expect(svg).toBe(svgOf(withoutTheWords(doc)))
+  })
+
+  it('writes a zone whose two ends are one colour at the strength of the zone, as the same zone in one colour, to the byte', () => {
+    const doc = yards([{ from: '#4a5f82', to: '#4a5f82' }])
+    expect(runOfShape(doc.nodes.k1)).not.toBeNull()
+    const svg = svgOf(doc)
+    expect(svg).toContain(' fill-opacity="0.16"')
+    expect(svg).toBe(svgOf(withoutTheWords(doc)))
   })
 })
 

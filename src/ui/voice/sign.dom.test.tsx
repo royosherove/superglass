@@ -548,6 +548,20 @@ describe('an answer read aloud', () => {
     expect(sign()?.querySelector('.voice-sign__hint')?.textContent).toBe('or say “stop listening”')
   })
 
+  it('keeps the microphone’s dot still while the head says “Reading aloud”: no mark of speaking, no level, no seconds; all three are back when the line has ended', () => {
+    const dots = (): HTMLElement[] => [...sign()!.querySelectorAll<HTMLElement>('.voice-sign__dot')]
+    const drawn = (): unknown[] => [dots().map((dot) => 'voiceSpeaking' in dot.dataset), sign()!.style.getPropertyValue('--voice-level'), sign()!.querySelector('.voice-sign__seconds') !== null]
+    draw(<VoiceOnStage />)
+    set({ mic: 'on', reading: 'aloud', stretch: 'speaking', speakingSince: 0, level: 0.2 })
+    expect(head()).toBe('Reading aloud')
+    expect(drawn()).toEqual([[false], '0', false])
+    set({ reading: null })
+    expect(drawn()).toEqual([[true], '0.8', true])
+    set({ mic: 'off', reading: 'aloud' })
+    expect(head()).toBe('Reading aloud')
+    expect(dots()).toEqual([])
+  })
+
   it('reads the answer of a turn that ends in the chat, with the row on and the microphone off: the sign comes with the line and says “Reading aloud”; “Quiet” silences it and the sign leaves', () => {
     const { page, voice: aloud } = standInVoice()
     Object.assign(globalThis, page)

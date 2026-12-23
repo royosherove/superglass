@@ -4,6 +4,7 @@ import { resetApp } from '../commands/defs/testkit'
 import { takeRunOff, useRun } from '../factory/runStore'
 import { factoryDoc } from '../factory/engine/testkit'
 import type { ArchDocument } from '../model/types'
+import { ARRIVE_MS, edgeArrival, noteDocumentChange, resetLiveChanges } from '../scene/liveChanges'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { useLoopsAlone } from './loopsPlay'
@@ -92,6 +93,47 @@ describe('whether Play would play alone, with no run made', () => {
     expect(wouldPlayAlone()).toBe(false)
     takeRunOff()
     expect(wouldPlayAlone()).toBe(true)
+  })
+})
+
+describe('what is asked while a connector still draws itself in', () => {
+  /** The moment the connector comes, in the clock of the stage. */
+  const CAME = 90_000
+  const MOMENTS = [CAME, CAME + ARRIVE_MS / 2, CAME + ARRIVE_MS + 1]
+
+  afterEach(() => {
+    resetLiveChanges()
+    vi.restoreAllMocks()
+  })
+
+  /**
+   * A kiln and a shelf that stay out of a run, and a connector that comes between them by a change that is no
+   * drag, noted as the app notes it. What the two questions answer at the moment it comes, in the middle of its
+   * arrival and after it, with how far the connector has drawn itself at each.
+   */
+  function askedWhileItComes(flow: 'data flows' | 'data flow off', stage: () => void = () => {}): { drawn: boolean[]; flows: boolean[]; alone: boolean[] } {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(CAME)
+    onStage(docOf([{ id: 'kiln', concept: 'threat-process' }, { id: 'shelf', x: 240, concept: 'threat-data-store' }]))
+    stage()
+    const before = useDoc.getState().doc
+    const fires = useDoc.getState().addEdge({ source: 'kiln', target: 'shelf', ...(flow === 'data flow off' ? { flow: { enabled: false } } : {}) })!
+    noteDocumentChange(before, useDoc.getState().doc, { now: CAME, animate: true })
+    const asked = MOMENTS.map((moment) => {
+      now.mockReturnValue(moment)
+      return [edgeArrival(fires) >= 1, flowsWouldPlay(), wouldPlayAlone()]
+    })
+    return { drawn: asked.map((at) => at[0]), flows: asked.map((at) => at[1]), alone: asked.map((at) => at[2]) }
+  }
+
+  it('the flows would play, and Play would play alone, from the moment the connector comes: the answer is the one that holds once it stands', () => {
+    expect(askedWhileItComes('data flows')).toEqual({ drawn: [false, false, true], flows: [true, true, true], alone: [true, true, true] })
+  })
+
+  it('a connector that comes on a hidden layer, with its data flow off, or with the shape at one end not among those shown plays nothing, at no moment of its arrival', () => {
+    const NO = { drawn: [false, false, true], flows: [false, false, false], alone: [false, false, false] }
+    expect(askedWhileItComes('data flows', () => useDoc.getState().updateLayer(useDoc.getState().doc.layers[0].id, { visible: false })), 'a hidden layer').toEqual(NO)
+    expect(askedWhileItComes('data flow off'), 'its data flow off').toEqual(NO)
+    expect(askedWhileItComes('data flows', () => useUI.setState({ shownNodeIds: ['kiln'] })), 'one end not shown').toEqual(NO)
   })
 })
 

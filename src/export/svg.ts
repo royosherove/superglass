@@ -502,9 +502,7 @@ function shapeSvg(shape: FlatShape, ctx: Context): string[] {
   // deck do: the card shows through the picture. Faded together in a group, the picture would hide the card.
   const apart = shape.image && shape.opacity < 1 ? shape.opacity : 1
   const body: string[] = []
-  // A zone keeps its one colour in a saved file: the gradient of its floor is drawn on the stage alone.
-  const named = shape.kind === 'zone' ? undefined : ctx.fillRun
-  for (const part of shape.parts) body.push(partSvg(part, part.fillOpacity ?? shape.fillOpacity, apart, named))
+  for (const part of shape.parts) body.push(partSvg(part, part.fillOpacity ?? shape.fillOpacity, apart, ctx.fillRun))
   if (shape.image) {
     const { x, y, width, height } = shape.image
     const href = shownPicture(shape.image.href, ctx.artPictures)

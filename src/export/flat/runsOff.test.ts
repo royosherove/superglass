@@ -5,8 +5,9 @@ import { runInBox } from '../../art/run'
 import { freehandSet } from '../../freehand/on'
 import { inMode } from '../../look/iconMode'
 import { FILL_RUN_WORDS, shapeFillRun } from '../../model/fillRun'
+import { floorOpacity } from '../../model/floorOpacity'
 import type { NodeItem, NodeStyle } from '../../model/types'
-import { PLUM, runs, SAND, vat, vats } from '../testing/boxesThatRun'
+import { PLUM, runs, SAND, vat, vats, withEach } from '../testing/boxesThatRun'
 import { buildFlatDiagram } from './build'
 import { drawingOfPicture, MIDDLE, tileThatRuns } from './runByHand.testkit'
 import { fillRunForAFile, pictureInOneColour, picturesInOneColour } from './runsOff'
@@ -158,6 +159,21 @@ describe('the flat drawing of a box whose fill runs', () => {
     const asked = shapeFillRun(doc.nodes.v1)
     if (!asked) throw new Error('The zone draws no run.')
     expect(v1.filter((part) => part.run !== undefined).map((part) => [part.role, part.run])).toEqual([['body', runInBox(asked, { x: -width / 2, y: -depth / 2, width, height: depth })]])
+  })
+
+  it('says with the run on the floor of a zone how strong the stage draws that floor, and no strength with the run on a box', () => {
+    const doc = vats(1, runs, 'zone')
+    const floor = partsOf(buildFlatDiagram(doc)).v1.find((part) => part.run !== undefined)
+    expect(floor?.fillOpacity).toBe(floorOpacity(doc.nodes.v1, true))
+    expect(floor?.fillOpacity).toBeGreaterThan(doc.nodes.v1.style.opacity)
+    expect(partsOf(buildFlatDiagram(vats(1, runs))).v1.map((part) => part.fillOpacity)).toEqual([undefined])
+  })
+
+  it('hands a writer that draws no gradient the floor of a zone without its run and without that strength: the drawing of the zone in one colour', () => {
+    const { tell, told } = hearer()
+    const inOneColour = vats(2, undefined, 'zone')
+    expect(picturesInOneColour(buildFlatDiagram(withEach(inOneColour, runs)), tell)).toEqual(buildFlatDiagram(inOneColour))
+    expect(told).toHaveLength(2)
   })
 
   it.each(['cylinder', 'note', 'image'] as const)('lays no run on a part of a shape of the kind "%s" that wears the words', (kind) => {

@@ -74,7 +74,7 @@ const escape = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'E
 
 beforeEach(() => {
   store().setDocument(drawing())
-  useUI.setState({ activeLayerId: 'ground', viewMode: '3d', gesture: null, toasts: [] })
+  useUI.setState({ activeLayerId: 'ground', viewMode: '3d', gesture: null, toasts: [], selection: { nodeIds: [], edgeIds: [] }, pickedHomeLoopId: null })
   useHandleState.setState({ ...IDLE })
   stage.lost = false
 })
@@ -140,6 +140,37 @@ describe('a drag of a side of the sheet of the layer in hand', () => {
     letGo()
     expect(store().doc).toBe(before)
     expect(store().past.length).toBe(steps)
+  })
+
+  it('let go where it was pressed is a click on empty space: what was selected is selected no more, and nothing is written', () => {
+    const before = store().doc
+    const steps = store().past.length
+    useUI.getState().select({ nodeIds: ['a'] })
+    press('minZ')
+    letGo()
+    expect(useUI.getState().selection.nodeIds).toEqual([])
+    expect(store().doc).toBe(before)
+    expect(store().past.length).toBe(steps)
+  })
+
+  it('let go where it was pressed lets a picked loop go', () => {
+    useUI.getState().pickHomeLoop('h1')
+    press('minZ')
+    letGo()
+    expect(useUI.getState().pickedHomeLoopId).toBeNull()
+  })
+
+  it('that travels keeps what is selected and the loop that is picked', () => {
+    useUI.getState().select({ nodeIds: ['a'] })
+    press('maxX')
+    dragBy(64, 0)
+    letGo()
+    expect(useUI.getState().selection.nodeIds).toEqual(['a'])
+    useUI.getState().pickHomeLoop('h1')
+    press('maxX')
+    dragBy(64, 0)
+    letGo()
+    expect(useUI.getState().pickedHomeLoopId).toBe('h1')
   })
 
   it('sizes the sheet of a layer with no shape down to its least size', () => {

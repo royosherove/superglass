@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { takeRunOff, useRun } from '../../factory/runStore'
+import { advancePlayback } from '../../factory/stage'
 import type { ArchDocument } from '../../model/types'
 import { loadSample } from '../../samples'
+import { ARRIVE_MS, noteDocumentChange, resetLiveChanges } from '../../scene/liveChanges'
 import { useLoopsAlone } from '../../sim/loopsPlay'
 import { flowIsAnimating, somethingPlays } from '../../sim/pulse'
 import { flowStandsDown } from '../../sim/runtime'
@@ -162,6 +164,30 @@ describe('the key Space in AI factory where no piece of work would take a step a
     expect([somethingPlays(), lit(), flowIsAnimating()]).toEqual([true, true, true])
     expect([run().run, run().playing, toasts()]).toEqual([null, false, []])
     expect(useDoc.getState().past).toHaveLength(steps)
+  })
+
+  it('pressed while the connector between two shapes that stay out of a run still draws itself in, makes a run with no step and sends no dot, with nothing said: Play is lit until the next frame of the stage; the next Space, once the connector stands, sends the dots', () => {
+    const CAME = 80_000
+    const now = vi.spyOn(performance, 'now').mockReturnValue(CAME)
+    onTestFinished(() => {
+      now.mockRestore()
+      resetLiveChanges()
+    })
+    resetApp(docOf([{ id: 'kiln', concept: 'threat-process' }, { id: 'shelf', x: 240, concept: 'threat-data-store' }]))
+    onStage('factory')
+    const before = useDoc.getState().doc
+    useDoc.getState().addEdge({ source: 'kiln', target: 'shelf' })
+    noteDocumentChange(before, useDoc.getState().doc, { now: CAME, animate: true })
+    now.mockReturnValue(CAME + ARRIVE_MS / 2)
+    press('Space')
+    expect([run().run?.items.length, run().playing, lit()]).toEqual([0, true, true])
+    advancePlayback(FRAME, true)
+    frames(ON_ITS_WAY)
+    expect([run().playing, dots(), lit(), toasts()]).toEqual([false, 0, false, []])
+    now.mockReturnValue(CAME + ARRIVE_MS + 1)
+    press('Space')
+    frames(ON_ITS_WAY)
+    expect([dots() > 0, lit(), run().playing, toasts()]).toEqual([true, true, false, []])
   })
 
   it('takes the dots away at the next Space, and plays them from the start at the one after', () => {

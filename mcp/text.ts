@@ -12,6 +12,8 @@ import { idToCopy, show, showId } from '../src/api/fields'
 import { packForTools, setForTools } from '../src/api/packPage'
 import { drawnAs, idInOverview, ZONE_MARK_MEANS } from '../src/api/zoneConcepts'
 import { BY_HAND_IN_A_LIST, drawsByHand } from '../src/freehand/words'
+import type { Part, Pattern } from '../src/patterns/types'
+import { patternLines } from '../src/patterns/words'
 
 /**
  * What the tools answer, as text for a language model: short, exact, and with the ids it will need next.
@@ -216,4 +218,9 @@ export function colourText(catalogue: Catalogue): string {
     `- lines, outlines and text: ${names(catalogue.lineColors)}, auto`,
     `- backgrounds: ${names(catalogue.backgrounds)}`,
   ].join('\n')
+}
+
+/** The patterns as a list: each as the command line prints it, with its questions and its parts, then the line that says how one is made. */
+export function patternsText(patterns: readonly Pattern[], partsOf: (pattern: Pattern) => readonly Part[], closing: string): string {
+  return [...patterns.flatMap((pattern) => patternLines(pattern, partsOf(pattern))), '', closing].join('\n')
 }

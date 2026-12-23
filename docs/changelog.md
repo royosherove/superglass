@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+- Your own agent can start a drawing from a pattern. Ask it to "list the patterns", or to "make a
+  factory from the pattern ticket-to-production with 60 tickets a day". It reads the questions of
+  the pattern, answers the ones you name and leaves the usual answer for the rest. Then it tells
+  you what it made, the answers it used, whether the factory keeps up with its work, and the
+  figures behind that. Until now only File, Browse examples (the tab "Patterns") and
+  `superglass pattern make` made a drawing from a pattern. The agent uses the MCP tools
+  `get_catalogue` and `create_diagram`.
+- A zone with a gradient shows it in the files saved of its drawing. In a saved SVG file, in the
+  pictures of the design document and in the small picture of a diagram inside a shape, the floor
+  of the zone runs from its first colour into its second, at half opacity at the least, as on the
+  drawing. The wall and the outline of the zone stay as faint as the zone. A PDF, slides and a 3D
+  model file still show the zone in one colour and say so.
+- Answers read aloud: when you ask the agent by voice for a new diagram, the answer is now read
+  to its end on the new diagram. "e.g." and "i.e." no longer end a sentence, so a short answer
+  with one in it is read whole. While an answer is read with the microphone on, the red dot of
+  the microphone stands still and counts no seconds.
+- While you hold a bar of a Sankey over a place where it cannot stay, the other bars, their bands
+  and their names stay where they are. The bands of the bar you hold end where it stood, which
+  is where it goes back when you let go.
+- On the command line a connector can say who trusts whom: `superglass connect <diagram> <from>
+  <to> --means trusts` draws a double line that says `<from>` trusts `<to>`, and `superglass
+  update-connector --means trusts` lays the same word on a connector that is already there.
+  `--means none` on `update-connector` takes it off.
+- In the simple interface, Play no longer stays grey after an agent, a paste or Undo connects
+  two shapes. Press it and the drawing plays.
+- In the 3D view, clicking the line of a loop picks the loop, and clicking a band of a Sankey
+  selects it, even where they cross a side of the sheet of the layer in hand. Clicking a side of
+  that sheet, without dragging, clears the selection like a click on empty space. Since 0.8.0 a
+  click there did nothing. Dragging a side still sizes the sheet.
 - In the simple interface, the list of layers says which layers share a floor: under the name of
   a layer that stands beside another it reads "on the same floor as" and the name of that layer.
 - File, Browse examples has a drawing on the tab "Security" that shows a threat model and

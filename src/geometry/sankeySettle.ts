@@ -1,6 +1,6 @@
 import { isSankey, readSankeys, sankeyHandOf, withSankey, withoutSankeys } from '../model/sankey'
 import type { ArchDocument, DiagramContent, DocSettings, EdgeItem, ID, NodeItem, Sankey, SankeyHand, Vec2 } from '../model/types'
-import { hundredth, sameSankeyTables, sankeyLaid, sankeysForgotten, sankeysLaid, settledOf, type BandSettled, type BarSettled, type SankeyLaid } from './sankeyLaid'
+import { hundredth, sameSankeyTables, sankeyLaid, sankeyLaidAs, sankeysForgotten, sankeysLaid, settledOf, type BandSettled, type BarSettled, type SankeyLaid } from './sankeyLaid'
 
 /**
  * Keeps the Sankeys of a drawing true after an edit. Nobody sets the size of a bar or the slot of a band: an
@@ -12,6 +12,8 @@ import { hundredth, sameSankeyTables, sankeyLaid, sankeysForgotten, sankeysLaid,
  * stands, and how tall. Every other edit that moves a
  * bar leaves the record as it is, and the bar is laid again. Whether the place of an entry is followed is the
  * laying's to say: this step writes it beside the place, in the few Sankeys that are read by it (`withFollowed`).
+ * While a hand holds bars where they cannot stay, their Sankey lies as it lay when the hand took hold: the
+ * release puts the bars back, and until then no other bar and no band is laid elsewhere (`liesAsAtStart`).
  *
  * It costs nothing where it has nothing to do. A diagram without Sankeys is not read, and neither is one whose
  * shapes, connectors and Sankeys are the very tables that stood before the edit. Only what differs is written:
@@ -276,6 +278,21 @@ interface Left extends LeftByHand {
   stands: Sankey
 }
 
+/**
+ * Whether the drawing under the hand differs from the start in nothing of a Sankey in hand but the bars that the
+ * hand set anew: the very connectors, every other bar the very shape, and a record that says the same of
+ * everything that no hand writes. The Sankey then lies as at the start but for those bars.
+ */
+function liesAsAtStart(start: Diagram, held: Diagram, { laid, stands, bars }: Left): boolean {
+  if (held.edges !== start.edges) return false
+  const { at: _corner, hand: _said, ...stood } = laid.sankey
+  const { at: _at, hand: _hand, ...says } = stands
+  const words = Object.keys(stood) as (keyof typeof stood)[]
+  if (words.length !== Object.keys(says).length || words.some((word) => stood[word] !== says[word])) return false
+  const inHand = new Set(bars)
+  return laid.bars.every(({ id }) => inHand.has(id) || held.nodes[id] === start.nodes[id])
+}
+
 /** Whether the layout follows every place by hand of the bars that were moved, and every one that it followed at the start. */
 function followedAsSet(start: SankeyLaid, now: SankeyLaid | undefined, moved: readonly ID[]): boolean {
   if (!now) return false
@@ -294,7 +311,11 @@ function followedAsSet(start: SankeyLaid, now: SankeyLaid | undefined, moved: re
  *
  * Where a bar cannot be kept where it was put (a place past the bound, one that the layout does not follow,
  * one that ends the place by hand of another bar), the record says what it said at the start, and with
- * `release` the bars that the hand moved stand where they stood. `held` itself where nothing differs.
+ * `release` the bars that the hand moved stand where they stood. Without it they stay under the hand, and
+ * whoever asks the layout for the drawing that comes back is answered with the Sankey as it lay at the start,
+ * which is at hand: every other bar where it stands, every band where it hung, those of the bars in hand
+ * too. Not where something else of the Sankey changed since the start (`liesAsAtStart`): that drawing is laid
+ * as it stands. `held` itself where nothing differs.
  * `byHand` names the shapes that the hand moved, where other steps moved shapes between `start` and `held` too;
  * without it every shape that stands elsewhere was moved by the hand.
  */
@@ -345,7 +366,9 @@ function withLeftByHand<T extends Diagram>(start: Diagram, held: T, reach: Reach
       if (stood && stood !== stands && !sameByHand(stands, stood)) made = withSankey(made, withByHandOf(stands, stood))
     }
   }
-  return nodes ? { ...made, nodes } : made
+  if (release) return nodes ? { ...made, nodes } : made
+  for (const left of back) if (liesAsAtStart(start, held, left)) sankeyLaidAs(made, left.laid)
+  return made
 }
 
 /**
@@ -407,6 +430,8 @@ const sameOpen = (prev: ArchDocument | undefined, next: ArchDocument): prev is A
  * Sankey says of them once the hand lets go (`leftByHand`), so that the bands and the words of a bar, which ask
  * the layout, go with it at every step. `start` is the drawing as it stood when the hand took hold. Nothing
  * else is written: the places and the sizes follow once, at release (`withSankeysSettled` with `byHand`).
+ * Where the bars cannot stay, the record says what it said at the start and the layout answers for the
+ * drawing as the Sankey lay then, until the hand lets go.
  * `moved` names the shapes that the hand moved, where steps that are no hand's moved shapes since `start` too.
  * `held` itself where nothing differs.
  */

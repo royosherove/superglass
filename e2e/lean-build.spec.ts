@@ -1058,6 +1058,45 @@ test('“Play” is live where the one piece of work would start at a shape that
   expect(errors).toEqual([])
 })
 
+test('“Play” is live once a connector that one change of the drawing brought, with no drag, has drawn itself in between two shapes that stay out of a run: a press sends a dot along it and says nothing; the connector deleted and brought back by Undo, “Play” is live again', async ({ page }) => {
+  const errors = await opened(page, `shell=lean&${FACTORY}`)
+  await emptied(page)
+  const play = page.locator(PLAY_BUTTON)
+  // A kiln and a shelf, laid by calls of the store: two shapes of the threats pack, and a run goes through neither.
+  const [kiln, shelf] = await page.evaluate(() => {
+    const store = window.__app.useDoc.getState()
+    const layerId = store.doc.layers[0].id as string
+    return [store.addNode({ layerId, x: 0, z: 0, label: 'Kiln', concept: 'threat-process' }), store.addNode({ layerId, x: 240, z: 0, label: 'Shelf', concept: 'threat-data-store' })] as string[]
+  })
+  await expect.poll(() => playIsGrey(page), { message: 'two shapes that nothing connects: “Play” is grey' }).toBe(true)
+  /** How far the connector has drawn itself in, by the stage's own account of what arrives: 1 once it stands. */
+  const arrival = (id: string): Promise<number> => page.evaluate(async (edge) => (await import('/src/scene/liveChanges.ts' as string)).edgeArrival(edge) as number, id)
+  const drawnIn = (id: string) => expect.poll(() => arrival(id), { message: 'the connector has drawn itself in' }).toBeGreaterThanOrEqual(1)
+  const dots = (): Promise<number> => page.evaluate(() => window.__app.sim.flowEngine.packets.length)
+  const messages = (): Promise<Array<{ id: number; message: string }>> => page.evaluate(() => window.__app.useUI.getState().toasts.map(({ id, message }: { id: number; message: string }) => ({ id, message })))
+
+  // The connector comes by ONE call of the store, as an agent, a paste or an Undo brings one: it draws itself in.
+  const fires = await page.evaluate(([source, target]) => window.__app.useDoc.getState().addEdge({ source, target }) as string, [kiln, shelf])
+  await drawnIn(fires)
+  expect(await playIsGrey(page), 'the connector has drawn itself in and nothing else was touched: “Play” is live').toBe(false)
+  // What the press says is what was not on the page before it: the message of the new drawing may still stand there.
+  const stood = (await messages()).map((one) => one.id)
+  await press(page, play)
+  await expect.poll(dots, { message: 'a press sends a dot along the connector' }).toBeGreaterThan(0)
+  const said = (await messages()).filter((one) => !stood.includes(one.id)).map((one) => one.message)
+  expect([await runNow(page), said], 'no run was made and the press said nothing').toEqual([[false, false], []])
+  await press(page, play)
+  await expect.poll(dots, { message: 'a second press ends them' }).toBe(0)
+
+  await page.evaluate((id) => window.__app.useDoc.getState().removeEdges([id]), fires)
+  await expect.poll(() => playIsGrey(page), { message: 'the connector is deleted: “Play” is grey' }).toBe(true)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => edgeCount(page), { message: 'Undo brings the connector back' }).toBe(1)
+  await drawnIn(fires)
+  expect(await playIsGrey(page), 'the connector that Undo brought back has drawn itself in: “Play” is live').toBe(false)
+  expect(errors).toEqual([])
+})
+
 test('no run bar lies on Build’s drawing before the first Play, on the example, flat and in 3D; where Build has its classic bars the run bar stands at rest, and is gone again with them; a press on “Play” plays: the button is lit under the same word and the run bar comes; a second press pauses, and the button stands, live; the key Space does the same; “Play” is whole on the line at 150 per cent in a window 1,024 px wide', async ({ page }) => {
   const errors = await opened(page, LEAN.replace('mode=2d', 'mode=3d'))
   const atRest = async (where: string) => expect([await page.locator(RUN_BAR).count(), await runNow(page), await playIsGrey(page)], `${where}: no run bar, no run, and “Play” is live`).toEqual([0, [false, false], false])

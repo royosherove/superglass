@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getRoutes } from '../geometry/routing'
 import { budget, withSankeyOf } from '../model/testing/sankeys'
 import type { ArchDocument } from '../model/types'
+import { ARRIVE_MS, noteDocumentChange, resetLiveChanges } from '../scene/liveChanges'
 import { useDoc } from '../store/docStore'
 import { isEdgeShown } from '../store/selectors'
 import { useUI } from '../store/uiStore'
@@ -82,6 +83,23 @@ describe(`whether the flows would play, on ${SHAPES} shapes with ${CONNECTORS} c
   })
 })
 
+describe('whether the flows would play, asked through the arrival of one connector', () => {
+  it('puts the flow graph together once: at the moment the connector comes, and at no later moment of its arrival or after it', () => {
+    const CAME = 30_000
+    const now = vi.spyOn(performance, 'now').mockReturnValue(CAME)
+    useUI.setState({ appMode: 'factory', shownNodeIds: null })
+    useDoc.getState().setDocument(docOf([{ id: 'press', label: 'Press', sim: { rate: 4 } }, { id: 'crate', x: 240, label: 'Crate' }]))
+    const before = useDoc.getState().doc
+    useDoc.getState().addEdge({ source: 'press', target: 'crate' })
+    noteDocumentChange(before, useDoc.getState().doc, { now: CAME, animate: true })
+    const moments = [CAME, CAME + ARRIVE_MS / 2, CAME + ARRIVE_MS + 1]
+    const cost = costOf(() => moments.map((moment) => (now.mockReturnValue(moment), flowsWouldPlay())).every(Boolean))
+    expect(cost).toEqual({ would: true, routed: 0, graphs: 1, connectors: 1 })
+    resetLiveChanges()
+    now.mockRestore()
+  })
+})
+
 describe('whether the flows would play is what the graph that the engine plays says', () => {
   /** Two shapes, the first sending, with the connectors named as `from>to`. */
   const two = (connectors: readonly string[], change: (doc: ArchDocument) => void = () => {}): ArchDocument => {
@@ -115,6 +133,8 @@ describe('whether the flows would play is what the graph that the engine plays s
     ['a Sankey whose one amount is nought', withSankeyOf(docOf([]), [['In', 'Out', 0]]), false],
   ]
 
+  // Of a drawing at rest. A connector on its way is the one case where the two part, for the 420 ms of its
+  // arrival: it counts in the answer from the moment it comes, and the engine plays it once it stands.
   it.each(DRAWINGS)('%s', (_name, doc, would, then) => {
     useUI.setState({ appMode: 'factory', shownNodeIds: null })
     useDoc.getState().setDocument(doc)

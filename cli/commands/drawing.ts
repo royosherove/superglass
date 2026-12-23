@@ -7,6 +7,7 @@ import { CliError, toCliError, UsageError } from '../errors'
 import { readSource } from '../files'
 import { listKinds } from '../../src/api'
 import { show } from '../../src/api/fields'
+import { LINE_MEANINGS, meaningReads } from '../../src/model/lineMeaning'
 import { LOOP_LOGIC_KINDS, LOOP_LOGICS } from '../../src/model/loopLogic'
 import type { LoopLogic } from '../../src/model/loopLogic'
 import { counts, resultLine, sentence, wrapped } from '../format'
@@ -99,9 +100,30 @@ function logicHelp(which: string, off = ''): string {
                          (in AI factory "${GOES_ROUND}" also makes a run go round it; the answer says what was laid)`
 }
 
-/** `--logic none` as the operation's own null, which takes a loop's logic off; any other text goes to the operation as it is. */
-function logicOrNone(written: string | undefined): string | null | undefined {
+/** `none` as the operation's own null, which takes off what the option lays; any other text goes to the operation as it is. */
+function orNone(written: string | undefined): string | null | undefined {
   return written !== undefined && isNone(written) ? null : written
+}
+
+/**
+ * The help of `--means`: every word of the model's one table with the way it reads between `start` and `end`;
+ * `off` says how the word is taken off where the command can.
+ */
+function meansHelp(start: string, end: string, off = ''): string {
+  const words = LINE_MEANINGS.map((word) => `${word} (${meaningReads(word, start, end)})`).join(' or ')
+  return `  --means <word>         what the connector says of its two shapes, drawn as a double line:
+                         ${words}${off}`
+}
+
+/**
+ * `--means` on a connector that stands: `none` takes the word off. An empty word is refused here, because the
+ * operation answers one with a way that only a file of operations can write.
+ */
+function meansOrNone(written: string | undefined): string | null | undefined {
+  if (written !== undefined && written.trim() === '') {
+    throw new UsageError(`--means takes ${LINE_MEANINGS.join(' or ')}, not an empty word. To take off what the connector says, give --means none.`, 'update-connector')
+  }
+  return orNone(written)
 }
 
 function revision(args: Parsed): number | undefined {
@@ -255,6 +277,7 @@ Options
   --both-ways            an arrowhead at both ends
   --no-arrows            no arrowheads
 ${SIDE_HELP}
+${meansHelp('<from>', '<to>')}
 ${logicHelp('what the connector says and which icon it wears, where <from> and <to> are one shape')}
   --id <id>              choose the connector's id instead of the next free one (e1, e2…)
 ${INSIDE}
@@ -280,6 +303,7 @@ Examples
     'from-inside': { type: 'string' },
     'to-inside': { type: 'string' },
     waypoints: { type: 'string' },
+    means: { type: 'string' },
     logic: { type: 'string' },
     id: { type: 'string' },
     in: { type: 'string' },
@@ -312,6 +336,7 @@ Examples
       toInside: text(args, 'to-inside'),
       waypoints: waypoints(text(args, 'waypoints'), 'connect'),
       style: Object.keys(style).length > 0 ? style : undefined,
+      means: text(args, 'means'),
       logic: text(args, 'logic'),
       id: text(args, 'id'),
     })
@@ -342,6 +367,7 @@ ${SIDE_HELP}
   --dashed, --dotted, --solid   the line style
   --routing <how>        orthogonal, straight or curved
   --color <colour>       #rrggbb, auto, or a name
+${meansHelp('the shape at its start', 'the shape at its end', '; none takes it off')}
 ${logicHelp('what a connector from a shape to itself says and which icon it wears', '; none takes it off')}
   --reverse              swap its two ends
   --remove               remove the connector
@@ -368,6 +394,7 @@ Examples
     solid: { type: 'boolean' },
     routing: { type: 'string' },
     color: { type: 'string' },
+    means: { type: 'string' },
     logic: { type: 'string' },
     reverse: { type: 'boolean' },
     remove: { type: 'boolean' },
@@ -397,13 +424,14 @@ Examples
       waypoints: waypoints(text(args, 'waypoints'), 'update-connector'),
       routing: oneOf(text(args, 'routing'), '--routing', ['orthogonal', 'straight', 'curved'] as const),
       style: Object.keys(style).length > 0 ? style : undefined,
-      logic: logicOrNone(text(args, 'logic')),
+      means: meansOrNone(text(args, 'means')),
+      logic: orNone(text(args, 'logic')),
       reverse: flag(args, 'reverse') ? true : undefined,
     })
     // An explicit null is how the operation is told to drop the bend points.
     const full: Record<string, unknown> = flag(args, 'clear-waypoints') ? { ...op, waypoints: null } : op
     if (!Object.keys(full).some((key) => key !== 'op' && key !== 'diagram' && key !== 'connector')) {
-      throw new UsageError('Say what to change: --label, --label-along, --from-side, --to-side, --from-inside, --to-inside, --waypoints, --dashed, --routing, --color, --logic, --reverse or --remove.', 'update-connector')
+      throw new UsageError('Say what to change: --label, --label-along, --from-side, --to-side, --from-inside, --to-inside, --waypoints, --dashed, --routing, --means, --color, --logic, --reverse or --remove.', 'update-connector')
     }
     return change(ctx, args.positionals[0], [full])
   },

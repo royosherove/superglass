@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { renderSvg } from '../../export/svg'
 import { coldKiln, coloursBehind, kiln, kilns } from '../../export/testing/kilnsThatRun'
 import { entriesOf, fillsNamed, idsOf } from '../../export/testing/lanterns'
+import { strengthsOfRuns, yards } from '../../export/testing/yardsThatRun'
 import { createDocument } from '../../model/defaults'
 import { contentOf, diagramAsDocument, flattenToRoot } from '../../model/diagrams'
 import type { ArchDocument } from '../../model/types'
@@ -61,6 +62,18 @@ describe('the design document as HTML of a drawing in which the fills of shapes 
     for (const svg of pictures.filter((picture) => entriesOf(picture).length > 0)) {
       expect(coloursBehind(svg)).toEqual(fillsNamed(svg).map(() => fill))
       expect(svg).toMatch(new RegExp(` fill="url\\(#p[0-9]+-run-[0-9a-f]{12}\\) ${fill}"`))
+    }
+  })
+
+  it('holds in each picture of a zone that runs the gradient of the zone once, and the floor of the zone names it, never fainter than a half', () => {
+    const ofAYard = pageOf(yards([{ direction: 'right' }], kiln, 'Yard')).pictures
+    expect(ofAYard.length).toBeGreaterThanOrEqual(1)
+    for (const svg of ofAYard) {
+      const [entry, ...more] = entriesOf(svg)
+      expect(more).toEqual([])
+      expect(entry.id).toMatch(/^p[0-9]+-run-[0-9a-f]{12}$/)
+      expect(fillsNamed(svg)).toEqual([entry.id])
+      expect(strengthsOfRuns(svg)).toEqual(['0.5'])
     }
   })
 

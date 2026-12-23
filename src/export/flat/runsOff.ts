@@ -66,10 +66,10 @@ function eachTurned<Item>(items: Item[], turn: (item: Item) => Item): Item[] {
   return turned ?? items
 }
 
-/** A part in its one flat colour: as it stands, without what it says of a run. */
+/** A part in its one flat colour: as it stands, without what it says of a run and without the strength that the floor of a zone says with its run. */
 function flatPart(part: FlatPart): FlatPart {
   if (part.run === undefined) return part
-  const { run: _run, ...plain } = part
+  const { run: _run, fillOpacity: _strength, ...plain } = part
   return plain
 }
 

@@ -641,6 +641,16 @@ export function sankeyLaid(content: Tables, id: ID): SankeyLaid | undefined {
   return laid
 }
 
+/**
+ * Says how one Sankey of a diagram lies, for whoever asks with these very tables: `laid` answers for it
+ * without a layout, until the tables are asked with other shapes or connectors or are forgotten
+ * (`sankeysForgotten`). For the one step that knows it: while a hand holds bars where they cannot stay, their
+ * Sankey lies as it lay when the hand took hold (./sankeySettle.ts).
+ */
+export function sankeyLaidAs(content: Tables, laid: SankeyLaid): void {
+  memoryOf(content)?.laid.set(laid.sankey.id, laid)
+}
+
 /** Every Sankey of a diagram as it lies, in the order made. None where the diagram holds none: nothing of it is read. */
 export function sankeysLaid(content: Tables): readonly SankeyLaid[] {
   const { sankeys } = memoryOf(content)?.read ?? { sankeys: [] }

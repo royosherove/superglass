@@ -76,6 +76,9 @@ import { partWhileMarked, QUIET_LINE } from '../src/factory/whileQuiet'
 import { CAPTION_LIMIT } from '../src/factory/story/captionFit'
 import { sayTooLarge, TRACE_LIMITS } from '../src/factory/traces'
 import { NAME, TECH } from '../src/name.mjs'
+import { MOST_QUESTIONS } from '../src/patterns/types'
+import type { Made } from '../src/patterns/types'
+import { madeLines as saidOfMade } from '../src/patterns/words'
 import { PARTS_LIKE } from '../src/solid/words'
 import { THREAT_PARTS, threatModelCut } from '../src/threats/told'
 import { fileNameAsOf, folded } from './fileOfPhase'
@@ -84,7 +87,7 @@ import { changesPart, forChat, partAnswer } from './chat'
 import { registerEmbedTool } from './embedTool'
 import { registerExtensionTools } from './extend'
 import { registerSkillPages } from './skillPages'
-import { appliedText, catalogueText, colourText, diagramListText, outlineDescription, packsText, packText, pictureOfText, themeText, withKept, workOfPictureText } from './text'
+import { appliedText, catalogueText, colourText, diagramListText, outlineDescription, packsText, packText, patternsText, pictureOfText, themeText, withKept, workOfPictureText } from './text'
 import { readEveryScheme, sayUnknownKeysShort, sayUnknownNamesShort } from './unknownNames'
 import { registerShowScenario, registerViewTools, seenBy } from './viewTools'
 
@@ -623,6 +626,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         'Create a new diagram. Returns its id and the address where the user can watch it being drawn. Then add to it with add_shapes and connect_shapes.\n' +
         'Give "layers" when the system has tiers or concerns worth separating: they stack in 3D. Leave it out for a simple flow on one layer.\n' +
         '"ops" can build the whole diagram in the same call, for example every shape and connector followed by { "op": "layout" }.\n' +
+        PATTERN.tool +
+        '\n' +
         EXAMPLE.tool +
         '\n' +
         COPY_OF.tool +
@@ -651,11 +656,15 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         fromFile: z.strictObject({ path: z.string().min(1).max(4000), asShapes: z.boolean().optional(), asSankey: z.boolean().optional() }).optional().describe(FROM_FILE.key),
         example: z.string().optional().describe(EXAMPLE.key),
         copyOf: z.string().min(1).optional().describe(COPY_OF.key),
+        pattern: z.string().min(1).max(LONGEST_ANSWER).optional().describe(PATTERN.key),
+        // Read as it was sent, by one check: a record of the schema's library leaves a key called __proto__ out and names a refused key whole.
+        answers: z.unknown().refine(isAnswersSent, PATTERN.answersBounds).meta(ANSWERS_SCHEME).optional().describe(PATTERN.answers),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async ({ name, layers, ops, id, fromDrawio, fromFile, example, copyOf }) => {
-      oneSourceAtMost({ fromDrawio, fromFile, example, copyOf }, { layers, ops })
+    async ({ name, layers, ops, id, fromDrawio, fromFile, example, copyOf, pattern, answers }) => {
+      oneSourceAtMost({ fromDrawio, fromFile, example, copyOf, pattern }, { layers, ops })
+      if (answers !== undefined && pattern === undefined) throw new Error(PATTERN.answersAlone)
       /** The two lines of a diagram that was made: what it is, and how the user reaches it. */
       const madeLines = (created: CreatedDiagram): string[] => {
         // Nothing opens a new diagram. The chat inside the app has no tool that opens one: it is told the address alone.
@@ -669,6 +678,11 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         // The example is looked up before a server is asked for: a text that names none reaches no server.
         const document = await exampleSource(example)
         return backend.call((client) => startedFrom(client, document, EXAMPLE.started(example)))
+      }
+      if (pattern !== undefined) {
+        // The drawing is made before a server is asked for: a pattern or an answer that is refused reaches no server.
+        const made = await patternSource(pattern, answers, name)
+        return backend.call((client) => startedFrom(client, made.doc, [PATTERN.started(pattern), ...saidOfMade(made)].join('\n')))
       }
       if (copyOf !== undefined) {
         // The first is read from the workspace of this server, by its id or its name as every tool finds a diagram: no path and no address is opened.
@@ -734,7 +748,9 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Shapes and concepts',
       description:
-        'What a diagram can be made of. With no arguments: the shape kinds, the named colours and the ids of the ready-made concepts by section (agents, harnesses such as claude-code and kiro-cli, triggers, models, CI/CD, tests, and architecture such as service, database, queue, gateway). With "group" or "search": what each matching concept is. AWS\'s services and their parts (AWS Bedrock and the models it serves, AgentCore, Nova, Lambda, S3…) are concepts too, each drawn with AWS\'s own icon; the overview names them in one line and lists none: ask with group "AWS" for their ids by category, with a category for what each is, or with "search". The parts of a service (a bucket, a role, a table\'s item) have AWS\'s icons too and stand in no group: "search" finds them ("s3 bucket"). The concepts of the sections come in packs (such as c4, kiro, triggers): "packs" lists them and the packs installed in this workspace, and "pack" says what one pack is, when to use it, how its shapes go together and what each shape means. It also answers what apply_ops takes: "operations" lists its operations, and "operation" gives one of them whole. Call it before drawing. Prefer concepts to bare kinds: a concept comes with a shape, a colour, a size and a label, so the diagram reads well with no styling.',
+        'What a diagram can be made of. With no arguments: the shape kinds, the named colours and the ids of the ready-made concepts by section (agents, harnesses such as claude-code and kiro-cli, triggers, models, CI/CD, tests, and architecture such as service, database, queue, gateway). With "group" or "search": what each matching concept is. AWS\'s services and their parts (AWS Bedrock and the models it serves, AgentCore, Nova, Lambda, S3…) are concepts too, each drawn with AWS\'s own icon; the overview names them in one line and lists none: ask with group "AWS" for their ids by category, with a category for what each is, or with "search". The parts of a service (a bucket, a role, a table\'s item) have AWS\'s icons too and stand in no group: "search" finds them ("s3 bucket"). The concepts of the sections come in packs (such as c4, kiro, triggers): "packs" lists them and the packs installed in this workspace, and "pack" says what one pack is, when to use it, how its shapes go together and what each shape means. ' +
+        PATTERN.catalogue +
+        ' It also answers what apply_ops takes: "operations" lists its operations, and "operation" gives one of them whole. Call it before drawing. Prefer concepts to bare kinds: a concept comes with a shape, a colour, a size and a label, so the diagram reads well with no styling.',
       inputSchema: z.strictObject({
         search: z.string().max(LONGEST_SEARCH, SEARCH_TOO_LONG).optional().describe('Words to look for in a concept\'s id, name or description, such as "vector store" or "nightly schedule": concepts matching all of them first, then some. Everyday words work ("cron" finds schedule). A shape is also found by the words that the page of its pack lists after "Also found by" ("tmux" finds programs-terminal-session). 200 letters at the most.'),
         group: z
@@ -747,11 +763,17 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         pack: z.string().optional().describe('One pack: what it is, when to use it and what each of its shapes means; its folder (c4, kiro, ci-cd) or its name, or the id of an installed pack as "packs" lists it. Give nothing else with it.'),
         operations: z.boolean().optional().describe('true lists the operations of apply_ops: the rules that hold for all of them, then each operation in one line. Give nothing else with it.'),
         operation: z.string().optional().describe('One operation of apply_ops by its name (addShape, setScenario): what it does, its fields with "!" at a required one, and an example. Give nothing else with it.'),
+        patterns: z.boolean().optional().describe(PATTERN.list),
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ search, group, details, id, packs, pack, operations, operation }) => {
-      const asked = Object.entries({ packs: packs || undefined, pack, operations: operations || undefined, operation, search, group, details, id }).flatMap(([name, given]) => (given === undefined ? [] : [name]))
+    async ({ search, group, details, id, packs, pack, operations, operation, patterns }) => {
+      const asked = Object.entries({ patterns: patterns || undefined, packs: packs || undefined, pack, operations: operations || undefined, operation, search, group, details, id }).flatMap(([name, given]) => (given === undefined ? [] : [name]))
+      if (asked[0] === 'patterns') {
+        if (asked.length > 1) throw new Error(PATTERN.listedAlone(asked[1]))
+        // The patterns come with the app: they are listed with no question to a server.
+        return say(await patternsListed())
+      }
       if (asked[0] === 'packs' || asked[0] === 'pack') {
         if (asked.length > 1) throw new Error(`"pack" gives one pack's page and "packs" lists the packs: ${asked[1] === 'pack' ? 'give one of the two' : `leave "${asked[1]}" out`}.`)
         // The packs of the workspace are the server's to read; a pack of the app is answered with no question to it.
@@ -2050,7 +2072,7 @@ export async function importSource(workspace: string, given: { path?: string; te
  * are named, each with what the diagram is then made from alone. One at the most goes with a call, and no field
  * that builds a diagram goes with one. One more thing to start from is one more row.
  */
-const STARTS_FROM = { fromDrawio: 'the file', fromFile: 'the file', example: 'the example', copyOf: 'the copied diagram' } as const
+const STARTS_FROM = { fromDrawio: 'the file', fromFile: 'the file', example: 'the example', copyOf: 'the copied diagram', pattern: 'the pattern' } as const
 type StartsFrom = keyof typeof STARTS_FROM
 
 /** Said of a field that builds a diagram and was sent beside a key that says what the diagram starts from: by the names that were given. */
@@ -2154,6 +2176,86 @@ export const COPY_OF = Object.freeze({
   /** The line of the answer after the two of a diagram that was made: the first by its id, and the revision that was copied. */
   started: (id: string, revision: number): string => `Started as a copy of ${showId(id)} at revision ${revision}.`,
 })
+
+/** The most letters of the id of a pattern, of the id of a question and of a text that answers one, in UTF-16 units. */
+const LONGEST_ANSWER = 80
+/** The most texts of a list that answers a question of several choices. */
+const MOST_CHOSEN = 20
+
+/** The answers to the questions of a pattern as a call sends them, by the id of the question: each as the reader of the maker takes one (src/patterns/answers.ts). */
+type AnswersSent = Record<string, number | string | string[]>
+
+const isAnswerText = (given: unknown): given is string => typeof given === 'string' && given.length <= LONGEST_ANSWER
+
+/** Whether what a call sent as "answers" keeps the bounds of the key, by its own keys alone. What each answer may be is the maker's to say. */
+function isAnswersSent(given: unknown): given is AnswersSent {
+  if (!isRecord(given)) return false
+  const sent = Object.entries(given)
+  const isAnswer = (answer: unknown): boolean => typeof answer === 'number' || isAnswerText(answer) || (Array.isArray(answer) && answer.length <= MOST_CHOSEN && answer.every(isAnswerText))
+  return sent.length <= MOST_QUESTIONS && sent.every(([id, answer]) => id.length <= LONGEST_ANSWER && isAnswer(answer))
+}
+
+/** The bounds of "answers" as the list of the tools states them: what `isAnswersSent` holds a call to. */
+const ANSWERS_SCHEME = {
+  type: 'object',
+  maxProperties: MOST_QUESTIONS,
+  propertyNames: { maxLength: LONGEST_ANSWER },
+  additionalProperties: { anyOf: [{ type: 'number' }, { type: 'string', maxLength: LONGEST_ANSWER }, { type: 'array', maxItems: MOST_CHOSEN, items: { type: 'string', maxLength: LONGEST_ANSWER } }] },
+}
+
+/** What the tools say of the patterns: each asks a few questions and draws the factory that answers them. */
+export const PATTERN = Object.freeze({
+  /** What the key "pattern" of `create_diagram` says of itself. */
+  key:
+    'The id of a pattern, as get_catalogue with "patterns" lists it: the diagram is the factory that the pattern draws, with its story and its load, and it runs as it is made. ' +
+    'An id that is not of the list is answered with the ids of every pattern, and nothing is made. ' +
+    'Send it with "name" (and "id"), with "answers" where a question should get another answer than its usual one, and nothing else. ' +
+    'The answer says what was made, the answers as used, what is left to fix, whether the factory keeps up with its load, and the figures that this stands on.',
+  /** What the key "answers" of `create_diagram` says of itself. */
+  answers:
+    'With "pattern": answers to its questions, by the id of the question, as get_catalogue with "patterns" offers them: a number (or its digits), the id of one choice, ' +
+    'or a list of ids where a question takes several. A question that is left out gets its usual answer. ' +
+    `${MOST_QUESTIONS} answers at the most; a text of ${LONGEST_ANSWER} letters and a list of ${MOST_CHOSEN} at the most. ` +
+    'An answer that is not offered is answered with what is offered, and nothing is made.',
+  /** The line of the description of `create_diagram`, before the line of "example". */
+  tool: '"pattern" makes the diagram as a factory that runs instead, from a pattern and the "answers" to its questions (get_catalogue with "patterns" lists them): send no "layers" and no "ops" with it.',
+  /** A field that builds a diagram, sent beside the key: by the name that was given. */
+  alone: (field: string): string => aloneSays('pattern', field),
+  /** "answers" sent with no "pattern". */
+  answersAlone: '"answers" answers the questions of a pattern: send "pattern" with it.',
+  /** "answers" that is no object of answers, or is past a bound of the key. */
+  answersBounds: `"answers" takes ${MOST_QUESTIONS} answers at the most, by the id of a question: each a number, a text of ${LONGEST_ANSWER} letters at the most or a list of ${MOST_CHOSEN} such texts at the most.`,
+  /** The line of the answer after the two of a diagram that was made, before what the maker says of it. */
+  started: (id: string): string => `Started from the pattern ${show(id)}.`,
+  /** What the key "patterns" of `get_catalogue` says of itself. */
+  list: 'true lists the patterns: each with its questions, what may be answered to each and its usual answer, and its parts; the last line says how create_diagram makes one. Give nothing else with it.',
+  /** The sentence of the description of `get_catalogue`. */
+  catalogue: '"patterns" lists the patterns: each is a factory that runs, made by create_diagram from the answers to a few questions.',
+  /** The line that the list ends with: how one is made. */
+  closing: 'To make one: create_diagram with "name" and "pattern", the id that the first line of a pattern begins with. A question gets its usual answer unless "answers" names it by its id: { "<question>": <answer> }.',
+  /** Another key of `get_catalogue` sent beside "patterns": by its name. */
+  listedAlone: (key: string): string => `"patterns" lists the patterns: leave ${show(key)} out.`,
+})
+
+/** The patterns as `get_catalogue` lists them. They are loaded here, when a call first asks for them: a server that is never asked loads none. */
+async function patternsListed(): Promise<string> {
+  const [{ PATTERNS }, { partsOf }] = await Promise.all([import('../src/patterns/registry'), import('../src/patterns/list')])
+  return patternsText(PATTERNS, partsOf, PATTERN.closing)
+}
+
+/**
+ * What a pattern makes of these answers under the name of the call: the drawing, with what is said of it. The
+ * maker is loaded here, when a call first names a pattern: a server that never starts from one loads none.
+ *
+ * @throws Error the maker's own sentence for an id that is no pattern's, a question that the pattern does not
+ * ask and an answer that is not offered
+ */
+async function patternSource(pattern: string, answers: AnswersSent | undefined, name: string): Promise<Made> {
+  const { makeFrom } = await import('../src/patterns/make')
+  const made = makeFrom({ pattern, answers }, { name })
+  if ('refused' in made) throw new Error(made.refused)
+  return made
+}
 
 /**
  * A fresh document of the example that a text names: its id in the list of examples, to the letter. The list is

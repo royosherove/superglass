@@ -5,6 +5,7 @@ import { sheetBoxKept } from '../../model/layerSheet'
 import type { ID } from '../../model/types'
 import { docOnStage } from '../../store/docOnStage'
 import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
 import { invalidate, screenToPlane } from '../bridge'
 import { beginHandleDrag, cancelHandleDrag } from '../handles/drag'
 import { pixelScale, snapStep } from '../handles/pointer'
@@ -26,6 +27,8 @@ import { lockedSheetSays, sheetBeyondSays } from './sizeRefusals'
  * that was worked out from its shapes writes the whole box.
  *
  * The whole drag is one step of Undo, and a drag that ends where it began is none. Escape puts the sheet back.
+ * A press that is let go where it went down is a click on empty space: it clears the selection and lets a picked
+ * loop go, as a click beside the sheet does.
  * The sheet of a locked layer is not sized: a press on its side says so and is the stage's, and a drag ends, with
  * what it sized until then, the moment its layer is locked.
  * With Shift, Alt, Ctrl or Cmd held the press is not the side's: Cmd or Ctrl and a drag there draws the selection box.
@@ -92,5 +95,6 @@ export function beginSideDrag(e: ThreeEvent<PointerEvent>, layerId: ID, side: Si
       sideGives(layerId, side, 0)
       invalidate()
     },
+    tap: () => useUI.getState().clearSelection(),
   })
 }

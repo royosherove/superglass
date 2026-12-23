@@ -35,7 +35,9 @@ import { AGENT_STOPPED, AGENT_WORKING, CANNOT, DIALOG_OPEN, DRAWING_CHANGED, DRO
  * only "quiet", "stop" and "stop listening" are taken, ALSO OF A STRETCH THAT BEGAN BEFORE THE LINE AND GOES ON
  * UNDER IT: the loudspeaker would come back as a message. The voice never
  * speaks where its sign cannot be pressed: a dialog, a hidden page, another drawing on the stage, the microphone
- * turned off or paused and the row turned off silence it at once.
+ * turned off or paused and the row turned off silence it at once. ONE DRAWING LEAVES THE LINE: the diagram that a
+ * spoken turn made, which this store brings onto the stage itself while that turn's answer is with the voice. The
+ * sign stands there too: a made diagram is brought only while the microphone is on.
  */
 
 /** The agent's last turn in the chat on the stage, as far as talking needs it. */
@@ -241,6 +243,8 @@ export function createVoice(deps: VoiceDeps): Voice {
   let started = false
   /** When a line last stopped being read aloud, by the store's clock. */
   let readUntil = Number.NEGATIVE_INFINITY
+  /** The diagram this store asked the stage for while the line of the turn that made it is with the voice: its coming alone leaves that line. */
+  let awaited: string | null = null
   /** The listening that is ending pauses: by the hidden `page`, and goes on when it is shown; by a `dialog`, and goes on at a press alone; or by the `list` of commands alone, and goes on when the list has closed. */
   let pausing: keyof typeof WHY_PAUSED | null = null
   /** A track was opened in this visit of the page: the sentence before the browser's question was read once. */
@@ -380,6 +384,7 @@ export function createVoice(deps: VoiceDeps): Voice {
   /** A line is no longer with the voice: what waited for it goes on. */
   const lineOver = (): void => {
     if (store.getState().reading === 'aloud') readUntil = deps.now()
+    awaited = null
     set({ reading: null })
     hold()
   }
@@ -394,11 +399,12 @@ export function createVoice(deps: VoiceDeps): Voice {
   /**
    * Reads the answer of a turn that has just ended, in place of a line that is still read, where the person
    * asked for it and the sign can be pressed. Where the browser refuses or the voice fails, a message says so once.
+   * True where the line of this turn is with the voice.
    */
-  const readAloud = (turn: TurnSeen): void => {
-    if (turn.ended === null || !deps.readsAloud() || !deps.player.canSpeak() || deps.pageHidden() || deps.dialogOpen()) return
+  const readAloud = (turn: TurnSeen): boolean => {
+    if (turn.ended === null || !deps.readsAloud() || !deps.player.canSpeak() || deps.pageHidden() || deps.dialogOpen()) return false
     const line = whatIsRead(turn.ended, chat.answer())
-    if (line === null) return
+    if (line === null) return false
     deps.player.stop()
     stopHold()
     set({ reading: 'asked' })
@@ -407,9 +413,11 @@ export function createVoice(deps: VoiceDeps): Voice {
       lineOver()
       if (news !== 'ended') deps.toast(NOT_READ[news])
     })
-    if (!said) return lineOver()
+    if (!said) lineOver()
+    if (store.getState().reading === null) return false
     // A stretch that is open goes on under the line: the loudspeaker would be in its words, so it is dropped whole.
-    if (store.getState().reading !== null) open = open.map((why) => why ?? NOT_HEARD_ALOUD)
+    open = open.map((why) => why ?? NOT_HEARD_ALOUD)
+    return true
   }
 
   /** One of the app's own words: does it, and has the sign say what became of it. */
@@ -478,9 +486,13 @@ export function createVoice(deps: VoiceDeps): Voice {
    * A diagram that a spoken turn made comes onto the stage (new diagrams are made by voice alone, with no
    * touch of the keyboard or the mouse): listening survives the change as it does any other, and the sign says where
    * the person is now. Where the server named no diagram, or it does not come, the sign says where it is.
+   * `read`: the answer of the turn that made it is with the voice, and is left there as its own diagram comes.
    */
-  const follow = async (made: NonNullable<TurnSeen['made']>): Promise<void> => {
+  const follow = async (made: NonNullable<TurnSeen['made']>, read: boolean): Promise<void> => {
+    if (read && made.diagram !== undefined) awaited = made.diagram
     const name = made.diagram === undefined ? null : await chat.show(made.diagram).catch(() => null)
+    // It came, or it did not: either way no later drawing is this one.
+    if (awaited === made.diagram) awaited = null
     if (listening()) set({ says: name === null ? madeNotShown(made.line) : nowOn(name) })
   }
 
@@ -491,7 +503,7 @@ export function createVoice(deps: VoiceDeps): Voice {
     seen = turn
     // Asked here alone, for the reading and for the sign's line: this turn was seen working, and has ended.
     const justEnded = turn !== undefined && !turn.working && before?.key === turn.key && before.working
-    if (justEnded) readAloud(turn)
+    const read = justEnded && readAloud(turn)
     if (!listening()) return
     set({ agentWorking: turn?.working === true })
     if (turn === undefined) return
@@ -499,7 +511,7 @@ export function createVoice(deps: VoiceDeps): Voice {
     if (turn.key === spoken) {
       const line = turn.working ? '' : turn.ended === 'stopped' ? AGENT_STOPPED : oneLine(turn.text)
       if (turn.working || justEnded) set({ spokenTurn: { working: turn.working, line } })
-      if (justEnded && turn.made !== null) void follow(turn.made)
+      if (justEnded && turn.made !== null) void follow(turn.made, read)
       // A failure stays as a question does, until the person speaks again or stops listening: a message's time
       // is too short to read it from the back of a room.
       if (justEnded && turn.ended !== 'failed' && !line.endsWith('?')) {
@@ -543,7 +555,9 @@ export function createVoice(deps: VoiceDeps): Voice {
       if (mic !== 'opening' || deps.readsAloud()) turnChanged()
       return
     }
-    quiet()
+    // The diagram that this store asked for itself leaves its turn's line with the voice, once; any other drawing silences.
+    if (now === null || now !== awaited) quiet()
+    awaited = null
     if (mic === 'on') return drawingChanged(now)
     // The browser is still asked for the microphone: the change is met once the track is open.
     if (mic === 'opening') return

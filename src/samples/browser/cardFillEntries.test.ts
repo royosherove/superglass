@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { renderSvg } from '../../export/svg'
 import { coldKiln, coloursBehind, kilns } from '../../export/testing/kilnsThatRun'
 import { entriesOf, fillsNamed, idsOf } from '../../export/testing/lanterns'
+import { strengthsOfRuns, yards } from '../../export/testing/yardsThatRun'
 import { prepareInlineSvg } from './thumbnail'
 
 /* A card lays the SVG of a drawing into the page as markup: the gradients of the fills of its shapes stay with their own card. */
@@ -24,6 +25,18 @@ describe('two cards of one drawing in which the fills of shapes run', () => {
       expect(entriesOf(card).map(({ id }) => id)).toEqual(entriesOf(svg).map(({ id }) => `${scope}-${id}`))
       expect(fillsNamed(card)).toEqual(inFile.map((id) => `${scope}-${id}`))
     })
+  })
+
+  it('hold the gradient of a zone once each, and the floor of the zone names it, never fainter than a half', () => {
+    const file = renderSvg(yards([{}])).svg
+    for (const scope of ['card-c', 'card-d']) {
+      const card = prepareInlineSvg(file, scope) ?? ''
+      const [entry, ...more] = entriesOf(card)
+      expect(more).toEqual([])
+      expect(entry.id).toBe(`${scope}-${entriesOf(file)[0].id}`)
+      expect(fillsNamed(card)).toEqual([entry.id])
+      expect(strengthsOfRuns(card)).toEqual(['0.5'])
+    }
   })
 
   it('keep behind each name that they turned the one colour of the fill, as the file writes it', () => {

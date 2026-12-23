@@ -146,12 +146,21 @@ describe('each file of a zone whose fill runs', () => {
   const ONE_COLOUR = vats(2, undefined, 'zone')
   const RUNS = withEach(ONE_COLOUR, runs)
 
-  it('as a saved SVG says nothing and is the file of the same zone in the middle colour, to the byte', async () => {
+  it('as a saved SVG says nothing and, with each floor written back as the colour behind the name of its gradient at the strength of the zone and the gradients taken out of its head, is the file of the same zone in the middle colour, to the byte', async () => {
     const { leftOut } = await hearingWhatADocumentLeavesOut(async (tell) => renderSvg(RUNS, { tell }))
     expect(leftOut).toBe('')
     const svg = renderSvg(RUNS).svg
-    expect(svg.length).toBeGreaterThan(500)
-    expect(svg).toBe(renderSvg(ONE_COLOUR).svg)
+    const head = /  <defs>\n(?:    <linearGradient [^\n]*\n)+  <\/defs>\n/
+    expect(svg).toMatch(head)
+    const floor = / fill="url\(#[^)"]*\) (#[0-9a-f]{6})" fill-opacity="[0-9.]+"/g
+    expect(svg.match(floor)).toHaveLength(2)
+    expect(svg.replace(head, '').replace(floor, ` fill="$1" fill-opacity="${ONE_COLOUR.nodes.v1.style.opacity}"`)).toBe(renderSvg(ONE_COLOUR).svg)
+  })
+
+  it('as the preview of a PDF or of slides is the preview of the same zone in the middle colour, to the letter', () => {
+    const preview = renderSvg(RUNS, { pictures: 'one-colour' }).svg
+    expect(preview).toContain(` fill-opacity="${ONE_COLOUR.nodes.v1.style.opacity}"`)
+    expect(preview).toBe(renderSvg(ONE_COLOUR, { pictures: 'one-colour' }).svg)
   })
 
   it('as a PDF is the file of the same zone in the middle colour, to the byte but for the day and the id of its making', async () => {

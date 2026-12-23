@@ -173,6 +173,8 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   and “The rest is in the chat.” Code, the addresses of links and ids are not read. While it reads, a sign on
   the stage says “Reading aloud”: press Quiet on it, or say “quiet” or “stop” while the microphone is on, and
   it is silent at once. A dialog that opens, a hidden page and another drawing on the stage silence it too.
+  One drawing does not: when you ask for a new diagram by voice, it comes onto the stage and the answer is
+  read to its end there.
   What you say while an answer is read is not taken as a message, but for “quiet”, “stop” and “stop
   listening”: say it again after. The same switch is in Settings, on the tab Agent, right under “How the app hears”, beside the heading “Read the
   agent's answers aloud”: open the heading to search the voices of your computer and pick the one that reads. “Hear it” there says one

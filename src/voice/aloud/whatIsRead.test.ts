@@ -39,6 +39,22 @@ describe('what is read aloud of an answer', () => {
     expect(whatIsRead('done', said('Version 3.5 is out. It is fast. Try it.'))).toBe(`Version 3.5 is out. It is fast. ${THE_REST}`)
   })
 
+  it('ends no sentence at e.g. or i.e. where a blank follows: an answer of two sentences with both in it is said whole', () => {
+    const two = 'Put a gate after the builder, e.g. a review gate. Keep the checks, i.e. the ones that ran.'
+    expect(whatIsRead('done', said(two))).toBe(two)
+    expect(whatIsRead('done', said(`${two} Then ship it.`))).toBe(`${two} ${THE_REST}`)
+  })
+
+  it('takes E.g. and I.e. at the start of a sentence the same way, and the end of a line still ends its sentence', () => {
+    const two = 'E.g. a review gate holds it. I.e. a person passes it.'
+    expect(whatIsRead('done', said(two))).toBe(two)
+    expect(whatIsRead('done', said('Add a gate, e.g.', 'A review gate holds it.', 'Then ship it.'))).toBe(`Add a gate, e.g. A review gate holds it. ${THE_REST}`)
+  })
+
+  it('still ends a sentence at a word that only ends in those letters', () => {
+    expect(whatIsRead('done', said('Save it as mile.g. Ask Jodi.e. Then ship it.'))).toBe(`Save it as mile.g. Ask Jodi.e. ${THE_REST}`)
+  })
+
   it('cuts at the end of a word where the sentences pass the most letters', () => {
     const long = `${Array.from({ length: 100 }, () => 'gates').join(' ')}.`
     expect(long.length).toBe(600)

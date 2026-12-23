@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { coldKiln, coloursBehind, entryOfShape, kilns, MARKED } from '../src/export/testing/kilnsThatRun'
 import { entriesOf, fillsNamed } from '../src/export/testing/lanterns'
+import { strengthsOfRuns, yards } from '../src/export/testing/yardsThatRun'
 import type { ArchDocument } from '../src/model/types'
 import { Exporter } from './render'
 
@@ -21,5 +22,15 @@ describe('the SVG that the server makes of a drawing in which the fills of shape
     expect(fillsNamed(svg)).toEqual([entries[0].id, entries[1].id, entries[0].id])
     expect(coloursBehind(svg)).toEqual(Object.values(kilns([{}, { kind: 'parallelogram', direction: 'up' }, {}], coldKiln).nodes).map((node) => node.style.fill))
     expect(svg.indexOf('<linearGradient')).toBeLessThan(svg.indexOf('<g id="layer-'))
+  })
+
+  it('holds the gradient of a zone once in its head, and the floor of the zone names it, never fainter than a half', async () => {
+    const doc = yards([{ direction: 'left' }])
+    const svg = await svgOf(doc)
+    const [entry, ...more] = entriesOf(svg)
+    expect(more).toEqual([])
+    expect(entry.text).toBe(entryOfShape(doc.nodes.k1, entry.id))
+    expect(fillsNamed(svg)).toEqual([entry.id])
+    expect(strengthsOfRuns(svg)).toEqual(['0.5'])
   })
 })

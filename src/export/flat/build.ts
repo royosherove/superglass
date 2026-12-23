@@ -20,6 +20,7 @@ import { KINDS, nodeLabelPlacement } from '../../model/defaults'
 import type { LabelPlacement } from '../../model/defaults'
 import { subDiagramsOf } from '../../model/diagrams'
 import type { RunInSeat } from '../../model/fillRun'
+import { floorOpacity } from '../../model/floorOpacity'
 import { halfShownEdges } from '../../model/halfShown'
 import { ownWidth, strokeWidth, twoLines } from '../../model/lineAtRest'
 import type { TwoLines } from '../../model/lineAtRest'
@@ -423,7 +424,8 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
       dash: frame ? frame.pattern : null,
       ...(wall && { fillOpacity: zoneWallStrength(opacity) }),
       ...(paint && { strokeOpacity: paint.strength }),
-      ...(run && part.tone === 'fill' && !wall && !frame && { run }),
+      // The floor of a zone that runs is as strong as the stage draws it: said with the run, and taken off with it (./runsOff.ts).
+      ...(run && part.tone === 'fill' && !wall && !frame && { run, ...(isZone && { fillOpacity: floorOpacity(node, true) }) }),
     })
   }
 

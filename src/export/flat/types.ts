@@ -140,7 +140,7 @@ export interface FlatPart {
   strokeWidth: number
   /** Dash pattern for the line, or null for a solid line (every shape's outline, as on the stage; the frame of a zone that says a dash has one). */
   dash: number[] | null
-  /** How strong this part's fill is, where it is not the shape's `fillOpacity`: a zone's wall alone has one. */
+  /** How strong this part's fill is, in place of the shape's `fillOpacity`: the wall of a zone has one, and so has the floor of a zone whose fill runs, with its `run`: as strong as the stage draws that floor (model/floorOpacity.ts). */
   fillOpacity?: number
   /** How strong this part's line is, where it is not whole: the dashes of a zone alone have one. */
   strokeOpacity?: number

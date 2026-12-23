@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { takeRunOff, useRun } from '../factory/runStore'
 import { useLoopsAlone, whyNoLoopTravels } from '../sim/loopsPlay'
 import type { ArchDocument } from '../model/types'
 import { loadSample } from '../samples'
+import { ARRIVE_MS, noteDocumentChange, resetLiveChanges } from '../scene/liveChanges'
 import { advanceFlow, clipFilmsWave, clipSendsWave, endClipOfWave, endPlayingAlone, flowEngine, playAlone, useSim, WAVE_BOUND_SECONDS, waveUnderWay } from '../sim/simStore'
 import { docOf, snapshot as packetsOf } from '../sim/testkit'
 import { useDoc } from '../store/docStore'
@@ -205,6 +206,29 @@ describe('a clip in AI factory of a drawing where Play makes no run', () => {
     for (const step of restore.reverse()) step()
     return frames
   }
+
+  it('a clip begun while the one connector that carries still draws itself in sends nothing and makes no run: no frame shows a dot, also once the connector stands in the middle of the clip; a clip begun after that shows the dot leave', () => {
+    const CAME = 60_000
+    const now = vi.spyOn(performance, 'now').mockReturnValue(CAME)
+    onTestFinished(() => {
+      now.mockRestore()
+      resetLiveChanges()
+    })
+    useDoc.getState().setDocument(docOf([{ id: 'kiln', concept: 'threat-process' }, { id: 'shelf', x: 240, concept: 'threat-data-store' }]))
+    const before = useDoc.getState().doc
+    useDoc.getState().addEdge({ source: 'kiln', target: 'shelf' })
+    noteDocumentChange(before, useDoc.getState().doc, { now: CAME, animate: true })
+    now.mockReturnValue(CAME + ARRIVE_MS / 2)
+    // The clip asks for no run: it films what plays alone, and nothing plays alone until the connector stands.
+    expect(filmsAlone({ format: 'mp4' })).toBe(true)
+    const dotsOf = (frames: number[]) => frames.reduce((most, dots) => Math.max(most, dots), 0)
+    const begunMeanwhile = clip(1, () => {
+      now.mockReturnValue(CAME + ARRIVE_MS + 1)
+      return flowEngine.packets.length
+    })
+    expect([dotsOf(begunMeanwhile), alone(), useRun.getState().run]).toEqual([0, { playing: false, flows: false }, null])
+    expect(dotsOf(clip(1, () => flowEngine.packets.length))).toBe(1)
+  })
 
   it('plays the flows alone for the clip as a wave from its start: none of it is played ahead, the first frame shows its dots leave, no run is made, and afterwards the dots are gone and the run that Basic keeps is as it was', () => {
     const kept = state()

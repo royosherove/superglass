@@ -49,6 +49,8 @@ function setup() {
     /** The diagrams of the workspace by their ids, with their names: what `show` can bring onto the stage. */
     workspace: { d2: 'Review team' } as Record<string, string>,
     shown: [] as string[],
+    /** A row holds a diagram back: `show` brings it only once this has resolved. */
+    held: null as Promise<void> | null,
     toasts: [] as string[],
   }
   const chatListeners = new Set<() => void>()
@@ -67,6 +69,7 @@ function setup() {
       open: async (diagram) => void world.opened.push(diagram),
       async show(diagram) {
         world.shown.push(diagram)
+        if (world.held !== null) await world.held
         const name = world.workspace[diagram]
         if (name === undefined) return null
         world.diagram = diagram
@@ -547,6 +550,25 @@ describe('the sign speaks for the chat', () => {
     expect(world.drafts.d2).toBe('add a reviewer')
     await time.advance(HOLD_MS)
     expect(world.sent).toEqual(['make a new diagram for the review team', 'add a reviewer'])
+  })
+
+  it('reads the answer of a spoken turn to its end on the diagram that the turn made: the drawing it asked for itself does not silence it', async () => {
+    const { hear, aloud, world, time, state, listen, ends, readAloud } = setup()
+    world.workspace = { yard: 'Night shift' }
+    readAloud(true)
+    await listen()
+    hear.say('draw the night shift')
+    await time.advance(HOLD_MS)
+    ends('done', 'Drew the night shift.', { line: 'Created the diagram "Night shift"', diagram: 'yard' })
+    await settled()
+    expect(aloud.asked.map((line) => line.text)).toEqual(['Drew the night shift.'])
+    expect(world.shown).toEqual(['yard'])
+    expect(aloud.cancelled).toBe(0)
+    expect(state()).toMatchObject({ mic: 'on', reading: 'asked', says: nowOn('Night shift') })
+    aloud.begin()
+    expect(state().reading).toBe('aloud')
+    aloud.end()
+    expect(state().reading).toBeNull()
   })
 
   it('says where a made diagram is, in the chat’s own line, where the server named none to bring or it does not come', async () => {
@@ -1691,5 +1713,116 @@ describe('an answer read aloud', () => {
     expect(state().reading).toBeNull()
     expect(aloud.cancelled).toBe(1)
     expect(world.toasts).toEqual([NOT_READ.failed])
+  })
+
+  describe('of a spoken turn that made a diagram', () => {
+    const MADE = { line: 'Created the diagram "Night shift"', diagram: 'yard' }
+
+    /** The row is on, the microphone listens, and a spoken turn ends having made `made`: its line is with the voice. */
+    const spokenTurnMade = async (made: TurnSeen['made'] = MADE, held: Promise<void> | null = null) => {
+      const the = setup()
+      the.world.workspace = { yard: 'Night shift' }
+      the.world.held = held
+      the.readAloud(true)
+      await the.listen()
+      the.hear.say('draw the night shift')
+      await the.time.advance(HOLD_MS)
+      the.ends('done', 'Drew the night shift.', made)
+      await settled()
+      return the
+    }
+
+    it.each<[string, (the: ReturnType<typeof setup>) => void]>([
+      ['Quiet pressed', ({ voice }) => voice.signPressed()],
+      ['“quiet” said there', ({ hear }) => hear.say('quiet')],
+      ['“stop” said there', ({ hear }) => hear.say('stop')],
+      ['“stop listening” said there', ({ hear }) => hear.say('stop listening')],
+      ['a dialog', ({ dialog }) => dialog(true)],
+      ['the hidden page', ({ world, showPage }) => ((world.hidden = true), showPage())],
+      ['the row turned off', ({ readAloud }) => readAloud(false)],
+      ['another drawing', ({ world, changed }) => ((world.diagram = 'd1'), changed())],
+    ])('still silences the line on the made diagram by %s', async (_by, silence) => {
+      const the = await spokenTurnMade()
+      the.aloud.begin()
+      expect(the.state()).toMatchObject({ reading: 'aloud' })
+      expect(the.world.diagram).toBe('yard')
+      silence(the)
+      expect(the.aloud.cancelled).toBe(1)
+      expect(the.state().reading).toBeNull()
+    })
+
+    it('silences the line by a drawing that is not the made one and comes first, while the made one is waited for', async () => {
+      let bring = (): void => {}
+      const the = await spokenTurnMade(MADE, new Promise((done) => (bring = done)))
+      expect(the.state().reading).toBe('asked')
+      the.world.diagram = 'elsewhere'
+      the.changed()
+      expect(the.aloud.cancelled).toBe(1)
+      expect(the.state().reading).toBeNull()
+      bring()
+      await settled()
+      expect(the.aloud.cancelled).toBe(1)
+    })
+
+    it('reads the line to its end where the workspace is not asked or the server named none, and a drawing that comes later silences it', async () => {
+      for (const made of [{ line: MADE.line }, { line: MADE.line, diagram: 'not-in-the-workspace' }]) {
+        const the = await spokenTurnMade(made)
+        expect(the.world.diagram).toBe('d1')
+        expect(the.aloud.asked).toHaveLength(1)
+        expect(the.aloud.cancelled).toBe(0)
+        the.aloud.begin()
+        the.aloud.end()
+        expect(the.state().reading).toBeNull()
+      }
+      const the = await spokenTurnMade({ line: MADE.line, diagram: 'not-in-the-workspace' })
+      the.world.diagram = 'not-in-the-workspace'
+      the.changed()
+      expect(the.aloud.cancelled).toBe(1)
+    })
+
+    it('lays nothing that is heard under the line into the box of either drawing and sends none of it, whenever its stretch began; what waited in the first box stays there', async () => {
+      const { hear, aloud, world, time, listen, ends, readAloud } = setup()
+      world.workspace = { yard: 'Night shift' }
+      readAloud(true)
+      await listen()
+      hear.say('draw the night shift')
+      await time.advance(HOLD_MS)
+      hear.say('with a second gate')
+      // One stretch is open as the line begins, one begins under the line before the new drawing, one after it.
+      hear.news('began')
+      let bring = (): void => {}
+      world.held = new Promise((done) => (bring = done))
+      ends('done', 'Drew the night shift.', MADE)
+      hear.news('began')
+      bring()
+      await settled()
+      expect(world.diagram).toBe('yard')
+      hear.settled('drew the night')
+      hear.settled('shift')
+      hear.say('drew the night shift')
+      aloud.begin()
+      aloud.end()
+      await time.advance(HOLD_MS * 3)
+      expect(aloud.cancelled).toBe(0)
+      expect(world.sent).toEqual(['draw the night shift'])
+      expect(world.drafts).toMatchObject({ d1: 'with a second gate' })
+      expect(world.drafts.yard ?? '').toBe('')
+    })
+
+    it('leaves a diagram that a typed turn made where it is and reads the answer to its end', async () => {
+      const { aloud, world, state, listen, works, ends, readAloud } = setup()
+      world.workspace = { yard: 'Night shift' }
+      readAloud(true)
+      await listen()
+      works('typed')
+      ends('done', 'Drew the night shift.', MADE)
+      await settled()
+      expect(world.shown).toEqual([])
+      expect(aloud.asked).toHaveLength(1)
+      aloud.begin()
+      aloud.end()
+      expect(aloud.cancelled).toBe(0)
+      expect(state().reading).toBeNull()
+    })
   })
 })

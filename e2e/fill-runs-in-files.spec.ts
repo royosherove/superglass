@@ -2,12 +2,12 @@ import { writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp } from './helpers.ts'
+import { openApp, pictureAtRest } from './helpers.ts'
 
 /**
  * A plain shape whose fill runs from one colour into another shows that run in the files that are saved of its
- * drawing: in the SVG file and in the design document, in its direction and turned with the shape. Each is read
- * as the browser paints it.
+ * drawing: in the SVG file and in the design document, in its direction and turned with the shape. The floor of
+ * a zone runs there as it does on the stage. Each is read as the browser paints it.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -134,6 +134,9 @@ const apart = (one: Rgb, other: Rgb): number => Math.max(...one.map((part, at) =
 /** How light a colour is: the sum of its three parts. White is 765, the dark blue 163. */
 const light = ([r, g, b]: Rgb): number => r + g + b
 
+/** How far the difference of light between the two ends of a floor in a file may lie from that on the stage: the stage blends in its own light. */
+const FLOOR_AS_ON_STAGE = 30
+
 /** Near the side where the run of each direction starts and near the side where it ends, on a box 200 by 100. */
 const ENDS: Record<string, readonly [Place, Place]> = {
   down: [[0, -40], [0, 40]],
@@ -249,4 +252,88 @@ test('a saved SVG file laid twice as text into one page, the first copy not show
   expect(apart(middle, ground)).toBeGreaterThan(40)
   expect(apart(top, middle)).toBeLessThanOrEqual(3)
   expect(apart(foot, middle)).toBeLessThanOrEqual(3)
+})
+
+/** A court: a zone as faint as a zone comes, 360 by 240, with two stalls and a lane between them inside it. */
+const COURT = { id: 'n_court', kind: 'zone', label: 'Court', x: 0, z: 0, size: size(360, 240) }
+const STALLS = [
+  { id: 'n_east', kind: 'box', label: 'East', x: -90, z: -30, size: size(110, 60), style: { fill: '#3b2f2f' } },
+  { id: 'n_west', kind: 'box', label: 'West', x: 90, z: -30, size: size(110, 60), style: { fill: '#3b2f2f' } },
+]
+const LANE = { id: 'e_lane', source: 'n_east', target: 'n_west', style: { color: '#ff2fa8', width: 4 } }
+
+/** Near the two ends of the floor of the court, clear of the stalls; then on each stall beside its name, and on the lane. */
+const ON_THE_FLOOR: readonly Place[] = [[-150, 90], [150, 90]]
+const INSIDE: readonly Place[] = [[-130, -50], [130, -50], [0, -30]]
+
+/** Lays a new drawing of the court in this style with its stalls and its lane, seen whole in the flat view, and answers the SVG file that is saved of it. */
+const savedCourt = (page: Page, style: object): Promise<string> =>
+  page.evaluate(
+    async ({ court, stalls, lane }) => {
+      const store = window.__app.useDoc.getState()
+      store.newDocument('Court')
+      const layerId = window.__app.useDoc.getState().doc.layers[0].id
+      for (const shape of [court, ...stalls]) store.addNode({ layerId, ...shape })
+      store.addEdge(lane)
+      window.__app.useUI.getState().select({ nodeIds: [], edgeIds: [] })
+      window.__app.bridge.camera.fit('all', { animate: false })
+      return (await window.__app.exportApi.exportDiagram('svg', {})).blob.text()
+    },
+    { court: { ...COURT, style }, stalls: STALLS, lane: LANE },
+  )
+
+/** The colours that the stage paints at places of a shape, from the middle of the shape in the units of the drawing, in a picture taken at rest. */
+async function paintedOnStage(page: Page, id: string, places: readonly Place[]): Promise<Rgb[]> {
+  const picture = (await pictureAtRest(page)).toString('base64')
+  return page.evaluate(
+    async ({ png, shape, at }) => {
+      const { bridge } = window.__app
+      const group = bridge.root.scene.getObjectByName(`node:${shape}`)
+      const camera = bridge.root.camera
+      camera.updateMatrixWorld()
+      group.updateWorldMatrix(true, false)
+      const rect = bridge.root.gl.domElement.getBoundingClientRect()
+      const image = new Image()
+      image.src = `data:image/png;base64,${png}`
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = image.width
+      canvas.height = image.height
+      const pen = canvas.getContext('2d')!
+      pen.drawImage(image, 0, 0)
+      return at.map(([x, z]) => {
+        const on = group.localToWorld(group.position.clone().set(x, 0, z)).project(camera)
+        return [...pen.getImageData(Math.round(rect.left + ((on.x + 1) / 2) * rect.width), Math.round(rect.top + ((1 - on.y) / 2) * rect.height), 1, 1).data].slice(0, 3)
+      })
+    },
+    { png: picture, shape: id, at: places },
+  )
+}
+
+test('a saved SVG file paints the floor of a zone that runs as far from end to end as the stage does, and what stands inside the zone as the file of the zone in one colour', async ({ page }, testInfo) => {
+  await openApp(page, 'sample=tiny&app=basic&mode=2d')
+  const cold = await savedCourt(page, { fill: BETWEEN })
+  const svg = await savedCourt(page, { ...RUNS, fillDirection: 'right' })
+  const [onStageStart, onStageEnd] = await paintedOnStage(page, COURT.id, ON_THE_FLOOR)
+  const [[start, end, ...inside], [coldStart, coldEnd, ...coldInside]] = (await paintedOn(page, [{ svg, shape: 'court' }, { svg: cold, shape: 'court' }], [...ON_THE_FLOOR, ...INSIDE]))!
+
+  // The file of the zone in one colour is one colour from end to end; the floor that runs is lighter where it starts.
+  expect(apart(coldStart, coldEnd)).toBeLessThanOrEqual(3)
+  const inFile = light(start) - light(end)
+  const onStage = light(onStageStart) - light(onStageEnd)
+  expect(onStage, JSON.stringify({ onStageStart, onStageEnd })).toBeGreaterThan(120)
+  expect(Math.abs(inFile - onStage), JSON.stringify({ start, end, onStageStart, onStageEnd })).toBeLessThanOrEqual(FLOOR_AS_ON_STAGE)
+
+  // The stalls and the lane are painted as in the file of the zone in one colour.
+  expect(inside).toEqual(coldInside)
+  expect(inside[2][0], 'the lane is pink').toBeGreaterThan(inside[2][1] + 100)
+
+  const path = testInfo.outputPath('court.svg')
+  writeFileSync(path, svg)
+  const own = await page.context().newPage()
+  await own.setViewportSize({ width: 900, height: 620 })
+  await own.goto(pathToFileURL(path).href)
+  expect(await fillsOfOwnPage(own, 'svg')).toEqual({ fills: 1, astray: 0, idsTwice: 0 })
+  await own.screenshot({ path: testInfo.outputPath('court-saved.png') })
+  await page.screenshot({ path: testInfo.outputPath('court-stage.png') })
 })

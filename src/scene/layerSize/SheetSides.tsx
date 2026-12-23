@@ -6,17 +6,16 @@ import * as THREE from 'three'
 import type { Rect2 } from '../../model/geometry'
 import { layerById } from '../../model/layers'
 import type { Color, ID, Vec2 } from '../../model/types'
-import { docOnStage } from '../../store/docOnStage'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { setHoverCursor } from '../handles/cursor'
 import { hotHandle, useHandleState } from '../handles/handleStore'
-import { pickNode } from '../interaction/pick'
 import { noRaycast } from '../stage/sheets/noRaycast'
-import { nameOnRay, tabResponds } from '../stage/sheets/tabHit'
+import { tabResponds } from '../stage/sheets/tabHit'
 import { stageView } from '../stage/viewState'
 import { beginSideDrag, sideHandleId } from './sideDrag'
 import { sideGive } from './sideGive'
+import { sideGivesWay } from './sideGivesWay'
 import { sideMet } from './sideHit'
 import type { SideMet } from './sideHit'
 import { outward, sideAxis, sideRun, SIDES } from './sides'
@@ -28,9 +27,9 @@ import type { Side } from './sides'
  * drags it (./sideDrag.ts). On a sheet with an outline of its own a side is the part of the rim that lies nearest
  * to it (./sides.ts, `sideRun`): any point of the rim takes the pointer for one of the four.
  * Nothing of it is drawn while the pointer is elsewhere. A side takes the pointer
- * where a name tab does (stage/sheets/tabHit.ts) and the tool is the one that selects; a name, a shape and
- * whatever else stands nearer to the eye than the side keeps its press. The sides of a locked layer show nothing:
- * no arrow and no wider side, since its sheet is not sized.
+ * where a name tab does (stage/sheets/tabHit.ts) and the tool is the one that selects; a name, a shape, the line
+ * of a loop, a band of a Sankey (./sideGivesWay.ts) and whatever else stands nearer to the eye than the side keeps
+ * its press. The sides of a locked layer show nothing: no arrow and no wider side, since its sheet is not sized.
  */
 
 /**
@@ -81,8 +80,7 @@ function SideStrip({ layerId, rect, rim, side, locked }: SideStripProps) {
         const stretch = sideMet(raycaster.ray, camera, get().size, from, to, sideAxis(side))
         if (stretch && (!met || stretch.distance < met.distance)) met = stretch
       }
-      // A name keeps its press, and so does a shape under the pointer though the side runs in front of it.
-      if (!met || nameOnRay(raycaster.ray) !== null || pickNode(docOnStage(useDoc.getState().doc), raycaster.ray, () => true) !== null) return
+      if (!met || sideGivesWay(raycaster.ray)) return
       cursor.current = met.cursor
       hits.push({ distance: met.distance, point: met.point, object: this })
     }

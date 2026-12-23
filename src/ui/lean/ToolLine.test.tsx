@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, createElement } from 'react'
 import type { Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { startedSomething } from '../../commands/defs/startedTestkit'
 import { resetApp } from '../../commands/defs/testkit'
@@ -14,8 +14,9 @@ import { CONNECT, MORE, NOTHING_TO_PLAY, nothingToPlayFrom, PLAY, PRESSED_WORDS_
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import { asSentence, kindName } from '../../model/shapeWords'
 import { LESS_MOTION_HOLDS_LOOPS } from '../../factory/words/nothingPlays'
+import { ARRIVE_MS, edgeArrival, resetLiveChanges, startLiveChanges } from '../../scene/liveChanges'
 import { useLoopsAlone } from '../../sim/loopsPlay'
-import { advanceFlow, WAVE_BOUND_SECONDS, waveUnderWay } from '../../sim/simStore'
+import { advanceFlow, flowEngine, WAVE_BOUND_SECONDS, waveUnderWay } from '../../sim/simStore'
 import { somethingPlays } from '../../sim/pulse'
 import { docOf } from '../../sim/testkit'
 import { useDoc } from '../../store/docStore'
@@ -481,6 +482,28 @@ describe('“Play” on the tool line of the simple UI', () => {
     expect([grey(), isLit(), useLoopsAlone.getState().flows, ran, run().run, said()]).toEqual([false, true, true, [PLAY_OR_PAUSE], null, []])
     press(play()!)
     expect([grey(), isLit(), useLoopsAlone.getState().flows, run().run, said()]).toEqual([false, false, false, null, []])
+  })
+
+  it('is live from the moment a connector comes between two shapes that stay out of a run by a change that is no drag, and once the connector has drawn itself in with no further change of the drawing: a press then sends a dot along it, with no run made and nothing said', () => {
+    const CAME = 70_000
+    const now = vi.spyOn(performance, 'now').mockReturnValue(CAME)
+    // The listener of the app, started before the line is drawn: it notes an arrival at the change itself.
+    const stop = startLiveChanges()
+    onTestFinished(() => {
+      stop()
+      resetLiveChanges()
+    })
+    act(() => page.root.render(<ToolLine />))
+    act(() => useDoc.getState().setDocument(docOf([{ id: 'kiln', concept: 'threat-process' }, { id: 'shelf', x: 240, concept: 'threat-data-store' }])))
+    expect(grey()).toBe(true)
+    let fires = ''
+    act(() => void (fires = useDoc.getState().addEdge({ source: 'kiln', target: 'shelf' })!))
+    expect([edgeArrival(fires) < 1, grey()]).toEqual([true, false])
+    now.mockReturnValue(CAME + ARRIVE_MS + 1)
+    expect([edgeArrival(fires) < 1, grey()]).toEqual([false, false])
+    press(play()!)
+    act(() => advanceFlow(1 / 30, true))
+    expect([ran, flowEngine.packets.filter((dot) => dot.edgeId === fires).length > 0, said(), run().run]).toEqual([[PLAY_OR_PAUSE], true, [], null])
   })
 
   it('is live and unlit again once the wave of that press has ended by itself, as the full interface shows Play then; a press plays the wave again and lights it', () => {

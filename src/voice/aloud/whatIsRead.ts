@@ -90,9 +90,12 @@ const spoken = (line: string): string =>
 
 const ended = (sentence: string): string => (ENDS_A_SENTENCE.test(sentence) ? sentence : `${sentence.replace(/[\s,;(-]+$/, '')}.`)
 
+/** A sentence's end before a blank; the full stop that closes "e.g." or "i.e." as a word of its own is none. */
+const BETWEEN_SENTENCES = /(?<!\b(?:[Ee]\.g|[Ii]\.e)(?=\.))([.!?…]["”’)\]]*)\s+/g
+
 /** The sentences of a line; the line's end ends its last one, so a list's item and a title are sentences. */
 function sentencesOf(line: string): string[] {
-  const sentences = line.replace(/([.!?…]["”’)\]]*)\s+/g, '$1\n').split('\n')
+  const sentences = line.replace(BETWEEN_SENTENCES, '$1\n').split('\n')
   return sentences.map(ended)
 }
 

@@ -216,17 +216,20 @@ function Sign() {
   const { words, struck, says } = heardOf(said)
   const agent = agentOf(state, chatSeen, agentSignOff)
   const line = shortLineOf(said, chatSeen)
-  const level = { '--voice-level': Math.min(1, state.level * 4) } as CSSProperties
+  // While the head says that an answer is read, the level and the stretch are the loudspeaker's: the dot stands still.
+  const still = reading && !trying
+  const speaking = state.stretch === 'speaking' && !still
+  const level = { '--voice-level': still ? 0 : Math.min(1, state.level * 4) } as CSSProperties
   return stood(
     presenting,
     <div className="voice-sign" data-voice-sign={state.mic} data-voice-room={presenting ? '' : undefined} data-voice-short-size={LISTENING} style={level}>
       <div className="voice-sign__head">
-        {live && <span className="voice-sign__dot" data-voice-speaking={state.stretch === 'speaking' ? '' : undefined} />}
+        {live && <span className="voice-sign__dot" data-voice-speaking={speaking ? '' : undefined} />}
         <span className="voice-sign__state">{head.whole}</span>
         <span className="voice-sign__brief" aria-hidden="true">
           {head.brief}
         </span>
-        {state.mic === 'on' && state.stretch === 'speaking' && state.speakingSince !== null && <Seconds since={state.speakingSince} />}
+        {state.mic === 'on' && speaking && state.speakingSince !== null && <Seconds since={state.speakingSince} />}
       </div>
       <p className="voice-sign__line" aria-hidden="true" data-voice-line="">
         {line.words !== null && (

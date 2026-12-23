@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { describeView, DID, refusedBecause, workToFollow } from '../api/view'
 import { startPresenting } from '../commands/present'
 import { registerCommands, unregisterCommands } from '../commands/registry'
@@ -17,6 +17,7 @@ import { subDiagramsOf } from '../model/diagrams'
 import { loadSample } from '../samples'
 import type { ArchDocument, CameraPose, Scenario } from '../model/types'
 import { bridge } from '../scene/bridge'
+import { ARRIVE_MS, noteDocumentChange, resetLiveChanges } from '../scene/liveChanges'
 import { useLoopsAlone } from '../sim/loopsPlay'
 import { advanceFlow, BASIC_ONLY, endPlayingAlone, flowEngine, syncFlowTopology, useSim, VIDEO_PLAYS_FLOWS, WAVE_BOUND_SECONDS, waveFilmedByClip, waveUnderWay } from '../sim/simStore'
 import { docOf } from '../sim/testkit'
@@ -383,6 +384,27 @@ describe('playback where no piece of work would take a step', () => {
     expect((await play()).did).toBe(`${DID.done}; ${FLOWS_PLAYED_ONCE}`)
     frames(0.2)
     expect([alone(), reports().flow, dots()]).toEqual([{ playing: true, flows: true }, 'playing', onItsWay])
+  })
+
+  it('`play` asked while a connector between two shapes that stay out of a run still draws itself in sends no dot and says of none that it played: a run with no step is made, as before the connector came; asked once the connector stands, the wave is sent and the answer says so', async () => {
+    const CAME = 40_000
+    const now = vi.spyOn(performance, 'now').mockReturnValue(CAME)
+    onTestFinished(() => {
+      now.mockRestore()
+      resetLiveChanges()
+    })
+    useDoc.getState().setDocument(docOf([{ id: 'kiln', concept: 'threat-process' }, { id: 'shelf', x: 240, concept: 'threat-data-store' }]))
+    const before = useDoc.getState().doc
+    useDoc.getState().addEdge({ source: 'kiln', target: 'shelf' })
+    noteDocumentChange(before, useDoc.getState().doc, { now: CAME, animate: true })
+    now.mockReturnValue(CAME + ARRIVE_MS / 2)
+    expect(await play()).toEqual({ understood: true, did: DID.done })
+    frames(0.2)
+    expect([alone(), run().run?.items.length, dots()]).toEqual([{ playing: false, flows: false }, 0, []])
+    now.mockReturnValue(CAME + ARRIVE_MS + 1)
+    expect((await play()).did).toBe(`${DID.done}; ${FLOWS_PLAYED_ONCE}`)
+    frames(0.2)
+    expect([alone(), dots().length]).toEqual([{ playing: true, flows: true }, 1])
   })
 
   it('`play` sends the wave again beside loops that travel on since it ended, and says so of the flows', async () => {
