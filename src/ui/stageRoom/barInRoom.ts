@@ -18,6 +18,7 @@ import type { RoomScene } from '../../scene/stageRoom/room'
 import { sameData } from '../../scene/stageRoom/sameData'
 import type { Placed, RoomBox, RoomDrawing, RoomPoint, RoomSize } from '../../stageRoom'
 import { useDoc } from '../../store/docStore'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { endShapeBoxes, raisedOnScreen, screenBounds, selectionWorldPoints } from '../inspector/anchor'
 import type { Projector, ScreenRect } from '../inspector/anchor'
@@ -31,6 +32,9 @@ import type { Form, StageThing } from './useStagePlace'
  * selection it stands at. The room's one function gives it its place (src/stageRoom); nothing here chooses one.
  * EVERYTHING IS WORKED OUT IN PIXELS OF THE STAGE from this frame's camera and the scene's own books: it runs
  * inside the room's pass, where nothing of the page may be read.
+ * EVERY SHAPE IS READ AS THE STAGE DRAWS IT (store/shapeOnStage.ts): under a phase from which on a shape stands
+ * elsewhere or has another size, the bar stands at the shape that is drawn and the room is told the shapes in
+ * sight where they are drawn.
  */
 
 /**
@@ -193,19 +197,20 @@ function nothingInHand(doc: ArchDocument, project: Projector, stage: RoomSize): 
  * What the drawing says while no bar over a selection is on the page (`Room.sightSays`): nothing is selected, or
  * the stage is worked on directly (a drag, a name being typed: ui/SelectionToolbar.tsx), and the bar's own voice
  * (`selectionSays`) is away with it: without this voice the room would know no shape then, and a sign would
- * stand on whatever lies at its corner.
+ * stand on whatever lies at its corner. The shapes are those of the drawing as the stage draws it.
  */
 export function sightSays(): RoomScene {
   const root = bridge.root
   if (!root) return NOTHING_DRAWN
   const stage = sizeOf(root)
-  return nothingInHand(useDoc.getState().doc, onStage(root.camera, stage), stage)
+  return nothingInHand(withShapesOnStage(useDoc.getState().doc), onStage(root.camera, stage), stage)
 }
 
 /**
  * What the drawing says of the selection for the room's pass (`Room.sceneSays`): the box the bar stands at, the
  * selected shape itself, what stands on it and is its own, and the other shapes in sight. One for each bar on
- * the page: it keeps the selection's points of the diagram until the document or the selection changes.
+ * the page: it keeps the selection's points of the diagram until the selection changes or the drawing as the
+ * stage draws it is another object (the document changes, or a press on a phase or a step of a story changes a shape).
  *
  * THE BOX THE BAR STANDS AT is the selection as it is drawn, raised over what the selection carries, so that the
  * bar's first wish stands clear of it: the tip of the upright arrow and the handle for a height (3D, one shape),
@@ -228,7 +233,7 @@ export function selectionSays(): () => RoomScene {
   return () => {
     const root = bridge.root
     if (!root) return NOTHING_DRAWN
-    const { doc } = useDoc.getState()
+    const doc = withShapesOnStage(useDoc.getState().doc)
     const { selection, viewMode, gizmo } = useUI.getState()
     const onItsWay = selection.nodeIds.some((id) => nodeRise(id) !== 0)
     if (!onItsWay && (doc !== seenDoc || selection !== seenSelection)) {

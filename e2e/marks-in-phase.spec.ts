@@ -27,6 +27,7 @@ const MARKER_NEAR_PX = 50
 /** The box of a flag stands this near the middle of its shape: a flag stands at a corner. */
 const FLAG_NEAR_PX = 90
 const AT_ITS_SHAPE = { marker: 'at its shape', flag: 'at its shape' }
+const CLEAR_AND_TOLD = { bar: 'clear of its shape', room: 'told the shape as drawn' }
 
 type Spot = { x: number; y: number }
 type Box = Spot & { width: number; height: number }
@@ -85,6 +86,73 @@ async function show(page: Page, name: string): Promise<void> {
   await viewAtRest(page)
 }
 
+/** "Review" carried south of its row by the pointer with "Pilot" shown, selected still: where the file keeps it and where it is drawn from "Pilot" on. */
+async function carriedSouth(page: Page): Promise<{ first: Place; drawn: Place }> {
+  await show(page, 'Pilot')
+  const grip = await shapeOnPage(page, REVIEW)
+  await page.mouse.move(grip.x, grip.y)
+  await page.mouse.down()
+  await page.mouse.move(grip.x, grip.y + SOUTH_PX / 2, { steps: 4 })
+  await page.mouse.move(grip.x, grip.y + SOUTH_PX, { steps: 4 })
+  await page.mouse.up()
+  await viewAtRest(page)
+  return { first: await nodePosition(page, REVIEW), drawn: (await drawnAt(page, REVIEW))! }
+}
+
+/** The box round the body of "Review" on the page, at its base and at its top, with the body at that place of the drawing. */
+const bodyOnPage = (page: Page, at: Place): Promise<Box> =>
+  page.evaluate(
+    async ({ id, place }) => {
+      const { shapeCorners } = await import('/src/scene/hereMarker/corners.ts' as string)
+      const { bridge, useDoc } = window.__app
+      const { doc } = useDoc.getState()
+      const { camera, gl } = bridge.root!
+      camera.updateMatrixWorld()
+      const stage = gl.domElement.getBoundingClientRect()
+      const spots = (shapeCorners(doc, { ...doc.nodes[id], position: place }, 0) as { x: number; y: number; z: number }[]).map((corner) => {
+        const drawn = camera.position.clone().set(corner.x, corner.y, corner.z).project(camera)
+        return { x: stage.left + ((drawn.x + 1) / 2) * stage.width, y: stage.top + ((1 - drawn.y) / 2) * stage.height }
+      })
+      const left = Math.min(...spots.map((spot) => spot.x))
+      const top = Math.min(...spots.map((spot) => spot.y))
+      return { x: left, y: top, width: Math.max(...spots.map((spot) => spot.x)) - left, height: Math.max(...spots.map((spot) => spot.y)) - top }
+    },
+    { id: REVIEW, place: at },
+  )
+
+/** The bar over the selection where the room has placed it, and the box of the one selected shape as the room was told it at its last pass: both on the page; null for none. */
+const barAndTold = (page: Page): Promise<{ bar: Box | null; told: Box | null }> =>
+  page.evaluate(() => {
+    const stage = window.__app.bridge.root!.gl.domElement.getBoundingClientRect()
+    const placed = document.querySelector('[data-testid="selection-toolbar"][data-placed="true"]')?.getBoundingClientRect()
+    const shape = window.__app.stageRoom?.input.selection?.shape as Box | null | undefined
+    return {
+      bar: placed ? { x: placed.x, y: placed.y, width: placed.width, height: placed.height } : null,
+      told: shape ? { ...shape, x: stage.left + shape.x, y: stage.top + shape.y } : null,
+    }
+  })
+
+/** How much of the page two boxes share, each way: nothing one way where they share no pixel. */
+const shared = (a: Box, b: Box): { width: number; height: number } => ({
+  width: Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)),
+  height: Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)),
+})
+
+/**
+ * Where the bar over "Review" stands against the body of the shape as it is drawn, and which shape the room was
+ * told: the box it was told holds the middle of the place where the shape is drawn. Flat it does not hold the
+ * middle of the place where the shape is not drawn; in 3D that box is round the base and the top of the body.
+ */
+async function barStands(page: Page, drawn: Place, left: Place, flat: boolean): Promise<{ bar: string; room: string }> {
+  const { bar, told } = await barAndTold(page)
+  const across = bar && shared(bar, await bodyOnPage(page, drawn))
+  const toldTheOtherPlace = told !== null && flat && boxApart(told, await onPage(page, left)) === 0
+  return {
+    bar: !across ? 'none' : across.width > 0 && across.height > 0 ? `${Math.round(across.width)} x ${Math.round(across.height)} px across its shape` : 'clear of its shape',
+    room: !told ? 'told no shape' : boxApart(told, await onPage(page, drawn)) > 0 || toldTheOtherPlace ? 'told the place where the shape is not drawn' : 'told the shape as drawn',
+  }
+}
+
 test.beforeEach(async ({ page }) => {
   await withBothMarks(page)
 })
@@ -121,6 +189,27 @@ for (const [said, shell] of INTERFACES) {
       await expect.poll(() => marksStand(page, first, drawn), `${view}, after a press on "Today"`).toEqual(AT_ITS_SHAPE)
       await show(page, 'Pilot')
       await expect.poll(() => marksStand(page, drawn, first), `${view}, after a press on "Pilot"`).toEqual(AT_ITS_SHAPE)
+    }
+    expect(await selected(page)).toEqual([REVIEW])
+    expect(errors).toEqual([])
+  })
+
+  test(`${said}: the bar over a selected shape stands clear of the shape where the phase shown draws it and the room is told that shape, flat and in 3D, at each press on a phase`, async ({ page }) => {
+    const errors = await openApp(page, EXAMPLE + shell)
+    await viewAtRest(page)
+    const { first, drawn } = await carriedSouth(page)
+    expect(await selected(page)).toEqual([REVIEW])
+
+    for (const view of ['flat', 'in 3D']) {
+      const flat = view === 'flat'
+      if (!flat) await pressOrRun(page, 'view.3d')
+      await pressOrRun(page, 'view.fit')
+      await viewAtRest(page)
+      await expect.poll(() => barStands(page, drawn, first, flat), `${view}, with "Pilot" shown`).toEqual(CLEAR_AND_TOLD)
+      await show(page, 'Today')
+      await expect.poll(() => barStands(page, first, drawn, flat), `${view}, after a press on "Today"`).toEqual(CLEAR_AND_TOLD)
+      await show(page, 'Pilot')
+      await expect.poll(() => barStands(page, drawn, first, flat), `${view}, after a press on "Pilot"`).toEqual(CLEAR_AND_TOLD)
     }
     expect(await selected(page)).toEqual([REVIEW])
     expect(errors).toEqual([])

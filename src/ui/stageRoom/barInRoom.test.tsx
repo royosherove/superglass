@@ -9,12 +9,16 @@ import { dragOfShapes, getRoutes } from '../../geometry/routing'
 import { built } from '../../geometry/testing/builtRoutes'
 import { HOP_PX } from '../../hereMarker/place'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
-import type { ArchDocument } from '../../model/types'
+import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
+import type { ArchDocument, ID } from '../../model/types'
 import { bridge } from '../../scene/bridge'
 import { setTextBoxes } from '../../scene/factory/stageText'
+import { hold, moved } from '../../scene/stage/testing/laterPlace'
 import { readPage } from '../../scene/stageRoom/fixedOnPage'
 import { room } from '../../scene/stageRoom/room'
+import type { RoomScene } from '../../scene/stageRoom/room'
 import { useDoc } from '../../store/docStore'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { placeRoom } from '../../stageRoom'
@@ -32,12 +36,28 @@ vi.mock('../../scene/layerMotion/motion', async (original) => ({ ...(await origi
 
 vi.mock('../../geometry/path', async (importOriginal) => (await import('../../geometry/testing/builtRoutes')).pathThatCounts(importOriginal))
 
+/** The drawing of each read of the points of a selection, in the order of the reads. */
+const pointsRead = vi.hoisted(() => ({ of: [] as unknown[] }))
+vi.mock('../inspector/anchor', async (original) => {
+  const anchor = await original<typeof import('../inspector/anchor')>()
+  const selectionWorldPoints: typeof anchor.selectionWorldPoints = (doc, ...rest) => {
+    pointsRead.of.push(doc)
+    return anchor.selectionWorldPoints(doc, ...rest)
+  }
+  return { ...anchor, selectionWorldPoints }
+})
+
 /**
  * What the drawing says of the selection to the stage's room, and the bar's own words. A stage of 932 by 614
  * under a camera that looks straight down: a point of the world at x, z is drawn at 466 + x, 307 + z.
  */
 
 const STAGE = { width: 932, height: 614 }
+
+const { today: FIRST, pilot: LATER, scale: LAST } = FIXTURE_PHASES
+/** A shape of every phase of the drawing of three phases, and an empty place north of its row. */
+const CARRIED = 'n_review'
+const ELSEWHERE = { x: 40, z: -170 }
 
 beforeEach(() => {
   const camera = new THREE.OrthographicCamera(-STAGE.width / 2, STAGE.width / 2, STAGE.height / 2, -STAGE.height / 2, 0.1, 5000)
@@ -59,6 +79,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  hold(null)
+  pointsRead.of.length = 0
   for (const book of ['here', 'breaks', 'hand', 'handAsDrawn'] as const) setTextBoxes(book, [])
   rises.of = () => 0
   bridge.store = null
@@ -364,6 +386,154 @@ describe('the bar in the room’s pass', () => {
     act(() => useDoc.getState().updateNode('a', { position: { x: 0, z: 0 } }))
     frame()
     expect(bar().dataset.placed).toBe('true')
+  })
+
+  it('goes with its shape at a press on a phase in the next pass, and does not wait anew: it stands for the same selection', () => {
+    act(() => {
+      useDoc.getState().setDocument(moved(CARRIED, ELSEWHERE, LATER))
+      useUI.setState({ selection: { nodeIds: [CARRIED], edgeIds: [] } })
+    })
+    frame()
+    frame()
+    const whereTheFileHasIt = bar().style.transform
+    expect(bar().dataset.waits).toBe('false')
+    act(() => hold(LATER))
+    expect(bar().dataset.waits).toBe('false')
+    frame()
+    expect(bar().dataset.waits).toBe('false')
+    expect(bar().dataset.placed).toBe('true')
+    expect(bar().style.transform).not.toBe(whereTheFileHasIt)
+  })
+})
+
+describe('what the drawing says while a phase is shown from which on a shape is drawn otherwise', () => {
+  const LARGER = { width: 230, depth: 150 }
+  /** A shape of every phase that stays where the file has it. */
+  const STAYS = 'n_build'
+  /** A shape that comes in with the later phase. */
+  const COMES_LATER = 'n_reviewer_agent'
+  /** Two connectors at the carried shape: one of the first two phases, and one with a bend point that comes in with the last. */
+  const FROM_THE_CARRIED = 'e_review_manual_deploy'
+  const BENT_FROM_THE_CARRIED = 'e_review_deploy_pipeline'
+  /** Where the carried shape is drawn from the later phase on, in pixels of the stage. */
+  const DRAWN_AT = [STAGE.width / 2 + ELSEWHERE.x, STAGE.height / 2 + ELSEWHERE.z]
+
+  /** The drawing of three phases with the carried shape at that footprint: said of a phase on, or in the file itself. */
+  function sized(from: ID | null): ArchDocument {
+    const drawing = phasesFixture()
+    if (from === null) Object.assign(drawing.nodes[CARRIED].size, LARGER)
+    else drawing.nodes[CARRIED].later = [{ from, size: { ...LARGER } }]
+    return drawing
+  }
+
+  /** Opens that drawing with that phase shown and those shapes and connectors selected. */
+  function open(drawing: ArchDocument, phase: ID | null, nodeIds: ID[] = [CARRIED], edgeIds: ID[] = []): void {
+    useDoc.getState().setDocument(drawing)
+    hold(phase)
+    useUI.setState({ selection: { nodeIds, edgeIds } })
+    pointsRead.of.length = 0
+  }
+
+  /** What a bar that comes onto the page then says of it. */
+  function said(...opened: Parameters<typeof open>): RoomScene {
+    open(...opened)
+    return selectionSays()()
+  }
+
+  const middles = (scene: RoomScene): number[][] => scene.drawing.middles.map((middle) => [Math.round(middle.x), Math.round(middle.y)])
+
+  it.each([
+    ['stands in another place', (from: ID | null) => moved(CARRIED, ELSEWHERE, from)],
+    ['has another size', sized],
+  ])('says the ids, the box, the shape and the other shapes of a drawing whose file has the shape so, where the one selected shape %s from the phase shown on', (_, differing) => {
+    const drawn = said(differing(LATER), LATER)
+    expect(drawn.selection?.ids).toEqual([CARRIED])
+    expect(drawn.selection?.shape).not.toBeNull()
+    expect(drawn).toEqual(said(differing(null), LATER))
+    expect(drawn.selection?.box).not.toEqual(said(phasesFixture(), LATER).selection?.box)
+  })
+
+  it.each([
+    ['no phase', null],
+    ['the first phase', FIRST],
+  ])('with %s shown it says, to the number, what it says of the drawing without the entry', (_, phase) => {
+    const plain = said(phasesFixture(), phase)
+    expect(plain.selection?.shape).not.toBeNull()
+    expect(said(moved(CARRIED, ELSEWHERE, LATER), phase)).toEqual(plain)
+    expect(said(sized(LATER), phase)).toEqual(plain)
+  })
+
+  it('says a neighbour of the selection where the phase shown draws it, not where the file has it', () => {
+    const scene = said(moved(CARRIED, ELSEWHERE, LATER), LATER, [STAYS])
+    expect(middles(scene)).toContainEqual(DRAWN_AT)
+    expect(scene.drawing).toEqual(said(moved(CARRIED, ELSEWHERE, null), LATER, [STAYS]).drawing)
+  })
+
+  it('says every shape in sight where the phase shown draws it while no bar is on the page (sightSays)', () => {
+    open(moved(CARRIED, ELSEWHERE, LATER), LATER, [])
+    const scene = sightSays()
+    expect(middles(scene)).toContainEqual(DRAWN_AT)
+    open(moved(CARRIED, ELSEWHERE, null), LATER, [])
+    expect(scene).toEqual(sightSays())
+  })
+
+  it('says each of several selected shapes as it is drawn, the one that stands elsewhere too', () => {
+    const drawn = said(moved(CARRIED, ELSEWHERE, LATER), LATER, [STAYS, CARRIED])
+    expect(drawn.selection?.several).toHaveLength(2)
+    expect(drawn).toEqual(said(moved(CARRIED, ELSEWHERE, null), LATER, [STAYS, CARRIED]))
+    expect(drawn.selection?.several).not.toEqual(said(phasesFixture(), LATER, [STAYS, CARRIED]).selection?.several)
+  })
+
+  it('says the box round the route of a selected connector as the stage draws it, where an end stands elsewhere from an earlier phase on', () => {
+    const drawn = said(moved(CARRIED, ELSEWHERE, LATER), LAST, [], [BENT_FROM_THE_CARRIED])
+    expect(drawn.selection?.ends).not.toHaveLength(0)
+    expect(drawn).toEqual(said(moved(CARRIED, ELSEWHERE, null), LAST, [], [BENT_FROM_THE_CARRIED]))
+    expect(drawn.selection?.box).not.toEqual(said(phasesFixture(), LAST, [], [BENT_FROM_THE_CARRIED]).selection?.box)
+  })
+
+  it.each([
+    ['a later phase', LATER],
+    ['no phase', null],
+  ])('with %s shown and nothing changed, a hundred askings read the points of a selected connector once and ask the router once', (_, phase) => {
+    open(moved(CARRIED, ELSEWHERE, LATER), phase, [], [FROM_THE_CARRIED])
+    built.routes = 0
+    const says = selectionSays()
+    expect(says().selection?.ids).toEqual([FROM_THE_CARRIED])
+    const routed = built.routes
+    expect(routed).toBeGreaterThan(0)
+    for (let asked = 1; asked < 100; asked++) says()
+    expect(pointsRead.of).toHaveLength(1)
+    expect(built.routes).toBe(routed)
+  })
+
+  it('reads the points of the selection anew once at a press on another phase', () => {
+    open(moved(CARRIED, ELSEWHERE, LATER), LATER)
+    const says = selectionSays()
+    says()
+    says()
+    hold(FIRST)
+    says()
+    says()
+    expect(pointsRead.of).toHaveLength(2)
+  })
+
+  it('reads the very drawing of the store with no phase shown and no look told, and the drawing as the stage draws it with a later phase shown', () => {
+    open(moved(CARRIED, ELSEWHERE, LATER), null)
+    const says = selectionSays()
+    says()
+    hold(LATER)
+    says()
+    const { doc } = useDoc.getState()
+    expect(withShapesOnStage(doc)).not.toBe(doc)
+    expect(pointsRead.of).toEqual([doc, withShapesOnStage(doc)])
+    expect(pointsRead.of[0]).toBe(doc)
+    expect(pointsRead.of[1]).toBe(withShapesOnStage(doc))
+  })
+
+  it('says a selected shape that is not there in the phase shown at the place where the file has it, as with no phase shown', () => {
+    const whereTheFileHasIt = said(phasesFixture(), null, [COMES_LATER]).selection?.shape
+    expect(whereTheFileHasIt).not.toBeNull()
+    expect(said(phasesFixture(), FIRST, [COMES_LATER]).selection?.shape).toEqual(whereTheFileHasIt)
   })
 })
 

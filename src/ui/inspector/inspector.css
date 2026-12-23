@@ -550,9 +550,10 @@
   white-space: nowrap;
 }
 
-/* The name of the canvas picture, and of a picture on shapes, takes the room that "Remove" leaves, and is cut inside its chip where it is longer. */
+/* The name of the canvas picture, and of a picture on shapes, takes the room that "Remove" leaves, and is cut inside its chip where it is longer. The number of the corner radius takes that room too. */
 .insp-canvas-picture__name,
-.insp-picture-fill__name {
+.insp-picture-fill__name,
+.insp-corner-radius__number {
   flex: 1 1 0;
   min-width: 0;
 }

@@ -9,6 +9,7 @@ import { hasLoad, isTour, scenarioIdFromOutside, scenariosOf } from '../model/fa
 import { homeLoopsOf } from '../model/homeLoop'
 import { cutTo } from '../model/line'
 import { diagramIn } from '../model/ownEntry'
+import { phasesOf } from '../model/phases'
 import { PROJECTIONS } from '../model/choices'
 import type { ArchDocument, CameraPose, DiagramContent, ID, NodeItem, Projection, Scenario, Seconds } from '../model/types'
 import { NO_LOAD_BY_ACTION, partWhileMarked } from '../factory/whileQuiet'
@@ -21,7 +22,7 @@ import { closest, Fields, isRecord, LONGEST_FOUND_ID, show } from './fields'
 import { readShapeFilter } from './filterRead'
 import { homeLoopListed, homeLoopPicked, LOOPS_TAKES_ONE, MOST_LOOPS_LISTED, noHomeLoopCalled, noLoopsList } from './homeLoopSaid'
 import { quoted, textSaid } from './labelSaid'
-import { phaseAsked } from './phases'
+import { phaseAsked, phaseInHandSaid } from './phases'
 import type { PhaseStep } from './phases'
 
 /**
@@ -573,6 +574,10 @@ export interface ViewState {
   stop?: StopSaid
   /** The shapes of the drawing that have a breakpoint on this tab. Absent with none and from a tab of a build before it. */
   breakpoints?: BreakpointsSaid
+  /** The phase in hand, by its id. Absent with all phases at once, on a drawing with no phases and from a tab of a build before it. */
+  phase?: ID
+  /** Beside `phase` alone: the stage shows every phase whatever is in hand, as Bottleneck and Movie do. Absent where the stage shows the drawing as of that phase. */
+  everyPhaseDrawn?: true
 }
 
 /** A camera as a page reports it and as `saveView` takes it: where it stands, what it looks at, its lens and zoom. */
@@ -1341,6 +1346,8 @@ export function readViewState(input: unknown): ViewState {
   const slides = raw.presenting === true ? readSlides(raw.slides) : undefined
   const stop = readStop(raw.stop, raw.appMode === 'factory')
   const breakpoints = readBreakpoints(raw.breakpoints)
+  // The id alone, where it is one that a drawing may have: the name and the place of the phase are the drawing's to say.
+  const phase = typeof raw.phase === 'string' && isUsableId(raw.phase) ? raw.phase : undefined
   // Said only by a tab that says them: an older tab's report reads as it did.
   const reach: Partial<ViewState> = {
     ...(zoom === undefined ? {} : { zoom }),
@@ -1356,6 +1363,7 @@ export function readViewState(input: unknown): ViewState {
     ...(slides === undefined ? {} : { slides }),
     ...(stop === undefined ? {} : { stop }),
     ...(breakpoints === undefined ? {} : { breakpoints }),
+    ...(phase === undefined ? {} : { phase, ...(raw.everyPhaseDrawn === true ? { everyPhaseDrawn: true } : {}) }),
   }
   return {
     ...reach,
@@ -1623,6 +1631,12 @@ export function slideInHandSaid(slides: SlidesSaid): string | null {
   return `${word} ${at} of ${count}${slides.name === undefined ? '' : `, ${show(slides.name)}`}`
 }
 
+/** Whether the slide in hand is a phase, which the line of the interface then names with its place. */
+const slideNamesPhase = (slides: SlidesSaid | undefined): boolean => slides !== undefined && slides.word === 'phase' && slides.at > 0 && !slides.closing
+
+/** How the line of the phase in hand ends where the stage does not show the drawing as of that phase. */
+const EVERY_PHASE_DRAWN = '; the stage shows every phase, not this one alone'
+
 /** What the line of the interface says after the words that say that the tab presents: the slide in hand, or why there is none. */
 function slidesClause(slides: SlidesSaid | undefined): string {
   if (!slides) return ''
@@ -1662,8 +1676,10 @@ const presentingSaid = (view: ViewState): string => (view.presenting ? `${PRESEN
 
 /**
  * What a person is looking at, in a few plain lines for a language model: the view, the diagram on the stage,
- * what is selected, what is shown and which layers are in focus, with labels next to the ids, each name of the
- * drawing as an answer says one (`quoted`) and each word that the tab sent with its unseen marks written out
+ * what is selected, what is shown, the phase in hand (its name and its place, from the drawing that is handed, and
+ * whether the stage shows every phase all the same) and which layers are in focus, with labels next to the ids,
+ * each name of the drawing as an answer says one (`quoted`) and each word that the tab sent with its unseen marks
+ * written out
  * (`textSaid`, one pass as the text leaves); and in the AI
  * factory interface the view that is open, the scenario in hand and the part of it on the stage, the what-if,
  * the lens, the run and where the playhead is, the piece of work that is followed, what is picked, the
@@ -1700,6 +1716,9 @@ export function describeView(view: ViewState | null, document?: ArchDocument): s
     lines.push(`Selected: ${parts.join('; ')}`)
   }
   lines.push(view.shown === null ? 'Shown: everything' : `Shown: only ${view.shown.length} ${view.shown.length === 1 ? 'shape' : 'shapes'}: ${named(view.shown.map(shapeName))}`)
+  // Said once: not where the slide in hand names the phase already. An id that no phase of this drawing bears says nothing.
+  const phase = slideNamesPhase(view.slides) ? undefined : phaseInHandSaid(document ? phasesOf(document) : [], view.phase)
+  if (phase !== undefined) lines.push(`${phase.charAt(0).toUpperCase()}${phase.slice(1)}${view.everyPhaseDrawn ? EVERY_PHASE_DRAWN : ''}`)
   if (view.focusLayers.length > 0) lines.push(`Layers in focus: ${named(view.focusLayers.map(layerName))}`)
   if (view.activeLayer) lines.push(`Active layer (new shapes go here): ${layerName(view.activeLayer)}`)
   lines.push(...reachLines(view, shapeName, layerName))

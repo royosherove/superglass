@@ -20,6 +20,7 @@ import {
 import type { Caret, LineKind, Mark, Place, Range, Stepped } from './noteDocSteps'
 import { heldAfter } from './noteDocStepsTestkit'
 import { FACE, HEBREW, TYPED_TEXTS, blocksOfNote, numbersOf, sign } from './noteDocStepsTexts'
+import { CODE_AS_MARKDOWN } from '../noteDocWords'
 
 /**
  * Random steps, the same at every run: each run begins at a typed text or at a note with no words and takes
@@ -36,7 +37,7 @@ const STEPS = 12
 const KEYS = ['a', 'b', 'c d', 'word ', ' ', '  ', '\n', '*', '**', '`', '#', '# ', '- ', '1. ', '[', ']', '(https://example.com/a)', '!', '>', '_', '\\', FACE, HEBREW, sign(0x200f), '\t', sign(0xd83d), sign(0xde00)]
 const KINDS: readonly LineKind[] = ['text', 'heading', 'bullet', 'number']
 const MARKS: readonly Mark[] = ['strong', 'em', 'code']
-const REASONS = [BLOCKS_FULL, EMPTY_ALREADY, ITEMS_FULL, NO_ROOM, NOT_SAID, NOTHING_ABOVE, NOTHING_SELECTED, NOTHING_TO_DELETE, RUNS_FULL]
+const REASONS = [BLOCKS_FULL, CODE_AS_MARKDOWN, EMPTY_ALREADY, ITEMS_FULL, NO_ROOM, NOT_SAID, NOTHING_ABOVE, NOTHING_SELECTED, NOTHING_TO_DELETE, RUNS_FULL]
 
 /** Every line of words with its block, its item and its length. */
 function linesOf(blocks: readonly ExplanationBlock[]): Array<Place & { words: string }> {

@@ -277,6 +277,10 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   their last argument. With nothing handed in each answers the corners of the kind. The stage and the 3D model
   file hand it in. So do the saved SVG, PDF and deck: `export/flat/build.ts` asks once for each shape, and the
   flat shape carries the answer (`FlatShape.radius`) to its symbol, its pen line and its slide.
+  While a selected shape is a box or a rounded box (`answersRadius`), the Design tab shows the row "Corner
+  radius" after "Border" (`src/ui/inspector/CornerRadiusRow.tsx`, mounted by `ShapeColours`): the number that
+  the file holds or, where it says none, the corner of the kind, "Mixed" where the shapes differ, and "Remove"
+  while one says a radius, each in one undo step through `withRadius` on the boxes and rounded boxes alone.
 - Connector routes: `geometry/routing.ts` → `getRoutes(doc): Map<edgeId, RoutedEdge>` (memoised per document
   object, for the pictures its shapes have: when a set of pictures or official pictures come under a document
   that stays, the shapes whose picture is another are made anew (`shapeOf`, `picturesCount`), the lists, the
@@ -4431,7 +4435,9 @@ that one question (`bendsAsideAmong` there; `showsBends` of src/ui/connectors/ha
 document, and one test lists who on the stage reads it: the readable names, the selection box, the sheets of the
 layers, the fit of the view with what the camera keeps, the small 3D model of the diagram inside a shape, what
 a run and the data flow draw at a shape (src/scene/factory, src/scene/flow), the marker on what is selected
-(src/scene/hereMarker) and the start and end flags (src/scene/startEnd)
+(src/scene/hereMarker), the start and end flags (src/scene/startEnd), the signs of breakpoints
+(src/scene/breakpoints) and the bar over a selection with what the stage's room is told of the shapes in
+sight (src/ui/stageRoom)
 (src/store/shapeOnStage.sources.test.ts).
 The document of the store stays the file: showing a phase writes
 nothing, and every edit goes to the shape of the file. While a shape is drawn at a place that an entry of its

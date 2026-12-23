@@ -19,6 +19,11 @@ export interface SaysRadius {
 /** The kinds whose corners follow the word. */
 const ANSWERS: readonly ShapeKind[] = ['box', 'roundedBox']
 
+/** Whether the corners of a shape of this kind follow the word. */
+export function answersRadius(kind: ShapeKind): boolean {
+  return ANSWERS.includes(kind)
+}
+
 /** A number that can be a length: finite and over 0. */
 function isLength(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
@@ -36,7 +41,7 @@ function held(value: unknown): number | undefined {
  * taken as they are handed in, so a caller that shows a shape as another kind or size asks with those.
  */
 export function radiusDrawn(kind: ShapeKind, size: { width: number; depth: number } | undefined, style: SaysRadius | undefined): number | undefined {
-  if (!ANSWERS.includes(kind)) return undefined
+  if (!answersRadius(kind)) return undefined
   const word = held(style?.radius)
   const width: unknown = size?.width
   const depth: unknown = size?.depth

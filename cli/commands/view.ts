@@ -408,8 +408,8 @@ export const viewCommand: Command = {
   summary: 'see what is on screen in the app, or change it: select, show only, focus, hide a layer, frame, zoom, 2D / 3D',
   usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|show|2d|3d|frame|zoom|pan|orbit|open|close|say|scenario|flow|breakpoint|present|record|phase|pose] [arguments] [options]`,
   help: `With nothing after the diagram: says what the person who has it open in the app is looking at (the view,
-the inner diagram that is open, what is selected, what is shown, the layers in focus, and while they
-present, which slide is up).
+the inner diagram that is open, what is selected, what is shown, the phase in hand, the layers in focus,
+and while they present, which slide is up).
 
 With a verb: changes that view in every tab that has the diagram open. The diagram itself is never
 changed, nothing is saved and there is nothing to undo. Needs the server ("${NAME.command} serve"), because the

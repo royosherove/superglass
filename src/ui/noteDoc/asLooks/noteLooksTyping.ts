@@ -252,14 +252,14 @@ function lineBeside(blocks: readonly ExplanationBlock[], at: Caret, toward: 'bac
 const wayOf = (inputType: string): 'back' | 'forward' => (inputType.endsWith('Forward') ? 'forward' : 'back')
 
 /**
- * The caret that a deleting change is done from where the caret of the page stands at a picture, so that the
- * key takes only what the caret stands at. Among the words of a plate (`inPlate`) it is the side of that plate
+ * The caret that a deleting change is done from where the caret of the page stands at a picture or at a block of
+ * code, so that the key takes only what the caret stands at. Among the words of a plate (`inPlate`) it is the side of that plate
  * that the key comes from: the plate goes, and no picture beside it. On the side of a picture where the line
  * with no words yet is drawn (`around` is the caret that opens it), it is that line: the key closes the line
  * and takes no picture. Any other caret, and any other change, is done where it stands.
  */
 export function deletesFrom(blocks: readonly ExplanationBlock[], around: Caret | null, at: Caret, inputType: string, inPlate: boolean): Caret {
-  if (!inputType.startsWith('delete') || !besideAPicture(blocks, at)) return at
+  if (!inputType.startsWith('delete') || !besideAWholeLine(blocks, at)) return at
   const back = wayOf(inputType) === 'back'
   if (inPlate) return { ...at, offset: back ? 1 : 0 }
   if (around?.opens === undefined) return at
@@ -289,7 +289,7 @@ export function inputStep(blocks: readonly ExplanationBlock[], at: Caret | Range
   return away ? deleted(blocks, away, 'back') : deleted(blocks, at, toward)
 }
 
-/** The place of a point of the page: never past the words of its line, where a space that waits is drawn; beside a picture, before it or after it. */
+/** The place of a point of the page: never past the words of its line, where a space that waits is drawn; beside a picture or a block of code, before it or after it. */
 function placeOf(blocks: readonly ExplanationBlock[], stand: Stand): Place | null {
   const home = homesOf(blocks)[stand.line]
   const words = wordsByLine(blocks)[stand.line]
@@ -332,16 +332,16 @@ export function lineEndOf(pressed: Pressed): 0 | 1 | null {
   return pressed.key === start ? 0 : pressed.key === end ? 1 : null
 }
 
-/** True of a caret that stands before or after a picture, where the page has no line of words. */
-export const besideAPicture = (blocks: readonly ExplanationBlock[], at: Caret | Range | null): at is Caret =>
-  at !== null && !('from' in at) && at.opens === undefined && blocks[at.block]?.block === 'picture'
+/** True of a caret that stands before or after a picture or a block of code, where the page has no line of words of the note. */
+export const besideAWholeLine = (blocks: readonly ExplanationBlock[], at: Caret | Range | null): at is Caret =>
+  at !== null && !('from' in at) && at.opens === undefined && (blocks[at.block]?.block === 'picture' || blocks[at.block]?.block === 'code')
 
 /**
  * Where a key to an end of the line puts a caret that stands beside a picture: before the picture or after it.
- * Null where the caret stands in words, whose lines the page knows itself.
+ * Null where the caret stands in words or at a block of code, whose lines the page knows itself.
  */
 export function pictureEnd(blocks: readonly ExplanationBlock[], at: Caret | Range | null, end: 0 | 1): Caret | null {
-  return besideAPicture(blocks, at) ? { block: at.block, item: 0, offset: end } : null
+  return besideAWholeLine(blocks, at) && blocks[at.block].block === 'picture' ? { block: at.block, item: 0, offset: end } : null
 }
 
 /** Where a place of the note stands on the page; null where the note has no such line. */

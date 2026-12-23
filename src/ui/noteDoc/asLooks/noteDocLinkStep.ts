@@ -2,7 +2,7 @@ import { blocksOfMarks, marksOfBlocks } from '../../../model/explanationMarks'
 import { AS_NOTE, linkOf } from '../../../model/explanationRead'
 import type { ExplanationBlock, ExplanationRun } from '../../../model/types'
 import { ADDRESS_NOT_TAKEN, WORDS_NOT_A_LINK } from '../noteDocWords'
-import { homesOf, linesOf, NO_SUCH_PLACE, NOT_SAID, reworn, unlinked } from './noteDocSteps'
+import { homesOf, linesOf, NO_SUCH_PLACE, NOT_SAID, reworn, standsWhole, unlinked } from './noteDocSteps'
 import type { Caret, Line, Place, Range, Stepped } from './noteDocSteps'
 
 /**
@@ -95,7 +95,7 @@ function onlyTheAddressChanged(before: readonly Line[], after: readonly Line[], 
   return before.every((line, at) => {
     const stretch = stretches.find((one) => one.line === at)
     const [was, is] = [wornByCharacter(line.runs), wornByCharacter(after[at].runs)]
-    const sameWords = line.runs.map((run) => run.text).join('') === after[at].runs.map((run) => run.text).join('') && (line.picture === undefined) === (after[at].picture === undefined)
+    const sameWords = line.runs.map((run) => run.text).join('') === after[at].runs.map((run) => run.text).join('') && standsWhole(line) === standsWhole(after[at])
     return sameWords && was.every((worn, i) => worn.marks === is[i].marks && is[i].link === (stretch && i >= stretch.start && i < stretch.end ? address : worn.link))
   })
 }
@@ -115,7 +115,7 @@ function whyNotLaid(lines: readonly Line[], stretches: readonly Stretch[], addre
 }
 
 /**
- * An address put on the words of a range (each line of words gets its own link; a picture stays a picture), or
+ * An address put on the words of a range (each line of words gets its own link; a picture and a block of code stay as they are), or
  * taken off them where it is null. The caret stands at the later end and the range holds the same words after.
  * Where what was read back does not say exactly that, nothing is laid and the reason is said.
  */

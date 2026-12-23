@@ -45,6 +45,7 @@ import {
 import { ACCOUNT_ID_ROW, accountIdFull, AWS_ACCOUNT_ID_FORM, NO_ACCOUNT_ID } from './accountIdWords'
 import { BAR_LENGTH, barLengthHint, barLengthSaid } from './barWords'
 import { chordOf, colorProps, oneUndoStep } from './bind'
+import { CornerRadiusRow } from './CornerRadiusRow'
 import { DASH_OPTIONS, NO_DASH_CHOSEN } from './dashChoices'
 import { FillRunRow } from './FillRunRow'
 import { FractionSlider, LABEL_KEYS_CLOSING, LabelField, Tip, WordField } from './fields'
@@ -298,6 +299,7 @@ export function ShapeColours({ nodes, ids }: GroupProps) {
           />
         </Field>
       )}
+      <CornerRadiusRow nodes={nodes} />
       <Field label={nameColourLabel(nodes)}>
         <ColorField
           label={nameColourLabel(nodes)}

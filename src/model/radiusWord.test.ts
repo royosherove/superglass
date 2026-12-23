@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { RADIUS_BOUNDS, radiusDrawn, readRadiusWord, withRadius, withoutRadius } from './radiusWord'
+import { answersRadius, RADIUS_BOUNDS, radiusDrawn, readRadiusWord, withRadius, withoutRadius } from './radiusWord'
 import type { SaysRadius } from './radiusWord'
+import { SHAPE_KINDS } from './shapeFilter'
 import type { ShapeKind } from './types'
 import { EXTENT } from './validate'
 
@@ -130,5 +131,15 @@ describe('the hands that lay the radius and take it off', () => {
     expect(withRadius(round, 12)).toBe(round)
     expect(withoutRadius(style)).toBe(style)
     expect(withRadius(style, 0)).toBe(style)
+  })
+})
+
+describe('which kinds answer the radius of a style', () => {
+  it('a box and a rounded box answer, and no other kind of the list of kinds', () => {
+    expect(SHAPE_KINDS.filter(answersRadius).sort()).toEqual(['box', 'roundedBox'])
+  })
+
+  it.each(SHAPE_KINDS)('the kind %s draws a radius exactly where it answers', (kind) => {
+    expect(radiusDrawn(kind, WIDE, { radius: 12 }) !== undefined).toBe(answersRadius(kind))
   })
 })

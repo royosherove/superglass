@@ -86,6 +86,19 @@ export const stepOrNamedSaid = (step: PhaseStepWord, shown: string): string => `
 /** A phase's name as an answer says it: whole, on one line, between curly marks that it cannot close. */
 const nameSaid = nameInMarksWhole
 
+/** The phase at one place among the phases, as the phase in hand: its name and its place. */
+const inHandAt = (phases: readonly Phase[], at: number): string => `the phase in hand is ${nameSaid(phases[at].name)}, phase ${at + 1} of ${phases.length}`
+
+/**
+ * THE PHASE IN HAND IN WORDS: the phase that bears the id, with its name and its place among the phases of the
+ * drawing. A phase is found by its id alone, never by its name. Undefined for a drawing with no phases, for no
+ * id and for an id that no phase bears.
+ */
+export function phaseInHandSaid(phases: readonly Phase[], id: ID | null | undefined): string | undefined {
+  const at = phases.findIndex((phase) => phase.id === id)
+  return at < 0 ? undefined : inHandAt(phases, at)
+}
+
 /** Where a step of the phase in hand leads: the place of the phase that is in hand after it, whether that is another than before, and what a page says of it. */
 export interface PhaseStepped {
   to: number
@@ -104,7 +117,7 @@ export function phaseStepped(phases: readonly Phase[], inHand: ID | null, step: 
   const at = phases.findIndex((phase) => phase.id === inHand)
   const to = at < 0 ? (step === 'next' ? 0 : phases.length - 1) : at + (step === 'next' ? 1 : -1)
   if (!phases[to]) return { to: at, moved: false, said: `${nameSaid(phases[at].name)} is the ${step === 'next' ? 'last' : 'first'} phase` }
-  return { to, moved: true, said: `the phase in hand is ${nameSaid(phases[to].name)}, phase ${to + 1} of ${phases.length}` }
+  return { to, moved: true, said: inHandAt(phases, to) }
 }
 
 /** What the server answers a step on a drawing with no phases, before anything is sent; the way to a first phase follows it. */

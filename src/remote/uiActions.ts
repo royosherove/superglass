@@ -218,6 +218,17 @@ function whatIfSaid(): ID | null {
   return whatIf === null || whatIfIdleInRun() ? null : whatIf
 }
 
+/**
+ * The phase in hand, where the drawing has it, and beside it that the stage shows every phase all the same:
+ * asked of the one place that says where a phase holds the stage. A phase is of the drawing, so it is said
+ * beside a recorded run too.
+ */
+function phaseInHandNow(ui: Pick<UIState, 'phaseAt' | 'phaseHolds'>, doc: ArchDocument): Pick<ViewState, 'phase' | 'everyPhaseDrawn'> {
+  const { phaseAt } = ui
+  if (phaseAt === null || !phasesOf(doc).some((phase) => phase.id === phaseAt)) return {}
+  return { phase: phaseAt, ...(ui.phaseHolds === null ? { everyPhaseDrawn: true } : {}) }
+}
+
 /** What this tab shows right now, as it is reported to the server (and through it to an agent). */
 export function currentViewState(): ViewState {
   const ui = useUI.getState()
@@ -264,6 +275,7 @@ export function currentViewState(): ViewState {
     ...(slides === undefined ? {} : { slides }),
     ...breakpointsSaidNow(recorded),
     ...viewSeen(),
+    ...phaseInHandNow(ui, doc),
   }
   // Of a recorded run not where the stage went at a breakpoint's stop either: the window is said as it stood before (./viewReach.ts).
   return withWindowKept(view, recorded)

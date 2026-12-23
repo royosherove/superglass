@@ -34,6 +34,7 @@ import type { PlateUniforms } from '../factory/plate'
 import type { Box } from '../factory/plateLayout'
 import { setTextBoxes, textBoxesOf } from '../factory/stageText'
 import { noteSignPlaces } from '../factory/waitSource'
+import { hold } from '../stage/testing/laterPlace'
 import { BreakMarks } from './BreakMarks'
 import { BEAT_GROWS, MARK_ORDER, MARK_RISE, MARK_SIZE, markBox, markFoot, markSize, STOP_BEAT_MS, STOPPED_SIZE } from './breakRules'
 import { breakMarks } from './markAt'
@@ -187,6 +188,26 @@ describe('the sign of a breakpoint, on the stage', () => {
     expect(stamps()).toHaveLength(1)
     expect(mark.place.toArray()).toEqual([-80, nodeStandingTopY(doc(), doc().nodes.b), -40])
     expect(mark.place.toArray()).toEqual(markFoot(doc(), doc().nodes.b).toArray())
+  })
+
+  it('is pinned to the foot of its shape where the phase shown draws the shape, and where the file has it with no phase shown', () => {
+    const inPhases = diagram()
+    inPhases.phases = [
+      { id: 'p_first', name: 'First' },
+      { id: 'p_second', name: 'Second' },
+    ]
+    inPhases.nodes.b.later = [{ from: 'p_second', position: { x: 40, z: 200 } }]
+    act(() => useDoc.getState().setDocument(inPhases))
+    setBreakpoints(doc(), ['b'], true)
+    mount()
+    const top = nodeStandingTopY(doc(), doc().nodes.b)
+    expect(stamps().map((mark) => mark.place.toArray())).toEqual([[-80, top, -40]])
+    act(() => hold('p_second'))
+    frame()
+    expect(stamps().map((mark) => mark.place.toArray())).toEqual([[-40, top, 160]])
+    act(() => hold(null))
+    frame()
+    expect(stamps().map((mark) => mark.place.toArray())).toEqual([[-80, top, -40]])
   })
 
   it('turns with the shape: on one turned upside down the corner is at the page’s south-east', () => {

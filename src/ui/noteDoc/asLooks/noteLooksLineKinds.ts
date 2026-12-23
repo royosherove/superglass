@@ -2,7 +2,7 @@ import { wordsOfRuns } from '../../../model/explanation'
 import { blocksOfMarks } from '../../../model/explanationMarks'
 import { AS_NOTE } from '../../../model/explanationRead'
 import type { ExplanationBlock, HeadingDepth } from '../../../model/types'
-import { asKind, deleted, homesOf, linesOf } from './noteDocSteps'
+import { asKind, deleted, homesOf, linesOf, standsWhole } from './noteDocSteps'
 import type { Caret, LineKind, Place, Range, Stepped } from './noteDocSteps'
 
 /**
@@ -44,7 +44,7 @@ function begunBy(mark: string): Begins | null {
 export function begunAsTyped(blocks: readonly ExplanationBlock[], at: Caret | Range, typed: string): Stepped | null {
   if (typed !== ' ' || 'from' in at || at.opens !== undefined || at.space || at.offset === 0) return null
   const line = linesOf(blocks)[lineIn(homesOf(blocks), at)]
-  if (line?.kind !== 'text' || line.picture) return null
+  if (line?.kind !== 'text' || standsWhole(line)) return null
   const before = wordsOfRuns(line.runs).slice(0, at.offset)
   // A mark that begins a line is its first word: after a blank the reader is not asked, so it is asked once a line.
   const begins = /\s/u.test(before) ? null : begunBy(before)
@@ -58,8 +58,8 @@ export type PressedKind = 'bullet' | 'heading'
 
 /**
  * A press on the button of a list or of a heading: the line of the caret, or every line of words that the
- * selection reaches, becomes one; where each of them is one already, a paragraph again. Null beside a picture,
- * which is neither.
+ * selection reaches, becomes one; where each of them is one already, a paragraph again. Null beside a picture
+ * or a block of code, which is neither.
  */
 export function kindPressed(blocks: readonly ExplanationBlock[], at: Caret | Range, kind: PressedKind): Stepped | null {
   const homes = homesOf(blocks)
@@ -67,7 +67,7 @@ export function kindPressed(blocks: readonly ExplanationBlock[], at: Caret | Ran
   const lines = linesOf(blocks)
   const open = 'from' in at ? undefined : at.opens
   const [first, last] = ('from' in at ? [lineOf(at.from), lineOf(at.to)] : [lineOf(at), lineOf(at)]).sort((one, other) => one - other)
-  const reached = open !== undefined ? [] : lines.slice(first, last + 1).filter((line) => !line.picture)
+  const reached = open !== undefined ? [] : lines.slice(first, last + 1).filter((line) => !standsWhole(line))
   if (open === undefined && reached.length === 0) return null
   const has = open === undefined ? reached.every((line) => line.kind === kind) : open === kind
   return asKind(blocks, at, has ? 'text' : kind)

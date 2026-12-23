@@ -65,6 +65,20 @@ describe('the cost of one step on a note as it looks', () => {
     }
   })
 
+  it('is the note written twice and read once for a letter typed in a note that holds a block of code, whatever the size of the block', () => {
+    const row = 'ramp 100 an hour to cone 6, hold ten, cool closed.'
+    for (const size of [2_500, 5_000, 9_900]) {
+      const schedule = Array.from({ length: Math.floor(size / (row.length + 1)) }, () => row).join('\n')
+      const note = blocksOfNote(`Kiln log\n\n${sign(0x60).repeat(3)}\n${schedule}\n${sign(0x60).repeat(3)}\n\nUnloaded`)
+      expect(note.map((block) => block.block)).toEqual(['text', 'code', 'text'])
+      Object.assign(handed, { writes: 0, reads: 0, characters: 0 })
+      expect(typed(note, { block: 2, item: 0, offset: 8 }, 'x').ok).toBe(true)
+      expect(handed).toMatchObject({ writes: 2, reads: 1 })
+      expect(handed.characters).toBeGreaterThan(size * 0.9)
+      expect(handed.characters).toBeLessThanOrEqual(size + 40)
+    }
+  })
+
   it.each(CLOSES)('is that of a letter for the key that closes a mark typed by hand: %s', (_name, begun, last) => {
     for (const size of [2_500, 5_000, 9_900]) {
       const open = typed(noteOf(size), plain, begun)

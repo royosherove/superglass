@@ -452,6 +452,16 @@ test.describe('what a dropped file is, is told by what is in it', () => {
     expect((await shapes(page)).map((shape) => shape.label)).toEqual(['Bracket', 'Plate'])
   })
 
+  test('an FBX file is kept as a file and told what to export instead; a Blender file and a USD file let go together are told once', async ({ page }) => {
+    await openEmpty(page, 'sample=tiny&mode=2d')
+    const fbx = await dropOne(page, { name: 'crate.fbx', text: '; FBX 7.4.0 project file\nFBXHeaderExtension:  {\n}\n' }, { x: 420, y: 380 })
+    expect(fbx).toMatchObject({ kind: 'image', label: 'Crate', width: 96, depth: 120, picture: false })
+    await expect.poll(async () => await messages(page)).toContain('Superglass does not read FBX files: export an STL, an OBJ or a GLB instead. “crate.fbx” was added as the file “Crate”, kept inside this drawing.')
+    await letGo(page, [{ name: 'lamp.blend', text: 'BLENDER-v293REND' }, { name: 'lamp.usda', text: '#usda 1.0\ndef Xform "Lamp"\n{\n}\n' }], { x: 640, y: 380 })
+    await expect.poll(async () => await messages(page)).toContain('2 files were added as shapes, kept inside this drawing. Superglass does not read USD or Blender files: export an STL, an OBJ or a GLB instead.')
+    expect((await shapes(page)).map((shape) => shape.label)).toEqual(['Crate', 'Lamp', 'Lamp'])
+  })
+
   test('a file let go beside the stage is refused before the browser can open it, and told where files go: nothing is added and the page stays', async ({ page }) => {
     await openEmpty(page, 'sample=tiny&mode=2d')
     const address = page.url()

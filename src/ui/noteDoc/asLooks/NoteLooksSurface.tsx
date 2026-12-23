@@ -10,7 +10,7 @@ import { droppedWithWords, pastedPictures } from '../../explain/pictures'
 import { TOOLS } from '../../explain/words'
 import { Button, isImeKey, Toolbar } from '../../kit'
 import { TEXT_CUT } from '../noteDocBound'
-import { ADDRESS_NOT_TAKEN } from '../noteDocWords'
+import { ADDRESS_NOT_TAKEN, CODE_AS_MARKDOWN } from '../noteDocWords'
 import type { Way } from '../noteDocHandSteps'
 import { linked, linkInHand, wordsInHand } from './noteDocLinkStep'
 import { deleted, NOTHING_SELECTED, NOTHING_TO_DELETE, pictureLaid, sameBlocks } from './noteDocSteps'
@@ -19,10 +19,10 @@ import { kindPressed, sameWordsIn } from './noteLooksLineKinds'
 import type { PressedKind } from './noteLooksLineKinds'
 import { addressTyped } from './noteLooksLinkAddress'
 import { NoteLooksLinkRow } from './NoteLooksLinkRow'
-import { inAPlate, isPicture, OPEN_LINE, openLineOf, openWordsRead, pointOf, standOf, wordsRead } from './noteLooksPlaces'
+import { amongCodeLines, inAPlate, isPicture, OPEN_LINE, openLineOf, openWordsRead, pointOf, standOf, wordsRead } from './noteLooksPlaces'
 import type { Stand } from './noteLooksPlaces'
 import type { LookSteps, Stood } from './noteLooksTyping'
-import { AT_THE_CARET, besideAPicture, composed, deletesFrom, inputStep, lineEndOf, pasted, pictureEnd, pressed, REPLACES, rewrittenIn, selected, shownOf, SOFT_LINES, standOfPlace } from './noteLooksTyping'
+import { AT_THE_CARET, besideAWholeLine, composed, deletesFrom, inputStep, lineEndOf, pasted, pictureEnd, pressed, REPLACES, rewrittenIn, selected, shownOf, SOFT_LINES, standOfPlace } from './noteLooksTyping'
 
 /**
  * THE LOOK OF A STICKY NOTE THAT IS TYPED INTO. The note is drawn by the one renderer of blocks and the page
@@ -37,6 +37,11 @@ import { AT_THE_CARET, besideAPicture, composed, deletesFrom, inputStep, lineEnd
  * laid as a step, and the whole look is made anew from the note: whatever else stood in the page goes with the
  * old one. BESIDE A PICTURE the page has no line that the letters went into: the words that the input method ends
  * with are typed at the place where it began, as a line beside the picture.
+ *
+ * A BLOCK OF CODE stands among the lines as the renderer drew it, and no key changes a letter of it: it is typed
+ * between its fences, as Markdown. Before its first letter and after its last the caret is beside it, as beside
+ * a picture. Where the caret of the page, or an end of its selection, stands among its lines, a letter, a line
+ * break, a deleting key, Cut, a paste or a drop of words and an input method change nothing and say why.
  */
 /** What a dialog reaches of the look that is typed into. */
 export interface NoteLooksHandle {
@@ -96,15 +101,15 @@ const COMPOSES = new Set(['insertCompositionText', 'insertFromComposition', 'del
 /** How many steps can be taken back. */
 const STEPS_KEPT = 200
 
-/**
- * True of a selection that holds a picture, whichever of its ends was set first: there the page has no line that
- * the words of an input method are read from.
- */
-function holdsAPicture(blocks: readonly ExplanationBlock[], at: Caret | Words | null): boolean {
-  if (at === null || !('from' in at)) return false
+/** True of a selection that reaches a block of one of these kinds, whichever of its ends was set first. */
+function reaches(blocks: readonly ExplanationBlock[], at: Caret | Words | null | undefined, kinds: ReadonlyArray<ExplanationBlock['block']>): boolean {
+  if (!at || !('from' in at)) return false
   const [first, last] = [at.from.block, at.to.block].sort((one, other) => one - other)
-  return blocks.slice(first, last + 1).some((one) => one.block === 'picture')
+  return blocks.slice(first, last + 1).some((one) => kinds.includes(one.block))
 }
+
+/** The lines that stand whole: the page has no line there that the words of an input method are read from. */
+const WHOLE_LINES = ['picture', 'code'] as const
 
 /** The note at one moment of its typing: its Markdown and where the person stands, with the blocks that it reads as. */
 type Noted = Stood & { blocks: readonly ExplanationBlock[] }
@@ -178,7 +183,7 @@ export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, l
    * What stood when an input method began to write: the words of every line, and the place where its words are
    * typed; null where they are read from the page.
    */
-  const composing = useRef<{ drawn: Array<string | null>; typedAt: Caret | Words | null } | null>(null)
+  const composing = useRef<{ drawn: Array<string | null>; typedAt: Caret | Words | null; amongCode: boolean } | null>(null)
   /** The words that input methods ended with since the page was last read: two may end in one turn. */
   const ended = useRef<string[]>([])
   const readingBack = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -317,6 +322,20 @@ export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, l
     else if (tool === LINK) pressLink()
   }
 
+  /** True where the caret of the page, or either end of its selection, stands among the lines of a block of code. */
+  const amongCode = (): boolean => {
+    const [host, selection] = [surface.current, window.getSelection()]
+    if (!host || !selection) return false
+    const ends: Array<[Node | null, number]> = [[selection.anchorNode, selection.anchorOffset], [selection.focusNode, selection.focusOffset]]
+    return ends.some(([node, offset]) => node !== null && amongCodeLines(host, node, offset))
+  }
+
+  /** What changes nothing among the lines of a block of code: true where `among`, and the reason is said. */
+  const codeStays = (among = amongCode()): boolean => {
+    if (among) setWhy(CODE_AS_MARKDOWN)
+    return among
+  }
+
   /** A text of the clipboard or of a drag, laid as far as a note holds; it is said where something that is seen was left out of it. */
   const lay = (words: string, at: Caret | Words | null): void => {
     if (!at || words === '') return
@@ -332,6 +351,9 @@ export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, l
     const at = selected(blocks, null, standAt(range.startContainer, range.startOffset), standAt(range.endContainer, range.endOffset))
     return at && 'from' in at ? at : null
   }
+
+  /** Words that a browser reached from a caret, where they reach no block of code: a key at a caret never takes one. */
+  const clearOfCode = <Reached extends Words | null | undefined>(words: Reached): Reached | null => (reaches(blocks, words, ['code']) ? null : words)
 
   /**
    * The words from the caret to where the page ends its line that way: null where the caret stands at that end,
@@ -356,11 +378,13 @@ export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, l
   const beforeInput = (event: InputEvent): void => {
     if (event.isComposing || COMPOSES.has(event.inputType)) return
     event.preventDefault()
+    // A mark over a selection wears its words and leaves a block as it is: every other change is of its letters.
+    if (!event.inputType.startsWith('format') && codeStays()) return
     const here = standing()
     const atACaret = here !== null && !('from' in here)
-    const named = atACaret && !AT_THE_CARET.has(event.inputType) ? namedBy(event) : null
+    const named = atACaret && !AT_THE_CARET.has(event.inputType) ? clearOfCode(namedBy(event)) : null
     const soft = atACaret && !named ? SOFT_LINES.get(event.inputType) : undefined
-    const line = soft && toLineEnd(soft)
+    const line = soft && clearOfCode(toLineEnd(soft))
     // A word that replaces others is laid over words, named or selected: with a caret alone it is no step.
     const at = named ?? line ?? (atACaret && event.inputType === REPLACES ? null : here)
     // Where the page has no words that way in its line, the chord of a line is Backspace or Delete, as in a field.
@@ -381,6 +405,7 @@ export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, l
     if (!host || !began) return
     select.current = caret
     setMade((times) => times + 1)
+    if (began.amongCode) return void setWhy(CODE_AS_MARKDOWN)
     if (began.typedAt === null || words.length === 0) return step(composed(blocks, caret, openWordsRead(host), rewrittenIn(began.drawn, wordsRead(host))))
     let [before, at]: [Noted | null, Caret | Words] = [drawnNow(), began.typedAt]
     for (const typed of words) {
@@ -410,7 +435,7 @@ export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, l
   const onCompositionStart = (): void => {
     if (!surface.current || composing.current) return
     const stood = standing()
-    composing.current = { drawn: wordsRead(surface.current), typedAt: besideAPicture(blocks, stood) || holdsAPicture(blocks, stood) ? stood : null }
+    composing.current = { drawn: wordsRead(surface.current), typedAt: besideAWholeLine(blocks, stood) || reaches(blocks, stood, WHOLE_LINES) ? stood : null, amongCode: amongCode() }
   }
   // A browser may still write the composed words after it says that the input method ended: read after it has.
   const onCompositionEnd = (event: CompositionEvent): void => {
@@ -423,13 +448,13 @@ export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, l
     event.preventDefault()
     const files = onPictures ? pastedPictures(event.clipboardData) : []
     if (files.length > 0) onPictures?.(files)
-    else lay(event.clipboardData.getData('text/plain'), standing())
+    else if (!codeStays()) lay(event.clipboardData.getData('text/plain'), standing())
   }
 
   const onCut = (event: ClipboardEvent): void => {
     event.preventDefault()
     const at = standing()
-    if (!at || !('from' in at)) return
+    if (codeStays() || !at || !('from' in at)) return
     event.clipboardData.setData('text/plain', window.getSelection()?.toString() ?? '')
     step(deleted(blocks, at, 'back'))
   }
@@ -453,7 +478,7 @@ export function NoteLooksSurface({ text, blocks, pictures, onPictures, onType, l
       // The caret of the page goes under the point: a picture is laid after the line of the caret.
       if (point) window.getSelection()?.collapse(point.node, point.offset)
       onPictures?.(files)
-    } else lay(event.dataTransfer.getData('text/plain'), (point && selected(blocks, caret, point.stand, point.stand)) ?? standing())
+    } else if (!codeStays(point && surface.current ? amongCodeLines(surface.current, point.node, point.offset) : amongCode())) lay(event.dataTransfer.getData('text/plain'), (point && selected(blocks, caret, point.stand, point.stand)) ?? standing())
   }
 
   const onDragOver = (event: DragEvent): void => {

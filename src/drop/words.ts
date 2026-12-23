@@ -23,6 +23,33 @@ export const altKept = (alt: string): string => `${alt} was held: it is kept as 
 /** What is said wherever a CAD file is kept as a file: by the hint while one is held, and once it was added. */
 export const CAD_NOT_DRAWN = `${NAME.display} does not draw CAD files (STEP, IGES) yet`
 
+/**
+ * The word that a sentence says of each form of a file of another 3D program, by the teller's word for it
+ * (`OtherProgramForm` of tell.ts, which this file does not import: the stage hands the teller's word on, so the
+ * type check holds the two lists equal), in the order a sentence names them: ONE FORM A LINE.
+ */
+const OTHER_PROGRAMS = {
+  fbx: 'FBX',
+  collada: 'Collada',
+  usd: 'USD',
+  blender: 'Blender',
+} as const
+
+/** A form of a file of another 3D program, as a sentence is handed it. */
+export type OtherProgram = keyof typeof OTHER_PROGRAMS
+
+/** What a file of another 3D program is exported as instead, each with its article: forms that are read (`FORMS_READ`). */
+export const EXPORT_INSTEAD: readonly string[] = ['an STL', 'an OBJ', 'a GLB']
+
+/**
+ * What is said of dropped files of other 3D programs, of these forms: that they are not read, and what to export
+ * instead. Of one form it has eighty letters at the most: a line that shows the beginning of a saying shows it whole.
+ */
+export function exportInstead(forms: readonly OtherProgram[]): string {
+  const words = Object.entries(OTHER_PROGRAMS).flatMap(([form, word]) => (forms.includes(form as OtherProgram) ? [word] : []))
+  return `${NAME.display} does not read ${inARow(words, 'or')} files: export ${inARow(EXPORT_INSTEAD, 'or')} instead.`
+}
+
 /** What files are told while presenting, as they come over the page: nothing changes before a room. */
 export const WHILE_PRESENTING = 'Leave presenting to add files'
 
@@ -202,6 +229,8 @@ export interface Taken {
   kept?: 'server' | 'drawing'
   /** The file is a CAD file (STEP, IGES), which is kept as a file and not drawn. */
   cad?: boolean
+  /** The file is of another 3D program, in this form: it is kept as a file and not read. */
+  other?: OtherProgram
   /** The file was asked whether it is a diagram, since its type or its name call it one, and is none: it is kept as a file and not opened. */
   noDiagram?: boolean
   /** What else is said of this file, as a sentence about "it": how much coarser its model is drawn, or why it is kept as a file. */
@@ -251,8 +280,10 @@ const HELD_OF: Record<Sent, (count: number) => string> = {
   form: (count) => `a small form of ${count === 1 ? '1 3D model' : `${count} 3D models`}`,
 }
 
-/** Several things in a row, as a sentence says them: "a", "a and b", "a, b and c". */
-const inARow = (things: readonly string[]): string => (things.length <= 1 ? (things[0] ?? '') : `${things.slice(0, -1).join(', ')} and ${things.at(-1)}`)
+/** Several things in a row, as a sentence says them: "a", "a and b", "a, b and c"; with `last`, "a, b or c". */
+function inARow(things: readonly string[], last = 'and'): string {
+  return things.length <= 1 ? (things[0] ?? '') : `${things.slice(0, -1).join(', ')} ${last} ${things.at(-1)}`
+}
 
 /** Where a store holds something of one file, as the end of its sentence: the file as it came, or what the page made of it. */
 function keptOf({ as, kept }: Taken): string {
@@ -291,6 +322,12 @@ function notDrawnWords(taken: readonly Taken[]): string {
   return kinds.map(({ why, one }) => ` ${why}: ${taken.length === 1 ? 'it' : one} is kept as a file.`).join('')
 }
 
+/** What to export in place of the files of other 3D programs among the taken: one sentence for all of them, and nothing where there is none. */
+function exportWords(taken: readonly Taken[]): string {
+  const forms = taken.flatMap(({ other }) => (other ? [other] : []))
+  return forms.length > 0 ? exportInstead(forms) : ''
+}
+
 /** What stands in place of what is said about the files past the first few: how many of them there are. */
 const moreSaidWords = (more: number): string =>
   ` And ${more.toLocaleString('en-US')} more ${more === 1 ? 'file has' : 'files have'} something said about ${more === 1 ? 'it' : 'them'} that is left out here.`
@@ -298,19 +335,23 @@ const moreSaidWords = (more: number): string =>
 /**
  * The one sentence of a drop that says what was taken: each file's shape by its name, or how many; what was
  * uploaded or is kept inside the drawing, which of a picture is the page's copy and of a 3D model a small form
- * of it; that a CAD file, and a JSON file that is no diagram, is kept as a file; and what else is said of
+ * of it; that a CAD file, and a JSON file that is no diagram, is kept as a file; what to export in place of the
+ * files of other 3D programs, once for all of them; and what else is said of
  * a file, which is named before it where several were taken: of the first few of them, and the others are
  * counted. A file's name, and the name that its shape took from it, is said as `saidName` says a name. What one
- * file is (`what`) stands before all of it, so that a line that shows only the beginning of a sentence shows that.
+ * file is (`what`), or what to export in its place, stands before all of it, so that a line that shows only the
+ * beginning of a sentence shows that.
  */
 export function takenWords(taken: readonly Taken[]): string {
   if (taken.length === 1) {
     const [one] = taken
     const named = saidName(one.shape, '')
     const added = `${saidName(one.file, 'A file')} was added as the ${AS[one.as]}${named && ` ${named}`}${keptOf(one)}.${notDrawnWords(taken)}`
-    return one.what ? `${one.what} ${added}` : `${added}${one.said ? ` ${one.said}` : ''}`
+    const what = one.what ?? exportWords(taken)
+    return what ? `${what} ${added}` : `${added}${one.said ? ` ${one.said}` : ''}`
   }
   const { named, more } = firstFew(taken.filter((one) => one.said))
   const each = named.map((one) => ` ${saidName(one.file, 'A file')}: ${one.said}`)
-  return `${taken.length} files were added as shapes${whereOf(taken)}.${notDrawnWords(taken)}${each.join('')}${more > 0 ? moreSaidWords(more) : ''}`
+  const exported = exportWords(taken)
+  return `${taken.length} files were added as shapes${whereOf(taken)}.${notDrawnWords(taken)}${exported && ` ${exported}`}${each.join('')}${more > 0 ? moreSaidWords(more) : ''}`
 }

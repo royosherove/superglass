@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { tell } from '../drop/tell'
 import type { Lists, Told } from '../drop/tell'
-import { typeOfBytes, UNKNOWN_TYPE } from '../files/kinds'
+import { FILE_TYPES, typeOfBytes, UNKNOWN_TYPE } from '../files/kinds'
 import type { FileType } from '../files/kinds'
 import { formatRow } from '../import/testing/rows'
 import { fixture } from './fixtures/read'
@@ -63,6 +63,14 @@ describe('whether a file can be handed to an agent', () => {
     it('still offers every text that was offered before the list: a name that no row tells', () => {
       expect(readableEntry({ name: 'plan.mmd', type: 'text/plain', bytes: 300 })).toBe('offer')
       expect(readableEntry({ name: 'ci.yml', type: 'text/plain', bytes: 300 }, lists)).toBe('offer')
+    })
+
+    it('judges a file of another 3D program as a file that nothing told, for every type: its text is offered, a picture says nothing, any other is no text', () => {
+      for (const word of ['fbx', 'collada', 'usd', 'blender'] as const) expect(FILE_TYPES.map((type) => readable(type, word))).toEqual(FILE_TYPES.map((type) => readable(type, 'unknown')))
+      expect(new Set(FILE_TYPES.map((type) => readable(type, 'unknown')))).toEqual(new Set(['offer', 'none', 'notText']))
+      const names = ['crate.fbx', 'crate.dae', 'crate.usd', 'crate.usda', 'crate.usdc', 'crate.usdz', 'crate.blend']
+      expect(names.map((name) => readableEntry({ name, type: 'text/plain', bytes: 300 }))).toEqual(names.map(() => 'offer'))
+      expect(names.map((name) => readableEntry({ name, type: UNKNOWN_TYPE, bytes: 300 }))).toEqual(names.map(() => 'notText'))
     })
   })
 

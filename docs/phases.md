@@ -52,7 +52,10 @@ the window shows no numbers and no "Roadmap", and Play (Space) sends data only w
 and a connector. In Build, Story, Simulate, Observe and "Phases", with a phase in hand, a run is of the drawing as
 of that phase: work starts and travels only where the phase has a shape and a connector, with the numbers that
 the phases up to it change. An agent that reads the view is told which phase such a run is of, and a
-run that you keep in the app while a phase is in hand is named with it, as in Run 3 (Pilot). In Bottleneck and Movie, and with "All phases at once", a run, a story and the
+run that you keep in the app while a phase is in hand is named with it, as in Run 3 (Pilot). An agent that
+asks what you are looking at is told the phase in hand and its place as well, as in The phase in hand is
+“Pilot”, phase 2 of 3, and where the stage shows every phase all the same, as in Bottleneck and Movie, it is
+told that too. In Bottleneck and Movie, and with "All phases at once", a run, a story and the
 numbers are of every phase at once. While such a run is on the stage, the status bar says "This run is of all
 phases at once." on a drawing where a thing is gone from a phase, a phase changes a number, or a shape is
 another shape or stands in another place from a later phase on. While the phase in hand does not have every

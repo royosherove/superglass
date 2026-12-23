@@ -18,7 +18,7 @@ import { droppedWithWords, pastedPictures, pictureFromFile } from '../explain/pi
 import { linkWaits, ownLine } from '../explain/tools'
 import { ADD_PICTURE, DONE, KEEP_MINE, KEEP_THERE, LINK_HELP, LOOK_EMPTY, MEANWHILE, MEANWHILE_AGAIN, nowGone, ONE_STAYS, PICTURE_HELP, PICTURE_SHOWS, THERE_NOW } from '../explain/words'
 import { Button, Dialog, Segmented, useModEnter } from '../kit'
-import { keepsWhatIsRead } from './asLooks/noteDocSteps'
+import { isTypedAsItLooks } from './asLooks/noteLooksGate'
 import { NoteLooksSurface } from './asLooks/NoteLooksSurface'
 import type { NoteLooksHandle } from './asLooks/NoteLooksSurface'
 import { noSteps } from './asLooks/noteLooksTyping'
@@ -32,7 +32,7 @@ import { keepNote } from './noteDocKeep'
 import { keepModeUsed, modeLastUsed } from './noteDocLastMode'
 import { holdsTheSame, noteThereNow } from './noteDocMeanwhile'
 import type { NoteThere } from './noteDocMeanwhile'
-import { DRAWING_IS_FULL, FIELD, HOLDS_CODE, linksGoTo, LOOK, LOOKS_FIELD, MODE, MODES, NO_WORDS_NOW, NOT_A_NOTE_NOW, NOT_AS_IT_LOOKS, NOT_OF_FOUR_KINDS, saidOfLook, TITLE } from './noteDocWords'
+import { DRAWING_IS_FULL, FIELD, linksGoTo, LOOK, LOOKS_FIELD, MODE, MODES, NO_WORDS_NOW, NOT_A_NOTE_NOW, NOT_AS_IT_LOOKS, NOT_OF_FOUR_KINDS, saidOfLook, TITLE } from './noteDocWords'
 import type { Mode } from './noteDocWords'
 import './noteDoc.css'
 
@@ -60,7 +60,8 @@ import './noteDoc.css'
  * A SWITCH OF TWO AT THE HEAD: "Markdown" is the field with the look beside it; "As it looks" is the look alone,
  * typed into (./asLooks/NoteLooksSurface.tsx). One truth under both: the Markdown of this body. The switch itself
  * changes no letter of it; a key in the look writes it anew from what it reads as, so the look is typed into
- * only where that loses nothing: where the reader left nothing out and reads its own writing as the same note.
+ * only where that loses nothing (./asLooks/noteLooksGate.ts says where). A block of code stands in such a look
+ * and is typed around.
  * The dialog opens the way the switch was last pressed in this browser (./noteDocLastMode.ts), with the keyboard
  * where a person types; a note that cannot be typed as it looks opens under Markdown that once.
  *
@@ -106,8 +107,7 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
   const linked = useMemo(() => newLinks(read.blocks, []), [read])
   /** The steps taken in the look: kept while the way is switched, let go where the Markdown itself is typed into. */
   const looksSteps = useRef(noSteps())
-  const holdsCode = useMemo(() => read.blocks.some((block) => block.block === 'code'), [read])
-  const typedAsItLooks = useMemo(() => read.notes.length === 0 && !holdsCode && keepsWhatIsRead(read.blocks), [read, holdsCode])
+  const typedAsItLooks = useMemo(() => isTypedAsItLooks(typed, read), [typed, read])
   /** As the dialog opens, the way last pressed in this browser; Markdown this once where the note as it opens cannot be typed as it looks. */
   const [mode, setMode] = useState<Mode>(() => (typedAsItLooks ? modeLastUsed() : 'markdown'))
   /** True until the switch is pressed: the look that stands as the dialog opens takes the keyboard, one that a press brings leaves it where it is. */
@@ -341,7 +341,7 @@ export default function NoteDocBody({ typedAhead }: { typedAhead: string }) {
             ) : (
               <>
                 <p id={lookLabel} className="note-doc__mind" role="status">
-                  {holdsCode ? HOLDS_CODE : NOT_AS_IT_LOOKS}
+                  {NOT_AS_IT_LOOKS}
                 </p>
                 {look}
               </>

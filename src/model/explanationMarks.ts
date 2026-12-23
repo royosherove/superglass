@@ -269,6 +269,37 @@ const closes = (line: Fence | null, opened: Fence): boolean => line !== null && 
 const withLineFeeds = cleanerOf({ lineEnds: /\r\n?/g })
 
 /**
+ * The fences that open a block of code in a text, in their order, as the reader of blocks walks its lines: a
+ * line that begins as a fence inside an open block opens nothing: it closes the block or is a line of it.
+ */
+function fencesThatOpen(text: string): Fence[] {
+  const opening: Fence[] = []
+  let opened: Fence | null = null
+  for (const line of withLineFeeds(text).split('\n')) {
+    const fence = fenceOf(line)
+    if (opened) {
+      if (closes(fence, opened)) opened = null
+    } else if (fence) {
+      opened = fence
+      opening.push(fence)
+    }
+  }
+  return opening
+}
+
+/**
+ * True where a fence that opens a block of code in a text carries a word after its signs. The reader leaves that
+ * word out of the block, so the Markdown that is written from the blocks would not say it.
+ */
+export const fenceCarriesAWord = (text: string): boolean => fencesThatOpen(text).some((fence) => !fence.alone)
+
+/**
+ * How many fences open a block of code in a text. The reader lays no block where the lines between two fences
+ * are blank or where there are none, so such a text has more of these fences than blocks of code.
+ */
+export const openingFences = (text: string): number => fencesThatOpen(text).length
+
+/**
  * What a person typed in the field as an explanation, through the one reader: its blocks, and a sentence for
  * whatever the reader left out or read another way than it was written (`EXPLAIN_LIMITS.notes` at the most). Lines that follow each other are the
  * lines of one paragraph; a blank line ends it. A line that is only the mark of a picture in hand (`pictures`) is that picture:

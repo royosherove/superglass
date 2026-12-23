@@ -18,6 +18,8 @@ const SAMPLE = 'sample=agent-platform-2027&mode=2d'
 /** The small map in the card that came to the pointer, and the one in the card that is open. */
 const MAP = '.whatis .neighbours'
 const OPEN_MAP = '.whatis-open__card .neighbours'
+/** The card of the Simulate view on the stage. */
+const SIMULATE_CARD = '[data-testid="stage-card"][data-view="simulate"]'
 
 /** Where the middle of the shape with this name is on the page, in the flat view. */
 const middleOf = (page: Page, name: string) =>
@@ -44,6 +46,14 @@ async function restOn(page: Page, name: string): Promise<void> {
   await page.mouse.move(at.x, at.y, { steps: 8 })
   await expect(page.locator(MAP)).toBeVisible()
 }
+
+/**
+ * A page that opened in Simulate with its run playing: the run plays, and the card of the view stands on the
+ * stage. The view lays its card once its folder has loaded, a moment after the app is up, and the drawing then
+ * makes room for the card: the place of a shape is read after that.
+ */
+const runPlaysInSimulate = (page: Page) =>
+  page.waitForFunction((card) => window.__app.factory?.useRun.getState().playing === true && (document.querySelector(card)?.getBoundingClientRect().width ?? 0) > 0, SIMULATE_CARD)
 
 /** The hand takes the pointer off the stage: the card goes, and nothing on the page shows a way. */
 async function leave(page: Page): Promise<void> {
@@ -130,6 +140,7 @@ test('no dot while a run plays and none in the open card; a still arrowhead wher
   test.slow()
   await test.step('while a run plays the card shows no way, and shows it once the run is paused', async () => {
     await openApp(page, `${SAMPLE}&view=simulate&play=1`)
+    await runPlaysInSimulate(page)
     await restOn(page, 'Lead agent')
     const playing = await page.evaluate((map) => ({
       playing: window.__app.factory.useRun.getState().playing as boolean,
@@ -431,6 +442,7 @@ test('no dot on the drawing while a run plays or for a pointer that only passes;
   test.slow()
   await test.step('while a run plays the card comes and no dot shows; with the run paused the dots move', async () => {
     await openApp(page, `${SAMPLE}&view=simulate&play=1`)
+    await runPlaysInSimulate(page)
     await restOn(page, 'Lead agent')
     const playing = await page.evaluate(() => window.__app.factory.useRun.getState().playing as boolean)
     expect({ playing, ...(await dotsOf(page)) }).toMatchObject({ playing: true, visible: false, dots: [] })

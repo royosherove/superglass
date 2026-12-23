@@ -3,6 +3,7 @@ import { beginsAsFence, blocksOfMarks, joined, marksOfBlocks, picturesOfBlocks }
 import { AS_NOTE, readExplanation } from '../../../model/explanationRead'
 import type { ReadAs } from '../../../model/explanationRead'
 import type { ExplanationBlock, ExplanationRun, HeadingDepth } from '../../../model/types'
+import { CODE_AS_MARKDOWN } from '../noteDocWords'
 
 /**
  * The steps of typing a sticky note as it looks. Pure: each takes the blocks of a note and a caret or a range,
@@ -20,6 +21,10 @@ import type { ExplanationBlock, ExplanationRun, HeadingDepth } from '../../../mo
  *
  * A picture is never changed by a step. It is a line with two places, before it and after it: words typed there
  * are a line of their own beside it, and a deleting key takes it away, whole, only where the caret stands at it.
+ *
+ * A block of code is such a line too, and no step changes a letter of it: it is typed between its fences, as
+ * Markdown. It goes with the words of a range that holds it from its place before to its place after, and never
+ * by a deleting key at a caret, which changes nothing there and says so (`CODE_AS_MARKDOWN`).
  */
 
 /** What a line of words is: a paragraph, a heading, or an item of a list with dots or with numbers. */
@@ -30,8 +35,8 @@ export type Mark = 'strong' | 'em' | 'code'
 
 /**
  * A place in the words of a note: the block, the item of a list (0 elsewhere) and how many characters of that
- * line stand before it, in UTF-16 units. Never between the two units of one character. Beside a picture: 0
- * before it, 1 after it.
+ * line stand before it, in UTF-16 units. Never between the two units of one character. Beside a picture or a
+ * block of code: 0 before it, 1 after it.
  */
 export interface Place {
   block: number
@@ -94,7 +99,7 @@ export const saysNoWords = (text: string): boolean => asWords(text).trim() === '
 
 /**
  * Blocks or lines as one text to compare them by. A picture is megabytes: it is said by a number, the same
- * picture by the same number, so that two notes are compared in the time of their words.
+ * picture by the same number, so that two notes are compared in the time of their words and their code.
  */
 function comparable(said: readonly ExplanationBlock[] | readonly Line[], pictures: Map<string, number>): string {
   return JSON.stringify(said, (key, value: unknown) => {
@@ -113,22 +118,29 @@ export function sameBlocks<Said extends readonly ExplanationBlock[] | readonly L
 /* ------------------------------------------------------------------ lines */
 
 type Picture = Extract<ExplanationBlock, { block: 'picture' }>
+type Code = Extract<ExplanationBlock, { block: 'code' }>
 
-/** One line of a note as a step sees it: a paragraph, a heading, one item of a list; or a picture, which has no words. */
+/**
+ * One line of a note as a step sees it: a paragraph, a heading, one item of a list; or a picture or a block of
+ * code, which stands whole: it has no words, and two places.
+ */
 export interface Line {
   kind: LineKind
   runs: ExplanationRun[]
   /** The size of a heading under the first, as the note says it: it stays with the line while the line is a heading. */
   level?: HeadingDepth
   picture?: Picture
+  code?: Code
 }
+
+/** True for a line that stands whole, a picture or a block of code: no words, a place before it (0) and one after it (1). */
+export const standsWhole = (line: Line): boolean => line.picture !== undefined || line.code !== undefined
 
 export function linesOf(blocks: readonly ExplanationBlock[]): Line[] {
   return blocks.flatMap((block): Line[] => {
     if (block.block === 'picture') return [{ kind: 'text', runs: [], picture: block }]
     if (block.block === 'list') return block.items.map((runs) => ({ kind: block.ordered ? 'number' : 'bullet', runs }))
-    // A note that holds a block of code is not typed as it looks: here its text is one line of plain words.
-    if (block.block === 'code') return [{ kind: 'text', runs: [{ text: block.text }] }]
+    if (block.block === 'code') return [{ kind: 'text', runs: [], code: block }]
     return [block.block === 'heading' && block.level !== undefined ? { kind: 'heading', runs: block.runs, level: block.level } : { kind: block.block, runs: block.runs }]
   })
 }
@@ -136,9 +148,10 @@ export function linesOf(blocks: readonly ExplanationBlock[]): Line[] {
 /** Lines as blocks: items of one kind that follow each other are one list, as the reader reads them. */
 export function blocksOf(lines: readonly Line[]): ExplanationBlock[] {
   const blocks: ExplanationBlock[] = []
-  for (const { kind, runs, level, picture } of lines) {
+  for (const { kind, runs, level, picture, code } of lines) {
     const last = blocks[blocks.length - 1]
     if (picture) blocks.push(picture)
+    else if (code) blocks.push(code)
     else if (kind === 'heading') blocks.push(level === undefined ? { block: kind, runs } : { block: kind, runs, level })
     else if (kind === 'text') blocks.push({ block: kind, runs })
     else if (last?.block === 'list' && last.ordered === (kind === 'number')) last.items.push(runs)
@@ -147,21 +160,21 @@ export function blocksOf(lines: readonly Line[]): ExplanationBlock[] {
   return blocks
 }
 
-/** The block and the item of every line, in the order of `linesOf`: a picture is a line with no words. */
+/** The block and the item of every line, in the order of `linesOf`: a picture and a block of code are each a line with no words. */
 export function homesOf(blocks: readonly ExplanationBlock[]): Array<Pick<Place, 'block' | 'item'>> {
   return blocks.flatMap((block, at) => (block.block === 'list' ? block.items.map((_, item) => ({ block: at, item })) : [{ block: at, item: 0 }]))
 }
 
 const lengthOf = (line: Line): number => wordsOfRuns(line.runs).length
 
-/** The last place of a line: after its words, or after its picture. */
-const lastPlaceOf = (line: Line): number => (line.picture ? 1 : lengthOf(line))
+/** The last place of a line: after its words, or after what stands whole in it. */
+const lastPlaceOf = (line: Line): number => (standsWhole(line) ? 1 : lengthOf(line))
 
-/** How many pictures stand among the lines before one of them. */
-const picturesBefore = (lines: readonly Line[], line: number): number => lines.slice(0, line).filter((one) => one.picture).length
+/** How many lines that stand whole are among the lines before one of them. */
+const wholeBefore = (lines: readonly Line[], line: number): number => lines.slice(0, line).filter(standsWhole).length
 
-/** The words of every line as the look draws them, in the order of `homesOf`; null for a picture. */
-export const wordsByLine = (blocks: readonly ExplanationBlock[]): Array<string | null> => linesOf(blocks).map((line) => (line.picture ? null : wordsOfRuns(line.runs)))
+/** The words of every line as the look draws them, in the order of `homesOf`; null for a line that stands whole. */
+export const wordsByLine = (blocks: readonly ExplanationBlock[]): Array<string | null> => linesOf(blocks).map((line) => (standsWhole(line) ? null : wordsOfRuns(line.runs)))
 
 /**
  * True where these blocks, written as Markdown and read again as a note, are these very blocks: a step on them
@@ -170,7 +183,7 @@ export const wordsByLine = (blocks: readonly ExplanationBlock[]): Array<string |
 export const keepsWhatIsRead = (blocks: readonly ExplanationBlock[]): boolean => sameBlocks(blocksOfMarks(marksOfBlocks(blocks), picturesOfBlocks(blocks), AS_NOTE).blocks, blocks)
 
 /** True for a line that Markdown would not keep: no word in it, and no code that holds a space. */
-export const isEmpty = (line: Line): boolean => !line.picture && line.runs.every((run) => !run.code && run.text.trim() === '')
+export const isEmpty = (line: Line): boolean => !standsWhole(line) && line.runs.every((run) => !run.code && run.text.trim() === '')
 
 const isFirstHalf = (unit: number): boolean => unit >= 0xd800 && unit <= 0xdbff
 const isSecondHalf = (unit: number): boolean => unit >= 0xdc00 && unit <= 0xdfff
@@ -242,7 +255,7 @@ interface Stood {
   offset: number
 }
 
-/** Where a place stands among the lines; null where the note has no such place. Beside a picture: before it or after it. */
+/** Where a place stands among the lines; null where the note has no such place. Beside a line that stands whole: before it or after it. */
 function stoodAt(blocks: readonly ExplanationBlock[], lines: readonly Line[], place: Place): Stood | null {
   const line = homesOf(blocks).findIndex((home) => home.block === place.block && home.item === place.item)
   if (line < 0) return null
@@ -352,7 +365,7 @@ export interface Side {
 
 /**
  * The rest of a note around the lines that a step is handed, where it is handed the few lines near the caret of
- * a longer note (./noteDocStepsNear.ts). No picture stands on a side or among the lines. The bounds of a note
+ * a longer note (./noteDocStepsNear.ts). No picture and no block of code stands on a side or among the lines. The bounds of a note
  * are then held for the whole note, as if the step had been handed all of it.
  */
 export interface Around {
@@ -432,6 +445,12 @@ function pastABound(blocks: readonly ExplanationBlock[], lines: readonly Line[],
   return lines.some((line) => line.runs.length > bounds.runs) ? RUNS_FULL : undefined
 }
 
+/** How many lines of a text begin as a fence does. */
+const fencesIn = (text: string): number => text.split('\n').filter(beginsAsFence).length
+
+/** The texts of the blocks of code among these blocks, in their order. */
+const codeIn = (blocks: readonly ExplanationBlock[]): string[] => blocks.flatMap((block) => (block.block === 'code' ? [block.text] : []))
+
 /** Markdown read as the blocks of a note, with the pictures of `blocks` in hand and room for one more of each. */
 const readAs = (markdown: string, blocks: readonly ExplanationBlock[]): ExplanationBlock[] => blocksOfMarks(markdown, picturesOfBlocks(blocks), ONE_MORE).blocks
 
@@ -443,10 +462,16 @@ function settled(change: Laid, around?: Around): Stepped {
   const laid = withoutEmptyLines(change)
   const written = blocksOf(laid.lines.map((line) => ({ ...line, runs: joined(line.runs) })))
   const markdown = marksOfBlocks(written)
-  // No step of the look gives a block of code: a line that would be read as a fence is not typed here.
-  if (markdown.split('\n').some(beginsAsFence)) return refused(NOT_SAID)
+  // No step of the look gives a block of code: a line of words that would be read as a fence is not typed here.
+  // The writer lays two fences round each block and the lines of the block between them, as they are: where
+  // more lines of the Markdown begin as a fence than those, a line of words does.
+  const code = codeIn(written)
+  if (fencesIn(markdown) !== code.reduce((fences, text) => fences + 2 + fencesIn(text), 0)) return refused(NOT_SAID)
   if (wholeOf(around, laid.lines, markdown.length, written.length).text > bounds.text) return refused(NO_ROOM)
   const blocks = readAs(markdown, written)
+  // Every block of code is read again as itself, or the step is not done: none is changed and none is lost here.
+  const read = codeIn(blocks)
+  if (read.length !== code.length || read.some((text, nth) => text !== code[nth])) return refused(NOT_SAID)
   const lines = linesOf(blocks)
   const over = pastABound(blocks, lines, around)
   if (over !== undefined) return refused(over)
@@ -455,10 +480,10 @@ function settled(change: Laid, around?: Around): Stepped {
   const kept = marksOfBlocks(blocks)
   if (wholeOf(around, lines, kept.length, blocks.length).text > bounds.text) return refused(NO_ROOM)
   if (kept !== markdown && !sameBlocks(readAs(kept, blocks), blocks)) return refused(NOT_SAID)
-  if (laid.opens === undefined && laid.line >= 0 && laid.lines[laid.line].picture) {
-    // Beside a picture: the same picture of what was read, counted among the pictures.
-    const nth = picturesBefore(laid.lines, laid.line)
-    const line = lines.findIndex((one, at) => one.picture && picturesBefore(lines, at) === nth)
+  if (laid.opens === undefined && laid.line >= 0 && standsWhole(laid.lines[laid.line])) {
+    // Beside a line that stands whole: the same line of what was read, counted among those that stand whole.
+    const nth = wholeBefore(laid.lines, laid.line)
+    const line = lines.findIndex((one, at) => standsWhole(one) && wholeBefore(lines, at) === nth)
     return line < 0 ? refused(NOT_SAID) : { ok: true, blocks, caret: { ...homesOf(blocks)[line], offset: laid.offset } }
   }
   const before = wordsOfLines(laid.lines)
@@ -477,19 +502,20 @@ function settled(change: Laid, around?: Around): Stepped {
 /* ------------------------------------------------------------------ the steps */
 
 /**
- * Takes what stands from one place to another out of the lines, the pictures between them with the words: what
- * is left of the words of the two lines is one line of the first's kind, and the caret stands where they stood.
- * A picture that an end stands beside, on the side away from the other end, stays. Where nothing is left between
- * the two ends, the line with no words yet stands open there.
+ * Takes what stands from one place to another out of the lines, the pictures and the blocks of code between them
+ * with the words: what is left of the words of the two lines is one line of the first's kind, and the caret
+ * stands where they stood. A line that stands whole and that an end stands beside, on the side away from the
+ * other end, stays. Where nothing is left between the two ends, the line with no words yet stands open there.
  */
 function cutOut(lines: Line[], from: Stood, to: Stood): Laid {
   const [first, last] = [lines[from.line], lines[to.line]]
   if (from.line === to.line && from.offset === to.offset) return { lines, ...from }
-  const staysBefore = first.picture && from.offset === 1 ? [first] : []
-  const staysAfter = last.picture && to.offset === 0 ? [last] : []
-  const words = first.picture && last.picture ? [] : [{ ...(first.picture ? last : first), runs: [...part(first.runs, 0, from.offset), ...part(last.runs, to.offset, Number.POSITIVE_INFINITY)] }]
+  const [firstWhole, lastWhole] = [standsWhole(first), standsWhole(last)]
+  const staysBefore = firstWhole && from.offset === 1 ? [first] : []
+  const staysAfter = lastWhole && to.offset === 0 ? [last] : []
+  const words = firstWhole && lastWhole ? [] : [{ ...(firstWhole ? last : first), runs: [...part(first.runs, 0, from.offset), ...part(last.runs, to.offset, Number.POSITIVE_INFINITY)] }]
   lines.splice(from.line, to.line - from.line + 1, ...staysBefore, ...words, ...staysAfter)
-  if (words.length > 0) return { lines, line: from.line + staysBefore.length, offset: first.picture ? 0 : from.offset }
+  if (words.length > 0) return { lines, line: from.line + staysBefore.length, offset: firstWhole ? 0 : from.offset }
   if (staysBefore.length > 0) return { lines, line: from.line, offset: 1 }
   if (staysAfter.length > 0) return { lines, line: from.line, offset: 0 }
   return { lines, line: from.line - 1, offset: 0, opens: 'text' }
@@ -530,18 +556,20 @@ function typedInto(caret: Laid, words: string, around?: Around, bare = false): S
   return stepped
 }
 
-/** A line as a line of another kind: a heading under the first size says its size, and no other line has one. */
-function lineAs({ runs, picture }: Line, kind: LineKind, level: HeadingDepth | undefined): Line {
-  if (picture) return { kind: 'text', runs, picture }
+/** A line as a line of another kind: a heading under the first size says its size, and no other line has one. A line that stands whole stays as it is. */
+function lineAs(line: Line, kind: LineKind, level: HeadingDepth | undefined): Line {
+  if (standsWhole(line)) return line
+  const { runs } = line
   return kind === 'heading' && level !== undefined ? { kind, runs, level } : { kind, runs }
 }
 
 /**
  * Words laid where a caret stands among the lines: into the words of its line; as a line of their own in the line
- * with no words yet, and beside a picture, under it where the caret stands after it and above it where before.
+ * with no words yet, and beside a picture or a block of code, under it where the caret stands after it and above
+ * it where before.
  */
 function wordsLaid(caret: Laid, words: string, around?: Around, bare = false): Stepped {
-  const beside = caret.line >= 0 && caret.lines[caret.line].picture !== undefined
+  const beside = caret.line >= 0 && standsWhole(caret.lines[caret.line])
   if (caret.opens === undefined && !beside) return typedInto(caret, words, around, bare)
   const line = caret.opens !== undefined || caret.offset === 1 ? caret.line + 1 : caret.line
   const lines = [...caret.lines]
@@ -549,7 +577,7 @@ function wordsLaid(caret: Laid, words: string, around?: Around, bare = false): S
   return settled({ lines, line, offset: words.length }, around)
 }
 
-/** The runs of the line of a place; none beside a picture. */
+/** The runs of the line of a place; none beside a picture or a block of code. */
 function runsAt(blocks: readonly ExplanationBlock[], place: Place): readonly ExplanationRun[] {
   const block = blocks[place.block]
   if (block === undefined || block.block === 'picture' || block.block === 'code') return []
@@ -582,6 +610,9 @@ const unitsAt = (words: string, offset: number, back: boolean): number => (split
  * A PICTURE GOES ONLY WHERE THE CARET STANDS AT IT: by Backspace right after it and by Delete right before it,
  * with its line. From a line of words, or from the line with no words yet, the key that would reach a picture
  * takes nothing: the caret goes to stand at the picture, and the next press takes it.
+ *
+ * A BLOCK OF CODE NEVER GOES BY A KEY AT A CARET: beside it, and from a line that the key would join to it,
+ * nothing is changed and the reason is said. Only the line with no words yet is closed beside it.
  */
 export function deleted(blocks: readonly ExplanationBlock[], at: Caret | Range, toward: 'back' | 'forward'): Stepped {
   const lines = linesOf(blocks)
@@ -601,10 +632,13 @@ export function deleted(blocks: readonly ExplanationBlock[], at: Caret | Range, 
   if (!here) return refused(NO_SUCH_PLACE)
   if (back && at.space) return settled({ lines, ...here })
   const atPicture = lines[here.line].picture !== undefined
+  const atCode = lines[here.line].code !== undefined
   const inLine = back ? here.offset > 0 : here.offset < lastPlaceOf(lines[here.line])
+  if (inLine && atCode) return refused(CODE_AS_MARKDOWN)
   if (inLine && atPicture) return settled(pictureTaken(lines, here.line, back))
   const other = back ? here.line - 1 : here.line + 1
   if (!inLine && (other < 0 || other >= lines.length)) return refused(NOTHING_TO_DELETE)
+  if (!inLine && (atCode || lines[other].code)) return refused(CODE_AS_MARKDOWN)
   // Between two pictures the caret stands at both: the one on the side of the key goes.
   if (!inLine && atPicture && lines[other].picture) return settled(pictureTaken(lines, other, !back))
   const words = wordsOfRuns(lines[here.line].runs)
@@ -646,8 +680,8 @@ const kindAfter = (kind: LineKind): LineKind => (kind === 'heading' ? 'text' : k
 /**
  * Enter. Inside a line: the words after the caret are a line of their own. At the end of a line: a line with no
  * words opens after it. In an open item of a list: the item becomes a paragraph, which is how a list is left.
- * Beside a picture: a line with no words opens under it where the caret stands after it, above it where before.
- * With `around`, the blocks are a few lines of a longer note.
+ * Beside a picture or a block of code: a line with no words opens under it where the caret stands after it,
+ * above it where before. With `around`, the blocks are a few lines of a longer note.
  */
 export function newParagraph(blocks: readonly ExplanationBlock[], at: Caret, around?: Around): Stepped {
   const lines = linesOf(blocks)
@@ -659,7 +693,7 @@ export function newParagraph(blocks: readonly ExplanationBlock[], at: Caret, aro
   }
   const here = stoodAt(blocks, lines, at)
   if (!here) return refused(NO_SUCH_PLACE)
-  if (lines[here.line].picture) return settled({ lines, line: here.line + here.offset - 1, offset: 0, opens: 'text' }, around)
+  if (standsWhole(lines[here.line])) return settled({ lines, line: here.line + here.offset - 1, offset: 0, opens: 'text' }, around)
   if (here.offset === 0) return refused(NOTHING_ABOVE)
   const { kind, runs } = lines[here.line]
   if (here.offset === wordsOfRuns(runs).length) return settled({ lines, ...here, opens: kindAfter(kind) }, around)
@@ -671,12 +705,12 @@ export function newParagraph(blocks: readonly ExplanationBlock[], at: Caret, aro
 function lineBefore(blocks: readonly ExplanationBlock[], lines: readonly Line[], at: Caret | Range): number | null | undefined {
   if (!('from' in at) && at.opens !== undefined) return openAfter(blocks, at)
   const end = 'from' in at ? endsOf(blocks, lines, at)?.[1] : stoodAt(blocks, lines, at)
-  return end && end.line - (lines[end.line].picture && end.offset === 0 ? 1 : 0)
+  return end && end.line - (standsWhole(lines[end.line]) && end.offset === 0 ? 1 : 0)
 }
 
 /**
  * A picture laid as a line of its own after the line of the caret, or of the last of the selected words (a caret
- * before a picture has that picture after it: the new one stands above it); after
+ * before a picture or a block of code has that line after it: the new one stands above it); after
  * the last line where `at` is no place of the note. A line with no words opens after the picture and the caret
  * is in it: what is typed next stands under the picture. What the picture shows is typed in the Markdown: here
  * it says nothing yet.
@@ -723,7 +757,8 @@ export const marked = (blocks: readonly ExplanationBlock[], range: Range, mark: 
 
 /**
  * The line of the caret, or every line of words that a range reaches, as a paragraph, a heading (of the size
- * `level`; the first without one), or an item of a list with dots or with numbers. A picture stays a picture.
+ * `level`; the first without one), or an item of a list with dots or with numbers. A picture stays a picture
+ * and a block of code a block of code.
  */
 export function asKind(blocks: readonly ExplanationBlock[], at: Caret | Range, kind: LineKind, level?: HeadingDepth): Stepped {
   const lines = linesOf(blocks)

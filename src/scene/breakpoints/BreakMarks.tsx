@@ -8,6 +8,7 @@ import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useRunDebug } from '../../store/runDebug'
 import type { FlowStop, RunStop } from '../../store/runDebug'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { flowAtStop } from '../../ui/breakpoints/flowAtStop'
 import { invalidate } from '../bridge'
@@ -209,7 +210,7 @@ export function BreakMarks() {
     const root = group.current
     const made = drawing.current
     if (!root || !made) return
-    const { doc } = useDoc.getState()
+    const doc = withShapesOnStage(useDoc.getState().doc)
     const signs = signsDrawn(doc, useUI.getState())
     const stopHere = signs.length > 0 ? stopOnStage() : null
     const resolution = Math.max(1, Math.min(4, Math.ceil(stageFrame.pixelRatio.value * 2)))

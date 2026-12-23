@@ -1,4 +1,4 @@
-import { LISTS, toldByNameAmong } from '../drop/tell'
+import { isOtherProgram, LISTS, toldByNameAmong } from '../drop/tell'
 import type { Lists, Told } from '../drop/tell'
 import { isPicture } from '../files/kinds'
 import type { FileType } from '../files/kinds'
@@ -23,8 +23,9 @@ export function readable(type: FileType, told: Told, lists: Lists = LISTS): Read
   const format = lists.formats.find((row) => row.word === told)
   if (format !== undefined) return format.plainText && type === 'text/plain' ? 'offer' : 'notText'
   if (isNeverRead(told, lists.neverRead)) return 'notText'
-  // Such a file that its reader did not open and that was kept is the file it was before it was told.
-  if (told !== 'unknown' && told !== 'import-kept') return 'none'
+  // Such a file that its reader did not open and that was kept is the file it was before it was told, and a file
+  // of another 3D program is told by its name alone: each is judged by its type, as a file that nothing told.
+  if (told !== 'unknown' && told !== 'import-kept' && !isOtherProgram(told)) return 'none'
   if (type === 'text/plain') return 'offer'
   return isPicture(type) ? 'none' : 'notText'
 }

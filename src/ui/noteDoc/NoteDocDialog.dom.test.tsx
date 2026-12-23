@@ -18,7 +18,7 @@ import { FACE, HEBREW } from './asLooks/noteDocStepsTexts'
 import { CUT, NO_ROOM } from './noteDocBound'
 import { NOTE_DOC } from './noteDocCommands'
 import { NoteDocDialog } from './NoteDocDialog'
-import { HOLDS_CODE, linksGoTo, LOOK, LOOKS_FIELD, MODE, MODES, NOT_AS_IT_LOOKS, TITLE } from './noteDocWords'
+import { linksGoTo, LOOK, LOOKS_FIELD, MODE, MODES, NOT_AS_IT_LOOKS, TITLE } from './noteDocWords'
 
 /*
  * The dialog of a sticky note in a DOM without layout: what it opens with, what the look shows after a key, what
@@ -536,26 +536,45 @@ describe('the switch of two at the head of the dialog', () => {
     expect(sentences()).toEqual([])
   })
 
-  it('does not type into the look of a note that holds a block of code, and says why', async () => {
+  it('types into the look of a note that holds a block of code, says no sentence, and the switch alone keeps the Markdown to the letter', async () => {
     await open()
     type(WITH_CODE)
     choose('As it looks')
-    expect(typedInto()).toBeNull()
-    expect(sentences()).toEqual([HOLDS_CODE])
-    expect(look().querySelector('pre')!.textContent).toBe('plums  **4**\n  figs 3')
+    expect(typedInto()!.querySelector('pre')!.textContent).toBe('plums  **4**\n  figs 3')
+    expect(sentences()).toEqual([])
     choose('Markdown')
     expect(field().value).toBe(WITH_CODE)
+    // A fence of tildes stays one of tildes while no key is pressed in the look.
+    const tildes = WITH_CODE.replaceAll(FENCE, '~~~~')
+    type(tildes)
+    choose('As it looks')
+    expect(typedInto()).not.toBeNull()
+    choose('Markdown')
+    expect(field().value).toBe(tildes)
   })
 
-  it('opens a note that holds a block of code under Markdown, whichever way was pressed last', async () => {
+  it('opens a note that holds a block of code the way that was pressed last', async () => {
     await open()
     choose('As it looks')
     act(() => button('Done').click())
     act(() => useDoc.getState().updateNode('note', { label: WITH_CODE, labelAs: 'markdown' }))
     await open()
-    expect(field().value).toBe(WITH_CODE)
-    expect(typedInto()).toBeNull()
+    expect(typedInto()!.querySelector('pre')!.textContent).toBe('plums  **4**\n  figs 3')
     expect(sentences()).toEqual([])
+  })
+
+  it.each([
+    ['whose opening fence carries a word, which the look would write the note without', WITH_CODE.replace(FENCE, `${FENCE}tally`)],
+    ['with a letter that is not seen in its block of code', WITH_CODE.replace('figs', `figs${String.fromCharCode(8238)}`)],
+  ])('does not type into the look of a note %s, and says the sentence that stands', async (_name, text) => {
+    await open()
+    type(text)
+    choose('As it looks')
+    expect(typedInto()).toBeNull()
+    expect(sentences()).toEqual([NOT_AS_IT_LOOKS])
+    expect(look().querySelectorAll('pre')).toHaveLength(1)
+    choose('Markdown')
+    expect(field().value).toBe(text)
   })
 
   it('at Done makes a note whose only mark is a block of code a document, and a plain note again where the fences go', async () => {

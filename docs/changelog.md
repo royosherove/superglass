@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- Your agent knows which phase you have in hand. When it asks what you are looking at (`get_view`,
+  `superglass view <diagram>` or the view address of the server), the answer names the phase and its
+  place, as in The phase in hand is “Pilot”, phase 2 of 3. In Bottleneck and Movie, where every
+  phase is drawn, it says that too.
+- A sticky note that holds code can now be typed into under "As it looks". Type above the code, under
+  it and in every other line; the code itself stays as it is and is still changed under "Markdown".
+  Backspace next to the code does not delete it, and a key pressed inside it changes nothing: the
+  editor says so in one line. To remove the code, select it together with words around it and press
+  Backspace. A note whose code names a language after its opening fence is still typed as Markdown.
+- An FBX, Collada, USD or Blender file dropped on a drawing is kept as a file, and Superglass
+  says in one sentence that it does not read that kind of file and what to export instead: an
+  STL, an OBJ or a GLB. It says so too where the file is too large to keep.
+- Phases: the bar of buttons over a selection stands at the selected shape where the phase shown
+  draws it, and clear of it, flat and in 3D. Move a shape with a later phase shown, then step
+  through the phases: the bar goes with the shape, and in the first phase it stands where it
+  stood. The sign of a breakpoint goes with its shape in the same way.
+- Set how round the corners of a box are in the Design tab. Select one or more boxes or rounded
+  boxes: the row Corner radius, under Border, takes a number, steps with Arrow Up and Arrow Down
+  (Shift for ten) and has Remove, which gives a shape back its usual corners. It says Mixed where
+  the shapes differ, and one Undo takes a change back on all of them.
 - A drawing can open turning. Run "Open with a slow turn" from the list of commands: from then
   on the drawing opens at its start view, turns slowly once round and rests there. Any press,
   key or turn of the wheel stops it, and it stays still where your system asks for less motion.
@@ -477,8 +497,7 @@
 - A sticky note keeps code as you type it. In the note's editor, put lines between two fences (a line
   of three backticks or three tildes before them and after them): the look beside the field shows them
   in a monospace font, letter for letter, and their stars, dashes and hashes stay signs. On the canvas
-  the lines stand in the same font, without the fences. Under "As it looks" such a note is shown and
-  not typed into: it is typed as Markdown.
+  the lines stand in the same font, without the fences.
 - In a diagram that stands in a web page, going into the diagram inside a shape and back out now
   moves as in the app: the view closes in on the shape, a veil in the colour of the drawing comes
   down, and the diagram inside opens out from the middle. Nothing moves where your computer asks

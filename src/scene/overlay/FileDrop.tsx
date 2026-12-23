@@ -7,9 +7,9 @@ import { keyWord } from '../../commands/registry'
 import { carriesFiles, droppedFiles } from '../../drop/carried'
 import { isNoDiagram } from '../../drop/noDiagram'
 import { becomes, besideLast, FILE_SHAPE, typeTold } from '../../drop/plan'
-import { isCad, LISTS, pictureType, tell, TELL_BYTES } from '../../drop/tell'
+import { isCad, isOtherProgram, LISTS, pictureType, tell, TELL_BYTES } from '../../drop/tell'
 import type { Lists, Told } from '../../drop/tell'
-import { ADD_ARTWORK, altKept, AS_PICTURE, BESIDE_STAGE, FOLDER, notAsDrawn, saidName, shapeNameOf, whileConverting, WHILE_EXPORTING, WHILE_PRESENTING } from '../../drop/words'
+import { ADD_ARTWORK, altKept, AS_PICTURE, BESIDE_STAGE, exportInstead, FOLDER, notAsDrawn, saidName, shapeNameOf, whileConverting, WHILE_EXPORTING, WHILE_PRESENTING } from '../../drop/words'
 import type { Taken } from '../../drop/words'
 import type { NeverRead } from '../../import/neverRead'
 import { neverReadKept, neverReadSays } from '../../import/words'
@@ -182,6 +182,7 @@ function takenOf(file: File, id: ID, told: Told | undefined, said: string | unde
     as,
     kept: stored && (stored.data === undefined ? 'server' : 'drawing'),
     cad: isCad(told),
+    other: isOtherProgram(told) ? told : undefined,
     noDiagram: told === 'no-diagram',
     said: said ?? (read && as === 'file' ? altKept(keyWord('Alt')) : undefined),
     what: never && neverReadKept(never, true),
@@ -192,13 +193,19 @@ function takenOf(file: File, id: ID, told: Told | undefined, said: string | unde
 const whatIs = (row: NeverRead): string => neverReadSays('', row, 'opened')
 
 /**
- * The drop as the store of one file that is told and never read sees it: a refusal that is not the drop's to say
- * (the file is larger than the store takes) is said after what the file is, in one message.
+ * What is said of a file before the sentence of a store that does not take it: what a file that is told and never
+ * read is, and what to export in place of a file of another 3D program. Of any other file nothing.
  */
-function saysWhatFirst(drop: OfDrop, row: NeverRead): OfDrop {
+const saidFirst = (never: NeverRead | undefined, told: Told | undefined): string | undefined => (never ? whatIs(never) : isOtherProgram(told) ? exportInstead([told]) : undefined)
+
+/**
+ * The drop as the store of one file sees it of which something is said first (`what`): a refusal that is not the
+ * drop's to say (the file is larger than the store takes) is said after it, in one message.
+ */
+function saysWhatFirst(drop: OfDrop, what: string): OfDrop {
   return {
     refused: (refusal) => {
-      if (!drop.refused(refusal)) notify(`${whatIs(row)} ${refusal.error}`, 'error')
+      if (!drop.refused(refusal)) notify(`${what} ${refusal.error}`, 'error')
       return true
     },
   }
@@ -267,6 +274,7 @@ async function addPictures(
     // it is found here. One that cannot be measured beforehand is fanned out from the drop point instead.
     const spot = origin && { aim: aimAfter(added.at(-1), origin, grid), fanned: cascade(origin, index, step) }
     const never = imports.never.get(file)
+    const first = saidFirst(never, told.get(file))
     try {
       // A model says while it is read that it is, and what its sentence adds once it is a shape.
       const model = as === 'model' ? await (await models()).addModelShape(file, spot?.aim, beside, drop) : undefined
@@ -279,7 +287,7 @@ async function addPictures(
           : as === 'figure'
             ? await addFigure(file, spot?.aim())
             : as === 'file'
-              ? await (await stored()).addFileShape(file, spot?.aim(FILE_SHAPE.width), never ? saysWhatFirst(drop, never) : drop)
+              ? await (await stored()).addFileShape(file, spot?.aim(FILE_SHAPE.width), first ? saysWhatFirst(drop, first) : drop)
               : await (await stored()).addDroppedPicture(file, spot && (await flatSpot(file, spot.aim, spot.fanned)), flat, drop)
       if (id) added.push(id)
       // A shape that is offered as a picture instead is named by the plate of that offer already.
@@ -311,9 +319,9 @@ async function addPictures(
  */
 async function asRecordedRun(plan: DropPlan<File>, told: ReadonlyMap<File, Told>, lists: Lists): Promise<DropPlan<File> | 'done'> {
   const asked = plan.document ?? (plan.pictures.length === 0 ? plan.skipped[0] : undefined)
-  // A file of another diagram tool is no recorded run, opened or kept as a file: it is not asked.
+  // A file of another diagram tool is no recorded run, opened or kept as a file, and neither is a file of another 3D program: it is not asked.
   const word = asked && told.get(asked)
-  if (!asked || word === 'import-kept' || formatTold(word, lists) || lists.neverRead.some((row) => row.word === word)) return plan
+  if (!asked || word === 'import-kept' || formatTold(word, lists) || lists.neverRead.some((row) => row.word === word) || isOtherProgram(word)) return plan
   // Asked for only when such a file is let go in AI factory: the stage does not load the reader of traces, or the
   // runtime it shows a run with, for anything else.
   const { takeDropped } = await import('../../ui/factory/traces/drop')
@@ -428,10 +436,7 @@ async function receive(dropped: File[], client: { x: number; y: number } | undef
     const drop = dropUnderWay(plan.pictures.length)
     ended = await addPictures(plan.pictures, client, flat, told, inside ? withInside(imports, files[0], inside) : imports, stands, drop).finally(drop.ends)
   }
-  const note = skippedMessage(plan, (file) => {
-    const never = imports.never.get(file)
-    return never && whatIs(never)
-  })
+  const note = skippedMessage(plan, (file) => saidFirst(imports.never.get(file), told.get(file)))
   // A refusal: said as an error, which stays until it is read.
   if (note) notify(note, 'error')
   // The files past the first: a diagram's sentence has counted them, and a model has read its parts among them.

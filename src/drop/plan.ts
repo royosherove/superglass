@@ -11,7 +11,7 @@ import type { Told } from './tell'
  * every form of model that is told is read, so only its reader's refusal keeps a model as a file;
  * `document`: a diagram, which is opened, and a file of another diagram tool (a draw.io file), which is opened as a
  * new diagram;
- * `other`: no shape is drawn from it: it is kept as a file shape where a store may hold it (a CAD file, a PDF, a
+ * `other`: no shape is drawn from it: it is kept as a file shape where a store may hold it (a CAD file, a file of another 3D program, a PDF, a
  * file of another diagram tool that is not read or was not opened, a JSON that is no diagram: `withFileShapes` of src/scene/overlay/dropFiles.ts), and is nothing where it is empty.
  */
 export type Becomes = 'artwork' | 'image' | 'figure' | 'model' | 'document' | 'other'
@@ -32,6 +32,10 @@ const OWN: Partial<Record<Told, Becomes>> = {
   amf: 'model',
   step: 'other',
   iges: 'other',
+  fbx: 'other',
+  collada: 'other',
+  usd: 'other',
+  blender: 'other',
   empty: 'other',
   'no-diagram': 'other',
   'import-kept': 'other',

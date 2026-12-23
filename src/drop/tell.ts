@@ -24,6 +24,10 @@ export type ModelForm = 'glb' | 'gltf' | 'stl' | 'obj' | '3mf' | 'ply' | 'amf'
 const CAD_FORMS = ['step', 'iges'] as const
 export type CadForm = (typeof CAD_FORMS)[number]
 
+/** The forms of a file of another 3D program that are told, by the ending of the name alone. Superglass reads none of them: such a file is kept as a file, and told what to export instead. */
+const OTHER_PROGRAM_FORMS = ['fbx', 'collada', 'usd', 'blender'] as const
+export type OtherProgramForm = (typeof OTHER_PROGRAM_FORMS)[number]
+
 /**
  * What a file is. A word of the list of import formats: a file of another diagram tool, which is opened as a
  * diagram (`drawio`: a draw.io file in its plain form). A word of the list of files that are told and never read.
@@ -32,7 +36,7 @@ export type CadForm = (typeof CAD_FORMS)[number]
  * that only its type or its name called a diagram (`noDiagram.ts`). `import-kept`: said of no first bytes either: of
  * a file of an import format that its reader did not open and that is kept as the file it is.
  */
-export type Told = 'svg' | 'svg-drawio' | 'picture' | 'parts' | 'diagram' | ImportWord | NeverReadWord | ModelForm | CadForm | 'empty' | 'unknown' | 'no-diagram' | 'import-kept'
+export type Told = 'svg' | 'svg-drawio' | 'picture' | 'parts' | 'diagram' | ImportWord | NeverReadWord | ModelForm | CadForm | OtherProgramForm | 'empty' | 'unknown' | 'no-diagram' | 'import-kept'
 
 /** The two lists that the teller asks beside what it knows itself: the formats of other diagram tools, and the files that are told and never read. */
 export interface Lists {
@@ -61,6 +65,11 @@ export function isCad(told: Told | undefined): boolean {
   return told !== undefined && (CAD_FORMS as readonly Told[]).includes(told)
 }
 
+/** Whether a told file is a file of another 3D program. */
+export function isOtherProgram(told: Told | undefined): told is OtherProgramForm {
+  return told !== undefined && (OTHER_PROGRAM_FORMS as readonly Told[]).includes(told)
+}
+
 /** The ending of a name that says an SVG, a shape written as parts, and a 3MF whose zip tells nothing more. */
 const SVG_ENDING = '.svg'
 const PARTS_ENDING = '.shape.json'
@@ -84,8 +93,25 @@ const CAD_ENDINGS: ReadonlyArray<readonly [ending: string, form: CadForm]> = [
   ['.igs', 'iges'],
 ]
 
+/** The endings of a name that say a file of another 3D program. */
+const OTHER_PROGRAM_ENDINGS: ReadonlyArray<readonly [ending: string, form: OtherProgramForm]> = [
+  ['.fbx', 'fbx'],
+  ['.dae', 'collada'],
+  ['.usd', 'usd'],
+  ['.usda', 'usd'],
+  ['.usdc', 'usd'],
+  ['.usdz', 'usd'],
+  ['.blend', 'blender'],
+]
+
 /** Every ending that the teller knows by its own names: no row of a list may take one, or the end of one. */
-export const OWN_ENDINGS: readonly string[] = [SVG_ENDING, ...PICTURE_ENDINGS, PARTS_ENDING, ZIPPED_MODEL_ENDING, ...[...CAD_ENDINGS, ...MODEL_ENDINGS].map(([ending]) => ending)]
+export const OWN_ENDINGS: readonly string[] = [
+  SVG_ENDING,
+  ...PICTURE_ENDINGS,
+  PARTS_ENDING,
+  ZIPPED_MODEL_ENDING,
+  ...[...CAD_ENDINGS, ...MODEL_ENDINGS, ...OTHER_PROGRAM_ENDINGS].map(([ending]) => ending),
+]
 
 /** How many of a name's last characters are asked: more than the longest ending that is known. */
 const NAME_END = 64
@@ -97,14 +123,18 @@ export const lastOf = (name: string): string => (typeof name === 'string' ? name
 const byEnding = (lower: string, formats: readonly ImportFormat[]): Told | undefined =>
   firstOf(formats, (row) => row.nameTells && [...row.endings, ...(row.toldAlso ?? [])].some((ending) => lower.endsWith(ending)))
 
-/** What the end of a name says where nothing else tells: the endings that the teller knows itself, then a file that is never read and that its name alone tells. */
-function byKnownName(lower: string, neverRead: readonly NeverRead[]): Told {
+/**
+ * What the end of a name says where nothing else tells: the endings that the teller knows itself, then a file that
+ * is never read and that its name alone tells, and last a file of another 3D program (`others`: left out for a
+ * file whose bytes are the app's own).
+ */
+function byKnownName(lower: string, neverRead: readonly NeverRead[], others = OTHER_PROGRAM_ENDINGS): Told {
   const ends = (ending: string): boolean => lower.endsWith(ending)
   if (ends(SVG_ENDING)) return 'svg'
   if (PICTURE_ENDINGS.some(ends)) return 'picture'
   if (ends(PARTS_ENDING)) return 'parts'
   const known = [...CAD_ENDINGS, ...MODEL_ENDINGS].find(([ending]) => ends(ending))?.[1]
-  return known ?? firstOf(neverRead, (row) => row.name?.(lower)) ?? 'unknown'
+  return known ?? firstOf(neverRead, (row) => row.name?.(lower)) ?? others.find(([ending]) => ends(ending))?.[1] ?? 'unknown'
 }
 
 /** What a name says where no byte is at hand, among the rows of these lists: the ending of a format whose name tells, then what `byKnownName` says. */
@@ -280,6 +310,12 @@ function isText(head: Uint8Array): boolean {
   return utf16 || !head.includes(0)
 }
 
+/** What the reader of traces tells of a head of JSON: a drawing, a recorded run, a trace or none of them. */
+const ownKind = (text: string): ReturnType<typeof headKind> => (text.startsWith('{') ? headKind(text) : 'unknown')
+
+/** Whether a kind of head is of a recorded run or of a trace: the app's own, whatever such a file quotes and however it is named. */
+const isRecord = (own: ReturnType<typeof headKind>): boolean => own === 'run' || own === 'trace'
+
 /**
  * What the first bytes tell, each step asked only where the one before told nothing: a signature; a zip; an IGES
  * file; a file that is never read, by its bytes with its name; the sure marks of text; the head of a format, in
@@ -294,10 +330,9 @@ function toldByBytes(head: Uint8Array, size: number, lower: string, lists: Lists
   if (isIges(head)) return 'iges'
   const text = textOfHead(head)
   const whole = size <= head.length
-  // What the reader of traces tells of a JSON head, asked once: a drawing, a recorded run, a trace or none of them.
-  const own = text.startsWith('{') ? headKind(text) : 'unknown'
-  // A recorded run and a trace are the app's own: no format is asked of them, by its head or by its ending, whatever they quote and however they are named.
-  const formats = own === 'run' || own === 'trace' ? [] : lists.formats
+  const own = ownKind(text)
+  // No format is asked of a recorded run or of a trace, by its head or by its ending.
+  const formats = isRecord(own) ? [] : lists.formats
   return (
     neverReadByBytes(head, lower, lists.neverRead) ??
     sureText(text, own, head) ??
@@ -313,11 +348,13 @@ function toldByBytes(head: Uint8Array, size: number, lower: string, lists: Lists
  * `size`: all its bytes; `name`: its name, of which only the end is asked: by a zipped format, by a file that is
  * never read, and where the bytes do not tell. `lists`: the formats and the files that are never read. A name that
  * ends as a file that is never read ends is told as such a file or not at all, never as a format or a drawing.
+ * A recorded run and a trace are never a file of another 3D program, whatever their name ends in.
  */
 export function tell(head: Uint8Array, size: number, name = '', lists: Lists = LISTS): Told {
   if (size === 0) return 'empty'
   const lower = lastOf(name)
-  const told = toldByBytes(head.subarray(0, TELL_BYTES), size, lower, lists) ?? byKnownName(lower, lists.neverRead)
+  const first = head.subarray(0, TELL_BYTES)
+  const told = toldByBytes(first, size, lower, lists) ?? byKnownName(lower, lists.neverRead, isRecord(ownKind(textOfHead(first))) ? [] : OTHER_PROGRAM_ENDINGS)
   // Under the ending of a file that is never read a file is told as such a file, as empty, or not at all: no door makes anything else of such a name.
   return endsNeverRead(lower, lists.neverRead) && told !== 'empty' && !isNeverRead(told, lists.neverRead) ? 'unknown' : told
 }

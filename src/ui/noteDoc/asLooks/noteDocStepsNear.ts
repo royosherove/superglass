@@ -2,7 +2,7 @@ import { wordsOfRuns } from '../../../model/explanation'
 import { blocksOfMarks, joined, marksOfBlocks } from '../../../model/explanationMarks'
 import { AS_NOTE } from '../../../model/explanationRead'
 import type { ExplanationBlock, ExplanationRun } from '../../../model/types'
-import { blocksOf, EMPTY_ALREADY, homesOf, isEmpty, linesOf, NOTHING_ABOVE, sameBlocks, sideOf, sideWith } from './noteDocSteps'
+import { blocksOf, EMPTY_ALREADY, homesOf, isEmpty, linesOf, NOTHING_ABOVE, sameBlocks, sideOf, sideWith, standsWhole } from './noteDocSteps'
 import type { Around, Caret, Line, Side, Stepped } from './noteDocSteps'
 
 /**
@@ -81,13 +81,13 @@ const linesBefore = (line: number, caret: Caret): number => (caret.opens === und
 
 /**
  * A note taken apart around its caret: null where it holds a picture, whose number in the Markdown is said by
- * the pictures before it, or has no such place. A line with no words is left out on both sides: the next step
+ * the pictures before it, or a block of code, which the walk near the caret does not know, or has no such place. A line with no words is left out on both sides: the next step
  * would not keep it.
  */
 function nearOf({ blocks, caret }: Done): Near | null {
   const lines = linesOf(blocks)
   const line = lineAt(blocks, caret)
-  if (lines.some((one) => one.picture) || (line < 0 && caret.block !== -1)) return null
+  if (lines.some(standsWhole) || (line < 0 && caret.block !== -1)) return null
   const from = linesBefore(line, caret)
   const to = caret.opens === undefined ? from + 1 : from
   const before = lines.slice(0, from).filter((one) => !isEmpty(one))
