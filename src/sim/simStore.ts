@@ -434,7 +434,8 @@ export function reportPacketsNotShown(count: number): void {
 export function advanceFlow(delta: number, exact = false): void {
   let dt = Number.isFinite(delta) ? Math.max(0, Math.min(delta, MAX_FRAME_DELTA)) : 0
   if (!exact && !wasAnimating) dt = Math.min(dt, NOMINAL_FRAME)
-  syncFlowTopology()
+  const topology = syncFlowTopology()
+  if (pressKept && topology.sources.length > 0) sendFlows(topology)
   const { playing } = useSim.getState()
   if (dt > 0) {
     if (playing) flowEngine.step(dt)
@@ -499,8 +500,18 @@ export const WAVE_BOUND_SECONDS = 60
 /** Where `watched` stands when the wave that plays is cut; null while no wave plays. */
 let waveCutAt: number | null = null
 
-/** True while the flows that play alone are a wave, which ends by itself; false while none plays, and where they play on and on. */
-export const waveUnderWay = (): boolean => waveCutAt !== null
+/**
+ * True from a press of Play that found a connector still drawing itself in until its dots start: the press is
+ * kept. A dot would travel (`flowsWouldPlay`) while the graph of the engine has no shape that sends yet, so the
+ * flows count as playing from the press on, and the frame sends them once a shape sends (`advanceFlow`).
+ */
+let pressKept = false
+
+/**
+ * True while the flows that play alone are a wave, which ends by itself, and while a kept press waits to send
+ * one; false while none plays, and where they play on and on.
+ */
+export const waveUnderWay = (): boolean => pressKept || waveCutAt !== null
 
 /** How many clips film the wave now (../export/video.ts): each sends it again before a frame that finds it ended. */
 let clipsOfWave = 0
@@ -540,6 +551,16 @@ export const clipSendsWave = (): boolean => clipFilmsWave() && basicIsAway() && 
 /** Whether a band of a Sankey plays in the graph: its dots say an amount by how many they are. */
 const bandPlays = (topology: FlowTopology): boolean => [...topology.edges.values()].some((edge) => edge.band)
 
+/** Sends the dots of the flows that play alone: one wave, or the traffic of a Sankey from scratch. A kept press is answered by it. */
+function sendFlows(topology: FlowTopology): void {
+  pressKept = false
+  if (bandPlays(topology)) flowEngine.reset()
+  else {
+    flowEngine.startWave()
+    waveCutAt = watched + WAVE_BOUND_SECONDS
+  }
+}
+
 /**
  * Plays what plays in AI factory where no run has the stage (./runHoldsStage.ts): the flows of the drawing and
  * the loops. Null where something plays; else why no loop travels, and nothing plays. The flows are one wave
@@ -547,20 +568,20 @@ const bandPlays = (topology: FlowTopology): boolean => [...topology.edges.values
  * which ends by itself, and at `WAVE_BOUND_SECONDS` at the latest. A drawing in which a band of a Sankey plays
  * plays as Basic plays it, on and on: one dot a band would say no amount. The run that Basic keeps is set aside first and the dots start from
  * scratch; they play at the speed that the drawing keeps for its data flow, also where less motion is asked, as
- * in Basic.
+ * in Basic. Where the one connector that would carry still draws itself in, the press is kept (`pressKept`):
+ * Play is lit at once and the dots start once the connector stands.
  */
 export function playAlone(): NoLoopTravels | null {
   const loops = whyNoLoopTravels()
   const topology = syncFlowTopology()
-  const flows = !runHoldsStage() && topology.sources.length > 0
+  const stageFree = !runHoldsStage()
+  const sends = stageFree && topology.sources.length > 0
+  pressKept = stageFree && !sends && flowsWouldPlay()
+  const flows = sends || pressKept
   if (!flows && loops !== null) return loops
   if (flows) {
     basicRun = flowEngine.snapshot()
-    if (bandPlays(topology)) flowEngine.reset()
-    else {
-      flowEngine.startWave()
-      waveCutAt = watched + WAVE_BOUND_SECONDS
-    }
+    if (sends) sendFlows(topology)
     forgetLimit()
   }
   useLoopsAlone.setState({ playing: true, flows })
@@ -578,6 +599,7 @@ function putBasicRunBack(stageStands: boolean): void {
   const run = basicRun
   basicRun = null
   waveCutAt = null
+  pressKept = false
   useLoopsAlone.setState({ flows: false })
   useSim.setState({ playing: false })
   if (!run) return
@@ -693,10 +715,11 @@ useUI.subscribe((state, prev) => {
 /**
  * Ends what plays alone and can play no more on the stage as it is now: the dots where no shape sends along a
  * connector that carries data, the arrowheads where no loop travels. A loop that travels goes on as the dots leave.
+ * A kept press stands for as long as a dot would travel once its connector has drawn itself in.
  */
 function endWhatPlaysNoMore(): void {
   const { playing, flows } = useLoopsAlone.getState()
-  if (!playing || (flows && syncFlowTopology().sources.length > 0)) return
+  if (!playing || (flows && (pressKept ? flowsWouldPlay() : syncFlowTopology().sources.length > 0))) return
   if (whyNoLoopTravels() !== null) endPlayingAlone()
   else if (flows) putBasicRunBack(true)
 }

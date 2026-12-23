@@ -674,6 +674,15 @@ describe('the place line of the simple UI', () => {
     expect(line().querySelectorAll('[role="tab"], .visited-arrows, [data-testid="factory-strip"]').length).toBe(0)
   })
 
+  it('says no "Nothing to run yet" at its right over two shapes that stay out of a run once a connector that carries data joins them: “Play” is live there', () => {
+    const chipSays = () => line().querySelector('[data-testid="run-chip-headline"]')?.textContent ?? null
+    draw()
+    act(() => useDoc.getState().setDocument(docOf([{ id: 'kiln', concept: 'threat-process' }, { id: 'shelf', x: 240, concept: 'threat-data-store' }])))
+    expect(chipSays()).toBe('Nothing to run yet')
+    act(() => void useDoc.getState().addEdge({ source: 'kiln', target: 'shelf' }))
+    expect(chipSays()).toBeNull()
+  })
+
   it('says in Basic the drawing’s counts and no sentence, no name of Basic and no empty part before the counts for a screen reader to meet; and holds nothing of the classic row at its right: no picker, no run’s chip, no 2D and 3D switch', () => {
     act(() => useUI.setState({ appMode: 'basic' }))
     draw()

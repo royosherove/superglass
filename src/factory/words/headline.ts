@@ -182,10 +182,10 @@ export interface ChipState {
    */
   saysWork?: boolean
   /**
-   * True while the flows of the drawing play with no run made: dots travel along its connectors. The chip then
-   * never says that there is nothing to run. Absent: they do not play.
+   * True where the flows of the drawing would play with no run made: a dot travels along a connector, or would
+   * at a press of Play. The chip then never says that there is nothing to run. Absent: no dot would travel.
    */
-  flowsPlay?: boolean
+  flowsWouldPlay?: boolean
 }
 
 /** The chip, part by part. The shell's `RunChip` draws what this returns and decides nothing. */
@@ -290,7 +290,7 @@ function waitsWords(state: ChipState): Pick<ChipWords, 'waits' | 'button'> {
 /**
  * The whole chip, from what the store holds (2.5), the first row that applies:
  *
- * - no shape takes part: "Nothing to run yet"; nothing while the flows of the drawing play with no run made;
+ * - no shape takes part: "Nothing to run yet"; nothing where the flows of the drawing would play with no run made;
  * - a tour in the lead's part, run or not: "A tour in 8 steps: nothing travels";
  * - being worked out: "Working it out…", with the spinner;
  * - no run, and something will not run: "2 will not run", in the bad tone;
@@ -315,7 +315,7 @@ export function chipWords(state: ChipState): ChipWords {
   const worth = count('warning')
   const after = worth > 0 ? `${formatCount(worth)} worth fixing` : ''
   const toFix = broken > 0 || worth > 0
-  if (!somethingTakesPart(state.graph)) return { before: '', text: state.flowsPlay ? '' : NOTHING_TO_RUN, tone: 'plain', after: '', busy: false, toFix: false }
+  if (!somethingTakesPart(state.graph)) return { before: '', text: state.flowsWouldPlay ? '' : NOTHING_TO_RUN, tone: 'plain', after: '', busy: false, toFix: false }
   if (state.part === 'lead' && isTour(state.scenario)) {
     const steps = state.scenario.steps.length
     return { before: '', text: `A tour in ${formatCount(steps)} ${steps === 1 ? 'step' : 'steps'}: nothing travels`, tone: 'plain', after, busy: false, toFix }

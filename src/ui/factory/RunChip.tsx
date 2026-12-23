@@ -5,7 +5,7 @@ import { runCommand } from '../../commands/registry'
 import { chipWaits, chipWords, graphOfRun, openScenario, SEND_STREAM_COMMAND, useRun } from '../../factory'
 import type { ChipWords } from '../../factory'
 import { saysNoWork } from '../../model/saysNoWork'
-import { useLoopsAlone } from '../../sim/loopsPlay'
+import { flowsWouldPlay } from '../../sim/playsAlone'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { Button, Spinner, Tooltip } from '../kit'
@@ -39,8 +39,8 @@ const SAYS_CHANGE_FOR = 6000
  *
  * It asks again when the run, its status, the document (the graph, the scenario in hand and whether the drawing
  * says how work runs are read from it), the scenario in hand, the part, the advice, the what-if, the load's
- * bottleneck or the last change is another one, when the flows of the drawing start or stop playing with no run
- * made, and once more when the six seconds after an edit are over.
+ * bottleneck or the last change is another one, when other shapes are shown (a connector that carries data may
+ * leave the stage with them), and once more when the six seconds after an edit are over.
  */
 export function RunChip() {
   const doc = useDoc((s) => s.doc)
@@ -54,7 +54,8 @@ export function RunChip() {
   const lastChange = useRun((s) => s.lastChange)
   // What the lead waited for is read from the record on the stage and, for the stream, from the load's bottleneck.
   useRun((s) => s.constraint)
-  const flowsPlay = useLoopsAlone((s) => s.flows)
+  // Whether a dot would travel turns on the drawing, read above, and on the shapes that are shown.
+  useUI((s) => s.shownNodeIds)
   const now = useChipClock()
 
   const scenario = openScenario()
@@ -74,7 +75,7 @@ export function RunChip() {
     // A recorded run on the stage says "Recorded …" before its own headline (the owner's feature "traces"): null for every run the engine worked out.
     recorded: chipOfRecorded(run, graphOfRun()),
     saysWork: !saysNoWork(doc),
-    flowsPlay,
+    flowsWouldPlay: flowsWouldPlay(),
   })
   const button = chipButton(words, advice, run !== null && status !== 'none')
 

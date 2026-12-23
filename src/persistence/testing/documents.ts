@@ -392,6 +392,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         iconMode: 'mono',
         glow: 0.4,
         labelMode: 'flat',
+        radius: 12,
       },
       concept: 'service',
       sim: { role: 'source', rate: 2, delay: 0, routing: 'roundRobin' },
@@ -433,6 +434,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         iconMode: 'mono',
         glow: 1,
         labelMode: 'billboard',
+        radius: 0.5,
       },
       concept: 'database',
       sim: { role: 'sink', rate: 0, delay: 1.5, routing: 'all' },
@@ -475,6 +477,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         iconMode: 'mono',
         glow: 0.05,
         labelMode: 'flat',
+        radius: 50_000,
       },
       concept: 'always-on-agent',
       sim: { role: 'process', rate: 3, delay: 0.1, routing: 'random' },
@@ -571,7 +574,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
     },
   },
   views: [
-    { id: 'v_1', name: 'Overview', pose: { position: [0, 800, 600], target: [0, 0, 0], projection: 'orthographic', zoom: 1.5 }, start: true },
+    { id: 'v_1', name: 'Overview', pose: { position: [0, 800, 600], target: [0, 0, 0], projection: 'orthographic', zoom: 1.5 }, start: true, slowTurn: true },
   ],
   diagrams: {
     g_inside: {
@@ -605,6 +608,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             iconMode: 'mono',
             glow: 0.6,
             labelMode: 'billboard',
+            radius: 7.25,
           },
           concept: 'queue',
           sim: { role: 'process', rate: 4, delay: 0.25, routing: 'random' },
@@ -647,6 +651,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             iconMode: 'mono',
             glow: 0.25,
             labelMode: 'flat',
+            radius: 180,
           },
           concept: 'cache',
           sim: { role: 'auto', rate: 1.5, delay: 2, routing: 'all' },
@@ -689,6 +694,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             iconMode: 'mono',
             glow: 0.8,
             labelMode: 'billboard',
+            radius: 33,
           },
           concept: 'unit-tests',
           sim: { role: 'sink', rate: 0.5, delay: 4, routing: 'all' },
@@ -738,7 +744,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         h_ab: { id: 'h_ab', home: 'n_c', end: 'n_a', color: '#ff8fb1' },
       },
       views: [
-        { id: 'v_1', name: 'Close up', pose: { position: [50, 300, 120], target: [50, 0, 0], projection: 'perspective', zoom: 2 }, start: true },
+        { id: 'v_1', name: 'Close up', pose: { position: [50, 300, 120], target: [50, 0, 0], projection: 'perspective', zoom: 2 }, start: true, slowTurn: true },
       ],
     },
     g_shared: {
@@ -771,6 +777,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             iconMode: 'mono',
             glow: 0.5,
             labelMode: 'flat',
+            radius: 2400,
           },
           concept: 'user',
           sim: { role: 'source', rate: 0.2, delay: 5, routing: 'roundRobin' },
@@ -1476,7 +1483,7 @@ export function problems(doc: ArchDocument): string[] {
           check(num(node.size.width, 1, 1e5) && num(node.size.depth, 1, 1e5) && num(node.size.height, 0, 1e5), `${w} size values`)
         }
         check(num(node.rotation, -1e6, 1e6), `${w} rotation`)
-        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['dash', 'markColor', 'font', 'iconMode', 'glow', ...Object.values(SHAPE_DRAWN), 'picture', 'pictureTile', 'fillFrom', 'fillTo', 'fillDirection', 'labelMode'], true)) {
+        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['dash', 'markColor', 'font', 'iconMode', 'glow', ...Object.values(SHAPE_DRAWN), 'picture', 'pictureTile', 'fillFrom', 'fillTo', 'fillDirection', 'labelMode', 'radius'], true)) {
           const s = node.style
           if ('fillFrom' in s || 'fillTo' in s) check(hex(s.fillFrom) && hex(s.fillTo), `${w} two colours of a fill that runs`)
           if ('fillDirection' in s) check('fillFrom' in s && typeof s.fillDirection === 'string' && s.fillDirection !== 'down' && THEME_ID.test(s.fillDirection) && !(s.fillDirection in Object.prototype), `${w} direction of a fill that runs`)
@@ -1490,6 +1497,7 @@ export function problems(doc: ArchDocument): string[] {
           if ('dash' in s) check(s.dash === 'dashed' || s.dash === 'dotted', `${w} dash`)
           if ('glow' in s) check(num(s.glow, 0, 1) && s.glow !== 0, `${w} glow`)
           if ('labelMode' in s) check(s.labelMode === 'flat' || s.labelMode === 'billboard', `${w} label mode`)
+          if ('radius' in s) check(num(s.radius, 0, 50_000) && s.radius !== 0, `${w} radius`)
           const kept = s as Record<string, unknown>
           // A shape that a shape theme draws holds no colour from before the look, and only a zone holds a wash.
           const colours = !('concept' in node) && node.kind !== 'art'
@@ -1702,8 +1710,9 @@ export function problems(doc: ArchDocument): string[] {
     check(Array.isArray(d.views) && d.views.length <= 200, `${of}view count`)
     check(!Array.isArray(d.views) || d.views.filter((view) => view?.start !== undefined).length <= 1, `${of}start view count`)
     for (const view of Array.isArray(d.views) ? d.views : []) {
-      if (!plain(view, `${of}view`, ['id', 'name', 'pose'], ['start'])) continue
+      if (!plain(view, `${of}view`, ['id', 'name', 'pose'], ['start', 'slowTurn'])) continue
       check(view.start === undefined || view.start === true, `${of}view ${view.id} start`)
+      check(view.slowTurn === undefined || (view.slowTurn === true && view.start === true), `${of}view ${view.id} slow turn`)
       check(id(view.id) && !viewIds.has(view.id), `${of}view id ${view.id}`)
       viewIds.add(view.id)
       check(name(view.name), `${of}view ${view.id} name`)

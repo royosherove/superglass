@@ -1097,6 +1097,95 @@ test('“Play” is live once a connector that one change of the drawing brought
   expect(errors).toEqual([])
 })
 
+test('“Play” pressed while a connector that one change of the drawing brought still draws itself in is kept: the button is lit at once, no run is made, nothing is said, and a dot travels along the connector once it stands', async ({ page }) => {
+  const errors = await opened(page, `shell=lean&${FACTORY}`)
+  await emptied(page)
+  const play = page.locator(PLAY_BUTTON)
+  // A lathe and a rack, laid by calls of the store: two shapes of the threats pack, and a run goes through neither.
+  const [lathe, rack] = await page.evaluate(() => {
+    const store = window.__app.useDoc.getState()
+    const layerId = store.doc.layers[0].id as string
+    return [store.addNode({ layerId, x: 0, z: 0, label: 'Lathe', concept: 'threat-process' }), store.addNode({ layerId, x: 240, z: 0, label: 'Rack', concept: 'threat-data-store' })] as string[]
+  })
+  await expect.poll(() => playIsGrey(page), { message: 'two shapes that nothing connects: “Play” is grey' }).toBe(true)
+  const messages = (): Promise<Array<{ id: number; message: string }>> => page.evaluate(() => window.__app.useUI.getState().toasts.map(({ id, message }: { id: number; message: string }) => ({ id, message })))
+  const stood = (await messages()).map((one) => one.id)
+
+  // The connector comes and Play is pressed in one task of the page, so the press falls inside the arrival
+  // whatever the machine does meanwhile: the graph that plays has no shape that sends yet.
+  const sendingAtPress = await page.evaluate(([source, target]) => {
+    window.__app.useDoc.getState().addEdge({ source, target })
+    window.__app.runCommand('run.toggle')
+    return window.__app.sim.flowEngine.topology.sources.length as number
+  }, [lathe, rack])
+  expect(sendingAtPress, 'no shape sends yet at the press: the connector still draws itself in').toBe(0)
+  await expect(play, 'the button is lit from the press on').toHaveAttribute('aria-pressed', 'true')
+  // The dot is on its way for a moment only: the page looks in every frame for it.
+  await page.waitForFunction(() => window.__app.sim.flowEngine.packets.length > 0)
+  await expect(play, 'and stays lit while the dot travels').toHaveAttribute('aria-pressed', 'true')
+  const said = (await messages()).filter((one) => !stood.includes(one.id)).map((one) => one.message)
+  expect([await runNow(page), said], 'no run was made and the press said nothing').toEqual([[false, false], []])
+  expect(errors).toEqual([])
+})
+
+test('the place line says no “Nothing to run yet” over a live “Play”: over two shapes that stay out of a run it says the words until a connector that carries data joins them, and nothing from then on: before a press, while the dot travels and once it has arrived', async ({ page }) => {
+  const errors = await opened(page, `shell=lean&${FACTORY}`)
+  await emptied(page)
+  const play = page.locator(PLAY_BUTTON)
+  const words = page.locator(`${PLACE_LINE} [data-testid="run-chip-headline"]`)
+  // A press and a rack, laid by calls of the store: two shapes of the threats pack, and a run goes through neither.
+  const [source, target] = await page.evaluate(() => {
+    const store = window.__app.useDoc.getState()
+    const layerId = store.doc.layers[0].id as string
+    return [store.addNode({ layerId, x: 0, z: 0, label: 'Press', concept: 'threat-process' }), store.addNode({ layerId, x: 240, z: 0, label: 'Rack', concept: 'threat-data-store' })] as string[]
+  })
+  await expect(words, 'nothing could move: the line says so').toHaveText('Nothing to run yet')
+  expect(await playIsGrey(page), 'and “Play” is grey').toBe(true)
+
+  await page.evaluate(([from, to]) => void window.__app.useDoc.getState().addEdge({ source: from, target: to }), [source, target])
+  await expect.poll(() => playIsGrey(page), { message: 'a connector that carries data: “Play” is live' }).toBe(false)
+  await expect(words, 'and the line no longer says that there is nothing to run').toHaveCount(0)
+  await press(page, play)
+  // The dot is on its way for a moment only: the page looks in every frame for it.
+  await page.waitForFunction(() => window.__app.sim.flowEngine.packets.length > 0)
+  await expect(words, 'nor while the dot travels').toHaveCount(0)
+  await expect(play, 'the dot arrives and the button is no longer lit').toHaveAttribute('aria-pressed', 'false')
+  await expect(words, 'nor once the dot has arrived').toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('“Play” is live once a person has joined two shapes that stay out of a run by one drag of the Connect tool: a press sends a dot along the connector, makes no run and says nothing, and a second press ends it', async ({ page }) => {
+  const errors = await opened(page, `shell=lean&${FACTORY}`)
+  await emptied(page)
+  const play = page.locator(PLAY_BUTTON)
+  // A gauge and a vault, laid by calls of the store: two shapes of the threats pack, and a run goes through neither.
+  const [gauge, vault] = await page.evaluate(() => {
+    const store = window.__app.useDoc.getState()
+    const layerId = store.doc.layers[0].id as string
+    return [store.addNode({ layerId, x: 0, z: 0, label: 'Gauge', concept: 'threat-process' }), store.addNode({ layerId, x: 240, z: 0, label: 'Vault', concept: 'threat-data-store' })] as string[]
+  })
+  await expect.poll(() => playIsGrey(page), { message: 'two shapes that nothing connects: “Play” is grey' }).toBe(true)
+  const dots = (): Promise<number> => page.evaluate(() => window.__app.sim.flowEngine.packets.length)
+  const messages = (): Promise<Array<{ id: number; message: string }>> => page.evaluate(() => window.__app.useUI.getState().toasts.map(({ id, message }: { id: number; message: string }) => ({ id, message })))
+
+  await viewAtRest(page)
+  await press(page, tool(page, CONNECT))
+  await expect.poll(() => inHand(page), { message: 'the Connect tool is in the hand' }).toBe('connect')
+  await drag(page, await shapeOnPage(page, gauge), await shapeOnPage(page, vault))
+  await expect.poll(() => connectors(page, gauge, vault), { message: 'one drag joins the first shape to the second' }).toBe(1)
+  await expect.poll(() => playIsGrey(page), { message: 'the connector that the drag made carries data: “Play” is live' }).toBe(false)
+  // What the press says is what was not on the page before it: the message of the new drawing may still stand there.
+  const stood = (await messages()).map((one) => one.id)
+  await press(page, play)
+  // The dot is on its way for a moment only: the page looks in every frame for it.
+  await page.waitForFunction(() => window.__app.sim.flowEngine.packets.length > 0)
+  const said = (await messages()).filter((one) => !stood.includes(one.id)).map((one) => one.message)
+  expect([await runNow(page), said], 'no run was made and the press said nothing').toEqual([[false, false], []])
+  await press(page, play)
+  await expect.poll(dots, { message: 'a second press ends them' }).toBe(0)
+  expect(errors).toEqual([])
+})
+
 test('no run bar lies on Build’s drawing before the first Play, on the example, flat and in 3D; where Build has its classic bars the run bar stands at rest, and is gone again with them; a press on “Play” plays: the button is lit under the same word and the run bar comes; a second press pauses, and the button stands, live; the key Space does the same; “Play” is whole on the line at 150 per cent in a window 1,024 px wide', async ({ page }) => {
   const errors = await opened(page, LEAN.replace('mode=2d', 'mode=3d'))
   const atRest = async (where: string) => expect([await page.locator(RUN_BAR).count(), await runNow(page), await playIsGrey(page)], `${where}: no run bar, no run, and “Play” is live`).toEqual([0, [false, false], false])

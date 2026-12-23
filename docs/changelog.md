@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- The My shapes window now says that it holds 3D models too: in the line under its title, in the
+  line of In this diagram while that list is empty, and on the tile of a model, which says "Adds
+  the 3D model" with its name where the pointer rests on it. The greyed command Keep in my shapes
+  lists a 3D model among what to select.
+- On a drawing where Play can send dots along a connector, the line above the drawing no longer
+  says "Nothing to run yet".
+- Play pressed while a new connector is still drawing itself in is no longer lost: Play lights up
+  at once and the dots start as soon as the connector stands.
+- Play works on a drawing of shapes that stay out of a run: notes, zones, pictures and the shapes
+  of packs such as Threat modelling. In AI factory, join two of them with the Connect tool, by
+  pulling a dot onto a shape or by adding a connected shape, and press Play: a dot travels along
+  the new connector. Until now Play stayed grey there. The connector is still drawn dotted with no
+  arrowhead, and a connector made before this stays as it is. Your own agent gets the same from
+  `connect`.
 - A script or an agent that has only HTTP can start a drawing from a pattern. `GET /api/patterns`
   lists the patterns with their questions. `POST /api/patterns/ticket-to-production/make` makes the
   factory and keeps it as a diagram; send `{ "answers": { "work": 60 } }` to answer a question

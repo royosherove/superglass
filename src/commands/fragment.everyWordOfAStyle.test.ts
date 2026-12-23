@@ -32,6 +32,7 @@ const SHAPE_SAYS: Required<NodeStyle> = {
   fillTo: '#d9f2e4',
   fillDirection: 'up',
   labelMode: 'billboard',
+  radius: 18,
 }
 
 const CONNECTOR_SAYS: Required<EdgeStyle> = {

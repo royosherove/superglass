@@ -75,7 +75,8 @@ export function roleChange(content: DiagramContent, edge: EdgeItem, role: LinkRo
     if (Object.keys(style).length > 0) patch.style = style
     if (edge.headsSaid !== undefined) patch.headsSaid = undefined
   }
-  // A use or a relation is made with its data flow in Basic off (`connectDefaults`). Made a hand-off or a call
+  // A use or a relation is made with its data flow in Basic off, but for a relation between two shapes that both
+  // stay out of a run (`connectDefaults`). Made a hand-off or a call
   // while it still is off, it carries packets in Basic again; one a person turned on
   // is on already. The other way is left as it is: see the comment over this function.
   if (had !== role && !carriesData(had) && carriesData(role) && edge.flow?.enabled === false) patch.flow = { enabled: true }
@@ -160,7 +161,8 @@ export function roleChanges(content: DiagramContent, edgeIds: readonly ID[], rol
 
 /**
  * Whether a connector of that role is made with its data flow on (`connectDefaults` of the model): a hand-off
- * and a call carry packets in Basic; a use and a relation carry none.
+ * and a call carry packets in Basic; a use and a relation carry none, but for a relation between two shapes that
+ * both stay out of a run.
  */
 function carriesData(role: LinkRole): boolean {
   return role === 'flow' || role === 'call'

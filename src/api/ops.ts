@@ -4773,7 +4773,8 @@ const connect: Handler = (c, f, scope) => {
   if (factory && factoryFields) shareFits(c, scope.content, edge, edge.factory?.share, undefined, factoryFields.path('share'))
   if (c.interface === 'factory') {
     // In AI factory a connector that is made gets, once, the look of what the rules read it as and no data flow
-    // in Basic along a use or a relation (`connectDefaults`, asked of the diagram with the connector in it: 3.2).
+    // in Basic along a use or a relation, but for a relation between two shapes that both stay out of a run
+    // (`connectDefaults`, asked of the diagram with the connector in it: 3.2).
     // A role is stored only when the op gave one, and what the op says of the look and the flow itself wins,
     // field by field.
     const made = connectDefaults(asItStands(scope.content), edge)

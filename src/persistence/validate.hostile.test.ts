@@ -259,8 +259,9 @@ describe('parseDocument survives a wrong value in any place', () => {
         // no mark, and that is said. And so may the colour of the mark on its picture: the picture is then drawn
         // in its own colours. And so may the font of its words: they are then set in the usual font. And so may
         // the way its icon is drawn: it is then drawn as its picture was made. And so may the word for its own
-        // name: it is then shown as the drawing shows the others.
-        '(diagrams\\.\\w+\\.)?nodes\\.\\w+\\.(id|concept|sim(\\.\\w+)?|imageSrc|locked|state|accountId|art|style\\.(dash|markColor|font|iconMode|glow|fillDrawn|markColorDrawn|opacityDrawn|strokeDrawn|textColorDrawn|labelMode)|mark(\\.(glyph|form))?|startPoint|endPoint)' +
+        // name: it is then shown as the drawing shows the others. And so may the radius of its corners: they are
+        // then as its kind has them.
+        '(diagrams\\.\\w+\\.)?nodes\\.\\w+\\.(id|concept|sim(\\.\\w+)?|imageSrc|locked|state|accountId|art|style\\.(dash|markColor|font|iconMode|glow|fillDrawn|markColorDrawn|opacityDrawn|strokeDrawn|textColorDrawn|labelMode|radius)|mark(\\.(glyph|form))?|startPoint|endPoint)' +
         // A link to a diagram may go where no connector says a shape of that diagram at this shape. Where one
         // does (the fixture's two "e_ab", at both their ends), the way it said goes with the link, and that is
         // said: one repair for each.
@@ -286,8 +287,9 @@ describe('parseDocument survives a wrong value in any place', () => {
         // How solid a layer's sheet is, or that it is outline only, and its outline: a layer that does not say has the see-through, square sheet.
         // And that a layer stands beside the layer before it: one that does not say has a storey of its own.
         '|(diagrams\\.\\w+\\.)?layers\\.\\d+\\.(solid|outlineOnly|sheetShape|beside)' +
-        // The mark of the start view: a saved view without it is simply not the one its diagram opens with.
-        '|(diagrams\\.\\w+\\.)?views\\.\\d+\\.start' +
+        // The word of a slow turn: a start view without it opens still. (The mark may not go alone here: each
+        // marked view says the word, which is then left out of it, and that is said.)
+        '|(diagrams\\.\\w+\\.)?views\\.\\d+\\.slowTurn' +
         // An explanation: a name of it may go while other items show it (each of the fixture's two is shown by
         // several), its own id is its key, a list that does not say is not numbered, and a run's marks and link;
         // a picture with no `src` is a picture that is not there and keeps its place, and one that does not say

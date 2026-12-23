@@ -386,7 +386,7 @@ describe('playback where no piece of work would take a step', () => {
     expect([alone(), reports().flow, dots()]).toEqual([{ playing: true, flows: true }, 'playing', onItsWay])
   })
 
-  it('`play` asked while a connector between two shapes that stay out of a run still draws itself in sends no dot and says of none that it played: a run with no step is made, as before the connector came; asked once the connector stands, the wave is sent and the answer says so', async () => {
+  it('`play` asked while a connector between two shapes that stay out of a run still draws itself in is kept: no run is made, the answer says that the flows play once, no dot leaves while the connector draws itself in, and the wave is sent in the first frame in which it stands', async () => {
     const CAME = 40_000
     const now = vi.spyOn(performance, 'now').mockReturnValue(CAME)
     onTestFinished(() => {
@@ -398,13 +398,12 @@ describe('playback where no piece of work would take a step', () => {
     useDoc.getState().addEdge({ source: 'kiln', target: 'shelf' })
     noteDocumentChange(before, useDoc.getState().doc, { now: CAME, animate: true })
     now.mockReturnValue(CAME + ARRIVE_MS / 2)
-    expect(await play()).toEqual({ understood: true, did: DID.done })
-    frames(0.2)
-    expect([alone(), run().run?.items.length, dots()]).toEqual([{ playing: false, flows: false }, 0, []])
-    now.mockReturnValue(CAME + ARRIVE_MS + 1)
     expect((await play()).did).toBe(`${DID.done}; ${FLOWS_PLAYED_ONCE}`)
     frames(0.2)
-    expect([alone(), dots().length]).toEqual([{ playing: true, flows: true }, 1])
+    expect([alone(), run().run, dots()]).toEqual([{ playing: true, flows: true }, null, []])
+    now.mockReturnValue(CAME + ARRIVE_MS + 1)
+    advanceFlow(1 / 30, true)
+    expect([alone(), run().run, dots().length]).toEqual([{ playing: true, flows: true }, null, 1])
   })
 
   it('`play` sends the wave again beside loops that travel on since it ended, and says so of the flows', async () => {

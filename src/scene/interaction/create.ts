@@ -163,7 +163,8 @@ export function addBoxAt(at: Vec2): ID | null {
  * what it is in a run, and its data flow in Basic (docs/design/ai-factory-spec.md 3.2). A hand-off is solid with
  * an arrow, a call solid and thinner with an arrow, "uses" dashed with a dot at its end, a relation dotted with
  * no arrowhead. A hand-off and a call carry data, as every new connector does; a use and a relation have their
- * data flow off, so that Basic plays no packet to a computer or along a dotted line (2.10). What it is follows
+ * data flow off, so that Basic plays no packet to a computer or along a dotted line (2.10); a relation between
+ * two shapes that both stay out of a run keeps its data flow, so a drawing of such shapes plays. What it is follows
  * from the two shapes by the rules for a connector nobody has said anything about. The answer is the model's
  * (`connectDefaults`, the one function every way of making a connector asks), asked of the diagram as it will be
  * with the connector in it: on a loop of stores one connector changes what the next is.
@@ -258,8 +259,8 @@ export function connectorToBe(
  * `landing` is where on the target the connector was dropped (its side, the position along it and, on the wall
  * of a shape that stands tall, its height: ARCHITECTURE.md 4.14); without it the target end attaches automatically.
  *
- * In the AI factory interface the connector is made looking like what it is, with its data flow off when it is
- * a use or a relation (`lookWhenDrawn`), in the same edit: one undo step takes away the connector, look, data
+ * In the AI factory interface the connector is made looking like what it is, with the data flow that goes with
+ * it (`lookWhenDrawn`), in the same edit: one undo step takes away the connector, look, data
  * flow and all. Where it changes what another connector is, that one follows in the same undo step
  * (`othersThatFollow`): the store's own bracket holds the two edits together.
  */

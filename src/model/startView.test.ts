@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument } from './defaults'
-import { keepFirstStartView, markStartView, START_VIEW_NAME, startViewOf } from './startView'
+import { keepFirstStartView, markStartView, opensTurning, START_VIEW_NAME, startViewOf } from './startView'
 import type { CameraPose, SavedView } from './types'
 import { parseDocument, serializeDocument } from './validate'
 
 const pose = (x: number): CameraPose => ({ position: [x, 800, 600], target: [0, 0, 0], projection: 'perspective', zoom: 1 })
 const view = (id: string, name: string, start = false): SavedView => ({ id, name, pose: pose(1), ...(start ? { start: true as const } : {}) })
+/** A start view that says the drawing opens turning slowly. */
+const turning = (id: string, name: string): SavedView => ({ ...view(id, name, true), slowTurn: true })
 /** Which views carry the mark, by their ids. */
 const marked = (views: readonly SavedView[]) => views.filter((one) => one.start).map((one) => one.id)
 
@@ -79,6 +81,71 @@ describe('a file with several marks', () => {
   it('takes nothing off where one view or none is marked', () => {
     expect(keepFirstStartView([view('a', 'Overview', true), view('b', 'Along the line')])).toBe(0)
     expect(keepFirstStartView([view('a', 'Overview')])).toBe(0)
+  })
+})
+
+describe('the word of a slow turn goes where the mark goes', () => {
+  it('moves with the mark to the view of another id', () => {
+    const views = [turning('a', 'Overview'), view('b', 'Along the line')]
+    expect(markStartView(views, 'b')).toBe('b')
+    expect(views).toEqual([view('a', 'Overview'), turning('b', 'Along the line')])
+  })
+
+  it('moves with the mark to the view of a camera', () => {
+    const views = [turning('a', 'Overview')]
+    const id = markStartView(views, pose(7))
+    expect(views).toEqual([view('a', 'Overview'), { id, name: START_VIEW_NAME, pose: pose(7), start: true, slowTurn: true }])
+  })
+
+  it('stays where the view that carries the mark is marked again', () => {
+    const views = [turning('a', 'Overview'), view('b', 'Along the line')]
+    markStartView(views, 'a')
+    expect(views).toEqual([turning('a', 'Overview'), view('b', 'Along the line')])
+  })
+
+  it('is taken off with the mark', () => {
+    const views = [turning('a', 'Overview')]
+    markStartView(views, null)
+    expect(views).toEqual([view('a', 'Overview')])
+  })
+
+  it('stays as it is for an id that is no view’s', () => {
+    const views = [turning('a', 'Overview')]
+    markStartView(views, 'gone')
+    expect(views).toEqual([turning('a', 'Overview')])
+  })
+
+  it('is never left on a view without the mark: a move of the mark takes a stray one off', () => {
+    const views = [view('a', 'Overview', true), { ...view('b', 'Along the line'), slowTurn: true as const }]
+    markStartView(views, 'a')
+    expect(views).toEqual([view('a', 'Overview', true), view('b', 'Along the line')])
+  })
+
+  it('is not carried by the first of several marked views when only the second said it', () => {
+    const views = [view('a', 'Overview', true), turning('b', 'Along the line')]
+    expect(keepFirstStartView(views)).toBe(1)
+    expect(views).toEqual([view('a', 'Overview', true), view('b', 'Along the line')])
+  })
+
+  it('stays on the first of several marked views that said it, and on no other', () => {
+    const views = [turning('a', 'Overview'), turning('b', 'Along the line')]
+    expect(keepFirstStartView(views)).toBe(1)
+    expect(views).toEqual([turning('a', 'Overview'), view('b', 'Along the line')])
+  })
+})
+
+describe('whether saved views open turning', () => {
+  it('is yes where the view that carries the mark carries the word', () => {
+    expect(opensTurning([view('a', 'Overview'), turning('b', 'Along the line')])).toBe(true)
+  })
+
+  it.each<[string, SavedView[]]>([
+    ['no saved view', []],
+    ['no marked view', [view('a', 'Overview')]],
+    ['a marked view without the word', [view('a', 'Overview', true)]],
+    ['the word on a view without the mark', [{ ...view('a', 'Overview'), slowTurn: true }, view('b', 'Along the line', true)]],
+  ])('is no for %s', (_what, views) => {
+    expect(opensTurning(views)).toBe(false)
   })
 })
 

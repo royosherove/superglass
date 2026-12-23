@@ -14,7 +14,7 @@ import { useUI } from '../../store/uiStore'
 import { FigurePicture } from '../inspector/FigurePicture'
 import { Button, Dialog, Spinner } from '../kit'
 import { ArtIcon } from '../rail/ArtIcon'
-import { ownShapesIn } from './bodies'
+import { modelOf, ownShapesIn } from './bodies'
 import { layCopiedShapes } from './copiedShapes'
 import type { OwnShape } from './bodies'
 import { isKept, KEEP_SHAPE, TAKE_OUT } from './kept'
@@ -81,6 +81,13 @@ function Picture({ shape }: { shape: OwnShape }) {
   return artwork && <ArtIcon artwork={artwork} size={PICTURE} />
 }
 
+/** What the button of a tile says where the pointer rests on it: what a press adds, and how. */
+function tileSays(name: string, shape: OwnShape): string {
+  if (modelOf(shape.body)) return `Adds the 3D model “${name}” to the drawing`
+  if ('file' in shape.body) return `Adds “${name}” to the drawing, with the file it names`
+  return `Press, then press the drawing where “${name}” should stand. Enter adds it in the middle`
+}
+
 interface TileProps {
   shape: OwnShape
   /** The second thing a tile does, under it: keep the shape, or take it out of the kept ones. */
@@ -99,7 +106,7 @@ function Tile({ shape, also }: TileProps) {
   }
   return (
     <li className="my-shapes__tile">
-      <button type="button" className="my-shapes__add" onClick={add} title={'file' in shape.body ? `Adds “${name}” to the drawing, with the file it names` : `Press, then press the drawing where “${name}” should stand. Enter adds it in the middle`}>
+      <button type="button" className="my-shapes__add" onClick={add} title={tileSays(name, shape)}>
         <span className="my-shapes__picture">
           <Picture shape={shape} />
         </span>
@@ -263,11 +270,11 @@ function MyShapes() {
       open
       onClose={close}
       title="My shapes"
-      description="Drawings, figures, pictures and files of your own. With the keys: the arrow keys and Tab move between them, Enter adds one in the middle, Esc closes."
+      description="Drawings, figures, pictures, 3D models and files of your own. With the keys: the arrow keys and Tab move between them, Enter adds one in the middle, Esc closes."
       width={640}
       className="my-shapes"
     >
-      <Group title="In this diagram" empty="No shape of your own here yet. Drag an SVG, a picture, a file or a shape written as parts onto the drawing.">
+      <Group title="In this diagram" empty="No shape of your own here yet. Drag an SVG, a picture, a 3D model, a file or a shape written as parts onto the drawing.">
         {here.map((shape, index) => (
           <Tile key={index} shape={shape} also={isKept(kept, shape) ? undefined : { label: 'Keep', run: () => setSaid(keepShape(shape)) }} />
         ))}

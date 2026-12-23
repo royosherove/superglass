@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { takeRunOff, useRun } from '../../factory/runStore'
-import { advancePlayback } from '../../factory/stage'
 import type { ArchDocument } from '../../model/types'
 import { loadSample } from '../../samples'
 import { ARRIVE_MS, noteDocumentChange, resetLiveChanges } from '../../scene/liveChanges'
@@ -166,7 +165,8 @@ describe('the key Space in AI factory where no piece of work would take a step a
     expect(useDoc.getState().past).toHaveLength(steps)
   })
 
-  it('pressed while the connector between two shapes that stay out of a run still draws itself in, makes a run with no step and sends no dot, with nothing said: Play is lit until the next frame of the stage; the next Space, once the connector stands, sends the dots', () => {
+  /** Two shapes that stay out of a run and a connector between them that is half drawn in; the answer lets it stand. */
+  function connectorHalfDrawn(): { stands: () => void } {
     const CAME = 80_000
     const now = vi.spyOn(performance, 'now').mockReturnValue(CAME)
     onTestFinished(() => {
@@ -179,15 +179,45 @@ describe('the key Space in AI factory where no piece of work would take a step a
     useDoc.getState().addEdge({ source: 'kiln', target: 'shelf' })
     noteDocumentChange(before, useDoc.getState().doc, { now: CAME, animate: true })
     now.mockReturnValue(CAME + ARRIVE_MS / 2)
+    return { stands: () => void now.mockReturnValue(CAME + ARRIVE_MS + 1) }
+  }
+
+  it('pressed while the connector between two shapes that stay out of a run still draws itself in, is kept: Play is lit at once, no run is made, nothing is said, no dot leaves while the connector draws itself in, and the dot leaves in the first frame in which the connector stands', () => {
+    const connector = connectorHalfDrawn()
     press('Space')
-    expect([run().run?.items.length, run().playing, lit()]).toEqual([0, true, true])
-    advancePlayback(FRAME, true)
     frames(ON_ITS_WAY)
-    expect([run().playing, dots(), lit(), toasts()]).toEqual([false, 0, false, []])
-    now.mockReturnValue(CAME + ARRIVE_MS + 1)
+    expect([lit(), dots(), run().run, toasts()]).toEqual([true, 0, null, []])
+    connector.stands()
+    advanceFlow(FRAME, true)
+    expect([lit(), dots(), run().run, toasts()]).toEqual([true, 1, null, []])
+  })
+
+  it('pressed a second time while that connector still draws itself in, takes the kept press back: Play is dark, and no dot leaves once the connector stands', () => {
+    const connector = connectorHalfDrawn()
     press('Space')
+    press('Space')
+    expect(lit()).toBe(false)
+    connector.stands()
     frames(ON_ITS_WAY)
-    expect([dots() > 0, lit(), run().playing, toasts()]).toEqual([true, true, false, []])
+    expect([lit(), dots(), run().run, toasts()]).toEqual([false, 0, null, []])
+  })
+
+  it('keeps the press through a change of the drawing that leaves the connector: a shape that comes meanwhile takes nothing back', () => {
+    const connector = connectorHalfDrawn()
+    press('Space')
+    useDoc.getState().addNode({ layerId: useDoc.getState().doc.layers[0].id, x: 480, label: 'Crate', concept: 'threat-data-store' })
+    expect(lit()).toBe(true)
+    connector.stands()
+    advanceFlow(FRAME, true)
+    expect([lit(), dots()]).toEqual([true, 1])
+  })
+
+  it('takes the kept press back where the connector leaves before it stands: Play is dark and nothing is said', () => {
+    connectorHalfDrawn()
+    press('Space')
+    useDoc.getState().undo()
+    frames(ON_ITS_WAY)
+    expect([lit(), dots(), somethingPlays(), toasts()]).toEqual([false, 0, false, []])
   })
 
   it('takes the dots away at the next Space, and plays them from the start at the one after', () => {

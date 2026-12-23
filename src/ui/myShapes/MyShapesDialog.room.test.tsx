@@ -13,8 +13,10 @@ import { HONEST, svgAddress } from '../../art/testing/madePictures'
 import { givenUpByARoom, ROOM_PNG, standInRoomCanvases, standInRooms } from '../../art/testing/standInRoom'
 import type { StoodInRooms } from '../../art/testing/standInRoom'
 import { createNode } from '../../model/defaults'
+import type { ArchDocument } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { BRACKET_FORM } from './keptModelTestkit'
 import { MyShapesDialog } from './MyShapesDialog'
 
 /**
@@ -46,12 +48,15 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** Opens the window on a drawing of one image shape that holds the picture. */
-function opened(address: string): void {
-  useDoc.setState({ doc: drawingWith(address) })
+/** Opens the window on a drawing. */
+function openedOn(doc: ArchDocument): void {
+  useDoc.setState({ doc })
   useUI.setState({ dialog: 'myShapes' })
   act(() => root.render(<MyShapesDialog />))
 }
+
+/** Opens the window on a drawing of one image shape that holds the picture. */
+const opened = (address: string): void => openedOn(drawingWith(address))
 
 const tile = () => document.querySelector('.my-shapes__picture')!
 const shown = () => tile().querySelector('img')?.getAttribute('src')
@@ -64,9 +69,7 @@ describe('the tile of a shape that names a stored file, in My shapes', () => {
     const shape = createNode({ id: 'stored', layerId: doc.layers[0].id, kind: 'image', label: 'Bell icon' })
     doc.nodes[shape.id] = { ...shape, file: 'f1' }
     doc.files = { f1: { name: 'bell-icon.png', type: 'image/png', bytes: 120, hash: 'ab'.repeat(32), preview } }
-    useDoc.setState({ doc })
-    useUI.setState({ dialog: 'myShapes' })
-    act(() => root.render(<MyShapesDialog />))
+    openedOn(doc)
   }
 
   it('shows the small picture of the file’s card', () => {
@@ -160,7 +163,26 @@ describe('the tile of a shape that holds an SVG picture, in My shapes', () => {
 describe('the window "My shapes"', () => {
   it('says under its title what it holds and which keys work it: how a press adds a shape is said by each tile at a rest', () => {
     opened(svgAddress(`${HONEST}<!-- under the title -->`))
-    expect(document.querySelector('.k-dialog__desc')?.textContent).toBe('Drawings, figures, pictures and files of your own. With the keys: the arrow keys and Tab move between them, Enter adds one in the middle, Esc closes.')
+    expect(document.querySelector('.k-dialog__desc')?.textContent).toBe('Drawings, figures, pictures, 3D models and files of your own. With the keys: the arrow keys and Tab move between them, Enter adds one in the middle, Esc closes.')
     expect(document.querySelector('.my-shapes__add')?.getAttribute('title')).toMatch(/^Press, then press the drawing where /)
+  })
+
+  it('says in the group "In this diagram", on a drawing with no shape of one’s own, what to drag onto the drawing: a 3D model too', () => {
+    openedOn(drawingWith())
+    expect(document.querySelector('[aria-label="In this diagram"] .my-shapes__empty')?.textContent).toBe('No shape of your own here yet. Drag an SVG, a picture, a 3D model, a file or a shape written as parts onto the drawing.')
+  })
+
+  it('says on the tile of a 3D model that it adds the model, and on the tile of any other file what it adds with the file', () => {
+    const doc = drawingWith()
+    const layerId = doc.layers[0].id
+    doc.nodes = {
+      hinge: { ...createNode({ id: 'hinge', layerId, kind: 'art', label: 'Door hinge' }), file: 'm1' },
+      sheet: { ...createNode({ id: 'sheet', layerId, kind: 'image', label: 'Price sheet' }), file: 'f1' },
+    }
+    doc.files = { m1: BRACKET_FORM, f1: { name: 'price-sheet.pdf', type: 'application/pdf', bytes: 310, hash: '5e'.repeat(32) } }
+    openedOn(doc)
+    const titles = [...document.querySelectorAll('[aria-label="In this diagram"] .my-shapes__add')].map((button) => button.getAttribute('title'))
+    expect(titles).toEqual(['Adds the 3D model “Door hinge” to the drawing', 'Adds “Price sheet” to the drawing, with the file it names'])
+    expect(titles.filter((title) => title?.includes('3D model'))).toHaveLength(1)
   })
 })

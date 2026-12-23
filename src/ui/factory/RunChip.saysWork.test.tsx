@@ -9,7 +9,9 @@ import { factoryDoc, scenario } from '../../factory/engine/testkit'
 import { createDocument } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
 import { useLoopsAlone } from '../../sim/loopsPlay'
+import { docOf } from '../../sim/testkit'
 import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
 import { RunChip } from './RunChip'
 import { madeToSayNothing } from '../../model/testing/madeToSayNothing'
 
@@ -56,6 +58,7 @@ beforeEach(() => {
   root = createRoot(host)
   useRun.setState(initialRun, true)
   useLoopsAlone.setState({ playing: false, flows: false })
+  useUI.setState({ shownNodeIds: null })
   act(() => root.render(<RunChip />))
 })
 
@@ -77,14 +80,37 @@ describe('the run chip after a run', () => {
   })
 })
 
-describe('the run chip while the flows of a drawing play with no run made', () => {
-  it('has no headline where no shape takes part, and says "Nothing to run yet" again when they end', () => {
-    act(() => useDoc.getState().setDocument(createDocument('Empty')))
+describe('the run chip where the flows of a drawing would play with no run made', () => {
+  /** A kiln and a shelf, two shapes that stay out of a run; the answer joins them with a connector that carries data. */
+  function twoThatStayOut(): { join: () => string } {
+    act(() => useDoc.getState().setDocument(docOf([{ id: 'kiln', concept: 'threat-process' }, { id: 'shelf', x: 240, concept: 'threat-data-store' }])))
+    return {
+      join: () => {
+        let connector = ''
+        act(() => void (connector = useDoc.getState().addEdge({ source: 'kiln', target: 'shelf' })!))
+        return connector
+      },
+    }
+  }
+
+  it('has no headline where no shape takes part and a connector carries data, before a press of Play and after the dots have left, and says "Nothing to run yet" again once the connector is gone', () => {
+    const shapes = twoThatStayOut()
     expect(headline()).toBe('Nothing to run yet')
-    act(() => useLoopsAlone.setState({ playing: true, flows: true }))
+    const connector = shapes.join()
     expect(headline()).toBeNull()
+    act(() => useLoopsAlone.setState({ playing: true, flows: true }))
     act(() => useLoopsAlone.setState({ playing: false, flows: false }))
+    expect(headline()).toBeNull()
+    act(() => useDoc.getState().removeEdges([connector]))
     expect(headline()).toBe('Nothing to run yet')
+  })
+
+  it('says "Nothing to run yet" where the shapes at that connector are not among the shapes shown: no dot would travel', () => {
+    twoThatStayOut().join()
+    act(() => useUI.setState({ shownNodeIds: ['kiln'] }))
+    expect(headline()).toBe('Nothing to run yet')
+    act(() => useUI.setState({ shownNodeIds: null }))
+    expect(headline()).toBeNull()
   })
 
   it('still says "Nothing to run yet" while only loops play: no dot travels along a connector', () => {

@@ -491,6 +491,35 @@ describe('a connector made by a command in the AI factory interface', () => {
     expect(Object.values(doc().edges).some((e) => e.target.nodeId === id)).toBe(false)
   })
 
+  it('makes a relation that carries data between two shapes that both stay out of a run, each in one undo step: a shape added with its connector, “Connect the selection” and a pair joined in order', () => {
+    add('gull', 'threat-actor', 0)
+    add('reef', 'threat-asset', 240)
+    add('buoy', 'threat-control', 480)
+    const made: Array<() => ReturnType<typeof between>> = [
+      () => (select(['gull']), edgeInto(addConnectedShape('down')!)),
+      () => (select(['gull', 'reef']), connectSelection(), between('gull', 'reef')),
+      () => (connectInOrder(['reef', 'buoy']), between('reef', 'buoy')),
+    ]
+    for (const make of made) {
+      const before = steps()
+      const joint = make()
+      expect(steps()).toBe(before + 1)
+      expect(defaultLinkRole(doc(), joint)).toBe('link')
+      expect(joint.style).toEqual(lookOf('link'))
+      expect('flow' in joint, 'nothing is stored about its data flow').toBe(false)
+      expect(joint.factory).toBeUndefined()
+    }
+  })
+
+  it('makes a relation with one end in a run with its data flow off, as before', () => {
+    add('gull', 'threat-actor', 0)
+    add('agent', 'ephemeral-agent', 240)
+    select(['gull', 'agent'])
+    expect(connectSelection()).toBe(1)
+    expect(defaultLinkRole(doc(), between('gull', 'agent'))).toBe('link')
+    expect(between('gull', 'agent').flow).toEqual({ enabled: false })
+  })
+
   it('gives each connector of “Connect the selection” the look of what it is', () => {
     add('agent', 'ephemeral-agent', 0)
     add('model', 'bedrock', 240)

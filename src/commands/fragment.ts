@@ -54,6 +54,7 @@ import type {
 } from '../model/types'
 import { isLoop, isLoopLogic } from '../model/loopLogic'
 import { readShapePictureWords, shapePictureLanded } from '../model/pictureFill'
+import { readRadiusWord } from '../model/radiusWord'
 import { DOCUMENT_FORMAT, isEmbeddedImage, parseDocument, readAccountId, readLater, readState } from '../model/validate'
 import type { Fragment } from '../store/docStore'
 
@@ -327,6 +328,8 @@ function nodeStyle(raw: unknown): Partial<NodeStyle> {
     ...readShapePictureWords(raw),
     // A fill that runs: the two ends and the direction go with the copy, read as a file reads them.
     ...readShapeFillRunWords(raw),
+    // How round the corners are: the word goes with the copy, within the bounds that a file holds it to.
+    ...readRadiusWord(raw),
   })
 }
 

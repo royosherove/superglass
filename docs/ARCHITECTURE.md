@@ -3033,7 +3033,9 @@ paper: a working note that is not published ([CONTRIBUTING.md](../CONTRIBUTING.m
   One function says
   what a new connector gets, `connectDefaults(content, edge)` in `src/model/factory.ts`: the look of the role
   the rules read for it, asked of the diagram with the connector in it, and its data flow turned off when
-  that role is a use or a relation, so that Basic plays no packets along it. Every way of making a connector
+  that role is a use or a relation, so that Basic plays no packets along it; a connector with no stored role
+  between two different shapes that both stay out of a run keeps the data flow it was given
+  (`bothEndsStayOut`), so that a drawing of such shapes plays. Every way of making a connector
   asks it: `lookWhenDrawn` and `addConnectedCopy` in `src/scene/interaction/create.ts`,
   `src/commands/connectedShape.ts`, the `connect` operation of `src/api/ops.ts` and the fixes of the advice
   (`src/factory/advice/fixes.ts`). Where a connector made later changes what an earlier one is in a run, the

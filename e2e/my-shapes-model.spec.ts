@@ -68,6 +68,8 @@ test('a 3D model is kept in my shapes, stands again in another diagram of this b
   const here = dialog.getByRole('region', { name: 'In this diagram' }).getByRole('listitem').filter({ hasText: 'Bracket' })
   await expect(here.locator('img')).toBeVisible()
   expect((await pictureOf(here)).seen).toBeGreaterThan(100)
+  await expect(dialog.locator('.k-dialog__desc')).toContainText('3D models')
+  await expect(here.locator('.my-shapes__add')).toHaveAttribute('title', 'Adds the 3D model “Bracket” to the drawing')
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
 

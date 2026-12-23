@@ -80,6 +80,7 @@ import type { CameraMark, MarkAt, MarkFrame, MarkOrbit, MarkView, Movie, MovieAn
 import { canBeLater, cleanPhases, readItemPhases, readPhases } from './phases'
 import type { FieldReader } from './phases'
 import { PICTURE_TILE, PICTURE_WORDS } from './pictureFill'
+import { RADIUS_BOUNDS } from './radiusWord'
 import { framesNamed, isAmount, isBandBow, isSankeyUnit, isSankeyWord, readSankeys, SANKEY_LIMITS, sankeyHandOf, sankeysMadeTrue, shapesNamed } from './sankey'
 import type { SankeyRepair } from './sankey'
 import { emptyName, LATER_KEYS, laterEntry, laterLetsIn, laterWritten, LOOK_LETS_IN, lookWritten, readDiffers, unknownInPlace, unknownInSize } from './shapeDiffers'
@@ -1659,6 +1660,9 @@ function buildNode(
   // A glow of 0 is no glow: the style then has no such property.
   const glow = style?.optional('glow', number(GLOW_BOUNDS.least, GLOW_BOUNDS.most))
   if (glow) node.style.glow = glow
+  // A radius of 0 is no radius: the style then has no such property.
+  const radius = style?.optional('radius', number(RADIUS_BOUNDS.least, RADIUS_BOUNDS.most))
+  if (radius) node.style.radius = radius
   // A solid outline is no dash: the style then has no such property.
   const dash = style?.optional('dash', choice(DASHES))
   if (dash !== undefined && dash !== 'solid') node.style.dash = dash
@@ -2400,9 +2404,14 @@ function buildView(report: Report, raw: Raw, id: ID, index: number): SavedView |
   const name = r.required('name', text(LIMITS.name, 'name'), `View ${index + 1}`)
   // The mark is kept only as `true`: a view that is not the start view carries nothing.
   const start = r.optional('start', boolean)
+  // So is the word of a slow turn, and only on the view that carries the mark (model/startView.ts).
+  const slowTurn = r.optional('slowTurn', boolean)
   camera.reader.finish()
   r.finish()
-  return start ? { id, name, pose: camera.pose, start } : { id, name, pose: camera.pose }
+  if (slowTurn && !start) {
+    report.once(`slowTurn off the start view\n${report.within}`, `"slowTurn" is kept on the start view alone; left it out${report.within}, first on the saved view ${quote(name)}.`)
+  }
+  return start ? { id, name, pose: camera.pose, start, ...(slowTurn ? { slowTurn } : {}) } : { id, name, pose: camera.pose }
 }
 
 /* --------------------------------------------------------------- AI factory */
@@ -4957,12 +4966,12 @@ const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 
 // the outline of the sheet, where a build that knows the box and not the outline writes it back, then that it
 // stands beside the layer before it: last, where a build that knows the outline and not this writes it back.
 const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly', ...SHEET_BOX_NAMES, 'sheetShape', 'beside'])
-const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start'])
+const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start', 'slowTurn'])
 const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoom'])
 const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'labelAs', 'pictures', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
 const VEC2_KEYS = keysOf<Vec2>()(['x', 'z'])
 const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
-const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn', 'picture', 'pictureTile', 'fillDirection', 'fillFrom', 'fillTo', 'labelMode'])
+const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn', 'picture', 'pictureTile', 'fillDirection', 'fillFrom', 'fillTo', 'labelMode', 'radius'])
 const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
 const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'means', 'style', 'headsSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back', 'bow'])
@@ -5196,6 +5205,8 @@ function orderedView(view: SavedView): SavedView {
   const out = ordered(view, VIEW_KEYS)
   if (typeof out !== 'object' || out === null) return out
   out.pose = ordered(out.pose, POSE_KEYS)
+  // Only what the reader takes is written: a slow turn by true alone, on the view that carries the mark.
+  if (out.slowTurn !== undefined && !(out.slowTurn === true && out.start === true)) delete out.slowTurn
   return out
 }
 

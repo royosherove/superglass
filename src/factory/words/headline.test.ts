@@ -614,18 +614,18 @@ describe('where nothing in the drawing says how work runs: how far the work got,
   })
 })
 
-describe('the run chip while the flows of the drawing play with no run made', () => {
-  it('says nothing of a run where no shape takes part: never "Nothing to run yet" beside dots that move', () => {
+describe('the run chip where the flows of the drawing would play with no run made', () => {
+  it('says nothing of a run where no shape takes part and a dot would travel at a press of Play: never "Nothing to run yet" over a live Play', () => {
     const notes = readFactory(factoryDoc([{ id: 'note', label: 'A note', role: 'none' }], []))
     expect(chipWords(chip({ graph: notes })).text).toBe('Nothing to run yet')
-    expect(chipWords(chip({ graph: notes, flowsPlay: true }))).toEqual({ before: '', text: '', tone: 'plain', after: '', busy: false, toFix: false })
+    expect(chipWords(chip({ graph: notes, flowsWouldPlay: true }))).toEqual({ before: '', text: '', tone: 'plain', after: '', busy: false, toFix: false })
   })
 
   it('says what it says at rest where a run can be made', () => {
     const { graph } = closing()
     const advice: ChipState['advice'] = [{ level: 'warning' }]
-    expect(chipWords(chip({ graph, advice, flowsPlay: true }))).toEqual(chipWords(chip({ graph, advice })))
-    expect(chipWords(chip({ graph, advice, flowsPlay: true }))).toMatchObject({ text: '', after: '1 worth fixing' })
+    expect(chipWords(chip({ graph, advice, flowsWouldPlay: true }))).toEqual(chipWords(chip({ graph, advice })))
+    expect(chipWords(chip({ graph, advice, flowsWouldPlay: true }))).toMatchObject({ text: '', after: '1 worth fixing' })
   })
 })
 

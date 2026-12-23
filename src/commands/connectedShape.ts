@@ -81,7 +81,8 @@ function connectorToContinue(doc: ArchDocument, sourceId: ID): EdgeItem | undefi
  * the Connect tool (docs/design/ai-factory-spec.md, 3.2, "When a connector is made in AI factory"): it gets
  * `connectDefaults` once, in the same edit. That is the look of its role (a hand-off solid with an arrow, a call
  * thinner, "uses" dashed with a dot at its end, a relation dotted with no arrowhead) and, for a use or a
- * relation, its data flow turned off, so that in Basic no packet travels to a computer or along a dotted line.
+ * relation, its data flow turned off, so that in Basic no packet travels to a computer or along a dotted line
+ * (a relation between two shapes that both stay out of a run keeps its data flow).
  * The colour and the opacity stay as they were made, so a connector that continues another keeps those two (and
  * its routing); the dash, the width and the arrowheads are its role's alone.
  *

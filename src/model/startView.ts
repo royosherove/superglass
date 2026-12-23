@@ -5,6 +5,9 @@ import type { CameraPose, ID, SavedView } from './types'
  * The start view of a diagram: the saved view it opens with (flat or 3D, the camera's place and its zoom). It is
  * a mark on that saved view (`SavedView.start`), and THE ONE RULE of the mark is here: a diagram has one start
  * view at the most. The store's action, the list of saved views and the repair of a file all ask here.
+ *
+ * The start view may say that the diagram opens turning slowly (`SavedView.slowTurn`). That word goes where the
+ * mark goes: no view without the mark carries it.
  */
 
 /** What the saved view is called that "Set this view as the start view" keeps for itself. */
@@ -15,15 +18,25 @@ export function startViewOf(views: readonly SavedView[]): SavedView | undefined 
   return views.find((view) => view.start === true)
 }
 
-/** Leaves the mark on the view `id` and on no other (on none, for null). Says how many other views lost it. */
-function markOnly(views: SavedView[], id: ID | null): number {
+/** Whether these open turning slowly: the view that carries the mark carries the word. */
+export function opensTurning(views: readonly SavedView[]): boolean {
+  return startViewOf(views)?.slowTurn === true
+}
+
+/**
+ * Leaves the mark on the view `id` and on no other (on none, for null), and the word of a slow turn on that view
+ * alone, where `turning` says so. Says how many other views lost the mark.
+ */
+function markOnly(views: SavedView[], id: ID | null, turning: boolean): number {
   let taken = 0
   for (const view of views) {
-    if (view.id === id) view.start = true
-    else if (view.start) {
+    if (view.id !== id && view.start) {
       delete view.start
       taken += 1
     }
+    if (view.id === id) view.start = true
+    if (view.id === id && turning) view.slowTurn = true
+    else delete view.slowTurn
   }
   return taken
 }
@@ -41,7 +54,8 @@ function ownView(views: SavedView[], pose: CameraPose): SavedView {
 }
 
 /**
- * Moves the mark, in place, and answers the id of the view that carries it now (null for none).
+ * Moves the mark, in place, and answers the id of the view that carries it now (null for none). A slow turn that
+ * the start view said moves with the mark.
  *
  * `to` is the id of the view to mark; or a camera, which is written into the view named "Start view" (made when
  * there is none), so that no view a person named is ever changed; or null, which takes the mark off. An id that
@@ -49,12 +63,13 @@ function ownView(views: SavedView[], pose: CameraPose): SavedView {
  */
 export function markStartView(views: SavedView[], to: ID | CameraPose | null): ID | null {
   if (typeof to === 'string' && !views.some((view) => view.id === to)) return startViewOf(views)?.id ?? null
+  const turning = opensTurning(views)
   const id = to === null ? null : typeof to === 'string' ? to : ownView(views, to).id
-  markOnly(views, id)
+  markOnly(views, id, turning)
   return id
 }
 
-/** What a file with several marks is repaired to: the first stays. Says how many were taken off. */
+/** What a file with several marks is repaired to: the first stays, with its own word. Says how many were taken off. */
 export function keepFirstStartView(views: SavedView[]): number {
-  return markOnly(views, startViewOf(views)?.id ?? null)
+  return markOnly(views, startViewOf(views)?.id ?? null, opensTurning(views))
 }

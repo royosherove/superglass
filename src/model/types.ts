@@ -109,6 +109,8 @@ export interface NodeStyle {
   fillDirection?: string
   /** How the name of this shape is shown, whatever the drawing says for the others (./labelFloats.ts). Absent: as the drawing has it. A word equal to the drawing's is kept. */
   labelMode?: LabelMode
+  /** How round the corners are, in world units: over 0 up to 50,000 (./radiusWord.ts). Absent: as the kind has them. Never stored as 0. Answered for a box and a rounded box; any other shape keeps the word. */
+  radius?: number
 }
 
 /**
@@ -491,6 +493,8 @@ export interface SavedView {
   pose: CameraPose
   /** The diagram opens with this view. On one saved view of a diagram at the most (model/startView.ts). */
   start?: true
+  /** The diagram opens turning slowly. Only on the view that carries `start` (model/startView.ts). */
+  slowTurn?: true
 }
 
 /**

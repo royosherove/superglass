@@ -22,7 +22,8 @@ import { lineColor } from '../palette'
  * DRAWN AS THE APP DRAWS (7.4's third rule). A connector is drawn as what it is in a run, with the look and the
  * data flow `connectDefaults` gives its role when the connect tool makes it in AI factory: a hand-off solid, a
  * call thinner, a use dashed with a dot at its end, a relation dotted with no arrowhead; and a use and a relation
- * have their data flow off, so that in Basic packets travel the line and its calls and nothing else.
+ * have their data flow off, so that in Basic packets travel the line and its calls and nothing else (the kit
+ * stores a relation, so it is off between two shapes that stay out of a run too, where the Connect tool leaves it on).
  */
 
 /** Column pitch and row pitch. */

@@ -1622,12 +1622,27 @@ export function loadWords(_doc: ArchDocument, scenario: Scenario): string {
  * The look, and the data flow in Basic, a connector gets when it is made in AI factory (see below): the whole
  * `style` it is to have (the role's dash, width and arrowheads over the colour and the opacity it was given)
  * and its `flow`. `content` is the diagram as it will be, with the connector in it. Stores no role.
+ *
+ * A connector that is a relation only because both its shapes stay out of a run keeps the data flow it was given:
+ * it is no part of the line of a factory, and a drawing of such shapes alone has nothing else for Play to move.
  */
 export function connectDefaults(content: DiagramContent, edge: EdgeItem): Pick<EdgeItem, 'style' | 'flow'> {
-  return madeAs(edge, storedLinkRole(edge) ?? defaultLinkRole(content, edge))
+  const stored = storedLinkRole(edge)
+  const made = madeAs(edge, stored ?? defaultLinkRole(content, edge))
+  if (stored !== undefined || meaningOf(edge) !== undefined || !bothEndsStayOut(content, edge)) return made
+  return edge.flow === undefined ? { style: made.style } : { style: made.style, flow: edge.flow }
 }
 
-/** A use and a relation carry no data in Basic: no packet travels to a computer or along a dotted line. */
+/** Whether a connector joins two different shapes of which neither takes part in a run. */
+function bothEndsStayOut(content: DiagramContent, edge: EdgeItem): boolean {
+  if (edge.source.nodeId === edge.target.nodeId) return false
+  const view = readingOf(content)
+  const from = shapeAt(view, edge.source.nodeId)
+  const to = shapeAt(view, edge.target.nodeId)
+  return from !== undefined && to !== undefined && !takesPart(view, from) && !takesPart(view, to)
+}
+
+/** A use and a relation are made to carry no data in Basic: no packet travels to a computer or along a dotted line of a factory. */
 export const carriesNoData = (role: LinkRole): boolean => role === 'uses' || role === 'link'
 
 /** The style and the data flow of a connector as it is made with that role: the role's look over the style it has. */

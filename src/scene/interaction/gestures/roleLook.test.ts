@@ -471,7 +471,7 @@ describe('in the AI factory interface, a connector made by hand carries data whe
     ['a copy of an agent is handed work, and data flows to it', 'agent', 'flow', true],
     ['a copy of a store is called, and data flows to it', 'm3', 'call', true],
     ['a copy of a computer is used, and no data flows to it', 'computer', 'uses', false],
-    ['a copy of a sticky note is related to it, and no data flows to it', 'note', 'link', false],
+    ['a copy of a sticky note is related to it, and data flows to it: both stay out of a run', 'note', 'link', true],
   ]
 
   it.each(copied)('a click on a connection dot: %s', (_what, from, role, carries) => {
@@ -486,6 +486,19 @@ describe('in the AI factory interface, a connector made by hand carries data whe
     expect(edge.source.nodeId).toBe(from)
     expect(defaultLinkRole(doc(), edge)).toBe(role)
     expectDataFlow(edge, carries)
+  })
+
+  it.each<[string, () => EdgeItem]>([
+    ['with the Connect tool', () => draw('note', 'zone')],
+    ['pulled out of a connection dot onto a shape', () => pull('note', 'e', 'zone')],
+  ])('%s, between a sticky note and a zone, which both stay out of a run: a relation that carries data, in one undo step', (_how, make) => {
+    const before = history()
+    const edge = make()
+    expect(history()).toBe(before + 1)
+    expect(defaultLinkRole(doc(), edge)).toBe('link')
+    expect(edge.style).toEqual(RELATION)
+    expectDataFlow(edge, true)
+    expect(edge.factory).toBeUndefined()
   })
 
   it('a local computer is used like a cloud one; a computer that takes no part in a run is not used: a relation', () => {

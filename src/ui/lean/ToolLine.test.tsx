@@ -14,6 +14,7 @@ import { CONNECT, MORE, NOTHING_TO_PLAY, nothingToPlayFrom, PLAY, PRESSED_WORDS_
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import { asSentence, kindName } from '../../model/shapeWords'
 import { LESS_MOTION_HOLDS_LOOPS } from '../../factory/words/nothingPlays'
+import { connectShapes } from '../../scene/interaction/create'
 import { ARRIVE_MS, edgeArrival, resetLiveChanges, startLiveChanges } from '../../scene/liveChanges'
 import { useLoopsAlone } from '../../sim/loopsPlay'
 import { advanceFlow, flowEngine, WAVE_BOUND_SECONDS, waveUnderWay } from '../../sim/simStore'
@@ -484,7 +485,8 @@ describe('“Play” on the tool line of the simple UI', () => {
     expect([grey(), isLit(), useLoopsAlone.getState().flows, run().run, said()]).toEqual([false, false, false, null, []])
   })
 
-  it('is live from the moment a connector comes between two shapes that stay out of a run by a change that is no drag, and once the connector has drawn itself in with no further change of the drawing: a press then sends a dot along it, with no run made and nothing said', () => {
+  /** A connector that comes between two shapes that stay out of a run by a change that is no drag, as the app notes it; the answer lets it stand. */
+  function connectorComes(): { fires: string; stands: () => void } {
     const CAME = 70_000
     const now = vi.spyOn(performance, 'now').mockReturnValue(CAME)
     // The listener of the app, started before the line is drawn: it notes an arrival at the change itself.
@@ -498,12 +500,40 @@ describe('“Play” on the tool line of the simple UI', () => {
     expect(grey()).toBe(true)
     let fires = ''
     act(() => void (fires = useDoc.getState().addEdge({ source: 'kiln', target: 'shelf' })!))
+    return { fires, stands: () => void now.mockReturnValue(CAME + ARRIVE_MS + 1) }
+  }
+  const dotsAlong = (connector: string): number => flowEngine.packets.filter((dot) => dot.edgeId === connector).length
+
+  it('is live from the moment a connector comes between two shapes that stay out of a run by a change that is no drag, and once the connector has drawn itself in with no further change of the drawing: a press then sends a dot along it, with no run made and nothing said', () => {
+    const { fires, stands } = connectorComes()
     expect([edgeArrival(fires) < 1, grey()]).toEqual([true, false])
-    now.mockReturnValue(CAME + ARRIVE_MS + 1)
+    stands()
     expect([edgeArrival(fires) < 1, grey()]).toEqual([false, false])
     press(play()!)
     act(() => advanceFlow(1 / 30, true))
-    expect([ran, flowEngine.packets.filter((dot) => dot.edgeId === fires).length > 0, said(), run().run]).toEqual([[PLAY_OR_PAUSE], true, [], null])
+    expect([ran, dotsAlong(fires) > 0, said(), run().run]).toEqual([[PLAY_OR_PAUSE], true, [], null])
+  })
+
+  it('pressed while that connector still draws itself in, is lit at once with no run made and nothing said; the dot leaves in the first frame in which the connector stands', () => {
+    const { fires, stands } = connectorComes()
+    press(play()!)
+    act(() => advanceFlow(1 / 30, true))
+    expect([edgeArrival(fires) < 1, isLit(), dotsAlong(fires), ran, said(), run().run]).toEqual([true, true, 0, [PLAY_OR_PAUSE], [], null])
+    stands()
+    act(() => advanceFlow(1 / 30, true))
+    expect([isLit(), dotsAlong(fires), said(), run().run]).toEqual([true, 1, [], null])
+  })
+
+  it('is live on two shapes that stay out of a run once a person has joined them in AI factory: a press sends a dot along the connector, with no run made and nothing said', () => {
+    act(() => page.root.render(<ToolLine />))
+    act(() => useDoc.getState().setDocument(docOf([{ id: 'gauge', concept: 'threat-process' }, { id: 'vault', x: 240, concept: 'threat-data-store' }])))
+    expect(grey()).toBe(true)
+    let joint: string | null = null
+    act(() => void (joint = connectShapes('gauge', 'vault', 'auto', false)))
+    expect([joint !== null, grey()]).toEqual([true, false])
+    press(play()!)
+    act(() => advanceFlow(1 / 30, true))
+    expect([ran, flowEngine.packets.filter((dot) => dot.edgeId === joint).length > 0, said(), run().run]).toEqual([[PLAY_OR_PAUSE], true, [], null])
   })
 
   it('is live and unlit again once the wave of that press has ended by itself, as the full interface shows Play then; a press plays the wave again and lights it', () => {

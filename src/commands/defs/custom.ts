@@ -67,7 +67,7 @@ export function customCommands(): CommandDef[] {
         const shape = selectedOwn(false)
         if (shape) say(keepShape(shape))
       },
-      meta: { hint: 'Keeps the selected shape in this browser, to place it in any diagram', unavailable: 'Select one drawing, figure, picture or file of your own that is not kept yet' },
+      meta: { hint: 'Keeps the selected shape in this browser, to place it in any diagram', unavailable: 'Select one drawing, figure, picture, 3D model or file of yours, not kept yet' },
     },
     {
       id: 'insert.unkeepShape',

@@ -207,8 +207,9 @@ describe('a clip in AI factory of a drawing where Play makes no run', () => {
     return frames
   }
 
-  it('a clip begun while the one connector that carries still draws itself in sends nothing and makes no run: no frame shows a dot, also once the connector stands in the middle of the clip; a clip begun after that shows the dot leave', () => {
+  it('a clip begun while the one connector that carries still draws itself in keeps the wave for it: no run is made, no frame shows a dot while the connector draws itself in, the dot leaves in the first frame in which the connector stands, and afterwards nothing plays', () => {
     const CAME = 60_000
+    const INSIDE = 6
     const now = vi.spyOn(performance, 'now').mockReturnValue(CAME)
     onTestFinished(() => {
       now.mockRestore()
@@ -219,15 +220,13 @@ describe('a clip in AI factory of a drawing where Play makes no run', () => {
     useDoc.getState().addEdge({ source: 'kiln', target: 'shelf' })
     noteDocumentChange(before, useDoc.getState().doc, { now: CAME, animate: true })
     now.mockReturnValue(CAME + ARRIVE_MS / 2)
-    // The clip asks for no run: it films what plays alone, and nothing plays alone until the connector stands.
     expect(filmsAlone({ format: 'mp4' })).toBe(true)
-    const dotsOf = (frames: number[]) => frames.reduce((most, dots) => Math.max(most, dots), 0)
-    const begunMeanwhile = clip(1, () => {
-      now.mockReturnValue(CAME + ARRIVE_MS + 1)
+    let filmed = 0
+    const shown = clip(1, () => {
+      if (++filmed === INSIDE) now.mockReturnValue(CAME + ARRIVE_MS + 1)
       return flowEngine.packets.length
     })
-    expect([dotsOf(begunMeanwhile), alone(), useRun.getState().run]).toEqual([0, { playing: false, flows: false }, null])
-    expect(dotsOf(clip(1, () => flowEngine.packets.length))).toBe(1)
+    expect([shown.slice(0, INSIDE), shown[INSIDE], alone(), useRun.getState().run]).toEqual([Array(INSIDE).fill(0), 1, { playing: false, flows: false }, null])
   })
 
   it('plays the flows alone for the clip as a wave from its start: none of it is played ahead, the first frame shows its dots leave, no run is made, and afterwards the dots are gone and the run that Basic keeps is as it was', () => {

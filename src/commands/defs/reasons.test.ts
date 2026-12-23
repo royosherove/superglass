@@ -345,7 +345,7 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^For a reach of two steps or more$/, () => (reachShownBy(ui().standOut)?.steps ?? 2) < 2],
   // The shapes a person brought in as files (defs/custom.ts). No state of this test drops an SVG or keeps a shape.
   [/^For an SVG that just lost something as it became a shape$/, () => true],
-  [/^Select one drawing, figure, picture or file of your own that is not kept yet$/, () => !(shapes().length === 1 && connectors().length === 0 && Boolean(shapes()[0].kind === 'art' ? shapes()[0].artSvg || shapes()[0].parts : shapes()[0].kind === 'image' && (shapes()[0].imageSrc || shapes()[0].file)))],
+  [/^Select one drawing, figure, picture, 3D model or file of yours, not kept yet$/, () => !(shapes().length === 1 && connectors().length === 0 && Boolean(shapes()[0].kind === 'art' ? shapes()[0].artSvg || shapes()[0].parts || shapes()[0].file !== undefined : shapes()[0].kind === 'image' && (shapes()[0].imageSrc || shapes()[0].file)))],
   [/^Select one shape that is kept in my shapes$/, () => true],
   [/^Select one shape that holds a file$/, () => true],
   // "What is this shape?" (ui/whatIs): the one selected item has no card: no sentence of its kind, no diagram inside and no explanation.

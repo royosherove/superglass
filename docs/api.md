@@ -1085,8 +1085,9 @@ A shape drawn from a picture of your own (`artSvg`, kind `art` with no concept) 
 told to: it starts no work, no work reaches it, and a connector at it is a relation that carries nothing (as with a
 text, a note, an image and a zone). `get_factory` lists it under `Take no part`. To make it carry work give it a
 role, `"factory": { "role": "work" }` (in the app: "Let it take part" in its panel), or a concept, before you
-connect it. A connector drawn at it earlier was made a relation (dotted, no arrowhead, its data flow off) and stays
-one after the role: say `updateConnector` with `"factory": { "role": "hand-off" }` and the look it should have
+connect it. A connector drawn at it earlier was made a relation (dotted, no arrowhead, its data flow off unless
+the shape at its other end stayed out of a run too) and keeps that look after the role; where its data flow is off
+it stays a relation too: say `updateConnector` with `"factory": { "role": "hand-off" }` and the look it should have
 (`"style": { "dash": "solid", "arrowEnd": "arrow" }`), or draw it again; until then `get_factory` says "No work
 can get to …" with the fix "Hand work to … from …". For a callout that points, send
 `"style": { "arrowEnd": "arrow" }` with `connect`: the connector is still a relation, dotted, with that arrowhead.
@@ -1322,7 +1323,8 @@ line that it is a call too and names the first.
 **What it looks like follows what it is, in AI factory.** A new connector gets the look and the data flow of
 what the rules read it as ([what a connector is](#run-properties-factory-on-addshape-updateshape-connect-updateconnector-and-updatewhere)):
 a hand-off is drawn as a plain connector, a call thinner (width 1.75), a use dashed with a dot at its end, a relation dotted (dashed, with its arrowhead, when it says what it `means`),
-and no data flow along a use or a relation; with a `factory.role` or without one, and a role is stored only
+and no data flow along a use or a relation (a relation between two shapes that both stay out of a run keeps
+its data flow, so that such a drawing plays); with a `factory.role` or without one, and a role is stored only
 when the operation gives it. What the operation says of `style` and `flow` itself wins, field by field. A
 connector drawn earlier that still has exactly the look it was made with, and reads otherwise now that this
 one is there, takes the look of what it is now (agent, reviewer, merge drawn left to right: the first connector

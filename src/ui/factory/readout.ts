@@ -23,7 +23,8 @@ type Playhead = Pick<RunState, 'run' | 'motion' | 'time' | 'beat' | 'beats'>
  *
  * A record is a run, with one exception: a whole record in which nothing started, of a drawing in which no
  * shape takes part. That is what a press of Play leaves behind on an empty diagram. Nothing ran there and
- * nothing can, the strip goes on saying "Nothing to run yet" (2.5, the first row), and the bar stays the three
+ * nothing can, the strip goes on saying "Nothing to run yet" (2.5, the first row: it says nothing where a
+ * connector carries data, since dots would play there), and the bar stays the three
  * buttons with it: there is nothing to scrub, follow or compare. A record that is still being worked out has
  * work in it, and a drawing in which a shape takes part has a run even when no work came into it.
  */

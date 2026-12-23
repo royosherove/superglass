@@ -33,8 +33,8 @@ import './factory.css'
  * UNTIL A RUN IS ON THE STAGE it is three buttons and Present, and nothing else: Play, Next step, Send one,
  * Present. Build opens that way (quiet at rest: nothing has run, so there is nothing to scrub, follow or
  * compare); the rest appears with the first run. A press of Play on a diagram in which no shape takes part
- * makes no run for the bar (`runOnStage` in readout.ts): the strip goes on saying "Nothing to run yet" and the
- * bar stays the few buttons.
+ * makes no run for the bar (`runOnStage` in readout.ts): the strip goes on saying "Nothing to run yet", or
+ * nothing where a connector carries data, and the bar stays the few buttons.
  *
  * WITH A RUN it is all of it: back to the start, step back, play or pause, step forward, send one; the scrubber
  * and where the playhead is; speed, follow, compare; Present, in a group of its own in every view; and at its
