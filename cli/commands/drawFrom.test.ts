@@ -8,6 +8,7 @@ import { guide } from '../../src/fromFile/draft/guide'
 import { whatStands } from '../../src/fromFile/draft/stands'
 import { filled, recording } from '../../src/fromFile/draft/testing'
 import { NOT_KEPT } from '../../src/fromFile/note'
+import { lineOf, madeTrace, says } from '../../src/fromFile/testing/madeTraces'
 import { DRAW_MESSAGE } from '../../src/fromFile/words'
 import { parseDocument } from '../../src/model/validate'
 import { fileJudged } from '../../server/agent/fileSecret'
@@ -143,6 +144,26 @@ describe('superglass draw-from', () => {
     expect(fenced(ran.out)).toContain('POSTGRES_PASSWORD: postgres')
     expect(ran.out).toContain(NOT_KEPT)
     expect(ran.out.split('\n').filter((line) => line.startsWith('{"op":"addShape","kind":"image"'))).toEqual([])
+  })
+
+  it('judges a trace of OpenTelemetry by the attributes of its spans too: one that is named as a password is and holds a plain text is refused with the line of the text, on one line and over lines, and printed with --send-anyway', async () => {
+    const files = await folder('trace-files')
+    const dir = await folder('trace')
+    const value = ['Made7Up', 'sorter', '0042'].join('-')
+    for (const writing of ['one line', 'over lines'] as const) {
+      const name = `depot-trace-${writing.replace(' ', '-')}.json`
+      const text = madeTrace([says(`${'db.pass'}${'word'}`, value)], writing)
+      await writeFile(path.join(files, name), text)
+      const ran = await arch3d(['draw-from', path.join(files, name)], { cwd: dir })
+      expect(ran.code).toBe(EXIT.refused)
+      expect(ran.out).toBe('')
+      expect(ran.err).toContain(`"${name}" seems to hold a secret (line ${lineOf(text, value)}: a password set to a plain value under its name). Nothing was sent to any agent. To print it all the same, add --send-anyway.`)
+      expect(ran.err).not.toContain(value)
+      expect(await readdir(dir)).toEqual([])
+      const anyway = await arch3d(['draw-from', path.join(files, name), '--send-anyway'], { cwd: await folder(`anyway-${name}`) })
+      expect(anyway.code).toBe(EXIT.ok)
+      expect(fenced(anyway.out)).toContain(value)
+    }
   })
 
   it('judges a Terraform file by its blocks too: a short name set to a plain text in an environment, a field of a private key and the text of a kept secret are refused with their line, and printed with --send-anyway', async () => {

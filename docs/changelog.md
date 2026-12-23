@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- The check for secrets stops a trace of OpenTelemetry in which an attribute named as a password, a
+  secret, a token or a key holds a plain text. `superglass draw-from` refuses the file, and the chat
+  stops the message once. Both name the line, never the value. To go on all the same, add
+  `--send-anyway` to the command, or send the message again.
+- Phases: the card that says what a shape is and the menus that open beside a shape come up at the
+  shape where the phase shown draws it. Move a shape with a later phase shown, then ask What is this
+  shape? or Set state: the card hangs under the shape you see and the menu opens beside it, and the
+  card that comes when the pointer rests on the shape keeps off its name and its dots there. In the
+  first phase each stands where it stood.
 - A dry run of a factory folder (`superglass new --from-open-factory <folder> --dry-run`) no longer
   says that a worker, a runner or a task is missing when a folder or a file of exactly that name is
   there and its name begins with a dot. Such names are still not read, and the answer still counts

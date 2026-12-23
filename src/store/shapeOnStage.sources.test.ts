@@ -14,7 +14,7 @@ import { fileOf, importsOf, sourcesOf } from '../testing/imports'
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 
 /** One line a reader: a folder where every file of it keeps the rule, else the file. */
-const READ_SHAPES_AS_DRAWN: readonly string[] = ['src/scene/names', 'src/scene/interaction/gestures/marquee.ts', 'src/scene/LayerSheets.tsx', 'src/scene/stage/rig', 'src/scene/stage/Rig.ts', 'src/scene/miniature', 'src/scene/factory', 'src/scene/flow', 'src/scene/hereMarker', 'src/scene/startEnd', 'src/scene/breakpoints', 'src/ui/stageRoom', 'src/ui/states']
+const READ_SHAPES_AS_DRAWN: readonly string[] = ['src/scene/names', 'src/scene/interaction/gestures/marquee.ts', 'src/scene/LayerSheets.tsx', 'src/scene/stage/rig', 'src/scene/stage/Rig.ts', 'src/scene/miniature', 'src/scene/factory', 'src/scene/flow', 'src/scene/hereMarker', 'src/scene/startEnd', 'src/scene/breakpoints', 'src/ui/stageRoom', 'src/ui/states', 'src/ui/whatIs/onStage.ts']
 
 const filesOf = (reader: string): string[] => (/\.tsx?$/.test(reader) ? [reader] : sourcesOf(reader))
 const textOf = (file: string): string => readFileSync(resolve(ROOT, file), 'utf8')

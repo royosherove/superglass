@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { NOTHING_WORN } from '../../factory/story/looksAt'
 import { createDocument, createNode } from '../../model/defaults'
+import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
+import type { ArchDocument, ID } from '../../model/types'
 import { setTextBoxes } from '../../scene/factory/stageText'
+import { hold, moved } from '../../scene/stage/testing/laterPlace'
 import { useDoc } from '../../store/docStore'
-import { besideShapes, shapeOnScreen, textsOnScreen } from './onStage'
+import { wearOnStage, withShapesOnStage } from '../../store/shapeOnStage'
+import { aroundOnScreen, besideShapes, connectorOnScreen, labelOnScreen, shapeOnScreen, textsOnScreen } from './onStage'
 
 /**
  * What is asked of the stage about a shape in hand: its own box, and apart from it where the scene wrote its
@@ -19,6 +24,17 @@ vi.mock('../../scene/bridge', async (original) => ({
   worldToScreen: (p: { x: number; y: number; z: number }) => ({ x: 400 + p.x, y: 300 + p.z - p.y, behind: false }),
 }))
 
+/** The drawing that each asking for the points of shapes was handed, in the order of the askings. */
+const measured = vi.hoisted(() => ({ of: [] as unknown[] }))
+vi.mock('../inspector/anchor', async (original) => {
+  const anchor = await original<typeof import('../inspector/anchor')>()
+  const selectionWorldPoints: typeof anchor.selectionWorldPoints = (doc, ...rest) => {
+    measured.of.push(doc)
+    return anchor.selectionWorldPoints(doc, ...rest)
+  }
+  return { ...anchor, selectionWorldPoints }
+})
+
 beforeEach(() => {
   stage.root = { gl: { domElement: { getBoundingClientRect: () => ({ left: 10, top: 20, width: 800, height: 600 }) } } }
   const drawing = createDocument()
@@ -29,6 +45,9 @@ beforeEach(() => {
 afterEach(() => {
   setTextBoxes('hand', [])
   setTextBoxes('badges', [])
+  hold(null)
+  wearOnStage(NOTHING_WORN)
+  measured.of.length = 0
 })
 
 describe('what the scene writes at shapes, as boxes of the window', () => {
@@ -72,5 +91,117 @@ describe('where a menu about shapes opens', () => {
   it('is the upper middle of the window where the stage shows none of them', () => {
     expect(besideShapes([])).toEqual({ x: window.innerWidth / 2, y: window.innerHeight / 3 })
     expect(besideShapes(['gone'])).toEqual({ x: window.innerWidth / 2, y: window.innerHeight / 3 })
+  })
+})
+
+describe('with a phase shown, what the card asks of the stage', () => {
+  const { today: FIRST, pilot: LATER } = FIXTURE_PHASES
+  /** A shape of every phase of the drawing of three phases, a free place north-east of its row, and a larger size. */
+  const WANDERS = 'n_review'
+  const NORTH_EAST = { x: 310, z: -205 }
+  const WIDER = { width: 260, depth: 170 }
+  /** A shape that no phase moves, the connector from the wanderer on, and a shape that is there from the later phase on. */
+  const RESTS = 'n_build'
+  const ONWARD = 'e_review_manual_deploy'
+  const ONWARD_ENDS = [WANDERS, 'n_manual_deploy']
+  const ARRIVES_LATER = 'n_reviewer_agent'
+
+  /** The drawing of three phases in which the wanderer has another size: of a phase on, or in the file itself. */
+  function grown(from: ID | null): ArchDocument {
+    const drawing = phasesFixture()
+    if (from === null) Object.assign(drawing.nodes[WANDERS].size, WIDER)
+    else drawing.nodes[WANDERS].later = [{ from, size: { ...WIDER } }]
+    return drawing
+  }
+  const carried = (from: ID | null): ArchDocument => moved(WANDERS, NORTH_EAST, from)
+
+  /** What is asked of `drawing` with `phase` shown; no phase for null. */
+  function asked<Answer>(drawing: ArchDocument, phase: ID | null, ask: () => Answer): Answer {
+    useDoc.getState().setDocument(drawing)
+    hold(phase)
+    return ask()
+  }
+
+  const differings = [
+    ['stands in another place', carried],
+    ['has another size', grown],
+  ] as const
+
+  it.each(differings)('the box of a shape that %s from the phase shown on is the box of a drawing whose file has the shape so', (_, differing) => {
+    const box = (): unknown => shapeOnScreen(WANDERS)
+    const drawn = asked(differing(LATER), LATER, box)
+    expect(drawn).not.toBeNull()
+    expect(drawn).toEqual(asked(differing(null), LATER, box))
+    expect(drawn).not.toEqual(asked(phasesFixture(), LATER, box))
+  })
+
+  it.each([
+    ['no phase', null],
+    ['the first phase', FIRST],
+  ])('with %s shown the box of such a shape is, to the number, the box of the drawing without the entry', (_, phase) => {
+    const box = (): unknown => shapeOnScreen(WANDERS)
+    const plain = asked(phasesFixture(), phase, box)
+    expect(plain).not.toBeNull()
+    for (const [, differing] of differings) expect(asked(differing(LATER), phase, box)).toEqual(plain)
+  })
+
+  it('a menu about two shapes opens beside the upper right-hand corner of the shapes where the phase shown draws them', () => {
+    const beside = (): unknown => besideShapes([RESTS, WANDERS])
+    const drawn = asked(carried(LATER), LATER, beside)
+    const [rests, wanders] = [shapeOnScreen(RESTS)!, shapeOnScreen(WANDERS)!]
+    expect(drawn).toEqual({ x: wanders.left + wanders.width + 8, y: wanders.top })
+    expect(wanders.top).toBeLessThan(rests.top)
+    expect(drawn).toEqual(asked(carried(null), LATER, beside))
+    expect(drawn).not.toEqual(asked(phasesFixture(), LATER, beside))
+  })
+
+  it('a connector stands by the two shapes that it joins, and its card is placed round them, where the phase shown draws them', () => {
+    const joined = (): unknown => [connectorOnScreen(ONWARD), aroundOnScreen(ONWARD_ENDS)]
+    const drawn = asked(carried(LATER), LATER, joined)
+    expect(drawn).toEqual(asked(carried(null), LATER, joined))
+    expect(drawn).not.toEqual(asked(phasesFixture(), LATER, joined))
+    expect(asked(carried(LATER), FIRST, joined)).toEqual(asked(phasesFixture(), FIRST, joined))
+  })
+
+  it('the text of a connector stands on the route that the stage draws to a shape of another place', () => {
+    const text = (): unknown => labelOnScreen(ONWARD)
+    const drawn = asked(carried(LATER), LATER, text)
+    expect(drawn).not.toBeNull()
+    expect(drawn).toEqual(asked(carried(null), LATER, text))
+    expect(drawn).not.toEqual(asked(phasesFixture(), LATER, text))
+  })
+
+  it('a hundred askings with a later phase shown measure one drawing, the one that the stage draws; with no phase shown the very drawing of the store', () => {
+    asked(carried(LATER), LATER, () => {
+      for (let asking = 0; asking < 100; asking++) shapeOnScreen(WANDERS)
+    })
+    const { doc } = useDoc.getState()
+    expect(measured.of).toHaveLength(100)
+    expect(new Set(measured.of)).toEqual(new Set([withShapesOnStage(doc)]))
+    expect(measured.of[0]).not.toBe(doc)
+
+    measured.of.length = 0
+    hold(null)
+    shapeOnScreen(WANDERS)
+    expect(measured.of).toEqual([doc])
+    expect(measured.of[0]).toBe(doc)
+  })
+
+  it('while a story has a shape wear another name, its box is round the name that it wears', () => {
+    const WORN = 'Second reading of every change by two people'
+    const named = phasesFixture()
+    named.nodes[WANDERS].label = WORN
+    const box = (): unknown => shapeOnScreen(WANDERS)
+    const plain = asked(phasesFixture(), null, box)
+    wearOnStage(new Map([[WANDERS, { label: WORN }]]))
+    expect(box()).toEqual(asked(named, null, box))
+    expect(box()).not.toEqual(plain)
+  })
+
+  it('a shape that is not there in the phase shown is answered where the file has it, as with no phase shown', () => {
+    const box = (): unknown => shapeOnScreen(ARRIVES_LATER)
+    const whereTheFileHasIt = asked(phasesFixture(), null, box)
+    expect(whereTheFileHasIt).not.toBeNull()
+    expect(asked(phasesFixture(), FIRST, box)).toEqual(whereTheFileHasIt)
   })
 })

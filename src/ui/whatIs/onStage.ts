@@ -7,6 +7,7 @@ import { textBoxesOf } from '../../scene/factory/stageText'
 import { drawnRoutes } from '../../scene/handles/carried'
 import { cubeCornerOf } from '../../scene/stage/freeNow'
 import { useDoc } from '../../store/docStore'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { screenBounds, selectionWorldPoints } from '../inspector/anchor'
 import type { ScreenRect } from '../inspector/anchor'
 import type { Box } from '../kit/placement'
@@ -18,7 +19,9 @@ import { audienceSizes } from './sizes'
 
 /*
  * What the card asks of the stage: where it is in the window, where a shape, a connector and a connector's text
- * stand on the screen, how high a card may be there, and how high it is at the least.
+ * stand on the screen, how high a card may be there, and how high it is at the least. A shape is read as the
+ * stage draws it (src/store/shapeOnStage.ts): under a phase from which on it stands elsewhere, has another size
+ * or wears another name, a card and a menu stand by the shape that a person sees.
  */
 
 /** The stage as a box of the window; null where there is none. */
@@ -32,7 +35,7 @@ export const asBox = (rect: ScreenRect | null): Box | null => (rect ? { left: re
 
 /** The box of a shape on the screen, with the name that lies under it; null while the camera does not see it. */
 export function shapeOnScreen(id: ID): Box | null {
-  return asBox(screenBounds(selectionWorldPoints(useDoc.getState().doc, [id], [], NO_ROUTES), worldToScreen))
+  return asBox(screenBounds(selectionWorldPoints(withShapesOnStage(useDoc.getState().doc), [id], [], NO_ROUTES), worldToScreen))
 }
 
 /**
@@ -57,7 +60,7 @@ export function textsOnScreen(owner: 'hand' | 'badges'): Box[] {
 
 /** Where a connector stands on the screen, as far as its moving goes: the box of the two shapes it joins. */
 export function connectorOnScreen(id: ID): Box | null {
-  const { doc } = useDoc.getState()
+  const doc = withShapesOnStage(useDoc.getState().doc)
   const edge = connectorIn(doc.edges, id)
   return edge ? asBox(screenBounds(selectionWorldPoints(doc, [edge.source.nodeId, edge.target.nodeId], [], NO_ROUTES), worldToScreen)) : null
 }
@@ -68,7 +71,7 @@ export function connectorOnScreen(id: ID): Box | null {
  * camera does not see it.
  */
 export function labelOnScreen(id: ID): Box | null {
-  const at = drawnRoutes(useDoc.getState().doc).get(id)?.labelAt
+  const at = drawnRoutes(withShapesOnStage(useDoc.getState().doc)).get(id)?.labelAt
   const seen = at ? worldToScreen(at) : null
   return seen && !seen.behind ? { left: seen.x, top: seen.y, width: 0, height: 0 } : null
 }

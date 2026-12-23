@@ -18,6 +18,9 @@ import type { Field, Heredoc, Setting } from './terraformSettings'
  * bound, or its one open repeat ends the pattern (it gives no letter back), or the repeat holds no letter that
  * can begin the pattern. What is not a pattern is a walk that reads each letter of a line a fixed few times.
  *
+ * A trace of OpenTelemetry names an attribute in a text: such a name is set by the text in the value of its own
+ * pair, `"key":"db.password","value":{"stringValue":"…"}`, on its line or over the lines under it (`textOfPair`).
+ *
  * A Terraform file, told by the ending of its name, is read block by block as well (`firstInBlocks`), and a
  * line of it that only points at where a secret is kept sets no plain value (`linesThatPoint`).
  */
@@ -148,6 +151,8 @@ const isPlain = (value: string): boolean => !REFERENCE.test(bare(value))
 
 /** What a line says of a secret's name: what the name is one by, and whether the line sets it to a plain value. */
 interface Named {
+  /** The line, counted from 0, of the plain text that the value of the name's own pair sets it to (`textOfPair`), where one does. */
+  pairAt?: number
   looks: string
   plain: boolean
 }
@@ -177,9 +182,10 @@ function resourceOf(line: string, at: number): { from: number; to: number } {
  * A word between two colons in the part of an address that names its resource is a part of the address and
  * no name: `arn:aws:secretsmanager:eu-north-1:111122223333:secret:depot/sorter` says where a secret is kept.
  * An address is walked once: no word inside one begins another.
- * `secret`: what a name is a secret's by.
+ * `secret`: what a name is a secret's by. `ofPair`: the line of the plain text that a name which ends at a
+ * place of the line and is not set there is set to by its own pair, from a caller that counts such a text.
  */
-function namedOn(line: string, secret: (name: string) => string | undefined = secretBy): Named | null {
+function namedOn(line: string, secret: (name: string) => string | undefined = secretBy, ofPair?: (end: number) => number | null): Named | null {
   let first: string | undefined
   let resource = { from: 0, to: 0 }
   for (const name of line.matchAll(NAME)) {
@@ -191,6 +197,8 @@ function namedOn(line: string, secret: (name: string) => string | undefined = se
     first ??= looks
     const value = setTo(line.slice(end))
     if (value !== null) return { looks, plain: isPlain(value) }
+    const pairAt = ofPair?.(end) ?? null
+    if (pairAt !== null) return { looks, plain: false, pairAt }
   }
   return first === undefined ? null : { looks: first, plain: false }
 }
@@ -631,22 +639,74 @@ export function linesThatPoint(lines: readonly string[], walked: { steps: number
   return pointing
 }
 
+/**
+ * What stands, in this order, between a name that is a text and the text of its own pair in a trace of
+ * OpenTelemetry, behind the quotation mark that closes the name: `"key":"db.password","value":{"stringValue":"…"}`.
+ * Of each entry one word stands there. The typed word of a number or of a flag (`intValue`, `boolValue`) holds no text.
+ */
+const PAIR_WORDS: readonly (readonly string[])[] = [[','], ['"value"'], [':'], ['{'], ['"stringValue"', '"bytesValue"'], [':'], ['"']]
+
+/**
+ * The line, counted from 0, of the plain text that the name ending at `end` of line `i` is set to by the value
+ * of its own pair; null where the name is no text, no such pair follows it or its text is not plain. The text
+ * is read to its own closing quotation mark, so the text of a pair further on is never taken for it.
+ *
+ * A walk: one step where no quotation mark closes the name. Behind one it reads the words, between them as many
+ * blanks and ends of lines in all as a line under a name is read (`VALUE_LINE_MOST`), no further than a value is
+ * looked for under a name (`VALUE_WITHIN`), and as much of the text.
+ * `walked`: counts the units looked at, for a test.
+ */
+export function textOfPair(lines: readonly string[], i: number, end: number, walked: { steps: number } = { steps: 0 }): number | null {
+  walked.steps += 1
+  if (lines[i][end] !== '"') return null
+  let on = i
+  let at = end + 1
+  let blanks = 0
+  for (const words of PAIR_WORDS) {
+    for (; blanks < VALUE_LINE_MOST; blanks++, walked.steps++) {
+      if (at < beforeReturn(lines[on])) {
+        if (!isBlank(lines[on][at])) break
+        at += 1
+      } else if (on - i < VALUE_WITHIN && on + 1 < lines.length) {
+        on += 1
+        at = 0
+      } else return null
+    }
+    const line = lines[on]
+    const word = words.find((one) => {
+      walked.steps += one.length
+      return line.startsWith(one, at)
+    })
+    if (word === undefined) return null
+    at += word.length
+  }
+  const text = lines[on].slice(at, at + VALUE_LINE_MOST)
+  walked.steps += text.length
+  const closes = text.indexOf('"')
+  return isPlain(closes < 0 ? text : text.slice(0, closes)) ? on : null
+}
+
 const NO_LINE: ReadonlySet<number> = new Set()
 
 /** What in the lines seems a secret, by the first line that holds one. `pointing`: the lines that set no plain value, whatever a name is set to on them. */
 function firstInText(lines: readonly string[], valueUnderName: boolean, pointing: ReadonlySet<number>): OnLine | null {
   let named: { at: number; looks: string } | null = null
+  // The text of a pair on a line under its name: said when that line is reached, so that a mark on it is said first.
+  let pair: { at: number; looks: string } | null = null
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
     const mark = MARKS.find((known) => known.mark.test(line))?.looks
-    const on = mark === undefined ? namedOn(line) : null
+    const on = mark === undefined ? namedOn(line, secretBy, valueUnderName ? (end) => textOfPair(lines, i, end) : undefined) : null
+    if (on?.pairAt !== undefined) pair ??= { at: on.pairAt, looks: on.looks }
     const setsPlain = !pointing.has(i)
     const looks =
       mark ??
       (on?.plain && setsPlain ? setPlain(on.looks) : undefined) ??
+      (pair?.at === i && setsPlain ? underName(pair.looks) : undefined) ??
       (valueUnderName && named !== null && i - named.at <= VALUE_WITHIN && setsPlain && setsPlainValue(line) ? underName(named.looks) : undefined) ??
       (handsPassword(line) ? 'a password handed to a command' : undefined)
     if (looks !== undefined) return { line: i + 1, looks }
+    if (pair !== null && pair.at <= i) pair = null
     if (on) named = { at: i, looks: on.looks }
   }
   return null

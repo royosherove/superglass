@@ -8,6 +8,7 @@ import type { Seems } from './secrets'
 import { HONEST_LONG_LINE, KEYS_READ_WHOLE, LONG_LINES, longLine } from './testing/longLines'
 import { HARMLESS, WITH_A_SECRET } from './testing/madeFiles'
 import type { MadeFile } from './testing/madeFiles'
+import { lineOf, madeTrace, says, WRITINGS } from './testing/madeTraces'
 
 // Every value below is made up for these rows and is nobody's. The first line of a key is put together from
 // halves, so that no line of this file holds a whole one.
@@ -399,5 +400,42 @@ describe('a caller that read a file up to a bound of its own says that bound', (
     expect(askUpTo(name, zeroFurtherOn(PASSWORD_LINE)).seems).toEqual(onLine(line, A_PASSWORD))
     const split = bytesOf(`${withMark(KEY_LINE)}${String.fromCodePoint(0xe9).repeat(10)}`)
     expect(askUpTo(name, split, bytesOf(withMark(KEY_LINE)).length + 1).seems).toEqual(key)
+  })
+})
+
+describe('a trace of OpenTelemetry whose attribute is named as a password is and holds a plain text', () => {
+  const VALUE = ['Made7Up', 'sorter', '0042'].join('-')
+  const ATTRIBUTE = says(`${'db.pass'}${'word'}`, VALUE)
+  /** 200 honest batches, one a line: 80,000 bytes and more, so what follows them stands behind what an agent is handed. */
+  const ABOVE = `${madeTrace([says('parcel.lane', 'north')], 'one line')}\n`.repeat(200)
+  const stopped = (text: string): Seems => onLine(lineOf(text, VALUE), `${A_PASSWORD} under its name`)
+  /** The function asked as the command asks it, which holds every byte of the file, and as the chat asks it, which read up to its bound and one byte more. */
+  const asCommand = (text: string): Held => {
+    const whole = Buffer.from(text)
+    return held('depot-trace.json', { head: whole.subarray(0, HANDED_MOST + 1), size: whole.length, whole })
+  }
+  const asChat = (text: string): Held => {
+    const bytes = bytesOf(text)
+    return held('depot-trace.json', { head: bytes.subarray(0, CHECKED_MOST + 1), size: bytes.length, most: CHECKED_MOST })
+  }
+
+  it.each(WRITINGS)('answers no at the line of the text, with the way on, to the command and to the chat: %s', (writing) => {
+    const text = madeTrace([ATTRIBUTE], writing)
+    expect(asCommand(text).seems).toEqual(stopped(text))
+    expect(asChat(text).seems).toEqual(stopped(text))
+    expect(JSON.stringify([asCommand(text).seems, asChat(text).seems])).not.toContain(VALUE)
+  })
+
+  it.each(WRITINGS)('answers no where the trace stands behind what an agent is handed, to the command and to the chat: %s', (writing) => {
+    const text = `${ABOVE}${madeTrace([ATTRIBUTE], writing)}`
+    expect(ABOVE.length).toBeGreaterThan(HANDED_MOST)
+    expect(asCommand(text).seems).toEqual(stopped(text))
+    expect(asChat(text).seems).toEqual(stopped(text))
+  })
+
+  it.each(WRITINGS)('answers yes for the same trace with an honest attribute, and hands its text: %s', (writing) => {
+    const text = madeTrace([says('parcel.belt', VALUE)], writing)
+    expect(asCommand(text)).toEqual(goes(plainLines(text)))
+    expect(asChat(text)).toEqual(goes(plainLines(text)))
   })
 })

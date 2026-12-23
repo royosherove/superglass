@@ -2,14 +2,17 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { drawnAt, nodePosition, onPage, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 import { pressOrRun } from './keys.ts'
-import { selected, win } from './phasesWindow.ts'
+import { selected, stageBox, win } from './phasesWindow.ts'
+import { shapeMenu } from './shape-menu.ts'
 
 /**
  * The marker on what is selected and a start flag stand at a shape where the phase shown draws it. On the
  * example "Ticket to pull request in three phases", in the view "Phases", in both interfaces, flat and in 3D,
  * with a real pointer: "Review" is made a start through the document, then dragged south of its row with
  * "Pilot" shown, so it stands there from "Pilot" on and stays selected. Both marks are read from the scene, in
- * pixels of the page, after each press on a phase, with no key and no move of the pointer in between.
+ * pixels of the page, after each press on a phase, with no key and no move of the pointer in between. The card
+ * of a hover, the card that a walk by keys brings, the open card and a menu beside the shape are measured flat,
+ * with "Review" carried north of its row, where the stage has room under it.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -22,12 +25,27 @@ const INTERFACES = [
 const REVIEW = 'n_review'
 /** How far south of its row the pointer carries "Review", on the page. */
 const SOUTH_PX = 130
+/** How far north of its row the pointer carries "Review" for what hangs under a shape: there the stage has room under it in both interfaces. */
+const NORTH_PX = 130
 /** The tip of the marker stands this near the middle of the upper edge of its shape, at every zoom: 8 px over the edge, or over the name where the name stands there. */
 const MARKER_NEAR_PX = 50
 /** The box of a flag stands this near the middle of its shape: a flag stands at a corner. */
 const FLAG_NEAR_PX = 90
 const AT_ITS_SHAPE = { marker: 'at its shape', flag: 'at its shape' }
 const CLEAR_AND_TOLD = { bar: 'clear of its shape', room: 'told the shape as drawn' }
+/** The open card hangs this far from its shape and the name under it, on a whole pixel. */
+const OPEN_CARD_GAP_PX = 6 + 1
+/** The card of a hover stands this near the pointer where a place beside it is free. */
+const BESIDE_POINTER_PX = 40
+/** A menu about shapes opens this far right of them. */
+const MENU_BESIDE_PX = 8
+/** A card stands this near its shape and the name under it at the most: 8 px from the room of the shape, which is taller than the shape by a line of numbers under it and by the bar over a selection. */
+const AT_SHAPE_PX = 60
+/** A card in a corner of the stage stands this far from the side edge, on a whole pixel. */
+const CORNER_EDGE_PX = 8 + 1
+const HOVER_CARD = '.whatis'
+const OPEN_CARD = '.whatis-open__card'
+const STATE_MENU = '.state-menu'
 
 type Spot = { x: number; y: number }
 type Box = Spot & { width: number; height: number }
@@ -86,18 +104,21 @@ async function show(page: Page, name: string): Promise<void> {
   await viewAtRest(page)
 }
 
-/** "Review" carried south of its row by the pointer with "Pilot" shown, selected still: where the file keeps it and where it is drawn from "Pilot" on. */
-async function carriedSouth(page: Page): Promise<{ first: Place; drawn: Place }> {
+/** "Review" carried that far down the page from its row by the pointer with "Pilot" shown, selected still: where the file keeps it and where it is drawn from "Pilot" on. */
+async function carriedBy(page: Page, down: number): Promise<{ first: Place; drawn: Place }> {
   await show(page, 'Pilot')
   const grip = await shapeOnPage(page, REVIEW)
   await page.mouse.move(grip.x, grip.y)
   await page.mouse.down()
-  await page.mouse.move(grip.x, grip.y + SOUTH_PX / 2, { steps: 4 })
-  await page.mouse.move(grip.x, grip.y + SOUTH_PX, { steps: 4 })
+  await page.mouse.move(grip.x, grip.y + down / 2, { steps: 4 })
+  await page.mouse.move(grip.x, grip.y + down, { steps: 4 })
   await page.mouse.up()
   await viewAtRest(page)
   return { first: await nodePosition(page, REVIEW), drawn: (await drawnAt(page, REVIEW))! }
 }
+
+/** "Review" carried south of its row. */
+const carriedSouth = (page: Page): Promise<{ first: Place; drawn: Place }> => carriedBy(page, SOUTH_PX)
 
 /** The box round the body of "Review" on the page, at its base and at its top, with the body at that place of the drawing. */
 const bodyOnPage = (page: Page, at: Place): Promise<Box> =>
@@ -151,6 +172,132 @@ async function barStands(page: Page, drawn: Place, left: Place, flat: boolean): 
     bar: !across ? 'none' : across.width > 0 && across.height > 0 ? `${Math.round(across.width)} x ${Math.round(across.height)} px across its shape` : 'clear of its shape',
     room: !told ? 'told no shape' : boxApart(told, await onPage(page, drawn)) > 0 || toldTheOtherPlace ? 'told the place where the shape is not drawn' : 'told the shape as drawn',
   }
+}
+
+/** The box of the first thing of the page that answers `selector`, once it has stood still for two frames. */
+const atRest = (page: Page, selector: string): Promise<Box> =>
+  page.evaluate(
+    (query) =>
+      new Promise<Box>((resolve) => {
+        let was = ''
+        let still = 0
+        const look = (): void => {
+          const box = document.querySelector(query)?.getBoundingClientRect()
+          const now = box ? [box.x, box.y, box.width, box.height].join() : ''
+          still = now !== '' && now === was ? still + 1 : 0
+          was = now
+          if (box && still >= 2) resolve({ x: box.x, y: box.y, width: box.width, height: box.height })
+          else requestAnimationFrame(look)
+        }
+        requestAnimationFrame(look)
+      }),
+    selector,
+  )
+
+/** "Review" with the name under it and its four connection dots as far as each reaches: boxes of the page, with the body at that place of the drawing. */
+const wholeAndDots = (page: Page, at: Place): Promise<{ whole: Box; dots: Box[] }> =>
+  page.evaluate(
+    async ({ id, place }) => {
+      const { selectionWorldPoints } = await import('/src/ui/inspector/anchor.ts' as string)
+      const { placeDot } = await import('/src/scene/interaction/view/dotPlacement.ts' as string)
+      const { DOT_SIDES } = await import('/src/scene/interaction/dots.ts' as string)
+      const { DOT_REACH } = await import('/src/scene/factory/badgeRules.ts' as string)
+      const { bridge, useDoc } = window.__app
+      const { doc } = useDoc.getState()
+      const { camera, gl, size } = bridge.root!
+      camera.updateMatrixWorld()
+      const stage = gl.domElement.getBoundingClientRect()
+      const there = { ...doc, nodes: { ...doc.nodes, [id]: { ...doc.nodes[id], position: place } } }
+      const seen = (point: { x: number; y: number; z: number }): Spot => {
+        const drawn = camera.position.clone().set(point.x, point.y, point.z).project(camera)
+        return { x: stage.left + ((drawn.x + 1) / 2) * stage.width, y: stage.top + ((1 - drawn.y) / 2) * stage.height }
+      }
+      const spots = (selectionWorldPoints(there, [id], [], new Map()) as { x: number; y: number; z: number }[]).map(seen)
+      const left = Math.min(...spots.map((spot) => spot.x))
+      const top = Math.min(...spots.map((spot) => spot.y))
+      const dot = camera.position.clone()
+      const dots = (DOT_SIDES as string[]).map((side) => {
+        placeDot(there, there.nodes[id], side, camera, size, dot)
+        const middle = seen(dot)
+        return { x: middle.x - DOT_REACH, y: middle.y - DOT_REACH, width: 2 * DOT_REACH, height: 2 * DOT_REACH }
+      })
+      return { whole: { x: left, y: top, width: Math.max(...spots.map((spot) => spot.x)) - left, height: Math.max(...spots.map((spot) => spot.y)) - top }, dots }
+    },
+    { id: REVIEW, place: at },
+  )
+
+/** What "Review" shows of its own on the page with the body at that place of the drawing: the body, the room under it in which its name lies, the two together, and its dots. */
+async function ownOnPage(page: Page, at: Place): Promise<{ body: Box; name: Box; whole: Box; dots: Box[] }> {
+  const body = await bodyOnPage(page, at)
+  const { whole, dots } = await wholeAndDots(page, at)
+  const under = body.y + body.height
+  return { body, name: { x: whole.x, y: under, width: whole.width, height: whole.y + whole.height - under }, whole, dots }
+}
+
+/** Runs a command that has no key in one of the interfaces, as a pick of it in the list of commands does. */
+const run = async (page: Page, command: string): Promise<void> => expect(await page.evaluate((id) => window.__app.runCommand(id) as boolean, command), `${command} ran`).toBe(true)
+
+const sharesPixels = (a: Box, b: Box): boolean => shared(a, b).width > 0 && shared(a, b).height > 0
+/** How far two boxes are apart: nothing where they touch or share pixels. */
+const gapOf = (a: Box, b: Box): number => Math.hypot(Math.max(0, a.x - b.x - b.width, b.x - a.x - a.width), Math.max(0, a.y - b.y - b.height, b.y - a.y - a.height))
+
+/** Where the open card stands against "Review" and its name, with the body at that place of the drawing. */
+async function openCardStands(page: Page, at: Place): Promise<string> {
+  const card = await atRest(page, OPEN_CARD)
+  const { body, name, whole } = await ownOnPage(page, at)
+  if (sharesPixels(card, body) || sharesPixels(card, name)) return `${Math.round(shared(card, whole).width)} x ${Math.round(shared(card, whole).height)} px across its shape`
+  const gap = gapOf(card, whole)
+  if (gap > OPEN_CARD_GAP_PX) return `${Math.round(gap)} px from its shape`
+  if (card.y >= whole.y + whole.height) return 'under its shape'
+  // Beside its shape the card begins where the shape begins, or higher where the stage ends under it.
+  return card.y <= whole.y + OPEN_CARD_GAP_PX ? 'beside its shape' : `beside its shape, ${Math.round(card.y - whole.y)} px lower than it begins`
+}
+
+/** Where the menu that opens beside shapes stands: by the upper right-hand corner of "Review" and its name where the shape is drawn, or by that corner at the place where it is not drawn. */
+async function menuStands(page: Page, drawn: Place, left: Place): Promise<string> {
+  const menu = await atRest(page, STATE_MENU)
+  const corner = async (at: Place): Promise<Spot> => {
+    const { whole } = await ownOnPage(page, at)
+    return { x: whole.x + whole.width + MENU_BESIDE_PX, y: whole.y }
+  }
+  const [near, far] = [apart(menu, await corner(drawn)), apart(menu, await corner(left))]
+  const carried = apart(await onPage(page, drawn), await onPage(page, left))
+  return far - near > carried / 2 ? 'beside its shape' : `${Math.round(near)} px from the corner of its shape, ${Math.round(far)} px from that corner where the shape is not drawn`
+}
+
+/** Where the card of a hover stands against the name and the dots of "Review", with the body at that place of the drawing, and against the pointer that rests on it. */
+async function hoverCardStands(page: Page, pointer: Spot, at: Place): Promise<string> {
+  const card = await atRest(page, HOVER_CARD)
+  const { body, name, whole, dots } = await ownOnPage(page, at)
+  if (sharesPixels(card, name)) return 'across the name of its shape'
+  if (dots.some((dot) => sharesPixels(card, dot))) return 'across a dot of its shape'
+  if (boxApart(card, pointer) <= BESIDE_POINTER_PX) return 'beside the pointer'
+  if (sharesPixels(card, body)) return 'across its shape'
+  return gapOf(card, whole) <= AT_SHAPE_PX ? 'at its shape' : `${Math.round(gapOf(card, whole))} px from its shape`
+}
+
+/** Where the card that a walk by keys brings stands against "Review", its name and its dots, with the body at that place of the drawing. */
+async function walkCardStands(page: Page, at: Place): Promise<string> {
+  const card = await atRest(page, HOVER_CARD)
+  const { body, name, whole, dots } = await ownOnPage(page, at)
+  if ([body, name, ...dots].some((own) => sharesPixels(card, own))) return 'across its shape, its name or a dot'
+  return gapOf(card, whole) <= AT_SHAPE_PX ? 'at its shape' : `${Math.round(gapOf(card, whole))} px from its shape`
+}
+
+/** Where the card of a hover that appears in the nearest corner stands against the stage and against the body and the dots of "Review", with the body at that place of the drawing. */
+async function cornerCardStands(page: Page, at: Place): Promise<string> {
+  const [card, stage] = [await atRest(page, HOVER_CARD), await stageBox(page)]
+  const { body, dots } = await ownOnPage(page, at)
+  if ([body, ...dots].some((own) => sharesPixels(card, own))) return 'across its shape or a dot'
+  const fromSide = Math.min(card.x - stage.x, stage.x + stage.width - card.x - card.width)
+  return fromSide <= CORNER_EDGE_PX ? 'in a corner, off its shape and its dots' : `${Math.round(fromSide)} px from the side edges of the stage`
+}
+
+/** The pointer leaves the stage, then comes to rest on that spot of it. */
+async function restAt(page: Page, spot: Spot): Promise<void> {
+  await page.mouse.move(2, 2)
+  await page.mouse.move(spot.x - 40, spot.y - 30)
+  await page.mouse.move(spot.x, spot.y, { steps: 6 })
 }
 
 test.beforeEach(async ({ page }) => {
@@ -212,6 +359,79 @@ for (const [said, shell] of INTERFACES) {
       await expect.poll(() => barStands(page, drawn, first, flat), `${view}, after a press on "Pilot"`).toEqual(CLEAR_AND_TOLD)
     }
     expect(await selected(page)).toEqual([REVIEW])
+    expect(errors).toEqual([])
+  })
+
+  test(`${said}: the card of a hover, the open card and a menu beside a shape stand at the shape where the phase shown draws it, flat, at each press on a phase`, async ({ page }) => {
+    const errors = await openApp(page, EXAMPLE + shell)
+    await viewAtRest(page)
+    const { first, drawn } = await carriedBy(page, -NORTH_PX)
+    await pressOrRun(page, 'view.fit')
+    await viewAtRest(page)
+
+    for (const [phase, at, left] of [
+      ['Pilot', drawn, first],
+      ['Today', first, drawn],
+    ] as const) {
+      const shown = `with "${phase}" shown`
+      await show(page, phase)
+      expect(await selected(page)).toEqual([REVIEW])
+
+      await run(page, 'whatIs.open')
+      await expect.poll(() => openCardStands(page, at), `the open card, ${shown}`).toMatch(/^(under|beside) its shape$/)
+      await page.keyboard.press('Escape')
+      await expect(page.locator(OPEN_CARD)).toHaveCount(0)
+
+      await run(page, 'shape.setState')
+      await expect.poll(() => menuStands(page, at, left), `the menu Set state, ${shown}`).toBe('beside its shape')
+      await page.keyboard.press('Escape')
+      await expect(page.locator(STATE_MENU)).toHaveCount(0)
+
+      // A right click on the shape where it is drawn opens the menu of that shape at the pointer.
+      const middle = await onPage(page, at)
+      await page.mouse.click(middle.x, middle.y, { button: 'right' })
+      await expect(shapeMenu(page)).toBeVisible()
+      const menu = (await shapeMenu(page).boundingBox())!
+      expect(boxApart(menu, middle), `the menu of the shape opens at the pointer, ${shown}`).toBeLessThanOrEqual(MENU_BESIDE_PX)
+      await page.keyboard.press('Escape')
+      await expect(shapeMenu(page)).toHaveCount(0)
+
+      await restAt(page, middle)
+      await expect.poll(() => hoverCardStands(page, middle, at), `the card of a hover, ${shown}`).toMatch(/^(beside the pointer|at its shape)$/)
+      await page.mouse.move(2, 2)
+      await expect(page.locator(HOVER_CARD)).toHaveCount(0)
+
+      // A walk by keys from no selection arrives at the shape: its card stands at the shape, with the pointer off the stage.
+      await run(page, 'select.none')
+      await expect
+        .poll(async () => {
+          await pressOrRun(page, 'select.next')
+          return selected(page)
+        }, `the walk arrives at the shape, ${shown}`)
+        .toEqual([REVIEW])
+      await expect.poll(() => walkCardStands(page, at), `the card that the keys bring, ${shown}`).toBe('at its shape')
+      await run(page, 'select.none')
+      await expect(page.locator(HOVER_CARD)).toHaveCount(0)
+      await page.mouse.click(middle.x, middle.y)
+      await page.mouse.move(2, 2)
+      await expect(page.locator(HOVER_CARD)).toHaveCount(0)
+    }
+    expect(errors).toEqual([])
+  })
+
+  test(`${said}: the card of a hover that appears in the nearest corner lies on no part of the shape where the phase shown draws it, flat`, async ({ page }) => {
+    // The choice of a new browser: `openApp` keeps "Beside the shape" where nothing is kept under this key.
+    await page.addInitScript(() => {
+      if (window === window.top && window.localStorage.getItem('superglass.cardAppears') === null) window.localStorage.setItem('superglass.cardAppears', '{"appears":"corner"}')
+    })
+    const errors = await openApp(page, EXAMPLE + shell)
+    await viewAtRest(page)
+    const { drawn } = await carriedBy(page, -NORTH_PX)
+    await pressOrRun(page, 'view.fit')
+    await viewAtRest(page)
+
+    await restAt(page, await onPage(page, drawn))
+    await expect.poll(() => cornerCardStands(page, drawn), 'with "Pilot" shown').toBe('in a corner, off its shape and its dots')
     expect(errors).toEqual([])
   })
 }

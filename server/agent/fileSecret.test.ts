@@ -6,6 +6,7 @@ import { TELL_BYTES } from '../../src/drop/tell'
 import { seemsSecret } from '../../src/fromFile/secrets'
 import { timesAsked, unitsAsked } from '../../src/fromFile/testing/asked'
 import { HONEST_LONG_LINE, KEYS_READ_WHOLE, LONG_LINES, longLine } from '../../src/fromFile/testing/longLines'
+import { lineOf, madeTrace, says as attribute } from '../../src/fromFile/testing/madeTraces'
 import type { LongLine } from '../../src/fromFile/testing/longLines'
 import { fileJudged, fileSecret, saidBack, stopSays } from './fileSecret'
 
@@ -85,6 +86,16 @@ describe('one file judged by its names and its text', () => {
   it('a password in the text stops the message once, and is said by its line before a name', () => {
     expect(judged('/shop/.env', `made up\n${PASSWORD_LINE}`).stop).toEqual({ seems: { line: 2, looks: 'a password set to a plain value', mayBeSent: true }, ofLink: false, again: true })
     expect(says('/shop/.env', `made up\n${PASSWORD_LINE}`)).toBe(`".env" seems to hold a secret (line 2: a password set to a plain value), ${AGAIN}`)
+  })
+
+  it('a trace of OpenTelemetry whose attribute is named as a password is and holds a plain text stops the message once, and is said by the line of the text, on one line and over lines', () => {
+    const value = ['Made7Up', 'sorter', '0042'].join('-')
+    for (const writing of ['one line', 'over lines'] as const) {
+      const text = madeTrace([attribute(`${'db.pass'}${'word'}`, value)], writing)
+      const line = lineOf(text, value)
+      expect(judged('/srv/depot/trace.json', text)).toEqual({ stop: { seems: { line, looks: 'a password set to a plain value under its name', mayBeSent: true }, ofLink: false, again: true }, plainText: true })
+      expect(says('/srv/depot/trace.json', text)).toBe(`"trace.json" seems to hold a secret (line ${line}: a password set to a plain value under its name), ${AGAIN}`)
+    }
   })
 
   it('a Terraform file is judged by its blocks too: a short name set to a plain text in an environment, a field of a private key and the text of a kept secret stop the message once and are said by their line', () => {

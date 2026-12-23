@@ -4454,8 +4454,9 @@ document, and one test lists who on the stage reads it: the readable names, the 
 layers, the fit of the view with what the camera keeps, the small 3D model of the diagram inside a shape, what
 a run and the data flow draw at a shape (src/scene/factory, src/scene/flow), the marker on what is selected
 (src/scene/hereMarker), the start and end flags (src/scene/startEnd), the signs of breakpoints
-(src/scene/breakpoints) and the bar over a selection with what the stage's room is told of the shapes in
-sight (src/ui/stageRoom)
+(src/scene/breakpoints), the bar over a selection with what the stage's room is told of the shapes in
+sight (src/ui/stageRoom) and where the card of a shape, the open card and the menus beside shapes stand
+(src/ui/whatIs/onStage.ts)
 (src/store/shapeOnStage.sources.test.ts).
 The document of the store stays the file: showing a phase writes
 nothing, and every edit goes to the shape of the file. While a shape is drawn at a place that an entry of its

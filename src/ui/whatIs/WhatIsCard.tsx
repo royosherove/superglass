@@ -21,6 +21,7 @@ import { placeDot } from '../../scene/interaction/view/dotPlacement'
 import { useVisuals } from '../../scene/interaction/visuals'
 import { nameOnStage } from '../../scene/nodes/labelLayout'
 import { useDoc } from '../../store/docStore'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { Boundary } from '../Boundary'
 import { loadPictureMaker } from '../diagramPicture/usePicture'
@@ -148,7 +149,7 @@ const pointerNow = (): Box => ({ left: bridge.pointer.clientX, top: bridge.point
  * any zoom. Null for a shape whose name is elsewhere (on its face, in its corner) or that has none.
  */
 function nameUnderOnScreen(id: ID): Box | null {
-  const { doc } = useDoc.getState()
+  const doc = withShapesOnStage(useDoc.getState().doc)
   const node = shapeIn(doc.nodes, id)
   const name = node ? nameOnStage(node) : null
   if (!node || !name) return null
@@ -165,7 +166,7 @@ const dotAt = new Vector3()
  */
 function dotsOnScreen(id: ID): Box[] {
   const root = bridge.root
-  const { doc } = useDoc.getState()
+  const doc = withShapesOnStage(useDoc.getState().doc)
   const node = shapeIn(doc.nodes, id)
   if (!root || !node) return []
   return DOT_SIDES.flatMap((side) => {
