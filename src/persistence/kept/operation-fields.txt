@@ -260,6 +260,7 @@ saveView name: kept
 saveView op: refused
 saveView position: refused
 saveView projection: refused
+saveView slowTurn: refused
 saveView start: refused
 saveView target: refused
 saveView zoom: refused

@@ -486,7 +486,7 @@ makes the least move that keeps the named shapes, or all of them, in view (§4.1
 bars and cards that float over it have taken their room, so that nothing it frames lies under the open view's
 card. A card that stands along the left or the right edge takes its width; a bar along the top or the foot
 takes its height; a bar never takes width; the legend, a card in the corner on the row of the bars at the
-foot, takes nothing. No side gives up more than 45% of the stage, and two opposite sides no more than 60%
+foot, takes nothing. A fit of the whole stack still keeps the names of the layers clear of the legend: where one would lie on it, with the air it keeps from the edge of the stage, the drawing is framed into the free part less a strip on its left, the least strip that brings every name clear, up to what a side gives up (`besideLegendFor` of `scene/stage/rig/framing.ts`, `legendWithAir`); where no strip does, the framing is unchanged. No fit is made because the legend changed. No side gives up more than 45% of the stage, and two opposite sides no more than 60%
 between them (`MOST_GIVEN`, `MOST_GIVEN_BOTH`). `freeNow()` (`scene/stage/freeNow.ts`) reads that part from the
 page, four times a second at the most, and answers null for the whole stage: in Basic, with the interface
 hidden, while presenting (but for a slide's title, which takes its room: `standsBeforeARoom`), in a capture,
@@ -573,7 +573,7 @@ for no frame itself.
   still while the view turns within either half of a turn, and then backs off for the names of the layers by
   one tenth at the most (`namesWholeScale` of `scene/stage/rig/framing.ts`, `NAMES_BACK_OFF`): as far as
   brings every name whole into the picture where a tenth is enough, and by that tenth where it is not. A name
-  that needs more ends at the edge of the stage, a pan away. A fitted picture cannot be panned, so it does not
+  that needs more ends at the edge of the stage, a pan away. A name that would lie on the legend moves the drawing instead: it is framed beside the legend, and a picture of it is framed into the whole stage, where no legend is. A fitted picture cannot be panned, so it does not
   ask that bound: it backs off as far as its names need (`stillFit` of `export/capture.ts`), by the width
   that `roughTabWidth` reckons for a name: a name of very wide letters can still end at the frame. It counts
   every shape by its own corners (`framedPoints`), so the drawing stands in the middle of the picture.
@@ -3711,6 +3711,16 @@ say how it opens. Section 3's row "the canvas" says which file holds what.
   command line and an agent set it with the operation `saveView`, which takes `start` and moves the mark by the same
   rule (`markAsAsked` in `src/api/ops.ts`); the difference a script reads says when the start view changes
   (`startViewLines` of `src/api/diff.ts`).
+  The start view may carry a word, `SavedView.slowTurn`: the drawing opens turning slowly. **The word goes where
+  the mark goes**: `markStartView` and `keepFirstStartView` carry it along and no view without the mark keeps it.
+  `opensTurning` answers it, for a mark and a word that are the view's own. `turnStartView` is the one writer of
+  the word for a caller that leaves the mark where it is: the operation `saveView` (`slowTurn`, beside `start: true`
+  or for the start view; refused for any other view) and the command `view.startView.slowTurn` ("Open with a slow
+  turn", `src/commands/defs/slowTurnSwitch.ts`: one step of Undo, greyed with its reason where no 3D start view of
+  the drawing itself stands, and it starts no turn) both write through it. An answer of `saveView` or `removeView`
+  says where the turn went (`turnSaid` and `TURN_SAID` in `src/api/ops.ts`: moved with the mark, ended, or not
+  brought back by a start view that the same batch makes later). The outline says `start view, slow turn`, and
+  `startViewLines` says one line where two drawings differ in the word.
 - **Who honours it** (`src/ui/canvas/startView.ts`, the one reader of a drawing's own). A drawing that comes onto the stage is shown
   the way it says it opens: flat or 3D at once, and through the saved camera once the stage has framed the drawing
   by itself (`whenFramed`). Never when the drawing on the stage changes in place (an edit, an undo, a change from
@@ -3723,6 +3733,24 @@ say how it opens. Section 3's row "the canvas" says which file holds what.
   then that mode is on trial (`onTrial`) and nobody's choice: a person who turns the mode meanwhile keeps theirs
   (one listener of the view mode, laid by `honourStartViews`), and another drawing that arrives meanwhile is read
   from the mode the stage had before.
+  **The slow turn** (`src/ui/canvas/turnsOnce.ts`). `honourStartViews` tells its caller each start view that it
+  has shown through its camera, and `src/app/boot.ts` hands in `turnOnce`. For a start view of 3D that says
+  `slowTurn` the camera then goes once round the point that the view looks at and rests at the start view again
+  (`src/model/slowTurn.ts` reckons it: 6 degrees a second, a frame counting for a tenth of a second at the most,
+  each frame the SAVED camera turned by the degrees so far). The stage draws on demand, so the turn asks for each
+  of its frames itself. It never starts through a lens that stands upright over or under the point it looks at
+  or nearer to that point than a millionth of how far out the point lies: the drawing opens still. It never
+  starts, and ends for good with the camera left where it is, where the system asks for less motion, while the
+  app presents, exports, plays or records, and once the drawing is no longer on the stage at its top diagram in
+  3D; it ends once its view is removed, is no longer the start view or no longer says `slowTurn`, which the turn
+  asks of the drawing each frame; it ends at the first press, key, wheel, touch or pinch anywhere on the page,
+  which is not eaten; and it ends when the camera no longer reads back as the turn left it, which is how it
+  knows that somebody else has placed it. How far a lens stands is not read back, since the stage reckons it
+  from its own height, so the zoom of an agent (`zoomView` of `src/remote/viewReach.ts`) first calls
+  `bridge.endTurn`, which the turn lays on the bridge of the scene while it is under way; `viewReach.ts` imports
+  no file of `src/ui`.
+  The embedded viewer hands nothing in and never loads the file, so it never turns and carries no line of it (a
+  row of `turnsOnce.road.test.ts` walks its road).
   A diagram inside a shape has a start view of its own (`src/scene/diagramTransition.ts`, §4.10): a person's
   press to go inside shows it from there
   (`fromStart` of `openDiagramOf`, which `goInsideByPress` alone hands over), through the function of a press on a
@@ -4945,7 +4973,7 @@ side panel while a person sees it and brings it back as it was otherwise, §4.16
 stands at the right at a time, so each key puts its page in the other's place) · `view.theme` · `view.background.<presetId>` · `view.background.custom` ("Choose a
 canvas colour…") · `view.background.picture` ("Choose a canvas picture…": a file chooser for one picture) · `view.canvas` ("More canvas properties…": the Design tab) · `view.startView` ("Set this
 view as the start view") · `view.startView.clear` ("Remove the start view"; each for the diagram on the stage: inside
-a shape, that shape's own, §4.27) · `stage.menu` Alt+Shift+Enter, Shift+F10 ("Open the right-click menu": for what is selected, or for the canvas
+a shape, that shape's own, §4.27) · `view.startView.slowTurn` ("Open with a slow turn": a switch with a tick on the start view of the drawing) · `stage.menu` Alt+Shift+Enter, Shift+F10 ("Open the right-click menu": for what is selected, or for the canvas
 when nothing is) · `view.fullScreen` Alt+Enter ("Full screen": the app on the browser's whole screen with
 everything where it is; again leaves) · `view.buildOnly` Shift+Mod+\ ("Distraction-free build": most of the
 windows away; again brings them back. Full screen runs in both interfaces, the distraction-free build in AI

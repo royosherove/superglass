@@ -17,8 +17,8 @@ export const FAULTS: Record<Fault, { status: number; error: string }> = {
   failed: { status: 502, error: 'The speech service could not read this line aloud.' },
 }
 
-/** True for the word of a fault, where a service answers that or what was asked of it. */
-export const isFault = (answer: unknown): answer is Fault => typeof answer === 'string'
+/** True for the word of a fault, where a service answers that or what was asked of it: one of the six, and no other text. */
+export const isFault = (answer: unknown): answer is Fault => typeof answer === 'string' && Object.hasOwn(FAULTS, answer)
 
 /** A voice as the app is told of it. */
 export interface Voice {
@@ -47,9 +47,10 @@ export interface SpeechProvider {
   name: string
   /** One sentence: what the service keeps of a line that it is sent. */
   keeps: string
-  ready(): Promise<true | Fault>
+  /** Whether the service can be asked now. */
+  ready(signal?: AbortSignal): Promise<true | Fault>
   /** One page of voices; `after` is the `next` of the page before. */
-  voices(after?: string): Promise<VoicePage | Fault>
-  /** One line spoken with a voice. The request to the service ends when the signal fires. */
+  voices(after?: string, signal?: AbortSignal): Promise<VoicePage | Fault>
+  /** One line spoken with a voice. Each request to the service ends when the signal that it was handed fires. */
   speak(text: string, voice: string, signal: AbortSignal): Promise<Sound | Fault>
 }

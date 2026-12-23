@@ -251,6 +251,11 @@ const ROWS: Row[] = [
     rule: 'reckons a movie’s camera without a window: of the scene it reads the story’s planner and the rig’s view maths, and nothing that draws; no store, no React, no runtime, no export',
     only: ['src/scene/movie/', 'src/model/', 'src/factory/movie/', 'src/factory/engine/types.ts', 'src/scene/factory/director.ts', 'src/scene/stage/math.ts', 'src/scene/stage/constants.ts'],
   },
+  {
+    who: 'src/remote/viewReach.ts',
+    rule: 'what an agent does with the view reads no part of the window: it asks the camera and the stores, and what a part of the window lends it stands on the bridge of the scene',
+    never: ['src/ui/'],
+  },
 ]
 
 /** The files a row is about: the one it names, or every source file under the folder it names. */

@@ -21,7 +21,7 @@ import { isAccountZone } from '../model/accountId'
 import { keptFilesOf } from '../model/factoryFolder'
 import { phasesOf } from '../model/phases'
 import type { Phased } from '../model/phases'
-import { startViewOf } from '../model/startView'
+import { opensTurning, startViewOf } from '../model/startView'
 import { newShapeTextSize } from '../model/textSize'
 import { shapeThemeOf } from '../model/themes'
 import type { ArchDocument, CameraPose, DiagramContent, DocSettings, EdgeItem, EdgeStyle, HomeLoop, ID, Layer, NodeItem, NodeSim, NodeStyle, Projection, SavedView, SimSettings } from '../model/types'
@@ -590,7 +590,8 @@ function describeContent(doc: ArchDocument, content: DiagramContent, indent: str
   if (content.views.length > 0) {
     // Each diagram's start view is said among its own views: the drawing opens with the main diagram's, a diagram inside with its own.
     const start = startViewOf(content.views)
-    lines.push(`${indent}Saved views: ${content.views.map((v) => `${quotedWhole(v.name)} (${v.id}${v === start ? ', start view' : ''})`).join(', ')}`)
+    const startSaid = opensTurning(content.views) ? ', start view, slow turn' : ', start view'
+    lines.push(`${indent}Saved views: ${content.views.map((v) => `${quotedWhole(v.name)} (${v.id}${v === start ? startSaid : ''})`).join(', ')}`)
     // The cameras of a diagram with hundreds of views would push what stands last out of what a reader keeps.
     lines.push(...content.views.slice(0, MOST_IDS_SHOWN).flatMap(cameraLines).map((line) => `${indent}  ${line}`))
     if (content.views.length > MOST_IDS_SHOWN) lines.push(`${indent}  and ${content.views.length - MOST_IDS_SHOWN} more cameras, not shown here`)

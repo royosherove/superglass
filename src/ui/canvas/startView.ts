@@ -68,8 +68,14 @@ function startViewOnStage(id: ID): SavedView | undefined {
   return doc.id === id && !isInsideSubDiagram(doc) ? startViewOf(doc.views) : undefined
 }
 
-/** Shows the drawing on the stage with its start view, when it has one from which something of the drawing would be in sight. */
-function showStartView(): void {
+/** What a caller is told when a start view has been shown through its camera. */
+type ShownThroughCamera = (view: SavedView) => void
+
+/**
+ * Shows the drawing on the stage with its start view, when it has one from which something of the drawing would
+ * be in sight, and tells `shown` once the stage has been sent its camera.
+ */
+function showStartView(shown: ShownThroughCamera | undefined): void {
   // The drawing before this one may have left a mode on trial: this one is read from the mode before that.
   endTrial()
   const { id } = useDoc.getState().doc
@@ -92,8 +98,12 @@ function showStartView(): void {
       const nobodyChose = onTrial === trial
       if (nobodyChose) onTrial = null
       // Asked again of the stage that has framed the drawing: as the app started there was no stage to ask.
-      if (stageShowsFrom(view.pose)) void bridge.camera?.setPose(view.pose, { animate: false })
-      else if (nobodyChose) turnTo(trial.before)
+      if (!stageShowsFrom(view.pose)) {
+        if (nobodyChose) turnTo(trial.before)
+        return
+      }
+      void bridge.camera?.setPose(view.pose, { animate: false })
+      shown?.(view)
     },
   )
 }
@@ -112,15 +122,17 @@ interface PageAddress {
  * drawing that arrives on the stage from now on is shown with its start view, and so is the one the app started
  * on, unless this tab's own view of it was put back or it only stands in for a workspace diagram. The view mode
  * is listened to meanwhile, once: a turn of it that is not this file's own is somebody's choice (`onTrial`).
- * Answers the way to end it, which a page never takes.
+ * A caller that has more to do with a start view on the stage hands in `shown`, which is told each time a start
+ * view has been shown through its camera. Answers the way to end it, which a page never takes.
  */
-export function honourStartViews(address: PageAddress): () => void {
+export function honourStartViews(address: PageAddress, shown?: ShownThroughCamera): () => void {
   if (address.namesViewMode) return () => {}
   const stopListening = useUI.subscribe((state, previous) => {
     if (!turning && state.viewMode !== previous.viewMode) onTrial = null
   })
-  if (!address.namesWorkspaceDiagram && !useKeeping.getState().viewRestored) showStartView()
-  const stopArrivals = whenADrawingArrives(showStartView)
+  const show = () => showStartView(shown)
+  if (!address.namesWorkspaceDiagram && !useKeeping.getState().viewRestored) show()
+  const stopArrivals = whenADrawingArrives(show)
   return () => {
     stopArrivals()
     stopListening()

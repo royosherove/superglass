@@ -13,11 +13,18 @@ import type { CameraHand } from './hand'
  * loses the place of a line begun on an empty stage, and says another zoom for the same picture.
  */
 
+/** The legend, with its air, that a framing was made with (null: none stood there), and whether the drawing was framed beside it for the names of the layers. */
+export interface BesideLegend {
+  legend: StagePart | null
+  strip: boolean
+}
+
 /** What the rig remembers of the framing a person has, beside where the camera is (the fields of `Rig` by their names). */
 export interface FramingMemory {
   autoFit: boolean
   owed: boolean
   framedInto: StagePart | null
+  framedBeside: BesideLegend
   askedOnGround: number
   built: View | null
   atWork: boolean

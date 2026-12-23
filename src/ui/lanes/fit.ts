@@ -16,8 +16,8 @@ export function besideLegend(free: StagePart, legend: StagePart): StagePart | nu
 
 /**
  * The fit after "Arrange in lanes by team". The lens has just become Teams and its legend stands in the
- * stage's corner at the foot, on the left, where every lane begins: a fit gives a legend no room
- * (`legendCorner` of scene/stage/freePart.ts), so the lanes' first column would lie under it. The drawing is
+ * stage's corner at the foot, on the left, where every lane begins: a fit keeps only the names of the layers
+ * clear of a legend (`legendWithAir` of scene/stage/freePart.ts), so the lanes' first column would lie under it. The drawing is
  * fitted into the part of the stage beside the legend (the rig's `into`), one frame later: the page has drawn
  * the legend of the new lens by then. Where no legend stands (presenting, the interface hidden) it is the
  * plain fit.

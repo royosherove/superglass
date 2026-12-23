@@ -147,6 +147,29 @@ describe('whether saved views open turning', () => {
   ])('is no for %s', (_what, views) => {
     expect(opensTurning(views)).toBe(false)
   })
+
+  /** A view that has these of its own and those from what it was made of. */
+  const inheriting = (from: object, own: SavedView): SavedView => Object.assign(Object.create(from) as SavedView, own)
+
+  it.each<[string, SavedView]>([
+    ['a mark and a word', inheriting({ start: true, slowTurn: true }, view('a', 'Overview'))],
+    ['a mark, under a word of its own', inheriting({ start: true }, { ...view('a', 'Overview'), slowTurn: true })],
+    ['a word, under a mark of its own', inheriting({ slowTurn: true }, view('a', 'Overview', true))],
+  ])('is no for a view that only inherits %s', (_what, inherits) => {
+    expect(opensTurning([inherits])).toBe(false)
+  })
+
+  it('is no, and throws nothing, for a list with empty places', () => {
+    const views = [view('a', 'Overview')]
+    views.length = 3
+    expect(opensTurning(views)).toBe(false)
+  })
+
+  it('passes an empty place by on the way to the start view', () => {
+    const views = [view('a', 'Overview'), turning('b', 'Along the line')]
+    delete views[0]
+    expect(opensTurning(views)).toBe(true)
+  })
 })
 
 describe('the mark in a file', () => {

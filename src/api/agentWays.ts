@@ -526,6 +526,8 @@ const WAYS: AgentWayTable['ways'] = {
   'view.saveView': { op: 'saveView' },
   'view.startView': { op: 'saveView' },
   'view.startView.clear': { op: 'saveView' },
+  // The slow turn that a drawing opens with is a word on its start view: "slowTurn".
+  'view.startView.slowTurn': { op: 'saveView' },
   // The grid, the sheets, the shadows, how labels lie and the colour of the canvas are settings of the drawing.
   'view.grid': { op: 'setSettings' },
   'view.snap': { op: 'setSettings' },

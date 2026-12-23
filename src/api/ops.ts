@@ -101,7 +101,7 @@ import { barKey, sankeyMade, sankeyMerged, withSankeyParts } from '../model/sank
 import type { SankeyMadeRead } from '../model/sankeyMade'
 import { SANKEY_STYLES, SANKEY_THEMES } from '../model/sankeyStyle'
 import type { SankeyTableRow } from '../model/sankeyTable'
-import { markStartView, startViewOf } from '../model/startView'
+import { markStartView, opensTurning, startViewOf, turnStartView } from '../model/startView'
 import { emptyName, lookWritten } from '../model/shapeDiffers'
 import { READY_STATES, STATE_MAX_LENGTH, stateOf } from '../model/shapeState'
 import { namesShape, type StepRefList } from '../model/stepFields'
@@ -1009,6 +1009,11 @@ export interface SaveViewOp extends Targeted {
    * its camera. With `diagram` it is that diagram's own start view: a person who goes inside is shown it from there.
    */
   start?: boolean
+  /**
+   * true: the drawing opens turning slowly once round, through its start view. false: it opens still. Only with
+   * `start: true` or on the view that is the start view: the word goes where the mark goes.
+   */
+  slowTurn?: boolean
 }
 
 export interface RemoveViewOp extends Targeted {
@@ -1862,6 +1867,8 @@ interface Context {
   placedForYou: Set<ID>
   /** The zones that this batch said reach out of a zone that does not grow, each with that zone: a pair is said once a batch. */
   reachesOutSaid: Set<string>
+  /** The diagrams whose slow turn this batch ended and has not laid again: a start view made later is told that the turn is not brought back. */
+  turnsEnded: Set<DiagramContent>
   /** Scenarios this batch made or changed: checked against the drawing as the batch leaves it. */
   scenariosSet: Set<ID>
   /** Connectors this batch made, or changed in what decides how a run reads them: what such a one is in a run is said as the batch leaves the drawing (connectorRead.ts). */
@@ -6949,6 +6956,61 @@ function markAsAsked(scope: Scope, view: SavedView, start: boolean): { say?: str
   return { say: `${named} is no longer the start view${inside ? ` of ${scope.where}` : ''}.` }
 }
 
+/** Whether a camera shows the flat 2D view: straight down through an orthographic lens, as the stage reads a pose (ui/inspector/views.ts). */
+function looksFlat(pose: CameraPose): boolean {
+  if (pose.projection !== 'orthographic') return false
+  const [dx, dy, dz] = pose.position.map((at, axis) => at - pose.target[axis])
+  return dy > 0 && Math.hypot(dx, dz) <= dy * 1e-3
+}
+
+/** What an answer says of the slow turn that a drawing may open with (`SavedView.slowTurn`): each sentence is here, once. */
+export const TURN_SAID = {
+  needsStart: '"slowTurn" is for the start view: send "start": true with it.',
+  opens: 'The drawing opens turning slowly, once round.',
+  flat: '"slowTurn" is kept, but a flat view does not turn.',
+  inside: '"slowTurn" is kept, but only the start view of the drawing itself turns.',
+  ended: 'The drawing no longer opens turning.',
+  still: 'The drawing opens still.',
+  off: '"slowTurn" is off.',
+  notBack: 'The slow turn that this batch ended is not brought back: send "slowTurn": true for it.',
+  movedFrom: (view: SavedView) => `The slow turn moved here from ${show(view.name)} (${view.id}).`,
+}
+
+/** The start view of a diagram and whether it carries the word, as an operation finds them. */
+interface TurnWas {
+  start: SavedView | undefined
+  turning: boolean
+}
+
+const turnOf = (views: readonly SavedView[]): TurnWas => ({ start: startViewOf(views), turning: opensTurning(views) })
+
+/**
+ * The clause of an answer for the slow turn, once an operation has moved the mark or the word: where the turn
+ * stands now, that it moved with the mark, or that it ended. `asked` is the operation's own "slowTurn", `marked`
+ * whether it made a start view. Nothing where the turn is as it was and nobody asked.
+ */
+function turnSaid(c: Context, scope: Scope, was: TurnWas, asked: boolean | undefined, marked: boolean): string | undefined {
+  const { start, turning } = turnOf(scope.content.views)
+  const inside = scope.diagramId !== null
+  const ended = c.turnsEnded.has(scope.content)
+  if (turning) c.turnsEnded.delete(scope.content)
+  else if (was.turning) c.turnsEnded.add(scope.content)
+  if (turning && start) {
+    const moved = asked === undefined && was.start !== undefined && was.start.id !== start.id
+    if (asked !== true && !moved) return undefined
+    const butStill = inside ? TURN_SAID.inside : looksFlat(start.pose) ? TURN_SAID.flat : undefined
+    if (moved && was.start) return [TURN_SAID.movedFrom(was.start), butStill].filter(Boolean).join(' ')
+    return butStill ?? TURN_SAID.opens
+  }
+  if (was.turning) return inside ? TURN_SAID.off : TURN_SAID.ended
+  if (asked === false) return inside ? TURN_SAID.off : TURN_SAID.still
+  if (marked && ended) {
+    c.turnsEnded.delete(scope.content)
+    return TURN_SAID.notBack
+  }
+  return undefined
+}
+
 const saveView: Handler = (c, f, scope) => {
   const views = scope.content.views
   const written = f.text('name', { max: NAME_MAX, empty: false, kept: 'name' })?.replace(/\s+/g, ' ').trim()
@@ -6958,6 +7020,7 @@ const saveView: Handler = (c, f, scope) => {
   const projection = f.oneOf('projection', PROJECTIONS)
   const zoom = f.number('zoom', 0.0001, WORLD)
   const start = f.boolean('start')
+  const slowTurn = f.boolean('slowTurn')
   f.finish()
 
   let pose: CameraPose
@@ -6973,14 +7036,19 @@ const saveView: Handler = (c, f, scope) => {
   }
   const name = written ?? (look ? `${look[0].toUpperCase()}${look.slice(1)}` : `View ${views.length + 1}`)
   let view = views.find((v) => normal(v.name) === normal(name))
-  // "start" with nothing of the camera is about the mark alone: a view that is there keeps the camera it has.
-  const markAlone = start !== undefined && [look, position, target, projection, zoom].every((field) => field === undefined)
+  const was = turnOf(views)
+  if (slowTurn !== undefined && !(start ?? (view !== undefined && view === was.start))) c.fail(TURN_SAID.needsStart)
+  // "start" or "slowTurn" with nothing of the camera is about the mark alone: a view that is there keeps the camera it has.
+  const markAlone = (start ?? slowTurn) !== undefined && [look, position, target, projection, zoom].every((field) => field === undefined)
   if (!view) {
     if (views.length >= LIMITS.views) c.fail(`a diagram keeps ${LIMITS.views} saved views at most.`)
     view = { id: c.ids.make('v'), name, pose }
     views.push(view)
   } else if (!markAlone) view.pose = pose
-  return { op: 'saveView', id: view.id, ...(start === undefined ? {} : markAsAsked(scope, view, start)) }
+  const marked = start === undefined ? undefined : markAsAsked(scope, view, start).say
+  if (slowTurn !== undefined) turnStartView(views, slowTurn)
+  const say = [marked, turnSaid(c, scope, was, slowTurn, start === true)].filter(Boolean).join(' ')
+  return { op: 'saveView', id: view.id, ...(say ? { say } : {}) }
 }
 
 const removeView: Handler = (c, f, scope) => {
@@ -6994,8 +7062,10 @@ const removeView: Handler = (c, f, scope) => {
         (views.length > 0 ? ` Saved views: ${listed(views.map((v) => `${show(v.name)} (${v.id})`))}.` : ' There are no saved views.'),
     )
   }
+  const was = turnOf(views)
   views.splice(views.indexOf(view), 1)
-  return { op: 'removeView', id: view.id }
+  const say = turnSaid(c, scope, was, undefined, false)
+  return { op: 'removeView', id: view.id, ...(say ? { say } : {}) }
 }
 
 /** The count by which a part of a layout tells the budget of its batch the work that it does. */
@@ -8967,6 +9037,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   const results: OpResult[] = []
   const placedForYou = new Set<ID>()
   const reachesOutSaid = new Set<string>()
+  const turnsEnded = new Set<DiagramContent>()
   const scenariosSet = new Set<ID>()
   const connectorsNoted: ConnectorNoted[] = []
   const unexplained = new Map<ID, Explanation>()
@@ -9014,7 +9085,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     // a meaning, a data flow, a turn, a logic, a way through, a rule over many, a layout).
     const restyle = restylesAConnector(name, raw as Record<string, unknown>)
     if (!restyle) headsRead.clear()
-    const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, scenariosSet, connectorsNoted, unexplained, written, arranging, zonesCounted, loopsFound, laidOnOriginals, hand, loopCounts, labelled, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+    const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, zonesCounted, loopsFound, laidOnOriginals, hand, loopCounts, labelled, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
     // Where the operation before said a bar by hand or gave one a column, the bars follow now: this operation meets
     // the drawing that one operation a batch leaves. A diagram that the batch holds no more is left.
     for (const content of barsBehind) if (diagramIdIn(work, content) !== undefined) laySankeysNow(c, content)

@@ -1,5 +1,5 @@
 import { onTestFinished } from 'vitest'
-import { ANSWER_MS, askOnly } from '../aloud/ask'
+import { ANSWER_MS, askOnly, jsonWithin, MOST_PAGE_BYTES } from '../aloud/ask'
 import type { Ask } from '../aloud/ask'
 import type { Fault, SpeechProvider, VoicePage } from '../aloud/provider'
 import { SIGN_IN, startStandInSpeech } from './stand-in-speech.mjs'
@@ -21,15 +21,15 @@ export function standInService(url: string, ask: Ask, signIn: string = SIGN_IN):
     id: 'stand-in',
     name: 'Stand-in speech',
     keeps: 'The stand-in keeps a list of the lines that it was sent until it is closed.',
-    async ready() {
-      const answer = await door('ready')
+    async ready(signal) {
+      const answer = await door('ready', { signal })
       if (typeof answer === 'string') return answer
       await answer.body?.cancel()
       return true
     },
-    async voices(after) {
-      const answer = await door(after === undefined ? 'voices' : `voices?after=${encodeURIComponent(after)}`)
-      return typeof answer === 'string' ? answer : ((await answer.json()) as VoicePage)
+    async voices(after, signal) {
+      const answer = await door(after === undefined ? 'voices' : `voices?after=${encodeURIComponent(after)}`, { signal })
+      return typeof answer === 'string' ? answer : ((await jsonWithin(answer, MOST_PAGE_BYTES)) as VoicePage | Fault)
     },
     async speak(text, voice, signal) {
       const answer = await door('speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ voice, text }), signal })

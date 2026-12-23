@@ -166,11 +166,11 @@ export function resultLine(result: OpResult): string {
       return result.created === false ? `sub-diagram ${result.id} was already there` : `created sub-diagram ${result.id}`
     case 'linkSubDiagram':
       return `${result.id ? `linked ${ids(result.ids)} to ${result.id}` : `unlinked ${ids(result.ids)}`}${said(result) ? `; ${said(result)}` : ''}`
-    // A saved view says in a sentence that it is the start view, or no longer is: only where "start" was given.
+    // A saved view says in a sentence that it is the start view, or no longer is, and where a slow turn went.
     case 'saveView':
       return said(result) ?? `saved view ${result.id}`
     case 'removeView':
-      return `removed view ${result.id}`
+      return `removed view ${result.id}${said(result) ? `; ${said(result)}` : ''}`
     case 'layout': {
       if (result.kept) return 'left the arrangement as it is (the check finds nothing to fix)'
       // Named shapes: the operation says how many it arranged, or that it left them where they are. Only an arrangement has moves to count.

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { MOST_LETTERS, THE_REST } from '../../../src/voice/aloud/whatIsRead'
+import { rowClock } from '../testing/plainPage'
 import { startedStandIn } from '../testing/standInService'
 import { MOST_CHARACTERS as STAND_IN_READS, VOICES } from '../testing/stand-in-speech.mjs'
 import { service } from '../testing/voiceServer'
-import { ANSWER_MS } from './ask'
+import { ANSWER_MS, MOST_PAGE_BYTES } from './ask'
 import { FAULTS } from './provider'
-import { LINES_AT_ONCE, MOST_BODY_BYTES, MOST_CHARACTERS, MOST_SOUND_BYTES, MOST_VOICES } from './routes'
+import type { SpeechProvider } from './provider'
+import { LINES_AT_ONCE, LINE_MS, MOST_BODY_BYTES, MOST_CHARACTERS, MOST_SOUND_BYTES, MOST_VOICES } from './routes'
 import type { After } from './routes'
 
 const LINE = { provider: 'stand-in', voice: 'calm', text: 'Add a gate after the builder.' }
@@ -282,12 +284,178 @@ describe('POST /api/voice/aloud', () => {
     speech.next({ pieces: 2, pauseMs: 3_600_000 })
     const answer = await aloud(url, LINE, pageNamed('voice-one'))
     expect(answer.status).toBe(200)
-    // The first piece is here; the second wait that was asked of the row's clock is the wait for the next piece.
-    await expect.poll(() => waits.length).toBe(2)
-    expect(waits.map(({ ms }) => ms)).toEqual([ANSWER_MS, ANSWER_MS])
-    waits[1].over()
+    // The line took its place and its first piece is here; the third wait that was asked of the row's clock is the wait for the next piece.
+    await expect.poll(() => waits.length).toBe(3)
+    expect(waits.map(({ ms }) => ms)).toEqual([LINE_MS, ANSWER_MS, ANSWER_MS])
+    waits[2].over()
     await expect(answer.arrayBuffer()).rejects.toThrow()
     await expect.poll(() => speech.asked[0].ended).toBe(true)
     expect((await aloud(url, LINE, pageNamed('voice-one'))).status).toBe(200)
+  })
+})
+
+describe('a service that answers what it was not asked for', () => {
+  /** The service of the tests under three more names: under each, one of its three answers is the made one. */
+  async function made(answer: unknown) {
+    const { provider } = await startedStandIn()
+    const answers = () => Promise.resolve(answer as never)
+    const others: SpeechProvider[] = [
+      { ...provider, id: 'made-ready', ready: answers },
+      { ...provider, id: 'made-voices', voices: answers },
+      { ...provider, id: 'made-sound', speak: answers },
+    ]
+    return { provider, url: await service({}, true, { providers: [...others, provider] }) }
+  }
+  const asked = async (url: string) => [
+    await voices(url, '?provider=made-ready'),
+    await voices(url, '?provider=made-voices'),
+    await aloud(url, { ...LINE, provider: 'made-sound' }, pageNamed('voice-one')),
+  ]
+
+  it.each(Object.entries(FAULTS))('answers the word %s in its own sentence, whichever of its three answers it was', async (word, { status, error }) => {
+    const { url } = await made(word)
+    for (const answer of await asked(url)) expect(await said(answer)).toEqual([status, error])
+  })
+
+  it.each<[string, unknown]>([
+    ['a text that is no fault', 'whispered'],
+    ['a name that every object has', 'toString'],
+    ['null', null],
+    ['false', false],
+    ['a number', 7],
+    ['a list', []],
+  ])('answers %s as a service that failed, reads the next line of the page and lists every service', async (_what, answer) => {
+    const { url, provider } = await made(answer)
+    for (const one of await asked(url)) {
+      const text = await one.text()
+      expect([one.status, JSON.parse(text)]).toEqual([502, { error: FAULTS.failed.error }])
+      expect(text).not.toContain('whispered')
+    }
+    expect((await aloud(url, LINE, pageNamed('voice-one'))).status).toBe(200)
+    const { name, keeps } = provider
+    expect(await (await voices(url)).json()).toEqual({
+      providers: [
+        { id: 'made-ready', name, keeps, ready: false, missing: FAULTS.failed.error },
+        { id: 'made-voices', name, keeps, ready: true },
+        { id: 'made-sound', name, keeps, ready: true },
+        { id: 'stand-in', name, keeps, ready: true },
+      ],
+    })
+  })
+
+  it.each<[string, unknown]>([
+    ['has no type that is a text', { type: 7, pieces: [] }],
+    ['has no pieces', { type: 'audio/wav' }],
+    ['has pieces that are no walk', { type: 'audio/wav', pieces: { [Symbol.asyncIterator]: () => 7 } }],
+    ['has a piece that is no bytes', { type: 'audio/wav', pieces: { [Symbol.asyncIterator]: () => ({ next: () => Promise.resolve({ done: false, value: 'RIFF' }) }) } }],
+    ['is made by a service that throws before its promise', undefined],
+  ])('answers a sound that %s as a service that failed, and reads the next line of the page', async (_what, sound) => {
+    const { provider } = await startedStandIn()
+    const speak = (): Promise<never> => {
+      if (sound === undefined) throw new Error(HOSTILE)
+      return Promise.resolve(sound as never)
+    }
+    const url = await service({}, true, { providers: [{ ...provider, id: 'made-sound', speak }, provider] })
+    expect(await said(await aloud(url, { ...LINE, provider: 'made-sound' }, pageNamed('voice-one')))).toEqual([502, FAULTS.failed.error])
+    expect((await aloud(url, LINE, pageNamed('voice-one'))).status).toBe(200)
+  })
+})
+
+describe('the bound of one asking of a service', () => {
+  /** Long enough that the bound of `ask` itself ends nothing in a row. */
+  const AN_HOUR = 3_600_000
+  /** The doors of the stand-in that were asked for voices, and whether each request ended before its answer. */
+  const lists = (asked: { door: string; ended: boolean }[]) => asked.filter(({ door }) => door === '/stand-in/voices').map(({ ended }) => ended)
+
+  it('answers 503 for voices that do not come whole in time, ends the request to the service, and calls off the wait of what came', async () => {
+    const clock = rowClock()
+    const { url, speech } = await road({ boundMs: AN_HOUR, after: clock.after })
+    expect((await voices(url, '?provider=stand-in')).status).toBe(200)
+    expect(clock.standing(ANSWER_MS)).toEqual([])
+    speech.next({})
+    speech.next({ stops: true })
+    const answer = voices(url, '?provider=stand-in')
+    await expect.poll(() => lists(speech.asked)).toEqual([false, false])
+    await expect.poll(() => clock.standing(ANSWER_MS)).toHaveLength(1)
+    clock.standing(ANSWER_MS)[0].over()
+    expect(await said(await answer)).toEqual([503, FAULTS['no-answer'].error])
+    await expect.poll(() => lists(speech.asked)).toEqual([false, true])
+  })
+
+  it('answers 503 for a service that does not say in time whether it is ready, and lists it as not ready beside the others', async () => {
+    const clock = rowClock()
+    const silent = await startedStandIn(AN_HOUR)
+    const { provider } = await startedStandIn()
+    const url = await service({}, true, { providers: [{ ...silent.provider, id: 'silent' }, provider], after: clock.after })
+    for (const query of ['?provider=silent', '']) {
+      silent.speech.next({ silent: true })
+      const answer = voices(url, query)
+      await expect.poll(() => clock.standing(ANSWER_MS)).toHaveLength(1)
+      clock.standing(ANSWER_MS)[0].over()
+      const { id, name, keeps } = provider
+      const whole = { providers: [{ id: 'silent', name, keeps, ready: false, missing: FAULTS['no-answer'].error }, { id, name, keeps, ready: true }] }
+      expect([(await answer).status, await (await answer).json()]).toEqual(query === '' ? [200, whole] : [503, { error: FAULTS['no-answer'].error }])
+    }
+    await expect.poll(() => silent.speech.asked.map(({ ended }) => ended)).toEqual([true, true])
+  })
+
+  it('ends its request to the service when the page that asked for voices leaves', async () => {
+    const { url, speech } = await road({ boundMs: AN_HOUR, after: rowClock().after })
+    for (let at = 1; at <= 40; at++) {
+      speech.next({})
+      speech.next({ stops: true })
+      const leaves = new AbortController()
+      const answer = fetch(`${url}/api/voice/voices?provider=stand-in`, { signal: leaves.signal }).catch(() => 'left')
+      await expect.poll(() => lists(speech.asked)).toHaveLength(at)
+      leaves.abort()
+      expect(await answer).toBe('left')
+    }
+    await expect.poll(() => lists(speech.asked).filter((ended) => !ended)).toEqual([])
+  })
+
+  it('answers 503 in time for a service that takes no signal and does not answer, and asks one that takes none as before', async () => {
+    const clock = rowClock()
+    const { provider } = await startedStandIn()
+    let asked = 0
+    const never = () => new Promise<never>(() => void asked++)
+    const plain: SpeechProvider = { ...provider, id: 'plain', ready: () => Promise.resolve(true), voices: (after?: string) => Promise.resolve({ voices: VOICES[0], next: after }) }
+    const url = await service({}, true, { providers: [{ ...provider, id: 'never-ready', ready: never }, { ...provider, id: 'never-voices', voices: never }, plain], after: clock.after })
+    for (const [at, id] of ['never-ready', 'never-voices'].entries()) {
+      const answer = voices(url, `?provider=${id}`)
+      // The one wait that stands once the made service was asked is the wait for its answer.
+      await expect.poll(() => asked).toBe(at + 1)
+      await expect.poll(() => clock.standing(ANSWER_MS)).toHaveLength(1)
+      clock.standing(ANSWER_MS)[0].over()
+      expect(await said(await answer)).toEqual([503, FAULTS['no-answer'].error])
+    }
+    expect(await (await voices(url, '?provider=plain&after=page-9')).json()).toEqual({ voices: VOICES[0], next: 'page-9' })
+    expect(clock.standing(ANSWER_MS)).toEqual([])
+  })
+})
+
+describe('the bytes of a page of voices', () => {
+  it('answers whole a page of 200 voices with long extras, a million bytes in all, and a page of exactly the bound', async () => {
+    const { url, speech } = await road()
+    const many = Array.from({ length: MOST_VOICES }, (_, at) => ({ id: `voice-${at}`, name: `Voice ${at}`, language: 'en-US', notes: 'n'.repeat(4_900) }))
+    many[0].notes += 'n'.repeat(1_000_000 - JSON.stringify({ voices: many }).length)
+    expect(JSON.stringify({ voices: many })).toHaveLength(1_000_000)
+    speech.next({})
+    speech.next({ voices: { voices: many } })
+    const page = (await (await voices(url, '?provider=stand-in')).json()) as { voices: unknown[] }
+    expect([page.voices.length, page.voices[199]]).toEqual([MOST_VOICES, { id: 'voice-199', name: 'Voice 199', language: 'en-US' }])
+    speech.next({})
+    speech.next({ bytes: MOST_PAGE_BYTES })
+    expect(await (await voices(url, '?provider=stand-in')).json()).toEqual({ voices: VOICES[0] })
+  })
+
+  it('answers a page of one byte over the bound as a service that failed, and ends the request for a page far over it', async () => {
+    const { url, speech } = await road()
+    speech.next({})
+    speech.next({ bytes: MOST_PAGE_BYTES + 1 })
+    expect(await said(await voices(url, '?provider=stand-in'))).toEqual([502, FAULTS.failed.error])
+    speech.next({})
+    speech.next({ bytes: 64 * MOST_PAGE_BYTES })
+    expect(await said(await voices(url, '?provider=stand-in'))).toEqual([502, FAULTS.failed.error])
+    await expect.poll(() => speech.asked[3].ended).toBe(true)
   })
 })

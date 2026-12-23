@@ -41,6 +41,8 @@ let endHonouring: () => void
 /** The cameras the stage was sent to. */
 const sent = () => camera.calls.filter(([name]) => name === 'setPose').map(([, pose, options]) => ({ pose, ...(options as object) }))
 const viewMode = () => useUI.getState().viewMode
+/** The start views that the caller was told of, by their ids: each as its camera was sent. */
+let told: string[]
 
 /** What the page's address names, and whether this tab's own view of the drawing was put back by a reload. */
 interface Start {
@@ -53,7 +55,7 @@ interface Start {
 function startOn(doc: ArchDocument, { asked = null, workspaceDiagram = false, reloaded = false }: Start = {}): void {
   useDoc.getState().setDocument(doc)
   useKeeping.setState({ viewRestored: reloaded })
-  endHonouring = honourStartViews({ namesViewMode: asked !== null, namesWorkspaceDiagram: workspaceDiagram })
+  endHonouring = honourStartViews({ namesViewMode: asked !== null, namesWorkspaceDiagram: workspaceDiagram }, (view) => told.push(view.id))
 }
 
 beforeEach(() => {
@@ -63,6 +65,7 @@ beforeEach(() => {
   bridge.camera = camera
   useUI.setState({ viewMode: '2d' })
   endHonouring = () => {}
+  told = []
 })
 
 afterEach(() => {
@@ -340,6 +343,79 @@ describe('a start view from which the stage would show nothing of the drawing', 
       theStageComes()
       expect(viewMode()).toBe('3d')
     })
+  })
+})
+
+describe('what the caller is told', () => {
+  /** A camera from which nothing of the drawing would be in sight. */
+  const FAR: CameraPose = { position: [1e7, 1e7, 1e7], target: [-1e7, -1e7, -1e7], projection: 'perspective', zoom: 1 }
+
+  afterEach(() => {
+    bridge.store = null
+  })
+
+  it.each<[string, CameraPose]>([
+    ['in 3D', IN_3D],
+    ['flat', FLAT],
+  ])('a start view %s, once, the moment its camera is sent', (_how, pose) => {
+    startOn(drawing('Marked', pose))
+    vi.advanceTimersByTime(3 * FRAME)
+    expect(told).toEqual([])
+    framed()
+    expect(told).toEqual(['v_start'])
+  })
+
+  it('the start view of a drawing that arrives later', () => {
+    startOn(drawing('Plain'))
+    useDoc.getState().setDocument(drawing('In 3D', IN_3D))
+    framed()
+    expect(told).toEqual(['v_start'])
+  })
+
+  it.each<[string, () => void]>([
+    ['on a page whose address names a view mode', () => startOn(drawing('In 3D', IN_3D), { asked: '3d' })],
+    ['after a reload of the same tab', () => startOn(drawing('In 3D', IN_3D), { reloaded: true })],
+    ['of a drawing without a start view', () => startOn(drawing('Plain'))],
+    [
+      'of a start view that is passed over',
+      () => {
+        startOn(drawing('Plain'))
+        bridge.store = { getState: () => ({ size: { width: 1280, height: 720 }, invalidate: () => {} }) } as unknown as typeof bridge.store
+        useDoc.getState().setDocument(drawing('Far', FAR))
+      },
+    ],
+    [
+      'of a start view that is passed over once the stage is there to judge it',
+      () => {
+        bridge.camera = null
+        startOn(drawing('Far', FAR))
+        vi.advanceTimersByTime(10 * FRAME)
+        bridge.camera = camera
+        bridge.store = { getState: () => ({ size: { width: 1280, height: 720 }, invalidate: () => {} }) } as unknown as typeof bridge.store
+      },
+    ],
+    [
+      'of a stage that has no camera',
+      () => {
+        bridge.camera = null
+        startOn(drawing('In 3D', IN_3D))
+      },
+    ],
+  ])('nothing %s', (_where, begin) => {
+    begin()
+    framed()
+    expect(told).toEqual([])
+  })
+
+  it('nothing more while the drawing changes in place, a diagram inside a shape opened and closed among it', () => {
+    startOn(drawing('In 3D', IN_3D))
+    framed()
+    useDoc.getState().updateNode('n_a', { label: 'Renamed' })
+    useDoc.getState().createSubDiagram('n_a')
+    useDoc.getState().enterDiagram('n_a')
+    useDoc.getState().exitDiagram()
+    framed()
+    expect(told).toEqual(['v_start'])
   })
 })
 

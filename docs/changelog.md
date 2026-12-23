@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- A drawing can open turning. Run "Open with a slow turn" from the list of commands: from then
+  on the drawing opens at its start view, turns slowly once round and rests there. Any press,
+  key or turn of the wheel stops it, and it stays still where your system asks for less motion.
+  Run the command again and the drawing opens still. It needs a 3D start view: "Set this view
+  as the start view" makes one. An agent or a script switches it with `"slowTurn": true` or
+  `false` on `saveView`, sent with `"start": true` or for the start view, and the answer says
+  when the turn moved to another view or ended. The outline and the comparison of two versions
+  say it too. In a file it is `"slowTurn": true` on the start view. An older copy of the app
+  opens the drawing still and drops the word when it saves.
+- In the 3D view, Fit no longer leaves the names of layers under the Shapes show box at the bottom
+  left of a small window. The drawing is framed a little to the right, and a little smaller where
+  it has to be, so that every layer name can be read and clicked.
 - A new page, `docs/layers.md`, says how a shape, a zone or a group goes to another layer: a drag onto
   the sheet of the layer beside in the 3D view, the key that keeps it on its own layer, Shift and a
   drag or two keys for a floor above or below, and the rows that name a layer where no sheet shows.

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { startedStandIn } from '../testing/standInService'
 import { SIGN_IN } from '../testing/stand-in-speech.mjs'
-import { askOnly } from './ask'
+import { askOnly, jsonWithin, MOST_PAGE_BYTES } from './ask'
 
 /** The sign that ends a name and a password in an address. */
 const AT = String.fromCodePoint(64)
@@ -81,5 +81,50 @@ describe('ask, the one function that makes a request of a speech service', () =>
     speech.next({ pieces: 4, pauseMs: 400 })
     const answer = await ask(`${speech.url}/stand-in/speak`, { method: 'POST', headers: { Authorization: SIGN_IN }, body: JSON.stringify({ voice: 'calm', text: 'A line.' }) })
     expect(typeof answer === 'string' ? answer : (await answer.arrayBuffer()).byteLength).toBe(44 + 4 * 320)
+  })
+})
+
+describe('jsonWithin, the one reader of an answer that is read whole', () => {
+  /** An answer whose body comes in pieces of the letter a for as long as it is pulled, and what was pulled of it. */
+  function pulled(pieceBytes: number) {
+    const seen = { bytes: 0, cancelled: false }
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull(to) {
+          seen.bytes += pieceBytes
+          to.enqueue(new Uint8Array(pieceBytes).fill(97))
+        },
+        cancel() {
+          seen.cancelled = true
+        },
+      },
+      { highWaterMark: 0 },
+    )
+    return { seen, answer: new Response(body) }
+  }
+
+  it('answers the JSON of a body within the bound, and of one that is exactly the bound', async () => {
+    const page = { voices: [{ id: 'bright', name: 'Bright', language: 'en-GB' }], next: 'page-2' }
+    const text = JSON.stringify(page)
+    expect(await jsonWithin(new Response(text), MOST_PAGE_BYTES)).toEqual(page)
+    expect(await jsonWithin(new Response(text), text.length)).toEqual(page)
+    expect(MOST_PAGE_BYTES).toBe(2 * 1024 * 1024)
+  })
+
+  it('reads no more of a body over the bound than the bound and one piece, cancels the rest and answers failed', async () => {
+    const piece = 64 * 1024
+    const { seen, answer } = pulled(piece)
+    expect(await jsonWithin(answer, 1_000_000)).toBe('failed')
+    expect(seen.bytes).toBeGreaterThan(1_000_000)
+    expect(seen.bytes).toBeLessThanOrEqual(1_000_000 + piece)
+    expect(seen.cancelled).toBe(true)
+    expect(await jsonWithin(new Response('[1,2]'), 4)).toBe('failed')
+  })
+
+  it('answers failed for what is no JSON, for an answer with no body and for a body that breaks off', async () => {
+    expect(await jsonWithin(new Response('{"voices":'), 100)).toBe('failed')
+    expect(await jsonWithin(new Response(null), 100)).toBe('failed')
+    const broken = new ReadableStream<Uint8Array>({ pull: (to) => to.error(new Error('broke off')) })
+    expect(await jsonWithin(new Response(broken), 100)).toBe('failed')
   })
 })

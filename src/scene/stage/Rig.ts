@@ -17,7 +17,7 @@ import { groundLevel } from './bounds'
 import { BAR_ROOM, DURATION, FOV_DEG, FREE_SETTLE, FREE_SETTLE_RESIZED, FREE_STEP, FREE_WATCH, FULL_TAN, ISO_AZIMUTH, ISO_POLAR, MAX_POLAR } from './constants'
 import { noteFraming, noteWheelTurn } from './framings'
 import { fitInRoom } from './fitNow'
-import { cardOnBasic, cubeCornerOf, freeOf, legendCornerOf } from './freeNow'
+import { cardOnBasic, cubeCornerOf, freeOf, legendCornerOf, legendNowOf } from './freeNow'
 import { samePart } from './freePart'
 import { attachInput } from './input'
 import type { InputHost } from './input'
@@ -39,7 +39,7 @@ import { inSight, leastMove, leastMoveForArrivals, leastMoveInto, roomToKeepIn, 
 import { kindFor, RigCamera } from './rig/RigCamera'
 import type { RigParts } from './rig/RigCamera'
 import { homeIsAPlace, mayKeepView, owedAtHome, readoutAtGoal, standsAt, wayHome } from './rig/viewKept'
-import type { FramingMemory, Keeper, WayHome } from './rig/viewKept'
+import type { BesideLegend, FramingMemory, Keeper, WayHome } from './rig/viewKept'
 import { limitScale, WheelGlide } from './rig/zoom'
 import { ZoomReadout } from './rig/ZoomReadout'
 import { configureControls } from './StageControls'
@@ -221,6 +221,13 @@ export class Rig implements InputHost {
    */
   private framedInto: StagePart | null = null
   /**
+   * The legend, with its air, that the last framing was made with, and whether it framed the drawing beside it
+   * for the names of the layers (`besideLegendFor` of rig/framing.ts). The legend is in no picture, so a
+   * capture frames such a drawing into the whole stage (`frameForCapture`); and a pose that was this framing
+   * is the automatic one still after the legend changed (`setPose`).
+   */
+  private framedBeside: BesideLegend = { legend: null, strip: false }
+  /**
    * The size the drawing comes back to by itself, as how large the ground is drawn (`scaleOnGround`): what the
    * last fit of everything that was asked for gives it on the whole stage, whatever card the fit was made
    * beside (key 1, a document that opens: `asked`); for a line begun on an empty stage, where the camera stood
@@ -290,6 +297,7 @@ export class Rig implements InputHost {
     owed: boolean
     shownScale: number
     framedInto: StagePart | null
+    framedBeside: BesideLegend
     askedOnGround: number
     built: View | null
     atWork: boolean
@@ -544,8 +552,8 @@ export class Rig implements InputHost {
       // First: no picture shows a view that went out from a kept one, and none comes back to it.
       void this.giveViewBack(false)
       const { width, height } = this.camera.viewport
-      const { autoFit, owed, shownScale, framedInto, askedOnGround, built, atWork } = this
-      this.beforeExport = { autoFit, owed, shownScale, framedInto, askedOnGround, built, atWork, stage: { width, height }, view: null }
+      const { autoFit, owed, shownScale, framedInto, framedBeside, askedOnGround, built, atWork } = this
+      this.beforeExport = { autoFit, owed, shownScale, framedInto, framedBeside, askedOnGround, built, atWork, stage: { width, height }, view: null }
       exportBegan(this.camera)
       this.beforeExport.view = this.frameForCapture()
     } else {
@@ -556,6 +564,7 @@ export class Rig implements InputHost {
         this.autoFit = before.autoFit
         this.owed = before.owed
         this.framedInto = before.framedInto
+        this.framedBeside = before.framedBeside
         this.shownScale = before.shownScale
         // Before the way back, which frames the stage anew where it is another size: a line begun by keys keeps its size there too.
         this.askedOnGround = before.askedOnGround
@@ -572,7 +581,7 @@ export class Rig implements InputHost {
 
   /**
    * A capture begins while the framing is the automatic one, made for the part of the stage that the open view's
-   * card leaves free. The card is not in the picture, so for as long as the capture lasts everything is framed
+   * card leaves free, or beside the legend. Neither is in the picture, so for as long as the capture lasts everything is framed
    * into the whole stage (`framesForCapture`): a single picture, a clip of the diagram
    * and the results show the drawing in the middle, exactly as the stage shows it where no card stands (the
    * room for the bars is kept as the stage keeps it, so the picture from Simulate is the picture from Build).
@@ -585,7 +594,7 @@ export class Rig implements InputHost {
   private frameForCapture(): View | null {
     const ui = useUI.getState()
     const stage = this.camera.viewport
-    const ask = { factory: ui.appMode === 'factory', autoFit: this.autoFit, owed: this.owed, framedInto: this.framedInto, stage, reserve: ui.showUI ? BAR_ROOM : 0 }
+    const ask = { factory: ui.appMode === 'factory', autoFit: this.autoFit, owed: this.owed, framedInto: this.framedInto, besideLegend: this.framedBeside.strip, stage, reserve: ui.showUI ? BAR_ROOM : 0 }
     if (!framesForCapture(ask)) return null
     const found = this.motion.goal()
     const spatial = this.mode === '3d'
@@ -638,10 +647,10 @@ export class Rig implements InputHost {
     if (!mayKeepView({ hand: this.hand(), exporting: ui.exporting, arriving: ui.diagramTransition !== null, dragging: ui.gesture !== null, ...moves })) return false
     const view = this.motion.goal()
     const { width, height } = this.camera.viewport
-    const { autoFit, owed, framedInto, askedOnGround, built, atWork, madeRoom } = this
+    const { autoFit, owed, framedInto, framedBeside, askedOnGround, built, atWork, madeRoom } = this
     const zooming = this.motion.moving && this.keyZoom !== null
     const readout = readoutAtGoal({ placing: this.placing, parallel: kindFor(view) === 'orthographic', zooming, shown: this.shownScale, scaleNow: this.camera.scale, scaleGoal: view.scale })
-    const memory = { autoFit, owed, framedInto, askedOnGround, built, atWork, madeRoom }
+    const memory = { autoFit, owed, framedInto, framedBeside, askedOnGround, built, atWork, madeRoom }
     this.keptView = { kept: { view, stage: { width, height }, memory, readout }, taken, home: null, arrived: false }
     keptViewBegan()
     return true
@@ -692,6 +701,7 @@ export class Rig implements InputHost {
     this.autoFit = memory.autoFit
     this.owed = memory.owed
     this.framedInto = memory.framedInto
+    this.framedBeside = memory.framedBeside
     this.askedOnGround = memory.askedOnGround
     this.built = memory.built
     this.atWork = memory.atWork
@@ -902,7 +912,8 @@ export class Rig implements InputHost {
    *
    * For a view a person placed, where the shapes named are kept and no other, they are kept out of the legend's
    * corner and of the view cube's too (`legendCornerOf`, `cubeCornerOf`). While the framing is the automatic
-   * one neither counts, as in the fit of everything that such a framing is: a drawing that moved for the legend
+   * one neither counts for a shape, as in the fit of everything that such a framing is (it keeps the names of
+   * the layers clear of the legend, and only when it is made): a drawing that moved for the legend
    * would move at a press of 9 or of Play, and one that moved off the cube would be fitted back under it.
    */
   private leastMoveFor(what: 'all' | readonly ID[], view: Placement, into?: StagePart, arriving = false): Framing | null {
@@ -1136,16 +1147,18 @@ export class Rig implements InputHost {
     return { perspective: this.mode === '3d' && this.projection === 'perspective' ? 1 : 0, flat: this.mode === '2d' ? 1 : 0 }
   }
 
-  private framing(what: FitSubject, azimuth: number, polar: number, opts: Pick<FramingOptions, 'padding' | 'free' | 'into' | 'closest' | 'back'> = {}): Framing | null {
+  private framing(what: FitSubject, azimuth: number, polar: number, opts: Pick<FramingOptions, 'padding' | 'free' | 'into' | 'closest' | 'back' | 'legend'> = {}): Framing | null {
     const spatial = this.mode === '3d'
     const { padding, into, closest, back } = opts
     const free = opts.free === undefined ? this.free() : opts.free
+    // After the free part, of the same reading of the page: on a stage of another size the legend is where the new stage has it.
+    const legend = opts.legend === undefined ? legendNowOf(this.camera.viewport) : opts.legend
     // Whatever is framed goes into the part of the stage that nothing floats over, and that part is remembered:
     // a framing that stays the automatic one is looked at again when the part changes (`watchFree`). Whoever
     // asks is about to put the camera there, or to compare it with where it is: nothing is owed from here.
     this.framedInto = into ?? free
     this.owed = false
-    return frameContent(what, azimuth, polar, this.camera.viewport, {
+    const framed = frameContent(what, azimuth, polar, this.camera.viewport, {
       spatial,
       lens: spatial && this.projection === 'perspective',
       padding,
@@ -1153,7 +1166,10 @@ export class Rig implements InputHost {
       into,
       closest,
       back,
+      legend,
     })
+    this.framedBeside = { legend, strip: framed?.strip !== undefined }
+    return framed
   }
 
   /**
@@ -1517,12 +1533,15 @@ export class Rig implements InputHost {
     // A pose that is the automatic framing (the way back out of an exploded shape, say) keeps it automatic.
     const automatic = (framing: Framing | null) => framedAs(framing, to)
     const before = this.framedInto
+    const beside = this.framedBeside
     const kept = this.autoFit
     this.autoFit = automatic(this.framing('all', to.azimuth, to.polar))
     if (this.autoFit) this.asked(to)
     // So does the automatic framing of the stage as it was a moment ago, where a card has come or gone since and
-    // the view has not followed yet: it is still to follow (`watchFree`).
-    if (!this.autoFit && !samePart(before, this.framedInto)) this.autoFit = automatic(this.framing('all', to.azimuth, to.polar, { free: before }))
+    // the view has not followed yet: it is still to follow (`watchFree`); and the one made beside the legend as
+    // it was, which no framing follows.
+    const stageBefore = !samePart(before, this.framedInto) || !samePart(beside.legend, this.framedBeside.legend)
+    if (!this.autoFit && stageBefore) this.autoFit = automatic(this.framing('all', to.azimuth, to.polar, { free: before, legend: beside.legend }))
     // And a move of the playback's hold (6.7) is not the person's: it takes the camera to a step or to a piece
     // of work, and the framing is as automatic as it was. The camera is no longer where that framing puts it,
     // so the framing is owed, for the part it was last made for, until the hold is over (`watchFree`).
@@ -1530,6 +1549,7 @@ export class Rig implements InputHost {
       this.autoFit = true
       this.owed = true
       this.framedInto = before
+      this.framedBeside = beside
     }
     this.sent()
     return this.motion.go(to, animate ? DURATION.pose : 0)

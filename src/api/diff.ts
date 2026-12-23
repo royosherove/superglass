@@ -13,7 +13,7 @@ import { flattenToRoot } from '../model/diagrams'
 import { gridStyleOf } from '../model/gridLook'
 import { sheetMark } from '../model/layerSheet'
 import { storeyPlaces } from '../model/storey'
-import { startViewOf } from '../model/startView'
+import { opensTurning, startViewOf } from '../model/startView'
 import { DEFAULT_EDGE_FACTORY, DEFAULT_NODE_FACTORY, factoryOf } from '../model/factory'
 import { meaningOf } from '../model/lineMeaning'
 import { loopLogicOf } from '../model/loopLogic'
@@ -855,14 +855,17 @@ function viewLines(before: DiagramContent, after: DiagramContent): string[] {
 /**
  * The start view of a diagram (the saved view that the drawing opens with, or that a diagram inside a shape is
  * shown from), where it is another view than it was: which it is now, or that there is none any more. The same view with another camera or another
- * name is still the start view: that change has its own line.
+ * name is still the start view: that change has its own line. Where the start view says that the drawing opens
+ * with a slow turn in one and not in the other (`SavedView.slowTurn`), a line of its own says which way.
  */
 function startViewLines(before: DiagramContent, after: DiagramContent): string[] {
   const was = startViewOf(before.views)
   const is = startViewOf(after.views)
-  if (was?.id === is?.id) return []
+  const turns = opensTurning(after.views)
+  const turn = is && turns !== opensTurning(before.views) ? [`the start view ${is.id} ${quotedWhole(is.name)} ${turns ? 'now' : 'no longer'} opens with a slow turn`] : []
+  if (was?.id === is?.id) return turn
   const old = was ? ` (it was ${was.id} ${quotedWhole(was.name)})` : ''
-  return [is ? `the start view is now ${is.id} ${quotedWhole(is.name)}${old}` : `there is no start view any more${old}`]
+  return [is ? `the start view is now ${is.id} ${quotedWhole(is.name)}${old}` : `there is no start view any more${old}`, ...turn]
 }
 
 /**

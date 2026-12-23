@@ -32,6 +32,7 @@ import { sankeyCommands } from './sankey'
 import { sankeyBendKeyCommands } from './sankeyBendKeys'
 import { sankeyAddCommands } from './sankeyAdd'
 import { selectCommands } from './select'
+import { slowTurnCommands } from './slowTurnSwitch'
 import { styleCommands } from './style'
 import { threatCommands } from './threats'
 import { toolCommands } from './tools'
@@ -164,6 +165,7 @@ export function commandDefs(): CommandDef[] {
     ...viewCommands(),
     // The canvas's own: the view a drawing opens with.
     ...canvasCommands(),
+    ...slowTurnCommands(),
     ...threatCommands(),
     // The modes of the window: "Full screen". Presenting is in the factory's block.
     ...modeCommands(),

@@ -3,7 +3,7 @@ import { bridge, stageOnPage } from '../bridge'
 import { selectionBarRead, stageBars } from '../factory/stageText'
 import { CUBE_CORNER } from './constants'
 import { cubeShown } from './cubeShown'
-import { BAR_TALL, freePart, legendCorner, MOST_GIVEN } from './freePart'
+import { BAR_TALL, freePart, legendCorner, legendWithAir, MOST_GIVEN } from './freePart'
 import type { FloatingBox } from './freePart'
 import type { StagePart, Viewport } from './math'
 
@@ -81,6 +81,14 @@ export function freeOf(stage: Viewport, fresh = false, cardOnBasic = false): Sta
  */
 export function legendCornerOf(stage: Viewport): StagePart | null {
   return legendCorner(stage, floating(false, false))
+}
+
+/**
+ * The legend with its air on a stage of this size, where it stands right now: `legendWithAir` of the boxes a
+ * fit reads, as they were read last. Null where no legend stands, and wherever nothing floats (`floating`).
+ */
+export function legendNowOf(stage: Viewport): StagePart | null {
+  return legendWithAir(stage, floating(false, false))
 }
 
 /**

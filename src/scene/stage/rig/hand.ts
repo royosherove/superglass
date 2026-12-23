@@ -96,6 +96,8 @@ export interface CaptureAsk {
   owed: boolean
   /** The part of the stage the framing was made for (null: the whole stage). */
   framedInto: StagePart | null
+  /** The framing left a strip of that part to the legend, for the names of the layers (rig/framing.ts). */
+  besideLegend?: boolean
   stage: Viewport
   /** The room the stage's framing keeps at its top and at its foot for the bars, in pixels. */
   reserve: number
@@ -104,8 +106,8 @@ export interface CaptureAsk {
 /**
  * Whether the drawing is framed anew, into the whole stage, for as long as a capture lasts:
  * the framing is the automatic one, with the camera where it puts it, and it was made for the part of
- * the stage that a card of the interface leaves free. The card is not in the picture, so a single picture, a
- * clip of the diagram and the results would show the drawing beside a hole the size of the card.
+ * the stage that a card of the interface leaves free, or beside the legend. Neither is in the picture, so a
+ * single picture, a clip of the diagram and the results would show the drawing beside a hole of that size.
  *
  * Not where the framing is the whole stage's already (Build with no card, presenting, the interface hidden):
  * the picture is then the stage's own, pixel for pixel, as it always was. Not once the person has placed the
@@ -113,7 +115,7 @@ export interface CaptureAsk {
  */
 export function framesForCapture(ask: CaptureAsk): boolean {
   if (!ask.factory || !ask.autoFit || ask.owed) return false
-  return partFrame(ask.stage, ask.framedInto, ask.reserve) !== null
+  return ask.besideLegend === true || partFrame(ask.stage, ask.framedInto, ask.reserve) !== null
 }
 
 /** Two angles are the same when they are no further apart than this, in radians: the hold never turns the camera. */

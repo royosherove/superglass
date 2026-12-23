@@ -22,6 +22,11 @@ describe('the faults of a speech service', () => {
     expect(new Set(Object.values(FAULTS).map(({ error }) => error)).size).toBe(6)
     expect([isFault(true), isFault({ voices: [] })]).toEqual([false, false])
   })
+
+  it('are those six words alone: no other text, and no name that every object has', () => {
+    for (const word of ['x', '', 'Failed', 'failed ', 'toString', 'constructor', '__proto__', 'hasOwnProperty']) expect(isFault(word), word).toBe(false)
+    expect([isFault(null), isFault(7), isFault(['failed'])]).toEqual([false, false, false])
+  })
 })
 
 describe('the files that a speech service is written in', () => {
@@ -35,6 +40,16 @@ describe('the files that a speech service is written in', () => {
       expect(text, file).not.toMatch(/process\.env|node:fs|from 'fs|console\./)
     }
     expect(callFetch).toEqual(['ask.ts'])
+  })
+
+  it('read the body of an answer whole in the file of ask alone, and so does the service of the tests', async () => {
+    const whole = /\.(json|text|arrayBuffer|blob|bytes|formData)\(/
+    expect(['await answer.json()', 'answer.text()', 'answer.bytes()'].every((line) => whole.test(line))).toBe(true)
+    const files = [...(await filesOfTheApp(here)), path.join(here, '../testing/standInService.ts')]
+    const readWhole: string[] = []
+    for (const file of files) if (whole.test(await readFile(file, 'utf8'))) readWhole.push(path.basename(file))
+    expect(readWhole).toEqual([])
+    expect(await readFile(path.join(here, 'ask.ts'), 'utf8')).toMatch(/export async function jsonWithin\(/)
   })
 
   it('and every other file of speech on the server import no stand-in', async () => {

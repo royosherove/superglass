@@ -12,7 +12,7 @@
  * Each of the three wants the sign-in `Authorization: stand-in` and answers 401 without it.
  *
  * `POST /stand-in/next` says what the NEXT of those requests does, in the order handed: `{ pieces?, pauseMs?,
- * busy?, fail?, silent?, redirect?, type?, endless?, voices? }`. `GET /stand-in/asked` lists what it was asked:
+ * busy?, fail?, silent?, redirect?, type?, endless?, voices?, stops?, bytes? }`. `GET /stand-in/asked` lists what it was asked:
  * the door, the voice, the text, and whether the request ended before its answer did.
  *
  *   node server/voice/testing/stand-in-speech.mjs --port 8766
@@ -88,6 +88,26 @@ async function sound(res, { pieces = 3, pauseMs = 5, type = 'audio/wav', endless
   res.end()
 }
 
+/** The head of an answer and the first half of its body: the rest does not come. */
+function half(res, answer) {
+  const whole = Buffer.from(JSON.stringify(answer))
+  res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': whole.length })
+  res.write(whole.subarray(0, whole.length / 2))
+}
+
+/** A page of exactly so many bytes, in pieces as the answer takes them: its first voices, then a text that fills it. */
+async function filled(res, bytes) {
+  const head = Buffer.from(`${JSON.stringify({ voices: VOICES[0] }).slice(0, -1)},"more":"`)
+  const tail = '"}'
+  const piece = Buffer.alloc(ENDLESS_PIECE_BYTES, 'a')
+  res.writeHead(200, { 'Content-Type': 'application/json' })
+  res.write(head)
+  for (let left = bytes - head.length - tail.length; left > 0 && !res.destroyed; left -= piece.length) {
+    if (!res.write(piece.subarray(0, left))) await room(res)
+  }
+  res.end(tail)
+}
+
 /** Starts the stand-in on 127.0.0.1. `port` 0 takes a free one. */
 export async function startStandInSpeech({ port = 0 } = {}) {
   const next = []
@@ -116,6 +136,8 @@ export async function startStandInSpeech({ port = 0 } = {}) {
     if (told.fail !== undefined) return json(res, 500, { error: told.fail })
     if (told.redirect !== undefined) return res.writeHead(302, { Location: told.redirect }).end()
     if (door === '/stand-in/ready') return json(res, 200, { ready: true })
+    if (told.stops) return half(res, { voices: VOICES.flat() })
+    if (told.bytes !== undefined) return filled(res, told.bytes)
     if (door === '/stand-in/voices') return json(res, 200, told.voices ?? (searchParams.get('after') === NEXT_PAGE ? { voices: VOICES[1] } : { voices: VOICES[0], next: NEXT_PAGE }))
     if (!VOICES.flat().some(({ id }) => id === voice)) return json(res, 404, { error: 'the stand-in has no such voice' })
     if ([...String(text)].length > MOST_CHARACTERS) return json(res, 413, { error: 'the stand-in reads no text this long' })

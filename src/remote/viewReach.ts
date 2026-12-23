@@ -25,10 +25,14 @@ import { handNow } from './hand'
 /** Which way one step goes, sideways or round, in the screen's directions (as the arrow keys of src/commands/defs/view.ts). */
 const STEP_WAYS: Record<UiPan, { x: number; y: number }> = { left: { x: -1, y: 0 }, right: { x: 1, y: 0 }, up: { x: 0, y: -1 }, down: { x: 0, y: 1 } }
 
-/** One step of zoom as the person's key takes it, or to the percent the status bar shows. */
+/**
+ * One step of zoom as the person's key takes it, or to the percent the status bar shows. A drawing that still
+ * turns at its opening stops turning first, so the zoom stays.
+ */
 export function zoomView(zoom: UiZoom): void {
   const camera = bridge.camera
   if (!camera) return
+  bridge.endTurn?.()
   if (zoom === 'in') camera.zoomBy(ZOOM_STEP)
   else if (zoom === 'out') camera.zoomBy(1 / ZOOM_STEP)
   else camera.zoomTo(zoom)

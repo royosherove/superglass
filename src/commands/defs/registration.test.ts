@@ -579,6 +579,7 @@ const KEYS: Record<string, string[]> = {
   'view.saved.9': ['Alt+9'],
   'view.startView': [],
   'view.startView.clear': [],
+  'view.startView.slowTurn': [],
   'view.background.custom': [],
   'view.background.picture': [],
   'view.canvas': [],

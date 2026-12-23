@@ -27,6 +27,7 @@ import { fetchLeanInUse } from './leanFolder'
 import { FACTORY_LENSES, isAddedView, isBuiltInView, useUI, withView } from '../store/uiStore'
 import type { FactoryLens } from '../store/uiStore'
 import { honourStartViews } from '../ui/canvas/startView'
+import { turnOnce } from '../ui/canvas/turnsOnce'
 import { tabForAgent } from '../ui/docTabs/agentTab'
 import { showInTab } from '../ui/docTabs/linked'
 import { layCopiedPacksAtStart } from '../ui/myShapes/start'
@@ -159,7 +160,7 @@ export function boot(): void {
   // A drawing that says which view it opens with (its start view) opens there, now and whenever one comes onto
   // the stage. A view mode in the address wins, and so does this tab's own view after a reload; and the drawing
   // that stands there while a workspace diagram is fetched is no more shown its own way than an example is.
-  honourStartViews({ namesViewMode: asked !== null, namesWorkspaceDiagram: forWorkspace })
+  honourStartViews({ namesViewMode: asked !== null, namesWorkspaceDiagram: forWorkspace }, turnOnce)
   const theme = params.get('theme')
   if (theme === 'dark' || theme === 'light') useUI.setState({ theme })
   if (params.get('ui') === '0') ui.setShowUI(false)

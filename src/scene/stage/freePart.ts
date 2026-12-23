@@ -16,7 +16,8 @@ import type { StagePart, Viewport } from './math'
  *   - a card along a side that stands at the foot of the stage, on the row of the bars, takes nothing either.
  *     That is the legend, in the corner over the playback bar: it is another size at every lens and when a run
  *     comes, and a framing that followed it would move the drawing at a press of 9 or of Play. It is a corner,
- *     like the view bars at the bottom right, not a column.
+ *     like the view bars at the bottom right, not a column: a fit that is made keeps the names of the layers
+ *     clear of the legend (`legendWithAir`, rig/framing.ts), and no fit is made because the legend changed.
  * No side gives up more than 45% of the stage, and two opposite sides no more than 60% between them: on a stage
  * too small for its cards the content matters more, and nothing is ever framed into a slit.
  */
@@ -133,25 +134,42 @@ export function freePart(stage: Viewport, boxes: readonly FloatingBox[]): StageP
 }
 
 /**
- * The corner at the foot of the stage, on its left, where the legend stands over the row of the bars: from the
- * stage's edge to the legend's far side and from its top to the stage's foot, with the air on its two inner
- * sides that it keeps from the stage's edge. Null where nothing stands there. Pure.
+ * The legend where it stands at the foot of the stage, on its left, over the row of the bars, with the air on
+ * every side that it keeps from the stage's edge: from the stage's edge to that far past its far side, and
+ * from that far above its top to that far below its foot. Null where nothing stands there. Pure.
  *
- * A fit gives the legend no room (`stageInsets`). A shape that is asked for by itself is kept out of this
- * corner (rig/keep.ts), as out of the view buttons' corner on the right, whatever the legend's height: with the
- * lens Nothing and no run on the stage it is its title's line, as low as a bar. What lies along the foot
- * itself is a bar of the row under the legend, and the bars' strip keeps that clear.
+ * A fit gives the legend no room (`stageInsets`), but for the names of the layers: a fit of the whole stack
+ * that would leave one on this box is framed beside it (rig/framing.ts). A name below it, in the row of the
+ * bars, reads there and is left. What lies along the foot itself is a bar of the row under the legend.
  */
-export function legendCorner(stage: Viewport, boxes: readonly FloatingBox[]): StagePart | null {
+export function legendWithAir(stage: Viewport, boxes: readonly FloatingBox[]): StagePart | null {
   let top = Infinity
   let width = 0
+  let foot = 0
   for (const box of boxes) {
     const at = lying(stage, box)
     if (!at || !at.left || at.right || at.foot || !inFootCorner(at, stage)) continue
     top = Math.min(top, at.y0 - at.x0)
     width = Math.max(width, at.x1 + at.x0)
+    foot = Math.max(foot, at.y1 + at.x0)
   }
-  return width > 0 ? { x: 0, y: top, width, height: stage.height - top } : null
+  return width > 0 ? { x: 0, y: top, width, height: Math.min(foot, stage.height) - top } : null
+}
+
+/**
+ * The corner at the foot of the stage, on its left, where the legend stands over the row of the bars: from the
+ * stage's edge to the legend's far side and from its top to the stage's foot, with the air on its two inner
+ * sides that it keeps from the stage's edge (`legendWithAir`, and all that is under it). Null where nothing
+ * stands there. Pure.
+ *
+ * A shape that is asked for by itself is kept out of this
+ * corner (rig/keep.ts), as out of the view buttons' corner on the right, whatever the legend's height: with the
+ * lens Nothing and no run on the stage it is its title's line, as low as a bar. What lies along the foot
+ * itself is a bar of the row under the legend, and the bars' strip keeps that clear.
+ */
+export function legendCorner(stage: Viewport, boxes: readonly FloatingBox[]): StagePart | null {
+  const legend = legendWithAir(stage, boxes)
+  return legend && { ...legend, height: stage.height - legend.y }
 }
 
 /** Half a pixel is no change: a card that stays where it was asks for no new framing. */

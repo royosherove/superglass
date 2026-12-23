@@ -19,6 +19,8 @@ export type Ask = (url: string, asked?: Asked) => Promise<Response | Fault>
 
 /** How long a speech service may leave this server waiting: for an answer to begin, and between two pieces of a sound. */
 export const ANSWER_MS = 10_000
+/** The largest page of voices that is read: the app is told 200 voices of a page, and this is ten thousand bytes for each. */
+export const MOST_PAGE_BYTES = 2 * 1024 * 1024
 
 const USUAL_PORT: Record<string, number> = { http: 80, https: 443 }
 
@@ -31,6 +33,28 @@ function listed(url: string, addresses: readonly Address[]): boolean {
   if (written === null) return false
   const [, scheme, place] = written
   return addresses.some(({ host, port }) => place === `${host}:${port}` || (place === host && port === USUAL_PORT[scheme]))
+}
+
+/**
+ * The one reader of an answer that is read whole: its JSON, within so many bytes, counted as they come. A body
+ * over the bound is not read to its end; that, a body that breaks off and what is no JSON are the fault `failed`.
+ */
+export async function jsonWithin(answer: Response, mostBytes: number): Promise<unknown> {
+  const failed: Fault = 'failed'
+  if (answer.body === null) return failed
+  const pieces: Uint8Array[] = []
+  let bytes = 0
+  try {
+    // Leaving the loop cancels what is left of the body.
+    for await (const piece of answer.body) {
+      bytes += piece.length
+      if (bytes > mostBytes) return failed
+      pieces.push(piece)
+    }
+    return JSON.parse(Buffer.concat(pieces).toString('utf8')) as unknown
+  } catch {
+    return failed
+  }
 }
 
 /**

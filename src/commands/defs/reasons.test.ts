@@ -421,6 +421,10 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   // Each diagram has its own start view (./canvas.ts): the command that removes it says which has none.
   [/^This drawing has no start view$/, () => (doc().trail?.length ?? 0) === 0 && !doc().views.some((view) => view.start)],
   [/^This diagram has no start view$/, () => (doc().trail?.length ?? 0) > 0 && !doc().views.some((view) => view.start)],
+  // “Open with a slow turn” (./slowTurnSwitch.ts) is for a 3D start view of the drawing itself: its row says which of the three is missing.
+  [/^This drawing has no start view: “Set this view as the start view” makes one$/, () => (doc().trail?.length ?? 0) === 0 && !doc().views.some((view) => view.start)],
+  [/^A flat view does not turn: use “Set this view as the start view” in 3D$/, () => (doc().trail?.length ?? 0) === 0 && doc().views.some((view) => view.start && view.pose.projection === 'orthographic')],
+  [/^Only the drawing itself opens with a slow turn, not a diagram inside a shape$/, () => (doc().trail?.length ?? 0) > 0],
   [/^The data flow is at its fastest$/, () => !inFactory() && doc().settings.sim.speed >= 4],
   [/^The data flow is at its slowest$/, () => !inFactory() && doc().settings.sim.speed <= 0.25],
   // The two interfaces (ai-factory-core.md, 1.5 and 7.1): each side's commands say whose they are on the other.

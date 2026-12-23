@@ -94,6 +94,12 @@ export interface SceneBridge {
    */
   readonly root: RootState | null
   camera: CameraApi | null
+  /**
+   * Ends the slow turn of an opening drawing, the camera left where it is; there only while one is under way. For
+   * whoever moves the camera in a way that the turn cannot read back: a lens that goes nearer or farther along its
+   * line of sight.
+   */
+  endTurn?: () => void
   /** Last known pointer position in client pixels, and whether it is over the stage. Updated by the canvas. */
   pointer: { clientX: number; clientY: number; overStage: boolean }
 }

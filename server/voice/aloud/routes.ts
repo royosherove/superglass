@@ -20,6 +20,8 @@ export const MOST_BODY_BYTES = 16 * 1024
 export const LINES_AT_ONCE = 4
 /** The most sound of one line: over a minute of speech that is not packed. */
 export const MOST_SOUND_BYTES = 8 * 1024 * 1024
+/** How long a line may hold its place: the longest line is spoken in a little over a minute, and a page may take the sound as it plays it. */
+export const LINE_MS = 300_000
 /** The voices of one page that reach the app, and the longest name or language of one. */
 export const MOST_VOICES = 200
 const MOST_TEXT = 100
@@ -49,7 +51,7 @@ const byTheClock: After = (ms, then) => {
 
 interface AloudOptions {
   providers: readonly SpeechProvider[]
-  /** How a wait for a piece of sound is bounded: by the clock, unless a test hands in its own. */
+  /** How every wait of these routes is bounded: by the clock, unless a test hands in its own. */
   after?: After
   send: (res: ServerResponse, status: number, body: unknown) => void
   /** Answers 429 with how long to wait. */
@@ -57,8 +59,22 @@ interface AloudOptions {
   pageOf: (req: IncomingMessage) => string
 }
 
-/** What a service answered, or the fault where it threw: what it threw stays here. */
-const safely = <T>(answer: Promise<T>): Promise<T | Fault> => answer.catch((): Fault => 'failed')
+const isObject = (answer: unknown): answer is Record<string, unknown> => typeof answer === 'object' && answer !== null && !Array.isArray(answer)
+const isReady = (answer: unknown): answer is true => answer === true
+/** Any object is a page: `shown` keeps of it what a page has. */
+const isPage = (answer: unknown): answer is VoicePage => isObject(answer)
+const isSound = (answer: unknown): answer is Sound =>
+  isObject(answer) && typeof answer.type === 'string' && typeof (answer.pieces as Partial<AsyncIterable<unknown>> | null | undefined)?.[Symbol.asyncIterator] === 'function'
+
+/**
+ * What a service answered where that is what it was asked for, or the word of a fault. Anything else, and
+ * whatever it threw, is the fault `failed`: what a service said or threw stays here.
+ */
+const safely = <T>(ask: () => unknown, asked: (answer: unknown) => answer is T): Promise<T | Fault> =>
+  Promise.resolve()
+    .then(ask)
+    .then((answer) => (isFault(answer) || asked(answer) ? answer : 'failed'))
+    .catch((): Fault => 'failed')
 
 /** The body of a request in memory, counted as it comes, or null where it is over the bound. */
 async function bodyWithin(req: IncomingMessage, most: number): Promise<Buffer | null> {
@@ -103,9 +119,9 @@ function known(voice: unknown): Voice | null {
 }
 
 /** One page of voices as the app is told it, whatever the service answered. */
-function shown(page: VoicePage | null): { voices: Voice[]; next?: string } {
-  const voices = (Array.isArray(page?.voices) ? page.voices : []).map(known).filter((voice) => voice !== null)
-  const next = page?.next
+function shown(page: VoicePage): { voices: Voice[]; next?: string } {
+  const voices = (Array.isArray(page.voices) ? page.voices : []).map(known).filter((voice) => voice !== null)
+  const { next } = page
   return { voices: voices.slice(0, MOST_VOICES), ...(typeof next === 'string' && next !== '' && next.length <= MOST_AFTER ? { next } : {}) }
 }
 
@@ -116,22 +132,43 @@ export function aloudRoutes({ providers, after = byTheClock, send, wait, pageOf 
   const refuse = (res: ServerResponse, { status, error }: Refusal): void => send(res, status, { error })
   const fault = (res: ServerResponse, word: Fault): void => (word === 'busy' ? wait(res, FAULTS.busy.error) : refuse(res, FAULTS[word]))
 
-  async function about(provider: SpeechProvider) {
+  /** A signal that fires when the page ends its request. */
+  const goneWith = (res: ServerResponse): AbortController => {
+    const gone = new AbortController()
+    res.once('close', () => gone.abort())
+    return gone
+  }
+
+  /**
+   * One asking of a service: what `safely` makes of its answer, or `no-answer` where none came within the bound.
+   * The signal that the service is handed fires then, and when the page ends.
+   */
+  const within = <T>(gone: AbortSignal, ask: (signal: AbortSignal) => unknown, asked: (answer: unknown) => answer is T): Promise<T | Fault> =>
+    new Promise((done) => {
+      const late = new AbortController()
+      const callOff = after(ANSWER_MS, () => {
+        late.abort()
+        done('no-answer')
+      })
+      void safely(() => ask(AbortSignal.any([gone, late.signal])), asked)
+        .then(done)
+        .finally(callOff)
+    })
+
+  async function about(provider: SpeechProvider, gone: AbortSignal) {
     const { id, name, keeps } = provider
-    const ready = await safely(provider.ready())
+    const ready = await within(gone, (signal) => provider.ready(signal), isReady)
     return ready === true ? { id, name, keeps, ready } : { id, name, keeps, ready: false, missing: FAULTS[ready].error }
   }
 
   /** The next piece of a sound, or why there is none: it ended, it broke off, or none came within the bound. */
-  const nextOf = (pieces: AsyncIterator<Uint8Array>): Promise<Uint8Array | 'end' | 'broken' | 'late'> =>
+  const nextOf = (next: () => Promise<IteratorResult<unknown>>): Promise<Uint8Array | 'end' | 'broken' | 'late'> =>
     new Promise((done) => {
       const callOff = after(ANSWER_MS, () => done('late'))
-      void pieces
-        .next()
-        .then(
-          (piece) => done(piece.done ? 'end' : piece.value),
-          () => done('broken'),
-        )
+      void Promise.resolve()
+        .then(next)
+        .then((piece) => done(piece.done ? 'end' : piece.value instanceof Uint8Array ? piece.value : 'broken'))
+        .catch(() => done('broken'))
         .finally(callOff)
     })
 
@@ -141,10 +178,12 @@ export function aloudRoutes({ providers, after = byTheClock, send, wait, pageOf 
     if (isFault(sound)) return fault(res, sound)
     const type = sound.type.split(';')[0].trim().toLowerCase()
     if (!SOUND_TYPES.includes(type)) return fault(res, 'failed')
-    const pieces = sound.pieces[Symbol.asyncIterator]()
+    // The walk through the pieces begins where the first is asked for: a sound that cannot be walked broke off.
+    let walk: AsyncIterator<unknown> | undefined
+    const next = () => (walk ??= sound.pieces[Symbol.asyncIterator]()).next()
     let sent = 0
     while (sent < MOST_SOUND_BYTES) {
-      const piece = await nextOf(pieces)
+      const piece = await nextOf(next)
       if (gone.aborted) return
       if (typeof piece === 'string') {
         if (sent === 0) return fault(res, piece === 'late' ? 'no-answer' : 'failed')
@@ -166,14 +205,15 @@ export function aloudRoutes({ providers, after = byTheClock, send, wait, pageOf 
     async voices(res: ServerResponse, query: URLSearchParams): Promise<void> {
       if ([...query.keys()].some((key) => key !== 'provider' && key !== 'after')) return refuse(res, { status: 400, error: 'Voices are asked for with provider and after, and nothing else.' })
       const id = query.get('provider')
-      if (id === null) return send(res, 200, { providers: await Promise.all(providers.map(about)) })
+      const gone = goneWith(res).signal
+      if (id === null) return send(res, 200, { providers: await Promise.all(providers.map((provider) => about(provider, gone))) })
       const provider = providers.find((one) => one.id === id)
       if (provider === undefined) return refuse(res, NO_SUCH_SERVICE)
       const word = query.get('after') ?? undefined
       if (word !== undefined && word.length > MOST_AFTER) return refuse(res, { status: 400, error: `The word after is at most ${MOST_AFTER} characters.` })
-      const ready = await safely(provider.ready())
+      const ready = await within(gone, (signal) => provider.ready(signal), isReady)
       if (ready !== true) return fault(res, ready)
-      const page = await safely(provider.voices(word))
+      const page = await within(gone, (signal) => provider.voices(word, signal), isPage)
       if (isFault(page)) return fault(res, page)
       send(res, 200, shown(page))
     },
@@ -197,11 +237,13 @@ export function aloudRoutes({ providers, after = byTheClock, send, wait, pageOf 
       if (reading.size >= LINES_AT_ONCE) return wait(res, 'This server is reading as many lines as it can. Try again in a moment.')
       reading.add(page)
       // The request to the service ends with the page's: the person cut in, or the sound was handed on whole.
-      const gone = new AbortController()
-      res.once('close', () => gone.abort())
+      const gone = goneWith(res)
+      // A line that is not over within its bound is ended as one whose next piece came late.
+      const callOff = after(LINE_MS, () => res.destroy())
       try {
-        await pass(res, await safely(provider.speak(line.text, line.voice, gone.signal)), gone.signal)
+        await pass(res, await safely(() => provider.speak(line.text, line.voice, gone.signal), isSound), gone.signal)
       } finally {
+        callOff()
         gone.abort()
         reading.delete(page)
       }

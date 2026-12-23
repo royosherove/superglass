@@ -9,6 +9,7 @@ import { parseHex } from '../model/colors'
 import { contentBounds, DEG2RAD } from '../model/geometry'
 import { layerElevation, visibleNodes } from '../model/layers'
 import type { MovieShape } from '../model/movie'
+import { orbitPose, orbitPoseAbout } from '../model/slowTurn'
 import type { ArchDocument, CameraPose } from '../model/types'
 import { bridge } from '../scene/bridge'
 import { closeTo, openDiagramOf } from '../scene/diagramTransition'
@@ -537,28 +538,7 @@ export function orbitAt(index: number, frames: number, orbit: number): number {
   return orbit * smoothstep(index / (frames - 1))
 }
 
-/**
- * The pose turned about the vertical axis through `pivot`, a point of the ground plan: the camera and the point
- * it looks at go round together, so the view keeps its height, its tilt and its distance, and at 0 degrees it is
- * the pose itself. Positive degrees move the camera clockwise seen from above, the same sense as a shape's
- * `rotation`.
- */
-export function orbitPoseAbout(pose: CameraPose, pivot: { x: number; z: number }, degrees: number): CameraPose {
-  const angle = degrees * DEG2RAD
-  const cos = Math.cos(angle)
-  const sin = Math.sin(angle)
-  const about = (point: readonly number[]): [number, number, number] => {
-    const dx = point[0] - pivot.x
-    const dz = point[2] - pivot.z
-    return [pivot.x + dx * cos - dz * sin, point[1], pivot.z + dx * sin + dz * cos]
-  }
-  return { ...pose, position: about(pose.position), target: about(pose.target) }
-}
-
-/** The pose turned about the vertical axis through its own target. */
-export function orbitPose(pose: CameraPose, degrees: number): CameraPose {
-  return orbitPoseAbout(pose, { x: pose.target[0], z: pose.target[2] }, degrees)
-}
+export { orbitPose, orbitPoseAbout }
 
 /** Degrees between the headings a turn is tried at before it is recorded. */
 const TURN_SAMPLE_STEP = 5

@@ -17,6 +17,10 @@ export interface Told {
   endless?: boolean
   /** What the door of the voices answers in place of a page of its own. */
   voices?: unknown
+  /** Answers its head and half of a body, and then nothing more. */
+  stops?: boolean
+  /** Answers a page of voices of exactly so many bytes. */
+  bytes?: number
 }
 
 /** One request as the stand-in was asked it. */

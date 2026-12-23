@@ -15,12 +15,14 @@ export const START_VIEW_NAME = 'Start view'
 
 /** The saved view these open with: the first that carries the mark, or none. */
 export function startViewOf(views: readonly SavedView[]): SavedView | undefined {
-  return views.find((view) => view.start === true)
+  // A list with an empty place has no view there: it is passed by.
+  return views.find((view) => view?.start === true)
 }
 
-/** Whether these open turning slowly: the view that carries the mark carries the word. */
+/** Whether these open turning slowly: the view that carries the mark carries the word, each as its own. */
 export function opensTurning(views: readonly SavedView[]): boolean {
-  return startViewOf(views)?.slowTurn === true
+  const start = startViewOf(views)
+  return start !== undefined && Object.hasOwn(start, 'start') && Object.hasOwn(start, 'slowTurn') && start.slowTurn === true
 }
 
 /**
@@ -67,6 +69,16 @@ export function markStartView(views: SavedView[], to: ID | CameraPose | null): I
   const id = to === null ? null : typeof to === 'string' ? to : ownView(views, to).id
   markOnly(views, id, turning)
   return id
+}
+
+/**
+ * Lays the word of a slow turn on the start view (`turning`) or takes it off, in place: the one writer of the word
+ * for a caller that leaves the mark where it is. Answers false, and writes no word, where no view carries the mark.
+ */
+export function turnStartView(views: SavedView[], turning: boolean): boolean {
+  const start = startViewOf(views)
+  markOnly(views, start?.id ?? null, turning && start !== undefined)
+  return start !== undefined
 }
 
 /** What a file with several marks is repaired to: the first stays, with its own word. Says how many were taken off. */

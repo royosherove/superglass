@@ -322,10 +322,11 @@ export const OPS: readonly OpDoc[] = [
   {
     op: 'saveView',
     does: 'save a camera position to come back to or to export from, or make it the start view: the view the drawing opens with',
-    fields: ['name', 'look', 'position', 'target', 'projection', 'zoom', 'start'],
+    fields: ['name', 'look', 'position', 'target', 'projection', 'zoom', 'start', 'slowTurn'],
     signature:
       'name, look: iso|top|front|side (default iso), or position [x, y, z] and target [x, y, z] (y is up), projection: perspective|orthographic, zoom, ' +
-      'start: true (the drawing opens with this view from now on; false: no longer. One view at the most for each diagram: with diagram, the view from which a person who goes inside that shape is shown its diagram. With start and nothing of the camera, a view that is there keeps its camera)',
+      'start: true (the drawing opens with this view from now on; false: no longer. One view at the most for each diagram: with diagram, the view from which a person who goes inside that shape is shown its diagram. With start and nothing of the camera, a view that is there keeps its camera), ' +
+      'slowTurn: true (with start: true or on the start view: the drawing opens turning slowly once round; false: it opens still)',
     example: { op: 'saveView', name: 'Overview', look: 'iso' },
   },
   {
