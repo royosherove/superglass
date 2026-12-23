@@ -34,9 +34,12 @@ import { roughTabWidth, TAB, tabGrowth } from './tabSlide'
  *
  * The names of layers whose sheets lie on one plane (a stack with no space between its layers) would hang on each
  * other: they stand as a column (`nameColumns`), each plate under the one before, down the line of its letters.
- * The layers of one storey lie on one plane by what they are: there only the names of sheets that touch stand as
- * a column, and a sheet that lies apart from its mates keeps its name at its own rim. Such a name is left of its
- * own sheet alone: it may lie over the sheet of a mate that the camera sees in front of it.
+ * The layers of one storey lie on one plane by what they are: there the names of sheets that lie beside each
+ * other, touching or no further apart than the widest step of a grid (`BESIDE`), stand as a column at the corner
+ * of the box around those sheets, left of them all. So the two halves of a split layer, whose sheets lie a step
+ * apart, have their names together where no shape of either stands before one of them. A sheet that lies
+ * further from its mates keeps its name at its own rim. Such a name is left of its own sheet alone: it may lie
+ * over the sheet of a mate that the camera sees in front of it.
  *
  * A column draws so many names and no more (`NAMES_IN_COLUMN`). Where it leaves names out, one more plate hangs
  * under its lowest name and says how many (`NameColumn.more`, `moreNamesSays`): the column is as tall and as wide
@@ -140,19 +143,28 @@ export function platesOf(column: NameColumn, width: number): { width: number; do
   return column.more ? [own, { width: roughTabWidth(moreNamesSays(column.more)), down: column.tall }] : [own]
 }
 
-/** Whether two sheets share a point: one lies over a part of the other, or their edges touch. */
-const touch = (a: Rect2, b: Rect2): boolean => a.minX <= b.maxX && b.minX <= a.maxX && a.minZ <= b.maxZ && b.minZ <= a.maxZ
+/**
+ * How far apart two sheets of one storey may lie, in the units of the drawing, and still have their names in one
+ * column: the widest step that a grid may have (model/validate.ts, `gridSize`). Sheets that are laid side by
+ * side lie a step of the grid apart at the most, so on every grid their names stand together; the rule is
+ * handed no grid, and asks none.
+ */
+export const BESIDE = 200
+
+/** Whether two sheets lie beside each other: they share a point, or the gap between them is no wider than `BESIDE` on either axis. */
+const beside = (a: Rect2, b: Rect2): boolean => a.minX - b.maxX <= BESIDE && b.minX - a.maxX <= BESIDE && a.minZ - b.maxZ <= BESIDE && b.minZ - a.maxZ <= BESIDE
 
 /**
  * The names of one plane as the columns they stand in, each a list of places in `names`, the lowest layer first.
  * Layers of several storeys on one plane (a stack with no space between its layers), and names that say no
- * storey, are one column. The layers of one storey are parted by where their sheets lie: sheets that touch,
- * straight or through a chain of others, are one column, and a sheet that touches none is a column of its own.
+ * storey, are one column. The layers of one storey are parted by where their sheets lie: sheets that lie beside
+ * each other (`beside`), straight or through a chain of others, are one column, and a sheet that lies beside
+ * none is a column of its own. Each pair of sheets is asked once.
  */
 function columnsOf(names: readonly SheetName[], plane: readonly number[]): number[][] {
   const floor = names[plane[0]].floor
   if (floor === undefined || plane.some((at) => names[at].floor !== floor)) return [[...plane]]
-  // Each sheet starts as a group of its own; two groups with sheets that touch become one, under the lower layer.
+  // Each sheet starts as a group of its own; two groups with sheets that lie beside each other become one, under the lower layer.
   const group = plane.map((_, place) => place)
   const lead = (place: number): number => {
     while (group[place] !== place) place = group[place]
@@ -160,7 +172,7 @@ function columnsOf(names: readonly SheetName[], plane: readonly number[]): numbe
   }
   plane.forEach((at, place) => {
     for (let earlier = 0; earlier < place; earlier++) {
-      if (!touch(names[at].rect, names[plane[earlier]].rect)) continue
+      if (!beside(names[at].rect, names[plane[earlier]].rect)) continue
       const [low, high] = [lead(earlier), lead(place)].sort((a, b) => a - b)
       group[high] = low
     }

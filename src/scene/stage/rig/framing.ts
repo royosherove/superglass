@@ -125,7 +125,7 @@ interface StackNames {
  * columns from every side and at every scale, so a fit finds them once, however many views it tries.
  */
 function stackNames(doc: ArchDocument): StackNames {
-  // The names of sheets on one plane stand as a column at one corner, those of one storey by the sheets that touch (sheets/namePlate.ts, `nameColumns`).
+  // The names of sheets on one plane stand as a column at one corner, those of one storey by the sheets that lie beside each other (sheets/namePlate.ts, `nameColumns`).
   const storeys = storeyPlaces(doc.layers)
   const shown = doc.layers.flatMap((layer, at) => (layer.visible ? [{ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)), rim: nameRim(doc, layer.id), floor: storeys[at].storey }] : []))
   return { columns: nameColumns(shown), shown }

@@ -584,8 +584,10 @@ for no frame itself.
   It draws no name of a layer in part: with "show only" on it is the picture of the shapes that are shown,
   and a name whose plate does not lie whole inside it is left out of that picture (`hideCutNames`).
   The names of layers whose sheets lie on one plane, a stack with no space between its layers,
-  stand as a column at one corner, each under the one before (`nameColumns`). Of the layers of one storey only
-  those whose sheets touch stand as a column: a sheet that lies apart from its mates keeps its name at its own rim.
+  stand as a column at one corner, each under the one before (`nameColumns`). Of the layers of one storey
+  those whose sheets lie beside each other, touching or no more than 200 units apart (`BESIDE`, the widest
+  step of a grid), stand as a column at the corner of the box around those sheets, so the names of the two
+  halves of a split layer stand together: a sheet that lies further from its mates keeps its name at its own rim.
   A column draws twelve plates at the most (`NAMES_IN_COLUMN`): the names of its highest layers, and always that
   of the active layer. A layer whose name is left out has no tab on the stage. Under the lowest name of such
   a column one more plate says how many names are left out, "3 more layers" (`MoreNames.tsx`; `nameColumns`

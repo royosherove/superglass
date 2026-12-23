@@ -470,7 +470,7 @@ function namePoints(doc: ArchDocument, absent: ReadonlySet<ID>, seenBy: { camera
   const { camera, stage, turning } = seenBy
   const seen = { right: new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), up: new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion) }
   const stands = turning ? TURN_STANDS.map((turn) => ({ right: seen.right.clone().applyAxisAngle(UPRIGHT, turn), up: seen.up.clone().applyAxisAngle(UPRIGHT, turn) })) : [seen]
-  // The names of sheets on one plane stand as a column at one corner, those of one storey by the sheets that touch (`nameColumns`).
+  // The names of sheets on one plane stand as a column at one corner, those of one storey by the sheets that lie beside each other (`nameColumns`).
   const storeys = storeyPlaces(doc.layers)
   const named = doc.layers.flatMap((layer, at) =>
     layer.visible && !absent.has(layer.id) ? [{ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)), rim: nameRim(doc, layer.id), floor: storeys[at].storey }] : [],

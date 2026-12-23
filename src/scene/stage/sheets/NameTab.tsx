@@ -166,7 +166,8 @@ function whenClicked(down: PointerEvent, then: () => void): void {
  * shows (tabSlide.ts): the name of a layer is there to read and to click for as long as that edge is in view.
  *
  * The names of layers whose sheets lie on one plane stand as a column at one corner, each under the one before
- * (`nameColumns` of namePlate.ts). Under the lowest name of a column that leaves names out hangs the plate that
+ * (`nameColumns` of namePlate.ts): of the layers of one storey those whose sheets lie beside each other, at the
+ * corner of the box around those sheets. Under the lowest name of a column that leaves names out hangs the plate that
  * says how many (MoreNames.tsx), in the frame of that tab.
  *
  * A name that is too long for the room of its plate (`NamePlate.room`: a sheet with a rim of its own) is laid with

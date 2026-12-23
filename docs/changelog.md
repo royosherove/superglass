@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- After "Split layer" in the 3D view, the name of the new layer stands at the left, just above
+  the name of the layer it came from, so you can read it and click it straight away. Layers at
+  the same height whose sheets lie close together show their names together like this.
 - The style of the grid can be chosen without the Design tab. Right-click the empty canvas, open
   Canvas properties and then Grid style: Lines, Dots or Scanlines, with a tick on the one in use.
   The list of commands has the same three as "Grid: lines", "Grid: dots" and "Grid: scanlines".

@@ -189,7 +189,7 @@ export function LayerSheets() {
   const inHandOnGround = active?.visible === true && activeElevation === groundHeight
 
   // Sheets on the same plane would hang their tabs on top of each other: those stand as a column at one corner
-  // instead, and the layers of one storey as a column for each group of sheets that touch (stage/sheets/namePlate.ts).
+  // instead, and the layers of one storey as a column for each group of sheets that lie beside each other (stage/sheets/namePlate.ts).
   const storeys = storeyPlaces(layers)
   const tabbed = layers.flatMap((layer, index) => (hasTab(layer) ? [{ index, rect: rects[index], y: elevations[index], width: tabWidths[layer.id] ?? 0, rim: nameRims[index], floor: storeys[index].storey, inHand: layer.id === activeLayerId }] : []))
   const laid = nameColumns(tabbed)
