@@ -201,6 +201,8 @@ const COMES_TO: Record<string, { lead: string; load?: string }> = {
   },
   // stolen-access-key: the one story of its playbook. Six steps of ten minutes, the watch of thirty and a minute at the forks.
   'A key leaks into a public code repository': { lead: 'Done in 1.5 h (5460 s, 0 cents)' },
+  // ransomware-in-a-cloud-account: the one story of its playbook, by the lengths that its steps say: the cut-off and the block inside the first hour, then hours.
+  'A stolen sign-in deletes backups and data': { lead: 'Done in 7.4 h (26730 s, 0 cents)' },
 }
 
 /**
@@ -260,6 +262,11 @@ const BUILT_IN_COMES_TO: Record<string, Record<string, { lead: string; load?: st
     'stolen-access-key': {
       lead: 'Done in 1.5 h (5460 s, 0 cents)',
       load: '2 of 2 done, 1.6 h typical (2 started: 2 done, 0 failed, 0 dropped, 0 open). Keeps up.',
+    },
+    // The ransomware: a response takes most of a working day, so the second alarm of the day is still open at its end.
+    'ransomware-in-a-cloud-account': {
+      lead: 'Done in 7.4 h (26730 s, 0 cents)',
+      load: '1 of 2 done, 7.4 h typical (2 started: 1 done, 0 failed, 0 dropped, 1 open). Keeps up.',
     },
   },
 }
@@ -465,8 +472,8 @@ describe('the AI factory examples in the list', () => {
     // And the AWS example has its one request (docs/live-aws.md): held to this file's figures with it.
     // And the drawing in three phases has its one ticket (docs/phases.md): held to this file's figures too.
     // And the two drawings of how Superglass is built have their stories: held to this file's figures too.
-    // And the stolen access key has the one story of its playbook: held to this file's figures too.
-    expect(withScenarios.filter((id) => !MADE_FOR_THE_FACTORY.includes(id))).toEqual(['agentcore-on-aws', 'ticket-in-three-phases', 'built-the-old-way', 'built-the-fast-lane', 'ai-software-factory', 'stolen-access-key'])
+    // And the stolen access key and the ransomware have the one story of their playbooks: held to this file's figures too.
+    expect(withScenarios.filter((id) => !MADE_FOR_THE_FACTORY.includes(id))).toEqual(['agentcore-on-aws', 'ticket-in-three-phases', 'built-the-old-way', 'built-the-fast-lane', 'ai-software-factory', 'stolen-access-key', 'ransomware-in-a-cloud-account'])
     expect(example('ai-software-factory').own.length).toBe(2)
   })
 

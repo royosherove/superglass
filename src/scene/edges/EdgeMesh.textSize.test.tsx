@@ -10,6 +10,8 @@ import { createDocument, createEdge, createNode } from '../../model/defaults'
 import { connectorTextSize } from '../../model/textSize'
 import type { ArchDocument } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { LABEL_FONTS, labelFont } from '../fonts'
+import { MONO_ADVANCE } from '../../look/mono'
 import { EDGE_LABEL, estimateLabel } from './look'
 
 /**
@@ -18,8 +20,8 @@ import { EDGE_LABEL, estimateLabel } from './look'
  * drawn under the text and the room the line is laid out to leave for it.
  */
 
-/** What the connector handed on in its last drawing: the size of its text, and the room its line leaves for the plate. */
-const drawn = vi.hoisted(() => ({ fontSize: 0, gap: null as { halfWidth: number; halfHeight: number } | null }))
+/** What the connector handed on in its last drawing: the size and the font file of its text, and the room its line leaves for the plate. */
+const drawn = vi.hoisted(() => ({ fontSize: 0, font: '', gap: null as { halfWidth: number; halfHeight: number } | null }))
 
 vi.mock('./layout', async (original) => {
   const real = await original<typeof import('./layout')>()
@@ -35,9 +37,10 @@ vi.mock('@react-three/drei', async (original) => {
   return {
     ...(await original<typeof import('@react-three/drei')>()),
     // The text renderer's object, as far as a label touches it; it never says how large its text came out.
-    Text: ({ ref, fontSize }: { ref?: React.Ref<unknown>; fontSize: number }) => {
+    Text: ({ ref, fontSize, font }: { ref?: React.Ref<unknown>; fontSize: number; font: string }) => {
       useImperativeHandle(ref, () => ({ fillOpacity: 1, renderOrder: 0, color: '' }), [])
       drawn.fontSize = fontSize
+      drawn.font = font
       return null
     },
   }
@@ -147,5 +150,38 @@ describe.each([
     act(() => store.getState().advance(2 / 60))
     expect(drawn.fontSize).toBe(20)
     expect(drawn.gap).toEqual(roomAt(20))
+  })
+})
+
+/** The same diagram with the connector saying the monospace font for its text. */
+function inMono(): ArchDocument {
+  const made = diagram()
+  made.edges.ab.style.font = 'mono'
+  return made
+}
+
+describe.each([
+  ['the 2D view', true],
+  ['the 3D view', false],
+])('the text on a connector that says the monospace font, in %s', (_, flat) => {
+  it('is handed to the text renderer in the regular file of that font, and in the usual file where the connector says none', () => {
+    act(() => useDoc.getState().setDocument(inMono()))
+    draw(flat)
+    expect(drawn.font).toBe(labelFont(false, false, 'mono'))
+    act(() => useDoc.getState().setDocument(diagram()))
+    draw(flat)
+    expect(drawn.font).toBe(LABEL_FONTS.regular)
+  })
+
+  it('stands on a plate, and with room in its line, as wide as its letters in that font', () => {
+    act(() => useDoc.getState().setDocument(inMono()))
+    draw(flat)
+    const size = connectorTextSize(useDoc.getState().doc.edges.ab, useDoc.getState().doc.settings)
+    const usual = roomAt(size)
+    const wide = (TEXT.length * size * MONO_ADVANCE) / 2 + EDGE_LABEL.padX
+    expect(wide).toBeGreaterThan(usual.halfWidth + 4)
+    expect(drawn.gap).toEqual({ halfWidth: wide, halfHeight: usual.halfHeight })
+    const { halfWidth, halfHeight } = plate()
+    expect([halfWidth, halfHeight]).toEqual([expect.closeTo(wide, 3), expect.closeTo(usual.halfHeight, 3)])
   })
 })

@@ -161,12 +161,16 @@ function SendRow() {
 }
 
 /**
- * The rows of "How the app hears" (a dialog draws them today, the tab "Connections" of Settings later): the
+ * The rows of "How the app hears", which its part of Settings draws (../../settings/HearsPart.tsx): the
  * way in use and where the sound goes, whether a Whisper program answers, the script, the prompt and the steps
  * that start one on a person's own computer, "Try it", and when a spoken message is sent. What a person does next stands
  * first: the script and the steps while nothing answers, "Try it" once something does.
+ *
+ * `shown` is false while the rows are in the page and out of sight (behind a closed line, on a tab that does not
+ * show): they ask the server nothing then and hold no trial. Each time they come into sight they ask anew,
+ * because a Whisper program may have been started since.
  */
-export function HearingRows() {
+export function HearingRows({ shown = true }: { shown?: boolean }) {
   /** What the server says of hearing: undefined while it is asked, null where no server answers. */
   const [about, setAbout] = useState<HearingAbout | null | undefined>(undefined)
   const [checking, setChecking] = useState(false)
@@ -178,7 +182,10 @@ export function HearingRows() {
       }),
     [],
   )
-  useEffect(() => void ask(), [ask])
+  useEffect(() => {
+    if (shown) void ask()
+    else trial.cancel()
+  }, [ask, shown])
   const look = (): void => {
     setChecking(true)
     void ask()
@@ -187,8 +194,8 @@ export function HearingRows() {
   useEffect(() => () => trial.cancel(), [])
 
   const face = about === undefined ? 'looking' : about === null ? 'no-server' : about.answers ? 'answers' : 'no-answer'
-  // While nothing answers the steps stand first, for the keyboard too: a dialog opens on its first control, which
-  // is "Try it" until the server has answered; the keyboard then goes to "Check again", at the steps' head.
+  // While nothing answers the steps stand first, for the keyboard too: "Try it" is the first control of the rows
+  // until the server has answered; a keyboard that reached it by then goes to "Check again", at the steps' head.
   const checkAgain = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (face === 'no-answer' && document.activeElement?.closest('[data-hearing-trial]')) checkAgain.current?.focus()

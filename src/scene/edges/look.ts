@@ -1,9 +1,10 @@
 import { edgeTextColors, hoverColor, inkFor, mix, resolveEdgeColor, selectionColor } from '../../model/colors'
 import { DEFAULT_EDGE_STYLE } from '../../model/defaults'
+import { MONO_ADVANCE } from '../../look/mono'
 import { TONE_COLORS } from '../../model/factory'
 import { ownWidth, PAIR_OF_LINES } from '../../model/lineAtRest'
 import type { TwoLines } from '../../model/lineAtRest'
-import type { Color, DashStyle, EdgeItem } from '../../model/types'
+import type { Color, DashStyle, EdgeItem, ShapeFont } from '../../model/types'
 import { tintOn } from './tint'
 
 /**
@@ -316,12 +317,15 @@ export function tieInk(background: Color, never: boolean): Color {
   return never ? tintOn(TONE_COLORS.bad, background) : inkFor(background)
 }
 
-/** Size of a label's text block at a size of text, before the text renderer has measured it. */
-export function estimateLabel(text: string, fontSize: number): { width: number; height: number } {
+/**
+ * Size of a label's text block at a size of text, before the text renderer has measured it. The monospace font
+ * sets every letter at one width; a letter of the usual font is reckoned at its usual width.
+ */
+export function estimateLabel(text: string, fontSize: number, font?: ShapeFont): { width: number; height: number } {
   const lines = text.split('\n')
   const longest = Math.max(1, ...lines.map((line) => line.length))
   return {
-    width: longest * fontSize * 0.46,
+    width: longest * fontSize * (font === 'mono' ? MONO_ADVANCE : 0.46),
     height: lines.length * fontSize * EDGE_LABEL.lineHeight,
   }
 }

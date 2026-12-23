@@ -21,7 +21,7 @@ const sentences = (page: Page) => part(page).locator(':scope > p').allTextConten
 
 const CHAT_AGENT = 'The agent in the Agent tab cannot do this for you: Superglass gives it tools that change diagrams, and none that installs a program on your computer.'
 
-/** The app on a computer of this kind with no Whisper that answers, and the dialog opened by keys alone. */
+/** The app on a computer of this kind with no Whisper that answers, and Settings opened at the part by keys alone. */
 async function openHearing(page: Page, platform: Platform): Promise<{ server: StandIn; errors: string[] }> {
   await madeMicrophone(page)
   await tellPlatform(page, platform)
@@ -35,7 +35,7 @@ async function openHearing(page: Page, platform: Platform): Promise<{ server: St
   return { server, errors }
 }
 
-test('on a Mac the dialog begins with the script for a Mac and Linux: Copy hands the clipboard that script to the letter, the prompt has its own Copy, the sentence says that the agent of the chat cannot install it, and the six steps stand under them as before', async ({ page, context }) => {
+test('on a Mac the part begins with the script for a Mac and Linux: Copy hands the clipboard that script to the letter, the prompt has its own Copy, the sentence says that the agent of the chat cannot install it, and the six steps stand under them as before', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const { server, errors } = await openHearing(page, 'mac')
   await expect(part(page).locator('h3')).toHaveText('Start Whisper on this computer')

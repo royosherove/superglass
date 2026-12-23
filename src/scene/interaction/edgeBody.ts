@@ -1,6 +1,6 @@
 import { connectorTextSize } from '../../model/textSize'
 import type { SaysTextSize } from '../../model/textSize'
-import type { EdgeItem, Vec3 } from '../../model/types'
+import type { EdgeItem, EdgeStyle, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { arrowSize, dotRadius, EDGE_LABEL, estimateLabel } from '../edges/look'
 import type { Approach } from './pick'
@@ -30,6 +30,11 @@ function apart(a: Vec3, b: Vec3): number {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 }
 
+/** A connector as far as the font of its text goes: one with no style says none. */
+interface SaysFont {
+  style?: Pick<EdgeStyle, 'font'>
+}
+
 /** How much larger than its estimate a label's plate is taken to be: the text renderer may set it wider. */
 const LABEL_MARGIN = 1.25
 
@@ -53,10 +58,10 @@ export interface FromLabel {
  * it: what a handle that would be drawn there is asked, so that one right beside a text is not taken for one
  * under it (handles/labelDrag.ts `underLabel`).
  */
-export function onLabel(edge: Pick<EdgeItem, 'label'> & SaysTextSize, fromLabel: FromLabel | null, spare?: number): boolean {
+export function onLabel(edge: Pick<EdgeItem, 'label'> & SaysTextSize & SaysFont, fromLabel: FromLabel | null, spare?: number): boolean {
   const text = edge.label.trim()
   if (text === '' || !fromLabel) return false
-  const block = estimateLabel(text, connectorTextSize(edge, useDoc.getState().doc.settings))
+  const block = estimateLabel(text, connectorTextSize(edge, useDoc.getState().doc.settings), edge.style?.font)
   const reach = (half: number): number => (spare === undefined ? half * LABEL_MARGIN : half + spare)
   const halfWidth = reach(block.width / 2 + EDGE_LABEL.padX)
   const halfHeight = reach(block.height / 2 + EDGE_LABEL.padY)

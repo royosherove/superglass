@@ -10,6 +10,7 @@ import { CARD_STAY_PART } from './CardStayPart'
 import { CONNECTIONS_PART } from './ConnectionsPart'
 import { DRAWING_LOOK_PART } from './DrawingLookPart'
 import { gesturesInUse, onGesturesChange, resetGestures } from './choices'
+import { HEARS_PART } from './HearsPart'
 import { LAYER_NAMES_PART } from './LayerNamesPart'
 import { LINE_TEXT_SIZE_PART } from './LineTextSizePart'
 import { LOOP_ARCH_PART } from './LoopArchPart'
@@ -91,6 +92,7 @@ export const SETTINGS_PARTS: readonly SettingsPart[] = [
   SHAPE_TEXT_SIZE_PART,
   DRAWING_LOOK_PART,
   CONNECTIONS_PART,
+  HEARS_PART,
   AGENT_VOICE_PART,
   AGENT_STYLE_PART,
 ]

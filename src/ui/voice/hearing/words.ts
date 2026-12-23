@@ -5,10 +5,10 @@ import type { HearingFault } from '../../../voice/recogniser'
 import { FAULT, PAUSED } from '../words'
 import { MODEL_SIZE } from './steps'
 
-/** Every sentence of the dialog "How the app hears" but the steps' own (./steps.ts). */
+/** Every sentence of "How the app hears", a part of Settings, but the steps' own (./steps.ts). */
 
-export const DIALOG_TITLE = 'How the app hears'
-export const KEYS = 'The arrow keys choose under “Send”.'
+/** The heading of the part. */
+export const HEARS_TITLE = 'How the app hears'
 
 export const WAY = 'This app’s server passes what you say to Whisper, which writes it down.'
 export const LOOKING = 'Asking this app’s server whether anything can hear…'

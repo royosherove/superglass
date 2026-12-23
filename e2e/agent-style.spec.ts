@@ -120,14 +120,14 @@ const nothingScrolls = (page: Page): Promise<boolean> => page.locator('.k-dialog
 const TEXT_LARGER = 'settings.textLarger'
 
 for (const shell of SHELLS) {
-  test(`${shell} UI: “Agent” opens as three lines with the style guide closed, and nothing scrolls, at each of the four interface text sizes`, async ({ page }) => {
+  test(`${shell} UI: “Agent” opens as four lines with the style guide closed, and nothing scrolls, at each of the four interface text sizes`, async ({ page }) => {
     const { errors } = await open(page, shell)
     await page.keyboard.press('ControlOrMeta+Comma')
     await toSettingsTab(page, 'Agent')
     for (const { step, said } of TEXT_STEPS) {
       // The page names its size only where it is not the usual one.
       await expect.poll(() => page.evaluate((usual) => document.documentElement.getAttribute('data-text-size') ?? usual, TEXT_STEPS[0].step), said).toBe(step)
-      expect(await page.locator('.k-dialog.settings .settings__part-head:visible').allTextContents(), said).toEqual([CONNECTIONS_TITLE, AGENT_VOICE_TITLE, AGENT_STYLE_TITLE])
+      expect(await page.locator('.k-dialog.settings .settings__part-head:visible').allTextContents(), said).toEqual([CONNECTIONS_TITLE, 'How the app hears', AGENT_VOICE_TITLE, AGENT_STYLE_TITLE])
       await expect(inPage(page), said).toBeHidden()
       expect(await nothingScrolls(page), `${said}: the lines are no higher than their room`).toBe(true)
       if (step !== TEXT_STEPS[TEXT_STEPS.length - 1].step) await page.evaluate((larger) => window.__app.runCommand(larger), TEXT_LARGER)

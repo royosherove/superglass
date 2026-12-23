@@ -16,6 +16,8 @@ import { beginTurn, emptyChat } from '../agent/chat'
 import { Composer } from '../agent/Composer'
 import { Dialog } from '../kit/Dialog'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { HEARS_PART_ID } from '../settings/hearsWords'
+import { askedPart } from '../settings/openAt'
 import { setAloud } from './aloudWay'
 import { LISTEN, voiceCommands } from './commands'
 import { trial } from './hearing/here'
@@ -180,10 +182,10 @@ describe('the sign of the microphone', () => {
     expect(sign()?.querySelector('.voice-sign__hint')?.textContent).toMatch(/^or press .+ and type “how the app hears”$/)
     act(() => [...sign()!.querySelectorAll('button')].at(-1)!.click())
     expect(sign()).toBeNull()
-    // The way to "How the app hears" answers the sentence: the dialog opens and the sentence leaves the sign and the box.
+    // The way to "How the app hears" answers the sentence: Settings opens at that part and the sentence leaves the sign and the box.
     set({ mic: 'off', fault: 'nothing-answers', faultInSign: true })
     act(() => sign()!.querySelector<HTMLElement>('[data-voice-hearing]')!.click())
-    expect(useUI.getState().dialog).toBe('hearing')
+    expect([useUI.getState().dialog, askedPart()]).toEqual(['settings', HEARS_PART_ID])
     expect(sign()).toBeNull()
     expect(voice.store.getState().fault).toBeNull()
   })
@@ -362,7 +364,7 @@ describe('the microphone in the chat’s box', () => {
     set({ mic: 'off', fault: 'no-leave' })
     expect(host.querySelector('[data-voice-fault]')?.textContent).toBe(FAULT['no-leave'])
     act(() => host.querySelector<HTMLElement>('.voice-fault [data-voice-hearing]')!.click())
-    expect(useUI.getState().dialog).toBe('hearing')
+    expect([useUI.getState().dialog, askedPart()]).toEqual(['settings', HEARS_PART_ID])
     expect(host.querySelector('.voice-fault')).toBeNull()
     expect(host.querySelector('#agent-composer-hint')?.textContent).toBe('Enter sends. Shift+Enter makes a new line.')
   })

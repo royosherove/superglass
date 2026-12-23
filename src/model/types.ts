@@ -299,6 +299,8 @@ export interface EdgeStyle {
   textColor?: Color
   /** The colour of the plate under the connector's text. Absent: the colour of the page. */
   textBackground?: Color
+  /** The font of the connector's text. Absent: the usual one. */
+  font?: ShapeFont
   /** How strongly it glows, over 0 up to 1. Absent: no glow. Never stored as 0. */
   glow?: number
   /** The colour that the look of the drawing took, as it was drawn (./drawn.ts). */
@@ -467,7 +469,7 @@ export interface DocSettings {
 /** A look that a whole drawing can be turned to. */
 export type DrawingLook = 'dark' | 'neon'
 
-/** A font a shape's words may be set in, beside the usual one. */
+/** A font that a shape's words or the label of a connector may be set in, beside the usual one. */
 export type ShapeFont = 'mono'
 
 /** A way an icon may be drawn, beside as its picture was made: in the shape's fill and one ink, or as an outline. */

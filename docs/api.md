@@ -3561,7 +3561,9 @@ drawing, default 40), `scale`.
 them. An SVG names the font with the system's monospace fonts behind it and gives every line its width, so the
 columns hold on a machine that lacks the font; the file carries no monospace font, with `embedFont` too. A PDF
 draws such words as a sharp picture, so they cannot be selected or searched there. A deck sets them in Courier
-New, as text that can be edited. A 3D model still draws them in the usual font.
+New, as text that can be edited. A 3D model still draws them in the usual font. A connector's label uses the
+font when the drawing's file says `"font": "mono"` in the connector's `style`; no operation sets it yet. The
+stage and a picture show it; an SVG, a PDF, a deck and a 3D model still draw that label in the usual font.
 
 **PowerPoint and PDF**: `perLayer` (default true: a slide or page per layer), `includeSubDiagrams` (default
 true: a section for each diagram inside a shape), `title` (PowerPoint), `slideTitles` (PowerPoint: default

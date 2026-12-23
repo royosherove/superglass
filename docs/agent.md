@@ -158,13 +158,14 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   you pause and sent a second and a half later, as the message you would have typed. Seven things said alone
   are the app's own: stop listening, stop, quiet, send it, scratch that, undo, redo. Say “make a new diagram”: the
   agent makes it, it comes onto the stage and the sign says “Now on “\<its name>”: a new chat.” “How the app
-  hears…” (the list of commands; the button where nothing can hear) shows the steps that start Whisper on
+  hears…” (the list of commands; the button where nothing can hear) opens Settings on the tab Agent with the
+  line “How the app hears” open, right over the voice that reads aloud. It shows the steps that start Whisper on
   your own Mac, each line with Copy and what the Terminal prints when it worked, and above them one script
   to copy that does all the steps on a Mac or Linux, or a prompt to give to a coding agent on your own
   computer; “Try it” hears one sentence
   and shows its words and how long it took; “Send” chooses whether your words go when you stop talking or
   only when you say “send it”. While the page is hidden the microphone pauses. It also pauses when a dialog
-  opens: press the microphone to go on. After the list of commands it goes on by itself, unless the row you chose opens a dialog or the browser would ask you again for the microphone. Before a room the sign's words are as large as a slide's. “Sent a second and a half later” is the way “When I stop talking” of the
+  opens, Settings with “How the app hears” too: press the microphone to go on. After the list of commands it goes on by itself, unless the row you chose opens a dialog or the browser would ask you again for the microphone. Before a room the sign's words are as large as a slide's. “Sent a second and a half later” is the way “When I stop talking” of the
   row “Send”.
 - **Answers read aloud.** Run “Read the agent's answers aloud” from the list of commands or the Agent menu:
   the row is ticked, this browser keeps the choice, and each answer of the agent is read by a voice of your
@@ -173,7 +174,7 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   the stage says “Reading aloud”: press Quiet on it, or say “quiet” or “stop” while the microphone is on, and
   it is silent at once. A dialog that opens, a hidden page and another drawing on the stage silence it too.
   What you say while an answer is read is not taken as a message, but for “quiet”, “stop” and “stop
-  listening”: say it again after. The same switch is in Settings, on the tab Agent, beside the heading “Read the
+  listening”: say it again after. The same switch is in Settings, on the tab Agent, right under “How the app hears”, beside the heading “Read the
   agent's answers aloud”: open the heading to search the voices of your computer and pick the one that reads. “Hear it” there says one
   sentence in that voice. A voice that shares its name with an online voice is not offered. If you had chosen
   it, a line under the switch says so and names the voice that reads instead. The

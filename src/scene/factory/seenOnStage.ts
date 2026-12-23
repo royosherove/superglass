@@ -200,7 +200,7 @@ function textSeen(edge: EdgeItem, route: RoutedEdge, fontSize: number, width: nu
   const { x, y, z } = route.labelAt
   const unit = unitSeen(x, y, z, width, height)
   if (!(unit > 0)) return null
-  const block = estimateLabel(text, fontSize)
+  const block = estimateLabel(text, fontSize, edge.style.font)
   const wide = (block.width + EDGE_LABEL.padX * 2) * unit
   const high = (block.height + EDGE_LABEL.padY * 2) * unit
   return { box: { x: at.x - wide / 2, y: at.y - high / 2, width: wide, height: high } }

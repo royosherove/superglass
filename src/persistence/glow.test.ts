@@ -89,8 +89,8 @@ describe.each(PLACES)('the glow of %s, in a file', (_what, path, before) => {
     const keys = Object.keys(written(path, 0.4))
     const place = keys.indexOf('glow')
     expect(keys[place - 1]).toBe(before)
-    // After it stand only what a drawing look kept of the shape and the word for its own name, the last of the style.
-    expect(keys.slice(place + 1).every((key) => key.endsWith('Drawn') || key === 'labelMode')).toBe(true)
+    // After it stand only what a drawing look kept, the word of a shape for its own name and the font of the text of a connector.
+    expect(keys.slice(place + 1).every((key) => key.endsWith('Drawn') || key === 'labelMode' || key === 'font')).toBe(true)
   })
 
   it('the judge of a kept document refuses a glow that is 0, under 0, over 1, a text or nothing', () => {

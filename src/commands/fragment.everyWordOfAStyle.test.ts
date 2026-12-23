@@ -46,6 +46,7 @@ const CONNECTOR_SAYS: Required<EdgeStyle> = {
   textBackground: '#eeeeee',
   glow: 0.3,
   colorDrawn: '#0055aa',
+  font: 'mono',
 }
 
 function drawing(): ArchDocument {

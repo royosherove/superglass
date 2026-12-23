@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getRoutes } from '../../geometry/routing'
 import { createEdge, createLayer, createNode } from '../../model/defaults'
+import { MONO_ADVANCE } from '../../look/mono'
 import type { ArchDocument, EdgeItem, Vec3 } from '../../model/types'
 import { tiny } from '../../samples/testing'
 import { useDoc } from '../../store/docStore'
@@ -320,6 +321,24 @@ describe('a label dragged along its line', () => {
     expect(put()).toBe(false)
     fire('pointerup', -300, 0)
     expect(doc()).toBe(before)
+  })
+
+  it('stops a text in the monospace font where a plate as wide as its letters reaches the arrowhead', () => {
+    // The same short line of 125 units at 4 px a unit, its text in the monospace font: six letters, each wider.
+    scene.zoom = 4
+    load(undefined, (e) => {
+      e.style.font = 'mono'
+    }, 40)
+    const usual = estimateLabel('checks', USUAL).width / 2 + EDGE_LABEL.padX
+    const reach = (6 * USUAL * MONO_ADVANCE) / 2 + EDGE_LABEL.padX
+    const head = arrowSize(edge().style.width).length
+    expect(reach).toBeGreaterThan(usual + 5)
+    startLabelDrag(press(-57.5 * 4, 0), 'e_ab')
+    fire('pointermove', 300 * 4, 0)
+    expect(along()).toBe(tidyShare(1 - (reach + head) / 125))
+    expect(labelAt().x + reach + head).toBeCloseTo(5, 2)
+    fire('pointerup', 300 * 4, 0)
+    scene.zoom = 1
   })
 
   it('stops where its plate reaches a bar, which takes as much of the line as the line is wide', () => {

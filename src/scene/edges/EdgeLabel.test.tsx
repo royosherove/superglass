@@ -6,7 +6,8 @@ import * as THREE from 'three'
 import type { WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { connectorTextSize } from '../../model/textSize'
-import type { Color } from '../../model/types'
+import type { Color, ShapeFont } from '../../model/types'
+import { LABEL_FONTS, labelFont } from '../fonts'
 import type { EdgeFade } from './fade'
 
 /**
@@ -16,8 +17,9 @@ import type { EdgeFade } from './fade'
  * the running app.
  */
 
-/** What the two text renderers were handed: every painting of a system-font text, and the glyphs' object. */
+/** What the two text renderers were handed: every painting of a system-font text, the glyphs' object, and the font file of each drawing of glyphs. */
 const seen = vi.hoisted(() => ({
+  fonts: [] as string[],
   painted: [] as Array<{ text: string; color: string }>,
   glyphs: { fillOpacity: 1, color: '', renderOrder: 0, writes: 0 },
 }))
@@ -33,7 +35,8 @@ vi.mock('@react-three/drei', async () => {
   const { useImperativeHandle } = await import('react')
   return {
     // The text renderer's object, as far as a label touches it: it reads `color` every time it draws.
-    Text: ({ ref, color }: { ref?: React.Ref<unknown>; color: string }) => {
+    Text: ({ ref, color, font }: { ref?: React.Ref<unknown>; color: string; font: string }) => {
+      seen.fonts.push(font)
       useImperativeHandle(ref, () => {
         let held = color
         return {
@@ -85,7 +88,7 @@ function frame(): void {
   })
 }
 
-function mount(text: string, color: Color = INK, ownPlate?: Color): void {
+function mount(text: string, color: Color = INK, ownPlate?: Color, font?: ShapeFont): void {
   const fade: EdgeFade = { layers: { source: 'l', target: 'l' }, opacity: 1 }
   act(() => {
     store = root.render(
@@ -96,6 +99,7 @@ function mount(text: string, color: Color = INK, ownPlate?: Color): void {
         background={NIGHT}
         plate={ownPlate}
         fontSize={connectorTextSize(undefined, {})}
+        font={font}
         flat
         halfWidth={30}
         halfHeight={10}
@@ -125,6 +129,7 @@ beforeEach(() => {
   time = 0
   tint = null
   seen.painted.length = 0
+  seen.fonts.length = 0
   seen.glyphs.color = ''
   seen.glyphs.writes = 0
   root = createRoot(document.createElement('canvas'))
@@ -234,5 +239,36 @@ describe('a label on a plate of its own colour', () => {
     state().scene.background = null
     frame()
     expect(shows(OWN_PLATE)).toBe(true)
+  })
+})
+
+describe('a label in the font that its connector says', () => {
+  /** A letter that neither font of the app draws, and a sign that the monospace font alone draws. */
+  const ALEF = String.fromCodePoint(0x05d0)
+  const ARROW = String.fromCodePoint(0x2192)
+
+  it('asks the text renderer for the regular file of the monospace font, and for the usual file where no font is said', () => {
+    mount('reads', INK, undefined, 'mono')
+    expect(new Set(seen.fonts)).toEqual(new Set([labelFont(false, false, 'mono')]))
+    seen.fonts.length = 0
+    mount('reads')
+    expect(new Set(seen.fonts)).toEqual(new Set([LABEL_FONTS.regular]))
+    expect(labelFont(false, false, 'mono')).not.toBe(LABEL_FONTS.regular)
+  })
+
+  it('is painted by the system where it holds a letter that the monospace font does not draw', () => {
+    mount(`reads ${ALEF}`, INK, undefined, 'mono')
+    expect(seen.painted.map((one) => one.text)).toContain(`reads ${ALEF}`)
+    expect(seen.fonts).toEqual([])
+  })
+
+  it('is drawn in glyphs where the monospace font draws a sign that the usual font leaves to the system', () => {
+    mount(`in ${ARROW} out`)
+    expect(seen.fonts).toEqual([])
+    expect(seen.painted.length).toBeGreaterThan(0)
+    seen.painted.length = 0
+    mount(`in ${ARROW} out`, INK, undefined, 'mono')
+    expect(seen.painted).toEqual([])
+    expect(new Set(seen.fonts)).toEqual(new Set([labelFont(false, false, 'mono')]))
   })
 })

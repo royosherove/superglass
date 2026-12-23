@@ -2083,6 +2083,7 @@ function buildEdge(
   // Optional too: a connector that says no colour for its text or for the plate under it has no such property.
   put(edge.style, 'textColor', style.optional('textColor', color))
   put(edge.style, 'textBackground', style.optional('textBackground', color))
+  put(edge.style, 'font', style.optional('font', choice(SHAPE_FONTS)))
   // A glow of 0 is no glow: the connector then has no such property.
   put(edge.style, 'glow', style.optional('glow', number(GLOW_BOUNDS.least, GLOW_BOUNDS.most)) || undefined)
   readDrawn(report, style, edge.style, CONNECTOR_DRAWN)
@@ -4960,7 +4961,7 @@ const SANKEY_HAND_KEYS = keysOf<SankeyHand>()(['x', 'z', 'height', 'followed'])
 const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back', 'wide', 'outBends', 'backBends', 'outLabel', 'backLabel', 'hidden'])
 const EDGE_END_KEYS = keysOf<EdgeEnd>()(['nodeId', 'side', 'offset', 'rise', 'inside', 'insideAt'])
 const INSIDE_PLACE_KEYS = keysOf<InsidePlace>()(['side', 'offset'])
-const EDGE_STYLE_KEYS = keysOf<EdgeStyle>()(['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity', 'fontSize', 'textColor', 'textBackground', 'glow', 'colorDrawn'])
+const EDGE_STYLE_KEYS = keysOf<EdgeStyle>()(['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity', 'fontSize', 'textColor', 'textBackground', 'glow', 'colorDrawn', 'font'])
 const EDGE_FLOW_KEYS = keysOf<EdgeFlow>()(['enabled', 'speed', 'weight', 'color', 'size'])
 
 // The AI factory parts: the run properties of a shape and of a connector, and the document's scenarios, kinds of

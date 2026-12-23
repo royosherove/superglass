@@ -117,7 +117,7 @@ export function startLabelDrag(e: ThreeEvent<PointerEvent>, edgeId: ID): boolean
   if (!edge || !route || route.samples.length < 2 || edge.label.trim() === '') return false
   const before = edge.labelAlong
   // The plate as it is before the text renderer has measured it: what the label keeps clear of the line's ends.
-  const block = estimateLabel(edge.label.trim(), connectorTextSize(edge, doc.settings))
+  const block = estimateLabel(edge.label.trim(), connectorTextSize(edge, doc.settings), edge.style.font)
   const plate = { halfWidth: block.width / 2 + EDGE_LABEL.padX, halfHeight: block.height / 2 + EDGE_LABEL.padY }
   // And how much of the line the head at each end takes: the plate stays off an arrowhead, off a dot and off a
   // bar, which is as thick along the line as the line is wide.

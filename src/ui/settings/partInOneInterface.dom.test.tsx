@@ -81,11 +81,11 @@ afterEach(() => {
 })
 
 describe('a part of Settings that stands in one interface only', () => {
-  it('is not drawn in the other interface: no section and no heading of it is in the page, "General" shows its other two parts, and the four tabs hold 2, 9, 3 and 1 sections', () => {
+  it('is not drawn in the other interface: no section and no heading of it is in the page, "General" shows its other two parts, and the four tabs hold 2, 9, 4 and 1 sections', () => {
     open('full', 'lean')
     expect(inThePage(CARD_STAY_PART)).toBe(false)
     expect(headings()).toEqual([['Interface text size', 'Mouse and track pad'], expect.not.arrayContaining([CARD_STAY_TITLE]), expect.not.arrayContaining([CARD_STAY_TITLE]), []])
-    expect(sections()).toEqual([2, 9, 3, 1])
+    expect(sections()).toEqual([2, 9, 4, 1])
   })
 
   it('is not counted there: with its choice away from its default the reset on "General" stays greyed and the line beside it stays empty', () => {
@@ -113,7 +113,7 @@ describe('a part of Settings that stands in one interface only', () => {
     act(() => chooseCardStay('five'))
     open('lean', 'lean')
     expect(headings()[0]).toEqual(['Interface text size', 'Typing on the drawing', 'Mouse and track pad', CARD_STAY_TITLE])
-    expect(sections()).toEqual([4, 9, 3, 1])
+    expect(sections()).toEqual([4, 9, 4, 1])
     expect(greyed()).toBe(false)
     press(reset())
     expect(cardStay()).toBe(USUAL_STAY)
@@ -164,12 +164,12 @@ describe('a part of Settings that stands in one interface only', () => {
 })
 
 describe('the parts of the list that stand in both interfaces', () => {
-  it('stand under the same headings on the same tabs in the simple interface as in the advanced one: fifteen parts and the two headings that hold five of them; the simple one has "Typing on the drawing" on "General" besides, right under the interface text size', () => {
+  it('stand under the same headings on the same tabs in the simple interface as in the advanced one: sixteen parts and the two headings that hold five of them; the simple one has "Typing on the drawing" on "General" besides, right under the interface text size', () => {
     open('full')
     const advanced = headings()
     act(() => useUI.getState().openDialog(null))
     open('lean')
     expect(headings()).toEqual([[advanced[0][0], 'Typing on the drawing', ...advanced[0].slice(1)], ...advanced.slice(1)])
-    expect(advanced.map((tab) => tab.length)).toEqual([3, 11, 3, 0])
+    expect(advanced.map((tab) => tab.length)).toEqual([3, 11, 4, 0])
   })
 })

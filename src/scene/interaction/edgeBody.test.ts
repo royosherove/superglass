@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createDocument, createEdge } from '../../model/defaults'
 import { connectorTextSize } from '../../model/textSize'
+import { MONO_ADVANCE } from '../../look/mono'
 import type { EdgeStyle, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { EDGE_LABEL, estimateLabel } from '../edges/look'
@@ -100,6 +101,18 @@ describe('what is drawn of a connector, where a piece of work is under the point
 
 describe('the plate of a connector’s text, as far as a pointer finds it', () => {
   afterEach(() => useDoc.getState().setDocument(createDocument()))
+
+  it('is as wide as the letters of the monospace font where the connector says that font', () => {
+    const words = 'ten letter'
+    const size = connectorTextSize(undefined, useDoc.getState().doc.settings)
+    const usual = estimateLabel(words, size).width / 2 + EDGE_LABEL.padX
+    const wide = (words.length * size * MONO_ADVANCE) / 2 + EDGE_LABEL.padX
+    expect(wide).toBeGreaterThan(usual + 5)
+    const inMono = connector({ font: 'mono' }, words).edge
+    expect(onLabel(inMono, { across: wide - 0.01, up: 0 }, 0)).toBe(true)
+    expect(onLabel(inMono, { across: wide + 0.01, up: 0 }, 0)).toBe(false)
+    expect(onLabel(connector({}, words).edge, { across: usual + 0.01, up: 0 }, 0)).toBe(false)
+  })
 
   it.each([
     ['the usual size where neither the connector nor its drawing says one', undefined, undefined],

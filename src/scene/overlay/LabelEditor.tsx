@@ -21,6 +21,7 @@ import { useLowView } from '../nodes/labelView'
 import { amountUnit } from './amountField'
 import { runEditorSession, sameTarget, targetKey } from './editorSession'
 import { currentLabel } from './labelCommit'
+import { typedFont } from './typedFont'
 
 /**
  * The inline label editor: a text field laid exactly over the label of the shape or connector named by
@@ -85,7 +86,7 @@ function OpenEditor({ target: asked }: { target: EditingTarget }) {
   // Size, position and alignment are written straight to the element every frame by the session; React only
   // sets what follows from the item's style, and leaves the properties it does not name alone.
   const style: CSSProperties & Record<'--so-backing', string> & Partial<Record<'--so-tag' | '--so-tag-ink', string>> = {
-    fontFamily: labelFontFamily(node?.style.font),
+    fontFamily: labelFontFamily(typedFont(node, edge, amount)),
     // An amount is set as its plate sets it: bold, in the ink for the canvas, on the canvas's colour.
     fontWeight: node?.style.bold || amount ? 700 : 500,
     // The monospace font has no slanted face: the scene draws its upright one, and so does the field.

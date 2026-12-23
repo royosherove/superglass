@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { getRoutes } from '../../geometry/routing'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
 import { connectorTextSize } from '../../model/textSize'
+import { MONO_ADVANCE } from '../../look/mono'
 import type { ArchDocument } from '../../model/types'
 import { EDGE_LABEL, estimateLabel } from '../edges/look'
 import { createStageLook } from './seenOnStage'
@@ -43,5 +44,15 @@ describe('the text of a connector as it is said to be seen on the stage', () => 
     const box = textSeen(doc)
     expect(box?.width).toBeCloseTo(block.width + EDGE_LABEL.padX * 2, 6)
     expect(box?.height).toBeCloseTo(block.height + EDGE_LABEL.padY * 2, 6)
+  })
+
+  it('takes the room of its letters in the monospace font where the connector says that font', () => {
+    const usual = textSeen(diagram())
+    const doc = diagram()
+    doc.edges.ab.style.font = 'mono'
+    const box = textSeen(doc)
+    expect(box?.width).toBeCloseTo(TEXT.length * connectorTextSize(doc.edges.ab, doc.settings) * MONO_ADVANCE + EDGE_LABEL.padX * 2, 6)
+    expect(box?.width).toBeGreaterThan(usual!.width + 4)
+    expect(box?.height).toBeCloseTo(usual!.height, 6)
   })
 })

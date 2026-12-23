@@ -32,7 +32,6 @@ import { FlagCount } from './ui/flags/FlagCount'
 import { AgentSign } from './ui/agentSign/AgentSign'
 import { Offers } from './ui/suggest/Offers'
 import { VoiceOnStage } from './ui/voice/VoiceOnStage'
-import { HearingDialog } from './ui/voice/hearing/HearingDialog'
 import { ModesOnStage } from './ui/modes/mount'
 import { usePartsShown, useTakenByMode } from './ui/modes/parts'
 import { StatesCard } from './ui/states/StatesCard'
@@ -446,7 +445,6 @@ export default function App() {
         <KeptList>
           <ForgetQuestion />
         </KeptList>
-        <HearingDialog />
         <RoadmapSheet />
         <DecisionsDialog />
         <DocumentDialog />

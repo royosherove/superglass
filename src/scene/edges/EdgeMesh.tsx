@@ -318,7 +318,7 @@ function ShownEdge({
     },
     [text, fontSize],
   )
-  const block = text === '' ? null : measured?.text === text && measured.fontSize === fontSize ? measured : estimateLabel(text, fontSize)
+  const block = text === '' ? null : measured?.text === text && measured.fontSize === fontSize ? measured : estimateLabel(text, fontSize, edge.style.font)
   const halfWidth = block ? block.width / 2 + EDGE_LABEL.padX : 0
   const halfHeight = block ? block.height / 2 + EDGE_LABEL.padY : 0
 
@@ -439,6 +439,7 @@ function ShownEdge({
           background={background}
           plate={ownPlate}
           fontSize={fontSize}
+          font={edge.style.font}
           flat={flat}
           halfWidth={halfWidth}
           halfHeight={halfHeight}

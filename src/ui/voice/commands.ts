@@ -14,8 +14,8 @@ import { ALOUD_HINT, ALOUD_KEYWORDS, ALOUD_TITLE, HEARING_HINT, HEARING_KEYWORDS
  * Greyed, with the Agent tab's own reason, where there is no message box to talk into. No key yet: a chord a
  * Mac reaches is not chosen yet.
  *
- * "How the app hears…" opens the dialog with the steps that start Whisper, "Try it" and the row "Send"; never
- * greyed: the dialog says where things stand.
+ * "How the app hears…" opens Settings at the part with the steps that start Whisper, "Try it" and the row "Send";
+ * never greyed: the part says where things stand.
  *
  * "Read the agent's answers aloud" is a switch, ticked while it is on and kept in this browser: a voice made on
  * the person's own computer reads each answer, and nothing is sent anywhere. Greyed where the browser has no such voice.

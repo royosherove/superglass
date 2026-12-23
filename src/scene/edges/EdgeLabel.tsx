@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { Color as ThreeColor, Quaternion, Shape, Vector3 } from 'three'
 import type { BufferGeometry, Group, Mesh, MeshBasicMaterial } from 'three'
-import type { Color, Vec3 } from '../../model/types'
+import type { Color, ShapeFont, Vec3 } from '../../model/types'
 import { labelFont } from '../fonts'
 import { needsSystemFont } from '../nodes/labelText'
 import { SystemText } from '../nodes/systemText'
@@ -62,6 +62,8 @@ export interface EdgeLabelProps {
   plate?: Color
   /** The size of the text, in world units. */
   fontSize: number
+  /** The font that the connector says for its text. Absent: the usual one. */
+  font?: ShapeFont
   /** Lie flat on the layer (the 2D view) rather than face the camera. */
   flat: boolean
   /** Half the size of the plate. */
@@ -96,6 +98,7 @@ export function EdgeLabel({
   background,
   plate: ownPlate,
   fontSize,
+  font,
   flat,
   halfWidth,
   halfHeight,
@@ -109,7 +112,7 @@ export function EdgeLabel({
   const plate = useRef<MeshBasicMaterial>(null)
   const glyphs = useRef<FadingText>(null)
   const painted = useRef<Group>(null)
-  const system = needsSystemFont(text)
+  const system = needsSystemFont(text, font)
   // The colour of the lens a painted text was last painted in: the one thing here a lens renders anything for.
   const [paintedTint, setPaintedTint] = useState<Color | null>(null)
   const sync = useCallback(
@@ -196,10 +199,10 @@ export function EdgeLabel({
       )}
       {/* The text renderer suspends while its font loads; the rest of the connector must not wait for it. */}
       {!system && (
-        <WordsWhenRead font={labelFont(false, false)} asksAtOnce>
+        <WordsWhenRead font={labelFont(false, false, font)} asksAtOnce>
           <Text
             ref={glyphs}
-            font={labelFont(false, false)}
+            font={labelFont(false, false, font)}
             fontSize={fontSize}
             lineHeight={EDGE_LABEL.lineHeight}
             color={color}

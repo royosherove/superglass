@@ -43,7 +43,7 @@ const TABS = [
       { id: THIS_DRAWING_HEADING, heading: THIS_DRAWING, says: SAVED_WITH_THE_DRAWING, notReset: true, parts: ['drawingLook', 'shapeTextSize', 'lineTextSize'] },
     ],
   },
-  { id: 'agent', title: TAB_AGENT, lines: ['connections', 'agentVoice', 'agentStyle'] },
+  { id: 'agent', title: TAB_AGENT, lines: ['connections', 'appHears', 'agentVoice', 'agentStyle'] },
   { id: 'packs', title: TAB_PACKS, lines: [] },
 ] as const satisfies readonly { id: string; title: string; lines: readonly TabLine[] }[]
 

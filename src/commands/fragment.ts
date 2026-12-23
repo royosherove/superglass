@@ -488,6 +488,7 @@ function parseEdge(raw: unknown, nodeIds: ReadonlySet<ID>, sankeys: ReadonlyMap<
       fontSize: finite(style.fontSize, TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most),
       textColor: color(style.textColor),
       textBackground: color(style.textBackground),
+      font: oneOf(style.font, SHAPE_FONTS),
       glow: finite(style.glow, GLOW_BOUNDS.least, GLOW_BOUNDS.most) || undefined,
       colorDrawn: autoColor(style.colorDrawn),
     }),

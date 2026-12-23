@@ -10,7 +10,8 @@ import { placeInPage, takeOutOfPage } from '../../agent/testing/panelDom'
 import { SERVE_COMMAND } from '../../agent/words'
 import { voiceCommands } from '../commands'
 import { sendWay, setSendWay } from '../sendWay'
-import { HearingDialog } from './HearingDialog'
+import { HEARS_PART_ID } from '../../settings/hearsWords'
+import { askedPart, forgetAskedPart } from '../../settings/openAt'
 import { HearingRows } from './HearingRows'
 import { AGENT_PROMPT, MAC_SCRIPT, STEPS } from './steps'
 import * as say from './words'
@@ -140,18 +141,26 @@ describe('"How the app hears"', () => {
     expect(row().textContent).toContain('Nothing goes by itself')
   })
 
-  it('opens as a dialog from the list’s command, which is never greyed, and "Try it" is one button that says what a press does', async () => {
+  it('asks the server nothing while it is drawn out of sight, and once each time it comes into sight', async () => {
+    const asked = vi.fn(async () => Response.json({ hear: about }))
+    vi.stubGlobal('fetch', asked)
+    await draw(<HearingRows shown={false} />)
+    expect([asked.mock.calls.length, rows().dataset.hearing]).toEqual([0, 'looking'])
+    await draw(<HearingRows shown />)
+    expect([asked.mock.calls.length, rows().dataset.hearing]).toEqual([1, 'no-answer'])
+    await draw(<HearingRows shown={false} />)
+    await draw(<HearingRows shown />)
+    expect(asked.mock.calls.length).toBe(2)
+  })
+
+  it('is opened by the list’s command, which is never greyed: Settings, at the part that draws these rows; and "Try it" is one button that says what a press does', async () => {
     registerCommands(splitDefs(voiceCommands()))
-    expect(getCommand('voice.hearing')?.title).toBe('How the app hears…')
-    await draw(<HearingDialog />)
-    expect(document.querySelector('[data-hearing]')).toBeNull()
-    await act(async () => {
-      runCommand('voice.hearing')
-      for (let i = 0; i < 4; i++) await Promise.resolve()
-    })
-    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(say.DIALOG_TITLE)
+    expect([getCommand('voice.hearing')?.title, getCommand('voice.hearing')?.enabled]).toEqual(['How the app hears…', undefined])
+    act(() => void runCommand('voice.hearing'))
+    expect([useUI.getState().dialog, askedPart()]).toEqual(['settings', HEARS_PART_ID])
+    forgetAskedPart()
+    await draw(<HearingRows />)
     expect(document.querySelector('[data-hearing-trial] button')?.textContent).toBe(say.TRY_IT)
-    expect(document.querySelector('.hearing__keys')?.textContent).toBe('The arrow keys choose under “Send”.')
   })
 })
 

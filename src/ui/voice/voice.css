@@ -404,7 +404,7 @@
   margin: 0;
 }
 
-/* "How the app hears": the rows a dialog draws (./hearing/HearingRows.tsx). */
+/* "How the app hears": the rows that its part of Settings draws (./hearing/HearingRows.tsx). */
 .hearing {
   display: flex;
   flex-direction: column;
@@ -485,10 +485,4 @@
 
 .hearing__heard {
   font-size: var(--text-xl);
-}
-
-.hearing__keys {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--text-sm);
 }

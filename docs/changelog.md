@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- File, Browse examples has a second incident response playbook on the tab "Security":
+  "Ransomware in a cloud account". It is drawn with the shapes of the pack Incident response: an
+  Incident with a STRIDE mark that says T D, for tampering and denial of service, four Response
+  phases, Response actions for the steps that change the system, and one Evidence. It shows a
+  response that stops the damage before the evidence is whole: the response lead cuts the
+  intruder off without waiting for a yes, and a fork asks whether the backups hold before
+  anything is restored. Each step says who is in charge. In the Story view Space plays it, with
+  notes for whoever leads the exercise. It follows the public incident response playbooks of AWS
+  samples in our own words. That it is a case of tampering and denial of service is our own
+  reading, and nothing of a playbook is run.
+- "How the app hears" is now in Settings, on the tab Agent, right over "Read the agent's answers
+  aloud": the steps that start Whisper on your own computer, "Try it", and when a spoken message
+  is sent. Open Settings with Ctrl+, (Cmd+, on a Mac) and choose Agent, or type "how the app hears"
+  in the list of commands. It no longer opens in a window of its own.
+- A connector's label can use the monospace font: add `"font": "mono"` to the connector's `style` in
+  the drawing's file. The label then shows in that font in the flat view and in 3D, on a plate as
+  wide as its words, and copying the connector or its look keeps it. Saved SVG, PDF, PowerPoint and
+  3D model files still show the label in the usual font. Tried in Chrome only.
 - `superglass threats` and the agent tool `get_threat_model` say what the STRIDE marks of a
   drawing say: each kind of threat that is named and at which shapes, which kinds have a response
   (a mark of that kind grouped with an Incident, anywhere in the same drawing), and which are

@@ -16,7 +16,8 @@ const NINE_OF_LOOK = ['marker', 'zoneWalls', 'startEnd', 'layerNames', 'sheetFit
  * How many things a person can set in each part: a list, a switch, a number, a field or a row of choices is one;
  * a button that resets, a picture, a fold and a search that narrows a list are none. The mouse: three gestures
  * and the scrolling. The marker and the flags: the switch and five rows each. The walls: the switch and the size.
- * The card: how long and where. The connections: agent, model, effort. The voice: the switch and which voice.
+ * The card: how long and where. The connections: agent, model, effort. How the app hears: when a spoken message
+ * is sent. The voice: the switch and which voice.
  */
 const SETTINGS_OF: Record<string, number> = {
   textSize: 1,
@@ -33,6 +34,7 @@ const SETTINGS_OF: Record<string, number> = {
   shapeTextSize: 1,
   drawingLook: 1,
   connections: 3,
+  appHears: 1,
   agentVoice: 2,
   agentStyle: 1,
 }
@@ -42,14 +44,14 @@ describe('the tabs of Settings', () => {
     expect(SETTINGS_TABS.flatMap((tab) => tab.parts).sort()).toEqual(SETTINGS_PARTS.map((part) => part.id).sort())
   })
 
-  it('every part says how a person sees or hears what it does while they choose, but the typed letters, the connections and the style guide of the agent, which change nothing to see or hear; of the choices of "Look" that change the drawing, the drawing look shows on the stage beside the window and the other five in a picture in their rows', () => {
+  it('every part says how a person sees or hears what it does while they choose, but the typed letters, the connections, how the app hears and the style guide of the agent, which change nothing to see or hear; of the choices of "Look" that change the drawing, the drawing look shows on the stage beside the window and the other five in a picture in their rows', () => {
     const says = Object.fromEntries(SETTINGS_PARTS.map((part) => [part.id, part.preview]))
-    expect(SETTINGS_PARTS.filter((part) => !part.preview).map((part) => part.id).sort()).toEqual(['agentStyle', 'connections', 'typedLetters'])
+    expect(SETTINGS_PARTS.filter((part) => !part.preview).map((part) => part.id).sort()).toEqual(['agentStyle', 'appHears', 'connections', 'typedLetters'])
     expect([says.agentVoice, says.textSize, says.drawingLook]).toEqual(['sound', 'stage', 'stage'])
     expect(['lineTextSize', 'shapeTextSize', 'layerNames', 'sheetFit', 'loopArch'].map((id) => says[id])).toEqual(Array(5).fill('picture'))
   })
 
-  it('are "General" with the interface text size first, then the typing on the drawing, the mouse and the card of a shape; "Look" with the marker first, then the zone walls, the flags, the heading "3D view" with the names of the layers, what a layer sheet fits and the arch of a loop behind it, and the heading "This drawing" with the drawing look and the text size on shapes and on lines behind it; "Agent" with the connections, read the agent’s answers aloud and the style guide; "Packs" with no part of the list', () => {
+  it('are "General" with the interface text size first, then the typing on the drawing, the mouse and the card of a shape; "Look" with the marker first, then the zone walls, the flags, the heading "3D view" with the names of the layers, what a layer sheet fits and the arch of a loop behind it, and the heading "This drawing" with the drawing look and the text size on shapes and on lines behind it; "Agent" with the connections, how the app hears, read the agent’s answers aloud and the style guide; "Packs" with no part of the list', () => {
     expect(SETTINGS_TABS.map((tab) => [tab.title, ...tab.lines.map(said)])).toEqual([
       ['General', 'Interface text size', 'Typing on the drawing', 'Mouse and track pad', 'Card of a shape'],
       [
@@ -60,7 +62,7 @@ describe('the tabs of Settings', () => {
         ['3D view', 'Layer names when sheets are hidden', 'A layer sheet fits', 'The arch of a loop is'],
         ['This drawing', 'Drawing look', 'Text size on shapes', 'Text size on lines'],
       ],
-      ['Agent', 'Connections', 'Read the agent’s answers aloud', 'Agent’s style guide'],
+      ['Agent', 'Connections', 'How the app hears', 'Read the agent’s answers aloud', 'Agent’s style guide'],
       ['Packs'],
     ])
   })
@@ -103,10 +105,10 @@ describe('the tabs of Settings', () => {
     ])
   })
 
-  it('hold the 16 parts of the list with their 34 settings, each on one tab: 4 parts with 8 settings on "General", 9 with 20 on "Look", 3 with 6 on "Agent", none on "Packs"', () => {
+  it('hold the 17 parts of the list with their 35 settings, each on one tab: 4 parts with 8 settings on "General", 9 with 20 on "Look", 4 with 7 on "Agent", none on "Packs"', () => {
     expect(Object.keys(SETTINGS_OF).sort()).toEqual(SETTINGS_PARTS.map((part) => part.id).sort())
     const settingsOn = (parts: readonly string[]) => parts.reduce((sum, id) => sum + SETTINGS_OF[id], 0)
-    expect(SETTINGS_TABS.map((tab) => [tab.parts.length, settingsOn(tab.parts)])).toEqual([[4, 8], [9, 20], [3, 6], [0, 0]])
-    expect([SETTINGS_PARTS.length, settingsOn(SETTINGS_PARTS.map((part) => part.id))]).toEqual([16, 34])
+    expect(SETTINGS_TABS.map((tab) => [tab.parts.length, settingsOn(tab.parts)])).toEqual([[4, 8], [9, 20], [4, 7], [0, 0]])
+    expect([SETTINGS_PARTS.length, settingsOn(SETTINGS_PARTS.map((part) => part.id))]).toEqual([17, 35])
   })
 })

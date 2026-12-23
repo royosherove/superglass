@@ -38,6 +38,7 @@ import { fromProduction } from './loops/fromProduction'
 import { innerLoop } from './loops/innerLoop'
 import { reviewByRisk } from './loops/reviewByRisk'
 import { FACTORY_FOLDER_EXAMPLES } from './openFactory/ticketLine'
+import { ransomware } from './response/ransomware'
 import { stolenAccessKey } from './response/stolenKey'
 import { householdBudget } from './sankey/budget'
 import { energyBalance } from './sankey/energy'
@@ -388,6 +389,15 @@ const REGISTRY: Sample[] = [
     // Every name can be read in the flat view, so it opens there: who stands above and what lies below is seen in the 3D view.
     opens: { mode: '2d' },
     build: stolenAccessKey,
+  },
+  {
+    id: 'ransomware-in-a-cloud-account',
+    name: 'Ransomware in a cloud account',
+    description: 'An incident response playbook for ransomware in a cloud account, a case of tampering and denial of service: stop the damage first, then find out whether the backups still hold.',
+    category: 'security',
+    // Every name can be read in the flat view, so it opens there: who stands above and what lies below is seen in the 3D view.
+    opens: { mode: '2d' },
+    build: ransomware,
   },
   {
     id: 'c4-three-levels',

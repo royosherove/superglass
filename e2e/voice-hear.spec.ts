@@ -1,7 +1,11 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { AI_FACTORY, BASIC, MENU, ROW_OF_INTERFACES } from '../src/factory/words/leanLines.ts'
-import { shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { AGENT_STYLE_TITLE } from '../src/ui/settings/agentStyleWords.ts'
+import { AGENT_VOICE_TITLE } from '../src/ui/settings/agentVoiceWords.ts'
+import { CONNECTIONS_TITLE } from '../src/ui/settings/connectionsWords.ts'
+import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
+import { openSettingsHeading, shapeOnPage, toSettingsTab, ui, viewAtRest } from './helpers.ts'
 import { goInside, picked, settled } from './stage-room/bring.ts'
 import { readRoom, withReader } from './stage-room/read.ts'
 import { answerTo, madeMicrophone, microphone, noRealRecogniser, openOnWorkspaceDiagram, press, say, standInServer, turnOn } from './voice/standIn.ts'
@@ -25,12 +29,16 @@ const box = (page: Page) => page.locator('[data-agent-message]')
 const hint = (page: Page) => page.locator('#agent-composer-hint')
 const rows = (page: Page) => page.locator('.k-dialog [data-hearing]')
 
-/** "How the app hears…" by keys alone: the list of commands, its words, Enter. */
+/** The line of the part "How the app hears" of Settings: its heading, which opens and closes its rows. */
+const hearsLine = (page: Page) => page.locator('.k-dialog.settings').getByRole('button', { name: 'How the app hears', exact: true })
+
+/** "How the app hears…" by keys alone: the list of commands, its words, Enter. Settings opens at that part, with its line open. */
 async function openHearingByKeys(page: Page): Promise<void> {
   await page.keyboard.press('ControlOrMeta+k')
   await page.keyboard.type('how the app hears')
   await page.keyboard.press('Enter')
-  await expect(page.locator('.k-dialog__title')).toHaveText('How the app hears')
+  await expect(page.locator('.k-dialog.settings [role="tab"][aria-selected="true"]')).toHaveText('Agent')
+  await expect(hearsLine(page)).toHaveAttribute('aria-expanded', 'true')
 }
 
 /** The size of a part of the sign's words, in pixels. */
@@ -50,13 +58,18 @@ test('where nothing can hear a press asks for no microphone: the sign and the bo
   await expect(page.locator('[data-voice-asking]')).toHaveCount(0)
   expect((await microphone(page)).calls).toBe(0)
   expect((await page.locator('.chrome-toast__text').allTextContents()).filter((message) => message.includes('Nothing can hear'))).toEqual([])
-  // The press on the sign's button answers the sentence: the dialog opens, and the sentence leaves the sign and the box.
+  // The press on the sign's button answers the sentence: Settings opens at the part, and the sentence leaves the sign and the box.
   await press(page, '[data-voice-sign] [data-voice-hearing]')
   await expect(rows(page)).toHaveAttribute('data-hearing', 'no-answer')
   await expect(sign(page)).toHaveCount(0)
   await expect(page.locator('.voice-fault')).toHaveCount(0)
 
-  // Nothing answers, so the steps stand first, for the keyboard too: it is on "Check again", at their head.
+  // The keyboard is on the line of the part, which stands at the top of the tab "Agent" (under the 4 px that a part
+  // keeps over itself when it is brought into sight); nothing answers, so the steps stand first, for the keyboard
+  // too: one press of Tab is on "Check again", at their head.
+  await expect(hearsLine(page)).toBeFocused()
+  expect(await page.locator('.k-dialog.settings [data-settings-part="appHears"]').evaluate((part) => Math.round(part.getBoundingClientRect().top - part.closest('[role="tabpanel"]')!.getBoundingClientRect().top))).toBeLessThanOrEqual(4)
+  await page.keyboard.press('Tab')
   await expect(rows(page).getByRole('button', { name: 'Check again' })).toBeFocused()
   // The steps: step 0 at their head, every line with its Copy, and the plain word that nobody ran them.
   await expect(rows(page).locator('[data-hearing-step] h4')).toHaveText([
@@ -1410,5 +1423,89 @@ test('after the list of commands the browser is asked for a microphone by nothin
   await expect(box(page)).toHaveValue('')
   expect(server.asked).toEqual([])
   await noRealRecogniser(page)
+  expect(errors).toEqual([])
+})
+
+test('in Settings “How the app hears” is one closed line of the tab “Agent”: the server is asked what can hear only while its rows show, and “Try it” holds no microphone behind the closed line', async ({ page }) => {
+  await standInServer(page)
+  const errors = await openOnWorkspaceDiagram(page)
+  await page.keyboard.press('Escape')
+  let asked = 0
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/voice') asked += 1
+  })
+  const line = hearsLine(page)
+  const part = rows(page)
+
+  // Settings opened where it always opens, then its tab "Agent" with the line closed: nothing is asked.
+  await page.keyboard.press('ControlOrMeta+Comma')
+  await toSettingsTab(page, 'Agent')
+  await expect(line).toHaveAttribute('aria-expanded', 'false')
+  // Two frames on, the browser has told what is in sight.
+  await twoFrames(page)
+  expect(asked).toBe(0)
+
+  // The line opened: asked once.
+  await openSettingsHeading(page, 'How the app hears')
+  await expect(part).toHaveAttribute('data-hearing', 'answers')
+  expect(asked).toBe(1)
+
+  // "Try it" holds one track while its rows show, and none once the line is closed over them.
+  const trial = part.locator('[data-hearing-trial]')
+  await trial.getByRole('button', { name: 'Try it' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(trial.getByRole('button').first()).toHaveText('Go on')
+  await page.keyboard.press('Enter')
+  await expect(trial.locator('.hearing__lit')).toHaveText('Listening: say a sentence')
+  expect(await microphone(page)).toEqual({ calls: 1, open: 1 })
+  await line.focus()
+  await page.keyboard.press('Enter')
+  await expect(line).toHaveAttribute('aria-expanded', 'false')
+  await expect.poll(async () => (await microphone(page)).open).toBe(0)
+
+  // Opened again, the rows ask once more: a Whisper program may have been started meanwhile.
+  await twoFrames(page)
+  const askedWhileClosed = asked
+  await page.keyboard.press('Enter')
+  await expect(line).toHaveAttribute('aria-expanded', 'true')
+  await expect.poll(() => asked).toBe(askedWhileClosed + 1)
+  await expect(trial.getByRole('button')).toHaveText('Try it')
+  expect(errors).toEqual([])
+})
+
+test('after a look for agents, at the largest interface text, the tab “Agent” of Settings is fuller than its room with “How the app hears” closed: it scrolls by less than one closed line, and the keyboard brings its last line into sight whole', async ({ page }) => {
+  await standInServer(page)
+  // The Agent tab of the side panel has looked for agents: "Connections" shows its three lists.
+  const errors = await openOnWorkspaceDiagram(page)
+  await page.keyboard.press('Escape')
+  const largest = TEXT_STEPS[TEXT_STEPS.length - 1].step
+  for (let larger = 1; larger < TEXT_STEPS.length; larger++) await page.evaluate(() => window.__app.runCommand('settings.textLarger'))
+  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-text-size'))).toBe(largest)
+  await page.keyboard.press('ControlOrMeta+Comma')
+  await toSettingsTab(page, 'Agent')
+  const panel = page.locator('.k-dialog.settings [role="tabpanel"]:visible')
+  await expect(panel.locator('.settings__part-head')).toHaveText([CONNECTIONS_TITLE, 'How the app hears', AGENT_VOICE_TITLE, AGENT_STYLE_TITLE])
+  await expect(panel.locator('[data-settings-part="connections"] .settings__flag-row')).toHaveCount(3)
+  await expect(hearsLine(page)).toHaveAttribute('aria-expanded', 'false')
+
+  // The tab is fuller than its room by less than the height that one closed line takes with the gap over it.
+  const { over, oneLine } = await panel.evaluate((tab) => {
+    const hears = tab.querySelector('[data-settings-part="appHears"]')!
+    return { over: tab.scrollHeight - tab.clientHeight, oneLine: Math.round(hears.nextElementSibling!.getBoundingClientRect().top - hears.getBoundingClientRect().top) }
+  })
+  expect(over).toBeGreaterThan(0)
+  expect(over).toBeLessThan(oneLine)
+
+  // The keyboard reaches the last line, and the browser brings it into sight whole.
+  const last = panel.getByRole('button', { name: AGENT_STYLE_TITLE, exact: true })
+  for (let tabs = 0; tabs < 40 && !(await last.evaluate((button) => button === document.activeElement)); tabs++) await page.keyboard.press('Tab')
+  await expect(last).toBeFocused()
+  expect(
+    await last.evaluate((button) => {
+      const room = button.closest('[role="tabpanel"]')!.getBoundingClientRect()
+      const part = button.closest('[data-settings-part]')!.getBoundingClientRect()
+      return part.top >= room.top && part.bottom <= room.bottom
+    }),
+  ).toBe(true)
   expect(errors).toEqual([])
 })
