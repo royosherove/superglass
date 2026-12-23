@@ -293,3 +293,29 @@ describe('what a factory folder holds', () => {
     expect(factoryHolds(tree(listing([FACTORY])).files)).toEqual({ workers: [], automations: [], runners: [], webhooks: [], skills: [], scorers: [], benchmarks: [], stageFiles: 0 })
   })
 })
+
+describe('the names that a door passed over for their dot', () => {
+  const SHEETS = Array.from({ length: 7 }, (_, nth) => `benchmarks/proofs/tasks/.sheet-${nth}.yaml`)
+  const made = tree(listing([FACTORY, file('runners/press.yaml'), file('workers/binder/worker.md')], [{ why: 'dot' }, ...SHEETS.map((path) => ({ path, why: 'dot' as const })), { path: 'notes', why: 'link' }, { path: '.git', why: 'dot' }]))
+
+  it('keeps the path of every one, in order, where the group of what was left keeps the first five: a name that is no text has no path', () => {
+    expect(made.passedForADot).toEqual(['.git', ...SHEETS])
+    expect(made.left.find((group) => group.why === 'dot')).toEqual({ why: 'dot', count: 9, paths: ['.git', ...SHEETS.slice(0, 4)] })
+  })
+
+  it('misses nothing of the spec for them, and no list is said to miss something', () => {
+    expect([made.missed, notWhole(made)]).toEqual([[], []])
+  })
+
+  it('keeps them where a file could not be opened and where a file could not be read', () => {
+    const unopened = withoutUnopened(made, [{ path: 'runners/press.yaml' }])
+    if ('refused' in unopened) throw new Error(`refused: ${unopened.refused}`)
+    const unread = withoutUnread(unopened, ['workers/binder/worker.md'])
+    expect([unopened.passedForADot, unread.passedForADot, notWhole(unread)]).toEqual([['.git', ...SHEETS], ['.git', ...SHEETS], ['workers', 'runners']])
+  })
+
+  it('has no such list where no name with a path was passed over for a dot, also after a file could not be read', () => {
+    const none = tree(listing([FACTORY, file('runners/press.yaml')], [{ why: 'dot' }, { path: 'notes', why: 'link' }]))
+    expect(['passedForADot' in none, 'passedForADot' in withoutUnread(none, ['runners/press.yaml'])]).toEqual([false, false])
+  })
+})

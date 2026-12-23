@@ -1094,6 +1094,35 @@ const FIVE_SAID = [
   '  scorers/gloss/scorer.md: this scorer has no rubric: no text follows its settings.',
 ]
 
+/** A made-up print shop with no blueprint: a typesetter (the foreman), a binder who names who may start it, and a suite of proofs. */
+const shopFactory = (runner: string): string => `schemaVersion: "0.1"\nname: print-shop\nrepositories: []\nworkerDefaults:\n  model: auto\n  runner: ${runner}\n`
+const shopBinder = (startedBy: string): string => `---\ndescription: Binds the sheets.\nspawnableBy:\n  - ${startedBy}\n---\nBind.\n`
+const shopProofs = (second: string): string => `name: proofs\nworker: binder\ntasks:\n  - first-proof\n  - ${second}\n`
+const shopTask = (sheet: string): string => `title: ${sheet}\nprompt: Print ${sheet}.\nsuccessCriteria: Every line is sharp.\n`
+
+/** The shop names a runner, a worker and a task that begin with a dot, and has none of the three. */
+const PRINT_SHOP: Record<string, string> = {
+  'factory.yaml': shopFactory('.spare-press'),
+  'workers/typesetter/worker.md': '---\ndescription: Sets the type.\nworkerRole: foreman\n---\nSet the type.\n',
+  'workers/binder/worker.md': shopBinder('.night-shift'),
+  'benchmarks/proofs/suite.yaml': shopProofs('.draft'),
+  'benchmarks/proofs/tasks/first-proof.yaml': shopTask('the first proof'),
+}
+
+/** The three at their places: the folder of the worker, the file of the runner and the file of the task. A door passes each over for its dot. */
+const SHOP_PASSED_OVER: Record<string, string> = {
+  'workers/.night-shift/worker.md': '---\ndescription: Works at night.\n---\nWork.\n',
+  'runners/.spare-press.yaml': 'description: the spare press\n',
+  'benchmarks/proofs/tasks/.draft.yaml': shopTask('a draft'),
+}
+
+const SHOP_LACKS_SAID = [
+  'The spec also asks for 3 things that are not in this folder:',
+  '  factory.yaml, line 6: the runner ".spare-press" is named here, and the folder has no runner of that name.',
+  '  workers/binder/worker.md, line 4: the worker ".night-shift" is named here, and the folder has no worker of that name.',
+  '  benchmarks/proofs/suite.yaml, line 5: the task ".draft" is in this list, and the suite has no file of that name under tasks.',
+]
+
 describe('superglass new --from-open-factory <folder> --dry-run: what the folder lacks across its files', () => {
   const dryRun = (folder: string, ...more: string[]): Promise<{ exit: number; out: string; err: string }> => said(['new', '--from-open-factory', folder, '--dry-run', ...more])
 
@@ -1198,6 +1227,13 @@ describe('superglass new --from-open-factory <folder> --dry-run: what the folder
     for (const kind of new Set<string>(things.map((thing: { kind: string }) => thing.kind))) expect(guide).toContain(`\`${kind}\``)
     expect(await read('SECURITY.md')).toContain('With `--dry-run`, so are the name of a stage, and the name that a file gives to a worker, to a runner, to a stage or to a task, where the answer says what the spec asks for that is not in the folder.')
     expect((await said(['new', '--help'])).out).toContain('what the spec asks for that is not in the folder, such\n')
+  })
+
+  it('says a worker, a runner and a task to be missing where a folder bears the name of their file', async () => {
+    const folders = ['workers/night-shift/worker.md/note.txt', 'runners/spare-press.yaml/note.txt', 'benchmarks/proofs/tasks/draft.yaml/note.txt']
+    const files = { ...PRINT_SHOP, 'factory.yaml': shopFactory('spare-press'), 'workers/binder/worker.md': shopBinder('night-shift'), 'benchmarks/proofs/suite.yaml': shopProofs('draft') }
+    const answer = await dryRun(await folderOf({ ...files, ...Object.fromEntries(folders.map((file) => [file, 'x'])) }))
+    expect([answer.exit, answer.out.split('\n').slice(-5)]).toEqual([EXIT.ok, [...SHOP_LACKS_SAID.map((line) => line.replace('".', '"')), NOTHING_WAS_MADE]])
   })
 })
 
@@ -1399,6 +1435,37 @@ describe('superglass new --from-open-factory <folder> --dry-run: the names that 
       ['as-the-examples', EXIT.ok, '(3 layers, 6 shapes, 4 connectors)', EXIT.ok],
       ['busy', EXIT.ok, '(4 layers, 28 shapes, 50 connectors)', EXIT.ok],
     ])
+  })
+
+  it('says no worker, no runner and no task to be missing where a name that begins with a dot stands at its place, and counts the three as not read', async () => {
+    const folder = await folderOf({ ...PRINT_SHOP, ...SHOP_PASSED_OVER })
+    const answer = await dryRun(folder)
+    expect([answer.exit, answer.out.split('\n').slice(3)]).toEqual([EXIT.ok, ['Not read: 3 names that begin with a dot.', `The keys of these 5 files ${FOUND_NOTHING}`, NOTHING_WAS_MADE]])
+    expect(JSON.parse((await dryRun(folder, '--json')).out).acrossFiles).toEqual({ found: 0, things: [] })
+  })
+
+  it('says all three where nothing stands at their places, as text and under --json', async () => {
+    const folder = await folderOf(PRINT_SHOP)
+    const answer = await dryRun(folder)
+    expect([answer.exit, answer.out.split('\n').slice(3)]).toEqual([EXIT.ok, [`The keys of these 5 files ${FOUND_NOTHING}`, ...SHOP_LACKS_SAID, NOTHING_WAS_MADE]])
+    const { found, things } = JSON.parse((await dryRun(folder, '--json')).out).acrossFiles
+    expect([found, things.map((thing: { kind: string }) => thing.kind)]).toEqual([3, ['runnerNotThere', 'workerNotThere', 'taskNotThere']])
+  })
+
+  it('says all three where the names with a dot are the files that a desktop leaves in a folder', async () => {
+    const left = ['.DS_Store', 'workers/.DS_Store', 'workers/.gitkeep', 'runners/.DS_Store', 'runners/.gitkeep', 'benchmarks/proofs/tasks/.DS_Store', 'benchmarks/proofs/tasks/.gitkeep']
+    const answer = await dryRun(await folderOf({ ...PRINT_SHOP, ...Object.fromEntries(left.map((file) => [file, 'x'])) }))
+    expect([answer.exit, answer.out.split('\n').slice(3)]).toEqual([EXIT.ok, ['Not read: 7 names that begin with a dot.', `The keys of these 5 files ${FOUND_NOTHING}`, ...SHOP_LACKS_SAID, NOTHING_WAS_MADE]])
+  })
+
+  it('says no task of a suite to be missing where a task file holds bytes that are no text: the file is named as not read and the exit code says so', async () => {
+    const folder = await folderOf({ ...PRINT_SHOP, 'factory.yaml': shopFactory('press'), 'runners/press.yaml': 'description: the press\n', 'workers/binder/worker.md': shopBinder('typesetter') })
+    await writeFile(path.join(folder, 'benchmarks/proofs/tasks/second-proof.yaml'), Uint8Array.of(0x74, 0x69, 0xff, 0xfe))
+    const answer = await dryRun(folder)
+    expect(answer.exit).toBe(EXIT.refused)
+    expect(answer.out).toContain('Not read: 1 file whose content could not be read:')
+    expect(answer.out).toContain('  benchmarks/proofs/tasks/second-proof.yaml')
+    expect([answer.out.includes('The spec also asks'), answer.out.includes('has no file of that name under tasks')]).toEqual([false, false])
   })
 })
 

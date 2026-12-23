@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A dry run of a factory folder (`superglass new --from-open-factory <folder> --dry-run`) no longer
+  says that a worker, a runner or a task is missing when a folder or a file of exactly that name is
+  there and its name begins with a dot. Such names are still not read, and the answer still counts
+  them under Not read.
 - After "Split layer" in the 3D view, the name of the new layer stands at the left, just above
   the name of the layer it came from, so you can read it and click it straight away. Layers at
   the same height whose sheets lie close together show their names together like this.

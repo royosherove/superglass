@@ -5,10 +5,8 @@ import {
   CARRIES_A_TEXT,
   colonsBehindEscapes,
   DASHED,
-  dashPatternsBeforeBlanks,
   escapesBeforeOneColon,
   linesOfAPath,
-  namesWithoutEnd,
   outlineNamedOnce,
   outlinesNamed,
   pointsOfALine,
@@ -59,14 +57,6 @@ describe('the time that the count takes over a long text', () => {
 
   itByTheClock('grows with the outlines that a text names and does not write', () => {
     expect(timesDearer((units) => outlinesNamed(units / 128))).toBeLessThan(DEAREST)
-  })
-
-  itByTheClock('grows with the dash patterns that an animation writes before blanks', () => {
-    expect(timesDearer((units) => dashPatternsBeforeBlanks(units / 16))).toBeLessThan(DEAREST)
-  })
-
-  itByTheClock('grows with the names that a DOCTYPE begins and does not end', () => {
-    expect(timesDearer((units) => namesWithoutEnd(units / 128))).toBeLessThan(DEAREST)
   })
 
   itByTheClock('grows with the letters behind an outline that a text names once', () => {

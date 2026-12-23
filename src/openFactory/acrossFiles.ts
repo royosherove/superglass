@@ -36,13 +36,44 @@ export interface AcrossFiles {
 
 /**
  * What was not read of a folder. A thing that was not read is never said to be missing: where a worker's, a
- * runner's or a task's file may be among these, the rule that asks for one is silent.
+ * runner's or a task's file may be among those that could not be read or that the person left out, the rule
+ * that asks for one is silent; and where a door passed a name over for its dot, the rule is silent on the one
+ * thing whose place that name takes.
  */
 export interface NotRead {
   /** The kinds of which not every file was read. */
   notWhole: ReadonlyArray<keyof FactoryHolds>
   /** The paths that the person left out. */
   leftOut: readonly string[]
+  /** The paths of the names that a door passed over because they begin with a dot. */
+  passedForADot?: readonly string[]
+}
+
+/** The names of the things at whose place a door passed something over, and did not look at what stands there. */
+interface PassedOver {
+  workers: ReadonlySet<string>
+  runners: ReadonlySet<string>
+  /** The tasks of each suite, by the name of the suite. */
+  tasks: ReadonlyMap<string, ReadonlySet<string>>
+}
+
+/**
+ * What these paths stand in the place of: `workers/<name>` in that of the worker, whatever stands there, and
+ * the file of a runner or of a task in that of the runner, or of the task of that one suite. A path at any
+ * other place stands for nothing. The paths are walked once.
+ */
+function passedOver(paths: readonly string[] = []): PassedOver {
+  const workers = new Set<string>()
+  const runners = new Set<string>()
+  const tasks = new Map<string, Set<string>>()
+  for (const path of paths) {
+    const [top, name, ...deeper] = path.split('/')
+    const place = placeOf(path)
+    if (top === 'workers' && name !== undefined && deeper.length === 0) workers.add(name)
+    else if (place?.kind === 'runner') runners.add(place.name)
+    else if (place?.kind === 'task') tasks.set(place.benchmark, (tasks.get(place.benchmark) ?? new Set<string>()).add(place.name))
+  }
+  return { workers, runners, tasks }
 }
 
 const missesSome = (kind: 'worker' | 'runner', { notWhole, leftOut }: NotRead): boolean => notWhole.includes(`${kind}s`) || leftOut.some((path) => placeOf(path)?.kind === kind)
@@ -108,16 +139,17 @@ export function endReached(scope: Scope): boolean {
 /**
  * (1) A worker that is named and not there: the worker of the blueprint and of each stage, and the workers that
  * a list spawnableBy, an automation, a scorer and a benchmark name, where the folder has no worker of that name.
- * Beside a blueprint the names of spawnableBy are not judged: the key itself is said, by (6).
+ * Beside a blueprint the names of spawnableBy are not judged: the key itself is said, by (6). Nothing is said
+ * of a name in `passed`: something stands at its place that was not looked at.
  */
-function workersNotThere(factory: Factory): AcrossFinding[] {
+function workersNotThere(factory: Factory, passed: ReadonlySet<string>): AcrossFinding[] {
   const workers = new Set(factory.workers.map((worker) => worker.name))
   const named = [
     ...namedInFactory(factory, NAMED_IN.factory.worker),
     ...scopesOf(mapOf(valueOf(factory.settings, BLUEPRINT)), []).flatMap(({ scope }) => namedAt(scope, NAMED_IN.scope.worker).map(({ says, line }) => ({ file: FACTORY_FILE, says, line }))),
     ...namedBeside(factory, 'worker', factory.blueprint === undefined ? NAMING : NAMING.filter((kind) => kind !== 'worker')),
   ]
-  return named.filter(({ says }) => !workers.has(says)).map(({ file, says, line }) => ({ kind: 'workerNotThere', file, line, name: says }))
+  return named.filter(({ says }) => !workers.has(says) && !passed.has(says)).map(({ file, says, line }) => ({ kind: 'workerNotThere', file, line, name: says }))
 }
 
 /** (2) A transition to no stage: one of the start or of a stage that names no stage of its own scope and is not the end. */
@@ -135,10 +167,10 @@ function endsNotReached(blueprint: Blueprint, line: number | null): AcrossFindin
     .map(({ holder }): AcrossFinding => ({ kind: 'endNotReached', file: FACTORY_FILE, ...(holder === undefined ? { line } : { line: holder.line, stage: holder.name }) }))
 }
 
-/** (4) A runner that is named and has no file: every place of the table that names a runner, where the folder has no runner of that name. */
-function runnersNotThere(factory: Factory): AcrossFinding[] {
+/** (4) A runner that is named and has no file: every place of the table that names a runner, where the folder has no runner of that name and none in `passed`, whose file was not looked at. */
+function runnersNotThere(factory: Factory, passed: ReadonlySet<string>): AcrossFinding[] {
   const runners = new Set(factory.runners.map((runner) => runner.name))
-  return [...namedInFactory(factory, NAMED_IN.factory.runner), ...namedBeside(factory, 'runner')].filter(({ says }) => !runners.has(says)).map(({ file, says, line }): AcrossFinding => ({ kind: 'runnerNotThere', file, line, name: says }))
+  return [...namedInFactory(factory, NAMED_IN.factory.runner), ...namedBeside(factory, 'runner')].filter(({ says }) => !runners.has(says) && !passed.has(says)).map(({ file, says, line }): AcrossFinding => ({ kind: 'runnerNotThere', file, line, name: says }))
 }
 
 /** (5) A scorer with no rubric: its text after its settings is empty, or blanks alone. */
@@ -172,17 +204,19 @@ function stagesNotThere(factory: Factory): AcrossFinding[] {
 
 /**
  * (9) The tasks of each suite: a task of its list that has no file, a task that the list names again (at each
- * naming after the first), and a task file that the list does not name, at its own file.
+ * naming after the first), and a task file that the list does not name, at its own file. A task in `passed`
+ * for its suite is not said to have no file: its file was not looked at.
  */
-function tasksOutOfStep(factory: Factory, notRead: NotRead): AcrossFinding[] {
+function tasksOutOfStep(factory: Factory, notRead: NotRead, passed: PassedOver['tasks']): AcrossFinding[] {
   return factory.benchmarks.flatMap((suite): AcrossFinding[] => {
     const files = new Set(suite.tasks.map((task) => task.name))
     const mayMiss = missesATaskOf(suite.name, notRead)
+    const notLookedAt = passed.get(suite.name)
     const listed = new Set<string>()
     const ofTheList = namedAt(suite.settings, [SUITE_TASKS]).flatMap(({ says, line }): AcrossFinding[] => {
       if (listed.has(says)) return [{ kind: 'taskListedTwice', file: suite.file, line, name: says }]
       listed.add(says)
-      return mayMiss || files.has(says) ? [] : [{ kind: 'taskNotThere', file: suite.file, line, name: says }]
+      return mayMiss || files.has(says) || notLookedAt?.has(says) === true ? [] : [{ kind: 'taskNotThere', file: suite.file, line, name: says }]
     })
     return [...ofTheList, ...suite.tasks.filter((task) => !listed.has(task.name)).map(({ file }): AcrossFinding => ({ kind: 'taskNotListed', file, line: null }))]
   })
@@ -195,15 +229,16 @@ function tasksOutOfStep(factory: Factory, notRead: NotRead): AcrossFinding[] {
  */
 export function acrossFiles(factory: Factory, notRead: NotRead, limits: SpecFindingsLimits = SPEC_FINDINGS_LIMITS): AcrossFiles {
   const blueprintLine = factory.settings?.entries.find((entry) => entry.key === BLUEPRINT)?.line ?? null
+  const passed = passedOver(notRead.passedForADot)
   const all = [
-    ...(missesSome('worker', notRead) ? [] : workersNotThere(factory)),
+    ...(missesSome('worker', notRead) ? [] : workersNotThere(factory, passed.workers)),
     ...(factory.blueprint === undefined ? [] : [...waysOnToNoStage(factory.blueprint), ...endsNotReached(factory.blueprint, blueprintLine)]),
-    ...(missesSome('runner', notRead) ? [] : runnersNotThere(factory)),
+    ...(missesSome('runner', notRead) ? [] : runnersNotThere(factory, passed.runners)),
     ...scorersWithNoRubric(factory),
     ...(factory.blueprint === undefined ? [] : spawnableByBesideABlueprint(factory)),
     ...blueprintWorkersNotForeman(factory),
     ...stagesNotThere(factory),
-    ...tasksOutOfStep(factory, notRead),
+    ...tasksOutOfStep(factory, notRead, passed.tasks),
   ]
   const besideFactory = [...[factory.workers, factory.automations, factory.scorers].flatMap((kind) => kind.map((one) => one.file)), ...factory.benchmarks.flatMap((suite) => [suite.file, ...suite.tasks.map((task) => task.file)])]
   const fileOrder = new Map([FACTORY_FILE, ...besideFactory].map((file, nth) => [file, nth]))

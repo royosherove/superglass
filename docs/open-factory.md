@@ -101,7 +101,8 @@ Of these too the first 20 are printed and the rest are counted, and `--json` has
 check finds none, the answer has no such lines. A file that was not read is never said to be missing: where
 the file of a worker could not be read, or you left one out with `--leave-out`, no worker is said to be
 missing, and so it is for a runner. Where you left out a task file, no task of its suite is said to be
-missing. The spec asks for more across files than this.
+missing. A name that begins with a dot is not read, so a worker, a runner or a task of exactly that name is
+not said to be missing. The spec asks for more across files than this.
 
 ## In the app
 

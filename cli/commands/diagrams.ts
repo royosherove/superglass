@@ -125,7 +125,7 @@ interface FolderRead {
   factory: Factory
   /** The folders of the spec of which not every file was read: a folder with one is not drawn. */
   missing: string[]
-  /** What was not read of the folder: the kinds that miss a file, and the files that the person left out. */
+  /** What was not read of the folder: the kinds that miss a file, the files that the person left out, and the names that were passed over for their dot. */
   notRead: NotRead
   json: Record<string, unknown>
 }
@@ -157,7 +157,7 @@ function readFactoryFolderOf(ctx: Context, args: Parsed, written: string): Folde
   // A file that could not be read is left: the answer is of the others, and the exit code says where it is not of every file that the spec names.
   const tree = withoutUnread(read.tree, factory.unread.map((refused) => refused.file))
   const missing = notWhole(tree)
-  return { tree, factory, missing, notRead: { notWhole: missing, leftOut: leaveOut }, json: { folder, files: tree.files, bytes: tree.bytes, factory: factorySummed(factory), holds: factoryHolds(tree.files), notWhole: missing, notRead: tree.left, unreadable: unreadable(tree, factory) } }
+  return { tree, factory, missing, notRead: { notWhole: missing, leftOut: leaveOut, passedForADot: tree.passedForADot }, json: { folder, files: tree.files, bytes: tree.bytes, factory: factorySummed(factory), holds: factoryHolds(tree.files), notWhole: missing, notRead: tree.left, unreadable: unreadable(tree, factory) } }
 }
 
 /**

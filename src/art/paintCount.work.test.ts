@@ -4,7 +4,7 @@ import { brokenBytes } from './imageText'
 import { PAINT_BOUNDS, PAINT_WEIGHTS, PHOTO_DRAWN_AGAIN, paintOf } from './paintCount'
 import type { PaintWork } from './paintCount'
 import { unitsLookedAt } from './testing/lookedAt'
-import { addressesWithoutColon, allTimesDepth, classTimesRule, namesTimesTwins, picturesInside, selectorsTimesAddresses } from './testing/longTexts'
+import { addressesWithoutColon, allTimesDepth, classTimesRule, dashPatternsBeforeBlanks, namesTimesTwins, namesWithoutEnd, picturesInside, selectorsTimesAddresses } from './testing/longTexts'
 import { photoAddress, pngHead } from './testing/madePhotos'
 import { svgAddress } from './testing/madePictures'
 
@@ -365,5 +365,19 @@ describe('the work of reckoning a picture', () => {
 
   it('refuses unread an instruction of XML that is longer than a tool writes one', () => {
     expect(paintOf(`<?xml version="1.0" ${' '.repeat(200)}?>${svg('<rect/>')}`, () => 0)).toBe('hidden')
+  })
+
+  /**
+   * Sixteen times the text is looked at sixteen times as much by its length and 256 times by its square. The two
+   * texts are looked at 15.864 and 15.745 times as much; a reader that looks from every mark to the end of the
+   * text, over 240 times.
+   */
+  it.each([
+    ['the dash patterns that an animation writes before blanks', (units: number) => dashPatternsBeforeBlanks(units / 16)],
+    ['the names that a DOCTYPE begins and does not end', (units: number) => namesWithoutEnd(units / 128)],
+  ])('looks at sixteen times %s about sixteen times as much, not 256 times', (_, write) => {
+    const few = lookedAt(write(16_384))
+    expect(few).toBeGreaterThan(0)
+    expect(lookedAt(write(16 * 16_384))).toBeLessThan(17 * few)
   })
 })

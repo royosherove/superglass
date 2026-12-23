@@ -131,6 +131,8 @@ export interface FactoryTree {
   left: LeftGroup[]
   /** Each file and folder of the spec among them that nobody left out: a worker's first, then what stands under `stages`, then by path. */
   missed: Missed[]
+  /** The path of each name that a door passed over because it begins with a dot, in order: nobody looked at what stands there. Left away where there is none. */
+  passedForADot?: string[]
 }
 
 
@@ -258,7 +260,9 @@ export function factoryTree(listing: FolderListing, { limits = FACTORY_FOLDER_LI
     }
   }
   const unmet = leaveOut.find((path) => !left.some((one) => one.why === 'leftOut' && one.path === path))
-  return unmet === undefined ? { files, bytes, left: grouped(left, listing.cut), missed: missedOf(left) } : { refused: 'nothingLeftOut', path: unmet }
+  if (unmet !== undefined) return { refused: 'nothingLeftOut', path: unmet }
+  const passedForADot = listing.passed.flatMap(({ path, why }) => (why === 'dot' && path !== undefined ? [path] : [])).sort(byCodeUnit)
+  return { files, bytes, left: grouped(left, listing.cut), missed: missedOf(left), ...(passedForADot.length === 0 ? {} : { passedForADot }) }
 }
 
 /** A tree without the files `gone`: they are left for the reason `why`, counted and said with the rest. */
@@ -268,6 +272,7 @@ function without(tree: FactoryTree, why: 'unopened' | 'severalNames' | 'unread',
   const files = tree.files.filter((file) => !sorted.includes(file.path))
   const left = [...tree.left, { why, count: sorted.length, paths: sorted.slice(0, MOST_PATHS) }]
   return {
+    ...tree,
     files,
     bytes: files.reduce((sum, file) => sum + file.bytes, 0),
     left: left.sort((a, b) => WHY_ORDER.indexOf(a.why) - WHY_ORDER.indexOf(b.why)),

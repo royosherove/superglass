@@ -1,18 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
-import { itByTheClock, quickestOf, steadyMs } from '../testing/time'
+import { unitsAsked } from '../fromFile/testing/asked'
+import { stepsOf } from '../model/testing/readingSteps'
 import { ART_LIMITS, parseArtwork, plainMarkup, readArtwork, serializeArtwork } from './parse'
 import type { ArtElement, ParsedArtwork } from './parse'
 import { middleOf, RUN_LIMITS } from './run'
 import type { Run } from './run'
+import { ALONG, gradient, rect, RED_TO_BLUE, stop, svg, textsOfGradients } from './testing/textsOfGradients'
 
 /** A fill that names a gradient of its picture: what the reader keeps of it, what it says, and what the writer writes. */
-
-const svg = (inner: string): string => `<svg viewBox="0 0 100 40">${inner}</svg>`
-const stop = (offset: string, colour: string): string => `<stop offset="${offset}" stop-color="${colour}"/>`
-const RED_TO_BLUE = stop('0', '#ff0000') + stop('1', '#0000ff')
-const ALONG = 'gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="0"'
-const gradient = (id: string, says = ALONG, stops = RED_TO_BLUE): string => `<linearGradient id="${id}" ${says}>${stops}</linearGradient>`
-const rect = (fill: string, rest = ''): string => `<rect width="100" height="40" fill="${fill}"${rest}/>`
 
 const RUN: Run = { kind: 'linear', x1: 0, y1: 0, x2: 100, y2: 0, stops: [{ offset: 0, color: '#ff0000' }, { offset: 1, color: '#0000ff' }] }
 const MIDDLE = middleOf(RUN)
@@ -395,26 +390,8 @@ describe('the walk over gradients finds what the reading by regular expressions 
 })
 
 describe('a text made of gradients keeps the reader no longer than its length', () => {
-  const open = `<linearGradient id="a" ${ALONG}>`
-  const texts = (length: number): Record<string, string> => {
-    const room = length - 200
-    const times = (piece: string): string => piece.repeat(Math.floor(room / piece.length))
-    return {
-      'gradients that are never closed': svg(`${times(open)}`),
-      'gradients of one name': svg(`${times(gradient('a'))}${rect('url(#a)')}`),
-      'stops of one gradient': svg(`${open}${times(stop('0.5', '#123456'))}</linearGradient>${rect('url(#a)')}`),
-      'stops outside every gradient': svg(`${times(stop('0.5', '#123456'))}${rect('#00ff00')}`),
-      'ends with nothing open': svg(`${times('</linearGradient></defs>')}${rect('#00ff00')}`),
-      'defs that are never closed': svg(times('<defs>')),
-      'a name as long as the text': svg(`${gradient('n'.repeat(room / 2 - 200))}${rect(`url(#${'n'.repeat(room / 2 - 200)})`)}`),
-      'a url that is never closed': svg(rect(`url(#${'n'.repeat(room)}`)),
-      'a url of blanks': svg(rect(`url(${' '.repeat(room)}`)),
-      'a ring of borrowing': svg(`${times('<linearGradient id="a" href="#a"/>')}${rect('url(#a)')}`),
-    }
-  }
-
   it('reads the first gradients of thousands and the first stops of thousands, and says each bound once', () => {
-    const large = texts(ART_LIMITS.text)
+    const large = textsOfGradients(ART_LIMITS.text)
     for (const [name, text] of Object.entries(large)) expect(text.length, name).toBeLessThanOrEqual(ART_LIMITS.text)
     expect(parseArtwork(large['gradients of one name'])).toMatchObject({ artwork: { elements: [{ run: RUN }] }, problems: [`Only the first ${ART_LIMITS.elements} gradients were read.`] })
     const stops = parseArtwork(large['stops of one gradient'])
@@ -441,14 +418,29 @@ describe('a text made of gradients keeps the reader no longer than its length', 
     expect(problems).toEqual([`Only the first ${ART_LIMITS.elements} gradients were read.`, notReadSaid('the colour after it'), BLACK_SAID])
   })
 
-  itByTheClock('four times the text takes about four times as long, not sixteen', () => {
-    const small = texts(ART_LIMITS.text / 4)
-    const large = texts(ART_LIMITS.text)
-    for (const name of Object.keys(large)) {
-      const short = quickestOf(5, () => parseArtwork(small[name]), steadyMs)
-      const long = quickestOf(5, () => parseArtwork(large[name]), steadyMs)
-      expect(long / short, name).toBeLessThan(10)
-    }
+  /**
+   * The work of the reader by counts, the same figures wherever the row runs: the letters that its patterns are
+   * asked to read, and its steps (a letter cut out, a letter that a search passes, an ask of a pattern). Each
+   * counter runs alone, for both put a method of their own where the pattern engine's stands. From 75,000 letters
+   * to 300,000 the ten texts grow 3.9905 to 4.0146 times in units and 3.9957 to 4.0116 times in steps, as their
+   * lengths do (4.0139 times at the most); a reader that reads its text again at every tag grows towards sixteen.
+   *
+   * No count sees the work inside one ask of a pattern: the engine of the language does it. The three texts of
+   * one long stretch lean on that, and ./parse.oneStretch.test.ts holds them by a clock. Nor does a count see a
+   * loop that touches no text.
+   */
+  const GROWS = 4.1
+
+  it.each(Object.keys(textsOfGradients(ART_LIMITS.text / 4)))('four times the text asks about four times the work, not sixteen: %s', (name) => {
+    const small = textsOfGradients(ART_LIMITS.text / 4)[name]
+    const large = textsOfGradients(ART_LIMITS.text)[name]
+    const units = unitsAsked(() => parseArtwork(small))
+    // The odd blanks are asked of every letter: a reader that asks its patterns for less is not held by this count.
+    expect(units).toBeGreaterThanOrEqual(small.length)
+    expect(unitsAsked(() => parseArtwork(large)) / units).toBeLessThan(GROWS)
+    const steps = stepsOf(() => parseArtwork(small))
+    expect(steps).toBeGreaterThan(0)
+    expect(stepsOf(() => parseArtwork(large)) / steps).toBeLessThan(GROWS)
   })
 })
 
