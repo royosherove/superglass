@@ -103,11 +103,11 @@ describe('starting to present', () => {
       vi.advanceTimersByTime(500)
       expect(toasts()).toEqual([])
       expect(ui()).toMatchObject({ presenting: true, showUI: false })
-      // Basic's slides are its saved views, and nothing plays by itself there.
+      // Basic's slides are its saved views, and the key of Play plays and pauses its data flow.
       endPresenting()
       useUI.setState({ appMode: 'basic' })
       startPresenting()
-      expect(toasts()).toEqual(['Presenting. Right click or → for the next view, ← to go back, Esc ends.'])
+      expect(toasts()).toEqual(['Presenting. Right click or → for the next view, ← to go back, Space plays and pauses, Esc ends.'])
       expect(toasts()).toEqual([presentingKeys('view')])
       vi.advanceTimersByTime(3000)
       expect(toasts()).toEqual([])

@@ -37,7 +37,7 @@ test('an agent starts a presentation in Basic and the tab stays in Basic; the pe
   const errors = await openApp(page, 'app=basic&sample=layered-system&theme=dark')
 
   // "present": true alone: the interface is hidden, the tab is still in Basic, and the answer says the keys.
-  expect(await agentAsks(page, { present: true })).toBe('done. Presenting. Right click or → for the next view, ← to go back, Esc ends. Slide in hand: view 1 of 3, "Overview".')
+  expect(await agentAsks(page, { present: true })).toBe('done. Presenting. Right click or → for the next view, ← to go back, Space plays and pauses, Esc ends. Slide in hand: view 1 of 3, "Overview".')
   expect(await ui(page, 'showUI')).toBe(false)
   await arrivesAt(page, 'Overview')
   expect(await report(page)).toMatchObject({ appMode: 'basic', presenting: true, slides: { word: 'view', at: 1, count: 3, name: 'Overview' } })

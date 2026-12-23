@@ -120,11 +120,13 @@ async function travelTo(way: readonly ID[], mayMove?: () => boolean): Promise<bo
  * the way, and the diagram that comes dimmed as it was when it left the stage. Where the stage goes out of a
  * diagram, the shape that opens it is selected when it has come out, as after Esc, and stays so. `mayMove` is
  * asked before each move of the walk, out and in through each shape: at a no the stage stays where it has come
- * to. Writes nothing to the drawing. False where the stage did not get there.
+ * to. Where the stage shows the diagram already once it rests, nothing moves and nothing lit is touched. Writes
+ * nothing to the drawing. False where the stage did not get there.
  */
 export async function goToDiagramAt(way: readonly ID[], mayMove: () => boolean): Promise<boolean> {
   if (!useDiagramTransition.getState().steady) await whenDiagramSteady()
   if (!mayMove()) return false
+  if (sameWay(openWay(useDoc.getState().doc), way)) return true
   useUI.getState().clearSelection()
   if (!(await travelTo(way, mayMove))) return false
   dimAsItLeft()

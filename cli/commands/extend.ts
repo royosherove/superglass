@@ -16,6 +16,7 @@ import { readSource } from '../files'
 import { commandName } from '../host/installed'
 import { forgivingId, parseDiagramRef, resolveWhere } from '../where'
 import type { Where } from '../where'
+import { waysToExtendCommand } from './waysToExtend'
 
 /**
  * `superglass extension`: what is added to the app, from a terminal. An extension is data the app reads (a view
@@ -145,6 +146,9 @@ folder extensions/, so it shows for every diagram of that workspace. With a serv
 it, and the app follows at once; without one it works on the folder (--dir). With --dir on a folder that a
 running server serves, an open page is not told of the change: it shows it when it is loaded again or its
 window comes forward. Ask the server instead.
+
+${PRODUCT_NAME.command} ${waysToExtendCommand.name} lists everything you can add of your own, a pack of shapes among it: what each is,
+who makes it and where its steps are.
 
   list                   the kinds that can be added, what is built in, what is added, what is offered
                          and what was taken out

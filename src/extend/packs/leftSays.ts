@@ -1,3 +1,4 @@
+import type { SaysPastFormat } from '../../art/hidesItself'
 import { formatCount } from '../../factory/words'
 import { NAME } from '../../name.mjs'
 import { PACK_FILE, PACK_LIMITS } from './manifest'
@@ -57,6 +58,24 @@ const PICTURE_LEFT: Readonly<Record<PictureLeft, string>> = {
   heavy: `is more than ${formatCount(PACK_LIMITS.svgBytes)} bytes as it is written`,
 }
 
+/** Where a person sees what came of a picture that only a look in the app can judge. */
+const SEE_IT = 'Open the pack in My shapes to see it.'
+
+/** How a sentence of a picture that the app redraws ends: what the app does, and where a person sees what came of it. */
+const REDRAWN_IF_IT_CAN = `the app redraws such a picture if it can. ${SEE_IT}`
+
+/**
+ * What a picture of the artwork format says past the format: `why` it may not show as it is written, and what the
+ * app does `then`. The app redraws a picture whose root sets more. One with an svg element inside or a CDATA
+ * section it keeps as the format reads it where the picture bears a mark of the format or is the size of a
+ * shape, and redraws otherwise: the two readings part on what stands inside, and a section alone may leave nothing.
+ */
+const SAYS_PAST_FORMAT: Record<SaysPastFormat, { why: string; then: string }> = {
+  root: { why: 'its svg element sets more than the artwork format reads', then: REDRAWN_IF_IT_CAN },
+  inner: { why: 'it has an svg element inside its own', then: `the app reads such a picture its own way, and what that element holds may be drawn or left out. ${SEE_IT}` },
+  cdata: { why: 'it has a CDATA section', then: `the app reads such a picture its own way. What the section holds may be drawn or left out, or no shape may come of it. ${SEE_IT}` },
+}
+
 export const LEFT_SAYS = {
   links: (many: number): string => `${counted(many, 'link')} ${was(many)} passed over: ${A_LINK_POINTS_AWAY}`,
   manyPictures: (many: number): string => `${counted(many, 'picture')} more ${was(many)} left: ${formatCount(PACK_LIMITS.icons)} is the most a pack brings.`,
@@ -82,7 +101,9 @@ export const LEFT_SAYS = {
   /** `bound` ends a sentence about the file: which bound of a picture's text it is past. */
   pastBound: (bound: string): string => `The app does not read it: ${bound}.`,
   /** Of a picture that the app redraws in a browser, so that only a look in the app shows what comes of it: `where` as above. */
-  redrawn: (where: string): string => `${where} is not written in the artwork format: the app redraws such a picture if it can. Open the pack in My shapes to see it.`,
+  redrawn: (where: string): string => `${where} is not written in the artwork format: ${REDRAWN_IF_IT_CAN}`,
+  /** Of a picture that is written in the artwork format and says something past it, so that it too is one to look at in the app: `where` as above. */
+  saysMore: (where: string, what: SaysPastFormat): string => `${where} may not show as it is written, because ${SAYS_PAST_FORMAT[what].why}: ${SAYS_PAST_FORMAT[what].then}`,
   /**
    * Of the pictures that an install does not write (./writtenByInstall.ts): `files` are their files, each said in
    * quotation marks, with why. The first three are named, and what a person can do is said once.

@@ -18,7 +18,7 @@ import { INSIDE_WORDS } from './insideWords'
 import { drawingOfTwoLevels, ELSEWHERE, IN_THE_MILL, IN_THE_SIEVE, laidInside, MILL, ONE_CONNECTOR, rowsOfFifty, SACKS, SIEVE, someTurned } from './insideTestkit'
 import { BUDGET, CONNECTORS_BOUND, costOf, SHAPES_BOUND } from './stillBound'
 import { routesPastTheBound, SLICE_STEPS } from './stillRoutes'
-import { goInside, goOut, insideWouldShow, readerGoesInside, takeBack, useWayInside } from './wayInside'
+import { couldGoInside, goInside, goOut, insideWouldShow, readerGoesInside, takeBack, useWayInside } from './wayInside'
 
 vi.mock('../../scene/diagramTransition', async (theApps) => {
   const moves = await theApps<typeof import('../../scene/diagramTransition')>()
@@ -579,5 +579,38 @@ describe('the line of the questions: a press goes first, and of the rests the la
     under = null
     expect(await answersOf(rests)).toEqual(Array.from({ length: 9 }, () => 'no answer'))
     expect(searchSteps() - began).toBeLessThanOrEqual(ONE_SLICE)
+  })
+})
+
+describe('whether a shape of the open diagram holds a diagram that a reader could go into', () => {
+  const now = () => useDoc.getState().doc
+  /** Words that every object answers to, whatever it holds. */
+  const KNOWN_TO_ALL = ['__proto__', 'constructor', 'hasOwnProperty']
+  /** The made-up drawing where "Sacks" names its diagram by `word`. */
+  function withSacksNaming(word: string): ArchDocument {
+    const doc = drawingOfTwoLevels()
+    doc.nodes[SACKS].explodesTo = word
+    return doc
+  }
+
+  it('says yes of a shape that holds a diagram, and no of one that holds none, of one that links elsewhere, of one that is not there, of a word that every object knows and of a diagram named by such a word', () => {
+    const top = drawingOfTwoLevels()
+    const asked = [MILL, SACKS, ELSEWHERE, 'n_granary', ...KNOWN_TO_ALL].map((shape) => couldGoInside(top, shape))
+    const named = KNOWN_TO_ALL.map((word) => couldGoInside(withSacksNaming(word), SACKS))
+    expect([asked, named]).toEqual([[true, false, false, false, false, false, false], [false, false, false]])
+  })
+
+  it('says no of the diagram that the reader came through', async () => {
+    held(withTheMillInTheMesh())
+    await goInside(MILL)
+    const sieve = couldGoInside(now(), SIEVE)
+    await goInside(SIEVE)
+    expect([sieve, openDiagram(), couldGoInside(now(), 'n_mesh')]).toEqual([true, IN_THE_SIEVE, false])
+  })
+
+  it('asks no bound and no route: a diagram of more shapes than the still stage takes is a yes, with no search step', () => {
+    const doc = withTooMuchInTheMill()
+    const steps = searchSteps()
+    expect([couldGoInside(doc, MILL), searchSteps() - steps, vi.mocked(routesPastTheBound).mock.calls.length]).toEqual([true, 0, 0])
   })
 })

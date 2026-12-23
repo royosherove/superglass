@@ -115,8 +115,8 @@ A pack is a folder: one small file that says what the pack is, a `.json` file fo
    code is then 0. With `--json`: `taken` is `true` and every `left` is empty.
 8. **Write the page of the pack**, only after step 7 ends as said:
    `superglass pack check my-pack --page > my-pack/README.md`. The starter's `README.md` is such a page.
-9. **Look at the pictures.** `Left out:` names one the app draws nothing of, `To look at:` one it redraws
-   if it can. Look at each one if your tools show pictures, and ask the person to look once it is installed.
+9. **Look at the pictures.** `Left out:` names one the app draws nothing of, `To look at:` one the check
+   cannot judge. Look at each one if your tools show pictures, and ask the person to look once it is installed.
 
 More that a shape's file may say: `builtin/README.md`, "A pack of shapes".
 

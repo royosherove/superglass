@@ -3,7 +3,7 @@ import { EXTENSION_LIMITS } from '../../extend/format'
 import { ICONS_A_REQUEST } from '../../extend/packs/client'
 import type { Pack } from '../../extend/packs/client'
 import { cardLines, packCard } from '../../extend/packs/card'
-import { pictureCount, NO_TILES, noPackYet, ownSentenceShown, packBrings, packNameOf, packsAreReadFrom, packSays, packTitle, readWaiting, tilesSay, withMoreIcons } from './packs'
+import { pictureCount, NO_TILES, noPackYet, ownNameShown, ownSentenceShown, packBrings, packNameAmong, packNameOf, packsAreReadFrom, packSays, packTitle, readWaiting, tilesSay, withMoreIcons } from './packs'
 import type { IconRoads } from './packs'
 
 const pack = (over: Partial<Pack> = {}): Pack => ({ id: 'hello', name: 'Hello pack', byHand: true, icons: [], shapes: [], mark: 'm1', left: [], faults: [], ...over })
@@ -377,17 +377,20 @@ describe("a pack's name of which nothing shows", () => {
     expect(named('\ufff9\ufffa\ufffb', '\ufffb\ufffa\ufff9')).toBe('Unnamed pack')
   })
 
-  it('is said as it is where one sign of it shows, the signs of an annotation kept where they stand', () => {
-    expect(named('\ufff9a\ufffab\ufffb')).toBe('\ufff9a\ufffab\ufffb')
+  it('is said by the letters of it that show: the signs of an annotation between lines are left out where they stand', () => {
+    expect(named('\ufff9a\ufffab\ufffb')).toBe('ab')
   })
 
-  it("is said as the folder's name where the 40 characters that are shown of it draw nothing", () => {
-    expect(named(`${FILLER.repeat(40)}Late letters`)).toBe('quiet')
+  it('is said by its letters where forty signs that draw nothing stand before them', () => {
+    expect(named(`${FILLER.repeat(40)}Late letters`)).toBe('Late letters')
   })
 
   it('is said as it is where one sign of it shows, a sign that joins signs kept', () => {
     expect(named(`a${JOINER}b`)).toBe(`a${JOINER}b`)
-    expect(named(`${FILLER}x${NO_DOT}`)).toBe(`${FILLER}x${NO_DOT}`)
+  })
+
+  it('is said by its letter where a filler and the Braille pattern with no dot stand beside it', () => {
+    expect(named(`${FILLER}x${NO_DOT}`)).toBe('x')
   })
 
   it("is said as a folder is shown beside a twin: a long folder's name by its beginning and its end, 40 characters in all", () => {
@@ -397,6 +400,114 @@ describe("a pack's name of which nothing shows", () => {
   it('is "Unnamed pack" only where nothing of the folder\'s name shows either', () => {
     expect(named(JOINER, FILLER.repeat(3))).toBe('Unnamed pack')
     expect(named('', ' ')).toBe('Unnamed pack')
+  })
+})
+
+describe('the signs that draw nothing, in the name and the sentence of a pack', () => {
+  const sign = (...codes: number[]): string => String.fromCodePoint(...codes)
+  const JOINER = sign(0x200d)
+  const FILLER = sign(0x3164)
+  const DRAWS_NOTHING = /[\p{Default_Ignorable_Code_Point}\u2800\ufff9-\ufffb]/u
+  /** Every sign that Unicode says is ignored where it stands, the Braille pattern with no dot and the three signs of an annotation. */
+  const swept = (): string[] => {
+    const signs: string[] = []
+    for (let code = 0; code <= 0x10ffff; code += 1) {
+      const one = code >= 0xd800 && code <= 0xdfff ? '' : sign(code)
+      if (one !== '' && DRAWS_NOTHING.test(one)) signs.push(one)
+    }
+    return signs
+  }
+  const FAMILY = sign(0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f467)
+  const HINDI = sign(0x0915, 0x094d, 0x200d, 0x0937)
+  /** What an honest pack writes with such signs: each draws as it is written only with them. */
+  const HONEST: [what: string, written: string][] = [
+    ['an emoji of several pictures', FAMILY],
+    ['a heart drawn as a picture', sign(0x2764, 0xfe0f)],
+    ['a key cap', sign(0x31, 0xfe0f, 0x20e3)],
+    ['the flag of Scotland', sign(0x1f3f4, 0xe0067, 0xe0062, 0xe0073, 0xe0063, 0xe0074, 0xe007f)],
+    ['a Hindi word with a joiner', HINDI],
+    ['a Mongolian word with its vowel separator and a selector', sign(0x1830, 0x1820, 0x1837, 0x180e, 0x1820, 0x182d, 0x180b)],
+    ['a name in ideographs with a selector of a variant', sign(0x845b, 0xe0100, 0x98fe)],
+    ['two words of braille with the pattern with no dot between them', sign(0x2813, 0x2811, 0x2800, 0x2807, 0x2815)],
+  ]
+
+  it('are left out wherever they stand: of more than 4,000 such signs, each between two letters, before them and after them, none stays in a name or a sentence but the joiner (U+200D) between the two letters', () => {
+    const signs = swept()
+    expect(signs.length).toBeGreaterThan(4000)
+    const stays: string[] = []
+    for (const one of signs) {
+      for (const [where, text] of [['between', `a${one}b`], ['before', `${one}ab`], ['after', `ab${one}`]]) {
+        for (const [what, said] of [['name', ownNameShown(text)], ['sentence', ownSentenceShown(text)]]) if (said !== 'ab') stays.push(`${one.codePointAt(0)!.toString(16)} ${where} in a ${what}`)
+      }
+    }
+    expect(stays).toEqual(['200d between in a name', '200d between in a sentence'])
+  })
+
+  it.each(HONEST)('stay where an honest pack writes them: %s is shown as it is written', (_, written) => {
+    expect(ownSentenceShown(`Made of ${written} here.`)).toBe(`Made of ${written} here.`)
+    expect(ownNameShown(`Pack ${written}`)).toBe(`Pack ${written}`)
+  })
+
+  it('keep a joiner between two letters and between two pictures; a joiner at an end, beside a blank or among several in a row is left out', () => {
+    expect(ownSentenceShown(HINDI)).toBe(HINDI)
+    expect(ownSentenceShown(FAMILY)).toBe(FAMILY)
+    expect(ownSentenceShown(`${JOINER}ab${JOINER}`)).toBe('ab')
+    expect(ownSentenceShown(`a ${JOINER}b${JOINER} c`)).toBe('a b c')
+    expect(ownSentenceShown(`a${JOINER.repeat(3)}b`)).toBe('ab')
+    expect(ownSentenceShown(`a${FILLER}${JOINER}b`)).toBe('ab')
+  })
+
+  it('leave the Arabic signs that show a number or a mark where they stand', () => {
+    for (const code of [0x0600, 0x0601, 0x0602, 0x0603, 0x0604, 0x0605, 0x06dd, 0x070f, 0x0890, 0x0891, 0x08e2]) expect(ownSentenceShown(`a${sign(code)}b`), code.toString(16)).toBe(`a${sign(code)}b`)
+  })
+
+  it('leave no blank at an end and no second blank where one stood between two; a blank stays the blank that it is', () => {
+    expect(ownSentenceShown(`${FILLER} Gates ${FILLER} and${FILLER} walls ${sign(0x2800)}`)).toBe('Gates and walls')
+    expect(ownSentenceShown(`Gates${sign(0xa0)}and  walls`)).toBe(`Gates${sign(0xa0)}and  walls`)
+  })
+
+  it('go with half of a pair of surrogates, so that no two halves meet where a sign stood between them', () => {
+    expect(ownSentenceShown(`a${String.fromCharCode(0xd83d)}b`)).toBe('ab')
+    expect(ownNameShown(`a${String.fromCharCode(0xd83d)}${FILLER}${String.fromCharCode(0xde00)}b`)).toBe('ab')
+  })
+
+  it('are out before the cut: 119 of them and a word show the word, and a sentence cut inside a joined emoji ends in a picture and the mark of the cut', () => {
+    expect(ownSentenceShown(`${FILLER.repeat(119)}Word`)).toBe('Word')
+    expect(ownNameShown(`${FILLER.repeat(119)}Word`)).toBe('Word')
+    const cut = ownSentenceShown(`${'s'.repeat(EXTENSION_LIMITS.about - 4)}${FAMILY} and more`)
+    expect(cut).toBe(`${'s'.repeat(EXTENSION_LIMITS.about - 4)}${sign(0x1f468)}\u2026`)
+  })
+
+  it('tell two packs of one name apart by their folders where one name has a sign more that draws nothing', () => {
+    const listed = [pack({ id: 'one', name: 'Kiln' }), pack({ id: 'two', name: `Kiln${FILLER}` })]
+    expect(listed.map((one) => packNameAmong(one, listed))).toEqual(['Kiln (one)', 'Kiln (two)'])
+  })
+
+  /** What two packs in the folders one and two are called, each beside the other. */
+  const calledBeside = (first: string, second: string): string[] => {
+    const listed = [pack({ id: 'one', name: first }), pack({ id: 'two', name: second })]
+    return listed.map((one) => packNameAmong(one, listed))
+  }
+
+  it.each([
+    ['a joiner between two letters', 'Kiln', `Ki${JOINER}ln`],
+    ['a joiner between every two letters', 'Kiln', ['K', 'i', 'l', 'n'].join(JOINER)],
+    ['a selector after an ideograph', `${sign(0x4e00)} pack`, `${sign(0x4e00, 0xfe05)} pack`],
+    ['a selector of the fourteenth plane after an ideograph', `${sign(0x4e00)} pack`, `${sign(0x4e00, 0xe0100)} pack`],
+    ['the vowel separator after a Mongolian letter', `${sign(0x1820)} pack`, `${sign(0x1820, 0x180e)} pack`],
+    ['the selector inside a key cap', `1${sign(0x20e3)} pack`, `1${sign(0xfe0f, 0x20e3)} pack`],
+    ['the selector of a picture after a heart', `${sign(0x2764)} pack`, `${sign(0x2764, 0xfe0f)} pack`],
+    ['the tag letters of a flag after its black flag', `Kiln ${sign(0x1f3f4)}`, `Kiln ${sign(0x1f3f4, 0xe0067, 0xe0062, 0xe0073, 0xe0063, 0xe0074, 0xe007f)}`],
+  ])('tell two packs apart by their folders where their names differ by %s alone, each name shown as it is shown alone', (_, first, second) => {
+    expect(calledBeside(first, second)).toEqual([`${first} (one)`, `${second} (two)`])
+  })
+
+  it.each([
+    ['a Persian name of two joined words', sign(0x0645, 0x06cc, 0x200c, 0x062e, 0x0648, 0x0627, 0x0647, 0x0645), sign(0x06a9, 0x062a, 0x0627, 0x0628)],
+    ['a Hindi name with a joiner after its virama', sign(0x0915, 0x094d, 0x200d, 0x0937), sign(0x0915, 0x092e)],
+    ['a name of one joined picture', FAMILY, sign(0x1f468)],
+  ])('call %s and a plain name beside it by their names alone', (_, honest, plain) => {
+    expect(calledBeside(honest, plain)).toEqual([ownNameShown(honest), plain])
   })
 })
 

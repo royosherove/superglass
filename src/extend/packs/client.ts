@@ -90,7 +90,8 @@ export const texts = (value: unknown): string[] => (Array.isArray(value) ? value
 /**
  * How many of the server's sentences the tab takes of one list, and how many characters of each: what it shows has
  * an end, whatever a server sends. The rows, and the shapes and icons of each, have the server's own bounds
- * (`PACK_ROWS_MOST`, `PACK_LIMITS`).
+ * (`PACK_ROWS_MOST`, `PACK_LIMITS`). A sentence that is cut ends with the mark of a cut, the sentence of a pack
+ * too: the page cleans it and may show fewer characters of it, and the mark tells there that words were left out.
  */
 const SENTENCES_MOST = 4
 const SENTENCE_MOST = 200
@@ -100,7 +101,7 @@ export const sentences = (value: unknown): string[] => texts(value).slice(0, SEN
 function readPack(value: unknown): Pack | null {
   if (!isRaw(value) || typeof value.id !== 'string' || typeof value.name !== 'string') return null
   const mark = typeof value.mark === 'string' ? value.mark : ''
-  const about = typeof value.about === 'string' && value.about !== '' ? { about: value.about } : {}
+  const about = typeof value.about === 'string' && value.about !== '' ? { about: boundedTo(value.about, SENTENCE_MOST) } : {}
   const iconSet = typeof value.iconSet === 'string' && value.iconSet !== '' ? { iconSet: boundedTo(value.iconSet, SENTENCE_MOST) } : {}
   const fromSaid = isRaw(value.from) ? { fromSaid: value.from } : {}
   return { id: value.id, name: value.name, ...about, ...iconSet, byHand: value.from === null, ...fromSaid, icons: texts(value.icons).slice(0, PACK_LIMITS.icons), shapes: texts(value.shapes).slice(0, PACK_LIMITS.shapes), mark, left: sentences(value.left), faults: sentences(value.faults) }

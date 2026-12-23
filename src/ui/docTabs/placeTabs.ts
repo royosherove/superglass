@@ -10,7 +10,6 @@ import type { ArchDocument, ID } from '../../model/types'
 import { inPractice } from '../../persistence/practice'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { sameWay } from '../../visited/history'
 import { diagramAt, openWay } from '../../visited/standing'
 import { goToDiagramAt } from '../visited/go'
 import { useDocTabs } from './store'
@@ -23,6 +22,7 @@ import { bringToFront, stageIsHeld, whyStageIsHeld } from './swap'
  * Undo or saves anything to the workspace (it hears which diagram is open, as at every press that goes into a
  * shape), and nothing moves the stage while it is held (`stageIsHeld`: something is in hand, or a run plays):
  * a press then says why, where the cause is not in the person's hand (`whyStageIsHeld`).
+ * Of several presses the one made last has the stage (`asked`): the walk of an earlier one begins no further move.
  * Which places there are, which is lit and which can be reached is asked of src/docTabs/places.ts.
  */
 
@@ -62,13 +62,40 @@ function pressIsRefused(): boolean {
   return true
 }
 
+/** The number of the press that asked for a place last. */
+let lastPress = 0
+
+/** The presses that asked for a place and have not answered yet. */
+let underWay = 0
+
+/** Whether the press of a tab is still on its way: its walk may yet move the stage. */
+export const tabWalkIsUnderWay = (): boolean => underWay > 0
+
 /**
- * Takes the stage to the diagram at a way once it rests. Whether the stage is held is asked after the wait and
- * again before each move of the walk, out and in: where something came into the hand meanwhile, the stage stays
- * where it has come to and nothing in hand is touched.
+ * The press that asked for a place last, while it is on its way: the tab it asked for (null where it asked for
+ * none: the top, or the way up from a tab that went) and the end of its walk, however that ends.
  */
-function travel(way: readonly ID[]): Promise<boolean> {
-  return goToDiagramAt(way, stageIsFree)
+let lastWalk: { to: string | null; ended: Promise<void> } | null = null
+
+const nothing = (): void => undefined
+
+/**
+ * A press that asks for a place: for the tab `to`, or for no tab. It takes its number at the press itself,
+ * before anything is waited for, and `walk` is handed what to ask before each move: whether the stage is free
+ * and no later press has asked for a place. At a no the stage stays where it has come to, nothing in hand is
+ * touched and nothing is said.
+ */
+async function asked(to: string | null, walk: (mayGoOn: () => boolean) => Promise<boolean>): Promise<boolean> {
+  const mine = ++lastPress
+  underWay++
+  const answer = walk(() => mine === lastPress && stageIsFree())
+  lastWalk = { to, ended: answer.then(nothing, nothing) }
+  try {
+    return await answer
+  } finally {
+    underWay--
+    if (mine === lastPress) lastWalk = null
+  }
 }
 
 /**
@@ -76,6 +103,7 @@ function travel(way: readonly ID[]): Promise<boolean> {
  * diagram. Nothing happens while the stage is held (`pressIsRefused`), and nothing happens or is said where no
  * shape leads to the diagram any more: the tab is then out of sight, and a step back brings both back. Where the
  * drawing came to the front as the workspace has it now, and no shape of it leads to the diagram, that is said.
+ * A press that is refused or finds no way asks for no place: the walk of an earlier press goes on.
  *
  * @returns whether the stage shows the place's diagram now
  */
@@ -85,46 +113,69 @@ export async function goToPlace(key: string): Promise<boolean> {
   const kept = documentOf(place.drawing)
   const tab = tabOf(useDocTabs.getState().strip, place.drawing)
   if (!kept || !tab || wayNow(place, kept) === null) return false
-  if (!(await bringToFront(tab.key))) return false
-  // Read anew: a diagram of the workspace comes back as the workspace has it now.
-  const doc = stage()
-  if (doc.id !== place.drawing) return false
-  const way = wayNow(place, doc)
-  if (way === null) {
-    useUI.getState().toast(noShapeOpens(kept.diagrams?.[place.diagram]?.name ?? ''))
-    return false
-  }
-  return sameWay(openWay(doc), way) || travel(way)
+  return asked(key, async (mayGoOn) => {
+    if (!(await bringToFront(tab.key))) return false
+    // Read anew: a diagram of the workspace comes back as the workspace has it now.
+    const doc = stage()
+    if (doc.id !== place.drawing) return false
+    const way = wayNow(place, doc)
+    if (way === null) {
+      useUI.getState().toast(noShapeOpens(kept.diagrams?.[place.diagram]?.name ?? ''))
+      return false
+    }
+    return goToDiagramAt(way, mayGoOn)
+  })
 }
 
 /**
- * A press on the tab of the drawing in front while one of its places is lit: the stage goes to the top of the
- * drawing. Nothing happens while the stage is held (`pressIsRefused`).
+ * A press on the tab of the drawing in front while one of its places is lit, or while the press of a tab is on
+ * its way (`tabWalkIsUnderWay`): the stage goes to the top of the drawing. Nothing happens while the stage is
+ * held (`pressIsRefused`).
  *
  * @returns whether the stage is at the top now
  */
 export async function goToTop(): Promise<boolean> {
   if (pressIsRefused()) return false
-  return openWay(stage()).length === 0 || travel([])
+  return asked(null, (mayGoOn) => goToDiagramAt([], mayGoOn))
+}
+
+/** Whether a place is the lit one of `places` where the stage stands now. */
+function isLitNow(place: PlaceTab, places: readonly PlaceTab[]): boolean {
+  const doc = stage()
+  return place.drawing === doc.id && lit(places, doc.id, stageTrail(doc)) === place.key
+}
+
+/** The way to the diagram above a place's own, from where the stage stands inside that one. */
+function wayAbove(place: PlaceTab): readonly ID[] {
+  const doc = stage()
+  return openWay(doc).slice(0, stageTrail(doc).indexOf(place.diagram))
 }
 
 /**
  * Takes a place tab off the strip. It asks nothing and loses nothing: the diagram stays in its drawing. Where
  * the tab is the lit one, the stage goes up to the diagram above the place's own, with the shape that opens it
- * selected; a lit tab stays while the stage is held (`pressIsRefused`).
+ * selected. The cross of the tab that the press on its way asked for ends that walk as a later press does: the
+ * stage stays where the walk has come to, and goes up from there where the tab that went would be the lit one,
+ * so the stage does not end inside the diagram of a tab that the cross took. A lit tab, and the tab of the press
+ * on its way, stay while the stage is held (`pressIsRefused`). The cross of any other tab asks for no place
+ * while the press of a tab is on its way: the stage is left to that walk.
  *
  * @returns whether the tab is gone
  */
 export async function closePlace(key: string): Promise<boolean> {
   const place = placeOf(key)
   if (!place) return false
-  const doc = stage()
   const { places } = useDocTabs.getState()
-  const trail = stageTrail(doc)
-  const isLit = place.drawing === doc.id && lit(places, doc.id, trail) === key
-  if (isLit && pressIsRefused()) return false
+  const itsWalk = lastWalk?.to === key ? lastWalk.ended : null
+  const isLit = isLitNow(place, places)
+  if ((isLit || itsWalk) && pressIsRefused()) return false
   useDocTabs.setState({ places: withoutPlace(places, key) })
-  if (isLit) await travel(openWay(doc).slice(0, trail.indexOf(place.diagram)))
+  if (itsWalk || (isLit && !tabWalkIsUnderWay())) {
+    await asked(null, async (mayGoOn) => {
+      if (itsWalk) await itsWalk
+      return isLitNow(place, places) ? goToDiagramAt(wayAbove(place), mayGoOn) : true
+    })
+  }
   return true
 }
 

@@ -36,7 +36,8 @@ export const VIEW_WORDS = { shows: 'Views', does: 'Go to a saved view', unnamed:
 
 /**
  * The words of "Find", which the bar offers while the diagram has the whole screen (./nameFinder.tsx): what the
- * control shows and does, and what its field says while nothing is typed.
+ * control shows and does, what its field says while nothing is typed, and the word at the end of the row of a
+ * found shape that holds a diagram.
  */
 export const FIND_WORDS = {
   shows: 'Find',
@@ -44,6 +45,9 @@ export const FIND_WORDS = {
   field: 'Type a name',
   /** What a reader who hears the page is told when the list changes: how many shapes were found, listed or not. */
   found: (count: number): string => (count === 0 ? 'No shape found' : count === 1 ? '1 shape found' : `${count} shapes found`),
+  open: 'Open',
+  /** What the word Open does, with the name of its shape: the sentence of the app for the mark in the corner of a shape (`badgeHint`, src/scene/nodes/badgeLayout.ts), which the viewer does not carry. */
+  opens: (name: string): string => `Open the diagram inside ${name.trim().replace(/\s+/g, ' ') || 'this shape'}`,
 } as const
 
 /** A control of the bar, by its name in the table of words. */

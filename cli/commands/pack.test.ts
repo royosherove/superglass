@@ -431,6 +431,45 @@ describe('superglass pack check', () => {
       expect(json.code).toBe(EXIT.ok)
     })
 
+    /** A kind of what such a picture says: why it may not show as it is written, and what the app does with it. */
+    type Kind = readonly [because: string, then: string]
+    const ROOT_SETS_MORE: Kind = ['its svg element sets more than the artwork format reads', 'the app redraws such a picture if it can.']
+    const saysMore = (file: string, [because, then]: Kind): string => `"${file}" may not show as it is written, because ${because}: ${then} Open the pack in My shapes to see it.`
+    /** A picture of the format whose root says more than the format reads. */
+    const ROOT_SAYS_MORE = picture(DRAWN).replace('<svg ', '<svg opacity="0" ')
+    /** Pictures that are written in the artwork format and say something past it. */
+    const SAYS_MORE: [what: string, text: string, kind: Kind][] = [
+      ['whose root says an opacity', ROOT_SAYS_MORE, ROOT_SETS_MORE],
+      ['that holds an svg element inside', picture(`<svg>${DRAWN}</svg>`), ['it has an svg element inside its own', 'the app reads such a picture its own way, and what that element holds may be drawn or left out.']],
+      ['that holds a CDATA section', picture(`<![CDATA[${DRAWN}]]>`), ['it has a CDATA section', 'the app reads such a picture its own way. What the section holds may be drawn or left out, or no shape may come of it.']],
+    ]
+
+    it.each(SAYS_MORE)('says of the picture of a shape %s to look at it, with the reason: on the card, as JSON and beside the page; counts it, and ends 0', async (what, text, kind) => {
+      const folder = await copyOfHello(`shape-says-more-${SAYS_MORE.findIndex(([name]) => name === what)}`)
+      await writeFile(path.join(folder, 'shapes/router.svg'), text)
+      const line = saysMore('shapes/router.svg', kind)
+      const said = await check(folder)
+      expect(said.out).toBe(`${HELLO_CARD.replace('"hello"', `"${path.basename(folder)}"`)}\n  To look at: ${line}\nSuperglass takes this pack.`)
+      expect(said).toMatchObject({ code: EXIT.ok, err: '' })
+      const json = await check(folder, '--json')
+      expect(JSON.parse(json.out)).toMatchObject({ taken: true, packs: [{ shapes: 2, icons: 3, ownPictures: 1, left: [], redrawn: [line], faults: [] }] })
+      expect(json.code).toBe(EXIT.ok)
+      const page = await check(folder, '--page')
+      expect(page.err).toContain(`To look at: ${line}`)
+      expect(page.out).toContain('2 shapes and 3 pictures.')
+      expect(page.code).toBe(EXIT.ok)
+    })
+
+    it('takes a pack whose every picture says something past the format: a line for each, all counted, and ends 0', async () => {
+      await mkdir(path.join(root, 'all-say-more'), { recursive: true })
+      for (const name of ['one', 'two']) await writeFile(path.join(root, `all-say-more/${name}.svg`), ROOT_SAYS_MORE)
+      const said = await check('all-say-more')
+      expect(said.out).toBe(
+        `"all-say-more": "all-say-more"\n  No superglass-pack.json here: read as a folder of pictures.\n  Brings 0 shapes and 2 pictures.\n  Samples: "one", "two".\n${['one', 'two'].map((name) => `  To look at: ${saysMore(`${name}.svg`, ROOT_SETS_MORE)}\n`).join('')}Superglass takes this pack.`,
+      )
+      expect(said.code).toBe(EXIT.ok)
+    })
+
     it('says twelve of the pictures to look at and how many more there are, and ends 0', async () => {
       const folder = await copyOfHello('many-redrawn')
       for (let at = 0; at < 20; at++) await writeFile(path.join(folder, `icons/odd-${String(at).padStart(2, '0')}.svg`), REDRAWN[0][1])

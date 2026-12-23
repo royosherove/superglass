@@ -8,6 +8,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { InstalledPack } from '../src/api/copiedPackPage'
+import { saysPastFormat } from '../src/art/hidesItself'
 import { NO_MANIFEST, PACK_FILES_READ, PACK_LIMITS } from '../src/extend/packs/manifest'
 import type { PackIcons, PackListing, PackRow, PackShapes } from '../src/extend/packs/manifest'
 import { ORIGIN_LIMITS, readOrigin, writeOrigin } from '../src/extend/packs/origin'
@@ -1375,6 +1376,92 @@ describe('the look at the pictures of a pack, which a check of a folder takes', 
     await lay('redrawn/nought.svg', picture(`<!-- ${String.fromCodePoint(0)} -->${RECT}<title>made up</title>`))
     await lay('redrawn/linked.svg', picture(`<a href="#top">${RECT}</a>`))
     expect(look('redrawn')).toEqual({ icons: [], shapes: [], left: [], redrawn: ['linked.svg', 'nought.svg', 'outline.svg', 'small.svg'].map(redrawn) })
+  })
+
+  describe('of a picture that is written in the artwork format and says something past it', () => {
+    /** A kind of what such a picture says: why it may not show as it is written, and what the app does with it. */
+    type Kind = readonly [because: string, then: string]
+    const ROOT_SETS_MORE: Kind = ['its svg element sets more than the artwork format reads', 'the app redraws such a picture if it can.']
+    const SVG_INSIDE: Kind = ['it has an svg element inside its own', 'the app reads such a picture its own way, and what that element holds may be drawn or left out.']
+    const HAS_CDATA: Kind = ['it has a CDATA section', 'the app reads such a picture its own way. What the section holds may be drawn or left out, or no shape may come of it.']
+    const SAID_OF_IT = 'may not show as it is written'
+    const saysMore = (file: string, [because, then]: Kind): string => `"${file}" ${SAID_OF_IT}, because ${because}: ${then} Open the pack in My shapes to see it.`
+    /** A picture of the format whose root says `says` beside its box. */
+    const rooted = (says: string, inside = RECT): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" ${says}>${inside}</svg>`
+    const INSIDE = `<svg display="none">${RECT}</svg>`
+    const SECTION = `<![CDATA[${RECT}]]>`
+    const VEILED: [file: string, text: string, kind: Kind][] = [
+      ['a-display.svg', rooted('display="none"'), ROOT_SETS_MORE],
+      ['b-visibility.svg', rooted('visibility="hidden"'), ROOT_SETS_MORE],
+      ['c-opacity.svg', rooted('opacity="0"'), ROOT_SETS_MORE],
+      ['d-style.svg', rooted('style="display:none"'), ROOT_SETS_MORE],
+      ['e-fill.svg', rooted('fill="none"'), ROOT_SETS_MORE],
+      ['f-inside.svg', picture(INSIDE), SVG_INSIDE],
+      ['g-section.svg', picture(SECTION), HAS_CDATA],
+    ]
+
+    it('says to look at it in the app, with the reason: one line each, none left out and none counted off', async () => {
+      for (const [file, text] of VEILED) await lay(`veiled/${file}`, text)
+      expect(look('veiled')).toEqual({ icons: [], shapes: [], left: [], redrawn: VEILED.map(([file, , kind]) => saysMore(file, kind)) })
+      expect(await pack('veiled')).toMatchObject({ icons: VEILED.map(([file]) => path.basename(file, '.svg')), left: [], faults: [] })
+    })
+
+    it('says one line with the first reason of the three where several hold', async () => {
+      await lay('several/root-first.svg', rooted('opacity="0"', `${INSIDE}${SECTION}`))
+      await lay('several/then-inside.svg', picture(`${SECTION}${INSIDE}`))
+      expect(look('several').redrawn).toEqual([saysMore('root-first.svg', ROOT_SETS_MORE), saysMore('then-inside.svg', SVG_INSIDE)])
+    })
+
+    it('says of an outline icon whose root says fill none and a stroke to look at it, and leaves nothing out', async () => {
+      await lay('outlined/ring.svg', rooted('fill="none" stroke="#1f2937" stroke-width="4"', '<circle cx="32" cy="32" r="20"/>'))
+      expect(look('outlined')).toEqual({ icons: [], shapes: [], left: [], redrawn: [saysMore('ring.svg', ROOT_SETS_MORE)] })
+    })
+
+    it('says nothing of a picture whose root says harmless attributes alone, of one with the marks of the format, and of one whose comment holds the letters of the three', async () => {
+      await lay('plain/harmless.svg', rooted('width="64" height="64" id="tile" class="tile"'))
+      await lay('plain/marked.svg', rooted('data-height="12" data-label="face"', RECT.replace('<rect', '<rect data-role="body"')))
+      await lay('plain/comment.svg', picture(`<!-- <svg fill="none"> ${SECTION} -->${RECT}`))
+      expect(look('plain')).toEqual({ icons: [], shapes: [], left: [], redrawn: [] })
+    })
+
+    it('keeps the old sentence of a picture that is not written in the format, whatever its root says', async () => {
+      await lay('not-format/outline.svg', rooted('opacity="0"', '<path d="M8 8L56 56" fill="none" stroke="currentColor"/>'))
+      expect(look('not-format').redrawn).toEqual([redrawn('outline.svg')])
+    })
+
+    it('says no word of the picture: no name and no value of what its root says', async () => {
+      await lay('quiet/root.svg', rooted('some-word="kept-apart"'))
+      const found = look('quiet')
+      expect(found.redrawn).toEqual([saysMore('root.svg', ROOT_SETS_MORE)])
+      expect(JSON.stringify(found)).not.toMatch(/kept-apart|some-word/)
+    })
+
+    it('says each kind within the room of a sentence of a row, and of a name of the most marks, each drawn as nothing and said by its number', async () => {
+      for (const [file, text] of VEILED) await lay(`room-each/${file}`, text)
+      look('room-each').redrawn.forEach((said, at) => expect(said.length - `"${VEILED[at][0]}"`.length, said).toBeLessThanOrEqual(220))
+      const name = `${String.fromCodePoint(0x200d).repeat(PACK_LIMITS.fileName)}.svg`
+      await lay(`room/${name}`, rooted('opacity="0"'))
+      const [line] = look('room').redrawn
+      const named = `"${'\\u200d'.repeat(PACK_LIMITS.fileName)}.svg"`
+      expect(line.startsWith(named)).toBe(true)
+      expect(line.length - named.length).toBeLessThanOrEqual(220)
+      expect(line.length).toBeLessThanOrEqual(PACK_LIMITS.sentence)
+    })
+
+    it('says it of no picture of an example pack that ships, and no picture of them says anything past the format, so the look says of them what it said', async () => {
+      let pictures = 0
+      const examples = path.dirname(HELLO)
+      for (const entry of await readdir(examples, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue
+        const at = path.join(examples, entry.name)
+        expect(picturesNotDrawn(readPack(at, entry.name)).redrawn.filter((line) => line.includes(SAID_OF_IT)), at).toEqual([])
+        for (const file of (await readdir(at, { recursive: true })).filter((one) => one.endsWith('.svg'))) {
+          expect(saysPastFormat(await readFile(path.join(at, file), 'utf8')), path.join(at, file)).toBeNull()
+          pictures += 1
+        }
+      }
+      expect(pictures).toBeGreaterThan(0)
+    })
   })
 
   it('is sure of a picture that the count of its text refuses before any parser is asked: a DOCTYPE that declares an element', async () => {

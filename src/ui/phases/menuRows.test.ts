@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
+import { GRADIENT_COMMAND } from '../../commands/defs/gradientWords'
 import { PICTURE_FILL_COMMAND } from '../../commands/defs/pictureFillWords'
 import { resetApp, select } from '../../commands/defs/testkit'
 import { pressPhase } from '../../commands/phaseShownTestkit'
@@ -55,10 +56,10 @@ describe.each<AppMode>(['factory', 'basic'])('the rows of a shape that changes i
   it('are left out, not greyed, on a shape that is the same in every phase: the menu is the menu without them', () => {
     expect(mine('n_ticket', PILOT)).toEqual([])
     expect(laterRows(AT)).toEqual([])
-    // A ticket takes a picture on its top and a reviewer does not: that one row is the kind of the shape, not its phases.
+    // A ticket takes a picture on its top and a gradient on its fill, and a reviewer neither: those two rows are the kind of the shape, not its phases.
     expect(leafIds(menuOf(REVIEW, PILOT, appMode)).filter((id) => id !== TAKE_BACK && id !== SAME)).toEqual(
-      leafIds(menuOf('n_ticket', PILOT, appMode)).filter((id) => id !== PICTURE_FILL_COMMAND),
+      leafIds(menuOf('n_ticket', PILOT, appMode)).filter((id) => id !== PICTURE_FILL_COMMAND && id !== GRADIENT_COMMAND),
     )
-    expect(leafIds(menuOf('n_ticket', PILOT, appMode))).toContain(PICTURE_FILL_COMMAND)
+    expect(leafIds(menuOf('n_ticket', PILOT, appMode))).toEqual(expect.arrayContaining([PICTURE_FILL_COMMAND, GRADIENT_COMMAND]))
   })
 })

@@ -18,6 +18,7 @@ import { asRead } from '../../ui/wrap/words'
 import { tellFound } from './frameHearing'
 import { HEARD_ONLY, listUnder, nameInARow, ROW_LOOK } from './listOfTheBar'
 import { FIND_WORDS } from './readerBarWords'
+import { couldGoInside, goInside } from './wayInside'
 
 /**
  * "Find" for the reader of an embedded diagram, while the diagram has the whole screen: a word of the bar
@@ -27,7 +28,12 @@ import { FIND_WORDS } from './readerBarWords'
  * how many more there are. Down and Up walk the names; Enter or a press goes to the marked one: the camera
  * frames the shape with its surroundings as the app does (`surroundingsOf`) and the shape is lit as a pointer
  * lights it, so that its card comes (`tellFound`); the light goes at the next key in the field. Escape, or a
- * press more on the word, closes the field.
+ * press more on the word, closes the field. The row of a shape that holds a diagram which the reader could go
+ * into ends with a word of its own, "Open" (`couldGoInside`); Tab goes from the field to the word of the marked
+ * name, and to no other. Enter or a press there goes inside by the one way in of the still stage (`goInside`),
+ * as a press on the mark in the corner of the shape does: no camera is sent. Where the way in says yes the
+ * field closes as Escape closes it and the word has the keyboard; where it says no nothing closes, and the
+ * reader is told what the way in tells (./insidePlate.tsx).
  *
  * A name is what a stranger wrote: it is said as text on one line, cut where it is long. What the reader
  * types stays in the field: it is asked of the open diagram and of nothing else, and it is gone once the field
@@ -174,6 +180,16 @@ export function useNameFinder(hasScreen: boolean, keep: () => boolean): FinderOf
     gone.current = row.id
     tellFound(window, row.id)
   }
+  const enter = (row: NameRow, place: number): void => {
+    mark(place)
+    // The drawing turns before the answer comes and the rows are found anew: the keyboard waits in the field, which stays.
+    field.current?.focus()
+    void goInside(row.id).then((went) => {
+      if (!went || !field.current) return
+      close()
+      word.current?.focus()
+    })
+  }
   const rows = found?.rows ?? []
   const key = (pressed: KeyInAField<HTMLInputElement>): void => {
     if (isImeKey(pressed.nativeEvent)) return
@@ -214,13 +230,23 @@ export function useNameFinder(hasScreen: boolean, keep: () => boolean): FinderOf
   /** The open field with what it found: the names, with the one that Enter goes to marked, and the line under them. */
   const list = listUnder(
     'find',
-    rows.map((row, place) => (
-      <div key={row.id} role="listitem" style={ITEM}>
-        <button type="button" tabIndex={-1} aria-current={place === marked || undefined} title={row.name} style={place === marked ? { ...ROW_LOOK, ...MARKED } : ROW_LOOK} onClick={() => go(row, place)}>
-          {nameInARow(row.name)}
-        </button>
-      </div>
-    )),
+    rows.map((row, place) => {
+      const current = place === marked
+      // A shape with no name is said in its row by what it is; the sentence then says the words of the app for such a shape.
+      const opens = couldGoInside(doc, row.id) ? FIND_WORDS.opens(rowName(doc.nodes[row.id].label, '')) : null
+      return (
+        <div key={row.id} role="listitem" style={opens === null ? ITEM : ITEM_WITH_OPEN}>
+          <button type="button" tabIndex={-1} aria-current={current || undefined} title={row.name} style={{ ...ROW_LOOK, ...(current && MARKED), ...(opens !== null && BESIDE_OPEN) }} onClick={() => go(row, place)}>
+            {nameInARow(row.name)}
+          </button>
+          {opens !== null && (
+            <button type="button" tabIndex={current ? 0 : -1} aria-label={opens} title={opens} style={OPEN} onClick={() => enter(row, place)}>
+              {FIND_WORDS.open}
+            </button>
+          )}
+        </div>
+      )
+    }),
     <>
       {line !== undefined && <div style={LINE}>{line}</div>}
       <span aria-live="polite" style={HEARD_ONLY}>
@@ -236,6 +262,11 @@ export function useNameFinder(hasScreen: boolean, keep: () => boolean): FinderOf
 const FIELD: CSSProperties = { flex: 'none', boxSizing: 'border-box', minWidth: '200px', height: '30px', margin: '2px', padding: '0 8px', border: '1px solid GrayText', borderRadius: '6px', font: 'inherit', color: 'inherit', background: 'transparent' }
 /** A row of the list holds its name from side to side. */
 const ITEM: CSSProperties = { flex: 'none', display: 'flex', flexDirection: 'column' }
+/** A row that ends with the word Open holds its name and the word side by side: a long name gives way and is cut, the word never is. */
+const ITEM_WITH_OPEN: CSSProperties = { flex: 'none', display: 'flex', alignItems: 'center' }
+const BESIDE_OPEN: CSSProperties = { flex: '1 1 auto', minWidth: 0 }
+/** The word Open: a control of its own beside the name, with a rim, inside the height of a row. */
+const OPEN: CSSProperties = { ...ROW_LOOK, height: '26px', margin: '0 4px', padding: '0 7px', border: '1px solid GrayText', whiteSpace: 'nowrap' }
 /** The name that Enter goes to. */
 const MARKED: CSSProperties = { color: 'HighlightText', background: 'Highlight' }
 /** The line under the names: how many more were found, or that nothing was. A reader who hears the page is told how many were found when the list changes, and a name once it is walked to or gone to (`HEARD_ONLY`). */

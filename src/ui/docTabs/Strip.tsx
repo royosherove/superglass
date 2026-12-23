@@ -22,7 +22,7 @@ import './docTabs.css'
 import { FlagPlate } from './FlagPlate'
 import { keepNextDeleteOut } from './lastDelete'
 import { closeTab, keptOnPageOnly } from './openTabs'
-import { closePlace, goToPlace, goToTop, placesOnStrip } from './placeTabs'
+import { closePlace, goToPlace, goToTop, placesOnStrip, tabWalkIsUnderWay } from './placeTabs'
 import type { PlaceOnStrip } from './placeTabs'
 import { notePlaying } from './playing'
 import { useDocTabs } from './store'
@@ -197,7 +197,7 @@ export function DocTabs() {
    */
   const goTo = (key: string, event: MouseEvent, toTop: boolean): void => {
     const came = bringToFront(key)
-    if (toTop) void goToTop()
+    if (toTop || (key === strip.front && tabWalkIsUnderWay())) void goToTop()
     if (event.detail < 2) firstClick.current = { key, came }
   }
 

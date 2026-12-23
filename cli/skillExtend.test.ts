@@ -17,6 +17,7 @@ import { GLOBAL_OPTIONS } from './command'
 import { EXIT } from './errors'
 import type { Io } from './io'
 import { skillDir } from './paths'
+import { waysToExtendCommand } from './commands/waysToExtend'
 import { listFiles } from './skillFiles'
 import { COMMANDS, run } from './run'
 
@@ -310,6 +311,20 @@ describe('how the page and the starter pack reach an agent', () => {
 
   it('the page for people who change the code leads to the page', async () => {
     expect(await readFile(path.resolve(__dirname, '../CONTRIBUTING.md'), 'utf8')).toContain(linkFrom('.'))
+  })
+
+  it('the first page of the repository leads to the entry in one line: the row of the Help menu by its title, the command as it is typed, and the page', async () => {
+    const rows = (await readFile(path.resolve(__dirname, '../README.md'), 'utf8')).split('\n')
+    const leading = rows.filter((row) => row.includes(linkFrom('.')))
+    expect(leading).toHaveLength(1)
+    const [line] = leading
+    // The title of the row of the Help menu, made from the name of the product as the app makes it.
+    expect(line).toContain(`"Extend ${NAME.display}"`)
+    expect(line).toContain(`\`${NAME.command} ${waysToExtendCommand.name}\``)
+    expect(line.startsWith('- **')).toBe(true)
+    expect(line.length).toBeLessThanOrEqual(200)
+    // It is a row of the list among its rows: the next line begins the next one.
+    expect(rows[rows.indexOf(line) + 1].startsWith('- **')).toBe(true)
   })
 
   it('the package ships every example pack, the starter among them', async () => {

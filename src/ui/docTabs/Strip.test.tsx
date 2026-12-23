@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,12 +8,13 @@ import { splitDefs } from '../../commands/meta'
 import { registerCommands, runCommand, unregisterCommands } from '../../commands/registry'
 import { MAX_TABS } from '../../docTabs/tabs'
 import { closeLabel, KEPT, PINNED, STRIP_NAME, TAB_MENU, TITLE, WHY_NOT } from '../../docTabs/words'
+import { useRun } from '../../factory'
 import { tabSaid } from '../../flags/words'
 import { shutdownPersistence } from '../../persistence'
 import { removeRecent } from '../../persistence/recent'
 import { diagram, edit, recordToasts } from '../../persistence/testing/app'
 import { useDoc } from '../../store/docStore'
-import { clearFlag, clearFlags, flagsOf, noteOutsideChange, useFlags } from '../../store/flags'
+import { clearFlag, clearFlags, flagsOf, noteOutsideChange } from '../../store/flags'
 import { useUI } from '../../store/uiStore'
 import { holderAnswers } from '../../scene/overlay/menuByKey'
 import { listenWhileFlagged } from '../flags/listen'
@@ -21,7 +23,7 @@ import { landNext } from './openTabs'
 import { goToPlace, openPlaceOf } from './placeTabs'
 import { useDocTabs } from './store'
 import { DocTabs, ofKept } from './Strip'
-import { freshPage, keyOf, open, openChanged, placeKey, settled, shapeWithDiagram, tabNames } from './testkit'
+import { freshPage, keyOf, open, openChanged, placeKey, settled, shapeWithDiagram, tabNames, walksEnded } from './testkit'
 
 vi.mock('../../samples', async () => (await import('../../persistence/testing/app')).fakeSamplesModule())
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -46,12 +48,13 @@ function pressOn(target: Element): { tookFocus: boolean } {
 const key = (target: Element, name: string, repeat = false) => target.dispatchEvent(new KeyboardEvent('keydown', { key: name, repeat, bubbles: true, cancelable: true }))
 /** Where each tab's diagram is kept, as a screen reader is given it: the second line of the tab's tooltip. */
 const keptWhere = () => tabs().map((tab) => tab.getAttribute('aria-description'))
-/** A person's act and the switch it asks for, drawn. */
+/** A person's act and the switch it asks for, drawn; where the act pressed a tab, once the walk of that press has answered. */
 const doing = async (what: () => void) => {
   await act(async () => {
     what()
     await settled()
     await settled()
+    await walksEnded()
   })
 }
 
@@ -341,12 +344,59 @@ describe('the tab of a diagram inside a shape', () => {
     expect([insideNow(), press.tookFocus, names()]).toEqual([null, false, ['Plan*', 'Inside Billing']])
   })
 
+  it('ends at the top where the tab of its drawing is pressed while the walk to another such tab rests at the top', async () => {
+    const { key } = await billingInATab()
+    let other: string | undefined
+    await doing(() => {
+      const shape = shapeWithDiagram('Sorting')
+      openPlaceOf(shape)
+      other = useDoc.getState().doc.nodes[shape].explodesTo
+    })
+    await doing(() => void goToPlace(key))
+    const came: Array<string | null> = []
+    let pressed = false
+    const stop = useDoc.subscribe((now, before) => {
+      if (now.doc.openDiagramId !== before.doc.openDiagramId) came.push(now.doc.openDiagramId ?? null)
+      if (pressed || now.doc.openDiagramId) return
+      pressed = true
+      queueMicrotask(() => {
+        // The strip is drawn as it stands at the rest: no tab of a diagram inside a shape is lit.
+        flushSync(() => undefined)
+        pressOn(tabs()[0])
+      })
+    })
+    await doing(() => void pressOn(tabs()[2]))
+    stop()
+    expect([pressed, insideNow(), names()]).toEqual([true, null, ['Plan*', 'Inside Billing', 'Inside Sorting']])
+    expect(came).toEqual([null])
+    expect(other).toBeTruthy()
+  })
+
+  it('moves nothing and says nothing at a press on the tab of its drawing while the stage is at the top and a run plays', async () => {
+    await billingInATab()
+    const said = recordToasts()
+    useRun.setState({ playing: true })
+    await doing(() => void pressOn(tabs()[0]))
+    useRun.setState({ playing: false })
+    said.stop()
+    expect([insideNow(), names(), said.messages()]).toEqual([null, ['Plan*', 'Inside Billing'], []])
+  })
+
   it('goes at a press on its cross and the drawing keeps the diagram; a lit one takes the stage up first', async () => {
     const { shape, key } = await billingInATab()
     await doing(() => void goToPlace(key))
     await doing(() => void pressOn(placeTabs()[0].querySelector('.doc-tabs__close')!))
     expect([names(), insideNow()]).toEqual([['Plan*'], null])
     expect(useDoc.getState().doc.nodes[shape].explodesTo).toBeTruthy()
+  })
+
+  it('goes at a press on its cross in the turn of a press on it, and the stage does not go into its diagram', async () => {
+    await billingInATab()
+    await doing(() => {
+      pressOn(placeTabs()[0].querySelector('[role="tab"]')!)
+      pressOn(placeTabs()[0].querySelector('.doc-tabs__close')!)
+    })
+    expect([names(), insideNow()]).toEqual([['Plan*'], null])
   })
 
   it('goes out of sight without a word when its shape is deleted, and stands again when Undo brings the shape back', async () => {
@@ -385,7 +435,6 @@ describe('the tab of a diagram inside a shape', () => {
 
 describe('the flags on what others changed in a diagram whose tab is not in front', () => {
   beforeEach(listenWhileFlagged)
-  afterEach(() => useFlags.setState({ runs: {} }))
 
   it('stand while a diagram of the browser’s own is behind, and as it comes back to the front', async () => {
     await doing(() => void openChanged('Mine'))
@@ -401,8 +450,6 @@ describe('the flags on what others changed in a diagram whose tab is not in fron
 })
 
 describe('the number of flagged changes on a tab that is not in front', () => {
-  afterEach(() => useFlags.setState({ runs: {} }))
-
   /** What each tab's plate says; '' for a tab that wears none. */
   const plates = () => tabs().map((tab) => tab.querySelector('.doc-tabs__flags')?.textContent ?? '')
   /** Where the diagram called `name` is kept, as its tab behind says it with no flag. */

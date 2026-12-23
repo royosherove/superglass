@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { registerViewCommands } from '../../commands/defs/factory'
+import { GRADIENT_COMMAND } from '../../commands/defs/gradientWords'
 import { ADD_HOME_LOOP, homeLoopCommands } from '../../commands/defs/homeLoop'
 import { TITLE } from '../../commands/defs/homeLoopWords'
 import { FILL_WITH_A_PICTURE, PICTURE_FILL_COMMAND } from '../../commands/defs/pictureFillWords'
@@ -89,9 +90,9 @@ interface Selection {
 
 const RUN = ['explain.write', '-', 'doer', 'build.leaveOut', 'scenario.fromHere', '-', ...START_AND_END, '-', 'edit.mark', 'debug.breakpoint']
 const RUN_IN_BASIC = ['explain.write', '-', ...START_AND_END, '-', 'edit.mark', 'debug.breakpoint']
-/** With the row that fills the selection with a picture: every selection of the table holds a box, which draws one on its top. */
-const PLACE = ['suggest.open', 'shape.putIn', PICTURE_FILL_COMMAND, 'layer', 'arrange.taller', 'arrange.shorter']
-const PLACE_IN_BASIC = ['suggest.open', PICTURE_FILL_COMMAND, 'layer', 'arrange.taller', 'arrange.shorter']
+/** With the row that fills the selection with a picture and the row of a gradient on the fill: every selection of the table holds a box, which takes both. */
+const PLACE = ['suggest.open', 'shape.putIn', PICTURE_FILL_COMMAND, GRADIENT_COMMAND, 'layer', 'arrange.taller', 'arrange.shorter']
+const PLACE_IN_BASIC = ['suggest.open', PICTURE_FILL_COMMAND, GRADIENT_COMMAND, 'layer', 'arrange.taller', 'arrange.shorter']
 const ITS_DIAGRAM = ['-', 'diagram.openInTab', 'similar', 'diagram.remove', 'diagram.unwrap']
 
 const SELECTIONS: Selection[] = [
@@ -147,7 +148,7 @@ describe.each(SELECTIONS)('the menu of $of', ({ appMode, choose, first, explainA
   })
 
   it('has every row the one long list had, at its first level or one level down, and none but those that came since', () => {
-    expect(leafIds(menu()).sort()).toEqual([...had, ...START_AND_END, 'file.copyImage.selection', PICTURE_FILL_COMMAND].sort())
+    expect(leafIds(menu()).sort()).toEqual([...had, ...START_AND_END, 'file.copyImage.selection', PICTURE_FILL_COMMAND, GRADIENT_COMMAND].sort())
   })
 })
 
@@ -161,7 +162,7 @@ describe('the menu of a bar of a Sankey', () => {
     expect(idOutline(menu)).toEqual(firstLevel('diagram.open').map((id) => (id === 'shape.turnInto' ? 'sankey' : id)))
     expect(idOutline(rowsUnder(menu, MORE))).toEqual([...CUT_BLOCK, '-', 'shape.turnInto', ...PLACE_IN_BASIC, '-', 'edit.lock'])
     const ofItsSankey = [...SANKEY_STYLE_CHOICES, ...SANKEY_COLOURS_CHOICES].map((choice) => choice.id).concat(SANKEY_STEPS, SANKEY_TIDY, SANKEY_COPY_TABLE, SANKEY_SELECT_WHOLE)
-    expect(leafIds(menu).sort()).toEqual([...ALWAYS, ...OF_ONE_SHAPE, ...START_AND_END, 'file.copyImage.selection', PICTURE_FILL_COMMAND, ...ofItsSankey].sort())
+    expect(leafIds(menu).sort()).toEqual([...ALWAYS, ...OF_ONE_SHAPE, ...START_AND_END, 'file.copyImage.selection', PICTURE_FILL_COMMAND, GRADIENT_COMMAND, ...ofItsSankey].sort())
   })
 })
 

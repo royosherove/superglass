@@ -144,8 +144,8 @@ interface Checked {
 
 /**
  * A pack's card as a check says it: with what a look at each of its pictures found. A picture of which the app
- * surely makes no shape is said as left out and is not counted. One that the app redraws is counted and said
- * apart: the look cannot judge it, so it is not left out.
+ * surely makes no shape is said as left out and is not counted. One that the look cannot judge is counted and
+ * said apart: it is not left out.
  */
 function checked(pack: ReadPack): Checked {
   const card = cardOf(pack)
@@ -709,8 +709,9 @@ cannot be the id of a pack, something stands at the path, or the folder that wou
 named packs; 5 when this copy of ${PRODUCT_NAME.display} has no starter pack.
 Exit code of check: 0 when the app takes everything of every pack that the check can judge, 1 when one has a
 fault or something was left out, when packs of the folder were not looked at, or when the folder is a link or a
-file, 3 when the folder is not there. A line that begins with To look at names a picture that the app redraws:
-the check cannot judge it, and it does not turn the exit code.
+file, 3 when the folder is not there. A line that begins with To look at names a picture that the check cannot
+judge: one that the app redraws, or one written in the artwork format that says more than the format reads,
+which the app reads its own way. It does not turn the exit code.
 Exit code of install: 0 when every pack you asked for is installed, and after a dry run; 1 when a write failed,
 or the folder is a link or a file; 2 when the command line is wrong; 3 when the folder, the workspace or a pack
 of --only is not there, GitHub has no such repository, branch or folder, or the repository holds no pack; 4

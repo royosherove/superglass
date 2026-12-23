@@ -9,7 +9,7 @@ import type { RecentRow } from '../../persistence/recentList'
 import { closeDiagram, openDiagramOf } from '../../scene/diagramTransition'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { goToItems, outlook, press } from './go'
+import { goToDiagramAt, goToItems, outlook, press } from './go'
 import { whose } from './keeper'
 import { useVisited } from './store'
 import { drawingWithADiagramInside, atRest, freshPage, places, visitByHand } from './testkit'
@@ -730,5 +730,21 @@ describe('a lit arrow never names a place it then cannot highlight: every cause,
     await go('back')
     expect([doc().id, selected(), ui().focusLayerIds]).toEqual([home.id, ['a'], ['base']])
     expect([outlook('back').lit, outlook('back').says]).toEqual([false, '“Cache” is on a dimmed layer'])
+  })
+})
+
+describe('going to a diagram by a door that leaves no place visited', () => {
+  it('moves nothing and leaves what is lit where the stage shows the diagram already', async () => {
+    await travel('a')
+    ui().select({ nodeIds: ['x'], edgeIds: [] })
+    const shown = doc()
+    expect(await goToDiagramAt(['a'], () => true)).toBe(true)
+    expect([doc() === shown, selected()]).toEqual([true, ['x']])
+  })
+
+  it('asks before it looks at the stage: at a no it answers false, where the stage shows the diagram too', async () => {
+    await travel('a')
+    expect(await goToDiagramAt(['a'], () => false)).toBe(false)
+    expect(way()).toEqual(['a'])
   })
 })

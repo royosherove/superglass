@@ -31,6 +31,9 @@ const titleOf = (page: Page, id: string) => page.evaluate((command) => (window._
 
 const isInside = (page: Page) => page.evaluate(() => !!window.__app.useDoc.getState().doc.openDiagramId)
 
+/** Asked inside the page: whether the stage rests at the top of the drawing, with no diagram inside a shape open or on its way. */
+const restsAtTheTop = () => !window.__app.useDoc.getState().doc.openDiagramId && window.__app.useUI.getState().diagramTransition === null
+
 /** Adds a shape called `label` with a diagram inside that holds two shapes, and selects it. The stage stays where it is. */
 const shapeWithDiagram = (page: Page, label: string, at = { x: -600, z: -400 }) =>
   page.evaluate(([name, place]) => {
@@ -177,7 +180,7 @@ test('a paste pressed while the stage rests at the top, on its way from one such
   const before = await stage()
   await page.locator(`${PLACE} [role="tab"]`).first().click()
   // The walk goes out to the top and rests there before it goes in.
-  await page.waitForFunction(() => !window.__app.useDoc.getState().doc.openDiagramId && window.__app.useUI.getState().diagramTransition === null, undefined, { polling: 'raf' })
+  await page.waitForFunction(restsAtTheTop, undefined, { polling: 'raf' })
   const top = await stage()
   await page.keyboard.press('ControlOrMeta+v')
   expect(await stage()).toEqual(top)
@@ -188,6 +191,74 @@ test('a paste pressed while the stage rests at the top, on its way from one such
   expect(arrived).toEqual({ steps: before.steps, shapes: 2, inside: true, moving: false })
   await page.keyboard.press('ControlOrMeta+v')
   await expect.poll(stage).toEqual({ ...arrived, steps: before.steps + 1, shapes: 3 })
+})
+
+/**
+ * Shapes with a diagram each, called by these names and standing at these depths, every diagram in a tab; the
+ * stage stays inside the last. Answers the name of the shape that opens each diagram, by the diagram's id.
+ */
+async function eachInATab(page: Page, shapes: ReadonlyArray<readonly [label: string, z: number]>): Promise<Record<string, string>> {
+  const inside: Record<string, string> = {}
+  for (const [label, z] of shapes) {
+    if (await isInside(page)) await page.keyboard.press('Escape')
+    await expect.poll(() => isInside(page)).toBe(false)
+    await viewAtRest(page)
+    const shape = await shapeWithDiagram(page, label, { x: -600, z })
+    inside[await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].explodesTo as string, shape)] = label
+    await page.evaluate((id) => window.__app.runCommand(id), IN_TAB)
+    await expect.poll(() => isInside(page)).toBe(true)
+  }
+  return inside
+}
+
+test('of two clicks on such tabs the one made last has the stage: the second made while the stage rests at the top, the diagram of the first never comes onto it', async ({ page }) => {
+  await openApp(page)
+  const drawing = (await tabs(page))[0].replace(/\*$/, '')
+  const inside = await eachInATab(page, [['Sorting', -400], ['Packing', -100], ['Intake', 200]])
+  await expect.poll(() => tabs(page)).toEqual([drawing, 'Inside Sorting', 'Inside Packing', 'Inside Intake*'])
+  await viewAtRest(page)
+  // Kept inside the page: every diagram that comes onto the stage from now on, in its order; null is the top.
+  const came = await page.evaluateHandle(() => {
+    const seen: Array<string | null> = []
+    let open = window.__app.useDoc.getState().doc.openDiagramId as string | undefined
+    window.__app.useDoc.subscribe((now: { doc: { openDiagramId?: string } }) => {
+      if (now.doc.openDiagramId === open) return
+      open = now.doc.openDiagramId
+      seen.push(open ?? null)
+    })
+    return seen
+  })
+  const place = page.locator(`${PLACE} [role="tab"]`)
+  const second = await place.nth(1).boundingBox()
+  await place.nth(0).click()
+  // The pointer waits over the other tab, so that its click falls within the rest at the top.
+  await page.mouse.move(second!.x + second!.width / 2, second!.y + second!.height / 2)
+  await page.waitForFunction(restsAtTheTop, undefined, { polling: 'raf' })
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect.poll(() => tabs(page)).toEqual([drawing, 'Inside Sorting', 'Inside Packing*', 'Inside Intake'])
+  await viewAtRest(page)
+  expect((await came.jsonValue()).map((diagram) => (diagram === null ? 'the top' : inside[diagram]))).toEqual(['the top', 'Packing'])
+  expect(await tabs(page)).toEqual([drawing, 'Inside Sorting', 'Inside Packing*', 'Inside Intake'])
+})
+
+test('the cross of such a tab, clicked while the stage is on its way to that tab, takes the tab off, and the stage does not end inside its diagram', async ({ page }) => {
+  await openApp(page)
+  const drawing = (await tabs(page))[0].replace(/\*$/, '')
+  await eachInATab(page, [['Sorting', -400], ['Intake', 200]])
+  await expect.poll(() => tabs(page)).toEqual([drawing, 'Inside Sorting', 'Inside Intake*'])
+  await viewAtRest(page)
+  const sorting = page.locator(PLACE).nth(0)
+  const cross = await sorting.locator('.doc-tabs__close').boundingBox()
+  await sorting.locator('[role="tab"]').click()
+  // The pointer waits over the cross of that tab, so that its click falls while the stage is on its way there.
+  await page.mouse.move(cross!.x + cross!.width / 2, cross!.y + cross!.height / 2)
+  await page.waitForFunction(restsAtTheTop, undefined, { polling: 'raf' })
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect.poll(() => tabs(page)).toEqual([`${drawing}*`, 'Inside Intake'])
+  await viewAtRest(page)
+  expect([await isInside(page), await tabs(page)]).toEqual([false, [`${drawing}*`, 'Inside Intake']])
 })
 
 /** The drawing with two shapes that hold a diagram each, “Kitchen” and “Cellar”, both in sight, nothing selected and the stage at rest. */

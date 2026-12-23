@@ -1,3 +1,4 @@
+import { vi } from 'vitest'
 import { resetApp } from '../../commands/defs/testkit'
 import type { FakeCamera } from '../../commands/defs/testkit'
 import type { ArchDocument, CameraPose, ID } from '../../model/types'
@@ -5,13 +6,16 @@ import { initPersistence } from '../../persistence'
 import { keepRecent } from '../../persistence/recent'
 import { diagram, edit, visit } from '../../persistence/testing/app'
 import { useDoc } from '../../store/docStore'
+import { useFlags } from '../../store/flags'
+import { tabWalkIsUnderWay } from './placeTabs'
 import type { Opening } from './placeTabs'
 import { freshTabs, useDocTabs } from './store'
 
 /**
  * For the tests of the diagrams' tabs: the app as it runs, with the real keeping of the browser
  * (`initPersistence`) and the real listener that fits the window to a new diagram (`startStoreSync`, started by
- * `resetApp`), on a first visit's stage, and one tab.
+ * `resetApp`), on a first visit's stage, and one tab. No flag stands on it: what the page before it heard of a
+ * drawing that others changed is said to nobody later.
  */
 export function freshPage(search = ''): FakeCamera & { pose: CameraPose } {
   localStorage.clear()
@@ -20,6 +24,7 @@ export function freshPage(search = ''): FakeCamera & { pose: CameraPose } {
   const camera = resetApp(diagram('First'))
   initPersistence()
   useDocTabs.setState(freshTabs())
+  useFlags.setState({ runs: {} })
   // A camera that stands where it was last put, as the stage's does.
   const stands = Object.assign(camera, { pose: camera.getPose() })
   stands.getPose = () => stands.pose
@@ -64,6 +69,22 @@ export function keyOf(name: string): string {
 
 /** Lets what was put off by a microtask happen: the keeper answers an opening a moment after it heard it. */
 export const settled = (): Promise<void> => Promise.resolve().then(() => undefined)
+
+/** How long a row waits for the presses of tabs that are on their way, in milliseconds: far more than a walk takes on a busy machine. */
+const WALK_BOUND_MS = 20_000
+
+/**
+ * Waits for the walk itself: until every press of a tab that is on its way has answered, however many turns of
+ * the page that takes. The row fails where one has not answered within `WALK_BOUND_MS`.
+ */
+export function walksEnded(): Promise<void> {
+  return vi.waitFor(
+    () => {
+      if (tabWalkIsUnderWay()) throw new Error('the press of a tab is still on its way')
+    },
+    { timeout: WALK_BOUND_MS, interval: 1 },
+  )
+}
 
 /** A shape of the open diagram with a diagram inside that holds one shape. The stage stays where it is. */
 export function shapeWithDiagram(label: string): ID {

@@ -67,14 +67,26 @@ export const PRESENT_DRAWING_TIP = 'Present this drawing'
 type SlideWord = Slides['word']
 
 /**
+ * What the key of Play is said to do while presenting, by the slides that are walked: it plays a run by itself
+ * where a slide is a step, and plays and pauses the data flow where a slide is a saved view. No button of Play
+ * stands on the bare stage, so the sentence of the keys is where a person learns it. The sentence of the phases
+ * names no key of Play.
+ */
+const KEY_OF_PLAY: Partial<Record<SlideWord, string>> = { step: 'plays by itself', view: 'plays and pauses' }
+
+/**
  * What is said for three seconds when presenting starts: the right button and the keys, for the slides of the
  * interface that is presented. The chrome tells this message by its first word (`saysPresentingKeys` in
- * src/ui/chrome/toastList.ts): it must go on beginning "Presenting. ". The key of Play plays a run by itself; a row of saved
- * views has nothing to play. Where presenting starts inside the diagram of a shape (`inside`), Esc leaves that
- * diagram before it ends presenting, and the sentence says so.
+ * src/ui/chrome/toastList.ts): it must go on beginning "Presenting. ". Where presenting starts inside the
+ * diagram of a shape (`inside`), Esc leaves that diagram before it ends presenting, and the sentence says so.
+ *
+ * The sentence of a view has 95 letters, 121 inside a diagram: counted against the pop-up card that says it
+ * (at most 520 px wide, src/ui/chrome/chrome.css), where it takes no more lines than the sentence of a step
+ * at any size of the text. A longer sentence of a view is counted against that card again.
  */
 export function presentingKeys(slide: SlideWord, inside = false): string {
-  const plays = slide === 'step' ? ` ${PLAY_KEY} plays by itself,` : ''
+  const does = KEY_OF_PLAY[slide]
+  const plays = does === undefined ? '' : ` ${PLAY_KEY} ${does},`
   const esc = inside ? 'Esc leaves this diagram, then ends' : 'Esc ends'
   return `Presenting. Right click or → for the next ${slide}, ← to go back,${plays} ${esc}.`
 }

@@ -19,7 +19,8 @@ import { rested } from './embedKit.ts'
 // The drawing is the same after all of it. The build of this file is the build of `npm run build:viewer` with
 // one thing more: the script of its frame ends with a handle that says what the drawing is as a file, where
 // the camera looks, which shape is lit, where a shape stands in the frame, and how long the finder takes, and that
-// goes inside a shape as a press does.
+// goes inside a shape as a press does. The row of a found shape that holds a diagram ends with the word Open: Tab
+// reaches it from the field and Enter goes inside.
 
 test.describe.configure({ mode: 'serial' })
 test.use({ viewport: { width: 1000, height: 700 }, colorScheme: 'dark' })
@@ -429,6 +430,81 @@ test('the slash: in the small frame it opens nothing; on the whole screen it ope
   const unlit = await placeAtRest(page, place, 'ring-unlit.png')
   expect([lit.equals(unlit), await looksAt(stage), await field(stage).inputValue()]).toEqual([false, there, 'van'])
 
+  await turnTheScreen(page, stage, frame, null)
+  expect([await list(stage).count(), (await asked<string>(stage, '__file')) === file, strange(), said]).toEqual([0, true, [], []])
+})
+
+const plate = (stage: Frame): Locator => stage.getByRole('group', { name: /^Inside / })
+/** The words Open of the open list. */
+const opens = (stage: Frame): Locator => list(stage).getByRole('button', { name: /^Open the diagram inside / })
+
+/** The first row of the open list as it is laid, in px: how high it is, whether it and its word Open lie inside the list, how wide its name and the word are, and whether the word shows whole on one line. */
+const laidWithOpen = (stage: Frame): Promise<{ high: number; inside: boolean; name: number; open: number; whole: boolean }> =>
+  list(stage)
+    .getByRole('listitem')
+    .first()
+    .evaluate((row) => {
+      const [name, open] = [...row.querySelectorAll('button')]
+      const [of, within, word] = [row, row.closest('[data-open-list]')!, open].map((part) => part.getBoundingClientRect())
+      const inside = of.left >= within.left && word.right <= within.right && of.top >= within.top && of.bottom <= within.bottom
+      return { high: Math.round(of.height), inside, name: Math.round(name.getBoundingClientRect().width), open: Math.round(word.width), whole: open.scrollWidth <= open.clientWidth && word.height < of.height }
+    })
+
+test('with a keyboard alone on the whole screen: the slash, a name typed, Enter, Tab to the word Open of the shape found, and Enter goes into the diagram inside it; the word Find then has the keyboard, no name inside has Open, and Backspace brings the reader back', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const { frame, stage, strange, said } = await opened(page, diagram)
+  const file = await asked<string>(stage, '__file')
+  const oven = diagram.nodes.n_oven.label
+  await turnTheScreen(page, stage, frame, 'IFRAME')
+
+  await page.keyboard.press('/')
+  await expect(field(stage)).toBeFocused()
+  await page.keyboard.type(oven)
+  await page.keyboard.press('Enter')
+  await expect(stage.locator('[data-card="shape"]')).toBeVisible()
+  await looksAt(stage)
+  await page.keyboard.press('Tab')
+  await expect(opens(stage)).toHaveCount(1)
+  await expect(opens(stage)).toBeFocused()
+  await expect(opens(stage)).toHaveText('Open')
+  expect([(await read(stage))[0], await opens(stage).getAttribute('aria-label')]).toEqual([[oven, 'true'], `Open the diagram inside ${oven}`])
+  const wide = await laidWithOpen(stage)
+  await page.screenshot({ path: join(FOLDER, 'open-1280.png') })
+
+  await page.keyboard.press('Enter')
+  await expect(plate(stage)).toHaveText(`Inside ${oven}Out`)
+  await expect(list(stage)).toHaveCount(0)
+  await expect(word(stage)).toBeFocused()
+  await looksAt(stage)
+  await page.screenshot({ path: join(FOLDER, 'open-inside-1280.png') })
+
+  // Inside, Find lists the names of the diagram that is open there, and none of them holds a diagram.
+  await page.keyboard.press('/')
+  await page.keyboard.type('o')
+  await expect(list(stage).getByRole('listitem').first()).toBeVisible()
+  const inside = (await read(stage)).map(([name]) => name)
+  expect([inside.includes('Oven door'), await opens(stage).count()]).toEqual([true, 0])
+  await page.keyboard.press('Escape')
+  await expect(word(stage)).toBeFocused()
+  await page.keyboard.press('Backspace')
+  await expect(plate(stage)).toHaveCount(0)
+  await looksAt(stage)
+
+  // The same row on a narrow screen: a window takes another size only while no frame of it has the screen.
+  await turnTheScreen(page, stage, frame, null)
+  await page.setViewportSize({ width: 400, height: 640 })
+  await turnTheScreen(page, stage, frame, 'IFRAME')
+  await page.keyboard.press('/')
+  await expect(field(stage)).toBeFocused()
+  await page.keyboard.type(oven)
+  await expect(opens(stage)).toHaveCount(1)
+  const narrow = await laidWithOpen(stage)
+  await page.screenshot({ path: join(FOLDER, 'open-400.png') })
+  console.log(`the row with Open: at 1280 px the name is ${wide.name} px and the word ${wide.open} px; at 400 px the name is ${narrow.name} px and the word ${narrow.open} px`)
+  expect([wide.high, wide.inside, wide.whole, narrow.high, narrow.inside, narrow.whole, await onTheScreen(page)]).toEqual([34, true, true, 34, true, true, 'IFRAME'])
+
+  await page.keyboard.press('Escape')
   await turnTheScreen(page, stage, frame, null)
   expect([await list(stage).count(), (await asked<string>(stage, '__file')) === file, strange(), said]).toEqual([0, true, [], []])
 })

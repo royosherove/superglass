@@ -17,7 +17,7 @@ import { useUI } from '../../store/uiStore'
 import type { UIState } from '../../store/uiStore'
 import { openWay } from '../../visited/standing'
 import { landNext } from './openTabs'
-import { closePlace, goToPlace, goToTop, openPlaceHere, openPlaceOf, whyNoPlaceHere, whyNoPlaceOf } from './placeTabs'
+import { closePlace, goToPlace, goToTop, openPlaceHere, openPlaceOf, placesOnStrip, whyNoPlaceHere, whyNoPlaceOf } from './placeTabs'
 import { useDocTabs } from './store'
 import { freshPage, keyOf, open, openChanged, placeKey as tabOf, settled, shapeWithDiagram, tabNames } from './testkit'
 
@@ -456,5 +456,264 @@ describe('a press that moves nothing says why', () => {
 
   it('in a sentence that fits the line of status', () => {
     expect(Object.values(VIEW_STAYS).filter((sentence) => sentence.length > 120 || !sentence.endsWith('.'))).toEqual([])
+  })
+})
+
+describe('of several presses on tabs, the stage ends where the last one asked', () => {
+  /** What a row writes where the top of the drawing came onto the stage. */
+  const TOP = 'the top'
+
+  /** Four shapes that each open a diagram with a tab, the stage inside the first: the shapes and the keys of their tabs. */
+  async function insideTheFirstOfFour(): Promise<{ shapes: ID[]; keys: string[] }> {
+    const shapes = ['Intake', 'Sorting', 'Packing', 'Dispatch'].map(shapeWithDiagram)
+    const keys = shapes.map((shape) => tabOf(openPlaceOf(shape)))
+    await goToPlace(keys[0])
+    return { shapes, keys }
+  }
+
+  /** What came onto the stage from now on, in its order: the shape that opens each diagram, or the top. */
+  function watchTheStage(): { came: string[]; stop: () => void } {
+    const came: string[] = []
+    let open = store().doc.openDiagramId
+    const stop = useDoc.subscribe((now) => {
+      if (now.doc.openDiagramId === open) return
+      open = now.doc.openDiagramId
+      came.push(openWay(now.doc).at(-1) ?? TOP)
+    })
+    return { came, stop }
+  }
+
+  /** Makes a press once, at the rest at the top between the two moves of a walk. */
+  function atTheRestAtTheTop(press: () => void): () => void {
+    let pressed = false
+    return useDoc.subscribe((now) => {
+      if (pressed || now.doc.openDiagramId) return
+      pressed = true
+      queueMicrotask(press)
+    })
+  }
+
+  /** Makes a press once, in the turn in which the diagram that a shape opens has come onto the stage. */
+  function onceTheStageIsInside(shape: ID, press: () => void): () => void {
+    let pressed = false
+    return useDoc.subscribe((now) => {
+      if (pressed || openWay(now.doc).at(-1) !== shape) return
+      pressed = true
+      press()
+    })
+  }
+
+  /** Makes a press once, when a move of the stage has begun. */
+  function onceAMoveHasBegun(press: () => void): () => void {
+    let pressed = false
+    return useDiagramTransition.subscribe((now) => {
+      if (pressed || now.steady) return
+      pressed = true
+      press()
+    })
+  }
+
+  const whereTheStageIs = (): string => openWay(store().doc).at(-1) ?? TOP
+
+  const litTabs = (): string[] =>
+    placesOnStrip(places(), store().doc, true)
+      .filter((place) => place.lit)
+      .map((place) => place.place.key)
+
+  const tabsThatStand = (): string[] => places().map((place) => place.key)
+
+  const drawingAsItIs = () => ({ steps: store().past.length, redo: store().future.length, dirty: store().dirty })
+
+  /** Whole numbers from 0 up to `below` that are the same in every run. */
+  function seeded(seed: number): (below: number) => number {
+    let state = seed
+    return (below) => {
+      state = (state + 0x6d2b79f5) | 0
+      let mixed = Math.imul(state ^ (state >>> 15), 1 | state)
+      mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
+      return Math.floor((((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296) * below)
+    }
+  }
+
+  it('two tabs pressed in one turn of the page: the second is lit, and the diagram of the first never comes onto the stage', async () => {
+    const { shapes, keys } = await insideTheFirstOfFour()
+    const before = drawingAsItIs()
+    const stage = watchTheStage()
+    const answers = await Promise.all([goToPlace(keys[1]), goToPlace(keys[2])])
+    stage.stop()
+    expect(answers).toEqual([false, true])
+    expect(stage.came).toEqual([TOP, shapes[2]])
+    expect(litTabs()).toEqual([keys[2]])
+    expect(toasts.all).toEqual([])
+    expect(drawingAsItIs()).toEqual(before)
+  })
+
+  it('the second tab pressed at the rest between the two moves of the first walk: the same end', async () => {
+    const { shapes, keys } = await insideTheFirstOfFour()
+    const before = drawingAsItIs()
+    const stage = watchTheStage()
+    let second: Promise<boolean> | undefined
+    const stop = atTheRestAtTheTop(() => (second = goToPlace(keys[2])))
+    const first = await goToPlace(keys[1])
+    stop()
+    expect([first, await second]).toEqual([false, true])
+    stage.stop()
+    expect(stage.came).toEqual([TOP, shapes[2]])
+    expect(litTabs()).toEqual([keys[2]])
+    expect(toasts.all).toEqual([])
+    expect(drawingAsItIs()).toEqual(before)
+  })
+
+  it('a hundred presses in one turn over four tabs and the tab of the drawing: two moves at the most', async () => {
+    const { shapes, keys } = await insideTheFirstOfFour()
+    const before = drawingAsItIs()
+    const next = seeded(2651)
+    const pressed = Array.from({ length: 100 }, () => next(keys.length + 1))
+    const stage = watchTheStage()
+    await Promise.all(pressed.map((at) => (at < keys.length ? goToPlace(keys[at]) : goToTop())))
+    stage.stop()
+    expect(whereTheStageIs()).toBe(shapes[pressed[pressed.length - 1]] ?? TOP)
+    expect(stage.came.length).toBeLessThanOrEqual(2)
+    expect(toasts.all).toEqual([])
+    expect(drawingAsItIs()).toEqual(before)
+  })
+
+  it('a tab and then the tab of the drawing: the top', async () => {
+    const { keys } = await insideTheFirstOfFour()
+    const stage = watchTheStage()
+    expect(await Promise.all([goToPlace(keys[1]), goToTop()])).toEqual([false, true])
+    stage.stop()
+    expect(stage.came).toEqual([TOP])
+  })
+
+  it('the tab of the drawing and then a tab: the diagram of that tab', async () => {
+    const { shapes, keys } = await insideTheFirstOfFour()
+    const stage = watchTheStage()
+    // The move out began within the first press: it ends, and the walk of the second goes from the top.
+    expect(await Promise.all([goToTop(), goToPlace(keys[1])])).toEqual([true, true])
+    stage.stop()
+    expect(stage.came).toEqual([TOP, shapes[1]])
+  })
+
+  it('another tab and then the tab where the stage stands: the stage stays', async () => {
+    const { keys } = await insideTheFirstOfFour()
+    const stage = watchTheStage()
+    expect(await Promise.all([goToPlace(keys[1]), goToPlace(keys[0])])).toEqual([false, true])
+    stage.stop()
+    expect(stage.came).toEqual([])
+    expect(litTabs()).toEqual([keys[0]])
+  })
+
+  it('the tab where the stage stood, pressed once the move out has begun: the stage comes back', async () => {
+    const { shapes, keys } = await insideTheFirstOfFour()
+    const stage = watchTheStage()
+    let back: Promise<boolean> | undefined
+    const stop = onceAMoveHasBegun(() => (back = goToPlace(keys[0])))
+    const first = await goToPlace(keys[1])
+    stop()
+    expect([first, await back]).toEqual([false, true])
+    stage.stop()
+    expect(stage.came).toEqual([TOP, shapes[0]])
+    expect(litTabs()).toEqual([keys[0]])
+  })
+
+  it('one tab pressed twice: the stage goes there once', async () => {
+    const { shapes, keys } = await insideTheFirstOfFour()
+    const stage = watchTheStage()
+    expect(await Promise.all([goToPlace(keys[1]), goToPlace(keys[1])])).toEqual([false, true])
+    stage.stop()
+    expect(stage.came).toEqual([TOP, shapes[1]])
+  })
+
+  it('a press that is refused and a press that finds no way take nothing from the walk under way', async () => {
+    const { shapes, keys } = await insideTheFirstOfFour()
+    store().exitDiagram()
+    store().removeNodes([shapes[3]])
+    await goToPlace(keys[0])
+    const stage = watchTheStage()
+    const walk = goToPlace(keys[1])
+    useRun.setState({ playing: true })
+    const refused = [goToPlace(keys[2]), goToTop()]
+    useRun.setState({ playing: false })
+    const noWay = [goToPlace(keys[3]), goToPlace('no such tab')]
+    expect(await Promise.all([walk, ...refused, ...noWay])).toEqual([true, false, false, false, false])
+    stage.stop()
+    expect(stage.came).toEqual([TOP, shapes[1]])
+    expect(toasts.messages()).toEqual([VIEW_STAYS.playing])
+  })
+
+  it('the cross of the lit tab during the walk of a press to another tab: the tab is gone and the stage ends where the press asked', async () => {
+    const { shapes, keys } = await insideTheFirstOfFour()
+    const stage = watchTheStage()
+    expect(await Promise.all([goToPlace(keys[1]), closePlace(keys[0])])).toEqual([true, true])
+    stage.stop()
+    expect(stage.came).toEqual([TOP, shapes[1]])
+    expect([tabsThatStand(), litTabs()]).toEqual([[keys[1], keys[2], keys[3]], [keys[1]]])
+  })
+
+  it('the cross of a tab in the turn of the press on it: the tab is gone and the stage stays where it was', async () => {
+    const { shapes, keys } = await insideTheFirstOfFour()
+    const stage = watchTheStage()
+    expect(await Promise.all([goToPlace(keys[1]), closePlace(keys[1])])).toEqual([false, true])
+    stage.stop()
+    expect([stage.came, whereTheStageIs()]).toEqual([[], shapes[0]])
+    expect([tabsThatStand(), litTabs()]).toEqual([[keys[0], keys[2], keys[3]], [keys[0]]])
+    expect(toasts.all).toEqual([])
+  })
+
+  it('the cross of a tab at the rest between the two moves of the walk to it: the tab is gone and the stage stays at the top', async () => {
+    const { keys } = await insideTheFirstOfFour()
+    const stage = watchTheStage()
+    let closed: Promise<boolean> | undefined
+    const stop = atTheRestAtTheTop(() => (closed = closePlace(keys[1])))
+    expect(await goToPlace(keys[1])).toBe(false)
+    stop()
+    expect(await closed).toBe(true)
+    stage.stop()
+    expect([stage.came, whereTheStageIs()]).toEqual([[TOP], TOP])
+    expect([tabsThatStand(), litTabs()]).toEqual([[keys[0], keys[2], keys[3]], []])
+  })
+
+  it('the cross of a tab once the walk to it has brought its diagram onto the stage: the tab is gone and the stage goes up out of the diagram', async () => {
+    const { shapes, keys } = await insideTheFirstOfFour()
+    const stage = watchTheStage()
+    let closed: Promise<boolean> | undefined
+    const stop = onceTheStageIsInside(shapes[1], () => (closed = closePlace(keys[1])))
+    await goToPlace(keys[1])
+    stop()
+    expect(await closed).toBe(true)
+    stage.stop()
+    expect([stage.came, whereTheStageIs()]).toEqual([[TOP, shapes[1], TOP], TOP])
+    expect([tabsThatStand(), litTabs()]).toEqual([[keys[0], keys[2], keys[3]], []])
+  })
+
+  it('the cross of the lit tab in the turn of a press on that tab: the tab is gone and the stage goes up out of the diagram', async () => {
+    const { keys } = await insideTheFirstOfFour()
+    const stage = watchTheStage()
+    expect(await Promise.all([goToPlace(keys[0]), closePlace(keys[0])])).toEqual([false, true])
+    stage.stop()
+    expect([stage.came, whereTheStageIs()]).toEqual([[TOP], TOP])
+    expect([tabsThatStand(), litTabs()]).toEqual([[keys[1], keys[2], keys[3]], []])
+  })
+
+  it('the cross of a tab during the walk to it while a run plays: the tab stays, why is said, and the walk goes on', async () => {
+    const { shapes, keys } = await insideTheFirstOfFour()
+    const walk = goToPlace(keys[1])
+    useRun.setState({ playing: true })
+    const closed = closePlace(keys[1])
+    useRun.setState({ playing: false })
+    expect(await Promise.all([walk, closed])).toEqual([true, false])
+    expect([whereTheStageIs(), litTabs()]).toEqual([shapes[1], [keys[1]]])
+    expect(tabsThatStand()).toEqual(keys)
+    expect(toasts.messages()).toEqual([VIEW_STAYS.playing])
+  })
+
+  it('the cross of the lit tab and then a tab: the tab pressed wins over the walk up', async () => {
+    const { shapes, keys } = await insideTheFirstOfFour()
+    const stage = watchTheStage()
+    expect(await Promise.all([closePlace(keys[0]), goToPlace(keys[1])])).toEqual([true, true])
+    stage.stop()
+    expect(stage.came).toEqual([TOP, shapes[1]])
+    expect(litTabs()).toEqual([keys[1]])
   })
 })

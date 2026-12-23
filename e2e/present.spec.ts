@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { drag, openApp, ui, viewAtRest } from './helpers.ts'
+import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { PLAY_KEY } from './keys.ts'
 
 /*
@@ -85,7 +86,7 @@ test('Basic: the button "Present" starts on the first saved view, the keys and t
   await expect(page.locator(PRESENT), '"Present" is in Basic’s top bar at 1280 px').toBeVisible()
   await pressPresent(page)
   expect(await interfaceShown(page)).toBe(false)
-  await expect(page.locator('.chrome-toast', { hasText: 'Presenting. Right click or → for the next view, ← to go back, Esc ends.' })).toBeVisible()
+  await expect(page.locator('.chrome-toast', { hasText: 'Presenting. Right click or → for the next view, ← to go back, Space plays and pauses, Esc ends.' })).toBeVisible()
   await arrivesAt(page, 'Overview')
 
   await page.keyboard.press('ArrowRight')
@@ -534,5 +535,51 @@ for (const [where, query] of [
     expect(await afterEsc(page), 'the third Esc, on the top diagram: presenting ends').toEqual({ presenting: false, open: null })
     expect(await interfaceShown(page)).toBe(true)
     expect(errors).toEqual([])
+  })
+}
+
+/**
+ * The card that says the keys of presenting, once it has come in and its letters are there: what it says, how
+ * many lines its words take (their height by their line height) and whether the whole card lies in the window.
+ */
+async function keysCard(page: Page): Promise<{ said: string; lines: number; inWindow: boolean }> {
+  const card = page.locator('.chrome-toast:not([data-leaving])', { hasText: /^Presenting\./ })
+  await expect(card).toBeVisible()
+  return card.evaluate(async (card) => {
+    await document.fonts.ready
+    await Promise.all(card.getAnimations().map((coming) => coming.finished))
+    const words = card.querySelector('.chrome-toast__text')!
+    const box = card.getBoundingClientRect()
+    return {
+      said: words.textContent ?? '',
+      lines: Math.round(words.getBoundingClientRect().height / parseFloat(getComputedStyle(words).lineHeight)),
+      inWindow: box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight,
+    }
+  })
+}
+
+for (const [where, shell] of [
+  ['the classic interface', 'shell=full'],
+  ['the simple interface', 'shell=lean'],
+]) {
+  test(`Basic at the largest text, ${where}: the card of the keys says whole that ${PLAY_KEY} plays and pauses, lies in the window and takes no more lines than the card of AI factory`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const largest = TEXT_STEPS.at(-1)!.step
+    // The text size is the browser's to keep: it stands there before the page loads.
+    await page.addInitScript((step) => window.localStorage.setItem('superglass.textSize', JSON.stringify({ step })), largest)
+    const cardOf = async (app: string) => {
+      const errors = await openApp(page, `app=${app}&sample=layered-system&theme=dark&${shell}`)
+      expect(await page.evaluate(() => document.documentElement.getAttribute('data-text-size'))).toBe(largest)
+      await viewAtRest(page)
+      await page.keyboard.press('Shift+5')
+      await expect.poll(() => presenting(page)).toBe(true)
+      return { ...(await keysCard(page)), errors }
+    }
+    const factory = await cardOf('factory')
+    const basic = await cardOf('basic')
+    expect(basic.said).toBe(`Presenting. Right click or → for the next view, ← to go back, ${PLAY_KEY} plays and pauses, Esc ends.`)
+    expect(basic.inWindow, 'the whole card lies in the window').toBe(true)
+    expect(basic.lines, 'no more lines than the card of AI factory at the same size').toBeLessThanOrEqual(factory.lines)
+    expect([...factory.errors, ...basic.errors]).toEqual([])
   })
 }

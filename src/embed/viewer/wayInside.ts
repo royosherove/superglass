@@ -158,17 +158,28 @@ export function insideWouldShow(doc: ArchDocument, nodeId: ID, waits?: () => boo
   })
 }
 
+/** The diagram that a shape of `doc` holds. An id may be any word: the drawing's own entries alone are asked. */
+function heldBy(doc: ArchDocument, nodeId: ID): SubDiagram | undefined {
+  const held = Object.hasOwn(doc.nodes, nodeId) ? doc.nodes[nodeId].explodesTo : undefined
+  return held !== undefined && Object.hasOwn(subDiagramsOf(doc), held) ? subDiagramsOf(doc)[held] : undefined
+}
+
+/**
+ * Whether a shape of `doc`, the open diagram, holds a diagram that a reader could go into: one that the drawing
+ * carries and that the reader is not in and did not come through. It asks no bound and no route, so a list may
+ * ask it of every row: whether the still stage would show the diagram is the answer of a press (`goInside`).
+ */
+export const couldGoInside = (doc: ArchDocument, nodeId: ID): boolean => heldBy(doc, nodeId) !== undefined && canEnter(doc, nodeId)
+
 /**
  * The routes are asked of the diagram as the store will hold it once it is open, with the same shapes and
  * connectors: the stage that draws it then finds them made, and so does the small model of it.
  */
 async function answerAbout({ doc, nodeId, waits }: Asked): Promise<Inside> {
   if (waits && !waits()) throw NOBODY_WAITS
-  // An id may be any word: the drawing's own entries alone are asked.
-  const held = Object.hasOwn(doc.nodes, nodeId) ? doc.nodes[nodeId].explodesTo : undefined
-  const inside = held !== undefined && Object.hasOwn(subDiagramsOf(doc), held) ? subDiagramsOf(doc)[held] : undefined
+  const inside = heldBy(doc, nodeId)
   if (!inside) return 'none'
-  if (!canEnter(doc, nodeId)) return 'open'
+  if (!couldGoInside(doc, nodeId)) return 'open'
   if (pastTheBound.has(inside) || overTheBound(inside, homeLoopsOf(inside).length)) return 'too large'
   if (!(await routesPastTheBound({ ...doc, ...contentOf(inside) }, ROUTE_STEPS_BOUND, handBackFor(waits)))) return 'shown'
   pastTheBound.add(inside)

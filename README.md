@@ -46,8 +46,8 @@ npx superglass start
   the Open Factory Spec, for the stations and gates of a software factory, for the accounts, regions and networks
   of a cloud, and AWS's own service icons.
 - **More shapes**: packs to install, such as entity relationship and UML, and a template for making your own, in
-  [superglass-extra-shapes](https://github.com/royosherove/superglass-extra-shapes).
-  Install one with `superglass pack install royosherove/superglass-extra-shapes/uml`.
+  [superglass-extra-shapes](https://github.com/royosherove/superglass-extra-shapes). Install one with `superglass pack install royosherove/superglass-extra-shapes/uml`.
+- **Add your own**: shapes, icon sets, views and rules. Choose "Extend Superglass" in the Help menu, or run `superglass extend` in a terminal. [The steps to make each](skills/superglass/extend.md).
 - **Diagrams that run**: click "AI factory" to tell a story step by step, simulate a day of load and find the bottleneck.
 - **Sankey diagrams**: copy three columns of a spreadsheet (from, to, amount), paste them onto the drawing, and a Sankey diagram appears. Change its amounts, move its bars, bend its bands and play it: [Sankey diagrams](docs/sankey.md).
 - **Chat with an agent**: your own coding agent, such as Claude Code, draws in the diagram you have open.

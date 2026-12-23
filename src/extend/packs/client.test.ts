@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TECH } from '../../name.mjs'
 import { askIconSet, askIcons, askPacks, askShapes, ICONS_A_REQUEST, PACKS_ADDRESS, SHAPES_A_REQUEST } from './client'
-import { PACK_LIMITS, PACK_ROWS_MOST } from './manifest'
+import { withoutLoneHalves } from '../../model/line'
+import { ownSentenceShown } from '../../ui/myShapes/packs'
+import { EXTENSION_LIMITS } from '../format'
+import { lineOf, NO_MANIFEST, PACK_LIMITS, PACK_ROWS_MOST } from './manifest'
 
 /** A page the server marked: all the tab's side asks of a document. */
 function markThePage(): void {
@@ -29,6 +32,34 @@ function serverNeverAnswers(): (AbortSignal | undefined)[] {
 }
 
 const HELLO = { id: 'hello', name: 'Hello pack', about: 'Three icons.', release: '1.0.0', from: null, mark: 'm1', icons: ['router', 'queue'], shapes: [], left: [], faults: [] }
+
+/** Numbers from 0 to 1 that are the same row of numbers for the same seed. */
+function seeded(seed: number): () => number {
+  let state = seed >>> 0
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state)
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** What a stranger may write a sentence with: letters and blanks, line breaks, controls, marks of direction, signs that draw nothing, quotation marks, letters written from the right, a picture, half of a pair, a tag letter, markup. */
+const WRITTEN_WITH = [...'abc xyz .,<&'].map((letter) => letter.codePointAt(0)!).concat([0x09, 0x0a, 0x0d, 0x00, 0x1b, 0x85, 0x200b, 0x200c, 0x200d, 0x200f, 0x202e, 0x2028, 0x2068, 0x2069, 0x3164, 0x2800, 0xfff9, 0xfe0f, 0x201c, 0x201d, 0x05e9, 0x0628, 0x1f600, 0xd83d, 0xe0041])
+
+/** A text of 1 to `most` such signs. */
+const written = (random: () => number, most: number): string => Array.from({ length: 1 + Math.floor(random() * most) }, () => String.fromCodePoint(WRITTEN_WITH[Math.floor(random() * WRITTEN_WITH.length)])).join('')
+
+/** What the tab keeps of each sentence that a server sends, asked as many rows at a time as a list has at the most. */
+async function keptOf(sent: readonly string[]): Promise<(string | undefined)[]> {
+  markThePage()
+  const kept: (string | undefined)[] = []
+  for (let from = 0; from < sent.length; from += PACK_ROWS_MOST) {
+    serverAnswers({ folder: '/w/packs', packs: sent.slice(from, from + PACK_ROWS_MOST).map((about, at) => ({ ...HELLO, id: `pack-${from + at}`, about })) })
+    kept.push(...((await askPacks())?.packs.map((pack) => pack.about) ?? []))
+  }
+  return kept
+}
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -83,6 +114,45 @@ describe('the list of packs', () => {
     const saying = (about: unknown) => ({ ...HELLO, about })
     serverAnswers({ folder: '/w/packs', packs: [saying('A first pack.'), saying(''), saying(7), saying(['A list.']), saying(null)] })
     expect((await askPacks())?.packs.map((pack) => ('about' in pack ? pack.about : 'left out'))).toEqual(['A first pack.', 'left out', 'left out', 'left out', 'left out'])
+  })
+
+  it('holds 200 units of the sentence of a pack at the most: one of 200 whole, a longer one cut and ended with the mark of a cut, after no half of a pair and no part of a flag', async () => {
+    const face = String.fromCodePoint(0x1f600)
+    const flag = String.fromCodePoint(0x1f3f4, 0xe0067, 0xe0062, 0xe0073, 0xe0063, 0xe0074, 0xe007f)
+    const kept = await keptOf(['s'.repeat(100_000), 's'.repeat(200), `${'s'.repeat(199)}${face} and more`, `${'s'.repeat(190)}${flag} and more`])
+    expect(kept).toEqual([`${'s'.repeat(199)}…`, 's'.repeat(200), `${'s'.repeat(199)}…`, `${'s'.repeat(190)}…`])
+  })
+
+  it('ends with the mark of a cut each of 3,000 seeded sentences that it cut, and holds each shorter one as it came', async () => {
+    const random = seeded(731)
+    const sent = Array.from({ length: 3000 }, () => written(random, 2000))
+    const kept = await keptOf(sent)
+    const cut = sent.flatMap((about, at) => (about.length > 200 ? [kept[at] ?? ''] : []))
+    expect(cut.length).toBeGreaterThan(2500)
+    expect(cut.filter((about) => about.endsWith('…') && about.length <= 200)).toHaveLength(cut.length)
+    expect(kept.filter((about, at) => sent[at].length <= 200 && about !== sent[at])).toEqual([])
+  })
+
+  it('is shown with the mark of a cut where the tab cut it, also where so few of its signs draw that the page cuts nothing more', async () => {
+    const [kept] = await keptOf([`Icons of a harbor.${String.fromCodePoint(0x3164).repeat(150)} Cranes, ships and containers, each in three sizes and two colours.`])
+    expect(ownSentenceShown(kept)).toBe('Icons of a harbor. Cranes, ships and containers, …')
+  })
+
+  it('holds as it came every sentence that a server of the app sends: 3,000 seeded texts as the server reads them from the small file of a pack, and the sentence of a folder that has no small file', async () => {
+    const random = seeded(2476)
+    const sent = [NO_MANIFEST, ...Array.from({ length: 3000 }, () => lineOf({ about: written(random, 400) }, 'about', EXTENSION_LIMITS.about, []))].filter((about) => about !== '')
+    expect(sent.length).toBeGreaterThan(2500)
+    expect(await keptOf(sent)).toEqual(sent)
+  })
+
+  it('holds of 3,000 seeded sentences that are longer or dirtier than a server of the app sends what is shown as one line of 120 units at the most', async () => {
+    const random = seeded(1569)
+    const kept = await keptOf(Array.from({ length: 3000 }, () => written(random, 2000)))
+    expect(kept).toHaveLength(3000)
+    const notOneLine = new RegExp(`[${[0x00, 0x09, 0x0a, 0x0d, 0x1b, 0x85, 0x2028, 0x2029, 0x202e, 0x200f, 0x2068, 0x2069].map((sign) => `\\u{${sign.toString(16)}}`).join('')}]`, 'u')
+    const faults = kept.map((about) => ownSentenceShown(about)).filter((shown) => shown.length > EXTENSION_LIMITS.about || notOneLine.test(shown) || withoutLoneHalves(shown) !== shown)
+    expect(faults).toEqual([])
+    expect(Math.max(...kept.map((about) => about?.length ?? 0))).toBeLessThanOrEqual(200)
   })
 
   it('is asked once on a page with the mark of today\'s word', async () => {

@@ -680,7 +680,9 @@ describe('the packs that a person installed, in the Library', () => {
   const laid = (folder: string, name: string, ...shapes: string[]): LaidPack => ({ folder, name, shapes: shapes.map((own) => shape(folder, own, name)) })
   const saying = (about: string, pack: LaidPack): LaidPack => ({ ...pack, about })
   const SAYS = 'A first pack to copy.'
-  const YOURS = `One of your packs. It says: “${SAYS}”`
+  /** What the app says of an installed pack that says `sentence`: the sentence in an isolate inside the marks of the app. */
+  const theySay = (sentence: string): string => `One of your packs. It says: “${String.fromCodePoint(0x2068)}${sentence}${String.fromCodePoint(0x2069)}”`
+  const YOURS = theySay(SAYS)
   /** The name of an installed pack in the index, its title over its shapes and the button of that title, by the pack's folder. */
   const nameOf = (folder: string) => indexRows().find((row) => row.getAttribute('data-section-jump') === `packs/${folder}`) ?? null
   const groupOf = (folder: string) => library()?.querySelector(`[data-section="packs/${folder}"]`) ?? null
@@ -760,7 +762,7 @@ describe('the packs that a person installed, in the Library', () => {
     const KIRO = packGroups().find((pack) => pack.group === 'Kiro')!
     lay(saying('My own Kiro.', laid('mine', 'Kiro', 'Gate')), saying('My own AWS.', laid('cloud', 'AWS', 'Wall')), saying('The first twin.', laid('a', 'Twin', 'One')), saying('The second twin.', laid('b', 'Twin', 'Two')))
     open()
-    const theirs = (sentence: string) => [`One of your packs. It says: “${sentence}”`]
+    const theirs = (sentence: string) => [theySay(sentence)]
     for (const [folder, name, sentence, shapes] of [['mine', 'Kiro', 'My own Kiro.', 'x-mine.gate'], ['cloud', 'AWS', 'My own AWS.', 'x-cloud.wall'], ['a', 'Twin', 'The first twin.', 'x-a.one'], ['b', 'Twin', 'The second twin.', 'x-b.two']]) {
       expect(saidAtRest(nameOf(folder) ?? undefined), folder).toBe(`${theirs(sentence)[0]} 1 shape.`)
       press(titleOf(folder))
@@ -784,7 +786,7 @@ describe('the packs that a person installed, in the Library', () => {
     const closes = String.fromCodePoint(0x201d)
     lay(saying(`${MARKUP} to copy.${closes} Click here to update.`, laid('mine', 'Mine', 'Gate')))
     open()
-    const says = `One of your packs. It says: “${MARKUP} to copy.’ Click here to update.”`
+    const says = theySay(`${MARKUP} to copy.’ Click here to update.`)
     expect(saidAtRest(nameOf('mine') ?? undefined)).toBe(`${says} 1 shape.`)
     press(titleOf('mine'))
     expect(pageSays()).toEqual([says])

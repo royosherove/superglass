@@ -1,5 +1,7 @@
 import { CROSSING } from '../../commands/defs/crossesWords'
 import { REACH } from '../../commands/defs/threatReachWords'
+import { whyNoGradient } from '../../commands/defs/gradientCommand'
+import { GRADIENT_COMMAND, NO_GRADIENT_HERE } from '../../commands/defs/gradientWords'
 import { ADD_HOME_LOOP, HIDE_LOOP_PART, twoShapesAlone } from '../../commands/defs/homeLoop'
 import { LOOP_COLOURS, REVERSE_LOOP } from '../../commands/defs/homeLoopChange'
 import { ADD_POINT, PLAIN_SHAPE } from '../../commands/defs/homeLoopShape'
@@ -324,6 +326,9 @@ function shapeMenu(at: Point): MenuItem[] {
       ...present([ofRegistry('suggest.open', at), ofRegistry(PUT_IN, at)]),
       // A picture on the top of the selected shapes, only while one of them draws one: the command's row, in its words.
       ...present([ofRegistry(PICTURE_FILL_COMMAND, at)]).filter((row) => !row.disabled),
+      // A gradient on the fill of the selected shapes: the command's row, in its words, greyed with its reason where a
+      // look of the drawing coloured the fill, and left out only where the command says that no selected shape takes one.
+      ...(whyNoGradient() === NO_GRADIENT_HERE ? [] : present([ofRegistry(GRADIENT_COMMAND, at)])),
       submenu('layer', 'Move to layer', moveToLayerItems(nodeIds)),
       // A shape's height, where a right click finds it in both views: the two commands' rows, in the commands' words.
       ...present([ofRegistry('arrange.taller', at), ofRegistry('arrange.shorter', at)]),

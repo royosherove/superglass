@@ -25,6 +25,9 @@ const SHAPE_FILES: Record<string, string> = {
   queue: JSON.stringify({ name: 'Queue', hint: 'Where my own work waits', group: 'Tools', kind: 'box' }),
 }
 
+/** The isolate in which the app lays the sentence of an installed pack, inside its quotation marks: its first sign and its last. */
+const [ISOLATED, RELEASED] = [0x2068, 0x2069].map((sign) => String.fromCodePoint(sign))
+
 const pack = (id: string, name: string, icons: string[], shapes: string[] = [], about = '') => ({ id, name, about, release: '1.0.0', from: null, mark: '1', icons, shapes, left: [], faults: [] })
 const MARKUP = '<b>Second</b> pack'
 const SECOND = pack('second', MARKUP, [], ['router', 'gate'])
@@ -220,7 +223,7 @@ test.describe('The packs of the workspace in the Library', () => {
     const FIRST = pack('first', 'First pack', [], ['router', 'gate'], `A ${MARKUP} to copy.`)
     const NAMED_KIRO = pack('mykiro', 'Kiro', [], ['queue'], 'My own Kiro shapes.')
     const QUIET = pack('quiet', 'Quiet pack', [], ['gate'])
-    const inMarks = (sentence: string): string => `One of your packs. It says: “${sentence}”`
+    const inMarks = (sentence: string): string => `One of your packs. It says: “${ISOLATED}${sentence}${RELEASED}”`
     const saysFirst = inMarks(`A ${MARKUP} to copy.`)
     await markedForPacks(page)
     const asked = await packRoutes(page, { packs: [FIRST, NAMED_KIRO, QUIET] })
@@ -302,6 +305,78 @@ test.describe('The packs of the workspace in the Library', () => {
 
     // From the opening of the Library on, the server was asked nothing.
     expect(asked).toHaveLength(4)
+    expect(errors).toEqual([])
+  })
+
+  test('the closing mark and the count of the app stand after the sentence of a pack, whichever way its letters are written: a sentence that ends in a Hebrew word, one in Arabic letters and one that begins in Hebrew each keep the mark on their right and the count after it; a plain sentence keeps the box of its tooltip', async ({ page }) => {
+    const hebrew = String.fromCodePoint(0x05e9, 0x05e2, 0x05e8)
+    const arabic = `${String.fromCodePoint(0x0628, 0x0627, 0x0628)} ${String.fromCodePoint(0x0643, 0x0628, 0x064a, 0x0631)}`
+    const SAID: [folder: string, sentence: string][] = [
+      ['ends', `Gates ${hebrew}`],
+      ['arabic', arabic],
+      ['begins', `${hebrew} gates`],
+    ]
+    await markedForPacks(page)
+    await packRoutes(page, { packs: [...SAID.map(([folder, sentence]) => pack(folder, `Pack ${folder}`, [], ['gate'], sentence)), pack('plain', 'Pack plain', [], ['gate'], 'Plain gates.')] })
+    const errors = await openApp(page)
+    const told = page.getByRole('tooltip')
+    await openLibrary(page)
+
+    for (const [folder, sentence] of SAID) {
+      await nameOf(page, `packs/${folder}`).hover()
+      await expect(told).toContainText(sentence)
+      // Each sign that is drawn, by its box: signs are of one line where the middle of one lies within the height of the other.
+      const stands = await told.evaluate((tip) => {
+        interface Drawn { at: number; sign: string; left: number; right: number; middle: number; height: number }
+        const drawn: Drawn[] = []
+        const walker = document.createTreeWalker(tip, NodeFilter.SHOW_TEXT)
+        let before = 0
+        for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+          const text = node.textContent ?? ''
+          for (let at = 0; at < text.length; at += 1) {
+            const range = document.createRange()
+            range.setStart(node, at)
+            range.setEnd(node, at + 1)
+            const box = range.getBoundingClientRect()
+            if (box.width > 0 && text[at].trim() !== '') drawn.push({ at: before + at, sign: text[at], left: box.left, right: box.right, middle: (box.top + box.bottom) / 2, height: box.height })
+          }
+          before += text.length
+        }
+        const oneLine = (one: Drawn, other: Drawn): boolean => Math.abs(one.middle - other.middle) < Math.min(one.height, other.height) / 2
+        const opens = drawn.find(({ sign }) => sign === String.fromCodePoint(0x201c))!
+        const closes = drawn.find(({ sign }) => sign === String.fromCodePoint(0x201d))!
+        const digit = drawn.find(({ at, sign }) => at > closes.at && /[0-9]/.test(sign))!
+        const sentence = drawn.filter(({ at }) => at > opens.at && at < closes.at)
+        return {
+          letters: sentence.length,
+          notLeftOfTheMark: sentence.filter((letter) => oneLine(letter, closes) && letter.right > closes.left + 0.5).map(({ sign }) => sign.codePointAt(0)!.toString(16)),
+          underTheMark: sentence.filter((letter) => !oneLine(letter, closes) && letter.middle > closes.middle).map(({ sign }) => sign.codePointAt(0)!.toString(16)),
+          count: oneLine(digit, closes) ? (digit.left >= closes.right - 0.5 ? 'after the mark' : 'before the mark') : digit.middle > closes.middle ? 'in a later line' : 'in an earlier line',
+        }
+      })
+      expect(stands.letters, folder).toBeGreaterThan(4)
+      expect({ notLeftOfTheMark: stands.notLeftOfTheMark, underTheMark: stands.underTheMark }, folder).toEqual({ notLeftOfTheMark: [], underTheMark: [] })
+      expect(['after the mark', 'in a later line'], folder).toContain(stands.count)
+    }
+
+    // A plain sentence: the two signs of the isolate take no room. Its tooltip has the box that it has without them.
+    await nameOf(page, 'packs/plain').hover()
+    await expect(told).toContainText('Plain gates.')
+    const boxes = await told.evaluate((tip, isolate) => {
+      const boxOf = (): number[] => [tip.getBoundingClientRect()].flatMap(({ x, y, width, height }) => [x, y, width, height])
+      const withIsolate = boxOf()
+      let taken = 0
+      const walker = document.createTreeWalker(tip, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        const text = node.textContent ?? ''
+        const without = [...text].filter((sign) => !isolate.includes(sign)).join('')
+        taken += text.length - without.length
+        node.textContent = without
+      }
+      return { taken, withIsolate, without: boxOf() }
+    }, [ISOLATED, RELEASED])
+    expect(boxes.taken).toBe(2)
+    expect(boxes.withIsolate).toEqual(boxes.without)
     expect(errors).toEqual([])
   })
 })

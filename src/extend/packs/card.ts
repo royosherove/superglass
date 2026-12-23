@@ -50,7 +50,7 @@ export interface PackCard {
   samples: CardSample[]
   /** What was left out, and why: a sentence each. */
   left: string[]
-  /** The pictures that the app redraws, so that only a look in the app shows what comes of them: a sentence each. Only a check of a folder opens the pictures and says it; not there where it has none. */
+  /** The pictures that the check cannot judge (the app redraws them or reads them its own way), so that only a look in the app shows what comes of them: a sentence each. Only a check of a folder opens the pictures and says it; not there where it has none. */
   redrawn?: string[]
   /** What a person should know before they trust the card: a sentence each. */
   notes: string[]

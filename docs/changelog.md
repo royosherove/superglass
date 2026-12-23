@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+- Add a gradient to a fill from the right-click menu. Right-click a plain shape or a zone, open
+  More and choose "Add a gradient to the fill", under "Fill with a picture…": the fill of every
+  selected shape that takes a gradient runs downward into a shade of its colour, in one Undo
+  step. On shapes that have one the row reads "Remove the gradient from the fill" and takes it
+  off. While the look Dark or Neon colours the fill the row is greyed and says why under its
+  words. It is not in the menu on a shape that takes no gradient, such as a can, a sticky note
+  or an icon.
+- On the whole screen of a diagram in a web page the keyboard alone now goes into the diagram
+  inside a shape: open Find, type the name, press Tab to reach Open, then Enter. A click on Open
+  does the same. Out or Backspace brings you back. In the small frame in the page the keyboard
+  still cannot go in. We tried it in Chrome only. The viewer file grew by 693 bytes (188 packed).
+- When you start presenting in Basic, the keys shown for the first three seconds now say that
+  Space plays and pauses. An agent that starts a presentation there reads the same sentence.
+- Checking a pack: `superglass pack check` now also says `To look at:` of a picture that is written
+  in the artwork format and may still not show as it is written. The line says why: the picture's
+  `svg` element sets more than the format reads (a fill or a style, for example), or the picture
+  holds another `svg` element or a CDATA section. It is a line to look at, not a fault: the exit
+  code stays 0. An outline icon that sets its fill and stroke on the `svg` element gets the line
+  too, and the app still draws it. `superglass extension --help` points to `superglass extend`,
+  which lists everything you can add of your own.
+- Library: the sentence of a pack you installed reads in order in every script. Rest the pointer
+  on the pack: its sentence stands inside the quotation marks and the count of shapes after
+  them, also when the sentence ends in Hebrew or Arabic. The name and the sentence of a pack
+  leave out characters that draw nothing and change nothing; emoji, flags and key caps draw
+  as the pack wrote them.
+- Two quick clicks on tabs of diagrams inside shapes now end at the tab you clicked last. A click on
+  the tab of the drawing right after a click on such a tab ends at the top of the drawing.
 - A box can have round corners of your choosing. Write `radius` into the style of a box or a
   rounded box in its drawing file, in the units of the drawing, for example
   `"style": { "radius": 24 }`, or let your agent, a script or `superglass apply` set it and take

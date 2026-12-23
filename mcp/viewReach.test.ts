@@ -182,7 +182,7 @@ describe('one request, three doors: the page is relayed the same actions, and ea
 })
 
 describe('a presentation that the person walks: the tool and the command line send the same actions, and each says what the page said', () => {
-  const KEYS = 'done. Presenting. Right click or → for the next view, ← to go back, Esc ends. Slide in hand: view 1 of 3, "Overview".'
+  const KEYS = 'done. Presenting. Right click or → for the next view, ← to go back, Space plays and pauses, Esc ends. Slide in hand: view 1 of 3, "Overview".'
   const rows: Array<{ name: string; cli: string[]; args: Record<string, unknown>; relayed: unknown[] }> = [
     { name: 'starts one where the tab is: no interface is named', cli: ['present'], args: { present: true }, relayed: [{ type: 'factory', present: true }] },
     { name: 'turns to the next slide', cli: ['present', 'next'], args: { slide: 'next' }, relayed: [{ type: 'factory', slide: 'next' }] },

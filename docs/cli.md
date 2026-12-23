@@ -696,7 +696,12 @@ is "Superglass takes this pack." (exit code 0) or "Superglass does not take this
 1), with each fault in a sentence above it. The check opens each picture. It says `Left out:` of a picture
 of which the app makes no shape: one that cannot be read, or that has no element that draws. A picture that is
 not written in the artwork format gets a line `To look at:`, because the app redraws such a picture in the
-browser if it can: open the pack in My shapes to see it. That line does not turn the exit code, so exit code
+browser if it can: open the pack in My shapes to see it. A picture that is written in the format gets a
+line `To look at:` too when it may not show as it is written. When its `svg` element sets more than the
+format reads, such as a fill or a style, the app redraws it. When it holds another `svg` element or a CDATA
+section, the app reads it its own way: what stands inside may be drawn or left out, and a picture with a CDATA
+section and nothing else may give no shape.
+That line does not turn the exit code, so exit code
 0 means that the app takes everything of the pack that the check can judge. The check also says when a
 shape's name, hint or label was cut. Where something was left out
 of a pack that Superglass takes, the last line is "Superglass takes this pack, but not everything in it: see

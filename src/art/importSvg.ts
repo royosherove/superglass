@@ -13,6 +13,7 @@ import { stands } from '../store/stands'
 import { useUI } from '../store/uiStore'
 import { flattenElement, pointInRing, ringArea, toRegions } from './flatten'
 import type { Point, Ring } from './flatten'
+import { rootIsHarmless } from './hidesItself'
 import { mendXml } from './mendXml'
 import { ART_LIMITS, parseArtwork, serializeArtwork, without } from './parse'
 import type { ArtElement, ArtRole, ArtTag, Artwork } from './parse'
@@ -2466,9 +2467,6 @@ function compose(reading: Reading, view: Box | null, root: Element): Artwork | n
 
 /* --------------------------------------------------------------- importing */
 
-/** Root attributes that change nothing about how the picture is drawn. */
-const HARMLESS_ROOT = /^(xmlns(:.*)?|viewbox|width|height|version|id|class|x|y|preserveaspectratio|baseprofile|xml:space|xml:lang|role|focusable|enable-background|aria-.*|data-.*)$/
-
 /**
  * The text as artwork when it already is artwork: the strict parser has nothing to say about it, nothing the
  * strict parser overlooks (inherited paint on the root, path data only a browser reads right) is in play, and
@@ -2480,12 +2478,7 @@ function alreadyArtwork(text: string): { artwork: Artwork; authored: boolean } |
   // A picture with a run goes the reader's own way, which says what became one colour.
   if (artwork.elements.some((e) => e.run)) return null
   const source = without(text, /<!--/g, '-->')
-  const root = /<svg\b([^>]*)>/i.exec(source)
-  if (!root) return null
-  // A name is taken whole, with "=" after it or without: no letter of it is read as the start of another name.
-  for (const m of root[1].matchAll(/([A-Za-z_:][-A-Za-z0-9_:.]*)(\s*=)?/g)) {
-    if (m[2] && !HARMLESS_ROOT.test(m[1].toLowerCase())) return null
-  }
+  if (!rootIsHarmless(source)) return null
   if (artwork.elements.some((e) => e.tag === 'path' && !parsePath(e.geometry.d ?? '').plain)) return null
   const authored = /\bdata-(role|raise|height|label)\s*=/.test(source)
   const longest = Math.max(artwork.width, artwork.depth)

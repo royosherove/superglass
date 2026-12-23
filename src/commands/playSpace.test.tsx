@@ -126,6 +126,15 @@ describe.each(INTERFACES)('the key of Play in %s', (ui) => {
     const onSpace = commandsForChord('Space').map((command) => command.id)
     expect([onSpace.includes(PLAY[ui]), onSpace.includes(NEXT_SLIDE)]).toEqual([true, false])
   })
+
+  it('plays and then pauses while presenting with the single-letter shortcuts switched off', () => {
+    useUI.setState({ presenting: true })
+    setSingleKeysEnabled(false)
+    space()
+    expect(plays(ui)).toBe(true)
+    space()
+    expect(plays(ui)).toBe(false)
+  })
 })
 
 describe.each(INTERFACES)('who has Space in %s', (ui) => {

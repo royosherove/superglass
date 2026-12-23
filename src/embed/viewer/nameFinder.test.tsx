@@ -5,22 +5,32 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installScreenStandIn } from '../../commands/screenStandIn'
 import { indexItems } from '../../find/items'
+import { searchSteps } from '../../geometry/path'
 import { andMore, nothingCalled } from '../../find/words'
 import { createNode } from '../../model/defaults'
+import { newSubDiagram } from '../../model/diagrams'
+import { badgeHint } from '../../scene/nodes/badgeLayout'
 import { storeys } from '../../model/testing/drawing'
 import type { ArchDocument, CameraPose, ID, SavedView } from '../../model/types'
+import { serializeDocument } from '../../model/validate'
 import { bridge } from '../../scene/bridge'
 import type { CameraApi } from '../../scene/bridge'
+import { whenDiagramSteady } from '../../scene/diagramTransition'
+import { aReaderLooks } from '../../scene/readersStage'
 import { stageView } from '../../scene/stage/viewState'
-import { useDoc } from '../../store/docStore'
+import { holdReadOnly, useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { surroundingsOf } from '../../ui/find/surroundings'
 import { asRead } from '../../ui/wrap/words'
+import { SENTENCES } from '../loader/viewerSentences.ts'
 import { hearTheFrame } from './frameHearing'
+import { laidInside, rowsOfFifty } from './insideTestkit'
 import { asAsked, handed, MOST_NAMES, MOST_OF_A_WORD, MOST_READ, MOST_WORDS, namesFound, rowWalkedTo } from './nameFinder'
 import { ReaderBar } from './readerBar'
 import { SCREEN_KEYS, screenKeyShown } from './readerBarActs'
 import { FIND_WORDS } from './readerBarWords'
+import { SHAPES_BOUND } from './stillBound'
+import { couldGoInside, goInside, goOut, takeBack, useWayInside } from './wayInside'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -31,6 +41,12 @@ vi.mock('../../ui/find/surroundings', () => ({ surroundingsOf: vi.fn(() => ({ as
 vi.mock('../../find/items', async (standing) => {
   const stands = await standing<typeof import('../../find/items')>()
   return { ...stands, indexItems: vi.fn(stands.indexItems) }
+})
+
+/** The way inside a shape as it stands, with what was asked of it written down. */
+vi.mock('./wayInside', async (standing) => {
+  const stands = await standing<typeof import('./wayInside')>()
+  return { ...stands, couldGoInside: vi.fn(stands.couldGoInside), goInside: vi.fn(stands.goInside) }
 })
 
 /** The whole screen of the browser, which jsdom has not. */
@@ -120,7 +136,10 @@ describe('Find in the bar of a reader', () => {
   const word = () => bar().querySelector<HTMLButtonElement>('[data-control="find"]')
   const list = () => bar().querySelector<HTMLElement>('[data-open-list="find"]')
   const field = () => list()?.querySelector('input') ?? null
-  const rows = () => [...(list()?.querySelectorAll<HTMLButtonElement>('[role="listitem"] > button') ?? [])]
+  /** The names of the list: the first button of each row. */
+  const rows = () => [...(list()?.querySelectorAll<HTMLButtonElement>('[role="listitem"] > button:first-child') ?? [])]
+  /** The words that open the diagram inside a found shape: the button after the name, in the rows that have one. */
+  const opens = () => [...(list()?.querySelectorAll<HTMLButtonElement>('[role="listitem"] > button + button') ?? [])]
   /** The list as a reader meets it: each name, with whether it is the one that Enter goes to. */
   const read = () => rows().map((row) => [row.querySelector('bdi')?.textContent, row.getAttribute('aria-current')])
   const press = (control: HTMLElement | null | undefined) => act(() => control?.click())
@@ -462,5 +481,179 @@ describe('Find in the bar of a reader', () => {
   it('in the small frame the slash does nothing and is not taken', () => {
     drawn()
     expect([slash(), openLists(), field()]).toEqual([false, [], null])
+  })
+
+  describe('the word that opens the diagram inside a found shape', () => {
+    /** The bakery with a diagram inside each of the shapes `holding`: the one inside the mill. */
+    const withADiagramIn = (...holding: ID[]): ArchDocument => ({ ...bakery(), nodes: Object.fromEntries(Object.entries(bakery().nodes).map(([id, node]) => [id, holding.includes(id) ? { ...node, explodesTo: 'g_in' } : node])) })
+
+    it('stands at the end of the row of a shape that holds a diagram, after the name, named by what it does with the name of the shape; the row of a shape that holds none has its one button as before', () => {
+      drawn()
+      onTheScreen(true)
+      press(word())
+      const perRow = () => [...list()!.querySelectorAll('[role="listitem"]')].map((row) => [...row.querySelectorAll('button')].map((button) => button.textContent))
+      typeIn('mill')
+      const [open] = opens()
+      const holds = [perRow(), open.getAttribute('aria-label'), open.title, open.type]
+      typeIn('counter')
+      const [plain] = rows()
+      expect([holds, perRow(), [...plain.attributes].map((one) => one.name).sort(), plain.tabIndex]).toEqual([[[['Mill', FIND_WORDS.open]], FIND_WORDS.opens('Mill'), FIND_WORDS.opens('Mill'), 'button'], [['Counter']], ['aria-current', 'style', 'tabindex', 'title', 'type'], -1])
+    })
+
+    it('of three found names that hold a diagram the word of the marked name alone takes the keyboard by Tab, and after Down it is the next one', () => {
+      drawn(withADiagramIn('c', 'd', 'e'))
+      onTheScreen(true)
+      press(word())
+      typeIn('o')
+      const stops = () => opens().map((open) => open.tabIndex)
+      const first = [read().map(([name]) => name), stops()]
+      keyDown('ArrowDown')
+      expect([first, stops()]).toEqual([[['Oven one', 'Oven two', 'Counter', 'Flour store'], [0, -1, -1]], [-1, 0, -1]])
+    })
+
+    it('a press on the word of a name that is not marked marks that name, so that the word with the keyboard on it is the one that Tab reaches', () => {
+      drawn(withADiagramIn('c', 'd', 'e'))
+      onTheScreen(true)
+      press(word())
+      typeIn('o')
+      press(opens()[2])
+      expect([read().map(([, current]) => current), opens().map((open) => open.tabIndex)]).toEqual([[null, null, 'true', null], [-1, -1, 0]])
+    })
+
+    it('a shape with no name is said by what it is in its row, and its word is named as the app names the mark of such a shape', () => {
+      drawn(withADiagramIn('f'))
+      onTheScreen(true)
+      press(word())
+      typeIn('box')
+      const at = read().findIndex(([name]) => name === 'Box')
+      expect([at >= 0, rows()[at].nextElementSibling?.getAttribute('aria-label')]).toEqual([true, badgeHint('', undefined)])
+    })
+
+    it('is named by the sentence of the app for the mark in the corner of a shape, with no key: for a name, for a name with blanks at its ends and for no name', () => {
+      const names = ['Mill', `  Mill${marks(0x0a)} stone `, '']
+      expect(names.map(FIND_WORDS.opens)).toEqual(names.map((name) => badgeHint(name, undefined)))
+      expect(FIND_WORDS.open).toBe('Open')
+    })
+  })
+
+  describe('a press on the word that opens the diagram inside a found shape', () => {
+    const asksOfTheWindow = window.matchMedia
+    /** The bar over a drawing that is held read only, as the viewer holds it. */
+    function drawnHeld(doc?: ArchDocument): void {
+      drawn(doc)
+      holdReadOnly(true)
+    }
+    /** Presses a word Open and waits for the answer of the way in and for the end of the move. */
+    async function pressOpen(open: HTMLElement): Promise<void> {
+      await act(async () => {
+        open.click()
+        await vi.mocked(goInside).mock.results.at(-1)?.value
+        await whenDiagramSteady()
+      })
+    }
+    const openDiagram = () => useDoc.getState().doc.openDiagramId ?? null
+
+    beforeEach(() => {
+      // The moves are made without their flight, as for a reader who asks for less motion.
+      window.matchMedia = (() => ({ matches: true })) as unknown as typeof window.matchMedia
+      aReaderLooks()
+      takeBack()
+    })
+    afterEach(() => {
+      holdReadOnly(false)
+      window.matchMedia = asksOfTheWindow
+    })
+
+    it('asks the way in once with the id of its shape and sends no camera; once the way in says yes the list is gone, what was typed is gone, the light is off and the word Find has the keyboard', async () => {
+      drawnHeld()
+      onTheScreen(true)
+      press(word())
+      typeIn('mill')
+      keyDown('Enter')
+      const went = [lit(), asked().length, send.mock.calls.length]
+      await pressOpen(opens()[0])
+      const after = [vi.mocked(goInside).mock.calls, asked().length, send.mock.calls.length, openDiagram(), list(), document.activeElement === word(), lit()]
+      press(word())
+      expect([went, after, field()?.value, read()]).toEqual([['b', 1, 1], [[['b']], 1, 1, 'g_in', null, true, null], '', []])
+    })
+
+    it('between the press and the answer the keyboard is on a control of the bar at every drawing: the drawing turns, the pressed word goes with its row, and the field has the keyboard until the word Find takes it', async () => {
+      let answer: (went: boolean) => void = () => undefined
+      vi.mocked(goInside).mockImplementationOnce(() => new Promise((say) => void (answer = say)))
+      drawn()
+      onTheScreen(true)
+      press(word())
+      typeIn('mill')
+      act(() => opens()[0].focus())
+      const onOpen = document.activeElement === opens()[0]
+      press(opens()[0])
+      const pressed = document.activeElement === field()
+      act(() => useDoc.getState().setDocument(bakery(true)))
+      const turned = [read(), opens().length, document.activeElement === field(), bar().contains(document.activeElement)]
+      await act(async () => answer(true))
+      expect([onOpen, pressed, turned, list(), document.activeElement === word()]).toEqual([true, true, [[['Mill stone', 'true']], 0, true, true], null, true])
+    })
+
+    it('where the way in says no, of a diagram inside that is past the bound of the still stage, nothing closes: the field holds its letters with the keyboard in it, the list stands, and the reader is told once, in the line of the plate', async () => {
+      const doc = bakery()
+      const crowd = Object.fromEntries(Array.from({ length: SHAPES_BOUND + 1 }, (_, at) => [`s${at}`, createNode({ id: `s${at}`, layerId: 'mid', kind: 'box' })]))
+      const told: string[] = []
+      const stop = useWayInside.subscribe((way) => void (way.unopened && told.push(way.unopened.line)))
+      drawnHeld({ ...doc, diagrams: { g_in: { ...doc.diagrams!.g_in, nodes: crowd } } })
+      onTheScreen(true)
+      press(word())
+      typeIn('mill')
+      await pressOpen(opens()[0])
+      stop()
+      expect([told, field()?.value, read(), opens().length, document.activeElement === field(), openDiagram()]).toEqual([[SENTENCES['too long']], 'mill', [['Mill', 'true']], 1, true, null])
+    })
+
+    it(`with ${MOST_NAMES} found names that each hold a diagram no search step is taken at a typing, at a walk or at Enter in the field, and the question is asked of the listed rows alone`, () => {
+      const doc = laidInside(ovens(30), 'o0', 'g_rows', rowsOfFifty(60, 40))
+      for (const oven of Object.values(doc.nodes)) oven.explodesTo = 'g_rows'
+      const listed = namesFound(indexItems(doc, SAID), 'oven', everyShape).rows.map((row) => row.id)
+      drawn(doc)
+      onTheScreen(true)
+      press(word())
+      const steps = searchSteps()
+      typeIn('oven')
+      keyDown('ArrowDown')
+      keyDown('Enter')
+      const askedOf = new Set(vi.mocked(couldGoInside).mock.calls.map(([, shape]) => shape))
+      expect([opens().length, opens().map((open) => open.tabIndex).filter((stop) => stop === 0), searchSteps() - steps, [...askedOf].sort(), vi.mocked(goInside).mock.calls]).toEqual([MOST_NAMES, [0], 0, [...listed].sort(), []])
+    })
+
+    it('inside a diagram the row of a shape that names the diagram that the reader is in, or one that they came through, has no word', async () => {
+      const doc = bakery()
+      const mill = doc.diagrams!.g_in
+      const box = (id: ID, label: string, explodesTo: ID) => ({ ...createNode({ id, layerId: 'mid', kind: 'box' }), label, explodesTo })
+      const stone = { ...newSubDiagram('Inside Mill stone', 'g_stone'), layers: mill.layers, groundLayerId: 'mid', nodes: { race: box('race', 'Mill race', 'g_in'), pond: box('pond', 'Mill pond', 'g_stone') } }
+      drawnHeld({ ...doc, diagrams: { g_in: { ...mill, nodes: { in: box('in', 'Mill stone', 'g_stone') } }, g_stone: stone } })
+      onTheScreen(true)
+      const places: (string | null)[] = []
+      for (let level = 0; level < 2; level++) {
+        press(word())
+        typeIn('mill')
+        await pressOpen(opens()[0])
+        places.push(openDiagram())
+      }
+      press(word())
+      typeIn('mill')
+      expect([places, read().map(([name]) => name).sort(), opens().length]).toEqual([['g_in', 'g_stone'], ['Mill pond', 'Mill race'], 0])
+    })
+
+    it('after Open and Out the drawing as a file is the same to the letter, and its history and its mark of unsaved changes are as they were', async () => {
+      drawnHeld()
+      const kept = () => [serializeDocument(useDoc.getState().doc), useDoc.getState().past, useDoc.getState().future, useDoc.getState().dirty] as const
+      const before = kept()
+      onTheScreen(true)
+      press(word())
+      typeIn('mill')
+      await pressOpen(opens()[0])
+      const inside = openDiagram()
+      await act(async () => void (await goOut()))
+      const after = kept()
+      expect([inside, openDiagram(), after[0] === before[0], after[1] === before[1], after[2] === before[2], after[3] === before[3]]).toEqual(['g_in', null, true, true, true, true])
+    })
   })
 })

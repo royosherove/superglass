@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { expectNameSaidSafely } from '../../testing/namesSaid'
+import { PLAY_KEY } from '../../factory/words/playKey'
+import { saysPresentingKeys } from '../chrome/toastList'
 import { fullScreenStarted, presentingKeys, presentingLine, presentTip } from './words'
 
 describe('the sentences that say how to leave a mode', () => {
@@ -12,14 +14,30 @@ describe('the sentences that say how to leave a mode', () => {
     expect(presentTip('Ticket to merged pull request')).toBe('Present “Ticket to merged pull request”')
   })
 
-  it('says the keys of presenting for the slides of each interface: steps that Space plays by itself, views that nothing plays', () => {
+  it('says the keys of presenting for the slides of each interface: steps that Space plays by itself, views whose data flow Space plays and pauses', () => {
     expect(presentingKeys('step')).toBe('Presenting. Right click or → for the next step, ← to go back, Space plays by itself, Esc ends.')
-    expect(presentingKeys('view')).toBe('Presenting. Right click or → for the next view, ← to go back, Esc ends.')
+    expect(presentingKeys('view')).toBe('Presenting. Right click or → for the next view, ← to go back, Space plays and pauses, Esc ends.')
+  })
+
+  it.each(['step', 'view', 'phase'] as const)('begins the keys of a %s with the words that the chrome tells the message by, inside a diagram too', (slide) => {
+    for (const inside of [false, true]) {
+      const said = presentingKeys(slide, inside)
+      expect(said.startsWith('Presenting. ')).toBe(true)
+      expect(saysPresentingKeys({ message: said })).toBe(true)
+    }
+  })
+
+  it('names the key of Play once in the keys of a view and keeps the sentence within the letters that its card was counted for', () => {
+    for (const [inside, atMost] of [[false, 95], [true, 121]] as const) {
+      const said = presentingKeys('view', inside)
+      expect(said.split(PLAY_KEY)).toHaveLength(2)
+      expect([...said].length).toBeLessThanOrEqual(atMost)
+    }
   })
 
   it('says what Esc does where presenting starts inside the diagram of a shape: it leaves that diagram first', () => {
     expect(presentingKeys('step', true)).toBe('Presenting. Right click or → for the next step, ← to go back, Space plays by itself, Esc leaves this diagram, then ends.')
-    expect(presentingKeys('view', true)).toBe('Presenting. Right click or → for the next view, ← to go back, Esc leaves this diagram, then ends.')
+    expect(presentingKeys('view', true)).toBe('Presenting. Right click or → for the next view, ← to go back, Space plays and pauses, Esc leaves this diagram, then ends.')
     expect(presentingKeys('view', false)).toBe(presentingKeys('view'))
   })
 

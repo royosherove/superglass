@@ -15,7 +15,8 @@ import { NAME, TECH } from '../src/name.mjs'
 import { loadSample } from '../src/samples'
 import { EXIT } from './errors'
 import type { Io } from './io'
-import { run } from './run'
+import { waysToExtendCommand } from './commands/waysToExtend'
+import { COMMANDS, run } from './run'
 
 /**
  * `superglass extension`, run in-process: against a server of the test's own and its shelf of extensions
@@ -262,6 +263,20 @@ describe('the help', () => {
     const example = `${NAME.command} extension try costs${TECH.extension.written} --diagram ticket-line\n`
     expect((await arch3d(['extension', '--help'])).out).toContain(`  ${example}`)
     expect(await readFile(new URL('../docs/extensions.md', import.meta.url), 'utf8')).toContain(`    ${example}`)
+  })
+
+  it('names once the command that lists everything that can be added, by the name that command bears, in lines no wider than the rest', async () => {
+    const help = (await arch3d(['extension', '--help'])).out
+    const named = `${NAME.command} ${waysToExtendCommand.name}`
+    // The letters of that name also begin the word "extension": a place counts where no letter, digit or hyphen follows it.
+    const timesWhole = (text: string): number => text.split(named).slice(1).filter((after) => !/^[\w-]/.test(after)).length
+    expect(timesWhole(help)).toBe(1)
+    expect(COMMANDS).toContain(waysToExtendCommand)
+    const widest = (text: string): number => Math.max(...text.split('\n').map((line) => line.length))
+    const paragraphs = help.split('\n\n')
+    const others = paragraphs.filter((paragraph) => timesWhole(paragraph) === 0)
+    expect(others).toHaveLength(paragraphs.length - 1)
+    expect(widest(paragraphs.filter((paragraph) => !others.includes(paragraph)).join('\n'))).toBeLessThanOrEqual(widest(others.join('\n')))
   })
 })
 

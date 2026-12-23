@@ -4,6 +4,8 @@ import type { Dirent, Stats } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { packageRoot } from '../cli/paths'
+import { saysPastFormat } from '../src/art/hidesItself'
+import type { SaysPastFormat } from '../src/art/hidesItself'
 import { parseArtwork } from '../src/art/parse'
 import type { ArtTag } from '../src/art/parse'
 import { BOUND_BROKEN, brokenBound } from '../src/art/textCount'
@@ -295,7 +297,7 @@ function picturesIn(folder: string, { entries, cut, unlisted }: Held): { picture
 /**
  * What a look at the pictures of a pack found. Of those that the app would take and not draw: the names of those
  * to place by themselves, the ids of the shapes whose own picture it is, and a sentence for each. And a sentence
- * for each picture that the app redraws in a browser, where no look from here knows what comes of it.
+ * for each picture to look at in the app, where no look from here knows what comes of it.
  */
 export interface NotDrawn {
   icons: string[]
@@ -313,19 +315,22 @@ const BEGINS_WHAT_DRAWS = new RegExp(`[<:](?:${DRAWN_TAGS.join('|')})(?![\\w.:-]
 
 /**
  * What can be known of a picture without a browser. The app keeps a picture that is in the artwork format as it
- * is (null), and redraws every other one through the browser's own parser: of such a picture only this is sure
- * here, and said as why nothing is drawn: it cannot be read, the count that the app holds a text to before any
- * parser is asked refuses it, or it begins no element that draws. Everything else is 'redrawn'.
+ * is (null), unless the picture says something past the format: then the answer is which of the three it says.
+ * The app redraws a picture whose root sets more; one with an svg element inside or a CDATA section it reads
+ * its own way, kept as the format reads it or redrawn. It redraws every picture that is not in the format,
+ * through the browser's own parser: of such a picture only this is sure here, and said as why nothing is drawn:
+ * it cannot be read, the count that the app holds a text to before any parser is asked refuses it, or it begins
+ * no element that draws. Everything else is 'redrawn'.
  *
  * The bytes are read as the text that the app is handed of them, and nothing else is done with them. No word of
  * the picture itself is in a sentence.
  */
-function judged(bytes: Buffer | null): { not: string } | 'redrawn' | null {
+function judged(bytes: Buffer | null): { not: string } | 'redrawn' | SaysPastFormat | null {
   if (bytes === null) return { not: LEFT_SAYS.unread('It') }
   const text = textIn(bytes)
   const bound = brokenBound(text)
   const { artwork, problems } = parseArtwork(text)
-  if (artwork !== null && problems.length === 0) return bound === null ? null : 'redrawn'
+  if (artwork !== null && problems.length === 0) return bound === null ? saysPastFormat(text) : 'redrawn'
   if (bound !== null) return { not: LEFT_SAYS.pastBound(BOUND_BROKEN[bound]) }
   return BEGINS_WHAT_DRAWS.test(text) ? 'redrawn' : { not: LEFT_SAYS.drawsNothing(DRAWN_TAGS) }
 }
@@ -341,8 +346,8 @@ export function picturesNotDrawn({ small, folder, pictures, shapes }: Pick<ReadP
     const picture = judged(bytesAt(file, PACK_LIMITS.svgBytes))
     if (picture === null) return
     const where = byNumber(inMarks(shown))
-    if (picture === 'redrawn') {
-      found.redrawn.push(LEFT_SAYS.redrawn(where))
+    if (typeof picture === 'string') {
+      found.redrawn.push(picture === 'redrawn' ? LEFT_SAYS.redrawn(where) : LEFT_SAYS.saysMore(where, picture))
       return
     }
     found[kind].push(name)
