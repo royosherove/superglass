@@ -1,7 +1,7 @@
 import { artworkShapeFromFile } from '../art/importSvg'
 import { saidName } from '../drop/words'
 import { copyTurned, joinsLook } from '../look/joins'
-import { shiftOnto, someFoundRoom } from '../model/copy'
+import { carriedInLoopRoom, shiftOnto, someFoundRoom } from '../model/copy'
 import type { CopiesLaid } from '../model/copy'
 import { KINDS } from '../model/defaults'
 import { keepExplanations } from '../model/explanation'
@@ -210,9 +210,14 @@ function sayPicturesPast(laid: CopiesLaid): void {
   if (laid.picturesPast) toast(picturesLeftOutOfCopies(laid.picturesPast, LIMITS.explanationPictures))
 }
 
-/** Says where loops of copied shapes were not copied because the diagram or the document has room for no more: once, in the sentence of the model. */
-function sayHomeLoopsPast(laid: CopiesLaid): void {
-  if (laid.homeLoopsPast) toast(homeLoopsNotCopiedSentence(laid.homeLoopsPast))
+/**
+ * Says where loops were not copied because the diagram or the document has room for no more: once, in the
+ * sentence of the model, counting those between the copied shapes and those inside the diagrams that the
+ * shapes brought along (`carriedPast`).
+ */
+function sayHomeLoopsPast(laid: CopiesLaid, carriedPast = 0): void {
+  const past = (laid.homeLoopsPast ?? 0) + carriedPast
+  if (past > 0) toast(homeLoopsNotCopiedSentence(past))
 }
 
 function plural(count: number, one: string): string {
@@ -272,10 +277,12 @@ export function pasteFragment(copied: ClipboardFragment, sourceText: string): bo
   const outcome = transact(() => {
     const layers = addLayers(plan.layersBelow, plan.layersAbove)
     if (!layers) return null
-    if (plan.diagrams.length > 0) {
+    // The loops inside the diagrams that come along share the room of the document with the loops that stand.
+    const carried = carriedInLoopRoom(currentDoc(), plan.diagrams)
+    if (carried.diagrams.length > 0) {
       useDoc.getState().apply((draft) => {
         draft.diagrams ??= {}
-        for (const diagram of plan.diagrams) draft.diagrams[diagram.id] = diagram
+        for (const diagram of carried.diagrams) draft.diagrams[diagram.id] = diagram
         keepExplanations(draft as ArchDocument, plan.explanations)
       })
     }
@@ -286,7 +293,7 @@ export function pasteFragment(copied: ClipboardFragment, sourceText: string): bo
     const created = useDoc.getState().insertFragment({ ...placed, sankeyRecords: copied.sankeyRecords ?? {}, homeLoops: copied.homeLoops ?? {} }, { offset, fallbackLayerId: layer.id })
     if (created.nodeIds.length > 0) sayPlainBands(created, copied.bandsUnread)
     sayPicturesPast(created)
-    sayHomeLoopsPast(created)
+    sayHomeLoopsPast(created, carried.homeLoopsPast)
     for (const id of created.nodeIds) laid.ids.add(id)
     return { created, layers, beside }
   })

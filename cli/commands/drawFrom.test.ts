@@ -145,6 +145,27 @@ describe('superglass draw-from', () => {
     expect(ran.out.split('\n').filter((line) => line.startsWith('{"op":"addShape","kind":"image"'))).toEqual([])
   })
 
+  it('judges a Terraform file by its blocks too: a short name set to a plain text in an environment and a field of a private key are refused with their line, and printed with --send-anyway', async () => {
+    const files = await folder('terraform-files')
+    const dir = await folder('terraform')
+    const value = ['Made7Up', 'sorter', '0042'].join('-')
+    const worker = `resource "aws_lambda_function" "sorter" {\n  environment {\n    variables = {\n      SORTER_PASS = "${value}"\n    }\n  }\n}\n`
+    const host = `resource "depot_host" "sorter" {\n  private_key = "${value}"\n}\n`
+    const made = [['worker.tf', worker, 'line 4: a password set to a plain value'], ['host.tf', host, 'line 2: a private key set to a plain value']] as const
+    for (const [name, text, where] of made) {
+      await writeFile(path.join(files, name), text)
+      const ran = await arch3d(['draw-from', path.join(files, name)], { cwd: dir })
+      expect(ran.code).toBe(EXIT.refused)
+      expect(ran.out).toBe('')
+      expect(ran.err).toContain(`"${name}" seems to hold a secret (${where}). Nothing was sent to any agent. To print it all the same, add --send-anyway.`)
+      expect(ran.err).not.toContain(value)
+      expect(await readdir(dir)).toEqual([])
+      const anyway = await arch3d(['draw-from', path.join(files, name), '--send-anyway'], { cwd: await folder(`anyway-${name}`) })
+      expect(anyway.code).toBe(EXIT.ok)
+      expect(fenced(anyway.out)).toContain(`"${value}"`)
+    }
+  })
+
   it('never prints a Terraform state, with the flag or without it: one sentence says so, and nothing is stored', async () => {
     const dir = await folder('state')
     const said = '"prod.tfstate" seems to hold a secret (line 14: a secret set to a plain value). Nothing was sent to any agent. A Terraform state and a private key\'s file are never handed to an agent: there is no way to send this one.'

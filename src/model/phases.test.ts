@@ -280,7 +280,7 @@ describe('what a phase brings', () => {
 
   it('reads the same with the diagram inside open, and nothing for a word that is no phase', () => {
     expect(newsOf(insideOpen(phasesFixture()), PILOT).comes.shapes).toHaveLength(3)
-    expect(newsOf(phasesFixture(), 'p_none')).toEqual({ comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: [] })
+    expect(newsOf(phasesFixture(), 'p_none')).toEqual({ comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: [], resized: [] })
   })
 
   describe('the shapes that change shape in it', () => {

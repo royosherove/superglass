@@ -545,6 +545,16 @@ describe('what the bar does', () => {
     expect(document.querySelector('[data-testid="phase-question"]')).toBeNull()
   })
 
+  it('says under each way what becomes of a size that counts from the removed phase on: from the phase that the way merges into', () => {
+    act(() => useDoc.getState().apply((draft) => void (draft.nodes.n_build.later = [{ from: PILOT, size: { width: 222 } }])))
+    act(() => askRemoval(PILOT))
+    const way = (into: string) => document.querySelector(`[data-testid="phase-way-${into}"]`)!.textContent
+    expect(way('before')).toContain('1 shape resized from “Pilot” on will be resized from “Today” on: “Build”.')
+    expect(way('after')).toContain('1 shape resized from “Pilot” on will be resized from “Scale” on: “Build”.')
+    act(() => document.querySelector<HTMLElement>('[data-testid="phase-merge-after"]')!.click())
+    expect(doc().nodes.n_build.later).toEqual([{ from: SCALE, size: { width: 222 } }])
+  })
+
   it('puts the keyboard on the phase before, the first way: its press merges into it; a way is offered only where its phase is there', () => {
     const ways = () => [...document.querySelectorAll('[data-testid^="phase-merge-"], [data-testid="phase-remove-now"]')].map((button) => button.getAttribute('data-testid'))
     act(() => askRemoval(PILOT))

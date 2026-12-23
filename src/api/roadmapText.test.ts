@@ -51,7 +51,7 @@ describe('what a phase brings, in short: the one reader of the bar, the table be
   })
 
   it('says "nothing yet" of a first phase that holds nothing and "nothing new" of a later one that brings nothing', () => {
-    const none = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: [] }
+    const none = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: [], resized: [] }
     expect(phaseBrings(none, true)).toBe('nothing yet')
     expect(phaseBrings(none, false)).toBe('nothing new')
     expect(phaseBrings(newsOf(phasesFixture(), PILOT), false)).toBe('6 new, 1 taken away')
@@ -62,8 +62,18 @@ describe('what a phase brings, in short: the one reader of the bar, the table be
     const atScale = phasesFixture()
     atScale.nodes.n_build.later = [{ from: SCALE, concept: 'database' }]
     expect(phaseBrings(newsOf(atScale, SCALE), false)).toBe('5 new, 5 taken away, 2 changed')
-    const alone = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: newsOf(phasesFixtureTurned(), PILOT).reshaped }
+    const alone = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: newsOf(phasesFixtureTurned(), PILOT).reshaped, resized: [] }
     expect(phaseBrings(alone, false)).toBe('1 changed')
+  })
+
+  it('counts a shape that has another size from the phase on under "changed", once where it changes shape too, and says each on a line', () => {
+    const doc = phasesFixture()
+    doc.nodes.n_build.later = [{ from: PILOT, size: { width: 222 } }]
+    doc.nodes.n_review.later = [{ from: PILOT, concept: 'database', size: { width: 222 } }]
+    const rows = readRoadmap(doc).rows
+    expect(rows.map(newsCounted)).toEqual(['5 shapes and 4 connectors', '6 new, 1 taken away, 2 changed', '5 new, 5 taken away, 1 changed'])
+    expect(newsSaid(rows[1])[1]).toEqual({ head: 'Changed', count: '2 changes', names: ['Review: changed to Database and resized', 'Build: resized'] })
+    expect(newsSaid(rows[2])[1].names).not.toContain('Build: resized')
   })
 
   it('counts no shape that only stands elsewhere', () => {

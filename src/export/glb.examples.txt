@@ -28,8 +28,8 @@ threats-by-trust/model 598536 73fcacd15ec3b2ff
 attack-tree/model 335104 b0a9b4e886270d75
 data-flows/model 392748 d5115301fcb8eeba
 ride-request/model 112740 cf76c2abcae0b4be
-stolen-access-key/model 827412 588a6b43a562bd85
-ransomware-in-a-cloud-account/model 607212 3fa7cfdbca7f1df3
+stolen-access-key/model 826016 4a9f59af999bdcd8
+ransomware-in-a-cloud-account/model 605816 68586097810d8a43
 c4-three-levels/model 83560 6bea351f492c4949
 c4-deployment/model 290448 319d7aedd87921fa
 c4-in-layers/model 1814828 a2a00622ffce0588

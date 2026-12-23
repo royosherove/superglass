@@ -35,9 +35,10 @@ the most.
 Where the drawing holds STRIDE marks, the lines before the last say what the marks say: each kind of threat
 that is named and at which shapes, and where it has a response: a mark of that kind grouped with an Incident,
 anywhere in the diagram or in a diagram inside one of its shapes. Then the kinds that are named and have no
-response. One line counts the marks that stand in no group with another shape, and one the marks whose label
-names no kind, each with the labels. These lines are no rows to look at and change no exit code, and no line
-says which kinds are not named. A drawing with no STRIDE mark has none of them.
+response. One line counts the marks that stand in no group with another shape, and one the marks
+whose label names no kind, each with the labels. A label of more than 200 letters names no kind.
+These lines are no rows to look at and change no exit code, and no line says which kinds are not named. A
+drawing with no STRIDE mark has none of them.
 
 Every name and word of the diagram stands in quotes, on one line: it is the drawing's, not the command's.
 The last line says what the list is: it is read from the drawing and says nothing about the system as built.

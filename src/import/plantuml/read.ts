@@ -5,13 +5,14 @@ import type { Refused } from '../result'
 import type { Drawn, End } from '../laid'
 import { c4Macro, c4Said, c4Words, type C4Drawing, type C4Macro, type C4Place, type C4Said } from './c4Macros'
 import { LETTERS_ACROSS } from '../laid/sizes'
-import { looks, passOver, preprocessor, styleBlock, toClosingBrace, toLine, wordFrom, type Passed, type Run } from './everyBlock'
+import { looks, passOver, preprocessor, styleBlock, toClosingBrace, wordFrom, type Passed, type Run } from './everyBlock'
 import { GROUP_WORDS, KIND_WITH_BODY, MESSAGE_MARKS, own, PARTICIPANT_WORDS, SEQUENCE_WORDS, SHAPE_WORDS } from './kinds'
 import { firstSigns, labelPart, labelWords } from './label'
 import { PLANTUML_LIMITS } from './limits'
 import { closesComment, isComment, opensComment } from './lines'
 import { afterBlanks, afterColour, arrowAt, termAt, wordAt, type Form, type Star, type Term } from './link'
 import { callAt, macroCalled, type Called } from './macroCall'
+import { endsNote, nameOfNote, noteSays } from './noteLine'
 import { STATE_WORD, stateSaid } from './stateLine'
 
 type Connector = Drawn['connectors'][number]
@@ -515,15 +516,22 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
     return true
   }
 
-  /** A note: counted, with its lines to `end note` where it says its words on lines of their own. */
+  /** A line of a note of several lines: its end word ends the note, and a line of the preprocessor is counted, never run, and begins no lines of its own. */
+  function endsTheNote(line: string): boolean {
+    if (endsNote(line)) return true
+    if (preprocessor(line, tally)?.namesFile) drawsElsewhere = true
+    return false
+  }
+
+  /** A note: counted, with its lines to its end word where it says its words on lines of their own. */
   function note(rest: string): void {
     leaveOut(tally, 'notes')
-    const alias = ` ${rest}`.lastIndexOf(' as ')
-    if (alias >= 0 && !rest.includes(':')) {
-      notes.add(rest.slice(alias + 3).trim())
+    const goesBy = rest.includes(':') ? undefined : nameOfNote(rest)
+    if (goesBy !== undefined) {
+      notes.add(goesBy)
       onlyMessages = false
     }
-    if (!rest.includes(':') && !rest.includes('"')) skipping = toLine('end note', 'endnote')
+    if (!rest.includes(':') && !rest.includes('"')) skipping = { ends: endsTheNote }
   }
 
   /** A label that begins on one line and runs on to the line that holds the sign that closes it: the shape is declared there. */
@@ -767,7 +775,6 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
     if ((word === 'start' || word === 'stop') && rest === '') return own('activity')
     const turned = word === 'left' || word === 'top' ? DIRECTION_LINES.get(line.split(/\s+/).join(' ')) : undefined
     if (turned !== undefined) direction = turned
-    else if (word === 'note') note(rest)
     else if (word === 'together' && rest === '{') open.push(around())
     else if (!passed(looks(word, rest))) {
       const shape = SHAPE_WORDS.get(word)
@@ -811,6 +818,8 @@ function linesReader(tally: Tally, states: boolean): { take(line: string): Told;
     if (passed(styleBlock(line))) return undefined
     const called = macroCalled(line)
     if (called !== undefined) return void macroLine(called, line)
+    const says = noteSays(line)
+    if (says !== undefined) return void note(says)
     const word = wordFrom(line, 0)
     if (word !== '' && wordAt(line, 0, word)) {
       const read = byWord(word, line.slice(word.length).trim(), line)

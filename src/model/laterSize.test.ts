@@ -58,9 +58,9 @@ describe('what a size from a phase on leaves as it is', () => {
     for (const edge of bent) expect(drawn.edges[edge.id]).toBe(edge)
   })
 
-  it('the news of a phase does not count it as a change', () => {
+  it('the news of a phase lists it as resized and as no change of shape', () => {
     const doc = saying([{ from: SECOND, size: { width: WIDE } }])
-    expect(newsOf(doc, SECOND)).toEqual(newsOf(phasesFixture(), SECOND))
+    expect(newsOf(doc, SECOND)).toEqual({ ...newsOf(phasesFixture(), SECOND), resized: [{ id: SHAPE, diagram: null, name: doc.nodes[SHAPE].label }] })
     expect(newsOf(doc, SECOND).reshaped).toEqual([])
   })
 })

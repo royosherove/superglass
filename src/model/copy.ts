@@ -3,7 +3,7 @@ import { keepExplanations } from './explanation'
 import { rectCenter, snap } from './geometry'
 import type { Rect2 } from './geometry'
 import { groupCopies } from './group'
-import { homeLoopsInAll, homeLoopsOf } from './homeLoop'
+import { dropHomeLoops, homeLoopsInAll, homeLoopsOf } from './homeLoop'
 import { carryHomeLoops, homeLoopsTravel } from './homeLoopTravel'
 import { readsAsMarkdown } from './noteDoc'
 import { shapeIdsInAll, sankeysInAll } from './held'
@@ -198,6 +198,33 @@ function bandsOfCopies(doc: ArchDocument, into: DiagramContent, fragment: Fragme
   return { edges: said.map((edge) => made.edges[edge.id]), sankeys: sankeysOf(made), ...(full && { full, sankeysLeft: wanted.length - idOf.size }), ...(bandsPast > 0 && { bandsPast }) }
 }
 
+/** How many loops more the document keeps, over every diagram of it. */
+function homeLoopRoom(doc: ArchDocument): number {
+  return Math.max(0, LIMITS.loopsInAll - homeLoopsInAll(doc))
+}
+
+/**
+ * Diagrams that come into `doc` inside pasted shapes, each with as many of its loops as the document still has
+ * room for. They take the room in the order handed, each keeps the first of its loops, and `homeLoopsPast`
+ * counts the loops that stay out: a diagram keeps its shapes and connectors whatever becomes of its loops.
+ * Nothing handed is changed, and a diagram that keeps every loop is handed back as it came.
+ */
+export function carriedInLoopRoom<D extends Pick<DiagramContent, 'nodes' | 'loops'>>(doc: ArchDocument, diagrams: readonly D[]): { diagrams: D[]; homeLoopsPast: number } {
+  let room = homeLoopRoom(doc)
+  let homeLoopsPast = 0
+  const held = diagrams.map((diagram) => {
+    const loops = homeLoopsOf(diagram)
+    const past = loops.slice(room)
+    room -= loops.length - past.length
+    if (past.length === 0) return diagram
+    homeLoopsPast += past.length
+    const kept = { ...diagram }
+    dropHomeLoops(kept, past.map((loop) => loop.id))
+    return kept
+  })
+  return { diagrams: held, homeLoopsPast }
+}
+
 /**
  * Lays the loops that came with a fragment between the copies of their shapes (`copyOf`), by the one rule of
  * loops that travel (./homeLoopTravel.ts), with the fragment as the diagram that gives: each under a new id,
@@ -209,7 +236,7 @@ function loopsOfCopies(doc: ArchDocument, into: DiagramContent, fragment: Fragme
   // A copy of the record: the carry takes its loops out of what gives, and the originals keep theirs.
   const giving = { nodes: tableOf(fragment.nodes), loops: JSON.parse(JSON.stringify(fragment.homeLoops)) as Record<ID, HomeLoop> }
   if (Object.keys(giving.loops).length === 0) return {}
-  const travel = homeLoopsTravel(giving, into, copyOf, () => id('h'), { room: LIMITS.loopsInAll - homeLoopsInAll(doc) })
+  const travel = homeLoopsTravel(giving, into, copyOf, () => id('h'), { room: homeLoopRoom(doc) })
   carryHomeLoops(giving, into, copyOf, travel)
   return { ...(travel.go.length > 0 && { homeLoopIds: travel.go.map((loop) => loop.id) }), ...(travel.full.length > 0 && { homeLoopsPast: travel.full.length }) }
 }

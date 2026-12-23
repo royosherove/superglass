@@ -1,5 +1,5 @@
 import { nameInMarks, nameInMarksWhole, nameOnOneLine, textSaid } from '../../api/labelSaid'
-import { changedTo, phaseBrings, thingsSaid } from '../../api/roadmapText'
+import { changedTo, phaseBrings, RESIZED, thingsSaid } from '../../api/roadmapText'
 import { lettersOf } from '../../model/letters'
 import type { PhaseNews, PhaseNewsList, PhaseRemoval } from '../../model/phases'
 import type { Phase } from '../../model/types'
@@ -320,7 +320,7 @@ export function sameAgainSays(one: boolean): string {
  * for it), that it stands elsewhere, and that it has another size.
  */
 export function changesFromSays(phase: string, to: string | undefined, moved: boolean, resized = false): string {
-  const what = [...(to === undefined ? [] : [changedTo(to)]), ...(moved ? ['moved'] : []), ...(resized ? ['resized'] : [])]
+  const what = [...(to === undefined ? [] : [changedTo(to)]), ...(moved ? ['moved'] : []), ...(resized ? [RESIZED] : [])]
   // "A, B and C", joined here: the file that joins the names of shapes so loads what the first screen does not need.
   const inOrder = what.length > 1 ? `${what.slice(0, -1).join(', ')} and ${what[what.length - 1]}` : what[0]
   return `From ${nameInRoom(phase, NAME_ROOM_ALONE)} on: ${inOrder}.`
@@ -575,6 +575,24 @@ export function placesGo({ places, shapes }: PhaseRemoval['placesGone']): string
   return `${places} ${places === 1 ? 'move' : 'moves'} from a phase on will be lost${byName(shapes)}.`
 }
 
+/**
+ * The sizes of a later phase that are lost with a removed phase, a shape counted once, said as the moves are.
+ * "1 resize from a phase on will be lost: “Build”." Nothing where none is lost.
+ */
+export function sizesGo(shapes: PhaseRemoval['sizesGone']): string | undefined {
+  if (shapes.length === 0) return undefined
+  return `${shapes.length} ${shapes.length === 1 ? 'resize' : 'resizes'} from a phase on will be lost${byName(shapes)}.`
+}
+
+/**
+ * The shapes that are resized from the removed phase on and keep that size from the phase that takes its changes.
+ * "1 shape resized from “Pilot” on will be resized from “Scale” on: “Build”." Nothing where there is none.
+ */
+export function sizesFollowSay(shapes: PhaseRemoval['sizesFollow'], name: string, heir: string): string | undefined {
+  if (shapes.length === 0) return undefined
+  return `${thingsSaid(shapes.length, 0)} ${RESIZED} from ${nameInMarks(name)} on will be ${RESIZED} from ${nameInMarks(heir)} on${byName(shapes)}.`
+}
+
 /** What is gone from no phase any more: gone from the removed LAST phase, or only in the removed one (it would be in no phase). */
 function noLongerGone(name: string, plan: PhaseRemoval, news: PhaseNews, after: string | undefined, before: string | undefined): string {
   if (after === undefined) return `${listed(news.leaves, plan.noLongerLeave).things} gone from ${nameInMarks(name)} will be gone from no phase.`
@@ -586,9 +604,10 @@ function noLongerGone(name: string, plan: PhaseRemoval, news: PhaseNews, after: 
  * of the things that name the phase); HOW MANY it says is the model's news of the phase, shapes apart from
  * connectors, which is the count the bar says beside it ("Pilot: 6 new"): a connector that comes in with its end
  * is among them. What the way deletes is said apart, and is counted in no other sentence. `after` is the phase
- * after the removed one, `before` the one before it.
+ * after the removed one, `before` the one before it, `taker` the one of the two that the way merges into (none
+ * where no way is given): a size that counts from the removed phase on is said to count from that one on.
  */
-export function removalSays(name: string, plan: PhaseRemoval, news: PhaseNews, after: string | undefined, before: string | undefined): string[] {
+export function removalSays(name: string, plan: PhaseRemoval, news: PhaseNews, after: string | undefined, before: string | undefined, taker?: string): string[] {
   const says: string[] = []
   const heir = plan.comeSooner > 0 ? before : after
   const coming = plan.comeLater + plan.comeSooner
@@ -607,6 +626,10 @@ export function removalSays(name: string, plan: PhaseRemoval, news: PhaseNews, a
   if (shapeChanges) says.push(shapeChanges)
   const places = placesGo(plan.placesGone)
   if (places) says.push(places)
+  const sizes = sizesGo(plan.sizesGone)
+  if (sizes) says.push(sizes)
+  const follow = taker === undefined ? undefined : sizesFollowSay(plan.sizesFollow, name, taker)
+  if (follow) says.push(follow)
   if (says.length === 0) says.push(`Nothing comes in with ${nameInMarks(name)} and nothing is gone from it.`)
   return says
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { conceptById, SHIPPED_PACKS } from '../model/defaults'
-import { INCIDENT, kindsOfLabel, kindsSaid, STRIDE, STRIDE_MARK } from './stride'
+import { onOneLine, read } from '../testing/pages'
+import { INCIDENT, kindsOfLabel, kindsSaid, LABEL_LETTERS_MOST, STRIDE, STRIDE_MARK } from './stride'
 import { made } from './testing'
 import type { Made } from './testing'
 
@@ -78,6 +79,30 @@ describe('the label of a STRIDE mark', () => {
 
   it('a new mark says a question mark, which is no kind', () => {
     expect(kindsOfLabel(conceptById(STRIDE_MARK)!.label)).toEqual([])
+  })
+
+  /** A label of so many letters that spells the six kinds: the word, then S again and again between commas. */
+  function sixKindsIn(letters: number): string {
+    const more = letters - 'S T R I D E'.length
+    return `S T R I D E${more % 2 === 1 ? ', S' : ''}${',S'.repeat(Math.floor(more / 2) - (more % 2))}`
+  }
+
+  it(`a label of ${LABEL_LETTERS_MOST} letters that spells the six kinds says the six, as every shorter one does`, () => {
+    for (let letters = 14; letters <= LABEL_LETTERS_MOST; letters += 1) {
+      const label = sixKindsIn(letters)
+      expect([label.length, lettersOf(kindsOfLabel(label))]).toEqual([letters, 'STRIDE'])
+    }
+  })
+
+  it('a label of one letter more says no kind, though it spells the six', () => {
+    const label = sixKindsIn(LABEL_LETTERS_MOST + 1)
+    expect([label.length, kindsOfLabel(label)]).toEqual([201, []])
+  })
+})
+
+describe('the pages that say what a STRIDE mark names', () => {
+  it.each(['docs/api.md', 'docs/cli.md', 'skills/superglass/reference.md', 'cli/commands/threats.ts'])('%s says the most letters of a label that names a kind', (page) => {
+    expect(onOneLine(read(page))).toContain(`A label of more than ${LABEL_LETTERS_MOST} letters names no kind.`)
   })
 })
 

@@ -550,9 +550,9 @@ lists them, `--pack c4` / `{"pack": "c4"}` says one. When an id is refused, the 
 
 To say which kinds of threat (STRIDE) are named at a shape of a threat model, `addShape` a mark with the concept
 `threat-stride` and the kinds as its `label` (letters with blanks between, as `S E`, or names with commas between, as
-`Tampering, Denial of service`), then `groupShapes` the mark with that shape. `get_threat_model` and `superglass threats`
-then say which kinds are named at which shapes and which have a response: a mark of that kind grouped with an
-Incident (`incident-case`) in the same document.
+`Tampering, Denial of service`), then `groupShapes` the mark with that shape. A label of more than 200 letters names
+no kind. `get_threat_model` and `superglass threats` then say which kinds are named at which shapes and which have a
+response: a mark of that kind grouped with an Incident (`incident-case`) in the same document.
 
 **AWS's services** and their parts are concepts too: 346 in AWS's 24 categories, each drawn with AWS's own icon in
 every shape theme that has pictures (100 by 100 there; its basic shape in `classic`), but the zone AWS account,

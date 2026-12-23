@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { findConcepts } from '../api/catalogue'
 import { applyOps } from '../api/ops'
+import { fillBox } from '../art/flatten'
 import { drawableConcepts } from '../art/grammar'
-import { registerShapeTheme, shapeThemes } from '../art/registry'
+import { markOf } from '../art/mark'
+import { artworkFor, registerShapeTheme, shapeThemes } from '../art/registry'
 import { factoryFamilies } from '../ui/rail/families'
 import { checkScenario, readFactory, simulate } from '../factory/engine'
 import { scenario, story } from '../factory/engine/testkit'
 import { cloudMakers } from './cloudMakers'
 import { contrast, inkFor, resolveStroke, resolveTextColor } from './colors'
-import { BACKGROUNDS, conceptById, conceptLook, CONCEPTS, createDocument, createEdge, createNode, KINDS, SHIPPED_PACKS } from './defaults'
+import { BACKGROUNDS, conceptById, conceptLook, CONCEPTS, createDocument, createEdge, createNode, KINDS, nodeLabelPlacement, SHIPPED_PACKS } from './defaults'
 import type { ConceptSpec } from './defaults'
 import { callKind, CONCEPT_DEFAULTS, defaultLinkRole, factsFor, nodeFactoryDefaults, resolveNodeFactory } from './factory'
 import { kindsFor } from './putIn'
@@ -20,15 +22,16 @@ import { parseDocument, serializeDocument } from './validate'
  * Threat actor mark, and Evidence, something kept as proof, in a paper grey. In every icon set each is its outline in its own
  * colour. One is a zone, a region in every icon set: the Response phase, a thin whole line in teal with a faint wash of it,
  * never dashed, since dashes are the Trust boundary's. None of these three takes part when a diagram runs. The fourth does: the
- * Response action, a step that changes the system, a rounded box in a darker teal. It is like a Human step and says no run
- * of its own, so it runs as a Human step runs and is offered what a Human step is offered.
+ * Response action, a step that changes the system, a rounded slab in a darker teal with a wrench on its face: the pack's own
+ * picture of it in every icon set, its name under it as under a Human step. It is like a Human step and says no run of its
+ * own, so it runs as a Human step runs and is offered what a Human step is offered.
  */
 const SHAPES = [
   { id: 'incident-case', name: 'Incident', kind: 'box', size: { width: 150, depth: 90 }, fill: '#c92a2a' },
   { id: 'incident-evidence', name: 'Evidence', kind: 'box', size: { width: 150, depth: 70 }, fill: '#e9e5dc' },
 ] as const
 const PHASE = { id: 'incident-phase', name: 'Response phase', label: 'Response phase' } as const
-const ACTION = { id: 'incident-action', name: 'Response action', label: 'Action', kind: 'roundedBox', fill: '#0f766e' } as const
+const ACTION = { id: 'incident-action', name: 'Response action', label: 'Action', kind: 'roundedBox', fill: '#0f766e', picture: 'incident/incident-action' } as const
 /** The shape that a Response action is like. */
 const HUMAN = 'human-step'
 const FRAME = { fill: '#0e9488', stroke: '#0e9488', opacity: 0.06, strokeWidth: 1 } as const
@@ -79,9 +82,9 @@ describe('the shapes of the pack "Incident response"', () => {
     expect(factoryFamilies().flatMap((family) => family.concepts.map((spec) => spec.id)).filter((id) => IDS.includes(id))).toEqual([])
   })
 
-  it('the words on a new Incident, on a new Evidence and on a new Response action stand out from its colour by 4.5 to 1 or more, on every one of the five backgrounds of a drawing', () => {
+  it('the words on a new Incident and on a new Evidence stand out from its colour by 4.5 to 1 or more, on every one of the five backgrounds of a drawing', () => {
     expect(BACKGROUNDS).toHaveLength(5)
-    for (const id of PLAIN) {
+    for (const { id } of SHAPES) {
       const shape = placed(id)
       for (const { color } of BACKGROUNDS) expect(contrast(resolveTextColor(shape, color), shape.style.fill), `${id} on ${color}`).toBeGreaterThanOrEqual(4.5)
     }
@@ -163,8 +166,6 @@ describe('the Response phase', () => {
 describe('a plain shape of an incident response', () => {
   it('is its outline in its colour and its size in every icon set, and in a set the app does not have', () => {
     for (const theme of everySet()) {
-      const action = conceptLook(concept(ACTION.id), theme)
-      expect({ kind: action.kind, art: action.art, fill: action.style.fill, size: action.size }, `${ACTION.id} in ${theme}`).toEqual({ kind: ACTION.kind, art: undefined, fill: ACTION.fill, size: KINDS.roundedBox.size })
       for (const { id, kind, size, fill } of SHAPES) {
         const look = conceptLook(concept(id), theme)
         expect({ kind: look.kind, art: look.art, fill: look.style.fill }, `${id} in ${theme}`).toEqual({ kind, art: undefined, fill })
@@ -225,11 +226,34 @@ function answersOf(step: string, hour: number) {
 }
 
 describe('a Response action', () => {
-  it('is a rounded box of the usual size under the label Action, in a teal darker than the line of the Response phase and in no colour of a Human step', () => {
+  it('is the picture of its own pack at the size of a rounded box under the label Action, in a teal darker than the line of the Response phase and in no colour of a Human step', () => {
     const action = placed(ACTION.id)
-    expect(action).toMatchObject({ kind: ACTION.kind, concept: ACTION.id, label: ACTION.label, size: KINDS.roundedBox.size, style: { fill: ACTION.fill } })
+    expect(action).toMatchObject({ kind: 'art', art: ACTION.picture, concept: ACTION.id, label: ACTION.label, size: KINDS.roundedBox.size, style: { fill: ACTION.fill } })
     expect(contrast(ACTION.fill, '#ffffff')).toBeGreaterThan(contrast(FRAME.stroke, '#ffffff'))
     expect([placed(HUMAN).style.fill, concept(HUMAN).style?.fill]).not.toContain(action.style.fill)
+  })
+
+  it('is that picture in its colour and its size in every icon set, and in a set the app does not have', () => {
+    for (const theme of everySet()) {
+      const look = conceptLook(concept(ACTION.id), theme)
+      expect({ kind: look.kind, art: look.art, fill: look.style.fill, size: look.size }, theme).toEqual({ kind: 'art', art: ACTION.picture, fill: ACTION.fill, size: KINDS.roundedBox.size })
+    }
+  })
+
+  it('shows one mark in the middle of its face, no wider than a third of it, that stands out from its colour by 4.5 to 1 or more', () => {
+    const action = placed(ACTION.id)
+    const picture = artworkFor(action)
+    expect(picture?.elements.map((element) => element.role)).toEqual(['body', 'mark'])
+    const mark = markOf(action, picture)
+    const box = fillBox(mark!.elements[0].tag, mark!.elements[0].geometry)!
+    expect([box.x + box.width / 2, box.y + box.height / 2].map(Math.round)).toEqual([action.size.width / 2, action.size.depth / 2])
+    expect(box.width).toBeLessThanOrEqual(action.size.width / 3)
+    expect(box.height).toBeGreaterThanOrEqual(action.size.depth / 2)
+    expect(contrast(mark!.colour, action.style.fill)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('has its name under it, where a Human step has its name', () => {
+    expect([nodeLabelPlacement(placed(ACTION.id)), nodeLabelPlacement(placed(HUMAN))]).toEqual(['below', 'below'])
   })
 
   it('says in its file that it is like a Human step and says no run of its own: no row of the table of runs is its', () => {

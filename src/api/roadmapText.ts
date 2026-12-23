@@ -1,7 +1,7 @@
 import { formatMoney, formatSpan } from '../factory/words/format'
 import { aDay } from '../factory/words/perDay'
 import { isNoMoment } from '../model/phases'
-import type { PhaseNews, PhaseNewsList, PhaseReshaped } from '../model/phases'
+import type { PhaseNews, PhaseNewsItem, PhaseNewsList, PhaseReshaped } from '../model/phases'
 import { kindName } from '../model/shapeWords'
 import type { ArchDocument, ID, Phase } from '../model/types'
 import { insideCurlyMarks, LONGEST_SHOWN } from './fields'
@@ -110,10 +110,21 @@ export function changedTo(sort: string): string {
   return `changed to ${nameOnOneLine(sort)}`
 }
 
-/** A shape that changes shape in a phase, as a line under "Changed": "Review: changed to Database". */
+/** The one word of a shape that has another size from a phase on: under "Changed" and in the options of the shape. */
+export const RESIZED = 'resized'
+
+/** A shape that changes shape in a phase, as a line under "Changed": "Review: changed to Database", "Review: changed to Database and resized". */
 function reshapedSaid(shape: PhaseReshaped): string {
-  return `${shape.name}: ${changedTo(kindName(shape.drawn))}`
+  return `${shape.name}: ${changedTo(kindName(shape.drawn))}${shape.resized ? ` and ${RESIZED}` : ''}`
 }
+
+/** A shape that only has another size in a phase, as a line under "Changed": "Build: resized". */
+function resizedSaid(shape: PhaseNewsItem): string {
+  return `${shape.name}: ${RESIZED}`
+}
+
+/** How many shapes a phase changes: those that change shape and those that only have another size, each once. */
+const shapesChanged = (news: PhaseNews): number => news.reshaped.length + news.resized.length
 
 /** What a phase brings under its three heads: how many, in words, and every name. */
 export interface NewsSaid {
@@ -122,9 +133,9 @@ export interface NewsSaid {
   names: string[]
 }
 
-/** Under "Changed": the numbers that the phase changes, then every shape that changes shape in it, a line each. */
+/** Under "Changed": the numbers that the phase changes, then every shape that changes shape in it, then every shape that only has another size, a line each. */
 export function newsSaid(row: RoadmapRow): NewsSaid[] {
-  const changed = [...row.changed, ...row.news.reshaped.map(reshapedSaid)]
+  const changed = [...row.changed, ...row.news.reshaped.map(reshapedSaid), ...row.news.resized.map(resizedSaid)]
   return [
     { head: ROADMAP_HEADS.comes, count: thingsCounted(row.news.comes), names: namesOf(row.news.comes) },
     { head: ROADMAP_HEADS.changes, count: changed.length > 0 ? plural(changed.length, 'change') : 'Nothing', names: changed },
@@ -135,7 +146,7 @@ export function newsSaid(row: RoadmapRow): NewsSaid[] {
 /**
  * WHAT A PHASE BRINGS, IN SHORT: the one reader, for the phases' bar, the table before a room and the design
  * document. "6 new, 1 taken away, 1 changed" (shapes and connectors counted together, in every diagram; changed:
- * the numbers that the phase changes and the shapes that change shape in it); "nothing new". The FIRST phase is where the drawing starts, so nothing of it is new: it says what the drawing
+ * the numbers that the phase changes and the shapes that change shape or have another size in it); "nothing new". The FIRST phase is where the drawing starts, so nothing of it is new: it says what the drawing
  * holds then, "5 shapes and 4 connectors"; "nothing yet".
  */
 export function phaseBrings(news: PhaseNews, first: boolean): string {
@@ -144,7 +155,7 @@ export function phaseBrings(news: PhaseNews, first: boolean): string {
   const parts = [
     [count(news.comes), 'new'],
     [count(news.leaves), 'taken away'],
-    [news.changes.length + news.reshaped.length, 'changed'],
+    [news.changes.length + shapesChanged(news), 'changed'],
   ] as const
   return (
     parts

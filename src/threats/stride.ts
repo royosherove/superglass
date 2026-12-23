@@ -35,6 +35,9 @@ export const STRIDE_MARK = 'threat-stride'
 /** The kind of the shape that says what went wrong: the kinds of a mark in its group have a response. */
 export const INCIDENT = 'incident-case'
 
+/** The most letters of a label that names a kind: a longer label names none. */
+export const LABEL_LETTERS_MOST = 200
+
 const BY_LETTER = new Map(STRIDE.map((kind) => [kind.letter.toLowerCase(), kind]))
 const BY_NAME = new Map(STRIDE.map((kind) => [kind.name.toLowerCase(), kind]))
 
@@ -53,9 +56,11 @@ const inTheOrderOfTheWord = (said: ReadonlySet<StrideKind>): StrideKind[] => STR
 
 /**
  * The kinds that a label says, each once, in the order of the word. The label is split at commas, and every part
- * must be a name or single letters of the six, capitals or not: a label with any other part says no kind.
+ * must be a name or single letters of the six, capitals or not: a label with any other part says no kind. A label
+ * of more than `LABEL_LETTERS_MOST` letters is not read and says no kind.
  */
 export function kindsOfLabel(label: string): readonly StrideKind[] {
+  if (label.length > LABEL_LETTERS_MOST) return []
   const said = new Set<StrideKind>()
   for (const part of label.split(',')) {
     const kinds = kindsOfPart(part)

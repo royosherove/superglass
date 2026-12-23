@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { contentOf } from '../model/diagrams'
 import { LIMITS } from '../model/validate'
 import { loadSample, SAMPLES } from '../samples'
@@ -139,6 +139,60 @@ describe('words of a drawing in the lines about the kinds', () => {
     mark(d, 'm1', 'hall', 'S'.repeat(40))
     mark(d, 'm2', 'hall', 'x'.repeat(400))
     expect(kindsLines(d.doc).at(-1)).toBe(`2 STRIDE marks have a label that names no kind: "${'S'.repeat(40)}" and "${'x'.repeat(48)}…".`)
+  })
+
+  /** The library with one mark of those words in the group of the desk. */
+  function deskMarked(label: string): Made {
+    const d = library()
+    d.doc.nodes.desk.groupId = 'g'
+    mark(d, 'm1', 'hall', label, 'g')
+    return d
+  }
+
+  it('name no kind where a label of 201 letters spells the six: the mark is listed with the marks that name no kind, its label cut after 48', () => {
+    const label = `S T R I D E${', Spoofing'.repeat(19)}`
+    expect(label).toHaveLength(201)
+    expect(kindsLines(deskMarked(label).doc)).toEqual([`1 STRIDE mark has a label that names no kind: "${label.slice(0, 48)}…".`])
+  })
+
+  it('name the six at the desk where such a label has 200 letters', () => {
+    const label = `S T R I D E,Spoofing${', Spoofing'.repeat(18)}`
+    expect(label).toHaveLength(200)
+    expect(kindsLines(deskMarked(label).doc).slice(1, 1 + STRIDE.length)).toEqual(STRIDE.map(({ name }) => `- ${name}: named at "desk".`))
+  })
+
+  /**
+   * How often a text is split while `read` runs. A reading that splits more than `most` times is stopped
+   * there and counts as one more than `most`, so that a slow reading ends at once.
+   */
+  function splitsWhile(read: () => void, most = Number.POSITIVE_INFINITY): number {
+    const split = String.prototype.split
+    const stopped = new Error('split more often than the most')
+    let splits = 0
+    const counting = vi.spyOn(String.prototype, 'split').mockImplementation(function (this: string, ...asked: Parameters<typeof split>) {
+      splits += 1
+      if (splits > most) throw stopped
+      return split.apply(this, asked)
+    })
+    try {
+      read()
+    } catch (thrown) {
+      if (thrown !== stopped) throw thrown
+    } finally {
+      counting.mockRestore()
+    }
+    return splits
+  }
+
+  it('are read in the steps of a label of 201 letters where 9,900 marks apart have a label of 9,999 letters, counted as the splits of a text', () => {
+    const marked = (letters: number): Made => {
+      const d = made(['hall'])
+      for (let at = 0; at < 9_900; at += 1) mark(d, `m${at}`, 'hall', `${'S,'.repeat((letters - 1) / 2)}S`)
+      return d
+    }
+    const [short, long] = [marked(201), marked(9_999)]
+    const steps = splitsWhile(() => kindsLines(short.doc))
+    expect(splitsWhile(() => kindsLines(long.doc), steps)).toBe(steps)
   })
 
   it('name six shapes of a kind and six marks at the most, and count the rest', () => {

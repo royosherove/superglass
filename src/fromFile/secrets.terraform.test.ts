@@ -199,3 +199,103 @@ describe('a list of plain texts under a name that seems a secret in locals is re
     expect(seemsSecret('depot.tf', body)).toBeNull()
   })
 })
+
+describe('a name set to a plain text in what a resource names as its environment is read by the rule of names', () => {
+  const SET_PLAIN = 'set to a plain value'
+  /** A function whose environment holds the lines: the first of them is line 4 of the file. */
+  const worker = (...lines: string[]): string => block('resource "aws_lambda_function" "sorter"', 'environment {', '  variables = {', ...lines.map((line) => `    ${line}`), '  }', '}')
+
+  it.each<[string, string, number]>([
+    ['the variables of a function', worker('LOG_LEVEL = "info"', `DEPOT_PASS = "${VALUE}"`), 5],
+    ['a short name in small letters', worker(`depot_pw = "${VALUE}"`), 4],
+    ['a map named environment', block('resource "depot_service" "sorter"', 'environment = {', `  DEPOT_PW = "${VALUE}"`, '}'), 3],
+    ['a map handed to a module', block('module "sorter"', 'source = "./sorter"', 'environment_variables = {', `  "depot-pass" = "${VALUE}"`, '}'), 4],
+    ['the settings of an app', block('resource "depot_app" "sorter"', 'app_settings = {', `  DEPOT_PASS = "${VALUE}"`, '}'), 3],
+    ['a pair of a name and a value', block('resource "depot_container" "sorter"', 'env {', '  name  = "DEPOT_PASS"', `  value = "${VALUE}"`, '}'), 4],
+    ['a pair on one line of a list', block('resource "depot_task" "sorter"', 'definitions = jsonencode([{', '  name = "sorter"', `  environment = [{ name = "DEPOT_PW", value = "${VALUE}" }]`, '}])'), 4],
+    ['a value that stands before its name', block('resource "depot_container" "sorter"', 'env {', `  value = "${VALUE}"`, '  name  = "DEPOT_PASS"', '}'), 3],
+    ['a heredoc under the name', worker('DEPOT_PASS = <<EOT', VALUE, 'EOT'), 5],
+    ['a container deep inside a resource', block('resource "depot_deployment" "sorter"', 'spec {', 'template {', 'spec {', 'container {', 'env {', 'name = "DEPOT_PW"', `value = "${VALUE}"`, '}', '}', '}', '}', '}'), 8],
+  ])('%s is a find on the line of its text', (_, body, line) => {
+    expect(seemsSecret('depot.tf', body)).toEqual({ line, looks: `a password ${SET_PLAIN}`, mayBeSent: true })
+  })
+
+  it('reads the JSON form of an environment to the same answer', () => {
+    const form = { resource: { aws_lambda_function: { sorter: { environment: { variables: { LOG_LEVEL: 'info', DEPOT_PASS: VALUE } } } } } }
+    expect(seemsSecret('depot.tf.json', `${JSON.stringify(form, null, 2)}\n`)).toEqual({ line: 8, looks: `a password ${SET_PLAIN}`, mayBeSent: true })
+  })
+
+  it.each<[string, string[]]>([
+    ['a variable, a local and a data source', ['DEPOT_PASS = var.depot_pass', 'DEPOT_PW = local.depot_pw', 'SORTER_PASS = data.depot_note.sorter.text']],
+    ['a call of a function', ['DEPOT_PASS = file("depot.txt")', 'DEPOT_PW = base64decode(var.depot_pw)']],
+    ['an interpolation, alone and inside a text', ['DEPOT_PASS = "${var.depot_pass}"', 'DEPOT_PW = "depot-${var.stage}"']],
+    ['an empty text and a blank one', ['DEPOT_PASS = ""', 'DEPOT_PW = " "']],
+    ['a placeholder', ['DEPOT_PASS = "<your password>"']],
+    ['a name that only holds the short form', [`DEPOT_PASSAGE = "${VALUE}"`, `BYPASS_MODE = "${VALUE}"`, `PW_POLICY = "${VALUE}"`]],
+    ['a pair whose value points elsewhere', ['name = "DEPOT_PASS"', 'value = var.depot_pass']],
+    ['a pair whose name is no secret', ['name = "DEPOT_STAGE"', `value = "${VALUE}"`]],
+  ])('%s is none', (_, lines) => {
+    expect(seemsSecret('depot.tf', worker(...lines))).toBeNull()
+  })
+
+  it('reads an environment under the endings of a Terraform file alone, and says the line and never the value', () => {
+    const body = worker(`DEPOT_PASS = "${VALUE}"`)
+    for (const ending of TERRAFORM_ENDINGS) expect(seemsSecret(`depot${ending}`, body)).toMatchObject({ line: 4 })
+    for (const name of ['depot.yml', 'depot.txt', 'depot.hcl']) expect(seemsSecret(name, body)).toBeNull()
+    const seems = seemsSecret('depot.tf', body)
+    expect(JSON.stringify(seems)).not.toContain(VALUE)
+    expect(seemsSecretSays('depot.tf', seems!, 'any agent')).not.toContain(VALUE)
+  })
+
+  it('says a name of the standing rule as that rule says it, on the same line', () => {
+    expect(seemsSecret('depot.tf', worker(`SORTER_API_KEY = "${VALUE}"`))).toEqual({ line: 4, looks: `a key ${SET_PLAIN}`, mayBeSent: true })
+  })
+})
+
+describe('a field that holds a private key or a deploy key by its name is read where it is set to a plain text', () => {
+  const host = (...lines: string[]): string => block('resource "depot_host" "sorter"', ...lines)
+
+  it.each<[string, string, number, string]>([
+    ['a field of a resource', host(`private_key = "${VALUE}"`), 2, 'a private key set to a plain value'],
+    ['a field of a block inside a resource', host('connection {', `  private_key = "${VALUE}"`, '}'), 3, 'a private key set to a plain value'],
+    ['a longer name that ends so', host(`ssh_private_key = "${VALUE}"`), 2, 'a private key set to a plain value'],
+    ['a name in capitals', host(`SORTER_PRIVATE_KEY = "${VALUE}"`), 2, 'a private key set to a plain value'],
+    ['a key in the form that a certificate is written in', host(`private_key_pem = "${VALUE}"`), 2, 'a private key set to a plain value'],
+    ['a deploy key', block('resource "depot_repository" "sorter"', 'title = "sorter"', `deploy_key = "${VALUE}"`), 3, 'a deploy key set to a plain value'],
+    ['a heredoc under the field', host('private_key = <<EOT', VALUE, 'EOT'), 3, 'a private key set to a plain value'],
+    ['a field of a module', block('module "sorter"', 'source = "./sorter"', `deploy-key = "${VALUE}"`), 3, 'a deploy key set to a plain value'],
+    ['a field in no block', text('region = "north"', `private_key = "${VALUE}"`), 2, 'a private key set to a plain value'],
+    ['a variable', variable('private_key', ...USUAL, `default = "${VALUE}"`), 5, `a private key ${UNDER_NAME}`],
+    ['a variable of a deploy key', variable('sorter_deploy_key', `default = "${VALUE}"`), 2, `a deploy key ${UNDER_NAME}`],
+    ['an output', block('output "private_key"', `value = "${VALUE}"`), 2, `a private key ${UNDER_NAME}`],
+    ['a local', block('locals', `sorter_private_key = "${VALUE}"`), 2, `a private key ${UNDER_NAME}`],
+  ])('%s is a find with a way on', (_, body, line, looks) => {
+    expect(seemsSecret('depot.tf', body)).toEqual({ line, looks, mayBeSent: true })
+  })
+
+  it.each<[string, string[]]>([
+    ['a file that is read', ['private_key = file("/srv/keys/sorter")']],
+    ['a key that another resource makes', ['private_key = tls_private_key.sorter.private_key_pem']],
+    ['a variable and a local', ['private_key = var.private_key', 'deploy_key = local.deploy_key']],
+    ['an interpolation', ['private_key = "${var.private_key}"']],
+    ['an empty text', ['private_key = ""', 'deploy_key = ""']],
+    ['a name that goes on after the words', [`private_key_path = "${VALUE}"`, `private_key_file = "${VALUE}"`, `deploy_key_id = "${VALUE}"`]],
+    ['a public key and the name of a key', [`public_key = "${VALUE}"`, `key_name = "${VALUE}"`]],
+  ])('%s is none', (_, lines) => {
+    expect(seemsSecret('depot.tf', host(...lines))).toBeNull()
+  })
+
+  it('reads such a field under the endings of a Terraform file alone, and never says the value', () => {
+    const body = host(`private_key = "${VALUE}"`)
+    for (const ending of TERRAFORM_ENDINGS) expect(seemsSecret(`depot${ending}`, body)).toMatchObject({ line: 2 })
+    expect(seemsSecret('depot.yml', body)).toBeNull()
+    const seems = seemsSecret('depot.tf', body)
+    expect(JSON.stringify(seems)).not.toContain(VALUE)
+    expect(seemsSecretSays('depot.tf', seems!, 'any agent')).not.toContain(VALUE)
+  })
+
+  it('keeps a key by its first line the find with no way on, wherever it stands', () => {
+    const first = ['-----BEGIN', 'OPENSSH', 'PRIVATE', 'KEY-----'].join(' ')
+    expect(seemsSecret('depot.tf', host('private_key = <<EOT', first, 'EOT'))).toEqual({ line: 3, looks: 'a private key', mayBeSent: false })
+  })
+})

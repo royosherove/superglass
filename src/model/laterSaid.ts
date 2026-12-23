@@ -1,9 +1,9 @@
-import { anotherSort, phasesOf, ranksOf, shapeAsOf, withSortAlone } from './phases'
+import { anotherSort, asItsSortMakes, phasesOf, ranksOf, shapeAsOf } from './phases'
 import { differing, laterWritten } from './shapeDiffers'
 import type { ShapeDiffers } from './shapeDiffers'
 import { shapesSettled } from './shapesSettled'
 import { shapeThemeOf } from './themes'
-import type { ArchDocument, ID, KindChoice, NodeItem, Phase } from './types'
+import type { ArchDocument, ID, NodeItem, Phase } from './types'
 
 /** What a shape changes from one phase on. */
 export interface ChangeFrom {
@@ -15,15 +15,12 @@ export interface ChangeFrom {
   differs: ShapeDiffers
 }
 
-/** The sort of a shape as an entry says it. */
-const sortOf = (shape: NodeItem): KindChoice => (shape.concept === undefined ? { kind: shape.kind } : { concept: shape.concept })
-
 /**
  * THE PHASES FROM WHICH ON A SHAPE CHANGES, in the order of the phases, each with what changes there. It
  * answers what is drawn: there is an answer for a phase exactly where the shape as of that phase (`shapeAsOf`)
  * is another sort of shape, or has another value of what an entry may say, than the shape as of the phase before
  * it. What a change of sort makes by itself is not said beside it: where the sort is another, the rest is held
- * against the shape of the phase before as that sort alone makes it (`withSortAlone`), so a size is answered
+ * against the shape of the phase before as that sort alone makes it (`asItsSortMakes`), so a size is answered
  * only where an entry says one. None for a shape that says nothing of later phases, for a zone (it is one in
  * every phase), on a drawing with no phases and for an id that is no shape. Pure and total, whatever memory
  * holds as the entries.
@@ -37,9 +34,8 @@ export function changesFrom(doc: ArchDocument, shapeId: ID): ChangeFrom[] {
   for (const phase of phasesOf(doc)) {
     const drawn = shapeAsOf(doc, shape, phase.id)
     const another = anotherSort(drawn, before)
-    const made = another ? withSortAlone(theme, before, sortOf(drawn)) : before
     // Of everything that the two differ in, an entry as a file holds it keeps what a later phase may say.
-    const { from: _from, ...differs } = laterWritten({ from: phase.id, ...differing(made, drawn).differs }) ?? { from: phase.id }
+    const { from: _from, ...differs } = laterWritten({ from: phase.id, ...differing(asItsSortMakes(theme, before, drawn), drawn).differs }) ?? { from: phase.id }
     if (another || Object.keys(differs).length > 0) changes.push({ phase, ...(another && { sort: drawn }), differs })
     before = drawn
   }

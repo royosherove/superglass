@@ -403,7 +403,8 @@ function RemovalQuestion({ phases }: { phases: readonly Phase[] }) {
   const { doc } = useDoc.getState()
   const { id, name } = phases[at]
   const news = newsOf(doc, id)
-  const says = (plan: RemovalPlanned) => (plan.ok ? words.removalSays(name, plan, news, phases[at + 1]?.name, phases[at - 1]?.name) : [words.refusalSays(plan.why)]).map((sentence) => <p key={sentence}>{sentence}</p>)
+  const says = (plan: RemovalPlanned, taker?: string) =>
+    (plan.ok ? words.removalSays(name, plan, news, phases[at + 1]?.name, phases[at - 1]?.name, taker) : [words.refusalSays(plan.why)]).map((sentence) => <p key={sentence}>{sentence}</p>)
   const ways = mergeWays(phases, at).map((way) => ({ ...way, plan: planRemovePhase(doc, id, way.into) }))
   return (
     <Dialog
@@ -431,7 +432,7 @@ function RemovalQuestion({ phases }: { phases: readonly Phase[] }) {
         {ways.map(({ into, heir, plan }) => (
           <section key={into} className="ph-question__way" data-testid={`phase-way-${into}`}>
             <h3>{words.mergeInto(heir.name)}</h3>
-            {says(plan)}
+            {says(plan, heir.name)}
           </section>
         ))}
         {ways.length === 0 && says(planRemovePhase(doc, id))}

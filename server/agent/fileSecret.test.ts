@@ -87,6 +87,15 @@ describe('one file judged by its names and its text', () => {
     expect(says('/shop/.env', `made up\n${PASSWORD_LINE}`)).toBe(`".env" seems to hold a secret (line 2: a password set to a plain value), ${AGAIN}`)
   })
 
+  it('a Terraform file is judged by its blocks too: a short name set to a plain text in an environment, and a field of a private key, stop the message once and are said by their line', () => {
+    const value = ['Made7Up', 'sorter', '0042'].join('-')
+    const worker = `resource "aws_lambda_function" "sorter" {\n  environment {\n    variables = {\n      SORTER_PASS = "${value}"\n    }\n  }\n}\n`
+    const host = `resource "depot_host" "sorter" {\n  private_key = "${value}"\n}\n`
+    expect(judged('/srv/shop/worker.tf', worker).stop).toEqual({ seems: { line: 4, looks: 'a password set to a plain value', mayBeSent: true }, ofLink: false, again: true })
+    expect(says('/srv/shop/worker.tf', worker)).toBe(`"worker.tf" seems to hold a secret (line 4: a password set to a plain value), ${AGAIN}`)
+    expect(says('/srv/shop/host.tf', host)).toBe(`"host.tf" seems to hold a secret (line 2: a private key set to a plain value), ${AGAIN}`)
+  })
+
   it('a name of the table that is no key file and no state stops the message once: the name as written, then the name of the file that a link leads to', () => {
     expect(says('/shop/.env', 'plain')).toBe(`".env" seems to hold a secret (its name: a file of settings for a program), ${AGAIN}`)
     expect(says('/shop/notes.md', 'plain', '/shop/credentials.json')).toBe(`"notes.md" seems to hold a secret (the name of the file it leads to: a file of credentials), ${AGAIN}`)

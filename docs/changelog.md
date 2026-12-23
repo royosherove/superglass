@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+- Draw from a file checks the environment of a function, a container or an app in a Terraform
+  file for secrets. A name there that reads like a password, an API key, a token or a secret and
+  is set to a plain text is held back. So is a private key or a deploy key that is set to a plain
+  text under its field's name. A value that points elsewhere, such as a variable or a call that
+  reads a file, is not held. You can still send such a file: send the message again in a chat,
+  or add `--send-anyway` to the command.
+- A STRIDE mark names its kinds of threat in a label of 200 letters at the most. A longer label
+  names no kind: `superglass threats` and the agent tool `get_threat_model` count the mark with
+  the marks whose label names no kind and show the start of its label.
+- Phases: a shape that you resize while a later phase is shown now counts among that phase's
+  changes. The roadmap lists it under "Changed" ("Review: resized") and the line under the
+  phase names counts it in "1 changed". Before you remove a phase, the question says under
+  each way what happens to such a size: it counts from the phase you merge into, or it is
+  lost where that phase sets the same width, depth or height itself.
+- A PlantUML file whose notes are written in capitals opens as the same file in small letters, in
+  every kind of diagram that the app reads. `NOTE LEFT OF Ledger`, `Note over Press` and `END NOTE`
+  are read as notes, and the end of a note may have two blanks or a tab between its words. What
+  stands after such a note is drawn. A class or a participant with the name Note is still a shape.
+- A Response action of the pack Incident response now shows a wrench on its face, so a step that
+  changes the system reads apart from a Human step and from an empty box at a glance. Its name
+  stands under it, as under a Human step. See it in both incident response examples on the tab
+  "Security" of File, Browse examples.
+- A paste never brings more loops than a drawing keeps. A drawing keeps 20,000 loops in all,
+  counting the diagrams inside its shapes. When you paste a shape that has a diagram inside and
+  that diagram has more loops than the drawing has room for, the first loops come, the diagram
+  keeps all its shapes and connectors, and a message says how many loops were not copied. The
+  file opens again with every loop that the paste brought.
 - Under the icon set Hand-drawn, a shape in the 3D view that goes faint, because another stands
   out or because its layer steps back, takes its edges with it: the pen lines at its foot and down
   its sides are as faint as the line round its top.
@@ -46,16 +73,17 @@
   mark beside the Incident says S E, for spoofing and elevation of privilege, which is our own
   reading. It follows the public incident response playbooks of AWS samples in our own words,
   and nothing of a playbook is run.
-- A new pack of shapes, Incident response, for drawing how a team answers a security incident.
-  It has four shapes. Incident is what went wrong, as the team names it. Response phase is a
-  zone for one part of the response, such as containment, with its steps inside. Response action
-  is a step that changes the system, such as switching a key off: a teal rounded box that says
-  Action. In a run a person does it, as a Human step. Evidence is something kept as proof. Find
-  them in the Library and under "Shape…" in Incident response, or type incident, evidence,
-  response phase or response action after "/". "Put in…" offers the Response phase when an
-  Incident, an Evidence or a Response action is selected. The four are plain outlines: none has
-  a picture of its own. The other steps, forks, signals and people of a playbook are shapes of
-  the other packs. A STRIDE mark of Threat modelling, grouped with an Incident, says its kind.
+- A new pack of shapes, Incident response, for drawing how a team answers a security incident. It
+  has four shapes. Incident is what went wrong, as the team names it. Response phase is a zone for
+  one part of the response, such as containment, with its steps inside. Response action is a step
+  that changes the system, such as switching a key off: a teal rounded box with a wrench on its
+  face. In a run a person does it, as a Human step. Evidence is something kept as proof. Find them
+  in the Library and under "Shape…" in Incident response, or type incident, evidence, response phase
+  or response action after "/". "Put in…" offers the Response phase when an Incident, an Evidence or
+  a Response action is selected. The Incident, the Response phase and the Evidence are plain
+  outlines with no picture of their own. The other steps, forks, signals and people of a playbook
+  are shapes of the other packs. A STRIDE mark of Threat modelling, grouped with an Incident, says
+  its kind.
 - A large drawing whose shapes change size again and again, as when an agent lays it out anew,
   no longer makes the browser tab keep more and more memory during a long sitting.
 - In Settings, Agent's style guide, when the app's server is slow to answer: a text you type after

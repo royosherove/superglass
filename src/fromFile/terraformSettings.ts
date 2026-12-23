@@ -1,8 +1,9 @@
 /**
  * The settings of a Terraform file that may hold a value of their own: each block `variable` and `output` with
  * the quoted texts of its `default` or `value`, and each name that `locals` sets to a quoted text or to a list
- * of them. And the lines of every heredoc, in whatever block it stands. The braces of the file's own form and
- * of its JSON form are read alike. It knows no rule of a secret.
+ * of them. And the lines of every heredoc, in whatever block it stands. And each name that is set to a quoted
+ * text or to a heredoc outside those blocks, with whether it stands in what a resource names as its environment
+ * (`Field`). The braces of the file's own form and of its JSON form are read alike. It knows no rule of a secret.
  *
  * The text is a stranger's. It is read in ONE walk, each letter once, and no pattern is asked of it. What the
  * walk keeps is bound by counts: of a block its first lines and levels, a few texts and the beginning of each;
@@ -22,6 +23,16 @@ export interface Heredoc {
   heredoc: Setting['texts']
 }
 
+/** A name outside a variable, an output and locals that is set to a quoted text or to a heredoc: a field of a resource, or a variable of its environment. */
+export interface Field {
+  /** The name, by its last units. Of a pair `name = "…"` and `value = "…"` in an environment: the text of `name`. */
+  field: string
+  /** Whether it stands inside a block or a map that a resource names as its environment, however deep. */
+  environment: boolean
+  /** The quoted text, or the lines of a heredoc, that it is set to, as a setting's. */
+  texts: Setting['texts']
+}
+
 /** The blocks that hold one value, each with the argument that holds it; and the block whose every argument is a name of its own. */
 const VALUE_OF: ReadonlyMap<string, string> = new Map([
   ['variable', 'default'],
@@ -29,6 +40,24 @@ const VALUE_OF: ReadonlyMap<string, string> = new Map([
 ])
 const LOCALS = 'locals'
 const SENSITIVE = 'sensitive'
+
+/** What a resource names its environment: a block or a map of such a name holds the variables of a function, a container or an app. */
+const ENVIRONMENTS: ReadonlySet<string> = new Set([
+  'environment',
+  'env',
+  'envs',
+  'environment_variables',
+  'secure_environment_variables',
+  'build_environment_variables',
+  'runtime_environment_variables',
+  'environment_variable',
+  'app_settings',
+  'config_vars',
+  'sensitive_config_vars',
+])
+/** The two names by which a block or an object of an environment says one variable. */
+const PAIR_NAME = 'name'
+const PAIR_VALUE = 'value'
 
 /** How many lines of a block are read (and of a heredoc), and how many levels deep inside it. */
 export const BLOCK_LINES_MOST = 400
@@ -48,6 +77,10 @@ const HEAD_WORDS = 3
 interface Frame {
   words: readonly string[]
   list: boolean
+  /** Whether it is an environment by its first word, or stands inside one. */
+  environment: boolean
+  /** In an environment: the text that `name` is set to in it, and the texts that `value` is. */
+  pair: { name?: string; value?: Setting['texts'] }
 }
 
 /** The block that the walk is inside: the frame that named it, the line it began on, and what was read of it. */
@@ -90,7 +123,7 @@ function lineEnds(text: string, from: number, to: number): number {
   return ends
 }
 
-export function* settingsAndHeredocs(text: string): Generator<Setting | Heredoc> {
+export function* settingsAndHeredocs(text: string): Generator<Setting | Heredoc | Field> {
   const stack: Frame[] = []
   /** Braces open beyond the frames that are remembered. */
   let over = 0
@@ -108,9 +141,20 @@ export function* settingsAndHeredocs(text: string): Generator<Setting | Heredoc>
 
   const told = (said: string, at: number): Setting['texts'][number] => ({ line: at, text: said.slice(0, TEXT_MOST) })
 
+  /** A name that is set outside the three blocks. In an environment `name` and `value` of one frame are a pair: one field under the text of `name`, once both are said. */
+  const field = (name: string, said: Setting['texts']): Field | null => {
+    const frame = stack.at(-1)
+    const environment = frame?.environment === true
+    if (frame === undefined || !environment || (name !== PAIR_NAME && name !== PAIR_VALUE)) return { field: name.slice(-TEXT_MOST), environment, texts: said }
+    if (name === PAIR_NAME) frame.pair.name = said[0].text
+    else frame.pair.value = said
+    return frame.pair.name === undefined || frame.pair.value === undefined ? null : { field: frame.pair.name, environment, texts: frame.pair.value }
+  }
+
   /** The quoted text, or the lines of a heredoc, that `name` is set to (null: an entry of a list, which in locals stands under the name of its list). */
-  const set = (name: string | null, said: Setting['texts']): Setting | null => {
-    if (block === null || over > 0 || said.length === 0) return null
+  const set = (name: string | null, said: Setting['texts']): Setting | Field | null => {
+    if (over > 0 || said.length === 0) return null
+    if (block === null) return name === null ? null : field(name, said)
     const deep = stack.length - 1 - block.at
     if (deep > BLOCK_DEPTH_MOST) return null
     if (block.kind === LOCALS) {
@@ -131,7 +175,7 @@ export function* settingsAndHeredocs(text: string): Generator<Setting | Heredoc>
       over += 1
       return
     }
-    stack.push({ words, list })
+    stack.push({ words, list, environment: ENVIRONMENTS.has(words[0]) || stack.at(-1)?.environment === true, pair: {} })
     if (block !== null || ended !== null) return
     const [kind, name] = stack.flatMap((frame) => frame.words)
     const named = kind === LOCALS ? LOCALS : VALUE_OF.has(kind) ? name : undefined
@@ -156,7 +200,7 @@ export function* settingsAndHeredocs(text: string): Generator<Setting | Heredoc>
   for (let i = 0; i < text.length; ) {
     const unit = text[i]
     const next = text[i + 1]
-    let found: Setting | null = null
+    let found: Setting | Field | null = null
     if (unit === '\n') {
       line += 1
       pending = []

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { BLOCK_LINES_MOST, HEREDOCS_MOST, settingsAndHeredocs, TEXT_MOST, TEXTS_MOST } from './terraformSettings'
-import type { Heredoc, Setting } from './terraformSettings'
+import type { Field, Heredoc, Setting } from './terraformSettings'
 
 const read = (text: string) => [...settingsAndHeredocs(text)]
-const all = (text: string) => read(text).filter((one): one is Setting => !('heredoc' in one))
+/** What the walk answers of blocks and heredocs: without the names set outside them. */
+const ofBlocks = (text: string) => read(text).filter((one) => !('field' in one))
+const all = (text: string) => ofBlocks(text).filter((one): one is Setting => !('heredoc' in one))
+const fields = (text: string) => read(text).filter((one): one is Field => 'field' in one)
 const heredocs = (text: string) => read(text).filter((one): one is Heredoc => 'heredoc' in one)
 
 describe('the settings of a Terraform file, read in one walk', () => {
@@ -64,7 +67,7 @@ describe('the settings of a Terraform file, read in one walk', () => {
 
   it('hands the lines of every heredoc, in whatever block it stands, each with its line', () => {
     const text = 'resource "x" "y" {\n  a = <<-EOT\n    one\n\n    two\n  EOT\n  b {\n    c = <<EOT\nthree\nEOT\n  }\n}\nd = <<EOT\nfour\nEOT\nlocals {\n  e = <<EOT\nfive\nEOT\n}\n'
-    expect(read(text)).toEqual([
+    expect(ofBlocks(text)).toEqual([
       { heredoc: [{ line: 3, text: 'one' }, { line: 5, text: 'two' }] },
       { heredoc: [{ line: 9, text: 'three' }] },
       { heredoc: [{ line: 14, text: 'four' }] },
@@ -96,6 +99,45 @@ describe('the settings of a Terraform file, read in one walk', () => {
   it('counts the line ends of a comment to its end, however many comments share a line', () => {
     const text = 'locals {\n  /* one\n  two */ a = "x" /* three */ /* four\n  */\n  b = "y" /* five */\n  c = "z"\n}\n'
     expect(all(text).map((one) => [one.name, one.texts[0].line])).toEqual([['a', 3], ['b', 5], ['c', 6]])
+  })
+})
+
+describe('the names that a Terraform file sets outside a variable, an output and locals, read in the same walk', () => {
+  const told = (text: string) => fields(text).map((one) => [one.field, one.environment, ...one.texts.map((said) => `${said.line}: ${said.text}`)])
+
+  it('hands a name set to a quoted text or to a heredoc, and none that is set to a word, a call or a list', () => {
+    const text = 'resource "a" "b" {\n  one = "x"\n  two = var.x\n  three = file("y")\n  four = ["z"]\n  five = <<EOT\n  v\n  w\nEOT\n  inner {\n    six = "u"\n  }\n}\nseven = "t"\n'
+    expect(told(text)).toEqual([['one', false, '2: x'], ['five', false, '7: v', '8: w'], ['six', false, '11: u'], ['seven', false, '14: t']])
+  })
+
+  it('hands none of a variable, an output or locals: their answer is the block\'s', () => {
+    expect(fields('variable "a" {\n  default = "x"\n}\nlocals {\n  b = "y"\n}\noutput "c" {\n  value = "z"\n}\n')).toEqual([])
+  })
+
+  it.each([
+    ['a block', 'environment {\n  A = "x"\n}'],
+    ['a map', 'environment = {\n  A = "x"\n}'],
+    ['a map under a block', 'environment {\n  variables = {\n  A = "x"\n  }\n}'],
+    ['the JSON form', '"environment": {\n  "A": "x"\n}'],
+    ...['env', 'envs', 'environment_variables', 'secure_environment_variables', 'build_environment_variables', 'runtime_environment_variables', 'app_settings', 'config_vars', 'sensitive_config_vars'].map(
+      (name) => [`a map named ${name}`, `${name} = {\n  A = "x"\n}`],
+    ),
+  ])('says of a name inside %s that it stands in an environment', (_, inside) => {
+    expect(told(`resource "a" "b" {\n${inside}\n  after = "y"\n}\n`).filter(([name]) => name !== 'variables')).toEqual([['A', true, expect.stringContaining(': x')], ['after', false, expect.stringContaining(': y')]])
+  })
+
+  it('answers a pair of name and value inside an environment as one name, in either order and once both are said', () => {
+    const text = 'resource "a" "b" {\n  env {\n    name = "A"\n    value = "x"\n  }\n  environment = [{ value = "y", name = "B" }, { name = "C" }]\n  environment_variable {\n    name = "D"\n    value = <<EOT\n    z\nEOT\n  }\n  name = "e"\n  value = "f"\n}\n'
+    expect(told(text)).toEqual([['A', true, '4: x'], ['B', true, '6: y'], ['D', true, '10: z'], ['name', false, '13: e'], ['value', false, '14: f']])
+  })
+
+  it('says a resource that is only called as an environment is none', () => {
+    expect(told('resource "environment" "env" {\n  A = "x"\n}\n')).toEqual([['A', false, '2: x']])
+  })
+
+  it('hands the last units of a name and the beginning of a text', () => {
+    const [one] = fields(`${'n'.repeat(TEXT_MOST)}_end = "${'t'.repeat(TEXT_MOST + 50)}"\n`)
+    expect([one.field.length, one.field.endsWith('_end'), one.texts[0].text.length]).toEqual([TEXT_MOST, true, TEXT_MOST])
   })
 })
 
@@ -142,7 +184,22 @@ describe('the walk of a Terraform file reads each letter a few times at the most
 
   it.each(ON_ONE_LINE)('a megabyte of %s on one line', (_, unit) => {
     const { text, readings } = counted(unit.repeat(Math.ceil(MEGABYTE / unit.length)))
-    expect([...settingsAndHeredocs(text)]).toEqual([])
+    expect(ofBlocks(text)).toEqual([])
+    expect(readings() / text.length).toBeLessThanOrEqual(READINGS_OF_A_LETTER_MOST)
+  })
+
+  it.each<[string, string, number]>([
+    ['names set in an environment, a comment after each', 'environment { A_PW = "b" /* c */ } ', 1],
+    ['pairs of a name and a value in a list of an environment', 'env = [{ name = "A_PW", value = "b" }] ', 1],
+    ['environments that open and never close', 'environment { A_PW = "b" ', 1],
+    ['fields outside every environment', 'private_key = "b" /**/ ', 1],
+  ])('two megabytes of %s on one line: each is handed once', (_, unit, each) => {
+    const times = Math.ceil((2 * MEGABYTE) / unit.length)
+    const { text, readings } = counted(unit.repeat(times))
+    let handed = 0
+    for (const one of settingsAndHeredocs(text)) if ('field' in one) handed += 1
+    expect(handed).toBeLessThanOrEqual(times * each)
+    expect(handed).toBeGreaterThan(0)
     expect(readings() / text.length).toBeLessThanOrEqual(READINGS_OF_A_LETTER_MOST)
   })
 

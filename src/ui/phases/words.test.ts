@@ -8,13 +8,13 @@ import { kindName } from '../../model/shapeWords'
 import { expectNameSaidSafely, UNSEEN_NAME, UNSEEN_NAME_SAID } from '../../testing/namesSaid'
 import { changedToast } from '../turnInto/words'
 import { changesFromSays, HINTS, NO_LATER_PHASE_SHOWN, NO_SHAPES_SELECTED, noneChangesIn, SAME_ALREADY, sameInEverySays, TAKE_IT_BACK, takenBackSays } from './words'
-import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, comesInWith, everythingOf, firstCard, firstCardFromTheFirst, fromPhaseOnSays, fromTheFirstSays, goneFrom, nameOfPhase, showingWhereComes, showingWhereStill, leftAsItWas, mergeInto, movedFromPhaseOnSays, ownColoursSays, sameAgainSays, stillFromSays, movedInEveryPhaseSays, placesGo, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, refusalSays, removalSays, saidAsOfPhase, removeTitle, shapeChangesGo, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW , resizedFromPhaseOnSays, resizedInEveryPhaseSays, turnedInEveryPhaseSays } from './words'
+import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, comesInWith, everythingOf, firstCard, firstCardFromTheFirst, fromPhaseOnSays, fromTheFirstSays, goneFrom, nameOfPhase, showingWhereComes, showingWhereStill, leftAsItWas, mergeInto, movedFromPhaseOnSays, ownColoursSays, sameAgainSays, stillFromSays, movedInEveryPhaseSays, placesGo, sizesFollowSay, sizesGo, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, refusalSays, removalSays, saidAsOfPhase, removeTitle, shapeChangesGo, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW , resizedFromPhaseOnSays, resizedInEveryPhaseSays, turnedInEveryPhaseSays } from './words'
 
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
-const NO_NEWS = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: [] }
+const NO_NEWS = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: [], resized: [] }
 /** A removal that changes nothing: a case names the counts it is about. */
 const NOTHING_DELETED: PhaseNewsList = { shapes: [], connectors: [] }
-const NO_COUNTS = { comeLater: 0, comeSooner: 0, leaveLater: 0, leaveSooner: 0, noLongerLeave: 0, changesGone: 0, shapeChangesGone: { changes: 0, shapes: [] }, placesGone: { places: 0, shapes: [] }, deleted: NOTHING_DELETED }
+const NO_COUNTS = { comeLater: 0, comeSooner: 0, leaveLater: 0, leaveSooner: 0, noLongerLeave: 0, changesGone: 0, shapeChangesGone: { changes: 0, shapes: [] }, placesGone: { places: 0, shapes: [] }, sizesGone: [], sizesFollow: [], deleted: NOTHING_DELETED }
 const thing = (id: string) => ({ id, diagram: null, name: id })
 
 describe('the words of the phases’ bar', () => {
@@ -237,6 +237,34 @@ describe('the words of the phases’ bar', () => {
     expect(placesGo({ places: 3, shapes: [thing('Build'), thing('Review')] })).toBe('3 moves from a phase on will be lost: “Build”, “Review”.')
     const plan = { ...NO_COUNTS, shapeChangesGone: { changes: 1, shapes: [thing('Review')] }, placesGone: { places: 1, shapes: [thing('Build')] } }
     expect(removalSays('Scale', plan, NO_NEWS, undefined, 'Pilot')).toEqual(['1 change of shape will be lost: “Review”.', '1 move from a phase on will be lost: “Build”.'])
+  })
+
+  it('says the resizes from a phase on that will be lost, a shape once, and the shapes whose size counts from the phase that takes the changes, each only where there is one', () => {
+    expect(sizesGo([])).toBeUndefined()
+    expect(sizesGo([thing('Build')])).toBe('1 resize from a phase on will be lost: “Build”.')
+    expect(sizesGo([thing('Build'), thing('Review')])).toBe('2 resizes from a phase on will be lost: “Build”, “Review”.')
+    expect(sizesFollowSay([], 'Pilot', 'Scale')).toBeUndefined()
+    expect(sizesFollowSay([thing('Build')], 'Pilot', 'Scale')).toBe('1 shape resized from “Pilot” on will be resized from “Scale” on: “Build”.')
+    expect(sizesFollowSay([thing('Build'), thing('Review')], 'Pilot', 'Today')).toBe('2 shapes resized from “Pilot” on will be resized from “Today” on: “Build”, “Review”.')
+    const plan = { ...NO_COUNTS, placesGone: { places: 1, shapes: [thing('Build')] }, sizesGone: [thing('Review')], sizesFollow: [thing('Build')] }
+    const [move, lost, follows] = ['1 move from a phase on will be lost: “Build”.', '1 resize from a phase on will be lost: “Review”.', '1 shape resized from “Pilot” on will be resized from “Scale” on: “Build”.']
+    expect(removalSays('Pilot', plan, NO_NEWS, 'Scale', 'Today', 'Scale')).toEqual([move, lost, follows])
+    // Where no way is given no phase takes the changes: nothing follows.
+    expect(removalSays('Pilot', plan, NO_NEWS, 'Scale', 'Today')).toEqual([move, lost])
+  })
+
+  it('says of a removal what the model plans for a size that counts from the removed phase on, under each way', () => {
+    const doc = phasesFixture()
+    doc.nodes.n_build.later = [{ from: PILOT, size: { width: 222 } }]
+    for (const [into, taker] of [['before', 'Today'], ['after', 'Scale']] as const) {
+      const plan = planRemovePhase(doc, PILOT, into)
+      if (!plan.ok) throw new Error(plan.why)
+      expect(removalSays('Pilot', plan, newsOf(doc, PILOT), 'Scale', 'Today', taker).at(-1)).toBe(`1 shape resized from “Pilot” on will be resized from “${taker}” on: “Build”.`)
+    }
+    doc.nodes.n_build.later.push({ from: SCALE, size: { width: 300 } })
+    const plan = planRemovePhase(doc, PILOT, 'after')
+    if (!plan.ok) throw new Error(plan.why)
+    expect(removalSays('Pilot', plan, newsOf(doc, PILOT), 'Scale', 'Today', 'Scale').at(-1)).toBe('1 resize from a phase on will be lost: “Build”.')
   })
 
   it('says a name with each mark that is not seen written out by its number', () => {

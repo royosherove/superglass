@@ -186,6 +186,14 @@ export function withSortAlone(theme: string, shape: NodeItem, choice: KindChoice
 }
 
 /**
+ * The shape of the phase before (`drew`) as the sort of the phase's own (`drawn`) alone makes it: `drew` itself
+ * where the two are one sort. What `drawn` then has otherwise is what an entry of the phase says beside its sort.
+ */
+export function asItsSortMakes(theme: string, drew: NodeItem, drawn: NodeItem): NodeItem {
+  return anotherSort(drawn, drew) ? withSortAlone(theme, drew, drawn.concept === undefined ? { kind: drawn.kind } : { concept: drawn.concept }) : drew
+}
+
+/**
  * THE ONE ORDER in which entries are laid, for a shape as of a phase and for the settler of memory: `shape` with
  * these entries laid whole, each from the one before, of each first its change of shape (`withSortAlone`), then
  * what else it says (`withDiffers`). The shape handed is never written, and the same object is answered where no
@@ -449,6 +457,8 @@ export interface PhaseNewsList {
 export interface PhaseReshaped extends PhaseNewsItem {
   /** The shape as the phase draws it. */
   drawn: NodeItem
+  /** It has a size there that its new sort does not make by itself. */
+  resized?: true
 }
 
 /** What a phase brings: "added, changed, taken away". */
@@ -459,6 +469,8 @@ export interface PhaseNews {
   changes: Array<{ change: ScenarioChange; name: string }>
   /** The shapes that change shape in the phase, in the order in which shapes are listed. */
   reshaped: PhaseReshaped[]
+  /** The shapes that stay the sort they were and have another size in the phase, in the same order. */
+  resized: PhaseNewsItem[]
 }
 
 function shapeName(node: NodeItem): string {
@@ -494,11 +506,13 @@ function newIn(content: Content, diagram: ID | null, now: ThereIn, before: There
  * diagram. So a connector whose end comes or goes is listed with it, and so is what is inside a shape that comes.
  * `reshaped` is every shape that is there as of this phase and as of the one before and is another sort of shape
  * in the two (`anotherSort`, as `changesFrom` asks it): what comes is new and not changed, and a shape that only
- * stands elsewhere is not listed. A shape that says nothing of later phases costs one look.
+ * stands elsewhere is not listed. A shape that has another size in the two, which its sort does not make by
+ * itself (`asItsSortMakes`), is `resized`, or says so in `reshaped` where its sort changes too. A shape that
+ * says nothing of later phases costs one look.
  * An id that is no phase's: nothing.
  */
 export function newsOf(doc: ArchDocument, phaseId: ID): PhaseNews {
-  const news: PhaseNews = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: [] }
+  const news: PhaseNews = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: [], resized: [] }
   const phases = phasesOf(doc)
   const ranks = ranksOf(phases)
   const at = ranks.get(phaseId)
@@ -520,8 +534,11 @@ export function newsOf(doc: ArchDocument, phaseId: ID): PhaseNews {
     for (const id of there.shapes) {
       const shape = content.nodes[id]
       if (shape.later === undefined || !was.shapes.includes(id)) continue
-      const drawn = laterAsOf(theme, shape, at, ranks)
-      if (anotherSort(drawn, laterAsOf(theme, shape, at - 1, ranks))) news.reshaped.push({ id, diagram, name: shapeName(shape), drawn })
+      const [drawn, drew] = [laterAsOf(theme, shape, at, ranks), laterAsOf(theme, shape, at - 1, ranks)]
+      const of: PhaseNewsItem = { id, diagram, name: shapeName(shape) }
+      const resized = differing(asItsSortMakes(theme, drew, drawn), drawn).differs.size !== undefined
+      if (anotherSort(drawn, drew)) news.reshaped.push({ ...of, drawn, ...(resized && { resized }) })
+      else if (resized) news.resized.push(of)
     }
   }
   news.changes = (phases[at].changes ?? []).map((change) => ({ change, name: targetName(diagrams, change.target) }))
@@ -823,10 +840,14 @@ const changesOfShape = (entries: readonly LaterShape[]): number => entries.filte
 /** How many of these entries say where the shape stands. */
 const placesSaid = (entries: readonly LaterShape[]): number => entries.filter(saysPlace).length
 
-/** What went from a shape's entries and is not in the shape either: so many changes of shape, and so many places. */
+/** How many widths, depths and heights these entries say. */
+const measuresSaid = (entries: readonly LaterShape[]): number => entries.reduce((said, entry) => said + Object.keys(entry.size ?? {}).length, 0)
+
+/** What went from a shape's entries and is not in the shape either: so many changes of shape, so many places, and so many widths, depths and heights. */
 interface LaterWent {
   changes: number
   places: number
+  measures: number
 }
 
 /**
@@ -898,14 +919,14 @@ function takeOn(shape: NodeItem, as: NodeItem): void {
  * the shape is not gone, and one where the shape then stands already is.
  */
 export function settleShape(theme: string, shape: NodeItem, ranks: ReadonlyMap<ID, number>): LaterWent {
-  if (shape.later === undefined) return { changes: 0, places: 0 }
+  if (shape.later === undefined) return { changes: 0, places: 0, measures: 0 }
   const { early, standing, fell } = sortLater(shape.later, shape, ranks)
   const made = laidWhole(theme, shape, early)
   if (made !== shape) takeOn(shape, made)
   const { kept, same } = thatChange(theme, shape, standing)
   writeLater(shape, kept)
   const gone = [...fell.none, ...fell.gone, ...fell.twice]
-  return { changes: changesOfShape(gone) + same, places: placesSaid(gone) + placesSaid(standing) - placesSaid(kept) }
+  return { changes: changesOfShape(gone) + same, places: placesSaid(gone) + placesSaid(standing) - placesSaid(kept), measures: measuresSaid(gone) + measuresSaid(standing) - measuresSaid(kept) }
 }
 
 /** A phase that is removed, the phase that what named it then names, and which of the two stands where a shape changes from both. */
@@ -1212,6 +1233,10 @@ export interface PhaseRemoval {
   shapeChangesGone: { changes: number; shapes: PhaseNewsItem[] }
   /** The places of a later phase that no phase keeps, counted as the changes of shape are, and the shapes they are of, each once. */
   placesGone: { places: number; shapes: PhaseNewsItem[] }
+  /** The shapes of which a width, a depth or a height of a later phase is kept by no phase. */
+  sizesGone: PhaseNewsItem[]
+  /** The shapes that say a size from the removed phase on and lose none: it counts from the phase that takes the removed phase's changes. */
+  sizesFollow: PhaseNewsItem[]
   /** What a way deletes, in every diagram: the shapes and connectors that are then in no phase at all. Where no way is given, nothing. */
   deleted: PhaseNewsList
 }
@@ -1224,16 +1249,17 @@ export type MergeInto = 'before' | 'after'
 export type RemovalPlanned = ({ ok: true } & PhasePlan & PhaseRemoval) | Refused
 
 /** What a removal takes of what shapes say of later phases. */
-type LaterGone = Pick<PhaseRemoval, 'shapeChangesGone' | 'placesGone'>
+type LaterGone = Pick<PhaseRemoval, 'shapeChangesGone' | 'placesGone' | 'sizesGone' | 'sizesFollow'>
 
 /**
- * Counts the changes of shape and the places that a removal takes, before anything is done: each shape is
- * settled on a copy with the two fields and the phases that the plan gives it, as `layPhases` then settles the
- * shape itself. One counting for both: what two entries that become one lose, and what the settler lets go.
+ * Counts the changes of shape, the places and the sizes that a removal takes, before anything is done: each
+ * shape is settled on a copy with the two fields and the phases that the plan gives it, as `layPhases` then
+ * settles the shape itself. One counting for both: what two entries that become one lose, and what the settler
+ * lets go. A shape that loses no measure and says a size from the removed phase on keeps it from the heir on.
  */
 function laterCounted(doc: ArchDocument, rest: readonly Phase[], follows: LaterFollows | undefined): { gone: LaterGone; count: (here: Found, phase: ID | undefined, until: ID | undefined) => void } {
   const [theme, ranks] = [shapeThemeOf(doc), ranksOf(rest)]
-  const gone: LaterGone = { shapeChangesGone: { changes: 0, shapes: [] }, placesGone: { places: 0, shapes: [] } }
+  const gone: LaterGone = { shapeChangesGone: { changes: 0, shapes: [] }, placesGone: { places: 0, shapes: [] }, sizesGone: [], sizesFollow: [] }
   const count = (here: Found, phase: ID | undefined, until: ID | undefined): void => {
     if (here.kind !== 'shape' || here.item.later === undefined) return
     const later = follows ? followed(here.item.later, follows) : here.item.later
@@ -1251,6 +1277,8 @@ function laterCounted(doc: ArchDocument, rest: readonly Phase[], follows: LaterF
       gone.placesGone.places += places
       gone.placesGone.shapes.push(of)
     }
+    if (measuresSaid(here.item.later) - measuresSaid(later) + settled.measures > 0) gone.sizesGone.push(of)
+    else if (follows && here.item.later.some((entry) => entry.from === follows.removed && entry.size !== undefined)) gone.sizesFollow.push(of)
   }
   return { gone, count }
 }
