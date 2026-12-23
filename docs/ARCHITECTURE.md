@@ -2477,7 +2477,9 @@ A person, by a command or through the agent, shows only the shapes they want to 
   leaves out (`hiddenHereNote` of `src/export/dialog/settings.ts`, counted in `useExportContext`).
   The rows of layers that stand on one storey are joined by a bracket at their left in the Layers panel, and each
   but the layer that the others stand beside is read out with "on the same floor as" and the name of that layer
-  (`rowFloors` and `rowSummary` of `src/ui/layers/layerMath.ts`). The list of layers of the simple UI says neither.
+  (`rowFloors` and `rowSummary` of `src/ui/layers/layerMath.ts`). The list of layers of the simple UI draws no
+  bracket: the row of such a layer says the same words, `onSameFloorAs` of that file, on a line of its own under
+  the name (`floor` of a row of `src/ui/lean/layerRows.ts`), so no name is cut for them.
   By hand, layers come to share a storey by "Split layer" in the menu of a layer (`splitFrom` of
   `src/ui/layers/layerSplitDeed.ts`, the command `layer.split`): the selected shapes of the layer that are not
   locked go to a new layer right after it in the list, which stands beside it, and with none selected that layer is

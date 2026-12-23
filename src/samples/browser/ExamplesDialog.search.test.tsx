@@ -90,12 +90,12 @@ describe('the search of the examples dialog', () => {
     expect(cards()).toEqual([])
   })
 
-  it('finds the threats to a rider’s app first by “security”, a word of its sentence, before the same drawing in layers, the trust levels on storeys, the attack tree, the data flows, the ride request, the stolen access key, the ransomware, the data that leaves through a staff account and the six examples that hold a shape of that name; the three, the attack tree, the data flows, the ride request and the data that leaves through a staff account by “threat”, a word of two names and of five sentences, and by “boundary” the data flows and the ride request, a word of their sentences, before the three, a word of the names of their zones', () => {
+  it('finds the threats to a rider’s app first by “security”, a word of its sentence, before the same drawing in layers, the trust levels on storeys, the attack tree, the data flows, the ride request, the stolen access key, the ransomware, the data that leaves through a staff account, the six threats with their responses and the six examples that hold a shape of that name; the three, the attack tree, the data flows, the ride request, the data that leaves through a staff account and the six threats with their responses by “threat”, a word of three names and of six sentences, and by “boundary” the data flows and the ride request, a word of their sentences, before the three, a word of the names of their zones', () => {
     open()
     type('security')
-    expect([found(), shown()[0]]).toEqual(['15 examples match', 'threats-and-fixes'])
+    expect([found(), shown()[0]]).toEqual(['16 examples match', 'threats-and-fixes'])
     const three = ['threats-and-fixes', 'threats-in-layers', 'threats-by-trust']
-    for (const [word, finds] of [['threat', [...three, 'attack-tree', 'data-flows', 'ride-request', 'data-leaves-through-a-staff-account']], ['boundary', ['data-flows', 'ride-request', ...three]]] as const) {
+    for (const [word, finds] of [['threat', [...three, 'attack-tree', 'data-flows', 'ride-request', 'data-leaves-through-a-staff-account', 'six-threats-and-responses']], ['boundary', ['data-flows', 'ride-request', ...three]]] as const) {
       press('Escape')
       type(word)
       expect([word, found(), shown()]).toEqual([word, `${finds.length} examples match`, finds])

@@ -1,14 +1,14 @@
 import { LAYER_NOT_SHOWN, LAYER_SHOWN_ALONE, shapesOn } from '../../factory/words/leanLines'
 import type { ID, Layer, NodeItem } from '../../model/types'
 import { layerLabel } from '../chrome/statusText'
-import { rowHiddenHere } from '../layers/layerMath'
+import { onSameFloorAs, rowFloors, rowHiddenHere } from '../layers/layerMath'
 
 /*
  * THE ROWS OF THE LIST OF LAYERS that the layer's button of the simple UI's (UI-v2's) foot line opens
  * (./LayerList.tsx), the button's own label in the parts that the line's forms draw, and what the place line's
  * chip counts of the layers whose eye is closed (./Chips.tsx). Pure: the document's layers and what the window
  * knows of them are handed in. A layer is named, and its closed eye and its lock are said, by the house's one
- * label of a layer (../chrome/statusText.ts).
+ * label of a layer (../chrome/statusText.ts); that it stands beside another is said in the layers pane's words.
  */
 
 export interface LayerRow {
@@ -20,6 +20,8 @@ export interface LayerRow {
   inHand: boolean
   /** After the name, in the quiet ink: how many shapes the layer holds and what is so of it: "9 shapes (hidden)". */
   says: string
+  /** Only on the row of a layer that stands beside another: that it is on the same floor as that layer, by its name. */
+  floor?: string
   /** Its eye is closed, and it is locked: what the row's two buttons would undo. */
   hidden: boolean
   /** Its eye is open and it is hidden in this window: the row's first button brings it back, and leaves the eye as it is. */
@@ -58,11 +60,14 @@ function saidOf(layer: Layer, state: string, { notShown, alone }: Pick<LayersNow
 export function layerRows({ layers, nodes, inHand, notShown, hiddenHere, alone }: LayersNow): LayerRow[] {
   const held = new Map<ID, number>()
   for (const node of Object.values(nodes)) held.set(node.layerId, (held.get(node.layerId) ?? 0) + 1)
+  const floors = rowFloors(layers)
   return [...layers].reverse().map((layer) => {
     const { name, state } = nameAndState(layer)
     const says = `${shapesOn(held.get(layer.id) ?? 0)}${saidOf(layer, state, { notShown, alone })}`
     const back = rowHiddenHere(layer, alone, hiddenHere)
-    return { id: layer.id, name, color: layer.color, inHand: layer.id === inHand, says, hidden: !layer.visible, hiddenHere: back, locked: layer.locked, alone: layer.id === alone }
+    const beside = floors.get(layer.id)?.beside
+    const row: LayerRow = { id: layer.id, name, color: layer.color, inHand: layer.id === inHand, says, hidden: !layer.visible, hiddenHere: back, locked: layer.locked, alone: layer.id === alone }
+    return beside ? { ...row, floor: onSameFloorAs(nameAndState(beside).name) } : row
   })
 }
 

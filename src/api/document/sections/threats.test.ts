@@ -103,7 +103,10 @@ describe('the part "Threat model" of an example that holds a trust boundary', ()
     expect(flows.rows).toHaveLength(check.read.crossing)
     expect(paragraphs(blocks)[0]).toContain(`${check.read.shapes} shapes and ${check.read.flows} flows`)
     expect(lists(blocks).flat()).toEqual(check.rows.map((row) => `${row.name}: ${row.sentence}`))
-    expect(headings(blocks).slice(3)).toEqual(['What to look at', ...(['warning', 'hint'] as const).filter((level) => check.rows.some((row) => row.level === level)).map((level) => GROUP_WORDS[level])])
+    // A drawing in which the list finds nothing (the bike share with its six threats) says so in one sentence, under no heading.
+    const groups = (['warning', 'hint'] as const).filter((level) => check.rows.some((row) => row.level === level)).map((level) => GROUP_WORDS[level])
+    expect(headings(blocks).slice(3)).toEqual(check.rows.length === 0 ? [] : ['What to look at', ...groups])
+    expect(paragraphs(blocks).includes('Nothing to look at.')).toBe(check.rows.length === 0)
   })
 })
 

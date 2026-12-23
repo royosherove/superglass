@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { LAYER_NOT_SHOWN, LAYER_SHOWN_ALONE } from '../../factory/words/leanLines'
 import { createLayer } from '../../model/defaults'
+import { layersNamed } from '../../model/testing/storeyStack'
 import type { Layer } from '../../model/types'
+import { loadSample, SAMPLES } from '../../samples'
+import { onSameFloorAs, rowSummary } from '../layers/layerMath'
 import { labelInParts, layerRows, notShownNow } from './layerRows'
 
 /*
@@ -41,6 +44,48 @@ describe('the rows of the list of layers', () => {
     expect(said([BASE, MID, TOP], ['top', 'mid'])).toEqual([`no shapes ${LAYER_NOT_SHOWN}`, `1 shape ${LAYER_NOT_SHOWN}`, '3 shapes'])
     expect(said([{ ...BASE, visible: false }, { ...MID, locked: true }, TOP])).toEqual(['no shapes', '1 shape (locked)', '3 shapes (hidden)'])
     expect(said([{ ...BASE, locked: true }, { ...MID, visible: false }], ['base', 'mid'])).toEqual(['1 shape (hidden)', `3 shapes ${LAYER_NOT_SHOWN}`])
+  })
+})
+
+describe('a row of a layer that stands beside another', () => {
+  /** What each row says of a floor, the top row first: nothing where the row bears no such word. */
+  const floors = (layers: Layer[]) => rows(layers).map((row) => [row.id, row.floor])
+
+  it('names the layer that it stands beside, in a storey of two and in a storey of three; the row of that layer and of a layer alone on its storey bear no word of a floor', () => {
+    expect(floors(layersNamed('Yard', 'Barn+', 'Loft'))).toEqual([['Loft', undefined], ['Barn', onSameFloorAs('Yard')], ['Yard', undefined]])
+    expect(floors(layersNamed('Cellar', 'Yard', 'Barn+', 'Shed+'))).toEqual([['Shed', onSameFloorAs('Yard')], ['Barn', onSameFloorAs('Yard')], ['Yard', undefined], ['Cellar', undefined]])
+  })
+
+  it('names an unnamed layer as the house names one', () => {
+    expect(floors(layersNamed('  ', 'Barn+'))).toEqual([['Barn', onSameFloorAs('Unnamed layer')], ['  ', undefined]])
+  })
+
+  it('bears the word on 0 rows of a list with no layer beside another, and on 0 rows of every shipped example', () => {
+    const bearing = (layers: Layer[]) => rows(layers).filter((row) => 'floor' in row).length
+    expect(bearing([BASE, MID, TOP])).toBe(0)
+    const shipped = SAMPLES.map(({ id }) => bearing(loadSample(id)!.layers))
+    expect(shipped.length).toBeGreaterThan(20)
+    expect(shipped.filter((count) => count > 0)).toEqual([])
+  })
+
+  it('says what it said of the count, a closed eye, a lock, a layer not shown and a layer shown alone, to the letter, beside the word of the floor', () => {
+    const [yard, barn] = layersNamed('Yard', 'Barn+')
+    const read = (layer: Layer, notShown: string[] = [], alone: string | null = null) => {
+      const [row] = rows([yard, layer], notShown, 'Yard', alone)
+      return [row.says, row.floor]
+    }
+    const floor = onSameFloorAs('Yard')
+    expect(read(barn)).toEqual(['no shapes', floor])
+    expect(read({ ...barn, visible: false })).toEqual(['no shapes (hidden)', floor])
+    expect(read({ ...barn, locked: true })).toEqual(['no shapes (locked)', floor])
+    expect(read(barn, ['Barn'])).toEqual([`no shapes ${LAYER_NOT_SHOWN}`, floor])
+    expect(read(barn, [], 'Barn')).toEqual([`no shapes ${LAYER_SHOWN_ALONE}`, floor])
+  })
+
+  it('says the words that the Layers panel reads out of such a row', () => {
+    const [, row] = rows(layersNamed('Yard', 'Barn+', 'Loft'))
+    expect(row.floor).toBe('on the same floor as Yard')
+    expect(rowSummary('Barn', 0, { beside: 'Yard' }).split(', ')).toContain(row.floor)
   })
 })
 

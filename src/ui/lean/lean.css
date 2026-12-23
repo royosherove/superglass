@@ -1147,7 +1147,8 @@
  * The list that the layer's button opens upward (./LayerList.tsx): as tall as its rows, and it rolls inside
  * where the window is lower. A row is a layer: its name as a button (the tick of the layer in hand, the dot of
  * its colour, the name, which is cut where the row is short of room), then in the quiet ink how many shapes it
- * holds and what is so of it, then its two small buttons in words, which are never cut. Under a rule, the
+ * holds and what is so of it, then its two small buttons in words, which are never cut. Under the row of a
+ * layer that stands beside another, in the quiet ink, the layer that it shares a floor with. Under a rule, the
  * list's last rows: two commands, each with its key.
  */
 .lean-layers {
@@ -1163,7 +1164,8 @@
   list-style: none;
 }
 
-.lean-layers__row {
+.lean-layers__row,
+.lean-layers__line {
   display: flex;
   align-items: center;
   gap: var(--sp-3);
@@ -1207,6 +1209,26 @@
 .lean-layers__eye,
 .lean-layers__lock {
   flex: none;
+}
+
+/*
+ * A layer that stands beside another says so on a line of its own under its name: its row is two lines, the
+ * first laid as every other row is, so no name gives room for the line under it.
+ */
+.lean-layers__row--beside {
+  display: block;
+}
+
+.lean-layers__floor {
+  box-sizing: border-box;
+  /* It takes the row's width and asks the list for none: the list is as wide as the first lines of its rows. */
+  width: 0;
+  min-width: 100%;
+  /* Under the first letter of the name: past the button's edge (8px), the tick's room (14px), the dot (8px) and their two gaps (6px each). */
+  padding-left: 42px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
 
 .lean-layers__row + .lean-layers__row {

@@ -10,6 +10,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { ariaKeyShortcut } from '../kit'
+import { onSameFloorAs } from '../layers/layerMath'
 import { toggleSolo } from '../layers/layerOps'
 import { eyeLabel } from '../layers/tagMenu'
 import { BRING_BACK } from '../layersHidden/words'
@@ -33,6 +34,7 @@ const button = () => page.host.querySelector<HTMLButtonElement>('[data-testid="l
 const nameOnButton = () => button().querySelector('.lean-foot__layer-name')?.textContent
 const list = () => document.querySelector<HTMLElement>('.lean-layers')
 const names = () => [...(list()?.querySelectorAll<HTMLButtonElement>('.lean-layers__name') ?? [])]
+const floors = () => [...(list()?.querySelectorAll('.lean-layers__row') ?? [])].map((row) => row.querySelector('.lean-layers__floor')?.textContent ?? null)
 const said = () => [...(list()?.querySelectorAll('.lean-layers__says') ?? [])].map((words) => words.textContent)
 /** A row's two small buttons, by the row's place in the list (the top layer is the first row): its eye in words, then its lock. */
 const eye = (row: number) => list()!.querySelectorAll<HTMLButtonElement>('.lean-layers__eye')[row]
@@ -94,6 +96,20 @@ describe('the list of layers', () => {
     expect(said()).toEqual([`${shapes('top')} ${LAYER_NOT_SHOWN}`, `${shapes('mid')} ${LAYER_NOT_SHOWN}`, shapes('base')])
     press(names()[1])
     expect([inHand(), list(), nameOnButton()]).toEqual(['mid', null, 'Mid'])
+  })
+
+  it('says no word of a floor where no layer stands beside another; where “Mid” is split, the row of the layer beside it says once that it is on the same floor as “Mid”, 0 other rows say so, and every row keeps its name and its count whole', () => {
+    draw()
+    press(button())
+    expect(floors()).toEqual([null, null, null])
+    const before = { names: names().map((name) => name.textContent), said: said() }
+    let beside = ''
+    act(() => void (beside = useDoc.getState().splitLayer('mid', [])!))
+    const name = layer(beside).name
+    expect(floors()).toEqual([null, onSameFloorAs('Mid'), null, null])
+    expect(list()!.textContent!.split(onSameFloorAs('Mid')).length - 1).toBe(1)
+    expect(names().map((one) => one.textContent)).toEqual([before.names[0], name, ...before.names.slice(1)])
+    expect(said()).toEqual([before.said[0], shapesOn(0), ...before.said.slice(1)])
   })
 
   it('ends with “Add a layer above”, which runs the house’s command “Add layer above”: one layer more, above the one in hand and now in hand; the list closes and the button reads the new layer’s name; the row prints the command’s key and says its title at a rest', () => {

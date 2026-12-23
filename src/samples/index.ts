@@ -40,6 +40,7 @@ import { reviewByRisk } from './loops/reviewByRisk'
 import { FACTORY_FOLDER_EXAMPLES } from './openFactory/ticketLine'
 import { dataLeavesThroughAStaffAccount } from './response/insider'
 import { ransomware } from './response/ransomware'
+import { sixThreatsAndResponses } from './response/sixThreats'
 import { stolenAccessKey } from './response/stolenKey'
 import { householdBudget } from './sankey/budget'
 import { energyBalance } from './sankey/energy'
@@ -408,6 +409,15 @@ const REGISTRY: Sample[] = [
     // Every name can be read in the flat view, so it opens there: who stands above and what lies below is seen in the 3D view.
     opens: { mode: '2d' },
     build: dataLeavesThroughAStaffAccount,
+  },
+  {
+    id: 'six-threats-and-responses',
+    name: 'A bike share: six threats and which have a response',
+    description: 'A threat model and incident response in one drawing: the six kinds of threat of STRIDE at six parts of a bike share, and two incidents that the team has a response for, with lines down to the threats they cover; tampering and denial of service have none yet.',
+    category: 'security',
+    // Every name and the words on every flow can be read in the flat view, so it opens there: the responses stand over the bike share in the 3D view.
+    opens: { mode: '2d' },
+    build: sixThreatsAndResponses,
   },
   {
     id: 'c4-three-levels',

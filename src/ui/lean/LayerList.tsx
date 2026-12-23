@@ -23,7 +23,8 @@ import type { LayerRow } from './layerRows'
  * road to a layer by words, so the button never leaves the line (./lineFit.ts: its name goes to its least, and
  * last of all it reads its word alone). The list is the kit's panel on a kit button: every layer by its name,
  * the top one first, the one in hand ticked and under the keyboard as the list opens; a press on a name takes
- * that layer in hand; a row's two small buttons hide or show and lock or unlock its layer, in words; the last
+ * that layer in hand; a row's two small buttons hide or show and lock or unlock its layer, in words; a layer
+ * that stands beside another says on a line of its own which layer it shares a floor with; the last
  * rows are two commands of the house, each with the key the registry prints for it. The rows are the model's
  * (./layerRows.ts); every deed is the layers pane's own, the layer's name tag's or a command's.
  */
@@ -100,6 +101,35 @@ function EyeAndLock({ row, layer }: { row: LayerRow; layer: Layer }) {
   )
 }
 
+/** What every row holds on its one line: the layer's name as a button that takes it in hand and closes the list, what is so of it in the quiet ink, and its two small buttons. */
+function RowLine({ row, layer, close }: { row: LayerRow; layer: Layer; close: () => void }) {
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="lean-layers__name"
+        autoFocus={row.inHand}
+        aria-current={row.inHand ? 'true' : undefined}
+        onClick={() => {
+          activateLayer(row.id)
+          close()
+        }}
+      >
+        <span className="lean-layers__name-parts">
+          <span className="lean-layers__tick" aria-hidden="true">
+            {row.inHand && <Check />}
+          </span>
+          <span className="chrome-status__chip" style={{ background: row.color }} aria-hidden="true" />
+          {row.name}
+        </span>
+      </Button>
+      <span className="lean-layers__says">{row.says}</span>
+      <EyeAndLock row={row} layer={layer} />
+    </>
+  )
+}
+
 function Rows({ close }: { close: () => void }) {
   const layers = useDoc((s) => s.doc.layers)
   const nodes = useDoc((s) => s.doc.nodes)
@@ -116,31 +146,19 @@ function Rows({ close }: { close: () => void }) {
   return (
     <div className="lean-layers__rows" data-status-hint={layerListKeys(keyWord('Enter'))} onKeyDown={walk}>
       <ul>
-        {rows.map((row) => (
-          <li key={row.id} className="lean-layers__row">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="lean-layers__name"
-              autoFocus={row.inHand}
-              aria-current={row.inHand ? 'true' : undefined}
-              onClick={() => {
-                activateLayer(row.id)
-                close()
-              }}
-            >
-              <span className="lean-layers__name-parts">
-                <span className="lean-layers__tick" aria-hidden="true">
-                  {row.inHand && <Check />}
-                </span>
-                <span className="chrome-status__chip" style={{ background: row.color }} aria-hidden="true" />
-                {row.name}
-              </span>
-            </Button>
-            <span className="lean-layers__says">{row.says}</span>
-            <EyeAndLock row={row} layer={byId.get(row.id)!} />
-          </li>
-        ))}
+        {rows.map((row) => {
+          const line = <RowLine row={row} layer={byId.get(row.id)!} close={close} />
+          return row.floor ? (
+            <li key={row.id} className="lean-layers__row lean-layers__row--beside">
+              <div className="lean-layers__line">{line}</div>
+              <div className="lean-layers__floor">{row.floor}</div>
+            </li>
+          ) : (
+            <li key={row.id} className="lean-layers__row">
+              {line}
+            </li>
+          )
+        })}
       </ul>
       <div className="lean-layers__last">
         <LastRow command={ADD_ABOVE} says={ADD_A_LAYER_ABOVE} close={close} />

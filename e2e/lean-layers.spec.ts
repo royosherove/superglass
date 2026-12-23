@@ -269,3 +269,43 @@ test('a locked layerâ€™s shape is not selected by a press: [Lock] on the layerâ€
   expect(await selected(), 'after [Unlock]').toEqual([shape])
   expect(errors).toEqual([])
 })
+
+test('a layer that stands beside another says under its name which layer it shares a floor with: one row says so and no other, every name stands whole in its button and the list is no wider than its box', async ({ page }) => {
+  const errors = await opened(page, BASIC)
+  const { id } = await layersNow(page)
+  const first = 'Reviewers of every change'
+  const beside = await page.evaluate(
+    ([layer, name]) => {
+      const doc = window.__app.useDoc.getState()
+      doc.updateLayer(layer, { name })
+      return doc.splitLayer(layer, []) as string
+    },
+    [id, first],
+  )
+  const { layers } = await layersNow(page)
+  await press(page, page.locator(BUTTON))
+  // The words are the Layers panel's own, read from the module that the page runs.
+  const words = await page.evaluate(async ([path, name]) => (await import(path)).onSameFloorAs(name) as string, ['/src/ui/layers/layerMath.ts', first])
+  expect(words).toContain(first)
+  await expect(page.locator(`${LIST} .lean-layers__floor`)).toHaveText([words])
+  const row = page.locator(`${LIST} .lean-layers__row`).filter({ has: page.locator('.lean-layers__floor') })
+  await expect(row.locator('.lean-layers__name')).toHaveText(layers.find((layer) => layer.id === beside)!.name)
+  await expect(page.locator(NAMES)).toHaveText(layers.map((layer) => layer.name).reverse())
+  const sizes = await page.evaluate(
+    ([list, names]) => {
+      // A name that is cut is cut inside its button: the button and every part of it are asked.
+      const wider = (el: Element) => [el, ...el.querySelectorAll('*')].some((part) => part.scrollWidth > part.clientWidth)
+      const floor = document.querySelector(`${list} .lean-layers__floor`)!
+      const name = floor.parentElement!.querySelector('.lean-layers__name')!
+      return {
+        namesCut: [...document.querySelectorAll(names)].filter(wider).length,
+        listTooWide: document.querySelector(list)!.scrollWidth > document.querySelector(list)!.clientWidth,
+        floorUnderName: floor.getBoundingClientRect().top >= name.getBoundingClientRect().bottom,
+        floorInList: floor.getBoundingClientRect().right <= document.querySelector(list)!.getBoundingClientRect().right,
+      }
+    },
+    [LIST, NAMES],
+  )
+  expect(sizes).toEqual({ namesCut: 0, listTooWide: false, floorUnderName: true, floorInList: true })
+  expect(errors).toEqual([])
+})

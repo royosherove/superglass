@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- In the simple interface, the list of layers says which layers share a floor: under the name of
+  a layer that stands beside another it reads "on the same floor as" and the name of that layer.
+- File, Browse examples has a drawing on the tab "Security" that shows a threat model and
+  incident response together: "A bike share: six threats and which have a response". A part of
+  a bike share stands in one trust boundary, with a STRIDE mark for each of the six kinds of
+  threat. Two Incidents that the team has prepared a response for, a stolen access key and data
+  that leaves through a staff account, each have dashed lines down to the threats they cover.
+  Tampering and denial of service have none yet: the drawing leaves that gap open so that you
+  see how a gap looks. `superglass threats` on a saved copy reads back the marks that a person
+  laid: six kinds are named, four of them have a response at an Incident, and two have none.
+  In 3D the Incidents stand on a layer of their own over the bike share.
 - An Incident and an Evidence of the pack Incident response now show what they are. An Incident has
   a broken tile on its red face, so it reads apart from the Alarm beside it. An Evidence has a tag
   on its pale face. Their names now stand beside the slab, not on it, as with a Response action.

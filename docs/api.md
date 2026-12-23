@@ -1081,7 +1081,9 @@ An operation cannot add or remove a picture: `pictures` is refused, a new `label
 picture and add no line for a picture that is gone, and such a note cannot be made plain or turned into
 another shape, by `updateShape` or by `updateWhere`. [`copyShapes`](#copyshapes) copies the pictures with the
 note while the drawing has room for them (20,000,000 characters of pictures in all): a picture that finds no
-room is gone in the copy, and the answer says so.
+room is gone in the copy, and the answer says so. A copy of Superglass older than 0.8.0 shows such a note's
+Markdown as typed and, when it saves the drawing, leaves `labelAs` and the pictures out of the file; 0.8.0
+keeps `labelAs` and leaves the pictures out.
 
 Changing what a shape **is** leaves it consistent, the way "Change shape" in the app does:
 

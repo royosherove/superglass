@@ -756,6 +756,11 @@ export function focusSwitchTooltip(ticked: number, focused: number): string {
  */
 export const FADE_SETTING = 'Fade layers as you zoom through them'
 
+/** What is said of a layer that shares a storey with another (`rowFloors`), by the name of the layer that it stands beside: the one place that words a storey. */
+export function onSameFloorAs(name: string): string {
+  return `on the same floor as ${name}`
+}
+
 /**
  * What a row is called when it is read out: the layer's name, how many shapes it holds, the layer that it
  * stands beside, and the states a listener has to know about before acting on it. (Left to itself the row would be named by everything in it,
@@ -778,8 +783,7 @@ export function rowSummary(
   } = {},
 ): string {
   const parts = [name, count === 0 ? 'no shapes' : plural(count, 'shape', 'shapes')]
-  // The layer that it shares a storey with (`rowFloors`), by its name: the one place that words a storey.
-  if (typeof state.beside === 'string') parts.push(`on the same floor as ${state.beside}`)
+  if (typeof state.beside === 'string') parts.push(onSameFloorAs(state.beside))
   if (state.ticked) parts.push('ticked')
   if (state.ground) parts.push('ground layer')
   if (state.hidden) parts.push('hidden')

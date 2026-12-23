@@ -154,6 +154,15 @@ it drew and the file of `--out` could not be written; 3 when there is no such fo
 agent or the file is refused, or you do not say yes to overwriting it; 5 when no app answers or the agent is
 not installed.
 
+A sticky note that is a small document (its `labelAs` is `"markdown"`) reads like this. `superglass outline`
+prints its label on one line, each line break as `\n`, then `label as markdown`. A picture that a person
+added in the app has a line of its own in that label: an exclamation mark, what the picture shows in square
+brackets, then `(picture 1)` for the first. The outline prints that line and not the picture.
+`superglass show` and `superglass export <diagram> --out <file>.json` print the whole note: `labelAs`, and
+`pictures`, a list that holds each picture as one long text. An SVG export and the design document
+(`--what document`) show the note's words without the Markdown marks. They draw no picture: its line stands
+there as typed. `superglass apply` cannot add or remove a picture ([`updateShape`](api.md#updateshape)).
+
 ### Drawing
 
 | Command | |
