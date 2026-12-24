@@ -3,7 +3,7 @@ import { Field, Segmented, Switch } from '../../ui/kit'
 import { TAKE_SIZES } from '../recording'
 import { formatEntry, RECORDING } from './formats'
 import type { RecordingOnWindow } from './hooks'
-import { FULL_HD_HOLDS, POINTER_SHOWS, POINTER_TICK, SIZE_NAMES, usePointerTick, useRecordingEntry } from './recordingEntry'
+import { FULL_HD_HOLDS, GRID_SHOWS, GRID_TICK, POINTER_SHOWS, POINTER_TICK, SIZE_NAMES, useGridTick, usePointerTick, useRecordingEntry } from './recordingEntry'
 
 export interface RecordingPanelProps {
   recording: RecordingOnWindow
@@ -14,13 +14,14 @@ export interface RecordingPanelProps {
 /**
  * The right-hand side of the Export window on "The recording": the drawing the take is of, the film as it will
  * be made, said before it is made, its size and, for a take that holds where the pointer went, the tick
- * Pointer. Red is for what stops the button: the last attempt that failed, or why the kind in hand cannot be
+ * Pointer; under it, for a take whose drawing showed its grid, the tick Grid. Red is for what stops the button: the last attempt that failed, or why the kind in hand cannot be
  * made.
  */
 export function RecordingPanel({ recording, error }: RecordingPanelProps) {
   const { choice, drawing, said, rests } = recording
   const problem = error ?? rests
   const pointer = usePointerTick()
+  const grid = useGridTick()
   return (
     <div className="xd__options" role="group" aria-label={`${formatEntry(choice.kind, RECORDING).name} options`}>
       {problem && (
@@ -44,6 +45,11 @@ export function RecordingPanel({ recording, error }: RecordingPanelProps) {
         {pointer !== null && (
           <Field label={POINTER_TICK} hint={POINTER_SHOWS}>
             <Switch checked={pointer} onChange={useRecordingEntry.getState().setPointer} />
+          </Field>
+        )}
+        {grid !== null && (
+          <Field label={GRID_TICK} hint={GRID_SHOWS}>
+            <Switch checked={grid} onChange={useRecordingEntry.getState().setCanvasTools} />
           </Field>
         )}
       </div>

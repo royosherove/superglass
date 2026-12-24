@@ -157,10 +157,11 @@ function CommandOfLine({ command, shortcut }: { command: string; shortcut?: stri
 }
 
 /**
- * The checkbox "Spotlight" (a live switch, in sight while presenting): the look of what is active (the step
- * in hand, the shapes at work of a run that goes in time), turned live by its own command, wherever that command
- * is registered. Where the command cannot run the box is greyed and says the command's own reason; it stays
- * under the pointer for that, which a disabled button would not.
+ * The checkbox "Spotlight" (a live switch, in sight while presenting): the look of what is active (in AI factory
+ * the step in hand and the shapes at work of a run that goes in time; in Basic what the saved view in hand shows
+ * whole), turned live by its own command, wherever that command is registered. Where the command cannot run the
+ * box is greyed and says the command's own reason; it stays under the pointer for that, which a disabled button
+ * would not.
  */
 function SpotlightBox() {
   const { registered, chord, enabled, checked } = useCommand(SPOTLIGHT_COMMAND)
@@ -186,9 +187,10 @@ function SpotlightBox() {
  * The line while presenting (presenting needs its controls in sight: a way on to the next slide for a hand on
  * the mouse, and the spotlight as a live switch). One quiet line at the top right of the stage: what
  * is presented, how far it is and where, and the controls a person with only a mouse in hand needs: "Back" and
- * "Next", the way out of a diagram inside a shape while the stage is in one, the checkbox "Spotlight" in AI
- * factory, "Save this view" in Basic (a saved view is a slide there), and "End presenting". With the pointer
- * at rest the stage is bare, as the specification's 2.8 has it.
+ * "Next", the way out of a diagram inside a shape while the stage is in one, "Save this view" in Basic (a saved
+ * view is a slide there), the checkbox "Spotlight" (not in a walk of phases in Basic, where it would turn
+ * nothing), and "End presenting". With the pointer at rest the stage is bare, as the specification's 2.8 has
+ * it.
  *
  * Esc IS ON THE BUTTON IT PRESSES: inside the diagram of a shape Esc goes back out (src/commands/present.ts), so
  * the way out shows Esc there and "End presenting" names no key; on the top diagram Esc is on "End presenting".
@@ -254,7 +256,8 @@ export default function ModeNote() {
           {SLIDE_NEXT}
         </Button>
         {slides.inside !== undefined && <CommandOfLine command={OUT_OF_DIAGRAM} shortcut={end.chord} />}
-        {factory ? <SpotlightBox /> : <CommandOfLine command={SAVE_VIEW} />}
+        {!factory && <CommandOfLine command={SAVE_VIEW} />}
+        {(factory || slides.word !== 'phase') && <SpotlightBox />}
         <Button shortcut={endKey} data-command={END_PRESENTING_COMMAND} onClick={() => runCommand(END_PRESENTING_COMMAND)}>
           {END_PRESENTING}
         </Button>

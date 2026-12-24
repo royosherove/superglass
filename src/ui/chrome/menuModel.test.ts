@@ -103,9 +103,9 @@ describe('menu spec', () => {
     expect(staticCommandIds().filter((id) => id.startsWith('tabs.'))).toEqual(['tabs.new', 'tabs.close'])
     // `visited`: "Go back" and "Go forward" at the foot of Edit > Select, in both interfaces: the places a person visited (src/ui/visited).
     expect(staticCommandIds().filter((id) => id.startsWith('visited.'))).toEqual(['visited.back', 'visited.forward'])
-    // Of that namespace the menus Basic shares with AI factory name the interfaces and "Present", which stands
-    // with the modes at the foot of View in both, and two rows that are in AI factory alone: the view's panel
-    // (see 'has a row for the view’s own panel' below) and the spotlight, under the modes.
+    // Of that namespace the menus Basic shares with AI factory name the interfaces, "Present" and the spotlight,
+    // which stand with the modes at the foot of View in both, and one row that is in AI factory alone: the
+    // view's panel (see 'has a row for the view’s own panel' below).
     expect(staticCommandIds().filter((id) => id.startsWith('factory.'))).toEqual(['factory.interface.factory', 'factory.interface.basic', 'factory.panel', 'factory.present', 'factory.present.spotlight'])
   })
 
@@ -964,7 +964,7 @@ describe('dynamic lists', () => {
     expectTidy(alone)
   })
 
-  it('has the modes of the window at the foot of View, at its first level: "Full screen" and "Present" in both interfaces, "Distraction-free build" and the spotlight in AI factory alone', () => {
+  it('has the modes of the window at the foot of View, at its first level: "Full screen", "Present" and the spotlight in both interfaces, "Distraction-free build" in AI factory alone', () => {
     const FOOT = ['view.fullScreen', 'factory.present', 'view.buildOnly', 'factory.present.spotlight']
     const foot = (commands: Command[]) => resolveMenu(menu('view'), context(commands)).slice(-FOOT.length - 1)
     const kinds = (rows: MenuRow[]) => rows.map((r) => (r.type === 'command' ? r.id : r.type))
@@ -972,12 +972,12 @@ describe('dynamic lists', () => {
     // Each by the registry's title and with its tick.
     const on = foot([command('view.fullScreen', { title: 'Full screen', keys: ['Alt+Enter'], checked: () => true }), command('factory.present')])
     expect(on[on.length - 2]).toEqual({ type: 'command', id: 'view.fullScreen', title: 'Full screen', chord: 'Alt+Enter', enabled: true, checked: true })
-    // In Basic "Full screen" and "Present" can run: they stand under one rule after "Interface", and the others have no row.
-    const IN_BASIC = FOOT.slice(0, 2)
+    // In Basic "Full screen", "Present" and the spotlight can run: they stand under one rule after "Interface", the spotlight last, and the other has no row.
+    const IN_BASIC = ['view.fullScreen', 'factory.present', 'factory.present.spotlight']
     const basic = resolveMenu(menu('view'), context(FOOT.map((id) => command(id, { title: 'Present', keys: ['Shift+5'], enabled: () => IN_BASIC.includes(id) }))))
-    expect(kinds(basic.slice(-3))).toEqual(['separator', ...IN_BASIC])
-    expect(basic[basic.length - 1]).toMatchObject({ title: 'Present', chord: 'Shift+5', enabled: true })
-    expect(basic[basic.length - 4]).toMatchObject({ type: 'submenu', title: 'Interface' })
+    expect(kinds(basic.slice(-4))).toEqual(['separator', ...IN_BASIC])
+    expect(basic[basic.length - 2]).toMatchObject({ id: 'factory.present', title: 'Present', chord: 'Shift+5', enabled: true })
+    expect(basic[basic.length - 5]).toMatchObject({ type: 'submenu', title: 'Interface' })
     // Where the spotlight cannot be turned there is no row for it: the three modes stand.
     const inTime = foot(FOOT.map((id) => command(id, { enabled: () => id !== 'factory.present.spotlight' })))
     expect(kinds(inTime.slice(-3))).toEqual(FOOT.slice(0, 3))

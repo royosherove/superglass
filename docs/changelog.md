@@ -15,6 +15,17 @@
   scenario of an AI factory is not run there: its connectors play. A block that you pasted before
   has the cube and Play once the viewer is published again, unless its page has a viewer of its own
   beside it.
+- A saved recording can show the grid. In the Export window, on The recording, the tick Grid
+  stands under Pointer when the drawing showed its grid while you recorded. Turn it on and the
+  video shows the grid wherever the canvas showed it; left off, the video is the canvas alone.
+  In the 3D view the video shows the grid of the ground. The browser remembers the tick for the
+  next recording.
+- Presenting in Basic has the spotlight too. With "Spotlight" ticked, as it is at first, the shapes
+  that the saved view on the stage shows whole stay as they are drawn. The shapes that the frame
+  cuts or leaves out step back a little, with their names and connectors, once the camera has
+  arrived on the view. The tick is on the presenting line after "Save this view", at the foot of
+  the View menu and in the list of commands as "Spotlight while presenting". Untick it to see the
+  whole drawing as it is. One switch serves Basic and AI factory.
 - The example "A bike share: six threats and which have a response" (File, Browse examples,
   Security) now tells its story step by step: "From a threat to its response". Press Shift+2 for
   the Story view: Space plays it, and the keys ' and ; go a step on and back. Eight captions walk

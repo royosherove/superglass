@@ -129,7 +129,7 @@ export interface ExportSettings {
   video: VideoSettings
   model: ModelSettings
   run: RunSettings
-  /** The film of a take of Record: the kind and the size of the last one that was saved, and that it showed the pointer where it did; one that did not says nothing of it. */
+  /** The film of a take of Record: the kind and the size of the last one that was saved, and that it showed the pointer, and the tools of the canvas, where it did; one that did not says nothing of them. */
   recording: TakeFilmChoice
 }
 
@@ -1143,7 +1143,7 @@ export interface ExportSettingsState extends ExportSettings {
   patchVideo: (patch: Partial<VideoSettings>) => void
   patchModel: (patch: Partial<ModelSettings>) => void
   patchRun: (patch: Partial<RunSettings>) => void
-  /** A take was saved as a film of this kind and size: the next window opens on them. What it says of the pointer is kept too, and where it says nothing of it what was kept stays. */
+  /** A take was saved as a film of this kind and size: the next window opens on them. What it says of the pointer and of the tools of the canvas is kept too, and where it says nothing of one what was kept of it stays. */
   keepRecording: (recording: TakeFilmChoice) => void
 }
 

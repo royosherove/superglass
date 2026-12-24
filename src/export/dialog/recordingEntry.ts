@@ -12,16 +12,18 @@ import type { TakeFilmChoice, TakeFilmSize } from '../recording'
 import type { VideoFormat } from '../video'
 import { useExportRun } from './run'
 import { clipLength, useExportSettings } from './settings'
+import { takeShowsGrid } from './takeGrid'
 
 /**
  * "The recording" in the Export window: the take of Record that is held, as a film (../recording.ts). The entry
  * is the window's own and stands on the switch only while a take is held on the drawing on the stage. On it the
- * list is the kinds of film, one at a time, and the options are its size and, for a take that holds where the
- * pointer went, the tick Pointer: off until a person turns it.
+ * list is the kinds of film, one at a time, and the options are its size and two ticks, each off until a person
+ * turns it: Pointer, for a take that holds where the pointer went, and under it Grid, for a take whose drawing
+ * showed its grid. A tick is offered only for what a film of the take can show.
  *
  * What is picked here is the window's until the press that saves: that press keeps the kind, the size and the
- * tick in the browser with the other choices of the window (`recording` of settings.ts), and the next window
- * opens on them.
+ * ticks that are offered in the browser with the other choices of the window (`recording` of settings.ts), and
+ * the next window opens on them.
  * Until a kind is picked the window is on the kept one where it can be made, else on the first that can.
  *
  * The film is the one export that runs (./run.ts): the window draws its bar and its Cancel as for every export.
@@ -36,17 +38,20 @@ interface RecordingEntry {
   size: TakeFilmSize | null
   /** Whether the film shows the pointer, as ticked in this window; null until it is. */
   pointer: boolean | null
+  /** Whether the film shows the tools that lie in the canvas, as the tick Grid stands in this window; null until it is turned. */
+  canvasTools: boolean | null
   take: () => void
   letGo: () => void
   /** A row of the list is taken in hand: a kind of film, and nothing where the format is none. */
   pick: (format: ExportFormat) => void
   setSize: (size: TakeFilmSize) => void
   setPointer: (pointer: boolean) => void
+  setCanvasTools: (canvasTools: boolean) => void
   /** The window closed: it is on nothing and nothing is picked. */
   rest: () => void
 }
 
-const AT_REST = { inHand: false, kind: null, size: null, pointer: null } as const
+const AT_REST = { inHand: false, kind: null, size: null, pointer: null, canvasTools: null } as const
 
 export const useRecordingEntry = create<RecordingEntry>()((set) => ({
   ...AT_REST,
@@ -55,6 +60,7 @@ export const useRecordingEntry = create<RecordingEntry>()((set) => ({
   pick: (format) => set((s) => ({ kind: TAKE_KINDS.find((kind) => kind === format) ?? s.kind })),
   setSize: (size) => set({ size }),
   setPointer: (pointer) => set({ pointer }),
+  setCanvasTools: (canvasTools) => set({ canvasTools }),
   rest: () => set(AT_REST),
 }))
 
@@ -72,14 +78,20 @@ const windowStands = (): boolean => useUI.getState().dialog === 'export'
  * how far it is and its Cancel stops it. Nothing where another export runs. The film is the window's: it ends
  * when the window goes in its middle, the window closes when the file is handed to the browser, and why a film
  * could not be made is said in the window (beside it, where the window has gone). The film shows the pointer
- * where the take holds one and the tick is on, and the browser keeps the choice as it was saved.
+ * where the take holds one and the tick is on, and the grid where the drawing of the take showed one and its
+ * tick is on; the browser keeps the choice as it was saved.
  */
 export async function saveRecording(choice: TakeFilmChoice): Promise<void> {
   const run = useExportRun.getState()
   if (run.phase === 'running') return
-  const film = withPointer(choice)
-  // Off is kept by leaving it out: a saving with the tick as it first stands changes nothing that the browser holds.
-  if (film.pointer !== undefined) useExportSettings.getState().keepRecording({ ...choice, pointer: film.pointer || undefined })
+  const { pointer, grid } = ticksOffered()
+  // Off is kept by leaving it out: a saving with the ticks as they first stand changes nothing that the browser
+  // holds. A tick that is not offered says nothing, and what the browser held of it stays.
+  if (pointer !== null || grid !== null) {
+    useExportSettings.getState().keepRecording({ ...choice, ...(pointer !== null && { pointer: pointer || undefined }), ...(grid !== null && { canvasTools: grid || undefined }) })
+  }
+  // The film is told of the pointer, on or off, where the take holds one, and of the tools of the canvas where Grid is on.
+  const film: TakeFilmChoice = { ...choice, ...(pointer !== null && { pointer }), ...(grid && { canvasTools: true }) }
   run.start(film.kind).addEventListener('abort', stopTake)
   const stopWatchingWindow = windowStands() ? useUI.subscribe(() => void (windowStands() || run.cancel())) : null
   const became = await saveTake(film, (fraction) => run.report(fraction, SAVING))
@@ -95,13 +107,23 @@ export async function saveRecording(choice: TakeFilmChoice): Promise<void> {
 export const POINTER_TICK = 'Pointer'
 export const POINTER_SHOWS = 'Draws an arrow where the pointer was, with a ring at each press.'
 
+/** The tick under it, named for what it shows of the tools that lie in the canvas, and what it does. */
+export const GRID_TICK = 'Grid'
+export const GRID_SHOWS = 'Draws the grid where the recording showed it.'
+
 /** Whether the film shows the pointer: as ticked in this window, before that as the last such film was saved, and not until a person turns it on. */
 export function pointerShown(ticked: boolean | null, kept: boolean | undefined): boolean {
   return ticked ?? kept ?? false
 }
 
+/** Whether the film shows the grid: the tick Grid stands by the rule of the tick Pointer. */
+export const gridShown: typeof pointerShown = pointerShown
+
 /** True where the take in hand holds where the pointer went: only then is the tick offered. */
 const takeHoldsPointer = (take: Take | null): boolean => take !== null && holdsPointer(take)
+
+/** True where the drawing of the take in hand showed its grid: only then is the tick Grid offered. */
+const takeHasGrid = (take: Take | null): boolean => take !== null && takeShowsGrid(take)
 
 /** The tick Pointer as the window shows it; null where the take in hand holds no pointer: the tick is not offered for what no film can show. */
 export function usePointerTick(): boolean | null {
@@ -111,10 +133,23 @@ export function usePointerTick(): boolean | null {
   return holds ? pointerShown(ticked, kept) : null
 }
 
-/** The choice with the tick Pointer of the window, where the take in hand holds a pointer; else as it was handed in. */
-function withPointer(choice: TakeFilmChoice): TakeFilmChoice {
-  if (!takeHoldsPointer(useTake.getState().take)) return choice
-  return { ...choice, pointer: pointerShown(useRecordingEntry.getState().pointer, useExportSettings.getState().recording.pointer) }
+/** The tick Grid as the window shows it; null where the drawing of the take in hand never showed its grid. */
+export function useGridTick(): boolean | null {
+  const has = useTake((s) => takeHasGrid(s.take))
+  const ticked = useRecordingEntry((s) => s.canvasTools)
+  const kept = useExportSettings((s) => s.recording.canvasTools)
+  return has ? gridShown(ticked, kept) : null
+}
+
+/** The two ticks as the window shows them at this moment, for a press that saves; null for one that is not offered for the take in hand. */
+function ticksOffered(): { pointer: boolean | null; grid: boolean | null } {
+  const take = useTake.getState().take
+  const ticked = useRecordingEntry.getState()
+  const kept = useExportSettings.getState().recording
+  return {
+    pointer: takeHoldsPointer(take) ? pointerShown(ticked.pointer, kept.pointer) : null,
+    grid: takeHasGrid(take) ? gridShown(ticked.canvasTools, kept.canvasTools) : null,
+  }
 }
 
 /** The sizes of a film as the window names them. */
