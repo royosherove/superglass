@@ -117,10 +117,10 @@ export function ReaderBar() {
   const [screenOffered, offerScreen] = useState(screenCouldBeGiven)
   const hasScreen = useSyncExternalStore(onScreenChanged, onScreen, () => false)
   const bar = useRef<HTMLDivElement | null>(null)
-  /** The words of the whole screen and the field of Find go with the screen, and a control that goes with the keyboard in it tells nobody: once the screen is left, the bar asks whether a control of its own still has the keyboard. */
+  /** The words of the whole screen and the field of Find go with the screen, and a control that goes with the keyboard in it tells nobody: once the screen is left, the bar asks whether a control of its own still has the keyboard. Play goes the same way where Stop leaves nothing to play. */
   useEffect(() => {
-    if (!hasScreen && !bar.current?.contains(document.activeElement)) hear('focus gone')
-  }, [hasScreen])
+    if ((!hasScreen || !play.offered) && !bar.current?.contains(document.activeElement)) hear('focus gone')
+  }, [hasScreen, play.offered])
   const pressScreen = (): void => void turnScreen().then((turned) => turned || offerScreen(false))
   const layers = useLayerTicks(hasScreen)
   const views = useViewsOfTheBar(hasScreen)

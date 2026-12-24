@@ -278,8 +278,12 @@ describe('the control of Play', () => {
     act(() => play()?.click())
     act(() => useDoc.setState((held) => ({ doc: { ...held.doc, edges: {} } })))
     const stays = face()[0]
+    vi.spyOn(Element.prototype, 'matches').mockImplementation((asked) => asked === ':focus-visible')
+    act(() => play()?.focus())
+    const held = stands()
     act(() => play()?.click())
-    expect([stays, play(), plays()]).toEqual(['Stop playing', null, false])
+    // Stop goes with the keyboard on it, which tells nobody: the bar goes too.
+    expect([stays, held, play(), plays(), stands()]).toEqual(['Stop playing', true, null, false, false])
   })
 })
 

@@ -108,7 +108,10 @@ export function ViewCube() {
     const move = (at: PointerEvent) => {
       if (at.pointerId !== down.pointerId) return
       // The end of the press was never heard (a menu of the system took it): the drag is over.
-      if (at.buttons === 0) return release(at)
+      if (at.buttons === 0) {
+        rig.pressIsOver()
+        return release(at)
+      }
       if (!turned.current && Math.hypot(at.clientX - down.clientX, at.clientY - down.clientY) <= DRAG_THRESHOLD.mouse) return
       turned.current = true
       rig.api.orbitBy((last.x - at.clientX) * TURN_PER_PIXEL, (last.y - at.clientY) * TURN_PER_PIXEL, { animate: false })

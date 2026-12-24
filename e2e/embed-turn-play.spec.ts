@@ -30,6 +30,7 @@ Object.assign(window, {
     return camera.getWorldDirection(camera.position.clone()).toArray().map((part) => Math.round(part * 1000))
   },
   __far: () => bridge.camera.getPose().position.reduce((sum, at, axis) => sum + (at - bridge.camera.getPose().target[axis]) ** 2, 0) ** 0.5,
+  __at: () => bridge.camera.getPose().target.map(Math.round),
   __dots: () => useSim.getState().stats.inFlight,
   __file: () => JSON.stringify([useDoc.getState().revision, useDoc.getState().dirty, useDoc.getState().doc]),
 })
@@ -70,7 +71,7 @@ async function opened(page: Page, block: string, wide = '100%'): Promise<Shown> 
 }
 
 const in3d = (page: Page): Promise<Shown> => opened(page, built.blockOf(built.diagram, { view: '3d', height: 480 }).div)
-const asked = <T>(stage: Frame, what: '__far' | '__looks' | '__dots' | '__file'): Promise<T> => stage.evaluate((name) => (window as unknown as Record<string, () => T>)[name](), what)
+const asked = <T>(stage: Frame, what: '__at' | '__far' | '__looks' | '__dots' | '__file'): Promise<T> => stage.evaluate((name) => (window as unknown as Record<string, () => T>)[name](), what)
 const looks = (stage: Frame): Promise<number[]> => rested(() => asked<number[]>(stage, '__looks'))
 const line = (stage: Frame): Locator => stage.getByRole('note')
 const play = (stage: Frame): Locator => stage.locator('[data-control="play"]')
@@ -98,6 +99,18 @@ test('the cube stands in the 3D view: a click on it looks from there, a drag on 
   expect([fromAbove.join() !== first.join(), dragged.join() !== fromAbove.join(), await asked<string>(stage, '__file')]).toEqual([true, true, file])
 
   // In the flat view the same place is the drawing's: a click there turns nothing.
+  // The end of a press on the cube is lost, as to a menu of the system: a move with no button held turns nothing, and the next drag moves the view.
+  await stage.evaluate(() => window.addEventListener('pointerup', (up) => up.stopImmediatePropagation(), { capture: true, once: true }))
+  await page.mouse.move(cube.x, cube.y)
+  await page.mouse.down()
+  await page.mouse.up()
+  const rest = await looks(stage)
+  await page.mouse.move(cube.x - 40, cube.y - 30, { steps: 4 })
+  expect(await looks(stage)).toEqual(rest)
+  const at = await asked<number[]>(stage, '__at')
+  await drag(page, { x: shown.box.x + 300, y: shown.box.y + 250 }, 90, 0)
+  await expect.poll(() => asked<number[]>(stage, '__at')).not.toEqual(at)
+
   // The key turns the view with the pointer on the cube: the hand of the cursor goes with the cube.
   const cursor = () => stage.locator('canvas').evaluate((canvas) => canvas.style.cursor)
   await page.mouse.move(cube.x + 1, cube.y)
