@@ -254,15 +254,17 @@ with that name and its file, and leaves it. Remove it yourself; the file stays a
 ### A factory that you drew by hand
 
 A drawing that was not made from a folder can be written out too, if you drew it with the shapes of the
-Open Factory Spec pack. For now the Factory configuration becomes `factory.yaml`, and the Foreman and each
-Factory worker become a `worker.md`. Look first:
+Open Factory Spec pack. The Factory configuration becomes `factory.yaml`, and the Foreman and each Factory
+worker become a `worker.md`. A workflow that you drew goes into `factory.yaml` too (see below). A drawing
+with another shape of the pack, such as a Factory runner or a Factory automation, is refused: the answer
+names the shape. Look first:
 
 ```bash
 $ superglass export bike-workshop --what open-factory --dry-run
 The factory folder of "Bike workshop", made from the drawing: 5 files, 166 bytes.
 Files: factory.yaml, workers/Lead-mechanic/worker.md, workers/Wheel-builder/worker.md, workers/Brake-fitter/worker.md, workers/Painter/worker.md.
 Not written: speed of "Bike workshop". A factory folder has no place for it: it stays in the drawing.
-Not written: 2 lines between shapes. No line is written yet: they stay in the drawing.
+Not written: 2 lines between shapes. They say no part of a workflow: they stay in the drawing.
 Not written: a repository. The drawing names none: add yours in factory.yaml.
 ```
 
@@ -274,12 +276,85 @@ $ superglass export bike-workshop --what open-factory --out out/shop
 The factory folder of "Bike workshop", made from the drawing: 5 files, 166 bytes.
 Files: factory.yaml, workers/Lead-mechanic/worker.md, workers/Wheel-builder/worker.md, workers/Brake-fitter/worker.md, workers/Painter/worker.md.
 Not written: speed of "Bike workshop". A factory folder has no place for it: it stays in the drawing.
-Not written: 2 lines between shapes. No line is written yet: they stay in the drawing.
+Not written: 2 lines between shapes. They say no part of a workflow: they stay in the drawing.
 Not written: a repository. The drawing names none: add yours in factory.yaml.
 Wrote 5 files to out/shop: factory.yaml, workers/Lead-mechanic/worker.md, workers/Wheel-builder/worker.md, workers/Brake-fitter/worker.md, workers/Painter/worker.md.
 ```
 
 Nothing is written over here: a folder that holds anything is refused, and so is `--replace`.
+
+To write a workflow, draw one Blueprint start, the Blueprint stages and one Blueprint end, and join them
+with lines:
+
+- A line from the start to a stage, or from a stage to another stage, to itself or to the end, is a way
+  on. The stages are written in the order of their shapes, and the ways on of a stage in the order of its
+  lines.
+- Where the start or a stage has more than one way on, type on each line when it is taken. Those words
+  become the `when` of that way.
+- A line from a stage to the Foreman or to a Factory worker says who does the stage. Each stage needs
+  exactly one.
+- Each stage needs the fact `prompt`: what its worker does there. The facts `inputs` and `outputs` are
+  written too.
+- A line from a stage to a Human gate puts the gate under that stage. A gate needs the facts `prompt` and
+  `outputs`. Words on its line say when the gate opens.
+- Begin the name of a stage or a gate with a letter. A name that begins with a digit or with one of
+  `+ - . ~ =`, or that is y, yes, n, no, true, false, on, off or null in any capitals, is refused, so
+  that every tool reads the name as a name.
+
+```bash
+$ superglass export bike-repair --what open-factory --dry-run
+The factory folder of "Bike repair", made from the drawing: 4 files, 808 bytes.
+Files: factory.yaml, workers/Lead-mechanic/worker.md, workers/Wheel-builder/worker.md, workers/Painter/worker.md.
+Not written: colour of paint. A factory folder has no place for it: it stays in the drawing.
+Not written: 1 line between shapes. It says no part of a workflow: it stays in the drawing.
+Not written: the words on 1 line to a worker. Such a line says who does a stage, and no more.
+Not written: a repository. The drawing names none: add yours in factory.yaml.
+```
+
+The workflow adds no file. It stands in `factory.yaml` under `blueprint`:
+
+```yaml
+schemaVersion: "0.1"
+name: Bike repair
+repositories: []
+workerDefaults:
+  model: fable-large
+blueprint:
+  worker: Lead-mechanic
+  start:
+    to: check-in
+  stages:
+    check-in:
+      worker: Lead-mechanic
+      prompt: Write down what the bike needs.
+      to:
+        - stage: true-wheels
+          when: the wheels wobble
+        - stage: paint
+          when: the frame is scratched
+        - stage: end
+          when: nothing to do
+    true-wheels:
+      worker: Wheel-builder
+      prompt: True both wheels.
+      outputs: two wheels that run straight
+      to:
+        - stage: paint
+          when: the frame is scratched
+        - stage: end
+          when: the frame is fine
+    paint:
+      worker: Painter
+      prompt: Paint the frame.
+      to: end
+```
+
+A line that is no way on, leads to no gate and names no worker for a stage stays in the drawing, and the
+answer counts it.
+A workflow that the files cannot hold is refused with one line for each shape: a stage with no prompt, no
+way on or no worker, a second start or end, or a stage whose name holds a slash, stands twice or is one of
+`start`, `end` and `foreman`. Superglass reads its own files back first: where the folder would not be
+drawn again as the same workflow, nothing is written and the answer names the stage.
 
 ## What is read
 

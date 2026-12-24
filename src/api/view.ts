@@ -8,6 +8,7 @@ import { allNodes, flattenToRoot } from '../model/diagrams'
 import { hasLoad, isTour, scenarioIdFromOutside, scenariosOf } from '../model/factory'
 import { homeLoopsOf } from '../model/homeLoop'
 import { cutTo } from '../model/line'
+import { MOVIE_SPEEDS } from '../model/movie'
 import { diagramIn } from '../model/ownEntry'
 import { phasesOf } from '../model/phases'
 import { PROJECTIONS } from '../model/choices'
@@ -47,7 +48,7 @@ export type UiFactoryLens =
   | 'none' | 'setup' | 'by' | 'memory' | 'unattended' | 'record' | 'people'
   | 'waiting' | 'load' | 'cost' | 'time' | 'outcomes'
   | 'teams'
-export type UiPlayback = 'play' | 'pause' | 'restart' | 'step' | 'back' | 'seek'
+export type UiPlayback = 'play' | 'pause' | 'restart' | 'step' | 'back' | 'seek' | 'speed' | 'allWork'
 
 export const FACTORY_VIEW_IDS: readonly UiFactoryView[] = ['build', 'story', 'simulate', 'observe', 'bottleneck', 'movie', 'phases']
 /** The name on each view's tab. */
@@ -121,7 +122,22 @@ export function addedViewPlays(id: AddedViewId): 'lead' | 'load' | 'keep' {
   return plays === 'lead' || plays === 'keep' ? plays : 'load'
 }
 export const FACTORY_LENS_IDS: readonly UiFactoryLens[] = ['none', 'setup', 'by', 'memory', 'unattended', 'record', 'people', 'waiting', 'load', 'cost', 'time', 'outcomes', 'teams']
-export const PLAYBACK_VERBS: readonly UiPlayback[] = ['play', 'pause', 'restart', 'step', 'back', 'seek']
+export const PLAYBACK_VERBS: readonly UiPlayback[] = ['play', 'pause', 'restart', 'step', 'back', 'seek', 'speed', 'allWork']
+/** One step up or down the speeds of the playback bar, as the two keys of the person go. */
+export const SPEED_WORDS = ['faster', 'slower'] as const
+/** How fast a `playback` action asks the scenario to play: a step of the playback bar and no other number, or one step from where it stands. */
+export type UiSpeed = (typeof MOVIE_SPEEDS)[number] | (typeof SPEED_WORDS)[number]
+/** What `speed` takes, as a refusal says it. */
+export const SPEED_TAKES = `one of ${MOVIE_SPEEDS.join(', ')} (the steps of the playback bar), or "faster" or "slower" (one step up or down)`
+/** `speed` as it was written, read: a step or one of the two words; undefined for anything else, a number beside a step too. */
+export function readSpeed(value: unknown): UiSpeed | undefined {
+  return MOVIE_SPEEDS.find((step) => Object.is(step, value)) ?? SPEED_WORDS.find((word) => word === value)
+}
+/** The verbs of a `playback` action that touch no run: each stands without a step, a moment, a piece of work or a shape, and says what it does alone. */
+const PLAYS_NOTHING: Partial<Record<UiPlayback, string>> = {
+  speed: 'sets how fast the scenario plays',
+  allWork: 'lets go of the piece of work that is followed',
+}
 /**
  * What a `breakpoint` action does, each as the person's own command does it: sets a breakpoint on a shape or
  * clears it, clears every breakpoint of the drawing, puts back what that cleared, puts the run at the next
@@ -205,10 +221,12 @@ export type UiAction =
    * Plays, pauses or steps the scenario in hand, or goes to a step (`beat`, 0 the first) or a moment (`time`,
    * seconds into the run); `follow` a piece of work; `pick` a shape (by id): it is selected and brought into
    * view, and in Observe its first row is picked (12.3). From outside, a shape is named by what is written on
-   * it or by its id, and `follow: 'first'` is still read, as `'lead'`.
+   * it or by its id, and `follow: 'first'` is still read, as `'lead'`. Two verbs play nothing and take none of
+   * those: `speed` sets how fast the scenario plays (`speed`: a step of the playback bar, or one step `faster`
+   * or `slower`), and `allWork` lets go of the piece of work that is followed.
    */
   | { type: 'playback'; do: UiPlayback; beat?: number; time?: Seconds;
-      follow?: UiFollow; pick?: string }
+      follow?: UiFollow; pick?: string; speed?: UiSpeed }
   /**
    * A breakpoint, as the person's own commands: `set` and `clear` name one shape (`shape`, by id; from outside
    * by what is written on it too), the other verbs none. A breakpoint is kept by the page, so the server sends
@@ -257,8 +275,12 @@ const OF_FACTORY = ['scenario', 'view', 'part', 'whatIf', 'lens', 'play', 'beat'
 /** The arguments of such a call that say where it goes: each may be absent, and none is read here but for whether it is asked. */
 type TabAsked = { readonly [field in (typeof OF_FACTORY)[number] | 'present' | 'slide']?: unknown }
 
-/** The first thing of AI factory that a call asks; undefined where it asks none. */
-export const factoryAsked = (wanted: TabAsked): (typeof OF_FACTORY)[number] | undefined => OF_FACTORY.find((field) => wanted[field] !== undefined && wanted[field] !== false)
+/** True for the word of `work` that follows nothing: "none", however it is written, lets go of the piece of work that is followed. */
+export const letsWorkGo = (work: unknown): boolean => typeof work === 'string' && work.trim().toLowerCase() === 'none'
+
+/** The first thing of AI factory that a call asks; undefined where it asks none. A piece of work let go is none: it takes the tab nowhere. */
+export const factoryAsked = (wanted: TabAsked): (typeof OF_FACTORY)[number] | undefined =>
+  OF_FACTORY.find((field) => wanted[field] !== undefined && wanted[field] !== false && !(field === 'work' && letsWorkGo(wanted.work)))
 
 /** True where a call asks nothing but presenting or a slide: the tab presents where it is, in AI factory or in Basic. */
 export const presentsAlone = (wanted: TabAsked): boolean => factoryAsked(wanted) === undefined && (wanted.present !== undefined || wanted.slide !== undefined)
@@ -1194,10 +1216,19 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         return action
       }
       case 'playback': {
-        known(['do', 'beat', 'time', 'follow', 'pick'])
+        known(['do', 'beat', 'time', 'follow', 'pick', 'speed'])
         const verb = PLAYBACK_VERBS.find((id) => id === raw.do)
         if (!verb) return fail(`"do" must be one of ${PLAYBACK_VERBS.map((id) => `"${id}"`).join(', ')}, not ${show(raw.do)}.`)
         const action: Extract<UiAction, { type: 'playback' }> = { type: 'playback', do: verb }
+        const alone = PLAYS_NOTHING[verb]
+        const beside = alone === undefined ? undefined : (['beat', 'time', 'follow', 'pick'] as const).find((field) => raw[field] !== undefined)
+        if (alone !== undefined && beside !== undefined) return fail(`"${beside}" does not go with "${verb}", which ${alone} and nothing else.`)
+        if (raw.speed !== undefined) {
+          if (verb !== 'speed') return fail(`"speed" goes with "do": "speed" alone: "${verb}" takes no speed.`)
+          const speed = readSpeed(raw.speed)
+          if (speed === undefined) return fail(`"speed" must be ${SPEED_TAKES}, not ${show(raw.speed)}.`)
+          action.speed = speed
+        } else if (verb === 'speed') return fail(`"do": "speed" needs how fast, in "speed": ${SPEED_TAKES}.`)
         if (raw.beat !== undefined) {
           if (typeof raw.beat !== 'number' || !Number.isInteger(raw.beat) || raw.beat < 0 || raw.beat > 1_000_000) return fail(`"beat" must be the number of a step, 0 for the first, not ${show(raw.beat)}.`)
           action.beat = raw.beat

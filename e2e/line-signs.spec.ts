@@ -249,10 +249,12 @@ const mostHidden = async (page: Page) => {
  * drawing opens zoomed out (20 per cent flat, 14 in 3D, in this window), and A SIGN NEVER GOES: so
  * far out each is a plain dot in its colour, 4 px across at the least. Flat all four rings and all four tiles are
  * drawn (as dots the tiles of Mail to Policy and of Lead agent to Session have places of their own), dots of
- * 4 px; in 3D the four rings and two tiles, dots of 4 px. Zoomed in to 100 per cent they are the icons of the
- * paragraph above.
+ * 4 px; in 3D the four rings and three tiles, dots of 4 px: from the camera that this drawing opens on, the tiles of
+ * Month-end to Fetch ledgers, of Classify documents to Policy and of Mail to Policy each stand beside their own
+ * line, nearer to it than to any other, and the tile of Lead agent to Session has no such place. Zoomed in to 100
+ * per cent they are the icons of the paragraph above.
  */
-const OPENING_ICONS = { flat: 8, in3D: 6 }
+const OPENING_ICONS = { flat: 8, in3D: 7 }
 
 test('on the drawing the app opens with no name and no title moves for an icon; a name is drawn over an icon, and every icon that is drawn is seen', async ({ page }) => {
   // Flat: the name an icon's title once took the place of is shown, and the titles that had moved stand where the names

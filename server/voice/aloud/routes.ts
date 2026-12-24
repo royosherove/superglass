@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { pageRate } from '../hear/rate'
 import { ANSWER_MS } from './ask'
 import { FAULTS, isFault } from './provider'
-import type { Fault, SpeechProvider, Voice, VoicePage } from './provider'
+import type { Fault, SpeechProvider, Voice } from './provider'
 
 /**
  * The two routes that a line is read aloud through: `GET /api/voice/voices` and `POST /api/voice/aloud`. They
@@ -63,8 +63,8 @@ interface AloudOptions {
   providers: readonly SpeechProvider[]
   /** How every wait of these routes is bounded: by the clock, unless a test hands in its own. */
   after?: After
-  /** The clock that the two counts of a minute read: the machine's, unless a test hands in its own. */
-  now?: () => number
+  /** The clock that the two counts of a minute read. */
+  now: () => number
   send: (res: ServerResponse, status: number, body: unknown) => void
   /** Answers 429 with how long to wait, in milliseconds: a second, unless it is told the true wait. */
   wait: (res: ServerResponse, error: string, ms?: number) => void
@@ -72,17 +72,9 @@ interface AloudOptions {
 }
 
 const isObject = (answer: unknown): answer is Record<string, unknown> => typeof answer === 'object' && answer !== null && !Array.isArray(answer)
-const isReady = (answer: unknown): answer is true => answer === true
-/** Any object is a page: `shown` keeps of it what a page has. */
-const isPage = (answer: unknown): answer is VoicePage => isObject(answer)
 
-/** What a service answered where that is what it was asked for, or the word of a fault; anything else is the fault `failed`. */
-const asAsked =
-  <T>(asked: (answer: unknown) => answer is T) =>
-  (answer: unknown): T | Fault =>
-    isFault(answer) || asked(answer) ? answer : 'failed'
-const saidReady = asAsked(isReady)
-const saidPage = asAsked(isPage)
+/** What a service answered where it says that it is ready, or the word of a fault; anything else is the fault `failed`. */
+const saidReady = (answer: unknown): true | Fault => (isFault(answer) || answer === true ? answer : 'failed')
 
 /** What the road keeps of a sound: its type as the page is told it, and the way into its pieces. */
 interface Heard {
@@ -147,6 +139,9 @@ function walkOf(begin: () => AsyncIterator<unknown>) {
   }
 }
 
+/** One turn of the loop of the server: what waits there, another request or a wait that is over, has its turn before the road goes on. */
+const aTurn = (): Promise<void> => new Promise((turned) => setImmediate(turned))
+
 /** The body of a request in memory, counted as it comes, or null where it is over the bound. */
 async function bodyWithin(req: IncomingMessage, most: number): Promise<Buffer | null> {
   const chunks: Buffer[] = []
@@ -181,6 +176,9 @@ function lineOf(body: Buffer): { provider: string; voice: string; text: string }
 /** The first hundred characters of a text; a sign of two units is never cut in half. */
 const cut = (text: string): string => [...text.slice(0, MOST_TEXT * 2)].slice(0, MOST_TEXT).join('')
 
+/** The places of a list that are looked at for the voices of one page: the list of a service has some hundreds. */
+export const MOST_PLACES = 10_000
+
 /** What the app is told of a voice: its id, name and language alone; null for one that `aloud` could not be asked for. */
 function known(voice: unknown): Voice | null {
   if (typeof voice !== 'object' || voice === null) return null
@@ -189,14 +187,26 @@ function known(voice: unknown): Voice | null {
   return { id, name: cut(name), language: cut(language) }
 }
 
-/** One page of voices as the app is told it, whatever the service answered. */
-function shown(page: VoicePage): { voices: Voice[]; next?: string } {
-  const voices = (Array.isArray(page.voices) ? page.voices : []).map(known).filter((voice) => voice !== null)
-  const { next } = page
-  return { voices: voices.slice(0, MOST_VOICES), ...(typeof next === 'string' && next !== '' && next.length <= MOST_AFTER ? { next } : {}) }
+/**
+ * One page of voices as the app is told it, kept as values of the road: any object is a page, and its voices,
+ * its next and each field of a voice are each read here, once. What the service handed is not asked again.
+ */
+function saidPage(answer: unknown): { voices: Voice[]; next?: string } | Fault {
+  if (isFault(answer)) return answer
+  if (!isObject(answer)) return 'failed'
+  const { voices: listed, next } = answer
+  const list: unknown[] = Array.isArray(listed) ? listed : []
+  const places = Math.min(Number(list.length), MOST_PLACES)
+  const voices: Voice[] = []
+  // The walk of a list ends at the last voice that a page is told of or at the last place looked at: nothing past it is read.
+  for (let at = 0; at < places && voices.length < MOST_VOICES; at++) {
+    const voice = known(list[at])
+    if (voice !== null) voices.push(voice)
+  }
+  return { voices, ...(typeof next === 'string' && next !== '' && next.length <= MOST_AFTER ? { next } : {}) }
 }
 
-export function aloudRoutes({ providers, after = byTheClock, now = Date.now, send, wait, pageOf }: AloudOptions) {
+export function aloudRoutes({ providers, after = byTheClock, now, send, wait, pageOf }: AloudOptions) {
   /** The pages that have a line with a service now. */
   const reading = new Set<string>()
   const lines = pageRate(LINES_A_MINUTE)
@@ -278,7 +288,11 @@ export function aloudRoutes({ providers, after = byTheClock, now = Date.now, sen
           break
         }
         const part = bytesOf(piece).subarray(0, MOST_SOUND_BYTES - sent)
-        if (part.length === 0) continue
+        if (part.length === 0) {
+          // A sound may hand such pieces with no turn of the loop between them: the server turns once after each.
+          await aTurn()
+          continue
+        }
         if (sent === 0) res.writeHead(200, { 'Content-Type': sound.type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' })
         sent += part.length
         // Held back while the page does not read.
@@ -313,7 +327,7 @@ export function aloudRoutes({ providers, after = byTheClock, now = Date.now, sen
       if (ready !== true) return fault(res, ready)
       const page = await within(gone, (signal) => provider.voices(word, signal), saidPage)
       if (isFault(page)) return fault(res, page)
-      send(res, 200, shown(page))
+      send(res, 200, page)
     },
 
     async aloud(req: IncomingMessage, res: ServerResponse): Promise<void> {

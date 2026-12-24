@@ -8,6 +8,9 @@ import { importsOf, sourcesOf } from '../testing/imports'
 import { applyOps } from './ops'
 import { withPackShapesLaid } from './packsForBatch'
 
+/** The folder of the workspace that the rows name and ask for. */
+const YARD = '/srv/yard'
+
 /**
  * A batch run with the shapes of installed packs laid, in a process that was never handed a look at a folder of
  * packs (a page, a file alone, a row that lays by hand): this file names no workspace.
@@ -27,7 +30,7 @@ afterEach(() => void layCopiedConcepts([]))
 describe('a batch in a process that was handed no look at packs', () => {
   it('runs with nothing laid, for an id that an operation names and for one that the drawing holds', () => {
     expect(packsHere()).toEqual({ look: 'none' })
-    expect(withPackShapesLaid(holding(HOE), [{ op: 'addShape', concept: SPADE }], () => [conceptById(SPADE), conceptById(HOE)])).toEqual([undefined, undefined])
+    expect(withPackShapesLaid(YARD, holding(HOE), [{ op: 'addShape', concept: SPADE }], () => [conceptById(SPADE), conceptById(HOE)])).toEqual([undefined, undefined])
   })
 
   it('leaves a shape that was laid by hand standing during the run and after it, the very object, and a batch places it as before', () => {
@@ -35,7 +38,7 @@ describe('a batch in a process that was handed no look at packs', () => {
     layCopiedConcepts([byHand])
     const ops = [{ op: 'addShape', concept: SPADE }]
     const doc = createDocument()
-    const through = withPackShapesLaid(doc, ops, () => {
+    const through = withPackShapesLaid(YARD, doc, ops, () => {
       expect(conceptById(SPADE)).toBe(byHand)
       return applyOps(doc, ops)
     })
@@ -45,8 +48,8 @@ describe('a batch in a process that was handed no look at packs', () => {
 })
 
 describe('what loads the batch that runs with the shapes of packs laid', () => {
-  it('is no file of the app, the server, the command line or the tools yet', () => {
+  it('is the operations and the reader of a concept, and no file of the server, the command line or the tools', () => {
     const loads = (file: string): boolean => importsOf(file).some(({ from }) => /(^|\/)packsForBatch$/.test(from))
-    expect(['src', 'server', 'cli', 'mcp'].flatMap((folder) => sourcesOf(folder)).filter(loads)).toEqual([])
+    expect(['src', 'server', 'cli', 'mcp'].flatMap((folder) => sourcesOf(folder)).filter(loads).sort()).toEqual(['src/api/conceptNamed.ts', 'src/api/ops.ts'])
   })
 })

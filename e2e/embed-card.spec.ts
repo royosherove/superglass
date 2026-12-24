@@ -196,13 +196,15 @@ test('a mouse at rest on a shape brings its card; the card goes when the mouse m
   await expect.poll(async () => (await handle(stage, '__card')).slice(0, 6)).toEqual(['came', 'gone', 'came', 'gone', 'came', 'gone'])
   await expect(card).toBeVisible()
 
-  // A press: the card goes, and comes again when the mouse moves.
-  const at = await pointAt(page, stage, 'n_proof')
+  // A press on a shape that holds no diagram: the card goes, and comes again when the mouse moves.
+  await leavesTheCard(page, card)
+  const at = await pointAt(page, stage, 'n_counter')
+  await expect(card).toContainText('Shop counter')
   await page.mouse.down()
   await page.mouse.up()
   await expect(card).toHaveCount(0)
   await page.mouse.move(at.x + 2, at.y)
-  await expect(card).toBeVisible()
+  await expect(card).toContainText('Shop counter')
 
   // A key: the card goes.
   await page.keyboard.press('Shift')

@@ -32,6 +32,24 @@ export const SETUP_CAUSES = [
 ] as const
 export type SetupCause = (typeof SETUP_CAUSES)[number]
 
+/**
+ * What a trial of an agent says, in one word: its program was asked one short fixed question and answers, or
+ * why it does not. `refused`: its key, its credentials or its rights were not taken. `fault`: every other end.
+ */
+export const TRIAL_KINDS = ['answers', 'not-installed', 'signed-out', 'timed-out', 'refused', 'fault'] as const
+export type TrialKind = (typeof TRIAL_KINDS)[number]
+
+/** The answer of a trial that was begun. Nothing of what the agent said stands in it. */
+export interface TrialAnswer {
+  /** The id of the harness that was tried. */
+  harness: string
+  kind: TrialKind
+  /** Beside `refused` and `fault` alone. */
+  cause?: SetupCause
+  /** Beside `fault` alone, where the program left one: the first line of what it complained of, 200 characters at the most. */
+  line?: string
+}
+
 /** Where the server runs: on the computer of the person who uses it, or on a server somebody set up for them. */
 export type ServerPlace = 'this-computer' | 'hosted'
 

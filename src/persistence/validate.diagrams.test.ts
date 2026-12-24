@@ -172,12 +172,14 @@ describe('parseDocument reads the diagrams inside shapes', () => {
     expect(absent.warnings.filter((w) => /diagram/i.test(w))).toEqual([])
   })
 
-  it('reports an unknown property of a diagram once, however many diagrams carry it', () => {
+  it('keeps a plain unknown property on every diagram that carries it with nothing said, and reports one that it does not keep once, however many carry it', () => {
     const input = clone(nested()) as unknown as Raw
-    for (const diagram of Object.values(at(input, 'diagrams'))) (diagram as Raw).zoomLevel = 3
-    const { doc, warnings } = expectSound(input)
-    expect(warnings).toEqual(['Ignored the unknown property "zoomLevel" on a diagram inside a shape.'])
-    expect(JSON.stringify(doc)).not.toContain('zoomLevel')
+    for (const diagram of Object.values(at(input, 'diagrams'))) Object.assign(diagram as Raw, { zoomLevel: 3, zoomMemo: { last: 3 } })
+    const { doc, warnings, kept } = expectSound(input)
+    expect(warnings).toEqual(['Ignored the unknown property "zoomMemo" on a diagram inside a shape.'])
+    expect(Object.values(at(doc, 'diagrams')).map((diagram) => (diagram as Raw).zoomLevel)).toEqual([3, 3, 3])
+    expect(kept).toEqual(['zoomLevel'])
+    expect(JSON.stringify(doc)).not.toContain('zoomMemo')
   })
 })
 
@@ -712,15 +714,16 @@ describe('serializeDocument writes the whole document with the main diagram on t
     }
   })
 
-  it('leaves out anything on a diagram that the model does not define', () => {
+  it('leaves out anything on a diagram that the model does not define, but for a short plain property of the diagram itself', () => {
     const doc = clone(nested()) as ArchDocument
-    ;(doc.diagrams!.g_api as unknown as Raw).thumbnail = 'data:image/png;base64,AAAA'
+    Object.assign(doc.diagrams!.g_api as unknown as Raw, { thumbnail: { png: 'data:image/png;base64,AAAA' }, shade: 'dusk' })
     ;(doc.diagrams!.g_api.nodes.n_auth as unknown as Raw).selected = true
     doc.diagrams!.g_store.nodes.n_table.explodesTo = undefined
     const text = serializeDocument(doc)
     expect(text).not.toMatch(/thumbnail|selected|undefined/)
     const back = parseDocument(text)
     expect(back.warnings).toEqual([])
+    expect(at(back.doc, 'diagrams', 'g_api').shade).toBe('dusk')
     expect(back.doc.diagrams!.g_store.nodes.n_table).not.toHaveProperty('explodesTo')
   })
 

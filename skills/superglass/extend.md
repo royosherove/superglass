@@ -129,8 +129,8 @@ That line is the person's to type. Never run it yourself.
 The command shows them the pack and asks once before it writes. Afterwards the pack is listed under
 Settings, Packs. They place a shape with "/" and its name, and a picture with Insert, My shapes.
 
-No operation places a shape of a pack today, so you cannot draw with it: the person places its shapes. Say
-so when you hand it over.
+Once it is installed, `addShape` with concept `x-<folder>.<file>` places a shape of it, as its outline,
+with no picture of its own yet.
 
 ## A view, an icon set, a rule
 

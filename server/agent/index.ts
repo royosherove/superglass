@@ -49,6 +49,8 @@ import type { RunningProgram } from './process'
 import { isOwnFolder, isOwnFolderNow, lookAtFresh, lookRefused, makeOwnFolder, NO_LOOK_ON_THIS_DISK, NOT_AS_MADE } from './scratch'
 import { complaintOf, scrubbedParser } from './scrub'
 import { createSetup } from './setup'
+import { createTrials, TRIAL_FOLDER } from './agentTrial'
+import type { TrialFolder } from './agentTrial'
 import { changeForTurn, keepStyle, MOST_STYLE_BODY, putBack, readStyle, styleAnswer, styleAsked, styleSaid, suggestedAsked, toolRefused } from './style'
 import type { StyleAsk, StyleDeed } from './style'
 import { NOT_IN_THIS_DRAWING, presentRefused, WINDOW_NOT_IN_THIS_DRAWING, windowRefused } from './presentHold'
@@ -362,6 +364,8 @@ const WORKDIR_SAID = "the chat's working folder"
 
 /** And the scratch folder above it, in which every chat's working folder lies. */
 const SCRATCH_SAID = "the server's scratch folder"
+/** The same for the folder of a trial of an agent (agentTrial.ts). */
+const TRIAL_SAID = "the trial's folder"
 
 /**
  * A line with every path under a folder said from that folder, and the folder's own path said in `words` wherever
@@ -371,6 +375,15 @@ function saidFrom(line: string, folder: string, words: string): string {
   return saidFromFolder(line, folder)
     .split(folder)
     .reduce((said, part, at) => said + (at === 0 ? '' : /^[\w+-]/.test(part) ? folder : words) + part, '')
+}
+
+/**
+ * A line with every path under the folders a program stands in (`places`: one folder, by each name it has) said
+ * from that folder, the folder itself in `words`; then what is left of the scratch folder above it.
+ */
+function offPlaces(places: string[], words: string, line: string): string {
+  const own = places.reduce((said, place) => saidFrom(said, place, words), line)
+  return places.reduce((said, place) => saidFrom(said, path.dirname(place), SCRATCH_SAID), own)
 }
 
 /** The last few lines a harness wrote to standard error, as one sentence-sized string. */
@@ -760,8 +773,7 @@ export function createAgentService(context: AgentContext): AgentService {
   const offWorkdir = (chat: Chat, turn: Turn, line: string): string => {
     // The turn's own names once its program stands there; until then the chat's, as they stand.
     const places = turn.places.length > 0 ? turn.places : [chat.workdirReal, chat.workdir].filter((place) => place !== null)
-    const own = places.reduce((said, place) => saidFrom(said, place, WORKDIR_SAID), line)
-    return places.reduce((said, place) => saidFrom(said, path.dirname(place), SCRATCH_SAID), own)
+    return offPlaces(places, WORKDIR_SAID, line)
   }
 
   const atWork = (): AtWork[] => {
@@ -860,9 +872,8 @@ export function createAgentService(context: AgentContext): AgentService {
     return { chat: chat.chatId, turn: turn.turn, pictures: turn.pictures.map((card, at) => ({ ...card, path: turn.copies[at] })) }
   }
 
-  /** Writes what the harness needs into the chat's working folder and returns the values for the recipe's places. */
-  const prepare = async (chat: Chat, recipe: HarnessRecipe, prompt: string, system: string, session: string, diagram: string): Promise<PlaceValues> => {
-    const workdir = await workdirOf(chat)
+  /** Writes what the harness needs into a working folder (a chat's, or a trial's, which has the id of no chat) and returns the values for the recipe's places. */
+  const prepare = async (workdir: string, chatId: string, recipe: HarnessRecipe, prompt: string, system: string, session: string, diagram: string): Promise<PlaceValues> => {
     const url = context.serverUrl()
     const needsTools = uses(recipe, 'mcpConfig') || uses(recipe, 'mcpEntry')
     const entry = needsTools ? mcpEntry() : ''
@@ -879,7 +890,7 @@ export function createAgentService(context: AgentContext): AgentService {
       node: process.execPath,
       mcpEntry: entry,
       diagram,
-      chatId: chat.chatId,
+      chatId,
     }
     if (uses(recipe, 'mcpConfig')) {
       // The address is given explicitly, so the tools attach to THIS server: what the agent draws shows up in the
@@ -895,6 +906,37 @@ export function createAgentService(context: AgentContext): AgentService {
     }
     return values
   }
+
+  /**
+   * The folder of a trial of an agent: in the scratch folder, for this user alone, under a name no chat can bear
+   * (`TRIAL_FOLDER`), so that no chat's folder is ever a trial's. It goes when the trial has ended, only where it
+   * lies in the scratch folder that was just looked at: never by a remembered name alone.
+   */
+  const trialFolder = async (): Promise<TrialFolder> => {
+    const folder = path.join(await scratchFolder(), TRIAL_FOLDER)
+    await makeOwnFolder(folder, noModes)
+    const places = [...new Set([await realpath(folder).catch(() => folder), folder])]
+    return {
+      folder,
+      off: (line) => offPlaces(places, TRIAL_SAID, line),
+      remove: async () => {
+        const stands = await scratchStands()
+        if (stands !== null && liesIn(stands, folder)) await rm(folder, { recursive: true, force: true }).catch(() => undefined)
+      },
+    }
+  }
+
+  // The trial of an agent (agentTrial.ts) goes the road of a turn: each of these is what `run` goes by.
+  const trials = createTrials({
+    config,
+    setup,
+    statusOf,
+    makeFolder: trialFolder,
+    prepare: (workdir, recipe, prompt, system, session) => prepare(workdir, '', recipe, prompt, system, session, ''),
+    live,
+    grace: () => wait(RESULT_GRACE_MS),
+    now: () => Date.now(),
+  })
 
   /** The files of a turn's message as the agent is told of them: each that has a place, with its name. The prompt is made from this list, and the good end of the turn asks the same list whether a file was to be drawn. */
   const filesTold = (turn: Turn) => turn.messageFiles.flatMap((file) => (file.place ? [{ ...file.place, name: file.name }] : []))
@@ -1008,7 +1050,7 @@ export function createAgentService(context: AgentContext): AgentService {
       // A harness with no place for standing instructions gets them at the top of the prompt.
       const prompt = uses(recipe, 'systemPrompt') ? account : `${system}\n\n${account}`
       // A turn about a tutorial has no diagram to name: the recipe's place for the id is empty.
-      const values = await prepare(chat, recipe, prompt, system, session, subject.sort === 'diagram' ? subject.id : '')
+      const values = await prepare(await workdirOf(chat), chat.chatId, recipe, prompt, system, session, subject.sort === 'diagram' ? subject.id : '')
       // Kept by the turn from here on: its program stands in this folder, and says so, also after the chat forgot the name.
       turn.places = [...new Set([chat.workdirReal ?? values.workdir, values.workdir])]
       // A session is filed only while the chat's folder is the one this turn stood in: a session of a folder that
@@ -1503,6 +1545,28 @@ export function createAgentService(context: AgentContext): AgentService {
         })
       }
 
+      if (parts.length === 3 && parts[0] === 'harnesses' && parts[2] === 'trial') {
+        allow('POST')
+        // A call names the id of a harness and nothing else. Its body is never read: it is read away, as the server reads a body it refuses.
+        req.resume()
+        // An asker that goes away before the answer ends the program of its trial; one that went while the trial still waited starts none.
+        const tried = await trials.ask(parts[1], (end) => {
+          if (res.closed) end()
+          else {
+            res.once('close', () => {
+              if (!res.writableEnded) end()
+            })
+          }
+        })
+        if (tried === 'closing') refuse(503, CLOSING)
+        if ('status' in tried) {
+          const { status, ...said } = tried
+          // Where waiting helps, the seconds stand in the answer and in the header that says when to ask again.
+          return context.send(res, status, said, said.seconds !== undefined ? { 'Retry-After': String(said.seconds) } : undefined)
+        }
+        return context.send(res, 200, tried)
+      }
+
       if (parts.length === 1 && parts[0] === 'folder-dialog') {
         allow('POST')
         const refused = dialogRefusal({ thisComputerOnly: context.thisComputerOnly === true, address: req.socket.remoteAddress, origin: req.headers.origin })
@@ -1638,7 +1702,8 @@ export function createAgentService(context: AgentContext): AgentService {
       closed = true
       stopListening()
       folderDialog.close()
-      const settling: Array<Promise<void>> = []
+      // A trial that runs is ended, and waited for as a turn is.
+      const settling: Array<Promise<void>> = [trials.close()]
       for (const chat of chats.values()) {
         chat.running?.stop('closing')
         settling.push(chat.settling)

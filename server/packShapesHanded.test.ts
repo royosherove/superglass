@@ -260,8 +260,8 @@ async function answersOf(name: string, packs: Record<string, string> | null): Pr
       answers[`${stands}: outlined`] = await ask('GET', `/api/diagrams/${stands}/outline?format=json`)
       answers[`${stands}: changed`] = await batch(stands, { op: 'addShape', concept: 'queue', id: 'beside' })
     }
-    answers.refused = await batch('flow', { op: 'addShape', concept: OF_A_PACK.read })
     answers.taken = await batch('flow', { op: 'addShape', concept: 'queue', id: 'next' })
+    answers.ofPack = await batch('flow', { op: 'addShape', concept: OF_A_PACK.read })
     answers.catalogue = await ask('GET', '/api/catalogue')
     answers.list = await ask('GET', '/api/packs')
     answers.page = await ask('GET', '/api/packs/mill/page')
@@ -283,13 +283,13 @@ describe('the answers of a server with packs installed and with no folder of pac
     without = await answersOf('without', null)
   })
 
-  it('refuses a batch that names a shape of a pack in one sentence, whether the pack is read or no pack is there', () => {
+  it('places the shape of a pack that is read, and tells a workspace with no folder of packs that it has no such pack', () => {
     const error =
-      '"concept" "x-mill.loom" has the form of the id of a shape from a pack in the workspace\'s "packs" folder (a pack "mill"), and no operation takes such an id. ' +
-      'If that pack is there, a person adds the shape in the app, with "/" and its name. One that is on a diagram already is changed by its own id from the outline, such as "n1".'
-    expect(withPacks.refused.status).toBe(400)
-    expect(JSON.stringify(withPacks.refused.body)).toContain(JSON.stringify(error).slice(1, -1))
-    expect(without.refused).toEqual(withPacks.refused)
+      '"concept" "x-mill.loom" has the form of the id of a shape from a pack in the workspace\'s "packs" folder (a pack "mill"), and the workspace has no pack "mill". ' +
+      'The packs of the workspace and the ids of their shapes are listed by the catalogue command ("superglass catalogue --packs", then "--pack <folder>"), the get_catalogue tool ("packs", then "pack") and GET /api/packs.'
+    expect(withPacks.ofPack.status).toBe(200)
+    expect(without.ofPack.status).toBe(400)
+    expect(JSON.stringify(without.ofPack.body)).toContain(JSON.stringify(error).slice(1, -1))
   })
 
   it('takes a batch that names a shape of the app in the same answer', () => {

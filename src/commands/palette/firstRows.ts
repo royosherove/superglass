@@ -2949,6 +2949,14 @@ const THE_BUNDLING_OF_CONNECTORS: FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'zones', [c('aws-local-zones'), 'view.bundles'], UNDER_WHAT_LED_BEFORE_BUNDLING),
 ]
 
+const UNDER_WHAT_LED_BEFORE_THE_LEGEND = 'steps aside for the row under it: what led before the command of the legend of the lines came leads, in Basic too'
+const THE_LEGEND_OF_THE_LINES: FirstRows[] = [
+  { typed: 'legend', state: 'B0', first: ['factory.lens.none', 'insert.legend'], rule: UNDER_WHAT_LED_BEFORE_THE_LEGEND },
+  { typed: 'legend', state: 'BASIC', first: [c('threat-legend'), 'insert.legend'], rule: 'steps aside for the legend of the pack Threat modelling, which Enter ran before the command came' },
+  ...inStates(['B0', 'BASIC'], 'lines', ['view.grid', 'insert.legend'], UNDER_WHAT_LED_BEFORE_THE_LEGEND),
+  ...inStates(['B0', 'BASIC'], 'add a legend', ['insert.legend'], 'its title typed further leads to the command'),
+]
+
 const EMBED_STATES = ['B0', 'BASIC', 'SIM'] as const
 const UNDER_WHAT_LED_FOR_THE_EMBED = 'steps aside for the row under it: what led before the command that opens the block of an embedded diagram came leads, in Basic too'
 const THE_EMBEDS_TITLE = 'a letter typed after “embed” is on its way to the title of the command, and leads with it'
@@ -3067,6 +3075,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...THE_WATCH_WINDOW,
   ...THE_WAY_BACK_TO_CLEARED_BREAKPOINTS,
   ...THE_BUNDLING_OF_CONNECTORS,
+  ...THE_LEGEND_OF_THE_LINES,
   ...THE_WAY_OUT_OF_A_DIAGRAM,
   ...THE_WORDS_OF_HEARING,
   ...THE_ZONES_DASHES,

@@ -1,12 +1,13 @@
 import type { ArchDocument, NodeItem } from '../model/types'
 import { printYaml } from '../yaml'
+import type { YamlKeys, YamlPrinted } from '../yaml'
 import { acrossFiles } from './acrossFiles'
 import type { AcrossFinding } from './acrossFiles'
 import { wordDrawn } from './draw'
-import { factOf, FIELDS, NAMED_IN } from './fields'
+import { BLUEPRINT, factOf, FIELDS, NAMED_IN } from './fields'
 import type { Drawn, Fact } from './fields'
 import { isKeptPath } from './keptPath'
-import { FACTORY_FOLDER_LIMITS } from './limits'
+import { FACTORY_DRAWING_LIMITS, FACTORY_FOLDER_LIMITS } from './limits'
 import type { FactoryFolderLimits } from './limits'
 import { isForeman } from './model'
 import type { FileRefused, OpenedFile } from './model'
@@ -19,13 +20,17 @@ import { KIND_OF, noFieldFor, own } from './undraw'
 import type { NotWritten } from './undraw'
 import { filesForADisk } from './write'
 import type { Unwritable } from './write'
+import { notReadBack, printRefused, shapeAtLine, workflowByHand } from './workflowByHand'
+import type { LinesNotWritten, WorkflowRefused } from './workflowByHand'
 
 /**
  * From a factory that a person drew by hand with the shapes of the pack to the files of a factory folder:
- * factory.yaml of the one card, and a worker.md of the one foreman and of each worker. A drawing may be a
+ * factory.yaml of the one card, with the workflow that the start, the stages, their gates, the end and the
+ * lines say (workflowByHand.ts), and a worker.md of the one foreman and of each worker. A drawing may be a
  * stranger's, so a name is asked as the name of a folder before a path is made of it, only a key of the table
- * of facts is ever a key of a file, and the made files are handed to the reader and its checks before they are
- * given. What is not made is refused as data, every thing counted and the first kept; nothing is worded here.
+ * of facts and the name of a stage or of a gate that the printer prints as a key is ever a key of a file, and
+ * the made files are handed to the reader and its checks before they are given. What is not made is refused
+ * as data, every thing counted and the first kept; nothing is worded here.
  *
  * It asks the check of the spec, which loads the copied schemas, so the folder's index does not hand it on: a
  * command imports this file itself, as it does the check.
@@ -36,15 +41,18 @@ import type { Unwritable } from './write'
  * the drawing. `shape` is the name of the shape as the drawing has it. `holdsNoFactory`: the drawing has no
  * shape of the pack. `tooManyShapes`: more of them than a folder has files; no name was read. `nameOnNoDisk`:
  * `disk` is what the rule of the folder's writer says of the path. `valueNotDrawn`: a drawing would not show
- * the value, or the name on the card, again as it is. `tooLarge`: the file of the shape is past its bound.
- * `unread`, `spec`, `across`: what the reader and its two checks say of the made files.
+ * the value, or the name on the card, again as it is. `tooLarge`: the file of the shape is past its bound;
+ * `workflowTooLarge`: the file of the card is, while it holds a workflow. `unread`, `spec`, `across`: what the
+ * reader and its two checks say of the made files; where they say it of a line of a stage, `shape` is that
+ * stage. The kinds of a workflow are said where they are made.
  */
 export type HandRefused =
+  | WorkflowRefused
   | { why: 'holdsNoFactory' | 'noCard' | 'noForeman' | 'folderTooLarge' }
   | { why: 'tooManyShapes'; shapes: number }
-  | { why: 'secondCard' | 'secondForeman' | 'noModelNoHarness' | 'modelAndHarness' | 'notOfThePack' | 'diagramInside' | 'nameEmpty' | 'nameWithSlash' | 'nameNotDrawn' | 'nameNotKept' | 'tooLarge'; shape: string }
+  | { why: 'secondCard' | 'secondForeman' | 'noModelNoHarness' | 'modelAndHarness' | 'notOfThePack' | 'diagramInside' | 'nameEmpty' | 'nameWithSlash' | 'nameNotDrawn' | 'nameNotKept' | 'tooLarge' | 'workflowTooLarge'; shape: string }
   | { why: 'workerSaysForeman' | 'foremanSaysOther' | 'harnessInPart' | 'otherVersion' | 'valueNotDrawn'; shape: string; fact: string }
-  | { why: 'notWrittenYet'; shape: string; kind: Drawn }
+  | { why: 'notWrittenYet'; shape: string; kind: NotYet }
   | { why: 'notWrittenYet'; shape: string; fact: string }
   | { why: 'nameOnNoDisk'; shape: string; disk: Unwritable['why'] }
   | { why: 'looksSecret'; shape: string; looks: string }
@@ -66,6 +74,11 @@ const KEPT_IN_ORDER: Record<HandRefused['why'], null> = {
   modelAndHarness: null,
   harnessInPart: null,
   otherVersion: null,
+  noStart: null,
+  noEnd: null,
+  secondStart: null,
+  secondEnd: null,
+  noStage: null,
   notWrittenYet: null,
   notOfThePack: null,
   diagramInside: null,
@@ -74,13 +87,37 @@ const KEPT_IN_ORDER: Record<HandRefused['why'], null> = {
   nameNotDrawn: null,
   nameNotKept: null,
   nameOnNoDisk: null,
+  stageNameWithSlash: null,
+  stageNameKept: null,
+  nameOfAnotherKind: null,
+  stageTwice: null,
+  stageNameNoKey: null,
+  stageNoPrompt: null,
+  startNoWayOn: null,
+  stageNoWayOn: null,
+  startToEnd: null,
+  wayOnNoWords: null,
+  stageNoWorker: null,
+  stageWorkersMany: null,
+  gateNoStage: null,
+  gateLinesMany: null,
+  gateNoPrompt: null,
+  gateNoOutputs: null,
+  gateTwice: null,
+  gateNameNoKey: null,
+  tooManyLines: null,
   valueNotDrawn: null,
+  whenNotDrawn: null,
+  wordsNotPrinted: null,
+  whenNotPrinted: null,
   looksSecret: null,
   tooLarge: null,
+  workflowTooLarge: null,
   folderTooLarge: null,
   unread: null,
   spec: null,
   across: null,
+  notReadBack: null,
 }
 
 /** How many of the things that are refused are kept. */
@@ -90,10 +127,11 @@ type NoField = Extract<NotWritten, { why: 'noField' }>
 
 /**
  * What the drawing says and the files do not, which stops nothing. `noPlace`: no key of the spec holds such a
- * fact of such a shape. `emptyValue`: the fact says nothing. `noField`: the states that shapes say. `lines`:
- * the lines of the drawing, none of which is written. `noRepository`: the files name no repository.
+ * fact of such a shape. `emptyValue`: the fact says nothing. `noField`: the states that shapes say.
+ * `noRepository`: the files name no repository. What the lines say and the files do not is said where the
+ * workflow is made.
  */
-export type HandNotWritten = Extract<NotWritten, { why: 'noPlace' }> | NoField | { why: 'emptyValue'; shape: string; fact: string } | { why: 'lines'; lines: number } | { why: 'noRepository' }
+export type HandNotWritten = Extract<NotWritten, { why: 'noPlace' }> | NoField | { why: 'emptyValue'; shape: string; fact: string } | LinesNotWritten | { why: 'noRepository' }
 
 /** The files of the folder with what is said and not written; or what is refused, all counted and the first kept. */
 export type FolderByHand = { files: OpenedFile[]; notWritten: HandNotWritten[] } | { refused: { found: number; kept: HandRefused[] } }
@@ -128,6 +166,14 @@ class Refused {
 const FILE_OF = { configuration: 'factory', foreman: 'worker', worker: 'worker' } as const
 type Written = keyof typeof FILE_OF
 const isWritten = (kind: Drawn): kind is Written => Object.hasOwn(FILE_OF, kind)
+
+/** The kinds of shape that make no file: together with their lines they are the workflow in the file of the card. */
+type InWorkflow = 'start' | 'stage' | 'gate' | 'end'
+const IN_WORKFLOW: Record<InWorkflow, null> = { start: null, stage: null, gate: null, end: null }
+const isInWorkflow = (kind: Drawn): kind is InWorkflow => Object.hasOwn(IN_WORKFLOW, kind)
+
+/** The kinds of shape of which nothing is written yet. */
+export type NotYet = Exclude<Drawn, Written | InWorkflow>
 
 /** A fact of a written kind. `names`: its value is the name of another thing of the folder, and no such thing is written yet. */
 interface Place extends Fact {
@@ -181,6 +227,8 @@ interface Draft {
   keys: Keys
   /** Its settings stand between two lines of three dashes. */
   fenced: boolean
+  /** The workflow that the file holds after its keys, under the key of the blueprint. */
+  workflow?: YamlKeys
 }
 
 /**
@@ -227,8 +275,8 @@ function lay(top: Keys, keys: readonly string[], text: string): void {
   level.entries.push([keys[keys.length - 1], text])
 }
 
-/** factory.yaml of the card: the version, the name on the card, no repository, and the facts of the card under their keys. */
-function cardFile(card: Shape, refused: Refused, notWritten: HandNotWritten[]): Draft {
+/** factory.yaml of the card: the version, the name on the card, no repository, the facts of the card under their keys, and the workflow where the drawing has one. */
+function cardFile(card: Shape, workflow: YamlKeys | undefined, refused: Refused, notWritten: HandNotWritten[]): Draft {
   const said = factsSaid('configuration', card, refused, notWritten)
   const { model, harness } = worksWith(said, [WORKER_DEFAULTS])
   if (model && harness.length > 0) refused.add({ why: 'modelAndHarness', shape: card.name })
@@ -246,7 +294,7 @@ function cardFile(card: Shape, refused: Refused, notWritten: HandNotWritten[]): 
     ],
   }
   for (const fact of said) if (fact.name !== VERSION) lay(keys, fact.keys, fact.says)
-  return { path: FACTORY_FILE, shape: card.name, keys, fenced: false }
+  return { path: FACTORY_FILE, shape: card.name, keys, fenced: false, ...(workflow === undefined ? {} : { workflow }) }
 }
 
 /** The path of the worker.md of a name; nothing where the name is no name of a folder, which is refused. A slash is asked before a path is made. */
@@ -273,11 +321,11 @@ function workerFile(kind: 'foreman' | 'worker', worker: Shape, most: number, ref
   return path === undefined ? undefined : { path, shape: worker.name, keys, fenced: true }
 }
 
-/** The text of a file; null where the printer refuses it: a text of it is longer than the reader reads. */
-function textOf({ keys, fenced }: Draft): string | null {
+/** The text of a file, or what the printer refuses of it. */
+function textOf({ keys, fenced, workflow }: Draft): string | Extract<YamlPrinted, { refused: unknown }> {
   if (keys.entries.length === 0) return `${FENCE}\n${FENCE}\n`
-  const printed = printYaml(keys)
-  if ('refused' in printed) return null
+  const printed = printYaml(workflow === undefined ? keys : { entries: [...keys.entries, [BLUEPRINT, workflow]] })
+  if ('refused' in printed) return printed
   return fenced ? `${FENCE}\n${printed.text}${FENCE}\n` : printed.text
 }
 
@@ -286,11 +334,12 @@ const encoder = new TextEncoder()
 const isNoField = (one: NotWritten): one is NoField => one.why === 'noField'
 
 /**
- * The files of the factory folder of a drawing that keeps none: factory.yaml and one worker.md for the foreman
- * and for each worker, with what the drawing says and the files do not; or what is refused, and then no file.
- * The made files read back with nothing refused and nothing found by the checks of the reader. It never
- * throws, it looks at nothing but the drawing, and its work grows with the count of the shapes: each name is
- * read once, and none where the drawing has more shapes of the pack than a folder has files.
+ * The files of the factory folder of a drawing that keeps none: factory.yaml, with the workflow where the
+ * drawing has one, and one worker.md for the foreman and for each worker, with what the drawing says and the
+ * files do not; or what is refused, and then no file. The made files read back with nothing refused, nothing
+ * found by the checks of the reader, and the workflow as it was drawn. It never throws, it looks at nothing
+ * but the drawing, and its work grows with the count of the shapes and of the lines: each name and each line
+ * is read once, and none where the drawing has more shapes of the pack than a folder has files.
  */
 export function folderByHand(doc: Pick<ArchDocument, 'nodes' | 'edges' | 'diagrams'>, limits: FactoryFolderLimits = FACTORY_FOLDER_LIMITS): FolderByHand {
   const nodes = Object.values(doc.nodes)
@@ -304,9 +353,11 @@ export function folderByHand(doc: Pick<ArchDocument, 'nodes' | 'edges' | 'diagra
 
   const notWritten: HandNotWritten[] = []
   const written: Record<Written, Shape[]> = { configuration: [], foreman: [], worker: [] }
+  const inWorkflow: Record<InWorkflow, Shape[]> = { start: [], stage: [], gate: [], end: [] }
   for (const shape of nodes.map((node, nth): Shape => ({ name: node.label, node, kind: kinds[nth] }))) {
     if (shape.kind === undefined) refused.add({ why: 'notOfThePack', shape: shape.name })
     else if (isWritten(shape.kind)) written[shape.kind].push(shape)
+    else if (isInWorkflow(shape.kind)) inWorkflow[shape.kind].push(shape)
     else refused.add({ why: 'notWrittenYet', shape: shape.name, kind: shape.kind })
     if (shape.node.explodesTo !== undefined && Object.hasOwn(doc.diagrams ?? {}, shape.node.explodesTo)) refused.add({ why: 'diagramInside', shape: shape.name })
   }
@@ -317,12 +368,22 @@ export function folderByHand(doc: Pick<ArchDocument, 'nodes' | 'edges' | 'diagra
   for (const second of cards) refused.add({ why: 'secondCard', shape: second.name })
   for (const second of foremen) refused.add({ why: 'secondForeman', shape: second.name })
 
-  const drafts: Draft[] = card === undefined ? [] : [cardFile(card, refused, notWritten)]
+  const workflow = workflowByHand({ starts: inWorkflow.start, stages: inWorkflow.stage, gates: inWorkflow.gate, ends: inWorkflow.end, foreman, workers: written.worker, lines: Object.values(doc.edges) }, FACTORY_DRAWING_LIMITS.lines)
+  for (const one of workflow.refused) refused.add(one)
+  // The name of a stage stands in the file wherever a way on leads to it: it is asked alone, so that the stage itself is named.
+  for (const { name } of workflow.blueprint?.drawn.stages ?? []) {
+    const secret = looksSecret([{ path: FACTORY_FILE, bytes: encoder.encode(name) }])
+    if (secret !== null) refused.add({ why: 'looksSecret', shape: name, looks: secret.looks })
+  }
+  const drafts: Draft[] = card === undefined ? [] : [cardFile(card, workflow.blueprint?.keys, refused, notWritten)]
   const workers = [...(foreman === undefined ? [] : [workerFile('foreman', foreman, limits.path, refused, notWritten)]), ...written.worker.map((worker) => workerFile('worker', worker, limits.path, refused, notWritten))]
   for (const draft of workers) if (draft !== undefined) drafts.push(draft)
+  notWritten.push(...workflow.notWritten)
   const shapeAt = new Map(drafts.map((draft) => [draft.path, draft.shape]))
-  /** The name of the shape whose file stands at a path. */
-  const shapeOf = (path: string): string => shapeAt.get(path) ?? ''
+  /** The stage, or the start, that a line of the file of the card is written of; set once that file is printed with a workflow. */
+  let inTheWorkflow: ((line: number) => string | undefined) | undefined
+  /** The name of the shape whose file stands at a path: for a line of that file inside the workflow, the stage or the start of that line. */
+  const shapeOf = (path: string, line?: number | null): string => (path === FACTORY_FILE && typeof line === 'number' ? inTheWorkflow?.(line) : undefined) ?? shapeAt.get(path) ?? ''
   // A disk is asked for the paths alone, so two names that it holds as one are counted beside what else is refused.
   const onADisk = filesForADisk(drafts.map(({ path }) => ({ path, bytes: NO_BYTES })))
   if ('unwritable' in onADisk) for (const { path, why } of onADisk.unwritable) refused.add({ why: 'nameOnNoDisk', shape: shapeOf(path), disk: why })
@@ -331,13 +392,19 @@ export function folderByHand(doc: Pick<ArchDocument, 'nodes' | 'edges' | 'diagra
   const files: OpenedFile[] = []
   for (const draft of drafts) {
     const text = textOf(draft)
-    const bytes = text === null ? null : encoder.encode(text)
-    if (bytes === null || bytes.length > limits.fileBytes) refused.add({ why: 'tooLarge', shape: draft.shape })
+    if (typeof text !== 'string') {
+      // What the printer refuses of a workflow is a thing of a stage; of the facts of a shape, a text longer than the reader reads.
+      refused.add((workflow.blueprint === undefined ? undefined : printRefused(text.refused, text.at, workflow.blueprint.drawn.startName)) ?? { why: 'tooLarge', shape: draft.shape })
+      continue
+    }
+    const bytes = encoder.encode(text)
+    if (bytes.length > limits.fileBytes) refused.add({ why: draft.workflow === undefined ? 'tooLarge' : 'workflowTooLarge', shape: draft.shape })
     else files.push({ path: draft.path, bytes })
+    if (draft.workflow !== undefined && workflow.blueprint !== undefined) inTheWorkflow = shapeAtLine(text, workflow.blueprint.drawn.startName)
   }
   if (files.reduce((sum, file) => sum + file.bytes.length, 0) > limits.bytes) refused.add({ why: 'folderTooLarge' })
   const secret = looksSecret(files)
-  if (secret !== null) refused.add({ why: 'looksSecret', shape: shapeOf(secret.file), looks: secret.looks })
+  if (secret !== null) refused.add({ why: 'looksSecret', shape: shapeOf(secret.file, secret.line), looks: secret.looks })
   if (refused.any) return refused.answer()
 
   const factory = readFactory(files)
@@ -345,16 +412,15 @@ export function folderByHand(doc: Pick<ArchDocument, 'nodes' | 'edges' | 'diagra
   else {
     for (const unread of factory.unread) refused.add({ why: 'unread', shape: shapeOf(unread.file), refused: unread })
     const spec = specChecked(factory)
-    for (const finding of spec.kept) refused.add({ why: 'spec', shape: shapeOf(finding.file), finding })
+    for (const finding of spec.kept) refused.add({ why: 'spec', shape: shapeOf(finding.file, finding.line), finding })
     const across = acrossFiles(factory, { notWhole: [], leftOut: [] })
-    for (const finding of across.kept) refused.add({ why: 'across', shape: shapeOf(finding.file), finding })
+    for (const finding of across.kept) refused.add({ why: 'across', shape: shapeOf(finding.file, finding.line), finding })
     refused.count(spec.found - spec.kept.length + across.found - across.kept.length)
+    const lost = workflow.blueprint === undefined ? undefined : notReadBack(workflow.blueprint.drawn, factory.blueprint)
+    if (lost !== undefined) refused.add({ why: 'notReadBack', shape: lost })
   }
   if (refused.any) return refused.answer()
 
-  notWritten.push(...noFieldFor(nodes).filter(isNoField))
-  const lines = Object.keys(doc.edges).length
-  if (lines > 0) notWritten.push({ why: 'lines', lines })
-  notWritten.push({ why: 'noRepository' })
+  notWritten.push(...noFieldFor(nodes).filter(isNoField), ...workflow.left, { why: 'noRepository' })
   return { files, notWritten }
 }

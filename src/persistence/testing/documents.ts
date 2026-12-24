@@ -1713,7 +1713,7 @@ export function problems(doc: ArchDocument): string[] {
     check(Array.isArray(d.views) && d.views.length <= 200, `${of}view count`)
     check(!Array.isArray(d.views) || d.views.filter((view) => view?.start !== undefined).length <= 1, `${of}start view count`)
     for (const view of Array.isArray(d.views) ? d.views : []) {
-      if (!plain(view, `${of}view`, ['id', 'name', 'pose'], ['start', 'slowTurn'])) continue
+      if (!plain(view, `${of}view`, ['id', 'name', 'pose'], ['start', 'slowTurn'], true)) continue
       check(view.start === undefined || view.start === true, `${of}view ${view.id} start`)
       check(view.slowTurn === undefined || (view.slowTurn === true && view.start === true), `${of}view ${view.id} slow turn`)
       check(id(view.id) && !viewIds.has(view.id), `${of}view id ${view.id}`)
@@ -1764,7 +1764,7 @@ export function problems(doc: ArchDocument): string[] {
     check(Object.keys(doc.diagrams).length <= 1000, 'diagram count')
     for (const [key, diagram] of Object.entries(doc.diagrams)) {
       const w = `diagram ${key}`
-      if (!plain(diagram, w, ['id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'views'], ['loops', 'sankeys'])) continue
+      if (!plain(diagram, w, ['id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'views'], ['loops', 'sankeys'], true)) continue
       check(diagram.id === key && id(key), `${w} id`)
       check(name(diagram.name), `${w} name`)
       content(diagram, `${w}: `)

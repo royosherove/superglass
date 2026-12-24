@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { startServer } from '../server'
 import { createDocument, createEdge, createNode } from '../src/model/defaults'
-import type { ArchDocument, NodeItem } from '../src/model/types'
+import type { ArchDocument, EdgeItem, NodeItem } from '../src/model/types'
 import { serializeDocument } from '../src/model/validate'
 import { FIELDS } from '../src/openFactory/fields'
 import type { Drawn } from '../src/openFactory/fields'
@@ -18,8 +18,8 @@ import { run } from './run'
 /**
  * `superglass export <diagram> --what open-factory` for a factory that a person drew by hand with the shapes of
  * the pack: the dry run says the files that would be written or each shape that stands in the way, and --out
- * writes a card, one foreman and its workers into a folder that is new or empty, never over anything. A
- * drawing that was made from a folder is answered as before.
+ * writes a card, one foreman, its workers and the workflow that the drawing has into a folder that is new or
+ * empty, never over anything. A drawing that was made from a folder is answered as before.
  */
 
 const folders: string[] = []
@@ -47,13 +47,13 @@ afterAll(async () => {
 /** A shape as a person draws it: of a kind of the pack or of no pack, with its name and its facts. */
 type Shape = [kind: Drawn | null, label: string, facts?: Record<string, string>]
 
-/** A drawing of these shapes, with a line between each pair of `lines`, as nobody made it from a folder. */
-function drawn(shapes: readonly Shape[], lines: ReadonlyArray<[from: number, to: number]> = []): ArchDocument {
+/** A drawing of these shapes, with a line between each pair of `lines` that bears the words given with it, as nobody made it from a folder. */
+function drawn(shapes: readonly Shape[], lines: ReadonlyArray<[from: number, to: number, words?: string]> = []): ArchDocument {
   const doc = createDocument('Bike workshop')
   const nodes = shapes.map(([kind, label, facts], nth): NodeItem => ({ ...createNode({ ...(kind === null ? {} : { concept: FIELDS[kind].concept }), layerId: doc.groundLayerId, id: `shape-${nth + 1}` }), label, ...(facts === undefined ? {} : { factory: { facts } }) }))
   for (const node of nodes) doc.nodes[node.id] = node
-  for (const [from, to] of lines) {
-    const line = createEdge({ source: nodes[from].id, target: nodes[to].id })
+  for (const [from, to, label] of lines) {
+    const line = createEdge({ source: nodes[from].id, target: nodes[to].id, ...(label === undefined ? {} : { label }) })
     doc.edges[line.id] = line
   }
   return doc
@@ -61,10 +61,10 @@ function drawn(shapes: readonly Shape[], lines: ReadonlyArray<[from: number, to:
 
 const NAME = 'bike-workshop'
 
-/** A workspace that holds the drawing as the diagram `NAME`; `more`: keys that its file has beside the drawing. */
-async function workspaceOf(doc: ArchDocument, more: Record<string, unknown> = {}): Promise<string> {
+/** A workspace that holds the drawing as the diagram `name`; `more`: keys that its file has beside the drawing. */
+async function workspaceOf(doc: ArchDocument, more: Record<string, unknown> = {}, name = NAME): Promise<string> {
   const workspace = await emptyFolder()
-  await writeFile(path.join(workspace, `${NAME}.superglass.json`), JSON.stringify({ ...JSON.parse(serializeDocument(doc)), ...more }))
+  await writeFile(path.join(workspace, `${name}.superglass.json`), JSON.stringify({ ...JSON.parse(serializeDocument(doc)), ...more }))
   return workspace
 }
 
@@ -88,7 +88,7 @@ const DRY_RUN = [
   'The factory folder of "Bike workshop", made from the drawing: 5 files, 166 bytes.',
   `Files: ${PATHS.join(', ')}.`,
   'Not written: speed of "Bike workshop". A factory folder has no place for it: it stays in the drawing.',
-  'Not written: 2 lines between shapes. No line is written yet: they stay in the drawing.',
+  'Not written: 2 lines between shapes. They say no part of a workflow: they stay in the drawing.',
   'Not written: a repository. The drawing names none: add yours in factory.yaml.',
 ]
 
@@ -229,6 +229,184 @@ describe('superglass export <diagram> --what open-factory, of a factory that was
     expect(lines[21]).toBe('  and 19,981 more, 20,001 in all: these 20 are the ones that --json names too.')
     expect(JSON.parse((await exported(workspace, '--dry-run', '--json')).out).things).toHaveLength(20)
   }, 120_000)
+})
+
+/** A repair line: a card, a foreman and two workers, and a workflow of a start, three stages and an end, with a fact that no file has a place for, a line that is no part of the workflow and words on a line to a worker. */
+const REPAIR = 'bike-repair'
+const REPAIR_LINE: Shape[] = [
+  ['configuration', 'Bike repair', { 'workerDefaults.model': 'fable-large' }],
+  ['foreman', 'Lead-mechanic'],
+  ['worker', 'Wheel-builder'],
+  ['worker', 'Painter'],
+  ['start', 'Start'],
+  ['stage', 'check-in', { prompt: 'Write down what the bike needs.' }],
+  ['stage', 'true-wheels', { prompt: 'True both wheels.', outputs: 'two wheels that run straight' }],
+  ['stage', 'paint', { prompt: 'Paint the frame.', colour: 'red' }],
+  ['end', 'End'],
+]
+const REPAIR_LINES: Array<[number, number, string?]> = [
+  [4, 5],
+  [5, 6, 'the wheels wobble'],
+  [5, 7, 'the frame is scratched'],
+  [5, 8, 'nothing to do'],
+  [6, 7, 'the frame is scratched'],
+  [6, 8, 'the frame is fine'],
+  [7, 8],
+  [5, 1],
+  [6, 2],
+  [7, 3, 'in the spray room'],
+  [1, 2],
+]
+const REPAIR_PATHS = ['factory.yaml', 'workers/Lead-mechanic/worker.md', 'workers/Wheel-builder/worker.md', 'workers/Painter/worker.md']
+
+const REPAIR_DRY_RUN = [
+  'The factory folder of "Bike repair", made from the drawing: 4 files, 808 bytes.',
+  `Files: ${REPAIR_PATHS.join(', ')}.`,
+  'Not written: colour of paint. A factory folder has no place for it: it stays in the drawing.',
+  'Not written: 1 line between shapes. It says no part of a workflow: it stays in the drawing.',
+  'Not written: the words on 1 line to a worker. Such a line says who does a stage, and no more.',
+  'Not written: a repository. The drawing names none: add yours in factory.yaml.',
+]
+
+const REPAIR_YAML = `schemaVersion: "0.1"
+name: Bike repair
+repositories: []
+workerDefaults:
+  model: fable-large
+blueprint:
+  worker: Lead-mechanic
+  start:
+    to: check-in
+  stages:
+    check-in:
+      worker: Lead-mechanic
+      prompt: Write down what the bike needs.
+      to:
+        - stage: true-wheels
+          when: the wheels wobble
+        - stage: paint
+          when: the frame is scratched
+        - stage: end
+          when: nothing to do
+    true-wheels:
+      worker: Wheel-builder
+      prompt: True both wheels.
+      outputs: two wheels that run straight
+      to:
+        - stage: paint
+          when: the frame is scratched
+        - stage: end
+          when: the frame is fine
+    paint:
+      worker: Painter
+      prompt: Paint the frame.
+      to: end
+`
+
+/** The kinds of shape that are written: the others, with their lines, are not yet. */
+const WRITTEN: ReadonlySet<string> = new Set((['configuration', 'foreman', 'worker', 'start', 'stage', 'gate', 'end'] as const).map((kind) => FIELDS[kind].concept))
+
+/** An example without the shapes that are not written yet and their lines, each stage with a prompt, each gate with a prompt and outputs, and each of several ways on with words. */
+function workflowAlone(example: ArchDocument): ArchDocument {
+  const doc = structuredClone(example)
+  for (const node of Object.values(doc.nodes)) {
+    if (!WRITTEN.has(node.concept ?? '')) delete doc.nodes[node.id]
+    else if (node.concept === FIELDS.stage.concept) node.factory = { ...node.factory, facts: { ...node.factory?.facts, prompt: `Do the work of ${node.label}.` } }
+    else if (node.concept === FIELDS.gate.concept) node.factory = { ...node.factory, facts: { ...node.factory?.facts, prompt: `Ask a person at ${node.label}.`, outputs: 'yes or no' } }
+  }
+  const waysFrom = new Map<string, EdgeItem[]>()
+  for (const line of Object.values(doc.edges)) {
+    const to = doc.nodes[line.target.nodeId]
+    if (doc.nodes[line.source.nodeId] === undefined || to === undefined) delete doc.edges[line.id]
+    else if (to.concept === FIELDS.stage.concept || to.concept === FIELDS.end.concept) waysFrom.set(line.source.nodeId, [...(waysFrom.get(line.source.nodeId) ?? []), line])
+  }
+  for (const ways of waysFrom.values()) if (ways.length > 1) ways.forEach((way, nth) => (way.label = `way ${nth + 1}`))
+  return doc
+}
+
+const shapesOf = (doc: ArchDocument): string[] => Object.values(doc.nodes).map((node) => `${node.concept} ${node.label}`).sort()
+const linesOf = (doc: ArchDocument): string[] => Object.values(doc.edges).map((line) => `${doc.nodes[line.source.nodeId].label} > ${doc.nodes[line.target.nodeId].label}`).sort()
+
+describe('superglass export <diagram> --what open-factory, of a hand-drawn factory with a workflow', () => {
+  const exportedRepair = (workspace: string, ...more: string[]) => said(['export', REPAIR, '--what', 'open-factory', '--dir', workspace, ...more], workspace)
+
+  it('says with --dry-run the same files as without the workflow, and each thing of the lines that is not written', async () => {
+    const workspace = await workspaceOf(drawn(REPAIR_LINE, REPAIR_LINES), {}, REPAIR)
+    expect(await exportedRepair(workspace, '--dry-run')).toEqual({ exit: EXIT.ok, out: REPAIR_DRY_RUN.join('\n'), err: '' })
+    const without = await workspaceOf(drawn(REPAIR_LINE.filter(([kind]) => kind !== 'start' && kind !== 'stage' && kind !== 'end')), {}, REPAIR)
+    expect((await exportedRepair(without, '--dry-run')).out.split('\n')[1]).toBe(REPAIR_DRY_RUN[1])
+  })
+
+  it('writes with --out the workflow into factory.yaml, and every new file of the disk lies under the folder that was named', async () => {
+    const workspace = await workspaceOf(drawn(REPAIR_LINE, REPAIR_LINES), {}, REPAIR)
+    const before = await everyFile(workspace)
+    const answer = await exportedRepair(workspace, '--out', 'out/repair')
+    expect(answer).toEqual({ exit: EXIT.ok, out: [...REPAIR_DRY_RUN, `Wrote 4 files to out/repair: ${REPAIR_PATHS.join(', ')}.`].join('\n'), err: '' })
+    const fresh = (await everyFile(workspace)).filter((one) => !before.includes(one))
+    expect(fresh.filter((one) => one !== 'out' && !one.startsWith(`out${path.sep}repair`))).toEqual([])
+    expect(fresh.filter((one) => one.endsWith('.md') || one.endsWith('.yaml')).map((one) => path.relative(path.join('out', 'repair'), one).split(path.sep).join('/'))).toEqual([...REPAIR_PATHS].sort())
+    expect(await readFile(path.join(workspace, 'out', 'repair', 'factory.yaml'), 'utf8')).toBe(REPAIR_YAML)
+  })
+
+  it('docs/open-factory.md shows the dry run of that drawing and its factory.yaml, to the letter', async () => {
+    const page = await readFile(fileURLToPath(new URL('../docs/open-factory.md', import.meta.url)), 'utf8')
+    expect(page).toContain(`$ superglass export ${REPAIR} --what open-factory --dry-run\n${REPAIR_DRY_RUN.join('\n')}\n\`\`\``)
+    expect(page).toContain(`\`\`\`yaml\n${REPAIR_YAML}\`\`\``)
+  })
+
+  it('answers seven faults of a workflow with a line for each, the name of the shape first, and writes nothing (exit 4)', async () => {
+    const faulty: Shape[] = [...REPAIR_LINE.slice(0, 5), ['stage', 'check-in'], ['stage', 'true/wheels', { prompt: 'True both wheels.' }], ['stage', 'paint', { prompt: 'Paint the frame.' }], ['end', 'End'], ['end', 'Sold']]
+    const workspace = await workspaceOf(drawn(faulty, [[4, 5], [5, 6], [5, 7], [6, 8], [6, 2], [7, 3], [7, 2]]), {}, REPAIR)
+    const before = await everyFile(workspace)
+    expect(await exportedRepair(workspace, '--out', 'out/repair')).toEqual({
+      exit: EXIT.refused,
+      err: '',
+      out: [
+        'Nothing is written: 7 things in the drawing stand in the way.',
+        '  Sold: a second Blueprint end. A workflow has one: delete this shape.',
+        '  true/wheels: a slash in the name of a stage, which is a key of a file. Give it a name without one.',
+        '  check-in: a stage with no prompt. Give it the fact prompt: what its worker does there.',
+        '  paint: no line leads on from this stage. Draw one to the next stage, or to the end.',
+        '  check-in: several lines lead on, and one bears no words. Type on each when it is taken.',
+        '  check-in: no line says who does this stage. Draw one from it to the Foreman or to a worker.',
+        '  paint: more than one line to a worker. One worker does a stage: keep one line.',
+      ].join('\n'),
+    })
+    expect(await everyFile(workspace)).toEqual(before)
+  })
+
+  it('answers a stage named Yes, and a prompt and the words of a line with a mark that is not seen, each on its line, and writes nothing (exit 4)', async () => {
+    const mark = (point: number): string => String.fromCodePoint(point)
+    const shapes = REPAIR_LINE.map((one): Shape => (one[1] === 'check-in' ? ['stage', 'Yes', one[2]] : one[1] === 'paint' ? ['stage', 'paint', { prompt: `Paint${mark(0x202e)} the frame.` }] : one))
+    const lines = REPAIR_LINES.map((one): [number, number, string?] => (one[0] === 5 && one[1] === 6 ? [5, 6, `the wheels${mark(0x200b)} wobble`] : one))
+    const workspace = await workspaceOf(drawn(shapes, lines), {}, REPAIR)
+    const before = await everyFile(workspace)
+    expect(await exportedRepair(workspace, '--out', 'out/repair')).toEqual({
+      exit: EXIT.refused,
+      err: '',
+      out: [
+        'Nothing is written: 3 things in the drawing stand in the way.',
+        '  Yes: other tools misread this name. Begin it with a letter; use no word such as yes or null.',
+        '  paint: prompt is too long or holds a mark that is not seen. Type it again, plain.',
+        '  Yes: the words on a line from it hold a mark that is not seen. Type them again, plain.',
+      ].join('\n'),
+    })
+    expect(await everyFile(workspace)).toEqual(before)
+  })
+
+  it.each(['open-factory-ticket-line', 'open-factory-page-line'])('writes the example %s without what is not written yet, and the written folder is drawn again as that drawing, shapes and lines to the count', async (id) => {
+    const example = loadSample(id)
+    if (example === null) throw new Error(`no example ${id}`)
+    const doc = workflowAlone(example)
+    const workspace = await workspaceOf(doc)
+    expect((await exported(workspace, '--out', 'made')).exit).toBe(EXIT.ok)
+    const file = path.join(workspace, 'again.superglass.json')
+    await said(['new', 'Again', '--from-open-factory', 'made', '--file', file], workspace)
+    const again = JSON.parse(await readFile(file, 'utf8')) as ArchDocument
+    expect(shapesOf(again)).toEqual(shapesOf(doc))
+    expect(linesOf(again)).toEqual(linesOf(doc))
+    expect([Object.keys(doc.nodes).length, Object.keys(doc.edges).length]).toEqual(id === 'open-factory-ticket-line' ? [11, 12] : [14, 16])
+  })
 })
 
 describe('superglass export <diagram> --what open-factory, of a drawing that goes the road of before', () => {

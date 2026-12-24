@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { toast } from '../../commands/context'
+import { phaseForNew, toast } from '../../commands/context'
 import { carryBarSays, floorHeights, floorOfLayers, fromAboveSays, heightToBe, planSend, sendShapes } from '../../commands/layerSend'
 import type { SendPlan } from '../../commands/layerSend'
 import { isSoloed } from '../../commands/solo'
@@ -9,6 +9,7 @@ import { getDoc } from '../../store/docStore'
 import { isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { invalidate, worldToScreen } from '../bridge'
+import { moveStartsIn, ridesUnseen, staysBehind, takenToLayer } from '../handles/ridersInZone'
 import type { Gesture } from '../interaction/gesture'
 import { dragThreshold, travelled } from '../interaction/pointer'
 import type { PointerSample, PressInfo } from '../interaction/pointer'
@@ -115,6 +116,15 @@ interface Upright {
   up: ScreenVector
 }
 
+/**
+ * Whether a later phase is in hand. The carry then takes what that phase draws in a zone, and shows every
+ * carried shape where the stage draws it: an outline stands where its shape lifts from. With none in hand it
+ * takes and shows the shapes as the file has them.
+ */
+export function laterPhaseInHand(): boolean {
+  return phaseForNew() !== undefined
+}
+
 /** How far a step on the screen goes along a direction, in px. */
 function along(direction: ScreenVector, dx: number, dy: number): number {
   return dx * direction.x + dy * direction.y
@@ -148,9 +158,24 @@ function stackFor(nodeId: ID, p: PointerSample): Upright | 'from above' | null {
   const doc = getDoc()
   const node = doc.nodes[nodeId]
   if (!node || !isNodeEditable(doc, node) || !isNodeShown(nodeId)) return null
-  const place = { x: node.position.x, y: layerElevation(doc, node.layerId), z: node.position.z }
+  // The ladder is measured and the words stand at the shape in hand where it is seen.
+  const { x, z } = moveStartsIn(laterPhaseInHand()).nodes[nodeId].position
+  const place = { x, y: layerElevation(doc, node.layerId), z }
   const upright = looksDownTheStack() ? null : uprightAt(place)
   return upright && runsUp(upright.up.x, upright.up.y) ? upright : 'from above'
+}
+
+/**
+ * The shapes that a carry of the selection takes. With a later phase in hand and the zones carrying, what a move
+ * to another layer takes by any door (`takenToLayer`), so the pointer and the keys move the same shapes: what
+ * that phase draws in a zone goes, and with the zone, unseen, what the phase has gone and what comes in after
+ * it. Else what a drag of the same press moves, by the file. What "show only" has taken off the stage stays,
+ * and so does a selected shape that the stage does not draw.
+ */
+function takenAlong(selected: readonly ID[], zonesCarry: boolean): ID[] {
+  if (!zonesCarry || !laterPhaseInHand()) return moveSet(getDoc(), selected, zonesCarry).filter(isNodeShown)
+  const unseen = new Set([...staysBehind(), ...ridesUnseen()])
+  return takenToLayer(selected).filter((id) => isNodeShown(id) || (unseen.has(id) && !selected.includes(id)))
 }
 
 /** A floor as its sheets stand along the stack at the shape. */
@@ -310,8 +335,8 @@ export function alongTheStack(press: PressInfo, nodeId: ID, move: Gesture): Gest
   }
 
   const holdFrom = (p: PointerSample, from: Lean): Hold => {
-    // What a drag of the same press would move: the selection, and what stands in a selected zone unless Mod is held.
-    const ids = moveSet(getDoc(), useUI.getState().selection.nodeIds, !p.mods.mod).filter(isNodeShown)
+    // Asked once, at the choice: the selection, and what goes with a selected zone unless Mod is held.
+    const ids = takenAlong(useUI.getState().selection.nodeIds, !p.mods.mod)
     return { ...from, ids, rung: from.own, soloed: isSoloed(), plans: new Map() }
   }
 

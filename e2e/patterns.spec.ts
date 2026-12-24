@@ -88,3 +88,34 @@ test('“Make the drawing” opens the drawing flat on its first columns, where 
   await expect.poll(() => onStage(page, shapes.map((shape) => shape.id))).toBe(shapes.length)
   expect(await ui<number>(page, 'zoomPercent')).toBeLessThan(opened)
 })
+
+test('the second card is reached by the keys: the mailbox, made from its questions as they stand, opens flat on its first four columns, and key 1 shows it whole', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await openApp(page, 'sample=tiny')
+
+  // Examples, the tab Patterns, the first card, one arrow east to the second, its questions as they stand, "Make the drawing".
+  await page.keyboard.press('ControlOrMeta+Alt+o')
+  await expect(page.getByRole('tab', { name: 'Patterns' })).toBeVisible()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('How much mail arrives in a working day?')).toBeVisible()
+  await page.keyboard.press('ControlOrMeta+Enter')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  expect(await page.evaluate(() => window.__app.useDoc.getState().doc.name as string)).toBe('Mailbox to reply')
+  const shapes = await shapesFromWest(page)
+  expect(shapes).toHaveLength(5)
+  await expect.poll(() => ui<string>(page, 'viewMode')).toBe('2d')
+  await viewAtRest(page)
+  await expect.poll(() => onStage(page, shapes.slice(0, 4).map((shape) => shape.id))).toBe(4)
+  const opened = await ui<number>(page, 'zoomPercent')
+
+  // The whole drawing is one key away.
+  await page.keyboard.press('1')
+  await viewAtRest(page)
+  await expect.poll(() => onStage(page, shapes.map((shape) => shape.id))).toBe(shapes.length)
+  expect(await ui<number>(page, 'zoomPercent')).toBeLessThanOrEqual(opened)
+})

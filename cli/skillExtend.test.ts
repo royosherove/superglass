@@ -3,12 +3,14 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { holdPackSetsOf, PACKS_FOLDER } from '../server/packs'
 import { createFromOps } from '../src/api'
 import { EXTENSION_TOOLS } from '../src/api/extensions'
 import { readArtwork } from '../src/art/parse'
 import { registerBuiltInKinds } from '../src/extend/builtInKinds'
 import { kinds } from '../src/extend/kinds'
 import { EXAMPLES_PAGE } from '../src/extend/exampleTable'
+import { PACK_FILE } from '../src/extend/packs/manifest'
 import { everyWay, oneOf, ways } from '../src/extend/ways'
 import type { WayRow } from '../src/extend/ways'
 import { CONCEPT_GROUPS, KINDS } from '../src/model/defaults'
@@ -146,9 +148,21 @@ describe('the page of the skill that says how the app is extended', () => {
     expect(outlines.filter((outline) => !(outline in KINDS))).toEqual([])
   })
 
-  it('says that no operation places a shape of a pack, which is so', () => {
-    expect(sentences()).toContain('No operation places a shape of a pack today')
-    expect(() => createFromOps('A drawing', [{ op: 'addShape', concept: 'x-my-pack.router' }])).toThrow('no operation takes such an id')
+  it('says that addShape places a shape of an installed pack by its id, which is so', async () => {
+    expect(sentences()).toContain('Once it is installed, `addShape` with concept `x-<folder>.<file>` places a shape of it, as its outline, with no picture of its own yet.')
+    const dir = await mkdtemp(path.join(tmpdir(), 'skill-pack-placed-'))
+    try {
+      await mkdir(path.join(dir, PACKS_FOLDER, 'tannery', 'shapes'), { recursive: true })
+      await writeFile(path.join(dir, PACKS_FOLDER, 'tannery', PACK_FILE), JSON.stringify({ format: 'superglass-pack', version: 1, name: 'The tannery', about: 'Made up for a row.', brings: { shapes: { contract: 1 } } }))
+      await writeFile(path.join(dir, PACKS_FOLDER, 'tannery', 'shapes', 'hide.json'), JSON.stringify({ name: 'Hide', hint: 'What is tanned', group: 'Work and code', kind: 'hexagon' }))
+      holdPackSetsOf(dir)
+      const placed = Object.values(createFromOps('A drawing', [{ op: 'addShape', concept: 'x-tannery.hide' }], { packsOf: dir }).doc.nodes)
+      expect(placed.map(({ concept, kind, artSvg }) => ({ concept, kind, artSvg }))).toEqual([{ concept: 'x-tannery.hide', kind: 'hexagon', artSvg: undefined }])
+    } finally {
+      // The look of this row is of a folder that goes now: the next look of this process hands nothing of it.
+      holdPackSetsOf(path.join(dir, 'nowhere'))
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 
   it('says that an element of a picture has a fill, a stroke or both, and that a closed one with no fill is black, as the app reads a picture', () => {

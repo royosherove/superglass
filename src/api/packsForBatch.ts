@@ -8,7 +8,10 @@ import type { ArchDocument, ShapeKind } from '../model/types'
 import { conceptOfReadShape } from '../packs/concept'
 import type { CopiedConcept } from '../packs/concept'
 import { isCopiedShapeId, packOfCopiedShape } from '../packs/id'
+import type { PackStands } from '../packs/packStands'
 import { packsNamedHere } from '../packs/shapesHere'
+import type { PackHanded } from '../packs/shapesHere'
+import { OpError } from './fields'
 
 /**
  * A batch of operations run with the shapes of the workspace's installed packs laid, for the length of that
@@ -24,46 +27,95 @@ type Laid = CopiedConcept<ShapeKind, ConceptGroup>
 /** Takes any run but one whose answer is, or may be, a promise. */
 type NotAwaited<T> = [Extract<T, PromiseLike<unknown>>] extends [never] ? unknown : never
 
-/** The values that plain data holds: those of a list and of an object written as one. Anything else holds none, and so does data that throws when it is read. */
-function valuesOf(value: object): unknown[] {
+/**
+ * How many different ids of packs' shapes the operations of one batch may hold: as many as a batch holds
+ * operations, each of which names one concept. A workspace keeps fewer shapes of packs than that.
+ */
+export const MOST_PACK_IDS = 10_000
+
+/** The one sentence for a batch whose operations hold more such ids. It says the count and no word of the caller. */
+const TOO_MANY_IDS = `The operations hold more than ${MOST_PACK_IDS} different texts of the form of the id of a pack's shape ("x-<folder>.<file>"), which is more than one batch may hold. Send them in several batches.`
+
+/**
+ * The longest list that is read place by place. A longer one may be all holes, which its keys leave out; none
+ * that long comes in a request, whose body holds fewer values.
+ */
+const MOST_BY_PLACE = 2 ** 25
+
+/** Plain data that is being read, one value at a time from its last to its first: a list by its places, an object by its keys. */
+interface Opened {
+  value: Record<string, unknown>
+  /** The keys of an object or of a list longer than `MOST_BY_PLACE`; null for a list read by its places. */
+  keys: string[] | null
+  /** How many values are still to read. */
+  left: number
+}
+
+/** Plain data opened for reading: a list, or an object written as one. Anything else holds nothing, and so does data that throws when it is opened. */
+function opened(value: object): Opened {
   try {
     const made = Object.getPrototypeOf(value)
-    return Array.isArray(value) || made === Object.prototype || made === null ? Object.values(value) : []
+    const byPlace = Array.isArray(value) && value.length <= MOST_BY_PLACE
+    const keys = byPlace ? null : Array.isArray(value) || made === Object.prototype || made === null ? Object.keys(value) : []
+    return { value: value as Record<string, unknown>, keys, left: keys === null ? (value as unknown[]).length : keys.length }
   } catch {
-    return []
+    return { value: {}, keys: [], left: 0 }
+  }
+}
+
+/** The next value of opened data, nothing where reading it throws. */
+function nextOf(data: Opened): unknown {
+  data.left -= 1
+  try {
+    return data.value[data.keys === null ? data.left : data.keys[data.left]]
+  } catch {
+    return undefined
   }
 }
 
 /**
  * The ids of packs' shapes that a batch can meet: every text of that form that the operations hold as a value,
  * at any depth, and the concept of every shape of the drawing. One walk, with no call that nests: operations
- * come from outside, as deep as they were sent and in a ring too.
+ * come from outside, as deep as they were sent and in a ring too. A value is read only when its turn comes.
+ *
+ * The different ids of the operations are counted, beside those of the drawing, whose shapes have a bound of
+ * their own: at the id that passes `MOST_PACK_IDS` the walk ends, no further value is read and the batch is
+ * refused.
  */
 function idsMet(doc: ArchDocument, ops: unknown): Set<string> {
   const ids = new Set<string>()
-  const take = (text: unknown): void => {
-    if (typeof text === 'string' && text.length <= LONGEST_ID && isCopiedShapeId(text)) ids.add(text)
+  const isId = (text: unknown): text is string => typeof text === 'string' && text.length <= LONGEST_ID && isCopiedShapeId(text)
+  for (const content of everyContent(doc)) {
+    for (const node of Object.values(content.nodes)) {
+      if (isId(node.concept)) ids.add(node.concept)
+    }
   }
-  for (const content of everyContent(doc)) for (const node of Object.values(content.nodes)) take(node.concept)
+  const sent = new Set<string>()
   const seen = new Set<object>()
-  const open: unknown[] = [ops]
+  const open: Opened[] = [{ value: { ops }, keys: ['ops'], left: 1 }]
   while (open.length > 0) {
-    const value = open.pop()
-    if (typeof value !== 'object' || value === null) take(value)
-    else if (!seen.has(value)) {
-      seen.add(value)
-      for (const held of valuesOf(value)) open.push(held)
+    const data = open[open.length - 1]
+    if (data.left === 0) {
+      open.pop()
+      continue
+    }
+    const value = nextOf(data)
+    if (typeof value === 'object' && value !== null) {
+      if (!seen.has(value)) {
+        seen.add(value)
+        open.push(opened(value))
+      }
+    } else if (isId(value) && !sent.has(value)) {
+      if (sent.size === MOST_PACK_IDS) throw new OpError(0, 'batch', TOO_MANY_IDS)
+      sent.add(value)
+      ids.add(value)
     }
   }
   return ids
 }
 
-/**
- * The concept of each of these ids that a read pack of the last look handed, named with the pack's name as the
- * look says it. The kept shapes are asked once, for the folders that the ids name. Nothing for a pack that is
- * away or unreadable, for an id that no file answers, and where no look was handed or made.
- */
-function conceptsHanded(ids: ReadonlySet<string>): Laid[] {
+/** The names of the files that these ids say, by the folder of their pack. */
+function filesByFolder(ids: ReadonlySet<string>): Map<string, string[]> {
   const files = new Map<string, string[]>()
   for (const id of ids) {
     const folder = packOfCopiedShape(id)
@@ -72,11 +124,17 @@ function conceptsHanded(ids: ReadonlySet<string>): Laid[] {
     named.push(id.slice(`x-${folder}.`.length))
     files.set(folder, named)
   }
-  const here = packsNamedHere([...files.keys()])
-  if (here.look !== 'made') return []
+  return files
+}
+
+/**
+ * The concept of each of these files that a read pack handed, named with the pack's name as the look says it.
+ * Nothing for a pack that is away or unreadable and for a name that no file answers.
+ */
+function conceptsHanded(files: ReadonlyMap<string, string[]>, packs: ReadonlyMap<string, PackHanded>): Laid[] {
   const made: Laid[] = []
   for (const [folder, named] of files) {
-    const pack = here.packs.get(folder)
+    const pack = packs.get(folder)
     if (pack?.stands !== 'read') continue
     const handed = new Map(pack.shapes.map(({ file, shape }) => [file, shape]))
     for (const file of named) {
@@ -86,6 +144,35 @@ function conceptsHanded(ids: ReadonlySet<string>): Laid[] {
     }
   }
   return made
+}
+
+/** What the asker of a batch was answered of the packs: whether it works in a workspace, and how each pack that it asked for stands there, by its folder; null where no pack is read for it. */
+interface Told {
+  workspace: boolean
+  packs: ReadonlyMap<string, PackHanded['stands']> | null
+}
+
+/** What the batch that runs now was answered. Outside a batch nothing was asked. */
+let told: Told = { workspace: false, packs: null }
+
+/** Runs `run` as a batch that was answered this, and puts back what the batch around it was answered. */
+function answered<T>(now: Told, run: () => T): T {
+  const around = told
+  told = now
+  try {
+    return run()
+  } finally {
+    told = around
+  }
+}
+
+/**
+ * How the pack in this folder stands for the asker of the batch that runs now, by the same ask that laid its
+ * shapes: a word of `PACK_STANDS`, or `none` where no pack is read here: the asker works in no workspace, or
+ * the process keeps no look at that workspace. `workspace` says which of the two.
+ */
+export function packForBatch(folder: string): { stands: PackStands | 'none'; workspace: boolean } {
+  return { stands: told.packs === null ? 'none' : (told.packs.get(folder) ?? 'away'), workspace: told.workspace }
 }
 
 /** The run rows that stood, with those of the made shapes beside them: for an id that both say, what the made shape's file says, also where it says nothing. */
@@ -100,23 +187,33 @@ function rowsBeside(stood: ReadonlyMap<string, FactoryRow>, made: readonly Laid[
 
 /**
  * Runs `run` with the shapes of installed packs laid that the operations name or the drawing holds, and answers
- * what it answers. `run` is not awaited: the shapes are put back the moment it returns, so its type refuses a
+ * what it answers. The packs are those of the workspace in the folder `dir`, the one that the asker works in: an
+ * asker with no workspace, a drawing that is a file alone, hands none and its run is all that happens. `run` is not awaited: the shapes are put back the moment it returns, so its type refuses a
  * run that answers a promise.
  *
- * Only what the last look at the packs handed is laid, beside what stood; for an id that both say, the shape of
+ * Only what the last look at the packs of that workspace handed is laid, beside what stood; for an id that both say, the shape of
  * the look stands for the run. Afterwards what stood is laid again, the very same objects, also when the run
  * throws, and the pictures made of the laid shapes are forgotten before the run and after it. Where no id is
- * met, nothing but the run happens.
+ * met, nothing but the run happens. For the length of the run `packForBatch` answers how a pack stands for this
+ * asker, and afterwards what it answered before.
+ *
+ * @throws OpError for the batch, before the run and with nothing asked or laid, where the operations hold more
+ *   than `MOST_PACK_IDS` different ids
  *
  * A look that throws passes on with nothing laid; the kept shapes are then those of the look before until the
  * next turn's look, and within the turn of a look they may differ from a list of packs that is asked afterwards.
  */
-export function withPackShapesLaid<T>(doc: ArchDocument, ops: unknown, run: (() => T) & NotAwaited<T>): T {
+export function withPackShapesLaid<T>(dir: string | undefined, doc: ArchDocument, ops: unknown, run: (() => T) & NotAwaited<T>): T {
+  if (dir === undefined) return answered({ workspace: false, packs: null }, run)
   const ids = idsMet(doc, ops)
-  if (ids.size === 0) return run()
+  if (ids.size === 0) return answered({ workspace: true, packs: null }, run)
   lookAtPackSets()
-  const made = conceptsHanded(ids)
-  if (made.length === 0) return run()
+  const files = filesByFolder(ids)
+  const here = packsNamedHere([...files.keys()], dir)
+  const packs = here.look === 'made' ? here.packs : null
+  const now: Told = { workspace: true, packs: packs && new Map([...packs].map(([folder, pack]) => [folder, pack.stands])) }
+  const made = packs ? conceptsHanded(files, packs) : []
+  if (made.length === 0) return answered(now, run)
   const laid = made.map(({ concept }) => concept.id)
   const stoodConcepts = layCopiedConcepts([])
   const stoodRuns = layCopiedRuns(new Map())
@@ -124,7 +221,7 @@ export function withPackShapesLaid<T>(doc: ArchDocument, ops: unknown, run: (() 
     layCopiedConcepts([...stoodConcepts, ...made.map(({ concept }) => concept)])
     layCopiedRuns(rowsBeside(stoodRuns, made))
     forgetTilesOf(laid)
-    return run()
+    return answered(now, run)
   } finally {
     layCopiedConcepts(stoodConcepts)
     layCopiedRuns(stoodRuns)

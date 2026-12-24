@@ -16,7 +16,7 @@ const OFFICE_DAY = 28_800
  * millisecond more than the day divided by the count: the gaps are added up one by one, and a sum that ends a
  * hair before five would send one ticket too many (seen at 125, 250 and 375 a day).
  */
-const everyFor = (aDay: number): number => (Math.ceil((OFFICE_DAY * 1000) / aDay) + 1) / 1000
+export const everyFor = (aDay: number): number => (Math.ceil((OFFICE_DAY * 1000) / aDay) + 1) / 1000
 
 /** How many coding agents work at once, until the pattern asks. */
 const CODING_AGENTS = 6

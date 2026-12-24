@@ -933,7 +933,7 @@ function handedOf({ row, shapes }: ReadPack): PackHanded {
  */
 export function holdPackSetsOf(dir: string, bytesAt: BytesAt = bytesOf): void {
   const folder = path.join(dir, PACKS_FOLDER)
-  const handShapes = keepShapesOfWorkspace()
+  const handShapes = keepShapesOfWorkspace(dir)
   let looked = false
   takePackSetsHere(() => {
     if (looked) return null

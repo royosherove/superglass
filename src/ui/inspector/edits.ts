@@ -27,7 +27,7 @@ import type {
   Vec2,
 } from '../../model/types'
 import { movedSettled, settleSized, sizedApart } from '../../scene/handles/laterShape'
-import { moveSet } from '../../scene/interaction/zones'
+import { takenToLayer } from '../../scene/handles/ridersInZone'
 import { isLayerCutAway, isLayerSetAside, unrevealedLayerIds } from '../../scene/layerDive'
 import { nameInHand, nameShapes, storedLabel } from '../../scene/overlay/labelCommit'
 import { useDoc } from '../../store/docStore'
@@ -275,7 +275,8 @@ export function setShapeTheme(themeId: string): void {
 
 /**
  * Moves the movable shapes onto another layer in one undo step, makes that layer the active one and says so.
- * What stands in a zone among them goes with the zone, each shape at its place, and is counted in the sentence.
+ * What stands in a zone among them goes with the zone (`takenToLayer`), each shape at its place, and is counted
+ * in the sentence.
  * The rules are those of Shift+] and Shift+[ (commands/defs/layers.ts): nothing is put on a locked layer, and
  * a hidden layer is shown first, in the same undo step, so the shapes do not vanish from under the selection.
  * On a layer that is still waiting to be revealed (docs/ARCHITECTURE.md §4.9) they are not lost either, and
@@ -286,7 +287,7 @@ export function moveToLayer(ids: readonly ID[], layerId: ID): void {
   const { doc } = store
   const layer = doc.layers.find((l) => l.id === layerId)
   if (!layer) return
-  const targets = moveSet(doc, ids, true).filter((id) => doc.nodes[id].layerId !== layerId)
+  const targets = takenToLayer(ids).filter((id) => doc.nodes[id].layerId !== layerId)
   if (targets.length === 0) return
   const ui = useUI.getState()
   if (layer.locked) {

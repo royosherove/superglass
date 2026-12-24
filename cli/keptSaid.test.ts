@@ -261,6 +261,22 @@ describe.each(PLACES)('a drawing that keeps properties, read from %s', (_place, 
   })
 })
 
+describe('a drawing that keeps properties on a saved view and on a diagram inside a shape', () => {
+  it('show names them in the one line, a name that both carry once, and prints each where it stands', async () => {
+    const doc = parseDocument(drawing('Docked', false)).doc
+    doc.views.push({ id: 'v_dock', name: 'Dock', pose: { position: [0, 600, 400], target: [0, 0, 0], projection: 'perspective', zoom: 1 } })
+    lay(doc.views[0], { tilt: 30, reviewed: true })
+    lay(Object.values(doc.diagrams ?? {})[0], { reviewed: VALUE })
+    const file = path.join(root, `docked${TECH.drawing.written}`)
+    await writeFile(file, serializeDocument(doc))
+    const said = await ran(['show', file])
+    expect([said.code, said.err]).toEqual([EXIT.ok, 'Kept 2 properties this copy does not know: reviewed, tilt.'])
+    const shown = parseDocument(said.out).doc
+    expect(shown.views[0]).toMatchObject({ tilt: 30, reviewed: true })
+    expect(Object.values(shown.diagrams ?? {})[0]).toMatchObject({ reviewed: VALUE })
+  })
+})
+
 describe('the server and the tools of an agent', () => {
   const answer = async (method: string, at: string, body?: unknown): Promise<any> =>
     (await fetch(`${server.url}${at}`, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })).json()

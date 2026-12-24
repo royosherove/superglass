@@ -8,7 +8,7 @@ import type { SpeechProvider } from './aloud/provider'
 import { aloudRoutes } from './aloud/routes'
 import type { After } from './aloud/routes'
 import { programFrom } from './hear/program'
-import { pageRate } from './hear/rate'
+import { pageRate, steadyNow } from './hear/rate'
 import { readStretch } from './hear/stretch'
 
 /**
@@ -53,7 +53,7 @@ interface VoiceServiceOptions {
   providers?: readonly SpeechProvider[]
   /** How a wait for a piece of sound is bounded, where a test hands in a clock of its own. */
   after?: After
-  /** The clock that counts what a speech service is asked in a minute, where a test hands in its own. */
+  /** The clock that every count of a minute reads, where a test hands in its own. */
   now?: () => number
 }
 
@@ -61,7 +61,7 @@ interface VoiceService {
   handle(req: IncomingMessage, res: ServerResponse, parts: string[], query: URLSearchParams): Promise<void>
 }
 
-export function createVoiceService({ loopbackOnly, send, fail, providers = [], after, now }: VoiceServiceOptions, env: NodeJS.ProcessEnv = process.env): VoiceService {
+export function createVoiceService({ loopbackOnly, send, fail, providers = [], after, now = steadyNow }: VoiceServiceOptions, env: NodeJS.ProcessEnv = process.env): VoiceService {
   const program = programFrom(env, loopbackOnly)
   /** The pages that have a stretch with the program now. */
   const busy = new Set<string>()
@@ -85,7 +85,7 @@ export function createVoiceService({ loopbackOnly, send, fail, providers = [], a
     }
     const page = pageOf(req)
     const began = Date.now()
-    if (busy.has(page) || rate.over(page, began)) {
+    if (busy.has(page) || rate.over(page, now())) {
       req.resume()
       return wait(res, 'One stretch of speech at a time: the last one is still being written down.')
     }

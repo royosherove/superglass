@@ -56,11 +56,47 @@ describe('makeFrom, of a pattern', () => {
   })
 
   it('refuses a pattern that is not there, with the list', () => {
-    expect(makeFrom({ pattern: 'nothing' })).toEqual({ refused: 'There is no pattern “nothing”. The patterns are: ticket-to-production.' })
+    expect(makeFrom({ pattern: 'nothing' })).toEqual({ refused: 'There is no pattern “nothing”. The patterns are: ticket-to-production, mailbox-to-reply.' })
   })
 
   it('takes a number as its digits, as a command line hands it over', () => {
     expect(made({ pattern: PATTERN, answers: { work: '60', reviewers: '3' } }).answers).toMatchObject({ work: 60, reviewers: 3 })
+  })
+})
+
+describe('makeFrom, of the mailbox', () => {
+  const MAILBOX = 'mailbox-to-reply'
+
+  it('makes the usual drawing with no answer, and says it in one sentence with the answers as used', () => {
+    const drawing = made({ pattern: MAILBOX })
+    expect(drawing.says).toBe('Made “Mailbox to reply”: 160 mails a day, the filter keeps three in ten, each mail goes on by itself, 1 person approves.')
+    expect(drawing.answers).toEqual({ mail: 160, kept: 'three-in-ten', batches: 'one-by-one', approvers: 1 })
+    expect(drawing.doc.name).toBe('Mailbox to reply')
+    expect(drawing.pattern).toBe(MAILBOX)
+  })
+
+  it.each([
+    [{ mail: 10 }, 'mail is a number from 20 to 800 in steps of 20.'],
+    [{ mail: 170 }, 'mail is a number from 20 to 800 in steps of 20.'],
+    [{ kept: 'all' }, 'kept is one of: three-in-ten, half.'],
+    [{ batches: 'ten' }, 'batches is one of: one-by-one, twenty.'],
+    [{ approvers: 5 }, 'approvers is a number from 1 to 4.'],
+    [{ work: 40 }, '“work” is not a question of “Mailbox to reply”. It asks: mail, kept, batches, approvers.'],
+  ])('refuses %o in one sentence that names what is offered', (answers, sentence) => {
+    expect(makeFrom({ pattern: MAILBOX, answers })).toEqual({ refused: sentence })
+  })
+
+  it('says the choice that differs with the shape that came, and a number alone', () => {
+    const usual = made({ pattern: MAILBOX })
+    expect(whatChanged(usual, made({ pattern: MAILBOX, answers: { batches: 'twenty' } }))).toBe('Now twenty mails go on as one batch. New: Batch.')
+    expect(whatChanged(usual, made({ pattern: MAILBOX, answers: { kept: 'half' } }))).toBe('Now the filter keeps half.')
+    expect(whatChanged(usual, made({ pattern: MAILBOX, answers: { mail: 400 } }))).toBe('Now 400 mails a day.')
+    expect(whatChanged(usual, made({ pattern: MAILBOX, answers: { approvers: 2 } }))).toBe('Now 2 people approve.')
+  })
+
+  it('says the figures of its one person as the drawing runs: what the person changes is not sent back, for no connector takes it back', () => {
+    expect(made({ pattern: MAILBOX }).standsOn).toBe('It stands on what the people in it typically do: Account owner, 1 at once, 2 min each, 15% changed.')
+    expect(made({ pattern: MAILBOX, answers: { approvers: 3 } }).standsOn).toContain('Account owners, 3 at once, 2 min each, 15% changed.')
   })
 })
 

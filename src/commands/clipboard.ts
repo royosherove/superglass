@@ -22,7 +22,7 @@ import { LIMITS } from '../model/validate'
 import { openFromFile, openFromText } from '../persistence'
 import { keepCarriedFiles } from '../remote/files'
 import { bridge, stagePoint } from '../scene/bridge'
-import { zonePassengers } from '../scene/interaction/zones'
+import { ridersTaken } from '../scene/handles/ridersInZone'
 import { useDoc } from '../store/docStore'
 import type { Fragment } from '../store/docStore'
 import { isNodeShown } from '../store/selectors'
@@ -98,25 +98,20 @@ export function clearClipboard(): void {
 /* ------------------------------------------------------------ copy and cut */
 
 /**
- * These shapes with what stands on the zones among them, to any depth: what a drag of those zones carries
- * (`zonePassengers`, of which a drag takes what is shown). So a zone is cut as it is moved.
+ * These shapes with what stands on the zones among them, to any depth: what a drag of those zones carries, of
+ * which a copy takes what is shown (`ridersTaken`). So a zone is cut as it is moved, and with a later phase in
+ * hand it takes the shapes that the phase draws in it.
  */
-function withZonesCarried(doc: ArchDocument, ids: readonly ID[]): ID[] {
-  return [...ids, ...zonePassengers(doc, ids).filter(isNodeShown)]
-}
-
-/** The drawing with no shape and no layer locked. */
-function withoutLocks(doc: ArchDocument): ArchDocument {
-  const open = <T extends { locked?: boolean }>(item: T): T => (item.locked ? { ...item, locked: false } : item)
-  return { ...doc, layers: doc.layers.map(open), nodes: Object.fromEntries(Object.entries(doc.nodes).map(([id, node]) => [id, open(node)])) }
+function withZonesCarried(ids: readonly ID[], locks?: 'open'): ID[] {
+  return [...ids, ...ridersTaken(ids, locks).filter(isNodeShown)]
 }
 
 /**
  * The shapes that a copy of the selection takes: the selected ones and what stands on the zones among them
  * (`withZonesCarried`), locked or not: a lock keeps a shape where it is and as it is, and from no copy.
  */
-function selectionWithZonesCarried(doc: ArchDocument): ID[] {
-  return withZonesCarried(withoutLocks(doc), useUI.getState().selection.nodeIds)
+function selectionWithZonesCarried(): ID[] {
+  return withZonesCarried(useUI.getState().selection.nodeIds, 'open')
 }
 
 /**
@@ -127,7 +122,7 @@ function selectionWithZonesCarried(doc: ArchDocument): ID[] {
 export function copySelection(): string | null {
   const ui = useUI.getState()
   const doc = currentDoc()
-  const fragment = buildFragment(doc, selectionWithZonesCarried(doc), ui.activeLayerId, useDoc.getState().phaseForNew)
+  const fragment = buildFragment(doc, selectionWithZonesCarried(), ui.activeLayerId, useDoc.getState().phaseForNew)
   return fragment ? hold(fragment) : null
 }
 
@@ -143,7 +138,6 @@ export function cutSelection(): string | null {
   const doc = currentDoc()
   const ui = useUI.getState()
   const nodeIds = withZonesCarried(
-    doc,
     selectedNodes()
       .filter((node) => isNodeEditable(doc, node))
       .map((node) => node.id),
@@ -811,7 +805,7 @@ export function pasteText(text: string, picture: Blob | null = null, tagged = ''
 export function duplicateSelection(): boolean {
   const ui = useUI.getState()
   const doc = currentDoc()
-  const fragment = buildFragment(doc, selectionWithZonesCarried(doc), ui.activeLayerId, useDoc.getState().phaseForNew)
+  const fragment = buildFragment(doc, selectionWithZonesCarried(), ui.activeLayerId, useDoc.getState().phaseForNew)
   if (!fragment) return false
   const nodes = fragment.nodes.map((node) => {
     const copy = { ...node }

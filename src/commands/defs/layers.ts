@@ -4,7 +4,7 @@ import { layerById, layerIndex, nodesOnLayer } from '../../model/layers'
 import { SHEET_SHAPES } from '../../model/layerSheet'
 import type { SheetShape } from '../../model/layerSheet'
 import type { ID, Layer } from '../../model/types'
-import { moveSet } from '../../scene/interaction/zones'
+import { takenToLayer } from '../../scene/handles/ridersInZone'
 import { clearCut, cutNow, isAboveCut, toggleCut } from '../../scene/stage/sheets/layerCut'
 import { useDoc } from '../../store/docStore'
 import { leanInUse } from '../../store/shellChoice'
@@ -184,14 +184,15 @@ function step(direction: 1 | -1): void {
 const SEND_HINT = 'Adds a layer if needed. In 3D: Shift and drag up or down.'
 
 /**
- * Moves the selected shapes one layer up or down, with what stands in a selected zone, as a drag of them does.
+ * Moves the selected shapes one layer up or down, with what stands in a selected zone, as a drag of them does:
+ * with a later phase in hand, what that phase draws in the zone (`takenToLayer`).
  * The rule is `sendShapes` (../layerSend.ts), which the carry with the pointer calls too. The keys hold no shape
  * in hand, so the selection leads, in its order: the layer in hand follows the last selected shape that goes,
  * never a shape that a locked layer kept where it was, nor one that only stands in a selected zone.
  */
 function sendSelection(direction: 1 | -1): void {
   const selected = useUI.getState().selection.nodeIds
-  sendShapes(moveSet(currentDoc(), selected, true), direction, selected)
+  sendShapes(takenToLayer(selected), direction, selected)
 }
 
 function reorder(direction: 1 | -1): void {

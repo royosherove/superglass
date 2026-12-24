@@ -165,7 +165,7 @@ describe('the round trip loses nothing', () => {
 
 describe('what is refused whole: no file is given, and each thing bears the name of its shape', () => {
   const kept = (doc: Drawing): HandRefused[] => refusedOf(doc).kept
-  const NOT_YET: Drawn[] = ['stage', 'gate', 'start', 'end', 'automation', 'webhook', 'runner', 'scorer', 'benchmark', 'skill']
+  const NOT_YET = ['automation', 'webhook', 'runner', 'scorer', 'benchmark', 'skill'] as const
 
   it('answers a drawing with no shape of the pack, and one with a skill alone, by a kind of its own', () => {
     expect(refusedOf(drawing(shape(null, 'a sticky note')))).toEqual({ found: 1, kept: [{ why: 'holdsNoFactory' }] })
@@ -253,12 +253,12 @@ describe('what is refused whole: no file is given, and each thing bears the name
   })
 
   it('counts three things that are refused at once as three, in the fixed order of their kinds', () => {
-    const doc = drawing(worker('dough/mixer'), shape(null, 'a sticky note'), card(), shape('stage', 'bake'), card(HARNESS, 'Second bakery'), foreman())
+    const doc = drawing(worker('dough/mixer'), shape(null, 'a sticky note'), card(), shape('runner', 'big oven'), card(HARNESS, 'Second bakery'), foreman())
     expect(refusedOf(doc)).toEqual({
       found: 4,
       kept: [
         { why: 'secondCard', shape: 'Second bakery' },
-        { why: 'notWrittenYet', shape: 'bake', kind: 'stage' },
+        { why: 'notWrittenYet', shape: 'big oven', kind: 'runner' },
         { why: 'notOfThePack', shape: 'a sticky note' },
         { why: 'nameWithSlash', shape: 'dough/mixer' },
       ],

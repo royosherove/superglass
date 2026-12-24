@@ -32,6 +32,7 @@ import { programBegins } from './byProgram'
 import { FREE_HAND, handBusySaid, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
 import { applyRecord, recordNow } from './recordAsked'
+import { applySpeed, letWorkGo } from './speedAsked'
 import { applyOpen } from './windowDoors'
 import { WOULD_FORGET_PERSONS_TAKE, wouldForgetPersonsTake } from './takeBeganBy'
 import { recordedInHand } from './recordedInHand'
@@ -1016,9 +1017,14 @@ function playedAlone(): string | null {
  * and the answer says so after its word (`playedAlone`); `pause` and `restart` end them,
  * but for a `pause` of a wave that a clip films, which is refused with its sentence until the clip is made.
  * Where the pick brought back a layer that the person had hidden themselves, the answer says so too, as `show`
- * says it.
+ * says it. The verbs `speed` and `allWork` play nothing and answer a sentence of their own (./speedAsked.ts).
  */
 async function applyPlayback(a: Record<string, unknown>): Promise<boolean | string> {
+  // The two verbs that play nothing stand alone, here as at the reader: beside anything else nothing is done.
+  const playsNothing = a.do === 'speed' || a.do === 'allWork'
+  if ((playsNothing || a.speed !== undefined) && (['beat', 'time', 'follow', 'pick'].some((field) => a[field] !== undefined) || (a.do === 'speed') !== (a.speed !== undefined))) return false
+  if (a.do === 'speed') return applySpeed(a.speed)
+  if (a.do === 'allWork') return letWorkGo()
   // Playback belongs to the AI factory interface: in Basic there is no run to play.
   if (useUI.getState().appMode !== 'factory') return true
   const pick = typeof a.pick === 'string' && a.pick.trim() !== '' ? a.pick : null

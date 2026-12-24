@@ -45,7 +45,7 @@ describe('readReference', () => {
   it.each([
     ['an answer that is not offered', { ...ofAnswers, answers: { review: 'nobody' } }, 'review is one of: person, agent, agent-first.'],
     ['an answer to no question', { ...ofAnswers, answers: { colour: 'red' } }, '“colour” is not a question of “Ticket to production”. It asks: work, review, reviewers, release.'],
-    ['a pattern that is not there', { ...ofAnswers, pattern: 'nothing' }, 'There is no pattern “nothing”. The patterns are: ticket-to-production.'],
+    ['a pattern that is not there', { ...ofAnswers, pattern: 'nothing' }, 'There is no pattern “nothing”. The patterns are: ticket-to-production, mailbox-to-reply.'],
     ['nobody who signed', { ...ofAnswers, signedBy: ' ' }, 'This is not a reference factory: nobody signed it ("signedBy").'],
     ['no industry', { ...ofAnswers, industry: undefined }, 'This is not a reference factory: it does not say its "industry".'],
     ['a day that is none', { ...ofAnswers, signedOn: 'yesterday' }, 'This is not a reference factory: "signedOn" is not a day such as 2026-11-27.'],

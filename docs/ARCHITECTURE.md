@@ -56,9 +56,10 @@ those of the diagram that is open on the stage. A shape, a connector and the doc
 
 - **A file** is the whole document as JSON. `parseDocument` of `src/model/validate.ts` reads what comes from
   outside: it repairs what it can and refuses what is no document. From this version on it keeps a property that
-  it does not know on the style of a shape or of a connector, on a connector, on a loop, on a layer and in the settings: a
-  short text of one line, free of marks that no person sees, a number or true or false, under a name of letters
-  and digits that begins with a letter (`LIMITS` has the bounds). What comes back is the value:
+  it does not know on the style of a shape or of a connector, on a connector, on a loop, on a layer, on a saved
+  view, on a diagram inside a shape and in the settings: a short text of one line, free of marks that no person
+  sees, a number or true or false, under a name of letters and digits that begins with a letter (`LIMITS` has
+  the bounds). What comes back is the value:
   `serializeDocument` writes it as it writes every value, after the properties that it knows and in the order of
   the names. `parseDocument` answers the names of what it kept (`kept`), and the command line says the first 50
   of them in one line (with `--json`: in the list `keptProperties`) and counts the rest (`keptNamed`) when it
@@ -761,7 +762,7 @@ one line when zoomed far out. A saved SVG, and the PDF made of it, write the pai
 `twoLines` (`FlatConnector.pair`, `pairOfLines` of `src/export/flat/connectors.ts`); a slide lays it as two
 line objects by the same measures (`addConnector` of `src/export/flat/pptxConnectors.ts` asks `pairLine`,
 `pairMeasure` and `pairOfLines`), with each arrowhead or dot on a short line of its own; the 3D model file
-draws one line.
+draws two thin tubes with the one line end (`pairTubes` of `src/export/glb.ts`, `src/export/pairInSpace.ts`).
 
 ### 4.5 Simulation (`src/sim/`, flow module)
 
@@ -1390,7 +1391,8 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   `moveToLayerItems`, `neighbourLayerFor` of `src/commands/connectedShape.ts` and `addLayers` of
   `src/commands/clipboard.ts`). A carry
   (`src/scene/layerCarry/carry.ts`) writes nothing until the button is let go: it shows where the shapes
-  would land and says in words what would happen (`CarryPlate.tsx`, drawn from the pure `plates.ts`), so
+  would land and says in words what would happen (`CarryPlate.tsx`, drawn from the pure `plates.ts`; with a
+  later phase in hand the outlines stand where the stage draws the shapes), so
   nothing has to be put back on Escape. The status bar says the same in one line (`HintContext.layerCarry` of
   `src/ui/chrome/hints.ts`): a carry reports its drag as a move, and what the bar says of Shift in a move is not
   true of it. Which floor the pointer means is read on the screen, from how far it has travelled along the stack
@@ -3522,7 +3524,7 @@ Tutorials get a person who is new to the app started, one feature at a time.
   `src/tutorials/clipFiles.test.ts` is red until the clips are made again** by `scripts/record-tutorial-clips.mjs`,
   which films the app of the checkout it stands in, is told each task's digest and files by the page's handle
   (`clips()` and `caps(chord)` of `src/tutorials/handle.ts`) and holds no id, sentence or key of any lesson. The
-  tutorials `firstSteps`, `simulate` and `observe` are filmed.
+  tutorials `firstSteps`, `simulate`, `observe` and `bottleneck` are filmed.
 - **Whoever hands a blob to a video empties the element before the blob is revoked** (`empty` in `Clip.tsx`).
   A video that is taken off the page goes on playing, and at its next loop it would ask for a blob that is no
   longer there; the browser then says "Failed to load resource" on the console. So the video is paused and
@@ -4526,6 +4528,17 @@ src/ui/inspector/edits.ts). Such a move takes its starts from the drawing as the
 draws it (`moveStartsIn`) and tells the router those drawings, and at its end each moved shape is held to what
 a file is held to (`movedSettled`), so the file reads back with no repair. The status line says once which
 shapes moved from the phase on (`movedFromPhaseOn`, src/ui/phases/statusVoice.ts).
+A copy, a cut, a duplicate and a move to another layer write no place and take with a zone the riders of such a
+move (`ridersTaken`, src/scene/handles/ridersInZone.ts, where `ridersOf` is asked too; a copy with the locks open): `withZonesCarried`
+(src/commands/clipboard.ts) and, through `takenToLayer`, the keys that send a selection up or down a layer
+(`sendSelection`, src/commands/defs/layers.ts), the menu of a layer (`moveSelectionTo`, src/ui/layers/layerOps.ts)
+and the options, the bar over a selection and the right-click menu (`moveToLayer`, src/ui/inspector/edits.ts).
+`takenToLayer` adds what the phase in hand has gone and the file has in the zone: a shape has one layer in
+every phase, and left behind it would stand in its zone in no phase.
+Shift and a drag of a zone up or down in the 3D view asks `takenToLayer` too, once, at its choice
+(`alongTheStack`, src/scene/layerCarry/carry.ts), and keeps the filter of a drag: a shape that "show only" has
+taken off the stage stays, and so does a selected shape that the stage does not draw.
+With no later phase in hand they take what the file has in the zone.
 A size made by hand says the word as well (`sizedApart`, `sizesFromPhaseOn`, src/scene/handles/laterShape.ts):
 a pull on a handle of the frame of a shape or of several and on the handle of the height (`startResize`,
 `startGroupResize`, `startHeight`, src/scene/handles/nodeDrags.ts), Make taller, Make shorter and Make the same
@@ -4651,7 +4664,11 @@ A pattern is a maker with at most seven questions; `makeFrom` (make.ts) is the o
 door and answers the drawing with its sentence, the answers as used, what is left to fix (the advice, then the
 document's check), the scorecard's verdict of its load and the figures the verdict stands on. A pattern is parts
 laid in a row (`layRow`, row.ts); a part laid alone is a block (`blockDocument`). street.ts is the one place that
-writes a coordinate or a bend; words.ts holds every sentence. A reference factory is data somebody signed, answers
+writes a coordinate or a bend; words.ts holds every sentence. Two patterns ship (registry.ts): Ticket to
+production with its six parts (parts.ts) and Mailbox to reply with its five (mailParts.ts; its batch stands only
+where the answers ask for it). `PARTS` lists the parts of both, each a block; the dialog Insert a block offers
+`OFFERED_PARTS`, the six of the first pattern, because its list has room for six rows.
+A reference factory is data somebody signed, answers
 or a drawing (`readReference`); `REFERENCES` ships empty. src/samples/standards.ts makes the examples' standards
 callable on any document (`drawingProblems`, `factoryProblems`); tests alone import it (it reads the scene's label
 layout). `superglass pattern` (cli/commands/patterns.ts) builds in its own process and hands the document to the
@@ -4884,6 +4901,10 @@ loop is drawn in that one of the six colours of loops, in one undo step; ticked 
 has; no key; "Colour", the first row of the right-click menu of a loop, opens the six, each with a sample)
 · `shape.putIn` Alt+I ("Put in…": a zone of a kind
 that fits is drawn round the selected shapes, which stay on the drawing; AI factory alone, `src/ui/putIn`)
+· `insert.legend` ("Add a legend of the lines": runs the operation `addLegend` on the open diagram, in one undo
+step: a zone named Legend with a sample of each kind of line, on the layer in hand; run again, it makes the legend
+that stands anew in its place; greyed with its reason where the diagram has no connector to list; no key: a row of
+the list of commands alone, in Basic as in AI factory; `src/commands/defs/legendOfLines.ts`)
 Insert a block… (`insert.block`, no chord; Insert, Connected shape, the last row): a part of a factory lands at the
 selection, wired, with its steps in the stories, in one undo step. `planInsert` and `applyInsert`
 (src/model/block.ts) lay the block's diagram under a holder shape and bring it out by the unwrap's own plan; between

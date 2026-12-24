@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { conceptById, conceptLook, createNode } from '../model/defaults'
 
 /**
- * What the file of a drawing held of a product's shape before Icon tiles drew the tile that recalls the product's
- * logo, to the letter: the id of the picture, its size and its style, never the picture. Until then the app made
- * the tile of Jira and of Linear, and the tile of Claude Code and of Claude Platform bore another sign. A new shape
- * must still be this text, so that a drawing saved before is not changed by a save and shows the tile of today.
+ * What the file of a drawing held of a product's shape before Icon tiles drew its tile or its sign anew, to the
+ * letter: the id of the picture, its size and its style, never the picture. Most of these tiles recall the product's
+ * logo; four say its name by a letter or a plain form, and Parquet files wears the tile it came with. Until then the app made the tile of Jira and of
+ * Linear, and the tile of Claude Code and of Claude Platform bore another sign. A new shape must still be this
+ * text, so that a drawing saved before is not changed by a save and shows the tile of today.
  */
 const SAVED_BEFORE: Record<string, string> = {
   'claude-code': '{"id":"a-shape","layerId":"a-layer","kind":"art","label":"Claude Code","position":{"x":0,"z":0},"lift":0,"size":{"width":144,"depth":108,"height":28},"rotation":0,"style":{"fill":"#d97757","stroke":"auto","strokeWidth":0,"textColor":"auto","fontSize":17,"bold":false,"italic":false,"opacity":1},"concept":"claude-code","art":"tiles/claude-code"}',
@@ -26,13 +27,20 @@ const SAVED_BEFORE: Record<string, string> = {
   'gemini-cli': '{"id":"a-shape","layerId":"a-layer","kind":"art","label":"Gemini CLI","position":{"x":0,"z":0},"lift":0,"size":{"width":144,"depth":108,"height":28},"rotation":0,"style":{"fill":"#2f96e8","stroke":"auto","strokeWidth":0,"textColor":"auto","fontSize":17,"bold":false,"italic":false,"opacity":1},"concept":"gemini-cli","art":"tiles/gemini-cli"}',
   'chatgpt-desktop': '{"id":"a-shape","layerId":"a-layer","kind":"art","label":"ChatGPT Desktop","position":{"x":0,"z":0},"lift":0,"size":{"width":150,"depth":106,"height":16},"rotation":0,"style":{"fill":"#10a37f","stroke":"auto","strokeWidth":0,"textColor":"auto","fontSize":17,"bold":false,"italic":false,"opacity":1},"concept":"chatgpt-desktop","art":"tiles/chatgpt-desktop"}',
   'vscode-copilot': '{"id":"a-shape","layerId":"a-layer","kind":"art","label":"VS Code + Copilot","position":{"x":0,"z":0},"lift":0,"size":{"width":150,"depth":106,"height":16},"rotation":0,"style":{"fill":"#0078d4","stroke":"auto","strokeWidth":0,"textColor":"auto","fontSize":17,"bold":false,"italic":false,"opacity":1},"concept":"vscode-copilot","art":"tiles/vscode-copilot"}',
+  // Jenkins, Azure Pipelines, Azure DevOps and Databricks: the sign says the name by a letter or a plain form and recalls no logo.
+  jenkins: '{"id":"a-shape","layerId":"a-layer","kind":"art","label":"Jenkins","position":{"x":0,"z":0},"lift":0,"size":{"width":116,"depth":96,"height":34},"rotation":0,"style":{"fill":"#cf3a32","stroke":"auto","strokeWidth":0,"textColor":"auto","fontSize":17,"bold":false,"italic":false,"opacity":1},"concept":"jenkins","art":"tiles/jenkins"}',
+  'azure-pipelines': '{"id":"a-shape","layerId":"a-layer","kind":"art","label":"Azure Pipelines","position":{"x":0,"z":0},"lift":0,"size":{"width":116,"depth":96,"height":34},"rotation":0,"style":{"fill":"#0078d4","stroke":"auto","strokeWidth":0,"textColor":"auto","fontSize":17,"bold":false,"italic":false,"opacity":1},"concept":"azure-pipelines","art":"tiles/azure-pipelines"}',
+  'azure-devops': '{"id":"a-shape","layerId":"a-layer","kind":"art","label":"Azure DevOps","position":{"x":0,"z":0},"lift":0,"size":{"width":116,"depth":92,"height":30},"rotation":0,"style":{"fill":"#0078d4","stroke":"auto","strokeWidth":0,"textColor":"auto","fontSize":17,"bold":false,"italic":false,"opacity":1},"concept":"azure-devops","art":"tiles/azure-devops"}',
+  databricks: '{"id":"a-shape","layerId":"a-layer","kind":"art","label":"Databricks","position":{"x":0,"z":0},"lift":0,"size":{"width":88,"depth":104,"height":24},"rotation":0,"style":{"fill":"#ff3621","stroke":"auto","strokeWidth":0,"textColor":"auto","fontSize":17,"bold":false,"italic":false,"opacity":1},"concept":"databricks","art":"tiles/databricks"}',
+  // Parquet files: the tile that came with its shape.
+  'parquet-files': '{"id":"a-shape","layerId":"a-layer","kind":"art","label":"Parquet files","position":{"x":0,"z":0},"lift":0,"size":{"width":96,"depth":96,"height":18},"rotation":0,"style":{"fill":"#50acee","stroke":"auto","strokeWidth":0,"textColor":"auto","fontSize":17,"bold":false,"italic":false,"opacity":1},"concept":"parquet-files","art":"tiles/parquet-files"}',
 }
 
 /** A new shape of the product in Icon tiles as a file holds it, under a name of its own that every laying shares. */
 const laidToday = (concept: string): string =>
   JSON.stringify({ ...createNode({ concept, ...conceptLook(conceptById(concept)!, 'tiles'), layerId: 'a-layer' }), id: 'a-shape' })
 
-describe('a product whose tile Icon tiles has drawn to recall its logo since its shape came', () => {
+describe('a product whose tile or sign Icon tiles has drawn anew since its shape came', () => {
   it.each(Object.keys(SAVED_BEFORE))('%s: a new shape is, in the file of a drawing, what it was before the tile was drawn', (concept) => {
     expect(laidToday(concept)).toBe(SAVED_BEFORE[concept])
   })

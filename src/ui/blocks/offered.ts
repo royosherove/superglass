@@ -5,7 +5,7 @@ import type { ArchDocument, ID, Selection } from '../../model/types'
 import { nameOf } from '../../model/unwrap'
 import { isRefused } from '../../patterns/answers'
 import { blockDocument } from '../../patterns/block'
-import { PARTS } from '../../patterns/registry'
+import { OFFERED_PARTS } from '../../patterns/registry'
 
 /**
  * What the dialog "Insert a block…" offers and where a block would land: the app's parts as blocks, the search
@@ -24,12 +24,12 @@ export interface OfferedBlock {
 }
 
 /**
- * The app's parts, each as a block at its usual answers, in the catalogue's order.
+ * The parts that the dialog offers, each as a block at its usual answers, in the catalogue's order.
  *
  * @param stories false in Basic, which tells no story: the blocks come without their steps
  */
 export function offeredBlocks(theme: string | undefined, stories: boolean): OfferedBlock[] {
-  return PARTS.flatMap((part) => {
+  return OFFERED_PARTS.flatMap((part) => {
     const made = blockDocument(part.id, undefined, theme)
     if (isRefused(made)) return []
     const doc = { ...made.doc }

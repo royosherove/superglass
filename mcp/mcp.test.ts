@@ -308,6 +308,26 @@ describe('drawing a diagram', () => {
     expect((await call('apply_ops', { id, ops: [{ op: 'removeLoop', loop: 'h1' }, { op: 'removeShape', shapes: more.map((shape) => shape.id) }] })).isError).toBeFalsy()
   })
 
+  it('places a shape of a pack that is installed in the workspace: add_shapes, apply_ops and a new drawing with operations; a dry run places nothing', async () => {
+    await mkdir(path.join(dir, 'packs', 'saltworks', 'shapes'), { recursive: true })
+    await writeFile(path.join(dir, 'packs', 'saltworks', 'superglass-pack.json'), JSON.stringify({ format: 'superglass-pack', version: 1, name: 'The saltworks', about: 'Made up for a row.', brings: { shapes: { contract: 1 } } }))
+    await writeFile(path.join(dir, 'packs', 'saltworks', 'shapes', 'pan.json'), JSON.stringify({ name: 'Pan', hint: 'Where the brine dries', group: 'Work and code', kind: 'hexagon' }))
+    const pan = 'x-saltworks.pan'
+    expect((await call('create_diagram', { name: 'Shore', ops: [{ op: 'addShape', concept: pan }] })).isError).not.toBe(true)
+    expect((await call('add_shapes', { id: 'shore', shapes: [{ concept: pan, label: 'Second' }] })).isError).not.toBe(true)
+    expect((await call('apply_ops', { id: 'shore', ops: [{ op: 'addShape', concept: pan, label: 'Tried' }], dryRun: true })).isError).not.toBe(true)
+    expect((await call('apply_ops', { id: 'shore', ops: [{ op: 'addShape', concept: pan, label: 'Third' }] })).isError).not.toBe(true)
+    const written = JSON.parse(await readFile(path.join(dir, 'shore.superglass.json'), 'utf8')) as { nodes: Record<string, { label: string; concept?: string; kind: string }> }
+    expect(Object.values(written.nodes).map(({ label, concept, kind }) => [label, concept, kind])).toEqual([['Pan', pan, 'hexagon'], ['Second', pan, 'hexagon'], ['Third', pan, 'hexagon']])
+    const wrong = await call('add_shapes', { id: 'shore', shapes: [{ concept: 'x-saltworks.rake' }] })
+    expect(wrong.isError).toBe(true)
+    expect(wrong.text).toContain('(a pack "saltworks"), and the pack "saltworks" is read and has no such shape. The packs of the workspace and the ids of their shapes are listed by')
+    expect((await call('get_catalogue', { pack: 'x-saltworks' })).text + (await call('get_catalogue', { packs: true })).text).toContain('saltworks')
+    // The rows after this one count the drawings and the packs of the workspace: both go again.
+    await call('delete_diagram', { id: 'shore' })
+    await rm(path.join(dir, 'packs'), { recursive: true, force: true })
+  })
+
   it('answers a mistake with what is wrong and what would be right, and changes nothing', async () => {
     const before = (await call('get_diagram', { id: 'checkout-flow' })).text
     const typo = await call('apply_ops', { id: 'checkout-flow', ops: [{ op: 'layout' }, { op: 'connect', from: 'Orders', to: 'Orders DBB' }] })
@@ -315,7 +335,7 @@ describe('drawing a diagram', () => {
     expect(typo.text).toContain('ops[1] (connect): "to" "Orders DBB" is not the id or the label of a shape in the diagram. Did you mean "Orders DB" (n4) or "Orders" (n3)?')
     expect((await call('add_shapes', { id: 'checkout-flow', shapes: [{ concept: 'servce' }] })).text).toContain('Did you mean "service"')
     expect((await call('add_shapes', { id: 'checkout-flow', shapes: [{ concept: 'x-acme.router' }] })).text).toContain(
-      '"concept" "x-acme.router" has the form of the id of a shape from a pack in the workspace\'s "packs" folder (a pack "acme"), and no operation takes such an id. If that pack is there, a person adds the shape in the app, with "/" and its name. One that is on a diagram already is changed by its own id from the outline, such as "n1".',
+      '"concept" "x-acme.router" has the form of the id of a shape from a pack in the workspace\'s "packs" folder (a pack "acme"), and the workspace has no pack "acme". The packs of the workspace and the ids of their shapes are listed by the catalogue command ("superglass catalogue --packs", then "--pack <folder>"), the get_catalogue tool ("packs", then "pack") and GET /api/packs.',
     )
     expect((await call('add_shapes', { id: 'checkout-flow', shapes: [{ label: 'X', layer: 'Nowhere' }] })).text).toContain('Layers there, top first')
     expect((await call('get_diagram', { id: 'checkout-flow' })).text).toBe(before)

@@ -12,6 +12,7 @@ import { notForHandingOut } from '../src/embed/build/stageText.ts'
 import { LIVE_AT_ONCE } from '../src/embed/loader/frameTurns.ts'
 import { FOOT_ATTRIBUTE, FRAME_ATTRIBUTE, PLACE_ATTRIBUTE, PORT_WORD, STAGE_MOUNTED, STATE_ATTRIBUTE, TOKEN_META, VIEWER_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
 import { SENTENCES } from '../src/embed/loader/viewerSentences.ts'
+import { INSIDE_WORDS } from '../src/embed/viewer/insideWords.ts'
 import { BUDGET, CONNECTORS_BOUND, ROUTE_STEPS_BOUND, SHAPES_BOUND, WEIGHTS } from '../src/embed/viewer/stillBound.ts'
 import { CATCH_PAGE, strangerPage } from './strangerPages.ts'
 import type { Race } from './strangerPages.ts'
@@ -64,7 +65,7 @@ interface BlockKit {
 }
 let kit: BlockKit
 let report: string
-let diagram: { name: string; nodes: Record<string, Record<string, unknown>>; edges: Record<string, Record<string, unknown>> }
+let diagram: { name: string; nodes: Record<string, Record<string, unknown>>; edges: Record<string, Record<string, unknown>>; diagrams: Record<string, { nodes: object }> }
 
 test.beforeAll(async () => {
   test.setTimeout(300_000)
@@ -175,6 +176,8 @@ const pixelsNear = async (page: Page, box: { x: number; y: number; width: number
 
 /** The fill of the oven of the first page's diagram, which no other thing of the page wears. */
 const OVEN: [number, number, number] = [0xe2, 0x67, 0x4a]
+/** The fill of the proofing room, a shape that holds no diagram: no other thing of the page wears it either. */
+const PROOFING_ROOM: [number, number, number] = [0x1f, 0xc8, 0xb8]
 const boxOf = async (frame: Locator) => (await frame.boundingBox())!
 
 test('the file is a production build of plain ASCII that names no folder of the machine that built it', () => {
@@ -240,15 +243,16 @@ test('a drag moves the view, and no press, drag, wheel or key changes the drawin
   expect(said).toEqual([])
 })
 
-test('a press on a shape selects nothing and leaves the picture as it was, and a drag that begins on the shape moves the view', async ({ page }) => {
+test('a press on a shape that holds no diagram selects nothing and leaves the picture as it was, and a drag that begins on a shape moves the view', async ({ page }) => {
   const { said } = await opened(page, report)
   await expect(shown(page)).toHaveCount(1, { timeout: 60_000 })
   const box = await boxOf(framesIn(page))
   const [stage] = stages(page)
   await expect.poll(() => pixelsNear(page, box, OVEN)).toBeGreaterThan(500)
-  const oven = (await nearIn(page, box, OVEN)).middle
-  await page.mouse.move(oven.x, oven.y)
-  // The picture with the pointer at rest on the oven: two pictures in a row that are the same.
+  expect(await pixelsNear(page, box, PROOFING_ROOM)).toBeGreaterThan(500)
+  const room = (await nearIn(page, box, PROOFING_ROOM)).middle
+  await page.mouse.move(room.x, room.y)
+  // The picture with the pointer at rest on the proofing room: two pictures in a row that are the same.
   let before = await page.screenshot({ clip: box })
   await expect
     .poll(async () => {
@@ -261,17 +265,52 @@ test('a press on a shape selects nothing and leaves the picture as it was, and a
   await page.mouse.down()
   expect((await held(stage)).selected, 'while the button is down').toBe(0)
   await page.mouse.up()
-  await page.mouse.dblclick(oven.x, oven.y)
+  await page.mouse.dblclick(room.x, room.y)
   expect((await held(stage)).selected, 'after a press and a double press').toBe(0)
   await expect.poll(async () => (await page.screenshot({ clip: box })).equals(before), { message: 'the picture after the press is the picture before it' }).toBe(true)
 
+  // The drag begins on the oven, which holds a diagram: a press that travels moves the view and goes nowhere.
+  const oven = (await nearIn(page, box, OVEN)).middle
   const leftHalf = { ...box, width: box.width / 2 - 40 }
   expect(await pixelsNear(page, leftHalf, OVEN)).toBe(0)
+  await page.mouse.move(oven.x, oven.y)
   await page.mouse.down()
   for (const step of [1, 2, 3, 4]) await page.mouse.move(oven.x - step * 60, oven.y)
   await page.mouse.up()
   await expect.poll(() => pixelsNear(page, leftHalf, OVEN)).toBeGreaterThan(500)
   expect(await held(stage)).toEqual({ revision: expect.any(Number), shapes: Object.keys(diagram.nodes).length, stepsBack: 0, stepsForward: 0, dirty: false, selected: 0 })
+  expect(said).toEqual([])
+})
+
+test('a click on the oven, which holds a diagram, opens that diagram, and the pointer is a hand over that shape alone; Out and Escape bring the reader back', async ({ page }) => {
+  const { said } = await opened(page, report)
+  await expect(shown(page)).toHaveCount(1, { timeout: 60_000 })
+  const box = await boxOf(framesIn(page))
+  const [stage] = stages(page)
+  await expect.poll(() => pixelsNear(page, box, OVEN)).toBeGreaterThan(500)
+  const top = await held(stage)
+  const [oven, room] = [(await nearIn(page, box, OVEN)).middle, (await nearIn(page, box, PROOFING_ROOM)).middle]
+  const plate = stage.getByRole('group', { name: new RegExp(`^${INSIDE_WORDS.inside} `) })
+  const pointer = (): Promise<string> => stage.evaluate(() => document.body.style.cursor)
+
+  await page.mouse.move(oven.x, oven.y, { steps: 3 })
+  await expect.poll(pointer).toBe('pointer')
+  await page.mouse.move(room.x, room.y, { steps: 3 })
+  await expect.poll(pointer).toBe('')
+  await page.screenshot({ path: join(FOLDER, 'before-the-press.png'), clip: box })
+
+  const leaves = [() => stage.getByRole('button', { name: INSIDE_WORDS.out, exact: true }).click(), () => page.keyboard.press('Escape')]
+  for (const leave of leaves) {
+    await page.mouse.click(oven.x, oven.y)
+    await expect(plate).toHaveText(`${INSIDE_WORDS.inside} ${diagram.nodes.n_oven.label}${INSIDE_WORDS.out}`)
+    expect((await held(stage)).shapes).toBe(Object.keys(diagram.diagrams.g_oven.nodes).length)
+    if (leave === leaves[0]) await page.screenshot({ path: join(FOLDER, 'after-the-press.png'), clip: box })
+    await leave()
+    await expect(plate).toHaveCount(0)
+    await expect.poll(() => held(stage)).toEqual({ ...top, revision: expect.any(Number) })
+    // The oven stands where it stood: the next press finds it.
+    await expect.poll(async () => (await nearIn(page, box, OVEN)).middle).toEqual({ x: expect.closeTo(oven.x, 0), y: expect.closeTo(oven.y, 0) })
+  }
   expect(said).toEqual([])
 })
 

@@ -62,6 +62,10 @@ describe('the filter as read', () => {
     expect(Object.keys(readConnectors({ crossLayer: false, from: 'Coder', labelMatches: 'queue' }))).toEqual(['labelMatches', 'from', 'crossLayer'])
   })
 
+  it('keeps the id of a shape of an installed pack as it was written, laid or not, each once, beside a concept of the app', () => {
+    expect(readShapes({ concept: ['x-acme.database', 'Database', 'x-acme.database'], not: { concept: 'x-ghost.thing' } })).toStrictEqual({ concept: ['x-acme.database', 'database'], not: { concept: ['x-ghost.thing'] } })
+  })
+
   it('holds once what was written twice, where the catalogue spells it', () => {
     expect(readShapes({ concept: ['database', 'Database'], kind: ['box', 'BOX'], family: ['Agents', 'agents'] })).toStrictEqual({ concept: ['database'], kind: ['box'], family: ['Agents'] })
     expect(readConnectors({ routing: ['curved', 'Curved'], dash: ['dotted', 'solid', 'DOTTED'] })).toStrictEqual({ routing: ['curved'], dash: ['dotted', 'solid'] })
@@ -108,11 +112,6 @@ describe('the filter as read', () => {
     ['a count past 100', { labelMatches: 'a{101}' }, '"shapes.labelMatches" "a{101}" holds a count past 100 ({101}), which a pattern here does not take.'],
     ['repeats that multiply to more states than a pattern may make', { labelMatches: '(a{50}){40}' }, '"shapes.labelMatches" "(a{50}){40}" holds repeats that multiply to more than 2000 states, which a pattern here does not take.'],
     ['a concept that is not in the catalogue, with the one that was meant', { concept: 'databse' }, '"concept" "databse" is not in the catalogue. Did you mean "database" or "dataset"?'],
-    [
-      'the id of a copied pack\'s shape, with what that id is and no shape of the app\'s in its place',
-      { concept: 'x-acme.database' },
-      '"concept" "x-acme.database" has the form of the id of a shape from a pack in the workspace\'s "packs" folder (a pack "acme"), and no operation takes such an id. If that pack is there, a person adds the shape in the app, with "/" and its name. One that is on a diagram already is changed by its own id from the outline, such as "n1".',
-    ],
     ['a kind inside "not" inside "not", with its path', { not: { not: { kind: 'blob' } } }, '"shapes.not.not.kind" "blob" is not one of "roundedBox", '],
     ['a filter four deep in "not", before the fourth is read', { not: { not: { not: { not: { kind: 'blob' } } } } }, '"shapes.not.not.not.not" nests too deep: a filter holds filters 3 deep and no deeper.'],
     [

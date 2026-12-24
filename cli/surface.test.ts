@@ -250,13 +250,13 @@ describe('superglass view … scenario: the one view command', () => {
   it('refuses a part, a lens and a piece of work that are not one, saying what would have been accepted', () => {
     expect(() => viewActions('scenario', ['s1'], { part: 'both' })).toThrow('--part must be one of lead, load, not "both".')
     expect(() => viewActions('scenario', ['s1'], { lens: 'heat' })).toThrow(`--lens must be one of ${FACTORY_LENS_IDS.join(', ')}, not "heat".`)
-    expect(() => viewActions('scenario', ['s1'], { work: 'quickest' })).toThrow('--work must be one of lead, slowest, costliest, failed, or the number of a piece of work, not "quickest".')
+    expect(() => viewActions('scenario', ['s1'], { work: 'quickest' })).toThrow('--work must be one of lead, slowest, costliest, failed, the number of a piece of work, or none (stop following), not "quickest".')
     expect(() => viewActions('scenario', ['s1'], { beat: 2, time: 30 })).toThrow('Give either --beat (a step) or --time (a moment), not both.')
   })
 
   it('the help names every option of the scenario verb, and every lens', async () => {
     const help = (await arch3d(['view', '--help'])).out
-    for (const flag of ['--view <view>', '--part <part>', '--what-if <name>', '--lens <lens>', '--play', '--beat <n>', '--time <seconds>', '--work <which>', '--pick <shape>', '--present']) expect(help).toContain(flag)
+    for (const flag of ['--view <view>', '--part <part>', '--what-if <name>', '--lens <lens>', '--play', '--beat <n>', '--time <seconds>', '--work <which>', '--speed <speed>', '--pick <shape>', '--present']) expect(help).toContain(flag)
     for (const lens of FACTORY_LENS_IDS) expect(help).toMatch(new RegExp(`[ ,]${lens}[,\\n]`))
     // The verb that presents, its words and its option, each in a line.
     expect(help).toContain('  present [next|back|first|<n>|end]')

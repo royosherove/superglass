@@ -6,6 +6,70 @@
   only the small mark in its corner did, which is hard to hit with a finger. The pointer is a hand
   over such a shape, its mark beats for the first seconds of a diagram that plays, and the line that
   says how to turn the diagram says how to go inside too. "Out", or Escape, brings you back.
+
+- A trust line is a double line in the 3D model file too. Save a drawing as a 3D model (Export in
+  the app, the command line, or an agent) and a connector that says trusts is two thin tubes side
+  by side with one arrowhead, dot or bar, round its bends and to either side of its label, with
+  its dashes or dots on both. One that climbs, between layers or within one layer between ends at
+  different heights, is two tubes side by side all the way up. The file of a drawing with no
+  trust line does not change. Nobody has opened such a file in a 3D program yet: its numbers
+  were read.
+- In the 3D view with a later phase shown, hold Shift and drag a zone up or down: the shapes that you
+  see in the zone go to the other layer with it, as they do with Shift+] and Shift+[. A shape that
+  this phase shows outside the zone stays, and the outlines stand where you see the shapes.
+- Four product shapes show a sign of their own in the Icon tiles set: Jenkins a J, Azure
+  Pipelines a pipe with a bend, Azure DevOps a loop like a lying eight, and Databricks three
+  bricks. Until now each showed a general sign, such as a bell or a warehouse. The other icon
+  sets are not changed. Saved drawings are not changed either and show the new sign.
+- Your agent can draw with the shapes of a pack that you installed. Ask it for one and it places the
+  shape by the id that the page of the pack lists, `x-<folder>.<file>`: `superglass catalogue --pack
+  <folder>` shows the ids. `superglass add-shape --concept`, `superglass apply` and the API take the
+  same id. The shape comes with its outline, size, colours, label and data flow. A picture of its own
+  is not drawn yet. A name or a search does not find such a shape: only its id does. In a drawing
+  that already holds such shapes, a connector that an agent draws to one of them is now made as the
+  app makes it when you draw it by hand.
+- `superglass export <diagram> --what open-factory` refuses a stage or a Human gate whose name begins
+  with a digit or with one of `+ - . ~ =`, or is yes, no, true, false, on, off, null, y or n in any
+  capitals: begin the name with a letter. It also refuses a prompt, inputs, outputs or words on a line
+  that hold a mark you cannot see, and says which shape to change.
+- A factory that you drew by hand is written out with its workflow. Draw a Blueprint start, the
+  Blueprint stages, Human gates and a Blueprint end with the shapes of the Open Factory Spec pack and
+  join them with lines. `superglass export <diagram> --what open-factory --out <folder>` then writes
+  them into `factory.yaml`: the stages in their order, where each one leads, who does it and where a
+  person is asked. Give each stage the fact `prompt`, and where a stage leads to more than one
+  place, type on each line when it is taken. `--dry-run` shows first what would be written, or
+  what to change, shape by shape ([open-factory.md](open-factory.md)).
+- A drawing saved by a newer Superglass keeps what that copy wrote on a saved view and on a diagram
+  inside a shape: a short text of one line, a number or true or false under a plain name now opens
+  with no notice, stays in the file when you save, and is named in the command line's one line of
+  kept properties. A copy of Superglass before this one drops it from those two when it saves the
+  drawing.
+- The tutorial "Bottleneck: what work waits for" shows a small clip of each task being done, beside
+  the words of the task, as "First steps", "Simulate: a verdict and a what-if" and "Observe: every
+  piece of work" do. To hide the clips, open Tutorials and switch off "Show a clip of each task".
+- Moving dashes hold still by themselves where they would move in jerks. On a big drawing or a slow
+  computer the dashes of a connector that says `animate: march` stand, and try again a little later
+  with no key and no press. They also rest after a minute with no key, press or move of the pointer
+  and move on at the next one. They never rest while you present.
+- A second pattern in Examples, the tab Patterns: Mailbox to reply. Say how much mail arrives in
+  a working day, how much of it the filter keeps, whether each mail goes on alone or in batches of
+  twenty, and how many people approve a reply. "Make the drawing" opens a factory of your own that
+  plays in Story and has its card in Simulate: a mailbox, a listener, a filter, an email agent and
+  the person who approves each reply or changes it. An agent makes it too:
+  `superglass pattern make mailbox-to-reply`, `POST /api/patterns/mailbox-to-reply/make`, or
+  `create_diagram` with `pattern`. The dialog "Insert a block" offers the six blocks of Ticket to
+  production.
+- Ask your agent to change how fast a scenario plays: "play it at double speed", "a little
+  slower". It picks one of the speeds of the playback bar and tells you which one plays now. Ask it
+  to stop following a piece of work, and Observe shows all work again. While you drag, type or have
+  a window open, the agent leaves the speed alone and says so.
+- With a later phase shown, a zone that you copy, cut, duplicate or move to another layer takes
+  along the shapes that you see in it. A shape that this phase shows outside the zone stays where
+  it is. Before, the zone took the shapes that stand in it in the first phase.
+- You can now add a legend of the lines yourself. Open the list of commands, type legend and
+  choose "Add a legend of the lines": a zone named Legend appears under the drawing, with a sample
+  of each kind of line and a few words beside it. Run it again after you restyle lines and the
+  legend is made anew in its place. One Undo takes it back.
 - A saved recording can show a selected connector and the frame of a whole group. Select a
   connector or a whole group while you record, press "Save…" and, in the Export window, turn
   on the tick under Pointer (it reads Handles, or Handles and grid where the drawing showed its
@@ -17,8 +81,7 @@
 - A trust line is a double line on PowerPoint slides too. Save a drawing as a PowerPoint deck
   (Export in the app, the command line, or an agent) and a connector that says trusts is drawn as
   two thin lines with one arrowhead, round its bends and to either side of its label, as on the
-  stage and in a saved SVG and PDF. Until now a slide drew it as one plain line. The 3D model file
-  still draws it as one line.
+  stage and in a saved SVG and PDF. Until now a slide drew it as one plain line.
 - A new pack of shapes, Data parts, draws what a table or a store holds: a Record, one entry such
   as a row or an item; a Key, what finds one record; and a Pointer, which names the record that
   counts now. Type "/" and the name, or "item", "key family" or "current", or open the Library

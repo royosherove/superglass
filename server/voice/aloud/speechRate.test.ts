@@ -132,3 +132,33 @@ describe('the lists of voices that a server has asked for in a minute', () => {
     expect((await Promise.all(answers)).filter(({ status }) => status === 200)).toHaveLength(LISTS_A_MINUTE)
   })
 })
+
+describe('a clock that is set back an hour while a minute is full', () => {
+  const AN_HOUR = 60 * MINUTE
+
+  it('costs the lines one minute at the most: the next is told to wait a minute, asks the stand-in nothing, and is read a minute on', async () => {
+    const { clock, speech, line, lines } = await road()
+    clock.at = 2 * AN_HOUR
+    expect(await lines(LINES_A_MINUTE)).toEqual(all(30, 200))
+    clock.at -= AN_HOUR
+    expect(await refusal(await line('desk-30'))).toEqual([429, '60', MINUTE, MOST_LINES])
+    clock.at += MINUTE - 1
+    expect(await refusal(await line('desk-30'))).toEqual([429, '1', 1, MOST_LINES])
+    expect(speech.asked).toHaveLength(30)
+    clock.at += 1
+    expect(await lines(1, 30)).toEqual([200])
+  })
+
+  it('costs the lists one minute at the most: the next is told to wait a minute, asks the stand-in nothing, and is answered a minute on', async () => {
+    const { clock, speech, list } = await road()
+    clock.at = 2 * AN_HOUR
+    for (let at = 0; at < LISTS_A_MINUTE; at++) expect((await list()).status).toBe(200)
+    clock.at -= AN_HOUR
+    expect(await refusal(await list())).toEqual([429, '60', MINUTE, MOST_LISTS])
+    expect(await refusal(await list('?provider=stand-in'))).toEqual([429, '60', MINUTE, MOST_LISTS])
+    expect(speech.asked).toHaveLength(LISTS_A_MINUTE)
+    clock.at += MINUTE
+    expect((await list('?provider=stand-in')).status).toBe(200)
+  })
+})
+

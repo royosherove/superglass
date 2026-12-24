@@ -5,17 +5,18 @@ import { useLoopsAlone } from '../../sim/loopsPlay'
 import { flowEngine } from '../../sim/runtime'
 import { useSim } from '../../sim/simStore'
 import { useUI } from '../../store/uiStore'
-import { SLOW_FRAME_MS } from '../miniature/measures'
+import { SLOW_FRAME_MS, TURN_RESTS_MS } from '../miniature/measures'
 import { nextStepIn } from '../miniature/motion'
-import { MARCH_SPEED, marchedInto, marchedMs, marchStands, marchStep, marchStepIn, pageHoldsStill } from './march'
+import { MARCH_SLOW_FRAME_MS, MARCH_SPEED, marchedInto, marchedMs, marchStands, marchStep, marchStepIn, pageHoldsStill } from './march'
 import type { MarchStands } from './march'
+import { madeSteps } from './marchTestkit'
 
 /** A drawing of so many connectors. */
 const drawing = (count: number) => ({ edges: Object.fromEntries(Array.from({ length: count }, (_, i) => [`e${i}`, {}])) })
 const SMALL = drawing(3)
 
 /** What each reason of the moment is made by, and what takes it away again. */
-const MADE: Record<Exclude<MarchStands, 'picture' | 'large'>, { make: () => void; end: () => void }> = {
+const MADE: Record<Exclude<MarchStands, 'picture' | 'large' | 'slow' | 'resting'>, { make: () => void; end: () => void }> = {
   'less motion': {
     make: () => vi.stubGlobal('matchMedia', () => ({ matches: true })),
     end: () => vi.unstubAllGlobals(),
@@ -141,5 +142,20 @@ describe('whether the lines move at this moment', () => {
     useSim.setState({ playing: false })
     said.push(marchStands('demand', SMALL))
     expect(said).toEqual(['picture', 'less motion', 'hidden', 'large', 'plays', 'paused'])
+    // The two that the steps of the driver hold: slow steps right behind a large drawing, the rest last.
+    const { stage, frame, due } = madeSteps()
+    frame(MARCH_SLOW_FRAME_MS + 1)
+    frame(MARCH_SLOW_FRAME_MS + 1)
+    useSim.setState({ playing: true })
+    const held: (MarchStands | null)[] = [marchStands('demand', large), marchStands('demand', SMALL)]
+    due()
+    held.push(marchStands('demand', SMALL))
+    frame()
+    due(stage.at + TURN_RESTS_MS)
+    useSim.setState({ playing: false })
+    held.push(marchStands('demand', SMALL))
+    vi.restoreAllMocks()
+    held.push(marchStands('demand', SMALL))
+    expect(held).toEqual(['large', 'slow', 'plays', 'paused', 'resting'])
   })
 })

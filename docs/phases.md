@@ -94,7 +94,10 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   Space evenly and the X and Y fields in the options of a shape count from that phase on too. The options stay
   open when you press another phase, so you can read or set the place of a shape phase by phase. A zone moves
   from that phase on too and takes along the shapes that the phase draws in it; a shape that is gone by that
-  phase stays where it is, and the zone stays on its layer. To see a shape that moves, open the
+  phase stays where it is, and the zone stays on its layer. Copy, Cut, Duplicate and a move to another layer
+  take those same shapes with a zone. A move to another layer also takes a shape that is gone by that phase
+  and stands in the zone in the first phase, so the earlier phases still show it in its zone. To see a shape
+  that moves, open the
   example "From one server to two regions" (File, Browse examples, the tab "Cloud") and press "Next phase": the
   server stands in the public subnet on "One server" and in the private subnet from "Balanced" on.
 - **Change shape with a later phase shown counts from that phase on.** Choose "Change shape..." or "Change shape

@@ -202,6 +202,8 @@ describe('the driver on the stage', () => {
     useUI.setState({ appMode: 'basic', exporting: false })
     timers = new Map()
     let made = 0
+    // The clock of these rows stands still: no frame of a loaded machine is a slow step.
+    vi.spyOn(performance, 'now').mockReturnValue(1000)
     vi.spyOn(window, 'setTimeout').mockImplementation(((run: () => void) => {
       timers.set(++made, run)
       return made

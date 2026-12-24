@@ -99,9 +99,10 @@ describe('the word of a slow turn on the start view of a file', () => {
     ])
   })
 
-  it('is kept beside a word that nobody knows, which is said as before', () => {
+  it('is kept beside a short word that nobody knows, which is kept too with nothing said', () => {
     const read = expectSound(drawing(viewOf('v_a', 'Whole floor', { start: true, slowTurn: true, spin: 'fast' })))
-    expect(read.warnings).toEqual(['Ignored the unknown property "spin" on a saved view.'])
+    expect(read.warnings).toEqual([])
+    expect([read.kept, (read.doc.views[0] as unknown as Raw).spin]).toEqual([['spin'], 'fast'])
     expect(carried(read.doc)).toEqual([[true, true]])
   })
 

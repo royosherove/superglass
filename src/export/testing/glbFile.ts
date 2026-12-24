@@ -78,6 +78,41 @@ export function readMesh(bytes: Uint8Array, name: string): MeshRead {
   }
 }
 
+/**
+ * The pieces of a mesh that touch nowhere, each the places of its corners in the order of the file: the corners
+ * of one triangle are of one piece, and so are corners that stand at one place (a tube and its two caps). The
+ * pieces come in the order of their first corners.
+ */
+export function meshPieces({ positions, triangles }: Pick<MeshRead, 'positions' | 'triangles'>): number[][][] {
+  const piece = positions.map((_, at) => at)
+  const of = (corner: number): number => {
+    let at = corner
+    while (piece[at] !== at) at = piece[at] = piece[piece[at]]
+    return at
+  }
+  const join = (a: number, b: number): void => {
+    const [one, other] = [of(a), of(b)]
+    if (one !== other) piece[Math.max(one, other)] = Math.min(one, other)
+  }
+  for (const [a, b, c] of triangles) {
+    join(a, b)
+    join(a, c)
+  }
+  const first = new Map<string, number>()
+  positions.forEach((place, at) => {
+    const seen = first.get(place.join(' '))
+    if (seen === undefined) first.set(place.join(' '), at)
+    else join(seen, at)
+  })
+  const pieces = new Map<number, number[][]>()
+  positions.forEach((place, at) => {
+    const corners = pieces.get(of(at))
+    if (corners) corners.push(place)
+    else pieces.set(of(at), [place])
+  })
+  return [...pieces.values()]
+}
+
 type Realm = { FileReader?: unknown; document?: unknown; HTMLCanvasElement?: unknown }
 const realm = globalThis as Realm
 

@@ -8,6 +8,7 @@ import { marksOf } from '../cornerMark/worn'
 import { NAME } from '../name.mjs'
 import { decodedPicture } from './decodedPicture'
 import { homeLoopName } from './flat/homeLoops'
+import { pairMeasure } from './flat/connectors'
 import { flatten } from './flat/path'
 import { fillRunForAFile, pictureInOneColour } from './flat/runsOff'
 import { sankeyBandsOnPage, sankeyMembers } from './flat/sankey'
@@ -17,6 +18,8 @@ import type { FlatBand } from './flat/types'
 import { modelMesh, solidMesh } from './glbModel'
 import { modelsInHand } from './modelsInHand'
 import type { ModelsInHand } from './modelsInHand'
+import { pairInSpace, pairReach, pulledBack } from './pairInSpace'
+import type { PairEnd } from './pairInSpace'
 import { paneCutBy } from './sheetGlass'
 import type { Artwork } from '../art'
 import type { LoopTrip } from '../geometry/homeLoopArch'
@@ -45,7 +48,7 @@ import { CELL_PIXELS, paintMark, PLATE_SHARE } from '../scene/cornerMarks/markPa
 import { seatOnStage } from '../scene/cornerMarks/markRules'
 import { layoutEdge } from '../scene/edges/layout'
 import type { HeadPlacement } from '../scene/edges/layout'
-import { EDGE_LABEL, edgeLook, strokeWidth } from '../scene/edges/look'
+import { EDGE_LABEL, edgeLook, strokeWidth, twoLines } from '../scene/edges/look'
 import type { DashPattern } from '../scene/edges/look'
 import { LABEL_FONTS } from '../scene/fonts'
 import { archedTrip } from '../scene/homeLoops/arched'
@@ -96,6 +99,13 @@ import { barSeat } from '../ui/connectors/look/barFacing'
  * stands, where a side is bent and which trip a loop hides is asked of the functions that the stage asks, and the
  * tubes, dashes and arrowheads are those of a connector: nothing of a loop is worked out here. The loops are one
  * group beside the connectors, a group a loop, with a line and a dashed line at the most. Its texts are not in the file.
+ *
+ * A connector that means trust: on the stage its pair is one wide line that faces the eye, with its middle left
+ * out by its material, so its two lines stand apart across the line as the eye sees it, from every side. A file
+ * has no eye, so here the pair is two thin tubes of the measures of the stage (`twoLines`, `pairMeasure`): side
+ * by side in the plane of its layer where its line lies at one height, and set apart level, across its way as
+ * seen from above, where it climbs (./pairInSpace.ts). They end inside the one arrowhead, and they are one mesh
+ * with it. Where the lines of a file pass their bound only because of its pairs, each pair is its one line.
  */
 
 export interface GlbOptions {
@@ -140,6 +150,9 @@ const MIN_TUBE_RADIUS = 0.9
 /** A bead of a dotted line is a ball of this many parts around and from pole to pole. */
 const BEAD_AROUND = 8
 const BEAD_ROWS = 6
+/** An arrowhead is a cone of this many sides: seen from above it is a little narrower than its measure. */
+const HEAD_AROUND = 18
+const HEAD_SHARE = Math.cos(Math.PI / HEAD_AROUND)
 /**
  * Triangle budget of the lines of one file: the tubes, dashes and beads of all its connectors and loops together.
  * A dashed or dotted line is cut into a piece every few widths of its length, so long thin ones are what makes a
@@ -587,6 +600,10 @@ interface Kit {
   lineTriangles: number
   /** What the same lines would take were every dashed or dotted one solid: it decides what the refusal says to change. */
   lineTrianglesIfSolid: number
+  /** Whether a connector that means trust is its two tubes: false in the build that lays every one as its one line. */
+  pairs: boolean
+  /** The connectors laid as two tubes so far. */
+  pairsLaid: number
 }
 
 function createKit(doc: ArchDocument, paint: LabelPainter | null, images: Kit['images'], models: ModelsInHand, marks: MarkPictures | null): Kit {
@@ -620,6 +637,8 @@ function createKit(doc: ArchDocument, paint: LabelPainter | null, images: Kit['i
     owned,
     lineTriangles: 0,
     lineTrianglesIfSolid: 0,
+    pairs: true,
+    pairsLaid: 0,
     solid: (color, opacity = 1, bothSides = false) => matte(`${color.toLowerCase()}|${bothSides}`, color, opacity, { color, side: bothSides ? THREE.DoubleSide : THREE.FrontSide }),
     painted: (opacity) => matte('corners', 'Model colours', opacity, { vertexColors: true }),
     turning: (opacity) => matte('turning', 'Band colours', opacity, { vertexColors: true, side: THREE.DoubleSide }),
@@ -1070,7 +1089,7 @@ function headGeometry(head: HeadPlacement, node?: NodeItem): THREE.BufferGeometr
     .setPosition(at.x - (along.x * head.length) / 2, at.y - (along.y * head.length) / 2, at.z - (along.z * head.length) / 2)
   // A unit cone: its tip half a unit up the axis, so the tip lands on `head.at`. A bar is a unit box set the
   // same way: the face that lies against the shape lands there.
-  return withoutUv(head.kind === 'bar' ? new THREE.BoxGeometry(1, 1, 1) : new THREE.ConeGeometry(0.5, 1, 18)).applyMatrix4(place)
+  return withoutUv(head.kind === 'bar' ? new THREE.BoxGeometry(1, 1, 1) : new THREE.ConeGeometry(0.5, 1, HEAD_AROUND)).applyMatrix4(place)
 }
 
 /** The runs of a line that arrives as pairs of points: the pairs that follow on are joined. */
@@ -1170,7 +1189,11 @@ export function linesPastBound(triangles: number, ifSolid: number): string | nul
  * added to the count of the file before a tube is made: once the count is past the bound no tube is made any more.
  */
 function tubesAlong(kit: Kit, segments: readonly Vec3[], radius: number, pattern: DashPattern | null, carried: boolean): THREE.BufferGeometry[] {
-  const runs = runsOf(segments)
+  return tubesOfRuns(kit, runsOf(segments), radius, pattern, carried)
+}
+
+/** The tubes of the runs of a line (`tubesAlong`). `bead`: the radius of a bead of a dotted line, where it is not that of its pattern. */
+function tubesOfRuns(kit: Kit, runs: readonly THREE.Vector3[][], radius: number, pattern: DashPattern | null, carried: boolean, bead?: number): THREE.BufferGeometry[] {
   const dash = cutBy(pattern)
   const ifSolid = runsTriangles(runs, null, carried)
   kit.lineTrianglesIfSolid += ifSolid
@@ -1197,7 +1220,7 @@ function tubesAlong(kit: Kit, segments: readonly Vec3[], radius: number, pattern
           const centre = from + dash.dash / 2
           if (centre < 0 || centre > length) continue
           const at = slicePath(run, centre, centre)[0]
-          if (at) pieces.push(withoutUv(new THREE.SphereGeometry(Math.max(MIN_TUBE_RADIUS, dash.dash / 2), BEAD_AROUND, BEAD_ROWS)).translate(at.x, at.y, at.z))
+          if (at) pieces.push(withoutUv(new THREE.SphereGeometry(bead ?? Math.max(MIN_TUBE_RADIUS, dash.dash / 2), BEAD_AROUND, BEAD_ROWS)).translate(at.x, at.y, at.z))
         } else {
           tube(slicePath(run, Math.max(0, from), Math.min(length, to)))
         }
@@ -1220,11 +1243,39 @@ function piecesMesh(kit: Kit, pieces: THREE.BufferGeometry[], color: string, nam
   return mesh
 }
 
+/** The end of a pair at an arrowhead: null at a dot, a bar and an end without a head, where the two lines end as the one line does. */
+const pairEnd = (head: HeadPlacement | undefined, whole: number): PairEnd | null =>
+  head?.kind === 'arrow' ? { tip: head.at, reach: pairReach(head, whole, HEAD_SHARE) } : null
+
+/**
+ * The line of a connector that means trust as its two tubes: each run of the line moved to either side, the two
+ * as wide and as far apart as the pair of the stage, both ending inside an arrowhead where it is as wide as the
+ * whole pair. The pattern of the line is laid on each of the two from its own beginning; a bead is as wide as
+ * one of them. Null for every other connector, and where no pair is laid: no length is left of the line between
+ * its ends, or a number of it is not finite. Such a connector is its one line.
+ */
+function pairTubes(kit: Kit, edge: EdgeItem, layout: ReturnType<typeof layoutEdge>, look: ReturnType<typeof edgeLook>): THREE.BufferGeometry[] | null {
+  const pair = kit.pairs ? twoLines(edge, strokeWidth(edge.style.dash, look.width)) : null
+  if (!pair) return null
+  const { line, apart } = pairMeasure(pair)
+  const first = edge.style.arrowStart === 'none' ? undefined : layout.heads[0]
+  const last = edge.style.arrowEnd === 'none' ? undefined : layout.heads[layout.heads.length - 1]
+  const sides: [THREE.Vector3[][], THREE.Vector3[][]] = [[], []]
+  for (const run of pulledBack(runsOf(layout.segments), pairEnd(first, pair.whole), pairEnd(last, pair.whole))) {
+    const two = pairInSpace(run, apart)
+    if (!two) return null
+    two.forEach((moved, side) => sides[side].push(moved.map(({ x, y, z }) => new THREE.Vector3(x, y, z))))
+  }
+  if (sides[0].length === 0) return null
+  kit.pairsLaid++
+  return sides.flatMap((runs) => tubesOfRuns(kit, runs, line / 2, layout.dash, true, line / 2))
+}
+
 /** The line of a connector as one mesh: its runs as tubes, cut into dashes or beads for the dashed styles, and its heads. Null where nothing of it is seen. */
 function lineMesh(kit: Kit, edge: EdgeItem, layout: ReturnType<typeof layoutEdge>, look: ReturnType<typeof edgeLook>, name: string): THREE.Mesh | null {
   const radius = Math.max(MIN_TUBE_RADIUS, strokeWidth(edge.style.dash, look.width) / 2)
   // The pattern is counted along the visible line and carries on across the gap the label leaves, as on the stage.
-  const pieces = tubesAlong(kit, layout.segments, radius, layout.dash, true)
+  const pieces = pairTubes(kit, edge, layout, look) ?? tubesAlong(kit, layout.segments, radius, layout.dash, true)
   for (const head of layout.heads) pieces.push(headGeometry(head, kit.doc.nodes[(head.of?.end === 'source' ? edge.source : edge.target).nodeId]))
   // Like the stage, a faint connector is a paler colour rather than a see-through one: its pieces overlap.
   return piecesMesh(kit, pieces, look.line, `${name} line`)
@@ -1472,6 +1523,8 @@ export function buildModel(
   images: Kit['images'] = new Map(),
   models: ModelsInHand = new Map(),
   marks: MarkPictures | null = null,
+  /** False only in the second build of a drawing whose pairs pass the bound of the lines: every pair is its one line. */
+  pairs = true,
 ): {
   root: THREE.Group
   /** The triangles that the lines of the model were reckoned at before they were made (MAX_LINE_TRIANGLES). */
@@ -1481,6 +1534,7 @@ export function buildModel(
   const withBase = options.base !== false
   const withText = options.labels !== false
   const kit = createKit(doc, withText ? paint : null, images, models, withText ? marks : null)
+  kit.pairs = pairs
   const withSheets = options.sheets ?? doc.settings.showLayerPlanes
   // "Show only": what is out of sight on the stage is left out of the model. The sheets and the base keep the
   // size they have on the stage, which reads the whole diagram and not what is shown.
@@ -1539,6 +1593,9 @@ export function buildModel(
   const refusal = linesPastBound(kit.lineTriangles, kit.lineTrianglesIfSolid)
   if (refusal !== null) {
     dispose()
+    // Two tubes count about twice: where a pair was counted, the same drawing with one line each is built in its
+    // place, all of its pairs or none, and that build says what is written or refused.
+    if (kit.pairsLaid > 0) return buildModel(doc, options, paint, images, models, marks, false)
     throw new Error(refusal)
   }
   const worn = buildMarks(kit)

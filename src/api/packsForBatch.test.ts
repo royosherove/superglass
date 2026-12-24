@@ -13,6 +13,9 @@ import { applyOps } from './ops'
 import { withPackShapesLaid } from './packsForBatch'
 import { readPack, readShape } from './testing/laidPacksKit'
 
+/** The folder of the workspace that the rows name and ask for. */
+const YARD = '/srv/yard'
+
 /**
  * A batch run with the shapes of installed packs laid: what it names or its drawing holds stands for the length
  * of the run, from what the last look handed, and afterwards everything is as it stood.
@@ -52,7 +55,7 @@ let hand: (packs: readonly PackHanded[]) => void
 let givenBack: () => void
 
 beforeEach(() => {
-  hand = keepShapesOfWorkspace()
+  hand = keepShapesOfWorkspace(YARD)
   givenBack = registerShapeTheme(SLATE, {})
 })
 
@@ -66,7 +69,7 @@ afterEach(() => {
 describe('a batch run with the shapes of installed packs laid', () => {
   it('lays the shape that an operation names for the length of the run, and answers what the run answers', () => {
     hand([smithy(), dairy()])
-    const answer = withPackShapesLaid(blank(), [{ op: 'addShape', concept: BELLOWS }], () => ({ name: conceptById(BELLOWS)?.name, other: conceptById(TONGS), dairy: conceptById(CHURN) }))
+    const answer = withPackShapesLaid(YARD, blank(), [{ op: 'addShape', concept: BELLOWS }], () => ({ name: conceptById(BELLOWS)?.name, other: conceptById(TONGS), dairy: conceptById(CHURN) }))
     expect(answer).toEqual({ name: copiedShapeName('Name of bellows', 'Smithy tools'), other: undefined, dairy: undefined })
     expect(conceptById(BELLOWS)).toBeUndefined()
   })
@@ -74,14 +77,14 @@ describe('a batch run with the shapes of installed packs laid', () => {
   it('finds an id at any depth of the operations, and the concept of a shape of any diagram of the drawing', () => {
     hand([smithy(), dairy()])
     const deep = [{ op: 'updateWhere', shapes: { any: [{ label: 'A' }, { concept: TONGS }] } }]
-    const laid = withPackShapesLaid(holding(CHURN), deep, () => [BELLOWS, TONGS, CHURN].map((id) => conceptById(id) !== undefined))
+    const laid = withPackShapesLaid(YARD, holding(CHURN), deep, () => [BELLOWS, TONGS, CHURN].map((id) => conceptById(id) !== undefined))
     expect(laid).toEqual([false, true, true])
   })
 
   it('places the shapes as a batch does where the same concepts are laid by hand: the outline, the size, the colours, the label and the data flow of the file', () => {
     hand([smithy()])
     const ops = [{ op: 'addShape', concept: BELLOWS }, { op: 'addShape', concept: ANVIL }]
-    const through = withPackShapesLaid(blank(), ops, () => applyOps(blank(), ops))
+    const through = withPackShapesLaid(YARD, blank(), ops, () => applyOps(blank(), ops))
     layCopiedConcepts([conceptOfReadShape('smithy', 'bellows', bellows(), 'Smithy tools')!.concept, conceptOfReadShape('smithy', 'anvil', anvil(), 'Smithy tools')!.concept])
     const byHand = applyOps(blank(), ops)
     expect(shapes(through.doc)).toEqual(shapes(byHand.doc))
@@ -92,7 +95,7 @@ describe('a batch run with the shapes of installed packs laid', () => {
   it('reads the run row of a laid shape during the run and not after it', () => {
     hand([smithy()])
     const unlaid = takes(BELLOWS)
-    expect(withPackShapesLaid(blank(), [BELLOWS], () => takes(BELLOWS))).toBe(45)
+    expect(withPackShapesLaid(YARD, blank(), [BELLOWS], () => takes(BELLOWS))).toBe(45)
     expect(takes(BELLOWS)).toBe(unlaid)
   })
 
@@ -107,7 +110,7 @@ describe('a batch run with the shapes of installed packs laid', () => {
     }
     let caught: unknown
     try {
-      withPackShapesLaid(holding(CHURN), [{ concept: BELLOWS }], run)
+      withPackShapesLaid(YARD, holding(CHURN), [{ concept: BELLOWS }], run)
     } catch (error) {
       caught = error
     }
@@ -120,15 +123,15 @@ describe('a batch run with the shapes of installed packs laid', () => {
   it('asks the pictures anew for a shape that was asked before it was laid', () => {
     hand([smithy()])
     expect(tile(BELLOWS), 'asked while it is not laid: no tile, and that answer is kept').toBeNull()
-    expect(withPackShapesLaid(blank(), [BELLOWS], () => tile(BELLOWS))).not.toBeNull()
+    expect(withPackShapesLaid(YARD, blank(), [BELLOWS], () => tile(BELLOWS))).not.toBeNull()
     expect(tile(BELLOWS)).toBeNull()
   })
 
   it('puts back, after a run inside a run, what the outer run laid', () => {
     hand([smithy(), dairy()])
-    withPackShapesLaid(blank(), [BELLOWS], () => {
+    withPackShapesLaid(YARD, blank(), [BELLOWS], () => {
       const outer = conceptById(BELLOWS)
-      const inner = withPackShapesLaid(blank(), [CHURN], () => [conceptById(BELLOWS), conceptById(CHURN)?.id])
+      const inner = withPackShapesLaid(YARD, blank(), [CHURN], () => [conceptById(BELLOWS), conceptById(CHURN)?.id])
       expect(inner).toEqual([outer, CHURN])
       expect(inner[0]).toBe(outer)
       expect(conceptById(BELLOWS)).toBe(outer)
@@ -147,7 +150,7 @@ describe('what stood before a batch', () => {
     layCopiedConcepts(laidByHand)
     const rows = new Map([[BELLOWS, { takes: 7 }], [CHURN, { takes: 9 }]])
     layCopiedRuns(rows)
-    const during = withPackShapesLaid(blank(), [BELLOWS], () => ({ churn: conceptById(CHURN), bellows: conceptById(BELLOWS)?.name, takes: [takes(CHURN), takes(BELLOWS)] }))
+    const during = withPackShapesLaid(YARD, blank(), [BELLOWS], () => ({ churn: conceptById(CHURN), bellows: conceptById(BELLOWS)?.name, takes: [takes(CHURN), takes(BELLOWS)] }))
     expect(during.churn).toBe(laidByHand[0])
     expect(during.bellows, 'for an id that both say, the shape of the look').toBe(copiedShapeName('Name of bellows', 'Smithy tools'))
     expect(during.takes).toEqual([9, 45])
@@ -160,17 +163,17 @@ describe('what stood before a batch', () => {
 
   it('gives way, for the run, to a shape of the look whose file says nothing of a run', () => {
     hand([smithy()])
-    const ofTheLook = withPackShapesLaid(blank(), [TONGS], () => takes(TONGS))
+    const ofTheLook = withPackShapesLaid(YARD, blank(), [TONGS], () => takes(TONGS))
     layCopiedConcepts([byHand(TONGS, 'Tongs by hand')])
     layCopiedRuns(new Map([[TONGS, { takes: 7 }]]))
     expect(ofTheLook).not.toBe(7)
-    expect(withPackShapesLaid(blank(), [TONGS], () => takes(TONGS))).toBe(ofTheLook)
+    expect(withPackShapesLaid(YARD, blank(), [TONGS], () => takes(TONGS))).toBe(ofTheLook)
     expect(takes(TONGS)).toBe(7)
   })
 })
 
 describe('what a batch is laid, by how the packs stand', () => {
-  const laidIn = (doc: ArchDocument, ops: unknown, ...ids: string[]): boolean[] => withPackShapesLaid(doc, ops, () => ids.map((id) => conceptById(id) !== undefined))
+  const laidIn = (doc: ArchDocument, ops: unknown, ...ids: string[]): boolean[] => withPackShapesLaid(YARD, doc, ops, () => ids.map((id) => conceptById(id) !== undefined))
 
   it('lays nothing where a workspace is named and was not looked at yet', () => {
     expect(packsHere()).toEqual({ look: 'not-yet' })
@@ -183,13 +186,13 @@ describe('what a batch is laid, by how the packs stand', () => {
     const NO_FILE = copiedShapeId('smithy', 'hammer')!
     const drawing = [GONE, NO_FILE, CHURN].reduce((doc, concept) => ({ ...doc, nodes: { ...doc.nodes, ...holding(concept).nodes } }), blank())
     expect(laidIn(drawing, [], GONE, NO_FILE, CHURN)).toEqual([false, false, false])
-    const through = withPackShapesLaid(drawing, [{ op: 'addShape', label: 'Beside them' }], () => applyOps(drawing, [{ op: 'addShape', label: 'Beside them' }]))
+    const through = withPackShapesLaid(YARD, drawing, [{ op: 'addShape', label: 'Beside them' }], () => applyOps(drawing, [{ op: 'addShape', label: 'Beside them' }]))
     for (const node of Object.values(drawing.nodes)) expect(through.doc.nodes[node.id]).toEqual(node)
   })
 
   it('lays the shapes of the workspace that was named last, and nothing of the one before', () => {
     hand([smithy()])
-    const second = keepShapesOfWorkspace()
+    const second = keepShapesOfWorkspace(YARD)
     expect(laidIn(blank(), [BELLOWS, CHURN], BELLOWS, CHURN), 'the second is not looked at yet').toEqual([false, false])
     second([dairy()])
     hand([smithy()])
@@ -216,7 +219,7 @@ describe('what a batch is laid, by how the packs stand', () => {
 })
 
 describe('the name of a laid shape, and what an answer holds of a pack', () => {
-  const nameIn = (id: string): string | undefined => withPackShapesLaid(blank(), [id], () => conceptById(id)?.name)
+  const nameIn = (id: string): string | undefined => withPackShapesLaid(YARD, blank(), [id], () => conceptById(id)?.name)
 
   it("joins the shape's own name and the name that the look says of the pack: its own, its folder's, the same for two packs, and whole at any length", () => {
     const LONG = 'A name as long as the list lets it be '.repeat(3).trim()
@@ -230,7 +233,7 @@ describe('the name of a laid shape, and what an answer holds of a pack', () => {
   it("holds, in the answer of a batch, the id and the label of the shape and neither its pack's name nor its own name or hint", () => {
     hand([smithy()])
     const ops = [{ op: 'addShape', concept: BELLOWS }, { op: 'addShape', concept: TONGS, label: 'Grip' }, { op: 'connect', from: 'Label of bellows', to: 'Grip' }]
-    const answer = JSON.stringify(withPackShapesLaid(blank(), ops, () => applyOps(blank(), ops)))
+    const answer = JSON.stringify(withPackShapesLaid(YARD, blank(), ops, () => applyOps(blank(), ops)))
     expect(answer).toContain(BELLOWS)
     expect(answer).toContain('Label of bellows')
     for (const word of ['Smithy tools', 'Name of bellows', 'Hint of bellows', 'Name of tongs', 'Hint of tongs']) expect(answer, word).not.toContain(word)
@@ -241,7 +244,7 @@ describe('the name of a laid shape, and what an answer holds of a pack', () => {
     const bare = shapes(applyOps(blank(), ops).doc)
     hand([smithy()])
     let laid = false
-    const through = withPackShapesLaid(blank(), ops, () => {
+    const through = withPackShapesLaid(YARD, blank(), ops, () => {
       laid = conceptById(BELLOWS) !== undefined
       return applyOps(blank(), ops)
     })
@@ -255,9 +258,9 @@ describe('the same drawing by one batch and by two', () => {
     hand([readPack('lobby', 'Lobby', readShape('bench', { run: { role: 'none' } }), readShape('plant', { run: { role: 'none' } }))])
     const place = [{ op: 'addShape', concept: copiedShapeId('lobby', 'bench'), label: 'Bench' }, { op: 'addShape', concept: copiedShapeId('lobby', 'plant'), label: 'Plant' }]
     const join = [{ op: 'connect', from: 'Bench', to: 'Plant' }]
-    const one = withPackShapesLaid(blank(), [...place, ...join], () => applyOps(blank(), [...place, ...join])).doc
-    const placed = withPackShapesLaid(blank(), place, () => applyOps(blank(), place)).doc
-    const two = withPackShapesLaid(placed, join, () => applyOps(placed, join)).doc
+    const one = withPackShapesLaid(YARD, blank(), [...place, ...join], () => applyOps(blank(), [...place, ...join])).doc
+    const placed = withPackShapesLaid(YARD, blank(), place, () => applyOps(blank(), place)).doc
+    const two = withPackShapesLaid(YARD, placed, join, () => applyOps(placed, join)).doc
     expect(lines(two)).toHaveLength(1)
     expect(lines(two)).toEqual(lines(one))
     expect(shapes(two)).toEqual(shapes(one))
@@ -276,7 +279,7 @@ describe('what is kept of the packs, after a batch', () => {
       { op: 'updateShape', shape: 'First', label: 'Changed', kind: 'diamond', size: { width: 333, depth: 222, height: 111 }, style: { fill: '#123456', stroke: '#654321', opacity: 0.5 }, locked: true },
     ]
     const batch = (): string => {
-      const result = withPackShapesLaid(blank(), ops, () => {
+      const result = withPackShapesLaid(YARD, blank(), ops, () => {
         const laid = conceptById(BELLOWS)!
         expect(laid.size).not.toBe(ofTheApp.size)
         expect(laid.size).not.toBe(given.shapes[0].shape.size)
@@ -307,7 +310,7 @@ describe('a look at the packs that throws', () => {
       return []
     })
     const nextTurn = (): void => void (turn.looked = false)
-    const laid = (): boolean[] => withPackShapesLaid(blank(), [BELLOWS, CHURN], () => [BELLOWS, CHURN].map((id) => conceptById(id) !== undefined))
+    const laid = (): boolean[] => withPackShapesLaid(YARD, blank(), [BELLOWS, CHURN], () => [BELLOWS, CHURN].map((id) => conceptById(id) !== undefined))
     const byHand: ConceptSpec = { ...conceptById('agent')!, id: TONGS, name: 'Tongs by hand' }
     layCopiedConcepts([byHand])
 
@@ -315,7 +318,7 @@ describe('a look at the packs that throws', () => {
     nextTurn()
     Object.assign(turn, { stands: [dairy()], breaks: true })
     let ran = false
-    expect(() => withPackShapesLaid(blank(), [BELLOWS, CHURN], () => void (ran = true))).toThrow('the look broke')
+    expect(() => withPackShapesLaid(YARD, blank(), [BELLOWS, CHURN], () => void (ran = true))).toThrow('the look broke')
     expect(ran).toBe(false)
     expect([conceptById(BELLOWS), conceptById(CHURN)]).toEqual([undefined, undefined])
     expect(conceptById(TONGS)).toBe(byHand)
@@ -327,7 +330,7 @@ describe('a look at the packs that throws', () => {
 })
 
 describe('operations that are no plain data', () => {
-  const runs = (ops: unknown): string => withPackShapesLaid(blank(), ops, () => 'ran')
+  const runs = (ops: unknown): string => withPackShapesLaid(YARD, blank(), ops, () => 'ran')
 
   it('end without a throw: a function, a date, a map, a ring of objects, a getter that throws and a proxy that refuses to be read', () => {
     hand([smithy()])
@@ -345,21 +348,21 @@ describe('operations that are no plain data', () => {
     hand([smithy()])
     let nested: unknown = BELLOWS
     for (let depth = 0; depth < 100_000; depth++) nested = depth % 2 ? [nested] : { inner: nested }
-    expect(withPackShapesLaid(blank(), nested, () => conceptById(BELLOWS) !== undefined)).toBe(true)
+    expect(withPackShapesLaid(YARD, blank(), nested, () => conceptById(BELLOWS) !== undefined)).toBe(true)
     const sparse: unknown[] = []
     sparse.length = 4_294_967_295
     sparse[4_000_000_000] = BELLOWS
-    expect(withPackShapesLaid(blank(), [sparse, { length: 3, 0: TONGS }], () => [BELLOWS, TONGS].map((id) => conceptById(id) !== undefined))).toEqual([true, true])
+    expect(withPackShapesLaid(YARD, blank(), [sparse, { length: 3, 0: TONGS }], () => [BELLOWS, TONGS].map((id) => conceptById(id) !== undefined))).toEqual([true, true])
   })
 })
 
 describe('the type of a run', () => {
   it('refuses a run that answers a promise: a run is not awaited', () => {
     // @ts-expect-error A run that answers a promise is refused by the type.
-    const awaited = (): unknown => withPackShapesLaid(blank(), [], async () => 1)
+    const awaited = (): unknown => withPackShapesLaid(YARD, blank(), [], async () => 1)
     // @ts-expect-error So is a run that answers a promise at times.
-    const awaitedAtTimes = (): unknown => withPackShapesLaid(blank(), [], (): number | Promise<number> => 1)
-    const plain = (): number => withPackShapesLaid(blank(), [], () => 1)
+    const awaitedAtTimes = (): unknown => withPackShapesLaid(YARD, blank(), [], (): number | Promise<number> => 1)
+    const plain = (): number => withPackShapesLaid(YARD, blank(), [], () => 1)
     expect([typeof awaited, typeof awaitedAtTimes, plain()]).toEqual(['function', 'function', 1])
   })
 })

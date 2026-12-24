@@ -31,6 +31,7 @@ import { roomLightCommands } from './roomLight'
 import { sankeyCommands } from './sankey'
 import { sankeyBendKeyCommands } from './sankeyBendKeys'
 import { sankeyAddCommands } from './sankeyAdd'
+import { legendOfLinesCommands } from './legendOfLines'
 import { selectCommands } from './select'
 import { slowTurnCommands } from './slowTurnSwitch'
 import { wireframeCommands } from './wireframeSwitch'
@@ -109,6 +110,7 @@ export function commandDefs(): CommandDef[] {
     ...insertCommands(),
     // “Add a Sankey”: of the table on the clipboard, else a starter.
     ...sankeyAddCommands(),
+    ...legendOfLinesCommands(),
     // What is changed of a picked Sankey: its style, and whether its columns step down in 3D.
     ...sankeyCommands(),
     // Before the keys of a connector and the edit commands: with the dot of a band in hand the arrow keys move its bend and Delete straightens it.

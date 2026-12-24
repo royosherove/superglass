@@ -292,3 +292,39 @@ describe('the lines of a 3D model file have a bound', () => {
     expect(`${bytes.length} ${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}`).toBe('15152432 994b98a926c18ec6')
   })
 })
+
+/** The drawing with the word on every connector: each is a pair of lines where a pair is laid. */
+const withTheWord = (doc: ArchDocument): ArchDocument => ({ ...doc, edges: Object.fromEntries(Object.entries(doc.edges).map(([id, edge]) => [id, { ...edge, means: 'trusts' as const }])) })
+
+/** The triangles that a build counted for its lines and those that it made. */
+function linesOf(doc: ArchDocument): { counted: number; made: number } {
+  const model = buildModel(doc, { labels: false })
+  const made = trianglesOfLines(model.root)
+  model.dispose()
+  return { counted: model.lineTriangles, made }
+}
+
+describe('the pairs of lines of a 3D model file at the bound of its lines', () => {
+  withFileReader()
+
+  it('a long dashed line that is under the bound as one line and past it as a pair is built as its one line', () => {
+    const one = asRead(ropes([{ length: 2_000_000, dash: 'dashed' }]))
+    const single = linesOf(one)
+    expect(single.counted * 2).toBeGreaterThan(MAX_LINE_TRIANGLES)
+    expect(linesOf(withTheWord(one))).toEqual(single)
+  })
+
+  it('all of the pairs of a file or none: a short pair beside that long line is its one line too', () => {
+    const two = asRead(ropes([{ length: 400, dash: 'solid' }, { length: 2_000_000, dash: 'dashed' }]))
+    const alone = asRead(ropes([{ length: 400, dash: 'solid' }]))
+    expect(linesOf(withTheWord(alone)).made).toBe(linesOf(alone).made * 2)
+    expect(linesOf(withTheWord(two))).toEqual(linesOf(two))
+  })
+
+  it('where the single lines pass the bound too, the refusal is that of the same drawing without the word', () => {
+    const past = thinDotted()
+    const said = refused(past).said
+    expect(numbersSaid(said)[0]).toBeGreaterThan(MAX_LINE_TRIANGLES)
+    expect(refused(withTheWord(past)).said).toBe(said)
+  })
+})

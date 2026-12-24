@@ -66,6 +66,19 @@ export const END = 'end'
 /** The words that the spec keeps for itself: no stage has one as its name. */
 export const NO_STAGE_NAME: readonly string[] = ['start', END, 'foreman']
 
+/**
+ * The facts of a stage that a person gives it in a drawing made by hand, each written under the key of the
+ * spec of its name; a stage must say the first. A table of that road alone: a folder that is read draws no
+ * fact on a stage.
+ */
+export const STAGE_SAYS = ['prompt', 'inputs', 'outputs'] as const
+
+/** The facts of a gate that a person gives it in a drawing made by hand, written under the keys of the spec of their names: a gate must say both. A table of that road alone. */
+export const GATE_SAYS = ['prompt', 'outputs'] as const
+
+/** The names that the start and the end bear in a drawing of a folder: the labels of the two shapes of the pack. */
+export const UNNAMED = { start: 'Start', end: 'End' } as const
+
 /** The keys by which a file names what its lines lead to: workers, stages and a runner. */
 export const LEADS_TO = {
   /** The runner of the factory's workers, of a worker and of an automation. */

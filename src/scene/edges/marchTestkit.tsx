@@ -5,6 +5,8 @@ import type { ReactNode } from 'react'
 import * as THREE from 'three'
 import type { WebGLRenderer } from 'three'
 import type { EdgeLineObject } from './lineMaterial'
+import { marchSteps } from './march'
+import type { MarchStage } from './march'
 
 /**
  * A stage for the rows of the march: a react-three-fiber scene with no graphics card behind it, as
@@ -72,6 +74,44 @@ export function madeStage(frames: 'demand' | 'never'): MadeStage {
     end() {
       act(() => root.unmount())
       globalThis.IS_REACT_ACT_ENVIRONMENT = undefined
+    },
+  }
+}
+
+/**
+ * The steps of the march on a stage, a clock and timers of the row's own: no row reads the real clock or waits.
+ * `says` hands what the stage answers beyond its clock: whether a step counts, whether it is presented.
+ */
+export function madeSteps(says: Pick<MarchStage, 'counts' | 'presents'> = {}) {
+  const stage = { moves: true, asked: 0, at: 5000, timers: new Map<number, { run: () => void; ms: number }>(), made: 0 }
+  const steps = marchSteps({
+    invalidate: () => void stage.asked++,
+    moves: () => stage.moves,
+    now: () => stage.at,
+    setTimer: (run, ms) => {
+      stage.timers.set(++stage.made, { run, ms })
+      return stage.made
+    },
+    clearTimer: (timer) => void stage.timers.delete(timer),
+    ...says,
+  })
+  return {
+    stage,
+    steps,
+    /** One frame of the stage that takes `took` milliseconds. */
+    frame(took = 4) {
+      steps.began()
+      steps.frame()
+      stage.at += took
+      steps.ended()
+    },
+    /** The time of the one timer comes, at `at` on the clock where the row says so: how long the timer was set for. */
+    due(at?: number): number {
+      const [[timer, { run, ms }]] = [...stage.timers]
+      stage.timers.delete(timer)
+      stage.at = at ?? stage.at + ms
+      run()
+      return ms
     },
   }
 }

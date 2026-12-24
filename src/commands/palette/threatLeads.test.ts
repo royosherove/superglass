@@ -168,7 +168,10 @@ const TRUST = [moved('tru', 'c4-infrastructure-node', 'trust-boundary'), ...['tr
 /** What the two boundaries add to each of the eight lists: nothing in the classic UI's list opened by “/”, where the walk names no older row for these typings. */
 const OF_THE_BOUNDARIES: readonly (readonly string[])[] = [TRUST, [], TRUST, [], TRUST, TRUST, TRUST, TRUST]
 /** What is said of each of the eight lists, in the order of `LISTS`. */
-const SAID_OF: readonly (readonly string[])[] = OF_THE_NODES.map((nodes, at) => [...IN_EVERY_LIST, ...nodes, ...OF_THE_BOUNDARIES[at]])
+/** In Basic the legend of the pack is the first row that Enter runs for “legend”: the command that adds a legend of the lines came after it and steps aside for it. */
+const LEGEND_OF_THE_LINES = 'legend: insert.legend -> insert.concept.threat-legend'
+const OF_THE_LEGEND: readonly (readonly string[])[] = [[], [], [LEGEND_OF_THE_LINES], [LEGEND_OF_THE_LINES], [], [], [LEGEND_OF_THE_LINES], [LEGEND_OF_THE_LINES]]
+const SAID_OF: readonly (readonly string[])[] = OF_THE_NODES.map((nodes, at) => [...IN_EVERY_LIST, ...nodes, ...OF_THE_BOUNDARIES[at], ...OF_THE_LEGEND[at]])
 
 describe('the list of commands with the pack “Threat modelling”', () => {
   it.each(LISTS.map((list, at) => [...list, at] as const))('leads with one of the fourteen only where nothing led before and for the typings said (the %s UI, %s, opened by “/”: %s)', (shell, state, afterTheKey, at) => {

@@ -267,11 +267,11 @@ describe('the playback action, as the server reads it', () => {
 
   it('goes on refusing what it refused before, in the same words', () => {
     const doc = reference()
-    expect(refused(doc, { type: 'playback', do: 'rewind' })).toContain('"do" must be one of "play", "pause", "restart", "step", "back", "seek"')
+    expect(refused(doc, { type: 'playback', do: 'rewind' })).toContain('"do" must be one of "play", "pause", "restart", "step", "back", "seek", "speed", "allWork"')
     expect(refused(doc, { type: 'playback', do: 'seek' })).toContain('"seek" needs where to go')
     expect(refused(doc, { type: 'playback', do: 'seek', beat: 1, time: 2 })).toContain('give either "beat" (a step) or "time" (a moment), not both')
     expect(refused(doc, { type: 'playback', do: 'play', beat: -1 })).toContain('"beat" must be the number of a step')
-    expect(refused(doc, { type: 'playback', do: 'play', speed: 2 })).toContain('unknown field "speed". Fields here: "do", "beat", "time", "follow", "pick".')
+    expect(refused(doc, { type: 'playback', do: 'play', speed: 2 })).toContain('"speed" goes with "do": "speed" alone: "play" takes no speed.')
     // a step that is not there cannot be refused here (the run is the tab's): the tab goes to the last one and says where it is
     expect(resolveUiActions(doc, { type: 'playback', do: 'seek', beat: 99 })).toEqual([{ type: 'playback', do: 'seek', beat: 99 }])
   })

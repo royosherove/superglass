@@ -213,6 +213,6 @@ describe('the parts', () => {
     const ways = (id: string, answers: Answers = {}) => (blockDocument(id, answers) as Block).ways
     expect(ways('review', { review: 'agent-first' }).outs).toEqual([{ from: 'n_risk_router', on: 'routine' }, { from: 'n_reviewers', on: 'approved' }])
     for (const id of ['checks', 'review', 'release-gate']) expect(ways(id).backs.map((back) => back.to), id).toContain('coding-agents')
-    expect(blockDocument('nothing')).toEqual({ refused: 'There is no block “nothing”. The blocks are: tickets, coding-agents, checks, review, release-gate, deploy.' })
+    expect(blockDocument('nothing')).toEqual({ refused: 'There is no block “nothing”. The blocks are: tickets, coding-agents, checks, review, release-gate, deploy, mailbox, mail-filter, mail-batch, email-agent, reply-approval.' })
   })
 })

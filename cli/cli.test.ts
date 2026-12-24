@@ -306,6 +306,27 @@ describe('on a file, with no server', () => {
     }
   })
 
+  it('places a shape of a pack that is installed in the workspace named by --dir: in a new drawing with operations, by add-shape and by apply; a dry run places nothing', async () => {
+    const boatyard = path.join(dir, 'boatyard')
+    await mkdir(path.join(boatyard, 'packs', 'ropewalk', 'shapes'), { recursive: true })
+    await writeFile(path.join(boatyard, 'packs', 'ropewalk', 'superglass-pack.json'), JSON.stringify({ format: 'superglass-pack', version: 1, name: 'The ropewalk', about: 'Made up for a row.', brings: { shapes: { contract: 1 } } }))
+    await writeFile(path.join(boatyard, 'packs', 'ropewalk', 'shapes', 'spool.json'), JSON.stringify({ name: 'Spool', hint: 'Winds the rope', group: 'Work and code', kind: 'cylinder' }))
+    const spool = 'x-ropewalk.spool'
+    const made = await arch3d(['new', 'Rigging', '--from-ops', '-', '--dir', boatyard], { stdin: JSON.stringify([{ op: 'addShape', concept: spool }]) })
+    expect([made.code, made.err]).toEqual([0, ''])
+    expect((await arch3d(['add-shape', 'rigging', '--concept', spool, '--label', 'Second', '--dir', boatyard])).code).toBe(0)
+    const tried = await arch3d(['apply', 'rigging', '-', '--dry-run', '--dir', boatyard], { stdin: JSON.stringify([{ op: 'addShape', concept: spool, label: 'Tried' }]) })
+    expect(tried.code).toBe(0)
+    expect((await arch3d(['apply', 'rigging', '-', '--dir', boatyard], { stdin: JSON.stringify([{ op: 'addShape', concept: spool, label: 'Third' }]) })).code).toBe(0)
+    const written = JSON.parse(await readFile(path.join(boatyard, 'rigging.superglass.json'), 'utf8')) as { nodes: Record<string, { label: string; concept?: string; kind: string }> }
+    expect(Object.values(written.nodes).map(({ label, concept, kind }) => [label, concept, kind])).toEqual([['Spool', spool, 'cylinder'], ['Second', spool, 'cylinder'], ['Third', spool, 'cylinder']])
+    const wrong = await arch3d(['add-shape', 'rigging', '--concept', 'x-ropewalk.reel', '--dir', boatyard])
+    expect(wrong.code).toBe(EXIT.refused)
+    expect(wrong.err).toContain('(a pack "ropewalk"), and the pack "ropewalk" is read and has no such shape. The packs of the workspace and the ids of their shapes are listed by the catalogue command ("superglass catalogue --packs", then "--pack <folder>"), the get_catalogue tool ("packs", then "pack") and GET /api/packs.')
+    const listed = await arch3d(['catalogue', '--pack', 'ropewalk', '--dir', boatyard])
+    expect(listed.out).toContain(spool)
+  })
+
   it('refuses what cannot be applied, changes nothing, and exits with 4', async () => {
     const before = await readFile(path.join(dir, file), 'utf8')
     const typo = await arch3d(['connect', file, 'Dev', 'Plannr'], { cwd: dir })
@@ -313,7 +334,7 @@ describe('on a file, with no server', () => {
     expect(typo.err).toContain('superglass: "to" "Plannr" is not the id or the label of a shape in the diagram. Did you mean "Planner"?')
     const copied = await arch3d(['add-shape', file, '--concept', 'x-acme.router'], { cwd: dir })
     expect(copied.code).toBe(EXIT.refused)
-    expect(copied.err).toContain('"concept" "x-acme.router" has the form of the id of a shape from a pack in the workspace\'s "packs" folder (a pack "acme"), and no operation takes such an id. If that pack is there, a person adds the shape in the app, with "/" and its name. One that is on a diagram already is changed by its own id from the outline, such as "n1".')
+    expect(copied.err).toContain('"concept" "x-acme.router" has the form of the id of a shape from a pack in the workspace\'s "packs" folder (a pack "acme"), and no pack is read here. Packs are read for a diagram in a workspace: work against a server or with "--dir".')
     const batch = await arch3d(['apply', file, '-', '--json'], { cwd: dir, stdin: '[{"op":"layout"},{"op":"addShape","concept":"servce"}]' })
     expect(batch.code).toBe(EXIT.refused)
     expect(JSON.parse(batch.err)).toMatchObject({ exit: EXIT.refused, opIndex: 1, error: expect.stringContaining('ops[1] (addShape)') })

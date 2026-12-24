@@ -9,7 +9,7 @@ import { FACTORY_VIEW_IDS } from '../src/api'
 import type { UiAction, UiFactoryLens } from '../src/api'
 import { show, showBare, showId } from '../src/api/fields'
 import { noPhasesSaid } from '../src/api/phasesSaid'
-import { BREAKPOINT_VERBS, droppedSaid, EVERY_PHASE, FLOW_VERBS, isAddedViewId, leftUnopened, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, PHASE_STEPS, phaseFromOutside, phaseStepOf, POSE_LIKE, presentsAlone, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, slideAsked, SLIDE_WORDS, stepOrNamedSaid, toldBack, WINDOW_WORDS, ZOOM_PERCENT } from '../src/api/view'
+import { BREAKPOINT_VERBS, droppedSaid, EVERY_PHASE, FLOW_VERBS, isAddedViewId, leftUnopened, letsWorkGo, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, PHASE_STEPS, phaseFromOutside, phaseStepOf, POSE_LIKE, presentsAlone, readSpeed, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, slideAsked, SLIDE_WORDS, SPEED_TAKES, SPEED_WORDS, stepOrNamedSaid, toldBack, WINDOW_WORDS, ZOOM_PERCENT } from '../src/api/view'
 import type { ShapeIsField, ShowOnlyField, UiSlide } from '../src/api/view'
 import type { ArchDocument, Projection } from '../src/model/types'
 import type { Connection } from './backend'
@@ -83,6 +83,7 @@ interface ShownTyped {
   beat?: number
   time?: number
   work?: string | number
+  speed?: string | number
   pick?: string
   present?: boolean
   slide?: UiSlide
@@ -90,14 +91,15 @@ interface ShownTyped {
 
 /** What show_scenario says it showed: a part for each thing that was typed, none for what was left out. A step is said by the number that was typed: 1 is the first. */
 export function shownWords(typed: ShownTyped): string[] {
-  const { part, whatIf, lens, play, beat, time, work, pick, present, slide } = typed
+  const { part, whatIf, lens, play, beat, time, work, speed, pick, present, slide } = typed
   const noWhatIf = whatIf !== undefined && isNone(whatIf)
   return [
     part ? `its ${part}` : '',
     whatIf === undefined ? '' : noWhatIf ? 'with no what-if' : `with the what-if ${show(whatIf)}`,
     lens ? `lens ${lens}` : '',
     beat !== undefined ? (play ? `playing from step ${beat}` : `at step ${beat}`) : time !== undefined ? (play ? `playing from ${time} s in` : `${time} s in`) : play ? 'playing' : '',
-    work !== undefined ? `asked to follow ${typeof work === 'number' ? `piece of work ${work}` : work === 'lead' || work === 'first' ? 'the lead' : work === 'failed' ? 'the first piece of work that failed' : `the ${work} piece of work`}` : '',
+    work === undefined ? '' : letsWorkGo(work) ? 'asked to stop following a piece of work' : `asked to follow ${typeof work === 'number' ? `piece of work ${work}` : work === 'lead' || work === 'first' ? 'the lead' : work === 'failed' ? 'the first piece of work that failed' : `the ${work} piece of work`}`,
+    speed === undefined ? '' : typeof speed === 'number' ? `asked to play at ${speed}×` : `asked to play one step ${speed}`,
     pick !== undefined ? `pointing at ${show(pick)}` : '',
     present === undefined ? '' : present ? 'presenting' : 'not presenting',
     slide === undefined ? '' : `turning to ${slideAsked(slide)}`,
@@ -455,7 +457,7 @@ export function registerShowScenario(server: McpServer, given: ViewToolsGiven): 
     {
       title: 'Show a scenario in the app',
       description:
-        'The one view tool of the AI factory: take the user\'s tab to the AI factory interface and, as given, to a scenario, a view, the part of the scenario that plays, a what-if, a lens, a step or a moment, a piece of work to follow and a shape to point at; or start a presentation where the tab is, which the user walks slide by slide with their own keys ("present": true alone changes no interface), and turn its slide when they ask ("slide"); or do what the user does with a breakpoint ("breakpoint" alone changes no interface, no view and no scenario). For "show me how a ticket becomes a pull request", "play the busy day", "go to the step where CI fails", "show me where memory is read and written" ("lens": "memory"), "why did pull request 27 take so long" ("view": "observe", "work": 27, "pick": the shape). It changes what they see, never the diagram. ' +
+        'The one view tool of the AI factory: take the user\'s tab to the AI factory interface and, as given, to a scenario, a view, the part of the scenario that plays, a what-if, a lens, a step or a moment, a piece of work to follow and a shape to point at; or set how fast it plays ("speed" alone changes nothing else); or start a presentation where the tab is, which the user walks slide by slide with their own keys ("present": true alone changes no interface), and turn its slide when they ask ("slide"); or do what the user does with a breakpoint ("breakpoint" alone changes no interface, no view and no scenario). For "show me how a ticket becomes a pull request", "play the busy day", "go to the step where CI fails", "show me where memory is read and written" ("lens": "memory"), "why did pull request 27 take so long" ("view": "observe", "work": 27, "pick": the shape). It changes what they see, never the diagram. ' +
         'Views: build (the drawing and its run properties), story (the lead, step by step, with captions), simulate (the load in time, with the scorecard), observe (the record of the run, as a trace), bottleneck (the load in time, with the one place that limits how much gets done and the things to try on it), movie (the lead filmed along its camera marks, to play and to export), phases (the drawing as of each phase, with the numbers of every phase side by side). The answer says whether anyone saw it.',
       inputSchema: z.strictObject({
         id: diagramId,
@@ -467,9 +469,17 @@ export function registerShowScenario(server: McpServer, given: ViewToolsGiven): 
         play: z.boolean().optional().describe('true: play it from where it is. Default false.'),
         beat: z.number().int().min(1).optional().describe('Go to this step and stop there (with "play": play from it), numbered as get_diagram and set_scenario number them: 1 is the first. A step that is not there is refused, with how many there are.'),
         time: z.number().min(0).optional().describe('Instead of "beat": go to this moment, in seconds from the start of the run.'),
-        work: workRef
+        // The words of a piece of work and one more, which follows none. A union says only "Invalid input": the refusal lists what is accepted here.
+        work: z
+          .union([workRef, z.literal('none')], {
+            error: (issue) => `Expected "lead", "slowest", "costliest", "failed", the number of a piece of work (1 is the first that entered) or "none" (stop following), not ${show(issue.input)}`,
+          })
           .optional()
-          .describe('The piece of work to follow: "lead", its number (as run_scenario lists them), or the "slowest", the "costliest" or the first that "failed". ("first" is the older word for "lead".) The answer names the piece of work that is followed; one the run does not have is refused, with how they are numbered. While one is followed, "beat" counts its own hops.'),
+          .describe('The piece of work to follow: "lead", its number (as run_scenario lists them), or the "slowest", the "costliest" or the first that "failed". ("first" is the older word for "lead".) The answer names the piece of work that is followed; one the run does not have is refused, with how they are numbered. While one is followed, "beat" counts its own hops. "none": stop following; in Observe the list shows all work again. Alone, it changes nothing else.'),
+        speed: z
+          .union([z.number(), z.enum(SPEED_WORDS)])
+          .optional()
+          .describe(`How fast the scenario plays: ${SPEED_TAKES}. It plays and pauses nothing. The answer says the speed afterwards, or why it stayed.`),
         pick: z.string().min(1).max(200).optional().describe('What is written on a shape (or its id): select it and bring it into view; in Observe its first row is picked; in the other views what waits for it is lit and framed with it, where work waits for it. While the tab is presenting the shape is brought into view and not left selected.'),
         present: z.boolean().optional().describe('true: present (the interface hidden, the stage full screen, larger captions). Alone, the tab presents where it is: in AI factory the steps of the story are the slides, in Basic the saved views, in the Phases view the phases. The answer names the keys by which the user walks it. false: leave presenting.'),
         slide: z
@@ -487,7 +497,10 @@ export function registerShowScenario(server: McpServer, given: ViewToolsGiven): 
     async (typed) => {
       const { id, scenario, view, part, whatIf, lens, play, beat, time, work, pick, present, slide, interface: taken, breakpoint } = typed
       if (beat !== undefined && time !== undefined) throw new Error('Give either "beat" (a step) or "time" (a moment), not both.')
-      const wanted = { scenario, view, part, whatIf, lens, play, beat: beat === undefined ? undefined : beat - 1, time, work, pick, present, slide, interface: taken, breakpoint }
+      // A number that is no step of the playback bar is refused here, with the list: nothing is sent.
+      const speed = readSpeed(typed.speed)
+      if (typed.speed !== undefined && speed === undefined) throw new Error(`"speed" must be ${SPEED_TAKES}, not ${show(typed.speed)}.`)
+      const wanted = { scenario, view, part, whatIf, lens, play, beat: beat === undefined ? undefined : beat - 1, time, work, speed, pick, present, slide, interface: taken, breakpoint }
       const twoInterfaces = interfaceRefused(wanted)
       if (twoInterfaces !== null) throw new Error(twoInterfaces)
       const actions = scenarioActions(wanted)
@@ -514,7 +527,7 @@ export function registerShowScenario(server: McpServer, given: ViewToolsGiven): 
         // Which piece of work that is, is the run's to say: the server works out the run of the tab's stage and
         // says it. Where it cannot know which part a tab shows (none has reported yet), the tab's own report does.
         const followed =
-          work === undefined
+          work === undefined || letsWorkGo(work)
             ? ''
             : sent.following === undefined
               ? ' get_view says which piece of work the tab now follows ("Following: …").'
@@ -525,8 +538,8 @@ export function registerShowScenario(server: McpServer, given: ViewToolsGiven): 
                   : ` That is ${JSON.stringify(sent.following)}.`
         const page = afterPage(sent)
         if ('only' in page) return say(page.only)
-        // A breakpoint asked alone shows no scenario: whether a tab took it, then the page's own words.
-        if (actions.length === 1 && breakpoint !== undefined) return say(`${seenBy(sent, client.urlOf(name))}${page.ends}`)
+        // A speed, a piece of work let go or a breakpoint asked alone shows no scenario: whether a tab took it, then the page's own words.
+        if (actions[0].type !== 'factory') return say(`${seenBy(sent, client.urlOf(name))}${page.ends}`)
         if (presentsAlone(wanted)) return say(`Asked the tab ${asked}.\n${seenBy(sent, client.urlOf(name))}${page.ends}`)
         const { document } = await client.get(name)
         const why = [...partSaid(document, part), ...(view === 'phases' ? noPhasesSaid(document) : [])].map((line) => `\n${line}`).join('')

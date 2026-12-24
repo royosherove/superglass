@@ -49,6 +49,15 @@ async function workspaceWith(name: string, files: Record<string, string>): Promi
   return dir
 }
 
+/** The folder of the workspace that was named last: the batches of the rows ask for it. */
+let asker = ''
+
+/** Names this workspace as a server does at its start. */
+function named(dir: string): void {
+  asker = dir
+  holdPackSetsOf(dir)
+}
+
 /** The next turn of the process: the look reads the folder anew after it. */
 const nextTurn = (): Promise<void> => new Promise((done) => setImmediate(done))
 
@@ -56,7 +65,7 @@ const nextTurn = (): Promise<void> => new Promise((done) => setImmediate(done))
 function placed(concept: string): { node: NodeItem | undefined; name: string | undefined } {
   const doc: ArchDocument = createDocument()
   const ops = [{ op: 'addShape', concept }]
-  return withPackShapesLaid(doc, ops, () => {
+  return withPackShapesLaid(asker, doc, ops, () => {
     const name = conceptById(concept)?.name
     return { node: name === undefined ? undefined : Object.values(applyOps(doc, ops).doc.nodes)[0], name }
   })
@@ -64,7 +73,7 @@ function placed(concept: string): { node: NodeItem | undefined; name: string | u
 
 describe('a batch with the shapes of the packs of a workspace laid', () => {
   it('places a shape with the outline, the size, the colours, the label and the data flow that its file says, and leaves nothing laid', async () => {
-    holdPackSetsOf(await workspaceWith('two', { [`dyeworks/${PACK_FILE}`]: small('The dye works'), 'dyeworks/shapes/vat.json': VAT, [`laundry/${PACK_FILE}`]: small('The laundry'), 'laundry/shapes/rack.json': RACK }))
+    named(await workspaceWith('two', { [`dyeworks/${PACK_FILE}`]: small('The dye works'), 'dyeworks/shapes/vat.json': VAT, [`laundry/${PACK_FILE}`]: small('The laundry'), 'laundry/shapes/rack.json': RACK }))
     const { node, name } = placed(VAT_ID)
     expect(name).toBe(copiedShapeName('Dye vat', 'The dye works'))
     expect(node).toMatchObject({ concept: VAT_ID, kind: 'cylinder', label: 'Vat', size: { width: 170, depth: 110, height: 50 }, style: { fill: '#7a2d6b', stroke: '#3d2b12' }, sim: { delay: 0.5 } })
@@ -75,7 +84,7 @@ describe('a batch with the shapes of the packs of a workspace laid', () => {
 
   it('lays, after a pack was swapped for another between two turns, the shape of the new one', async () => {
     const dir = await workspaceWith('swapped', { [`dyeworks/${PACK_FILE}`]: small('The dye works'), 'dyeworks/shapes/vat.json': VAT })
-    holdPackSetsOf(dir)
+    named(dir)
     expect(placed(VAT_ID).node).toMatchObject({ kind: 'cylinder', label: 'Vat' })
     await writeFile(path.join(dir, PACKS_FOLDER, `dyeworks/${PACK_FILE}`), small('The new dye works'))
     await writeFile(path.join(dir, PACKS_FOLDER, 'dyeworks/shapes/vat.json'), KETTLE)
@@ -86,19 +95,13 @@ describe('a batch with the shapes of the packs of a workspace laid', () => {
     expect(conceptById(VAT_ID)).toBeUndefined()
   })
 
-  it('lays nothing for a workspace that has no such pack, and the batch refuses the id as before', async () => {
-    holdPackSetsOf(await workspaceWith('bare', { [`laundry/${PACK_FILE}`]: small('The laundry'), 'laundry/shapes/rack.json': RACK }))
+  it('lays nothing for a workspace that has no such pack, and the batch is told that the workspace has no pack of that folder', async () => {
+    const dir = await workspaceWith('bare', { [`laundry/${PACK_FILE}`]: small('The laundry'), 'laundry/shapes/rack.json': RACK })
+    named(dir)
     await nextTurn()
     expect(placed(VAT_ID)).toEqual({ node: undefined, name: undefined })
-    const doc = createDocument()
-    const ops = [{ op: 'addShape', concept: VAT_ID }]
-    let bare = ''
-    try {
-      applyOps(doc, ops)
-    } catch (error) {
-      bare = String(error)
-    }
-    expect(bare).not.toBe('')
-    expect(() => withPackShapesLaid(doc, ops, () => applyOps(doc, ops))).toThrow(bare.replace(/^[A-Za-z]*Error: /, ''))
+    expect(() => applyOps(createDocument(), [{ op: 'addShape', concept: VAT_ID }], { packsOf: dir })).toThrow(
+      `ops[0] (addShape): "concept" "${VAT_ID}" has the form of the id of a shape from a pack in the workspace's "packs" folder (a pack "dyeworks"), and the workspace has no pack "dyeworks". The packs of the workspace and the ids of their shapes are listed by the catalogue command ("superglass catalogue --packs", then "--pack <folder>"), the get_catalogue tool ("packs", then "pack") and GET /api/packs.`,
+    )
   })
 })

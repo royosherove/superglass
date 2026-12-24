@@ -8,9 +8,11 @@ import { aProductGivesWay } from '../model/productShapes'
 import { nameKey } from '../model/shapeFilter'
 import { NAME } from '../name.mjs'
 import { packOfCopiedShape } from '../packs/id'
+import type { PackStands } from '../packs/packStands'
 import { ALSO_CALLED, awsResourceDrawn } from './awsResourceIcons'
 import { closest, distance, show } from './fields'
 import type { Fail } from './fields'
+import { packForBatch } from './packsForBatch'
 import { isTooLongToSearch } from './searchWords'
 
 /** The one sentence for a concept that is not in the catalogue, with those that were most likely meant. */
@@ -24,20 +26,32 @@ function notInCatalogue(written: string, ids: readonly string[]): string {
 /**
  * What the id of a shape of a pack that a person copied into a workspace (src/packs/id.ts) is said to be where no
  * such shape is laid: the clause of every sentence that refuses such an id. It says the id's form and claims no
- * pack: whoever reads a concept here cannot tell whether a pack of that folder is in the workspace. The folder's
- * name has passed the id's form, so no free text of a stranger is said.
+ * pack. The folder's name has passed the id's form, so no free text of a stranger is said.
  */
 export const copiedShapeForm = (folder: string): string => `has the form of the id of a shape from a pack in the workspace's "packs" folder (a pack "${folder}")`
 
+/** How the pack of such an id stands for the batch that names it, in the words of a sentence: one for each word of `PACK_STANDS`, and one where no pack is read here. */
+const PACK_SAID: Record<PackStands | 'none', (folder: string) => string> = {
+  none: () => 'no pack is read here',
+  away: (folder) => `the workspace has no pack "${folder}"`,
+  unreadable: (folder) => `the pack "${folder}" is there and is not read: the list of the packs says why`,
+  read: (folder) => `the pack "${folder}" is read and has no such shape`,
+}
+
+/** Where the packs of a workspace and the ids of their shapes are listed: what a sentence for such an id says to do, for an asker that works in a workspace. */
+const PACKS_LISTED = `The packs of the workspace and the ids of their shapes are listed by the catalogue command ("${NAME.command} catalogue --packs", then "--pack <folder>"), the get_catalogue tool ("packs", then "pack") and GET /api/packs.`
+
+/** What an asker that works in no workspace does instead: its drawing is a file alone. */
+const WORK_IN_A_WORKSPACE = 'Packs are read for a diagram in a workspace: work against a server or with "--dir".'
+
 /**
- * The one sentence of an operation for such an id: what the id is, and what to do instead, true whether the pack
- * is there or not. No shape of the app's is named as the one that was meant.
+ * The one sentence of an operation for such an id that no shape is laid for: what the id is, how its pack stands
+ * for the asker of the batch, and one thing to do. No id, no name of a pack or of a shape and no shape of the
+ * app's is offered.
  */
 function copiedShapeSays(written: string, folder: string): string {
-  return (
-    `"concept" ${show(written)} ${copiedShapeForm(folder)}, and no operation takes such an id. ` +
-    'If that pack is there, a person adds the shape in the app, with "/" and its name. One that is on a diagram already is changed by its own id from the outline, such as "n1".'
-  )
+  const { stands, workspace } = packForBatch(folder)
+  return `"concept" ${show(written)} ${copiedShapeForm(folder)}, and ${PACK_SAID[stands](folder)}. ${workspace ? PACKS_LISTED : WORK_IN_A_WORKSPACE}`
 }
 
 /**
@@ -105,8 +119,8 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
   const named = (spec: ConceptSpec): boolean => [spec.name, awsOwnWords(spec.id).name, awsNameBefore(spec.id)].some((name) => name !== undefined && nameKey(name) === key)
   const concept = conceptById(written) ?? CONCEPTS.find(named) ?? AWS_CONCEPTS.find(named) ?? iconNamed(written)
   if (concept) return concept
-  // The id of a copied pack's shape that is not laid (the server lays none) is said as what it is: a shape of the
-  // app's whose words it holds ("x-acme.database") is not what was meant.
+  // The id of a copied pack's shape that is not laid is said as what it is, with how its pack stands: a shape of
+  // the app's whose words it holds ("x-acme.database") is not what was meant.
   const folder = packOfCopiedShape(written)
   if (folder !== null) return fail(copiedShapeSays(written, folder))
   // A name written as AWS writes a resource type's can mean nothing else: the types nearest to it are named.

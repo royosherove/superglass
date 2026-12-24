@@ -64,7 +64,7 @@ describe('superglass pattern list and show', () => {
     expect((await pattern('show', 'ticket-to-production')).out).toMatch(/^ticket-to-production: Ticket to production\./)
     const missing = await pattern('show', 'nothing')
     expect(missing.code).toBe(EXIT.failed)
-    expect(missing.err).toContain('There is no pattern “nothing”. The patterns are: ticket-to-production.')
+    expect(missing.err).toContain('There is no pattern “nothing”. The patterns are: ticket-to-production, mailbox-to-reply.')
   })
 })
 
@@ -82,6 +82,15 @@ describe('superglass pattern make', () => {
     // What was kept opens with no repair, and the document's check finds nothing in it.
     const saved = parseDocument(await readFile(path.join(dir, 'ticket-to-production.superglass.json'), 'utf8'))
     expect(saved.repairs).toBe(0)
+    expect(checkDocument(saved.doc)).toEqual([])
+  })
+
+  it('makes the mailbox from its answers, and what was kept reads back with no warning and no property kept as written', async () => {
+    const { code, out } = await pattern('make', 'mailbox-to-reply', '--answer', 'mail=400', '--answer', 'kept=half')
+    expect(code).toBe(EXIT.ok)
+    expect(out.split('\n').slice(0, 4)).toEqual([`Created "mailbox-to-reply" in ${dir}`, 'Made “Mailbox to reply”: 400 mails a day, the filter keeps half, each mail goes on by itself, 1 person approves.', 'Answers: mail=400, kept=half, batches=one-by-one, approvers=1.', 'Nothing to fix.'])
+    const saved = parseDocument(await readFile(path.join(dir, 'mailbox-to-reply.superglass.json'), 'utf8'))
+    expect([saved.repairs, saved.warnings, saved.kept]).toEqual([0, [], []])
     expect(checkDocument(saved.doc)).toEqual([])
   })
 

@@ -26,4 +26,11 @@ describe('the last answers given to a pattern, kept in this browser', () => {
     expect(lastAnswersIn('not json', pattern)).toEqual(usual)
     expect(lastAnswersIn(JSON.stringify([1, 2]), pattern)).toEqual(usual)
   })
+
+  it('read a text kept before a second pattern came for the first as before, and open the second with its usual answers', () => {
+    const keptBefore = JSON.stringify({ 'ticket-to-production': { work: 60, review: 'person', reviewers: 2, release: 'pipeline' } })
+    expect(lastAnswersIn(keptBefore, pattern)).toEqual({ work: 60, review: 'person', reviewers: 2, release: 'pipeline' })
+    for (const later of PATTERNS.slice(1)) expect(lastAnswersIn(keptBefore, later), later.id).toEqual(usualAnswers(later))
+    expect(PATTERNS.length).toBeGreaterThan(1)
+  })
 })

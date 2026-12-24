@@ -6,6 +6,7 @@ import { LINE_MEANINGS } from '../model/lineMeaning'
 import { sameName, SHAPE_KINDS } from '../model/shapeFilter'
 import type { ConnectorFilter, ShapeFilter, ShapeRef } from '../model/shapeFilter'
 import { STATE_MAX_LENGTH } from '../model/shapeState'
+import { isCopiedShapeId } from '../packs/id'
 import { findConcept } from './conceptNamed'
 import { didYouMean, Fields, isRecord, show } from './fields'
 import type { Fail } from './fields'
@@ -172,7 +173,8 @@ export function readShapeFilter(f: Fields, fail: Fail, path: string, depth = 0, 
   const ways: OwnWays = new Map()
   const filter: ShapeFilter = { ...readPatterns(f, fail, path, ways) }
   const concepts = readList(f, fail, 'concept', path)
-  if (concepts) filter.concept = once(concepts.map((written) => findConcept(fail, written).id))
+  // The id of a shape of an installed pack is taken as written, laid or not: a rule only compares ids.
+  if (concepts) filter.concept = once(concepts.map((written) => (isCopiedShapeId(written) ? written : findConcept(fail, written).id)))
   put(filter, 'kind', oneOfEach(fail, readList(f, fail, 'kind', path), SHAPE_KINDS, `${path}kind`))
   put(filter, 'family', oneOfEach(fail, readList(f, fail, 'family', path), CONCEPT_GROUPS, `${path}family`))
   put(filter, 'does', oneOfEach(fail, readList(f, fail, 'does', path), DOERS, `${path}does`))

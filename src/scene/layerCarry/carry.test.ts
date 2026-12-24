@@ -1,16 +1,24 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fromAboveSays } from '../../commands/layerSend'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fromAboveSays, layerCarrySays, sendShapes } from '../../commands/layerSend'
+import { pressPhase } from '../../commands/phaseShownTestkit'
 import { toggleSolo } from '../../commands/solo'
+import { BALE, BOLTED, HONEST_DRAWINGS, KEG, LINE, QUAY, QUAY_TAKES, quayFixture, quayOfNoPhase, quayWithoutLater, SPARE, SPENT, stageAtRest, TUB } from '../../commands/zoneQuayTestkit'
+import type { HonestDrawing } from '../../commands/zoneQuayTestkit'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
 import { keepSheetBox } from '../../model/layerSheet'
+import { thereIn } from '../../model/phases'
+import { FIXTURE_PHASES } from '../../model/phasesFixture'
 import { keepBeside } from '../../model/storey'
 import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
+import { takenToLayer } from '../handles/ridersInZone'
 import type { Gesture } from '../interaction/gesture'
 import { createMoveGesture } from '../interaction/gestures/move'
 import type { Mods, PointerSample, PressInfo } from '../interaction/pointer'
 import { useVisuals } from '../interaction/visuals'
+import { moveSet } from '../interaction/zones'
 import { resetLayerMotion } from '../layerMotion/motion'
 import { alongTheStack, carryBarSentence, carryPull, useLayerCarry } from './carry'
 import type { Held } from './feel'
@@ -91,6 +99,20 @@ vi.mock('../layerMotion/motion', async (original) => {
     letGoOfShapes: (...args: Parameters<typeof real.letGoOfShapes>) => {
       keeper.told.push({ call: 'let go', way: args[1], swing: args[3], ids: [...args[0]], held: null, layerOfA: layerOfA() })
       real.letGoOfShapes(...args)
+    },
+  }
+})
+
+/** How often the carry asked what a move to another layer takes; the asker itself is the real one. */
+const riders = vi.hoisted(() => ({ asked: 0 }))
+
+vi.mock('../handles/ridersInZone', async (original) => {
+  const real = await original<typeof import('../handles/ridersInZone')>()
+  return {
+    ...real,
+    takenToLayer: (...args: Parameters<typeof real.takenToLayer>) => {
+      riders.asked += 1
+      return real.takenToLayer(...args)
     },
   }
 })
@@ -917,5 +939,183 @@ describe('from above, where the camera looks down the stack', () => {
     expect(heard).toEqual([['move', to(0, 40)]])
     expect(carry()).toBeNull()
     expect(toasts()).toEqual([fromAboveSays()])
+  })
+})
+
+describe('a zone carried while a phase is shown', () => {
+  const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
+  const LOFT = 'l_loft'
+  const MOD: Partial<Mods> = { shift: true, mod: true }
+
+  /** Opens that drawing with a layer "Loft" above its line, its shapes selected and that phase pressed (null: no phase). */
+  function open(file: ArchDocument, phase: ID | null, { lay, selected, stage }: HonestDrawing = HONEST_DRAWINGS[0]): ArchDocument {
+    lay?.(file)
+    file.layers.push(createLayer('Loft', file.layers.length, LOFT))
+    useDoc.getState().setDocument(file)
+    useUI.setState({ activeLayerId: LINE, selection: { nodeIds: selected, edgeIds: [] } })
+    pressPhase(phase)
+    stage?.()
+    riders.asked = 0
+    return doc()
+  }
+
+  afterEach(() => {
+    stageAtRest()
+    pressPhase(null)
+  })
+
+  const sorted = (ids: readonly ID[] = []): ID[] => [...ids].sort()
+  /** The shapes of `was` that stand on another layer now. */
+  const sentSince = (was: ArchDocument): ID[] => sorted(Object.keys(was.nodes).filter((id) => node(id).layerId !== was.nodes[id].layerId))
+  /** The name of the layer that every shape stands on. */
+  const layerOfEach = (): Record<ID, string | undefined> =>
+    Object.fromEntries(Object.values(doc().nodes).map((shape) => [shape.id, doc().layers.find((layer) => layer.id === shape.layerId)?.name]))
+  /** The shapes that the plan in hand moves. */
+  const planned = (): ID[] => sorted(carry()?.plan.groups.flatMap((group) => group.ids))
+  /** The shapes that the keeper was last told to hold. */
+  const kept = (): ID[] => keeper.told.findLast((one) => one.call === 'hold')?.ids ?? []
+  /** The first number of a sentence. */
+  const numberIn = (sentence: string | undefined): number => Number(/\d+/.exec(sentence ?? '')?.[0])
+
+  /** The quay pressed and carried one floor up, the button still held. */
+  function lift(hand: ID = QUAY, mods: Partial<Mods> = SHIFT) {
+    const { gesture, to } = pressOn(hand, mods)
+    gesture.move(to(0, 60))
+    return { letGo: () => gesture.release(to(0, 60)) }
+  }
+
+  it.each([PILOT, SCALE])('under the later phase %s holds, plans and lands the quay with the shapes that the phase draws in it, as the key does, in one step of Undo', (phase) => {
+    const was = open(quayFixture(), phase)
+    const { sent } = QUAY_TAKES[phase]
+    const { letGo } = lift()
+    expect([sorted(carry()?.carried), sorted(kept()), planned()]).toEqual([sorted(sent), sorted(sent), sorted(sent)])
+    letGo()
+    expect(sentSince(was)).toEqual(sorted(sent))
+    for (const id of [BALE, TUB, BOLTED]) expect(node(id).layerId, id).toBe(LINE)
+    expect(undoSteps()).toBe(1)
+    const byTheCarry = layerOfEach()
+    useDoc.getState().undo()
+    expect(doc()).toBe(was)
+
+    sendShapes(takenToLayer([QUAY]), 1, [QUAY])
+    expect(layerOfEach()).toEqual(byTheCarry)
+  })
+
+  it('under a later phase takes the quay alone with Control held as the carry begins', () => {
+    const was = open(quayFixture(), PILOT)
+    lift(QUAY, MOD).letGo()
+    expect(sentSince(was)).toEqual([QUAY])
+  })
+
+  const PLAIN: HonestDrawing = { name: 'one plain shape with no zone', selected: [TUB] }
+
+  it.each([...HONEST_DRAWINGS, PLAIN])('with no later phase in hand carries what it carried, in its order: $name', (drawing) => {
+    const onlyHeld = (file: ArchDocument): void => useUI.getState().holdPhase({ phase: PILOT, ...thereIn(file, PILOT, null) })
+    for (const [fixture, phase, holds] of [
+      [quayFixture, null, null],
+      [quayFixture, TODAY, null],
+      [quayOfNoPhase, null, null],
+      [quayFixture, null, onlyHeld],
+    ] as const) {
+      for (const mods of [SHIFT, MOD]) {
+        const was = open(fixture(), phase, drawing)
+        holds?.(was)
+        const hand = drawing.selected.includes(QUAY) ? QUAY : drawing.selected[0]
+        const asBefore = moveSet(was, drawing.selected, !mods.mod).filter(isNodeShown)
+        const said = `${fixture.name} ${phase} ${holds?.name} ${mods.mod}`
+        const { letGo } = lift(hand, mods)
+        expect([carry()?.carried, kept()], said).toEqual([asBefore, asBefore])
+        expect(planned(), said).toEqual(sorted(asBefore))
+        letGo()
+        expect(sentSince(was), said).toEqual(sorted(asBefore))
+        stageAtRest()
+        pressPhase(null)
+      }
+    }
+  })
+
+  it('takes along, unseen, what the phase in hand has gone and what comes in after it', () => {
+    const was = open(quayFixture(), PILOT)
+    const { letGo } = lift()
+    expect(carry()?.carried).toEqual(expect.arrayContaining([SPENT, SPARE]))
+    letGo()
+    expect(sentSince(was)).toEqual(expect.arrayContaining([SPENT, SPARE]))
+  })
+
+  it.each([PILOT, SCALE])('asks the file where a shape that the phase %s has gone stood: in the quay it goes, beside the quay it stays', (phase) => {
+    const [HUSK, SHED] = ['n_husk', 'n_shed']
+    const lay = (file: ArchDocument): void => {
+      file.nodes[HUSK] = { ...createNode({ id: HUSK, kind: 'box', label: HUSK, layerId: LINE, x: -250, z: 1900 }), until: PILOT }
+      file.nodes[SHED] = { ...createNode({ id: SHED, kind: 'box', label: SHED, layerId: LINE, x: 800, z: 1900 }), until: PILOT }
+    }
+    const was = open(quayFixture(), phase, { name: 'two shapes gone by the pilot', lay, selected: [QUAY] })
+    lift().letGo()
+    expect(sentSince(was)).toEqual(sorted([...QUAY_TAKES[phase].sent, HUSK]))
+    expect(node(SHED)).toBe(was.nodes[SHED])
+  })
+
+  it('under a later phase leaves a rider that "show only" has taken off the stage, and a selected shape that is not shown', () => {
+    const offStage = HONEST_DRAWINGS.find((drawing) => drawing.name === 'a shape that show only has taken off the stage')!
+    const rider = open(quayFixture(), PILOT, offStage)
+    lift().letGo()
+    expect(sentSince(rider)).toEqual(sorted(QUAY_TAKES[PILOT].sent.filter((id) => id !== KEG)))
+
+    for (const selected of [
+      [QUAY, KEG],
+      [QUAY, SPENT],
+    ]) {
+      pressPhase(null)
+      stageAtRest()
+      const named = open(quayFixture(), PILOT, { ...offStage, selected })
+      const left = selected[1]
+      lift().letGo()
+      expect(sentSince(named), left).toEqual(sorted(QUAY_TAKES[PILOT].sent.filter((id) => id !== KEG && id !== left)))
+    }
+  })
+
+  it('measures the ladder and stands the words at the shape in hand where the stage draws it: where a later phase in hand has it, else where the file has it', () => {
+    open(quayFixture(), PILOT)
+    lift()
+    expect(carry()?.wordsAt).toMatchObject({ x: 400, z: 2000 })
+
+    for (const phase of [null, TODAY]) {
+      pressPhase(null)
+      const file = open(quayFixture(), phase)
+      if (phase === null) useUI.getState().holdPhase({ phase: PILOT, ...thereIn(file, PILOT, null) })
+      lift()
+      expect(carry()?.wordsAt, `${phase}`).toMatchObject({ x: 0, z: 2000 })
+    }
+  })
+
+  it('says before the letting go the number that the sentence says after it: the shapes whose layer changed', () => {
+    const was = open(quayFixture(), PILOT)
+    useUI.setState({ panels: { layers: false, inspector: true } })
+    const { letGo } = lift()
+    const { before } = layerCarrySays(carry()!.plan)
+    letGo()
+    expect([numberIn(before), numberIn(toasts().at(-1))]).toEqual([sentSince(was).length, sentSince(was).length])
+    expect(sentSince(was).length).toBe(QUAY_TAKES[PILOT].sent.length)
+  })
+
+  it('asks once what the move takes, however far the pointer goes', () => {
+    open(quayFixture(), PILOT)
+    const { gesture, to } = pressOn(QUAY)
+    for (let move = 1; move <= 40; move++) gesture.move(to(0, move * 4))
+    for (let move = 40; move >= 1; move--) gesture.move(to(0, 60 - move * 4))
+    expect(new Set(keeper.told.filter((one) => one.call === 'hold' && one.way !== null).map((one) => one.held?.get(QUAY)?.layers)).size).toBeGreaterThanOrEqual(3)
+    gesture.release(to(0, 60))
+    expect(riders.asked).toBe(1)
+  })
+
+  it('on a drawing in which no shape says a later place or size takes what the key takes: the gone shape and the one that comes in after', () => {
+    for (const phase of [PILOT, SCALE]) {
+      const was = open(quayWithoutLater(), phase)
+      const byTheKey = takenToLayer([QUAY])
+      expect(byTheKey, phase).toEqual(expect.arrayContaining([SPENT, SPARE]))
+      riders.asked = 0
+      lift().letGo()
+      expect(sentSince(was), phase).toEqual(sorted(byTheKey))
+      pressPhase(null)
+    }
   })
 })

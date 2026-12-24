@@ -707,18 +707,18 @@ describe('error messages', () => {
     expect(refusal([{ op: 'linkSubDiagram', shape: 'x' }])).toMatch(/is not the id or the label of a shape/)
   })
 
-  /** What an operation is told of the id of a copied pack's shape that no shape is laid for. */
-  const copiedShapeSays = (id: string, folder: string): string =>
-    `"concept" "${id}" has the form of the id of a shape from a pack in the workspace's "packs" folder (a pack "${folder}"), and no operation takes such an id. ` +
-    'If that pack is there, a person adds the shape in the app, with "/" and its name. One that is on a diagram already is changed by its own id from the outline, such as "n1".'
+  /** What a batch that is asked for no workspace is told of the id of a pack's shape. */
+  const noPackReadSays = (id: string, folder: string): string =>
+    `"concept" "${id}" has the form of the id of a shape from a pack in the workspace's "packs" folder (a pack "${folder}"), and no pack is read here. ` +
+    'Packs are read for a diagram in a workspace: work against a server or with "--dir".'
 
-  it('say what the id of a copied pack\'s shape is, in one sentence whether such a pack is there or never was, and suggest no shape of the app\'s in its place', () => {
+  it('tell a batch that is asked for no workspace that no pack is read here for the id of a pack\'s shape, suggest no shape of the app\'s in its place, and take such an id in a rule as written', () => {
     const placed = build([{ op: 'addShape', label: 'A' }]).doc
     for (const [id, folder] of [['x-hello.router', 'hello'], ['x-ghost.thing', 'ghost'], ['x-kiro.agent', 'kiro'], ['x-acme.database', 'acme'], ['x-c4.container', 'c4']]) {
-      expect(refusal([{ op: 'addShape', concept: id }])).toBe(`ops[0] (addShape): ${copiedShapeSays(id, folder)}`)
-      expect(refusal([{ op: 'updateShape', shape: 'A', concept: id }], placed)).toBe(`ops[0] (updateShape): ${copiedShapeSays(id, folder)}`)
-      expect(refusal([{ op: 'updateWhere', shapes: { concept: id }, set: { locked: true } }], placed)).toBe(`ops[0] (updateWhere): ${copiedShapeSays(id, folder)}`)
-      expect(refusal([{ op: 'updateWhere', shapes: { label: 'A' }, set: { concept: id } }], placed)).toBe(`ops[0] (updateWhere): ${copiedShapeSays(id, folder)}`)
+      expect(refusal([{ op: 'addShape', concept: id }])).toBe(`ops[0] (addShape): ${noPackReadSays(id, folder)}`)
+      expect(refusal([{ op: 'updateShape', shape: 'A', concept: id }], placed)).toBe(`ops[0] (updateShape): ${noPackReadSays(id, folder)}`)
+      expect(refusal([{ op: 'updateWhere', shapes: { label: 'A' }, set: { concept: id } }], placed)).toBe(`ops[0] (updateWhere): ${noPackReadSays(id, folder)}`)
+      expect(build([{ op: 'updateWhere', shapes: { concept: id }, set: { locked: true } }], placed).doc.nodes).toEqual(placed.nodes)
     }
   })
 

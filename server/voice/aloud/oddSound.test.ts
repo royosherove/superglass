@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { rowClock } from '../testing/plainPage'
 import { startedStandIn } from '../testing/standInService'
-import { ownLine, service } from '../testing/voiceServer'
+import { OWN_LIST, ownLine, service } from '../testing/voiceServer'
 import { ANSWER_MS } from './ask'
 import { FAULTS } from './provider'
 import { LINE_MS, MOST_SOUND_BYTES } from './routes'
@@ -18,7 +18,9 @@ async function road(sound: unknown, after?: After) {
     fetch(`${url}/api/voice/aloud`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Superglass-Client': 'bench', ...ownLine(url) }, body: JSON.stringify({ ...LINE, provider: to }), signal })
   /** True where the next line of the same page is read by the service of the tests. */
   const readsOn = async () => (await line('stand-in')).status === 200
-  return { line, readsOn }
+  /** The list of the services, as a second page asks for it. */
+  const list = () => fetch(`${url}/api/voice/voices`, { headers: OWN_LIST })
+  return { line, readsOn, list }
 }
 
 /** Three pieces of 300, 200 and 100 bytes, each filled with its own number. */
@@ -187,5 +189,104 @@ describe('the walk of a sound', () => {
     const { line, readsOn } = await road(sound)
     expect(await said(await line())).toEqual(FAILED)
     expect(await readsOn()).toBe(true)
+  })
+})
+
+/** A piece that holds no byte. */
+const nought = () => new Uint8Array(0)
+const A_HUNDRED_THOUSAND = 100_000
+
+/**
+ * A sound that hands pieces of nought bytes with no turn of the loop between them: `atLeast` of them, and more
+ * until `enough` says so or they are `atMost`; then the pieces of `rest`, and its end. It counts those pieces,
+ * the turns of the loop that came while it handed them (a chain of setImmediate of its own, which `atTurn` hears)
+ * and how often it was begun and told to end; `over` is true once it said that it ended.
+ */
+function unbroken({ atLeast, atMost = atLeast, enough = () => true, begun = () => undefined, atTurn = () => undefined, rest = [] }: { atLeast: number; atMost?: number; enough?: () => boolean; begun?: () => void; atTurn?: (turn: number) => void; rest?: Uint8Array[] }) {
+  const told = { begun: 0, ended: 0, nought: 0, turns: 0, over: false }
+  let coming = true
+  const turn = (): void => {
+    if (!coming) return
+    atTurn(++told.turns)
+    setImmediate(turn)
+  }
+  const walk = {
+    next: (): Promise<IteratorResult<Uint8Array>> => {
+      coming &&= told.nought < atMost && (told.nought < atLeast || !enough())
+      if (coming) told.nought++
+      const piece = coming ? nought() : rest.shift()
+      told.over = piece === undefined
+      return Promise.resolve(piece === undefined ? { done: true, value: undefined } : { done: false, value: piece })
+    },
+    return: () => {
+      told.ended++
+      coming = false
+      return Promise.resolve({ done: true, value: undefined })
+    },
+  }
+  const begin = () => {
+    told.begun++
+    setImmediate(turn)
+    begun()
+    return walk
+  }
+  return { told, sound: { type: 'audio/wav', pieces: { [Symbol.asyncIterator]: begin } } }
+}
+
+describe('pieces of a sound that hold no byte', () => {
+  it('each let the server turn: a hundred thousand with no turn between them, and a second page has its list before the sound ends', async () => {
+    let listed: { status: number; over: boolean } | undefined
+    let ask: () => Promise<Response> = () => Promise.reject(new Error('no road yet'))
+    const second = () => void ask().then(({ status }) => (listed = { status, over: told.over }))
+    const { told, sound } = unbroken({ atLeast: A_HUNDRED_THOUSAND, atMost: 10 * A_HUNDRED_THOUSAND, enough: () => listed !== undefined, begun: second, rest: pieces() })
+    const { line, list } = await road(sound)
+    ask = list
+    expect(await status(await line())).toEqual([200, WHOLE])
+    await expect.poll(() => listed).toBeDefined()
+    expect(told.nought - told.turns).toBeLessThanOrEqual(1)
+    expect(told.nought).toBeGreaterThanOrEqual(A_HUNDRED_THOUSAND)
+    expect(listed).toEqual({ status: 200, over: false })
+  })
+
+  it('end with the bound of the whole line where it is over in the middle of them: the walk is told to end once and the place is free', async () => {
+    const clock = rowClock()
+    const { told, sound } = unbroken({ atLeast: A_HUNDRED_THOUSAND, atTurn: (turn) => void (turn === 1_000 && clock.standing(LINE_MS)[0].over()) })
+    const { line, readsOn } = await road(sound, clock.after)
+    const broke = await brokeOff(line())
+    expect(told.nought).toBeLessThan(A_HUNDRED_THOUSAND)
+    expect(broke).toBe(true)
+    await expect.poll(() => [told.begun, told.ended, clock.standing(LINE_MS).length]).toEqual([1, 1, 0])
+    expect(await readsOn()).toBe(true)
+  })
+
+  it('are left out of an honest sound, before its first true piece, between two and after the last: its true bytes alone, and its walk is not told to end', async () => {
+    const [one, two, three] = pieces()
+    const { told, sound } = walked([nought(), nought(), one, nought(), two, nought(), nought(), three, nought()])
+    const { line } = await road(sound)
+    const answer = await line()
+    expect(answer.headers.get('content-type')).toBe('audio/wav')
+    expect(await status(answer)).toEqual([200, WHOLE])
+    expect(told).toEqual({ begun: 1, ended: 0 })
+  })
+
+  it('send no head of an answer: the head goes out when the first true byte is here', async () => {
+    const [one, ...others] = pieces()
+    let hand: (piece: Uint8Array) => void = () => undefined
+    const steps: (Uint8Array | Promise<Uint8Array>)[] = [nought(), nought(), new Promise<Uint8Array>((done) => (hand = done)), ...others]
+    let asked = 0
+    const next = async (): Promise<IteratorResult<Uint8Array>> => {
+      asked++
+      const piece = await steps.shift()
+      return piece === undefined ? { done: true, value: undefined } : { done: false, value: piece }
+    }
+    const { line, list } = await road({ type: 'audio/wav', pieces: { [Symbol.asyncIterator]: () => ({ next }) } })
+    let head = false
+    const answer = line().then((one) => ((head = true), one))
+    await expect.poll(() => asked).toBe(3)
+    // A whole answer of the same server to a second page: time enough for a head to arrive, were one sent.
+    await (await list()).arrayBuffer()
+    expect(head).toBe(false)
+    hand(one)
+    expect(await status(await answer)).toEqual([200, WHOLE])
   })
 })

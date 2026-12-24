@@ -40,6 +40,24 @@ export const THE_WEEK = {
   lead: 'Fix the login timeout',
 } as const
 
+/** The story a made mailbox tells. */
+export const MAIL_TOLD = {
+  mail: { title: 'A mail arrives', say: 'A mail arrives in the mailbox. It is the work this factory is for.' },
+  signal: { title: 'A signal', say: 'The listener turns the mail into a signal that the line can act on.' },
+  filter: { title: 'The filter', say: 'A rule in code reads it. No agent runs for the mail that it drops.' },
+  draft: { title: 'An agent drafts a reply', say: 'The filter keeps this one, and an email agent drafts a reply.' },
+  batch: { title: 'Kept, and gathered', say: 'The filter keeps this one. It waits in the batch for twenty mails, or for the hour.' },
+  draftOfBatch: { title: 'One run for the batch', say: 'An email agent takes the batch as one run and drafts the replies.' },
+  approval: { title: 'A person approves', say: 'The account owner reads the draft, and approves it or changes it.' },
+} as const satisfies Record<string, Told>
+
+/** The one scenario of a made mailbox. */
+export const THE_DAY = {
+  name: 'A mail gets its reply',
+  about: 'One mail from the mailbox to its reply. Its load is this mail and a working day of mail after it on the same line: watch it in Simulate.',
+  lead: 'A question about an order',
+} as const
+
 /** The scenario of a part laid alone. */
 export const blockStory = (partName: string): { name: string; about: string } => ({ name: `${partName}, as a block`, about: `What ${partName} tells of one piece of work.` })
 
@@ -116,15 +134,27 @@ export const NOTHING_TO_FIX = 'Nothing to fix.'
 /** How a shape is named in a sentence: by what is written on it, on one line. */
 const labelOf = (node: NodeItem): string => node.label.replace(/\s+/g, ' ').trim()
 
-/** The share of a shape's visits that do not end its first way, the way on: what it sends back. */
-function sentBack(outcomes: Readonly<Record<string, number>>): number {
-  const shares = Object.values(outcomes).filter((share) => Number.isFinite(share) && share > 0)
-  const total = shares.reduce((sum, share) => sum + share, 0)
-  return total > 0 ? 1 - shares[0] / total : 0
+/** The outcomes of a shape past its first way, the way on, each with its share of the shape's visits. */
+function otherWays(outcomes: Readonly<Record<string, number>>): Array<{ outcome: string; share: number }> {
+  const shares = Object.entries(outcomes).filter(([, share]) => Number.isFinite(share) && share > 0)
+  const total = shares.reduce((sum, [, share]) => sum + share, 0)
+  return shares.slice(1).map(([outcome, share]) => ({ outcome, share: share / total }))
 }
 
 /**
- * One sentence of the figures a verdict stands on: what each shape that a person does takes and sends back, read
+ * What a shape's visits come to past its way on: ", 20% sent back" where a connector takes one of those outcomes
+ * away from the shape, and the outcomes by their names where the work ends with the shape: ", 15% changed".
+ */
+function pastTheWayOn(doc: ArchDocument, node: NodeItem, outcomes: Readonly<Record<string, number>>): string {
+  const others = otherWays(outcomes)
+  if (others.length === 0) return ''
+  const taken = Object.values(doc.edges).some((edge) => edge.source.nodeId === node.id && others.some((other) => other.outcome === edge.factory?.on))
+  if (taken) return `, ${formatShare(others.reduce((sum, other) => sum + other.share, 0))} sent back`
+  return `, ${others.map((other) => `${formatShare(other.share)} ${other.outcome}`).join(' and ')}`
+}
+
+/**
+ * One sentence of the figures a verdict stands on: what each shape that a person does takes and sends back or ends as, read
  * from the drawing as it runs (`resolveNodeFactory`), never typed here. "Typically": a person's time varies, and
  * the figure listed is the typical time, not the average that the verdict's rates come to.
  */
@@ -132,8 +162,7 @@ export function standsOn(doc: ArchDocument): string {
   const people = Object.values(doc.nodes).flatMap((node) => {
     const run = resolveNodeFactory(doc, node)
     if (run.by !== 'person' || run.role !== 'work') return []
-    const back = sentBack(run.outcomes)
-    return `${labelOf(node)}, ${run.workers} at once, ${formatSpan(run.takes)} each${back > 0 ? `, ${formatShare(back)} sent back` : ''}`
+    return `${labelOf(node)}, ${run.workers} at once, ${formatSpan(run.takes)} each${pastTheWayOn(doc, node, run.outcomes)}`
   })
   if (people.length === 0) return 'No person works in this drawing: no figure of a person stands behind its verdict.'
   return `It stands on what the people in it typically do: ${people.join('; ')}.`

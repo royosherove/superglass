@@ -196,7 +196,8 @@ import type { Fail, Roads } from './fields'
 import { readConnectorFilter, readShapeFilter } from './filterRead'
 import { barsLeftSaid, layoutDiagram, pastAFile, sankeysStanding, ZONE_PADDING, ZONE_TITLE, ZONES_DEEP_AT_MOST, ZonesTooDeep } from './layout'
 import { noRoom, placeShapes, ROOM_WORK_AT_MOST, tooLong, zoneFinder } from './layoutShapes'
-import { LEGEND_TEXT_SIZE, legendOfId, legendPlaces, legendRowIds, legendTextRoom, legendZoneId } from './legendLaid'
+import { LEGEND_TEXT_SIZE, legendPlaces, legendRowIds, legendTextRoom, legendZoneId } from './legendLaid'
+import { legendsStanding } from './legendStanding'
 import { LEGEND_SAMPLE, lineLegendRows } from './lineLegendRows'
 import type { Count } from './layoutShapes'
 import { DEFAULT_LAYOUT_STRATEGY, LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } from './layoutStrategies'
@@ -272,6 +273,7 @@ import {
 import { barsOfSankeys, type BarsOfSankeys } from './sankeyBarsAmong'
 import type { BarSaid, LinksLeftOut } from './sankeySaid'
 import { barsNotFollowed, handOfBar, sankeyNamed } from './sankeyRead'
+import { withPackShapesLaid } from './packsForBatch'
 import { layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
 import type { PhaseDoor } from './phases'
 import { markEveryIntended } from './markEveryIntended'
@@ -1560,6 +1562,12 @@ export interface ApplyOptions {
    * `reverse` turns one as that interface does (12.1, 2.10). Absent: 'factory', the app's default.
    */
   interface?: 'factory' | 'basic'
+  /**
+   * The folder of the workspace that the batch is asked for: an operation can then name a shape of a pack that is
+   * installed there, by its id. The process that runs the batch says it; it is no field of an operation and is
+   * read from no request. Absent: a drawing with no workspace, for which no pack is read.
+   */
+  packsOf?: string
 }
 
 export interface ApplyResult {
@@ -3743,37 +3751,6 @@ const addShape: Handler = (c, f, scope) => {
 /** The name of the zone of a legend, and how its answer ends: a legend is ordinary shapes and follows nothing. */
 const LEGEND_NAME = 'Legend'
 const LEGEND_FOLLOWS_NOTHING = 'It follows no restyle and no change of look: send addLegend again, and a new legend replaces this one in its place.'
-
-/**
- * The legends that the operation laid in a diagram and that stand: the zones, the ids of every shape of them and
- * the highest number of a zone. A shape that wears the id of a row counts only where it is what the operation lays
- * and holds nothing of its own: a sample of the kind art, a text of the kind text, neither with a diagram inside.
- * A zone counts only where such a row of its id stands. What does not count is part of no legend, as a sample or a
- * text is whose zone is gone or is no zone any more; `changed` counts those that wear the id of a row of a legend
- * that stands.
- */
-function legendsStanding(content: DiagramContent): { zones: NodeItem[]; shapes: ID[]; changed: number; highest: number } {
-  const byZone = new Map<ID, ID[]>()
-  const zonesOfChanged: ID[] = []
-  let highest = 0
-  const asLaid = (id: ID): boolean => content.nodes[id].explodesTo === undefined && content.nodes[id].kind === (id.includes('-sample-') ? 'art' : 'text')
-  for (const id of Object.keys(content.nodes)) {
-    const legend = legendOfId(id)
-    if (!legend || !Object.hasOwn(content.nodes, legend.zone) || content.nodes[legend.zone].kind !== 'zone') continue
-    highest = Math.max(highest, legend.number)
-    if (!byZone.has(legend.zone)) byZone.set(legend.zone, [])
-    if (id === legend.zone) continue
-    if (asLaid(id)) byZone.get(legend.zone)?.push(id)
-    else zonesOfChanged.push(legend.zone)
-  }
-  const standing = new Map([...byZone].filter(([, rows]) => rows.length > 0))
-  return {
-    zones: [...standing.keys()].map((zone) => content.nodes[zone]),
-    shapes: [...standing].flatMap(([zone, rows]) => [zone, ...rows]),
-    changed: zonesOfChanged.filter((zone) => standing.has(zone)).length,
-    highest,
-  }
-}
 
 /**
  * A legend of the connector styles of the diagram: a zone, then for each row a picture of the line and a text with
@@ -9301,138 +9278,141 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   const drawsFor = opts?.interface === 'basic' ? 'basic' : 'factory'
   // The icon sets of the workspace's packs are those that stand now, in a process that holds them.
   lookAtPackSets()
+  // The shapes of the packs of the asker's workspace stand for the length of this body: it answers at once, and
+  // nothing of it goes on afterwards. Operations that came over the wire were made by JSON.parse and hold plain data.
+  return withPackShapesLaid(opts?.packsOf, doc, ops, () => {
+    const start = flattenToRoot(doc)
+    const work = structuredClone(start)
+    const ids = new Ids(work)
+    const warnings: string[] = []
+    const results: OpResult[] = []
+    const placedForYou = new Set<ID>()
+    const reachesOutSaid = new Set<string>()
+    const turnsEnded = new Set<DiagramContent>()
+    const scenariosSet = new Set<ID>()
+    const connectorsNoted: ConnectorNoted[] = []
+    const unexplained = new Map<ID, Explanation>()
+    const written = { explanations: 0 }
+    const arranging = { work: 0 }
+    const intended = { work: 0 }
+    const zonesCounted = { work: 0 }
+    const loopsFound: LoopsKept['found'] = new Map()
+    const laidOnOriginals: Context['laidOnOriginals'] = new Map()
+    const hand = batchHand(start)
+    let loopCounts: HomeLoopCounts | undefined
+    const labelled: Context['labelled'] = new Map()
+    const barsSought: Context['barsSought'] = new Map()
+    const barsNoted: BarNoted[] = []
+    const barsMoved: Context['barsMoved'] = new Map()
+    const barsTrue: Context['barsTrue'] = new Set()
+    const barsBehind: Context['barsBehind'] = new Set()
+    const laidNow: Context['sankeysLaid'] = new Map()
+    const headsRead: NonNullable<Context['headsRead']> = new Map()
+    // How long the answers are so far as JSON, and how many of the warnings are counted in it.
+    let answered = 0
+    let warned = 0
 
-  const start = flattenToRoot(doc)
-  const work = structuredClone(start)
-  const ids = new Ids(work)
-  const warnings: string[] = []
-  const results: OpResult[] = []
-  const placedForYou = new Set<ID>()
-  const reachesOutSaid = new Set<string>()
-  const turnsEnded = new Set<DiagramContent>()
-  const scenariosSet = new Set<ID>()
-  const connectorsNoted: ConnectorNoted[] = []
-  const unexplained = new Map<ID, Explanation>()
-  const written = { explanations: 0 }
-  const arranging = { work: 0 }
-  const intended = { work: 0 }
-  const zonesCounted = { work: 0 }
-  const loopsFound: LoopsKept['found'] = new Map()
-  const laidOnOriginals: Context['laidOnOriginals'] = new Map()
-  const hand = batchHand(start)
-  let loopCounts: HomeLoopCounts | undefined
-  const labelled: Context['labelled'] = new Map()
-  const barsSought: Context['barsSought'] = new Map()
-  const barsNoted: BarNoted[] = []
-  const barsMoved: Context['barsMoved'] = new Map()
-  const barsTrue: Context['barsTrue'] = new Set()
-  const barsBehind: Context['barsBehind'] = new Set()
-  const laidNow: Context['sankeysLaid'] = new Map()
-  const headsRead: NonNullable<Context['headsRead']> = new Map()
-  // How long the answers are so far as JSON, and how many of the warnings are counted in it.
-  let answered = 0
-  let warned = 0
+    ops.forEach((raw, index) => {
+      const name = opName(raw)
+      const fail: Fail = (message) => {
+        throw new OpError(index, name || 'unknown', message)
+      }
+      if (!isRecord(raw)) fail(`an operation is an object like { "op": "addShape", … }, not ${show(raw)}.`)
+      if (!Object.hasOwn(HANDLERS, name)) {
+        fail(`${name ? `there is no operation called ${show(name)}.${operationMeant(name)}` : 'the "op" field is missing.'} Operations: ${OP_NAMES.join(', ')}.`)
+      }
+      // Counts of the loops are true only while nothing but addLoop ran since they were made: any other operation
+      // may bring or take a shape, a loop or a diagram. They are made where a second addLoop follows: one count costs
+      // more than one loop counted as it comes, so a loop alone among other operations asks for none.
+      if (name !== 'addLoop') loopCounts = undefined
+      else if (opName(ops[index + 1]) === 'addLoop') loopCounts ??= countHomeLoops(work)
+      // What the layouts found of connectors that loop over themselves is true only while one layout follows another:
+      // any other operation may bend a connector.
+      if (name !== 'layout') loopsFound.clear()
+      if (name !== 'addShape') labelled.clear()
+      // Which shapes are bars is true only while one updateShape follows another: any other operation may make a band or take one.
+      if (name !== 'updateShape') barsSought.clear()
+      // The copy that the heads given back are read in is true only while one restyle of a connector follows another:
+      // a style changes nothing of what a connector is read as, and any other operation may (a shape, an end, a role,
+      // a meaning, a data flow, a turn, a logic, a way through, a rule over many, a layout).
+      const restyle = restylesAConnector(name, raw as Record<string, unknown>)
+      if (!restyle) headsRead.clear()
+      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, intended, zonesCounted, loopsFound, laidOnOriginals, hand, loopCounts, labelled, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+      // Where the operation before said a bar by hand or gave one a column, the bars follow now: this operation meets
+      // the drawing that one operation a batch leaves. A diagram that the batch holds no more is left.
+      for (const content of barsBehind) if (diagramIdIn(work, content) !== undefined) laySankeysNow(c, content)
+      barsBehind.clear()
+      // The bars lie as their records say only while one updateShape follows another: any other operation may change a record.
+      if (name !== 'updateShape') barsTrue.clear()
+      const f = new Fields(raw as Record<string, unknown>, fail, '', name === 'setScenario' ? SCENARIO_ROADS : name === 'updateWhere' ? UPDATE_WHERE_ROADS : ROADS)
+      f.peek('op')
+      const stood = takesNothingOffALayer(name, f.source()) ? undefined : thingsStanding(work)
+      const before = work.decisions && MOVES_BETWEEN_DIAGRAMS.includes(name) ? whereThingsStand(work) : undefined
+      const answer = HANDLERS[name as OpName](c, f, scopeOf(c, f))
+      const said = stood ? withoutLayersLeft(c, stood, answer) : answer
+      results.push(said)
+      // Each answer is counted once, as it is made, with the warnings that came since the last: the batch ends here where they pass what one batch answers.
+      answered += JSON.stringify(said).length
+      for (; warned < warnings.length; warned++) answered += JSON.stringify(warnings[warned]).length
+      if (answered > MAX_ANSWERS) fail(ANSWERS_TOO_LONG)
+      // A decision follows its shape into the diagram of a wrap and out of one that was unwrapped, as it does on the
+      // page. At once: the batch's end cannot tell where a shape went that the batch itself added.
+      if (before) work.decisions = followDecisions(before, work).decisions
+    })
 
-  ops.forEach((raw, index) => {
-    const name = opName(raw)
-    const fail: Fail = (message) => {
-      throw new OpError(index, name || 'unknown', message)
+    for (const orphan of pruneSubDiagrams(work)) {
+      warnings.push(`Removed the sub-diagram ${show(orphan.name)} (${orphan.id}): no shape explodes into it any more.`)
+      // What a scenario said about that diagram goes with it.
+      if (work.factory && Array.isArray(work.factory.scenarios) && work.factory.scenarios.length > 0) {
+        work.factory = withoutRefs(work.factory, { nodes: new Set(Object.keys(orphan.nodes)), edges: new Set(Object.keys(orphan.edges)), diagram: orphan.id })
+      }
     }
-    if (!isRecord(raw)) fail(`an operation is an object like { "op": "addShape", … }, not ${show(raw)}.`)
-    if (!Object.hasOwn(HANDLERS, name)) {
-      fail(`${name ? `there is no operation called ${show(name)}.${operationMeant(name)}` : 'the "op" field is missing.'} Operations: ${OP_NAMES.join(', ')}.`)
+    // The net for what no operation counted (a diagram that was pruned): no end is left saying a shape that is not there. It says nothing.
+    letGoOfWays(work)
+    sayAsRead(work, results, connectorsNoted)
+    lookLinesAtEnd(warnings, work.settings.palette)
+    warnings.push(...scenarioWarnings(work, scenariosSet))
+    warnings.push(...scenariosLeftBroken(doc, work, scenariosSet))
+    // A loop goes with its shape, as on the page: no shape that a later batch adds under that id wears it. A loop
+    // that stays without a shape that it passed is said, the first few one by one and the rest by their count: no
+    // shape leaves a loop without a word, and the answer stays short.
+    // An explanation lives as long as an item shows it: what this batch left shown by nothing goes with it.
+    const leftLoops: LeftMember[] = []
+    // And a shape that the batch left alone with the word of its group wears it no more, as on the page: said like the loops.
+    const leftGroups: NodeItem[] = []
+    const left = handWins(began(hand, work), withoutUnshown(settleGroups(start, withoutLostHomeLoops(start, work, (lost) => leftLoops.push(lost)), (shape) => leftGroups.push(shape))))
+    warnings.push(...leftLoops.slice(0, MOST_LEFT_SAID).map(passesNoMore))
+    if (leftLoops.length > MOST_LEFT_SAID) warnings.push(moreLeftHomeLoops(leftLoops.length - MOST_LEFT_SAID))
+    warnings.push(...leftGroups.slice(0, MOST_LEFT_SAID).map(inNoGroupAnyMore))
+    if (leftGroups.length > MOST_LEFT_SAID) warnings.push(moreInNoGroup(leftGroups.length - MOST_LEFT_SAID))
+    // A file keeps so many explanations and leaves the rest out when it is read: a batch may not add past that.
+    const explanations = Object.keys(left.explanations ?? {}).length
+    if (explanations > LIMITS.explanations && explanations > Object.keys(doc.explanations ?? {}).length) {
+      throw new OpError(0, 'batch', `this batch would leave the drawing with ${counted(explanations)} explanations, and a drawing holds ${counted(LIMITS.explanations)} at the most: the rest would be left out when its file is next read. ${SHARE_ONE_EXPLANATION}`)
     }
-    // Counts of the loops are true only while nothing but addLoop ran since they were made: any other operation
-    // may bring or take a shape, a loop or a diagram. They are made where a second addLoop follows: one count costs
-    // more than one loop counted as it comes, so a loop alone among other operations asks for none.
-    if (name !== 'addLoop') loopCounts = undefined
-    else if (opName(ops[index + 1]) === 'addLoop') loopCounts ??= countHomeLoops(work)
-    // What the layouts found of connectors that loop over themselves is true only while one layout follows another:
-    // any other operation may bend a connector.
-    if (name !== 'layout') loopsFound.clear()
-    if (name !== 'addShape') labelled.clear()
-    // Which shapes are bars is true only while one updateShape follows another: any other operation may make a band or take one.
-    if (name !== 'updateShape') barsSought.clear()
-    // The copy that the heads given back are read in is true only while one restyle of a connector follows another:
-    // a style changes nothing of what a connector is read as, and any other operation may (a shape, an end, a role,
-    // a meaning, a data flow, a turn, a logic, a way through, a rule over many, a layout).
-    const restyle = restylesAConnector(name, raw as Record<string, unknown>)
-    if (!restyle) headsRead.clear()
-    const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, intended, zonesCounted, loopsFound, laidOnOriginals, hand, loopCounts, labelled, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
-    // Where the operation before said a bar by hand or gave one a column, the bars follow now: this operation meets
-    // the drawing that one operation a batch leaves. A diagram that the batch holds no more is left.
-    for (const content of barsBehind) if (diagramIdIn(work, content) !== undefined) laySankeysNow(c, content)
-    barsBehind.clear()
-    // The bars lie as their records say only while one updateShape follows another: any other operation may change a record.
-    if (name !== 'updateShape') barsTrue.clear()
-    const f = new Fields(raw as Record<string, unknown>, fail, '', name === 'setScenario' ? SCENARIO_ROADS : name === 'updateWhere' ? UPDATE_WHERE_ROADS : ROADS)
-    f.peek('op')
-    const stood = takesNothingOffALayer(name, f.source()) ? undefined : thingsStanding(work)
-    const before = work.decisions && MOVES_BETWEEN_DIAGRAMS.includes(name) ? whereThingsStand(work) : undefined
-    const answer = HANDLERS[name as OpName](c, f, scopeOf(c, f))
-    const said = stood ? withoutLayersLeft(c, stood, answer) : answer
-    results.push(said)
-    // Each answer is counted once, as it is made, with the warnings that came since the last: the batch ends here where they pass what one batch answers.
-    answered += JSON.stringify(said).length
-    for (; warned < warnings.length; warned++) answered += JSON.stringify(warnings[warned]).length
-    if (answered > MAX_ANSWERS) fail(ANSWERS_TOO_LONG)
-    // A decision follows its shape into the diagram of a wrap and out of one that was unwrapped, as it does on the
-    // page. At once: the batch's end cannot tell where a shape went that the batch itself added.
-    if (before) work.decisions = followDecisions(before, work).decisions
+    // Nor does a file keep more loops than so many: a batch may not leave more than stood before it.
+    if (leftTooManyLoops(start, left)) throw new OpError(0, 'batch', NO_MORE_LOOPS_FIT)
+    // Nor is a file read that holds more shapes or connectors in all than so many: a batch may not grow a drawing past that.
+    const tooMany = grewPastInAll(doc, left)
+    if (tooMany) throw new OpError(0, 'batch', batchHoldsTooMany(tooMany))
+    // Nor does a file keep more Sankeys than so many, in one diagram or in all: a batch may not leave more than stood before it.
+    const tooManySankeys = grewPastSankeys(doc, left)
+    if (tooManySankeys) throw new OpError(0, 'batch', holdsNoMore(tooManySankeys))
+    // And a decision keeps the name that each thing it is about has now, as it does after every edit on the page.
+    // A Sankey follows last, so that its places win: its bars and bands lie as its amounts say.
+    // In a diagram whose Sankeys the batch laid itself, it carried what was carried until then: the last step takes a Sankey as carried from there on.
+    const laidAs = new Map<ID | null, SankeyTables>()
+    for (const [content, laid] of laidNow) {
+      const id = diagramIdIn(work, content)
+      if (id !== undefined) laidAs.set(id, laid)
+    }
+    const after = withSankeysSettled(start, followDecisions(start, left), false, laidAs)
+    sayBarsCarried(start, work, after, results, barsNoted)
+    // Nor is a file read that is longer than so many characters: a batch may not leave a drawing that is written longer.
+    const tooLong = writtenTooLong(after)
+    if (tooLong) throw new OpError(0, 'batch', batchTooLong(tooLong))
+    return { doc: after, results: copiesThatStand(left, copiesOnOriginalsSaid(left, results, laidOnOriginals)), warnings }
   })
-
-  for (const orphan of pruneSubDiagrams(work)) {
-    warnings.push(`Removed the sub-diagram ${show(orphan.name)} (${orphan.id}): no shape explodes into it any more.`)
-    // What a scenario said about that diagram goes with it.
-    if (work.factory && Array.isArray(work.factory.scenarios) && work.factory.scenarios.length > 0) {
-      work.factory = withoutRefs(work.factory, { nodes: new Set(Object.keys(orphan.nodes)), edges: new Set(Object.keys(orphan.edges)), diagram: orphan.id })
-    }
-  }
-  // The net for what no operation counted (a diagram that was pruned): no end is left saying a shape that is not there. It says nothing.
-  letGoOfWays(work)
-  sayAsRead(work, results, connectorsNoted)
-  lookLinesAtEnd(warnings, work.settings.palette)
-  warnings.push(...scenarioWarnings(work, scenariosSet))
-  warnings.push(...scenariosLeftBroken(doc, work, scenariosSet))
-  // A loop goes with its shape, as on the page: no shape that a later batch adds under that id wears it. A loop
-  // that stays without a shape that it passed is said, the first few one by one and the rest by their count: no
-  // shape leaves a loop without a word, and the answer stays short.
-  // An explanation lives as long as an item shows it: what this batch left shown by nothing goes with it.
-  const leftLoops: LeftMember[] = []
-  // And a shape that the batch left alone with the word of its group wears it no more, as on the page: said like the loops.
-  const leftGroups: NodeItem[] = []
-  const left = handWins(began(hand, work), withoutUnshown(settleGroups(start, withoutLostHomeLoops(start, work, (lost) => leftLoops.push(lost)), (shape) => leftGroups.push(shape))))
-  warnings.push(...leftLoops.slice(0, MOST_LEFT_SAID).map(passesNoMore))
-  if (leftLoops.length > MOST_LEFT_SAID) warnings.push(moreLeftHomeLoops(leftLoops.length - MOST_LEFT_SAID))
-  warnings.push(...leftGroups.slice(0, MOST_LEFT_SAID).map(inNoGroupAnyMore))
-  if (leftGroups.length > MOST_LEFT_SAID) warnings.push(moreInNoGroup(leftGroups.length - MOST_LEFT_SAID))
-  // A file keeps so many explanations and leaves the rest out when it is read: a batch may not add past that.
-  const explanations = Object.keys(left.explanations ?? {}).length
-  if (explanations > LIMITS.explanations && explanations > Object.keys(doc.explanations ?? {}).length) {
-    throw new OpError(0, 'batch', `this batch would leave the drawing with ${counted(explanations)} explanations, and a drawing holds ${counted(LIMITS.explanations)} at the most: the rest would be left out when its file is next read. ${SHARE_ONE_EXPLANATION}`)
-  }
-  // Nor does a file keep more loops than so many: a batch may not leave more than stood before it.
-  if (leftTooManyLoops(start, left)) throw new OpError(0, 'batch', NO_MORE_LOOPS_FIT)
-  // Nor is a file read that holds more shapes or connectors in all than so many: a batch may not grow a drawing past that.
-  const tooMany = grewPastInAll(doc, left)
-  if (tooMany) throw new OpError(0, 'batch', batchHoldsTooMany(tooMany))
-  // Nor does a file keep more Sankeys than so many, in one diagram or in all: a batch may not leave more than stood before it.
-  const tooManySankeys = grewPastSankeys(doc, left)
-  if (tooManySankeys) throw new OpError(0, 'batch', holdsNoMore(tooManySankeys))
-  // And a decision keeps the name that each thing it is about has now, as it does after every edit on the page.
-  // A Sankey follows last, so that its places win: its bars and bands lie as its amounts say.
-  // In a diagram whose Sankeys the batch laid itself, it carried what was carried until then: the last step takes a Sankey as carried from there on.
-  const laidAs = new Map<ID | null, SankeyTables>()
-  for (const [content, laid] of laidNow) {
-    const id = diagramIdIn(work, content)
-    if (id !== undefined) laidAs.set(id, laid)
-  }
-  const after = withSankeysSettled(start, followDecisions(start, left), false, laidAs)
-  sayBarsCarried(start, work, after, results, barsNoted)
-  // Nor is a file read that is longer than so many characters: a batch may not leave a drawing that is written longer.
-  const tooLong = writtenTooLong(after)
-  if (tooLong) throw new OpError(0, 'batch', batchTooLong(tooLong))
-  return { doc: after, results: copiesThatStand(left, copiesOnOriginalsSaid(left, results, laidOnOriginals)), warnings }
 }
 
 /**

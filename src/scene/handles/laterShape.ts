@@ -1,13 +1,12 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import { phaseForNew } from '../../commands/context'
 import { isSankeyBar } from '../../geometry/sankeyBar'
-import { comesAfter, goneBy } from '../../model/goneByPhase'
 import { drawnBefore, phasesOf, ranksOf } from '../../model/phases'
 import { isZone } from '../../model/shapeDiffers'
 import { shapesSettled } from '../../model/shapesSettled'
 import type { ArchDocument, ID, Phase } from '../../model/types'
 import { useDoc } from '../../store/docStore'
-import { bendsAsideFrom, otherPlaceFrom, withShapesOnStage } from '../../store/shapeOnStage'
+import { bendsAsideFrom, otherPlaceFrom } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import type { GestureKind } from '../../store/uiStore'
 import { nameInRoom } from '../../ui/phases/words'
@@ -24,7 +23,7 @@ import { zonePassengers } from './moveSet'
  * A move made by hand (a drag, the arrow keys, the arrows and the square of the handle) starts from the drawing
  * as the stage draws it and counts from the phase in hand on (`movesFromPhaseOn`), and so do Align and Space
  * evenly. With a later phase in hand a zone moves so too and carries what that phase draws in it and what comes
- * in after it (`ridersOf`, `staysBehind`, `ridesUnseen`). What is of every phase is refused where it would write a shape that stands elsewhere: a
+ * in after it (`ridersOf`, `staysBehind`, `ridesUnseen`, asked in ./ridersInZone.ts). What is of every phase is refused where it would write a shape that stands elsewhere: a
  * move, Align or Space evenly that takes a zone along while no later phase is in hand, and Arrange, which work
  * their places out from the file.
  *
@@ -35,6 +34,9 @@ import { zonePassengers } from './moveSet'
  */
 
 /** What would write the place of a shape for every phase: a frame round several shapes with a bar of a Sankey among them, a move, Align or Space evenly that takes a zone along with no later phase in hand, and Arrange. */
+/** Who rides in a zone and what a move starts from: asked in ./ridersInZone.ts and handed on to the handles and the gestures. */
+export { moveStartsIn, ridersOf, ridesUnseen, staysBehind } from './ridersInZone'
+
 export type ShapeAct = 'resize' | 'move' | 'arrange'
 
 /** The acts that write what rides along in a zone too. */
@@ -72,14 +74,6 @@ export function movesFromPhaseOn(nodeIds: readonly ID[]): boolean {
   return phaseForNew() !== undefined || !nodeIds.some((id) => doc.nodes[id] && isZone(doc.nodes[id]))
 }
 
-/**
- * The shapes that go along with no zone under a move made by hand: those that the phase in hand has gone
- * (`goneBy`). That phase draws them nowhere, so they stay where they are. None with no later phase in hand.
- */
-export function staysBehind(): ReadonlySet<ID> {
-  return goneBy(useDoc.getState().doc, phaseForNew() ?? null)
-}
-
 /** Those shapes in two lists: the bars of a Sankey among them, and the rest in their order. */
 function barsApart(nodeIds: readonly ID[]): { bars: ID[]; rest: ID[] } {
   const { doc } = useDoc.getState()
@@ -111,32 +105,6 @@ export function sizedApart(nodeIds: readonly ID[]): SizedPart[] {
  */
 export function sizesFromPhaseOn(nodeIds: readonly ID[]): boolean {
   return barsApart(nodeIds).bars.length === 0
-}
-
-/**
- * The drawing that a move or a size made by hand takes its starts from: as the stage draws it where the act
- * counts from the phase in hand on, so that what is moved, sized, lined up and routed is what is seen; the file
- * where the act is of every phase.
- */
-export function moveStartsIn(fromPhaseOn: boolean): ArchDocument {
-  const { doc } = useDoc.getState()
-  return fromPhaseOn ? withShapesOnStage(doc) : doc
-}
-
-/**
- * The shapes that a zone carries under a move made by hand though the stage does not draw them: those that come
- * in after the phase in hand (`comesAfter`). None with no later phase in hand.
- */
-export function ridesUnseen(): ReadonlySet<ID> {
-  return comesAfter(useDoc.getState().doc, phaseForNew() ?? null)
-}
-
-/**
- * The shapes that ride along in the zones among those of a move made by hand: who stands in a zone is asked of
- * the drawing that the move starts from (`moveStartsIn`), and what the phase in hand has gone stays (`staysBehind`).
- */
-export function ridersOf(nodeIds: readonly ID[], fromPhaseOn: boolean): ID[] {
-  return zonePassengers(moveStartsIn(fromPhaseOn), nodeIds, staysBehind())
 }
 
 /**

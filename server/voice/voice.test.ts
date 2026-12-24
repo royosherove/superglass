@@ -1,4 +1,5 @@
 import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises'
+import { connect } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -34,6 +35,22 @@ async function wholeServer(): Promise<{ running: RunningServer; root: string }> 
   const running = await startServer({ dir, port: 0, agentConfig, watch: false })
   closing.push(running.close)
   return { running, root }
+}
+
+/** A request to this computer as plain bytes, so that a row writes its Host itself: the status of the answer and what its JSON says. */
+function plainly(port: number, head: string[], body = ''): Promise<[number, unknown]> {
+  return new Promise((done, failed) => {
+    const socket = connect(port, '127.0.0.1')
+    const got: Buffer[] = []
+    socket.on('data', (piece: Buffer) => got.push(piece))
+    socket.on('error', failed)
+    socket.on('close', () => {
+      const answer = Buffer.concat(got).toString('utf8')
+      const json = answer.slice(answer.indexOf('\r\n\r\n')).match(/\{.*\}/s)
+      done([Number(answer.split(' ')[1]), json === null ? null : JSON.parse(json[0])])
+    })
+    socket.end([...head, 'Connection: close', `Content-Length: ${Buffer.byteLength(body)}`].join('\r\n') + '\r\n\r\n' + body)
+  })
 }
 
 /** A second of quiet as the page makes it. */
@@ -101,6 +118,42 @@ describe('the routes of a line that is read aloud', () => {
     expect([aloud.status, await aloud.json()]).toEqual([404, { error: 'This server has no such speech service.' }])
     expect([(await fetch(`${running.url}/api/voice/voices`)).status, (await sent({})).status]).toEqual([403, 403])
     expect(await readdir(root, { recursive: true })).toEqual(was)
+  })
+
+  it('answer only a request that is addressed to this computer, through the app’s own server: 403 under any other Host, whatever it says of its Origin, and the own page under 127.0.0.1 and under localhost as before', async () => {
+    const { running } = await wholeServer()
+    const { port } = running
+    const line = JSON.stringify({ provider: 'stand-in', voice: 'calm', text: 'Add a gate after the builder.' })
+    const SAME_ORIGIN = 'Sec-Fetch-Site: same-origin'
+    /** Both routes under these Host lines: as a page that names the first of them as its own address, unless the row says what the request says of itself. */
+    const both = async (hosts: string[], says = [`Origin: http://${hosts[0]}`, SAME_ORIGIN]) => {
+      const head = [...hosts.map((host) => `Host: ${host}`), ...says]
+      return [await plainly(port, ['GET /api/voice/voices HTTP/1.1', ...head]), await plainly(port, ['POST /api/voice/aloud HTTP/1.1', ...head, 'Content-Type: application/json'], line)]
+    }
+    const other = `quay.test:${port}`
+    const notHere = [403, { error: 'This server only answers requests addressed to localhost.' }]
+    const asBefore = [[200, { providers: [] }], [404, { error: 'This server has no such speech service.' }]]
+    expect({
+      'another name': await both([other], []),
+      'another name that says same-origin': await both([other], [SAME_ORIGIN]),
+      'another name that names itself as its Origin': await both([other]),
+      'a name that ends in .localhost': await both([`quay.localhost:${port}`]),
+      'a name that begins with 127.0.0.1 and a dot': await both([`127.0.0.1.quay.test:${port}`]),
+      'two Hosts, the other name first': await both([other, `127.0.0.1:${port}`]),
+      'an empty Host': await both(['']),
+      '127.0.0.1': await both([`127.0.0.1:${port}`]),
+      localhost: await both([`localhost:${port}`]),
+    }).toEqual({
+      'another name': [notHere, notHere],
+      'another name that says same-origin': [notHere, notHere],
+      'another name that names itself as its Origin': [notHere, notHere],
+      'a name that ends in .localhost': [notHere, notHere],
+      'a name that begins with 127.0.0.1 and a dot': [notHere, notHere],
+      'two Hosts, the other name first': [notHere, notHere],
+      'an empty Host': [notHere, notHere],
+      '127.0.0.1': asBefore,
+      localhost: asBefore,
+    })
   })
 })
 

@@ -195,11 +195,11 @@ export function goToLayer(layerId: ID, focus: 'move' | 'add' = 'move'): void {
 /* ------------------------------------------------------------ new content */
 
 /**
- * The active layer, when new shapes can go on it. A hidden or locked layer would swallow them without a
+ * A layer, when new shapes can go on it. A hidden or locked layer would swallow them without a
  * trace, so that is refused with a toast that says how to carry on.
  */
-export function layerForNewShapes(): Layer | null {
-  const layer = layerById(currentDoc(), useUI.getState().activeLayerId)
+export function layerTakingShapes(layerId: ID): Layer | null {
+  const layer = layerById(currentDoc(), layerId)
   if (!layer) return null
   const name = shortName(layer.name.trim(), NAME_ROOM_ALONE) || 'This layer'
   if (!layer.visible) {
@@ -211,6 +211,11 @@ export function layerForNewShapes(): Layer | null {
     return null
   }
   return layer
+}
+
+/** The active layer, when new shapes can go on it (`layerTakingShapes`). */
+export function layerForNewShapes(): Layer | null {
+  return layerTakingShapes(useUI.getState().activeLayerId)
 }
 
 /** A point on a layer snapped to the grid when snapping is on. */

@@ -22,7 +22,7 @@ export const PERSON_REASONS = {
 export type PersonReason = keyof typeof PERSON_REASONS
 
 /** What a command with no way for an agent waits for, in one word; `unplanned` where nothing is planned for it. */
-export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'playback' | 'page' | 'fromPhase' | 'labelMode' | 'unplanned'
+export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'page' | 'fromPhase' | 'labelMode' | 'unplanned'
 
 /**
  * The way of one command: an operation of apply_ops, an action on the person's view, a tool of the MCP server
@@ -121,6 +121,8 @@ const WAYS: AgentWayTable['ways'] = {
   'insert.aws': { tool: 'get_catalogue', chat: true },
   'insert.connectTo': { op: 'connect' },
   'insert.homeLoop': { op: 'addLoop' },
+  // The row of a person runs this very operation; sent again, it makes the legend that stands anew.
+  'insert.legend': { op: 'addLegend' },
   // The table of the clipboard is the person's; an agent sends its links.
   'sankey.add': { op: 'setSankey' },
   'sankey.style.ribbons': { op: 'setSankey' },
@@ -407,6 +409,11 @@ const WAYS: AgentWayTable['ways'] = {
   'run.stepBack.page': { view: 'playback' },
   'run.stepBack.present': { view: 'playback' },
   'run.follow': { view: 'playback' },
+  // The verb "speed" of the playback: one step by the command itself, or one of the seven steps by its number. It
+  // does less than the command: it never waits for the hand of the person (it is done at once or not at all), and
+  // it leaves the speed alone while a film or a picture of the stage is made.
+  'run.faster': { view: 'playback' },
+  'run.slower': { view: 'playback' },
   // An agent runs a scenario by a tool and reads the answer: with other chances ("seed"), beside another run ("compare"), kept under a name ("keep").
   'run.again': { tool: 'run_scenario', chat: true },
   'run.compare': { tool: 'run_scenario', chat: true },
@@ -660,6 +667,9 @@ const WAYS: AgentWayTable['ways'] = {
   'observe.problem.previous': { view: 'playback' },
   'observe.work.previous': { view: 'playback' },
   'observe.work.next': { view: 'playback' },
+  // The verb "allWork" of the playback lets go of the piece of work that is followed: in Observe by the command,
+  // in another view by the run. It does less than the command: it never waits for the hand of the person.
+  'observe.allWork': { view: 'playback' },
   'observe.show': { view: 'playback' },
   'observe.pick.selected': { view: 'playback' },
   // The part of the scenario on the stage is a field of the action. Highlighting, and what the bars show, lay a lens on the shapes.
@@ -938,9 +948,6 @@ const OWED: AgentWayTable['owed'] = {
   'sankey.bend.': 'bandBend',
   // The action of the data flow plays, pauses and stops it, and sends no burst.
   'flow.burst': 'unplanned',
-  // The action of the playback sets no speed.
-  'run.faster': 'playback',
-  'run.slower': 'playback',
   // What a run shows on the stage beyond its steps: no action sends a piece of work or shows one of the forty runs.
   'run.sendOne': 'unplanned',
   'run.luck.worst': 'unplanned',
@@ -954,8 +961,6 @@ const OWED: AgentWayTable['owed'] = {
   'file.export': 'open',
   // No action sets dark or light on the page of the person.
   'view.theme': 'page',
-  // The action of the playback follows a piece of work and never lets go of one.
-  'observe.allWork': 'playback',
   // Opens the Export window.
   'story.export': 'open',
   // The route of a story so far is drawn by the page alone: no action shows it.

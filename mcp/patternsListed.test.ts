@@ -16,6 +16,8 @@ import { createMcpServer, PATTERN } from './server'
 
 /** The most letters of one answer of the catalogue (mcp/whole.test.ts). */
 const ANSWER_MOST = 10_000
+/** What the list of today may take of that answer: the rest is the room of a pattern to come. */
+const LIST_MOST = 6_000
 /** The most letters of a tool's description that reach an agent (mcp/whole.test.ts). */
 const DESCRIPTION_MOST = 4096
 
@@ -87,6 +89,13 @@ describe('get_catalogue with "patterns": the pages', () => {
 })
 
 describe('get_catalogue with "patterns": the list', () => {
+  it(`takes ${LIST_MOST} letters at the most, and names each pattern of the registry once`, async () => {
+    const { text } = await catalogue({ patterns: true })
+    expect(text.length).toBeLessThanOrEqual(LIST_MOST)
+    expect(PATTERNS.length).toBeGreaterThan(1)
+    for (const pattern of PATTERNS) expect(text.split('\n').filter((line) => line.startsWith(`${pattern.id}: `)), pattern.id).toHaveLength(1)
+  })
+
   it.each(WHOS)('%s reads every pattern of the registry with every question of each, as the command line lists them, then how one is made', async (who) => {
     const before = asked
     const { refused, text } = await catalogue({ patterns: true }, who)

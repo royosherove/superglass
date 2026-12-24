@@ -5,13 +5,13 @@ import type { Raw } from './testing/documents'
 
 /**
  * A look property that this build does not know, as a newer one may write it: `parseDocument` keeps a short plain
- * one on the style of a shape, on the style of a connector, on a connector, on a loop, on a layer and in the settings, and
- * `serializeDocument` writes it back as it was.
+ * one on the style of a shape, on the style of a connector, on a connector, on a loop, on a layer, in the settings, on a
+ * saved view and on a diagram inside a shape, and `serializeDocument` writes it back as it was.
  */
 
 type Path = (string | number)[]
 
-/** The six objects that keep such a property, each with the words a warning names it by. */
+/** The eight objects that keep such a property, each with the words a warning names it by. */
 const KEEPERS: { noun: string; path: Path }[] = [
   { noun: 'the style of a shape', path: ['nodes', 'n_a', 'style'] },
   { noun: 'the style of a connector', path: ['edges', 'e_ab', 'style'] },
@@ -19,6 +19,8 @@ const KEEPERS: { noun: string; path: Path }[] = [
   { noun: 'a loop', path: ['loops', 'h_ab'] },
   { noun: 'a layer', path: ['layers', 0] },
   { noun: 'the settings', path: ['settings'] },
+  { noun: 'a saved view', path: ['views', 0] },
+  { noun: 'a diagram inside a shape', path: ['diagrams', 'g_inside'] },
 ]
 
 /** One of each kind of value that is kept. */
@@ -123,6 +125,14 @@ describe('a property nobody knows', () => {
     expect(warnings).toEqual([])
   })
 
+  it('is kept on a saved view of a diagram inside a shape, and written back as it was', () => {
+    const view: Path = ['diagrams', 'g_inside', 'views', 0]
+    const { doc, warnings, repairs, kept } = expectSound(withProps(view, { gloss: 0.4, shimmer: 'slow', frosted: true }))
+    expect(at(doc, ...view)).toMatchObject({ gloss: 0.4, shimmer: 'slow', frosted: true })
+    expect([warnings, repairs, kept]).toEqual([[], 0, ['frosted', 'gloss', 'shimmer']])
+    expect(Object.entries(at(JSON.parse(serializeDocument(doc)), ...view)).slice(-3)).toEqual([['frosted', true], ['gloss', 0.4], ['shimmer', 'slow']])
+  })
+
   it('is no repair: a file whose only strangeness is such properties reads with no warning, the first time and after', () => {
     const input = full()
     for (const { path } of KEEPERS) Object.assign(at(input, ...path), { gloss: 0.4, fill2: '#102030', labelSize: 14, animate: 'march' })
@@ -142,8 +152,6 @@ describe('a property nobody knows', () => {
       { noun: 'the size of a shape', path: ['nodes', 'n_a', 'size'] },
       { noun: 'an end of a connector', path: ['edges', 'e_ab', 'source'] },
       { noun: 'the data flow settings', path: ['settings', 'sim'] },
-      { noun: 'a saved view', path: ['views', 0] },
-      { noun: 'a diagram inside a shape', path: ['diagrams', 'g_inside'] },
       { noun: 'the diagram', path: [] },
     ]
     const input = full()
@@ -185,7 +193,7 @@ describe('a property nobody knows', () => {
 })
 
 describe('the reader names what it kept', () => {
-  /** The full fixture with kept properties on all six objects of the main diagram and on four objects inside a shape. */
+  /** The full fixture with kept properties on all eight objects of the main diagram and on four objects inside a shape. */
   function keeping(): Raw {
     const input = full()
     for (const { path } of KEEPERS) Object.assign(at(input, ...path), { gloss: 0.4, animate: 'march' })
@@ -200,7 +208,7 @@ describe('the reader names what it kept', () => {
     return input
   }
 
-  it('each name once, in the order of the names, from all six objects and from inside a shape', () => {
+  it('each name once, in the order of the names, from all eight objects and from inside a shape', () => {
     const read = parseDocument(keeping())
     expect(read.kept).toEqual(['Zoom', 'animate', 'frosted', 'gloss', 'haze', 'labelSize'])
     // Naming them is no repair and no warning.

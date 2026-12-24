@@ -147,7 +147,7 @@ describe('the five factory tools take what the specification gives them, and no 
     expect(run.compare.description).toContain('"noWhatIf"')
     expect(JSON.stringify(run.trace)).toContain('"slowest"')
     const show = properties('show_scenario')
-    expect(Object.keys(show)).toEqual(['id', 'scenario', 'view', 'part', 'whatIf', 'lens', 'play', 'beat', 'time', 'work', 'pick', 'present', 'slide', 'interface', 'breakpoint'])
+    expect(Object.keys(show)).toEqual(['id', 'scenario', 'view', 'part', 'whatIf', 'lens', 'play', 'beat', 'time', 'work', 'speed', 'pick', 'present', 'slide', 'interface', 'breakpoint'])
     // The slide: the words of the one list, or a whole number from 1; the interface: one of the two.
     expect(JSON.stringify(show.slide)).toContain(JSON.stringify([...SLIDE_WORDS]))
     expect(JSON.stringify(show.slide)).toContain(`"maximum":${MOST_SLIDE}`)
@@ -372,8 +372,10 @@ describe('show_scenario: the one view tool', () => {
     expect(story.text).toContain('Story follows its own telling, so no piece of work is followed there')
     // A word that is not one: the union's own sentence, as "lens" and "part" list their values.
     const accepted = 'Expected "lead", "slowest", "costliest", "failed" or the number of a piece of work (1 is the first that entered), not "quickest"'
+    // show_scenario takes one word more, which follows none, and lists it.
+    const shown = await call('show_scenario', { id: 'ticket-line', work: 'quickest' }).then((answer) => answer.text, (error: Error) => error.message)
+    expect(shown).toContain('Expected "lead", "slowest", "costliest", "failed", the number of a piece of work (1 is the first that entered) or "none" (stop following), not "quickest" at work')
     for (const [tool, args, field] of [
-      ['show_scenario', { id: 'ticket-line', work: 'quickest' }, 'work'],
       ['run_scenario', { id: 'ticket-line', trace: 'quickest' }, 'trace'],
       ['screenshot_diagram', { id: 'ticket-line', scenario: 'Ticket to merged pull request', work: 'quickest' }, 'work'],
     ] as const) {

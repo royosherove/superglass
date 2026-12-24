@@ -1,9 +1,10 @@
 import { FACTORY_LENS_IDS, FACTORY_VIEW_IDS } from '../../src/api'
 import { LONGEST_FOUND_ID, show, showId, showSome } from '../../src/api/fields'
 import { noPhasesSaid } from '../../src/api/phasesSaid'
-import { BREAKPOINT_VERBS, droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, PHASE_STEPS, phaseFromOutside, POSE_LIKE, presentsAlone, readSlide, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, SEND_3D_WITH_IT, SHOW_ONLY_FIELDS, SLIDE_WORDS, toldBack, WINDOW_WORDS, ZOOM_PERCENT } from '../../src/api/view'
-import type { ShowOnlyField, UiBreakpointVerb, UiSlide, ViewReport } from '../../src/api/view'
+import { BREAKPOINT_VERBS, droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, PHASE_STEPS, phaseFromOutside, POSE_LIKE, letsWorkGo, presentsAlone, readSlide, readSpeed, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, SEND_3D_WITH_IT, SHOW_ONLY_FIELDS, SLIDE_WORDS, SPEED_TAKES, toldBack, WINDOW_WORDS, ZOOM_PERCENT } from '../../src/api/view'
+import type { ShowOnlyField, UiBreakpointVerb, UiSlide, UiSpeed, ViewReport } from '../../src/api/view'
 import { jsonOf } from '../../src/model/line'
+import { MOVIE_SPEEDS } from '../../src/model/movie'
 import { NAME } from '../../src/name.mjs'
 import { ServerError } from '../client'
 import type { SentActions } from '../client'
@@ -57,6 +58,12 @@ export function workNamed(written: string): (typeof WORK_WORDS)[number] | number
   return /^\d+$/.test(word) ? Number(word) : undefined
 }
 
+/** A speed as it is written on a command line: a step of the playback bar, or "faster" or "slower". Undefined for anything else. */
+export function speedNamed(written: string): UiSpeed | undefined {
+  const word = written.trim().toLowerCase()
+  return readSpeed(word) ?? (/^\d+(\.\d+)?$/.test(word) ? readSpeed(Number(word)) : undefined)
+}
+
 /** The two interfaces of a tab, by the names an action takes. */
 export const INTERFACES = ['factory', 'basic'] as const
 
@@ -74,8 +81,10 @@ export interface ScenarioView {
   beat?: number
   /** A moment to go to instead, in seconds from the start of the run. */
   time?: number
-  /** The piece of work to follow. */
+  /** The piece of work to follow; "none" lets go of the one that is followed. */
   work?: string | number
+  /** How fast the scenario plays: a step of the playback bar, or one step faster or slower. */
+  speed?: UiSpeed
   /** What is written on a shape: it is selected and brought into view. */
   pick?: string
   present?: boolean
@@ -97,12 +106,18 @@ export function interfaceRefused(wanted: ScenarioView): string | null {
  * The two view actions that take a tab somewhere in the AI factory (docs/api.md, "The view"): `factory`, and
  * `playback` when there is a step, a moment, a piece of work or a shape to go to. Pure; the server checks them.
  * The interface: the one that is asked; else none where nothing but presenting or a slide is asked, so that a
- * tab presents where it is; else AI factory. A breakpoint goes last, as the `breakpoint` action; asked alone it
- * is the one action, and the tab is taken nowhere.
+ * tab presents where it is; else AI factory. A speed, a piece of work let go and a breakpoint go last, in that
+ * order, each as an action of its own; asked alone they are the whole list, and the tab is taken nowhere.
  */
 export function scenarioActions(wanted: ScenarioView): Array<Record<string, unknown>> {
-  const breakpoint = wanted.breakpoint === undefined ? [] : [{ type: 'breakpoint', ...wanted.breakpoint }]
-  if (breakpoint.length > 0 && wanted.interface === undefined && factoryAsked(wanted) === undefined && !presentsAlone(wanted)) return breakpoint
+  const letsGo = letsWorkGo(wanted.work)
+  const work = letsGo ? undefined : wanted.work
+  const last = [
+    ...(wanted.speed === undefined ? [] : [{ type: 'playback', do: 'speed', speed: wanted.speed }]),
+    ...(letsGo ? [{ type: 'playback', do: 'allWork' }] : []),
+    ...(wanted.breakpoint === undefined ? [] : [{ type: 'breakpoint', ...wanted.breakpoint }]),
+  ]
+  if (last.length > 0 && wanted.interface === undefined && factoryAsked(wanted) === undefined && !presentsAlone(wanted)) return last
   const mode = wanted.interface ?? (presentsAlone(wanted) ? undefined : 'factory')
   const factory: Record<string, unknown> = { type: 'factory', ...(mode === undefined ? {} : { mode }) }
   if (wanted.view !== undefined) factory.view = wanted.view
@@ -113,21 +128,21 @@ export function scenarioActions(wanted: ScenarioView): Array<Record<string, unkn
   if (wanted.present !== undefined) factory.present = wanted.present
   if (wanted.slide !== undefined) factory.slide = wanted.slide
   const actions = [factory]
-  if (wanted.play || wanted.beat !== undefined || wanted.time !== undefined || wanted.work !== undefined || wanted.pick !== undefined) {
+  if (wanted.play || wanted.beat !== undefined || wanted.time !== undefined || work !== undefined || wanted.pick !== undefined) {
     // A step, a piece of work or a shape to look at is something to stop at: without "play" the tab pauses there
     // (a bare seek would leave a scenario that is playing to run on).
     const playback: Record<string, unknown> = { type: 'playback', do: wanted.play ? 'play' : 'pause' }
     if (wanted.beat !== undefined) playback.beat = wanted.beat
     else if (wanted.time !== undefined) playback.time = wanted.time
-    if (wanted.work !== undefined) playback.follow = wanted.work === 'first' ? 'lead' : wanted.work
+    if (work !== undefined) playback.follow = work === 'first' ? 'lead' : work
     if (wanted.pick !== undefined) playback.pick = wanted.pick
     actions.push(playback)
   }
-  return [...actions, ...breakpoint]
+  return [...actions, ...last]
 }
 
 /** The options of "view … scenario" by the field of the action each one becomes. */
-const SCENARIO_FLAGS: Record<string, string> = { view: '--view', part: '--part', whatIf: '--what-if', lens: '--lens', present: '--present', beat: '--beat', time: '--time', follow: '--work', pick: '--pick' }
+const SCENARIO_FLAGS: Record<string, string> = { view: '--view', part: '--part', whatIf: '--what-if', lens: '--lens', present: '--present', beat: '--beat', time: '--time', follow: '--work', pick: '--pick', speed: '--speed' }
 
 /**
  * A refusal of "view … scenario" in the words of the command line: the server says which action of the list it
@@ -136,7 +151,7 @@ const SCENARIO_FLAGS: Record<string, string> = { view: '--view', part: '--part',
 export function scenarioRefusalInFlags(message: string): string {
   return message
     .replace(/^actions\[\d+\] \((?:factory|playback)\): /, '')
-    .replace(/^"(view|part|whatIf|lens|present|beat|time|follow|pick)"(:?) /, (_all, field: string, colon: string) => `${SCENARIO_FLAGS[field]}${colon} `)
+    .replace(/^"(view|part|whatIf|lens|present|beat|time|follow|pick|speed)"(:?) /, (_all, field: string, colon: string) => `${SCENARIO_FLAGS[field]}${colon} `)
     .replace(/; null for none\.$/, '; none takes the what-if off.')
 }
 
@@ -224,6 +239,7 @@ export function viewActions(
     whatIf?: string
     lens?: string
     work?: string
+    speed?: string
     pick?: string
     present?: boolean
     interface?: string
@@ -325,8 +341,11 @@ export function viewActions(
       oneOf('--lens', options.lens, FACTORY_LENS_IDS)
       if (options.play && options.beat !== undefined) usage('Give either --play or --beat, not both.')
       if (options.beat !== undefined && options.time !== undefined) usage('Give either --beat (a step) or --time (a moment), not both.')
-      const work = options.work === undefined ? undefined : workNamed(options.work)
-      if (options.work !== undefined && work === undefined) usage(`--work must be one of ${WORK_WORDS.join(', ')}, or the number of a piece of work, not ${show(options.work)}.`)
+      // "none" after --work lets go of the piece of work that is followed: it is read here alone, not where a run or a picture names its work.
+      const work = options.work === undefined ? undefined : letsWorkGo(options.work) ? 'none' : workNamed(options.work)
+      if (options.work !== undefined && work === undefined) usage(`--work must be one of ${WORK_WORDS.join(', ')}, the number of a piece of work, or none (stop following), not ${show(options.work)}.`)
+      const speed = options.speed === undefined ? undefined : speedNamed(options.speed)
+      if (options.speed !== undefined && speed === undefined) usage(`--speed must be ${SPEED_TAKES}, not ${show(options.speed)}.`)
       if (options.whatIf !== undefined && options.whatIf.trim() === '') usage('--what-if needs the name of a what-if, or none.')
       if (options.pick !== undefined && options.pick.trim() === '') usage('--pick needs what is written on a shape, or its id.')
       // Steps are numbered from 1 on the command line, as the outline numbers them; a beat counts from 0.
@@ -340,6 +359,7 @@ export function viewActions(
         beat: options.beat === undefined ? undefined : options.beat - 1,
         time: options.time,
         work,
+        speed,
         pick: options.pick,
         present: options.present,
       })
@@ -519,7 +539,10 @@ ${wrapped(FACTORY_LENS_IDS, 25, 100)}
   --beat <n>             with scenario: go to step n and stop there (1 is the first)
   --time <seconds>       with scenario: go to this moment of the run instead of a step
   --work <which>         with scenario: follow a piece of work: ${WORK_WORDS.join(', ')}, or its number.
-                         The answer names it; while one is followed, --beat counts its own hops
+                         The answer names it; while one is followed, --beat counts its own hops.
+                         none stops following
+  --speed <speed>        with scenario: how fast it plays: ${MOVIE_SPEEDS.join(', ')}, or faster or slower
+                         (one step). It plays and pauses nothing
   --pick <shape>         with scenario: select the shape with this written on it and bring it into view
                          (in Observe its first row is picked; elsewhere what waits for it is lit and
                          framed with it, where work waits for it; while presenting it is not left
@@ -582,6 +605,7 @@ Examples
     beat: { type: 'string' },
     time: { type: 'string' },
     work: { type: 'string' },
+    speed: { type: 'string' },
     pick: { type: 'string' },
     present: { type: 'boolean' },
     interface: { type: 'string' },
@@ -652,6 +676,7 @@ Examples
         whatIf: text(args, 'what-if'),
         lens: text(args, 'lens')?.trim().toLowerCase(),
         work: text(args, 'work'),
+        speed: text(args, 'speed'),
         pick: text(args, 'pick'),
         present: flag(args, 'present'),
         interface: text(args, 'interface')?.trim().toLowerCase(),

@@ -4,13 +4,13 @@ import type { ArchDocument } from '../model/types'
 import { edgeLook, strokeWidth, twoLines } from '../scene/edges/look'
 import { buildGlb } from './glb'
 import { renderSvg } from './svg'
-import { withFileReader } from './testing/glbFile'
+import { meshPieces, readGlb, readMesh, withFileReader } from './testing/glbFile'
 
 /**
  * The files that are drawn by their own code. The SVG, and the pages drawn like it, draw a connector that means
  * trust as the pair of lines of the stage (src/scene/edges/look.ts, `twoLines`), and so does a slide
- * (./pairInFiles.test.ts). The 3D model file draws a connector by its style and its route alone: one line,
- * whatever it means.
+ * (./pairInFiles.test.ts). The 3D model file has no eye to face: there the pair is two thin tubes of the same
+ * measures beside the one arrowhead (./pairInModel.test.ts), and every other mesh is what it was.
  */
 
 /** An account, a role and a ledger with two connectors, bent and straight. */
@@ -57,13 +57,21 @@ describe('a connector that means trusts in the files drawn by their own code', (
     expect(pair.group.filter((line) => !stroked(pair.group).includes(line))).toEqual(single.group.filter((line) => !stroked(single.group).includes(line)))
   })
 
-  it('is drawn as the same connector without the word in the 3D model file: the same bytes', async () => {
+  it('is two tubes in the 3D model file where the same connector without the word is one, and every other mesh is the same numbers', async () => {
     const plain = drawing()
     const said = withTheWord(plain)
     const bytes = async (doc: ArchDocument) => new Uint8Array(await (await buildGlb(doc, { base: false, sheets: false })).arrayBuffer())
-    const model = await bytes(said)
-    expect(model.length).toBeGreaterThan(1000)
-    expect(model).toEqual(await bytes(plain))
+    const [pair, single] = [await bytes(said), await bytes(plain)]
+    const line = 'Audit account to Billing role line'
+    // A tube and the arrowhead; two tubes and the arrowhead.
+    expect(meshPieces(readMesh(single, line))).toHaveLength(2)
+    expect(meshPieces(readMesh(pair, line))).toHaveLength(3)
+    const others = (file: Uint8Array) => {
+      const names = readGlb(file).json.nodes.flatMap((node) => (node.mesh === undefined || node.name === undefined || node.name === line ? [] : [node.name]))
+      return names.map((name) => ({ name, mesh: readMesh(file, name) }))
+    }
+    expect(others(single).length).toBeGreaterThan(3)
+    expect(others(pair)).toEqual(others(single))
   })
 
   it('reads of the stage what the word does not turn: the look of the line and the width of its stroke', () => {

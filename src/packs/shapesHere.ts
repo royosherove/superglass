@@ -8,9 +8,11 @@ import type { ShapeSaid } from './shape'
  *
  * A folder of packs changes with no notice, so what is kept is of the last look that read the folder: each such
  * look puts its whole handing in the place of what stood, and a turn of the process in which no look reads keeps
- * it. One workspace is kept, the one that was named last: naming a workspace forgets at once what was kept.
+ * it. One workspace is kept, the one that was named last: naming a workspace forgets at once what was kept. It
+ * is named by its folder, and an asker of a few packs says the folder that it asks for: it is answered the kept
+ * packs only where the two are the same text.
  *
- * Pure: it reads no folder and loads no code. The reader of the packs hands what it took within its own bounds,
+ * Pure: it reads no folder, joins no path and loads no code. The reader of the packs hands what it took within its own bounds,
  * so no bound is written here. Whoever asks is answered a copy: a handed shape may hold the very size or data
  * flow of the shape of the app that its file says it is like, so nothing is frozen and nothing an asker does
  * reaches what is kept.
@@ -47,16 +49,19 @@ export type PacksHere = { look: 'none' } | { look: 'not-yet' } | { look: 'made';
 
 /** How many workspaces were named: a look hands for the naming that it was made for. */
 let namings = 0
+/** The folder of the workspace that was named last, as it was written; null before any is named. */
+let keptFor: string | null = null
 let kept: ReadonlyMap<string, PackHanded> | null = null
 
 /**
- * From now on the packs that are kept are those of one workspace, the one that this call names: what was kept
- * goes at once. Answers the way to hand what a look at that workspace read: every pack of its list, in the
+ * From now on the packs that are kept are those of one workspace, the one in the folder `dir` that this call names:
+ * what was kept goes at once. Answers the way to hand what a look at that workspace read: every pack of its list, in the
  * order of the list. Once another workspace is named, it hands nothing.
  */
-export function keepShapesOfWorkspace(): (packs: readonly PackHanded[]) => void {
+export function keepShapesOfWorkspace(dir: string): (packs: readonly PackHanded[]) => void {
   namings += 1
   const mine = namings
+  keptFor = dir
   kept = null
   return (packs) => {
     if (mine === namings) kept = new Map(packs.map((pack) => [pack.folder, pack]))
@@ -75,10 +80,12 @@ export function packsHere(): PacksHere {
 }
 
 /**
- * The same of the packs in these folders alone, for an asker that needs a few: only they are copied. A folder
- * that is not kept is absent from the answer.
+ * The same of the packs in these folders alone, for an asker that needs a few of the workspace in the folder
+ * `dir`: only they are copied. A folder that is not kept is absent from the answer. An asker that says no
+ * workspace, or another than the one that is kept, is answered that no pack is read here, and nothing is copied.
  */
-export function packsNamedHere(folders: Iterable<string>): PacksHere {
+export function packsNamedHere(folders: Iterable<string>, dir: string | undefined): PacksHere {
+  if (dir === undefined || dir !== keptFor) return { look: 'none' }
   return answered((all) => {
     const named = new Map<string, PackHanded>()
     for (const folder of folders) {

@@ -63,11 +63,15 @@ export function thereAsOf(item: Phased, at: number, ranks: ReadonlyMap<ID, numbe
 
 type Content = Pick<ArchDocument, 'nodes' | 'edges'>
 
-/** Every diagram of the document by its id (null: the main one), whichever is open: `everyContent`'s walk, each with its id. */
+/**
+ * Every diagram of the document by its id (null: the main one), whichever is open: `everyContent`'s walk, each with its id.
+ * A frame of the trail is told by where it stands, never by a property that it bears: a diagram inside may bear any.
+ */
 function diagramsById(doc: ArchDocument): Map<ID | null, Content> {
   const [open, ...others] = everyContent(doc)
   const byId = new Map<ID | null, Content>([[doc.openDiagramId ?? null, open]])
-  for (const content of others as Array<DiagramFrame | SubDiagram>) byId.set('diagramId' in content ? content.diagramId : content.id, content)
+  const frames = new Set<Content>(Array.isArray(doc.trail) ? doc.trail : [])
+  for (const content of others) byId.set(frames.has(content) ? (content as DiagramFrame).diagramId : (content as SubDiagram).id, content)
   return byId
 }
 

@@ -3,7 +3,7 @@ import { kindWord } from '../../src/api/extensions'
 import { NULL_TAKES_OFF } from '../../src/api/ops'
 import { removedBySankeySentence } from '../../src/api/sankeySaid'
 import { showWhole } from '../../src/api/fields'
-import { BREAKPOINT_VERBS, didSomething, factoryAsked, FACTORY_VIEW_NAMES, phaseFromOutside, phaseStepOf, presentsAlone, readSlide, RECORD_VERBS, slideAsked, stepOrNamedSaid, WINDOW_WORDS } from '../../src/api/view'
+import { BREAKPOINT_VERBS, didSomething, factoryAsked, FACTORY_VIEW_NAMES, letsWorkGo, phaseFromOutside, phaseStepOf, presentsAlone, readSlide, RECORD_VERBS, slideAsked, stepOrNamedSaid, WINDOW_WORDS } from '../../src/api/view'
 import type { UiBreakpointVerb, UiRecordVerb, UiWindow } from '../../src/api/view'
 import { EXTENSION_LIMITS } from '../../src/extend/format'
 import { knownById, takenOut } from '../../src/extend/known'
@@ -557,16 +557,24 @@ function breakpointClause(args: Input): string | null {
   return (verb === 'set' || verb === 'clear') && said(asked.shape) ? `${done} on ${showWhole(brief(asked.shape, 50))}` : done
 }
 
+/** The speed that a call of `show_scenario` asks, as a clause of the line: a step by its number, or one step up or down. Null where it asks none. */
+function speedClause(args: Input): string | null {
+  const { speed } = args
+  if (typeof speed === 'number' && Number.isFinite(speed)) return `Set the speed to ${speed}×`
+  return speed === 'faster' || speed === 'slower' ? `Set the speed one step ${speed}` : null
+}
+
 /**
  * The line for a call of `show_scenario`: every deed of the list that the call becomes (`scenarioActions` of
- * cli/commands/view.ts), in its order. A breakpoint is done last, and is the one deed where the call asks
- * nothing else: then no scenario is shown and the line names none.
+ * cli/commands/view.ts), in its order. A speed, a piece of work let go and a breakpoint are done last, and are
+ * the only deeds where the call asks nothing else: then no scenario is shown and the line names none.
  */
 function showScenarioLine(args: Input): Activity {
-  const breakpoint = breakpointClause(args)
-  if (breakpoint === null) return shownLine(args)
-  if (args.interface === undefined && factoryAsked(args) === undefined && !presentsAlone(args)) return { line: breakpoint, kind: 'view' }
-  return { line: `${shownLine(args).line}, then ${breakpoint[0].toLowerCase()}${breakpoint.slice(1)}`, kind: 'view' }
+  const last = [speedClause(args), letsWorkGo(args.work) ? 'Stopped following a piece of work' : null, breakpointClause(args)].filter((clause) => clause !== null)
+  if (last.length === 0) return shownLine(args)
+  const then = (clauses: readonly string[]): string => clauses.map((clause) => `${clause[0].toLowerCase()}${clause.slice(1)}`).join(', then ')
+  if (args.interface === undefined && factoryAsked(args) === undefined && !presentsAlone(args)) return { line: [last[0], ...(last.length > 1 ? [then(last.slice(1))] : [])].join(', then '), kind: 'view' }
+  return { line: `${shownLine(args).line}, then ${then(last)}`, kind: 'view' }
 }
 
 /** The line for what a call of `show_scenario` shows: a presentation or a slide alone, else the scenario, the view, the step or the moment, the lens and what is followed. */

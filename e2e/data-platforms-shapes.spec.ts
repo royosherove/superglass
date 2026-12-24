@@ -133,7 +133,10 @@ test('the Library by pack has a section Data platforms with twenty-four tiles, l
   const library = page.locator('.rail-library')
   await expect(page.getByRole('radiogroup', { name: 'Group shapes' }).getByRole('radio', { name: 'By pack', exact: true })).toBeChecked()
   const sections = await library.locator('[data-section]').evaluateAll((titles) => titles.map((title) => title.getAttribute('data-section')))
-  expect(sections.slice(sections.indexOf('Context'), sections.indexOf('Decisions') + 1)).toEqual(['Context', PACK, 'Decisions'])
+  // The sections stand A to Z: this one between Context and Decisions, whichever pack joins the two.
+  const between = sections.slice(sections.indexOf('Context'), sections.indexOf('Decisions') + 1)
+  expect(between).toContain(PACK)
+  expect(between).toEqual([...between].sort((one, other) => (one ?? '').localeCompare(other ?? '')))
   const tiles = await library.locator('[data-pick]').evaluateAll((all) => all.map((tile) => tile.getAttribute('data-pick') ?? ''))
   expect(tiles.filter((tile) => IDS.includes(tile))).toEqual(IDS)
 

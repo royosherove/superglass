@@ -162,7 +162,7 @@ const restsInChatBox = (at: Element | null): boolean => at instanceof HTMLTextAr
 const typing = (): boolean => typeof document !== 'undefined' && isTextInput(document.activeElement) && !restsInChatBox(document.activeElement)
 
 /** True while a window stands on the page: a dialog, or a picture of an explanation shown large. */
-const windowStands = (): boolean => useUI.getState().dialog !== null || useShownLarge.getState().shown !== null
+export const windowStands = (): boolean => useUI.getState().dialog !== null || useShownLarge.getState().shown !== null
 
 /**
  * Opens the window that an `open` action names. A sentence says what became of it: opened, refused with the

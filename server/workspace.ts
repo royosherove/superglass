@@ -543,20 +543,20 @@ export class Workspace {
   }
 
   /** The document a create or replace request describes, with what the validator and the ops had to say. */
-  private static build(input: NewDiagram): { doc: ArchDocument; warnings: string[]; results?: OpResult[] } {
+  private build(input: NewDiagram): { doc: ArchDocument; warnings: string[]; results?: OpResult[] } {
     // The name as a file keeps one, so that the file holds what every reader of it keeps and no reading repairs it.
     const name = typeof input.name === 'string' ? cutTo(nameTyped(input.name.replace(/\s+/g, ' ')), LIMITS.name) || undefined : undefined
     try {
       if (input.document === undefined) {
         // A blank diagram is made the way one built from ops is, so its first layer has the id ops promise (l1).
         if (input.ops === undefined) return { doc: createFromOps(name, []).doc, warnings: [] }
-        const made = createFromOps(name, input.ops)
+        const made = createFromOps(name, input.ops, { packsOf: this.dir })
         return { doc: made.doc, warnings: made.warnings, results: made.results }
       }
       const parsed = parseDocument(input.document)
       if (name) parsed.doc.name = name
       if (input.ops === undefined) return { doc: parsed.doc, warnings: parsed.warnings }
-      const applied = applyOps(parsed.doc, input.ops)
+      const applied = applyOps(parsed.doc, input.ops, { packsOf: this.dir })
       return { doc: applied.doc, warnings: [...parsed.warnings, ...applied.warnings], results: applied.results }
     } catch (error) {
       throw Workspace.refused(error)
@@ -579,7 +579,7 @@ export class Workspace {
     if (input.id !== undefined && (typeof input.id !== 'string' || !isPlainId(input.id))) {
       throw new WorkspaceError('invalid', `"id" must be 1 to ${LONGEST_ID} lower-case letters, digits, "-" or "_", starting with a letter or digit; got ${showId(input.id)}.`)
     }
-    const built = Workspace.build(input)
+    const built = this.build(input)
     // One at a time, so two creations cannot settle on the same id.
     return this.queue('\u0000create', async () => {
       let id = input.id
@@ -613,7 +613,7 @@ export class Workspace {
    * @throws WorkspaceError `invalid`, `conflict` (carries the current revision) or `not-found`
    */
   async replace(id: string, document: unknown, options: WriteOptions = {}): Promise<StoredDiagram & { created: boolean; changed: boolean }> {
-    const built = Workspace.build({ document })
+    const built = this.build({ document })
     return this.queue(id, async () => {
       let current: Entry | null = null
       try {
@@ -644,7 +644,7 @@ export class Workspace {
       Workspace.check(id, current, options)
       let applied
       try {
-        applied = applyOps(current.doc, ops, options.interface === undefined ? {} : { interface: options.interface })
+        applied = applyOps(current.doc, ops, { packsOf: this.dir, ...(options.interface === undefined ? {} : { interface: options.interface }) })
       } catch (error) {
         throw Workspace.refused(error)
       }

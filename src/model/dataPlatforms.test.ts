@@ -24,7 +24,8 @@ import { parseDocument, serializeDocument } from './validate'
  * wear that colour. The five tables of a platform are plain rounded boxes with their names inside, in every icon set, three of them wider than the
  * outline's own box because their names are long; Icon tiles draws each of the
  * eleven others with a tile of its own, told apart by its sign, and the other sets show the picture of the built-in shape it is most like.
- * No picture is a maker's: every sign says what the thing does.
+ * No picture is a maker's: a sign says what the thing does; the mark of ClickHouse, of Delta table and of Iceberg table recalls the logo of the
+ * product, and the mark of Databricks says the name by a plain form (bricks).
  *
  * Eight general shapes stand in front of them in the catalogue, for what a drawing of data has whoever made it: Data lake, a zone to put files and tables in, and Data catalog,
  * Ingestion job, Topic, Query engine, Data warehouse, Dashboard and Notebook, each in a colour that is no brand's, with a sign of its own.
@@ -191,8 +192,8 @@ describe('the shapes of the pack "Data platforms"', () => {
 })
 
 describe('how a shape of the pack "Data platforms" is drawn', () => {
-  /** The tiles whose mark is a drawing of our own that recalls the product’s logo, in place of the sign of the table. */
-  const RECALLS_A_LOGO: readonly string[] = ['clickhouse', 'delta-table', 'iceberg-table']
+  /** The tiles whose mark is a drawing of our own in place of the sign of the table: the first three recall the logo of the product, the last says its name by a plain form. */
+  const MARK_OF_ITS_OWN: readonly string[] = ['clickhouse', 'delta-table', 'iceberg-table', 'databricks']
   const others = shapeThemes().map((set) => set.id).filter((set) => set !== 'classic' && set !== 'tiles')
   const everySet = shapeThemes().map((set) => set.id)
 
@@ -205,16 +206,16 @@ describe('how a shape of the pack "Data platforms" is drawn', () => {
     expect(new Set(DRAWN.map(({ id }) => JSON.stringify(packArtwork(`tiles/${id}`)))).size).toBe(DRAWN.length)
   })
 
-  it('is the tile that the app’s own tile maker draws with the sign of its row in the table of signs, and the tile shows that sign unless its mark recalls a logo', () => {
+  it('is the tile that the app’s own tile maker draws with the sign of its row in the table of signs, and the tile shows that sign unless its mark is a drawing of its own', () => {
     for (const { id, sign } of DRAWN) {
       expect(SIGNS[id]?.glyph, id).toBe(sign)
       const made = fallbackTile({ ...concept(id), glyph: sign })
       expect(made, id).toContain('data-role="mark"')
-      if (!RECALLS_A_LOGO.includes(id)) expect(packArtwork(`tiles/${id}`), id).toEqual(parseArtwork(made as string).artwork)
+      if (!MARK_OF_ITS_OWN.includes(id)) expect(packArtwork(`tiles/${id}`), id).toEqual(parseArtwork(made as string).artwork)
     }
   })
 
-  it.each(RECALLS_A_LOGO)('%s: the mark is one form of its own in the ink of the sign, and the rest of the tile is the tile maker’s', (id) => {
+  it.each(MARK_OF_ITS_OWN)('%s: the mark is one form of its own in the ink of the sign, and the rest of the tile is the tile maker’s', (id) => {
     const made = parseArtwork(fallbackTile({ ...concept(id), glyph: SIGNS[id].glyph }) as string).artwork
     const drawn = packArtwork(`tiles/${id}`)
     const marks = (artwork: typeof drawn) => artwork?.elements.filter((element) => element.role === 'mark') ?? []

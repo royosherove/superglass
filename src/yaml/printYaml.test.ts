@@ -139,11 +139,45 @@ describe('keys with their values are printed in their order', () => {
   })
 })
 
+describe('a list whose items are keys with texts is printed as the reader reads it', () => {
+  const list = (...items: Array<Array<[string, string]>>): YamlPrintable => ({ items: items.map((entries) => ({ entries })) })
+
+  it('prints a dash before the first key of an item and its other keys under that key', () => {
+    const top = keys(['ways', keys(['to', list([['stage', 'glaze'], ['when', 'the crust is pale: 2 of 3']], [['stage', 'end'], ['when', 'no']])], ['after', 'the list'])], ['last', 'stays'])
+    expect(printed(top)).toBe(['ways:', '  to:', '    - stage: glaze', '      when: "the crust is pale: 2 of 3"', '    - stage: end', '      when: "no"', '  after: the list', 'last: stays', ''].join('\n'))
+    expect(readBack(printed(top))).toEqual(top)
+  })
+
+  it('reads back each of 1,000 seeded lists equal, item by item and key by key', () => {
+    const next = seeded(20261225)
+    const text = (): string => (next(8) === 0 ? WORDS[next(WORDS.length)] : Array.from({ length: next(12) }, () => LETTERS[next(LETTERS.length)]).join(''))
+    for (let nth = 0; nth < 1000; nth += 1) {
+      const items = Array.from({ length: 1 + next(4) }, () => Array.from({ length: 1 + next(3) }, (_, key): [string, string] => [`key${key}`, text()]))
+      const top = keys(['before', text()], ['list', list(...items)], ['after', keys(['inner', list(items[0])])])
+      expect(readBack(printed(top)), JSON.stringify(items)).toEqual(top)
+    }
+  })
+
+  it('prints a list at the deepest level that the reader reads, and refuses one level more', () => {
+    const under = (levels: number): YamlKeys => (levels === 0 ? keys(['list', list([['a', 'v']])]) : keys(['k', under(levels - 1)]))
+    expect(readBack(printed(under(YAML_LIMITS.depth - 3)))).toEqual(under(YAML_LIMITS.depth - 3))
+    expect(printYaml(under(YAML_LIMITS.depth - 2))).toMatchObject({ refused: 'deep' })
+  })
+})
+
 describe('what is not printed is refused by its name, and nothing is thrown', () => {
   const stranger = (value: unknown): YamlKeys => value as YamlKeys
 
   it.each([
-    ['a list with items', keys(['list', stranger({ items: ['one'] })]), { refused: 'listWithItems', at: ['list'] }],
+    ['a list of texts', keys(['list', stranger({ items: ['one'] })]), { refused: 'listOfTexts', at: ['list', '0'] }],
+    ['a list inside a list', keys(['list', stranger({ items: [{ entries: [['a', 'v']] }, { items: [] }] })]), { refused: 'listInList', at: ['list', '1'] }],
+    ['an item with no entry', keys(['list', { items: [{ entries: [] }] }]), { refused: 'emptyMapping', at: ['list', '0'] }],
+    ['an item whose value is keys', keys(['list', stranger({ items: [{ entries: [['a', keys(['b', 'v'])]] }] })]), { refused: 'itemValue', at: ['list', '0', 'a'] }],
+    ['an item whose value is a list', keys(['list', stranger({ items: [{ entries: [['a', NO_ITEMS]] }] })]), { refused: 'itemValue', at: ['list', '0', 'a'] }],
+    ['an item that is a number', keys(['list', stranger({ items: [12] })]), { refused: 'notPrinted', at: ['list', '0'] }],
+    ['an item with a key twice', keys(['list', { items: [{ entries: [['a', 'one'], ['a', 'two']] }] }]), { refused: 'keyTwice', at: ['list', '0', 'a'] }],
+    ['an item with a key in quotation marks', keys(['list', { items: [{ entries: [['"a"', 'v']] }] }]), { refused: 'key', at: ['list', '0', '"a"'] }],
+    ['an item with a text longer than the reader reads', keys(['list', { items: [{ entries: [['a', 'x'.repeat(YAML_LIMITS.letters + 1)]] }] }]), { refused: 'text', at: ['list', '0', 'a'] }],
     ['keys with no entry', keys(['a', keys()]), { refused: 'emptyMapping', at: ['a'] }],
     ['no entry at the top', keys(), { refused: 'emptyMapping', at: [] }],
     ['a number', keys(['a', keys(['b', stranger(12)])]), { refused: 'notPrinted', at: ['a', 'b'] }],

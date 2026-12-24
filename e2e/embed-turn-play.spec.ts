@@ -6,6 +6,7 @@ import type { Frame, Locator, Page } from '@playwright/test'
 import { VIEWER_FILE } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
 import { FRAME_ATTRIBUTE, PLAYS_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
+import { INSIDE_WORDS } from '../src/embed/viewer/insideWords.ts'
 import { heardOf, rested, ROOT, viewerWith } from './embedKit.ts'
 import type { ViewerBuilt } from './embedKit.ts'
 import { tellPlatform } from './keys.ts'
@@ -131,7 +132,8 @@ for (const [platform, key] of [
     await tellPlatform(page, platform)
     const shown = await in3d(page)
     const { stage, box, said } = shown
-    await expect(line(stage)).toHaveText(`To turn the diagram, hold ${key} and drag, or right-drag. Or drag the cube.`)
+    // The diagram holds a shape with a diagram in it, so the line ends with how to go inside.
+    await expect(line(stage)).toHaveText(`To turn the diagram, hold ${key} and drag, or right-drag. Or drag the cube. ${INSIDE_WORDS.click}`)
     const at = { x: box.x + 300, y: box.y + 260 }
     const first = await looks(stage)
     // A plain drag moves the view and turns nothing: the line stays.
@@ -159,7 +161,7 @@ test.describe('with a finger', () => {
 
   test('the line says a finger drawn sideways and the cube, and both turn the view; nothing over the drawing lies on another', async ({ page }) => {
     const { stage, box, said } = await opened(page, built.blockOf(built.diagram, { view: '3d', height: 420 }).div)
-    await expect(line(stage)).toHaveText('To turn the diagram, drag one finger sideways. Or tap the cube.')
+    await expect(line(stage)).toHaveText(`To turn the diagram, drag one finger sideways. Or tap the cube. ${INSIDE_WORDS.tap}`)
     const boxes = await stage.locator('[role="toolbar"], [data-turn-hint]').evaluateAll((stood) => stood.map((one) => one.getBoundingClientRect()).map(({ left, top, right, bottom }) => [left, top, right, bottom]))
     const [bar, hint] = boxes[0][1] < boxes[1][1] ? boxes : [boxes[1], boxes[0]]
     expect([bar[0] >= 0, bar[2] <= box.width, bar[3] < hint[1], hint[0] >= 0, hint[2] <= box.width - 79, hint[3] <= box.height]).toEqual([true, true, true, true, true, true])

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BlockWays } from '../../model/block'
 import type { ArchDocument, ID } from '../../model/types'
-import { PARTS } from '../../patterns/registry'
+import { OFFERED_PARTS, PARTS } from '../../patterns/registry'
 import { loadSample } from '../../samples'
 import { found, greyedWhy, NO_PLACE, offeredBlocks, placeAsked, waysOffered } from './offered'
 
@@ -12,8 +12,14 @@ const named = (name: string): ID => Object.values(doc.nodes).find((node) => node
 
 describe('the blocks the dialog offers', () => {
   it('are the app’s parts, each once, in the catalogue’s order', () => {
-    expect(blocks.map((one) => one.id)).toEqual(PARTS.map((part) => part.id))
-    expect(blocks.map((one) => one.block.name)).toEqual(PARTS.map((part) => part.name))
+    expect(blocks.map((one) => one.id)).toEqual(OFFERED_PARTS.map((part) => part.id))
+    expect(blocks.map((one) => one.block.name)).toEqual(OFFERED_PARTS.map((part) => part.name))
+  })
+
+  it('are the six parts of the first pattern in their order, though the registry lists the parts of every pattern', () => {
+    expect(blocks.map((one) => one.id)).toEqual(['tickets', 'coding-agents', 'checks', 'review', 'release-gate', 'deploy'])
+    expect(PARTS.length).toBeGreaterThan(blocks.length)
+    expect(PARTS.slice(0, blocks.length)).toEqual(OFFERED_PARTS)
   })
 
   it('each hand the model ways that name shapes of the block’s own document: nothing is guessed', () => {
@@ -27,7 +33,7 @@ describe('the blocks the dialog offers', () => {
   })
 
   it('come without their steps in Basic, which tells no story', () => {
-    expect(offeredBlocks(undefined, false).map((one) => one.block.doc.factory)).toEqual(PARTS.map(() => undefined))
+    expect(offeredBlocks(undefined, false).map((one) => one.block.doc.factory)).toEqual(OFFERED_PARTS.map(() => undefined))
   })
 })
 
@@ -46,7 +52,7 @@ describe('the search over names, sentences and words', () => {
   })
 
   it('offers all of them for nothing typed and none for what none of them says', () => {
-    expect(names('')).toEqual(PARTS.map((part) => part.name))
+    expect(names('')).toEqual(OFFERED_PARTS.map((part) => part.name))
     expect(names('kubernetes')).toEqual([])
   })
 })

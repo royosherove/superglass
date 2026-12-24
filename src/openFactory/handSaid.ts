@@ -1,8 +1,8 @@
 import { show } from '../api/fields'
 import { counted } from '../extend/packs/leftSays'
 import { formatCount } from '../factory/words'
-import type { Drawn } from './fields'
-import type { FolderByHand, HandNotWritten, HandRefused } from './folderByHand'
+import { UNNAMED } from './fields'
+import type { FolderByHand, HandNotWritten, HandRefused, NotYet } from './folderByHand'
 import { FACTORY_FOLDER_LIMITS } from './limits'
 import type { FactoryFolderLimits } from './limits'
 import { findingSaid } from './schema/says'
@@ -12,21 +12,15 @@ import { acrossFindingSaid, filesRefusedSaid, firstNotWritten, KEPT_FOLDER, name
 
 /**
  * Every sentence about a factory that a person drew by hand and that is written out as a factory folder. A
- * drawing may be a stranger's: the name of a shape and the name of a fact are said as `nameSaid` says them, and
- * the value of a fact is never said. A refusal names the shape first, then what stands in the way and what to
- * change in the drawing. Like the maker, this file reads the copied schemas, so the folder's index does not
- * hand it on: a command imports it itself.
+ * drawing may be a stranger's: the name of a shape and the name of a fact are said as `nameSaid` says them. The
+ * value of a fact and the words of a line are never said, but for the sixty units at the most of a value that
+ * the check of the spec quotes where it refuses one. A refusal names the shape first, then what stands in the
+ * way and what to change in the drawing. Like the maker, this file reads the copied schemas, so the folder's
+ * index does not hand it on: a command imports it itself.
  */
 
 /** The kinds of shape, as a refusal names one of which no file is written yet. */
-const KIND_SAID: Record<Drawn, string> = {
-  configuration: 'a Factory configuration',
-  foreman: 'a foreman',
-  worker: 'a worker',
-  start: 'the start of a blueprint',
-  stage: 'a stage of a blueprint',
-  gate: 'a gate',
-  end: 'the end of a blueprint',
+const KIND_SAID: Record<NotYet, string> = {
   skill: 'a skill',
   automation: 'an automation',
   webhook: 'a webhook',
@@ -70,6 +64,16 @@ export function handRefusedSaid(one: HandRefused, command: string, limits: Facto
     case 'notWrittenYet':
       if ('fact' in one) return `${shape}: ${fact} names another part of the factory, and none is written yet. Clear that fact.`
       return `${shape}: ${KIND_SAID[one.kind]} is not written yet. Take the shape out of the drawing.`
+    case 'noStart':
+      return 'The drawing has stages and no Blueprint start. Add one, with a line to the first stage.'
+    case 'noEnd':
+      return 'The drawing has stages and no Blueprint end. Add one, with a line from the last stage.'
+    case 'secondStart':
+      return `${shape}: a second Blueprint start. A workflow has one: delete this shape.`
+    case 'secondEnd':
+      return `${shape}: a second Blueprint end. A workflow has one: delete this shape.`
+    case 'noStage':
+      return `${shape}: a start, an end or a gate with no stage. Add a Blueprint stage, or delete this shape.`
     case 'notOfThePack':
       return `${shape}: not a shape of the pack ${SPEC.name}. Take it out of the drawing.`
     case 'diagramInside':
@@ -86,12 +90,58 @@ export function handRefusedSaid(one: HandRefused, command: string, limits: Facto
       // The maker says the reason and not the other name, so this one reason is said without it.
       if (one.disk === 'oneOnADisk') return `${shape}: one name with another shape on a disk that tells no capitals apart. Rename one.`
       return `${shape}: ${unwritableSaid({ path: one.shape, why: one.disk })}. Give the shape another name.`
+    case 'stageNameWithSlash':
+      return `${shape}: a slash in the name of a stage, which is a key of a file. Give it a name without one.`
+    case 'stageNameKept':
+      return `${shape}: a word that the spec keeps for itself. Give the stage another name.`
+    case 'nameOfAnotherKind':
+      return `${shape}: other tools misread this name. Begin it with a letter; use no word such as yes or null.`
+    case 'stageTwice':
+      return `${shape}: two stages bear this name. A stage is found by its name: rename one.`
+    case 'stageNameNoKey':
+      return `${shape}: a name that a file cannot bear as a key. Give the stage a plain name.`
+    case 'stageNoPrompt':
+      return `${shape}: a stage with no prompt. Give it the fact prompt: what its worker does there.`
+    case 'startNoWayOn':
+      return `${shape}: no line leads on from the start. Draw a line from it to the first stage.`
+    case 'stageNoWayOn':
+      return `${shape}: no line leads on from this stage. Draw one to the next stage, or to the end.`
+    case 'startToEnd':
+      return `${shape}: a line from the start to the end. A way on from the start leads to a stage.`
+    case 'wayOnNoWords':
+      return `${shape}: several lines lead on, and one bears no words. Type on each when it is taken.`
+    case 'stageNoWorker':
+      return `${shape}: no line says who does this stage. Draw one from it to the Foreman or to a worker.`
+    case 'stageWorkersMany':
+      return `${shape}: more than one line to a worker. One worker does a stage: keep one line.`
+    case 'gateNoStage':
+      return `${shape}: no line leads to this gate. Draw one from the stage that waits for it.`
+    case 'gateLinesMany':
+      return `${shape}: more than one line leads to this gate. One stage waits at a gate: keep one line.`
+    case 'gateNoPrompt':
+      return `${shape}: a gate with no prompt. Give it the fact prompt: what the person is asked.`
+    case 'gateNoOutputs':
+      return `${shape}: a gate with no outputs. Give it the fact outputs: the answers a person may give.`
+    case 'gateTwice':
+      return `${shape}: two gates of one stage bear this name. Rename one.`
+    case 'gateNameNoKey':
+      return `${shape}: a name that a file cannot bear as a key. Give the gate a plain name.`
+    case 'tooManyLines':
+      return `The workflow makes ${formatCount(one.lines)} lines: a folder is drawn again with ${formatCount(one.most)} at most. Delete some.`
     case 'valueNotDrawn':
       return `${shape}: ${fact} is too long or holds a mark that is not seen. Type it again, plain.`
+    case 'whenNotDrawn':
+      return `${shape}: the words on a line from it hold a mark that is not seen. Type them again, plain.`
+    case 'wordsNotPrinted':
+      return `${shape}: ${fact} cannot be written so that it reads back. Shorten it, or type it again, plain.`
+    case 'whenNotPrinted':
+      return `${shape}: the words on a line from it cannot be written so that they read back. Shorten them.`
     case 'looksSecret':
       return `${shape}: its file would hold what looks like ${one.looks}. Take that value out of the shape.`
     case 'tooLarge':
       return `${shape}: its file would be larger than a file of a factory folder may be. Shorten its facts.`
+    case 'workflowTooLarge':
+      return `${shape}: its file holds the workflow and would be too large. Shorten prompts or words on lines.`
     case 'folderTooLarge':
       return 'The files would be larger together than a factory folder may be. Shorten facts.'
     case 'unread':
@@ -100,6 +150,8 @@ export function handRefusedSaid(one: HandRefused, command: string, limits: Facto
       return `${shape}: ${findingSaid(one.finding)}`
     case 'across':
       return `${shape}: ${acrossFindingSaid(one.finding)}`
+    case 'notReadBack':
+      return `${shape}: its part of the workflow does not read back as it was drawn. Give it a plain name.`
   }
 }
 
@@ -132,7 +184,11 @@ export function handNotWrittenSaid(one: HandNotWritten): string {
     case 'emptyValue':
       return `Not written: ${nameSaid(one.fact)} of ${nameSaid(one.shape)}. It says nothing: it stays in the drawing.`
     case 'lines':
-      return `Not written: ${counted(one.lines, 'line')} between shapes. No line is written yet: ${one.lines === 1 ? 'it stays' : 'they stay'} in the drawing.`
+      return `Not written: ${counted(one.lines, 'line')} between shapes. ${one.lines === 1 ? 'It says' : 'They say'} no part of a workflow: ${one.lines === 1 ? 'it stays' : 'they stay'} in the drawing.`
+    case 'wordsToWorker':
+      return `Not written: the words on ${counted(one.lines, 'line')} to a worker. Such a line says who does a stage, and no more.`
+    case 'endNames':
+      return `Not written: the name of ${counted(one.shapes, 'shape')}. A start and an end are read back as ${UNNAMED.start} and ${UNNAMED.end}.`
     case 'noRepository':
       return `Not written: a repository. The drawing names none: add yours in ${FACTORY_FILE}.`
   }

@@ -94,7 +94,7 @@ import { isCopiedShapeId } from '../packs/id'
 import { keepFirstStartView, startViewOf } from './startView'
 import { STEP_REF_LISTS, type StepRefList } from './stepFields'
 import { asTextSizeField, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD } from './textSize'
-import type { AnchorSide, ArchDocument, AutoColor, CameraPose, Color, DiagramContent, DocSettings, EdgeEnd, EdgeFactory, EdgeFlow, EdgeItem, EdgeRef, EdgeStyle, Explanation, FactoryDoc, FactoryRun, HomeLoop, HomeLoopBendPoint, ID, InsidePlace, KindChoice, LaterShape, Layer, NodeFactory, NodeItem, NodeRef, NodeSim, NodeStyle, Phase, RecordedFacts, RunItem, RunMark, RunSpan, RunSummary, RunTotals, Sankey, SankeyHand, SavedView, Scenario, ScenarioChange, ScenarioCheck, ScenarioClock, ScenarioStart, ScenarioStep, ShapeKind, SimSettings, Size3, StationTotals, StepHop, StepLight, StepLook, SubDiagram, TimeSplit, Vec2, WhatIf, WorkKind, WorkMark } from './types'
+import type { AnchorSide, ArchDocument, AutoColor, CameraPose, Color, DiagramContent, DiagramFrame, DocSettings, EdgeEnd, EdgeFactory, EdgeFlow, EdgeItem, EdgeRef, EdgeStyle, Explanation, FactoryDoc, FactoryRun, HomeLoop, HomeLoopBendPoint, ID, InsidePlace, KindChoice, LaterShape, Layer, NodeFactory, NodeItem, NodeRef, NodeSim, NodeStyle, Phase, RecordedFacts, RunItem, RunMark, RunSpan, RunSummary, RunTotals, Sankey, SankeyHand, SavedView, Scenario, ScenarioChange, ScenarioCheck, ScenarioClock, ScenarioStart, ScenarioStep, ShapeKind, SimSettings, Size3, StationTotals, StepHop, StepLight, StepLook, SubDiagram, TimeSplit, Vec2, WhatIf, WorkKind, WorkMark } from './types'
 import { laidOutByLetters, laidOutCounts, type WrittenCounts } from './writtenLength'
 
 /**
@@ -671,16 +671,27 @@ const INSIDE_SIDES: ReadonlyArray<InsidePlace['side']> = ['n', 's', 'e', 'w']
 /** The name of a property that is kept without being known: a letter, then letters and digits of the plain alphabet. */
 const KEPT_NAME = new RegExp(`^[A-Za-z][A-Za-z0-9]{0,${LIMITS.keptName - 1}}$`)
 
+const NO_NAMES: readonly string[] = []
+
+/**
+ * The names that a diagram inside a shape never keeps a property under: the two under which a frame of the trail
+ * says which diagram it is and which shape was opened. A diagram inside is not a frame and says neither; one that
+ * a file writes is left out and reported as any property that is not kept.
+ */
+const FRAME_NAMES: readonly (keyof DiagramFrame)[] = ['diagramId', 'viaNodeId']
+
 /**
  * What stays of a property that this build does not know, where one is kept at all (the style of a shape, the
- * style of a connector, a connector, a loop, a layer and the settings of a drawing, in every diagram): its value as
+ * style of a connector, a connector, a loop, a layer, a saved view, a diagram inside a shape and the settings of a
+ * drawing, in every diagram): its value as
  * written, or undefined when it is left out. A newer build may write a look that this one cannot draw, and a drawing that passes through this one must not lose it. Kept are a plain name
  * that no object already has, with true or false, a finite number, or a short text of one line that a sentence
  * could carry as it is. A text is never shortened or cleaned into being kept: half a value is a wrong value. The
- * reader and the writer both ask here, so a file gives back exactly what is in memory.
+ * reader and the writer both ask here, so a file gives back exactly what is in memory. `never` lists the names
+ * that the object asked about keeps under no value (`FRAME_NAMES`).
  */
-function keptAsWritten(name: string, value: unknown): string | number | boolean | undefined {
-  if (!KEPT_NAME.test(name) || isTakenName(name)) return undefined
+function keptAsWritten(name: string, value: unknown, never: readonly string[] = NO_NAMES): string | number | boolean | undefined {
+  if (!KEPT_NAME.test(name) || isTakenName(name) || never.includes(name)) return undefined
   if (typeof value === 'boolean') return value
   if (typeof value === 'number') return Number.isFinite(value) ? asWritten(value) : undefined
   if (typeof value !== 'string' || value.length > LIMITS.keptText) return undefined
@@ -821,14 +832,15 @@ class Reader {
    * Call when every field has been read: reports unknown properties and, for a whole item, its missing fields.
    * Handed the object that was built from this one (`keeper`), it lays on it, under its own name, each property
    * nobody asked for that `keptAsWritten` keeps, the first `LIMITS.keptProperties` of them: that is no repair
-   * and no warning, and its name is noted (`ParsedDocument.kept`). Every other one is reported as ever.
+   * and no warning, and its name is noted (`ParsedDocument.kept`). Every other one is reported as ever, and so is
+   * one under a name of `never`.
    */
-  finish(keeper?: object): void {
+  finish(keeper?: object, never?: readonly string[]): void {
     if (!this.raw) return
     let room = keeper === undefined ? 0 : LIMITS.keptProperties
     for (const key of Object.keys(this.raw)) {
       if (this.known.includes(key)) continue
-      const kept = room > 0 ? keptAsWritten(key, this.raw[key]) : undefined
+      const kept = room > 0 ? keptAsWritten(key, this.raw[key], never) : undefined
       if (kept === undefined) {
         this.report.unknownProperty(this.noun, key)
         continue
@@ -2419,11 +2431,12 @@ function buildView(report: Report, raw: Raw, id: ID, index: number): SavedView |
   // So is the word of a slow turn, and only on the view that carries the mark (model/startView.ts).
   const slowTurn = r.optional('slowTurn', boolean)
   camera.reader.finish()
-  r.finish()
+  const view: SavedView = start ? { id, name, pose: camera.pose, start, ...(slowTurn ? { slowTurn } : {}) } : { id, name, pose: camera.pose }
+  r.finish(view)
   if (slowTurn && !start) {
     report.once(`slowTurn off the start view\n${report.within}`, `"slowTurn" is kept on the start view alone; left it out${report.within}, first on the saved view ${quote(name)}.`)
   }
-  return start ? { id, name, pose: camera.pose, start, ...(slowTurn ? { slowTurn } : {}) } : { id, name, pose: camera.pose }
+  return view
 }
 
 /* --------------------------------------------------------------- AI factory */
@@ -4196,8 +4209,9 @@ function buildDiagrams(report: Report, found: Collected, whole: Whole): Record<I
     const name = r.required('name', text(LIMITS.name, 'name'), 'Diagram')
     const drawing = buildDrawing(report, r, item.id, whole)
     const views = buildViews(report, r)
-    r.finish()
-    diagrams[item.id] = { id: item.id, name, ...drawing, views }
+    const diagram: SubDiagram = { id: item.id, name, ...drawing, views }
+    r.finish(diagram, FRAME_NAMES)
+    diagrams[item.id] = diagram
   }
   report.within = ''
   return diagrams
@@ -5071,9 +5085,10 @@ function ordered<T>(source: T, keys: readonly (keyof NonNullable<T>)[]): T {
 /**
  * `ordered`, for an object that keeps properties this build does not know (see `keptAsWritten`): after the listed
  * keys come those that are kept, by name, so that one document gives one text whatever order its properties were
- * set in, and no more of them than a file keeps. Whatever else is on the object is not written.
+ * set in, and no more of them than a file keeps. Whatever else is on the object is not written, nor a property
+ * under a name of `never`.
  */
-function orderedKeeping<T>(source: T, keys: readonly (keyof NonNullable<T>)[]): T {
+function orderedKeeping<T>(source: T, keys: readonly (keyof NonNullable<T>)[], never?: readonly string[]): T {
   const out = ordered(source, keys)
   if (typeof source !== 'object' || source === null) return out
   const known: readonly PropertyKey[] = keys
@@ -5081,7 +5096,7 @@ function orderedKeeping<T>(source: T, keys: readonly (keyof NonNullable<T>)[]): 
   // Walked in place, with no list made: nearly every object holds the listed keys and nothing else.
   for (const name in source) {
     if (known.includes(name) || !Object.hasOwn(source, name)) continue
-    const value = keptAsWritten(name, (source as Raw)[name])
+    const value = keptAsWritten(name, (source as Raw)[name], never)
     if (value !== undefined) (kept ??= []).push([name, value])
   }
   if (kept === undefined) return out
@@ -5214,7 +5229,7 @@ function orderedEdge(edge: EdgeItem): EdgeItem {
 }
 
 function orderedView(view: SavedView): SavedView {
-  const out = ordered(view, VIEW_KEYS)
+  const out = orderedKeeping(view, VIEW_KEYS)
   if (typeof out !== 'object' || out === null) return out
   out.pose = ordered(out.pose, POSE_KEYS)
   // Only what the reader takes is written: a slow turn by true alone, on the view that carries the mark.
@@ -5276,7 +5291,7 @@ function withPointsOfTheRule(loop: HomeLoop): HomeLoop {
 }
 
 function orderedDiagram(diagram: SubDiagram): SubDiagram {
-  const out = ordered(diagram, DIAGRAM_KEYS)
+  const out = orderedKeeping(diagram, DIAGRAM_KEYS, FRAME_NAMES)
   if (typeof out === 'object' && out !== null) orderContent(out)
   return out
 }

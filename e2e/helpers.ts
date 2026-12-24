@@ -667,10 +667,13 @@ export const homeLoopHeadsAndPlates = (page: Page, id: string) =>
 
 /**
  * What a file that is no diagram is told: every ending under which a diagram's file is read, then the formats
- * of other diagram tools that open, draw.io first. The names after draw.io are whatever the list of import
- * formats holds on the day: a unit row holds the sentence to the letter, this holds its form.
+ * that open besides, draw.io first. The names after draw.io are whatever the list of import formats holds on the
+ * day, each of one word or of several ("factory definition"): a unit row holds the sentence to the letter, this
+ * holds its form. The list itself cannot be read here: its file names its neighbours without their endings, which
+ * the type check of the browser files refuses.
  */
 export function saysNoDiagram(endings: readonly string[]): RegExp {
   const letters = endings.join(' or ').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`\\(its name ends in ${letters}\\), or a draw\\.io(?:, [A-Za-z0-9]+)*(?: or [A-Za-z0-9]+)? file\\.`)
+  const name = '[A-Za-z0-9]+(?: [A-Za-z0-9]+)*'
+  return new RegExp(`\\(its name ends in ${letters}\\), or a draw\\.io(?:, ${name})*(?: or ${name})? file\\.`)
 }

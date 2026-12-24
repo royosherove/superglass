@@ -10,6 +10,9 @@ import type { PackHanded } from '../packs/shapesHere'
 import { withPackShapesLaid } from './packsForBatch'
 import { readPack, readShape } from './testing/laidPacksKit'
 
+/** The folder of the workspace that the rows name and ask for. */
+const YARD = '/srv/yard'
+
 /**
  * What a batch run with the shapes of installed packs laid costs, by counts: how often it walks the drawing,
  * asks the kept shapes, lays and forgets, and how much of what is kept it copies.
@@ -51,7 +54,7 @@ const counted = () => ({
 })
 
 beforeEach(() => {
-  hand = keepShapesOfWorkspace()
+  hand = keepShapesOfWorkspace(YARD)
   takePackSetsHere(() => {
     looks += 1
     return null
@@ -66,22 +69,22 @@ describe('what a batch costs that runs with the shapes of packs laid', () => {
   it('walks once and does nothing else where no id is met: no look, no ask, no laying and no forgetting', () => {
     hand(yards())
     let runs = 0
-    withPackShapesLaid(createDocument(), [{ op: 'addShape', label: 'Plain' }], () => void (runs += 1))
+    withPackShapesLaid(YARD, createDocument(), [{ op: 'addShape', label: 'Plain' }], () => void (runs += 1))
     expect(runs).toBe(1)
     expect(counted()).toEqual({ walks: 1, looks: 0, asks: 0, lays: [0, 0], forgets: 0 })
   })
 
   it('looks once, asks once, lays three times and forgets twice where it lays', () => {
     hand(yards())
-    withPackShapesLaid(createDocument(), [part(3, 7), part(3, 8), part(11, 0)], () => undefined)
+    withPackShapesLaid(YARD, createDocument(), [part(3, 7), part(3, 8), part(11, 0)], () => undefined)
     expect(counted()).toEqual({ walks: 1, looks: 1, asks: 1, lays: [3, 3], forgets: 2 })
     expect([...vi.mocked(packsNamedHere).mock.calls[0][0]].sort()).toEqual(['yard-11', 'yard-3'])
   })
 
   it('looks once and asks once, and lays and forgets nothing, where the kept packs hold none of the ids', () => {
-    withPackShapesLaid(createDocument(), [part(3, 7)], () => undefined)
+    withPackShapesLaid(YARD, createDocument(), [part(3, 7)], () => undefined)
     hand(yards())
-    withPackShapesLaid(createDocument(), [copiedShapeId('quarry', 'block')], () => undefined)
+    withPackShapesLaid(YARD, createDocument(), [copiedShapeId('quarry', 'block')], () => undefined)
     expect(counted()).toEqual({ walks: 2, looks: 2, asks: 2, lays: [0, 0], forgets: 0 })
   })
 
@@ -89,7 +92,7 @@ describe('what a batch costs that runs with the shapes of packs laid', () => {
     hand(yards())
     const copied = vi.spyOn(globalThis, 'structuredClone')
     try {
-      const laid = withPackShapesLaid(createDocument(), [{ op: 'addShape', concept: part(7, 42) }], () => [conceptById(part(7, 42)) !== undefined, conceptById(part(7, 43)) !== undefined, conceptById(part(8, 42)) !== undefined])
+      const laid = withPackShapesLaid(YARD, createDocument(), [{ op: 'addShape', concept: part(7, 42) }], () => [conceptById(part(7, 42)) !== undefined, conceptById(part(7, 43)) !== undefined, conceptById(part(8, 42)) !== undefined])
       expect(laid).toEqual([true, false, false])
       expect(copied.mock.calls.map(([value]) => (value as PackHanded).shapes.length)).toEqual([SHAPES])
       expect(vi.mocked(layCopiedConcepts).mock.calls.map(([concepts]) => concepts.length)).toEqual([0, 1, 0])
@@ -110,7 +113,7 @@ describe('what a batch costs that runs with the shapes of packs laid', () => {
       }
     }
     expect(Object.keys(nodes)).toHaveLength(20_000)
-    const laid = withPackShapesLaid({ ...doc, nodes }, [], () => [conceptById(part(0, 0)) !== undefined, conceptById(part(19, 199)) !== undefined, conceptById(part(20, 0)) !== undefined])
+    const laid = withPackShapesLaid(YARD, { ...doc, nodes }, [], () => [conceptById(part(0, 0)) !== undefined, conceptById(part(19, 199)) !== undefined, conceptById(part(20, 0)) !== undefined])
     expect(laid).toEqual([true, true, false])
     expect(counted()).toEqual({ walks: 1, looks: 1, asks: 1, lays: [3, 3], forgets: 2 })
     expect(vi.mocked(layCopiedConcepts).mock.calls[1][0]).toHaveLength(PACKS * SHAPES)
@@ -123,7 +126,7 @@ describe('what a batch costs that runs with the shapes of packs laid', () => {
     hand([readPack('mint', 'Mint', ...ids.map((_, nth) => readShape(`coin-${nth}`, { glyph: 'brain' })))])
     try {
       let tiles = 0
-      for (const id of ids) tiles += withPackShapesLaid(createDocument(), [id], () => (packArtwork(`${SLATE.id}/${id}`) === null ? 0 : 1))
+      for (const id of ids) tiles += withPackShapesLaid(YARD, createDocument(), [id], () => (packArtwork(`${SLATE.id}/${id}`) === null ? 0 : 1))
       expect(tiles).toBe(1000)
       expect(ids.filter((id) => conceptById(id) !== undefined || packArtwork(`${SLATE.id}/${id}`) !== null)).toEqual([])
     } finally {

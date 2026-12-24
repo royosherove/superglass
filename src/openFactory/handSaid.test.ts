@@ -29,7 +29,12 @@ const REFUSED: Array<[one: HandRefused, sentence: string]> = [
   [{ why: 'modelAndHarness', shape: 'Mixer' }, 'Mixer: names a model and a harness. A file takes one of the two: clear the other.'],
   [{ why: 'harnessInPart', shape: 'Bread-line', fact: 'workerDefaults.harness.type' }, 'Bread-line: its harness lacks workerDefaults.harness.type. Add that fact, or name a model alone.'],
   [{ why: 'otherVersion', shape: 'Bread-line', fact: 'schemaVersion' }, 'Bread-line: schemaVersion is not 0.1, the one version that is written. Clear that fact.'],
-  [{ why: 'notWrittenYet', shape: 'Proofing', kind: 'stage' }, 'Proofing: a stage of a blueprint is not written yet. Take the shape out of the drawing.'],
+  [{ why: 'noStart' }, 'The drawing has stages and no Blueprint start. Add one, with a line to the first stage.'],
+  [{ why: 'noEnd' }, 'The drawing has stages and no Blueprint end. Add one, with a line from the last stage.'],
+  [{ why: 'secondStart', shape: 'Side-door' }, 'Side-door: a second Blueprint start. A workflow has one: delete this shape.'],
+  [{ why: 'secondEnd', shape: 'Shelf' }, 'Shelf: a second Blueprint end. A workflow has one: delete this shape.'],
+  [{ why: 'noStage', shape: 'Start' }, 'Start: a start, an end or a gate with no stage. Add a Blueprint stage, or delete this shape.'],
+  [{ why: 'notWrittenYet', shape: 'Big-oven', kind: 'runner' }, 'Big-oven: a runner is not written yet. Take the shape out of the drawing.'],
   [{ why: 'notWrittenYet', shape: 'Mixer', fact: 'runner' }, 'Mixer: runner names another part of the factory, and none is written yet. Clear that fact.'],
   [{ why: 'notOfThePack', shape: 'Flour-store' }, 'Flour-store: not a shape of the pack Open Factory Spec. Take it out of the drawing.'],
   [{ why: 'diagramInside', shape: 'Packer' }, 'Packer: holds a diagram inside, which is not written yet. Take that diagram out.'],
@@ -43,13 +48,37 @@ const REFUSED: Array<[one: HandRefused, sentence: string]> = [
   [{ why: 'nameOnNoDisk', shape: 'Packer.', disk: 'ending' }, 'Packer.: a name that ends with a dot or a blank. Give the shape another name.'],
   [{ why: 'nameOnNoDisk', shape: 'Oven?', disk: 'signs' }, '"Oven?": a sign that Windows takes in no name. Give the shape another name.'],
   [{ why: 'nameOnNoDisk', shape: 'Packer', disk: 'long' }, 'Packer: a name that is longer than the app writes. Give the shape another name.'],
+  [{ why: 'stageNameWithSlash', shape: 'Proof/rest' }, 'Proof/rest: a slash in the name of a stage, which is a key of a file. Give it a name without one.'],
+  [{ why: 'stageNameKept', shape: 'foreman' }, 'foreman: a word that the spec keeps for itself. Give the stage another name.'],
+  [{ why: 'nameOfAnotherKind', shape: 'Yes' }, 'Yes: other tools misread this name. Begin it with a letter; use no word such as yes or null.'],
+  [{ why: 'stageTwice', shape: 'Proofing' }, 'Proofing: two stages bear this name. A stage is found by its name: rename one.'],
+  [{ why: 'stageNameNoKey', shape: 'Proof: long' }, '"Proof: long": a name that a file cannot bear as a key. Give the stage a plain name.'],
+  [{ why: 'stageNoPrompt', shape: 'Proofing' }, 'Proofing: a stage with no prompt. Give it the fact prompt: what its worker does there.'],
+  [{ why: 'startNoWayOn', shape: 'Start' }, 'Start: no line leads on from the start. Draw a line from it to the first stage.'],
+  [{ why: 'stageNoWayOn', shape: 'Proofing' }, 'Proofing: no line leads on from this stage. Draw one to the next stage, or to the end.'],
+  [{ why: 'startToEnd', shape: 'Start' }, 'Start: a line from the start to the end. A way on from the start leads to a stage.'],
+  [{ why: 'wayOnNoWords', shape: 'Proofing' }, 'Proofing: several lines lead on, and one bears no words. Type on each when it is taken.'],
+  [{ why: 'stageNoWorker', shape: 'Proofing' }, 'Proofing: no line says who does this stage. Draw one from it to the Foreman or to a worker.'],
+  [{ why: 'stageWorkersMany', shape: 'Proofing' }, 'Proofing: more than one line to a worker. One worker does a stage: keep one line.'],
+  [{ why: 'gateNoStage', shape: 'Tasting' }, 'Tasting: no line leads to this gate. Draw one from the stage that waits for it.'],
+  [{ why: 'gateLinesMany', shape: 'Tasting' }, 'Tasting: more than one line leads to this gate. One stage waits at a gate: keep one line.'],
+  [{ why: 'gateNoPrompt', shape: 'Tasting' }, 'Tasting: a gate with no prompt. Give it the fact prompt: what the person is asked.'],
+  [{ why: 'gateNoOutputs', shape: 'Tasting' }, 'Tasting: a gate with no outputs. Give it the fact outputs: the answers a person may give.'],
+  [{ why: 'gateTwice', shape: 'Tasting' }, 'Tasting: two gates of one stage bear this name. Rename one.'],
+  [{ why: 'gateNameNoKey', shape: 'Taste: twice' }, '"Taste: twice": a name that a file cannot bear as a key. Give the gate a plain name.'],
+  [{ why: 'tooManyLines', lines: 1601, most: 600 }, 'The workflow makes 1,601 lines: a folder is drawn again with 600 at most. Delete some.'],
   [{ why: 'valueNotDrawn', shape: 'Mixer', fact: 'model' }, 'Mixer: model is too long or holds a mark that is not seen. Type it again, plain.'],
+  [{ why: 'whenNotDrawn', shape: 'Proofing' }, 'Proofing: the words on a line from it hold a mark that is not seen. Type them again, plain.'],
+  [{ why: 'wordsNotPrinted', shape: 'Proofing', fact: 'prompt' }, 'Proofing: prompt cannot be written so that it reads back. Shorten it, or type it again, plain.'],
+  [{ why: 'whenNotPrinted', shape: 'Proofing' }, 'Proofing: the words on a line from it cannot be written so that they read back. Shorten them.'],
   [{ why: 'looksSecret', shape: 'Mixer', looks: 'a private key' }, 'Mixer: its file would hold what looks like a private key. Take that value out of the shape.'],
   [{ why: 'tooLarge', shape: 'Mixer' }, 'Mixer: its file would be larger than a file of a factory folder may be. Shorten its facts.'],
+  [{ why: 'workflowTooLarge', shape: 'Bread-line' }, 'Bread-line: its file holds the workflow and would be too large. Shorten prompts or words on lines.'],
   [{ why: 'folderTooLarge' }, 'The files would be larger together than a factory folder may be. Shorten facts.'],
   [{ why: 'unread', shape: 'Mixer', refused: { refused: 'noMapping', file: 'workers/Mixer/worker.md', line: 2 } }, 'Mixer: workers/Mixer/worker.md, line 2: this file holds a list or a single text, not keys with values (key: value). Nothing was read.'],
   [{ why: 'spec', shape: 'Bread-line', finding: { kind: 'otherValue', file: 'factory.yaml', line: 1, keys: ['schemaVersion'], written: '0.2', asked: ['0.1'] } }, 'Bread-line: factory.yaml, line 1: schemaVersion is "0.2"; version 0.1 asks for "0.1".'],
   [{ why: 'across', shape: 'Bread-line', finding: { kind: 'workerNotThere', file: 'factory.yaml', line: 4, name: 'Glazer' } }, 'Bread-line: factory.yaml, line 4: the worker "Glazer" is named here, and the folder has no worker of that name.'],
+  [{ why: 'notReadBack', shape: 'Proofing' }, 'Proofing: its part of the workflow does not read back as it was drawn. Give it a plain name.'],
 ]
 
 /** Every kind of thing that is said and not written, and its sentence. */
@@ -57,7 +86,9 @@ const NOT_WRITTEN: Array<[one: HandNotWritten, sentence: string]> = [
   [{ why: 'noPlace', shape: 'Mixer', fact: 'speed' }, 'Not written: speed of Mixer. A factory folder has no place for it: it stays in the drawing.'],
   [{ why: 'emptyValue', shape: 'Mixer', fact: 'model' }, 'Not written: model of Mixer. It says nothing: it stays in the drawing.'],
   [{ why: 'noField', states: 2, accountIds: 0 }, 'Not written: the state of 2 shapes. A factory folder has no place for them: they stay in the drawing.'],
-  [{ why: 'lines', lines: 4 }, 'Not written: 4 lines between shapes. No line is written yet: they stay in the drawing.'],
+  [{ why: 'lines', lines: 4 }, 'Not written: 4 lines between shapes. They say no part of a workflow: they stay in the drawing.'],
+  [{ why: 'wordsToWorker', lines: 2 }, 'Not written: the words on 2 lines to a worker. Such a line says who does a stage, and no more.'],
+  [{ why: 'endNames', shapes: 1 }, 'Not written: the name of 1 shape. A start and an end are read back as Start and End.'],
   [{ why: 'noRepository' }, 'Not written: a repository. The drawing names none: add yours in factory.yaml.'],
 ]
 
@@ -74,13 +105,13 @@ describe('what stands in the way of a factory that was drawn by hand', () => {
   })
 
   it('has a sentence for each of the kinds that the maker keeps', () => {
-    expect(new Set(REFUSED.map(([one]) => one.why)).size).toBe(27)
+    expect(new Set(REFUSED.map(([one]) => one.why)).size).toBe(56)
   })
 
   it('gives each new sentence 90 letters of its own at the most, and counts the ones of today', () => {
     const own = REFUSED.map(([one, sentence]) => [one.why, ownLetters(one, sentence)] as const)
     const fresh = own.filter(([why]) => !OF_TODAY.has(why)).map(([, letters]) => letters)
-    expect(Math.max(...fresh)).toBe(86)
+    expect(Math.max(...fresh)).toBe(89)
     expect(own.filter(([why]) => OF_TODAY.has(why))).toEqual([
       ['holdsNoFactory', 96],
       ['unread', 128],
@@ -90,7 +121,7 @@ describe('what stands in the way of a factory that was drawn by hand', () => {
     // With one plain name of 60 letters a new sentence is 150 at the most: two lines of a terminal of 80 columns.
     const long = 'M'.repeat(60)
     expect(said({ why: 'tooLarge', shape: long })).toHaveLength(60 + 85)
-    expect(NOT_WRITTEN.map(([one, sentence]) => ownLetters(one, sentence))).toEqual([81, 60, 101, 86, 77])
+    expect(NOT_WRITTEN.map(([one, sentence]) => ownLetters(one, sentence))).toEqual([81, 60, 101, 94, 94, 84, 77])
     expect(handNotWrittenSaid({ why: 'noField', states: 1000, accountIds: 1000 })).toHaveLength(140)
     expect(handNotWrittenSaid({ why: 'noPlace', shape: long, fact: 'f'.repeat(60) })).toHaveLength(201)
   })
@@ -115,13 +146,13 @@ describe('what stands in the way of a factory that was drawn by hand', () => {
   })
 
   it('answers --json with the kind, the shape, the fact and the sentence of each thing, and nothing that a check found as it found it', () => {
-    const kept = [REFUSED[6], REFUSED[27], REFUSED[31], REFUSED[4]].map(([one]) => one)
+    const kept = [REFUSED[6], REFUSED[54], REFUSED[59], REFUSED[4]].map(([one]) => one)
     expect(handRefusedAnswer({ found: 30, kept }, COMMAND)).toEqual({
       found: 30,
       things: [
         { kind: 'workerSaysForeman', shape: 'Mixer', fact: 'workerRole', sentence: REFUSED[6][1] },
-        { kind: 'looksSecret', shape: 'Mixer', sentence: REFUSED[27][1] },
-        { kind: 'spec', shape: 'Bread-line', sentence: REFUSED[31][1] },
+        { kind: 'looksSecret', shape: 'Mixer', sentence: REFUSED[54][1] },
+        { kind: 'spec', shape: 'Bread-line', sentence: REFUSED[59][1] },
         { kind: 'noForeman', sentence: REFUSED[4][1] },
       ],
     })
@@ -142,7 +173,7 @@ describe('what a factory that was drawn by hand says and its files do not', () =
     expect(handFilesLines('Bread line', files, [{ why: 'lines', lines: 1 }, { why: 'noRepository' }])).toEqual([
       'The factory folder of "Bread line", made from the drawing: 2 files, 160 bytes.',
       'Files: factory.yaml, workers/Head-baker/worker.md.',
-      'Not written: 1 line between shapes. No line is written yet: it stays in the drawing.',
+      'Not written: 1 line between shapes. It says no part of a workflow: it stays in the drawing.',
       'Not written: a repository. The drawing names none: add yours in factory.yaml.',
     ])
   })

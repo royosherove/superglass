@@ -10,7 +10,8 @@ import type { Rect2 } from '../../model/geometry'
 import { layerElevation } from '../../model/layers'
 import type { ArchDocument, Color, ID, Layer, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
-import { isNodeShown } from '../../store/selectors'
+import { isNodeShown, useNodeShown } from '../../store/selectors'
+import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { captionIsBare, stageBars } from '../factory/stageText'
 import { nodeRise } from '../layerMotion/motion'
@@ -21,7 +22,7 @@ import { prefersReducedMotion } from '../stage/sheets/pulse'
 import { layerSheet, stackSheet } from '../stage/sheets/sheetBox'
 import { SHEET_DROP } from '../stage/sheets/solid'
 import { wallClock } from '../stage/sheets/wallClock'
-import { carryPull, useLayerCarry } from './carry'
+import { carryPull, laterPhaseInHand, useLayerCarry } from './carry'
 import type { LayerCarry } from './carry'
 import { RELEASE_MS } from './feel'
 import { aheadOf, besideAt, columnOf, landingsOf, layerOfPlate, nameRingAt, neighboursOf, ORDER, plateKey, platesInTime, platesOf, ringAt, samePlate, strengthOf, TARGET, TO_BE, uprightOf, WIDTH, withRoom, wordsBeside, wordsInside } from './plates'
@@ -189,13 +190,14 @@ function bodyOf(doc: ArchDocument, node: NodeItem): Ring {
 /** The editor's lines over the diagram: seen through every body, found by no pointer. */
 const OVER_THE_DIAGRAM = { transparent: true, depthTest: false, depthWrite: false, raycast: noRaycast, renderOrder: ORDER.outline } as const
 
-/** A carried shape's outline on the layer that holds it. */
+/** A carried shape's outline on the layer that holds it. None for a shape that goes along unseen: the stage does not draw it. */
 function Outline({ node, height, color }: { node: NodeItem; height: number; color: Color }) {
+  const shown = useNodeShown(node.id)
   const points = useMemo<Ring>(() => {
     const ring = ringAt(node, height)
     return [...ring, ring[0]]
   }, [node, height])
-  return <Line name="carry-outline" points={points} color={color} lineWidth={WIDTH.outline} {...OVER_THE_DIAGRAM} />
+  return shown ? <Line name="carry-outline" points={points} color={color} lineWidth={WIDTH.outline} {...OVER_THE_DIAGRAM} /> : null
 }
 
 /**
@@ -297,7 +299,8 @@ function keptOff(doc: ArchDocument, { plan, carried }: LayerCarry): KeptOff {
   const inHand = doc.nodes[hand.id]
   return {
     column: inHand ? [columnOf(doc, inHand)] : [],
-    carried: bodies(others.map((other) => other.id)),
+    // A shape that goes along unseen has no body on the stage to keep off.
+    carried: bodies(others.map((other) => other.id).filter(isNodeShown)),
     beside: bodies(neighboursOf(doc, plan, carried).map((shape) => shape.id)),
   }
 }
@@ -426,9 +429,19 @@ function answerScripts(): void {
   if (handle) handle.layerCarry = { pull: carryPull }
 }
 
+/**
+ * The drawing that the carry is shown by: every shape where the stage draws it while a later phase is in hand
+ * (./carry.ts), else the file, as the carry reads it. The layers and their heights are the same in both.
+ */
+function useShownBy(): ArchDocument {
+  const file = useDoc((s) => s.doc)
+  const drawn = useDocWithShapesOnStage()
+  return useDoc(laterPhaseInHand) ? drawn : file
+}
+
 export function CarryPlate() {
   const carry = useLayerCarry((s) => s.carry)
-  const doc = useDoc((s) => s.doc)
+  const doc = useShownBy()
   useEffect(answerScripts, [])
   if (!carry) return null
   const { plan } = carry
