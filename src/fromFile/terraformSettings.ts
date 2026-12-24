@@ -5,7 +5,9 @@
  * text or to a heredoc outside those blocks, with whether it stands in what a resource names as its environment
  * (`Field`). The braces of the file's own form and of its JSON form are read alike. It knows no rule of a secret.
  *
- * The text is a stranger's. It is read in ONE walk, each letter once, and no pattern is asked of it. What the
+ * The text is a stranger's. It is read in two walks, each letter a fixed few times, and no pattern is asked of it:
+ * one walk ends a quoted text where what stands open inside it says, the other by a count alone, and the file is
+ * answered by the units of both (`settingsAndHeredocs`). What a
  * walk keeps is bound by counts: of a block its first lines and levels, a few texts and the beginning of each;
  * of a heredoc one piece of its lines at a time, of a file the first pieces of its heredocs and, by a count of
  * their own, the pieces behind the first. Past a bound the block is answered
@@ -72,6 +74,8 @@ export const HEREDOCS_MOST = 64
 
 /** How many open braces are remembered with their words (the JSON form opens three before a block's own); a deeper one is counted alone. */
 const FRAMES_MOST = BLOCK_DEPTH_MOST + 4
+/** How many braces and quoted texts that stand open inside one quoted text are remembered: an honest text holds a few, and one that holds more is ended by a count. */
+export const OPEN_MOST = 32
 /** How many words before a brace are kept: `resource`, a type and a name. */
 const HEAD_WORDS = 3
 
@@ -108,8 +112,8 @@ function endOf(text: string, from: number, inside: (unit: string) => boolean): n
   return at
 }
 
-/** Where a quoted text that begins at `from` ends: at its closing quote, where no `${` stands open in it, and at the line's end at the latest. */
-function quoteEnd(text: string, from: number): number {
+/** Where a quoted text that begins at `from` ends by a count alone: at the first quote where every `${` before it has met a `}`, and at the line's end at the latest. */
+function endByCount(text: string, from: number): number {
   let open = 0
   for (let at = from; at < text.length; at++) {
     const unit = text[at]
@@ -122,6 +126,47 @@ function quoteEnd(text: string, from: number): number {
   return text.length
 }
 
+/**
+ * Where a quoted text that begins at `from` ends: at the first quote where nothing stands open in it, and at the line's end at the latest;
+ * null where it holds more open than `OPEN_MOST`.
+ * What stands open is remembered, the innermost last: `{` for the brace of an interpolation (`${`), of a directive (`%{`) and of code inside
+ * one; `"` for a quoted text inside one, in which an interpolation or a directive opens again; `*` for a comment in code from a slash and
+ * a star to a star and a slash, in which nothing opens and a backslash is a letter. A sign that a like sign stands before opens nothing (`$${`, `%%{`). A backslash
+ * in code is not of the file's own form: it says the JSON form, whose text ends at the first quote that no backslash escapes. Each letter
+ * is read once.
+ */
+function quoteEnd(text: string, from: number): number | null {
+  const open: string[] = []
+  let json = false
+  /** The unit before this one, where it changes what this one means: a backslash; a `$` or a `%`, written twice where a like sign stands before it; a slash in code; a star in a comment. */
+  let before = ''
+  for (let at = from; at < text.length; at++) {
+    const unit = text[at]
+    const led = before
+    before = ''
+    if (unit === '\n') return at
+    const top: string | undefined = json ? undefined : open.at(-1)
+    if (top === '*') {
+      if (unit === '/' && led === '*') open.pop()
+      else if (unit === '*') before = unit
+    } else if (led === '\\') continue
+    else if (unit === '\\') {
+      before = unit
+      json ||= top === '{'
+    } else if (top === '{') {
+      if (unit === '}') open.pop()
+      else if (unit === '{' || unit === '"' || (unit === '*' && led === '/')) open.push(unit)
+      else if (unit === '/') before = unit
+    } else if (unit === '"') {
+      if (top === undefined) return at
+      open.pop()
+    } else if (unit === '{' && !json && (led === '$' || led === '%')) open.push(unit)
+    else if (unit === '$' || unit === '%') before = led.startsWith(unit) ? unit + unit : unit
+    if (open.length > OPEN_MOST) return null
+  }
+  return text.length
+}
+
 /** How many lines end in a stretch of the text. */
 function lineEnds(text: string, from: number, to: number): number {
   let ends = 0
@@ -129,7 +174,8 @@ function lineEnds(text: string, from: number, to: number): number {
   return ends
 }
 
-export function* settingsAndHeredocs(text: string): Generator<Setting | Heredoc | Field> {
+/** The units of one reading of the text: with `counted` every quoted text is ended by the count alone, without it where what stands open inside it says. */
+export function* settingsRead(text: string, counted: boolean): Generator<Setting | Heredoc | Field> {
   const stack: Frame[] = []
   /** Braces open beyond the frames that are remembered. */
   let over = 0
@@ -144,6 +190,15 @@ export function* settingsAndHeredocs(text: string): Generator<Setting | Heredoc 
   /** The pieces behind the first that were handed: counted apart, so that a long heredoc takes no first piece from those after it. */
   let later = 0
   let line = 1
+  /** The line on which a quoted text held more open than is remembered: that text and the texts behind it on the line are ended by the count alone, so that no text reads the line again. */
+  let byCount = 0
+
+  const quoted = (from: number): number => {
+    const end = counted || line === byCount ? null : quoteEnd(text, from)
+    if (end !== null) return end
+    byCount = line
+    return endByCount(text, from)
+  }
 
   const answer = (read: Block): Setting | null => (read.kind === LOCALS ? null : { name: read.name, sensitive: read.sensitive, texts: read.texts })
 
@@ -226,7 +281,7 @@ export function* settingsAndHeredocs(text: string): Generator<Setting | Heredoc 
       line += lineEnds(text, i, to)
       i = to
     } else if (unit === '"') {
-      const end = quoteEnd(text, i + 1)
+      const end = quoted(i + 1)
       const said = text.slice(i + 1, end)
       i = text[end] === '"' ? end + 1 : end
       if (key !== null) found = set(key, [told(said, line)])
@@ -299,4 +354,14 @@ export function* settingsAndHeredocs(text: string): Generator<Setting | Heredoc 
   }
   const left: Setting | null = block === null ? null : answer(block)
   if (left !== null) yield left
+}
+
+/**
+ * The units of the text by both readings of its quoted texts: those of the reading by what stands open inside a quoted text, then
+ * those of the reading by the count alone. So a file is answered by all that either reading finds in it, and a unit that both find
+ * is handed twice. Nothing of what is handed is kept: what the join holds does not grow with the file.
+ */
+export function* settingsAndHeredocs(text: string): Generator<Setting | Heredoc | Field> {
+  yield* settingsRead(text, false)
+  yield* settingsRead(text, true)
 }

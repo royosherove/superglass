@@ -27,10 +27,18 @@ export interface CopiedConcept<Kind extends string, Group extends string> {
  * it. Null where the folder's name or the file's cannot stand in an id, or where the reader refuses the text.
  */
 export function copiedConcept<Kind extends string, Group extends string>(folder: string, file: { id: string; text: string }, pack: string, lists: ShapeLists<Kind, Group>): CopiedConcept<Kind, Group> | null {
-  const id = copiedShapeId(folder, file.id)
   const taken = readCopiedShape(file.id, file.text, lists)
-  if (id === null || !taken.ok) return null
-  const { run, ...said } = taken.shape
+  return taken.ok ? conceptOfReadShape(folder, file.id, taken.shape, pack) : null
+}
+
+/**
+ * The same of a shape that the app's reader made of the file already, for a caller that was handed it read: the
+ * file's name without ".json", and what the reader wrote. Null where the two names cannot stand in an id.
+ */
+export function conceptOfReadShape<Kind extends string, Group extends string>(folder: string, file: string, shape: ShapeSaid<Kind, Group>, pack: string): CopiedConcept<Kind, Group> | null {
+  const id = copiedShapeId(folder, file)
+  if (id === null) return null
+  const { run, ...said } = shape
   // A size or a data flow may be the very object of the shape the file is like: the made shape holds its own.
   const concept = { ...said, ...(said.size && { size: { ...said.size } }), ...(said.sim && { sim: { ...said.sim } }), id, name: copiedShapeName(said.name, pack) }
   return { concept, own: said.name, ...(run && { run }) }

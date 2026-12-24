@@ -1182,6 +1182,28 @@ function firstLine(error: unknown): string {
   return (error instanceof Error ? error.message : String(error)).split('\n')[0].trim()
 }
 
+/** What the page that films a kept recording hands back in place of a film: its sentence and the kind that it bears. */
+interface PageRefusal {
+  says: unknown
+  status: number
+}
+
+/**
+ * The statuses by which a refusal of the page that films a kept recording is answered. The page plays the bytes
+ * of a recording, which anyone may have laid in the folder: a number of the page is taken only where this list
+ * has it.
+ */
+const PAGE_REFUSES_AS = [400, 404, 409, 504]
+
+/**
+ * A refusal of the page as the server answers it: the sentence alone with its status, where the status is one
+ * of `PAGE_REFUSES_AS` and the sentence one line of text; else as every other fault of the page.
+ */
+function refusedByPage(format: ExportFormat, { says, status }: PageRefusal): ExportError {
+  const byItsKind = typeof says === 'string' && says === firstLine(says) && PAGE_REFUSES_AS.includes(status)
+  return byItsKind ? new ExportError(says, status) : exportFailed(format, firstLine(says))
+}
+
 /** The slice of `window.__app` the export page uses. */
 interface PageApp {
   useDoc: { getState: () => { setDocument: (doc: unknown) => void; doc: { views: Array<{ id: string; name: string; pose: CameraPose }> } } }
@@ -1258,7 +1280,7 @@ interface PageJob {
  * Runs inside the page. Self-contained on purpose: Playwright sends this function to the browser as text, so
  * it can use nothing from this module.
  */
-async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: boolean }> {
+async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: boolean } | { refused: PageRefusal }> {
   // The app's handle: a page of an older build has it under its earlier name only.
   const held = window as unknown as Record<string, PageApp | undefined>
   const app = (held.__app ?? held.__arch3d)!
@@ -1372,7 +1394,14 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: 
     // A build from before the film of a recording would hand back the clip of the diagram, and nobody would be told.
     if (!app.exportApi.filmOfKeptRecording) throw old('film a kept recording')
     // The page reads the recording from the server itself and plays it on the drawing that was laid.
-    blob = await app.exportApi.filmOfKeptRecording(job.take, job.format)
+    try {
+      blob = await app.exportApi.filmOfKeptRecording(job.take, job.format)
+    } catch (refusal) {
+      // A throw crosses the browser as words alone: a refusal that bears a number goes back as a value.
+      const { message: says, status } = refusal as { message?: unknown; status?: unknown }
+      if (typeof status !== 'number') throw refusal
+      return { refused: { says, status } }
+    }
   }
   const bytes = new Uint8Array(await blob.arrayBuffer())
   let binary = ''
@@ -1740,6 +1769,7 @@ export class Exporter {
       })
       try {
         const result = await Promise.race([page.evaluate(exportInPage, pageJob), expired])
+        if ('refused' in result) throw refusedByPage(format, result.refused)
         if (result.waitedOut) console.error(waitedOutSaid(format))
         return new Uint8Array(Buffer.from(result.base64, 'base64'))
       } catch (error) {

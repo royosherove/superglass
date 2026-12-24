@@ -11,8 +11,10 @@ import { openInBrowser } from '../cli/browser'
 import { ServerError } from '../cli/client'
 import type { ArchClient, CheckedDiagram, CreatedDiagram, FetchedDiagram } from '../cli/client'
 import { findPack, listPacks, selectCatalogue } from '../cli/commands/catalogue'
+import { alone, AT_A_TERMINAL, cardSaid, isModel, openedLiesUnder } from '../cli/commands/files'
 import { headOf } from '../cli/commands/newFromFile'
 import { isNone } from '../cli/commands/view'
+import { readModelInThread } from '../cli/modelThread'
 import { NotAPlainFile, openPlain, writeOutput } from '../cli/files'
 import { bytes as sizeOf, counts, keptSaid, noSuchStep } from '../cli/format'
 import { ADDED_AS_TAB, toldATab } from '../cli/newDiagram'
@@ -24,6 +26,7 @@ import { isReadAsInstructions } from '../cli/readAsInstructions'
 import { ACCOUNT_ID_IS, GLOW_IS, LABEL_AS_IS, OPS_RULES, opsAsked, RADIUS_IS, SHAPE_GRADIENT_IS, STATE_KEPT_AND_DRAWN } from '../cli/vocabulary'
 import { expandHome, forgivingId } from '../cli/where'
 import { diagramsAmong, EXPORT_FORMATS, EXPORT_WHATS, refuseSecondFile } from '../server'
+import { pathUnder } from '../server/agent/file'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
 import { isOwnFolder } from '../server/agent/scratch'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
@@ -66,9 +69,15 @@ import type { DrawioAsked, DrawioPage } from '../src/drawio'
 import { answerOf, pageWanted } from '../src/drawio/answer'
 import { DRAWIO_LIMITS } from '../src/drawio/limits'
 import { asShapesNeedsTheFormat, notChangedSays, oneReadingOnly, refusedSays } from '../src/drawio/words'
-import { LISTS, TELL_BYTES } from '../src/drop/tell'
+import { modelOutsideWords, modelStandsWords, notAddedWords, refusalNamed } from '../src/drop/modelWords'
+import { lastOf, LISTS, TELL_BYTES } from '../src/drop/tell'
 import type { Lists } from '../src/drop/tell'
-import { cutName } from '../src/drop/words'
+import { cutName, FORMS_READ, shapeNameOf } from '../src/drop/words'
+import type { FileCard } from '../src/files/card'
+import { HEAD_BYTES, typeOfBytes } from '../src/files/kinds'
+import { FILE_LIMITS } from '../src/files/limits'
+import { sha256 } from '../src/files/sha256'
+import { fileWords } from '../src/files/words'
 import { endsAsListed, endsSaid, heldUnread, largestOf, namesSaid, notMadeSays, readByRow, readsSaid, roadOf, tooLargeSays } from '../src/import/door'
 import { endsIn } from '../src/import/endsIn'
 import type { ImportFormat } from '../src/import/format'
@@ -79,6 +88,7 @@ import { NAME, TECH } from '../src/name.mjs'
 import { MOST_QUESTIONS } from '../src/patterns/types'
 import type { Made } from '../src/patterns/types'
 import { madeLines as saidOfMade } from '../src/patterns/words'
+import type { ModelRead } from '../src/solid/model/index'
 import { PARTS_LIKE } from '../src/solid/words'
 import { THREAT_PARTS, threatModelCut } from '../src/threats/told'
 import { fileNameAsOf, folded } from './fileOfPhase'
@@ -366,6 +376,36 @@ const opSchema = z.looseObject({
   op: z.enum([...OP_NAMES] as [string, ...string[]]).describe('Which operation; the other fields depend on it (get_catalogue with "operation" gives them).'),
 })
 
+/** The keys of a shape that say what it is made of: none of them goes with "model", and a kind only where it is "art". */
+const MADE_OF = ['concept', 'parts', 'file', 'image', 'artSvg'] as const
+
+/** The most calls that wait for the reader of model files behind the one whose file is read. */
+const MODELS_WAIT_MOST = 4
+
+/**
+ * What `add_shapes` says of its key "model", by which it stands the file of a 3D model in a drawing. docs/mcp.md
+ * quotes the refusals. It lies before the scheme of a shape, which is made as this file is loaded and says `key`.
+ */
+export const MODEL = Object.freeze({
+  /** What the key says of itself. */
+  key:
+    `The file of a 3D model on this machine, stood as a 3D shape in place of a concept: { "path" }. The path must end as a model file ends (${FORMS_READ.join(', ')}). ` +
+    'The file must lie in the workspace folder or in a folder inside it; a relative path is taken from the workspace folder. ' +
+    `The drawing keeps a small form of the model and not the file. One shape of a call may have it, with no ${MADE_OF.slice(0, -1).map((key) => `"${key}"`).join(', ')} or "${MADE_OF.at(-1)}" beside it.`,
+  /** The sentence of the description of the tool, before its last one. */
+  tool: ` "model": { "path" } on one shape stands a 3D model file (${FORMS_READ.join(', ')}) from the workspace folder in the drawing as a 3D shape.`,
+  /** A path that ends otherwise. */
+  ending: `The path of "model" must end as a 3D model file ends: ${FORMS_READ.slice(0, -1).join(', ')} or ${FORMS_READ.at(-1)}.`,
+  /** A key that says what a shape is made of, sent beside the key: by its name. */
+  beside: (key: string): string => `"model" stands a 3D model file as the shape: send no ${show(key)} beside it.`,
+  /** A second shape with the key in one call. */
+  second: 'One shape of a call may have "model": send each other model file in a call of its own.',
+  /** A workspace folder that is not on this computer: there is no folder that the file could lie in. */
+  notHere: 'The workspace folder is not on this computer, so no file of this computer lies in it: "model" reads no file here.',
+  /** A call that comes while as many wait for the reader as may. */
+  busy: `"model" is busy: one 3D model file is being read and ${MODELS_WAIT_MOST} calls wait for their turn. Nothing was added: send this call again when they are done.`,
+})
+
 const shapeSchema = z.looseObject({
   concept: z
     .string()
@@ -389,6 +429,10 @@ const shapeSchema = z.looseObject({
     .looseObject({})
     .optional()
     .describe(`A shape of your own that stands in 3D, in place of a concept: ${PARTS_LIKE}. The description of this tool says what a part is.`),
+  model: z
+    .strictObject({ path: z.string().min(1).max(4000) })
+    .optional()
+    .describe(MODEL.key),
   size: z
     .object({ width: z.number().positive().optional(), depth: z.number().positive().optional(), height: z.number().min(0).optional() })
     .optional()
@@ -487,6 +531,8 @@ export interface McpServerOptions {
    * agent. Only then is get_message_pictures offered, and for that chat alone. Left out: no tool reaches a chat.
    */
   chatId?: string
+  /** What reads the bytes of a 3D model file for "model" of add_shapes. Unset: a thread of its own (`readModelInThread`); a test hands a reader that answers in its own realm. */
+  readModel?: (bytes: Uint8Array) => Promise<ModelRead>
 }
 
 /** What the address of a resource begins with. */
@@ -829,7 +875,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Add shapes',
       description:
-        'Add shapes to a diagram, several at once. Give each a "concept" (or a "kind") and a "label", and its "layer" when the diagram has several; "in" puts it inside a zone. Without a "position" a shape takes the next free spot: connect the shapes, then use layout_diagram. Returns the id of each shape (n1, n2…); later calls can name a shape by that id or by its label. "factory" says what a shape does in a run where that differs from its concept; "mark" gives what leaves it one look all the way (a colour, an icon, a form), so that a run shows where each piece came from. Other fields of the addShape operation (lift, rotation, flow, locked) are accepted as well. "parts" makes a shape of your own that stands in 3D, in place of a concept: box "size" [width, height, depth]; cylinder and cone [across, height]; sphere [across]; rod has "from", "to", "width" and no "at"; outline has "path" (SVG path data seen from above, inner sub-paths are holes) and "height"; "turn" [degrees about x, y, z]. The answer says the size it was given; "size" beside "parts" makes it smaller or larger. Look at it with screenshot_diagram in "3d".',
+        'Add shapes to a diagram, several at once. Give each a "concept" (or a "kind") and a "label", and its "layer" when the diagram has several; "in" puts it inside a zone. Without a "position" a shape takes the next free spot: connect the shapes, then use layout_diagram. Returns the id of each shape (n1, n2…); later calls can name a shape by that id or by its label. "factory" says what a shape does in a run where that differs from its concept; "mark" gives what leaves it one look all the way (a colour, an icon, a form), so that a run shows where each piece came from. Other fields of the addShape operation (lift, rotation, flow, locked) are accepted as well. "parts" makes a shape of your own that stands in 3D, in place of a concept: box "size" [width, height, depth]; cylinder and cone [across, height]; sphere [across]; rod has "from", "to", "width" and no "at"; outline has "path" (SVG path data seen from above, inner sub-paths are holes) and "height"; "turn" [degrees about x, y, z]. The answer says the size it was given; "size" beside "parts" makes it smaller or larger.' + MODEL.tool + ' Look at it with screenshot_diagram in "3d".',
       inputSchema: z.strictObject({
         id: diagramId,
         shapes: z.array(shapeSchema).min(1).max(500).describe('The shapes to add, in order.'),
@@ -839,11 +885,13 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     async ({ id, shapes, layout, diagram }) =>
-      onDiagram(id, async (client, name) => {
+      onDiagram(id, async (client, name, connection) => {
         const inside = diagram === undefined ? {} : { diagram }
-        const ops: unknown[] = shapes.map((shape) => ({ ...shape, ...inside, op: 'addShape' }))
-        if (layout) ops.push({ op: 'layout', ...inside })
-        return say(appliedText(await client.applyOps(name, ops), shapes.map((shape) => shape.label ?? shape.concept ?? shape.kind)))
+        const opsOf = (sent: readonly ShapeSent[]): unknown[] => [...sent.map((shape) => ({ ...shape, ...inside, op: 'addShape' })), ...(layout ? [{ op: 'layout', ...inside }] : [])]
+        const stood = await modelStood(shapes, client, name, connection.workspace, (sent) => client.applyOps(name, opsOf(sent), undefined, true), options.readModel)
+        const sent = stood?.shapes ?? shapes
+        const applied = appliedText(await client.applyOps(name, opsOf(sent)), sent.map((shape) => shape.label ?? shape.concept ?? shape.kind))
+        return say(stood === undefined ? applied : [...stood.said, applied].join('\n'))
       }),
   )
 
@@ -1275,18 +1323,19 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       title: 'Export to a file',
       description:
         `Export a diagram to a file and return its path. Formats: svg (vector, the flat view from above), pptx (an editable PowerPoint: the whole diagram, then a slide per layer), pdf, png / jpeg / webp (a picture of the 3D or 2D view), gif / mp4 / webm (a clip of the data flow), glb (the 3D model), json (the ${NAME.display} document), md (Markdown: text). ` +
-        '"what" chooses what of an AI factory is exported instead of the diagram: the "story" of a scenario (mp4, webm, gif, pptx, pdf, md), the "results" of a run (png, mp4, md), the "trace" of a piece of work (md), a "movie" (its film as mp4, webm or gif, as the Movie view plays it; as png with "second" in "options", ONE picture of the film), the "factory" as text (md), the "bottleneck" of its load with the things to try and what was tried (md, as text for a person), the "document" (md: the design document of the whole drawing as text, with every scenario run as the document runs it, eight at the most; no option goes with it) or "recording" (md: the list of the recordings that the server keeps of the drawing, the one made last first; it needs a server on this computer, and no option goes with it); "scenario", "part" and "whatIf" in "options" say which run. Every "what" that is exported as md is written by the server with no browser. ' +
+        '"what" chooses what of an AI factory is exported instead of the diagram: the "story" of a scenario (mp4, webm, gif, pptx, pdf, md), the "results" of a run (png, mp4, md), the "trace" of a piece of work (md), a "movie" (its film as mp4, webm or gif, as the Movie view plays it; as png with "second" in "options", ONE picture of the film), the "factory" as text (md), the "bottleneck" of its load with the things to try and what was tried (md, as text for a person), the "document" (md: the design document of the whole drawing as text, with every scenario run as the document runs it, eight at the most; no option goes with it) or "recording" (md: the list of the recordings that the server keeps of the drawing, the one made last first, with no option; mp4, gif or webm: the film of ONE as it was recorded, the one made last or the one that "take" in "options" names; it needs a server on this computer); "scenario", "part" and "whatIf" in "options" say which run. Every "what" that is exported as md is written by the server with no browser. ' +
         'The file goes into the "exports" folder of the workspace unless "path" says otherwise. For svg, json and md the text is returned too when it is small. To look at the diagram yourself, use screenshot_diagram.',
       inputSchema: z.strictObject({
         id: diagramId,
         format: z.enum(FORMATS).describe('The file format. "md" goes only with a "what" other than the diagram.'),
-        what: z.enum(WHATS).optional().describe('What to export: "diagram" (default), "story", "results", "trace", "factory" (the factory as text) "bottleneck" (what limits how much the load gets done, and what to try), "movie" (the film of a movie: "movie" in "options" says which), "document" (the design document as text) or "recording" (the list of the recordings that the server keeps of the drawing).'),
+        what: z.enum(WHATS).optional().describe('What to export: "diagram" (default), "story", "results", "trace", "factory" (the factory as text) "bottleneck" (what limits how much the load gets done, and what to try), "movie" (the film of a movie: "movie" in "options" says which), "document" (the design document as text) or "recording" (the list of the recordings that the server keeps of the drawing as md, or the film of one of them as mp4, gif or webm).'),
         path: z.string().max(4000).optional().describe('Where to write the file: an absolute path, or one relative to the workspace folder. Default: exports/<diagram id>.<extension> in the workspace.'),
         options: z
           .looseObject({
             scenario: z.string().optional().describe('With "what" story, results, trace or bottleneck, and for a picture or a video of a run: the scenario, by name or id. Default: the diagram\'s first.'),
             movie: z.string().optional().describe('With "what": "movie": the movie, by its name or id. Default: the document\'s first movie.'),
             second: z.number().min(0).optional().describe('With "what": "movie" and the format png: the second of the film to make ONE picture of.'),
+            take: z.string().optional().describe('With "what": "recording" as mp4, gif or webm: the recording to film, by the name that the list gives it. Default: the one made last.'),
             part: z.enum(['lead', 'load']).optional().describe('The part of the scenario: "lead" or "load". Default: the lead for a story, the load (when the scenario has one) for results, a trace and the bottleneck.'),
             whatIf: z.string().optional().describe('One of the scenario\'s what-ifs to run it with: its name or id.'),
             lens: z.enum(FACTORY_LENSES).optional().describe('Pictures and video of a run: what the shapes show and what is lit, with its legend.'),
@@ -1332,8 +1381,10 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const ofRun = (what !== undefined && what !== 'diagram' && what !== 'factory' && what !== 'story' && what !== 'document' && what !== 'recording') || exportOptions?.scenario !== undefined
         // A document's text holds a person's paragraphs: where it is handed back, the answer says first whose words they are.
         const whose = what === 'document' && text !== undefined ? [DRAWINGS_OWN_WORDS] : []
+        // The film of a kept recording says which recording it is of: whoever named none reads which one it got.
+        const filmed = what === 'recording' && file.said !== undefined ? [file.said] : []
         // The phase is said where one was asked, as under a picture.
-        const said = [summary, ...(word === undefined || file.phase === undefined ? [] : [fileOfPhaseSaid(file.phase)]), ...(ofRun ? partSaid((await client.get(name)).document, exportOptions?.part) : []), ...whose].join('\n')
+        const said = [summary, ...filmed, ...(word === undefined || file.phase === undefined ? [] : [fileOfPhaseSaid(file.phase)]), ...(ofRun ? partSaid((await client.get(name)).document, exportOptions?.part) : []), ...whose].join('\n')
         return text === undefined ? say(said) : say(said, text)
       }),
   )
@@ -2378,6 +2429,191 @@ export async function fileSource(workspace: string, wanted: string, home: string
     if ('refused' in read) throw new Error(read.refused)
     return { pages: [{ doc: read.doc, number: 1 }], lines: [...read.lines, read.notChanged] }
   })
+}
+
+/** How the name of a 3D model file ends, by the forms that are read. The teller of a drop knows three of them by their bytes alone, so its word of a name is not asked here. */
+const MODEL_ENDS = FORMS_READ.map((form) => `.${form.toLowerCase()}`)
+
+/** A 3D model file, which `add_shapes` reads for "model". */
+const MODEL_AT_PATH: ReadAtPath = { ends: (wanted) => MODEL_ENDS.some((ending) => lastOf(wanted).endsWith(ending)), ending: MODEL.ending }
+
+/** Whether the real path of a name lies under a folder, which is known by what it is on the disk and never by how a path begins. Nothing is opened. */
+async function namedLiesUnder(given: string, folder: string): Promise<boolean> {
+  try {
+    const [real, holds] = await Promise.all([realpath(given), realpath(folder)])
+    const { dev, ino } = await stat(holds, { bigint: true })
+    return MODEL_AT_PATH.ends(real) && (await pathUnder(real, { path: holds, dev, ino })) !== null
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The real path of a folder. Where it is not on the disk: the real path of the nearest folder above it that is,
+ * with the names of the rest under it.
+ *
+ * @throws Error where a name of the path is a link that leads to nothing: such a path lies nowhere
+ */
+async function realOfFolder(folder: string): Promise<string> {
+  try {
+    return await realpath(folder)
+  } catch (failure) {
+    const above = path.dirname(folder)
+    if (above === folder || (await lstat(folder).catch(() => null))?.isSymbolicLink()) throw failure
+    return path.join(await realOfFolder(above), path.basename(folder))
+  }
+}
+
+/** Whether the folder part of a path lies under a folder, by where that part really is. The name at the end of the path is not asked of the disk. */
+async function folderPartLiesUnder(given: string, folder: string): Promise<boolean> {
+  try {
+    const [part, holds] = await Promise.all([realOfFolder(path.dirname(given)), realpath(folder)])
+    const { dev, ino } = await stat(holds, { bigint: true })
+    return (await pathUnder(path.join(part, path.basename(given)), { path: holds, dev, ino })) !== null
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The bytes of the 3D model file at a path that `add_shapes` was given, and the name that the file has on the
+ * disk. The path comes from a language model, so the file is read only where it lies in the workspace folder or
+ * in a folder inside it. By its letters first: the path must end as a model file ends, and a workspace folder
+ * that is not on this computer holds no file. Then the folder part of the path, by where it really is, with the
+ * name itself not asked: a path that leads out of the folder is refused in the sentence of the folder whatever
+ * lies there, and so is a name that is a link out of it. Then the look, with nothing opened: a plain file must
+ * stand there whose real path lies under the folder. Then the file is opened without waiting and the open file is judged
+ * (`openedLiesUnder`): it is the plain file at its real path, under the folder, with no link at it or above it.
+ * Only then is its size asked and held to the bound of a stored file, and every byte is read from that open
+ * file, counted as it comes. A file that the one teller does not call a model by its first bytes is refused.
+ * No sentence holds a word from inside the file.
+ *
+ * @throws Error in one fixed sentence each: `MODEL.ending`, `MODEL.notHere`, for a folder, for a path where no
+ * plain file is, for a file outside the folder, for one over the bound, one that cannot be read and one that is
+ * no model
+ */
+export async function modelSource(workspace: string, wanted: string, home: string = homedir()): Promise<{ bytes: Uint8Array; onDisk: string }> {
+  // No folder to judge under: said of every path that ends as a model, a whole one too.
+  if (MODEL_AT_PATH.ends(wanted) && !isHere(workspace)) throw new Error(MODEL.notHere)
+  const given = pathToRead(workspace, wanted, MODEL_AT_PATH, home)
+  const onDisk = path.basename(given)
+  const outside = (): Error => new Error(modelOutsideWords(onDisk, workspace))
+  const tooLarge = (bytes: number | null): Error => new Error(fileWords.tooLarge(onDisk, bytes))
+  if (!(await folderPartLiesUnder(given, workspace))) throw outside()
+  const named = await lstat(given).catch(() => null)
+  if (named?.isSymbolicLink() && !(await namedLiesUnder(given, workspace))) throw outside()
+  const found = await stat(given).catch(() => null)
+  if (found?.isDirectory()) throw new Error(IMPORT_WORDS.folder(wanted))
+  if (!found?.isFile()) throw new Error(IMPORT_WORDS.noFile(wanted))
+  if (!(await namedLiesUnder(given, workspace))) throw outside()
+  const file = await openPlain(given).catch(notRead(wanted))
+  try {
+    if (!(await openedLiesUnder(file, given, workspace))) throw outside()
+    const { size } = await file.stat()
+    if (size > FILE_LIMITS.file) throw tooLarge(size)
+    const bytes = await bytesWithin(file, FILE_LIMITS.file).catch(notRead(wanted))
+    if (bytes === PAST_BOUND) throw tooLarge(null)
+    if (!isModel(bytes, onDisk)) throw new Error(notAddedWords(onDisk, refusalNamed(onDisk, 'failed')))
+    return { bytes: alone(bytes), onDisk }
+  } finally {
+    await file.close()
+  }
+}
+
+/** The reads of model files, one after the other: at most one thread of the reader lives in this process. */
+let modelReads: Promise<unknown> = Promise.resolve()
+
+/** The calls of the line: the one whose file is read and those that wait behind it. */
+let modelsInLine = 0
+
+/**
+ * Reads a model file when the read before it has ended. The file is opened and read inside the turn, so a call
+ * that waits holds no byte of it, and at most `MODELS_WAIT_MOST` calls wait.
+ *
+ * @throws Error `MODEL.busy`, at once, where as many wait as may
+ */
+async function readInTurn<Read>(read: () => Promise<Read>): Promise<Read> {
+  if (modelsInLine > MODELS_WAIT_MOST) throw new Error(MODEL.busy)
+  modelsInLine += 1
+  const mine = modelReads.then(read).finally(() => {
+    modelsInLine -= 1
+  })
+  modelReads = mine.catch(() => undefined)
+  return mine
+}
+
+/** The status with which the store answers bytes that it has no room for. */
+const STORE_FULL = 507
+
+/**
+ * Keeps the small form of a model in the store of the workspace and answers its card. The form is the only thing
+ * that `add_shapes` ever sends to the store: never a file as it came.
+ *
+ * @throws Error the sentence of a full store, with the bound that the server says
+ */
+async function formKept(client: ArchClient, form: Uint8Array, name: string): Promise<FileCard> {
+  try {
+    return await client.sendBytes<FileCard>(`/api/files?name=${encodeURIComponent(name)}`, form)
+  } catch (failure) {
+    if (!(failure instanceof ServerError) || failure.status !== STORE_FULL) throw failure
+    const { limit } = (await client.request('GET', '/api/files')).body as { limit: number }
+    throw new Error(fileWords.storeFull(limit, 'page'))
+  }
+}
+
+/** A shape as `add_shapes` was sent it. */
+type ShapeSent = z.infer<typeof shapeSchema>
+
+/** A call that stands a model file: its shapes as they are sent on, and what the answer says of the model first. */
+interface ModelStood {
+  shapes: ShapeSent[]
+  said: string[]
+}
+
+/**
+ * What `add_shapes` makes of the one shape of a call that has "model"; undefined where none has. Before the disk
+ * is asked: one such shape a call, nothing beside the key that says what a shape is made of, and the diagram is
+ * there. Then the file is read (`modelSource`) and the reader makes its small form in a thread of its own, one
+ * file at a time and both inside one turn of the line (`readInTurn`). The shape that is sent on is an art shape whose file is the card of the form: it holds
+ * neither the key nor the path. The shapes of the call are asked dry with that shape among them (`tried`), and
+ * only then does the store keep the form: a call that the operations refuse adds no shape and stores nothing,
+ * unless the drawing changes between the dry asking and the true one (the form then stays in the store, unused).
+ *
+ * @throws Error `MODEL.second`, `MODEL.beside`, as `readInTurn`, `modelSource`, `tried` and `formKept`, and the sentence of the reader
+ */
+async function modelStood(
+  shapes: readonly ShapeSent[],
+  client: ArchClient,
+  id: string,
+  workspace: string,
+  tried: (sent: readonly ShapeSent[]) => Promise<unknown>,
+  read: (bytes: Uint8Array) => Promise<ModelRead> = readModelInThread,
+): Promise<ModelStood | undefined> {
+  const at = shapes.findIndex((shape) => shape.model !== undefined)
+  if (at === -1) return undefined
+  if (shapes.some((shape, other) => other > at && shape.model !== undefined)) throw new Error(MODEL.second)
+  const { model, ...rest } = shapes[at]
+  const shape: ShapeSent = rest
+  const beside = MADE_OF.find((key) => shape[key] !== undefined) ?? (shape.kind !== undefined && shape.kind !== 'art' ? 'kind' : undefined)
+  if (model === undefined || beside !== undefined) throw new Error(MODEL.beside(beside ?? 'model'))
+  // Asked before anything of the model is read or kept: a diagram that is not there is refused as ever.
+  await client.get(id)
+  const { made, onDisk } = await readInTurn(async () => {
+    const { bytes, onDisk } = await modelSource(workspace, model.path)
+    return { made: await read(bytes), onDisk }
+  })
+  if (!made.ok) {
+    const why = refusalNamed(onDisk, made.why)
+    throw new Error(notAddedWords(onDisk, AT_A_TERMINAL[why] ?? why, made.had))
+  }
+  const solid = { triangles: made.triangles, box: made.box, ...(made.plain ? { plain: true } : {}) }
+  const withFile = ({ hash, bytes, type, name }: Omit<FileCard, 'known'>): ShapeSent[] =>
+    shapes.map((sent, place) => (place === at ? { ...shape, kind: 'art', label: shape.label ?? shapeNameOf(onDisk, 'Model'), file: { hash, bytes, type, name, solid } } : sent))
+  const name = `${onDisk}.solid`
+  // The card as the store will answer it, worked out here: the very operations are asked before a byte is kept.
+  await tried(withFile({ hash: sha256(made.stored), bytes: made.stored.length, type: typeOfBytes(made.stored.subarray(0, HEAD_BYTES)), name }))
+  const card = await formKept(client, made.stored, name)
+  return { shapes: withFile(card), said: [cardSaid(card), modelStandsWords(made.had, made.triangles)] }
 }
 
 /**

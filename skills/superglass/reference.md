@@ -777,3 +777,8 @@ two cylinders for the arms and a cylinder for the head. The answer says the size
 figure stands on, where connectors end); `"size"` beside `"parts"` makes it smaller or larger; `updateShape` with
 `"parts"` changes the figure and keeps the shape's id and connectors. A flat drawing is `artSvg`. Look at it with a
 picture in 3D. The whole form: `docs/api.md`, "A shape of parts".
+
+A 3D model file (STL, 3MF, PLY, AMF, GLB, glTF, OBJ) that lies in the folder of the diagram, or in a folder inside
+it, stands in a drawing as a 3D shape (MCP: `add_shapes` with `"model": { "path" }` on one shape; CLI:
+`superglass files add <path> --diagram <diagram>`). The drawing keeps a small form of the model and not the file;
+`addShape` with `"kind": "art"` and, as `file`, the id of the model's file stands the same model again.

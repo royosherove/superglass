@@ -470,9 +470,15 @@ let conceptsById: Map<string, ConceptSpec> | undefined
  */
 let copiedConcepts: ReadonlyMap<string, ConceptSpec> = new Map()
 
-/** Lays the shapes that copied packs bring, in place of the ones laid before: those whose id names a pack, so that none answers for a shape of the app's. */
-export function layCopiedConcepts(concepts: readonly ConceptSpec[]): void {
+/**
+ * Lays the shapes that copied packs bring, in place of the ones laid before: those whose id names a pack, so that
+ * none answers for a shape of the app's. Answers the shapes that stood, in their order: laid again, they stand as
+ * the very same objects.
+ */
+export function layCopiedConcepts(concepts: readonly ConceptSpec[]): ConceptSpec[] {
+  const stood = [...copiedConcepts.values()]
   copiedConcepts = new Map(concepts.filter((concept) => isCopiedShapeId(concept.id)).map((concept) => [concept.id, concept]))
+  return stood
 }
 
 export function conceptById(id: string | undefined): ConceptSpec | undefined {

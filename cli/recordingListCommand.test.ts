@@ -7,6 +7,8 @@ import type { RunningServer } from '../server'
 import { keepTake } from '../server/recordings'
 import type { ListedTake } from '../server/recordings'
 import { KEPT_BY_A_SERVER, recordingsListed } from '../server/recordingsOfDrawing'
+import { SAYS } from '../server/recordingsRoute'
+import { exportOptions } from './commands/output'
 import { EXIT } from './errors'
 import type { Io } from './io'
 import { run } from './run'
@@ -107,16 +109,18 @@ describe('export --what recording', () => {
     expect(alone.out).toBe('')
   })
 
-  it('is said in the help: the entry, its line of md and one example', async () => {
+  it('is said in the help: the list and the film in the entry, its line of md and an example of each', async () => {
     const help = (await command(['export', '--help'])).out
     expect(help).toContain('--what recording                 the recordings that the server keeps of the drawing, the one made last')
     expect(help).toContain('document or recording: written directly, no browser needed')
     expect(help).toContain('export ticket-line --what recording --format md --out -')
+    expect(help).toMatch(/export ticket-line --what recording --option take=[0-9a-f]{32} --out \S+\.mp4/)
     // The room of the block of --what: no line of the entry is longer than the longest that stood there.
     const lines = help.split('\n')
     const entry = lines.slice(lines.findIndex((line) => line.startsWith('  --what recording')), lines.findIndex((line) => line.startsWith('  --what open-factory')))
-    expect(entry).toHaveLength(3)
+    expect(entry).toHaveLength(5)
     expect(Math.max(...entry.map((line) => line.length))).toBeLessThanOrEqual(109)
+    for (const said of ['mp4', 'gif', 'webm', '--option take=<name>']) expect(entry.join('\n')).toContain(said)
   })
 })
 
@@ -154,7 +158,18 @@ describe('export --what recording as a film, asked of a server whose app is not 
   it('is refused in the sentence of the server where take is no name of a recording', async () => {
     const asked = await film('webm', '--option', 'take=the-last-one')
     expect(asked.code).toBe(EXIT.refused)
-    expect(asked.err).toContain('"options.take" must be the name that the list of kept recordings gives a recording.')
+    expect(asked.err).toContain('--option take must be the name that the list of kept recordings gives a recording.')
+    expect(asked.err).not.toContain('options.take')
+  })
+
+  it.each([
+    ['all digits', '70412958316027495831604729158362'],
+    ['digits around one e', '5129e038471625093847162509384716'],
+    ['digits after noughts', '00412958316027495831604729158362'],
+  ])('takes a name of %s as a name: no recording of that name is kept', async (_letters, name) => {
+    const asked = await film('webm', '--option', `take=${name}`)
+    expect(asked.err).toContain(SAYS['no-take'])
+    expect(asked.code).toBe(EXIT.notFound)
   })
 
   it('is refused on a folder with no server in the sentence that says how one is started, and no server is started for it', async () => {
@@ -170,5 +185,37 @@ describe('export --what recording as a film, asked of a server whose app is not 
     const clip = await command(['export', 'canal-basin', '--out', path.join(wrote, 'clip.webm'), '--dir', dir])
     expect(clip.code).not.toBe(EXIT.ok)
     expect(servers.started).toBe(before + 1)
+  })
+})
+
+describe('the options of an export, where --option names a recording', () => {
+  /** What the command hands on for these words of --option. */
+  const handedOn = (option: string[], command = 'export'): Record<string, unknown> => exportOptions({ values: { option }, positionals: [] }, command)
+
+  it.each(['70412958316027495831604729158362', '5129e038471625093847162509384716', '00412958316027495831604729158362', '7', '1e999', '-0'])('hands a name on as the letters that were typed: %s', (name) => {
+    expect(handedOn([`take=${name}`])).toEqual({ take: name })
+  })
+
+  it('hands on the last name of several', () => {
+    expect(handedOn(['take=11', 'take.of=1', 'take=22'])).toEqual({ take: '22' })
+    expect(handedOn([' take =33'])).toEqual({ take: '33' })
+  })
+
+  it('leaves a name inside quotes as it is read, without the quotes', () => {
+    expect(handedOn(['take="70412958316027495831604729158362"'])).toEqual({ take: '70412958316027495831604729158362' })
+  })
+
+  it.each([
+    ['take=true', true],
+    ['take=null', null],
+    ['take=[7]', [7]],
+    ['take={"name":7}', { name: 7 }],
+  ])('leaves a take that reads as no number what it reads as: %s', (option, read) => {
+    expect(handedOn([option])).toEqual({ take: read })
+  })
+
+  it('reads every other key as before, and a take of the command screenshot too', () => {
+    expect(handedOn(['duration=4', 'perLayer=false', 'viewport.width=1200', 'quality=0.9'])).toEqual({ duration: 4, perLayer: false, viewport: { width: 1200 }, quality: 0.9 })
+    expect(handedOn(['take=7', 'width=800'], 'screenshot')).toEqual({ take: 7, width: 800 })
   })
 })

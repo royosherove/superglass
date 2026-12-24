@@ -186,6 +186,20 @@ function forgetFallbacks(): void {
   for (const id of [...packCache.keys()]) if (!text.has(id)) packCache.delete(id)
 }
 
+/**
+ * Forgets what was made for these concepts and for no other: the tile of each, and every kept answer for one of
+ * them under any theme that did not come from an id's own file. For whoever lays a concept for a while: the next
+ * question about such an id is answered by the concept that stands then. No listener is told: nothing of a set
+ * came or went.
+ */
+export function forgetTilesOf(concepts: Iterable<string>): void {
+  const gone = new Set(concepts)
+  if (gone.size === 0) return
+  for (const concept of gone) madeTiles.delete(concept)
+  for (const id of [...packCache.keys()]) if (!text.has(id) && gone.has(id.slice(id.indexOf('/') + 1))) packCache.delete(id)
+  for (const set of resting.values()) for (const concept of gone) if (!set.pictures.has(concept)) set.read.delete(concept)
+}
+
 function hasTheme(id: string): boolean {
   return themes.some((t) => t.id === id)
 }

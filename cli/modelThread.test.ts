@@ -158,9 +158,12 @@ describe('what the Node side carries with the reading of a model file', () => {
     expect(ofTheReaders(SCRIPT[0])).toEqual(expect.arrayContaining(['jobs.ts', 'seal.ts', 'stl.ts', 'threemf.ts']))
   })
 
-  it.each(['server', 'mcp'])('no source of %s imports the end or its script', (folder) => {
-    const ours = [END, ...SCRIPT]
-    const importers = sourcesOf(folder).filter((file) => importsOf(file).some(({ from }) => ours.includes(fileOf(from, file) ?? '')))
-    expect(importers).toEqual([])
+  it.each([
+    ['server', []],
+    ['mcp', ['mcp/server.ts']],
+  ])('of the sources of %s the end is imported by %j, and its script by none', (folder, ends) => {
+    const importing = (ours: readonly string[]): string[] => sourcesOf(folder).filter((file) => importsOf(file).some(({ from }) => ours.includes(fileOf(from, file) ?? '')))
+    expect(importing([END])).toEqual(ends)
+    expect(importing(SCRIPT)).toEqual([])
   })
 })

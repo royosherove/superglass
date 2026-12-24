@@ -80,8 +80,10 @@ describe('export_diagram with what "recording"', () => {
 
   it('is said in the description of the tool and in the words of "what"', async () => {
     const { description, inputSchema } = (await client.listTools()).tools.find(({ name }) => name === 'export_diagram') ?? { inputSchema: {} }
-    expect(description).toContain('or "recording" (md: the list of the recordings that the server keeps of the drawing, the one made last first; it needs a server on this computer, and no option goes with it)')
-    expect((inputSchema.properties as Record<string, { description?: string }> | undefined)?.what?.description).toContain('"recording" (the list of the recordings that the server keeps of the drawing)')
+    expect(description).toContain('or "recording" (md: the list of the recordings that the server keeps of the drawing, the one made last first, with no option; mp4, gif or webm: the film of ONE as it was recorded, the one made last or the one that "take" in "options" names; it needs a server on this computer)')
+    const said = inputSchema.properties as Record<string, { description?: string; properties?: Record<string, { description?: string }> }> | undefined
+    expect(said?.what?.description).toContain('"recording" (the list of the recordings that the server keeps of the drawing as md, or the film of one of them as mp4, gif or webm)')
+    expect(said?.options?.properties?.take?.description).toBe('With "what": "recording" as mp4, gif or webm: the recording to film, by the name that the list gives it. Default: the one made last.')
   })
 })
 

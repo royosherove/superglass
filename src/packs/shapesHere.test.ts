@@ -83,6 +83,53 @@ describe('the shapes of installed packs that a process keeps', () => {
   })
 })
 
+describe('the packs of a few folders that a process keeps', () => {
+  it('answers the same three states as the whole ask', () => {
+    expect(here.packsNamedHere(['kiln'])).toEqual({ look: 'none' })
+    const hand = here.keepShapesOfWorkspace()
+    expect(here.packsNamedHere(['kiln'])).toEqual({ look: 'not-yet' })
+    hand([])
+    expect(here.packsNamedHere(['kiln'])).toEqual(looked())
+  })
+
+  it('answers the named packs alone, and leaves out a folder that is not kept', () => {
+    here.keepShapesOfWorkspace()([pack('kiln', shape('brick')), pack('forge', shape('anvil')), withAFault('cellar')])
+    expect(here.packsNamedHere(['forge', 'quarry', 'cellar', 'forge'])).toEqual(looked(pack('forge', shape('anvil')), withAFault('cellar')))
+    expect(here.packsNamedHere([])).toEqual(looked())
+  })
+
+  it('copies the shapes of the named packs and of no other', () => {
+    here.keepShapesOfWorkspace()(Array.from({ length: 20 }, (_, at) => pack(`yard-${at}`, ...Array.from({ length: 200 }, (_unused, nth) => shape(`part-${nth}`)))))
+    const copied = vi.spyOn(globalThis, 'structuredClone')
+    try {
+      here.packsNamedHere(['yard-7'])
+      expect(copied.mock.calls.map(([value]) => (value as PackHanded).shapes.length)).toEqual([200])
+    } finally {
+      copied.mockRestore()
+    }
+  })
+
+  it('lets no asker change what is kept', () => {
+    const ofTheApp = { width: 120, depth: 80 }
+    here.keepShapesOfWorkspace()([pack('kiln', shape('brick', { size: ofTheApp }))])
+    const answer = here.packsNamedHere(['kiln'])
+    if (answer.look !== 'made') throw new Error('no look was kept')
+    const answered = answer.packs.get('kiln')?.shapes[0].shape as PackShape
+    expect(answered.size).not.toBe(ofTheApp)
+    Object.assign(answered.size as object, { width: 1 })
+    answered.name = 'Another name'
+    ;(answer.packs as Map<string, PackHanded>).clear()
+    expect(here.packsNamedHere(['kiln'])).toEqual(looked(pack('kiln', shape('brick', { size: { width: 120, depth: 80 } }))))
+    expect(ofTheApp).toEqual({ width: 120, depth: 80 })
+  })
+
+  it('finds a pack by the name of its folder alone, whatever a property of an object that name is', () => {
+    here.keepShapesOfWorkspace()([pack('constructor', shape('constructor')), pack('kiln', shape('brick'))])
+    expect(here.packsNamedHere(['constructor'])).toEqual(looked(pack('constructor', shape('constructor'))))
+    expect(here.packsNamedHere(['tostring', 'hasownproperty', '__proto__', 'valueOf'])).toEqual(looked())
+  })
+})
+
 describe('what loads the module', () => {
   const FILE = 'src/packs/shapesHere.ts'
 
@@ -91,8 +138,8 @@ describe('what loads the module', () => {
     expect(importsOf(FILE).filter(({ from }) => from.startsWith('node'))).toEqual([])
   })
 
-  it('is loaded by the reader of the packs alone: no operation, rule or search asks it', () => {
+  it('is loaded by the reader of the packs and by the batch that runs with their shapes laid: no operation, rule or search asks it', () => {
     const loads = (file: string): boolean => importsOf(file).some(({ from }) => /(^|\/)shapesHere$/.test(from))
-    expect(['src', 'server', 'cli', 'mcp'].flatMap((folder) => sourcesOf(folder)).filter(loads)).toEqual(['server/packs.ts'])
+    expect(['src', 'server', 'cli', 'mcp'].flatMap((folder) => sourcesOf(folder)).filter(loads)).toEqual(['src/api/packsForBatch.ts', 'server/packs.ts'])
   })
 })
