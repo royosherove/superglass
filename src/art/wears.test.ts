@@ -219,6 +219,9 @@ describe('a concept that not every set has drawn yet', () => {
       'gcp-memorystore wears cache',
       'gcp-dataflow wears service',
       'gcp-dataproc wears service',
+      'data-parts-record wears table',
+      'data-parts-key wears secret',
+      'data-parts-pointer wears memory-index',
     ])
     const inFolders = builtInFolderConcepts().map((concept) => concept.id)
     for (const concept of WEARERS) {

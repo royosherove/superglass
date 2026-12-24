@@ -24,7 +24,8 @@ describe('when a shape came', () => {
     expect(arrivalOf('programs-log-file')).toBe(CAME_LATER.indexOf('programs') + 1)
     expect(arrivalOf('data-catalog')).toBe(CAME_LATER.indexOf('data-platforms') + 1)
     expect(arrivalOf('threat-step')).toBe(CAME_LATER.indexOf('threat') + 1)
-    expect(arrivalOf('incident-evidence')).toBe(CAME_LATER.length)
+    expect(arrivalOf('incident-evidence')).toBe(CAME_LATER.indexOf('incident') + 1)
+    expect(arrivalOf('data-parts-pointer')).toBe(CAME_LATER.length)
   })
 
   it('is nothing for a shape that no pack of the app brings', () => {

@@ -186,6 +186,9 @@ is answered:
   config file, a data file, a log file and an environment variable. Their ids begin `programs-`
   (`programs-script`, `programs-log-file`), and a search by an everyday word finds one: `bash` answers
   `programs-script`, `systemd` `programs-system-service`, `yaml` `programs-config-file`.
+- `get_catalogue { "pack": "data-parts" }`: the pack Data parts draws what a table or a store holds: a Record,
+  the Key that finds it and a Pointer to the record that counts now. Their ids begin `data-parts-`
+  (`data-parts-record`, `data-parts-key`, `data-parts-pointer`).
 - `get_catalogue { "search": "meter" }`: the measures are concepts of the section Architecture: `gauge` (one
   reading, such as load or how full something is), `metric` (one number that is measured over time), `counter`
   (a count of how often something happens), `rate` (how often something happens in a given time) and

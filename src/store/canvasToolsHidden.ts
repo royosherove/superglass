@@ -1,7 +1,8 @@
-import type { Selection } from '../model/types'
+import type { ID, Selection } from '../model/types'
 import type { UIState } from './uiStore'
 
 type CaptureFlags = Pick<UIState, 'exporting' | 'filmShowsTools'>
+type DrawnFlags = CaptureFlags & Pick<UIState, 'selection' | 'filmSelection'>
 
 /**
  * Whether the tools that lie in the canvas are hidden now. A capture draws the canvas alone, so they are hidden
@@ -30,7 +31,33 @@ const NOTHING: Selection = { nodeIds: [], edgeIds: [] }
  * nothing where it laid nothing. The selection of the person is in no capture. The same answer is the same
  * object, so whoever reads it in a selector is drawn again only where the answer moved.
  */
-export function selectionDrawn(ui: CaptureFlags & Pick<UIState, 'selection' | 'filmSelection'>): Selection {
+export function selectionDrawn(ui: DrawnFlags): Selection {
   if (!ui.exporting) return ui.selection
   return (ui.filmShowsTools && ui.filmSelection) || NOTHING
+}
+
+/** The set of a long list of ids, made once for one list object: a selection of many is not walked for each shape or connector that asks. */
+const sets = new WeakMap<readonly ID[], Set<ID>>()
+
+function among(ids: readonly ID[], id: ID): boolean {
+  if (ids.length < 8) return ids.includes(id)
+  let set = sets.get(ids)
+  if (!set) {
+    set = new Set(ids)
+    sets.set(ids, set)
+  }
+  return set.has(id)
+}
+
+/**
+ * Whether the canvas draws this shape as selected now (`selectionDrawn`). A yes or a no: a shape that asks in a
+ * selector is drawn again only where its own answer moved.
+ */
+export function shapeDrawnSelected(ui: DrawnFlags, id: ID): boolean {
+  return among(selectionDrawn(ui).nodeIds, id)
+}
+
+/** Whether the canvas draws this connector as selected now: the same reader, asked for a connector. */
+export function connectorDrawnSelected(ui: DrawnFlags, id: ID): boolean {
+  return among(selectionDrawn(ui).edgeIds, id)
 }

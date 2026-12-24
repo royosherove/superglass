@@ -53,7 +53,8 @@ const STILL_LEADS_IN_THE_LIBRARY: Record<string, string> = {
   blob: 'storage',
   bus: 'event-message',
   vault: 'credential-vault',
-  key: 'llm-gateway',
+  // “key” is the whole name of the shape Key of the pack "Data parts", which came later: no service of a maker leads for it.
+  key: 'data-parts-key',
   container: 'c4-container',
   app: 'app',
   api: 'api-call',

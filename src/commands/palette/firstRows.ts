@@ -2870,6 +2870,22 @@ const PROGRAMS_UNDER_A_COMMAND: readonly FirstRows[] = [
 ]
 
 /**
+ * Record, Key and Pointer of the pack "Data parts": each whole name is a word that a command was found by and led for. The command keeps its row,
+ * in Basic too, and the shape stands right under it: it leads among the shapes. And three typings that a word of a name or of a hint finds, for
+ * which another row led: that row keeps its place, under a command that waits where one stood first, and the shape stands right under it.
+ */
+const DATA_PARTS_STEP_ASIDE = 'steps aside for the row that led for these letters before the shape came, and stands right under it'
+const DATA_PARTS_UNDER_A_COMMAND: readonly FirstRows[] = [
+  ...inStates(['B0'], 'record', ['factory.lens.record', c('data-parts-record')], MEASURE_STEPS_ASIDE),
+  ...inStates(['BASIC'], 'record', ['view.record', c('data-parts-record')], MEASURE_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'key', ['help.singleKeys', c('data-parts-key')], MEASURE_STEPS_ASIDE),
+  ...inStates(['BASIC'], 'pointer', ['tool.select', c('data-parts-pointer')], MEASURE_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'key fa', ['help.tutorial.factoryByKeys', c('data-parts-key')], DATA_PARTS_STEP_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'current', ['phase.start', c('data-parts-pointer')], DATA_PARTS_STEP_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'entry', ['view.reachTo', c('azure-front-door'), c('data-parts-record')], DATA_PARTS_STEP_ASIDE, { greyed: ['view.reachTo'] }),
+]
+
+/**
  * Shapes of the pack "Data platforms": letters that begin a name or a word of a hint of theirs, and for which an older shape led. The older shape
  * keeps its row, in Basic too, and the new shape stands right under it. And two whole names and one whole word for which the shape leads, with the
  * service or the table that such a typing also finds right under it.
@@ -2975,7 +2991,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...A_QUESTIONS_OPENING_WORDS,
   ...A_SANKEY,
   ...A_SHAPE_CONNECTED_TO_ITSELF,
-  ...A_TABLE_AMONG_THE_SHAPES, ...MEASURES_UNDER_A_COMMAND, ...PROGRAMS_UNDER_A_COMMAND, ...DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE,
+  ...A_TABLE_AMONG_THE_SHAPES, ...MEASURES_UNDER_A_COMMAND, ...PROGRAMS_UNDER_A_COMMAND, ...DATA_PARTS_UNDER_A_COMMAND, ...DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE,
   ...THE_NODES_OF_AN_ATTACK_TREE,
   ...BASIC,
   ...EVERYDAY_WORDS,

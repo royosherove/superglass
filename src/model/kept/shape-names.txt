@@ -786,3 +786,6 @@ Google Cloud Bigtable	gcp-bigtable
 Google Cloud Memorystore	gcp-memorystore
 Google Cloud Dataflow	gcp-dataflow
 Google Cloud Dataproc	gcp-dataproc
+Record	data-parts-record
+Key	data-parts-key
+Pointer	data-parts-pointer

@@ -442,6 +442,9 @@ gcp-bigtable
 gcp-memorystore
 gcp-dataflow
 gcp-dataproc
+data-parts-record
+data-parts-key
+data-parts-pointer
 aws-bedrock-agents
 aws-bedrock-knowledge-bases
 aws-bedrock-guardrails

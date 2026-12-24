@@ -238,6 +238,8 @@ beforeEach(async () => {
   run.follow(null)
   run.setPart('lead')
   run.rerun()
+  // A slow computer works the run out in more than its first slice: the rows begin when it is whole.
+  await whole()
   run.setMotion('beats')
   run.restart()
   expect(useRun.getState().status).toBe('ready')

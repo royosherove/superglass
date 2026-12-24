@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { CANCEL, DISCARD, RECORD, RECORD_CORNER, SAVE, SAVING_STOPPED, STOP } from '../src/ui/record/recordWords.ts'
-import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { onPage, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
 
 /*
@@ -491,16 +491,20 @@ function inkNear(picture: Picture, ink: string, at: { x: number; y: number }, re
   return pixels
 }
 
+/** The colour of a selection on the drawing of the page, as #rrggbb. */
+const inkOfSelection = (page: Page): Promise<string> =>
+  page.evaluate(async () => {
+    const { selectionColor } = await import('/src/model/colors.ts' as string)
+    return selectionColor(window.__app.useDoc.getState().doc.settings.background)
+  })
+
 test('Handles is the word of the tick for a take in which a shape was selected: a GIF saved with it holds the outline and the handles of that shape from the first picture of the moment it was selected to the letting go, a GIF saved without it holds none, and neither holds what the person has selected at the saving (the case reads the take from src/record/takeSession.ts and the colour of a selection from src/model/colors.ts inside the page)', async ({ page }) => {
   const errors = await openApp(page, BASIC)
   await viewAtRest(page)
   // No grid on the drawing: the tick is of the handles alone.
   await page.evaluate(() => window.__app.useDoc.getState().updateSettings({ showGrid: false }))
   const [first, other] = await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes))
-  const ink: string = await page.evaluate(async () => {
-    const { selectionColor } = await import('/src/model/colors.ts' as string)
-    return selectionColor(window.__app.useDoc.getState().doc.settings.background)
-  })
+  const ink = await inkOfSelection(page)
   const stage = (await page.locator('canvas').first().boundingBox())!
   /** Where a shape stands in a picture of a film as recorded: the canvas is the picture. */
   const inPicture = async (id: string) => {
@@ -537,7 +541,7 @@ test('Handles is the word of the tick for a take in which a shape was selected: 
   await openOnTake(page)
   await kind(page, 'gif').click()
   await expect(tick).not.toBeChecked()
-  await expect(exportWindow(page).getByText('Draws the outline and handles of the shapes you selected.')).toBeVisible()
+  await expect(exportWindow(page).getByText('Draws the highlight and handles of what you selected.')).toBeVisible()
   await expect(exportWindow(page).getByRole('switch', { name: 'Grid', exact: true })).toHaveCount(0)
   const without = await savedFilm(page)
   expect(await mine()).toEqual([other])
@@ -567,6 +571,120 @@ test('Handles is the word of the tick for a take in which a shape was selected: 
   for (const index of [came, gone - 1]) expect(await inked(without.bytes, index, selected)).toBe(0)
   // What the person has selected at the saving is in neither film.
   for (const gif of [without.bytes, handled.bytes]) for (const index of [0, came, said.pictures - 1]) expect(await inked(gif, index, held)).toBe(0)
+
+  // The browser keeps the tick under the word of the tools of the canvas: the next window is on it.
+  await openOnTake(page)
+  await expect(tick).toBeChecked()
+  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('superglass.export') ?? '{}') as { recording?: unknown }).recording)).toEqual({ kind: 'gif', size: 'recorded', canvasTools: true })
+  expect(errors).toEqual([])
+})
+
+test('Handles is offered for a take in which a connector alone was selected: a GIF saved with it holds the ink of a selection on the middle of that connector and at its two ends from the first picture of the moment it was selected to the letting go, a GIF saved without it holds none, neither holds the connector that the person has selected at the saving, and the next window is on the tick as it was saved (the case reads modules of the sources inside the page)', async ({ page }) => {
+  const errors = await openApp(page, BASIC)
+  await viewAtRest(page)
+  // No grid on the drawing: the tick is of the handles alone.
+  await page.evaluate(() => window.__app.useDoc.getState().updateSettings({ showGrid: false }))
+  const ink = await inkOfSelection(page)
+  const stage = (await page.locator('canvas').first().boundingBox())!
+  /** Each connector of the drawing with its first end, the middle of its longest leg and its last end, on the ground. */
+  const onGround: Array<{ id: string; places: Array<{ x: number; z: number }> }> = await page.evaluate(async () => {
+    const { getRoutes } = await import('/src/geometry/routing.ts' as string)
+    const doc = window.__app.useDoc.getState().doc
+    const routes = getRoutes(doc) as Map<string, { points: Array<{ x: number; z: number }> }>
+    return Object.keys(doc.edges).flatMap((id) => {
+      const points = routes.get(id)?.points ?? []
+      if (points.length < 2) return []
+      const length = (leg: number) => Math.hypot(points[leg + 1].x - points[leg].x, points[leg + 1].z - points[leg].z)
+      let longest = 0
+      for (let leg = 1; leg < points.length - 1; leg += 1) if (length(leg) > length(longest)) longest = leg
+      const [from, to] = [points[longest], points[longest + 1]]
+      return [{ id, places: [points[0], { x: (from.x + to.x) / 2, z: (from.z + to.z) / 2 }, points[points.length - 1]].map(({ x, z }) => ({ x, z })) }]
+    })
+  })
+  /** The same places in a picture of a film as recorded: the canvas is the picture. */
+  const lines: Array<{ id: string; places: Array<{ x: number; y: number }> }> = []
+  for (const { id, places } of onGround) {
+    const seen: Array<{ x: number; y: number }> = []
+    for (const place of places) {
+      const on = await onPage(page, place)
+      seen.push({ x: on.x - stage.x, y: on.y - stage.y })
+    }
+    lines.push({ id, places: seen })
+  }
+  const REACH = 12
+  const apart = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y))
+  const picked = lines[0]
+  const [, middle] = picked.places
+  // The connector that the person holds at the saving is read where nothing of the picked one lies.
+  const held = lines.find((line) => line.id !== picked.id && picked.places.every((place) => apart(place, line.places[1]) > 4 * REACH))!
+  expect(held).toBeDefined()
+  expect(Math.min(apart(picked.places[0], middle), apart(picked.places[2], middle))).toBeGreaterThan(2 * REACH)
+
+  // The take: nothing is selected, then a press selects the connector, then it is let go.
+  await tab(page, RECORD).click()
+  await corner(page).getByRole('button', { name: RECORD }).click()
+  await expect(corner(page).getByRole('button')).toHaveText(new RegExp(`^${STOP}\\d:\\d\\d$`))
+  await page.waitForTimeout(500)
+  await page.mouse.click(middle.x + stage.x, middle.y + stage.y)
+  await page.waitForTimeout(600)
+  await page.evaluate(() => window.__app.useUI.getState().clearSelection())
+  await page.waitForTimeout(500)
+  await corner(page).getByRole('button', { name: STOP }).click()
+  await expect.poll(() => reads(page)).toEqual(HELD)
+  await viewAtRest(page)
+  const track = await page.evaluate(async () => {
+    const { useTake } = await import('/src/record/takeSession.ts' as string)
+    const take = useTake.getState().take as { selection?: Array<{ ms: number; is: { nodeIds: string[]; edgeIds: string[] } }> } | null
+    return (take?.selection ?? []).map((entry) => ({ ms: entry.ms, shapes: entry.is.nodeIds, connectors: entry.is.edgeIds }))
+  })
+  expect(track.map(({ shapes, connectors }) => ({ shapes, connectors }))).toEqual([
+    { shapes: [], connectors: [picked.id] },
+    { shapes: [], connectors: [] },
+  ])
+  // At the saving the person holds another connector selected.
+  await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: [id] }), held.id)
+  const mine = () => page.evaluate(() => window.__app.useUI.getState().selection.edgeIds)
+
+  const tick = exportWindow(page).getByRole('switch', { name: 'Handles', exact: true })
+  await openOnTake(page)
+  await kind(page, 'gif').click()
+  await expect(tick).not.toBeChecked()
+  await expect(exportWindow(page).getByText('Draws the highlight and handles of what you selected.')).toBeVisible()
+  await expect(exportWindow(page).getByRole('switch', { name: 'Grid', exact: true })).toHaveCount(0)
+  const without = await savedFilm(page)
+  expect(await mine()).toEqual([held.id])
+  await openOnTake(page)
+  await tick.focus()
+  await page.keyboard.press('Space')
+  await expect(tick).toBeChecked()
+  const marked = await savedFilm(page)
+  expect(await mine()).toEqual([held.id])
+
+  const said = gifSaid(marked.bytes)
+  expect(gifSaid(without.bytes)).toEqual(said)
+  keepForALook(without.path, 'connector-off.gif', { ...said, track, picked, held })
+  keepForALook(marked.path, 'connector-on.gif', { ...said, track, picked, held })
+  /** The first picture of a film that shows what stood from `ms` of the take on: fifteen pictures a second. */
+  const pictureFrom = (ms: number): number => Math.ceil((ms * 15) / 1000)
+  const [came, gone] = [pictureFrom(track[0].ms), pictureFrom(track[1].ms)]
+  expect(came).toBeGreaterThan(0)
+  expect(gone).toBeLessThan(said.pictures)
+  /** How many pixels of the ink of a selection lie at each of these places in a picture of a film. */
+  const inked = async (gif: Buffer, index: number, places: Array<{ x: number; y: number }>) => {
+    const picture = await pictureOf(page, gif, index)
+    return places.map((place) => inkNear(picture, ink, place, REACH))
+  }
+  const NONE = [0, 0, 0]
+  const some = (pixels: number[]) => pixels.every((count) => count > 10)
+  // The mark stands on the middle and at both ends in the first picture of the moment, in none before it and in none from the letting go.
+  expect(await inked(marked.bytes, came - 1, picked.places)).toEqual(NONE)
+  expect(some(await inked(marked.bytes, came, picked.places))).toBe(true)
+  expect(some(await inked(marked.bytes, gone - 1, picked.places))).toBe(true)
+  expect(await inked(marked.bytes, gone, picked.places)).toEqual(NONE)
+  expect(await inked(marked.bytes, said.pictures - 1, picked.places)).toEqual(NONE)
+  for (const index of [came, gone - 1]) expect(await inked(without.bytes, index, picked.places)).toEqual(NONE)
+  // The connector that the person has selected at the saving is in neither film.
+  for (const gif of [without.bytes, marked.bytes]) for (const index of [0, came, said.pictures - 1]) expect(await inked(gif, index, [held.places[1]])).toEqual([0])
 
   // The browser keeps the tick under the word of the tools of the canvas: the next window is on it.
   await openOnTake(page)

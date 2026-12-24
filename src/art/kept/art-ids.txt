@@ -1411,6 +1411,9 @@ tiles/custom-agent
 tiles/customer-need
 tiles/dashboard
 tiles/data-catalog
+tiles/data-parts-key
+tiles/data-parts-pointer
+tiles/data-parts-record
 tiles/data-warehouse
 tiles/database
 tiles/databricks

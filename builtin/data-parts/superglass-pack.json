@@ -1,0 +1,11 @@
+{
+  "format": "superglass-pack",
+  "version": 1,
+  "name": "Data parts",
+  "about": "The parts of stored data as shapes: a record, the key that finds it and a pointer to the record that counts now.",
+  "use": "When a drawing shows what a table or a store holds and how one record is found. For the store itself, see Database and Table in Architecture.",
+  "together": "A Table or a Database of Architecture holds Records. A Key finds one Record. A Pointer names the Record that counts now, such as the current version.",
+  "bar": false,
+  "release": "1.0.0",
+  "brings": { "shapes": { "contract": 1 } }
+}

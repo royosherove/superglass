@@ -202,6 +202,9 @@ const WEARS: ReadonlyMap<string, string> = new Map([
   ['grok-bot', 'always-on-agent'],
   ['meta-muse', 'always-on-agent'],
   ['openai-dots', 'always-on-agent'],
+  ['data-parts-record', 'table'],
+  ['data-parts-key', 'secret'],
+  ['data-parts-pointer', 'memory-index'],
 ])
 
 /** The concept whose picture a concept wears in a set that has not drawn it, by id; undefined for any other id. */

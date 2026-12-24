@@ -8,6 +8,7 @@ import { glowOf } from '../../look/glow'
 import { edgeTextColors, resolveEdgeColor, selectionColor } from '../../model/colors'
 import { connectorTextSize } from '../../model/textSize'
 import type { Color, EdgeItem, ID, Vec2 } from '../../model/types'
+import { connectorDrawnSelected } from '../../store/canvasToolsHidden'
 import { useDoc } from '../../store/docStore'
 import { useEdgeShown, useLineFaint, useLineInert } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
@@ -51,19 +52,6 @@ const LABEL_LIFT = 1
  */
 export const HEAD_IN_FLIGHT_PX = 9
 
-/** Membership test for the selection that does not scan the whole list for every connector. */
-const selectedSets = new WeakMap<readonly ID[], Set<ID>>()
-
-function isSelected(ids: readonly ID[], id: ID): boolean {
-  if (ids.length < 8) return ids.includes(id)
-  let set = selectedSets.get(ids)
-  if (!set) {
-    set = new Set(ids)
-    selectedSets.set(ids, set)
-  }
-  return set.has(id)
-}
-
 export interface EdgeMeshProps {
   edge: EdgeItem
   route: RoutedEdge
@@ -83,7 +71,7 @@ export interface EdgeMeshProps {
   flat: boolean
   /** Whether the document lets the connector be pointed at (focus and the dive may still say no). */
   interactive: boolean
-  /** No hover or selection colours: a capture is in progress, or the stage is being presented. */
+  /** Nothing is drawn as under the pointer: a capture is in progress, or the stage is being presented. */
   plain: boolean
   /**
    * The AI factory interface: a line thinner than the usual one stays thinner however far the view is zoomed
@@ -178,7 +166,9 @@ function ShownEdge({
   }, [movedBy])
   // At once after a render too: a line that was just made anew is never drawn where the line before it stood.
   useLayoutEffect(place)
-  const selected = useUI((s) => isSelected(s.selection.edgeIds, id))
+  // Selected as the canvas draws it now: at work by the person, in a capture only where the film of a recording
+  // laid it. In front of a room no connector is the mark of a selection.
+  const selected = useUI((s) => !s.presenting && connectorDrawnSelected(s, id))
   const hovered = useUI((s) => s.hoveredEdgeId === id)
   // With one end shown it is never the interaction module's hovered connector: the pointer on it is said apart.
   const pointed = useHalfShownPointed(id)
@@ -218,7 +208,7 @@ function ShownEdge({
     [layers, faint, ghost, flat, departing, id],
   )
   // A connector of which one end is shown is never the selection's mark: what is selected is not read for it.
-  const picked = selected && !plain && half === undefined
+  const picked = selected && half === undefined
   const underPointer = (half === undefined ? hovered : pointed) && !plain
   // Selected or under the pointer, the line and its arrowheads are the mark that says so: a mark does not
   // step back with the connector, or nobody could see what they had just picked. The label does.

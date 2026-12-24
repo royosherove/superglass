@@ -538,9 +538,11 @@ for no frame itself.
   found it, `getPose().target` included.
   The grid asks `canvasToolsHidden` (`store/canvasToolsHidden.ts`) in place of the flag: the film of a recording
   that asked for the tools of the canvas sets `useUI.filmShowsTools`, and its pictures show the grid.
-  The outline of a selected shape and the handles ask `selectionDrawn` of the same file: in that film it answers
-  what the film laid in `useUI.filmSelection` for the picture it draws (what the recording held selected at that
-  moment), in every other capture nothing, and never the selection of the person.
+  Every mark of the selection on the stage asks `selectionDrawn` of the same file: the outline of a selected
+  shape, the colour and weight of a selected connector, the outline and plate of a selected band of a Sankey,
+  the handles and the frame of a whole group. In that film it answers what the film laid in
+  `useUI.filmSelection` for the picture it draws (what the recording held selected at that moment), in every
+  other capture nothing, and never the selection of the person.
 - Visibility: render only nodes on visible layers (`visibleNodes`). An edge whose two ends are on visible
   layers is drawn whole (`visibleEdges`); one with one end on a layer that is not shown is drawn from the
   shape that is seen and fades (`halfShownEdges` of `model/halfShown.ts`; §4.4, "Ghost lines, the connectors").
@@ -756,8 +758,10 @@ of the pair in the drawing: `twoLines` answers whether a connector is a pair and
 look.ts, and `widthInLane` answers a cable how much room a strand takes. The table `TWO_LINES` of look.ts adds
 the numbers of the screen: `twoLinesNow` keeps the pair at a width on the screen that reads as two and makes it
 one line when zoomed far out. A saved SVG, and the PDF made of it, write the pair as two paths by the same
-`twoLines` (`FlatConnector.pair`, `pairOfLines` of `src/export/flat/connectors.ts`); a slide and the 3D model
-file draw one line.
+`twoLines` (`FlatConnector.pair`, `pairOfLines` of `src/export/flat/connectors.ts`); a slide lays it as two
+line objects by the same measures (`addConnector` of `src/export/flat/pptxConnectors.ts` asks `pairLine`,
+`pairMeasure` and `pairOfLines`), with each arrowhead or dot on a short line of its own; the 3D model file
+draws one line.
 
 ### 4.5 Simulation (`src/sim/`, flow module)
 

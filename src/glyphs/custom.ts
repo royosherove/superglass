@@ -86,4 +86,24 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['path', { d: 'M6 8V7a2 2 0 0 1 2-2h6l4 4v8a2 2 0 0 1-2 2h-1' }],
     ['path', { d: 'M9 5V4a2 2 0 0 1 2-2h6l4 4v8a2 2 0 0 1-2 2h-1' }],
   ],
+  // One row of a table drawn as a band with its first cell, between the lines of the row above and the row below: one record.
+  'custom:record': [
+    ['path', { d: 'M4 4h16' }],
+    ['rect', { x: '3', y: '9', width: '18', height: '6', rx: '1.5' }],
+    ['path', { d: 'M9 9v6' }],
+    ['path', { d: 'M4 20h16' }],
+  ],
+  // A key that lies level: a round bow at the left, a shaft to the right and two teeth that hang from it, the outer one longer.
+  'custom:key': [
+    ['circle', { cx: '7', cy: '12', r: '4' }],
+    ['path', { d: 'M11 12h10' }],
+    ['path', { d: 'M17 12v3' }],
+    ['path', { d: 'M21 12v4' }],
+  ],
+  // An arrow that runs to an upright box: the one thing that is named.
+  'custom:pointer': [
+    ['path', { d: 'M3 12h10' }],
+    ['path', { d: 'm9 8 4 4-4 4' }],
+    ['rect', { x: '17', y: '6', width: '4', height: '12', rx: '1' }],
+  ],
 }

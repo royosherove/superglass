@@ -74,7 +74,8 @@ const LEADS: Record<string, readonly (string | undefined)[]> = {
   net: everywhere(c('boundary')),
   balancer: [c('gateway'), c('gateway'), c('azure-load-balancer'), c('azure-load-balancer'), c('gateway'), c('gateway'), c('gateway'), c('gateway')],
   access: everywhere(c('access-policy')),
-  point: everywhere('file.export.pptx'),
+  // After “/” a shape whose name is begun leads: a Pointer of the pack "Data parts", which came later.
+  point: ['file.export.pptx', c('data-parts-pointer'), 'file.export.pptx', c('data-parts-pointer'), 'file.export.pptx', c('data-parts-pointer'), 'file.export.pptx', c('data-parts-pointer')],
   load: ['scenario.new.day', c('net-load-balancer'), 'file.open', c('net-load-balancer'), 'scenario.new.day', c('net-load-balancer'), 'file.open', c('net-load-balancer')],
 }
 

@@ -37,7 +37,7 @@ describe('which pictures have a mark', () => {
     // A tile that the tile maker wrote says its mark, the glyph: its inner line stays the tile's, as in a tile made at run time (below).
     // The ids of the pack "Data platforms" share no beginning: they are read from the pack. Its five plain tables and its zone have no tile.
     const ofDataPlatforms = new Set(SHIPPED_PACKS.find((pack) => pack.id === 'data-platforms')?.shapes.map((shape) => shape.id))
-    const byBeginning = CONCEPTS.filter((concept) => concept.id.startsWith('abstract-') || concept.id.startsWith('open-factory-') || (concept.id.startsWith('net-') && concept.kind !== 'zone') || concept.id.startsWith('programs-') || (ofDataPlatforms.has(concept.id) && !concept.plain && concept.kind !== 'zone')).map((concept) => concept.id)
+    const byBeginning = CONCEPTS.filter((concept) => concept.id.startsWith('abstract-') || concept.id.startsWith('open-factory-') || (concept.id.startsWith('net-') && concept.kind !== 'zone') || concept.id.startsWith('programs-') || concept.id.startsWith('data-parts-') || (ofDataPlatforms.has(concept.id) && !concept.plain && concept.kind !== 'zone')).map((concept) => concept.id)
     const made = [...byBeginning, 'gauge', 'metric', 'counter', 'rate', 'threshold', 'jira', 'linear', 'notion', 'e2b'].map((id) => `${id}: 1`)
     // Claude Code's sign says it is the mark (Claude Platform is that picture): the keys under the screen stay the tile's.
     // So do the signs of Gemini CLI, ChatGPT Desktop and VS Code with Copilot: the keys, and the line and the three dots at the head of a window, stay the tile's.

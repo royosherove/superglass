@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 96" data-height="20">
+  <path d="M25.37 5.33A9 9 0 0 1 33.07 1L74.93 1A9 9 0 0 1 82.63 5.33L105.69 43.33A9 9 0 0 1 105.69 52.67L82.63 90.67A9 9 0 0 1 74.93 95L33.07 95A9 9 0 0 1 25.37 90.67L2.31 52.67A9 9 0 0 1 2.31 43.33Z" fill="#b7a6f2" stroke="#6e6799" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="0"/>
+  <path d="M30.77 9.92A4 4 0 0 1 34.19 8L73.81 8A4 4 0 0 1 77.23 9.92L99.08 45.92A4 4 0 0 1 99.08 50.08L77.23 86.08A4 4 0 0 1 73.81 88L34.19 88A4 4 0 0 1 30.77 86.08L8.92 50.08A4 4 0 0 1 8.92 45.92Z" fill="none" stroke="#897fbb" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M36.75 48L55.92 48M48.25 40.33L55.92 48L48.25 55.67M65.5 36.5L69.33 36.5A1.9183 1.9183 0 0 1 71.25 38.42L71.25 57.58A1.9183 1.9183 0 0 1 69.33 59.5L65.5 59.5A1.9183 1.9183 0 0 1 63.58 57.58L63.58 38.42A1.9183 1.9183 0 0 1 65.5 36.5Z" fill="none" stroke="#141b2d" stroke-width="4.22" stroke-linecap="round" stroke-linejoin="round" data-role="mark"/>
+</svg>

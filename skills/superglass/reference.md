@@ -393,9 +393,9 @@ it can be used.
   with a tick for tested, an open ring for open, a dot with a bar for closed, a square on its point for any
   other word), so a word such as "(planned)" can move out of a label into `state`. Zoomed far out the mark is
   left out. SVG, PDF, slides and the 3D model file carry it. `means` is drawn: a connector that says
-  `"trusts"` is a double line on the stage, in pictures and movies of it and in a saved SVG and PDF (a new
-  one is laid as a relation is, dashed with its arrowhead, and one that gets the word later keeps its look),
-  so a trust line keeps its label. Slides and the 3D model file draw it as one line.
+  `"trusts"` is a double line on the stage, in pictures and movies of it, in a saved SVG and PDF and on
+  slides (a new one is laid as a relation is, dashed with its arrowhead, and one that gets the word later
+  keeps its look), so a trust line keeps its label. The 3D model file draws it as one line.
 - **The look of the whole diagram**: the shape theme. `{ "op": "setSettings", "shapeTheme": "classic" }` (or
   `tiles`, `notation`, `schematic`, `slate`, `pictograms`, `silhouettes`, `factory-floor`, `hand-drawn`) restyles every concept shape and nothing else.
   A set that draws lines by hand says so in the answer; no shape or connector changes in the file.

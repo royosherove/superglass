@@ -8,8 +8,9 @@ import { withFileReader } from './testing/glbFile'
 
 /**
  * The files that are drawn by their own code. The SVG, and the pages drawn like it, draw a connector that means
- * trust as the pair of lines of the stage (src/scene/edges/look.ts, `twoLines`). A slide (./pairInFiles.test.ts)
- * and the 3D model file draw a connector by its style and its route alone: one line, whatever it means.
+ * trust as the pair of lines of the stage (src/scene/edges/look.ts, `twoLines`), and so does a slide
+ * (./pairInFiles.test.ts). The 3D model file draws a connector by its style and its route alone: one line,
+ * whatever it means.
  */
 
 /** An account, a role and a ledger with two connectors, bent and straight. */

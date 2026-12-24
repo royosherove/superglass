@@ -46,7 +46,12 @@ describe('the rule of a window: the message of the running turn says something t
 /* ------------------------------------------------------------------ over HTTP */
 
 const FAKE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake-harness.mjs')
-const CONFIG = { default: 'fake', harnesses: [{ id: 'fake', name: 'Fake agent', program: process.execPath, args: [FAKE, '--chat-id', '{chatId}', '--text', '{prompt}'], output: 'text' }] }
+// The stand-in is asked by its stream, as an agent that goes on is: its word fake:hang then stays at work until the
+// row lets the turn go. Asked for plain text it would write one line and end by itself, and a row would race it.
+const CONFIG = {
+  default: 'fake',
+  harnesses: [{ id: 'fake', name: 'Fake agent', program: process.execPath, args: [FAKE, '--chat-id', '{chatId}', '--system', '{systemPrompt}', '--session-id', '{session}'], stdin: 'prompt', output: 'claude-stream-json' }],
+}
 
 let root: string
 let running: RunningServer
@@ -104,14 +109,6 @@ async function closed(...pages: AnsweringPage[]): Promise<void> {
 async function turnBegins(chat: string, message: string, suggested?: string[], about: Record<string, unknown> = { diagram: 'mill' }): Promise<void> {
   const started = await call('POST', `/api/agent/chats/${chat}/turns`, { ...about, message, harness: 'fake', ...(suggested ? { suggested } : {}) })
   expect(started.status, JSON.stringify(started.body)).toBe(202)
-  // The turn is taken, not yet at work: a row that let it go before it runs would find none to stop, and the turn
-  // would then stay at work behind the row.
-  for (let i = 0; i < 400; i++) {
-    const said = await call('GET', `/api/agent/chats/${chat}`)
-    if (said.status === 200 && said.body.running !== null) return
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  }
-  throw new Error(`the turn of ${chat} did not begin`)
 }
 
 /** Lets the turn go and waits until the chat says that none runs. */

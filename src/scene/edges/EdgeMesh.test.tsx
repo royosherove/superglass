@@ -308,12 +308,18 @@ describe('a connector in the colour of its lens', () => {
     expect(colours()).toEqual({ line: onScreen(mark), heads: [onScreen(mark), onScreen(mark)], text: onScreen(WRITES), plate: onScreen(NIGHT) })
   })
 
-  it('in a capture and while presenting has no mark: selected or not, every part is in the colour of the lens', () => {
+  it.each([
+    ['a capture', { exporting: true }, { exporting: false }],
+    ['presenting', { presenting: true }, { presenting: false }],
+  ])('in a capture and while presenting has no mark: selected or not, every part is in the colour of the lens (%s)', (_, bare, back) => {
     mount({ plain: true })
     lens(READS)
+    act(() => useUI.setState(bare))
     act(() => useUI.getState().select({ edgeIds: ['ab'], nodeIds: [] }))
     frame()
-    expect(colours()).toEqual(allIn(READS))
+    const drawn = colours()
+    act(() => useUI.setState(back))
+    expect(drawn).toEqual(allIn(READS))
   })
 
   it('on a light diagram is drawn in the colour deepened toward ink, every part of it, and in the colour itself on a dark one', () => {

@@ -1,0 +1,11 @@
+{
+  "name": "Key",
+  "hint": "What finds one record, such as a primary key or a key family",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#b7a6f2" },
+  "size": { "width": 120, "depth": 60 },
+  "words": "partition pk",
+  "run": { "role": "none" },
+  "order": 5010
+}

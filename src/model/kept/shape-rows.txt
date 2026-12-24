@@ -442,6 +442,9 @@ gcp-bigtable 1236c0c18b3a83fd
 gcp-memorystore 1f555206b9e6585a
 gcp-dataflow e29b6c137d78c06f
 gcp-dataproc 25d5937063774dd4
+data-parts-record 54bcfc373360d0bb
+data-parts-key c7de238d2257e7d1
+data-parts-pointer 0a25068031dc616c
 aws-bedrock-agents 6be37801f8d530bd
 aws-bedrock-knowledge-bases ce550ef4728e4cc8
 aws-bedrock-guardrails 5efb342509054851

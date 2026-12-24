@@ -6,6 +6,23 @@
   only the small mark in its corner did, which is hard to hit with a finger. The pointer is a hand
   over such a shape, its mark beats for the first seconds of a diagram that plays, and the line that
   says how to turn the diagram says how to go inside too. "Out", or Escape, brings you back.
+- A saved recording can show a selected connector and the frame of a whole group. Select a
+  connector or a whole group while you record, press "Save…" and, in the Export window, turn
+  on the tick under Pointer (it reads Handles, or Handles and grid where the drawing showed its
+  grid). The video then shows the connector in the colour of a selection with the round handles on
+  its two ends and the dots on its bends, a selected band of a Sankey with its dashed outline and
+  its amount, and a whole group with its thin frame and four corner squares, like the outline and
+  handles of a selected shape. The tick is offered for a recording in which only a connector was
+  selected too. Left off, the video shows the canvas alone.
+- A trust line is a double line on PowerPoint slides too. Save a drawing as a PowerPoint deck
+  (Export in the app, the command line, or an agent) and a connector that says trusts is drawn as
+  two thin lines with one arrowhead, round its bends and to either side of its label, as on the
+  stage and in a saved SVG and PDF. Until now a slide drew it as one plain line. The 3D model file
+  still draws it as one line.
+- A new pack of shapes, Data parts, draws what a table or a store holds: a Record, one entry such
+  as a row or an item; a Key, what finds one record; and a Pointer, which names the record that
+  counts now. Type "/" and the name, or "item", "key family" or "current", or open the Library
+  under Data parts. To put the pack on the left bar, tick it in the Library's list On the left bar.
 - A zone can have rounder or squarer corners. Select a zone and type a number in the row "Corner
   radius" of the Design tab, or write `radius` into the style of a zone in a drawing file, through
   an agent or with `superglass apply`. Its wall, its dashes and every saved file (SVG, PDF,

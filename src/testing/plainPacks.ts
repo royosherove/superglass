@@ -10,6 +10,7 @@ export const PLAIN_PACKS_OFF_THE_BAR: readonly { folder: string; name: string }[
   { folder: 'data-platforms', name: 'Data platforms' },
   { folder: 'threat', name: 'Threat modelling' },
   { folder: 'incident', name: 'Incident response' },
+  { folder: 'data-parts', name: 'Data parts' },
 ]
 
 /** Every pack whose small file says that it stays off the left bar, in the order in which they join it: the makers' first, then the plain ones. */

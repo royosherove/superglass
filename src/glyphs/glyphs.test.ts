@@ -51,6 +51,24 @@ describe('glyphs', () => {
     expect(startOf(behind[1]).map((at, axis) => at - startOf(behind[0])[axis])).toEqual([3, -3])
   })
 
+  it('draws a sign of its own for a record: one row of a table as a band, between the lines of the rows above and below it', () => {
+    expect(hasGlyph('custom:record')).toBe(true)
+    const [above, band, , below] = CUSTOM_GLYPHS['custom:record']
+    expect(band[0]).toBe('rect')
+    expect([above[1].d, below[1].d]).toEqual(['M4 4h16', 'M4 20h16'])
+  })
+
+  it('draws a sign of its own for a key: a round bow, a level shaft and two teeth that hang from it', () => {
+    expect(hasGlyph('custom:key')).toBe(true)
+    expect(CUSTOM_GLYPHS['custom:key'].map(([element]) => element)).toEqual(['circle', 'path', 'path', 'path'])
+    expect(CUSTOM_GLYPHS['custom:key'].slice(2).map(([, { d }]) => d?.startsWith('M'))).toEqual([true, true])
+  })
+
+  it('draws a sign of its own for a pointer: an arrow and the upright box that the arrow names', () => {
+    expect(hasGlyph('custom:pointer')).toBe(true)
+    expect(CUSTOM_GLYPHS['custom:pointer'].map(([element]) => element)).toEqual(['path', 'path', 'rect'])
+  })
+
   it('copies no drawing of its own from the installed glyph library: no path of an own glyph longer than a short stroke is a path of an icon there', () => {
     const icons = fileURLToPath(new URL('../../node_modules/lucide-react/dist/esm/icons', import.meta.url))
     const theirs = new Set(readdirSync(icons).flatMap((file) => [...readFileSync(`${icons}/${file}`, 'utf8').matchAll(/\bd: "([^"]+)"/g)].map(([, d]) => d)))
