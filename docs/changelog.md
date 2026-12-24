@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- `superglass doctor --try-agent` checks that your agent really answers. It asks the running app to
+  start the agent that the chat starts with, once, for one short question. One more line of the
+  report then says that the agent answers, or why not: it is not installed, nobody is signed in,
+  it gave no answer in time, it was refused, or its program failed, with the first line that the
+  program wrote in quotation marks. This uses the agent as one message of yours would, so `doctor`
+  does it only when you type the flag.
+- The pack Data parts has seven more shapes: a Column, an Index, a Schema, a Query, an Expiry, a
+  Ledger and a Change stream. Type "/" and the name, or a word such as attribute, lookup, ttl,
+  journal or cdc, or pick one in the Library under Data parts. A name typed whole brings the shape
+  of that name first. For "cdc" the older shape Event stream still comes first, with the Change
+  stream right under it.
 - The title of a zone with round corners stands inside the zone. Give a zone a large corner radius
   in the Design tab and its title, with the sign before it, begins where the round corner ends: in
   the flat view and in 3D, and in an SVG, a PDF and a 3D model file. On a slide the title keeps its

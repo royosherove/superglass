@@ -789,3 +789,10 @@ Google Cloud Dataproc	gcp-dataproc
 Record	data-parts-record
 Key	data-parts-key
 Pointer	data-parts-pointer
+Column	data-parts-column
+Index	data-parts-index
+Schema	data-parts-schema
+Query	data-parts-query
+Expiry	data-parts-expiry
+Ledger	data-parts-ledger
+Change stream	data-parts-change-stream

@@ -1,0 +1,11 @@
+{
+  "name": "Query",
+  "hint": "A question that reads the records that fit",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#b7a6f2" },
+  "size": { "width": 120, "depth": 60 },
+  "words": "sql scan",
+  "run": { "role": "none" },
+  "order": 5060
+}

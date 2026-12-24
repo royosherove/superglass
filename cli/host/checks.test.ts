@@ -180,6 +180,12 @@ describe('what doctor says of a server that is not on this computer', () => {
 })
 
 describe('reading the server’s list of agents', () => {
+  it('takes the word that the server tries an agent only where the list says it as true', () => {
+    const list = { default: 'claude', harnesses: [CLAUDE] }
+    expect(readAgentList({ ...list, trial: true })?.trial).toBe(true)
+    for (const word of [undefined, false, 1, 'true']) expect(readAgentList({ ...list, trial: word })).not.toHaveProperty('trial')
+  })
+
   it('takes the fields the lines need and nothing else', () => {
     const body = {
       default: 'claude',

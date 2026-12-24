@@ -69,6 +69,19 @@ describe('glyphs', () => {
     expect(CUSTOM_GLYPHS['custom:pointer'].map(([element]) => element)).toEqual(['path', 'path', 'rect'])
   })
 
+  it.each([
+    ['column', 'a column of three cells between the lines of the columns beside it', ['path', 'rect', 'path', 'path', 'path']],
+    ['index', 'a card with the tab that it is found by and two written lines', ['path', 'path', 'path']],
+    ['schema', 'a small tree, the box of a table over the three round ends of its columns', ['rect', 'path', 'path', 'circle', 'circle', 'circle']],
+    ['query', 'three rows and a magnifier over their ends', ['path', 'path', 'path', 'circle', 'path']],
+    ['expiry', 'a clock face with its hands and a cross beside it', ['circle', 'path', 'path', 'path']],
+    ['ledger', 'a bound book with its spine and three written lines', ['rect', 'path', 'path', 'path', 'path']],
+    ['change-stream', 'two lines that flow, each behind a small mark of change, a plus and a dash', ['path', 'path', 'path', 'path', 'path']],
+  ])('draws a sign of its own for a part of stored data, %s: %s', (part, _drawn, elements) => {
+    expect(hasGlyph(`custom:${part}`)).toBe(true)
+    expect(CUSTOM_GLYPHS[`custom:${part}`].map(([element]) => element)).toEqual(elements)
+  })
+
   it('copies no drawing of its own from the installed glyph library: no path of an own glyph longer than a short stroke is a path of an icon there', () => {
     const icons = fileURLToPath(new URL('../../node_modules/lucide-react/dist/esm/icons', import.meta.url))
     const theirs = new Set(readdirSync(icons).flatMap((file) => [...readFileSync(`${icons}/${file}`, 'utf8').matchAll(/\bd: "([^"]+)"/g)].map(([, d]) => d)))

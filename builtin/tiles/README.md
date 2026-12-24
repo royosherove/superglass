@@ -19,7 +19,7 @@ shape's size can change with its picture: run `superglass check <diagram>` after
 
 ## What it draws
 
-- It has a picture of its own for 279 shapes, one file a shape: `iconSet/<shape id>.svg`.
+- It has a picture of its own for 286 shapes, one file a shape: `iconSet/<shape id>.svg`.
 - No set has a picture of a zone: a zone looks the same in every set. A shape that its pack's page calls a plain outline is drawn as that outline, with its
   name, and one that the page calls its own picture as that picture. A shape that stands for an AWS service, or for a part of one, is drawn with AWS's own icon
   of that service: the 4 files that `iconSet/` holds for such shapes are never shown.

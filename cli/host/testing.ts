@@ -71,6 +71,8 @@ const FAKE = fileURLToPath(new URL('../../server/agent/fake-harness.mjs', import
 interface AgentsFound {
   found?: readonly string[]
   first?: string
+  /** Recipes of a row's own, listed after the others: a program of the row that the chat may start with. */
+  recipes?: readonly object[]
 }
 
 /**
@@ -79,7 +81,7 @@ interface AgentsFound {
  * agent whose program is nowhere. The stand-ins for the agents that keep skills (claude, kiro, codex) are
  * installed only where `found` names them: a row that is not about the skill is offered none.
  */
-async function standInAgents(root: string, { found = [], first = STAND_IN.id }: AgentsFound): Promise<string> {
+async function standInAgents(root: string, { found = [], first = STAND_IN.id, recipes = [] }: AgentsFound): Promise<string> {
   const standIn = { program: process.execPath, args: [FAKE, '--system', '{systemPrompt}', '--session-id', '{session}'], stdin: 'prompt', output: 'claude-stream-json' }
   const nowhere = path.join(root, 'no-such-agent')
   const config = {
@@ -88,6 +90,7 @@ async function standInAgents(root: string, { found = [], first = STAND_IN.id }: 
       { ...STAND_IN, ...standIn },
       ...['claude', 'kiro', 'codex', 'gemini'].map((id) => ({ id, name: `Stand-in for ${id}`, ...standIn, ...(id === 'gemini' || found.includes(id) ? {} : { program: nowhere }) })),
       { ...ABSENT, ...standIn, program: nowhere },
+      ...recipes,
     ],
   }
   const file = path.join(root, 'agents-ready.json')

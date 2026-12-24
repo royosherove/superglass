@@ -106,4 +106,58 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['path', { d: 'm9 8 4 4-4 4' }],
     ['rect', { x: '17', y: '6', width: '4', height: '12', rx: '1' }],
   ],
+  // A column of three cells that stands upright, between the lines of the columns beside it: one column of a table.
+  'custom:column': [
+    ['path', { d: 'M3 5v14' }],
+    ['rect', { x: '8', y: '3', width: '8', height: '18', rx: '1.5' }],
+    ['path', { d: 'M8 9h8' }],
+    ['path', { d: 'M8 15h8' }],
+    ['path', { d: 'M21 5v14' }],
+  ],
+  // A card of a card file with the tab that it is found by standing up at the right end of its top edge, and two lines written on it.
+  'custom:index': [
+    ['path', { d: 'M3 20V8h10V4h8v16z' }],
+    ['path', { d: 'M7 12.5h10' }],
+    ['path', { d: 'M7 16h6' }],
+  ],
+  // A small tree: the box of a table at the top and, hanging from one bar under it, the three round ends of its columns.
+  'custom:schema': [
+    ['rect', { x: '8', y: '3', width: '8', height: '5', rx: '1' }],
+    ['path', { d: 'M12 8v8.5' }],
+    ['path', { d: 'M5 16.5v-4.5h14v4.5' }],
+    ['circle', { cx: '5', cy: '18.5', r: '2' }],
+    ['circle', { cx: '12', cy: '18.5', r: '2' }],
+    ['circle', { cx: '19', cy: '18.5', r: '2' }],
+  ],
+  // Three rows, each shorter than the one above, and a magnifier that lies over their ends: the rows that are read.
+  'custom:query': [
+    ['path', { d: 'M3 5h18' }],
+    ['path', { d: 'M3 10h7' }],
+    ['path', { d: 'M3 15h5' }],
+    ['circle', { cx: '15.5', cy: '14', r: '4' }],
+    ['path', { d: 'm18.5 17 3 3' }],
+  ],
+  // A clock face with its two hands and a cross at its lower right: the time is up.
+  'custom:expiry': [
+    ['circle', { cx: '10', cy: '10', r: '7' }],
+    ['path', { d: 'M10 6v4l2.5 1.5' }],
+    ['path', { d: 'm16.5 16.5 4.5 4.5' }],
+    ['path', { d: 'm21 16.5-4.5 4.5' }],
+  ],
+  // A bound book seen from the front: its spine at the left and three written lines, one under the other.
+  'custom:ledger': [
+    ['rect', { x: '4', y: '3', width: '16', height: '18', rx: '2' }],
+    ['path', { d: 'M8 3v18' }],
+    ['path', { d: 'M11.5 8h5' }],
+    ['path', { d: 'M11.5 12h5' }],
+    ['path', { d: 'M11.5 16h5' }],
+  ],
+  // Two lines that flow, one under the other, each behind a small mark of what changed: a plus for what came, a dash for what went.
+  'custom:change-stream': [
+    ['path', { d: 'M3 7h5' }],
+    ['path', { d: 'M5.5 4.5v5' }],
+    ['path', { d: 'M11 7c1.8-3 3.7-3 5.5 0s3.7 3 5.5 0' }],
+    ['path', { d: 'M3 17h5' }],
+    ['path', { d: 'M11 17c1.8-3 3.7-3 5.5 0s3.7 3 5.5 0' }],
+  ],
 }

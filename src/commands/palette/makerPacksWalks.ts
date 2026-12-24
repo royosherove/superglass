@@ -277,7 +277,6 @@ const STILL_LEADS: Record<string, string> = {
   stays: 'settings.cardStay',
   analytics: c('aws-opensearch-service'),
   wide: c('aws-keyspaces'),
-  column: 'arrange.shapes.right',
   row: 'file.examples',
   found: c('aws-continuum-web-app'),
   its: 'select.byName',
@@ -343,6 +342,7 @@ const STILL_LEADS_BY_DOOR: Record<string, { afterSlash: string; inBasic: string;
   data: { afterSlash: c('database'), inBasic: 'flow.toggle', elsewhere: c('database') },
   'data f': { afterSlash: c('programs-data-file'), inBasic: 'flow.faster', elsewhere: 'file.export.json' },
   key: { afterSlash: c('data-parts-key'), inBasic: 'help.singleKeys', elsewhere: 'help.singleKeys' },
+  column: { afterSlash: c('data-parts-column'), inBasic: 'arrange.shapes.right', elsewhere: 'arrange.shapes.right' },
 }
 
 /*

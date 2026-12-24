@@ -157,6 +157,30 @@ can add either later. `doctor` only looks: it starts no agent, writes no file an
 For a script: it exits with 0 when the app is whole, 5 when no server answers, 1 when a needed part is
 missing. `npx superglass doctor --json` prints the same facts as JSON.
 
+To see whether the agent really answers, ask for it:
+
+```bash
+npx superglass doctor --try-agent
+```
+
+This is the one time `doctor` does more than look. It asks the running server to start the agent that the
+chat starts with, once, for one short question, and says so first:
+
+```text
+Asking Claude Code of the server at http://127.0.0.1:4317 one short question. This starts the agent whole for one word: it uses the subscription or the tokens of whoever runs that server, as one message of theirs would. Waiting up to 90 seconds.
+```
+
+The report then has one line more:
+
+```text
+ok   Claude Code answers
+```
+
+or why not, for example `no   Claude Code does not answer: nobody is signed in to it.` With the app whole it
+exits with 0 when the agent answers and with 1 when it does not. Where the line ends with `It said:` and
+words in quotation marks, those are the words of the agent program. They may name a folder of your computer:
+read the line before you paste it elsewhere.
+
 When no server answers, the second line says so and gives the line that starts the app:
 
 ```text
@@ -322,7 +346,8 @@ Never into `agent.json`, never into a diagram, never into the chat's message box
 kept in `.chats`). `doctor` and `start` print no variable's value.
 
 Every message to the agent uses your subscription or your tokens, exactly as if you had typed it into the
-agent yourself. `doctor` never sends one.
+agent yourself. `doctor` never sends one unless you ask it to: `npx superglass doctor --try-agent` sends one
+short question ([Does it work](#does-it-work)).
 
 Speech: the app's server passes what a person says to a Whisper server you run beside it; it starts none.
 Set SUPERGLASS_HEAR_URL to its address: whisper.cpp's `whisper-server` (…/inference) or a server with OpenAI's

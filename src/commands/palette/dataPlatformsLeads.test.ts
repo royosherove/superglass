@@ -22,8 +22,8 @@ import { listed } from './testkit'
  * lead where they led.
  *
  * The eight general shapes lead for the word or the whole name that names them: “lake” and “data lake”, “data catalog”, “ingestion”, “topic”,
- * “data warehouse”, “dashboard”, “notebook”; and “jupyter” leads to Notebook. “stream”, “queue”, “pipeline”, “query”, “warehouse”, “kafka”
- * and “airflow” lead where they led.
+ * “data warehouse”, “dashboard”, “notebook”; and “jupyter” leads to Notebook. “stream”, “queue”, “pipeline”, “warehouse”, “kafka”
+ * and “airflow” lead where they led; “query” leads with the shape Query of the pack “Data parts”, whose whole name it is.
  */
 
 vi.mock('../../export', async () => (await import('../defs/standIns')).exportStandIn())
@@ -110,7 +110,8 @@ const STILL_LEADS: Readonly<Record<string, string>> = {
   stream: c('event-stream'),
   queue: c('queue'),
   pipeline: c('ci-pipeline'),
-  query: c('aws-healthlake'),
+  // “query” is the whole name of the shape Query of the pack "Data parts", which came later: it leads for its name, as a shape does among shapes.
+  query: c('data-parts-query'),
   kafka: 'insert.pipe',
   airflow: c('aws-managed-workflows-for-apache-airflow'),
   etl: 'select.layer',
@@ -163,7 +164,7 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
     expect(firstTwo('open table format', toAddAShape)).toEqual(readsEverydayWords ? [c('iceberg-table'), c('delta-table')] : [c('delta-table')])
   })
 
-  it.each(DOORS)('still leads where it led for the words near the names of the twenty-four, “table”, “delta”, “catalog”, “files”, “signal”, “stream”, “queue”, “pipeline”, “query” and “warehouse” among them, opened %s', (_door, toAddAShape) => {
+  it.each(DOORS)('still leads where it led for the words near the names of the twenty-four, “table”, “delta”, “catalog”, “files”, “signal”, “stream”, “queue”, “pipeline” and “warehouse” among them, opened %s', (_door, toAddAShape) => {
     for (const [word, row] of Object.entries(STILL_LEADS)) expect(leadsTo(enterList(), word, toAddAShape).to?.id, word).toBe(row)
   })
 

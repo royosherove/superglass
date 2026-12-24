@@ -2,9 +2,9 @@
   "format": "superglass-pack",
   "version": 1,
   "name": "Data parts",
-  "about": "The parts of stored data as shapes: a record, the key that finds it and a pointer to the record that counts now.",
-  "use": "When a drawing shows what a table or a store holds and how one record is found. For the store itself, see Database and Table in Architecture.",
-  "together": "A Table or a Database of Architecture holds Records. A Key finds one Record. A Pointer names the Record that counts now, such as the current version.",
+  "about": "Parts of stored data as shapes: record, key, pointer, column, index, schema, query, expiry, ledger and change stream.",
+  "use": "When a drawing shows what a table or a store holds, how a record is found, read and changed, and when it goes. For the store itself, see Table in Architecture.",
+  "together": "A Table holds Records in Columns, as its Schema says. A Key or an Index finds one Record, a Query reads many. An Expiry says when one goes, a Ledger keeps each change, a Change stream hands it on and a Pointer names the one that counts now.",
   "bar": false,
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }

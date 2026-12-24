@@ -413,5 +413,12 @@
   "notebook": { "glyph": "flask-conical", "why": "where an analyst tries things out" },
   "data-parts-record": { "glyph": "custom:record", "why": "one row of a table, picked out" },
   "data-parts-key": { "glyph": "custom:key", "why": "what opens the way to one record" },
-  "data-parts-pointer": { "glyph": "custom:pointer", "why": "an arrow to the one that counts" }
+  "data-parts-pointer": { "glyph": "custom:pointer", "why": "an arrow to the one that counts" },
+  "data-parts-column": { "glyph": "custom:column", "why": "one column of a table, with its cells" },
+  "data-parts-index": { "glyph": "custom:index", "why": "the tab that a card is found by" },
+  "data-parts-schema": { "glyph": "custom:schema", "why": "a table and the columns it is made of" },
+  "data-parts-query": { "glyph": "custom:query", "why": "a look over the rows that fit" },
+  "data-parts-expiry": { "glyph": "custom:expiry", "why": "the time that is up" },
+  "data-parts-ledger": { "glyph": "custom:ledger", "why": "the book that every change is written in" },
+  "data-parts-change-stream": { "glyph": "custom:change-stream", "why": "changes that flow on, one after another" }
 }

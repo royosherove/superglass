@@ -43,6 +43,7 @@ const AWS_LEADS: Record<string, string> = {
   development: 'aws-cloud-development-kit',
   digital: 'aws-iot-twinmaker',
   ecr: 'aws-elastic-container-registry',
+  field: 'aws-thinkbox-stoke',
   firehose: 'aws-data-firehose',
   fleet: 'aws-iot-fleetwise',
   gather: 'aws-security-hub',

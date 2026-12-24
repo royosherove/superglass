@@ -2873,6 +2873,10 @@ const PROGRAMS_UNDER_A_COMMAND: readonly FirstRows[] = [
  * Record, Key and Pointer of the pack "Data parts": each whole name is a word that a command was found by and led for. The command keeps its row,
  * in Basic too, and the shape stands right under it: it leads among the shapes. And three typings that a word of a name or of a hint finds, for
  * which another row led: that row keeps its place, under a command that waits where one stood first, and the shape stands right under it.
+ * Column and Schema stand under the command that led for their names in the same way, and Column under the part of a table of AWS that led
+ * for "attribute", an everyday word of the shape. Index and Query lead for their whole names, as a shape does among shapes: no row here.
+ * The Change stream stands under the command that changes the interface, which led for "change stream" in the classic UI, and under an
+ * Event stream for "cdc", an everyday word of both.
  */
 const DATA_PARTS_STEP_ASIDE = 'steps aside for the row that led for these letters before the shape came, and stands right under it'
 const DATA_PARTS_UNDER_A_COMMAND: readonly FirstRows[] = [
@@ -2883,6 +2887,11 @@ const DATA_PARTS_UNDER_A_COMMAND: readonly FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'key fa', ['help.tutorial.factoryByKeys', c('data-parts-key')], DATA_PARTS_STEP_ASIDE),
   ...inStates(['B0', 'BASIC'], 'current', ['phase.start', c('data-parts-pointer')], DATA_PARTS_STEP_ASIDE),
   ...inStates(['B0', 'BASIC'], 'entry', ['view.reachTo', c('azure-front-door'), c('data-parts-record')], DATA_PARTS_STEP_ASIDE, { greyed: ['view.reachTo'] }),
+  ...inStates(['B0', 'BASIC'], 'column', ['arrange.shapes.right', c('data-parts-column')], MEASURE_STEPS_ASIDE),
+  ...inStates(['B0'], 'attribute', [c('aws-res-dynamodb-attribute'), c('data-parts-column')], DATA_PARTS_STEP_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'schema', ['theme.schematic', c('data-parts-schema')], MEASURE_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'change stream', ['view.shell.lean', c('data-parts-change-stream')], DATA_PARTS_STEP_ASIDE),
+  ...inStates(['B0'], 'cdc', ['run.compare', c('event-stream'), c('data-parts-change-stream')], DATA_PARTS_STEP_ASIDE, { greyed: ['run.compare'] }),
 ]
 
 /**

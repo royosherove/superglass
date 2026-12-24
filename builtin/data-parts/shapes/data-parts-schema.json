@@ -1,0 +1,11 @@
+{
+  "name": "Schema",
+  "hint": "Says which columns a table has and what each may hold",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#b7a6f2" },
+  "size": { "width": 130, "depth": 60 },
+  "words": "structure definition",
+  "run": { "role": "none" },
+  "order": 5050
+}

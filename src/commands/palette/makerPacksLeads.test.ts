@@ -201,7 +201,8 @@ const STILL_LEADS_IN_THE_LIBRARY: Record<string, string> = {
   regions: 'azure-cosmos-db',
   stays: 'cloudflare-hyperdrive',
   analytics: 'data-warehouse',
-  column: 'table',
+  // “column” is the whole name of the shape Column of the pack "Data parts", which came later: no service of a maker leads for it.
+  column: 'data-parts-column',
   row: 'table',
   its: 'agent-runtime',
   any: 'domain-owner',

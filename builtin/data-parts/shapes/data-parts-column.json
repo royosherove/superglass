@@ -1,0 +1,11 @@
+{
+  "name": "Column",
+  "hint": "One named value that every record of a table has",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#b7a6f2" },
+  "size": { "width": 110, "depth": 60 },
+  "words": "attribute field",
+  "run": { "role": "none" },
+  "order": 5030
+}

@@ -28,7 +28,7 @@ const MEASURES: ReadonlySet<string> = new Set(['gauge', 'metric', 'counter', 'ra
 const DATA_PLATFORMS: ReadonlySet<string> = new Set(SHIPPED_PACKS.find((pack) => pack.id === 'data-platforms')?.shapes.map((shape) => shape.id))
 /** The seven shapes of the pack "Threat modelling" (builtin/threat), which came after the pack "Data platforms": every id begins `threat-`. */
 /** The four shapes of the pack "Incident response" (builtin/incident), which came after the pack "Threat modelling": every id begins `incident-`. */
-/** The three shapes of the pack "Data parts" (builtin/data-parts), which came after the pack "Incident response": every id begins `data-parts-`. */
+/** The ten shapes of the pack "Data parts" (builtin/data-parts), which came after the pack "Incident response": every id begins `data-parts-`. */
 const ofThePackThatCameLast = (shape: string): boolean =>
   shape.startsWith('net-') ||
   MEASURES.has(shape) ||

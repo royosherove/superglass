@@ -1,0 +1,11 @@
+{
+  "name": "Expiry",
+  "hint": "When a record goes by itself, with nobody deleting it",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#b7a6f2" },
+  "size": { "width": 110, "depth": 60 },
+  "words": "ttl expires",
+  "run": { "role": "none" },
+  "order": 5070
+}

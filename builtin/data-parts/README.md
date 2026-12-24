@@ -1,14 +1,14 @@
 # Data parts
 
-The parts of stored data as shapes: a record, the key that finds it and a pointer to the record that counts now.
+Parts of stored data as shapes: record, key, pointer, column, index, schema, query, expiry, ledger and change stream.
 
-**When to use it.** When a drawing shows what a table or a store holds and how one record is found. For the store itself, see Database and Table in
-Architecture.
+**When to use it.** When a drawing shows what a table or a store holds, how a record is found, read and changed, and when it goes. For the store itself, see
+Table in Architecture.
 
-**How the shapes go together.** A Table or a Database of Architecture holds Records. A Key finds one Record. A Pointer names the Record that counts now, such as
-the current version.
+**How the shapes go together.** A Table holds Records in Columns, as its Schema says. A Key or an Index finds one Record, a Query reads many. An Expiry says
+when one goes, a Ledger keeps each change, a Change stream hands it on and a Pointer names the one that counts now.
 
-- Pack `data-parts`: 3 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every
+- Pack `data-parts`: 10 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every
   pack.
 - In the simple UI: the button "Shape…", under Data parts.
 - In the advanced UI: the Library, under Data parts.
@@ -40,5 +40,19 @@ Every shape here takes no part when a diagram runs.
   - Outline: rounded box. Also found by: partition pk.
 - **Pointer** (`data-parts-pointer`): Names the record that counts now, such as the current version.
   - Outline: hexagon. Also found by: flag marker.
+- **Column** (`data-parts-column`): One named value that every record of a table has.
+  - Outline: box. Also found by: attribute field.
+- **Index** (`data-parts-index`): A second way to find records, kept beside the table.
+  - Outline: parallelogram. Also found by: lookup.
+- **Schema** (`data-parts-schema`): Says which columns a table has and what each may hold.
+  - Outline: rounded box. Also found by: structure definition.
+- **Query** (`data-parts-query`): A question that reads the records that fit.
+  - Outline: hexagon. Also found by: sql scan.
+- **Expiry** (`data-parts-expiry`): When a record goes by itself, with nobody deleting it.
+  - Outline: ellipse. Also found by: ttl expires.
+- **Ledger** (`data-parts-ledger`): Changes written one after another and never altered.
+  - Outline: box. Also found by: journal.
+- **Change stream** (`data-parts-change-stream`): The changes of a table or a store in the order they happened, for whoever follows them.
+  - Outline: pipe. Also found by: cdc feed.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

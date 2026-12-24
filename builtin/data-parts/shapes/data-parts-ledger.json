@@ -1,0 +1,11 @@
+{
+  "name": "Ledger",
+  "hint": "Changes written one after another and never altered",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#b7a6f2" },
+  "size": { "width": 140, "depth": 60 },
+  "words": "journal",
+  "run": { "role": "none" },
+  "order": 5080
+}

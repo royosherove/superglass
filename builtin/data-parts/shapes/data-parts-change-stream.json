@@ -1,0 +1,11 @@
+{
+  "name": "Change stream",
+  "hint": "The changes of a table or a store in the order they happened, for whoever follows them",
+  "group": "Architecture",
+  "kind": "pipe",
+  "style": { "fill": "#b7a6f2" },
+  "size": { "width": 140, "depth": 60 },
+  "words": "cdc feed",
+  "run": { "role": "none" },
+  "order": 5090
+}

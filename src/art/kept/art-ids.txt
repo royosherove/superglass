@@ -1411,9 +1411,16 @@ tiles/custom-agent
 tiles/customer-need
 tiles/dashboard
 tiles/data-catalog
+tiles/data-parts-change-stream
+tiles/data-parts-column
+tiles/data-parts-expiry
+tiles/data-parts-index
 tiles/data-parts-key
+tiles/data-parts-ledger
 tiles/data-parts-pointer
+tiles/data-parts-query
 tiles/data-parts-record
+tiles/data-parts-schema
 tiles/data-warehouse
 tiles/database
 tiles/databricks

@@ -222,6 +222,13 @@ describe('a concept that not every set has drawn yet', () => {
       'data-parts-record wears table',
       'data-parts-key wears secret',
       'data-parts-pointer wears memory-index',
+      'data-parts-column wears table',
+      'data-parts-index wears memory-index',
+      'data-parts-schema wears spec',
+      'data-parts-query wears filter',
+      'data-parts-expiry wears schedule',
+      'data-parts-ledger wears audit-log',
+      'data-parts-change-stream wears event-stream',
     ])
     const inFolders = builtInFolderConcepts().map((concept) => concept.id)
     for (const concept of WEARERS) {

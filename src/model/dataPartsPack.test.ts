@@ -17,9 +17,12 @@ import { resolveNodeFactory } from './factory'
 import { parseDocument, serializeDocument } from './validate'
 
 /**
- * The three shapes of the pack "Data parts" (builtin/data-parts): the parts of stored data. A Record is one entry of a
- * table or a store, a Key is what finds it and a Pointer names the record that counts now. The three have one colour
- * and are told apart by outline and sign; each is smaller than a Table. Icon tiles draws each with a tile of its own,
+ * The ten shapes of the pack "Data parts" (builtin/data-parts): the parts of stored data. A Record is one entry of a
+ * table or a store, a Key is what finds it and a Pointer names the record that counts now. A Column is one named value
+ * of every record, an Index a second way to find records, a Schema says which columns a table has, a Query reads the
+ * records that fit, an Expiry is when a record goes by itself, a Ledger is changes written one after another and a
+ * Change stream is the changes of a table in the order they happened, for whoever follows them. The
+ * ten have one colour and are told apart by outline and sign; each is smaller than a Table. Icon tiles draws each with a tile of its own,
  * and the other sets show the picture of the built-in shape it is most like. None takes part when a diagram runs.
  */
 const FILL = '#b7a6f2'
@@ -28,30 +31,44 @@ const SHAPES = [
   shape('record', 'Record', 'box', 130, 'custom:record', 'table'),
   shape('key', 'Key', 'roundedBox', 120, 'custom:key', 'secret'),
   shape('pointer', 'Pointer', 'hexagon', 130, 'custom:pointer', 'memory-index'),
+  shape('column', 'Column', 'box', 110, 'custom:column', 'table'),
+  shape('index', 'Index', 'parallelogram', 130, 'custom:index', 'memory-index'),
+  shape('schema', 'Schema', 'roundedBox', 130, 'custom:schema', 'spec'),
+  shape('query', 'Query', 'hexagon', 120, 'custom:query', 'filter'),
+  shape('expiry', 'Expiry', 'ellipse', 110, 'custom:expiry', 'schedule'),
+  shape('ledger', 'Ledger', 'box', 140, 'custom:ledger', 'audit-log'),
+  shape('change-stream', 'Change stream', 'pipe', 140, 'custom:change-stream', 'event-stream'),
 ]
 const IDS: readonly string[] = SHAPES.map((one) => one.id)
 const concept = (id: string): ConceptSpec => conceptById(id)!
 const pack = () => SHIPPED_PACKS.find((taken) => taken.id === 'data-parts')
 const files = () => shippedPacks().find((taken) => taken.id === 'data-parts')?.shapes ?? []
 const SIGNS = signs as Record<string, { glyph: string }>
-/** The words that people type for each of the three, beside its name. */
+/** The words that people type for each of the ten, beside its name. */
 const FOUND_BY: Readonly<Record<string, readonly string[]>> = {
   'data-parts-record': ['item', 'row', 'entry'],
   'data-parts-key': ['key family', 'primary key', 'partition key', 'pk'],
   'data-parts-pointer': ['flag', 'marker', 'current'],
+  'data-parts-column': ['attribute', 'field'],
+  'data-parts-index': ['lookup'],
+  'data-parts-schema': ['structure', 'definition'],
+  'data-parts-query': ['sql', 'scan'],
+  'data-parts-expiry': ['ttl', 'expires'],
+  'data-parts-ledger': ['journal'],
+  'data-parts-change-stream': ['cdc', 'changes', 'feed'],
 }
 
 describe('the shapes of the pack "Data parts"', () => {
-  it('are the three files of the pack, in its order: Record, Key, Pointer, each id beginning with the folder’s name', () => {
+  it('are the ten files of the pack, in its order: Record, Key, Pointer, Column, Index, Schema, Query, Expiry, Ledger, Change stream, each id beginning with the folder’s name', () => {
     expect(pack()?.name).toBe('Data parts')
     expect(files().map((file) => file.id).sort()).toEqual([...IDS].sort())
     expect(CONCEPTS.filter((spec) => spec.id.startsWith('data-parts-')).map((spec) => spec.id)).toEqual(IDS)
   })
 
   it('come with a pack whose small file says its three sentences to the letter', () => {
-    expect(pack()?.about).toBe('The parts of stored data as shapes: a record, the key that finds it and a pointer to the record that counts now.')
-    expect(pack()?.use).toBe('When a drawing shows what a table or a store holds and how one record is found. For the store itself, see Database and Table in Architecture.')
-    expect(pack()?.together).toBe('A Table or a Database of Architecture holds Records. A Key finds one Record. A Pointer names the Record that counts now, such as the current version.')
+    expect(pack()?.about).toBe('Parts of stored data as shapes: record, key, pointer, column, index, schema, query, expiry, ledger and change stream.')
+    expect(pack()?.use).toBe('When a drawing shows what a table or a store holds, how a record is found, read and changed, and when it goes. For the store itself, see Table in Architecture.')
+    expect(pack()?.together).toBe('A Table holds Records in Columns, as its Schema says. A Key or an Index finds one Record, a Query reads many. An Expiry says when one goes, a Ledger keeps each change, a Change stream hands it on and a Pointer names the one that counts now.')
   })
 
   it('come in a pack that stays off the left bar and is no cloud maker’s: it says no notice', () => {
@@ -100,13 +117,25 @@ describe('the shapes of the pack "Data parts"', () => {
     expect(findConcepts('key family')[0].id).toBe('data-parts-key')
   })
 
+  it('are found by an agent that asks the catalogue for a later name: Column, Schema, Expiry and Ledger first, Index right behind a Memory index and Query right behind a Query engine, which were there before them', () => {
+    for (const name of ['column', 'schema', 'expiry', 'ledger']) expect(findConcepts(name)[0].id, name).toBe(`data-parts-${name}`)
+    expect(findConcepts('index').slice(0, 2).map((one) => one.id)).toEqual(['memory-index', 'data-parts-index'])
+    expect(findConcepts('query').slice(0, 2).map((one) => one.id)).toEqual(['query-engine', 'data-parts-query'])
+  })
+
+  it('are found by an agent that asks the catalogue for “change stream”: a Change stream first and an Event stream right behind, which answered first before it; an Event stream answers first still for “stream” and “cdc”, a Change stream right behind', () => {
+    expect(findConcepts('change stream').slice(0, 2).map((one) => one.id)).toEqual(['data-parts-change-stream', 'event-stream'])
+    for (const typed of ['stream', 'cdc']) expect(findConcepts(typed).slice(0, 2).map((one) => one.id), typed).toEqual(['event-stream', 'data-parts-change-stream'])
+    expect(['change', 'changes', 'feed'].map((typed) => findConcepts(typed)[0].id)).toEqual(['file-change', 'reviewer', 'event-stream'])
+  })
+
   it('are listed for an agent that asks the catalogue for an everyday word of theirs', () => {
     for (const id of IDS) for (const typed of FOUND_BY[id]) expect(findConcepts(typed).map((one) => one.id), typed).toContain(id)
   })
 
-  it('answer an agent first for nine words of their names, hints and everyday words and for no other: a part of AWS stands right behind for “family” and a service of Cloudflare for “finds”', () => {
+  it('answer an agent first for 23 words of their names, hints and everyday words and for no other: a part of AWS stands right behind for “family” and a service of Cloudflare for “finds”', () => {
     const said = new Set(IDS.flatMap((id) => `${concept(id).name} ${concept(id).hint} ${concept(id).words ?? ''}`.toLowerCase().split(/[^a-z0-9]+/)).filter((word) => word !== ''))
-    expect([...said].filter((word) => IDS.includes(findConcepts(word)[0]?.id)).sort()).toEqual(['current', 'family', 'finds', 'key', 'marker', 'partition', 'pk', 'pointer', 'primary'])
+    expect([...said].filter((word) => IDS.includes(findConcepts(word)[0]?.id)).sort()).toEqual(['altered', 'attribute', 'beside', 'column', 'current', 'deleting', 'expires', 'expiry', 'family', 'finds', 'journal', 'key', 'ledger', 'lookup', 'marker', 'never', 'nobody', 'partition', 'pk', 'pointer', 'primary', 'schema', 'ttl'])
     expect([findConcepts('family')[1].id, findConcepts('finds')[1].id]).toEqual(['aws-outposts-family', 'cloudflare-vectorize'])
   })
 
@@ -147,8 +176,8 @@ describe('what was there before the pack "Data parts"', () => {
     shipped: () => undefined,
   }
 
-  it('reads a shape named Record, Key or Pointer of a pack of a person as before, and keeps it under the id of its own pack, a folder named data-parts too', () => {
-    for (const [file, name] of [['record', 'Record'], ['key', 'Key'], ['pointer', 'Pointer']]) {
+  it('reads a shape of a pack of a person that bears the name of one of the ten as before, and keeps it under the id of its own pack, a folder named data-parts too', () => {
+    for (const [file, name] of SHAPES.map((one) => [one.id.replace('data-parts-', ''), one.name])) {
       const read = readCopiedShape(file, JSON.stringify({ name, hint: 'A part of a made-up ledger', group: 'Architecture', kind: 'box' }), LISTS)
       expect(read, name).toMatchObject({ ok: true, shape: { id: file, name } })
       for (const folder of ['orchard-ledger', 'data-parts']) {
@@ -166,12 +195,20 @@ describe('what was there before the pack "Data parts"', () => {
     expect(opened.repairs).toBe(0)
     expect(Object.values(opened.doc.nodes).map((node) => node.concept)).toEqual(parts)
   })
+
+  it('opens a drawing that holds the older shapes that the seven later ones are most like with the same shapes, and nothing mended', () => {
+    const older = ['memory-index', 'query-engine', 'table', 'event-stream', 'audit-log', 'data-catalog', 'schedule']
+    const drawn = applyOps(createDocument('Stock of a made-up bakery'), older.map((id) => ({ op: 'addShape', concept: id })))
+    const opened = parseDocument(JSON.parse(serializeDocument(drawn.doc)))
+    expect(opened.repairs).toBe(0)
+    expect(Object.values(opened.doc.nodes).map((node) => node.concept)).toEqual(older)
+  })
 })
 
 describe('how a shape of the pack "Data parts" is drawn', () => {
   const others = shapeThemes().map((set) => set.id).filter((set) => set !== 'classic' && set !== 'tiles')
 
-  it('is a tile of its own in Icon tiles, in the colour of the pack, and no two of the three are alike', () => {
+  it('is a tile of its own in Icon tiles, in the colour of the pack, and no two of the ten are alike', () => {
     for (const { id } of SHAPES) {
       expect(conceptLook(concept(id), 'tiles'), id).toMatchObject({ kind: 'art', art: `tiles/${id}` })
       expect(packArtwork(`tiles/${id}`)?.bodyFill, id).toBe(FILL)
@@ -179,8 +216,8 @@ describe('how a shape of the pack "Data parts" is drawn', () => {
     expect(new Set(SHAPES.map(({ id }) => JSON.stringify(packArtwork(`tiles/${id}`)))).size).toBe(SHAPES.length)
   })
 
-  it('is no tile of a Table, a Database, a Secret, a Feature flag, a Result or a Memory index', () => {
-    const theirs = ['table', 'database', 'secret', 'feature-flag', 'result', 'memory-index'].map((id) => JSON.stringify(packArtwork(`tiles/${id}`)))
+  it('is no tile of a Table, a Database, a Secret, a Feature flag, a Result, a Memory index, a Data catalog, a Query engine, a Schedule, a Timer, an Audit log or an Event stream', () => {
+    const theirs = ['table', 'database', 'secret', 'feature-flag', 'result', 'memory-index', 'data-catalog', 'query-engine', 'schedule', 'programs-timer', 'audit-log', 'event-stream'].map((id) => JSON.stringify(packArtwork(`tiles/${id}`)))
     for (const { id } of SHAPES) expect(theirs, id).not.toContain(JSON.stringify(packArtwork(`tiles/${id}`)))
   })
 
@@ -211,7 +248,7 @@ describe('how a shape of the pack "Data parts" is drawn', () => {
     }
   })
 
-  it('has a sign that no other of the three has, and no other shape of Architecture, a cloud maker’s service that stands there counted', () => {
+  it('has a sign that no other of the ten has, and no other shape of Architecture, a cloud maker’s service that stands there counted', () => {
     const mine = SHAPES.map((one) => one.sign)
     expect(new Set(mine).size).toBe(SHAPES.length)
     const neighbours = CONCEPTS.filter((spec) => spec.group === 'Architecture' && !IDS.includes(spec.id))

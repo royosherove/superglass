@@ -445,6 +445,13 @@ gcp-dataproc 25d5937063774dd4
 data-parts-record 54bcfc373360d0bb
 data-parts-key c7de238d2257e7d1
 data-parts-pointer 0a25068031dc616c
+data-parts-column 52e38d199f901b75
+data-parts-index 8c073ff16825629d
+data-parts-schema d28d551f88e08cbb
+data-parts-query 3b60e4d597f0b969
+data-parts-expiry ff4b8c345fdcfcf8
+data-parts-ledger 52b37ca099e3ae84
+data-parts-change-stream 338a7a1ed32502d2
 aws-bedrock-agents 6be37801f8d530bd
 aws-bedrock-knowledge-bases ce550ef4728e4cc8
 aws-bedrock-guardrails 5efb342509054851

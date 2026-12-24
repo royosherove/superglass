@@ -1531,6 +1531,7 @@ export function createAgentService(context: AgentContext): AgentService {
         // `pictures`, that a message may come with pictures: a tab that does not find it sends none, because an older server drops what it
         // does not know and answers as if it had them. A server that other computers reach says it too: a picture is data its sender brings.
         // `began`, that every turn begins by saying how the agent takes the chat up (the event `began`): a tab that finds it lets its line of the folder wait for that word.
+        // `trial`, that this server tries an agent when asked (POST harnesses/<id>/trial): a command or a page that does not find it asks for no trial.
         // Last, the rows with what setting the agent up says of each, and where the server runs (setup.ts): on a
         // hosted server a harness's note is said its own way.
         return context.send(res, 200, {
@@ -1540,6 +1541,7 @@ export function createAgentService(context: AgentContext): AgentService {
           pictures: true,
           ...(context.thisComputerOnly === true ? { folders: true, files: true } : {}),
           began: true,
+          trial: true,
           ...(setup.configError(settings) !== undefined ? { configError: setup.configError(settings) } : {}),
           ...setup.fields(settings, harnesses),
         })

@@ -146,6 +146,18 @@ export class ServerOlder extends Error {
   }
 }
 
+/** An answer went past the bound that its call set: reading stopped there and the connection was closed. */
+export class AnswerTooLong extends Error {
+  /** The bytes that had come when reading stopped. */
+  readonly read: number
+
+  constructor(url: string, read: number) {
+    super(`The answer of ${url} is longer than this call reads: reading stopped after ${read} bytes.`)
+    this.name = 'AnswerTooLong'
+    this.read = read
+  }
+}
+
 /** Nothing answered at the address, or what answered is not Superglass. */
 export class ServerUnreachable extends Error {
   readonly url: string
@@ -313,6 +325,8 @@ interface CallOptions {
   timeout?: number
   /** Whoever asked may call the request off: when this fires the connection is closed, so the server sees that nobody waits for the answer. */
   signal?: AbortSignal
+  /** The most bytes of an answer that are read: past it the connection is closed and the call fails with `AnswerTooLong`. Unset, every byte is kept. */
+  most?: number
 }
 
 /** What a batch is answered where a field of an operation, named by its path inside it, holds what JSON makes of a number such as 1e999. */
@@ -370,7 +384,16 @@ export class ArchClient {
       // instant a call is written into it, and a call is never sent twice.
       const req = start(target, { method, headers, signal: options.signal, agent: false }, (res) => {
         const chunks: Buffer[] = []
-        res.on('data', (chunk: Buffer) => chunks.push(chunk))
+        let read = 0
+        res.on('data', (chunk: Buffer) => {
+          read += chunk.length
+          if (options.most === undefined || read <= options.most) {
+            chunks.push(chunk)
+            return
+          }
+          reject(new AnswerTooLong(this.url, read))
+          req.destroy()
+        })
         res.on('error', (error) => reject(new ServerUnreachable(this.url, error.message)))
         res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) }))
       })
@@ -427,13 +450,28 @@ export class ArchClient {
    * says it in words of their own.
    */
   async request(method: string, pathname: string, body?: unknown): Promise<{ status: number; body: unknown }> {
-    const answer = await this.send(method, pathname, { body })
+    return ArchClient.said(await this.send(method, pathname, { body }))
+  }
+
+  /** The status of an answer, and the answer as JSON: null where it is none. */
+  private static said(answer: Answer): { status: number; body: unknown } {
     try {
       return { status: answer.status, body: JSON.parse(answer.body.toString('utf8')) as unknown }
     } catch {
       // Not JSON: something other than Superglass answered. The status says the little there is to say.
       return { status: answer.status, body: null }
     }
+  }
+
+  /**
+   * Asks the server for one trial of the agent whose id is `part`, written as one part of an address: a POST
+   * with no body and no query, sent once. `signal` bounds the whole wait and `most` the bytes of the answer that
+   * are read. A refusal is answered, not thrown, as `request` answers one.
+   *
+   * @throws AnswerTooLong for an answer of more than `most` bytes
+   */
+  async trial(part: string, bounds: { signal: AbortSignal; most: number }): Promise<{ status: number; body: unknown }> {
+    return ArchClient.said(await this.send('POST', `/api/agent/harnesses/${part}/trial`, bounds))
   }
 
   private static ifMatch(revision: number | undefined): Record<string, string> {

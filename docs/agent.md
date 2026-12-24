@@ -1197,7 +1197,7 @@ rest of the API: of web pages, only the app this server serves is answered (safe
     { "id": "codex", "name": "Codex CLI", "installed": false, "inFolder": false, "note": "Install Codex CLI (npm install -g @openai/codex), then run \"codex login\".",
       "pictureNote": "Codex CLI may answer without seeing a picture: nobody has tried it, and the chat cannot show whether it looked.",
       "signIn": ["login"], "signInBy": "login", "untested": true, "how": { "install": "npm install -g @openai/codex", "login": "codex login" } } ],
-  "tutorials": true, "keepsChats": true, "pictures": true, "folders": true, "files": true, "began": true, "place": "this-computer", "keys": false }
+  "tutorials": true, "keepsChats": true, "pictures": true, "folders": true, "files": true, "began": true, "trial": true, "place": "this-computer", "keys": false }
 ```
 
 The default comes first. `"tutorials": true` says that this server takes a turn about a tutorial
@@ -1209,7 +1209,8 @@ can reach (`--host`) does not say it, and refuses every folder. `"files": true` 
 such a turn may name files under that folder
 ([`POST /api/agent/chats/:chatId/turns`](#post-apiagentchatschatidturns)); a server that other computers can
 reach does not say it, and takes no files. `"began": true` says that every turn begins with the event `began`
-([`GET /api/agent/chats/:chatId/events`](#get-apiagentchatschatidevents)). A harness that is given something of its own
+([`GET /api/agent/chats/:chatId/events`](#get-apiagentchatschatidevents)). `"trial": true` says that this
+server tries an agent when asked ([`POST /api/agent/harnesses/:id/trial`](#post-apiagentharnessesidtrial)). A harness that is given something of its own
 in such a folder says so in one sentence, `folderNote` (Claude Code: "Claude Code is given tools that read files
 and none that changes one or runs a command. This was written from its documentation: nobody has tried it with
 a whole turn yet."). `"inFolder": true` on a harness says that a turn about a diagram may name a folder for it:
@@ -1257,6 +1258,26 @@ server is started.
 sees the rest in its log.". On a server that offers no agent because its named config file is not used, the
 list is empty, `default` is still a word, and a turn is refused with the sentence of `configError`, whichever
 agent it names.
+
+### `POST /api/agent/harnesses/:id/trial`
+
+Asks the agent with that id one short fixed question ("Answer with one word: ready") and says whether it
+answers. The request needs no body, and a body is ignored: the id is all it names. The answer is `200` with
+`{ "harness", "kind" }`, where `kind` is one of `answers`, `not-installed`, `signed-out`, `timed-out`,
+`refused` or `fault`. `refused` and `fault` come with a `cause` (one of the causes of setting an agent up),
+and `fault` with a `line` where the agent's program left one: the first line of its complaint, 200
+characters at the most, with a key shown as "(the key)" and the home folder as `~`. The line is the words of
+the agent program and may name a folder of the computer where the server runs: show it as quoted text.
+Nothing the agent said is in the answer.
+
+The server tries one agent at a time (a second request gets `409`, code `trial-running`) and then rests ten
+seconds: a request inside the rest gets `429`, code `trial-resting`, with the seconds left as `seconds` and
+in the header `Retry-After`. A trial gets 60 seconds (less where `limits.turnSeconds` is less) and 256 KB of
+output. Its program is started in a folder of its own that is removed afterwards, without the app's tools
+and without the app's address, and nothing is kept: no chat, no file. An id the server does not know gets
+`400` (`unknown-harness`). Like a message of the chat, a trial is answered for the app's own page and for
+programs on this computer, and it starts the real agent program, so it uses a little of the person's
+subscription or tokens. `superglass doctor --try-agent` asks for one ([cli.md](cli.md)).
 
 ### `POST /api/agent/chats/:chatId/turns`
 
@@ -1950,7 +1971,8 @@ that are not served from this machine. On top of that:
    so a web page that points a name of its own at it is answered what a program is that sends no `Origin`: it
    can list and read the chats and the pictures of their messages, and can start, change and delete nothing
    ([running.md](running.md), "Do not open the port to a network").
-2. **A request never carries a command.** Not a program, an argument or an environment variable. It carries
+2. **A request never carries a command.** Not a program, an argument or an environment variable. A trial of
+   an agent names the id of a harness and nothing else, and its question is the server's own. A request carries
    paths in two fields alone: `folder`, the folder the agent is started in (at `POST /api/agent/file-places`:
    the folder that is looked in), and `files`, files under that
    folder that the message is about. The folder is never part of the agent's command: it is the working

@@ -445,6 +445,13 @@ gcp-dataproc
 data-parts-record
 data-parts-key
 data-parts-pointer
+data-parts-column
+data-parts-index
+data-parts-schema
+data-parts-query
+data-parts-expiry
+data-parts-ledger
+data-parts-change-stream
 aws-bedrock-agents
 aws-bedrock-knowledge-bases
 aws-bedrock-guardrails

@@ -1,6 +1,9 @@
 import type { Health } from '../client'
 import { EXIT } from '../errors'
 import type { ExitCode } from '../errors'
+import { showWhole } from '../../src/api/fields'
+import { TRIAL_WAIT_SECONDS } from './tryAgent'
+import type { NotAsked, Tried } from './tryAgent'
 import { doctorWords as say } from './words'
 
 /**
@@ -43,6 +46,8 @@ export interface AgentList {
   placeName?: string
   /** Why the file of more agents is not used, in the server's words. */
   settingsError?: string
+  /** The server says that it tries an agent when asked (the word `trial` of its list). Absent on a server that does not say it. */
+  trial?: true
 }
 
 /** What was read from this machine's disk, for a server that is this machine's. */
@@ -76,6 +81,17 @@ export interface Seen {
   tabs: number | null
   /** Only where the address asks for a sign-in in a browser instead of answering: the sentence for a program that was pointed at it. */
   signIn?: string
+  /** Only where a trial of the agent that the chat starts with was asked for (`doctor --try-agent`): what it came to. */
+  trial?: Tried
+}
+
+/** What a trial came to, as `--json` says it: the id of the agent where one was chosen, and the kind. */
+export interface TrialSaid {
+  agent?: string
+  kind: Tried['kind']
+  cause?: string
+  /** The first line of the agent program: its words, never the command's. */
+  line?: string
 }
 
 /** What `doctor` found. `--json` prints it as it is: the same facts as the lines and no more. */
@@ -87,6 +103,8 @@ export interface Report {
   checks: Check[]
   /** The last line, in every state: who can reach the app. */
   reach: string
+  /** Only where a trial was asked for. */
+  trial?: TrialSaid
   exit: ExitCode
 }
 
@@ -104,7 +122,7 @@ export function readAgentList(body: unknown): AgentList | null {
   if (typeof body !== 'object' || body === null) return null
   const said = body as Record<string, unknown>
   if (typeof said.default !== 'string' || !Array.isArray(said.harnesses)) return null
-  return { first: said.default, agents: said.harnesses.flatMap(readAgent), place: text(said.place), placeName: text(said.placeName), settingsError: text(said.configError) }
+  return { first: said.default, agents: said.harnesses.flatMap(readAgent), place: text(said.place), placeName: text(said.placeName), settingsError: text(said.configError), ...(said.trial === true ? { trial: true as const } : {}) }
 }
 
 /** The server says of itself that it runs somewhere set up for it, not on a person's own machine. */
@@ -165,6 +183,52 @@ function agentChecks(health: Health | null, agents: AgentList | null): Check[] {
   return agents.settingsError === undefined ? lines : [...lines, no('agent-settings', say.agentSettings(agents.settingsError))]
 }
 
+/** Why no kind of a trial is known, in the command's own words. `name` is of the agent, where one was chosen. */
+const NOT_ASKED: Readonly<Record<NotAsked, (name: string, tried: { status?: number; seconds?: number }) => string>> = {
+  'no-server': () => say.trialUnknown,
+  'not-said': () => say.trialNotSaid,
+  cannot: () => say.trialCannot,
+  'no-agent': () => say.trialNoAgent,
+  'no-part': say.trialNoPart,
+  running: say.trialRunning,
+  resting: (name, { seconds }) => say.trialResting(name, seconds),
+  closing: say.trialClosing,
+  'unknown-agent': say.trialUnknownAgent,
+  status: (name, { status = 0 }) => say.trialStatus(name, status),
+  unread: say.trialUnread,
+  silent: (name) => say.trialSilent(name, TRIAL_WAIT_SECONDS),
+  gone: say.trialGone,
+}
+
+/** The one line of a trial. The first line of the agent program stands last in it, between quotation marks, on one line and in letters alone. */
+function trialCheck(tried: Tried): Check {
+  const { name = '', note } = tried.agent ?? {}
+  switch (tried.kind) {
+    case 'not-asked':
+      return unknown('trial', NOT_ASKED[tried.why](name, tried))
+    case 'answers':
+      return ok('trial', say.trialAnswers(name))
+    case 'not-installed':
+      return no('trial', say.trialNotInstalled(name, note))
+    case 'signed-out':
+      return no('trial', say.trialSignedOut(name, note))
+    case 'timed-out':
+      return no('trial', say.trialTimedOut(name))
+    case 'refused':
+      return no('trial', say.trialRefused(name, tried.cause))
+    case 'fault':
+      return no('trial', say.trialFault(name, tried.cause, tried.line === undefined ? undefined : showWhole(tried.line)))
+  }
+}
+
+function trialSaid(tried: Tried): TrialSaid {
+  const { cause, line } = tried.kind === 'refused' || tried.kind === 'fault' ? tried : {}
+  return { ...(tried.agent ? { agent: tried.agent.id } : {}), kind: tried.kind, ...(cause === undefined ? {} : { cause }), ...(line === undefined ? {} : { line }) }
+}
+
+/** The exit of a report whose parts are there, by its trial: 0 where the agent answers, 1 where it does not, 5 where that is not known. */
+const trialExit = (tried: Tried): ExitCode => (tried.kind === 'answers' ? EXIT.ok : tried.kind === 'not-asked' ? EXIT.unavailable : EXIT.failed)
+
 /**
  * The address people sign in at, only for a server that stands behind one: what has come through that second
  * door, and why the latest request there was turned away. Until a load balancer has asked, nothing is known of it.
@@ -196,7 +260,7 @@ function reach({ address, stop, port, health, agents, network, signIn }: Seen, h
 const NEEDED: ReadonlySet<string> = new Set(['page', 'writable', 'tools'])
 
 export function examine(seen: Seen): Report {
-  const { address, health, agents, local } = seen
+  const { address, health, agents, local, trial } = seen
   const here = health !== null && local !== null
   const checks = [
     commandCheck(seen),
@@ -208,8 +272,10 @@ export function examine(seen: Seen): Report {
     ...tabsChecks(seen),
     toolsCheck(health, local),
     ...agentChecks(health, agents),
+    ...(trial ? [trialCheck(trial)] : []),
     picturesCheck(health, local),
   ]
   const missing = checks.some((check) => check.status === 'no' && NEEDED.has(check.id))
-  return { url: address, running: health !== null, here, checks, reach: reach(seen, here), exit: !health ? EXIT.unavailable : missing ? EXIT.failed : EXIT.ok }
+  const parts = !health ? EXIT.unavailable : missing ? EXIT.failed : EXIT.ok
+  return { url: address, running: health !== null, here, checks, reach: reach(seen, here), ...(trial ? { trial: trialSaid(trial) } : {}), exit: trial && parts === EXIT.ok ? trialExit(trial) : parts }
 }

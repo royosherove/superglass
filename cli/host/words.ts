@@ -1,3 +1,4 @@
+import type { SetupCause } from '../../src/api/agentSetup'
 import { entryForms, mcpEntry } from '../../src/api/connect'
 import { UNSEEN } from '../../src/api/factoryText'
 import { variableValue } from '../../src/api/variables.mjs'
@@ -116,11 +117,43 @@ const MOST_CAUSE = 40
  * A cause that has no row, as it is quoted: the server's own word, without the letters that nobody sees, cut.
  * The word is read from an answer, so it may be no text at all: then it is quoted as the answer wrote it.
  */
-const causeQuoted = (cause: unknown): string => Array.from((typeof cause === 'string' ? cause : JSON.stringify(cause)).replace(UNSEEN, '')).slice(0, MOST_CAUSE).join('')
+export const causeQuoted = (cause: unknown): string => Array.from((typeof cause === 'string' ? cause : JSON.stringify(cause)).replace(UNSEEN, '')).slice(0, MOST_CAUSE).join('')
 
 /** Why the request was turned away: the table's sentence for a word that is a row of it, the word itself for any other. */
 const turnedAway = (cause: unknown, url: string): string =>
   typeof cause === 'string' && Object.hasOwn(TURNED_AWAY, cause) ? TURNED_AWAY[cause](url) : `the server names the cause "${causeQuoted(cause)}"`
+
+/** Why an agent that was tried does not answer, in everyday words, by the cause that the server names (`SETUP_CAUSES`). */
+const TRIAL_WHY: Readonly<Record<SetupCause, string>> = {
+  'not-installed': 'it is not installed',
+  'signed-out': 'nobody is signed in to it',
+  'no-key': 'it has no key',
+  'key-refused': 'its key was refused',
+  'no-credentials': 'it found no credentials',
+  'not-allowed': 'its account is not allowed to use the model',
+  'no-model-access': 'its account has no access to the model',
+  'needs-profile': 'the model asks for a profile that is not set',
+  throttled: 'its service is asked too often right now',
+  'denied-by-organization': 'its organization does not allow it',
+  'no-network': 'it could not reach its service',
+  'tools-not-built': "the app's tools are not built",
+  'tools-not-connected': "it could not start the app's tools",
+  'would-not-ask': 'it would not go on without asking a person',
+  timeout: 'it took longer than it is given',
+  stopped: 'it was stopped before it answered',
+  unknown: 'the cause is not known',
+}
+
+
+
+/** Why a tried agent does not answer: the table's words for a cause that is a row of it, the cause itself, as it is quoted, for any other. */
+const trialWhy = (cause: string): string => (Object.hasOwn(TRIAL_WHY, cause) ? TRIAL_WHY[cause as SetupCause] : `the server names the cause "${cause}"`)
+
+/** A cause that says why: none was named, or the one that says that it is not known. */
+const namesWhy = (cause: string | undefined): cause is string => cause !== undefined && cause !== 'unknown'
+
+/** The line of a trial that did not answer, with the server's sentence of what to do said once (`withNote`). */
+const notAnswering = (name: string, wrong: string, note?: string): string => `${name} does not answer: ${withNote(`${wrong}.`, name, note)}`
 
 /** Said of the agent the chat starts with where it is missing: ahead of the sentence, so that the line to copy ends it. */
 const STARTS_WITH_IT = ' (the chat starts with this one)'
@@ -171,6 +204,33 @@ export const doctorWords = {
   agentSettings: (error: string): string => `The agent's settings: ${error}`,
   agentsNotSaid: 'The agent: this server does not say which agents it has',
   agentsUnknown: `The agent: ${UNTIL_A_SERVER}`,
+
+  /**
+   * The trial of the agent that the chat starts with (`doctor --try-agent`). `name` and `note` are the list's,
+   * held to one line by whoever read them; `said` is the first line of the agent program, quoted, and ends its line.
+   */
+  trialBefore: (name: string, address: string, seconds: number): string =>
+    `Asking ${name} of the server at ${address} one short question. This starts the agent whole for one word: it uses the subscription or the tokens of whoever runs that server, as one message of theirs would. Waiting up to ${seconds} seconds.`,
+  trialAnswers: (name: string): string => `${name} answers`,
+  trialNotInstalled: (name: string, note?: string): string => notAnswering(name, 'it is not installed', note),
+  trialSignedOut: (name: string, note?: string): string => notAnswering(name, 'nobody is signed in to it', note),
+  trialTimedOut: (name: string): string => `${name} does not answer: it gave no answer in time. A first start can be slow. To try again: ${RUN} doctor --try-agent`,
+  trialRefused: (name: string, cause?: string): string => `${name} does not answer: ${namesWhy(cause) ? trialWhy(cause) : 'it was refused'}.`,
+  trialFault: (name: string, cause?: string, said?: string): string =>
+    `${name} does not answer: its program failed${namesWhy(cause) ? ` (${trialWhy(cause)})` : ''}.${said === undefined ? '' : ` It said: ${said}`}`,
+  trialUnknown: `The trial of the agent: ${UNTIL_A_SERVER}`,
+  trialNotSaid: 'The trial of the agent: this server does not say which agents it has, so none was asked',
+  trialNoAgent: 'The trial of the agent: this server names no agent of its list that the chat starts with, so none was asked',
+  trialCannot: 'The trial of the agent: this server cannot try an agent, so none was asked',
+  trialNoPart: (name: string): string => `${name} was not asked: its id cannot stand in an address`,
+  trialRunning: (name: string): string => `${name} was not asked: the server tries an agent right now. Ask again in a minute`,
+  trialResting: (name: string, seconds?: number): string => `${name} was not asked: the server tried an agent a moment ago. Ask again in ${seconds === undefined ? 'a moment' : plural(seconds, 'second')}`,
+  trialClosing: (name: string): string => `${name} was not asked: the server is closing`,
+  trialUnknownAgent: (name: string): string => `${name} was not asked: this server does not know the agent`,
+  trialStatus: (name: string, status: number): string => `${name} was not asked: the server answered ${status}`,
+  trialUnread: (name: string): string => `Whether ${name} answers is not known: the server answered what this command cannot read`,
+  trialSilent: (name: string, seconds: number): string => `Whether ${name} answers is not known: the server gave no answer within ${plural(seconds, 'second')}`,
+  trialGone: (name: string): string => `Whether ${name} answers is not known: the connection to the server ended before its answer`,
 
   pictures: 'Pictures (PNG, PDF): Chromium is here',
   noPictures: `Pictures (PNG, PDF): Chromium is not here. ${EXPORTS_WITHOUT} Add it with: ${ADD_CHROMIUM_LINE}`,

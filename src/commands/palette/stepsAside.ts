@@ -1228,6 +1228,46 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: '"entry" is a word of the hint of Azure Front Door, which was the first row that can run for it before the shape Record came, in Basic too, under a command that waits, greyed. It is a word of the hint of the shape as well. The older shape keeps its place: the new one steps aside for it and stands right under it.',
   },
   {
+    aside: 'insert.concept.data-parts-column',
+    for: 'arrange.shapes.right',
+    when: 'whether or not the other can run',
+    upTo: ['column'],
+    inBasicToo: true,
+    why: '"column" is a word that the command that lays the shapes out to the right is found by, which led for it before the shape Column came, in Basic too, and it is the whole name of the shape. The command keeps its row: the shape steps aside for it and stands right under it, the first of the shapes.',
+  },
+  {
+    aside: 'insert.concept.data-parts-column',
+    for: 'insert.concept.aws-res-dynamodb-attribute',
+    when: 'whether or not the other can run',
+    upTo: ['attribute'],
+    inBasicToo: true,
+    why: '"attribute" is the name of a part of a table of AWS, which led for it before the shape Column came, in Basic too, and it is an everyday word of the shape. The older shape keeps its row: the new one steps aside for it and stands right under it.',
+  },
+  {
+    aside: 'insert.concept.data-parts-schema',
+    for: 'theme.schematic',
+    when: 'whether or not the other can run',
+    upTo: ['schema'],
+    inBasicToo: true,
+    why: '"schema" begins the name of the icon set that the command for it chooses, which led for these letters before the shape Schema came, in Basic too, and it is the whole name of the shape. The command keeps its row: the shape steps aside for it and stands right under it, the first of the shapes.',
+  },
+  {
+    aside: 'insert.concept.data-parts-change-stream',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['cdc'],
+    underRowsThatWait: true,
+    why: '"cdc" is an everyday word of the shape Event stream, which was the first row that can run for it before the shape Change stream came, under a command that waits, greyed. It is an everyday word of the new shape as well. The older shape keeps its place: the new one steps aside for it and stands right under it.',
+  },
+  {
+    aside: 'insert.concept.data-parts-change-stream',
+    for: 'view.shell.lean',
+    when: 'while the other can run',
+    upTo: ['change stream'],
+    inBasicToo: true,
+    why: '"change stream" led to the command that changes to the simple UI before the shape Change stream came, in Basic too: its title begins with "change". It is the whole name of the shape. The command keeps its row where it can run, in the classic UI: the shape steps aside for it and stands right under it, the first of the shapes.',
+  },
+  {
     aside: 'insert.concept.azure-data-explorer',
     for: 'insert.concept.azure-sql-database',
     when: 'whether or not the other can run',
@@ -1592,14 +1632,24 @@ const INCIDENT_RESPONSE: ReadonlyArray<readonly [shape: string, ownWords: readon
 ]
 
 /**
- * The three shapes of the pack "Data parts" (builtin/data-parts), each with the word that is its own: its whole name. A command led for each of
- * the three names and keeps its row; the shape stands right under it, before every other shape (`DATA_PARTS_UNDER_A_COMMAND` of the first rows).
+ * The ten shapes of the pack "Data parts" (builtin/data-parts), each with the word that is its own: its whole name. A command led for five
+ * of the names and keeps its row; the shape stands right under it (`DATA_PARTS_UNDER_A_COMMAND` of the first rows). An older shape led for
+ * "index" and "query" and nothing for "expiry" and "ledger": those four shapes lead for their names typed whole, and what begins a name leads
+ * where it led. The word of the Change stream is "stream", the second word of its name: an Event stream leads for that word alone, as it
+ * did, and the Change stream leads for its name whole, but under the command that led for it in the classic UI.
  * IN THE PACK'S OWN ORDER, as the shapes of the pack "Network".
  */
 const DATA_PARTS: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
   ['record', ['record']],
   ['key', ['key']],
   ['pointer', ['pointer']],
+  ['column', ['column']],
+  ['index', ['index']],
+  ['schema', ['schema']],
+  ['query', ['query']],
+  ['expiry', ['expiry']],
+  ['ledger', ['ledger']],
+  ['change-stream', ['stream']],
 ]
 
 /**
@@ -1937,7 +1987,7 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     ([shape, words]): StandsBehind => ({
       commands: [`insert.concept.data-parts-${shape}`],
       words,
-      why: 'The names and the hints of the three shapes of the pack "Data parts" begin with letters and hold words that led with other rows before the pack came: "rec" and "record" with commands, "ke" and "key" with the help of the keys, "poin" and "pointer" with other commands, "entry" with a service of Azure, "current" with the phases of a drawing, "family" with an icon set. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads among the shapes once its whole name is typed.',
+      why: 'The names and the hints of the ten shapes of the pack "Data parts" begin with letters and hold words that led with other rows before the pack came: "rec" and "record" with commands, "ke" and "key" with the help of the keys, "poin" and "pointer" with other commands, "entry" with a service of Azure, "current" with the phases of a drawing, "family" with an icon set, "col" and "column" with commands, "ind" and "index" with a Memory index, "sch" with a Schedule and "schema" with an icon set, "que" with a Queue and "query" with a service of AWS, "exp" with the export of a file, "led" with a Failed build, "cha" with a Chat message and "change" with the command that changes the interface. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads among the shapes once its whole name is typed.',
     }),
   ),
   {

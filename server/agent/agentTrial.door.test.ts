@@ -195,6 +195,11 @@ describe('the trial of an agent on a server whose config file names stand-ins al
     }
   })
 
+  it('says in its list, by the word trial, that it tries an agent when asked', async () => {
+    const { body } = await call(server, 'GET', '/api/agent/harnesses')
+    expect(body.trial).toBe(true)
+  })
+
   it('says "answers" of an agent that answers, with its id and nothing else, and starts its program once', async () => {
     const tried = await tryIt('ready')
     expect(tried.status, tried.text).toBe(200)
@@ -389,7 +394,8 @@ describe('what a trial leaves', () => {
     const plain = await call(server, 'GET', '/api/agent/harnesses')
     const anew = await call(server, 'GET', '/api/agent/harnesses?refresh=1')
     expect([plain.status, anew.status]).toEqual([200, 200])
-    expect(JSON.stringify(plain.body)).not.toContain('trial')
+    // The list says that the server tries an agent, and nothing of the trials that it ran.
+    expect(JSON.stringify({ ...plain.body, trial: undefined })).not.toContain('trial')
     expect(await startsOf('ready')).toHaveLength(before)
   })
 

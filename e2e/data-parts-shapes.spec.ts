@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { lastNodeIds, nodeCount, openApp, stageCentre } from './helpers.ts'
 
 /**
- * The three shapes of the pack "Data parts" are found after "/" by their names, in both interfaces, and each lands
+ * The ten shapes of the pack "Data parts" are found after "/" by their names, in both interfaces, and each lands
  * as a tile of its own in Icon tiles. The Library by pack has a section for the pack, and the pack has no icon on
  * the left bar until a person ticks it.
  */
@@ -13,9 +13,9 @@ const SHELLS = [
   { name: 'the classic UI', shell: 'full' },
 ]
 const FILL = '#b7a6f2'
-/** The three in the catalogue's order, each as it lands in Icon tiles. */
-const SHAPES = ['Record', 'Key', 'Pointer'].map((label) => {
-  const concept = `data-parts-${label.toLowerCase()}`
+/** The ten in the catalogue's order, each as it lands in Icon tiles. */
+const SHAPES = ['Record', 'Key', 'Pointer', 'Column', 'Index', 'Schema', 'Query', 'Expiry', 'Ledger', 'Change stream'].map((label) => {
+  const concept = `data-parts-${label.toLowerCase().replace(' ', '-')}`
   return { concept, label, kind: 'art', art: `tiles/${concept}`, fill: FILL }
 })
 const PACK = 'Data parts'
@@ -47,7 +47,7 @@ async function landed(page: Page, place: number) {
   if (!(await simple(page))) {
     const before = await nodeCount(page)
     const centre = await stageCentre(page)
-    await page.mouse.click(centre.x + 180 + place * 60, centre.y + 220)
+    await page.mouse.click(centre.x - 340 + place * 75, centre.y + 220)
     await expect.poll(() => nodeCount(page)).toBe(before + 1)
   }
   const [id] = await lastNodeIds(page, 1)
@@ -60,7 +60,7 @@ async function landed(page: Page, place: number) {
 }
 
 for (const { name, shell } of SHELLS) {
-  test(`AI factory, ${name}: a Record, a Key and a Pointer of the pack Data parts are each taken by the name typed after "/" and land as their own tiles in Icon tiles`, async ({ page }) => {
+  test(`AI factory, ${name}: the ten shapes of the pack Data parts are each taken by the name typed after "/" and land as their own tiles in Icon tiles`, async ({ page }) => {
     const errors = await openApp(page, `sample=tiny&mode=2d&shell=${shell}`)
     await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
 
@@ -72,7 +72,7 @@ for (const { name, shell } of SHELLS) {
   })
 }
 
-test('the Library by pack has a section Data parts with three tiles, leads with Key for "key family", and the left bar has no icon for the pack', async ({ page }) => {
+test('the Library by pack has a section Data parts with ten tiles, leads with Key for "key family", and the left bar has no icon for the pack', async ({ page }) => {
   const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
   // The bar stands still first: its count is read twice a moment apart.
   await expect.poll(async () => [await barIcons(page).count(), await barIcons(page).count()]).toEqual([22, 22])

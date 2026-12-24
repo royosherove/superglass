@@ -205,6 +205,13 @@ const WEARS: ReadonlyMap<string, string> = new Map([
   ['data-parts-record', 'table'],
   ['data-parts-key', 'secret'],
   ['data-parts-pointer', 'memory-index'],
+  ['data-parts-column', 'table'],
+  ['data-parts-index', 'memory-index'],
+  ['data-parts-schema', 'spec'],
+  ['data-parts-query', 'filter'],
+  ['data-parts-expiry', 'schedule'],
+  ['data-parts-ledger', 'audit-log'],
+  ['data-parts-change-stream', 'event-stream'],
 ])
 
 /** The concept whose picture a concept wears in a set that has not drawn it, by id; undefined for any other id. */

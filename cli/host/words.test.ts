@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 import { NAME } from '../../src/name.mjs'
 import { PLACE } from './shellWord'
+import { TRIAL_WAIT_SECONDS } from './tryAgent'
 import { doctorWords, offerWords, startAgain, startWords } from './words'
 
 const page = (file: string): Promise<string> => readFile(new URL(`../../${file}`, import.meta.url), 'utf8')
@@ -118,6 +119,21 @@ describe('the sentences of start and doctor', () => {
     const text = await page(file)
     const address = 'http://127.0.0.1:4317'
     const quoted = [doctorWords.answers(address), doctorWords.page, doctorWords.workspace('/home/ada/superglass-diagrams', 3), doctorWords.writable, doctorWords.openTabs(2), doctorWords.tools, doctorWords.pictures, doctorWords.reachedHere]
+    for (const sentence of quoted) expect(text).toContain(sentence)
+    // The trial of an agent: the sentence before it and its line, with the made-up agent of the page.
+    for (const sentence of [doctorWords.trialBefore('Claude Code', address, TRIAL_WAIT_SECONDS), doctorWords.trialAnswers('Claude Code'), doctorWords.trialSignedOut('Claude Code')]) expect(text).toContain(sentence)
+  })
+
+  it('are quoted by the page of the command line for each kind of a trial', async () => {
+    const text = await page('docs/cli.md')
+    const name = 'Claude Code'
+    const quoted = [
+      doctorWords.trialNotInstalled(name),
+      doctorWords.trialTimedOut(name),
+      doctorWords.trialRefused(name, 'key-refused'),
+      doctorWords.trialFault(name, 'unknown', '"the first line that the program wrote"'),
+      doctorWords.trialResting(name, 7),
+    ]
     for (const sentence of quoted) expect(text).toContain(sentence)
   })
 

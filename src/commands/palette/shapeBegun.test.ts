@@ -115,6 +115,7 @@ const FACTORY = 'factory: factory.interface.factory' // Factory engineer, Factor
 const LEARN = 'learn: help.tutorials' // Learn station
 const TRACE = 'trace: edit.mark' // Traces and evals. Greyed with nothing selected: a greyed row stays where its name puts it.
 // A WORD THAT THE TABLES OF ./alsoSaid.ts GIVE IT.
+const CHANGE = 'change: shape.turnInto' // Change stream
 const CHAT = 'chat: agent.chat' // Chat message, ChatGPT Desktop
 const LINE = 'line: tool.connect' // Linear
 const NEW = 'new: file.new' // New ticket
@@ -130,10 +131,10 @@ const WHAT = 'what: whatIs.open' // WhatsApp
 
 /** Which of them each list holds, in the order of the letters. */
 const STAYS_A_COMMAND: Record<string, readonly string[]> = {
-  'full B0': [CHAT, FACTORY, HAND, HOLD, LEARN, LINE, NEW, OPEN, PACK, SHARE, TOP, TRACE, WHAT],
-  'full BASIC': [AGENT, FACTORY, HAND, LEARN, LINE_COLOUR, OPEN, PACK, TOP, TRACE, WHAT],
-  'lean B0': [CHAT, FACTORY, HAND, HOLD, LEARN, LINE, NEW, OPEN, PACK, SHARE, TOP, TRACE, WHAT],
-  'lean BASIC': [CHAT, FACTORY, HAND, LEARN, LINE, NEW, OPEN, PACK, SHARE, TOP, TRACE, WHAT],
+  'full B0': [CHANGE, CHAT, FACTORY, HAND, HOLD, LEARN, LINE, NEW, OPEN, PACK, SHARE, TOP, TRACE, WHAT],
+  'full BASIC': [AGENT, CHANGE, FACTORY, HAND, LEARN, LINE_COLOUR, OPEN, PACK, TOP, TRACE, WHAT],
+  'lean B0': [CHANGE, CHAT, FACTORY, HAND, HOLD, LEARN, LINE, NEW, OPEN, PACK, SHARE, TOP, TRACE, WHAT],
+  'lean BASIC': [CHANGE, CHAT, FACTORY, HAND, LEARN, LINE, NEW, OPEN, PACK, SHARE, TOP, TRACE, WHAT],
 }
 
 describe('the list as “/” opens it, the key that adds a shape by its name', () => {

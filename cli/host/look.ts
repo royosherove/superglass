@@ -6,6 +6,7 @@ import type { ArchClient, Health } from '../client'
 import { packageRoot, packageVersion } from '../paths'
 import { examine, readAgentList, saysHosted } from './checks'
 import type { AgentList, Local, Pictures, Report } from './checks'
+import type { Tried } from './tryAgent'
 import { portAgain, stopLine } from './words'
 
 /**
@@ -134,9 +135,10 @@ export function diagramsIn(dir: string): number {
  * runs on this computer (null where it does not, and where it did not say). This machine's disk is read only
  * for a server that is this machine's: one that says it is hosted, or whose workspace is no folder here, is
  * described by its own answers. `env` is the terminal's that asked: a line of the report that stops the server
- * is one that runs there.
+ * is one that runs there. `tryIt`, where `doctor` was asked for a trial, is handed whether a server answered
+ * and its list of agents after the three questions, and what it comes to is a line of the report.
  */
-export async function reportWithAgents(client: ArchClient, env: NodeJS.ProcessEnv): Promise<{ report: Report; agents: AgentList | null }> {
+export async function reportWithAgents(client: ArchClient, env: NodeJS.ProcessEnv, tryIt?: (running: boolean, agents: AgentList | null) => Promise<Tried>): Promise<{ report: Report; agents: AgentList | null }> {
   const said = await client.ask(5000)
   const health = said === 'sign-in' ? null : said
   const agents = health ? await agentList(client) : null
@@ -145,11 +147,12 @@ export async function reportWithAgents(client: ArchClient, env: NodeJS.ProcessEn
   const mine = here && runsThisInstallation(health)
   const local: Local | null = here ? { writable: canWrite(health.workspace), tools: mine ? toolsAreBuilt() : null, pictures: mine ? await picturesHere() : null } : null
   const { network, tabs } = here ? await connectSaid(client) : NOTHING_SAID
-  const report = examine({ version: packageVersion(), node: process.versions.node, nodeAsked: nodeAsked(), address: client.url, stop: stopLine(client.url, env), port: portAgain(client.url, env), health, agents, local, network, tabs, ...(said === 'sign-in' ? { signIn: client.signInSaid() } : {}) })
+  const trial = tryIt ? { trial: await tryIt(health !== null, agents) } : {}
+  const report = examine({ version: packageVersion(), node: process.versions.node, nodeAsked: nodeAsked(), address: client.url, stop: stopLine(client.url, env), port: portAgain(client.url, env), health, agents, local, network, tabs, ...trial, ...(said === 'sign-in' ? { signIn: client.signInSaid() } : {}) })
   return { report, agents: here ? agents : null }
 }
 
-/** `doctor`'s report alone. */
-export async function doctorReport(client: ArchClient, env: NodeJS.ProcessEnv): Promise<Report> {
-  return (await reportWithAgents(client, env)).report
+/** `doctor`'s report alone, with the line of a trial where `tryIt` asks for one. */
+export async function doctorReport(client: ArchClient, env: NodeJS.ProcessEnv, tryIt?: (running: boolean, agents: AgentList | null) => Promise<Tried>): Promise<Report> {
+  return (await reportWithAgents(client, env, tryIt)).report
 }

@@ -621,7 +621,7 @@ superglass catalogue --group AWS                         # their ids, one line a
 superglass catalogue --group "Artificial Intelligence"   # what each concept of a category is; a beginning is enough: --group storage
 superglass catalogue --search lambda                     # both lists: aws-lambda first, then function
 superglass catalogue --search tmux                       # an everyday word of a shape: programs-terminal-session; --pack programs lists them ("Also found by")
-superglass catalogue --pack data-parts                   # the page of the pack Data parts: a Record, a Key and a Pointer
+superglass catalogue --pack data-parts                   # the page of the pack Data parts: ten shapes, from a Record to a Change stream
 superglass catalogue --search "AWS::S3"                  # the service, then its resource types: forty at the most, and how many more
 superglass add-shape agent-flow --concept aws-bedrock-agentcore-runtime --label "Agent runtime"
 ```
@@ -918,7 +918,7 @@ tiles until the pack is back.` With `--yes` the command prints that line with wh
 | Command | |
 | --- | --- |
 | `superglass start [--dir <folder>] [--port <n>] [--no-open] [--ask] [--set-up <what> \| --connect \| --no-connect] [--no-update-check]` | start the app the sure way and open it: `serve` in the background on ONE workspace (`--dir`, else `SUPERGLASS_DIR`, else `~/superglass-diagrams`), then say what is missing (`doctor` prints the whole report). `--no-update-check`: the server it starts does not ask npm's registry whether a newer release is out. See [Start it and check it](#start-it-and-check-it-superglass-start-superglass-doctor). |
-| `superglass doctor [--server <url>]` | say what is here and what is missing, one line each (`ok`, `no` or `?`), and who can reach the app. Exit 0 when the server, the page and the agent's tools are there and the workspace can be written, 5 when no server answers, 1 when a needed part is missing. |
+| `superglass doctor [--server <url>] [--try-agent]` | say what is here and what is missing, one line each (`ok`, `no` or `?`), and who can reach the app. Exit 0 when the server, the page and the agent's tools are there and the workspace can be written, 5 when no server answers, 1 when a needed part is missing. `--try-agent` also asks the server to try the agent that the chat starts with: then exit 0 when it answers, 1 when it does not, 5 when it was not asked. |
 | `superglass serve [--dir <folder>] [--port <n>] [--host <address>] [--open] [--background] [--app <folder>] [--max-body <MB>] [--agent-config <file>] [--no-update-check]` | start the [server](api.md#start-the-server). `--open` opens the app. `--no-update-check`: do not ask npm's registry whether a newer release is out. `--background` starts it as a process of its own, returns when it answers, and prints how to stop it. When one is already running on the port and serves the same folder, says so and exits with 0; when it is another session's and serves another folder, exits with 4 and says how to run both. |
 | `superglass status` | is a server answering, where, on which folder, its process, when the server and the web app were built, and whether commands in this folder use it. Exit 0 when one is, 5 when none is. |
 | `superglass stop` | stop the server `superglass serve` started (one an agent session started for itself is left alone). Exit 5 when none is running. |
@@ -1075,7 +1075,7 @@ tools, and what a yes would write and where; nothing is written; not there where
 where the folder of an earlier name in your home holds diagrams beside the one that is open, and `asked` (the
 workspace that was asked for) where the app on the port shows another.
 
-`superglass doctor` only looks: it asks the server three questions (`GET /api/health`, `GET /api/agent/harnesses`,
+Without `--try-agent`, `superglass doctor` only looks: it asks the server three questions (`GET /api/health`, `GET /api/agent/harnesses`,
 `GET /api/connect` for how the server is reached and how many tabs are open) and reads a few files of this computer. It starts no agent, writes no file, changes no setting and prints
 nothing of the environment. Its lines, always these and always in this order: this command and Node; the
 server and where it answers; the page; the workspace folder and how many diagrams it holds; whether the
@@ -1113,6 +1113,40 @@ release, say) gets `?` for the agent's tools: only this installation's files wer
 (exit 2): `doctor` looks at a server, never at a folder by itself.
 `--json` prints
 `{ url, running, here, checks: [{ id, status, says }], reach, exit }`: the same facts as the lines.
+
+`superglass doctor --try-agent` does one thing more, and only when the flag is typed: it asks the running
+server to start the agent that the chat starts with, once, for one short question. It starts nothing itself.
+First it says on standard error what it is about to do:
+
+```text
+Asking Claude Code of the server at http://127.0.0.1:4317 one short question. This starts the agent whole for one word: it uses the subscription or the tokens of whoever runs that server, as one message of theirs would. Waiting up to 90 seconds.
+```
+
+The report then has one line more, behind the agents. It is one of these:
+
+```text
+ok   Claude Code answers
+no   Claude Code does not answer: it is not installed.
+no   Claude Code does not answer: nobody is signed in to it.
+no   Claude Code does not answer: it gave no answer in time. A first start can be slow. To try again: npx superglass doctor --try-agent
+no   Claude Code does not answer: its key was refused.
+no   Claude Code does not answer: its program failed. It said: "the first line that the program wrote"
+?    Claude Code was not asked: the server tried an agent a moment ago. Ask again in 7 seconds
+```
+
+What follows `It said:` is the words of the agent program, not of Superglass. They may name a folder of the
+computer where the server runs: read the line before you paste it elsewhere. A line for an agent that is not
+installed or not signed in ends with the server's own line of what to do.
+
+A trial is a whole start of the agent for one word. For a real agent that is the standing context of a start,
+thousands of tokens, and up to a minute. A server tries one agent at a time and rests ten seconds before the
+next. `doctor` asks once and never again by itself. Where no server answers, or the server is an older one
+that cannot try an agent, the line begins `?` and nothing is asked.
+
+Where the server, the page, the workspace and the tools are there, the exit is 0 when the agent answers, 1
+when it does not, and 5 when it was not asked or its answer could not be read. `--json` then has one key
+more, `trial`: `{ agent, kind }`, where `kind` is `answers`, `not-installed`, `signed-out`, `timed-out`,
+`refused`, `fault` or `not-asked`, with `cause` beside `refused` and `fault` and `line` beside `fault`.
 
 In a release (`superglass-<version>.tgz`, made by `npm run release`: [running.md](running.md)) the
 command is `./superglass` in the release's folder, and its sentences say so; typed by its path in another

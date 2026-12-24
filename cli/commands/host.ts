@@ -19,6 +19,7 @@ import { offer, offerLooked } from '../host/offer'
 import type { Offered, SetUpAsked } from '../host/offer'
 import { homeWorkspace, otherHomes, ownFolder, startWorkspace } from '../host/place'
 import { reportText } from '../host/report'
+import { TRIAL_WAIT_SECONDS, tryAgent } from '../host/tryAgent'
 import { doctorWords, portAgain, startAgain, startWords, stopLine, withDiagrams } from '../host/words'
 import { packageRoot } from '../paths'
 import { localNotes } from '../skillFiles'
@@ -307,7 +308,7 @@ const doctorCommand: Command = {
   name: 'doctor',
   group: 'Running',
   summary: 'say what is here and what is missing, one line each, and who can reach the app',
-  usage: `${NAME.command} doctor [--server <url>] [--json]`,
+  usage: `${NAME.command} doctor [--server <url>] [--try-agent] [--json]`,
   help: `Looks whether ${NAME.display} works and says so, one line a thing, each beginning "ok", "no" or "?" (not known):
 this command and Node; the server and where it answers; the page; the workspace folder and how many diagrams
 it holds; whether the workspace can be written; for an app of this computer, how many browser tabs have a
@@ -315,30 +316,48 @@ diagram of the workspace open; the agent's tools (the MCP server); each agent th
 which version, or the line that installs it); pictures (PNG, PDF). The last line, always, says who can reach
 the app.
 
-It only looks: it asks the server three questions (/api/health, /api/agent/harnesses, /api/connect) and reads
-a few files of this computer. It starts no agent, writes no file and changes no setting.
+Without --try-agent it only looks: it asks the server three questions (/api/health, /api/agent/harnesses,
+/api/connect) and reads a few files of this computer. It starts no agent, writes no file and changes no
+setting.
+
+With --try-agent, and never without it, it does one thing more: it asks the running server to start the
+agent that the chat starts with, once, for one short question. One line more then says that the agent
+answers, or why not: it is not installed, nobody is signed in to it, it gave no answer in time, it was
+refused, or its program failed. What follows "It said:" in that line is the words of the agent program,
+which may name a folder of the computer where the server runs: read it before you paste it elsewhere.
+
+A trial is a whole start of the agent for one word. For a real agent that is the standing context of a
+start, thousands of tokens, on the subscription or the tokens of whoever runs the server. It can take up to
+a minute. A server tries one agent at a time and rests a few seconds before the next, and this command asks
+once: it never asks again by itself.
 
 Pointed at a server that does not run on this computer (--server, through a forwarded port), it reports what
 that server says, and "?" for what only that computer's disk could tell. It looks at a server, never at a
 folder by itself: --dir is refused.
 
 Exits with 0 when the server, the page and the agent's tools are there and the workspace can be written,
-with 5 when no server answers, and with 1 when a needed part is missing.
+with 5 when no server answers, and with 1 when a needed part is missing. With --try-agent, where all of
+those are there: 0 when the agent answers, 1 when it does not, and 5 when it was not asked or its answer
+could not be read.
 
 Options
   --server <url>         the ${NAME.display} server to look at (default: ${variableWritten('SERVER')}, else
                          http://127.0.0.1:4317, or the port ${variableWritten('PORT')} names; where nothing
                          answers there, the app "${NAME.command} start" put on another port)
-  --json                 print { url, running, here, checks, reach, exit } as JSON: the same facts
+  --try-agent            ask the server to start the agent that the chat starts with for one short
+                         question, and say in one line more whether it answers
+  --json                 print { url, running, here, checks, reach, exit } as JSON: the same facts;
+                         with --try-agent also trial: { agent, kind } and, where there is one, cause, line
   -h, --help             show this help
 
 Examples
   ${NAME.command} doctor
   ${NAME.command} doctor --json
+  ${NAME.command} doctor --try-agent
   ${NAME.command} doctor --server http://127.0.0.1:4417`,
-  options: {},
+  options: { 'try-agent': { type: 'boolean' } },
   positionals: [0, 0],
-  run: async (ctx) => {
+  run: async (ctx, args) => {
     // Everywhere else --dir means "work on this folder, without a server": there is no such report, and a flag that is dropped in silence would look as if it had been heard.
     if (ctx.globals.dir !== undefined) throw new UsageError(doctorWords.noFolder, 'doctor')
     let client: ArchClient
@@ -347,7 +366,11 @@ Examples
     } catch (error) {
       throw new UsageError(error instanceof Error ? error.message : String(error), 'doctor')
     }
-    const report = await doctorReport(client, ctx.io.env)
+    // A trial is asked for by the typed flag alone, after the three questions, and its sentence of what it costs goes out before the request.
+    const tryIt = flag(args, 'try-agent')
+      ? (running: boolean, agents: AgentList | null) => tryAgent(client, running, agents, ({ name }) => ctx.io.err(doctorWords.trialBefore(name, client.url, TRIAL_WAIT_SECONDS)))
+      : undefined
+    const report = await doctorReport(client, ctx.io.env, tryIt)
     return { json: report, text: reportText(report), exit: report.exit }
   },
 }

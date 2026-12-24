@@ -1,0 +1,11 @@
+{
+  "name": "Index",
+  "hint": "A second way to find records, kept beside the table",
+  "group": "Architecture",
+  "kind": "parallelogram",
+  "style": { "fill": "#b7a6f2" },
+  "size": { "width": 130, "depth": 60 },
+  "words": "lookup",
+  "run": { "role": "none" },
+  "order": 5040
+}
