@@ -203,11 +203,11 @@ export function captionMetrics(stageHeight: number, large: boolean): CaptionMetr
 }
 
 /**
- * A caption's words in lines: three at the most, none longer than 64 characters nor wider than `maxWidth` as
- * `measure` has it. What does not fit ends in an ellipsis.
+ * A caption's words in lines: three at the most unless `lines` says fewer, none longer than 64 characters nor
+ * wider than `maxWidth` as `measure` has it. What does not fit ends in an ellipsis.
  */
-export function captionLines(text: string, maxWidth: number, measure: (text: string) => number): string[] {
-  return wrapText(text, maxWidth, (line) => (line.length > CAPTION_CHARS ? Number.POSITIVE_INFINITY : measure(line)), CAPTION_LINES)
+export function captionLines(text: string, maxWidth: number, measure: (text: string) => number, lines = CAPTION_LINES): string[] {
+  return wrapText(text, maxWidth, (line) => (line.length > CAPTION_CHARS ? Number.POSITIVE_INFINITY : measure(line)), lines)
 }
 
 /** How tall a caption of so many lines is, with or without a title. */

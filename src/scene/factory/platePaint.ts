@@ -11,7 +11,7 @@ import { beginPaint, plateFont } from './plate'
 import type { Plate } from './plate'
 import { CALLOUT_TAIL, wrapText } from './plateLayout'
 import type { Tail } from './plateLayout'
-import { CAPTION_CHARS, captionHeight, captionLines, captionMetrics } from './stageText'
+import { captionHeight, captionLines, captionMetrics } from './stageText'
 import { drawSign } from './waitPaint'
 
 /**
@@ -186,12 +186,12 @@ export interface CaptionSpec {
 export { CAPTION_LARGE } from './stageText'
 
 /** The caption's panel: dark, as subtitles are, on a light diagram and on a dark one alike. */
-const PANEL = 'rgba(14, 16, 22, 0.9)'
+export const PANEL = 'rgba(14, 16, 22, 0.9)'
 /** The panel's colour with nothing seen through it: what is knocked out of a filled sign in the legend. */
 const PANEL_SOLID = '#0e1016'
-const PANEL_EDGE = 'rgba(255, 255, 255, 0.18)'
-const PANEL_INK = '#ffffff'
-const PANEL_MUTED = 'rgba(255, 255, 255, 0.7)'
+export const PANEL_EDGE = 'rgba(255, 255, 255, 0.18)'
+export const PANEL_INK = '#ffffff'
+export const PANEL_MUTED = 'rgba(255, 255, 255, 0.7)'
 
 /**
  * Paints the caption: one short paragraph on a dark panel, as subtitles are, so that it reads on a light
@@ -217,7 +217,7 @@ export function paintCaption(plate: Plate, spec: CaptionSpec): CalloutSize {
   let title = spec.title?.trim() ?? ''
   if (title !== '') {
     context.font = plateFont(700, metrics.titleFont)
-    title = wrapText(title, room, (text) => (text.length > CAPTION_CHARS ? Number.POSITIVE_INFINITY : context.measureText(text).width), 1)[0] ?? ''
+    title = captionLines(title, room, (text) => context.measureText(text).width, 1)[0] ?? ''
     wide = Math.max(wide, context.measureText(title).width)
   }
   const width = Math.ceil(wide + metrics.padX * 2 + stripe)

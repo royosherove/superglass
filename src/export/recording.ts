@@ -6,10 +6,13 @@ import { stateAt } from '../record/take'
 import type { Take, TakeMoment } from '../record/take'
 import { selectedAt } from '../record/takeSelected'
 import { bridge } from '../scene/bridge'
+import { loadPlateFonts } from '../scene/factory/plate'
 import { useUI } from '../store/uiStore'
 import { NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, STAGE_IS_HELD } from '../ui/record/recordWords'
 import type { CaptureSession, PixelSize } from './capture'
 import { downloadBlob, exportFileName } from './download'
+import { drawLabel, labelAt, someLabel } from './filmLabel'
+import type { FilmLabel } from './filmLabel'
 import { FORMAT_NAME, storyLimit } from './filmLimits'
 import type { VideoFormat, VideoPlan } from './video'
 
@@ -29,10 +32,12 @@ import type { VideoFormat, VideoPlan } from './video'
  * take held selected at that millisecond in a field of its own (`filmSelection`), which the outline of a shape
  * and the handles read: the selection of the person is never written by a film and is in no picture of it.
  *
- * THE POINTER IS DRAWN ON A COPY. Where it is asked for and the take holds where a hand moved the pointer, each
- * picture is copied to a canvas of the film's own, the arrow of the take at that millisecond is drawn on the
- * copy (../record/pointerMark.ts), and the sink reads the copy. The stage is never drawn on. The arrow is as
- * large beside the drawing as a pointer was on the screen, in every size of the film.
+ * THE POINTER AND THE LABEL ARE DRAWN ON A COPY. Where the pointer is asked for and the take holds where a hand
+ * moved it, or labels are asked for and the take says one (./filmLabel.ts), each picture is copied to a canvas
+ * of the film's own, the label of the take at that millisecond is drawn on the copy and over it the arrow
+ * (../record/pointerMark.ts), and the sink reads the copy. The stage is never drawn on. The arrow is as
+ * large beside the drawing as a pointer was on the screen, in every size of the film. A label is written in
+ * the letters of the plates of the stage, which are loaded before the film waits for the stage.
  *
  * THE DATA FLOW IS THE TAKE'S. With each picture the player asks of the flow what the take was asked by that
  * millisecond, and the time of the picture then steps it, the frame loop stopped: every film of a take holds
@@ -51,6 +56,8 @@ import type { VideoFormat, VideoPlan } from './video'
  * take, the last one its end, and the sink learns its colours from them: a take that begins on an empty canvas
  * still has the colours of what came later. No time of the flow passes in those moments, and the first picture
  * starts the flow of the take from the press anew: the film holds the packets of a film that learnt nothing.
+ * In a film that shows labels the last of those moments holds the panel of one, whether the take says one
+ * there or not: the colours of the panel are colours of the film.
  *
  * The plan is pure. What encodes and what captures is asked for when a film is made, not when this file is read.
  */
@@ -63,14 +70,16 @@ export const TAKE_SIZES = ['recorded', 'fullHd'] as const
 export type TakeFilmSize = (typeof TAKE_SIZES)[number]
 
 /**
- * What a person chooses of a film: its kind of file, its size, whether it shows the pointer and whether it shows
- * the tools that lie in the canvas (the grid); where one of the two is not said it does not.
+ * What a person chooses of a film: its kind of file, its size, whether it shows the pointer, whether it shows
+ * the tools that lie in the canvas (the grid) and whether it writes labels (the name of the phase that held the
+ * stage); where one of the three is not said it does not.
  */
 export interface TakeFilmChoice {
   readonly kind: VideoFormat
   readonly size: TakeFilmSize
   readonly pointer?: boolean
   readonly canvasTools?: boolean
+  readonly labels?: boolean
 }
 
 /** The film until something else is chosen. */
@@ -147,29 +156,39 @@ export function stageInFilm(film: PixelSize, stage: PixelSize): { scale: number;
   return { scale, left: (film.width - stage.width * scale) / 2, top: (film.height - stage.height * scale) / 2 }
 }
 
-/** Said where this browser gives no canvas to copy the pictures of a film to. */
+/** Said where this browser gives no canvas to copy the pictures of a film to: of a film that shows the pointer, and of one that writes labels alone. */
 export const NO_COPY_FOR_POINTER = 'This browser cannot draw the pointer into a film. Turn off Pointer and save again.'
+export const NO_COPY_FOR_LABEL = 'This browser cannot write words into a film. Save it again without them.'
+
+/** What a film draws over its pictures: the arrow of the pointer, and the labels of a take that says one; `label` is one of them. */
+interface DrawnOver {
+  readonly pointer: boolean
+  readonly label: FilmLabel | null
+}
 
 /**
- * The pictures of a film with the pointer of the take on them: a canvas of the size of the film, which the sink
- * reads in place of the stage's. `copy` lays on it the picture that the stage's canvas holds, whole, and over
- * it the mark of the take at `ms`. `stage`: the size of the stage on the screen.
+ * The pictures of a film with what is drawn over them: a canvas of the size of the film, which the sink reads in
+ * place of the stage's. `copy` lays on it the picture that the stage's canvas holds, whole, over it the label of
+ * the take at `ms` and over that the mark of the pointer. With `learns` a moment that says no label holds one
+ * all the same: a sink that learns its colours from the copy learns those of the panel. `stage`: the size of
+ * the stage on the screen.
  */
-function picturesWithPointer(take: Take, drawn: HTMLCanvasElement, film: PixelSize, stage: PixelSize): { canvas: HTMLCanvasElement; copy: (ms: number) => void } {
+function picturesDrawnOver(take: Take, drawn: HTMLCanvasElement, film: PixelSize, stage: PixelSize, onTop: DrawnOver): { canvas: HTMLCanvasElement; copy: (ms: number, learns?: boolean) => void } {
   const canvas = document.createElement('canvas')
   canvas.width = film.width
   canvas.height = film.height
   const pen = canvas.getContext('2d')
-  if (!pen) throw new Error(NO_COPY_FOR_POINTER)
+  if (!pen) throw new Error(onTop.pointer ? NO_COPY_FOR_POINTER : NO_COPY_FOR_LABEL)
   const { scale, left, top } = stageInFilm(film, stage)
   return {
     canvas,
-    copy(ms) {
-      // The picture takes the place of the last one, its clear pixels too; the mark is laid over it.
+    copy(ms, learns = false) {
+      // The picture takes the place of the last one, its clear pixels too; the label and the mark are laid over it.
       pen.globalCompositeOperation = 'copy'
       pen.drawImage(drawn, 0, 0, film.width, film.height)
       pen.globalCompositeOperation = 'source-over'
-      const mark = markAt(take, ms)
+      if (onTop.label) drawLabel(pen, labelAt(take, ms) ?? (learns ? onTop.label : null), film)
+      const mark = onTop.pointer ? markAt(take, ms) : null
       if (mark) drawMark(pen, mark.ring, left + mark.x * stage.width * scale, top + mark.y * stage.height * scale, scale)
     },
   }
@@ -201,15 +220,18 @@ function asClip(plan: TakeFilmPlan): VideoPlan {
  * track and no sound, or a GIF that loops. With `pointer` it shows the pointer of the take as a drawn arrow, with
  * a ring at a press; a take that holds no pointer gives the film that it gives without. With `canvasTools` it
  * shows the grid where the drawing of the take showed its grid, and the outline and the handles of what the take
- * held selected. Rejects with a sentence where the take is no film of that kind, where
+ * held selected. With `labels` it writes, on a panel at the bottom of each picture in which a phase held the
+ * stage, the name of that phase and its place among the phases; a take that says no label gives the film that
+ * it gives without. Rejects with a sentence where the take is no film of that kind, where
  * this browser cannot write the kind, where another drawing has taken the stage since the press or
  * where a drag or an export holds the drawing (nothing is touched in any of these); with an `AbortError` where
  * it was ended before its last picture; with the error itself where the encoder or the capture failed. The
  * drawing, its steps of Undo, its mark, the view and the selection are the person's again in every case.
  */
-export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size = TAKE_FILM_FIRST.size, pointer = false, canvasTools = false, progress, signal }: FilmHears = {}): Promise<Blob> {
+export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size = TAKE_FILM_FIRST.size, pointer = false, canvasTools = false, labels = false, progress, signal }: FilmHears = {}): Promise<Blob> {
   const refused = takeRefused(take.length, kind)
   if (refused) throw new Error(refused)
+  const onTop: DrawnOver = { pointer: pointer && holdsPointer(take), label: labels ? someLabel(take) : null }
   const over = new AbortController()
   const stop = (): void => over.abort()
   if (signal?.aborted) stop()
@@ -220,6 +242,8 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
   try {
     const [video, capture] = await Promise.all([import('./video'), import('./capture')])
     if (!(await video.canRecord(kind))) throw new Error(video.cannotRecordMessage(kind))
+    // A pen that is asked for letters which the page has not used yet writes in others, without a word.
+    if (onTop.label) await loadPlateFonts()
 
     return await capture.withCaptureLock(async () => {
       over.signal.throwIfAborted()
@@ -229,7 +253,7 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
       if (!root || !pixels) throw new Error(STAGE_IS_HELD)
       const plan = planTakeFilm(take.length, pixels, { kind, size })
       // Made first: a browser that cannot encode this size says so before the stage is touched.
-      const marked = pointer && holdsPointer(take) ? picturesWithPointer(take, root.gl.domElement, plan, root.size) : null
+      const marked = onTop.pointer || onTop.label ? picturesDrawnOver(take, root.gl.domElement, plan, root.size, onTop) : null
       const canvas = marked?.canvas ?? root.gl.domElement
       const sink = kind === 'gif' ? await video.createGifSink(canvas, asClip(plan)) : await video.createVideoSink(canvas, asClip(plan), kind)
       let session: CaptureSession | null = null
@@ -302,7 +326,7 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
           for (let moment = 0; moment < sink.samples; moment++) {
             const ms = learnMs(take.length, moment, sink.samples)
             await draw(ms, 0)
-            marked?.copy(ms)
+            marked?.copy(ms, moment === sink.samples - 1)
             sink.learn()
           }
           for (let index = 0; index < plan.frames; index++) {

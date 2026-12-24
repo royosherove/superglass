@@ -19,6 +19,10 @@ import type { LookRest, TakeHead } from './takeLooking'
  * whether it played, and what was asked of it since. The simulation gives the same packets for the same run
  * and the same asks (../sim/engine.ts), so a replay and every film show them as they flowed.
  *
+ * Of the commands a take holds which were chosen while it ran: the id of each with its time, and whether a key
+ * ran it (./takeCommands.ts). It holds no title, not the key, and nothing of the menu or the bar it was chosen
+ * in. They are in memory alone: a take that is kept is written without them.
+ *
  * Pure: `stateAt` is the one place that says what a take shows at a time.
  */
 
@@ -71,6 +75,12 @@ export interface PointerPlace {
 /** At the most this many entries of the pointer are in one take: `TAKE_RATE` a second, and one at the press. */
 export const TAKE_POINTER_MOST = (TAKE_MOST_MS / 1000) * TAKE_RATE + 1
 
+/** A command that was chosen: its id as the registry of commands holds it, and whether a key ran it. */
+export interface TakeCommand {
+  readonly id: string
+  readonly byKey: boolean
+}
+
 /** The flow of a take that holds none: nothing flows. */
 export const STILL_FLOW: TakeFlow = { run: null, playing: false, controls: [] }
 
@@ -107,6 +117,11 @@ export interface Take {
    * selection was noted (./takeSelected.ts reads it).
    */
   readonly selection?: ReadonlyArray<At<Selection>>
+  /**
+   * The commands that were chosen, in the order of their time, in whole milliseconds (./takeCommands.ts reads
+   * it). None in a take in which no command was chosen, and in one that was made before they were noted.
+   */
+  readonly commands?: ReadonlyArray<At<TakeCommand>>
   /** From the press to Stop, in milliseconds. */
   readonly length: number
   /** It ended by itself at `TAKE_MOST_MS`. */

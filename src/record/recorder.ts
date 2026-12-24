@@ -1,9 +1,12 @@
+import { chordThatRuns, getCommand, onCommandRan } from '../commands/registry'
 import type { ArchDocument, CameraPose, Selection } from '../model/types'
 import { bridge } from '../scene/bridge'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
+import { MODES, RECORDINGS_COMMAND } from '../ui/modes/words'
 import { sameLook, samePose, TAKE_GAP_MS, TAKE_MOST_MS, TAKE_POINTER_MOST } from './take'
-import type { At, PointerPlace, Take, TakeLook } from './take'
+import type { At, PointerPlace, Take, TakeCommand, TakeLook } from './take'
+import { noteCommands } from './takeCommands'
 import { hearFlow } from './takeFlow'
 import { headOf, restOf } from './takeLooking'
 import { idsIn, NOTHING_SELECTED, sameSelected, TAKE_SELECTED_IDS_MOST, TAKE_SELECTED_MOST } from './takeSelected'
@@ -17,8 +20,9 @@ import { idsIn, NOTHING_SELECTED, sameSelected, TAKE_SELECTED_IDS_MOST, TAKE_SEL
  * of it: Play, Pause, Stop, a burst (./takeFlow.ts). Of the pointer it notes where a hand moved it over the
  * canvas since the press and whether a button was down, never where it rested and nothing while it is over a
  * bar or a window. Of the selection it notes the shapes and the connectors that the store holds selected, as the
- * object of the store itself, where they differ from the last that were noted. Nothing else is copied. Nothing
- * listens before the press or after Stop.
+ * object of the store itself, where they differ from the last that were noted. Of the commands it notes which
+ * were chosen, by their ids, and whether a key ran each. Nothing else is copied. Nothing listens before the press
+ * or after Stop.
  */
 
 /** The way of looking that the stage has now. */
@@ -97,6 +101,31 @@ function samePlace(a: PointerPlace | null, b: PointerPlace | null): boolean {
   return a === b || (a !== null && b !== null && a.x === b.x && a.y === b.y && a.down === b.down)
 }
 
+/** The commands of Record itself: a take says what was done to the drawing, not how the take was made. */
+const RECORDS_OWN: ReadonlySet<string> = new Set([MODES.record.command, RECORDINGS_COMMAND.command])
+
+interface CommandsHeard {
+  track: ReadonlyArray<At<TakeCommand>>
+  /** The recorder looked at the stage. */
+  looked: () => void
+  stop: () => void
+}
+
+/**
+ * The commands that are chosen, from the press on Record: the one place that tells that a command ran is heard
+ * (../commands/registry.ts), whatever ran it: a menu, a button, the list of commands, a key. A hidden command is
+ * not noted, nor Record's own.
+ */
+function hearCommands(ms: () => number): CommandsHeard {
+  const { track, chosen, looked } = noteCommands()
+  const stop = onCommandRan((id) => {
+    const command = getCommand(id)
+    if (!command || command.hidden || RECORDS_OWN.has(id)) return
+    chosen(ms(), { id, byKey: chordThatRuns() !== null })
+  })
+  return { track, looked, stop }
+}
+
 export interface Taking {
   /** Notes what changed since the last look. True once the take is as long as a take may be, or holds as many controls of the flow as one may. */
   look: () => boolean
@@ -144,6 +173,7 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
 
   const elapsed = (): number => Math.min(now() - began, TAKE_MOST_MS)
   const flow = hearFlow(elapsed)
+  const commands = hearCommands(elapsed)
   /** `last`: the look at Stop, which is noted however short the time since the entry before it. */
   const note = (ms: number, last: boolean, withDrawing: boolean): void => {
     const way = lookNow()
@@ -172,6 +202,7 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
     }
     const held = useUI.getState().selection
     if (!closed && !sameSelected(held, selected) && (last || ms - selectedAt >= TAKE_GAP_MS)) noteSelected(ms, held)
+    commands.looked()
   }
   return {
     look: () => {
@@ -185,7 +216,22 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
       note(length, true, withDrawing)
       flow.stop()
       hand.stop()
-      return { head, drawing, pose, look, states, poses, looks, flow: flow.flow, ...(pointer.length > 0 && { pointer }), ...(selection.length > 0 && { selection }), length, full: length >= TAKE_MOST_MS }
+      commands.stop()
+      return {
+        head,
+        drawing,
+        pose,
+        look,
+        states,
+        poses,
+        looks,
+        flow: flow.flow,
+        ...(pointer.length > 0 && { pointer }),
+        ...(selection.length > 0 && { selection }),
+        ...(commands.track.length > 0 && { commands: commands.track }),
+        length,
+        full: length >= TAKE_MOST_MS,
+      }
     },
   }
 }

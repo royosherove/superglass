@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument } from '../model/defaults'
-import type { CameraPose, Selection } from '../model/types'
-import { expectSame, HOME, onStage, personNow, personOnStage, said } from '../record/replayTestkit'
+import type { CameraPose, Phase, Selection } from '../model/types'
+import { drawMark, markAt } from '../record/pointerMark'
+import { expectSame, HOME, onStage, personNow, personOnStage, said, SEEN } from '../record/replayTestkit'
 import { saveTake, useTake } from '../record/takeSession'
 import { stateAt, TAKE_MOST_MS, TAKE_RATE } from '../record/take'
 import type { Take } from '../record/take'
@@ -16,8 +17,9 @@ import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, SAVING_STOPPED, STAGE_IS_HELD } from '../ui/record/recordWords'
 import * as download from './download'
+import { drawLabel, labelAt } from './filmLabel'
 import { STORY_LIMITS } from './filmLimits'
-import { filmTake, frameMs, learnMs, NO_COPY_FOR_POINTER, planTakeFilm, saveTakeFilm, stageInFilm, TAKE_FILM, TAKE_FILM_FIRST, TAKE_KINDS, takeRefused, takeTooLong } from './recording'
+import { filmTake, frameMs, learnMs, NO_COPY_FOR_LABEL, NO_COPY_FOR_POINTER, planTakeFilm, saveTakeFilm, stageInFilm, TAKE_FILM, TAKE_FILM_FIRST, TAKE_KINDS, takeRefused, takeTooLong } from './recording'
 import type { TakeFilmChoice } from './recording'
 import { BOXES_READ_AT_MOST, filmMeasured, headOfFilm, keptHeadAsText, keptHeadOfText, notOfSlideKind } from './testing/filmMeasured'
 import writtenFilmHead from './testing/writtenFilmHead.kept.txt?raw'
@@ -57,6 +59,13 @@ const made = vi.hoisted(() => ({
   keptSelected: [] as Array<Selection | null>,
   captureEnds: 0,
   cancels: 0,
+  /** The drawing on the stage, as its text, and the count of the sinks that were made, each time the letters of the plates were asked for. */
+  letters: [] as Array<{ stage: string; sinks: number }>,
+}))
+
+vi.mock('../scene/factory/plate', async (house) => ({
+  ...(await house<typeof import('../scene/factory/plate')>()),
+  loadPlateFonts: async () => void made.letters.push({ stage: said(onStage()), sinks: made.sinks.length }),
 }))
 
 vi.mock('./video', () => {
@@ -121,7 +130,7 @@ vi.mock('./capture', () => ({
 const CANVAS = { width: 1280, height: 720 }
 
 beforeEach(() => {
-  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, toolsShown: [], learntSelected: [], keptSelected: [], captureEnds: 0, cancels: 0 })
+  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, toolsShown: [], learntSelected: [], keptSelected: [], captureEnds: 0, cancels: 0, letters: [] })
   let pose = HOME
   bridge.camera = {
     getPose: () => pose,
@@ -714,6 +723,152 @@ describe('the pointer in the film of a take', () => {
     const take = handOnStage()
     const before = person()
     await expect(filmTake(take, { pointer: true })).rejects.toThrow(NO_COPY_FOR_POINTER)
+    expect([made.sinks.length, made.captures.length]).toEqual([0, 0])
+    expectSame(before, person())
+  })
+})
+
+describe('the label in the film of a take', () => {
+  /** The canvas of the stage, what was asked of the pen of the canvas that the film copies its pictures to, and the canvases that were asked for a pen. */
+  const stage = document.createElement('canvas')
+  let asked: string[] = []
+  let penOf: HTMLCanvasElement[] = []
+  let pen: CanvasRenderingContext2D
+  const PHASES: Phase[] = [
+    { id: 'winter', name: 'Winter' },
+    { id: 'spring', name: 'Spring thaw' },
+  ]
+  /** A hand comes onto the canvas at a tenth of a second, presses at an eighth and leaves at a quarter of a second. */
+  const HAND = [
+    { ms: 100, is: { x: 0.5, y: 0.25, down: false } },
+    { ms: 125, is: { x: 0.5, y: 0.25, down: true } },
+    { ms: 250, is: null },
+  ]
+  /** The take of the rows with a hand on the canvas: it holds a pointer and no label, since its drawing has no phases. */
+  const unnamed = (): Take => ({ ...personOnStage('changed'), pointer: HAND })
+  /** The same take with two phases in its drawing: the second, which holds the stage from 120 ms to the end, has a name and a place. */
+  const named = (): Take => {
+    const take = unnamed()
+    const phased = <Drawing extends object>(drawing: Drawing): Drawing => ({ ...drawing, phases: PHASES })
+    return { ...take, drawing: phased(take.drawing), states: take.states.map(({ ms, is }) => ({ ms, is: phased(is) })) }
+  }
+  type Plan = ReturnType<typeof planTakeFilm>
+  const moments = (plan: Plan): number[] => Array.from({ length: plan.frames }, (_, index) => frameMs(plan, index))
+  /** What the pen is asked while `draw` runs, which is not kept among what the film asked. */
+  const calls = (draw: () => void): string[] => {
+    const film = asked
+    asked = []
+    draw()
+    const said = asked
+    asked = film
+    return said
+  }
+  const copied = (plan: Plan): string => `picture the stage 0 0 ${plan.width} ${plan.height}`
+  const labelled = (take: Take, ms: number, plan: Plan): string[] => calls(() => drawLabel(pen, labelAt(take, ms), plan))
+  /** The mark of a film as recorded: a pixel of the film is a pixel of the screen. */
+  const marked = (take: Take, ms: number): string[] =>
+    calls(() => {
+      const mark = markAt(take, ms)
+      if (mark) drawMark(pen, mark.ring, mark.x * CANVAS.width, mark.y * CANVAS.height, 1)
+    })
+  /** The first word of each call, without the calls that begin, fill and close a path. */
+  const order = (lines: readonly string[]): string[] => lines.map((line) => line.split(' ')[0]).filter((word) => ['picture', 'panel', 'words', 'ring', 'tip'].includes(word))
+
+  beforeEach(() => {
+    asked = []
+    penOf = []
+    const root = bridge.root
+    bridge.store = { getState: () => ({ ...root, gl: { domElement: stage } }) } as never
+    const say =
+      (word: string) =>
+      (...told: unknown[]) =>
+        void asked.push([word, ...told.map((one) => (one === stage ? 'the stage' : typeof one === 'number' ? Math.round(one * 100) / 100 : one))].join(' '))
+    pen = {
+      font: '',
+      drawImage: say('picture'),
+      beginPath: say('begin'),
+      roundRect: say('panel'),
+      fillText: say('words'),
+      measureText: (text: string) => ({ width: text.length * 8 }),
+      moveTo: say('tip'),
+      lineTo: say('line'),
+      closePath: say('close'),
+      arc: say('ring'),
+      fill: say('fill'),
+      stroke: say('stroke'),
+    } as unknown as CanvasRenderingContext2D
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+      penOf.push(this)
+      return pen as never
+    })
+  })
+
+  it.each<[string, () => Take, Partial<TakeFilmChoice>]>([
+    ['nothing is asked of a take that holds a label and a pointer', named, {}],
+    ['the label is off for a take that holds one', named, { labels: false }],
+    ['the label is asked of a take that holds none', unnamed, { labels: true }],
+  ])('reads the canvas of the stage itself, makes no copy and asks for no letters where %s', async (_, taken, hears) => {
+    await filmTake(taken(), hears)
+    expect([made.sources.length, made.sources[0] === stage, asked, made.letters]).toEqual([1, true, [], []])
+  })
+
+  it('draws with Pointer alone what it draws of a take that holds no label, call for call, and asks for no letters', async () => {
+    await filmTake(named(), { pointer: true })
+    const ofNamed = asked
+    asked = []
+    await filmTake(unnamed(), { pointer: true })
+    expect(order(asked)).toContain('tip')
+    expect([ofNamed, made.letters]).toEqual([asked, []])
+  })
+
+  it('reads copies where the label is asked and held, without Pointer too: each the picture of the stage and over it the label of its millisecond, no arrow; the letters are asked for once, before anything of the film is made', async () => {
+    const take = named()
+    const person = said(onStage())
+    await filmTake(take, { labels: true })
+    const plan = planTakeFilm(take.length, CANVAS)
+    const copy = made.sources[0] as HTMLCanvasElement
+    expect([made.sources.length, copy === stage, copy.width, copy.height, penOf]).toEqual([1, false, plan.width, plan.height, [copy]])
+    expect(asked).toEqual(moments(plan).flatMap((ms) => [copied(plan), ...labelled(take, ms, plan)]))
+    // The name stands in the pictures from 120 ms on, under its place among the phases.
+    const held = moments(plan).filter((ms) => ms >= 120).length
+    expect([held, asked.filter((line) => line.startsWith('words Phase 2 of 2 ')).length, asked.filter((line) => line.startsWith('words Spring thaw ')).length]).toEqual([5, 5, 5])
+    expect(made.letters).toEqual([{ stage: person, sinks: 0 }])
+    expect(said(onStage())).toBe(person)
+  })
+
+  it('draws the label before the arrow where both are asked and held', async () => {
+    const take = named()
+    await filmTake(take, { labels: true, pointer: true })
+    const plan = planTakeFilm(take.length, CANVAS)
+    expect(asked).toEqual(moments(plan).flatMap((ms) => [copied(plan), ...labelled(take, ms, plan), ...marked(take, ms)]))
+    // The fifth picture, at 133 ms: the panel, its two lines, the ring of the press as a dark line and a white one, the arrow.
+    const starts = asked.flatMap((line, at) => (line === copied(plan) ? [at] : []))
+    expect(order(asked.slice(starts[4], starts[5]))).toEqual(['picture', 'panel', 'panel', 'words', 'words', 'ring', 'ring', 'tip'])
+  })
+
+  it('shows a GIF the panel at the last of the moments that it learns its colours from, where the take says a label at none of them, and keeps it out of the pictures where no phase held', async () => {
+    const look = (rest: (typeof SEEN)['press']) => ({ flat: true, projection: 'perspective' as const, rest })
+    // The phase holds the stage from 130 ms to 170 ms: between the fourth and the fifth of eight moments.
+    const take: Take = { ...named(), looks: [{ ms: 130, is: look(SEEN.phase) }, { ms: 170, is: look(SEEN.press) }] }
+    expect(Array.from({ length: 8 }, (_, moment) => labelAt(take, learnMs(take.length, moment, 8)))).toEqual(Array.from({ length: 8 }, () => null))
+    await filmTake(take, { kind: 'gif', labels: true })
+    const plan = planTakeFilm(take.length, CANVAS, { kind: 'gif', size: 'recorded' })
+    const panel = labelled(take, 150, plan)
+    const learnt = Array.from({ length: 8 }, (_, moment) => [copied(plan), ...(moment === 7 ? panel : [])])
+    expect([panel.length > 0, made.learnt.length]).toEqual([true, 8])
+    expect(asked).toEqual([...learnt.flat(), ...moments(plan).flatMap((ms) => [copied(plan), ...labelled(take, ms, plan)])])
+    expect(moments(plan).map((ms) => labelled(take, ms, plan).length > 0)).toEqual([false, false, true, false, false])
+  })
+
+  it.each<[string, Partial<TakeFilmChoice>, string]>([
+    ['the label alone', { labels: true }, NO_COPY_FOR_LABEL],
+    ['the label and Pointer', { labels: true, pointer: true }, NO_COPY_FOR_POINTER],
+  ])('says so, and touches nothing, where the browser gives no canvas to copy to and %s is asked', async (_, hears, sentence) => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null)
+    const take = named()
+    const before = person()
+    expect(sentence).toMatch(/^This browser cannot /)
+    await expect(filmTake(take, hears)).rejects.toThrow(sentence)
     expect([made.sinks.length, made.captures.length]).toEqual([0, 0])
     expectSame(before, person())
   })

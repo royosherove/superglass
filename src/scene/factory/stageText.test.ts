@@ -282,6 +282,15 @@ describe('the lines of the caption', () => {
     const lines = captionLines('x'.repeat(150), 10_000, measure)
     expect(lines.map((line) => line.length)).toEqual([64, 64, 22])
   })
+
+  it('gives one line where one is asked, cut at 64 characters and at its room, and three where none is said', () => {
+    expect(captionLines('Reviewer approves.', 600, measure, 1)).toEqual(['Reviewer approves.'])
+    const [wide, ...more] = captionLines(long, 10_000, measure, 1)
+    expect([more, wide.length <= CAPTION_CHARS, wide.length > CAPTION_CHARS - 12, wide.endsWith('…')]).toEqual([[], true, true, true])
+    const [narrow, ...rest] = captionLines(long, 240, measure, 1)
+    expect([rest, measure(narrow) <= 240, narrow.endsWith('…')]).toEqual([[], true, true])
+    expect(captionLines(long, 240, measure)).toHaveLength(CAPTION_LINES)
+  })
 })
 
 describe('where the caption stands', () => {

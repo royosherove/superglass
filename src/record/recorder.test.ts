@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyOps } from '../api/ops'
+import { installHotkeys, registerCommands, runCommand, unregisterCommands } from '../commands/registry'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument, CameraPose } from '../model/types'
 import { bridge } from '../scene/bridge'
@@ -8,9 +9,11 @@ import type { CameraApi } from '../scene/bridge'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import type { UIState } from '../store/uiStore'
+import { MODES, RECORDINGS_COMMAND } from '../ui/modes/words'
 import { beginTake, record } from './recorder'
 import { TAKE_GAP_MS, TAKE_MOST_MS } from './take'
 import type { Take } from './take'
+import { TAKE_COMMANDS_MOST } from './takeCommands'
 import { restOf } from './takeLooking'
 import { NOTHING_SELECTED, TAKE_SELECTED_IDS_MOST } from './takeSelected'
 import type { LookRest } from './takeLooking'
@@ -460,5 +463,115 @@ describe('the selection in a take', () => {
       [300, 0],
     ])
     expect(track[2].is).toBe(NOTHING_SELECTED)
+  })
+})
+
+describe('the commands in a take', () => {
+  let clock = 0
+  let uninstall = (): void => {}
+  const RECORDS_OWN = [MODES.record.command, RECORDINGS_COMMAND.command]
+  const mine = ['t.align', 't.tidy', 't.greyed', 't.inner', ...RECORDS_OWN]
+  /** A look `ms` after the press. */
+  const lookAt = (taking: ReturnType<typeof beginTake>, ms: number): boolean => {
+    clock = ms
+    return taking.look()
+  }
+  const pressShiftTab = (): boolean => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', shiftKey: true, bubbles: true, cancelable: true }))
+
+  beforeEach(() => {
+    clock = 0
+    useUI.setState({ diagramTransition: null, dialog: null, selection: NOTHING_SELECTED })
+    registerCommands([
+      { id: 't.align', title: 'Align', group: 'Arrange', keys: ['Shift+Tab'], run: () => {} },
+      { id: 't.tidy', title: 'Tidy', group: 'Arrange', run: () => {} },
+      { id: 't.greyed', title: 'Greyed', group: 'Arrange', run: () => {}, enabled: () => false },
+      { id: 't.inner', title: 'Inner words', group: 'Edit', run: () => {}, hidden: true },
+      ...RECORDS_OWN.map((id) => ({ id, title: id, group: 'View' as const, run: () => {} })),
+    ])
+    uninstall = installHotkeys(window)
+  })
+
+  afterEach(() => {
+    uninstall()
+    unregisterCommands(mine)
+  })
+
+  it('holds a command that ran with its id and its time in whole milliseconds, and that no key ran it', () => {
+    const taking = beginTake(() => clock)
+    lookAt(taking, 400)
+    clock = 733.6
+    expect(runCommand('t.tidy')).toBe(true)
+    expect(taking.end().commands).toEqual([{ ms: 733, is: { id: 't.tidy', byKey: false } }])
+  })
+
+  it('says of a command that its key ran that a key did, and holds neither the key nor the title', () => {
+    const taking = beginTake(() => clock)
+    clock = 250
+    pressShiftTab()
+    const take = taking.end()
+    expect(take.commands).toEqual([{ ms: 250, is: { id: 't.align', byKey: true } }])
+    expect(JSON.stringify(take.commands)).not.toMatch(/Tab|Align/)
+  })
+
+  it('holds nothing of a command that could not run, of one that is hidden and of the two of Record itself', () => {
+    const taking = beginTake(() => clock)
+    for (const [at, id] of ['t.greyed', 't.nowhere', 't.inner', ...RECORDS_OWN].entries()) {
+      runCommand(id)
+      lookAt(taking, 100 * (at + 1))
+    }
+    expect('commands' in taking.end()).toBe(false)
+  })
+
+  it('holds the first alone of several that ran between two looks, and the next one after the look', () => {
+    const taking = beginTake(() => clock)
+    clock = 90
+    runCommand('t.inner')
+    runCommand('t.tidy')
+    clock = 95
+    pressShiftTab()
+    lookAt(taking, 100)
+    clock = 140
+    pressShiftTab()
+    runCommand('t.tidy')
+    expect(taking.end().commands).toEqual([
+      { ms: 90, is: { id: 't.tidy', byKey: false } },
+      { ms: 140, is: { id: 't.align', byKey: true } },
+    ])
+  })
+
+  it('hears nothing before the press and nothing after Stop', () => {
+    runCommand('t.tidy')
+    const taking = beginTake(() => clock)
+    lookAt(taking, 300)
+    const take = taking.end()
+    runCommand('t.tidy')
+    pressShiftTab()
+    expect('commands' in take).toBe(false)
+    const next = beginTake(() => clock)
+    runCommand('t.tidy')
+    const heard = next.end().commands
+    runCommand('t.tidy')
+    expect(heard).toHaveLength(1)
+  })
+
+  it('ends the track at its bound, and the take goes on: the drawing is still noted and the take is not full', () => {
+    const taking = beginTake(() => clock)
+    let full = false
+    for (let at = 1; at <= TAKE_COMMANDS_MOST + 5; at += 1) {
+      runCommand('t.tidy')
+      full ||= lookAt(taking, at * 40)
+    }
+    useDoc.getState().apply((draft) => void (draft.nodes.crane.position.x += 3))
+    const take = taking.end()
+    expect(full).toBe(false)
+    expect(take.commands).toHaveLength(TAKE_COMMANDS_MOST)
+    expect(take.commands?.at(-1)?.ms).toBe((TAKE_COMMANDS_MOST - 1) * 40)
+    expect(take.states.at(-1)?.is).toBe(onStage())
+  })
+
+  it('holds no track in a take in which no command ran: its keys are those of a take before commands were heard', () => {
+    const taking = beginTake(() => clock)
+    lookAt(taking, 400)
+    expect(Object.keys(taking.end()).sort()).toEqual(['drawing', 'flow', 'full', 'head', 'length', 'look', 'looks', 'pose', 'poses', 'states'])
   })
 })
