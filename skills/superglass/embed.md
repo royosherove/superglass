@@ -1,8 +1,8 @@
 # A diagram live in a web page
 
 Use this when the person wants a diagram to show live in a web page of their own, such as a report or a page of
-documentation. A reader of that page can move the diagram, zoom, and switch between flat and 3D. They cannot
-change it. For a still picture, export one: `SKILL.md`, "Exports".
+documentation. A reader of that page can move the diagram, zoom, switch between flat and 3D, turn the 3D view
+by a cube in its corner, and play the data flow. They cannot change it, and a scenario is not run there. For a still picture, export one: `SKILL.md`, "Exports".
 
 What goes into the page is a block of two lines of HTML: the element that holds the diagram, then the script
 line that loads the viewer. Write the block into the page as it comes and change no letter of it. A page with
