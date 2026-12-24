@@ -69,9 +69,12 @@ describe('the line that says how to turn the view', () => {
     expect([first, closed, line() !== null]).toEqual([['Close this hint', 'true', '×'], [null, 'How to turn the diagram', 'false', '?', 'To turn the diagram, hold Alt and drag, or right-drag. Or drag the cube.'], true])
   })
 
-  it('goes once a drag has turned the view: not at a drag that moves it, nor at the little that a finger turns before the page scrolls', () => {
+  it('goes once a drag has turned the view: not at a drag that moves it, nor at a slip of the hand, nor at what a finger turns before the browser takes it to scroll the page', () => {
     turns(40, 'pan')
     turns(3)
+    pointer('pointercancel', 'touch', window)
+    turns(20)
+    pointer('pointerdown', 'mouse', window)
     const before = line() !== null
     turns(12)
     expect([before, line()]).toEqual([true, null])

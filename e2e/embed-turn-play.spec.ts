@@ -29,6 +29,7 @@ Object.assign(window, {
     const { camera } = bridge.store.getState()
     return camera.getWorldDirection(camera.position.clone()).toArray().map((part) => Math.round(part * 1000))
   },
+  __far: () => bridge.camera.getPose().position.reduce((sum, at, axis) => sum + (at - bridge.camera.getPose().target[axis]) ** 2, 0) ** 0.5,
   __dots: () => useSim.getState().stats.inFlight,
   __file: () => JSON.stringify([useDoc.getState().revision, useDoc.getState().dirty, useDoc.getState().doc]),
 })
@@ -40,6 +41,11 @@ test.beforeAll(async () => {
   mkdirSync(FOLDER, { recursive: true })
   built = await viewerWith(FOLDER, HANDLE)
 })
+
+interface Place {
+  x: number
+  y: number
+}
 
 interface Shown {
   frame: Locator
@@ -64,7 +70,7 @@ async function opened(page: Page, block: string, wide = '100%'): Promise<Shown> 
 }
 
 const in3d = (page: Page): Promise<Shown> => opened(page, built.blockOf(built.diagram, { view: '3d', height: 480 }).div)
-const asked = <T>(stage: Frame, what: '__looks' | '__dots' | '__file'): Promise<T> => stage.evaluate((name) => (window as unknown as Record<string, () => T>)[name](), what)
+const asked = <T>(stage: Frame, what: '__far' | '__looks' | '__dots' | '__file'): Promise<T> => stage.evaluate((name) => (window as unknown as Record<string, () => T>)[name](), what)
 const looks = (stage: Frame): Promise<number[]> => rested(() => asked<number[]>(stage, '__looks'))
 const line = (stage: Frame): Locator => stage.getByRole('note')
 const play = (stage: Frame): Locator => stage.locator('[data-control="play"]')
@@ -145,12 +151,28 @@ test.describe('with a finger', () => {
     const [bar, hint] = boxes[0][1] < boxes[1][1] ? boxes : [boxes[1], boxes[0]]
     expect([bar[0] >= 0, bar[2] <= box.width, bar[3] < hint[1], hint[0] >= 0, hint[2] <= box.width - 79, hint[3] <= box.height]).toEqual([true, true, true, true, true, true])
 
-    const first = await looks(stage)
     const touch = await page.context().newCDPSession(page)
+    const fingers = async (from: Place[], to: Place[]): Promise<void> => {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: from })
+      for (let step = 1; step <= 8; step += 1) {
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: from.map((at, finger) => ({ x: at.x + ((to[finger].x - at.x) * step) / 8, y: at.y + ((to[finger].y - at.y) * step) / 8 })) })
+      }
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+    // Two fingers, one of them on the cube, zoom as anywhere on the drawing.
+    const onTheCube = { x: box.x + box.width - 42, y: box.y + box.height - 42 }
+    const beside = { x: onTheCube.x - 60, y: onTheCube.y - 120 }
+    const near = await asked<number>(stage, '__far')
+    await fingers([onTheCube, beside], [onTheCube, { x: beside.x - 80, y: beside.y - 80 }])
+    await expect.poll(() => asked<number>(stage, '__far')).toBeLessThan(near * 0.9)
+    // A finger that scrolls the page is no turn of the reader's: the line stays.
+    await fingers([{ x: box.x + 60, y: box.y + 250 }], [{ x: box.x + 62, y: box.y + 90 }])
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0)
+    await expect(line(stage)).toHaveCount(1)
+    await page.evaluate(() => scrollTo(0, 0))
+    const first = await looks(stage)
     const at = { x: box.x + 60, y: box.y + 200 }
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] })
-    for (let step = 1; step <= 8; step += 1) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x + step * 20, y: at.y + step }] })
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await fingers([at], [{ x: at.x + 160, y: at.y + 8 }])
     const turned = await looks(stage)
     await expect(line(stage)).toHaveCount(0)
     await page.touchscreen.tap(box.x + box.width - 42, box.y + box.height - 42 - 16)

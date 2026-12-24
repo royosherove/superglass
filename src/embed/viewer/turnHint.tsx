@@ -26,7 +26,7 @@ import { HINT_WORDS } from './readerBarWords'
  * the corner of the cube lies over the cube, for as long as the pointer rests on the shape of the card.
  */
 
-/** The turn of a drag, in degrees, that counts as the reader's: a finger that scrolls the page turns the view by less before the browser takes it. */
+/** The turn of a drag, in degrees, that counts as the reader's: less may be a slip of the hand. */
 const A_TURN = 8
 
 /** The least frame in which the line is told unasked, in px: in a smaller one it would stand over most of the drawing. */
@@ -78,20 +78,31 @@ function between(a: readonly number[], b: readonly number[]): number {
   return (Math.acos(Math.min(1, Math.max(-1, cosine))) * 180) / Math.PI
 }
 
-/** Calls `turned` when a drag that turned the view has ended, and when the cube turned it. Answers with the way to stop. */
+/**
+ * Calls `turned` when a drag that turned the view has ended, and when the cube turned it. A finger that scrolls
+ * the page turns the view a little until the browser takes the touch: its press is called off, and is no turn of
+ * the reader's. Answers with the way to stop.
+ */
 function hearTheTurn(turned: () => void): () => void {
+  let calledOff = false
+  const pressed = (): void => void (calledOff = false)
+  const off = (): void => void (calledOff = true)
+  window.addEventListener('pointerdown', pressed, true)
+  window.addEventListener('pointercancel', off, true)
   let from: number[] | undefined
   const stop = useUI.subscribe((ui, before) => {
     if (ui.gesture === before.gesture) return
     if (ui.gesture === 'orbit') from = looksAlong()
     else if (before.gesture === 'orbit') {
       const to = looksAlong()
-      if (from && to && between(from, to) >= A_TURN) turned()
+      if (!calledOff && from && to && between(from, to) >= A_TURN) turned()
     }
   })
   handToTheStage({ cubeTurned: turned })
   return () => {
     stop()
+    window.removeEventListener('pointerdown', pressed, true)
+    window.removeEventListener('pointercancel', off, true)
     handToTheStage({ cubeTurned: undefined })
   }
 }

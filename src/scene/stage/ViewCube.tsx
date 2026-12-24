@@ -8,7 +8,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { LABEL_FONT_FAMILY } from '../fonts'
 import { interaction } from '../interaction'
-import { handedToTheStage } from '../readersStage'
+import { handedToTheStage, stageIsAReaders } from '../readersStage'
 import { useGraphicsEpoch } from '../stageSurface'
 import { DRAG_THRESHOLD } from './constants'
 import { cubeShown, cubeStands } from './cubeShown'
@@ -96,6 +96,8 @@ export function ViewCube() {
     e.stopPropagation()
     interaction.claimPointer(e)
     turned.current = false
+    // A finger of a reader is the camera's, on the cube too: one turns the view, and with a second it zooms. A tap is still the cube's (`look`).
+    if (stageIsAReaders() && e.nativeEvent.pointerType === 'touch') return
     const rig = getRig()
     // Only the left button is the cube's: the right and the middle stay the camera's, as anywhere on the canvas.
     if (e.nativeEvent.button === 0) rig?.blockPress()
@@ -105,6 +107,8 @@ export function ViewCube() {
     let last = { x: down.clientX, y: down.clientY }
     const move = (at: PointerEvent) => {
       if (at.pointerId !== down.pointerId) return
+      // The end of the press was never heard (a menu of the system took it): the drag is over.
+      if (at.buttons === 0) return release(at)
       if (!turned.current && Math.hypot(at.clientX - down.clientX, at.clientY - down.clientY) <= DRAG_THRESHOLD.mouse) return
       turned.current = true
       rig.api.orbitBy((last.x - at.clientX) * TURN_PER_PIXEL, (last.y - at.clientY) * TURN_PER_PIXEL, { animate: false })
