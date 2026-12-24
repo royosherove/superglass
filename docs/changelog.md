@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- In a diagram in a web page a click or a tap on a shape that holds a diagram goes inside it: before,
+  only the small mark in its corner did, which is hard to hit with a finger. The pointer is a hand
+  over such a shape, its mark beats for the first seconds of a diagram that plays, and the line that
+  says how to turn the diagram says how to go inside too. "Out", or Escape, brings you back.
+
 ## 0.11.0
 
 - An agent that you connected can stand a 3D model file in a drawing. Ask it to add a model that
@@ -162,10 +169,6 @@
   their sheets. No cube stands over it: one finger drawn sideways turns it, and Fit turns it back. It is framed anew when
   the phone is turned, and drawn less finely on a phone that is too slow. Without the option
   nothing changes.
-- In a diagram in a web page a click or a tap on a shape that holds a diagram goes inside it: before,
-  only the small mark in its corner did, which is hard to hit with a finger. The pointer is a hand
-  over such a shape, its mark beats for the first seconds of a diagram that plays, and the line that
-  says how to turn the diagram says how to go inside too. "Out", or Escape, brings you back.
 - A second network example, "An office network in layers", under File, Browse examples, Network.
   It opens in 3D and shows one office on two layers: above, who shares a network (staff laptops and
   the office server in one, guest phones in another); below, what is plugged into what. A dotted
