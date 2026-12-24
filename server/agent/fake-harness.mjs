@@ -197,6 +197,14 @@ const rewriteStyle = async () => {
   return calls
 }
 
+/** Says so and stays at work with a child process until it is stopped, for `hang` and `stubborn`; `stubborn` ignores being asked. */
+const stayAtWork = async (saysSo) => {
+  if (script === 'stubborn') process.on('SIGTERM', () => undefined)
+  leaveChild()
+  saysSo()
+  await new Promise(() => setInterval(() => undefined, 1000))
+}
+
 // Exit codes are set rather than forced, so that everything written is flushed before the process ends.
 const playPlain = async () => {
   if (script === 'crash') {
@@ -219,6 +227,9 @@ const playPlain = async () => {
   if (script === 'pictures') {
     process.stdout.write(`${await playPictures(() => undefined)}\n`)
     return
+  }
+  if (script === 'hang' || script === 'stubborn') {
+    await stayAtWork(() => process.stdout.write('Working on it\n'))
   }
   if (script === 'rewrite') {
     process.stdout.write(`${(await rewriteStyle()).at(-1).said}\n`)
@@ -505,10 +516,7 @@ const play = async () => {
       break
     case 'hang':
     case 'stubborn':
-      if (script === 'stubborn') process.on('SIGTERM', () => undefined)
-      leaveChild()
-      say('Working on it')
-      await new Promise(() => setInterval(() => undefined, 1000))
+      await stayAtWork(() => say('Working on it'))
       break
     case 'flood':
       for (let index = 0; index < 400; index++) delta('x'.repeat(1000))
