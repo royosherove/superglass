@@ -13,7 +13,8 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * and the size of a saving are lit in the next window. A take of more than a minute is refused as a GIF in a
  * sentence that names MP4, and MP4 stays lit. Cancel of the window, and the window closed in the middle, end a
  * film of each kind with no file and the drawing as before. With the tick Pointer a film holds a drawn arrow
- * where the pointer was over the canvas, read here from the pictures of two GIFs of one take.
+ * where the pointer was over the canvas, read here from the pictures of two GIFs of one take. With the tick Grid
+ * a film holds the lines of the grid of the drawing, read from two GIFs of one take as well.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -310,6 +311,16 @@ function differAt(page: Page, one: Buffer, other: Buffer, index: number): Promis
   )
 }
 
+/** The film of the take as the window stands, and the path of its file. */
+async function savedFilm(page: Page): Promise<{ bytes: Buffer; path: string }> {
+  const coming = page.waitForEvent('download')
+  await exportButton(page).click()
+  const path = await (await coming).path()
+  await expect(exportWindow(page)).toBeHidden()
+  await expect.poll(() => reads(page)).toEqual(HELD)
+  return { bytes: readFileSync(path), path }
+}
+
 test('Pointer is a tick under the sizes, off at first: a GIF saved with it holds the drawn arrow where the pointer rested on the canvas, a GIF saved without it holds none, and the next window is on the tick as it was saved', async ({ page }) => {
   const errors = await openApp(page, BASIC)
   await viewAtRest(page)
@@ -332,15 +343,7 @@ test('Pointer is a tick under the sizes, off at first: a GIF saved with it holds
   await viewAtRest(page)
 
   const tick = exportWindow(page).getByRole('switch', { name: 'Pointer', exact: true })
-  /** The GIF of the take as the window stands, and the path of its file. */
-  const saved = async (): Promise<{ bytes: Buffer; path: string }> => {
-    const coming = page.waitForEvent('download')
-    await exportButton(page).click()
-    const path = await (await coming).path()
-    await expect(exportWindow(page)).toBeHidden()
-    await expect.poll(() => reads(page)).toEqual(HELD)
-    return { bytes: readFileSync(path), path }
-  }
+  const saved = () => savedFilm(page)
   await openOnTake(page)
   await kind(page, 'gif').click()
   await expect(tick).not.toBeChecked()
@@ -374,5 +377,94 @@ test('Pointer is a tick under the sizes, off at first: a GIF saved with it holds
   await openOnTake(page)
   await expect(tick).toBeChecked()
   expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('superglass.export') ?? '{}') as { recording?: unknown }).recording)).toEqual({ kind: 'gif', size: 'recorded', pointer: true })
+  expect(errors).toEqual([])
+})
+
+/** An ink for the grid that nothing else of the drawing is drawn in: red and blue well over green. */
+const GRID_INK = '#ff00ff'
+
+/**
+ * Where the picture `index` of a GIF is drawn in the ink of the grid: how many of its pixels are, and the columns
+ * and the rows of which a third or more is, each run of neighbours as its first. The browser decodes the GIF.
+ */
+function inkOfGrid(page: Page, gif: Buffer, index: number): Promise<{ pixels: number; columns: number[]; rows: number[] }> {
+  return page.evaluate(
+    async ([text, at]) => {
+      type Decoder = new (from: { data: Uint8Array; type: string }) => { decode: (which: { frameIndex: number }) => Promise<{ image: VideoFrame }> }
+      const decoder = new (window as unknown as { ImageDecoder: Decoder }).ImageDecoder({ data: Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0)), type: 'image/gif' })
+      const { image } = await decoder.decode({ frameIndex: at })
+      const pen = new OffscreenCanvas(image.displayWidth, image.displayHeight).getContext('2d')!
+      pen.drawImage(image, 0, 0)
+      image.close()
+      const { data, width, height } = pen.getImageData(0, 0, pen.canvas.width, pen.canvas.height)
+      const [inColumn, inRow] = [new Array<number>(width).fill(0), new Array<number>(height).fill(0)]
+      let pixels = 0
+      for (let y = 0; y < height; y += 1) {
+        for (let x = 0; x < width; x += 1) {
+          const from = (y * width + x) * 4
+          if (data[from] - data[from + 1] < 48 || data[from + 2] - data[from + 1] < 48) continue
+          pixels += 1
+          inColumn[x] += 1
+          inRow[y] += 1
+        }
+      }
+      /** The first of each run of neighbours of which a third or more of `along` pixels is ink. */
+      const lines = (counts: number[], along: number): number[] => counts.flatMap((count, place) => (count * 3 >= along && !(counts[place - 1] * 3 >= along) ? [place] : []))
+      return { pixels, columns: lines(inColumn, height), rows: lines(inRow, width) }
+    },
+    [gif.toString('base64'), index] as const,
+  )
+}
+
+test('Grid is a tick under Pointer, off at first: a GIF saved with it holds the lines of the grid of the drawing, a GIF saved without it holds none, and the next window is on the tick as it was saved', async ({ page }) => {
+  const errors = await openApp(page, BASIC)
+  await viewAtRest(page)
+  await page.evaluate((ink) => window.__app.useDoc.getState().updateSettings({ gridColor: ink }), GRID_INK)
+  await take(page)
+
+  const tick = exportWindow(page).getByRole('switch', { name: 'Grid', exact: true })
+  const pointer = exportWindow(page).getByRole('switch', { name: 'Pointer', exact: true })
+  await openOnTake(page)
+  await kind(page, 'gif').click()
+  await expect(tick).not.toBeChecked()
+  await expect(exportWindow(page).getByText('Draws the grid where the recording showed it.')).toBeVisible()
+  expect((await tick.boundingBox())!.y).toBeGreaterThan((await pointer.boundingBox())!.y)
+  const without = await savedFilm(page)
+  await openOnTake(page)
+  await expect(tick).not.toBeChecked()
+  // By the keyboard: the tick is reached with Tab and turned with Space.
+  await tick.focus()
+  await page.keyboard.press('Space')
+  await expect(tick).toBeChecked()
+  const gridded = await savedFilm(page)
+
+  // One take, two films of as many pictures: the one holds the ink of the grid in lines that stand and lie at one
+  // step across the picture, the other holds none of it.
+  const said = gifSaid(gridded.bytes)
+  expect(gifSaid(without.bytes)).toEqual(said)
+  keepForALook(without.path, 'grid-off.gif', said)
+  keepForALook(gridded.path, 'grid-on.gif', said)
+  for (const index of [0, said.pictures - 1]) {
+    expect((await inkOfGrid(page, without.bytes, index)).pixels).toBe(0)
+    const ink = await inkOfGrid(page, gridded.bytes, index)
+    for (const [lines, across] of [
+      [ink.columns, said.width],
+      [ink.rows, said.height],
+    ] as const) {
+      const steps = lines.slice(1).map((line, before) => line - lines[before])
+      const least = Math.min(...steps)
+      expect(lines.length).toBeGreaterThanOrEqual(3)
+      // At one step: where a line of the drawing lies on a line of the grid, the next one is whole steps away.
+      expect(steps.filter((step) => Math.abs(step - Math.round(step / least) * least) > 2)).toEqual([])
+      // From edge to edge: no line is farther from an edge of the picture than a step.
+      expect([lines[0] <= least + 2, across - lines[lines.length - 1] <= least + 2]).toEqual([true, true])
+    }
+  }
+
+  // The browser keeps the tick with the kind and the size: the next window is on it, and Pointer is as it was.
+  await openOnTake(page)
+  await expect(tick).toBeChecked()
+  await expect(pointer).not.toBeChecked()
+  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('superglass.export') ?? '{}') as { recording?: unknown }).recording)).toEqual({ kind: 'gif', size: 'recorded', canvasTools: true })
   expect(errors).toEqual([])
 })

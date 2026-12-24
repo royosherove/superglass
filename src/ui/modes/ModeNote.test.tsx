@@ -8,6 +8,8 @@ import { splitDefs } from '../../commands/meta'
 import type { CommandDef } from '../../commands/meta'
 import { PRESENTING, presentCommands } from '../../commands/present'
 import { installHotkeys, registerCommands, runCommand, unregisterCommands } from '../../commands/registry'
+import { registerSlides } from '../../commands/slides'
+import type { Slides } from '../../commands/slides'
 import { openScenario, useRun } from '../../factory'
 import type { CameraPose } from '../../model/types'
 import { setRightClickAt } from '../../scene/overlay/rightClickAt'
@@ -280,12 +282,12 @@ describe('the line while presenting', () => {
     expect(controls().map((button) => button.textContent)).toEqual(['Back←', 'Next→', 'End presentingEsc'])
   })
 
-  it('has "Save this view" in the place of the checkbox in Basic, names the drawing and its saved view, and says how a slide is made where there is none', () => {
+  it('has "Save this view" before the checkbox in Basic, names the drawing and its saved view, and says how a slide is made where there is none', () => {
     const name = useDoc.getState().doc.name
     act(() => useUI.setState({ appMode: 'basic' }))
     act(() => useUI.setState({ presenting: true }))
     expect(line()).toBe(`Presenting “${name}”. No saved view yet: place the view and press “Save this view”. Each one is a slide.`)
-    expect(controls().map((button) => button.textContent)).toEqual(['Back←', 'Next→', 'Save this viewAltShiftS', 'End presentingEsc'])
+    expect(controls().map((button) => button.textContent)).toEqual(['Back←', 'Next→', 'Save this viewAltShiftS', 'Spotlight', 'End presentingEsc'])
     expect(control('Back').disabled && control('Next').disabled).toBe(true)
     act(() => control('Save this view').click())
     expect(ran).toEqual(['view.saveView'])
@@ -294,6 +296,32 @@ describe('the line while presenting', () => {
     const saved = useDoc.getState().doc.views.length
     act(() => void useDoc.getState().saveView('Overview', pose))
     expect(line()).toBe(`Presenting “${name}”, view ${saved + 1} of ${saved + 1}, the last: “Overview”.`)
+  })
+
+  it('turns the spotlight by its checkbox in Basic too, live, with its tick, and Tab reaches it', () => {
+    act(() => useUI.setState({ appMode: 'basic' }))
+    act(() => useUI.setState({ presenting: true }))
+    const box = () => control('Spotlight')
+    expect(box().getAttribute('role')).toBe('checkbox')
+    expect(box().tabIndex).toBe(0)
+    expect(box().getAttribute('aria-checked')).toBe('true')
+    act(() => box().click())
+    expect(light.on).toBe(false)
+    act(() => useUI.setState({ toasts: [] }))
+    expect(box().getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('has no checkbox in a walk of phases in Basic, where it would turn nothing', () => {
+    let walks = true
+    const phase: Slides = { word: 'phase', count: 3, at: 1, canGoBack: false, empty: false, canGoOn: true, next: () => true, back: () => undefined, first: () => undefined, to: () => true }
+    registerSlides(() => walks, { begin: () => undefined, now: () => phase })
+    try {
+      act(() => useUI.setState({ appMode: 'basic' }))
+      act(() => useUI.setState({ presenting: true }))
+      expect(controls().map((button) => button.textContent)).toEqual(['Back←', 'Next→', 'Save this viewAltShiftS', 'End presentingEsc'])
+    } finally {
+      walks = false
+    }
   })
 
   it('has the way out of a diagram inside a shape while the stage is in one, by that command’s own title, and with Esc on it: there Esc goes back out, and "End presenting" names no key', () => {

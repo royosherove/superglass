@@ -47,6 +47,8 @@ const made = vi.hoisted(() => ({
   /** The packets of the data flow on the stage at each frame that was kept. */
   packets: [] as FlowPacket[][],
   renders: 0,
+  /** Whether the store said, at each picture that the stage drew, that the film shows the tools of the canvas. */
+  toolsShown: [] as boolean[],
   captureEnds: 0,
   cancels: 0,
 }))
@@ -93,6 +95,7 @@ vi.mock('./capture', () => ({
       // As the stage of the house: a picture moves its one clock of the flow on by the time that it is asked for.
       render: (seconds = 0) => {
         made.renders += 1
+        made.toolsShown.push(useUI.getState().filmShowsTools)
         advanceFlow(seconds, true)
       },
       end: () => {
@@ -108,7 +111,7 @@ vi.mock('./capture', () => ({
 const CANVAS = { width: 1280, height: 720 }
 
 beforeEach(() => {
-  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, captureEnds: 0, cancels: 0 })
+  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, toolsShown: [], captureEnds: 0, cancels: 0 })
   let pose = HOME
   bridge.camera = {
     getPose: () => pose,
@@ -121,7 +124,7 @@ beforeEach(() => {
 
 afterEach(() => {
   if (useDoc.getState().inGesture()) useDoc.getState().cancel()
-  useUI.setState({ diagramTransition: null, exporting: false })
+  useUI.setState({ diagramTransition: null, exporting: false, filmShowsTools: false })
   bridge.camera = null
   bridge.store = null
   vi.restoreAllMocks()
@@ -471,6 +474,75 @@ describe.each(
     useDoc.getState().cancel()
     await expect(filmTake({ ...take, length: 0 }, choice)).rejects.toThrow(NOTHING_RECORDED)
     expect(made.sinks.length).toBe(1)
+  })
+})
+
+describe.each(TAKE_KINDS)('the tools of the canvas in the film of a take, as %s', (kind) => {
+  const asked: TakeFilmChoice = { kind, size: 'recorded', canvasTools: true }
+  const toolsNow = (): boolean => useUI.getState().filmShowsTools
+  const key = (): void => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'q', bubbles: true, cancelable: true }))
+
+  it('are shown at every picture that the stage draws for a film that asked, from the first one that a sink sees, and at none after it', async () => {
+    const take = personOnStage('changed')
+    const before = person()
+    await filmTake(take, asked)
+    const plan = planTakeFilm(take.length, CANVAS, asked)
+    expect(made.toolsShown.length).toBeGreaterThanOrEqual(plan.frames + (kind === 'gif' ? made.gifLearns : 0))
+    expect(new Set(made.toolsShown)).toEqual(new Set([true]))
+    expect([toolsNow(), useUI.getState().exporting]).toEqual([false, false])
+    expectSame(before, person())
+  })
+
+  it.each([
+    ['says nothing of them', {}],
+    ['says no', { canvasTools: false }],
+  ])('are shown at no picture of a film that %s', async (_, choice) => {
+    await filmTake(personOnStage('changed'), { kind, ...choice })
+    expect(new Set(made.toolsShown)).toEqual(new Set([false]))
+    expect(toolsNow()).toBe(false)
+  })
+
+  it.each<[string, (cancel: AbortController) => void, number]>([
+    ['Cancel', (cancel) => cancel.abort(), 3],
+    ['a key', key, 3],
+    ['a press', () => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })), 3],
+    ['another drawing that comes', () => useDoc.getState().setDocument(createDocument('Pier')), 3],
+    ['a key while the capture begins', () => void (made.whileItBegins = key), 0],
+    ['an encoder that gives up', () => void (made.failsAt = 2), 0],
+    ['a capture that cannot begin', () => void (made.captureFails = true), 0],
+  ])('are shown no longer after %s ends a film that asked: the next film, which did not ask, shows none', async (_, does, after) => {
+    const take = personOnStage('changed')
+    const cancel = new AbortController()
+    if (after === 0) does(cancel)
+    else made.between = (kept) => void (kept === after && does(cancel))
+    await expect(filmTake(take, { ...asked, signal: cancel.signal })).rejects.toBeDefined()
+    expect([toolsNow(), useUI.getState().exporting]).toEqual([false, false])
+    Object.assign(made, { between: null, whileItBegins: null, failsAt: -1, captureFails: false, toolsShown: [] })
+    await filmTake(personOnStage('changed'), { kind })
+    expect(new Set(made.toolsShown)).toEqual(new Set([false]))
+  })
+
+  it('change no picture of a take: the same states and packets with them and without, of a drawing that shows its grid and of one that never did', async () => {
+    for (const showGrid of [true, false]) {
+      const take = personOnStage('changed')
+      const drawing = { ...take.drawing, settings: { ...take.drawing.settings, showGrid } }
+      const bare: Take = { ...take, drawing, states: take.states.map((state) => ({ ...state, is: { ...state.is, settings: drawing.settings } })) }
+      await filmTake(bare, { kind })
+      const [kept, packets] = [made.kept.splice(0), made.packets.splice(0)]
+      await filmTake(bare, asked)
+      expect([made.kept.splice(0), made.packets.splice(0)]).toEqual([kept, packets])
+    }
+  })
+
+  it('are shown in the film of a take of before the pointer, the head and the flow were noted, which is saved as before without them', async () => {
+    const { drawing, pose, look, states, poses, looks, length, full } = personOnStage('changed')
+    const old: Take = { drawing, pose, look, states, poses, looks, length, full }
+    await filmTake(old, { kind })
+    const kept = made.kept.splice(0)
+    made.toolsShown = []
+    await filmTake(old, asked)
+    expect(made.kept).toEqual(kept)
+    expect(new Set(made.toolsShown)).toEqual(new Set([true]))
   })
 })
 

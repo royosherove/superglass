@@ -5,13 +5,13 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Take } from '../../record/take'
 import { useTake } from '../../record/takeSession'
-import { stillTake } from '../../record/takeWrittenTestkit'
+import { stillTake, yard } from '../../record/takeWrittenTestkit'
 import type { RecordingOnWindow } from './hooks'
 import { RecordingPanel } from './RecordingPanel'
-import { POINTER_SHOWS, useRecordingEntry } from './recordingEntry'
+import { GRID_SHOWS, POINTER_SHOWS, useRecordingEntry } from './recordingEntry'
 import { useExportSettings } from './settings'
 
-/** The panel The recording as the Export window draws it: the tick Pointer under the sizes. */
+/** The panel The recording as the Export window draws it: the tick Pointer under the sizes, and the tick Grid under it. */
 
 let host: HTMLDivElement
 let root: Root
@@ -25,7 +25,8 @@ function draw(take: Take | null): void {
     root.render(<RecordingPanel recording={ON_WINDOW} error={null} />)
   })
 }
-const tick = () => host.querySelector<HTMLInputElement>('input[role="switch"]')
+/** The tick of this name, as its field names it; null where none stands. */
+const tick = (name = 'Pointer') => [...host.querySelectorAll<HTMLInputElement>('input[role="switch"]')].find((input) => document.getElementById(input.getAttribute('aria-labelledby') ?? '')?.textContent === name) ?? null
 const labels = () => [...host.querySelectorAll('label, .k-field__label')].map((label) => label.textContent)
 
 beforeEach(() => {
@@ -75,5 +76,61 @@ describe('the tick Pointer of The recording', () => {
     draw(take)
     expect([tick(), host.textContent?.includes('Pointer')]).toEqual([null, false])
     expect(host.querySelector('[aria-label="Size"]')).not.toBeNull()
+  })
+})
+
+describe('the tick Grid of The recording', () => {
+  /** The yard with its grid hidden: no film of a take on it can show one. */
+  const bare = { ...yard(), settings: { ...yard().settings, showGrid: false } }
+  const grid = () => tick('Grid')
+
+  it('stands under the tick Pointer for a take whose drawing showed its grid: off, named Grid, with what it draws', () => {
+    draw(POINTED)
+    expect([tick()?.checked, grid()?.checked]).toEqual([false, false])
+    expect(host.textContent).toContain(GRID_SHOWS)
+    expect(labels().join(' | ')).toMatch(/Size.*Pointer.*Grid/)
+    expect(tick() && grid() && (tick() as Node).compareDocumentPosition(grid() as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('is turned by a press, for this window, and turns no other tick', () => {
+    draw(POINTED)
+    act(() => grid()?.click())
+    expect([grid()?.checked, tick()?.checked, useRecordingEntry.getState().canvasTools, useRecordingEntry.getState().pointer, useExportSettings.getState().recording.canvasTools]).toEqual([true, false, true, null, undefined])
+  })
+
+  it('stands as the last film was saved', () => {
+    act(() => useExportSettings.getState().keepRecording({ kind: 'gif', size: 'recorded', canvasTools: true }))
+    draw(POINTED)
+    expect([grid()?.checked, tick()?.checked]).toEqual([true, false])
+  })
+
+  it('stands alone for a take whose drawing showed its grid and that holds no pointer', () => {
+    draw(stillTake())
+    expect([grid()?.checked, tick()]).toEqual([false, null])
+  })
+
+  it('is not offered for a take whose drawing never showed its grid, with a pointer or without', () => {
+    draw({ ...POINTED, drawing: bare })
+    expect([grid(), tick()?.checked, host.textContent?.includes('Grid')]).toEqual([null, false, false])
+    draw(stillTake(bare))
+    expect([grid(), tick()]).toEqual([null, null])
+    expect(host.querySelector('[aria-label="Size"]')).not.toBeNull()
+  })
+
+  it('reads the states of a take when the panel is first drawn and none when it is drawn again', () => {
+    let read = 0
+    const states = Array.from({ length: 300 }, (_, index) => ({
+      ms: index + 1,
+      get is() {
+        read += 1
+        return bare
+      },
+    }))
+    const take: Take = { ...stillTake(bare), states }
+    draw(take)
+    expect([grid(), read]).toEqual([null, 300])
+    draw(take)
+    act(() => useRecordingEntry.getState().setSize('fullHd'))
+    expect(read).toBe(300)
   })
 })

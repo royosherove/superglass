@@ -132,7 +132,7 @@ export const PRESENTING_CONTROLS = 'Presenting'
 /** The line's buttons that turn the slides. Their key caps are the keys of the commands they run (src/commands/present.ts). */
 export const SLIDE_BACK = 'Back'
 export const SLIDE_NEXT = 'Next'
-/** The line's checkbox in AI factory: the look of the step in hand, live (`factory.present.spotlight`). */
+/** The line's checkbox: the look of what the slide in hand is about, live (`factory.present.spotlight`). */
 export const SPOTLIGHT = 'Spotlight'
 /** The line's last button. Its key cap is the key of the command it runs. */
 export const END_PRESENTING = 'End presenting'

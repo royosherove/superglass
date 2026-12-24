@@ -532,6 +532,8 @@ for no frame itself.
   highlight: every sheet is drawn alike). Layer sheets stay if `settings.showLayerPlanes` is on; if it is off, the layers' name tabs stay alone (§4.9). A camera move
   that arrives while it is set does not re-seat the rig's focus: an exporter gets the camera back exactly as it
   found it, `getPose().target` included.
+  The grid asks `canvasToolsHidden` (`store/canvasToolsHidden.ts`) in place of the flag: the film of a recording
+  that asked for the tools of the canvas sets `useUI.filmShowsTools`, and its pictures show the grid.
 - Visibility: render only nodes on visible layers (`visibleNodes`). An edge whose two ends are on visible
   layers is drawn whole (`visibleEdges`); one with one end on a layer that is not shown is drawn from the
   shape that is seen and fades (`halfShownEdges` of `model/halfShown.ts`; §4.4, "Ghost lines, the connectors").
@@ -2816,9 +2818,9 @@ paper: a working note that is not published ([CONTRIBUTING.md](../CONTRIBUTING.m
   screen. While someone presents, what is active is lit and the
   rest steps back a little, for as long as "Spotlight while presenting" is on, as it is at first
   (`factory.present.spotlight` in `src/commands/defs/roomLight.ts`): one switch, kept in this browser
-  (`useUI.roomLight`), with no key. What the look is and where it holds is the playback's: `lightWanted` of
-  `src/factory/playback.ts` is the one place that says where a room is looked after (someone presents, in AI
-  factory, and no picture is being taken), and in front of a room with the spotlight on the beat in hand of a run
+  (`useUI.roomLight`), with no key, in both interfaces. In AI factory what the look is and where it holds is the
+  playback's: `lightWanted` of `src/factory/playback.ts` is the one place that says where a room is looked after
+  there (someone presents, in AI factory, and no picture is being taken), and in front of a room with the spotlight on the beat in hand of a run
   that goes in steps (Build and Story) is lit whether or not the view asked for it (`litWanted`). A run that goes
   in time (Simulate, Observe, Bottleneck) has no beat in hand: there the last term of `litWanted` is the work. Where
   no card, no spotlight of a view and no lens lights anything, each shape and connector stands as far forward as it
@@ -2831,7 +2833,16 @@ paper: a working note that is not published ([CONTRIBUTING.md](../CONTRIBUTING.m
   keeps how far, shape by shape (`setNameStep`, written by `ClearOfLitRing` of `NodeLabel.tsx` alone), and what
   hangs under that name asks `nameStep` and hangs under the name where it is. How far from a lit shape a name begins
   is one number, `litNameClear(stageWidth)` of `scene/nodes/ring.ts`, for the drawing's own name and for the
-  readable names (§4.23). A scenario has two parts, its lead (the one piece of work it follows) and its load
+  readable names (§4.23). In Basic a slide is a saved view, and `src/factory/slideLight.ts` is the one place that
+  says where a room is looked after there (someone presents, in Basic, no picture is being taken, the spotlight is
+  on and a set stands). A slide is about the shapes that the view in hand shows whole: every corner of the shape's
+  box and of the name under it is drawn inside the stage (`wholeOnSlide` of `src/commands/slideWhole.ts`, a pure
+  rule; a zone stands out with a shape in it, a connector where both its ends do, and nothing stands out where no
+  shape is whole or none is left). `src/commands/slides.ts` reads that set once, a frame after the camera has
+  arrived on the view, and takes it off when the next trip starts, when presenting ends and when another diagram
+  comes onto the stage. What stands out is drawn as it is and the rest keeps 0.7 of its strength, at once, with no
+  ring: the two looks of the stage (`stationLook`, `connectorLook`) answer by `inSlideLight` in Basic. A scenario
+  has two parts, its lead (the one piece of work it follows) and its load
   (everything else it sends), and a view says which of the two it plays.
 - **The model** (`src/model/types.ts`, the last part; `src/model/factory.ts`): a shape, a connector and the
   document each have an optional `factory`: what the shape does in a run (`NodeFactory`), what the connector
@@ -5028,8 +5039,9 @@ four) · `factory.panel` Shift+J (the open view's own tab of the side
 panel; again goes back to Design) · `factory.dock` Y (the dock under the stage) · `factory.present` Shift+5
 (presents on a bare stage, in every view and in Basic; again stops. `src/commands/present.ts` holds the one way in,
 `startPresenting()`, and the one answer to presenting being over: whatever ends it only sets `useUI.presenting` to
-false) · `factory.present.spotlight` ("Spotlight while presenting": a switch with no key, kept in this browser;
-for a run in steps and a run in time alike, §4.20) · `factory.lens.next` 9 (the next lens: what the shapes show
+false) · `factory.present.spotlight` ("Spotlight while presenting": a switch with no key, kept in this browser,
+in both interfaces and filed under View in Basic; for a run in steps and a run in time alike, and in Basic for what
+the saved view in hand shows whole, §4.20) · `factory.lens.next` 9 (the next lens: what the shapes show
 and what is lit; a lens that needs a run is passed over while no run is on the stage) ·
 `factory.lens.none|setup|by|memory|unattended|record|people|waiting|load|cost|time|outcomes|teams` (the thirteen
 lenses, one list for every view; each view remembers its own) · `factory.waits` Alt+W (what work waits for:

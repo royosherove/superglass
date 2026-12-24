@@ -18,7 +18,12 @@ import type { VideoFormat, VideoPlan } from './video'
  * (`stateAt`), the player of takes lays it on the stage on its loan of the drawing (../record/player.ts), and
  * the stage draws it with its frame loop stopped, as it draws every clip. So the same take gives the same
  * pictures every time, at any speed of the machine (the encoder may write them as other bytes), and the film
- * holds what a picture of the stage holds: no grid, no handle and no bar.
+ * holds what a picture of the stage holds: no handle, no bar and, unless it is asked for, no grid.
+ *
+ * THE TOOLS OF THE CANVAS ARE SHOWN WHERE THEY ARE ASKED FOR. With `canvasTools` the store says, for as long as
+ * the pictures are drawn, that this film shows them (../store/canvasToolsHidden.ts): from before the first moment
+ * that a sink sees to whatever ends the film. The grid reads it: the film then shows the grid in the parts of the
+ * take in which the drawing showed its grid, as the canvas draws it.
  *
  * THE POINTER IS DRAWN ON A COPY. Where it is asked for and the take holds where a hand moved the pointer, each
  * picture is copied to a canvas of the film's own, the arrow of the take at that millisecond is drawn on the
@@ -53,11 +58,15 @@ export const TAKE_KINDS = ['mp4', 'gif', 'webm'] as const satisfies readonly Vid
 export const TAKE_SIZES = ['recorded', 'fullHd'] as const
 export type TakeFilmSize = (typeof TAKE_SIZES)[number]
 
-/** What a person chooses of a film: its kind of file, its size, and whether it shows the pointer; where that is not said it does not. */
+/**
+ * What a person chooses of a film: its kind of file, its size, whether it shows the pointer and whether it shows
+ * the tools that lie in the canvas (the grid); where one of the two is not said it does not.
+ */
 export interface TakeFilmChoice {
   readonly kind: VideoFormat
   readonly size: TakeFilmSize
   readonly pointer?: boolean
+  readonly canvasTools?: boolean
 }
 
 /** The film until something else is chosen. */
@@ -186,13 +195,14 @@ function asClip(plan: TakeFilmPlan): VideoPlan {
 /**
  * Makes the film of `take` in the kind and size asked for (an MP4 as recorded where nothing is said): one video
  * track and no sound, or a GIF that loops. With `pointer` it shows the pointer of the take as a drawn arrow, with
- * a ring at a press; a take that holds no pointer gives the film that it gives without. Rejects with a sentence where the take is no film of that kind, where
+ * a ring at a press; a take that holds no pointer gives the film that it gives without. With `canvasTools` it
+ * shows the grid where the drawing of the take showed its grid. Rejects with a sentence where the take is no film of that kind, where
  * this browser cannot write the kind, where another drawing has taken the stage since the press or
  * where a drag or an export holds the drawing (nothing is touched in any of these); with an `AbortError` where
  * it was ended before its last picture; with the error itself where the encoder or the capture failed. The
  * drawing, its steps of Undo, its mark, the view and the selection are the person's again in every case.
  */
-export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size = TAKE_FILM_FIRST.size, pointer = false, progress, signal }: FilmHears = {}): Promise<Blob> {
+export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size = TAKE_FILM_FIRST.size, pointer = false, canvasTools = false, progress, signal }: FilmHears = {}): Promise<Blob> {
   const refused = takeRefused(take.length, kind)
   if (refused) throw new Error(refused)
   const over = new AbortController()
@@ -219,11 +229,15 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
       const sink = kind === 'gif' ? await video.createGifSink(canvas, asClip(plan)) : await video.createVideoSink(canvas, asClip(plan), kind)
       let session: CaptureSession | null = null
       let replay: Replay | null = null
-      /** The capture ends, then the loan; and the flag of a capture is off as before the film (the capture found it set by the loan, and sets it so again as it ends). */
+      /**
+       * The capture ends, then the loan; the flag of a capture is off as before the film (the capture found it
+       * set by the loan, and sets it so again as it ends), and no later capture shows the tools of the canvas.
+       */
       const back = (): void => {
         session?.end()
         replay?.end()
         if (useUI.getState().exporting) useUI.getState().setExporting(false)
+        if (useUI.getState().filmShowsTools) useUI.setState({ filmShowsTools: false })
       }
       try {
         over.signal.throwIfAborted()
@@ -234,6 +248,8 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
         const loan = play(take, { stepped: true, ended: () => (stop(), back()) })
         if (!loan) throw new Error(STAGE_IS_HELD)
         replay = loan
+        // Before the first picture that the stage draws: a GIF learns the colours of the tools with the rest.
+        if (canvasTools) useUI.setState({ filmShowsTools: true })
         try {
           const stage = await capture.beginCapture({ width: plan.width, height: plan.height })
           session = stage

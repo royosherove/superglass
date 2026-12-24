@@ -273,6 +273,8 @@ export interface UIState {
   dialog: DialogId | null
   /** True while an export is rendering: the scene hides editor-only visuals (grid, handles, gizmos, hover). */
   exporting: boolean
+  /** True while the film of a recording that asked for the tools of the canvas is drawn: ./canvasToolsHidden.ts answers what a capture then hides. */
+  filmShowsTools: boolean
   toasts: Toast[]
 
   setTool: (tool: Tool) => void
@@ -577,6 +579,7 @@ export const useUI = create<UIState>()((set, get) => ({
   zoomPercent: 100,
   theme: initialTheme(),
   exporting: false,
+  filmShowsTools: false,
   toasts: [],
 
   setTool: (tool) => set({ tool, placing: tool === 'place' ? get().placing : null }),

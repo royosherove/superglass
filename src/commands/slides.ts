@@ -1,17 +1,25 @@
 import { useRun } from '../factory'
-import { ensureForAWhile } from '../factory/runStore'
+import { ensureForAWhile, runInternals } from '../factory/runStore'
 import { storyHoldsStage } from '../factory/playback'
+import { laySlideLight } from '../factory/slideLight'
+import type { SlideLight } from '../factory/slideLight'
+import type { RoutedEdge } from '../geometry/routeTypes'
 import { diagramDepth, isInsideSubDiagram, openDiagramName } from '../model/diagrams'
+import { zoneOfNode } from '../model/factory'
 import { startViewOf } from '../model/startView'
 import type { ArchDocument, CameraPose, ID, SavedView } from '../model/types'
-import { bridge } from '../scene/bridge'
+import { bridge, stageOnPage, worldToScreen } from '../scene/bridge'
 import { useSim } from '../sim/simStore'
 import { useDoc } from '../store/docStore'
+import { shapesShownIn } from '../store/selectors'
 import { useUI } from '../store/uiStore'
+import { screenBounds, selectionWorldPoints } from '../ui/inspector/anchor'
 import { goToView } from '../ui/inspector/views'
 import { inFactory } from './interface'
 import { OUT_OF_DIAGRAM, savedViewPlace } from './presentIds'
 import { onCommandRan, runCommand } from './registry'
+import { wholeOnSlide } from './slideWhole'
+import type { ShapeOnSlide } from './slideWhole'
 import { sameSize, stageAtItsSize, stageBackAt } from './stageSize'
 import type { StageSize } from './stageSize'
 
@@ -28,7 +36,8 @@ import type { StageSize } from './stageSize'
  * BASIC: a slide is a SAVED VIEW of the diagram on the stage, in the list's order, the start view first. The
  * view in hand is kept here, one for each diagram that was presented, so that out of a shape's diagram the
  * slide is the one it was. "Go to saved view 3" (Alt+3) takes that view in hand: the slide in hand is the view on
- * the stage.
+ * the stage. With the spotlight on, the shapes that the view in hand shows whole stand out and the rest steps
+ * back a little (`readSlide`): read once, when the camera has arrived on the view.
  *
  * WHAT PRESENTING TAKES IT GIVES BACK when it ends: in AI factory the camera's hold, and a stage with no run where
  * presenting made the first one; in Basic the data flow,
@@ -252,7 +261,64 @@ function viewInHand(): SavedView | undefined {
 
 function takeInHand(doc: ArchDocument, view: SavedView): void {
   inHand.set(diagramOf(doc), view.id)
+  // What stood out was the slide before's: the whole drawing stands until this one is read.
+  lightSlide(null)
   inHandChanged.tell()
+}
+
+/**
+ * Lays what stands out on the slide in hand, or takes it off (null), and asks the scene for the one frame that
+ * draws the change, as a turn of the spotlight does (the run store's touch, which a scene that is not up bears):
+ * the stage may be at rest.
+ */
+function lightSlide(light: SlideLight | null): void {
+  if (laySlideLight(light)) runInternals.touch()
+}
+
+/** A shape alone is asked about: no route of a connector is needed. */
+const NO_ROUTES: ReadonlyMap<ID, RoutedEdge> = new Map()
+
+/**
+ * The shapes on the stage (on a shown layer that is not set aside, among what "Show only" shows), each as the
+ * camera shows it at this moment: the box of its corners and of the name under it on the page, and how many of
+ * those corners the camera answered. One behind the camera is not answered and is left out of the box.
+ */
+function shapesAsShown(doc: ArchDocument): ShapeOnSlide[] {
+  const { asideLayerIds, shownNodeIds } = useUI.getState()
+  const shapes: ShapeOnSlide[] = []
+  for (const id of shapesShownIn(doc, shownNodeIds)) {
+    const node = doc.nodes[id]
+    if (asideLayerIds.includes(node.layerId)) continue
+    const corners = selectionWorldPoints(doc, [id], [], NO_ROUTES)
+    let answered = 0
+    const box = screenBounds(corners, (corner) => {
+      const at = worldToScreen(corner)
+      if (at && !at.behind && Number.isFinite(at.x) && Number.isFinite(at.y)) answered++
+      return at
+    })
+    shapes.push({ id, box, asked: corners.length, answered, zone: zoneOfNode(doc, node)?.id ?? null })
+  }
+  return shapes
+}
+
+/**
+ * Reads what the slide in hand is about (./slideWhole.ts) off the camera as it stands, and lays it: ONCE a
+ * slide, when the camera has arrived on the view, or at once where the camera stands on it already (a view saved
+ * before the room). The set is the slide's, not the camera's: whoever pans afterwards keeps it until the next
+ * slide. Nothing is laid for slides that are not saved views (a walk of phases), nor while a trip is under way.
+ */
+function readSlide(): void {
+  // Asked last: a scene that is not up yet, or a stand-in of one with no canvas, has no stage to read a slide off.
+  const stage = began === views && trip === null && viewInHand() && bridge.root?.gl ? stageOnPage() : null
+  const { doc } = useDoc.getState()
+  if (!stage) {
+    lightSlide(null)
+    return
+  }
+  const corner = stage.toPage(0, 0)
+  const frame = { left: corner.x, top: corner.y, right: corner.x + stage.width, bottom: corner.y + stage.height }
+  const connectors = Object.values(doc.edges).map((edge) => ({ id: edge.id, from: edge.source.nodeId, to: edge.target.nodeId }))
+  lightSlide(wholeOnSlide(shapesAsShown(doc), frame, connectors))
 }
 
 /** The camera's one trip that is under way: a trip to a saved view cannot be called off (`goToView`). */
@@ -268,7 +334,9 @@ let starts = 0
  * Sends the camera to the view in hand, for as long as presenting lasts. While a trip is under way nothing is
  * asked: when it ends the camera goes to the view that is in hand THEN, so a later "next" is never overtaken
  * by an earlier one. Nothing is asked either while the stage is still coming to its size as presenting starts:
- * the view that is in hand once it has is laid then, in ONE trip.
+ * the view that is in hand once it has is laid then, in ONE trip. While the camera is on its way nothing stands
+ * out; when it has arrived, with no later slide asked meanwhile, the scene draws it there and the slide is read
+ * in the frame after, off the camera that was drawn.
  */
 function travel(): void {
   const to = viewInHand()
@@ -278,11 +346,16 @@ function travel(): void {
     return
   }
   askedMeanwhile = false
-  const arrived = () => {
+  lightSlide(null)
+  const arrived = (went: boolean) => {
     trip = null
     if (askedMeanwhile) travel()
+    else if (went) {
+      runInternals.touch()
+      requestAnimationFrame(readSlide)
+    }
   }
-  trip = goToView(to).then(arrived, arrived)
+  trip = goToView(to).then(arrived, () => arrived(false))
 }
 
 /** How far the camera may be off a saved view, in the drawing's units and in zoom, and still stand on it. */
@@ -401,6 +474,7 @@ const views: Maker = {
     flowOwed = false
     if (cameFrom) void giveViewBack(cameFrom)
     cameFrom = null
+    lightSlide(null)
   },
   now: () => {
     const { doc } = useDoc.getState()
@@ -471,6 +545,7 @@ function backFromLostView(doc: ArchDocument, before: readonly SavedView[]): void
     travel()
   } else {
     inHand.delete(diagramOf(doc))
+    lightSlide(null)
     inHandChanged.tell()
   }
 }
@@ -478,7 +553,8 @@ function backFromLostView(doc: ArchDocument, before: readonly SavedView[]): void
 /*
  * The views of the diagram on the stage changed while Basic presents. A view saved then is a slide at once, the
  * one after the slide that was in hand, and the one in hand from then on: the camera stands on it (told by the
- * one view the diagram has more than a moment ago). And a view in hand that is gone hands on to its neighbour.
+ * one view the diagram has more than a moment ago), so it is read at once. And a view in hand that is gone hands
+ * on to its neighbour.
  */
 useDoc.subscribe(({ doc }, { doc: before }) => {
   if (doc.views === before.views || !useUI.getState().presenting || inFactory()) return
@@ -487,7 +563,13 @@ useDoc.subscribe(({ doc }, { doc: before }) => {
   if (made.length === 1 && doc.views.length === before.views.length + 1) {
     layAfterSlideInHand(made[0], before.views)
     takeInHand(doc, made[0])
+    readSlide()
   } else backFromLostView(doc, before.views)
+})
+
+/* Another diagram or another drawing came onto the stage: what stood out was of the one that left. */
+useDoc.subscribe(({ doc }, { doc: before }) => {
+  if (doc.id !== before.id || diagramOf(doc) !== diagramOf(before)) lightSlide(null)
 })
 
 /*

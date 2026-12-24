@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import type { Rect2 } from '../../../model/geometry'
 import { gridStyleOf } from '../../../model/gridLook'
 import type { Color, ID, Vec2 } from '../../../model/types'
+import { canvasToolsFilmed, canvasToolsHidden } from '../../../store/canvasToolsHidden'
 import { useUI } from '../../../store/uiStore'
 import { presenceOpacity } from '../../layerDive'
 import { stageView } from '../viewState'
@@ -94,9 +95,11 @@ export function GridPlane({ layerId, rect, rim = null, step, background, gridCol
     const plane = mesh.current
     if (!plane || !material.current) return
     const flat = stageView.flat
-    // Read straight from the store: a capture may render before React has re-rendered for `exporting`.
-    const onSheet = hasSheet ? 1 - flat : 0
-    const opacity = useUI.getState().exporting ? 0 : (ground ? onSheet : onSheet + flat) * presenceOpacity(layerId)
+    // Read straight from the store: a capture may render before React has re-rendered for what it set there.
+    const ui = useUI.getState()
+    // A recording does not hold the layer in hand: in its film the 3D view has the grid of the ground alone.
+    const onSheet = hasSheet && !(canvasToolsFilmed(ui) && !ground && elevation > floor) ? 1 - flat : 0
+    const opacity = canvasToolsHidden(ui) ? 0 : (ground ? onSheet : onSheet + flat) * presenceOpacity(layerId)
     plane.visible = opacity > 0.003
     if (!plane.visible) return
     const u = gridUniforms(material.current)

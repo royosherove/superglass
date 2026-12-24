@@ -35,6 +35,7 @@ import type { SayContext, Stop, TriedRun, Wait, WaitCard, WaitCause, Waiting } f
 import { movieDrives } from './movie/driving'
 import { advancePlayback as advanceClock, playbackIsAnimating as clockIsAnimating, pictureRevision, playbackInternals } from './playback'
 import { factoryGraph, graphOfRun, openScenario, playhead, runInternals, runReader, stageScope, useRun } from './runStore'
+import { inSlideLight } from './slideLight'
 import { awayWords, formatCount, formatMoney, formatShare, formatSpan, formatTokens, linkTags, outcomeWords, setupLine } from './words'
 import { lineSigns } from './words/lineSigns'
 import type { LineSigns } from './words/lineSigns'
@@ -1557,7 +1558,8 @@ function badgeOf(ui: UIState, lens: FactoryLens, nodeId: ID, frame: RunFrame | n
 
 /**
  * Always answers, also in Basic and with no run. In Basic, and while a picture is taken without the run: pulse
- * 0, emphasis 1, the rest null. In AI factory a shape says, with a run on the stage and without one: the ring of
+ * 0, emphasis 1, the rest null; but in Basic in front of a room a shape that the slide in hand does not show
+ * whole steps back, and says nothing else (./slideLight.ts). In AI factory a shape says, with a run on the stage and without one: the ring of
  * its group in the lens (`tint`), what the lens prints at it (`badge`), what advice has to fix there (`mark`),
  * how far it steps back for what is lit (a view's spotlight, the lens, the beat in hand), how strongly it is
  * marked as lit in front of a room (`lit`), its pulse (work that arrives, a live event) and the ring it wears
@@ -1566,7 +1568,8 @@ function badgeOf(ui: UIState, lens: FactoryLens, nodeId: ID, frame: RunFrame | n
  */
 export function stationLook(nodeId: ID): StationLook {
   const ui = useUI.getState()
-  if (ui.appMode !== 'factory' || hidden) return NEUTRAL_STATION
+  if (hidden) return NEUTRAL_STATION
+  if (ui.appMode !== 'factory') return inSlideLight(NEUTRAL_STATION, nodeId, false)
   const frame = pictureNow()
   syncLooks()
   let look = stationLooks.get(nodeId)
@@ -1597,13 +1600,14 @@ export function stationLook(nodeId: ID): StationLook {
 
 /**
  * Always answers, also in Basic and with no run: emphasis 1, no glow, `now` null; the role is a hand-off in
- * Basic. In AI factory a connector says, with a run and without one: the colour of its group in the lens
+ * Basic, where in front of a room a connector that does not join two shapes of the slide in hand steps back
+ * (./slideLight.ts). In AI factory a connector says, with a run and without one: the colour of its group in the lens
  * (`tint`), its tags (in Build whatever the lens, in the other views with the lens Numbers), and the signs it wears
  * (`signs`: in every view, whatever the lens). With the run left out of a picture (`hideRun`) it says neither.
  */
 export function connectorLook(edgeId: ID): ConnectorLook {
   const ui = useUI.getState()
-  if (ui.appMode !== 'factory') return NEUTRAL_CONNECTOR.flow
+  if (ui.appMode !== 'factory') return inSlideLight(NEUTRAL_CONNECTOR.flow, edgeId, true)
   if (hidden) return NEUTRAL_CONNECTOR[drawnLink(edgeId).role]
   const frame = pictureNow()
   syncLooks()

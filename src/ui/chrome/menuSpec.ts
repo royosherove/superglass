@@ -671,10 +671,9 @@ const VIEW: MenuSpec = {
     sep,
     // The modes of the window, at the first level and by their names (a person who looks for one must find it
     // here): the app on the whole screen, the stage alone for an audience, and building with most windows gone.
-    // "Full screen" and "Present" are rows of both interfaces; the others are AI
-    // factory's alone, each left out until its command is there. Under them the look of what is active while
-    // presenting, a switch with its tick: there while it can be turned (in every view of AI factory), as the line
-    // while presenting has it.
+    // "Full screen" and "Present" are rows of both interfaces; "Distraction-free build" is AI factory's alone,
+    // left out until its command is there. Under them the look of what is active while presenting, a switch
+    // with its tick: there while it can be turned (in both interfaces), as the line while presenting has it.
     cmd('view.fullScreen', 'Full screen'),
     cmd('factory.present', 'Present'),
     inFactory('view.buildOnly', 'Distraction-free build'),

@@ -3,7 +3,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { useRun } from '../../factory'
 import { memoryStorage } from '../../store/testkit'
 import { useUI } from '../../store/uiStore'
-import { FACTORY_ONLY } from '../interface'
 import { commandHint, commandMeta, commandUnavailable } from '../meta'
 import { paletteRows } from '../palette/model'
 import { allCommands, getCommand, isEnabled, runCommand } from '../registry'
@@ -67,7 +66,7 @@ describe('the command "Spotlight while presenting"', () => {
     useRun.setState({ motion: 'beats' })
   })
   afterEach(() => {
-    useUI.setState({ roomLight: true, presenting: false })
+    useUI.setState({ roomLight: true, presenting: false, appMode: 'factory' })
     useRun.setState({ motion: 'beats' })
   })
 
@@ -75,11 +74,11 @@ describe('the command "Spotlight while presenting"', () => {
   /** The ids the list of commands answers with, best first. */
   const found = (typed: string): string[] => paletteRows(allCommands(), typed).flatMap((row) => (row.type === 'command' ? [row.command.id] : []))
 
-  it('is a row of Factory with a tick, a hint and no key, after the factory’s own commands', () => {
+  it('is a row of Factory in AI factory, with a tick, a hint and no key, after the factory’s own commands', () => {
     expect(command()).toMatchObject({ title: 'Spotlight while presenting', group: 'Factory' })
     expect(command().keys).toBeUndefined()
     expect(command().hidden).toBeFalsy()
-    expect(commandMeta(SPOTLIGHT)?.only).toBe('factory')
+    expect(commandMeta(SPOTLIGHT)?.only).toBeUndefined()
     expect(commandHint(SPOTLIGHT)).toBe('What is active stands out, the rest steps back a little')
     const factory = allCommands().filter((c) => c.group === 'Factory').map((c) => c.id)
     expect(factory.indexOf(SPOTLIGHT)).toBeGreaterThan(factory.indexOf('factory.present'))
@@ -134,10 +133,61 @@ describe('the command "Spotlight while presenting"', () => {
     expect(Math.max(words[1].length, words[2].length)).toBeLessThanOrEqual(101)
   })
 
-  it('is greyed in Basic with the app’s own sentence', () => {
+  it('runs in Basic, where it is a row of View, and its tick follows the kept switch', () => {
     useUI.setState({ appMode: 'basic' })
-    expect(isEnabled(command())).toBe(false)
-    expect(commandUnavailable(SPOTLIGHT)).toBe(FACTORY_ONLY)
+    expect(command()).toMatchObject({ title: 'Spotlight while presenting', group: 'View' })
+    expect(command().keys).toBeUndefined()
+    expect(isEnabled(command())).toBe(true)
+    expect(commandUnavailable(SPOTLIGHT)).toBeUndefined()
+    runCommand(SPOTLIGHT)
+    expect(useUI.getState().roomLight).toBe(false)
+    expect(command().checked?.()).toBe(false)
+    runCommand(SPOTLIGHT)
+    expect(command().checked?.()).toBe(true)
+  })
+
+  it('says in Basic what holds in Basic, in the room of the words of AI factory', () => {
+    useUI.setState({ appMode: 'basic' })
+    const hint = commandHint(SPOTLIGHT)
+    expect(hint).toBe('What the view shows whole stands out, the rest steps back')
+    expect(hint?.length).toBeLessThanOrEqual(62)
+    runCommand(SPOTLIGHT)
+    expect(toasts()).toEqual(['Spotlight is off: while you present, the whole drawing is shown as it is.'])
+    runCommand(SPOTLIGHT)
+    expect(toasts()).toEqual(['Spotlight is on: while you present, what a view shows whole stands out; the rest steps back.'])
+    expect(toasts()[0].length).toBeLessThanOrEqual(101)
+    // Turned off in the other interface: the sentence of Basic does not stand beside the one of off.
+    useUI.setState({ appMode: 'factory' })
+    runCommand(SPOTLIGHT)
+    expect(toasts()).toEqual(['Spotlight is off: while you present, the whole drawing is shown as it is.'])
+  })
+
+  it('in front of a room in Basic says nothing: the stage shows what changed', () => {
+    useUI.setState({ appMode: 'basic' })
+    useUI.setState({ presenting: true })
+    runCommand(SPOTLIGHT)
+    expect(useUI.getState().roomLight).toBe(false)
+    expect(toasts()).toEqual([])
+  })
+
+  it('is among the answers of the list of commands in Basic for spotlight, dim and highlight', () => {
+    useUI.setState({ appMode: 'basic' })
+    for (const typed of ['spotlight', 'dim', 'highlight']) expect(found(typed), typed).toContain(SPOTLIGHT)
+    expect(found('spotlight')[0]).toBe(SPOTLIGHT)
+  })
+
+  it('is in the registry once and at its place after a change of the interface and back, filed where the interface that is open looks for it', () => {
+    const before = allCommands().map((c) => c.id)
+    expect(before.filter((id) => id === SPOTLIGHT)).toHaveLength(1)
+    useUI.setState({ appMode: 'basic' })
+    const basic = allCommands().map((c) => c.id)
+    // Basic holds what AI factory holds, in the same order, but for what comes and goes with a view of AI factory.
+    expect(basic.filter((id) => id === SPOTLIGHT)).toHaveLength(1)
+    expect(basic).toEqual(before.filter((id) => basic.includes(id)))
+    expect(command().group).toBe('View')
+    useUI.setState({ appMode: 'factory' })
+    expect(allCommands().map((c) => c.id)).toEqual(before)
+    expect(command().group).toBe('Factory')
   })
 
   it('is among the answers of the list of commands for the owner’s own words, and first for its name', () => {

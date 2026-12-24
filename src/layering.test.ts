@@ -31,7 +31,7 @@ const WINDOW = ['src/ui/', 'src/scene/', 'src/commands/', 'src/store/', 'src/rem
  * The files of `src/factory` that hold the stores of a browser or read them: the runtime's four, and beside
  * them what the stage remembers of the shapes at work and what the clock asks of the breakpoints.
  */
-const RUNTIME = ['src/factory/index.ts', 'src/factory/runStore.ts', 'src/factory/playback.ts', 'src/factory/stage.ts', 'src/factory/workShown.ts', 'src/factory/breakStop.ts']
+const RUNTIME = ['src/factory/index.ts', 'src/factory/runStore.ts', 'src/factory/playback.ts', 'src/factory/stage.ts', 'src/factory/workShown.ts', 'src/factory/breakStop.ts', 'src/factory/slideLight.ts']
 
 /** What runs in Node alone: nothing under `src` imports it. */
 const NODE_SIDE = ['server/', 'cli/', 'mcp/']

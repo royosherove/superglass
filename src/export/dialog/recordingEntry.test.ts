@@ -2,17 +2,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Take } from '../../record/take'
 import * as takeSession from '../../record/takeSession'
-import { stillTake } from '../../record/takeWrittenTestkit'
+import { stillTake, yard } from '../../record/takeWrittenTestkit'
 import { useUI } from '../../store/uiStore'
 import { TAKE_KINDS, takeRefused } from '../recording'
 import { formatList, RECORDING, switchEntries, whatName } from './formats'
-import { FULL_HD_HOLDS, kindInHand, kindsRefused, NO_KIND, openOnRecording, pointerShown, POINTER_SHOWS, POINTER_TICK, recordingRests, recordingSaid, saveRecording, SIZE_NAMES, useRecordingEntry } from './recordingEntry'
+import { FULL_HD_HOLDS, GRID_SHOWS, GRID_TICK, gridShown, kindInHand, kindsRefused, NO_KIND, openOnRecording, pointerShown, POINTER_SHOWS, POINTER_TICK, recordingRests, recordingSaid, saveRecording, SIZE_NAMES, useRecordingEntry } from './recordingEntry'
 import { useExportRun } from './run'
 import { useExportSettings } from './settings'
 
 const NO_MP4 = 'This browser cannot encode MP4. Choose WebM or GIF instead.'
 const NO_WEBM = 'This browser cannot encode WebM. Choose MP4 or GIF instead.'
 const SECOND = 1000
+/** The yard with its grid hidden: no film of a take on it can show one. */
+const BARE = { ...yard(), settings: { ...yard().settings, showGrid: false } }
 const MINUTE = 60 * SECOND
 
 afterEach(() => {
@@ -259,7 +261,7 @@ describe('the tick Pointer', () => {
     const asked = saves()
     useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd', pointer: true })
     useRecordingEntry.getState().setPointer(false)
-    for (const take of [stillTake(), { ...stillTake(), pointer: [] }]) {
+    for (const take of [stillTake(BARE), { ...stillTake(BARE), pointer: [] }]) {
       inHand(take)
       await saveRecording({ kind: 'webm', size: 'recorded' })
     }
@@ -275,5 +277,101 @@ describe('the tick Pointer', () => {
     useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd', pointer: true })
     useExportSettings.getState().keepRecording({ kind: 'mp4', size: 'recorded' })
     expect(useExportSettings.getState().recording).toEqual({ kind: 'mp4', size: 'recorded', pointer: true })
+  })
+})
+
+describe('the tick Grid', () => {
+  /** A film maker that says at once that the file was handed over, and what it was asked. */
+  function saves(): unknown[] {
+    const asked: unknown[] = []
+    vi.spyOn(takeSession, 'saveTake').mockImplementation(async (choice) => (asked.push(choice), 'saved'))
+    return asked
+  }
+  const inHand = (take: Take): void => takeSession.useTake.setState({ phase: 'taken', take })
+  const HAND = [{ ms: 100, is: { x: 0.5, y: 0.5, down: false } }]
+  /** A take on a drawing that shows its grid, in which a hand moved the pointer; one with no hand; and one with a hand on a drawing that never showed a grid. */
+  const BOTH: Take = { ...stillTake(), pointer: HAND }
+  const GRID_ALONE: Take = stillTake()
+  const POINTER_ALONE: Take = { ...stillTake(BARE), pointer: HAND }
+  const kept = () => useExportSettings.getState().recording
+
+  afterEach(() => {
+    takeSession.useTake.setState({ phase: 'idle', take: null })
+    useExportSettings.setState({ recording: { kind: 'mp4', size: 'recorded' } })
+    useExportRun.getState().finish()
+    vi.restoreAllMocks()
+  })
+
+  it('is named Grid and says in a line of 64 letters at the most what the film then shows', () => {
+    expect([GRID_TICK, GRID_SHOWS]).toEqual(['Grid', 'Draws the grid where the recording showed it.'])
+    expect(GRID_SHOWS.length).toBeLessThanOrEqual(64)
+  })
+
+  it('is off until a person turns it, then as the last film was saved, and as ticked in the window over both', () => {
+    expect([gridShown(null, undefined), gridShown(null, true), gridShown(null, false), gridShown(false, true), gridShown(true, false)]).toEqual([false, true, false, false, true])
+  })
+
+  it('is held by the window until it closes', () => {
+    useRecordingEntry.getState().setCanvasTools(true)
+    expect(useRecordingEntry.getState().canvasTools).toBe(true)
+    useRecordingEntry.getState().rest()
+    expect(useRecordingEntry.getState().canvasTools).toBeNull()
+  })
+
+  it('goes into the film where it is on, and the browser keeps it with the kind and the size: the next window is on it', async () => {
+    const asked = saves()
+    inHand(BOTH)
+    await saveRecording({ kind: 'gif', size: 'recorded' })
+    useRecordingEntry.getState().setCanvasTools(true)
+    await saveRecording({ kind: 'gif', size: 'fullHd' })
+    expect(asked).toEqual([
+      { kind: 'gif', size: 'recorded', pointer: false },
+      { kind: 'gif', size: 'fullHd', pointer: false, canvasTools: true },
+    ])
+    expect(JSON.stringify(kept())).toBe(JSON.stringify({ kind: 'gif', size: 'fullHd', canvasTools: true }))
+    useRecordingEntry.getState().rest()
+    await saveRecording({ kind: 'mp4', size: 'recorded' })
+    expect(asked[2]).toEqual({ kind: 'mp4', size: 'recorded', pointer: false, canvasTools: true })
+  })
+
+  it('keeps a tick that is off by leaving it out: a saving with both ticks as they first stand writes nothing new, and a tick turned off again is gone from what is kept', async () => {
+    saves()
+    inHand(BOTH)
+    const first = JSON.stringify(kept())
+    await saveRecording({ kind: 'mp4', size: 'recorded' })
+    expect(JSON.stringify(kept())).toBe(first)
+    useRecordingEntry.getState().setCanvasTools(true)
+    await saveRecording({ kind: 'mp4', size: 'recorded' })
+    expect(kept().canvasTools).toBe(true)
+    useRecordingEntry.getState().setCanvasTools(false)
+    await saveRecording({ kind: 'mp4', size: 'recorded' })
+    expect(JSON.stringify(kept())).toBe(first)
+  })
+
+  it('is offered alone for a take with a grid and no pointer: the saving keeps it and leaves what the browser held of the pointer', async () => {
+    const asked = saves()
+    useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd', pointer: true })
+    useRecordingEntry.getState().setPointer(false)
+    useRecordingEntry.getState().setCanvasTools(true)
+    inHand(GRID_ALONE)
+    await saveRecording({ kind: 'webm', size: 'recorded' })
+    expect(asked).toEqual([{ kind: 'webm', size: 'recorded', canvasTools: true }])
+    expect(kept()).toEqual({ kind: 'webm', size: 'recorded', pointer: true, canvasTools: true })
+  })
+
+  it('is no part of the film of a take whose drawing never showed its grid, and what the browser held of it stays', async () => {
+    const asked = saves()
+    useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd', canvasTools: true })
+    useRecordingEntry.getState().setCanvasTools(false)
+    inHand(POINTER_ALONE)
+    await saveRecording({ kind: 'webm', size: 'recorded' })
+    expect(asked).toEqual([{ kind: 'webm', size: 'recorded', pointer: false }])
+    expect(JSON.stringify(kept())).toBe(JSON.stringify({ kind: 'webm', size: 'recorded', canvasTools: true }))
+  })
+
+  it('stays as it was kept when the window keeps a kind and a size alone', () => {
+    useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd', canvasTools: true })
+    useExportSettings.getState().keepRecording({ kind: 'mp4', size: 'recorded' })
+    expect(kept()).toEqual({ kind: 'mp4', size: 'recorded', canvasTools: true })
   })
 })
