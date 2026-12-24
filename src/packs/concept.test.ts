@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { importsOf } from '../testing/imports'
 import { withoutComments } from '../testing/quotedTexts'
-import { copiedConcept, copiedShapeName } from './concept'
+import { conceptOfReadShape, copiedConcept, copiedShapeName } from './concept'
+import { readCopiedShape } from './copied'
 import type { Liked, ShapeLists } from './shape'
 
 /** The sign between a shape's name and its pack's. */
@@ -79,6 +80,25 @@ describe('the concept of a shape of a copied pack', () => {
     expect(made('orchard', 'wheel.barrow', LADDER)).toBeNull()
     expect(made('orchard', 'torn', '{ "name": "Torn"')).toBeNull()
     expect(made('orchard', 'ladder', LADDER)).not.toBeNull()
+  })
+
+  it('is made of a shape that was read already as it is made of the text of its file', () => {
+    for (const [folder, file, text, pack] of MADE) {
+      const read = readCopiedShape(file, text, LISTS)
+      if (!read.ok) throw new Error(`the reader refused ${file}`)
+      expect(conceptOfReadShape(folder, file, read.shape, pack), file).toEqual(made(folder, file, text, pack))
+    }
+  })
+
+  it('made of a read shape, holds no size and no data flow of that shape, and is null where the names can stand in no id', () => {
+    const read = readCopiedShape('picker', PICKER, LISTS)
+    if (!read.ok) throw new Error('the reader refused the picker')
+    const picker = conceptOfReadShape('orchard', 'picker', read.shape, 'Orchard kit')?.concept
+    expect([picker?.size, picker?.sim]).toEqual([read.shape.size, read.shape.sim])
+    expect(picker?.size).not.toBe(read.shape.size)
+    expect(picker?.sim).not.toBe(read.shape.sim)
+    expect(conceptOfReadShape('Orchard_Shed', 'picker', read.shape, 'Orchard kit')).toBeNull()
+    expect(conceptOfReadShape('orchard', 'wheel.barrow', read.shape, 'Orchard kit')).toBeNull()
   })
 
   it("is named by the shape's own name, the sign 183 between two spaces, and the pack's name", () => {

@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
 
+- An agent that you connected can stand a 3D model file in a drawing. Ask it to add a model that
+  lies in the folder of your diagrams, or in a folder inside it (an STL, 3MF, PLY, AMF, GLB, glTF or
+  OBJ file), and it stands there as a 3D shape, like a model that you drop on the page.
+- An agent that reads a drawing is told where a zone stands and how large it is from each later
+  phase on: the outline says it on the zone's line. When an agent puts a shape into such a zone and
+  the shape lies outside the zone in a later phase, the answer says from which phase on.
 - When you drop or open a Lucid import file (`.lucid`) or a Lucid backup (`.laf`), Superglass says that
   it does not open it and names a way that works: copy the diagram in Lucidchart, paste it into draw.io,
   save it there as a `.drawio` file and open that. The command line and an agent's tool say the same.

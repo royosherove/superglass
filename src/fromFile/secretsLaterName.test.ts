@@ -145,7 +145,7 @@ describe('the work of reading a line name by name, counted in the units its patt
   it('a line of a heredoc under the name of a Terraform file asks its patterns of each unit twelve times at the most', () => {
     const text = HEREDOC(`${TOKEN}:null,`.repeat(Math.floor((HANDED_MOST - 60) / 11)))
     expect(seemsSecret('notes.tf', text)).toBeNull()
-    expect(unitsAsked(() => seemsSecret('notes.tf', text))).toBe(666_814)
-    expect(666_814).toBeLessThanOrEqual(12 * text.length)
+    expect(unitsAsked(() => seemsSecret('notes.tf', text))).toBe(668_426)
+    expect(668_426).toBeLessThanOrEqual(12 * text.length)
   })
 })

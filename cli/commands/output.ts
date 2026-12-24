@@ -76,9 +76,21 @@ function runOptions(args: Parsed, command: string): Partial<ExportRequestOptions
   })
 }
 
+/**
+ * What `--option` reads, with the name of a recording as it was typed. A value is read as JSON first, so a name
+ * whose letters are all digits, or digits around one e, reads as a number: the letters are handed on instead.
+ */
+function takeAsTyped(pairs: readonly string[], read: Record<string, unknown>): Record<string, unknown> {
+  if (typeof read.take !== 'number') return read
+  const typed = pairs.findLast((pair) => pair.slice(0, pair.indexOf('=')).trim() === 'take') ?? ''
+  return { ...read, take: typed.slice(typed.indexOf('=') + 1) }
+}
+
 /** The options of an export, from the command line. Flags first; `--option key=value` wins over them. */
 export function exportOptions(args: Parsed, command: string): ExportRequestOptions {
   const pixels = { min: 16, max: 16384, integer: true }
+  const pairs = list(args, 'option')
+  const byKey = keyValues(pairs)
   return {
     ...runOptions(args, command),
     ...compact({
@@ -101,19 +113,20 @@ export function exportOptions(args: Parsed, command: string): ExportRequestOptio
       movie: text(args, 'movie'),
       second: number(text(args, 'second'), '--second', { min: 0 }),
     }),
-    ...keyValues(list(args, 'option')),
+    // Only `export` has a recording to name: `screenshot` hands on what was read.
+    ...(command === 'export' ? takeAsTyped(pairs, byKey) : byKey),
   }
 }
 
 /**
  * The options that put a run in a picture or a file, those that say which layer, which shapes or which phase a
- * picture shows, and the two of a deck that do not go together, as a refusal names them, by the flags they are typed as
- * in `command`. The shapes to close in on have a flag in `screenshot`; `export` takes them by their key, as it
- * takes the titles of a deck.
+ * picture shows, the two of a deck that do not go together, and the recording that a film is of, as a refusal names
+ * them, by the flags they are typed as in `command`. The shapes to close in on have a flag in `screenshot`; `export`
+ * takes them by their key, as it takes the titles of a deck and the name of a recording.
  */
 export function optionsInFlags(message: string, command: string): string {
-  return message.replace(/"options\.(scenario|part|whatIf|lens|work|beat|time|what|movie|second|layer|shapes|only|phase|slideTitles|includeView)"/g, (_all, field: string) =>
-    field === 'whatIf' ? '--what-if' : field === 'includeView' ? '--include-view' : field === 'slideTitles' || (field === 'shapes' && command !== 'screenshot') ? `--option ${field}` : `--${field}`,
+  return message.replace(/"options\.(scenario|part|whatIf|lens|work|beat|time|what|movie|second|layer|shapes|only|phase|slideTitles|includeView|take)"/g, (_all, field: string) =>
+    field === 'whatIf' ? '--what-if' : field === 'includeView' ? '--include-view' : field === 'slideTitles' || field === 'take' || (field === 'shapes' && command !== 'screenshot') ? `--option ${field}` : `--${field}`,
   )
 }
 
@@ -260,8 +273,8 @@ const exportCommand: Command = {
   summary: 'export to svg, pptx, pdf, png, jpeg, webp, gif, mp4, webm, glb, json or md',
   usage: `${NAME.command} export <diagram> --format <format> --out <file> [--what diagram|story|results|trace|factory|bottleneck|movie|document|recording|open-factory] [--scenario <name>] [options]`,
   help: `Renders the diagram to a file; or, with --what, the story of a scenario, the results of its run, the trace
-of a piece of work, the factory as text, the bottleneck of its load, the design document as text, or the
-list of the recordings that the server keeps of the drawing.
+of a piece of work, the factory as text, the bottleneck of its load, the design document as text, the
+list of the recordings that the server keeps of the drawing, or one of those recordings as a film.
 
   json, svg, pptx                  made directly, in Node: no browser needed
   md                               Markdown, with --what story, results, trace, factory, bottleneck,
@@ -281,8 +294,10 @@ list of the recordings that the server keeps of the drawing.
   --what movie                     the film of a movie (--movie), as the Movie view plays it: mp4, webm, gif;
                                    ONE picture of the film at --second: png
   --what recording                 the recordings that the server keeps of the drawing, the one made last
-                                   first: the name, the time, the length and the weight of each; it needs
-                                   a server on this computer, and no other option goes with it: md
+                                   first: the name, the time, the length and the weight of each: md. Or
+                                   the film of ONE, as it was recorded: mp4, gif, webm; the one made last
+                                   or the one that --option take=<name> names. It needs a server on this
+                                   computer. No other option goes with the list
   --what open-factory --dry-run    the factory folder that the drawing was made from: which files a changed
                                    fact or a renamed shape changes and which folder or file moves (--json:
                                    each path with its size); nothing is written, no --format or --out. A
@@ -355,7 +370,8 @@ Examples
   ${NAME.command} export review-bottleneck --what bottleneck --scenario "One pull request in a busy week" --format md --out bottleneck.md
   ${NAME.command} export ticket-line --what movie --movie "Launch film" --out launch.mp4
   ${NAME.command} export ticket-line --what document --format md --out design.md
-  ${NAME.command} export ticket-line --what recording --format md --out -`,
+  ${NAME.command} export ticket-line --what recording --format md --out -
+  ${NAME.command} export ticket-line --what recording --option take=3f9a1c07b2d84e65a0c1f7d29e4b8a36 --out film.mp4`,
   options: {
     ...SHARED_OPTIONS,
     format: { type: 'string', short: 'f' },

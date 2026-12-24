@@ -216,7 +216,9 @@ write them in the file (the sentence also as `about` of the operation `setPhase`
 the roadmap's table (the sentence beside the phase's name, the changes under "Changed"). The fields and the rule:
 [Phases](ARCHITECTURE.md#430-phases) in ARCHITECTURE.md.
 
-The [outline](api.md#the-outline) names a drawing's phases, and a run takes one: `--phase` on the
+The [outline](api.md#the-outline) names a drawing's phases and says where a zone stands and how large it is
+from each later phase on; an operation that puts a shape `in` such a zone warns when the shape lies outside it
+in a later phase. A run takes a phase: `--phase` on the
 [command line](cli.md#factories-and-scenarios), `phase` on the [MCP server](mcp.md#tools). A picture and an
 export take a phase too: `superglass screenshot <diagram> --phase Pilot --out pilot.png`, the same flag on
 `superglass export`, `phase` in the options of an export, and `phase` on the tools `screenshot_diagram` and

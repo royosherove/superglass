@@ -5,6 +5,7 @@ import { DRAWING_LOOKS, GRID_STYLES, NODE_ROLES, NODE_ROUTINGS, PROJECTIONS } fr
 import { isHexColor } from '../model/colors'
 import { readRadiusWord } from '../model/radiusWord'
 import type { SaysRadius } from '../model/radiusWord'
+import { isZone } from '../model/shapeDiffers'
 import { conceptById, createLayer, createNode, DEFAULT_EDGE_STYLE, DEFAULT_NODE_SIM, DEFAULT_SETTINGS } from '../model/defaults'
 import { DIM_AUTO } from '../model/dimSetting'
 import { flattenToRoot } from '../model/diagrams'
@@ -40,6 +41,7 @@ import { sheetKeptSaid } from './sheetSaid'
 import { farEndSaid, logicNoted } from './loopSaid'
 import { sankeysSaid } from './sankeyRead'
 import { ADD_A_PHASE } from './phases'
+import { drawnOtherwiseSaid, measureSaid as number, placeSaid, sizeSaid } from './zoneByPhase'
 
 /**
  * A document as text: compact enough to hand to a language model, plain enough to read in a terminal.
@@ -79,6 +81,12 @@ import { ADD_A_PHASE } from './phases'
  *   Phases: p1 "Today", p2 "Pilot"
  *     n4 "Reviewer agent" [agent, roundedBox] at 280,0, comes in with p2
  *       -> n2 "Review" (e7, gone from p2)
+ *
+ * A zone that a later phase draws elsewhere or in another size says, behind those, from which phase on it stands
+ * where and how large, phase by phase (./zoneByPhase.ts); the place and the size at the head of its line are
+ * those of the first phase:
+ *
+ *     n6 "Pilot teams" [zone] at 0,600, size 600x400x2, from p2 on at 900,600 size 1200x600x2, from p3 on at 0,600
  *
  * A shape that is in a group says the group, by its id: the shapes of one layer that say the same id are picked
  * and moved as one. No operation takes that id: a group is ended by naming one of its shapes (ungroupShapes).
@@ -166,10 +174,6 @@ export function summarize(doc: ArchDocument): DocumentSummary {
 
 function plural(count: number, one: string): string {
   return `${count} ${one}${count === 1 ? '' : 's'}`
-}
-
-function number(value: number): string {
-  return String(Math.round(value * 100) / 100)
 }
 
 /** A colour as a line says it: bare where it is `auto` or # with three or six digits and nothing round them, else as any value is shown. */
@@ -388,7 +392,7 @@ function shapeHead(node: NodeItem): string {
 }
 
 function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, inGroup: ID | undefined, bar: string | undefined): string {
-  const parts = [`${shapeHead(node)} [${node.concept ? `${node.concept}, ` : ''}${node.kind}] at ${number(node.position.x)},${number(node.position.z)}`]
+  const parts = [`${shapeHead(node)} [${node.concept ? `${node.concept}, ` : ''}${node.kind}] ${placeSaid(node.position)}`]
   // How the label reads, by the field and the value that an operation takes for it.
   if (readsAsMarkdown(node)) parts.push(`label as ${node.labelAs}`)
   // A bar of a Sankey says so before its size, which its amount gives it.
@@ -402,7 +406,7 @@ function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, i
   const concept = conceptById(node.concept)?.id
   const fresh = createNode({ kind: node.kind === 'art' ? undefined : node.kind, concept, theme, layerId: node.layerId })
   if (node.size.width !== fresh.size.width || node.size.depth !== fresh.size.depth || node.size.height !== fresh.size.height) {
-    parts.push(`size ${number(node.size.width)}x${number(node.size.depth)}x${number(node.size.height)}`)
+    parts.push(sizeSaid(node.size))
   }
   const fill = colourSet(node.style.fill, fresh.style.fill)
   if (fill !== null) parts.push(`fill ${fill}`)
@@ -427,6 +431,9 @@ function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, i
   if (node.linkedDiagram) parts.push(`links to the diagram ${quotedWhole(node.linkedDiagram)}`)
   if (node.mark) parts.push(`marks what leaves it (${markSaid(node.mark)})`)
   parts.push(...phaseNotes(node))
+  // Of a zone alone: whoever puts a shape in it for a later phase needs the place of that phase.
+  const byPhase = isZone(node) ? drawnOtherwiseSaid(doc, node) : null
+  if (byPhase) parts.push(byPhase)
   const flow = flowNote(node.sim)
   if (flow) parts.push(flow)
   const run = shapeRunNotes(doc, content, node)

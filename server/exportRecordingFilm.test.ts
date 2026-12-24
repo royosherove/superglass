@@ -35,8 +35,8 @@ vi.mock('./recordings', async (importOriginal) => {
   return { ...real, listTakes }
 })
 
-/** What the stand-in of the page was handed and asked. `build`: `old` is a build from before the film of a recording. */
-const page = vi.hoisted(() => ({ jobs: [] as Array<Record<string, unknown>>, filmed: [] as unknown[][], drawn: [] as string[], build: 'new' as 'new' | 'old' }))
+/** What the stand-in of the page was handed and asked. `build`: `old` is a build from before the film of a recording. `refuses`: what its film rejects with, where a case says so. */
+const page = vi.hoisted(() => ({ jobs: [] as Array<Record<string, unknown>>, filmed: [] as unknown[][], drawn: [] as string[], build: 'new' as 'new' | 'old', refuses: undefined as unknown }))
 
 vi.mock('playwright-core', () => {
   let laid: unknown
@@ -50,7 +50,13 @@ vi.mock('playwright-core', () => {
       EXPORT_WHAT: {},
       exportDiagram: async (format: string) => (page.drawn.push(format), { blob: new Blob(['drawn']), filename: 'drawn' }),
       get filmOfKeptRecording() {
-        return page.build === 'old' ? undefined : async (...asked: unknown[]) => (page.filmed.push(asked), new Blob(['film']))
+        return page.build === 'old'
+          ? undefined
+          : async (...asked: unknown[]) => {
+              page.filmed.push(asked)
+              if (page.refuses !== undefined) throw page.refuses
+              return new Blob(['film'])
+            }
       },
     },
   }
@@ -101,6 +107,7 @@ beforeEach(() => {
   page.filmed.length = 0
   page.drawn.length = 0
   page.build = 'new'
+  page.refuses = undefined
 })
 
 /** An exporter of a server on the workspace of these cases that answers this computer alone, with no built app. */
@@ -263,5 +270,33 @@ describe('the job that the page is handed', () => {
     page.build = 'old'
     expect(await asked(BUILT, 'webm', { what: 'recording' })).toEqual({ status: 500, says: 'The webm export failed: This build of the web app cannot film a kept recording. Build the app again ("npm run build").' })
     expect(page.drawn).toEqual([])
+  })
+})
+
+describe('a refusal of the page that films', () => {
+  const GONE = 'The recording is no longer kept, so no film was made of it.'
+  const AS_A_FAULT = { status: 500, says: `The webm export failed: ${GONE}` }
+
+  /** What the server answers where the film of the page rejects with an error that bears this. */
+  const answered = (bears: Record<string, unknown>, sentence = GONE): ReturnType<typeof asked> => {
+    page.refuses = Object.assign(new Error(sentence), bears)
+    return asked(BUILT, 'webm', { what: 'recording' })
+  }
+
+  it.each([400, 404, 409, 504])('is answered by the kind that it bears, with its sentence alone: %s', async (status) => {
+    expect(await answered({ status })).toEqual({ status, says: GONE })
+  })
+
+  it.each([200, 302, 500, 99_999, -0, '404', null])('is answered as a fault of the page where it bears a kind that the server does not take: %s', async (status) => {
+    expect(await answered({ status })).toEqual(AS_A_FAULT)
+  })
+
+  it('is answered as a fault of the page where it bears no kind: so a page of a build that says none', async () => {
+    expect(await answered({})).toEqual(AS_A_FAULT)
+  })
+
+  it('is answered as a fault of the page where its sentence is no text or has a second line, whatever kind it bears', async () => {
+    expect(await answered({ status: 404, message: 7 })).toEqual({ status: 500, says: 'The webm export failed: 7' })
+    expect(await answered({ status: 404 }, `${GONE}\nA second line.`)).toEqual(AS_A_FAULT)
   })
 })

@@ -78,6 +78,18 @@ describe.skipIf(problem !== null)('the film of a kept recording, made by the app
   let dir: string
   let running: RunningServer
   let take: string
+  /** A recording that was made on another drawing and is kept under its name. */
+  let elsewhere: string
+
+  /** Keeps a recording of a drawing as the server hands it to the page, under the name of the drawing: the name that the server gives the recording. */
+  async function keptOf(id: string): Promise<string> {
+    const { document } = await running.workspace.get(id)
+    const written = writeTake(recordingOf(document), { made: Date.parse(MADE) })
+    if (!written.ok) throw new Error(written.why)
+    const listed = keepTake(dir, new TextEncoder().encode(written.text), { name: document.name, made: MADE, ms: SECONDS * 1000 })
+    if (typeof listed === 'string') throw new Error(`The recording was not kept: ${listed}.`)
+    return listed.take
+  }
 
   beforeAll(async () => {
     dir = await mkdtemp(path.join(tmpdir(), 'export-kept-film-'))
@@ -92,13 +104,10 @@ describe.skipIf(problem !== null)('the film of a kept recording, made by the app
         { op: 'layout' },
       ],
     })
+    await running.workspace.create({ id: 'basin', name: 'Other basin', ops: [{ op: 'addShape', concept: 'service', label: 'Capstan' }] })
     // The recording is of the drawing as the server hands it to the page: the page holds a recording to its drawing by that id.
-    const { document } = await running.workspace.get('weir')
-    const written = writeTake(recordingOf(document), { made: Date.parse(MADE) })
-    if (!written.ok) throw new Error(written.why)
-    const listed = keepTake(dir, new TextEncoder().encode(written.text), { name: document.name, made: MADE, ms: SECONDS * 1000 })
-    if (typeof listed === 'string') throw new Error(`The recording was not kept: ${listed}.`)
-    take = listed.take
+    take = await keptOf('weir')
+    elsewhere = await keptOf('basin')
   })
 
   afterAll(async () => {
@@ -135,5 +144,11 @@ describe.skipIf(problem !== null)('the film of a kept recording, made by the app
     const { status, bytes } = await filmed('mp4')
     if (status === 200) expect(text(bytes.slice(4, 8))).toBe('ftyp')
     else expect([status, JSON.parse(new TextDecoder().decode(bytes)).error]).toEqual([500, 'The mp4 export failed: This browser cannot encode MP4. Choose WebM or GIF instead.'])
+  }, FILM_MS)
+
+  it('refuses a recording of another drawing that take names, by its kind and in its sentence alone: no film', async () => {
+    const { status, said, bytes } = await filmed('webm', { take: elsewhere })
+    expect([status, JSON.parse(new TextDecoder().decode(bytes)).error]).toEqual([400, 'This recording was made on another drawing, so no film was made of it: name another recording of the list of kept recordings as the take.'])
+    expect(said).toBeUndefined()
   }, FILM_MS)
 })

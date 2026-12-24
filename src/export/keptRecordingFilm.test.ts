@@ -43,29 +43,31 @@ describe('the film of a kept recording', () => {
 
   const NO_RECORDING = 'a text that is no recording'
 
-  it.each<[string, () => Response, string]>([
-    ['the door refuses', () => doorRefuses(403, 'recordings-needs-the-app'), 'The server did not hand the recording to the page that films it (status 403), so no film was made.'],
-    ['the door is busy', () => doorRefuses(409, 'busy'), 'The server hands out other recordings just now, so no film was made: ask again in a moment.'],
-    ['the recording was forgotten since it was chosen', () => doorRefuses(404, 'no-take'), 'The recording is no longer kept, so no film was made of it.'],
-    ['its bytes are no recording: the sentence of the reader', () => doorHandsOut(bytesOf(NO_RECORDING)), refusal(NO_RECORDING)],
-    ['it was made on another drawing', () => doorHandsOut(bytesOf(written(richTake()))), OF_ANOTHER_DRAWING],
-  ])('rejects in a whole sentence where %s: no film is asked, and the drawing, Undo, the mark and the view are as before', async (_why, read, sentence) => {
+  it.each<[string, () => Response, string, number | undefined]>([
+    ['the door refuses', () => doorRefuses(403, 'recordings-needs-the-app'), 'The server did not hand the recording to the page that films it (status 403), so no film was made.', undefined],
+    ['the door is busy', () => doorRefuses(409, 'busy'), 'The server hands out other recordings just now, so no film was made: ask again in a moment.', 409],
+    ['the recording was forgotten since it was chosen', () => doorRefuses(404, 'no-take'), 'The recording is no longer kept, so no film was made of it.', 404],
+    ['its bytes are no recording: the sentence of the reader', () => doorHandsOut(bytesOf(NO_RECORDING)), refusal(NO_RECORDING), 400],
+    ['it was made on another drawing', () => doorHandsOut(bytesOf(written(richTake()))), OF_ANOTHER_DRAWING, 400],
+  ])('rejects in a whole sentence that bears its kind where %s: no film is asked, and the drawing, Undo, the mark and the view are as before', async (_why, read, sentence, kind) => {
     personOnStage('changed')
     const before = personNow()
     folderStandIn({ read })
-    await expect(filmOfKeptRecording(NAME, 'webm')).rejects.toThrow(new Error(sentence))
+    const refused = await filmOfKeptRecording(NAME, 'webm').then(() => null, (error: Error & { status?: number }) => error)
+    expect(refused?.message).toBe(sentence)
+    expect(refused?.status).toBe(kind)
     expect(sentence).toMatch(/^[A-Z].*\.$/)
     expect(asked).not.toHaveBeenCalled()
     expectSame(before, personNow())
   })
 
-  it('rejects where no answer comes within the bound of the reading', async () => {
+  it('rejects as not read in time where no answer comes within the bound of the reading', async () => {
     vi.useFakeTimers()
     personOnStage('just opened')
     const before = personNow()
     folderStandIn({ read: neverAnswers })
     const film = filmOfKeptRecording(NAME, 'webm')
-    const heard = expect(film).rejects.toThrow(new Error(`The recording was not read within ${READING_MOST_MS / 1000} seconds, so no film was made.`))
+    const heard = expect(film).rejects.toThrow(Object.assign(new Error(`The recording was not read within ${READING_MOST_MS / 1000} seconds, so no film was made.`), { status: 504 }))
     await vi.advanceTimersByTimeAsync(READING_MOST_MS + 1)
     await heard
     expect(asked).not.toHaveBeenCalled()
@@ -85,7 +87,7 @@ describe('the film of a kept recording', () => {
     expectSame(before, personNow())
   })
 
-  it('says that two drawings of one name share one list, and that take names another recording', () => {
-    expect(OF_ANOTHER_DRAWING).toBe('This recording was made on another drawing of the same name, with which this drawing shares its list of kept recordings: name another recording of that list as the take.')
+  it('says of a recording of another drawing what is true whatever that drawing is named, and that take names another recording', () => {
+    expect(OF_ANOTHER_DRAWING).toBe('This recording was made on another drawing, so no film was made of it: name another recording of the list of kept recordings as the take.')
   })
 })

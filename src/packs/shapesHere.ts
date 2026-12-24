@@ -63,8 +63,28 @@ export function keepShapesOfWorkspace(): (packs: readonly PackHanded[]) => void 
   }
 }
 
+/** What this process knows, with the kept packs answered as `copy` makes them the asker's own. */
+function answered(copy: (all: ReadonlyMap<string, PackHanded>) => ReadonlyMap<string, PackHanded>): PacksHere {
+  if (namings === 0) return { look: 'none' }
+  return kept === null ? { look: 'not-yet' } : { look: 'made', packs: copy(kept) }
+}
+
 /** The packs that the last look handed, as a copy that is the asker's own. */
 export function packsHere(): PacksHere {
-  if (namings === 0) return { look: 'none' }
-  return kept === null ? { look: 'not-yet' } : { look: 'made', packs: structuredClone(kept) }
+  return answered((all) => structuredClone(all))
+}
+
+/**
+ * The same of the packs in these folders alone, for an asker that needs a few: only they are copied. A folder
+ * that is not kept is absent from the answer.
+ */
+export function packsNamedHere(folders: Iterable<string>): PacksHere {
+  return answered((all) => {
+    const named = new Map<string, PackHanded>()
+    for (const folder of folders) {
+      const pack = named.has(folder) ? undefined : all.get(folder)
+      if (pack) named.set(folder, structuredClone(pack))
+    }
+    return named
+  })
 }

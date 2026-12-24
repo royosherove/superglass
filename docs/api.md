@@ -1096,8 +1096,9 @@ file as a card with its name. With `"kind": "art"` the file is a 3D model that t
 shape stands as that model, on the base of the model's box where you send no `size`. The outline says
 `own 3D model` for a shape that stands by one; the id of its file is the shape's `file` in the drawing's JSON,
 and the model is the entry under that id in `files`, the one with a `solid`. A drawing comes to hold a model
-when its file is dropped on the page or added with `superglass files add <path> --diagram <diagram>`
-([cli.md](cli.md#files-a-photo-a-diagram-shows)). A file that is no 3D model is
+when its file is dropped on the page, added with `superglass files add <path> --diagram <diagram>`
+([cli.md](cli.md#files-a-photo-a-diagram-shows)) or added by an agent with `"model"` of the MCP tool `add_shapes`
+([mcp.md](mcp.md#a-shape-of-your-own-that-stands-in-3d)). A file that is no 3D model is
 refused with kind `art`, and so is a `file` beside `artSvg`, `parts`, `image` or a concept.
 
 A shape drawn from a picture of your own (`artSvg`, kind `art` with no concept) takes no part in a run until it is
@@ -1131,6 +1132,10 @@ changes nothing.
 A zone holds the shapes whose centre is
 inside its outline; that is the whole rule, the same one the app uses when a zone is dragged, and what `layout`
 goes by when it keeps a zone and its shapes together. `updateShape` takes `in` too (`null` moves the shape out).
+The shape is placed in the zone as the first [phase](phases.md) draws it. Where a later phase draws the zone
+elsewhere or in another size and the shape then lies outside it, a warning says from which phase on: the
+[outline](#the-outline) says where the zone stands from that phase on. For a shape that comes in with that
+phase and says no later place of its own, the warning adds that a `position` without `in` puts it there.
 Result: `id`, `position`, and where zones around grew or shapes moved out of the way, `say` with how many of each.
 
 ```json
@@ -1310,7 +1315,9 @@ Optional: `contents`. With `"contents": true` each zone among the shapes takes t
 along, and the shapes in a zone inside it, as when you move the zone in the app. A shape that is locked, or
 on a locked or hidden layer, stays unless you name it. A locked zone inside the zone stays too, with the
 shapes that stand only in it; an unlocked shape that stands in both zones still moves. Without `contents`
-only the shapes you name move.
+only the shapes you name move. What stands in a zone is asked of the first [phase](phases.md): where a later
+phase draws a named zone elsewhere or in another size, a warning says from which phase on, and that what
+stands in it only from then on was not taken (without `contents`: not counted).
 
 The result has `ids`, the shapes you named and then the shapes that came with a zone. Where a shape stands in
 a zone that moved, `say` tells you how many shapes came with the zone and which stayed, or, without
@@ -1931,7 +1938,8 @@ the middle of the originals the copies lie exactly on them, and `say` tells you 
 Optional: `contents`. With `"contents": true` each zone among the shapes is copied with the shapes that stand
 in it, and the shapes in a zone inside it, locked ones too, and with the connectors among all of them.
 Without it only the shapes you name are copied, and `say` tells you how many shapes stand in a copied zone
-and were not copied.
+and were not copied. A zone that a later phase draws elsewhere gets the warning that
+[`moveToLayer`](#movetolayer) gives.
 
 Copies that go into another diagram keep their storeys: the lowest layer the shapes stand on lands on the
 ground layer of that diagram and the others as many layers above it. A layer that is missing there is added,
@@ -3502,7 +3510,9 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
   their order (`Phases: p1 "Today", p2 "Pilot"`), and no more of a phase: what it is about and what it changes
   are in the document. A drawing with no phases says there how to add one, as above. A shape or a connector that is not there in every phase says which it comes in with and
   which it is gone from, by the phase's id: `comes in with p2`, `gone from p3` (on a connector, among what stands
-  in its brackets). The id, or the name as this line says it (a run of blanks as one), is what
+  in its brackets). A zone that a later phase draws elsewhere or in another size says where it stands and how
+  large it is from each such phase on: `from p2 on at 900,600 size 1200x600x2, from p3 on at 0,600`. The place
+  and the size at the start of its line are those of the first phase. The id, or the name as this line says it (a run of blanks as one), is what
   [a run](#post-apidiagramsidruns) takes as `phase`, and what an operation takes where it names a phase.
 - `States:` on the line after that one, only where a shape has a `state`: each state in use with how many
   shapes have it, in every sub-diagram too (`States: "planned" 12, "built" 5`). The word is said as the first
@@ -3650,7 +3660,7 @@ that lists the shapes inside names them the same way.
 | `pptx` | `application/vnd.openxmlformats-officedocument.presentationml.presentation` | in Node (in the app with `includeView`) | an editable deck: title, the whole diagram, one slide per layer |
 | `pdf` | `application/pdf` | in the app | pages: a picture of the 3D view, the whole diagram, one page per layer |
 | `png`, `jpeg`, `webp` | `image/*` | in the app | a picture of the stage |
-| `mp4`, `webm`, `gif` | `video/*`, `image/gif` | in the app | a clip: camera move and / or data flow |
+| `mp4`, `webm`, `gif` | `video/*`, `image/gif` | in the app | a clip: camera move and / or data flow; with `what`: `recording`, a kept recording as it was recorded |
 | `glb` | `model/gltf-binary` | in the app | the 3D model |
 | `md` | `text/markdown` | in Node | text, with `what`: a story, the results of a run, a trace, the factory, the bottleneck, the design document or the list of kept recordings. Never of the diagram itself |
 
@@ -3701,7 +3711,7 @@ that these doors alone have, the design document as text):
 | `movie` | `mp4`, `webm`, `gif`, `png` | the film of a movie (`movie`: its name or id; default the first), as the Movie view plays it; as `png` with `second`, ONE picture of the film at that second ([setMovie](#setmovie), "One picture of the film, and the film") |
 | `bottleneck` | `md` | the bottleneck of a scenario's load, as text for a person (no seconds, no line of JSON): the scenario and its load, the verdict, the one place that limits how much gets done with the things to try and what was tried (every what-if of the scenario is worked out for it), what is worth a look, what this cannot say, and that it is simulated. Of a scenario with no load it is of its one piece of work ("One piece of work shows what holds it, not what holds the factory back.", and what held it), as a run of that scenario says it. The file is that text in one fenced block of plain text |
 | `document` | `md` | the [design document](design-document.md) of the whole drawing, its text alone: what the app saves as "text (Markdown)", made on the server at that moment (the day in its second line is the server's, in UTC), with no picture. It tells every scenario of the drawing, eight at the most, each run as the document runs it: its one piece of work, and its load where it has one; no what-if; on a drawing with phases once for every phase. A drawing whose document would take more than 20,000 pieces of work is refused in one sentence that says the count (reckoned from what the drawing sends and tells: what every scenario sends, and the steps of its story, each time the document runs it), and so is one whose scenarios' work grows past that while the document is made (260,000 visits of work to shapes, as the engine counts them); the app's own "Save the design document" still makes it. No option goes with it: an option of a run (`scenario`, `part`, `whatIf`, `lens`, `work`, `beat` or `time`) and any other key that holds a value beside it (a layer, a diagram inside, a movie, an option of a picture) is refused. The door's text writes a mark of a name that is not seen out by its number; the app's own "Save as text" writes the names as they are |
-| `recording` | `md` | the recordings that the server keeps of this drawing, as text: a first line that says how many, then a line each, the one made last first, with the name that the server gave the recording, when it was made, its length in seconds to the tenth and its weight; then how many more recordings are kept under other names, where there are any. A recording is told by the name of its drawing: a drawing that was renamed has its earlier recordings under the other name, and two drawings of one name share one list. Where none is kept the text says so in one sentence: that is no refusal. No option goes with it: any key that holds a value beside it is refused. Only a server that answers this computer alone lists its recordings, to a program and to its own page: any other server answers 403, and so does this one to a page that it does not serve |
+| `recording` | `md`, `mp4`, `gif`, `webm` | as `md`, the recordings that the server keeps of this drawing, as text: a first line that says how many, then a line each, the one made last first, with the name that the server gave the recording, when it was made, its length in seconds to the tenth and its weight; then how many more recordings are kept under other names, where there are any. A recording is told by the name of its drawing: a drawing that was renamed has its earlier recordings under the other name, and two drawings of one name share one list. Where none is kept the text says so in one sentence: that is no refusal. No option goes with the list: any key that holds a value beside it is refused. As `mp4`, `gif` or `webm`, the film of ONE recording: the one that `take` names by its name in the list, else the one made last. "Made last" is by the time that the recording itself says: that time is the word of the page that kept the recording, or of whatever put a file in the folder, and the server checks its form and nothing more. The film takes `take` and `timeout` and no other option. It is 1600 × 1000 pixels and shows the canvas alone, with no pointer; a `gif` is made of a recording of 60 seconds at the most. It shows the drawing as it was recorded, also what was removed from the drawing since. The answer names the recording that was filmed in the header `X-Superglass-Said`. In our test the server's Chromium wrote the `mp4` on Linux; where a browser cannot, the answer says so. Where the page that films refuses, the answer is its sentence with `404` for a recording that is no longer kept, `409` while the server hands out other recordings (ask again in a moment), `504` for a recording that was not read in time, and `400` for a file that is no recording or a recording of another drawing. Only a server that answers this computer alone lists or films its recordings, to a program and to its own page: any other server answers 403, and so does this one to a page that it does not serve |
 
 With a `what` other than the diagram, and for a picture or a video of a run, these say which run: `scenario`
 (its id or name; default: the document's first), `part` (`"lead"` or `"load"`), `whatIf` (a what-if's name or

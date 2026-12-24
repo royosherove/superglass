@@ -90,7 +90,7 @@ export async function stored(where: Where, bytes: Buffer, name: string): Promise
   }
 }
 
-const cardSaid = (card: FileCard): string => `${card.known ? 'Already here' : 'New'}: ${show(card.name)}, ${card.type}, ${sizeWords(card.bytes)} (${card.bytes} bytes)\n${card.hash}`
+export const cardSaid = (card: FileCard): string => `${card.known ? 'Already here' : 'New'}: ${show(card.name)}, ${card.type}, ${sizeWords(card.bytes)} (${card.bytes} bytes)\n${card.hash}`
 
 /** Stores the file at a path in the workspace's store and answers its card. */
 async function add(ctx: Context, bytes: Buffer, name: string, said: Io['err'] = ctx.io.err) {
@@ -159,7 +159,7 @@ async function addToDiagram(ctx: Context, bytes: Buffer, name: string, diagram: 
 }
 
 /** Whether the teller of a drop calls a file a 3D model: by its first bytes, its size and the name it has on the disk. */
-const isModel = (bytes: Buffer, onDisk: string): boolean => becomes(tell(bytes.subarray(0, TELL_BYTES), bytes.length, onDisk)) === 'model'
+export const isModel = (bytes: Buffer, onDisk: string): boolean => becomes(tell(bytes.subarray(0, TELL_BYTES), bytes.length, onDisk)) === 'model'
 
 /**
  * Whether the file that was opened at a path lies under a folder. The open file says what it is, and the real
@@ -168,7 +168,7 @@ const isModel = (bytes: Buffer, onDisk: string): boolean => becomes(tell(bytes.s
  * is known by what it is on the disk, never by how a path begins, and a folder that this computer does not
  * have holds nothing. What came through a pipe has no open file to ask and lies under no folder.
  */
-async function openedLiesUnder(opened: FileHandle | undefined, file: string, folder: string): Promise<boolean> {
+export async function openedLiesUnder(opened: FileHandle | undefined, file: string, folder: string): Promise<boolean> {
   if (opened === undefined) return false
   try {
     const [is, real, holds] = await Promise.all([opened.stat({ bigint: true }), realpath(file), realpath(folder)])
@@ -182,10 +182,10 @@ async function openedLiesUnder(opened: FileHandle | undefined, file: string, fol
 }
 
 /** The words of the reader that speak of a page or of a drop of several files, each by the word that is true of one file at a terminal. */
-const AT_A_TERMINAL: Partial<Record<ModelRefusal, ModelRefusal>> = { 'named-twice': 'elsewhere', 'no-worker': 'failed' }
+export const AT_A_TERMINAL: Partial<Record<ModelRefusal, ModelRefusal>> = { 'named-twice': 'elsewhere', 'no-worker': 'failed' }
 
 /** The bytes of a file in an array of their own. A small Buffer is a window on a pool that other Buffers share, and what is handed to a thread crosses with its whole buffer. */
-const alone = (bytes: Buffer): Uint8Array => (bytes.byteLength === bytes.buffer.byteLength ? bytes : new Uint8Array(bytes))
+export const alone = (bytes: Buffer): Uint8Array => (bytes.byteLength === bytes.buffer.byteLength ? bytes : new Uint8Array(bytes))
 
 /**
  * Stands a 3D model file in a diagram as a drop of the file does: the file is read in a thread of its own, the

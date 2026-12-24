@@ -1,0 +1,17 @@
+import type { ConceptGroup } from '../../model/defaults'
+import type { ShapeKind } from '../../model/types'
+import type { ShapeSaid } from '../../packs/shape'
+
+/**
+ * Made-up packs as a look at a workspace hands them, for the rows of a batch that runs with their shapes laid.
+ * The kept shapes are asked by the reader of the packs and by that batch alone, so this file names their shape
+ * by the reader's own type and does not load the module that keeps them.
+ */
+
+type ReadShape = ShapeSaid<ShapeKind, ConceptGroup>
+
+/** A shape as the app's reader makes it of a file: its name, its label and its hint all differ, so that a row can tell which of them an answer holds. */
+export const readShape = (file: string, more: Partial<ReadShape> = {}): ReadShape => ({ id: file, name: `Name of ${file}`, group: 'Work and code', kind: 'box', label: `Label of ${file}`, hint: `Hint of ${file}`, ...more })
+
+/** A pack that is read, under the name that its row of the list says. */
+export const readPack = (folder: string, name: string, ...shapes: ReadShape[]) => ({ folder, name, stands: 'read' as const, shapes: shapes.map((shape) => ({ file: shape.id, shape, picture: false })) })

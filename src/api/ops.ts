@@ -102,7 +102,7 @@ import type { SankeyMadeRead } from '../model/sankeyMade'
 import { SANKEY_STYLES, SANKEY_THEMES } from '../model/sankeyStyle'
 import type { SankeyTableRow } from '../model/sankeyTable'
 import { markStartView, opensTurning, startViewOf, turnStartView } from '../model/startView'
-import { emptyName, lookWritten } from '../model/shapeDiffers'
+import { emptyName, isZone, lookWritten } from '../model/shapeDiffers'
 import { READY_STATES, STATE_MAX_LENGTH, stateOf } from '../model/shapeState'
 import { namesShape, type StepRefList } from '../model/stepFields'
 import { readingOrder } from '../commands/navigate'
@@ -189,6 +189,8 @@ import type { LoopShapesSaid, NoPassed, ShapeSaid } from './homeLoopSaid'
 import { behindSays, readBy, sayAsRead } from './connectorRead'
 import type { ConnectorNoted } from './connectorRead'
 import { oneLine, quoted, saidApart, sayShape, withShapesSaid } from './labelSaid'
+import { elsewhereFrom, liesOutsideFrom } from './zoneByPhase'
+import type { LiesOutside } from './zoneByPhase'
 import { sheetBoxWritten, sheetDrawnOf } from './sheetSaid'
 import type { Fail, Roads } from './fields'
 import { readConnectorFilter, readShapeFilter } from './filterRead'
@@ -3729,6 +3731,7 @@ const addShape: Handler = (c, f, scope) => {
   sayCameInLook(c, node, c.doc.settings.palette)
   explain?.([id], [])
   phases?.([id], [])
+  if (zone) warnOutsideZone(c, zone, [node])
   const built = builtParts(node)
   // A concept alone made the shape a zone: the answer says so, and the field that draws a plain shape.
   const zoneByConcept = kind === undefined && image === undefined && concept !== undefined && isDrawnAsZone(concept) && node.kind === 'zone'
@@ -4185,6 +4188,7 @@ const updateShape: Handler = (c, f, scope) => {
   }
   explain?.(nodes.map((node) => node.id), [])
   phases?.(nodes.map((node) => node.id), [])
+  if (zone) warnOutsideZone(c, zone, nodes)
   const built = nodes.length === 1 && (parts !== undefined || sized) ? builtParts(nodes[0]) : null
   const roomSaid = madeRoomSaid(room)
   return nodes.length === 1 && !every
@@ -4205,6 +4209,28 @@ function warnMovedBefore(c: Context, node: NodeItem): void {
 function movedBeforeSays(c: Context, node: NodeItem): string | null {
   const from = placeSaidFrom(c.doc, node, phasesOf(c.doc).at(-1)?.id ?? null)
   return from ? `${show(node.id)} stands in another place from ${quoted(from.name)} on: this move is of the phases before it.` : null
+}
+
+/**
+ * A shape that an operation puts in a zone is laid in the zone of its diagram. Where a later phase draws the zone
+ * elsewhere or in another size, the shape may lie outside it there: the answer says from which phase on, for the
+ * first shapes one by one and then by a count.
+ */
+function warnOutsideZone(c: Context, zone: NodeItem, shapes: readonly NodeItem[]): void {
+  const outside = liesOutsideFrom(c.doc, zone, shapes)
+  for (const found of outside.slice(0, MOVED_BEFORE_SHOWN)) c.warn(outsideZoneSays(zone, found))
+  const more = outside.length - MOVED_BEFORE_SHOWN
+  if (more > 0) c.warn(`${counted(more)} more ${more === 1 ? 'shape lies' : 'shapes lie'} outside ${show(zone.id)} from a later phase on.`)
+}
+
+/**
+ * What `warnOutsideZone` says of one shape: the zone, the first phase in which the shape lies outside it and where
+ * to look. What to send is said only where sending it lays the shape in the zone there.
+ */
+function outsideZoneSays(zone: NodeItem, { shape, phase, placeReaches }: LiesOutside): string {
+  const id = show(shape.id)
+  const send = placeReaches ? `; give ${id} a "position" without "in" to stand in it there` : ''
+  return `${show(zone.id)} stands elsewhere or is another size from ${quoted(phase.name)} on, and ${id} lies outside it there: the outline says where it stands${send}.`
 }
 
 /* ------------------------------------------------------- changes by rule */
@@ -4386,6 +4412,23 @@ function heldInZonesSays(left: InZones): string {
   return `${shapeCount(left.size)} that ${one ? 'stands' : 'stand'} in ${zonesOf(left)} stayed, since ${one ? 'it' : 'they'} may not move (locked, or on a locked or hidden layer): ${listedShapes([...left.keys()])}. Name ${them} in "shapes" to move ${them} too.`
 }
 
+/**
+ * What stands in a named zone is asked of the diagram: a shape that stands in the zone only as a later phase
+ * draws it is neither taken nor counted. Where a later phase draws a named zone elsewhere or in another size the
+ * answer says so, for the first such zone by its id and for the rest by a count.
+ */
+function warnOfLaterRiders(c: Context, named: readonly NodeItem[], were: 'taken' | 'counted'): void {
+  const elsewhere = named.filter(isZone).flatMap((zone) => {
+    const phase = elsewhereFrom(c.doc, zone)
+    return phase ? [{ zone, phase }] : []
+  })
+  if (elsewhere.length === 0) return
+  const [{ zone, phase }] = elsewhere
+  const more = elsewhere.length - 1
+  const others = more > 0 ? `, and ${counted(more)} more named ${more === 1 ? 'zone does' : 'zones do'} from a later phase on` : ''
+  c.warn(`${show(zone.id)} stands elsewhere or is another size from ${quoted(phase.name)} on${others}: what stands in ${more > 0 ? 'them' : 'it'} only from then on was not ${were}.`)
+}
+
 const moveToLayer: Handler = (c, f, scope) => {
   const named = shapesOf(c, f, scope)
   const layer = resolveLayer(c, scope, f.peek('layer'), 'layer')
@@ -4395,6 +4438,7 @@ const moveToLayer: Handler = (c, f, scope) => {
   const going = named.filter((node) => node.layerId !== layer.id)
   const { came, left } = contents ? takenWithZones(c, scope.content, going, (node) => isNodeEditable(scope.content, node)) : { came: IN_NO_ZONE, left: notTakenWithZones(c, scope.content, going) }
   const nodes = [...named, ...came.keys()]
+  warnOfLaterRiders(c, going, contents ? 'taken' : 'counted')
   for (const node of nodes) node.layerId = layer.id
   const said = [
     ...(came.size > 0 ? [`${shapeCount(came.size)} came with ${zonesOf(came)}.`] : []),
@@ -6979,6 +7023,7 @@ const copyShapes: Handler = (c, f, scope) => {
   // A lock keeps a shape from being moved, not from being copied: all that stands in a named zone comes.
   const came = contents ? takenWithZones(c, scope.content, [...named]).came : IN_NO_ZONE
   const notTaken = contents ? IN_NO_ZONE : notTakenWithZones(c, scope.content, [...named])
+  warnOfLaterRiders(c, [...named], contents ? 'taken' : 'counted')
   // In the order of the drawing, so that the copies stack as their originals do.
   const originals = Object.values(scope.content.nodes).filter((node) => named.has(node) || came.has(node))
   const among = new Set(originals.map((node) => node.id))

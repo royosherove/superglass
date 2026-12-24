@@ -457,13 +457,16 @@ let copiedRuns: ReadonlyMap<string, FactoryRow> = new Map()
 /**
  * Lays the run rows of the shapes that copied packs bring, in place of the ones laid before, and forgets what
  * was worked out of every shape: a shape of a pack that came, went or changed is read anew, also in a diagram
- * that was read before its pack was.
+ * that was read before its pack was. Answers the rows that stood, as the map that held them: laid again, the
+ * very same rows stand.
  */
-export function layCopiedRuns(rows: ReadonlyMap<string, FactoryRow>): void {
+export function layCopiedRuns(rows: ReadonlyMap<string, FactoryRow>): ReadonlyMap<string, FactoryRow> {
+  const stood = copiedRuns
   copiedRuns = rows
   byConcept.clear()
   bases = new WeakMap()
   readings = new WeakMap()
+  return stood
 }
 
 function familyRow(name: string | undefined): FactoryRow | undefined {
