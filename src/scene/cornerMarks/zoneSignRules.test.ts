@@ -11,7 +11,7 @@ import { cornerTitle, LABEL_LIFT } from '../nodes/labelLayout'
 import { LINE_HEIGHT } from '../nodes/textFit'
 import { nodeLabelFrame } from '../overlay/labelFrame'
 import { MARK_LEAST_PIXELS } from './markRules'
-import { signEndsAt, signOnStage, signSeat, signSide } from './zoneSignRules'
+import { signCorner, signEndsAt, signOnStage, signSeat, signSide } from './zoneSignRules'
 
 /*
  * The picture that an AWS account zone wears before its title on the stage: nothing while the pictures of
@@ -104,6 +104,19 @@ describe('once the pictures of parts have come', () => {
     expect(signEndsAt(account, STANDS, 1)).toBeCloseTo(inset + SIDE, 6)
     expect(signEndsAt(account, STANDS, 0.25)).toBeCloseTo(inset * 0.25 + MARK_LEAST_PIXELS, 6)
     expect(signEndsAt(plain, STANDS, 1)).toBe(0)
+  })
+
+  it('in a zone with round corners the picture sits past the arc of the corner, and a readable title begins past the picture there', () => {
+    const round = zone('aws-account', { style: { ...account.style, radius: 60 } })
+    const title = zoneTitle({ width: 420, fontSize: 0, radius: 60 }, SIDE)
+    expect(title.sign).toBeCloseTo(36, 9)
+    expect(signOnStage(round)?.corner).toBe(60)
+    expect(signCorner(STANDS, 60)).toBe(60)
+    expect(signCorner(STANDS, 5_000)).toBe(120)
+    expect(signSeat(STANDS, SIDE, 60).x).toBeCloseTo(-210 + title.sign, 9)
+    expect(signSeat(STANDS, SIDE, 60).z).toBe(signSeat(STANDS, SIDE).z)
+    expect(signSeat(STANDS, SIDE, undefined)).toEqual(signSeat(STANDS, SIDE))
+    expect(signEndsAt(round, STANDS, 1) - signEndsAt(account, STANDS, 1)).toBeCloseTo(24, 6)
   })
 
   it('a zone that is too small on the screen for a picture has none, and its title begins in its corner', () => {

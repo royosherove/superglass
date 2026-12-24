@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises'
 import { connect } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { variableNames } from '../../src/api/variables.mjs'
 import { TECH } from '../../src/name.mjs'
 import { wavOf } from '../../src/voice/wav'
@@ -11,6 +11,7 @@ import type { RunningServer } from '../app'
 import { HEAR_MODEL, HEAR_URL, programFrom, whereOf } from './hear/program'
 import { MAX_STRETCH_BYTES } from './hear/stretch'
 import { HELLO, startStandInRecogniser } from './testing/stand-in-recogniser.mjs'
+import { startStandInElevenLabs } from './testing/standInElevenLabs'
 import { service } from './testing/voiceServer'
 
 type StandIn = Awaited<ReturnType<typeof startStandInRecogniser>>
@@ -118,6 +119,46 @@ describe('the routes of a line that is read aloud', () => {
     expect([aloud.status, await aloud.json()]).toEqual([404, { error: 'This server has no such speech service.' }])
     expect([(await fetch(`${running.url}/api/voice/voices`)).status, (await sent({})).status]).toEqual([403, 403])
     expect(await readdir(root, { recursive: true })).toEqual(was)
+  })
+
+  it('are handed ElevenLabs by a server that was started with a key, through the app’s own server: the list, a page of voices and a line for its own page, and the key in no answer, no line of the console and no file', async () => {
+    // A key that no service ever gave, and the mark of this row: both plainly made up.
+    const key = 'made-up-key-of-no-service-0004'
+    const mark = 'mark-of-the-whole-server-row'
+    const standIn = await startStandInElevenLabs(key)
+    const logged = (['log', 'info', 'warn', 'error', 'debug'] as const).map((way) => vi.spyOn(console, way))
+    const set = { ELEVENLABS_API_KEY: ` ${key} `, ELEVENLABS_URL: standIn.url } as const
+    const names = (['ELEVENLABS_API_KEY', 'ELEVENLABS_URL'] as const).flatMap((variable) => variableNames(variable).map((name) => [name, set[variable]] as const))
+    const was = names.map(([name]) => [name, process.env[name]] as const)
+    for (const [name, value] of names) process.env[name] = value
+    try {
+      const { running, root } = await wholeServer()
+      const own = { 'Sec-Fetch-Site': 'same-origin' }
+      const line = () =>
+        fetch(`${running.url}/api/voice/aloud`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: running.url }, body: JSON.stringify({ provider: 'elevenlabs', voice: 'juniper-01', text: 'Add a gate after the builder.' }) })
+      const answers = [await fetch(`${running.url}/api/voice`), await fetch(`${running.url}/api/voice/voices`, { headers: own }), await fetch(`${running.url}/api/voice/voices?provider=elevenlabs`, { headers: own }), await line()]
+      // The stand-in refuses the next line, bears the mark and says the key back.
+      standIn.next({ status: 401, mark })
+      answers.push(await line())
+      expect(answers.map(({ status }) => status)).toEqual([200, 200, 200, 200, 502])
+      expect(answers[3].headers.get('content-type')).toBe('audio/mpeg')
+      const said = await Promise.all(answers.map(async (answer) => `${answer.status} ${[...answer.headers].flat().join(' ')} ${Buffer.from(await answer.arrayBuffer()).toString('latin1')}`))
+      expect(said[1]).toContain('"id":"elevenlabs"')
+      expect(said[2]).toContain('"id":"juniper-01"')
+      // One request for the list, two for the page, one for each line: each bore the key, without its blanks.
+      expect(standIn.asked.map(({ headers }) => headers['xi-api-key'])).toEqual([key, key, key, key, key])
+      const files = await readdir(root, { recursive: true, withFileTypes: true })
+      const kept = await Promise.all(files.filter((file) => file.isFile()).map(async (file) => `${file.name} ${await readFile(path.join(file.parentPath, file.name), 'latin1')}`))
+      expect(kept.length).toBeGreaterThan(0)
+      const printed = logged.flatMap((spy) => spy.mock.calls.map((call) => call.map(String).join(' ')))
+      for (const text of [...said, ...kept, ...printed]) for (const word of [key, mark]) expect(text.includes(word)).toBe(false)
+    } finally {
+      for (const [name, value] of was) {
+        if (value === undefined) delete process.env[name]
+        else process.env[name] = value
+      }
+      vi.restoreAllMocks()
+    }
   })
 
   it('answer only a request that is addressed to this computer, through the app’s own server: 403 under any other Host, whatever it says of its Origin, and the own page under 127.0.0.1 and under localhost as before', async () => {
@@ -264,7 +305,7 @@ describe('nothing heard is kept', () => {
   it('has no way to write a file: no module of the service reads or writes the disk', async () => {
     const here = path.dirname(new URL(import.meta.url).pathname)
     const files = (await readdir(here, { recursive: true })).filter((file) => /\.ts$/.test(file) && !/\.test\.ts$/.test(file) && !file.startsWith('testing'))
-    expect(files.sort()).toEqual(['aloud/ask.ts', 'aloud/provider.ts', 'aloud/routes.ts', 'hear/program.ts', 'hear/rate.ts', 'hear/stretch.ts', 'index.ts'])
+    expect(files.sort()).toEqual(['aloud/ask.ts', 'aloud/elevenlabs.ts', 'aloud/provider.ts', 'aloud/routes.ts', 'hear/program.ts', 'hear/rate.ts', 'hear/stretch.ts', 'index.ts', 'speechServices.ts'])
     for (const file of files) expect(await readFile(path.join(here, file), 'utf8'), file).not.toMatch(/node:fs|from 'fs|console\./)
   })
 

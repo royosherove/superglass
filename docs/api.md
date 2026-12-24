@@ -159,7 +159,7 @@ All bodies are JSON (`Content-Type: application/json` is welcome, not required).
 | `GET` | `/api/linked` | [the kept copies of linked diagrams](#linked-diagrams): which copies the workspace's `.linked/` keeps, for a program on this computer: the host, the time of the download and the size of each, as fields and as lines of text; it downloads, checks and removes nothing |
 | `POST` | `/api/linked` | [a linked diagram](#linked-diagrams): the server downloads one diagram from an `https` address for the app's own page, after a person said yes there, keeps it in the workspace's `.linked/`, asks the address whether the file has changed when the page asks for a check, and removes the kept copy when a person forgets it there |
 | `POST` | `/api/pack-install` | [what an install from GitHub would do](#what-an-install-from-github-would-do): for the app's own page, the server downloads the zip file of one repository on GitHub once and answers what installing the packs of one folder would do; a second request installs the packs that it names, as that answer showed them |
-| | `/api/voice…` | [speech](#speech): what a person says to the agent, handed over by the app's own page and passed to a Whisper program; nothing sent is kept |
+| | `/api/voice…` | [speech](#speech): what a person says to the agent, handed over by the app's own page and passed to a Whisper program, and a line read aloud by ElevenLabs where the server was started with your key; the server keeps nothing that is sent |
 
 ### GET /api/health
 
@@ -4231,10 +4231,27 @@ Both answer the app's own page alone (`403` to what is not the app's own page). 
 names its two hands in `X-Superglass-Client` (`voice-…`, `trial-…`), and the server takes one stretch at a time
 under each.
 
-`GET /api/voice/voices` and `POST /api/voice/aloud` answer the app's own page alone too, and read nothing aloud:
-the first answers `{ providers: [] }`, the second `404`, "This server has no such speech service."
-A server that is handed a speech service gives a line five minutes at the most: then it ends the line and
-frees its place.
+`GET /api/voice/voices` and `POST /api/voice/aloud` answer the app's own page alone too, on a server that
+answers this computer alone (`403` otherwise). They ask a speech service only where the server was started
+with `SUPERGLASS_ELEVENLABS_API_KEY` set to your own key for ElevenLabs. Without it the first answers
+`{ providers: [] }`, the second `404`, "This server has no such speech service.", and nothing is sent.
+
+With the key:
+
+- `GET /api/voice/voices`: `{ providers: [{ id: 'elevenlabs', name, keeps, ready, missing? }] }`; with
+  `provider=elevenlabs`, one page of its voices, `{ voices: [{ id, name, language }], next? }`, and with
+  `after` set to that `next`, the page that follows.
+- `POST /api/voice/aloud`: one line as JSON, `{ provider, voice, text }`, a text of at most 1,000 characters;
+  answers the sound as `audio/mpeg`. A line of the text that looks like a secret is left out, and one
+  sentence is spoken in its place.
+
+The server asks `https://api.elevenlabs.io`, or the address that `SUPERGLASS_ELEVENLABS_URL` names: another
+server of ElevenLabs, or `http://127.0.0.1:<port>`. It sends at most 30 lines and asks for 6 lists in a
+minute (`429` with `wait` past that), one line at a time a page and four at once, and gives a line five
+minutes at the most: then it ends the line and frees its place. Where the service does not do what it was
+asked, the answer is one of six sentences, never what the service said: `502` for a key that it did not
+accept and for a line that it could not read, `404` for a voice that it does not have, `413` for a line too
+long for it, `429` when it is busy, `503` when it did not answer in time.
 
 ---
 
@@ -4533,6 +4550,7 @@ that has the diagram open:
 | `{ "type": "showOnly", "shapes": [..] }` | shows only these shapes and the connectors between them. In the place of `shapes`, `"where": { "family": "Agents" }` shows every shape that matches a rule with `concept`, `kind`, `family`, `does` or `state`, as in the table of rules for shapes under [`updateWhere`](#updatewhere). A `state` that no shape of the diagram has is refused, and the refusal names the states that are there. The `actions` of the answer name the shapes that matched; a rule that matches no shape is refused and the view stays as it is |
 | `{ "type": "showAll" }` | shows everything again, a layer that `focusLayers.hide` took off the screen too |
 | `{ "type": "focusLayers", "layers": [..], "hide": [..], "show": [..] }` | `layers`: puts these layers in focus, the others dimmed (empty: focus off). `hide`: takes these layers off the screen of every tab that has the diagram open at that moment, with nothing saved (empty: they are back). `show`: brings these layers back on the screen and leaves the others hidden. `layers` may be left out with `hide` or `show`: the focus then stays as it is. See [A layer hidden on the screen](#a-layer-hidden-on-the-screen-and-a-layer-hidden-for-good) |
+| `{ "type": "raiseLayer", "do": "raise" \| "letDown" \| "putAllBack", "layer": "…" }` | raises a layer to look under it, as the person's own "Raise layer" does. `raise`: in the 3D view the layer named (`layer`: one name or id) goes up by one step, with every layer above it. `letDown`: it comes one step down again. `putAllBack` names no layer: every raised layer comes down and every layer hidden on that page is back. Nothing is written into the diagram: nothing is saved, Undo gets no step, the active layer of the person stays, and a reload ends it. Its word says where the layer stands, as the status bar does (`done; Data raised 240`, `done; Data is down again`), `nothing to do; …`, or `refused: …` with the reason of the person's greyed command (the flat view, the bottom layer, a diagram of one layer, a layer that is as high as it goes or rests on a raised one). Where the layers lie together (a Spread of 0) a raise is refused and spreads nothing: `setSettings` with `layerSpacing` spreads them. It never waits for the person's hand |
 | `{ "type": "view", "mode": "2d" \| "3d", "preset": "iso" \| "top" \| "front" \| "side", "fit": "all" \| "selection" \| [..], "layers": [..], "keepZoom": true, "zoom": "in" \| "out" \| 100, "pan": "left" \| "right" \| "up" \| "down", "orbit": "left" \| "right" \| "up" \| "down", "projection": "perspective" \| "orthographic" }` | the flat or the 3D view, a viewpoint, and what to frame (any of them, applied in this order). `layers` (names or ids): the shapes of those layers are framed, with the shapes of `fit` when both are given; a layer with no shapes, a hidden one and one hidden on the screen are left out and said. A zone is a shape: name it in `fit`. `keepZoom`: the least move that brings the shapes or layers named into the window, at the zoom the person has (nothing moves when they are in sight). A shape in `fit` (or in `select`) that is on a layer hidden on the screen is left out and said. `"saved": "Overview"`: a saved view of the diagram, by its name or id: the person's camera goes there as their own press on it does, in the 2D or 3D view it was saved in (alone, or with `zoom` or `pan`; one that is not there is refused with the saved views that are; one from which the stage would show nothing of the diagram is dropped, the page says so, and the person's camera stays). So "keep this view as Overview" is `GET …/ui`, then the operation `saveView` with its `camera`, and "back to Overview" is `saved`. `"pose": { "position": [x, y, z], "target": [x, y, z], "projection": "perspective" \| "orthographic", "zoom": 1 }`: the whole camera in one step, written as the `camera` of `GET …/ui` and as the `pose` of a saved view: the camera flies there as to a saved view, in the 2D or the 3D view that the pose is of, and stands as near to the pose as the view allows: the view keeps its own limits of zoom, distance and angle, and `GET …/ui` says where the camera stands. A pose that would show nothing of the diagram is dropped by the page and nothing moves. One request holds four flights of the camera at the most, a `pose` and a `saved` view counted together: a fifth is refused whole before anything moves (alone, or with `phase`; each coordinate is a number from -10000000 to 10000000 and the zoom one from 0.0001 to 1000000; a number outside, a text for a number, a missing field or an unknown one is refused whole and nothing moves). `"phase": "Pilot"`: the phase shown on the canvas, by its name or id, as the person's press on the phase bar; `null` shows every phase again; a phase that the drawing does not have is refused with the phases it has. `"phase": "next"` and `"phase": "back"` step one phase on or back from the phase in hand, as the arrows of the phase bar: from every phase to the first or the last, and at an end it stays. The answer names the phase now in hand and its place (`done; the phase in hand is “Pilot”, phase 2 of 3`), or the end at which it stayed. A phase of the drawing with such a name or id comes first, and a drawing with no phases refuses the step. The tab stays where it is and nothing presents. Nothing is written into the drawing: a scenario that belongs to the phase comes into hand with it, and the browser keeps that choice as it keeps the person's own. A take that is being recorded holds both. `zoom`: one step closer or further out, as the person's own key, or a percent as the status bar shows it (5 to 800; anything else is refused with the range); after a `fit` it leaves what was framed in the middle. `pan`: one step sideways, as the person's arrow key. `orbit`: one step round the diagram in the 3D view, as the person's own key: `left` and `right` go round it, `up` looks more from above, `down` more from the side; one request holds four such steps at the most: for a far turn send `preset` or `saved`. `projection`: the 3D view with perspective, or `orthographic` without it (parallel lines stay parallel). Both are of the 3D view: with `"mode": "2d"` they are refused, and where the person is in the flat view the tab refuses them: nothing changes, and the answer says to send `"mode": "3d"` with them. A step `up` at the top, or `down` at the bottom, turns nothing, and the answer says so |
 | `{ "type": "openDiagram", "shape": "…" }` | opens the diagram inside a shape (the sub-diagram's id or name works too), with the whole diagram in frame: its start view is for a person's own press. With `"tab": true` one page alone goes inside and also gives that diagram a tab of its own on its strip of open diagrams, right of the tab of its drawing, as the command "Open the diagram inside in a new tab" does. Its word says what became of it: `done; the diagram inside has a tab of its own now.`, `done; the tab of the diagram inside is there already.`, or `refused: …` with the reason (four such tabs stand, or a practice drawing has no tabs): the page then stays where it is. A page that an older version of the app loaded does not know the word: it goes inside, gives no tab and says `done`; reload that page. `tab` has no other value, and it does not go with `evenPresenting` |
 | `{ "type": "closeDiagram" }` | goes back one level |
@@ -4586,9 +4604,11 @@ or in any text field, turns or pans the view, or has a dialog or the list of com
 happens until the hand is free: neither the view nor the diagram on the stage changes under it. A list that has
 waited three seconds is dropped whole, never half. What is sent behind a waiting list waits its turn.
 
-A list that holds a `playback` with `speed` or `allWork` never waits. It is done at once or not at all: where it
-arrives while the hand is busy, while a window is open or while an earlier list is still in work, it is dropped
-whole and every action of it says so (`dropped: the hand was busy. …`). Nothing of it happens later. Send it again.
+A list that holds a `playback` with `speed` or `allWork`, or a `raiseLayer`, never waits. It is done at once or
+not at all: where it arrives while the hand is busy or while a window is open, it is dropped whole and every
+action of it says so (`dropped: the hand was busy. …`); where it arrives while an earlier list is still in work,
+every action of it says `dropped: an earlier request was in work. …`, and so does an `open`. Nothing of it
+happens later. Send it again.
 
 The body also takes `"chat"`, a text: the id of the chat whose agent asks. The tool that the server starts for the
 agent of a chat names it. With it, a list that holds `"present": true` is answered 403 with one sentence unless that
@@ -4617,11 +4637,12 @@ seconds at the latest), and has four fields more:
 `did` has a word for each action: `done`; `nothing to do`; `waited then done` (it waited for the person's hand);
 `done; left out: "Archive" has no shapes`; `refused: …` and the reason (nothing of that action was done:
 a name that matches no row of the data flow's colour legend, for one); `dropped: the hand was busy. The person's hand was busy (dragging):
-nothing was changed. Try again.`; `dropped: that diagram cannot be shown here`; `held back: The person is
+nothing was changed. Try again.`; `dropped: an earlier request was in work. This request is done at once or not
+at all: nothing was changed. Try again.`; `dropped: that diagram cannot be shown here`; `held back: The person is
 presenting: their view was left alone. Use show_scenario to drive the talk.`; with `(waited behind an
 earlier request)` after it where it did. Each word is one line of 8,000 characters at the most (a longer one is
 cut and ends with `…`), and a control character or a character that cannot be seen is written out in it, as
-`\u001b`. WHILE A PERSON PRESENTS, `view`, `select`, `showOnly`, `focusLayers`,
+`\u001b`. WHILE A PERSON PRESENTS, `view`, `select`, `showOnly`, `focusLayers`, `raiseLayer`,
 `openDiagram`, `closeDiagram`, `openDrawing` and `breakpoint` are held back so, and so is a whole list sent with a `diagram` the stage does
 not show: the room's screen is the presenter's. `factory`, `playback`, `flow` and `toast` are obeyed, which is how a
 talk is driven (`factory` with `"slide"` turns the slide and with `"present": false` ends the presentation); an

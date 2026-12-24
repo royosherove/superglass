@@ -9,6 +9,7 @@ import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { useShownLarge } from '../ui/explain/shownLarge'
 import { handBusySaid } from './hand'
+import { BEHIND_EARLIER_SAID } from './doneAtOnce'
 import { SPEED_SAID } from './speedAsked'
 import { disconnectFromWorkspace, openWorkspaceDiagram } from './sync'
 import { Stream, workspace } from './testkit'
@@ -146,9 +147,9 @@ describe('a list that sets the speed or lets go of a piece of work, at the liste
     p.send(1, { type: 'factory', view: 'story' })
     p.speed(2, 4)
     await go(1)
-    expect(p.answered.get(2)).toEqual([SPEED_SAID.earlier])
-    expect(SPEED_SAID.earlier.startsWith(`${DID.busy}. `)).toBe(true)
-    expect(SPEED_SAID.earlier).not.toMatch(/window/i)
+    expect(p.answered.get(2)).toEqual([BEHIND_EARLIER_SAID])
+    expect(BEHIND_EARLIER_SAID.startsWith(`${DID.behind}. `)).toBe(true)
+    expect(BEHIND_EARLIER_SAID).not.toMatch(/window/i)
     await go(30_000)
     expect([useUI.getState().factoryView, speed(), p.counted.changes]).toEqual(['story', 1, 0])
     // The page is not held by it: a speed alone, after the earlier list is done, is set.

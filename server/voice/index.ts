@@ -10,6 +10,7 @@ import type { After } from './aloud/routes'
 import { programFrom } from './hear/program'
 import { pageRate, steadyNow } from './hear/rate'
 import { readStretch } from './hear/stretch'
+import { speechServices } from './speechServices'
 
 /**
  * Speech on the app's server (everything under /api/voice): the page never calls a Whisper program itself, it
@@ -23,6 +24,10 @@ import { readStretch } from './hear/stretch'
  * - `POST /api/voice/aloud`: one line as JSON, `{ provider, voice, text }`, at most 1,000 characters, one at a
  *   time a page and four at once; answers the sound as it comes (./aloud/routes.ts).
  *
+ * A server is handed a speech service by its environment alone (./speechServices.ts): ElevenLabs where it was
+ * started with a key of the person's own, and none without. With none the list is empty, a line is answered
+ * 404 and nothing leaves the computer.
+ *
  * A server hands a speech service at most 30 lines in a minute and asks for at most 6 lists of services or
  * voices, whatever the pages name themselves: past that it answers 429 and how long to wait.
  *
@@ -30,7 +35,8 @@ import { readStretch } from './hear/stretch'
  * The last two ask a speech service, which spends an account of this server: they answer the app's own page
  * alone, on a server that answers this computer alone (`NEEDS`). NOTHING HEARD IS KEPT: the sound is
  * in memory until it is passed on, in no file and no log; no answer and no error here carries a heard word
- * but the one answer that is the words. Nothing read aloud is kept either.
+ * but the one answer that is the words. Nothing read aloud is kept by this server either: what a speech
+ * service keeps of a line is said in its `keeps`.
  */
 
 /** Stretches a page may hand over in a minute: more than a person can say with a pause between them. */
@@ -49,7 +55,7 @@ interface VoiceServiceOptions {
   loopbackOnly: boolean
   send: (res: ServerResponse, status: number, body: unknown, headers?: Record<string, string>) => void
   fail: (status: number, message: string) => never
-  /** The speech services that read a line aloud: none, unless whoever makes this service hands some in. */
+  /** The speech services that read a line aloud: those that the environment hands in (./speechServices.ts), unless whoever makes this service hands in its own. */
   providers?: readonly SpeechProvider[]
   /** How a wait for a piece of sound is bounded, where a test hands in a clock of its own. */
   after?: After
@@ -61,7 +67,7 @@ interface VoiceService {
   handle(req: IncomingMessage, res: ServerResponse, parts: string[], query: URLSearchParams): Promise<void>
 }
 
-export function createVoiceService({ loopbackOnly, send, fail, providers = [], after, now = steadyNow }: VoiceServiceOptions, env: NodeJS.ProcessEnv = process.env): VoiceService {
+export function createVoiceService({ loopbackOnly, send, fail, providers, after, now = steadyNow }: VoiceServiceOptions, env: NodeJS.ProcessEnv = process.env): VoiceService {
   const program = programFrom(env, loopbackOnly)
   /** The pages that have a stretch with the program now. */
   const busy = new Set<string>()
@@ -76,7 +82,7 @@ export function createVoiceService({ loopbackOnly, send, fail, providers = [], a
   /** Answers 429 with how long to wait: in the body in milliseconds, in `Retry-After` in whole seconds, rounded up. */
   const wait = (res: ServerResponse, error: string, ms = WAIT_MS): void => send(res, 429, { error, wait: ms }, { 'Retry-After': String(Math.ceil(ms / 1000)) })
 
-  const aloud = aloudRoutes({ providers, after, now, send, wait, pageOf })
+  const aloud = aloudRoutes({ providers: providers ?? speechServices(env), after, now, send, wait, pageOf })
 
   async function hear(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (!(req.headers['content-type'] ?? '').startsWith('audio/wav')) {

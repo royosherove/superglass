@@ -30,3 +30,29 @@ describe('the files of an export ask where the title of a zone begins', () => {
     expect(lines.filter((line) => THE_NUMBER.test(line) && OF_A_TITLE.test(line))).toEqual([])
   })
 })
+
+/** A line that asks: a call, not the line that declares the function. */
+const ASKS = /(?<!function )\bzoneTitle\(/
+/** The files that ask with no radius, each with its reason. */
+const NO_RADIUS: Record<string, string> = {
+  'src/export/flat/pptxShapes.ts': 'the title of a zone on a slide is the own text of one rounded rectangle, which holds its text clear of its corners by itself',
+}
+
+describe('the files of an export ask where the title of a zone with round corners begins', () => {
+  it.each(FILES)('%s hands the corner radius of the zone in wherever it asks, or is named with its reason', (file) => {
+    const asks = textOf(file)
+      .split('\n')
+      .filter((line) => ASKS.test(line))
+    expect(asks.length).toBeGreaterThan(0)
+    const without = asks.filter((line) => !/radius/.test(line.replace(/sign(?:\?)?\.radius/g, '')))
+    if (file in NO_RADIUS) expect(without).toEqual(asks)
+    else expect(without).toEqual([])
+  })
+
+  it('names only files that ask, each with a reason', () => {
+    for (const [file, why] of Object.entries(NO_RADIUS)) {
+      expect(FILES).toContain(file)
+      expect(why.length).toBeGreaterThan(20)
+    }
+  })
+})

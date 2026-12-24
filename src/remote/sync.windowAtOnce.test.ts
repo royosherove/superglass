@@ -117,7 +117,7 @@ describe('a list that holds an open, at the listener of the stream of a page', (
     const p = await page()
     for (let request = 1; request <= 100; request++) p.open(request, 'shortcuts')
     await go(1000)
-    expect([...p.answered.values()].filter(([did]) => did.startsWith(DID.busy))).toHaveLength(99)
+    expect([...p.answered.values()].filter(([did]) => did.startsWith(DID.behind))).toHaveLength(99)
     p.send(101, { type: 'toast', message: 'An honest word' })
     await go(1000)
     expect(p.answered.get(101)).toEqual([DID.done])
@@ -190,8 +190,8 @@ describe('a list that holds an open, at the listener of the stream of a page', (
     expect(p.came).toEqual(['shortcuts'])
   })
 
-  it('says the two sentences of an open that was dropped as it arrived as the sentence of a busy hand begins', () => {
-    expect(EARLIER_IN_WORK_SAID).toBe(`${DID.busy}. An earlier request is still in work on that page, and a window is opened at once or not at all: nothing was changed. Try again.`)
+  it('says the sentence of an open that was dropped behind an earlier list with the word of such a list', () => {
+    expect(EARLIER_IN_WORK_SAID).toBe(`${DID.behind}. A window is opened at once or not at all: nothing was changed. Try again.`)
     expect(EARLIER_IN_WORK_SAID.length).toBeLessThan(200)
   })
 })

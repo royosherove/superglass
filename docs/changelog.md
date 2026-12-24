@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- The title of a zone with round corners stands inside the zone. Give a zone a large corner radius
+  in the Design tab and its title, with the sign before it, begins where the round corner ends: in
+  the flat view and in 3D, and in an SVG, a PDF and a 3D model file. On a slide the title keeps its
+  place. A zone with no corner radius, or with a radius up to the usual 14, does not change.
+- Start the server with your own ElevenLabs key in `SUPERGLASS_ELEVENLABS_API_KEY` and it can have a line
+  of text read aloud by ElevenLabs (`POST /api/voice/aloud`). The app itself does not use the voice
+  yet. Without the key nothing leaves your computer. SECURITY.md says what is sent and what ElevenLabs
+  keeps.
+- Ask your agent to raise a layer so that you can look under it: "raise the Data layer", "a bit
+  higher", "let it down again", "put all the layers back". In the 3D view the layer goes up one
+  step with the layers above it, as with Raise layer, and the agent tells you how far it is raised.
+  Nothing of it is saved, and a reload ends it. While you drag, type or have a window open, the
+  agent leaves the layers alone and says so.
 - In a diagram in a web page a click or a tap on a shape that holds a diagram goes inside it: before,
   only the small mark in its corner did, which is hard to hit with a finger. The pointer is a hand
   over such a shape, its mark beats for the first seconds of a diagram that plays, and the line that

@@ -31,6 +31,7 @@ import { BASIC_ONLY, clipSendsWave, endPlayingAlone, flowAtRest, linesWhileFlowi
 import { programBegins } from './byProgram'
 import { FREE_HAND, handBusySaid, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
+import { applyRaise } from './raiseAsked'
 import { applyRecord, recordNow } from './recordAsked'
 import { applySpeed, letWorkGo } from './speedAsked'
 import { applyOpen } from './windowDoors'
@@ -1242,6 +1243,8 @@ async function applyOne(action: unknown): Promise<boolean | string> {
         ...layersSaid(closed, 'is hidden in the diagram itself: the operation updateLayer with "visible": true shows it', 'are hidden in the diagram itself: the operation updateLayer with "visible": true shows each'),
       ])
     }
+    case 'raiseLayer':
+      return applyRaise(a, backSaid)
     case 'view':
       return applyView(a, doc, ui)
     case 'openDiagram': {

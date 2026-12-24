@@ -1,6 +1,7 @@
 import { zoneTitle } from '../../geometry/zoneTitle'
 import { unrotateLocal } from '../../model/geometry'
 import { movableIds, zonePassengers } from '../../model/lineUp'
+import { radiusDrawn } from '../../model/radiusWord'
 import { signSide } from '../cornerMarks/zoneSignRules'
 import type { ArchDocument, EdgeItem, ID, NodeItem, Vec2 } from '../../model/types'
 
@@ -49,8 +50,8 @@ const TITLE_MARGIN = 10
 export function onZoneTitle(zone: NodeItem, point: Vec2): boolean {
   const local = unrotateLocal(zone, point.x - zone.position.x, point.z - zone.position.z)
   const fontSize = zone.style.fontSize
-  // The title begins past a picture that stands before it, and has that much less room.
-  const title = zoneTitle({ width: zone.size.width, fontSize }, signSide(zone))
+  // The title begins past a picture that stands before it and past the arc of a round corner, and has that much less room.
+  const title = zoneTitle({ width: zone.size.width, fontSize, radius: radiusDrawn(zone.kind, zone.size, zone.style) }, signSide(zone))
   const room = title.width
   const widths = zone.label.split('\n').map((line) => line.length * fontSize * TITLE_GLYPH)
   const width = Math.min(room, Math.max(TITLE_MIN_WIDTH, ...widths))

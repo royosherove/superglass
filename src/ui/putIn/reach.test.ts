@@ -30,6 +30,12 @@ describe('the room of a zone’s own title', () => {
     expect(titleEndsAt(zone)).toBeCloseTo(titleRoomOf(zone) + 2, 0)
   })
 
+  it('keeps a row more for a title that breaks in the narrower room between the arcs of a zone with round corners', () => {
+    const plain = zoneNamed('Agent runtime west')
+    const round = { ...plain, style: { ...plain.style, radius: 40 } }
+    expect(titleRoomOf(round) - titleRoomOf(plain)).toBeCloseTo(15 * 1.3, 6)
+  })
+
   it('is about 40 for a title of one row', () => {
     expect(titleRoomOf(zoneNamed('Agent runtime'))).toBe(39.5)
   })

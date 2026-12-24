@@ -1,3 +1,4 @@
+import { cornerArcAt, roundForTitle } from '../../geometry/zoneTitle'
 import type { ID } from '../../model/types'
 import type { Box } from '../factory/plateLayout'
 import { bundledAdvance, estimatedAdvance, UNITS_PER_EM } from '../nodes/fontMetrics'
@@ -276,6 +277,11 @@ export interface NameAsk {
   /** How far east of its north-west corner the picture before a zone's title ends as it is seen, where the stage draws one: the title in that corner begins past it. */
   picture?: number
   /**
+   * The share of the north edge of a zone that the arc of a round corner takes at the row of its title: the
+   * title in its own corner begins past the arc, and in its north-east corner it ends before the arc there.
+   */
+  arc?: number
+  /**
    * For the title of a zone that opens a diagram, which wears a mark in its north-east corner: the mark's `box`
    * as it is drawn and seen, which the title keeps the names' air from, and the block of its lines as the
    * document breaks them (`drawn`). In its corner the title is asked by `width` and `height`, which may be of
@@ -366,9 +372,36 @@ export function besideSign(over: Box, room: Box): Array<{ box: Box; out: number 
   return slides
 }
 
-/** Where the title of a zone begins in its own corner, across the screen: `TITLE_IN` east of the corner as it is seen, past a picture that stands before it. */
-export function titleBeginsAt(northWest: Pt, picture = 0): number {
-  return northWest.x + TITLE_IN + picture
+/**
+ * The share of the north edge of a zone `wide` units wide that the arc of a corner of `radius` takes at the row
+ * where a readable title begins, on a stage where one unit covers `pixelsPerUnit`: at most half of the edge,
+ * and nothing for a zone that draws no round corner.
+ */
+export function arcShare(radius: number | undefined, wide: number, pixelsPerUnit: number): number {
+  const share = cornerArcAt(roundForTitle(radius), NAME_CLEAR / pixelsPerUnit) / wide
+  return share > 0 ? Math.min(0.5, share) : 0
+}
+
+/**
+ * The north-west and the north-east corner of a zone as its title is laid by them: each moved in along the
+ * north edge as it is seen, by the share of that edge that the arc of a round corner takes (`NameAsk.arc`).
+ */
+export function titleCorners(corners: readonly Pt[], arc = 0): [Pt, Pt] {
+  const [northWest, northEast] = corners
+  const [x, y] = [(northEast.x - northWest.x) * arc, (northEast.y - northWest.y) * arc]
+  return [
+    { x: northWest.x + x, y: northWest.y + y },
+    { x: northEast.x - x, y: northEast.y - y },
+  ]
+}
+
+/**
+ * Where the title of a zone begins in its own corner, across the screen: `TITLE_IN` east of the corner as it is
+ * seen, past a picture that stands before it, and no further west than `TITLE_IN` east of `round`: that corner
+ * moved in past the arc of a round corner (`titleCorners`).
+ */
+export function titleBeginsAt(northWest: Pt, picture = 0, round: Pt = northWest): number {
+  return Math.max(northWest.x + TITLE_IN + picture, round.x + TITLE_IN)
 }
 
 /** Where the title of a zone ends at the latest in its own row, across the screen: `TITLE_IN` west of the north-east corner as it is seen. */
@@ -397,15 +430,16 @@ export function namePlaces(ask: NameAsk, stack = false, room: Box | null = null,
   const { width, height, shape } = ask
   const at = (x: number, y: number, block: { width: number; height: number } = ask): Box => ({ x: Math.round(x), y: Math.round(y), width: block.width, height: block.height })
   if (ask.lies === 'corner' && ask.corners && ask.corners.length === 4) {
-    const [northWest, northEast, , southWest] = ask.corners
+    const [northWest, , , southWest] = ask.corners
+    const [west, east] = titleCorners(ask.corners, ask.arc)
     const away = ask.mark?.drawn ?? ask
-    const corner = { place: 'corner' as const, box: at(titleBeginsAt(northWest, ask.picture), northWest.y + NAME_CLEAR) }
+    const corner = { place: 'corner' as const, box: at(titleBeginsAt(northWest, ask.picture, west), west.y + NAME_CLEAR) }
     const above = { place: 'above' as const, box: at(northWest.x - away.width / 2, northWest.y - NAME_CLEAR - away.height, away) }
     const south = { place: 'south-west' as const, box: at(southWest.x + TITLE_IN, southWest.y + NAME_CLEAR, away) }
     // The north-east corner of a zone that opens a diagram is its mark's: its title never stands there, nor in
     // its own corner where it would not keep the names' air from the mark.
     if (ask.mark) return boxesMeet(corner.box, ask.mark.box, NAME_AIR) ? [above, south] : [corner, above, south]
-    return [corner, above, { place: 'north-east', box: at(titleEndsAt(northEast) - width, northEast.y + NAME_CLEAR) }, south]
+    return [corner, above, { place: 'north-east', box: at(titleEndsAt(east) - width, east.y + NAME_CLEAR) }, south]
   }
   const middleX = shape.x + shape.width / 2
   const middleY = shape.y + shape.height / 2

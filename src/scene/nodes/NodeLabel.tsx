@@ -7,6 +7,7 @@ import type { Camera, Group, Material, MeshBasicMaterial, Object3D } from 'three
 import type { DocFile } from '../../files/table'
 import { sankeyLaid } from '../../geometry/sankeyLaid'
 import type { LabelPlacement } from '../../model/defaults'
+import { radiusDrawn } from '../../model/radiusWord'
 import type { Color, ID, NodeStyle, ShapeKind, Size3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -617,8 +618,8 @@ function Caption(props: NodeLabelProps) {
  * plate with no edge, in the colour of the canvas that its ink is read against, as solid as the title is.
  */
 function CornerTitle(props: NodeLabelProps) {
-  const { label, size, style, color, opacity, picture, canvas } = props
-  const corner = cornerTitle(size, style.fontSize, props.signWidth)
+  const { kind, label, size, style, color, opacity, picture, canvas } = props
+  const corner = cornerTitle(size, style.fontSize, props.signWidth, radiusDrawn(kind, size, style))
   const at: [number, number, number] = [corner.x, size.height + LABEL_LIFT, corner.z]
   const title = (
     <FlatText
@@ -658,7 +659,7 @@ function CornerTitle(props: NodeLabelProps) {
  */
 function StandingText(props: NodeLabelProps) {
   const { kind, label, size, style, placement, color, opacity } = props
-  const corner = placement === 'corner' ? cornerTitle(size, style.fontSize, props.signWidth) : null
+  const corner = placement === 'corner' ? cornerTitle(size, style.fontSize, props.signWidth, radiusDrawn(kind, size, style)) : null
   const pastSign = corner ? corner.x - corner.sign : 0
   const text = (
     <LabelText

@@ -250,7 +250,7 @@ describe('POST /api/diagrams/:id/ui with "report": true', () => {
     expect((await post({ actions: [{ type: 'view', zoom: 9000 }] })).body.error).toMatch(/"zoom" must be "in" or "out" .* or a percent from 5 to 800 .*, not 9000/)
     expect((await post({ actions: [{ type: 'view', tilt: 3 }] })).body.error).toContain('Fields here: "mode", "preset", "fit", "layers", "keepZoom", "saved", "pose", "zoom", "pan", "orbit", "projection", "phase", "evenPresenting".')
     expect((await post({ actions: [{ type: 'focusLayers', dim: [] }] })).body.error).toContain('Fields here: "layers", "hide", "show", "evenPresenting".')
-    expect(UI_ACTION_TYPES).toHaveLength(15)
+    expect(UI_ACTION_TYPES).toHaveLength(16)
   })
 
   it('refuses a list with a fifth step round before the page hears any of it', async () => {

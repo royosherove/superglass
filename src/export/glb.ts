@@ -897,7 +897,7 @@ function buildLabel(
     return [label.mesh]
   }
   if (placement === 'corner') {
-    const title = zoneTitle({ width, fontSize }, signSide)
+    const title = zoneTitle({ width, fontSize, radius: radiusDrawn(kind, size, style) }, signSide)
     const label = labelMesh(kit, { ...text, fontSize, maxWidth: title.width, align: 'left' }, labelName)
     if (!label) return []
     at(
@@ -1007,7 +1007,7 @@ function layMarks(kit: Kit, node: NodeItem, artwork: { parts: ArtworkParts } | n
       laySquare(kit, node, `state ${mark.form}`, `State marks: ${mark.form}`, () => marks.form(mark.form), seat.across / PLATE_SHARE, middleX, seat.y, middleZ)
     } else {
       const side = zoneSignSide(node.style.fontSize * LINE_HEIGHT)
-      const title = zoneTitle({ width, fontSize: node.style.fontSize }, side)
+      const title = zoneTitle({ width, fontSize: node.style.fontSize, radius: radiusDrawn(node.kind, node.size, node.style) }, side)
       const laid = laySquare(kit, node, `sign ${mark.artwork}`, `Zone signs: ${mark.word}`, () => marks.sign(mark.artwork), side, -width / 2 + title.sign + side / 2, height + LIFT, -depth / 2 + title.north + side / 2)
       if (laid) signSide = side
     }

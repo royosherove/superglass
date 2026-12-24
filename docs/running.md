@@ -330,6 +330,12 @@ route (…/v1/audio/transcriptions, with SUPERGLASS_HEAR_MODEL for its model, as
 http://127.0.0.1:8080/inference; a server started with `--host` on another address then hears nothing. A
 large Whisper wants a graphics card (speaches' real-time needs CUDA).
 
+Read aloud: a server started with SUPERGLASS_ELEVENLABS_API_KEY set to your own key for ElevenLabs can have a
+line of text spoken by ElevenLabs ([api.md](api.md#speech)); no button of the app asks for it. Unset, nothing
+is sent. SUPERGLASS_ELEVENLABS_URL names another server of ElevenLabs or a port of this computer
+(http://127.0.0.1:<port>); unset, it is https://api.elevenlabs.io.
+[SECURITY.md](../SECURITY.md#what-it-calls-outside-your-computer) says what is sent and what ElevenLabs keeps.
+
 ## Pictures
 
 SVG, PowerPoint and JSON exports work as soon as the app runs. Pictures (PNG, PDF), videos and 3D models are

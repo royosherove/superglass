@@ -27,7 +27,7 @@ const ONE_OF = '"what" must be one of "shortcuts", "tutorials", "settings", "roa
 describe('the action that opens a window of the app', () => {
   it('stands right after "openDrawing" in the list of actions, goes to one page and is held back while a person presents', () => {
     expect(UI_ACTION_TYPES.slice(UI_ACTION_TYPES.indexOf('openDrawing'), UI_ACTION_TYPES.indexOf('openDrawing') + 2)).toEqual(['openDrawing', 'open'])
-    expect(UI_ACTION_TYPES).toHaveLength(15)
+    expect(UI_ACTION_TYPES).toHaveLength(16)
     expect(TO_ONE_PAGE).toContain('open')
     expect(goesToOnePage({ type: 'open', what: 'shortcuts' })).toBe(true)
     expect(HELD_WHILE_PRESENTING).toContain('open')

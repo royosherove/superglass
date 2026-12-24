@@ -355,7 +355,7 @@ describe('superglass view', () => {
     expect(help.code).toBe(EXIT.ok)
     for (const verb of ['select', 'show-only', 'show-all', 'focus', 'frame', 'open', 'close', 'say', 'flow', 'breakpoint', 'present']) expect(help.out).toContain(`  ${verb}`)
     expect(help.out).toContain('\n  show <layer>...            bring these layers back on the screen and leave the others hidden;\n                             show-all brings back every layer\n')
-    expect(help.out).toContain('[select|show-only|show-all|focus|hide|show|2d|3d|')
+    expect(help.out).toContain('[select|show-only|show-all|focus|hide|show|raise|let-down|layers-back|2d|3d|')
     expect(help.out).toMatch(/\n {2}\S+ view checkout show "People and surfaces"\n/)
     expect((await arch3d(['--help'])).out).toMatch(/\n {2}view +see what is on screen in the app/)
   })

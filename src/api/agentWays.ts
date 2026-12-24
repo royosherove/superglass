@@ -22,7 +22,7 @@ export const PERSON_REASONS = {
 export type PersonReason = keyof typeof PERSON_REASONS
 
 /** What a command with no way for an agent waits for, in one word; `unplanned` where nothing is planned for it. */
-export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'packShape' | 'raise' | 'open' | 'page' | 'fromPhase' | 'labelMode' | 'unplanned'
+export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'packShape' | 'open' | 'page' | 'fromPhase' | 'labelMode' | 'unplanned'
 
 /**
  * The way of one command: an operation of apply_ops, an action on the person's view, a tool of the MCP server
@@ -320,6 +320,12 @@ const WAYS: AgentWayTable['ways'] = {
   'layer.cut': { view: 'focusLayers' },
   // Hiding a layer in one window writes nothing in the drawing either: an agent hides layers on the page with the same action.
   'layer.hideHere': { view: 'focusLayers' },
+  // Room under a layer on the stage is a way of looking too, kept by the page alone. The action does less than the
+  // command: it names its layer and never moves the layer in hand; it never waits for the hand of the person (it is
+  // done at once or not at all); and where the layers lie together it is refused and spreads nothing.
+  'layer.raise': { view: 'raiseLayer' },
+  'layer.letDown': { view: 'raiseLayer' },
+  'layer.putAllBack': { view: 'raiseLayer' },
   'layer.showOnlyTicked': { op: 'updateLayer' },
   'layer.showTicked': { op: 'updateLayer' },
   'layer.hideTicked': { op: 'updateLayer' },
@@ -940,10 +946,6 @@ const OWED: AgentWayTable['owed'] = {
   'arrange.lanes.back': 'unplanned',
   // A picture file of the person's computer on the top of the selected shapes: no operation sets the picture of a shape.
   'style.picture': 'picture',
-  // Room under a layer on the stage is kept by the page alone: no operation and no action lays it.
-  'layer.raise': 'raise',
-  'layer.letDown': 'raise',
-  'layer.putAllBack': 'raise',
   // The bend of a band of a Sankey is of the person's hand and keys, and no operation writes it. A family: the command and the keys of the dot in hand.
   'sankey.bend.': 'bandBend',
   // The action of the data flow plays, pauses and stops it, and sends no burst.

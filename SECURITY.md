@@ -318,6 +318,19 @@ folder is yours alone.
   `127.0.0.1:8080`, or at the address `SUPERGLASS_HEAR_URL` names. Whatever answers on that port gets the sound,
   so set the variable if another program of yours uses 8080. The server starts no such program and keeps
   nothing it heard.
+- **Speech read aloud.** A server sends text to a speech service only if you started it with
+  `SUPERGLASS_ELEVENLABS_API_KEY` set to your own key for ElevenLabs. Without the variable nothing is sent:
+  that is how to switch it off. With it, when the app's own page asks to have a line read aloud, the server
+  sends the text of that line, the id of a voice, and your key in a header to `api.elevenlabs.io`, or to
+  the address `SUPERGLASS_ELEVENLABS_URL` names: another server of ElevenLabs, or a port of this computer
+  (`http://127.0.0.1:<port>`). Whatever answers on that port gets the text and the key. A line of the text
+  that looks like a secret is left out first; that check is a help, not a promise. The server asks only
+  for the app's own page, on this computer (a program can say so too: see "Who can reach it"). It sends at
+  most 30 lines of 1,000 characters and asks for 6 lists of voices in a minute; the count starts anew when
+  the server starts again, and a list of services asks every service, with your key and no text. By default
+  ElevenLabs keeps the text and the sound in your account's history, and may keep logs after you delete them.
+  Its own pages said so in December 2026. The key stays in the server's environment: it is written to no
+  file and no log, and no agent's program is handed it.
 - **The live feed.** The page opens a WebSocket to an address that you type.
 - **Linked diagrams.** The page sends for the diagram that a Diagram shape links to at an `https` address
   only after you went inside the shape yourself and said yes to a question that shows the host and the

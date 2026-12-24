@@ -733,6 +733,10 @@ export function describeToolCall(name: string, input: unknown, answer?: string):
         ...(layers === null ? [] : [layers === 0 ? 'brought every layer back into focus' : `focused ${plural(layers, 'layer')}`]),
         ...(hide === null ? [] : [hide === 0 ? 'brought back the layers it hid' : `hid ${plural(hide, 'layer')} from view`]),
         ...(back === null ? [] : [`brought ${plural(back, 'layer')} back into view`]),
+        // Fixed words, and never the name of the layer.
+        ...(typeof args.raise === 'string' ? ['raised a layer'] : []),
+        ...(typeof args.letDown === 'string' ? ['let a layer down'] : []),
+        ...(args.putAllBack === true ? ['put all layers back'] : []),
       ]
       return { line: did.length === 0 ? 'Brought every layer back into focus' : sentenceOf(did), kind: 'view' }
     }

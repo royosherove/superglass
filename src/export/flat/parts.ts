@@ -1,4 +1,5 @@
 import { zoneTitle } from '../../geometry/zoneTitle'
+import { radiusDrawn } from '../../model/radiusWord'
 import type { ID } from '../../model/types'
 import { blockWidth, wrapText } from '../text'
 import { barWordsBox, connectorBox, DEFAULT_PADDING, shapeExtent } from './build'
@@ -111,11 +112,13 @@ function zoneInPart(zone: FlatShape, content: Box, frame: Box): FlatShape | null
   const { marks: worn, sign: wornSign, ...whole } = zone
   const roomy = roomForMarks(width, height)
   const marks = worn && roomy ? worn.map((mark) => seatedMark(mark, 'zone', width, height)) : undefined
-  const sign = wornSign && roomy ? seatedSign(wornSign, wornSign.art, width, height, 2 * wornSign.radius) : undefined
+  // The sign and the title begin past the arc of that corner.
+  const radius = radiusDrawn('zone', { width, depth: height }, { radius: zone.radius })
+  const sign = wornSign && roomy ? seatedSign(wornSign, wornSign.art, width, height, 2 * wornSign.radius, radius) : undefined
   let label = zone.label
   if (label) {
     // The title stays in the corner of what is left of the zone, after its sign, wrapped to its new width.
-    const title = zoneTitle({ width, fontSize: label.fontSize }, sign ? 2 * sign.radius : 0)
+    const title = zoneTitle({ width, fontSize: label.fontSize, radius }, sign ? 2 * sign.radius : 0)
     const maxWidth = title.width
     const lines = wrapText(label.text, maxWidth, label.fontSize, label.bold, { italic: label.italic, wholeWords: label.wholeWords })
     label = {

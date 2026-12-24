@@ -1,5 +1,6 @@
 import { once } from 'node:events'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { withoutSecrets } from '../../../src/voice/aloud/withoutSecrets'
 import { pageRate } from '../hear/rate'
 import { ANSWER_MS } from './ask'
 import { FAULTS, isFault } from './provider'
@@ -12,6 +13,9 @@ import type { Fault, SpeechProvider, Voice } from './provider'
  *
  * NOTHING READ ALOUD IS KEPT: a line is in memory until it has been handed to its service, in no file and no
  * log. No answer here carries a word of the line, of an id as it was sent, or of what a service said.
+ *
+ * A service is handed a line without the lines that look like a secret, with one sentence in their place
+ * (../../../src/voice/aloud/withoutSecrets.ts): a help, and no promise. No answer says which line that was.
  */
 
 /** The longest line, in characters: a sign that takes two units counts once. */
@@ -354,7 +358,9 @@ export function aloudRoutes({ providers, after = byTheClock, now, send, wait, pa
       // A line that is not over within its bound is ended as one whose next piece came late.
       const callOff = after(LINE_MS, () => res.destroy())
       try {
-        await pass(res, await within(gone.signal, (signal) => provider.speak(line.text, line.voice, signal), saidSound), gone.signal)
+        // What a service is handed: the line without what looks like a secret, and never longer than the longest line.
+        const text = withoutSecrets(line.text, MOST_CHARACTERS)
+        await pass(res, await within(gone.signal, (signal) => provider.speak(text, line.voice, signal), saidSound), gone.signal)
       } finally {
         callOff()
         gone.abort()

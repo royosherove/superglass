@@ -147,6 +147,14 @@ export const BREAKPOINT_VERBS = ['set', 'clear', 'clearAll', 'putBack', 'next', 
 export type UiBreakpointVerb = (typeof BREAKPOINT_VERBS)[number]
 
 /**
+ * What a `raiseLayer` action does, each as the person's own command does it: one layer goes up by one step with
+ * every layer above it, comes down by one step, or every raised layer comes down and every layer that is hidden
+ * on the page is back.
+ */
+export const RAISE_VERBS = ['raise', 'letDown', 'putAllBack'] as const
+export type UiRaiseVerb = (typeof RAISE_VERBS)[number]
+
+/**
  * The piece of work a `playback` action follows (12.3): the scenario's lead; the first of the list of all work
  * in one of Observe's orders (11.3); or a piece of work by its number in the order of entering, 1 the first,
  * which is the number in its name ("Pull request 27").
@@ -174,6 +182,13 @@ export type UiAction =
    * `show`: brings these layers back on those pages where they are set aside, and leaves the others aside.
    */
   | ({ type: 'focusLayers'; layers?: ID[]; hide?: ID[]; show?: ID[] } & EvenPresenting)
+  /**
+   * Raises a layer to look under it, as the person's own commands: `raise` and `letDown` name one layer (`layer`,
+   * by id; from outside by its name too) and take it one step up or down in the 3D view, with every layer above
+   * it; `putAllBack` names none. It is a way of looking on every page that has the diagram open: nothing is
+   * written into the drawing, and the page says where the layer then stands. Held back while the person presents.
+   */
+  | ({ type: 'raiseLayer'; do: UiRaiseVerb; layer?: ID } & EvenPresenting)
   /**
    * Changes how the diagram is looked at: the flat or the 3D view, a viewpoint, and what to frame (`fit`, and
    * `layers`: the shapes of those layers); `keepZoom`: the least move that brings what is framed into the
@@ -248,7 +263,7 @@ export type UiAction =
    */
   | { type: 'record'; do: UiRecordVerb }
 
-export const UI_ACTION_TYPES = ['select', 'showOnly', 'showAll', 'focusLayers', 'view', 'openDiagram', 'closeDiagram', 'openDrawing', 'open', 'toast', 'factory', 'playback', 'breakpoint', 'flow', 'record'] as const
+export const UI_ACTION_TYPES = ['select', 'showOnly', 'showAll', 'focusLayers', 'raiseLayer', 'view', 'openDiagram', 'closeDiagram', 'openDrawing', 'open', 'toast', 'factory', 'playback', 'breakpoint', 'flow', 'record'] as const
 
 /** The words that turn the slide of a presentation: to the next one, to the one before, and to the start. */
 export const SLIDE_WORDS = ['next', 'back', 'first'] as const
@@ -401,12 +416,17 @@ export const SETTLE_MS = 800
 export const REPORT_WAIT_MS = HAND_WAIT_MS + SETTLE_MS + 700
 export const SEEN_HOLDS_MS = 10_000
 
+/** How the word begins of an action of a list of which nothing was done, and its reason follows. */
+const DROPPED = 'dropped: '
+
 /** What became of one action of a numbered request on a page, in words an agent reads. */
 export const DID = {
   done: 'done',
   nothing: 'nothing to do',
   waited: 'waited then done',
-  busy: 'dropped: the hand was busy',
+  busy: `${DROPPED}the hand was busy`,
+  /** Of a list that is done at once or not at all and arrived while an earlier list was still in work: the hand may well have been free. */
+  behind: `${DROPPED}an earlier request was in work`,
   held: 'held back',
   refused: 'refused',
 } as const
@@ -422,7 +442,7 @@ export function refusedBecause(sentence: string): string {
 }
 
 /** The actions that are held back while a page presents, unless they carry `evenPresenting: true`: the ones that change the person's view, and those of `TO_ONE_PAGE`, which are no part of a talk and take no `evenPresenting`. A scenario, the playback and a message are how an agent drives a talk, and are obeyed. */
-export const HELD_WHILE_PRESENTING: ReadonlyArray<UiAction['type']> = ['view', 'select', 'showOnly', 'focusLayers', 'openDiagram', 'closeDiagram', 'openDrawing', 'open', 'breakpoint']
+export const HELD_WHILE_PRESENTING: ReadonlyArray<UiAction['type']> = ['view', 'select', 'showOnly', 'focusLayers', 'raiseLayer', 'openDiagram', 'closeDiagram', 'openDrawing', 'open', 'breakpoint']
 /** The actions that go to one page alone, the one whose view the server holds: a breakpoint, which that page keeps, another diagram of the workspace, which opens among the tabs of one page, and a window of the app, which one person reads. */
 export const TO_ONE_PAGE: ReadonlyArray<UiAction['type']> = ['breakpoint', 'openDrawing', 'open']
 
@@ -947,16 +967,17 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
       if (ids.length > MAX_IDS) return fail(`the rule matched ${ids.length} shapes, and one action shows ${MAX_IDS} at most. Narrow the rule: add a field, or name a concept.`)
       return ids
     }
+    /** The layer that a reference names, by id or by name, as its id. */
+    const layerNamed = (reference: string, field: string): ID => {
+      const layer = content.layers.find((l) => l.id === reference) ?? content.layers.find((l) => normal(l.name) === normal(reference))
+      if (!layer) return fail(`"${field}": ${show(reference)} is not the id or the name of a layer in ${where}. Layers there, top first: ${[...content.layers].reverse().map((l) => `${show(l.name)} (${l.id})`).join(', ')}.`)
+      return layer.id
+    }
     /** The layers a list names, by id or by name, as ids; `empty` says what a list with nothing in it does. */
     const layersNamed = (value: unknown, field: string, empty: string): ID[] => {
       const written = strings(value)
       if (!written) return fail(`"${field}" must be a list of layer names or ids (${empty}), not ${show(value)}.`)
-      const found = written.map((reference) => {
-        const layer = content.layers.find((l) => l.id === reference) ?? content.layers.find((l) => normal(l.name) === normal(reference))
-        if (!layer) return fail(`"${field}": ${show(reference)} is not the id or the name of a layer in ${where}. Layers there, top first: ${[...content.layers].reverse().map((l) => `${show(l.name)} (${l.id})`).join(', ')}.`)
-        return layer.id
-      })
-      return [...new Set(found)]
+      return [...new Set(written.map((reference) => layerNamed(reference, field)))]
     }
 
     switch (type) {
@@ -1003,6 +1024,19 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         // `layers` alone is the action as it was; with `hide` or `show` it may be left out: the focus is then left as it is.
         const focus = raw.layers === undefined && (hide || back) ? {} : { layers: layersNamed(raw.layers, 'layers', 'an empty list turns focus off') }
         return { type: 'focusLayers', ...focus, ...(hide ? { hide } : {}), ...(back ? { show: back } : {}), ...even() }
+      }
+      case 'raiseLayer': {
+        known(['do', 'layer', 'evenPresenting'])
+        const verb = RAISE_VERBS.find((id) => id === raw.do)
+        if (!verb) return fail(`"do" must be one of ${RAISE_VERBS.map((id) => `"${id}"`).join(', ')}, not ${show(raw.do)}.`)
+        const { layer } = raw
+        if (verb === 'putAllBack') {
+          if (layer !== undefined) return fail(`"layer" goes with "raise" and "letDown": "putAllBack" puts every layer back and names none, so ${show(layer)} was not taken.`)
+          return { type: 'raiseLayer', do: verb, ...even() }
+        }
+        if (Array.isArray(layer)) return fail(`"layer" is one layer by its name or its id, not a list: the ${layer.length} of it were not taken. Send one action for each layer.`)
+        if (typeof layer !== 'string' || layer.trim() === '') return fail(`"${verb}" needs "layer": the name of one layer, or its id, not ${show(layer)}.`)
+        return { type: 'raiseLayer', do: verb, layer: layerNamed(layer, 'layer'), ...even() }
       }
       case 'view': {
         known(['mode', 'preset', 'fit', 'layers', 'keepZoom', 'saved', 'pose', 'zoom', 'pan', 'orbit', 'projection', 'phase', 'evenPresenting'])
@@ -1564,12 +1598,16 @@ export function asideSaid(names: readonly string[], byPerson = false): string {
 }
 
 /**
- * The sentence of a list of which nothing was done: dropped whole because the person's hand stayed busy, or
- * held back whole because the person presents; null for any other.
+ * The sentence of a list of which nothing was done: dropped whole because the person's hand stayed busy or
+ * because an earlier list was still in work, or held back whole because the person presents; null for any other.
+ * After the word of a busy hand the sentence says what the hand did; the word of an earlier list is the reason
+ * itself, and is said as the first sentence.
  */
 export function droppedSaid(report: ViewReport): string | null {
   const did = report.did ?? []
   if (did.length > 0 && did.every((one) => one === HELD_PRESENTING)) return HELD_FOR_TALK_SAID
+  const behind = did.find((one) => one.startsWith(DID.behind))
+  if (behind !== undefined) return `${behind.charAt(DROPPED.length).toUpperCase()}${behind.slice(DROPPED.length + 1)}`
   const busy = did.find((one) => one.startsWith(DID.busy))
   return busy === undefined ? null : busy.slice(DID.busy.length).replace(/^\.\s*/, '')
 }

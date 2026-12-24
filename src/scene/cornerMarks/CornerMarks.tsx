@@ -13,7 +13,7 @@ import { createMarkMesh } from './markMesh'
 import type { MarkMesh, MarkPicture } from './markMesh'
 import { seatOnStage } from './markRules'
 import type { MarkSeat, MarkStands } from './markRules'
-import { signSeat } from './zoneSignRules'
+import { signCorner, signSeat } from './zoneSignRules'
 import type { StageSign } from './zoneSignRules'
 import type { MarkSlot } from './slots'
 
@@ -168,12 +168,13 @@ export function ZoneSign({ sign, size, in3d, billboard, onTell }: ZoneSignProps)
   const { door, slot } = usePlace(true)
   const standing = standsUp(useLowView(), in3d, billboard)
   const named = useUI((s) => s.names)
-  const { artwork, art, side } = sign
+  const { artwork, art, side, corner } = sign
   const letters = named ? sign.letters : 0
   const { width, depth, height } = size
   useLayoutEffect(() => {
-    if (door && slot.current) door.picture(slot.current, { artwork, art }, signSeat({ width, depth, height }, side), standing, letters)
-  }, [door, slot, artwork, art, side, letters, width, depth, height, standing])
+    const stands = { width, depth, height }
+    if (door && slot.current) door.picture(slot.current, { artwork, art }, signSeat(stands, side, signCorner(stands, corner)), standing, letters)
+  }, [door, slot, artwork, art, side, corner, letters, width, depth, height, standing])
 
   const told = useTell(door, slot)
   useLayoutEffect(() => {

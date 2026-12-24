@@ -210,7 +210,7 @@ function nameBox(node: NodeItem, placement: LabelPlacement, art: Artwork | null,
     return { x: spot.x, y: spot.z, width: spot.maxWidth, height: spot.maxHeight, align: 'middle', valign: 'middle' }
   }
   const stands = standingSize(node)
-  const box = labelBox(node.kind, stands.width, stands.depth, fontSize, placement, signWidth)
+  const box = labelBox(node.kind, stands.width, stands.depth, fontSize, placement, signWidth, cornerDrawn(node))
   return placement === 'face' ? { ...box, ...symbolSpot(node, box) } : box
 }
 
@@ -256,7 +256,7 @@ function signWritten(node: NodeItem, worn: readonly WornMark[]): FlatZoneSign | 
   const art = sign ? officialArtworkAtHand(sign.artwork) : null
   if (!sign || !art) return null
   const stands = standingSize(node)
-  return seatedSign(sign, art, stands.width, stands.depth, zoneSignSide(node.style.fontSize * lineOf(nameOf(node))))
+  return seatedSign(sign, art, stands.width, stands.depth, zoneSignSide(node.style.fontSize * lineOf(nameOf(node))), cornerDrawn(node))
 }
 
 function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null, signWidth: number): FlatLabel | null {

@@ -132,8 +132,8 @@ export const WHILE_TYPING_SAID = `${DID.busy}. ${handBusySaid('typing')}`
 /** True for a list that holds an `open`: such a list is judged as it arrives at the page, and never applied after a wait (./sync.ts). */
 export const asksWindow = (actions: readonly unknown[]): boolean => actions.some((action) => typeof action === 'object' && action !== null && (action as { type?: unknown }).type === 'open')
 
-/** What a list with an `open` says where it arrives while an earlier list is still in work: it begins as the sentence of a busy hand does. */
-export const EARLIER_IN_WORK_SAID = `${DID.busy}. An earlier request is still in work on that page, and a window is opened at once or not at all: nothing was changed. Try again.`
+/** What a list with an `open` says where it arrives while an earlier list is still in work: it begins with the word of such a list, which is not the word of a busy hand. */
+export const EARLIER_IN_WORK_SAID = `${DID.behind}. A window is opened at once or not at all: nothing was changed. Try again.`
 
 /** What each action of a list says where an `open` does not stand alone in it: the sentence of the reader of a list. */
 export const NOT_ALONE_SAID = refusedBecause(OPEN_STANDS_ALONE)

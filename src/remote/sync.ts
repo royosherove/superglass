@@ -38,7 +38,7 @@ import type { Renumbered } from './rebase'
 import { useRemote } from './status'
 import { applyAndTell, currentViewState, showDiagram, stageHeldForTalk } from './uiActions'
 import { onViewRest, viewMayMove, viewSettled } from './viewReach'
-import { asksSpeed, speedDroppedSaid } from './speedAsked'
+import { asksAtOnce, droppedAtOnceSaid } from './doneAtOnce'
 import { asksWindow, droppedAsItArrives, namesAnotherDiagram, notAtOnceSaid } from './windowDoors'
 
 /**
@@ -772,8 +772,8 @@ class Session {
   /** Waits for the person's hand where a list needs it (./hand.ts); a numbered request is told that it waits. */
   private async handFor(list: readonly unknown[], request: number | undefined): Promise<HandAnswer> {
     if (!waitsForHand(list)) return FREE_HAND
-    // A window is opened at once or not at all, and so is a speed set or a piece of work let go: such a list asks the hand once and never waits for it.
-    if (asksWindow(list) || asksSpeed(list)) return handNow() === 'free' ? FREE_HAND : { free: false, was: handNow() }
+    // A window is opened at once or not at all, and so is a speed set, a piece of work let go or a layer raised: such a list asks the hand once and never waits for it.
+    if (asksWindow(list) || asksAtOnce(list)) return handNow() === 'free' ? FREE_HAND : { free: false, was: handNow() }
     const hand = await whenHandFree((doing) => {
       this.handAwaited = true
       this.answer(request, { waiting: doing })
@@ -996,9 +996,9 @@ class Session {
       const elsewhere = namesAnotherDiagram(diagram)
       const earlierInWork = this.listsInWork > 0 || this.reloading !== null
       if (droppedAsItArrives(list, arrivesAt, earlierInWork, elsewhere)) return this.answer(request, { did: list.map(() => notAtOnceSaid(list, arrivesAt, elsewhere)) })
-      // So is a list that sets the speed or lets go of a piece of work: while the hand is busy, a window stands or an earlier list is in work it is dropped whole.
-      const speedDropped = speedDroppedSaid(list, arrivesAt, earlierInWork)
-      if (speedDropped !== null) return this.answer(request, { did: list.map(() => speedDropped) })
+      // So is a list that sets the speed, lets go of a piece of work or raises a layer: while the hand is busy, a window stands or an earlier list is in work it is dropped whole.
+      const dropped = droppedAtOnceSaid(list, arrivesAt, earlierInWork)
+      if (dropped !== null) return this.answer(request, { did: list.map(() => dropped) })
       const behind = this.handAwaited ? ' (waited behind an earlier request)' : ''
       this.listsInWork++
       // One after another, and after any change that was announced before them: they may be about shapes it adds.

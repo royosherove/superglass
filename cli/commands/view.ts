@@ -23,7 +23,7 @@ import { forgivingId, resolveWhere } from '../where'
  * this touches the diagram; it is sent to the tabs that have it open, so it needs the server.
  */
 
-const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', 'show', '2d', '3d', 'frame', 'zoom', 'pan', 'orbit', 'open', 'close', 'say', 'scenario', 'flow', 'breakpoint', 'present', 'record', 'phase', 'pose', 'window'] as const
+const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', 'show', 'raise', 'let-down', 'layers-back', '2d', '3d', 'frame', 'zoom', 'pan', 'orbit', 'open', 'close', 'say', 'scenario', 'flow', 'breakpoint', 'present', 'record', 'phase', 'pose', 'window'] as const
 type Verb = (typeof VERBS)[number]
 
 const VIEWPOINTS = ['iso', 'top', 'front', 'side']
@@ -292,6 +292,13 @@ export function viewActions(
     case 'show':
       needs('the layers to bring back (show-all brings back every layer)')
       return [{ type: 'focusLayers', show: [...rest] }]
+    case 'raise':
+    case 'let-down':
+      if (rest.length !== 1) usage(`"view ${verb}" takes one layer, by its name or its id: ${verb === 'raise' ? 'it goes one step up in the 3D view, with the layers above it' : 'it comes one step down'}.`)
+      return [{ type: 'raiseLayer', do: verb === 'raise' ? 'raise' : 'letDown', layer: rest[0] }]
+    case 'layers-back':
+      none()
+      return [{ type: 'raiseLayer', do: 'putAllBack' }]
     case 'zoom':
       return [{ type: 'view', zoom: zoomTo(rest.length === 1 ? rest[0] : '', '"view zoom"') }]
     case 'pan':
@@ -432,7 +439,7 @@ export const viewCommand: Command = {
   name: 'view',
   group: 'Drawing',
   summary: 'see what is on screen in the app, or change it: select, show only, focus, hide a layer, frame, zoom, 2D / 3D',
-  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|show|2d|3d|frame|zoom|pan|orbit|open|close|say|scenario|flow|breakpoint|present|record|phase|pose|window] [arguments] [options]`,
+  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|show|raise|let-down|layers-back|2d|3d|frame|zoom|pan|orbit|open|close|say|scenario|flow|breakpoint|present|record|phase|pose|window] [arguments] [options]`,
   help: `With nothing after the diagram: says what the person who has it open in the app is looking at (the view,
 the inner diagram that is open, what is selected, what is shown, the phase in hand, the layers in focus,
 and while they present, which slide is up).
@@ -442,6 +449,7 @@ changed, nothing is saved and there is nothing to undo. Needs the server ("${NAM
 view lives in the app. The answer ends with what the person now sees. While they drag a shape, type,
 turn the view or have a dialog open, the command waits for their hand; after three seconds it is
 dropped whole and says so. The verb window never waits: the window opens at once or is dropped at once.
+The verbs raise, let-down and layers-back never wait either: each is done at once or dropped at once.
 
   select [<shape>...]        select these shapes (ids or labels); none clears the selection
   show-only <shape>...       show only these shapes and the connectors between them, and frame them;
@@ -453,6 +461,10 @@ dropped whole and says so. The verb window never waits: the window opens at once
                              { "op": "updateLayer", "layer": "…", "visible": false }
   show <layer>...            bring these layers back on the screen and leave the others hidden;
                              show-all brings back every layer
+  raise <layer>              take this layer one step up in the 3D view, with the layers above it, to
+                             look under it; again for a step more. Nothing is saved, and a reload ends it
+  let-down <layer>           take a raised layer one step down
+  layers-back                let every raised layer down and bring back every layer hidden on the screen
   2d | 3d                    switch to the flat view or the 3D view
   frame [all|selection|<shape>...]   fit that into the view (default: everything); a zone is a shape
   zoom in|out|<percent>      one step closer or further out, as the person's key, or to a percent

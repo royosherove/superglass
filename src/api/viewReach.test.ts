@@ -235,7 +235,7 @@ describe('evenPresenting: an action that is obeyed although the person presents'
 
 describe('the surface is the one that was', () => {
   it('has fifteen action types, and the server’s wait is the sum of the page’s two and a margin', () => {
-    expect(UI_ACTION_TYPES).toEqual(['select', 'showOnly', 'showAll', 'focusLayers', 'view', 'openDiagram', 'closeDiagram', 'openDrawing', 'open', 'toast', 'factory', 'playback', 'breakpoint', 'flow', 'record'])
+    expect(UI_ACTION_TYPES).toEqual(['select', 'showOnly', 'showAll', 'focusLayers', 'raiseLayer', 'view', 'openDiagram', 'closeDiagram', 'openDrawing', 'open', 'toast', 'factory', 'playback', 'breakpoint', 'flow', 'record'])
     expect(REPORT_WAIT_MS).toBe(HAND_WAIT_MS + SETTLE_MS + 700)
   })
 })

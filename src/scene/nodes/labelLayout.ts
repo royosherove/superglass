@@ -307,9 +307,10 @@ export interface CornerTitle {
 /**
  * Where the title of a zone of this size lies and wraps: the one rule of a zone's title (geometry/zoneTitle.ts),
  * read from the zone's middle. `signWidth`: how wide the picture before the title is, where the zone wears one.
+ * `radius`: the corner radius that the zone draws, where its style says one: the title begins past the arc.
  */
-export function cornerTitle(size: Size3, fontSize: number, signWidth = 0): CornerTitle {
-  const title = zoneTitle({ width: size.width, fontSize }, signWidth)
+export function cornerTitle(size: Size3, fontSize: number, signWidth = 0, radius?: number): CornerTitle {
+  const title = zoneTitle({ width: size.width, fontSize, radius }, signWidth)
   return { x: -size.width / 2 + title.west, z: -size.depth / 2 + title.north, width: title.width, sign: -size.width / 2 + title.sign }
 }
 

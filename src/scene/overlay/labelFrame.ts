@@ -4,6 +4,7 @@ import type { RoutedEdge } from '../../geometry/routeTypes'
 import { nodeLabelPlacement } from '../../model/defaults'
 import { nodeBaseY, nodeStandingHeight } from '../../model/geometry'
 import { labelFloats } from '../../model/labelFloats'
+import { radiusDrawn } from '../../model/radiusWord'
 import type { ArchDocument, NodeItem, Vec3 } from '../../model/types'
 import { signSide } from '../cornerMarks/zoneSignRules'
 import { EDGE_LABEL } from '../edges/look'
@@ -151,7 +152,7 @@ export function nodeLabelFrame(doc: ArchDocument, node: NodeItem, options: NodeL
   const low = in3d && options.low === true
   const upright = standsUp(low, in3d, labelFloats(doc, node))
   // Free text is its own label, whatever its catalogue entry says.
-  const title = kind !== 'text' && placement === 'corner' ? cornerTitle(size, style.fontSize, signSide(node)) : null
+  const title = kind !== 'text' && placement === 'corner' ? cornerTitle(size, style.fontSize, signSide(node), radiusDrawn(kind, size, style)) : null
   const caption = kind !== 'text' && placement === 'below'
   // Words in the monospace font are set from the left wherever they stand, as the scene sets them, and their
   // block is placed as a whole.

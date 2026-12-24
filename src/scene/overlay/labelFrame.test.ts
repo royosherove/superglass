@@ -90,6 +90,15 @@ describe('label frame of a shape', () => {
     expect([frame.alignX, frame.alignY, frame.textAlign, frame.hug]).toEqual([0, 0, 'left', true])
   })
 
+  it('starts the title of a zone with round corners past the arc of its corner, where the title is drawn', () => {
+    const plain = docWith('zone')
+    const round = docWith('zone', { size: { width: 600, depth: 400, height: plain.node.size.height }, style: { ...plain.node.style, radius: 60 } })
+    const frame = nodeLabelFrame(round.doc, round.node)
+    expect(frame.anchor.x).toBeCloseTo(100 - 300 + CORNER_INSET + 24, 9)
+    expect(frame.anchor.z).toBe(40 - 200 + CORNER_INSET)
+    expect(frame.wrapWidth).toBeCloseTo(600 - 2 * (CORNER_INSET + 24), 9)
+  })
+
   it('stays level under a rotated shape: under the south of the stage, as the shape stands', () => {
     const { doc, node } = docWith('person', { rotation: 90 })
     const frame = nodeLabelFrame(doc, node)

@@ -28,7 +28,7 @@ import {
   tightBox,
 } from './pptxSlide'
 import type { LineProps, Mapping, Seat, ShapeName, Slide, SlideLink, TextOptions } from './pptxSlide'
-import { canCapRadius, DASHES_ROLE, LABEL_PAD, WALL_ROLE } from './symbols'
+import { canCapRadius, DASHES_ROLE, LABEL_PAD, seatedSign, WALL_ROLE } from './symbols'
 import type { FlatImage, FlatKey, FlatLabel, FlatPart, FlatShape, FlatZoneSign } from './types'
 
 /**
@@ -106,7 +106,8 @@ function addPresetBody(slide: Slide, shape: FlatShape, label: FlatLabel | null, 
       if (kind === 'box' && shape.radius === undefined) return addBody(slide, 'rect', base, label, m, link)
       return addBody(slide, 'roundRect', { ...base, rectRadius: adjust(cornerRadius(kind, width, height, shape.radius)) }, label, m, link)
     case 'zone': {
-      // The title begins after the sign that the zone wears before it.
+      // The title begins after the sign that the zone wears before it. Asked with no radius: a rounded rectangle
+      // of a slide holds its own text clear of its corners.
       const title = zoneTitle({ width, fontSize: label?.fontSize ?? 0 }, shape.sign ? 2 * shape.sign.radius : 0)
       addZoneWall(slide, shape, m, link)
       addBody(
@@ -287,7 +288,8 @@ function addRoundMark(slide: Slide, seat: Seat, mark: RoundMark, name: string, m
 function addZoneSign(slide: Slide, shape: FlatShape, sign: FlatZoneSign, name: string, m: Mapping, pictures: ReadonlyMap<string, string | null>, link: SlideLink | null): void {
   const data = pictures.get(signPictureKey(sign))
   if (!data) return
-  const { x, y, radius } = sign
+  // Seated as in a zone that says no radius, where the title of a slide begins: the two stay together.
+  const { x, y, radius } = seatedSign(sign, sign.art, shape.width, shape.height, 2 * sign.radius)
   // The box is counted from the middle of the zone and never turned.
   const frame = frameOf({ ...shape, rotation: 0 }, { minX: x - radius, minY: y - radius, maxX: x + radius, maxY: y + radius }, m)
   slide.addImage({ ...frame, path: `${sign.artwork}.png`, data, objectName: name, altText: sign.says, ...(link ? { hyperlink: { ...link } } : {}) })

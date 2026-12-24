@@ -11,6 +11,7 @@ import { nodeStandingHeight, rotateLocal } from '../../model/geometry'
 import { labelFloats } from '../../model/labelFloats'
 import { isLayerVisible } from '../../model/layers'
 import type { WorkspaceNames } from '../../model/linkedDiagram'
+import { radiusDrawn } from '../../model/radiusWord'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { wordsAreAll } from '../../model/wordsAreAll'
 import { useDoc } from '../../store/docStore'
@@ -58,7 +59,7 @@ import type { MeasuredLine } from './nameLink'
 import { loadNameFonts, measureName, NAME_BLEED, paintName, plateOffset } from './namePaint'
 import type { NameWords } from './namePaint'
 import { roomBeforeMark, roomInZone, titleLines } from './titleMark'
-import { atRest, awaitsSize, cameraTaken, captureIsClip, choiceSeen, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NO_STAGE, nameBlock, nameDrawOrder, nameFades, nameGround, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeWaited, stageRemembered, stepClock, stepName, whoseLine } from './nameRules'
+import { arcShare, atRest, awaitsSize, cameraTaken, captureIsClip, choiceSeen, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NO_STAGE, nameBlock, nameDrawOrder, nameFades, nameGround, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeWaited, stageRemembered, stepClock, stepName, whoseLine } from './nameRules'
 import type { ChoiceKept, NameAsk, NameClock, NameLayout, NamePlace, NameRank, NameShown, NameSign, NameSpot, NameStage, NameTie, Pt } from './nameRules'
 import { titleAgainst } from './standsOn'
 import { notesStoodOn, tagsOverWords, tagStanding, textAndNoteBoxes, wordsSeen, wordsStanding } from './textsAndNotes'
@@ -494,7 +495,7 @@ function makeBlock(named: Named, drawnAt: number): void {
   const fontSize = node.style.fontSize
   // The room of the shape as it stands wraps its name: the name stays level however the shape is rotated.
   const room = standingSize(node)
-  const wrapAt = named.lies === 'under' ? captionWidth(room) : named.lies === 'corner' ? cornerTitle(room, fontSize, signBefore(named)).width : faceLabelBox(node.kind, room, fontSize).maxWidth
+  const wrapAt = named.lies === 'under' ? captionWidth(room) : named.lies === 'corner' ? cornerTitle(room, fontSize, signBefore(named), radiusDrawn(node.kind, room, node.style)).width : faceLabelBox(node.kind, room, fontSize).maxWidth
   const variant = fontVariant(named.bold, named.italic)
   const own = wrapLines(named.text, wrapAt, (text) => lineWidth(text, drawnAt, variant))
   named.madeFor = drawnAt
@@ -1100,7 +1101,7 @@ function Names() {
       if (blockIsOld(named, small.drawnAt)) makeBlock(named, small.drawnAt)
       // Where today's name lies, from the shape's middle: under it, on its face, in its corner.
       const stands = standingSize(node)
-      const lying = named.lies === 'under' ? { x: 0, z: nameTop(node) } : named.lies === 'corner' ? cornerTitle(stands, node.style.fontSize, signBefore(named)) : { x: 0, z: 0 }
+      const lying = named.lies === 'under' ? { x: 0, z: nameTop(node) } : named.lies === 'corner' ? cornerTitle(stands, node.style.fontSize, signBefore(named), radiusDrawn(node.kind, stands, node.style)) : { x: 0, z: 0 }
       const lyingY = named.lies === 'under' ? base : base + node.size.height
       const px = node.position.x + lying.x
       const pz = node.position.z + lying.z
@@ -1135,10 +1136,12 @@ function Names() {
       // choice of "Shapes show": there those names stand by the order, as when the drawing opened.
       const byTheOrder = seen.fresh || choice.back !== null
       if (byTheOrder) named.homeOnTwo = null
-      // Where the stage draws a picture before the title of a zone, the readable title in that corner begins past it.
-      const title = { id, lies: named.lies, shape: barTopSeen(doc, id, crown) ?? box, corners: zone && corners.length === 4 ? corners : undefined, picture: zone ? signEndsAt(node, stands, across) : 0 }
+      // Where the stage draws a picture before the title of a zone, the readable title in that corner begins past it,
+      // and past the arc of a round corner at the row where the readable title stands.
+      const arc = zone ? arcShare(radiusDrawn(node.kind, node.size, node.style), node.size.width, across) : 0
+      const title = { id, lies: named.lies, shape: barTopSeen(doc, id, crown) ?? box, corners: zone && corners.length === 4 ? corners : undefined, picture: zone ? signEndsAt(node, stands, across) : 0, arc }
       // The line under the title of a zone ends inside the zone as it is seen.
-      if (named.lies === 'corner' && title.corners) fitLineUnder(named, roomInZone(title.corners, title.picture))
+      if (named.lies === 'corner' && title.corners) fitLineUnder(named, roomInZone(title.corners, title.picture, title.arc))
       // A zone that opens a diagram wears its mark in the corner its title runs to: the title breaks before it.
       const chip = title.corners && node.explodesTo ? markSeen(node, lyingY) : undefined
       const mark = chip && { box: chip, drawn: named.drawn }

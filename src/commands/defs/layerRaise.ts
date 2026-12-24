@@ -108,9 +108,8 @@ export function openSpreadForRaise(layerId: ID): SpreadOpening | null {
 const restsOnClause = (layer: Layer, beneath: Layer): string => `${named(layer)} rests on ${named(beneath)}`
 const restsOn = (layer: Layer, beneath: Layer): string => `${restsOnClause(layer, beneath)}. Let that layer down`
 
-function activeLayer(): Layer | undefined {
-  return layerById(currentDoc(), useUI.getState().activeLayerId)
-}
+/** The layer in hand, which the two keys step. */
+const inHand = (): ID => useUI.getState().activeLayerId
 
 /** The room under a layer on the stage that shows; 0 where it has none of its own, and where the layers lie together. */
 function roomUnder(layer: Layer | undefined, doc = currentDoc()): number {
@@ -155,19 +154,19 @@ export function staysDown(layerId: ID): string | null {
   return layerIndex(doc, layerId) <= 0 ? BOTTOM_STAYS : null
 }
 
-/** Why the active layer cannot be raised now; null where it can. */
-function raiseRefusal(): string | null {
+/** Why that layer of the drawing on the stage cannot be raised now; null where it can. */
+function raiseRefusal(layerId: ID): string | null {
   if (useUI.getState().viewMode !== '3d') return SWITCH_TO_3D
-  const stays = staysDown(useUI.getState().activeLayerId)
+  const stays = staysDown(layerId)
   if (stays !== null) return stays
-  return roomUnder(activeLayer()) >= GAP_MAX ? AS_HIGH_AS_IT_GOES : null
+  return roomUnder(layerById(currentDoc(), layerId)) >= GAP_MAX ? AS_HIGH_AS_IT_GOES : null
 }
 
-/** Why the active layer cannot be let down now; null where it can. */
-function letDownRefusal(): string | null {
+/** Why that layer of the drawing on the stage cannot be let down now; null where it can. */
+function letDownRefusal(layerId: ID): string | null {
   const doc = currentDoc()
   if (useUI.getState().viewMode !== '3d') return SWITCH_TO_3D
-  const layer = activeLayer()
+  const layer = layerById(doc, layerId)
   if (roomUnder(layer) > 0) return null
   const beneath = layer && heldUpBy(doc, layer)
   return layer && beneath ? restsOn(layer, beneath) : NOT_RAISED
@@ -182,27 +181,46 @@ function unsay(): void {
   said = null
 }
 
-/** Says where the layer stands after a press, when nothing in sight would. */
-function say(layer: Layer): void {
+/** Where a layer stands, in the words of the status bar: raised and how far, or down again. */
+function standsSays(layer: Layer): string {
   const raised = raisedOf([layer], roomThatShows(currentDoc()))
+  return raised.length > 0 ? raisedLabel(raised) : downAgainSays(layer)
+}
+
+/** Says where the layer stands after a step, when nothing in sight would. */
+function say(layer: Layer): void {
   unsay()
-  said = raised.length > 0 ? raisedLabel(raised) : downAgainSays(layer)
+  said = standsSays(layer)
   announce(said)
 }
 
 /**
- * One step up or down for the active layer. The model holds the room to its bounds: a last step is what is left.
- * A step up where the layers lie together spreads them apart first, and the sentence of that opening is all it says.
+ * What a step of a layer came to: it was taken, and `says` where the layer stands then; the layer stays, for the
+ * reason of the greyed command; it stands at its place already, so there was nothing to let down; or the layers
+ * lie together and the step was not to spread them.
  */
-function step(direction: 1 | -1): void {
-  const layer = activeLayer()
-  if (!layer) return
+export type LayerStepped = { came: 'stepped'; says: string } | { came: 'stays' | 'atItsPlace'; why: string } | { came: 'lieTogether' }
+
+/**
+ * One step up or down for a layer of the drawing on the stage, by its id: the one road to the room under a
+ * layer, for the two keys, which step the layer in hand, and for a program, which names its layer and leaves the
+ * layer in hand alone. The model holds the room to its bounds: a last step is what is left. A step up where the
+ * layers lie together spreads them apart first, and the sentence of that opening is all it says; with `spreads`
+ * false nothing of the drawing is changed there and the layer stays. Null for an id that is no layer of that drawing.
+ */
+export function stepLayer(layerId: ID, direction: 1 | -1, spreads = true): LayerStepped | null {
+  const layer = layerById(currentDoc(), layerId)
+  if (!layer) return null
+  const why = direction > 0 ? raiseRefusal(layerId) : letDownRefusal(layerId)
+  if (why !== null) return { came: why === NOT_RAISED ? 'atItsPlace' : 'stays', why }
+  if (direction > 0 && !spreads && currentDoc().settings.layerSpacing <= 0) return { came: 'lieTogether' }
   const opening = direction > 0 ? openSpreadForRaise(layer.id) : null
   useDoc.getState().setLayerGap(layer.id, roomUnder(layer) + direction * raiseStep(currentDoc().settings.layerSpacing))
   if (opening) {
     unsay()
     opening.stands()
   } else say(layer)
+  return { came: 'stepped', says: standsSays(layer) }
 }
 
 /** Whether a layer of the drawing on the stage is raised where that shows, or hidden in this window. */
@@ -229,9 +247,9 @@ export function layerRaiseCommands(): CommandDef[] {
       keys: ['Alt+Shift+]'],
       keywords: 'higher look under peek room air stack',
       repeat: true,
-      run: () => step(1),
-      enabled: () => raiseRefusal() === null,
-      meta: { family: FAMILY, hint: 'With the layers above it, to look under it. Nothing is saved', unavailable: () => raiseRefusal() ?? undefined },
+      run: () => void stepLayer(inHand(), 1),
+      enabled: () => raiseRefusal(inHand()) === null,
+      meta: { family: FAMILY, hint: 'With the layers above it, to look under it. Nothing is saved', unavailable: () => raiseRefusal(inHand()) ?? undefined },
     },
     {
       id: LET_LAYER_DOWN,
@@ -240,9 +258,9 @@ export function layerRaiseCommands(): CommandDef[] {
       keys: ['Alt+Shift+['],
       keywords: 'lower rest raised',
       repeat: true,
-      run: () => step(-1),
-      enabled: () => letDownRefusal() === null,
-      meta: { family: FAMILY, hint: 'A step back toward where it stood', unavailable: () => letDownRefusal() ?? undefined },
+      run: () => void stepLayer(inHand(), -1),
+      enabled: () => letDownRefusal(inHand()) === null,
+      meta: { family: FAMILY, hint: 'A step back toward where it stood', unavailable: () => letDownRefusal(inHand()) ?? undefined },
     },
     {
       id: PUT_ALL_LAYERS_BACK,

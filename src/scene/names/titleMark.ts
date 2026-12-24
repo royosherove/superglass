@@ -1,5 +1,5 @@
 import { wrapLines } from '../nodes/labelText'
-import { NAME_AIR, nameBlock, namePlaces, titleBeginsAt, titleEndsAt } from './nameRules'
+import { NAME_AIR, nameBlock, namePlaces, titleBeginsAt, titleCorners, titleEndsAt } from './nameRules'
 import type { NameAsk, NamePlace, Pt } from './nameRules'
 
 /*
@@ -16,17 +16,18 @@ export function roomBeforeMark(ask: NameAsk): number {
   const { mark, corners } = ask
   if (!mark || !corners || namePlaces(ask).some(({ place }) => place === 'corner')) return Number.POSITIVE_INFINITY
   // The corner's box begins on a whole pixel: up to half a pixel east of where its zone's corner is seen.
-  return Math.floor(mark.box.x - NAME_AIR - titleBeginsAt(corners[0], ask.picture) - 0.5)
+  return Math.floor(mark.box.x - NAME_AIR - titleBeginsAt(corners[0], ask.picture, titleCorners(corners, ask.arc)[0]) - 0.5)
 }
 
 /**
  * How wide a block that begins where the title of a zone begins in its corner may be so that it ends inside the
  * zone as it is seen: what the line under a title is cut for. `corners` as a title is asked by them, `picture`
- * how far the picture before the title reaches.
+ * how far the picture before the title reaches, `arc` the share of the north edge that a round corner takes.
  */
-export function roomInZone(corners: readonly Pt[], picture = 0): number {
+export function roomInZone(corners: readonly Pt[], picture = 0, arc = 0): number {
+  const [west, east] = titleCorners(corners, arc)
   // The corner's box begins on a whole pixel: up to half a pixel east of where its zone's corner is seen.
-  return Math.floor(titleEndsAt(corners[1]) - titleBeginsAt(corners[0], picture) - 0.5)
+  return Math.floor(titleEndsAt(east) - titleBeginsAt(corners[0], picture, west) - 0.5)
 }
 
 /**

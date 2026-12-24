@@ -379,9 +379,12 @@ export function seatedMark(worn: StateMark, kind: ShapeKind, width: number, dept
   return { role: worn.role, corner: worn.corner, form: worn.form, word: worn.word, says: worn.says, x, y, radius, parts: markParts(worn.form, x, y, radius) }
 }
 
-/** The sign of a zone, seated before the title in the corner of a zone this wide and deep: a square of this side. */
-export function seatedSign(worn: SignMark, art: Artwork, width: number, depth: number, side: number): FlatZoneSign {
-  const title = zoneTitle({ width, fontSize: 0 }, side)
+/**
+ * The sign of a zone, seated before the title in the corner of a zone this wide and deep: a square of this side,
+ * past the arc of the corner where the zone draws a corner radius.
+ */
+export function seatedSign(worn: SignMark, art: Artwork, width: number, depth: number, side: number, radius?: number): FlatZoneSign {
+  const title = zoneTitle({ width, fontSize: 0, radius }, side)
   return { role: worn.role, corner: worn.corner, artwork: worn.artwork, word: worn.word, says: worn.says, art, x: -width / 2 + title.sign + side / 2, y: -depth / 2 + title.north + side / 2, radius: side / 2 }
 }
 
@@ -419,16 +422,17 @@ export function labelPlacementOf(kind: ShapeKind): LabelPlacement {
 /**
  * Room for a kind's label. `placement` is the kind's own unless the shape says otherwise: artwork may ask for
  * its name on its face instead of under it. `signWidth` is the width of a sign that stands before a title in
- * the corner: the title begins after it.
+ * the corner: the title begins after it. `radius` is the corner radius that a zone draws: its title begins past
+ * the arc of the corner.
  */
-export function labelBox(kind: ShapeKind, width: number, depth: number, fontSize: number, placement: LabelPlacement = labelPlacementOf(kind), signWidth = 0): LabelBox {
+export function labelBox(kind: ShapeKind, width: number, depth: number, fontSize: number, placement: LabelPlacement = labelPlacementOf(kind), signWidth = 0, radius?: number): LabelBox {
   const hw = width / 2
   const hd = depth / 2
   if (placement === 'below') {
     return { x: 0, y: hd + CAPTION_GAP, width: Math.max(width, CAPTION_MIN_WIDTH), height: Infinity, align: 'middle', valign: 'top' }
   }
   if (placement === 'corner') {
-    const title = zoneTitle({ width, fontSize }, signWidth)
+    const title = zoneTitle({ width, fontSize, radius }, signWidth)
     return {
       x: -hw + title.west,
       y: -hd + title.north,

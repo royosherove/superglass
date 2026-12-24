@@ -1,6 +1,7 @@
 import { zoneTitle } from '../../geometry/zoneTitle'
 import { footprintBounds } from '../../model/geometry'
 import type { Measures, Reach } from '../../model/putIn'
+import { radiusDrawn } from '../../model/radiusWord'
 import type { NodeItem } from '../../model/types'
 import { signSide } from '../../scene/cornerMarks/zoneSignRules'
 import { nameOnStage } from '../../scene/nodes/labelLayout'
@@ -42,7 +43,7 @@ function titleRows(zone: NodeItem, room: number): number {
  */
 export function titleRoomOf(zone: NodeItem): number {
   const { fontSize } = zone.style
-  const title = zoneTitle({ width: zone.size.width, fontSize }, signSide(zone))
+  const title = zoneTitle({ width: zone.size.width, fontSize, radius: radiusDrawn(zone.kind, zone.size, zone.style) }, signSide(zone))
   return title.north + titleRows(zone, title.width) * fontSize * TITLE_LINE + UNDER_TITLE
 }
 

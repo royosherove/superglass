@@ -9,7 +9,7 @@ import { FACTORY_VIEW_IDS } from '../src/api'
 import type { UiAction, UiFactoryLens } from '../src/api'
 import { show, showBare, showId } from '../src/api/fields'
 import { noPhasesSaid } from '../src/api/phasesSaid'
-import { BREAKPOINT_VERBS, droppedSaid, EVERY_PHASE, FLOW_VERBS, isAddedViewId, leftUnopened, letsWorkGo, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, PHASE_STEPS, phaseFromOutside, phaseStepOf, POSE_LIKE, presentsAlone, readSpeed, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, slideAsked, SLIDE_WORDS, SPEED_TAKES, SPEED_WORDS, stepOrNamedSaid, toldBack, WINDOW_WORDS, ZOOM_PERCENT } from '../src/api/view'
+import { BREAKPOINT_VERBS, droppedSaid, EVERY_PHASE, FLOW_VERBS, isAddedViewId, leftUnopened, letsWorkGo, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, PHASE_STEPS, RAISE_VERBS, phaseFromOutside, phaseStepOf, POSE_LIKE, presentsAlone, readSpeed, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, slideAsked, SLIDE_WORDS, SPEED_TAKES, SPEED_WORDS, stepOrNamedSaid, toldBack, WINDOW_WORDS, ZOOM_PERCENT } from '../src/api/view'
 import type { ShapeIsField, ShowOnlyField, UiSlide } from '../src/api/view'
 import type { ArchDocument, Projection } from '../src/model/types'
 import type { Connection } from './backend'
@@ -153,6 +153,10 @@ const afterPage = (sent: Awaited<ReturnType<ArchClient['sendUi']>>): { only: str
   return { ends: told ? `\n${told}` : '' }
 }
 
+/** What focus_layers says first of a layer that it asked to raise, to let down, or of all layers put back: what was asked, before the page says what it did. */
+const raiseAsked = (verb: (typeof RAISE_VERBS)[number], layer: string | undefined): string =>
+  layer === undefined ? 'Asked to put all layers back: raised layers come down, and layers hidden on the screen are back.' : verb === 'raise' ? `Asked to raise the layer ${showBare(layer)} one step, with nothing saved.` : `Asked to let the layer ${showBare(layer)} down one step.`
+
 /** Registers the nine tools of the view, in the order in which the list of tools says them. */
 export function registerViewTools(server: McpServer, given: ViewToolsGiven): void {
   const { onDiagram, ownChat, say, diagramId, shapeIs, shapeState, PROJECTIONS_ASKED } = given
@@ -259,17 +263,30 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
     {
       title: 'Focus on layers',
       description:
-        'Put some layers in focus in the user\'s app: the others are dimmed, so the eye goes to the ones named. For "focus on the data layer", "dim everything but Agents and Tools". An empty list turns focus off. "hide" takes layers off the screen instead, for "hide the People layer": they go from every window that has the diagram open, with NOTHING SAVED; "show" brings back the layers named and leaves the others hidden, for "bring the Data layer back", and says where the user had hidden a layer themselves; show_all, "hide": [] or a reload brings them back, and so does the user\'s own "Show everything". Layers stay where they are and nothing in the diagram changes (to hide a layer for good, saved in the diagram and taken back with one undo, that is apply_ops with the operation updateLayer visible: false).',
+        'Put some layers in focus in the user\'s app: the others are dimmed, so the eye goes to the ones named. For "focus on the data layer", "dim everything but Agents and Tools". An empty list turns focus off. "hide" takes layers off the screen instead, for "hide the People layer": they go from every window that has the diagram open, with NOTHING SAVED; "show" brings back the layers named and leaves the others hidden, for "bring the Data layer back", and says where the user had hidden a layer themselves; show_all, "hide": [] or a reload brings them back, and so does the user\'s own "Show everything". Layers stay where they are and nothing in the diagram changes (to hide a layer for good, saved in the diagram and taken back with one undo, that is apply_ops with the operation updateLayer visible: false). "raise" takes ONE layer a step higher in the 3D view, with the layers above it, so that the user sees under it ("raise the Data layer", "a bit higher"); "letDown" takes it a step back; "putAllBack": true ends it for all. Each goes alone in its call, at once or not at all, with NOTHING SAVED.',
       inputSchema: z.strictObject({
         id: diagramId,
-        layers: z.array(z.string().min(1)).optional().describe('Layer names ("Data") or ids ("l2"). Empty: no focus, every layer as usual. Needed unless "hide" or "show" is given.'),
+        layers: z.array(z.string().min(1)).optional().describe('Layer names ("Data") or ids ("l2"). Empty: no focus, every layer as usual. Needed unless "hide", "show", "raise", "letDown" or "putAllBack" is given.'),
         hide: z.array(z.string().min(1)).optional().describe('Layers to take off the screen with nothing saved, by name or id. Empty: every layer hidden this way is back.'),
         show: z.array(z.string().min(1)).optional().describe('Layers to bring back on the screen, by name or id: each that was hidden there is back, and the others stay hidden.'),
+        raise: z.string().min(1).optional().describe('ONE layer, by name or id, to raise by one step with the layers above it. A second call raises it a step more. The answer says how far it is raised, or why it stays.'),
+        letDown: z.string().min(1).optional().describe('ONE raised layer, by name or id, to let down by one step.'),
+        putAllBack: z.literal(true).optional().describe('true: every raised layer comes down, and every layer hidden on the screen is back.'),
         diagram: viewDiagram,
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      // A raise asked twice goes two steps.
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async ({ id, layers, hide, show, diagram }) => {
+    async ({ id, layers, hide, show, raise, letDown, putAllBack, diagram }) => {
+      const given = Object.entries({ raise, letDown, putAllBack, layers, hide, show }).flatMap(([name, value]) => (value === undefined ? [] : [name]))
+      const verb = RAISE_VERBS.find((word) => given.includes(word))
+      if (verb !== undefined) {
+        // One action of its own, and no focus beside it: the focus and the hidden layers of the user stay as they stand.
+        const beside = given.find((name) => name !== verb)
+        if (beside !== undefined) throw new Error(`"${verb}" goes alone in its call, beside "id" and "diagram": "${beside}" was given too, so nothing was sent. Send each in a call of its own.`)
+        const layer = verb === 'raise' ? raise : verb === 'letDown' ? letDown : undefined
+        return sendView(id, [{ type: 'raiseLayer', do: verb, ...(layer === undefined ? {} : { layer }) }], diagram, raiseAsked(verb, layer))
+      }
       // The focus is left as it is where only "hide" or "show" is given.
       const focus = layers === undefined && (hide !== undefined || show !== undefined) ? {} : { layers: layers ?? [] }
       const action: Record<string, unknown> = { type: 'focusLayers', ...focus, ...(hide === undefined ? {} : { hide }), ...(show === undefined ? {} : { show }) }

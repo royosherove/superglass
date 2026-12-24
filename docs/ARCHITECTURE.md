@@ -1425,7 +1425,9 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   `src/ui/layerSign/LayerSign.test.tsx`, and `stepBack.test.ts` and `pulse.test.ts` beside the sheets.
 - **Raising a layer is a way of looking, and the document store keeps it.** `layer.raise` and `layer.letDown`
   (`src/commands/defs/layerRaise.ts`) lay room under the active layer through the store (`setLayerGap`), one
-  step a press: the room that shows as one Spread (`raiseStep`). The store keeps that room on the document on
+  step a press: the room that shows as one Spread (`raiseStep`). Both call `stepLayer`, which steps a layer by its
+  id; a `raiseLayer` action of the view (`src/remote/raiseAsked.ts`) calls it for the layer that it names, leaves
+  the active layer alone and, where the layers lie together, is refused and spreads nothing. The store keeps that room on the document on
   the stage (`src/model/stageGaps.ts`), so the layer and every layer above it stand higher, and it is no part of
   the drawing: no undo step, nothing saved, gone at a reload. The fade of the dive (`distanceTo` of
   `src/scene/layerDive.ts`) and the exports that are drawn from the document (`src/export/index.ts`) read the

@@ -41,3 +41,33 @@ describe('the stage asks where the title of a zone begins', () => {
     expect(textOf(file).split('\n').filter((line) => THE_NUMBER.test(line) && OF_A_TITLE.test(line))).toEqual([])
   })
 })
+
+/** The files of the stage that ask where a title lies: the function itself, or the reading of the stage. */
+const ROUND = [...ASK, ...DRAW, 'src/scene/cornerMarks/zoneSignRules.ts']
+/** A line that asks: a call, not the line that declares the function. */
+const ASKS = /(?<!function )\b(?:zoneTitle|cornerTitle)\(/
+/** The lines that ask with no radius, each by its words and with its reason. */
+const NO_RADIUS: ReadonlyArray<{ file: string; line: string; why: string }> = [
+  { file: 'src/scene/nodes/labelLayout.ts', line: 'export const CORNER_INSET = zoneTitle({ width: 0, fontSize: 0 }).north', why: 'it reads how far under the north edge a title lies, which no radius moves' },
+  { file: 'src/scene/nodes/labelLayout.ts', line: 'return cornerTitle(size, fontSize).width', why: 'the width of a title in a zone with the corners of its kind' },
+  { file: 'src/geometry/copyBeside.ts', line: "const title = zone.label.trim() === '' ? 0 : zoneTitle({ width: zone.size.width, fontSize }).north + fontSize * LINE_HEIGHT", why: 'it reads how far under the north edge a title lies, which no radius moves' },
+]
+
+describe('the stage asks where the title of a zone with round corners begins', () => {
+  it.each(ROUND)('%s hands the corner radius of the zone in wherever it asks, or the line is named with its reason', (file) => {
+    const named = NO_RADIUS.filter((one) => one.file === file).map((one) => one.line)
+    const asks = textOf(file)
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => ASKS.test(line))
+    expect(asks.length).toBeGreaterThan(0)
+    expect(asks.filter((line) => !/radius/i.test(line) && !named.includes(line))).toEqual([])
+  })
+
+  it('names no line that the sources no longer hold, and gives each a reason', () => {
+    for (const { file, line, why } of NO_RADIUS) {
+      expect(textOf(file), `${file}: ${line}`).toContain(line)
+      expect(why.length).toBeGreaterThan(20)
+    }
+  })
+})

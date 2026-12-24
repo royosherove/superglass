@@ -159,6 +159,14 @@ describe('onZoneTitle', () => {
     expect(onZoneTitle(zone, { x: -130, z: -125 })).toBe(true)
   })
 
+  it('is true on the title of a zone with round corners, which begins past the arc of its corner', () => {
+    const round = { ...zone, style: { ...zone.style, radius: 150 } }
+    // The title of that zone begins 104 east of its west edge: its row of letters reaches to about 190 east of it.
+    expect(onZoneTitle(round, { x: -200 + 185, z: -130 })).toBe(true)
+    expect(onZoneTitle(zone, { x: -200 + 185, z: -130 })).toBe(false)
+    expect(onZoneTitle(round, { x: -200 + 110, z: -130 })).toBe(true)
+  })
+
   it('is false in the body of the zone, where a double-click means "add a box here"', () => {
     expect(onZoneTitle(zone, { x: 0, z: 0 })).toBe(false)
     expect(onZoneTitle(zone, { x: -180, z: -90 })).toBe(false)

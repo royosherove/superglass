@@ -3,7 +3,7 @@ import { availableParallelism } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
-import { variableWritten } from '../src/api/variables.mjs'
+import { variableNames, variableWritten } from '../src/api/variables.mjs'
 import { SLOW_RUNNER } from './testing/slowRunner'
 
 /**
@@ -14,8 +14,8 @@ export default defineConfig({
   root: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
   test: {
     environment: 'node',
-    // No test asks npm's registry for a newer version.
-    env: { [variableWritten('NO_UPDATE_CHECK')]: '1' },
+    // No test asks npm's registry for a newer version, and none meets a key for a speech service that the person who runs them has set: an empty key is no key.
+    env: { [variableWritten('NO_UPDATE_CHECK')]: '1', ...Object.fromEntries(variableNames('ELEVENLABS_API_KEY').map((name) => [name, ''])) },
     include: ['server/**/*.test.ts', 'cli/**/*.test.ts', 'mcp/**/*.test.ts'],
     testTimeout: 30_000,
     hookTimeout: 30_000,
