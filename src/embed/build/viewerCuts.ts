@@ -23,6 +23,7 @@ export const LATE_PARTS: Readonly<Record<string, LatePart>> = {
   'src/persistence/pictureDrawing.ts -> ../drawio': 'cut',
   'src/scene/interaction/controller.ts -> ../../ui/fileShape/download': 'cut',
   'src/import/d2/format.ts -> ./index': 'cut',
+  'src/import/definition/format.ts -> ./index': 'cut',
   'src/import/dot/format.ts -> ./index': 'cut',
   'src/import/excalidraw/format.ts -> ./index': 'cut',
   'src/import/gliffy/format.ts -> ./index': 'cut',

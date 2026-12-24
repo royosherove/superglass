@@ -106,6 +106,15 @@ describe('one file judged by its names and its text', () => {
     expect(says('/srv/depot/trace.json', text)).not.toContain(value)
   })
 
+  it('a trace whose text under the name of a password was hidden as the word REDACTED or as stars before it was written is taken, on one line and over lines', () => {
+    for (const writing of ['one line', 'over lines'] as const) {
+      for (const hidden of ['REDACTED', '*'.repeat(4)]) {
+        const text = madeTrace([attribute(`${'db.pass'}${'word'}`, hidden), attribute('parcel.belt', 'belt-4')], writing)
+        expect(judged('/srv/depot/trace.json', text)).toEqual({ stop: null, plainText: true })
+      }
+    }
+  })
+
   it('a Terraform file is judged by its blocks too: a short name set to a plain text in an environment, a field of a private key and the text of a kept secret stop the message once and are said by their line', () => {
     const value = ['Made7Up', 'sorter', '0042'].join('-')
     const worker = `resource "aws_lambda_function" "sorter" {\n  environment {\n    variables = {\n      SORTER_PASS = "${value}"\n    }\n  }\n}\n`

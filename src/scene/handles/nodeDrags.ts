@@ -19,10 +19,9 @@ import { copiesOnOriginals } from './copiesOnOriginals'
 import { beginHandleDrag } from './drag'
 import type { DragInput, DragOutcome } from './drag'
 import { FRAME, useHandleState } from './handleStore'
-import { moveStartsIn, movesFromPhaseOn, placeRefusedAtHandle, settleDragged, settleSized, sizedApart, sizesFromPhaseOn } from './laterShape'
+import { moveStartsIn, movesFromPhaseOn, placeRefusedAtHandle, ridersOf, settleDragged, settleSized, sizedApart, sizesFromPhaseOn } from './laterShape'
 import type { SizedPart } from './laterShape'
 import { layResizedTogether } from './layResized'
-import { zonePassengers } from './moveSet'
 import { planePoint, rayAt, snapStep } from './pointer'
 import { keepsAspect, pictureAspect, resizeHandlePoint, resizeNode, resizeTogether } from './resizeMath'
 import type { ResizeHandle } from './resizeMath'
@@ -297,7 +296,7 @@ function planMovers(nodeIds: readonly ID[], carry = true): PlanMovers | null {
   const ids = nodeIds.filter((id) => doc.nodes[id])
   if (ids.length === 0) return null
   const positions = (list: readonly ID[]) => new Map(list.map((id) => [id, { ...doc.nodes[id].position }]))
-  const riders = carry ? zonePassengers(doc, ids) : []
+  const riders = carry ? ridersOf(ids, fromPhaseOn) : []
   const moving = new Set([...ids, ...riders])
   const bends = new Map<ID, Vec2[]>()
   for (const edge of Object.values(doc.edges)) {
@@ -338,7 +337,7 @@ function optionOnGizmo(nodeIds: readonly ID[]) {
         // Read again: cancelling put the shapes back where the drag found them.
         const doc = useDoc.getState().doc
         const ids = nodeIds.filter((id) => doc.nodes[id])
-        const all = [...ids, ...zonePassengers(doc, ids)]
+        const all = [...ids, ...ridersOf(ids, movesFromPhaseOn(ids))]
         const taken = new Set(all)
         const edges = drawnInHand(doc, Object.values(doc.edges).filter((e) => taken.has(e.source.nodeId) && taken.has(e.target.nodeId)), useDoc.getState().phaseForNew)
         const ui = useUI.getState()

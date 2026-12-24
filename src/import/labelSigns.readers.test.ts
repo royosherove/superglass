@@ -31,7 +31,8 @@ const SPOKEN = HONEST.join(' ')
 
 const encoded = (written: string): Uint8Array => new TextEncoder().encode(written)
 type Labels = readonly [turned: string, joined: string, broken: string, spoken: string]
-type Laid = Exclude<ImportWord, 'drawio'>
+// A definition file is the app's own file: what a person typed in a label stays, so it has no made file here.
+type Laid = Exclude<ImportWord, 'drawio' | 'definition'>
 
 /** A made file of each format with four labels, and its name. */
 function filesOf([turned, joined, broken, spoken]: Labels): Readonly<Record<Laid, readonly [name: string, bytes: Uint8Array]>> {

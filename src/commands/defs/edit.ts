@@ -7,7 +7,7 @@ import { inSeveralPhases, phasesOf } from '../../model/phases'
 import type { ArchDocument, ID } from '../../model/types'
 import { canReopenPrevious } from '../../persistence'
 import { giveBackBesideMoved, movedShapeSays } from '../../scene/handles/bendRemoval'
-import { movedSettled, moveStartsIn, movesFromPhaseOn, placeRefused } from '../../scene/handles/laterShape'
+import { movedSettled, moveStartsIn, movesFromPhaseOn, placeRefused, staysBehind } from '../../scene/handles/laterShape'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { arrowsMoveViewHere, nameLeads } from '../../ui/chrome/leanPlace'
@@ -59,9 +59,9 @@ function hasSomethingToDelete(): boolean {
 /**
  * Moves the selection one step across its layer: a grid step while snapping is on, otherwise one unit.
  * Left / right / up / down are read off the screen, so the shape goes the way the arrow points whichever
- * side the 3D view looks from. Presses in quick succession are one undo step. With a later phase shown the
- * move counts from that phase on, unless it takes a zone along (`movesFromPhaseOn`). The move is a hand's, as a
- * drag is: a bar of a Sankey stays where the arrows put it.
+ * side the 3D view looks from. Presses in quick succession are one undo step. With a later phase in hand the
+ * move counts from that phase on (`movesFromPhaseOn`), and a zone carries what that phase draws in it. The move
+ * is a hand's, as a drag is: a bar of a Sankey stays where the arrows put it.
  */
 function nudge(direction: ScreenDirection, factor: number): void {
   const selected = editableSelection().map((shape) => shape.id)
@@ -75,7 +75,7 @@ function nudge(direction: ScreenDirection, factor: number): void {
   if (!fromPhaseOn && placeRefused(selected, 'move')) return
   const step = nudgeStep(doc) * factor
   const axis = directionVector(direction)
-  const moves = planMoves(doc, shiftedPositions(movable, { x: axis.x * step, z: axis.z * step }))
+  const moves = planMoves(doc, shiftedPositions(movable, { x: axis.x * step, z: axis.z * step }), undefined, staysBehind())
   const key = `nudge:${movable.map((n) => n.id).join(',')}`
   const starts = new Map([...moves.keys()].map((id) => [id, doc.nodes[id].position]))
   if (!applyBurst(key, (draft) => applyMoves(draft, moves), fromPhaseOn, true)) return

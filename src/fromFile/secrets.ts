@@ -23,6 +23,9 @@ import type { Field, Heredoc, Setting } from './terraformSettings'
  *
  * A Terraform file, told by the ending of its name, is read block by block as well (`firstInBlocks`), and a
  * line of it that only points at where a secret is kept sets no plain value (`linesThatPoint`).
+ *
+ * A value that was hidden before the file was written, as the word `REDACTED` or as stars, is no plain value
+ * where the word or the stars are its whole text (`cleanedAt`).
  */
 export interface Seems {
   /** The line of the text, counted from 1; null where the file's name says it. */
@@ -149,12 +152,132 @@ const bare = (value: string): string => value.trim().replace(/^["']/, '').replac
 
 const isPlain = (value: string): boolean => !REFERENCE.test(bare(value))
 
+/** The word that a tool writes where it hid a value, in the capitals that tools write it in. */
+const CLEANED_WORD = 'REDACTED'
+
+/** How many stars a tool writes where it hid a value: a build log writes three, and no mask is taken that is longer than a password is. */
+const STARS_LEAST = 3
+const STARS_MOST = 64
+
+/**
+ * Where the word of a cleaning or a run of stars ends that begins at `at`, -1 where none begins there: fewer
+ * stars than `STARS_LEAST` and more than `STARS_MOST` are none. No more units are read than a cleaning has, and one.
+ */
+function cleaningEnd(text: string, at: number): number {
+  if (text.startsWith(CLEANED_WORD, at)) return at + CLEANED_WORD.length
+  const stars = runEnd(text, at, (unit) => unit === '*', at + STARS_MOST + 1) - at
+  return stars >= STARS_LEAST && stars <= STARS_MOST ? at + stars : -1
+}
+
+/** Whether a text, whole, is the word of a cleaning or a run of stars. */
+const isCleaning = (text: string): boolean => cleaningEnd(text, 0) === text.length
+
+/**
+ * Where the value ends that begins at `from` of a line, behind white space, and was hidden before the line
+ * was written, -1 where it was not: the word of a cleaning or a run of stars is its whole text. A value in
+ * quotation marks is whole where the mark that opened it closes it, and ends behind that mark; any other where
+ * white space, a unit of `ENDS_WORD` or the line's end stands behind it, or behind the brackets that close
+ * there. Anything else that begins so is a value written out. A walk, no pattern, of as much of the line as a
+ * value is read (`VALUE_LINE_MOST`). `walked`: counts the units looked at, for a test.
+ */
+function cleanedEnd(line: string, from: number, walked: { steps: number } = { steps: 0 }): number {
+  const most = Math.min(line.length, from + VALUE_LINE_MOST)
+  const opens = runEnd(line, from, isSpace, most)
+  const quote = line[opens] === '"' || line[opens] === "'" ? line[opens] : undefined
+  const begins = quote === undefined ? opens : opens + 1
+  const end = cleaningEnd(line, begins)
+  const closed = end < 0 || quote !== undefined ? end : runEnd(line, end, (unit) => CLOSING.includes(unit), most)
+  walked.steps += (end < 0 ? Math.min(begins + STARS_MOST + 1, line.length) : closed) - from
+  if (end < 0) return -1
+  if (quote !== undefined) return line[end] === quote ? end + 1 : -1
+  return closed === line.length || isSpace(line[closed]) || ENDS_WORD.includes(line[closed]) ? closed : -1
+}
+
+/** Whether a unit may stand in the name of a pair: a letter, a digit, an underscore, a dash or a point. */
+const inPairName = (unit: string): boolean => inName(unit) || unit === '.'
+
+/** What may stand between a hidden value and the name of a new pair without setting that name apart: a bracket and a quotation mark. */
+const joinsName = (unit: string): boolean => CLOSING.includes(unit) || HOLDS_NAMES.includes(unit) || unit === '"' || unit === "'"
+
+/** What sets the name of a new pair apart from the hidden value before it: a blank, a comma, a semicolon and an ampersand. A tab and a no-break blank do not. */
+const SETS_APART = ' ,;&'
+
+/** What begins no value behind the sign of a pair: a second sign, and what ends or folds a command. */
+const BEGINS_NO_VALUE = '=:|#\\'
+
+/**
+ * Whether a value stands behind the sign of a pair. `after`: the line from the end of the name; `behindSign`: what
+ * `setTo` read of it behind the sign. A value stands right behind an equals sign, and behind a colon also
+ * behind white space; it begins with no unit of `BEGINS_NO_VALUE` and no bracket that closes, and the line
+ * does not end before it.
+ */
+function holdsValue(after: string, behindSign: string): boolean {
+  const value = after[after.length - behindSign.length - 1] === '=' ? behindSign : behindSign.trimStart()
+  return value !== '' && !isSpace(value[0]) && !BEGINS_NO_VALUE.includes(value[0]) && !CLOSING.includes(value[0])
+}
+
+/**
+ * Whether nothing stands behind `end`, where a hidden value ends, but the line's end or a new pair: behind
+ * white space, the marks that join pairs (`ENDS_WORD`) and brackets, a name that is set (`setTo`). The name
+ * stands apart from the hidden value, by a unit of `SETS_APART`, and its sign has
+ * a value behind it (`holdsValue`). A text that is joined or set behind a hidden value (`***,hunter2`,
+ * `*** hunter2`, `***&=hunter2`, `"***"hunter2=x`, `*** hunter2==`, `***,hunter2= x`) is neither.
+ * A walk, no pattern, of as much of the line as a value is read (`VALUE_LINE_MOST`), and of a name as far
+ * again. `walked`: counts the units looked at, for a test.
+ */
+function endsPair(line: string, end: number, walked: { steps: number } = { steps: 0 }): boolean {
+  const most = Math.min(line.length, end + VALUE_LINE_MOST)
+  const joined = runEnd(line, end, joinsName, most)
+  const name = runEnd(line, joined, (unit) => isSpace(unit) || ENDS_WORD.includes(unit) || joinsName(unit), most)
+  if (name === line.length) {
+    walked.steps += name - end
+    return true
+  }
+  const set = runEnd(line, name, inPairName, Math.min(line.length, name + VALUE_LINE_MOST))
+  walked.steps += set - end
+  const after = line.slice(set, set + VALUE_LINE_MOST)
+  let apart = false
+  for (let at = joined; at < name && !apart; at++) apart = SETS_APART.includes(line[at])
+  const behindSign = apart && set > name ? setTo(after) : null
+  return behindSign !== null && holdsValue(after, behindSign)
+}
+
+/**
+ * Whether the value that a name is set to at `from` of a line, behind white space, was hidden before the line
+ * was written: it is hidden to its end (`cleanedEnd`), and behind it stands a new pair or nothing (`endsPair`).
+ * `tell`: called where it was. Every reading that asks whether a value is plain asks here, so this is where a
+ * line is known to hold a hidden value, and such a line is asked whole for what a command is handed (`handsPassword`).
+ */
+function cleanedAt(line: string, from: number, walked?: { steps: number }, tell?: () => void): boolean {
+  const end = cleanedEnd(line, from, walked)
+  const hidden = end >= 0 && endsPair(line, end, walked)
+  if (hidden) tell?.()
+  return hidden
+}
+
+/**
+ * Whether the value that begins at `from` of a line is a plain one: `read`, its beginning as a caller cut it
+ * out of the line, is no reference, and on the line it is no cleaning.
+ */
+const plainAt = (line: string, from: number, read: string, walked?: { steps: number }, tell?: () => void): boolean => isPlain(read) && !cleanedAt(line, from, walked, tell)
+
+/** The stars that a page writes before a word to set it bold and slanted: `***Password:***`. */
+const LABEL_OPENS = '***'
+
+/** Whether such stars stand right before the word that begins at `at` of a line with a letter, a digit or an underscore. Three units are looked at. */
+const opensLabel = (line: string, at: number): boolean =>
+  at >= LABEL_OPENS.length && line.startsWith(LABEL_OPENS, at - LABEL_OPENS.length) && (beginsName(line[at]) || isDigit(line[at]))
+
 /** What a line says of a secret's name: what the name is one by, and whether the line sets it to a plain value. */
 interface Named {
   /** The line, counted from 0, of the plain text that the value of the name's own pair sets it to (`textOfPair`), where one does. */
   pairAt?: number
   looks: string
   plain: boolean
+  /** Whether a name of the line is set to a value that was hidden before the line was written. */
+  hidden?: boolean
+  /** What the first name is a secret's by whose value is in doubt (`inDoubt`): on a line that holds a hidden value it is a value written out. */
+  doubt?: string
 }
 
 /** The word that begins the address of a resource (an ARN), and how many colons stand before the part of it that names the resource. */
@@ -232,6 +355,27 @@ function valueEnd(line: string, from: number, none: Map<string, number>, walked:
   return end
 }
 
+const isQuote = (unit: string): boolean => unit === '"' || unit === "'"
+
+/** Whether a value ends at `at` of a line: at the line's end, at white space, at a mark that joins pairs or at a bracket that closes. */
+const endsValue = (line: string, at: number): boolean => at >= line.length || isSpace(line[at]) || (ENDS_WORD.includes(line[at]) && !isQuote(line[at])) || CLOSING.includes(line[at])
+
+/**
+ * Whether the value that a name is set to behind `from` is in doubt: it opens with a quotation mark, and
+ * right behind that mark stands white space or a unit of `ENDS_WORD`, where the reading of a later name
+ * (`valueEnd`) ends an empty value; or it is two marks of one kind with a text joined behind them. Two such
+ * marks with nothing joined behind them are an empty value, and so is a mark with white space alone to the
+ * line's end. No unit is read that `valueEnd` does not read, but two.
+ */
+function inDoubt(line: string, from: number): boolean {
+  const most = Math.min(line.length, from + VALUE_LINE_MOST)
+  const opens = runEnd(line, from, isSpace, most)
+  if (opens === most || !isQuote(line[opens])) return false
+  if (line[opens + 1] === line[opens]) return !endsValue(line, opens + 2)
+  const holds = runEnd(line, opens + 1, isSpace, most)
+  return holds < line.length && (holds > opens + 1 || ENDS_WORD.includes(line[holds]))
+}
+
 /**
  * The names of a line that end as a secret's does are read one after another. One that is set to a plain
  * value answers for the line: `password: hunter2`. One that is set to no plain value
@@ -243,6 +387,10 @@ function valueEnd(line: string, from: number, none: Map<string, number>, walked:
  * A word between two colons in the part of an address that names its resource is a part of the address and
  * no name: `arn:aws:secretsmanager:eu-north-1:111122223333:secret:depot/sorter` says where a secret is kept.
  * An address is walked once: no word inside one begins another.
+ * Behind stars that open a word (`opensLabel`) the stars of the line are marks of a page and hide nothing:
+ * a name at or behind them is asked of its value as of a value written out, `***Password:*** hunter2`.
+ * A name that is set to no plain value and to no hidden one may still be in doubt (`inDoubt`): the first such
+ * is said, for a caller that knows the line to hold a hidden value.
  * `secret`: what a name is a secret's by. `ofPair`: the line of the plain text that a name which ends at a
  * place of the line and is not set there is set to by its own pair, from a caller that counts such a text.
  * `walked`: counts the units that the walk of the values looks at, for a test.
@@ -258,7 +406,14 @@ export function namedOn(
   let behind = 0
   const none = new Map<string, number>()
   let resource = { from: 0, to: 0 }
+  let label = false
+  let hidden = false
+  let doubt: string | undefined
+  const tell = (): void => {
+    hidden = true
+  }
   for (const name of line.matchAll(NAME)) {
+    label ||= opensLabel(line, name.index)
     const end = name.index + name[0].length
     if (name[0] === ADDRESS_BEGINS && name.index >= resource.to) resource = resourceOf(line, end)
     if (name.index < behind) continue
@@ -269,28 +424,30 @@ export function namedOn(
     const value = setTo(line.slice(end))
     if (value === null) {
       const pairAt = ofPair?.(end) ?? null
-      if (pairAt !== null) return { looks, plain: false, pairAt }
+      if (pairAt !== null) return { looks, plain: false, pairAt, hidden }
       continue
     }
-    if (set === undefined && isPlain(value)) return { looks, plain: true }
     const from = line.length - value.length
+    const plain = (read: string): boolean => isPlain(read) && (label || !cleanedAt(line, from, walked, tell))
+    if (set === undefined && plain(value)) return { looks, plain: true }
     behind = valueEnd(line, from, none, walked)
-    if (set !== undefined && isPlain(line.slice(from, behind))) return { looks, plain: true }
+    if (set !== undefined && plain(line.slice(from, behind))) return { looks, plain: true }
+    if (doubt === undefined && inDoubt(line, from)) doubt = looks
     set ??= { looks, plain: false }
   }
-  return set ?? (first === undefined ? null : { looks: first, plain: false })
+  return set === undefined ? (first === undefined ? null : { looks: first, plain: false }) : { ...set, hidden, doubt }
 }
 
 /** The names a value stands under on a line of its own, below the name of what it is: `default` in a template, `value` in a cluster's list. */
 const VALUE_NAMES: readonly string[] = ['default', 'value']
 
-/** Whether a line's first name is `default` or `value`, set to a plain value. A list's dash is no name. */
-function setsPlainValue(line: string): boolean {
+/** Whether a line's first name is `default` or `value`, set to a plain value. A list's dash is no name. `tell`: called where that value was hidden. */
+function setsPlainValue(line: string, tell: () => void): boolean {
   const read = line.slice(0, VALUE_LINE_MOST)
   for (const name of read.matchAll(NAME)) {
     if (name[0] === '-') continue
     const value = VALUE_NAMES.includes(name[0].toLowerCase()) ? setTo(read.slice(name.index + name[0].length)) : null
-    return value !== null && isPlain(value)
+    return value !== null && plainAt(line, read.length - value.length, value, undefined, tell)
   }
   return false
 }
@@ -324,19 +481,124 @@ const COMMANDS: readonly { command: string; options: readonly string[]; password
   { command: '--secret-string', options: ['--secret-string ', '--secret-string='], password: (word) => (pointsAtFile(word) ? null : word) },
 ]
 
-/** Whether a line hands a plain password to a command: `docker login -p hunter2`, `curl -u admin:hunter2`. No pattern but the one of a reference is asked. */
-function handsPassword(line: string): boolean {
-  return COMMANDS.some(({ command, options, password }) => {
+/** What a command is handed at a place of one of its options: no value of its own, a value that was hidden before the line was written with where it ends, or a value written out. */
+type Handed = { is: 'no value' | 'plain' } | { is: 'hidden'; end: number }
+
+const NO_VALUE: Handed = { is: 'no value' }
+const PLAIN: Handed = { is: 'plain' }
+
+/** What may stand around a hidden value in the word that a command is handed: the marks that end a word, and brackets that close. */
+const isAroundHidden = (unit: string): boolean => ENDS_WORD.includes(unit) || CLOSING.includes(unit)
+
+/**
+ * What a command is handed behind an option that ends at `behindOption`: of the `OPTION_WORD_MOST` units
+ * there the word behind white space, to the next blank, and of that word what `password` says is the password.
+ * No value is no word of the command's own, or one that only points at where the secret is kept. A hidden
+ * value is hidden as one under a name is (`cleanedEnd`) and is all that is handed: only marks stand behind it
+ * to the next blank, the line's end or the carriage return there. So `-p ***` and `-p "REDACTED";` are hidden,
+ * and stars with a text joined behind a comma are a value written out. Where the word opens with a quotation
+ * mark before what is handed (`"potter:***"`), that mark closes the hidden value: `"potter:*** hunter2"` is a
+ * value written out. No pattern but the one of a reference is asked. `walked`: counts the units read, for a test.
+ */
+function handedBehind(line: string, behindOption: number, password: (word: string) => string | null, walked: { steps: number }): Handed {
+  const behind = line.slice(behindOption, behindOption + OPTION_WORD_MOST)
+  const fromWord = behind.trimStart()
+  const word = fromWord.split(' ', 1)[0]
+  // The word stands behind the white space that was taken off, and what is handed is its end.
+  const wordEnd = behindOption + behind.length - fromWord.length + word.length
+  walked.steps += wordEnd - behindOption
+  const handed = password(word)
+  if (handed === null || !isPlain(handed)) return NO_VALUE
+  const hiddenEnd = cleanedEnd(line, wordEnd - handed.length, walked)
+  if (hiddenEnd < 0 || (handed.length < word.length && isQuote(word[0]) && line[hiddenEnd] !== word[0])) return PLAIN
+  const end = runEnd(line, hiddenEnd, isAroundHidden)
+  walked.steps += end - hiddenEnd
+  return end >= beforeReturn(line) || line[end] === ' ' ? { is: 'hidden', end } : PLAIN
+}
+
+/** Whether a word of the line can begin at `at`: no letter, digit or dash stands before it, so the dash of a date, of a range and of a name in two parts begins none. */
+const beginsWord = (line: string, at: number): boolean => at === 0 || !(isLetter(line[at - 1]) || isDigit(line[at - 1]) || line[at - 1] === '-')
+
+/** The dash of a keyboard and the dashes that a page writes in its place: an en dash, a minus sign, a hyphen that does not break and a wide hyphen. */
+const DASHES = `-${String.fromCharCode(0x2013, 0x2212, 0x2011, 0xff0d)}`
+const isDash = (unit: string): boolean => DASHES.includes(unit)
+
+/** Whether the option of some command begins at `at`: a dash that begins a word, with a letter or a second dash behind it. The dash of a number below nought has a digit behind it. */
+const beginsOption = (line: string, at: number): boolean => isDash(line[at]) && beginsWord(line, at) && at + 1 < line.length && (isDash(line[at + 1]) || isLetter(line[at + 1]))
+
+/** The options of `COMMANDS` by their words alone, each with its command: where the table writes a blank before an option, its word begins a word of the line. */
+const OPTION_WORDS: readonly { word: string; begins: boolean; command: string; password: (word: string) => string | null }[] = COMMANDS.flatMap(({ command, options, password }) =>
+  [...new Set(options.map((option) => `${option.startsWith(' ') ? ' ' : ''}${option.trim().replace(/=$/, '')}`))].map((spelt) => ({ word: spelt.trim(), begins: spelt.startsWith(' '), command, password })),
+)
+
+/** A stretch of a line from the word of a command to the end of a hidden value that it is handed. */
+interface Stretch {
+  from: number
+  to: number
+}
+
+/**
+ * Whether a line on which a command is handed a hidden value holds anything else that may be a password
+ * written out. Every place of the word of an option of `COMMANDS` is asked, wherever it stands on the line:
+ * with its value apart, behind an equals sign or joined to it (`-phunter2`), in quotation marks of its own
+ * or without. A plain value at one answers.
+ * A hidden value there, behind the word of its command, makes a stretch from that word to its own end, and
+ * the option of any command outside every such stretch (`beginsOption`) answers as well, behind whatever dash
+ * a page writes: what it is handed is not known. So `docker login -u potter -p ***` alone is let go, twice on a line too, and the same line with
+ * `--token hunter2` behind it or `mysql -phunter2` before it is not. Each word is searched through the line
+ * once, and so is each command behind it. `walked`: counts the units searched and read, for a test.
+ */
+function handsMoreThanHidden(line: string, walked: { steps: number }): boolean {
+  const stretches: Stretch[] = []
+  for (const { word, begins, command, password } of OPTION_WORDS) {
+    let from = -1
+    let next = line.indexOf(command)
+    walked.steps += 2 * line.length
+    for (let at = line.indexOf(word); at >= 0; at = line.indexOf(word, at + 1)) {
+      if (begins && !beginsWord(line, at)) continue
+      for (; next >= 0 && next <= at; next = line.indexOf(command, next + 1)) from = next
+      // A quotation mark that closes the word of the option (`"-p" "hunter2"`) is no part of what it is handed.
+      const behind = at + word.length + (isQuote(line[at + word.length]) ? 1 : 0)
+      const handed = handedBehind(line, line[behind] === ' ' || line[behind] === '=' ? behind + 1 : behind, password, walked)
+      if (handed.is === 'plain') return true
+      if (handed.is === 'hidden' && from >= 0) stretches.push({ from, to: handed.end })
+    }
+  }
+  stretches.sort((one, other) => one.from - other.from)
+  let within = 0
+  let to = 0
+  walked.steps += line.length
+  for (let at = 0; at < line.length; at++) {
+    if (!isDash(line[at])) continue
+    for (; within < stretches.length && stretches[within].from <= at; within++) to = Math.max(to, stretches[within].to)
+    if (at >= to && beginsOption(line, at)) return true
+  }
+  return false
+}
+
+/**
+ * Whether a line hands a plain password to a command: `docker login -p hunter2`, `curl -u admin:hunter2`.
+ * Behind the first place of a command's word the first place of each of its options is asked. A value written
+ * out there answers for the line, and where none of these places holds a hidden value the line hands none.
+ * Where one does (`docker login -p ***`), or a name of the line is set to a hidden value (`underName`), the
+ * whole line is asked for anything else that may be a password (`handsMoreThanHidden`). `walked`: counts the
+ * units that the searches pass and that are read behind the places, for a test.
+ */
+export function handsPassword(line: string, walked: { steps: number } = { steps: 0 }, underName = false): boolean {
+  let hidden = underName
+  for (const { command, options, password } of COMMANDS) {
     const from = line.indexOf(command)
-    return (
-      from >= 0 &&
-      options.some((option) => {
-        const at = line.indexOf(option, from)
-        const handed = at < 0 ? null : password(line.slice(at + option.length, at + option.length + OPTION_WORD_MOST).trimStart().split(' ')[0])
-        return handed !== null && isPlain(handed)
-      })
-    )
-  })
+    if (from < 0) continue
+    for (const option of options) {
+      const at = line.indexOf(option, from)
+      walked.steps += (at < 0 ? line.length : at) - from
+      if (at < 0) continue
+      const handed = handedBehind(line, at + option.length, password, walked)
+      if (handed.is === 'plain') return true
+      hidden ||= handed.is === 'hidden'
+    }
+  }
+  return hidden && handsMoreThanHidden(line, walked)
 }
 
 const isBlank = (unit: string): boolean => unit === ' ' || unit === '\t'
@@ -347,10 +609,10 @@ const beginsName = (unit: string): boolean => isLetter(unit) || unit === '_'
 const inName = (unit: string): boolean => beginsName(unit) || isDigit(unit) || unit === '-'
 const inLaterName = (unit: string): boolean => isLowercase(unit) || isDigit(unit) || unit === '_'
 
-/** Where a run of units of one kind ends that begins at `at`: `at` itself where none begins there. */
-function runEnd(line: string, at: number, ofRun: (unit: string) => boolean): number {
+/** Where a run of units of one kind ends that begins at `at`, read no further than `most`: `at` itself where none begins there. */
+function runEnd(line: string, at: number, ofRun: (unit: string) => boolean, most = line.length): number {
   let end = at
-  while (end < line.length && ofRun(line[end])) end += 1
+  while (end < most && ofRun(line[end])) end += 1
   return end
 }
 
@@ -728,9 +990,9 @@ const PAIR_WORDS: readonly (readonly string[])[] = [[','], ['"value"'], [':'], [
  * A walk: one step where no quotation mark closes the name. Behind one it reads the words, between them as many
  * blanks and ends of lines in all as a line under a name is read (`VALUE_LINE_MOST`), no further than a value is
  * looked for under a name (`VALUE_WITHIN`), and as much of the text.
- * `walked`: counts the units looked at, for a test.
+ * `walked`: counts the units looked at, for a test. `tell`: called with the line of the text where it was hidden.
  */
-export function textOfPair(lines: readonly string[], i: number, end: number, walked: { steps: number } = { steps: 0 }): number | null {
+export function textOfPair(lines: readonly string[], i: number, end: number, walked: { steps: number } = { steps: 0 }, tell?: (line: number) => void): number | null {
   walked.steps += 1
   if (lines[i][end] !== '"') return null
   let on = i
@@ -757,28 +1019,37 @@ export function textOfPair(lines: readonly string[], i: number, end: number, wal
   const text = lines[on].slice(at, at + VALUE_LINE_MOST)
   walked.steps += text.length
   const closes = text.indexOf('"')
-  return isPlain(closes < 0 ? text : text.slice(0, closes)) ? on : null
+  return plainAt(lines[on], at - 1, closes < 0 ? text : text.slice(0, closes), walked, tell && (() => tell(on))) ? on : null
 }
 
 const NO_LINE: ReadonlySet<number> = new Set()
 
-/** What in the lines seems a secret, by the first line that holds one. `pointing`: the lines that set no plain value, whatever a name is set to on them. */
-function firstInText(lines: readonly string[], valueUnderName: boolean, pointing: ReadonlySet<number>): OnLine | null {
+/**
+ * What in the lines seems a secret, by the first line that holds one. `pointing`: the lines that set no plain value, whatever a name is set to on them.
+ * `hidden`: the lines, counted from 0, on which a value was hidden. Each reading of a value tells its line here, and a line of it is asked whole
+ * for what a command is handed; a name of it whose own value is in doubt (`inDoubt`) is set to a plain value.
+ */
+function firstInText(lines: readonly string[], valueUnderName: boolean, pointing: ReadonlySet<number>, hidden: Set<number>): OnLine | null {
+  const tell = (at: number): void => {
+    if (!pointing.has(at)) hidden.add(at)
+  }
   let named: { at: number; looks: string } | null = null
   // The text of a pair on a line under its name: said when that line is reached, so that a mark on it is said first.
   let pair: { at: number; looks: string } | null = null
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
     const mark = MARKS.find((known) => known.mark.test(line))?.looks
-    const on = mark === undefined ? namedOn(line, secretBy, valueUnderName ? (end) => textOfPair(lines, i, end) : undefined) : null
+    const on = mark === undefined ? namedOn(line, secretBy, valueUnderName ? (end) => textOfPair(lines, i, end, undefined, tell) : undefined) : null
+    if (on?.hidden) tell(i)
     if (on?.pairAt !== undefined) pair ??= { at: on.pairAt, looks: on.looks }
     const setsPlain = !pointing.has(i)
     const looks =
       mark ??
       (on?.plain && setsPlain ? setPlain(on.looks) : undefined) ??
       (pair?.at === i && setsPlain ? underName(pair.looks) : undefined) ??
-      (valueUnderName && named !== null && i - named.at <= VALUE_WITHIN && setsPlain && setsPlainValue(line) ? underName(named.looks) : undefined) ??
-      (handsPassword(line) ? 'a password handed to a command' : undefined)
+      (valueUnderName && named !== null && i - named.at <= VALUE_WITHIN && setsPlain && setsPlainValue(line, () => tell(i)) ? underName(named.looks) : undefined) ??
+      (handsPassword(line, undefined, hidden.has(i)) ? 'a password handed to a command' : undefined) ??
+      (hidden.has(i) && on?.doubt !== undefined ? setPlain(on.doubt) : undefined)
     if (looks !== undefined) return { line: i + 1, looks }
     if (pair !== null && pair.at <= i) pair = null
     if (on) named = { at: i, looks: on.looks }
@@ -814,28 +1085,36 @@ const KEPT_FIELDS: readonly { end: string; looks: string }[] = [
 ]
 const keptFieldBy = byEnding(KEPT_FIELDS)
 
-/** The first of the texts that is plain and points at no other value anywhere in it (`${`). */
-const firstPlain = (texts: Setting['texts']): Setting['texts'][number] | undefined => texts.find(({ text }) => isPlain(text) && !text.includes('${'))
+/** The first of the texts that is plain, is no cleaning and points at no other value anywhere in it (`${`). A text that was cut is longer than a cleaning. */
+const firstPlain = (texts: Setting['texts']): Setting['texts'][number] | undefined => texts.find(({ text }) => isPlain(text) && !isCleaning(text) && !text.includes('${'))
+
+/** The first of the texts under a secret's name that is plain (`firstPlain`). The line of each that is a cleaning is told as one that holds a hidden value (`firstInText`). */
+function plainUnder(texts: Setting['texts'], hidden: Set<number>): Setting['texts'][number] | undefined {
+  for (const { line, text } of texts) if (isCleaning(text)) hidden.add(line - 1)
+  return firstPlain(texts)
+}
 
 /** A variable, an output or a local whose name is a secret's, a key's or a kept secret's, or whose block says sensitive, set to a plain text. */
-function inSetting({ name, sensitive, texts }: Setting): OnLine | null {
+function inSetting({ name, sensitive, texts }: Setting, hidden: Set<number>): OnLine | null {
   const looks = secretInTerraform(name) ?? keptFieldBy(name) ?? (sensitive ? 'a sensitive value' : undefined)
-  const plain = looks === undefined ? undefined : firstPlain(texts)
+  const plain = looks === undefined ? undefined : plainUnder(texts, hidden)
   return looks === undefined || plain === undefined ? null : { line: plain.line, looks: underName(looks) }
 }
 
 /** A name set to a plain text outside those blocks: in an environment a name that is a secret's, and anywhere a field that holds a key or a kept secret by its name. */
-function inField({ field, environment, texts }: Field): OnLine | null {
+function inField({ field, environment, texts }: Field, hidden: Set<number>): OnLine | null {
   const looks = (environment ? secretInTerraform(field) : undefined) ?? keptFieldBy(field)
-  const plain = looks === undefined ? undefined : firstPlain(texts)
+  const plain = looks === undefined ? undefined : plainUnder(texts, hidden)
   return looks === undefined || plain === undefined ? null : { line: plain.line, looks: setPlain(looks) }
 }
 
 /** The first line of a heredoc that sets a name that is a secret's to a plain value, as a script and a settings text set one: `export DEPOT_PASS=…`, `depot_pw: …`. */
-function inHeredoc({ heredoc }: Heredoc): OnLine | null {
+function inHeredoc({ heredoc }: Heredoc, hidden: Set<number>): OnLine | null {
   for (const { line, text } of heredoc) {
     const on = namedOn(text, secretInTerraform)
     if (on?.plain) return { line, looks: underName(on.looks) }
+    if (on?.hidden && on.doubt !== undefined) return { line, looks: underName(on.doubt) }
+    if (on?.hidden) hidden.add(line - 1)
   }
   return null
 }
@@ -845,12 +1124,13 @@ function inHeredoc({ heredoc }: Heredoc): OnLine | null {
  * in its block the text stands (`inSetting`), a line of a heredoc in whatever block (`inHeredoc`), and a name
  * set in an environment or a field of a key or of a kept secret (`inField`). The walk is bound by counts (`settingsAndHeredocs`);
  * the patterns of a name and of a plain value are asked of the beginning of a few texts of each block and of
- * each field, and of the lines that the walk hands of a heredoc.
+ * each field, and of the lines that the walk hands of a heredoc. `hidden`: the lines, counted from 0, on which a
+ * value under such a name was hidden, told for `firstInText`.
  */
-function firstInBlocks(read: string): OnLine | null {
+function firstInBlocks(read: string, hidden: Set<number>): OnLine | null {
   let first: OnLine | null = null
   for (const one of settingsAndHeredocs(read)) {
-    const found = 'heredoc' in one ? inHeredoc(one) : 'field' in one ? inField(one) : inSetting(one)
+    const found = 'heredoc' in one ? inHeredoc(one, hidden) : 'field' in one ? inField(one, hidden) : inSetting(one, hidden)
     if (found !== null && (first === null || found.line < first.line)) first = found
   }
   return first
@@ -945,8 +1225,9 @@ export function seemsSecret(name: string, text: string, valueUnderName = true, m
     return known ? { line: null, looks: known.looks } : null
   }
   const terraform = isTerraform(called)
-  const inText = firstInText(lines, valueUnderName, terraform && !(written !== undefined && turnsLines(written)) ? linesThatPoint(lines) : NO_LINE)
-  const inBlocks = valueUnderName && terraform ? firstInBlocks(read) : null
+  const hidden = new Set<number>()
+  const inBlocks = valueUnderName && terraform ? firstInBlocks(read, hidden) : null
+  const inText = firstInText(lines, valueUnderName, terraform && !(written !== undefined && turnsLines(written)) ? linesThatPoint(lines) : NO_LINE, hidden)
   const first = inBlocks !== null && (inText === null || inBlocks.line < inText.line) ? inBlocks : inText
   const key = first === null || first.looks === PRIVATE_KEY ? first : keyUnder(lines, first.line)
   const found = key ?? first ?? byForm ?? byName()

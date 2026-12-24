@@ -1202,12 +1202,13 @@ export function edgePointerLeave(edgeId: ID): void {
 /**
  * The zone that is the whole selection, when the pointer is over its inside. A zone is picked by its border
  * and its title only (what is inside it must stay reachable), but once it is selected its whole body moves it,
- * as the status bar says: shapes inside it still take their own presses first.
+ * as the status bar says: shapes inside it still take their own presses first. Its inside is where the stage
+ * draws it.
  */
 function selectedZoneUnder(ui: UIState, clientX: number, clientY: number): ID | null {
   const { nodeIds, edgeIds } = ui.selection
   if (nodeIds.length !== 1 || edgeIds.length !== 0) return null
-  const doc = getDoc()
+  const doc = withShapesOnStage(getDoc())
   const zone = doc.nodes[nodeIds[0]]
   if (!zone || zone.kind !== 'zone' || !isNodeEditable(doc, zone) || !nodeReacts(doc, zone)) return null
   const hit = planePoint(clientX, clientY, nodeBaseY(doc, zone))

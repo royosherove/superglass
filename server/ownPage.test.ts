@@ -1,6 +1,6 @@
 import type { IncomingMessage } from 'node:http'
 import { describe, expect, it } from 'vitest'
-import { fromOwnPage, pageThatLoads, pressRefusal } from './ownPage'
+import { fromOwnPage, listRefusal, pageThatLoads, pressRefusal } from './ownPage'
 
 const request = (headers: Record<string, string>): IncomingMessage => ({ headers }) as unknown as IncomingMessage
 
@@ -78,5 +78,32 @@ describe('pageThatLoads', () => {
     expect(pageThatLoads(request({ host: '127.0.0.1:4317', 'sec-fetch-site': 'same-origin', referer: 'http://127.0.0.1:4317/' }))).toBeUndefined()
     expect(pageThatLoads(request({ host: '127.0.0.1:4317', 'sec-fetch-site': 'same-site', referer: 'http://127.0.0.1:5175/' }))).toBeUndefined()
     expect(pageThatLoads(request({ ...loaded, 'sec-fetch-dest': 'document', referer: 'https://example.com/' }))).toBeUndefined()
+  })
+})
+
+describe('listRefusal', () => {
+  const host = '127.0.0.1:4317'
+
+  it.each([['127.0.0.1'], ['::1'], ['::ffff:127.0.0.1']])("takes a list that the app's own page asks for from this computer (%s): its browser writes Sec-Fetch-Site and no Origin", (address) => {
+    expect(listRefusal(requestFrom(address, { host, 'sec-fetch-site': 'same-origin' }), true)).toBeNull()
+  })
+
+  it('takes a request that names the own page by its Origin, of a dev server that passes it on too', () => {
+    expect(listRefusal(requestFrom('127.0.0.1', { host, origin: `http://${host}` }), true)).toBeNull()
+    expect(listRefusal(requestFrom('127.0.0.1', { host: 'localhost:5173', origin: 'http://localhost:5173' }), true)).toBeNull()
+  })
+
+  it('refuses every request on a server that answers other computers too, and one that came from another computer', () => {
+    expect(listRefusal(requestFrom('127.0.0.1', { host, 'sec-fetch-site': 'same-origin' }), false)).toBe('needs-this-computer')
+    expect(listRefusal(requestFrom('192.168.1.20', { host, 'sec-fetch-site': 'same-origin' }), true)).toBe('needs-this-computer')
+    expect(listRefusal(requestFrom(undefined, { host, 'sec-fetch-site': 'same-origin' }), true)).toBe('needs-this-computer')
+  })
+
+  it('refuses a program, an address that somebody opened, and a page of another site or port', () => {
+    expect(listRefusal(requestFrom('127.0.0.1', { host }), true)).toBe('needs-the-app')
+    expect(listRefusal(requestFrom('127.0.0.1', { host, 'sec-fetch-site': 'none' }), true)).toBe('needs-the-app')
+    expect(listRefusal(requestFrom('127.0.0.1', { host, 'sec-fetch-site': 'cross-site' }), true)).toBe('needs-the-app')
+    expect(listRefusal(requestFrom('127.0.0.1', { host, origin: 'http://127.0.0.1:5175' }), true)).toBe('needs-the-app')
+    expect(listRefusal(requestFrom('127.0.0.1', { host, origin: `http://${host}`, 'sec-fetch-site': 'same-site' }), true)).toBe('needs-the-app')
   })
 })

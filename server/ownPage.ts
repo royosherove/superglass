@@ -34,6 +34,13 @@ export function isLoopback(address: string | undefined): boolean {
   return address !== undefined && (address === '::1' || /^(::ffff:)?127(\.\d{1,3}){3}$/.test(address))
 }
 
+/**
+ * Whether a browser says that a page of the address asked sent a request: it writes `Sec-Fetch-Site: same-origin`
+ * or an `Origin`, and that names the page. A program writes neither, and a browser writes `Sec-Fetch-Site: none`
+ * and no `Origin` where somebody opened the address itself.
+ */
+const browserSaysOwnPage = (req: IncomingMessage): boolean => (req.headers['sec-fetch-site'] === 'same-origin' || req.headers.origin !== undefined) && fromOwnPage(req)
+
 /** Why a request is not taken for a person's own press in the app. */
 export type PressRefusal = 'needs-this-computer' | 'needs-the-app'
 
@@ -48,4 +55,14 @@ export function pressRefusal(req: IncomingMessage, thisComputerOnly: boolean): P
   if (!thisComputerOnly || !isLoopback(req.socket.remoteAddress)) return 'needs-this-computer'
   if (req.headers.origin === undefined || !fromOwnPage(req)) return 'needs-the-app'
   return null
+}
+
+/**
+ * Why a request cannot stand for a list that the app's own page reads on the person's computer; null where it
+ * can. As `pressRefusal`, for a GET: a browser writes no `Origin` on a GET to the address of its own page, so
+ * the page is the one that `Sec-Fetch-Site: same-origin` or an `Origin` names.
+ */
+export function listRefusal(req: IncomingMessage, thisComputerOnly: boolean): PressRefusal | null {
+  if (!thisComputerOnly || !isLoopback(req.socket.remoteAddress)) return 'needs-this-computer'
+  return browserSaysOwnPage(req) ? null : 'needs-the-app'
 }

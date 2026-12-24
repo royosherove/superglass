@@ -411,6 +411,12 @@ describe('what SECURITY.md says of a factory folder from somebody else', () => {
     expect(part).toContain(said)
   })
 
+  it('says what the writing of a factory that was drawn by hand does and never does', () => {
+    expect(part).toContain(
+      'A factory that you drew by hand keeps no files: the command makes them from the names and the facts of the drawing. A name of a shape is asked as the name of a folder before a path is made of it. The folder that you name must then be new or empty, and nothing is written over: `--replace` is refused.',
+    )
+  })
+
   it.each([
     'On Linux the server holds `open-factory` open for a whole question, so what is put under its name meanwhile is not looked at. On macOS and Windows a link that is put under its name in the middle of one question is followed. This was tried on Linux alone.',
     "A drawing holds the files of the folder, so it is handed only to a request that names the app's own page as where it comes from: the app that this server serves, or a program of this computer that names that page.",

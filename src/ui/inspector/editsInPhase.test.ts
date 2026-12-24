@@ -58,13 +58,12 @@ describe('X and Y of the options with a later phase shown', () => {
     }
   })
 
-  it('a zone set together with a shape of the first phase has its new place in the file, and the shape from the phase shown on', () => {
+  it('a zone set together with a shape of the first phase stands there from the phase shown on, as the shape does, and carries nothing along', () => {
     const made = phasesFixture()
     made.nodes.n_zone = { ...made.nodes.n_build, id: 'n_zone', kind: 'zone', concept: undefined, size: { width: 400, depth: 400, height: 0 } }
     const was = open(made, PILOT)
     setPosition(['n_zone', REVIEW], 'x', 444)
-    expect(doc().nodes.n_zone.position).toEqual({ x: 444, z: was.nodes.n_zone.position.z })
-    expect(doc().nodes.n_zone.later).toBeUndefined()
+    expect(doc().nodes.n_zone).toEqual({ ...was.nodes.n_zone, later: [{ from: PILOT, position: { x: 444, z: was.nodes.n_zone.position.z } }] })
     expect(doc().nodes[REVIEW].position).toEqual(was.nodes[REVIEW].position)
     expect(drawnAt(PILOT).x).toBe(444)
     // A zone set by its field carries nothing along.

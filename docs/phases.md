@@ -92,8 +92,9 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   it until one gives it another place, and earlier phases keep it where it was. The status bar says so the first
   time: '"Review" moved from "Pilot" on. Earlier phases keep it where it was.' Undo takes the move back. Align,
   Space evenly and the X and Y fields in the options of a shape count from that phase on too. The options stay
-  open when you press another phase, so you can read or set the place of a shape phase by phase. A move that
-  takes a zone along moves the zone and what stands in it in every phase. To see a shape that moves, open the
+  open when you press another phase, so you can read or set the place of a shape phase by phase. A zone moves
+  from that phase on too and takes along the shapes that the phase draws in it; a shape that is gone by that
+  phase stays where it is, and the zone stays on its layer. To see a shape that moves, open the
   example "From one server to two regions" (File, Browse examples, the tab "Cloud") and press "Next phase": the
   server stands in the public subnet on "One server" and in the private subnet from "Balanced" on.
 - **Change shape with a later phase shown counts from that phase on.** Choose "Change shape..." or "Change shape
@@ -106,8 +107,9 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   that size in that phase and in every phase after it until one gives it another size, and earlier phases keep
   it as it was. The status bar says so the first time: '"Review" resized from "Pilot" on. Earlier phases keep it
   as it was.' Undo takes the resize back. A pull on a side or a corner also moves the middle of the shape, from
-  that phase on. The fields show the size of the phase shown. A zone and a bar of a Sankey have one size in
-  every phase, and a turn shows in every phase; the status bar says that the first time too.
+  that phase on. The fields show the size of the phase shown. A zone is resized from that phase on like any
+  shape. A bar of a Sankey has one size in every phase, and a turn shows in every phase; the status bar says
+  that the first time too.
 - **Rename with a later phase shown counts from that phase on.** Rename the shape on the stage, or type into
   "Name" in its options: the shape has that name in that phase and in every phase after it until one gives it
   another name, and earlier phases keep the name they had. The status bar says so the first time: '"Second
@@ -115,8 +117,8 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   the name of the phase shown. Type the earlier name again in that phase and the shape has one name in every
   phase again. A sticky note, a zone and a connector have one text in every phase.
 - **A shape has one look.** A change of its colours or its lines shows in every phase, and so does a change of
-  a zone or of the text of a sticky note. With a later phase in hand the status bar says so the first time:
-  '"Review" changed in every phase: looks, zones and the text of a sticky note do not change by phase.'
+  the name of a zone or of the text of a sticky note. With a later phase in hand the status bar says so the
+  first time: '"Review" changed in every phase: looks, zone names and sticky note text do not change by phase.'
 - **Take a change of one phase back.** The options of a shape that moves, changes shape, has another size or
   has another name in a later phase say so under "About it", one line for each such phase: 'From "Pilot" on:
   moved.', 'From "Pilot" on: moved and resized.', or 'From "Pilot" on: renamed.' Press "Take it back" beside
@@ -135,6 +137,8 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   of the app, Remove all bend points is not offered for it, and Tidy the connectors and Arrange the shapes ask
   for an earlier phase. "All phases at once" draws it where it
   starts. The handles of such a shape stand where it is drawn. To arrange it with others, show an earlier phase.
+  A zone may say a place this way too. An older copy of the app takes it off a zone: it says so when it opens
+  the file, draws the zone where it starts and leaves the place out of a save.
 - **A drawing file can give a shape another size from a later phase on.** In the file, add "size" with a
   "width", a "depth" or a "height", or several of them, to an entry of the shape's "later":
   `"later": [{ "from": "p_pilot", "size": { "width": 120 } }]`. With that phase shown, and with every phase
@@ -142,7 +146,9 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   that phase. Every earlier phase draws it in the size it starts with, and a measure that the entry leaves out
   stays as it was. An older copy of the app does not know "size" there: it says so when it opens the file, draws
   the shape in the size it starts with in every phase, and a save from it leaves that size out. A resize made
-  in the app with that phase shown writes such a size.
+  in the app with that phase shown writes such a size. A zone may say a size this way too. An older copy of the
+  app takes it off a zone: it says so when it opens the file, draws the zone in the size it starts with and
+  leaves the size out of a save.
 - **A drawing file can give a shape another name from a later phase on.** In the file, add "label" to an entry
   of the shape's "later": `"later": [{ "from": "p_pilot", "label": "Second review" }]`. With that phase shown,
   and with every phase after it until one gives another name, the shape has that name, on the stage and in the

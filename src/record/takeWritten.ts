@@ -1,7 +1,7 @@
 import { isHexColor } from '../model/colors'
 import { flattenToRoot, subDiagramsOf, trailOf } from '../model/diagrams'
 import { isMark, markWritten } from '../model/formatMarks'
-import type { ArchDocument, CameraPose, Color, ID, Projection } from '../model/types'
+import type { ArchDocument, CameraPose, Color, ID, Projection, Selection } from '../model/types'
 import { CAMERA, CAMERA_LEAST_ZOOM, count, DocumentError, EXTENT, isUsableId, LIMITS, parseDocument, serializeDocument, WORLD } from '../model/validate'
 import { NAME } from '../name.mjs'
 import { sameContent } from '../persistence/wholeDocument'
@@ -11,6 +11,7 @@ import { buildTopology, FLOW_LIMITS } from '../sim/topology'
 import { TAKE_CONTROLS_MOST, TAKE_MOST_MS, TAKE_POINTER_MOST, timeSaid } from './take'
 import type { At, FlowControl, PointerPlace, Take, TakeFlow, TakeLook } from './take'
 import type { LookRest, TakeHead } from './takeLooking'
+import { idsIn, TAKE_SELECTED_IDS_MOST, TAKE_SELECTED_MOST } from './takeSelected'
 
 /**
  * A take as one JSON text, and the reader of such a text.
@@ -38,6 +39,11 @@ import type { LookRest, TakeHead } from './takeLooking'
  * own with a count of its own: a row `[ms, x, y, down]` for a place (two shares of the box of the stage from 0
  * to 1, and 1 where a button was down, else 0) and `[ms]` where the pointer left the canvas. A take with no
  * track is written without the key, as before there was one.
+ * Where something was selected while the take was made, the track of the selection stands after that as
+ * `selection`, a list of its own: a row `[ms, shapes, connectors]` with the ids of the shapes and of the
+ * connectors that are selected from that time on, and `[ms]` where nothing is selected. A take with no such
+ * track is written without the key, as before there was one; so is a take whose track is not as the reader
+ * takes it, or would bring the text past `TAKE_MOST_BYTES`: a take is never refused for this track.
  * Nothing but these is written, whatever else the take in memory carries.
  *
  * THE READER takes a text from anybody. What is no text is refused first, and a text past `TAKE_MOST_BYTES`
@@ -46,8 +52,11 @@ import type { LookRest, TakeHead } from './takeLooking'
  * (`parseDocument`): what that mends is mended, and what it refuses refuses the take. Each kind of work is
  * counted against a bound before it is done; times and numbers are bounded; an event of a kind that this
  * version does not know is passed over, and so is what a row of the pointer holds after its four numbers; the
- * rows of the pointer are in the order of their times and inside the take; a newer version is refused. The answer is a take of plain data or one
- * sentence, never a throw.
+ * rows of the pointer are in the order of their times and inside the take; so are the rows of the selection, of
+ * which a take holds no more than `TAKE_SELECTED_MOST`: the ids of a row are counted against
+ * `TAKE_SELECTED_IDS_MOST` before one of them is read, each is held to what an id may be and to nothing else
+ * (one that the drawing does not hold is kept), and what a row holds after its three is passed over; a newer
+ * version is refused. The answer is a take of plain data or one sentence, never a throw.
  *
  * THE IDS OF A FLOW. What a run places is held to the drawing at the press: a packet on a connector, a wait in
  * a shape or on a connector, a shape that sends, a count or a pulse of a shape that the drawing does not have
@@ -123,8 +132,8 @@ interface Refused {
 export type TakeWritten = { readonly ok: true; readonly text: string } | Refused
 export type TakeRead = ({ readonly ok: true; readonly take: Take } & TakeBeside) | Refused
 
-/** What the reader does that costs: an event looked at, a whole drawing read, a place copied by a move or by a change of diagram, a part of a whole drawing, an entry of the data flow, a row of the pointer. */
-export type TakeWork = 'event' | 'drawing' | 'place' | 'part' | 'flow' | 'pointer'
+/** What the reader does that costs: an event looked at, a whole drawing read, a place copied by a move or by a change of diagram, a part of a whole drawing, an entry of the data flow, a row of the pointer, a row of the selection and each id of one. */
+export type TakeWork = 'event' | 'drawing' | 'place' | 'part' | 'flow' | 'pointer' | 'selection'
 type Counted = (work: TakeWork, many: number) => void
 
 /* ------------------------------------------------------------------ the sentences */
@@ -139,6 +148,8 @@ const SAYS = {
   tooManyParts: (does: Does) => `This recording changes a large drawing more often than ${NAME.display} ${does}.`,
   tooManyControls: (does: Does) => `This recording plays, pauses, stops and bursts its data flow more often than ${NAME.display} ${does}.`,
   tooManyPointerPlaces: (does: Does) => `This recording holds more places of the pointer than ${NAME.display} ${does}.`,
+  tooManySelections: `This recording holds more changes of the selection than ${NAME.display} reads.`,
+  tooManySelected: `This recording selects more shapes and connectors than ${NAME.display} reads.`,
   tooMuchFlow: (does: Does) => `This recording holds more of a data flow than ${NAME.display} ${does}.`,
   tooLong: `This recording is longer than ${TAKE_MOST_MS / 60_000} minutes.`,
   notJson: 'This is not a recording: it is not valid JSON.',
@@ -156,6 +167,8 @@ const START = 'its start'
 const eventSaid = (at: number): string => `its event ${count(at + 1)}`
 const POINTER = 'its track of the pointer'
 const placeSaid = (at: number): string => `the place ${count(at + 1)} of its pointer`
+const SELECTION = 'its track of the selection'
+const selectedSaid = (at: number): string => `the entry ${count(at + 1)} of its selection`
 
 /** A take, or a text, that is refused: thrown inside this file and answered as a sentence at its two doors. */
 class Refusal extends Error {}
@@ -529,6 +542,75 @@ function pointerRead(value: unknown, length: number, counted?: Counted): Array<A
   })
 }
 
+/* ------------------------------------------------------------------ the selection */
+
+/** What a row of a selection holds: its time, the ids of the shapes and the ids of the connectors. */
+const SELECTED_ROW = 3
+
+/** A list as it stands in a row of the selection, no longer than this. Nothing of it is read. */
+const noLongerThan =
+  (most: number): Read<unknown[]> =>
+  (value) =>
+    Array.isArray(value) && value.length <= most ? value : NOT
+const shapesOfRow = noLongerThan(LIMITS.nodes)
+const connectorsOfRow = noLongerThan(LIMITS.edges)
+
+/** An entry of the selection as its row: its time alone where nothing is selected. */
+function selectedWritten({ ms, is }: At<Selection>): unknown[] {
+  return idsIn(is) === 0 ? [ms] : [ms, is.nodeIds, is.edgeIds]
+}
+
+/**
+ * The entry of a row of the selection. Its time is not before the row before it and not after the end of the
+ * take. Its two lists are no longer than a drawing holds shapes and connectors, and their lengths are held to
+ * the ids of a take before one id is read. Each id is held to what an id may be and to nothing else: one that
+ * the drawing does not hold is kept, and so is one that stands twice. The entry and its two lists are made
+ * here, so nothing of the text is kept as it came. What a row holds after its three is passed over.
+ */
+function selectedRead(row: unknown, last: number, length: number, at: number, idsHeld: Held): At<Selection> {
+  const part = selectedSaid(at)
+  if (!Array.isArray(row) || (row.length !== 1 && row.length < SELECTED_ROW)) throw new Refusal(SAYS.damaged(part))
+  const [time, shapes, connectors] = row as unknown[]
+  const ms = need(within(0, length)(time), part)
+  if (ms < last) throw new Refusal(SAYS.goesBack(part))
+  if (row.length === 1) return { ms, is: { nodeIds: [], edgeIds: [] } }
+  const [nodes, edges] = [need(shapesOfRow(shapes), part), need(connectorsOfRow(connectors), part)]
+  idsHeld(nodes.length + edges.length, () => SAYS.tooManySelected)
+  const ids = (list: unknown[]): ID[] => Array.from(list, (one) => need(id(one), part))
+  return { ms, is: { nodeIds: ids(nodes), edgeIds: ids(edges) } }
+}
+
+/** The track of the selection of a text: a list of no more rows than a take holds entries, which is asked before a row is read; each row read as `selectedRead` reads it. */
+function selectionRead(value: unknown, length: number, counted?: Counted): Array<At<Selection>> {
+  if (!Array.isArray(value)) throw new Refusal(SAYS.damaged(SELECTION))
+  if (value.length > TAKE_SELECTED_MOST) throw new Refusal(SAYS.tooManySelections)
+  const idsHeld = heldTo(TAKE_SELECTED_IDS_MOST, 'selection', 'reads', counted)
+  const track: Array<At<Selection>> = []
+  let last = 0
+  for (let at = 0; at < value.length; at += 1) {
+    counted?.('selection', 1)
+    const entry = selectedRead(value[at], last, length, at, idsHeld)
+    last = entry.ms
+    track.push(entry)
+  }
+  return track
+}
+
+/**
+ * The track of the selection as it is laid after the pointer: its rows under a key of their own, read as the
+ * reader reads them before they are a text. Nothing for a take that holds no entry, and nothing for a track that
+ * the reader does not take: a take is never refused for this track, it is written without it.
+ */
+function selectionWritten(track: ReadonlyArray<At<Selection>>, length: number): string {
+  try {
+    const rows = Array.from(track, selectedWritten)
+    selectionRead(rows, length)
+    return rows.length > 0 ? `,"selection":${text(rows)}` : ''
+  } catch {
+    return ''
+  }
+}
+
 /** The time of an event: a number that is not before the event before it and not past the longest take. */
 function timeOf(value: unknown, last: number, at: number): number {
   const ms = need(notBelowZero(value), at)
@@ -648,7 +730,7 @@ function whole(doc: ArchDocument, ms: number, partsHeld: Held): string {
 }
 
 /** A text that is laid part by part and held to the bound of bytes as it grows. */
-function laidOut(): { lay: (part: string) => void; text: () => string } {
+function laidOut(): { lay: (part: string) => void; fits: (part: string) => boolean; text: () => string } {
   const parts: string[] = []
   let bytes = 0
   return {
@@ -657,6 +739,7 @@ function laidOut(): { lay: (part: string) => void; text: () => string } {
       if (bytes > TAKE_MOST_BYTES) throw new Refusal(SAYS.tooLarge('keeps'))
       parts.push(part)
     },
+    fits: (part) => bytes + bytesOf(part) <= TAKE_MOST_BYTES,
     text: () => parts.join(''),
   }
 }
@@ -729,7 +812,10 @@ export function writeTake(take: Take, beside: TakeBeside): TakeWritten {
       pointed = placeRead(row, pointed, head.length, at).ms
       out.lay(`${at === 0 ? ',"pointer":[' : ','}${text(row)}`)
     })
-    out.lay(pointer.length > 0 ? ']}' : '}')
+    const closed = pointer.length > 0 ? ']' : ''
+    // The rows of the selection are laid in one piece where the text has room for them, and else not at all.
+    const selected = `${closed}${selectionWritten(take.selection ?? [], head.length)}}`
+    out.lay(out.fits(selected) ? selected : `${closed}}`)
     return { ok: true, text: out.text() }
   }, SAYS.notKept)
 }
@@ -824,9 +910,11 @@ function read(written: string, counted?: Counted): TakeRead {
   })
   const track = own(raw, 'pointer')
   const pointer = track === undefined ? [] : pointerRead(track, length, counted)
+  const selected = own(raw, 'selection')
+  const selection = selected === undefined ? [] : selectionRead(selected, length, counted)
   const run = flowAtPress?.run ? runOn(flowAtPress.run, drawing) : null
   const flow: TakeFlow | undefined = flowAtPress || controls.length > 0 ? { run, playing: flowAtPress?.playing ?? false, controls } : undefined
-  const take: Take = { ...(head && { head }), drawing, pose: poseAtPress, look: lookAtPress, states, poses, looks, ...(flow && { flow }), ...(pointer.length > 0 && { pointer }), length, full }
+  const take: Take = { ...(head && { head }), drawing, pose: poseAtPress, look: lookAtPress, states, poses, looks, ...(flow && { flow }), ...(pointer.length > 0 && { pointer }), ...(selection.length > 0 && { selection }), length, full }
   return { ok: true, take, made, ...(stage && { stage }) }
 }
 

@@ -7,7 +7,7 @@ import type { ArchDocument, ID, NodeItem, Vec2 } from '../../model/types'
 import { bridge } from '../../scene/bridge'
 import { looksDownTheUpright } from '../../scene/handles/heightStand'
 import { giveBackBesideMoved, movedShapeSays } from '../../scene/handles/bendRemoval'
-import { movedSettled, moveStartsIn, movesFromPhaseOn, placeRefused, settleSized, sizedApart, sizesFromPhaseOn } from '../../scene/handles/laterShape'
+import { movedSettled, moveStartsIn, movesFromPhaseOn, placeRefused, settleSized, sizedApart, sizesFromPhaseOn, staysBehind } from '../../scene/handles/laterShape'
 import { layResizedTogether } from '../../scene/handles/layResized'
 import { resizeTogether } from '../../scene/handles/resizeMath'
 import { nodeReacts } from '../../scene/interaction/reach'
@@ -94,7 +94,7 @@ function selectedBlocks(doc: ArchDocument = currentDoc()): NodeItem[][] {
 
 /** What Align and Space evenly line up: the selected blocks, in the drawing that their move takes its starts from. */
 interface LinedUp {
-  /** Whether the move counts from the phase in hand on: it does where no zone is among the shapes. */
+  /** Whether the move counts from the phase in hand on (`movesFromPhaseOn`). */
   fromPhaseOn: boolean
   doc: ArchDocument
   blocks: NodeItem[][]
@@ -102,7 +102,8 @@ interface LinedUp {
 
 /**
  * The selected blocks as the stage draws them where their move counts from the phase in hand on, so that what
- * is lined up is what is seen; as the file has them where a zone is among them and the move is of every phase.
+ * is lined up is what is seen; as the file has them where a zone is among them while no later phase is in hand
+ * and the move is of every phase.
  */
 function linedUp(): LinedUp {
   const fromPhaseOn = movesFromPhaseOn(selectedBlocks().flat().map((node) => node.id))
@@ -119,12 +120,13 @@ function allFixed({ doc, blocks }: LinedUp): boolean {
  * Sends the shapes of the blocks to their places, in one step of Undo. With a later phase in hand the shapes
  * stand there from that phase on and earlier phases keep them where they were; as after an arrow key, the bend
  * points beside a shape that moved alone are asked of the drawing as it is then drawn, and the file is left as a
- * file is read. A move that takes a zone along is of every phase: where it would write a shape that is drawn at
- * a place of a later phase, nothing is written and a message says where it is moved.
+ * file is read. A zone carries what the phase in hand draws in it. With no later phase in hand a move that takes
+ * a zone along is of every phase: where it would write a shape that is drawn at a place of a later phase,
+ * nothing is written and a message says where it is moved.
  */
 function move(positions: Positions, { fromPhaseOn, doc, blocks }: LinedUp): void {
   if (!fromPhaseOn && placeRefused(blocks.flat().map((node) => node.id), 'arrange')) return
-  const moves = planMoves(doc, fixedBlocksStay(doc, positions, blocks))
+  const moves = planMoves(doc, fixedBlocksStay(doc, positions, blocks), undefined, staysBehind())
   if (moves.size === 0) return
   asOne(moves, blocks)
   const says = fromPhaseOn ? writeFromPhaseOn(doc, moves) : writeInEveryPhase(doc, moves)

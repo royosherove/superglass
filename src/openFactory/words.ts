@@ -337,6 +337,9 @@ function lackSaid(finding: AcrossFinding): string {
   }
 }
 
+/** One thing that a folder lacks across its files, as a line of its own: the file, the line where there is one, and what is asked. */
+export const acrossFindingSaid = (finding: AcrossFinding): string => unreadableSaid({ path: finding.file, line: finding.line, reason: lackSaid(finding) })
+
 /**
  * What the spec asks for across the files of a folder and the folder does not meet, as the answer prints it
  * after the check of the keys: how many things, then a line each for the first of them, then how many more
@@ -349,7 +352,7 @@ export function acrossFilesSaid({ found, kept }: AcrossFiles, limits: SpecFindin
   const more = found - printed.length
   return [
     `The spec also asks for ${counted(found, 'thing')} that this folder does not meet:`,
-    ...printed.map((finding) => `  ${unreadableSaid({ path: finding.file, line: finding.line, reason: lackSaid(finding) })}`),
+    ...printed.map((finding) => `  ${acrossFindingSaid(finding)}`),
     ...(more > 0 ? [`  and ${formatCount(more)} more: --json names ${found > kept.length ? `the first ${formatCount(kept.length)} of them` : 'them'}.`] : []),
   ]
 }
@@ -445,7 +448,7 @@ function noFieldSaid(states: number, accountIds: number): string {
 }
 
 /** One thing that the drawing says and the folder does not take, with what to do about it. Of a fact its name is said, never its value. */
-function notWrittenSaid(one: NotWritten): string {
+export function notWrittenSaid(one: NotWritten): string {
   switch (one.why) {
     case 'renamed':
       return `Not written: the name ${nameSaid(one.shape)}. The folder calls it ${nameSaid(one.was)}: rename it there.`
@@ -478,6 +481,9 @@ function notWrittenSaid(one: NotWritten): string {
   }
 }
 
+/** A line for each of the first `MOST_SAID` things that are not written, then how many more there are. */
+export const firstNotWritten = <One>(all: readonly One[], said: (one: One) => string): string[] => [...all.slice(0, MOST_SAID).map(said), ...(all.length > MOST_SAID ? [`Not written: ${formatCount(all.length - MOST_SAID)} more. --json lists each.`] : [])]
+
 /** The shapes and the lines that the drawing has more or less than the folder, counted in one line; nothing where there are none. */
 function differsSaid({ newShapes, goneShapes, changedLines }: FolderNow['differs']): string[] {
   const parts = [newShapes > 0 ? counted(newShapes, 'new shape') : '', goneShapes > 0 ? counted(goneShapes, 'deleted shape') : '', changedLines > 0 ? counted(changedLines, 'changed line') : ''].filter((part) => part !== '')
@@ -487,7 +493,7 @@ function differsSaid({ newShapes, goneShapes, changedLines }: FolderNow['differs
 }
 
 /** Paths one by one, the first `MOST_SAID` of them, then how many more there are. */
-const pathsSaid = (paths: readonly string[]): string => several(paths.slice(0, MOST_SAID), paths.length)
+export const pathsSaid = (paths: readonly string[]): string => several(paths.slice(0, MOST_SAID), paths.length)
 
 /** The second names that a cut write left beside whole files, each with its file, and that the person may remove them: nothing is. */
 function leftoverSaid(leftover: NonNullable<FolderWritten['leftover']>): string {
@@ -497,7 +503,7 @@ function leftoverSaid(leftover: NonNullable<FolderWritten['leftover']>): string 
 }
 
 /** Why a file cannot be written to every disk, as the words after its path. */
-function unwritableSaid(one: Unwritable): string {
+export function unwritableSaid(one: Unwritable): string {
   switch (one.why) {
     case 'device':
       return 'a name that Windows keeps for a device'
@@ -555,6 +561,8 @@ function whyNothingWritten(folder: string, refusal: FolderRefused): string {
           return `${folder} is not a folder. --out names the folder that the files are written into.`
         case 'otherThings':
           return `${folder} holds other things and no ${FACTORY_FILE}. Give a new or an empty folder, or the folder of this factory; or add --replace to write into it as it is.`
+        case 'notEmpty':
+          return `${folder} is not empty. A factory drawn by hand is written into a new or an empty folder: nothing is written over.`
         case 'unseen':
           return `${folder} could not be looked at${becauseSaid(because)}.`
         case 'unlisted':
@@ -604,8 +612,7 @@ export const KEPT_FOLDER = {
       KEPT_FOLDER.said(name, files.length, changed.length),
       ...(changed.length === 0 ? [] : [`Changed: ${andMore(changed.slice(0, MOST_SAID).map(({ path, values }) => `${nameSaid(path)} (${counted(values, 'value')})`), changed.length)}.`]),
       ...(moved.length === 0 ? [] : [`Moved: ${andMore(moved.slice(0, MOST_SAID).map(({ from, to }) => `${nameSaid(from)} -> ${nameSaid(to)}`), moved.length)}.`]),
-      ...notWritten.slice(0, MOST_SAID).map(notWrittenSaid),
-      ...(notWritten.length > MOST_SAID ? [`Not written: ${formatCount(notWritten.length - MOST_SAID)} more. --json lists each.`] : []),
+      ...firstNotWritten(notWritten, notWrittenSaid),
       ...differsSaid(differs),
     ].join('\n'),
   /** A line for each reason for which files of the drawing as it was written are in no folder written from it: how many, and the first of them by name. */
@@ -638,16 +645,17 @@ export const KEPT_FOLDER = {
   refused: (folder: string, refusal: FolderRefused): string => `Nothing was written: ${whyNothingWritten(folder, refusal)}`,
   /**
    * A write that ended on the way: the file at which it ended and why, what was written before it, how many
-   * files were not, and what to do. `reason`: what the system said, where it refused the write.
+   * files were not, and what to do. `reason`: what the system said, where it refused the write. `wayOn`: what to
+   * do where the same command again does not write the rest.
    */
-  stopped: (folder: string, { at, written, left, leftBehind }: Omit<WriteStopped['stopped'], 'error'>, reason?: string): string => {
+  stopped: (folder: string, { at, written, left, leftBehind }: Omit<WriteStopped['stopped'], 'error'>, reason?: string, wayOn?: string): string => {
     if (at === '') return `The folder ${folder} could not be made: ${reason}. Nothing was written.`
     return [
       `Stopped at ${nameSaid(at)}: ${reason ?? `${folder} changed while it was written`}.`,
       `Written before it: ${written.length === 0 ? 'nothing' : pathsSaid(written)}.`,
       `Not written: ${counted(left, 'file')}.`,
       ...(leftBehind === undefined ? [] : [`Left in the folder: ${nameSaid(leftBehind)}, a file of this command that could not be taken away. Remove it yourself.`]),
-      reason === undefined ? 'Run the same command again when nothing else is changing the folder.' : 'The same command again writes the rest.',
+      wayOn ?? (reason === undefined ? 'Run the same command again when nothing else is changing the folder.' : 'The same command again writes the rest.'),
     ].join(' ')
   },
   dryRunOnly: '--what open-factory needs --dry-run, which lists the files and writes nothing, or --out <folder>, which writes them.',

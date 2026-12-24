@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../server'
 import type { RunningServer } from '../server'
 import { keepTake } from '../server/recordings'
+import type { ListedTake } from '../server/recordings'
 import { recordingsListed } from '../server/recordingsOfDrawing'
 import { Backend } from './backend'
 import { createMcpServer } from './server'
@@ -81,5 +82,51 @@ describe('export_diagram with what "recording"', () => {
     const { description, inputSchema } = (await client.listTools()).tools.find(({ name }) => name === 'export_diagram') ?? { inputSchema: {} }
     expect(description).toContain('or "recording" (md: the list of the recordings that the server keeps of the drawing, the one made last first; it needs a server on this computer, and no option goes with it)')
     expect((inputSchema.properties as Record<string, { description?: string }> | undefined)?.what?.description).toContain('"recording" (the list of the recordings that the server keeps of the drawing)')
+  })
+})
+
+describe('export_diagram with what "recording" as a film, asked of a server whose app is not built', () => {
+  let bare: RunningServer
+  let reach: Backend
+  let tools: McpServer
+  let asker: Client
+  let kept: ListedTake
+
+  /** A film of the drawing asked of that server, with what stands inside options. */
+  const film = async (format: string, options: Record<string, unknown>): Promise<Answer> =>
+    (await asker.callTool({ name: 'export_diagram', arguments: { id: 'lock-gates', format, what: 'recording', options, path: path.join(root, `film.${format}`) } })) as Answer
+
+  beforeAll(async () => {
+    const [folder, noApp] = [path.join(root, 'ws-film'), path.join(root, 'no-app')]
+    for (const made of [folder, noApp]) await mkdir(made)
+    bare = await startServer({ dir: folder, port: 0, appDir: noApp, agents: false })
+    reach = new Backend({ server: bare.url, env: {}, home: path.join(root, 'home') })
+    tools = createMcpServer(reach, { launch: () => true })
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
+    asker = new Client({ name: 'recording-film-test', version: '1.0.0' })
+    await Promise.all([tools.connect(serverSide), asker.connect(clientSide)])
+    expect(((await asker.callTool({ name: 'create_diagram', arguments: { name: 'Lock gates' } })) as Answer).isError).toBeFalsy()
+    const listed = keepTake(folder, new Uint8Array(2048), { name: 'Lock gates', made: '2026-08-09T07:11:00.000Z', ms: 2500 })
+    if (typeof listed === 'string') throw new Error(`The recording was not kept: ${listed}.`)
+    kept = listed
+  })
+
+  afterAll(async () => {
+    await asker.close()
+    await tools.close()
+    await reach.close()
+    await bare.close()
+  })
+
+  it.each(['mp4', 'gif', 'webm'])('reaches the server with its kind and the name of a recording inside options, and passes every check there: %s', async (format) => {
+    const asked = await film(format, { take: kept.take })
+    expect(asked.isError).toBe(true)
+    expect(asked.content[0].text).toContain(`A ${format} export is rendered by the web app, which has not been built yet.`)
+  })
+
+  it('is refused in the sentence of the server where take is no name of a recording', async () => {
+    const asked = await film('webm', { take: 'the-last-one' })
+    expect(asked.isError).toBe(true)
+    expect(asked.content[0].text).toContain('"options.take" must be the name that the list of kept recordings gives a recording.')
   })
 })

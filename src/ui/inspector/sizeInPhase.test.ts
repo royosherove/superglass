@@ -77,13 +77,12 @@ describe('Width, Depth and Height of the options with a later phase shown', () =
     }
   })
 
-  it('a zone set together with a shape of the first phase has its new size in the file, and the shape from the phase shown on', () => {
+  it('a zone set together with a shape of the first phase has its new size from the phase shown on, as the shape does', () => {
     const made = phasesFixture()
     made.nodes.n_zone = { ...made.nodes.n_build, id: 'n_zone', kind: 'zone', concept: undefined, size: { width: 400, depth: 400, height: 0 } }
     const was = open(made, PILOT)
     setSize(['n_zone', REVIEW], 'width', 444)
-    expect(doc().nodes.n_zone.size.width).toBe(444)
-    expect(doc().nodes.n_zone.later).toBeUndefined()
+    expect(doc().nodes.n_zone).toEqual({ ...was.nodes.n_zone, later: [{ from: PILOT, size: { width: 444 } }] })
     expect(doc().nodes[REVIEW].size).toEqual(was.nodes[REVIEW].size)
     expect(sizeAt(PILOT).width).toBe(444)
     expect(sizeAt(TODAY)).toEqual(was.nodes[REVIEW].size)

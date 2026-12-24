@@ -21,9 +21,8 @@ export interface ChangeFrom {
  * is another sort of shape, or has another value of what an entry may say, than the shape as of the phase before
  * it. What a change of sort makes by itself is not said beside it: where the sort is another, the rest is held
  * against the shape of the phase before as that sort alone makes it (`asItsSortMakes`), so a size is answered
- * only where an entry says one. None for a shape that says nothing of later phases, for a zone (it is one in
- * every phase), on a drawing with no phases and for an id that is no shape. Pure and total, whatever memory
- * holds as the entries.
+ * only where an entry says one. None for a shape that says nothing of later phases, on a drawing with no phases
+ * and for an id that is no shape. Pure and total, whatever memory holds as the entries.
  */
 export function changesFrom(doc: ArchDocument, shapeId: ID): ChangeFrom[] {
   const shape = doc.nodes[shapeId]
@@ -47,7 +46,8 @@ export function changesFrom(doc: ArchDocument, shapeId: ID): ChangeFrom[] {
  * each, and each is then held to what a file is held to (`shapesSettled`), so an entry of a later phase that then
  * says what the shape is already goes with it. From that phase on a shape is drawn as the phase before draws it;
  * a later phase keeps what its own entry says, and every earlier phase is as it was. It writes nothing for a
- * shape that says nothing from that phase on, for a zone, for a phase that is not there and for an id that is no shape.
+ * shape that says nothing from that phase on, for a phase that is not there and for an id that is no shape. A zone
+ * is taken back alone: what rode along in it keeps what it says itself.
  */
 export function takenBackFrom(ids: readonly ID[], phaseId: ID): (draft: ArchDocument) => void {
   return (draft) => {
@@ -55,7 +55,7 @@ export function takenBackFrom(ids: readonly ID[], phaseId: ID): (draft: ArchDocu
     const taken = ids.filter((id) => {
       const shape = draft.nodes[id]
       const later: unknown = shape?.later
-      if (shape === undefined || shape.kind === 'zone' || !Array.isArray(later)) return false
+      if (shape === undefined || !Array.isArray(later)) return false
       const kept = later.filter((entry) => laterWritten(entry)?.from !== phaseId)
       if (kept.length === later.length) return false
       shape.later = kept
@@ -70,15 +70,15 @@ export function takenBackFrom(ids: readonly ID[], phaseId: ID): (draft: ArchDocu
  * draws (`shapeAsOf`: its sort with all that a change of sort lays on it, and where it stands), and what it says
  * of later phases goes whole. With no phase, and with the first, the shape of the file stays and what it says
  * goes. It writes no connector: the bend points of the file stay as a move of one shape leaves them. It writes
- * nothing for a shape that says nothing of later phases, for a zone, for a phase that is not there and for an id
- * that is no shape.
+ * nothing for a shape that says nothing of later phases, for a phase that is not there and for an id that is no
+ * shape.
  */
 export function sameInEveryPhase(ids: readonly ID[], phaseId: ID | null): (draft: ArchDocument) => void {
   return (draft) => {
     if (phaseId !== null && !ranksOf(phasesOf(draft)).has(phaseId)) return
     for (const id of ids) {
       const shape = draft.nodes[id]
-      if (shape === undefined || shape.kind === 'zone' || shape.later === undefined) continue
+      if (shape === undefined || shape.later === undefined) continue
       const { later: _later, ...drawn } = shapeAsOf(draft, shape, phaseId)
       draft.nodes[id] = drawn
     }

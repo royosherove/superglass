@@ -67,8 +67,8 @@ async function asked(made: ExporterOptions, format: string, options: ExportReque
 }
 
 describe('the list of kept recordings by the server’s export', () => {
-  it('is an entry of the table with one format', () => {
-    expect(EXPORT_WHATS.recording).toEqual({ name: 'The list of kept recordings', formats: ['md'] })
+  it('is the entry of the table of a kept recording, as md', () => {
+    expect(EXPORT_WHATS.recording).toEqual({ name: 'A kept recording', formats: ['md', 'mp4', 'gif', 'webm'] })
   })
 
   it('is the list of the drawing’s recordings as text, made in Node', async () => {
@@ -89,8 +89,8 @@ describe('the list of kept recordings by the server’s export', () => {
     expect(Exporter.worksRun('md', { what: 'trace' })).toBe(true)
   })
 
-  it.each((Object.keys(EXPORT_FORMATS) as ExportFormat[]).filter((format) => format !== 'md'))('is not exported as %s: the sentence of the table', async (format) => {
-    expect(await asked(HERE, format, { what: 'recording' })).toEqual({ status: 400, says: `The list of kept recordings is exported as md, not as ${format}.` })
+  it.each((Object.keys(EXPORT_FORMATS) as ExportFormat[]).filter((format) => !EXPORT_WHATS.recording.formats.includes(format)))('is not exported as %s: the sentence of the table', async (format) => {
+    expect(await asked(HERE, format, { what: 'recording' })).toEqual({ status: 400, says: `A kept recording is exported as md, mp4, gif or webm, not as ${format}.` })
     expect(folder.lookedAt).toBe(0)
   })
 

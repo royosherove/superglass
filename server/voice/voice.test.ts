@@ -90,14 +90,16 @@ describe('GET /api/voice', () => {
 })
 
 describe('the routes of a line that is read aloud', () => {
-  it('are handed no speech service by the app’s own server: no voices, no line read, and the workspace as it was', async () => {
+  it('are handed no speech service by the app’s own server: no voices and no line read for its own page, 403 for a program, and the workspace as it was', async () => {
     const { running, root } = await wholeServer()
     const was = await readdir(root, { recursive: true })
-    const voices = await fetch(`${running.url}/api/voice/voices`)
+    const voices = await fetch(`${running.url}/api/voice/voices`, { headers: { 'Sec-Fetch-Site': 'same-origin' } })
     expect([voices.status, await voices.json()]).toEqual([200, { providers: [] }])
     const line = { provider: 'stand-in', voice: 'calm', text: 'Add a gate after the builder.' }
-    const aloud = await fetch(`${running.url}/api/voice/aloud`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(line) })
+    const sent = (headers: Record<string, string>) => fetch(`${running.url}/api/voice/aloud`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(line) })
+    const aloud = await sent({ Origin: running.url })
     expect([aloud.status, await aloud.json()]).toEqual([404, { error: 'This server has no such speech service.' }])
+    expect([(await fetch(`${running.url}/api/voice/voices`)).status, (await sent({})).status]).toEqual([403, 403])
     expect(await readdir(root, { recursive: true })).toEqual(was)
   })
 })

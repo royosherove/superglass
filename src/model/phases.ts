@@ -5,7 +5,7 @@ import type { ConceptSpec } from './defaults'
 import { adoptChanges, everyContent, withoutRefs } from './factory'
 import { newId } from './ids'
 import { cutTo, insideCurlyMarks } from './line'
-import { asOne, choiceOf, differing, laterEntry, laterWritten, laysOn, lostToFirst, saysPlace, withDiffers } from './shapeDiffers'
+import { asOne, choiceOf, differing, isZone, laterEntry, laterWritten, laysOn, lostToFirst, saysPlace, withDiffers } from './shapeDiffers'
 import { nameKey } from './shapeFilter'
 import { shapeThemeOf } from './themes'
 import type { ArchDocument, DiagramFrame, EdgeItem, ID, KindChoice, LaterShape, NodeItem, Phase, ScenarioChange, ShapeKind, SubDiagram } from './types'
@@ -200,11 +200,13 @@ export function asItsSortMakes(theme: string, drew: NodeItem, drawn: NodeItem): 
 /**
  * THE ONE ORDER in which entries are laid, for a shape as of a phase and for the settler of memory: `shape` with
  * these entries laid whole, each from the one before, of each first its change of shape (`withSortAlone`), then
- * what else it says of that shape (`laysOn`, `withDiffers`). The shape handed is never written, and the same
- * object is answered where no entry lays anything.
+ * what else it says of that shape (`laysOn`, `withDiffers`). A zone changes into nothing: a change of shape that
+ * memory holds on one is passed over. The shape handed is never written, and the same object is answered where
+ * no entry lays anything.
  */
 function laidWhole(theme: string, shape: NodeItem, entries: readonly LaterShape[]): NodeItem {
-  return entries.reduce((now, entry) => withDiffers(withSortAlone(theme, now, choiceOf(entry)), laysOn(shape, entry)), shape)
+  const sortOf = isZone(shape) ? () => undefined : choiceOf
+  return entries.reduce((now, entry) => withDiffers(withSortAlone(theme, now, sortOf(entry)), laysOn(shape, entry)), shape)
 }
 
 /** An answer of `laterAsOf` and what it was worked out from: the pictures there were, and each ready-made shape as the catalogue handed it. */
@@ -239,7 +241,7 @@ const conceptOf = (choice: KindChoice | undefined): ConceptSpec | undefined => (
  * what they were: what a concept looks like is asked at that moment, and a set of pictures or a pack may come.
  */
 function laterAsOf(theme: string, shape: NodeItem, at: number, ranks: ReadonlyMap<ID, number>): NodeItem {
-  if (shape.later === undefined || shape.kind === 'zone') return shape
+  if (shape.later === undefined) return shape
   const held = heldUpTo(shape, at, ranks)
   if (held.length === 0) return shape
   const entries = held.map(({ entry }) => entry)
@@ -384,7 +386,7 @@ export function anotherSortFrom(doc: ArchDocument, shape: NodeItem, phaseId: ID 
  */
 export function placeSaidFrom(doc: ArchDocument, shape: NodeItem, phaseId: ID | null): Phase | undefined {
   const at = phaseId === null ? undefined : ranksOf(phasesOf(doc)).get(phaseId)
-  const first = at === undefined || shape.kind === 'zone' ? undefined : entriesUpTo(shape, at, ranksOf(phasesOf(doc))).find(saysPlace)
+  const first = at === undefined ? undefined : entriesUpTo(shape, at, ranksOf(phasesOf(doc))).find(saysPlace)
   return first && phasesOf(doc).find((phase) => phase.id === first.from)
 }
 
@@ -807,7 +809,7 @@ export function readCopiedMarks(copied: Readonly<Raw>, item: Phased): void {
   readItemPhases({ peek: (key) => copied[key], warn: () => undefined }, item)
 }
 
-/** The outlines that no shape changes into from a phase on: a picture is made from a file, and a zone is one in every phase. */
+/** The outlines that no shape changes into from a phase on: a picture is made from a file, and a zone is one shape in every phase. */
 const NEVER_LATER: readonly ShapeKind[] = ['art', 'image', 'zone']
 
 /** True for what a shape can be from a later phase on: an outline but those three, and a ready-made shape that is not drawn as a zone. */

@@ -105,16 +105,20 @@ describe('a take with a track of the selection that is kept', () => {
     ],
   }
 
-  it('is written to the same text, letter for letter, as the same take without its track', () => {
+  it('is written with its track last, after the events and after the pointer: a row of its time, the shapes and the connectors, and its time alone where nothing is selected', () => {
     const text = written(take)
-    expect(typeof text).toBe('string')
-    expect(text).toBe(written(bare))
+    expect(Object.keys(JSON.parse(text) as object)).toEqual(['format', 'version', 'head', 'start', 'events', 'selection'])
+    expect(text.endsWith('],"selection":[[100,["kiln"],[]],[300,["kiln","press"],["belt"]],[800]]}')).toBe(true)
+    expect(Object.keys(JSON.parse(written({ ...take, pointer: [{ ms: 50, is: null }] })) as object)).toEqual(['format', 'version', 'head', 'start', 'events', 'pointer', 'selection'])
+    expect(`${text.slice(0, text.indexOf(',"selection"'))}}`).toBe(written(bare))
   })
 
-  it('holds no track when it is read back, and no film of it can show a selected shape', () => {
+  it('holds its track when it is read back, entry for entry by its ids, and a film of it can show a selected shape', () => {
     const back = taken(written(take))
-    expect('selection' in back).toBe(false)
-    expect(takeShowsSelected(back)).toBe(false)
-    expect(selectedAt(back, 300)).toBe(NOTHING_SELECTED)
+    expect(back.selection).toEqual(take.selection)
+    expect(takeShowsSelected(back)).toBe(true)
+    expect(selectedAt(back, 300)).toBe(back.selection?.[1].is)
+    expect(selectedAt(back, 300)).toEqual({ nodeIds: ['kiln', 'press'], edgeIds: ['belt'] })
+    expect(selectedAt(back, 800)).toEqual(NOTHING_SELECTED)
   })
 })

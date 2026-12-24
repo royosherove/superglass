@@ -17,8 +17,9 @@ import { appDir } from './paths'
  * the exporter says which is missing.
  */
 export async function exportLocally(document: ArchDocument, format: string, options: ExportRequestOptions = {}): Promise<ExportedFile> {
-  if (!isExportFormat(format) || !Exporter.needsBrowser(format, options)) {
-    // An unknown format is refused by the exporter itself, with the list of the ones there are.
+  if (!isExportFormat(format) || !Exporter.needsBrowser(format, options) || options.what === 'recording') {
+    // An unknown format is refused by the exporter itself, with the list of the ones there are; and so is a kept
+    // recording, the list of them and a film of one alike: a server keeps them, and no server is started for one.
     return new Exporter({ appUrl: () => null, alone: true }).export(document, format, options)
   }
   // The server's workspace is a folder of this export's own: made for this user alone, under a name that nobody

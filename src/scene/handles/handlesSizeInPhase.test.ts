@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { pressPhase } from '../../commands/phaseShownTestkit'
 import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixture, phasesFixtureMoved } from '../../model/phasesFixture'
 import { drawnSized, sizedFromPhaseOnBreaks } from '../../model/testing/sizesByPhase'
+import { IN_THE_YARD, YARD, yardFixture } from '../../model/testing/zoneYard'
 import type { ArchDocument, Vec2 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -88,6 +89,21 @@ describe('a pull on a handle that sizes shapes while a later phase is shown', ()
         expect(doc(), told).toBe(was)
       }
     }
+  })
+
+  it('a corner of a zone sizes the zone from that phase on and leaves what stands in it where and as it is', () => {
+    const was = open(yardFixture(), PILOT)
+    const corner = resizeHandlePoint(was.nodes[YARD], SOUTH_EAST)
+    startResize(press(corner), YARD, SOUTH_EAST, 'nwse-resize')
+    dragAndLetGo(corner, { x: 40, z: 40 })
+    expect(said()).toEqual([])
+    const [entry] = doc().nodes[YARD].later ?? []
+    expect([entry?.from, Object.keys(entry ?? {}).sort()]).toEqual([PILOT, ['from', 'position', 'size']])
+    expect(doc().nodes[YARD]).toEqual({ ...was.nodes[YARD], later: [entry] })
+    for (const id of IN_THE_YARD.filter((one) => one !== YARD)) expect(doc().nodes[id], id).toBe(was.nodes[id])
+    expect(steps()).toBe(1)
+    useDoc.getState().undo()
+    expect(doc()).toBe(was)
   })
 
   it('a corner of the shape starts where the phase draws it: the corner across stays where that phase has it', () => {

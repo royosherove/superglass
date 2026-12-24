@@ -6,11 +6,12 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { doc, resetApp, select, toasts } from '../../commands/defs/testkit'
 import { pressPhase } from '../../commands/phaseShownTestkit'
-import { shortcutLabel } from '../../commands/registry'
+import { runCommand, shortcutLabel } from '../../commands/registry'
 import { createDocument, createNode } from '../../model/defaults'
 import { shapeAsOf } from '../../model/phases'
 import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixture, phasesFixtureMoved, phasesFixtureTurned } from '../../model/phasesFixture'
 import { SCALE_SAYS } from '../../model/testing/phaseEdits'
+import { YARD, YARD_AT, yardFixture } from '../../model/testing/zoneYard'
 import type { ArchDocument, LaterShape } from '../../model/types'
 import { serializeDocument } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
@@ -47,7 +48,7 @@ const twoLines = (): ArchDocument =>
     { from: SCALE, position: { ...SCALE_SAYS } },
   ])
 
-function mount(drawing: ArchDocument, shapes = [REVIEW], connectors: string[] = []): void {
+function mount(drawing: ArchDocument, shapes: string[] = [REVIEW], connectors: string[] = []): void {
   resetApp(drawing)
   useUI.setState({ appMode: 'factory', toasts: [] })
   select(shapes, connectors)
@@ -103,17 +104,11 @@ describe('the lines of a shape that changes from a later phase on', () => {
     expect(new Set(buttons().map((button) => button.getAttribute('aria-describedby'))).size).toBe(2)
   })
 
-  it('are not drawn for a shape that is the same in every phase, a zone, a connector, several things and a drawing with no phases: the options are the two rows to the letter', () => {
+  it('are not drawn for a shape that is the same in every phase, a connector, several things and a drawing with no phases: the options are the two rows to the letter', () => {
     mount(phasesFixture())
     expect(host.textContent).toBe(TWO_ROWS)
     act(() => select(['n_reviewer_agent']))
     expect(host.textContent).toBe('Comes in withPilotGone fromit stays')
-
-    const zone = phasesFixtureMoved()
-    zone.nodes[REVIEW].kind = 'zone'
-    act(() => resetApp(zone))
-    act(() => select([REVIEW]))
-    expect(host.textContent).toBe(TWO_ROWS)
 
     act(() => resetApp(phasesFixtureMoved()))
     const connector = Object.values(doc().edges).find((edge) => edge.source.nodeId === REVIEW && edge.phase === undefined && edge.until === undefined)!
@@ -141,6 +136,34 @@ describe('the lines of a shape that changes from a later phase on', () => {
     act(() => useDoc.getState().apply((draft) => void (draft.nodes[REVIEW].label = 'Reviewed')))
     expect(lines()).toEqual([first, second])
     expect(lines().map((line) => line.querySelector('p'))).toEqual([first.querySelector('p'), second.querySelector('p')])
+  })
+})
+
+describe('the line of a zone that moved under a later phase', () => {
+  /** The yard after it was moved with "Pilot" in hand, as the one writer of the store writes it. */
+  function movedYard(): void {
+    mount(yardFixture(), [YARD])
+    act(() => pressPhase(PILOT))
+    act(() => useDoc.getState().apply((draft) => void (draft.nodes[YARD].position.x += 120), { fromPhaseOn: true }))
+  }
+
+  it('stands in its options with Take it back, and the press draws it from that phase on as the phase before does', () => {
+    movedYard()
+    expect(doc().nodes[YARD].later).toEqual([{ from: PILOT, position: { x: YARD_AT.x + 120, z: YARD_AT.z } }])
+    expect(sentences()).toEqual([MOVED])
+    press(buttons()[0])
+    expect(sentences()).toEqual([])
+    expect(doc().nodes[YARD]).toEqual(yardFixture().nodes[YARD])
+    expect(shapeAsOf(doc(), doc().nodes[YARD], PILOT)).toBe(doc().nodes[YARD])
+  })
+
+  it.each([
+    ['phase.takeBack', YARD_AT.x],
+    ['phase.same', YARD_AT.x + 120],
+  ])('%s writes a zone as it writes a shape', (command, x) => {
+    movedYard()
+    act(() => void runCommand(command))
+    expect(doc().nodes[YARD]).toEqual({ ...yardFixture().nodes[YARD], position: { x, z: YARD_AT.z } })
   })
 })
 

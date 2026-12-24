@@ -52,7 +52,7 @@ npx superglass start
 - **Sankey diagrams**: copy three columns of a spreadsheet (from, to, amount), paste them onto the drawing, and a Sankey diagram appears. Change its amounts, move its bars, bend its bands and play it: [Sankey diagrams](docs/sankey.md).
 - **Chat with an agent**: your own coding agent, such as Claude Code, draws in the diagram you have open.
 - **Export formats**: SVG, PowerPoint, PDF, PNG, video and 3D models.
-- **Files from other diagram tools**: draw.io, Mermaid, DOT, PlantUML, D2, Excalidraw and Gliffy files open as a new diagram, and so does a diagram in a Markdown file: choose "Open diagram" in the File menu or drop the file on the drawing.
+- **Files from other diagram tools**: draw.io, Mermaid, DOT, PlantUML, D2, Excalidraw and Gliffy files open as a new diagram, and so do a diagram in a Markdown file and a factory definition file that Superglass saved: choose "Open diagram" in the File menu or drop the file on the drawing.
   A script runs `superglass new --from` (`superglass new --from-drawio` for one page of a draw.io file), an agent calls `create_diagram` over MCP. [Every format that opens](docs/import.md).
 - **Plain files**: a diagram is one `.superglass.json` file. Copy it and back it up like any other file.
 

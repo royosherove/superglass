@@ -1,4 +1,4 @@
-import type { ArchDocument } from '../model/types'
+import type { ArchDocument, ID } from '../model/types'
 
 /** How many things of one kind a diagram does not carry of a file. */
 export type LeftOut = { kind: string; count: number }
@@ -8,7 +8,7 @@ export type Refused =
   | { kind: 'tooLarge' }
   | { kind: 'tooMany'; shapes: number; connectors: number; most: number }
   | { kind: 'tooDeep' | 'tooManyValues' | 'tooWide' | 'nothingDrawn' | 'damaged' | 'notText' | 'notThis' }
-  | { kind: 'own'; key: string } // a refusal of the format's own, by a key of its own fixed table
+  | { kind: 'own'; key: string; line?: number } // a refusal of the format's own, by a key of its own fixed table; `line`: the line of the file where the fault stands, counted from 1, where the reader knows it
 
 /** What a reader hands back: a refusal, or the diagram with what was counted. */
 export type Imported =
@@ -24,6 +24,8 @@ export type Imported =
       laidOut: boolean
       /** How many steps the story has that came with the file. Absent: none came with it. */
       storySteps?: number
+      /** The layer of the diagram that is in hand as the diagram opens in the window. Absent: the layer that every new diagram opens with. */
+      layerInHand?: ID
     }
 
 /** How far the reading of a file is: the bytes walked of the bytes of the file, and the shapes and connectors so far. */

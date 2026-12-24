@@ -5,9 +5,9 @@ import { writeLine } from './oneLine'
 import type { Line, Pair } from './oneLine'
 import { sentences } from './said'
 import type { Around } from './slotKeys'
-import { BLOCK, CARD_FACT, FACT, FORM, HEAD, ITEM, SLOT, asKey, keyOf } from './words'
+import { BLOCK, CARD_FACT, FACT, FORM, GATE_WORD, HEAD, ITEM, PLATFORM_LAYER, SLOT, asKey, keyOf } from './words'
 import type { Block } from './words'
-import { CARD_LABEL, asFacts } from './write'
+import { CARD_LABEL, FIRST_REVISION, FORM_NUMBER, asFacts } from './write'
 
 /**
  * The tree of a definition file as the operations that draw it: the other half of `writeDefinition`. The head is
@@ -81,19 +81,15 @@ export interface Drawn {
   readonly leftOut: ReadonlyArray<{ readonly kind: LeftOutKind; readonly count: number }>
 }
 
-/** The form that is read. */
-const FORM_NUMBER = '1'
-const FIRST_REVISION = '1'
 /** The pack's shape for a slot that says itself what it is. */
 const PLAIN_SLOT = `${PACK_PREFIX}slot`
 /** The layers, from the lowest: a slot of the platform is known by the name of its layer. */
-const LAYER = { product: 'Product', platform: 'Platform', line: 'Line' } as const
+const LAYER = { product: 'Product', platform: PLATFORM_LAYER, line: 'Line' } as const
 const LAYER_OF: Readonly<Record<Block, string>> = { line: LAYER.line, gates: LAYER.line, platform: LAYER.platform, product: LAYER.product }
 /** From one shape of a row to the next, and from a station to its form. */
 const APART = 300
 const SLOT_KEYS: ReadonlySet<string> = new Set(Object.values(SLOT))
 const USABLE_ID = /^[A-Za-z][A-Za-z0-9_.:-]*$/
-const GATE_WORD = 'gate'
 const NO_LABEL = 'Slot'
 const CARD_ID = 'card'
 

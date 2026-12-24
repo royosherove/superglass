@@ -259,8 +259,7 @@ export function fromTheFirstSays(count: number): string {
 
 /**
  * Said in the status line after shapes that were there in an earlier phase are moved in the file itself while a
- * later phase is in hand (a move, Align or Space evenly that takes a zone along, Arrange, a zone set by the
- * fields of a place): the one shape's name (none: it is counted), or how many. Such a move is not the phase's.
+ * later phase is in hand (Arrange, a bar of a Sankey that its Sankey lays): the one shape's name (none: it is counted), or how many. Such a move is not the phase's.
  */
 export function movedInEveryPhaseSays(name: string | undefined, shapes: number): string {
   return `${shapes === 1 && name ? `“${name}”` : thingsSaid(shapes, 0)} moved in every phase.`
@@ -268,8 +267,8 @@ export function movedInEveryPhaseSays(name: string | undefined, shapes: number):
 
 /**
  * Said in the status line after shapes that were there in an earlier phase are resized or turned while a later
- * phase is in hand, where the act is of every phase (a zone, a bar of a Sankey, a shape whose size follows what
- * it holds, every turn): the one shape's name (none: it is counted), or how many. Such an act is not the phase's.
+ * phase is in hand, where the act is of every phase (a bar of a Sankey, a shape whose size follows what it
+ * holds, every turn): the one shape's name (none: it is counted), or how many. Such an act is not the phase's.
  */
 function didInEveryPhaseSays(name: string | undefined, shapes: number, did: 'resized' | 'turned'): string {
   return `${shapes === 1 && name ? nameInRoom(name) : thingsSaid(shapes, 0)} ${did} in every phase.`
@@ -409,13 +408,13 @@ const SENTENCE_MOST = 120
 
 /**
  * Said in the status line after things that were there in an earlier phase change, while a later phase is in
- * hand, in what is the same in every phase: the look of a shape, a zone, the text of a sticky note; the name,
- * the look and the ends of a connector. The one thing's name (none: it is counted), or how many, then what does
+ * hand, in what is the same in every phase: the look of a shape, the name of a zone, the text of a sticky note;
+ * the name, the look and the ends of a connector. The one thing's name (none: it is counted), or how many, then what does
  * not change by phase: of shapes, or of a connector where connectors alone changed. A shape's name is not among
  * them: it counts from the phase on (`renamedFromPhaseOnSays`). 120 letters at the most whatever the name.
  */
 export function changedInEveryPhaseSays(name: string | undefined, shapes: number, connectors: number): string {
-  const says = (things: string): string => `${things} changed in every phase: ${shapes > 0 ? 'looks, zones and the text of a sticky note do not change by phase' : 'a connector has one name, look and pair of ends'}.`
+  const says = (things: string): string => `${things} changed in every phase: ${shapes > 0 ? 'looks, zone names and sticky note text do not change by phase' : 'a connector has one name, look and pair of ends'}.`
   return says(shapes + connectors === 1 && name ? nameInRoom(name, SENTENCE_MOST - says('“”').length) : thingsSaid(shapes, connectors))
 }
 

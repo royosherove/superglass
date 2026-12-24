@@ -2,7 +2,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { sentHeader } from '../../src/api/wire.mjs'
 import { NAME } from '../../src/name.mjs'
 import { noRouteSaid } from '../addressWritten'
-import { fromOwnPage } from '../ownPage'
+import { fromOwnPage, listRefusal, pressRefusal } from '../ownPage'
+import type { PressRefusal } from '../ownPage'
 import type { SpeechProvider } from './aloud/provider'
 import { aloudRoutes } from './aloud/routes'
 import type { After } from './aloud/routes'
@@ -22,7 +23,12 @@ import { readStretch } from './hear/stretch'
  * - `POST /api/voice/aloud`: one line as JSON, `{ provider, voice, text }`, at most 1,000 characters, one at a
  *   time a page and four at once; answers the sound as it comes (./aloud/routes.ts).
  *
- * All answer the app's own page alone: they spend a machine's processor. NOTHING HEARD IS KEPT: the sound is
+ * A server hands a speech service at most 30 lines in a minute and asks for at most 6 lists of services or
+ * voices, whatever the pages name themselves: past that it answers 429 and how long to wait.
+ *
+ * None answers a page of another site. The first two answer a program too: they spend a machine's processor.
+ * The last two ask a speech service, which spends an account of this server: they answer the app's own page
+ * alone, on a server that answers this computer alone (`NEEDS`). NOTHING HEARD IS KEPT: the sound is
  * in memory until it is passed on, in no file and no log; no answer and no error here carries a heard word
  * but the one answer that is the words. Nothing read aloud is kept either.
  */
@@ -31,6 +37,12 @@ import { readStretch } from './hear/stretch'
 const STRETCHES_A_MINUTE = 80
 /** How long a page waits before it hands a refused stretch over again, in milliseconds. */
 const WAIT_MS = 1000
+
+/** Why a speech service is not asked for a request, as the request is told it. */
+const NEEDS: Record<PressRefusal, string> = {
+  'needs-this-computer': 'This server answers other computers too, or this request came from one: a speech service is asked only on the computer the server runs on.',
+  'needs-the-app': `A speech service is asked for the ${NAME.display} app this server serves, and for nothing else: a request must say that it comes from that page.`,
+}
 
 interface VoiceServiceOptions {
   /** True when the server listens on loopback alone: then its own machine is the person's. */
@@ -41,13 +53,15 @@ interface VoiceServiceOptions {
   providers?: readonly SpeechProvider[]
   /** How a wait for a piece of sound is bounded, where a test hands in a clock of its own. */
   after?: After
+  /** The clock that counts what a speech service is asked in a minute, where a test hands in its own. */
+  now?: () => number
 }
 
 interface VoiceService {
   handle(req: IncomingMessage, res: ServerResponse, parts: string[], query: URLSearchParams): Promise<void>
 }
 
-export function createVoiceService({ loopbackOnly, send, fail, providers = [], after }: VoiceServiceOptions, env: NodeJS.ProcessEnv = process.env): VoiceService {
+export function createVoiceService({ loopbackOnly, send, fail, providers = [], after, now }: VoiceServiceOptions, env: NodeJS.ProcessEnv = process.env): VoiceService {
   const program = programFrom(env, loopbackOnly)
   /** The pages that have a stretch with the program now. */
   const busy = new Set<string>()
@@ -59,9 +73,10 @@ export function createVoiceService({ loopbackOnly, send, fail, providers = [], a
     return typeof name === 'string' && name !== '' ? name : (req.socket.remoteAddress ?? '')
   }
 
-  const wait = (res: ServerResponse, error: string): void => send(res, 429, { error, wait: WAIT_MS }, { 'Retry-After': String(Math.ceil(WAIT_MS / 1000)) })
+  /** Answers 429 with how long to wait: in the body in milliseconds, in `Retry-After` in whole seconds, rounded up. */
+  const wait = (res: ServerResponse, error: string, ms = WAIT_MS): void => send(res, 429, { error, wait: ms }, { 'Retry-After': String(Math.ceil(ms / 1000)) })
 
-  const aloud = aloudRoutes({ providers, after, send, wait, pageOf })
+  const aloud = aloudRoutes({ providers, after, now, send, wait, pageOf })
 
   async function hear(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (!(req.headers['content-type'] ?? '').startsWith('audio/wav')) {
@@ -87,14 +102,26 @@ export function createVoiceService({ loopbackOnly, send, fail, providers = [], a
     }
   }
 
+  /** Refuses, before anything of the request is read, what a speech service is not asked for. */
+  const forThePage = (refusal: PressRefusal | null): void => {
+    if (refusal !== null) fail(403, NEEDS[refusal])
+  }
+
   return {
     async handle(req, res, parts, query) {
-      if (!fromOwnPage(req)) fail(403, `Speech is for the ${NAME.display} app itself: this request does not come from its page.`)
       const method = req.method ?? 'GET'
+      const door = parts.length === 1 ? `${method} ${parts[0]}` : ''
+      if (door === 'GET voices') {
+        forThePage(listRefusal(req, loopbackOnly))
+        return aloud.voices(res, query)
+      }
+      if (door === 'POST aloud') {
+        forThePage(pressRefusal(req, loopbackOnly))
+        return aloud.aloud(req, res)
+      }
+      if (!fromOwnPage(req)) fail(403, `Speech is for the ${NAME.display} app itself: this request does not come from its page.`)
       if (parts.length === 0 && method === 'GET') return send(res, 200, { hear: await program.about() })
-      if (parts.length === 1 && parts[0] === 'hear' && method === 'POST') return hear(req, res)
-      if (parts.length === 1 && parts[0] === 'voices' && method === 'GET') return aloud.voices(res, query)
-      if (parts.length === 1 && parts[0] === 'aloud' && method === 'POST') return aloud.aloud(req, res)
+      if (door === 'POST hear') return hear(req, res)
       fail(404, noRouteSaid(method, `/api/voice/${parts.join('/')}`))
     },
   }

@@ -1,6 +1,9 @@
 import type { ThreeEvent } from '@react-three/fiber'
+import { phaseForNew } from '../../commands/context'
 import { isSankeyBar } from '../../geometry/sankeyBar'
+import { comesAfter, goneBy } from '../../model/goneByPhase'
 import { drawnBefore, phasesOf, ranksOf } from '../../model/phases'
+import { isZone } from '../../model/shapeDiffers'
 import { shapesSettled } from '../../model/shapesSettled'
 import type { ArchDocument, ID, Phase } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -14,14 +17,16 @@ import { zonePassengers } from './moveSet'
 /*
  * A size made by hand (a pull on a handle that sizes shapes, Make taller, Make shorter, Make the same size, the
  * fields of a size) starts from the drawing as the stage draws it and counts from the phase in hand on
- * (`sizedApart`, `sizesFromPhaseOn`). A bar of a Sankey is one in every phase: its Sankey lays its width, its
- * depth and its place. So is a zone, which the writer of the store keeps so by itself. A turn is of every phase,
- * about the middle where the stage draws the shape.
+ * (`sizedApart`, `sizesFromPhaseOn`), of a zone as of any shape. A bar of a Sankey is one in every phase: its
+ * Sankey lays its width, its depth and its place. A turn is of every phase, about the middle where the stage
+ * draws the shape.
  *
  * A move made by hand (a drag, the arrow keys, the arrows and the square of the handle) starts from the drawing
  * as the stage draws it and counts from the phase in hand on (`movesFromPhaseOn`), and so do Align and Space
- * evenly. What is of every phase is refused where it would write such a shape: a move, Align or Space evenly
- * that takes a zone along, and Arrange, which work their places out from the file.
+ * evenly. With a later phase in hand a zone moves so too and carries what that phase draws in it and what comes
+ * in after it (`ridersOf`, `staysBehind`, `ridesUnseen`). What is of every phase is refused where it would write a shape that stands elsewhere: a
+ * move, Align or Space evenly that takes a zone along while no later phase is in hand, and Arrange, which work
+ * their places out from the file.
  *
  * A connector of which an end stands elsewhere is drawn there on the route that is worked out, without the
  * bend points of the file: a pull on its line bends nothing and says where it is bent. Every command that would
@@ -29,7 +34,7 @@ import { zonePassengers } from './moveSet'
  * bend points that are not seen stay, and Tidy the connectors and Arrange write nothing and say which phase to show.
  */
 
-/** What would write the place of a shape for every phase: a frame round several shapes with a bar of a Sankey among them, a move, Align or Space evenly that takes a zone along, and Arrange. */
+/** What would write the place of a shape for every phase: a frame round several shapes with a bar of a Sankey among them, a move, Align or Space evenly that takes a zone along with no later phase in hand, and Arrange. */
 export type ShapeAct = 'resize' | 'move' | 'arrange'
 
 /** The acts that write what rides along in a zone too. */
@@ -57,13 +62,22 @@ export function otherPlaceAmong(nodeIds: readonly ID[], act: ShapeAct): Phase | 
 
 /**
  * THE ONE QUESTION of a move made by hand (a drag, the arrow keys, the arrows and the square of the handle):
- * whether it counts from the phase in hand on. It does where no zone is among the shapes that move. A zone is
- * one in every phase and carries what the file has in it, so a move that takes a zone along is of every phase;
- * what rides along can be a zone only where a zone carries it, so the shapes that the act names answer for all.
+ * whether it counts from the phase in hand on. It does where no zone is among the shapes that move, and for a
+ * zone where a later phase is in hand (`phaseForNew`). With none in hand a move that takes a zone along carries
+ * what the file has in it and is of every phase. What rides along can be a zone only where a zone carries it,
+ * so the shapes that the act names answer for all.
  */
 export function movesFromPhaseOn(nodeIds: readonly ID[]): boolean {
   const { doc } = useDoc.getState()
-  return !nodeIds.some((id) => doc.nodes[id]?.kind === 'zone')
+  return phaseForNew() !== undefined || !nodeIds.some((id) => doc.nodes[id] && isZone(doc.nodes[id]))
+}
+
+/**
+ * The shapes that go along with no zone under a move made by hand: those that the phase in hand has gone
+ * (`goneBy`). That phase draws them nowhere, so they stay where they are. None with no later phase in hand.
+ */
+export function staysBehind(): ReadonlySet<ID> {
+  return goneBy(useDoc.getState().doc, phaseForNew() ?? null)
 }
 
 /** Those shapes in two lists: the bars of a Sankey among them, and the rest in their order. */
@@ -110,6 +124,22 @@ export function moveStartsIn(fromPhaseOn: boolean): ArchDocument {
 }
 
 /**
+ * The shapes that a zone carries under a move made by hand though the stage does not draw them: those that come
+ * in after the phase in hand (`comesAfter`). None with no later phase in hand.
+ */
+export function ridesUnseen(): ReadonlySet<ID> {
+  return comesAfter(useDoc.getState().doc, phaseForNew() ?? null)
+}
+
+/**
+ * The shapes that ride along in the zones among those of a move made by hand: who stands in a zone is asked of
+ * the drawing that the move starts from (`moveStartsIn`), and what the phase in hand has gone stays (`staysBehind`).
+ */
+export function ridersOf(nodeIds: readonly ID[], fromPhaseOn: boolean): ID[] {
+  return zonePassengers(moveStartsIn(fromPhaseOn), nodeIds, staysBehind())
+}
+
+/**
  * The recipe that ends a move or a size which counted from the phase in hand on: each such shape is held to what
  * a file is held to (the model's `shapesSettled`), so an entry of a later phase that says the place where the
  * shape now stands, or the size that it now has, goes, as it would when the file is read. A shape that says
@@ -127,7 +157,7 @@ export function settleSized(parts: readonly SizedPart[], write: (recipe: (draft:
   for (const { ids, fromPhaseOn } of parts) if (fromPhaseOn) write(movedSettled(ids))
 }
 
-/** True where the act would write such a shape: it then writes nothing and says why. For a move with a zone and for the commands that arrange. */
+/** True where the act would write such a shape: it then writes nothing and says why. For a move of every phase that takes a zone along and for the commands that arrange. */
 export function placeRefused(nodeIds: readonly ID[], act: ShapeAct): boolean {
   const from = otherPlaceAmong(nodeIds, act)
   if (from) useUI.getState().toast(otherPlaceSays(from, act))

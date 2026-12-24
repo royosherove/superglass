@@ -5,12 +5,13 @@ import { thereIn } from '../../model/phases'
 import { isSankeyBar } from '../../geometry/sankeyBar'
 import { FIXTURE_MOVED, FIXTURE_PHASES, FIXTURE_TURNED, phasesFixtureMoved, phasesFixtureTurned } from '../../model/phasesFixture'
 import { BUDGET, withSankeyOf } from '../../model/testing/sankeys'
+import { CRANE, CRATE, DRUM, PALLET, SKIP, YARD, yardFixture } from '../../model/testing/zoneYard'
 import type { ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { IDLE, useHandleState } from './handleStore'
 import { ASIDE_SAYS, BENT, bentFixture, BESIDE, PILOT, showPhase, TODAY } from './bentTestkit'
-import { bendsAsideAmong, bendsAsideOf, bendsAsideSays, moveStartsIn, movesFromPhaseOn, otherPlaceAmong, otherPlaceSays, placeRefused, pullRefusedSays, tidyRefusedSays } from './laterShape'
+import { bendsAsideAmong, bendsAsideOf, bendsAsideSays, moveStartsIn, movesFromPhaseOn, otherPlaceAmong, otherPlaceSays, placeRefused, pullRefusedSays, ridersOf, staysBehind, tidyRefusedSays } from './laterShape'
 import { startAxisMove, startGroupResize, startHeight, startPlaneMove, startResize, startRotate } from './nodeDrags'
 import { RESIZE_HANDLES } from './resizeMath'
 
@@ -193,7 +194,24 @@ describe('the one question of a move made by hand: does it count from the phase 
     expect(starts.nodes.n_build).toBe(doc().nodes.n_build)
   })
 
-  it('a move that takes a zone along does not: it is of every phase and starts from the file', () => {
+  it('a move that takes a zone along does while a later phase is in hand: who rides is asked of the drawing as the stage draws it, and what that phase has gone stays', () => {
+    useDoc.getState().setDocument(yardFixture())
+    const inTheYard = [CRATE, DRUM, SKIP, PALLET, CRANE].sort()
+    for (const [phase, riders] of [[FIXTURE_PHASES.pilot, inTheYard], [FIXTURE_PHASES.scale, inTheYard.filter((id) => id !== SKIP)]] as const) {
+      hold(phase)
+      useDoc.getState().setPhaseForNew(phase)
+      expect(movesFromPhaseOn([YARD]), phase).toBe(true)
+      expect(ridersOf([YARD], true).sort(), phase).toEqual(riders)
+    }
+    expect(staysBehind().has(SKIP)).toBe(true)
+    // The stage still holds "Scale", and no phase is in hand: the move is of every phase and carries what the file has.
+    useDoc.getState().setPhaseForNew(null)
+    expect(movesFromPhaseOn([YARD])).toBe(false)
+    expect(staysBehind().size).toBe(0)
+    expect(ridersOf([YARD], false).sort()).toEqual(inTheYard)
+  })
+
+  it('a move that takes a zone along does not while no later phase is in hand: it is of every phase and starts from the file', () => {
     useDoc.getState().apply((draft) => {
       draft.nodes.n_zone = { ...draft.nodes.n_build, id: 'n_zone', kind: 'zone', concept: undefined, size: { width: 400, depth: 400, height: 0 } }
     })

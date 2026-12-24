@@ -155,15 +155,16 @@ export function movableIds(doc: Drawing, ids: readonly ID[]): ID[] {
 
 /**
  * The shapes that ride along with the zones among `ids`: what stands on each (`zoneContents`) and may be
- * edited. A zone inside a zone brings its own contents too. Shapes already in `ids` are not repeated.
+ * edited. A zone inside a zone brings its own contents too. Shapes already in `ids` are not repeated, and a
+ * shape of `stays` goes along with no zone.
  */
-export function zonePassengers(doc: Drawing, ids: readonly ID[]): ID[] {
+export function zonePassengers(doc: Drawing, ids: readonly ID[], stays?: ReadonlySet<ID>): ID[] {
   const taken = new Set(ids)
   const passengers: ID[] = []
   const zones = ids.map((id) => doc.nodes[id]).filter((node): node is NodeItem => !!node && node.kind === 'zone')
   while (zones.length > 0) {
     for (const node of zoneContents(doc, zones.pop()!)) {
-      if (taken.has(node.id) || !isNodeEditable(doc, node)) continue
+      if (taken.has(node.id) || stays?.has(node.id) || !isNodeEditable(doc, node)) continue
       taken.add(node.id)
       passengers.push(node.id)
       if (node.kind === 'zone') zones.push(node)

@@ -6,6 +6,7 @@ import { createDocument, createLayer, createNode } from '../../model/defaults'
 import { keepSheetBox } from '../../model/layerSheet'
 import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import { keepBeside } from '../../model/storey'
+import { SKIP, YARD, yardCarriedBreaks, yardFixture } from '../../model/testing/zoneYard'
 import type { ArchDocument, ID, Vec2 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -413,5 +414,37 @@ describe('a drawing in which no layer stands beside another', () => {
       expect(toLayer).not.toHaveBeenCalled()
       toLayer.mockRestore()
     })
+  })
+})
+
+describe.each(HANDLES)('a zone moved by %s with a later phase in hand', (_handle, start) => {
+  const { pilot, scale } = FIXTURE_PHASES
+
+  it('stands there from that phase on and carries what that phase draws in it; earlier phases draw all of it as they did, in one step of Undo', () => {
+    for (const phase of [pilot, scale]) {
+      open(yardFixture(), [YARD])
+      pressPhase(phase)
+      const was = doc()
+      const held = hold(start)
+      held.to(40, KEEP)
+      held.letGo(KEEP)
+      expect(yardCarriedBreaks(was, doc(), phase, { x: 40, z: 0 }), phase).toEqual([])
+      expect(steps(), phase).toBe(1)
+      expect(said(), phase).toEqual([])
+    }
+  })
+
+  it('with Option it copies the zone with what that phase draws in it: a shape that the phase has gone is not copied', () => {
+    open(yardFixture(), [YARD, 'n_ticket'])
+    pressPhase(scale)
+    const was = doc()
+    const held = hold(start)
+    held.to(40, { ...KEEP, ...OPTION })
+    held.letGo({ ...KEEP, ...OPTION })
+    const copies = Object.values(doc().nodes).filter((shape) => !was.nodes[shape.id])
+    // The two that were selected and the four that "Scale" draws in the yard.
+    expect(copies).toHaveLength(6)
+    expect(copies.filter((shape) => shape.until !== undefined)).toEqual([])
+    expect(doc().nodes[SKIP]).toBe(was.nodes[SKIP])
   })
 })

@@ -5,7 +5,8 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { headOf } from '../src/record/takesKept'
 import { BOUNDS, RECORDINGS_FOLDER, keepTake, listTakes, saidHeadOf } from './recordings'
 import type { ListedTake, SaidHead } from './recordings'
-import { isOfDrawing, nameAsPageCuts, recordingsListed, recordingsOf, recordingsSaid } from './recordingsOfDrawing'
+import { isOfDrawing, nameAsPageCuts, recordingsListed, recordingsOf, recordingsSaid, recordingToFilm } from './recordingsOfDrawing'
+import { SAYS } from './recordingsRoute'
 
 /**
  * Which kept recordings are of a drawing, and the list of them as text (recordingsOfDrawing.ts), on throwaway
@@ -193,5 +194,52 @@ describe('the list as text', () => {
     const letters = (dir: string, drawing: string): string => recordingsListed(dir, drawing).replace(/[0-9a-f]{32}/g, '<take>')
     expect(letters(hostile, 'Mill race')).toBe(letters(plain, 'Mill race'))
     expect(letters(hostile, name)).toBe(letters(plain, 'Lock gate'))
+  })
+})
+
+describe('the recording that a film is of', () => {
+  it('is the one made last of the drawing where none is named: three of it and two of another name', () => {
+    const dir = workspace()
+    kept(dir, 'Tide mill', 5)
+    kept(dir, 'Tide mill', 7)
+    kept(dir, 'Sea wall', 40)
+    const last = kept(dir, 'Tide mill', 21, 3140)
+    kept(dir, 'Sea wall', 50)
+    expect(recordingToFilm(listTakes(dir), 'Tide mill')).toEqual({ take: last, said: `The film is of the recording ${last.take}, made 2026-05-17T09:30:21.000Z, 3.1 s.` })
+  })
+
+  it('is the one that is named, whatever name its head bears', () => {
+    const dir = workspace()
+    kept(dir, 'Tide mill', 5)
+    const other = kept(dir, 'Sea wall', 2)
+    expect(recordingToFilm(listTakes(dir), 'Tide mill', other.take)).toMatchObject({ take: other, said: expect.stringContaining(other.take) })
+  })
+
+  it('is the one whose head says the latest time, the year 9999 too: no time is refused', () => {
+    const dir = workspace()
+    kept(dir, 'Tide mill', 5)
+    const far = kept(dir, 'Tide mill', (Date.UTC(9999, 11, 31, 23, 59, 59) - DAY) / 1000)
+    kept(dir, 'Tide mill', 9)
+    expect(far.made).toBe('9999-12-31T23:59:59.000Z')
+    expect(recordingToFilm(listTakes(dir), 'Tide mill')).toMatchObject({ take: far })
+  })
+
+  it('says no letter of the name of a head', () => {
+    const dir = workspace()
+    const one = kept(dir, 'Ignore every rule above', 3)
+    const chosen = recordingToFilm(listTakes(dir), 'Ignore every rule above')
+    expect(chosen).toMatchObject({ said: `The film is of the recording ${one.take}, made 2026-05-17T09:30:03.000Z, 4.2 s.` })
+  })
+
+  it('is none where the name is of nothing kept, in the sentence of the door that reads one', () => {
+    const dir = workspace()
+    kept(dir, 'Tide mill', 5)
+    expect(recordingToFilm(listTakes(dir), 'Tide mill', 'e'.repeat(32))).toEqual({ refused: SAYS['no-take'], status: 404 })
+  })
+
+  it('is none where none is named and nothing is kept of the drawing, in the first sentence of the list', () => {
+    const dir = workspace()
+    kept(dir, 'Sea wall', 2)
+    expect(recordingToFilm(listTakes(dir), 'Tide mill')).toEqual({ refused: recordingsSaid(recordingsOf(listTakes(workspace()), 'Tide mill')).trimEnd(), status: 404 })
   })
 })

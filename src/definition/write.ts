@@ -54,8 +54,8 @@ const GATE_OF_A_CHECK = 'gate-binding-change'
 const OFF_THE_LINE: ReadonlySet<string> = new Set([GATE_OF_A_CHECK, 'gate-production-action'])
 const NO_FACTORY = 'factory'
 /** The form that the file is written in. */
-const FORM_NUMBER = '1'
-const FIRST_REVISION = '1'
+export const FORM_NUMBER = '1'
+export const FIRST_REVISION = '1'
 /** A revision: a whole number from 1 of 15 digits at the most, which every reader of a file keeps exactly. */
 const WHOLE_FROM_ONE = /^[1-9][0-9]{0,14}$/
 

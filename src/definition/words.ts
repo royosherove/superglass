@@ -121,8 +121,8 @@ export const MUST_SAY: ReadonlyMap<string, readonly string[]> = new Map([
 export const KEPT_WORDS: ReadonlySet<string> = new Set(['on', 'off', 'yes', 'no'])
 
 /** On a drawing: the last word of a gate's label ("Merge gate"), and the name of the layer whose slots are the platform's. */
-const GATE_WORD = 'gate'
-const PLATFORM_LAYER = 'Platform'
+export const GATE_WORD = 'gate'
+export const PLATFORM_LAYER = 'Platform'
 
 const under = (group: string, name: string): string => `${group}.${name}`
 

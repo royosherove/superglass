@@ -158,12 +158,12 @@ describe('hostile words where a shape says its place from a later phase on', () 
     expect(namesOf(Object.prototype)).toEqual(OBJECT_HAD)
   })
 
-  it('a place on a zone goes with one sentence, and the zone stays where it stood', () => {
+  it('a place on a zone is kept with no sentence, and the zone of the file stays where it stood', () => {
     const drawing = JSON.parse(BASE) as { nodes: Record<string, Raw> }
     drawing.nodes.n_build = { ...drawing.nodes.n_build, kind: 'zone', concept: undefined, later: [MOVED] }
     const { doc, warnings } = parseDocument(text(drawing))
-    expect(warnings).toEqual(['Shape "n_build": a zone is the same in every phase; removed its change from a phase on.'])
-    expect([doc.nodes.n_build.later, doc.nodes.n_build.position]).toEqual([undefined, SOUND.nodes.n_build.position])
+    expect(warnings).toEqual([])
+    expect([doc.nodes.n_build.later, doc.nodes.n_build.position]).toEqual([[MOVED], SOUND.nodes.n_build.position])
     expect(problems(doc)).toEqual([])
   })
 

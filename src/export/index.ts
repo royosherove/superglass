@@ -1127,3 +1127,5 @@ export { captureStory, stageFor } from './story/capture'
 export type { CaptureStoryOptions, StageFor } from './story/capture'
 export { recordVideo } from './video'
 export type { RecordVideoOptions, VideoMotion } from './video'
+/** The film of a kept recording: a page that makes files for a server is asked it by the name that the server gave the recording. */
+export { filmOfKeptRecording } from './keptRecordingFilm'

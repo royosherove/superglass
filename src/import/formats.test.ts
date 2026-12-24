@@ -22,7 +22,7 @@ function faultsOf(row: ImportFormat): string[] {
 
 describe('the list of the formats of other diagram tools', () => {
   it('names the words of the list, in their order', () => {
-    expect(ROWS.map((row) => row.word)).toEqual(['drawio', 'mermaid', 'dot', 'plantuml', 'd2', 'excalidraw', 'gliffy', 'markdown'])
+    expect(ROWS.map((row) => row.word)).toEqual(['drawio', 'mermaid', 'dot', 'plantuml', 'd2', 'excalidraw', 'gliffy', 'markdown', 'definition'])
   })
 
   it('names its rows by words that stay literals: a word that is no row is no ImportWord', () => {
@@ -102,6 +102,7 @@ describe('what the files of a row end in, in the list, among the files that are 
   const OPEN_A_PATH = [
     '.drawio', '.dio',
     '.d2',
+    '.definition.yaml',
     '.gv', '.dot',
     '.excalidraw',
     '.gliffy',

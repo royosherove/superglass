@@ -47,7 +47,7 @@ function refusedSaid(finding: SpecFinding): string {
 }
 
 /** "factory.yaml, line 4: "alias" is no key of version 0.1. ..." */
-const findingSaid = (finding: SpecFinding): string => `${nameSaid(finding.file)}${finding.line === null ? '' : `, line ${finding.line}`}: ${refusedSaid(finding)}`
+export const findingSaid = (finding: SpecFinding): string => `${nameSaid(finding.file)}${finding.line === null ? '' : `, line ${finding.line}`}: ${refusedSaid(finding)}`
 
 /**
  * What the spec refuses in the keys of a folder's files, as the answer prints it: how many things, then a line

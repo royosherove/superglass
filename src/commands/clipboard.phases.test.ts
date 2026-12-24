@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { shapeAsOf, thereIn } from '../model/phases'
 import { FIXTURE_MOVED, FIXTURE_PHASES, FIXTURE_TURNED, phasesFixture, phasesFixtureMoved, phasesFixtureTurned } from '../model/phasesFixture'
+import { YARD, YARD_AT, yardFixture } from '../model/testing/zoneYard'
 import type { EdgeItem, ID, NodeItem } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { lookOf as look, readAgain, READ_AS_WRITTEN } from '../testing/readAgain'
@@ -380,6 +381,26 @@ describe('a copy of a shape that is another shape from a later phase on', () => 
     expect(laterOf([null, 7, 'x', [], { from: 7, kind: 'box' }, { from: PILOT }, { from: PILOT, kind: 'zone' }, { from: PILOT, kind: 'box', concept: 'database' }, { from: PILOT, concept: 'no-such-shape' }])).toBeUndefined()
     expect(laterOf(Array.from({ length: 500 }, (_, at) => ({ from: `p_${at}`, kind: 'box' })))).toHaveLength(12)
     expect(laterOf(FIXTURE_TURNED.later, 'zone')).toBeUndefined()
+  })
+
+  it('a pasted zone keeps a place and a size from a phase on and no name or change of shape: its copy says them, and each phase draws the copy as they say', () => {
+    resetApp(yardFixture())
+    useDoc.getState().apply((draft) => {
+      draft.nodes[YARD].later = [{ from: PILOT, position: { x: YARD_AT.x + 60, z: YARD_AT.z + 60 }, size: { width: 960 } }]
+    })
+    select([YARD])
+    const text = JSON.parse(copySelection()!) as { nodes: Array<Record<string, unknown>> }
+    const said = text.nodes[0].later as Array<Record<string, unknown>>
+    const written = JSON.stringify({ ...text, nodes: [{ ...text.nodes[0], later: [{ ...said[0], label: 'Depot', kind: 'box' }] }] })
+    expect(parseFragment(written)?.nodes[0].later).toEqual(said)
+    expect(pasteText(written)).toBe(true)
+    const [copy] = made()
+    expect([copy.id === YARD, copy.kind, copy.label]).toEqual([false, 'zone', node(YARD).label])
+    expect(shapeAsOf(doc(), copy, TODAY)).toBe(copy)
+    for (const phase of [PILOT, SCALE]) {
+      const drawn = shapeAsOf(doc(), copy, phase)
+      expect([drawn.position.x - copy.position.x, drawn.position.z - copy.position.z, drawn.size.width, drawn.kind, drawn.label], phase).toEqual([60, 60, 960, 'zone', copy.label])
+    }
   })
 
   it('pasted into a drawing that has not the phase of a change, the copy says no such change', () => {

@@ -139,12 +139,12 @@ describe('a size from a later phase on, in a file', () => {
     expect(warnings).toEqual([unknown(MARKUP)])
   })
 
-  it('a size on a zone goes with the sentence of a zone', () => {
+  it('a size on a zone is kept with no sentence, as on any shape', () => {
     const drawing = JSON.parse(BASE) as { nodes: Record<string, Raw> }
     drawing.nodes[SHAPE] = { ...drawing.nodes[SHAPE], kind: 'zone', concept: undefined, later: [{ from: SECOND, size: { width: WIDE } }] }
     const { doc, warnings } = parseDocument(text(drawing))
-    expect(warnings).toEqual([`Shape "${SHAPE}": a zone is the same in every phase; removed its change from a phase on.`])
-    expect([doc.nodes[SHAPE].later, doc.nodes[SHAPE].size]).toEqual([undefined, SOUND.nodes[SHAPE].size])
+    expect(warnings).toEqual([])
+    expect([doc.nodes[SHAPE].later, doc.nodes[SHAPE].size]).toEqual([[{ from: SECOND, size: { width: WIDE } }], SOUND.nodes[SHAPE].size])
   })
 
   it('the entry after the twelfth is not read: a size there is not kept, and one in the twelfth is', () => {

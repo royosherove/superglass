@@ -184,6 +184,25 @@ describe('superglass draw-from', () => {
     expect(fenced(anyway.out)).toContain(value)
   })
 
+  it('prints a trace whose text under the name of a password was hidden as the word REDACTED or as stars before it was written, with no flag, and stops a plain text under a later such name', async () => {
+    const files = await folder('hidden-files')
+    const value = ['Made7Up', 'sorter', '0042'].join('-')
+    for (const [at, hidden] of ['REDACTED', '*'.repeat(4)].entries()) {
+      const name = `depot-trace-hidden-${at}.json`
+      await writeFile(path.join(files, name), madeTrace([says(`${'db.pass'}${'word'}`, hidden), says('parcel.belt', 'belt-4')], 'one line'))
+      const ran = await arch3d(['draw-from', path.join(files, name)], { cwd: await folder(`hidden-${at}`) })
+      expect(ran.code).toBe(EXIT.ok)
+      expect(ran.err).not.toContain('seems to hold a secret')
+      expect(fenced(ran.out)).toContain(`"stringValue":"${hidden}"`)
+      const behind = `depot-trace-behind-${at}.json`
+      await writeFile(path.join(files, behind), madeTrace([says(`${'db.pass'}${'word'}`, hidden), says(`${'carrier.api'}${'_key'}`, value)], 'one line'))
+      const stopped = await arch3d(['draw-from', path.join(files, behind)], { cwd: await folder(`behind-${at}`) })
+      expect(stopped.code).toBe(EXIT.refused)
+      expect(stopped.err).toContain(`"${behind}" seems to hold a secret (line 1: a key set to a plain value under its name). Nothing was sent to any agent.`)
+      expect(stopped.err).not.toContain(value)
+    }
+  })
+
   it('judges a Terraform file by its blocks too: a short name set to a plain text in an environment, a field of a private key and the text of a kept secret are refused with their line, and printed with --send-anyway', async () => {
     const files = await folder('terraform-files')
     const dir = await folder('terraform')

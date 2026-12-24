@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { startedStandIn } from '../testing/standInService'
 import { SIGN_IN } from '../testing/stand-in-speech.mjs'
 import { askOnly, jsonWithin, MOST_PAGE_BYTES } from './ask'
+import { FAULTS } from './provider'
 
 /** The sign that ends a name and a password in an address. */
 const AT = String.fromCodePoint(64)
@@ -126,5 +127,12 @@ describe('jsonWithin, the one reader of an answer that is read whole', () => {
     expect(await jsonWithin(new Response(null), 100)).toBe('failed')
     const broken = new ReadableStream<Uint8Array>({ pull: (to) => to.error(new Error('broke off')) })
     expect(await jsonWithin(new Response(broken), 100)).toBe('failed')
+  })
+
+  it('answers failed for a body that is a text, the word of a fault too: a fault is said by the code of a service', async () => {
+    const texts = [...Object.keys(FAULTS), 'whispered', '']
+    expect(texts).toHaveLength(8)
+    for (const text of texts) expect(await jsonWithin(new Response(JSON.stringify(text)), 100), text).toBe('failed')
+    expect(await jsonWithin(new Response('{"voices":"busy"}'), 100)).toEqual({ voices: 'busy' })
   })
 })

@@ -3513,7 +3513,7 @@ Tutorials get a person who is new to the app started, one feature at a time.
   `src/tutorials/clipFiles.test.ts` is red until the clips are made again** by `scripts/record-tutorial-clips.mjs`,
   which films the app of the checkout it stands in, is told each task's digest and files by the page's handle
   (`clips()` and `caps(chord)` of `src/tutorials/handle.ts`) and holds no id, sentence or key of any lesson. The
-  tutorials `firstSteps` and `simulate` are filmed.
+  tutorials `firstSteps`, `simulate` and `observe` are filmed.
 - **Whoever hands a blob to a video empties the element before the blob is revoked** (`empty` in `Clip.tsx`).
   A video that is taken off the page goes on playing, and at its next loop it would ask for a blob that is no
   longer there; the browser then says "Failed to load resource" on the console. So the video is paused and
@@ -4478,8 +4478,8 @@ document, and one test lists who on the stage reads it, one reader a line with w
 (src/store/shapeOnStage.sources.test.ts).
 The document of the store stays the file: showing a phase writes
 nothing, and every edit goes to the shape of the file. While a shape is drawn at a place that an entry of its
-`later` says, a move, Align or Space evenly that takes a zone along, Arrange, and a pull on the frame of
-several shapes with a bar of a Sankey among them write nothing and say that an earlier phase is the place for
+`later` says, a move, Align or Space evenly that takes a zone along while no later phase is in hand, Arrange,
+and a pull on the frame of several shapes with a bar of a Sankey among them write nothing and say that an earlier phase is the place for
 it (`otherPlaceAmong`, src/scene/handles/laterShape.ts).
 
 While a story is told (the view Story, somebody presenting, a clip that plays in steps) a shape also wears what
@@ -4500,8 +4500,10 @@ connector that an earlier phase draws are not written. Everything else goes to t
 holds in every phase. The function answers what it caught, so a door can tell the person which changes count
 from the phase on and which hold in every phase.
 
-The doors that say the word are those of a move made by hand that takes no zone along (`movesFromPhaseOn`,
-src/scene/handles/laterShape.ts): each step of a drag of shapes by their body and by the arrows and the square
+The doors that say the word are those of a move made by hand (`movesFromPhaseOn`,
+src/scene/handles/laterShape.ts; a move that takes a zone along says it only while a later phase is in hand, and
+the zone then carries what that phase draws in it and what comes in after it, and leaves what the phase has
+gone: `ridersOf`, `staysBehind`, `ridesUnseen`, src/model/goneByPhase.ts): each step of a drag of shapes by their body and by the arrows and the square
 of the 3D handle (`shapesMoved.step`, src/scene/shapesMoved.ts), the arrow keys (`nudge`,
 src/commands/defs/edit.ts, through `applyBurst`), Align and Space evenly (`move`,
 src/commands/defs/arrange.ts) and the fields X and Y of the options (`setPosition`,
@@ -4515,8 +4517,8 @@ a pull on a handle of the frame of a shape or of several and on the handle of th
 size (src/commands/defs/arrange.ts) and the fields Width, Depth and Height of the options (`setSize`,
 src/ui/inspector/edits.ts), which show the size that the phase draws. It starts from the drawing as the stage
 draws it and ends as a move does (`settleSized`), in the same undo step. A bar of a Sankey is written without
-the word, because its Sankey lays its width, its depth and its place, and the writer keeps a zone one in every
-phase by itself. A turn is of every phase and pivots on the middle where the stage draws the shape. The status
+the word, because its Sankey lays its width, its depth and its place. The writer catches the place and the size
+of a zone as it does those of a shape; a zone has one name and changes into nothing in every phase. A turn is of every phase and pivots on the middle where the stage draws the shape. The status
 line says once which shapes were resized from the phase on (`resizedFromPhaseOn`), and once each that a size
 written into the file itself and a turn are of every phase (`resizedInEveryPhase`, `turnedInEveryPhase`).
 A rename made by hand says the word too. The field on the stage and the field Name of the options ask one

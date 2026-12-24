@@ -10,7 +10,7 @@ import { useUI } from '../../../store/uiStore'
 import { closestOnAxis } from '../../handles/axisMath'
 import { giveBackBesideMoved, movedShapeSays } from '../../handles/bendRemoval'
 import { copiesOnOriginals } from '../../handles/copiesOnOriginals'
-import { moveStartsIn, movesFromPhaseOn, placeRefused, settleDragged } from '../../handles/laterShape'
+import { moveStartsIn, movesFromPhaseOn, placeRefused, ridesUnseen, settleDragged, staysBehind } from '../../handles/laterShape'
 import { activeGrid, sayEdgeOnMove } from '../create'
 import { standingHeight } from '../footprint'
 import type { Gesture } from '../gesture'
@@ -24,7 +24,7 @@ import type { Across } from '../../layerAcross/across'
 import { resolveDrag } from '../snapping'
 import type { Axis } from '../snapping'
 import { clearGuides, showGuides } from '../visuals'
-import { bendsWithin, edgesWithin, moveSet } from '../zones'
+import { bendsWithin, edgesWithin, movableIds, moveSet } from '../zones'
 import { barStopsOf } from './barStops'
 import type { BarStops } from './barStops'
 import { createMarqueeGesture } from './marquee'
@@ -202,13 +202,17 @@ export function createMoveGesture(
     const loneZone = grabbed.kind === 'zone' && selection.nodeIds.length === 1 && selection.edgeIds.length === 0
     const carry = !p.mods.mod && !(p.mods.alt && loneZone)
     const duplicate = p.mods.alt && !loneZone
-    // What "show only" has taken off the stage cannot be touched, selected or not, in a zone or not.
-    let ids = moveSet(before, selection.nodeIds, carry).filter(isNodeShown)
+    // Asked once for the whole drag, a copy included: its copies are of the same sorts. The selected shapes
+    // answer for what rides along, which is read from the drawing that the move starts from.
+    const named = movableIds(before, selection.nodeIds)
+    const fromPhaseOn = movesFromPhaseOn(named)
+    const stood = moveStartsIn(fromPhaseOn)
+    // What "show only" has taken off the stage cannot be touched, selected or not, in a zone or not. What comes
+    // in after the phase in hand rides in its zone unseen.
+    const unseen = ridesUnseen()
+    let ids = moveSet(stood, selection.nodeIds, carry, staysBehind()).filter((id) => isNodeShown(id) || (unseen.has(id) && !named.includes(id)))
     let grabId = nodeId
 
-    // Asked once for the whole drag, a copy included: its copies are of the same sorts.
-    const fromPhaseOn = movesFromPhaseOn(ids)
-    const stood = moveStartsIn(fromPhaseOn)
     const seen = stood.nodes[nodeId]
     const base = nodeBaseY(stood, seen)
     const top = base + Math.max(standingHeight(seen), 0)
@@ -219,8 +223,8 @@ export function createMoveGesture(
       dead = true
       return
     }
-    // A drag that takes a zone along is of every phase and is refused where it would write a shape that stands
-    // elsewhere. A copy has the place of the phase in hand as its own, so a drag that makes copies is never refused.
+    // With no later phase in hand a drag that takes a zone along is of every phase and is refused where it would
+    // write a shape that stands elsewhere. A copy has the place of the phase in hand as its own, so a drag that makes copies is never refused.
     if (!duplicate && !fromPhaseOn && placeRefused(ids, 'move')) {
       dead = true
       return

@@ -426,10 +426,13 @@ test('the slash: in the small frame it opens nothing; on the whole screen it ope
   const place: Place = { x: Math.floor(left) - RING_ROOM, y: Math.floor(top) - RING_ROOM, width: Math.ceil(right - left) + 2 * RING_ROOM, height: Math.ceil(bottom - top) + 2 * RING_ROOM }
   const card = await stage.locator('[data-card="shape"]').boundingBox()
   expect(card !== null && apart(card, place)).toBe(true)
-  const lit = await placeAtRest(page, place, 'ring-lit.png')
+  // While the shape is lit, dots run along its connectors, which leave this shape above and below: the picture
+  // that must stand still is of the left third of the place, where the outline stands and no connector passes.
+  const ring: Place = { ...place, width: Math.floor(place.width / 3) }
+  const lit = await placeAtRest(page, ring, 'ring-lit.png')
   await page.keyboard.press('Shift')
   await expect.poll(() => asked<string | null>(stage, '__lit')).toBe(null)
-  const unlit = await placeAtRest(page, place, 'ring-unlit.png')
+  const unlit = await placeAtRest(page, ring, 'ring-unlit.png')
   expect([lit.equals(unlit), await looksAt(stage), await field(stage).inputValue()]).toEqual([false, there, 'van'])
 
   await turnTheScreen(page, stage, frame, null)

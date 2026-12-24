@@ -25,15 +25,19 @@ export type DifferThing = (typeof DIFFER_THINGS)[number]
 /** What an entry of a shape's `later` may say beside its phase and its change of shape. */
 export const LATER_LETS_IN: readonly DifferThing[] = ['position', 'label', 'size']
 
-/** What an entry may say of a sticky note: all of it but a name. */
-const LATER_LETS_IN_ON_A_NOTE: readonly DifferThing[] = LATER_LETS_IN.filter((thing) => thing !== 'label')
+/** What an entry may say of a sticky note and of a zone: all of it but a name. */
+const LATER_LETS_IN_BUT_A_NAME: readonly DifferThing[] = LATER_LETS_IN.filter((thing) => thing !== 'label')
+
+/** True for a shape that is drawn as a zone, by its outline or as a ready-made shape. It is one in every phase and changes into nothing. */
+export const isZone = (shape: Pick<NodeItem, 'kind'>): boolean => shape.kind === 'zone'
 
 /**
  * What an entry of `later` may say of this shape, asked of the shape as the file has it. A sticky note has one
- * text in every phase: how that text is read and the pictures that it shows are worked out from it once.
+ * text in every phase: how that text is read and the pictures that it shows are worked out from it once. A zone
+ * has one name in every phase: it stands and grows by phase, and is one zone throughout.
  */
 export function laterLetsIn(shape: Pick<NodeItem, 'kind' | 'concept'>): readonly DifferThing[] {
-  return isStickyNote(shape) ? LATER_LETS_IN_ON_A_NOTE : LATER_LETS_IN
+  return isStickyNote(shape) || isZone(shape) ? LATER_LETS_IN_BUT_A_NAME : LATER_LETS_IN
 }
 
 /** What a look of a story step says of its shape: the name, the state and the fill colour. */
@@ -305,12 +309,12 @@ export function laterWritten(held: unknown): LaterShape | undefined {
   return entryOf(held, LATER_LETS_IN)
 }
 
-/** `laterWritten` with what an entry may say of this shape of the file (`laterLetsIn`): of a sticky note no name. */
+/** `laterWritten` with what an entry may say of this shape of the file (`laterLetsIn`): of a sticky note and of a zone no name. */
 export function laterWrittenOf(shape: Pick<NodeItem, 'kind' | 'concept'>, held: unknown): LaterShape | undefined {
   return entryOf(held, laterLetsIn(shape))
 }
 
-/** What an entry lays on this shape of the file beside its change of shape: all that it says, and on a sticky note all but a name (`laterLetsIn`). */
+/** What an entry lays on this shape of the file beside its change of shape: all that it says, and on a sticky note and on a zone all but a name (`laterLetsIn`). */
 export function laysOn(shape: Pick<NodeItem, 'kind' | 'concept'>, entry: LaterShape): ShapeDiffers {
   if (laterLetsIn(shape).includes('label') || own(entry, 'label') === undefined) return entry
   const { label: _name, ...rest } = entry
