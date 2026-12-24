@@ -4,6 +4,10 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installScreenStandIn } from '../../commands/screenStandIn'
+import { advanceFlow, useSim } from '../../sim/simStore'
+import { docOf } from '../../sim/testkit'
+import { createDocument } from '../../model/defaults'
+import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { LEAVE_FULL_SCREEN, MODES } from '../../ui/modes/words'
 import { SENTENCES } from '../loader/viewerSentences'
@@ -206,6 +210,82 @@ describe('the bar of a reader over an embedded diagram', () => {
 function Throws(): never {
   throw new Error('The stage threw.')
 }
+
+describe('the control of Play', () => {
+  const play = () => bar()?.querySelector<HTMLButtonElement>('[data-control="play"]')
+  /** What the control says and shows: its name, its hint, whether it is pressed, and which of the two pictures it wears. */
+  const face = () => [play()?.getAttribute('aria-label'), play()?.title, play()?.getAttribute('aria-pressed'), /lucide-(play|square)/.exec(play()?.querySelector('svg')?.getAttribute('class') ?? '')?.[1]]
+  const plays = () => useSim.getState().playing
+  const space = (on: EventTarget = window) => {
+    const pressed = new KeyboardEvent('keydown', { key: ' ', code: 'Space', cancelable: true, bubbles: true })
+    act(() => void on.dispatchEvent(pressed))
+    return pressed.defaultPrevented
+  }
+
+  beforeEach(() => useDoc.getState().setDocument(docOf([{ id: 'a' }, { id: 'b', x: 300 }], [{ id: 'e', source: 'a', target: 'b' }])))
+  afterEach(() => {
+    useSim.getState().stop()
+    useDoc.getState().setDocument(createDocument('Nothing drawn'))
+  })
+
+  it('stands after the zooms where the diagram has something to play, and plays nothing until it is pressed', () => {
+    drawn()
+    heard('pointermove')
+    expect([controls().map((control) => control.dataset.control), face(), play()?.getAttribute('aria-keyshortcuts'), plays()]).toEqual([['flat', 'space', 'fit', 'zoomOut', 'zoomIn', 'play'], ['Play the diagram', 'Play the diagram (Space)', null, 'play'], 'Space', false])
+  })
+
+  it('plays at a press and says that it does; a second press stops it, and nothing of the drawing has changed', () => {
+    const { doc, revision, dirty } = useDoc.getState()
+    drawn()
+    act(() => play()?.click())
+    const playing = [plays(), face()]
+    act(() => advanceFlow(1))
+    act(() => play()?.click())
+    const after = useDoc.getState()
+    expect([playing, plays(), face()[0], useSim.getState().stats.inFlight]).toEqual([[true, ['Stop playing', 'Stop playing (Space)', null, 'square']], false, 'Play the diagram', 0])
+    expect([after.doc === doc, after.revision, after.dirty]).toEqual([true, revision, dirty])
+  })
+
+  it('has the space bar for its key, taken from the page; on a control the space bar presses that control and no other', () => {
+    drawn()
+    const taken = [space(), plays()]
+    const onAControl = [space(controls()[2]), plays()]
+    expect([taken, onAControl, space(), plays()]).toEqual([[true, true], [false, true], true, false])
+  })
+
+  it('is not there where nothing would play, and then the space bar is the page’s', () => {
+    act(() => useDoc.getState().setDocument(docOf([{ id: 'a' }, { id: 'b', x: 300 }])))
+    drawn()
+    expect([play(), space(), plays()]).toEqual([null, false, false])
+  })
+
+  it('is not there where no dot may be alive, nor where the reader took every layer off', () => {
+    drawn()
+    const doc = useDoc.getState().doc
+    act(() => useDoc.getState().setDocument({ ...doc, settings: { ...doc.settings, sim: { ...doc.settings.sim, maxPackets: 0 } } }))
+    const none = play()
+    act(() => useDoc.getState().setDocument(doc))
+    const some = play() !== null
+    const all = doc.layers.map(({ id }) => id)
+    act(() => useUI.getState().setLayersAside(all, all))
+    const away = play()
+    act(() => useUI.getState().setLayersAside([]))
+    expect([none, some, away]).toEqual([null, true, null])
+  })
+
+  it('stays while the diagram plays though the reader goes where nothing would, so that it can be stopped', () => {
+    drawn()
+    act(() => play()?.click())
+    act(() => useDoc.setState((held) => ({ doc: { ...held.doc, edges: {} } })))
+    const stays = face()[0]
+    vi.spyOn(Element.prototype, 'matches').mockImplementation((asked) => asked === ':focus-visible')
+    act(() => play()?.focus())
+    const held = stands()
+    act(() => play()?.click())
+    // Stop goes with the keyboard on it, which tells nobody: the bar goes too.
+    expect([stays, held, play(), plays(), stands()]).toEqual(['Stop playing', true, null, false, false])
+  })
+})
 
 describe('the control of the whole screen', () => {
   beforeEach(() => screenCanBeGiven(true))

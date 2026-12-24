@@ -2,11 +2,13 @@ import { chordsFromEvent, formatChord } from '../../commands/registry'
 import { askForScreen, leaveScreen, onScreen } from '../../commands/screen'
 import { bridge } from '../../scene/bridge'
 import { useUI } from '../../store/uiStore'
+import { PLAY_KEY } from '../../factory/words/playKey'
+import { playOffered, turnPlay } from './playOfTheBar'
 import type { BarControl } from './readerBarWords'
 
 /**
  * What each control of a reader's bar does, and the keys that do the same while the frame has the keyboard.
- * Each act moves the camera or turns the view, and none reaches the drawing. The keys are the app's own for
+ * Each act moves the camera, turns the view or plays the diagram, and none reaches the drawing. The keys are the app's own for
  * the same acts, held to them by a row: plain keys, which a browser leaves to its page on every keyboard.
  */
 
@@ -18,6 +20,8 @@ interface BarAct {
   keys: readonly string[]
   /** Whether the act runs again and again while its key is held down. */
   again?: boolean
+  /** Whether the bar has the control now; always where it does not say. */
+  offered?: () => boolean
   run: () => void
 }
 
@@ -27,6 +31,7 @@ export const BAR_ACTS: Readonly<Record<BarControl, BarAct>> = {
   fit: { keys: ['1'], run: () => bridge.camera?.fit('all') },
   zoomOut: { keys: ['-'], again: true, run: () => bridge.camera?.zoomBy(1 / ZOOM_STEP) },
   zoomIn: { keys: ['=', 'Shift+='], again: true, run: () => bridge.camera?.zoomBy(ZOOM_STEP) },
+  play: { keys: [PLAY_KEY], offered: playOffered, run: turnPlay },
 }
 
 /**
@@ -40,6 +45,25 @@ export function typedIntoAField(pressed: KeyboardEvent): boolean {
   return into?.matches?.('input, textarea, [contenteditable]') === true
 }
 
+/**
+ * Whether the focus that a control has is one that the browser shows with a ring: it came from the keyboard,
+ * not from a press or a touch. A browser that does not know the question is taken to say yes: there the bar
+ * stands for any focus, rather than for none.
+ */
+export function fromTheKeyboard(control: Element): boolean {
+  try {
+    return control.matches(':focus-visible')
+  } catch {
+    return true
+  }
+}
+
+/** Whether a key is the one that presses the control which has the keyboard: a browser makes the press of it. */
+function pressesAControl(pressed: KeyboardEvent): boolean {
+  const into = pressed.target as Partial<Element> | null
+  return pressed.key === ' ' && into?.matches?.('button') === true
+}
+
 /** The key of a control as the keyboard at hand shows it. */
 export const keyShown = (control: BarControl): string => formatChord(BAR_ACTS[control].keys[0])
 
@@ -47,13 +71,14 @@ export const keyShown = (control: BarControl): string => formatChord(BAR_ACTS[co
  * The control whose key was pressed, or nothing. A key held with Ctrl, Cmd or Alt is the browser's. So is a key
  * that says a name and types no letter, wherever it stands: an arrow, End or Page Down of a number pad whose
  * Num Lock is off, a dead key, a key of an input method. So is an event that says no key at all. A key held
- * down runs only what runs again. A key that is typed into a field is the field's.
+ * down runs only what runs again. A key that is typed into a field is the field's, and the space bar on a
+ * control presses that control. The key of a control that the bar has not now is the browser's.
  */
 export function controlOfKey(pressed: KeyboardEvent): BarControl | undefined {
-  if (typedIntoAField(pressed) || pressed.ctrlKey || pressed.metaKey || pressed.altKey || pressed.key?.length !== 1) return undefined
+  if (typedIntoAField(pressed) || pressesAControl(pressed) || pressed.ctrlKey || pressed.metaKey || pressed.altKey || pressed.key?.length !== 1) return undefined
   const chords = chordsFromEvent(pressed)
   const controls = Object.keys(BAR_ACTS) as BarControl[]
-  return controls.find((control) => BAR_ACTS[control].keys.some((key) => chords.includes(key)) && (!pressed.repeat || BAR_ACTS[control].again === true))
+  return controls.find((control) => BAR_ACTS[control].keys.some((key) => chords.includes(key)) && (!pressed.repeat || BAR_ACTS[control].again === true) && BAR_ACTS[control].offered?.() !== false)
 }
 
 /** How far one press of an arrow moves the drawing, in px: the step of the app's own arrows. */

@@ -23,7 +23,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 const stage = vi.hoisted(() => ({ box: null as ScreenRect | null, afterPicture: new Set<() => void>(), measured: [] as number[] }))
 vi.mock('./shapeInFrame', () => ({ shapeInFrame: () => stage.box }))
 // The stage fills the frame: a point of it is that point of the frame.
-vi.mock('../../../scene/bridge', () => ({ stageOnPage: () => ({ width: window.innerWidth, height: window.innerHeight, toPage: (x: number, y: number) => ({ x, y }) }) }))
+vi.mock('../../../scene/bridge', async (original) => ({ ...(await original<object>()), stageOnPage: () => ({ width: window.innerWidth, height: window.innerHeight, toPage: (x: number, y: number) => ({ x, y }) }) }))
 vi.mock('@react-three/fiber', () => ({
   addAfterEffect: (run: () => void) => {
     stage.afterPicture.add(run)

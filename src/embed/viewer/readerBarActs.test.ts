@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { editCommands } from '../../commands/defs/edit'
 import { FIND_A_COMMAND, helpCommands } from '../../commands/defs/help'
+import { flowCommands } from '../../commands/defs/flow'
 import { layerCommands } from '../../commands/defs/layers'
 import { toolCommands } from '../../commands/defs/tools'
 import { PAN_STEP as PAN_OF_THE_APP, viewCommands, WAYS, ZOOM_STEP as STEP_OF_THE_APP } from '../../commands/defs/view'
@@ -22,13 +23,13 @@ import type { BarControl } from './readerBarWords'
 const CONTROLS = Object.keys(BAR_ACTS) as BarControl[]
 
 /** The command of the app that does what a control of the bar does. */
-const IN_THE_APP: Record<BarControl, string> = { flat: 'view.2d', space: 'view.3d', fit: 'view.fit', zoomOut: 'view.zoomOut', zoomIn: 'view.zoomIn' }
+const IN_THE_APP: Record<BarControl, string> = { flat: 'view.2d', space: 'view.3d', fit: 'view.fit', zoomOut: 'view.zoomOut', zoomIn: 'view.zoomIn', play: 'flow.toggle' }
 
 const key = (typed: string, code: string, held: KeyboardEventInit = {}): KeyboardEvent => new KeyboardEvent('keydown', { key: typed, code, ...held })
 
 describe('the keys of the bar of a reader', () => {
   it.each(CONTROLS)('%s has keys of the command of the app that does the same', (control) => {
-    const command = viewCommands().find(({ id }) => id === IN_THE_APP[control])
+    const command = [...viewCommands(), ...flowCommands()].find(({ id }) => id === IN_THE_APP[control])
     expect(command?.keys).toEqual(expect.arrayContaining([...BAR_ACTS[control].keys]))
   })
 
@@ -39,7 +40,7 @@ describe('the keys of the bar of a reader', () => {
   it('are plain keys, with Shift at the most, and no function key: a browser leaves them to its page on a Mac and on Windows', () => {
     const keys = CONTROLS.flatMap((control) => BAR_ACTS[control].keys)
     expect(keys.filter((chord) => isFunctionKey(chord) || /Mod|Ctrl|Alt/.test(chord))).toEqual([])
-    expect(CONTROLS.map(keyShown)).toEqual(['2', '3', '1', '-', '='])
+    expect(CONTROLS.map(keyShown)).toEqual(['2', '3', '1', '-', '=', 'Space'])
   })
 
   it('each key finds its control: 2, 3, 1, the minus and the plus, typed with Shift or without', () => {
@@ -176,8 +177,8 @@ describe('the whole screen, turned by the last control of the bar', () => {
     expect([after.revision, after.doc === doc, after.dirty]).toEqual([revision, true, dirty])
   })
 
-  it('has no key: a key of the bar finds one of its five controls or nothing', () => {
-    expect(Object.keys(BAR_ACTS)).toEqual(['flat', 'space', 'fit', 'zoomOut', 'zoomIn'])
+  it('has no key: a key of the bar finds one of its six other controls or nothing', () => {
+    expect(Object.keys(BAR_ACTS)).toEqual(['flat', 'space', 'fit', 'zoomOut', 'zoomIn', 'play'])
     expect(Object.values(BAR_ACTS).map((act) => act.run)).not.toContain(turnScreen)
   })
 

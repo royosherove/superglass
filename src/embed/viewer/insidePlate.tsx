@@ -10,8 +10,9 @@ import { hearTheFrame } from './frameHearing'
 import { INSIDE_WORDS } from './insideWords'
 import { layersOffered, layersToTick } from './layerTicks'
 import { PLATE as LOOK } from './plateLook'
+import { usePlay } from './playOfTheBar'
 import { controlOfTheScreen, isTheWayOut, OUT_KEY, outKeyShown, SCREEN_KEYS, screenKeyShown } from './readerBarActs'
-import { BAR_WIDE, roomOfTheBar, SECOND_ROW, wordsOfTheBar } from './readerBarShows'
+import { BAR_WIDE, PLAY_WIDE, roomOfTheBar, SECOND_ROW, wordsOfTheBar } from './readerBarShows'
 import type { RoomOfTheBar, WordsOfTheBar } from './readerBarShows'
 import { viewsOffered } from './viewsOfTheBar'
 import { goOut, takeBack, useWayInside } from './wayInside'
@@ -78,6 +79,14 @@ const PLACE: Record<WordsOfTheBar, CSSProperties> = {
   withViews: placeBeside(roomOfTheBar(false, true), BAR_WIDE.withViews),
   withBoth: placeBeside(roomOfTheBar(true, true), BAR_WIDE.withBoth),
 }
+/** The same beside a bar that has Play, which may fold in the small frame too: its controls are narrower there, so it folds in a frame narrower than the bar without Play. */
+const PLACE_WITH_PLAY: Record<WordsOfTheBar, CSSProperties> = {
+  plain: placeBeside(roomOfTheBar(false, false, false, true), BAR_WIDE.plain),
+  withFind: placeBeside(roomOfTheBar(false, false, true, true), BAR_WIDE.withFind + PLAY_WIDE),
+  withLayers: placeBeside(roomOfTheBar(true, false, true, true), BAR_WIDE.withLayers + PLAY_WIDE),
+  withViews: placeBeside(roomOfTheBar(false, true, true, true), BAR_WIDE.withViews + PLAY_WIDE),
+  withBoth: placeBeside(roomOfTheBar(true, true, true, true), BAR_WIDE.withBoth + PLAY_WIDE),
+}
 const PLATE: CSSProperties = { ...LOOK, boxSizing: 'border-box', maxWidth: '100%', pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: '8px', padding: '2px 2px 2px 10px' }
 /** A name is one line, cut where the plate has no more room for it. */
 const NAME: CSSProperties = { flex: '0 1 auto', minWidth: 0, padding: '4px 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
@@ -96,6 +105,7 @@ function outByTheKey(pressed: KeyboardEvent): void {
 export function InsidePlate(): ReactElement {
   const inside = useDoc((s) => heldByThePlate(insideWhat(s.doc)))
   const stands = inside !== undefined
+  const play = usePlay()
   const unopened = useWayInside((way) => way.unopened)
   const hasScreen = useSyncExternalStore(onScreenChanged, onScreen, () => false)
   const barHas = useDoc((s) => wordsOfTheBar(layersOffered(hasScreen, layersToTick(s.doc.layers)), viewsOffered(hasScreen, s.doc.views), hasScreen))
@@ -110,7 +120,7 @@ export function InsidePlate(): ReactElement {
     }
   }, [unopened])
   return (
-    <div style={PLACE[barHas]}>
+    <div style={(play.offered ? PLACE_WITH_PLAY : PLACE)[barHas]}>
       {stands && (
         <div role="group" aria-label={inside} style={PLATE}>
           <span title={inside} style={NAME}>

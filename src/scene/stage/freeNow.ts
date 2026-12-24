@@ -1,8 +1,7 @@
 import { useUI } from '../../store/uiStore'
 import { bridge, stageOnPage } from '../bridge'
 import { selectionBarRead, stageBars } from '../factory/stageText'
-import { CUBE_CORNER } from './constants'
-import { cubeShown } from './cubeShown'
+import { cubeCorner, cubeShown } from './cubeShown'
 import { BAR_TALL, freePart, legendCorner, legendWithAir, MOST_GIVEN } from './freePart'
 import type { FloatingBox } from './freePart'
 import type { StagePart, Viewport } from './math'
@@ -92,13 +91,13 @@ export function legendNowOf(stage: Viewport): StagePart | null {
 }
 
 /**
- * The corner at the top of a stage of this size, on its right, where the view cube stands right now
- * (`CUBE_CORNER`). In pixels from the stage's top left-hand corner. Null where no cube is on the stage
- * (`cubeShown`): in the flat view, while presenting, in a capture. The scene draws the cube, so it stands
- * with the interface hidden too, where nothing floats.
+ * The corner of a stage of this size, on its right, where the view cube stands right now (`cubeCorner`): at the
+ * top in the app, at the foot on the stage of a reader. In pixels from the stage's top left-hand corner. Null
+ * where no cube is on the stage (`cubeShown`): in the flat view, while presenting, in a capture. The scene draws
+ * the cube, so it stands with the interface hidden too, where nothing floats.
  */
 export function cubeCornerOf(stage: Viewport): StagePart | null {
-  return cubeShown(useUI.getState()) ? { x: stage.width - CUBE_CORNER.width, y: 0, ...CUBE_CORNER } : null
+  return cubeShown(useUI.getState()) ? cubeCorner(stage) : null
 }
 
 /** A box of the page in client pixels, as `getBoundingClientRect` gives it. */

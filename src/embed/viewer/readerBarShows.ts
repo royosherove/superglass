@@ -15,6 +15,9 @@
  */
 export const BAR_WIDE = { plain: 277, withFind: 331, withLayers: 402, withViews: 397, withBoth: 468 } as const
 
+/** What Play adds to the bar, in px, where the open diagram has something to play (./playOfTheBar.ts): it stands beside the control of the whole screen, with no rule between, so that the bar still fits a frame of 320 px on one row. */
+export const PLAY_WIDE = 42
+
 /** The words that a bar has, as the table of its widths names them. */
 export type WordsOfTheBar = keyof typeof BAR_WIDE
 
@@ -22,8 +25,9 @@ export type WordsOfTheBar = keyof typeof BAR_WIDE
 export const wordsOfTheBar = (layers: boolean, views: boolean, onTheScreen = layers || views): WordsOfTheBar => (layers ? (views ? 'withBoth' : 'withLayers') : views ? 'withViews' : onTheScreen ? 'withFind' : 'plain')
 
 /**
- * How much taller the bar is where it folds onto a second row, in px: the bar of the whole screen folds in
- * a frame narrower than itself, so that its last control, the way back from the whole screen, stays in sight.
+ * How much taller the bar is where it folds onto a second row, in px: the bar of the whole screen, and a bar
+ * with Play, fold in a frame narrower than themselves, so that the last control, the whole screen and the way
+ * back from it, stays in sight.
  */
 export const SECOND_ROW = 36
 
@@ -40,9 +44,9 @@ export interface RoomOfTheBar {
   under: number
 }
 
-/** The room that the bar takes, for a bar that has the word "Layers", the word "Views", both or neither, in the small frame or on the whole screen (`wordsOfTheBar`). */
-export function roomOfTheBar(withLayers: boolean, withViews = false, onTheScreen = withLayers || withViews): RoomOfTheBar {
-  const half = BAR_WIDE[wordsOfTheBar(withLayers, withViews, onTheScreen)] / 2 + BESIDE
+/** The room that the bar takes, for a bar that has the word "Layers", the word "Views", both or neither, in the small frame or on the whole screen (`wordsOfTheBar`), with Play or without. */
+export function roomOfTheBar(withLayers: boolean, withViews = false, onTheScreen = withLayers || withViews, withPlay = false): RoomOfTheBar {
+  const half = (BAR_WIDE[wordsOfTheBar(withLayers, withViews, onTheScreen)] + (withPlay ? PLAY_WIDE : 0)) / 2 + BESIDE
   return { half, under: 2 * (half + LEAST_BESIDE) }
 }
 

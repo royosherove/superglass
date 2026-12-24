@@ -91,6 +91,14 @@ export function orbitOnSheet(gestures: Gestures, mod: string, alt: string): stri
   return `${gestureName(gestures.orbit, mod)}, ${alt}-drag, middle-drag, or Shift and right-drag`
 }
 
+/** How the reader of an embedded diagram turns its 3D view with a mouse or a track pad. `alt` is that key's word on their keyboard. */
+export function turnForAReader(gestures: Gestures, alt: string): string {
+  return `To turn the diagram, hold ${alt} and drag, or ${inSentence(gestures.orbit, '')}. Or drag the cube.`
+}
+
+/** The same with a finger. In the page a finger drawn up or down scrolls the page, so the way is said. */
+export const turnByTouch = (): string => 'To turn the diagram, drag one finger sideways. Or tap the cube.'
+
 /* ------------------------------------------------------------------------------------------- in Settings */
 
 /**

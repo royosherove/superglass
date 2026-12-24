@@ -7,7 +7,7 @@ import type { Frame, Locator, Page } from '@playwright/test'
 import { VIEWER_FILE } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
 import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
-import { BAR_WIDE } from '../src/embed/viewer/readerBarShows.ts'
+import { BAR_WIDE, PLAY_WIDE } from '../src/embed/viewer/readerBarShows.ts'
 import { rested } from './embedKit.ts'
 
 // The saved views of an embedded diagram on the whole screen: a made-up page with the viewer's file beside it.
@@ -145,13 +145,13 @@ test('in the small frame the bar has no word for views and the arrows are the pa
   // The drawing opens with a view of its own, a little off the ovens.
   const { frame, stage, strange, said } = await opened(page, { ...diagram, views: [{ ...flat('v_start', 'The whole floor', [0, 0], 0.5), start: true }, OVENS, COUNTER, YARD] })
   const before = { controls: await controls(stage), looks: await looksAt(stage), file: await asked<string>(stage, '__file') }
-  expect([before.controls, before.looks]).toEqual([[...FIVE, 'screen'], [0, 0, 0, 0, 50]])
+  expect([before.controls, before.looks]).toEqual([[...FIVE, 'play', 'screen'], [0, 0, 0, 0, 50]])
 
   await turnTheScreen(page, stage, frame, 'IFRAME')
   await expect(word(stage)).toHaveCount(1)
   // The frame is taller on the screen and no wider: its opening view shows the same part at the same size.
   expect(await looksAt(stage)).toEqual(before.looks)
-  expect([await controls(stage), await word(stage).textContent(), await word(stage).getAttribute('aria-expanded'), await list(stage).count()]).toEqual([[...FIVE, 'layers', 'views', 'find', 'screen'], 'Views', 'false', 0])
+  expect([await controls(stage), await word(stage).textContent(), await word(stage).getAttribute('aria-expanded'), await list(stage).count()]).toEqual([[...FIVE, 'layers', 'views', 'find', 'play', 'screen'], 'Views', 'false', 0])
   await word(stage).click()
   expect([await word(stage).getAttribute('aria-expanded'), await read(stage)]).toEqual(['true', [['The whole floor', null], ['The ovens', null], ['The counter', null], ['The yard through the gate', null]]])
   await list(stage).getByRole('button', { name: 'The counter', exact: true }).click()
@@ -179,7 +179,7 @@ test('in the small frame the bar has no word for views and the arrows are the pa
   expect(await looksAt(stage)).toEqual(LOOKS.yard)
 
   await turnTheScreen(page, stage, frame, null)
-  expect([await controls(stage), await list(stage).count(), await looksAt(stage), (await asked<string>(stage, '__file')) === before.file]).toEqual([[...FIVE, 'screen'], 0, before.looks, true])
+  expect([await controls(stage), await list(stage).count(), await looksAt(stage), (await asked<string>(stage, '__file')) === before.file]).toEqual([[...FIVE, 'play', 'screen'], 0, before.looks, true])
   for (const typed of ['ArrowRight', 'PageDown', 'Home', 'ArrowDown']) await key(page, stage, typed)
   expect([await looksAt(stage), strange(), said]).toEqual([before.looks, [], []])
 })
@@ -222,7 +222,7 @@ test('where the open diagram has fewer than two saved views the bar has no word 
     moved.push(await looksAt(stage))
   }
   const [right, down, left, up] = moved
-  expect([await controls(stage), right[1] !== at[1], right[3] === at[3], down[3] !== right[3], left[1] === at[1], up]).toEqual([[...FIVE, 'layers', 'find', 'screen'], true, true, true, true, at])
+  expect([await controls(stage), right[1] !== at[1], right[3] === at[3], down[3] !== right[3], left[1] === at[1], up]).toEqual([[...FIVE, 'layers', 'find', 'play', 'screen'], true, true, true, true, at])
   for (const typed of ['PageDown', 'Home']) await key(page, stage, typed)
   expect([await looksAt(stage), said]).toEqual([at, []])
 })
@@ -253,19 +253,19 @@ test('the list is of the open diagram: inside a shape it holds the views of the 
     ['The counter', null],
   ])
   expect([outside[0], outside[1], inside[0], inside[1], inside[2]], `the bar is ${outside[2]} px with both words and ${inside[3]} px with Views`).toEqual([
-    [...FIVE, 'layers', 'views', 'find', 'screen'],
+    [...FIVE, 'layers', 'views', 'find', 'play', 'screen'],
     [
       ['The ovens', null],
       ['The counter', 'true'],
     ],
-    [...FIVE, 'views', 'find', 'screen'],
+    [...FIVE, 'views', 'find', 'play', 'screen'],
     [
       ['The burner', null],
       ['The oven door', 'true'],
     ],
     [0, 260, 0, 0, 200],
   ])
-  expect([Math.abs(outside[2] - BAR_WIDE.withBoth) <= 1, Math.abs(inside[3] - BAR_WIDE.withViews) <= 1, said], `the bar is ${outside[2]} px with both words and ${inside[3]} px with Views`).toEqual([true, true, []])
+  expect([Math.abs(outside[2] - (BAR_WIDE.withBoth + PLAY_WIDE)) <= 1, Math.abs(inside[3] - (BAR_WIDE.withViews + PLAY_WIDE)) <= 1, said], `the bar is ${outside[2]} px with both words and ${inside[3]} px with Views`).toEqual([true, true, []])
 })
 
 test('a drawing of two hundred views with long names: the list stays inside the screen and moves inside itself under the wheel, each name is one line that is cut, and the page does not move', async ({ page }) => {
@@ -389,8 +389,8 @@ test('on the whole screen, inside a diagram of two layers and two views under a 
     stood[wide] = { controls: (await controls(stage)).slice(5).join(), shared: sharedAcross(barAt, plateAt), underTheBar: plateAt.y >= barAt.y + barAt.height, inTheScreen: barAt.x >= 0 && barAt.x + barAt.width <= wide, rows: Math.round(barAt.height / 37) }
     await turnTheScreen(page, stage, frame, null)
   }
-  const beside = { controls: 'layers,views,find,screen', shared: 0, underTheBar: false, inTheScreen: true, rows: 1 }
+  const beside = { controls: 'layers,views,find,play,screen', shared: 0, underTheBar: false, inTheScreen: true, rows: 1 }
   const under = { ...beside, underTheBar: true }
   const folded = { ...under, rows: 2 }
-  expect([name.length, stood]).toEqual([30, { 360: folded, 400: folded, 480: under, 620: under, 700: under, 768: under, 900: beside, 1000: beside, 1280: beside }])
+  expect([name.length, stood]).toEqual([30, { 360: folded, 400: folded, 480: folded, 620: under, 700: under, 768: under, 900: beside, 1000: beside, 1280: beside }])
 })

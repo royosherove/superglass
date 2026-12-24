@@ -552,6 +552,12 @@ superglass embed checkout -o look.html            # one small page to look at
 superglass embed checkout -o report/checkout.html --offline   # that page with the viewer beside it
 ```
 
+A reader of the page moves the diagram, zooms it, switches between flat and 3D, and shows it on the whole
+screen. They turn the 3D view by the cube in its corner, by a drag with the right button, or by a drag with Alt
+held (Option on a Mac); with a finger, by drawing it sideways. Where the diagram has something to play, such as
+connectors that carry data or a Sankey, Play in its bar sets it in motion, and nothing plays before it is
+pressed. A scenario is not run in a page. Nothing that a reader does changes the diagram.
+
 The block holds the whole diagram, also what the page does not show at first (hidden layers, notes, decisions,
 kept runs): whoever can read the page can read all of it.
 

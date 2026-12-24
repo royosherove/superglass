@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- A diagram in a web page can be turned by a cube. In the 3D view the view cube of the app stands in
+  the bottom right corner: click a side, an edge or a corner of it to look from there, or drag it.
+  Beside it, where the diagram is not too small, one line says how to turn it on your computer:
+  hold Alt, or Option on a Mac, and drag, or drag with the right button; on a phone, one finger
+  drawn sideways. The line goes once you have turned the diagram or closed it, and the question
+  mark in its place brings it back.
+- A diagram in a web page can be played. Where it has something to play, its bar has a Play button:
+  dots travel along the connectors and the bands of a Sankey, and arrowheads travel round the loops,
+  as Play data flow does in the Basic interface. The button then stops it, and so does the space bar
+  once you have clicked the diagram. Nothing plays by itself, and the diagram does not change. A
+  scenario of an AI factory is not run there: its connectors play. A block that you pasted before
+  has the cube and Play once the viewer is published again, unless its page has a viewer of its own
+  beside it.
 - A saved recording can show the grid. In the Export window, on The recording, the tick Grid
   stands under Pointer when the drawing showed its grid while you recorded. Turn it on and the
   video shows the grid wherever the canvas showed it; left off, the video is the canvas alone.

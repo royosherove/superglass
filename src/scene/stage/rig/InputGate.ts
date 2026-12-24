@@ -53,6 +53,11 @@ export class InputGate {
     this.releasePress = release
   }
 
+  /** The press in progress is over though its end was never heard. */
+  pressIsOver(): void {
+    this.releasePress?.()
+  }
+
   dispose(): void {
     this.releasePress?.()
   }

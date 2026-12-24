@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ACTIONS, DEFAULT_GESTURES, give, offered } from './gestures'
 import type { Action, Gesture, Gestures } from './gestures'
-import { ACTION_NAMES, alwaysTheSame, boxAtRest, boxOnSheet, choiceInSettings, DRAG_A_DOT, dragOnLine, gestureName, movedInSettings, orbitOnSheet, PAN_BY_DRAG, panOnSheet, panWhileOrbiting, viewAtRest, whilePanning, ZOOM_FOR_DOTS } from './words'
+import { ACTION_NAMES, alwaysTheSame, boxAtRest, boxOnSheet, choiceInSettings, DRAG_A_DOT, dragOnLine, gestureName, movedInSettings, orbitOnSheet, PAN_BY_DRAG, panOnSheet, panWhileOrbiting, turnByTouch, turnForAReader, viewAtRest, whilePanning, ZOOM_FOR_DOTS } from './words'
 
 const BOX_ON_DRAG: Gestures = { pan: 'modDrag', orbit: 'rightDrag', box: 'drag' }
 const PAN_ON_RIGHT: Gestures = { pan: 'rightDrag', orbit: 'drag', box: 'modDrag' }
@@ -145,5 +145,16 @@ describe('the closed line "Mouse and track pad" of Settings', () => {
   it('says what a plain drag on an empty place does under every arrangement, by the action that holds it, and names no key', () => {
     const words: Record<Action, string> = { pan: 'Drag pans', orbit: 'Drag rotates', box: 'Drag selects' }
     expect(ACTIONS.map((action) => dragOnLine(give(DEFAULT_GESTURES, action, 'drag').gestures))).toEqual(ACTIONS.map((action) => words[action]))
+  })
+})
+
+describe('how the reader of an embedded diagram turns the 3D view', () => {
+  it('names the key as the keyboard at hand does, then the gesture of the table, then the cube', () => {
+    expect(turnForAReader(DEFAULT_GESTURES, 'Option')).toBe('To turn the diagram, hold Option and drag, or right-drag. Or drag the cube.')
+    expect(turnForAReader(DEFAULT_GESTURES, 'Alt')).toBe('To turn the diagram, hold Alt and drag, or right-drag. Or drag the cube.')
+  })
+
+  it('names no button and no key to a finger', () => {
+    expect(turnByTouch()).toBe('To turn the diagram, drag one finger sideways. Or tap the cube.')
   })
 })

@@ -1620,6 +1620,11 @@ export class Rig implements InputHost {
     this.gate.blockPress()
   }
 
+  /** The press that is ignored is over though its end was never heard: the next drag is the camera's again. */
+  pressIsOver(): void {
+    this.gate.pressIsOver()
+  }
+
   /** The left press that is down moves the view (it went down on an empty place), until the button comes up. */
   private leftDragMoves(kind: DragKind): void {
     const handedAlready = this.leftDrag !== null
