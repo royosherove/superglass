@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud AlloyDB",
+  "label": "AlloyDB",
+  "hint": "A relational database on Google Cloud for transactions, with answers over very large sets",
+  "like": "database",
+  "glyph": "layers",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 4950
+}

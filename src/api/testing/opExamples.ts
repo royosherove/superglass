@@ -46,7 +46,7 @@ export const FIELD_EXAMPLES: Record<OpName, Example[]> = {
   removeConnector: [{ connector: 'ab' }],
   addLegend: [{ layer: 'top', at: { x: 1, z: 1 } }],
   addLoop: [{ id: 'hba', home: 'b', end: 'a', color: '#cc79a7', outLabel: 'out', backLabel: 'back', wide: 1 }, { id: 'hbga', home: 'b', end: 'a', out: ['g'], back: [] }],
-  updateLoop: [{ loop: 'hab', color: '#cc79a7', outLabel: 'on', backLabel: null, wide: 0.5 }, { loop: { home: 'a', end: 'b' }, reverse: true }, { loop: 'hab', out: [], back: ['g'] }],
+  updateLoop: [{ loop: 'hab', color: '#cc79a7', outLabel: 'on', backLabel: null, wide: 0.5 }, { loop: { home: 'a', end: 'b' }, reverse: true }, { loop: 'hab', out: [], back: ['g'] }, { loop: 'hab', outBends: [{ at: 0.3, by: 1.5 }], backBends: null }, { loop: 'hab', backBends: [{ at: 0.6, by: 2 }] }],
   removeLoop: [{ loop: 'hab' }, { loop: { home: 'a', end: 'b' } }],
   setSankey: [
     { id: 'made', links: [{ from: 'Well', to: 'Tank', value: 2, label: 'through', color: '#cc79a7' }], unit: 'kg', style: 'paper', theme: 'pastel', fall: 0, at: { x: 1, z: 1 }, size: { width: 400, depth: 300 }, layer: 'top' },

@@ -1302,8 +1302,9 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   `ringPoint` is the angle of that tip plus the one whose cosine is 1 - 2 `at`. `by` is how many times as far
   from that straight way the line lies there as the plain side does: any number above 0, and 1 leaves the line
   where it is. No two points of a side stand nearer to each other than a twelfth of a half turn, and a list is
-  held in the order of `at`: `trueHomeLoopBends` is the one rule, asked by the reader of a file and by
-  `withMembers`. `knotsOfHalf` of `geometry/homeLoopLayout.ts` makes each point one knot more of its half,
+  held in the order of `at`: `trueHomeLoopBends` is the one rule, asked by the reader of a file, by
+  `withMembers` and by the operation `updateLoop`, which writes a list through it and refuses by its place an
+  entry that the rule would leave out (`bendsSent` of `api/ops.ts`). `knotsOfHalf` of `geometry/homeLoopLayout.ts` makes each point one knot more of its half,
   with no knot of ease of its own, so the line moves most at the point and has no corner; its width is held
   between the least width of a loop and `bendReach`. A point that stands nearer than that twelfth to a knot of
   a passed shape is not laid. The laid entry names the points that are laid (`bend.points`: the trip, the

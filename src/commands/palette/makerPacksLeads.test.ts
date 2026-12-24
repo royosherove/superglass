@@ -29,6 +29,8 @@ const IN_THE_LIBRARY: Record<string, readonly string[]> = {
   'agent-step': ['workflows'],
   // On the way to “ai gateway”, where Grok bot led, found by a word of its hint and its begun name.
   'grok-bot': ['ai g'],
+  // On the way to “cloud app engine”, a name of Google Cloud services, where OpenClaw led.
+  openclaw: ['cloud ap', 'cloud app'],
 }
 
 /** The older shape that each of these words leads to in the Library, typed whole. */
@@ -183,6 +185,42 @@ const STILL_LEADS_IN_THE_LIBRARY: Record<string, string> = {
   over: 'chief-of-staff',
   does: 'human-step',
   tunnel: 'cloudflare-tunnel',
+  and: 'threat-and',
+  scales: 'azure-container-apps',
+  you: 'strands-harness-sdk',
+  side: 'cloudflare-client-side-security',
+  stops: 'guardrail',
+  disks: 'azure-disk-storage',
+  with: 'vscode-copilot',
+  the: 'human-in-the-loop',
+  set: 'app-container',
+  shares: 'azure-files',
+  relational: 'azure-sql-database',
+  spreads: 'net-load-balancer',
+  regions: 'azure-cosmos-db',
+  stays: 'cloudflare-hyperdrive',
+  analytics: 'data-warehouse',
+  column: 'table',
+  row: 'table',
+  its: 'agent-runtime',
+  any: 'domain-owner',
+  size: 'open-factory-runner',
+  works: 'sandbox',
+  data: 'database',
+  work: 'work-queue',
+  through: 'post-message',
+  very: 'gcp-bigquery',
+  large: 'gcp-bigquery',
+  'data flow': 'threat-data-store',
+  'data fl': 'threat-data-store',
+  'data f': 'programs-data-file',
+  table: 'table',
+  tables: 'gcp-bigquery',
+  store: 'database',
+  flow: 'step',
+  'in-memory cache': 'cache',
+  'file shares': 'azure-files',
+  'relational database': 'azure-sql-database',
 }
 
 describe('the Library with the shapes of a cloud maker’s services', () => {

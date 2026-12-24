@@ -265,6 +265,40 @@ const STILL_LEADS: Record<string, string> = {
   where: 'select.byName',
   they: 'layer.focus',
   your: 'agent.ownShape',
+  and: c('traces'),
+  scales: c('aws-elastic-beanstalk'),
+  you: 'view.dive',
+  stops: c('guardrail'),
+  block: 'insert.block',
+  disks: c('azure-disk-storage'),
+  with: 'agent.chat',
+  relational: c('aws-aurora'),
+  spreads: 'insert.file',
+  regions: c('aws-resource-explorer'),
+  stays: 'settings.cardStay',
+  analytics: c('aws-opensearch-service'),
+  wide: c('aws-keyspaces'),
+  column: 'arrange.shapes.right',
+  row: 'file.examples',
+  found: c('aws-continuum-web-app'),
+  its: 'select.byName',
+  any: 'select.byName',
+  size: 'settings.drawingTextSizes',
+  works: c('repo'),
+  streams: c('aws-gamelift-streams'),
+  clusters: c('aws-emr'),
+  work: c('work-queue'),
+  through: 'view.dive',
+  very: 'select.layer',
+  large: 'settings.drawingTextSizes',
+  table: c('table'),
+  tables: c('aws-textract'),
+  store: 'file.save',
+  'in-memory cache': c('cache'),
+  'block storage': c('aws-elastic-block-store'),
+  'file shares': c('aws-fsx-for-wfs'),
+  'relational database': c('aws-aurora'),
+  'wide-column': c('aws-keyspaces'),
 }
 /**
  * The same for the words that lead with another row in a list of Basic than in the other lists: in the classic UI's list (`fullBasic`) and, where it
@@ -299,12 +333,22 @@ const STILL_LEADS_BY_LIST: Record<string, { fullBasic: string | null; leanBasic?
   one: { fullBasic: 'help.tutorial.story', leanBasic: 'help.tutorial.story', elsewhere: 'factory.lens.next' },
   over: { fullBasic: c('whatsapp'), leanBasic: c('whatsapp'), elsewhere: 'view.windowBack' },
   does: { fullBasic: c('human-step'), leanBasic: c('human-step'), elsewhere: 'factory.lens.by' },
+  speed: { fullBasic: 'flow.slower', leanBasic: 'flow.slower', elsewhere: 'run.slower' },
+  set: { fullBasic: 'view.startView', leanBasic: 'view.startView', elsewhere: 'build.hours' },
+  'data flow': { fullBasic: 'flow.toggle', leanBasic: 'flow.toggle', elsewhere: 'flow.liveFeed' },
+  'data fl': { fullBasic: 'flow.toggle', leanBasic: 'flow.toggle', elsewhere: 'flow.liveFeed' },
+  flow: { fullBasic: 'flow.toggle', leanBasic: 'flow.toggle', elsewhere: 'flow.liveFeed' },
+}
+/** The same for the typings that lead with another row after “/” than by any other door: what leads after “/” in every list, and by any other door in the lists of Basic (`inBasic`) and in the other lists. “data f” is on the way to the commands of the data flow. */
+const STILL_LEADS_BY_DOOR: Record<string, { afterSlash: string; inBasic: string; elsewhere: string }> = {
+  data: { afterSlash: c('database'), inBasic: 'flow.toggle', elsewhere: c('database') },
+  'data f': { afterSlash: c('programs-data-file'), inBasic: 'flow.faster', elsewhere: 'file.export.json' },
 }
 
 /*
  * AMONG THE SHAPES OF THE MAKERS' PACKS a begun name moves from an earlier shape to a later one: every name of Cloudflare services begins with the maker's
  * word, and “cloud” begins it too. The shapes came in sets: the first twelve of Cloudflare services, its later set (the shapes of the table of twins from
- * Cloudflare Containers on), then one pack after another, then its third set (from Cloudflare Registrar on), its fourth (from Cloudflare Workflows on) and its fifth (from Cloudflare Client-Side Security on), then the second set of Azure services (from Azure Virtual Machines on), and last its third set (from Azure Managed Redis to the first shape of Google Cloud services). Each typing that led to a shape of a maker's pack and leads to a shape of a later set is named
+ * Cloudflare Containers on), then one pack after another, then its third set (from Cloudflare Registrar on), its fourth (from Cloudflare Workflows on) and its fifth (from Cloudflare Client-Side Security on), then the second set of Azure services (from Azure Virtual Machines on), its third set (from Azure Managed Redis to the first shape of Google Cloud services), and last the second set of Google Cloud services (from Google Cloud App Engine on). Each typing that led to a shape of a maker's pack and leads to a shape of a later set is named
  * here, under the shape that led: in the list of commands, the same in all four lists and by both doors, and in the Library, where the shape of the
  * earlier section leads among those that are found alike.
  */
@@ -327,17 +371,20 @@ const FOURTH_SET: ReadonlySet<string> = new Set(
 const FIFTH_SET: ReadonlySet<string> = new Set(MAKER_SHAPES.slice(from('cloudflare-client-side-security')).map((shape) => shape.id).filter(OF_CLOUDFLARE))
 /** The second set of Azure services: the table of twins keeps it with its pack, so the first set of Azure services ends before it. */
 const AZURE_SECOND_SET: ReadonlySet<string> = new Set(MAKER_SHAPES.slice(from('azure-virtual-machines'), from('azure-managed-redis')).map((shape) => shape.id))
-/** The third set of Azure services, which came last of all: events and networks. The second set ends before it. */
+/** The third set of Azure services: events and networks. The second set ends before it. */
 const AZURE_THIRD_SET: ReadonlySet<string> = new Set(MAKER_SHAPES.slice(from('azure-managed-redis'), from('gcp-cloud-run')).map((shape) => shape.id))
-/** The sets that came after the first twelve shapes, in the order in which they came: the later set, then the first shapes of each later pack by the beginning of their ids, then the third set, the fourth and the fifth, then the second set of Azure services and its third. One more pack joins by one word. */
+/** The second set of Google Cloud services, which came last of all: the table of twins keeps it with its pack, so the first set of Google Cloud services ends before it. */
+const GCP_SECOND_SET: ReadonlySet<string> = new Set(MAKER_SHAPES.slice(from('gcp-app-engine')).map((shape) => shape.id))
+/** The sets that came after the first twelve shapes, in the order in which they came: the later set, then the first shapes of each later pack by the beginning of their ids, then the third set, the fourth and the fifth, then the second set of Azure services, its third and the second set of Google Cloud services. One more pack joins by one word. */
 export const LATER_SETS: readonly ReadonlySet<string>[] = [
   LATER_SET,
-  ...['azure-', 'gcp-'].map((maker) => new Set(MAKER_SHAPES.map((shape) => shape.id).filter((id) => id.startsWith(maker) && !AZURE_SECOND_SET.has(id) && !AZURE_THIRD_SET.has(id)))),
+  ...['azure-', 'gcp-'].map((maker) => new Set(MAKER_SHAPES.map((shape) => shape.id).filter((id) => id.startsWith(maker) && !AZURE_SECOND_SET.has(id) && !AZURE_THIRD_SET.has(id) && !GCP_SECOND_SET.has(id)))),
   THIRD_SET,
   FOURTH_SET,
   FIFTH_SET,
   AZURE_SECOND_SET,
   AZURE_THIRD_SET,
+  GCP_SECOND_SET,
 ]
 /** Whether a shape came after the set at this place: such a shape is left out of what stood before that set came. */
 export const cameAfterSet = (at: number) => (shape: string): boolean => LATER_SETS.slice(at + 1).some((set) => set.has(shape))
@@ -395,8 +442,18 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     // list without the shapes of Data platforms: with them, Azure SQL Database keeps “azure da”, “azure dat” and “azure data” (./stepsAside.ts).
     'azure-sql-database': ['azure da', 'azure dat', 'azure data', 'azure datab', 'azure databa', 'azure databas', 'azure database', 'azure database for', 'azure q'],
     'azure-cosmos-db': ['azure database for m'],
-    // On the way to “database for postgresql”, where Cloudflare Hyperdrive led once it had come.
-    'cloudflare-hyperdrive': ['database for p'],
+    // On the way to “database for postgresql”, where Cloudflare Hyperdrive led once it had come; from “cloud hy” on it is on the way to “cloud hyperdisk”.
+    'cloudflare-hyperdrive': ['cloud hy', 'cloud hyp', 'cloud hype', 'cloud hyper', 'cloud hyperd', 'database for p'],
+    // The second set of Google Cloud services: each of these is on the way to the name of one of its shapes. “cloud all” is on the way to “cloud alloydb” and
+    // “cloud app en” to “cloud app engine”; an older shape of the pack led for a begun name where a word of its name or of its hint begins alike.
+    'cloudflare-network-firewall': ['cloud all'],
+    'cloudflare-stream': ['cloud app en'],
+    'gcp-bigquery': ['google cloud b', 'google cloud data'],
+    'gcp-cloud-load-balancing': ['google cloud al', 'google cloud ba', 'google cloud sp'],
+    'gcp-cloud-sql': ['google cloud a', 'google cloud da', 'google cloud dat'],
+    'gcp-cloud-storage': ['google cloud fil', 'google cloud file', 'google cloud files'],
+    'gcp-compute-engine': ['google cloud m'],
+    'gcp-pubsub': ['google cloud me'],
   },
   // In the two lists of Basic alone, on the way to “load balancer”: Azure Load Balancer, a shape of a pack that came later, leads.
   inBasicToo: { 'cloudflare-load-balancing': ['load ba'] },
@@ -405,13 +462,14 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     'cloudflare-workers': ['cloudflare ar', 'cloudflare bo', 'cloudflare co', 'cloudflare i', 'cloudflare wo', 'cloudflare wor', 'cloudflare work', 'cloudflare worke', 'cloudflare worker'],
     'cloudflare-pages': ['cloudflare p', 'cloudflare s'],
     'cloudflare-r2': ['cloud sto', 'cloud stor', 'cloud stora', 'cloud storag', 'cloud storage', 'cloudflare st'],
-    'cloudflare-d1': ['cloud sq', 'cloud sql', 'cloudflare d'],
+    'cloudflare-d1': ['cloud dat', 'cloud data', 'cloud sq', 'cloud sql', 'cloudflare d'],
     // "key v" and "key va" are on the way to Key Vault, a shape of Azure services, which came later.
     'cloudflare-kv': ['cloudflare v', 'key v', 'key va'],
     // “cloud cdn” is the whole label of Google Cloud CDN: the Library lights that shape, where it lit Cloudflare CDN by the word that is its own.
     'cloudflare-cdn': ['cloud cdn', 'cloudflare n', 'cloudflare ne'],
     'cloudflare-load-balancing': ['cloudflare ac', 'cloudflare b', 'cloudflare sp'],
     'cloudflare-waf': [
+      ...['cloud ap', 'cloud app'],
       ...['cloud fir', 'cloud fire', 'cloudf', 'cloudfl', 'cloudfla', 'cloudflar', 'cloudflare', 'cloudflare a', 'cloudflare acc', 'cloudflare acce'],
       ...['cloudflare acces', 'cloudflare access', 'cloudflare ap', 'cloudflare c', 'cloudflare cl', 'cloudflare h', 'cloudflare re', 'cloudflare w'],
     ],
@@ -423,8 +481,8 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     // Each of these is on the way to the name of a shape of the third set.
     'cloudflare-queues': ['cloudflare m'],
     'cloudflare-agents': ['cloudflare a'],
-    // “web apps” is on the way to Static Web Apps, a label of the second set of Azure services.
-    'cloudflare-stream': ['cloudflare s', 'web apps'],
+    // “web apps” is on the way to Static Web Apps, a label of the second set of Azure services, and “app en” to App Engine, a label of the second set of Google Cloud services.
+    'cloudflare-stream': ['app en', 'cloud app e', 'cloud app en', 'cloudflare s', 'web apps'],
     'cloudflare-network-interconnect': ['cloudflare n', 'cloudflare ne', 'cloudflare net', 'cloudflare netw', 'cloudflare netwo', 'cloudflare networ', 'cloudflare network'],
     'cloudflare-gateway': ['cloudflare g', 'cloudflare ga', 'cloudflare gat', 'cloudflare gate', 'cloudflare gatew', 'cloudflare gatewa', 'cloudflare network f', 'cloudflare network fi'],
     // The shapes of the fourth set stand in the families Workflows and Models, whose sections come before those of the older shapes of the pack: for
@@ -448,7 +506,7 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     // whose section comes before that of Azure Container Apps: from “azure conta” to “azure container a” the shape of the earlier section leads among
     // those that are found alike; “azure container ap” leads to Azure Container Apps.
     'azure-container-apps': ['azure conta', 'azure contai', 'azure contain', 'azure containe', 'azure container', 'azure container a', 'azure container r', 'scal', 'scale', 'scale s'],
-    'gcp-compute-engine': ['virtual m', 'virtual ma', 'virtual mac', 'virtual mach', 'virtual machi', 'virtual machin', 'virtual machine'],
+    'gcp-compute-engine': ['google cloud a', 'google cloud m', 'virtual m', 'virtual ma', 'virtual mac', 'virtual mach', 'virtual machi', 'virtual machin', 'virtual machine'],
     'azure-blob-storage': ['azure container i', 'azure container in', 'azure fi', 'azure fil', 'azure file', 'azure files'],
     'azure-load-balancer': ['azure ba', 'azure lo'],
     'azure-sql-database': ['azure q', 'azure qu', 'azure que'],
@@ -461,6 +519,14 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     'azure-disk-storage': ['azure managed', 'managed'],
     'azure-files': ['azure fi'],
     'gcp-cloud-run-functions': ['event g'],
+    // The second set of Google Cloud services: each of these is on the way to the name of one of its shapes, and so are “cloud ap”, “cloud dat” and
+    // “google cloud a” above. Google Cloud Batch stands in Flow, whose section comes before that of the older shapes of the pack.
+    'cloudflare-ai-gateway': ['cloud app'],
+    'gcp-bigquery': ['google cloud b'],
+    'gcp-cloud-load-balancing': ['google cloud ba', 'google cloud h', 'google cloud sp'],
+    'gcp-cloud-sql': ['google cloud da', 'google cloud dat', 'google cloud data'],
+    'gcp-cloud-storage': ['google cloud fil', 'google cloud file', 'google cloud files'],
+    'gcp-pubsub': ['google cloud me'],
   },
 }
 /** What led, of a maker's pack alone, with its typings in the order of the letters, each once: what several sets moved is said as one. */
@@ -494,7 +560,7 @@ export function theListOfCommandsLeads(shell: Shell, state: ListState): void {
       }
     }, AS_LONG_AS_IT_TAKES)
 
-    it(`leads with what it led with for each everyday word of the two tables (${list})`, () => {
+    it(`leads with what it led with for each everyday word of the three tables (${list})`, () => {
       chooseShell(shell)
       enter(state)
       const here = state !== 'BASIC' ? 'elsewhere' : shell === 'full' ? 'fullBasic' : 'leanBasic'
@@ -502,6 +568,10 @@ export function theListOfCommandsLeads(shell: Shell, state: ListState): void {
       const leads = { ...STILL_LEADS, ...Object.fromEntries(byList.filter(([, command]) => command !== null)) }
       for (const [typed, command] of Object.entries(leads)) {
         for (const toAddAShape of [true, false]) expect(leadsTo(offered(), typed, toAddAShape).to?.id, `${toAddAShape ? '/' : ''}${typed}`).toBe(command)
+      }
+      for (const [typed, row] of Object.entries(STILL_LEADS_BY_DOOR)) {
+        expect(leadsTo(offered(), typed, true).to?.id, `/${typed}`).toBe(row.afterSlash)
+        expect(leadsTo(offered(), typed, false).to?.id, typed).toBe(state === 'BASIC' ? row.inBasic : row.elsewhere)
       }
     }, AS_LONG_AS_IT_TAKES)
   })

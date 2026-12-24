@@ -209,7 +209,16 @@ describe('a concept that not every set has drawn yet', () => {
       'azure-firewall wears egress-gateway',
       'azure-vpn-gateway wears service',
       'azure-expressroute wears service',
-      'azure-private-link wears service',
+      'azure-private-link wears service',      'gcp-app-engine wears service',
+      'gcp-batch wears automation',
+      'gcp-hyperdisk wears storage',
+      'gcp-filestore wears storage',
+      'gcp-spanner wears database',
+      'gcp-alloydb wears database',
+      'gcp-bigtable wears database',
+      'gcp-memorystore wears cache',
+      'gcp-dataflow wears service',
+      'gcp-dataproc wears service',
     ])
     const inFolders = builtInFolderConcepts().map((concept) => concept.id)
     for (const concept of WEARERS) {

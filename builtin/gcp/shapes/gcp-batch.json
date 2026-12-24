@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Batch",
+  "label": "Batch",
+  "hint": "Runs many jobs side by side on machines that Google Cloud starts and stops",
+  "like": "automation",
+  "glyph": "list-todo",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 4910
+}

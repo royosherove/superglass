@@ -29,8 +29,8 @@ export const NAMED_SERVICES: ReadonlyArray<readonly [service: string, ownWord: s
  * The shapes of the packs that name one cloud maker's services (builtin/cloudflare, builtin/azure, builtin/gcp), in each pack's own order, each with the words that are its own:
  * its label, where that word typed alone found nothing before the shape came ("pages", "r2", "d1", "queues") or found a row that no word of its
  * own names ("workers", "cdn"). The other shapes have none: a label such as "KV", "DNS", "WAF" or "Tunnel" leads with what it led with, and the shape
- * follows. Five of builtin/azure have one: "managed redis", "event hubs", "event grid", "logic apps" and "expressroute" found nothing; "Functions" found AWS Step Functions. Two of builtin/gcp have one:
- * "firestore" and "bigquery" found nothing.
+ * follows. Five of builtin/azure have one: "managed redis", "event hubs", "event grid", "logic apps" and "expressroute" found nothing; "Functions" found AWS Step Functions. Ten of builtin/gcp have one:
+ * "firestore", "bigquery", "hyperdisk", "filestore", "spanner", "alloydb", "bigtable", "memorystore", "dataflow" and "dataproc" found nothing.
  */
 export const MAKER_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
   ['cloudflare-workers', ['workers']],
@@ -118,6 +118,16 @@ export const MAKER_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: read
   ['gcp-cloud-load-balancing', []],
   ['gcp-cloud-cdn', []],
   ['gcp-cloud-dns', []],
+  ['gcp-app-engine', []],
+  ['gcp-batch', []],
+  ['gcp-hyperdisk', ['hyperdisk']],
+  ['gcp-filestore', ['filestore']],
+  ['gcp-spanner', ['spanner']],
+  ['gcp-alloydb', ['alloydb']],
+  ['gcp-bigtable', ['bigtable']],
+  ['gcp-memorystore', ['memorystore']],
+  ['gcp-dataflow', ['dataflow']],
+  ['gcp-dataproc', ['dataproc']],
 ]
 
 /**

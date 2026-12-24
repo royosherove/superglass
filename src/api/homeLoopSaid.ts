@@ -1,8 +1,9 @@
-import { HOME_LOOP_COLORS, HOME_LOOP_TRIPS, HOME_LOOP_WIDE, hiddenHomeLoopTrip, homeLoopLabel, homeLoopWide } from '../model/homeLoop'
+import { HOME_LOOP_BENDS, HOME_LOOP_COLORS, HOME_LOOP_TRIPS, HOME_LOOP_WIDE, hiddenHomeLoopTrip, homeLoopBends, homeLoopBendsKey, homeLoopLabel, homeLoopWide, trueHomeLoopBends } from '../model/homeLoop'
 import type { HomeLoopParts } from '../flags/whatChanged'
-import type { HomeLoopTrip, LostMember, NoHomeLoop, NoMember } from '../model/homeLoop'
-import type { HomeLoop, ID } from '../model/types'
+import type { HomeLoopTrip, LostBend, LostMember, NoHomeLoop, NoMember } from '../model/homeLoop'
+import type { HomeLoop, HomeLoopBendPoint, ID } from '../model/types'
 import { LIMITS } from '../model/validate'
+import { isRecord, show } from './fields'
 import { quoted, quotedWhole } from './labelSaid'
 
 /**
@@ -24,7 +25,7 @@ const OUT_AND_BACK = 'a loop goes from one shape out to another and back'
 
 const counted = (limit: number): string => limit.toLocaleString('en-US')
 
-const { loops: IN_A_DIAGRAM, loopsInAll: IN_A_DOCUMENT, loopMembers: MOST_PASSED } = LIMITS
+const { loops: IN_A_DIAGRAM, loopsInAll: IN_A_DOCUMENT, loopMembers: MOST_PASSED, loopBends: MOST_BENDS } = LIMITS
 
 /** A diagram or a document holds as many loops as a file keeps: said of one loop more, and of a batch that would leave more. */
 export const NO_MORE_LOOPS_FIT = `no more loops fit: a diagram keeps ${counted(IN_A_DIAGRAM)} and a document ${counted(IN_A_DOCUMENT)}.`
@@ -118,10 +119,69 @@ export const noPassedList = (trip: HomeLoopTrip, written: string): string => `"$
 
 export const REVERSE_BESIDE_AN_END = '"reverse" cannot be said together with "home", "end", "out" or "back": it swaps home with end and out with back.'
 
-export const NOTHING_TO_CHANGE = 'nothing to change: give "home", "end", "out", "back", "outLabel", "backLabel", "wide", "color", "hidden" or "reverse".'
+export const NOTHING_TO_CHANGE = 'nothing to change: give "home", "end", "out", "back", "outLabel", "backLabel", "wide", "color", "outBends", "backBends", "hidden" or "reverse".'
 
 /** What was sent as `wide` is no width of a loop: `written` is what was sent, as a sentence shows it. */
 export const noLoopWide = (written: string): string => `"wide" must be a number above ${HOME_LOOP_WIDE.above} and at most ${HOME_LOOP_WIDE.most}, not ${written}.`
+
+/** The name of the field that holds the points of a side of a loop. */
+type BendsField = ReturnType<typeof homeLoopBendsKey>
+
+/** How many places after the point a sentence gives a number of a point: a ten-thousandth of the way between the two tips of a loop is less than a pixel of any loop that fits a screen. */
+const BEND_PLACES = 4
+
+/** The bounds of `at` as a refusal says them: each to four places and inside the side, so that the number said is itself taken. */
+const AT_SAID = (() => {
+  const unit = 10 ** BEND_PLACES
+  return { least: Math.ceil(HOME_LOOP_BENDS.least * unit) / unit, last: Math.floor(HOME_LOOP_BENDS.last * unit) / unit } as const
+})()
+
+/** How far apart in `at` two points of a side always stand, wherever on the side they are: the least distance of the model is an angle, and is widest in `at` at the middle of the side. */
+const APART_SAID = Math.ceil(Math.sin(HOME_LOOP_BENDS.apart / 2) * 1000) / 1000
+
+const A_POINT = '{ "at": 0.5, "by": 2 }'
+
+/** What was sent as the points of a side is no list: `written` is what was sent, as a sentence shows it. */
+export const noBendsList = (field: BendsField, written: string): string => `"${field}" must be a list of points like ${A_POINT}, or null, not ${written}.`
+
+/** What is no pair of two numbers, by the number that is none where the entry is an object. */
+function noPointSaid(name: string, entry: unknown): string {
+  if (isRecord(entry)) {
+    for (const key of ['at', 'by']) {
+      const value = Object.hasOwn(entry, key) ? entry[key] : undefined
+      if (typeof value !== 'number' || !Number.isFinite(value)) return `"${name}.${key}" must be a finite number, not ${show(value)}.`
+    }
+  }
+  return `"${name}" must be a point like ${A_POINT}, not ${show(entry)}.`
+}
+
+/**
+ * Why an operation does not lay the points that it sent for a side: the reason of the model's one rule
+ * (`trueHomeLoopBends`) for the entry at `place` of the list, as the one sentence of every door, with what would
+ * be taken. A list that is too long is said by its count, and no entry of it is read.
+ */
+export function homeLoopBendRefused(field: BendsField, list: readonly unknown[], place: number, lost: LostBend): string {
+  const name = `${field}[${place}]`
+  switch (lost.why) {
+    case 'full':
+      return `"${field}" names ${counted(list.length)} points: a side of a loop holds ${MOST_BENDS} at the most.`
+    case 'near':
+      return `"${name}" stands too near "${field}[${lost.near}]": points of a side whose "at" differ by ${APART_SAID} or more are far enough apart.`
+    case 'at':
+      return `"${name}.at" must be from ${AT_SAID.least} to ${AT_SAID.last}, not ${show((list[place] as HomeLoopBendPoint).at)}.`
+    case 'by':
+      return `"${name}.by" must be above 0, not ${show((list[place] as HomeLoopBendPoint).by)}.`
+    case 'noPoint':
+      return noPointSaid(name, list[place])
+  }
+}
+
+/** A point says more than its two numbers: `property` is the name of what it says more, as a sentence shows it. */
+export const bendSaysMore = (field: BendsField, place: number, property: string): string => `"${field}[${place}]" has the property ${property}: a point holds "at" and "by" alone.`
+
+/** Points were sent beside a home or an end that is another shape: the model lets the points of a loop go there, so they are sent after it. */
+export const bendsBesideAnotherEnd = (field: BendsField): string =>
+  `"${field}" cannot be said together with another "home" or "end": the points of a loop go when one of its two shapes becomes another. Change the shapes first, and send "${field}" in the next operation of the batch.`
 
 /** What `hidden` takes: a trip of the loop, or the word that shows both again. */
 export const HIDDEN_WORDS = [...HOME_LOOP_TRIPS, 'none'] as const
@@ -211,6 +271,9 @@ function hiddenSaid(loop: HomeLoop): string | undefined {
   return trip && `the trip ${trip} hidden`
 }
 
+/** What a change did to the points of a loop: the trips for which it sent points, or that the points which stood went with a shape at an end. */
+export type BendsChanged = readonly HomeLoopTrip[] | 'gone'
+
 /** How a text of a drawing is said back: in quotation marks that it cannot close (`quoted`, or `quotedWhole` where it is said whole). */
 type TextSaid = (text: string) => string
 
@@ -226,16 +289,42 @@ function wideSaid(loop: HomeLoop): string | undefined {
   return wide === undefined ? undefined : `wide ${wide}`
 }
 
-/** What stands after a loop: the text of each trip that says one, then how wide it asks to be, then the trip that it hides; nothing where it has none of them. */
+/** A number of a point as a line says it: to four places. */
+const shortNumber = (value: number): number => Number(value.toFixed(BEND_PLACES))
+
+/**
+ * The points of a side as a line says them: each number to four places, so that a line stays short. Whoever sends
+ * these numbers back moves no point further than half of the last place. Where the short numbers would not stand
+ * by the one rule of the model (a point at the very end of its side, two that stand as near as they may, a `by`
+ * that would read as nought), the numbers are said in full: a list that is read back is never refused.
+ */
+function bendsShort(points: readonly HomeLoopBendPoint[]): readonly HomeLoopBendPoint[] {
+  const short = points.map(({ at, by }) => ({ at: shortNumber(at), by: shortNumber(by) }))
+  let stands = true
+  trueHomeLoopBends(short, () => {
+    stands = false
+  })
+  return stands ? short : points
+}
+
+/** The points that bend a trip of a loop, as an answer and the outline both word them: under the name of their field, as the list that the operation takes; none where that side is plain. */
+function bendsSaid(loop: HomeLoop, trip: HomeLoopTrip): string | undefined {
+  const points = homeLoopBends(loop, trip)
+  return points.length === 0 ? undefined : `${homeLoopBendsKey(trip)} ${JSON.stringify(bendsShort(points))}`
+}
+
+/** What stands after a loop: the text of each trip that says one, then how wide it asks to be, then the points of each side that has one, then the trip that it hides; nothing where it has none of them. */
 function afterLoop(loop: HomeLoop, say: TextSaid): string {
-  return [...HOME_LOOP_TRIPS.map((trip) => labelSaid(loop, trip, say)), wideSaid(loop), hiddenSaid(loop)].flatMap((said) => (said === undefined ? [] : [`, ${said}`])).join('')
+  return [...HOME_LOOP_TRIPS.map((trip) => labelSaid(loop, trip, say)), wideSaid(loop), ...HOME_LOOP_TRIPS.map((trip) => bendsSaid(loop, trip)), hiddenSaid(loop)]
+    .flatMap((said) => (said === undefined ? [] : [`, ${said}`]))
+    .join('')
 }
 
 /** A colour as a line says it, of a loop and of a layer: `colour` is the colour as that line shows a value. */
 export const colourSaid = (colour: string): string => `colour ${colour}`
 
 /**
- * A loop as the outline lists it under its home, with its texts whole and the trip that it hides; `name` is how the
+ * A loop as the outline lists it under its home, with its texts whole, its points and the trip that it hides; `name` is how the
  * outline names a shape, `colour` the colour of the loop as the outline shows it, where it says one.
  */
 export const homeLoopLine = (loop: HomeLoop, name: ShapeSaid, colour?: string): string =>
@@ -253,22 +342,25 @@ export const homeLoopAdded = (loop: HomeLoop, name: ShapeSaid): string => `Added
  * What stands after a change, part by part: the loop from its home on where the change named a shape, sent a list
  * or swapped (`name` says its shapes), the colour where it gave one, the text of each trip for which it sent one
  * (`texts`: the text that stands there, or that none does), how wide it asks to be where the change sent a width
- * (`wide`: the width that stands, or that it has the usual one again), and which trip is hidden where it said so
- * (`hidden`).
+ * (`wide`: the width that stands, or that it has the usual one again), the points of each side for which it sent
+ * a list or null (`bends`: the points that stand there, or that the side has none), or that the points which
+ * stood are gone where another shape at an end took them away (`bends` as 'gone'), and which trip is hidden where
+ * it said so (`hidden`).
  */
-function homeLoopNow(loop: HomeLoop, name: ShapeSaid | undefined, color: string | undefined, hidden: boolean, texts: readonly HomeLoopTrip[], wide: boolean): string[] {
+function homeLoopNow(loop: HomeLoop, name: ShapeSaid | undefined, color: string | undefined, hidden: boolean, texts: readonly HomeLoopTrip[], wide: boolean, bends: BendsChanged = []): string[] {
   return [
     ...(name ? [`now ${fromHome(loop, name)}`] : []),
     ...(color === undefined ? [] : [colourSaid(color)]),
     ...texts.map((trip) => labelSaid(loop, trip, quoted) ?? `no text ${trip}`),
     ...(wide ? [wideSaid(loop) ?? 'the usual width'] : []),
+    ...(bends === 'gone' ? ['the points that bent it are gone'] : bends.map((trip) => bendsSaid(loop, trip) ?? `no ${homeLoopBendsKey(trip)}`)),
     ...(hidden ? [hiddenSaid(loop) ?? 'both trips shown'] : []),
   ]
 }
 
 /** What an operation answers after a change: what stands now (`homeLoopNow`). */
-export function homeLoopUpdated(loop: HomeLoop, name: ShapeSaid | undefined, color: string | undefined, hidden: boolean, texts: readonly HomeLoopTrip[] = [], wide = false): string {
-  return `Updated the loop (${loop.id}): ${homeLoopNow(loop, name, color, hidden, texts, wide).join(', ')}.`
+export function homeLoopUpdated(loop: HomeLoop, name: ShapeSaid | undefined, color: string | undefined, hidden: boolean, texts: readonly HomeLoopTrip[] = [], wide = false, bends: BendsChanged = []): string {
+  return `Updated the loop (${loop.id}): ${homeLoopNow(loop, name, color, hidden, texts, wide, bends).join(', ')}.`
 }
 
 /** A loop that was added to a drawing or removed from it, as the list of what changed says it: with its trip. `name` is how the list names a shape. */

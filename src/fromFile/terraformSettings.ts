@@ -7,7 +7,9 @@
  *
  * The text is a stranger's. It is read in ONE walk, each letter once, and no pattern is asked of it. What the
  * walk keeps is bound by counts: of a block its first lines and levels, a few texts and the beginning of each;
- * of a file its first heredocs, of each its first lines. Past a bound the block is answered by what was read.
+ * of a heredoc one piece of its lines at a time, of a file the first pieces of its heredocs and, by a count of
+ * their own, the pieces behind the first. Past a bound the block is answered
+ * by what was read. A heredoc is walked to its mark whatever its length.
  */
 export interface Setting {
   /** The name of the variable, the output or the local. */
@@ -18,7 +20,7 @@ export interface Setting {
   texts: { line: number; text: string }[]
 }
 
-/** The lines of one heredoc that are not empty, without the white space around them, each with its line counted from 1. */
+/** The lines of one heredoc that are not empty, or of one piece of a long one, without the white space around them, each with its line counted from 1. */
 export interface Heredoc {
   heredoc: Setting['texts']
 }
@@ -59,13 +61,13 @@ const ENVIRONMENTS: ReadonlySet<string> = new Set([
 const PAIR_NAME = 'name'
 const PAIR_VALUE = 'value'
 
-/** How many lines of a block are read (and of a heredoc), and how many levels deep inside it. */
+/** How many lines of a block are read, and how many lines of a heredoc are one piece; and how many levels deep inside a block. */
 export const BLOCK_LINES_MOST = 400
 export const BLOCK_DEPTH_MOST = 8
 /** How many texts of one block are kept, and how many units of each. */
 export const TEXTS_MOST = 16
 export const TEXT_MOST = 400
-/** How many heredocs of a file are handed with their lines; the ones after them are walked alone. */
+/** How many heredocs of a file are handed their first piece of lines, and how many pieces behind the first the heredocs of a file are handed together; the lines after them are walked alone. */
 export const HEREDOCS_MOST = 64
 
 /** How many open braces are remembered with their words (the JSON form opens three before a block's own); a deeper one is counted alone. */
@@ -94,6 +96,10 @@ const between = (unit: string, from: string, to: string): boolean => unit >= fro
 /** A letter of a heredoc's mark, and a letter of a bare word, which may hold dots and hyphens too (`var.region`, `10.5`). */
 const inMark = (unit: string): boolean => between(unit, 'a', 'z') || between(unit, 'A', 'Z') || between(unit, '0', '9') || unit === '_'
 const inWord = (unit: string): boolean => inMark(unit) || unit === '.' || unit === '-'
+/** A blank between the mark that opens a heredoc and the end of its line. */
+const inBlank = (unit: string): boolean => unit === ' ' || unit === '\t' || unit === '\r'
+/** A unit of a heredoc's mark where it is opened: a hyphen and a letter beyond ASCII stand in a mark too. */
+const inOpenedMark = (unit: string): boolean => inMark(unit) || unit === '-' || unit > '\u007f'
 
 /** The first place from `from` on where `inside` no longer holds. */
 function endOf(text: string, from: number, inside: (unit: string) => boolean): number {
@@ -135,6 +141,8 @@ export function* settingsAndHeredocs(text: string): Generator<Setting | Heredoc 
   /** The frame of a block that met its bound of lines: no block begins before it closes. */
   let ended: number | null = null
   let handed = 0
+  /** The pieces behind the first that were handed: counted apart, so that a long heredoc takes no first piece from those after it. */
+  let later = 0
   let line = 1
 
   const answer = (read: Block): Setting | null => (read.kind === LOCALS ? null : { name: read.name, sensitive: read.sensitive, texts: read.texts })
@@ -227,27 +235,40 @@ export function* settingsAndHeredocs(text: string): Generator<Setting | Heredoc 
       key = null
     } else if (unit === '<' && next === '<') {
       const from = text[i + 2] === '-' ? i + 3 : i + 2
-      const markEnd = endOf(text, from, inMark)
-      const mark = text.slice(from, markEnd)
+      const markEnd = endOf(text, from, inOpenedMark)
+      /** Without the blanks around it, as the line that closes the heredoc is read. */
+      const mark = text.slice(from, markEnd).trim()
+      /** A heredoc opens only where the line ends behind its mark, blanks aside: elsewhere the signs and the word are passed and open nothing. */
+      const behind = endOf(text, markEnd, inBlank)
+      const opens = mark !== '' && (behind === text.length || text[behind] === '\n')
       const name = key
       key = null
-      let end = mark === '' ? -1 : text.indexOf('\n', markEnd)
-      i = mark === '' ? i + 2 : end < 0 ? text.length : end
-      const body: Setting['texts'] = []
-      for (let read = 0; end >= 0 && read < BLOCK_LINES_MOST; read++) {
+      let end = opens ? text.indexOf('\n', behind) : -1
+      i = !opens ? markEnd : end < 0 ? text.length : end
+      /** The lines of the piece that is being read, and the beginning of the first piece: what the name is set to. */
+      let piece: Setting['texts'] = []
+      let first: Setting['texts'] | null = null
+      for (let read = 1; end >= 0; read++) {
         const lineEnd = text.indexOf('\n', end + 1)
         const said = text.slice(end + 1, lineEnd < 0 ? text.length : lineEnd).trim()
         line += 1
         end = lineEnd
         i = end < 0 ? text.length : end
-        if (said === mark) break
-        if (said !== '') body.push(told(said, line))
+        const closed = said === mark
+        if (!closed && said !== '') piece.push(told(said, line))
+        if (closed || end < 0 || read % BLOCK_LINES_MOST === 0) {
+          const isFirst = first === null
+          first ??= piece.slice(0, TEXTS_MOST)
+          if (piece.length > 0 && (isFirst ? handed : later) < HEREDOCS_MOST) {
+            if (isFirst) handed += 1
+            else later += 1
+            yield { heredoc: piece }
+          }
+          piece = []
+        }
+        if (closed) break
       }
-      if (body.length > 0 && handed < HEREDOCS_MOST) {
-        handed += 1
-        yield { heredoc: body }
-      }
-      found = set(name, body.slice(0, TEXTS_MOST))
+      found = set(name, first ?? [])
     } else if (inWord(unit)) {
       const end = endOf(text, i, inWord)
       const word = text.slice(i, end)

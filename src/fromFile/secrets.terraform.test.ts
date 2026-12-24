@@ -165,10 +165,10 @@ describe('every heredoc of a Terraform file is read line by line for a name that
     expect(seemsSecret('depot.tf', body)).toMatchObject({ line: 2 })
   })
 
-  it(`reads ${BLOCK_LINES_MOST} lines of a heredoc and ${HEREDOCS_MOST} heredocs of a file: a megabyte of heredocs is one answer, and none where the line stands past a bound`, () => {
+  it(`reads a heredoc ${BLOCK_LINES_MOST} lines at a time and ${HEREDOCS_MOST} such pieces of a file: a line past the first piece is held, a megabyte of heredocs is one answer, and none where the line stands past the pieces of a file`, () => {
     const lines = (count: number): string[] => Array.from({ length: count }, () => 'PORT=8080')
     expect(seemsSecret('depot.tf', machine(...lines(BLOCK_LINES_MOST - 2), `DEPOT_PASS=${VALUE}`), true, 1_000_000)).toMatchObject({ line: BLOCK_LINES_MOST + 2 })
-    expect(seemsSecret('depot.tf', machine(...lines(BLOCK_LINES_MOST), `DEPOT_PASS=${VALUE}`), true, 1_000_000)).toBeNull()
+    expect(seemsSecret('depot.tf', machine(...lines(BLOCK_LINES_MOST), `DEPOT_PASS=${VALUE}`), true, 1_000_000)).toMatchObject({ line: BLOCK_LINES_MOST + 4 })
     const one = machine(FIRST, `DEPOT_PASS=${VALUE}`)
     const many = one.repeat(12_000)
     expect(many.length).toBeGreaterThan(1_000_000)

@@ -829,6 +829,8 @@ updateLayer sheetShape: refused
 updateLayer solid: refused
 updateLayer visible: refused
 updateLoop back: refused
+updateLoop backBends: refused
+updateLoop backBends[] (a name): refused
 updateLoop backLabel: kept
 updateLoop back[]: refused
 updateLoop color: refused
@@ -842,6 +844,8 @@ updateLoop loop.home: refused
 updateLoop loop: refused
 updateLoop op: refused
 updateLoop out: refused
+updateLoop outBends: refused
+updateLoop outBends[] (a name): refused
 updateLoop outLabel: kept
 updateLoop reverse: refused
 updateLoop wide: refused

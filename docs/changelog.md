@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Google Cloud services has ten more shapes, twenty-two in all: App Engine, Batch, Hyperdisk, Filestore,
+  Spanner, AlloyDB, Bigtable, Memorystore, Dataflow and Dataproc. Type "/" and a name such as Google
+  Cloud Spanner, or open the Library by pack. Typing spanner finds Google Cloud Spanner, and add-shape
+  takes a name such as Google Cloud Bigtable. The shapes are our own drawings.
+- Record: a recording that you open again from More, Recordings plays and saves as you recorded
+  it. Every shape shows its icon and its plain name, as in the video that you save right after Stop.
+- Your agent can now bend a side of a loop. Ask it to add a point, move one or take one off: it
+  sends the points of that side with `updateLoop` (`outBends`, `backBends`) and reads them back
+  from the outline.
 - An agent or a script can ask for a legend of the lines of a drawing (the operation `addLegend`).
   You then find a zone named Legend under the drawing, with a small sample of each kind of line and
   a few words beside it, the most used kind first. It is made of ordinary shapes, so you can move

@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Dataflow",
+  "label": "Dataflow",
+  "hint": "Works on data on Google Cloud as it streams in or in batches, step by step",
+  "like": "service",
+  "glyph": "git-branch",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 4980
+}

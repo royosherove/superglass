@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Spanner",
+  "label": "Spanner",
+  "hint": "A relational database on Google Cloud that spreads over regions and stays consistent",
+  "like": "database",
+  "glyph": "badge-check",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 4940
+}
