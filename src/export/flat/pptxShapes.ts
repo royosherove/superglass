@@ -1,7 +1,10 @@
 import type PptxGenJS from 'pptxgenjs'
 import { cornerRadius, hexagonInset, parallelogramSkew } from '../../geometry/outline'
-import { zoneTitle } from '../../geometry/zoneTitle'
+import { cornerArcAt, roundForTitle, zoneTitle } from '../../geometry/zoneTitle'
+import { radiusDrawn } from '../../model/radiusWord'
 import type { Color, ID } from '../../model/types'
+import { measureMono } from '../monoWords'
+import { blockWidth, measureText, wrapText } from '../text'
 import { artBox } from './build'
 import { insideTitle } from './deck'
 import type { Box, PathCommand, Pt } from './path'
@@ -28,7 +31,7 @@ import {
   tightBox,
 } from './pptxSlide'
 import type { LineProps, Mapping, Seat, ShapeName, Slide, SlideLink, TextOptions } from './pptxSlide'
-import { canCapRadius, DASHES_ROLE, LABEL_PAD, seatedSign, WALL_ROLE } from './symbols'
+import { canCapRadius, DASHES_ROLE, LABEL_PAD, WALL_ROLE } from './symbols'
 import type { FlatImage, FlatKey, FlatLabel, FlatPart, FlatShape, FlatZoneSign } from './types'
 
 /**
@@ -86,7 +89,36 @@ function adjustment(units: number, m: Mapping): number {
 function addPreset(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink | null): void {
   const own = shape.rotation ? null : shape.label
   addPresetBody(slide, shape, own, m, link)
-  if (shape.label && !own) addTextBox(slide, shape, shape.label, m, `${singleLine(shape.name)} (label)`, link)
+  if (shape.label && !own) addTextBox(slide, shape, shape.kind === 'zone' ? titleWithNoRadius(shape, shape.label) : shape.label, m, `${singleLine(shape.name)} (label)`, link)
+}
+
+/**
+ * How far east the round corners of a zone move its sign and its title in the flat shapes: what the arc of the
+ * corner takes at the top of their row. A slide takes it off again: there both stand as in a zone that says no
+ * radius, where the text of its rounded rectangle begins.
+ */
+function arcTaken(zone: FlatShape): number {
+  // The corner that the flat shapes laid by: at most half the short side of what a part of a large drawing keeps of the zone.
+  const radius = radiusDrawn('zone', { width: zone.width, depth: zone.height }, { radius: zone.radius })
+  const { north } = zoneTitle({ width: 0, fontSize: 0 })
+  return cornerArcAt(roundForTitle(radius), north)
+}
+
+/**
+ * The title of a turned zone for its level text box, laid as in a zone that says no radius: begun with the arc
+ * taken off, and wrapped anew in the room that the arcs of both corners took from its rows.
+ */
+function titleWithNoRadius(zone: FlatShape, label: FlatLabel): FlatLabel {
+  const arc = arcTaken(zone)
+  if (arc === 0) return label
+  const signWidth = zone.sign ? 2 * zone.sign.radius : 0
+  const x = label.x - arc
+  // The title says how wide the zone stands: it begins this far in from the west edge, which lies half a width west of the middle.
+  const width = 2 * (zoneTitle({ width: 0, fontSize: 0 }, signWidth).west - x)
+  const maxWidth = zoneTitle({ width, fontSize: label.fontSize }, signWidth).width
+  const measure = label.font === 'mono' ? measureMono : measureText
+  const lines = wrapText(label.text, maxWidth, label.fontSize, label.bold, { italic: label.italic, measure, wholeWords: label.wholeWords })
+  return { ...label, x, maxWidth, lines, width: blockWidth(lines, label.fontSize, label.bold, label.italic, measure), height: lines.length * label.lineHeight }
 }
 
 function addPresetBody(slide: Slide, shape: FlatShape, label: FlatLabel | null, m: Mapping, link: SlideLink | null): void {
@@ -288,8 +320,9 @@ function addRoundMark(slide: Slide, seat: Seat, mark: RoundMark, name: string, m
 function addZoneSign(slide: Slide, shape: FlatShape, sign: FlatZoneSign, name: string, m: Mapping, pictures: ReadonlyMap<string, string | null>, link: SlideLink | null): void {
   const data = pictures.get(signPictureKey(sign))
   if (!data) return
-  // Seated as in a zone that says no radius, where the title of a slide begins: the two stay together.
-  const { x, y, radius } = seatedSign(sign, sign.art, shape.width, shape.height, 2 * sign.radius)
+  // Seated in the zone as it stands, with the arc of a round corner taken off: beside the title of a slide.
+  const { y, radius } = sign
+  const x = sign.x - arcTaken(shape)
   // The box is counted from the middle of the zone and never turned.
   const frame = frameOf({ ...shape, rotation: 0 }, { minX: x - radius, minY: y - radius, maxX: x + radius, maxY: y + radius }, m)
   slide.addImage({ ...frame, path: `${sign.artwork}.png`, data, objectName: name, altText: sign.says, ...(link ? { hyperlink: { ...link } } : {}) })
