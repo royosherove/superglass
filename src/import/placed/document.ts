@@ -4,6 +4,7 @@ import { clamp, footprintBounds, footprintUnion, rectCenter } from '../../model/
 import { group } from '../../model/group'
 import { cleanText, cutTo } from '../../model/line'
 import type { ArchDocument, EdgeItem, EdgeStyle, Layer, NodeItem, ShapeKind, Vec2 } from '../../model/types'
+import { drawingNameOf } from '../drawingName'
 import { labelSigns } from '../labelSigns'
 import { leaveOut, leftOutOf } from '../leftOut'
 import type { Tally } from '../leftOut'
@@ -57,17 +58,6 @@ export interface Placed {
 
 /** The least turn that is kept, in degrees: a smaller one is the noise of a hand. */
 const LEAST_TURN = 1
-
-/** The name of a file without its ending. */
-function withoutEnding(fileName: string): string {
-  const ending = fileName.lastIndexOf('.')
-  return ending < 0 ? fileName : fileName.slice(0, ending)
-}
-
-/** The name of the diagram of a file: the name of the file without its ending, cleaned as a name of the model is and cut at a whole letter. Nothing: the app's name for a new diagram. */
-function nameOf(fileName: string): string | undefined {
-  return cutTo(cleanText(withoutEnding(fileName), 'name'), IMPORT_LIMITS.name).trim() || undefined
-}
 
 /** Cleans every label as a label of the model is and cuts it to the characters that a diagram keeps of one, at a whole letter, and of all the labels of a file together: a later one is empty. */
 function labelsWithin(tally: Tally): (label: string) => string {
@@ -143,7 +133,7 @@ export function placedDocument(fileName: string, placed: Placed): { doc: ArchDoc
 
   const tally: Tally = new Map()
   const labelOf = labelsWithin(tally)
-  const doc = createDocument(nameOf(fileName))
+  const doc = createDocument(drawingNameOf(fileName))
   doc.layers = layersOf(placed.layers, tally)
   doc.groundLayerId = doc.layers[0].id
   doc.factory = { scenarios: [], kinds: [], office: { ...DEFAULT_FACTORY_DOC.office }, kept: [] }

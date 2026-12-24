@@ -64,6 +64,13 @@ export function carried(type: 'paste' | 'drop' | 'dragover' | 'cut', held: Recor
   return event.defaultPrevented
 }
 
+/** A letter that a browser is about to type where the caret of the page stands: true where the look cancelled it and took the step itself. */
+export function letter(data: string): boolean {
+  const event = new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data })
+  act(() => void surface().dispatchEvent(event))
+  return event.defaultPrevented
+}
+
 /** The input method ends; the look reads the page once the browser has written what it composed. */
 export async function composed(data = ''): Promise<void> {
   act(() => void surface().dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data })))

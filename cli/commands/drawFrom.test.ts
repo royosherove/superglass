@@ -166,6 +166,24 @@ describe('superglass draw-from', () => {
     }
   })
 
+  it('judges a line of a trace name by name: a pair behind a name of its line that is set to a hidden part is refused with the line of the text, nothing is stored, and it is printed with --send-anyway', async () => {
+    const files = await folder('later-name-files')
+    const dir = await folder('later-name')
+    const value = ['Made7Up', 'sorter', '0042'].join('-')
+    const name = 'depot-trace-later-name.json'
+    const text = madeTrace([says('exception.message', `sign-in failed: ${'pass'}${'word'}=<hidden>`), says(`${'db.pass'}${'word'}`, value)], 'one line')
+    await writeFile(path.join(files, name), text)
+    const ran = await arch3d(['draw-from', path.join(files, name)], { cwd: dir })
+    expect(ran.code).toBe(EXIT.refused)
+    expect(ran.out).toBe('')
+    expect(ran.err).toContain(`"${name}" seems to hold a secret (line 1: a password set to a plain value under its name). Nothing was sent to any agent. To print it all the same, add --send-anyway.`)
+    expect(ran.err).not.toContain(value)
+    expect(await readdir(dir)).toEqual([])
+    const anyway = await arch3d(['draw-from', path.join(files, name), '--send-anyway'], { cwd: await folder('anyway-later-name') })
+    expect(anyway.code).toBe(EXIT.ok)
+    expect(fenced(anyway.out)).toContain(value)
+  })
+
   it('judges a Terraform file by its blocks too: a short name set to a plain text in an environment, a field of a private key and the text of a kept secret are refused with their line, and printed with --send-anyway', async () => {
     const files = await folder('terraform-files')
     const dir = await folder('terraform')

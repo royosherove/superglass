@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { HEAD_MOST_BYTES, NAME_MOST_LETTERS } from './keptTakeBounds'
+import { HEAD_HEADER, HEAD_MOST_BYTES, HEAD_MOST_WRITTEN, NAME_MOST_LETTERS } from './keptTakeBounds'
 import { TAKE_MOST_MS } from './take'
 import { askForget, askKeep, askKeptList, bytesOfTake, folderAnswers, headOf, MOST_LISTED, takeWrittenAside } from './takesKept'
 import { answersAPage, doorRefuses, doorSays, folderStandIn, neverAnswers, NO_FOLDER } from './takesKeptTestkit'
@@ -39,10 +39,32 @@ describe('the head that goes beside a take', () => {
 })
 
 describe('the doors of the folder of recordings', () => {
-  it('a keep sends the bytes under the type of bytes with the head in its address, and answers the name that the server gave', async () => {
+  it('one keep asks the door alone: the bytes under the type of bytes, the head in its header, and the answer is the name that the server gave', async () => {
     const folder = folderStandIn()
     expect(await askKeep(BYTES, HEAD)).toEqual({ take: '1'.padStart(32, '0') })
-    expect(folder.asked).toEqual([{ door: 'keep', method: 'POST', head: HEAD, take: null, type: 'application/octet-stream', bytes: BYTES, hasBody: true, keepalive: false }])
+    expect(folder.asked).toEqual([{ door: 'keep', method: 'POST', behind: '', head: HEAD, take: null, type: 'application/octet-stream', bytes: BYTES, hasBody: true, keepalive: false }])
+  })
+
+  const code = (...codes: number[]): string => String.fromCodePoint(...codes)
+
+  it.each([
+    ['letters of other scripts', code(0x4e2d, 0x6587, 0x20, 0x5d0, 0x5d1, 0x20, 0x416, 0x3b1)],
+    ['signs beyond the first plane', code(0x1f3d7, 0x20, 0x10348, 0x1f600)],
+    ['one lone half', `Kiln ${code(0xd83d)} yard`],
+    ['a quote', `Kiln ${code(0x22)}two${code(0x22)}`],
+    ['a backward slash', `Kiln${code(0x5c)}yard`],
+    ['the sign of percent', `50${code(0x25)} of ${code(0x25)}41`],
+    ['a plus', `Kiln ${code(0x2b)} yard`],
+    ['a comma', `Kiln${code(0x2c)} yard`],
+    ['a tab and a line break', `Kiln${code(0x09)}and${code(0x0a)}yard`],
+    ['200 letters beyond the first plane', code(0x1f3d7).repeat(200)],
+  ])('the header of a keep holds the head of any name in the letters that a header takes, no longer than the server reads: %s', async (_what, name) => {
+    folderStandIn()
+    const sent = vi.spyOn(globalThis, 'fetch')
+    const head = headOf(name, MADE, 1200)
+    await askKeep(BYTES, head)
+    const written = new Headers(sent.mock.calls[0][1]?.headers).get(HEAD_HEADER) ?? ''
+    expect([/^[\w.!~*'()%-]+$/.test(written), written.length <= HEAD_MOST_WRITTEN, decodeURIComponent(written)]).toEqual([true, true, head])
   })
 
   it('a forget names the take in its address, sends no body and outlives the page that sent it', async () => {
@@ -50,7 +72,7 @@ describe('the doors of the folder of recordings', () => {
     const kept = await askKeep(BYTES, HEAD)
     const take = kept && 'take' in kept ? kept.take : ''
     expect(await askForget(take)).toEqual({ forgotten: true })
-    expect([folder.at('forget'), folder.kept.size]).toEqual([[{ door: 'forget', method: 'POST', head: null, take, type: null, bytes: null, hasBody: false, keepalive: true }], 0])
+    expect([folder.at('forget'), folder.kept.size]).toEqual([[{ door: 'forget', method: 'POST', behind: `?take=${take}`, head: null, take, type: null, bytes: null, hasBody: false, keepalive: true }], 0])
   })
 
   it.each(NO_FOLDER)('no folder: %s', async (_kind, answer) => {
@@ -203,7 +225,7 @@ describe('the list of the kept takes, which may be the text of a stranger', () =
 
   it('is asked with no body, and reads three takes in the order in which the server says them', async () => {
     const { answer, folder } = await listed([row(7), row(5), row(3)])
-    expect(folder.asked).toEqual([{ door: 'list', method: 'POST', head: null, take: null, type: null, bytes: null, hasBody: false, keepalive: false }])
+    expect(folder.asked).toEqual([{ door: 'list', method: 'POST', behind: '', head: null, take: null, type: null, bytes: null, hasBody: false, keepalive: false }])
     expect(answer).toEqual({
       takes: [7, 5, 3].map((n) => ({ take: hex(n), name: `Kiln ${n}`, made: Date.UTC(2031, 4, 10 + n, 9, 30), ms: 1000 * n })),
       passedOver: 0,

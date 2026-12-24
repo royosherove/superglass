@@ -347,6 +347,7 @@ describe('a take is kept when its recording ends', () => {
     ['take-too-large', NOT_KEPT.tooLarge],
     ['cannot-keep', NOT_KEPT.cannotWrite(RECORDINGS_FOLDER)],
     ['busy', NOT_KEPT.other],
+    ['bad-head', NOT_KEPT.other],
   ])('a folder that answers %s: one sentence of the page, the take still in hand and not kept', async (code, said) => {
     folderStandIn({ keep: () => doorRefuses(507, code), list: listsOneTake })
     taken()

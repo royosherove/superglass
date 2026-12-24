@@ -50,6 +50,16 @@ export function exportInstead(forms: readonly OtherProgram[]): string {
   return `${NAME.display} does not read ${inARow(words, 'or')} files: export ${inARow(EXPORT_INSTEAD, 'or')} instead.`
 }
 
+/**
+ * What is said while files of other 3D programs are held over the stage: that letting go adds them as files, that
+ * they are not read, and what to export instead. One file is said by its form, several by none: each has no more
+ * letters than the longest hint of the stage (109).
+ */
+export function heldNotRead(form?: OtherProgram): string {
+  if (form) return `Drop to add it as a file. ${exportInstead([form])}`
+  return `Drop to add these as files. ${NAME.display} does not read them: export ${inARow(EXPORT_INSTEAD, 'or')} instead.`
+}
+
 /** What files are told while presenting, as they come over the page: nothing changes before a room. */
 export const WHILE_PRESENTING = 'Leave presenting to add files'
 

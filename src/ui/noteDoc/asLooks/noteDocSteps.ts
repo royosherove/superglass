@@ -98,6 +98,15 @@ function asWords(text: string): string {
 export const saysNoWords = (text: string): boolean => asWords(text).trim() === ''
 
 /**
+ * The text of a block of code as a note keeps it, by the one reader of blocks: what is not seen in it is one
+ * blank each, tabs and line breaks stay. Empty where a note keeps no block of it: it holds no letter.
+ */
+export function asCode(text: string): string {
+  const [block] = readExplanation([{ block: 'code', text }], AS_NOTE).blocks
+  return block?.block === 'code' ? block.text : ''
+}
+
+/**
  * Blocks or lines as one text to compare them by. A picture is megabytes: it is said by a number, the same
  * picture by the same number, so that two notes are compared in the time of their words and their code.
  */
@@ -677,6 +686,12 @@ export function typed(blocks: readonly ExplanationBlock[], at: Caret | Range, te
 /** The kind of the line that Enter begins after a line of this kind: a heading is followed by a paragraph. */
 const kindAfter = (kind: LineKind): LineKind => (kind === 'heading' ? 'text' : kind)
 
+/** A line of words parted at a place inside it, as Enter parts it: the words after the place are a line of the kind that follows. */
+const partedAt = (line: Line, offset: number): [Line, Line] => [
+  { ...line, runs: part(line.runs, 0, offset) },
+  { kind: kindAfter(line.kind), runs: part(line.runs, offset, Number.POSITIVE_INFINITY) },
+]
+
 /**
  * Enter. Inside a line: the words after the caret are a line of their own. At the end of a line: a line with no
  * words opens after it. In an open item of a list: the item becomes a paragraph, which is how a list is left.
@@ -695,9 +710,8 @@ export function newParagraph(blocks: readonly ExplanationBlock[], at: Caret, aro
   if (!here) return refused(NO_SUCH_PLACE)
   if (standsWhole(lines[here.line])) return settled({ lines, line: here.line + here.offset - 1, offset: 0, opens: 'text' }, around)
   if (here.offset === 0) return refused(NOTHING_ABOVE)
-  const { kind, runs } = lines[here.line]
-  if (here.offset === wordsOfRuns(runs).length) return settled({ lines, ...here, opens: kindAfter(kind) }, around)
-  lines.splice(here.line, 1, { ...lines[here.line], runs: part(runs, 0, here.offset) }, { kind: kindAfter(kind), runs: part(runs, here.offset, Number.POSITIVE_INFINITY) })
+  if (here.offset === lengthOf(lines[here.line])) return settled({ lines, ...here, opens: kindAfter(lines[here.line].kind) }, around)
+  lines.splice(here.line, 1, ...partedAt(lines[here.line], here.offset))
   return settled({ lines, line: here.line + 1, offset: 0 }, around)
 }
 
@@ -723,6 +737,50 @@ export function pictureLaid(blocks: readonly ExplanationBlock[], at: Caret | Ran
   if (laid.length > bounds.blocks) return refused(BLOCKS_FULL)
   if (marksOfBlocks(laid).length > bounds.text) return refused(NO_ROOM)
   return { ok: true, blocks: laid, caret: { ...homesOf(laid)[after + 1], offset: 0, opens: 'text' } }
+}
+
+/** Where a caret stands among the lines, or where a range stood once it is taken out of them; null where that is no place of the note. */
+function standingIn(blocks: readonly ExplanationBlock[], lines: Line[], at: Caret | Range): Laid | null {
+  if ('from' in at) {
+    const ends = endsOf(blocks, lines, at)
+    return ends && cutOut(lines, ...ends)
+  }
+  if (at.opens !== undefined) {
+    const after = openAfter(blocks, at)
+    return after === null ? null : { lines, line: after, offset: 0, ...openAs(at.opens, at.level) }
+  }
+  const here = stoodAt(blocks, lines, at)
+  return here && { lines, ...here }
+}
+
+/**
+ * The lines with a block of code as a line of its own where a caret stands, and the caret after the block: in
+ * the place of the line with no words yet; beside a line that stands whole, under it where the caret stands
+ * after it and above it where before; above a line of words from its start, under it from its end, and from a
+ * place inside it between its words, parted as Enter parts them.
+ */
+function codeInto(caret: Laid, code: Code): Laid {
+  const whole: Line = { kind: 'text', runs: [], code }
+  const lines = [...caret.lines]
+  const here = caret.opens === undefined ? lines[caret.line] : undefined
+  const inside = here !== undefined && !standsWhole(here) && caret.offset > 0 && caret.offset < lengthOf(here)
+  const line = caret.opens !== undefined || caret.offset > 0 ? caret.line + 1 : caret.line
+  if (inside) lines.splice(caret.line, 1, ...partedAt(here, caret.offset))
+  lines.splice(line, 0, whole)
+  return { lines, line, offset: 1 }
+}
+
+/**
+ * A block of code laid as a line of its own where a caret stands, or in place of a range (`codeInto`), with its
+ * text as a note keeps it (`asCode`). The caret stands after the block: what is typed next is a line under it.
+ * A text of which a note keeps no block is not laid.
+ */
+export function codeLaid(blocks: readonly ExplanationBlock[], at: Caret | Range, text: string): Stepped {
+  if (text.length > bounds.text) return refused(NO_ROOM)
+  const kept = asCode(text)
+  if (kept === '') return refused(NOT_SAID)
+  const caret = standingIn(blocks, linesOf(blocks), at)
+  return caret ? settled(codeInto(caret, { block: 'code', text: kept })) : refused(NO_SUCH_PLACE)
 }
 
 /** A run with a mark put on or taken off. */

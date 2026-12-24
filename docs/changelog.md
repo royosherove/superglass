@@ -4,9 +4,10 @@
 
 - A diagram in a web page can be turned by a cube. In the 3D view the view cube of the app stands in
   the bottom right corner: click a side, an edge or a corner of it to look from there, or drag it.
-  Beside it, where the diagram is not too small, one line says how to turn the diagram on your computer: hold Alt, or Option on a Mac,
-  and drag, or drag with the right button; on a phone, one finger drawn sideways. The line goes once
-  you have turned the diagram or closed it, and the question mark in its place brings it back.
+  Beside it, where the diagram is not too small, one line says how to turn it on your computer:
+  hold Alt, or Option on a Mac, and drag, or drag with the right button; on a phone, one finger
+  drawn sideways. The line goes once you have turned the diagram or closed it, and the question
+  mark in its place brings it back.
 - A diagram in a web page can be played. Where it has something to play, its bar has a Play button:
   dots travel along the connectors and the bands of a Sankey, and arrowheads travel round the loops,
   as Play data flow does in the Basic interface. The button then stops it, and so does the space bar
@@ -14,6 +15,32 @@
   scenario of an AI factory is not run there: its connectors play. A block that you pasted before
   has the cube and Play once the viewer is published again, unless its page has a viewer of its own
   beside it.
+- The example "A bike share: six threats and which have a response" (File, Browse examples,
+  Security) now tells its story step by step: "From a threat to its response". Press Shift+2 for
+  the Story view: Space plays it, and the keys ' and ; go a step on and back. Eight captions walk
+  from a threat to the incident whose response covers it, and end at the two threats that have no
+  response.
+- The check for secrets reads the names on a line one after another, and stops at a password, a
+  secret, a token or a key that is set to a plain value there.
+- A bar of a Sankey that you placed by hand goes back to the Sankey when you let it go right beside
+  where the Sankey would put it. A bar that you drop exactly on its evenly spaced place in its column
+  stays there.
+- The example "Agent platform 2027" opens from a higher camera, so more of the names of its
+  shapes can be read and the pictures on its shapes are larger. Its three saved views keep their
+  names, and a copy you saved before opens as you saved it.
+- When a DOT file gives a node a size that cannot be used (zero, a negative number, a word), the
+  shape gets its usual size and the message after opening now counts it. A diagram opened from an
+  Excalidraw, a Gliffy or a DOT file is named after the file alone: no folder, and one space
+  where the name had several.
+- Phases: the right-click menu goes with a shape to where the phase shown draws it. Show a later
+  phase, move a shape, then press Alt+Shift+Enter: the menu opens at the shape you see. A right
+  click on a handle of that shape opens the shape's menu there too, and a long press with a finger
+  or a pen finds the shape and the connector to it where they are drawn.
+- Paste code into a sticky note under "As it looks". When the text that you paste or drop holds
+  code between two fences (a line of three backticks or tildes before it and after it), the code
+  comes in as code, line for line, and the other lines come in as words. The name of a language
+  after the opening fence is left out; where more than one word follows that fence, the text
+  comes in as words or not at all. One Undo takes the whole paste back.
 - When a file that an older version saved opens with findings about running it listed again, the
   message now has the button Mark all findings as intended. One press marks every listed finding
   that can be left as it is, and one Undo takes the marks back. The button is there while that
@@ -90,7 +117,9 @@
   Backspace. A note whose code names a language after its opening fence is still typed as Markdown.
 - An FBX, Collada, USD or Blender file dropped on a drawing is kept as a file, and Superglass
   says in one sentence that it does not read that kind of file and what to export instead: an
-  STL, an OBJ or a GLB. It says so too where the file is too large to keep.
+  STL, an OBJ or a GLB. It says so too where the file is too large to keep. Where your system
+  knows a Collada, USD or Blender file by its kind, the hint says so while you hold the file over
+  the drawing, before you let go.
 - Phases: the bar of buttons over a selection stands at the selected shape where the phase shown
   draws it, and clear of it, flat and in 3D. Move a shape with a later phase shown, then step
   through the phases: the bar goes with the shape, and in the first phase it stands where it

@@ -27,6 +27,8 @@ const REVIEW = 'n_review'
 const SOUTH_PX = 130
 /** How far north of its row the pointer carries "Review" for what hangs under a shape: there the stage has room under it in both interfaces. */
 const NORTH_PX = 130
+/** How far west the pointer carries "Review" as well for the menu by its key: the menu slides along its upright edge to stay in the stage, so the place of that edge says where its point is. */
+const WEST_PX = 130
 /** The tip of the marker stands this near the middle of the upper edge of its shape, at every zoom: 8 px over the edge, or over the name where the name stands there. */
 const MARKER_NEAR_PX = 50
 /** The box of a flag stands this near the middle of its shape: a flag stands at a corner. */
@@ -43,6 +45,8 @@ const MENU_BESIDE_PX = 8
 const AT_SHAPE_PX = 60
 /** A card in a corner of the stage stands this far from the side edge, on a whole pixel. */
 const CORNER_EDGE_PX = 8 + 1
+/** How far outside the frame round a selection a right click still counts as one on its handles. */
+const HANDLE_REACH_PX = 64
 const HOVER_CARD = '.whatis'
 const OPEN_CARD = '.whatis-open__card'
 const STATE_MENU = '.state-menu'
@@ -104,14 +108,14 @@ async function show(page: Page, name: string): Promise<void> {
   await viewAtRest(page)
 }
 
-/** "Review" carried that far down the page from its row by the pointer with "Pilot" shown, selected still: where the file keeps it and where it is drawn from "Pilot" on. */
-async function carriedBy(page: Page, down: number): Promise<{ first: Place; drawn: Place }> {
+/** "Review" carried that far down the page from its row, and that far across it, by the pointer with "Pilot" shown, selected still: where the file keeps it and where it is drawn from "Pilot" on. */
+async function carriedBy(page: Page, down: number, across = 0): Promise<{ first: Place; drawn: Place }> {
   await show(page, 'Pilot')
   const grip = await shapeOnPage(page, REVIEW)
   await page.mouse.move(grip.x, grip.y)
   await page.mouse.down()
-  await page.mouse.move(grip.x, grip.y + down / 2, { steps: 4 })
-  await page.mouse.move(grip.x, grip.y + down, { steps: 4 })
+  await page.mouse.move(grip.x + across / 2, grip.y + down / 2, { steps: 4 })
+  await page.mouse.move(grip.x + across, grip.y + down, { steps: 4 })
   await page.mouse.up()
   await viewAtRest(page)
   return { first: await nodePosition(page, REVIEW), drawn: (await drawnAt(page, REVIEW))! }
@@ -300,6 +304,19 @@ async function restAt(page: Page, spot: Spot): Promise<void> {
   await page.mouse.move(spot.x, spot.y, { steps: 6 })
 }
 
+/** How far across the page a spot is from the nearer upright edge of a box: a menu opens with such an edge at its point. */
+const edgeApart = (box: Box, spot: Spot): number => Math.min(Math.abs(spot.x - box.x), Math.abs(spot.x - box.x - box.width))
+
+/** How far outside a box a spot lies along the page's worse axis: a right click counts as one on a handle within a reach of the frame along both. */
+const outside = (box: Box, spot: Spot): number => Math.max(box.x - spot.x, spot.x - box.x - box.width, box.y - spot.y, spot.y - box.y - box.height)
+
+/** Whether a handle of the selection has the pointer: something of the scene is under it, and no shape is. */
+const onHandle = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const { bridge, useUI } = window.__app
+    return bridge.root!.internal.hovered.size > 0 && useUI.getState().hoveredNodeId === null
+  })
+
 test.beforeEach(async ({ page }) => {
   await withBothMarks(page)
 })
@@ -432,6 +449,45 @@ for (const [said, shell] of INTERFACES) {
 
     await restAt(page, await onPage(page, drawn))
     await expect.poll(() => cornerCardStands(page, drawn), 'with "Pilot" shown').toBe('in a corner, off its shape and its dots')
+    expect(errors).toEqual([])
+  })
+
+  test(`${said}: the menu asked by its key and a right click on a handle of the selection go by the shape where the phase shown draws it, flat, at each press on a phase`, async ({ page }) => {
+    const errors = await openApp(page, EXAMPLE + shell)
+    await viewAtRest(page)
+    const { first, drawn } = await carriedBy(page, -NORTH_PX, -WEST_PX)
+    await pressOrRun(page, 'view.fit')
+    await viewAtRest(page)
+
+    for (const [phase, at, left] of [
+      ['Pilot', drawn, first],
+      ['Today', first, drawn],
+    ] as const) {
+      const shown = `with "${phase}" shown`
+      await show(page, phase)
+      expect(await selected(page)).toEqual([REVIEW])
+      await page.mouse.move(2, 2)
+
+      // The menu by its key opens with its point at the middle of the shape where it is drawn: an upright edge of it stands there.
+      const [middle, away] = [await onPage(page, at), await onPage(page, left)]
+      await pressOrRun(page, 'stage.menu')
+      await expect(shapeMenu(page)).toBeVisible()
+      const byKey = (await shapeMenu(page).boundingBox())!
+      expect(edgeApart(byKey, away) - edgeApart(byKey, middle), `the menu by its key stands at the shape as drawn, ${shown}`).toBeGreaterThan(Math.abs(middle.x - away.x) / 2)
+      await page.keyboard.press('Escape')
+      await expect(shapeMenu(page)).toHaveCount(0)
+
+      // The corner handle on the sides away from the place where the shape is not drawn: out of the reach of a frame there.
+      const body = await bodyOnPage(page, at)
+      const handle = { x: middle.x < away.x ? body.x : body.x + body.width, y: middle.y < away.y ? body.y : body.y + body.height }
+      expect(outside(await bodyOnPage(page, left), handle), `the handle lies out of the reach of a frame at the other place, ${shown}`).toBeGreaterThan(HANDLE_REACH_PX)
+      await restAt(page, handle)
+      await expect.poll(() => onHandle(page), `a handle has the pointer, ${shown}`).toBe(true)
+      await page.mouse.click(handle.x, handle.y, { button: 'right' })
+      await expect(shapeMenu(page), `a right click on a handle opens the menu of the shape, ${shown}`).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(shapeMenu(page)).toHaveCount(0)
+    }
     expect(errors).toEqual([])
   })
 }

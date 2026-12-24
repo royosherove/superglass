@@ -25,14 +25,14 @@ import { layoutSaid } from './testkit'
  * every name's block from the label font's own advances, the four lines under shapes that the app has as the
  * diagram opens, as the stage paints them (the two sources that send by themselves, Mail agent and Access
  * policy); no bar of the interface, no layer's tab, no tag, and the font's table where
- * the browser measures the words. So its number is its own: with the stack it holds 37 names, five of them on
- * two lines, where the app shows 38 with six (measured in the app).
+ * the browser measures the words. So its number is its own: it holds 41 names, and 41 with the stack, none of
+ * them on two lines.
  */
 
 const STAGE = { width: 932, height: 614 }
 /** That stage and those of the two shorter windows the reference's own test tries: 1366 x 650 and 1280 x 600. */
 const WINDOWS = [STAGE, { width: 1018, height: 544 }, { width: 932, height: 494 }]
-const OVERVIEW = orbitPose([-70, 390, 100], 45, 41, 6600)
+const OVERVIEW = orbitPose([-20, 470, 0], 34, 57, 6550)
 /** The four lines under shapes as the stage paints them, in pixels of the stage (measured in the app): "every 30 days", "every 15 min", "4 at once, 2 min", "allowed 100%". */
 const LINES: Record<string, { width: number; height: number }> = {
   'Month-end': { width: 69, height: 18 },
@@ -190,49 +190,47 @@ describe('the reference as it opens in 3D, by the rule alone', () => {
     for (const label of ['Month-end', 'Partner', 'Task board']) expect(shown.has(label), label).toBe(true)
   })
 
-  it('holds 37 names with the stack, as the app lays them out, five of them on two lines: the bar on paper (the app, with its tabs, bars and the browser’s measure, shows 38)', () => {
+  it('holds 41 names with the stack, as the app lays them out, none of them on two lines: the bar on paper', () => {
     const stacked = layOutNames(open.asks, open.stage, { stack: true })
     expect(stacked.names.size).toBe(STACKED)
-    expect(STACKED).toBe(37)
-    expect(onTwoLines(stacked)).toEqual(['Fetch ledgers left', 'LLM gateway under', 'Mail stream over', 'Review app under', 'Tool gateway over'])
+    expect(STACKED).toBe(41)
+    expect(onTwoLines(stacked)).toEqual([])
     const names = new Set([...stacked.names.keys()].map(open.label))
     for (const label of ['Month-end', 'Partner', 'Task board', 'Mail agent']) expect(names.has(label), label).toBe(true)
-    // What the stack costs on paper: Mail agent's line hangs under its name and takes the room two names had,
-    // and with Tools gone Tool gateway stands on two lines where AWS Bedrock would.
+    // What the stack changes on paper: two lines hang under their names, Tools gives its place up and
+    // Mail agent runtime finds one.
     const only = (a: ReadonlySet<string>, b: ReadonlySet<string>): string[] => [...a].filter((label) => !b.has(label)).sort()
-    expect(only(shown, names)).toEqual(['AWS Bedrock', 'Reconcile', 'Tools'])
-    expect(only(names, shown)).toEqual(['Mail agent runtime', 'Tool gateway'])
+    expect(only(shown, names)).toEqual(['Tools'])
+    expect(only(names, shown)).toEqual(['Mail agent runtime'])
   })
 
-  it('stands five names of several words on two lines, AWS Bedrock among them, and every name on one line where it stands without them', () => {
-    expect(onTwoLines(layout)).toEqual(['AWS Bedrock over', 'Fetch ledgers left', 'LLM gateway under', 'Mail stream over', 'Review app under'])
+  it('stands every name on one line: no name of several words needs two, and each stands where it stands without them', () => {
+    expect(onTwoLines(layout)).toEqual([])
     // The layout on one line alone: what the rule gave before a name could stand on two.
     const onOne = layOutNames(open.asks.map((ask) => ({ ...ask, onTwoLines: undefined })), open.stage)
-    expect(onOne.names.size).toBe(SHOWN - 5)
+    expect(onOne.names.size).toBe(SHOWN)
     for (const [id, put] of onOne.names) expect(layout.names.get(id), open.label(id)).toEqual(put)
   })
 
-  it('says why a name does not show: Lead agent, by the font’s table, would cover more than a third of a neighbour', () => {
-    // On the stage, where the browser measures the words (a little narrower than the table), Lead agent stands
-    // over its shape: measured in the app. By the table alone it has no free place, and the layout says which
-    // rule kept it from each.
-    const lead = open.asks.find((ask) => open.label(ask.id) === 'Lead agent')
-    expect(lead).toBeDefined()
-    expect(shown.has('Lead agent')).toBe(false)
-    expect(layout.why.get(lead!.id)).toBe(
-      'under: a name before it; over: a third of another shape; right: nearer another shape; left: nearer another shape; on two lines: under: a name before it; over: a name before it; right: a name before it; left: a name before it',
-    )
+  it('says why a name does not show: the title of the zone Month-end close would lie on a line or on a name before it', () => {
+    // The first name in the order of the rule that finds no free place: the layout says which rule kept it from each.
+    const left = open.asks.find((ask) => !layout.names.has(ask.id))
+    expect(left).toBeDefined()
+    expect(open.label(left!.id)).toBe('Month-end close')
+    expect(layout.why.get(left!.id)).toBe('corner: a line; above: a line; north-east: a name before it; south-west: a name before it')
     // Pointed at, it is named all the same.
-    expect(layOutNames([{ ...lead!, hand: true }, ...open.asks.filter((ask) => ask !== lead)], open.stage).names.get(lead!.id)?.hand).toBe(true)
+    expect(layOutNames([{ ...left!, hand: true }, ...open.asks.filter((ask) => ask !== left)], open.stage).names.get(left!.id)?.hand).toBe(true)
   })
 
-  it('stacks Mail agent with the stack tried (its picture, its name, its line 6 px under the name), and neither source: under either the name would cover a neighbour', () => {
+  it('stacks Mail agent and Mail stream with the stack tried (each its picture, its name, its line 6 px under the name); the line of Month-end stays where the stage paints it', () => {
     const stacked = layOutNames(open.asks, open.stage, { stack: true })
     const under = [...stacked.names.values()].filter((put) => put.line !== null)
-    expect(under.map((put) => open.label(put.id))).toEqual(['Mail agent'])
-    expect(under[0].place).toBe('under')
-    expect(under[0].line!.y - (under[0].box.y + under[0].box.height)).toBe(BADGE_UNDER)
-    for (const source of SOURCES) expect([...stacked.names.values()].find((put) => open.label(put.id) === source)?.line ?? null, source).toBeNull()
+    expect(under.map((put) => open.label(put.id)).sort()).toEqual(['Mail agent', 'Mail stream'])
+    expect([...stacked.names.values()].find((put) => open.label(put.id) === 'Month-end')?.line ?? null).toBeNull()
+    for (const put of under) {
+      expect(put.place, open.label(put.id)).toBe('under')
+      expect(put.line!.y - (put.box.y + put.box.height), open.label(put.id)).toBe(BADGE_UNDER)
+    }
   })
 
   it('shows five of the eight zones’ titles or more', () => {
@@ -314,6 +312,6 @@ describe('the reference as it opens in 3D, by the rule alone', () => {
 })
 
 /** What the pure rule gives on "Overview" at 932 x 614 with the four lines: the test's own number (it knows no bar, no tab and no tag). */
-const SHOWN = 38
+const SHOWN = 41
 /** And with the stack, as the app lays its names out: the bar on paper. */
-const STACKED = 37
+const STACKED = 41

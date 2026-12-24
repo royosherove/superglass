@@ -30,7 +30,7 @@ import { Button } from '../../ui/kit'
 import { placeOwnShape } from '../../ui/myShapes/place'
 import { addAsPictureInstead, standingOffer, useOfferedShape, useOfferPlace } from './asPicture'
 import { ConvertingBar } from './ConvertingBar'
-import { cascade, describeDrag, dragHint, firstOfDrop, flatFallbackMessage, formatTold, leftOutMessage, noDiagramsOf, planDrop, skippedMessage, stoppedMessage, withFileShapes, withRest } from './dropFiles'
+import { cascade, describeDrag, dragHint, firstOfDrop, flatFallbackMessage, formatTold, formsSaidOnce, leftOutMessage, noDiagramsOf, planDrop, skippedMessage, stoppedMessage, withFileShapes, withRest } from './dropFiles'
 import type { DragContent, DropPlan, DroppedPicture } from './dropFiles'
 import { takeImports } from './dropImports'
 import type { ImportsTaken, ReadFormat } from './dropImports'
@@ -415,6 +415,10 @@ async function receive(dropped: File[], client: { x: number; y: number } | undef
   // A recorded run took the drop; or a file that is no plain text was not opened: it has said why, and nothing is kept or added.
   if (imports.plan === 'done' || imports.ended === 'refused') return
   const plan = withRest(withFileShapes(imports.plan, files), rest)
+  // One file of another 3D program is larger than the store takes: what to export is said once for all of them, at
+  // the head of that error, so no file of the drop says it for itself: each goes on as a file that nothing told.
+  const once = formsSaidOnce(plan, (file) => (imports.never.has(file) ? undefined : told.get(file)))
+  const says = once.length > 0 ? new Map([...told].filter(([, word]) => !isOtherProgram(word))) : told
   let ended: Added | undefined
   // A file of another diagram tool that its reader opened has said so: what is left is to say what its diagram left out.
   if (plan.document && imports.ended !== 'opened') {
@@ -434,11 +438,11 @@ async function receive(dropped: File[], client: { x: number; y: number } | undef
     // A layer that takes no shapes takes nothing of the drop: it says why itself, once, and that is all that is said.
     if (!layerForNewShapes()) return
     const drop = dropUnderWay(plan.pictures.length)
-    ended = await addPictures(plan.pictures, client, flat, told, inside ? withInside(imports, files[0], inside) : imports, stands, drop).finally(drop.ends)
+    ended = await addPictures(plan.pictures, client, flat, says, inside ? withInside(imports, files[0], inside) : imports, stands, drop).finally(drop.ends)
   }
-  const note = skippedMessage(plan, (file) => saidFirst(imports.never.get(file), told.get(file)))
+  const note = skippedMessage(plan, (file) => saidFirst(imports.never.get(file), says.get(file)))
   // A refusal: said as an error, which stays until it is read.
-  if (note) notify(note, 'error')
+  if (note) notify(once.length > 0 ? `${exportInstead(once)} ${note}` : note, 'error')
   // The files past the first: a diagram's sentence has counted them, and a model has read its parts among them.
   if (plan.document) return
   const left = rest.filter((file) => !ended?.inModels.has(file)).length

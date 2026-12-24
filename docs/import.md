@@ -102,7 +102,9 @@ words, one field or row to a line. When every node says its place (`pos`), as in
 layout programs, the shapes stand where the file puts them, at its sizes, and Superglass draws the
 connectors between them. A cluster is then a zone at its own box in the file (`bb`), and a cluster that
 has no box of its own is left out. So is a cluster whose box cannot be read; the message after opening
-counts both. Superglass lays the file out itself, and the message after opening says that the places
+counts both. A size that cannot be used (zero, a negative number, a word, a number that is too long to
+read) is left to Superglass: the shape gets its usual size, and the message after opening counts it.
+Superglass lays the file out itself, and the message after opening says that the places
 were left out, in four cases: a node lies very far from the rest; the box of a cluster lies very far
 from the rest; all nodes say the same place; a place is written too long to be read. In the first
 three, a file that is too wide to lay out opens at the places of the file, as far as they fit on one

@@ -313,18 +313,18 @@ export function agentPlatform(theme?: string): ArchDocument {
 
   /* -------------------------------------------------------------- views */
 
-  // From the south-east, as much from the east as from the south, and as near as the eight sheets and their names allow
-  // at 1280 × 720. Three things that are drawn at a size of their own, whatever the zoom, pull three ways here, and
-  // this is where they meet. Month-end and Mail stream stand two columns apart on the far row, each with a line under
-  // it ("every 30 days", "every 15 min"), and of two lines that would lie on each other the farther is not drawn (6.4):
-  // from here the two stand one above the other, 6 px apart or more in every shape theme, and still apart in a window
-  // 600 px tall; nearer the south they can only stand side by side, which a shorter window undoes. A layer's name lies
-  // flat at the south-west corner of its sheet and grows until it can be read: from here the eight names step down the
-  // west side, 45 px clear of the nearest shape; from 12 degrees "People and surfaces" lay on Post to conversation and
-  // took its click. And further round to the east the names lie on each other: from 54 degrees "Computers" was half
-  // under "Shared filesystem"; from here a name's plate reaches the rim of the next and leaves its words. The test
-  // holds all three.
-  d.view('overview', 'Overview', orbitPose([-70, 390, 100], 45, 41, 6600))
+  // From the south-east, more from the south than from the east, and steep enough that each row of shapes stands
+  // clear of the row behind it, so that the readable names find room between the rows. Three things that are drawn at
+  // a size of their own, whatever the zoom, hold where the camera stands. Month-end and Mail stream stand two columns
+  // apart on the far row, each with a line under it, and of two lines that would lie on each other the farther is not
+  // drawn (6.4): from here the two stand 6 px apart or more in every shape theme, and still apart in a window 600 px
+  // tall. A layer's name lies flat at the south-west corner of its sheet and grows until it can be read: from here the
+  // eight names step down the west side, 12 px clear of every shape or more. And further round to the east the names
+  // lie on each other: from here a name's plate reaches the rim of the next and leaves its words. Every shape stands
+  // whole in a window of 1280 × 720, above the bars at the foot of the stage and out of the corner of the view bars.
+  // The test holds all four, and the browser case that opens every example by its card counts the names that cannot
+  // be read and the pictures under its floor from here (e2e/examples-read.spec.ts).
+  d.view('overview', 'Overview', orbitPose([-20, 470, 0], 34, 57, 6550))
   // From the south-east too, so that the layers' names stay down the west edge and lie on no shape: the agents at the
   // top, what they call under them, the file tree and the computers below, the record down the east side.
   d.view('agents', 'Agents, their tools and computers', orbitPose([0, 560, 330], 30, 36, 4000))

@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { MONO_ADVANCE } from '../src/look/mono.ts'
 import { CODE_AS_MARKDOWN, FIELD, LOOKS_FIELD, NOT_AS_IT_LOOKS } from '../src/ui/noteDoc/noteDocWords.ts'
 import { viewAtRest } from './helpers.ts'
-import { AS_IT_LOOKS, KNOWN, labelOf, noteOpen, tagsOf, way } from './noteLooksKit.ts'
+import { AS_IT_LOOKS, BEGAN, KNOWN, labelOf, looksOf, noteOpen, tagsOf, way } from './noteLooksKit.ts'
 
 /*
  * A BLOCK OF CODE IN A STICKY NOTE. The lines between two fences of a note's Markdown are a block of code: the
@@ -12,7 +12,8 @@ import { AS_IT_LOOKS, KNOWN, labelOf, noteOpen, tagsOf, way } from './noteLooksK
  * in every other line, while no key changes a letter of the block, which is typed as Markdown. A note whose
  * opening fence carries a word is typed as Markdown whole: the look says so and is not typed into. After Done the
  * note on the canvas is a document, and the block stands on it in the monospace font with its columns, in the
- * flat view and in 3D. By real keys and a real pointer, at 1280 x 720.
+ * flat view and in 3D. A text with code between two fences that is pasted or dropped under "As it looks" comes in
+ * with that code as a block. By real keys, the real clipboard and a real pointer, at 1280 x 720.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -183,6 +184,97 @@ test('after Done the block of code stands on the canvas in the monospace font wi
     // Every letter and every blank is one advance wide: the block is as wide as the eleven columns of its longest line.
     expect(block.wide).toBeCloseTo(Math.max(...COLUMNS.map((line) => line.length)) * block.size * MONO_ADVANCE, 0)
   }
+  expect(asked).toEqual([])
+  expect(errors).toEqual([])
+})
+
+/**
+ * A made-up truing log of a bicycle workshop behind a fence that carries a word: runs of blanks, a tab, a star
+ * and a hash, and two lines that a page would take for a picture of another host and for a script.
+ */
+const TRUING = ['spoke  3   tension 92', '\tspoke 7 * loose', '# rim joint at 12', '<img src="https://pictures.example/rim.png" onerror="alert(1)">', '<script>alert(2)</script>']
+const WITH_A_WORD = `${FENCE}truing\n${TRUING.join('\n')}\n${FENCE}`
+
+test('a text with a fence that carries a word comes into the look as a block of code by a paste and by a drop: its lines to the letter without the word, and a letter typed after the paste is a line under the block; after Done the note holds both blocks between fences', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const { dialog, errors, asked } = await noteOpen(page, 'sample=tiny&mode=2d')
+  await page.evaluate((text) => navigator.clipboard.writeText(text), WITH_A_WORD)
+  const look = await looksOf(page, dialog)
+  const blocks = look.locator('pre.explain__code')
+  const letters = () => blocks.evaluateAll((all) => all.map((el) => (el.childNodes.length === 1 && el.firstChild instanceof Text ? el.firstChild.data : null)))
+  const lines = look.locator('.explain > p')
+
+  // Pasted at the end of a line of words: the block stands under that line, and the look is still typed into.
+  await page.keyboard.press('ControlOrMeta+v')
+  await expect(blocks).toHaveCount(1)
+  expect(await letters()).toEqual([TRUING.join('\n')])
+  await expect(lines).toHaveText([BEGAN])
+  await expect(look).not.toContainText('truing')
+  await expect(look).not.toContainText(FENCE)
+  await expect(dialog.getByRole('status')).toHaveCount(0)
+  expect((await tagsOf(look)).filter((tag) => !KNOWN.includes(tag))).toEqual(['PRE'])
+
+  // What is typed next is a line of words under the block.
+  await page.keyboard.type('Checked at noon')
+  await expect(lines).toHaveText([BEGAN, 'Checked at noon'])
+  expect(await letters()).toEqual([TRUING.join('\n')])
+
+  // The same text dragged from another window and dropped at the end of that line, by the browser's own drag: a second block under it.
+  const box = (await lines.nth(1).boundingBox())!
+  const [x, y] = [Math.round(box.x + box.width - 6), Math.round(box.y + box.height / 2)]
+  const data = { items: [{ mimeType: 'text/plain', data: WITH_A_WORD }], dragOperationsMask: 1 }
+  const browser = await context.newCDPSession(page)
+  for (const type of ['dragEnter', 'dragOver', 'drop'] as const) await browser.send('Input.dispatchDragEvent', { type, x, y, data })
+  await expect(blocks).toHaveCount(2)
+  expect(await letters()).toEqual([TRUING.join('\n'), TRUING.join('\n')])
+  await expect(lines).toHaveText([BEGAN, 'Checked at noon'])
+  expect(await look.evaluate((el) => [...el.querySelectorAll('.explain > *')].map((one) => one.tagName))).toEqual(['P', 'PRE', 'P', 'PRE'])
+  expect((await tagsOf(look)).filter((tag) => !KNOWN.includes(tag))).toEqual(['PRE'])
+  await expect(page.locator('img[src*="pictures.example"], script:text("alert(2)")')).toHaveCount(0)
+
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await expect(dialog).toBeHidden()
+  const fenced = `${FENCE}\n${TRUING.join('\n')}\n${FENCE}`
+  expect(await labelOf(page)).toBe(`${BEGAN}\n\n${fenced}\n\nChecked at noon\n\n${fenced}`)
+  await viewAtRest(page)
+  // The note on the canvas shows as much as it has room for: the first block, its star as the sign that it is.
+  await expect.poll(async () => (await drawnWith(page, 'spoke 7 * loose')).length, { message: 'the block on the canvas' }).toBe(1)
+  expect(asked).toEqual([])
+  expect(errors).toEqual([])
+})
+
+/** The head of the sentence of a step that Markdown cannot say (`NOT_SAID`; its file is not read by a browser case). */
+const CANNOT_SAY = 'Markdown cannot say that here'
+const COMMAND_ON_THE_FENCE = `${FENCE}true --wheel 14 && dish --left 2\ntension 92\n${FENCE}\nThen read the gauge`
+
+test('a text with a command on the line of its fence lays nothing in the look, by a paste and by a drop, and the look says that Markdown cannot say it there; after Done the note is as it was', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const { dialog, errors, asked } = await noteOpen(page, 'sample=tiny&mode=2d')
+  await page.evaluate((text) => navigator.clipboard.writeText(text), COMMAND_ON_THE_FENCE)
+  const look = await looksOf(page, dialog)
+  const lines = look.locator('.explain > *')
+  const drawn = await tagsOf(look)
+
+  await page.keyboard.press('ControlOrMeta+v')
+  await expect(dialog.getByRole('status')).toContainText(CANNOT_SAY)
+  await expect(lines).toHaveText([BEGAN])
+  expect(await tagsOf(look)).toEqual(drawn)
+
+  // What is typed next takes the sentence away; the same text dropped at the end of the line lays nothing either.
+  await page.keyboard.type('!')
+  await expect(dialog.getByRole('status')).toHaveCount(0)
+  const box = (await lines.first().boundingBox())!
+  const [x, y] = [Math.round(box.x + box.width - 6), Math.round(box.y + box.height / 2)]
+  const data = { items: [{ mimeType: 'text/plain', data: COMMAND_ON_THE_FENCE }], dragOperationsMask: 1 }
+  const browser = await context.newCDPSession(page)
+  for (const type of ['dragEnter', 'dragOver', 'drop'] as const) await browser.send('Input.dispatchDragEvent', { type, x, y, data })
+  await expect(dialog.getByRole('status')).toContainText(CANNOT_SAY)
+  await expect(lines).toHaveText([`${BEGAN}!`])
+  expect(await tagsOf(look)).toEqual(drawn)
+
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await expect(dialog).toBeHidden()
+  expect(await labelOf(page)).toBe(`${BEGAN}!`)
   expect(asked).toEqual([])
   expect(errors).toEqual([])
 })

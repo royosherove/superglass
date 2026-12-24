@@ -12,8 +12,8 @@ import { keyWord } from '../../commands/registry'
 import { heldHint } from '../../drop/held'
 import { becomes, MOST_FILES_OF_A_DROP, SVG_TYPE } from '../../drop/plan'
 import type { Becomes } from '../../drop/plan'
-import { LISTS, toldByName } from '../../drop/tell'
-import type { Lists, Told } from '../../drop/tell'
+import { isOtherProgram, LISTS, toldByName } from '../../drop/tell'
+import type { Lists, OtherProgramForm, Told } from '../../drop/tell'
 import { saidName } from '../../drop/words'
 import { FILE_LIMITS } from '../../files/limits'
 import type { ImportFormat } from '../../import/format'
@@ -295,6 +295,18 @@ export function skippedMessage<F extends FileLike>(plan: DropPlan<F>, first: (fi
       return what ? `${what} ${size}` : size
     })
   return [...tooLarge, ...emptyWords(skipped.filter(isEmpty))].join(' ')
+}
+
+/**
+ * The forms of the files of other 3D programs of a drop in which one of them is larger than the store takes: what
+ * to export instead is then said once for all of them, added and left out, at the head of the error. None in every
+ * other drop. `told`: the teller's word of a file, where what to export is said of it.
+ */
+export function formsSaidOnce<F extends FileLike>(plan: DropPlan<F>, told: (file: F) => Told | undefined): OtherProgramForm[] {
+  const forms = (files: readonly F[]): OtherProgramForm[] => files.map(told).filter(isOtherProgram)
+  const large = plan.skipped.filter((file) => !isEmpty(file))
+  if (plan.document || forms(large).length === 0) return []
+  return forms([...plan.pictures.map(({ file }) => file), ...large])
 }
 
 /**

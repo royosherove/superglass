@@ -40,6 +40,7 @@ Mill, Feed, 20
 - Drag a bar, or move it with the arrow keys: its bands follow.
 - A Sankey lays its bars where their bands run level: a bar that you move stays where you put it, and the
   other bars settle around it.
+- A bar that you let go right beside where the Sankey would put it goes back to the Sankey.
 - In the 3D view a selected bar has a handle that makes it taller or shorter. The commands "Make taller"
   and "Make shorter" do the same.
 - The length of a bar is its amount: change the amount to change the length.

@@ -10,7 +10,8 @@ import { evenlyAt, hundredth, laidUnderHand, sameSankeyTables, sankeyLaid, sanke
  * A bar stands by hand only where a hand put it: a drag that is held, the arrow keys and a row of its options
  * say so (`byHand`), and one function here (`leftByHand`) then works what the record says of the bar: where it
  * stands, and how tall. Every other edit that moves a
- * bar leaves the record as it is, and the bar is laid again. Whether the place of an entry is followed is the
+ * bar leaves the record as it is, and the bar is laid again. A bar that a hand lets go beside where its Sankey
+ * would lay it is laid there: the release asks that once (`withLeftByHand`). Whether the place of an entry is followed is the
  * laying's to say: this step writes it beside the place, in the few Sankeys that are read by it (`withFollowed`).
  * While a hand holds bars where they cannot stay, their Sankey lies as it lay when the hand took hold: the
  * release puts the bars back, and until then no other bar and no band is laid elsewhere (`liesAsAtStart`).
@@ -156,6 +157,9 @@ export function pastANeighbour({ layout, hand }: SankeyLaid, bar: ID, z: number)
   return before !== after
 }
 
+/** The least step that a record says of a bar by hand: a hundredth, as every number of it is written. */
+export const LEAST_STEP = 0.01
+
 /** What a hand that moved bars of one Sankey leaves of it. */
 interface LeftByHand {
   /** The bars that the hand set anew: moved, or made taller or less tall. */
@@ -166,6 +170,16 @@ interface LeftByHand {
   carried: boolean
   /** The bars that are laid again because the hand put them within reach of their laid place. */
   again: readonly ID[]
+  /** The bars that the hand moved and that stand by hand where it put them. */
+  placed: readonly ID[]
+}
+
+/** What a step has found of the bars that a hand moved, by asking their Sankey. */
+interface Asked {
+  /** The bars that their Sankey would lay out of reach of where the hand put them: they stand there by hand. */
+  stays: ReadonlySet<ID>
+  /** The bars that their Sankey may lay within reach of where the hand put them, though they stand out of reach of their laid place: they are laid again. */
+  beside: ReadonlySet<ID>
 }
 
 /**
@@ -178,8 +192,10 @@ interface LeftByHand {
  * - One bar alone, put in the lane of its column past the middle of a neighbour: it changes places with it.
  *   The record no longer says the bar along or across, and the layout reads the order from where it was put.
  * - A bar put within reach of its laid place is laid again: the record no longer says it along or across.
- *   Not a bar of `stays`: its Sankey would lay it out of reach of where the hand put it, so it stands there.
- * - Every other bar that moved stands where it was put: the record says how far that is from its laid place.
+ *   So is a bar of `asked.beside`, wherever it was put. Not a bar of `asked.stays`: its Sankey would lay it out
+ *   of reach of where the hand put it, so it stands there.
+ * - Every other bar that moved stands where it was put: the record says how far that is from its laid place,
+ *   and the least step across the flow for a bar that stays exactly on its place in the even stack.
  *
  * - A bar that the hand made taller or less tall stands that tall: the record says the height. A bar that it
  *   did not move stays along and across as the record said it; one that it moved keeps the height that was said.
@@ -190,7 +206,7 @@ interface LeftByHand {
  * one of its bars. With `byHand` only those shapes count as moved by the hand: a
  * bar that stands elsewhere and is none of them is left to the layout.
  */
-function leftByHand(start: Diagram, held: Diagram, laid: SankeyLaid, reach: Reach, byHand?: ReadonlySet<ID>, stays?: ReadonlySet<ID>): LeftByHand | undefined {
+function leftByHand(start: Diagram, held: Diagram, laid: SankeyLaid, reach: Reach, byHand?: ReadonlySet<ID>, asked?: Asked): LeftByHand | undefined {
   const { sankey } = laid
   const bars: NodeItem[] = []
   for (const { id } of laid.bars) {
@@ -202,34 +218,42 @@ function leftByHand(start: Diagram, held: Diagram, laid: SankeyLaid, reach: Reac
   const ids = inHand.map((bar) => bar.id)
   const moved = new Set(inHand.filter((bar) => differs(bar.position, start.nodes[bar.id].position)))
   const step = oneStep(start, bars)
-  if (step) return { bars: ids, record: carriedBy(sankey, step) ?? null, carried: true, again: [] }
+  if (step) return { bars: ids, record: carriedBy(sankey, step) ?? null, carried: true, again: [], placed: [] }
 
   const hands = new Map(Object.entries(sankey.hand ?? {}))
   const again: ID[] = []
+  const placed: ID[] = []
   /**
    * How far a bar that the hand moved stands from its place in the even stack of its column, which the pull
-   * does not move; nothing where it is laid again: put within reach of where the Sankey lays it now.
+   * does not move; nothing where it changes places and where it is laid again: put within reach of where the
+   * Sankey lays it now, or named as laid beside where it was put.
    */
   const awayFromLaid = ({ id, position }: NodeItem): Partial<Vec2> => {
     const from = laidAt(laid, id)
     const now = { x: hundredth(position.x - from.x), z: hundredth(position.z - from.z) }
-    const changesPlaces = moved.size === 1 && Math.abs(now.x) <= reach.lane && pastANeighbour(laid, id, position.z - sankey.at.z)
-    const isNear = !stays?.has(id) && Math.abs(now.x) <= reach.laid && Math.abs(now.z) <= reach.laid
-    if (isNear && !changesPlaces) again.push(id)
-    return changesPlaces || isNear ? {} : { x: now.x, z: hundredth(position.z - hundredth(sankey.at.z + evenlyAt(laid.layout, id))) }
+    if (moved.size === 1 && Math.abs(now.x) <= reach.lane && pastANeighbour(laid, id, position.z - sankey.at.z)) return {}
+    const isNear = asked?.beside.has(id) === true || (Math.abs(now.x) <= reach.laid && Math.abs(now.z) <= reach.laid)
+    if (isNear && !asked?.stays.has(id)) {
+      again.push(id)
+      return {}
+    }
+    placed.push(id)
+    const across = hundredth(position.z - hundredth(sankey.at.z + evenlyAt(laid.layout, id)))
+    // A record cannot say a step of nought: a bar that stays exactly on its place in the even stack says the least step.
+    return { x: now.x, z: now.x === 0 && across === 0 ? LEAST_STEP : across }
   }
   for (const bar of inHand) {
     const { id, size } = bar
     const said = hands.get(id)
     const { x, z } = moved.has(bar) ? awayFromLaid(bar) : (said ?? {})
     const says = sankeyHandOf({ x, z, height: size.height !== start.nodes[id].size.height ? hundredth(size.height) : said?.height })
-    if (says === null) return { bars: ids, record: null, carried: false, again: [] }
+    if (says === null) return { bars: ids, record: null, carried: false, again: [], placed: [] }
     if (says) hands.set(id, says)
     else hands.delete(id)
   }
   const { hand: _before, ...rest } = sankey
   const record: Sankey = hands.size > 0 ? { ...rest, hand: Object.fromEntries(hands) } : rest
-  return { bars: ids, record: isSankey(record) ? record : null, carried: false, again }
+  return { bars: ids, record: isSankey(record) ? record : null, carried: false, again, placed }
 }
 
 /** Whether two records say one corner and the same of every bar by hand: its place, its height and whether its place is followed. */
@@ -280,6 +304,9 @@ function withFollowed(sankey: Sankey, followed: ReadonlyMap<ID, boolean>): Sanke
   return { ...sankey, hand: Object.fromEntries(entries) }
 }
 
+/** How often a release lays a Sankey in hand at the most after its first laying, however many of its bars the hand moved. */
+const RELEASE_LAYINGS_MORE = 3
+
 /** What a hand leaves of one Sankey in hand, with the Sankey as it lay at the start and its record under the hand. */
 interface Left extends LeftByHand {
   laid: SankeyLaid
@@ -319,6 +346,13 @@ function followedAsSet(start: SankeyLaid, now: SankeyLaid | undefined, moved: re
  * A bar that would be laid again stays by hand where that laying has it out of reach of where the hand put it,
  * so no bar travels from under a hand: the writer and the layout are then asked once more with that bar named.
  *
+ * With `release` a bar that would stand by hand beside where its Sankey lays it is laid there. The bars that
+ * stand by hand on the line of their column, where alone a Sankey lays a bar, are asked once: the writer names
+ * them as laid again, and the laying of that record keeps each that it has within reach of where the hand put
+ * it. Only in a Sankey of which a bar that the hand moved stood by hand at the start: every other one would lay
+ * them where they lay then. A release lays a Sankey `RELEASE_LAYINGS_MORE` times more at the most: in its last
+ * laying every bar that would still be laid again stands by hand where it was put.
+ *
  * Where a bar cannot be kept where it was put (a place past the bound, one that the layout does not follow,
  * one that ends the place by hand of another bar), the record says what it said at the start, and with
  * `release` the bars that the hand moved stand where they stood. Without it they stay under the hand, and
@@ -351,11 +385,11 @@ function withLeftByHand<T extends Diagram>(start: Diagram, held: T, reach: Reach
     return made
   }
   /** What the hand leaves of each Sankey in hand, the drawing with those records, and each Sankey that is not carried as its record lays it. */
-  const leaves = (stays?: ReadonlySet<ID>) => {
+  const leaves = (asked?: Asked) => {
     const lefts: Left[] = []
     for (const laid of inHand.values()) {
       const stands = under.sankeyOf(laid.sankey.id)
-      const left = stands && leftByHand(start, held, laid, reach, byHand, stays)
+      const left = stands && leftByHand(start, held, laid, reach, byHand, asked)
       if (stands && left) lefts.push({ ...left, laid, stands })
     }
     const written = withRecords(lefts, ({ record, laid }) => record ?? laid.sankey)
@@ -369,15 +403,32 @@ function withLeftByHand<T extends Diagram>(start: Diagram, held: T, reach: Reach
     const { position } = held.nodes[bar]
     return Math.abs(hundredth(position.x - at.x)) > reach.laid || Math.abs(hundredth(position.z - at.z)) > reach.laid
   }
+  /** The bars that stand by hand on the line of their column, in the Sankeys of which a bar that the hand moved stood by hand at the start. */
+  const onTheLine = (lefts: readonly Left[]): Set<ID> => {
+    const bars = new Set<ID>()
+    for (const { laid, placed, again } of lefts) {
+      if (![...placed, ...again].some((bar) => laid.hand.has(bar))) continue
+      for (const bar of placed) if (Math.abs(hundredth(held.nodes[bar].position.x - laidAt(laid, bar).x)) <= reach.laid) bars.add(bar)
+    }
+    return bars
+  }
   let leaving = leaves()
   const stays = new Set<ID>()
-  // Each round names one bar more at the least, so the rounds end.
+  const beside = release ? onTheLine(leaving.lefts) : new Set<ID>()
+  let more = 0
+  if (beside.size > 0) {
+    leaving = leaves({ stays, beside })
+    more++
+  }
+  // Each round names one bar more at the least, so the rounds end; a release ends them at its bound.
   for (;;) {
     const { lefts, lies } = leaving
     const far = lefts.flatMap((left) => left.again.filter((bar) => outOfReach(lies.get(left), bar)))
     if (far.length === 0) break
-    for (const bar of far) stays.add(bar)
-    leaving = leaves(stays)
+    const last = release && ++more === RELEASE_LAYINGS_MORE
+    for (const bar of last ? lefts.flatMap((left) => left.again) : far) stays.add(bar)
+    leaving = leaves({ stays, beside })
+    if (last) break
   }
   const { lefts, written, lies } = leaving
   const back = new Set(lefts.filter((left) => !left.record || !followedAsSet(left.laid, left.carried ? left.laid : lies.get(left), left.bars)))

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { NAME } from '../name.mjs'
 import { isOtherProgram } from './tell'
 import type { OtherProgramForm, Told } from './tell'
-import { EXPORT_INSTEAD, exportInstead, FORMS_READ, saidName, shapeNameOf, takenWords } from './words'
+import { EXPORT_INSTEAD, exportInstead, FORMS_READ, heldNotRead, saidName, shapeNameOf, takenWords } from './words'
 import type { Taken } from './words'
 
 const APP = NAME.display
@@ -69,5 +69,11 @@ describe('what is said of a dropped file of another 3D program', () => {
     }
     // Where the sentence has 79 letters, the first eighty of the saying hold no letter of the name.
     for (const name of names) expect(takenWords([kept(`${name}.blend`, 'blender')]).slice(0, 80)).toBe(`${first('Blender')} `)
+  })
+
+  it('says while such files are held that letting go adds them as files: one by the sentence of its form, several by one that names no form, in 109 letters at the most', () => {
+    expect(FORMS.map(([form]) => heldNotRead(form))).toEqual(FORMS.map(([, word]) => `Drop to add it as a file. ${first(word)}`))
+    expect(heldNotRead()).toBe(`Drop to add these as files. ${APP} does not read them: export an STL, an OBJ or a GLB instead.`)
+    expect(Math.max(heldNotRead().length, ...FORMS.map(([form]) => heldNotRead(form).length))).toBeLessThanOrEqual(109)
   })
 })

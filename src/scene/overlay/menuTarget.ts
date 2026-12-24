@@ -6,6 +6,7 @@ import { isLayerLocked, visibleEdges } from '../../model/layers'
 import type { ArchDocument, EdgeItem, ID, NodeItem, Selection } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { isLayerInert, isLineAtHand, isShapeAtHand } from '../../store/selectors'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { bridge, pointerRay, worldToScreen } from '../bridge'
 import { pickDropTarget } from '../handles/dropTarget'
@@ -21,6 +22,9 @@ import { stageBox, stageMiddle } from './stageDom'
  * take the pointer before the shape under them does. Someone who selects a shape and right-clicks it (often
  * right on the gizmo in its middle) still means that shape, so a right-click on a handle counts as a
  * right-click on the selection.
+ *
+ * Every question here is asked of the drawing as the stage draws it: under a phase from which on a shape stands
+ * elsewhere or has another size, its frame, its body and the lines to it are where they are seen.
  */
 
 export type MenuTarget = { type: 'node'; id: ID } | { type: 'edge'; id: ID } | { type: 'loop'; id: ID } | { type: 'empty' }
@@ -82,14 +86,14 @@ export function edgeNear(
 }
 
 /**
- * What is at a point of the stage, worked out from the document instead of read from the scene's hover state.
+ * What is at a point of the stage, worked out from the drawing as the stage draws it instead of read from the scene's hover state.
  * A finger never hovers, so for a long press the scene has nothing to say: the shape the pointer's ray passes
  * through first (its outline, standing as tall as it is drawn), else the connector running under the finger.
  * Only what would answer a mouse counts: not a locked or faded layer, nothing "show only" has put out of sight,
  * nothing that stands back while other things stand out.
  */
 export function pointedAt(at: Point): Pointed {
-  const { doc } = useDoc.getState()
+  const doc = withShapesOnStage(useDoc.getState().doc)
   const answers = (layerId: ID) => !isLayerLocked(doc, layerId) && !isLayerInert(layerId)
   const ray = pointerRay(at.x, at.y)
   const node = ray && pickDropTarget(doc, ray, (n) => answers(n.layerId) && isShapeAtHand(n.id))
@@ -118,7 +122,7 @@ const EDGE_HANDLE_REACH = 20
 
 /** The hovered shape, else the hovered connector, else empty space. */
 export function targetFromHover(hover: { nodeId: ID | null; edgeId: ID | null }): MenuTarget {
-  const { doc } = useDoc.getState()
+  const doc = withShapesOnStage(useDoc.getState().doc)
   if (hover.nodeId && doc.nodes[hover.nodeId]) return { type: 'node', id: hover.nodeId }
   if (hover.edgeId && doc.edges[hover.edgeId]) return { type: 'edge', id: hover.edgeId }
   return { type: 'empty' }
@@ -199,8 +203,8 @@ export function targetOf(pointed: Pointed, at: Point, loopUnder: () => ID | null
   }
   // On a piece of work that rests at a shape the tile took the pointer: the person means the shape it stands on.
   const stoodOn = pointedShape()
-  if (stoodOn !== null && useDoc.getState().doc.nodes[stoodOn]) return { type: 'node', id: stoodOn }
-  return selectionNear(useDoc.getState().doc, useUI.getState().selection, worldToScreen, at) ?? hovered
+  if (stoodOn !== null && withShapesOnStage(useDoc.getState().doc).nodes[stoodOn]) return { type: 'node', id: stoodOn }
+  return selectionNear(withShapesOnStage(useDoc.getState().doc), useUI.getState().selection, worldToScreen, at) ?? hovered
 }
 
 /**
@@ -212,7 +216,7 @@ export function selectTarget(target: MenuTarget): void {
   const ui = useUI.getState()
   if (target.type === 'loop' && ui.pickedHomeLoopId !== target.id) ui.pickHomeLoop(target.id)
   if (target.type === 'node' && !ui.selection.nodeIds.includes(target.id)) {
-    const { doc } = useDoc.getState()
+    const doc = withShapesOnStage(useDoc.getState().doc)
     ui.select({ nodeIds: pressPicks(doc, ui.selection.nodeIds, target.id, (id) => nodeReacts(doc, doc.nodes[id])) })
   }
   if (target.type === 'edge' && !ui.selection.edgeIds.includes(target.id)) ui.select({ edgeIds: [target.id] })
@@ -227,7 +231,7 @@ function middleOfLine(doc: ArchDocument, edgeId: ID): Point | null {
 }
 
 /**
- * What a menu asked for by a key is about, and where it opens: the selection, at its middle on the screen; with
+ * What a menu asked for by a key is about, and where it opens: the selection, at its middle on the screen as it is drawn; with
  * nothing selected the canvas, at the middle of the stage. A selection that is out of view has its menu at the
  * middle of the stage too. Null while there is no stage. The selection is read, never changed.
  */
@@ -236,7 +240,7 @@ export function targetByKey(): { target: MenuTarget; at: Point } | null {
   const middle = stageMiddle()
   if (!box || !middle) return null
   const inView = (p: Point | null) => (p && p.x >= box.left && p.x <= box.left + box.width && p.y >= box.top && p.y <= box.top + box.height ? p : middle)
-  const { doc } = useDoc.getState()
+  const doc = withShapesOnStage(useDoc.getState().doc)
   const { nodeIds, edgeIds } = useUI.getState().selection
   const nodes = nodeIds.map((id) => doc.nodes[id]).filter(Boolean)
   if (nodes.length > 0) {

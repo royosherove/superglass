@@ -214,26 +214,26 @@ describe('a DOT file whose nodes say where they stand', () => {
   })
 
   it.each([
-    ['both sides', '2', '0.5', 2 * INCH, 0.5 * INCH],
-    ['a width alone', '2', undefined, 2 * INCH, null],
-    ['a height alone', undefined, '1.25', null, 1.25 * INCH],
-    ['a width in words', 'wide', '1', null, INCH],
-    ['nought and less', '0', '-1', null, null],
-    ['a width under the least side', '0.001', '1', null, INCH],
-    ['a width over the most side', String(IMPORT_LIMITS.mostSide), '1', null, INCH],
-    ['sides that are not finite', '1e309', 'NaN', null, null],
-    ['a width of a megabyte of digits', '7'.repeat(1 << 20), '1', null, INCH],
-    ['a width of one sign more than is read', `${'0'.repeat(SIGNS)}1`, '1', null, INCH],
-    ['a width behind blanks that is kept whole', `${blanks(SIGNS - 3)}12.5`, '1', 12.5 * INCH, INCH],
-    ['a width before blanks that is kept whole', `12.5${blanks(SIGNS - 3)}`, '1', 12.5 * INCH, INCH],
-    ['a width behind 30 blanks, which is cut inside its number', `${blanks(30)}12.5`, '1', null, INCH],
-    ['a height behind 30 blanks, which is cut inside its number', '1', `${blanks(30)}12.5`, INCH, null],
-  ])('takes each side by itself: %s', async (_what, width, height, wide, deep) => {
+    ['both sides', '2', '0.5', 2 * INCH, 0.5 * INCH, 0],
+    ['a width alone', '2', undefined, 2 * INCH, null, 0],
+    ['a height alone', undefined, '1.25', null, 1.25 * INCH, 0],
+    ['a width in words', 'wide', '1', null, INCH, 1],
+    ['nought and less', '0', '-1', null, null, 1],
+    ['a width under the least side', '0.001', '1', null, INCH, 1],
+    ['a width over the most side', String(IMPORT_LIMITS.mostSide), '1', null, INCH, 1],
+    ['sides that are not finite', '1e309', 'NaN', null, null, 1],
+    ['a width of a megabyte of digits', '7'.repeat(1 << 20), '1', null, INCH, 1],
+    ['a width of one sign more than is read', `${'0'.repeat(SIGNS)}1`, '1', null, INCH, 1],
+    ['a width behind blanks that is kept whole', `${blanks(SIGNS - 3)}12.5`, '1', 12.5 * INCH, INCH, 0],
+    ['a width before blanks that is kept whole', `12.5${blanks(SIGNS - 3)}`, '1', 12.5 * INCH, INCH, 0],
+    ['a width behind 30 blanks, which is cut inside its number', `${blanks(30)}12.5`, '1', null, INCH, 1],
+    ['a height behind 30 blanks, which is cut inside its number', '1', `${blanks(30)}12.5`, INCH, null, 1],
+  ])('takes each side by itself, and counts once a shape that says a side that is not kept: %s', async (_what, width, height, wide, deep, lost) => {
     const label = 'Weighbridge\nnorth'
     const read = await opened(digraph(node('a', { shape: 'box', label: label.replace('\n', '\\n'), pos: '1,2', ...(width === undefined ? {} : { width }), ...(height === undefined ? {} : { height }) })))
     const usual = laidSize('box', label)
     expect(shapesOf(read)[0].size).toMatchObject({ width: wide ?? usual.width, depth: deep ?? usual.depth })
-    expect(read).toMatchObject({ laidOut: false, leftOut: [] })
+    expect(read).toMatchObject({ laidOut: false, leftOut: lost ? [{ kind: 'notRead', count: lost }] : [] })
   })
 
   it('does not grow a size of the file for a label that is longer than it', async () => {

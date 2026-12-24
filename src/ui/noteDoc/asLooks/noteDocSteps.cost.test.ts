@@ -207,3 +207,35 @@ describe('the cost of a text laid into a note as it looks', () => {
     expect(quickestOf(1, () => expect(laid(SHORT, endOf(SHORT), shortLines(1_600))).toMatchObject({ ok: true }))).toBeLessThan(2000)
   })
 })
+
+describe('the cost of a pasted text that holds blocks of code', () => {
+  const TICKS = sign(0x60).repeat(3)
+  /** A block of 150 lines that is `size` letters long. */
+  const blockOf = (size: number): string => Array.from({ length: 150 }, () => 'x'.repeat(Math.floor(size / 150) - 1)).join('\n')
+
+  it('is that of one pasted line of words for one block of 150 lines, whatever its size: the note written three times and read twice', () => {
+    for (const size of [2_500, 5_000, 9_900]) {
+      Object.assign(handed, { writes: 0, reads: 0, characters: 0 })
+      expect(pasted(SMALL, AT_SMALL_END, ' again').stepped.ok).toBe(true)
+      const words = { writes: handed.writes, reads: handed.reads }
+      Object.assign(handed, { writes: 0, reads: 0, characters: 0 })
+      const { stepped } = pasted(SMALL, AT_SMALL_END, `\n${TICKS}\n${blockOf(size)}\n${TICKS}`)
+      expect(stepped).toMatchObject({ ok: true, blocks: [{ block: 'text' }, { block: 'code', text: blockOf(size) }] })
+      expect(handed).toMatchObject(words)
+      expect(handed).toMatchObject({ writes: 3, reads: 2 })
+    }
+  })
+
+  it('is no step at all for a text of more blocks than a note holds: it is refused before a step is taken', () => {
+    Object.assign(handed, { writes: 0, reads: 0, characters: 0 })
+    expect(pasted(SMALL, AT_SMALL_END, `\n${TICKS}\nx\n${TICKS}`.repeat(201)).stepped).toEqual({ ok: false, why: BLOCKS_FULL })
+    expect(handed).toMatchObject({ writes: 0, reads: 0 })
+  })
+
+  it('is two writes and a read for each block at the most where the note is full at the last block of a text', () => {
+    Object.assign(handed, { writes: 0, reads: 0, characters: 0 })
+    expect(pasted(SMALL, AT_SMALL_END, `\n${TICKS}\nx\n${TICKS}`.repeat(200)).stepped).toEqual({ ok: false, why: BLOCKS_FULL })
+    expect(handed.writes).toBeLessThanOrEqual(400)
+    expect(handed.reads).toBeLessThanOrEqual(200)
+  })
+})

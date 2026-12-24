@@ -96,12 +96,15 @@ describe('the first bar that a hand places in a pulled Sankey', () => {
     expect(letGo(after, after)).toBe(after)
   })
 
-  it('is laid again where the hand puts it back within reach of its place in the even stack: the record says no place and the Sankey lies as before', () => {
+  it('stays by hand where the hand puts it back exactly on its place in the even stack and the Sankey would lay it out of reach: the record says the least step, a hundredth across the flow', () => {
     const { start, after } = placed()
     const slot = { x: at(start, 'Spring').x, z: evenly(start, 'Spring') }
+    expect(Math.abs(at(start, 'Spring').z - slot.z)).toBeGreaterThan(50)
     const back = letGo(after, { ...after, nodes: { ...after.nodes, Spring: { ...after.nodes.Spring, position: slot } } })
-    expect(said(back)).toBeUndefined()
-    for (const id of Object.keys(start.nodes)) expect([id, at(back, id)]).toEqual([id, at(start, id)])
+    expect(said(back)).toEqual({ Spring: { z: 0.01 } })
+    expect(at(back, 'Spring')).toEqual({ x: slot.x, z: hundredth(slot.z + 0.01) })
+    expect(notAsLaid(back)).toEqual([])
+    expect(opened(back)).toBe(back)
   })
 
   it('stays by hand where it is put within reach of its place in the even stack and the Sankey would lay it out of reach: it stands where it was put, under the hand and let go', () => {

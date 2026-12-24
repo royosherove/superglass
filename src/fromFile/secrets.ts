@@ -175,40 +175,114 @@ function resourceOf(line: string, at: number): { from: number; to: number } {
   return { from: from < 0 ? to : from, to }
 }
 
+/** How many lines under a secret's name its value is looked for, and how much of each such line is read. */
+const VALUE_WITHIN = 3
+const VALUE_LINE_MOST = 400
+
+/** The marks that open a value which closes by a mark of its own, each with that mark: a reference, a call of the shell, a template, a placeholder. */
+const OPENED: readonly { opens: string; closes: string }[] = [
+  { opens: '${', closes: '}' },
+  { opens: '$(', closes: ')' },
+  { opens: '{{', closes: '}' },
+  { opens: '<', closes: '>' },
+]
+
+/** The brackets that open an object and a list: what one holds are names of the line. */
+const HOLDS_NAMES = '{['
+
+/** What ends a value that opens with none of these marks, beside white space: a comma, a quotation mark, and what joins the parts of an address or of settings on one line. */
+const ENDS_WORD = ',"\'&;'
+
+const isSpace = (unit: string): boolean => unit.trim() === ''
+
 /**
- * The first name of a line that ends as a secret's does and is set speaks for the line: `password: hunter2`
- * sets one plainly, `password: ${{ secrets.DB }}` does not. Where none is set, the first that ends so names
- * one: `variable "db_password" {`. A carriage return at the line's end is white space like any other.
+ * Where the value ends that a name is set to behind `from`, the place behind its ":" or "=": behind white
+ * space and one quotation mark, as `bare` reads it, a value that opens with a mark of `OPENED` ends behind
+ * the first mark that closes it, an object or a list right behind its bracket, and any other at the first
+ * white space or unit of `ENDS_WORD`. A mark that is not closed opened nothing: such a value ends as a word
+ * does. As much is read as of a line under a secret's name (`VALUE_LINE_MOST`), and the value ends there at
+ * the latest.
+ *
+ * A walk, no pattern. `none`: for each closing mark, how far the line is known to hold none, so that the
+ * values of one line look at no unit twice for the same mark. `walked`: counts the units looked at, for a test.
+ */
+function valueEnd(line: string, from: number, none: Map<string, number>, walked: { steps: number }): number {
+  const most = Math.min(line.length, from + VALUE_LINE_MOST)
+  const spaceEnd = (begins: number): number => {
+    let end = begins
+    while (end < most && isSpace(line[end])) end += 1
+    return end
+  }
+  let at = spaceEnd(from)
+  if (at < most && (line[at] === '"' || line[at] === "'")) at = spaceEnd(at + 1)
+  walked.steps += at - from
+  if (at === most) return at
+  const opened = OPENED.find(({ opens }) => line.startsWith(opens, at))
+  if (opened !== undefined) {
+    const begins = Math.max(at + opened.opens.length, none.get(opened.closes) ?? 0)
+    let closes = begins
+    while (closes < most && line[closes] !== opened.closes) closes += 1
+    walked.steps += closes - begins
+    if (closes < most) return closes + 1
+    none.set(opened.closes, closes)
+  } else if (HOLDS_NAMES.includes(line[at])) return at + 1
+  let end = at
+  while (end < most && !isSpace(line[end]) && !ENDS_WORD.includes(line[end])) end += 1
+  walked.steps += end - at
+  return end
+}
+
+/**
+ * The names of a line that end as a secret's does are read one after another. One that is set to a plain
+ * value answers for the line: `password: hunter2`. One that is set to no plain value
+ * (`password: ${{ secrets.DB }}`) is read to where that value ends (`valueEnd`), and the next name behind it is
+ * asked the same; where none behind it is set to a plain value, the first that is set speaks for the line.
+ * The first name that is set is asked of all that follows it on the line, each later one of its own value
+ * alone. Where none is set, the first that ends so names one: `variable "db_password" {`. A carriage return
+ * at the line's end is white space like any other.
  * A word between two colons in the part of an address that names its resource is a part of the address and
  * no name: `arn:aws:secretsmanager:eu-north-1:111122223333:secret:depot/sorter` says where a secret is kept.
  * An address is walked once: no word inside one begins another.
  * `secret`: what a name is a secret's by. `ofPair`: the line of the plain text that a name which ends at a
  * place of the line and is not set there is set to by its own pair, from a caller that counts such a text.
+ * `walked`: counts the units that the walk of the values looks at, for a test.
  */
-function namedOn(line: string, secret: (name: string) => string | undefined = secretBy, ofPair?: (end: number) => number | null): Named | null {
+export function namedOn(
+  line: string,
+  secret: (name: string) => string | undefined = secretBy,
+  ofPair?: (end: number) => number | null,
+  walked: { steps: number } = { steps: 0 },
+): Named | null {
   let first: string | undefined
+  let set: Named | undefined
+  let behind = 0
+  const none = new Map<string, number>()
   let resource = { from: 0, to: 0 }
   for (const name of line.matchAll(NAME)) {
     const end = name.index + name[0].length
     if (name[0] === ADDRESS_BEGINS && name.index >= resource.to) resource = resourceOf(line, end)
+    if (name.index < behind) continue
     const ofAddress = name.index >= resource.from && end < resource.to && line[name.index - 1] === ':' && line[end] === ':'
     const looks = ofAddress ? undefined : secret(name[0])
     if (looks === undefined) continue
     first ??= looks
     const value = setTo(line.slice(end))
-    if (value !== null) return { looks, plain: isPlain(value) }
-    const pairAt = ofPair?.(end) ?? null
-    if (pairAt !== null) return { looks, plain: false, pairAt }
+    if (value === null) {
+      const pairAt = ofPair?.(end) ?? null
+      if (pairAt !== null) return { looks, plain: false, pairAt }
+      continue
+    }
+    if (set === undefined && isPlain(value)) return { looks, plain: true }
+    const from = line.length - value.length
+    behind = valueEnd(line, from, none, walked)
+    if (set !== undefined && isPlain(line.slice(from, behind))) return { looks, plain: true }
+    set ??= { looks, plain: false }
   }
-  return first === undefined ? null : { looks: first, plain: false }
+  return set ?? (first === undefined ? null : { looks: first, plain: false })
 }
 
 /** The names a value stands under on a line of its own, below the name of what it is: `default` in a template, `value` in a cluster's list. */
 const VALUE_NAMES: readonly string[] = ['default', 'value']
-
-/** How many lines under a secret's name its value is looked for, and how much of each such line is read. */
-const VALUE_WITHIN = 3
-const VALUE_LINE_MOST = 400
 
 /** Whether a line's first name is `default` or `value`, set to a plain value. A list's dash is no name. */
 function setsPlainValue(line: string): boolean {

@@ -77,9 +77,16 @@ test('a take is kept at Stop: Close stands after Discard, the list shows the tak
   await page.evaluate((to) => window.__app.useDoc.getState().renameDocument(to), name)
   const mine = async () => (await keptTakes(page)).filter((take) => take.name === name).length
   await forgetKeptTakes(page, name)
+  // The address of every keep that the page sends.
+  const keeps: string[] = []
+  page.on('request', (asked) => {
+    const { pathname, search } = new URL(asked.url())
+    if (pathname.endsWith('/recordings/keep')) keeps.push(`${pathname}${search}`)
+  })
 
   await recordATake(page)
   expect(await mine()).toBe(1)
+  expect(keeps).toEqual(['/api/recordings/keep'])
 
   // Close lets the take go, and it stays kept. The list hangs from the corner and moves nothing of it.
   await corner(page).getByRole('button', { name: CLOSE }).click()

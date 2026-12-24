@@ -10,6 +10,7 @@
  * operations gave, which shows what was sent cut and in quotes.
  */
 import { BY_HAND } from '../geometry/sankeyLaid'
+import { LEAST_STEP } from '../geometry/sankeySettle'
 import { SANKEY_LIMITS, amountSaid, isMoneySign } from '../model/sankey'
 import { sankeyStyleDrawn } from '../model/sankeyStyle'
 import type { ID, NodeItem, Sankey, SankeyHand, Vec2 } from '../model/types'
@@ -312,10 +313,20 @@ export const NO_HAND = `"hand" must be an object like { "Rent": { "x": 90, "z": 
 /** `hand` says of a bar what the record cannot keep. `bar` and `entry` are what was sent, as `show` says it. */
 export const noPlaceByHand = (bar: string, entry: string): string => `"hand" gives ${bar} ${entry}: it takes ${A_PLACE_BY_HAND}.`
 
+/**
+ * Where a bar stands by hand, after the words that say that it does: what the record says of it. A bar that was
+ * put exactly on its place in the even stack says the least step across the flow so that it stays there
+ * (`leftByHand` of ../geometry/sankeySettle.ts): the answer names that place and not the step.
+ */
+function whereByHand({ x, z, height }: SankeyHand): string {
+  if (x !== undefined || z !== LEAST_STEP) return `: ${byHandSaid({ x, z, height })}`
+  return `, on its place in the even stack${height === undefined ? '' : `, ${byHandSaid({ height })}`}`
+}
+
 /** What `updateShape` leaves of a bar of a Sankey: by hand what the record now says of it, and the place that was asked where the bar is not held there. */
 export function barHeldSaid(bar: Named, sankey: ID, held: { hand?: SankeyHand; byHandNow: boolean; notAt?: Vec2 }): string[] {
   const { hand, byHandNow, notAt } = held
-  const stands = hand ? `by hand${byHandNow ? ' now' : ' as before'}: ${byHandSaid(hand)}` : 'where the Sankey lays it'
+  const stands = hand ? `by hand${byHandNow ? ' now' : ' as before'}${whereByHand(hand)}` : 'where the Sankey lays it'
   if (notAt) return [`${sayShape(bar)}, a bar of the Sankey ${sankey}, is not held at (${notAt.x}, ${notAt.z}): it stands ${stands}.`]
   return byHandNow ? [`${sayShape(bar)}, a bar of the Sankey ${sankey}, stands ${stands}.`] : []
 }

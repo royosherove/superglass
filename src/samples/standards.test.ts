@@ -402,6 +402,10 @@ describe('a drawing that only tells', () => {
 })
 
 describe('the examples that only tell', () => {
+  it('has examples to hold', () => {
+    expect(ONLY_TELL.length).toBeGreaterThan(0)
+  })
+
   it('are listed examples, each named once, with a scenario of their own, and meet what is asked of their kind in every theme', () => {
     expect(ONLY_TELL.filter((id) => !EXAMPLES.includes(id))).toEqual([])
     expect(ONLY_TELL.filter((id, index) => ONLY_TELL.indexOf(id) !== index)).toEqual([])

@@ -3,9 +3,10 @@ import { checkDocument } from '../../api/check'
 import { CLASSIC_THEME } from '../../art/registry'
 import { adviseFactory } from '../../factory/advice'
 import { readFactory } from '../../factory/engine'
-import { resolveNodeFactory } from '../../model/factory'
+import { captionCut, titleCut } from '../../factory/story/captionFit'
+import { isTour, resolveNodeFactory } from '../../model/factory'
 import { groupsOf } from '../../model/group'
-import type { ArchDocument, NodeItem } from '../../model/types'
+import type { ArchDocument, NodeItem, Scenario } from '../../model/types'
 import { kindsLines } from '../../threats/kindsTold'
 import { INCIDENT, STRIDE, STRIDE_MARK, kindsOfLabel, kindsSaid } from '../../threats/stride'
 import { threatModelTold } from '../../threats/told'
@@ -70,6 +71,17 @@ const KINDS_TOLD = [
   'Named with no response in this document: Tampering and Denial of service.',
   'A kind has a response where a mark of that kind is grouped with an Incident in this document: by kind alone, not threat by threat.',
 ]
+
+/** The stops of the story by the names of their shapes, in their order: a threat, then the Incident whose response covers it; last the two threats with no response. */
+const STOPS = ['Gateway', 'A stolen access key', 'Payments', 'Rentals database', 'Audit log', 'Data leaves through a staff account', 'Dock events', 'Rentals']
+
+/** The longest opening sentence that the list of stories shows whole. */
+const OPENING_SEEN_WHOLE = 172
+
+const stories = (drawing: ArchDocument): Scenario[] => drawing.factory?.scenarios ?? []
+
+/** Every word of the stories of a drawing: the name, the opening sentence, and the title and the caption of each step. */
+const told = (drawing: ArchDocument): string[] => stories(drawing).flatMap((story) => [story.name, story.about, ...story.steps.flatMap((step) => [step.title ?? '', step.say])])
 
 describe('a bike share: six threats and which have a response', () => {
   it('is the tenth card of Security, opens flat, and says in one sentence what stands below, what above and what has no response', () => {
@@ -172,7 +184,7 @@ describe('a bike share: six threats and which have a response', () => {
   it('says of no gap that it is there on purpose, of no response that it is on a layer above or on this tab, and of no kind that every threat of it is covered', () => {
     const drawing = doc()
     const explained = Object.values(drawing.explanations ?? {}).flatMap((explanation) => explanation.blocks.flatMap((block) => ('runs' in block ? block.runs.map((run) => run.text) : [])))
-    const words = [drawing.name, ...Object.values(drawing.nodes).map((node) => node.label), ...Object.values(drawing.edges).map((edge) => edge.label), ...explained, card?.name ?? '', card?.description ?? '']
+    const words = [drawing.name, ...Object.values(drawing.nodes).map((node) => node.label), ...Object.values(drawing.edges).map((edge) => edge.label), ...explained, card?.name ?? '', card?.description ?? '', ...told(drawing)]
     expect(words.filter((word) => /on purpose|layer above|on this tab|of its kinds|of their kinds/i.test(word))).toEqual([])
   })
 
@@ -208,11 +220,55 @@ describe('a bike share: six threats and which have a response', () => {
     expect([...new Set(Object.values(drawing.nodes).map((node) => node.concept ?? node.kind))].sort()).toEqual([INCIDENT, 'note', 'threat-data-store', 'threat-process', STRIDE_MARK, BOUNDARY].sort())
   })
 
-  it('has no shape that takes part in a run and no story of its own, so that Build lists no finding', () => {
+  it('has no shape that takes part in a run, so that Build lists no finding, and holds one story, a tour', () => {
     const drawing = doc()
     expect(Object.values(drawing.nodes).filter((node) => resolveNodeFactory(drawing, node).role !== 'none').map((node) => node.label)).toEqual([])
     expect(adviseFactory(drawing, readFactory(drawing)).map((finding) => finding.code)).toEqual([])
-    expect(drawing.factory).toBeUndefined()
+    expect(stories(drawing).map((story) => [story.name, isTour(story)])).toEqual([['From a threat to its response', true]])
+  })
+
+  it('tells its story at eight shapes at the most, from a threat to the Incident whose response covers it, with no hop and no start, and nothing of it is cut', () => {
+    const drawing = doc()
+    const [story] = stories(drawing)
+    expect(story?.steps.length).toBeLessThanOrEqual(8)
+    expect(story?.steps.map((step) => drawing.nodes[step.at?.node ?? '']?.label)).toEqual(STOPS)
+    expect(story?.steps.filter((step) => step.hops.length > 0 || !step.title?.trim() || !step.say.trim())).toEqual([])
+    expect(story?.starts).toEqual([])
+    expect(story?.about.length).toBeLessThanOrEqual(OPENING_SEEN_WHOLE)
+    expect([captionCut(story?.about ?? ''), ...(story?.steps ?? []).flatMap((step) => [captionCut(step.say), titleCut(step.title ?? '')])].filter((cut) => cut !== null)).toEqual([])
+  })
+
+  it('calls the marks purple in its story, as the note does, and never violet', () => {
+    const words = told(doc())
+    expect(words.filter((word) => /purple/.test(word))).not.toEqual([])
+    expect(words.filter((word) => /violet/i.test(word))).toEqual([])
+  })
+
+  it('says at its last two stops that no response is drawn yet, and at the last that the sample leaves the gap open', () => {
+    const [story] = stories(doc())
+    expect(story?.steps.slice(-2).map((step) => step.say.includes('No response is drawn for it yet.'))).toEqual([true, true])
+    expect(story?.steps.at(-1)?.say).toContain('The sample leaves the gap open so that you see how a gap looks.')
+  })
+
+  it('opens its story by the counts that the drawing draws: six threats, two responses over four of them, two threats with none', () => {
+    const [story] = stories(doc())
+    expect(story?.about).toContain('six threats')
+    expect(story?.about).toContain('Two responses that the team has prepared cover four of them')
+    expect(story?.about).toContain('for two threats no response is drawn yet')
+    expect(story?.about).not.toMatch(/each threat/)
+  })
+
+  it('calls a purple mark a kind of threat at its first stop, as the marks at the Incidents name two kinds each', () => {
+    const [story] = stories(doc())
+    expect(story?.steps[0]?.say.startsWith('A purple mark names a kind of threat. ')).toBe(true)
+  })
+
+  it('says at Payments what makes the threat elevation of privilege, and of the dashed line that leads there, not of every dashed line, that it is a response', () => {
+    const drawing = doc()
+    const atPayments = stories(drawing)[0]?.steps.find((step) => drawing.nodes[step.at?.node ?? '']?.label === 'Payments')?.say
+    expect(atPayments).toContain('could pay money back to any card, a right nobody gave them.')
+    expect(atPayments).toContain('The other dashed line leads here: ')
+    expect(told(drawing).filter((word) => /A dashed line is/.test(word))).toEqual([])
   })
 
   it('keeps a view "Overview" for the 3D view', () => {
