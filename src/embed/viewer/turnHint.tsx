@@ -3,15 +3,18 @@ import { Rotate3d } from 'lucide-react'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { keyWord } from '../../commands/registry'
+import { canEnter } from '../../model/diagrams'
 import { DEFAULT_GESTURES } from '../../pointer/gestures'
 import { turnByTouch, turnForAReader } from '../../pointer/words'
 import { bridge } from '../../scene/bridge'
 import { modelKeeps } from '../../scene/miniature/state'
 import { handToTheStage } from '../../scene/readersStage'
 import { cubeStands } from '../../scene/stage/cubeShown'
+import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { useCardStands } from './card/shapeCard'
 import { hearTheFrame } from './frameHearing'
+import { INSIDE_WORDS } from './insideWords'
 import { PLATE as LOOK } from './plateLook'
 import { fromTheKeyboard } from './readerBarActs'
 import { HINT_WORDS } from './readerBarWords'
@@ -122,6 +125,8 @@ export function TurnHint({ leaves = false }: { leaves?: boolean }) {
   useLayoutEffect(() => hearTheFrame(window, { over: () => setByFinger(false), touch: () => setByFinger(true) }), [])
   /** The button has the focus, and got it from the keyboard. */
   const [held, hold] = useState(false)
+  /** Whether a shape of the open diagram can be gone into: only then the line says how. */
+  const opens = useDoc((s) => Object.keys(s.doc.nodes).some((id) => canEnter(s.doc, id)))
   const cardStands = useCardStands((card) => card.stands)
   const [modelStands, setModelStands] = useState(false)
   useEffect(() => addAfterEffect(() => setModelStands(modelKeeps().length > 0)), [])
@@ -134,7 +139,7 @@ export function TurnHint({ leaves = false }: { leaves?: boolean }) {
     return () => clearTimeout(stood)
   }, [leaves, asked, held, inSight])
   if (!in3d || !cube) return null
-  const line = byFinger ? turnByTouch() : turnForAReader(DEFAULT_GESTURES, keyWord('Alt'))
+  const line = `${byFinger ? turnByTouch() : turnForAReader(DEFAULT_GESTURES, keyWord('Alt'))}${opens ? ` ${byFinger ? INSIDE_WORDS.tap : INSIDE_WORDS.click}` : ''}`
   const does = told ? HINT_WORDS.close : HINT_WORDS.ask
   return (
     <div style={{ ...PLACE, right: `${cube.reach}px`, bottom: '8px', minHeight: `${2 * (cube.margin - 8)}px`, visibility: yields ? 'hidden' : undefined }}>

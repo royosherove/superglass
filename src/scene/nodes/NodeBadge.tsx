@@ -7,7 +7,7 @@ import type { Color, ID, ShapeKind, Size3, Vec2 } from '../../model/types'
 import { useUI } from '../../store/uiStore'
 import { goInsideByPress } from '../../ui/linked/goInside'
 import { goInsideByClick } from '../clickGoesInside'
-import { stageIsAReaders } from '../readersStage'
+import { handedToTheStage, stageIsAReaders } from '../readersStage'
 import { interaction } from '../interaction'
 import { forgetClick } from '../interaction/controller'
 import { BADGE_MARK, BADGE_PLATE, BADGE_TARGET } from './badgeGeometry'
@@ -166,7 +166,7 @@ export const NodeBadge = memo(function NodeBadge(props: NodeBadgeProps) {
     // The stage shrinks and grows its content while a diagram opens or closes; the chip is part of that content.
     pixels *= stretch.setFromMatrixScale(chip.parent.matrixWorld).x
     const growth = badgeGrowth(spot, pixels)
-    const scale = spot.half * growth * (hot ? HOVER_SCALE : 1)
+    const scale = spot.half * growth * (hot ? HOVER_SCALE : (handedToTheStage().markSwells?.() ?? 1))
     const x = spot.x - anchor.x * spot.half * (growth - 1)
     const z = spot.z - anchor.z * spot.half * (growth - 1)
     if (chip.scale.x !== scale) chip.scale.setScalar(scale)

@@ -10,6 +10,7 @@ import { goInsideByClick } from '../../scene/clickGoesInside'
 import { openDiagramOf, whenDiagramSteady } from '../../scene/diagramTransition'
 import { addressesAreAskedBy, linksAreFollowedBy } from '../../scene/linkFollower'
 import { aReaderLooks, handedToTheStage } from '../../scene/readersStage'
+import { useSim } from '../../sim/simStore'
 import { holdReadOnly, useDoc } from '../../store/docStore'
 import { goInsideByPress } from '../../ui/linked/goInside'
 import { useUI } from '../../store/uiStore'
@@ -18,7 +19,7 @@ import { INSIDE_WORDS } from './insideWords'
 import { drawingOfTwoLevels, ELSEWHERE, IN_THE_MILL, IN_THE_SIEVE, laidInside, MILL, ONE_CONNECTOR, rowsOfFifty, SACKS, SIEVE, someTurned } from './insideTestkit'
 import { BUDGET, CONNECTORS_BOUND, costOf, SHAPES_BOUND } from './stillBound'
 import { routesPastTheBound, SLICE_STEPS } from './stillRoutes'
-import { couldGoInside, goInside, goOut, insideWouldShow, readerGoesInside, takeBack, useWayInside } from './wayInside'
+import { couldGoInside, goInside, goOut, insideWouldShow, MARKS_BEAT, readerGoesInside, takeBack, useWayInside } from './wayInside'
 
 vi.mock('../../scene/diagramTransition', async (theApps) => {
   const moves = await theApps<typeof import('../../scene/diagramTransition')>()
@@ -114,6 +115,24 @@ afterEach(() => {
   holdReadOnly(false)
   vi.clearAllMocks()
   vi.unstubAllGlobals()
+})
+
+describe('the marks of the shapes that hold a diagram', () => {
+  const size = (after: number): number => {
+    vi.spyOn(performance, 'now').mockReturnValue(after)
+    return handedToTheStage().markSwells?.() ?? NaN
+  }
+
+  it('beat for a while as the diagram plays and then stand still, and not at all for whoever asked for less motion', () => {
+    useSim.setState({ playing: true })
+    expect([size(0), size(600)]).toEqual([1, 1])
+    window.matchMedia = (() => ({ matches: false })) as unknown as typeof window.matchMedia
+    expect(size(600)).toBeGreaterThan(1.3)
+    expect(size(MARKS_BEAT + 700)).toBe(1)
+    useSim.setState({ playing: false })
+    expect(size(600)).toBe(1)
+    vi.restoreAllMocks()
+  })
 })
 
 describe('the way of a reader into the diagram inside a shape', () => {
@@ -483,7 +502,7 @@ describe('the one question about the diagram inside a shape: whether the still s
   })
 
   it('the stage is handed the way in, the leave of the frame and the boxes of what stands over it with the question', () => {
-    expect(Object.keys(handedToTheStage()).sort()).toEqual(['goesInside', 'pointerLeaves', 'showsInside', 'stands'])
+    expect(Object.keys(handedToTheStage()).sort()).toEqual(['goesInside', 'markSwells', 'pointerLeaves', 'showsInside', 'stands'])
   })
 })
 

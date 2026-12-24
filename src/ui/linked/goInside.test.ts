@@ -147,9 +147,10 @@ describe('who writes the link of a shape', () => {
 })
 
 describe('who may open the question', () => {
-  it('is the nine handlers of a person’s own press and nobody else', () => {
+  it('is the ten handlers of a person’s own press and nobody else', () => {
     expect(importersOf('goInsideByPress', 'src/ui/linked/goInside.ts')).toEqual([
       'src/commands/defs/diagrams.ts',
+      'src/embed/build/noStageHands.ts',
       'src/scene/interaction/controller.ts',
       'src/scene/miniature/press.ts',
       'src/scene/nodes/NodeBadge.tsx',

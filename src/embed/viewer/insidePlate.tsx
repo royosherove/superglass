@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
 import { onScreen, onScreenChanged } from '../../commands/screen'
-import { openShapeNameAfter } from '../../model/diagrams'
+import { openShapeNameAfter, trailOf } from '../../model/diagrams'
 import { cutTo } from '../../model/line'
 import type { ArchDocument } from '../../model/types'
 import { LIMITS } from '../../model/validate'
@@ -105,6 +105,8 @@ function outByTheKey(pressed: KeyboardEvent): void {
 export function InsidePlate(): ReactElement {
   const inside = useDoc((s) => heldByThePlate(insideWhat(s.doc)))
   const stands = inside !== undefined
+  /** How many diagrams deep the reader is: a page around the frame may ask it here, as for its Back button. */
+  const deep = useDoc((s) => trailOf(s.doc).length)
   const play = usePlay()
   const unopened = useWayInside((way) => way.unopened)
   const hasScreen = useSyncExternalStore(onScreenChanged, onScreen, () => false)
@@ -122,7 +124,7 @@ export function InsidePlate(): ReactElement {
   return (
     <div style={(play.offered ? PLACE_WITH_PLAY : PLACE)[barHas]}>
       {stands && (
-        <div role="group" aria-label={inside} style={PLATE}>
+        <div role="group" aria-label={inside} data-inside={deep} style={PLATE}>
           <span title={inside} style={NAME}>
             {inside}
           </span>

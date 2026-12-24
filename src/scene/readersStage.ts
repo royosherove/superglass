@@ -50,6 +50,8 @@ export interface HandedToTheStage {
   forAPhone?: boolean
   /** What Fit of the bar does in place of the fit of everything (src/embed/viewer/phoneView.ts). */
   fits?: () => void
+  /** How much larger than itself the mark of a shape that holds a diagram is drawn now, so that it is noticed: 1 is its own size. */
+  markSwells?: () => number
   /** Told each time the reader turns the view by the view cube: by a drag on it, or by a click on a side of it. */
   cubeTurned?: () => void
 }

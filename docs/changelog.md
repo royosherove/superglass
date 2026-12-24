@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- In a diagram in a web page a click or a tap on a shape that holds a diagram goes inside it: before,
+  only the small mark in its corner did, which is hard to hit with a finger. The pointer is a hand
+  over such a shape, its mark beats for the first seconds of a diagram that plays, and the line that
+  says how to turn the diagram says how to go inside too. "Out", or Escape, brings you back.
 - A saved recording can show a selected connector and the frame of a whole group. Select a
   connector or a whole group while you record, press "Save…" and, in the Export window, turn
   on the tick under Pointer (it reads Handles, or Handles and grid where the drawing showed its

@@ -4,6 +4,7 @@ import { homeLoopsOf } from '../../model/homeLoop'
 import type { ArchDocument, ID, SubDiagram } from '../../model/types'
 import { closeDiagram, openDiagramOf } from '../../scene/diagramTransition'
 import { handToTheStage } from '../../scene/readersStage'
+import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { ViewMode } from '../../store/uiStore'
@@ -63,6 +64,20 @@ function unopenedBecause(line: string): false {
  */
 let fromStart = true
 
+/** How long the marks of the shapes that hold a diagram beat after the first picture, in milliseconds, and how much they grow. A stage at rest draws no picture, so there they stand still. */
+export const MARKS_BEAT = 12_000
+const BEAT = 1200
+const SWELL = 0.35
+let beatsFrom: number | undefined
+
+/** The size of the marks now. They beat while the diagram plays: only then a picture follows that brings them back to rest. They are at rest once the reader has pressed one, and for whoever asked for less motion. */
+function markSwells(): number {
+  beatsFrom ??= performance.now()
+  const since = performance.now() - beatsFrom
+  if (presses > 0 || since > MARKS_BEAT || !useSim.getState().playing || matchMedia('(prefers-reduced-motion: reduce)').matches) return 1
+  return 1 + SWELL * Math.sin((Math.PI * (since % BEAT)) / BEAT)
+}
+
 /**
  * Has the still stage answer a press that goes inside a shape, from here on.
  * `asked` is the view that the block asks: it holds inside too, so no start view of a diagram inside is taken
@@ -72,6 +87,7 @@ export function readerGoesInside(asked?: ViewMode): void {
   fromStart = asked === undefined
   handToTheStage({
     goesInside: goInside,
+    markSwells,
     showsInside: async (doc, nodeId, waits) => (await insideWouldShow(doc, nodeId, waits)) === 'shown',
     pointerLeaves: (left) => hearTheFrame(window, { away: left }),
     stands: () => boxesThatStand(document),
