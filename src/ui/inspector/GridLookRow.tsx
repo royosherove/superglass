@@ -5,16 +5,13 @@ import { gridStyleOf } from '../../model/gridLook'
 import type { GridStyle } from '../../model/types'
 import { gridColors, gridColourReads } from '../../scene/stage/sheets/palette'
 import { useDoc } from '../../store/docStore'
-import { GRID_STYLE, GRID_STYLE_NAMES } from '../canvas/gridStyleSaid'
+import { COLOUR_NOT_DRAWN, GRID_COLOUR, GRID_STYLE, GRID_STYLE_NAMES } from '../canvas/gridStyleSaid'
 import { ColorField, Field, Row, Segmented } from '../kit'
 import type { SegmentedOption } from '../kit'
 import { oneUndoStep } from './bind'
 import { patchSettings } from './edits'
 
-export { GRID_STYLE }
-export const GRID_COLOUR = 'Grid colour'
-/** Said under the row while the colour of the drawing is too near the canvas colour for the stage to draw it. */
-export const COLOUR_NOT_DRAWN = 'This colour is too close to the canvas colour to show, so the usual grid is drawn.'
+export { COLOUR_NOT_DRAWN, GRID_COLOUR, GRID_STYLE }
 
 const STYLES: Array<SegmentedOption<GridStyle>> = GRID_STYLES.map((value) => ({ value, label: GRID_STYLE_NAMES[value] }))
 

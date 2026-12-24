@@ -10,7 +10,7 @@ import { mountFakeStage } from '../../scene/overlay/testing/fakeStage'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { closeCanvasColour, useCanvasColour } from '../../ui/canvas/colourPanel'
-import { gridStyleCommand } from '../../ui/canvas/gridStyleSaid'
+import { GRID_COLOUR_COMMAND, gridStyleCommand } from '../../ui/canvas/gridStyleSaid'
 import { commandHint, commandUnavailable } from '../meta'
 import { paletteRows } from '../palette/model'
 import type { PaletteItem } from '../palette/model'
@@ -225,7 +225,7 @@ describe('the store’s action behind them', () => {
 describe('the commands behind the right-click menu’s other rows', () => {
   it('are of the View group, in both interfaces, after the start view’s two', () => {
     const ids = allCommands().map((command) => command.id)
-    expect(ids.slice(ids.indexOf(CLEAR) + 1, ids.indexOf(CLEAR) + 8)).toEqual([COLOUR, PICTURE, ...GRID_STYLES.map(gridStyleCommand), PROPERTIES, MENU])
+    expect(ids.slice(ids.indexOf(CLEAR) + 1, ids.indexOf(CLEAR) + 9)).toEqual([COLOUR, PICTURE, ...GRID_STYLES.map(gridStyleCommand), GRID_COLOUR_COMMAND, PROPERTIES, MENU])
     for (const id of [COLOUR, PICTURE, PROPERTIES, MENU]) expect(getCommand(id)).toMatchObject({ group: 'View' })
     useUI.setState({ appMode: 'basic' })
     expect([COLOUR, PICTURE, PROPERTIES, MENU].map(enabled)).toEqual([true, true, true, true])

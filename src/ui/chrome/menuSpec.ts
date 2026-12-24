@@ -1,9 +1,11 @@
 import { CONNECT_TITLE, LIVE_EVENTS_TITLE } from '../../api/connect'
+import { GRID_STYLES } from '../../model/choices'
 import { ICON_SET, NEXT_ICON_SET } from '../../commands/defs/themeWords'
 import { BREAKPOINTS_MENU } from '../../runDebug/words'
 import type { AppMode, FactoryView } from '../../store/uiStore'
 import { CLEAR_TITLE, MARK_TITLE, SOURCES_TITLE } from '../../workMark/words'
 import { BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT } from '../breakpoints/ids'
+import { GRID_COLOUR, GRID_COLOUR_COMMAND, GRID_STYLE, GRID_STYLE_NAMES, gridStyleCommand } from '../canvas/gridStyleSaid'
 import { ALOUD_TITLE, HEARING_TITLE, LISTEN_TITLE } from '../voice/words'
 import { BY_NAME_TITLE } from '../connectTo/words'
 import { DOCK_TITLE, SHAPES_SHOW, WAITS_TITLE } from '../factory/shellWords'
@@ -607,6 +609,9 @@ const VIEW: MenuSpec = {
       later('view.background.picture', 'A picture…'),
       sep,
       cmd('view.grid', 'Show grid'),
+      // How the grid is drawn, as the canvas's right-click menu lists it: one row for the styles, each ticked by its
+      // command, and after a line the way to the colour of the grid, titled by its command.
+      sub(GRID_STYLE, [...GRID_STYLES.map((style) => later(gridStyleCommand(style), GRID_STYLE_NAMES[style])), sep, extra(GRID_COLOUR_COMMAND, GRID_COLOUR)]),
       cmd('view.snap', 'Snap to grid'),
       cmd('view.sheets', 'Show layer sheets'),
       cmd('view.shadows', 'Show shadows'),

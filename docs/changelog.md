@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The colour of the grid can be chosen without the Design tab, and its style from the View menu.
+  Under View, Canvas, the row Grid style lists Lines, Dots and Scanlines and ends with
+  "Grid colour…". The canvas's right-click menu has the same row under Grid style, and the list of
+  commands has "Grid colour…" too. It opens a small panel on the canvas: Auto for the usual
+  colour, thirteen ready colours, a field for a colour code and the system's colour picker.
+  Choosing a colour while the grid is hidden shows the grid, and one Undo takes the choice back.
 - "Fill with a picture…" now takes a zone. Select a zone, alone or with plain shapes, choose the
   command in the list of commands or under More of the right-click menu, and pick one picture from
   your computer: it repeats across the floor of the zone, as faint as the zone. One Undo takes the

@@ -4,7 +4,7 @@ import { NEXT_SLIDE } from '../../commands/presentIds'
 import { isTextInput, runCommand } from '../../commands/registry'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { closeCanvasColour } from '../../ui/canvas/colourPanel'
+import { closeColourPanels } from '../../ui/canvas/colourPanel'
 import { onBarPlacedAnew } from '../../ui/chrome/barPlaced'
 import { ContextMenu } from '../../ui/kit'
 import type { MenuItem } from '../../ui/kit'
@@ -97,8 +97,8 @@ export function StageContextMenu({ host }: { host: RefObject<HTMLElement | null>
       if (shown.current || held() || presenting()) return
       const asked = targetByKey()
       if (!asked) return
-      // One floating thing of the stage at a time. A press beside the colour panel closes it; a key has no press.
-      closeCanvasColour()
+      // One floating thing of the stage at a time. A press beside a colour panel closes it; a key has no press.
+      closeColourPanels()
       show(asked.target, asked.at)
     }
     // Asked for by a right click on the toolbar of the selection: the menu the key opens, at the pointer.

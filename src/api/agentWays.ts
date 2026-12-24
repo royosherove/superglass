@@ -534,6 +534,8 @@ const WAYS: AgentWayTable['ways'] = {
   'view.gridStyle.lines': { op: 'setSettings' },
   'view.gridStyle.dots': { op: 'setSettings' },
   'view.gridStyle.scanlines': { op: 'setSettings' },
+  // The colour of the grid is the setting "gridColor": null says the usual colour again.
+  'view.gridColour': { op: 'setSettings' },
   'view.snap': { op: 'setSettings' },
   'view.sheets': { op: 'setSettings' },
   'view.bundles': { op: 'setSettings' },

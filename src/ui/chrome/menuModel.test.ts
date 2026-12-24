@@ -6,6 +6,7 @@ import { setSingleKeysEnabled } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
 import { NO_LOAD_TO_PLAY, PLAY_ALL_TITLE } from '../../factory/words/loadTitles'
 import type { MenuActionItem, MenuItem } from '../kit'
+import { GRID_STYLES } from '../../model/choices'
 import { BACKGROUNDS, CONCEPT_GROUPS, CONCEPTS, createDocument } from '../../model/defaults'
 import type { ArchDocument, CameraPose } from '../../model/types'
 import { NEXT_TITLE } from '../../runDebug/words'
@@ -13,6 +14,7 @@ import { startShell } from '../../store/shellChoice'
 import { FACTORY_LENSES, FACTORY_VIEWS } from '../../store/uiStore'
 import { COMPARE_AS_DRAWN_TITLE, DOCK_TITLE, FOLLOW_TITLE, RUN_AGAIN_TITLE, SHAPES_SHOW, WAITS_TITLE } from '../factory/shellWords'
 import { FACTORY_VIEW_INFO } from '../factory/views'
+import { GRID_COLOUR_COMMAND, GRID_STYLE, GRID_STYLE_NAMES, gridStyleCommand } from '../canvas/gridStyleSaid'
 import { LANES_BACK_ID, LANES_TEAM_ID } from '../lanes/ids'
 import { SET_TEAM_ID } from '../teams/ids'
 import { toMenuItems } from './menuItems'
@@ -920,6 +922,46 @@ describe('dynamic lists', () => {
     // The switches keep their ticks and their keys one level down.
     const ticked = canvas([command('view.grid', { keys: ['G'], checked: () => true })])
     expect(findCommand(ticked, 'view.grid')).toMatchObject({ chord: 'G', checked: true, enabled: true })
+  })
+
+  it('lists the styles of the grid in the canvas row of View, under "Grid style" right after "Show grid", each by its own command and ticked by it', () => {
+    const SWITCHES = ['view.grid', 'view.snap', 'view.sheets', 'view.shadows']
+    const colours = BACKGROUNDS.map((b) => `view.background.${b.id}`)
+    const canvas = (styles: readonly (typeof GRID_STYLES)[number][], drawn = 'dots') =>
+      findSubmenu(
+        resolveMenu(
+          menu('view'),
+          context([...[...colours, ...SWITCHES].map((id) => command(id)), ...styles.map((style) => command(gridStyleCommand(style), { checked: () => style === drawn }))]),
+        ),
+        'Canvas',
+      ).rows
+    const kinds = (rows: MenuRow[]) => rows.map((r) => (r.type === 'command' ? r.id : r.type))
+    const said = (rows: MenuRow[]) => findSubmenu(rows, GRID_STYLE).rows.map((r) => (r.type === 'command' ? [r.id, r.title, r.checked] : r.type))
+    const whole = canvas(GRID_STYLES)
+    expect(kinds(whole)).toEqual([...colours, 'separator', 'view.grid', 'submenu', 'view.snap', 'view.sheets', 'view.shadows'])
+    // In the order of the styles, each under its name as one choice among them, with one tick: the command's.
+    expect(said(whole)).toEqual(GRID_STYLES.map((style) => [gridStyleCommand(style), GRID_STYLE_NAMES[style], style === 'dots']))
+    expectTidy(whole)
+    // A style whose command is not there has no row; the others keep theirs.
+    const two = GRID_STYLES.filter((style) => style !== 'dots')
+    expect(said(canvas(two, 'lines'))).toEqual(two.map((style) => [gridStyleCommand(style), GRID_STYLE_NAMES[style], style === 'lines']))
+    // With none of them there is no row "Grid style" at all.
+    expect(kinds(canvas([]))).toEqual([...colours, 'separator', ...SWITCHES])
+  })
+
+  it('ends the list “Grid style” of View, after a line, with the command of the grid’s colour under its own title, and holds that row alone while no style is registered', () => {
+    const colour = command(GRID_COLOUR_COMMAND, { title: 'The colour of the grid, as its command titles it' })
+    const list = (commands: Command[]) => findSubmenu(findSubmenu(resolveMenu(menu('view'), context(commands)), 'Canvas').rows, GRID_STYLE).rows
+    const kinds = (rows: MenuRow[]) => rows.map((r) => (r.type === 'command' ? r.id : r.type))
+    const styles = GRID_STYLES.map(gridStyleCommand)
+    const whole = list([...styles.map((id) => command(id)), colour])
+    expect(kinds(whole)).toEqual([...styles, 'separator', GRID_COLOUR_COMMAND])
+    expect(findCommand(whole, GRID_COLOUR_COMMAND).title).toBe(colour.title)
+    expect(findCommand(whole, GRID_COLOUR_COMMAND).chord).toBeUndefined()
+    // With no style the list is that one row, and no line dangles before it.
+    const alone = list([colour])
+    expect(kinds(alone)).toEqual([GRID_COLOUR_COMMAND])
+    expectTidy(alone)
   })
 
   it('has the modes of the window at the foot of View, at its first level: "Full screen" and "Present" in both interfaces, "Distraction-free build" and the spotlight in AI factory alone', () => {

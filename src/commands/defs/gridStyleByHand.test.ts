@@ -4,7 +4,7 @@ import { GRID_STYLES } from '../../model/choices'
 import { BACKGROUNDS } from '../../model/defaults'
 import { gridStyleOf } from '../../model/gridLook'
 import { useDoc } from '../../store/docStore'
-import { GRID_STYLE_DRAWS, gridStyleCommand } from '../../ui/canvas/gridStyleSaid'
+import { GRID_COLOUR_COMMAND, GRID_STYLE_DRAWS, gridStyleCommand } from '../../ui/canvas/gridStyleSaid'
 import { commandHint } from '../meta'
 import { allCommands, getCommand, holdInput, isEnabled, isHeldBack, runCommand } from '../registry'
 import { registerAllCommands } from './index'
@@ -54,7 +54,7 @@ describe('the commands of the grid’s styles', () => {
   it('are one for each style of the grid, in the list’s order, between the canvas picture and the canvas properties', () => {
     const ids = allCommands().map((command) => command.id)
     const at = ids.indexOf('view.background.picture')
-    expect(ids.slice(at + 1, at + 2 + GRID_STYLES.length)).toEqual([...GRID_STYLES.map((style) => `view.gridStyle.${style}`), 'view.canvas'])
+    expect(ids.slice(at + 1, at + 3 + GRID_STYLES.length)).toEqual([...GRID_STYLES.map((style) => `view.gridStyle.${style}`), GRID_COLOUR_COMMAND, 'view.canvas'])
   })
 
   it('are titled by the style in small letters, of the View group, and have no key', () => {

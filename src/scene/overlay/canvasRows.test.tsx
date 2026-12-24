@@ -11,8 +11,8 @@ import { GRID_STYLES } from '../../model/choices'
 import { BACKGROUNDS } from '../../model/defaults'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { closeCanvasColour, useCanvasColour } from '../../ui/canvas/colourPanel'
-import { gridStyleCommand } from '../../ui/canvas/gridStyleSaid'
+import { closeColourPanels, useCanvasColour, useGridColour } from '../../ui/canvas/colourPanel'
+import { GRID_COLOUR_COMMAND, gridStyleCommand } from '../../ui/canvas/gridStyleSaid'
 import { Chip } from '../../ui/kit'
 import type { MenuActionItem, MenuItem } from '../../ui/kit'
 import { bridge } from '../bridge'
@@ -47,9 +47,12 @@ const switches = () => row(canvasRows(AT), 'Canvas properties').submenu!
 const presets = () => colours().slice(0, BACKGROUNDS.length) as MenuActionItem[]
 const SWITCHES = ['view.grid', 'view.snap', 'view.sheets', 'view.shadows']
 const four = () => switches().filter((item): item is MenuActionItem => item.type !== 'separator' && item.type !== 'label' && SWITCHES.includes(item.id))
-/** The list that “Grid style” opens, and the commands of its rows. */
-const styles = () => row(switches(), 'Grid style').submenu as MenuActionItem[]
+/** The commands of the styles, the whole list that “Grid style” opens, and its rows of the styles. */
 const STYLE_IDS = GRID_STYLES.map(gridStyleCommand)
+const gridStyleList = () => row(switches(), 'Grid style').submenu!
+const styles = () => gridStyleList().filter((item): item is MenuActionItem => item.type !== 'separator' && item.type !== 'label' && STYLE_IDS.includes(item.id))
+/** The row of the list that leads on to the colour of the grid, under the title of its command. */
+const GRID_COLOUR_ROW = 'Grid colour…'
 /** The three commands that lead on from the submenus. */
 const MORE = ['view.background.custom', 'view.background.picture', 'view.canvas']
 
@@ -59,7 +62,7 @@ beforeEach(() => {
   setSingleKeysEnabled(true)
   bridge.camera = fakeCamera()
   bridge.store = null
-  closeCanvasColour()
+  closeColourPanels()
   unregisterCommands([ARRANGE])
   registerCommands(splitDefs(CANVAS))
 })
@@ -219,14 +222,43 @@ describe('“Grid style”, right under “Show grid”', () => {
     expect(labels(styles())).toEqual(['Lines', 'Dots', 'Scanlines'].filter((_, place) => place !== at))
   })
 
-  it('is gone while none of the three is registered: the list is the four switches and the row that leads on', () => {
-    unregisterCommands(STYLE_IDS)
+  it('is gone while none of the three and no command of the colour is registered: the list is the four switches and the row that leads on', () => {
+    unregisterCommands([...STYLE_IDS, GRID_COLOUR_COMMAND])
     expect(labels(switches())).toEqual(['Show grid', 'Snap to grid', 'Show layer sheets', 'Show shadows', '-', 'More canvas properties…'])
+  })
+
+  it('holds the one row of the colour while none of the three is registered, with no line before it', () => {
+    unregisterCommands(STYLE_IDS)
+    expect(labels(switches()).slice(0, 3)).toEqual(['Show grid', 'Grid style', 'Snap to grid'])
+    expect(labels(gridStyleList())).toEqual([GRID_COLOUR_ROW])
   })
 
   it('stands in the list while “Show grid” is not registered', () => {
     unregisterCommands(['view.grid'])
     expect(labels(switches()).slice(0, 2)).toEqual(['Grid style', 'Snap to grid'])
+  })
+})
+
+describe('“Grid colour…”, at the foot of “Grid style”', () => {
+  const colourRow = () => row(gridStyleList(), GRID_COLOUR_ROW)
+
+  it('stands after a line under the three styles, under the title of its command, with no tick and no key', () => {
+    expect(labels(gridStyleList())).toEqual(['Lines', 'Dots', 'Scanlines', '-', GRID_COLOUR_ROW])
+    expect([colourRow().id, colourRow().checked, colourRow().shortcut, colourRow().disabled]).toEqual([GRID_COLOUR_COMMAND, undefined, undefined, false])
+  })
+
+  it('opens the panel of the grid’s colour where the canvas was right-clicked, and writes nothing', () => {
+    mountFakeStage()
+    const before = JSON.stringify(useDoc.getState().doc)
+    colourRow().onSelect?.()
+    expect(useGridColour.getState().at).toEqual(AT)
+    expect(useCanvasColour.getState().at).toBeNull()
+    expect(JSON.stringify(useDoc.getState().doc)).toBe(before)
+  })
+
+  it('is left out while its command is not registered: the list is the three styles, with no line', () => {
+    unregisterCommands([GRID_COLOUR_COMMAND])
+    expect(labels(gridStyleList())).toEqual(['Lines', 'Dots', 'Scanlines'])
   })
 })
 

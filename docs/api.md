@@ -1718,7 +1718,8 @@ A colour too close to the canvas colour to show is kept, the usual grid is drawn
 app it is the row "Grid style" of the Design tab, under "Show grid" while the grid is shown: Lines, Dots or
 Scanlines, and a colour swatch whose "Auto" is the usual colour. A person also chooses the style under
 "Canvas properties" of the right-click menu of the canvas, or with the commands "Grid: lines", "Grid: dots"
-and "Grid: scanlines".
+and "Grid: scanlines", or under View, Canvas, Grid style in the menu bar. The command "Grid colour…" opens the
+same colours in a small panel on the canvas; it is also the last row of "Grid style" in both menus.
 
 `backgroundPicture` lays a picture on the canvas, over the canvas colour: a PNG, JPEG, GIF or WebP. Send the id
 of a file of the drawing (`"f3"`), or the card an upload answered (`hash`, `bytes`, `type`, `name`; with `data`

@@ -1868,4 +1868,9 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     words: ['scanlines', 'scanline'],
     why: 'The three commands that draw the grid as lines, as dots or as scanlines have titles that begin with "Grid" and second lines that say "usual", "dot", "lines" and "cross": they led "grid", "lines" and "grid dots", where Show grid led, "dots", where a shape led, and "style", "usual" and "crossing", where other commands led. A new command takes no leading row from a typing that led before it came: they stand behind until "scanlines" or "scanline" is typed whole, and lead a typing that found nothing before, as "grid style" and their titles typed with the colon.',
   },
+  {
+    commands: ['view.gridColour'],
+    words: [],
+    why: 'The command that opens the panel of the colour of the grid has a title that begins with "Grid" and ends with "colour", a search word "color" and a second line that says "usual": it led "gri" and "grid", where Show grid led, "grid c", where the canvas properties led, "col" to "colour", where the colour of a layer led, and "usual", where another command led. A new command takes no leading row from a typing that led before it came. It has no word of its own, so it stands behind whatever is typed and leads where it is the one row found: from "grid co" on.',
+  },
 ]

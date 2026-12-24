@@ -1,8 +1,8 @@
 import { GRID_STYLES } from '../../model/choices'
 import { BACKGROUNDS } from '../../model/defaults'
 import type { Color } from '../../model/types'
-import { moveCanvasColour } from '../../ui/canvas/colourPanel'
-import { GRID_STYLE, GRID_STYLE_NAMES, gridStyleCommand } from '../../ui/canvas/gridStyleSaid'
+import { moveCanvasColour, moveGridColour } from '../../ui/canvas/colourPanel'
+import { GRID_COLOUR_COMMAND, GRID_STYLE, GRID_STYLE_NAMES, gridStyleCommand } from '../../ui/canvas/gridStyleSaid'
 import { Chip } from '../../ui/kit'
 import type { MenuActionItem } from '../../ui/kit'
 import { ofRegistry, present, SEPARATOR, submenu } from './menuRows'
@@ -19,7 +19,8 @@ import { CANVAS_COLOUR } from './showProperties'
  * after a line, with the rows that lead on from it: "More colours…" (any colour, in a panel where the canvas was
  * clicked) and "A picture…" (a file from the person's computer, repeated behind the drawing), and "More canvas
  * properties…" (the Design tab). "Grid style" stands right under "Show grid", as in the Design tab: it opens the
- * list of the styles and runs nothing itself.
+ * list of the styles and runs nothing itself; that list ends with "Grid colour…" (any colour for the grid, in a
+ * panel where the canvas was clicked).
  */
 
 /** The canvas's switches, as the ids of their commands, in the order the menu lists them. */
@@ -38,20 +39,29 @@ function colourRows(at: Point): MenuActionItem[] {
 }
 
 /**
- * "More colours…": the command "Choose a canvas colour…" under the menu's own words. Chosen here, its panel stands
- * where the canvas was right-clicked, where the command alone puts it at the middle of the stage.
+ * A row whose command opens a panel: chosen here, the panel stands where the canvas was right-clicked (`move`),
+ * where the command alone puts it at the middle of the stage. A row that is left out stays out.
  */
-function moreColours(at: Point): MenuActionItem | undefined {
-  const row = ofRegistry('view.background.custom', at, { label: 'More colours…' })
+function opensWhereClicked(row: MenuActionItem | undefined, move: (at: Point) => void, at: Point): MenuActionItem | undefined {
   return (
     row && {
       ...row,
       onSelect: () => {
         row.onSelect?.()
-        moveCanvasColour(at)
+        move(at)
       },
     }
   )
+}
+
+/** "More colours…": the command "Choose a canvas colour…" under the menu's own words. */
+function moreColours(at: Point): MenuActionItem | undefined {
+  return opensWhereClicked(ofRegistry('view.background.custom', at, { label: 'More colours…' }), moveCanvasColour, at)
+}
+
+/** "Grid colour…": the command that opens the panel of the grid's colour, under its own title. */
+function gridColour(at: Point): MenuActionItem | undefined {
+  return opensWhereClicked(ofRegistry(GRID_COLOUR_COMMAND, at), moveGridColour, at)
 }
 
 /** "A picture…": the command "Choose a canvas picture…" under the menu's own words. */
@@ -71,10 +81,13 @@ function group(id: string, label: string, rows: MenuActionItem[], more: Array<Me
   return onward.length > 0 && rows.length > 0 ? { ...item, submenu: [...rows, SEPARATOR, ...onward] } : item
 }
 
-/** "Grid style": the styles of the grid, each the command that draws it under the name of its style. Left out while none of them is registered. */
+/**
+ * "Grid style": the styles of the grid, each the command that draws it under the name of its style, and after a line the way to
+ * the colour of the grid. Left out while none of their commands is registered.
+ */
 function gridStyles(at: Point): MenuActionItem | undefined {
   const styles = present(GRID_STYLES.map((style) => ofRegistry(gridStyleCommand(style), at, { label: GRID_STYLE_NAMES[style] })))
-  return styles.length > 0 ? submenu('gridStyle', GRID_STYLE, styles) : undefined
+  return group('gridStyle', GRID_STYLE, styles, [gridColour(at)])
 }
 
 /** The switches, with "Grid style" right under the one that shows the grid. */

@@ -8,7 +8,7 @@ import { NEXT_SLIDE } from '../../commands/presentIds'
 import { installHotkeys, registerCommands, unregisterCommands } from '../../commands/registry'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { closeCanvasColour, useCanvasColour } from '../../ui/canvas/colourPanel'
+import { closeColourPanels, useCanvasColour, useGridColour } from '../../ui/canvas/colourPanel'
 import { barPlacedAnew } from '../../ui/chrome/barPlaced'
 import { ContextMenu } from '../../ui/kit'
 import { bridge } from '../bridge'
@@ -58,7 +58,7 @@ afterEach(() => {
   act(() => root.unmount())
   document.body.innerHTML = ''
   bridge.store = null
-  closeCanvasColour()
+  closeColourPanels()
   useUI.setState({ dialog: null })
 })
 
@@ -133,6 +133,13 @@ describe('the stage’s menu, asked for by a key', () => {
     act(() => openMenuByKey())
     expect(menus()).toHaveLength(1)
     expect(useCanvasColour.getState().at).toBeNull()
+  })
+
+  it('closes the panel of the grid’s colour as it opens, as it closes the canvas’s', () => {
+    useGridColour.setState({ at: { x: 10, y: 10 } })
+    act(() => openMenuByKey())
+    expect(menus()).toHaveLength(1)
+    expect(useGridColour.getState().at).toBeNull()
   })
 
   it('does not take an event that a held pointer stands behind for the key (Ctrl-click on a Mac)', () => {

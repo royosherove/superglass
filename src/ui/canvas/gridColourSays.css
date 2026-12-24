@@ -1,0 +1,9 @@
+/* The sentence under the palette of the grid's colour. It takes the panel's width and never widens it. */
+.gridcolour-says {
+  width: 0;
+  min-width: 100%;
+  margin: 0;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
