@@ -26,6 +26,7 @@ const NAMES = [
   'Cloud',
   'Cloudflare services',
   'Context',
+  'Data parts',
   'Data platforms',
   'Decisions',
   'Environments',
@@ -62,7 +63,7 @@ describe('the packs as the Library groups them', () => {
 
   it('say the folder of each pack and its own sentence', () => {
     expect(packs.map((pack) => pack.pack)).toEqual([
-      'abstract', 'access-and-safety', 'agent-processes', 'agents', 'architecture', 'azure', 'c4', 'channels', 'ci-cd', 'cloud', 'cloudflare', 'context', 'data-platforms', 'decisions',
+      'abstract', 'access-and-safety', 'agent-processes', 'agents', 'architecture', 'azure', 'c4', 'channels', 'ci-cd', 'cloud', 'cloudflare', 'context', 'data-parts', 'data-platforms', 'decisions',
       'environments', 'extensions', 'programs', 'flow', 'gcp', 'harnesses', 'incident', 'kiro', 'models', 'network', 'open-factory', 'people', 'strands', 'tests', 'threat', 'tools', 'triggers', 'work-and-code',
       'workflows',
     ])

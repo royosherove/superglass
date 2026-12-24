@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- A trust line is a double line on PowerPoint slides too. Save a drawing as a PowerPoint deck
+  (Export in the app, the command line, or an agent) and a connector that says trusts is drawn as
+  two thin lines with one arrowhead, round its bends and to either side of its label, as on the
+  stage and in a saved SVG and PDF. Until now a slide drew it as one plain line. The 3D model file
+  still draws it as one line.
+- A new pack of shapes, Data parts, draws what a table or a store holds: a Record, one entry such
+  as a row or an item; a Key, what finds one record; and a Pointer, which names the record that
+  counts now. Type "/" and the name, or "item", "key family" or "current", or open the Library
+  under Data parts. To put the pack on the left bar, tick it in the Library's list On the left bar.
 - A zone can have rounder or squarer corners. Select a zone and type a number in the row "Corner
   radius" of the Design tab, or write `radius` into the style of a zone in a drawing file, through
   an agent or with `superglass apply`. Its wall, its dashes and every saved file (SVG, PDF,

@@ -25,10 +25,10 @@ Service. The code uses Blob Storage, SQL Database, Cosmos DB and Service Bus and
 - A trigger here usually goes with: Agent (`agent`), Guardrail (`guardrail`).
 - Packs with shapes of the same categories: [Abstract bindings](../abstract/README.md), [Access and safety](../access-and-safety/README.md),
   [Architecture](../architecture/README.md), [C4 model](../c4/README.md), [CI/CD](../ci-cd/README.md), [Cloud](../cloud/README.md),
-  [Cloudflare services](../cloudflare/README.md), [Data platforms](../data-platforms/README.md), [Environments](../environments/README.md),
-  [Flow](../flow/README.md), [Google Cloud services](../gcp/README.md), [Incident response](../incident/README.md), [Network](../network/README.md),
-  [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md), [Threat modelling](../threat/README.md),
-  [Triggers](../triggers/README.md), [Workflows](../workflows/README.md).
+  [Cloudflare services](../cloudflare/README.md), [Data parts](../data-parts/README.md), [Data platforms](../data-platforms/README.md),
+  [Environments](../environments/README.md), [Flow](../flow/README.md), [Google Cloud services](../gcp/README.md), [Incident response](../incident/README.md),
+  [Network](../network/README.md), [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md),
+  [Threat modelling](../threat/README.md), [Triggers](../triggers/README.md), [Workflows](../workflows/README.md).
 - A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 

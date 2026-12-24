@@ -127,7 +127,6 @@ const STILL_LEADS: Record<string, string> = {
   storage: c('storage'),
   database: c('database'),
   vault: c('credential-vault'),
-  key: 'help.singleKeys',
   container: c('c4-container'),
   app: c('app'),
   api: c('api-call'),
@@ -343,6 +342,7 @@ const STILL_LEADS_BY_LIST: Record<string, { fullBasic: string | null; leanBasic?
 const STILL_LEADS_BY_DOOR: Record<string, { afterSlash: string; inBasic: string; elsewhere: string }> = {
   data: { afterSlash: c('database'), inBasic: 'flow.toggle', elsewhere: c('database') },
   'data f': { afterSlash: c('programs-data-file'), inBasic: 'flow.faster', elsewhere: 'file.export.json' },
+  key: { afterSlash: c('data-parts-key'), inBasic: 'help.singleKeys', elsewhere: 'help.singleKeys' },
 }
 
 /*

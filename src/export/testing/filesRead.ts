@@ -3,8 +3,10 @@ import JSZip from 'jszip'
 import { expect } from 'vitest'
 import type { ArchDocument } from '../../model/types'
 import type { Box } from '../flat/path'
+import { addConnector } from '../flat/pptxConnectors'
+import type { FlatConnector } from '../flat/types'
 import { buildPdf } from '../pdf'
-import { buildPptx } from '../pptx'
+import { buildPptx, loadPptxGen } from '../pptx'
 
 /** What a test reads of a PDF and of a deck that the exporters made of a drawing. */
 
@@ -44,7 +46,60 @@ export interface SlideObject {
 /** The objects of the slide that shows the diagram (the deck's first slide is its title). */
 export async function slideObjects(doc: ArchDocument): Promise<SlideObject[]> {
   const zip = await JSZip.loadAsync(await bytesOf(await buildPptx(doc)))
-  const xml = (await zip.file('ppt/slides/slide2.xml')?.async('string')) ?? ''
+  return objectsIn((await zip.file('ppt/slides/slide2.xml')?.async('string')) ?? '')
+}
+
+/** The units in which a slide says a place and a width: so many for a point, 72 points for an inch. */
+export const EMU_A_POINT = 12700
+
+/** The objects of every slide of the deck of a drawing, in the order of the slides. */
+export async function deckObjects(doc: ArchDocument): Promise<SlideObject[][]> {
+  const zip = await JSZip.loadAsync(await bytesOf(await buildPptx(doc)))
+  const slides = Object.keys(zip.files).filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name))
+  return Promise.all(slides.map(async (_, at) => objectsIn((await zip.file(`ppt/slides/slide${at + 1}.xml`)?.async('string')) ?? '')))
+}
+
+/** Inches for a unit of the drawing on the slide of `connectorOnSlide`, where nothing else is said. */
+export const INCHES_A_UNIT = 0.01
+
+/**
+ * The objects that the deck lays for one connector of a flat drawing, on a slide of its own: a unit of the
+ * drawing is `inchesAUnit` there, counted from one inch inside the corner of the slide.
+ */
+export async function connectorOnSlide(connector: FlatConnector, inchesAUnit = INCHES_A_UNIT): Promise<SlideObject[]> {
+  const deck = new (await loadPptxGen())()
+  const place = (units: number): number => 1 + units * inchesAUnit
+  addConnector(deck.addSlide(), connector, { scale: inchesAUnit, x: place, y: place, fontFace: 'Arial' })
+  const zip = await JSZip.loadAsync((await deck.write({ outputType: 'arraybuffer' })) as ArrayBuffer)
+  return objectsIn((await zip.file('ppt/slides/slide1.xml')?.async('string')) ?? '')
+}
+
+/** What a slide says of the line of an object: how wide it is in points, its dash word, the line ends that it wears, and whether it is a freeform. */
+export function lineOf({ xml }: SlideObject): { points: number; dash: string | null; ends: string[]; freeform: boolean } {
+  return {
+    points: Number(/<a:ln w="(\d+)"/.exec(xml)?.[1]) / EMU_A_POINT,
+    dash: /<a:prstDash val="([^"]+)"/.exec(xml)?.[1] ?? null,
+    ends: [...xml.matchAll(/<a:(?:headEnd|tailEnd) type="([^"]+)"/g)].map(([, kind]) => kind),
+    freeform: xml.includes('<a:custGeom>'),
+  }
+}
+
+/** The letters of an object without the number that a slide gives it for its place among the objects. */
+export const lettersOf = ({ xml }: SlideObject): string => xml.replace(/<p:cNvPr id="\d+"/, '<p:cNvPr id=""')
+
+/**
+ * How many inches a unit of the drawing is on its slide: read off two shapes that the slide laid, the first
+ * object of each name, whose middles stand `apart` units from each other along the page.
+ */
+export function inchesAUnitOn(objects: SlideObject[], [first, second]: readonly [string, string], apart: number): number {
+  const middle = (name: string): number => {
+    const { box } = objects.find((object) => object.name === name) as SlideObject
+    return (box.minX + box.maxX) / 2
+  }
+  return Math.abs(middle(second) - middle(first)) / apart / (72 * EMU_A_POINT)
+}
+
+function objectsIn(xml: string): SlideObject[] {
   expect(xml).not.toMatch(/NaN|Infinity|undefined/)
   const out: SlideObject[] = []
   for (const [object] of xml.matchAll(/<p:sp>.*?<\/p:sp>/gs)) {

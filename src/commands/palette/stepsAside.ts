@@ -1170,6 +1170,64 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: '"cli tool" is the whole name of the shape CLI tool, and each of its two words is a word that older shapes are found by, so the shape stands behind while either is typed alone. With the name typed whole, Tool or MCP server, which led for those two words before the shape came, steps aside for it and stands right under it, in Basic too. On the way to the name and for "tool" alone it leads as it led.',
   },
   {
+    aside: 'insert.concept.data-parts-record',
+    for: 'view.record',
+    when: 'whether or not the other can run',
+    upTo: ['record'],
+    unless: 'factory.lens.record',
+    inBasicToo: true,
+    why: '"record" is a word that the command that records the view is found by, which led for it in Basic before the shape Record came, and it is the whole name of the shape. Where the lens Record is listed and can run, that lens led and this pair does not hold. The command keeps its row: the shape steps aside for it and stands right under it, the first of the shapes.',
+  },
+  {
+    aside: 'insert.concept.data-parts-record',
+    for: 'factory.lens.record',
+    when: 'whether or not the other can run',
+    upTo: ['record'],
+    why: '"record" is a word that the lens Record of AI factory is found by, which led for it before the shape Record came, and it is the whole name of the shape. The command keeps its row: the shape steps aside for it and stands right under it, the first of the shapes.',
+  },
+  {
+    aside: 'insert.concept.data-parts-key',
+    for: 'help.singleKeys',
+    when: 'whether or not the other can run',
+    upTo: ['key'],
+    inBasicToo: true,
+    why: '"key" is a word that the help of the single keys is found by, which led for it before the shape Key came, in Basic too, and it is the whole name of the shape. The command keeps its row: the shape steps aside for it and stands right under it, the first of the shapes.',
+  },
+  {
+    aside: 'insert.concept.data-parts-key',
+    for: 'help.tutorial.factoryByKeys',
+    when: 'whether or not the other can run',
+    from: 'key f',
+    upTo: ['key fa'],
+    inBasicToo: true,
+    why: '"key f" and "key fa" found the tutorial of a factory by its keys before the shape Key came, whose name is their first word and whose hint says "family". The tutorial keeps its row: the shape steps aside for it and stands right under it, and leads from "key fam" on, which the tutorial is not found by.',
+  },
+  {
+    aside: 'insert.concept.data-parts-pointer',
+    for: 'tool.select',
+    when: 'whether or not the other can run',
+    upTo: ['pointer'],
+    inBasicToo: true,
+    why: '"pointer" is a word that the tool that selects is found by, which led for it before the shape Pointer came, in Basic too, and it is the whole name of the shape. The command keeps its row: the shape steps aside for it and stands right under it, the first of the shapes.',
+  },
+  {
+    aside: 'insert.concept.data-parts-pointer',
+    for: 'phase.start',
+    when: 'whether or not the other can run',
+    upTo: ['current'],
+    inBasicToo: true,
+    why: '"current" is a word that the command that starts a phase is found by, which led for it before the shape Pointer came, in Basic too, and it is a word of the hint of the shape. The command keeps its row: the shape steps aside for it and stands right under it.',
+  },
+  {
+    aside: 'insert.concept.data-parts-record',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['entry'],
+    inBasicToo: true,
+    underRowsThatWait: true,
+    why: '"entry" is a word of the hint of Azure Front Door, which was the first row that can run for it before the shape Record came, in Basic too, under a command that waits, greyed. It is a word of the hint of the shape as well. The older shape keeps its place: the new one steps aside for it and stands right under it.',
+  },
+  {
     aside: 'insert.concept.azure-data-explorer',
     for: 'insert.concept.azure-sql-database',
     when: 'whether or not the other can run',
@@ -1515,6 +1573,17 @@ const INCIDENT_RESPONSE: ReadonlyArray<readonly [shape: string, ownWords: readon
 ]
 
 /**
+ * The three shapes of the pack "Data parts" (builtin/data-parts), each with the word that is its own: its whole name. A command led for each of
+ * the three names and keeps its row; the shape stands right under it, before every other shape (`DATA_PARTS_UNDER_A_COMMAND` of the first rows).
+ * IN THE PACK'S OWN ORDER, as the shapes of the pack "Network".
+ */
+const DATA_PARTS: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
+  ['record', ['record']],
+  ['key', ['key']],
+  ['pointer', ['pointer']],
+]
+
+/**
  * The seven zones of the pack "Cloud" (builtin/cloud), each with the words that are its own. A word of its name, where its whole name finds other rows
  * too and must lead with the zone: "cloud account", "region", "virtual network". And "vnet", which finds nothing else. The other four have none: their
  * whole names find nothing else.
@@ -1843,6 +1912,13 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
       commands: [`insert.concept.incident-${shape}`],
       words,
       why: 'The names and the hints of the four shapes of the pack "Incident response" begin with letters and hold words that led with other rows before the pack came: "inc" with Incoming email, "inci" with Alarm, "evi" with Reviewer, "resp" and "response" with a service of AWS, "phase" with Stage and the phases of a drawing, "action" with Production action, "proof" with Verifier agent, "wrong" with Watchdog. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads once its whole name is typed.',
+    }),
+  ),
+  ...DATA_PARTS.map(
+    ([shape, words]): StandsBehind => ({
+      commands: [`insert.concept.data-parts-${shape}`],
+      words,
+      why: 'The names and the hints of the three shapes of the pack "Data parts" begin with letters and hold words that led with other rows before the pack came: "rec" and "record" with commands, "ke" and "key" with the help of the keys, "poin" and "pointer" with other commands, "entry" with a service of Azure, "current" with the phases of a drawing, "family" with an icon set. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads among the shapes once its whole name is typed.',
     }),
   ),
   {

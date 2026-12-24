@@ -410,5 +410,8 @@
   "query-engine": { "glyph": "file-search", "why": "looks into files where they lie" },
   "data-warehouse": { "glyph": "landmark", "why": "a great hall of columns" },
   "dashboard": { "glyph": "monitor", "why": "the screen that people look at" },
-  "notebook": { "glyph": "flask-conical", "why": "where an analyst tries things out" }
+  "notebook": { "glyph": "flask-conical", "why": "where an analyst tries things out" },
+  "data-parts-record": { "glyph": "custom:record", "why": "one row of a table, picked out" },
+  "data-parts-key": { "glyph": "custom:key", "why": "what opens the way to one record" },
+  "data-parts-pointer": { "glyph": "custom:pointer", "why": "an arrow to the one that counts" }
 }

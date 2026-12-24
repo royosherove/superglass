@@ -1,0 +1,10 @@
+{
+  "name": "Record",
+  "hint": "One entry of a table or a store: a row, an item or a document",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#b7a6f2" },
+  "size": { "width": 130, "depth": 60 },
+  "run": { "role": "none" },
+  "order": 5000
+}

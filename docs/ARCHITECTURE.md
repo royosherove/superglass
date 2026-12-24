@@ -756,8 +756,10 @@ of the pair in the drawing: `twoLines` answers whether a connector is a pair and
 look.ts, and `widthInLane` answers a cable how much room a strand takes. The table `TWO_LINES` of look.ts adds
 the numbers of the screen: `twoLinesNow` keeps the pair at a width on the screen that reads as two and makes it
 one line when zoomed far out. A saved SVG, and the PDF made of it, write the pair as two paths by the same
-`twoLines` (`FlatConnector.pair`, `pairOfLines` of `src/export/flat/connectors.ts`); a slide and the 3D model
-file draw one line.
+`twoLines` (`FlatConnector.pair`, `pairOfLines` of `src/export/flat/connectors.ts`); a slide lays it as two
+line objects by the same measures (`addConnector` of `src/export/flat/pptxConnectors.ts` asks `pairLine`,
+`pairMeasure` and `pairOfLines`), with each arrowhead or dot on a short line of its own; the 3D model file
+draws one line.
 
 ### 4.5 Simulation (`src/sim/`, flow module)
 

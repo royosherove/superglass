@@ -1,0 +1,11 @@
+{
+  "name": "Pointer",
+  "hint": "Names the record that counts now, such as the current version",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#b7a6f2" },
+  "size": { "width": 130, "depth": 60 },
+  "words": "flag marker",
+  "run": { "role": "none" },
+  "order": 5020
+}

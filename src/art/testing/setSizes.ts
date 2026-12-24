@@ -29,7 +29,7 @@ export const MORE_IN_ICON_TILES: readonly string[] = [
   'abstract-definition', 'abstract-gate-binding-change', 'abstract-gate-deploy', 'abstract-gate-merge',
   'abstract-gate-production-action', 'abstract-gate-spec', 'abstract-slot', 'abstract-station-accept',
   'abstract-station-build', 'abstract-station-intake', 'abstract-station-learn', 'abstract-station-release',
-  'abstract-station-specify', 'abstract-station-verify', 'azure-data-explorer', 'clickhouse', 'counter', 'dashboard', 'data-catalog', 'data-warehouse',
+  'abstract-station-specify', 'abstract-station-verify', 'azure-data-explorer', 'clickhouse', 'counter', 'dashboard', 'data-catalog', 'data-parts-key', 'data-parts-pointer', 'data-parts-record', 'data-warehouse',
   'databricks', 'databricks-foreign-catalog', 'dataset', 'delta-table', 'e2b', 'edelbyte', 'gauge', 'iceberg-table', 'ingestion-job', 'jira', 'kiro-acp', 'kiro-crew', 'kiro-headless', 'kiro-mobile',
   'kiro-vscode', 'linear', 'mdf-recording', 'metric', 'net-access-point', 'net-firewall', 'net-internet', 'net-load-balancer',
   'net-modem', 'net-router', 'net-server', 'net-switch', 'notebook', 'notion', 'open-factory-automation', 'open-factory-benchmark', 'open-factory-configuration',

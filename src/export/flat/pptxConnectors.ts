@@ -1,7 +1,8 @@
 import type { ArrowHead } from '../../model/types'
-import { barFace, distance, endDirections, headSize, polylineLength, shortenPolyline, simplifyPolyline } from './connectors'
+import { barFace, distance, endDirections, headSize, pairLine, pairMeasure, pairOfLines, polylineLength, shortenPolyline, simplifyPolyline } from './connectors'
 import type { BarWay } from './connectors'
 import { lineAroundLabel, piecesOf } from './halfShown'
+import type { WrittenStretch } from './halfShown'
 import type { Pt } from './path'
 import { freeformPoints } from './pptxShapes'
 import { addText, DASH_TYPE, FIXED_LINES_SPARE, fontPoints, FREEFORM, hex, linePoints, percent, POINTS_PER_INCH, round, singleLine, textStyle, tightBox } from './pptxSlide'
@@ -34,16 +35,23 @@ const HEAD_RUN = 16
  * stretches are objects of their own, named after the connector as the stretch before and after the label.
  * `labelled` is the connector whose label the line gives way to: itself, or for a piece of a connector with one
  * end on the slide the connector that it is a piece of.
+ *
+ * A connector that says a pair (`FlatConnector.pair`) is two thin lines, as in a saved SVG and by the same
+ * measures: its middle line ends inside each line end (`pairLine`) and gives way to the label, and each stretch
+ * that is left is two objects of that name, one to either side (`pairOfLines`), each laid as one line is and as
+ * wide as one line of the pair (`pairMeasure`). Neither wears a line end: an arrow or a dot stands on a short
+ * line of its own, as wide as the one line, from where the two lines end to the tip. Where the line as the slide
+ * simplifies it leaves no room for a pair it is the one line.
  */
 export function addConnector(slide: Slide, connector: FlatConnector, m: Mapping, labelled: FlatConnector = connector): void {
   // With one end on the slide it is drawn as its pieces, each a connector of one strength (./halfShown.ts).
   if (connector.pieces) return piecesOf(connector).forEach((piece) => addConnector(slide, piece, m, connector))
   const name = singleLine(connector.name)
   const transparency = percent(1 - connector.opacity)
-  const style = (): LineProps => {
+  const style = (width = connector.width): LineProps => {
     const line: LineProps = {
       color: hex(connector.color),
-      width: linePoints(connector.width, m),
+      width: linePoints(width, m),
       dashType: DASH_TYPE[connector.dash],
     }
     if (transparency) line.transparency = transparency
@@ -117,7 +125,11 @@ export function addConnector(slide: Slide, connector: FlatConnector, m: Mapping,
     }
     const body = shortenPolyline(points, startCut, endCut) ?? points
     if (startCut) addLine(first, body[0], withHeads(style(), true, false), `${name} (start)`)
-
+    addRun(body, style(), objectName)
+    if (endCut) addLine(body[body.length - 1], last, withHeads(style(), false, true), `${name} (end)`)
+  }
+  /** A run of the line with no line end, as one object: a freeform, or a line shape where it is one straight run. */
+  const addRun = (body: Pt[], line: LineProps, objectName: string) => {
     const xs = body.map((p) => p.x)
     const ys = body.map((p) => p.y)
     const left = Math.min(...xs)
@@ -126,19 +138,18 @@ export function addConnector(slide: Slide, connector: FlatConnector, m: Mapping,
     const height = Math.max(...ys) - top
     if (body.length === 2 || width * m.scale < 1e-3 || height * m.scale < 1e-3) {
       // Nothing but one straight run is left (or the path is flat, which a freeform's box cannot be).
-      addLine(body[0], body[body.length - 1], style(), objectName)
+      addLine(body[0], body[body.length - 1], line, objectName)
     } else {
       slide.addShape(FREEFORM, {
         x: round(m.x(left)),
         y: round(m.y(top)),
         w: round(width * m.scale),
         h: round(height * m.scale),
-        line: style(),
+        line,
         objectName,
         points: body.map((p, i) => ({ x: round((p.x - left) * m.scale), y: round((p.y - top) * m.scale), ...(i === 0 ? { moveTo: true } : {}) })),
       })
     }
-    if (endCut) addLine(body[body.length - 1], last, withHeads(style(), false, true), `${name} (end)`)
   }
   /**
    * A head that PowerPoint draws needs a line to stand on. Where the plate of the label lies over that end of
@@ -151,15 +162,34 @@ export function addConnector(slide: Slide, connector: FlatConnector, m: Mapping,
     if (run) addLine(run[0], run[run.length - 1], withHeads(style(), atStart, !atStart), `${name} (${atStart ? 'start' : 'end'})`)
   }
 
-  const points = simplifyPolyline(connector.points, 0.3)
-  const stretches = lineAroundLabel(points, labelled, (label) => labelPlate(label, m))
-  const cut = stretches.length !== 1 || stretches[0].cutAtStart || stretches[0].cutAtEnd
-  if (native(connector.startHead) && stretches.every((stretch) => stretch.cutAtStart)) addHeadAlone(points, true)
-  for (const stretch of stretches) {
-    const side = stretch.cutAtStart ? 'after the label' : 'before the label'
-    addStretch(stretch.points, cut ? `${name} (${side})` : name, !stretch.cutAtStart, !stretch.cutAtEnd)
+  /** The stretches that the plate of the label leaves of a line, each with its name: the connector's, or which side of the label it lies on. */
+  const stretchesOf = (line: Pt[]): Array<WrittenStretch & { objectName: string }> => {
+    const stretches = lineAroundLabel(line, labelled, (label) => labelPlate(label, m))
+    const cut = stretches.length !== 1 || stretches[0].cutAtStart || stretches[0].cutAtEnd
+    return stretches.map((stretch) => ({ ...stretch, objectName: cut ? `${name} (${stretch.cutAtStart ? 'after the label' : 'before the label'})` : name }))
   }
-  if (native(connector.endHead) && stretches.every((stretch) => stretch.cutAtEnd)) addHeadAlone(points, false)
+  /** The pair of lines along its `middle` line, between the short lines of its line ends. */
+  const addPair = (middle: Pt[], { line, apart }: { line: number; apart: number }) => {
+    if (native(connector.startHead)) addLine(points[0], middle[0], withHeads(style(), true, false), `${name} (start)`)
+    for (const stretch of stretchesOf(middle)) {
+      const lines = pairOfLines(stretch.points, apart)
+      // A stretch with no length has no line beside it.
+      if (lines.every((beside) => beside.length > 1)) for (const beside of lines) addRun(beside, style(line), stretch.objectName)
+    }
+    if (native(connector.endHead)) addLine(middle[middle.length - 1], points[points.length - 1], withHeads(style(), false, true), `${name} (end)`)
+  }
+
+  const points = simplifyPolyline(connector.points, 0.3)
+  // A slide ends a stroke square, so the two lines are pulled back as far as square ends are.
+  const middle = connector.pair ? pairLine(points, connector, connector.pair, false) : null
+  if (connector.pair && middle) {
+    addPair(middle, pairMeasure(connector.pair))
+  } else {
+    const stretches = stretchesOf(points)
+    if (native(connector.startHead) && stretches.every((stretch) => stretch.cutAtStart)) addHeadAlone(points, true)
+    for (const stretch of stretches) addStretch(stretch.points, stretch.objectName, !stretch.cutAtStart, !stretch.cutAtEnd)
+    if (native(connector.endHead) && stretches.every((stretch) => stretch.cutAtEnd)) addHeadAlone(points, false)
+  }
   addBars()
 }
 
