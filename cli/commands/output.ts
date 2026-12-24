@@ -253,13 +253,14 @@ const exportCommand: Command = {
   name: 'export',
   group: 'Output',
   summary: 'export to svg, pptx, pdf, png, jpeg, webp, gif, mp4, webm, glb, json or md',
-  usage: `${NAME.command} export <diagram> --format <format> --out <file> [--what diagram|story|results|trace|factory|bottleneck|movie|document|open-factory] [--scenario <name>] [options]`,
+  usage: `${NAME.command} export <diagram> --format <format> --out <file> [--what diagram|story|results|trace|factory|bottleneck|movie|document|recording|open-factory] [--scenario <name>] [options]`,
   help: `Renders the diagram to a file; or, with --what, the story of a scenario, the results of its run, the trace
-of a piece of work, the factory as text, the bottleneck of its load, or the design document as text.
+of a piece of work, the factory as text, the bottleneck of its load, the design document as text, or the
+list of the recordings that the server keeps of the drawing.
 
   json, svg, pptx                  made directly, in Node: no browser needed
-  md                               Markdown, with --what story, results, trace, factory, bottleneck or
-                                   document: written directly, no browser needed
+  md                               Markdown, with --what story, results, trace, factory, bottleneck,
+                                   document or recording: written directly, no browser needed
   pdf, png, jpeg, webp             rendered by the web app in headless Chromium: what the export dialog gives.
   gif, mp4, webm, glb              Needs the app built ("npm run build") and Chromium
                                    ("${NAME.command} doctor" gives the line that adds it). A PowerPoint
@@ -274,6 +275,9 @@ of a piece of work, the factory as text, the bottleneck of its load, or the desi
                                    and what was tried, as text for a person: md
   --what movie                     the film of a movie (--movie), as the Movie view plays it: mp4, webm, gif;
                                    ONE picture of the film at --second: png
+  --what recording                 the recordings that the server keeps of the drawing, the one made last
+                                   first: the name, the time, the length and the weight of each; it needs
+                                   a server on this computer, and no other option goes with it: md
   --what open-factory --dry-run    the factory folder that the drawing was made from: which files a changed
                                    fact or a renamed shape changes and which folder or file moves (--json:
                                    each path with its size); nothing is written, no --format or --out
@@ -291,7 +295,8 @@ ${DIAGRAM_ARGUMENT}
 Options
   --format <format>      json, svg, pptx, pdf, png, jpeg, webp, gif, mp4, webm, glb or md
                          (default: from the extension of --out)
-  --what <what>          diagram (default), story, results, trace, factory, bottleneck, movie or document
+  --what <what>          diagram (default), story, results, trace, factory, bottleneck, movie, document
+                         or recording
 ${RUN_HELP}
   -o, --out <file>       where to write it, replacing a file that is there (default: a new file
                          with the diagram's name in the current folder);
@@ -340,7 +345,8 @@ Examples
   ${NAME.command} export ticket-line --what trace --scenario "A busy day" --work slowest --format md --out trace.md
   ${NAME.command} export review-bottleneck --what bottleneck --scenario "One pull request in a busy week" --format md --out bottleneck.md
   ${NAME.command} export ticket-line --what movie --movie "Launch film" --out launch.mp4
-  ${NAME.command} export ticket-line --what document --format md --out design.md`,
+  ${NAME.command} export ticket-line --what document --format md --out design.md
+  ${NAME.command} export ticket-line --what recording --format md --out -`,
   options: {
     ...SHARED_OPTIONS,
     format: { type: 'string', short: 'f' },

@@ -101,7 +101,7 @@ const folderOf = (dir: string): string => path.join(dir, RECORDINGS_FOLDER)
 const mostNames = ({ takes }: Bounds): number => 10 * takes
 
 /** A drawing's name as the head keeps it: without control characters, and cut to its bound. Never refused for its letters. */
-const nameKept = (name: string): string => Array.from(name.replace(/\p{Cc}/gu, '')).slice(0, NAME_MOST_LETTERS).join('')
+export const nameKept = (name: string): string => Array.from(name.replace(/\p{Cc}/gu, '')).slice(0, NAME_MOST_LETTERS).join('')
 
 /** True where a thing has exactly these fields and no other. */
 const hasOnly = (said: object, fields: readonly string[]): boolean => Object.keys(said).length === fields.length && fields.every((field) => Object.hasOwn(said, field))

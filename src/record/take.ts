@@ -1,4 +1,4 @@
-import type { ArchDocument, CameraPose, ID, Projection } from '../model/types'
+import type { ArchDocument, CameraPose, ID, Projection, Selection } from '../model/types'
 import type { FlowSnapshot } from '../sim/engine'
 import { sameRest } from './takeLooking'
 import type { LookRest, TakeHead } from './takeLooking'
@@ -101,6 +101,12 @@ export interface Take {
    * before the pointer was noted.
    */
   readonly pointer?: ReadonlyArray<At<PointerPlace | null>>
+  /**
+   * What was selected, in the order of its time, in whole milliseconds: the shapes and the connectors, as the
+   * store held them. None in a take in which nothing was ever selected, and in one that was made before the
+   * selection was noted (./takeSelected.ts reads it).
+   */
+  readonly selection?: ReadonlyArray<At<Selection>>
   /** From the press to Stop, in milliseconds. */
   readonly length: number
   /** It ended by itself at `TAKE_MOST_MS`. */

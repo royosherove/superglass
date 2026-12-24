@@ -484,7 +484,7 @@ describe('POST /api/diagrams/:id/export: what to export, and Markdown', () => {
     expect(picture.body.error).toBe('The trace is exported as md, not as png.')
     const unknown = await markdown({ what: 'scorecard' })
     expect(unknown.status).toBe(400)
-    expect(unknown.body.error).toBe('"options.what" must be one of diagram, story, results, trace, factory, bottleneck, movie, document; got "scorecard".')
+    expect(unknown.body.error).toBe('"options.what" must be one of diagram, story, results, trace, factory, bottleneck, movie, document, recording; got "scorecard".')
     // "what" beside "format" was left unread once, and the diagram exported in its place: it is refused, with where it goes.
     const besideFormat = await call('POST', '/api/diagrams/ticket-line/export', { format: 'md', what: 'story' })
     expect(besideFormat.status).toBe(400)
@@ -506,6 +506,8 @@ describe('POST /api/diagrams/:id/export: what to export, and Markdown', () => {
       movie: 'mp4 webm gif png',
       // The design document's text: an entry of the doors alone.
       document: 'md',
+      // The list of the kept recordings of the drawing: an entry of the doors alone.
+      recording: 'md',
     })
     expect(EXPORT_WHATS.bottleneck.name).toBe('The bottleneck')
     const asPicture = await call('POST', '/api/diagrams/ticket-line/export', { format: 'png', options: { what: 'bottleneck' } })

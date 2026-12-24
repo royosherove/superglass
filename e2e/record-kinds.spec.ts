@@ -14,7 +14,9 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * sentence that names MP4, and MP4 stays lit. Cancel of the window, and the window closed in the middle, end a
  * film of each kind with no file and the drawing as before. With the tick Pointer a film holds a drawn arrow
  * where the pointer was over the canvas, read here from the pictures of two GIFs of one take. With the tick Grid
- * a film holds the lines of the grid of the drawing, read from two GIFs of one take as well.
+ * a film holds the lines of the grid of the drawing, read from two GIFs of one take as well. For a take in which a
+ * shape was selected the same tick reads Handles: a film then holds the outline and the handles of that shape in
+ * the pictures of the moments at which the take held it selected, and never what the person has selected.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -50,18 +52,22 @@ const person = (page: Page) =>
     return JSON.stringify({ itself: kept.mine === doc, steps: past.length, redo: future.length, dirty, held: inGesture(), look: [viewMode, projection, exporting], selection, pose: [round(pose.position), round(pose.target)], canvas: [canvas.width, canvas.height] })
   })
 
-/** Record is on, and a take of a dragged shape is made and stopped after `rest` milliseconds more. Answers its length in milliseconds, to a few. */
-async function take(page: Page, rest = 700): Promise<number> {
+/**
+ * Record is on, and a take of a dragged shape is made and stopped after `rest` milliseconds more. Answers its
+ * length in milliseconds, to a few. With `pressed` false the pointer goes the same way with no button down:
+ * nothing is dragged and no shape is selected in the take.
+ */
+async function take(page: Page, rest = 700, pressed = true): Promise<number> {
   await tab(page, RECORD).click()
   await corner(page).getByRole('button', { name: RECORD }).click()
   const began = Date.now()
   await expect(corner(page).getByRole('button')).toHaveText(new RegExp(`^${STOP}\\d:\\d\\d$`))
   const from = await shapeOnPage(page, await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes)[0]))
   await page.mouse.move(from.x, from.y)
-  await page.mouse.down()
+  if (pressed) await page.mouse.down()
   await page.mouse.move(from.x + 60, from.y + 30, { steps: 4 })
   await page.mouse.move(from.x + 120, from.y + 60, { steps: 4 })
-  await page.mouse.up()
+  if (pressed) await page.mouse.up()
   await page.waitForTimeout(rest)
   await corner(page).getByRole('button', { name: STOP }).click()
   const length = Date.now() - began
@@ -279,36 +285,49 @@ for (const format of ['gif', 'webm'] as const) {
   })
 }
 
+interface Picture {
+  /** Red, green, blue and alpha of each pixel, in rows from the top. */
+  readonly data: Buffer
+  readonly width: number
+  readonly height: number
+}
+
+/** The picture `index` of a GIF as its pixels. The browser decodes it: the one reader of the pictures of a GIF. */
+async function pictureOf(page: Page, gif: Buffer, index: number): Promise<Picture> {
+  const { pixels, width, height } = await page.evaluate(
+    async ([text, at]) => {
+      /** The decoder of pictures that this browser has, as far as the cases ask it. */
+      type Decoder = new (from: { data: Uint8Array; type: string }) => { decode: (which: { frameIndex: number }) => Promise<{ image: VideoFrame }> }
+      const decoder = new (window as unknown as { ImageDecoder: Decoder }).ImageDecoder({ data: Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0)), type: 'image/gif' })
+      const { image } = await decoder.decode({ frameIndex: at })
+      const pen = new OffscreenCanvas(image.displayWidth, image.displayHeight).getContext('2d')!
+      pen.drawImage(image, 0, 0)
+      image.close()
+      const drawn = pen.getImageData(0, 0, pen.canvas.width, pen.canvas.height)
+      let letters = ''
+      for (let from = 0; from < drawn.data.length; from += 0x8000) letters += String.fromCharCode(...drawn.data.subarray(from, from + 0x8000))
+      return { pixels: btoa(letters), width: drawn.width, height: drawn.height }
+    },
+    [gif.toString('base64'), index] as const,
+  )
+  return { data: Buffer.from(pixels, 'base64'), width, height }
+}
+
 /**
  * Where the picture `index` of two GIFs of one take differ strongly, as the box of those pixels in the picture;
- * null where they do not. The browser decodes both.
+ * null where they do not.
  */
-function differAt(page: Page, one: Buffer, other: Buffer, index: number): Promise<{ left: number; top: number; right: number; bottom: number } | null> {
-  return page.evaluate(
-    async ([first, second, at]) => {
-      /** The decoder of pictures that this browser has, as far as the case asks it. */
-      type Decoder = new (from: { data: Uint8Array; type: string }) => { decode: (which: { frameIndex: number }) => Promise<{ image: VideoFrame }> }
-      const picture = async (text: string): Promise<ImageData> => {
-        const decoder = new (window as unknown as { ImageDecoder: Decoder }).ImageDecoder({ data: Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0)), type: 'image/gif' })
-        const { image } = await decoder.decode({ frameIndex: at })
-        const pen = new OffscreenCanvas(image.displayWidth, image.displayHeight).getContext('2d')!
-        pen.drawImage(image, 0, 0)
-        image.close()
-        return pen.getImageData(0, 0, pen.canvas.width, pen.canvas.height)
-      }
-      const [a, b] = [await picture(first), await picture(second)]
-      let box: { left: number; top: number; right: number; bottom: number } | null = null
-      for (let y = 0; y < a.height; y += 1) {
-        for (let x = 0; x < a.width; x += 1) {
-          const from = (y * a.width + x) * 4
-          if ([0, 1, 2].every((channel) => Math.abs(a.data[from + channel] - b.data[from + channel]) < 96)) continue
-          box = box ? { left: Math.min(box.left, x), top: Math.min(box.top, y), right: Math.max(box.right, x), bottom: Math.max(box.bottom, y) } : { left: x, top: y, right: x, bottom: y }
-        }
-      }
-      return box
-    },
-    [one.toString('base64'), other.toString('base64'), index] as const,
-  )
+async function differAt(page: Page, one: Buffer, other: Buffer, index: number): Promise<{ left: number; top: number; right: number; bottom: number } | null> {
+  const [a, b] = [await pictureOf(page, one, index), await pictureOf(page, other, index)]
+  let box: { left: number; top: number; right: number; bottom: number } | null = null
+  for (let y = 0; y < a.height; y += 1) {
+    for (let x = 0; x < a.width; x += 1) {
+      const from = (y * a.width + x) * 4
+      if ([0, 1, 2].every((channel) => Math.abs(a.data[from + channel] - b.data[from + channel]) < 96)) continue
+      box = box ? { left: Math.min(box.left, x), top: Math.min(box.top, y), right: Math.max(box.right, x), bottom: Math.max(box.bottom, y) } : { left: x, top: y, right: x, bottom: y }
+    }
+  }
+  return box
 }
 
 /** The film of the take as the window stands, and the path of its file. */
@@ -385,42 +404,32 @@ const GRID_INK = '#ff00ff'
 
 /**
  * Where the picture `index` of a GIF is drawn in the ink of the grid: how many of its pixels are, and the columns
- * and the rows of which a third or more is, each run of neighbours as its first. The browser decodes the GIF.
+ * and the rows of which a third or more is, each run of neighbours as its first.
  */
-function inkOfGrid(page: Page, gif: Buffer, index: number): Promise<{ pixels: number; columns: number[]; rows: number[] }> {
-  return page.evaluate(
-    async ([text, at]) => {
-      type Decoder = new (from: { data: Uint8Array; type: string }) => { decode: (which: { frameIndex: number }) => Promise<{ image: VideoFrame }> }
-      const decoder = new (window as unknown as { ImageDecoder: Decoder }).ImageDecoder({ data: Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0)), type: 'image/gif' })
-      const { image } = await decoder.decode({ frameIndex: at })
-      const pen = new OffscreenCanvas(image.displayWidth, image.displayHeight).getContext('2d')!
-      pen.drawImage(image, 0, 0)
-      image.close()
-      const { data, width, height } = pen.getImageData(0, 0, pen.canvas.width, pen.canvas.height)
-      const [inColumn, inRow] = [new Array<number>(width).fill(0), new Array<number>(height).fill(0)]
-      let pixels = 0
-      for (let y = 0; y < height; y += 1) {
-        for (let x = 0; x < width; x += 1) {
-          const from = (y * width + x) * 4
-          if (data[from] - data[from + 1] < 48 || data[from + 2] - data[from + 1] < 48) continue
-          pixels += 1
-          inColumn[x] += 1
-          inRow[y] += 1
-        }
-      }
-      /** The first of each run of neighbours of which a third or more of `along` pixels is ink. */
-      const lines = (counts: number[], along: number): number[] => counts.flatMap((count, place) => (count * 3 >= along && !(counts[place - 1] * 3 >= along) ? [place] : []))
-      return { pixels, columns: lines(inColumn, height), rows: lines(inRow, width) }
-    },
-    [gif.toString('base64'), index] as const,
-  )
+async function inkOfGrid(page: Page, gif: Buffer, index: number): Promise<{ pixels: number; columns: number[]; rows: number[] }> {
+  const { data, width, height } = await pictureOf(page, gif, index)
+  const [inColumn, inRow] = [new Array<number>(width).fill(0), new Array<number>(height).fill(0)]
+  let pixels = 0
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const from = (y * width + x) * 4
+      if (data[from] - data[from + 1] < 48 || data[from + 2] - data[from + 1] < 48) continue
+      pixels += 1
+      inColumn[x] += 1
+      inRow[y] += 1
+    }
+  }
+  /** The first of each run of neighbours of which a third or more of `along` pixels is ink. */
+  const lines = (counts: number[], along: number): number[] => counts.flatMap((count, place) => (count * 3 >= along && !(counts[place - 1] * 3 >= along) ? [place] : []))
+  return { pixels, columns: lines(inColumn, height), rows: lines(inRow, width) }
 }
 
 test('Grid is a tick under Pointer, off at first: a GIF saved with it holds the lines of the grid of the drawing, a GIF saved without it holds none, and the next window is on the tick as it was saved', async ({ page }) => {
   const errors = await openApp(page, BASIC)
   await viewAtRest(page)
   await page.evaluate((ink) => window.__app.useDoc.getState().updateSettings({ gridColor: ink }), GRID_INK)
-  await take(page)
+  // The pointer moves and presses nothing: no shape is selected in this take, and the tick is of the grid alone.
+  await take(page, 700, false)
 
   const tick = exportWindow(page).getByRole('switch', { name: 'Grid', exact: true })
   const pointer = exportWindow(page).getByRole('switch', { name: 'Pointer', exact: true })
@@ -465,6 +474,103 @@ test('Grid is a tick under Pointer, off at first: a GIF saved with it holds the 
   await openOnTake(page)
   await expect(tick).toBeChecked()
   await expect(pointer).not.toBeChecked()
+  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('superglass.export') ?? '{}') as { recording?: unknown }).recording)).toEqual({ kind: 'gif', size: 'recorded', canvasTools: true })
+  expect(errors).toEqual([])
+})
+
+/** How many pixels of a picture are drawn in `ink` (a colour as #rrggbb, each channel to 40) within `reach` pixels of a place, to the left and the right, above and below. */
+function inkNear(picture: Picture, ink: string, at: { x: number; y: number }, reach: number): number {
+  const wanted = [1, 3, 5].map((from) => Number.parseInt(ink.slice(from, from + 2), 16))
+  let pixels = 0
+  for (let y = Math.max(0, Math.round(at.y - reach)); y < Math.min(picture.height, at.y + reach); y += 1) {
+    for (let x = Math.max(0, Math.round(at.x - reach)); x < Math.min(picture.width, at.x + reach); x += 1) {
+      const from = (y * picture.width + x) * 4
+      if (wanted.every((channel, which) => Math.abs(picture.data[from + which] - channel) <= 40)) pixels += 1
+    }
+  }
+  return pixels
+}
+
+test('Handles is the word of the tick for a take in which a shape was selected: a GIF saved with it holds the outline and the handles of that shape from the first picture of the moment it was selected to the letting go, a GIF saved without it holds none, and neither holds what the person has selected at the saving (the case reads the take from src/record/takeSession.ts and the colour of a selection from src/model/colors.ts inside the page)', async ({ page }) => {
+  const errors = await openApp(page, BASIC)
+  await viewAtRest(page)
+  // No grid on the drawing: the tick is of the handles alone.
+  await page.evaluate(() => window.__app.useDoc.getState().updateSettings({ showGrid: false }))
+  const [first, other] = await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes))
+  const ink: string = await page.evaluate(async () => {
+    const { selectionColor } = await import('/src/model/colors.ts' as string)
+    return selectionColor(window.__app.useDoc.getState().doc.settings.background)
+  })
+  const stage = (await page.locator('canvas').first().boundingBox())!
+  /** Where a shape stands in a picture of a film as recorded: the canvas is the picture. */
+  const inPicture = async (id: string) => {
+    const on = await shapeOnPage(page, id)
+    return { x: on.x - stage.x, y: on.y - stage.y }
+  }
+  const [selected, held] = [await inPicture(first), await inPicture(other)]
+  const REACH = 70
+  expect(Math.max(Math.abs(selected.x - held.x), Math.abs(selected.y - held.y))).toBeGreaterThan(2 * REACH)
+
+  // The take: nothing is selected, then a press selects the first shape, then it is let go.
+  await tab(page, RECORD).click()
+  await corner(page).getByRole('button', { name: RECORD }).click()
+  await expect(corner(page).getByRole('button')).toHaveText(new RegExp(`^${STOP}\\d:\\d\\d$`))
+  await page.waitForTimeout(500)
+  await page.mouse.click(selected.x + stage.x, selected.y + stage.y)
+  await page.waitForTimeout(600)
+  await page.evaluate(() => window.__app.useUI.getState().clearSelection())
+  await page.waitForTimeout(500)
+  await corner(page).getByRole('button', { name: STOP }).click()
+  await expect.poll(() => reads(page)).toEqual(HELD)
+  await viewAtRest(page)
+  const track = await page.evaluate(async () => {
+    const { useTake } = await import('/src/record/takeSession.ts' as string)
+    const take = useTake.getState().take as { selection?: Array<{ ms: number; is: { nodeIds: string[] } }> } | null
+    return (take?.selection ?? []).map((entry) => ({ ms: entry.ms, shapes: entry.is.nodeIds }))
+  })
+  expect(track.map((entry) => entry.shapes)).toEqual([[first], []])
+  // At the saving the person holds another shape selected.
+  await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), other)
+  const mine = () => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)
+
+  const tick = exportWindow(page).getByRole('switch', { name: 'Handles', exact: true })
+  await openOnTake(page)
+  await kind(page, 'gif').click()
+  await expect(tick).not.toBeChecked()
+  await expect(exportWindow(page).getByText('Draws the outline and handles of the shapes you selected.')).toBeVisible()
+  await expect(exportWindow(page).getByRole('switch', { name: 'Grid', exact: true })).toHaveCount(0)
+  const without = await savedFilm(page)
+  expect(await mine()).toEqual([other])
+  await openOnTake(page)
+  await tick.focus()
+  await page.keyboard.press('Space')
+  await expect(tick).toBeChecked()
+  const handled = await savedFilm(page)
+  expect(await mine()).toEqual([other])
+
+  const said = gifSaid(handled.bytes)
+  expect(gifSaid(without.bytes)).toEqual(said)
+  keepForALook(without.path, 'handles-off.gif', { ...said, track })
+  keepForALook(handled.path, 'handles-on.gif', { ...said, track })
+  /** The first picture of a film that shows what stood from `ms` of the take on: fifteen pictures a second. */
+  const pictureFrom = (ms: number): number => Math.ceil((ms * 15) / 1000)
+  const [came, gone] = [pictureFrom(track[0].ms), pictureFrom(track[1].ms)]
+  expect(came).toBeGreaterThan(0)
+  expect(gone).toBeLessThan(said.pictures)
+  const inked = async (gif: Buffer, index: number, at: { x: number; y: number }) => inkNear(await pictureOf(page, gif, index), ink, at, REACH)
+  // The outline and the handles stand in the first picture of the moment, in none before it and in none from the letting go.
+  expect(await inked(handled.bytes, came - 1, selected)).toBe(0)
+  expect(await inked(handled.bytes, came, selected)).toBeGreaterThan(200)
+  expect(await inked(handled.bytes, gone - 1, selected)).toBeGreaterThan(200)
+  expect(await inked(handled.bytes, gone, selected)).toBe(0)
+  expect(await inked(handled.bytes, said.pictures - 1, selected)).toBe(0)
+  for (const index of [came, gone - 1]) expect(await inked(without.bytes, index, selected)).toBe(0)
+  // What the person has selected at the saving is in neither film.
+  for (const gif of [without.bytes, handled.bytes]) for (const index of [0, came, said.pictures - 1]) expect(await inked(gif, index, held)).toBe(0)
+
+  // The browser keeps the tick under the word of the tools of the canvas: the next window is on it.
+  await openOnTake(page)
+  await expect(tick).toBeChecked()
   expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('superglass.export') ?? '{}') as { recording?: unknown }).recording)).toEqual({ kind: 'gif', size: 'recorded', canvasTools: true })
   expect(errors).toEqual([])
 })

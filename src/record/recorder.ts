@@ -1,4 +1,4 @@
-import type { ArchDocument, CameraPose } from '../model/types'
+import type { ArchDocument, CameraPose, Selection } from '../model/types'
 import { bridge } from '../scene/bridge'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
@@ -6,6 +6,7 @@ import { sameLook, samePose, TAKE_GAP_MS, TAKE_MOST_MS, TAKE_POINTER_MOST } from
 import type { At, PointerPlace, Take, TakeLook } from './take'
 import { hearFlow } from './takeFlow'
 import { headOf, restOf } from './takeLooking'
+import { idsIn, NOTHING_SELECTED, sameSelected, TAKE_SELECTED_IDS_MOST, TAKE_SELECTED_MOST } from './takeSelected'
 
 /**
  * The recorder: from the press on Record to Stop it looks once a frame at the stage and notes what changed.
@@ -15,7 +16,9 @@ import { headOf, restOf } from './takeLooking'
  * readable are noted once, at the press. Of the data flow the run at the press is noted and then what is asked
  * of it: Play, Pause, Stop, a burst (./takeFlow.ts). Of the pointer it notes where a hand moved it over the
  * canvas since the press and whether a button was down, never where it rested and nothing while it is over a
- * bar or a window. Nothing else is copied. Nothing listens before the press or after Stop.
+ * bar or a window. Of the selection it notes the shapes and the connectors that the store holds selected, as the
+ * object of the store itself, where they differ from the last that were noted. Nothing else is copied. Nothing
+ * listens before the press or after Stop.
  */
 
 /** The way of looking that the stage has now. */
@@ -121,6 +124,23 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
   let state = drawing
   let posed = pose
   let looked = look
+  const selection: Array<At<Selection>> = []
+  /** The selection that was noted last (before that, the one at the press), when, and how many ids the track holds. */
+  let selected = useUI.getState().selection
+  let selectedAt = -TAKE_GAP_MS
+  let ids = 0
+  /** The track met a bound: it ended with an entry that holds nothing, and nothing more is noted. */
+  let closed = false
+  const noteSelected = (ms: number, held: Selection): void => {
+    const fits = selection.length < TAKE_SELECTED_MOST - 1 && ids + idsIn(held) <= TAKE_SELECTED_IDS_MOST
+    selection.push({ ms: Math.floor(ms), is: fits ? held : NOTHING_SELECTED })
+    if (fits) ids += idsIn(held)
+    closed = !fits
+    selected = held
+    selectedAt = ms
+  }
+  // What stands selected at the press is the first entry.
+  if (idsIn(selected) > 0) noteSelected(0, selected)
 
   const elapsed = (): number => Math.min(now() - began, TAKE_MOST_MS)
   const flow = hearFlow(elapsed)
@@ -150,6 +170,8 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
       pointedAt = ms
       hand.noted()
     }
+    const held = useUI.getState().selection
+    if (!closed && !sameSelected(held, selected) && (last || ms - selectedAt >= TAKE_GAP_MS)) noteSelected(ms, held)
   }
   return {
     look: () => {
@@ -163,7 +185,7 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
       note(length, true, withDrawing)
       flow.stop()
       hand.stop()
-      return { head, drawing, pose, look, states, poses, looks, flow: flow.flow, ...(pointer.length > 0 && { pointer }), length, full: length >= TAKE_MOST_MS }
+      return { head, drawing, pose, look, states, poses, looks, flow: flow.flow, ...(pointer.length > 0 && { pointer }), ...(selection.length > 0 && { selection }), length, full: length >= TAKE_MOST_MS }
     },
   }
 }

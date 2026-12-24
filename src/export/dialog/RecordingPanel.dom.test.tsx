@@ -134,3 +134,35 @@ describe('the tick Grid of The recording', () => {
     expect(read).toBe(300)
   })
 })
+
+describe('the tick of the tools of the canvas for a recording that holds a selected shape', () => {
+  const bare = { ...yard(), settings: { ...yard().settings, showGrid: false } }
+  const selected = [{ ms: 100, is: { nodeIds: ['silo'], edgeIds: [] } }]
+
+  it.each([
+    ['Handles', 'Draws the outline and handles of the shapes you selected.', { ...stillTake(bare), selection: selected }],
+    ['Handles and grid', 'Draws the grid, and the outline and handles of the shapes you selected.', { ...stillTake(), selection: selected }],
+  ])('is named %s and says what the film draws: one tick, off, in the place of the tick Grid', (word, hint, take) => {
+    draw({ ...POINTED, ...take })
+    expect([tick()?.checked, tick(word)?.checked, tick('Grid')]).toEqual([false, false, null])
+    expect(host.textContent).toContain(hint)
+    expect(host.textContent).not.toContain(GRID_SHOWS)
+    expect(host.querySelectorAll('input[role="switch"]')).toHaveLength(2)
+    expect(labels().filter(Boolean)).toEqual(['Size', 'Pointer', word])
+  })
+
+  it('is turned by a press and is on where the browser kept the tick Grid on', () => {
+    draw({ ...stillTake(bare), selection: selected })
+    act(() => tick('Handles')?.click())
+    expect([tick('Handles')?.checked, useRecordingEntry.getState().canvasTools]).toEqual([true, true])
+    act(() => useRecordingEntry.getState().rest())
+    act(() => useExportSettings.getState().keepRecording({ kind: 'mp4', size: 'recorded', canvasTools: true }))
+    draw({ ...stillTake(), selection: selected })
+    expect(tick('Handles and grid')?.checked).toBe(true)
+  })
+
+  it('is not offered for a recording that holds connectors alone on a drawing that never showed its grid', () => {
+    draw({ ...stillTake(bare), selection: [{ ms: 100, is: { nodeIds: [], edgeIds: ['chute'] } }] })
+    expect(host.querySelectorAll('input[role="switch"]')).toHaveLength(0)
+  })
+})

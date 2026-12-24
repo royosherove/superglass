@@ -436,3 +436,58 @@ describe('the picked loop', () => {
     expect(resolveHandleTargets(doc, ctx({ ...picked, gesture: 'orbit' })).kind).toBe('homeLoop')
   })
 })
+
+describe('the handles in the film of a recording', () => {
+  const doc = sample()
+  /** The film laid `laid`, and the person holds what `over` says. */
+  const film = (laid: HandleContext['filmed'], over: Partial<HandleContext> = {}) => resolveHandleTargets(doc, ctx({ exporting: true, filmed: laid, ...over }))
+  const frameOfA = { kind: 'node', nodeId: 'a', vertical: false, gizmo: false }
+
+  it.each<[string, Partial<HandleContext>]>([
+    ['nothing', {}],
+    ['another shape selected', { selection: upperOne }],
+    ['two shapes selected', { selection: two }],
+    ['a connector selected', { selection: edge }],
+    ['a whole group', { selection: two, wholeGroup: true }],
+    ['a picked loop', { pickedLoopId: 'loop-7' }],
+    ['the hand tool', { tool: 'hand' }],
+    ['the connect tool', { tool: 'connect' }],
+    ['the tool that places a shape', { tool: 'place' }],
+    ['the gizmo off', { gizmo: false }],
+    ['a name that is typed', { editing: { type: 'node', id: 'b' } }],
+    ['a move under way', { gesture: 'move' }],
+    ['a marquee under way', { gesture: 'marquee' }],
+    ['a handle in a drag', { gesture: 'resize', ownDrag: true }],
+  ])('are those of the one shape that the film laid, whatever the person holds: %s', (_, person) => {
+    expect(film(one, person)).toEqual(frameOfA)
+  })
+
+  it('stand on the top face alone in the 3D view too: nothing beside the shape', () => {
+    expect(film(one, { viewMode: '3d' })).toEqual(frameOfA)
+    expect(film(one, { viewMode: '3d', gizmo: false })).toEqual(frameOfA)
+  })
+
+  it.each<[string, HandleContext['filmed'], Partial<HandleContext>]>([
+    ['two shapes', two, {}],
+    ['two shapes of one whole group', two, { wholeGroup: true }],
+    ['two shapes in the 3D view with the gizmo on', two, { viewMode: '3d' }],
+    ['a connector', edge, {}],
+    ['nothing', { nodeIds: [], edgeIds: [] }, { selection: one }],
+    ['a shape that the drawing on the stage does not hold', { nodeIds: ['gone'], edgeIds: [] }, { selection: one }],
+    ['a shape that show only took off the stage', one, { shown: (id) => id !== 'a' }],
+    ['a shape on a layer out of focus', one, { layerInert: (layer) => layer === 'base' }],
+  ])('are none where the film laid %s', (_, laid, person) => {
+    expect(film(laid, person)).toEqual({ kind: 'none' })
+  })
+
+  it('are none for a shape on a locked layer', () => {
+    const locked = sample()
+    locked.layers[0].locked = true
+    expect(resolveHandleTargets(locked, ctx({ exporting: true, filmed: one }))).toEqual({ kind: 'none' })
+  })
+
+  it('are none in a capture for which no film laid a selection, as before', () => {
+    expect(film(null, { selection: one })).toEqual({ kind: 'none' })
+    expect(film(undefined, { selection: one })).toEqual({ kind: 'none' })
+  })
+})

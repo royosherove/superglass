@@ -275,6 +275,8 @@ export interface UIState {
   exporting: boolean
   /** True while the film of a recording that asked for the tools of the canvas is drawn: ./canvasToolsHidden.ts answers what a capture then hides. */
   filmShowsTools: boolean
+  /** What that film shows as selected at the picture it draws: ./canvasToolsHidden.ts answers what the canvas draws as selected. Null at rest. */
+  filmSelection: Selection | null
   toasts: Toast[]
 
   setTool: (tool: Tool) => void
@@ -580,6 +582,7 @@ export const useUI = create<UIState>()((set, get) => ({
   theme: initialTheme(),
   exporting: false,
   filmShowsTools: false,
+  filmSelection: null,
   toasts: [],
 
   setTool: (tool) => set({ tool, placing: tool === 'place' ? get().placing : null }),

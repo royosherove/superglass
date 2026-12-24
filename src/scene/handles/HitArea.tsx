@@ -2,6 +2,8 @@ import { useThree } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { canvasToolsFilmed } from '../../store/canvasToolsHidden'
+import { useUI } from '../../store/uiStore'
 import type { Ray3 } from './axisMath'
 import { hitRank, insideReach } from './crowding'
 import { setHoverCursor } from './cursor'
@@ -71,6 +73,8 @@ export function HitArea({ id, geometry, radius, drawn, priority, cursor, overBod
     const b = new THREE.Vector3()
     const nearest = new THREE.Vector3()
     return function (this: THREE.Object3D, raycaster: THREE.Raycaster, hits: THREE.Intersection[]): void {
+      // A handle that is drawn for a film is a picture: no pointer finds it, so it is never lit and sets no cursor.
+      if (canvasToolsFilmed(useUI.getState())) return
       const now = latest.current
       const camera = raycaster.camera
       if (!camera) return

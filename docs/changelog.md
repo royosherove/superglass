@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- A saved recording can show what you selected. Record, select a shape while you record, then
+  press "Save…". In the Export window, on The recording, the tick under Pointer reads Handles. Turn
+  it on and the video shows the outline of every shape you selected, and the handles of a single
+  selected shape, at the moments you had them selected; left off, the video is the canvas alone.
+  Where the drawing also showed its grid the tick reads Handles and grid, and the video shows
+  both. A recording made before this, or opened again from the list of recordings, does not hold
+  what was selected.
+- An agent can list the recordings that the server keeps of a drawing, the one made last first:
+  `superglass export <diagram> --what recording --format md --out -`. It needs a server on this
+  computer.
 - The example "Delivery workflow in layers" opens from a higher camera, so the name of every shape
   can be read as it opens. Its saved views keep their names, and a copy you saved before opens as
   you saved it.

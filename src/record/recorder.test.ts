@@ -12,6 +12,7 @@ import { beginTake, record } from './recorder'
 import { TAKE_GAP_MS, TAKE_MOST_MS } from './take'
 import type { Take } from './take'
 import { restOf } from './takeLooking'
+import { NOTHING_SELECTED, TAKE_SELECTED_IDS_MOST } from './takeSelected'
 import type { LookRest } from './takeLooking'
 
 const poseAt = (x: number): CameraPose => ({ position: [x, 40, 0], target: [x, 0, 0], projection: 'orthographic', zoom: 1 })
@@ -362,5 +363,102 @@ describe('the pointer in a take', () => {
     expect([live.size, ofWindow.mock.calls.length]).toEqual([0, 0])
     button('pointerdown', 1)
     ofWindow.mockRestore()
+  })
+})
+
+describe('the selection in a take', () => {
+  let clock = 0
+  const select = (nodeIds: string[], edgeIds: string[] = []): void => useUI.setState({ selection: { nodeIds, edgeIds } })
+  /** A look `ms` after the press. */
+  const lookAt = (taking: ReturnType<typeof beginTake>, ms: number): void => {
+    clock = ms
+    taking.look()
+  }
+
+  beforeEach(() => {
+    clock = 0
+    select([])
+  })
+
+  it('holds a shape that is selected at the press as its first entry, at 0, as the object of the store itself', () => {
+    select(['crane'])
+    const held = useUI.getState().selection
+    const taking = beginTake(() => clock)
+    lookAt(taking, 400)
+    const track = taking.end().selection ?? []
+    expect(track).toEqual([{ ms: 0, is: { nodeIds: ['crane'], edgeIds: [] } }])
+    expect(track[0].is).toBe(held)
+  })
+
+  it('notes one entry of a selection that changed three times inside one gap of its pace, and the last one at Stop however short the time', () => {
+    const taking = beginTake(() => clock)
+    select(['crane'])
+    lookAt(taking, 100)
+    select(['dock'])
+    lookAt(taking, 110)
+    select(['crane', 'dock'])
+    lookAt(taking, 120)
+    select(['dock'], ['rail'])
+    clock = 125.5
+    expect(taking.end().selection).toEqual([
+      { ms: 100, is: { nodeIds: ['crane'], edgeIds: [] } },
+      { ms: 125, is: { nodeIds: ['dock'], edgeIds: ['rail'] } },
+    ])
+  })
+
+  it('notes a selection that waited at the next look that is due, and that it was let go', () => {
+    const taking = beginTake(() => clock)
+    select(['crane'])
+    lookAt(taking, 100)
+    select(['dock'])
+    lookAt(taking, 110)
+    lookAt(taking, 100 + TAKE_GAP_MS)
+    select([])
+    lookAt(taking, 300)
+    expect(taking.end().selection).toEqual([
+      { ms: 100, is: { nodeIds: ['crane'], edgeIds: [] } },
+      { ms: 133, is: { nodeIds: ['dock'], edgeIds: [] } },
+      { ms: 300, is: { nodeIds: [], edgeIds: [] } },
+    ])
+  })
+
+  it('notes nothing of the same ids that are set again as a new object', () => {
+    const taking = beginTake(() => clock)
+    select(['crane'], ['rail'])
+    lookAt(taking, 100)
+    select(['crane'], ['rail'])
+    lookAt(taking, 200)
+    select(['crane'], ['rail'])
+    clock = 300
+    expect(taking.end().selection).toHaveLength(1)
+  })
+
+  it('holds no track in a take in which nothing was selected, though the store laid a new empty selection', () => {
+    const taking = beginTake(() => clock)
+    lookAt(taking, 100)
+    select([])
+    lookAt(taking, 200)
+    expect('selection' in taking.end()).toBe(false)
+  })
+
+  it('ends the track with one entry that holds nothing where the next entry would pass the bound of ids, and notes no more', () => {
+    const many = (salt: string): string[] => Array.from({ length: TAKE_SELECTED_IDS_MOST / 2 }, (_, at) => `${salt}${at}`)
+    const taking = beginTake(() => clock)
+    select(many('a'))
+    lookAt(taking, 100)
+    select(many('b'))
+    lookAt(taking, 200)
+    select(many('c'))
+    lookAt(taking, 300)
+    select(['crane'])
+    lookAt(taking, 400)
+    clock = 500
+    const track = taking.end().selection ?? []
+    expect(track.map((entry) => [entry.ms, entry.is.nodeIds.length])).toEqual([
+      [100, TAKE_SELECTED_IDS_MOST / 2],
+      [200, TAKE_SELECTED_IDS_MOST / 2],
+      [300, 0],
+    ])
+    expect(track[2].is).toBe(NOTHING_SELECTED)
   })
 })

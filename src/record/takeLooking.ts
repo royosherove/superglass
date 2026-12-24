@@ -85,6 +85,7 @@ export const LOOKING = {
   dialog: ['no', 'a window over the page'],
   exporting: ['no', 'the flag of a capture: the replay sets it and takes it off'],
   filmShowsTools: ['no', 'the film of a take sets it for its pictures and takes it off'],
+  filmSelection: ['no', 'what the film of a take shows as selected: the film lays it for its pictures and takes it off'],
   toasts: ['no', 'what the app says'],
 } as const satisfies Record<LookField, readonly [TakeDoes, string]>
 

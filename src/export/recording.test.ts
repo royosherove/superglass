@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument } from '../model/defaults'
-import type { CameraPose } from '../model/types'
+import type { CameraPose, Selection } from '../model/types'
 import { expectSame, HOME, onStage, personNow, personOnStage, said } from '../record/replayTestkit'
 import { saveTake, useTake } from '../record/takeSession'
 import { stateAt, TAKE_MOST_MS, TAKE_RATE } from '../record/take'
 import type { Take } from '../record/take'
+import { NOTHING_SELECTED, selectedAt } from '../record/takeSelected'
 import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
 import type { FlowPacket } from '../sim/engine'
@@ -49,6 +50,9 @@ const made = vi.hoisted(() => ({
   renders: 0,
   /** Whether the store said, at each picture that the stage drew, that the film shows the tools of the canvas. */
   toolsShown: [] as boolean[],
+  /** What the store held as the selection of the film at each moment that a sink learnt from, and at each frame that was kept. */
+  learntSelected: [] as Array<Selection | null>,
+  keptSelected: [] as Array<Selection | null>,
   captureEnds: 0,
   cancels: 0,
 }))
@@ -59,10 +63,14 @@ vi.mock('./video', () => {
     made.sinks.push({ width: plan.width, height: plan.height, fps: plan.fps, frames: plan.frames, format })
     return {
       samples,
-      learn: () => void made.learnt.push(said(onStage())),
+      learn: () => {
+        made.learnt.push(said(onStage()))
+        made.learntSelected.push(useUI.getState().filmSelection)
+      },
       add: async (index: number) => {
         if (index === made.failsAt) throw new Error('The encoder gave up')
         made.kept.push(said(onStage()))
+        made.keptSelected.push(useUI.getState().filmSelection)
         made.packets.push(snapshot(flowEngine.packets))
       },
       finish: async () => (made.whileItFinishes?.(), new Blob(['film'], { type: format === 'gif' ? 'image/gif' : `video/${format}` })),
@@ -111,7 +119,7 @@ vi.mock('./capture', () => ({
 const CANVAS = { width: 1280, height: 720 }
 
 beforeEach(() => {
-  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, toolsShown: [], captureEnds: 0, cancels: 0 })
+  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, toolsShown: [], learntSelected: [], keptSelected: [], captureEnds: 0, cancels: 0 })
   let pose = HOME
   bridge.camera = {
     getPose: () => pose,
@@ -124,7 +132,7 @@ beforeEach(() => {
 
 afterEach(() => {
   if (useDoc.getState().inGesture()) useDoc.getState().cancel()
-  useUI.setState({ diagramTransition: null, exporting: false, filmShowsTools: false })
+  useUI.setState({ diagramTransition: null, exporting: false, filmShowsTools: false, filmSelection: null })
   bridge.camera = null
   bridge.store = null
   vi.restoreAllMocks()
@@ -502,7 +510,8 @@ describe.each(TAKE_KINDS)('the tools of the canvas in the film of a take, as %s'
     expect(toolsNow()).toBe(false)
   })
 
-  it.each<[string, (cancel: AbortController) => void, number]>([
+  /** What ends a film before its last picture: what it is, what does it, and after how many kept frames (0: before the first). */
+  const endings: Array<[string, (cancel: AbortController) => void, number]> = [
     ['Cancel', (cancel) => cancel.abort(), 3],
     ['a key', key, 3],
     ['a press', () => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })), 3],
@@ -510,7 +519,9 @@ describe.each(TAKE_KINDS)('the tools of the canvas in the film of a take, as %s'
     ['a key while the capture begins', () => void (made.whileItBegins = key), 0],
     ['an encoder that gives up', () => void (made.failsAt = 2), 0],
     ['a capture that cannot begin', () => void (made.captureFails = true), 0],
-  ])('are shown no longer after %s ends a film that asked: the next film, which did not ask, shows none', async (_, does, after) => {
+  ]
+
+  it.each(endings)('are shown no longer after %s ends a film that asked: the next film, which did not ask, shows none', async (_, does, after) => {
     const take = personOnStage('changed')
     const cancel = new AbortController()
     if (after === 0) does(cancel)
@@ -543,6 +554,81 @@ describe.each(TAKE_KINDS)('the tools of the canvas in the film of a take, as %s'
     await filmTake(old, asked)
     expect(made.kept).toEqual(kept)
     expect(new Set(made.toolsShown)).toEqual(new Set([true]))
+  })
+
+  /** The take of the rows with what was selected in it: the crane from 40, the dock with it from 160, let go at 250. */
+  const selecting = (take: Take): Take => ({
+    ...take,
+    selection: [
+      { ms: 40, is: { nodeIds: ['crane'], edgeIds: [] } },
+      { ms: 160, is: { nodeIds: ['crane', 'dock'], edgeIds: ['c1'] } },
+      { ms: 250, is: NOTHING_SELECTED },
+    ],
+  })
+  /** Counts how often a field of the store is laid as another object. */
+  const writesOf = (field: 'selection' | 'filmSelection'): { count: () => number } => {
+    let count = 0
+    const stop = useUI.subscribe((now, before) => void (now[field] !== before[field] && (count += 1)))
+    return { count: () => (stop(), count) }
+  }
+
+  it('lays for each picture what the take held selected at its millisecond, at the moments that a GIF learns from too, and nothing after the last', async () => {
+    const take = selecting(personOnStage('changed'))
+    await filmTake(take, asked)
+    const plan = planTakeFilm(take.length, CANVAS, asked)
+    const samples = kind === 'gif' ? made.gifLearns : 0
+    const held = Array.from({ length: plan.frames }, (_, index) => selectedAt(take, frameMs(plan, index)))
+    const learnt = Array.from({ length: samples }, (_, moment) => selectedAt(take, learnMs(take.length, moment, samples)))
+    // Nothing, the crane, the crane with the dock, and nothing again.
+    expect(new Set(held).size).toBe(3)
+    expect(held[held.length - 1]).toBe(NOTHING_SELECTED)
+    // The very objects of the take.
+    expect(made.keptSelected.map((laid, index) => laid === held[index])).toEqual(held.map(() => true))
+    expect(made.learntSelected.map((laid, moment) => laid === learnt[moment])).toEqual(learnt.map(() => true))
+    expect(useUI.getState().filmSelection).toBeNull()
+  })
+
+  it.each(endings)('lays no selection after %s ends a film that asked', async (_, does, after) => {
+    const cancel = new AbortController()
+    const take = selecting(personOnStage('changed'))
+    if (after === 0) does(cancel)
+    else made.between = (kept) => void (kept === after && does(cancel))
+    await expect(filmTake(take, { ...asked, signal: cancel.signal })).rejects.toBeDefined()
+    expect(useUI.getState().filmSelection).toBeNull()
+  })
+
+  it('writes the selection of the film 0 times where the tools of the canvas are not asked for, and for a take that holds no selection', async () => {
+    const writes = writesOf('filmSelection')
+    await filmTake(selecting(personOnStage('changed')), { kind })
+    await filmTake(personOnStage('changed'), asked)
+    expect(writes.count()).toBe(0)
+    expect(new Set([...made.keptSelected, ...made.learntSelected])).toEqual(new Set([null]))
+  })
+
+  it.each<[string, TakeFilmChoice]>([
+    ['with the tools of the canvas', asked],
+    ['without them', { kind, size: 'recorded' }],
+  ])('writes the selection of the person 0 times %s: the same object before, at every picture and after', async (_, choice) => {
+    const take = selecting(personOnStage('changed'))
+    // A shape that every state of the take holds: nothing has cause to let go of it.
+    useUI.setState({ selection: { nodeIds: ['crane'], edgeIds: [] } })
+    const mine = useUI.getState().selection
+    const writes = writesOf('selection')
+    const during = new Set<Selection>()
+    made.between = () => void during.add(useUI.getState().selection)
+    await filmTake(take, choice)
+    expect(writes.count()).toBe(0)
+    expect([...during]).toHaveLength(1)
+    expect(during.has(mine)).toBe(true)
+    expect(useUI.getState().selection).toBe(mine)
+  })
+
+  it('leaves the selection of the person the same object where a state of the take does not hold the shape that they selected', async () => {
+    const take = selecting(personOnStage('changed'))
+    const mine = useUI.getState().selection
+    expect(mine.nodeIds).toEqual(['gate'])
+    await filmTake(take, asked)
+    expect(useUI.getState().selection).toBe(mine)
   })
 })
 

@@ -563,7 +563,7 @@ const WAYS: AgentWayTable['ways'] = {
   'view.panel.inspector': { person: 'hand' },
   'view.windowBack': { person: 'hand' },
   'view.buildOnly': { person: 'hand' },
-  // The view action record starts a take, stops it, plays it and discards it, and its start turns the tab Record on; the list of kept recordings is the person's.
+  // The view action record starts a take, stops it, plays it and discards it, and its start turns the tab Record on; the window of kept recordings is the person's, and an agent reads their list by the export of what recording.
   'view.record': { view: 'record' },
   'view.recordings': { person: 'hand' },
   'view.shell.lean': { person: 'hand' },

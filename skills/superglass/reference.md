@@ -633,7 +633,7 @@ A part written as people call it, such as `"IAM policy"`, is refused with the id
 | `png`, `jpeg`, `webp` | in the app | a picture of the stage |
 | `mp4`, `webm`, `gif` | in the app | a clip: camera move and / or data flow |
 | `glb` | in the app | the 3D model |
-| `md` | in Node | text of an AI factory, with `--what` / `what`: `story`, `results`, `trace`, `factory`, `bottleneck` or `document` (see `factories.md`) |
+| `md` | in Node | text of an AI factory, with `--what` / `what`: `story`, `results`, `trace`, `factory`, `bottleneck` or `document` (see `factories.md`), or `recording` for the list of the recordings that the server keeps of the drawing |
 
 "In the app" means headless Chromium runs the built web app: it needs Chromium and, in a checkout from source,
 `npm run build`; `superglass doctor` says what is missing and the line that adds it. The first such export takes a couple of seconds.

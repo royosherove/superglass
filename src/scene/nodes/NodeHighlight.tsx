@@ -5,6 +5,7 @@ import type { Group, Material, Mesh } from 'three'
 import type { Relief } from '../../art/relief'
 import { bodyOutlines, outlineLoops } from '../../geometry/shapes3d'
 import type { Color, ShapeKind, Size3, Vec2 } from '../../model/types'
+import { selectionDrawn } from '../../store/canvasToolsHidden'
 import { useUI } from '../../store/uiStore'
 import { artOutlines } from './artOutline'
 import { GLOW_MAX_SELECTED, GLOW_OPACITY, GLOW_WIDTH, HOVER_LINE_PX, noRaycast, ORDER, SELECTED_LINE_PX } from './constants'
@@ -71,7 +72,7 @@ export const NodeHighlight = memo(function NodeHighlight({ kind, size, radius, c
     [rings, level],
   )
   const loops = traced ?? outlineLoops(kind, size, radius)
-  const glowing = useUI((s) => selected && s.selection.nodeIds.length <= GLOW_MAX_SELECTED)
+  const glowing = useUI((s) => selected && selectionDrawn(s).nodeIds.length <= GLOW_MAX_SELECTED)
   const glow = useMemo(() => {
     if (!glowing) return null
     // Round a picture the glow has inside corners and gaps between parts to deal with (glow.ts); round a basic

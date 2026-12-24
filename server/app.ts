@@ -67,7 +67,7 @@ import { logWithinSpan } from './logSpan'
 import { failureFromWorkspaceOn, wholeForLog } from './pathFromWorkspace'
 import { holdPackSetsOf, makePacksFolder, packRoute } from './packs'
 import { patternRoutes } from './patternRoutes'
-import { recordingsRoute } from './recordingsRoute'
+import { NEEDS, recordingsRoute } from './recordingsRoute'
 import { Exporter, ExportError, followedOn, noStepThere, RUN_NOT_HELD, runEndedEarly, stagedRunInTurn, stepsOn } from './render'
 import type { ExportRequestOptions, StagedRun } from './render'
 import { readRunAsked } from './runs'
@@ -450,7 +450,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   const boundName = host.includes(':') ? `[${host}]` : host
   let url = ''
   let appBuilt = await hasApp(appDir)
-  const exporter = new Exporter({ appUrl: () => (appBuilt ? url : null), files: workspace.dir })
+  const exporter = new Exporter({ appUrl: () => (appBuilt ? url : null), files: workspace.dir, thisComputerOnly: LOCAL_HOST.test(boundName) })
   const streams = new Set<ServerResponse>()
   /** The streams that are told who is at work: those that the app's own page or a program opened, as the routes under /api/agent answer. */
   const agentStreams = new Set<ServerResponse>()
@@ -840,6 +840,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         throw new HttpError(400, `An export takes "format" and "options" and nothing beside them; got ${beside.map((key) => JSON.stringify(key)).join(', ')}. What is exported and how goes inside "options", like { "format": "md", "options": { "what": "story" } }.`)
       }
       const options = (body.options ?? {}) as ExportRequestOptions
+      // The list of recordings is for a program and for the page of the app: any other page is told what the addresses of the recordings tell it, before the drawing is read.
+      if (options.what === 'recording' && !fromOwnPage(req)) throw new HttpError(403, NEEDS['needs-the-app'])
       const gone = (): boolean => req.socket.destroyed
       // An export that works a run out holds a place in the line of runs from here, before the diagram is read, as
       // a request for a run does; any other export waits for nothing.

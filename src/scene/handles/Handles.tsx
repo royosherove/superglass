@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import type * as THREE from 'three'
 import { homeLoopsOf } from '../../model/homeLoop'
+import { canvasToolsFilmed } from '../../store/canvasToolsHidden'
 import { useDoc } from '../../store/docStore'
 import { isLayerInert, isShapeAtHand } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
@@ -52,6 +53,10 @@ function cameraChanged(camera: THREE.Camera, seen: Float64Array): boolean {
  *   the picked loop  a handle on each of its two ends (drag it onto another shape); in the flat view a square
  *                    outside each arch (drag it for the width)
  *
+ * In the film of a recording that asked to show the tools of the canvas they are drawn on the one shape that the
+ * film laid as selected, on its top face alone, and they are a picture: none is lit, takes the pointer or sets
+ * a cursor (targets.ts, HitArea.tsx).
+ *
  * Handles keep a constant size on screen, are drawn over everything and are picked before everything.
  * Which of them appear is decided in targets.ts; what dragging them does, in nodeDrags.ts, edgeDrags.ts,
  * loopDrags.ts and loopWidth.ts; the drag bookkeeping they share (undo step, camera, Escape) in drag.ts.
@@ -74,6 +79,8 @@ export function Handles() {
   const wholeGroup = useGroupHeld()?.kind === 'whole'
   // In front of a room the picked loop is drawn as every loop: it has no handles there.
   const pickedLoop = useUI((s) => (s.presenting ? null : s.pickedHomeLoopId))
+  // In the film of a recording that asked to show the tools of the canvas: what the film laid as selected.
+  const filmed = useUI((s) => (canvasToolsFilmed(s) ? s.filmSelection : null))
   // `isLayerInert` answers from the layers in focus and the layers the dive has ghosted. Following both lists
   // is what takes the handles away and brings them back as focus moves and as the camera passes through a layer.
   useUI((s) => s.focusLayerIds)
@@ -97,6 +104,7 @@ export function Handles() {
     ownDrag,
     wholeGroup,
     pickedLoopId: homeLoopsOf(doc).some((one) => one.id === pickedLoop && homeLoopReacts(doc, one)) ? pickedLoop : null,
+    filmed,
   })
 
   // A drag must not outlive the diagram it started in: when the stage starts swapping to another one, the
@@ -108,7 +116,8 @@ export function Handles() {
   // A change that is not made with the pointer (undo, redo, a nudge from the keyboard) can take a handle away
   // from under a pointer at rest, or bring one there: neither gets a "pointer out" or a "pointer over", so the
   // scene is asked to look again. Not during a handle's own drag, which changes the document on every move.
-  const shown = targets.kind !== 'none'
+  // And not of the handles of a film, which are drawn and take no pointer (HitArea.tsx).
+  const shown = targets.kind !== 'none' && !filmed
   useEffect(() => {
     if (shown && useHandleState.getState().pressed === null) refreshHoverSoon()
   }, [doc, shown])

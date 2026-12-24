@@ -6,6 +6,9 @@ import type { EditingTarget, GestureKind, Tool, UIState, ViewMode } from '../../
  * Which handles to show for the current selection and editor state. Pure, so every rule can be tested:
  * handles are an editing aid for the Select tool and must never appear on something that cannot be edited,
  * in an exported picture, in the way of another gesture, or while the stage is swapping one diagram for another.
+ *
+ * The film of a recording that asked to show the tools of the canvas is the one capture with handles: those of
+ * what the film laid as selected (`filmed`), and nothing that the person has in hand decides them.
  */
 
 /**
@@ -45,6 +48,11 @@ export interface HandleContext {
    * stage is not shown to a room. Left out or null: no loop is picked, or the picked one takes no handles.
    */
   pickedLoopId?: ID | null
+  /**
+   * What the film of a recording laid as selected for the picture that it draws, in the film that asked to show
+   * the tools of the canvas. Left out or null: no such film is drawn.
+   */
+  filmed?: Selection | null
 }
 
 export type HandleTargets =
@@ -75,12 +83,12 @@ export function layerResponds(doc: ArchDocument, inert: InertTest, layerId: ID):
 }
 
 /** True when the shape is on the stage: "show only" has not taken it off. */
-function onStage(ctx: HandleContext, nodeId: ID): boolean {
+function onStage(ctx: Pick<HandleContext, 'shown'>, nodeId: ID): boolean {
   return ctx.shown ? ctx.shown(nodeId) : true
 }
 
 /** A shape can be changed by its handles: on the stage, not locked, and on a layer that reacts to the pointer. */
-function nodeTakesHandles(doc: ArchDocument, ctx: HandleContext, node: NodeItem): boolean {
+function nodeTakesHandles(doc: ArchDocument, ctx: Pick<HandleContext, 'shown' | 'layerInert'>, node: NodeItem): boolean {
   return onStage(ctx, node.id) && isNodeEditable(doc, node) && !ctx.layerInert(node.layerId)
 }
 
@@ -104,13 +112,32 @@ function edgeTakesHandles(doc: ArchDocument, ctx: HandleContext, edge: EdgeItem)
   return !layerA.locked || !layerB.locked
 }
 
+/** The shapes of a selection that the drawing holds. */
+function shapesOf(doc: ArchDocument, selection: Selection): NodeItem[] {
+  return selection.nodeIds.map((id) => doc.nodes[id]).filter((n): n is NodeItem => !!n)
+}
+
+/**
+ * The handles in a film: those of the ONE shape that the film laid, where it takes handles on the drawing that
+ * stands on the stage. They are drawn on its top face alone, in the 3D view too: its frame, its squares and its
+ * knob. What stands beside a shape in the 3D view follows the camera from corner to corner and would jump in a
+ * film whose camera turns. Several shapes wear their outlines and no handle; a connector has none yet.
+ */
+function filmTargets(doc: ArchDocument, laid: Selection, ctx: Pick<HandleContext, 'shown' | 'layerInert'>): HandleTargets {
+  const nodes = shapesOf(doc, laid)
+  if (nodes.length !== 1 || !nodeTakesHandles(doc, ctx, nodes[0])) return NONE
+  return { kind: 'node', nodeId: nodes[0].id, vertical: false, gizmo: false }
+}
+
 export function resolveHandleTargets(doc: ArchDocument, ctx: HandleContext): HandleTargets {
+  // The same recording gives the same film whatever the person has in hand: asked before anything of theirs.
+  if (ctx.filmed) return filmTargets(doc, ctx.filmed, ctx)
   // No "unless it is their own drag" here: a drag does not outlive the diagram it started in (see Handles.tsx).
   if (ctx.exporting || ctx.diagramTransition || ctx.tool !== 'select' || ctx.editing) return NONE
   if (ctx.gesture && HIDING_GESTURES.has(ctx.gesture) && !ctx.ownDrag) return NONE
 
   const in3d = ctx.viewMode === '3d'
-  const nodes = ctx.selection.nodeIds.map((id) => doc.nodes[id]).filter((n): n is NodeItem => !!n)
+  const nodes = shapesOf(doc, ctx.selection)
 
   if (nodes.length === 1) {
     const node = nodes[0]

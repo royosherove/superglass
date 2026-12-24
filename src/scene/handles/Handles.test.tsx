@@ -279,3 +279,64 @@ describe('the handles of a shape that is another shape from a later phase on', (
     expect(reach()).toEqual({ width, depth })
   })
 })
+
+describe('the handles in the film of a recording that asked to show them', () => {
+  /** Whether a ray straight down onto each corner of the box finds a handle to take the pointer. */
+  function cornersTaken(): boolean[] {
+    const { width, depth } = useDoc.getState().doc.nodes.a.size
+    const ray = new THREE.Raycaster()
+    ray.camera = state().camera
+    return [-1, 1].flatMap((x) =>
+      [-1, 1].map((z) => {
+        ray.set(new THREE.Vector3((x * width) / 2, 400, (z * depth) / 2), new THREE.Vector3(0, -1, 0))
+        return ray.intersectObjects(state().scene.children, true).length > 0
+      }),
+    )
+  }
+  const film = (laid: string[]): void => act(() => useUI.setState({ exporting: true, filmShowsTools: true, filmSelection: { nodeIds: laid, edgeIds: [] } }))
+
+  afterEach(() => void useUI.setState({ exporting: false, filmShowsTools: false, filmSelection: null }))
+
+  it('stand on the shape that the film laid, though the person holds none, and go with it', () => {
+    open()
+    act(() => useUI.setState({ selection: { nodeIds: [], edgeIds: [] } }))
+    frame()
+    expect(visibleHandles()).toEqual([])
+    film(['a'])
+    frame()
+    expect(visibleHandles().length).toBeGreaterThan(0)
+    film([])
+    frame()
+    expect(visibleHandles()).toEqual([])
+  })
+
+  it('are not those of the person: a shape that the person holds selected has none in a film that laid nothing', () => {
+    open()
+    act(() => useUI.setState({ exporting: true, filmShowsTools: true, filmSelection: null }))
+    frame()
+    expect(visibleHandles()).toEqual([])
+  })
+
+  it('take no pointer: a ray onto a corner finds a handle at work and none in the film', () => {
+    open()
+    expect(cornersTaken()).toEqual([true, true, true, true])
+    film(['a'])
+    frame()
+    expect(cornersTaken()).toEqual([false, false, false, false])
+  })
+
+  it('ask no look of the pointer once they stand: not when the drawing changes, not when the camera travels', () => {
+    open()
+    act(() => useUI.setState({ selection: { nodeIds: [], edgeIds: [] } }))
+    frame()
+    film(['a'])
+    frame()
+    // The look that each hit area asks as it comes finds nothing: its ray test answers nothing in a film.
+    vi.mocked(refreshHoverSoon).mockClear()
+    act(() => useDoc.getState().apply((draft) => void (draft.nodes.a.position.x += 5)))
+    frame()
+    state().camera.position.x += 10
+    frame()
+    expect(looks()).toBe(0)
+  })
+})

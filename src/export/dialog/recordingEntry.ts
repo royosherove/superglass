@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { holdsPointer } from '../../record/pointerMark'
 import type { Take } from '../../record/take'
+import { takeShowsSelected } from '../../record/takeSelected'
 import { saveTake, stopTake, useTake } from '../../record/takeSession'
 import { useUI } from '../../store/uiStore'
 import { SAVING } from '../../ui/record/recordWords'
@@ -78,8 +79,9 @@ const windowStands = (): boolean => useUI.getState().dialog === 'export'
  * how far it is and its Cancel stops it. Nothing where another export runs. The film is the window's: it ends
  * when the window goes in its middle, the window closes when the file is handed to the browser, and why a film
  * could not be made is said in the window (beside it, where the window has gone). The film shows the pointer
- * where the take holds one and the tick is on, and the grid where the drawing of the take showed one and its
- * tick is on; the browser keeps the choice as it was saved.
+ * where the take holds one and the tick is on, and the tools of the canvas (the grid where the drawing of the
+ * take showed one, the outline and the handles of what the take held selected) where their tick is on; the
+ * browser keeps the choice as it was saved.
  */
 export async function saveRecording(choice: TakeFilmChoice): Promise<void> {
   const run = useExportRun.getState()
@@ -90,7 +92,7 @@ export async function saveRecording(choice: TakeFilmChoice): Promise<void> {
   if (pointer !== null || grid !== null) {
     useExportSettings.getState().keepRecording({ ...choice, ...(pointer !== null && { pointer: pointer || undefined }), ...(grid !== null && { canvasTools: grid || undefined }) })
   }
-  // The film is told of the pointer, on or off, where the take holds one, and of the tools of the canvas where Grid is on.
+  // The film is told of the pointer, on or off, where the take holds one, and of the tools of the canvas where their tick is on.
   const film: TakeFilmChoice = { ...choice, ...(pointer !== null && { pointer }), ...(grid && { canvasTools: true }) }
   run.start(film.kind).addEventListener('abort', stopTake)
   const stopWatchingWindow = windowStands() ? useUI.subscribe(() => void (windowStands() || run.cancel())) : null
@@ -111,6 +113,28 @@ export const POINTER_SHOWS = 'Draws an arrow where the pointer was, with a ring 
 export const GRID_TICK = 'Grid'
 export const GRID_SHOWS = 'Draws the grid where the recording showed it.'
 
+interface TickSays {
+  readonly word: string
+  readonly hint: string
+}
+
+/** That tick as it reads by what a film of the take can show: a grid alone, a selected shape alone, or both. */
+const TOOLS_TICK: Record<'grid' | 'handles' | 'both', TickSays> = {
+  grid: { word: GRID_TICK, hint: GRID_SHOWS },
+  handles: { word: 'Handles', hint: 'Draws the outline and handles of the shapes you selected.' },
+  both: { word: 'Handles and grid', hint: 'Draws the grid, and the outline and handles of the shapes you selected.' },
+}
+
+/**
+ * The word and the hint of the tick of the tools of the canvas, by whether the drawing of the take showed its
+ * grid and whether the take holds a selected shape; null where neither: no film can show a tool, and no tick
+ * is offered.
+ */
+export function toolsTickSays(grid: boolean, selected: boolean): TickSays | null {
+  if (selected) return grid ? TOOLS_TICK.both : TOOLS_TICK.handles
+  return grid ? TOOLS_TICK.grid : null
+}
+
 /** Whether the film shows the pointer: as ticked in this window, before that as the last such film was saved, and not until a person turns it on. */
 export function pointerShown(ticked: boolean | null, kept: boolean | undefined): boolean {
   return ticked ?? kept ?? false
@@ -122,8 +146,14 @@ export const gridShown: typeof pointerShown = pointerShown
 /** True where the take in hand holds where the pointer went: only then is the tick offered. */
 const takeHoldsPointer = (take: Take | null): boolean => take !== null && holdsPointer(take)
 
-/** True where the drawing of the take in hand showed its grid: only then is the tick Grid offered. */
+/** True where the drawing of the take in hand showed its grid. */
 const takeHasGrid = (take: Take | null): boolean => take !== null && takeShowsGrid(take)
+
+/** True where the take in hand holds a selected shape. */
+const takeHasSelected = (take: Take | null): boolean => take !== null && takeShowsSelected(take)
+
+/** True where a film of the take in hand can show a tool of the canvas: only then is their tick offered. */
+const takeHasTools = (take: Take | null): boolean => takeHasGrid(take) || takeHasSelected(take)
 
 /** The tick Pointer as the window shows it; null where the take in hand holds no pointer: the tick is not offered for what no film can show. */
 export function usePointerTick(): boolean | null {
@@ -133,9 +163,16 @@ export function usePointerTick(): boolean | null {
   return holds ? pointerShown(ticked, kept) : null
 }
 
-/** The tick Grid as the window shows it; null where the drawing of the take in hand never showed its grid. */
+/** What the tick of the tools of the canvas reads for the take in hand; null where it is not offered. */
+export function useToolsTickSays(): TickSays | null {
+  const grid = useTake((s) => takeHasGrid(s.take))
+  const selected = useTake((s) => takeHasSelected(s.take))
+  return toolsTickSays(grid, selected)
+}
+
+/** That tick as the window shows it; null where the drawing of the take in hand never showed its grid and the take holds no selected shape. */
 export function useGridTick(): boolean | null {
-  const has = useTake((s) => takeHasGrid(s.take))
+  const has = useTake((s) => takeHasTools(s.take))
   const ticked = useRecordingEntry((s) => s.canvasTools)
   const kept = useExportSettings((s) => s.recording.canvasTools)
   return has ? gridShown(ticked, kept) : null
@@ -148,7 +185,7 @@ function ticksOffered(): { pointer: boolean | null; grid: boolean | null } {
   const kept = useExportSettings.getState().recording
   return {
     pointer: takeHoldsPointer(take) ? pointerShown(ticked.pointer, kept.pointer) : null,
-    grid: takeHasGrid(take) ? gridShown(ticked.canvasTools, kept.canvasTools) : null,
+    grid: takeHasTools(take) ? gridShown(ticked.canvasTools, kept.canvasTools) : null,
   }
 }
 

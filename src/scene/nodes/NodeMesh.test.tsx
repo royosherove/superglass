@@ -476,6 +476,29 @@ describe('a shape that has stepped back because something else is lit', () => {
     expect(opacities('box')['body 0']).toEqual([1])
   })
 
+  it('wears the outline of a selected shape in the film that asked to show the tools of the canvas where the film laid it, and never by the selection of the person', () => {
+    mount(['box', 'inner'])
+    frame()
+    act(() => useUI.setState({ selection: { nodeIds: ['inner'], edgeIds: [] } }))
+    frame()
+    expect(opacities('inner').outline).toBeDefined()
+    const outlined = (): boolean[] => (frame(), ['box', 'inner'].map((id) => opacities(id).outline !== undefined))
+    const laid = { nodeIds: ['box'], edgeIds: [] }
+    try {
+      act(() => useUI.setState({ exporting: true, filmShowsTools: true, filmSelection: laid }))
+      expect(outlined()).toEqual([true, false])
+      // Nothing laid: no shape, though the person holds one.
+      act(() => useUI.setState({ filmSelection: null }))
+      expect(outlined()).toEqual([false, false])
+      // A capture that did not ask draws none, whatever lies laid.
+      act(() => useUI.setState({ filmShowsTools: false, filmSelection: laid }))
+      expect(outlined()).toEqual([false, false])
+    } finally {
+      act(() => useUI.setState({ exporting: false, filmShowsTools: false, filmSelection: null }))
+    }
+    expect(outlined()).toEqual([false, true])
+  })
+
   it('is as far back from its first picture when it comes onto the stage while something is lit', () => {
     emphasis.set('box', 0.25)
     // Mounted, and no frame drawn yet.

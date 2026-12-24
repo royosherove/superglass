@@ -165,7 +165,7 @@ describe('the five factory tools take what the specification gives them, and no 
     const shot = properties('screenshot_diagram')
     expect(Object.keys(shot)).toEqual(expect.arrayContaining(['scenario', 'beat', 'time', 'part', 'whatIf', 'lens', 'work']))
     const exported = properties('export_diagram')
-    expect(exported.what.enum).toEqual(['diagram', 'story', 'results', 'trace', 'factory', 'bottleneck', 'movie', 'document'])
+    expect(exported.what.enum).toEqual(['diagram', 'story', 'results', 'trace', 'factory', 'bottleneck', 'movie', 'document', 'recording'])
     // A movie's film, and one picture of it: the movie and the second are said in the options, and screenshot_diagram takes both.
     expect(Object.keys(exported.options.properties)).toEqual(expect.arrayContaining(['movie', 'second']))
     expect(Object.keys(shot)).toEqual(expect.arrayContaining(['movie', 'second']))

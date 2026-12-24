@@ -418,7 +418,7 @@ describe('superglass export --what', () => {
     expect(diagram.code).toBe(EXIT.usage)
     const unknown = await arch3d(['export', 'ticket-line', '--what', 'scorecard', '--format', 'md', '--dir', dir])
     expect(unknown.code).toBe(EXIT.usage)
-    expect(unknown.err).toContain('--what must be one of diagram, story, results, trace, factory, bottleneck, movie, document; got "scorecard".')
+    expect(unknown.err).toContain('--what must be one of diagram, story, results, trace, factory, bottleneck, movie, document, recording; got "scorecard".')
     const story = await arch3d(['export', 'ticket-line', '--what', 'story', '--format', 'svg', '--dir', dir])
     expect(story.err).toContain('--what story: The story is exported as mp4, webm, gif, pptx, pdf or md, not as svg.')
     // A lens or a part that is not one is said before anything is asked of an exporter.

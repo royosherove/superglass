@@ -6,7 +6,7 @@ import { stillTake, yard } from '../../record/takeWrittenTestkit'
 import { useUI } from '../../store/uiStore'
 import { TAKE_KINDS, takeRefused } from '../recording'
 import { formatList, RECORDING, switchEntries, whatName } from './formats'
-import { FULL_HD_HOLDS, GRID_SHOWS, GRID_TICK, gridShown, kindInHand, kindsRefused, NO_KIND, openOnRecording, pointerShown, POINTER_SHOWS, POINTER_TICK, recordingRests, recordingSaid, saveRecording, SIZE_NAMES, useRecordingEntry } from './recordingEntry'
+import { FULL_HD_HOLDS, GRID_SHOWS, GRID_TICK, gridShown, toolsTickSays, kindInHand, kindsRefused, NO_KIND, openOnRecording, pointerShown, POINTER_SHOWS, POINTER_TICK, recordingRests, recordingSaid, saveRecording, SIZE_NAMES, useRecordingEntry } from './recordingEntry'
 import { useExportRun } from './run'
 import { useExportSettings } from './settings'
 
@@ -373,5 +373,79 @@ describe('the tick Grid', () => {
     useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd', canvasTools: true })
     useExportSettings.getState().keepRecording({ kind: 'mp4', size: 'recorded' })
     expect(kept()).toEqual({ kind: 'mp4', size: 'recorded', canvasTools: true })
+  })
+})
+
+describe('the tick of the tools of the canvas for a take that holds a selected shape', () => {
+  function saves(): unknown[] {
+    const asked: unknown[] = []
+    vi.spyOn(takeSession, 'saveTake').mockImplementation(async (choice) => (asked.push(choice), 'saved'))
+    return asked
+  }
+  const inHand = (take: Take): void => takeSession.useTake.setState({ phase: 'taken', take })
+  const SELECTED = [{ ms: 100, is: { nodeIds: ['silo'], edgeIds: [] } }]
+  /** A take with a selected shape on a drawing that never showed its grid, and one on a drawing that shows it. */
+  const HANDLES_ALONE: Take = { ...stillTake(BARE), selection: SELECTED }
+  const HANDLES_AND_GRID: Take = { ...stillTake(), selection: SELECTED }
+  const kept = () => useExportSettings.getState().recording
+
+  afterEach(() => {
+    takeSession.useTake.setState({ phase: 'idle', take: null })
+    useExportSettings.setState({ recording: { kind: 'mp4', size: 'recorded' } })
+    useRecordingEntry.getState().rest()
+    useExportRun.getState().finish()
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    ['a grid alone', true, false, 'Grid', 'Draws the grid where the recording showed it.'],
+    ['a selected shape alone', false, true, 'Handles', 'Draws the outline and handles of the shapes you selected.'],
+    ['both', true, true, 'Handles and grid', 'Draws the grid, and the outline and handles of the shapes you selected.'],
+  ])('is named and says what the film then shows, for a take that holds %s', (_, grid, selected, word, hint) => {
+    expect(toolsTickSays(grid, selected)).toEqual({ word, hint })
+    // One object for one answer: the panel is handed the same words at each of its drawings.
+    expect(toolsTickSays(grid, selected)).toBe(toolsTickSays(grid, selected))
+  })
+
+  it('is no tick where the take holds neither', () => {
+    expect(toolsTickSays(false, false)).toBeNull()
+  })
+
+  it('names the grid alone as the tick Grid is named, to the letter', () => {
+    expect(toolsTickSays(true, false)).toEqual({ word: GRID_TICK, hint: GRID_SHOWS })
+  })
+
+  it.each([
+    ['a selected shape and no grid', HANDLES_ALONE],
+    ['a selected shape and a grid', HANDLES_AND_GRID],
+  ])('goes into the film of a take with %s where it is on, and the browser keeps it under the word that the tick Grid is kept by', async (_, take) => {
+    const asked = saves()
+    inHand(take)
+    await saveRecording({ kind: 'gif', size: 'recorded' })
+    useRecordingEntry.getState().setCanvasTools(true)
+    await saveRecording({ kind: 'gif', size: 'fullHd' })
+    expect(asked).toEqual([
+      { kind: 'gif', size: 'recorded' },
+      { kind: 'gif', size: 'fullHd', canvasTools: true },
+    ])
+    expect(JSON.stringify(kept())).toBe(JSON.stringify({ kind: 'gif', size: 'fullHd', canvasTools: true }))
+  })
+
+  it('is on for a take with a selected shape where the browser kept the tick Grid on: the choice is read as it was kept, and never dropped', async () => {
+    const asked = saves()
+    useExportSettings.getState().keepRecording({ kind: 'webm', size: 'recorded', canvasTools: true })
+    inHand(HANDLES_ALONE)
+    await saveRecording({ kind: 'webm', size: 'recorded' })
+    expect(asked).toEqual([{ kind: 'webm', size: 'recorded', canvasTools: true }])
+    expect(kept()).toEqual({ kind: 'webm', size: 'recorded', canvasTools: true })
+  })
+
+  it('is no part of the film of a take that holds connectors alone on a drawing with no grid, and what the browser held of it stays', async () => {
+    const asked = saves()
+    useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd', canvasTools: true })
+    inHand({ ...stillTake(BARE), selection: [{ ms: 100, is: { nodeIds: [], edgeIds: ['chute'] } }] })
+    await saveRecording({ kind: 'webm', size: 'recorded' })
+    expect(asked).toEqual([{ kind: 'webm', size: 'recorded' }])
+    expect(kept().canvasTools).toBe(true)
   })
 })

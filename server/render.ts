@@ -35,6 +35,8 @@ import { withStoredPictures } from './files'
 import { withoutKeys } from './agent/harnesses'
 import { logWithinSpan } from './logSpan'
 import { byLastName, wholeForLog } from './pathFromWorkspace'
+import { folderListed, recordingsListed } from './recordingsOfDrawing'
+import type { KeptBy } from './recordingsOfDrawing'
 import { cameraDrawsFile, isFlatView, isLabelsAsked, isProjection, layerNamesForPage, namesForPage, PROJECTION_NEEDS_A_CAMERA, projectionForPage, withLabelsAsked } from './pictureNames'
 import type { LabelsAsked } from './pictureNames'
 import { DOCUMENT_VISITS_AT_MOST, documentRefused, OUTGREW } from '../src/api/document/asks'
@@ -57,6 +59,7 @@ import { addChromiumLine, isRelease, PICTURES_IN_A_RELEASE } from '../cli/host/i
  * - JSON, SVG and PowerPoint are produced right here in Node by the app's own pure exporters, and so is
  *   Markdown: the story, the results, the trace, the factory as text (docs/design/ai-factory-spec.md, 13) and
  *   the bottleneck (ai-factory-toc.md, T8.2), each by the one function that writes it for the app as well.
+ *   The list of the kept recordings of a drawing is text of the server's own, read from its folder of recordings.
  * - Everything that needs the 3D scene or a real browser (PNG, JPEG, WebP, MP4, WebM, GIF, GLB, PDF, and a
  *   PowerPoint that opens with a picture of the 3D view) is produced by the app itself: the server opens the
  *   built web app in headless Chromium, hands it the document and calls its exporter
@@ -91,14 +94,14 @@ export function isExportFormat(value: unknown): value is ExportFormat {
   return typeof value === 'string' && Object.hasOwn(EXPORT_FORMATS, value)
 }
 
-/** What an export is of: the diagram, one of the things an AI factory is taken away as, or the design document. */
-export type ExportWhat = 'diagram' | 'story' | 'results' | 'trace' | 'factory' | 'bottleneck' | 'movie' | 'document'
+/** What an export is of: the diagram, one of the things an AI factory is taken away as, the design document, or the list of the kept recordings. */
+export type ExportWhat = 'diagram' | 'story' | 'results' | 'trace' | 'factory' | 'bottleneck' | 'movie' | 'document' | 'recording'
 
 /**
  * What can be exported, with the formats each has (docs/design/ai-factory-spec.md, 13, the table): the same
  * entries, by the same names, as the switch at the top of the app's export dialog, and the sixth of the chapter
  * "What work waits for, and the view Bottleneck" (ai-factory-toc.md, T8.2). Markdown is not a format of the
- * diagram. The design document is an entry of the doors alone: the dialog does not have it.
+ * diagram. The design document and the list of recordings are entries of the doors alone: the dialog has neither.
  */
 export const EXPORT_WHATS: Record<ExportWhat, { name: string; formats: readonly ExportFormat[] }> = {
   diagram: { name: 'The diagram', formats: ['json', 'svg', 'pptx', 'pdf', 'png', 'jpeg', 'webp', 'mp4', 'webm', 'gif', 'glb'] },
@@ -111,6 +114,8 @@ export const EXPORT_WHATS: Record<ExportWhat, { name: string; formats: readonly 
   movie: { name: 'The movie', formats: ['mp4', 'webm', 'gif', 'png'] },
   // The design document's text (docs/design-document.md): the file with its pictures inside is the app's own to save.
   document: { name: 'The design document', formats: ['md'] },
+  // The kept recordings of the drawing, a line each (./recordingsOfDrawing.ts): the server's own text, of its folder of recordings.
+  recording: { name: 'The list of kept recordings', formats: ['md'] },
 }
 
 export function isExportWhat(value: unknown): value is ExportWhat {
@@ -125,7 +130,8 @@ function orList(names: readonly string[]): string {
 export function notExportedAs(what: ExportWhat, format: ExportFormat): string {
   const has = orList(EXPORT_WHATS[what].formats)
   if (what === 'diagram' && format === 'md') {
-    const others = (Object.keys(EXPORT_WHATS) as ExportWhat[]).filter((one) => one !== 'diagram' && EXPORT_WHATS[one].formats.includes('md'))
+    // The texts that tell the drawing: the list of recordings is as text too, and tells nothing of the drawing.
+    const others = (Object.keys(EXPORT_WHATS) as ExportWhat[]).filter((one) => one !== 'diagram' && one !== 'recording' && EXPORT_WHATS[one].formats.includes('md'))
     return `Markdown (md) is text of an AI factory, not of the diagram: say what to export, one of ${orList(others)}. The diagram itself is exported as ${has}.`
   }
   return `${isOrAre(what)} exported as ${has}, not as ${format}.`
@@ -611,7 +617,7 @@ function heldAgainstRun(staged: StagedRun, scenario: Scenario, view: UiFactoryVi
 }
 
 /** What the file of an entry of an AI factory is named after, as the app names it (13: "after the scenario"). */
-function entryName(what: Exclude<ExportWhat, 'diagram' | 'document'>, doc: ArchDocument, scenario: Scenario | null): string {
+function entryName(what: Exclude<ExportWhat, 'diagram' | 'document' | 'recording'>, doc: ArchDocument, scenario: Scenario | null): string {
   if (what === 'factory' || scenario === null) return doc.name
   const name = scenario.name.trim()
   const named = name === '' || name.toLowerCase() === doc.name.trim().toLowerCase() ? doc.name : `${doc.name} - ${name}`
@@ -642,22 +648,25 @@ interface Readied<What extends ExportWhat = ExportWhat> {
 }
 
 /** A drawing made ready for an export that is drawn. */
-type ToDraw = Readied<Exclude<ExportWhat, 'document'>>
+type ToDraw = Readied<Exclude<ExportWhat, 'document' | 'recording'>>
 
 /** The writer of a text of a run: it hands out the runs that it needs and comes to the file. */
 type TextOfRun = () => Generator<RunWanted, ExportedFile, RunWorked>
 
 /**
  * What an export comes to before any run is worked out: the file itself of a text that needs no run (the design
- * document, the factory as text), the writer of a text of a run, or the drawing as it was made ready, to be drawn.
+ * document, the factory as text, the list of the recordings that `kept` holds), the writer of a text of a run, or
+ * the drawing as it was made ready, to be drawn.
  * @throws ExportError for an option that a text does not take
  */
-function textOrDrawing(ready: Readied, format: ExportFormat, options: ExportRequestOptions): ExportedFile | TextOfRun | ToDraw {
+function textOrDrawing(ready: Readied, format: ExportFormat, options: ExportRequestOptions, kept: KeptBy): ExportedFile | TextOfRun | ToDraw {
   const { doc, what, given } = ready
   // Every text of the table is written here, with no browser.
   const asText = (words: string, filename: string): ExportedFile => ({ bytes: new TextEncoder().encode(words), mime: EXPORT_FORMATS.md.mime, filename, renderer: 'node' })
   // Named as the app names the file that it saves. Its own sentence refuses a diagram inside, with every other option.
   if (what === 'document') return asText(documentText(doc, besideDocument(options, given)), documentFileName(doc.name, 'md'))
+  // The file is named after the drawing, as every export names its file; the text itself holds no letter of that name.
+  if (what === 'recording') return asText(recordingsText(doc.name, besideRecordings(options, given), kept), exportFileName(`${doc.name} - recordings`, 'md'))
   if (what !== 'diagram' && options.diagram !== undefined) throw new ExportError(`${isOrAre(what)} of the main diagram and the run on it: leave "options.diagram" out.`)
   if (what === 'diagram' || format !== 'md') return { ...ready, what }
   const scenario = what === 'factory' ? null : scenarioOf(doc, options.scenario)
@@ -864,7 +873,7 @@ export function* factoryText(doc: ArchDocument, what: TextOfARun, scenario: Scen
 }
 
 /** The texts that are written of a run. */
-type TextOfARun = Exclude<ExportWhat, 'diagram' | 'document' | 'factory'>
+type TextOfARun = Exclude<ExportWhat, 'diagram' | 'document' | 'factory' | 'recording'>
 
 /** Writes the text of a run, handing out the runs that it sets beside it. */
 type Writer = (run: FactoryRun) => Generator<RunWanted, string, RunWorked>
@@ -952,8 +961,38 @@ function* textOf(run: FactoryRun, graph: FactoryGraph, { doc, what, scenario, op
  */
 function besideDocument(options: ExportRequestOptions, ofARun: (typeof RUN_OPTIONS)[number] | undefined): string | null {
   if (ofARun !== undefined) return `The design document tells every scenario of the drawing, each as the document runs it: leave "options.${ofARun}" out.`
+  const other = optionBesideWhat(options)
+  return other === undefined ? null : `The design document tells the whole drawing as text, every layer and every diagram inside it, and takes no option: leave ${other} out.`
+}
+
+/** The first key beside `what` that holds a value, as a refusal says an option; undefined where there is none. */
+function optionBesideWhat(options: ExportRequestOptions): string | undefined {
   const other = Object.entries(options).find(([key, value]) => key !== 'what' && value !== undefined)?.[0]
-  return other === undefined ? null : `The design document tells the whole drawing as text, every layer and every diagram inside it, and takes no option: leave ${show(`options.${other}`)} out.`
+  return other === undefined ? undefined : show(`options.${other}`)
+}
+
+/**
+ * Why an option has no place beside the list of kept recordings, in one sentence; null where none was given. The
+ * list is of every recording that the folder keeps of the drawing, so it takes none, as the design document
+ * takes none: an option of a run is refused in the words of a run, any other key that holds a value by its name.
+ */
+function besideRecordings(options: ExportRequestOptions, ofARun: (typeof RUN_OPTIONS)[number] | undefined): string | null {
+  if (ofARun !== undefined) return `${EXPORT_WHATS.recording.name} is of the drawing, not of a run: leave "options.${ofARun}" out.`
+  const other = optionBesideWhat(options)
+  return other === undefined ? null : `${EXPORT_WHATS.recording.name} takes no option: leave ${other} out.`
+}
+
+/**
+ * The kept recordings of a drawing of this name as text (./recordingsOfDrawing.ts). Refused, each in one sentence
+ * and before the folder is looked at: an exporter that keeps none, a server that answers other computers, and an
+ * option beside the list (`beside`).
+ * @throws ExportError
+ */
+function recordingsText(drawing: string, beside: string | null, kept: KeptBy): string {
+  const folder = folderListed(kept)
+  if ('refused' in folder) throw new ExportError(folder.refused, folder.status)
+  if (beside !== null) throw new ExportError(beside)
+  return recordingsListed(folder.dir, drawing)
 }
 
 /**
@@ -1076,7 +1115,7 @@ function onlyAsked(doc: ArchDocument, format: ExportFormat, options: ExportReque
 
 /**
  * The phase that `options.phase` names: the export is of the drawing as of it. Null where none was asked, and
- * where the request keeps a sentence of its own: the design document refuses every option, and a `what` that is
+ * where the request keeps a sentence of its own: the design document and the list of recordings refuse every option, and a `what` that is
  * none or that has not the format is refused where it is read. Refuses, before anything is made, what is no word,
  * the JSON file, a run, a movie and every `what` but the diagram, and a word that names no phase as an operation
  * refuses it.
@@ -1084,7 +1123,7 @@ function onlyAsked(doc: ArchDocument, format: ExportFormat, options: ExportReque
 function phaseAsked(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions): Phase | null {
   const { phase } = options
   const what = options.what ?? 'diagram'
-  if (phase === undefined || what === 'document' || !isExportWhat(what) || !EXPORT_WHATS[what].formats.includes(format)) return null
+  if (phase === undefined || what === 'document' || what === 'recording' || !isExportWhat(what) || !EXPORT_WHATS[what].formats.includes(format)) return null
   if (typeof phase !== 'string' || phase.trim() === '') throw new ExportError('"options.phase" must be the id or the name of a phase.')
   if (format === 'json') throw new ExportError('The JSON file is the drawing itself, with every phase: leave "options.phase" out.')
   const notAsDrawn = RUN_OPTIONS.find((key) => options[key] !== undefined) ?? (options.movie !== undefined ? 'movie' : options.second !== undefined ? 'second' : what !== 'diagram' ? 'what' : undefined)
@@ -1294,6 +1333,8 @@ export interface ExporterOptions {
   worked?: () => number
   /** True where a command exports a file by itself, with no server: the refusals of `EXPORT_LAYS_OUT_AT_MOST_MS` and of `EXPORT_PAINTS_AT_MOST_MS` then name none. */
   alone?: boolean
+  /** True where the server of this exporter answers this computer alone: only then are the kept recordings of the workspace listed. Default false. */
+  thisComputerOnly?: boolean
 }
 
 export class Exporter {
@@ -1301,6 +1342,8 @@ export class Exporter {
   private readonly files: string | undefined
   private readonly worked: () => number
   private readonly alone: boolean
+  /** Where the recordings that this exporter lists are kept. */
+  private readonly kept: KeptBy
   private browser: Promise<Browser> | null = null
   private readonly log = logWithinSpan()
   /** Browser exports run one at a time: each one has the GPU to itself. */
@@ -1311,6 +1354,7 @@ export class Exporter {
     this.files = options.files
     this.worked = options.worked ?? workOfProcess
     this.alone = options.alone === true
+    this.kept = { dir: options.files, thisComputerOnly: options.thisComputerOnly === true }
   }
 
   /** True when this format is (or, with these options, has to be) rendered in the browser. */
@@ -1329,7 +1373,7 @@ export class Exporter {
   static worksRun(format: unknown, options: unknown): boolean {
     if (typeof options !== 'object' || options === null) return false
     const { what = 'diagram', beat, work } = options as ExportRequestOptions
-    if (what === 'document' || what === 'factory') return false
+    if (what === 'document' || what === 'factory' || what === 'recording') return false
     return (format === 'md' && what !== 'diagram') || (typeof beat === 'number' && beat > 0) || work !== undefined
   }
 
@@ -1342,7 +1386,7 @@ export class Exporter {
    */
   async export(source: ArchDocument, format: unknown, options: ExportRequestOptions = {}, gone?: () => boolean, place?: Place): Promise<ExportedFile> {
     const asked = formatAsked(format, options)
-    const made = textOrDrawing(await this.readied(source, asked, options), asked, options)
+    const made = textOrDrawing(await this.readied(source, asked, options), asked, options, this.kept)
     if (typeof made === 'function') return workedOutFor(gone, place, made)
     return 'bytes' in made ? made : this.drawn(made, asked, options, gone, place)
   }
@@ -1354,7 +1398,7 @@ export class Exporter {
    */
   async exportInTurn(read: () => Promise<ArchDocument>, format: unknown, options: ExportRequestOptions, place: Place): Promise<ExportedFile> {
     const asked = formatAsked(format, options)
-    const made = await workedOutFor(undefined, place, async () => afterRuns(textOrDrawing(await this.readied(await read(), asked, options), asked, options)))
+    const made = await workedOutFor(undefined, place, async () => afterRuns(textOrDrawing(await this.readied(await read(), asked, options), asked, options, this.kept)))
     return 'bytes' in made ? made : this.drawn(made, asked, options, place.gone, place)
   }
 

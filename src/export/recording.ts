@@ -1,8 +1,10 @@
+import type { Selection } from '../model/types'
 import { hearEnds, onItsDrawing, play } from '../record/player'
 import type { Replay } from '../record/player'
 import { drawMark, holdsPointer, markAt } from '../record/pointerMark'
 import { stateAt } from '../record/take'
 import type { Take, TakeMoment } from '../record/take'
+import { selectedAt } from '../record/takeSelected'
 import { bridge } from '../scene/bridge'
 import { useUI } from '../store/uiStore'
 import { NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, STAGE_IS_HELD } from '../ui/record/recordWords'
@@ -23,7 +25,9 @@ import type { VideoFormat, VideoPlan } from './video'
  * THE TOOLS OF THE CANVAS ARE SHOWN WHERE THEY ARE ASKED FOR. With `canvasTools` the store says, for as long as
  * the pictures are drawn, that this film shows them (../store/canvasToolsHidden.ts): from before the first moment
  * that a sink sees to whatever ends the film. The grid reads it: the film then shows the grid in the parts of the
- * take in which the drawing showed its grid, as the canvas draws it.
+ * take in which the drawing showed its grid, as the canvas draws it. And for each picture the film lays what the
+ * take held selected at that millisecond in a field of its own (`filmSelection`), which the outline of a shape
+ * and the handles read: the selection of the person is never written by a film and is in no picture of it.
  *
  * THE POINTER IS DRAWN ON A COPY. Where it is asked for and the take holds where a hand moved the pointer, each
  * picture is copied to a canvas of the film's own, the arrow of the take at that millisecond is drawn on the
@@ -196,7 +200,8 @@ function asClip(plan: TakeFilmPlan): VideoPlan {
  * Makes the film of `take` in the kind and size asked for (an MP4 as recorded where nothing is said): one video
  * track and no sound, or a GIF that loops. With `pointer` it shows the pointer of the take as a drawn arrow, with
  * a ring at a press; a take that holds no pointer gives the film that it gives without. With `canvasTools` it
- * shows the grid where the drawing of the take showed its grid. Rejects with a sentence where the take is no film of that kind, where
+ * shows the grid where the drawing of the take showed its grid, and the outline and the handles of what the take
+ * held selected. Rejects with a sentence where the take is no film of that kind, where
  * this browser cannot write the kind, where another drawing has taken the stage since the press or
  * where a drag or an export holds the drawing (nothing is touched in any of these); with an `AbortError` where
  * it was ended before its last picture; with the error itself where the encoder or the capture failed. The
@@ -231,13 +236,15 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
       let replay: Replay | null = null
       /**
        * The capture ends, then the loan; the flag of a capture is off as before the film (the capture found it
-       * set by the loan, and sets it so again as it ends), and no later capture shows the tools of the canvas.
+       * set by the loan, and sets it so again as it ends), and no later capture shows the tools of the canvas
+       * or a selection of this film.
        */
       const back = (): void => {
         session?.end()
         replay?.end()
-        if (useUI.getState().exporting) useUI.getState().setExporting(false)
-        if (useUI.getState().filmShowsTools) useUI.setState({ filmShowsTools: false })
+        const ui = useUI.getState()
+        if (ui.exporting) ui.setExporting(false)
+        if (ui.filmShowsTools || ui.filmSelection) useUI.setState({ filmShowsTools: false, filmSelection: null })
       }
       try {
         over.signal.throwIfAborted()
@@ -258,6 +265,8 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
             throw new Error(`The graphics card cannot draw a picture of ${plan.width} × ${plan.height} pixels.`)
           }
           let last: TakeMoment | null = null
+          /** What the picture before showed as selected; null in a film that shows none. */
+          let lastSelected: Selection | null = null
           /**
            * The stage shows the take at `ms` and is drawn, and `seconds` of the data flow pass with the picture;
            * with `anew` the flow starts at the press again first. Nothing is awaited after the drawing: the
@@ -265,9 +274,13 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
            */
           const draw = async (ms: number, seconds: number, anew = false): Promise<void> => {
             const moment = stateAt(take, ms)
-            const came = last === null || moment.state !== last.state || moment.look !== last.look
+            const selected = canvasTools && take.selection ? selectedAt(take, ms) : null
+            // A selection that came is kept as a state that came: its outline and its handles stand a frame later.
+            const came = last === null || moment.state !== last.state || moment.look !== last.look || selected !== lastSelected
             last = moment
+            lastSelected = selected
             loan.at(ms, anew)
+            if (selected && useUI.getState().filmSelection !== selected) useUI.setState({ filmSelection: selected })
             // React commits what the state brought, and the page takes a press or a key.
             await video.breathe()
             over.signal.throwIfAborted()
