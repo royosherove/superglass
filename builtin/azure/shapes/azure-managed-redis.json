@@ -1,0 +1,9 @@
+{
+  "name": "Azure Managed Redis",
+  "label": "Managed Redis",
+  "hint": "An in-memory cache on Azure that answers before the database is asked",
+  "like": "cache",
+  "glyph": "bookmark",
+  "style": { "fill": "#0078ae" },
+  "order": 4790
+}

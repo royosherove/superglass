@@ -9,7 +9,7 @@ import { boxOf, cameraOf, seenOn, stageOf } from './stageTestkit'
 import type { Point, Stage } from './stageTestkit'
 
 /** The examples whose saved view “Overview” shows the whole drawing. */
-const OVERVIEWS = ['agentcore-on-aws', 'review-bottleneck', 'emails-filtered'] as const
+const OVERVIEWS = ['agentcore-on-aws', 'review-bottleneck', 'emails-filtered', 'workflow-3d'] as const
 
 /** The windows a person may well have. */
 const WINDOWS = [

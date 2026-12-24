@@ -137,10 +137,11 @@ describe('the two families of the AI factory (the core, section 6)', () => {
   })
 
   it('hold the concepts the design gives them', () => {
-    expect(ids('Workflows').toSorted()).toEqual(['agent-step', 'batch', 'cloudflare-workflows', 'code-step', 'durable-workflow', 'join', 'wait'])
+    expect(ids('Workflows').toSorted()).toEqual(['agent-step', 'azure-logic-apps', 'batch', 'cloudflare-workflows', 'code-step', 'durable-workflow', 'join', 'wait'])
     expect(ids('Access and safety').toSorted()).toEqual([
       'access-policy',
       'audit-log',
+      'azure-firewall',
       'azure-key-vault',
       'budget',
       'cloudflare-api-shield',
@@ -168,10 +169,10 @@ describe('the two families of the AI factory (the core, section 6)', () => {
     expect(signatureConcept(workflows).id).toBe('agent-step')
     expect(signatureConcept(access).id).toBe('access-policy')
     expect(familyTooltip(workflows, signatureConcept(workflows))).toBe(
-      'Workflows. Click to add Agent step. Hold, right-click or press Right for all 7',
+      'Workflows. Click to add Agent step. Hold, right-click or press Right for all 8',
     )
     expect(familyTooltip(access, signatureConcept(access))).toBe(
-      'Access and safety. Click to add Access policy. Hold, right-click or press Right for all 20',
+      'Access and safety. Click to add Access policy. Hold, right-click or press Right for all 21',
     )
     // What was used last from the family is what the button shows next, as everywhere on the rail.
     expect(signatureConcept(workflows, 'join').id).toBe('join')

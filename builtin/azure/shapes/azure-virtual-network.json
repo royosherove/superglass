@@ -1,0 +1,9 @@
+{
+  "name": "Azure Virtual Network",
+  "label": "Virtual Network",
+  "hint": "A private network of your own on Azure that your services join",
+  "like": "service",
+  "glyph": "group",
+  "style": { "fill": "#0078ae" },
+  "order": 4830
+}

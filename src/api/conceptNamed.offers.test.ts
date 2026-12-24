@@ -121,7 +121,9 @@ describe('a text that names one maker is suggested no shape of another maker', (
     ['aws load balancing', ['aws-elastic-load-balancing']],
     ['google load balancer', ['gcp-cloud-load-balancing', 'net-load-balancer']],
     ['cloudflare load balancer', ['cloudflare-load-balancing', 'net-load-balancer']],
-    ['azure api gateway', ['azure-api-management', 'gateway']],
+    ['azure api gateway', ['azure-api-management', 'azure-application-gateway', 'azure-vpn-gateway']],
+    ['azure event bus', ['azure-service-bus', 'azure-event-hubs', 'azure-event-grid']],
+    ['aws vpn gateway', ['aws-res-vpc-vpn-gateway', 'aws-api-gateway', 'gateway']],
   ])('"%s" suggests %j', (written, ids) => {
     expect(suggested(written)).toEqual(ids)
   })
@@ -142,5 +144,49 @@ describe('the shapes of the packs of cloud makers', () => {
     const ofThePacks = cloudMakers().flatMap((pack) => pack.shapes.map((shape) => shape.id))
     expect(MAKER_SHAPES.map(([shape]) => shape).sort()).toEqual(ofThePacks.sort())
     expect(new Set(ofThePacks).size).toBe(ofThePacks.length)
+  })
+})
+
+describe('a shape that is near by its letters and that the written words find too', () => {
+  afterEach(() => {
+    vi.doUnmock('../model/defaults')
+    vi.resetModules()
+  })
+
+  const idOf = (name: string): string => name.toLowerCase().replaceAll(' ', '-')
+
+  /** What a text is suggested where made-up shapes stand at the head of the catalogue, in the order given. */
+  async function suggestedWith(names: readonly string[], written: string): Promise<string[]> {
+    vi.resetModules()
+    vi.doMock('../model/defaults', async (importOriginal) => {
+      const real = await importOriginal<typeof import('../model/defaults')>()
+      const made = names.map((name) => ({ ...real.conceptById('always-on-agent')!, id: idOf(name), name, label: name }))
+      return { ...real, CONCEPTS: [...made, ...real.CONCEPTS] }
+    })
+    const withThem = await import('./conceptNamed')
+    return answerOf(written, withThem.findConcept).suggested
+  }
+
+  // "Quay Oak Hoist" is two letters from "quay ore hoist" and holds two of its words; "Quay Ore Ledger" holds two as well, "ore" among them.
+  it.each([[['Quay Ore Ledger', 'Quay Oak Hoist']], [['Quay Oak Hoist', 'Quay Ore Ledger']]])(
+    'two shapes that hold as many of the written words are suggested in the order of the catalogue: %j',
+    async (names) => {
+      expect(await suggestedWith(names, 'quay ore hoist')).toEqual(names.map(idOf))
+    },
+  )
+
+  it.each([[['Quay Ore Hoist Beam', 'Quay Rope']], [['Quay Rope', 'Quay Ore Hoist Beam']]])(
+    'a shape that holds more of the written words is suggested first wherever it stands: %j',
+    async (names) => {
+      expect((await suggestedWith(names, 'quay ore hoist rope'))[0]).toBe('quay-ore-hoist-beam')
+    },
+  )
+
+  it.each([
+    ['awlays-on agent', ['always-on-agent', 'agent']],
+    ['aip gateway', ['gateway', 'aws-api-gateway']],
+    ['lnog-term memory', ['long-term-memory', 'short-term-memory']],
+  ])('"%s" has two letters of a name swapped and no other shape holds that word: the shape of that name is suggested first', (written, ids) => {
+    expect(suggested(written)).toEqual(ids)
   })
 })

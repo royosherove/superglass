@@ -1,0 +1,9 @@
+{
+  "name": "Azure VPN Gateway",
+  "label": "VPN Gateway",
+  "hint": "Encrypted tunnels over the internet between your own network and Azure",
+  "like": "service",
+  "glyph": "handshake",
+  "style": { "fill": "#0078ae" },
+  "order": 4870
+}

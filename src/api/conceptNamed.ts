@@ -205,6 +205,12 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
     return [...mostOfTheMaker, ...found.filter((spec) => !mostOfTheMaker.includes(spec))]
   }
   const worded = byWords()
+  // A text is a slip of the pen for a shape near by its letters only where no shape that the words find holds a
+  // written word that the near shape lacks ("azure api gateway" is no slip for Azure VPN Gateway: another shape holds
+  // "api"): else the near shape stands where the words put it.
+  const ownWordsOf = (spec: ConceptSpec): Set<string> => new Set(textsOf(spec).flatMap(wordsOf))
+  const wordsNameAnother = (spec: ConceptSpec): boolean =>
+    worded.includes(spec) && said.some((word) => !ownWordsOf(spec).has(word) && worded.some((other) => ownWordsOf(other).has(word)))
   const lettered = worded.length > 0 ? byLetters.filter((text) => distance(written, text) <= 2) : byLetters
   // A resource icon whose name the written words say ("DynamoDB Table", "aws-dynamodb-table") is named before every
   // other, and after a concept that is called exactly so: a service before an icon, as where a name is found.
@@ -224,7 +230,7 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
     return icon ? [icon] : []
   }
   const icons = (called.length > 0 || exact.length > 0 ? called : drawn()).filter(mayBeNamed)
-  const steps = exact.length > 0 ? [exact, icons, nearly, exact.some(asked) ? [] : holding.filter(asked)] : [icons, nearly, holding, ...(holding.length > 0 ? [] : [specsOf(lettered), worded])]
+  const steps = exact.length > 0 ? [exact, icons, nearly, exact.some(asked) ? [] : holding.filter(asked)] : [icons, nearly, holding, ...(holding.length > 0 ? [] : [specsOf(lettered).filter((spec) => !wordsNameAnother(spec)), worded])]
   // Among the concepts that one step finds, a shape that names a product stands after those that name none, unless a
   // word that was written is the product's own (`aProductGivesWay`): "claude" names Claude Code before Claude Duet.
   // A product of the one maker that the text names gives way to none.

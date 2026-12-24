@@ -55,7 +55,7 @@ const LISTED_AT_MOST: Readonly<Record<string, number>> = {
   'built-the-fast-lane': 1,
   'workflow-3d': 2,
   'dev-workflow': 2,
-  'factory-pack': 23,
+  'factory-pack': 24,
   'ai-software-factory': 3,
   'whiteboard-workflow': 2,
   'event-pipeline': 3,

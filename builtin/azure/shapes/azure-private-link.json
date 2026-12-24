@@ -1,0 +1,9 @@
+{
+  "name": "Azure Private Link",
+  "label": "Private Link",
+  "hint": "Reaches a service on Azure from inside your network, not over the internet",
+  "like": "service",
+  "glyph": "target",
+  "style": { "fill": "#0078ae" },
+  "order": 4890
+}

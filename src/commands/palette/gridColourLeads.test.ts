@@ -65,7 +65,8 @@ const SIGN = String.fromCodePoint(8230)
  * Its title from where no other command shares its letters, with and without its sign, and the same with the search word in the place of its last word.
  */
 const NOTHING_LED: readonly string[] = [...onTheWay('grid co', 'grid colour'), `grid colour${SIGN}`, 'grid color']
-const SAID = NOTHING_LED.map((typing) => `${typing}: nothing -> ${GRID_COLOUR_COMMAND}`)
+/** For “grid co” alone the shape Azure Event Grid stood first of what was found before the command came; the command leads there as for the rest. */
+const SAID = NOTHING_LED.map((typing) => `${typing}: ${typing === 'grid co' ? 'insert.concept.azure-event-grid' : 'nothing'} -> ${GRID_COLOUR_COMMAND}`)
 
 /** The typings for which the list leads with another row than it led with before the command came, each with what led. */
 function leadsElsewhere(toAddAShape: boolean): string[] {

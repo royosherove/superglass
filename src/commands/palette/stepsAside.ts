@@ -1178,6 +1178,14 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: '"azure data" begins the name of the shape Azure Data Explorer and is found in the name of Azure SQL Database, which led for those letters before the shape came, in Basic too. The older shape keeps its row while the name is being typed and the new one stands right under it; from "azure data ex" on, Azure Data Explorer leads.',
   },
   {
+    aside: 'insert.concept.azure-expressroute',
+    for: 'insert.concept.azure-data-explorer',
+    when: 'whether or not the other can run',
+    upTo: ['azure exp'],
+    inBasicToo: true,
+    why: '"azure ex" begins a word of the name of Azure Data Explorer, which led for those letters before the shape Azure ExpressRoute came, in Basic too, and it begins the name of that shape. The older shape keeps its row while the letters fit both names and the new one stands right under it; from "azure expr" on, Azure ExpressRoute leads.',
+  },
+  {
     aside: 'insert.concept.ingestion-job',
     for: 'insert.concept.aws-res-redshift-streaming-ingestion',
     when: 'whether or not the other can run',

@@ -199,6 +199,17 @@ describe('a concept that not every set has drawn yet', () => {
       'azure-disk-storage wears storage',
       'azure-database-for-postgresql wears database',
       'azure-database-for-mysql wears database',
+      'azure-managed-redis wears cache',
+      'azure-event-hubs wears queue',
+      'azure-event-grid wears event-message',
+      'azure-logic-apps wears code-step',
+      'azure-virtual-network wears service',
+      'azure-application-gateway wears gateway',
+      'azure-dns wears gateway',
+      'azure-firewall wears egress-gateway',
+      'azure-vpn-gateway wears service',
+      'azure-expressroute wears service',
+      'azure-private-link wears service',
     ])
     const inFolders = builtInFolderConcepts().map((concept) => concept.id)
     for (const concept of WEARERS) {

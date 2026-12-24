@@ -1,0 +1,9 @@
+{
+  "name": "Azure DNS",
+  "label": "DNS",
+  "hint": "Domain names on Azure and the addresses that they stand for",
+  "like": "gateway",
+  "glyph": "search",
+  "style": { "fill": "#0078ae" },
+  "order": 4850
+}

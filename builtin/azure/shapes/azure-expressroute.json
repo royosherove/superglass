@@ -1,0 +1,9 @@
+{
+  "name": "Azure ExpressRoute",
+  "label": "ExpressRoute",
+  "hint": "A private line from your own network to Azure, not over the internet",
+  "like": "service",
+  "glyph": "git-commit-horizontal",
+  "style": { "fill": "#0078ae" },
+  "order": 4880
+}

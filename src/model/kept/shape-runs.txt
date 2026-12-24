@@ -422,6 +422,17 @@ azure-queue-storage {"role":"wait"}
 azure-disk-storage {"by":"system","takes":0.02,"varies":0.3}
 azure-database-for-postgresql {"by":"system","takes":0.02,"varies":0.3}
 azure-database-for-mysql {"by":"system","takes":0.02,"varies":0.3}
+azure-managed-redis {"by":"system","takes":0.02,"varies":0.3}
+azure-event-hubs {"role":"wait"}
+azure-event-grid {"role":"source","by":"system","varies":1,"makes":"event","every":1800}
+azure-logic-apps {"takes":5,"varies":0.2}
+azure-virtual-network {"takes":0.2,"varies":0.3}
+azure-application-gateway {"takes":0.2,"varies":0.3}
+azure-dns {"takes":0.2,"varies":0.3}
+azure-firewall {"outcomes":{"allowed":0.99,"denied":0.01}}
+azure-vpn-gateway {"takes":0.2,"varies":0.3}
+azure-expressroute {"takes":0.2,"varies":0.3}
+azure-private-link {"takes":0.2,"varies":0.3}
 aws-bedrock-agents {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
 aws-bedrock-knowledge-bases {"by":"system","takes":0.3,"varies":0.3}
 aws-bedrock-guardrails {"outcomes":{"allowed":0.98,"denied":0.02},"catches":0.2}

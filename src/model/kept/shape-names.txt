@@ -765,3 +765,14 @@ Incident	incident-case
 Response phase	incident-phase
 Evidence	incident-evidence
 Response action	incident-action
+Azure Managed Redis	azure-managed-redis
+Azure Event Hubs	azure-event-hubs
+Azure Event Grid	azure-event-grid
+Azure Logic Apps	azure-logic-apps
+Azure Virtual Network	azure-virtual-network
+Azure Application Gateway	azure-application-gateway
+Azure DNS	azure-dns
+Azure Firewall	azure-firewall
+Azure VPN Gateway	azure-vpn-gateway
+Azure ExpressRoute	azure-expressroute
+Azure Private Link	azure-private-link

@@ -2482,15 +2482,16 @@ const A_SHAPE_CONNECTED_TO_ITSELF: FirstRows[] = [
   // With a loop selected the three can run and the command cannot: they lead, as they did.
   { typed: 'recursive', state: 'L1', first: [...WHAT_A_LOOP_SAYS, 'insert.loop'], greyed: ['insert.loop'], whole: true, rule: UNDER_WHAT_LED_BEFORE_THE_LOOP },
   // “logic” with a loop selected: the kind that a run goes round leads, and the kind that only says so stands right under it (their pair of ./stepsAside.ts).
-  { typed: 'logic', state: 'L1', first: WHAT_A_LOOP_SAYS, whole: true, rule: THE_KIND_THAT_RUNS_LEADS },
+  // The shape Azure Logic Apps, found by the first word of its label, stands under the three wherever “logic” finds them.
+  { typed: 'logic', state: 'L1', first: [...WHAT_A_LOOP_SAYS, c('azure-logic-apps')], whole: true, rule: THE_KIND_THAT_RUNS_LEADS },
   // “loop” was the three’s first word: it finds them still, and leads with what has the word in its name.
   { typed: 'loop', state: 'L1', first: [c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop'), ...WHAT_A_LOOP_SAYS], listed: ['insert.loop', 'insert.homeLoop'], rule: UNDER_THE_SHAPES_OF_THAT_NAME },
   // On the way to “loop” the list is what it was. Past “logic” the typing goes on to a title: “logic c” is on its way to “calls itself”.
   { typed: 'loo', state: 'L1', first: [c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop')], rule: AS_IT_WAS },
-  { typed: 'logic c', state: 'L1', first: ['loop.recursive', 'loop.none', 'loop.while'], whole: true, rule: 'past the word the typing is on its way to a title' },
-  { typed: 'logic w', state: 'L1', first: ['loop.while', 'loop.none'], whole: true, rule: 'past the word the typing is on its way to a title' },
-  // With no loop selected “logic” finds the three alone, greyed: Enter does nothing.
-  ...inStates(['B0', 'B1'], 'logic', ['loop.recursive', 'loop.none', 'loop.while'], 'three greyed rows: Enter does nothing', { greyed: ['loop.recursive', 'loop.none', 'loop.while'], whole: true }),
+  { typed: 'logic c', state: 'L1', first: ['loop.recursive', 'loop.none', 'loop.while', c('azure-logic-apps')], whole: true, rule: 'past the word the typing is on its way to a title' },
+  { typed: 'logic w', state: 'L1', first: ['loop.while', 'loop.none', c('azure-logic-apps')], whole: true, rule: 'past the word the typing is on its way to a title' },
+  // With no loop selected “logic” finds the three, greyed, and the shape right under them, which can run.
+  ...inStates(['B0', 'B1'], 'logic', ['loop.recursive', 'loop.none', 'loop.while', c('azure-logic-apps')], 'three greyed rows, and Azure Logic Apps right under them', { greyed: ['loop.recursive', 'loop.none', 'loop.while'], whole: true }),
   // With nothing that can run the four stand greyed, the one with the fewest keywords first: Enter does nothing, as before.
   ...inStates(['B0', 'C1'], 'recursive', ['insert.loop', ...WHAT_A_LOOP_SAYS], 'four greyed rows: Enter does nothing', { greyed: ['insert.loop', ...WHAT_A_LOOP_SAYS], whole: true }),
   { typed: 'loop', state: 'B0', first: [c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop')], listed: ['insert.loop', 'insert.homeLoop'], rule: AS_IT_WAS },
@@ -2879,6 +2880,9 @@ const DATA_PLATFORM_LEADS_WHOLE = 'leads for its whole name, and the service tha
 const WAIT_FOR_ASA = ['insert.connected.north', 'voice.aloud', 'insert.connected.above']
 const DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE: readonly FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'azure data', [c('azure-sql-database'), c('azure-data-explorer')], DATA_PLATFORM_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'azure ex', [c('azure-data-explorer'), c('azure-expressroute')], DATA_PLATFORM_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'azure exp', [c('azure-data-explorer'), c('azure-expressroute')], DATA_PLATFORM_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'azure expr', [c('azure-expressroute')], 'leads from the first letter that only its own name has'),
   ...inStates(['B0', 'BASIC'], 'asa', [...WAIT_FOR_ASA, c('mdf-recording'), c('azure-static-web-apps')], 'steps aside under rows that wait for the older shape that was the first row that could run for these letters, and stands right under it', { greyed: WAIT_FOR_ASA }),
   ...inStates(['B0', 'BASIC'], 'ingestio', [c('aws-res-redshift-streaming-ingestion'), c('ingestion-job')], DATA_PLATFORM_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'ingestion', [c('ingestion-job'), c('edelbyte-table')], 'leads for the word that names it, typed whole, and the table that such jobs fill stands right under it'),

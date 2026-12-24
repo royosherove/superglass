@@ -33,7 +33,7 @@ interface Allowed {
 const ALLOWED: Record<string, Record<string, Allowed>> = {
   'AI factories': {
     'Agent platform 2027': { names: 13, signs: 0 },
-    'Shape pack': { names: 164, signs: 227 },
+    'Shape pack': { names: 168, signs: 230 },
     'AI software factory': { names: 1, signs: 0 },
   },
   'Factory specs': {
@@ -46,9 +46,6 @@ const ALLOWED: Record<string, Record<string, Allowed>> = {
   Security: {
     "Threats to a rider's app, in layers": { names: 1, signs: 0 },
     "A bike share's data flows, with trust boundaries": { names: 8, signs: 0 },
-  },
-  Process: {
-    'Delivery workflow in layers': { names: 3, signs: 0 },
   },
 }
 

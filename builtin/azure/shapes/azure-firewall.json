@@ -1,0 +1,9 @@
+{
+  "name": "Azure Firewall",
+  "label": "Firewall",
+  "hint": "A managed firewall on Azure for the traffic of a virtual network",
+  "like": "egress-gateway",
+  "glyph": "construction",
+  "style": { "fill": "#0078ae" },
+  "order": 4860
+}

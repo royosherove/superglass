@@ -29,7 +29,7 @@ export const NAMED_SERVICES: ReadonlyArray<readonly [service: string, ownWord: s
  * The shapes of the packs that name one cloud maker's services (builtin/cloudflare, builtin/azure, builtin/gcp), in each pack's own order, each with the words that are its own:
  * its label, where that word typed alone found nothing before the shape came ("pages", "r2", "d1", "queues") or found a row that no word of its
  * own names ("workers", "cdn"). The other shapes have none: a label such as "KV", "DNS", "WAF" or "Tunnel" leads with what it led with, and the shape
- * follows. No shape of builtin/azure has one: its one label of a single word, "Functions", found AWS Step Functions. Two of builtin/gcp have one:
+ * follows. Five of builtin/azure have one: "managed redis", "event hubs", "event grid", "logic apps" and "expressroute" found nothing; "Functions" found AWS Step Functions. Two of builtin/gcp have one:
  * "firestore" and "bigquery" found nothing.
  */
 export const MAKER_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
@@ -95,6 +95,17 @@ export const MAKER_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: read
   ['azure-disk-storage', []],
   ['azure-database-for-postgresql', []],
   ['azure-database-for-mysql', []],
+  ['azure-managed-redis', ['managed redis']],
+  ['azure-event-hubs', ['event hubs']],
+  ['azure-event-grid', ['event grid']],
+  ['azure-logic-apps', ['logic apps']],
+  ['azure-virtual-network', []],
+  ['azure-application-gateway', []],
+  ['azure-dns', []],
+  ['azure-firewall', []],
+  ['azure-vpn-gateway', []],
+  ['azure-expressroute', ['expressroute']],
+  ['azure-private-link', []],
   ['gcp-cloud-run', []],
   ['gcp-cloud-run-functions', []],
   ['gcp-kubernetes-engine', []],

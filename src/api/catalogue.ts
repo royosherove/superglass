@@ -467,15 +467,25 @@ function typedWhole(query: string): string | undefined {
 const OF_A_MAKER = MAKER_SHAPES.map(([shape]) => shape)
 
 /**
- * The shapes of a cloud maker's services that came to their pack when the search already answered the words they are found by: the second set of
+ * The shapes of a cloud maker's services that came to their pack when the search already answered the words they are found by: the second and the third set of
  * Azure's, from Virtual Machines to the last before Google Cloud's, in the order of `MAKER_SHAPES`. A word of such a name ("machine", "disk",
  * "instance") found a general shape, a service of AWS or another maker's before the shape came, and still finds it first (`olderLeads`).
  */
 const CAME_LATER: ReadonlySet<string> = new Set(OF_A_MAKER.slice(OF_A_MAKER.indexOf('azure-virtual-machines'), OF_A_MAKER.indexOf('gcp-cloud-run')))
 
-/** True where a shape that came later waits for what was there before it: whatever is typed, but a typing that begins with the name of its maker ("azure files", "azure-files"). */
-function waitsForOlder(shape: string, words: readonly string[]): boolean {
-  return CAME_LATER.has(shape) && !shape.startsWith(`${words[0].split('-')[0]}-`)
+/**
+ * True where a shape that came later waits for what was there before it: whatever is typed, but a typing that begins with the name of its maker
+ * ("azure files", "azure-files"). For such a typing it waits too where an older shape of that maker is found by every word and the words do not
+ * name the later one: "azure api gateway" is Azure API Management, as it was before two gateways of Azure came.
+ * @param foundWhole the ids of what the typing finds by every word
+ */
+function waitsForOlder(shape: string, words: readonly string[], foundWhole: readonly string[] = []): boolean {
+  if (!CAME_LATER.has(shape)) return false
+  const maker = `${words[0].split('-')[0]}-`
+  if (!shape.startsWith(maker)) return true
+  const parts = shape.split('-')
+  const namesIt = words.every((word) => (word.includes('-') ? shape.includes(word) : parts.some((part) => part.startsWith(word))))
+  return !namesIt && foundWhole.some((older) => older.startsWith(maker) && OF_A_MAKER.includes(older) && !CAME_LATER.has(older))
 }
 
 /**
@@ -484,7 +494,8 @@ function waitsForOlder(shape: string, words: readonly string[]): boolean {
  * and "queue storage" lead with the shape that says them.
  */
 function olderLeads<Found extends { concept: ConceptInfo; every: boolean }>(found: Found[], words: readonly string[]): Found[] {
-  const at = found.findIndex((entry) => !waitsForOlder(entry.concept.id, words))
+  const whole = found.filter((entry) => entry.every).map((entry) => entry.concept.id)
+  const at = found.findIndex((entry) => !waitsForOlder(entry.concept.id, words, whole))
   return at > 0 && found[at].every ? [found[at], ...found.slice(0, at), ...found.slice(at + 1)] : found
 }
 

@@ -1,0 +1,9 @@
+{
+  "name": "Azure Event Grid",
+  "label": "Event Grid",
+  "hint": "Carries events on Azure from where each happens to whatever listens for them",
+  "like": "event-message",
+  "glyph": "bell-ring",
+  "style": { "fill": "#0078ae" },
+  "order": 4810
+}

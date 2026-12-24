@@ -421,6 +421,17 @@ azure-queue-storage e77570f2327abd76
 azure-disk-storage 7532832c89607698
 azure-database-for-postgresql acf2b7b75b0d8f23
 azure-database-for-mysql debc9bc771dd909b
+azure-managed-redis a63b9e905db00084
+azure-event-hubs 7d76eddf44b3c63b
+azure-event-grid 8482856681428b0a
+azure-logic-apps 0436bf3f3dab526b
+azure-virtual-network 1debacfa3a09bd9e
+azure-application-gateway 2c3865bbf392dc5f
+azure-dns 3306b8d11ec2b705
+azure-firewall d84e7682ef9ab5ce
+azure-vpn-gateway bf916eebf61ee0bf
+azure-expressroute cec44eff077df9db
+azure-private-link 28eacf053cbf2fb9
 aws-bedrock-agents 6be37801f8d530bd
 aws-bedrock-knowledge-bases ce550ef4728e4cc8
 aws-bedrock-guardrails 5efb342509054851

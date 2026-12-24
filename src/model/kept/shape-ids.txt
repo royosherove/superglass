@@ -421,6 +421,17 @@ azure-queue-storage
 azure-disk-storage
 azure-database-for-postgresql
 azure-database-for-mysql
+azure-managed-redis
+azure-event-hubs
+azure-event-grid
+azure-logic-apps
+azure-virtual-network
+azure-application-gateway
+azure-dns
+azure-firewall
+azure-vpn-gateway
+azure-expressroute
+azure-private-link
 aws-bedrock-agents
 aws-bedrock-knowledge-bases
 aws-bedrock-guardrails

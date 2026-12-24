@@ -1,0 +1,9 @@
+{
+  "name": "Azure Logic Apps",
+  "label": "Logic Apps",
+  "hint": "A workflow on Azure: steps that run in order once an event starts them",
+  "like": "code-step",
+  "glyph": "workflow",
+  "style": { "fill": "#0078ae" },
+  "order": 4820
+}

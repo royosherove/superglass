@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { takesFont } from '../look/fields'
 import { SHAPE_FONTS } from '../model/choices'
-import { CONCEPT_GROUPS, createDocument, createNode, KINDS, layCopiedConcepts } from '../model/defaults'
+import { conceptById, CONCEPT_GROUPS, createDocument, createNode, KINDS, layCopiedConcepts } from '../model/defaults'
 import type { ShapeKind } from '../model/types'
 import { EXTENT, parseDocument } from '../model/validate'
 import { readCopiedShape } from './copied'
@@ -74,5 +74,26 @@ describe('the font that a shape\'s file of a copied pack says', () => {
   it('is each font that a shape of a drawing can have, and the sentence of any other word names them all', () => {
     for (const font of SHAPE_FONTS) expect(read({ style: { font } }), font).toMatchObject({ ok: true, shape: { style: { font } } })
     expect(read({ style: { font: 'slab' } })).toEqual({ ok: false, faults: [`"style.font" must be ${SHAPE_FONTS.map((font) => `"${font}"`).join(' or ')}; it is "slab".`] })
+  })
+})
+
+describe('a shape of a copied pack that bears the name of a shape of the app', () => {
+  it('is drawn as its own file says, under its own id, and the shape of the app stands beside it', () => {
+    const lists = { kinds: Object.keys(KINDS) as ShapeKind[], groups: CONCEPT_GROUPS, hasGlyph: () => false }
+    const own = readCopiedShape('azure-firewall', JSON.stringify({ name: 'Azure Firewall', hint: 'The firewall as the harbour team draws it', group: 'Agents', kind: 'box' }), lists)
+    if (!own.ok) throw new Error(`The file was refused: ${own.faults.join(' ')}`)
+    const id = copiedShapeId('harbour', 'azure-firewall') ?? ''
+    layCopiedConcepts([{ ...own.shape, id }])
+    try {
+      const doc = createDocument()
+      const node = createNode({ layerId: doc.groundLayerId, concept: id })
+      expect(node).toMatchObject({ kind: 'box', concept: id })
+      doc.nodes[node.id] = node
+      const again = parseDocument(JSON.parse(JSON.stringify(doc)))
+      expect([again.doc.nodes[node.id].concept, again.doc.nodes[node.id].kind, again.warnings]).toEqual([id, 'box', []])
+      expect([conceptById(id)?.group, conceptById('azure-firewall')?.group]).toEqual(['Agents', 'Access and safety'])
+    } finally {
+      layCopiedConcepts([])
+    }
   })
 })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { conceptById } from '../model/defaults'
 import { ourShapeOf } from './ours'
+import { arrow, cell, drawn, geometry, opened } from './testing/file'
 
 /** Eleven services of Azure, each with the name of an icon of draw.io's Azure set that says the words of its label, and the shape of the pack Azure services that it opens as. */
 const BY_LABEL: ReadonlyArray<[icon: string, shape: string]> = [
@@ -17,11 +18,26 @@ const BY_LABEL: ReadonlyArray<[icon: string, shape: string]> = [
   ['database_for_mysql', 'azure-database-for-mysql'],
 ]
 
+/** The eleven services that came to the pack after those, each with the name of an icon that says the words of its label. */
+const BY_LABEL_OF_THE_LATER_SET: ReadonlyArray<[icon: string, shape: string]> = [
+  ['managed_redis', 'azure-managed-redis'],
+  ['event_hubs', 'azure-event-hubs'],
+  ['event_grid', 'azure-event-grid'],
+  ['logic_apps', 'azure-logic-apps'],
+  ['virtual_network', 'azure-virtual-network'],
+  ['application_gateway', 'azure-application-gateway'],
+  ['dns', 'azure-dns'],
+  ['firewall', 'azure-firewall'],
+  ['vpn_gateway', 'azure-vpn-gateway'],
+  ['expressroute', 'azure-expressroute'],
+  ['private_link', 'azure-private-link'],
+]
+
 const azure = (name: string): string | undefined => ourShapeOf(`mxgraph.azure.${name}`)
 
 describe('an icon of draw.io’s Azure set that is named by a service of the pack Azure services', () => {
-  it('opens as the shape of that service for each of eleven labels, written with the maker’s word in front too', () => {
-    for (const [icon, shape] of BY_LABEL) {
+  it('opens as the shape of that service for each of twenty-two labels, eleven of each set, written with the maker’s word in front too', () => {
+    for (const [icon, shape] of [...BY_LABEL, ...BY_LABEL_OF_THE_LATER_SET]) {
       expect(conceptById(shape)?.id, shape).toBe(shape)
       expect([azure(icon), azure(`azure_${icon}`)], icon).toEqual([shape, shape])
     }
@@ -47,6 +63,31 @@ describe('an icon of draw.io’s Azure set that is named by a service of the pac
 
   it('opens as the older shape of the pack that it named before', () => {
     expect(['storage_blob', 'sql_database', 'service_bus', 'key_vault', 'aks'].map(azure)).toEqual(['azure-blob-storage', 'azure-sql-database', 'azure-service-bus', 'azure-key-vault', 'azure-kubernetes-service'])
+  })
+
+  it('opens as the general Cache, as before, where an icon says redis alone', () => {
+    expect(azure('redis')).toBe('cache')
+  })
+
+  it('opens as ExpressRoute where an icon writes that name in two words', () => {
+    expect(azure('express_route')).toBe('azure-expressroute')
+  })
+
+  it('finds no shape of the later set by a short word or by a label that is spelled otherwise', () => {
+    expect(['vnet', 'event_hub', 'logic_app', 'app_gateway', 'vpn'].map(azure).filter((shape) => shape?.startsWith('azure-'))).toEqual([])
+  })
+
+  it('opens a file whose icons say dns, firewall, virtual_network and vpn_gateway with as many shapes and lines as it has, each icon as the shape of its service', async () => {
+    const icons = ['dns', 'firewall', 'virtual_network', 'vpn_gateway']
+    const cells = icons.map((icon, at) => cell(`id="s${at}" value="Part ${at}" style="shape=mxgraph.azure.${icon};" vertex="1" parent="1"`, geometry(200 * at, 0, 78, 78)))
+    const { nodes, edges } = await opened(drawn(...cells, arrow('l0', 's0', 's1'), arrow('l1', 's2', 's3')))
+    expect([nodes.length, edges.length]).toEqual([4, 2])
+    expect(nodes.map((node) => [node.label, node.concept])).toEqual([
+      ['Part 0', 'azure-dns'],
+      ['Part 1', 'azure-firewall'],
+      ['Part 2', 'azure-virtual-network'],
+      ['Part 3', 'azure-vpn-gateway'],
+    ])
   })
 
   it('finds no shape of the pack by a label with a word left out or in another number, and none in the set of another cloud', () => {

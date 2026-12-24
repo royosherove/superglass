@@ -1,0 +1,9 @@
+{
+  "name": "Azure Event Hubs",
+  "label": "Event Hubs",
+  "hint": "A stream of events on Azure that many readers follow in order",
+  "like": "queue",
+  "glyph": "wind",
+  "style": { "fill": "#0078ae" },
+  "order": 4800
+}

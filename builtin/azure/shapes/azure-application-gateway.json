@@ -1,0 +1,9 @@
+{
+  "name": "Azure Application Gateway",
+  "label": "Application Gateway",
+  "hint": "A gateway on Azure for web traffic that sends each request to the service that answers it",
+  "like": "gateway",
+  "glyph": "panels-top-left",
+  "style": { "fill": "#0078ae" },
+  "order": 4840
+}

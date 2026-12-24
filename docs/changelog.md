@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The example "Delivery workflow in layers" opens from a higher camera, so the name of every shape
+  can be read as it opens. Its saved views keep their names, and a copy you saved before opens as
+  you saved it.
+- Azure services has eleven more shapes, thirty-four in all: Managed Redis, Event Hubs, Event Grid, Logic
+  Apps, Virtual Network, Application Gateway, DNS, Firewall, VPN Gateway, ExpressRoute and Private Link.
+  Type "/" and a name such as Azure Event Hubs, or open the Library by pack. Typing vpn gateway finds
+  Azure VPN Gateway, and add-shape takes a name such as Azure Firewall. The shapes are our own drawings.
 - An agent can add a 3D model that a drawing already holds as one more shape: `addShape` with
   `"kind": "art"` and the model's `file`. The shape stands on the base of the model, as a dropped
   model does.

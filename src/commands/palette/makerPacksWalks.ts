@@ -51,8 +51,8 @@ export const TYPED = [...new Set([...typingsOf(MAKER_SHAPES.map((shape) => shape
 const WORKERS = `workers: ${c('spawn-sub-agents')} -> ${c('cloudflare-workers')}`
 /** A WHOLE LABEL that no older shape has, where the C4 deployment node led, found by letters of its name. */
 const CDN = `cdn: ${c('c4-deployment-node')} -> ${c('cloudflare-cdn')}`
-/** ON THE WAY TO “dns”, where “Drawing look: Neon” stands first of the rows that stand behind, found by the first letters of two of its words (the C4 deployment node led there before that command came): each stands behind as the shapes of a maker's pack do, so no pair keeps it. */
-const DN = `dn: look.drawing.neon -> ${c('cloudflare-dns')}`
+/** ON THE WAY TO “dns”, where “Drawing look: Neon” stands first of the rows that stand behind, found by the first letters of two of its words (the C4 deployment node led there before that command came): each stands behind as the shapes of a maker's pack do, so no pair keeps it. Azure DNS leads there since it came, where Cloudflare DNS led. */
+const DN = `dn: look.drawing.neon -> ${c('azure-dns')}`
 /** ON THE WAY TO “load balancer” and “load balancing”, in Basic alone: a command that cannot run there stood first and Elastic Load Balancing led; from “load bal” on it leads as it did. */
 const LOAD_BA = `load ba: ${c('aws-elastic-load-balancing')} -> ${c('azure-load-balancer')}`
 /** ON THE WAY TO “kubernetes”, where the C4 deployment node led, found by letters of its name. */
@@ -91,12 +91,21 @@ const WORKERS_A = `workers a: ${c('spawn-sub-agents')} -> ${c('cloudflare-worker
 const DATABASE_FOR_P = `database for p: ${c('database')} -> ${c('azure-database-for-postgresql')}`
 const DATABASE_FOR_P_IN_BASIC = `database for p: ${c('aws-neptune')} -> ${c('azure-database-for-postgresql')}`
 
+/** A WHOLE LABEL and six typings on the way to it, in all four lists, where a resource of AWS led that is named with the same words: VPN gateway, a part of Amazon VPC. */
+const VPN_GATEWAY = ['vpn g', 'vpn ga', 'vpn gat', 'vpn gate', 'vpn gatew', 'vpn gatewa', 'vpn gateway'].map((typed) => `${typed}: ${c('aws-res-vpc-vpn-gateway')} -> ${c('azure-vpn-gateway')}`)
+/** ON THE WAY TO “private link”, where Virtual network led, found by a word of its hint and a begun word of it. */
+const PRIVATE_L = `private l: ${c('cloud-virtual-network')} -> ${c('azure-private-link')}`
+/** ON THE WAY TO “private link”, where AWS PrivateLink led, found by its begun name and letters inside it; the whole label leads to AWS PrivateLink as before. */
+const PRIVATE_LI = `private li: ${c('aws-privatelink')} -> ${c('azure-private-link')}`
+/** ON THE WAY TO “application gateway”, where AWS Application Auto Scaling led, found by its begun name; “app” and every typing from “appli” on lead as they did. */
+const APPL = `appl: ${c('aws-application-auto-scaling')} -> ${c('azure-application-gateway')}`
+
 /** What is said of each list, opened by “/” or by any other door: the typings that lead to a shape of a maker's pack where another row led, each with what led. */
 const SAID_OF: Record<string, readonly string[]> = {
-  'full B0': [ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DATABASE_FOR_P, DDO, DN, KU, KUBERNETES_EN, NETWORK_INT, SPECT, WAN, WORKERS, WORKERS_A],
-  'full BASIC': [ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DATABASE_FOR_P_IN_BASIC, DDO, DN, LOAD_BA, ...LOAD_BALANCER, NETWORK_INT, SPECT, WAN],
-  'lean B0': [ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DATABASE_FOR_P, DDO, DN, KU, KUBERNETES_EN, NETWORK_INT, SPECT, WAN, WORKERS, WORKERS_A],
-  'lean BASIC': [ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DATABASE_FOR_P, DDO, DN, KUBERNETES_EN, LOAD_BA, NETWORK_INT, SPECT, WAN, WORKERS, WORKERS_A],
+  'full B0': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DATABASE_FOR_P, DDO, DN, KU, KUBERNETES_EN, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN, WORKERS, WORKERS_A],
+  'full BASIC': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DATABASE_FOR_P_IN_BASIC, DDO, DN, LOAD_BA, ...LOAD_BALANCER, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN],
+  'lean B0': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DATABASE_FOR_P, DDO, DN, KU, KUBERNETES_EN, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN, WORKERS, WORKERS_A],
+  'lean BASIC': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DATABASE_FOR_P, DDO, DN, KUBERNETES_EN, LOAD_BA, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN, WORKERS, WORKERS_A],
 }
 
 /** The command that each of these words leads to, typed whole, in every list, opened by “/” and by any other door. */
@@ -203,6 +212,59 @@ const STILL_LEADS: Record<string, string> = {
   managed: c('aws-managed-grafana'),
   kept: 'diagram.keptLinked',
   apart: 'layer.spreadMore',
+  'virtual network': c('cloud-virtual-network'),
+  'application gateway': c('aws-storage-gateway'),
+  'private link': c('aws-privatelink'),
+  // The part of Amazon VPC that “vpn gateway” led to before Azure VPN Gateway came is found by its own words.
+  'aws vpn gateway': c('aws-res-vpc-vpn-gateway'),
+  'vpc vpn gateway': c('aws-res-vpc-vpn-gateway'),
+  'load balancer': c('net-load-balancer'),
+  event: c('event-stream'),
+  events: 'agent.liveEvents',
+  grid: 'view.grid',
+  application: c('aws-application-auto-scaling'),
+  vpn: c('aws-client-vpn'),
+  private: c('cloud-private-subnet'),
+  link: 'tool.connect',
+  express: c('aws-express-workflows'),
+  route: c('openrouter'),
+  memory: c('memory-index'),
+  asked: c('customer-need'),
+  stream: c('event-stream'),
+  readers: c('aws-kinesis-data-streams'),
+  follow: c('ci-fixer-agent'),
+  order: 'layer.reorderUp',
+  carries: c('aws-eventbridge'),
+  happen: c('memory-consolidation'),
+  whatever: c('cicd-system'),
+  listens: c('aws-eventbridge'),
+  starts: 'edit.mark.sources',
+  own: 'agent.ownShape',
+  services: 'insert.aws',
+  join: c('join'),
+  sends: c('risk-router'),
+  each: c('risk-router'),
+  request: c('pull-request'),
+  address: c('gcp-cloud-dns'),
+  addresses: c('gcp-cloud-dns'),
+  domain: c('domain-owner'),
+  names: 'view.names',
+  stand: 'insert.actor',
+  encrypted: c('aws-site-to-site-vpn'),
+  tunnels: c('aws-site-to-site-vpn'),
+  internet: c('net-internet'),
+  between: 'view.toggleMode',
+  line: 'tool.connect',
+  cross: 'arrange.tidyConnectors',
+  crossing: 'arrange.tidyConnectors',
+  reaches: c('abstract-station-release'),
+  inside: c('kiro-acp'),
+  without: c('kiro-headless'),
+  that: c('trigger'),
+  from: c('agent-handoff'),
+  where: 'select.byName',
+  they: 'layer.focus',
+  your: 'agent.ownShape',
 }
 /**
  * The same for the words that lead with another row in a list of Basic than in the other lists: in the classic UI's list (`fullBasic`) and, where it
@@ -229,12 +291,20 @@ const STILL_LEADS_BY_LIST: Record<string, { fullBasic: string | null; leanBasic?
   once: { fullBasic: 'flow.burst', leanBasic: 'flow.burst', elsewhere: c('kill-switch') },
   messages: { fullBasic: c('aws-simple-queue-service'), elsewhere: c('conversation') },
   'disk storage': { fullBasic: null, elsewhere: c('storage') },
+  redis: { fullBasic: c('aws-elasticache'), elsewhere: c('cache') },
+  balancer: { fullBasic: c('azure-load-balancer'), elsewhere: c('gateway') },
+  before: { fullBasic: c('planning'), leanBasic: c('planning'), elsewhere: 'scenario.previous' },
+  after: { fullBasic: c('aws-elastic-disaster-recovery'), leanBasic: c('aws-elastic-disaster-recovery'), elsewhere: 'deliver.case' },
+  another: { fullBasic: 'file.saveAs', leanBasic: 'file.saveAs', elsewhere: 'scenario.duplicate' },
+  one: { fullBasic: 'help.tutorial.story', leanBasic: 'help.tutorial.story', elsewhere: 'factory.lens.next' },
+  over: { fullBasic: c('whatsapp'), leanBasic: c('whatsapp'), elsewhere: 'view.windowBack' },
+  does: { fullBasic: c('human-step'), leanBasic: c('human-step'), elsewhere: 'factory.lens.by' },
 }
 
 /*
  * AMONG THE SHAPES OF THE MAKERS' PACKS a begun name moves from an earlier shape to a later one: every name of Cloudflare services begins with the maker's
  * word, and “cloud” begins it too. The shapes came in sets: the first twelve of Cloudflare services, its later set (the shapes of the table of twins from
- * Cloudflare Containers on), then one pack after another, then its third set (from Cloudflare Registrar on), its fourth (from Cloudflare Workflows on) and its fifth (from Cloudflare Client-Side Security on), and last the second set of Azure services (from Azure Virtual Machines to the first shape of Google Cloud services). Each typing that led to a shape of a maker's pack and leads to a shape of a later set is named
+ * Cloudflare Containers on), then one pack after another, then its third set (from Cloudflare Registrar on), its fourth (from Cloudflare Workflows on) and its fifth (from Cloudflare Client-Side Security on), then the second set of Azure services (from Azure Virtual Machines on), and last its third set (from Azure Managed Redis to the first shape of Google Cloud services). Each typing that led to a shape of a maker's pack and leads to a shape of a later set is named
  * here, under the shape that led: in the list of commands, the same in all four lists and by both doors, and in the Library, where the shape of the
  * earlier section leads among those that are found alike.
  */
@@ -255,16 +325,19 @@ const FOURTH_SET: ReadonlySet<string> = new Set(
 )
 /** Its fifth set: the four that came last. */
 const FIFTH_SET: ReadonlySet<string> = new Set(MAKER_SHAPES.slice(from('cloudflare-client-side-security')).map((shape) => shape.id).filter(OF_CLOUDFLARE))
-/** The second set of Azure services, which came last of all: the table of twins keeps it with its pack, so the first set of Azure services ends before it. */
-const AZURE_SECOND_SET: ReadonlySet<string> = new Set(MAKER_SHAPES.slice(from('azure-virtual-machines'), from('gcp-cloud-run')).map((shape) => shape.id))
-/** The sets that came after the first twelve shapes, in the order in which they came: the later set, then the first shapes of each later pack by the beginning of their ids, then the third set, the fourth and the fifth, then the second set of Azure services. One more pack joins by one word. */
+/** The second set of Azure services: the table of twins keeps it with its pack, so the first set of Azure services ends before it. */
+const AZURE_SECOND_SET: ReadonlySet<string> = new Set(MAKER_SHAPES.slice(from('azure-virtual-machines'), from('azure-managed-redis')).map((shape) => shape.id))
+/** The third set of Azure services, which came last of all: events and networks. The second set ends before it. */
+const AZURE_THIRD_SET: ReadonlySet<string> = new Set(MAKER_SHAPES.slice(from('azure-managed-redis'), from('gcp-cloud-run')).map((shape) => shape.id))
+/** The sets that came after the first twelve shapes, in the order in which they came: the later set, then the first shapes of each later pack by the beginning of their ids, then the third set, the fourth and the fifth, then the second set of Azure services and its third. One more pack joins by one word. */
 export const LATER_SETS: readonly ReadonlySet<string>[] = [
   LATER_SET,
-  ...['azure-', 'gcp-'].map((maker) => new Set(MAKER_SHAPES.map((shape) => shape.id).filter((id) => id.startsWith(maker) && !AZURE_SECOND_SET.has(id)))),
+  ...['azure-', 'gcp-'].map((maker) => new Set(MAKER_SHAPES.map((shape) => shape.id).filter((id) => id.startsWith(maker) && !AZURE_SECOND_SET.has(id) && !AZURE_THIRD_SET.has(id)))),
   THIRD_SET,
   FOURTH_SET,
   FIFTH_SET,
   AZURE_SECOND_SET,
+  AZURE_THIRD_SET,
 ]
 /** Whether a shape came after the set at this place: such a shape is left out of what stood before that set came. */
 export const cameAfterSet = (at: number) => (shape: string): boolean => LATER_SETS.slice(at + 1).some((set) => set.has(shape))
@@ -278,18 +351,20 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     'cloudflare-kv': ['cloudflare a', 'cloudflare v'],
     'cloudflare-durable-objects': ['cloudflare co'],
     'cloudflare-d1': ['cloud sq', 'cloud sql'],
-    'cloudflare-dns': ['cloud dn', 'cloud dns', 'cloudflare s'],
+    'cloudflare-dns': ['cloud dn', 'cloud dns', 'cloudflare s', 'dn'],
     // “cloud cdn” is the whole label of Google Cloud CDN: it leads to its own shape, where Cloudflare CDN led by the word that is its own.
     'cloudflare-cdn': ['cloud cdn'],
     'cloudflare-load-balancing': [
       ...['cloud loa', 'cloud load', 'cloud load b', 'cloud load ba', 'cloud load bal', 'cloud load bala', 'cloud load balan', 'cloud load balanc'],
       ...['cloud load balanci', 'cloud load balancin', 'cloud load balancing', 'cloudflare b', 'cloudflare i'],
     ],
-    'cloudflare-waf': ['cloud fir', 'cloud fire', 'cloudflare ac', 'cloudflare acc', 'cloudflare acce', 'cloudflare acces', 'cloudflare access', 'cloudflare ap'],
+    // “appl” is on the way to Application Gateway, a label of the third set of Azure services.
+    'cloudflare-waf': ['appl', 'cloud fir', 'cloud fire', 'cloudflare ac', 'cloudflare acc', 'cloudflare acce', 'cloudflare acces', 'cloudflare access', 'cloudflare ap'],
     'cloudflare-tunnel': ['cloudflare network i', 'cloudflare network in', 'cloudflare network int', 'cloudflare network inte', 'cloudflare network inter'],
     // Each of these is on the way to the name of a shape of the third set.
     'cloudflare-images': ['cloudflare m', 'cloudflare ma', 'cloudflare mag'],
-    'cloudflare-access': ['cloudflare ss'],
+    // “private l” is on the way to Private Link, a label of the third set of Azure services.
+    'cloudflare-access': ['cloudflare ss', 'private l'],
     'cloudflare-gateway': ['cloudflare network fi'],
     'cloudflare-ddos-protection': ['cloudflare sp'],
     // On the way to “cloudflare ai gateway”, a name of the fourth set.
@@ -303,11 +378,19 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     ],
     // The second set of Azure services: each of these is on the way to the name of one of its shapes. For “azure vi” and “azure q” the older shape was
     // found by letters inside a word. “azure f” leads to Azure Files until “azure fu” is typed, and “azure st” to Azure Static Web Apps until “azure sto”.
-    'azure-load-balancer': ['azure ba'],
+    'azure-load-balancer': ['azure ba', 'azure lo'],
     'azure-container-apps': ['azure container i', 'azure container in', 'azure container ins', 'azure container r', 'azure container re'],
-    'azure-functions': ['azure f'],
+    'azure-functions': ['azure eve', 'azure even', 'azure event', 'azure f'],
     'azure-blob-storage': ['azure fi', 'azure fil', 'azure file', 'azure files', 'azure st'],
-    'azure-service-bus': ['azure qu', 'azure que', 'azure queu', 'azure queue', 'azure queue s', 'azure vi'],
+    'azure-service-bus': ['azure qu', 'azure que', 'azure queu', 'azure queue', 'azure queue s'],
+    // The third set of Azure services: each of these is on the way to the name of one of its shapes. “azure lo” above is on the way to Azure Logic Apps and
+    // “azure eve” to Azure Event Hubs. “azure vi” led to Azure Service Bus, then to Azure Virtual Machines: from there to “azure virtual ne” Azure Virtual
+    // Network leads, and “azure virtual m” leads to Azure Virtual Machines as before. Azure Disk Storage led for “azure managed” by a word of its hint.
+    'azure-api-management': ['azure m', 'azure ma', 'azure man', 'azure mana', 'azure manag', 'azure manage'],
+    'azure-disk-storage': ['azure managed', 'azure managed r', 'azure managed re'],
+    'azure-virtual-machines': ['azure vi', 'azure vir', 'azure virt', 'azure virtu', 'azure virtua', 'azure virtual', 'azure virtual n', 'azure virtual ne'],
+    // On the way to “event grid”, where Google Cloud Run functions led, found by two begun words of its hint.
+    'gcp-cloud-run-functions': ['event gr'],
     // “azure database” begins the names of the two databases of the second set, where Azure SQL Database led by two words of its name. The walk makes its
     // list without the shapes of Data platforms: with them, Azure SQL Database keeps “azure da”, “azure dat” and “azure data” (./stepsAside.ts).
     'azure-sql-database': ['azure da', 'azure dat', 'azure data', 'azure datab', 'azure databa', 'azure databas', 'azure database', 'azure database for', 'azure q'],
@@ -355,21 +438,29 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     'cloudflare-workflows': ['cloudflare e'],
     'cloudflare-images': ['cloudflare i'],
     // On the way to “management”, a word of the label Bot Management: the shape of the earlier section leads among those that are found alike.
-    'azure-api-management': ['managem', 'manageme', 'managemen', 'management'],
+    'azure-api-management': ['azure m', 'azure ma', 'managem', 'manageme', 'managemen', 'management'],
     // On the way to “cloud firestore”: Cloudflare Network Firewall, of the earlier section, is found by the same two begun words.
     'gcp-firestore': ['cloud fir', 'cloud fire'],
     // Cloudflare DDoS Protection led for “cloud sto” once it had come, and Azure Functions for “run functions”.
     'cloudflare-ddos-protection': ['cloud sto'],
-    'azure-functions': ['run functions'],
+    'azure-functions': ['azure e', 'azure ev', 'azure eve', 'azure even', 'azure event', 'azure f', 'run functions'],
     // The second set of Azure services: each of these is on the way to a name or a label of one of its shapes. Azure Container Registry stands in CI/CD,
     // whose section comes before that of Azure Container Apps: from “azure conta” to “azure container a” the shape of the earlier section leads among
     // those that are found alike; “azure container ap” leads to Azure Container Apps.
     'azure-container-apps': ['azure conta', 'azure contai', 'azure contain', 'azure containe', 'azure container', 'azure container a', 'azure container r', 'scal', 'scale', 'scale s'],
     'gcp-compute-engine': ['virtual m', 'virtual ma', 'virtual mac', 'virtual mach', 'virtual machi', 'virtual machin', 'virtual machine'],
     'azure-blob-storage': ['azure container i', 'azure container in', 'azure fi', 'azure fil', 'azure file', 'azure files'],
-    'azure-load-balancer': ['azure ba'],
+    'azure-load-balancer': ['azure ba', 'azure lo'],
     'azure-sql-database': ['azure q', 'azure qu', 'azure que'],
     'azure-service-bus': ['azure queu', 'azure queue', 'azure queue s'],
+    // The third set of Azure services: each of these is on the way to a name or a label of one of its shapes, but “managed”, a word of the label Managed
+    // Redis. Azure Event Grid stands in Triggers and Azure Logic Apps in Workflows, whose sections come before those of the older shapes of the pack:
+    // for “azure e”, for “azure f” and “azure fi” (Azure Firewall, of Access and safety), for “azure lo” and for “azure ap” the shape of the earlier section leads among
+    // those that are found alike.
+    'azure-app-service': ['azure ap', 'azure app'],
+    'azure-disk-storage': ['azure managed', 'managed'],
+    'azure-files': ['azure fi'],
+    'gcp-cloud-run-functions': ['event g'],
   },
 }
 /** What led, of a maker's pack alone, with its typings in the order of the letters, each once: what several sets moved is said as one. */

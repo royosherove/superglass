@@ -7,8 +7,9 @@ Azure's services as shapes drawn by Superglass: code, where it keeps things and 
 **How the shapes go together.** A request comes through Front Door, API Management or a Load Balancer to App Service, Functions, Container Apps or Kubernetes
 Service. The code uses Blob Storage, SQL Database, Cosmos DB and Service Bus and takes its secrets from Key Vault.
 
-- Pack `azure`: 23 shapes, in the categories CI/CD (`superglass catalogue --group CI/CD`), Environments (`--group Environments`), Access and safety
-  (`--group "Access and safety"`), Flow (`--group Flow`) and Architecture (`--group Architecture`). `--group` lists a whole category, from every pack.
+- Pack `azure`: 34 shapes, in the categories Triggers (`superglass catalogue --group Triggers`), Workflows (`--group Workflows`), CI/CD (`--group CI/CD`),
+  Environments (`--group Environments`), Access and safety (`--group "Access and safety"`), Flow (`--group Flow`) and Architecture (`--group Architecture`).
+  `--group` lists a whole category, from every pack.
 - In the simple UI: the button "Shape…", under Azure services.
 - In the advanced UI: the Library, under Azure services.
 - From a terminal: `superglass catalogue --pack azure` prints this page.
@@ -21,11 +22,13 @@ Service. The code uses Blob Storage, SQL Database, Cosmos DB and Service Bus and
   [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
 - To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
+- A trigger here usually goes with: Agent (`agent`), Guardrail (`guardrail`).
 - Packs with shapes of the same categories: [Abstract bindings](../abstract/README.md), [Access and safety](../access-and-safety/README.md),
   [Architecture](../architecture/README.md), [C4 model](../c4/README.md), [CI/CD](../ci-cd/README.md), [Cloud](../cloud/README.md),
   [Cloudflare services](../cloudflare/README.md), [Data platforms](../data-platforms/README.md), [Environments](../environments/README.md),
   [Flow](../flow/README.md), [Google Cloud services](../gcp/README.md), [Incident response](../incident/README.md), [Network](../network/README.md),
-  [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md), [Threat modelling](../threat/README.md).
+  [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md), [Threat modelling](../threat/README.md),
+  [Triggers](../triggers/README.md), [Workflows](../workflows/README.md).
 - A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 
@@ -77,6 +80,28 @@ Service. The code uses Blob Storage, SQL Database, Cosmos DB and Service Bus and
   - Outline: cylinder. Category: Architecture. Label: Database for PostgreSQL.
 - **Azure Database for MySQL** (`azure-database-for-mysql`): A MySQL database that Azure runs for you.
   - Outline: cylinder. Category: Architecture. Label: Database for MySQL.
+- **Azure Managed Redis** (`azure-managed-redis`): An in-memory cache on Azure that answers before the database is asked.
+  - Outline: cylinder. Category: Architecture. Label: Managed Redis.
+- **Azure Event Hubs** (`azure-event-hubs`): A stream of events on Azure that many readers follow in order.
+  - Outline: pipe. Category: Architecture. Label: Event Hubs.
+- **Azure Event Grid** (`azure-event-grid`): Carries events on Azure from where each happens to whatever listens for them.
+  - Outline: ellipse. Category: Triggers. Label: Event Grid. Starts work when a diagram runs.
+- **Azure Logic Apps** (`azure-logic-apps`): A workflow on Azure: steps that run in order once an event starts them.
+  - Outline: rounded box. Category: Workflows. Label: Logic Apps.
+- **Azure Virtual Network** (`azure-virtual-network`): A private network of your own on Azure that your services join.
+  - Outline: rounded box. Category: Architecture. Label: Virtual Network.
+- **Azure Application Gateway** (`azure-application-gateway`): A gateway on Azure for web traffic that sends each request to the service that answers it.
+  - Outline: hexagon. Category: Architecture. Label: Application Gateway.
+- **Azure DNS** (`azure-dns`): Domain names on Azure and the addresses that they stand for.
+  - Outline: hexagon. Category: Architecture. Label: DNS.
+- **Azure Firewall** (`azure-firewall`): A managed firewall on Azure for the traffic of a virtual network.
+  - Outline: hexagon. Category: Access and safety. Label: Firewall. Ends as allowed or denied when a diagram runs.
+- **Azure VPN Gateway** (`azure-vpn-gateway`): Encrypted tunnels over the internet between your own network and Azure.
+  - Outline: rounded box. Category: Architecture. Label: VPN Gateway.
+- **Azure ExpressRoute** (`azure-expressroute`): A private line from your own network to Azure, not over the internet.
+  - Outline: rounded box. Category: Architecture. Label: ExpressRoute.
+- **Azure Private Link** (`azure-private-link`): Reaches a service on Azure from inside your network, not over the internet.
+  - Outline: rounded box. Category: Architecture. Label: Private Link.
 
 Microsoft, Azure and the names of the Azure services are trademarks of the Microsoft group of companies. PostgreSQL and MySQL are names of others, trademarks of
 their own owners. The shapes in this pack are Superglass's own drawings, not Microsoft's icons. Superglass is not affiliated with Microsoft or endorsed by it.

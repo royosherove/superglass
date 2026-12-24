@@ -32,7 +32,8 @@ describe('“logic” and Return with a loop selected', () => {
     enter('L1')
     expect(loopLogicOf(loop())).toBeUndefined()
     const [first] = listed(offered(), 'logic')
-    expect(found('logic')).toEqual(['loop.while', 'loop.recursive', 'loop.none'])
+    // Behind the three: the shape of Azure whose name holds the word.
+    expect(found('logic')).toEqual(['loop.while', 'loop.recursive', 'loop.none', 'insert.concept.azure-logic-apps'])
     expect(first.enabled).toBe(true)
     const steps = useDoc.getState().past.length
     void first.command.run()
@@ -55,6 +56,6 @@ describe('“logic” and Return with a loop selected', () => {
   it('lists the three as it did on a plain diagram of the classic UI, where nothing runs: “Calls itself”, “Nothing said”, “While … is true”', () => {
     enter('L1')
     useUI.getState().setAppMode('basic')
-    expect(found('logic')).toEqual(['loop.recursive', 'loop.none', 'loop.while'])
+    expect(found('logic')).toEqual(['loop.recursive', 'loop.none', 'loop.while', 'insert.concept.azure-logic-apps'])
   })
 })
