@@ -13,6 +13,7 @@ import { useUI } from '../../store/uiStore'
 import { useCardStands } from './card/shapeCard'
 import { hearTheFrame } from './frameHearing'
 import { PLATE as LOOK } from './plateLook'
+import { fromTheKeyboard } from './readerBarActs'
 import { HINT_WORDS } from './readerBarWords'
 
 /**
@@ -21,15 +22,15 @@ import { HINT_WORDS } from './readerBarWords'
  * once the reader has turned the view, by a drag or by the cube, or has closed it. What is left is the small
  * button at its end, which then shows a question mark and brings the line back. No press meets the line, so
  * a drag that begins on it is the drawing's. While the card of a shape or the small model of a diagram inside
- * stands (./card/shapeCard.tsx, src/scene/miniature) nothing of it is drawn: both may want its place. A card in
+ * stands (./card/shapeCard.tsx, src/scene/miniature) nothing of it is drawn: both may want its place, unless the keyboard is on its button, which would lose it. A card in
  * the corner of the cube lies over the cube, for as long as the pointer rests on the shape of the card.
  */
 
 /** The turn of a drag, in degrees, that counts as the reader's: a finger that scrolls the page turns the view by less before the browser takes it. */
 const A_TURN = 8
 
-/** The least width of a frame in which the line is told unasked, in px: in a narrower one it would stand over most of the drawing. */
-export const ROOM_FOR_THE_LINE = 340
+/** The least frame in which the line is told unasked, in px: in a smaller one it would stand over most of the drawing. */
+export const ROOM_FOR_THE_LINE = { width: 320, height: 200 }
 
 /** Between the left edge of the frame and the cube, with its middle at the middle of the cube. */
 const PLACE: CSSProperties = { position: 'absolute', left: '8px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', pointerEvents: 'none' }
@@ -102,8 +103,10 @@ export function TurnHint() {
   const [byFinger, setByFinger] = useState(fingerAlone)
   const size = useFrameSize()
   const cube = cubeStands(size)
-  const told = asked ?? size.width >= ROOM_FOR_THE_LINE
+  const told = asked ?? (size.width >= ROOM_FOR_THE_LINE.width && size.height >= ROOM_FOR_THE_LINE.height)
   useLayoutEffect(() => hearTheFrame(window, { over: () => setByFinger(false), touch: () => setByFinger(true) }), [])
+  /** The button has the focus, and got it from the keyboard. */
+  const [held, hold] = useState(false)
   const cardStands = useCardStands((card) => card.stands)
   const [modelStands, setModelStands] = useState(false)
   useEffect(() => addAfterEffect(() => setModelStands(modelKeeps().length > 0)), [])
@@ -111,7 +114,7 @@ export function TurnHint() {
   if (!in3d || !cube) return null
   const line = byFinger ? turnByTouch() : turnForAReader(DEFAULT_GESTURES, keyWord('Alt'))
   const does = told ? HINT_WORDS.close : HINT_WORDS.ask
-  const yields = cardStands || modelStands
+  const yields = (cardStands || modelStands) && !held
   return (
     <div style={{ ...PLACE, right: `${cube.reach}px`, bottom: '8px', minHeight: `${2 * (cube.margin - 8)}px`, visibility: yields ? 'hidden' : undefined }}>
       <div data-turn-hint={told ? 'told' : 'asked'} style={told ? PLATE : ALONE}>
@@ -121,7 +124,7 @@ export function TurnHint() {
             {line}
           </span>
         )}
-        <button type="button" aria-label={does} aria-expanded={told} title={told ? does : line} style={BUTTON} onClick={() => tell(!told)}>
+        <button type="button" aria-label={does} aria-expanded={told} title={told ? does : line} style={BUTTON} onFocus={(focus) => hold(fromTheKeyboard(focus.target))} onBlur={() => hold(false)} onClick={() => tell(!told)}>
           {told ? '×' : '?'}
         </button>
       </div>

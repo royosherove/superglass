@@ -45,6 +45,19 @@ export function typedIntoAField(pressed: KeyboardEvent): boolean {
   return into?.matches?.('input, textarea, [contenteditable]') === true
 }
 
+/**
+ * Whether the focus that a control has is one that the browser shows with a ring: it came from the keyboard,
+ * not from a press or a touch. A browser that does not know the question is taken to say yes: there the bar
+ * stands for any focus, rather than for none.
+ */
+export function fromTheKeyboard(control: Element): boolean {
+  try {
+    return control.matches(':focus-visible')
+  } catch {
+    return true
+  }
+}
+
 /** Whether a key is the one that presses the control which has the keyboard: a browser makes the press of it. */
 function pressesAControl(pressed: KeyboardEvent): boolean {
   const into = pressed.target as Partial<Element> | null

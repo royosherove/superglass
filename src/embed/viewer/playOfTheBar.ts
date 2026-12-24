@@ -2,6 +2,7 @@ import { useSim } from '../../sim/simStore'
 import { whyNoLoopTravels } from '../../sim/loopsPlay'
 import { flowsWouldPlay } from '../../sim/playsAlone'
 import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
 
 /**
  * Play for the reader of an embedded diagram: what Play of the Basic interface plays, with what the block
@@ -17,8 +18,13 @@ import { useDoc } from '../../store/docStore'
  * them, without their tails, and no arrowhead travels round a loop: both as in the app.
  */
 
-/** Whether a press of Play would set something in motion on the stage now: a dot, or an arrowhead round a loop. */
-const somethingWouldPlay = (): boolean => flowsWouldPlay() || whyNoLoopTravels() === null
+/** Whether a press of Play would set something in motion on the stage now: a dot, where the drawing lets one be alive, or an arrowhead round a loop. Nothing is seen to move where the reader took every layer off. */
+function somethingWouldPlay(): boolean {
+  const { layers, settings } = useDoc.getState().doc
+  const { asideLayerIds } = useUI.getState()
+  if (!layers.some(({ id, visible }) => visible && !asideLayerIds.includes(id))) return false
+  return (settings.sim.maxPackets > 0 && flowsWouldPlay()) || whyNoLoopTravels() === null
+}
 
 /** Whether the bar has the control: something would play, or plays still. */
 export const playOffered = (): boolean => useSim.getState().playing || somethingWouldPlay()
@@ -32,8 +38,9 @@ export function turnPlay(): void {
 
 /** What the bar and the plate beside it know of Play. */
 export function usePlay(): { offered: boolean; playing: boolean } {
-  // Asked anew where the reader goes into a diagram or comes out of one.
+  // Asked anew where the reader goes into a diagram or comes out of one, and where they take a layer off.
   useDoc((s) => s.doc)
+  useUI((ui) => ui.asideLayerIds)
   const playing = useSim((s) => s.playing)
   return { offered: playing || somethingWouldPlay(), playing }
 }

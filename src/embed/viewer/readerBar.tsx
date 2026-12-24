@@ -9,7 +9,7 @@ import { useLayerTicks } from './layerTicks'
 import { useNameFinder } from './nameFinder'
 import { PLATE } from './plateLook'
 import { usePlay } from './playOfTheBar'
-import { BAR_ACTS, controlOfKey, controlOfTheScreen, keyShown, SCREEN_KEYS, screenKeyShown, turnScreen } from './readerBarActs'
+import { BAR_ACTS, controlOfKey, controlOfTheScreen, fromTheKeyboard, keyShown, SCREEN_KEYS, screenKeyShown, turnScreen } from './readerBarActs'
 import { BAR_WIDE, barStands, hearing, NOTHING_HEARD, PLAY_WIDE, TOUCH_STANDS } from './readerBarShows'
 import { BAR_NAME, BAR_WORDS, FIND_WORDS, LAYER_WORDS, SCREEN_WORDS, STOP_PLAYING, VIEW_WORDS } from './readerBarWords'
 import type { BarControl } from './readerBarWords'
@@ -60,6 +60,8 @@ interface Drawn {
   does: string
   keys?: { said: string; shown: string }
   inUse?: boolean
+  /** Whether the name of the control says its state by itself, so that a screen reader is told of no press beside it. */
+  namesItsState?: boolean
   /** Whether the list of the control is open, for a control that has one. */
   open?: boolean
   sign?: boolean
@@ -78,19 +80,6 @@ function runTheKey(pressed: KeyboardEvent): void {
 
 /** The key of a word of the whole screen, as its hint says it and as the keyboard at hand shows it. */
 const screenKeys = (word: 'layers' | 'views' | 'find'): NonNullable<Drawn['keys']> => ({ said: SCREEN_KEYS[word], shown: screenKeyShown(word) })
-
-/**
- * Whether the focus that a control has is one that the browser shows with a ring: it came from the keyboard,
- * not from a press or a touch. A browser that does not know the question is taken to say yes: there the bar
- * stands for any focus, rather than for none.
- */
-function fromTheKeyboard(control: Element): boolean {
-  try {
-    return control.matches(':focus-visible')
-  } catch {
-    return true
-  }
-}
 
 /** A word of the bar that has a list under it. */
 interface WithAList {
@@ -162,13 +151,13 @@ export function ReaderBar() {
   )
   useEffect(() => hear(listed ? 'list opened' : 'list closed'), [listed])
 
-  const drawn = ({ name, shows, does, keys, inUse, open, sign, held, run }: Drawn) => (
+  const drawn = ({ name, shows, does, keys, inUse, namesItsState, open, sign, held, run }: Drawn) => (
     <button
       ref={held}
       type="button"
       data-control={name}
       aria-label={does}
-      aria-pressed={inUse}
+      aria-pressed={namesItsState ? undefined : inUse}
       aria-expanded={open}
       aria-keyshortcuts={keys?.said}
       title={keys ? `${does} (${keys.shown})` : does}
@@ -178,7 +167,7 @@ export function ReaderBar() {
       {shows}
     </button>
   )
-  const control = (name: BarControl, more?: Partial<Pick<Drawn, 'shows' | 'does' | 'inUse' | 'sign'>>) =>
+  const control = (name: BarControl, more?: Partial<Pick<Drawn, 'shows' | 'does' | 'inUse' | 'namesItsState' | 'sign'>>) =>
     drawn({ name, ...BAR_WORDS[name], keys: { said: BAR_ACTS[name].keys.join(' '), shown: keyShown(name) }, run: BAR_ACTS[name].run, ...more })
   const folds = finder.offered || play.offered
   return (
@@ -214,7 +203,7 @@ export function ReaderBar() {
           </span>
         )}
         {(play.offered || screenOffered) && <span style={RULE} />}
-        {play.offered && control('play', { shows: play.playing ? <Square fill="currentColor" style={PICTURE} /> : <Play fill="currentColor" style={PICTURE} />, ...(play.playing ? { does: STOP_PLAYING } : undefined), inUse: play.playing })}
+        {play.offered && control('play', { shows: play.playing ? <Square fill="currentColor" style={PICTURE} /> : <Play fill="currentColor" style={PICTURE} />, ...(play.playing ? { does: STOP_PLAYING } : undefined), inUse: play.playing, namesItsState: true })}
         {screenOffered &&
           drawn({ name: 'screen', shows: hasScreen ? <Shrink style={PICTURE} /> : <Expand style={PICTURE} />, does: hasScreen ? SCREEN_WORDS.leave : SCREEN_WORDS.ask, inUse: hasScreen, run: pressScreen })}
       </div>

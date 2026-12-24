@@ -99,13 +99,15 @@ describe('the line that says how to turn the view', () => {
     expect([finger, line()?.includes('right-drag')]).toEqual(['To turn the diagram, drag one finger sideways. Or tap the cube.', true])
   })
 
-  it('in a narrow frame waits to be asked, and in one with no room for the cube is not there', () => {
-    frameOf({ width: ROOM_FOR_THE_LINE - 1, height: 400 })
+  it('in a small frame waits to be asked, and in one with no room for the cube is not there', () => {
+    frameOf({ width: ROOM_FOR_THE_LINE.width - 1, height: 400 })
     const narrow = [line(), button()?.textContent]
+    frameOf({ width: 400, height: ROOM_FOR_THE_LINE.height - 1 })
+    const low = line()
     press()
     const asked = line() !== null
     frameOf({ width: LEAST_FRAME_FOR_CUBE.width - 1, height: 400 })
-    expect([narrow, asked, button()]).toEqual([[null, '?'], true, null])
+    expect([narrow, low, asked, button()]).toEqual([[null, '?'], null, true, null])
   })
 
   it('is not drawn while the card of a shape stands, and is back once the card has gone', () => {
@@ -113,7 +115,15 @@ describe('the line that says how to turn the view', () => {
     act(() => useCardStands.setState({ stands: true }))
     const under = drawn()
     act(() => useCardStands.setState({ stands: false }))
-    expect([under, drawn()]).toEqual([false, true])
+    const back = drawn()
+    // The keyboard on its button keeps it: hidden, the button would lose the keyboard.
+    vi.spyOn(Element.prototype, 'matches').mockImplementation((asked) => asked === ':focus-visible')
+    act(() => button()?.focus())
+    act(() => useCardStands.setState({ stands: true }))
+    const held = [drawn(), document.activeElement === button()]
+    act(() => useCardStands.setState({ stands: false }))
+    vi.restoreAllMocks()
+    expect([under, back, held]).toEqual([false, true, [true, true]])
   })
 
   it('lets every press but the one on its button through to the drawing', () => {

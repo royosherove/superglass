@@ -231,7 +231,7 @@ describe('the control of Play', () => {
   it('stands after the zooms where the diagram has something to play, and plays nothing until it is pressed', () => {
     drawn()
     heard('pointermove')
-    expect([controls().map((control) => control.dataset.control), face(), play()?.getAttribute('aria-keyshortcuts'), plays()]).toEqual([['flat', 'space', 'fit', 'zoomOut', 'zoomIn', 'play'], ['Play the diagram', 'Play the diagram (Space)', 'false', 'play'], 'Space', false])
+    expect([controls().map((control) => control.dataset.control), face(), play()?.getAttribute('aria-keyshortcuts'), plays()]).toEqual([['flat', 'space', 'fit', 'zoomOut', 'zoomIn', 'play'], ['Play the diagram', 'Play the diagram (Space)', null, 'play'], 'Space', false])
   })
 
   it('plays at a press and says that it does; a second press stops it, and nothing of the drawing has changed', () => {
@@ -242,7 +242,7 @@ describe('the control of Play', () => {
     act(() => advanceFlow(1))
     act(() => play()?.click())
     const after = useDoc.getState()
-    expect([playing, plays(), face()[0], useSim.getState().stats.inFlight]).toEqual([[true, ['Stop playing', 'Stop playing (Space)', 'true', 'square']], false, 'Play the diagram', 0])
+    expect([playing, plays(), face()[0], useSim.getState().stats.inFlight]).toEqual([[true, ['Stop playing', 'Stop playing (Space)', null, 'square']], false, 'Play the diagram', 0])
     expect([after.doc === doc, after.revision, after.dirty]).toEqual([true, revision, dirty])
   })
 
@@ -257,6 +257,20 @@ describe('the control of Play', () => {
     act(() => useDoc.getState().setDocument(docOf([{ id: 'a' }, { id: 'b', x: 300 }])))
     drawn()
     expect([play(), space(), plays()]).toEqual([null, false, false])
+  })
+
+  it('is not there where no dot may be alive, nor where the reader took every layer off', () => {
+    drawn()
+    const doc = useDoc.getState().doc
+    act(() => useDoc.getState().setDocument({ ...doc, settings: { ...doc.settings, sim: { ...doc.settings.sim, maxPackets: 0 } } }))
+    const none = play()
+    act(() => useDoc.getState().setDocument(doc))
+    const some = play() !== null
+    const all = doc.layers.map(({ id }) => id)
+    act(() => useUI.getState().setLayersAside(all, all))
+    const away = play()
+    act(() => useUI.getState().setLayersAside([]))
+    expect([none, some, away]).toEqual([null, true, null])
   })
 
   it('stays while the diagram plays though the reader goes where nothing would, so that it can be stopped', () => {

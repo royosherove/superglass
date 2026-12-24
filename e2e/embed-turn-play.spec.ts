@@ -92,8 +92,13 @@ test('the cube stands in the 3D view: a click on it looks from there, a drag on 
   expect([fromAbove.join() !== first.join(), dragged.join() !== fromAbove.join(), await asked<string>(stage, '__file')]).toEqual([true, true, file])
 
   // In the flat view the same place is the drawing's: a click there turns nothing.
-  await stage.locator('[data-control="flat"]').click()
+  // The key turns the view with the pointer on the cube: the hand of the cursor goes with the cube.
+  const cursor = () => stage.locator('canvas').evaluate((canvas) => canvas.style.cursor)
+  await page.mouse.move(cube.x + 1, cube.y)
+  await expect.poll(cursor).toBe('pointer')
+  await page.keyboard.press('2')
   await expect(stage.locator('[data-turn-hint]')).toHaveCount(0)
+  expect(await cursor()).toBe('')
   const flat = await looks(stage)
   await page.mouse.click(cube.x, cube.y - 22)
   expect([await looks(stage), said]).toEqual([flat, []])
@@ -178,9 +183,9 @@ test('Play sets the dots in motion and Stop takes them away, by the control and 
   // The keyboard is in the frame, on no control.
   await page.mouse.click(box.x + 30, box.y + box.height - 20)
   await page.keyboard.press('Space')
-  await expect(play(stage)).toHaveAttribute('aria-pressed', 'true')
+  await expect(play(stage)).toHaveAttribute('aria-label', 'Stop playing')
   await page.keyboard.press('Space')
-  await expect(play(stage)).toHaveAttribute('aria-pressed', 'false')
+  await expect(play(stage)).toHaveAttribute('aria-label', 'Play the diagram')
   expect([await asked<string>(stage, '__file'), await page.evaluate(() => scrollY), await frame.count(), said]).toEqual([file, 0, 1, []])
 })
 

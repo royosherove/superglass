@@ -69,7 +69,8 @@ export function ViewCube() {
   const setCursor = (cursor: string) => {
     store.getState().gl.domElement.style.cursor = cursor
   }
-  useEffect(() => () => void (store.getState().gl.domElement.style.cursor = ''), [store])
+  // A cube that goes from under the pointer hears no leave: the cursor goes with it.
+  useEffect(() => () => void (store.getState().gl.domElement.style.cursor = ''), [store, shown])
 
   // drei draws each face's label into a canvas texture and never lets go of it. The cube is taken down for every
   // capture and every switch to the flat view, and redrawn for a new font or background: free what it leaves.
