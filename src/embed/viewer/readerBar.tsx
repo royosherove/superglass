@@ -10,7 +10,7 @@ import { useNameFinder } from './nameFinder'
 import { PLATE } from './plateLook'
 import { usePlay } from './playOfTheBar'
 import { BAR_ACTS, controlOfKey, controlOfTheScreen, keyShown, SCREEN_KEYS, screenKeyShown, turnScreen } from './readerBarActs'
-import { barStands, hearing, NOTHING_HEARD, TOUCH_STANDS } from './readerBarShows'
+import { BAR_WIDE, barStands, hearing, NOTHING_HEARD, PLAY_WIDE, TOUCH_STANDS } from './readerBarShows'
 import { BAR_NAME, BAR_WORDS, FIND_WORDS, LAYER_WORDS, SCREEN_WORDS, STOP_PLAYING, VIEW_WORDS } from './readerBarWords'
 import type { BarControl } from './readerBarWords'
 import { useViewsOfTheBar } from './viewsOfTheBar'
@@ -44,6 +44,8 @@ const STANDS: CSSProperties = { opacity: 1, pointerEvents: 'auto' }
 const AWAY: CSSProperties = { opacity: 0, pointerEvents: 'none' }
 
 const CONTROL: CSSProperties = { appearance: 'none', minWidth: '40px', height: '34px', margin: 0, padding: '0 8px', border: 0, borderRadius: '6px', font: 'inherit', color: 'inherit', background: 'transparent', cursor: 'pointer' }
+/** A control of a bar with Play in a frame narrower than that bar is a little narrower, so that the bar takes no more of a small frame than it does without Play. */
+const IN_A_NARROW_FRAME: CSSProperties = { minWidth: `clamp(34px, (100vw - ${BAR_WIDE.plain + PLAY_WIDE - 1}px) * 99, 40px)` }
 const IN_USE: CSSProperties = { color: 'HighlightText', background: 'Highlight' }
 const SIGN: CSSProperties = { fontSize: '18px' }
 const RULE: CSSProperties = { alignSelf: 'stretch', width: '1px', margin: '4px 2px', background: 'GrayText' }
@@ -170,7 +172,7 @@ export function ReaderBar() {
       aria-expanded={open}
       aria-keyshortcuts={keys?.said}
       title={keys ? `${does} (${keys.shown})` : does}
-      style={{ ...CONTROL, ...(inUse || open ? IN_USE : undefined), ...(sign ? SIGN : undefined) }}
+      style={{ ...CONTROL, ...(play.offered ? IN_A_NARROW_FRAME : undefined), ...(inUse || open ? IN_USE : undefined), ...(sign ? SIGN : undefined) }}
       onClick={run}
     >
       {shows}

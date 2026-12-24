@@ -79,9 +79,9 @@ const PLACE: Record<WordsOfTheBar, CSSProperties> = {
   withViews: placeBeside(roomOfTheBar(false, true), BAR_WIDE.withViews),
   withBoth: placeBeside(roomOfTheBar(true, true), BAR_WIDE.withBoth),
 }
-/** The same beside a bar that has Play, which may fold in the small frame too. */
+/** The same beside a bar that has Play, which may fold in the small frame too: its controls are narrower there, so it folds in a frame narrower than the bar without Play. */
 const PLACE_WITH_PLAY: Record<WordsOfTheBar, CSSProperties> = {
-  plain: placeBeside(roomOfTheBar(false, false, false, true), BAR_WIDE.plain + PLAY_WIDE),
+  plain: placeBeside(roomOfTheBar(false, false, false, true), BAR_WIDE.plain),
   withFind: placeBeside(roomOfTheBar(false, false, true, true), BAR_WIDE.withFind + PLAY_WIDE),
   withLayers: placeBeside(roomOfTheBar(true, false, true, true), BAR_WIDE.withLayers + PLAY_WIDE),
   withViews: placeBeside(roomOfTheBar(false, true, true, true), BAR_WIDE.withViews + PLAY_WIDE),
