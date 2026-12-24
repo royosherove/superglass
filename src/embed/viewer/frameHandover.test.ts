@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { bodyOf } from '../block/blockTestkit'
-import { PORT_WORD, TOKEN_META, tokenSaid } from '../loader/loaderStates'
+import { PORT_WORD, READER_STOPPED, TOKEN_META, tokenSaid } from '../loader/loaderStates'
 import { takeTheBlock } from './frameHandover'
 
 const TOKEN = '0123456789abcdef'.repeat(2)
@@ -16,13 +16,15 @@ function frameOf(head: string) {
   const hears: ((event: unknown) => void)[] = []
   const parent = {}
   const shown: string[] = []
+  const stoppedBefore: boolean[] = []
   const frame = { document: bodyOf(head).ownerDocument, parent, addEventListener: (_kind: string, heard: (event: unknown) => void) => void hears.push(heard) }
-  takeTheBlock(frame as unknown as Window, (text, say) => {
+  takeTheBlock(frame as unknown as Window, (text, say, stopped) => {
     shown.push(text)
+    stoppedBefore.push(stopped)
     say('first picture')
   })
   const hand = (port: object, from: object = parent, word: unknown = PORT_WORD): void => hears.forEach((heard) => heard({ source: from, data: word, ports: [port] }))
-  return { hand, shown }
+  return { hand, shown, stoppedBefore }
 }
 
 const withItsToken = (): ReturnType<typeof frameOf> => frameOf(`<meta name="${TOKEN_META}" content="${TOKEN}">`)
@@ -37,6 +39,16 @@ describe('the handover on the side of the frame', () => {
     port.onmessage?.({ data: 'the block' })
     port.onmessage?.({ data: 'a second text' })
     expect([port.sent, shown]).toEqual([[tokenSaid(TOKEN), 'here', 'first picture'], ['the block']])
+  })
+
+  it('hears before the text that the reader had stopped the diagram, and takes the text after it', () => {
+    const [before, first] = [withItsToken(), withItsToken()]
+    const ports = [madePort(), madePort()]
+    before.hand(ports[0])
+    first.hand(ports[1])
+    ports[0].onmessage?.({ data: READER_STOPPED })
+    for (const port of ports) port.onmessage?.({ data: 'the block' })
+    expect([before.shown, before.stoppedBefore, first.stoppedBefore]).toEqual([['the block'], [true], [false]])
   })
 
   it.each(['', '<meta name="another" content="x">', `<meta name="${TOKEN_META}">`, `<meta name="${TOKEN_META}" content="">`])('in a page that holds no token (%j) it says nothing over a port and takes no text', (head) => {

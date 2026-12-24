@@ -12,7 +12,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { LEAVE_FULL_SCREEN, MODES } from '../../ui/modes/words'
 import { SENTENCES } from '../loader/viewerSentences'
-import { playByItself } from './playOfTheBar'
+import { hearPlayTurned, playByItself } from './playOfTheBar'
 import { ReaderBar } from './readerBar'
 import { TOUCH_STANDS } from './readerBarShows'
 import { BAR_NAME } from './readerBarWords'
@@ -224,7 +224,12 @@ describe('the control of Play', () => {
     return pressed.defaultPrevented
   }
 
-  beforeEach(() => useDoc.getState().setDocument(docOf([{ id: 'a' }, { id: 'b', x: 300 }], [{ id: 'e', source: 'a', target: 'b' }])))
+  const told: boolean[] = []
+  beforeEach(() => {
+    told.length = 0
+    hearPlayTurned((plays) => void told.push(plays))
+    useDoc.getState().setDocument(docOf([{ id: 'a' }, { id: 'b', x: 300 }], [{ id: 'e', source: 'a', target: 'b' }]))
+  })
   afterEach(() => {
     useSim.getState().stop()
     useDoc.getState().setDocument(createDocument('Nothing drawn'))
@@ -255,6 +260,14 @@ describe('the control of Play', () => {
     expect([taken, onAControl, space(), plays()]).toEqual([[true, true], [false, true], true, false])
   })
 
+  it('starts nothing by itself where the reader had stopped the diagram in the frame before, nor where they stopped it before the picture came', () => {
+    const before = [playByItself(true), plays()]
+    drawn(undefined, true)
+    act(() => play()?.click())
+    act(() => play()?.click())
+    expect([before, told, playByItself(), plays()]).toEqual([[true, false], [true, false], true, false])
+  })
+
   it('of a diagram that plays by itself stands with its Stop in sight; one press stops it, and nothing starts it again', () => {
     const offered = playByItself()
     drawn(undefined, true)
@@ -282,8 +295,12 @@ describe('the control of Play', () => {
     act(() => root.unmount())
     drawn(undefined, true)
     const stood = freeOf(frame)
+    // A frame that grew narrow folds the bar.
+    vi.mocked(Element.prototype.getBoundingClientRect).mockReturnValue({ x: 0, y: 8, width: 260, height: 76 } as DOMRect)
+    act(() => void window.dispatchEvent(new Event('resize')))
+    const folded = freeOf({ width: 260, height: 400 })
     act(() => root.unmount())
-    expect([away, stood, freeOf(frame)]).toEqual([null, { x: 0, y: 48, width: 500, height: 352 }, null])
+    expect([away, stood, folded, freeOf(frame)]).toEqual([null, { x: 0, y: 48, width: 500, height: 352 }, { x: 0, y: 84, width: 260, height: 316 }, null])
     useUI.getState().setPresenting(false)
     drawn()
   })

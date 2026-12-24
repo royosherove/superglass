@@ -65,8 +65,16 @@ export const STAGE_MOUNTED = 'stage mounted'
  */
 export const HAS_PLAY = 'has play'
 
+/**
+ * What a frame of a block that asks to play by itself says over its port when its reader has pressed Stop, and
+ * when they have pressed Play. The page keeps the last of the two: a frame that is laid anew, as after its
+ * graphics were taken away, is told `READER_STOPPED` before its text and then starts nothing by itself.
+ */
+export const READER_STOPPED = 'stopped by the reader'
+export const READER_PLAYED = 'played by the reader'
+
 /** What a frame may say over its port after its token that is no state of its block. */
-export type FrameNote = typeof GRAPHICS_LOST | typeof STAGE_MOUNTED | typeof HAS_PLAY
+export type FrameNote = typeof GRAPHICS_LOST | typeof STAGE_MOUNTED | typeof HAS_PLAY | typeof READER_STOPPED | typeof READER_PLAYED
 
 /** The word under which the page hands the frame its one port, and nothing with it. */
 export const PORT_WORD = 'port'

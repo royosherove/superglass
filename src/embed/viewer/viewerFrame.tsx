@@ -6,7 +6,7 @@ import { bridge } from '../../scene/bridge'
 import { useDoc } from '../../store/docStore'
 import { readBlock } from '../block/readBlock'
 import { answerDataAlone } from '../build/dataRequests.ts'
-import { GRAPHICS_LOST, HAS_PLAY, STAGE_MOUNTED } from '../loader/loaderStates.ts'
+import { GRAPHICS_LOST, HAS_PLAY, READER_PLAYED, READER_STOPPED, STAGE_MOUNTED } from '../loader/loaderStates.ts'
 import type { Unshown } from '../loader/loaderStates.ts'
 import { ShapeCard } from './card/shapeCard'
 import { takeTheBlock } from './frameHandover.ts'
@@ -14,7 +14,7 @@ import { graphicsCanBeMade } from './graphicsTold'
 import { oneFingerScrollsThePage } from './guestManners'
 import { holdStill } from './holdStill'
 import { InsidePlate } from './insidePlate'
-import { playByItself } from './playOfTheBar'
+import { hearPlayTurned, playByItself } from './playOfTheBar'
 import { ReaderBar } from './readerBar'
 import { SentenceInPlace } from './sentenceInPlace'
 import { StageBoundary } from './stageBoundary'
@@ -87,7 +87,7 @@ const stageThrew = (): Unshown => (threwBecause ??= graphicsCanBeMade(document) 
  * (./stillRoutes.ts). Nothing that a text holds makes it throw; where the stage throws later, `failed` is called. The stage itself tells
  * when it is mounted and when the browser takes its graphics away.
  */
-async function shows(text: string, { failed, hasPlay, ...tells }: StillStageTells & { failed: (why: Unshown) => void; hasPlay: () => void }): Promise<Unshown | undefined> {
+async function shows(text: string, stopped: boolean, { failed, hasPlay, turned, ...tells }: StillStageTells & { failed: (why: Unshown) => void; hasPlay: () => void; turned: (plays: boolean) => void }): Promise<Unshown | undefined> {
   let playsByItself = false
   try {
     const read = readBlock(text)
@@ -113,12 +113,15 @@ async function shows(text: string, { failed, hasPlay, ...tells }: StillStageTell
     </StageBoundary>,
   )
   oneFingerScrollsThePage(document)
-  if (playsByItself) atFirstPicture(() => void (playByItself() && hasPlay()))
+  if (playsByItself) {
+    hearPlayTurned(turned)
+    atFirstPicture(() => void (playByItself(stopped) && hasPlay()))
+  }
   return undefined
 }
 
-takeTheBlock(window, (text, say) => {
-  void shows(text, { failed: say, hasPlay: () => say(HAS_PLAY), mounted: () => say(STAGE_MOUNTED), graphicsLost: () => say(GRAPHICS_LOST) }).then((why) => {
+takeTheBlock(window, (text, say, stopped) => {
+  void shows(text, stopped, { failed: say, hasPlay: () => say(HAS_PLAY), turned: (plays) => say(plays ? READER_PLAYED : READER_STOPPED), mounted: () => say(STAGE_MOUNTED), graphicsLost: () => say(GRAPHICS_LOST) }).then((why) => {
     if (!why) return atFirstPicture(() => say('first picture'))
     createRoot(boxOfTheFrame()).render(<SentenceInPlace why={why} />)
     say(why)

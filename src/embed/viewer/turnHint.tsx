@@ -32,7 +32,7 @@ const A_TURN = 8
 /** The least frame in which the line is told unasked, in px: in a smaller one it would stand over most of the drawing. */
 export const ROOM_FOR_THE_LINE = { width: 320, height: 200 }
 
-/** How long the line stands unasked over a diagram that plays by itself, in milliseconds: long enough to be read twice, and then the drawing is whole. */
+/** How long the line stands in sight, unasked, over a diagram that plays by itself, in milliseconds: long enough to be read twice, and then the drawing is whole. */
 export const LINE_LEAVES = 9000
 
 /** Between the left edge of the frame and the cube, with its middle at the middle of the cube. */
@@ -126,15 +126,16 @@ export function TurnHint({ leaves = false }: { leaves?: boolean }) {
   const [modelStands, setModelStands] = useState(false)
   useEffect(() => addAfterEffect(() => setModelStands(modelKeeps().length > 0)), [])
   useEffect(() => hearTheTurn(() => tell(false)), [])
+  const yields = (cardStands || modelStands) && !held
+  const inSight = in3d && cube !== null && told && !yields
   useEffect(() => {
-    if (!leaves || asked !== null || held) return
+    if (!leaves || asked !== null || held || !inSight) return
     const stood = setTimeout(() => tell(false), LINE_LEAVES)
     return () => clearTimeout(stood)
-  }, [leaves, asked, held])
+  }, [leaves, asked, held, inSight])
   if (!in3d || !cube) return null
   const line = byFinger ? turnByTouch() : turnForAReader(DEFAULT_GESTURES, keyWord('Alt'))
   const does = told ? HINT_WORDS.close : HINT_WORDS.ask
-  const yields = (cardStands || modelStands) && !held
   return (
     <div style={{ ...PLACE, right: `${cube.reach}px`, bottom: '8px', minHeight: `${2 * (cube.margin - 8)}px`, visibility: yields ? 'hidden' : undefined }}>
       <div data-turn-hint={told ? 'told' : 'asked'} style={told ? PLATE : ALONE}>

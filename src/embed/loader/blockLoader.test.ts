@@ -7,7 +7,7 @@ import { loadBlocks, LOSSES_BOUND, SILENCE_BOUND, SILENCE_TICK } from './blockLo
 import { LIVE_AT_ONCE, LOADING_AT_ONCE, READING_SHARE, TIMED_ALONE, TURN_BOUND } from './frameTurns'
 import { FRAME_TITLE, framePage } from './framePage'
 import type { StageLaid } from './framePage'
-import { FOOT_ATTRIBUTE, FRAME_ATTRIBUTE, GRAPHICS_LOST, HAS_PLAY, LINE_ATTRIBUTE, PLACE_ATTRIBUTE, PLAYS_ATTRIBUTE, PORT_WORD, SAID_ATTRIBUTE, STAGE_MOUNTED, STATE_ATTRIBUTE, stateSaid, TOKEN_FORM, TOKEN_META, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates'
+import { FOOT_ATTRIBUTE, FRAME_ATTRIBUTE, GRAPHICS_LOST, HAS_PLAY, LINE_ATTRIBUTE, PLACE_ATTRIBUTE, PLAYS_ATTRIBUTE, PORT_WORD, READER_PLAYED, READER_STOPPED, SAID_ATTRIBUTE, STAGE_MOUNTED, STATE_ATTRIBUTE, stateSaid, TOKEN_FORM, TOKEN_META, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates'
 import { SENTENCES } from './viewerSentences'
 
 const STAGE: StageLaid = { script: 'void 0', hash: `sha256-${'A'.repeat(43)}=`, version: '0.0.0-row' }
@@ -184,6 +184,21 @@ describe('the loader in a page of a person', () => {
     }
     expect(blocks.map((block) => framesOf(block).length)).toEqual([1, 1, 1])
     expect(framesOf(body).length).toBe(3)
+  })
+
+  it('tells a frame that is laid anew that the reader had stopped the diagram, before its text, and not where they played it again', () => {
+    const handedAnewAfter = (...pressed: string[]): unknown[] => {
+      const body = pageOf(div())
+      loadBlocks(body.ownerDocument, STAGE)
+      const [block] = body.querySelectorAll('div')
+      const frame = proven(block)
+      const first = [...frame.pair.port1.sent]
+      frame.says('first picture')
+      for (const word of [...pressed, GRAPHICS_LOST]) frame.says(word)
+      return [first.length, proven(block).pair.port1.sent.length, proven(block).pair.port1.sent[0]]
+    }
+    const text = JSON.stringify({ diagram: DIAGRAM })
+    expect([handedAnewAfter(READER_STOPPED), handedAnewAfter(READER_STOPPED, READER_PLAYED), handedAnewAfter()]).toEqual([[1, 2, READER_STOPPED], [1, 1, text], [1, 1, text]])
   })
 
   it('says on the block that its diagram has something to play once its frame said so, and its state stays', () => {

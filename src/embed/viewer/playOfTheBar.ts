@@ -31,21 +31,36 @@ function somethingWouldPlay(): boolean {
 /** Whether the bar has the control: something would play, or plays still. */
 export const playOffered = (): boolean => useSim.getState().playing || somethingWouldPlay()
 
+/** Told at each press of Play or Stop whether the diagram plays from then on. */
+let readerTurned: ((plays: boolean) => void) | undefined
+/** The reader has pressed Play or Stop since `hearPlayTurned`: what plays is theirs to say. */
+let turnedByTheReader = false
+
 /** Plays the open diagram; where it plays, stops it and leaves the drawing as it was. */
 export function turnPlay(): void {
   const { playing, play, stop } = useSim.getState()
   if (playing) stop()
   else play()
+  turnedByTheReader = true
+  readerTurned?.(!playing)
+}
+
+/** Has `told` hear of each press of Play and Stop from here on, whether the diagram plays after it. */
+export function hearPlayTurned(told: (plays: boolean) => void): void {
+  readerTurned = told
+  turnedByTheReader = false
 }
 
 /**
  * Plays the open diagram without a press, once, as the first picture is drawn: for a block whose `play` is auto
  * (../block/blockOptions.ts). Where the system of the reader asks for less motion nothing starts, and Play is
- * there to press. What the reader stops stays stopped. Answers whether there is something to play.
+ * there to press. What the reader stops stays stopped: nothing starts where they pressed Play or Stop before
+ * the picture came, or had stopped the diagram in the frame before this one (`stopped`). Answers whether there
+ * is something to play.
  */
-export function playByItself(): boolean {
+export function playByItself(stopped = false): boolean {
   if (!playOffered()) return false
-  if (!prefersReducedMotion()) useSim.getState().play()
+  if (!stopped && !turnedByTheReader && !prefersReducedMotion()) useSim.getState().play()
   return true
 }
 

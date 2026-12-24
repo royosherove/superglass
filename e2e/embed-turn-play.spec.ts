@@ -247,6 +247,19 @@ test('a block that asks to play by itself plays as it opens, with Stop in sight;
   await expect(stage.getByRole('toolbar')).toHaveCSS('opacity', '1')
 })
 
+test('a diagram that its reader stopped stays stopped when the browser takes its graphics away and it is laid anew', async ({ page }) => {
+  const { frame, stage } = await opened(page, built.blockOf(built.diagram, { view: '3d', play: 'auto', height: 480 }).div)
+  await expect.poll(() => asked<number>(stage, '__dots')).toBeGreaterThan(0)
+  await play(stage).click()
+  await stage.evaluate(() => (document.querySelector('canvas')!.getContext('webgl2') as WebGL2RenderingContext).getExtension('WEBGL_lose_context')!.loseContext())
+  await expect.poll(async () => (await (await frame.elementHandle())?.contentFrame()) !== stage).toBe(true)
+  await expect(page.locator(`div.${BLOCK_CLASS.written}`)).toHaveAttribute(STATE_ATTRIBUTE, 'shown', { timeout: 60_000 })
+  await page.waitForTimeout(600)
+  const anew = (await (await frame.elementHandle())!.contentFrame())!
+  await expect(play(anew)).toHaveAttribute('aria-label', 'Play the diagram')
+  expect(await asked<number>(anew, '__dots')).toBe(0)
+})
+
 test.describe('where less motion is asked', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } })
 

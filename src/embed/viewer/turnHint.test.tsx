@@ -91,7 +91,11 @@ describe('the line that says how to turn the view', () => {
   it('goes by itself after a while where it was asked to, and then the question mark brings it back to stay; left alone it stands', () => {
     act(() => vi.advanceTimersByTime(LINE_LEAVES))
     const leftAlone = line() !== null
+    // In the flat view it is not in sight, and its time does not run.
+    act(() => useUI.getState().setViewMode('2d'))
     act(() => root.render(<TurnHint leaves />))
+    act(() => vi.advanceTimersByTime(LINE_LEAVES))
+    act(() => useUI.getState().setViewMode('3d'))
     act(() => vi.advanceTimersByTime(LINE_LEAVES - 1))
     const before = line() !== null
     act(() => vi.advanceTimersByTime(1))

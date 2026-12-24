@@ -121,6 +121,17 @@ describe('the height that the two ends of a block say', () => {
     }
   })
 
+  it('is the height that the reader answers where a play stands beside it or beside the view, at either end', () => {
+    const members = { diagram: ['diagram', '{"name":"Depot"}'], view: ['view', '"3d"'], play: ['play', '"auto"'], height: ['height', '640'] } as const
+    const options = [['play', 'height'], ['height', 'play'], ['view', 'play', 'height'], ['play', 'view', 'height'], ['height', 'view', 'play'], ['height', 'play', 'view'], ['view', 'height', 'play'], ['play', 'height', 'view']] as const
+    for (const order of options.flatMap((set) => [['diagram', ...set], [...set, 'diagram']] as (keyof typeof members)[][])) {
+      for (const blank of BLANKS) {
+        const text = writtenByHand(order.map((key) => members[key]), blank)
+        expect([text, heightAtTheEnds(text), readerSays(text)]).toEqual([text, 640, 640])
+      }
+    }
+  })
+
   it('is never a height that the reader does not answer, for ten thousand blocks whose diagram bears the letters of the option', () => {
     const chance = chanceOf(368)
     const written = ['480', '100', '4000', '99', '4001', '480.0', '4.8e2', '-480', `${QUOTE}480${QUOTE}`, '1234567890'.repeat(3), 'null']
