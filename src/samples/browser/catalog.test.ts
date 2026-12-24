@@ -112,7 +112,7 @@ describe('the tabs of the examples, as they are today', () => {
       ['Loop engineering', ['five-loops', 'inner-loop', 'failed-run', 'review-by-risk', 'from-production']],
       ['Architecture', ['layered-system', 'bike-share-at-night']],
       ['C4', ['c4-three-levels', 'c4-deployment', 'c4-in-layers']],
-      ['Cloud', ['one-server-to-two-regions', 'moving-to-the-cloud']],
+      ['Cloud', ['one-server-to-two-regions', 'moving-to-the-cloud', 'booking-site-in-layers']],
       ['Network', ['stations-on-the-network', 'office-network-in-layers']],
       ['Data', ['event-pipeline', 'when-an-event-fails', 'recordings-to-tables']],
       ['Security', ['threats-and-fixes', 'threats-in-layers', 'threats-by-trust', 'attack-tree', 'data-flows', 'ride-request', 'stolen-access-key', 'ransomware-in-a-cloud-account', 'data-leaves-through-a-staff-account', 'six-threats-and-responses']],

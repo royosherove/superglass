@@ -12,6 +12,7 @@ import type { Stage } from '../factory/stageTestkit'
 import { SAMPLES } from '../index'
 import { flowShape, plannedRoute } from '../quality'
 import { themesUnderTest } from '../testThemes'
+import { crossings } from './bikeShareTestkit'
 import { c4Deployment } from './c4Deployment'
 import { c4InLayers } from './c4InLayers'
 import { c4Model } from './c4Model'
@@ -48,22 +49,6 @@ function holds(node: NodeItem, shape: NodeItem): boolean {
 function standsIn(drawing: ArchDocument, shape: NodeItem): string[] {
   const size = (node: NodeItem): number => node.size.width * node.size.depth
   return Object.values(drawing.nodes).filter((node) => node.kind === 'zone' && holds(node, shape)).sort((a, b) => size(a) - size(b)).map(called)
-}
-
-/** The pairs of lines that cross on the plan, as they are planned: a stretch that runs east and one that runs south, each through the inside of the other. */
-function crossings(drawing: ArchDocument): string[] {
-  const stretches = Object.values(drawing.edges).flatMap((edge) => {
-    const route = plannedRoute(drawing, edge) ?? []
-    return route.slice(1).map((to, index) => ({ edge: edge.id, from: route[index], to }))
-  })
-  const between = (value: number, a: number, b: number): boolean => value > Math.min(a, b) && value < Math.max(a, b)
-  const found: string[] = []
-  for (const east of stretches.filter((one) => one.from.z === one.to.z)) {
-    for (const south of stretches.filter((one) => one.from.x === one.to.x && one.edge !== east.edge)) {
-      if (between(south.from.x, east.from.x, east.to.x) && between(east.from.z, south.from.z, south.to.z)) found.push(`${east.edge} and ${south.edge}`)
-    }
-  }
-  return found
 }
 
 /** The payment provider as this drawing explains it. */

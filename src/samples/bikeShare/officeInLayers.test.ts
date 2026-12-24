@@ -5,13 +5,14 @@ import { resolveEdgeFlow } from '../../model/defaults'
 import { footprintBounds } from '../../model/geometry'
 import { phasesOf } from '../../model/phases'
 import { saysNoWork } from '../../model/saysNoWork'
-import type { ArchDocument, EdgeItem, NodeItem } from '../../model/types'
+import type { ArchDocument, NodeItem } from '../../model/types'
 import { parseDocument, serializeDocument } from '../../model/validate'
 import { packOfConcept } from '../../ui/rail/packGroups'
 import { SAMPLES } from '../index'
 import { overlappingShapes } from '../quality'
 import { drawingProblems } from '../standards'
 import { themesUnderTest } from '../testThemes'
+import { betweenLayers, layerOf, named, said, shapes, zoneOf, zones } from './bikeShareTestkit'
 import { stationsOnTheNetwork } from './network'
 import { officeInLayers } from './officeInLayers'
 
@@ -19,25 +20,6 @@ const THEMES = themesUnderTest()
 const ID = 'office-network-in-layers'
 
 const doc = (theme: string = CLASSIC_THEME): ArchDocument => officeInLayers(theme)
-const shapes = (drawing: ArchDocument): NodeItem[] => Object.values(drawing.nodes)
-const zones = (drawing: ArchDocument): NodeItem[] => shapes(drawing).filter((node) => node.kind === 'zone')
-const named = (drawing: ArchDocument, label: string): NodeItem => shapes(drawing).find((node) => node.label === label) as NodeItem
-const layerOf = (drawing: ArchDocument, node: NodeItem): string => drawing.layers.find((layer) => layer.id === node.layerId)?.name ?? ''
-
-/** A connector as "from > to: its word". */
-const said = (drawing: ArchDocument, edge: EdgeItem): string => `${drawing.nodes[edge.source.nodeId].label} > ${drawing.nodes[edge.target.nodeId].label}: ${edge.label}`
-
-/** True where the shape stands whole inside the zone. */
-function holds(zone: NodeItem, shape: NodeItem): boolean {
-  const [outer, inner] = [footprintBounds(zone), footprintBounds(shape)]
-  return zone.id !== shape.id && inner.minX >= outer.minX && inner.maxX <= outer.maxX && inner.minZ >= outer.minZ && inner.maxZ <= outer.maxZ
-}
-
-/** The zone that a shape stands whole in, by its name; none for a shape that stands in the open. */
-const zoneOf = (drawing: ArchDocument, shape: NodeItem): string | undefined => zones(drawing).find((zone) => holds(zone, shape))?.label
-
-/** The connectors that join shapes of two layers. */
-const betweenLayers = (drawing: ArchDocument): EdgeItem[] => Object.values(drawing.edges).filter((edge) => drawing.nodes[edge.source.nodeId].layerId !== drawing.nodes[edge.target.nodeId].layerId)
 
 /** Every shape that is reached from this one along the connectors, each from its source to its target. */
 function reachedFrom(drawing: ArchDocument, start: NodeItem): string[] {

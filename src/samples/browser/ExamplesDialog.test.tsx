@@ -113,11 +113,21 @@ describe('ExamplesDialog', () => {
     open()
     expect(shown()).not.toContain('one-server-to-two-regions')
     show('Cloud')
-    expect(shown()).toEqual(['one-server-to-two-regions', 'moving-to-the-cloud'])
+    expect(shown()).toEqual(['one-server-to-two-regions', 'moving-to-the-cloud', 'booking-site-in-layers'])
     const site = card('one-server-to-two-regions')
     expect(site.querySelector('.ex-card__name')?.textContent).toBe('From one server to two regions')
     expect(site.querySelector('.ex-card__desc')?.textContent).toBe("A bike share's booking site in the cloud grows in three phases: one server, then a load balancer and two servers, then a second region.")
     expect(site.querySelector('.ex-card__meta')?.textContent).toBe('3 phases, 1 layer, 19 shapes')
+  })
+
+  it('shows the booking site in layers third under “Cloud”, and not on “Start here”, its two layers said first of its facts', () => {
+    open()
+    expect(shown()).not.toContain('booking-site-in-layers')
+    show('Cloud')
+    const site = card('booking-site-in-layers')
+    expect(site.querySelector('.ex-card__name')?.textContent).toBe('A booking site in layers')
+    expect(site.querySelector('.ex-card__desc')?.textContent).toBe('A booking site in the cloud on two layers: dotted lines lead down from the site to a server in each of two zones, and from its bookings to a database in only one of them.')
+    expect(site.querySelector('.ex-card__meta')?.textContent).toBe('2 layers, 9 shapes')
   })
 
   it('shows the bike stations on the network under “Network” alone, and not on “Start here”, its three phases said first of its facts', () => {

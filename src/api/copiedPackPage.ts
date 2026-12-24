@@ -1,12 +1,13 @@
-import { byOrderThenId, CARD_SAYS, cardLines, packCard } from '../extend/packs/card'
+import { byNumber, byOrderThenId, CARD_SAYS, cardLines, packCard } from '../extend/packs/card'
 import type { CardShape, PackCard } from '../extend/packs/card'
-import { inMarks } from '../extend/format'
+import { EXTENSION_LIMITS, inMarks } from '../extend/format'
 import { SET_WAITS } from '../extend/icons/kind'
 import { counted } from '../extend/packs/leftSays'
 import { AN_ICON_SET, nameOf, NO_MANIFEST, PACK_LIMITS, PACK_ROWS_MOST, seenLine } from '../extend/packs/manifest'
 import type { PackRow } from '../extend/packs/manifest'
 import { packSetId } from '../extend/packs/packIconSet'
 import { boundedTo } from '../extend/packs/sentence'
+import { drawnWithin } from '../extend/packs/whatDraws'
 import { YOUR_PACKS } from '../extend/packs/yourPacks'
 import { MORE, MORE_ICON_SET } from '../factory/words/leanNamed'
 import { FULL_UI, SIMPLE_UI } from '../factory/words/uiNames'
@@ -25,6 +26,8 @@ import { PAGE_SAYS } from './packPage'
  * holds a run of 80 backticks or more: such a text keeps its backslashes, and its dollar signs stand as they were
  * typed. What the pack says about itself stands as a quotation, and what it says of
  * its author, version and license stands in quotation marks, so that none of it reads as the app's own words.
+ * The name and the sentence of the pack keep the non-joiner (U+200C) between two letters, as the pack wrote it
+ * and as the Library shows it: a Persian name reads rightly in the heading of its own page.
  * The names of its loose pictures are file names that a stranger chose: they stand alone in a quotation of their own.
  * Of its icon set the page says numbers and the app's own words, and the id that the folder's name makes.
  * A mark that nobody sees or that a terminal obeys stands on the page by its number (`showLines`), so the page
@@ -104,7 +107,57 @@ function plain(text: string): string {
 /** A text of the pack in a cell of the table. A table is cut at every pipe, inside code too: a text with a pipe or a backslash keeps its backslashes. */
 const cell = (text: string): string => (/[|\\]/.test(text) ? escaped(seenLine(text)) : plain(text))
 
-const quoted = (words: string): string => `> ${plain(words)}`
+/** The non-joiner: Persian writes it between two parts of one word. */
+const NON_JOINER = '\u200c'
+
+const EACH_LETTER = /\p{L}/gu
+
+const lettersIn = (line: string): number => line.match(EACH_LETTER)?.length ?? 0
+
+/** Whether the reader of a pack keeps a non-joiner between two lines: its rule (`drawnWithin`), asked of the last sign of one, the non-joiner and the first sign of the other. Of three signs nothing is cut. */
+function staysBetween(left: string, right: string): boolean {
+  const [before = '', after = ''] = [Array.from(left).at(-1), Array.from(right)[0]]
+  return drawnWithin(`${before}${NON_JOINER}${after}`, Infinity, (line) => line).includes(NON_JOINER)
+}
+
+/**
+ * The letters of a text of the pack that stand behind a non-joiner that stays, each by its count among the
+ * letters of the line that is seen. A non-joiner has a place in that line where the line of what stands before
+ * it and the line of what stands behind it, side by side, are that line: beside a blank that the line drops, or
+ * inside a flag, they are not. It stays where it is the only one at its place and the reader of a pack keeps it
+ * there, which is before a letter.
+ */
+function lettersBehindANonJoiner(text: string): Set<number> {
+  const line = seenLine(text)
+  const places = new Map<number, { signs: number; stays: boolean; letter: number }>()
+  for (let at = text.indexOf(NON_JOINER); at >= 0; at = text.indexOf(NON_JOINER, at + 1)) {
+    const [left, right] = [seenLine(text.slice(0, at)), seenLine(text.slice(at + 1))]
+    const place = places.get(left.length)
+    if (place) place.signs += 1
+    else places.set(left.length, { signs: 1, stays: left + right === line && staysBetween(left, right), letter: lettersIn(left) })
+  }
+  return new Set(Array.from(places.values()).flatMap(({ signs, stays, letter }) => (signs === 1 && stays ? [letter] : [])))
+}
+
+/**
+ * The name or the sentence of the pack as `plain` writes it, with each non-joiner that stays laid back before
+ * the letter that it stood before. `plain` adds backslashes, backticks and blanks and never a letter, so that
+ * letter is found by counting, and every mark of escape stands as on the line without the sign. A text longer
+ * than `most`, which the reader of a pack never hands, is written without the sign: the cost has that bound.
+ */
+function plainWithNonJoiners(text: string, most: number): string {
+  if (text.length > most || !text.includes(NON_JOINER)) return plain(text)
+  const behind = lettersBehindANonJoiner(text)
+  let letter = -1
+  return plain(text).replace(EACH_LETTER, (sign) => {
+    letter += 1
+    return behind.has(letter) ? `${NON_JOINER}${sign}` : sign
+  })
+}
+
+const quotation = (line: string): string => `> ${line}`
+
+const quoted = (words: string): string => quotation(plain(words))
 
 const section = (title: string, words: string | undefined): string[] => (words ? [`## ${title}`, quoted(words)] : [])
 
@@ -180,10 +233,10 @@ function table(shapes: readonly PageShape[]): string {
   ].join('\n')
 }
 
-/** The heading of the page: the name of the pack. Where the pack gives none, that is the name of its folder, which stands as code where it can. */
+/** The heading of the page: the name of the pack, with its non-joiners that stay. Where the pack gives none, that is the name of its folder, which stands as code where it can. */
 function heading(card: PackCard): string {
   const folder = seenLine(card.name)
-  return `# ${folder !== '' && takesAFence(folder) && card.name === nameOf({ name: '' }, card.id) ? asCode(folder) : plain(card.name)}`
+  return `# ${folder !== '' && takesAFence(folder) && card.name === nameOf({ name: '' }, card.id) ? asCode(folder) : plainWithNonJoiners(card.name, PACK_LIMITS.name)}`
 }
 
 /** The page of a pack: its card, its shapes that were taken, and what the caller saw in its folder. */
@@ -191,7 +244,7 @@ export function copiedPackPage(card: PackCard, shapes: readonly PageShape[], ext
   const parts = [
     heading(card),
     // Of a folder with no small file the card has the app's own words where a pack's would stand: the page says the pack's alone.
-    ...(card.about === NO_MANIFEST || !card.about ? [] : [quoted(card.about)]),
+    ...(card.about === NO_MANIFEST || !card.about ? [] : [quotation(plainWithNonJoiners(card.about, EXTENSION_LIMITS.about))]),
     ...section('When to use it', card.use),
     ...section('How the shapes go together', card.together),
     ...facts(card),
@@ -229,13 +282,14 @@ export function setThemeSaid(card: PackCard): string | null {
  * A pack on one line of a list: its id, its name and its release as the first line of its card says them, how
  * much it brings, the shape theme that its icon set is, and its sentence; of a pack that is not read, the first
  * sentence of why and how many more there are. `ofTheApp` is the pack of the app that answers where this one's
- * id is asked for.
+ * id is asked for. The sentence of the pack and the sentence of why say a mark that is drawn as nothing by its
+ * number, as the card does: the sentence of why before it is cut, so the line is no longer for it.
  */
 function listLine(card: PackCard, ofTheApp?: string): string {
   const [head] = cardLines(card)
   const [fault, ...more] = card.faults
-  if (fault !== undefined) return `- ${head}. Not read: ${boundedTo(fault, PACK_LIMITS.sentence)}${more.length > 0 ? ` And ${more.length} more.` : ''}`
-  const about = card.about === NO_MANIFEST ? CARD_SAYS.noSmallFile : card.about && inMarks(card.about)
+  if (fault !== undefined) return `- ${head}. Not read: ${boundedTo(byNumber(fault), PACK_LIMITS.sentence)}${more.length > 0 ? ` And ${more.length} more.` : ''}`
+  const about = card.about === NO_MANIFEST ? CARD_SAYS.noSmallFile : card.about && byNumber(inMarks(card.about))
   const shadowed = ofTheApp === undefined ? '' : ` Asked for by this name, the page is the one of the pack ${ofTheApp} that comes with the app.`
   const set = setThemeSaid(card)
   return `- ${head}, ${counted(card.shapes, 'shape')} and ${counted(card.icons, 'picture')}.${set === null ? '' : ` ${set}.`}${about ? ` ${about}` : ''}${shadowed}`

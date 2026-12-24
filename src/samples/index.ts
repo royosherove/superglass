@@ -8,6 +8,7 @@ import type { CategoryId } from './categories'
 import { oneStation } from './abstract/oneStation'
 import { agentcoreOnAws } from './aws/agentcoreOnAws'
 import { attackTree } from './bikeShare/attackTree'
+import { bookingSiteInLayers } from './bikeShare/bookingSiteInLayers'
 import { c4Deployment } from './bikeShare/c4Deployment'
 import { c4InLayers } from './bikeShare/c4InLayers'
 import { c4Model } from './bikeShare/c4Model'
@@ -465,6 +466,15 @@ const REGISTRY: Sample[] = [
     // One sheet of two zones and the lines between them: every name can be read in the flat view, so it opens there.
     opens: { mode: '2d' },
     build: movingToTheCloud,
+  },
+  {
+    id: 'booking-site-in-layers',
+    name: 'A booking site in layers',
+    description: 'A booking site in the cloud on two layers: dotted lines lead down from the site to a server in each of two zones, and from its bookings to a database in only one of them.',
+    category: 'cloud',
+    // What a booking passes through and which zone runs each part are two sheets, and the lines between them are seen where the sheets stand apart: it opens in 3D.
+    opens: { mode: '3d', view: 'Overview' },
+    build: bookingSiteInLayers,
   },
   {
     id: 'stations-on-the-network',

@@ -53,7 +53,7 @@ const ROUND = { row: -70, west: 110 } as const
 const ROOM = { beside: 30, name: 70 } as const
 
 /** A rectangle on the sheet, by its four edges. */
-interface Box {
+export interface Box {
   west: number
   east: number
   north: number
@@ -61,10 +61,10 @@ interface Box {
 }
 
 /** The zone round a zone, with room for its own name. */
-const round = (inner: Box): Box => ({ west: inner.west - ROOM.beside, east: inner.east + ROOM.beside, north: inner.north - ROOM.name, south: inner.south + ROOM.beside })
+export const round = (inner: Box): Box => ({ west: inner.west - ROOM.beside, east: inner.east + ROOM.beside, north: inner.north - ROOM.name, south: inner.south + ROOM.beside })
 
 /** A zone of the pack Cloud between these edges, named so that its kind is read first. */
-function zone(concept: string, kind: string, name: string, { west, east, north, south }: Box): ShapeSpec {
+export function zone(concept: string, kind: string, name: string, { west, east, north, south }: Box): ShapeSpec {
   return { concept, label: `${kind}: ${name}`, at: [(west + east) / 2, (north + south) / 2], size: { width: east - west, depth: south - north } }
 }
 
@@ -95,8 +95,8 @@ const BETWEEN = (FRAMES.west.whole.east + FRAMES.east.whole.west) / 2
 /** The key of the phase with which the western region gains its load balancer and its first server moves behind it. */
 const BALANCED = 'balanced'
 
-/** A request on its way from a rider to a database: every connector of the drawing is one. */
-const request: LinkSpec = { style: { dash: 'solid' } }
+/** A request on its way from a rider to a database: every connector of "From one server to two regions" is one. */
+export const request: LinkSpec = { style: { dash: 'solid' } }
 
 /**
  * One region with everything in it: the region, its virtual network and the two subnets, the load balancer in

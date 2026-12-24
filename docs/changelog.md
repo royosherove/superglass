@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Packs: the list of your packs at a terminal (`superglass catalogue --packs`) and for your agent
+  writes a joiner in a pack's sentence by its number, as it writes one in the pack's name.
+  The page that `superglass pack check <folder> --page` makes keeps the non-joiner between two
+  letters of a pack's name and of its sentence, so a Persian name reads rightly in the heading of
+  its own page.
+- When you drag a file over an empty drawing in AI factory, the card "Start a factory" steps out of
+  the way, so you can read the whole line that says what dropping the file will do. The card is
+  back the moment you drop the file or drag it away.
+- A third cloud example, "A booking site in layers", under File, Browse examples, Cloud. It opens
+  in 3D and shows a booking site on two layers: above, what a booking passes through (the riders,
+  the booking site, its bookings); below, the region with its two availability zones and the
+  machines in each. A dotted line drops from the booking site to each of its two servers and from
+  the bookings to their database, so you see that the site runs in both zones and its bookings are
+  kept in one.
 - A saved recording can show what you selected. Record, select a shape while you record, then
   press "Save…". In the Export window, on The recording, the tick under Pointer reads Handles. Turn
   it on and the video shows the outline of every shape you selected, and the handles of a single

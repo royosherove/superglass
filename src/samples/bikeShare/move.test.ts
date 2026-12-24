@@ -48,7 +48,7 @@ describe('a bike share moves to the cloud', () => {
 
   it('stands among the cloud examples, after the booking site that grows there, and opens in the flat view', () => {
     const cloud = SAMPLES.filter((sample) => sample.category === 'cloud').map((sample) => sample.id)
-    expect(cloud).toEqual(['one-server-to-two-regions', 'moving-to-the-cloud'])
+    expect(cloud).toEqual(['one-server-to-two-regions', 'moving-to-the-cloud', 'booking-site-in-layers'])
     expect(SAMPLES.find((sample) => sample.id === 'moving-to-the-cloud')).toMatchObject({ name: 'A bike share moves to the cloud', opens: { mode: '2d' } })
   })
 

@@ -194,6 +194,16 @@
   box-shadow: var(--shadow-pop);
 }
 
+/* On an empty drawing in AI factory the card that invites to start a factory stands where the note begins. For as
+   long as the hint shows, that card is not drawn and takes no press, so the note is read from its first word. Its
+   box stays where it is: the free part of the stage, the camera and a focus on one of its buttons are what they
+   were when the hint goes. It names the frame that holds the Start card alone, no other view's card, and the hint
+   of the stage alone: the frame of the Agent tab is no part of the stage. */
+.app__stage:has(.scene-overlay .so-drop) .factory-card:has(.build-start) {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* The bar of a file that is being converted into a diagram: where the hint above stood, on a floating surface of
    the interface and without the frame, which says that the stage takes what is held. The pointer goes through it. */
 .so-converting {
