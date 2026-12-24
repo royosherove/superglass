@@ -12,7 +12,14 @@ export const BAR_WORDS = {
   fit: { shows: 'Fit', does: 'Fit the diagram' },
   zoomOut: { shows: '−', does: 'Zoom out' },
   zoomIn: { shows: '+', does: 'Zoom in' },
+  play: { shows: 'Play', does: 'Play the diagram' },
 } as const
+
+/** What the control of Play does while the diagram plays (./playOfTheBar.ts). It shows a picture, so this is its name. */
+export const STOP_PLAYING = 'Stop playing'
+
+/** The words of the button at the end of the line that says how to turn the view (./turnHint.tsx). */
+export const HINT_WORDS = { close: 'Close this hint', ask: 'How to turn the diagram' } as const
 
 /**
  * The names of the last control, which turns the whole screen and shows a picture: what a press does now. They

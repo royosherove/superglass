@@ -1,7 +1,7 @@
 /**
  * Stands in the viewer for the engine of the runs (src/factory/engine/simulate.ts). The app works out a run
  * with it and tells the story of a scenario to check it. A still drawing is laid under the Basic interface,
- * which looks at no scenario and makes no run: every function here says so where it is called. The limits of
+ * which looks at no scenario and makes no run, also where its reader plays it (../viewer/playOfTheBar.ts): every function here says so where it is called. The limits of
  * a run and the laps of a single piece of work are tables that the readers of a drawing take: they stand here
  * as the engine itself writes them, and a row holds them to it.
  */

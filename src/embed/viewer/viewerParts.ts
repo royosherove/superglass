@@ -9,10 +9,10 @@ const OUT: Carried = 'not in the viewer'
  * (./StillStage.tsx mounts it) or not. A part that the app's stage gains stands in no line here until somebody
  * says which it is, and a row fails with its name (./viewerParts.test.ts).
  *
- * In the viewer: what a drawing is made of, the small model of the diagram inside a shape, which answers a
+ * In the viewer: what a drawing is made of, the data flow that Play plays, the small model of the diagram inside a shape, which answers a
  * pointer at rest and edits nothing, and the scale and the veil of the move into a diagram and out of it (the
  * veil is the viewer's own, ./stillVeil.tsx, under the name of the app's). Not in the viewer: what edits (the
- * interaction layer and what is drawn over the canvas for it), what plays or runs, what marks a place for a
+ * interaction layer and what is drawn over the canvas for it), what runs a scenario, what marks a place for a
  * person at work, the end marks and the rim arrows of the ways into a diagram inside a shape, and what speaks
  * of saving and reloading.
  */
@@ -32,6 +32,8 @@ export const STAGE_PARTS: Record<string, Carried> = {
   NodesView: IN,
   StartEndFlags: IN,
   DecisionMarks: IN,
+  // The dots and arrowheads that Play sets in motion (./playOfTheBar.ts): nothing of them is drawn before.
+  PacketsView: IN,
   // What a pointer at rest is shown: the small model of the diagram inside a shape.
   Miniature: IN,
 
@@ -39,8 +41,7 @@ export const STAGE_PARTS: Record<string, Carried> = {
   InteractionLayer: OUT,
   InteractionOverlay: OUT,
   SceneOverlay: OUT,
-  // The data flow of the Basic interface, a run and its legend, its breakpoints.
-  PacketsView: OUT,
+  // The run of a scenario and its legend, its breakpoints.
   RunView: OUT,
   PicturePlate: OUT,
   BreakMarks: OUT,

@@ -15,6 +15,7 @@ import { Lanes } from '../../scene/lanes/Lanes'
 import { LayerSheets } from '../../scene/LayerSheets'
 import { Miniature } from '../../scene/miniature/Miniature'
 import { NodesView } from '../../scene/NodesView'
+import { PacketsView } from '../../scene/PacketsView'
 import { SankeyView } from '../../scene/sankey/SankeyView'
 import { Stage } from '../../scene/Stage'
 import { StageContent } from '../../scene/StageContent'
@@ -29,11 +30,12 @@ import { trackPointer } from './stillHand'
 import { DiagramVeil } from './stillVeil'
 
 /**
- * The still stage: the app's own stage with the parts that a drawing is made of and none that edits, plays or
- * runs (./viewerParts.ts says each part once). It shows the drawing that `holdStill` put into the store, which
+ * The still stage: the app's own stage with the parts that a drawing is made of, the data flow, which stands
+ * still until its reader presses Play (./playOfTheBar.ts), and none that edits or runs a scenario
+ * (./viewerParts.ts says each part once). It shows the drawing that `holdStill` put into the store, which
  * is read only from then on. A press is the reader's and no thing of the drawing takes it (./readerPress.ts);
  * the left drag is the camera's: it moves the view as on the canvas of the app, flat or 3D, wherever it begins,
- * and the right drag turns the 3D one. A mouse or a pen at rest on a shape with a diagram inside is answered,
+ * and the right drag, the left one with Alt held (Option on a Mac) and the cube in the corner turn the 3D one. A mouse or a pen at rest on a shape with a diagram inside is answered,
  * in the 3D view, by the small model of that diagram; a click on the model goes into that diagram, as a click
  * on the mark in the shape's corner does, and a press that travels is the camera's drag. The way into a diagram
  * and out of it moves as in the app: the parts of the drawing stand in the group that the move scales
@@ -107,6 +109,7 @@ export function StillStage({ mounted, graphicsLost }: StillStageTells = {}) {
           <CornerMarks>
             <NodesView />
           </CornerMarks>
+          <PacketsView />
           <StartEndFlags />
           <DecisionMarks />
         </StageContent>

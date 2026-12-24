@@ -1,6 +1,7 @@
 import { addAfterEffect } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
+import { create } from 'zustand'
 import type { ID } from '../../../model/types'
 import { stageOnPage } from '../../../scene/bridge'
 import { modelKeeps } from '../../../scene/miniature/state'
@@ -46,6 +47,9 @@ import { hasNeighbours, worthACard } from './worthACard'
  * haste, by a line of its own: the card itself is in no region that is spoken, so the words of a person are
  * not read aloud.
  */
+
+/** Whether a card is drawn now: what yields to it asks here (../turnHint.tsx). */
+export const useCardStands = create<{ stands: boolean }>(() => ({ stands: false }))
 
 /** The whole frame, over the stage: no press meets it or what stands in it. */
 const OVER_THE_STAGE: CSSProperties = { position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }
@@ -152,6 +156,11 @@ function CardOf({ shape, says }: { shape: ID; says: CardSays }) {
     const neighbours = SIDES.flatMap((side) => says.map[side].tiles).flatMap(({ id }) => shapeInFrame(id) ?? [])
     setPlace(cornerFor(frameNow(), { width: laid.offsetWidth, height: laid.offsetHeight }, { shape: box, stands: [...boxesThatStand(document), ...inTheFrame(model)], neighbours }))
   }, [shape, says, drawn, model])
+  const stands = place !== null
+  useLayoutEffect(() => {
+    useCardStands.setState({ stands })
+    return () => useCardStands.setState({ stands: false })
+  }, [stands])
   return (
     <div ref={card} data-card="shape" style={{ ...CARD, ...(place ?? NOT_PLACED) }}>
       {drawn === null ? rows : rows.slice(0, drawn)}

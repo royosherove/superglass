@@ -1,4 +1,4 @@
-import { Expand, Shrink } from 'lucide-react'
+import { Expand, Play, Shrink, Square } from 'lucide-react'
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, ReactNode, Ref, SyntheticEvent } from 'react'
 import { onScreen, onScreenChanged, screenCouldBeGiven } from '../../commands/screen'
@@ -8,15 +8,16 @@ import { beAGoodGuest } from './guestManners'
 import { useLayerTicks } from './layerTicks'
 import { useNameFinder } from './nameFinder'
 import { PLATE } from './plateLook'
+import { usePlay } from './playOfTheBar'
 import { BAR_ACTS, controlOfKey, controlOfTheScreen, keyShown, SCREEN_KEYS, screenKeyShown, turnScreen } from './readerBarActs'
 import { barStands, hearing, NOTHING_HEARD, TOUCH_STANDS } from './readerBarShows'
-import { BAR_NAME, BAR_WORDS, FIND_WORDS, LAYER_WORDS, SCREEN_WORDS, VIEW_WORDS } from './readerBarWords'
+import { BAR_NAME, BAR_WORDS, FIND_WORDS, LAYER_WORDS, SCREEN_WORDS, STOP_PLAYING, VIEW_WORDS } from './readerBarWords'
 import type { BarControl } from './readerBarWords'
 import { useViewsOfTheBar } from './viewsOfTheBar'
 
 /**
  * What stands over the stage of an embedded diagram for its reader: a bar that turns the view between 2D and
- * 3D, fits the drawing and zooms it, and whose last control shows the diagram on the whole screen and brings
+ * 3D, fits the drawing and zooms it, plays it where it has something to play (./playOfTheBar.ts), and whose last control shows the diagram on the whole screen and brings
  * the reader back, where the browser could give the whole screen to this frame. While the frame has the whole
  * screen the bar is longer by the words that the drawing has something for, each with a list under it:
  * "Layers" (./layerTicks.tsx) and "Views" (./viewsOfTheBar.tsx), and by "Find" with its field (./nameFinder.tsx). The bar is drawn only while the pointer is over the frame, while one of its controls has
@@ -35,7 +36,7 @@ const PLACE: CSSProperties = { position: 'absolute', top: '8px', left: 0, right:
 
 /** The plate of the bar, with its controls in a row. */
 const BAR: CSSProperties = { display: 'flex', alignItems: 'center', gap: '2px', padding: '2px', ...PLATE }
-/** The bar of the whole screen folds onto a second row in a frame narrower than itself (`SECOND_ROW`, ./readerBarShows.ts), and its place keeps no room at the sides. */
+/** The bar of the whole screen, and a bar with Play, folds onto a second row in a frame narrower than itself (`SECOND_ROW`, ./readerBarShows.ts), and its place keeps no room at the sides. */
 const FOLDS: CSSProperties = { flexWrap: 'wrap', justifyContent: 'center' }
 const TO_THE_SIDES: CSSProperties = { padding: 0 }
 const STANDS: CSSProperties = { opacity: 1, pointerEvents: 'auto' }
@@ -105,6 +106,7 @@ const oneList =
 
 export function ReaderBar() {
   const in3d = useUI((ui) => ui.viewMode === '3d')
+  const play = usePlay()
   const [heard, hear] = useReducer(hearing, NOTHING_HEARD)
   /** The press of the touch that brought the bar goes no further than the bar: the touch is heard on its way down, so the bar stands before a browser makes the press. */
   const letGo = (press: SyntheticEvent): void => {
@@ -174,11 +176,12 @@ export function ReaderBar() {
       {shows}
     </button>
   )
-  const control = (name: BarControl, more?: { inUse?: boolean; sign?: boolean }) =>
+  const control = (name: BarControl, more?: Partial<Pick<Drawn, 'shows' | 'does' | 'inUse' | 'sign'>>) =>
     drawn({ name, ...BAR_WORDS[name], keys: { said: BAR_ACTS[name].keys.join(' '), shown: keyShown(name) }, run: BAR_ACTS[name].run, ...more })
+  const folds = finder.offered || play.offered
   return (
-    <div style={finder.offered ? { ...PLACE, ...TO_THE_SIDES } : PLACE}>
-      <div ref={bar} role="toolbar" aria-label={BAR_NAME} style={{ ...BAR, ...(finder.offered ? FOLDS : undefined), ...(barStands(heard) ? STANDS : AWAY) }} onClickCapture={letGo} onFocus={(focus) => hear(fromTheKeyboard(focus.target) ? 'focus by the keyboard' : 'focus gone')} onBlur={() => hear('focus gone')}>
+    <div style={folds ? { ...PLACE, ...TO_THE_SIDES } : PLACE}>
+      <div ref={bar} role="toolbar" aria-label={BAR_NAME} style={{ ...BAR, ...(folds ? FOLDS : undefined), ...(barStands(heard) ? STANDS : AWAY) }} onClickCapture={letGo} onFocus={(focus) => hear(fromTheKeyboard(focus.target) ? 'focus by the keyboard' : 'focus gone')} onBlur={() => hear('focus gone')}>
         {control('flat', { inUse: !in3d })}
         {control('space', { inUse: in3d })}
         <span style={RULE} />
@@ -208,7 +211,8 @@ export function ReaderBar() {
             {finder.list}
           </span>
         )}
-        {screenOffered && <span style={RULE} />}
+        {(play.offered || screenOffered) && <span style={RULE} />}
+        {play.offered && control('play', { shows: play.playing ? <Square fill="currentColor" style={PICTURE} /> : <Play fill="currentColor" style={PICTURE} />, ...(play.playing ? { does: STOP_PLAYING } : undefined), inUse: play.playing })}
         {screenOffered &&
           drawn({ name: 'screen', shows: hasScreen ? <Shrink style={PICTURE} /> : <Expand style={PICTURE} />, does: hasScreen ? SCREEN_WORDS.leave : SCREEN_WORDS.ask, inUse: hasScreen, run: pressScreen })}
       </div>

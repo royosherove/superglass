@@ -21,6 +21,7 @@ import { overTheBound } from './stillBound'
 import { routesPastTheBound } from './stillRoutes'
 import { StillStage } from './StillStage'
 import type { StillStageTells } from './StillStage'
+import { TurnHint } from './turnHint'
 import { readerGoesInside } from './wayInside'
 
 /**
@@ -35,7 +36,8 @@ import { readerGoesInside } from './wayInside'
  *
  * A diagram that is shown is a guest in the page that holds it (./guestManners.ts): the wheel over it zooms
  * it, as on the canvas of the app, while the page stands still, and one finger scrolls the page. Its reader
- * has a bar over it that turns the view between 2D and 3D, fits the drawing and zooms it (./readerBar.tsx).
+ * has a bar over it that turns the view between 2D and 3D, fits the drawing, zooms it and plays it (./readerBar.tsx),
+ * and in the 3D view a cube that turns it and a line that says how to turn it (./turnHint.tsx).
  * The bar and the manners are kept for as long as the stage stands: a frame that says a sentence has no bar
  * and hears no wheel, so the wheel over it scrolls the page.
  */
@@ -99,6 +101,7 @@ async function shows(text: string, { failed, ...tells }: StillStageTells & { fai
   createRoot(boxOfTheFrame()).render(
     <StageBoundary why={stageThrew} failed={failed}>
       <StillStage {...tells} />
+      <TurnHint />
       <ReaderBar />
       <ShapeCard />
       <InsidePlate />
