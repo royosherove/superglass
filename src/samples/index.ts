@@ -22,6 +22,7 @@ import { releaseInSteps } from './bikeShare/release'
 import { rideRequest } from './bikeShare/rideRequest'
 import { threatsAndFixes, threatsInLayers } from './bikeShare/threats'
 import { threatsByTrust } from './bikeShare/threatsByTrust'
+import { watchedServiceInLayers } from './bikeShare/watchedServiceInLayers'
 import { RECORDINGS_TO_TABLES_CARD_NAME, recordingsToTables } from './dataPlatforms/recordingsToTables'
 import { eventPipeline, whenAnEventFails } from './eventPipeline'
 import { agentPlatform } from './factory/agentPlatform'
@@ -330,6 +331,15 @@ const REGISTRY: Sample[] = [
     // One sheet whose servers come and go by phase: every name can be read in the flat view, so it opens there.
     opens: { mode: '2d' },
     build: releaseInSteps,
+  },
+  {
+    id: 'watched-service-in-layers',
+    name: 'A watched service in layers',
+    description: 'A rentals service on two layers: dotted lines lead down from two checks to the load balancer and the server, none to the database.',
+    category: 'operations',
+    // What answers a rider and who is paged are two sheets, and the lines between them are seen where the sheets stand apart: it opens in 3D.
+    opens: { mode: '3d', view: 'Overview' },
+    build: watchedServiceInLayers,
   },
   {
     id: 'threats-and-fixes',

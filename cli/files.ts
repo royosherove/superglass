@@ -283,9 +283,10 @@ async function* throughPipe(file: string, what: string, bound: PipeBound): Async
  * files the system says no size. So whatever is read comes through the one reader that counts its bytes
  * (`upTo`: as text or as bytes), and no further than the bound. A pipe with a name is read as it is written;
  * where the reader names a time, within that bound (`pipeBound`). A plain file is opened without waiting and
- * asked again what it is (`openPlain`).
+ * asked again what it is (`openPlain`). It is closed once it is read, but for one that `keep` is handed with all
+ * that was read of it: whoever keeps it closes it.
  */
-async function readOf<Read>(file: string, taken: Taken, upTo: (chunks: AsyncIterable<Buffer>, most: number) => Promise<Read>): Promise<Read> {
+async function readOf<Read>(file: string, taken: Taken, upTo: (chunks: AsyncIterable<Buffer>, most: number) => Promise<Read>, keep?: (plain: FileHandle) => void): Promise<Read> {
   try {
     const found = await stat(file)
     if (found.isDirectory()) throw notAFile(file, found, taken)
@@ -296,12 +297,18 @@ async function readOf<Read>(file: string, taken: Taken, upTo: (chunks: AsyncIter
     const bound = pipeBound(taken)
     const asWritten = (): AsyncIterable<Buffer> => (found.isFIFO() && bound !== undefined ? throughPipe(file, taken.what, bound) : createReadStream(file))
     const plain = found.isFile() ? await openedPlain(file, taken) : undefined
+    let kept = false
     try {
       // A plain file is read through the file that was opened and asked, never through its name a second time.
-      const chunks = plain === undefined ? asWritten() : createReadStream(file, { fd: plain })
-      return await within(upTo(chunks, taken.most), pathSaid(file), taken)
+      const chunks = plain === undefined ? asWritten() : createReadStream(file, { fd: plain, autoClose: false })
+      const read = await within(upTo(chunks, taken.most), pathSaid(file), taken)
+      if (plain !== undefined && keep !== undefined) {
+        keep(plain)
+        kept = true
+      }
+      return read
     } finally {
-      await plain?.close()
+      if (!kept) await plain?.close()
     }
   } catch (error) {
     if (error instanceof CliError) throw error
@@ -336,6 +343,24 @@ export function textOf(file: string, taken: Taken): Promise<string> {
  */
 export function bytesOf(file: string, taken: Taken): Promise<Buffer> {
   return readOf(file, taken, bytesUpTo)
+}
+
+/** The bytes of a file, and the plain file that they were read through, still open; none where they came through a pipe. */
+export interface BytesStillOpen {
+  bytes: Buffer
+  opened?: FileHandle
+}
+
+/**
+ * The bytes of a file as `bytesOf` reads them, with the file that was opened for it still open: what is asked of
+ * that file is asked of the very file that the bytes came from. Whoever asks closes it.
+ */
+export async function bytesStillOpen(file: string, taken: Taken): Promise<BytesStillOpen> {
+  const still: Pick<BytesStillOpen, 'opened'> = {}
+  const bytes = await readOf(file, taken, bytesUpTo, (plain) => {
+    still.opened = plain
+  })
+  return { bytes, ...still }
 }
 
 /** The refusal of a file that the reader of a drawing refuses as too large: an undo steps back from it all the same. */

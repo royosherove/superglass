@@ -24,6 +24,11 @@ export const zoneOf = (drawing: ArchDocument, shape: NodeItem): string | undefin
 /** The connectors that join shapes of two layers. */
 export const betweenLayers = (drawing: ArchDocument): EdgeItem[] => Object.values(drawing.edges).filter((edge) => drawing.nodes[edge.source.nodeId].layerId !== drawing.nodes[edge.target.nodeId].layerId)
 
+/** The shapes of another layer that a shape drops a line to, by the name of the shape that the lines leave. */
+export function landsOn(drawing: ArchDocument, from: string): NodeItem[] {
+  return betweenLayers(drawing).filter((edge) => drawing.nodes[edge.source.nodeId].label === from).map((edge) => drawing.nodes[edge.target.nodeId])
+}
+
 /** The pairs of lines that cross on the plan, as they are planned: a stretch that runs east and one that runs south, each through the inside of the other. */
 export function crossings(drawing: ArchDocument): string[] {
   const stretches = Object.values(drawing.edges).flatMap((edge) => {

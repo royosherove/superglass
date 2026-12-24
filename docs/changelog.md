@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+- When you drop or open a Lucid import file (`.lucid`) or a Lucid backup (`.laf`), Superglass says that
+  it does not open it and names a way that works: copy the diagram in Lucidchart, paste it into draw.io,
+  save it there as a `.drawio` file and open that. The command line and an agent's tool say the same.
+- The dashed "4G" lines of the example "Bike stations on the network" (File, Browse examples,
+  Network) now move: their dashes travel from each modem toward the internet while the drawing is
+  open. Any dashed or dotted connector does the same when its style in the file says so:
+  `"style": { "dash": "dashed", "animate": "march" }`. A drawing that already said this by hand,
+  and stood still, now moves. No button sets it yet, and a solid line does not move yet. The lines
+  stand still in a picture, a film and an embedded diagram, where the computer asks for less
+  motion, while Play plays, in a hidden tab and on a drawing of more than 500 connectors.
+- Select a connector and switch on Trusts in its panel: the connector now says that the shape at
+  its start trusts the shape at its end, and it is drawn as a double line. Switch it off to take
+  that back. Reverse turns who trusts whom. The card of the connector names who trusts whom.
+- You, or your agent, can add a 3D model file to a diagram with one command:
+  `superglass files add ./crane.stl --diagram checkout`. The model stands in the diagram as a 3D
+  shape. It reads STL, 3MF, PLY, AMF, GLB, glTF and OBJ files. The file must be in the folder of
+  the diagram or in a folder inside it. The diagram keeps a small form of the model, not the file.
+  This command no longer stores a model file as a plain file: without `--diagram` it is refused.
+- In a diagram that stands in a web page, the card of a shape now stays while you move the mouse
+  from the shape onto it, and pointing at a neighbour in its small map lights that neighbour on
+  the drawing: a band round it and the connector between the two. Rest the mouse on a shape,
+  move onto its card and point at a row under "Comes in" or "Goes out". The view does not move
+  and nothing in the card can be pressed; with a keyboard alone there is no card. The card, and
+  the dots along its connectors, now stay for a second after the mouse has left both the shape
+  and the card. A card takes the mouse where it stands: to point at a shape under it, move off
+  the card and wait for it to go. To try it on this computer: `npm run build:viewer`, open
+  `dist-first-page/report.html`, rest the mouse on Oven, then point at Cooling rack on its card.
+  The viewer file grew by 5,934 bytes as written and 1,948 packed.
+- A second operations example, "A watched service in layers", under File, Browse examples,
+  Operations. It opens in 3D and shows a rentals service on two layers: below, the riders and what
+  answers them (the load balancer, a rentals server, the rentals database); above, two checks that
+  both page the engineer on call. A dotted line drops from each check to every part it watches: two
+  land on the load balancer and one on the server, so you see that no check watches the database.
 - A zone can move and grow from a later phase on. Show a later phase, then drag a zone, move it
   with the arrow keys or the 3D handle, line it up with Align or Space evenly, or pull a handle of
   its frame: the zone stands there and has that size from that phase on, and earlier phases keep it

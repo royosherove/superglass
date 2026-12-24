@@ -19,6 +19,7 @@ import { bridge } from './bridge'
 import { CornerMarks } from './cornerMarks/CornerMarks'
 import { pointerIsOverStage } from './pointerOver'
 import { useDiagramTransition } from './diagramTransition'
+import { MarchDriver } from './edges/MarchDriver'
 import { EdgesView } from './EdgesView'
 import { ChangeFlags } from './flags/ChangeFlags'
 import { HooksKeepTheirPlace } from './frameHooks'
@@ -258,6 +259,7 @@ export function SceneCanvas() {
           <LayerSheets />
           <Lanes />
           <EdgesView />
+          <MarchDriver />
           <SankeyView />
           <HomeLoopsView />
           <InsideLayer />

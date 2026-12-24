@@ -25,7 +25,7 @@ import { background, fill, layerTint, lineColor } from '../palette'
  */
 
 /** From one column to the next: room for the widest picture a theme draws, and for a lane beside it. */
-const PITCH = 280
+export const PITCH = 280
 
 /** Column centres (x), west to east: the riders, the load balancer, the four servers, the database. */
 const col = (n: number) => (n - 3) * PITCH
@@ -49,9 +49,9 @@ function toNewServer(lane: number): Point[] {
 const REPLACED_IN = ['canary', 'midway', 'after', 'after'] as const
 
 /** A request on its way from a rider to the database. */
-const request: LinkSpec = { style: { dash: 'solid' } }
-/** What the monitor reads: dotted, and nothing travels along it. */
-const watched: LinkSpec = { style: { dash: 'dotted' }, flow: { enabled: false } }
+export const request: LinkSpec = { style: { dash: 'solid' } }
+/** What a monitor reads: dotted, and nothing travels along it. */
+export const watched: LinkSpec = { style: { dash: 'dotted' }, flow: { enabled: false } }
 /** A server of the new version is green; a server of the old one keeps the colour the Library gives it. */
 const newVersion: Pick<ShapeSpec, 'style'> = { style: { fill: fill('green') } }
 /** A request to or from a server of the new version is green as well. */

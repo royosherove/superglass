@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { checkDocument } from '../../api/check'
 import { CLASSIC_THEME } from '../../art/registry'
 import { routeEdge } from '../../geometry/routing'
+import { standsByDrawing } from '../../look/dashesTravel'
 import { resolveEdgeFlow } from '../../model/defaults'
 import { footprintBounds } from '../../model/geometry'
 import { saysNoWork } from '../../model/saysNoWork'
@@ -182,6 +183,18 @@ describe('bike stations on the network', () => {
       expect(edge.style.color, said(drawing, edge)).toBe('auto')
       expect(resolveEdgeFlow(edge).enabled, said(drawing, edge)).toBe(true)
     }
+  })
+
+  it('lets the dashes of its four 4G lines travel, each from a modem toward the internet, and of no other line', () => {
+    const drawing = doc()
+    const lines = Object.values(drawing.edges)
+    const travelling = lines.filter((edge) => standsByDrawing(edge.style) === null)
+    expect(travelling.map((edge) => edge.label)).toEqual(['4G', '4G', '4G', '4G'])
+    for (const edge of travelling) {
+      expect(drawing.nodes[edge.source.nodeId].label, said(drawing, edge)).toMatch(/ modem$/)
+      expect(drawing.nodes[edge.target.nodeId].label, said(drawing, edge)).toBe('Internet')
+    }
+    expect(lines.filter((edge) => edge.style.animate !== undefined)).toEqual(travelling)
   })
 
   it('is the same drawing every time it is built, apart from the document id', () => {

@@ -55,7 +55,7 @@ import type {
 import { isLoop, isLoopLogic } from '../model/loopLogic'
 import { readShapePictureWords, shapePictureLanded } from '../model/pictureFill'
 import { readRadiusWord } from '../model/radiusWord'
-import { DOCUMENT_FORMAT, isEmbeddedImage, parseDocument, readAccountId, readLater, readState } from '../model/validate'
+import { animateWord, DOCUMENT_FORMAT, isEmbeddedImage, parseDocument, readAccountId, readLater, readState } from '../model/validate'
 import type { Fragment } from '../store/docStore'
 
 /**
@@ -501,6 +501,7 @@ function parseEdge(raw: unknown, nodeIds: ReadonlySet<ID>, sankeys: ReadonlyMap<
       textBackground: color(style.textBackground),
       font: oneOf(style.font, SHAPE_FONTS),
       glow: finite(style.glow, GLOW_BOUNDS.least, GLOW_BOUNDS.most) || undefined,
+      animate: animateWord(style.animate).ok ? String(style.animate) : undefined,
       colorDrawn: autoColor(style.colorDrawn),
     }),
     flow: Object.keys(flow).length > 0 ? flow : undefined,

@@ -31,6 +31,8 @@ const BY_DRAWIO = `draw.io opens .vsdx files, and a .drawio file saved there ope
 const OLD_VISIO = `is in Visio's old file format, which ${NAME.display} does not open`
 const LUCID_IMPORT = `is a Lucid import file, which ${NAME.display} does not open`
 const LUCID_BACKUP = `is a Lucid backup, which ${NAME.display} does not open`
+/** The way that works for a diagram of Lucidchart, which is said after the sentence of both files of Lucid. */
+const BY_PASTE = 'copy the diagram in Lucidchart, paste it into draw.io, save it there as a .drawio file and open that'
 
 /** One file of each kind that is told and never read: its name, its bytes, the word it is told, the name of the file shape that a drop makes of it, the middle of its sentence, and the way that is said after it (nothing where the row has none). */
 export const UNREAD = [
@@ -39,8 +41,8 @@ export const UNREAD = [
   { name: 'Base.VST', bytes: compound(), word: 'visioOld', shape: 'Base', why: OLD_VISIO, way: '' },
   { name: 'shapes.vss', bytes: compound(), word: 'visioOld', shape: 'Shapes', why: OLD_VISIO, way: '' },
   { name: 'plan.vdx', bytes: textBytes(VDX), word: 'visioOldXml', shape: 'Plan', why: OLD_VISIO, way: '' },
-  { name: 'plan.lucid', bytes: zipped(), word: 'lucidImport', shape: 'Plan', why: LUCID_IMPORT, way: '' },
-  { name: 'all.laf', bytes: compound(), word: 'lucidBackup', shape: 'All', why: LUCID_BACKUP, way: '' },
+  { name: 'plan.lucid', bytes: zipped(), word: 'lucidImport', shape: 'Plan', why: LUCID_IMPORT, way: BY_PASTE },
+  { name: 'all.laf', bytes: compound(), word: 'lucidBackup', shape: 'All', why: LUCID_BACKUP, way: BY_PASTE },
 ] as const
 
 /** What the name of a file that is told and never read ends in. */

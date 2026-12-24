@@ -1755,7 +1755,9 @@ await running.close()                                               // also clos
 server (`startServer`), even a short-lived one.
 
 **Build and tests.** `server/vite.config.ts` bundles `server/main.ts` into `dist-server/server.js`,
-`server/agent/startInFolder.ts` into `dist-server/startInFolder.js`, and `cli/main.ts` and `mcp/main.ts` into
+`server/agent/startInFolder.ts` into `dist-server/startInFolder.js`, `cli/modelReaderEntry.ts` into
+`dist-server/modelReader.js` (the script of the thread in which the command line reads a 3D model file), and
+`cli/main.ts` and `mcp/main.ts` into
 `dist-server/cli.js` and `dist-server/mcp.js`. The code the four share
 lands in chunks next to them, directly in `dist-server/`: the server looks for the built web app in `../dist`
 from wherever its own code is, so nothing may sit a level deeper.
@@ -4321,6 +4323,11 @@ shows an explanation or a decision names it.
   `frameWithSurroundings(shape, the room beside the card)` and gives the view back; `src/scene/peekMark` draws
   the band round the shape and lights its connectors over their drawn routes (`litRoutes`: the one that leads
   there strongest, the others in and out more quietly). Nothing is selected, hovered or saved.
+  The embedded viewer mounts the same mark on its still stage (`src/embed/viewer/StillStage.tsx`) and has a
+  hand of its own on the same rule, `src/embed/viewer/card/cardHand.ts`: the card of a shape stays under the
+  pointer, a pointer on the row of a neighbour in its small map says that neighbour to `peeked.ts`, and what
+  the rule asks of the camera is answered by nothing, so the view of a reader does not move. The connectors
+  that join the two are `connectorsBetween` of `src/model/neighbours.ts`, which both hands read.
   Inside a diagram, the small map of a shape shows the shapes of the diagram above that lead to it, or that it
   leads to, as its side's last rows (src/ui/neighbours/outside.ts: `outsideRows` from `fromOutsideNow` of
   doorway.ts, which reads the rim; `outsideShown` gives each row the neighbours inside leave free one shape, else
@@ -4360,7 +4367,8 @@ shows an explanation or a decision names it.
   carries and asks for no frame while it stands. Nothing is drawn in a saved picture; what the mesh reads of the
   page is `reads.ts`, the same in both interfaces; the embedded viewer mounts the same part on its still stage
   (`src/embed/viewer/StillStage.tsx`), and its card tells the place through
-  `src/embed/viewer/card/cardTellsTheWay.ts`.
+  `src/embed/viewer/card/cardTellsTheWay.ts`. That card stays while the pointer is on it and for a second after
+  the pointer has left it and its shape, and the dots run as long.
 - **Tests**: `when.test.ts`, `hands.test.ts`, `place.test.ts`, `WhatIsCard.test.tsx`, `mount.test.ts` and
   `panelSentence.test.ts` beside the code.
 

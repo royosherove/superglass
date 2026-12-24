@@ -307,6 +307,8 @@ export interface EdgeStyle {
   glow?: number
   /** The colour that the look of the drawing took, as it was drawn (./drawn.ts). */
   colorDrawn?: AutoColor
+  /** How its line moves: a short plain word. Absent: it stands still. A word that no build draws is kept as written. */
+  animate?: string
 }
 
 /** Data-flow behaviour of an edge. Stored as a partial; see `resolveEdgeFlow`. */

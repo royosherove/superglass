@@ -20,10 +20,11 @@ describe('the list of the files that are told and never read', () => {
     for (const word of ['drawio', 'unknown', 'visio', 'constructor', '__proto__']) expect(isNeverRead(word)).toBe(false)
   })
 
-  it('says of each row what the file is and that it is not opened, and of a Visio drawing alone the way that works', () => {
+  it('says of each row what the file is and that it is not opened, and the way that works of a Visio drawing and of both files of Lucid', () => {
     const oldVisio = `is in Visio's old file format, which ${NAME.display} does not open`
     expect(NEVER_READ.map((row) => row.why)).toEqual([`is a Visio drawing, which ${NAME.display} does not open`, oldVisio, oldVisio, `is a Lucid import file, which ${NAME.display} does not open`, `is a Lucid backup, which ${NAME.display} does not open`])
-    expect(NEVER_READ.map((row: NeverRead) => row.advice)).toEqual([`draw.io opens .vsdx files, and a .drawio file saved there opens in ${NAME.display}`, undefined, undefined, undefined, undefined])
+    const byPaste = 'copy the diagram in Lucidchart, paste it into draw.io, save it there as a .drawio file and open that'
+    expect(NEVER_READ.map((row: NeverRead) => row.advice)).toEqual([`draw.io opens .vsdx files, and a .drawio file saved there opens in ${NAME.display}`, undefined, undefined, byPaste, byPaste])
   })
 
   it('answers no where a row is handed nothing: no byte, no letter, no name', () => {
@@ -65,5 +66,9 @@ describe('docs/import.md, of the files that do not open', () => {
 
   it('says the way that works for a Visio drawing', () => {
     expect(part.replace(/\s+/g, ' ')).toContain(`draw.io opens \`.vsdx\` files, and a \`.drawio\` file saved there opens in ${NAME.display}`)
+  })
+
+  it('says the way that works for a Lucid import file and a Lucid backup', () => {
+    expect(part.replace(/\s+/g, ' ')).toContain('For a Lucid import file or a Lucid backup it tells you this way: copy the diagram in Lucidchart, paste it into draw.io, save it there as a `.drawio` file and open that.')
   })
 })

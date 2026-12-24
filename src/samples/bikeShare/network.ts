@@ -37,8 +37,8 @@ const ROOM = { beside: 120, deep: 90 } as const
 /** How far from the middle of a side of the internet a second line arrives, as a part of half the side. */
 const ASIDE = 0.8
 
-/** A line by radio: the 4G of a modem. */
-const radio: LinkSpec = { label: '4G', style: { dash: 'dashed' } }
+/** A line by radio: the 4G of a modem. Its dashes travel toward the internet while the drawing is open. */
+const radio: LinkSpec = { label: '4G', style: { dash: 'dashed', animate: 'march' } }
 /** A fibre line from a router to the internet. */
 export const fibre: LinkSpec = { label: 'Fibre', style: { dash: 'solid' } }
 /** A cable between two devices of one site. */

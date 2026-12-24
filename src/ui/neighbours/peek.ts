@@ -1,4 +1,4 @@
-import { neighboursOf } from '../../model/neighbours'
+import { connectorsBetween } from '../../model/neighbours'
 import type { ID } from '../../model/types'
 import { sayPeeked, sayViewOut, viewIsOut } from '../../peek/peeked'
 import { asleep, step, wakesAt } from '../../peek/rule'
@@ -94,10 +94,7 @@ function says(words: string | null): void {
 }
 
 /** The connectors that join the card's shape and that neighbour. */
-const joining = (card: ID, shape: ID): ID[] =>
-  neighboursOf(useDoc.getState().doc, card)
-    .filter((neighbour) => neighbour.other.id === shape)
-    .map((neighbour) => neighbour.connector.id)
+const joining = (card: ID, shape: ID): ID[] => connectorsBetween(useDoc.getState().doc, card, shape)
 
 /**
  * The camera is somebody's who will not give it, or would not move: presenting holds it on the step, Story

@@ -424,8 +424,8 @@ function applyNodePatch(node: NodeItem, patch: NodePatch): void {
   if (factory) setBag(node, mergeFactory(node.factory, factory))
 }
 
-/** What the style of a connector may leave unsaid: the size of its text (its drawing's then), the colour of its text and of the plate under it. */
-const UNSAID_IN_EDGE_STYLE = ['fontSize', 'textColor', 'textBackground'] as const
+/** What the style of a connector may leave unsaid: the size of its text (its drawing's then), the colour of its text and of the plate under it, and the word for its moving line. */
+const UNSAID_IN_EDGE_STYLE = ['fontSize', 'textColor', 'textBackground', 'animate'] as const
 
 function applyEdgePatch(edge: EdgeItem, patch: EdgePatch): void {
   const { style, flow, source, target, factory, ...rest } = patch

@@ -22,6 +22,7 @@ event-pipeline/opens as the stage finds it
 when-an-event-fails/opens 3d, Overview
 recordings-to-tables/opens as the stage finds it
 release-in-steps/opens 2d
+watched-service-in-layers/opens 3d, Overview
 threats-and-fixes/opens 2d
 threats-in-layers/opens 3d, Overview
 threats-by-trust/opens 3d, From above

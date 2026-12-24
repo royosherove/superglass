@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createNode } from '../model/defaults'
 import { layerElevation } from '../model/layers'
+import { serializeDocument } from '../model/validate'
 import { historyStep, useDoc } from './docStore'
 
 const s = () => useDoc.getState()
@@ -614,5 +615,18 @@ describe('document store: the colours of the text of a connector', () => {
     expect(s().doc.edges[id].style).toMatchObject({ textColor: '#e5383b', textBackground: '#101820' })
     s().updateEdge(id, { style: { textColor: undefined, textBackground: undefined } })
     expect(['textColor', 'textBackground'].filter((key) => key in s().doc.edges[id].style)).toEqual([])
+  })
+})
+
+describe('document store: the word for the moving line of a connector', () => {
+  it('a patch that hands undefined for the word leaves no such property, and the saved text does not name it', () => {
+    const layerId = s().doc.layers[0].id
+    const id = s().addEdge({ source: s().addNode({ layerId, x: 0 }), target: s().addNode({ layerId, x: 300 }) })!
+    s().updateEdge(id, { style: { animate: 'march' } })
+    expect(s().doc.edges[id].style.animate).toBe('march')
+    expect(serializeDocument(s().doc)).toContain('"animate": "march"')
+    s().updateEdge(id, { style: { animate: undefined } })
+    expect('animate' in s().doc.edges[id].style).toBe(false)
+    expect(serializeDocument(s().doc)).not.toContain('animate')
   })
 })

@@ -76,7 +76,7 @@ describe('superglass new --from: a file that is told and never read', () => {
 
   it('a .docx that is named .lucid is said as a Lucid import file from its head alone', async () => {
     const [, err] = await refused(await fileOf(zipped('[Content_Types].xml', 4096), 'letter.lucid'))
-    expect(err).toBe(sentence(unreadSays('letter.lucid', `is a Lucid import file, which ${NAME.display} does not open`, 'made')))
+    expect(err).toBe(sentence(unreadSays('letter.lucid', `is a Lucid import file, which ${NAME.display} does not open`, 'made', 'copy the diagram in Lucidchart, paste it into draw.io, save it there as a .drawio file and open that')))
     expect(asked()).toEqual(HEAD_ALONE)
   })
 
@@ -107,6 +107,16 @@ describe('superglass new --from: a file that is told and never read', () => {
     expect(exit).toBe(EXIT.refused)
     expect(err.length).toBeLessThan(400)
     expect(err.endsWith(`” is in Visio's old file format, which ${NAME.display} does not open, so nothing was made.`)).toBe(true)
+  })
+
+  it.each([
+    { ending: '.lucid', bytes: zipped(), most: 253 },
+    { ending: '.laf', bytes: compound(), most: 248 },
+  ])('a name of 240 letters that ends $ending is said in $most characters at the most, and the sentence ends in the way that works', async ({ ending, bytes, most }) => {
+    const [exit, err] = await refused(await fileOf(bytes, `${'a'.repeat(240)}${ending}`))
+    expect(exit).toBe(EXIT.refused)
+    expect(err.endsWith(`, so nothing was made: ${wayOf('lucidImport')}.`)).toBe(true)
+    expect(err.length).toBeLessThanOrEqual(most)
   })
 })
 

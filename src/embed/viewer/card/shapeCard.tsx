@@ -1,8 +1,9 @@
 import { addAfterEffect } from '@react-three/fiber'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
 import { create } from 'zustand'
 import type { ID } from '../../../model/types'
+import { onPeeked, peekedNow } from '../../../peek/peeked'
 import { stageOnPage } from '../../../scene/bridge'
 import { modelKeeps } from '../../../scene/miniature/state'
 import { stageIsAReaders } from '../../../scene/readersStage'
@@ -16,6 +17,8 @@ import { typedIntoAField } from '../readerBarActs'
 import { pageFlow } from '../../../ui/neighbours/flowPlace'
 import { SIDES } from '../../../ui/neighbours/map'
 import { useReducedMotion } from '../../../ui/tutorials/useReducedMotion'
+import { USUAL_STAY_MS } from '../../../ui/whatIs/staysFor'
+import { handGoes, handLeaves, handMoves, rowsAre } from './cardHand'
 import { CARD_WIDTH, cornerFor, FROM_EDGE, roomForACard, UNDER_THE_BAR } from './cardPlace'
 import type { CardPlace, Size } from './cardPlace'
 import { GAP, mapRows, UNDER_A_RULE } from './cardMap'
@@ -39,16 +42,21 @@ import { hasNeighbours, worthACard } from './worthACard'
  * once that has come (src/scene/miniature/state.ts). In a frame too low for all of it, it is cut at a whole row
  * and its last row says that more is there (./wholeRows.ts). While it stands drawn and lists a neighbour, the
  * drawing shows which way the connectors of its shape carry: the card tells the place of the page
- * (./cardTellsTheWay.ts), and wears no mark of it itself.
+ * (./cardTellsTheWay.ts), and wears no mark of it itself. While the pointer is on the row of a neighbour in
+ * its small map, that neighbour is marked on the drawing (./cardHand.ts) and the row wears the colours of what
+ * is selected; the view does not move.
  *
  * It comes for the shape that the stage lights under the pointer, once the pointer has rested there for as
- * long as a tooltip of the app waits. It goes when the pointer leaves the shape or the frame, at a press, at a
- * key, at a touch and when the page moves the frame in its window, and stays away until a mouse or a pen moves
- * again with no button held: a finger brings no card. At a turn of the wheel and at any move of the view it
- * goes and the rest begins anew, as on the canvas. A shape that the reader went to by "Find" counts as pointed
- * at though no mouse points, until a press, a touch, a key or another shape that the stage lights; a key that
- * is typed into a field is the field's and takes no card away. It comes and goes at once, with no move. Nothing of it takes
- * a pointer or the keyboard. A screen reader is told the head of the card, its name and its kind, without
+ * long as a tooltip of the app waits. It stays while the pointer is on its shape or on the card itself, and
+ * for the usual second of the app after the pointer has left both, so that a hand crosses from the shape to
+ * the card; another shape takes its place after a rest of its own. It goes at once when the pointer leaves the
+ * frame, at a press, on the card too, at a key, at a touch and when the page moves the frame in its window,
+ * and stays away until a mouse or a pen moves again with no button held: a finger brings no card. At a turn of
+ * the wheel and at any move of the view it goes and the rest begins anew, as on the canvas. A shape that the
+ * reader went to by "Find" counts as pointed at though no mouse points, until a press, a touch, a key or
+ * another shape that the stage lights; a key that is typed into a field is the field's and takes no card
+ * away. It comes and goes at once, with no move. Once it stands in its corner it takes the pointer, so that
+ * the stage lights nothing under it; it holds nothing to press and takes no keyboard. A screen reader is told the head of the card, its name and its kind, without
  * haste, by a line of its own: the card itself is in no region that is spoken, so the words of a person are
  * not read aloud.
  */
@@ -56,7 +64,7 @@ import { hasNeighbours, worthACard } from './worthACard'
 /** Whether a card is drawn now: what yields to it asks here (../turnHint.tsx). */
 export const useCardStands = create<{ stands: boolean }>(() => ({ stands: false }))
 
-/** The whole frame, over the stage: no press meets it or what stands in it. */
+/** The whole frame, over the stage: no press meets it. The card in it takes the pointer once it stands in its corner. */
 const OVER_THE_STAGE: CSSProperties = { position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }
 /** What a screen reader is told when it has nothing else to say: in the page, and not drawn. */
 const SPOKEN: CSSProperties = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' }
@@ -98,8 +106,8 @@ const frameNow = (): Size => ({ width: window.innerWidth, height: window.innerHe
 /** A box of the frame as one word: two are the same where the shape has not moved. */
 const placeWord = (shape: ID): string => JSON.stringify(shapeInFrame(shape))
 
-/** The rows of the card, in the order read; each is a child of the card. */
-function rowsOf(says: CardSays): ReactElement[] {
+/** The rows of the card, in the order read; each is a child of the card. `marked`: the neighbour that is marked on the drawing. */
+function rowsOf(says: CardSays, marked: ID | null): ReactElement[] {
   return [
     <span key="name" style={NAME}>
       {says.name}
@@ -114,7 +122,7 @@ function rowsOf(says: CardSays): ReactElement[] {
           </span>,
         ]
       : []),
-    ...(hasNeighbours(says) ? mapRows(says.map) : []),
+    ...(hasNeighbours(says) ? mapRows(says.map, marked) : []),
     ...(says.inside
       ? [
           <span key="inside" style={UNDER_A_RULE}>
@@ -138,8 +146,9 @@ function inTheFrame(kept: ReturnType<typeof modelKeeps>): ScreenRect[] {
 /** How tall a card may be in a frame: from under the bar of the reader to the lower edge. */
 const tallAtMost = (frame: Size): number => frame.height - UNDER_THE_BAR - FROM_EDGE
 
-function CardOf({ shape, says }: { shape: ID; says: CardSays }) {
-  const rows = useMemo(() => rowsOf(says), [says])
+function CardOf({ shape, says, pointerOn }: { shape: ID; says: CardSays; pointerOn: (is: boolean) => void }) {
+  const marked = useSyncExternalStore(onPeeked, peekedNow)?.shape ?? null
+  const rows = useMemo(() => rowsOf(says, marked), [says, marked])
   const card = useRef<HTMLDivElement>(null)
   /** How many rows are drawn, once all of them are laid out and measured. */
   const [whole, setWhole] = useState<{ of: CardSays; rows: number } | null>(null)
@@ -170,8 +179,28 @@ function CardOf({ shape, says }: { shape: ID; says: CardSays }) {
   const lessMotion = useReducedMotion()
   const drawing = useDoc((s) => s.doc)
   useLayoutEffect(() => cardTellsTheWay(pageFlow, { shape, says, placed, lessMotion, drawing }), [shape, says, placed, lessMotion, drawing])
+  useEffect(() => rowsAre(says), [says])
+  // The pointer is on no card that is gone, and what its hand marked goes with it.
+  useEffect(
+    () => () => {
+      pointerOn(false)
+      handGoes()
+    },
+    [pointerOn],
+  )
+  const left = (): void => {
+    pointerOn(false)
+    handLeaves()
+  }
   return (
-    <div ref={card} data-card="shape" style={{ ...CARD, ...(place ?? NOT_PLACED) }}>
+    <div
+      ref={card}
+      data-card="shape"
+      style={place ? { ...CARD, ...place, pointerEvents: 'auto' } : { ...CARD, ...NOT_PLACED }}
+      onPointerEnter={() => pointerOn(true)}
+      onPointerLeave={left}
+      onPointerMove={(move) => handMoves(shape, move.currentTarget, move.nativeEvent)}
+    >
       {drawn === null ? rows : rows.slice(0, drawn)}
       {drawn !== null && drawn < rows.length && <span style={KIND}>{CUT_SHORT}</span>}
     </div>
@@ -191,12 +220,17 @@ export function ShapeCard() {
   /** The shape that the reader went to by "Find", which lit it: it counts as pointed at while the stage lights it. */
   const [found, setFound] = useState<ID | null>(null)
   if (found !== null && pointed !== found) setFound(null)
+  const [onCard, setOnCard] = useState(false)
   useLayoutEffect(() => {
     const goes = (): void => {
       setAway(true)
       setFound(null)
+      setRested(null)
     }
-    const moved = (): void => setMoves((count) => count + 1)
+    const moved = (): void => {
+      setMoves((count) => count + 1)
+      setRested(null)
+    }
     const over = (pointer: PointerEvent): void => {
       if (pointer.buttons === 0) setAway(false)
     }
@@ -205,16 +239,21 @@ export function ShapeCard() {
   useEffect(() => {
     if (pointed === null || (away && pointed !== found)) return
     const rest = window.setTimeout(() => setRested(pointed), HOVER_DELAY)
-    return () => {
-      window.clearTimeout(rest)
-      setRested(null)
-    }
+    return () => window.clearTimeout(rest)
   }, [pointed, away, moves, found])
+  // The pointer has left both the shape and its card: the card stays for the usual second, in which a hand reaches it.
+  useEffect(() => {
+    if (rested === null || pointed === rested || onCard) return
+    const stay = window.setTimeout(() => setRested(null), USUAL_STAY_MS)
+    return () => window.clearTimeout(stay)
+  }, [rested, pointed, onCard])
   useEffect(() => {
     if (rested === null) return
     const stoodAt = placeWord(rested)
     return addAfterEffect(() => {
-      if (placeWord(rested) !== stoodAt) setMoves((count) => count + 1)
+      if (placeWord(rested) === stoodAt) return
+      setMoves((count) => count + 1)
+      setRested(null)
     })
   }, [rested])
   const doc = useDoc((s) => s.doc)
@@ -225,7 +264,7 @@ export function ShapeCard() {
   if (!stageIsAReaders()) return null
   return (
     <div style={OVER_THE_STAGE}>
-      {rested !== null && says && <CardOf key={rested} shape={rested} says={says} />}
+      {rested !== null && says && <CardOf key={rested} shape={rested} says={says} pointerOn={setOnCard} />}
       <div aria-live="polite" style={SPOKEN}>
         {says ? spokenOf(says) : ''}
       </div>

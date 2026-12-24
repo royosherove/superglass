@@ -102,11 +102,21 @@ describe('ExamplesDialog', () => {
   it('shows the release rolled out in steps under “Operations”, its four phases said first of its facts', () => {
     open()
     show('Operations')
-    expect(shown()).toEqual(['release-in-steps'])
+    expect(shown()).toEqual(['release-in-steps', 'watched-service-in-layers'])
     const release = card('release-in-steps')
     expect(release.querySelector('.ex-card__name')?.textContent).toBe('A release, rolled out in steps')
     expect(release.querySelector('.ex-card__desc')?.textContent).toBe('A new version takes over from the old one in phases: one server first, then half of them, then all.')
     expect(release.querySelector('.ex-card__meta')?.textContent).toBe('4 phases, 1 layer, 12 shapes')
+  })
+
+  it('shows the watched service in layers second under “Operations”, and not on “Start here”, its two layers said first of its facts', () => {
+    open()
+    expect(shown()).not.toContain('watched-service-in-layers')
+    show('Operations')
+    const service = card('watched-service-in-layers')
+    expect(service.querySelector('.ex-card__name')?.textContent).toBe('A watched service in layers')
+    expect(service.querySelector('.ex-card__desc')?.textContent).toBe('A rentals service on two layers: dotted lines lead down from two checks to the load balancer and the server, none to the database.')
+    expect(service.querySelector('.ex-card__meta')?.textContent).toBe('2 layers, 7 shapes')
   })
 
   it('shows the booking site from one server to two regions under “Cloud” alone, before the move to the cloud, and not on “Start here”, its three phases said first of its facts', () => {

@@ -65,8 +65,9 @@ export const notForHandingOut = (viewer: string, builtIn: string): string[] => [
 
 /**
  * The most that the viewer's file may weigh, as written and as gzip packs it. The build fails past either.
- * They stand a little over what the build for production measured (8,611,420 and 2,641,601); a cut of weight
+ * They stand a little over what the build for production measured (8,714,874 and 2,724,096); a cut of weight
  * leaves them where they stand: a decision and a commit of their own lower them after the cut is measured,
- * and nothing raises them without a word.
+ * and nothing raises them without a word. Raised once, from 8,888,000 and 2,726,000, when the card of a shape,
+ * its lit neighbour and a block that plays by itself had come into the viewer.
  */
-export const VIEWER_BUDGET = { written: 8_888_000, packed: 2_726_000 } as const
+export const VIEWER_BUDGET = { written: 8_990_000, packed: 2_780_000 } as const

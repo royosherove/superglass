@@ -2,13 +2,30 @@ import { describe, expect, it } from 'vitest'
 import { loadSample } from '../samples'
 import { resolveEdgeFactory } from './factory'
 import { ANSWERED_BY_EVERY_OBJECT } from '../testing/answeredByEveryObject'
-import { fromOutside, neighboursOf } from './neighbours'
+import { connectorsBetween, fromOutside, neighboursOf } from './neighbours'
 import { ownEntry } from './ownEntry'
 import { drawing, wire } from './testing/drawing'
 import type { ArchDocument, EdgeItem, ID } from './types'
 
 /** What a reading says, in short: the connector, the end at the shape and the shape at the far end. */
 const short = (found: ReadonlyArray<{ connector: EdgeItem; end: string; other: { id: ID } }>) => found.map((one) => `${one.connector.id}: ${one.end} of ${one.other.id}`)
+
+describe('the connectors that join a shape and one neighbour of it', () => {
+  /** A press that feeds a bench by two belts and takes one back from it; a bin that the press feeds too; a lamp that nothing joins. */
+  const works = drawing(['press', 'bench', 'bin', 'lamp'], [wire('belt a', 'press', 'bench'), wire('chute', 'press', 'bin'), wire('belt b', 'press', 'bench'), wire('scrap', 'bench', 'press'), wire('round', 'press', 'press')])
+
+  it('are all that join the two, whichever way each leads, in the order the document keeps them, and the same from either shape', () => {
+    expect([connectorsBetween(works, 'press', 'bench'), connectorsBetween(works, 'bench', 'press'), connectorsBetween(works, 'press', 'bin')]).toEqual([['belt a', 'belt b', 'scrap'], ['belt a', 'belt b', 'scrap'], ['chute']])
+  })
+
+  it('are none for two shapes that nothing joins, for a shape and itself, and for a shape that is not there', () => {
+    expect([connectorsBetween(works, 'press', 'lamp'), connectorsBetween(works, 'press', 'press'), connectorsBetween(works, 'press', 'kettle'), connectorsBetween(works, 'kettle', 'press')]).toEqual([[], [], [], []])
+  })
+
+  it.each(ANSWERED_BY_EVERY_OBJECT)('reads no shape by a name that every object answers: name %i', (_place, name) => {
+    expect(connectorsBetween(works, 'press', name)).toEqual([])
+  })
+})
 
 describe('the connectors that join a shape to other shapes', () => {
   it('names the end that is at the shape: a connector that ends there comes with its target, one that starts there with its source', () => {

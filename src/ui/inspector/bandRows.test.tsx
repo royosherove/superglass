@@ -109,7 +109,7 @@ afterEach(() => {
 /** What a plain connector shows in each part, as before bands had options of their own: fields, named controls, buttons. */
 const PLAIN_SHOWS: Record<'line' | 'ends' | 'flow', Omit<Shown, 'text'>> = {
   line: {
-    fields: ['Path', 'Line', 'Dashes', 'Start head', 'End head', 'Text size', 'Text colours', 'Opacity'],
+    fields: ['Path', 'Line', 'Dashes', 'Trusts', 'Start head', 'End head', 'Text size', 'Text colours', 'Opacity'],
     controls: ['Right-angled', 'Straight', 'Curved: one bow where the two ends face each other, rounded corners elsewhere', 'Line colour: Auto', 'Line width', 'Solid', 'Dashed', 'Dotted', 'Text size', 'Text colour: Auto', 'Text background: Auto'],
     buttons: ['AAuto', 'None', 'Arrow', 'A', 'A', REVERSE_TITLE],
   },

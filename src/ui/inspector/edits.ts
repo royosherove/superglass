@@ -7,6 +7,7 @@ import { accountIdOf, isAccountId, isAccountZone } from '../../model/accountId'
 import { kindHasBody } from '../../geometry/shapes3d'
 import { KINDS } from '../../model/defaults'
 import type { SaidHeads } from '../../model/headsSaid'
+import type { LineMeaning } from '../../model/lineMeaning'
 import { movableIds as movableIn } from '../../model/lineUp'
 import { ownEntry } from '../../model/ownEntry'
 import { reversedInPlace } from '../../model/reverse'
@@ -396,6 +397,27 @@ export function setEdgeLabel(ids: readonly ID[], text: string): void {
       edge.label = label
       // The key goes: no place is left behind with no value.
       delete edge.labelAlong
+    }
+  })
+}
+
+/**
+ * Lays what connectors say of their two shapes, or takes it off where no word is given. Connectors that say it
+ * already are left alone, so a press that changes nothing files no undo step; the others change in one. The word
+ * is laid alone: no dash, head, width or flow moves with it.
+ */
+export function setEdgeMeaning(ids: readonly ID[], word: LineMeaning | undefined): void {
+  const { doc } = useDoc.getState()
+  const targets = ids.filter((id) => {
+    const edge = ownEntry(doc.edges, id)
+    return edge !== undefined && (word === undefined ? Object.hasOwn(edge, 'means') : edge.means !== word)
+  })
+  if (targets.length === 0) return
+  useDoc.getState().apply((draft) => {
+    for (const id of targets) {
+      // Taken off, the key goes: a connector that says nothing keeps no word with no value.
+      if (word === undefined) delete draft.edges[id].means
+      else draft.edges[id].means = word
     }
   })
 }

@@ -1,0 +1,37 @@
+import { readCopiedShape } from './copied'
+import { copiedShapeId } from './id'
+import type { ShapeLists, ShapeSaid } from './shape'
+
+/**
+ * The concept of a shape that a copied pack brings, made in this one place for whoever lays such a shape. It is
+ * what the app's reader of a copied shape wrote of the file's text, under the id that names the pack: nothing of
+ * the text is parsed or kept beside it. A file that loads nothing of the model's catalogue: its caller hands the
+ * lists that the reader takes its words from, and the pack's name as the caller shows it.
+ */
+
+/** A pack's shape under the name a person reads: its own and its pack's, so that whose it is always shows. */
+export const copiedShapeName = (shape: string, pack: string): string => `${shape} · ${pack}`
+
+/** A shape of a copied pack as it is laid. */
+export interface CopiedConcept<Kind extends string, Group extends string> {
+  /** What the model holds of the shape: all that its file says but its run, under the id and the name that say its pack. */
+  concept: Omit<ShapeSaid<Kind, Group>, 'run'>
+  /** The shape's own name, as its file says it. */
+  own: string
+  /** What its file says of a run; left out where the file says nothing of one. */
+  run?: NonNullable<ShapeSaid<Kind, Group>['run']>
+}
+
+/**
+ * The shape that one file of the pack in `folder` brings, named with `pack`: the pack's name as its caller shows
+ * it. Null where the folder's name or the file's cannot stand in an id, or where the reader refuses the text.
+ */
+export function copiedConcept<Kind extends string, Group extends string>(folder: string, file: { id: string; text: string }, pack: string, lists: ShapeLists<Kind, Group>): CopiedConcept<Kind, Group> | null {
+  const id = copiedShapeId(folder, file.id)
+  const taken = readCopiedShape(file.id, file.text, lists)
+  if (id === null || !taken.ok) return null
+  const { run, ...said } = taken.shape
+  // A size or a data flow may be the very object of the shape the file is like: the made shape holds its own.
+  const concept = { ...said, ...(said.size && { size: { ...said.size } }), ...(said.sim && { sim: { ...said.sim } }), id, name: copiedShapeName(said.name, pack) }
+  return { concept, own: said.name, ...(run && { run }) }
+}

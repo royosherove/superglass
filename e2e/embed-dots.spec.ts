@@ -130,10 +130,12 @@ async function restOn(page: Page, stage: Frame, shape: string): Promise<void> {
   await expect.poll(() => handle(stage, '__lit')).toBe(shape)
 }
 
-/** The mouse leaves every shape: it goes to the lower left corner of the frame. */
-async function moveOff(page: Page): Promise<void> {
+/** The mouse leaves every shape and the card, which takes the pointer: it goes to a lower corner of the frame, the one that the card does not stand in. */
+async function moveOff(page: Page, card: Locator): Promise<void> {
   const frame = (await frameIn(page).boundingBox())!
-  await page.mouse.move(frame.x + 12, frame.y + frame.height - 12, { steps: 3 })
+  const stands = (await card.boundingBox())!
+  const left = stands.x + stands.width / 2 > frame.x + frame.width / 2
+  await page.mouse.move(left ? frame.x + 12 : frame.x + frame.width - 12, frame.y + frame.height - 12, { steps: 3 })
 }
 
 for (const [view, title] of [
@@ -156,8 +158,8 @@ for (const [view, title] of [
     expect([up.connectors, up.still, up.dots > 0, up.asked > before]).toEqual([3, false, true, true])
     await expect.poll(async () => (await dotsOf(stage)).asked).toBeGreaterThan(up.asked)
 
-    // Off the shape: the card goes, and the dots with it.
-    await moveOff(page)
+    // Off the shape and the card: the card goes after its second, and the dots with it.
+    await moveOff(page, card)
     await expect(card).toHaveCount(0)
     await expect.poll(async () => (await dotsOf(stage)).visible).toBe(false)
     const after = await askedAtRest(stage)
@@ -180,7 +182,7 @@ test('where less motion is asked one arrowhead stands still on each connector of
   const { connectors, dots, still } = await dotsOf(stage)
   expect([connectors, dots, still, whileUp]).toEqual([3, 3, true, before])
 
-  await moveOff(page)
+  await moveOff(page, card)
   await expect(card).toHaveCount(0)
   await expect.poll(async () => (await dotsOf(stage)).visible).toBe(false)
   expect([await askedAtRest(stage), said]).toEqual([before, []])
@@ -198,7 +200,9 @@ test('a shape that a use alone joins has its card and no mark on the drawing, an
   const atTheCrane = await askedAtRest(stage)
   expect([(await dotsOf(stage)).visible, atTheCrane]).toEqual([false, before])
 
-  // The buoy: the stage lights it, and no card comes however long the mouse rests.
+  // The buoy, once the mouse has left the card of the crane, which takes the pointer where it stands: the stage lights it, and no card comes however long the mouse rests.
+  await moveOff(page, card)
+  await expect(card).toHaveCount(0)
   await restOn(page, stage, 'buoy')
   await page.waitForTimeout(1200)
   expect([await handle(stage, '__lit'), await card.count(), (await dotsOf(stage)).visible, await askedAtRest(stage), said]).toEqual(['buoy', 0, false, before, []])

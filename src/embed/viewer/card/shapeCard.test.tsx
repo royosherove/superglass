@@ -6,12 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createLayer, createNode } from '../../../model/defaults'
 import { drawing, storeys, wire } from '../../../model/testing/drawing'
 import type { ArchDocument, ExplanationBlock, ID } from '../../../model/types'
+import { onPeeked, peekedNow } from '../../../peek/peeked'
+import { AWAY_MS, REST_MS, WAKE_PX } from '../../../peek/rule'
 import { sayOfModel } from '../../../scene/miniature/state'
 import { aReaderLooks } from '../../../scene/readersStage'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { HOVER_DELAY } from '../../../ui/kit/Tooltip'
 import { pageFlow } from '../../../ui/neighbours/flowPlace'
+import { USUAL_STAY_MS } from '../../../ui/whatIs/staysFor'
 import { tellFound } from '../frameHearing'
 import type { ScreenRect } from '../../../ui/inspector/anchor'
 import { FROM_EDGE, UNDER_THE_BAR } from './cardPlace'
@@ -21,7 +24,18 @@ import { CUT_SHORT, HOLDS, ShapeCard } from './shapeCard'
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
 /** Where the shapes stand in the frame, for want of a stage, what runs after each picture of it, and of how many rows each measuring of a card was. */
-const stage = vi.hoisted(() => ({ box: null as ScreenRect | null, afterPicture: new Set<() => void>(), measured: [] as number[] }))
+const stage = vi.hoisted(() => ({ box: null as ScreenRect | null, afterPicture: new Set<() => void>(), measured: [] as number[], reckoned: 0 }))
+// How often the connectors between two shapes were reckoned.
+vi.mock('../../../model/neighbours', async (original) => {
+  const model = await original<typeof import('../../../model/neighbours')>()
+  return {
+    ...model,
+    connectorsBetween: (...given: Parameters<typeof model.connectorsBetween>) => {
+      stage.reckoned += 1
+      return model.connectorsBetween(...given)
+    },
+  }
+})
 vi.mock('./shapeInFrame', () => ({ shapeInFrame: () => stage.box }))
 // The stage fills the frame: a point of it is that point of the frame.
 vi.mock('../../../scene/bridge', async (original) => ({ ...(await original<object>()), stageOnPage: () => ({ width: window.innerWidth, height: window.innerHeight, toPage: (x: number, y: number) => ({ x, y }) }) }))
@@ -115,6 +129,10 @@ function restsOn(shape: ID): void {
   waits(HOVER_DELAY)
 }
 
+/** A mouse comes onto an element from outside the page, or leaves it for there. */
+const pointerComesOn = (at: Element | null): void => happens('pointerover', { pointerType: 'mouse', relatedTarget: document.body }, at ?? undefined)
+const pointerLeaves = (at: Element | null): void => happens('pointerout', { pointerType: 'mouse', relatedTarget: document.body }, at ?? undefined)
+
 /** The line that a screen reader is told. */
 const spoken = () => document.querySelector<HTMLElement>('[aria-live]')
 const card = () => document.querySelector<HTMLElement>('[data-card="shape"]')
@@ -126,6 +144,7 @@ beforeEach(() => {
   stage.box = { left: 300, top: 200, right: 380, bottom: 260 }
   stage.afterPicture.clear()
   stage.measured.length = 0
+  stage.reckoned = 0
   useUI.setState({ hoveredNodeId: null })
 })
 afterEach(() => {
@@ -183,17 +202,46 @@ describe('the card of a shape of an embedded diagram', () => {
     expect(card()?.textContent?.length).toBeLessThan(200)
   })
 
-  it('goes when the pointer leaves the shape, and comes for the next shape after a rest of its own', () => {
+  it('stays for the usual second after the pointer has left the shape and is gone after it; the next shape takes its place after a rest of its own', () => {
     const doc = kilnAnd('glaze')
     doc.nodes.glaze = { ...doc.nodes.glaze, state: 'built' }
     mounted(doc)
     restsOn('kiln')
     stageLights(null)
-    const left = card()
+    waits(USUAL_STAY_MS - 1)
+    const stays = lines()
+    waits(1)
+    const gone = card()
+    restsOn('kiln')
     stageLights('glaze')
-    const atOnce = card()
-    waits(HOVER_DELAY)
-    expect([left, atOnce, lines()]).toEqual([null, null, ['glaze', 'State: built']])
+    waits(HOVER_DELAY - 1)
+    const crossing = lines()
+    waits(1)
+    expect([stays, gone, crossing, lines()]).toEqual([KILN, null, KILN, ['glaze', 'State: built']])
+  })
+
+  it('stands for as long as the pointer is on it, ten seconds as one, and for the usual second after the pointer has left it', () => {
+    mounted(kilnAnd())
+    restsOn('kiln')
+    pointerComesOn(card())
+    stageLights(null)
+    waits(10_000)
+    const held = lines()
+    pointerLeaves(card())
+    waits(USUAL_STAY_MS - 1)
+    const stays = lines()
+    waits(1)
+    expect([held, stays, card()]).toEqual([KILN, KILN, null])
+  })
+
+  it('stays when the pointer comes back to its shape within the second', () => {
+    mounted(kilnAnd())
+    restsOn('kiln')
+    stageLights(null)
+    waits(USUAL_STAY_MS - 1)
+    stageLights('kiln')
+    waits(USUAL_STAY_MS * 3)
+    expect(lines()).toEqual(KILN)
   })
 
   it.each([
@@ -306,7 +354,7 @@ describe('the card of a shape of an embedded diagram', () => {
     restsOn('kiln')
     expect([card()?.style.top, card()?.style.right]).toEqual([`${UNDER_THE_BAR}px`, `${FROM_EDGE}px`])
     stage.box = { left: 200, top: 70, right: 280, bottom: 130 }
-    stageLights(null)
+    act(() => stage.afterPicture.forEach((run) => run()))
     restsOn('kiln')
     expect([card()?.style.bottom, card()?.style.left, card()?.style.top]).toEqual([`${FROM_EDGE}px`, `${FROM_EDGE}px`, ''])
   })
@@ -340,12 +388,19 @@ describe('the card of a shape of an embedded diagram', () => {
     expect(card()?.style.visibility).toBe('hidden')
   })
 
-  it('takes no pointer and no keyboard', () => {
+  it('takes the pointer once it stands in its corner, and the frame over the stage takes none; nothing in it can be pressed or takes the keyboard', () => {
     mounted(kilnOfFive())
     restsOn('kiln')
     const over = card()?.parentElement
-    expect([over?.style.pointerEvents, card()?.style.pointerEvents]).toEqual(['none', ''])
-    expect(over?.querySelector('a, button, input, select, textarea, [tabindex], [href], [contenteditable]')).toBeNull()
+    expect([over?.style.pointerEvents, card()?.style.pointerEvents]).toEqual(['none', 'auto'])
+    expect(over?.querySelector('a, button, input, select, textarea, [tabindex], [href], [contenteditable], [role]')).toBeNull()
+  })
+
+  it('takes no pointer where no corner has room for it', () => {
+    standsAt('group', { left: 0, top: 0, right: 760, bottom: 480 })
+    mounted(kilnAnd())
+    restsOn('kiln')
+    expect([card()?.style.visibility, card()?.style.pointerEvents]).toEqual(['hidden', ''])
   })
 
   it('has no card for a plain lone shape, whose name the shape shows itself, and tells a screen reader nothing of it', () => {
@@ -434,6 +489,7 @@ describe('the card of a shape of an embedded diagram', () => {
     waits(HOVER_DELAY)
     expect(spoken()?.textContent).toBe(`Loading door, ${cardSays(doc, 'door')?.kind}`)
     stageLights(null)
+    waits(USUAL_STAY_MS)
     expect(spoken()?.textContent).toBe('')
   })
 
@@ -551,7 +607,13 @@ describe('the card of a shape of an embedded diagram and the way of the connecto
   afterEach(() => vi.unstubAllGlobals())
 
   it.each([
-    ['the pointer leaves the shape', () => stageLights(null)],
+    [
+      'the pointer has left the shape for the usual second',
+      () => {
+        stageLights(null)
+        waits(USUAL_STAY_MS)
+      },
+    ],
     ['a button is pressed', () => happens('pointerdown', { pointerType: 'mouse' }, document.body)],
     ['a key is pressed that is typed into no field', () => happens('keydown', {}, window)],
     ['the wheel turns', () => happens('wheel', {}, document.body)],
@@ -575,5 +637,205 @@ describe('the card of a shape of an embedded diagram and the way of the connecto
     mounted(loomWith(null))
     restsOn('loom')
     expect([alone, card()?.style.visibility, shown()]).toEqual([[KILN, null], 'hidden', null])
+  })
+})
+
+describe('the card of a shape of an embedded diagram and the neighbour that its small map points at', () => {
+  /** A mill: grain comes by one connector and water by two; flour goes to the bakery and crumbs come back from it. */
+  const mill = (): ArchDocument =>
+    drawing(['grain', 'water', 'mill', 'bakery'], [wire('sacks', 'grain', 'mill'), wire('race', 'water', 'mill'), wire('sluice', 'water', 'mill'), wire('flour', 'mill', 'bakery'), wire('crumbs', 'bakery', 'mill')])
+  /** The rows of the card of that mill. */
+  const MILL = ['mill', 'Comes in · 3', 'grain', 'water 2 connectors', 'bakery', 'Goes out · 1', 'bakery']
+
+  /** The rows of a neighbour by its name: one for each side that it stands on. */
+  const rowsOf = (name: string): HTMLElement[] => [...(card()?.querySelectorAll<HTMLElement>('[data-tile]') ?? [])].filter((row) => row.querySelector('bdi')?.textContent === name)
+  const mouseAt = (at: Element | null | undefined, x: number, y = 0): void => happens('pointermove', { pointerType: 'mouse', buttons: 0, clientX: x, clientY: y }, at ?? undefined)
+  /** The hand comes onto the card at a row and moves on it, further than a hand at rest drifts. */
+  function wakesOn(row: Element | undefined, y = 0): void {
+    pointerComesOn(row ?? null)
+    mouseAt(row, 100, y)
+    mouseAt(row, 101 + WAKE_PX, y)
+  }
+  /** What the page says is marked on the drawing. */
+  const marked = () => peekedNow()
+  /** Each child of a card 23 px under the one before it and 19 px tall, as a page lays the rows out. */
+  function rowsHaveBoxes(): void {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const at = [...(this.parentElement?.children ?? [])].indexOf(this)
+      return { left: 0, right: 240, top: at * 23, bottom: at * 23 + 19 } as DOMRect
+    })
+  }
+
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }))
+
+  it('a pointer on the row of a neighbour says that neighbour and the connectors that join the two: one, two, and one each way from either row', () => {
+    mounted(mill())
+    restsOn('mill')
+    wakesOn(rowsOf('grain')[0])
+    const one = marked()
+    mouseAt(rowsOf('water')[0], 120)
+    const two = marked()
+    mouseAt(rowsOf('bakery')[0], 130)
+    const eachWay = marked()
+    mouseAt(rowsOf('bakery')[1], 140)
+    expect([one, two, eachWay, marked() === eachWay]).toEqual([{ shape: 'grain', connectors: ['sacks'] }, { shape: 'water', connectors: ['race', 'sluice'] }, { shape: 'bakery', connectors: ['flour', 'crumbs'] }, true])
+  })
+
+  it('a card that came under a pointer at rest says nothing until the hand has moved past 6 px on a row', () => {
+    mounted(mill())
+    restsOn('mill')
+    const row = rowsOf('grain')[0]
+    pointerComesOn(row)
+    mouseAt(row, 100)
+    mouseAt(row, 100 + WAKE_PX)
+    const drifted = marked()
+    mouseAt(row, 102 + WAKE_PX)
+    expect([WAKE_PX, drifted, marked()?.shape]).toEqual([6, null, 'grain'])
+  })
+
+  it('a hand that crosses three rows moves the mark from shape to shape, never empty in the gaps between them, and the mark goes at once on the rest of the card', () => {
+    mounted(mill())
+    restsOn('mill')
+    rowsHaveBoxes()
+    const said: (ID | null)[] = []
+    const stop = onPeeked(() => said.push(marked()?.shape ?? null))
+    // The rows of grain, water and the bakery are the third to the fifth child: 46 to 65, 69 to 88 and 92 to 111.
+    wakesOn(rowsOf('grain')[0], 50)
+    mouseAt(card(), 110, 67)
+    mouseAt(rowsOf('water')[0], 112, 75)
+    mouseAt(card(), 114, 90)
+    mouseAt(rowsOf('bakery')[0], 116, 100)
+    const crossed = [...said]
+    mouseAt(card()?.children[0], 118, 10)
+    stop()
+    expect([crossed, said.slice(crossed.length)]).toEqual([['grain', 'water', 'bakery'], [null]])
+  })
+
+  it('on a head of the map the mark stays for the rest of the rule and then goes', () => {
+    mounted(mill())
+    restsOn('mill')
+    rowsHaveBoxes()
+    wakesOn(rowsOf('grain')[0], 50)
+    mouseAt(card()?.children[1], 110, 30)
+    waits(REST_MS - 1)
+    const resting = marked()?.shape
+    waits(1)
+    expect([resting, marked()]).toEqual(['grain', null])
+  })
+
+  it('a hand that leaves the card from a row empties what is marked at once; one that rested on the row first, after the second of the rule and not before', () => {
+    mounted(mill())
+    restsOn('mill')
+    const row = rowsOf('grain')[0]
+    wakesOn(row)
+    const before = marked()?.shape
+    pointerLeaves(card())
+    const atOnce = marked()
+    pointerComesOn(row)
+    mouseAt(row, 140)
+    waits(REST_MS)
+    pointerLeaves(card())
+    waits(AWAY_MS - 1)
+    const stays = marked()?.shape
+    waits(1)
+    expect([before, atOnce, stays, marked(), lines()]).toEqual(['grain', null, 'grain', null, MILL])
+  })
+
+  it('the row that is pointed at wears the colours of what is selected; the card has the children that it had, and no row is taller', () => {
+    mounted(mill())
+    restsOn('mill')
+    const row = rowsOf('grain')[0]
+    const plain = { rows: card()?.children.length, style: row.style.cssText }
+    wakesOn(row)
+    const { backgroundColor, color } = rowsOf('grain')[0].style
+    expect([backgroundColor.toLowerCase(), color.toLowerCase(), lines(), card()?.children.length]).toEqual(['highlight', 'highlighttext', MILL, plain.rows])
+    expect(rowsOf('grain')[0].style.cssText.replace(/\s*(background-color|color): [^;]+;/g, '').trim()).toBe(plain.style.replace(/\s*(background-color|color): [^;]+;/g, '').trim())
+    expect(rowsOf('water')[0].style.backgroundColor).toBe('')
+  })
+
+  it('the row of the other neighbours, a head and a neighbour that the drawing does not show say nothing', () => {
+    const doc = kilnOfMany()
+    doc.layers.push({ ...createLayer('Loft', 1, 'loft'), visible: false })
+    doc.nodes.sieve = createNode({ id: 'sieve', layerId: 'loft', kind: 'box', label: 'sieve' })
+    doc.edges = { hidden: wire('hidden', 'sieve', 'kiln'), ...doc.edges }
+    mounted(doc, { width: 760, height: 900 })
+    restsOn('kiln')
+    const rows = [...(card()?.children ?? [])]
+    const head = rows.find((row) => row.textContent?.startsWith('Comes in'))
+    const more = rows.find((row) => row.textContent?.startsWith('and '))
+    const notShown = card()?.querySelector('[data-tile="not shown"]')
+    pointerComesOn(head ?? null)
+    const said = [head, more, notShown].map((row, at) => {
+      mouseAt(row, 100 + at * 20)
+      mouseAt(row, 110 + at * 20)
+      return marked()
+    })
+    expect([head === undefined, more === undefined, notShown?.textContent, said]).toEqual([false, false, 'sieve On a hidden layer', [null, null, null]])
+  })
+
+  it.each([
+    ['the pointer leaves the frame', () => happens('pointerleave')],
+    ['a button is pressed on the card', () => happens('pointerdown', { pointerType: 'mouse' }, card() ?? undefined)],
+    ['a key is pressed', () => happens('keydown', {}, window)],
+    ['a finger touches', () => happens('pointerdown', { pointerType: 'touch' }, document.body)],
+    ['the wheel turns', () => happens('wheel', {}, card() ?? undefined)],
+    [
+      'the view moves',
+      () => {
+        stage.box = { left: 310, top: 200, right: 390, bottom: 260 }
+        act(() => stage.afterPicture.forEach((run) => run()))
+      },
+    ],
+  ])('with the pointer on the card, the card goes at once when %s, and nothing stays marked', (_, goes) => {
+    mounted(mill())
+    restsOn('mill')
+    stageLights(null)
+    wakesOn(rowsOf('grain')[0])
+    const up = [lines(), marked()?.shape]
+    goes()
+    expect([up, card(), marked()]).toEqual([[MILL, 'grain'], null, null])
+  })
+
+  it('a card that came by Find takes the pointer and marks a neighbour the same', () => {
+    mounted(mill())
+    stageLights('mill')
+    act(() => tellFound(window, 'mill'))
+    waits(HOVER_DELAY)
+    wakesOn(rowsOf('water')[0])
+    expect([card()?.style.pointerEvents, marked()?.shape]).toEqual(['auto', 'water'])
+  })
+
+  it('a card that lists no neighbour stays under the pointer by the same rule and marks nothing', () => {
+    mounted(kilnAnd())
+    restsOn('kiln')
+    stageLights(null)
+    wakesOn(card()?.children[0])
+    waits(10_000)
+    expect([lines(), marked()]).toEqual([KILN, null])
+  })
+
+  it.each([
+    ['the name of the chain of every object', ['__proto__']],
+    ['the name of what makes an object', ['constructor']],
+    ['81 letters', [Array.from({ length: 81 }, () => 'q').join('')]],
+    ['a break of the line', [`pier${String.fromCharCode(10)}head`]],
+  ])('a neighbour whose id is %s: no attribute of the page holds the id, and what is marked holds it to the letter', (_, [id]) => {
+    const doc = drawing(['mill'], [wire('odd', 'mill', id)])
+    Object.defineProperty(doc.nodes, id, { value: createNode({ id, layerId: doc.layers[0].id, kind: 'box', label: 'vane' }), enumerable: true, configurable: true, writable: true })
+    mounted(doc)
+    restsOn('mill')
+    wakesOn(rowsOf('vane')[0])
+    const written = [...document.querySelectorAll('*')].flatMap((element) => [...element.attributes].map(({ value }) => value))
+    expect([written.filter((value) => value.includes(id)), marked()]).toEqual([[], { shape: id, connectors: ['odd'] }])
+  })
+
+  it('a hundred moves on one row reckon the connectors between the two once, with 500 connectors at the shape of the card too', () => {
+    const spokes = Array.from({ length: 500 }, (_, at) => `spoke ${at}`)
+    mounted(drawing(['hub', ...spokes], spokes.map((spoke, at) => wire(`w${at}`, 'hub', spoke))))
+    restsOn('hub')
+    const row = rowsOf('spoke 0')[0]
+    wakesOn(row)
+    for (let move = 0; move < 100; move += 1) mouseAt(row, 120 + move * 2)
+    expect([marked(), stage.reckoned]).toEqual([{ shape: 'spoke 0', connectors: ['w0'] }, 1])
   })
 })

@@ -1,15 +1,25 @@
+import { lstat, realpath, stat } from 'node:fs/promises'
+import type { FileHandle } from 'node:fs/promises'
 import path from 'node:path'
+import { modelNeedsDiagramWords, modelOutsideWords, modelStandsWords, notAddedWords, refusalNamed } from '../../src/drop/modelWords'
+import { becomes } from '../../src/drop/plan'
+import { tell, TELL_BYTES } from '../../src/drop/tell'
+import { FORMS_READ, shapeNameOf } from '../../src/drop/words'
 import { dataUrl } from '../../src/files/base64'
 import type { FileCard } from '../../src/files/card'
 import { HEAD_BYTES, isPicture, typeOfBytes, UNKNOWN_TYPE } from '../../src/files/kinds'
 import { FILE_LIMITS } from '../../src/files/limits'
+import { MODEL_LIMITS } from '../../src/solid/model/limits'
 import { pictureFootprint, pictureSize } from '../../src/files/pictureSize'
 import type { PictureSize } from '../../src/files/pictureSize'
 import { cleanName } from '../../src/files/table'
+import type { FileSolid } from '../../src/files/table'
 import { fileWords, sizeWords } from '../../src/files/words'
+import { pathUnder } from '../../server/agent/file'
 import { keepFile, StoreFull, storedFiles, storeLimit } from '../../server/files'
 import type { StoredFile } from '../../server/files'
 import { show } from '../../src/api/fields'
+import type { ModelRefusal } from '../../src/solid/model/index'
 import { NAME } from '../../src/name.mjs'
 import { text } from '../args'
 import { ServerError } from '../client'
@@ -17,11 +27,13 @@ import { DIAGRAM_ARGUMENT, GLOBAL_HELP, identity } from '../command'
 import type { Command, Context } from '../command'
 import { CliError, EXIT, toCliError, UsageError } from '../errors'
 import { plural, resultLine, sentence, table } from '../format'
-import { bytesOf, PIPE_WITHIN } from '../files'
+import { bytesOf, bytesStillOpen, PIPE_WITHIN } from '../files'
+import type { BytesStillOpen, Taken } from '../files'
 import { commandName } from '../host/installed'
 import type { Io } from '../io'
+import { readModelInThread } from '../modelThread'
 import { describeWhere, expandHome, openDiagram, resolveWhere } from '../where'
-import type { Where } from '../where'
+import type { DiagramHandle, Where } from '../where'
 
 /**
  * `superglass files`: the files of the workspace's store, which a diagram names from its table of files
@@ -49,13 +61,21 @@ async function listed(where: Where): Promise<StoreList> {
   return { files, bytes: files.reduce((sum, file) => sum + file.bytes, 0), limit: storeLimit() }
 }
 
+/** What the reader takes of a file that is stored: no more than a stored file's bound, refused past it in the store's own sentence. */
+const asStored = (name: string, pipeWithin: number): Taken => ({ most: FILE_LIMITS.file, what: 'a file', tooLargeFor: 'to store', tooLarge: (bytes) => fileWords.tooLarge(name, bytes), pipeWithin })
+
 /**
  * The bytes of the file at a path, as the store takes one: looked at before a byte is read, and read through
  * the one reader that counts, no further than a stored file's bound. A file that holds more is refused in the
  * store's own sentence, and a pipe that is not written to its end within `pipeWithin` in the reader's.
  */
 export function fileBytes(file: string, name: string, pipeWithin = PIPE_WITHIN): Promise<Buffer> {
-  return bytesOf(file, { most: FILE_LIMITS.file, what: 'a file', tooLargeFor: 'to store', tooLarge: (bytes) => fileWords.tooLarge(name, bytes), pipeWithin })
+  return bytesOf(file, asStored(name, pipeWithin))
+}
+
+/** The same bytes, with the plain file that they were read through still open: `files add` closes it at its end. */
+export function fileStillOpen(file: string, name: string, pipeWithin = PIPE_WITHIN): Promise<BytesStillOpen> {
+  return bytesStillOpen(file, asStored(name, pipeWithin))
 }
 
 export async function stored(where: Where, bytes: Buffer, name: string): Promise<FileCard> {
@@ -92,26 +112,105 @@ function pictureHeld(bytes: Buffer, name: string): PictureSize | null {
   return size
 }
 
-/**
- * Adds a picture shape that shows the file to a diagram. In a workspace the file is stored first and the shape
- * names its card; a diagram that is a file of its own, with no workspace, keeps the bytes inside itself.
- */
-async function addToDiagram(ctx: Context, bytes: Buffer, name: string, diagram: string, label: string | undefined) {
-  const handle = await openDiagram(diagram, ctx.globals, ctx.io)
-  // Said here, beginning with the file's name: the operation would say the same under its own number.
+/** What makes a kept file a shape of a diagram, and what the answer says of it beside the lines of the file. */
+interface Shown {
+  /** The fields of the new shape beside its label and its file. */
+  shape: Record<string, unknown>
+  /** The label of the shape, by the name that the file is kept under. */
+  label: (keptAs: string) => string
+  /** What the card of the file says of a 3D model, where it is one. */
+  solid?: FileSolid
+  /** What is said after the lines of the kept file. */
+  said?: readonly string[]
+  /** What the answer of --json says beside the keys of the kept file. */
+  json?: Record<string, unknown>
+}
+
+/** Bytes that a diagram which is a file of its own would keep inside itself are held to what one file may be there. Said here, beginning with the file's name: the operation would say the same under its own number. */
+function heldInside(handle: DiagramHandle, bytes: Uint8Array, name: string): void {
   if (handle.kind === 'file' && bytes.length > FILE_LIMITS.inside) throw new CliError(fileWords.tooLargeInside(name, bytes.length), EXIT.refused)
-  const natural = pictureHeld(bytes, name)
+}
+
+/**
+ * Keeps bytes with a diagram and adds the one shape that shows them. In a workspace they are stored first and
+ * the shape names their card; a diagram that is a file of its own, with no workspace, keeps them inside itself.
+ */
+async function keptAndShown(ctx: Context, handle: DiagramHandle, bytes: Buffer, name: string, shown: Shown) {
   // Where the work happens was said once, as the diagram was found.
   const kept = handle.kind === 'file' ? null : await add(ctx, bytes, name, () => undefined)
   // Kept inside the diagram, the file goes by the name that the diagram's table of files keeps for it.
   const inside = cleanName(name)
-  const file = kept ? { hash: kept.card.hash, bytes: kept.card.bytes, type: kept.card.type, name: kept.card.name } : { name: inside, data: dataUrl(UNKNOWN_TYPE, bytes) }
-  const applied = await handle.apply([{ op: 'addShape', kind: 'image', label: label ?? (kept ? name : inside), file, ...(natural === null ? {} : { size: pictureFootprint(natural) }) }]).catch((error: unknown) => {
+  const card = kept ? { hash: kept.card.hash, bytes: kept.card.bytes, type: kept.card.type, name: kept.card.name } : { name: inside, data: dataUrl(UNKNOWN_TYPE, bytes) }
+  const file = shown.solid ? { ...card, solid: shown.solid } : card
+  const applied = await handle.apply([{ op: 'addShape', ...shown.shape, label: shown.label(kept ? name : inside), file }]).catch((error: unknown) => {
     throw toCliError(error)
   })
   const added = applied.results.map((result) => sentence(resultLine(result)))
-  const lines = [...(kept ? [kept.text] : [`Inside the diagram: ${show(inside)}, ${sizeWords(bytes.length)}`]), ...added, `${handle.describe()}${applied.revision === null ? '' : ` (revision ${applied.revision})`}`]
-  return { json: { ...(kept?.json ?? { name: inside, bytes: bytes.length }), ...identity(handle), revision: applied.revision, results: applied.results, warnings: applied.warnings, ...applied.kept }, text: lines.join('\n'), warnings: applied.warnings, kept: applied.kept }
+  const lines = [...(kept ? [kept.text] : [`Inside the diagram: ${show(inside)}, ${sizeWords(bytes.length)}`]), ...(shown.said ?? []), ...added, `${handle.describe()}${applied.revision === null ? '' : ` (revision ${applied.revision})`}`]
+  return { json: { ...(kept?.json ?? { name: inside, bytes: bytes.length }), ...shown.json, ...identity(handle), revision: applied.revision, results: applied.results, warnings: applied.warnings, ...applied.kept }, text: lines.join('\n'), warnings: applied.warnings, kept: applied.kept }
+}
+
+/** Adds a picture shape that shows the file to a diagram. */
+async function addToDiagram(ctx: Context, bytes: Buffer, name: string, diagram: string, label: string | undefined) {
+  const handle = await openDiagram(diagram, ctx.globals, ctx.io)
+  heldInside(handle, bytes, name)
+  const natural = pictureHeld(bytes, name)
+  return keptAndShown(ctx, handle, bytes, name, { shape: { kind: 'image', ...(natural === null ? {} : { size: pictureFootprint(natural) }) }, label: (keptAs) => label ?? keptAs })
+}
+
+/** Whether the teller of a drop calls a file a 3D model: by its first bytes, its size and the name it has on the disk. */
+const isModel = (bytes: Buffer, onDisk: string): boolean => becomes(tell(bytes.subarray(0, TELL_BYTES), bytes.length, onDisk)) === 'model'
+
+/**
+ * Whether the file that was opened at a path lies under a folder. The open file says what it is, and the real
+ * path of its name must hold that very file as a plain file, with no link at it or above it: a link in the
+ * folder that leads out of it is outside, and so is a name that holds another file since the open. The folder
+ * is known by what it is on the disk, never by how a path begins, and a folder that this computer does not
+ * have holds nothing. What came through a pipe has no open file to ask and lies under no folder.
+ */
+async function openedLiesUnder(opened: FileHandle | undefined, file: string, folder: string): Promise<boolean> {
+  if (opened === undefined) return false
+  try {
+    const [is, real, holds] = await Promise.all([opened.stat({ bigint: true }), realpath(file), realpath(folder)])
+    const there = await lstat(real, { bigint: true })
+    if (!there.isFile() || there.dev !== is.dev || there.ino !== is.ino) return false
+    const { dev, ino } = await stat(holds, { bigint: true })
+    return (await pathUnder(real, { path: holds, dev, ino })) !== null && (await realpath(real)) === real
+  } catch {
+    return false
+  }
+}
+
+/** The words of the reader that speak of a page or of a drop of several files, each by the word that is true of one file at a terminal. */
+const AT_A_TERMINAL: Partial<Record<ModelRefusal, ModelRefusal>> = { 'named-twice': 'elsewhere', 'no-worker': 'failed' }
+
+/** The bytes of a file in an array of their own. A small Buffer is a window on a pool that other Buffers share, and what is handed to a thread crosses with its whole buffer. */
+const alone = (bytes: Buffer): Uint8Array => (bytes.byteLength === bytes.buffer.byteLength ? bytes : new Uint8Array(bytes))
+
+/**
+ * Stands a 3D model file in a diagram as a drop of the file does: the file is read in a thread of its own, the
+ * diagram keeps the small form that the reader made, never the file as it came, and one shape stands by it.
+ * `read`: its bytes with the file that was opened for them at `file`. That file lies under the folder of the
+ * diagram, or no byte of it is handed to the reader and nothing is kept.
+ */
+async function addModelToDiagram(ctx: Context, { bytes, opened }: BytesStillOpen, file: string, name: string, diagram: string, label: string | undefined) {
+  const handle = await openDiagram(diagram, ctx.globals, ctx.io)
+  const onDisk = path.basename(file)
+  // Asked before anything of the model is read or kept: a diagram that is not there is refused as ever.
+  await handle.read().catch((error: unknown) => {
+    throw toCliError(error)
+  })
+  if (!(await openedLiesUnder(opened, file, handle.workspace()))) throw new CliError(modelOutsideWords(onDisk, handle.workspace()), EXIT.refused)
+  const read = await (ctx.io.readModel ?? readModelInThread)(alone(bytes))
+  if (!read.ok) {
+    const why = refusalNamed(onDisk, read.why)
+    throw new CliError(notAddedWords(onDisk, AT_A_TERMINAL[why] ?? why, read.had), EXIT.refused)
+  }
+  const form = Buffer.from(read.stored.buffer, read.stored.byteOffset, read.stored.byteLength)
+  const formName = `${name}.solid`
+  heldInside(handle, form, formName)
+  const solid: FileSolid = { triangles: read.triangles, box: read.box, ...(read.plain ? { plain: true } : {}) }
+  return keptAndShown(ctx, handle, form, formName, { shape: { kind: 'art' }, label: () => label ?? shapeNameOf(name, 'Model'), solid, said: [modelStandsWords(read.had, read.triangles)], json: { model: { ...solid, had: read.had } } })
 }
 
 async function list(ctx: Context) {
@@ -148,18 +247,24 @@ one file. A file is at most ${sizeWords(FILE_LIMITS.file)}; a workspace's store 
                                  A diagram that is a file of its own (no workspace)
                                  keeps the bytes inside itself: at most ${sizeWords(FILE_LIMITS.inside)} a file
 
+A 3D model file (${FORMS_READ.join(', ')}) is added with --diagram alone, and stands in the
+diagram as a 3D shape. It must lie in the folder of the diagram or in a folder inside it. The diagram keeps
+a small form of the model, at most ${MODEL_LIMITS.trianglesKept.toLocaleString('en-US')} triangles, and not the file: the hash and the size that are
+printed are the form's. With no --diagram a model file is refused, and nothing is stored.
+
 Arguments
 ${DIAGRAM_ARGUMENT}
 
 Options
   --name <name>          the name the card carries, where it is not the file's own
-  --diagram <diagram>    add a picture shape that shows the file to this diagram
-  --label <text>         the new shape's name (default: the file's name)
+  --diagram <diagram>    add a shape that shows the file to this diagram: a picture, or a 3D model
+  --label <text>         the new shape's name (default: the file's name; a model's without its ending)
 
 Examples
   ${NAME.command} files add ./photo.png
   ${NAME.command} files add ./photo.png --diagram checkout --label "Team photo"
   ${NAME.command} files add ./export-0042.pdf --name "Spec.pdf"
+  ${NAME.command} files add ./crane.stl --diagram checkout
   ${NAME.command} files --json
 
 ${GLOBAL_HELP}`,
@@ -172,11 +277,18 @@ ${GLOBAL_HELP}`,
     if (!VERBS.includes(verb) || written === undefined) throw new UsageError(`Say "${commandName()} files" to list the stored files, or "${commandName()} files add <path>" to store one.`, 'files')
     const file = path.resolve(ctx.io.cwd, expandHome(written, ctx.io.home))
     const name = text(args, 'name') ?? path.basename(file)
-    const bytes = await fileBytes(file, name, ctx.io.pipeWithin)
-    const diagram = text(args, 'diagram')
-    if (diagram !== undefined) return addToDiagram(ctx, bytes, name, diagram, text(args, 'label'))
-    if (text(args, 'label') !== undefined) throw new UsageError('--label names the shape that --diagram adds: give --diagram <diagram> with it.', 'files')
-    return add(ctx, bytes, name)
+    const read = await (ctx.io.readAdded ?? fileStillOpen)(file, name, ctx.io.pipeWithin)
+    const { bytes } = read
+    try {
+      const diagram = text(args, 'diagram')
+      const model = isModel(bytes, path.basename(file))
+      if (diagram !== undefined) return await (model ? addModelToDiagram(ctx, read, file, name, diagram, text(args, 'label')) : addToDiagram(ctx, bytes, name, diagram, text(args, 'label')))
+      if (text(args, 'label') !== undefined) throw new UsageError('--label names the shape that --diagram adds: give --diagram <diagram> with it.', 'files')
+      if (model) throw new CliError(modelNeedsDiagramWords(path.basename(file)), EXIT.refused)
+      return await add(ctx, bytes, name)
+    } finally {
+      await read.opened?.close()
+    }
   },
 }
 

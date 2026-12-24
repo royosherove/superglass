@@ -1155,7 +1155,7 @@ wrote does. Not every one is kept. Only those under a plain name of letters and 
 text of one line, a number or true or false are kept, by value: a number written `2.0` comes back `2`. `show`,
 `outline`, `check`, `scaffold` and each command that applies operations to a drawing, such as `add-shape`,
 `connect` and `apply`, name the kept ones in one line on standard error, by name and never by value:
-`Kept 3 properties this copy does not know: animate, frosted, gloss.` With `--json` the names are the list
+`Kept 3 properties this copy does not know: dapple, frosted, gloss.` With `--json` the names are the list
 `keptProperties`. The line and the list name the first 50 names: the line then says how many more there are
 (`and 12 more`), and `keptPropertiesCount` is the count of all.
 
@@ -1334,17 +1334,34 @@ With `--json` the card is printed as an object: `hash`, `bytes`, `type` and `nam
 that object as it is as `backgroundPicture` of [`setSettings`](api.md#setsettings), through `superglass apply`,
 and the picture becomes the canvas of the drawing.
 
+A 3D model file (STL, 3MF, PLY, AMF, GLB, glTF, OBJ) becomes a 3D shape:
+
+```bash
+superglass files add ./crane.stl --diagram checkout
+```
+
+The file must be in the folder of the diagram or in a folder inside it. Superglass reads it, keeps a small form
+of the model with the diagram (at most 100,000 triangles) and not the file, and says how many triangles the shape
+has. The card that is printed is the form's. With `--json` there is one more key, `model`: its `triangles`, its
+`box`, `plain` where the model has no colours of its own, and `had`, the triangles the file had. To stand the
+same model again, send [`addShape`](api.md#addshape) with `"kind": "art"` and, as `file`, the id of the model's
+file in the drawing, or the printed card with `solid` set to the `triangles`, `box` and `plain` of `model`.
+A model file with no `--diagram`, one outside the folder and one that cannot be read are refused, and nothing
+is stored.
+
 | Command | What it does |
 | --- | --- |
 | `superglass files` | lists the store: each file's hash, type and size, and how full the store is |
 | `superglass files add <path> [--name <name>]` | stores the file and prints its card; `--name` is the name the card carries where it is not the file's own |
-| `superglass files add <path> --diagram <diagram> [--label <text>]` | stores it and adds a picture shape that shows it; `--label` names the shape (default: the file's name) |
+| `superglass files add <path> --diagram <diagram> [--label <text>]` | stores it and adds a picture shape that shows it; a 3D model file becomes a 3D shape, and its small form is stored in place of the file; `--label` names the shape (default: the file's name, a model's without its ending) |
 
 The bounds: a file is at most 32 MB, a picture at most 4096 px on a side and 8 MB, a workspace's store 2 GB
 (`superglass serve --max-files <MB>`, or `SUPERGLASS_MAX_FILES`), and a server takes 60 uploads a minute from
 one client. A diagram that is a file of its own (`--diagram ./drawing.superglass.json`, no workspace) keeps the
 bytes inside itself: at most 2 MB a file and 16 MB in all. There the file goes by the name a card would carry:
-what follows the last slash, without control characters, at most 120 characters.
+what follows the last slash, without control characters, at most 120 characters. A 3D model file is read up
+to 2,000,000 triangles and for at most 10 seconds; of a model it is the small form, not the file, that the 2 MB
+are asked of.
 
 A shape whose file is not in the store says "File not here" on the stage, over its small picture where it has one,
 and an export names it under its `Wrote …` line (`1 file is not here: "photo.png". …`; `said` with `--json`). Store

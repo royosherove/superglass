@@ -3,10 +3,11 @@
  * that names its pack (src/packs/id.ts), with what its file says of a run, and a command that adds it
  * (src/commands/defs/packs.ts). A shape is laid while its pack is read and taken away with it.
  *
- * WHAT A PACK'S FILE REACHES. The server hands a shape's file as text. That text is read here AGAIN by the app's
- * own reader of a copied shape (`readCopiedShape`): what is laid is what the reader wrote, and nothing of the
- * text is parsed or kept beside it. A shape's own picture goes through the importer, as a pack's icon does, and
- * only the artwork the importer wrote is ever placed. A shape is always called by its own name AND its pack's.
+ * WHAT A PACK'S FILE REACHES. The server hands a shape's file as text. That text is read AGAIN by the app's own
+ * reader of a copied shape, in the one place that makes such a concept (`copiedConcept`): what is laid is what
+ * the reader wrote, and nothing of the text is parsed or kept beside it. A shape's own picture goes through the
+ * importer, as a pack's icon does, and only the artwork the importer wrote is ever placed. A shape is always
+ * called by its own name AND its pack's.
  *
  * A LAYING READS NO PICTURE. Reading a picture holds the page for as long as the picture takes, so none is read
  * until a person picks that very shape. A shape whose file has a picture is laid plain (its outline, colour and
@@ -24,12 +25,13 @@ import { askShapes, PACKS_WITHIN, SHAPES_A_REQUEST } from '../../extend/packs/cl
 import type { Pack, PackList } from '../../extend/packs/client'
 import { COPIED_SHAPE_LISTS } from '../../extend/packs/lists'
 import { conceptById, layCopiedConcepts } from '../../model/defaults'
-import type { ConceptSpec } from '../../model/defaults'
 import { layCopiedRuns } from '../../model/factory'
 import type { FactoryRow } from '../../model/factory'
 import type { ArchDocument } from '../../model/types'
-import { readCopiedShape } from '../../packs/copied'
-import { canNameShapes, copiedShapeId, packOfCopiedShape } from '../../packs/id'
+import { copiedConcept, copiedShapeName } from '../../packs/concept'
+import { canNameShapes, packOfCopiedShape } from '../../packs/id'
+import { PACK_STANDS } from '../../packs/packStands'
+import type { PackStands } from '../../packs/packStands'
 import { useDoc } from '../../store/docStore'
 import { MY_SHAPES } from './kept'
 import { artworkOf, ownSentenceShown, packNameAmong } from './packs'
@@ -71,9 +73,6 @@ interface ReadPack {
 }
 
 const read = new Map<string, ReadPack>()
-
-/** A pack's shape under the name a person reads: its own and its pack's, so that whose it is always shows. */
-export const copiedShapeName = (shape: string, pack: string): string => `${shape} · ${pack}`
 
 /** Gives the shapes that were read of a pack the pack's name of now: nothing is asked of the server, and a picture that was read stays. */
 function nameAnew(pack: ReadPack, name: string): void {
@@ -153,13 +152,8 @@ async function shapesOf(pack: Pack, name: string, roads: ShapeRoads): Promise<La
     const files = await roads.ask(pack.id, pack.shapes.slice(from, from + SHAPES_A_REQUEST), PACKS_WITHIN)
     if (!files) return null
     for (const file of files) {
-      const id = copiedShapeId(pack.id, file.id)
-      const taken = readCopiedShape(file.id, file.text, COPIED_SHAPE_LISTS)
-      if (id === null || !taken.ok) continue
-      const { run, ...said } = taken.shape
-      // A size or a data flow may be the very object of the shape the file is like: the laid shape holds its own.
-      const concept: ConceptSpec = { ...said, ...(said.size && { size: { ...said.size } }), ...(said.sim && { sim: { ...said.sim } }), id, name: copiedShapeName(said.name, name) }
-      const shape: Laid = { concept, own: said.name, ...(run && { run }) }
+      const shape: Laid | null = copiedConcept(pack.id, file, name, COPIED_SHAPE_LISTS)
+      if (shape === null) continue
       if (file.picture) owes(shape, pack.id, file.id, roads)
       shapes.push(shape)
     }
@@ -174,10 +168,6 @@ function packsNamed(quoted: readonly string[]): string {
   return names.length === 1 ? `the copied pack ${names[0]}` : `the copied packs ${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 }
 
-/** The ways a pack stands of which a drawing says a sentence, in the order the sentences are said: no folder of its name is listed, it is read, or it is listed with a fault. */
-const SAID_OF = ['away', 'read', 'unreadable'] as const
-type SaidOf = (typeof SAID_OF)[number]
-
 /** The sentences that were said, each by its drawing, the way the packs stand and the packs it named. */
 const saidFor = new Set<string>()
 
@@ -186,7 +176,7 @@ const saidFor = new Set<string>()
  * folders' names, each with how many of its shapes stand there. A pack is away where no folder of its name was
  * listed. A pack that the server did not answer for is none of the three: nothing is known of its shapes.
  */
-export function notLaidIn(doc: ArchDocument, stands: SaidOf): Map<string, number> {
+export function notLaidIn(doc: ArchDocument, stands: PackStands): Map<string, number> {
   const packs = new Map<string, number>()
   for (const node of Object.values(doc.nodes)) {
     const pack = node.concept !== undefined && !conceptById(node.concept) ? packOfCopiedShape(node.concept) : null
@@ -199,7 +189,7 @@ export function notLaidIn(doc: ArchDocument, stands: SaidOf): Map<string, number
  * What is true of the packs that stand one way (`which`, said after their names), and how the sentence ends after
  * what their shapes do meanwhile (`ends`). A pack that is named alone is placed by its `folder`.
  */
-const WORDS: Record<SaidOf, (packs: number, shapes: number, folder: string) => { which: string; ends: string }> = {
+const WORDS: Record<PackStands, (packs: number, shapes: number, folder: string) => { which: string; ends: string }> = {
   // Where such a pack goes: the folder of its name, which the shapes' ids keep, in the workspace's "packs".
   away: (packs, _shapes, folder) =>
     packs === 1
@@ -219,7 +209,7 @@ const WORDS: Record<SaidOf, (packs: number, shapes: number, folder: string) => {
  * The one sentence a drawing opens with of the packs that stand as `stands` says, while it holds shapes of
  * theirs that are not laid; null while it holds none.
  */
-export function notLaidSays(stands: SaidOf, packs: ReadonlyMap<string, number>): string | null {
+export function notLaidSays(stands: PackStands, packs: ReadonlyMap<string, number>): string | null {
   if (packs.size === 0) return null
   const shapes = [...packs.values()].reduce((sum, count) => sum + count, 0)
   const [folder] = packs.keys()
@@ -233,7 +223,7 @@ export function notLaidSays(stands: SaidOf, packs: ReadonlyMap<string, number>):
 /** Says the sentences of the open drawing, each once for the drawing, the way its packs stand and the packs it names. */
 function sayWhatIsNotLaid(): void {
   const { doc } = useDoc.getState()
-  for (const stands of SAID_OF) {
+  for (const stands of PACK_STANDS) {
     const packs = notLaidIn(doc, stands)
     const says = notLaidSays(stands, packs)
     const key = `${doc.id} ${stands} ${[...packs.keys()].join(' ')}`

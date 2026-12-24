@@ -117,7 +117,7 @@ describe('the tabs of the examples, as they are today', () => {
       ['Data', ['event-pipeline', 'when-an-event-fails', 'recordings-to-tables']],
       ['Security', ['threats-and-fixes', 'threats-in-layers', 'threats-by-trust', 'attack-tree', 'data-flows', 'ride-request', 'stolen-access-key', 'ransomware-in-a-cloud-account', 'data-leaves-through-a-staff-account', 'six-threats-and-responses']],
       ['Process', ['workflow-3d', 'dev-workflow', 'whiteboard-workflow']],
-      ['Operations', ['release-in-steps']],
+      ['Operations', ['release-in-steps', 'watched-service-in-layers']],
       ['Sankey', ['household-budget', 'energy-balance', 'shop-funnel', 'agent-run-tokens']],
     ])
   })
