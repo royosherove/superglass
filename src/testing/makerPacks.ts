@@ -89,6 +89,16 @@ export const MAKER_SHAPES: readonly { id: string; name: string; twin: string | n
   { id: 'gcp-cloud-load-balancing', name: 'Google Cloud Load Balancing', twin: 'aws-elastic-load-balancing' },
   { id: 'gcp-cloud-cdn', name: 'Google Cloud CDN', twin: 'aws-cloudfront' },
   { id: 'gcp-cloud-dns', name: 'Google Cloud DNS', twin: 'aws-route-53' },
+  { id: 'gcp-app-engine', name: 'Google Cloud App Engine', twin: 'aws-elastic-beanstalk' },
+  { id: 'gcp-batch', name: 'Google Cloud Batch', twin: 'aws-batch' },
+  { id: 'gcp-hyperdisk', name: 'Google Cloud Hyperdisk', twin: 'aws-elastic-block-store' },
+  { id: 'gcp-filestore', name: 'Google Cloud Filestore', twin: 'aws-efs' },
+  { id: 'gcp-spanner', name: 'Google Cloud Spanner', twin: 'aws-aurora' },
+  { id: 'gcp-alloydb', name: 'Google Cloud AlloyDB', twin: 'aws-aurora' },
+  { id: 'gcp-bigtable', name: 'Google Cloud Bigtable', twin: 'aws-dynamodb' },
+  { id: 'gcp-memorystore', name: 'Google Cloud Memorystore', twin: 'aws-elasticache' },
+  { id: 'gcp-dataflow', name: 'Google Cloud Dataflow', twin: 'aws-glue' },
+  { id: 'gcp-dataproc', name: 'Google Cloud Dataproc', twin: 'aws-emr' },
 ]
 
 /**

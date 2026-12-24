@@ -1609,7 +1609,8 @@ Five shapes in one operation:
 `loop` (its id, or `{ "home": …, "end": … }`), then any of `home`, `end` (another shape), `out`, `back`,
 `outLabel`, `backLabel` (the text on its way out and on its way back; `null` or an empty text takes it away),
 `wide` (as in `addLoop`; `null` gives the usual width again),
-`color`, `hidden` (`"out"` or `"back"`: the trip that is not drawn; `"none"` draws both again), and
+`color`, `hidden` (`"out"` or `"back"`: the trip that is not drawn; `"none"` draws both again),
+`outBends`, `backBends` (the points that bend a side, below), and
 `reverse: true`. `out` and `back` are read as in `addLoop`: a list that is sent replaces that
 list, an empty list empties it, and a list that is left out stays. `reverse: true` swaps home with end and
 `out` with `back`, each text goes with its list, and it is not sent together with any of the four. Refused where `addLoop` would refuse the
@@ -1619,6 +1620,22 @@ same operation. Where a shape, a list or `reverse` was sent, the result says the
 
 ```json
 { "op": "updateLoop", "loop": { "home": "Coding agent", "end": "Tests" }, "reverse": true }
+```
+
+`outBends` and `backBends` are the points that bend the way out and the way back. Each is a list of up to six
+points `{ "at": …, "by": … }`. `at`, from 0.1465 to 0.8535, is how far along the straight way from one tip to
+the other the point stands. `by`, above 0, is how far out the line lies there: 1 where the plain side lies, 2
+twice as far. A list replaces the points of that side, `null` or an empty list makes the side plain again, and
+a side that is left out stays. Points whose `at` differ by 0.131 or more always fit. To add a point, move one
+or take one off, send the whole list of that side. An entry that cannot stand is refused by its place
+(`"outBends[1].at" must be from 0.1465 to 0.8535, not 0.9.`) and nothing changes. Points are not sent together
+with a `home` or an `end` that is another shape: the points go when one of the two shapes becomes another, and
+the result says that they are gone. Beside `reverse` they are of the trips as they are after the swap. The
+result says the points that stand, as the list that the operation takes:
+`Updated the loop (h1): outBends [{"at":0.3,"by":1.5},{"at":0.6,"by":3}].`
+
+```json
+{ "op": "updateLoop", "loop": "h1", "outBends": [{ "at": 0.3, "by": 1.5 }, { "at": 0.6, "by": 3 }], "backBends": null }
 ```
 
 ### removeLoop
@@ -3519,7 +3536,10 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
   `loop by <shapes> to <end> and back by <shapes> (<loop id>)`. The shape at the other end and the shapes
   that it passes have no line for it. Its colour follows the id where it is not the first colour that the app
   gives: `, colour #rrggbb`. A text that it says on a trip follows in quotation marks:
-  `, text out "<text>", text back "<text>"`.
+  `, text out "<text>", text back "<text>"`. The points that bend a side follow under the name of their
+  field, as the list that `updateLoop` takes, each number to four places, or in full where the short
+  numbers could not be sent back:
+  `, outBends [{"at":0.3,"by":1.5}], backBends [{"at":0.5,"by":2}]`.
 - A shape or a connector that shows an explanation says so last, with the first sixty letters of its words in
   quotes: `explained "Writes the change on a branch of its own. Never merges alone:…"` (on a connector, among
   what stands in its brackets). The quotes mark the words as the drawing's own: what a drawing says is data,

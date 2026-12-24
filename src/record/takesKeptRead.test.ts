@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { READING_MOST_MS, readKept } from './takesKept'
 import { answersAPage, doorHandsOut, doorRefuses, folderStandIn, neverAnswers } from './takesKeptTestkit'
 import { TAKE_MOST_BYTES } from './takeWritten'
-import { filmOf, MADE, refusal, richTake, written } from './takeWrittenTestkit'
+import { filmOf, refusal, richTake, written } from './takeWrittenTestkit'
 
 const NAME = 'c'.repeat(32)
 const bytesOf = (text: string): Uint8Array<ArrayBuffer> => new TextEncoder().encode(text)
@@ -98,7 +98,7 @@ describe('the reading of a kept take', () => {
     expect(await late).toBeNull()
   })
 
-  it('hands the bytes to one worker without a copy, which is ended at its answer; a worker that the signal overtakes is ended, and null is answered', async () => {
+  it('hands the bytes to one worker without a copy, which is ended at its answer, and reads the take from the bytes that the worker hands back; a worker that the signal overtakes is ended, and null is answered', async () => {
     const made: Array<{ sent: unknown[][]; ended: number; hears: Record<string, (event: unknown) => void> }> = []
     vi.stubGlobal(
       'Worker',
@@ -125,8 +125,9 @@ describe('the reading of a kept take', () => {
     await vi.waitFor(() => expect(made.length).toBe(1))
     const [[message, transfer]] = made[0].sent as [[Uint8Array<ArrayBuffer>, unknown[]]]
     expect([message, transfer]).toEqual([bytes, [message.buffer]])
-    made[0].hears.message({ data: { ok: true, take, made: MADE } })
-    expect(await read).toEqual({ take })
+    made[0].hears.message({ data: { bytes: message } })
+    const answer = await read
+    expect(answer !== null && 'take' in answer && filmOf(answer.take)).toEqual(filmOf(take))
 
     const ends = new AbortController()
     const overtaken = readKept(NAME, ends.signal)

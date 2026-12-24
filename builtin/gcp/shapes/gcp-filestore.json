@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Filestore",
+  "label": "Filestore",
+  "hint": "File shares on Google Cloud that several machines mount at once",
+  "like": "storage",
+  "glyph": "file-diff",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 4930
+}

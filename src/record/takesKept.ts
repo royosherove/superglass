@@ -159,7 +159,16 @@ export function takeOfBytes(bytes: Uint8Array<ArrayBuffer>): TakeRead {
   return readTake(new TextDecoder().decode(bytes))
 }
 
-/** What the worker is sent: a take to write as its bytes, or the bytes of a kept take to read. */
+/** What the judge of the bytes of a kept take answers: the bytes themselves where they hold a recording, else the sentence of the reader why they hold none. */
+export type BytesJudged = { bytes: Uint8Array<ArrayBuffer> } | { why: string }
+
+/** Judges bytes by reading them whole, as the reader of a take does, within every bound that it holds. */
+export function bytesJudged(bytes: Uint8Array<ArrayBuffer>): BytesJudged {
+  const read = takeOfBytes(bytes)
+  return read.ok ? { bytes } : { why: read.why }
+}
+
+/** What the worker is sent: a take to write as its bytes, or the bytes of a kept take to judge. */
 export type AsideAsked = TakeToWrite | Uint8Array<ArrayBuffer>
 
 /**
@@ -223,8 +232,9 @@ export function askForget(take: string, signal?: AbortSignal): Promise<{ forgott
 }
 
 /**
- * How long the asking for a kept take and its reading may take together, in milliseconds. The heaviest take
- * that the folder keeps was read in under two seconds on a busy machine.
+ * How long the asking for a kept take and the judging of its bytes may take together, in milliseconds. The
+ * heaviest take that the folder keeps was judged in under two seconds on a busy machine, and the page then
+ * read it in under a second and a half.
  */
 export const READING_MOST_MS = 30_000
 
@@ -277,9 +287,13 @@ async function askBytes(take: string, signal: AbortSignal): Promise<Uint8Array<A
 export type KeptRead = { take: Take } | { said: string } | KeptRefusal | null
 
 /**
- * Reads a kept take: the door read is asked once, and its bytes become a take off the thread of the page, in
- * one worker, since a heavy take is read for longer than a page may stand still. The whole is ended after
- * `READING_MOST_MS` and when `signal` ends. A name that the server gives no recording is asked of no door.
+ * Reads a kept take: the door read is asked once, and its bytes are judged off the thread of the page, in one
+ * worker: whether they hold a recording within every bound is a reading that nothing ends on the page. The
+ * asking and the judging are ended after `READING_MOST_MS` and when `signal` ends. The page then reads what
+ * was judged with its own reader, and stands still for that reading: the drawings of a take are made where
+ * every icon set and every pack is known, and the build of a worker holds no picture of a shape. Where this
+ * realm makes no worker the page is the judge as well. A name that the server gives no recording is asked of
+ * no door.
  */
 export async function readKept(take: string, signal?: AbortSignal): Promise<KeptRead> {
   if (!isTakeName(take)) return { why: 'no-take', status: 0 }
@@ -287,8 +301,10 @@ export async function readKept(take: string, signal?: AbortSignal): Promise<Kept
   try {
     const bytes = await askBytes(take, bound.signal)
     if (bytes === null || 'why' in bytes) return bytes
-    const read = await aside<TakeRead | null>(bytes, () => takeOfBytes(bytes), null, READING_MOST_MS, bound.signal)
-    if (read === null) return null
+    const judged = await aside<BytesJudged | null>(bytes, () => ({ bytes }), null, READING_MOST_MS, bound.signal)
+    if (judged === null) return null
+    if ('why' in judged) return { said: judged.why }
+    const read = takeOfBytes(judged.bytes)
     return read.ok ? { take: read.take } : { said: read.why }
   } finally {
     bound.done()

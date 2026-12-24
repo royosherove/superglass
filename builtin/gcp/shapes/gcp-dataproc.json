@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Dataproc",
+  "label": "Dataproc",
+  "hint": "Clusters of machines on Google Cloud that work through very large sets of data",
+  "like": "service",
+  "glyph": "drill",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 4990
+}

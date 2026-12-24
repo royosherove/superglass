@@ -144,8 +144,21 @@ const WAYS: AgentWayTable['ways'] = {
   // The text of a trip of a loop is a field of the loop for an agent: "outLabel" and "backLabel".
   'edit.homeLoop.textOut': { op: 'updateLoop' },
   'edit.homeLoop.textBack': { op: 'updateLoop' },
-  // The plain shape of a loop is a loop that says no width for an agent: "wide" as null.
+  // The plain shape of a loop is a loop that says no width and no points for an agent: "wide", "outBends" and "backBends" as null.
   'edit.homeLoop.plainShape': { op: 'updateLoop' },
+  // A person lays a point on a side of a loop, moves the point in hand and takes it off. An agent sends the whole
+  // list of the points of that side, "outBends" or "backBends": with one point more, with other numbers, or
+  // without one. Which point is in hand is of the hand of the person: the list names each point by its numbers.
+  'edit.homeLoop.addPoint': { op: 'updateLoop' },
+  'edit.homeLoop.point.remove': { op: 'updateLoop' },
+  'edit.homeLoop.point.nudge.left': { op: 'updateLoop' },
+  'edit.homeLoop.point.nudge.right': { op: 'updateLoop' },
+  'edit.homeLoop.point.nudge.up': { op: 'updateLoop' },
+  'edit.homeLoop.point.nudge.down': { op: 'updateLoop' },
+  'edit.homeLoop.point.nudgeBig.left': { op: 'updateLoop' },
+  'edit.homeLoop.point.nudgeBig.right': { op: 'updateLoop' },
+  'edit.homeLoop.point.nudgeBig.up': { op: 'updateLoop' },
+  'edit.homeLoop.point.nudgeBig.down': { op: 'updateLoop' },
   // A loop turned round is the same loop for an agent, sent with "reverse".
   'edit.homeLoop.reverse': { op: 'updateLoop' },
   // A colour of a loop is a field of the loop for an agent: "color".
@@ -898,17 +911,6 @@ const OWED: AgentWayTable['owed'] = {
   'layer.raise': 'raise',
   'layer.letDown': 'raise',
   'layer.putAllBack': 'raise',
-  // The point of a loop in hand is of the person's hand, and no operation writes a point of a loop.
-  'edit.homeLoop.addPoint': 'points',
-  'edit.homeLoop.point.remove': 'points',
-  'edit.homeLoop.point.nudge.left': 'points',
-  'edit.homeLoop.point.nudge.right': 'points',
-  'edit.homeLoop.point.nudge.up': 'points',
-  'edit.homeLoop.point.nudge.down': 'points',
-  'edit.homeLoop.point.nudgeBig.left': 'points',
-  'edit.homeLoop.point.nudgeBig.right': 'points',
-  'edit.homeLoop.point.nudgeBig.up': 'points',
-  'edit.homeLoop.point.nudgeBig.down': 'points',
   // The bend of a band of a Sankey is of the person's hand and keys, and no operation writes it. A family: the command and the keys of the dot in hand.
   'sankey.bend.': 'bandBend',
   // The action of the data flow plays, pauses and stops it, and sends no burst.

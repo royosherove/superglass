@@ -197,8 +197,8 @@ export const OPS: readonly OpDoc[] = [
   {
     op: 'updateLoop',
     does: 'change a loop: its home, its end, the shapes that it passes or its colour, or swap the two shapes',
-    fields: ['loop', 'home', 'end', 'out', 'back', 'color', 'outLabel', 'backLabel', 'wide', 'hidden', 'reverse'],
-    signature: 'loop! (id or {home, end}), home, end (another shape), out, back (a list replaces that list, an empty one empties it), color, outLabel, backLabel (the text on the way out and on the way back; null takes it away), wide (as in addLoop; null gives the usual width again), hidden: "out", "back" or "none" (the trip that is not drawn; "none" draws both again), reverse: true (swaps home with end and out with back; not together with any of the four)',
+    fields: ['loop', 'home', 'end', 'out', 'back', 'color', 'outLabel', 'backLabel', 'wide', 'hidden', 'reverse', 'outBends', 'backBends'],
+    signature: 'loop! (id or {home, end}), home, end (another shape), out, back (a list replaces that list, an empty one empties it), color, outLabel, backLabel (the text on the way out and on the way back; null takes it away), wide (as in addLoop; null gives the usual width again), hidden: "out", "back" or "none" (the trip that is not drawn; "none" draws both again), reverse: true (swaps home with end and out with back; not together with any of the four), outBends, backBends (the points that bend the way out and the way back: a list of {at, by} replaces the points of that side, null or [] makes it plain again; at, from 0.1465 to 0.8535, is how far along the straight way between the two tips of the loop the point stands; by, above 0, is how far out the line lies there: 1 where the plain side lies, 2 twice as far; 6 a side at the most, and points whose at differ by 0.131 or more always fit; not together with another home or end)',
     example: { op: 'updateLoop', loop: { home: 'API gateway', end: 'Payments' }, color: '#ff8fb1' },
   },
   {

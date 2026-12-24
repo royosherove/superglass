@@ -2,12 +2,15 @@
 
 ## Unreleased
 
-- A diagram in a web page of your own can start by itself. Give the block the option play
-  (`superglass embed <diagram> --play auto`, or `play` for your agent): the data flow runs as soon as
-  the diagram is drawn, the bar with Stop, 2D and 3D stays in sight, and the line that says how to
-  turn the view leaves after a while. One press on Stop, or the space bar, stops it, and it stays
-  stopped. Where the reader's system asks for less motion it stands still until Play is pressed.
-  Without the option nothing moves until Play is pressed.
+- Google Cloud services has ten more shapes, twenty-two in all: App Engine, Batch, Hyperdisk, Filestore,
+  Spanner, AlloyDB, Bigtable, Memorystore, Dataflow and Dataproc. Type "/" and a name such as Google
+  Cloud Spanner, or open the Library by pack. Typing spanner finds Google Cloud Spanner, and add-shape
+  takes a name such as Google Cloud Bigtable. The shapes are our own drawings.
+- Record: a recording that you open again from More, Recordings plays and saves as you recorded
+  it. Every shape shows its icon and its plain name, as in the video that you save right after Stop.
+- Your agent can now bend a side of a loop. Ask it to add a point, move one or take one off: it
+  sends the points of that side with `updateLoop` (`outBends`, `backBends`) and reads them back
+  from the outline.
 - An agent or a script can ask for a legend of the lines of a drawing (the operation `addLegend`).
   You then find a zone named Legend under the drawing, with a small sample of each kind of line and
   a few words beside it, the most used kind first. It is made of ordinary shapes, so you can move
@@ -780,6 +783,12 @@
   `royosherove.github.io/superglass/v1/viewer.min.js`. We checked that the address answers with
   the file that was built, and that a saved page shows its diagram. The Export window,
   `superglass embed` and the `embed_diagram` tool no longer say that the viewer is not published.
+- A diagram in a web page of your own can start by itself. Give the block the option play
+  (`superglass embed <diagram> --play auto`, or `play` for your agent): the data flow runs as soon as
+  the diagram is drawn, the bar with Stop, 2D and 3D stays in sight, and the line that says how to
+  turn the view leaves after a while. One press on Stop, or the space bar, stops it, and it stays
+  stopped. Where the reader's system asks for less motion it stands still until Play is pressed.
+  Without the option nothing moves until Play is pressed.
 
 ## 0.10.0
 

@@ -776,3 +776,13 @@ Azure Firewall	azure-firewall
 Azure VPN Gateway	azure-vpn-gateway
 Azure ExpressRoute	azure-expressroute
 Azure Private Link	azure-private-link
+Google Cloud App Engine	gcp-app-engine
+Google Cloud Batch	gcp-batch
+Google Cloud Hyperdisk	gcp-hyperdisk
+Google Cloud Filestore	gcp-filestore
+Google Cloud Spanner	gcp-spanner
+Google Cloud AlloyDB	gcp-alloydb
+Google Cloud Bigtable	gcp-bigtable
+Google Cloud Memorystore	gcp-memorystore
+Google Cloud Dataflow	gcp-dataflow
+Google Cloud Dataproc	gcp-dataproc

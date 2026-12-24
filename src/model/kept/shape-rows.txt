@@ -432,6 +432,16 @@ azure-firewall d84e7682ef9ab5ce
 azure-vpn-gateway bf916eebf61ee0bf
 azure-expressroute cec44eff077df9db
 azure-private-link 28eacf053cbf2fb9
+gcp-app-engine 92978df6fcb0fc72
+gcp-batch 5e04230dd4f709f1
+gcp-hyperdisk 91a1bd0eafada032
+gcp-filestore d952aa4e6be186a2
+gcp-spanner e096126a2d24976e
+gcp-alloydb a6c6888e4001f19a
+gcp-bigtable 1236c0c18b3a83fd
+gcp-memorystore 1f555206b9e6585a
+gcp-dataflow e29b6c137d78c06f
+gcp-dataproc 25d5937063774dd4
 aws-bedrock-agents 6be37801f8d530bd
 aws-bedrock-knowledge-bases ce550ef4728e4cc8
 aws-bedrock-guardrails 5efb342509054851

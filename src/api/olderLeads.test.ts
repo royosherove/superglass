@@ -57,10 +57,50 @@ const LED_BEFORE_THE_LATER_SET: readonly (readonly [typed: string, first: string
   ['domain names', 'gcp-cloud-dns', 'azure-dns'],
 ]
 
+/**
+ * Fourteen typings that find one of the ten shapes that came later to the pack "Google Cloud services", at least one for each, with what the search
+ * listed first before they came and where the shape stands now: right under it, or under the shapes of a maker that are found alike.
+ */
+const LED_BEFORE_THE_SECOND_SET_OF_GOOGLE_CLOUD: readonly (readonly string[])[] = [
+  // A general shape or a shape of another pack, found by its name, by an everyday word or by its hint.
+  ['batch', 'batch', 'azure-batch', 'gcp-batch'],
+  ['jobs', 'edelbyte-table', 'azure-batch', 'gcp-batch'],
+  ['mount', 'strands-stash', 'azure-files', 'gcp-filestore'],
+  ['in-memory cache', 'cache', 'azure-managed-redis', 'gcp-memorystore'],
+  ['large', 'data-warehouse', 'gcp-bigquery', 'gcp-alloydb'],
+  ['asked', 'customer-need', 'acceptance-tests', 'azure-managed-redis', 'gcp-bigtable'],
+  // A service of AWS.
+  ['block storage', 'aws-elastic-block-store', 'gcp-hyperdisk'],
+  ['file shares', 'aws-fsx-for-wfs', 'azure-files', 'gcp-filestore'],
+  ['streams', 'aws-kinesis-data-streams', 'gcp-dataflow'],
+  ['clusters', 'aws-emr', 'gcp-dataproc'],
+  // A service of a maker that was there before, found by its hint.
+  ['scales', 'azure-container-apps', 'gcp-cloud-run', 'gcp-app-engine'],
+  ['disks', 'azure-disk-storage', 'gcp-hyperdisk'],
+  ['regions', 'azure-cosmos-db', 'gcp-spanner'],
+  ['relational', 'azure-sql-database', 'gcp-cloud-sql', 'gcp-spanner', 'gcp-alloydb'],
+]
+
 describe('a search of the catalogue that finds a shape of a maker that came later', () => {
   it('lists first what it listed first before the shape came, and the shape right under it', () => {
     expect(LED_BEFORE.map(([typed]) => [typed, ...firstTwo(typed)])).toEqual(LED_BEFORE)
     expect(LED_BEFORE_THE_LATER_SET.map(([typed]) => [typed, ...firstTwo(typed)])).toEqual(LED_BEFORE_THE_LATER_SET)
+  })
+
+  it('lists a shape of the second set of Google Cloud services under what it listed first before the shape came', () => {
+    const listed = LED_BEFORE_THE_SECOND_SET_OF_GOOGLE_CLOUD.map(([typed, ...shapes]) => [typed, ...findConcepts(typed).slice(0, shapes.length).map((concept) => concept.id)])
+    expect(listed).toEqual(LED_BEFORE_THE_SECOND_SET_OF_GOOGLE_CLOUD)
+  })
+
+  it('leads with a shape of that set where the typing names its maker, and with no shape of another maker that bears the same label', () => {
+    expect(['google cloud spanner', 'google batch', 'gcp batch', 'gcp-spanner'].map((typed) => firstTwo(typed)[0])).toEqual(['gcp-spanner', 'gcp-batch', 'gcp-batch', 'gcp-spanner'])
+    expect(firstTwo('azure batch')).toEqual(['azure-batch', 'batch'])
+  })
+
+  it('leads with a shape of that set where its label finds nothing older', () => {
+    expect(['hyperdisk', 'filestore', 'spanner', 'alloydb', 'bigtable', 'memorystore', 'dataflow', 'dataproc'].map(firstTwo)).toEqual(
+      ['gcp-hyperdisk', 'gcp-filestore', 'gcp-spanner', 'gcp-alloydb', 'gcp-bigtable', 'gcp-memorystore', 'gcp-dataflow', 'gcp-dataproc'].map((shape) => [shape]),
+    )
   })
 
   it('leads with the shape where the typing begins with the name of its maker', () => {

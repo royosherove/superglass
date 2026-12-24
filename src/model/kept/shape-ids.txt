@@ -432,6 +432,16 @@ azure-firewall
 azure-vpn-gateway
 azure-expressroute
 azure-private-link
+gcp-app-engine
+gcp-batch
+gcp-hyperdisk
+gcp-filestore
+gcp-spanner
+gcp-alloydb
+gcp-bigtable
+gcp-memorystore
+gcp-dataflow
+gcp-dataproc
 aws-bedrock-agents
 aws-bedrock-knowledge-bases
 aws-bedrock-guardrails

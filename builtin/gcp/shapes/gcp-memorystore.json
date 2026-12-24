@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Memorystore",
+  "label": "Memorystore",
+  "hint": "An in-memory cache on Google Cloud that answers before the database is asked",
+  "like": "cache",
+  "glyph": "repeat",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 4970
+}

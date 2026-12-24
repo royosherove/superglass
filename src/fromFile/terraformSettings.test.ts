@@ -76,7 +76,7 @@ describe('the settings of a Terraform file, read in one walk', () => {
     ])
   })
 
-  it('hands the lines of a heredoc up to the bound of a block, the beginning of each, and the heredocs of a file up to a bound', () => {
+  it('hands the lines of a heredoc a piece of the bound of a block at a time, the beginning of each, and the heredocs of a file up to a bound', () => {
     const [long] = heredocs(`a = <<EOT\n${'line\n'.repeat(BLOCK_LINES_MOST + 5)}EOT\n`)
     expect(long.heredoc).toHaveLength(BLOCK_LINES_MOST)
     const [wide] = heredocs(`a = <<EOT\n${'x'.repeat(10 * TEXT_MOST)}\nEOT\n`)
@@ -86,6 +86,120 @@ describe('the settings of a Terraform file, read in one walk', () => {
     expect(heredocs(many)).toHaveLength(HEREDOCS_MOST)
     expect(all(many)).toEqual([])
     expect(all(`${many}variable "a" {\n  default = "one"\n}\n`)).toEqual([{ name: 'a', sensitive: false, texts: [{ line: 150_002, text: 'one' }] }])
+  })
+
+  it('answers what follows two signs of less-than that no mark follows', () => {
+    expect(all('locals {\n  a = 1 << 2\n  b = "two"\n}\nvariable "c" {\n  default = "three"\n}\n')).toEqual([
+      { name: 'b', sensitive: false, texts: [{ line: 3, text: 'two' }] },
+      { name: 'c', sensitive: false, texts: [{ line: 6, text: 'three' }] },
+    ])
+  })
+
+  it.each([1, BLOCK_LINES_MOST - 1, BLOCK_LINES_MOST])('answers the block after a heredoc of %i lines with its true line', (lines) => {
+    const text = `resource "x" "y" {\n  a = <<EOT\n${'line\n'.repeat(lines)}EOT\n}\nvariable "b" {\n  default = "one"\n}\n`
+    expect(heredocs(text).map((one) => one.heredoc.length)).toEqual([lines])
+    expect(all(text)).toEqual([{ name: 'b', sensitive: false, texts: [{ line: lines + 6, text: 'one' }] }])
+  })
+
+  it('takes the lines to the end of the text into a heredoc of twenty lines whose mark never comes: no block after it is answered', () => {
+    const text = `a = <<EOT\n${'line\n'.repeat(20)}variable "b" {\n  default = "one"\n}\n`
+    expect(heredocs(text).map((one) => one.heredoc.at(-1))).toEqual([{ line: 24, text: '}' }])
+    expect(all(text)).toEqual([])
+  })
+
+  const LONG = BLOCK_LINES_MOST + 50
+
+  it.each([
+    ['a slash and a star', 'chmod +x /opt/depot/bin/*'],
+    ['an open brace that nothing closes', "awk '{ print $1 ' /var/log/depot.log"],
+    ['an open bracket', 'grep -c [0-9 /var/log/depot.log'],
+    ['two signs of less-than before a digit', 'mask=$((1<<8))'],
+  ])('walks a heredoc to its mark however many lines it has, the block after it is answered: %s past its line 400', (_, late) => {
+    const script = Array.from({ length: LONG }, (_, at) => `    ${at === BLOCK_LINES_MOST + 20 ? late : `echo step ${at + 1}`}\n`).join('')
+    const text = `resource "x" "y" {\n  user_data = <<-EOT\n${script}  EOT\n  after = "field"\n}\nvariable "b" {\n  default = "one"\n}\n`
+    expect(fields(text).at(-1)).toEqual({ field: 'after', environment: false, texts: [{ line: LONG + 4, text: 'field' }] })
+    expect(all(text)).toEqual([{ name: 'b', sensitive: false, texts: [{ line: LONG + 7, text: 'one' }] }])
+  })
+
+  it('takes the lines to the end of the text into a heredoc whose mark never comes, however many lines it has', () => {
+    const text = `a = <<EOT\n${'line\n'.repeat(LONG)}variable "b" {\n  default = "one"\n}\n`
+    expect(fields(text).map((one) => one.field)).toEqual(['a'])
+    expect(all(text)).toEqual([])
+  })
+
+  it.each<[string, string, string]>([
+    ['a hyphen inside it', 'USER-DATA', 'USER-DATA'],
+    ['a letter beyond ASCII inside it', `D${String.fromCodePoint(0xe9)}POT`, `D${String.fromCodePoint(0xe9)}POT`],
+    ['a no-break space behind it where it opens', `EOT${String.fromCodePoint(0xa0)}`, 'EOT'],
+  ])('reads the mark of a heredoc whole, %s: the heredoc ends at its mark and the block after it is answered', (_, opener, closer) => {
+    const text = `resource "x" "y" {\n  a = <<-${opener}\n  one\n  two\n  ${closer}\n}\nvariable "b" {\n  default = "three"\n}\n`
+    expect(heredocs(text)).toEqual([{ heredoc: [{ line: 3, text: 'one' }, { line: 4, text: 'two' }] }])
+    expect(all(text)).toEqual([{ name: 'b', sensitive: false, texts: [{ line: 8, text: 'three' }] }])
+  })
+
+  it.each<[string, string]>([
+    ['a word', 'a = b <<EOT c'],
+    ['a quoted text', 'a = b <<EOT "c"'],
+    ['a comma and a closing bracket', 'a = [1 <<EOT, 2]'],
+    ['a closing brace', 'a = { b = 1 <<-EOT }'],
+  ])('opens no heredoc where %s follows the mark on its line: the lines under it are read as Terraform', (_, line) => {
+    const text = `locals {\n  ${line}\n  c = "one"\n}\nvariable "b" {\n  default = "two"\n}\n`
+    expect(heredocs(text)).toEqual([])
+    expect(all(text)).toEqual([
+      { name: 'c', sensitive: false, texts: [{ line: 3, text: 'one' }] },
+      { name: 'b', sensitive: false, texts: [{ line: 6, text: 'two' }] },
+    ])
+  })
+
+  it.each<[string, string]>([
+    ['nothing', ''],
+    ['a space and a tab', ' \t'],
+    ['a carriage return', '\r'],
+  ])('opens a heredoc where %s stands between its mark and the end of the line', (_, blanks) => {
+    const text = `a = <<EOT${blanks}\none\nEOT\nvariable "b" {\n  default = "two"\n}\n`
+    expect(heredocs(text)).toEqual([{ heredoc: [{ line: 2, text: 'one' }] }])
+    expect(all(text)).toEqual([{ name: 'b', sensitive: false, texts: [{ line: 5, text: 'two' }] }])
+  })
+
+  /** How many lines each piece handed of a text holds. */
+  const pieces = (text: string) => heredocs(text).map((one) => one.heredoc.length)
+
+  it('hands a heredoc of 1,000 lines as three pieces: every line once, in order, with its true line', () => {
+    const text = `a = <<EOT\n${Array.from({ length: 1000 }, (_, at) => `step ${at + 1}\n`).join('')}EOT\n`
+    expect(pieces(text)).toEqual([BLOCK_LINES_MOST, BLOCK_LINES_MOST, 200])
+    expect(heredocs(text).flatMap((one) => one.heredoc)).toEqual(Array.from({ length: 1000 }, (_, at) => ({ line: at + 2, text: `step ${at + 1}` })))
+    expect(fields(text)).toEqual([{ field: 'a', environment: false, texts: Array.from({ length: TEXTS_MOST }, (_, at) => ({ line: at + 2, text: `step ${at + 1}` })) }])
+  })
+
+  it(`hands ${BLOCK_LINES_MOST} lines of a heredoc as one piece and one line more as two, an empty line counted as a line`, () => {
+    expect(pieces(`a = <<EOT\n${'line\n'.repeat(BLOCK_LINES_MOST)}EOT\n`)).toEqual([BLOCK_LINES_MOST])
+    expect(pieces(`a = <<EOT\n${'line\n'.repeat(BLOCK_LINES_MOST + 1)}EOT\n`)).toEqual([BLOCK_LINES_MOST, 1])
+    expect(pieces(`a = <<EOT\n${'line\n\n'.repeat(BLOCK_LINES_MOST)}EOT\n`)).toEqual([BLOCK_LINES_MOST / 2, BLOCK_LINES_MOST / 2])
+  })
+
+  it('hands the first piece of a heredoc and as many later pieces as a file has, and still answers the block after it', () => {
+    const lines = (HEREDOCS_MOST + 1) * BLOCK_LINES_MOST + 1
+    const text = `resource "x" "y" {\n  a = <<EOT\n${'line\n'.repeat(lines)}EOT\n}\nvariable "b" {\n  default = "one"\n}\n`
+    expect(pieces(text)).toEqual(Array.from({ length: HEREDOCS_MOST + 1 }, () => BLOCK_LINES_MOST))
+    expect(all(text)).toEqual([{ name: 'b', sensitive: false, texts: [{ line: lines + 6, text: 'one' }] }])
+  })
+
+  it('counts the later pieces of a long script apart: the heredocs behind it are handed as behind a short one', () => {
+    const long = `a = <<EOT\n${'line\n'.repeat(5 * BLOCK_LINES_MOST)}EOT\n`
+    const behind = (count: number) => Array.from({ length: count }, (_, at) => `b = <<EOT\nshort ${at + 1}\nEOT\n`).join('')
+    expect(heredocs(`${long}${behind(HEREDOCS_MOST - 1)}`).at(-1)?.heredoc[0].text).toBe(`short ${HEREDOCS_MOST - 1}`)
+    const handed = heredocs(`${long}${behind(HEREDOCS_MOST)}`)
+    expect(handed).toHaveLength(HEREDOCS_MOST + 4)
+    expect(handed.at(-1)?.heredoc[0].text).toBe(`short ${HEREDOCS_MOST - 1}`)
+  })
+
+  it('hands the later pieces of the long scripts of a file until their own count is met, and the first piece of each script after that', () => {
+    const scripts = HEREDOCS_MOST / 2 + 1
+    const long = `a = <<EOT\n${'line\n'.repeat(3 * BLOCK_LINES_MOST)}EOT\n`
+    const handed = heredocs(long.repeat(scripts))
+    expect(handed).toHaveLength(scripts + HEREDOCS_MOST)
+    expect(handed.at(-1)?.heredoc).toHaveLength(BLOCK_LINES_MOST)
+    expect(handed.at(-1)?.heredoc[0].line).toBe((scripts - 1) * (3 * BLOCK_LINES_MOST + 2) + 2)
   })
 
   it('answers each text of a list that a name of locals is set to under that name', () => {
@@ -178,6 +292,8 @@ describe('the walk of a Terraform file reads each letter a few times at the most
     ['comments that close on their own slash', '/*/'],
     ['comments between a name, its sign and its value', 'a /**/ = /**/ "b" '],
     ['comments that hold the mark of a heredoc', '/*<<A*/'],
+    ['marks of a heredoc one behind another', '<<A'],
+    ['marks of a heredoc with a word behind each', '<<-A b '],
     ['closing marks before opening marks', '*/ /*'],
     ['settings with a comment after each', 'x = "a" /* b */ '],
   ]
@@ -201,6 +317,24 @@ describe('the walk of a Terraform file reads each letter a few times at the most
     expect(handed).toBeLessThanOrEqual(times * each)
     expect(handed).toBeGreaterThan(0)
     expect(readings() / text.length).toBeLessThanOrEqual(READINGS_OF_A_LETTER_MOST)
+  })
+
+  it.each([
+    ['closed by its mark', 'EOT\n'],
+    ['whose mark never comes', ''],
+  ])('a megabyte that is one heredoc %s', (_, end) => {
+    const script = 'echo step by step\n'
+    const { text, readings } = counted(`a = <<EOT\n${script.repeat(Math.ceil(MEGABYTE / script.length))}${end}`)
+    expect(heredocs(text)).toHaveLength(HEREDOCS_MOST + 1)
+    expect(readings() / text.length).toBeLessThanOrEqual(READINGS_OF_A_LETTER_MOST)
+  })
+
+  it('the first piece of a heredoc is handed before the rest of it is read', () => {
+    const script = 'echo step by step\n'
+    const { text, readings } = counted(`a = <<EOT\n${script.repeat(Math.ceil(MEGABYTE / script.length))}EOT\n`)
+    const first = settingsAndHeredocs(text).next().value
+    expect(first).toMatchObject({ heredoc: { length: BLOCK_LINES_MOST } })
+    expect(readings()).toBeLessThanOrEqual(READINGS_OF_A_LETTER_MOST * BLOCK_LINES_MOST * script.length)
   })
 
   it('a megabyte of comments of several lines', () => {

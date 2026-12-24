@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Hyperdisk",
+  "label": "Hyperdisk",
+  "hint": "Block storage on Google Cloud: disks for machines, each with the speed that you set",
+  "like": "storage",
+  "glyph": "blocks",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 4920
+}

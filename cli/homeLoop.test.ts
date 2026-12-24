@@ -127,3 +127,25 @@ describe('a loop, on the command line', () => {
     expect(help).toContain('removeLoop: remove a loop.')
   })
 })
+
+describe('the points that bend a side of a loop, on the command line', () => {
+  it('apply lays a point on a side, outline says it back, and what cannot stand is refused by its place', async () => {
+    expect((await apply([{ op: 'addLoop', home: 'Coding agent', end: 'Tests' }])).code).toBe(EXIT.ok)
+    const bent = await apply([{ op: 'updateLoop', loop: 'h1', outBends: [{ at: 0.4, by: 2.5 }] }])
+    expect(bent.code).toBe(EXIT.ok)
+    expect(bent.out).toContain('Updated the loop (h1): outBends [{"at":0.4,"by":2.5}]\n')
+    expect((await superglass(['outline', file])).out).toContain('\n    loop to n2 "Tests" and back (h1), outBends [{"at":0.4,"by":2.5}]\n')
+    expect((await saved()).loops.h1.outBends).toEqual([{ at: 0.4, by: 2.5 }])
+    const refused = await apply([{ op: 'updateLoop', loop: 'h1', backBends: [{ at: 0.05, by: 1 }] }])
+    expect(refused.code).not.toBe(EXIT.ok)
+    expect(refused.err).toContain('"backBends[0].at" must be from 0.1465 to 0.8535, not 0.05.')
+    expect((await saved()).loops.h1.backBends).toBeUndefined()
+  })
+
+  it('apply --help says the two fields of updateLoop with their bounds', async () => {
+    const help = (await superglass(['apply', '--help'])).out
+    expect(help).toContain('outBends, backBends (the points that bend the way out and the way back: a list of {at, by} replaces the points of that side, null or [] makes it plain again;')
+    expect(help).toContain('at, from 0.1465 to 0.8535,')
+    expect(help).toContain('6 a side at the most')
+  })
+})

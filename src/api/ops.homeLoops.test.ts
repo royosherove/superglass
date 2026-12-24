@@ -170,7 +170,7 @@ describe('an operation changes a loop', () => {
   })
 
   it('updateLoop with nothing to change is refused and says what it takes; reverse: false swaps nothing', () => {
-    const NOTHING = 'ops[0] (updateLoop): nothing to change: give "home", "end", "out", "back", "outLabel", "backLabel", "wide", "color", "hidden" or "reverse".'
+    const NOTHING = 'ops[0] (updateLoop): nothing to change: give "home", "end", "out", "back", "outLabel", "backLabel", "wide", "color", "outBends", "backBends", "hidden" or "reverse".'
     expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east' }])).toBe(NOTHING)
     expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', reverse: false }])).toBe(NOTHING)
     expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', reverse: 'yes' }])).toBe('ops[0] (updateLoop): "reverse" must be true or false, not "yes".')
