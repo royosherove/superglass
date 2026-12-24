@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The example "A bike share: six threats and which have a response" (File, Browse examples,
+  Security) now tells its story step by step: "From a threat to its response". Press Shift+2 for
+  the Story view: Space plays it, and the keys ' and ; go a step on and back. Eight captions walk
+  from a threat to the incident whose response covers it, and end at the two threats that have no
+  response.
 - The check for secrets reads the names on a line one after another, and stops at a password, a
   secret, a token or a key that is set to a plain value there.
 - A bar of a Sankey that you placed by hand goes back to the Sankey when you let it go right beside

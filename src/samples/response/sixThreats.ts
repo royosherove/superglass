@@ -30,7 +30,8 @@ import { background, layerTint } from '../palette'
  * The flows are those of a data flow diagram: what travels and, where a flow crosses the boundary, how. Both
  * flows that cross it name a protocol that encrypts.
  *
- * Which kind is named at which shape is a reading of our own. No shape takes part in a run.
+ * Which kind is named at which shape is a reading of our own. No shape takes part in a run: the one scenario is a
+ * tour of captions, from a threat to the Incident whose response covers it and last to the two threats with none.
  */
 
 const PROCESS = 'threat-process'
@@ -218,6 +219,24 @@ export function sixThreatsAndResponses(theme?: string): ArchDocument {
       d.link(response.key, threat.at, linkSpec(responds, { from: west ? 'w' : 'e', to: 'n' }))
     }
   }
+
+  /* -------------------------------------------------------------- story */
+
+  // A tour: each caption stands at a shape and nothing travels. A threat first, then the Incident whose response covers it; last the two threats with none.
+  d.scenario('threat_to_response', {
+    name: 'From a threat to its response',
+    about: 'A walk through six threats to a bike share. Two responses that the team has prepared cover four of them, and for two threats no response is drawn yet.',
+    steps: [
+      { at: 'gateway', title: 'A threat: spoofing', say: 'A purple mark names a kind of threat. S at the Gateway is spoofing: with a stolen sign-in or the stolen key of a dock, a stranger could pass as a rider or as a dock.' },
+      { at: 'stolen_key', title: 'An incident with a response', say: 'The red shape is an incident that the team has prepared a response for. It has not happened. Follow its dashed line down to the Gateway: the response covers the threat there.' },
+      { at: 'payments', title: 'The same response, a second threat', say: 'E at Payments is elevation of privilege: whoever gets its key could pay money back to any card, a right nobody gave them. The other dashed line leads here: a response, not a flow of data.' },
+      { at: 'database', title: 'Information disclosure', say: 'I at the Rentals database is information disclosure: a staff account that does not need the data could copy out where every rider rode.' },
+      { at: 'audit', title: 'Repudiation', say: 'R at the Audit log is repudiation: if the log is changed or its old entries are gone before anyone has kept a copy, nobody could show which staff account read or changed a ride.' },
+      { at: 'staff_account', title: 'One response covers both threats', say: 'This incident has not happened either. Its dashed lines lead down to both threats. A response does not keep an incident from happening: it is what the team does once one has happened.' },
+      { at: 'events', title: 'Tampering: no response yet', say: 'T at Dock events is tampering: a stored event could be changed, so that a bike counts as back while it is still out. No response is drawn for it yet.' },
+      { at: 'rentals', title: 'Denial of service: no response yet', say: 'D at Rentals is denial of service: too many requests could keep riders from a bike. No response is drawn for it yet. The sample leaves the gap open so that you see how a gap looks.' },
+    ],
+  })
 
   /* -------------------------------------------------------------- views */
 

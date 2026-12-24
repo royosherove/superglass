@@ -301,7 +301,7 @@ export function factoryProblems(doc: ArchDocument): string[] {
  * The examples that only tell, by their ids: a story of captions alone, over shapes that stay out of a run. An
  * example is of this kind only by its id here. It is then asked `tellingProblems`, and no figure of a run.
  */
-export const ONLY_TELL: readonly string[] = []
+export const ONLY_TELL: readonly string[] = ['six-threats-and-responses']
 
 /** The one relation of a factory that is not asked of a drawing that only tells: nothing travels on it. */
 export const NOT_ASKED_OF_A_TOUR = 'the built-in scenario plays'
