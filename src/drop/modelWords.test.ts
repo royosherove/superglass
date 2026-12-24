@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { coarserWords, coloursNamedTwiceWords, keptAsFileWords, notAddedWords, oneColourWords, readingWords, readWithWords, refusalNamed } from './modelWords'
+import { loadedWith } from '../testing/imports'
+import { coarserWords, coloursNamedTwiceWords, keptAsFileWords, modelNeedsDiagramWords, modelOutsideWords, modelStandsWords, notAddedWords, oneColourWords, readingWords, readWithWords, refusalNamed } from './modelWords'
 
 describe('the sentences of a dropped 3D model', () => {
   it('says at once that the file is being read, by its name', () => {
@@ -134,5 +135,31 @@ describe('a dropped file\'s own name in the sentences of a model', () => {
     asked.mockRestore()
     expect(heard).toEqual(Array(3).fill(`…${'x '.repeat(28)}.stl`))
     expect(longest).toBe(1024)
+  })
+})
+
+describe('what the sentences of a model load', () => {
+  it('neither the index of the readers nor the end of the page: a command says these sentences and carries no worker of a page', () => {
+    const loaded = loadedWith('src/drop/modelWords.ts').files
+    expect(loaded).toContain('src/solid/model/limits.ts')
+    expect(loaded).not.toContain('src/solid/model/index.ts')
+    expect(loaded).not.toContain('src/solid/model/client.ts')
+  })
+})
+
+describe('the sentences of a command that is handed a 3D model file', () => {
+  it('says of a model with no diagram what it is and what to type', () => {
+    expect(modelNeedsDiagramWords('crane.stl')).toBe('“crane.stl” is a 3D model, which is kept with a diagram and not by itself. Add --diagram <diagram> to stand it in one.')
+  })
+
+  it('names the file and the folder of a model that lies outside it, the folder on one line, and says to copy the file there', () => {
+    expect(modelOutsideWords('crane.stl', '/srv/yard')).toBe('“crane.stl” was not added as a 3D model. A model file is read only from the folder of its diagram (/srv/yard) or from a folder inside it: copy the file there, then add it again.')
+    expect(modelOutsideWords('crane.stl', `/srv/a${String.fromCharCode(10)}yard`)).toContain('(/srv/a yard)')
+  })
+
+  it('says that a model stands, with its triangles, and with both counts where it is drawn coarser than its file', () => {
+    expect(modelStandsWords(98_400, 98_400)).toBe('It stands as a 3D model of 98,400 triangles.')
+    expect(modelStandsWords(1, 1)).toBe('It stands as a 3D model of 1 triangle.')
+    expect(modelStandsWords(225_154, 98_400)).toBe('It stands as a 3D model. It has 225,154 triangles: Superglass draws it with 98,400.')
   })
 })

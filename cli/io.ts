@@ -2,7 +2,9 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import { showLines } from '../src/api/fields'
 import { NAME } from '../src/name.mjs'
+import type { ModelRead } from '../src/solid/model/index'
 import { EXIT } from './errors'
+import type { BytesStillOpen } from './files'
 import type { Dial } from './update/ask'
 import type { Installer } from './update/plan'
 
@@ -49,6 +51,10 @@ export interface Io {
    * update hands one that fails where it is called.
    */
   installer?: Installer
+  /** What opens the file that `files add` names and reads its bytes. Unset: `fileStillOpen`; a test hands one that changes the disk once the file is open. */
+  readAdded?: (file: string, name: string, pipeWithin?: number) => Promise<BytesStillOpen>
+  /** What reads the bytes of a 3D model file. Unset: a thread of its own (`readModelInThread`); a test hands a reader that answers in its own realm. */
+  readModel?: (bytes: Uint8Array) => Promise<ModelRead>
 }
 
 /**

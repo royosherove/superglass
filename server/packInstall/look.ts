@@ -241,7 +241,7 @@ function* packIn<E extends LookEntry, F extends string | null>(folder: F, id: st
 
   const lies = folder ?? NO_FOLDER
   const pictures = new Map<string, { file: string; bytes: number; changed: number }>()
-  const shapes = new Map<string, { text: string; picture: { file: string; bytes: number; changed: number } | null }>()
+  const shapes: ReadPack['shapes']['files'] = new Map()
   const notes: string[] = nameless ? [LEFT_SAYS.nameKeepsNoShape] : []
   const written: LookedFile<E>[] = judged.files.filter((file) => file.kind === 'manifest').map((file) => ({ ...file, sha256: smallSha256 }))
   const pictureOf = ({ entry }: JudgedFile<E>): { file: string; bytes: number; changed: number } => ({ file: entry.name, bytes: entry.bytes ?? 0, changed: infoOf(entry)?.mtimeMs ?? 0 })
@@ -252,7 +252,7 @@ function* packIn<E extends LookEntry, F extends string | null>(folder: F, id: st
     const shape = shapeIn(file.name, bytes)
     if ('fault' in shape) notes.push(LEFT_SAYS.shapeLeft(where, shape.fault))
     else {
-      shapes.set(file.name, { text: shape.text, picture: null })
+      shapes.set(file.name, { text: shape.text, shape: shape.shape, picture: null })
       notes.push(...shape.notes.map((note) => LEFT_SAYS.shapeNote(where, note)))
       written.push({ ...file, sha256: hashOf(bytes) })
     }

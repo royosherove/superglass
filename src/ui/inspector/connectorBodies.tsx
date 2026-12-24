@@ -4,6 +4,7 @@ import { BEND_ROW, SEVERAL_BARS, THICKNESS, THICKNESS_HINT, thicknessSaid } from
 import { REVERSE_TITLE } from '../../commands/reverseConnectors'
 import { edgeTextColors, resolveEdgeColor } from '../../model/colors'
 import { LINE_COLORS, PALETTE, resolveEdgeFlow } from '../../model/defaults'
+import { LINE_MEANINGS } from '../../model/lineMeaning'
 import { isLoop, LOOP_LOGIC_KINDS, LOOP_LOGICS, LOOP_WORD, loopLogicOf, NOTHING_SAID } from '../../model/loopLogic'
 import type { LoopLogic } from '../../model/loopLogic'
 import { connectorTextSize } from '../../model/textSize'
@@ -37,6 +38,7 @@ import { FractionSlider, LABEL_KEYS_CLOSING, LabelField, Tip } from './fields'
 import { DASH_OPTIONS } from './dashChoices'
 import { HeadGlyph, RoutingGlyph } from './glyphs'
 import { layTextColour } from './lineTextColours'
+import { MeaningRow } from './meaningRow'
 import { common, commonNumber, isMixed, unmix } from './mixed'
 import {
   ANCHOR_SIDES,
@@ -205,8 +207,8 @@ function BandLook({ edges, essentials }: Pick<GroupProps, 'edges'> & { essential
 }
 
 /**
- * The line itself: its path, colour, width, dashes, heads and how see-through, and what it says while every
- * selected connector is a loop. With `essentials` it is what the right bar offers for connectors selected with
+ * The line itself: its path, colour, width, dashes, heads and how see-through, what it says while every
+ * selected connector is a loop, and what it says of its two shapes. With `essentials` it is what the right bar offers for connectors selected with
  * shapes: nothing that is a matter for connectors alone. Bands of a Sankey have a look of their own (`BandLook`).
  */
 export function LineLook({ edges, ids, factory = false, essentials = false }: GroupProps & { factory?: boolean; essentials?: boolean }) {
@@ -272,6 +274,8 @@ export function LineLook({ edges, ids, factory = false, essentials = false }: Gr
           }}
         />
       </Field>
+      {/* Beside the dashes: the word changes how the line is drawn, and here it is in sight with nothing scrolled. */}
+      {!essentials && LINE_MEANINGS.map((word) => <MeaningRow key={word} edges={edges} ids={ids} word={word} factory={factory} />)}
       <Field label="Start head">
         <Select
           value={unmix(arrowStart, null)}

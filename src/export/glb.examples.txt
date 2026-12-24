@@ -22,6 +22,7 @@ event-pipeline/model 454500 63948a050a44488b
 when-an-event-fails/model 992164 afe743fe66fe5095
 recordings-to-tables/model 750392 62ccf1a696db3d22
 release-in-steps/model 643496 ea36c8791a1f8b9d
+watched-service-in-layers/model 868144 6bf7c0583c83df45
 threats-and-fixes/model 1004132 2f661c3bca0638d1
 threats-in-layers/model 1609820 b1feea92948c7ecb
 threats-by-trust/model 598536 73fcacd15ec3b2ff

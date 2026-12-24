@@ -403,16 +403,21 @@ folder is yours alone.
 
 ## What Superglass reads from a 3D model file
 
-A 3D model that you drop on a drawing, or choose with Insert › From a file, may come from somebody else. It is
+A 3D model that you drop on a drawing, choose with Insert › From a file, or add at the command line
+(`superglass files add` with `--diagram`), may come from somebody else. It is
 read as a stranger's file.
 
 - **Which files.** An STL file (binary or text), a 3MF file, a PLY file, a GLB file, a glTF file, with the
   `.bin` file of its bytes where that comes in the same drop, an OBJ file, with the `.mtl` file of its colours
   where that comes in the same drop, and an AMF file. Any other model, and a glTF whose `.bin` file
   did not come with it, is kept as a file and is not read as a model. A name that two files of the same drop
-  have is taken by neither: nothing says which of the two a model means.
-- **Where.** In a worker of the page: never on the page's own thread, and never on the server. The page ends
-  the worker when reading a file takes longer than 10 seconds. The reader's code holds no way to ask the
+  have is taken by neither: nothing says which of the two a model means. The command line reads a file as a
+  model only where the file that it opened lies in the folder of its diagram or in a folder inside it, and by
+  itself: no file beside it is read.
+- **Where.** In a worker of the page, and for the command line in a thread of its own that is handed the bytes
+  of the one file, no arguments and an empty environment: never on the page's own thread, never on the thread
+  of a command and never on the server. Whoever asked ends the worker or the thread when reading a file takes
+  longer than 10 seconds. The thread is no sandbox of the system: what holds a file in is the reader's code. The reader's code holds no way to ask the
   network, and nothing that a model file names is ever fetched.
 - **Within which bounds.** A file of at most 100,000,084 bytes and 2,000,000 triangles. The count that a file
   claims is held against the file's real length before anything is made from it. A model of more than

@@ -60,6 +60,8 @@ const LUCID_BACKUP_ENDINGS = ['.laf'] as const
 
 /** What is said of both old forms of a Visio file. */
 const OLD_VISIO = `is in Visio's old file format, which ${NAME.display} does not open`
+/** The way that works for a diagram of Lucidchart, which is said of both files of Lucid. */
+const BY_PASTE = 'copy the diagram in Lucidchart, paste it into draw.io, save it there as a .drawio file and open that'
 
 /** Every file that is told and never read. A file adds its row here. */
 export const NEVER_READ = [
@@ -76,9 +78,9 @@ export const NEVER_READ = [
   // Visio's old XML form: one text.
   { word: 'visioOldXml', head: (text) => firstElementIs(text, 'VisioDocument'), endings: VISIO_XML_ENDINGS, why: OLD_VISIO },
   // A file that is made to be loaded into Lucid: a zip, which is told by its mark and its name and is not unpacked.
-  { word: 'lucidImport', bytes: (head, lowerName) => begins(head, ZIP) && endsAs(lowerName, LUCID_IMPORT_ENDINGS), endings: LUCID_IMPORT_ENDINGS, why: `is a Lucid import file, which ${NAME.display} does not open` },
+  { word: 'lucidImport', bytes: (head, lowerName) => begins(head, ZIP) && endsAs(lowerName, LUCID_IMPORT_ENDINGS), endings: LUCID_IMPORT_ENDINGS, why: `is a Lucid import file, which ${NAME.display} does not open`, advice: BY_PASTE },
   // A backup that Lucid writes: nothing of its bytes is asked.
-  { word: 'lucidBackup', name: (lowerName) => endsAs(lowerName, LUCID_BACKUP_ENDINGS), endings: LUCID_BACKUP_ENDINGS, why: `is a Lucid backup, which ${NAME.display} does not open` },
+  { word: 'lucidBackup', name: (lowerName) => endsAs(lowerName, LUCID_BACKUP_ENDINGS), endings: LUCID_BACKUP_ENDINGS, why: `is a Lucid backup, which ${NAME.display} does not open`, advice: BY_PASTE },
 ] as const satisfies readonly NeverRead[]
 
 /**

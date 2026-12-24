@@ -145,6 +145,20 @@ async function pointAt(page: Page, stage: Frame, shape: string): Promise<{ x: nu
 
 const linesOf = (card: Locator): Promise<string[]> => card.locator('> *').allTextContents()
 
+/** The mouse leaves every shape and the card: it goes to a lower corner of the frame, the one that the card does not stand in. */
+async function moveOff(page: Page, card: Locator): Promise<void> {
+  const frame = (await frameIn(page).boundingBox())!
+  const stands = (await card.boundingBox())!
+  const left = stands.x + stands.width / 2 > frame.x + frame.width / 2
+  await page.mouse.move(left ? frame.x + 20 : frame.x + frame.width - 20, frame.y + frame.height - 20, { steps: 3 })
+}
+
+/** A card stays for a second after the mouse has left its shape and takes the pointer where it stands, over another shape too: the mouse goes off it and the card goes. */
+async function leavesTheCard(page: Page, card: Locator): Promise<void> {
+  await moveOff(page, card)
+  await expect(card).toHaveCount(0)
+}
+
 test('a mouse at rest on a shape brings its card; the card goes when the mouse moves off, at the wheel, at a press and at a key; nothing but the page and the viewer file is asked for', async ({ page }) => {
   const { asked, may, said } = await opened(page, 'page-wide.html', pageOf(760, 480))
   const stage = await shown(page)
@@ -158,19 +172,19 @@ test('a mouse at rest on a shape brings its card; the card goes when the mouse m
   await pointAt(page, stage, 'n_oven')
   await expect(card).toBeVisible()
   expect(await linesOf(card)).toEqual(['Oven', 'State: planned', 'Comes in · 1', 'Proofing room', 'Goes out · 1', 'Cooling rack loaves', 'Diagram inside: Inside Oven · 4 shapes'])
+  await leavesTheCard(page, card)
   await pointAt(page, stage, 'n_counter')
   await expect(card).toContainText('Shop counter')
   const counter = await answered('n_counter')
   expect([await linesOf(card), counter.length]).toEqual([[...counter, 'Comes in · 1', 'Cooling rack', 'Nothing goes out'], 3])
-  // The card stands inside the frame and not on its shape, and no press meets it.
+  // The card stands inside the frame and not on its shape, and takes the pointer.
   const [placed, shape] = [(await card.boundingBox())!, (await handle(stage, '__boxOf', 'n_counter'))!]
   const frame = (await frameIn(page).boundingBox())!
   const apart = placed.x + placed.width <= frame.x + shape.left || placed.x >= frame.x + shape.right || placed.y + placed.height <= frame.y + shape.top || placed.y >= frame.y + shape.bottom
-  expect([apart, await card.evaluate((el) => getComputedStyle(el).pointerEvents)]).toEqual([true, 'none'])
+  expect([apart, await card.evaluate((el) => getComputedStyle(el).pointerEvents)]).toEqual([true, 'auto'])
 
-  // Off the shapes: the card goes.
-  await page.mouse.move(frame.x + 20, frame.y + frame.height - 20, { steps: 3 })
-  await expect(card).toHaveCount(0)
+  // Off the shapes and the card: the card goes after its second.
+  await leavesTheCard(page, card)
 
   // The proofing room: its card ends in a row for the diagram inside it, by name and count.
   await pointAt(page, stage, 'n_proof')
@@ -317,6 +331,7 @@ test('the card says the words that a person wrote about a shape in a row after i
   expect([await stage.locator('a').count(), await card.locator('img, svg, canvas, button, input, [href], [src], [title], [tabindex]').count(), address]).toEqual([0, 0, false])
 
   // The bin, which nothing joins: its words alone bring a card.
+  await leavesTheCard(page, card)
   await pointAt(page, stage, 'n_bin')
   await expect(card).toBeVisible()
   expect(await linesOf(card)).toEqual(['Bin', 'Emptied on Thursdays.'])

@@ -1,0 +1,70 @@
+import type { ConceptGroup } from '../model/defaults'
+import type { ShapeKind } from '../model/types'
+import type { ShapeSaid } from './shape'
+
+/**
+ * The shapes of the packs of a workspace in a process that has no page (the server's, the command line's on a
+ * folder): what the last look at the folder of packs handed, kept until a look hands again.
+ *
+ * A folder of packs changes with no notice, so what is kept is of the last look that read the folder: each such
+ * look puts its whole handing in the place of what stood, and a turn of the process in which no look reads keeps
+ * it. One workspace is kept, the one that was named last: naming a workspace forgets at once what was kept.
+ *
+ * Pure: it reads no folder and loads no code. The reader of the packs hands what it took within its own bounds,
+ * so no bound is written here. Whoever asks is answered a copy: a handed shape may hold the very size or data
+ * flow of the shape of the app that its file says it is like, so nothing is frozen and nothing an asker does
+ * reaches what is kept.
+ */
+
+/** A shape of a pack as the app's reader makes it of its file. */
+export type PackShape = ShapeSaid<ShapeKind, ConceptGroup>
+
+/** A shape that was taken of a pack. */
+export interface ShapeHanded {
+  /** The name of its file without ".json". */
+  file: string
+  shape: PackShape
+  /** Whether a picture of its own stands beside its file. */
+  picture: boolean
+}
+
+/** A pack of the list: read, or listed with a fault and then with no shape. A folder that the list does not hold is not handed. */
+export interface PackHanded {
+  /** The name of its folder. */
+  folder: string
+  /** Its name as its row of the list says it. */
+  name: string
+  stands: 'read' | 'unreadable'
+  shapes: readonly ShapeHanded[]
+}
+
+/**
+ * What this process knows of the packs of a workspace: `none` where no look was handed to it, so no pack is read
+ * here; `not-yet` where a workspace is named and its folder was not looked at since; or the packs of the last
+ * look, each by the name of its folder.
+ */
+export type PacksHere = { look: 'none' } | { look: 'not-yet' } | { look: 'made'; packs: ReadonlyMap<string, PackHanded> }
+
+/** How many workspaces were named: a look hands for the naming that it was made for. */
+let namings = 0
+let kept: ReadonlyMap<string, PackHanded> | null = null
+
+/**
+ * From now on the packs that are kept are those of one workspace, the one that this call names: what was kept
+ * goes at once. Answers the way to hand what a look at that workspace read: every pack of its list, in the
+ * order of the list. Once another workspace is named, it hands nothing.
+ */
+export function keepShapesOfWorkspace(): (packs: readonly PackHanded[]) => void {
+  namings += 1
+  const mine = namings
+  kept = null
+  return (packs) => {
+    if (mine === namings) kept = new Map(packs.map((pack) => [pack.folder, pack]))
+  }
+}
+
+/** The packs that the last look handed, as a copy that is the asker's own. */
+export function packsHere(): PacksHere {
+  if (namings === 0) return { look: 'none' }
+  return kept === null ? { look: 'not-yet' } : { look: 'made', packs: structuredClone(kept) }
+}

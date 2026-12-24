@@ -16,6 +16,7 @@ import { Lanes } from '../../scene/lanes/Lanes'
 import { LayerSheets } from '../../scene/LayerSheets'
 import { Miniature } from '../../scene/miniature/Miniature'
 import { NodesView } from '../../scene/NodesView'
+import { PeekMark } from '../../scene/peekMark/PeekMark'
 import { PacketsView } from '../../scene/PacketsView'
 import { SankeyView } from '../../scene/sankey/SankeyView'
 import { Stage } from '../../scene/Stage'
@@ -43,7 +44,9 @@ import { DiagramVeil } from './stillVeil'
  * (scene/StageContent.tsx), and a veil of the viewer's own (./stillVeil.tsx) covers the swap. While the card
  * of a shape is up (./card/shapeCard.tsx), small dots run along the connectors of that shape that carry, as on
  * the canvas of the app, and arrowheads stand still instead where less motion is asked and on a large drawing
- * (scene/hoverFlow/HoverFlow.tsx); while no card is up they ask for no frame.
+ * (scene/hoverFlow/HoverFlow.tsx); while no card is up they ask for no frame. While the pointer is on the row
+ * of a neighbour in the small map of that card, the neighbour wears a band on the drawing and its connectors
+ * are lit (scene/peekMark/PeekMark.tsx).
  *
  * It starts nothing of the app: no command, no key of the app, no server, no agent, nothing kept in the browser.
  */
@@ -114,6 +117,7 @@ export function StillStage({ mounted, graphicsLost }: StillStageTells = {}) {
             <NodesView />
           </CornerMarks>
           <PacketsView />
+          <PeekMark />
           <HoverFlow />
           <StartEndFlags />
           <DecisionMarks />

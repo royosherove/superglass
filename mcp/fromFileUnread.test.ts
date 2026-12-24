@@ -67,7 +67,7 @@ describe('"fromFile": a file that is told and never read', () => {
   })
 
   it('a .docx that is named .lucid is said as a Lucid import file from its head alone', async () => {
-    expect(await refusedBy(await written('letter.lucid', zipped('[Content_Types].xml', 4096)))).toBe(unreadSays('letter.lucid', `is a Lucid import file, which ${NAME.display} does not open`, 'made'))
+    expect(await refusedBy(await written('letter.lucid', zipped('[Content_Types].xml', 4096)))).toBe(unreadSays('letter.lucid', `is a Lucid import file, which ${NAME.display} does not open`, 'made', 'copy the diagram in Lucidchart, paste it into draw.io, save it there as a .drawio file and open that'))
     expect(asked()).toEqual(HEAD_ALONE)
   })
 

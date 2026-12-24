@@ -2,7 +2,9 @@
 import { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createEdge, createNode } from '../../model/defaults'
+import { LINE_MEANINGS } from '../../model/lineMeaning'
 import { reversedEdge } from '../../model/reverse'
+import type { EdgeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { Box } from '../kit/placement'
@@ -209,5 +211,88 @@ describe('the card of a connector in Basic', () => {
     rest()
 
     expect(says()).toEqual(['Wait for documents to Review agent', ''])
+  })
+})
+
+describe('the line of the card that says what a connector means', () => {
+  const WORD = LINE_MEANINGS[0]
+  /** A connector of this file's own from the coding agent to the review agent, which says the word; `more` is what else it holds. */
+  const sworn = (more: Partial<EdgeItem> = {}) =>
+    act(() => useDoc.setState(({ doc }) => ({ doc: { ...doc, edges: { ...doc.edges, sworn: { ...createEdge({ id: 'sworn', source: 'agent', target: 'far' }), means: WORD, ...more } } } })))
+  const means = () => lines().filter(([about]) => about === 'means')
+
+  it('in AI factory is the first sentence under the name, who by name and whom, and the others follow as they did', () => {
+    sworn({ factory: { role: 'flow' } })
+    pointAtConnector('sworn')
+    rest()
+
+    expect(lines()).toEqual([
+      ['means', 'Coding agent trusts Review agent.'],
+      ['is', 'A hand-off: the work travels on to Review agent.'],
+    ])
+    expect(parts()).toEqual(['whatis__name', 'line-says', 'line-ends'])
+  })
+
+  it('names the two shapes the other way round after the connector is reversed', () => {
+    sworn()
+    act(() => useDoc.setState(({ doc }) => ({ doc: { ...doc, edges: { ...doc.edges, sworn: { ...doc.edges.sworn, ...reversedEdge(doc.edges.sworn) } } } })))
+    pointAtConnector('sworn')
+    rest()
+
+    expect(means()).toEqual([['means', 'Review agent trusts Coding agent.']])
+  })
+
+  it('in Basic stands between the name and the words of the person on an explained connector, with no graph of a run asked', () => {
+    now({ appMode: 'basic' })
+    sworn()
+    explain([], ['sworn'], PLAIN_WORDS)
+    pointAtConnector('sworn')
+    rest()
+
+    expect(parts()).toEqual(['whatis__name', 'line-says', 'whatis__words'])
+    expect(lines()).toEqual([['means', 'Coding agent trusts Review agent.']])
+  })
+
+  it('brings no card in Basic to a connector that shows no explanation', () => {
+    now({ appMode: 'basic' })
+    sworn()
+    pointAtConnector('sworn')
+    rest()
+
+    expect(card()).toBeNull()
+  })
+
+  it('is drawn on a connector from a shape to itself and on a dotted one', () => {
+    const round = createEdge({ id: 'sworn', source: 'far', target: 'far' })
+    sworn({ source: round.source, target: round.target })
+    pointAtConnector('sworn')
+    rest()
+    expect(means()).toEqual([['means', 'Review agent trusts Review agent.']])
+
+    pointAtConnector(null)
+    rest()
+    sworn({ style: { ...round.style, dash: 'dotted' } })
+    pointAtConnector('sworn')
+    rest()
+    expect(means()).toEqual([['means', 'Coding agent trusts Review agent.']])
+  })
+
+  it('is not said where a shape at an end of the connector is gone: no card comes to such a connector', () => {
+    sworn({ target: createEdge({ id: 'sworn', source: 'agent', target: 'sold' }).target })
+    pointAtConnector('sworn')
+    rest()
+
+    expect(card()).toBeNull()
+  })
+
+  it('is not drawn for a connector that says no word, or a word that the table does not know', () => {
+    pointAtConnector('wire')
+    rest()
+    expect([means(), card()?.querySelector('[data-line="means"]')]).toEqual([[], null])
+
+    sworn({ means: 'owes' as never })
+    pointAtConnector('sworn')
+    rest()
+    expect([card() !== null, means()]).toEqual([true, []])
   })
 })

@@ -1095,7 +1095,9 @@ the picture instead of under it. To change the picture later, keeping the shape,
 file as a card with its name. With `"kind": "art"` the file is a 3D model that the drawing holds, and the new
 shape stands as that model, on the base of the model's box where you send no `size`. The outline says
 `own 3D model` for a shape that stands by one; the id of its file is the shape's `file` in the drawing's JSON,
-and the model is the entry under that id in `files`, the one with a `solid`. A file that is no 3D model is
+and the model is the entry under that id in `files`, the one with a `solid`. A drawing comes to hold a model
+when its file is dropped on the page or added with `superglass files add <path> --diagram <diagram>`
+([cli.md](cli.md#files-a-photo-a-diagram-shows)). A file that is no 3D model is
 refused with kind `art`, and so is a `file` beside `artSvg`, `parts`, `image` or a concept.
 
 A shape drawn from a picture of your own (`artSvg`, kind `art` with no concept) takes no part in a run until it is

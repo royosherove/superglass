@@ -5,7 +5,7 @@
 import { sizeWords } from '../files/words'
 import { insideCurlyMarks, oneLine } from '../model/line'
 import { NAME } from '../name.mjs'
-import { MODEL_LIMITS, NAME_CUT } from '../solid/model'
+import { MODEL_LIMITS, NAME_CUT } from '../solid/model/limits'
 import type { ModelRefusal } from '../solid/model'
 import { toldByName } from './tell'
 import type { Told } from './tell'
@@ -123,3 +123,14 @@ export const keptAsFileWords = (refusal: ModelRefusal, had?: number, asked?: str
 /** The whole sentence for a model that was not read where the store cannot hold its file either. */
 export const notAddedWords = (file: string, refusal: ModelRefusal, had?: number, asked?: string): string =>
   `${quoted(file)} was not added as a 3D model. ${whyAnd('nothing was added', refusal, had, asked)}`
+
+/** What a command says of a 3D model file that it was handed with no diagram to stand in: nothing is kept of it. */
+export const modelNeedsDiagramWords = (file: string): string => `${quoted(file)} is a 3D model, which is kept with a diagram and not by itself. Add --diagram <diagram> to stand it in one.`
+
+/** What a command says of a 3D model file that does not lie under the folder of its diagram. `folder`: that folder, said on one line. */
+export const modelOutsideWords = (file: string, folder: string): string =>
+  `${quoted(file)} was not added as a 3D model. A model file is read only from the folder of its diagram (${oneLine(folder)}) or from a folder inside it: copy the file there, then add it again.`
+
+/** What a command says of a model that it stood, after the lines of what the diagram keeps of it: its triangles, or both counts where it is drawn coarser than its file. */
+export const modelStandsWords = (had: number, drawn: number): string =>
+  had > drawn ? `It stands as a 3D model. ${coarserWords(had, drawn)}` : `It stands as a 3D model of ${thousands(drawn)} ${drawn === 1 ? 'triangle' : 'triangles'}.`

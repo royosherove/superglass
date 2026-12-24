@@ -12,7 +12,7 @@ import { SAMPLES } from '../index'
 import { overlappingShapes, plannedRoute } from '../quality'
 import { drawingProblems } from '../standards'
 import { themesUnderTest } from '../testThemes'
-import { betweenLayers, crossings, holds, layerOf, named, said, shapes, zones } from './bikeShareTestkit'
+import { betweenLayers, crossings, holds, landsOn as machinesOf, layerOf, named, said, shapes, zones } from './bikeShareTestkit'
 import { bookingSiteInLayers, EAST_OF_NAME } from './bookingSiteInLayers'
 import { oneServerToTwoRegions } from './cloud'
 
@@ -32,11 +32,6 @@ const RUNS_ON = ['Booking site > West server 1: ', 'Booking site > West server 2
 
 /** The zones that a shape stands whole in, from the outermost in. */
 const within = (drawing: ArchDocument, shape: NodeItem): string[] => zones(drawing).filter((zone) => holds(zone, shape)).map((zone) => zone.label)
-
-/** The machines below that a part above drops a line to. */
-function machinesOf(drawing: ArchDocument, part: string): NodeItem[] {
-  return betweenLayers(drawing).filter((edge) => drawing.nodes[edge.source.nodeId].label === part).map((edge) => drawing.nodes[edge.target.nodeId])
-}
 
 /** A copy of the drawing in which an availability zone has failed: the zone, what stands whole in it and every line that ends there are gone. */
 function without(drawing: ArchDocument, zone: string): ArchDocument {

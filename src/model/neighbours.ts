@@ -73,6 +73,12 @@ export function neighboursOf(content: DiagramContent, nodeId: ID): Neighbour[] {
   return out
 }
 
+/** The connectors that join a shape and one neighbour of it, whichever way each leads, in the order the document keeps them. */
+export const connectorsBetween = (content: DiagramContent, shape: ID, neighbour: ID): ID[] =>
+  neighboursOf(content, shape)
+    .filter(({ other }) => other.id === neighbour)
+    .map(({ connector }) => connector.id)
+
 /**
  * The shape of the open diagram that the app sends work to where a connector's end at the doorway says no
  * shape that is there; null where it chooses none. The window's to say: the stage draws it at the rim.

@@ -16,7 +16,7 @@ import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { endsAsListed, endsSaid, notMadeSays, roadOf } from './door'
 import { FORMATS } from './formats'
-import { BLANKS, compound, DIAGRAMS_UNDER_UNREAD, NOTES, textBytes, UNREAD, UNREAD_ENDINGS, unreadSays, VDX, wayAfter, zipped } from './testing/unread'
+import { BLANKS, compound, DIAGRAMS_UNDER_UNREAD, NOTES, textBytes, UNREAD, UNREAD_ENDINGS, unreadSays, VDX, wayAfter, wayOf, zipped } from './testing/unread'
 
 /*
  * The files that are told and never read, at the doors of the page, with the lists of the app: what the one
@@ -205,7 +205,7 @@ describe('a file that is told and never read, let go on the drawing', () => {
 
   it('a .docx that is named .lucid is said as a Lucid import file and is never unpacked', async () => {
     const { said: sentences } = await dropped([carried('letter.lucid', zipped('[Content_Types].xml'))])
-    expect(sentences).toEqual([`This file is a Lucid import file, which Superglass does not open, so it was kept as a file. “letter.lucid” was added as the file “Letter”, kept inside this drawing.`])
+    expect(sentences).toEqual([`This file is a Lucid import file, which Superglass does not open, so it was kept as a file: copy the diagram in Lucidchart, paste it into draw.io, save it there as a .drawio file and open that. “letter.lucid” was added as the file “Letter”, kept inside this drawing.`])
     expect(unpacked()).toBe(0)
   })
 
@@ -280,6 +280,16 @@ describe('a file that is told and never read, chosen in File, Open diagram', () 
     expect(sentences[0].length).toBeLessThan(400)
     expect(sentences[0].endsWith(`” is in Visio's old file format, which Superglass does not open, so nothing was opened.`)).toBe(true)
     expect(sentences[0]).not.toContain(turns)
+  })
+
+  it.each([
+    { ending: '.lucid', bytes: zipped(), most: 263 },
+    { ending: '.laf', bytes: compound(), most: 258 },
+  ])('says a name of 240 letters that ends $ending in $most characters at the most, and the sentence ends in the way that works', async ({ ending, bytes, most }) => {
+    const { said: sentences } = await picked(carried(`${'a'.repeat(240)}${ending}`, bytes))
+    expect(sentences).toHaveLength(1)
+    expect(sentences[0].endsWith(`, so nothing was opened: ${wayOf('lucidImport')}.`)).toBe(true)
+    expect(sentences[0].length).toBeLessThanOrEqual(most)
   })
 
   it.each(UNREAD)('says of an empty "$name" what it said before', async ({ name }) => {

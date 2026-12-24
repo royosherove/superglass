@@ -48,6 +48,7 @@ const CONNECTOR_SAYS: Required<EdgeStyle> = {
   glow: 0.3,
   colorDrawn: '#0055aa',
   font: 'mono',
+  animate: 'march',
 }
 
 function drawing(): ArchDocument {
@@ -69,5 +70,18 @@ describe('every word of a style, copied and pasted', () => {
 
   it('comes back as it went on a connector', () => {
     expect(copy.edges[0].style).toStrictEqual(CONNECTOR_SAYS)
+  })
+
+  it.each<[string, unknown]>([
+    ['true', true],
+    ['a number', 3],
+    ['a text of 41 letters', 'm'.repeat(41)],
+    ['a text with a line break', `mar${String.fromCodePoint(10)}ch`],
+  ])('a pasted text whose word for a moving line is %s brings the connector without the word', (_kind, value) => {
+    const text = JSON.parse(serializeFragment(buildFragment(drawing(), ['crate', 'shelf'], 'base')!))
+    text.edges[0].style.animate = value
+    const others: Partial<EdgeStyle> = { ...CONNECTOR_SAYS }
+    delete others.animate
+    expect(parseFragment(JSON.stringify(text))!.edges[0].style).toStrictEqual(others)
   })
 })

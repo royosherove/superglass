@@ -12,6 +12,7 @@ import { BOUND_BROKEN, brokenBound } from '../src/art/textCount'
 import { breaksALine, capProblems, describe, inMarks } from '../src/extend/format'
 import { iconsKind } from '../src/extend/icons/kind'
 import { takePackSetsHere } from '../src/extend/icons/packSetsHere'
+import type { PackSetHanded } from '../src/extend/icons/packSetsHere'
 import type { InstalledPack } from '../src/api/copiedPackPage'
 import { byNumber, CARD_SAYS, packCard, passedOver, refusedByFolder, refusedByName } from '../src/extend/packs/card'
 import { counted, LEFT_SAYS, SET_LEFT, was } from '../src/extend/packs/leftSays'
@@ -29,6 +30,8 @@ import { jsonOf } from '../src/model/line'
 import { NAME } from '../src/name.mjs'
 import { readCopiedShape } from '../src/packs/copied'
 import { canNameShapes } from '../src/packs/id'
+import { keepShapesOfWorkspace } from '../src/packs/shapesHere'
+import type { PackHanded, PackShape } from '../src/packs/shapesHere'
 import { noRouteSaid } from './addressWritten'
 import { sha256Of } from './linkedCopies'
 import { fromOwnPage } from './ownPage'
@@ -75,8 +78,8 @@ import { EXTENSIONS_FOLDER, shelfHoldsAs } from './shelfFiles'
  *   local port is refused before the folder is looked at (`fromOwnPage`).
  *
  * The folder is looked at again at every question, so a pack copied in is there at the next one, with no restart.
- * The one thing of a pack that this process holds is its icon set, as a shape theme, for as long as the reading
- * of the pack carries it (`holdPackSetsOf`).
+ * What this process holds of a pack is its icon set, as a shape theme, for as long as the reading of the pack
+ * carries it, and its shapes as the last look read them (`holdPackSetsOf`).
  */
 
 /** The folder of a workspace that holds its packs. */
@@ -123,11 +126,15 @@ interface SetFile {
   info: Stats
 }
 
-/** What a pack's reader keeps of one shape: the text of its file as the app's reader took it, and its own picture where it has one. */
+/** What a pack's reader keeps of one shape: the text of its file as the app's reader took it, the shape that the reader made of it, and its own picture where it has one. */
 interface ShapeFiles {
   text: string
+  shape: PackShape
   picture: PictureFile | null
 }
+
+/** A shape's file as the app's reader takes it, with the shape it makes of it and what it passed over; or why the file is left. */
+type ShapeTaken = (Pick<ShapeFiles, 'text' | 'shape'> & { notes: string[] }) | { fault: string }
 
 export interface ReadPack {
   row: PackRow
@@ -406,8 +413,8 @@ export function leftWhole(id: string, folder: string, small: Stats | null, ...fa
   return packOf(id, { name: '', about: '', release: '', left: [] }, small, nothingOf(folder), faults)
 }
 
-/** A shape's file as the app's reader takes it, with what the reader passed over of it; or why it is left. */
-export function shapeOf(id: string, file: string, bytesAt: BytesAt = bytesOf): { text: string; notes: string[] } | { fault: string } {
+/** A shape's file as the app's reader takes it, or why it is left. */
+export function shapeOf(id: string, file: string, bytesAt: BytesAt = bytesOf): ShapeTaken {
   return shapeIn(id, bytesAt(file, PACK_LIMITS.shapeBytes))
 }
 
@@ -428,14 +435,14 @@ function cutsIn(text: string, shape: Readonly<Record<(typeof CUT_TEXTS)[number],
 }
 
 /** The same of the bytes that were read of a shape's file; null where it is no plain file within its bound. */
-export function shapeIn(id: string, bytes: Buffer | null): { text: string; notes: string[] } | { fault: string } {
+export function shapeIn(id: string, bytes: Buffer | null): ShapeTaken {
   if (bytes === null) return { fault: `a shape's file is a plain file of ${formatCount(PACK_LIMITS.shapeBytes)} bytes at the most.` }
   const text = textIn(bytes)
   const read = readCopiedShape(id, text, COPIED_SHAPE_LISTS)
   // A file may hold a thousand faults: twelve are said, and how many more there were.
   if (!read.ok) return { fault: capProblems(read.faults).join(' ') }
   // A file may hold a thousand properties no shape has: twelve notes are kept of it, and how many more there were.
-  return { text, notes: capProblems([...cutsIn(text, read.shape), ...read.left]) }
+  return { text, shape: read.shape, notes: capProblems([...cutsIn(text, read.shape), ...read.left]) }
 }
 
 /**
@@ -456,7 +463,7 @@ function shapesIn(folder: string, held: Held, bytesAt: BytesAt): { files: Map<st
     const shape = files.has(id) ? { fault: 'another file of this folder has the same name.' } : shapeOf(id, path.join(folder, name), bytesAt)
     if ('fault' in shape) left.push(LEFT_SAYS.shapeLeft(where, shape.fault))
     else {
-      files.set(id, { text: shape.text, picture: null })
+      files.set(id, { text: shape.text, shape: shape.shape, picture: null })
       left.push(...shape.notes.map((note) => LEFT_SAYS.shapeNote(where, note)))
     }
   }
@@ -905,14 +912,28 @@ export function packNamed(dir: string, id: string): ReadPack | null {
   return found ? readStanding(folder, found, bytesOf, dir) : null
 }
 
+/** A pack of the list as a look hands it on: how it stands, and each shape that was taken of it as the reader made it. */
+function handedOf({ row, shapes }: ReadPack): PackHanded {
+  return {
+    folder: row.id,
+    name: row.name,
+    stands: row.faults.length > 0 ? 'unreadable' : 'read',
+    shapes: [...shapes.files].map(([file, { shape, picture }]) => ({ file, shape, picture: picture !== null })),
+  }
+}
+
 /**
  * From now on this process holds the icon sets of the packs that stand in this workspace (`takePackSetsHere`):
  * each as the reading of its pack carries it, so a set that the row of a pack does not say is not held. The
  * folder is read once in a turn of the process, however many answers of that turn ask, and anew in the next: a
  * pack that was copied in, changed or taken away is found by the first answer after it.
+ *
+ * The same reading hands on the shapes of every pack of the list (`keepShapesOfWorkspace`), with no file opened
+ * for them: each as the reader made it when the pack was read, and whether a picture stands beside it.
  */
-export function holdPackSetsOf(dir: string): void {
+export function holdPackSetsOf(dir: string, bytesAt: BytesAt = bytesOf): void {
   const folder = path.join(dir, PACKS_FOLDER)
+  const handShapes = keepShapesOfWorkspace()
   let looked = false
   takePackSetsHere(() => {
     if (looked) return null
@@ -920,10 +941,15 @@ export function holdPackSetsOf(dir: string): void {
     setImmediate(() => {
       looked = false
     })
-    return standingIn(folder).packs.flatMap((standing) => {
-      const { row, iconSet } = readStanding(folder, standing, bytesOf, dir)
-      return iconSet ? [{ folder: row.id, name: row.name, about: row.about, files: iconSet.files }] : []
-    })
+    const sets: PackSetHanded[] = []
+    const shapes: PackHanded[] = []
+    for (const standing of standingIn(folder).packs) {
+      const pack = readStanding(folder, standing, bytesAt, dir)
+      shapes.push(handedOf(pack))
+      if (pack.iconSet) sets.push({ folder: pack.row.id, name: pack.row.name, about: pack.row.about, files: pack.iconSet.files })
+    }
+    handShapes(shapes)
+    return sets
   })
 }
 

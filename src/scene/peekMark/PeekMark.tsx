@@ -9,6 +9,7 @@ import { useDoc } from '../../store/docStore'
 import { isEdgeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { bridge, invalidate } from '../bridge'
+import { stageIsAReaders } from '../readersStage'
 import { stageFrame } from '../factory/frame'
 import { useDrawnRoutes } from '../handles/carried'
 import { NAME_ORDER } from '../names/nameRules'
@@ -92,11 +93,11 @@ function Lines({ peeked }: { peeked: Peeked }) {
   ))
 }
 
-/** What the small map points at, drawn on the stage; nothing while it points at nothing. AI factory's alone, as the map is. */
+/** What the small map points at, drawn on the stage; nothing while it points at nothing. Where a map is: under AI factory, and on the stage of a reader, whose card has one. */
 export function PeekMark() {
   const peeked = useSyncExternalStore(onPeeked, peekedNow)
   const factory = useUI((s) => s.appMode === 'factory')
-  if (!peeked || !factory) return null
+  if (!peeked || !(factory || stageIsAReaders())) return null
   return (
     <>
       <Lines peeked={peeked} />

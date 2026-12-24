@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { Group } from 'three'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { HEAD_IN_FLIGHT } from '../../geometry/shownStretch'
+import { standsByDrawing } from '../../look/dashesTravel'
 import { glowOf } from '../../look/glow'
 import { edgeTextColors, resolveEdgeColor, selectionColor } from '../../model/colors'
 import { connectorTextSize } from '../../model/textSize'
@@ -415,6 +416,7 @@ function ShownEdge({
           tie={tie}
           ramp={layout.ramp}
           dashOffset={layout.dashOffset}
+          travels={standsByDrawing(edge.style) === null}
           two={two}
         />
       )}

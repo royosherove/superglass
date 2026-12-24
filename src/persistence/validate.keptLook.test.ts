@@ -111,13 +111,13 @@ describe('a property nobody knows', () => {
     const shape = Object.keys(at(inside, 'nodes'))[0]
     const connector = Object.keys(at(inside, 'edges'))[0]
     at(inside, 'nodes', shape, 'style').gloss = 0.4
-    at(inside, 'edges', connector, 'style').animate = 'march'
+    at(inside, 'edges', connector, 'style').shimmer = 'slow'
     at(inside, 'edges', connector).labelSize = 14
     at(inside, 'layers', 0).frosted = true
     const { doc, warnings } = expectSound(input)
     const read = at(doc, 'diagrams', 'g_inside')
     expect(at(read, 'nodes', shape, 'style').gloss).toBe(0.4)
-    expect(at(read, 'edges', connector, 'style').animate).toBe('march')
+    expect(at(read, 'edges', connector, 'style').shimmer).toBe('slow')
     expect(at(read, 'edges', connector).labelSize).toBe(14)
     expect(at(read, 'layers', 0).frosted).toBe(true)
     expect(warnings).toEqual([])
@@ -324,10 +324,10 @@ describe('serializeDocument writes a property nobody knows', () => {
   }
 
   it.each(KEEPERS)('after the keys it knows and by name, whatever order they were set in: $noun', ({ path }) => {
-    const text = serializeDocument(holding(path, { zebra: 1, animate: 'march', Glow: true }))
-    expect(serializeDocument(holding(path, { Glow: true, zebra: 1, animate: 'march' }))).toBe(text)
+    const text = serializeDocument(holding(path, { zebra: 1, drift: 'slow', Glow: true }))
+    expect(serializeDocument(holding(path, { Glow: true, zebra: 1, drift: 'slow' }))).toBe(text)
     const written = Object.keys(at(JSON.parse(text), ...path))
-    expect(written.slice(-3)).toEqual(['Glow', 'animate', 'zebra'])
+    expect(written.slice(-3)).toEqual(['Glow', 'drift', 'zebra'])
     expect(written.slice(0, -3)).toEqual(Object.keys(at(JSON.parse(serializeDocument(holding(path, {}))), ...path)))
   })
 

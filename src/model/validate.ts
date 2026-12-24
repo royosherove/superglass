@@ -1214,6 +1214,12 @@ const gridStyle: Coerce<string> = (value) =>
     ? { ok: true, value }
     : { ok: false, note: `was ${describe(value)}, not a style of grid like ${GRID_STYLES_SAID}` }
 
+/** How the line of a connector moves: a short plain word, as the style of a grid is. Whether this build draws such a word is not asked. */
+export const animateWord: Coerce<string> = (value) =>
+  typeof value === 'string' && isThemeId(value)
+    ? { ok: true, value }
+    : { ok: false, note: `was ${describe(value)}, not a word for a moving line like "march"` }
+
 /** The directions of a fill that a word says: the usual one is said by no word. */
 const FILL_DIRECTIONS_SAID = offered(FILL_DIRECTIONS.filter((direction) => direction !== FILL_DIRECTION_USUAL))
 
@@ -2105,6 +2111,7 @@ function buildEdge(
   put(edge.style, 'font', style.optional('font', choice(SHAPE_FONTS)))
   // A glow of 0 is no glow: the connector then has no such property.
   put(edge.style, 'glow', style.optional('glow', number(GLOW_BOUNDS.least, GLOW_BOUNDS.most)) || undefined)
+  put(edge.style, 'animate', style.optional('animate', animateWord))
   readDrawn(report, style, edge.style, CONNECTOR_DRAWN)
   const flow = buildEdgeFlow(r)
   if (flow) edge.flow = flow
@@ -4985,7 +4992,7 @@ const SANKEY_HAND_KEYS = keysOf<SankeyHand>()(['x', 'z', 'height', 'followed'])
 const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back', 'wide', 'outBends', 'backBends', 'outLabel', 'backLabel', 'hidden'])
 const EDGE_END_KEYS = keysOf<EdgeEnd>()(['nodeId', 'side', 'offset', 'rise', 'inside', 'insideAt'])
 const INSIDE_PLACE_KEYS = keysOf<InsidePlace>()(['side', 'offset'])
-const EDGE_STYLE_KEYS = keysOf<EdgeStyle>()(['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity', 'fontSize', 'textColor', 'textBackground', 'glow', 'colorDrawn', 'font'])
+const EDGE_STYLE_KEYS = keysOf<EdgeStyle>()(['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity', 'fontSize', 'textColor', 'textBackground', 'glow', 'colorDrawn', 'font', 'animate'])
 const EDGE_FLOW_KEYS = keysOf<EdgeFlow>()(['enabled', 'speed', 'weight', 'color', 'size'])
 
 // The AI factory parts: the run properties of a shape and of a connector, and the document's scenarios, kinds of

@@ -12,6 +12,7 @@ import { setChevrons, setPiecesAfter, setPiecesBefore, setPixelSize, setRamp, se
 import type { EdgeLineMaterial, EdgeLineObject } from './lineMaterial'
 import { drawnDashes, TIE_BAR, TIE_CHEVRON, TIE_DOT, TIE_HEAD, TIE_PX, tieDashes, tieEndRoom, tieWidth, twoLinesNow } from './look'
 import type { DashPattern, TwoLines } from './look'
+import { marchedInto } from './march'
 import { legsOfWay, linesGlow, noteTieLegs, shortLastLeg } from './run'
 import type { EdgeTie } from './run'
 import { worldPerPixel } from './screen'
@@ -106,6 +107,8 @@ export interface EdgeLineProps {
   ramp?: LineRamp | null
   /** How far into its dash pattern the line begins (layout.ts): at its beginning unless told. */
   dashOffset?: number
+  /** Whether its dashes travel from its beginning to its end while the march steps (march.ts): not unless told. */
+  travels?: boolean
   /**
    * The pair this line is drawn as (look.ts, `twoLines`): a connector that means trust. `width` is then the width
    * it has as one line, which it is again where the pair would be too narrow on the screen to read as two.
@@ -643,6 +646,7 @@ export function EdgeLine({
   tie,
   ramp = null,
   dashOffset = 0,
+  travels = false,
   two = null,
 }: EdgeLineProps) {
   const line = useRef<EdgeLineObject>(null)
@@ -704,7 +708,7 @@ export function EdgeLine({
   // breaks up into a flickering dotted trace. Dots grow with it, staying as wide as the line is.
   // Work that has just travelled the connector makes the line heavier for a moment and gives it a halo (glow.ts).
   // A lens may give the connector the colour of its group (tint.ts): the line is then in it, and so is the halo.
-  useFrame(({ camera, size, scene }) => {
+  useFrame(({ camera, size, scene, frameloop }) => {
     const object = line.current
     if (!object) return
     const under = haloLine.current
@@ -759,7 +763,9 @@ export function EdgeLine({
     const drawn = drawnDashes(dash, one, glowWidth(one, lit))
     object.material.dashSize = drawn.dash
     object.material.gapSize = drawn.gap
-    object.material.dashOffset = dashOffset
+    // A pattern that begins further back is seen further on. A picture and a film, whose frames are stepped by
+    // hand, show every line where its drawing lays it, whatever has been marched.
+    object.material.dashOffset = travels && frameloop !== 'never' ? dashOffset - marchedInto(drawn.dash + drawn.gap) : dashOffset
   })
 
   return (
