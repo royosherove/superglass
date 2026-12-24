@@ -10,6 +10,7 @@ import { goInsideByClick } from '../../scene/clickGoesInside'
 import { openDiagramOf, whenDiagramSteady } from '../../scene/diagramTransition'
 import { addressesAreAskedBy, linksAreFollowedBy } from '../../scene/linkFollower'
 import { aReaderLooks, handedToTheStage } from '../../scene/readersStage'
+import { useSim } from '../../sim/simStore'
 import { holdReadOnly, useDoc } from '../../store/docStore'
 import { goInsideByPress } from '../../ui/linked/goInside'
 import { useUI } from '../../store/uiStore'
@@ -122,11 +123,14 @@ describe('the marks of the shapes that hold a diagram', () => {
     return handedToTheStage().markSwells?.() ?? NaN
   }
 
-  it('beat for a while and then stand still, and not at all for whoever asked for less motion', () => {
+  it('beat for a while as the diagram plays and then stand still, and not at all for whoever asked for less motion', () => {
+    useSim.setState({ playing: true })
     expect([size(0), size(600)]).toEqual([1, 1])
     window.matchMedia = (() => ({ matches: false })) as unknown as typeof window.matchMedia
     expect(size(600)).toBeGreaterThan(1.3)
     expect(size(MARKS_BEAT + 700)).toBe(1)
+    useSim.setState({ playing: false })
+    expect(size(600)).toBe(1)
     vi.restoreAllMocks()
   })
 })

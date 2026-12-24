@@ -119,7 +119,8 @@ function publishHover(): void {
     })
   }
   // Over a shape that a click goes into, the hand says so. It is set on the page: the canvas is the mark's own to set.
-  document.body.style.cursor = next.nodeId !== null && canEnter(getDoc(), next.nodeId) ? 'pointer' : ''
+  // A connector in front of it is lit, and lets the click through.
+  document.body.style.cursor = allowed && [...enteredNodes].some((id) => canEnter(getDoc(), id)) ? 'pointer' : ''
   if (ui.hoveredNodeId !== next.nodeId || ui.hoveredEdgeId !== next.edgeId) ui.setHovered(next)
 }
 

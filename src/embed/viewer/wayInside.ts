@@ -4,6 +4,7 @@ import { homeLoopsOf } from '../../model/homeLoop'
 import type { ArchDocument, ID, SubDiagram } from '../../model/types'
 import { closeDiagram, openDiagramOf } from '../../scene/diagramTransition'
 import { handToTheStage } from '../../scene/readersStage'
+import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { ViewMode } from '../../store/uiStore'
@@ -69,11 +70,11 @@ const BEAT = 1200
 const SWELL = 0.35
 let beatsFrom: number | undefined
 
-/** The size of the marks now. They are at rest once the reader has pressed one, and for whoever asked for less motion. */
+/** The size of the marks now. They beat while the diagram plays: only then a picture follows that brings them back to rest. They are at rest once the reader has pressed one, and for whoever asked for less motion. */
 function markSwells(): number {
   beatsFrom ??= performance.now()
   const since = performance.now() - beatsFrom
-  if (presses > 0 || since > MARKS_BEAT || matchMedia('(prefers-reduced-motion: reduce)').matches) return 1
+  if (presses > 0 || since > MARKS_BEAT || !useSim.getState().playing || matchMedia('(prefers-reduced-motion: reduce)').matches) return 1
   return 1 + SWELL * Math.sin((Math.PI * (since % BEAT)) / BEAT)
 }
 
