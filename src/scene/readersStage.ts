@@ -42,6 +42,8 @@ export interface HandedToTheStage {
    * plate), in the pixels of the window of the stage.
    */
   stands?: () => readonly { left: number; top: number; right: number; bottom: number }[]
+  /** Told each time the reader turns the view by the view cube: by a drag on it, or by a click on a side of it. */
+  cubeTurned?: () => void
 }
 
 let handed: HandedToTheStage = {}

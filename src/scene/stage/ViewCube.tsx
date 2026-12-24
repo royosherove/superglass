@@ -1,20 +1,19 @@
 import { GizmoHelper, GizmoViewcube } from '@react-three/drei'
-import { useStore } from '@react-three/fiber'
+import { useStore, useThree } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { inkFor, isDark, mix, selectionColor } from '../../model/colors'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { CUBE_MARGIN, cubeShown } from './cubeShown'
 import { LABEL_FONT_FAMILY } from '../fonts'
 import { interaction } from '../interaction'
+import { handedToTheStage } from '../readersStage'
 import { useGraphicsEpoch } from '../stageSurface'
 import { DRAG_THRESHOLD } from './constants'
+import { cubeShown, cubeStands } from './cubeShown'
 import { getRig } from './Rig'
 
-/** Distance of the cube's centre from the top-right corner of the stage, in pixels: clear of its own corners when turned. */
-const MARGIN = CUBE_MARGIN
 const FACE_FONT_SIZE = 26
 /** drei draws the cube 60 px across; the hover sensor wraps it with a little to spare. */
 const SENSOR_SIZE = 60 * 1.05
@@ -24,7 +23,7 @@ const TURN_PER_PIXEL = 0.6
 const SETTLE_FRAMES_MS = [100, 300, 800, 2000]
 
 /**
- * The view cube: a small cube in the corner of the 3D view that shows which way the camera faces, takes it to
+ * The view cube: a small cube in a corner of the 3D view that shows which way the camera faces, takes it to
  * a face, edge or corner when clicked, and turns the view when dragged.
  *
  * drei's GizmoHelper draws it and keeps it turned with the camera, but its own "fly to this side" animation
@@ -32,8 +31,10 @@ const SETTLE_FRAMES_MS = [100, 300, 800, 2000]
  * are therefore routed to the rig, which knows how to get there.
  */
 export function ViewCube() {
-  // In the 3D view, and in no picture: not while one is made, nor while someone presents (cubeShown.ts).
-  const shown = useUI(cubeShown)
+  // In the 3D view, and in no picture: not while one is made, nor while someone presents (cubeShown.ts, which says its corner too).
+  const wanted = useUI(cubeShown)
+  const stands = cubeStands(useThree((s) => s.size))
+  const shown = wanted && stands !== null
   const background = useDoc((s) => s.doc.settings.background)
   const store = useStore()
   const group = useRef<THREE.Group>(null)
@@ -60,7 +61,7 @@ export function ViewCube() {
   useEffect(
     () =>
       useUI.subscribe((s) => {
-        if (group.current) group.current.visible = !s.exporting && !s.presenting
+        if (group.current) group.current.visible = cubeShown(s)
       }),
     [],
   )
@@ -87,7 +88,7 @@ export function ViewCube() {
     }
   }, [shown, font, colors, epoch])
 
-  if (!shown) return null
+  if (!shown || !stands) return null
 
   const press = (e: ThreeEvent<PointerEvent>) => {
     // The press belongs to the cube: no marquee, no camera drag, nothing for the shapes behind it.
@@ -107,6 +108,7 @@ export function ViewCube() {
       turned.current = true
       rig.api.orbitBy((last.x - at.clientX) * TURN_PER_PIXEL, (last.y - at.clientY) * TURN_PER_PIXEL, { animate: false })
       last = { x: at.clientX, y: at.clientY }
+      handedToTheStage().cubeTurned?.()
     }
     const release = (at: PointerEvent) => {
       if (at.pointerId !== down.pointerId) return
@@ -127,13 +129,16 @@ export function ViewCube() {
     // Edge and corner pads sit at the direction they stand for; the faces report the normal that was hit.
     const pad = e.eventObject.position
     const direction = pad.lengthSq() > 1e-6 ? pad : e.face?.normal
-    if (direction) getRig()?.lookFrom(direction)
+    if (direction) {
+      getRig()?.lookFrom(direction)
+      handedToTheStage().cubeTurned?.()
+    }
     return null
   }
 
   return (
-    <GizmoHelper alignment="top-right" margin={[MARGIN, MARGIN]}>
-      <group ref={group} onPointerDown={press} onDoubleClick={swallow} onContextMenu={swallow}>
+    <GizmoHelper alignment={stands.corner} margin={[stands.margin, stands.margin]}>
+      <group ref={group} scale={stands.scale} onPointerDown={press} onDoubleClick={swallow} onContextMenu={swallow}>
         {/* The cube's own meshes stop hover events before they reach this group, so an invisible shell in front
             of them does the listening. It does not stop anything: clicks and hovers carry on to the cube. */}
         <mesh visible={false} scale={SENSOR_SIZE} onPointerOver={() => setCursor('pointer')} onPointerOut={() => setCursor('')}>
