@@ -11,6 +11,7 @@ import { aReaderLooks } from '../../../scene/readersStage'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { HOVER_DELAY } from '../../../ui/kit/Tooltip'
+import { pageFlow } from '../../../ui/neighbours/flowPlace'
 import { tellFound } from '../frameHearing'
 import type { ScreenRect } from '../../../ui/inspector/anchor'
 import { FROM_EDGE, UNDER_THE_BAR } from './cardPlace'
@@ -526,5 +527,53 @@ describe('the card of a shape of an embedded diagram', () => {
     const { style } = wordsRow()!
     expect([style.getPropertyValue('-webkit-line-clamp'), style.display, style.overflow, style.flex || `${style.flexGrow} ${style.flexShrink} ${style.flexBasis}`]).toEqual(['6', '-webkit-box', 'hidden', '0 0 auto'])
     expect([style.borderTopStyle, style.paddingTop]).toEqual(['solid', '4px'])
+  })
+})
+
+describe('the card of a shape of an embedded diagram and the way of the connectors of its shape on the drawing', () => {
+  /** The shape whose way the page shows on the drawing. */
+  const shown = () => pageFlow.flowingNow()?.of.shape ?? null
+  /** What the page told the frame to say when it is moved in its window. */
+  const watched: (() => void)[] = []
+  beforeEach(() => {
+    watched.length = 0
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(told: () => void) {
+          watched.push(told)
+        }
+        observe(): void {}
+        disconnect(): void {}
+      },
+    )
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each([
+    ['the pointer leaves the shape', () => stageLights(null)],
+    ['a button is pressed', () => happens('pointerdown', { pointerType: 'mouse' }, document.body)],
+    ['a key is pressed that is typed into no field', () => happens('keydown', {}, window)],
+    ['the wheel turns', () => happens('wheel', {}, document.body)],
+    ['a finger touches', () => happens('pointerdown', { pointerType: 'touch' }, document.body)],
+    ['the page moves the frame in its window', () => act(() => watched.forEach((told) => told()))],
+  ])('the page shows the way of the shape once its card stands drawn, and of no shape after %s', (_, goes) => {
+    mounted(loomWith(null))
+    const before = shown()
+    restsOn('loom')
+    const up = [lines(), shown()]
+    goes()
+    expect([before, up, card(), shown()]).toEqual([null, [LOOM, 'loom'], null, null])
+  })
+
+  it('the page shows no way for a card that lists no neighbour, nor for a card that no corner has room for', () => {
+    mounted(kilnAnd())
+    restsOn('kiln')
+    const alone = [lines(), shown()]
+    act(() => root.unmount())
+    standsAt('group', { left: 0, top: 0, right: 760, bottom: 480 })
+    mounted(loomWith(null))
+    restsOn('loom')
+    expect([alone, card()?.style.visibility, shown()]).toEqual([[KILN, null], 'hidden', null])
   })
 })

@@ -1,5 +1,6 @@
 import { PART } from './map'
 import type { DefinitionMap } from './map'
+import type { Line, Pair } from './oneLine'
 import { BLOCK, OPEN } from './words'
 
 /** Seven marks that nobody sees, each of two halves (the selectors of a variant U+E0100 to U+E0106), and how a sentence says them: each half by its number. */
@@ -70,4 +71,111 @@ export const MADE_UP_MAP: DefinitionMap = {
       ],
     },
   },
+}
+
+/** Numbers from 0 up to 1 that are the same for the same seed, for rows that make their own inputs. */
+export function seeded(seed: number): () => number {
+  let state = seed >>> 0
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let mixed = Math.imul(state ^ (state >>> 15), state | 1)
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61)
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** One of these, by the next number. */
+export const oneOf = <Item>(random: () => number, items: readonly Item[]): Item => items[Math.floor(random() * items.length)]
+
+const LINE_BREAK_SIGN = String.fromCharCode(10)
+/** Texts of every kind that a file writes: bare words, flags, counts and amounts, words that a reader would turn, signs of the form, blanks at the ends, nothing, a wide text, a line break, a letter that nobody sees and one half of a pair. */
+const MADE_TEXTS: readonly string[] = [
+  'intake',
+  'max-wait',
+  '5 min',
+  '0.5 USD per GB',
+  'true',
+  '12',
+  'on',
+  'null',
+  '~',
+  'a: b',
+  '# c',
+  'd #e',
+  ' pad ',
+  '',
+  'x'.repeat(120),
+  `line${LINE_BREAK_SIGN}break`,
+  `hid${String.fromCharCode(0x200b)}den`,
+  `half${String.fromCharCode(0xd83d)}`,
+  'constructor',
+  '__proto__',
+  'a.b+c',
+  "it's",
+  '"q"',
+  '- dash',
+  '[x]',
+  '{y}',
+  '&a',
+  '*b',
+  '!c',
+  '| d',
+  `caf${String.fromCharCode(0xe9)}`,
+]
+/** Keys: plain words, and words that stand in quotes. None is empty and none holds half a pair. */
+const MADE_KEYS: readonly string[] = MADE_TEXTS.filter((text) => text !== '' && !text.startsWith('half'))
+
+/** A made-up value: nothing, a text, a list or a mapping, to `depth` levels at the most. */
+export function madeLine(random: () => number, depth: number): Line {
+  const pick = random()
+  if (pick < 0.1) return { kind: 'nothing' }
+  if (pick < 0.55 || depth === 0) return { kind: 'text', text: oneOf(random, MADE_TEXTS), quoted: random() < 0.3 }
+  const count = Math.floor(random() * 5)
+  if (pick < 0.75) return { kind: 'list', items: Array.from({ length: count }, () => madeLine(random, depth - 1)) }
+  return { kind: 'mapping', pairs: madePairs(random, count, depth - 1) }
+}
+
+/** Made-up pairs under keys that differ. */
+export function madePairs(random: () => number, count: number, depth: number): Pair[] {
+  const keys = new Set(Array.from({ length: count }, () => oneOf(random, MADE_KEYS)))
+  return [...keys].map((key): Pair => [key, madeLine(random, depth)])
+}
+
+/**
+ * A made-up drawing of the made-up map, as the operations that make it: a card or none, one to three stations
+ * with a gate between two of them or none, a form, parts of the platform, and slots of the product with needs,
+ * parts and what they use.
+ */
+export function madeDrawing(random: () => number): object[] {
+  const ops: object[] = []
+  const some = (chance: number): boolean => random() < chance
+  let east = 0
+  const shape = (id: string, concept: string, label: string, z: number, facts: Record<string, string> = {}): string => {
+    ops.push({ op: 'addShape', id, concept, label, position: { x: 300 * east++, z }, factory: { facts } })
+    return id
+  }
+  const connect = (from: string, to: string, role?: 'uses'): void => {
+    ops.push({ op: 'connect', from, to, ...(role ? { factory: { role } } : {}) })
+  }
+  if (some(0.7)) shape('card', 'abstract-definition', oneOf(random, ['Definition', 'Parcel desk', 'Night shift']), -300, some(0.3) ? { revision: '4' } : {})
+  const platform = Array.from({ length: Math.floor(random() * 3) }, (_, at) => shape(`p${at}`, 'abstract-slot', oneOf(random, ['Workspace', 'Desk', 'Bench']), 600, { is: 'agent-workspace' }))
+  const line = [shape('intake', 'abstract-station-intake', 'Intake', 0, some(0.5) ? { 'needs.data-residency': oneOf(random, ['eu', 'none']) } : {})]
+  if (some(0.5)) line.push(shape('merge', 'abstract-gate-merge', 'Merge gate', 0, { 'needs.mode': oneOf(random, ['human-approves', 'human-on-exception', 'automated']) }))
+  for (const label of ['Pack', 'Weigh'].slice(0, Math.floor(random() * 3))) line.push(shape(label.toLowerCase(), 'abstract-slot', label, 0, { is: 'open-station', about: `${label}s the parcel.` }))
+  line.slice(1).forEach((to, at) => connect(line[at], to))
+  if (some(0.6)) connect(shape('schedule', 'abstract-slot', 'Schedule', 300, { is: 'intake-schedule', ...(some(0.5) ? { admit: 'On a weekday.' } : {}) }), 'intake')
+  if (platform.length > 0 && some(0.7)) connect(oneOf(random, line), platform[0], 'uses')
+  if (some(0.7)) {
+    const parts = some(0.6)
+    const store = shape('uploads', 'abstract-slot', 'Uploads', 900, {
+      is: 'durable-store',
+      ...(some(0.5) ? { 'needs.retention': '30 d' } : {}),
+      ...(parts ? { 'parts.files.is': 'object-storage', 'parts.files.needs.egress-cost': oneOf(random, ['0.1 USD per GB', 'none']) } : {}),
+      ...(parts && some(0.5) ? { uses: '[product.uploads.files]' } : {}),
+      ...(some(0.3) ? { arity: 'set' } : {}),
+    })
+    if (platform.length > 1 && some(0.5)) connect(store, platform[1], 'uses')
+  }
+  if (some(0.5)) shape('relay', 'abstract-slot', 'Mail relay', 900, { is: 'external-service', kind: 'mail-relay', about: 'Sends the mail.' })
+  return ops
 }

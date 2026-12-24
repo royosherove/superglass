@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { PART_TITLE } from '../src/ui/inspector/partNames.ts'
-import { CORNER_RADIUS, CORNER_RADIUS_OF_SHAPES, REMOVE_CORNER_RADIUS } from '../src/ui/inspector/cornerRadiusWords.ts'
+import { CORNER_RADIUS, CORNER_RADIUS_OF_SHAPES, REMOVE_CORNER_RADIUS, squareCornersSay } from '../src/ui/inspector/cornerRadiusWords.ts'
 import { openApp, viewAtRest } from './helpers.ts'
 
 /**
  * The row "Corner radius" of the Design tab: a number typed over a selected box rounds its corners on the stage,
  * "Remove" squares them again, each in one step of Undo; the same row stands in the simple interface; an ellipse
- * shows none.
+ * shows none. After a 0 typed over a rounded box, which stays round, one line under the row names the shape with
+ * square corners.
  */
 
 const SIZE = { width: 180, depth: 120 }
@@ -87,6 +88,28 @@ const field = (within: Locator) => within.getByRole('spinbutton', { name: CORNER
 const remove = (within: Locator) => within.getByRole('button', { name: REMOVE_CORNER_RADIUS })
 const undo = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().undo())
 
+/** The line under the row, and what it says after a 0 that left a rounded box round. */
+const lineUnder = (within: Locator) => within.locator('.k-field', { has: within.page().getByRole('spinbutton', { name: CORNER_RADIUS_OF_SHAPES }) }).locator('.k-field__hint')
+const SQUARE_CORNERS = squareCornersSay('Box')
+
+/** How many lines of its own text a paragraph is high: its height against the height of one letter set in its place. */
+const linesHigh = (paragraph: Locator): Promise<number> =>
+  paragraph.evaluate((line) => {
+    const one = line.cloneNode(false) as HTMLElement
+    one.removeAttribute('id')
+    one.textContent = 'X'
+    line.after(one)
+    const lines = line.getBoundingClientRect().height / one.getBoundingClientRect().height
+    one.remove()
+    return Math.round(lines * 10) / 10
+  })
+
+/** Types a number over what the field says; Enter commits it. */
+async function typed(within: Locator, text: string): Promise<void> {
+  await field(within).fill(text)
+  await field(within).press('Enter')
+}
+
 test('the row Corner radius of the Design tab: a typed number rounds the corners of a selected box on the stage, Remove squares them again, each in one step of Undo', async ({ page }) => {
   const errors = await openApp(page, 'sample=tiny&mode=2d')
   const box = await drawSelected(page, 'box')
@@ -145,5 +168,42 @@ test('in the simple interface the word Look of a selected box opens the same row
   expect((await kept(page, box))[0]).toBe(RADIUS)
   expect(await roundOnStage(page, box)).toBe(true)
   await expect(remove(panel)).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('a 0 typed over a rounded box writes nothing, and one line under the row Corner radius then says how to get square corners; a typed 24 lands and the line is gone', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&mode=2d')
+  const rounded = await drawSelected(page, 'roundedBox')
+  const bar = await designTab(page)
+  const [, before] = await kept(page, rounded)
+  await expect(field(bar)).toHaveValue('16')
+  await expect(lineUnder(bar)).toHaveCount(0)
+  // The rows after it, scrolled into sight before the try: the line must leave them there.
+  const after = ['Text colour', 'Text size', 'Opacity'].map((label) => bar.locator('.k-field__label', { hasText: label }))
+  await after[after.length - 1].scrollIntoViewIfNeeded()
+
+  await typed(bar, '0')
+  expect(await kept(page, rounded)).toEqual([null, before])
+  await expect(field(bar)).toHaveValue('16')
+  await expect(lineUnder(bar)).toHaveText(SQUARE_CORNERS)
+  expect(await linesHigh(lineUnder(bar))).toBe(1)
+  for (const label of [lineUnder(bar), ...after]) await expect(label).toBeInViewport()
+
+  await typed(bar, '24')
+  await expect(lineUnder(bar)).toHaveCount(0)
+  expect(await kept(page, rounded)).toEqual([24, before + 1])
+  expect(errors).toEqual([])
+})
+
+test('in the simple interface the word Look of a selected rounded box shows the same line after a typed 0', async ({ page }) => {
+  const errors = await openApp(page, 'shell=lean&sample=tiny&mode=2d')
+  const rounded = await drawSelected(page, 'roundedBox')
+  await page.locator('[data-testid="lean-tools"] [data-testid="lean-pressed"]').getByRole('button', { name: PART_TITLE.colours, exact: true }).click()
+  const panel = page.locator('.lean-part')
+  await expect(field(panel)).toHaveValue('16')
+  await typed(panel, '0')
+  expect((await kept(page, rounded))[0]).toBeNull()
+  await expect(lineUnder(panel)).toHaveText(SQUARE_CORNERS)
+  test.info().annotations.push({ type: 'lines of the sentence', description: String(await linesHigh(lineUnder(panel))) })
   expect(errors).toEqual([])
 })

@@ -6,6 +6,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../server'
+import { CHAT_TOOLS } from '../server/agent/harnesses'
 import type { RunningServer } from '../server'
 import { agentWayOf } from '../src/api/agentWays'
 import { show } from '../src/api/fields'
@@ -28,6 +29,8 @@ let running: RunningServer
 let backend: Backend
 let server: McpServer
 let client: Client
+let chat: Client
+let chatServer: McpServer
 
 interface Answer {
   isError?: boolean
@@ -60,8 +63,8 @@ async function refusal(args: Record<string, unknown>): Promise<string> {
 }
 
 /** The lines of the answer about a diagram that was made, with the id that its first line names. */
-async function made(args: Record<string, unknown>): Promise<{ id: string; lines: string[] }> {
-  const answer = await create(args)
+async function made(args: Record<string, unknown>, by?: Client): Promise<{ id: string; lines: string[] }> {
+  const answer = await create(args, by)
   expect(answer.isError ?? false, answer.text).toBe(false)
   const lines = answer.text.split('\n')
   return { id: /^Created "([^"]+)" /.exec(lines[0])?.[1] ?? '', lines }
@@ -85,11 +88,18 @@ beforeAll(async () => {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
   client = new Client({ name: 'starts-from-test', version: '1.0.0' })
   await Promise.all([server.connect(serverSide), client.connect(clientSide)])
+  // A second server with the tools of the chat of the app, on the same workspace.
+  chatServer = createMcpServer(backend, { launch: () => true, chat: CHAT_TOOLS, chatId: 'c4' })
+  const [chatSide, chatServerSide] = InMemoryTransport.createLinkedPair()
+  chat = new Client({ name: 'starts-from-chat', version: '1.0.0' })
+  await Promise.all([chatServer.connect(chatServerSide), chat.connect(chatSide)])
 })
 
 afterAll(async () => {
   await client.close()
+  await chat.close()
   await server.close()
+  await chatServer.close()
   await backend.close()
   await running.close()
   await rm(dir, { recursive: true, force: true })
@@ -145,6 +155,15 @@ describe('create_diagram with "example": the diagram that is made', () => {
     for (const [at, id] of IDS.entries()) await made({ name: `Walk ${at + 1}`, example: id })
     expect((await held()).length - before).toBe(IDS.length)
     expect(IDS.length).toBeGreaterThan(40)
+  })
+
+  it('the chat makes of the first and the last example of the list the drawing that an agent outside makes', async () => {
+    for (const id of [IDS[0], IDS[IDS.length - 1]]) {
+      const outside = await made({ name: `Outside, ${id}`, example: id })
+      const inChat = await made({ name: `In the chat, ${id}`, example: id }, chat)
+      expect(inChat.lines[2]).toBe(outside.lines[2])
+      expect(JSON.stringify(butIdAndName((await kept(inChat.id)).document))).toBe(JSON.stringify(butIdAndName((await kept(outside.id)).document)))
+    }
   })
 })
 

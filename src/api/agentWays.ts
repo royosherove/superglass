@@ -431,6 +431,10 @@ const WAYS: AgentWayTable['ways'] = {
   'factory.dock': { person: 'hand' },
   // A tool makes a new drawing; it does not put the drawing on the stage of the person.
   'file.new': { tool: 'create_diagram', chat: true },
+  // Opens the examples browser for the person; an agent starts a drawing from an example of the same list by the tool ("example"). No tool lists the examples: an id that is not of the list is answered with every id.
+  'file.examples': { tool: 'create_diagram', chat: true },
+  // Opens the gallery of patterns for the person; an agent reads every pattern with its questions from the catalogue and makes the factory by the tool ("pattern", "answers"). No tool lists the reference factories that the gallery shows beside the patterns.
+  'file.patterns': { tool: 'create_diagram', chat: true },
   'file.rename': { op: 'rename' },
   // The server saves what an agent changes at once. A file on the disk of the person is opened and written by their press: a file picker, a download.
   'file.open': { person: 'browser' },
@@ -776,6 +780,8 @@ const WAYS: AgentWayTable['ways'] = {
   'visited.forward': { person: 'hand' },
   // The team of a shape is a fact written on it: "factory".
   'teams.set': { op: 'updateShape' },
+  // Opens the list of every decision of the drawing for the person; an agent reads the same list by the tool: its outline says each decision by its tag, its state, what was decided and what it is about, and its JSON holds each record whole. No action opens the window on the page of the person.
+  'decisions.open': { tool: 'get_diagram', chat: true },
   // Opens the form of a new decision for the person; an agent writes the decision.
   'decisions.add': { op: 'setDecision' },
   // The clipboard.
@@ -844,6 +850,10 @@ const WAYS: AgentWayTable['ways'] = {
   'settings.scrollZooms': { person: 'hand' },
   'settings.scrollPans': { person: 'hand' },
   'settings.scrollByDevice': { person: 'hand' },
+  // Opens Settings at the two text sizes of the drawing for the person; an agent writes the same two settings: "shapeFontSize" and "connectorFontSize". No action opens Settings on the page of the person.
+  'settings.drawingTextSizes': { op: 'setSettings' },
+  // Opens Settings at what is saved with the drawing for the person; an agent writes the same three settings: the look ("palette") and the two text sizes. No action opens Settings on the page of the person.
+  'settings.thisDrawing': { op: 'setSettings' },
   // A tool makes a new drawing; it does not put the drawing on a tab of the person.
   'tabs.new': { tool: 'create_diagram', chat: true },
   // The same tool makes a copy of a whole drawing ("copyOf"); the copy is a new drawing of the workspace.
@@ -918,12 +928,10 @@ const OWED: AgentWayTable['owed'] = {
   // The signs for waiting work and the spotlight are kept by the page alone: no action sets them.
   'factory.waits': 'unplanned',
   'factory.present.spotlight': 'unplanned',
-  // No action opens a window of the app on the page of the person: the Export window, the examples, Settings.
+  // No action opens a window of the app on the page of the person: the Export window, Settings.
   'file.export': 'open',
-  'file.examples': 'open',
   'file.openFactoryFolder': 'open',
   'file.settings': 'open',
-  'file.patterns': 'unplanned',
   // No action sets dark or light on the page of the person.
   'view.theme': 'page',
   // The action of the playback follows a piece of work and never lets go of one.
@@ -941,8 +949,7 @@ const OWED: AgentWayTable['owed'] = {
   // No operation sets the start point or the end point of a shape.
   'startEnd.start': 'points',
   'startEnd.end': 'points',
-  // No action opens a window of the app on the page of the person: the decisions, the roadmap, the design document, the business case.
-  'decisions.open': 'open',
+  // No action opens a window of the app on the page of the person: the roadmap, the design document, the business case.
   'roadmap.show': 'open',
   'deliver.document': 'open',
   'deliver.case': 'open',
@@ -956,8 +963,6 @@ const OWED: AgentWayTable['owed'] = {
   'settings.connections': 'open',
   'settings.iconPacks': 'open',
   'settings.textSize': 'open',
-  'settings.drawingTextSizes': 'open',
-  'settings.thisDrawing': 'open',
   'voice.hearing': 'open',
   'voice.choose': 'open',
   // How the name of one shape is shown, whatever the drawing says, is written by hand alone: no operation writes it.

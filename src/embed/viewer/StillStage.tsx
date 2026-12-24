@@ -11,6 +11,7 @@ import { DecisionMarks } from '../../scene/decisions/DecisionMarks'
 import { EdgesView } from '../../scene/EdgesView'
 import { HooksKeepTheirPlace } from '../../scene/frameHooks'
 import { HomeLoopsView } from '../../scene/homeLoops/HomeLoopsView'
+import { HoverFlow } from '../../scene/hoverFlow/HoverFlow'
 import { Lanes } from '../../scene/lanes/Lanes'
 import { LayerSheets } from '../../scene/LayerSheets'
 import { Miniature } from '../../scene/miniature/Miniature'
@@ -39,7 +40,10 @@ import { DiagramVeil } from './stillVeil'
  * in the 3D view, by the small model of that diagram; a click on the model goes into that diagram, as a click
  * on the mark in the shape's corner does, and a press that travels is the camera's drag. The way into a diagram
  * and out of it moves as in the app: the parts of the drawing stand in the group that the move scales
- * (scene/StageContent.tsx), and a veil of the viewer's own (./stillVeil.tsx) covers the swap.
+ * (scene/StageContent.tsx), and a veil of the viewer's own (./stillVeil.tsx) covers the swap. While the card
+ * of a shape is up (./card/shapeCard.tsx), small dots run along the connectors of that shape that carry, as on
+ * the canvas of the app, and arrowheads stand still instead where less motion is asked and on a large drawing
+ * (scene/hoverFlow/HoverFlow.tsx); while no card is up they ask for no frame.
  *
  * It starts nothing of the app: no command, no key of the app, no server, no agent, nothing kept in the browser.
  */
@@ -110,6 +114,7 @@ export function StillStage({ mounted, graphicsLost }: StillStageTells = {}) {
             <NodesView />
           </CornerMarks>
           <PacketsView />
+          <HoverFlow />
           <StartEndFlags />
           <DecisionMarks />
         </StageContent>

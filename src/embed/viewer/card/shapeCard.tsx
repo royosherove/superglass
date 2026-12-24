@@ -13,12 +13,15 @@ import { HOVER_DELAY } from '../../../ui/kit/Tooltip'
 import { hearTheFrame } from '../frameHearing'
 import { PLATE } from '../plateLook'
 import { typedIntoAField } from '../readerBarActs'
+import { pageFlow } from '../../../ui/neighbours/flowPlace'
 import { SIDES } from '../../../ui/neighbours/map'
+import { useReducedMotion } from '../../../ui/tutorials/useReducedMotion'
 import { CARD_WIDTH, cornerFor, FROM_EDGE, roomForACard, UNDER_THE_BAR } from './cardPlace'
 import type { CardPlace, Size } from './cardPlace'
 import { GAP, mapRows, UNDER_A_RULE } from './cardMap'
 import { cardSays } from './cardSays'
 import type { CardSays } from './cardSays'
+import { cardTellsTheWay } from './cardTellsTheWay'
 import { shapeInFrame } from './shapeInFrame'
 import { boxesThatStand } from './whatStands'
 import { rowsThatFit } from './wholeRows'
@@ -34,7 +37,9 @@ import { hasNeighbours, worthACard } from './worthACard'
  * stands in a corner of the frame, clear of the bar of the reader and of the plate that says where the reader is
  * (./cardPlace.ts, ./whatStands.ts), and clear of what the small model of the diagram inside keeps of the stage
  * once that has come (src/scene/miniature/state.ts). In a frame too low for all of it, it is cut at a whole row
- * and its last row says that more is there (./wholeRows.ts).
+ * and its last row says that more is there (./wholeRows.ts). While it stands drawn and lists a neighbour, the
+ * drawing shows which way the connectors of its shape carry: the card tells the place of the page
+ * (./cardTellsTheWay.ts), and wears no mark of it itself.
  *
  * It comes for the shape that the stage lights under the pointer, once the pointer has rested there for as
  * long as a tooltip of the app waits. It goes when the pointer leaves the shape or the frame, at a press, at a
@@ -161,6 +166,10 @@ function CardOf({ shape, says }: { shape: ID; says: CardSays }) {
     useCardStands.setState({ stands })
     return () => useCardStands.setState({ stands: false })
   }, [stands])
+  const placed = stands
+  const lessMotion = useReducedMotion()
+  const drawing = useDoc((s) => s.doc)
+  useLayoutEffect(() => cardTellsTheWay(pageFlow, { shape, says, placed, lessMotion, drawing }), [shape, says, placed, lessMotion, drawing])
   return (
     <div ref={card} data-card="shape" style={{ ...CARD, ...(place ?? NOT_PLACED) }}>
       {drawn === null ? rows : rows.slice(0, drawn)}

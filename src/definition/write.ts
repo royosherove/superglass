@@ -337,7 +337,7 @@ const asTyped = (line: Line, keepsQuotes = false): string => (line.kind === 'tex
  * here with its sentence, so that a dot in its name never makes it a fact of another part. `label` names the slot,
  * or the part, that says these keys.
  */
-function asFacts(pairs: readonly Pair[], label: string, around: Around): [string, string][] {
+export function asFacts(pairs: readonly Pair[], label: string, around: Around): [string, string][] {
   return pairs.flatMap(([key, line]): [string, string][] => {
     if (key === SLOT.needs && line.kind === 'mapping') return line.pairs.map(([need, value]) => [needFact(need), asTyped(value, true)])
     if (key !== SLOT.parts || line.kind !== 'mapping') return [[key, asTyped(line)]]

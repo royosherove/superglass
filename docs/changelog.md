@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Corner radius in the Design tab: a 0 typed over a rounded box leaves its corners round, because 0
+  asks for the usual corners and those of a rounded box are round. The row now says in one line
+  under it what gives square corners: change the shape to Box.
+- In a diagram that stands in a web page, small dots now run along the connectors of a shape
+  while its card is up, from the shape each connector leaves to the shape it arrives at, in the
+  flat view and in 3D, as on the canvas of the app. Rest the mouse on a shape that has
+  connectors. The dots go with the card: when you move off the shape, press, type, turn the
+  wheel or move the view. Where your computer asks for less motion, and on a diagram of more
+  than 500 connectors, one small still arrowhead stands at the middle of each of those
+  connectors instead and points the same way. A connector that carries nothing, such as a use,
+  gets neither, and a connector that is too short on the screen for two dots gets none until
+  you zoom in.
 - A diagram in a web page can be turned by a cube. In the 3D view the view cube of the app stands in
   the bottom right corner: click a side, an edge or a corner of it to look from there, or drag it.
   Beside it, where the diagram is not too small, one line says how to turn it on your computer:

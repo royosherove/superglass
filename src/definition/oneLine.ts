@@ -30,7 +30,7 @@ export const LINE_BOUNDS = { letters: 500_000, levels: 11, entries: 10_000 } as 
 /** The most of a key that a sentence says back. */
 const KEY_SAID = 40
 
-/** The keys that no mapping takes: laid into a plain object, they would reach what every object shares. */
+/** The keys that no mapping takes unless its reader asks for every key: laid into a plain object, they would reach what every object shares. */
 const KEPT_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor'])
 
 /** The words that a reader of YAML takes for a flag or for nothing, whatever their letter case. */
@@ -72,6 +72,7 @@ const ESCAPES: ReadonlyMap<string, string> = new Map([
 interface Place {
   readonly text: string
   readonly say: SayKey
+  readonly everyKey: boolean
   at: number
 }
 
@@ -94,13 +95,15 @@ export function isPlainWord(text: string): boolean {
 /**
  * The tree of a line; or, in one sentence, why it is not read. Where the sentence names a key of the line, `say`
  * says the key: whoever joins the sentence to words of a drawing hands the way that it says every such word.
+ * `everyKey` is for a reader that keeps the tree as pairs and lays no key into a plain object: it takes the keys
+ * that a mapping otherwise refuses.
  */
-export function readLine(text: string, say: SayKey = said): Read {
+export function readLine(text: string, say: SayKey = said, everyKey = false): Read {
   if (text.length > LINE_BOUNDS.letters) {
     return { refused: `This is ${grouped(text.length)} letters long; a value holds ${grouped(LINE_BOUNDS.letters)} at the most.` }
   }
   try {
-    return { line: wholeLine({ text, say, at: 0 }) }
+    return { line: wholeLine({ text, say, everyKey, at: 0 }) }
   } catch (fault) {
     if (fault instanceof NotRead) return { refused: fault.message }
     throw fault
@@ -211,7 +214,7 @@ function mappingAt(place: Place, level: number): Line {
   entriesAt(place, level, '}', () => {
     const key = keyAt(place)
     if (key === '') refuse(EMPTY_KEY)
-    if (KEPT_KEYS.has(key)) refuse(`A key cannot be ${place.say(key)}.`)
+    if (!place.everyKey && KEPT_KEYS.has(key)) refuse(`A key cannot be ${place.say(key)}.`)
     if (keys.has(key)) refuse(`The key ${place.say(key)} stands twice.`)
     keys.add(key)
     skipBlanks(place)

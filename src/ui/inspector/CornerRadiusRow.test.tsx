@@ -4,26 +4,33 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cornerRadius } from '../../geometry/outline'
-import { createDocument, createNode } from '../../model/defaults'
-import { RADIUS_BOUNDS, radiusDrawn } from '../../model/radiusWord'
+import { becomeOutline } from '../../model/become'
+import { CONCEPTS, createDocument, createNode, KINDS } from '../../model/defaults'
+import { answersRadius, RADIUS_BOUNDS, radiusDrawn } from '../../model/radiusWord'
+import { fromLibrary } from '../../model/shapeWords'
 import type { ID, NodeStyle, ShapeKind } from '../../model/types'
 import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
 import { ROW_WORDS } from '../shapeColours/words'
 import { CornerRadiusRow } from './CornerRadiusRow'
 import ROW_SOURCE from './CornerRadiusRow.tsx?raw'
-import { CORNER_RADIUS, CORNER_RADIUS_OF_SHAPES, drawnLessSays, REMOVE_CORNER_RADIUS } from './cornerRadiusWords'
+import { CORNER_RADIUS, CORNER_RADIUS_OF_SHAPES, drawnLessSays, REMOVE_CORNER_RADIUS, squareCornersSay } from './cornerRadiusWords'
 import WORDS_SOURCE from './cornerRadiusWords.ts?raw'
 import { ShapeColours } from './shapeBodies'
 
 /** The row "Corner radius" of the Design tab: there only while a shown shape is of a kind whose corners follow the word. */
 
-/** A shape of the lighthouse: its kind (`crest`: artwork), its footprint and the radius that its style says. */
+/**
+ * A shape of the lighthouse: its kind (`crest`: artwork), its footprint and the radius that its style says; the
+ * ready-made shape of the Library that it was made from and whether it is locked, where a row asks that.
+ */
 interface Made {
   kind: ShapeKind | 'crest'
   width?: number
   depth?: number
   radius?: number
+  concept?: string
+  locked?: boolean
 }
 
 const CREST = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#7c3aed" d="M4 4h16v9l-8 7-8-7z"/></svg>'
@@ -68,9 +75,10 @@ function open(shapes: Record<ID, Made>, whole = false): void {
   const layerId = drawing.layers[0].id
   const ids = Object.keys(shapes)
   ids.forEach((id, at) => {
-    const { kind, width, depth, radius } = shapes[id]
+    const { kind, width, depth, radius, concept, locked } = shapes[id]
     const place = { id, layerId, x: at * 260, z: 0, label: id, size: { width, depth }, style: radius === undefined ? {} : { radius } }
-    drawing.nodes[id] = kind === 'crest' ? createNode({ ...place, artSvg: CREST }) : createNode({ ...place, kind })
+    drawing.nodes[id] = kind === 'crest' ? createNode({ ...place, artSvg: CREST }) : createNode({ ...place, kind, concept })
+    if (locked) drawing.nodes[id].locked = true
   })
   useDoc.getState().setDocument(drawing)
   act(() => root.render(<Shown ids={ids} whole={whole} />))
@@ -242,6 +250,7 @@ describe('the row "Corner radius" of the Design tab', () => {
     expect(drawnLessSays(RADIUS_BOUNDS.most).length).toBeLessThanOrEqual(48)
     expect(drawnLessSays(RADIUS_BOUNDS.most)).toContain(String(RADIUS_BOUNDS.most))
     expect(drawnLessSays().length).toBeLessThanOrEqual(48)
+    expect(squareCornersSay(KINDS.box.name).length).toBeLessThanOrEqual(48)
   })
 
   it('60000 typed writes the most, minus 5 typed over 24 takes the word off, and letters are put back', () => {
@@ -286,5 +295,146 @@ describe('the row "Corner radius" of the Design tab', () => {
     // The word as a key of a style, as a name between marks, or assigned: the one writer of the model alone lays it.
     expect(source).not.toMatch(/\bradius\s*:|\.radius\s*=(?!=)|['"`]radius['"`]/)
     expect(source).not.toMatch(/\bbox\b|roundedBox/i)
+  })
+})
+
+describe('the line under the row after a 0 that left a round corner round', () => {
+  const BEACON: Made = { kind: 'roundedBox', width: 200, depth: 120 }
+  const SQUARE = squareCornersSay(KINDS.box.name)
+  /** A ready-made shape of the Library that is drawn as the rounded kind: the first of the catalogue, whatever it is called. */
+  const READY: Made = { ...BEACON, concept: CONCEPTS.find((concept) => concept.kind === 'roundedBox')?.id }
+  const hints = () => [...host.querySelectorAll('.k-field__hint')].map((line) => line.textContent)
+  /** The row drawn over some shapes of the lighthouse that is open. */
+  const over = (...ids: ID[]) => act(() => root.render(<Shown ids={ids} whole={false} />))
+
+  it.each([
+    ['the row alone', false],
+    ['the whole body', true],
+  ])('%s over a plain rounded shape that says none: no line before a try; 0 typed writes nothing, files no step, reads 16 and brings the sentence once; 24 typed lands in one step and the line is gone', (_what, whole) => {
+    open({ beacon: BEACON }, whole)
+    expect(hints()).toEqual([])
+    const [before, drawing] = [steps(), written()]
+    type('0')
+    expect([steps(), written()]).toEqual([before, drawing])
+    expect(number()?.value).toBe('16')
+    expect(hints()).toEqual(['For square corners, change the shape to Box'])
+    type('24')
+    expect(style('beacon').radius).toBe(24)
+    expect(steps()).toBe(before + 1)
+    expect(hints()).toEqual([])
+  })
+
+  it('over one that says 30 a typed 0 takes the word off in one step, the field says the corner of the kind and the line stands; Undo brings 30 back and the line is gone', () => {
+    open({ beacon: { ...BEACON, radius: 30 } })
+    const before = steps()
+    type('0')
+    expect([says('beacon'), steps(), number()?.value]).toEqual([false, before + 1, '16'])
+    expect(hints()).toEqual([SQUARE])
+    act(() => useDoc.getState().undo())
+    expect(style('beacon').radius).toBe(30)
+    expect(hints()).toEqual([])
+  })
+
+  it.each<[what: string, radius: number, press: () => void]>([
+    ['Arrow Down over one that says 1', 1, () => step('ArrowDown')],
+    ['minus 5 typed over one that says 24', 24, () => type('-5')],
+  ])('%s takes the word off in one step and the line stands', (_what, radius, press) => {
+    open({ beacon: { ...BEACON, radius } })
+    const before = steps()
+    press()
+    expect([says('beacon'), steps()]).toEqual([false, before + 1])
+    expect(hints()).toEqual([SQUARE])
+  })
+
+  it('Remove over one that says 24 brings no line, and neither do focusing, Enter and leaving over one that says none', () => {
+    open({ beacon: { ...BEACON, radius: 24 } })
+    act(() => removeButton()!.click())
+    expect([says('beacon'), hints()]).toEqual([false, []])
+    open({ beacon: BEACON })
+    const input = number()!
+    act(() => input.focus())
+    act(() => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+    act(() => input.blur())
+    expect(hints()).toEqual([])
+  })
+
+  it('a try that an Undo took back is forgotten by Remove: the word comes off and no line stands', () => {
+    open({ beacon: { ...BEACON, radius: 30 } })
+    type('0')
+    act(() => useDoc.getState().undo())
+    act(() => removeButton()!.click())
+    expect([says('beacon'), hints()]).toEqual([false, []])
+  })
+
+  it('0 typed over a shape with square corners that says 24 takes the word off and brings no line', () => {
+    open({ keeper: { ...KEEPER, radius: 24 } })
+    type('0')
+    expect([says('keeper'), hints()]).toEqual([false, []])
+  })
+
+  it('0 typed over a ready-made shape that is drawn rounded brings no line; over a plain one beside it, and beside a square one of 12, the line stands', () => {
+    open({ kit: READY })
+    const kit = useDoc.getState().doc.nodes.kit
+    expect([kit.kind, fromLibrary(kit), says('kit')]).toEqual(['roundedBox', true, false])
+    type('0')
+    expect(hints()).toEqual([])
+    open({ beacon: BEACON, kit: READY })
+    type('0')
+    expect(hints()).toEqual([SQUARE])
+    open({ beacon: BEACON, keeper: { ...KEEPER, radius: 12 } })
+    type('0')
+    expect([says('keeper'), hints()]).toEqual([false, [SQUARE]])
+  })
+
+  it('after a try the row over another shape shows no line, over the first again none, and a new try there brings it', () => {
+    open({ beacon: BEACON, gull: BEACON })
+    over('beacon')
+    type('0')
+    expect(hints()).toEqual([SQUARE])
+    over('gull')
+    expect(hints()).toEqual([])
+    over('beacon')
+    expect(hints()).toEqual([])
+    type('0')
+    expect(hints()).toEqual([SQUARE])
+  })
+
+  it('one that says 80 on a short side of 60 beside one that says none, after a try that an Undo took back: one hint, the one of half the short side', () => {
+    open({ beacon: { ...BEACON, width: 100, depth: 60, radius: 80 }, gull: BEACON })
+    type('0')
+    expect(hints()).toEqual([SQUARE])
+    act(() => useDoc.getState().undo())
+    expect(style('beacon').radius).toBe(80)
+    expect(hints()).toEqual([drawnLessSays()])
+  })
+
+  it('a locked plain rounded shape takes the line as a free one does, and a typed 24 lands in one step', () => {
+    open({ beacon: { ...BEACON, locked: true } })
+    expect(useDoc.getState().doc.nodes.beacon.locked).toBe(true)
+    const before = steps()
+    type('0')
+    expect(hints()).toEqual([SQUARE])
+    type('24')
+    expect([style('beacon').radius, steps(), hints()]).toEqual([24, before + 1, []])
+  })
+
+  it('the sentence is true: it names the one kind that answers the word and draws no corner where it says none, and a plain rounded shape made that kind has square corners', () => {
+    const SIZES = [
+      [200, 120],
+      [40, 40],
+      [900, 31],
+    ]
+    const answering = Object.values(KINDS).filter((spec) => answersRadius(spec.kind))
+    const square = answering.filter((spec) => SIZES.every(([width, depth]) => cornerRadius(spec.kind, width, depth) === 0))
+    expect(square.map((spec) => spec.name)).toEqual([KINDS.box.name])
+    for (const spec of answering.filter((other) => !square.includes(other))) {
+      for (const [width, depth] of SIZES) expect(cornerRadius(spec.kind, width, depth)).toBeGreaterThan(0)
+    }
+    expect(SQUARE).toContain(KINDS.box.name)
+    open({ beacon: BEACON })
+    const made = structuredClone(useDoc.getState().doc.nodes.beacon)
+    becomeOutline(made, square[0].kind)
+    expect([made.kind, cornerRadius(made.kind, made.size.width, made.size.depth)]).toEqual([square[0].kind, 0])
+    expect(radiusDrawn(made.kind, made.size, made.style)).toBeUndefined()
   })
 })

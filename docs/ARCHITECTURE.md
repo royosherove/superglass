@@ -280,7 +280,8 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   While a selected shape is a box or a rounded box (`answersRadius`), the Design tab shows the row "Corner
   radius" after "Border" (`src/ui/inspector/CornerRadiusRow.tsx`, mounted by `ShapeColours`): the number that
   the file holds or, where it says none, the corner of the kind, "Mixed" where the shapes differ, and "Remove"
-  while one says a radius, each in one undo step through `withRadius` on the boxes and rounded boxes alone.
+  while one says a radius, each in one undo step through `withRadius` on the boxes and rounded boxes alone;
+  after a 0 that left a plain rounded box round, one line under the row names the shape with square corners.
 - Connector routes: `geometry/routing.ts` → `getRoutes(doc): Map<edgeId, RoutedEdge>` (memoised per document
   object, for the pictures its shapes have: when a set of pictures or official pictures come under a document
   that stays, the shapes whose picture is another are made anew (`shapeOf`, `picturesCount`), the lists, the
@@ -4353,7 +4354,9 @@ shows an explanation or a decision names it.
   visible, costs no draw call and asks for no frame. With reduced motion, and on a large drawing, each of those connectors wears one
   small still arrowhead at its middle instead of dots, drawn by the same mesh; it points the way the connector
   carries and asks for no frame while it stands. Nothing is drawn in a saved picture; what the mesh reads of the
-  page is `reads.ts`, the same in both interfaces.
+  page is `reads.ts`, the same in both interfaces; the embedded viewer mounts the same part on its still stage
+  (`src/embed/viewer/StillStage.tsx`), and its card tells the place through
+  `src/embed/viewer/card/cardTellsTheWay.ts`.
 - **Tests**: `when.test.ts`, `hands.test.ts`, `place.test.ts`, `WhatIsCard.test.tsx`, `mount.test.ts` and
   `panelSentence.test.ts` beside the code.
 
