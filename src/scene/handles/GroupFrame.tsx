@@ -9,7 +9,8 @@ import { resizeRoom } from './crowding'
 import { rayEntry } from './dropTarget'
 import { Grip } from './Grip'
 import { HandleLine } from './HandleLine'
-import { draggedHandle, FRAME, handleFamily, useHandleState } from './handleStore'
+import { draggedHandle, FRAME, handleFamily } from './handleStore'
+import { useHandsDrawn } from './handsDrawn'
 import { CORNER_SIZE, PLANE_BLIND_SINE, PRIORITY } from './metrics'
 import { startGroupResize } from './nodeDrags'
 import { RESIZE_HANDLES } from './resizeMath'
@@ -43,7 +44,7 @@ export function GroupFrame({ nodeIds, several }: GroupFrameProps) {
   // The drawing as the stage draws it: the handles stand round the shapes as the phase shown has them.
   const doc = useDocWithShapesOnStage()
   const palette = useHandlePalette()
-  const dragging = useHandleState((s) => handleFamily(draggedHandle(s)))
+  const dragging = useHandsDrawn((s) => handleFamily(draggedHandle(s)))
   const key = nodeIds.join(' ')
   const nodes = useMemo(
     () =>

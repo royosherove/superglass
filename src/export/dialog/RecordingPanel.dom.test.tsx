@@ -140,8 +140,8 @@ describe('the tick of the tools of the canvas for a recording that holds a selec
   const selected = [{ ms: 100, is: { nodeIds: ['silo'], edgeIds: [] } }]
 
   it.each([
-    ['Handles', 'Draws the outline and handles of the shapes you selected.', { ...stillTake(bare), selection: selected }],
-    ['Handles and grid', 'Draws the grid, and the outline and handles of the shapes you selected.', { ...stillTake(), selection: selected }],
+    ['Handles', 'Draws the highlight and handles of what you selected.', { ...stillTake(bare), selection: selected }],
+    ['Handles and grid', 'Draws the grid, and the highlight and handles of what you selected.', { ...stillTake(), selection: selected }],
   ])('is named %s and says what the film draws: one tick, off, in the place of the tick Grid', (word, hint, take) => {
     draw({ ...POINTED, ...take })
     expect([tick()?.checked, tick(word)?.checked, tick('Grid')]).toEqual([false, false, null])
@@ -161,8 +161,19 @@ describe('the tick of the tools of the canvas for a recording that holds a selec
     expect(tick('Handles and grid')?.checked).toBe(true)
   })
 
-  it('is not offered for a recording that holds connectors alone on a drawing that never showed its grid', () => {
-    draw({ ...stillTake(bare), selection: [{ ms: 100, is: { nodeIds: [], edgeIds: ['chute'] } }] })
+  const chute = [{ ms: 100, is: { nodeIds: [], edgeIds: ['chute'] } }]
+
+  it.each([
+    ['Handles', 'a drawing that never showed its grid', { ...stillTake(bare), selection: chute }],
+    ['Handles and grid', 'a drawing that showed its grid', { ...stillTake(), selection: chute }],
+  ])('is offered as %s, off, for a recording that holds connectors alone on %s', (word, _, take) => {
+    draw(take)
+    expect([tick(word)?.checked, tick('Grid')]).toEqual([false, null])
+    expect(host.querySelectorAll('input[role="switch"]')).toHaveLength(1)
+  })
+
+  it('is not offered for a recording that holds only that a selection was let go, on a drawing that never showed its grid', () => {
+    draw({ ...stillTake(bare), selection: [{ ms: 100, is: { nodeIds: [], edgeIds: [] } }] })
     expect(host.querySelectorAll('input[role="switch"]')).toHaveLength(0)
   })
 })

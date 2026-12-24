@@ -13,6 +13,7 @@ import { HANDLING_SAYS, removeBend, startBendMove, startEndDrag, startLinePull }
 import { Grip } from './Grip'
 import { HandleLine } from './HandleLine'
 import { draggedHandle, handleFamily, useHandleState } from './handleStore'
+import { useHandsDrawn } from './handsDrawn'
 import { overLabel, underLabel } from './labelDrag'
 import { bendsAsideOf } from './laterShape'
 import {
@@ -90,10 +91,11 @@ export function EdgeHandles({ edgeId }: EdgeHandlesProps) {
   const doc = useDoc((s) => s.doc)
   const drawn = useDocWithShapesOnStage()
   const palette = useHandlePalette()
-  const dragging = useHandleState((s) => handleFamily(draggedHandle(s)))
-  const preview = useHandleState((s) => s.endPreview)
-  const inHand = useHandleState((s) => (s.inHand?.edgeId === edgeId ? s.inHand.index : null))
-  const givenBack = useHandleState((s) => s.givenBack)
+  // In a film the dots are those of a connector at rest: none is larger or ringed, and no plate of words stands.
+  const dragging = useHandsDrawn((s) => handleFamily(draggedHandle(s)))
+  const preview = useHandsDrawn((s) => s.endPreview)
+  const inHand = useHandsDrawn((s) => (s.inHand?.edgeId === edgeId ? s.inHand.index : null))
+  const givenBack = useHandsDrawn((s) => s.givenBack)
   const flat = useUI((s) => s.viewMode === '2d')
 
   // The bend point in hand is let go when these handles go (the selection changed, a text is typed), when

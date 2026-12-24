@@ -5,15 +5,20 @@ import { act } from 'react'
 import * as THREE from 'three'
 import type { WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createDocument, createNode } from '../../model/defaults'
+import { settledInto, chain } from '../../geometry/testing/sankeys'
+import { getRoutes } from '../../geometry/routing'
+import { createDocument, createEdge, createNode } from '../../model/defaults'
+import { group } from '../../model/group'
 import { putHomeLoop } from '../../model/homeLoop'
 import { thereIn } from '../../model/phases'
+import type { ArchDocument } from '../../model/types'
 import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixtureTurned } from '../../model/phasesFixture'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { bridge } from '../bridge'
+import { BAND_BOW } from './bandBow'
 import { Handles } from './Handles'
-import { IDLE, useHandleState } from './handleStore'
+import { FRAME, IDLE, useHandleState } from './handleStore'
 import { refreshHoverSoon } from './hover'
 import { visibleHandles } from './registry'
 
@@ -338,5 +343,127 @@ describe('the handles in the film of a recording that asked to show them', () =>
     state().camera.position.x += 10
     frame()
     expect(looks()).toBe(0)
+  })
+
+  describe('of a connector or a whole group that the film laid', () => {
+    const onStage = (): string[] => visibleHandles().map(({ entry }) => entry.id).sort()
+    const laid = (nodeIds: string[], edgeIds: string[]): void => {
+      act(() => useUI.setState({ exporting: true, filmShowsTools: true, filmSelection: { nodeIds, edgeIds } }))
+      frame()
+    }
+    const person = (nodeIds: string[], edgeIds: string[]): void => {
+      act(() => useUI.setState({ selection: { nodeIds, edgeIds } }))
+      frame()
+    }
+    /** The handles on this drawing, with nothing selected. */
+    function show(doc: ArchDocument): void {
+      useDoc.getState().setDocument(doc)
+      useUI.setState({ selection: { nodeIds: [], edgeIds: [] } })
+      act(() => {
+        store = root.render(<Handles />)
+      })
+      bridge.store = store
+      frame()
+      frame()
+    }
+    /** Three vats in a row, the first two one whole group, and a hose with one bend from the first to the third. */
+    function yard(): ArchDocument {
+      const doc = createDocument('Yard')
+      const layerId = doc.layers[0].id
+      for (const [id, x] of [['vat-1', -280], ['vat-2', 0], ['vat-3', 280]] as const) doc.nodes[id] = createNode({ id, layerId, kind: 'box', x, z: 0 })
+      group(doc, ['vat-1', 'vat-2'], 'pair')
+      doc.edges.hose = createEdge({ id: 'hose', source: 'vat-1', target: 'vat-3', waypoints: [{ x: 0, z: 190 }] })
+      return doc
+    }
+    const OF_A_HOSE = ['end:source', 'end:target', 'waypoint:0']
+    const withoutFaintDots = (ids: string[]): string[] => ids.filter((id) => !id.startsWith('mid:'))
+    const CORNERS = ['ne', 'nw', 'se', 'sw'].map((corner) => `${FRAME}:${corner}`)
+
+    afterEach(() => void useUI.setState({ viewMode: '2d', gizmo: useUI.getInitialState().gizmo }))
+
+    it('the dots of a laid connector stand though the person holds none, and go with it', () => {
+      show(yard())
+      expect(onStage()).toEqual([])
+      laid([], ['hose'])
+      expect(withoutFaintDots(onStage())).toEqual(OF_A_HOSE)
+      laid([], [])
+      expect(onStage()).toEqual([])
+    })
+
+    it('a ray onto an end of a laid connector finds a handle at work and none in the film', () => {
+      const doc = yard()
+      show(doc)
+      const end = getRoutes(doc).get('hose')!.points[0]
+      const taken = (): boolean => {
+        const ray = new THREE.Raycaster()
+        ray.camera = state().camera
+        ray.set(new THREE.Vector3(end.x, 400, end.z), new THREE.Vector3(0, -1, 0))
+        return ray.intersectObjects(state().scene.children, true).length > 0
+      }
+      person([], ['hose'])
+      expect(taken()).toBe(true)
+      laid([], ['hose'])
+      expect(taken()).toBe(false)
+    })
+
+    it('a bend point that the person has in hand is drawn in a film as every bend: no plate of words stands', () => {
+      show(yard())
+      person([], ['hose'])
+      act(() => useHandleState.setState({ inHand: { edgeId: 'hose', index: 0 } }))
+      frame()
+      expect(plates.drawn.length).toBeGreaterThan(0)
+      laid([], ['hose'])
+      plates.drawn.length = 0
+      act(() => useUI.setState({ filmSelection: { nodeIds: [], edgeIds: ['hose'] } }))
+      frame()
+      expect(withoutFaintDots(onStage())).toEqual(OF_A_HOSE)
+      expect(plates.drawn).toEqual([])
+    })
+
+    it('a laid band of a Sankey wears its two ends and no dot at its middle, which it has at work', () => {
+      const doc = settledInto(chain(2, 0))
+      const [band] = Object.keys(doc.edges)
+      show(doc)
+      person([], [band])
+      expect(onStage()).toContain(BAND_BOW)
+      laid([], [band])
+      expect(onStage()).toEqual(['end:source', 'end:target'])
+    })
+
+    it.each([
+      ['the flat view', '2d', false],
+      ['the 3D view with the gizmo of the person on', '3d', true],
+    ] as const)('the frame of a laid whole group stands with its four corners and no gizmo in %s', (_, viewMode, gizmo) => {
+      show(yard())
+      act(() => useUI.setState({ viewMode, gizmo }))
+      laid(['vat-1', 'vat-2'], [])
+      expect(onStage()).toEqual(CORNERS)
+    })
+
+    it('two laid shapes that are no whole group have no handle, in the 3D view with the gizmo on either', () => {
+      show(yard())
+      act(() => useUI.setState({ viewMode: '3d', gizmo: true }))
+      laid(['vat-2', 'vat-3'], [])
+      expect(onStage()).toEqual([])
+    })
+
+    it('the whole group of the person gives no frame in a film that laid one shape: the handles are those of that shape', () => {
+      show(yard())
+      person(['vat-3'], [])
+      const ofOneVat = onStage()
+      expect(ofOneVat.length).toBeGreaterThan(CORNERS.length)
+      person(['vat-1', 'vat-2'], [])
+      expect(onStage()).toEqual(CORNERS)
+      laid(['vat-3'], [])
+      expect(onStage()).toEqual(ofOneVat)
+    })
+
+    it('the connector that the person holds selected has no dot in a film that laid another thing or nothing', () => {
+      show(yard())
+      person([], ['hose'])
+      expect(withoutFaintDots(onStage())).toEqual(OF_A_HOSE)
+      laid([], [])
+      expect(onStage()).toEqual([])
+    })
   })
 })

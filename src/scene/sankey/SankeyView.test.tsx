@@ -480,6 +480,45 @@ describe('a selected band', () => {
     expect(named('sankey-picked')).toBeUndefined()
   })
 
+  describe('in a capture', () => {
+    /** A capture draws a picture for which these bands lie laid; `asks`: it is the film that asked to show the tools of the canvas. */
+    const capture = (asks: boolean, ...edgeIds: string[]) => act(() => useUI.setState({ exporting: true, filmShowsTools: asks, filmSelection: { nodeIds: [], edgeIds } }))
+    const marked = () => ['e-Salary-Budget', 'e-Budget-Rent'].filter((id) => outline(id) && named(`sankey-amount:${id}`))
+    afterEach(() => act(() => useUI.setState({ filmShowsTools: false, filmSelection: null, editing: null })))
+
+    it('wears its outline and its plate in the film that laid it, and the band that the person holds wears none', () => {
+      open(settledInto(budget()))
+      pick('e-Budget-Rent')
+      capture(true, 'e-Salary-Budget')
+      expect(marked()).toEqual(['e-Salary-Budget'])
+    })
+
+    it('wears none in a capture that did not ask, though it lies laid, and none in front of a room', () => {
+      open(settledInto(budget()))
+      capture(false, 'e-Salary-Budget')
+      expect(named('sankey-picked')).toBeUndefined()
+      capture(true, 'e-Salary-Budget')
+      act(() => useUI.setState({ presenting: true }))
+      expect(named('sankey-picked')).toBeUndefined()
+    })
+
+    it('draws nothing and throws nothing for a laid id that the drawing does not hold, or that is the id of a bar', () => {
+      const doc = settledInto(budget())
+      open(doc)
+      capture(true, 'e-Gone-Away', Object.keys(doc.nodes)[0], 'e-Salary-Budget')
+      expect(named('sankey-picked')!.children.map((child) => child.name).filter((name) => name.startsWith('sankey-picked:'))).toEqual(['sankey-picked:e-Salary-Budget'])
+    })
+
+    it('keeps its plate in a film though the person has its amount open in the field in place', () => {
+      open(settledInto(budget()))
+      pick('e-Salary-Budget')
+      act(() => useUI.setState({ editing: { type: 'amount', id: 'e-Salary-Budget' } as ReturnType<typeof useUI.getState>['editing'] }))
+      expect(named('sankey-amount:e-Salary-Budget')!.parent!.visible).toBe(false)
+      capture(true, 'e-Salary-Budget')
+      expect(named('sankey-amount:e-Salary-Budget')!.parent!.visible).toBe(true)
+    })
+  })
+
   it('takes no press: the stage finds a band by numbers', () => {
     open(settledInto(budget()))
     pick('e-Salary-Budget')

@@ -48,13 +48,13 @@ export function selectedAt(take: Take, ms: number, looked?: () => void): Selecti
 const found = new WeakMap<Take, boolean>()
 
 /**
- * True where a film of this take can show a selected shape: some entry of its selection holds a shape. Read from
- * the take once; asked again, the answer is the one that was found.
+ * True where a film of this take can show something selected: some entry of its selection holds a shape or a
+ * connector. Read from the take once; asked again, the answer is the one that was found.
  */
 export function takeShowsSelected(take: Take): boolean {
   let shows = found.get(take)
   if (shows === undefined) {
-    shows = take.selection?.some((entry) => entry.is.nodeIds.length > 0) ?? false
+    shows = take.selection?.some((entry) => idsIn(entry.is) > 0) ?? false
     found.set(take, shows)
   }
   return shows

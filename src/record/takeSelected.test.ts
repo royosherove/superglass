@@ -63,7 +63,7 @@ describe('two selections', () => {
   })
 })
 
-describe('whether a film of a take can show a selected shape', () => {
+describe('whether a film of a take can show something selected', () => {
   /** A track that counts how often its entries are walked. */
   function counted(track: Array<At<Selection>>): { take: Take; walks: () => number } {
     let walks = 0
@@ -85,8 +85,19 @@ describe('whether a film of a take can show a selected shape', () => {
     expect(walks()).toBe(1)
   })
 
+  it('is yes for a take that holds connectors alone', () => {
+    expect(takeShowsSelected(selecting([{ ms: 10, is: lines('belt', 'chute') }]))).toBe(true)
+  })
+
+  it('is found once for a take that holds connectors alone too', () => {
+    const { take, walks } = counted([
+      { ms: 10, is: NOTHING_SELECTED },
+      { ms: 20, is: lines('belt') },
+    ])
+    expect([takeShowsSelected(take), takeShowsSelected(take), walks()]).toEqual([true, true, 1])
+  })
+
   it.each([
-    ['holds connectors alone', selecting([{ ms: 10, is: lines('belt', 'chute') }])],
     ['holds only that a selection was let go', selecting([{ ms: 10, is: NOTHING_SELECTED }])],
     ['holds no track', stillTake()],
   ])('is no for a take that %s', (_, take) => {
@@ -111,6 +122,17 @@ describe('a take with a track of the selection that is kept', () => {
     expect(text.endsWith('],"selection":[[100,["kiln"],[]],[300,["kiln","press"],["belt"]],[800]]}')).toBe(true)
     expect(Object.keys(JSON.parse(written({ ...take, pointer: [{ ms: 50, is: null }] })) as object)).toEqual(['format', 'version', 'head', 'start', 'events', 'pointer', 'selection'])
     expect(`${text.slice(0, text.indexOf(',"selection"'))}}`).toBe(written(bare))
+  })
+
+  it('read back with a track that holds a connector alone, as a recording kept earlier may, holds that track, and a film of it can show the connector', () => {
+    const kept = selecting([
+      { ms: 120, is: lines('belt') },
+      { ms: 640, is: NOTHING_SELECTED },
+    ])
+    const back = taken(written(kept))
+    expect(back.selection).toEqual(kept.selection)
+    expect(takeShowsSelected(back)).toBe(true)
+    expect(selectedAt(back, 300)).toEqual(lines('belt'))
   })
 
   it('holds its track when it is read back, entry for entry by its ids, and a film of it can show a selected shape', () => {

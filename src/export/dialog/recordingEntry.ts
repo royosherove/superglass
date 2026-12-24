@@ -118,17 +118,17 @@ interface TickSays {
   readonly hint: string
 }
 
-/** That tick as it reads by what a film of the take can show: a grid alone, a selected shape alone, or both. */
+/** That tick as it reads by what a film of the take can show: a grid alone, a selected shape or connector alone, or both. */
 const TOOLS_TICK: Record<'grid' | 'handles' | 'both', TickSays> = {
   grid: { word: GRID_TICK, hint: GRID_SHOWS },
-  handles: { word: 'Handles', hint: 'Draws the outline and handles of the shapes you selected.' },
-  both: { word: 'Handles and grid', hint: 'Draws the grid, and the outline and handles of the shapes you selected.' },
+  handles: { word: 'Handles', hint: 'Draws the highlight and handles of what you selected.' },
+  both: { word: 'Handles and grid', hint: 'Draws the grid, and the highlight and handles of what you selected.' },
 }
 
 /**
  * The word and the hint of the tick of the tools of the canvas, by whether the drawing of the take showed its
- * grid and whether the take holds a selected shape; null where neither: no film can show a tool, and no tick
- * is offered.
+ * grid and whether the take holds a selected shape or connector; null where neither: no film can show a tool,
+ * and no tick is offered.
  */
 export function toolsTickSays(grid: boolean, selected: boolean): TickSays | null {
   if (selected) return grid ? TOOLS_TICK.both : TOOLS_TICK.handles
@@ -149,7 +149,7 @@ const takeHoldsPointer = (take: Take | null): boolean => take !== null && holdsP
 /** True where the drawing of the take in hand showed its grid. */
 const takeHasGrid = (take: Take | null): boolean => take !== null && takeShowsGrid(take)
 
-/** True where the take in hand holds a selected shape. */
+/** True where the take in hand holds a selected shape or connector. */
 const takeHasSelected = (take: Take | null): boolean => take !== null && takeShowsSelected(take)
 
 /** True where a film of the take in hand can show a tool of the canvas: only then is their tick offered. */
@@ -170,7 +170,7 @@ export function useToolsTickSays(): TickSays | null {
   return toolsTickSays(grid, selected)
 }
 
-/** That tick as the window shows it; null where the drawing of the take in hand never showed its grid and the take holds no selected shape. */
+/** That tick as the window shows it; null where the drawing of the take in hand never showed its grid and the take holds no selected shape or connector. */
 export function useGridTick(): boolean | null {
   const has = useTake((s) => takeHasTools(s.take))
   const ticked = useRecordingEntry((s) => s.canvasTools)

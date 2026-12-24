@@ -46,7 +46,12 @@ describe('the rule: the message of the running turn says something that the pers
 /* ------------------------------------------------------------------ over HTTP */
 
 const FAKE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake-harness.mjs')
-const CONFIG = { default: 'fake', harnesses: [{ id: 'fake', name: 'Fake agent', program: process.execPath, args: [FAKE, '--chat-id', '{chatId}', '--text', '{prompt}'], output: 'text' }] }
+// The stand-in is asked by its stream, as an agent that goes on is: its word fake:hang then stays at work until the
+// row lets the turn go. Asked for plain text it would write one line and end by itself, and a row would race it.
+const CONFIG = {
+  default: 'fake',
+  harnesses: [{ id: 'fake', name: 'Fake agent', program: process.execPath, args: [FAKE, '--chat-id', '{chatId}', '--system', '{systemPrompt}', '--session-id', '{session}'], stdin: 'prompt', output: 'claude-stream-json' }],
+}
 
 let root: string
 let running: RunningServer

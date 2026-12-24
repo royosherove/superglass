@@ -7,8 +7,9 @@ import type { EditingTarget, GestureKind, Tool, UIState, ViewMode } from '../../
  * handles are an editing aid for the Select tool and must never appear on something that cannot be edited,
  * in an exported picture, in the way of another gesture, or while the stage is swapping one diagram for another.
  *
- * The film of a recording that asked to show the tools of the canvas is the one capture with handles: those of
- * what the film laid as selected (`filmed`), and nothing that the person has in hand decides them.
+ * The film of a recording that asked to show the tools of the canvas is the one capture with handles (`filmed`):
+ * the selection handed in is then what the film laid, the handles are those that this selection has at rest, and
+ * nothing that the person has in hand decides them.
  */
 
 /**
@@ -26,6 +27,7 @@ export interface HandleContext {
   diagramTransition: UIState['diagramTransition']
   editing: EditingTarget | null
   gesture: GestureKind | null
+  /** What the canvas draws as selected (`selectionDrawn` of store/canvasToolsHidden.ts): at work the selection of the person, in a film what the film laid. */
   selection: Selection
   viewMode: ViewMode
   /** The 3ds Max-style axis gizmo is switched on. */
@@ -49,10 +51,10 @@ export interface HandleContext {
    */
   pickedLoopId?: ID | null
   /**
-   * What the film of a recording laid as selected for the picture that it draws, in the film that asked to show
-   * the tools of the canvas. Left out or null: no such film is drawn.
+   * True in the film of a recording that asked to show the tools of the canvas: `selection` and `wholeGroup` are
+   * of what the film laid for the picture that it draws. Left out: no such film is drawn.
    */
-  filmed?: Selection | null
+  filmed?: boolean
 }
 
 export type HandleTargets =
@@ -117,45 +119,47 @@ function shapesOf(doc: ArchDocument, selection: Selection): NodeItem[] {
   return selection.nodeIds.map((id) => doc.nodes[id]).filter((n): n is NodeItem => !!n)
 }
 
-/**
- * The handles in a film: those of the ONE shape that the film laid, where it takes handles on the drawing that
- * stands on the stage. They are drawn on its top face alone, in the 3D view too: its frame, its squares and its
- * knob. What stands beside a shape in the 3D view follows the camera from corner to corner and would jump in a
- * film whose camera turns. Several shapes wear their outlines and no handle; a connector has none yet.
- */
-function filmTargets(doc: ArchDocument, laid: Selection, ctx: Pick<HandleContext, 'shown' | 'layerInert'>): HandleTargets {
-  const nodes = shapesOf(doc, laid)
-  if (nodes.length !== 1 || !nodeTakesHandles(doc, ctx, nodes[0])) return NONE
-  return { kind: 'node', nodeId: nodes[0].id, vertical: false, gizmo: false }
+/** What a person has in hand that takes the handles off the canvas at work. */
+function handsHide(ctx: HandleContext): boolean {
+  // No "unless it is their own drag" here: a drag does not outlive the diagram it started in (see Handles.tsx).
+  if (ctx.exporting || ctx.diagramTransition || ctx.tool !== 'select' || ctx.editing) return true
+  return !!ctx.gesture && HIDING_GESTURES.has(ctx.gesture) && !ctx.ownDrag
 }
 
+/**
+ * The handles of a selection: of one shape, of several shapes, of one whole group, of one connector.
+ *
+ * In a film they are those of what the film laid, where it takes handles on the drawing that stands on the
+ * stage, and the same recording gives the same film whatever the person has in hand: none of it is asked. A
+ * shape wears its handles on its top face alone, in the 3D view too: what stands beside a shape there follows
+ * the camera from corner to corner and would jump in a film whose camera turns. And no film has a gizmo: a
+ * recording does not hold whether it was on. So several shapes that are no whole group wear their outlines and
+ * no handle, and a whole group its frame alone. The picked loop is of the person.
+ */
 export function resolveHandleTargets(doc: ArchDocument, ctx: HandleContext): HandleTargets {
-  // The same recording gives the same film whatever the person has in hand: asked before anything of theirs.
-  if (ctx.filmed) return filmTargets(doc, ctx.filmed, ctx)
-  // No "unless it is their own drag" here: a drag does not outlive the diagram it started in (see Handles.tsx).
-  if (ctx.exporting || ctx.diagramTransition || ctx.tool !== 'select' || ctx.editing) return NONE
-  if (ctx.gesture && HIDING_GESTURES.has(ctx.gesture) && !ctx.ownDrag) return NONE
+  const atWork = !ctx.filmed
+  if (atWork && handsHide(ctx)) return NONE
 
-  const in3d = ctx.viewMode === '3d'
+  const beside = atWork && ctx.viewMode === '3d'
+  const gizmo = beside && ctx.gizmo
   const nodes = shapesOf(doc, ctx.selection)
 
   if (nodes.length === 1) {
     const node = nodes[0]
     if (!nodeTakesHandles(doc, ctx, node)) return NONE
-    return { kind: 'node', nodeId: node.id, vertical: in3d, gizmo: in3d && ctx.gizmo }
+    return { kind: 'node', nodeId: node.id, vertical: beside, gizmo }
   }
 
   if (nodes.length > 1) {
-    const several = in3d && ctx.gizmo
-    if (!several && !ctx.wholeGroup) return NONE
+    if (!gizmo && !ctx.wholeGroup) return NONE
     const nodeIds = nodes.filter((n) => nodeTakesHandles(doc, ctx, n)).map((n) => n.id)
     if (nodeIds.length === 0) return NONE
-    return ctx.wholeGroup ? { kind: 'group', nodeIds, several } : { kind: 'several', nodeIds }
+    return ctx.wholeGroup ? { kind: 'group', nodeIds, several: gizmo } : { kind: 'several', nodeIds }
   }
 
   if (ctx.selection.edgeIds.length === 1) {
     const edge = doc.edges[ctx.selection.edgeIds[0]]
     if (edge && edgeTakesHandles(doc, ctx, edge)) return { kind: 'edge', edgeId: edge.id }
   }
-  return ctx.pickedLoopId ? { kind: 'homeLoop', loopId: ctx.pickedLoopId } : NONE
+  return atWork && ctx.pickedLoopId ? { kind: 'homeLoop', loopId: ctx.pickedLoopId } : NONE
 }

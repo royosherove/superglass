@@ -6,6 +6,7 @@ import { inkFor, selectionColor } from '../../model/colors'
 import { amountSaid, readSankeys } from '../../model/sankey'
 import { SANKEY_PICTURE } from '../../model/sankeyStyle'
 import type { Color, ID, NodeStyle } from '../../model/types'
+import { selectionDrawn } from '../../store/canvasToolsHidden'
 import { getDoc, useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { invalidate } from '../bridge'
@@ -52,21 +53,23 @@ function bandUnder(clientX: number, clientY: number): BandFound | null {
  * (./bandAt.ts), so a click anywhere on a band selects its connector, and it marks every selected band,
  * `sankey-picked:<connector>`, with a dashed outline in the colour of the selection and a plate that says its
  * amount, `sankey-amount:<connector>`, in the flat and in the tilted view, on a staircase along its slide.
- * In front of a room and in a picture the marks are not drawn, and a band whose amount is open in the field in
- * place wears no plate: the field stands where the plate stood. Nothing is asked or written at a frame.
+ * The selected bands are those that the canvas draws as selected (`selectionDrawn`): in a capture none, but in
+ * the film of a recording those that the film laid. In front of a room the marks are not drawn. A band whose
+ * amount is open in the field in place wears no plate: the field stands where the plate stood; the field is of
+ * the person and takes no plate from a capture. Nothing is asked or written at a frame.
  */
 export function BandPicked() {
   const doc = useDoc((s) => s.doc)
-  const picked = useUI((s) => s.selection.edgeIds)
-  const plain = useUI((s) => s.presenting || s.exporting)
+  const picked = useUI((s) => selectionDrawn(s).edgeIds)
+  const toRoom = useUI((s) => s.presenting)
   const in3d = useUI((s) => s.viewMode === '3d')
-  const typed = useUI((s) => (s.editing?.type === 'amount' ? s.editing.id : null))
+  const typed = useUI((s) => (!s.exporting && s.editing?.type === 'amount' ? s.editing.id : null))
   const off = useBandsOffStage(doc)
   useEffect(() => {
     interaction.setBandProbe(bandUnder)
     return () => interaction.setBandProbe(null)
   }, [])
-  if (plain || picked.length === 0) return null
+  if (toRoom || picked.length === 0) return null
   const read = readSankeys(doc)
   const standing = bandsStanding(doc, off)
   const canvas = doc.settings.background

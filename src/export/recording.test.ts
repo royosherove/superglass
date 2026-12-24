@@ -19,6 +19,8 @@ import * as download from './download'
 import { STORY_LIMITS } from './filmLimits'
 import { filmTake, frameMs, learnMs, NO_COPY_FOR_POINTER, planTakeFilm, saveTakeFilm, stageInFilm, TAKE_FILM, TAKE_FILM_FIRST, TAKE_KINDS, takeRefused, takeTooLong } from './recording'
 import type { TakeFilmChoice } from './recording'
+import { BOXES_READ_AT_MOST, filmMeasured, headOfFilm, keptHeadAsText, keptHeadOfText, notOfSlideKind } from './testing/filmMeasured'
+import writtenFilmHead from './testing/writtenFilmHead.kept.txt?raw'
 
 /** The stand-ins of the encoder and of the capture, and what they were asked. */
 const made = vi.hoisted(() => ({
@@ -714,5 +716,173 @@ describe('the pointer in the film of a take', () => {
     await expect(filmTake(take, { pointer: true })).rejects.toThrow(NO_COPY_FOR_POINTER)
     expect([made.sinks.length, made.captures.length]).toEqual([0, 0])
     expectSame(before, person())
+  })
+})
+
+describe('an MP4 measured by its bytes', () => {
+  /** A whole number as so many bytes, the high byte first. */
+  const wide = (value: number, count: number): number[] => Array.from({ length: count }, (_, index) => Math.floor(value / 2 ** (8 * (count - 1 - index))) % 256)
+  const letters = (name: string): number[] => [...name].map((letter) => letter.charCodeAt(0))
+  const zeros = (count: number): number[] => Array.from({ length: count }, () => 0)
+  /** A box: its size, its name and what it holds. */
+  const box = (name: string, ...holds: number[][]): number[] => [...wide(8 + holds.flat().length, 4), ...letters(name), ...holds.flat()]
+
+  /** A made-up film by its numbers: `saidInBox` is the profile that the box of the entry says, `shownWidth` the width in the head of the track. */
+  const LAID = { entry: 'avc1', config: 'avcC', profile: 100, saidInBox: 100, level: 32, set: 0, chroma: 1, lumaBits: 8, chromaBits: 8, width: 964, height: 542, shownWidth: 964, timeScale: 24, runs: [[37, 1]] }
+  type Laid = typeof LAID
+
+  /** The parameter set of a made-up film: its numbers bit by bit, a closing 1, and a 3 after every two zeros that a small byte follows. */
+  function parameterSet(laid: Laid): number[] {
+    const bits: number[] = []
+    const u = (count: number, value: number) => void bits.push(...Array.from({ length: count }, (_, index) => Math.floor(value / 2 ** (count - 1 - index)) % 2))
+    const ue = (value: number) => {
+      const before = Math.floor(Math.log2(value + 1))
+      u(before, 0)
+      u(before + 1, value + 1)
+    }
+    u(8, laid.profile)
+    u(8, 0)
+    u(8, laid.level)
+    ue(laid.set)
+    if (laid.profile >= 100) [laid.chroma, laid.lumaBits - 8, laid.chromaBits - 8].forEach(ue)
+    u(1, 1)
+    u((8 - (bits.length % 8)) % 8, 0)
+    const guarded: number[] = []
+    for (let at = 0; at < bits.length; at += 8) {
+      const byte = bits.slice(at, at + 8).reduce((sum, bit) => sum * 2 + bit, 0)
+      if (byte <= 3 && guarded.at(-1) === 0 && guarded.at(-2) === 0) guarded.push(3)
+      guarded.push(byte)
+    }
+    return [103, ...guarded]
+  }
+
+  /** The head of a made-up film: one track of pictures with its entry, its times and its sides. */
+  function head(laid: Laid): number[] {
+    const set = parameterSet(laid)
+    const config = box(laid.config, [1, laid.saidInBox, 0, laid.level, 255, 225], wide(set.length, 2), set, [1], wide(4, 2), [104, 235, 143, 32])
+    const entry = box(laid.entry, zeros(6), wide(1, 2), zeros(16), wide(laid.width, 2), wide(laid.height, 2), wide(72 * 65536, 4), wide(72 * 65536, 4), zeros(4), wide(1, 2), zeros(32), wide(24, 2), wide(65535, 2), config)
+    const times = box('stts', zeros(4), wide(laid.runs.length, 4), ...laid.runs.map(([pictures, step]) => [...wide(pictures, 4), ...wide(step, 4)]))
+    const media = box('mdia', box('mdhd', zeros(12), wide(laid.timeScale, 4), zeros(8)), box('hdlr', zeros(8), letters('vide'), zeros(13)), box('minf', box('stbl', box('stsd', zeros(4), wide(1, 4), entry), times)))
+    return box('moov', box('mvhd', zeros(100)), box('trak', box('tkhd', zeros(76), wide(laid.shownWidth * 65536, 4), wide(laid.height * 65536, 4)), media))
+  }
+
+  const FIRST = box('ftyp', letters('isom'), zeros(4), letters('isom'), letters('avc1'))
+  const PICTURES = box('mdat', zeros(40))
+  const film = (turned: Partial<Laid> = {}) => Uint8Array.from([...FIRST, ...head({ ...LAID, ...turned }), ...PICTURES])
+
+  it('says of a film laid by hand exactly what was laid, and that it is of the kind', () => {
+    const measured = filmMeasured(film())
+    expect(measured).toEqual({
+      top: ['ftyp', 'moov', 'mdat'],
+      said: [],
+      moov: true,
+      moovBeforeMdat: true,
+      tracks: 1,
+      soundTracks: 0,
+      entry: 'avc1',
+      inAvcC: { profile: 100, level: 32 },
+      inParameterSet: { profile: 100, level: 32, chroma: 1, lumaBits: 8, chromaBits: 8 },
+      entrySides: { width: 964, height: 542 },
+      trackSides: { width: 964, height: 542 },
+      timeScale: 24,
+      stepRuns: [{ pictures: 37, step: 1 }],
+      pictures: 37,
+      rate: { pictures: 24, seconds: 1 },
+    })
+    expect(notOfSlideKind(measured)).toEqual([])
+  })
+
+  it.each([66, 77])('takes the profile %i as 4:2:0 at eight bits, as the standard says of it, and as of the kind', (profile) => {
+    const measured = filmMeasured(film({ profile, saidInBox: profile }))
+    expect(measured.inParameterSet).toEqual({ profile, level: 32, chroma: 1, lumaBits: 8, chromaBits: 8 })
+    expect(notOfSlideKind(measured)).toEqual([])
+  })
+
+  it.each<[string, Partial<Laid>, string]>([
+    ['the profile 110', { profile: 110, saidInBox: 110 }, 'profile'],
+    ['one profile in the box of the entry and another in the parameter set', { saidInBox: 77 }, 'profile'],
+    ['chroma_format_idc 2', { chroma: 2 }, 'chroma'],
+    ['ten bits', { lumaBits: 10 }, 'bits'],
+    ['a width of 1281', { width: 1281, shownWidth: 1281 }, 'sides'],
+    ['another width in the head of the track than in the entry', { shownWidth: 960 }, 'sides'],
+    ['an entry avc3', { entry: 'avc3' }, 'entry'],
+    ['an entry hvc1', { entry: 'hvc1', config: 'hvcC' }, 'entry'],
+    ['a time scale of 30000 with steps of 1001', { timeScale: 30000, runs: [[37, 1001]] }, 'rate'],
+    ['two lengths of step', { runs: [[30, 1], [7, 2]] }, 'steps'],
+    ['120 pictures a second', { timeScale: 120 }, 'rate'],
+  ])('names %s as the one fault', (_, turned, fault) => {
+    expect(notOfSlideKind(filmMeasured(film(turned)))).toEqual([fault])
+  })
+
+  it('names a film with no head by that fault alone', () => {
+    const measured = filmMeasured(Uint8Array.from([...FIRST, ...PICTURES]))
+    expect([measured.top, measured.moov, notOfSlideKind(measured)]).toEqual([['ftyp', 'mdat'], false, ['moov']])
+  })
+
+  it('reads a parameter set with a guarded byte in it as the set without', () => {
+    const turned = { level: 0, set: 63 }
+    expect(`${parameterSet({ ...LAID, ...turned })},`).toContain(',0,0,3,')
+    const measured = filmMeasured(film(turned))
+    expect(measured.inParameterSet).toEqual({ profile: 100, level: 0, chroma: 1, lumaBits: 8, chromaBits: 8 })
+    expect(notOfSlideKind(measured)).toEqual([])
+  })
+
+  it('says that the head stands behind the pictures, and counts it as no fault', () => {
+    const measured = filmMeasured(Uint8Array.from([...FIRST, ...PICTURES, ...head(LAID)]))
+    expect([measured.top, measured.moovBeforeMdat, notOfSlideKind(measured)]).toEqual([['ftyp', 'mdat', 'moov'], false, []])
+  })
+
+  it('names a box whose size runs past the end as cut, and measures what stands before it', () => {
+    const whole = film()
+    const measured = filmMeasured(whole.subarray(0, whole.length - 30))
+    expect([measured.top, measured.said, measured.moovBeforeMdat, notOfSlideKind(measured)]).toEqual([['ftyp', 'moov', 'mdat, cut'], [`mdat at ${FIRST.length + head(LAID).length} is cut: its size runs past the end`], true, []])
+  })
+
+  it('reads a box of size 0 as running to the end, and goes on after a box that says its size in eight bytes', () => {
+    const open = [...zeros(4), ...letters('mdat'), ...zeros(40)]
+    const long = [...wide(1, 4), ...letters('mdat'), ...wide(56, 8), ...zeros(40)]
+    expect(filmMeasured(Uint8Array.from([...FIRST, ...head(LAID), ...open]))).toMatchObject({ top: ['ftyp', 'moov', 'mdat'], said: [], moovBeforeMdat: true })
+    const measured = filmMeasured(Uint8Array.from([...FIRST, ...long, ...head(LAID)]))
+    expect([measured.top, measured.said, notOfSlideKind(measured)]).toEqual([['ftyp', 'mdat', 'moov'], [], []])
+  })
+
+  it('ends the walk at a box that says a size under its own head, and says so', () => {
+    const measured = filmMeasured(Uint8Array.from([...FIRST, ...wide(5, 4), ...letters('free'), ...head(LAID)]))
+    expect([measured.top, measured.said, notOfSlideKind(measured)]).toEqual([['ftyp'], [`free at ${FIRST.length} says a size of 5, under its own head`], ['moov']])
+  })
+
+  it('reads 10,000 boxes up to its bound and says that the rest is not read', () => {
+    const many = Array.from({ length: 10_000 }, () => box('free')).flat()
+    const measured = filmMeasured(Uint8Array.from([...many, ...head(LAID)]))
+    expect([measured.top.length, measured.said, measured.moov]).toEqual([BOXES_READ_AT_MOST, [`more than ${BOXES_READ_AT_MOST} boxes: the rest is not read`], false])
+  })
+
+  it('keeps the head of a film as text, 32 bytes a line under a first line, and reads the text back as the same head', () => {
+    const kept = headOfFilm(film())
+    expect(Array.from(kept)).toEqual([...FIRST, ...head(LAID), ...PICTURES.slice(0, 8)])
+    const text = keptHeadAsText({ browser: 'a browser 7', width: LAID.width, height: LAID.height, pictures: 37, head: kept })
+    const lines = text.split('\n')
+    expect([lines[0], lines.slice(1, -2).every((line) => /^[0-9a-f]{64}$/.test(line)), lines.at(-1)]).toEqual(['a browser 7, 964 x 542, 37 pictures', true, ''])
+    expect(keptHeadOfText(text)).toEqual({ browser: 'a browser 7', width: 964, height: 542, pictures: 37, head: kept })
+    expect(filmMeasured(kept)).toMatchObject({ top: ['ftyp', 'moov', 'mdat, cut'], moovBeforeMdat: true, pictures: 37 })
+  })
+
+  it('holds the kept head of a film that the app wrote in a browser to the kind, each measure by its number', () => {
+    const kept = keptHeadOfText(writtenFilmHead)
+    const measured = filmMeasured(kept.head)
+    expect(notOfSlideKind(measured)).toEqual([])
+    expect(measured).toMatchObject({
+      top: ['ftyp', 'moov', 'mdat, cut'],
+      moovBeforeMdat: true,
+      tracks: 1,
+      soundTracks: 0,
+      entry: 'avc1',
+      inParameterSet: { chroma: 1, lumaBits: 8, chromaBits: 8 },
+      rate: { pictures: TAKE_FILM.fps, seconds: 1 },
+      // The sides and the count are held against what the text says of itself: a text written anew turns no row.
+      entrySides: { width: kept.width, height: kept.height },
+      pictures: kept.pictures,
+    })
+    expect([kept.browser.length > 0, kept.pictures > 0]).toEqual([true, true])
   })
 })

@@ -2,11 +2,11 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import type * as THREE from 'three'
 import { homeLoopsOf } from '../../model/homeLoop'
-import { canvasToolsFilmed } from '../../store/canvasToolsHidden'
+import { canvasToolsFilmed, selectionDrawn } from '../../store/canvasToolsHidden'
 import { useDoc } from '../../store/docStore'
 import { isLayerInert, isShapeAtHand } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
-import { useGroupHeld } from '../../ui/groups/heldNow'
+import { groupHeldOf, useGroupHeld } from '../../ui/groups/heldNow'
 import { clearHandleCursors } from './cursor'
 import { BandHandles } from './BandHandles'
 import { cancelHandleDrag } from './drag'
@@ -53,9 +53,10 @@ function cameraChanged(camera: THREE.Camera, seen: Float64Array): boolean {
  *   the picked loop  a handle on each of its two ends (drag it onto another shape); in the flat view a square
  *                    outside each arch (drag it for the width)
  *
- * In the film of a recording that asked to show the tools of the canvas they are drawn on the one shape that the
- * film laid as selected, on its top face alone, and they are a picture: none is lit, takes the pointer or sets
- * a cursor (targets.ts, HitArea.tsx).
+ * In the film of a recording that asked to show the tools of the canvas they are those of what the film laid as
+ * selected, as it wears them at rest: one shape on its top face alone, one connector with its ends and bends
+ * (no dot of a band), one whole group with its frame and four corners; nothing stands beside a shape and there
+ * is no gizmo. They are a picture: none is lit, takes the pointer or sets a cursor (targets.ts, HitArea.tsx).
  *
  * Handles keep a constant size on screen, are drawn over everything and are picked before everything.
  * Which of them appear is decided in targets.ts; what dragging them does, in nodeDrags.ts, edgeDrags.ts,
@@ -72,15 +73,17 @@ export function Handles() {
   const diagramTransition = useUI((s) => s.diagramTransition)
   const editing = useUI((s) => s.editing)
   const gesture = useUI((s) => s.gesture)
-  const selection = useUI((s) => s.selection)
+  const selection = useUI(selectionDrawn)
   const viewMode = useUI((s) => s.viewMode)
   const gizmo = useUI((s) => s.gizmo)
   const ownDrag = useHandleState((s) => s.pressed !== null)
-  const wholeGroup = useGroupHeld()?.kind === 'whole'
+  // In the film of a recording that asked to show the tools of the canvas the selection is what the film laid,
+  // and whether it is one whole group is asked of it: the group that the person holds is in no film.
+  const filmed = useUI(canvasToolsFilmed)
+  const heldByPerson = useGroupHeld()
+  const wholeGroup = (filmed ? groupHeldOf(selection) : heldByPerson)?.kind === 'whole'
   // In front of a room the picked loop is drawn as every loop: it has no handles there.
   const pickedLoop = useUI((s) => (s.presenting ? null : s.pickedHomeLoopId))
-  // In the film of a recording that asked to show the tools of the canvas: what the film laid as selected.
-  const filmed = useUI((s) => (canvasToolsFilmed(s) ? s.filmSelection : null))
   // `isLayerInert` answers from the layers in focus and the layers the dive has ghosted. Following both lists
   // is what takes the handles away and brings them back as focus moves and as the camera passes through a layer.
   useUI((s) => s.focusLayerIds)
@@ -152,7 +155,8 @@ export function Handles() {
       return (
         <>
           <EdgeHandles key={targets.edgeId} edgeId={targets.edgeId} />
-          <BandHandles key={`band:${targets.edgeId}`} edgeId={targets.edgeId} />
+          {/* The dot of a band is there for the hand: a film draws the two ends alone. */}
+          {!filmed && <BandHandles key={`band:${targets.edgeId}`} edgeId={targets.edgeId} />}
         </>
       )
     case 'homeLoop':
