@@ -2,6 +2,7 @@ import { Expand, Play, Shrink, Square } from 'lucide-react'
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, ReactNode, Ref, SyntheticEvent } from 'react'
 import { onScreen, onScreenChanged, screenCouldBeGiven } from '../../commands/screen'
+import { standsBeforeARoom } from '../../scene/stage/freeNow'
 import { useUI } from '../../store/uiStore'
 import { hearTheFrame } from './frameHearing'
 import { beAGoodGuest } from './guestManners'
@@ -95,10 +96,11 @@ const oneList =
     pressed.turn()
   }
 
-export function ReaderBar() {
+/** `stays`: the bar never goes away (`BarHeard`, ./readerBarShows.ts). */
+export function ReaderBar({ stays = false }: { stays?: boolean }) {
   const in3d = useUI((ui) => ui.viewMode === '3d')
   const play = usePlay()
-  const [heard, hear] = useReducer(hearing, NOTHING_HEARD)
+  const [heard, hear] = useReducer(hearing, { ...NOTHING_HEARD, stays })
   /** The press of the touch that brought the bar goes no further than the bar: the touch is heard on its way down, so the bar stands before a browser makes the press. */
   const letGo = (press: SyntheticEvent): void => {
     if (!heard.brought) return
@@ -121,6 +123,20 @@ export function ReaderBar() {
   useEffect(() => {
     if ((!hasScreen || !play.offered) && !bar.current?.contains(document.activeElement)) hear('focus gone')
   }, [hasScreen, play.offered])
+  /** A bar that never goes away takes its room from the drawing: each fit frames below it, whatever the frame's width folds it to. */
+  useLayoutEffect(() => {
+    if (!stays) return
+    const tell = (): void => {
+      const at = bar.current?.getBoundingClientRect()
+      standsBeforeARoom(at ? { x: at.x, y: at.y, width: at.width, height: at.height } : null)
+    }
+    tell()
+    window.addEventListener('resize', tell)
+    return () => {
+      window.removeEventListener('resize', tell)
+      standsBeforeARoom(null)
+    }
+  }, [stays, play.offered])
   const pressScreen = (): void => void turnScreen().then((turned) => turned || offerScreen(false))
   const layers = useLayerTicks(hasScreen)
   const views = useViewsOfTheBar(hasScreen)

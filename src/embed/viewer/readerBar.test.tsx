@@ -6,11 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installScreenStandIn } from '../../commands/screenStandIn'
 import { advanceFlow, useSim } from '../../sim/simStore'
 import { docOf } from '../../sim/testkit'
+import { freeOf } from '../../scene/stage/freeNow'
 import { createDocument } from '../../model/defaults'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { LEAVE_FULL_SCREEN, MODES } from '../../ui/modes/words'
 import { SENTENCES } from '../loader/viewerSentences'
+import { hearPlayTurned, playByItself } from './playOfTheBar'
 import { ReaderBar } from './readerBar'
 import { TOUCH_STANDS } from './readerBarShows'
 import { BAR_NAME } from './readerBarWords'
@@ -25,13 +27,13 @@ const screen = installScreenStandIn()
 const screenCanBeGiven = (can: boolean): void => void Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, get: () => can })
 
 /** The bar drawn in a page, beside whatever stands for the stage. */
-function drawn(stage: React.ReactNode = <p>A drawing.</p>): void {
+function drawn(stage: React.ReactNode = <p>A drawing.</p>, stays?: boolean): void {
   root = createRoot(document.body.appendChild(document.createElement('div')))
   act(() =>
     root.render(
       <StageBoundary why={() => 'no diagram'} failed={() => {}}>
         {stage}
-        <ReaderBar />
+        <ReaderBar stays={stays} />
       </StageBoundary>,
     ),
   )
@@ -222,7 +224,12 @@ describe('the control of Play', () => {
     return pressed.defaultPrevented
   }
 
-  beforeEach(() => useDoc.getState().setDocument(docOf([{ id: 'a' }, { id: 'b', x: 300 }], [{ id: 'e', source: 'a', target: 'b' }])))
+  const told: boolean[] = []
+  beforeEach(() => {
+    told.length = 0
+    hearPlayTurned((plays) => void told.push(plays))
+    useDoc.getState().setDocument(docOf([{ id: 'a' }, { id: 'b', x: 300 }], [{ id: 'e', source: 'a', target: 'b' }]))
+  })
   afterEach(() => {
     useSim.getState().stop()
     useDoc.getState().setDocument(createDocument('Nothing drawn'))
@@ -251,6 +258,51 @@ describe('the control of Play', () => {
     const taken = [space(), plays()]
     const onAControl = [space(controls()[2]), plays()]
     expect([taken, onAControl, space(), plays()]).toEqual([[true, true], [false, true], true, false])
+  })
+
+  it('starts nothing by itself where the reader had stopped the diagram in the frame before, nor where they stopped it before the picture came', () => {
+    const before = [playByItself(true), plays()]
+    drawn(undefined, true)
+    act(() => play()?.click())
+    act(() => play()?.click())
+    expect([before, told, playByItself(), plays()]).toEqual([[true, false], [true, false], true, false])
+  })
+
+  it('of a diagram that plays by itself stands with its Stop in sight; one press stops it, and nothing starts it again', () => {
+    const offered = playByItself()
+    drawn(undefined, true)
+    const opened = [offered, plays(), stands(), face()[0]]
+    act(() => play()?.click())
+    act(() => useUI.getState().setViewMode('3d'))
+    heard('pointerleave')
+    expect([opened, plays(), stands(), face()[0]]).toEqual([[true, true, true, 'Stop playing'], false, true, 'Play the diagram'])
+  })
+
+  it('starts nothing by itself where less motion is asked, and can be pressed; where nothing would play it says so', () => {
+    vi.stubGlobal('matchMedia', (asked: string) => ({ matches: asked.includes('reduce') }))
+    const still = [playByItself(), plays()]
+    vi.unstubAllGlobals()
+    act(() => useDoc.getState().setDocument(docOf([{ id: 'a' }])))
+    expect([still, playByItself(), plays()]).toEqual([[true, false], false, false])
+  })
+
+  it('takes the room of a bar that stays from the drawing, and gives it back', () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ x: 100, y: 8, width: 300, height: 40 } as DOMRect)
+    useUI.getState().setPresenting(true)
+    const frame = { width: 500, height: 400 }
+    drawn()
+    const away = freeOf(frame)
+    act(() => root.unmount())
+    drawn(undefined, true)
+    const stood = freeOf(frame)
+    // A frame that grew narrow folds the bar.
+    vi.mocked(Element.prototype.getBoundingClientRect).mockReturnValue({ x: 0, y: 8, width: 260, height: 76 } as DOMRect)
+    act(() => void window.dispatchEvent(new Event('resize')))
+    const folded = freeOf({ width: 260, height: 400 })
+    act(() => root.unmount())
+    expect([away, stood, folded, freeOf(frame)]).toEqual([null, { x: 0, y: 48, width: 500, height: 352 }, { x: 0, y: 84, width: 260, height: 316 }, null])
+    useUI.getState().setPresenting(false)
+    drawn()
   })
 
   it('is not there where nothing would play, and then the space bar is the page’s', () => {

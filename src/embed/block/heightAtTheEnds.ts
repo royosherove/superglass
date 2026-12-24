@@ -8,8 +8,8 @@ import type { BlockOptions } from './blockOptions.ts'
  * to answer is the same for a short text and for the longest.
  *
  * A height is answered where the option stands as a member of the object itself, in plain digits: at the foot
- * as the last member, where the maker of a block writes it, or as the last but one before a view; at the head
- * as the first member, or as the second after a view. The spaces and line breaks that JSON allows may stand
+ * as the last member, where the maker of a block writes it, or before a view, a play or both; at the head
+ * as the first member, or after a view, a play or both. The spaces and line breaks that JSON allows may stand
  * between the marks. Where both ends say a height the foot holds, as the later of two keys does for whoever
  * parses the text. The number is answered only where the option takes it (./blockOptions.ts).
  *
@@ -22,14 +22,15 @@ import type { BlockOptions } from './blockOptions.ts'
  */
 
 /**
- * How many letters of a text are looked at, at its head and again at its foot. A height and a view are 27
+ * How many letters of a text are looked at, at its head and again at its foot. A height, a view and a play are 41
  * marks where nothing stands between them: the rest is room for the blanks of a block that was written by
  * hand, on lines of its own and deep in a page.
  */
-export const ENDS_READ = 128
+export const ENDS_READ = 160
 
 const HEIGHT = 'height' satisfies keyof BlockOptions
-const VIEW = 'view' satisfies keyof BlockOptions
+/** The options that may stand between the height and its end of the text: each takes a word. */
+const WORDS = ['view', 'play'] satisfies (keyof BlockOptions)[]
 
 /** The spaces and line breaks that JSON allows between two marks. */
 const BLANKS = '[ \\t\\n\\r]*'
@@ -40,14 +41,14 @@ const marksOf = (...marks: string[]): string => marks.join(BLANKS)
 /** The option as a member: its key, and a whole number in plain digits as JSON writes one. */
 const HEIGHT_SAID = marksOf(`"${HEIGHT}"`, ':', '(0|[1-9][0-9]*)')
 
-/** A view as a member: its key, and a text that holds no quotation mark and no backslash. */
-const VIEW_SAID = marksOf(`"${VIEW}"`, ':', '"[^"\\\\]*"')
+/** An option that takes a word, as a member: its key, and a text that holds no quotation mark and no backslash. */
+const WORD_SAID = marksOf(`"(?:${WORDS.join('|')})"`, ':', '"[^"\\\\]*"')
 
-/** At the foot of a text: the last member of the object, or the last but one before a view. */
-const AT_THE_FOOT = [marksOf(',', HEIGHT_SAID, '\\}', '$'), marksOf(',', HEIGHT_SAID, ',', VIEW_SAID, '\\}', '$')].map((marks) => new RegExp(marks))
+/** At the foot of a text: the last member of the object, or one with nothing but the options that take a word after it. */
+const AT_THE_FOOT = [[], [WORD_SAID], [WORD_SAID, WORD_SAID]].map((after) => new RegExp(marksOf(',', HEIGHT_SAID, ...after.flatMap((word) => [',', word]), '\\}', '$')))
 
-/** At the head of a text: the first member of the object, or the second after a view, and the mark that ends its number. */
-const AT_THE_HEAD = [marksOf('^', '\\{', HEIGHT_SAID, '[,}]'), marksOf('^', '\\{', VIEW_SAID, ',', HEIGHT_SAID, '[,}]')].map((marks) => new RegExp(marks))
+/** At the head of a text: the first member of the object, or one with nothing but the options that take a word before it, and the mark that ends its number. */
+const AT_THE_HEAD = [[], [WORD_SAID], [WORD_SAID, WORD_SAID]].map((before) => new RegExp(marksOf('^', '\\{', ...before.flatMap((word) => [word, ',']), HEIGHT_SAID, '[,}]')))
 
 /** The digits of the height that one end of a text says, by the first pattern that finds one. */
 function digitsSaid(end: string, patterns: readonly RegExp[]): string | undefined {

@@ -32,6 +32,9 @@ const A_TURN = 8
 /** The least frame in which the line is told unasked, in px: in a smaller one it would stand over most of the drawing. */
 export const ROOM_FOR_THE_LINE = { width: 320, height: 200 }
 
+/** How long the line stands in sight, unasked, over a diagram that plays by itself, in milliseconds: long enough to be read twice, and then the drawing is whole. */
+export const LINE_LEAVES = 9000
+
 /** Between the left edge of the frame and the cube, with its middle at the middle of the cube. */
 const PLACE: CSSProperties = { position: 'absolute', left: '8px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', pointerEvents: 'none' }
 const PLATE: CSSProperties = { ...LOOK, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: '8px', maxWidth: 'min(100%, 25em)', padding: '4px 4px 4px 10px' }
@@ -107,7 +110,8 @@ function hearTheTurn(turned: () => void): () => void {
   }
 }
 
-export function TurnHint() {
+/** `leaves`: the line goes by itself after a while where the reader made nothing of it (`LINE_LEAVES`), as over a diagram that plays by itself. */
+export function TurnHint({ leaves = false }: { leaves?: boolean }) {
   const in3d = useUI((ui) => ui.viewMode === '3d')
   /** What the reader made of the line: they had it told or sent it away. Until then it is told where the frame has room for it. */
   const [asked, tell] = useState<boolean | null>(null)
@@ -122,10 +126,16 @@ export function TurnHint() {
   const [modelStands, setModelStands] = useState(false)
   useEffect(() => addAfterEffect(() => setModelStands(modelKeeps().length > 0)), [])
   useEffect(() => hearTheTurn(() => tell(false)), [])
+  const yields = (cardStands || modelStands) && !held
+  const inSight = in3d && cube !== null && told && !yields
+  useEffect(() => {
+    if (!leaves || asked !== null || held || !inSight) return
+    const stood = setTimeout(() => tell(false), LINE_LEAVES)
+    return () => clearTimeout(stood)
+  }, [leaves, asked, held, inSight])
   if (!in3d || !cube) return null
   const line = byFinger ? turnByTouch() : turnForAReader(DEFAULT_GESTURES, keyWord('Alt'))
   const does = told ? HINT_WORDS.close : HINT_WORDS.ask
-  const yields = (cardStands || modelStands) && !held
   return (
     <div style={{ ...PLACE, right: `${cube.reach}px`, bottom: '8px', minHeight: `${2 * (cube.margin - 8)}px`, visibility: yields ? 'hidden' : undefined }}>
       <div data-turn-hint={told ? 'told' : 'asked'} style={told ? PLATE : ALONE}>

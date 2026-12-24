@@ -4,7 +4,7 @@ import { FRAME_TITLE, framePage } from './framePage.ts'
 import type { StageLaid } from './framePage.ts'
 import { frameTurns } from './frameTurns.ts'
 import type { Turn, Turns } from './frameTurns.ts'
-import { FOOT_ATTRIBUTE, FRAME_ATTRIBUTE, GRAPHICS_LOST, LINE_ATTRIBUTE, PLACE_ATTRIBUTE, PORT_WORD, SAID_ATTRIBUTE, STAGE_MOUNTED, STATE_ATTRIBUTE, stateSaid, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates.ts'
+import { FOOT_ATTRIBUTE, FRAME_ATTRIBUTE, GRAPHICS_LOST, HAS_PLAY, LINE_ATTRIBUTE, PLACE_ATTRIBUTE, PLAYS_ATTRIBUTE, PORT_WORD, READER_PLAYED, READER_STOPPED, SAID_ATTRIBUTE, STAGE_MOUNTED, STATE_ATTRIBUTE, stateSaid, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates.ts'
 import type { BlockState, Unshown } from './loaderStates.ts'
 import { SENTENCES } from './viewerSentences.ts'
 
@@ -364,7 +364,7 @@ const newToken = (): string => Array.from(crypto.getRandomValues(new Uint8Array(
  */
 const WHOLE_SCREEN_ALLOWED = 'allowfullscreen'
 
-function layFrame(page: Document, block: Element, place: Element | undefined, boxes: Boxes, boxesAfter: (state: BlockState) => Boxes, text: string, stage: StageLaid, turn: Turn, frameLost: () => void): () => void {
+function layFrame(page: Document, block: Element, place: Element | undefined, boxes: Boxes, boxesAfter: (state: BlockState) => Boxes, text: string, reader: { stopped: boolean }, stage: StageLaid, turn: Turn, frameLost: () => void): () => void {
   const says = (state: BlockState): void => {
     say(block, state)
     if (state !== 'loading') turn.giveBack()
@@ -403,6 +403,8 @@ function layFrame(page: Document, block: Element, place: Element | undefined, bo
       if (word === GRAPHICS_LOST) return frameLost()
       // The stage is mounted: what is left is the picture, which a browser draws only where the frame is seen. The turn is free.
       if (word === STAGE_MOUNTED) return turn.giveBack()
+      if (word === HAS_PLAY) return block.setAttribute(PLAYS_ATTRIBUTE, '')
+      if (word === READER_STOPPED || word === READER_PLAYED) return void (reader.stopped = word === READER_STOPPED)
       const state = stateSaid(word)
       if (state === undefined) return
       says(state)
@@ -417,7 +419,11 @@ function layFrame(page: Document, block: Element, place: Element | undefined, bo
         silenceEnds()
         says('loading')
         // The text goes over this port while it is the one that hears: a frame that went or loaded anew meanwhile gets none over it.
-        turn.saidItsToken(() => void (heard === 'its token' && port1.postMessage(text)))
+        turn.saidItsToken(() => {
+          if (heard !== 'its token') return
+          if (reader.stopped) port1.postMessage(READER_STOPPED)
+          port1.postMessage(text)
+        })
       } else {
         hearNoMore()
         frameLost()
@@ -489,6 +495,8 @@ function take(page: Document, block: HTMLElement, text: string | null, stage: St
   }
   const turns = turnsIn(page)
   let losses = 0
+  /** Whether the reader has stopped the diagram, for every frame of the block that is laid from then on. */
+  const reader = { stopped: false }
   /** The frame of the block is lost and goes, and the block is laid anew when its turn comes: so many times, then it says refused for good. */
   const frameLost = (): void => {
     losses += 1
@@ -500,7 +508,7 @@ function take(page: Document, block: HTMLElement, text: string | null, stage: St
     say(block, 'loading')
     try {
       room.keep()
-      return layFrame(page, block, room.place(), boxes, boxesAfter, text, stage, turn, frameLost)
+      return layFrame(page, block, room.place(), boxes, boxesAfter, text, reader, stage, turn, frameLost)
     } catch {
       // The page did not let a frame be laid, as one that takes markup of its own making alone does not: this block says so, and the next is taken.
       refused()

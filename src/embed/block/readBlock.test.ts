@@ -55,8 +55,8 @@ describe('reading the attribute of a block', () => {
 })
 
 describe('the table of the options of a block', () => {
-  it('names view and height, each with what it takes, what holds where it is not set, and one sentence', () => {
-    expect(BLOCK_OPTIONS.map(({ name }) => name)).toEqual(['view', 'height'])
+  it('names view, play and height, each with what it takes, what holds where it is not set, and one sentence', () => {
+    expect(BLOCK_OPTIONS.map(({ name }) => name)).toEqual(['view', 'play', 'height'])
     for (const { name, takes, default: unset, says } of BLOCK_OPTIONS) {
       expect(takes, name).toMatch(/^[a-z0-9][^.\n]+$/)
       expect(unset, name).toMatch(/^[a-z][^.\n]+$/)
@@ -64,16 +64,17 @@ describe('the table of the options of a block', () => {
     }
   })
 
-  it('view takes 2d and 3d; height takes a whole number of pixels from 100 to 4000', () => {
+  it('view takes 2d and 3d; play takes auto; height takes a whole number of pixels from 100 to 4000', () => {
     const takes = (name: string, value: unknown) => BLOCK_OPTIONS.find((option) => option.name === name)?.holds(value)
     expect(['2d', '3d'].map((value) => takes('view', value))).toEqual([true, true])
     expect(['2D', '', 2, null, undefined].map((value) => takes('view', value))).toEqual([false, false, false, false, false])
+    expect(['auto', true, 'on', '', null, undefined].map((value) => takes('play', value))).toEqual([true, false, false, false, false, false])
     expect([100, 480, 4000].map((value) => takes('height', value))).toEqual([true, true, true])
     expect([99, 4001, 480.5, '480', Number.NaN, Infinity, null, undefined].map((value) => takes('height', value))).toEqual([false, false, false, false, false, false, false, false])
   })
 
   it('tells what is set in the order of the table, whatever order it came in, and takes nothing from what is no object or is only inherited', () => {
-    expect(Object.entries(optionsSet({ height: 480, other: 1, view: '3d' }))).toEqual([['view', '3d'], ['height', 480]])
+    expect(Object.entries(optionsSet({ height: 480, play: 'auto', other: 1, view: '3d' }))).toEqual([['view', '3d'], ['play', 'auto'], ['height', 480]])
     for (const given of [undefined, null, 'view', 7, ['3d'], Object.create({ view: '3d' })]) expect(optionsSet(given)).toEqual({})
   })
 })

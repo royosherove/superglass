@@ -783,6 +783,12 @@
   `royosherove.github.io/superglass/v1/viewer.min.js`. We checked that the address answers with
   the file that was built, and that a saved page shows its diagram. The Export window,
   `superglass embed` and the `embed_diagram` tool no longer say that the viewer is not published.
+- A diagram in a web page of your own can start by itself. Give the block the option play
+  (`superglass embed <diagram> --play auto`, or `play` for your agent): the data flow runs as soon as
+  the diagram is drawn, the bar with Stop, 2D and 3D stays in sight, and the line that says how to
+  turn the view leaves after a while. One press on Stop, or the space bar, stops it, and it stays
+  stopped. Where the reader's system asks for less motion it stands still until Play is pressed.
+  Without the option nothing moves until Play is pressed.
 
 ## 0.10.0
 

@@ -6,7 +6,7 @@ import { bridge } from '../../scene/bridge'
 import { useDoc } from '../../store/docStore'
 import { readBlock } from '../block/readBlock'
 import { answerDataAlone } from '../build/dataRequests.ts'
-import { GRAPHICS_LOST, STAGE_MOUNTED } from '../loader/loaderStates.ts'
+import { GRAPHICS_LOST, HAS_PLAY, READER_PLAYED, READER_STOPPED, STAGE_MOUNTED } from '../loader/loaderStates.ts'
 import type { Unshown } from '../loader/loaderStates.ts'
 import { ShapeCard } from './card/shapeCard'
 import { takeTheBlock } from './frameHandover.ts'
@@ -14,6 +14,7 @@ import { graphicsCanBeMade } from './graphicsTold'
 import { oneFingerScrollsThePage } from './guestManners'
 import { holdStill } from './holdStill'
 import { InsidePlate } from './insidePlate'
+import { hearPlayTurned, playByItself } from './playOfTheBar'
 import { ReaderBar } from './readerBar'
 import { SentenceInPlace } from './sentenceInPlace'
 import { StageBoundary } from './stageBoundary'
@@ -37,7 +38,9 @@ import { readerGoesInside } from './wayInside'
  * A diagram that is shown is a guest in the page that holds it (./guestManners.ts): the wheel over it zooms
  * it, as on the canvas of the app, while the page stands still, and one finger scrolls the page. Its reader
  * has a bar over it that turns the view between 2D and 3D, fits the drawing, zooms it and plays it (./readerBar.tsx),
- * and in the 3D view a cube that turns it and a line that says how to turn it (./turnHint.tsx).
+ * and in the 3D view a cube that turns it and a line that says how to turn it (./turnHint.tsx). Where the block
+ * asks `play: auto` the data flow starts with the first picture, the bar stays in sight, the line leaves by itself, and the frame
+ * says whether there is anything to play.
  * The bar and the manners are kept for as long as the stage stands: a frame that says a sentence has no bar
  * and hears no wheel, so the wheel over it scrolls the page.
  */
@@ -84,13 +87,15 @@ const stageThrew = (): Unshown => (threwBecause ??= graphicsCanBeMade(document) 
  * (./stillRoutes.ts). Nothing that a text holds makes it throw; where the stage throws later, `failed` is called. The stage itself tells
  * when it is mounted and when the browser takes its graphics away.
  */
-async function shows(text: string, { failed, ...tells }: StillStageTells & { failed: (why: Unshown) => void }): Promise<Unshown | undefined> {
+async function shows(text: string, stopped: boolean, { failed, hasPlay, turned, ...tells }: StillStageTells & { failed: (why: Unshown) => void; hasPlay: () => void; turned: (plays: boolean) => void }): Promise<Unshown | undefined> {
+  let playsByItself = false
   try {
     const read = readBlock(text)
     if ('refused' in read) return read.refused
     const { doc } = parseDocument(read.diagram)
     // The six words of a block are a fixed list: a diagram past the bound of the still stage is said with the word of a block that is too long. Of its loops those that are drawn count.
     if (overTheBound(doc, homeLoopsOf(doc).length)) return 'too long'
+    playsByItself = read.play === 'auto'
     holdStill(doc, read.view)
     readerGoesInside(read.view)
     // The routes are worked out here, in slices and under their own bound, of the document as the store holds it: the stage then finds them made.
@@ -101,18 +106,22 @@ async function shows(text: string, { failed, ...tells }: StillStageTells & { fai
   createRoot(boxOfTheFrame()).render(
     <StageBoundary why={stageThrew} failed={failed}>
       <StillStage {...tells} />
-      <TurnHint />
-      <ReaderBar />
+      <TurnHint leaves={playsByItself} />
+      <ReaderBar stays={playsByItself} />
       <ShapeCard />
       <InsidePlate />
     </StageBoundary>,
   )
   oneFingerScrollsThePage(document)
+  if (playsByItself) {
+    hearPlayTurned(turned)
+    atFirstPicture(() => void (playByItself(stopped) && hasPlay()))
+  }
   return undefined
 }
 
-takeTheBlock(window, (text, say) => {
-  void shows(text, { failed: say, mounted: () => say(STAGE_MOUNTED), graphicsLost: () => say(GRAPHICS_LOST) }).then((why) => {
+takeTheBlock(window, (text, say, stopped) => {
+  void shows(text, stopped, { failed: say, hasPlay: () => say(HAS_PLAY), turned: (plays) => say(plays ? READER_PLAYED : READER_STOPPED), mounted: () => say(STAGE_MOUNTED), graphicsLost: () => say(GRAPHICS_LOST) }).then((why) => {
     if (!why) return atFirstPicture(() => say('first picture'))
     createRoot(boxOfTheFrame()).render(<SentenceInPlace why={why} />)
     say(why)
