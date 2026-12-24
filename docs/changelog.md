@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- When a DOT file gives a node a size that cannot be used (zero, a negative number, a word), the
+  shape gets its usual size and the message after opening now counts it. A diagram opened from an
+  Excalidraw, a Gliffy or a DOT file is named after the file alone: no folder, and one space
+  where the name had several.
+- Phases: the right-click menu goes with a shape to where the phase shown draws it. Show a later
+  phase, move a shape, then press Alt+Shift+Enter: the menu opens at the shape you see. A right
+  click on a handle of that shape opens the shape's menu there too, and a long press with a finger
+  or a pen finds the shape and the connector to it where they are drawn.
+- Paste code into a sticky note under "As it looks". When the text that you paste or drop holds
+  code between two fences (a line of three backticks or tildes before it and after it), the code
+  comes in as code, line for line, and the other lines come in as words. The name of a language
+  after the opening fence is left out; where more than one word follows that fence, the text
+  comes in as words or not at all. One Undo takes the whole paste back.
 - When a file that an older version saved opens with findings about running it listed again, the
   message now has the button Mark all findings as intended. One press marks every listed finding
   that can be left as it is, and one Undo takes the marks back. The button is there while that
@@ -78,7 +91,9 @@
   Backspace. A note whose code names a language after its opening fence is still typed as Markdown.
 - An FBX, Collada, USD or Blender file dropped on a drawing is kept as a file, and Superglass
   says in one sentence that it does not read that kind of file and what to export instead: an
-  STL, an OBJ or a GLB. It says so too where the file is too large to keep.
+  STL, an OBJ or a GLB. It says so too where the file is too large to keep. Where your system
+  knows a Collada, USD or Blender file by its kind, the hint says so while you hold the file over
+  the drawing, before you let go.
 - Phases: the bar of buttons over a selection stands at the selected shape where the phase shown
   draws it, and clear of it, flat and in 3D. Move a shape with a later phase shown, then step
   through the phases: the bar goes with the shape, and in the first phase it stands where it

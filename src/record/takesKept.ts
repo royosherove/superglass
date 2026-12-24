@@ -1,4 +1,4 @@
-import { HEAD_MOST_BYTES, NAME_MOST_LETTERS } from './keptTakeBounds'
+import { HEAD_HEADER, HEAD_MOST_BYTES, NAME_MOST_LETTERS } from './keptTakeBounds'
 import { TAKE_MOST_MS } from './take'
 import type { Take } from './take'
 import { readTake, TAKE_MOST_BYTES, writeTake } from './takeWritten'
@@ -203,10 +203,10 @@ export function takeWrittenAside(asked: TakeToWrite): Promise<TakeBytes> {
   return aside(asked, () => bytesOfTake(asked), NOT_WRITTEN, WRITING_MOST_MS)
 }
 
-/** Has the server keep a take: its bytes, with its head in the address. Answers the name that the server gave it. */
+/** Has the server keep a take: its bytes, with its head in a header, so that the address is the door alone. Answers the name that the server gave it. */
 export function askKeep(bytes: Uint8Array<ArrayBuffer>, head: string, signal?: AbortSignal): Promise<{ take: string } | KeptRefusal | null> {
-  const sent = { headers: { 'Content-Type': 'application/octet-stream' }, body: bytes }
-  return ask(`keep?head=${encodeURIComponent(head)}`, sent, ({ take }) => {
+  const sent = { headers: { 'Content-Type': 'application/octet-stream', [HEAD_HEADER]: encodeURIComponent(head) }, body: bytes }
+  return ask('keep', sent, ({ take }) => {
     const name = typeof take === 'object' && take !== null ? (take as Fields).take : null
     return isTakeName(name) ? { take: name } : null
   }, signal, KEEPING_MOST_MS)

@@ -1,17 +1,20 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { NAME } from '../src/name.mjs'
+import { HEAD_HEADER, HEAD_MOST_WRITTEN } from '../src/record/keptTakeBounds'
 import { TAKE_MOST_MS } from '../src/record/take'
 import { pressRefusal } from './ownPage'
 import type { PressRefusal } from './ownPage'
 import { BOUNDS, HEAD_MOST_BYTES, RECORDINGS_FOLDER, forgetTake, isTakeName, keepTake, listTakes, noRoomFor, saidHeadOf, takeBytes } from './recordings'
-import type { Bounds, NoRoom } from './recordings'
+import type { Bounds, NoRoom, SaidHead } from './recordings'
 
 /**
  * `/api/recordings`: the recordings that the workspace keeps (./recordings.ts has what is kept, and where).
  * Four addresses, each asked with POST:
- * - `keep?head=…`: the body is the recording, as bytes (`Content-Type: application/octet-stream`). The head
- *   is JSON of three fields: `name` (the drawing's name), `made` (a time such as `2026-12-22T10:00:00.000Z`)
- *   and `ms` (the length in whole milliseconds). Answered with the recording as the list says it;
+ * - `keep`: the body is the recording, as bytes (`Content-Type: application/octet-stream`). Its head comes
+ *   in the header that `HEAD_HEADER` names (../src/record/keptTakeBounds.ts), written as `encodeURIComponent`
+ *   writes it. The head is JSON of three fields: `name` (the drawing's name), `made` (a time such as
+ *   `2026-12-22T10:00:00.000Z`) and `ms` (the length in whole milliseconds). Answered with the recording as
+ *   the list says it;
  * - `list`: the kept recordings, the one made last first, from their heads alone;
  * - `read?take=…`: the bytes of one recording, by the name that the list gives it. They are answered as
  *   bytes to download, a type that no browser runs or shows, to `MOST_AT_A_TIME` readers at a time;
@@ -140,15 +143,40 @@ function takeAsked(query: URLSearchParams): string | null {
   return take !== null && isTakeName(take) ? take : null
 }
 
+/** A header as `encodeURIComponent` writes one: its letters and no other. */
+const WRITTEN = /^[\w.!~*'()%-]*$/
+
+/** The text that the codes of a header stand for; null where one is broken or they are no text. */
+function decoded(written: string): string | null {
+  try {
+    return decodeURIComponent(written)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The head of a keep, from the one header that holds it; what the address says of a head is not read. The
+ * header is text of anybody. It is no head where it is not there, bears a letter that `encodeURIComponent`
+ * does not write (a header that came twice does: Node joins the two with a comma) or decodes to no text;
+ * one longer than a head can be written is `too-large` before it is decoded.
+ */
+function headSent(req: IncomingMessage): SaidHead | 'too-large' | null {
+  const written = req.headers[HEAD_HEADER]
+  if (typeof written !== 'string' || !WRITTEN.test(written)) return null
+  if (written.length > HEAD_MOST_WRITTEN) return 'too-large'
+  const head = decoded(written)
+  return head === null ? null : saidHeadOf(head)
+}
+
 /** Ends the connection of an answer once nothing has moved on it for so long. */
 const endsWhenIdle = (res: ServerResponse, ms: number): void => void res.setTimeout(ms, () => res.destroy())
 
 let keeping = 0
 
-async function keep({ req, res, query, dir, send, bounds, idleMs, refuse }: Asked): Promise<void> {
+async function keep({ req, res, dir, send, bounds, idleMs, refuse }: Asked): Promise<void> {
   if ((req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase() !== 'application/octet-stream') return refuse(415, 'needs-bytes', 'ends')
-  const written = oneOf(query, 'head')
-  const head = written === null ? null : saidHeadOf(written)
+  const head = headSent(req)
   if (head === 'too-large') return refuse(413, 'head-too-large', 'ends')
   if (head === null) return refuse(400, 'bad-head', 'ends')
   if (declaredBytes(req) > bounds.takeBytes) return refuse(413, 'take-too-large', 'ends')

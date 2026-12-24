@@ -6,12 +6,16 @@ import type { Placed, PlacedShape } from '../placed/document'
 import { DOT_LIMITS } from './limits'
 import type { NodeLook } from './looks'
 
-/** Where the file puts the middle of a node, and each side that it says, in units of the drawing. Null: the file says no such side that reads. */
+/**
+ * Where the file puts the middle of a node, and each side that it says, in units of the drawing. Null: the file
+ * says no such side that reads. `unkept`: the file says a side of the node, and that side is not kept.
+ */
 export interface Stand {
   x: number
   z: number
   width: number | null
   depth: number | null
+  unkept: boolean
 }
 
 /** A number as a DOT file writes it: digits with a point among them, a sign before them and an exponent after them. */
@@ -69,10 +73,13 @@ function boxOf(bb: string | undefined): Pick<PlacedShape, 'x' | 'z' | 'width' | 
 /** Where a node stands and how large it is, as its file says. Null: the file says no place of it that reads. */
 export function standOf(look: Pick<NodeLook, 'pos' | 'width' | 'height'>): Stand | null {
   const place = look.pos === undefined ? null : placeOf(look.pos)
-  return place && { ...place, width: sideOf(look.width), depth: sideOf(look.height) }
+  if (!place) return null
+  const [width, depth] = [sideOf(look.width), sideOf(look.height)]
+  const unkept = (look.width !== undefined && width === null) || (look.height !== undefined && depth === null)
+  return { ...place, width, depth, unkept }
 }
 
-/** True where two stands say the same: one middle and the same sides. A side that is not said is the same as another such. */
+/** True where two stands say the same: one middle and the same sides. A side that is not said, or is said and not kept, is the same as another such. */
 const sameStand = (one: Stand, other: Stand): boolean => one.x === other.x && one.z === other.z && one.width === other.width && one.depth === other.depth
 
 /**
@@ -89,10 +96,14 @@ function standsWithin(shapes: readonly PlacedShape[]): boolean {
   return shapes.every(({ x, z }) => within(x - middle.x) && within(z - middle.z))
 }
 
-/** A drawing as its file places it. `stands`: whether it can stand so; one that cannot is laid out here where that can be done. */
+/**
+ * A drawing as its file places it. `stands`: whether it can stand so; one that cannot is laid out here where that
+ * can be done. `unkept`: how many of its shapes say a side that is not kept, and have the usual one.
+ */
 export interface Written {
   placed: Placed
   stands: boolean
+  unkept: number
 }
 
 /**
@@ -109,11 +120,13 @@ export function placedOf(drawn: Drawn, stands: ReadonlyArray<Stand | null>, boxe
   if (drawn.shapes.length === 0) return null
   const shapes: PlacedShape[] = []
   let onOneStand = drawn.shapes.length > 1
+  let unkept = 0
   for (const [at, { kind, label }] of drawn.shapes.entries()) {
     const stand = stands[at]
     const first = stands[0]
     if (!stand || !first) return null
     onOneStand &&= sameStand(stand, first)
+    if (stand.unkept) unkept++
     const usual = laidSize(kind, label)
     shapes.push({ kind, label, x: stand.x, z: stand.z, width: stand.width ?? usual.width, depth: stand.depth ?? usual.depth, zone: false })
   }
@@ -124,5 +137,5 @@ export function placedOf(drawn: Drawn, stands: ReadonlyArray<Stand | null>, boxe
   }
   const shapeOf = (end: Drawn['connectors'][number]['from']): number | null => ('shape' in end ? end.shape : null)
   const connectors = drawn.connectors.map(({ from, to, label, style }) => ({ from: shapeOf(from), to: shapeOf(to), label, style }))
-  return { placed: { shapes, connectors, centre: true }, stands: !onOneStand && standsWithin(shapes) }
+  return { placed: { shapes, connectors, centre: true }, stands: !onOneStand && standsWithin(shapes), unkept }
 }

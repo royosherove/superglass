@@ -34,12 +34,13 @@ const named = (name: string): string => cutTo(name, DOT_LIMITS.labelCharacters)
 
 /**
  * What a drawing does not carry where it stands as its file places it: no place is left out and no direction
- * turns it, and each cluster that made no zone there is counted once.
+ * turns it. Each cluster that made no zone there is counted once, and so is each shape that says a side that is
+ * not kept.
  */
-function leftAsPlaced(tally: Tally, withoutZone: number): LeftOut[] {
+function leftAsPlaced(tally: Tally, withoutZone: number, unkept: number): LeftOut[] {
   const left: Tally = new Map(tally)
   left.delete('places')
-  leaveOut(left, 'notRead', withoutZone)
+  leaveOut(left, 'notRead', withoutZone + unkept)
   return leftOutOf(left)
 }
 
@@ -125,7 +126,7 @@ export function drawnOf(walked: Walked): Read | Refused {
   const rankdir = walked.graph.rankdir?.toUpperCase()
   const drawn: Drawn = { shapes, zones, connectors, direction: rankdir === 'LR' || rankdir === 'RL' ? 'right' : 'down' }
   const written = placedOf(drawn, stands, walked.zones.map((zone) => zone.look.bb))
-  const asWritten = written && { placed: written.placed, leftOut: leftAsPlaced(tally, shapes.length + zones.length - written.placed.shapes.length) }
+  const asWritten = written && { placed: written.placed, leftOut: leftAsPlaced(tally, shapes.length + zones.length - written.placed.shapes.length, written.unkept) }
   if (asWritten && written.stands) return { drawn, ...asWritten, parts: walked.parts, asWritten: null }
   if (rankdir === 'RL' || rankdir === 'BT') leaveOut(tally, 'notRead')
   return { drawn, placed: null, parts: walked.parts, leftOut: leftOutOf(tally), asWritten }

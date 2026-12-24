@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { HEAD_HEADER, HEAD_MOST_WRITTEN, NAME_MOST_LETTERS } from '../src/record/keptTakeBounds'
 import { startServer } from './app'
 import type { RunningServer } from './app'
 import { BOUNDS, HEAD_MOST_BYTES, RECORDINGS_FOLDER, keepTake } from './recordings'
@@ -74,7 +75,7 @@ interface Answered {
 const ownPage = (type?: string): Record<string, string> => ({ Host: new URL(base).host, Origin: base, 'Sec-Fetch-Site': 'same-origin', ...(type ? { 'Content-Type': type } : {}) })
 
 /** A request with exactly these headers, and its answer. */
-function ask(address: string, headers: Record<string, string>, body?: Buffer, method = 'POST'): Promise<Answered> {
+function ask(address: string, headers: Record<string, string | string[]>, body?: Buffer, method = 'POST'): Promise<Answered> {
   const { hostname, port } = new URL(base)
   return new Promise((resolve, reject) => {
     const sent = request({ hostname, port, path: `/api/recordings/${address}`, method, headers, agent: false }, (response) => {
@@ -91,8 +92,15 @@ function ask(address: string, headers: Record<string, string>, body?: Buffer, me
   })
 }
 
-const headAs = (head: unknown): string => `head=${encodeURIComponent(JSON.stringify(head))}`
-const keep = (bytes: Buffer = TAKE, head: unknown = HEAD): Promise<Answered> => ask(`keep?${headAs(head)}`, ownPage(BYTES), bytes)
+/** A head as the header of a keep writes it. */
+const written = (head: unknown): string => encodeURIComponent(JSON.stringify(head))
+/** The header of a keep, with a head in it. */
+const headAs = (head: unknown): Record<string, string> => ({ [HEAD_HEADER]: written(head) })
+/** That header as a line of a request that is written by hand. */
+const headLine = (head: unknown = HEAD): string => `${HEAD_HEADER}: ${written(head)}`
+/** What the app's own page sends with a keep. */
+const keeps = (head: unknown = HEAD, type = BYTES): Record<string, string> => ({ ...ownPage(type), ...headAs(head) })
+const keep = (bytes: Buffer = TAKE, head: unknown = HEAD): Promise<Answered> => ask('keep', keeps(head), bytes)
 const list = (): Promise<Answered> => ask('list', ownPage())
 const read = (take: string): Promise<Answered> => ask(`read?take=${encodeURIComponent(take)}`, ownPage())
 const forget = (take: string): Promise<Answered> => ask(`forget?take=${encodeURIComponent(take)}`, ownPage())
@@ -172,7 +180,7 @@ describe('the four addresses, as the app asks them', () => {
   })
 
   it('write the count of bytes of the server, whatever a page says of the weight', async () => {
-    const kept = await ask(`keep?${headAs(HEAD)}&bytes=1`, ownPage(BYTES), TAKE)
+    const kept = await ask('keep?bytes=1', keeps(), TAKE)
     expect(kept.body.take?.bytes).toBe(TAKE.length)
     refusedAs(await keep(TAKE, { ...HEAD, bytes: 1 }), 400, 'bad-head')
   })
@@ -242,19 +250,19 @@ describe('who may ask', () => {
 
 describe('what is refused of a recording that is sent', () => {
   it.each(['application/json', 'text/plain', 'multipart/form-data', ''])('a body that is not said to be bytes: %s', async (type) => {
-    refusedAs(await ask(`keep?${headAs(HEAD)}`, ownPage(type), TAKE), 415, 'needs-bytes')
+    refusedAs(await ask('keep', keeps(HEAD, type), TAKE), 415, 'needs-bytes')
     expect(namesKept()).toEqual([])
   })
 
-  it.each([
-    ['no head', ''],
-    ['two heads', `${headAs(HEAD)}&${headAs(HEAD)}`],
+  it.each<[string, Record<string, string | string[]>]>([
+    ['no head', {}],
+    ['two heads', { [HEAD_HEADER]: [written(HEAD), written(HEAD)] }],
     ['a head with a fourth field', headAs({ ...HEAD, kind: 'film' })],
-    ['a head that is no JSON', 'head=Order%20flow'],
+    ['a head that is no JSON', { [HEAD_HEADER]: 'Order%20flow' }],
     ['a head with a length past ten minutes', headAs({ ...HEAD, ms: 600_001 })],
     ['a head with a day that is none', headAs({ ...HEAD, made: 'yesterday' })],
-  ])('%s', async (_what, query) => {
-    refusedAs(await ask(`keep?${query}`, ownPage(BYTES), TAKE), 400, 'bad-head')
+  ])('%s', async (_what, head) => {
+    refusedAs(await ask('keep', { ...ownPage(BYTES), ...head }, TAKE), 400, 'bad-head')
     expect(namesKept()).toEqual([])
   })
 
@@ -278,9 +286,93 @@ describe('what is refused of a recording that is sent', () => {
   })
 })
 
+describe('the head of a recording, in the one header that holds it', () => {
+  const WRITTEN = written(HEAD)
+
+  /** A head that weighs exactly so many bytes as it is written. */
+  const weighing = (bytes: number): SaidHead => ({ ...HEAD, name: 'n'.repeat(bytes - Buffer.byteLength(JSON.stringify({ ...HEAD, name: '' }))) })
+
+  it('a head in the address alone is no head', async () => {
+    refusedAs(await ask(`keep?head=${WRITTEN}`, ownPage(BYTES), TAKE), 400, 'bad-head')
+    expect(namesKept()).toEqual([])
+  })
+
+  it('the same head in the header is kept, and listed with its three fields', async () => {
+    expect((await keep()).status).toBe(201)
+    expect((await list()).body.takes).toMatchObject([HEAD])
+  })
+
+  it('a head in both places: the name of the header is kept', async () => {
+    const kept = await ask(`keep?head=${written({ ...HEAD, name: 'Of the address' })}`, keeps({ ...HEAD, name: 'Of the header' }), TAKE)
+    expect([kept.status, kept.body.take?.name]).toEqual([201, 'Of the header'])
+  })
+
+  it(`a head of exactly ${HEAD_MOST_BYTES} bytes is kept`, async () => {
+    expect((await keep(TAKE, weighing(HEAD_MOST_BYTES))).status).toBe(201)
+  })
+
+  it('a head of one byte more is refused before a byte of the body is sent', async () => {
+    const came = await byHand('keep', [headLine(weighing(HEAD_MOST_BYTES + 1)), 'Content-Length: 100']).came
+    expect(came).toMatch(/^HTTP\/1\.1 413 /)
+    expect(came).toContain(JSON.stringify(SAYS['head-too-large']))
+    expect(namesKept()).toEqual([])
+  })
+
+  it(`a header of one letter more than ${HEAD_MOST_WRITTEN} is refused by its length, and nothing of it is decoded`, async () => {
+    // It ends in a broken code: decoded, it would be a bad head.
+    refusedAs(await ask('keep', { ...ownPage(BYTES), [HEAD_HEADER]: `${'n'.repeat(HEAD_MOST_WRITTEN - 2)}%zz` }, TAKE), 413, 'head-too-large')
+    expect([namesKept(), logged]).toEqual([[], []])
+  })
+
+  it.each<[string, string | string[]]>([
+    ['the header twice', [WRITTEN, WRITTEN]],
+    ['a broken code', `${WRITTEN}%7`],
+    ['codes that are no UTF-8', WRITTEN.replace('Order', '%ff%fe')],
+    ['an overlong code', WRITTEN.replace('Order', '%c0%af')],
+    ['the codes of a lone half', WRITTEN.replace('Order', '%ed%a0%80')],
+    ['the code of a NUL', WRITTEN.replace('Order', '%00')],
+    ['a blank', WRITTEN.replace('%20', letters(0x20))],
+    ['a comma', WRITTEN.replace('%2C', letters(0x2c))],
+    ['a plus', WRITTEN.replace('%20', letters(0x2b))],
+    ['a quote of two strokes', WRITTEN.replace('%22', letters(0x22))],
+    ['a letter past 0x7e', WRITTEN.replace('Order', letters(0xe9))],
+  ])('a header that is not one head as the page writes it: %s', async (_what, header) => {
+    const answer = await ask('keep', { ...ownPage(BYTES), [HEAD_HEADER]: header }, TAKE)
+    refusedAs(answer, 400, 'bad-head')
+    for (const value of [header].flat()) expect(answer.bytes.toString('utf8')).not.toContain(value)
+    expect([namesKept(), logged]).toEqual([[], []])
+  })
+
+  it('a header longer than Node reads is answered by Node: nothing is kept, and the next recording is', async () => {
+    const came = await byHand('keep', [`${HEAD_HEADER}: ${'n'.repeat(20_000)}`]).came
+    expect(came).toMatch(/^HTTP\/1\.1 431 /)
+    expect(came).not.toContain('"code"')
+    expect([namesKept(), logged]).toEqual([[], []])
+    expect((await keep()).status).toBe(201)
+  })
+
+  it.each<[string, string, string?]>([
+    ['letters of other scripts', letters(0x4e2d, 0x6587, 0x20, 0x5d0, 0x5d1, 0x20, 0x416, 0x3b1)],
+    ['signs beyond the first plane', letters(0x1f3d7, 0x20, 0x10348, 0x1f600)],
+    ['one lone half', `Kiln ${letters(0xd83d)} yard`],
+    ['a quote', `Kiln ${letters(0x22)}two${letters(0x22)}`],
+    ['a backward slash', `Kiln${letters(0x5c)}yard`],
+    ['the sign of percent', `50${letters(0x25)} of ${letters(0x25)}41`],
+    ['a plus', `Kiln ${letters(0x2b)} yard`],
+    ['a comma', `Kiln${letters(0x2c)} yard`],
+    ['a tab and a line break', `Kiln${letters(0x09)}and${letters(0x0a)}yard`, 'Kilnandyard'],
+    ['200 letters', 'k'.repeat(200), 'k'.repeat(NAME_MOST_LETTERS)],
+  ])('a name that was kept before is kept as before: %s', async (_what, name, kept = name) => {
+    const answer = await keep(TAKE, { ...HEAD, name })
+    expect([answer.status, answer.body.take?.name]).toEqual([201, kept])
+    expect((await list()).body.takes?.[0].name).toBe(kept)
+    expect(logged).toEqual([])
+  })
+})
+
 describe('a body past the most that a recording may weigh', () => {
   it('is refused by what its head says, before a byte of it is sent', async () => {
-    const sent = byHand(`keep?${headAs(HEAD)}`, [`Content-Length: ${BOUNDS.takeBytes + 1}`])
+    const sent = byHand('keep', [headLine(), `Content-Length: ${BOUNDS.takeBytes + 1}`])
     const came = await sent.came
     expect(came).toMatch(/^HTTP\/1\.1 413 /)
     expect(came).toContain(JSON.stringify(SAYS['take-too-large']))
@@ -300,8 +392,8 @@ describe('a body past the most that a recording may weigh', () => {
       },
     })
     const told: { status: number; body: unknown; headers?: Record<string, string> }[] = []
-    const req = Object.assign(body, { method: 'POST', headers: { host: new URL(base).host, origin: base, 'content-type': BYTES, 'transfer-encoding': 'chunked' }, socket: { remoteAddress: '127.0.0.1' } })
-    await recordingsRoute({ req: req as unknown as IncomingMessage, res: { setTimeout: () => undefined } as unknown as ServerResponse, parts: ['keep'], query: new URLSearchParams(headAs(HEAD)), thisComputerOnly: true, dir, send: (_res, status, said, headers) => void told.push({ status, body: said, headers }), bounds })
+    const req = Object.assign(body, { method: 'POST', headers: { host: new URL(base).host, origin: base, 'content-type': BYTES, 'transfer-encoding': 'chunked', ...headAs(HEAD) }, socket: { remoteAddress: '127.0.0.1' } })
+    await recordingsRoute({ req: req as unknown as IncomingMessage, res: { setTimeout: () => undefined } as unknown as ServerResponse, parts: ['keep'], query: new URLSearchParams(), thisComputerOnly: true, dir, send: (_res, status, said, headers) => void told.push({ status, body: said, headers }), bounds })
     expect(told).toEqual([{ status: 413, body: { error: SAYS['take-too-large'], code: 'take-too-large' }, headers: { Connection: 'close' } }])
     // The sender never ends: what it is asked for stands still once the bound is passed, one buffer of the stream at the most past it.
     await turns()
@@ -313,7 +405,7 @@ describe('a body past the most that a recording may weigh', () => {
   })
 
   it('is refused on the running server one byte past 50 MB, and nothing of it is kept', async () => {
-    const sent = byHand(`keep?${headAs(HEAD)}`, ['Transfer-Encoding: chunked'])
+    const sent = byHand('keep', [headLine(), 'Transfer-Encoding: chunked'])
     const piece = Buffer.alloc(1024 * 1024, 0x61)
     const framed = Buffer.concat([Buffer.from(`${piece.length.toString(16)}\r\n`), piece, Buffer.from('\r\n')])
     for (let n = 0; n < BOUNDS.takeBytes / piece.length; n += 1) sent.write(framed)
@@ -328,8 +420,8 @@ describe('a body past the most that a recording may weigh', () => {
   it('is kept at exactly the bound', async () => {
     const bounds: Bounds = { ...BOUNDS, takeBytes: 1000 }
     const told: { status: number }[] = []
-    const req = Object.assign(Readable.from([Buffer.alloc(600, 0x61), Buffer.alloc(400, 0x62)]), { method: 'POST', headers: { host: new URL(base).host, origin: base, 'content-type': BYTES }, socket: { remoteAddress: '127.0.0.1' } })
-    await recordingsRoute({ req: req as unknown as IncomingMessage, res: { setTimeout: () => undefined } as unknown as ServerResponse, parts: ['keep'], query: new URLSearchParams(headAs(HEAD)), thisComputerOnly: true, dir, send: (_res, status) => void told.push({ status }), bounds })
+    const req = Object.assign(Readable.from([Buffer.alloc(600, 0x61), Buffer.alloc(400, 0x62)]), { method: 'POST', headers: { host: new URL(base).host, origin: base, 'content-type': BYTES, ...headAs(HEAD) }, socket: { remoteAddress: '127.0.0.1' } })
+    await recordingsRoute({ req: req as unknown as IncomingMessage, res: { setTimeout: () => undefined } as unknown as ServerResponse, parts: ['keep'], query: new URLSearchParams(), thisComputerOnly: true, dir, send: (_res, status) => void told.push({ status }), bounds })
     expect(told).toEqual([{ status: 201 }])
     expect((await list()).body.takes?.[0].bytes).toBe(1000)
   })
@@ -416,7 +508,7 @@ describe('a connection on which nothing moves', () => {
   })
 
   it('ends a recording whose sender stalls: its place is free again', async () => {
-    const stalled = Array.from({ length: MOST_AT_A_TIME }, () => byHand(`keep?${headAs(HEAD)}`, ['Content-Length: 100'], Buffer.from('twelve bytes')))
+    const stalled = Array.from({ length: MOST_AT_A_TIME }, () => byHand('keep', [headLine(), 'Content-Length: 100'], Buffer.from('twelve bytes')))
     await vi.waitFor(async () => refusedAs(await keep(Buffer.alloc(0)), 409, 'busy'), SLOW_RUNNER)
     for (const sent of stalled) expect(await sent.came).not.toContain('"code"')
     expect((await keep()).status).toBe(201)
@@ -427,9 +519,9 @@ describe('a connection on which nothing moves', () => {
 describe('the bound of a connection on which nothing moves', () => {
   it(`is ${IDLE_MS / 1000} seconds where the server names none`, async () => {
     const laid: number[] = []
-    const req = Object.assign(Readable.from([TAKE]), { method: 'POST', headers: { host: new URL(base).host, origin: base, 'content-type': BYTES, 'content-length': String(TAKE.length) }, socket: { remoteAddress: '127.0.0.1' } })
+    const req = Object.assign(Readable.from([TAKE]), { method: 'POST', headers: { host: new URL(base).host, origin: base, 'content-type': BYTES, 'content-length': String(TAKE.length), ...headAs(HEAD) }, socket: { remoteAddress: '127.0.0.1' } })
     const res = { setTimeout: (ms: number) => void laid.push(ms) }
-    await recordingsRoute({ req: req as unknown as IncomingMessage, res: res as unknown as ServerResponse, parts: ['keep'], query: new URLSearchParams(headAs(HEAD)), thisComputerOnly: true, dir, send: () => undefined })
+    await recordingsRoute({ req: req as unknown as IncomingMessage, res: res as unknown as ServerResponse, parts: ['keep'], query: new URLSearchParams(), thisComputerOnly: true, dir, send: () => undefined })
     expect(laid).toEqual([IDLE_MS])
     expect(IDLE_MS).toBe(30_000)
   })
@@ -437,7 +529,7 @@ describe('the bound of a connection on which nothing moves', () => {
 
 describe('a sender that goes away', () => {
   it('before its body has come leaves no file, and the server answers the next request', async () => {
-    const sent = byHand(`keep?${headAs(HEAD)}`, ['Content-Length: 100'], Buffer.from('twelve bytes'))
+    const sent = byHand('keep', [headLine(), 'Content-Length: 100'], Buffer.from('twelve bytes'))
     sent.leave()
     // Nothing of this route is answered: what comes back, if anything, is the refusal of the connection itself.
     expect(await sent.came).not.toContain('"code"')
@@ -449,7 +541,7 @@ describe('a sender that goes away', () => {
 
 describe('recordings that arrive side by side', () => {
   it(`are taken ${MOST_AT_A_TIME} at a time: one more is told to try again, and the first are kept`, async () => {
-    const waiting = Array.from({ length: MOST_AT_A_TIME }, () => byHand(`keep?${headAs(HEAD)}`, [`Content-Length: ${TAKE.length}`], TAKE.subarray(0, 3)))
+    const waiting = Array.from({ length: MOST_AT_A_TIME }, () => byHand('keep', [headLine(), `Content-Length: ${TAKE.length}`], TAKE.subarray(0, 3)))
     // An empty recording is kept in no case: it is told to try again once the others are being taken.
     await vi.waitFor(async () => refusedAs(await keep(Buffer.alloc(0)), 409, 'busy'), SLOW_RUNNER)
     for (const sent of waiting) sent.write(TAKE.subarray(3))

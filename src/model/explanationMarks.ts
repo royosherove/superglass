@@ -244,11 +244,11 @@ export const pictureMark = (alt: string, n: number): string => `![${alt.replace(
 /** The pictures of these blocks as a dialog takes them in its hand: the n-th is "picture n" of `marksOfBlocks`. */
 export const picturesOfBlocks = (blocks: readonly ExplanationBlock[]): Array<string | undefined> => blocks.flatMap((block) => (block.block === 'picture' ? [block.src] : []))
 
-/** A line that begins as a fence does: its sign, how many of it stand there, and whether nothing but blanks stands after them. */
+/** A line that begins as a fence does: its sign, how many of it stand there, and what stands after them, the blanks at its ends cut. */
 interface Fence {
   sign: string
   signs: number
-  alone: boolean
+  word: string
 }
 
 /** Three or more backticks, or three or more tildes, after three blanks at the most. */
@@ -259,45 +259,60 @@ export const beginsAsFence = (line: string): boolean => FENCE.test(line)
 
 function fenceOf(line: string): Fence | null {
   const found = FENCE.exec(line)
-  return found && { sign: found[1][0], signs: found[1].length, alone: line.slice(found[0].length).trim() === '' }
+  return found && { sign: found[1][0], signs: found[1].length, word: line.slice(found[0].length).trim() }
 }
 
 /** True where `line` ends the block of code that `opened`: at least as many of the same sign, and nothing after them but blanks. */
-const closes = (line: Fence | null, opened: Fence): boolean => line !== null && line.alone && line.sign === opened.sign && line.signs >= opened.signs
+const closes = (line: Fence | null, opened: Fence): boolean => line !== null && line.word === '' && line.sign === opened.sign && line.signs >= opened.signs
 
 /** What is typed with each carriage return, with its line feed or alone, written as the line feed that it is. */
 const withLineFeeds = cleanerOf({ lineEnds: /\r\n?/g })
 
 /**
- * The fences that open a block of code in a text, in their order, as the reader of blocks walks its lines: a
- * line that begins as a fence inside an open block opens nothing: it closes the block or is a line of it.
+ * A part of a text that may hold code between two fences: lines outside a block of code, joined as they stood,
+ * or the lines of one block, and all that stood after the signs that opened it, the blanks at its ends cut:
+ * one word, several, or nothing.
  */
-function fencesThatOpen(text: string): Fence[] {
-  const opening: Fence[] = []
+export type FencedPart = { code: false; text: string } | { code: true; text: string; word: string }
+
+/**
+ * The parts of a text in their order, as the reader of blocks walks its lines: a line that begins as a fence
+ * inside an open block closes the block or is a line of it, and a fence that no line closes takes the lines to
+ * the end of the text. The signs of a fence are of no part, what stands behind those that open a block is the
+ * block's `word`, and two blocks may follow each other with no lines between them. A block is said as its
+ * lines were joined: what the reader keeps of them is the reader's.
+ */
+export function fencedParts(text: string): FencedPart[] {
+  const parts: FencedPart[] = []
   let opened: Fence | null = null
+  let lines: string[] = []
+  const endPart = (): void => {
+    if (opened) parts.push({ code: true, text: lines.join('\n'), word: opened.word })
+    else if (lines.length > 0) parts.push({ code: false, text: lines.join('\n') })
+    lines = []
+  }
   for (const line of withLineFeeds(text).split('\n')) {
     const fence = fenceOf(line)
-    if (opened) {
-      if (closes(fence, opened)) opened = null
-    } else if (fence) {
-      opened = fence
-      opening.push(fence)
-    }
+    if (opened ? closes(fence, opened) : fence !== null) {
+      endPart()
+      opened = opened ? null : fence
+    } else lines.push(line)
   }
-  return opening
+  endPart()
+  return parts
 }
 
 /**
  * True where a fence that opens a block of code in a text carries a word after its signs. The reader leaves that
  * word out of the block, so the Markdown that is written from the blocks would not say it.
  */
-export const fenceCarriesAWord = (text: string): boolean => fencesThatOpen(text).some((fence) => !fence.alone)
+export const fenceCarriesAWord = (text: string): boolean => fencedParts(text).some((part) => part.code && part.word !== '')
 
 /**
  * How many fences open a block of code in a text. The reader lays no block where the lines between two fences
  * are blank or where there are none, so such a text has more of these fences than blocks of code.
  */
-export const openingFences = (text: string): number => fencesThatOpen(text).length
+export const openingFences = (text: string): number => fencedParts(text).filter((part) => part.code).length
 
 /**
  * What a person typed in the field as an explanation, through the one reader: its blocks, and a sentence for

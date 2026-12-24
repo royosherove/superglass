@@ -250,9 +250,9 @@ describe('a drawing that a diagram cannot hold as it is written', () => {
     expect([back.repairs, back.warnings]).toEqual([0, []])
   })
 
-  it('names the diagram with none of the marks that a name of the model loses, and the parser repairs nothing of it', () => {
+  it('names the diagram with none of the marks that a name of the model loses, one blank where control signs stood, and the parser repairs nothing of it', () => {
     const { doc } = opened(drawing([box('A', 0, 0)]), `${withMarksThatGo('North', 'wind')}.file`)
-    expect(doc.name).toBe('Northwind')
+    expect(doc.name).toBe('North wind')
     const back = parseDocument(JSON.parse(JSON.stringify(doc)))
     expect([back.repairs, back.warnings]).toEqual([0, []])
   })

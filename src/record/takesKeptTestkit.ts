@@ -1,11 +1,14 @@
 import { vi } from 'vitest'
+import { HEAD_HEADER } from './keptTakeBounds'
 import { folderUnknown } from './takesKept'
 
 /** One asking of a door, as the stand-in saw it. */
 export interface DoorAsked {
   door: string
   method: string | undefined
-  /** The head and the name of a take that the address holds. */
+  /** What the address holds behind the door: nothing, or a question mark and what follows it. */
+  behind: string
+  /** The head that the header of a keep holds, decoded, and the name of a take that the address holds. */
   head: string | null
   take: string | null
   /** The type that the body is sent under, and the body where it is bytes. */
@@ -27,6 +30,16 @@ export const doorHandsOut = (bytes: Uint8Array<ArrayBuffer>, said: string | null
 
 /** A refusal of a door by its code. */
 export const doorRefuses = (status: number, code: string): Response => doorSays(status, { error: 'A sentence of the server.', code })
+
+/** The head that the header of an asking holds, decoded as the server decodes it; null where there is none, or none that can be decoded. */
+function headOfAsking(headers: Headers): string | null {
+  const written = headers.get(HEAD_HEADER)
+  try {
+    return written === null ? null : decodeURIComponent(written)
+  } catch {
+    return null
+  }
+}
 
 /**
  * A stand-in of the app's server in the place of `fetch`: a folder of recordings that keeps, lists, hands out
@@ -60,7 +73,8 @@ export function folderStandIn(answers: Partial<Record<'keep' | 'list' | 'read' |
     if (sent.signal?.aborted) throw new DOMException('The asking was ended.', 'AbortError')
     const at = new URL(address, 'http://127.0.0.1')
     const door = at.pathname.replace('/api/recordings/', '')
-    const one: DoorAsked = { door, method: sent.method, head: at.searchParams.get('head'), take: at.searchParams.get('take'), type: new Headers(sent.headers).get('Content-Type'), bytes: ArrayBuffer.isView(sent.body) ? (sent.body as Uint8Array) : null, hasBody: sent.body != null, keepalive: sent.keepalive === true }
+    const headers = new Headers(sent.headers)
+    const one: DoorAsked = { door, method: sent.method, behind: at.search, head: headOfAsking(headers), take: at.searchParams.get('take'), type: headers.get('Content-Type'), bytes: ArrayBuffer.isView(sent.body) ? (sent.body as Uint8Array) : null, hasBody: sent.body != null, keepalive: sent.keepalive === true }
     asked.push(one)
     const ended = new Promise<never>((_, reject) => sent.signal?.addEventListener('abort', () => reject(new DOMException('The asking was ended.', 'AbortError'))))
     return Promise.race([(answers[door as 'keep'] ?? (() => (doors[door] ?? (() => doorRefuses(404, 'no-door')))(one)))(), ended])

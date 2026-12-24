@@ -1,8 +1,8 @@
-import { blocksOfMarks, marksOfBlocks, picturesOfBlocks } from '../../../model/explanationMarks'
+import { blocksOfMarks, fencedParts, marksOfBlocks, picturesOfBlocks } from '../../../model/explanationMarks'
 import { AS_NOTE } from '../../../model/explanationRead'
 import type { ExplanationBlock, ExplanationRun, HeadingDepth } from '../../../model/types'
 import { withinBound } from '../noteDocBound'
-import { deleted, EMPTY_ALREADY, homesOf, marked, newParagraph, NO_ROOM, NOT_SAID, NOTHING_ABOVE, NOTHING_SELECTED, sameBlocks, saysNoWords, typed, wordsByLine } from './noteDocSteps'
+import { asCode, BLOCKS_FULL, codeLaid, deleted, EMPTY_ALREADY, homesOf, marked, newParagraph, NO_ROOM, NOT_SAID, NOTHING_ABOVE, NOTHING_SELECTED, sameBlocks, saysNoWords, typed, wordsByLine } from './noteDocSteps'
 import type { Caret, LineKind, Mark, Place, Range, Stepped } from './noteDocSteps'
 import { ended, walked } from './noteDocStepsNear'
 import type { Walk, Walked } from './noteDocStepsNear'
@@ -38,6 +38,9 @@ const BREAKS_THAT_COUNT = 2
 type Refused = Extract<Stepped, { ok: false }>
 const refused = (why: string): Refused => ({ ok: false, why })
 
+/** The walk after a step of it, or the reason the step was not done. */
+const orRefused = (stepped: Walked): Walk | Refused => (stepped.refused === undefined ? stepped.walk : refused(stepped.refused))
+
 /**
  * The most lines with words, after the first, of a text that is laid by a step on the whole note for each. Such
  * a step writes and reads all of the note: many of them hold the page.
@@ -64,7 +67,15 @@ function walkOf(blocks: readonly ExplanationBlock[], at: Caret | Range, text: st
   else stepped = { ok: true, blocks: [...blocks], caret: at }
   if (!stepped.ok) return stepped
   const aStepIsDone = first !== '' || 'from' in at
-  let walk: Walk = { whole: stepped, goes: !near ? 'whole' : aStepIsDone ? 'near' : 'whole once' }
+  return linesWalked({ whole: stepped, goes: !near ? 'whole' : aStepIsDone ? 'near' : 'whole once' }, rest, most)
+}
+
+/**
+ * A walk after more lines of a text, each begun by a line break, and where they end: the first step that is
+ * refused, or the walk after the last. `most`: as `walkOf` holds it.
+ */
+function linesWalked(from: Walk, rest: readonly string[], most = Number.POSITIVE_INFINITY): Walk | Refused {
+  let walk = from
   const says = rest.map((line) => !saysNoWords(line))
   const tooMany = says.filter(Boolean).length > most
   let breaks = 0
@@ -79,8 +90,7 @@ function walkOf(blocks: readonly ExplanationBlock[], at: Caret | Range, text: st
     ;({ walk } = worded)
     breaks = 0
   }
-  const begun = linesBegun(walk, Math.min(breaks, BREAKS_THAT_COUNT))
-  return begun.refused === undefined ? begun.walk : refused(begun.refused)
+  return orRefused(linesBegun(walk, Math.min(breaks, BREAKS_THAT_COUNT)))
 }
 
 /**
@@ -129,19 +139,107 @@ const picturesAsLetters = (text: string): string =>
     return first < 0 || line.lastIndexOf('`', first) >= 0 ? line : line.replace(PICTURE_MARK, '`$&`')
   })
 
+/** A piece of a text that holds code: lines outside its blocks, or the text of one block as a note keeps it. */
+type Piece = { code: false; lines: string[] } | { code: true; text: string }
+
+/** One word at the most, as the name of a language stands behind the signs that open a block: no blank and no sign of a fence in it. */
+const ONE_WORD_AT_MOST = /^[^\s`~]*$/
+
+/**
+ * The pieces of a text in their order, by the one walk of its fences: the blocks of code that a note keeps of
+ * it, and the lines outside them with the marks of pictures as their letters. Fences with no letter between
+ * them lay nothing: the lines above and under them follow each other. A text has no pieces where more than one
+ * word stands behind the signs that open a block: a block leaves out what stands there, and such words are not
+ * the name of a language.
+ */
+function piecesOf(text: string): Piece[] {
+  const parts = fencedParts(text)
+  if (!parts.every((part) => !part.code || ONE_WORD_AT_MOST.test(part.word))) return []
+  const pieces: Piece[] = []
+  for (const part of parts) {
+    const last = pieces[pieces.length - 1]
+    if (part.code) {
+      const kept = asCode(part.text)
+      if (kept !== '') pieces.push({ code: true, text: kept })
+      continue
+    }
+    const lines = picturesAsLetters(part.text).split('\n')
+    if (last?.code === false) last.lines.push(...lines)
+    else pieces.push({ code: false, lines })
+  }
+  return pieces
+}
+
+/** Lines without those at their end that say no words, the first `kept` of them aside: no line break is pressed between words and a block. */
+function untilLastWords(lines: readonly string[], kept: number): string[] {
+  let end = lines.length
+  while (end > kept && saysNoWords(lines[end - 1])) end -= 1
+  return lines.slice(0, end)
+}
+
+/** How many lines with words stand outside the blocks of these pieces, after the first line of the text. */
+const wordedOutside = (pieces: readonly Piece[]): number =>
+  pieces.reduce((count, piece, nth) => count + (piece.code ? 0 : piece.lines.filter((line, at) => (nth > 0 || at > 0) && !saysNoWords(line)).length), 0)
+
+/** A walk after the lines that follow a block: the first with words is a line of its own under the block, as words typed there are. */
+function walkedUnderCode(from: Walk, lines: readonly string[]): Walk | Refused {
+  const first = lines.findIndex((line) => !saysNoWords(line))
+  if (first < 0) return linesWalked(from, lines)
+  const worded = orRefused(walked(from, (some, caret) => typed(some, caret, lines[first])))
+  return 'whole' in worded ? linesWalked(worded, lines.slice(first + 1)) : worded
+}
+
+/** The walk that begins with a step on the whole note and goes on so, or the reason the step was not done. */
+const wholeWalk = (stepped: Stepped): Walk | Refused => (stepped.ok ? { whole: stepped, goes: 'whole' } : stepped)
+
+/**
+ * A text that holds blocks of code laid at a caret or in place of a range, every step on the whole note: the
+ * lines outside its blocks line by line as `laidByWholeSteps` lays them, and each block as one step, a line of
+ * its own (`codeLaid`). All of it or nothing: the first step that is refused says why, and a text with more
+ * blocks than a note holds, or with more lines of words than are laid by whole steps, is refused before a step.
+ */
+function laidInPieces(blocks: readonly ExplanationBlock[], at: Caret | Range, pieces: readonly Piece[]): Stepped {
+  if (pieces.filter((piece) => piece.code).length > AS_NOTE.bounds.blocks) return refused(BLOCKS_FULL)
+  if (wordedOutside(pieces) > LINES_BY_WHOLE_STEPS) return refused(TOO_MANY_LINES)
+  const [first, ...rest] = pieces
+  let walk = first.code ? wholeWalk(codeLaid(blocks, at, first.text)) : walkOf(blocks, at, untilLastWords(first.lines, 1).join('\n'), false)
+  for (const [nth, piece] of rest.entries()) {
+    if (!('whole' in walk)) return walk
+    const from = walk
+    if (piece.code) walk = orRefused(walked(from, (some, caret) => codeLaid(some, caret, piece.text)))
+    else walk = walkedUnderCode(from, nth === rest.length - 1 ? piece.lines : untilLastWords(piece.lines, 0))
+  }
+  return 'whole' in walk ? walk.whole : walk
+}
+
+/** A text laid with the marks of pictures as their letters. Where it ends in such a mark, the caret is left outside its code. */
+function laidAsLetters(blocks: readonly ExplanationBlock[], at: Caret | Range, text: string): Stepped {
+  const letters = picturesAsLetters(text)
+  return outsideItsCode(laid(blocks, at, letters), letters, text)
+}
+
+/** A caret after a text whose last letters became the code of a picture's mark, left outside that code: what is typed next is words. */
+const outsideItsCode = (laidAll: Stepped, letters: string, text: string): Stepped =>
+  laidAll.ok && letters.endsWith('`') && !text.endsWith('`') && laidAll.caret.opens === undefined ? { ...laidAll, caret: { ...laidAll.caret, bare: true } } : laidAll
+
 /**
  * A text from the clipboard or from a drag, laid as far as a note holds: `cut` where what was left out of it,
  * its blanks aside, says words as the note itself reads words. The mark of a picture is laid as its letters, and
  * a text after which the reader would still have a sentence for the note is not laid: the look stays. Where the
  * text ends in such a mark, the caret is left outside its code: what is typed next is words, not more code.
+ *
+ * Code between two fences comes in as a block of code, its lines to the letter, and the lines outside it as
+ * words (`laidInPieces`). A text of which a note keeps no block, and one with more than one word behind the
+ * signs of a fence, is laid as a text with no fence is: every word of it, or nothing.
  */
 export function pasted(blocks: readonly ExplanationBlock[], at: Caret | Range, text: string): { stepped: Stepped; cut: boolean } {
   const fits = withinBound(text)
   const cut = fits.cut && !saysNoWords(text.slice(fits.text.length).replace(BLANKS, ''))
-  const letters = picturesAsLetters(fits.text)
-  const laidAll = laid(blocks, at, letters)
-  const endsInItsCode = letters.endsWith('`') && !fits.text.endsWith('`')
-  const stepped: Stepped = laidAll.ok && endsInItsCode && laidAll.caret.opens === undefined ? { ...laidAll, caret: { ...laidAll.caret, bare: true } } : laidAll
+  const pieces = piecesOf(fits.text)
+  const last = pieces[pieces.length - 1]
+  const stepped = pieces.some((piece) => piece.code)
+    ? outsideItsCode(laidInPieces(blocks, at, pieces), last.code ? '' : last.lines.join('\n'), fits.text)
+    : laidAsLetters(blocks, at, fits.text)
   // A text that changed no block left the note as it was read before.
   const readsWhole = !stepped.ok || sameBlocks(stepped.blocks, blocks) || blocksOfMarks(marksOfBlocks(stepped.blocks), picturesOfBlocks(stepped.blocks), AS_NOTE).notes.length === 0
   return { stepped: readsWhole ? stepped : refused(NOT_SAID), cut }

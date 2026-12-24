@@ -4460,6 +4460,8 @@ a run and the data flow draw at a shape (src/scene/factory, src/scene/flow), the
 (src/scene/breakpoints), the bar over a selection with what the stage's room is told of the shapes in
 sight (src/ui/stageRoom) and where the card of a shape, the open card and the menus beside shapes stand
 (src/ui/whatIs/onStage.ts)
+and what the right-click menu goes by when it is asked by its key, by a right click on a handle of a
+selection or by a long press (src/scene/overlay/menuTarget.ts)
 (src/store/shapeOnStage.sources.test.ts).
 The document of the store stays the file: showing a phase writes
 nothing, and every edit goes to the shape of the file. While a shape is drawn at a place that an entry of its

@@ -462,6 +462,15 @@ test.describe('what a dropped file is, is told by what is in it', () => {
     expect((await shapes(page)).map((shape) => shape.label)).toEqual(['Crate', 'Lamp', 'Lamp'])
   })
 
+  test('a held Collada file whose type names it says before it is let go that it is added as a file, and what to export instead', async ({ page }) => {
+    await openEmpty(page, 'sample=tiny&mode=2d')
+    const collada = '<?xml version="1.0" encoding="utf-8"?>\n<COLLADA version="1.4.1"><asset/></COLLADA>\n'
+    const held = await letGo(page, [{ name: 'lamp.dae', type: 'model/vnd.collada+xml', text: collada }], { x: 420, y: 380 })
+    expect(held.hint).toBe('Drop to add it as a file. Superglass does not read Collada files: export an STL, an OBJ or a GLB instead.')
+    await expect.poll(async () => await messages(page)).toContain('Superglass does not read Collada files: export an STL, an OBJ or a GLB instead. “lamp.dae” was added as the file “Lamp”, kept inside this drawing.')
+    expect(await shapes(page)).toMatchObject([{ kind: 'image', label: 'Lamp', width: 96, depth: 120, picture: false }])
+  })
+
   test('a file let go beside the stage is refused before the browser can open it, and told where files go: nothing is added and the page stays', async ({ page }) => {
     await openEmpty(page, 'sample=tiny&mode=2d')
     const address = page.url()
