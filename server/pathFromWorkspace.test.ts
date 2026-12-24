@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument } from '../src/model/defaults'
+import { regionFlag } from '../src/model/testing/tagBlock'
 import { itByTheClock } from '../src/testing/time'
 import { type RunningServer, startServer } from './app'
 import { HISTORY_FOLDER } from './history'
@@ -157,6 +158,14 @@ describe.skipIf(path.sep !== '/')('a text that is longer than a message says', (
     const pair = String.fromCodePoint(0x1f600)
     expect(byLastName(`${'x'.repeat(SAID_MOST - 1)}${pair}z`)).toBe(`${'x'.repeat(SAID_MOST - 1)}\u2026`)
   })
+
+  it('leaves out whole a flag of England, Scotland or Wales that the cut would go through', () => {
+    const before = 'x'.repeat(SAID_MOST - 4)
+    const long = `${before}${regionFlag('gbsct')}tail`
+    for (const said of [byLastName(long), failureFromWorkspaceOn(new Error(long), '/srv/ws'), failureFromWorkspaceOn(long, '/srv/ws')]) {
+      expect(said).toBe(`${before}\u2026`)
+    }
+  })
 })
 
 describe('an export whose browser cannot be started', () => {
@@ -227,6 +236,11 @@ describe('the log of the server, on its own terminal', () => {
 
     it('is cut at the bound of a failure\'s text, with the mark of the cut', () => {
       expect(wholeForLog(`${'x'.repeat(SAID_MOST)}y`)).toBe(`"${'x'.repeat(SAID_MOST)}${mark(0x2026)}"`)
+    })
+
+    it('leaves out whole a flag of England, Scotland or Wales that the cut would go through', () => {
+      const before = 'x'.repeat(SAID_MOST - 4)
+      expect(wholeForLog(`${before}${regionFlag('gbsct')}tail`)).toBe(`"${before}${mark(0x2026)}"`)
     })
   })
 

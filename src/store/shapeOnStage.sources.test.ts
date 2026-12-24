@@ -14,7 +14,23 @@ import { fileOf, importsOf, sourcesOf } from '../testing/imports'
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 
 /** One line a reader: a folder where every file of it keeps the rule, else the file. */
-const READ_SHAPES_AS_DRAWN: readonly string[] = ['src/scene/names', 'src/scene/interaction/gestures/marquee.ts', 'src/scene/LayerSheets.tsx', 'src/scene/stage/rig', 'src/scene/stage/Rig.ts', 'src/scene/miniature', 'src/scene/factory', 'src/scene/flow', 'src/scene/hereMarker', 'src/scene/startEnd', 'src/scene/breakpoints', 'src/ui/stageRoom', 'src/ui/states', 'src/ui/whatIs/onStage.ts', 'src/scene/overlay/menuTarget.ts']
+const READ_SHAPES_AS_DRAWN: readonly string[] = [
+  'src/scene/names', // the readable names
+  'src/scene/interaction/gestures/marquee.ts', // the selection box
+  'src/scene/LayerSheets.tsx', // the sheets of the layers
+  'src/scene/stage/rig', // the fit of the view with what the camera keeps
+  'src/scene/stage/Rig.ts', // the camera rig: where the camera should be, and when
+  'src/scene/miniature', // the small 3D model of the diagram inside a shape
+  'src/scene/factory', // what a run draws at a shape
+  'src/scene/flow', // what the data flow draws at a shape
+  'src/scene/hereMarker', // the marker on what is selected
+  'src/scene/startEnd', // the start and end flags
+  'src/scene/breakpoints', // the signs of breakpoints
+  'src/ui/stageRoom', // the bar over a selection with what the stage's room is told of the shapes in sight
+  'src/ui/states', // the card "States": the key of the states of the shapes that the stage draws
+  'src/ui/whatIs/onStage.ts', // where the card of a shape, the open card and the menus beside shapes stand
+  'src/scene/overlay/menuTarget.ts', // what the right-click menu goes by when it is asked by its key, by a right click on a handle of a selection or by a long press
+]
 
 const filesOf = (reader: string): string[] => (/\.tsx?$/.test(reader) ? [reader] : sourcesOf(reader))
 const textOf = (file: string): string => readFileSync(resolve(ROOT, file), 'utf8')

@@ -3,7 +3,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { isImeKey, TextField } from '../kit'
 import { FlyoutSurface } from './FlyoutSurface'
-import { gridColumn, gridRowStep, searchLibrary, sections, stepIndex } from './library'
+import { litByKey, searchLibrary, sections } from './library'
 import type { LibraryEntry } from './library'
 import { BREAK, pickRowId } from './pick'
 import type { PickEntry, PickLayout } from './pick'
@@ -121,17 +121,10 @@ export function TilePanel({
     // A key that an input method takes to compose a word (Enter picks its candidate) is not ours.
     if (isImeKey(e.nativeEvent)) return
     if (e.metaKey || e.ctrlKey || e.altKey) return
-    const count = rows.length
-    const vertical = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
-    const sideways = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
-    if (grid && count > 0 && vertical !== 0) {
-      const keep = column.current ?? gridColumn(shown, columns, active)
-      highlight(gridRowStep(shown, columns, active, vertical, { column: keep }), keep)
-    } else if (grid && count > 0 && sideways !== 0) {
-      // Left and right are the tiles on either side. (The caret in what was typed gives way: it is a word or two.)
-      highlight(stepIndex(count, active, sideways))
-    } else if (vertical !== 0) {
-      highlight(stepIndex(count, active, vertical))
+    // No page is handed: a page key is not the panel's.
+    const lit = litByKey(e.key, { sections: shown, count: rows.length, grid, columns, active, column: column.current })
+    if (lit) {
+      highlight(lit.next, lit.column)
     } else if (e.key === 'Enter') {
       const entry = rows[active]
       // With Shift, what Enter arms stays armed: a key is not a press, so the stage cannot tell by itself.

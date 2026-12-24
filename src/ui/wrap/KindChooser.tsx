@@ -3,7 +3,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import type { KeyboardEvent, RefObject } from 'react'
 import { isImeKey, TextField } from '../kit'
 import type { TypedAhead } from '../kit'
-import { gridColumn, gridRowStep, stepIndex } from '../rail/library'
+import { litByKey } from '../rail/library'
 import type { LibraryEntry } from '../rail/library'
 import { pickRowId } from '../rail/pick'
 import { PickList } from '../rail/PickList'
@@ -155,23 +155,11 @@ export function KindChooser({ entries, theme, chosen, inItsSection = false, type
     // A key that an input method takes to compose a word (Enter picks its candidate) is not ours.
     if (isImeKey(e.nativeEvent)) return
     if (e.metaKey || e.ctrlKey || e.altKey) return
-    const count = list.rows.length
-    const vertical = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
-    const paging = e.key === 'PageDown' ? 1 : e.key === 'PageUp' ? -1 : 0
-    const sideways = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
     const framed = framedRowOf(listWindow.current)
     const seen = framedInSight(listWindow.current)
-    if (grid && count > 0 && (vertical !== 0 || paging !== 0)) {
-      const keep = column.current ?? gridColumn(list.groups, COLUMNS, active)
-      // A page is a few rows of tiles and stops at the ends of the list, where an arrow goes round.
-      const next = vertical !== 0 ? gridRowStep(list.groups, COLUMNS, active, vertical, { column: keep }) : gridRowStep(list.groups, COLUMNS, active, paging * PAGE_ROWS, { column: keep, wrap: false })
-      highlight(next, keep)
-    } else if (grid && count > 0 && sideways !== 0) {
-      highlight(stepIndex(count, active, sideways))
-    } else if (vertical !== 0) {
-      highlight(stepIndex(count, active, vertical))
-    } else if (paging !== 0 && count > 0) {
-      highlight(Math.max(0, Math.min(count - 1, Math.max(0, active) + paging * PAGE_LINES)))
+    const lit = litByKey(e.key, { sections: list.groups, count: list.rows.length, grid, columns: COLUMNS, active, column: column.current, page: { rows: PAGE_ROWS, lines: PAGE_LINES } })
+    if (lit) {
+      highlight(lit.next, lit.column)
     } else if (e.key === 'Enter') {
       // Handled here, where it is pressed: the dialog's own Enter passes over a handled key. A framed row that is
       // out of sight comes back first (below).

@@ -806,6 +806,15 @@ describe('text for a model is data', () => {
     expect(JSON.parse(quotedName(`${'n'.repeat(198)}\ud83d\ude00x`))).toBe(`${'n'.repeat(198)}…`)
   })
 
+  it('quotedName: a flag of England, Scotland or Wales that the cut would go through is left out whole', () => {
+    expect(JSON.parse(quotedName(`${'n'.repeat(195)}${regionFlag('gbsct')}tail`))).toBe(`${'n'.repeat(195)}…`)
+  })
+
+  it('quotedName: such a flag stays whole where it ends at the cut', () => {
+    const flag = regionFlag('gbsct')
+    expect(JSON.parse(quotedName(`${'n'.repeat(199 - flag.length)}${flag}tail`))).toBe(`${'n'.repeat(199 - flag.length)}${flag}…`)
+  })
+
   it("a file's name in the last line reads as a sentence whatever was typed: marks alone are in quotes, the reader's words for no name in none", () => {
     const lastOf = (name: string): string => linesOf(importRun(drawing(), { text: first(), name }).text).at(-1) ?? ''
     const from = (said: string): string => `Recorded 21 Nov, 14:02 UTC, read from ${said}. Nothing here is simulated.`

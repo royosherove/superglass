@@ -149,8 +149,11 @@ function open(props: Partial<ConceptLibraryProps> = {}): void {
 
 const choose = (word: 'By pack' | 'By category') => click(words().find((option) => option.textContent === word))
 
-function key(name: string): void {
-  act(() => void field().dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })))
+/** Presses a key in the search field and hands the event back: a key that the Library takes is prevented. */
+function key(name: string): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })
+  act(() => void field().dispatchEvent(event))
+  return event
 }
 
 function type(text: string): void {
@@ -892,6 +895,90 @@ describe('the packs that a person installed, in the Library', () => {
     act(() => root.render(null))
     act(() => root.render(<ConceptLibrary armed={null} />))
     expect(library()).toBeNull()
+  })
+})
+
+describe('Page Down and Page Up in the Library', () => {
+  /** How far a page key goes: rows of tiles, lines of a list. */
+  const PAGE_OF_TILES = 3
+  const PAGE_OF_LINES = 8
+  const picks = () => [...(library()?.querySelectorAll('[data-pick]') ?? [])]
+  /** The place in the list of the tile or line that is lit, -1 where none is. */
+  const litPlace = () => picks().findIndex((pick) => pick.hasAttribute('data-active'))
+  /** The places of the tiles row by row, as the page lays them: every section a grid of its own, as wide as the list says. */
+  const rowsOnPage = (): number[][] => {
+    const list = library()?.querySelector<HTMLElement>('.picks')
+    const width = Number(list?.style.getPropertyValue('--picks-columns'))
+    if (!list || !(width > 0)) throw new Error('the list says no count of columns')
+    const rows: number[][] = []
+    let place = 0
+    for (const section of list.querySelectorAll('[data-section]')) {
+      const count = section.querySelectorAll('[data-pick]').length
+      for (let start = 0; start < count; start += width) rows.push(Array.from({ length: Math.min(width, count - start) }, (_, at) => place + start + at))
+      place += count
+    }
+    return rows
+  }
+  /** The tile of a row in a column, or the last tile of a row too short to have that column. */
+  const inColumn = (rows: number[][], row: number, column: number) => rows[row][Math.min(column, rows[row].length - 1)]
+
+  it('go a page of tiles further and back in the same column, across sections, and stop at the first and at the last row where an arrow down goes round', () => {
+    open()
+    const rows = rowsOnPage()
+    const last = rows.length - 1
+    expect(sections().length).toBeGreaterThan(1)
+    expect(last).toBeGreaterThan(2 * PAGE_OF_TILES)
+    expect(litPlace()).toBe(rows[0][0])
+    key('ArrowRight')
+    const column = rows[0].indexOf(litPlace())
+    expect(column).toBe(1)
+    expect(key('PageDown').defaultPrevented).toBe(true)
+    expect(litPlace()).toBe(inColumn(rows, PAGE_OF_TILES, column))
+    expect(key('PageUp').defaultPrevented).toBe(true)
+    expect(litPlace()).toBe(rows[0][column])
+    key('PageDown')
+    key('PageDown')
+    expect(litPlace()).toBe(inColumn(rows, 2 * PAGE_OF_TILES, column))
+    for (let page = 0; page < 3; page++) key('PageUp')
+    expect(litPlace()).toBe(rows[0][column])
+    key('PageUp')
+    expect(litPlace()).toBe(rows[0][column])
+    for (let row = 0; row < last + PAGE_OF_TILES; row += PAGE_OF_TILES) key('PageDown')
+    expect(litPlace()).toBe(inColumn(rows, last, column))
+    key('PageDown')
+    expect(litPlace()).toBe(inColumn(rows, last, column))
+    key('ArrowDown')
+    expect(litPlace()).toBe(rows[0][column])
+  })
+
+  it('go eight lines further and back in a list of lines, and stop at the last and at the first line', () => {
+    const doc = createDocument('Lines')
+    doc.settings.shapeTheme = CLASSIC_THEME
+    useDoc.getState().setDocument(doc)
+    open()
+    const lines = picks().length
+    expect(lines).toBeGreaterThan(2 * PAGE_OF_LINES)
+    expect(litPlace()).toBe(0)
+    expect(key('PageDown').defaultPrevented).toBe(true)
+    expect(litPlace()).toBe(PAGE_OF_LINES)
+    expect(key('PageUp').defaultPrevented).toBe(true)
+    expect(litPlace()).toBe(0)
+    key('PageUp')
+    expect(litPlace()).toBe(0)
+    for (let page = 0; page < lines; page += PAGE_OF_LINES) key('PageDown')
+    expect(litPlace()).toBe(lines - 1)
+    key('PageDown')
+    expect(litPlace()).toBe(lines - 1)
+    key('PageUp')
+    expect(litPlace()).toBe(lines - 1 - PAGE_OF_LINES)
+  })
+
+  it('are not taken where a search finds no shape', () => {
+    open()
+    type('zzqx')
+    expect(picks()).toHaveLength(0)
+    expect(key('PageDown').defaultPrevented).toBe(false)
+    expect(key('PageUp').defaultPrevented).toBe(false)
   })
 })
 

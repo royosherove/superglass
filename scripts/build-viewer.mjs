@@ -50,7 +50,7 @@ const sourceOf = async (file) => (await runnerImport(from(file), { root: ROOT, c
 const { latePart, CUT_PART, SWAPPED_OUT } = await sourceOf('src/embed/build/viewerCuts.ts')
 const { styleModule } = await sourceOf('src/embed/build/styleText.ts')
 const { weightsOf, weightLines, filesHead, WEIGHTS_HEAD } = await sourceOf('src/embed/build/weights.ts')
-const { writtenForAScript, asciiWhole, refusedIn, notForHandingOut, VIEWER_BUDGET } = await sourceOf('src/embed/build/stageText.ts')
+const { writtenForAScript, asciiWhole, singleQuoted, refusedIn, notForHandingOut, VIEWER_BUDGET } = await sourceOf('src/embed/build/stageText.ts')
 const { firstPage, FIRST_PAGE_FOLDER, FIRST_PAGE_FILE } = await sourceOf('src/embed/build/firstPage.ts')
 const { keptComment, licenceInShort } = await sourceOf('src/embed/build/keptComment.ts')
 const { NOTICES_FILE } = await sourceOf('src/embed/build/viewerNotices.ts')
@@ -174,7 +174,7 @@ export async function buildViewer({ folder = from(FOLDER), firstPageIn = from(FI
   const notices = orStop(() => noticesOfTheViewer({ top: ROOT, name: NAME.display, version: laid.version, kept: from(KEPT_TEXTS) }, packages, files, list))
   if (notices.includes(ROOT)) stop('The notices file names the folder that it was built in.')
   const whose = orStop(() => keptComment({ name: NAME.display, version: laid.version, licence: licenceInShort(readFileSync(from('LICENSE'), 'utf8')), notices: NOTICES_FILE }))
-  const viewer = `${whose}(function(){var __STAGE_LAID__=${asciiWhole(JSON.stringify(laid))};\n${loader.trim()}\n})();\n`
+  const viewer = `${whose}(function(){var __STAGE_LAID__=${asciiWhole(`{script:${singleQuoted(laid.script)},hash:${JSON.stringify(laid.hash)},version:${JSON.stringify(laid.version)}}`)};\n${loader.trim()}\n})();\n`
   try {
     new Script(viewer)
   } catch (error) {

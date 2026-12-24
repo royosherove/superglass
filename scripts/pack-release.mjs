@@ -144,7 +144,7 @@ function stage(release, plan, { app, server, maps }) {
 }
 
 function make({ app, server, out, maps }) {
-  for (const [what, flag, folder, file] of [['page', '--app', app, 'index.html'], ['Node side', '--server', server, 'cli.js'], ['Node side', '--server', server, 'startInFolder.js']])
+  for (const [what, flag, folder, file] of [['page', '--app', app, 'index.html'], ['Node side', '--server', server, 'cli.js'], ['Node side', '--server', server, 'startInFolder.js'], ['Node side', '--server', server, 'modelReader.js']])
     if (!existsSync(path.join(folder, file))) stop(`The built ${what} is not at ${folder} (no ${file} there). Build first with "npm run build", or name the folder: ${flag} <folder>`)
 
   const plan = releasePlan(readJson(path.join(root, 'package.json')), readJson(path.join(root, 'package-lock.json')), importedBy(server))

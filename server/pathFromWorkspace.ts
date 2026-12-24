@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { showWhole } from '../src/api/fields'
+import { cutTo } from '../src/model/line'
 
 /** What a message says where the system names the workspace folder itself. */
 const THE_FOLDER = 'the workspace folder'
@@ -22,11 +23,10 @@ const FROM_THE_ROOT = path.sep === '/' ? /(?<![\w.:/-])\/(?:[^/'"\n]+\/)+([^\s/'
 /** The most letters of a failure's text that are read and said: what is longer is cut there, so that no text holds the server by its length. */
 export const SAID_MOST = 4000
 
-/** A text cut to `SAID_MOST` letters, with no half of a pair at its end and the mark of the cut after it. */
+/** A text cut to `SAID_MOST` letters, with no half of a pair and no part of a flag of England, Scotland or Wales at its end, and the mark of the cut after it. */
 function within(said: string): string {
   if (said.length <= SAID_MOST) return said
-  const last = said.charCodeAt(SAID_MOST - 1)
-  return `${said.slice(0, last >= 0xd800 && last <= 0xdbff ? SAID_MOST - 1 : SAID_MOST)}…`
+  return `${cutTo(said, SAID_MOST)}…`
 }
 
 /** A file's address as a program may write a path ("file:///opt/…"), read as the path that it holds. */

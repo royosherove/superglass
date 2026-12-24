@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A long text that is cut to its length keeps a flag of England, Scotland or Wales whole or leaves
+  it out at three more places: a label read from a PlantUML file or from a C4 diagram of a Mermaid
+  file, a name out of a trace that an agent is told in quotes, and a long failure that the server
+  says or writes into its log. Before, a part of the flag could stay at the end.
 - Packs: the list of your packs at a terminal (`superglass catalogue --packs`) and for your agent
   writes a joiner in a pack's sentence by its number, as it writes one in the pack's name.
   The page that `superglass pack check <folder> --page` makes keeps the non-joiner between two

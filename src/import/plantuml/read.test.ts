@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { regionFlag } from '../../model/testing/tagBlock'
 import { LAID_SIZES, LETTERS_ACROSS } from '../laid/sizes'
+import { IMPORT_LIMITS } from '../limits'
 import { SHAPE_WORDS } from './kinds'
+import { firstSigns } from './label'
 import { PLANTUML_LIMITS } from './limits'
 import { TAGGED_C4 } from './testing/sample'
 import { diagramOf, drawnOf, fileOf, leftOutOfFile, refusalOf, sequenceOf, walked } from './testing/text'
@@ -448,6 +451,23 @@ describe('a PlantUML file that is not opened', () => {
     const pair = String.fromCodePoint(0x1f600)
     const [label] = labels(diagramOf(`component "${'w'.repeat(9_999)}${pair}${pair}" as a`))
     expect(label).toBe('w'.repeat(9_999))
+  })
+
+  it('cuts a label before a flag of England, Scotland or Wales that the cut would go through, and the file still opens', () => {
+    const before = 'w'.repeat(IMPORT_LIMITS.labelCharacters - 4)
+    expect(labels(diagramOf(`component "${before}${regionFlag('gbsct')}tail" as a`))).toEqual([before])
+  })
+
+  it('keeps such a flag whole in a label where the flag ends at the cut', () => {
+    const flag = regionFlag('gbsct')
+    const before = 'w'.repeat(IMPORT_LIMITS.labelCharacters - flag.length)
+    expect(labels(diagramOf(`component "${before}${flag}tail" as a`))).toEqual([`${before}${flag}`])
+  })
+
+  it('firstSigns: a room of 1 to 16 signs holds such a flag whole or no part of it', () => {
+    const flag = regionFlag('gbsct')
+    const line = `${flag}letters`
+    for (let room = 1; room <= 16; room += 1) expect(firstSigns(line, room), `a room of ${room}`).toBe(room < flag.length ? '' : line.slice(0, room))
   })
 
   it('counts what never ends as not read, in one pass to the end: a note, a comment, a body, a block', () => {

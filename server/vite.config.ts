@@ -19,6 +19,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const input: Record<string, string> = { server: path.join(root, 'server/main.ts') }
 // The launcher of a turn in a folder is a script of its own: the server starts it with `node`, beside server.js.
 input.startInFolder = path.join(root, 'server/agent/startInFolder.ts')
+// So is the script of the thread in which the command line reads a model file: Node starts it beside cli.js.
+input.modelReader = path.join(root, 'cli/modelReaderEntry.ts')
 for (const name of ['cli', 'mcp']) {
   const entry = path.join(root, name, 'main.ts')
   if (existsSync(entry)) input[name] = entry

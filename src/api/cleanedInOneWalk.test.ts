@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { withoutTagMarks } from '../model/line'
+import { cutTo, withoutTagMarks } from '../model/line'
 import { everyText, inNumbers } from '../model/testing/everyText'
 import { regionFlag } from '../model/testing/tagBlock'
 import { UNSEEN } from './factoryText'
@@ -40,10 +40,7 @@ describe('a name out of a trace, made one line in one walk and held against one 
   function quotedAsItWas(text: string): string {
     const flat = withoutTagMarks(text.replace(UNSEEN_AS_IT_WAS, ' ')).replace(/\s+/g, ' ').trim()
     if (flat.length <= 200) return JSON.stringify(flat)
-    let head = flat.slice(0, 199)
-    const last = head.charCodeAt(head.length - 1)
-    if (last >= 0xd800 && last <= 0xdbff) head = head.slice(0, -1)
-    return JSON.stringify(`${head.trimEnd()}…`)
+    return JSON.stringify(`${cutTo(flat, 199).trimEnd()}…`)
   }
 
   it('says every text of up to six letters of an alphabet of eight as the replaces did: 299,593 texts', () => {

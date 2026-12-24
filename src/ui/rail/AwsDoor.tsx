@@ -25,7 +25,7 @@ import type { AwsEntry } from './aws'
 import { armAws, askForAwsPictures } from './awsArm'
 import { setAwsDoorOpen, useAwsDoorOpen } from './awsDoorOpen'
 import { FlyoutSurface } from './FlyoutSurface'
-import { gridColumn, gridRowStep, hasArtwork, sectionAt, sections, sectionStart, stepIndex } from './library'
+import { hasArtwork, litByKey, sectionAt, sections, sectionStart, stepIndex } from './library'
 import { BREAK, pickRowId } from './pick'
 import { PickList } from './PickList'
 import { chordOf, runOr } from './run'
@@ -184,25 +184,10 @@ export function AwsPanel({ armed, lastUsedId, close }: { armed: string | null; l
     // A key that an input method takes to compose a word (Enter picks its candidate) is not ours.
     if (isImeKey(e.nativeEvent)) return
     if (e.metaKey || e.ctrlKey || e.altKey) return
-    const count = entries.length
-    const vertical = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
-    const paging = e.key === 'PageDown' ? 1 : e.key === 'PageUp' ? -1 : 0
     const sideways = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
-    if (grid && count > 0 && (vertical !== 0 || paging !== 0)) {
-      // Among tiles, up and down keep to their column; a page is a few rows and stops at the ends.
-      const keep = column.current ?? gridColumn(shown, COLUMNS, active)
-      const next =
-        vertical !== 0
-          ? gridRowStep(shown, COLUMNS, active, vertical, { column: keep })
-          : gridRowStep(shown, COLUMNS, active, paging * PAGE_ROWS, { column: keep, wrap: false })
-      highlight(next, keep)
-    } else if (grid && count > 0 && sideways !== 0) {
-      // Left and right are the tiles on either side, on into the next row.
-      highlight(stepIndex(count, active, sideways))
-    } else if (vertical !== 0) {
-      highlight(stepIndex(count, active, vertical))
-    } else if (paging !== 0 && count > 0) {
-      highlight(Math.max(0, Math.min(count - 1, Math.max(0, active) + paging * PAGE)))
+    const lit = litByKey(e.key, { sections: shown, count: entries.length, grid, columns: COLUMNS, active, column: column.current, page: { rows: PAGE_ROWS, lines: PAGE } })
+    if (lit) {
+      highlight(lit.next, lit.column)
     } else if (sideways !== 0 && query === '') {
       // In an empty field the caret has nowhere to go: left and right step from category to category instead.
       const stops = index.map((entry) => entry.group)

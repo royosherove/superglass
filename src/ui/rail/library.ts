@@ -497,3 +497,49 @@ export function gridRowStep(
   const row = grid[to]
   return row[Math.min(wanted, row.length - 1)]
 }
+
+/** The rows that a key walks, and where the walk stands. */
+export interface KeyWalk {
+  /** The sections as the list shows them: what lays the rows of tiles. */
+  sections: readonly LibrarySection[]
+  /** How many rows the flat list has. */
+  count: number
+  /** True where the rows are tiles, `columns` to a row. */
+  grid: boolean
+  columns: number
+  /** The lit row; −1 where none is. */
+  active: number
+  /** The column that a walk up or down keeps to; null where none is kept. */
+  column: number | null
+  /** How far a page key goes: rows of tiles, lines of a list. Left out where a list takes no page key. */
+  page?: { rows: number; lines: number }
+}
+
+/**
+ * The row that a key lights next among tiles or lines, with the column that the walk keeps from then on (null: none);
+ * null for a key that walks no rows: any key but the arrows and the page keys, left and right in a list, and a page
+ * key where there is no row or no `page`.
+ */
+export function litByKey(key: string, at: KeyWalk): { next: number; column: number | null } | null {
+  const vertical = key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0
+  const sideways = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0
+  const paging = key === 'PageDown' ? 1 : key === 'PageUp' ? -1 : 0
+  const paged = at.page && paging !== 0 ? { rows: paging * at.page.rows, lines: paging * at.page.lines } : null
+  const tiles = at.grid && at.count > 0
+  if (tiles && (vertical !== 0 || paged)) {
+    // Among tiles, up and down keep to their column; a page is a few rows and stops at the ends, where an arrow goes round.
+    const keep = at.column ?? gridColumn(at.sections, at.columns, at.active)
+    const next = paged
+      ? gridRowStep(at.sections, at.columns, at.active, paged.rows, { column: keep, wrap: false })
+      : gridRowStep(at.sections, at.columns, at.active, vertical, { column: keep })
+    return { next, column: keep }
+  }
+  // Left and right are the tiles on either side, on into the next row. (The caret in what was typed gives way: it is
+  // a word or two, mended with Backspace.)
+  if (tiles && sideways !== 0) return { next: stepIndex(at.count, at.active, sideways), column: null }
+  // In a list an arrow steps, in an empty one too: no line is lit there, and the key is still the list's.
+  if (vertical !== 0) return { next: stepIndex(at.count, at.active, vertical), column: null }
+  // A page of a list is held between its first and its last line.
+  if (paged && at.count > 0) return { next: Math.max(0, Math.min(at.count - 1, Math.max(0, at.active) + paged.lines)), column: null }
+  return null
+}

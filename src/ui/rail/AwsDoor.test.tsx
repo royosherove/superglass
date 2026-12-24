@@ -111,9 +111,37 @@ function openDoor(): void {
   if (!door()) throw new Error('the door did not open')
 }
 
-function key(name: string, init: KeyboardEventInit = {}): void {
-  act(() => void field().dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init })))
+/** Presses a key in the search field and hands the event back: a key that the door takes is prevented. */
+function key(name: string, init: KeyboardEventInit = {}): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init })
+  act(() => void field().dispatchEvent(event))
+  return event
 }
+
+/** How far a page key goes: rows of tiles, lines of a list. */
+const PAGE_OF_TILES = 3
+const PAGE_OF_LINES = 8
+
+/** The place in the list of the tile or line that is lit, -1 where none is. */
+const litPlace = () => tiles().findIndex((tile) => tile.hasAttribute('data-active'))
+
+/** The places of the tiles row by row, as the page lays them: every section a grid of its own, as wide as the list says. */
+function rowsOnPage(): number[][] {
+  const list = door()?.querySelector<HTMLElement>('.picks')
+  const width = Number(list?.style.getPropertyValue('--picks-columns'))
+  if (!list || !(width > 0)) throw new Error('the list says no count of columns')
+  const rows: number[][] = []
+  let place = 0
+  for (const section of list.querySelectorAll('[data-section]')) {
+    const count = section.querySelectorAll('[data-pick]').length
+    for (let start = 0; start < count; start += width) rows.push(Array.from({ length: Math.min(width, count - start) }, (_, at) => place + start + at))
+    place += count
+  }
+  return rows
+}
+
+/** The tile of a row in a column, or the last tile of a row too short to have that column. */
+const inColumn = (rows: number[][], row: number, column: number) => rows[row][Math.min(column, rows[row].length - 1)]
 
 function type(text: string): void {
   const input = field()
@@ -223,6 +251,59 @@ describe('the door “AWS” in the rail', () => {
     expect(ids()).toEqual(['aws-marketplace'])
     key('Enter')
     expect(armed()).toBe('aws-marketplace')
+  })
+
+  it('goes a page of tiles further with Page Down and back with Page Up, in the same column, and stops at the first and at the last row where an arrow down goes round', () => {
+    openDoor()
+    const rows = rowsOnPage()
+    const last = rows.length - 1
+    expect(last).toBeGreaterThan(2 * PAGE_OF_TILES)
+    const column = rows[0].length - 1
+    for (let step = 0; step < column; step++) key('ArrowRight')
+    expect(litPlace()).toBe(rows[0][column])
+    expect(key('PageDown').defaultPrevented).toBe(true)
+    expect(litPlace()).toBe(inColumn(rows, PAGE_OF_TILES, column))
+    expect(key('PageUp').defaultPrevented).toBe(true)
+    expect(litPlace()).toBe(rows[0][column])
+    key('PageDown')
+    key('PageDown')
+    expect(litPlace()).toBe(inColumn(rows, 2 * PAGE_OF_TILES, column))
+    for (let page = 0; page < rows.length; page++) key('PageUp')
+    expect(litPlace()).toBe(rows[0][column])
+    for (let page = 0; page < rows.length; page++) key('PageDown')
+    expect(litPlace()).toBe(inColumn(rows, last, column))
+    key('PageDown')
+    expect(litPlace()).toBe(inColumn(rows, last, column))
+    key('ArrowDown')
+    expect(litPlace()).toBe(rows[0][column])
+  })
+
+  it('goes eight lines further with Page Down in Classic and back with Page Up, and stops at the last and at the first line', () => {
+    act(() => useDoc.getState().setShapeTheme('classic'))
+    openDoor()
+    const lines = tiles().length
+    expect(lines).toBeGreaterThan(2 * PAGE_OF_LINES)
+    expect(litPlace()).toBe(0)
+    expect(key('PageDown').defaultPrevented).toBe(true)
+    expect(litPlace()).toBe(PAGE_OF_LINES)
+    for (let page = 0; page < lines; page += PAGE_OF_LINES) key('PageDown')
+    expect(litPlace()).toBe(lines - 1)
+    key('PageDown')
+    expect(litPlace()).toBe(lines - 1)
+    expect(key('PageUp').defaultPrevented).toBe(true)
+    expect(litPlace()).toBe(lines - 1 - PAGE_OF_LINES)
+    for (let page = 0; page < lines; page += PAGE_OF_LINES) key('PageUp')
+    expect(litPlace()).toBe(0)
+    key('PageUp')
+    expect(litPlace()).toBe(0)
+  })
+
+  it('takes no page key where a search finds no service', () => {
+    openDoor()
+    type('zzzz')
+    expect(tiles()).toHaveLength(0)
+    expect(key('PageDown').defaultPrevented).toBe(false)
+    expect(key('PageUp').defaultPrevented).toBe(false)
   })
 
   it('searches every category, picks what was typed with Enter, and clears the field at the first Esc', () => {

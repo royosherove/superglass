@@ -15,6 +15,17 @@ export const writtenForAScript = (stage: string): string => stage.replace(/<(?=\
 /** A text of JavaScript or JSON with every letter beyond ASCII inside its texts written by its number, so that a page of any charset reads the same file. */
 export const asciiWhole = (text: string): string => text.replace(/[\u007f-\uffff]/g, (letter) => `\\u${letter.charCodeAt(0).toString(16).padStart(4, '0')}`)
 
+/** How a text between single quotation marks writes the letters that it cannot hold as they are and that have a short form. */
+const SHORT_FORMS: Readonly<Record<string, string>> = { '\\': '\\\\', "'": "\\'", '\n': '\\n', '\r': '\\r', '\t': '\\t' }
+
+/**
+ * A text as a text of JavaScript between single quotation marks, which reads back as the same text: one walk
+ * that writes the backslash, the single quotation mark, the line end, the carriage return and the tab by their
+ * short forms and every other letter under 0x20 by its number in two digits, so that a digit after it is not
+ * read with it. A double quotation mark stands as it is, where JSON writes two letters for it.
+ */
+export const singleQuoted = (text: string): string => `'${text.replace(/[\\']|[^\x20-\uffff]/g, (letter) => SHORT_FORMS[letter] ?? `\\x${letter.charCodeAt(0).toString(16).padStart(2, '0')}`)}'`
+
 /** What the viewer's file may not hold, each with the pattern that finds it in a built text. */
 const REFUSED: readonly (readonly [what: string, found: RegExp])[] = [
   ['a worker', /new\s+(?:Shared)?Worker\s*\(/],
@@ -55,6 +66,7 @@ export const notForHandingOut = (viewer: string, builtIn: string): string[] => [
 /**
  * The most that the viewer's file may weigh, as written and as gzip packs it. The build fails past either.
  * They stand a little over what the build for production measured (8,611,420 and 2,641,601); a cut of weight
- * lowers them, and nothing raises them without a word.
+ * leaves them where they stand: a decision and a commit of their own lower them after the cut is measured,
+ * and nothing raises them without a word.
  */
 export const VIEWER_BUDGET = { written: 8_888_000, packed: 2_726_000 } as const

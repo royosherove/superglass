@@ -10,13 +10,12 @@
  * form's own head, by the form's own test; a picture is held against its own size before it is handed on, and
  * what is said of the files beside a file against the list that was sent.
  */
-import type { Beside, BesideSaid, ModelPicture, ModelRead, ModelRefusal } from './index'
+import { readOf } from './answerHeld'
+import type { GaveUp } from './answerHeld'
+import type { Beside, ModelPicture, ModelRead } from './index'
 import type { Answer, Ask, NotSealed } from './jobs'
-import { MODEL_LIMITS, NAME_CUT } from './limits'
-import { headOfStored, trianglesOfStored } from './stored'
-
-/** Why the page gave an ask up with no answer of the worker. */
-type GaveUp = 'too-slow' | 'no-worker' | 'stopped' | 'failed'
+import { MODEL_LIMITS } from './limits'
+import { trianglesOfStored } from './stored'
 
 interface Job {
   /** What to send, under the number the ask is given. */
@@ -136,60 +135,6 @@ function wait(line: Job[], ask: Job['ask'], seconds: number, answer: Job['end'],
   signal?.addEventListener('abort', letGo, { once: true })
   line.push(job)
   pump()
-}
-
-/** Every word of a refusal, held against `ModelRefusal` by the compiler: what the worker says in any other word is not handed on. */
-const REFUSALS: Record<ModelRefusal, true> = {
-  'not-binary-stl': true,
-  'cut-short': true,
-  empty: true,
-  'not-finite': true,
-  'not-obj': true,
-  'too-many': true,
-  'too-fine': true,
-  'not-3mf': true,
-  'too-large': true,
-  'no-faces': true,
-  'not-ply': true,
-  packed: true,
-  elsewhere: true,
-  'named-twice': true,
-  'not-amf': true,
-  'too-slow': true,
-  'no-worker': true,
-  stopped: true,
-  failed: true,
-}
-
-/** A refusal as the worker said it, held to its words: a reason that is none of them has failed, a count that is no count is left out. */
-function refusalOf(why: unknown, had: unknown): ModelRead {
-  if (typeof why !== 'string' || !Object.hasOwn(REFUSALS, why)) return { ok: false, why: 'failed' }
-  const counted = typeof had === 'number' && Number.isInteger(had) && had >= 0
-  return counted ? { ok: false, why: why as ModelRefusal, had } : { ok: false, why: why as ModelRefusal }
-}
-
-/** Whether a name can be said as it came back: it has a letter and is no longer than a name is said, in the letters that are printed, after the sign of a cut where it had more. */
-function isSayable(name: unknown): name is string {
-  if (typeof name !== 'string') return false
-  const letters = name.startsWith(NAME_CUT) ? name.slice(NAME_CUT.length) : name
-  return letters.length > 0 && letters.length <= MODEL_LIMITS.nameLetters && Array.from(letters).every((letter) => letter >= ' ' && letter <= '~')
-}
-
-/** What the worker said of the files beside a file, held to its form: places of the list of `count` files that was sent, and a few names that can be said. */
-function besideSaid(said: BesideSaid, count: number): BesideSaid {
-  const took = Array.isArray(said.took) ? Array.from(new Set(said.took.filter((at) => Number.isInteger(at) && at >= 0 && at < count))) : []
-  const [missed, twice] = [said.missed, said.twice].map((names) => (Array.isArray(names) ? names.filter(isSayable).slice(0, MODEL_LIMITS.namesMissed) : []))
-  return { ...(took.length > 0 ? { took } : {}), ...(missed.length > 0 ? { missed } : {}), ...(twice.length > 0 ? { twice } : {}) }
-}
-
-/** What a file gave: the form the worker handed back, with what the form's own head says of it. `beside`: how many files were sent with it. */
-function readOf(outcome: Answer | GaveUp, beside: number): ModelRead {
-  if (typeof outcome === 'string') return { ok: false, why: outcome }
-  if ('picture' in outcome) return { ok: false, why: 'failed' }
-  const said = besideSaid(outcome, beside)
-  if ('why' in outcome) return { ...refusalOf(outcome.why, outcome.had), ...said }
-  const head = outcome.stored instanceof Uint8Array ? headOfStored(outcome.stored) : null
-  return head ? { ok: true, stored: outcome.stored, ...head, ...said } : { ok: false, why: 'failed' }
 }
 
 /** The picture the worker handed back, where it is what a picture must be: no larger than asked and exactly as long as its sides say. */

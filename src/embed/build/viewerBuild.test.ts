@@ -10,7 +10,7 @@ import { bytesOfData } from './dataRequests.ts'
 import { FIRST_PAGE_FILE, FIRST_PAGE_FOLDER, firstPage, SCRIPT_LINE_BESIDE } from './firstPage'
 import diagram from './firstPageDiagram.json'
 import { defineWorkerModule } from './pageThreadModules.ts'
-import { asciiWhole, notForHandingOut, refusedIn, writtenForAScript } from './stageText.ts'
+import { asciiWhole, notForHandingOut, refusedIn, singleQuoted, writtenForAScript } from './stageText.ts'
 import { styleModule } from './styleText.ts'
 import { LATE_PARTS, latePart, SWAPPED_OUT } from './viewerCuts.ts'
 
@@ -106,6 +106,36 @@ describe('the text of the stage', () => {
     const text = JSON.stringify(`a${marks(0xe9, 0x2028, 0x1f600, 0x7f)}b`)
     expect(asciiWhole(text)).toMatch(/^[\x20-\x7e]*$/)
     expect(JSON.parse(asciiWhole(text))).toBe(JSON.parse(text))
+  })
+
+  describe('between single quotation marks', () => {
+    /** The text that the written form means where a script holds it, as the viewer's file holds the stage. */
+    const readBack = (text: string): string => new Function(`return ${asciiWhole(singleQuoted(text))}`)()
+    /** The first place where two texts differ, -1 for the same text. */
+    const firstDifference = (one: string, other: string): number => (one === other ? -1 : [...Array(Math.max(one.length, other.length)).keys()].findIndex((at) => one[at] !== other[at]))
+
+    it('reads back as itself with every mark that ends or turns a text, and stands in plain ASCII on one line', () => {
+      const text = `a${marks(0x22, 0x27, 0x5c, 0x22, 0x5c, 0x27, 0x60, 0x24, 0x7b, 0x7d, 0x0a, 0x09, 0x0d, 0x00)}7${marks(0x7f, 0x2028, 0x2029, 0xe9, 0x1f600)}${writtenForAScript(`${LESS}/script>`)}b${marks(0x5c)}`
+      expect(asciiWhole(singleQuoted(text))).toMatch(/^[\x20-\x7e]*$/)
+      expect(readBack(text)).toBe(text)
+    })
+
+    it('reads back every code unit as itself, the lone halves of a pair among them', () => {
+      const every = Array.from({ length: 0x10000 }, (_, unit) => String.fromCharCode(unit)).join('')
+      const read = readBack(every)
+      expect([read.length, firstDifference(read, every)]).toEqual([0x10000, -1])
+    })
+
+    it('writes a double quotation mark as one letter, where JSON writes two', () => {
+      const text = marks(0x22).repeat(1000)
+      expect([singleQuoted(text).length, JSON.stringify(text).length]).toEqual([1002, 2002])
+    })
+
+    it('is how the build lays the stage in the file of the viewer, and no longer as JSON', () => {
+      const build = sourceOf('scripts/build-viewer.mjs')
+      expect(build).toContain('script:${singleQuoted(laid.script)}')
+      expect(build).not.toContain('JSON.stringify(laid)')
+    })
   })
 
   it.each([

@@ -16,6 +16,7 @@ import {
   hasArtwork,
   laidLast,
   libraryEntries,
+  litByKey,
   RECENT_SECTION,
   recentEntries,
   searchLibrary,
@@ -28,7 +29,7 @@ import {
   withInstalled,
   withLast,
 } from './library'
-import type { LibraryEntry } from './library'
+import type { KeyWalk, LibraryEntry } from './library'
 import { packGroups } from './packGroups'
 
 /**
@@ -688,6 +689,131 @@ describe('walking the grid', () => {
   it('is a plain list when there is one column', () => {
     for (let i = 0; i <= 18; i++) expect(gridRowStep(list, 1, i, 1)).toBe(stepIndex(19, i, 1))
     for (let i = 0; i <= 18; i++) expect(gridRowStep(list, 1, i, -1)).toBe(stepIndex(19, i, -1))
+  })
+
+  describe('by the key that was pressed', () => {
+    // The 19 tiles of the picture above; a page is three rows of tiles, or eight lines.
+    const PAGE = { rows: 3, lines: 8 }
+    /** What the key lights from the tile `active`, with the column that the walk keeps; a `page` of null hands none. */
+    const amongTiles = (key: string, active: number, column: number | null = null, page: KeyWalk['page'] | null = PAGE) =>
+      litByKey(key, { sections: list, count: 19, grid: true, columns: COLS, active, column, ...(page && { page }) })
+    /** What the key lights from the line `active` of a list of `count` lines. */
+    const inList = (key: string, active: number, count = 19, page: KeyWalk['page'] | null = PAGE) =>
+      litByKey(key, { sections: count > 0 ? list : [], count, grid: false, columns: COLS, active, column: 2, ...(page && { page }) })
+    /** What the key lights where the tiles have no row. */
+    const noTiles = (key: string) => litByKey(key, { sections: [], count: 0, grid: true, columns: COLS, active: -1, column: null, page: PAGE })
+
+    it('lights the tile above or below for an arrow up or down, goes round at the ends, and hands back the column of the lit tile', () => {
+      expect(amongTiles('ArrowDown', 9)).toEqual({ next: 13, column: 1 })
+      expect(amongTiles('ArrowUp', 13)).toEqual({ next: 9, column: 1 })
+      expect(amongTiles('ArrowDown', 17)).toEqual({ next: 1, column: 1 })
+      expect(amongTiles('ArrowUp', 0)).toEqual({ next: 16, column: 0 })
+    })
+
+    it('keeps the column of a walk over a row too short to have it, and hands it back', () => {
+      expect(amongTiles('ArrowDown', 5)).toEqual({ next: 7, column: 3 })
+      expect(amongTiles('ArrowDown', 7, 3)).toEqual({ next: 11, column: 3 })
+      // Without the kept column the walk goes on in the column of the short row's tile.
+      expect(amongTiles('ArrowDown', 7)).toEqual({ next: 9, column: 1 })
+    })
+
+    it('heads for a kept column and not for the column of the lit tile', () => {
+      expect(amongTiles('ArrowUp', 13, 0)).toEqual({ next: 8, column: 0 })
+      expect(amongTiles('PageDown', 7, 3)).toEqual({ next: 18, column: 3 })
+    })
+
+    it('goes a page of rows of tiles for a page key, in the same column, and stops at the last and at the first row where an arrow goes round', () => {
+      expect(amongTiles('PageDown', 3)).toEqual({ next: 13, column: 1 })
+      expect(amongTiles('PageUp', 13)).toEqual({ next: 3, column: 1 })
+      expect(amongTiles('PageDown', 13)).toEqual({ next: 17, column: 1 })
+      expect(amongTiles('PageDown', 17)).toEqual({ next: 17, column: 1 })
+      expect(amongTiles('ArrowDown', 17)).toEqual({ next: 1, column: 1 })
+      expect(amongTiles('PageUp', 3)).toEqual({ next: 1, column: 1 })
+      expect(amongTiles('PageUp', 1)).toEqual({ next: 1, column: 1 })
+      expect(amongTiles('ArrowUp', 1)).toEqual({ next: 17, column: 1 })
+      // The rows of a page are the ones handed.
+      expect(amongTiles('PageDown', 3, null, { rows: 2, lines: 8 })).toEqual({ next: 9, column: 1 })
+    })
+
+    it('steps to the tile on either side for left and right, on into the next row and round at the ends, and keeps no column', () => {
+      expect(amongTiles('ArrowRight', 5)).toEqual({ next: 6, column: null })
+      expect(amongTiles('ArrowLeft', 6, 3)).toEqual({ next: 5, column: null })
+      expect(amongTiles('ArrowRight', 18)).toEqual({ next: 0, column: null })
+      expect(amongTiles('ArrowLeft', 0)).toEqual({ next: 18, column: null })
+    })
+
+    it('enters among tiles where none is lit as the steps of the grid do, and hands back the column of no tile', () => {
+      expect(amongTiles('ArrowDown', -1)).toEqual({ next: 0, column: -1 })
+      expect(amongTiles('ArrowUp', -1)).toEqual({ next: 18, column: -1 })
+      expect(amongTiles('PageDown', -1)).toEqual({ next: 0, column: -1 })
+      expect(amongTiles('PageUp', -1)).toEqual({ next: 18, column: -1 })
+      expect(amongTiles('ArrowRight', -1)).toEqual({ next: 0, column: null })
+      expect(amongTiles('ArrowLeft', -1)).toEqual({ next: 18, column: null })
+      // The column of no tile is no column to head for: the next key walks in the column of the lit tile.
+      expect(amongTiles('ArrowDown', 9, -1)).toEqual({ next: 13, column: -1 })
+    })
+
+    it('steps through the lines of a list for an arrow up or down, round at the ends, and keeps no column', () => {
+      expect(inList('ArrowDown', 4)).toEqual({ next: 5, column: null })
+      expect(inList('ArrowUp', 4)).toEqual({ next: 3, column: null })
+      expect(inList('ArrowDown', 18)).toEqual({ next: 0, column: null })
+      expect(inList('ArrowUp', 0)).toEqual({ next: 18, column: null })
+      expect(inList('ArrowDown', -1)).toEqual({ next: 0, column: null })
+      expect(inList('ArrowUp', -1)).toEqual({ next: 18, column: null })
+    })
+
+    it('goes a page of lines in a list for a page key, held to the last and to the first line, and counts no lit line as the first', () => {
+      expect(inList('PageDown', 0)).toEqual({ next: 8, column: null })
+      expect(inList('PageDown', 8)).toEqual({ next: 16, column: null })
+      expect(inList('PageDown', 16)).toEqual({ next: 18, column: null })
+      expect(inList('PageDown', 18)).toEqual({ next: 18, column: null })
+      expect(inList('PageUp', 18)).toEqual({ next: 10, column: null })
+      expect(inList('PageUp', 2)).toEqual({ next: 0, column: null })
+      expect(inList('PageUp', 0)).toEqual({ next: 0, column: null })
+      expect(inList('PageDown', -1)).toEqual({ next: 8, column: null })
+      expect(inList('PageUp', -1)).toEqual({ next: 0, column: null })
+      // The lines of a page are the ones handed.
+      expect(inList('PageDown', 0, 19, { rows: 3, lines: 5 })).toEqual({ next: 5, column: null })
+    })
+
+    it('answers an arrow up or down in an empty list with no line, and a page key there with nothing', () => {
+      expect(inList('ArrowDown', -1, 0)).toEqual({ next: -1, column: null })
+      expect(inList('ArrowUp', -1, 0)).toEqual({ next: -1, column: null })
+      expect(inList('PageDown', -1, 0)).toBeNull()
+      expect(inList('PageUp', -1, 0)).toBeNull()
+    })
+
+    it('takes tiles with no row as an empty list', () => {
+      expect(noTiles('ArrowDown')).toEqual({ next: -1, column: null })
+      expect(noTiles('ArrowUp')).toEqual({ next: -1, column: null })
+      expect(noTiles('PageDown')).toBeNull()
+      expect(noTiles('PageUp')).toBeNull()
+      expect(noTiles('ArrowRight')).toBeNull()
+      expect(noTiles('ArrowLeft')).toBeNull()
+    })
+
+    it('answers nothing for left and right in a list', () => {
+      expect(inList('ArrowRight', 4)).toBeNull()
+      expect(inList('ArrowLeft', 4)).toBeNull()
+      expect(inList('ArrowRight', -1, 0)).toBeNull()
+    })
+
+    it('answers nothing for a key that walks no rows', () => {
+      for (const key of ['Enter', 'Escape', 'Home', 'End', 'Tab', ' ', 'a', 'Shift']) {
+        expect(amongTiles(key, 9), key).toBeNull()
+        expect(inList(key, 4), key).toBeNull()
+      }
+    })
+
+    it('answers nothing for a page key where no page is handed, and the arrows as ever', () => {
+      for (const key of ['PageDown', 'PageUp']) {
+        expect(amongTiles(key, 9, null, null), key).toBeNull()
+        expect(inList(key, 4, 19, null), key).toBeNull()
+      }
+      expect(amongTiles('ArrowDown', 9, null, null)).toEqual({ next: 13, column: 1 })
+      expect(amongTiles('ArrowRight', 9, null, null)).toEqual({ next: 10, column: null })
+      expect(inList('ArrowDown', 4, 19, null)).toEqual({ next: 5, column: null })
+    })
   })
 })
 

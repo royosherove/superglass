@@ -1,11 +1,10 @@
 import { labelOf } from '../../drawio/label'
+import { cutTo } from '../../model/line'
 import { leaveOut, type Tally } from '../leftOut'
 
-/** The first signs of a text, that many at the most: never cut through a sign that is written as a pair. */
+/** The first signs of a text, that many at the most: never cut through a sign that is written as a pair, nor through a flag of England, Scotland or Wales. */
 export function firstSigns(text: string, most: number): string {
-  if (text.length <= most) return text
-  const last = text.charCodeAt(most - 1)
-  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? most - 1 : most)
+  return cutTo(text, most)
 }
 
 /** The words that a mark of text in angle brackets begins with: `<b>`, `</b>`, `<color:red>`. A mark changes how words look and holds none. */

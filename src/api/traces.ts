@@ -27,6 +27,7 @@ import type { Placing, RecordedFacts, Refusal, TraceFile, TraceLimits, TraceRepo
 import { formatCount, formatTokens } from '../factory/words'
 import { endsIn } from '../import/endsIn'
 import { flattenToRoot } from '../model/diagrams'
+import { cutTo } from '../model/line'
 import type { ArchDocument, FactoryRun, StationId } from '../model/types'
 import { FactoryRequestError, readRunRequest } from './factory'
 import type { RunReport, RunTrace } from './factory'
@@ -158,10 +159,7 @@ const NAME = 200
 export function quotedName(text: string): string {
   const flat = flatName(text)
   if (flat.length <= NAME) return JSON.stringify(flat)
-  let head = flat.slice(0, NAME - 1)
-  const last = head.charCodeAt(head.length - 1)
-  if (last >= 0xd800 && last <= 0xdbff) head = head.slice(0, -1)
-  return JSON.stringify(`${head.trimEnd()}…`)
+  return JSON.stringify(`${cutTo(flat, NAME - 1).trimEnd()}…`)
 }
 
 const QUOTE = { quote: quotedName }

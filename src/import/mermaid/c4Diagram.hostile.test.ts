@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { timesAsked } from '../../fromFile/testing/asked'
+import { regionFlag } from '../../model/testing/tagBlock'
 import { IMPORT_LIMITS } from '../limits'
 import { PLANTUML_LIMITS } from '../plantuml/limits'
 import { importer } from './index'
@@ -154,6 +155,23 @@ describe('a Mermaid C4 diagram of a stranger', () => {
     expect(read([line])).toEqual({ drawn: { shapes: [{ kind: 'box', label: `Hive\n[Person]\n${'x'.repeat(IMPORT_LIMITS.labelCharacters)}`, concept: 'c4-person' }], zones: [], connectors: [], direction: 'down' }, left: {} })
     const out = await importer.read(bytesOf(c4Diagram([line])), 'hives.mmd')
     expect('doc' in out && Object.values(out.doc.nodes).map(({ label }) => label.length)).toEqual([IMPORT_LIMITS.labelCharacters])
+  })
+
+  describe('a description with a flag of England, Scotland or Wales that the cut would go through', () => {
+    const flag = regionFlag('gbsct')
+    const before = 'w'.repeat(IMPORT_LIMITS.labelCharacters - 4)
+    const line = called('Person', 'hive', '"Hive"', `"${before}${flag}tail"`)
+
+    it('is drawn up to the flag, with no part of the flag', () => {
+      expect(read([line]).drawn.shapes).toEqual([{ kind: 'box', label: `Hive\n[Person]\n${before}`, concept: 'c4-person' }])
+    })
+
+    it('opens as a diagram of one shape whose label is within its bound and holds no part of the flag', async () => {
+      const out = await importer.read(bytesOf(c4Diagram([line])), 'hives.mmd')
+      const labels = 'doc' in out ? Object.values(out.doc.nodes).map(({ label }) => label) : []
+      expect(labels.map((label) => label.length <= IMPORT_LIMITS.labelCharacters)).toEqual([true])
+      for (const sign of flag) expect(labels.join('')).not.toContain(sign)
+    })
   })
 
   it('takes a relation from a boundary to itself and a boundary named again inside itself without a throw, and the diagram opens', async () => {
