@@ -7,7 +7,7 @@ import type { Frame, Locator, Page } from '@playwright/test'
 import { VIEWER_FILE } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
 import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
-import { BAR_WIDE } from '../src/embed/viewer/readerBarShows.ts'
+import { BAR_WIDE, PLAY_WIDE } from '../src/embed/viewer/readerBarShows.ts'
 import { SHAPES_BOUND } from '../src/embed/viewer/stillBound.ts'
 import { rested } from './embedKit.ts'
 
@@ -128,10 +128,10 @@ test('in the small frame the bar has no Find; on the whole screen a press opens 
   test.setTimeout(120_000)
   const { frame, stage, strange, said } = await opened(page, diagram)
   const before = { controls: await controls(stage), looks: await looksAt(stage), file: await asked<string>(stage, '__file') }
-  expect(before.controls).toEqual([...FIVE, 'screen'])
+  expect(before.controls).toEqual([...FIVE, 'play', 'screen'])
 
   await turnTheScreen(page, stage, frame, 'IFRAME')
-  expect([await controls(stage), await word(stage).textContent(), await word(stage).getAttribute('aria-expanded'), await list(stage).count()]).toEqual([[...FIVE, 'layers', 'views', 'find', 'screen'], 'Find', 'false', 0])
+  expect([await controls(stage), await word(stage).textContent(), await word(stage).getAttribute('aria-expanded'), await list(stage).count()]).toEqual([[...FIVE, 'layers', 'views', 'find', 'play', 'screen'], 'Find', 'false', 0])
   const onScreen = await looksAt(stage)
 
   await word(stage).click()
@@ -184,7 +184,7 @@ test('in the small frame the bar has no Find; on the whole screen a press opens 
   await looksAt(stage)
   await turnTheScreen(page, stage, frame, null)
   await expect(word(stage)).toHaveCount(0)
-  expect([await controls(stage), await list(stage).count(), await asked<string | null>(stage, '__lit'), await looksAt(stage), (await asked<string>(stage, '__file')) === before.file]).toEqual([[...FIVE, 'screen'], 0, null, before.looks, true])
+  expect([await controls(stage), await list(stage).count(), await asked<string | null>(stage, '__lit'), await looksAt(stage), (await asked<string>(stage, '__file')) === before.file]).toEqual([[...FIVE, 'play', 'screen'], 0, null, before.looks, true])
   expect([strange(), said, await page.evaluate(() => [localStorage.length, sessionStorage.length, location.hash, location.search])]).toEqual([[], [], [0, 0, '', '']])
 })
 
@@ -239,6 +239,8 @@ test('with a keyboard alone: Enter on the control of the whole screen, Shift and
   await page.keyboard.press('Enter')
   await expect.poll(() => onTheScreen(page)).toBe('IFRAME')
   await expect(word(stage)).toHaveCount(1)
+  // Play stands between the two.
+  await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('Shift+Tab')
   await expect(word(stage)).toBeFocused()
   await page.keyboard.press('Enter')
@@ -320,7 +322,7 @@ for (const wide of [400, 620, 768, 900, 1280]) {
     const open = await across(list(stage))
     await page.screenshot({ path: join(FOLDER, `bar-${wide}.png`) })
     const oneRow = bar[3] < 50
-    expect([bar[0] >= 0 && bar[1] >= 0, open[0] >= 0 && open[1] >= 0, oneRow === wide >= BAR_WIDE.withBoth, !oneRow || Math.abs(bar[2] - BAR_WIDE.withBoth) <= 1], `the bar is ${bar[2]} by ${bar[3]} px at ${wide}`).toEqual([true, true, true, true])
+    expect([bar[0] >= 0 && bar[1] >= 0, open[0] >= 0 && open[1] >= 0, oneRow === wide >= (BAR_WIDE.withBoth + PLAY_WIDE), !oneRow || Math.abs(bar[2] - (BAR_WIDE.withBoth + PLAY_WIDE)) <= 1], `the bar is ${bar[2]} by ${bar[3]} px at ${wide}`).toEqual([true, true, true, true])
     expect(said).toEqual([])
   })
 }
@@ -335,8 +337,8 @@ test('the bar is as wide as the table of its widths says, within a pixel: with F
   }
   const oneLayer = { ...diagram, layers: diagram.layers.slice(0, 1), nodes: Object.fromEntries(Object.entries(diagram.nodes).filter(([, node]) => node.layerId === diagram.layers[0].id)), edges: {}, diagrams: {} }
   const [alone, layers, views] = [await wide({ ...oneLayer, views: [] }), await wide({ ...diagram, views: [] }), await wide(oneLayer)]
-  expect([alone[0], layers[0], views[0]]).toEqual([[...FIVE, 'find', 'screen'], [...FIVE, 'layers', 'find', 'screen'], [...FIVE, 'views', 'find', 'screen']])
-  expect([Math.abs(alone[1] - BAR_WIDE.withFind) <= 1, Math.abs(layers[1] - BAR_WIDE.withLayers) <= 1, Math.abs(views[1] - BAR_WIDE.withViews) <= 1], `the bar is ${alone[1]}, ${layers[1]} and ${views[1]} px wide`).toEqual([true, true, true])
+  expect([alone[0], layers[0], views[0]]).toEqual([[...FIVE, 'find', 'screen'], [...FIVE, 'layers', 'find', 'play', 'screen'], [...FIVE, 'views', 'find', 'screen']])
+  expect([Math.abs(alone[1] - BAR_WIDE.withFind) <= 1, Math.abs(layers[1] - (BAR_WIDE.withLayers + PLAY_WIDE)) <= 1, Math.abs(views[1] - BAR_WIDE.withViews) <= 1], `the bar is ${alone[1]}, ${layers[1]} and ${views[1]} px wide`).toEqual([true, true, true])
 })
 
 for (const [across, down] of [
@@ -390,7 +392,7 @@ test('the slash: in the small frame it opens nothing; on the whole screen it ope
   // In the small frame the key is the page's, also while a control of the bar has the keyboard.
   await fit.focus()
   await page.keyboard.press('/')
-  expect([await controls(stage), await list(stage).count()]).toEqual([[...FIVE, 'screen'], 0])
+  expect([await controls(stage), await list(stage).count()]).toEqual([[...FIVE, 'play', 'screen'], 0])
 
   await turnTheScreen(page, stage, frame, 'IFRAME')
   await page.keyboard.press('/')

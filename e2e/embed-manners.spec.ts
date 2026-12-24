@@ -453,6 +453,8 @@ test.describe('the bar of a reader', () => {
       await expect(control(first, name)).toBeFocused()
     }
     await page.keyboard.press('Enter')
+    await page.keyboard.press('Tab')
+    await expect(first.locator('[data-control="play"]')).toBeFocused()
     // The last control, which shows the diagram on the whole screen, has no key of its own: Tab reaches it.
     await page.keyboard.press('Tab')
     await expect(first.locator('[data-control="screen"]')).toBeFocused()

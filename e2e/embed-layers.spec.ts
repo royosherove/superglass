@@ -6,7 +6,7 @@ import type { Frame, Locator, Page } from '@playwright/test'
 import { VIEWER_FILE } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
 import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
-import { BAR_WIDE } from '../src/embed/viewer/readerBarShows.ts'
+import { BAR_WIDE, PLAY_WIDE } from '../src/embed/viewer/readerBarShows.ts'
 import { rested } from './embedKit.ts'
 
 // The layers of an embedded diagram on the whole screen: a made-up page with the viewer's file beside it. In
@@ -189,12 +189,12 @@ test('in the 3D view a deep zoom by the wheel takes no layer away: every shape a
 test('in the small frame the bar has no word for layers; on the whole screen a tick takes a layer off the stage, Show all brings it back, the keyboard reaches each tick, and leaving puts all back with the drawing as it was', async ({ page }) => {
   const { frame, stage, strange, said } = await opened(page, diagram)
   await frame.hover()
-  expect(await controls(stage)).toEqual([...FIVE, 'screen'])
+  expect(await controls(stage)).toEqual([...FIVE, 'play', 'screen'])
   const before = { file: await handle(stage, '__file'), drawn: await handle(stage, '__drawn') }
   expect(before.drawn).toEqual({ l_bakehouse: 100, l_sales: 100 })
 
   await turnTheScreen(page, stage, frame, 'IFRAME')
-  expect([await controls(stage), await word(stage).textContent(), await word(stage).getAttribute('aria-expanded'), await list(stage).count()]).toEqual([[...FIVE, 'layers', 'find', 'screen'], 'Layers', 'false', 0])
+  expect([await controls(stage), await word(stage).textContent(), await word(stage).getAttribute('aria-expanded'), await list(stage).count()]).toEqual([[...FIVE, 'layers', 'find', 'play', 'screen'], 'Layers', 'false', 0])
   await word(stage).click()
   expect([await word(stage).getAttribute('aria-expanded'), await read(stage), await showAll(stage).getAttribute('aria-disabled')]).toEqual(['true', [['Bakehouse', 'true'], ['Sales', 'true']], 'true'])
 
@@ -235,7 +235,7 @@ test('in the small frame the bar has no word for layers; on the whole screen a t
   await expect.poll(() => handle(stage, '__drawn')).toEqual({ l_bakehouse: 0, l_sales: 100 })
   await turnTheScreen(page, stage, frame, null)
   await expect.poll(() => handle(stage, '__drawn')).toEqual(before.drawn)
-  expect([await controls(stage), await list(stage).count()]).toEqual([[...FIVE, 'screen'], 0])
+  expect([await controls(stage), await list(stage).count()]).toEqual([[...FIVE, 'play', 'screen'], 0])
 
   // On the screen again the list is closed. A screen that is taken away from outside the frame, as the browser does at Escape, puts every layer back too.
   await turnTheScreen(page, stage, frame, 'IFRAME')
@@ -245,7 +245,7 @@ test('in the small frame the bar has no word for layers; on the whole screen a t
   await expect.poll(() => handle(stage, '__drawn')).toEqual({ l_bakehouse: 100, l_sales: 0 })
   await page.evaluate(() => document.exitFullscreen())
   await expect.poll(() => handle(stage, '__drawn')).toEqual(before.drawn)
-  expect([await controls(stage), await handle(stage, '__file') === before.file]).toEqual([[...FIVE, 'screen'], true])
+  expect([await controls(stage), await handle(stage, '__file') === before.file]).toEqual([[...FIVE, 'play', 'screen'], true])
 
   expect([strange(), said]).toEqual([[], []])
 })
@@ -287,7 +287,7 @@ test('the list is of the open diagram: inside a shape it holds the layers of the
   await turnTheScreen(page, first.stage, first.frame, 'IFRAME')
   await word(first.stage).click()
   expect(await goInside(first.stage, 'n_oven')).toBe(true)
-  await expect.poll(() => controls(first.stage)).toEqual([...FIVE, 'find', 'screen'])
+  await expect.poll(() => controls(first.stage)).toEqual([...FIVE, 'find', 'play', 'screen'])
   expect(await list(first.stage).count()).toBe(0)
   await first.stage.getByRole('button', { name: 'Out', exact: true }).click()
   await expect.poll(() => read(first.stage)).toEqual([['Bakehouse', 'true'], ['Sales', 'true']])
@@ -303,7 +303,7 @@ test('a tick is of the layer of its diagram: with a layer taken off outside, the
   await expect.poll(() => handle(stage, '__drawn')).toEqual({ l_bakehouse: 100, l_sales: 0 })
 
   expect(await goInside(stage, 'n_oven')).toBe(true)
-  await expect.poll(() => controls(stage)).toEqual([...FIVE, 'find', 'screen'])
+  await expect.poll(() => controls(stage)).toEqual([...FIVE, 'find', 'play', 'screen'])
   await expect.poll(() => handle(stage, '__drawn')).toEqual({ l_sales: 100 })
 
   await stage.getByRole('button', { name: 'Out', exact: true }).click()
@@ -367,7 +367,7 @@ test('the bar is as wide as the table of its widths says, within a pixel: with n
   await turnTheScreen(page, stage, frame, 'IFRAME')
   await expect(word(stage)).toHaveCount(1)
   const onTheScreen = [await controls(stage), await wide()] as const
-  expect([small[0], Math.abs(small[1] - BAR_WIDE.plain) <= 1, onTheScreen[0], Math.abs(onTheScreen[1] - BAR_WIDE.withLayers) <= 1], `the bar is ${small[1]} px and ${onTheScreen[1]} px wide`).toEqual([[...FIVE, 'screen'], true, [...FIVE, 'layers', 'find', 'screen'], true])
+  expect([small[0], Math.abs(small[1] - (BAR_WIDE.plain + PLAY_WIDE)) <= 1, onTheScreen[0], Math.abs(onTheScreen[1] - (BAR_WIDE.withLayers + PLAY_WIDE)) <= 1], `the bar is ${small[1]} px and ${onTheScreen[1]} px wide`).toEqual([[...FIVE, 'play', 'screen'], true, [...FIVE, 'layers', 'find', 'play', 'screen'], true])
   expect(said).toEqual([])
 })
 
@@ -410,7 +410,7 @@ test('on the whole screen, inside a diagram that shows two layers under a shape 
     {
       620: { shared: 0, underTheBar: true, flat: 'true', inside: 1 },
       700: { shared: 0, underTheBar: true, flat: 'true', inside: 1 },
-      768: { shared: 0, underTheBar: false, flat: 'true', inside: 1 },
+      768: { shared: 0, underTheBar: true, flat: 'true', inside: 1 },
       900: { shared: 0, underTheBar: false, flat: 'true', inside: 1 },
       1000: { shared: 0, underTheBar: false, flat: 'true', inside: 1 },
     },

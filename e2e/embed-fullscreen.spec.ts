@@ -112,7 +112,7 @@ test('the last control of the bar shows the diagram on the whole screen and brin
   expect(names.ask).not.toBe(names.leave)
   await frame.hover()
   await expect(bar(stage)).toHaveCSS('opacity', '1')
-  expect([await controls(stage), await face(stage), await screenControl(stage).getAttribute('aria-keyshortcuts')]).toEqual([[...FIVE, 'screen'], [names.ask, 'false', 'expand'], null])
+  expect([await controls(stage), await face(stage), await screenControl(stage).getAttribute('aria-keyshortcuts')]).toEqual([[...FIVE, 'play', 'screen'], [names.ask, 'false', 'expand'], null])
   // Whatever the page says, no frame has the screen before a press.
   expect(await onTheScreen(page)).toBeNull()
   const before = { ...(await placed(frame)), view: await atRest(stage) }
@@ -145,7 +145,7 @@ test('the last control of the bar shows the diagram on the whole screen and brin
   expect(said).toEqual([])
 })
 
-test('a page that keeps the whole screen from its frames by a rule of its own: the bar has its five controls and no sixth', async ({ page, baseURL }) => {
+test('a page that keeps the whole screen from its frames by a rule of its own: the bar has its six controls and no seventh', async ({ page, baseURL }) => {
   // The page is answered by the runner under an address of its own, with the rule in its answer: no server is asked.
   const home = `${baseURL}/embed-fullscreen/`
   await page.route(`${home}**`, (route) =>
@@ -158,7 +158,7 @@ test('a page that keeps the whole screen from its frames by a rule of its own: t
   const { frame, stage } = await shownIn(page)
   await frame.hover()
   await expect(bar(stage)).toHaveCSS('opacity', '1')
-  expect([await controls(stage), await frame.getAttribute('allowfullscreen')]).toEqual([FIVE, ''])
+  expect([await controls(stage), await frame.getAttribute('allowfullscreen')]).toEqual([[...FIVE, 'play'], ''])
   expect(said).toEqual([])
 })
 
@@ -170,7 +170,7 @@ test('a page that stands in a frame of another page that allows it no whole scre
   const { frame, stage } = await shownIn(inner)
   await frame.hover()
   await expect(bar(stage)).toHaveCSS('opacity', '1')
-  expect(await controls(stage)).toEqual(FIVE)
+  expect(await controls(stage)).toEqual([...FIVE, 'play'])
   expect(said).toEqual([])
 })
 
