@@ -10,11 +10,12 @@ several diagrams takes one element for each diagram and the script line once.
 
 ## With the tools
 
-`embed_diagram {id, view?, play?, height?}` answers with what to know of the block, then the block, then its facts as JSON.
+`embed_diagram {id, view?, play?, screen?, height?}` answers with what to know of the block, then the block, then its facts as JSON.
 
 - `view` takes 2d or 3d: what the diagram shows first. `play` takes auto: the
-  data flow starts as the diagram opens, and the bar with its Stop stays in sight. `height` takes a whole number of pixels from 100 to 4000:
-  how tall the diagram stands in the page. Leave all three out unless the person asks.
+  data flow starts as the diagram opens, and the bar with its Stop stays in sight. `screen` takes phone: for a page that
+  only phones show, the diagram is framed close, from the front in an upright frame, with no cube. `height` takes a whole number of pixels from 100 to 4000:
+  how tall the diagram stands in the page. Leave all four out unless the person asks.
 - A block of more than 40,000 letters is not in the answer. It is written as a whole web page into the folder
   `exports` of the workspace, and the answer says the path and the two lines of that file where the block
   stands. Copy those two lines into the person's page.
@@ -31,6 +32,7 @@ superglass embed checkout >> report.html                 # the whole block, adde
 superglass embed --head >> report.html                   # two diagrams in one page: the script line once,
 superglass embed checkout --body >> report.html          # then the element of each
 superglass embed payments --body --view 3d --play auto --height 480 >> report.html
+superglass embed payments --body --screen phone >> phone.html   # for a page that phones show
 superglass embed checkout -o look.html                   # one small page to look at
 superglass embed checkout --json                         # the block and its facts as data
 ```

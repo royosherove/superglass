@@ -122,8 +122,8 @@ describe('the height that the two ends of a block say', () => {
   })
 
   it('is the height that the reader answers where a play stands beside it or beside the view, at either end', () => {
-    const members = { diagram: ['diagram', '{"name":"Depot"}'], view: ['view', '"3d"'], play: ['play', '"auto"'], height: ['height', '640'] } as const
-    const options = [['play', 'height'], ['height', 'play'], ['view', 'play', 'height'], ['play', 'view', 'height'], ['height', 'view', 'play'], ['height', 'play', 'view'], ['view', 'height', 'play'], ['play', 'height', 'view']] as const
+    const members = { diagram: ['diagram', '{"name":"Depot"}'], view: ['view', '"3d"'], play: ['play', '"auto"'], screen: ['screen', '"phone"'], height: ['height', '640'] } as const
+    const options = [['play', 'height'], ['height', 'play'], ['view', 'play', 'height'], ['play', 'view', 'height'], ['height', 'view', 'play'], ['height', 'play', 'view'], ['view', 'height', 'play'], ['play', 'height', 'view'], ['screen', 'height'], ['view', 'play', 'screen', 'height'], ['height', 'view', 'play', 'screen']] as const
     for (const order of options.flatMap((set) => [['diagram', ...set], [...set, 'diagram']] as (keyof typeof members)[][])) {
       for (const blank of BLANKS) {
         const text = writtenByHand(order.map((key) => members[key]), blank)

@@ -42,6 +42,12 @@ export interface HandedToTheStage {
    * plate), in the pixels of the window of the stage.
    */
   stands?: () => readonly { left: number; top: number; right: number; bottom: number }[]
+  /**
+   * The drawing is shown for a phone (`screen` of a block, src/embed/block/blockOptions.ts): the 3D view of all of
+   * it is framed as close as its sheets, shapes, connectors and names allow (stage/rig/framing.ts), and no view
+   * cube stands on the stage (stage/cubeShown.ts).
+   */
+  forAPhone?: boolean
   /** Told each time the reader turns the view by the view cube: by a drag on it, or by a click on a side of it. */
   cubeTurned?: () => void
 }

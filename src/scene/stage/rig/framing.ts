@@ -1,11 +1,14 @@
+import { getRoutes } from '../../../geometry/routing'
 import { shapeBoxes } from '../../../model/geometry'
-import { layerElevation, visibleNodes } from '../../../model/layers'
+import type { Rect2 } from '../../../model/geometry'
+import { layerElevation, visibleEdges, visibleNodes } from '../../../model/layers'
 import { storeyPlaces } from '../../../model/storey'
 import type { ArchDocument, ID, Selection } from '../../../model/types'
 import { diagramAsDrawn } from '../drawn'
 import { useUI } from '../../../store/uiStore'
 import { withRim } from '../../inside/rimBox'
 import { fadeDistances, withoutCut } from '../../layerDive'
+import { handedToTheStage } from '../../readersStage'
 import * as THREE from 'three'
 import { boxCorners, fitBox, groundLevel, visibleElevations } from '../bounds'
 import { BAR_CORNER, BAR_ROOM, FIT_PADDING, FULL_TAN, MAX_FIT_SCALE, MAX_SCALE, MIN_SCALE } from '../constants'
@@ -117,7 +120,7 @@ const BARS_BACK_OFF = 0.6
 /** The names of the layers that a drawing shows, as the columns they stand in, each with the height it hangs at and how wide it is. */
 interface StackNames {
   columns: ReturnType<typeof nameColumns>
-  shown: readonly { y: number; width: number }[]
+  shown: readonly { rect: Rect2; y: number; width: number }[]
 }
 
 /**
@@ -343,6 +346,7 @@ export function frameContent(what: FitSubject, azimuth: number, polar: number, v
   const reserve = !opts.into && ui.showUI && (!ui.exporting || opts.asShown) ? BAR_ROOM : 0
   const names = sheets ? stackNames(doc) : null
   const framedInto = (part: StagePart | null | undefined) => framedPart(doc, { ids, everything, shown, names, named, padding, reserve }, azimuth, polar, viewport, opts, part)
+  if (names && handedToTheStage().forAPhone && !opts.into) return framedClose(doc, names, azimuth, polar, viewport, opts.lens, padding, opts.free ?? null)
   const framing = framedInto(opts.free)
   // The legend stands where the bars do, and not before a room; a part the caller names is the caller's whole.
   const legend = !opts.into && reserve > 0 && !ui.presenting && !ui.exporting ? opts.legend : null
@@ -367,6 +371,37 @@ interface Subject {
   padding: number
   /** The room kept at the top and at the foot for the bars, in pixels. */
   reserve: number
+}
+
+/** How often a close framing is made again with the names of the layers where the one before leaves them: a name is as large on the screen at every scale, so its reach in the drawing changes with the scale. */
+const CLOSE_ROUNDS = 4
+/** The least that a close framing keeps of its size for the names of the layers: a longer name ends at the edge of the frame, as in the common fit (`NAMES_BACK_OFF`), and a small screen has less room beside a sheet. */
+const CLOSE_LEAST = 0.75
+
+/**
+ * The framing of the whole stack as close as what is drawn allows, for a small screen (`forAPhone` of
+ * ../../readersStage.ts): around the corners of each sheet at its own height, each shape and each connector, where
+ * the common fit frames the one box around them all, whose upper corners are empty over a small top sheet and
+ * nearest to the lens. The names of the layers are part of it and stand whole, down to `CLOSE_LEAST`.
+ */
+function framedClose(doc: ArchDocument, names: StackNames, azimuth: number, polar: number, viewport: Viewport, lens: boolean, padding: number, free: StagePart | null): Framing {
+  const tanHalf = lens ? FULL_TAN : null
+  const drawn = names.shown.flatMap(({ rect, y }) => boxCorners({ min: { x: rect.minX, y, z: rect.minZ }, max: { x: rect.maxX, y, z: rect.maxZ } }))
+  for (const box of shapeBoxes(doc, visibleNodes(doc))) drawn.push(...boxCorners(box))
+  const routes = getRoutes(doc)
+  for (const { id } of visibleEdges(doc)) for (const { x, y, z } of routes.get(id)?.points ?? []) drawn.push(new THREE.Vector3(x, y, z))
+  const bare = frameCorners(drawn, azimuth, polar, viewport, padding, tanHalf, 0, free)
+  let framing = bare
+  for (let round = 0; round < CLOSE_ROUNDS; round++) {
+    const plates = namePlates(names, { ...framing, azimuth, polar }, viewport, tanHalf).flat()
+    framing = frameCorners([...drawn, ...plates], azimuth, polar, viewport, padding, tanHalf, 0, free)
+    if (framing.scale > bare.scale * CLOSE_LEAST) continue
+    const into = partFrame(viewport, free, 0)
+    const scale = bare.scale * CLOSE_LEAST
+    framing = { target: into ? targetAtScale(bare, scale, azimuth, polar, into.dx, into.dy) : bare.target, scale }
+    break
+  }
+  return { ...framing, scale: Math.min(framing.scale, MAX_FIT_SCALE) }
 }
 
 /** The framing of a subject into a part of the stage that nothing floats over (`free`; null or left out: the whole stage), or into the part the caller names. */

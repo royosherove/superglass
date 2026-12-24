@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aReaderLooks } from '../readersStage'
+import { aReaderLooks, handToTheStage } from '../readersStage'
 import { CUBE_CORNER, CUBE_MARGIN, cubeCorner, cubeShown, cubeStands, LEAST_FRAME_FOR_CUBE } from './cubeShown'
 
 describe('when the view cube is on the stage', () => {
@@ -57,5 +57,12 @@ describe('where the view cube stands', () => {
     expect([cubeStands({ width: width - 1, height }), cubeStands({ width, height: height - 1 })]).toEqual([null, null])
     // The bar ends 48 px under the top of the frame, and its second row 36 px lower.
     expect(cubeCorner({ width, height })!.y).toBeGreaterThanOrEqual(48 + 36)
+  })
+
+  it('nowhere on the stage of a reader that is shown for a phone', () => {
+    handToTheStage({ forAPhone: true })
+    expect([cubeStands({ width: 390, height: 500 }), cubeCorner({ width: 390, height: 500 })]).toEqual([null, null])
+    handToTheStage({ forAPhone: undefined })
+    expect(cubeStands({ width: 390, height: 500 })).not.toBeNull()
   })
 })

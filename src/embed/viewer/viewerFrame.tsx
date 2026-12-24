@@ -14,6 +14,7 @@ import { graphicsCanBeMade } from './graphicsTold'
 import { oneFingerScrollsThePage } from './guestManners'
 import { holdStill } from './holdStill'
 import { InsidePlate } from './insidePlate'
+import { showForAPhone, suitTheFrame } from './phoneView'
 import { hearPlayTurned, playByItself } from './playOfTheBar'
 import { ReaderBar } from './readerBar'
 import { SentenceInPlace } from './sentenceInPlace'
@@ -89,6 +90,7 @@ const stageThrew = (): Unshown => (threwBecause ??= graphicsCanBeMade(document) 
  */
 async function shows(text: string, stopped: boolean, { failed, hasPlay, turned, ...tells }: StillStageTells & { failed: (why: Unshown) => void; hasPlay: () => void; turned: (plays: boolean) => void }): Promise<Unshown | undefined> {
   let playsByItself = false
+  let forAPhone = false
   try {
     const read = readBlock(text)
     if ('refused' in read) return read.refused
@@ -96,6 +98,8 @@ async function shows(text: string, stopped: boolean, { failed, hasPlay, turned, 
     // The six words of a block are a fixed list: a diagram past the bound of the still stage is said with the word of a block that is too long. Of its loops those that are drawn count.
     if (overTheBound(doc, homeLoopsOf(doc).length)) return 'too long'
     playsByItself = read.play === 'auto'
+    forAPhone = read.screen === 'phone'
+    if (forAPhone) showForAPhone()
     holdStill(doc, read.view)
     readerGoesInside(read.view)
     // The routes are worked out here, in slices and under their own bound, of the document as the store holds it: the stage then finds them made.
@@ -113,6 +117,8 @@ async function shows(text: string, stopped: boolean, { failed, hasPlay, turned, 
     </StageBoundary>,
   )
   oneFingerScrollsThePage(document)
+  // Before the page is told of the first picture, which then has the view that suits the frame.
+  if (forAPhone) atFirstPicture(() => suitTheFrame(window))
   if (playsByItself) {
     hearPlayTurned(turned)
     atFirstPicture(() => void (playByItself(stopped) && hasPlay()))

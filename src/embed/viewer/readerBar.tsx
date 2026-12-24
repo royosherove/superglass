@@ -128,11 +128,18 @@ export function ReaderBar({ stays = false }: { stays?: boolean }) {
     if (!stays) return
     const tell = (): void => {
       const at = bar.current?.getBoundingClientRect()
-      standsBeforeARoom(at ? { x: at.x, y: at.y, width: at.width, height: at.height } : null)
+      if (!at) return standsBeforeARoom(null)
+      // A page may stand the bar on end at a side of a low frame: it then takes that side whole, as a card does.
+      const onEnd = at.height > at.width
+      standsBeforeARoom({ x: at.x, y: onEnd ? 0 : at.y, width: at.width, height: onEnd ? window.innerHeight : at.height })
     }
     tell()
     window.addEventListener('resize', tell)
+    // The bar is another size where the page hides a control of it or makes them larger.
+    const sizes = typeof ResizeObserver === 'function' && bar.current ? new ResizeObserver(tell) : undefined
+    if (bar.current) sizes?.observe(bar.current)
     return () => {
+      sizes?.disconnect()
       window.removeEventListener('resize', tell)
       standsBeforeARoom(null)
     }
