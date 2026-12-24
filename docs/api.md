@@ -2631,6 +2631,11 @@ listed to fix, so nothing was marked.", or "Fix what is listed: none of it can b
 1 will not run, 1 about a scenario), so nothing was marked." A finding that comes up later is listed as
 usual: only the facts are kept.
 
+A batch may hold several `markIntended`: each counts the shapes and the connectors of the whole document and the
+steps of its scenarios, a step once for each connector that it travels; the first of a batch always runs, and one
+that would take the count of its batch past 40,000 refuses the whole batch, changes nothing and says to send the
+operations before it as one batch, and the rest after it.
+
 It refuses `"diagram"` and every other field.
 
 ### setDecision

@@ -1665,6 +1665,18 @@ export const BATCH_LAYOUT_WORK_AT_MOST = 2 * ROOM_WORK_AT_MOST
 export const TOO_MUCH_ARRANGING = 'this batch asks for more arranging than one batch may do. Send the operations before this one as one batch, and the rest after it.'
 
 /**
+ * How much the `markIntended` of one batch may read between them. Each reads the factory and the whole list of
+ * findings, so it tells what that reading walks as it stands when it begins (`intendedWork`). The first of a batch
+ * always runs, and a later one while the sum with its own count is no more than this: twice the shapes that a
+ * document holds, so sixteen on 2,500 shapes that nothing joins and a hundred on 150 shapes with 250 connectors.
+ */
+export const INTENDED_WORK_AT_MOST = 2 * LIMITS.nodes
+
+/** Said by a `markIntended` that would take what those of its batch read past `INTENDED_WORK_AT_MOST`: what to send instead. */
+export const TOO_MUCH_MARKING =
+  'this batch asks for more marking than one batch may do: a marking sent again with nothing changed in between marks nothing new. Send the operations before this one as one batch, and the rest after it.'
+
+/**
  * What `alignShapes` tells the same budget for each shape that it moves: a place written and an id answered, in
  * the unit of one shape that a moving zone is asked about. Its recipe tells the shapes of the diagram for each
  * zone that moves (`planMoves`). A shape put in a zone that stands in a zone tells it the same way for what gives
@@ -1917,6 +1929,8 @@ interface Context {
   written: { explanations: number }
   /** What the layouts, the lining up and the growing of zones around a zone of this batch have told of their work so far: a layout or an `alignShapes` begins only while it is under `BATCH_LAYOUT_WORK_AT_MOST`. */
   arranging: { work: number }
+  /** How much the `markIntended` of this batch have read so far, each by `intendedWork`: one more begins only where the sum with its own is no more than `INTENDED_WORK_AT_MOST`. */
+  intended: { work: number }
   /** What the answers of this batch have spent so far on counting the shapes that stand in a named zone and are not taken: past `ZONE_COUNT_WORK_AT_MOST` an answer says no such count. */
   zonesCounted: { work: number }
   /** The connectors that loop over themselves, as the layouts found them since the last operation that was no layout. */
@@ -8848,10 +8862,25 @@ const setFactory: Handler = (c, f, scope) => {
   return { op: 'setFactory', say: hours ? `set the office hours, and ${taken}` : taken }
 }
 
-/** The marks are laid by ./markEveryIntended.ts. An unknown field is refused before the factory is read. */
+/**
+ * What one `markIntended` reads, as its batch counts it: the shapes and the connectors of every diagram, and the
+ * steps of every scenario, a step once for each connector that it travels and a caption once. Nothing else that a
+ * document holds makes the reading of the factory and of its findings longer by much.
+ */
+function intendedWork(doc: ArchDocument): number {
+  const drawn = everyStack(doc).reduce((sum, diagram) => sum + Object.keys(diagram.nodes).length + Object.keys(diagram.edges).length, 0)
+  const scenarios = doc.factory?.scenarios
+  if (!Array.isArray(scenarios)) return drawn
+  return scenarios.reduce((sum, scenario) => sum + (scenario.steps ?? []).reduce((told, step) => told + Math.max(1, (step.hops ?? []).length), 0), drawn)
+}
+
+/** The marks are laid by ./markEveryIntended.ts. An unknown field, and a marking past what one batch may do, is refused before the factory is read. */
 const markIntended: Handler = (c, f, scope) => {
   wholeDocument(c, scope, 'marks as intended')
   f.finish()
+  const work = intendedWork(c.doc)
+  if (c.intended.work > 0 && c.intended.work + work > INTENDED_WORK_AT_MOST) c.fail(TOO_MUCH_MARKING)
+  c.intended.work += work
   const doc = documentAsItStands(c.doc)
   return { op: 'markIntended', ...markEveryIntended({ doc, graph: readFactory(doc) }) }
 }
@@ -9034,7 +9063,7 @@ function scenariosLeftBroken(given: ArchDocument, left: ArchDocument, set: Reado
 }
 
 /** Every diagram of a document in its root-open form, the root first. */
-function everyStack(doc: ArchDocument): Stack[] {
+function everyStack(doc: ArchDocument): Array<ArchDocument | SubDiagram> {
   return [doc, ...Object.values(doc.diagrams ?? {})]
 }
 
@@ -9047,12 +9076,15 @@ function thingsStanding(doc: ArchDocument): Map<Stack, Record<ID, number>> {
 export const MOVES_BETWEEN_DIAGRAMS: readonly string[] = ['wrapShapes', 'unwrapShape'] satisfies OpName[]
 
 /**
- * The operations that add to a diagram or change a shape where it stands: none of them can take the last thing off
- * a layer, so the layers are not counted around them. An updateShape that names "layer" or "in" may move its shape
+ * The operations that add to a diagram or change a thing where it stands: none of them can take the last thing off
+ * a layer, so the layers are not counted around them. An updateShape that names "layer" or "in" may move its shape.
+ * An updateConnector writes its connector and nothing of a shape, and a markIntended writes facts on shapes. A
+ * setSankey lays new bars and takes shapes away only under "replace": one that names it, whatever it says, is counted
  * (src/api/saidByEveryOperation.test.ts walks every operation's examples for it).
  */
 export function takesNothingOffALayer(name: string, raw: Readonly<Record<string, unknown>>): boolean {
-  if (name === 'addShape' || name === 'connect') return true
+  if (name === 'addShape' || name === 'connect' || name === 'updateConnector' || name === 'markIntended') return true
+  if (name === 'setSankey') return !Object.hasOwn(raw, 'replace')
   return name === 'updateShape' && !Object.hasOwn(raw, 'layer') && !Object.hasOwn(raw, 'in')
 }
 
@@ -9200,6 +9232,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   const unexplained = new Map<ID, Explanation>()
   const written = { explanations: 0 }
   const arranging = { work: 0 }
+  const intended = { work: 0 }
   const zonesCounted = { work: 0 }
   const loopsFound: LoopsKept['found'] = new Map()
   const laidOnOriginals: Context['laidOnOriginals'] = new Map()
@@ -9242,7 +9275,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     // a meaning, a data flow, a turn, a logic, a way through, a rule over many, a layout).
     const restyle = restylesAConnector(name, raw as Record<string, unknown>)
     if (!restyle) headsRead.clear()
-    const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, zonesCounted, loopsFound, laidOnOriginals, hand, loopCounts, labelled, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+    const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, intended, zonesCounted, loopsFound, laidOnOriginals, hand, loopCounts, labelled, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
     // Where the operation before said a bar by hand or gave one a column, the bars follow now: this operation meets
     // the drawing that one operation a batch leaves. A diagram that the batch holds no more is left.
     for (const content of barsBehind) if (diagramIdIn(work, content) !== undefined) laySankeysNow(c, content)

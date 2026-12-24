@@ -1,15 +1,16 @@
+import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nodeOf } from '../factory/advice'
 import { NONE_CAN_BE_LEFT } from '../factory/words/allIntended'
 import { QUIET_MEANS } from '../factory/whileQuiet'
-import { createDocument } from '../model/defaults'
+import { createDocument, createEdge, createNode } from '../model/defaults'
 import { CONCEPT_DEFAULTS } from '../model/factory'
-import type { ArchDocument, ID } from '../model/types'
+import type { ArchDocument, ID, SubDiagram } from '../model/types'
 import { FACTORY_LIMITS, parseDocument, serializeDocument } from '../model/validate'
 import { factoryProblems } from './factoryText'
 import { OpError } from './fields'
 import { GLAZE_FACTS, kilnYardDoc, RUSH, THROWING } from './markEveryIntended.testkit'
-import { applyOps } from './ops'
+import { applyOps, INTENDED_WORK_AT_MOST, TOO_MUCH_MARKING } from './ops'
 import type { OpResult } from './ops'
 
 // Every asking of the engine's reading is counted; the reading itself is the real one.
@@ -321,5 +322,130 @@ describe('the readings of the factory that markIntended costs', () => {
     const taken = readingsOf(doc, [MARK]) - none
     const again = readingsOf(marked(doc).after, [MARK]) - none
     expect({ taken, again }).toEqual({ taken: 1, again: 1 })
+  })
+})
+
+describe('the marking that one batch may do', () => {
+  const marks = (count: number): object[] => Array.from({ length: count }, () => MARK)
+
+  /** The diagram inside the first jar of "Seed store". */
+  const DRAWER = 'drawer'
+
+  /** "Seed store": so many shapes, every fourth of them in the diagram inside the first, each of the kind that is asked for. */
+  function seedStore(shapes: number, concept?: string): ArchDocument {
+    const doc = createDocument('Seed store')
+    const inside: SubDiagram = { id: DRAWER, name: 'Drawer', layers: [{ ...doc.layers[0], id: 'drawer-layer' }], groundLayerId: 'drawer-layer', nodes: {}, edges: {}, views: [] }
+    for (let at = 0; at < shapes; at += 1) {
+      const within = at % 4 === 3
+      const node = createNode({ id: `jar${at}`, concept, label: `Jar ${at}`, layerId: within ? inside.groundLayerId : doc.groundLayerId, theme: doc.settings.shapeTheme, x: (at % 40) * 260, z: Math.floor(at / 40) * 260 })
+      ;(within ? inside : doc).nodes[node.id] = node
+    }
+    doc.diagrams = { [DRAWER]: inside }
+    doc.nodes.jar0.explodesTo = DRAWER
+    return doc
+  }
+
+  /** "Two sheds": two checks that hold every fact a file keeps, and so many flows between them, every second one back. */
+  function twoSheds(connectors: number): ArchDocument {
+    const doc = createDocument('Two sheds')
+    for (const [at, id] of ['shed0', 'shed1'].entries()) {
+      doc.nodes[id] = { ...createNode({ id, concept: 'unit-tests', label: `Shed ${at}`, layerId: doc.groundLayerId, theme: doc.settings.shapeTheme, x: at * 400, z: 0 }), factory: { facts: written(FACTORY_LIMITS.facts) } }
+    }
+    for (let at = 0; at < connectors; at += 1) {
+      const [source, target] = at % 2 === 0 ? ['shed1', 'shed0'] : ['shed0', 'shed1']
+      doc.edges[`path${at}`] = { ...createEdge({ id: `path${at}`, source, target }), factory: { role: 'flow' } }
+    }
+    return doc
+  }
+
+  /** "Kiln yard" with so many scenarios, each of so many steps along its one call. */
+  function yardOfTales(scenarios: number, steps: number): ArchDocument {
+    const step = { hop: 'Wheel agent -> Spare tongs', say: 'It asks.' }
+    return applyOps(kilnYardDoc(), Array.from({ length: scenarios }, (_, at) => ({ op: 'setScenario', scenario: `Rush order ${at}`, steps: Array.from({ length: steps }, () => step) }))).doc
+  }
+
+  const SAID = 'this batch asks for more marking than one batch may do: a marking sent again with nothing changed in between marks nothing new. Send the operations before this one as one batch, and the rest after it.'
+
+  /** What a batch is refused with, and how many readings of the factory it had asked for by then. */
+  function refused(doc: ArchDocument, ops: object[]): { index?: number; said?: string; read: number } {
+    readings.count = 0
+    try {
+      applyOps(doc, ops)
+    } catch (error) {
+      expect(error).toBeInstanceOf(OpError)
+      return { index: (error as OpError).index, said: (error as OpError).message, read: readings.count }
+    }
+    return { read: readings.count }
+  }
+
+  it('carries out as many as one batch may and refuses the next before it reads the factory, with what to send instead', () => {
+    // Plain shapes: nothing is listed, so each marking reads the factory once and writes nothing.
+    const most = 16
+    const doc = seedStore(INTENDED_WORK_AT_MOST / most)
+    expect(Object.keys(doc.diagrams?.[DRAWER]?.nodes ?? {})).toHaveLength(INTENDED_WORK_AT_MOST / most / 4)
+    const before = structuredClone(doc)
+
+    readings.count = 0
+    const { results } = applyOps(doc, marks(most))
+    const read = readings.count
+    expect(results.map((answer) => answer.marked)).toEqual(marks(most).map(() => 0))
+    expect(read - readingsOf(doc, [])).toBe(most)
+
+    // A batch asks for its own reading when its operations are done: a refused one has asked for those of its markings alone.
+    expect(refused(doc, marks(most + 1))).toEqual({
+      index: most,
+      said: `ops[${most}] (markIntended): ${SAID}`,
+      read: most,
+    })
+    expect(TOO_MUCH_MARKING).toBe(SAID)
+    expect(doc).toEqual(before)
+  })
+
+  it('counts the shapes that stand when each marking begins: one shape more before the last is refused there', () => {
+    const most = 16
+    const doc = seedStore(INTENDED_WORK_AT_MOST / most)
+    const oneMore = [...marks(most - 1), { op: 'addShape', label: 'One jar more' }, MARK]
+    expect(refused(doc, oneMore)).toMatchObject({ index: most, read: most - 1 })
+  })
+
+  it('counts the connectors of every diagram: on two shapes with 20,000 connectors, half of them back, the second marking of a batch is refused', { timeout: 120_000 }, () => {
+    const doc = twoSheds(20_000)
+    const before = structuredClone(doc)
+    expect(refused(doc, marks(2))).toEqual({ index: 1, said: `ops[1] (markIntended): ${SAID}`, read: 1 })
+    expect(doc).toEqual(before)
+  })
+
+  it('counts the steps of every scenario: on eleven shapes with a hundred scenarios of four hundred steps the second marking of a batch is refused', { timeout: 120_000 }, () => {
+    const doc = yardOfTales(100, 400)
+    expect(doc.factory?.scenarios.reduce((sum, scenario) => sum + scenario.steps.length, 0)).toBe(40_000)
+    const before = structuredClone(doc)
+    expect(refused(doc, marks(2))).toEqual({ index: 1, said: `ops[1] (markIntended): ${SAID}`, read: 1 })
+    expect(doc).toEqual(before)
+  })
+
+  it('counts a step once for each connector that it travels, and a caption once', () => {
+    // 2,500 shapes, one connector, and a scenario of four steps along it a hundred times each and one caption: 2,902 a marking.
+    const doc = seedStore(2_500)
+    doc.edges.lane = createEdge({ id: 'lane', source: 'jar1', target: 'jar2' })
+    const along = { hops: Array.from({ length: 100 }, () => 'Jar 1 -> Jar 2'), say: 'They go.' }
+    const told = applyOps(doc, [{ op: 'setScenario', scenario: 'Long haul', steps: [along, along, along, along, { say: 'They rest.' }] }]).doc
+    expect(told.factory?.scenarios[0].steps.map((step) => step.hops.length)).toEqual([100, 100, 100, 100, 0])
+    const fits = Math.floor(INTENDED_WORK_AT_MOST / 2_902)
+    expect(refused(told, marks(fits))).toEqual({ read: fits + readingsOf(told, []) })
+    expect(refused(told, marks(fits + 1))).toMatchObject({ index: fits, read: fits })
+  })
+
+  it('carries out a hundred markings of one batch, each after another operation, on a drawing of forty shapes', () => {
+    const doc = seedStore(40, 'ephemeral-agent')
+    const steps = Array.from({ length: 100 }, (_, at) => [{ op: 'updateShape', shape: 'jar0', factory: { facts: { shelf: `row ${at}` } } }, MARK]).flat()
+    const { results } = applyOps(doc, steps)
+    expect(results).toHaveLength(200)
+    expect(results.filter((answer) => answer.op === 'markIntended').map((answer) => answer.marked)).toEqual(Array.from({ length: 100 }, () => 1))
+  })
+
+  it('is said in docs/api.md with what is counted, the number of the bound and what the refusal says to send', () => {
+    const page = readFileSync(new URL('../../docs/api.md', import.meta.url), 'utf8').replace(/\s+/g, ' ')
+    expect(page).toContain('each counts the shapes and the connectors of the whole document and the steps of its scenarios, a step once for each connector that it travels; the first of a batch always runs')
+    expect(page).toContain(`past ${INTENDED_WORK_AT_MOST.toLocaleString('en-US')} refuses the whole batch, changes nothing and says to send the operations before it as one batch, and the rest after it.`)
   })
 })

@@ -1,14 +1,16 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { MENU as MENU_WORD } from '../src/factory/words/leanLines.ts'
-import { onPage, openApp, pictureAtRest, viewAtRest } from './helpers.ts'
+import { bareCrossings, LINES, rgb, setting, shows, zoomedIn } from './gridKit.ts'
+import type { Spot } from './gridKit.ts'
+import { openApp } from './helpers.ts'
 
 /*
  * The grid by hand, with no side panel in use. Under View, Canvas the row Grid style opens the styles of the grid,
  * as the canvas's right-click menu lists them. The command "Grid colour…" of the list of commands, and the
  * same row at the foot of Grid style in both menus, opens a small panel of colours: at the middle of the stage, or
  * where the canvas was right-clicked. What the stage draws is read from the page's pixels at crossings of the
- * grid, by the measure of e2e/grid-style-hand.spec.ts.
+ * grid, by the measure of e2e/gridKit.ts.
  */
 
 /** The window that the rooms of the menus are measured in. */
@@ -21,20 +23,8 @@ const BLUE = '#3d6dff'
 const INK = '#1d1f24'
 const SENTENCE = 'This colour is too close to the canvas colour to show, so the usual grid is drawn.'
 const SECOND_LINE = 'Any colour, or Auto for the usual one'
-const STEP = 20
-/** How far apart the pixels of a square may be for the place to count as bare, over the three channels. */
-const BARE = 6
-/** A place shows a colour from this share of the way from what stood there to the colour, and shows what stood there up to the lesser share. */
-const SHOWN = 0.4
-const NOT_SHOWN = 0.15
-const LINES = ['the colour', 'the colour', 'the colour', 'as it was']
 /** How far the corner of a panel may stand from the point it was opened at, in pixels. */
 const NEAR = 12
-
-interface Spot {
-  x: number
-  y: number
-}
 
 interface Box {
   left: number
@@ -43,11 +33,6 @@ interface Box {
   bottom: number
 }
 
-const setting = (page: Page, patch: Record<string, unknown>) => page.evaluate((next) => window.__app.useDoc.getState().updateSettings(next), patch)
-const rgb = (colour: string): number[] => [1, 3, 5].map((at) => Number.parseInt(colour.slice(at, at + 2), 16))
-const apart = (one: number[], other: number[]): number => one.reduce((sum, channel, index) => sum + Math.abs(channel - other[index]), 0)
-const word = (shown: number): string => (shown >= SHOWN ? 'the colour' : shown <= NOT_SHOWN ? 'as it was' : `between (${shown.toFixed(2)})`)
-
 /** What the drawing says of its grid, and how many steps its history holds. */
 const grid = (page: Page): Promise<{ shown: boolean; style: string | null; colour: string | null; steps: number }> =>
   page.evaluate(() => {
@@ -55,69 +40,6 @@ const grid = (page: Page): Promise<{ shown: boolean; style: string | null; colou
     const { showGrid, gridStyle, gridColor } = state.doc.settings
     return { shown: showGrid === true, style: (gridStyle as string | undefined) ?? null, colour: (gridColor as string | undefined) ?? null, steps: state.past.length }
   })
-
-/** Zooms the flat view in until a step of the grid is forty pixels or more. */
-async function zoomedIn(page: Page): Promise<void> {
-  for (let zooms = 0; zooms < 12; zooms++) {
-    await viewAtRest(page)
-    const [from, to] = [await onPage(page, { x: 0, z: 0 }), await onPage(page, { x: STEP, z: 0 })]
-    if (Math.abs(to.x - from.x) >= 40) break
-    await page.evaluate(() => window.__app.runCommand('view.zoomIn'))
-  }
-}
-
-/** The four places of every crossing of fifth lines near the middle of the flat drawing that the stage shows with nothing of the interface over them. */
-async function crossings(page: Page): Promise<Spot[][]> {
-  const fifth = STEP * 5
-  const found: Spot[][] = []
-  for (let x = -4 * fifth; x <= 4 * fifth; x += fifth) {
-    for (let z = -4 * fifth; z <= 4 * fifth; z += fifth) {
-      const places = [await onPage(page, { x, z }), await onPage(page, { x: x + STEP / 2, z }), await onPage(page, { x, z: z + STEP / 2 }), await onPage(page, { x: x + STEP / 2, z: z + STEP / 2 })]
-      const rounded = places.map((place) => ({ x: Math.round(place.x), y: Math.round(place.y) }))
-      const free = await page.evaluate((spots) => spots.every(({ x, y }) => document.elementFromPoint(x, y) === window.__app.bridge.root!.gl.domElement), rounded)
-      if (free) found.push(rounded)
-    }
-  }
-  return found
-}
-
-/** What the page shows about each spot once it stands still, in a square of five pixels: its middle, and its pixel nearest to a colour, and how far its pixels are apart. */
-async function read(page: Page, spots: Spot[], towards: number[]): Promise<Array<{ middle: number[]; nearest: number[]; spread: number }>> {
-  const picture = (await pictureAtRest(page)).toString('base64')
-  return page.evaluate(
-    async ({ base64, at, colour }) => {
-      const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))
-      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
-      const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d') as OffscreenCanvasRenderingContext2D
-      context.drawImage(bitmap, 0, 0)
-      const far = (one: number[], other: number[]) => one.reduce((sum, channel, index) => sum + Math.abs(channel - other[index]), 0)
-      return at.map(({ x, y }) => {
-        const square = context.getImageData(x - 2, y - 2, 5, 5).data
-        const pixels = Array.from({ length: 25 }, (_, index) => Array.from(square.slice(index * 4, index * 4 + 3)))
-        const middle = pixels[12]
-        const nearest = pixels.reduce((best, pixel) => (far(pixel, colour) < far(best, colour) ? pixel : best))
-        return { middle, nearest, spread: Math.max(...pixels.map((pixel) => far(pixel, middle))) }
-      })
-    },
-    { base64: picture, at: spots, colour: towards },
-  )
-}
-
-/** The crossings whose four places show the plain canvas while no grid is drawn. */
-async function bareCrossings(page: Page, colour: number[], canvas: number[]): Promise<Spot[][]> {
-  await setting(page, { showGrid: false, gridSize: STEP })
-  await viewAtRest(page)
-  const all = await crossings(page)
-  const seen = await read(page, all.flat(), colour)
-  return all.filter((_, index) => seen.slice(index * 4, index * 4 + 4).every((place) => place.spread <= BARE && apart(place.middle, canvas) <= BARE))
-}
-
-/** The four places of each crossing, each said by what it shows: the colour of the grid, or the canvas as it was with no grid. */
-async function shows(page: Page, places: Spot[][], canvas: number[], colour: number[]): Promise<string[][]> {
-  const now = await read(page, places.flat(), colour)
-  return places.map((_, index) => now.slice(index * 4, index * 4 + 4).map((place) => word(apart(place.nearest, canvas) / apart(colour, canvas))))
-}
-
 
 const menuRow = (page: Page, name: string) => page.getByRole('menuitem', { name, exact: true })
 const styleRow = (page: Page, style: string) => page.locator(`.k-menu [data-menu-command="view.gridStyle.${style}"]`)

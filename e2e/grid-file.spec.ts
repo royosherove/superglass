@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { onPage, openApp, pictureAtRest, viewAtRest } from './helpers.ts'
+import { apart, BARE, rgb, setting, STEP, word, zoomedIn } from './gridKit.ts'
+import type { Spot } from './gridKit.ts'
+import { openApp, pictureAtRest, viewAtRest } from './helpers.ts'
 
 /**
  * The grid as a drawing file says it: `gridColor` and `gridStyle` in the settings. The stage draws the colour,
@@ -10,19 +12,9 @@ import { onPage, openApp, pictureAtRest, viewAtRest } from './helpers.ts'
 
 const INTERFACES = { classic: '', simple: '&shell=lean' }
 const COLOUR = '#3d6dff'
-const STEP = 20
-/** How far apart the pixels of a square may be for the place to count as bare, over the three channels. */
-const BARE = 6
-/** A place shows a colour from this share of the way from what stood there to the colour, and shows what stood there up to the lesser share. */
-const SHOWN = 0.4
-const NOT_SHOWN = 0.15
 /** A place beside a line tells of that line alone from this many pixels of the page away from the next. */
 const CLEAR = 6
 
-interface Spot {
-  x: number
-  y: number
-}
 /**
  * A crossing of two fifth lines on the page, a place half a step along the one that runs west to east, a place
  * half a step along the one that runs north to south, and the middle of the cell beside it.
@@ -46,13 +38,8 @@ interface Seen {
   spread: number
 }
 
-const setting = (page: Page, patch: Record<string, unknown>) => page.evaluate((next) => window.__app.useDoc.getState().updateSettings(next), patch)
-const rgb = (colour: string): number[] => [1, 3, 5].map((at) => Number.parseInt(colour.slice(at, at + 2), 16))
-/** How far two colours are apart, over their three channels. */
-const apart = (one: number[], other: number[]): number => one.reduce((sum, channel, index) => sum + Math.abs(channel - other[index]), 0)
 /** How far a pixel has gone from what stood there towards a colour: 0 as it was, 1 the colour. */
 const share = (pixel: number[], was: number[], colour: number[]): number => apart(pixel, was) / apart(colour, was)
-const word = (shown: number): string => (shown >= SHOWN ? 'the colour' : shown <= NOT_SHOWN ? 'as it was' : `between (${shown.toFixed(2)})`)
 
 /** What the console says of a shader, heard from before the page opens. */
 function shadersSaid(page: Page): string[] {
@@ -166,16 +153,6 @@ async function nearer(page: Page): Promise<void> {
   for (let zooms = 0; zooms < 12; zooms++) {
     await viewAtRest(page)
     if ((await crossings(page)).filter((place) => place.where === 'ground' && place.alone && place.clear >= CLEAR).length > 3) break
-    await page.evaluate(() => window.__app.runCommand('view.zoomIn'))
-  }
-}
-
-/** Zooms the flat view in until a step of the grid is forty pixels or more. */
-async function zoomedIn(page: Page): Promise<void> {
-  for (let zooms = 0; zooms < 12; zooms++) {
-    await viewAtRest(page)
-    const [from, to] = [await onPage(page, { x: 0, z: 0 }), await onPage(page, { x: STEP, z: 0 })]
-    if (Math.abs(to.x - from.x) >= 40) break
     await page.evaluate(() => window.__app.runCommand('view.zoomIn'))
   }
 }

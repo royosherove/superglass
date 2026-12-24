@@ -424,6 +424,22 @@ describe('exportDiagram, what it is asked to export', () => {
     const { blob, filename } = await exportDiagram(format, { what, ...more })
     return { filename, type: blob.type, text: await blob.text() }
   }
+  /** Puts a part of the scenario in hand on the stage and answers its run once that is whole. */
+  const stageHolds = async (part: 'lead' | 'load'): Promise<FactoryRun> => {
+    useRun.getState().setPart(part)
+    useRun.getState().rerun()
+    await vi.waitFor(() => expect(useRun.getState().status).toBe('ready'), { timeout: 25_000, interval: 50 })
+    const { run } = useRun.getState()
+    if (!run) throw new Error('The stage holds no run')
+    return run
+  }
+  /** A part of the scenario in hand as the engine works it out with nothing changed: a record of its own, never the stage's. */
+  const workedOut = (part: 'lead' | 'load'): FactoryRun => engine.simulate(factoryGraph(), openScenario(), { part })
+  /** Lays a record beside the run on the stage as a record in hand, which the run store leaves as it was given. */
+  const layBeside = (record: FactoryRun): void => {
+    const name = 'Kept before lunch'
+    useRun.setState({ comparing: { what: 'run', name, summary: engine.summarize(record, name, '2026-03-02T10:00:00.000Z'), run: record } })
+  }
   let doc: ArchDocument
 
   beforeEach(() => {
@@ -721,6 +737,53 @@ describe('exportDiagram, what it is asked to export', () => {
     expect(opts.was?.scenario.id).toBe(openScenario().id)
   })
 
+  it('compares the results of the load on the stage with the record the stage keeps beside its run, and asks the engine for no run', async () => {
+    const staged = await stageHolds('load')
+    const record = workedOut('load')
+    layBeside(record)
+    vi.clearAllMocks()
+    const asked = vi.spyOn(engine, 'simulate')
+    try {
+      expect(useRun.getState().comparing?.run).toBe(record)
+      expect(exportText('results')).toBe(RESULTS_FILE)
+      expect(asked).toHaveBeenCalledTimes(0)
+      expect(calls(resultsText)).toHaveLength(1)
+      const [run, , , opts] = calls(resultsText)[0] as [FactoryRun, unknown, unknown, { was: unknown; whatIf: unknown }]
+      expect(run).toBe(staged)
+      expect(run.part).toBe('load')
+      // The very record, not one that equals it.
+      expect(opts.was).toBe(record)
+      expect(opts.whatIf).toBeNull()
+    } finally {
+      asked.mockRestore()
+      useRun.setState({ comparing: null })
+    }
+  })
+
+  it('reads no record that stands beside a run of the other part: the results of the load are worked out and compared with nothing', async () => {
+    // The lead on the stage with a record of the lead beside it: the state a person can meet.
+    const staged = await stageHolds('lead')
+    const record = workedOut('lead')
+    layBeside(record)
+    vi.clearAllMocks()
+    const asked = vi.spyOn(engine, 'simulate')
+    try {
+      expect(useRun.getState().comparing?.run).toBe(record)
+      exportText('results')
+      expect(useRun.getState().run).toBe(staged)
+      expect(useRun.getState().comparing?.run).toBe(record)
+      expect(calls(resultsText)).toHaveLength(1)
+      const [run, , , opts] = calls(resultsText)[0] as [FactoryRun, unknown, unknown, { was: unknown }]
+      expect(run.part).toBe('load')
+      expect(run).not.toBe(staged)
+      expect(asked).toHaveBeenCalled()
+      expect(opts.was).toBeNull()
+    } finally {
+      asked.mockRestore()
+      useRun.setState({ comparing: null })
+    }
+  })
+
   it('writes the trace of the piece of work in hand, else of all work, from the run on the stage', async () => {
     // The load on the stage, as Observe has it after Simulate: several pieces of work, none in hand.
     useRun.getState().setPart('load')
@@ -816,6 +879,40 @@ describe('exportDiagram, what it is asked to export', () => {
     const was = engine.simulate(graph, openScenario(), { part: 'load' })
     expect(was.whatIf).toBeUndefined()
     expect(said).toEqual(verdict(run, graph, reader, was))
+  })
+
+  it('writes the bottleneck of the load on the stage with the verdict of that run beside the record the stage keeps beside it, and asks the engine for no run', async () => {
+    // An example whose load falls behind: the verdict reads the record beside a run only where both fell behind at one shape.
+    const sample = loadSample('review-bottleneck', CLASSIC_THEME)
+    if (!sample) throw new Error('The example did not load')
+    useDoc.getState().setDocument(sample)
+    useUI.getState().setScenario(null)
+    useRun.getState().setWhatIf(null)
+    const staged = await stageHolds('load')
+    // The same load with nothing changed: an equal record, and another object than the run on the stage.
+    const record = workedOut('load')
+    expect(record).not.toBe(staged)
+    const graph = factoryGraph()
+    const reader = engine.readRun(staged, graph)
+    const alone = verdict(staged, graph, reader, null)
+    const beside = verdict(staged, graph, reader, record)
+    expect(alone.kind).toBe('fallsBehind')
+    expect(beside).not.toEqual(alone)
+    layBeside(record)
+    vi.clearAllMocks()
+    const asked = vi.spyOn(engine, 'simulate')
+    try {
+      expect(useRun.getState().comparing?.run).toBe(record)
+      expect(exportText('bottleneck')).toBe(BOTTLENECK_FILE)
+      expect(asked).toHaveBeenCalledTimes(0)
+      expect(calls(bottleneckDocument)).toHaveLength(1)
+      const [run, , , said] = calls(bottleneckDocument)[0]
+      expect(run).toBe(staged)
+      expect(said).toEqual(beside)
+    } finally {
+      asked.mockRestore()
+      useRun.setState({ comparing: null })
+    }
   })
 
   it('hands the bottleneck\'s writer the two counts of a line that moved: who stood in line at the end of each run, at the shape work waited at for longest with the what-if', async () => {

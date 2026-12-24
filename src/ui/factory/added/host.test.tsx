@@ -37,6 +37,26 @@ import { COSTS, costs, draw, extensionOf, host, onTheHostsStage, settle, stage, 
 
 onTheHostsStage()
 
+/** A key goes to whatever has the keyboard; the event says whether it was taken. */
+function pressed(key: string, held: KeyboardEventInit = {}): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', { ...held, key, bubbles: true, cancelable: true })
+  act(() => void document.activeElement?.dispatchEvent(event))
+  return event
+}
+
+/** The made run with shapes inside a shape on the stage and, in the dock of "Costs", a table of its shapes by name. */
+function insideInTheDock(): void {
+  act(() => {
+    useDoc.getState().setDocument(ranWithInside().doc)
+    useRun.getState().setMotion('time')
+    useRun.getState().wantPart('load')
+    useRun.getState().rerun()
+  })
+  settle()
+  takeIn(costs((was) => ({ ...was, dock: { blocks: [{ block: 'table', of: 'shapes', columns: ['name', 'by', 'arrived'], sort: 'name' }] } })))
+  draw('Dock')
+}
+
 describe('a described view joins the list of views as the five do', () => {
   it('with a row after the five and its parts in the places every view has', () => {
     const before = allViews().map((row) => row.view)
@@ -226,15 +246,7 @@ describe('the example "Costs" on the stage', () => {
   })
 
   it('lists the shapes inside a shape under it, folded until its row is unfolded, and remembers what was unfolded', () => {
-    act(() => {
-      useDoc.getState().setDocument(ranWithInside().doc)
-      useRun.getState().setMotion('time')
-      useRun.getState().wantPart('load')
-      useRun.getState().rerun()
-    })
-    settle()
-    takeIn(costs((was) => ({ ...was, dock: { blocks: [{ block: 'table', of: 'shapes', columns: ['name', 'by', 'arrived'], sort: 'name' }] } })))
-    draw('Dock')
+    insideInTheDock()
     const names = (): string[] => [...host.querySelectorAll('tbody tr.sim-shapes-row')].map((row) => row.getAttribute('data-row') ?? '')
     expect(names()).toEqual(['agent', 'merged', 'reviewer', 'tickets'])
     const agent = host.querySelector<HTMLElement>('tbody tr[data-row="agent"]')!
@@ -249,6 +261,66 @@ describe('the example "Costs" on the stage', () => {
     expect(names()).toEqual(['agent', 'merged', 'reviewer', 'tickets'])
     // The unfolding a click made did not select the shape.
     expect(useUI.getState().selection.nodeIds).toEqual([])
+  })
+
+  it('unfolds a folded row with Arrow right and keeps the keyboard on it, goes in with the next, and comes back with Arrow left', () => {
+    insideInTheDock()
+    const lines = (): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('tbody tr.sim-shapes-row')]
+    const line = (id: string): HTMLElement => host.querySelector<HTMLElement>(`tbody tr[data-row="${id}"]`)!
+    act(() => line('agent').focus())
+    const unfold = pressed('ArrowRight')
+    expect(unfold.defaultPrevented).toBe(true)
+    expect(lines().map((row) => row.getAttribute('data-row'))).toEqual(['agent', 'agent/plan', 'agent/tool', 'merged', 'reviewer', 'tickets'])
+    expect(useAdded.getState().views['x-costs'].open).toEqual({ 'dock.0': ['agent'] })
+    expect(document.activeElement).toBe(line('agent'))
+    // On the unfolded row the same key goes to the first row inside.
+    pressed('ArrowRight')
+    expect(document.activeElement).toBe(lines()[lines().indexOf(line('agent')) + 1])
+    expect(document.activeElement).toBe(line('agent/plan'))
+    // Arrow left on a row inside goes to the row it is listed under, which stays unfolded.
+    pressed('ArrowLeft')
+    expect(document.activeElement).toBe(line('agent'))
+    expect(line('agent').getAttribute('aria-expanded')).toBe('true')
+    // On a row that holds nothing Arrow right is still the table's, and the keyboard stays.
+    act(() => line('merged').focus())
+    expect(pressed('ArrowRight').defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(line('merged'))
+    expect(useUI.getState().selection.nodeIds).toEqual([])
+  })
+
+  it('selects the row\'s shape on Space as on Enter', () => {
+    stage()
+    takeIn(costs())
+    draw('Dock')
+    const second = host.querySelectorAll<HTMLElement>('tbody tr.sim-shapes-row')[1]
+    act(() => second.focus())
+    expect(pressed(' ').defaultPrevented).toBe(true)
+    expect(useUI.getState().selection.nodeIds).toEqual([second.getAttribute('data-station')])
+  })
+
+  it('leaves a key alone that is pressed with Shift, Ctrl, Alt or Meta: it is not taken, moves nothing and selects nothing', () => {
+    stage()
+    takeIn(costs())
+    draw('Dock')
+    const [first] = host.querySelectorAll<HTMLElement>('tbody tr.sim-shapes-row')
+    act(() => first.focus())
+    for (const held of [{ shiftKey: true }, { ctrlKey: true }, { altKey: true }, { metaKey: true }]) {
+      for (const key of ['ArrowDown', 'Enter']) expect(pressed(key, held).defaultPrevented).toBe(false)
+      expect(document.activeElement).toBe(first)
+    }
+    expect(useUI.getState().selection.nodeIds).toEqual([])
+  })
+
+  it('leaves Page down and Page up to the browser: neither is taken and the keyboard stays on its row', () => {
+    stage()
+    takeIn(costs())
+    draw('Dock')
+    const [first] = host.querySelectorAll<HTMLElement>('tbody tr.sim-shapes-row')
+    act(() => first.focus())
+    for (const key of ['PageDown', 'PageUp']) {
+      expect(pressed(key).defaultPrevented).toBe(false)
+      expect(document.activeElement).toBe(first)
+    }
   })
 
   it('draws the blocks of a side tab with the same parts: facts as Observe draws them, a table as Simulate draws it', () => {

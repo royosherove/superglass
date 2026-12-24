@@ -390,11 +390,11 @@ describe('what an operation says of a text', () => {
     expect(OP_NAMES.filter((op) => examplesOf(op).some((example) => movesOne(op, example)))).toEqual(MOVES_BETWEEN_DIAGRAMS)
   })
 
-  it('of the examples here, an operation around which the layers are not counted leaves no layer of any diagram with fewer things than it had; an updateShape that names "layer" or "in", also as null, is counted', () => {
+  it('of the examples here, an operation around which the layers are not counted (addShape, connect, updateConnector, markIntended, an updateShape that names no "layer" and no "in", a setSankey that names no "replace") leaves no layer of any diagram with fewer things than it had; an updateShape that names "layer" or "in", also as null, and a setSankey that names "replace", as true, false or null, are counted', () => {
     const onLayers = (doc: ArchDocument): Map<string | null, Record<string, number>> => new Map(liveDiagrams(doc).map(({ id, content }) => [id, thingsOnLayers(content.nodes)] as const))
     const stood = onLayers(PLAIN)
     const notCounted = OP_NAMES.flatMap((op) => examplesOf(op).filter((example) => takesNothingOffALayer(op, example)).map((example) => ({ op, example })))
-    expect(new Set(notCounted.map(({ op }) => op))).toEqual(new Set(['addShape', 'connect', 'updateShape']))
+    expect(new Set(notCounted.map(({ op }) => op))).toEqual(new Set(['addShape', 'connect', 'updateShape', 'updateConnector', 'setSankey', 'markIntended']))
     for (const { op, example } of notCounted) {
       const stands = onLayers(applyOps(PLAIN, [{ op, ...example }]).doc)
       for (const [diagram, layers] of stood) {
@@ -402,6 +402,7 @@ describe('what an operation says of a text', () => {
       }
     }
     for (const named of [{ layer: 'top' }, { layer: null }, { in: 'Zone' }, { in: null }]) expect(takesNothingOffALayer('updateShape', { shape: 'a', ...named }), JSON.stringify(named)).toBe(false)
+    for (const replace of [true, false, null]) expect(takesNothingOffALayer('setSankey', { sankey: 'flows', replace }), `replace ${replace}`).toBe(false)
   })
 
   const all: Walked = { reds: [], fields: [], sentences: 0 }

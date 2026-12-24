@@ -80,6 +80,21 @@ describe('how often a batch counts the things on the layers', () => {
     expect(walkedBy(SMALL, [{ op: 'removeShape', shape: 'a' }])).toEqual([5, 2, 4, 2])
   })
 
+  it('updateConnector, a setSankey that names no "replace" and markIntended count none; a setSankey that names "replace" counts every diagram before it and after it', () => {
+    // "Mill race": the small drawing with a connector on its page and a Sankey of two bars beside it.
+    const doc = applyOps(SMALL, [
+      { op: 'connect', id: 'ab', from: 'a', to: 'b' },
+      { op: 'setSankey', id: 'race', links: [{ from: 'Sluice', to: 'Wheel pit', value: 4 }] },
+    ]).doc
+    const widened = { op: 'setSankey', sankey: 'race', links: [{ from: 'Sluice', to: 'Tail water', value: 1 }] }
+    expect(walkedBy(doc, [{ op: 'updateConnector', connector: 'ab', label: 'fed' }, widened, { op: 'markIntended' }, { op: 'updateConnector', connector: 'ab', reverse: true }])).toEqual([])
+    const onPage = Object.keys(doc.nodes).length
+    for (const replace of [true, false]) {
+      const again = { op: 'setSankey', sankey: 'race', links: [{ from: 'Sluice', to: 'Wheel pit', value: 5 }], replace }
+      expect(walkedBy(doc, [again]), `replace ${replace}`).toEqual([onPage, 2, onPage, 2])
+    }
+  })
+
   it('the answer of an updateShape that takes the last shape off a layer says that the layer went', () => {
     const { results, doc } = applyOps(SMALL, [{ op: 'updateShape', shape: 'c', layer: SMALL.groundLayerId }])
     expect(results[0].say).toBe('The layer “Top” had nothing left on it and was removed. Undo brings it back.')

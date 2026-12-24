@@ -9,6 +9,7 @@ import { answerNotNow } from '../../extend/open'
 import { addedToast } from '../../extend/words'
 import { Button, cx, EmptyState, IconButton, Tooltip } from '../../kit'
 import { Facts } from '../observe/panel/LookTable'
+import { keyOnFoldRow } from '../simulate/dock/foldRowKeys'
 import { selectStation } from '../simulate/session'
 import { stageOfRun } from '../simulate/stageNotes'
 import { useEntry } from './entries'
@@ -100,8 +101,9 @@ function TableBlock({ view, table, nothing }: { view: string; table: FilledTable
   const listed = unfolded(table.rows, new Set(open))
   const anyInside = table.rows.some((row) => row.holds > 0)
   const stop = listed.find((row) => row.id === cursor)?.id ?? listed.find((row) => row.station !== null && lit.has(row.station))?.id ?? listed[0]?.id ?? null
-  // As in Simulate's table: the arrows walk the rows, Arrow right and left unfold and fold, Enter or Space selects
-  // the row's shape; Esc is the kit's and gives the keys back to the stage.
+  // The keys of Simulate's table, asked of the same function (`keyOnFoldRow`): the arrows walk the rows, Arrow right
+  // and left unfold and fold, Enter or Space selects the row's shape. This table takes no page key. Esc is the
+  // kit's and gives the keys back to the stage.
   const onKeyDown = (e: KeyboardEvent<HTMLTableSectionElement>): void => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
     const id = (e.target as HTMLElement).closest('tr')?.getAttribute('data-row')
@@ -109,37 +111,16 @@ function TableBlock({ view, table, nothing }: { view: string; table: FilledTable
     if (at < 0) return
     const row = listed[at]
     const isOpen = row.holds > 0 && open.includes(row.id)
-    let to = at
-    switch (e.key) {
-      case 'ArrowDown':
-        to = at + 1
-        break
-      case 'ArrowUp':
-        to = at - 1
-        break
-      case 'Home':
-        to = 0
-        break
-      case 'End':
-        to = listed.length - 1
-        break
-      case 'ArrowRight':
-        if (row.holds > 0 && !isOpen) useAdded.getState().fold(view, table.key, row.id, true)
-        else if (row.holds > 0) to = at + 1
-        break
-      case 'ArrowLeft':
-        if (isOpen) useAdded.getState().fold(view, table.key, row.id, false)
-        else if (row.under !== null) to = listed.findIndex((one) => one.id === row.under)
-        break
-      case 'Enter':
-      case ' ':
-        e.preventDefault()
-        e.stopPropagation()
-        choose(row)
-        return
-      default:
-        return
+    const answer = keyOnFoldRow(e.key, listed, at, isOpen)
+    if (answer === null) return
+    if (answer.does === 'choose') {
+      e.preventDefault()
+      e.stopPropagation()
+      choose(row)
+      return
     }
+    if (answer.does === 'fold') useAdded.getState().fold(view, table.key, row.id, answer.open)
+    const to = answer.does === 'go' ? answer.to : at
     // The key is the table's whether or not there is a row further on: it never moves a shape or the view.
     e.preventDefault()
     e.stopPropagation()

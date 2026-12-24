@@ -70,8 +70,8 @@ function stage(doc: ArchDocument = lineWithReviewer(), scenario: Partial<Omit<Sc
   return id
 }
 
-function key(el: HTMLElement, name: string): KeyboardEvent {
-  const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })
+function key(el: HTMLElement, name: string, held: KeyboardEventInit = {}): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', { ...held, key: name, bubbles: true, cancelable: true })
   act(() => {
     el.dispatchEvent(event)
   })
@@ -100,6 +100,16 @@ function withInside(): ArchDocument {
       { id: 'toMerged', from: 'agent', to: 'merged' },
     ],
     { tools: { shapes: [{ id: 'tool', label: 'Tool call', by: 'code', workers: 1, takes: 600 }], connectors: [] } },
+  )
+}
+
+/** A source and eleven benches in a row: twelve rows, more than a page of the table. */
+function twelveInARow(): ArchDocument {
+  const benches = Array.from({ length: 11 }, (_, at) => ({ id: `bench${at + 1}`, label: `Bench ${at + 1}`, by: 'code' as const, workers: 1, takes: 60 }))
+  const ids = ['parcels', ...benches.map((bench) => bench.id)]
+  return factoryDoc(
+    [{ id: 'parcels', label: 'Parcels', role: 'source', by: 'system', makes: 'task', every: 1800, varies: 1 }, ...benches],
+    benches.map((bench, at) => ({ id: `to-${bench.id}`, from: ids[at], to: bench.id })),
   )
 }
 
@@ -304,6 +314,14 @@ describe('the line "was" under a row (10.4)', () => {
     expect(selected()).toEqual(['agent'])
     expect(wasOf('agent')!.classList.contains('is-selected')).toBe(true)
   })
+
+  it('takes no key: one pressed on it is not the table\'s and selects nothing', () => {
+    stage()
+    const run = useRun.getState().run!
+    act(() => useRun.getState().compare({ run: { ...run, id: 'other' }, name: 'Before my last change' }))
+    for (const name of ['ArrowDown', 'End', 'Enter', ' ']) expect(key(wasOf('agent')!, name).defaultPrevented).toBe(false)
+    expect(asked()).toEqual([])
+  })
 })
 
 describe('the keys and a click', () => {
@@ -327,6 +345,46 @@ describe('the keys and a click', () => {
     expect(rows().filter((row) => row.tabIndex === 0)).toEqual([first])
     expect(all('[tabindex="0"]')).toEqual([first])
     expect(first.hasAttribute('data-sim-dock-first')).toBe(true)
+  })
+
+  it('go eight rows with Page down and Page up, stop at the first and the last row, and select nothing', () => {
+    stage(twelveInARow())
+    const listed = rows()
+    expect(listed).toHaveLength(12)
+    const [first] = listed
+    const last = listed.at(-1)!
+    act(() => first.focus())
+    // Eight rows on from the first: the ninth.
+    const down = key(first, 'PageDown')
+    expect(down.defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(listed[8])
+    // Fewer than eight are left: the last row, and there the key is still the table's.
+    key(listed[8], 'PageDown')
+    expect(document.activeElement).toBe(last)
+    expect(key(last, 'PageDown').defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(last)
+    // Eight rows back from the twelfth: the fourth.
+    key(last, 'PageUp')
+    expect(document.activeElement).toBe(listed[3])
+    key(listed[3], 'PageUp')
+    expect(document.activeElement).toBe(first)
+    // Page up on the first row stays on it: Arrow up alone goes to the names of the columns.
+    const up = key(first, 'PageUp')
+    expect(up.defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(first)
+    expect(selected()).toEqual([])
+    expect(asked()).toEqual([])
+  })
+
+  it('leave a key alone that is pressed with Shift, Ctrl, Alt or Meta: it is not taken, moves nothing and selects nothing', () => {
+    stage()
+    const [first] = rows()
+    act(() => first.focus())
+    for (const held of [{ shiftKey: true }, { ctrlKey: true }, { altKey: true }, { metaKey: true }]) {
+      for (const name of ['ArrowDown', 'PageDown', 'Enter']) expect(key(first, name, held).defaultPrevented).toBe(false)
+      expect(document.activeElement).toBe(first)
+    }
+    expect(asked()).toEqual([])
   })
 
   it('reach the names of the columns with Arrow up from the first row, sort with Enter there, and come back with Arrow down', () => {
@@ -372,6 +430,18 @@ describe('the keys and a click', () => {
     await arrived()
     expect(selected()).toEqual(['model'])
     expect(rows().filter((row) => row.classList.contains('is-selected')).map((row) => row.dataset.station)).toEqual(['model'])
+  })
+
+  it('select the shape of the row on Space as on Enter', async () => {
+    stage()
+    const model = rowOf('model')
+    act(() => model.focus())
+    const space = key(model, ' ')
+    expect(space.defaultPrevented).toBe(true)
+    expect(asked()).toEqual(['model'])
+    await arrived()
+    expect(selected()).toEqual(['model'])
+    expect(rowOf('model').getAttribute('aria-selected')).toBe('true')
   })
 
   it('light the row of a shape that is selected on the stage, and bring it into view', () => {

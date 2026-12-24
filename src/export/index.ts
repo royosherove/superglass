@@ -534,6 +534,21 @@ function runOnStage(): Worked | null {
   return { run, graph, reader }
 }
 
+/**
+ * The run of a part that a text is written of, with the run it is set beside. It is the run on the stage when
+ * that is of this part, else one from the engine, with the what-if that is on the stage. Beside it stands the
+ * record the stage keeps beside its run, where the run on the stage is the one written of; else, with a what-if
+ * on the stage, the same part worked out with no what-if; else nothing.
+ */
+function workedBeside(part: 'lead' | 'load', scenario: Scenario): Worked & { was: FactoryRun | null } {
+  const staged = runOnStage()
+  const onStage = staged !== null && staged.run.part === part
+  const { run, graph, reader } = onStage ? staged : workOut(part)
+  const beside = onStage ? (useRun.getState().comparing?.run ?? null) : null
+  const was = beside ?? (stagedWhatIf(scenario) ? workOut(part, true).run : null)
+  return { run, graph, reader, was }
+}
+
 /** A range of a story's stops as it is taken: two whole numbers from 1, the second not below the first. Else none. */
 function stepRange(steps: unknown): [number, number] | undefined {
   if (!Array.isArray(steps) || steps.length !== 2) return undefined
@@ -567,17 +582,14 @@ export function storyBoard(steps?: [number, number]): Storyboard {
  * its own file; the results, the trace, the factory and the bottleneck say the names of the drawing as they were
  * typed, and each stands in the file in one fenced block of plain text around that text (`asPlainBlock`).
  *
- * The results are of the load: the run on the stage when that is what it is of, else one from the engine. With
- * a what-if they are compared with the record the stage holds beside its run, else with the same load and no
- * what-if. Their writer is handed the bottleneck of that load, so that "Worth a look" lists the findings about it
+ * The results are of the load: its run and the run it is set beside are `workedBeside`'s. Their writer is handed the bottleneck of that load, so that "Worth a look" lists the findings about it
  * as the trace, a run's text and the bottleneck's own text do. The trace reads the run on the stage, whichever part it is of, and with no run makes that part's. It
  * is of the piece of work in hand as Observe has it (11.3): the one that is followed, or the only one when the
  * run has one piece of work (the lead's run, which Build and Story play); with none in hand, the list of all work.
  *
  * The bottleneck is of the part the Bottleneck view plays: the load where the scenario has one, else its lead,
  * of which the text says what held that one piece of work and names no bottleneck (ai-factory-toc.md, T3.3 "No
- * load"). It is the run on the stage when that is of this part, else one from the engine, with the what-if that
- * is on the stage. Its verdict is the one Simulate's card says of that run (compared with what the card compares
+ * load"). Its run and the run it is set beside are `workedBeside`'s. Its verdict is the one Simulate's card says of that run (compared with what the card compares
  * it with), and what was tried is the runtime's trail of this load (`useRun.tried`) as the dock "Tried" lists it
  * (`triedRows`); of a run made with a what-if, that run and the run with no what-if beside it stand in the list
  * also where this session has not played them (`trailWith`), so the file is one text from whichever view it is asked.
@@ -590,13 +602,9 @@ export function exportText(what: Exclude<ExportWhat, 'diagram'>, steps?: [number
       // A movie is a film and never a text: said as every format an entry does not have is said.
       throw new Error(notExportedAs(what, 'md'))
     case 'results': {
-      const staged = runOnStage()
-      const onStage = staged !== null && staged.run.part === 'load'
-      const { run, graph, reader } = onStage ? staged : workOut('load')
       const scenario = openScenario()
+      const { run, graph, reader, was } = workedBeside('load', scenario)
       const whatIf = stagedWhatIf(scenario)
-      const beside = onStage ? (useRun.getState().comparing?.run ?? null) : null
-      const was = beside ?? (whatIf ? workOut('load', true).run : null)
       // The findings about the bottleneck stand in this list too, after the eight (ai-factory-toc.md,
       // T6.2): the bottleneck of the load written of, by the reading the runtime holds of a load
       // (the one rule, with Simulate's verdict of the run alone). Never of a scenario that sends one piece of
@@ -631,11 +639,7 @@ export function exportText(what: Exclude<ExportWhat, 'diagram'>, steps?: [number
       // work in it, and the rule would read that as a stream that keeps up.
       // A tour has no lead (2.3): nothing arrives in it, and its text stays the verdict's own sentence (T4.1 row 2).
       const part = hasLoad(scenario) || isTour(scenario) ? 'load' : 'lead'
-      const staged = runOnStage()
-      const onStage = staged !== null && staged.run.part === part
-      const { run, graph, reader } = onStage ? staged : workOut(part)
-      const beside = onStage ? (useRun.getState().comparing?.run ?? null) : null
-      const was = beside ?? (stagedWhatIf(scenario) ? workOut(part, true).run : null)
+      const { run, graph, reader, was } = workedBeside(part, scenario)
       const said = verdict(run, graph, reader, was)
       // Of a load made with a what-if, set beside the same load with no what-if: how many stood in line at the
       // end of each, at the shape work waited at for longest in this one. The writer has one record; with both

@@ -13,6 +13,7 @@ import { verdict } from '../model/verdict'
 import { selectStation } from '../session'
 import { stageOfRun } from '../stageNotes'
 import { useSimulate } from '../store'
+import { keyOnFoldRow } from './foldRowKeys'
 import { knownColumn, rowsAbove, SHAPE_COLUMNS, shapeRows, sortedWords, unfoldedRows } from './shapeRows'
 import type { Ending, ShapeCells, ShapeColumn, ShapeRow } from './shapeRows'
 import './shapes.css'
@@ -360,45 +361,16 @@ export function Shapes() {
     const at = id ? listed.findIndex((row) => row.id === id) : -1
     if (at < 0) return
     const row = listed[at]
-    let to = at
-    switch (e.key) {
-      case 'ArrowDown':
-        to = at + 1
-        break
-      case 'ArrowUp':
-        to = at - 1
-        break
-      case 'PageDown':
-        to = at + PAGE
-        break
-      case 'PageUp':
-        to = at - PAGE
-        break
-      case 'Home':
-        to = 0
-        break
-      case 'End':
-        to = listed.length - 1
-        break
-      case 'ArrowRight':
-        // Unfolds; on a row that is unfolded, goes to the first row inside it.
-        if (row.holds > 0 && !unfolded.has(row.id)) fold(row.id, true)
-        else if (row.holds > 0) to = at + 1
-        break
-      case 'ArrowLeft':
-        // Folds; on a row with nothing unfolded, goes to the row it is listed under.
-        if (row.holds > 0 && unfolded.has(row.id)) fold(row.id, false)
-        else if (row.under !== null) to = listed.findIndex((one) => one.id === row.under)
-        break
-      case 'Enter':
-      case ' ':
-        e.preventDefault()
-        e.stopPropagation()
-        choose(row)
-        return
-      default:
-        return
+    const answer = keyOnFoldRow(e.key, listed, at, row.holds > 0 && unfolded.has(row.id), PAGE)
+    if (answer === null) return
+    if (answer.does === 'choose') {
+      e.preventDefault()
+      e.stopPropagation()
+      choose(row)
+      return
     }
+    if (answer.does === 'fold') fold(row.id, answer.open)
+    const to = answer.does === 'go' ? answer.to : at
     // The key is the table's whether or not there is a row further on: it never moves a shape or the view.
     e.preventDefault()
     e.stopPropagation()
