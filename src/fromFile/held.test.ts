@@ -426,6 +426,16 @@ describe('a trace of OpenTelemetry whose attribute is named as a password is and
     expect(JSON.stringify([asCommand(text).seems, asChat(text).seems])).not.toContain(VALUE)
   })
 
+  it.each(['one line', 'blanks after the marks', 'a batch a line'] as const)('answers no at the line of the text where a name before it on the line is set to a hidden part, to the command and to the chat: %s', (writing) => {
+    const text = madeTrace([says('url.full', `http://127.0.0.1:15901/cb?access_${'to'}${'ken'}=<hidden>`), ATTRIBUTE], writing)
+    const behind = `${ABOVE}${text}`
+    for (const asked of [text, behind]) {
+      expect(asCommand(asked).seems).toEqual(stopped(asked))
+      expect(asChat(asked).seems).toEqual(stopped(asked))
+    }
+    expect(JSON.stringify([asCommand(text).seems, asChat(text).seems])).not.toContain(VALUE)
+  })
+
   it.each(WRITINGS)('answers no where the trace stands behind what an agent is handed, to the command and to the chat: %s', (writing) => {
     const text = `${ABOVE}${madeTrace([ATTRIBUTE], writing)}`
     expect(ABOVE.length).toBeGreaterThan(HANDED_MOST)

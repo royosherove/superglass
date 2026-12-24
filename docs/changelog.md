@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- The check for secrets reads the names on a line one after another, and stops at a password, a
+  secret, a token or a key that is set to a plain value there.
+- A bar of a Sankey that you placed by hand goes back to the Sankey when you let it go right beside
+  where the Sankey would put it. A bar that you drop exactly on its evenly spaced place in its column
+  stays there.
+- The example "Agent platform 2027" opens from a higher camera, so more of the names of its
+  shapes can be read and the pictures on its shapes are larger. Its three saved views keep their
+  names, and a copy you saved before opens as you saved it.
 - When a DOT file gives a node a size that cannot be used (zero, a negative number, a word), the
   shape gets its usual size and the message after opening now counts it. A diagram opened from an
   Excalidraw, a Gliffy or a DOT file is named after the file alone: no folder, and one space

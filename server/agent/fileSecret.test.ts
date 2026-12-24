@@ -98,6 +98,14 @@ describe('one file judged by its names and its text', () => {
     }
   })
 
+  it('a pair of a trace behind a name of its line that is set to no plain value stops the message once, and is said by the line of the text', () => {
+    const value = ['Made7Up', 'sorter', '0042'].join('-')
+    const text = madeTrace([attribute('db.statement', `UPDATE parcels SET reset_${'to'}${'ken'} = null WHERE id = 7`), attribute(`${'db.pass'}${'word'}`, value)], 'one line')
+    expect(judged('/srv/depot/trace.json', text)).toEqual({ stop: { seems: { line: 1, looks: 'a password set to a plain value under its name', mayBeSent: true }, ofLink: false, again: true }, plainText: true })
+    expect(says('/srv/depot/trace.json', text)).toBe(`"trace.json" seems to hold a secret (line 1: a password set to a plain value under its name), ${AGAIN}`)
+    expect(says('/srv/depot/trace.json', text)).not.toContain(value)
+  })
+
   it('a Terraform file is judged by its blocks too: a short name set to a plain text in an environment, a field of a private key and the text of a kept secret stop the message once and are said by their line', () => {
     const value = ['Made7Up', 'sorter', '0042'].join('-')
     const worker = `resource "aws_lambda_function" "sorter" {\n  environment {\n    variables = {\n      SORTER_PASS = "${value}"\n    }\n  }\n}\n`

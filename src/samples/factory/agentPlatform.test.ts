@@ -7,9 +7,10 @@ import { DEFAULT_EDGE_STYLE, resolveEdgeFlow } from '../../model/defaults'
 import { BUILT_IN_SCENARIOS, connectDefaults, defaultLinkRole, LINK_ROLE_STYLE, resolveEdgeFactory, resolveNodeFactory, scenariosOf } from '../../model/factory'
 import { footprintBounds, nodeBaseY, rotateLocal, sheetRect } from '../../model/geometry'
 import { layerElevation } from '../../model/layers'
-import type { ArchDocument, EdgeFactory, EdgeItem, EdgeStyle, LinkRole, NodeFactory, NodeItem } from '../../model/types'
+import type { ArchDocument, CameraPose, EdgeFactory, EdgeItem, EdgeStyle, LinkRole, NodeFactory, NodeItem } from '../../model/types'
+import { parseDocument, serializeDocument } from '../../model/validate'
 import { badgeBox, badgeClears, badgeSpot, pinUnder } from '../../scene/factory/badgeRules'
-import { BAR_ROOM, FULL_TAN } from '../../scene/stage/constants'
+import { BAR_CORNER, BAR_ROOM, FULL_TAN } from '../../scene/stage/constants'
 import { namePlate, plateCorners } from '../../scene/stage/sheets/namePlate'
 import { insetFrame, roughTabWidth, spanInside, TAB, tabLabel, tabSlide } from '../../scene/stage/sheets/tabSlide'
 import type { ClipPoint } from '../../scene/stage/sheets/tabSlide'
@@ -230,6 +231,8 @@ const lookAsMade = (role: LinkRole): Look => lookOf({ ...DEFAULT_EDGE_STYLE, ...
 
 /** That window and two shorter ones a person may well have: a maximised browser on a 1366 × 768 screen, and 1280 × 600. */
 const WINDOWS = [STAGE, stageOf(1366, 650), stageOf(1280, 600)] as const
+/** The stage of that window as the app has it: the bars above and below take 30 px more than `stageOf` says. */
+const STAGE_NOW: Stage = { width: STAGE.width, height: STAGE.height - 30 }
 /** The lines under the two sources as the stage paints them, in pixels of the stage: words 11 px high on their wash (6.4), measured in the app. */
 const LINE = { height: 18, monthEnd: 69, mailStream: 62 } as const
 /**
@@ -553,6 +556,27 @@ describe('agent-platform-2027, the drawing of 7.4 A', () => {
         }
       }
     }
+  })
+
+  it('shows every shape whole on "Overview" at 1280 × 720, above the bars at the foot of the stage and out of the corner of the view bars', () => {
+    const camera = cameraOf(doc.views[0].pose, STAGE_NOW)
+    const inSight = (point: Point): boolean => {
+      const onStage = point.x > 0 && point.x < STAGE_NOW.width && point.y > 0 && point.y < STAGE_NOW.height - BAR_ROOM
+      const underViewBars = point.x > STAGE_NOW.width - BAR_CORNER.width && point.y > STAGE_NOW.height - BAR_CORNER.height
+      return onStage && !underViewBars
+    }
+    const cut = Object.values(doc.nodes).filter((node) => !boxOf(doc, node, camera, STAGE_NOW).every(inSight))
+    expect(cut.map(nameOf)).toEqual([])
+  })
+
+  it('opens a copy that was saved with an earlier camera of "Overview" as it was saved: no repair, and its pose to the number', () => {
+    const earlier: CameraPose = { position: [3452, 4720, 3622], target: [-70, 390, 100], projection: 'perspective', zoom: 1 }
+    const saved: ArchDocument = { ...doc, views: doc.views.map((view, index) => (index === 0 ? { ...view, pose: earlier } : view)) }
+    const parsed = parseDocument(serializeDocument(saved))
+    expect(parsed.warnings).toEqual([])
+    expect(parsed.repairs).toBe(0)
+    expect(parsed.doc.views[0].pose).toEqual(earlier)
+    expect(parsed.doc).toEqual(saved)
   })
 
   it.each([CLASSIC_THEME, ...ARTWORK_THEMES])('stands the lines under Month-end and Mail stream apart on "Overview" in the %s theme, so that neither gives way, in a shorter window too', (theme) => {
