@@ -1,7 +1,7 @@
 import { artworkFor } from '../art/registry'
 import { artFootprint } from '../art/relief'
 import { rotateLocal } from '../model/geometry'
-import { radiusDrawn } from '../model/radiusWord'
+import { answersRadius, radiusDrawn } from '../model/radiusWord'
 import type { SaysRadius } from '../model/radiusWord'
 import type { NodeItem, ShapeKind, Vec2 } from '../model/types'
 
@@ -83,11 +83,12 @@ function cloudPoints(hw: number, hd: number, segments = 120): Vec2[] {
 
 /**
  * Corner radius used for rounded boxes of a given footprint. `drawn` is the radius that the shape's own style
- * answers (`radiusDrawn`): a box and a rounded box take it, at most half their short side, in place of their own.
+ * answers (`radiusDrawn`): the kinds that answer the word take it, at most half their short side, in place of
+ * their own. With nothing handed in a zone keeps its corner of 14, or a fifth of its short side.
  */
 export function cornerRadius(kind: ShapeKind, width: number, depth: number, drawn?: number): number {
   const m = Math.min(width, depth)
-  if ((kind === 'box' || kind === 'roundedBox') && drawn !== undefined && drawn > 0) return Math.min(drawn, m / 2)
+  if (answersRadius(kind) && drawn !== undefined && drawn > 0) return Math.min(drawn, m / 2)
   if (kind === 'roundedBox') return Math.min(16, m * 0.28)
   if (kind === 'zone') return Math.min(14, m * 0.2)
   if (kind === 'note' || kind === 'image') return Math.min(3, m * 0.1)

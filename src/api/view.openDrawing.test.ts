@@ -26,7 +26,7 @@ const mark = (...points: number[]): string => String.fromCodePoint(...points)
 describe('the action that opens another diagram of the workspace', () => {
   it('stands after "closeDiagram" in the list of actions, goes to one page as a breakpoint does, and is held back while a person presents', () => {
     expect(UI_ACTION_TYPES.slice(UI_ACTION_TYPES.indexOf('closeDiagram'), UI_ACTION_TYPES.indexOf('closeDiagram') + 2)).toEqual(['closeDiagram', 'openDrawing'])
-    expect(TO_ONE_PAGE).toEqual(['breakpoint', 'openDrawing'])
+    expect(TO_ONE_PAGE).toEqual(['breakpoint', 'openDrawing', 'open'])
     expect(HELD_WHILE_PRESENTING).toContain('openDrawing')
   })
 

@@ -86,7 +86,7 @@ describe('the word "tab" of the action that opens the diagram inside a shape', (
 
 describe('whether an action goes to one page alone', () => {
   it('says yes for the types of the list, which stays as it was', () => {
-    expect(TO_ONE_PAGE).toEqual(['breakpoint', 'openDrawing'])
+    expect(TO_ONE_PAGE).toEqual(['breakpoint', 'openDrawing', 'open'])
     for (const type of TO_ONE_PAGE) expect(goesToOnePage({ type })).toBe(true)
   })
 

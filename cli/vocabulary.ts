@@ -40,7 +40,7 @@ export interface OpDoc {
 export const GLOW_IS = `over ${GLOW_BOUNDS.least} up to ${GLOW_BOUNDS.most} (how strongly a soft halo in its own colour is drawn round it; null or 0 takes it off)`
 
 /** What the corner radius of the style of a shape is, said after its name. */
-export const RADIUS_IS = `over ${RADIUS_BOUNDS.least} up to ${RADIUS_BOUNDS.most} (how round the corners of a box or a rounded box are, in the units of its size; any other kind keeps the word and draws no round corner; null or 0 takes it off)`
+export const RADIUS_IS = `over ${RADIUS_BOUNDS.least} up to ${RADIUS_BOUNDS.most} (how round the corners of a box, a rounded box or a zone are, in the units of its size; any other kind keeps the word and draws no round corner; null or 0 takes it off)`
 
 /** What the three words of a gradient do in the style of a shape, said after their names: the directions and what each word lays. */
 export const SHAPE_GRADIENT_IS = `${FILL_DIRECTIONS.join('|')} (a gradient from fillFrom into fillTo, each a colour as fill takes it; fillTo alone starts at the colour the shape has, fillTo: null makes one colour again; ${FILL_OF_A_GRADIENT})`

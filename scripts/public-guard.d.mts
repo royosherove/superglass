@@ -40,7 +40,31 @@ export const ALLOWED_SENTENCES: readonly AllowedSentence[]
 /** What the pages of a checkout are held to: the sentences that stay. */
 export interface PageRules {
   allowed: readonly AllowedSentence[]
+  /** The tests that may name what is not published; none where it is left out. */
+  mayName?: readonly TestThatMayName[]
 }
+
+/** A test that names what is not published and may, with its reason in one line. */
+export interface TestThatMayName {
+  test: string
+  why: string
+}
+
+/**
+ * The tests of this repository that name what is not published: each asks first whether the path is there, or
+ * holds the name as a word of a rule and opens nothing. A row that excuses nothing fails the guard.
+ */
+export const TESTS_THAT_MAY_NAME: readonly TestThatMayName[]
+
+/** Whether a path is a published test: a file under src, server, cli, mcp, e2e or scripts whose name says `test` or `spec` before its ending, and which the list does not name. */
+export function isPublishedTest(path: string): boolean
+
+/**
+ * Each place where the code of a test names an entry of `NOT_PUBLISHED`, in the order of the lines: whole, in
+ * quoted parts that a comma or a plus joins, or by its first parts before a name where a quoted text of the
+ * test begins with the others. Comments and the titles of cases are not read.
+ */
+export function namedByATest(text: string): { line: number; entry: string }[]
 
 /** The files git tracks in a folder, or null where the folder is no git checkout. It throws where git names no file of a checkout. */
 export function trackedFiles(folder: string): string[] | null
@@ -109,7 +133,8 @@ export interface NotWalked {
  * `docs/README.md`, where the checkout has it, to a link for every page under `docs/`. A file that is no page
  * fails where it imports a path of `NOT_PUBLISHED` or hands one to a reader of files, as a quoted path; a page
  * fails where it links one, or names one outside an allowed sentence; a page of `PUBLISHED_ELSEWHERE` only
- * where the one is of `HISTORY`. A folder that is no git checkout is not walked. A checkout in which git names no file throws.
+ * where the one is of `HISTORY`. A published test fails where its code names a path of `NOT_PUBLISHED`, unless
+ * the rules list the test. A folder that is no git checkout is not walked. A checkout in which git names no file throws.
  */
 export function walkTracked(folder?: string, rules?: PageRules): Walked | NotWalked
 

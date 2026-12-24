@@ -32,6 +32,7 @@ import { programBegins } from './byProgram'
 import { FREE_HAND, handBusySaid, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
 import { applyRecord, recordNow } from './recordAsked'
+import { applyOpen } from './windowDoors'
 import { WOULD_FORGET_PERSONS_TAKE, wouldForgetPersonsTake } from './takeBeganBy'
 import { recordedInHand } from './recordedInHand'
 import { LOOP_NOT_PICKED } from '../api/homeLoopSaid'
@@ -686,11 +687,11 @@ function alwaysDoes(action: unknown): boolean {
   return a.type === 'view' && ['preset', 'fit', 'layers', 'saved', 'pose', 'zoom', 'pan', 'orbit', 'projection'].some((field) => a[field] !== undefined)
 }
 
-/** True for an action that asks nothing of the window: a message, the data flow, a breakpoint, a take of Record, and a playback that names no shape and no piece of work to go to. */
+/** True for an action that asks nothing of the window: a message, the data flow, a breakpoint, a take of Record, a window of the app, which moves no camera, and a playback that names no shape and no piece of work to go to. */
 function leavesWindow(action: unknown): boolean {
   if (typeof action !== 'object' || action === null) return true
   const a = action as Record<string, unknown>
-  return a.type === 'toast' || a.type === 'flow' || a.type === 'breakpoint' || a.type === 'record' || (a.type === 'playback' && a.pick === undefined && a.follow === undefined)
+  return a.type === 'toast' || a.type === 'flow' || a.type === 'breakpoint' || a.type === 'record' || a.type === 'open' || (a.type === 'playback' && a.pick === undefined && a.follow === undefined)
 }
 
 /** True for an action that turns a slide and names nothing of what is said as opened: no interface, no view and no scenario. */
@@ -1270,6 +1271,8 @@ async function applyOne(action: unknown): Promise<boolean | string> {
       return applyFlow(a)
     case 'record':
       return applyRecord(a)
+    case 'open':
+      return applyOpen(a)
     default:
       return false
   }

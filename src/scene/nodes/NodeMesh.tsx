@@ -197,7 +197,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   // border. Made once for a shape of its size and width: a move, a hover and a selection make nothing anew.
   const plain = !figure && !relief && !namesModel(node)
   const { width, depth } = size
-  // The corner that a box or a rounded box draws where its style says a radius: every piece of the shape goes round it.
+  // The corner that a box, a rounded box or a zone draws where its style says a radius: every piece of the shape goes round it.
   const radius = radiusDrawn(kind, size, style)
   // What the outline of the shape is traced by: a zone's with its walls. Its line, its marks and its standing halo go round it.
   // A frame of dashes that the pen draws lies on the floor of its zone: there is no kerb under it.
@@ -212,7 +212,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   const line = useMemo(() => {
     if (!plain || !passes) return null
     const dashes = dashByHand && zoneDashesByHand({ width, depth, height }, style.strokeWidth, walls, dashByHand)
-    if (dashes) return outlineByHand(id, kind, { width, depth, height }, dashes.wide, passes, dashes)
+    if (dashes) return outlineByHand(id, kind, { width, depth, height }, dashes.wide, passes, dashes, radius)
     const outline = outlineByHand(id, kind, { width, depth, height }, style.strokeWidth, passes, undefined, radius)
     if (!outline || !filled) return outline
     const block = nameWide !== undefined && nameDeep !== undefined ? { x: 0, z: 0, width: nameWide, depth: nameDeep } : undefined

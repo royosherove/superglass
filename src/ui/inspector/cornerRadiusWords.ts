@@ -17,3 +17,9 @@ export const drawnLessSays = (drawn?: number): string => (drawn === undefined ? 
  * and the usual corners of a round kind are round. `kind` is the name of the kind whose usual corners are square.
  */
 export const squareCornersSay = (kind: string): string => `For square corners, change the shape to ${kind}`
+
+/**
+ * What the row says after such a 0 where what stays round is a zone: a zone made another kind is no zone, and
+ * the least corner that a shape is built with is square to the eye.
+ */
+export const SQUARE_ZONE_SAYS = 'For square corners on a zone, type 0.1'

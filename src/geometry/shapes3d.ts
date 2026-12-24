@@ -659,7 +659,7 @@ function piecesFor(arcLength: number, min: number, max: number): number {
  * (same radii, same corner radius, same starting point and direction) cut into more pieces: the shared
  * outline uses a fixed number, which shows as flat spots on a large circle or a corner seen at high zoom.
  * The two never differ by more than a fraction of a unit. `radius` is the corner radius that the shape's own
- * style answers (`cornerRadius` of outline.ts): the corners of a box and of a rounded box follow it.
+ * style answers (`cornerRadius` of outline.ts): the corners of a box, of a rounded box and of a zone follow it.
  */
 function shapeOutline(kind: ShapeKind, width: number, depth: number, radius?: number): Vec2[] {
   const hw = Math.max(0.5, width / 2)
@@ -675,7 +675,8 @@ function shapeOutline(kind: ShapeKind, width: number, depth: number, radius?: nu
     case 'note':
     case 'image': {
       const r = Math.max(0, Math.min(cornerRadius(kind, width, depth, radius), hw, hd))
-      if (r < 0.01) return footprintOutline(kind, width, depth)
+      // A corner under a hundredth is square for every piece of the shape, whatever corner its kind has by itself.
+      if (r < 0.01) return footprintOutline(kind, width, depth, radius)
       const pieces = piecesFor((Math.PI / 2) * r * 2, 4, 16)
       const out: Vec2[] = []
       // corner centres, each swept through a quarter turn clockwise: nw, ne, se, sw
@@ -855,7 +856,8 @@ function toParts(builders: Builders): NodeParts {
 
 /**
  * The parts of a body. With `run` its fill runs; null where the top of such a body would be cut into more
- * triangles than one may have. With `corner` the corners of a box and of a rounded box have that radius.
+ * triangles than one may have. With `corner` the corners of a box, of a rounded box and of a zone have that
+ * radius: the floor, the wall and the dashes of a zone go round it.
  */
 function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: number, dash: ShapeDash | undefined, run: BodyRun | null, corner: number | undefined): NodeParts | null {
   const { width, depth, height } = size
@@ -882,7 +884,7 @@ function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: nu
       // A zone that says a dash is its floor and its dashes (zoneWall.ts), with no wall and no line between them:
       // each dash a solid of its own in the wall's place, or, with walls not shown, a strip of the line laid on the slab.
       // In each of the three the floor comes first: it alone is fill, and it alone runs.
-      const outline = shapeOutline(kind, width, depth)
+      const outline = shapeOutline(kind, width, depth, corner)
       if (dash) {
         const walled = isWalled(kind, walls)
         const wide = walled ? zoneDashThick(size, strokeWidth, walls) : lineOn(strokeWidth, m)
@@ -985,8 +987,8 @@ export function kindHasBody(kind: ShapeKind): boolean {
  * wall, line and dashes stay as they are. On any other kind, where both
  * colours are the same, and where the shape is too large for a run or its top would be cut too often, the body
  * is the one that no run gives.
- * `radius` is the corner radius that the shape's own style answers (`radiusDrawn`): the corners of a box and of
- * a rounded box follow it; every other kind, and whoever hands nothing, has the body of the kind.
+ * `radius` is the corner radius that the shape's own style answers (`radiusDrawn`): the corners of a box, of a
+ * rounded box and of a zone follow it; every other kind, and whoever hands nothing, has the body of the kind.
  * Cached by kind, rounded size, stroke width, a zone's walls and dashes, the run and such a radius: the same
  * arguments return the same objects. Do not modify or dispose them.
  */

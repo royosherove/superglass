@@ -7,7 +7,7 @@ import { cornerRadius, footprintOutline, nodeFootprint, outlineExit } from './ou
 
 const ALL_KINDS = Object.keys(KINDS) as ShapeKind[]
 /** The kinds whose corner is the one handed in, written out here. */
-const TAKE: ShapeKind[] = ['box', 'roundedBox']
+const TAKE: ShapeKind[] = ['box', 'roundedBox', 'zone']
 const WIDE = 200
 const DEEP = 100
 
@@ -86,15 +86,22 @@ describe('the footprint of a shape whose style says a radius', () => {
 
   it('a rounded box with a radius takes it, and a kind that has no such corner keeps its outline', () => {
     expect(nodeFootprint(shape('roundedBox', 30))).toEqual(footprintOutline('box', 100, 100, 30))
-    for (const kind of ['ellipse', 'diamond', 'zone', 'note', 'cloud'] as const) expect(nodeFootprint(shape(kind, 30))).toEqual(footprintOutline(kind, 100, 100))
+    for (const kind of ['ellipse', 'diamond', 'note', 'cloud'] as const) expect(nodeFootprint(shape(kind, 30))).toEqual(footprintOutline(kind, 100, 100))
   })
 
   it('a style whose radius is no number draws the corners of the kind', () => {
     for (const word of ['30', true, null, {}, NaN, -4, 0]) expect(nodeFootprint(shape('box', word))).toEqual(footprintOutline('box', 100, 100))
   })
 
-  it('a connector that leaves a box on the diagonal ends on the arc of its corner', () => {
-    const end = outlineExit(nodeFootprint(shape('box', 30)), 1, 1)
+  it('a zone with a radius has the outline of a box with that radius, and a zone without keeps the corner of its kind', () => {
+    expect(nodeFootprint(shape('zone', 30))).toEqual(footprintOutline('box', 100, 100, 30))
+    expect(nodeFootprint(shape('zone'))).toEqual(footprintOutline('zone', 100, 100))
+    expect(cornerRadius('zone', WIDE, DEEP)).toBe(14)
+    expect(cornerRadius('zone', 40, 30)).toBe(6)
+  })
+
+  it.each(TAKE)('a connector that leaves a %s on the diagonal ends on the arc of its corner', (kind) => {
+    const end = outlineExit(nodeFootprint(shape(kind, 30)), 1, 1)
     // The arc is drawn in straight pieces: the end lies within the sag of one piece of the true arc.
     expect(fromCornerCentre(end, 100, 100, 30)).toBeGreaterThan(29.7)
     expect(fromCornerCentre(end, 100, 100, 30)).toBeLessThanOrEqual(30 + 1e-9)

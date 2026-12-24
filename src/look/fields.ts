@@ -206,7 +206,7 @@ export function keepIconMode(to: Answer, node: NodeItem, written: Partial<NodeSt
 
 /** For shapes that keep a corner radius that an operation wrote and are of a kind that draws none. */
 function radiusNotDrawnSays(shapes: number): string {
-  return `"radius" rounds the corners of a box and a rounded box: ${shapes} other ${shapes === 1 ? 'shape keeps' : 'shapes keep'} the word and ${shapes === 1 ? 'draws' : 'draw'} no corner radius.`
+  return `"radius" rounds the corners of a box, a rounded box and a zone: ${shapes} other ${shapes === 1 ? 'shape keeps' : 'shapes keep'} the word and ${shapes === 1 ? 'draws' : 'draw'} no corner radius.`
 }
 
 /** Says that a shape keeps the corner radius that an operation wrote on it and draws none: every kind keeps the word, as a file does. */

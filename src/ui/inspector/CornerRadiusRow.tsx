@@ -7,7 +7,7 @@ import type { NodeItem } from '../../model/types'
 import { Button, Field, NumberField, Tooltip } from '../kit'
 import { restyle } from '../shapeColours/write'
 import { oneUndoStep } from './bind'
-import { CORNER_RADIUS, CORNER_RADIUS_OF_SHAPES, drawnLessSays, REMOVE_CORNER_RADIUS, squareCornersSay } from './cornerRadiusWords'
+import { CORNER_RADIUS, CORNER_RADIUS_OF_SHAPES, drawnLessSays, REMOVE_CORNER_RADIUS, SQUARE_ZONE_SAYS, squareCornersSay } from './cornerRadiusWords'
 import { commonNumber, roundTo, unmix } from './mixed'
 
 /** The radius that the file holds for a shape, or nothing where it says none. */
@@ -25,11 +25,15 @@ function drawnLess(node: NodeItem): number | undefined {
 /** The name of the kind whose corners follow the word and are square where a shape says none; nothing where no kind is so. */
 const SQUARE_KIND = Object.values(KINDS).find(({ kind, size }) => answersRadius(kind) && cornerRadius(kind, size.width, size.depth) === 0)?.name
 
+/** A shape that a 0 leaves round: it says no radius and its kind draws a round corner. */
+const leftRound = (node: NodeItem): boolean => said(node) === undefined && shown(node) > 0
+
 /**
- * A shape that a 0 leaves round: it says no radius and its kind draws a round corner. A ready-made shape is
- * none: a change of its shape would make it a plain outline, which the line under the row must not lead to.
+ * One of them that the kind with square corners is named to. A ready-made shape is none: a change of its shape
+ * would make it a plain outline, which the line under the row must not lead to. A zone is none: made another
+ * kind it is no zone.
  */
-const staysRound = (node: NodeItem): boolean => said(node) === undefined && !fromLibrary(node) && shown(node) > 0
+const staysRound = (node: NodeItem): boolean => leftRound(node) && node.kind !== 'zone' && !fromLibrary(node)
 
 /**
  * The row over the shapes whose corners follow the word. The field says the number that the file holds, or the
@@ -38,7 +42,7 @@ const staysRound = (node: NodeItem): boolean => said(node) === undefined && !fro
  * both through the one writer of the word (`withRadius`), in one step of the store. Laying 0 takes the word off.
  * One line stands under the row at the most: while the stage draws one of them less round than it says, that;
  * else, after a number that is no length came through the field and one of them stays round, the name of the
- * kind with square corners. That try is remembered for these shapes alone, until a length lands or "Remove"
+ * kind with square corners, or, where what stays round is a zone, the number that draws a square corner. That try is remembered for these shapes alone, until a length lands or "Remove"
  * is pressed. The row is stacked, its label over its controls: beside the label the right bar has no room for
  * the number and the whole word of the button.
  */
@@ -55,7 +59,9 @@ function Standing({ shapes }: { shapes: readonly NodeItem[] }) {
   }
   const hint = () => {
     if (less.length > 0) return drawnLessSays(shapes.length === 1 ? roundTo(less[0], 2) : undefined)
-    return tried === these && SQUARE_KIND !== undefined && shapes.some(staysRound) ? squareCornersSay(SQUARE_KIND) : undefined
+    if (tried !== these) return undefined
+    if (SQUARE_KIND !== undefined && shapes.some(staysRound)) return squareCornersSay(SQUARE_KIND)
+    return shapes.some((node) => node.kind === 'zone' && leftRound(node)) ? SQUARE_ZONE_SAYS : undefined
   }
 
   return (

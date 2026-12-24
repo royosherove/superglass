@@ -21,6 +21,9 @@ const SAYS_SOMETHING = /[\p{L}\p{N}]/u
 /** True when words say something, the letters of their addresses apart. */
 const saysSomething = (words: string): boolean => SAYS_SOMETHING.test(withoutAddresses(words))
 
+/** True where the message of a running turn says something that the person typed themselves: the one rule of this file. */
+const typedByPerson = (message: string | null, suggested: readonly string[]): boolean => message !== null && saysSomething(message) && saysSomething(ownWords(message, suggested))
+
 /** What the agent of a chat is told where it asks for a presentation in another drawing than the one its running turn is about. */
 export const NOT_IN_THIS_DRAWING = 'Not started: the agent starts a presentation only in the drawing that its chat is about. Do not try again in this turn. Tell the person to open that drawing and ask there.'
 
@@ -30,6 +33,21 @@ export const NOT_IN_THIS_DRAWING = 'Not started: the agent starts a presentation
  * of it that the app wrote and the person only sent.
  */
 export function presentRefused(message: string | null, suggested: readonly string[] = []): string | null {
-  if (message !== null && saysSomething(message) && saysSomething(ownWords(message, suggested))) return null
+  if (typedByPerson(message, suggested)) return null
   return 'Not started: the agent starts a presentation only while it answers a message that the person typed themselves. Do not try again in this turn. Tell the person that they can ask you for a presentation in a message of their own.'
+}
+
+/**
+ * A WINDOW OF THE APP FROM THE AGENT OF A CHAT is held to the same rule: a window takes the keyboard of the
+ * person, so the agent opens one only while it answers a message that the person typed themselves, in the
+ * drawing that its chat is about. Each sentence is under 200 letters: the line of the chat cuts a reason there.
+ */
+export const WINDOW_NOT_TYPED = 'Not opened: the agent opens a window only while it answers a message that the person typed themselves. Do not try again in this turn. Tell the person to ask for it in a message of their own.'
+
+/** What the agent of a chat is told where it asks for a window in another drawing than the one its running turn is about. */
+export const WINDOW_NOT_IN_THIS_DRAWING = 'Not opened: the agent opens a window of the app only in the drawing that its chat is about. Do not try again in this turn. Tell the person to open that drawing and ask there.'
+
+/** Why the agent of a chat may not open a window of the app now, in a sentence for the agent; null when it may. The arguments are those of `presentRefused`. */
+export function windowRefused(message: string | null, suggested: readonly string[] = []): string | null {
+  return typedByPerson(message, suggested) ? null : WINDOW_NOT_TYPED
 }

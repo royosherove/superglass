@@ -35,7 +35,7 @@ import { REQUEST_SECONDS } from '../src/api/inTurn'
 import type { Place } from '../src/api/inTurn'
 import type { UiAction, UiFactoryView, UiFollow, ViewState } from '../src/api'
 import { wellFormed } from '../src/api/fields'
-import { UI_ACTION_TYPES, addedViewPlays, addedViewRefused, didSomething, goesToOnePage, innerDiagram, isAddedViewId, personNowSees, readDid } from '../src/api/view'
+import { OPEN_NAMES_NO_OTHER_DIAGRAM, UI_ACTION_TYPES, addedViewPlays, addedViewRefused, didSomething, goesToOnePage, innerDiagram, isAddedViewId, personNowSees, readDid } from '../src/api/view'
 import { show, showBare } from '../src/api/fields'
 import type { UiView } from '../src/api/view'
 import { variableValue } from '../src/api/variables.mjs'
@@ -924,11 +924,13 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if (error instanceof UiActionError) throw new HttpError(400, error.message)
         throw error
       }
-      // A list that names a chat comes from the tool of that chat's agent: such an agent starts a presentation only
-      // in a turn that the person typed about this diagram (./agent/presentHold.ts). A list that names none is a person's own program.
+      // A window opens over the diagram that the page shows: one that names another diagram is refused, before any page is told.
+      if (named !== undefined && diagram !== open && actions.some((action) => action.type === 'open')) throw new HttpError(400, OPEN_NAMES_NO_OTHER_DIAGRAM)
+      // A list that names a chat comes from the tool of that chat's agent: such an agent starts a presentation, and opens a window of the app,
+      // only in a turn that the person typed about this diagram (./agent/presentHold.ts). A list that names none is a person's own program.
       const chat = isRecord(body) ? body.chat : undefined
       if (chat !== undefined && typeof chat !== 'string') throw new HttpError(400, '"chat" must be the id of the chat whose agent asks.')
-      const held = chat !== undefined && actions.some((action) => action.type === 'factory' && action.present === true) ? agent.presentRefused(chat, id) : null
+      const held = chat === undefined ? null : actions.some((action) => action.type === 'factory' && action.present === true) ? agent.presentRefused(chat, id) : actions.some((action) => action.type === 'open') ? agent.windowRefused(chat, id) : null
       if (held !== null) throw new HttpError(403, held)
       // Another diagram of the workspace, which the last action of a list may name: the workspace is asked for it by its id before any page is told.
       const last = actions.at(-1)

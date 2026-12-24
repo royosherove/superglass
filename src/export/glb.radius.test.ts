@@ -31,6 +31,27 @@ function reachIntoCorner(body: THREE.Object3D): number {
   return reach
 }
 
+describe('the body of a zone in a 3D model file', () => {
+  it('goes round the radius that the style of the zone says: its floor and its wall', () => {
+    const doc = createDocument('Corners')
+    doc.nodes.n_yard = createNode({ id: 'n_yard', layerId: doc.layers[0].id, kind: 'zone', label: 'Yard', size: SIZE, style: { radius: RADIUS } })
+    doc.nodes.n_lawn = createNode({ id: 'n_lawn', layerId: doc.layers[0].id, kind: 'zone', x: 400, label: 'Lawn', size: SIZE })
+    const { root, dispose } = buildModel(doc)
+    const reaches = (name: string): number[] => {
+      const pieces: number[] = []
+      root.traverse((piece) => {
+        if (piece.name.startsWith(name) && (piece as THREE.Mesh).isMesh) pieces.push(reachIntoCorner(piece))
+      })
+      return pieces
+    }
+    expect(reaches('Yard').length).toBeGreaterThan(0)
+    for (const reach of reaches('Yard')) expect(reach).toBeLessThanOrEqual(RADIUS + 1e-2)
+    expect(Math.max(...reaches('Yard'))).toBeGreaterThan(RADIUS - 1)
+    expect(Math.max(...reaches('Lawn'))).toBeGreaterThan(RADIUS + 5)
+    dispose()
+  })
+})
+
 describe('the body of a box in a 3D model file', () => {
   it('has round corners where the style of the box says a radius, and square ones where it says none', () => {
     const { root, dispose } = buildModel(twoBoxes())

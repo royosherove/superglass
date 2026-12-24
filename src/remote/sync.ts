@@ -29,7 +29,7 @@ import { workspaceBehind } from '../ui/docTabs/behind'
 import { useDocTabs } from '../ui/docTabs/store'
 import { listed } from '../ui/wrap/words'
 import { GLIDE_MAX_SHAPES, GLIDE_MS, glideFrame, movedShapes, openAlong, settled } from './glide'
-import { FREE_HAND, shapeInHand, stageInHand, waitsForHand, whenHandFree } from './hand'
+import { FREE_HAND, handNow, shapeInHand, stageInHand, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
 import { forgetServer, pageHealth } from './health'
 import { liveFromServer } from './live'
@@ -38,6 +38,7 @@ import type { Renumbered } from './rebase'
 import { useRemote } from './status'
 import { applyAndTell, currentViewState, showDiagram, stageHeldForTalk } from './uiActions'
 import { onViewRest, viewMayMove, viewSettled } from './viewReach'
+import { asksWindow, droppedAsItArrives, namesAnotherDiagram, notAtOnceSaid } from './windowDoors'
 
 /**
  * The browser side of `superglass serve` (ARCHITECTURE §4.11, docs/api.md).
@@ -511,6 +512,8 @@ class Session {
   private reported = ''
   /** True while a list of view actions waits for the person's hand: what arrives meanwhile waits its turn behind it, and says so. */
   private handAwaited = false
+  /** How many lists of view actions arrived and are not applied to their end yet. */
+  private listsInWork = 0
 
   /** Leave the stage as it is when it already shows this document (a tab attached to a diagram it just saved). */
   private readonly keep: boolean
@@ -768,6 +771,8 @@ class Session {
   /** Waits for the person's hand where a list needs it (./hand.ts); a numbered request is told that it waits. */
   private async handFor(list: readonly unknown[], request: number | undefined): Promise<HandAnswer> {
     if (!waitsForHand(list)) return FREE_HAND
+    // A window is opened at once or not at all: its list asks the hand once and never waits for it.
+    if (asksWindow(list)) return handNow() === 'free' ? FREE_HAND : { free: false, was: handNow() }
     const hand = await whenHandFree((doing) => {
       this.handAwaited = true
       this.answer(request, { waiting: doing })
@@ -984,7 +989,13 @@ class Session {
       }
       if (!Array.isArray(actions)) return
       const list: unknown[] = actions
+      // A list that asks for a window is judged as it arrives: where another action stands beside the open, its event names another diagram than the stage shows, the hand is busy or an earlier list is still in work it is dropped whole, and never taken up later.
+      // A change of another that is being fetched is in work too: a list waits behind it.
+      const arrivesAt = handNow()
+      const elsewhere = namesAnotherDiagram(diagram)
+      if (droppedAsItArrives(list, arrivesAt, this.listsInWork > 0 || this.reloading !== null, elsewhere)) return this.answer(request, { did: list.map(() => notAtOnceSaid(list, arrivesAt, elsewhere)) })
       const behind = this.handAwaited ? ' (waited behind an earlier request)' : ''
+      this.listsInWork++
       // One after another, and after any change that was announced before them: they may be about shapes it adds.
       this.actions = this.actions
         .then(async () => {
@@ -1003,6 +1014,9 @@ class Session {
         })
         .catch((error: unknown) => {
           console.error('A view action from the server could not be applied', error)
+        })
+        .finally(() => {
+          this.listsInWork--
         })
     })
     // Live events an agent or a script sent through the server (./live.ts): in their turn on the same chain.

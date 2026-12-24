@@ -113,6 +113,8 @@ export const ZONE_DASH_FRAME = {
   over: 4,
   /** The most dashes round a zone, for each point of its outline: with three for every four a dashed zone stays under one and a half usual solid zones, in triangles and in bytes. */
   aPoint: 0.75,
+  /** The fewest points that the most dashes are counted on: those of an outline whose four corners are as small as a body is built with. A zone with square corners is dashed as one whose corners are barely round, on the stage and in a saved file alike. */
+  pointsAtLeast: 20,
 } as const
 
 /**
@@ -179,7 +181,7 @@ export function zoneLineDashes(outline: readonly Vec2[], wide: number, dash: Sha
   const lengths = points.map((p, k) => Math.hypot(points[(k + 1) % points.length].x - p.x, points[(k + 1) % points.length].z - p.z))
   const around = lengths.reduce((sum, length) => sum + length, 0)
   const { ink, gap } = zoneDashLengths(wide, dash)
-  const count = Math.max(2, Math.min(Math.floor(points.length * ZONE_DASH_FRAME.aPoint), Math.round(around / (ink + gap))))
+  const count = Math.max(2, Math.min(Math.floor(Math.max(points.length, ZONE_DASH_FRAME.pointsAtLeast) * ZONE_DASH_FRAME.aPoint), Math.round(around / (ink + gap))))
   const period = around / count
   if (!(period > 0) || !Number.isFinite(period)) return { outline: [...outline], gaps: outline.map(() => false) }
   const inked = (period * ink) / (ink + gap)

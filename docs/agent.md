@@ -250,13 +250,18 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   the list only while there is room for it among the twenty, and to say in its answer what it kept. It has no tool that removes a kept run.
 - **The agent starts a presentation (the stage alone, which you walk slide by slide) only while it answers a message
   that you typed yourself**; a suggestion that you only pressed starts none. It turns a slide and ends a
-  presentation whenever you ask.
+  presentation whenever you ask. A window of the app is held the same way: the agent opens the shortcuts, the
+  tutorials, Settings, the roadmap, the factory folders or the picture of an explanation only while it answers a
+  message that you typed yourself, and only one window at a time. In such a turn the agent decides whether a
+  window helps: it may open one that you did not name. A window that it opened does nothing at Enter or Space,
+  and Escape closes it.
 - **What it cannot do.** It has no shell, and of the web only what you give it ([The web](#the-web)). It cannot read files unless you set a folder for it
   ([The folder the agent works in](#the-folder-the-agent-works-in)), and then it only reads: it never writes a
   file. It cannot export
   files, delete a diagram or open browser windows: those stay with you (the Export button of the app;
   `superglass delete <id>` on the command line). The settings that your browser keeps and your packs stay with
-  you as well: asked where one is, it names Settings and the tab, and it installs no pack. Two things in Settings
+  you as well: asked where one is, it names Settings and the tab, and opens Settings there when you ask it to; it
+  installs no pack. Two things in Settings
   it does change when you ask: the style guide, and what the Look tab saves with a drawing. It cannot switch the
   app between dark and light: asked for that, it names the command "Switch between dark and light". The dark or
   neon look of a drawing is another thing, saved with the drawing, and that it sets when you ask. It can take the last

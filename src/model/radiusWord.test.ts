@@ -52,7 +52,15 @@ describe('the radius that a shape draws', () => {
     expect(radiusDrawn('box', WIDE, undefined)).toBeUndefined()
   })
 
-  it.each<ShapeKind>(['zone', 'note', 'ellipse', 'image', 'text', 'art', 'diamond', 'cylinder'])('is nothing on the kind %s, which keeps the word', (kind) => {
+  it('is the word of a zone, never more than half of its shorter side, and follows the size that is shown', () => {
+    const yard = { width: 600, depth: 400 }
+    expect(radiusDrawn('zone', yard, { radius: 60 })).toBe(60)
+    expect(radiusDrawn('zone', yard, { radius: 250 })).toBe(200)
+    expect(radiusDrawn('zone', { width: 300, depth: 100 }, { radius: 250 })).toBe(50)
+    expect(radiusDrawn('zone', yard, {})).toBeUndefined()
+  })
+
+  it.each<ShapeKind>(['note', 'ellipse', 'image', 'text', 'art', 'diamond', 'cylinder'])('is nothing on the kind %s, which keeps the word', (kind) => {
     expect(radiusDrawn(kind, WIDE, { radius: 12 })).toBeUndefined()
   })
 
@@ -135,8 +143,8 @@ describe('the hands that lay the radius and take it off', () => {
 })
 
 describe('which kinds answer the radius of a style', () => {
-  it('a box and a rounded box answer, and no other kind of the list of kinds', () => {
-    expect(SHAPE_KINDS.filter(answersRadius).sort()).toEqual(['box', 'roundedBox'])
+  it('a box, a rounded box and a zone answer, and no other kind of the list of kinds', () => {
+    expect(SHAPE_KINDS.filter(answersRadius).sort()).toEqual(['box', 'roundedBox', 'zone'])
   })
 
   it.each(SHAPE_KINDS)('the kind %s draws a radius exactly where it answers', (kind) => {

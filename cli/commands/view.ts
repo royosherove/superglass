@@ -1,7 +1,7 @@
 import { FACTORY_LENS_IDS, FACTORY_VIEW_IDS } from '../../src/api'
 import { LONGEST_FOUND_ID, show, showId, showSome } from '../../src/api/fields'
 import { noPhasesSaid } from '../../src/api/phasesSaid'
-import { BREAKPOINT_VERBS, droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, PHASE_STEPS, phaseFromOutside, POSE_LIKE, presentsAlone, readSlide, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, SEND_3D_WITH_IT, SHOW_ONLY_FIELDS, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
+import { BREAKPOINT_VERBS, droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, PHASE_STEPS, phaseFromOutside, POSE_LIKE, presentsAlone, readSlide, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, SEND_3D_WITH_IT, SHOW_ONLY_FIELDS, SLIDE_WORDS, toldBack, WINDOW_WORDS, ZOOM_PERCENT } from '../../src/api/view'
 import type { ShowOnlyField, UiBreakpointVerb, UiSlide, ViewReport } from '../../src/api/view'
 import { jsonOf } from '../../src/model/line'
 import { NAME } from '../../src/name.mjs'
@@ -22,7 +22,7 @@ import { forgivingId, resolveWhere } from '../where'
  * this touches the diagram; it is sent to the tabs that have it open, so it needs the server.
  */
 
-const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', 'show', '2d', '3d', 'frame', 'zoom', 'pan', 'orbit', 'open', 'close', 'say', 'scenario', 'flow', 'breakpoint', 'present', 'record', 'phase', 'pose'] as const
+const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', 'show', '2d', '3d', 'frame', 'zoom', 'pan', 'orbit', 'open', 'close', 'say', 'scenario', 'flow', 'breakpoint', 'present', 'record', 'phase', 'pose', 'window'] as const
 type Verb = (typeof VERBS)[number]
 
 const VIEWPOINTS = ['iso', 'top', 'front', 'side']
@@ -376,6 +376,12 @@ export function viewActions(
         return usage(`"view pose" takes the whole camera after it as one JSON text, as "camera" of the view says it: '${POSE_LIKE}'.`)
       }
     }
+    case 'window': {
+      const [word, at, ...more] = rest
+      const what = WINDOW_WORDS.find((one) => one === word)
+      if (what === undefined || more.length > 0) return usage(`"view window" takes one of ${WINDOW_WORDS.join(', ')} after it, then a place where the window takes one, not ${rest.length === 0 ? 'nothing' : showSome(rest)}.`)
+      return [at === undefined ? { type: 'open', what } : { type: 'open', what, at }]
+    }
     case 'record': {
       const [word, ...more] = rest
       const does = RECORD_VERBS.find((one) => one === word)
@@ -406,7 +412,7 @@ export const viewCommand: Command = {
   name: 'view',
   group: 'Drawing',
   summary: 'see what is on screen in the app, or change it: select, show only, focus, hide a layer, frame, zoom, 2D / 3D',
-  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|show|2d|3d|frame|zoom|pan|orbit|open|close|say|scenario|flow|breakpoint|present|record|phase|pose] [arguments] [options]`,
+  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|show|2d|3d|frame|zoom|pan|orbit|open|close|say|scenario|flow|breakpoint|present|record|phase|pose|window] [arguments] [options]`,
   help: `With nothing after the diagram: says what the person who has it open in the app is looking at (the view,
 the inner diagram that is open, what is selected, what is shown, the phase in hand, the layers in focus,
 and while they present, which slide is up).
@@ -415,7 +421,7 @@ With a verb: changes that view in every tab that has the diagram open. The diagr
 changed, nothing is saved and there is nothing to undo. Needs the server ("${NAME.command} serve"), because the
 view lives in the app. The answer ends with what the person now sees. While they drag a shape, type,
 turn the view or have a dialog open, the command waits for their hand; after three seconds it is
-dropped whole and says so.
+dropped whole and says so. The verb window never waits: the window opens at once or is dropped at once.
 
   select [<shape>...]        select these shapes (ids or labels); none clears the selection
   show-only <shape>...       show only these shapes and the connectors between them, and frame them;
@@ -436,6 +442,12 @@ dropped whole and says so.
                              the diagram, up looks more from above, down more from the side
   open <shape>               open the diagram inside a shape
   close                      go back out of the inner diagram
+  window <name> [<place>]    open a window of the app on the person's page, as their own key or menu row
+                             does: shortcuts, tutorials, settings, roadmap, factoryFolders or
+                             explanationPicture; after settings a place (general, look, agent, packs,
+                             zoneWalls, cardStay, connections, textSize, hearing, voice), after tutorials
+                             the id of one, whose row the list opens at; nothing is closed or started,
+                             and nothing opens over a window that stands
   say <message>              show a short message on screen
   scenario <name>            go to the AI factory interface and take this scenario in hand; with its
                              options also open a view, choose the part that plays, put a what-if or a lens
@@ -586,6 +598,9 @@ Examples
     const [misplaced] = verb === 'show-only' ? [] : Object.keys(rule)
     if (misplaced !== undefined) throw new UsageError(`--${misplaced} goes with show-only and no shape after it: ${commandName()} view <diagram> show-only --family Agents`, 'view')
     if (verb !== 'flow' && (list(args, 'only').length > 0 || flag(args, 'all') === true)) throw new UsageError(`--only and --all go with flow: ${commandName()} view <diagram> flow play --only <shape>`, 'view')
+    // A window opens over the diagram that the tab shows, at once or not at all: no option of the view goes with it.
+    const beside = verb === 'window' ? Object.keys(viewCommand.options ?? {}).filter((name) => (Array.isArray(args.values[name]) ? list(args, name).length > 0 : args.values[name] !== undefined)) : []
+    if (beside.length > 0) throw new UsageError(`"view window" opens the window over the diagram that the tab shows and takes no option of the view: leave out ${beside.map((name) => `--${name}`).join(', ')}.`, 'view')
     const where = await resolveWhere(ctx.globals, ctx.io)
     if (where.kind !== 'server') {
       throw new CliError(

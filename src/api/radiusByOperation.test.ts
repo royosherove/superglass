@@ -59,7 +59,7 @@ function refusal(doc: ArchDocument, ...ops: Op[]): string {
 
 /** The clause that an answer gains for shapes that keep the word and draw no corner radius. */
 const keptNotDrawn = (shapes: number): string =>
-  `"radius" rounds the corners of a box and a rounded box: ${shapes} other ${shapes === 1 ? 'shape keeps' : 'shapes keep'} the word and ${shapes === 1 ? 'draws' : 'draw'} no corner radius.`
+  `"radius" rounds the corners of a box, a rounded box and a zone: ${shapes} other ${shapes === 1 ? 'shape keeps' : 'shapes keep'} the word and ${shapes === 1 ? 'draws' : 'draw'} no corner radius.`
 
 /** The lines that the second answer has and the first has not, each from the name of the field on. */
 const gained = (before: string[], after: string[]): string[] => after.filter((line) => !before.includes(line)).map((line) => line.slice(line.indexOf('"radius"')))
@@ -163,13 +163,24 @@ describe('a kind that draws no corner radius', () => {
     expect(gained(made(kind, {}).warnings, warnings)).toEqual(radiusDrawn(fresh.kind, fresh.size, fresh.style) === undefined ? [keptNotDrawn(1)] : [])
   })
 
-  it('the clause names the two kinds that draw one, and no other kind does', () => {
-    expect(SHAPE_KINDS.filter((kind) => radiusDrawn(kind, { width: 100, depth: 100 }, { radius: 9 }) !== undefined).sort()).toEqual(['box', 'roundedBox'])
+  it('the clause names the three kinds that draw one, and no other kind does', () => {
+    expect(SHAPE_KINDS.filter((kind) => radiusDrawn(kind, { width: 100, depth: 100 }, { radius: 9 }) !== undefined).sort()).toEqual(['box', 'roundedBox', 'zone'])
   })
 
-  it('updateShape says the clause for a zone and counts a second shape in the same line', () => {
+  it('updateShape and updateWhere on a zone gain no clause, and a sticky note that is written beside it is counted alone', () => {
+    const alone = run(bakery(), { op: 'updateShape', shape: 'shop', style: { radius: 9 } })
+    expect(radiusOf(alone.doc, 'shop')).toBe(9)
+    expect(gained([], alone.warnings)).toEqual([])
+    const ruled = run(bakery(), { op: 'updateWhere', shapes: { kind: 'zone' }, set: { style: { radius: 9 } } })
+    expect(radiusOf(ruled.doc, 'shop')).toBe(9)
+    expect(gained([], ruled.warnings)).toEqual([])
     const { doc, warnings } = run(bakery(), { op: 'updateShape', shape: 'shop', style: { radius: 9 } }, { op: 'updateShape', shapes: ['slip', 'oven'], style: { radius: 9 } })
     expect([radiusOf(doc, 'shop'), radiusOf(doc, 'slip'), radiusOf(doc)]).toEqual([9, 9, 9])
+    expect(gained([], warnings)).toEqual([keptNotDrawn(1)])
+  })
+
+  it('updateShape says the clause for a sticky note and counts a text in the same line', () => {
+    const { warnings } = run(bakery(), { op: 'updateShape', shape: 'slip', style: { radius: 9 } }, { op: 'updateShape', shapes: ['board', 'oven'], style: { radius: 9 } })
     expect(gained([], warnings)).toEqual([keptNotDrawn(2)])
   })
 
@@ -199,7 +210,7 @@ describe('updateWhere', () => {
   it('over every shape of the drawing counts in one line those that draw none', () => {
     const { doc, warnings } = run(bakeryOf(3), { op: 'updateWhere', shapes: {}, set: { style: { radius: 12 } } })
     expect(Object.values(doc.nodes).every((node) => node.style.radius === 12)).toBe(true)
-    expect(gained([], warnings)).toEqual([keptNotDrawn(4)])
+    expect(gained([], warnings)).toEqual([keptNotDrawn(3)])
   })
 })
 

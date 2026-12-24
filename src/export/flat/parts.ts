@@ -100,9 +100,10 @@ function zoneInPart(zone: FlatShape, content: Box, frame: Box): FlatShape | null
   if (width < MIN_ZONE || height < MIN_ZONE) return null
 
   // The dashes of a zone go round what is left of it: as wide as they were, where the cut zone has room, and closing anew.
+  // The corner is the one that the whole zone says, at most half the short side of what is left.
   const line = zone.parts.find((part) => part.role === DASHES_ROLE)
-  const dashes = zone.dash && line ? zoneDashes(width, height, line.strokeWidth, zone.dash) : undefined
-  const outlines = symbolParts('zone', width, height, dashes)
+  const dashes = zone.dash && line ? zoneDashes(width, height, line.strokeWidth, zone.dash, zone.radius) : undefined
+  const outlines = symbolParts('zone', width, height, dashes, zone.radius)
   // The pen drew the line of the whole zone: round what is left of it the line is exact, along the edge of its floor.
   const edge = outlines.find((outline) => outline.role === 'body') ?? outlines[0]
   const parts = zone.parts.map((part, index) => ({ ...part, path: (part.role === FREEHAND_ROLE ? edge : (outlines[index] ?? outlines[0])).path, ...(part === line && dashes && { strokeWidth: dashes.wide, dash: dashes.pattern }) }))

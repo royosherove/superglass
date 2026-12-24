@@ -106,6 +106,12 @@ export const NO_PAGE_FOR_TAB = 'No page has said what it shows of this diagram, 
 /** Why a list that asks a tab for the diagram inside a shape goes to one page, for `onePageSaid`. */
 export const TAB_ON_ONE_PAGE = 'a tab is given on one page'
 
+/** What a list that opens a window of the app is refused with there: a window stands on the page of one person. */
+export const NO_PAGE_FOR_WINDOW = 'No page has said what it shows of this diagram, or that page has closed. A window of the app is opened on one page: read the view first, then send the action again.'
+
+/** Why a list that opens a window of the app goes to one page, for `onePageSaid`. */
+export const WINDOW_ON_ONE_PAGE = 'a window of the app is opened on one page'
+
 /** What a list that goes to one page is refused with where that page is not there (`none`), and `why` it goes to one for `onePageSaid` (undefined: its own words for a breakpoint). */
 export interface OnePageWords {
   none: string
@@ -114,10 +120,12 @@ export interface OnePageWords {
 
 /**
  * The words of a list that goes to one page, by what sends it there: another diagram of the workspace where one
- * comes (`opensDrawing`), else a breakpoint where the list holds one, else the tab asked for a diagram inside a shape.
+ * comes (`opensDrawing`), else a window of the app where the list ends with one, else a breakpoint where the list
+ * holds one, else the tab asked for a diagram inside a shape.
  */
 export function onePageWords(opensDrawing: boolean, actions: ReadonlyArray<{ type: string }>): OnePageWords {
   if (opensDrawing) return { none: NO_PAGE_FOR_DRAWING, why: OPENS_ON_ONE_PAGE }
+  if (actions.at(-1)?.type === 'open') return { none: NO_PAGE_FOR_WINDOW, why: WINDOW_ON_ONE_PAGE }
   if (actions.some((action) => action.type === 'breakpoint')) return { none: NO_PAGE_FOR_BREAKPOINT, why: undefined }
   return { none: NO_PAGE_FOR_TAB, why: TAB_ON_ONE_PAGE }
 }

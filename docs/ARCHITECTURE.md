@@ -270,18 +270,21 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   together (`shapeBoxes`), so that the layers' heights are asked once for them all.
 - Footprint outlines for every kind: `geometry/outline.ts` (`footprintOutline`, `footprintPath`, `outlineExit`,
   `pointInOutline`, `personIcon`, `cornerRadius`, …). **The single source of truth for a shape's silhouette**: the 3D
-  extrusion, the outline stroke, connector anchoring and the 2D exporters all use it. A box and a rounded box whose
-  style says a `radius` have corners of that radius, at most half their short side: `radiusDrawn` of
+  extrusion, the outline stroke, connector anchoring and the 2D exporters all use it. A box, a rounded box and a zone
+  whose style says a `radius` have corners of that radius, at most half their short side, and the floor, the wall
+  and the dashes of a zone go round it: `radiusDrawn` of
   `model/radiusWord.ts` answers it for a shape, `nodeFootprint` asks it, and `cornerRadius`, `footprintOutline` and
   the builders of `geometry/shapes3d.ts` (`nodeParts`, `bodyOutlines`, `outlineLoops`, `flatTop`) take the answer as
   their last argument. With nothing handed in each answers the corners of the kind. The stage and the 3D model
   file hand it in. So do the saved SVG, PDF and deck: `export/flat/build.ts` asks once for each shape, and the
   flat shape carries the answer (`FlatShape.radius`) to its symbol, its pen line and its slide.
-  While a selected shape is a box or a rounded box (`answersRadius`), the Design tab shows the row "Corner
-  radius" after "Border" (`src/ui/inspector/CornerRadiusRow.tsx`, mounted by `ShapeColours`): the number that
+  While a selected shape is a box, a rounded box or a zone (`answersRadius`), the Design tab shows the row "Corner
+  radius" after "Border", over a zone after "Dashes" (`src/ui/inspector/CornerRadiusRow.tsx`, mounted by
+  `ShapeColours`): the number that
   the file holds or, where it says none, the corner of the kind, "Mixed" where the shapes differ, and "Remove"
-  while one says a radius, each in one undo step through `withRadius` on the boxes and rounded boxes alone;
-  after a 0 that left a plain rounded box round, one line under the row names the shape with square corners.
+  while one says a radius, each in one undo step through `withRadius` on the shapes of those kinds alone;
+  after a 0 that left a plain rounded box round, one line under the row names the shape with square corners,
+  and after a 0 that left a zone round the line says the number that gives a zone square corners.
 - Connector routes: `geometry/routing.ts` → `getRoutes(doc): Map<edgeId, RoutedEdge>` (memoised per document
   object, for the pictures its shapes have: when a set of pictures or official pictures come under a document
   that stays, the shapes whose picture is another are made anew (`shapeOf`, `picturesCount`), the lists, the

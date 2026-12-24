@@ -894,6 +894,29 @@ const WAYS: AgentWayTable['ways'] = {
   'voice.listen': { person: 'browser' },
   // Whether the answers of the agent are read aloud is kept by this browser alone.
   'voice.aloud': { person: 'hand' },
+  // The action "open" puts one of six windows on the page of the person, by the door of the command. It does less
+  // than the command: it never closes a window (the commands of the shortcuts, of the list of tutorials and of
+  // Settings are switches: the same command closes the window again); it opens over no window that stands; and
+  // the agent of the chat of the app is held to a turn that the person typed.
+  'help.shortcuts': { view: 'open' },
+  'help.tutorials': { view: 'open' },
+  // The command goes to the next tutorial of the view in hand. The action starts no tutorial: the agent names one, and the list opens at its row.
+  'help.learnView': { view: 'open' },
+  // A family: one command for each tutorial, which starts it. The action opens the list at its row and starts none.
+  'help.tutorial.': { view: 'open' },
+  'file.openFactoryFolder': { view: 'open' },
+  'file.settings': { view: 'open' },
+  'roadmap.show': { view: 'open' },
+  // The picture of the explanation of the selected item, shown large.
+  'explain.showPicture': { view: 'open' },
+  // Settings at one of its parts: the action names the part.
+  'settings.zoneWalls': { view: 'open' },
+  'settings.cardStay': { view: 'open' },
+  'settings.connections': { view: 'open' },
+  'settings.iconPacks': { view: 'open' },
+  'settings.textSize': { view: 'open' },
+  'voice.hearing': { view: 'open' },
+  'voice.choose': { view: 'open' },
 }
 
 const OWED: AgentWayTable['owed'] = {
@@ -915,11 +938,6 @@ const OWED: AgentWayTable['owed'] = {
   'sankey.bend.': 'bandBend',
   // The action of the data flow plays, pauses and stops it, and sends no burst.
   'flow.burst': 'unplanned',
-  // No action opens a window of the app on the page of the person: the shortcuts, the tutorials. A family: one command for each tutorial.
-  'help.shortcuts': 'open',
-  'help.tutorials': 'open',
-  'help.learnView': 'open',
-  'help.tutorial.': 'open',
   // The action of the playback sets no speed.
   'run.faster': 'playback',
   'run.slower': 'playback',
@@ -932,10 +950,8 @@ const OWED: AgentWayTable['owed'] = {
   // The signs for waiting work and the spotlight are kept by the page alone: no action sets them.
   'factory.waits': 'unplanned',
   'factory.present.spotlight': 'unplanned',
-  // No action opens a window of the app on the page of the person: the Export window, Settings.
+  // The action that opens a window of the app does not open the Export window.
   'file.export': 'open',
-  'file.openFactoryFolder': 'open',
-  'file.settings': 'open',
   // No action sets dark or light on the page of the person.
   'view.theme': 'page',
   // The action of the playback follows a piece of work and never lets go of one.
@@ -953,22 +969,11 @@ const OWED: AgentWayTable['owed'] = {
   // No operation sets the start point or the end point of a shape.
   'startEnd.start': 'points',
   'startEnd.end': 'points',
-  // No action opens a window of the app on the page of the person: the roadmap, the design document, the business case.
-  'roadmap.show': 'open',
+  // The action that opens a window of the app opens neither the design document nor the business case.
   'deliver.document': 'open',
   'deliver.case': 'open',
   // Plays a recorded request on the stage: no action plays one.
   'aws.playRecorded': 'unplanned',
-  // Opens the picture of an explanation in a window of its own.
-  'explain.showPicture': 'open',
-  // No action opens Settings at one of its parts.
-  'settings.zoneWalls': 'open',
-  'settings.cardStay': 'open',
-  'settings.connections': 'open',
-  'settings.iconPacks': 'open',
-  'settings.textSize': 'open',
-  'voice.hearing': 'open',
-  'voice.choose': 'open',
   // How the name of one shape is shown, whatever the drawing says, is written by hand alone: no operation writes it.
   'look.label.billboard': 'labelMode',
   'look.label.flat': 'labelMode',

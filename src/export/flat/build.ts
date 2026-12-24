@@ -397,7 +397,7 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   // Artwork brings its own lines: the shape's border does not apply to it.
   const art = node.kind === 'art' ? paintedArtwork(node, inkBackground) : null
   // A zone that says a dash is a frame of dashes with no line of its own (geometry/zoneWall.ts).
-  const dashes = isZone && style.dash ? zoneDashes(width, depth, style.strokeWidth, style.dash) : undefined
+  const dashes = isZone && style.dash ? zoneDashes(width, depth, style.strokeWidth, style.dash, radius) : undefined
   // A shape with a body of its own brings `solid`, the picture of its front (flat/solid.ts): no block is drawn under it.
   const strokeWidth = node.kind === 'text' || art || solid || dashes ? 0 : style.strokeWidth
   const stroke = strokeWidth > 0 ? lineColor(node, inkBackground, lineByHandInFlat(plan, node.kind)) : null

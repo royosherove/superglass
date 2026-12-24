@@ -223,7 +223,9 @@ with `--chat-id`, as the app's server starts one for the agent of a chat, `show_
 while that chat has a turn running whose message the person typed themselves; otherwise it answers "Not started:
 the agent starts a presentation only while it answers a message that the person typed themselves. Do not try again
 in this turn. Tell the person that they can ask you for a presentation in a message of their own."; it turns a
-slide and ends a presentation whenever it is asked.
+slide and ends a presentation whenever it is asked. In such a process `set_view` with `window` opens the window
+under the same rule, in the diagram that the chat is about, and otherwise answers one sentence that begins
+"Not opened:".
 
 | Tool | Arguments | For |
 | --- | --- | --- |
@@ -242,7 +244,8 @@ Every view tool ends its answer with what the person now sees ("The person now s
 15 %, 51 of 51 shapes in the window."), read from the page after it obeyed. **A view tool waits for the person's
 hand**: while they drag a shape, type, turn the view or have a dialog open, nothing moves; the answer then
 begins "Waited for the person's hand, then done." After three seconds the request is dropped whole and the
-answer is "The person's hand was busy (dragging): nothing was changed. Try again." `get_view` says the zoom,
+answer is "The person's hand was busy (dragging): nothing was changed. Try again." A window (`set_view` with
+`window`) never waits: it opens at once or is dropped at once, with that answer. `get_view` says the zoom,
 where they look from, how many shapes are in their window, the layers hidden on their screen and whether their
 hand is busy.
 How a model is told to choose (the server's instructions say this): to answer "show me…", "where is…", "only

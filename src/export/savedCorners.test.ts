@@ -2,11 +2,15 @@
 import { describe, expect, it, vi } from 'vitest'
 import { CLASSIC_THEME } from '../art/registry'
 import { cornerRadius, nodeFootprint, outlineExit } from '../geometry/outline'
+import { zoneWallThick } from '../geometry/zoneWall'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import { newSubDiagram } from '../model/diagrams'
 import type { ArchDocument, ShapeKind } from '../model/types'
 import { buildFlatDiagram } from './flat/build'
 import { FREEHAND_ROLE } from './flat/freehand'
+import { flatten } from './flat/path'
+import type { PathCommand } from './flat/path'
+import { DASHES_ROLE, WALL_ROLE, zoneDashes } from './flat/symbols'
 import type { FlatShape } from './flat/types'
 import { renderSvg } from './svg'
 import { slideObjects } from './testing/filesRead'
@@ -102,11 +106,11 @@ describe('the corner radius of a box in a saved file', () => {
     expect(trays[0]).toContain('prst="rect"')
   })
 
-  it('a connector that leaves such a box on the diagonal ends on the arc of its corner, where the stage ends it', () => {
+  it.each<ShapeKind>(['box', 'zone'])('a connector that leaves such a %s on the diagonal ends on the arc of its corner, where the stage ends it', (kind) => {
     const square = { width: 100, depth: 100 }
     const doc = createDocument('Corners')
     const layerId = doc.layers[0].id
-    doc.nodes.n_kettle = createNode({ id: 'n_kettle', layerId, kind: 'box', label: 'Kettle', size: square, style: { radius: OWN } })
+    doc.nodes.n_kettle = createNode({ id: 'n_kettle', layerId, kind, label: 'Kettle', size: square, style: { radius: OWN } })
     doc.nodes.n_tray = createNode({ id: 'n_tray', layerId, kind: 'box', x: 300, z: 300, label: 'Tray', size: square })
     doc.edges.e_pour = createEdge({ id: 'e_pour', source: 'n_kettle', target: 'n_tray', routing: 'straight' })
 
@@ -141,5 +145,110 @@ describe('the corner radius of a box in a saved file', () => {
     expect(shapesOf(kettle('box', OWN))[0].radius).toBe(OWN)
     expect(shapesOf(kettle('roundedBox', 4000))[0].radius).toBe(HALF_SHORT_SIDE)
     expect(shapesOf(kettle('ellipse', OWN))[0]).not.toHaveProperty('radius')
+  })
+})
+
+describe('the corner radius of a zone in a saved file', () => {
+  const YARD = { width: 600, depth: 400 }
+  const ROUND = 60
+  const USUAL = cornerRadius('zone', YARD.width, YARD.depth)
+
+  /** A drawing of one zone, "Yard", with this radius and this dash on its style. */
+  function yard(radius?: number, dash?: 'dashed' | 'dotted', theme: string = CLASSIC_THEME): ArchDocument {
+    const doc = createDocument('Yards')
+    doc.settings.shapeTheme = theme
+    doc.nodes.n_yard = createNode({ id: 'n_yard', layerId: doc.layers[0].id, kind: 'zone', label: 'Yard', size: YARD, style: { ...(radius !== undefined && { radius }), ...(dash && { dash }) } })
+    return doc
+  }
+
+  /** The objects of a deck's slide that are pieces of "Yard": its wall, its floor, its dashes. */
+  const yardInDeck = async (doc: ArchDocument): Promise<string[]> => (await slideObjects(doc)).filter((object) => object.name.startsWith('Yard')).map((object) => object.xml)
+
+  /** What each kind of saved file draws of "Yard". */
+  const YARD_FILES: Array<[what: string, drawn: (radius?: number, dash?: 'dashed' | 'dotted') => unknown]> = [
+    ['an SVG', (radius, dash) => outlinesOf(yard(radius, dash))],
+    ['a PDF', (radius, dash) => drawnInPdf(yard(radius, dash))],
+    ['a deck', (radius, dash) => yardInDeck(yard(radius, dash))],
+    ['an SVG drawn by hand', (radius, dash) => outlinesOf(yard(radius, dash, BY_HAND))],
+    ['a PDF drawn by hand', (radius, dash) => drawnInPdf(yard(radius, dash, BY_HAND))],
+  ]
+
+  /** How far the points of a closed line that lie in the square of the south-east corner of the yard are from the centre of the arc of `ROUND`. */
+  function inCorner(path: readonly PathCommand[], loop = 0): number[] {
+    const centre = { x: YARD.width / 2 - ROUND, y: YARD.depth / 2 - ROUND }
+    return flatten(path, 32)[loop].filter((p) => p.x > centre.x + 1e-6 && p.y > centre.y + 1e-6).map((p) => Math.hypot(p.x - centre.x, p.y - centre.y))
+  }
+
+  it.each(YARD_FILES)('%s draws a zone that says the corner of its kind as the zone that says none, with its wall and in dashes', async (_what, drawn) => {
+    expect(await drawn(USUAL)).toEqual(await drawn())
+    expect(await drawn(USUAL, 'dashed')).toEqual(await drawn(undefined, 'dashed'))
+  })
+
+  it.each(YARD_FILES)('%s draws a zone round the radius that it says, with its wall and in dashes, and a radius past half the short side as half the short side', async (_what, drawn) => {
+    for (const dash of [undefined, 'dashed'] as const) {
+      const round = await drawn(ROUND, dash)
+      expect(round).not.toEqual(await drawn(undefined, dash))
+      expect(await drawn(4000, dash)).toEqual(await drawn(YARD.depth / 2, dash))
+      expect(await drawn(4000, dash)).not.toEqual(round)
+    }
+  })
+
+  it('its floor, both edges of its wall and the middle line of its dashes go round one corner to a tenth of a unit', () => {
+    const [walled] = shapesOf(yard(ROUND))
+    const [dashed] = shapesOf(yard(ROUND, 'dashed'))
+    const piece = (shape: FlatShape, role: string) => shape.parts.find((part) => part.role === role)!
+    const onArcOf = (reaches: number[], radius: number) => {
+      expect(reaches.length).toBeGreaterThan(8)
+      for (const reach of reaches) expect(Math.abs(reach - radius)).toBeLessThan(0.1)
+    }
+    expect(walled.radius).toBe(ROUND)
+    onArcOf(inCorner(piece(walled, 'body').path), ROUND)
+    onArcOf(inCorner(piece(walled, WALL_ROLE).path, 0), ROUND)
+    onArcOf(inCorner(piece(walled, WALL_ROLE).path, 1), ROUND - zoneWallThick({ ...YARD, height: 0 }))
+    onArcOf(inCorner(piece(dashed, 'body').path), ROUND)
+    onArcOf(inCorner(piece(dashed, DASHES_ROLE).path), ROUND - piece(dashed, DASHES_ROLE).strokeWidth / 2)
+  })
+
+  it.each([0.004, 0.1, 9, 16, 20])('at a radius of %s the inner edge of its wall stays the width of the wall inside the zone', (radius) => {
+    const thick = zoneWallThick({ ...YARD, height: 0 })
+    const wall = shapesOf(yard(radius))[0].parts.find((part) => part.role === WALL_ROLE)!
+    const [outer, inner] = flatten(wall.path, 32)
+    expect(Math.max(...outer.map((p) => Math.abs(p.x)))).toBeCloseTo(YARD.width / 2, 6)
+    for (const p of inner) expect(Math.abs(p.x) <= YARD.width / 2 - thick + 1e-6 && Math.abs(p.y) <= YARD.depth / 2 - thick + 1e-6).toBe(true)
+  })
+
+  it('a zone that says 0.1 has square corners to a tenth of a unit, and one that says less than a hundredth has the dashes of that zone', () => {
+    const corner = Math.hypot(YARD.width / 2, YARD.depth / 2)
+    for (const radius of [0.1, 0.004]) {
+      const floor = shapesOf(yard(radius))[0].parts.find((part) => part.role === 'body')!
+      expect(Math.max(...flatten(floor.path, 32)[0].map((p) => Math.hypot(p.x, p.y)))).toBeGreaterThan(corner - 0.1)
+    }
+    const [inked, gap] = zoneDashes(YARD.width, YARD.depth, 2, 'dashed', 0.004).pattern!
+    const [inkedAtATenth, gapAtATenth] = zoneDashes(YARD.width, YARD.depth, 2, 'dashed', 0.1).pattern!
+    expect(inked).toBeCloseTo(inkedAtATenth, 1)
+    expect(gap).toBeCloseTo(gapAtATenth, 1)
+  })
+
+  it('a deck keeps such a zone as one rounded rectangle with its name, its link and its radius, and its wall goes round the same corner', async () => {
+    const doc = yard(ROUND)
+    const inner = newSubDiagram('Inside the yard', 'g_inside')
+    inner.nodes.n_shed = createNode({ id: 'n_shed', layerId: inner.layers[0].id, label: 'Shed' })
+    doc.diagrams = { [inner.id]: inner }
+    doc.nodes.n_yard.explodesTo = inner.id
+
+    const yards = await namedInDeck(doc, 'Yard')
+    expect(yards).toHaveLength(1)
+    expect(yards[0]).toContain('prst="roundRect"')
+    expect(yards[0]).toContain('<a:hlinkClick ')
+    const adjustment = Number(/<a:gd name="adj" fmla="val (\d+)"\/>/.exec(yards[0])?.[1])
+    expect((adjustment / 100000) * Math.min(YARD.width, YARD.depth)).toBeCloseTo(ROUND, 2)
+    const walls = await namedInDeck(doc, `Yard (${WALL_ROLE})`)
+    expect(walls).toHaveLength(1)
+    expect(walls).not.toEqual(await namedInDeck(yard(), `Yard (${WALL_ROLE})`))
+  })
+
+  it('a zone carries the radius that it draws, and none where it says none', () => {
+    expect(shapesOf(yard(4000))[0].radius).toBe(YARD.depth / 2)
+    expect(shapesOf(yard())[0]).not.toHaveProperty('radius')
   })
 })
