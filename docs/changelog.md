@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
 
 - An agent that you connected can stand a 3D model file in a drawing. Ask it to add a model that
   lies in the folder of your diagrams, or in a folder inside it (an STL, 3MF, PLY, AMF, GLB, glTF or
