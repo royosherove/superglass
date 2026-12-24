@@ -4,8 +4,8 @@ import { isEmbeddedImage } from './validate'
 
 /**
  * How an explanation is read from outside: a file, an operation, the clipboard, the dialog. Pure: the one
- * reader of what comes from outside (`readExplanation`) with its limits, the one rule of a link (`linkOf`)
- * and the one rule of a picture (`pictureOf`). What an explanation is in a document, which items show it and
+ * reader of what comes from outside (`readExplanation`) with its limits, the one rule of a link (`linkOf`),
+ * the one rule of a picture (`pictureOf`) and the rule of the letters that name a video (`videoIdOf`). What an explanation is in a document, which items show it and
  * how long it lives is `explanation.ts`. The same reader reads the words of a note, by a note's bounds and in
  * a note's sentences (`ReadAs`), and reads again what the app holds already (`readHeld`).
  *
@@ -41,6 +41,10 @@ export const EXPLAIN_LIMITS = {
   alt: 200,
   /** Characters of the name of a property this app does not know, as it is said. */
   key: 60,
+  /** Videos in one explanation. */
+  videos: 2,
+  /** Characters of the name a person gives a video. */
+  videoName: 120,
 } as const
 
 /* ------------------------------------------------------------------- words */
@@ -202,6 +206,19 @@ export function pictureOf(value: unknown): string | null {
 /** The button of the dialog that adds a picture: said here, where the marks' reader can name it in a sentence of its own. */
 export const ADD_PICTURE = 'Add a picture'
 
+/* ------------------------------------------------------------------ videos */
+
+/** How YouTube names a video: eleven letters of A to Z, a to z, 0 to 9, underscore and hyphen. */
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/
+/** The last second a video may start at: a day. */
+const VIDEO_START_MOST = 86_400
+
+/** The letters that name a video, or null: a text of exactly the eleven. It never throws. */
+export const videoIdOf = (value: unknown): string | null => (typeof value === 'string' && VIDEO_ID.test(value) ? value : null)
+
+/** The second a video starts at, or null: a whole number from 1 to a day. It never throws. */
+export const videoStartOf = (value: unknown): number | null => (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= VIDEO_START_MOST ? value : null)
+
 /* ------------------------------------------------------------ what is read */
 
 /** The bounds that differ by what is read. A link's address and a picture have one rule for all (`linkOf`, `pictureOf`). */
@@ -240,20 +257,32 @@ export interface ReadAs {
    * in what is read. Left out: a fence is the words it is, and such a block is of a kind this app does not know.
    */
   readonly code?: true
+  /**
+   * True where a video is read: a line of its own that names one by its address in what is typed, and a block of
+   * the kind in what is read. Left out: such a line is the words and the link it is, and such a block is of a
+   * kind this app does not know.
+   */
+  readonly videos?: true
   readonly bounds: ReadBounds
 }
 
 /** What is read as it stays while the app runs: nothing can change it or its bounds. */
 const asRead = (as: ReadAs): ReadAs => Object.freeze({ ...as, bounds: Object.freeze({ ...as.bounds }) })
 
-/** An explanation: what the reader reads for whoever does not say. */
-export const AS_EXPLANATION: ReadAs = asRead({
+/** The bounds and the sentences of an explanation, whoever writes it. */
+const EXPLANATION_READ: ReadAs = {
   noun: 'An explanation',
   named: 'an explanation',
   shown: 'a card',
   addPicture: ADD_PICTURE,
   bounds: { text: EXPLAIN_LIMITS.text, typed: EXPLAIN_LIMITS.typed, blocks: EXPLAIN_LIMITS.blocks, items: EXPLAIN_LIMITS.items, runs: EXPLAIN_LIMITS.runs },
-})
+}
+
+/** An explanation: what the reader reads for whoever does not say. A person's explanation holds videos. */
+export const AS_EXPLANATION: ReadAs = asRead({ ...EXPLANATION_READ, videos: true })
+
+/** An explanation as an operation writes it: no video is read, so that every line an operation sends stays the words it is. */
+export const AS_WRITTEN_BY_OPERATION: ReadAs = asRead(EXPLANATION_READ)
 
 /**
  * The words of a sticky note. As many characters as a label holds (`LIMITS.label` of validate.ts, which reads
@@ -276,6 +305,10 @@ export const typedTooLong = (as: ReadAs): string =>
 const picturesAtMost = (as: ReadAs): string => `${as.noun} has ${EXPLAIN_LIMITS.pictures} pictures at most: the rest were left out.`
 /** What is said where an explanation is given more pictures than it may hold: by the reader, and by the dialog, which lays no line for a picture that would not be kept. */
 export const PICTURES_AT_MOST = picturesAtMost(AS_EXPLANATION)
+
+const videosAtMost = (as: ReadAs): string => `${as.noun} has ${EXPLAIN_LIMITS.videos} videos at most: the rest were left out.`
+/** What is said where an explanation is given more videos than it may hold: by the reader, and by the dialog, which lays no line for a video that would not be kept. */
+export const VIDEOS_AT_MOST = videosAtMost(AS_EXPLANATION)
 
 /** The drawing's allowance for the pictures of its explanations, held in the order the explanations are read. */
 export interface PictureAllowance {
@@ -393,6 +426,7 @@ function read(raw: unknown, as: ReadAs, picture: PictureRule): ReadExplanation {
   }
   let left = bounds.text
   let picturesLeft: number = EXPLAIN_LIMITS.pictures
+  let videosLeft: number = EXPLAIN_LIMITS.videos
   const TOO_LONG = tooLong(as)
   const UNSEEN_READ = 'A line break or a mark that is not seen was read as a space.'
 
@@ -448,15 +482,18 @@ function read(raw: unknown, as: ReadAs, picture: PictureRule): ReadExplanation {
     return runs.length > 0 ? runs : noWords(where)
   }
 
-  /** What a picture shows, in a person's words: one line, with its own bound. Said in anything but text, it is not said. */
-  const altOf = (said: unknown, where: string): string => {
+  /** A person's words about a picture or a video: one line, with its own bound. Said in anything but text, they are not said, and `otherwise` says so. */
+  const lineAbout = (said: unknown, most: number, otherwise: string): string => {
     if (typeof said !== 'string') {
-      if (said !== undefined) note(`${where} does not say what the picture shows in words: it is kept without them.`)
+      if (said !== undefined) note(otherwise)
       return ''
     }
     if (said.search(UNSEEN) !== -1) noteOnce(UNSEEN_READ)
-    return cutWords(wordsOf(said), EXPLAIN_LIMITS.alt).trim()
+    return cutWords(wordsOf(said), most).trim()
   }
+
+  /** What a picture shows, in a person's words. */
+  const altOf = (said: unknown, where: string): string => lineAbout(said, EXPLAIN_LIMITS.alt, `${where} does not say what the picture shows in words: it is kept without them.`)
 
   /**
    * A picture. One whose `src` is no picture an explanation may hold is left out; one with no `src` at all is a
@@ -477,6 +514,29 @@ function read(raw: unknown, as: ReadAs, picture: PictureRule): ReadExplanation {
     picturesLeft -= 1
     const alt = altOf(own(entry, 'alt'), where)
     return src === undefined ? { block: 'picture', alt } : { block: 'picture', src, alt }
+  }
+
+  /**
+   * A video: the letters that name it, the name a person gave it and the second it starts at. Nothing else of
+   * what was written is kept: no address stands in a block, and one that names no video is left out.
+   */
+  const videoBlock = (entry: Raw, where: string): ExplanationBlock | null => {
+    unknownFields(entry, ['block', 'id', 'name', 'start'], `a block of ${as.named}`)
+    const id = videoIdOf(own(entry, 'id'))
+    if (id === null) {
+      note(`${where} names no video: its "id" is the eleven letters that name a video on YouTube. It was left out.`)
+      return null
+    }
+    if (videosLeft === 0) {
+      noteOnce(videosAtMost(as))
+      return null
+    }
+    videosLeft -= 1
+    const name = lineAbout(own(entry, 'name'), EXPLAIN_LIMITS.videoName, `${where} does not name the video in words: it is kept without a name.`)
+    const written = own(entry, 'start')
+    const start = videoStartOf(written)
+    if (written !== undefined && start === null) note(`${where}: "start" is a whole number of seconds from 1 to ${VIDEO_START_MOST.toLocaleString('en-US')}, or left out. It was read as left out.`)
+    return start === null ? { block: 'video', id, name } : { block: 'video', id, name, start }
   }
 
   /** The level of a heading where levels are read: the first is said by no level, and so is what is no level at all, with a note. */
@@ -540,6 +600,7 @@ function read(raw: unknown, as: ReadAs, picture: PictureRule): ReadExplanation {
     }
     if (kind === 'picture') return pictureBlock(entry, where)
     if (kind === 'code' && as.code === true) return codeBlock(entry, where)
+    if (kind === 'video' && as.videos === true) return videoBlock(entry, where)
     note(`${where} is of a kind this app does not know: it was left out.`)
     return null
   }

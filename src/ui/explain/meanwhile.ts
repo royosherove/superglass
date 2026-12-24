@@ -1,5 +1,6 @@
 import { explanationOf, linesOf, sameWords, shownBy } from '../../model/explanation'
 import { linkOf } from '../../model/explanationRead'
+import { videoLink } from '../../model/explanationVideo'
 import type { ArchDocument, Explanation, ExplanationBlock, ID } from '../../model/types'
 
 /**
@@ -48,8 +49,15 @@ export function showingNow(doc: ArchDocument, id: ID, nodeIds: readonly ID[], ed
   return { all, others: all - shownNow(doc, nodeIds, edgeIds).filter((one) => one?.id === id).length }
 }
 
-/** The address of every run of these blocks that is a link, in the words' order. */
-const linksIn = (blocks: readonly ExplanationBlock[]): string[] => blocks.flatMap(linesOf).flatMap((runs) => runs.flatMap((run) => (run.link === undefined ? [] : [run.link])))
+/** The addresses a block opens: of a video the link of its plate, else of every run that is a link, in the words' order. */
+function linksOf(block: ExplanationBlock): string[] {
+  if (block.block !== 'video') return linesOf(block).flatMap((runs) => runs.flatMap((run) => (run.link === undefined ? [] : [run.link])))
+  const link = videoLink(block)
+  return link ? [link.href] : []
+}
+
+/** The address of every link of these blocks, in the words' order. */
+const linksIn = (blocks: readonly ExplanationBlock[]): string[] => blocks.flatMap(linksOf)
 
 /**
  * The links these blocks hold that the opened explanation did not: how many addresses, and where they lead, each

@@ -579,6 +579,8 @@ const WAYS: AgentWayTable['ways'] = {
   'view.dive': { person: 'hand' },
   'view.reveal': { person: 'hand' },
   'view.names': { person: 'hand' },
+  // The wireframe of the 3D view is a switch of the page of the person: no drawing and no file holds it.
+  'view.wireframe': { person: 'hand' },
   'view.fullScreen': { person: 'browser' },
   // The what-ifs of a scenario are written in the drawing: one operation tries, changes, joins and keeps them, and another writes one into the drawing.
   'bottleneck.try': { op: 'setScenario' },

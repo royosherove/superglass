@@ -151,6 +151,58 @@
 }
 
 /*
+ * A VIDEO: a plate the app draws, and nothing of the video itself. Two rows beside a sign: the name a person
+ * gave, which wraps and is never cut here, and under it the site with the one link. The sign is this sheet's:
+ * a rounded plate and a triangle on it, no picture and no letter.
+ */
+.explain__video {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.6em;
+  padding: 0.45em 0.6em;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+
+.explain__video::before,
+.explain__video::after {
+  content: '';
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+
+.explain__video::before {
+  align-self: start;
+  width: 1.9em;
+  height: 1.3em;
+  margin-top: 0.1em;
+  border-radius: 0.3em;
+  background: var(--text-muted);
+}
+
+/* The triangle stands in the middle of the plate: 0.6em high in 1.3em. */
+.explain__video::after {
+  align-self: start;
+  justify-self: center;
+  width: 0;
+  height: 0;
+  margin-top: 0.45em;
+  margin-inline-start: 0.1em;
+  border-block: 0.3em solid transparent;
+  border-inline-start: 0.5em solid var(--bg-raised);
+}
+
+.explain__video > * {
+  grid-column: 2;
+}
+
+/* The site, beside the link that goes there: quieter than the name. */
+.explain__video-site {
+  margin-inline-end: 0.6em;
+  color: var(--text-muted);
+}
+
+/*
  * THE CUT, for the dialog's look and for the card alike: an explanation is 18 times its words' size high at the
  * most, or as high as what holds it allows where that is less (`--explain-cut-at`: the card in front of an
  * audience), and what is cut fades out.
@@ -193,7 +245,7 @@
   min-width: 0;
 }
 
-/* The six buttons keep their whole names: where the field is narrow they go on to a second line. */
+/* The buttons over the field keep their whole names: where the field is narrow they go on to a second line. */
 .explain-dialog__tools {
   flex-wrap: wrap;
   gap: var(--sp-1);

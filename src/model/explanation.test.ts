@@ -239,9 +239,23 @@ describe('explanations in a file', () => {
     ])
   })
 
+  it('an explanation that is a video and nothing else is something to show; an ill made video goes with a sentence and the rest stays', () => {
+    const raw = JSON.parse(serializeDocument(explainedDrawing()))
+    const before = raw.explanations.x_1.blocks.length
+    raw.explanations.x_1.blocks.push({ block: 'video', id: 'https://youtu.be/k3_Zq-7Lm0p', name: 'A talk' })
+    raw.explanations.x_2 = { id: 'x_2', blocks: [{ block: 'video', id: 'k3_Zq-7Lm0p', name: 'A talk' }] }
+    const { doc, warnings } = parseDocument(raw)
+    expect(doc.explanations?.x_2.blocks).toEqual([{ block: 'video', id: 'k3_Zq-7Lm0p', name: 'A talk' }])
+    expect(doc.nodes.b.explainedBy).toBe('x_2')
+    expect(doc.explanations?.x_1.blocks).toHaveLength(before)
+    expect(warnings).toEqual([`Explanation "x_1": Block ${before + 1} names no video: its "id" is the eleven letters that name a video on YouTube. It was left out.`])
+    expect(parseDocument(JSON.parse(serializeDocument(doc))).warnings).toEqual([])
+    expect(serializeDocument(parseDocument(JSON.parse(serializeDocument(doc))).doc)).toBe(serializeDocument(doc))
+  })
+
   it('an explanation with nothing that can be shown is none: it goes with its names and one sentence', () => {
     const raw = JSON.parse(serializeDocument(explainedDrawing()))
-    raw.explanations.x_2 = { id: 'x_2', blocks: [{ block: 'video', id: 'dQw4w9WgXcQ' }] }
+    raw.explanations.x_2 = { id: 'x_2', blocks: [{ block: 'film', id: 'k3_Zq-7Lm0p' }] }
     const { doc, warnings } = parseDocument(raw)
     expect(doc.nodes.b.explainedBy).toBeUndefined()
     expect(Object.keys(doc.explanations ?? {})).toEqual(['x_1'])

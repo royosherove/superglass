@@ -1,6 +1,6 @@
 import { EXPLAIN_TITLES, linesOf, neighbours, wordsOfRuns } from '../model/explanation'
 import { blocksOfMarks, joined, marksOfBlocks, PICTURE_BY_ADDRESS } from '../model/explanationMarks'
-import { EXPLAIN_LIMITS, linkOf, readExplanation, TYPED_SCHEME } from '../model/explanationRead'
+import { AS_WRITTEN_BY_OPERATION, EXPLAIN_LIMITS, linkOf, readExplanation, TYPED_SCHEME } from '../model/explanationRead'
 import type { ExplanationBlock, ExplanationRun } from '../model/types'
 import type { Fail, Fields } from './fields'
 
@@ -15,6 +15,8 @@ import type { Fail, Fields } from './fields'
  *   so, the words read back the same in the dialog: a link comes only when a person types its brackets. Words
  *   that would read as one there, as they are kept or once a person changes a letter (a bracket's end before an
  *   address in a round bracket), are refused.
+ * - NO VIDEO. The field is read as the dialog reads it but for the line of a video, which stays the words and
+ *   the address it is (`AS_WRITTEN_BY_OPERATION`).
  * - NO PICTURE. The reader is handed none, and the mark of one ("](picture 1)") is refused: kept as words, it
  *   would be the first picture a person later adds, under the words an operation chose for what it shows.
  * - 4,000 CHARACTERS as written, the model's own bound of one explanation's words (`EXPLAIN_LIMITS.text`):
@@ -71,13 +73,13 @@ function unlinked(runs: readonly ExplanationRun[]): ExplanationRun[] {
 
 function withoutLinks(block: ExplanationBlock): ExplanationBlock {
   if (block.block === 'list') return { ...block, items: block.items.map(unlinked) }
-  return block.block === 'picture' || block.block === 'code' ? block : { ...block, runs: unlinked(block.runs) }
+  return block.block === 'picture' || block.block === 'code' || block.block === 'video' ? block : { ...block, runs: unlinked(block.runs) }
 }
 
 const hasLink = (block: ExplanationBlock): boolean => linesOf(block).some((runs) => runs.some((run) => run.link !== undefined))
 
-/** True for an explanation that holds what no operation can write: a link, or a picture. A person's hand laid it, and an operation that replaced it could not lay it back. */
-export const heldByHandAlone = (blocks: readonly ExplanationBlock[]): boolean => blocks.some((block) => block.block === 'picture' || hasLink(block))
+/** True for an explanation that holds what no operation can write: a link, a picture or a video. A person's hand laid it, and an operation that replaced it could not lay it back. */
+export const heldByHandAlone = (blocks: readonly ExplanationBlock[]): boolean => blocks.some((block) => block.block === 'picture' || block.block === 'video' || hasLink(block))
 const lengthOf = (blocks: readonly ExplanationBlock[]): number => blocks.reduce((sum, block) => sum + linesOf(block).reduce((line, runs) => line + wordsOfRuns(runs).length, 0), 0)
 
 /** The words of every line, whatever their marks, a line break between two lines: a mark is one keystroke away from being none. */
@@ -147,7 +149,7 @@ export function explanationField(f: Fields, fail: Fail): AskedExplanation | unde
   const noWords = (): never => fail(`${name} has no words to show. Give the words for the card, or null to take the explanation off.`)
   if (text.length > EXPLANATION_MOST) return tooLong(text.length)
   // The reader's own road for what is not seen: read as a space, with its warning.
-  const read = blocksOfMarks(text.replace(NOT_SEEN, ZERO_WIDTH_SPACE))
+  const read = blocksOfMarks(text.replace(NOT_SEEN, ZERO_WIDTH_SPACE), [], AS_WRITTEN_BY_OPERATION)
   if (read.blocks.length === 0) return noWords()
   const laid = read.blocks.map(withoutLinks)
   // An address is laid as the browser spells it, which may be longer than it was written.
@@ -160,7 +162,7 @@ export function explanationField(f: Fields, fail: Fail): AskedExplanation | unde
   if (oneKeyAway === 'picture') {
     return fail(`${name} holds the mark of a picture, "](picture 1)", and an operation brings no picture into an explanation: take the mark out and say in plain words what the picture shows. A person adds a picture by hand, with "${EXPLAIN_TITLES.edit}".`)
   }
-  if (oneKeyAway === 'link' || inTheDialog(kept.blocks).some(hasLink)) {
+  if (oneKeyAway === 'link' || heldByHandAlone(inTheDialog(kept.blocks))) {
     return fail(`${name} holds words that would read as a link in the dialog, as they stand or once a person changes a letter there, and an operation writes no link: write an address as plain words after the words it belongs to, like "the docs (https://example.com/)", with no "]" before its "(".`)
   }
   const linked = read.blocks.some(hasLink)

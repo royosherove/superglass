@@ -12,7 +12,7 @@ function wordsAt(blocks: readonly ExplanationBlock[], caret: Caret): string | un
   const block = blocks[caret.block]
   if (block === undefined) return undefined
   // Beside a picture or a block of code: before it or after it, as one sign would be; its line with no words yet stands after it.
-  if (block.block === 'picture' || block.block === 'code') return caret.item !== 0 ? undefined : caret.opens !== undefined ? '' : ' '
+  if (block.block === 'picture' || block.block === 'code' || block.block === 'video') return caret.item !== 0 ? undefined : caret.opens !== undefined ? '' : ' '
   const runs = block.block === 'list' ? block.items[caret.item] : caret.item === 0 ? block.runs : undefined
   return runs && wordsOfRuns(runs)
 }
@@ -61,7 +61,7 @@ export function typedOneByOne(blocks: readonly ExplanationBlock[], caret: Caret,
 export function endOf(blocks: readonly ExplanationBlock[]): Caret {
   const block = blocks.length - 1
   const last = blocks[block]
-  if (last === undefined || last.block === 'picture' || last.block === 'code') return { block: -1, item: 0, offset: 0, opens: 'text' }
+  if (last === undefined || last.block === 'picture' || last.block === 'code' || last.block === 'video') return { block: -1, item: 0, offset: 0, opens: 'text' }
   const item = last.block === 'list' ? last.items.length - 1 : 0
   const runs = last.block === 'list' ? last.items[item] : last.runs
   return { block, item, offset: runs.reduce((sum, run) => sum + run.text.length, 0) }

@@ -12,6 +12,7 @@ import { isWalled, zoneDashPaint, zoneLinePaint, zoneWalled } from '../../geomet
 import { useLabelWithLink } from '../../ui/linkedDiagram/workspaceNames'
 import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
 import { lineColor } from '../../freehand/ink'
+import { wireframeFace, wireframeFill } from '../../freehand/wireframe'
 import { hoverColor, inkFor, isDark, labelOnBackground, resolveTextColor, selectionColor } from '../../model/colors'
 import { nodeLabelPlacement } from '../../model/defaults'
 import { shapeFillRun } from '../../model/fillRun'
@@ -29,6 +30,7 @@ import { useDoc } from '../../store/docStore'
 import { useShapeOnStage } from '../../store/shapeOnStage'
 import { useNodeShown, useShapeFaint } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
+import { useWireframe } from '../../store/wireframeOn'
 import { useCornerMark, ZoneSign } from '../cornerMarks/CornerMarks'
 import type { TellMark } from '../cornerMarks/CornerMarks'
 import { signOnStage } from '../cornerMarks/zoneSignRules'
@@ -126,6 +128,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   const { id, kind, size, style, layerId } = node
   const { elevation, rank, background, layerLocked, billboardLabels, passes, wired, filled } = setting
   const in3d = useUI((s) => s.viewMode === '3d')
+  const wireframe = useWireframe((s) => s.on)
   const walls = useZoneWallsInUse()
   // Only the AI factory interface lights a shape for a room: Basic has no piece for it.
   const factory = useUI((s) => s.appMode === 'factory')
@@ -345,7 +348,9 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
     : hovered
       ? Math.max(style.strokeWidth, HOVER_STROKE)
       : style.strokeWidth
-  const stroke = lineColor(node, background, line !== null)
+  // In a wireframe the canvas stands behind the wash of a wired shape: its name and its pen are inked for the canvas.
+  const faced = wireframeFace(wireframe, in3d, wire !== null, node, background)
+  const stroke = lineColor(faced, background, line !== null)
   const place = asItStands().position
   /** What every ring of the shape is told of it. */
   const ringed = { parent: group, kind, size, radius, footprint, relief: relief?.relief, opacity: dim, front: selected, light: !isDark(background), top: standing }
@@ -374,7 +379,8 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             radius={radius}
             fill={style.fill}
             run={run}
-            fillOpacity={floorOpacity({ kind, style }, run !== undefined) * dim}
+            // In a wireframe the fill of a shape that wears a wire is a wash: the edges behind it show through.
+            fillOpacity={wireframeFill(wireframe, in3d, wire !== null, floorOpacity({ kind, style }, run !== undefined) * dim)}
             wash={style.opacity}
             stroke={stroke}
             // Under a line by hand the body has no border of its own: its fill takes the whole top edge, or the
@@ -410,7 +416,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             placement={placement}
             // Ink for whatever the name is drawn on: the shape's own colour for a name on its face (artwork
             // that carries its name included), the sheet for a caption or a title.
-            color={resolveTextColor(node, background)}
+            color={resolveTextColor(faced, background)}
             // Standing up on a tag in the shape's colour, it is read against that.
             tagColor={style.textColor === 'auto' ? inkFor(style.fill) : style.textColor}
             fill={style.fill}

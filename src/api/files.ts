@@ -8,11 +8,13 @@
 import { brokenAddress, notRead } from '../art/imageText'
 import { isPicture } from '../files/kinds'
 import { FILE_LIMITS } from '../files/limits'
-import { withRoom } from '../files/refs'
+import { SHAPE_WANTS, withRoom } from '../files/refs'
 import { addEntry, entryOf, pastInside, readFiles, tableThatTakes } from '../files/table'
 import type { DocFile, FileTable } from '../files/table'
 import { canvasPictureSent, fileWords } from '../files/words'
-import type { ArchDocument } from '../model/types'
+import type { ArchDocument, NodeItem, Size3 } from '../model/types'
+import { bodyModel } from '../solid/body'
+import { baseOf, boxOfModel } from '../solid/solid'
 
 /** What an operation's `file` may be: an id of the document's table, or the card an upload answered (with `preview` and `solid` where the sender made them, and `data` where the bytes travel inside it). */
 export type SentFile = string | (Pick<DocFile, 'hash' | 'bytes' | 'name'> & Partial<DocFile>)
@@ -52,19 +54,61 @@ export function layFiles(c: Pick<Hands, 'doc' | 'warn'>, files: FileTable | unde
   if (files !== c.doc.files) c.doc.files = files
 }
 
+/** What was sent beside a `file`, as it came: the kind that was asked for, and every other body a shape may have. */
+export interface SentBesideFile {
+  kind?: unknown
+  image?: unknown
+  artSvg?: unknown
+  parts?: unknown
+  concept?: unknown
+}
+
+/** Why a shape of kind "art" cannot stand by its `file` beside what else was sent, or null. */
+function secondBody({ image, artSvg, parts, concept }: SentBesideFile): string | null {
+  const field = Object.entries({ artSvg, parts, image }).find(([, sent]) => sent !== undefined)?.[0]
+  if (field) return fileWords.sentTwoBodies(field)
+  return concept === undefined ? null : fileWords.sentInPlaceOfConcept
+}
+
+/** Why a judged file is no 3D model that a shape stands by, or null where its entry says one. */
+function noModel(sent: unknown, judged: Extract<JudgedFile, { ok: true }>, own: FileTable | undefined): string | null {
+  const found = entryOf(judged, judged.id)
+  if (found?.solid) return null
+  const name = found?.name ?? ''
+  if (typeof sent === 'string') return fileWords.sentNoModelId(sent, name)
+  return entryOf({ files: own }, judged.id) ? fileWords.sentHeldAsNoModel(judged.id, name) : fileWords.sentNoModelCard(name)
+}
+
 /**
  * A sent `file` as a new shape keeps it: the id of its entry, which is laid in the document's table where a
  * card names a file the table has not. Undefined where none was sent; a refusal is the operation's own. Where
  * entries were let go to make room for the card, the answer warns of how many, and of nothing else of them.
+ * Which kind keeps which file is the rule a document is read by (`SHAPE_WANTS`): a picture shape any file, an
+ * artwork shape a 3D model alone, which is then its whole body. Nothing is laid for a file that is refused.
  */
-export function keptFile(c: Hands, sent: unknown, kind: unknown, image: unknown): string | undefined {
+export function keptFile(c: Hands, sent: unknown, beside: SentBesideFile): string | undefined {
   if (sent === undefined) return undefined
-  if (kind !== 'image') return c.fail(fileWords.sentForPicture)
-  if (image !== undefined) return c.fail(fileWords.sentTwice)
+  const wanted = typeof beside.kind === 'string' && Object.hasOwn(SHAPE_WANTS, beside.kind) ? SHAPE_WANTS[beside.kind] : undefined
+  if (wanted === undefined) return c.fail(fileWords.sentForPicture)
+  const clash = wanted === 'model' ? secondBody(beside) : beside.image === undefined ? null : fileWords.sentTwice
+  if (clash) return c.fail(clash)
   const judged = judgeSentFile(sent, c.doc.files, () => withRoom(c.doc))
   if (!judged.ok) return c.fail(judged.refusal)
+  const plain = wanted === 'model' ? noModel(sent, judged, c.doc.files) : null
+  if (plain) return c.fail(plain)
   layFiles(c, judged.files)
   return judged.id
+}
+
+/**
+ * Gives a new shape the file it keeps. An artwork shape then stands by a 3D model, on the base of the model's
+ * box as a drop gives it: fitted evenly to the sides that were sent, each of which stays as it was sent.
+ */
+export function takeFile(node: NodeItem, id: string | undefined, files: FileTable | undefined, sent: Partial<Size3> = {}): void {
+  if (id === undefined) return
+  node.file = id
+  const model = bodyModel(node, files)
+  if (model) node.size = { ...baseOf(boxOfModel(model.solid), sent), ...sent }
 }
 
 /** A picture that was sent, judged and not laid yet: the id and the name of its entry, and the table that holds it. */

@@ -12,7 +12,7 @@ import { PNG } from '../../model/testing/pictures'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { ExplainDialog } from './ExplainDialog'
-import { PICTURE_HELP, PICTURE_TROUBLE } from './words'
+import { PICTURE_HELP, PICTURE_TROUBLE, VIDEO_HELP } from './words'
 
 /*
  * How a picture comes into the dialog of "Add an explanation…", in a DOM without layout: by the button and by a
@@ -201,5 +201,40 @@ describe('an explanation with a picture, opened to be changed', () => {
     const kept = useDoc.getState().doc
     done()
     expect(useDoc.getState().doc).toBe(kept)
+  })
+})
+
+describe('a video in the dialog of an explanation', () => {
+  /** Eleven letters that name no video. */
+  const ID = 'k3_Zq-7Lm0p'
+  const TO_PASTE_OVER = 'paste the address of a video on YouTube'
+
+  it('"Add a video" lays its line with the place of the address selected, and the help stands only while the field holds the line', () => {
+    expect(said()).not.toContain(VIDEO_HELP)
+    type('Reads the plan.')
+    act(() => button('Add a video').click())
+    expect(field().value).toBe(`Reads the plan.\n![](${TO_PASTE_OVER})`)
+    expect(field().value.slice(field().selectionStart, field().selectionEnd)).toBe(TO_PASTE_OVER)
+    expect(said()).toContain(VIDEO_HELP)
+    type('Reads the plan.')
+    expect(said()).not.toContain(VIDEO_HELP)
+  })
+
+  it('the pasted address makes the line the video: a plate in the look, its link counted among the new links, and "Done" keeps the letters alone', () => {
+    type(`![A talk](https://youtu.be/${ID}?t=90&list=PLmadeUp0001)`)
+    expect(look().querySelector('.explain__video strong')?.textContent).toBe('A talk')
+    expect(look().querySelectorAll('iframe, img')).toHaveLength(0)
+    expect(said()).toContain(VIDEO_HELP)
+    expect(said().filter((line) => line?.includes('www.youtube.com'))).toEqual(['1 new link: www.youtube.com'])
+    done()
+    expect(shown()).toEqual([{ block: 'video', id: ID, name: 'A talk', start: 90 }])
+  })
+
+  it('lays no line for a third video, and says why in the reader’s own sentence', () => {
+    const two = `![One](https://youtu.be/${ID})\n![Two](https://youtu.be/${ID}?t=5)`
+    type(two)
+    act(() => button('Add a video').click())
+    expect(field().value).toBe(two)
+    expect(said()).toContain('An explanation has 2 videos at most: the rest were left out.')
   })
 })

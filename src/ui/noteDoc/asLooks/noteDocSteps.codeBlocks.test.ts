@@ -29,7 +29,7 @@ const refused = { ok: false, why: CODE_AS_MARKDOWN }
 
 /** Every block as one word: the words of its lines, or what it is. */
 const said = (blocks: readonly ExplanationBlock[]): string[] =>
-  blocks.map((block) => (block.block === 'code' ? `code:${block.text}` : block.block === 'picture' ? 'picture' : block.block === 'list' ? `list:${block.items.map(wordsOfRuns).join('|')}` : wordsOfRuns(block.runs)))
+  blocks.map((block) => (block.block === 'code' ? `code:${block.text}` : block.block === 'picture' || block.block === 'video' ? 'picture' : block.block === 'list' ? `list:${block.items.map(wordsOfRuns).join('|')}` : wordsOfRuns(block.runs)))
 const codes = (blocks: readonly ExplanationBlock[]): string[] => blocks.flatMap((block) => (block.block === 'code' ? [block.text] : []))
 
 describe('a block of code among the lines of a note that is typed as it looks', () => {

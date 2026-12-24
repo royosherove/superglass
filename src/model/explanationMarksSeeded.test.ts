@@ -62,7 +62,7 @@ function faultOfRun(run: ExplanationRun): string | null {
 function faultOf(read: ReadExplanation): string | null {
   if (read.unknown.length > 0 || read.notes.some((note) => typeof note !== 'string')) return 'a note that is no sentence'
   for (const block of read.blocks) {
-    const lines = block.block === 'picture' || block.block === 'code' ? [] : block.block === 'list' ? block.items : [block.runs]
+    const lines = block.block === 'picture' || block.block === 'code' || block.block === 'video' ? [] : block.block === 'list' ? block.items : [block.runs]
     const fault = lines.flat().map(faultOfRun).find((found) => found !== null)
     if (fault) return fault
     if (block.block === 'code' && (Object.keys(block).join() !== 'block,text' || typeof block.text !== 'string' || block.text.trim() === '')) return 'a block of code that is not one text with a letter'

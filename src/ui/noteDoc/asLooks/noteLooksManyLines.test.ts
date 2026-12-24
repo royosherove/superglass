@@ -34,7 +34,7 @@ type Picks = <T>(of: readonly T[]) => T
 /** A place in the words of a note, drawn by chance, never between the halves of a character; undefined in a note with no words. */
 function placeIn(blocks: readonly ExplanationBlock[], next: () => number): Place | undefined {
   const lines = blocks.flatMap((block, at) => {
-    if (block.block === 'picture' || block.block === 'code') return []
+    if (block.block === 'picture' || block.block === 'code' || block.block === 'video') return []
     return (block.block === 'list' ? block.items : [block.runs]).map((runs, item) => ({ block: at, item, words: runs.map((run) => run.text).join('') }))
   })
   if (lines.length === 0) return undefined
@@ -121,7 +121,7 @@ describe('a text of several lines laid into a note as it looks', () => {
         const [before, after] = pick(AROUND)
         const long = Array.from({ length: 30 + Math.floor(next() * 120) }, () => pick(WORDS)).join(' ')
         const blocks = blocksOfNote(`A line before\n\n${before}${long}${after}\n\n- an item after\n- and one more`)
-        const words = blocks[1].block === 'picture' || blocks[1].block === 'code' ? '' : (blocks[1].block === 'list' ? blocks[1].items[0] : blocks[1].runs).map((one) => one.text).join('')
+        const words = blocks[1].block === 'picture' || blocks[1].block === 'code' || blocks[1].block === 'video' ? '' : (blocks[1].block === 'list' ? blocks[1].items[0] : blocks[1].runs).map((one) => one.text).join('')
         const offset = Math.floor(next() * Math.min(words.length, 60))
         const between = /[\ud800-\udbff]/.test(words.charAt(offset - 1)) && /[\udc00-\udfff]/.test(words.charAt(offset))
         const lines = Array.from({ length: 2 + Math.floor(next() * 6) }, () => (next() < 0.4 ? pick(JOINING) : pick(LINES)))

@@ -630,12 +630,14 @@ export interface ExplanationRun {
 export type HeadingDepth = 2 | 3 | 4 | 5 | 6
 
 /**
- * One block of an explanation: a paragraph, a heading, a list of items, a picture, or a block of code. Data,
+ * One block of an explanation: a paragraph, a heading, a list of items, a picture, a block of code, or a video. Data,
  * never markup. A picture is embedded (`pictureOf` of model/explanationRead.ts) and says what it shows; one with
  * no `src` is a picture that is not there, kept in its place. A heading says its `level` only in the blocks of a
  * sticky note (model/noteDocBlocks.ts): an explanation's heading has none, in a file and on the page. A block of
  * code is one text, its lines to the letter, with no runs: nothing in it carries a mark or a link. It stands in
- * the blocks of a sticky note alone.
+ * the blocks of a sticky note alone. A video is named by the eleven letters that YouTube names it by, with the
+ * name a person gave it and the second it starts at: no address is kept, the app makes every address from the
+ * letters (model/explanationVideo.ts). It stands in an explanation alone, never in a sticky note.
  */
 export type ExplanationBlock =
   | { block: 'text'; runs: ExplanationRun[] }
@@ -643,6 +645,7 @@ export type ExplanationBlock =
   | { block: 'list'; ordered: boolean; items: ExplanationRun[][] }
   | { block: 'picture'; src?: string; alt: string }
   | { block: 'code'; text: string }
+  | { block: 'video'; id: string; name: string; start?: number }
 
 /**
  * A person's own words about one or more items, shown where an item that names it is pointed at

@@ -7,6 +7,7 @@ import { useLucks } from '../../factory/lucks/live'
 import { waitingAt } from '../../factory/waits'
 import { NO_LOAD_TO_PLAY } from '../../factory/words/loadTitles'
 import { IS_CLASSIC, IS_SIMPLE, TUTORIAL_IS_CLASSIC } from '../../factory/words/shellSwitch'
+import { byHand, freehandLoad, freehandPlan, linesOf } from '../../freehand/on'
 import { shapeOutOfLook } from '../../look/palette'
 import { decisionsOf } from '../../model/decisions'
 import { explanationOf } from '../../model/explanation'
@@ -70,6 +71,7 @@ import { registerAllCommands } from './index'
 import { BARS_OF_SEVERAL, NO_BAND_PICKED, NO_ONE_BAND_PICKED, NO_PASTED_SANKEY, NO_SANKEY_PICKED, NO_TABLE_AS_TEXT, NOT_A_BAR, PLACE_FIRST } from './sankeyWords'
 import { doc, edge, node, resetApp, select, stageSelects, ui } from './testkit'
 import { ADD_A_BOUNDARY_FIRST } from './threatsWords'
+import { TOO_LARGE_FOR_WIRES } from './wireframeWords'
 
 vi.mock('../../export', () => ({ quickExport: vi.fn(async () => {}), copyImageToClipboard: vi.fn(async () => {}) }))
 vi.mock('../../persistence', () => ({
@@ -425,6 +427,9 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^This drawing has no start view: “Set this view as the start view” makes one$/, () => (doc().trail?.length ?? 0) === 0 && !doc().views.some((view) => view.start)],
   [/^A flat view does not turn: use “Set this view as the start view” in 3D$/, () => (doc().trail?.length ?? 0) === 0 && doc().views.some((view) => view.start && view.pose.projection === 'orthographic')],
   [/^Only the drawing itself opens with a slow turn, not a diagram inside a shape$/, () => (doc().trail?.length ?? 0) > 0],
+  // “Wireframe in 3D” (./wireframeSwitch.ts) turns where the shapes of the drawing wear pen edges in 3D: its row says which of the two is missing.
+  [/^Choose (?:the icon set .+|an icon set that is drawn by hand) first$/, () => linesOf(doc().settings) === 'exact'],
+  [new RegExp(`^${TOO_LARGE_FOR_WIRES}$`), () => linesOf(doc().settings) === 'freehand' && !byHand(freehandPlan(doc().settings, freehandLoad(doc())), 'edges', 'box')],
   [/^The data flow is at its fastest$/, () => !inFactory() && doc().settings.sim.speed >= 4],
   [/^The data flow is at its slowest$/, () => !inFactory() && doc().settings.sim.speed <= 0.25],
   // The two interfaces (ai-factory-core.md, 1.5 and 7.1): each side's commands say whose they are on the other.

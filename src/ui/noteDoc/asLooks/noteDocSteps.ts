@@ -150,6 +150,8 @@ export function linesOf(blocks: readonly ExplanationBlock[]): Line[] {
     if (block.block === 'picture') return [{ kind: 'text', runs: [], picture: block }]
     if (block.block === 'list') return block.items.map((runs) => ({ kind: block.ordered ? 'number' : 'bullet', runs }))
     if (block.block === 'code') return [{ kind: 'text', runs: [], code: block }]
+    // A note holds no video: its reader reads none.
+    if (block.block === 'video') return []
     return [block.block === 'heading' && block.level !== undefined ? { kind: 'heading', runs: block.runs, level: block.level } : { kind: block.block, runs: block.runs }]
   })
 }
@@ -589,7 +591,7 @@ function wordsLaid(caret: Laid, words: string, around?: Around, bare = false): S
 /** The runs of the line of a place; none beside a picture or a block of code. */
 function runsAt(blocks: readonly ExplanationBlock[], place: Place): readonly ExplanationRun[] {
   const block = blocks[place.block]
-  if (block === undefined || block.block === 'picture' || block.block === 'code') return []
+  if (block === undefined || block.block === 'picture' || block.block === 'code' || block.block === 'video') return []
   return block.block === 'list' ? (block.items[place.item] ?? []) : block.runs
 }
 

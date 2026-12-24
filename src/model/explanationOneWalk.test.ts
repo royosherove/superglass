@@ -76,7 +76,7 @@ describe('the words of a card, cleaned in one walk and held against one replace 
 
   it('keeps every card of every example as the replaces kept it', () => {
     const runsOf = (block: ExplanationBlock): Array<{ text: string; lines: boolean }> =>
-      block.block === 'picture' || block.block === 'code' ? [] : block.block === 'list' ? block.items.flat().map(({ text }) => ({ text, lines: false })) : block.runs.map(({ text }) => ({ text, lines: block.block === 'text' }))
+      block.block === 'picture' || block.block === 'code' || block.block === 'video' ? [] : block.block === 'list' ? block.items.flat().map(({ text }) => ({ text, lines: false })) : block.runs.map(({ text }) => ({ text, lines: block.block === 'text' }))
     let cards = 0
     const otherwise: string[] = []
     for (const { id } of SAMPLES) {

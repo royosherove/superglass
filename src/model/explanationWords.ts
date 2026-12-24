@@ -11,7 +11,8 @@ import type { ExplanationBlock, ExplanationRun } from './types'
  *
  * A link is kept as a link only where `linkOf` reads an address (http, https, mailto); else its words alone.
  * A picture is itself in HTML (an embedded one that `pictureOf` reads and that an element may be handed:
- * `notHandedSays`) and "(picture: what it shows)" as words.
+ * `notHandedSays`) and "(picture: what it shows)" as words. A video is "(video: its name)" in every format: no
+ * address of it is written.
  */
 
 /** How a format writes a person's words so that none of them is read as markup. */
@@ -29,8 +30,8 @@ const levelOf = (level: number): number => Math.min(6, Math.max(1, Math.round(le
 /** The address a run opens, or null: of a run that names none, or one no reader may follow. */
 const hrefOf = (run: ExplanationRun): string | null => (run.link === undefined ? null : (linkOf(run.link)?.href ?? null))
 
-/** A picture as words: the one sentence `wordsOf` says of it. */
-const pictureWords = (block: ExplanationBlock): string => wordsOf([block])
+/** A picture or a video as words: the one sentence `wordsOf` says of it. */
+const asWords = (block: ExplanationBlock): string => wordsOf([block])
 
 /** Runs side by side that open one address, as one piece: its address (or null) and its runs. */
 function byLink(runs: readonly ExplanationRun[]): Array<{ href: string | null; runs: ExplanationRun[] }> {
@@ -68,7 +69,7 @@ function markdownLine(runs: readonly ExplanationRun[], text: TextWriter): string
 export function explanationMarkdown(blocks: readonly ExplanationBlock[], { level, text }: WordsAsked): string[] {
   return blocks
     .map((block) => {
-      if (block.block === 'picture') return text(pictureWords(block))
+      if (block.block === 'picture' || block.block === 'video') return text(asWords(block))
       if (block.block === 'code') return text(block.text)
       if (block.block === 'heading') return `${'#'.repeat(levelOf(level))} ${markdownLine(block.runs, text)}`
       if (block.block === 'list') return block.items.map((item, index) => `${block.ordered ? `${index + 1}.` : '-'} ${markdownLine(item, text)}`).join('\n')
@@ -104,9 +105,9 @@ function htmlLine(runs: readonly ExplanationRun[], text: TextWriter): string {
  */
 function htmlPicture(block: Extract<ExplanationBlock, { block: 'picture' }>, text: TextWriter): string {
   const src = pictureOf(block.src)
-  if (src === null) return `<p>${text(pictureWords(block))}</p>`
+  if (src === null) return `<p>${text(asWords(block))}</p>`
   const leftOut = notHandedSays(src)
-  return leftOut === null ? `<p><img src="${src}" alt="${text(block.alt)}"></p>` : `<p>${text(`${pictureWords(block)} ${leftOut}`)}</p>`
+  return leftOut === null ? `<p><img src="${src}" alt="${text(block.alt)}"></p>` : `<p>${text(`${asWords(block)} ${leftOut}`)}</p>`
 }
 
 /** The blocks as HTML: one element a block. */
@@ -114,6 +115,7 @@ export function explanationHtml(blocks: readonly ExplanationBlock[], { level, te
   return blocks
     .map((block) => {
       if (block.block === 'picture') return htmlPicture(block, text)
+      if (block.block === 'video') return `<p>${text(asWords(block))}</p>`
       if (block.block === 'code') return `<p>${text(block.text)}</p>`
       if (block.block === 'heading') return `<h${levelOf(level)}>${htmlLine(block.runs, text)}</h${levelOf(level)}>`
       if (block.block === 'list') {
@@ -127,11 +129,11 @@ export function explanationHtml(blocks: readonly ExplanationBlock[], { level, te
 
 /* ------------------------------------------------------------- plain lines */
 
-/** The blocks as plain lines, with no mark: a line a paragraph, a heading and a list's item ("- …", "1. …"), a picture as its words, a block of code line by line as its letters. */
+/** The blocks as plain lines, with no mark: a line a paragraph, a heading and a list's item ("- …", "1. …"), a picture and a video as their words, a block of code line by line as its letters. */
 export function explanationLines(blocks: readonly ExplanationBlock[]): string[] {
   return blocks
     .flatMap((block) => {
-      if (block.block === 'picture') return [pictureWords(block)]
+      if (block.block === 'picture' || block.block === 'video') return [asWords(block)]
       if (block.block === 'list') return block.items.map((item, index) => `${block.ordered ? `${index + 1}.` : '-'} ${wordsOfRuns(item)}`)
       return linesOf(block).map(wordsOfRuns)
     })

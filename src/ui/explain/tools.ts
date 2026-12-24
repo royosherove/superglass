@@ -1,4 +1,4 @@
-import { ADDRESS_TO_TYPE, LINK_END } from './words'
+import { ADDRESS_TO_TYPE, LINK_END, VIDEO_ADDRESS } from './words'
 import type { TOOLS } from './words'
 
 type Tool = (typeof TOOLS)[number]
@@ -18,6 +18,9 @@ function apart(selected: string): [lead: string, words: string, trail: string] {
   const words = selected.trim()
   return [lead, words, selected.slice(lead.length + words.length)]
 }
+
+/** The line of a video as its button lays it: no name yet, and in the place of its address the words to paste over. */
+export const VIDEO_LINE = `![](${VIDEO_ADDRESS})`
 
 /** A line of its own laid into a field's text, with some of its words selected. */
 export interface OwnLine extends Wrapped {

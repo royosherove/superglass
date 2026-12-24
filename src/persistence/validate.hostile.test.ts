@@ -293,9 +293,10 @@ describe('parseDocument survives a wrong value in any place', () => {
         // An explanation: a name of it may go while other items show it (each of the fixture's two is shown by
         // several), its own id is its key, a list that does not say is not numbered, and a run's marks and link;
         // a picture with no `src` is a picture that is not there and keeps its place, and one that does not say
-        // what it shows shows it without words.
+        // what it shows shows it without words; a video with no name is shown as a video, and one with no start
+        // starts at its beginning.
         '|(diagrams\\.\\w+\\.)?(nodes|edges)\\.\\w+\\.explainedBy' +
-        '|explanations\\.\\w+\\.(id|blocks\\.\\d+\\.(ordered|src|alt|(runs|items\\.\\d+)\\.\\d+\\.(strong|em|code|link)))' +
+        '|explanations\\.\\w+\\.(id|blocks\\.\\d+\\.(ordered|src|alt|name|start|(runs|items\\.\\d+)\\.\\d+\\.(strong|em|code|link)))' +
         // The phases (model/phases.ts): a shape and a connector that say none are there from the first and stay; a
         // phase need not say what it is about nor change a number, and a change need not say why.
         '|(diagrams\\.\\w+\\.)?(nodes|edges)\\.\\w+\\.(phase|until)' +

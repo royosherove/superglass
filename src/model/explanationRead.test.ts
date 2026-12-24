@@ -113,7 +113,7 @@ describe('the one reader of an explanation', () => {
 
   it('leaves a block of a kind this build does not know out with one note, and the rest stays', () => {
     const unknown = [
-      { block: 'video', id: 'dQw4w9WgXcQ', name: 'A talk' },
+      { block: 'film', id: 'k3_Zq-7Lm0p', name: 'A talk' },
       { block: 'frame', src: 'https://evil.example/' },
       { block: 'html', html: '<iframe src="https://evil.example"></iframe>' },
     ]

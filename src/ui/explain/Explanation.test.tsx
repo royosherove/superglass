@@ -34,7 +34,7 @@ const MAY: Record<string, readonly string[]> = {
   pre: ['class'],
 }
 /** The only classes it writes: none of them comes from the data. */
-const CLASSES = ['explain', 'explain__heading', ...[1, 2, 3].map((size) => `explain__heading explain__heading--${size}`), 'explain__host', 'explain__link', 'explain__picture', 'explain__missing', 'explain__code']
+const CLASSES = ['explain', 'explain__heading', ...[1, 2, 3].map((size) => `explain__heading explain__heading--${size}`), 'explain__host', 'explain__link', 'explain__picture', 'explain__missing', 'explain__code', 'explain__video', 'explain__video-site']
 /** A picture as the page may show one: embedded, of one of four kinds. */
 const EMBEDDED = /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/
 
@@ -99,7 +99,7 @@ const HOSTILE: Array<[name: string, raw: unknown, pictures?: number]> = [
   ['16 an on-attribute among the fields of a picture', [{ block: 'picture', src: PNG, alt: '" onerror="alert(1)', title: 'x" onload="alert(1)', onerror: 'alert(1)', style: 'position:fixed;inset:0', srcset: 'https://evil.example/x.png 2x' }], 1],
   ['16 an on-attribute among the fields', [{ block: 'text', runs: [{ text: 'words', link: 'https://example.com/', onclick: 'alert(1)', title: '"><script>alert(1)</script>', target: '_top', rel: 'opener', style: 'position:fixed;inset:0', class: 'x' }], dangerouslySetInnerHTML: { __html: '<script>alert(1)</script>' } }]],
   ['17 markup typed as words', text('<img src=x onerror="alert(1)"><script>alert(1)</script><iframe src="https://evil.example"></iframe>')],
-  ['18 a frame to another host', [{ block: 'frame', src: 'https://evil.example/' }, { block: 'video', id: 'dQw4w9WgXcQ', host: 'evil.example' }, { block: 'html', html: '<iframe src="https://evil.example"></iframe>' }]],
+  ['18 a frame to another host', [{ block: 'frame', src: 'https://evil.example/' }, { block: 'video', id: 'k3_Zq-7Lm0p', host: 'evil.example' }, { block: 'html', html: '<iframe src="https://evil.example"></iframe>' }]],
   ['24 too much', Array.from({ length: 5_000 }, (_, i) => ({ block: 'text', runs: [{ text: `line ${i}` }] }))],
   ['25 a reach for the prototype', JSON.parse('[{"block":"text","runs":[{"text":"x","__proto__":{"link":"javascript:alert(1)"}}],"__proto__":{"block":"video"}}]')],
   ['26 a link longer than an address may be', text('x', { link: `https://example.com/${'a'.repeat(3_000)}` })],

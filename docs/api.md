@@ -1090,6 +1090,14 @@ The shape becomes kind `art`: the picture is fitted, never stretched, and the na
 the picture instead of under it. To change the picture later, keeping the shape, its connectors and its steps:
 [`updateShape`](#updateshape) with `artSvg`.
 
+`file` names a stored file: the id of a file of the drawing (`"f3"`), or the card an upload answered (`hash`,
+`bytes`, `type`, `name`). With `"kind": "image"` the shape shows the file: a picture as the picture, any other
+file as a card with its name. With `"kind": "art"` the file is a 3D model that the drawing holds, and the new
+shape stands as that model, on the base of the model's box where you send no `size`. The outline says
+`own 3D model` for a shape that stands by one; the id of its file is the shape's `file` in the drawing's JSON,
+and the model is the entry under that id in `files`, the one with a `solid`. A file that is no 3D model is
+refused with kind `art`, and so is a `file` beside `artSvg`, `parts`, `image` or a concept.
+
 A shape drawn from a picture of your own (`artSvg`, kind `art` with no concept) takes no part in a run until it is
 told to: it starts no work, no work reaches it, and a connector at it is a relation that carries nothing (as with a
 text, a note, an image and a zone). `get_factory` lists it under `Take no part`. To make it carry work give it a

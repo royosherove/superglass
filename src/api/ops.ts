@@ -17,7 +17,7 @@ import { builtParts, readSentParts, sentParts, standOnBase, takeParts } from './
 import type { SentBeside } from './sentParts'
 import type { ShapeParts } from '../solid/parts'
 import { canvasPictureSent } from '../files/words'
-import { keptFile, layFiles, sentPicture } from './files'
+import { keptFile, layFiles, sentPicture, takeFile } from './files'
 import type { SentFile } from './files'
 import { callAloneWords } from '../factory/advice/callAlone'
 import { startsAgainAt } from '../factory/advice/startAgain'
@@ -3628,12 +3628,12 @@ const addShape: Handler = (c, f, scope) => {
   if (image !== undefined && !IMAGE_URL.test(image)) c.fail('"image" must be a picture as a base64 data URL ("data:image/png;base64,…").')
   const overFull = image === undefined ? null : brokenAddress(image)
   if (overFull) c.fail(notRead('"image"', overFull))
-  const file = keptFile(c, f.peek('file'), kind, image)
+  const file = keptFile(c, f.peek('file'), { kind, image, artSvg: f.peek('artSvg'), parts: readSentParts(f), concept: conceptName })
   const sentSvg = readSentArtwork(f)
   const parts = keptParts(c, readSentParts(f), { kind, concept: conceptName, artSvg: sentSvg, image })
   if (sentSvg !== undefined && kind !== undefined && kind !== 'art') c.fail(notAlsoKind(kind))
   const artSvg = sentSvg === undefined ? undefined : keptArtwork(c, sentSvg)
-  if (artSvg === undefined && parts === undefined && kind === 'art') {
+  if (artSvg === undefined && parts === undefined && file === undefined && kind === 'art') {
     c.fail('a shape of kind "art" needs its picture: give "artSvg" (SVG text), or use a concept, which the shape theme draws.')
   }
   const phases = readPhases(c, f, scope)
@@ -3654,7 +3654,7 @@ const addShape: Handler = (c, f, scope) => {
   keepIconMode(c, node, style)
   sayRadiusKept(c, node, style)
   sayColumns(c, node)
-  if (file !== undefined) node.file = file
+  takeFile(node, file, c.doc.files, size)
   layLabelAs(c, node, labelAs, 'this shape is not: leave "labelAs" out')
   if (locked) node.locked = true
   if (state !== undefined) node.state = state

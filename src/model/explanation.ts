@@ -31,6 +31,7 @@ function orderedRun(run: ExplanationRun): ExplanationRun {
 function orderedBlock(block: ExplanationBlock): ExplanationBlock {
   if (block.block === 'list') return { block: 'list', ordered: block.ordered, items: block.items.map((runs) => runs.map(orderedRun)) }
   if (block.block === 'code') return { block: 'code', text: block.text }
+  if (block.block === 'video') return block.start === undefined ? { block: 'video', id: block.id, name: block.name } : { block: 'video', id: block.id, name: block.name, start: block.start }
   if (block.block !== 'picture') return { block: block.block, runs: block.runs.map(orderedRun) }
   return block.src === undefined ? { block: 'picture', alt: block.alt } : { block: 'picture', src: block.src, alt: block.alt }
 }
@@ -40,22 +41,28 @@ export function orderedExplanation(explanation: Explanation): Explanation {
   return { id: explanation.id, blocks: explanation.blocks.map(orderedBlock) }
 }
 
-/** The lines of words of a block: each item of a list, the one line of a paragraph or a heading, each line of code as its letters, none of a picture. */
+/** The lines of words of a block: each item of a list, the one line of a paragraph or a heading, each line of code as its letters, none of a picture or a video. */
 export function linesOf(block: ExplanationBlock): ExplanationRun[][] {
   if (block.block === 'list') return block.items
   if (block.block === 'code') return block.text.split('\n').map((text) => [{ text }])
-  return block.block === 'picture' ? [] : [block.runs]
+  return block.block === 'picture' || block.block === 'video' ? [] : [block.runs]
 }
 
 /** The words of one line, with no mark. */
 export const wordsOfRuns = (runs: readonly ExplanationRun[]): string => runs.map((run) => run.text).join('')
 
-/** A picture as words, where words alone can be shown: "(picture: what it shows)". */
-const pictureWords = (alt: string): string => (alt === '' ? '(picture)' : `(picture: ${alt})`)
+/** A picture or a video as words, where words alone can be shown: "(picture: what it shows)", "(video: its name)". */
+const shownAsWords = (what: 'picture' | 'video', said: string): string => (said === '' ? `(${what})` : `(${what}: ${said})`)
 
-/** The words of an explanation as one line, for a list that names it: every run, block after block, and a picture by what it shows. */
+/** The words of one block, line by line: a picture by what it shows and a video by its name. */
+function saidBy(block: ExplanationBlock): string[] {
+  if (block.block === 'picture') return [shownAsWords('picture', block.alt)]
+  return block.block === 'video' ? [shownAsWords('video', block.name)] : linesOf(block).map(wordsOfRuns)
+}
+
+/** The words of an explanation as one line, for a list that names it: every run, block after block, a picture by what it shows and a video by its name. */
 export function wordsOf(blocks: readonly ExplanationBlock[]): string {
-  return blocks.flatMap((block) => (block.block === 'picture' ? [pictureWords(block.alt)] : linesOf(block).map(wordsOfRuns))).join(' ').replace(/\n/g, ' ')
+  return blocks.flatMap(saidBy).join(' ').replace(/\n/g, ' ')
 }
 
 /** The marks that runs side by side may share: words of one address are one link, however each is marked. */

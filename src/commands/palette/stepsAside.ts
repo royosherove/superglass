@@ -1254,6 +1254,15 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: 'The command "Bundle curved connectors" says "curved" in its title, "zones" in its second line and "wires" among its search words: it took the first row for "curved" and "zones", and on the way to all three, from the rows that led before it came (the command that turns the path of a connector for "curved", shapes for the others), and Enter turned the bundling where it had made a path curved. Those rows lead again and the command stands under them. "wires" whole finds the command alone. "bundle", and the way to it, is the command\'s own.',
   },
   {
+    aside: 'view.wireframe',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['wire'],
+    unless: 'view.wireframe',
+    inBasicToo: true,
+    why: 'The command "Wireframe in 3D" begins with "wire": it took the first row for "wir" and "wire" from the rows that led before it came (what a shape does in a run; in Basic the block), and under every icon set but the one drawn by hand its row is greyed, so Enter did nothing. Those rows lead again while the command cannot run, and it stands under them; where it can run the word is its own and it leads.',
+  },
+  {
     aside: 'style.zoneDash',
     for: THE_ROW_UNDER_IT,
     when: 'whether or not the other can run',

@@ -2,6 +2,7 @@ import { linesOf, neighbours } from './explanation'
 import type { SharedMark } from './explanation'
 import { AS_EXPLANATION, EXPLAIN_LIMITS, linkOf, readHeld, tooLong, typedTooLong } from './explanationRead'
 import type { ReadAs, ReadExplanation } from './explanationRead'
+import { videoLink, videoOfAddress } from './explanationVideo'
 import { cleanerOf, cutTo } from './line'
 import type { ExplanationBlock, ExplanationRun, HeadingDepth } from './types'
 
@@ -18,6 +19,11 @@ import type { ExplanationBlock, ExplanationRun, HeadingDepth } from './types'
  * A PICTURE is megabytes and never stands in the field: the dialog keeps its pictures in its hand, and a line
  * that is only `![what it shows](picture 2)` is the second of them. A picture written by its address,
  * `![words](https://…)`, is never loaded: it is a link to the picture, which says where it goes.
+ *
+ * A VIDEO is a line of its own that reads `![its name](the address of a video on YouTube)`, where videos are
+ * read (an explanation a person writes): the letters that name the video and its start are kept, nothing else
+ * of the address (`videoOfAddress`). Nothing is loaded for it either. Such a line whose address names no
+ * video reads as every other line does.
  *
  * The marks are the chat's (`parseSpans` of src/ui/agent/textBlocks.ts) and two more, emphasis and the link:
  * for a line with neither, `runsOfMarks` answers what `parseSpans` answers (held by a test in src/ui/explain,
@@ -244,6 +250,24 @@ export const pictureMark = (alt: string, n: number): string => `![${alt.replace(
 /** The pictures of these blocks as a dialog takes them in its hand: the n-th is "picture n" of `marksOfBlocks`. */
 export const picturesOfBlocks = (blocks: readonly ExplanationBlock[]): Array<string | undefined> => blocks.flatMap((block) => (block.block === 'picture' ? [block.src] : []))
 
+/** A line that is only a picture's mark with something written as an address: the words, as many as a link's, and that address. */
+const NAMED_BY_ADDRESS = /^!\[([^\]\n]{0,200})\]\(([^()\s]{1,2048})\)$/
+
+type Video = Extract<ExplanationBlock, { block: 'video' }>
+
+/** A line that is only the mark of a video, as that video: null where it reads otherwise, or its address names no video. One reading of an address a line at the most. */
+function videoOfLine(row: string): Video | null {
+  const found = NAMED_BY_ADDRESS.exec(row)
+  const video = found && videoOfAddress(found[2])
+  return found && video ? { block: 'video', name: found[1], ...video } : null
+}
+
+/** The line of a video: its name (a bracket would end it: it is written as a round one) and the address the app makes for it. Letters that name no video are the name alone. */
+function videoMark(video: Video): string {
+  const link = videoLink(video)
+  return link === null ? video.name : `![${video.name.replace(/\]/g, ')')}](${link.href})`
+}
+
 /** A line that begins as a fence does: its sign, how many of it stand there, and what stands after them, the blanks at its ends cut. */
 interface Fence {
   sign: string
@@ -319,6 +343,7 @@ export const openingFences = (text: string): number => fencedParts(text).filter(
  * whatever the reader left out or read another way than it was written (`EXPLAIN_LIMITS.notes` at the most). Lines that follow each other are the
  * lines of one paragraph; a blank line ends it. A line that is only the mark of a picture in hand (`pictures`) is that picture:
  * what is in hand came in by the rule of a picture, and is asked its head alone here (`readHeld`), at every key.
+ * Where videos are read (`as.videos`), a line that is only the mark of a video is that video.
  * `as` says what was typed where it is no explanation (a note): the reader's bounds and the noun of every sentence.
  *
  * Where blocks of code are read (`as.code`), a fence opens one and its lines are kept as typed, up to the line
@@ -386,9 +411,14 @@ export function blocksOfMarks(text: string, pictures: PicturesInHand = [], as: R
     const row = line.trim()
     const mark = begun(row)
     const picture = PICTURE.exec(row)
+    const video = as.videos && !picture ? videoOfLine(row) : null
     if (!picture && NEARLY_PICTURE.test(row)) say(NOT_A_PICTURE_LINE)
     if (row === '') endParagraph()
     else if (picture) addPicture(row, picture[1], Number(picture[2]))
+    else if (video) {
+      endParagraph()
+      blocks.push(video)
+    }
     else if (!mark) paragraph.push(row)
     else if (mark.begins === 'heading') {
       endParagraph()
@@ -544,6 +574,7 @@ export function marksOfBlocks(blocks: readonly ExplanationBlock[], hand?: Pictur
       if (block.block === 'text') return marksOfRuns(block.runs)
       if (block.block === 'picture') return pictureMark(block.alt, hand ? hand.indexOf(block.src) + 1 : ++pictures)
       if (block.block === 'code') return fencedCode(block.text)
+      if (block.block === 'video') return videoMark(block)
       return block.items.map((runs, n) => `${block.ordered ? `${n + 1}.` : '-'} ${marksOfRuns(runs)}`).join('\n')
     })
     .join('\n\n')
@@ -557,8 +588,12 @@ const samePicture = (a: ExplanationBlock, b: ExplanationBlock): boolean => a.blo
 /** Two blocks of code are the same where their texts are, to the letter. */
 const sameCode = (a: ExplanationBlock, b: ExplanationBlock): boolean => a.block === 'code' && b.block === 'code' && a.text === b.text
 
+/** Two videos are the same where they name one video by one name from one second. */
+const sameVideo = (a: ExplanationBlock, b: ExplanationBlock): boolean => a.block === 'video' && b.block === 'video' && a.id === b.id && a.name === b.name && a.start === b.start
+
 function sameBlock(a: ExplanationBlock, b: ExplanationBlock): boolean {
   if (a.block === 'picture' || b.block === 'picture') return samePicture(a, b)
+  if (a.block === 'video' || b.block === 'video') return sameVideo(a, b)
   if (a.block === 'code' || b.block === 'code') return sameCode(a, b)
   const [ours, theirs] = [linesOf(a), linesOf(b)]
   return kindOf(a) === kindOf(b) && ours.length === theirs.length && ours.every((runs, i) => sameRuns(shown(runs), shown(theirs[i])))

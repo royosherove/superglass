@@ -194,6 +194,20 @@ export const fileWords = {
 
   sentTwice: '"file" and "image" are two pictures for one shape: send one of them.',
 
+  /** What an operation is told of a `file` it sent with "kind": "art", where a shape cannot stand by it as a 3D model. */
+  sentTwoBodies: (field: string): string => `A shape of kind "art" stands as the 3D model that "file" names or by its "${field}", not both: leave one out.`,
+
+  sentInPlaceOfConcept: '"file" stands a 3D model in place of a concept: leave "concept" out. To let the shape take part in a run, give it a role with "factory".',
+
+  sentNoModelId: (id: string, name: string): string =>
+    `"file" names ${show(id)} (${shortInStraightMarks(name)}), which is no 3D model, and a shape of kind "art" stands only as one: give "kind": "image" to show that file.`,
+
+  sentNoModelCard: (name: string): string =>
+    `"file" is the card of ${shortInStraightMarks(name)} and says no 3D model that can be read, and a shape of kind "art" stands only as one: give the card "solid": { "triangles": 1 to ${FILE_LIMITS.triangles.toLocaleString('en-US')}, "box": [width, depth, height] }, or give "kind": "image" to show the file.`,
+
+  sentHeldAsNoModel: (id: string, name: string): string =>
+    `"file" is the card of a 3D model, and this document already holds the same bytes as ${show(id)} (${shortInStraightMarks(name)}), which says none: a shape of kind "art" cannot stand by it. Give "kind": "image" to show the file.`,
+
   sentNoSuchEntry: (id: string, ids: readonly string[]): string =>
     `"file" names ${show(id)}, which is not among this document's files${ids.length > 0 ? ` (${ids.join(', ')})` : ' (it has none)'}. Send the card an upload answered instead: { "hash", "bytes", "type", "name" }.`,
 

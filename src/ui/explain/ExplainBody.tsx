@@ -3,7 +3,7 @@ import type { ClipboardEvent as ReactClipboardEvent, MouseEvent as ReactMouseEve
 import { pickImageFiles } from '../../commands/images'
 import { explainedSelection } from '../../model/explanation'
 import { blocksOfMarks, marksOfBlocks, pictureMark, picturesOfBlocks, readsBack } from '../../model/explanationMarks'
-import { EXPLAIN_LIMITS, PICTURES_AT_MOST } from '../../model/explanationRead'
+import { EXPLAIN_LIMITS, PICTURES_AT_MOST, VIDEOS_AT_MOST } from '../../model/explanationRead'
 import { newId } from '../../model/ids'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -19,9 +19,10 @@ import type { MarksFieldHandle } from './MarksField'
 import { newLinks, showingNow, shownNow, showsTheSame, standingThere } from './meanwhile'
 import type { Shown } from './meanwhile'
 import { pastedPictures, pictureFromFile } from './pictures'
-import { linkWaits, ownLine } from './tools'
+import { linkWaits, ownLine, VIDEO_LINE } from './tools'
 import {
   ADD_PICTURE,
+  ADD_VIDEO,
   AS_THE_ROOM,
   CANCEL,
   CUT_NOTE,
@@ -53,6 +54,8 @@ import {
   replacesSentence,
   THERE_NOW,
   THROW_AWAY,
+  VIDEO_ADDRESS,
+  VIDEO_HELP,
 } from './words'
 
 /** The stage the look is drawn for where it is asked "as the room sees it": a laptop's, 720 px high, in front of a room. */
@@ -104,6 +107,8 @@ export default function ExplainBody({ typedAhead }: { typedAhead: string }) {
   const [asking, setAsking] = useState(false)
   const read = useMemo(() => blocksOfMarks(marks, pictures), [marks, pictures])
   const added = useMemo(() => newLinks(read.blocks, opened.shared?.blocks ?? []), [read, opened])
+  /** True while the field holds the line of a video: one that is read as a video, or the one the button laid with no address yet. */
+  const holdsVideoLine = marks.includes(VIDEO_LINE) || read.blocks.some((block) => block.block === 'video')
   const { box, cut } = useCut()
   /** The look as the room sees the card while someone presents, a caption's sizes; else as it is at the desk. */
   const [forRoom, setForRoom] = useState(false)
@@ -206,6 +211,16 @@ export default function ExplainBody({ typedAhead }: { typedAhead: string }) {
     const next = ownLine(el.value, el.selectionEnd, pictureMark(PICTURE_SHOWS, hand.current.length), PICTURE_SHOWS)
     marksField.current?.lay(next.at, next.at, next)
   }
+  /** Lays the line of a video as a line of its own, with the place of its address selected: the next paste is the address. */
+  const layVideo = (): void => {
+    const el = marksField.current?.field
+    if (!el) return
+    // A video past the bound would not be kept (the reader leaves it out): it gets no line, and the reader's own sentence says why.
+    if (blocksOfMarks(el.value, hand.current).blocks.filter((block) => block.block === 'video').length >= EXPLAIN_LIMITS.videos) return setTrouble(VIDEOS_AT_MOST)
+    setTrouble(null)
+    const next = ownLine(el.value, el.selectionEnd, VIDEO_LINE, VIDEO_ADDRESS)
+    marksField.current?.lay(next.at, next.at, next)
+  }
   const addPictures = async (files: readonly Blob[]): Promise<void> => {
     setTrouble(null)
     for (const file of files) {
@@ -280,6 +295,9 @@ export default function ExplainBody({ typedAhead }: { typedAhead: string }) {
             <Button size="sm" onClick={() => void pickImageFiles().then(addPictures)}>
               {ADD_PICTURE}
             </Button>
+            <Button size="sm" onClick={layVideo}>
+              {ADD_VIDEO}
+            </Button>
           </MarksField>
           {added.links > 0 && (
             <p className="explain-dialog__mind" role="status">
@@ -289,6 +307,7 @@ export default function ExplainBody({ typedAhead }: { typedAhead: string }) {
           <p className="explain-dialog__help">{FIELD_HELP}</p>
           {linkWaits(marks) && <p className="explain-dialog__help">{LINK_HELP}</p>}
           {pictures.length > 0 && <p className="explain-dialog__help">{PICTURE_HELP}</p>}
+          {holdsVideoLine && <p className="explain-dialog__help">{VIDEO_HELP}</p>}
           {trouble && (
             <p className="explain-dialog__mind" role="status">
               {trouble}

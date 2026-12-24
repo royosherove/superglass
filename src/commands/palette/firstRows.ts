@@ -2923,7 +2923,8 @@ const THE_BUNDLING_OF_CONNECTORS: FirstRows[] = [
   ...(['cabl', 'cable'] as const).flatMap((typed) => inStates(['B0', 'BASIC'], typed, [network('switch'), 'view.bundles'], 'steps aside for the shape Switch, which the word found before the command came, in Basic too')),
   { typed: 'wir', state: 'B0', first: ['build.edit', 'view.bundles'], rule: UNDER_WHAT_LED_BEFORE_BUNDLING },
   { typed: 'wir', state: 'BASIC', first: ['insert.block', 'view.bundles'], rule: UNDER_WHAT_LED_BEFORE_BUNDLING },
-  ...inStates(['B0', 'BASIC'], 'wire', ['insert.block', 'view.bundles'], UNDER_WHAT_LED_BEFORE_BUNDLING),
+  // Under the bundling stands the wireframe of the 3D view, which came after it and is greyed under a set of exact lines.
+  ...inStates(['B0', 'BASIC'], 'wire', ['insert.block', 'view.bundles', 'view.wireframe'], UNDER_WHAT_LED_BEFORE_BUNDLING, { greyed: ['view.wireframe'] }),
   ...inStates(['B0', 'BASIC'], 'wires', ['view.bundles'], 'its search word finds the command alone', { whole: true }),
   ...inStates(['B0', 'BASIC'], 'zones', [c('aws-local-zones'), 'view.bundles'], UNDER_WHAT_LED_BEFORE_BUNDLING),
 ]

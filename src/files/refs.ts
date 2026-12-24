@@ -75,7 +75,8 @@ export function readFileRef(value: unknown, files: FileTable | undefined, wanted
   return fits ? id : undefined
 }
 
-const SHAPE_WANTS: Record<string, FileWanted> = { image: 'any', art: 'model' }
+/** What the entry that a shape's `file` names must be, by the kind of the shape: the one list of the kinds that keep a file. */
+export const SHAPE_WANTS: Record<string, FileWanted> = { image: 'any', art: 'model' }
 
 /**
  * A shape's `file`: kept on a picture shape (any entry: a picture is shown, any other file is a file shape) and

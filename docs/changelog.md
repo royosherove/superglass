@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- An agent can add a 3D model that a drawing already holds as one more shape: `addShape` with
+  `"kind": "art"` and the model's `file`. The shape stands on the base of the model, as a dropped
+  model does.
+- Under the icon set Hand-drawn the list of commands has a new row, Wireframe in 3D. It turns the
+  plain shapes of the 3D view see-through, so that the pen edges at the back show through the
+  shapes in front. The name and the pen lines of a see-through shape are drawn in the colour that
+  reads on the canvas; a colour you chose for them stays. A person, a zone, a pipe, a note, a
+  picture and a concept shape stay solid, and a see-through shape throws no shadow. It lasts until
+  you reload the page; a diagram embedded in another page and a saved 3D model stay solid.
+- Explanations: an explanation can hold a video. In its editor press "Add a video", paste the
+  address of a video on YouTube, and type a name between the square brackets. The card, the side
+  panel and the editor show the name with a link, "Open on YouTube". Nothing is loaded from
+  YouTube until you press the link. An explanation holds two videos at the most.
 - Corner radius in the Design tab: a 0 typed over a rounded box leaves its corners round, because 0
   asks for the usual corners and those of a rounded box are round. The row now says in one line
   under it what gives square corners: change the shape to Box.

@@ -42,7 +42,7 @@ const REASONS = [BLOCKS_FULL, CODE_AS_MARKDOWN, EMPTY_ALREADY, ITEMS_FULL, NO_RO
 /** Every line of words with its block, its item and its length. */
 function linesOf(blocks: readonly ExplanationBlock[]): Array<Place & { words: string }> {
   return blocks.flatMap((block, at) => {
-    if (block.block === 'picture' || block.block === 'code') return []
+    if (block.block === 'picture' || block.block === 'code' || block.block === 'video') return []
     const lines = block.block === 'list' ? block.items : [block.runs]
     return lines.map((runs, item) => ({ block: at, item, offset: 0, words: runs.map((run) => run.text).join('') }))
   })

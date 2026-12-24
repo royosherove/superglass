@@ -110,6 +110,13 @@ describe('the links a field’s reading holds that the opened explanation did no
     expect(newLinks(blocks, [])).toEqual({ links: 3, hosts: ['evil.example', 'more.example', 'a@b.example'] })
   })
 
+  it('counts the link of a video that the opened explanation did not hold, with the host it opens', () => {
+    const video: ExplanationBlock = { block: 'video', id: 'k3_Zq-7Lm0p', name: 'A talk', start: 90 }
+    expect(newLinks([video], [])).toEqual({ links: 1, hosts: ['www.youtube.com'] })
+    expect(newLinks([video], [video])).toEqual({ links: 0, hosts: [] })
+    expect(newLinks([video, { block: 'video', id: 'Tn5-_xR2wE8', name: '' }], [video])).toEqual({ links: 1, hosts: ['www.youtube.com'] })
+  })
+
   it('a link the opened explanation had is none of them', () => {
     expect(newLinks(HAD, HAD)).toEqual({ links: 0, hosts: [] })
     expect(newLinks([...HAD, { block: 'text', runs: [link('docs', 'https://evil.example/login')] }], HAD)).toEqual({ links: 1, hosts: ['evil.example'] })

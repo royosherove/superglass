@@ -11,7 +11,7 @@ import { isState } from '../../model/shapeState'
 import { asTextSizeField } from '../../model/textSize'
 import { flattenToRoot } from '../../model/diagrams'
 import type { ArchDocument, DiagramContent, DocSettings, EdgeFactory, EdgeItem, ExplanationBlock, FactoryDoc, HomeLoop, ID, Layer, NodeFactory, NodeItem, NodeRef, NodeStyle, RunSummary, Sankey, ScenarioStep, ShapeKind, SubDiagram } from '../../model/types'
-import { EXPLAIN_LIMITS, pictureOf } from '../../model/explanationRead'
+import { EXPLAIN_LIMITS, pictureOf, videoIdOf, videoStartOf } from '../../model/explanationRead'
 import { DOCUMENT_FORMAT, LIMITS, parseDocument, serializeDocument } from '../../model/validate'
 import { isCopiedShapeId } from '../../packs/id'
 
@@ -566,6 +566,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         { block: 'text', runs: [{ text: 'Writes the change.', strong: true, em: true, code: true, link: 'mailto:owner@example.com' }] },
         { block: 'list', ordered: true, items: [[{ text: 'reads the ticket', strong: true, em: true, code: true, link: 'http://example.com/' }]] },
         { block: 'picture', src: 'data:image/png;base64,iVBORw0KGgo=', alt: 'The gate' },
+        { block: 'video', id: 'k3_Zq-7Lm0p', name: 'The gate at work', start: 90 },
       ],
     },
     x_rest: {
@@ -1827,7 +1828,7 @@ export function problems(doc: ArchDocument): string[] {
       if (plain(file, 'kept file', ['path'], ['program', 'text', 'base64'])) check(typeof file.path === 'string' && 'text' in file !== 'base64' in file, `kept file ${String(file.path).slice(0, 40)}`)
     }
   }
-  // Each explanation: blocks of the four known kinds, and shown by a shape or a connector of some diagram.
+  // Each explanation: blocks of the five known kinds, and shown by a shape or a connector of some diagram.
   if ('explanations' in doc && plain(doc.explanations, 'explanations', [], Object.keys(doc.explanations ?? {}))) {
     check(Object.keys(doc.explanations).length <= LIMITS.explanations, 'explanation count')
     for (const [key, explanation] of Object.entries(doc.explanations)) {
@@ -1836,7 +1837,7 @@ export function problems(doc: ArchDocument): string[] {
       check(explanation.id === key && id(key), `${w} id`)
       check(explained.has(key), `${w} is shown by a shape or a connector`)
       const blocks: unknown[] = Array.isArray(explanation.blocks) ? explanation.blocks : []
-      check(blocks.length > 0 && blocks.every((block) => plain(block, `${w} block`, ['block'], ['runs', 'ordered', 'items', 'src', 'alt']) && ['text', 'heading', 'list', 'picture'].includes(String(block.block))), `${w} blocks`)
+      check(blocks.length > 0 && blocks.every((block) => plain(block, `${w} block`, ['block'], ['runs', 'ordered', 'items', 'src', 'alt', 'id', 'name', 'start']) && ['text', 'heading', 'list', 'picture', 'video'].includes(String(block.block))), `${w} blocks`)
       // A picture says what it shows and is embedded, or is not there: four an explanation at the most.
       const pictures = blocks.filter((block): block is Raw => typeof block === 'object' && block !== null && (block as Raw).block === 'picture')
       check(pictures.length <= EXPLAIN_LIMITS.pictures, `${w} picture count`)
@@ -1844,6 +1845,14 @@ export function problems(doc: ArchDocument): string[] {
         check(typeof picture.alt === 'string' && picture.alt.length <= EXPLAIN_LIMITS.alt && !CONTROL.test(picture.alt), `${w} picture's words`)
         check(!('src' in picture) || pictureOf(picture.src) !== null, `${w} picture is embedded`)
         if (typeof picture.src === 'string') pictureCharacters += picture.src.length
+      }
+      // A video is the eleven letters that name it, a name and a start, and never an address: two an explanation at the most.
+      const videos = blocks.filter((block): block is Raw => typeof block === 'object' && block !== null && (block as Raw).block === 'video')
+      check(videos.length <= EXPLAIN_LIMITS.videos, `${w} video count`)
+      for (const video of videos) {
+        check(videoIdOf(video.id) !== null, `${w} video's letters`)
+        check(typeof video.name === 'string' && video.name.length <= EXPLAIN_LIMITS.videoName && !CONTROL.test(video.name), `${w} video's name`)
+        check(!('start' in video) || videoStartOf(video.start) !== null, `${w} video's start`)
       }
     }
   }

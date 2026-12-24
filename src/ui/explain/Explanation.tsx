@@ -9,6 +9,7 @@ import type { ExplanationBlock, ExplanationRun, HeadingDepth } from '../../model
 import { Tooltip } from '../kit'
 import { notHandedSays } from './pictureAsked'
 import { largeOf, showLarge } from './shownLarge'
+import { VideoPlate } from './VideoPlate'
 import { PICTURE_MISSING, pictureNumbered, SHOW_LARGER, showLarger } from './words'
 import './explain.css'
 
@@ -20,7 +21,8 @@ import './explain.css'
  * picture's `src`, which has passed `pictureOf` as the blocks were read and whose first bytes are asked before the
  * element gets it (./pictureAsked.ts), what the picture shows (`alt`; where its line has no words for it, that
  * it is a picture and its number), and the picture's own measure: two whole numbers read off its first bytes
- * (`roomOf`).
+ * (`roomOf`). A video is a plate of the same elements (./VideoPlate.tsx): its name, and the letters that name it
+ * inside the one address the app makes.
  *
  * The blocks are read again as they are drawn (`readHeld`: a picture by its head): they may come from a store
  * that something else wrote, and whatever they are, this never throws. The answer is held for as long as the
@@ -77,6 +79,7 @@ function Block({ block, number, live, sized, showLarge }: BlockProps) {
   if (block.block === 'picture') return <Picture src={block.src} alt={block.alt} number={number} live={live} showLarge={showLarge} />
   // A block of code is one text node, set from the left whatever its letters (./explain.css). It is drawn where what is read holds one (a note).
   if (block.block === 'code') return <pre className="explain__code">{block.text}</pre>
+  if (block.block === 'video') return <VideoPlate video={block} live={live} />
   if (block.block === 'list') {
     const List = block.ordered ? 'ol' : 'ul'
     return (

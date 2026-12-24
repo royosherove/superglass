@@ -20,7 +20,7 @@ const fenced = (text: string, fence = TICKS): string => `${fence}\n${text}\n${fe
 
 /** Every block as one word: the words of its lines, or what it is. */
 const said = (blocks: readonly ExplanationBlock[]): string[] =>
-  blocks.map((block) => (block.block === 'code' ? `code:${block.text}` : block.block === 'picture' ? 'picture' : block.block === 'list' ? `${block.ordered ? 'numbers' : 'dots'}:${block.items.map(wordsOfRuns).join('|')}` : `${block.block === 'heading' ? '#' : ''}${wordsOfRuns(block.runs)}`))
+  blocks.map((block) => (block.block === 'code' ? `code:${block.text}` : block.block === 'picture' || block.block === 'video' ? 'picture' : block.block === 'list' ? `${block.ordered ? 'numbers' : 'dots'}:${block.items.map(wordsOfRuns).join('|')}` : `${block.block === 'heading' ? '#' : ''}${wordsOfRuns(block.runs)}`))
 
 type Done = Extract<Stepped, { ok: true }>
 

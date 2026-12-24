@@ -113,7 +113,7 @@ function pictureRow(block: Extract<ExplanationBlock, { block: 'picture' }>): Not
   return rowOfRuns(block.alt === '' ? [{ text: picture }] : [{ text: block.alt, strong: true }, { text: ` ${picture}` }], 1, false)
 }
 
-function rowOf(block: Exclude<ExplanationBlock, { block: 'code' }>): NoteDocRow {
+function rowOf(block: Exclude<ExplanationBlock, { block: 'code' | 'video' }>): NoteDocRow {
   switch (block.block) {
     case 'heading':
       return rowOfRuns(said(block.runs), headingScale(block.level), true)
@@ -169,7 +169,8 @@ function codeRow(code: string, font?: ShapeFont): NoteDocRow[] {
 
 /** The rows of a note's blocks, each as a label is drawn in `font`, a block of code in the monospace font; a block with no words to draw has no row. */
 export function noteDocRows(blocks: readonly ExplanationBlock[], font?: ShapeFont): NoteDocRow[] {
-  return blocks.flatMap((block) => (block.block === 'code' ? codeRow(block.text, font) : drawnRow(rowOf(block), font)))
+  // A note holds no video: its reader reads none.
+  return blocks.flatMap((block) => (block.block === 'code' ? codeRow(block.text, font) : block.block === 'video' ? [] : drawnRow(rowOf(block), font)))
 }
 
 /** What a tag carries of the document where names stand up: its first line of words, or what its first picture is where it has no words. */
