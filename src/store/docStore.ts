@@ -22,6 +22,8 @@ import { noteHeadsSaid } from '../model/headsSaid'
 import type { SaidHeads } from '../model/headsSaid'
 import { newId } from '../model/ids'
 import { withoutLostInsides } from '../model/insideEnds'
+import { applyIsland } from '../model/layerIsland'
+import type { Island } from '../model/layerIsland'
 import { addLayerAt, moveLayerAt, takeLayerAt } from '../model/layerList'
 import { applyLayerMerge, layerIndex, planLayerMerge } from '../model/layers'
 import { keepSheetBox } from '../model/layerSheet'
@@ -218,6 +220,12 @@ export interface DocState {
    * many layers as it may.
    */
   splitLayer: (id: ID, selected: readonly ID[]) => ID | null
+  /**
+   * Makes an island: a new layer beside the layers of a floor, named and coloured as a layer that is added, with
+   * the box of its sheet, and the shapes `ids` on it, each where it stood (model/layerIsland.ts). One undo step.
+   * Returns the id of the new layer, or null where the diagram took no layer more.
+   */
+  addIsland: (island: Island, ids: readonly ID[]) => ID | null
   duplicateLayer: (id: ID) => ID | null
 
   /* nodes */
@@ -1163,6 +1171,12 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
     const half = newId('l')
     get().apply((d) => applyLayerSplit(d, split, half))
     return layerIndex(get().doc, half) >= 0 ? half : null
+  },
+
+  addIsland: (island, ids) => {
+    const id = newId('l')
+    get().apply((d) => applyIsland(d, island, ids, createLayer(nextLayerName(d as ArchDocument), d.layers.length, id)))
+    return layerIndex(get().doc, id) >= 0 ? id : null
   },
 
   duplicateLayer: (id) => {

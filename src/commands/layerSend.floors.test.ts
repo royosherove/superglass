@@ -71,8 +71,15 @@ describe('a send goes floor by floor where layers stand side by side', () => {
     expect(lands(['t'], -1)).toEqual([['data', ['t']]])
   })
 
-  it('lands on the first layer of the floor where no sheet holds the middle', () => {
-    expect(lands(['b'], 1)).toEqual([['web', ['b']]])
+  it('lands on the first layer of the floor where no sheet holds the middle and a layer of the floor keeps no box', () => {
+    const doc = splitFloor()
+    keepSheetBox(doc.layers[2], null)
+    expect(lands(['b'], 1, [], doc)).toEqual([['web', ['b']]])
+  })
+
+  it('lands on a layer of its own where no sheet holds the middle and every layer of the floor keeps a box', () => {
+    expect(lands(['b'], 1)).toEqual([['new', ['b']]])
+    expect(plan(splitFloor(), ['b'], 1).makes).toEqual({ floor: 1, box: { x: 300, z: 0, width: 400, depth: 320 } })
   })
 
   it('counts a floor a step however many layers stand on it', () => {
@@ -91,7 +98,7 @@ describe('a send goes floor by floor where layers stand side by side', () => {
   it('keeps the shapes of one layer together: they land where the middle of the leading shape lands', () => {
     expect(lands(['a', 'c'], 1, ['a', 'c'])).toEqual([['data', ['a', 'c']]])
     expect(lands(['a', 'c'], 1, ['c', 'a'])).toEqual([['web', ['a', 'c']]])
-    expect(lands(['a', 'b', 'c'], 1, ['b'])).toEqual([['web', ['a', 'b', 'c']]])
+    expect(lands(['a', 'b', 'c'], 1, ['b'])).toEqual([['new', ['a', 'b', 'c']]])
   })
 
   it('sends shapes of several floors each a floor from its own', () => {

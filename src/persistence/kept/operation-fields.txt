@@ -202,6 +202,8 @@ linkSubDiagram op: refused
 linkSubDiagram shape: refused
 linkSubDiagram shapes: refused
 linkSubDiagram to: refused
+markIntended diagram: refused
+markIntended op: refused
 mergeLayers diagram: refused
 mergeLayers into: refused
 mergeLayers layers[]: refused

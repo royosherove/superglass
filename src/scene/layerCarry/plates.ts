@@ -2,7 +2,9 @@ import { heightToBe } from '../../commands/layerSend'
 import type { Landing, SendPlan } from '../../commands/layerSend'
 import { createLayer } from '../../model/defaults'
 import { clamp, rotateLocal } from '../../model/geometry'
+import type { Rect2 } from '../../model/geometry'
 import { layerElevation } from '../../model/layers'
+import { sheetBoxRect } from '../../model/sheetPlace'
 import type { ArchDocument, Color, ID, Layer, NodeItem } from '../../model/types'
 import { outlineOf } from '../interaction/footprint'
 import { nameOnStage } from '../nodes/labelLayout'
@@ -42,7 +44,7 @@ const KEEP_OFF_PX = 12
 
 /** The height a landing stands at: its layer's, or the height of the layer the plan makes. */
 function heightOf(doc: ArchDocument, on: Landing, makes: SendPlan['makes']): number {
-  return on === 'new' ? heightToBe(doc, makes === 'below' ? 'below' : 'above') : layerElevation(doc, on.id)
+  return on === 'new' ? heightToBe(doc, makes ?? 'above') : layerElevation(doc, on.id)
 }
 
 export interface Plate {
@@ -50,19 +52,25 @@ export interface Plate {
   tint: Color
   /** A layer that letting go would make. */
   toBe: boolean
+  /** Where the plate of an island lies: the box that the island will keep. Every other plate lies where its drawer says. */
+  box?: Rect2
 }
 
 /**
  * The plates of a plan: the layer that holds the shape in hand (the one it would land on; its own where it stays
  * or a locked layer keeps it: a hint that never goes says "it stays" as plainly as "it moves"), and the layer the
- * plan would make, whichever shape lands on it, in the colour a new layer gets.
+ * plan would make, whichever shape lands on it, in the colour a new layer gets: an island at the height of its
+ * floor, on its box.
  */
 export function platesOf(doc: ArchDocument, plan: SendPlan): Plate[] {
   const plates: Plate[] = []
   const { from, to, stays } = plan.lead
   const holds = stays ? from : to
   if (holds !== 'new') plates.push({ height: layerElevation(doc, holds.id), tint: holds.color, toBe: false })
-  if (plan.makes) plates.push({ height: heightToBe(doc, plan.makes), tint: createLayer('', doc.layers.length).color, toBe: true })
+  if (plan.makes) {
+    const island = typeof plan.makes === 'string' ? {} : { box: sheetBoxRect(plan.makes.box) }
+    plates.push({ height: heightToBe(doc, plan.makes), tint: createLayer('', doc.layers.length).color, toBe: true, ...island })
+  }
   return plates
 }
 
@@ -141,8 +149,14 @@ export function strengthOf({ from, shown, since }: PlateInTime, now: number, ms:
   return ms > 0 ? from + (shown - from) * clamp((now - since) / ms, 0, 1) : shown
 }
 
+/** A word for all that tells two plates apart: at Spread 0 every sheet stands at one height, and an island lies on its own box. */
+export function plateKey({ toBe, height, tint, box }: Plate): string {
+  const lies = box ? ` ${box.minX} ${box.maxX} ${box.minZ} ${box.maxZ}` : ''
+  return `${toBe ? 'to be' : 'layer'} ${height} ${tint}${lies}`
+}
+
 export function samePlate(a: Plate, b: Plate): boolean {
-  return a.toBe === b.toBe && a.height === b.height && a.tint === b.tint
+  return plateKey(a) === plateKey(b)
 }
 
 /**

@@ -1,4 +1,6 @@
 import { floorSheets, layerTaking } from '../model/layerAcross'
+import { islandBox } from '../model/layerIsland'
+import type { Island } from '../model/layerIsland'
 import { gapAbove } from '../model/layerRoom'
 import { layerById, layerElevation, layerIndex } from '../model/layers'
 import { storeyPlaces, storeyRuns } from '../model/storey'
@@ -24,6 +26,9 @@ import { isSoloed, showOnlyLayer } from './solo'
  * in every drawing, and no step of these goes to the layer beside (a drag over the floor does that). On a floor of
  * several layers the one whose sheet holds the middle of the thing takes it, as it does for that drag
  * (model/layerAcross.ts answers both). Where no layer stands beside another a floor is a layer.
+ *
+ * On a floor where every layer keeps a box of its sheet, shapes whose leading shape has its middle on none of the
+ * sheets get a layer of their own there, beside the others: an island (model/layerIsland.ts says where).
  *
  * The other doors to a layer keep rules of their own and are named here for the clean-up list: `moveToLayer`
  * (ui/inspector/edits.ts), `moveSelectionTo` (ui/layers/layerOps.ts), `moveToLayerItems`
@@ -70,16 +75,19 @@ export function activate(layerId: ID, soloed = isSoloed()): void {
 
 /* ----------------------------------------------------------------- the plan */
 
-/** Where a shape lands: on a layer of the diagram, or on the ONE layer the move makes beyond an end of the stack. */
+/** Where a shape lands: on a layer of the diagram, or on the ONE layer the move makes (`SendPlan.makes` says where). */
 export type Landing = Layer | 'new'
+
+/** Where a layer that a move makes stands: beyond that end of the stack, or on a floor beside its layers. */
+export type MadeAt = 'above' | 'below' | Island
 
 export interface SendPlan {
   /** How many floors every shape goes from its own: up the stack above 0, down it below 0; 0 stays. */
   steps: number
   /** The shapes that go, a group for each landing, in the order the shapes were named. */
   groups: Array<{ on: Landing; ids: ID[] }>
-  /** Beyond which end of the stack the new layer stands; null where no shape passes an end. */
-  makes: 'above' | 'below' | null
+  /** Where the new layer stands; null where no shape passes an end of the stack and none lands on an island. */
+  makes: MadeAt | null
   /** A locked layer takes no shapes: the last one that was asked to, and how many shapes stay where they are for it. */
   locked: Layer | null
   kept: number
@@ -87,6 +95,12 @@ export interface SendPlan {
   shows: Layer[]
   /** The leading shape, which the layer in hand follows: the layer it stands on, where it is bound, and whether it stays after all. */
   lead: { id: ID; from: Layer; to: Landing; stays: boolean }
+}
+
+/** Where the shapes of one layer land, with the island that the move makes for them where the landing is one. */
+interface LandsOn {
+  to: Landing
+  island: Island | null
 }
 
 /** The floor of the stack that each layer stands on, the lowest 0, in the order of the list. */
@@ -118,7 +132,9 @@ function takerOnFloor(doc: ArchDocument, floor: readonly Layer[], place: Vec2, i
  * of several floors keep their storeys. A floor whose layers are hidden or locked counts as a step like any other.
  * Shapes that would pass an end of the stack share one new layer there, however far past it they are bound. The
  * shapes of one layer land together, on the layer that takes the middle of the one that leads them (`takerOnFloor`):
- * a zone stays with what stands in it and a group stays one. Pure.
+ * a zone stays with what stands in it and a group stays one. Where the shapes that go stand on one layer and the
+ * layer that would take them is not locked, an island takes them instead wherever one is made (`islandBox`): so
+ * one send makes one layer at the most. Pure.
  *
  * @param leads the shapes that may lead, the most wanted last: a carry names the shape in hand, the keys the
  *   selection in its order. The last of them that goes leads, so the layer in hand follows what moved and never
@@ -139,23 +155,30 @@ export function planSend(doc: ArchDocument, ids: readonly ID[], steps: number, l
   const floors = storeyRuns(doc.layers)
   const floorOf = floorOfLayers(doc)
   const inHand = new Set(movable)
-  /** Where the shapes of the layer `from` land. */
-  const landingFrom = (from: Layer): Landing => {
-    if (steps === 0) return from
-    const floor = floors[(floorOf.get(from.id) ?? 0) + steps]
-    if (!floor) return 'new'
-    if (floor.length === 1) return floor[0]
+  /** Where the shapes of the layer `from` land, and the island that is made for them where they land on one. */
+  const landingFrom = (from: Layer): LandsOn => {
+    const on = (to: Landing): LandsOn => ({ to, island: null })
+    if (steps === 0) return on(from)
+    const at = (floorOf.get(from.id) ?? 0) + steps
+    const floor = floors[at]
+    if (!floor) return on('new')
     const block = movable.filter((id) => doc.nodes[id].layerId === from.id)
     const asked = mayLead.findLast((id) => block.includes(id)) ?? block[0]
-    return takerOnFloor(doc, floor, doc.nodes[asked].position, inHand, ownSheets)
+    const place = doc.nodes[asked].position
+    const to = floor.length === 1 ? floor[0] : takerOnFloor(doc, floor, place, inHand, ownSheets)
+    const box = block.length === movable.length && !to.locked ? islandBox(doc, floor, inHand, place) : null
+    return box ? { to: 'new', island: { floor: at, box } } : on(to)
   }
   /** Asked once a layer: the shapes of a layer land together. */
-  const landings = new Map<ID, Landing>()
+  const landings = new Map<ID, LandsOn>()
+  const landsOn = (from: Layer): LandsOn => {
+    const on = landings.get(from.id) ?? landingFrom(from)
+    landings.set(from.id, on)
+    return on
+  }
   const bound = (id: ID): { from: Layer; to: Landing } => {
     const from = doc.layers[layerIndex(doc, doc.nodes[id].layerId)]
-    const to = landings.get(from.id) ?? landingFrom(from)
-    landings.set(from.id, to)
-    return { from, to }
+    return { from, to: landsOn(from).to }
   }
   const lockedOf = (to: Landing): Layer | null => (to !== 'new' && to.locked ? to : null)
   const goes = (id: ID): boolean => steps !== 0 && lockedOf(bound(id).to) === null
@@ -171,14 +194,14 @@ export function planSend(doc: ArchDocument, ids: readonly ID[], steps: number, l
   }
   if (steps === 0) return plan
   for (const id of movable) {
-    const { to } = bound(id)
+    const { from, to } = bound(id)
     const locked = lockedOf(to)
     if (locked) {
       plan.locked = locked
       plan.kept += 1
       continue
     }
-    if (to === 'new') plan.makes = steps > 0 ? 'above' : 'below'
+    if (to === 'new') plan.makes = landsOn(from).island ?? (steps > 0 ? 'above' : 'below')
     const group = groups.find((g) => g.on === to)
     if (group) group.ids.push(id)
     else groups.push({ on: to, ids: [id] })
@@ -211,20 +234,27 @@ function endLayer(doc: ArchDocument, where: 'above' | 'below'): Layer {
  * over the top layer by that layer's own gap (the spacing, or more where a tall shape on it needs the space);
  * below it, one spacing under the lowest. What a carry shows before the button is let go reads it here
  * (scene/layerCarry: the last rungs of the ladder, the dashed plate and the outlines on it), so the place a
- * person aims at is the place the layer is made.
+ * person aims at is the place the layer is made. An island stands at the height of its floor.
  */
-export function heightToBe(doc: ArchDocument, where: 'above' | 'below'): number {
+export function heightToBe(doc: ArchDocument, where: MadeAt): number {
+  if (typeof where !== 'string') return floorHeights(doc)[where.floor]
   const end = endLayer(doc, where).id
   return layerElevation(doc, end) + (where === 'above' ? gapAbove(doc, end) : -doc.settings.layerSpacing)
 }
 
 /* ----------------------------------------------------------------- the deed */
 
-/** Adds the one layer beyond an end of the stack; no sheet that is there moves for it. Null where the drawing took no layer more. */
-function makeLayer(where: 'above' | 'below'): ID | null {
+/**
+ * Adds the one layer that a move makes, with the shapes `ids` on it: beyond an end of the stack, where no sheet
+ * that is there moves for it, or as an island. Null where the drawing took no layer more: no shape is moved then.
+ */
+function makeLayer(where: MadeAt, ids: readonly ID[]): ID | null {
   const store = useDoc.getState()
+  if (typeof where !== 'string') return store.addIsland(where, ids)
   const made = store.addLayer({ relativeTo: endLayer(store.doc, where).id, where })
-  return stands(made) ? made : null
+  if (!stands(made)) return null
+  store.moveNodesToLayer(ids, made)
+  return made
 }
 
 /**
@@ -233,9 +263,8 @@ function makeLayer(where: 'above' | 'below'): ID | null {
  */
 function carryOut(plan: SendPlan): { made: ID | null } | null {
   const store = useDoc.getState()
-  const made = plan.makes ? makeLayer(plan.makes) : null
+  const made = plan.makes ? makeLayer(plan.makes, boundForNew(plan)) : null
   if (plan.makes && !made) return null
-  if (made) store.moveNodesToLayer(boundForNew(plan), made)
   for (const { on, ids } of plan.groups) {
     if (on === 'new') continue
     // Shapes moved onto a hidden layer would vanish from under the selection: show it.

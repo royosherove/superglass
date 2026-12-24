@@ -211,8 +211,10 @@ function byItself<Way extends string>(way: Way): Way | 'at once' {
  */
 function heldBy(doc: ArchDocument, { ids, heights, ladder, rung }: Hold, plan: SendPlan, pull: Pull): Map<ID, Held> {
   const floorOf = floorOfLayers(doc)
-  const sheetOf = (layerId: ID): number => (floorOf.get(layerId) ?? 0) + 1
-  const toBe = plan.makes === 'below' ? 0 : heights.length - 1
+  const sheetOfFloor = (floor: number): number => floor + 1
+  const sheetOf = (layerId: ID): number => sheetOfFloor(floorOf.get(layerId) ?? 0)
+  // The layer that the plan makes: past an end of the ladder, or an island on the sheet of its floor.
+  const toBe = plan.makes && typeof plan.makes !== 'string' ? sheetOfFloor(plan.makes.floor) : plan.makes === 'below' ? 0 : heights.length - 1
   const bound = new Map(plan.groups.flatMap(({ on, ids: going }) => going.map((id): [ID, number] => [id, on === 'new' ? toBe : sheetOf(on.id)])))
   const held = new Map<ID, Held>()
   for (const id of ids) {

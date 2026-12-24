@@ -124,11 +124,21 @@ describe('ExamplesDialog', () => {
     open()
     expect(shown()).not.toContain('stations-on-the-network')
     show('Network')
-    expect(shown()).toEqual(['stations-on-the-network'])
+    expect(shown()).toEqual(['stations-on-the-network', 'office-network-in-layers'])
     const network = card('stations-on-the-network')
     expect(network.querySelector('.ex-card__name')?.textContent).toBe('Bike stations on the network')
     expect(network.querySelector('.ex-card__desc')?.textContent).toBe("A bike share's stations, depot and office on one network, in three phases: 4G only, then fibre, then a spare link.")
     expect(network.querySelector('.ex-card__meta')?.textContent).toBe('3 phases, 1 layer, 19 shapes')
+  })
+
+  it('shows the office network in layers second under “Network”, and not on “Start here”, its two layers said first of its facts', () => {
+    open()
+    expect(shown()).not.toContain('office-network-in-layers')
+    show('Network')
+    const office = card('office-network-in-layers')
+    expect(office.querySelector('.ex-card__name')?.textContent).toBe('An office network in layers')
+    expect(office.querySelector('.ex-card__desc')?.textContent).toBe('An office network on two layers: staff and guests are on separate networks above, and dotted lines lead down to the one Wi-Fi and switch they share.')
+    expect(office.querySelector('.ex-card__meta')?.textContent).toBe('2 layers, 11 shapes')
   })
 
   it('shows the threats to a rider’s app under “Security”, with the same drawing in layers, the trust levels on storeys, the attack tree, the data flows, the ride request, the stolen access key, the ransomware, the data that leaves through a staff account and the six threats with their responses after it, and not on “Start here”, its two phases said first of its facts', () => {

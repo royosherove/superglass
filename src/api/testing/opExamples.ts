@@ -98,6 +98,8 @@ export const FIELD_EXAMPLES: Record<OpName, Example[]> = {
   setWorkKind: [{ id: 'claim', name: 'Claim' }],
   removeWorkKind: [{ id: 'tax-form' }],
   setFactory: [{ office: { from: 9, to: 17 } }],
+  // No field of its own: the operation alone.
+  markIntended: [{}],
   setDecision: [
     { title: 'One way in', state: 'proposed', why: 'So that it is one place.', considered: ['Two ways in', { what: 'None', why: 'Nobody gets in.' }], follows: 'A second door is a change.', by: 'The team', on: '2026-11-27', shapes: ['a'], connectors: ['ab'] },
     { decision: 'D1', state: 'replaced', replacedBy: 'D2' },

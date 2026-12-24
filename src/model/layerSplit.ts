@@ -209,7 +209,7 @@ function sheetsSideBySide(of: Layer, a: Rect2 | null | undefined, b: Rect2 | nul
 }
 
 /** A sheet as the box that a layer may keep of it: no wider and no deeper than a file may say. */
-function boxToKeep(sheet: Rect2): SheetBox {
+export function boxToKeep(sheet: Rect2): SheetBox {
   const box = rectSheetBox(sheet)
   return { ...box, width: Math.min(box.width, EXTENT), depth: Math.min(box.depth, EXTENT) }
 }

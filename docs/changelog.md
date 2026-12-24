@@ -15,6 +15,21 @@
   scenario of an AI factory is not run there: its connectors play. A block that you pasted before
   has the cube and Play once the viewer is published again, unless its page has a viewer of its own
   beside it.
+- A second network example, "An office network in layers", under File, Browse examples, Network.
+  It opens in 3D and shows one office on two layers: above, who shares a network (staff laptops and
+  the office server in one, guest phones in another); below, what is plugged into what. A dotted
+  line drops from each device above to the device it connects to below, so you see that both
+  networks use the same Wi-Fi and the same switch.
+- Layers: a shape gets a layer of its own on a floor where it lands beside every sheet. In the
+  "3D view", hold Shift and drag a shape up or down to a floor whose layers keep a size of their
+  own, such as the two halves of "Split layer", and let go over the open ground beside their
+  sheets. A dashed outline shows where the new layer will lie, and the status bar says
+  "A new layer will be created here". Shift+] and Shift+[ do the same. Undo takes the layer and
+  the move back, in two steps where the move left its old layer empty. A shape let go over a sheet
+  joins the layer of that sheet.
+- An agent can mark every finding that can be left as it is in one operation, `markIntended`,
+  where it wrote one fact a shape before. The answer says how many findings were marked and which
+  stay to fix, and one Undo takes all the marks back.
 - A saved recording can show the grid. In the Export window, on The recording, the tick Grid
   stands under Pointer when the drawing showed its grid while you recorded. Turn it on and the
   video shows the grid wherever the canvas showed it; left off, the video is the canvas alone.

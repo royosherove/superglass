@@ -269,6 +269,8 @@ import type { BarSaid, LinksLeftOut } from './sankeySaid'
 import { barsNotFollowed, handOfBar, sankeyNamed } from './sankeyRead'
 import { layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
 import type { PhaseDoor } from './phases'
+import { markEveryIntended } from './markEveryIntended'
+import type { FindingLeft } from './markEveryIntended'
 import { SIDES_WORK_AT_MOST, sidesNotChosen } from './reroute'
 import { layOneAtATime, looksOf, looksWentSaid, readOneAtATime, startsAgainOf, startsAgainRefused, startsAgainSaid, statesOfStepsSaid, withNamesToSay } from './steps'
 import { STARTS_AGAIN_FOR_AGENT, STARTS_AGAIN_MEANS } from './stepWords'
@@ -1323,6 +1325,14 @@ export interface SetFactoryOp {
 }
 
 /**
+ * Marks every finding under To fix that can be left as it is as intended, in the main diagram and in every
+ * diagram inside a shape. It has no field of its own: it is about the whole document.
+ */
+export interface MarkIntendedOp {
+  op: 'markIntended'
+}
+
+/**
  * Records a decision on the drawing (model/decisions.ts), or with `decision` changes the one of that tag ("D2") or
  * id: a part that is left out of a change stays, and "" takes a part off. `shapes` and `connectors`, of `diagram`
  * or of the main one, say what it is about; with neither a new decision is about the whole drawing. Every part
@@ -1421,6 +1431,7 @@ export type Op =
   | SetWorkKindOp
   | RemoveWorkKindOp
   | SetFactoryOp
+  | MarkIntendedOp
   | SetDecisionOp
   | RemoveDecisionOp
   | SetPhaseOp
@@ -1435,6 +1446,10 @@ export interface OpResult {
   op: OpName
   id?: ID
   ids?: ID[]
+  /** markIntended: how many findings were marked as intended. */
+  marked?: number
+  /** markIntended: the findings that stay listed under To fix, each by its code and its place; the first twelve. */
+  left?: FindingLeft[]
   /** addShape: where the shape was put. */
   position?: Vec2
   /** addShape and updateShape of a shape of parts: the size the shape keeps, which is the base its figure stands on. */
@@ -1567,6 +1582,7 @@ export const OP_NAMES: readonly OpName[] = [
   'setWorkKind',
   'removeWorkKind',
   'setFactory',
+  'markIntended',
   'setDecision',
   'removeDecision',
   'setPhase',
@@ -2215,10 +2231,15 @@ function asItStands<T extends DiagramContent>(content: T): T {
 }
 
 /** The whole document, every diagram of it, as the model may read it in the middle of a batch (`asItStands`). */
-function factoryAsItStands(doc: ArchDocument): FactoryGraph {
+function documentAsItStands(doc: ArchDocument): ArchDocument {
   const copy = asItStands(doc)
   if (doc.diagrams) copy.diagrams = Object.fromEntries(Object.entries(doc.diagrams).map(([id, sub]) => [id, asItStands(sub)]))
-  return readFactory(copy)
+  return copy
+}
+
+/** What the engine reads of the whole document in the middle of a batch. */
+function factoryAsItStands(doc: ArchDocument): FactoryGraph {
+  return readFactory(documentAsItStands(doc))
 }
 
 /* ------------------------------------------------------------ field groups */
@@ -8701,6 +8722,14 @@ const setFactory: Handler = (c, f, scope) => {
   return { op: 'setFactory', say: hours ? `set the office hours, and ${taken}` : taken }
 }
 
+/** The marks are laid by ./markEveryIntended.ts. An unknown field is refused before the factory is read. */
+const markIntended: Handler = (c, f, scope) => {
+  wholeDocument(c, scope, 'marks as intended')
+  f.finish()
+  const doc = documentAsItStands(c.doc)
+  return { op: 'markIntended', ...markEveryIntended({ doc, graph: readFactory(doc) }) }
+}
+
 /** What the operations on movies are handed (./movies.ts): the document, and what this file alone finds or makes. */
 function movieDoor(c: Context, scope: Scope): MovieDoor {
   return {
@@ -8794,6 +8823,7 @@ const HANDLERS: Record<OpName, Handler> = {
   setWorkKind,
   removeWorkKind,
   setFactory,
+  markIntended,
   setDecision,
   removeDecision,
   setPhase,

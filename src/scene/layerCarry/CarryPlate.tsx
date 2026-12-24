@@ -24,7 +24,7 @@ import { wallClock } from '../stage/sheets/wallClock'
 import { carryPull, useLayerCarry } from './carry'
 import type { LayerCarry } from './carry'
 import { RELEASE_MS } from './feel'
-import { aheadOf, besideAt, columnOf, landingsOf, layerOfPlate, nameRingAt, neighboursOf, ORDER, platesInTime, platesOf, ringAt, samePlate, strengthOf, TARGET, TO_BE, uprightOf, WIDTH, withRoom, wordsBeside, wordsInside } from './plates'
+import { aheadOf, besideAt, columnOf, landingsOf, layerOfPlate, nameRingAt, neighboursOf, ORDER, plateKey, platesInTime, platesOf, ringAt, samePlate, strengthOf, TARGET, TO_BE, uprightOf, WIDTH, withRoom, wordsBeside, wordsInside } from './plates'
 import type { Beside, Plate, PlateInTime, Ring, StageBox } from './plates'
 import '../../ui/layerSign/layerSign.css'
 
@@ -132,9 +132,6 @@ function Sheet({ inTime, rect, background, warmth, onDrawn }: { inTime: PlateInT
   )
 }
 
-/** By all that tells two plates apart (`samePlate`): at Spread 0 every sheet stands at one height. */
-const keyOf = (plate: Plate): string => `${plate.toBe ? 'to be' : 'layer'} ${plate.height} ${plate.tint}`
-
 /** A plate the plan does not have: at no strength of its own. */
 const notHeld = (plate: Plate): PlateInTime => ({ plate, shown: 0, from: 0, since: 0 })
 
@@ -152,7 +149,7 @@ function Plates({ doc, plan }: { doc: ArchDocument; plan: LayerCarry['plan'] }) 
   // plates as well, each from the strength the frame before drew it at.
   useLayoutEffect(() => {
     if (kept.of === plates) return
-    const lastDrawn = (plate: Plate): number => drawn.current.get(keyOf(plate)) ?? 0
+    const lastDrawn = (plate: Plate): number => drawn.current.get(plateKey(plate)) ?? 0
     setKept({ of: plates, inTime: platesInTime(kept.inTime, plates, wallClock(), plateChangeMs(), lastDrawn) })
   }, [kept, plates])
   const aheadNow = (): Plate[] => aheadOf(doc, plan, carryPull()?.ahead ?? null)
@@ -168,13 +165,17 @@ function Plates({ doc, plan }: { doc: ArchDocument; plan: LayerCarry['plan'] }) 
   // A plate of a plan that has just come stays on the stage, at no strength, through the commit before its turn.
   const shown = [...kept.inTime, ...[...ahead, ...plates].filter((plate) => !kept.inTime.some((one) => samePlate(one.plate, plate))).map(notHeld)]
   return shown.map((inTime) => {
-    const key = keyOf(inTime.plate)
+    const key = plateKey(inTime.plate)
     return <Sheet key={key} inTime={inTime} rect={plateBox(doc, inTime.plate)} background={doc.settings.background} warmth={warmthOf(inTime.plate)} onDrawn={(strength) => drawn.current.set(key, strength)} />
   })
 }
 
-/** Where a plate lies in plan: on the sheet of its layer, and for a layer that letting go would make, over the whole stack. */
+/**
+ * Where a plate lies in plan: on the sheet of its layer; for a layer that letting go would make past an end of the
+ * stack, over the whole stack; for an island, on the box that it will keep.
+ */
 function plateBox(doc: ArchDocument, plate: Plate): Rect2 {
+  if (plate.box) return plate.box
   const layer = layerOfPlate(doc, plate)
   return layer ? layerSheet(doc, layer.id) : stackSheet(doc)
 }

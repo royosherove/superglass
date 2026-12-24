@@ -195,6 +195,9 @@ export function resultLine(result: OpResult): string {
     case 'setFactory':
       // "picture", which an older script sends, says itself (src/api/ops.ts); the hours alone are said here.
       return said(result) ?? 'set the office hours'
+    // Says itself (src/factory/words/allIntended.ts): how many findings were marked on how many shapes, and what stays.
+    case 'markIntended':
+      return said(result) ?? 'marked findings as intended'
     // A decision's operation says which decision it recorded, changed or removed in its own sentence, by its tag.
     case 'setDecision':
       return said(result) ?? `${result.created === false ? 'changed' : 'recorded'} decision ${result.id}`

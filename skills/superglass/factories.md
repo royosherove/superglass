@@ -385,6 +385,7 @@ echo '[{ "op": "connect", "from": "Coding agent", "to": "Reviewer", "factory": {
 ```
 
 Or say that the drawing means it: the fact `intended.<code>` on the shape, with the value `"yes"`.
+The operation `markIntended` (`[{ "op": "markIntended" }]`) does that for every finding that can be left as it is.
 
 ```bash
 echo '[{ "op": "updateShape", "shape": "Coding agent", "factory": { "facts": { "intended.badEndsHere": "yes" } } }]' | superglass apply ticket-line - --dir ./diagrams

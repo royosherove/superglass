@@ -26,6 +26,10 @@ In the "3D view", hold Shift and drag a shape up or down. The other selected sha
 status bar says where it will land: let go to move it there. Two keys do the same for what is selected:
 Shift+] is "Move selection to the layer above" and Shift+[ is "Move selection to the layer below". Where
 no layer is above or below, the app adds one.
+Where every layer of that floor keeps a size of its own, as the two halves of "Split layer" do, and the
+shape would land beside all of their sheets, on open ground, the app adds a new layer there for it, on
+that floor. The status bar says so before you let go. Undo takes the layer and the move back; where the
+move left its old layer empty, the first Undo brings that layer back and the second takes the new one.
 
 ## By its name, where no sheet shows
 

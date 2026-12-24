@@ -38,6 +38,7 @@ c4-in-layers/model 1814828 a2a00622ffce0588
 one-server-to-two-regions/model 473484 7a1852d2dc918a79
 moving-to-the-cloud/model 341368 d4ac636500e37cc6
 stations-on-the-network/model 563804 420688d8fb4b245d
+office-network-in-layers/model 968720 45586e27100ffc27
 five-loops/model 1185732 ca5dd4a930af3522
 inner-loop/model 950192 76a2629470d96292
 failed-run/model 785460 c4bfce7bc10cd465

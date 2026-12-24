@@ -1,6 +1,6 @@
 import type { OpName } from '../src/api'
 import { EXPLANATION_MOST } from '../src/api/explanationField'
-import { didYouMean, LONGEST_SHOWN, show } from '../src/api/fields'
+import { didYouMean, LONGEST_SHOWN, MOST_IDS_SHOWN, show } from '../src/api/fields'
 import { DEFAULT_LAYOUT_STRATEGY, LAYOUT_DIRECTIONS, LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } from '../src/api/layoutStrategies'
 import { LIGHTS_BESIDE, LOOKS_WORN, SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
 import { GLOW_BOUNDS } from '../src/look/glow'
@@ -11,7 +11,7 @@ import { SANKEY_LIMITS } from '../src/model/sankey'
 import { SANKEY_STYLES, SANKEY_THEMES } from '../src/model/sankeyStyle'
 import { ACCOUNT_ID_MAX_LENGTH, accountZoneConcepts } from '../src/model/accountId'
 import { READY_STATES, STATE_MAX_LENGTH } from '../src/model/shapeState'
-import { LIMITS } from '../src/model/validate'
+import { FACTORY_LIMITS, LIMITS } from '../src/model/validate'
 import { FILL_DIRECTIONS } from '../src/model/fillRun'
 import { FILL_OF_A_GRADIENT } from '../src/look/words'
 import { PARTS_MARK } from '../src/solid/words'
@@ -436,6 +436,13 @@ export const OPS: readonly OpDoc[] = [
     example: { op: 'setFactory', office: { from: 8, to: 18, weekends: false } },
   },
   {
+    op: 'markIntended',
+    does: 'mark as intended every finding it can',
+    fields: [],
+    signature: `no field: every finding under To fix that can be left as it is gets the fact "intended.<its code>": "yes" on its shapes, in every diagram, beside their other facts. Never marked: a finding that will not run, one about a scenario, an idea, one at a shape that holds ${FACTORY_LIMITS.facts} facts. Answers "ids" (the shapes written), "marked" (how many findings), "left" (the code and place of the first ${MOST_IDS_SHOWN} that stay) and a sentence; where nothing can be marked it marks nothing and says why. One undo takes it back (takes no "diagram")`,
+    example: { op: 'markIntended' },
+  },
+  {
     op: 'setDecision',
     does: 'record a decision on the drawing (what was decided, why, what else was considered, what follows), or with "decision" change the one of that tag: a part that is left out stays, "" takes why, follows, by or on off, [] the options. The outline lists the decisions with their tags, D1, D2 …',
     fields: ['decision', 'title', 'state', 'replacedBy', 'why', 'considered', 'follows', 'by', 'on', 'shapes', 'connectors'],
@@ -476,7 +483,7 @@ export const OPS_RULES = [
   'A shape is named by its id (n4) or its label ("API gateway"); a layer by its id (l2) or its name; a connector by its id (e3), its label, or { "from": …, "to": … }. A reference must fit exactly one thing.',
   'New ids come back in the results: n1, n2… shapes, e1… connectors, l1… layers, g1… sub-diagrams, v1… saved views, p1… phases, u1… groups. An id that an earlier operation of the same batch removed (a shape, a connector, a layer, an unwrapped shape) stays in use until the batch has ended, and a new thing under it is refused: to change the picture of a shape and keep the shape, updateShape with artSvg; to put another thing under the id, send a second batch.',
   'A batch is applied as a whole or not at all; the message of a refused batch names the operation by its position.',
-  'Every operation except setSettings (and removeScenario, setMovie, removeMovie, adoptWhatIf, setWorkKind, removeWorkKind, setFactory, removeDecision, setPhase, removePhase, which are about the whole document) takes "diagram": "<sub-diagram id or name>" to work inside the diagram a shape explodes into.',
+  'Every operation except setSettings (and removeScenario, setMovie, removeMovie, adoptWhatIf, setWorkKind, removeWorkKind, setFactory, markIntended, removeDecision, setPhase, removePhase, which are about the whole document) takes "diagram": "<sub-diagram id or name>" to work inside the diagram a shape explodes into.',
   'Colours are #rrggbb or a name: white, smoke, slate, ink, red, orange, yellow, green, teal, sky, blue, violet, pink (fills); ink, white, slate, red, orange, yellow, green, teal, blue, violet, pink or auto (lines, outlines, text).',
   'Positions are the centre of a shape on its layer: x runs right, z runs down the page. One unit is about a pixel; a box is 160 x 80; the grid is 20. The catalogue gives the size of every kind and concept.',
   'A zone holds the shapes whose centre is inside it: put a shape in with "in": "<zone>" on addShape or updateShape. layout keeps a zone and its shapes together.',

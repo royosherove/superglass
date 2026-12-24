@@ -182,7 +182,16 @@ test.describe('with a finger', () => {
     await fingers([{ x: box.x + 60, y: box.y + 250 }], [{ x: box.x + 62, y: box.y + 90 }])
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0)
     await expect(line(stage)).toHaveCount(1)
-    await page.evaluate(() => scrollTo(0, 0))
+    // The page comes to rest before it is laid at its head again: after a finger lets go it glides on for a moment.
+    await page.evaluate(async () => {
+      let before = -1
+      while (before !== scrollY) {
+        before = scrollY
+        await new Promise((done) => setTimeout(done, 120))
+      }
+      scrollTo(0, 0)
+    })
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
     const first = await looks(stage)
     const at = { x: box.x + 60, y: box.y + 200 }
     await fingers([at], [{ x: at.x + 160, y: at.y + 8 }])

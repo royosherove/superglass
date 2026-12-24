@@ -312,11 +312,12 @@ export function describeOps(ops: unknown, answer?: string): Activity {
   if (count('groupShapes') > 0) other.push('grouped shapes')
   if (count('ungroupShapes') > 0) other.push('ungrouped shapes')
   if (count('alignShapes') > 0) other.push('lined up shapes')
+  if (count('markIntended') > 0) other.push('marked findings as intended')
 
   const known = [
     ...['addLayer', 'addShape', 'connect', 'createSubDiagram', 'linkSubDiagram', 'saveView', 'updateShape', 'moveToLayer', 'updateWhere', 'updateConnector', 'updateLayer', 'setSettings'],
     ...['setScenario', 'setWorkKind', 'setFactory', 'removeShape', 'removeConnector', 'removeLayer', 'removeView', 'removeScenario', 'removeWorkKind', 'rename', 'layout', 'wrapShapes', 'unwrapShape', 'copyShapes', 'groupShapes', 'ungroupShapes', 'alignShapes'],
-    ...['mergeLayers', 'splitLayer', 'adoptWhatIf', 'setMovie', 'removeMovie', 'setDecision', 'removeDecision', 'addLoop', 'updateLoop', 'removeLoop', 'setPhase', 'removePhase', 'setSankey', 'removeSankey'],
+    ...['mergeLayers', 'splitLayer', 'adoptWhatIf', 'setMovie', 'removeMovie', 'setDecision', 'removeDecision', 'addLoop', 'updateLoop', 'removeLoop', 'setPhase', 'removePhase', 'setSankey', 'removeSankey', 'markIntended'],
   ]
   const rest = list.filter((op) => !known.includes(String(op.op))).length
   if (rest > 0) other.push(`made ${plural(rest, 'other change')}`)

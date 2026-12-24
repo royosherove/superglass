@@ -1367,7 +1367,10 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   below, the carry has one rung a floor, and neither reaches the layer beside (a drag over the floor does,
   `src/scene/layerAcross`). On a floor of several layers the shapes of one layer land together, on the layer
   whose sheet holds the middle of the shape that leads them, else on the first layer that shows and is not
-  locked: `layerTaking` of `src/model/layerAcross.ts` answers, as it does for that drag. Where no layer stands
+  locked (`layerTaking` of `src/model/layerAcross.ts` answers, as it does for that drag); but where every layer
+  of the floor keeps a box of its sheet and that middle lies on none of the sheets, the shapes of one layer get
+  a new layer there, beside the others, with a kept box around them (`islandBox` of `src/model/layerIsland.ts`,
+  made by `addIsland` of the store in one undo step). Where no layer stands
   beside another a floor is a layer. `planSend` says what would
   happen, `sendShapes` does exactly that, and every sentence either of them says is written in that file,
   before the move and after it. The other doors to a layer keep rules of their own, and the head of that file

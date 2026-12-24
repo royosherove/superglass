@@ -475,6 +475,41 @@ describe('where layers stand side by side: one rung a floor', () => {
     expect(node(id).layerId).toBe('side')
     expect(undoSteps()).toBe(steps + 1)
   })
+
+  it.each([
+    ['up from the floor below', 'base', 0, 60],
+    ['down from the floor above', 'top', 2, -60],
+  ])('holds a shape over the open ground beside the two sheets at that floor, %s, and makes an island there in one undo step', (_way, layerId, floor, up) => {
+    useDoc.getState().apply((draft) => {
+      draft.nodes.o = createNode({ id: 'o', layerId, x: 300, z: 600 })
+    })
+    const { gesture, to } = pressOnFloor('o', floor)
+    gesture.move(to(0, up))
+    expect(carry()?.plan).toMatchObject({ steps: Math.sign(up), makes: { floor: 1, box: { x: 300, z: 600, width: 400, depth: 320 } }, lead: { to: 'new' } })
+    expect(heldLast('o')?.units).toBeCloseTo(Math.sign(up) * 240, -2)
+    expect(heldLast('o')?.layers).toBeCloseTo(Math.sign(up), 0)
+    const [steps, before] = [undoSteps(), doc()]
+    expect(before.layers).toHaveLength(4)
+    gesture.release(to(0, up))
+    expect(undoSteps()).toBe(steps + 1)
+    expect(doc().layers.map((layer) => layer.id)).toEqual(['base', 'mid', 'side', node('o').layerId, 'top'])
+    expect(doc().layers[3]).toMatchObject({ beside: true, sheetX: 300, sheetWidth: 400 })
+    useDoc.getState().undo()
+    expect(doc()).toBe(before)
+  })
+
+  it('writes nothing while the shape is held over the open ground, and lands nothing on Escape', () => {
+    useDoc.getState().apply((draft) => {
+      draft.nodes.o = createNode({ id: 'o', layerId: 'base', x: 300, z: 600 })
+    })
+    const before = doc()
+    const { gesture, to } = pressOnFloor('o', 0)
+    gesture.move(to(0, 60))
+    expect(carry()?.plan.makes).toMatchObject({ floor: 1 })
+    expect(doc()).toBe(before)
+    gesture.cancel()
+    expect([carry(), doc()]).toEqual([null, before])
+  })
 })
 
 describe('the shape comes with the hand: what the carry tells the keeper of shapes on their way', () => {

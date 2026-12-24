@@ -163,7 +163,8 @@ const NAME_OF: Partial<Record<Drawn, { names?: Named }>> = {
 /** Where factory.yaml has the factory's name. */
 const FACTORY_NAME: readonly YamlStep[] = ['name']
 
-const KIND_OF: ReadonlyMap<string, Drawn> = new Map((Object.keys(FIELDS) as Drawn[]).map((kind) => [FIELDS[kind].concept, kind]))
+/** The kind of shape that each shape of a drawn folder is, by the id of the shape in the catalogue. */
+export const KIND_OF: ReadonlyMap<string, Drawn> = new Map((Object.keys(FIELDS) as Drawn[]).map((kind) => [FIELDS[kind].concept, kind]))
 
 // A byte order mark stays in the text as its letter, so the bytes of a file that is not changed come back as they were.
 const decoder = new TextDecoder('utf-8', { ignoreBOM: true })
@@ -184,7 +185,8 @@ function filesOf(factory: Factory): Partial<Record<Drawn, readonly Resource[]>> 
   }
 }
 
-const own = (facts: Readonly<Record<string, string>>, name: string): string | undefined => (Object.hasOwn(facts, name) ? facts[name] : undefined)
+/** What a shape says of a fact by its name; a name that the facts do not hold themselves says nothing. */
+export const own = (facts: Readonly<Record<string, string>>, name: string): string | undefined => (Object.hasOwn(facts, name) ? facts[name] : undefined)
 
 /**
  * The facts of a shape held against the facts that its file draws: a fact that says something else is asked
@@ -407,7 +409,7 @@ function settleAll(files: readonly OpenedFile[], asks: ReadonlyMap<string, { fen
 }
 
 /** The states and the account ids that a drawing shows, as the one thing that is not written of them; nothing where it shows none. */
-function noFieldFor(shapes: readonly NodeItem[]): NotWritten[] {
+export function noFieldFor(shapes: readonly NodeItem[]): NotWritten[] {
   const states = shapes.filter((shape) => shape.state !== undefined).length
   const accountIds = shapes.filter((shape) => accountIdShown(shape) !== undefined).length
   return states + accountIds === 0 ? [] : [{ why: 'noField', states, accountIds }]

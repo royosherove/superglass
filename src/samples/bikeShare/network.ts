@@ -40,9 +40,9 @@ const ASIDE = 0.8
 /** A line by radio: the 4G of a modem. */
 const radio: LinkSpec = { label: '4G', style: { dash: 'dashed' } }
 /** A fibre line from a router to the internet. */
-const fibre: LinkSpec = { label: 'Fibre', style: { dash: 'solid' } }
+export const fibre: LinkSpec = { label: 'Fibre', style: { dash: 'solid' } }
 /** A cable between two devices of one site. */
-const cable: LinkSpec = { label: 'Cable', style: { dash: 'solid' } }
+export const cable: LinkSpec = { label: 'Cable', style: { dash: 'solid' } }
 /** The second line between the depot and the office. */
 const spare: LinkSpec = { label: 'Spare', style: { dash: 'solid' } }
 
@@ -51,7 +51,7 @@ const untilFibre: PhasedSpec = { until: 'fibre' }
 const withFibre: PhasedSpec = { phase: 'fibre' }
 
 /** A site of the pack Network round these places, named for the place it is. */
-function site(name: string, holds: readonly Point[]): ShapeSpec {
+export function site(name: string, holds: readonly Point[]): ShapeSpec {
   const [xs, zs] = [holds.map(([x]) => x), holds.map(([, z]) => z)]
   const [west, east] = [Math.min(...xs) - ROOM.beside, Math.max(...xs) + ROOM.beside]
   const [north, south] = [Math.min(...zs) - ROOM.deep, Math.max(...zs) + ROOM.deep]

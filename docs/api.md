@@ -2559,7 +2559,36 @@ a run show no load and say in one sentence where one is worked out; a recorded r
 still read.
 
 These operations are about the whole document: `adoptWhatIf`, `removeScenario`, `setMovie`, `removeMovie`, `setWorkKind`,
-`removeWorkKind` and `setFactory` take no `"diagram"`.
+`removeWorkKind`, `markIntended` and `setFactory` take no `"diagram"`.
+
+### markIntended
+
+```json
+{ "op": "markIntended" }
+```
+
+Marks every finding under "To fix" that can be left as it is, in the main diagram and in every diagram inside
+a shape. It takes no fields. Each shape of such a finding gets the fact `intended.<its code>` set to `"yes"`
+beside its other facts, and the finding is no longer listed. One undo takes all the marks back.
+
+It never marks a finding that will not run, a finding about a scenario, or an idea. A shape that already
+holds 24 facts has no room for the mark, so its finding stays.
+
+```json
+{ "op": "markIntended", "ids": ["n2", "n5"], "marked": 3,
+  "left": [{ "code": "callIntoNothing", "at": { "edge": "e4" } }],
+  "say": "Marked 3 findings as intended on 2 shapes; 1 stays to fix: 1 will not run." }
+```
+
+`ids` are the shapes it wrote. `marked` is how many findings it marked. `left` gives the code and the place
+of the first 12 findings that stay under "To fix".
+
+Where nothing can be marked the operation changes nothing, answers `"marked": 0` and says why: "Nothing is
+listed to fix, so nothing was marked.", or "Fix what is listed: none of it can be left as it is (2 findings:
+1 will not run, 1 about a scenario), so nothing was marked." A finding that comes up later is listed as
+usual: only the facts are kept.
+
+It refuses `"diagram"` and every other field.
 
 ### setDecision
 

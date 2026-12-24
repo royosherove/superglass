@@ -160,7 +160,7 @@ function readsBack(written: string, text: string, plain: boolean, between: boole
  * A text as it is written in the place of a value that stood `plain`, or between the mark `mark`: in the same
  * form where the reader reads it back so, else between double quotation marks. Undefined where no form says it.
  */
-function writtenAs(text: string, mark: string | undefined, between: boolean): { written: string; plain: boolean } | undefined {
+export function writtenAs(text: string, mark: string | undefined, between: boolean): { written: string; plain: boolean } | undefined {
   if (mark === undefined && text !== '' && readsBack(text, text, true, between)) return { written: text, plain: true }
   const single = `'${text.replaceAll("'", "''")}'`
   if (mark === "'" && readsBack(single, text, false, between)) return { written: single, plain: false }
@@ -220,7 +220,7 @@ function textLaid(top: YamlValue | null, at: readonly YamlStep[], text: string, 
 }
 
 /** Whether the reader reads `key` back as the one key of a line. */
-function isPlainKey(key: string): boolean {
+export function isPlainKey(key: string): boolean {
   const read = readYaml(`${key}: v`)
   return !('refused' in read) && read.value?.kind === 'map' && read.value.entries.length === 1 && read.value.entries[0].key === key
 }

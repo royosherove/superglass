@@ -154,6 +154,9 @@ describe('resultLine', () => {
     // Lining up says itself, and without its sentence the line still counts the shapes that moved.
     expect(resultLine({ op: 'alignShapes', ids: ['n1', 'n2'], say: 'Moved 2 of the 3 shapes into line.' })).toBe('Moved 2 of the 3 shapes into line')
     expect(resultLine({ op: 'alignShapes', ids: ['n1', 'n2'] })).toBe('moved 2 shapes')
+    // Marking findings as intended says itself: how many on how many shapes, and what stays.
+    expect(resultLine({ op: 'markIntended', ids: ['n1'], marked: 1, left: [], say: 'Marked 1 finding as intended on 1 shape.' })).toBe('Marked 1 finding as intended on 1 shape')
+    expect(resultLine({ op: 'markIntended' })).toBe('marked findings as intended')
     // Nothing falls through to the bare operation name.
     for (const op of OP_NAMES) expect(resultLine({ op } as OpResult)).not.toBe(op)
   })

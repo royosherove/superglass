@@ -295,7 +295,8 @@ Notes on a few of them:
   it stands for, an outcome by its name: "Send it to a person: Reviewer" is
   `{ "op": "connect", "from": "Coding agent", "to": "Reviewer", "factory": { "on": "gaveUp" } }` (the texts say
   "gave up"; [the standard outcomes](api.md#run-properties-factory-on-addshape-updateshape-connect-updateconnector-and-updatewhere)),
-  after which `get_factory` says `Nothing to fix.` Or mark the finding as intended.
+  after which `get_factory` says `Nothing to fix.` Or mark the finding as intended; the operation
+  [`markIntended`](api.md#markintended) marks every finding that can be left as it is.
 - **A what-if needs a name in `set_scenario`**: `whatIfs: [{ "name": "A second reviewer", "changes": [{ "preset":
   "A second reviewer" }] }]`. (The operation [`setScenario`](api.md#setscenario) lets one with no name take
   the ready-made change's own; the tool's arguments do not.) A run takes it by that name: `run_scenario {

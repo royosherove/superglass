@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { planSend } from '../../commands/layerSend'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
+import { harbourPiers } from '../../model/testing/harbourPiers'
 import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { holdShapes, resetLayerMotion } from '../layerMotion/motion'
@@ -118,6 +119,15 @@ describe('what a carry shows on the stage', () => {
   it('stands a fainter plate in a frame of dashes where a layer would be made', () => {
     carry(['t'], 1, 't')
     expect(plates()).toEqual([{ toBe: true, y: 720 - SHEET_DROP, wash: TO_BE.fill.dark, frame: TO_BE.frame, dashed: true }])
+  })
+
+  it('stands the plate of dashes of an island at the height of its floor, on the box that the island will keep, and lights no layer', () => {
+    useDoc.getState().setDocument(harbourPiers())
+    carry(['buoy'], 1, 'buoy')
+    expect(plates()).toEqual([{ toBe: true, y: 240 - SHEET_DROP, wash: TO_BE.fill.dark, frame: TO_BE.frame, dashed: true }])
+    const fill = named('carry-plate')[0].getObjectByName('carry-fill')!
+    expect([fill.position.x, fill.position.z, fill.scale.x, fill.scale.y]).toEqual([0, 0, 400, 320])
+    expect(named('carry-outline')).toHaveLength(1)
   })
 
   it('stands the plate of dashes also where it is another carried shape that would land on the new layer', () => {

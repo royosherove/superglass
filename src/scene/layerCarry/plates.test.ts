@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { planSend } from '../../commands/layerSend'
 import type { SendPlan } from '../../commands/layerSend'
 import { createDocument, createLayer, createNode, LAYER_COLORS } from '../../model/defaults'
+import { harbourPiers } from '../../model/testing/harbourPiers'
 import type { ArchDocument, ID } from '../../model/types'
 import { ACTIVE } from '../stage/sheets/palette'
-import { aheadOf, besideAt, landingsOf, layerOfPlate, nameRingAt, neighboursOf, platesInTime, platesOf, strengthOf, TARGET, TO_BE, withRoom, wordsBeside, wordsInside } from './plates'
+import { aheadOf, besideAt, landingsOf, layerOfPlate, nameRingAt, neighboursOf, plateKey, platesInTime, platesOf, samePlate, strengthOf, TARGET, TO_BE, withRoom, wordsBeside, wordsInside } from './plates'
 import type { Plate, PlateInTime, StageBox } from './plates'
 
 /** Three layers 240 apart, bottom to top Base (the ground, at 0), Mid and Top; `a` and `b` on Mid, `t` on Top. */
@@ -87,6 +88,41 @@ describe('which plates a plan shows', () => {
       { height: 480, tint: doc.layers[2].color, toBe: false },
       { height: 720, tint: LAYER_COLORS[3], toBe: true },
     ])
+  })
+})
+
+describe('what a plan that makes an island shows', () => {
+  /** The harbour drawing (two kept sheets side by side 240 up, open ground between them) and a plan of a send on it. */
+  const harbour = harbourPiers()
+  const sent = (ids: ID[], steps: number): SendPlan => {
+    const made = planSend(harbour, ids, steps, [ids[0]])
+    if (!made) throw new Error('no shape may move')
+    return made
+  }
+  /** The plate of the island for the shape under the middle of the open ground. */
+  const ISLAND: Plate = { height: 240, tint: LAYER_COLORS[4], toBe: true, box: { minX: -200, maxX: 200, minZ: -160, maxZ: 160 } }
+
+  it('shows one plate to be, at the height of the floor, on the box that the island will keep, and lights no layer', () => {
+    expect(platesOf(harbour, sent(['buoy'], 1))).toEqual([ISLAND])
+    expect(platesOf(harbour, sent(['hook'], -1))).toEqual([ISLAND])
+    expect(layerOfPlate(harbour, ISLAND)).toBeUndefined()
+  })
+
+  it('stands every carried shape at the height of that floor, beside no shape of a layer', () => {
+    const three = sent(['buoy', 'underWest', 'underEast'], 1)
+    expect(landingsOf(harbour, three)).toEqual(['buoy', 'underWest', 'underEast'].map((id) => ({ id, height: 240 })))
+    expect(neighboursOf(harbour, three)).toEqual([])
+  })
+
+  it('warms the same plate as the layer ahead', () => {
+    expect(aheadOf(harbour, sent(['buoy'], 0), sent(['buoy'], 1))).toEqual([ISLAND])
+  })
+
+  it('is told by its box from the plate of a layer made past an end at the same height, and from an island elsewhere', () => {
+    const pastAnEnd: Plate = { height: 240, tint: LAYER_COLORS[4], toBe: true }
+    const elsewhere: Plate = { ...ISLAND, box: { ...ISLAND.box!, minX: -240 } }
+    expect([samePlate(ISLAND, pastAnEnd), samePlate(ISLAND, elsewhere), samePlate(ISLAND, { ...ISLAND, box: { ...ISLAND.box! } })]).toEqual([false, false, true])
+    expect(new Set([ISLAND, pastAnEnd, elsewhere].map(plateKey)).size).toBe(3)
   })
 })
 

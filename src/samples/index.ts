@@ -15,6 +15,7 @@ import { oneServerToTwoRegions } from './bikeShare/cloud'
 import { dataFlows } from './bikeShare/dataFlows'
 import { movingToTheCloud } from './bikeShare/move'
 import { stationsOnTheNetwork } from './bikeShare/network'
+import { officeInLayers } from './bikeShare/officeInLayers'
 import { bikeShareAtNight } from './bikeShare/night'
 import { releaseInSteps } from './bikeShare/release'
 import { rideRequest } from './bikeShare/rideRequest'
@@ -473,6 +474,15 @@ const REGISTRY: Sample[] = [
     // One sheet of four sites round the internet, whose lines change by phase: every name can be read in the flat view, so it opens there.
     opens: { mode: '2d' },
     build: stationsOnTheNetwork,
+  },
+  {
+    id: 'office-network-in-layers',
+    name: 'An office network in layers',
+    description: 'An office network on two layers: staff and guests are on separate networks above, and dotted lines lead down to the one Wi-Fi and switch they share.',
+    category: 'network',
+    // Which network a thing is in and which device it hangs on are two sheets, and the lines between them are seen where the sheets stand apart: it opens in 3D.
+    opens: { mode: '3d', view: 'Overview' },
+    build: officeInLayers,
   },
   {
     id: 'five-loops',
