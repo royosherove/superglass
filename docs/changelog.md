@@ -93,7 +93,7 @@
 - A diagram in a web page can be made for a phone: `superglass embed --screen phone`, or
   `"screen":"phone"` in the block. The drawing then fills the small frame, and an upright one shows
   it from the front, so that it is as wide as the screen and the names of the layers stand under
-  their sheets. No cube stands over it: one finger drawn sideways turns it. It is framed anew when
+  their sheets. No cube stands over it: one finger drawn sideways turns it, and Fit turns it back. It is framed anew when
   the phone is turned, and drawn less finely on a phone that is too slow. Without the option
   nothing changes.
 - A second network example, "An office network in layers", under File, Browse examples, Network.

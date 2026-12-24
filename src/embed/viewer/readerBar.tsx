@@ -35,6 +35,9 @@ import { useViewsOfTheBar } from './viewsOfTheBar'
 /** The top of the frame, from side to side: the bar in its middle. No press meets the place itself. */
 const PLACE: CSSProperties = { position: 'absolute', top: '8px', left: 0, right: 0, display: 'flex', justifyContent: 'center', padding: '0 12px', pointerEvents: 'none' }
 
+/** The air beside a bar that stands on end, in px. */
+const BESIDE_THE_BAR = 24
+
 /** The plate of the bar, with its controls in a row. */
 const BAR: CSSProperties = { display: 'flex', alignItems: 'center', gap: '2px', padding: '2px', ...PLATE }
 /** The bar of the whole screen, and a bar with Play, folds onto a second row in a frame narrower than itself (`SECOND_ROW`, ./readerBarShows.ts), and its place keeps no room at the sides. */
@@ -129,9 +132,9 @@ export function ReaderBar({ stays = false }: { stays?: boolean }) {
     const tell = (): void => {
       const at = bar.current?.getBoundingClientRect()
       if (!at) return standsBeforeARoom(null)
-      // A page may stand the bar on end at a side of a low frame: it then takes that side whole, as a card does.
+      // A page may stand the bar on end at a side of a low frame: it then takes that side whole, as a card does, with a little air for the names of shapes, which no fit counts.
       const onEnd = at.height > at.width
-      standsBeforeARoom({ x: at.x, y: onEnd ? 0 : at.y, width: at.width, height: onEnd ? window.innerHeight : at.height })
+      standsBeforeARoom({ x: onEnd ? at.x - BESIDE_THE_BAR : at.x, y: onEnd ? 0 : at.y, width: at.width + (onEnd ? BESIDE_THE_BAR : 0), height: onEnd ? window.innerHeight : at.height })
     }
     tell()
     window.addEventListener('resize', tell)

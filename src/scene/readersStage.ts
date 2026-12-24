@@ -48,6 +48,8 @@ export interface HandedToTheStage {
    * cube stands on the stage (stage/cubeShown.ts).
    */
   forAPhone?: boolean
+  /** What Fit of the bar does in place of the fit of everything (src/embed/viewer/phoneView.ts). */
+  fits?: () => void
   /** Told each time the reader turns the view by the view cube: by a drag on it, or by a click on a side of it. */
   cubeTurned?: () => void
 }

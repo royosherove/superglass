@@ -1,6 +1,7 @@
 import { addAfterEffect } from '@react-three/fiber'
 import { bridge } from '../../scene/bridge'
-import { ISO_AZIMUTH } from '../../scene/stage/constants'
+import { ISO_AZIMUTH, ISO_POLAR } from '../../scene/stage/constants'
+import { useUI } from '../../store/uiStore'
 import { stageView } from '../../scene/stage/viewState'
 import { handToTheStage } from '../../scene/readersStage'
 
@@ -11,7 +12,7 @@ import { handToTheStage } from '../../scene/readersStage'
  * hang under them and not beside them. In a wide frame it opens from the corner, as everywhere else.
  *
  * A phone is turned while the diagram is open. The diagram is then framed anew for the new frame: from the angle
- * that suits it, or from the reader's own angle once they have turned the view.
+ * that suits it, or from the reader's own angle once they have turned the view. Fit brings back the angle too.
  */
 
 const DEG = 180 / Math.PI
@@ -41,6 +42,14 @@ const COARSEST = 1.5
  */
 function keepUp(frame: Window): void {
   let [last, looked, slow] = [0, 0, 0]
+  /** The turns of the browser since the last picture: with more than one the stage was at rest between, and the time says nothing. They are counted no further than that, so a stage at rest asks for nothing. */
+  let turns = 0
+  let counting = false
+  const turn = (): void => {
+    turns += 1
+    counting = turns < 3
+    if (counting) frame.requestAnimationFrame(turn)
+  }
   /** The finest that this phone has shown it can draw. */
   let finest = Infinity
   /** Not from within a picture: the loop of the stage would end on it and leave the emptied canvas. The next picture is drawn at once, so none is seen empty. */
@@ -54,9 +63,13 @@ function keepUp(frame: Window): void {
   addAfterEffect((now) => {
     const took = now - last
     last = now
+    const rested = turns > 1
+    turns = 0
+    if (!counting) frame.requestAnimationFrame(turn)
+    counting = true
     const stage = bridge.store?.getState()
-    // A gap is a stage at rest, or a page that was out of sight: only pictures that follow each other count.
-    if (!stage || took > 1000 || frame.document.hidden) return
+    // Only pictures that follow each other count, and none from a page that was out of sight.
+    if (!stage || rested || took > 1000 || frame.document.hidden) return
     if (stage.viewport.dpr > finest) return drawAt(finest)
     looked += 1
     if (took > TOO_SLOW) slow += 1
@@ -69,10 +82,12 @@ function keepUp(frame: Window): void {
   })
 }
 
-/** The heading of the camera, in degrees. */
-function headingNow(): number | undefined {
+/** The way that the camera looks: its heading, and how far down from straight above it stands, in degrees. */
+function looksNow(): { heading: number; tilt: number } | undefined {
   const pose = bridge.camera?.getPose()
-  return pose && Math.atan2(pose.position[0] - pose.target[0], pose.position[2] - pose.target[2]) * DEG
+  if (!pose) return undefined
+  const [x, y, z] = pose.position.map((at, axis) => at - pose.target[axis])
+  return { heading: Math.atan2(x, z) * DEG, tilt: Math.acos(y / Math.hypot(x, y, z)) * DEG }
 }
 
 /** Said before the stage is drawn. */
@@ -80,23 +95,27 @@ export const showForAPhone = (): void => handToTheStage({ forAPhone: true })
 
 /** From the first picture on: the view that suits the frame, now and whenever the frame changes its size. */
 export function suitTheFrame(frame: Window): void {
-  /** The heading that was last given: while the camera has it, the angle is not the reader's. */
-  let given: number | undefined
-  const suit = (): void => {
-    const [camera, heading] = [bridge.camera, headingNow()]
-    if (!camera || heading === undefined) return
-    if (given === undefined || Math.abs(heading - given) < 0.5) {
-      const wanted = headingFor({ width: frame.innerWidth, height: frame.innerHeight })
-      // The flat view is not turned, and keeps the heading that was given for when it stands up again.
-      if (Math.abs(wanted - heading) >= 0.5) camera.orbitBy(wanted - heading, 0, { animate: false })
-      given = headingNow()
+  /** The way that was last given: while the camera has it, the angle is not the reader's. */
+  let given: { heading: number; tilt: number } | undefined
+  /** `home`: also from an angle of the reader's own, back to the one that suits the frame. */
+  const suit = (home: boolean, animate: boolean): void => {
+    const [camera, now] = [bridge.camera, looksNow()]
+    if (!camera || !now) return
+    // The flat view is not turned, and keeps the way that was given for when it stands up again.
+    if (useUI.getState().viewMode === '3d' && (home || !given || Math.hypot(now.heading - given.heading, now.tilt - given.tilt) < 0.5)) {
+      given = { heading: headingFor({ width: frame.innerWidth, height: frame.innerHeight }), tilt: ISO_POLAR * DEG }
+      // From the corner on, whose angle is known: seen straight from above, a camera does not say how it is turned.
+      camera.setView('iso', { animate })
+      camera.orbitBy(given.heading - ISO_AZIMUTH * DEG, 0, { animate })
     }
-    camera.fit('all', { animate: false })
+    camera.fit('all', { animate })
     bridge.store?.getState().invalidate()
   }
   // A drawing that opens with a start view of its own keeps it: that view follows the frame by itself (./openingView.ts).
   if (!bridge.camera?.framingIsAutomatic?.()) return
-  suit()
+  suit(false, false)
+  // Without a cube, Fit is the way back from the far side of the drawing.
+  handToTheStage({ fits: () => suit(true, true) })
   keepUp(frame)
   let toWait = 0
   const wait = (): void => {
@@ -104,7 +123,7 @@ export function suitTheFrame(frame: Window): void {
     // The size that the camera works with, which it hears of last.
     if (stageView.width === frame.innerWidth && stageView.height === frame.innerHeight) {
       toWait = 0
-      suit()
+      suit(false, false)
     } else if (toWait > 0) frame.requestAnimationFrame(wait)
   }
   frame.addEventListener('resize', () => {
