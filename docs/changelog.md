@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- An agent or a script can ask for a legend of the lines of a drawing (the operation `addLegend`).
+  You then find a zone named Legend under the drawing, with a small sample of each kind of line and
+  a few words beside it, the most used kind first. It is made of ordinary shapes, so you can move
+  it, retype its words or delete it. It does not change by itself when you restyle lines: ask
+  again, and the new legend takes the place of the old one.
 - A long text that is cut to its length keeps a flag of England, Scotland or Wales whole or leaves
   it out at three more places: a label read from a PlantUML file or from a C4 diagram of a Mermaid
   file, a name out of a trace that an agent is told in quotes, and a long failure that the server
@@ -49,7 +54,8 @@
 - Explanations: an explanation can hold a video. In its editor press "Add a video", paste the
   address of a video on YouTube, and type a name between the square brackets. The card, the side
   panel and the editor show the name with a link, "Open on YouTube". Nothing is loaded from
-  YouTube until you press the link. An explanation holds two videos at the most.
+  YouTube until you press the link. An explanation holds two videos at the most. A name holds 120
+  characters, and the editor says when it cut a longer one.
 - Corner radius in the Design tab: a 0 typed over a rounded box leaves its corners round, because 0
   asks for the usual corners and those of a rounded box are round. The row now says in one line
   under it what gives square corners: change the shape to Box.

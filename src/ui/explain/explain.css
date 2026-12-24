@@ -152,7 +152,7 @@
 
 /*
  * A VIDEO: a plate the app draws, and nothing of the video itself. Two rows beside a sign: the name a person
- * gave, which wraps and is never cut here, and under it the site with the one link. The sign is this sheet's:
+ * gave, which wraps and is never cut here, and under it the one link, which says the site. The sign is this sheet's:
  * a rounded plate and a triangle on it, no picture and no letter.
  */
 .explain__video {
@@ -194,12 +194,6 @@
 
 .explain__video > * {
   grid-column: 2;
-}
-
-/* The site, beside the link that goes there: quieter than the name. */
-.explain__video-site {
-  margin-inline-end: 0.6em;
-  color: var(--text-muted);
 }
 
 /*

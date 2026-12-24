@@ -1058,8 +1058,8 @@ with no other half) is read as a space, with a warning. A drawing's file keeps 2
 more is refused, whole, and so is a batch that writes more than 2,000, at the first one past them.
 [`updateShape`](#updateshape) takes it too: several shapes named in one
 operation share the one explanation, and `null` takes it off; [`connect`](#connect) and
-[`updateConnector`](#updateconnector) take it for a connector. An explanation that holds a link or a picture is a
-person's own, and an operation could not write those back: words for a shape or a connector that shows one are
+[`updateConnector`](#updateconnector) take it for a connector. An explanation that holds a link, a picture or a
+video is a person's own, and an operation could not write those back: words for a shape or a connector that shows one are
 refused, with its name (so are words that follow a `null` for it in the same batch), and `null` alone takes it
 off with a warning that says what went. Words in the place of other plain words are written, with a warning that
 says on how many shapes and connectors an explanation was replaced, also where a `null` of the same batch took
@@ -1540,6 +1540,41 @@ shape changes nothing):
 ```json
 { "op": "removeConnector", "connector": "e4" }
 ```
+
+### addLegend
+
+```json
+{ "op": "addLegend" }
+```
+
+Lays a legend of the connector styles that the diagram uses: a zone named Legend that holds, for each style, a
+small sample of the line and a line of words beside it, such as `dashed, no arrowheads (4 connectors)`, or
+what the connectors of the style say they mean. The style that the most connectors wear comes first. There
+are 30 rows at the most, and the result says how many styles are not listed. Every connector of the diagram
+counts, on every layer and in every phase.
+
+Optional: `layer` (the layer the legend stands on; left out: the ground layer) and `at` (`{ "x", "z" }`: the
+top left corner of the zone; left out: under everything the diagram holds, at its left edge).
+
+The legend follows no restyle and no change of look. Send `addLegend` again and the legend that it laid
+before is replaced, in the same step: its zone and the samples and texts that the operation laid in it are
+removed, and the new legend stands where the zone stood, on its layer, unless `at` or `layer` says another
+place. A zone that a person renamed or moved is still found, by its id (`legend-1`, `legend-2` …). What a
+person added in the zone stays; a connector that ends at one of the removed shapes goes with it, and the
+result names it. A sample or a text that was changed since it was laid (a diagram opened inside it, or
+turned into another kind of shape) stays where it is, and the result says how many stay. Where the zone
+was deleted, a new legend is laid.
+
+The legend is ordinary shapes: a person moves it, types over its words and deletes it as any shape, and
+`updateShape` writes what a line stands for over the words of its row. The result names them: `id` is the
+zone, and `ids` the zone, then the sample and the text of the first row, of the second, and so on. It also
+says each row with its colour and its width, for a reader who sees no picture, and `removedShapes` lists the
+shapes of a legend that it replaced.
+
+No row: the bands of a Sankey, the outline of a zone and what `addLoop` draws. A glow is said in the words of
+a row and is not drawn in its sample. Two styles that differ in colour or in width alone read the same words: the sample
+tells them apart. Refused: a diagram with no connector to list (draw one with `connect` first), and a
+document with no room left for the shapes of the legend, one zone and two a row.
 
 ### addLoop
 

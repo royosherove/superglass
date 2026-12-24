@@ -181,6 +181,13 @@ export const OPS: readonly OpDoc[] = [
     example: { op: 'removeConnector', connector: 'e4' },
   },
   {
+    op: 'addLegend',
+    does: 'lay a legend of the connector styles in use',
+    fields: ['layer', 'at'],
+    signature: 'layer (the layer it stands on; default: the ground layer), at {x, z} (the top left corner of its zone; default: under everything the diagram holds, at its left edge); sent again, it replaces the legend it laid before, in its place',
+    example: { op: 'addLegend' },
+  },
+  {
     op: 'addLoop',
     does: 'add a loop: a thing of its own that runs from one shape (its home) out to another (its end) and back; it is not a connector',
     fields: ['home', 'end', 'out', 'back', 'color', 'outLabel', 'backLabel', 'wide', 'hidden', 'id'],
@@ -203,7 +210,7 @@ export const OPS: readonly OpDoc[] = [
   },
   {
     op: 'setSankey',
-    does: 'make a Sankey from links: a bar for each name and a band for each amount that flows from one bar to another; or, with "sankey", change the Sankey that it names: its links, what it counts, its look, its frame, the columns and the order of its bars, and where a bar stands by hand',
+    does: 'make a Sankey from links: a bar for each name and a band for each amount that flows from one bar to another; or, with "sankey", change that Sankey: its links, what it counts, its look, its frame, the columns and the order of its bars, and where a bar stands by hand',
     fields: ['sankey', 'links', 'replace', 'unit', 'style', 'theme', 'fall', 'at', 'size', 'columns', 'hand', 'order', 'layer', 'id'],
     signature: `links! [{from!, to! (the name of a bar, or its id; a name that no bar of this Sankey wears makes a bar), value! (the amount, 0 or more), label, color}] (1 to ${SANKEY_LIMITS.bands}; a link that cannot be taken is left out with a warning and the rest is done), sankey (its id, a bar of it by id or label, or a band by id; with it that Sankey is changed: the links are laid onto it, where a pair of bars that has a band gets the amount, a new pair a band, a new name a bar and nothing is removed; links may then be left out, and every other field but id is laid on what stands), replace: true (only with sankey and links: the Sankey is left with these links alone; a band between a pair of bars that no link names is removed, and a bar that is left without a band goes with every connector at it), unit (what is counted, like "$" or "TWh": one line, ${SANKEY_LIMITS.unit} characters at the most; with sankey, null says plain numbers again), style: ${[...SANKEY_STYLES.keys()].join('|')} (a style that this build does not draw yet is kept as a word, and the result says what is drawn), theme (its colours): ${[...SANKEY_THEMES.keys()].join('|')}, fall: 0..${SANKEY_LIMITS.fall} (how far each column stands lower than the one before it in 3D; left out: flat), at {x, z} (the top left corner of its frame; left out: under what the diagram holds), size {width, depth} (its frame along the flow and across it, each ${SANKEY_LIMITS.frameLeast}..${SANKEY_LIMITS.frameMost}), columns {bar: 0..${SANKEY_LIMITS.columns - 1}} (only with sankey: the column of a bar, by its id or label; null for a bar gives it back to its flows, null for all every bar), hand {bar: {x, z, height}} (only with sankey: where a bar stands by hand, by its id or label: x along the flow and z across it from where the Sankey lays the bar, each -${SANKEY_LIMITS.hand}..${SANKEY_LIMITS.hand}, and its height ${SANKEY_LIMITS.handHeightLeast}..${SANKEY_LIMITS.handHeightMost}; what an entry leaves out, the Sankey says; null for a bar puts it back, null for all every bar; a bar that columns or order move is laid again), order: tidy | [bars] (only with sankey: "tidy" searches every column for an order with few crossings; a list of bars of one column, by id or label, gives those bars, from the top, the places that they hold among them), layer (of its new bars), id (of a new Sankey)`,
     example: { op: 'setSankey', links: [{ from: 'Salary', to: 'Budget', value: 80 }, { from: 'Budget', to: 'Rent', value: 30 }], unit: '$' },
@@ -300,7 +307,7 @@ export const OPS: readonly OpDoc[] = [
   },
   {
     op: 'copyShapes',
-    does: 'copy shapes with the connectors between them: each copy holds what its original holds and opens the same diagram inside; the copies stand beside their originals, or at a position, on another layer or in another diagram of the document; the result lists the new shapes in the order they were named, then with contents the copies of what stands in a named zone, and the new connectors, and says what was copied',
+    does: 'copy shapes with the connectors between them: a copy holds what its original holds and opens the same diagram inside; the copies stand beside their originals, or at a position, on another layer or in another diagram; the result lists the new shapes in the order named, then with contents the copies of what stands in a named zone, and the new connectors, and says what was copied',
     fields: ['shapes', 'into', 'layer', 'position', 'contents'],
     signature: 'shapes! [..] (one or more, by id or label), into (the diagram the copies go to: a sub-diagram id or name, or root; default: the diagram the shapes are in), layer (every copy stands on this layer of the diagram they go to; default: each on the layer of its original, and in another diagram on the same storeys, counted from its ground layer), position {x, z} (where the middle of the copies lands; default: beside the originals, or at their own places on another layer or in another diagram; at the middle of the originals the copies lie exactly on them, and say tells you so), contents (true: each zone among the shapes is copied with the shapes that stand in it, locked ones too, and the connectors among them; default: the named shapes alone, and say tells you how many shapes stand in a copied zone and were not copied)',
     example: { op: 'copyShapes', shapes: ['Orders', 'Payments'] },
@@ -462,7 +469,7 @@ export const OPS: readonly OpDoc[] = [
   },
   {
     op: 'setPhase',
-    does: 'make a phase of the drawing (a step of a plan: the drawing as of today, as of the pilot, as of the goal), after the last one or at "index"; or with "phase" rename the one of that id or name, move it or say what it is. A name that a phase has already finds that phase. The answer gives its id, p1, p2 … (takes no "diagram")',
+    does: 'make a phase of the drawing (a step of a plan: the drawing as of today, the pilot, the goal), after the last one or at "index"; or with "phase" rename the one of that id or name, move it or say what it is. A name that a phase has already finds that phase. The answer gives its id, p1, p2 … (takes no "diagram")',
     fields: ['phase', 'name', 'index', 'about'],
     signature:
       `name (of a new phase, or with "phase" its new name: ${LIMITS.phaseName} characters at the most, and no two phases have the same), phase (the id or the name of the one to change), ` +

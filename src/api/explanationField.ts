@@ -136,8 +136,8 @@ const inTheDialog = (blocks: readonly ExplanationBlock[]): ExplanationBlock[] =>
 /**
  * Reads the field "explanation" of an operation: undefined where it was not written, null where it takes the
  * explanation off, else its words as a file keeps them. Refused: what is no text, has no words to show, is
- * longer than an explanation may be, or holds what the dialog would read as a link or a picture, as it stands
- * or one keystroke later.
+ * longer than an explanation may be, or holds what the dialog would read as a link, a picture or a video, as it
+ * stands or one keystroke later.
  */
 export function explanationField(f: Fields, fail: Fail): AskedExplanation | undefined {
   if (f.isNull('explanation')) return null

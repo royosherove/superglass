@@ -67,6 +67,7 @@ test('a video in an explanation: typed as a line of its own, a plate in the look
   await expect(plate.locator('strong')).toHaveText(NAME)
   await expect(plate.locator('a')).toHaveCount(1)
   await expect(plate.locator('a')).toHaveText('Open on YouTube')
+  await expect(plate.locator('> span')).toHaveText('Open on YouTube (www.youtube.com)')
   await expect(plate.locator('a')).toHaveAttribute('href', `https://www.youtube.com/watch?v=${ID}&t=90s`)
   await expect(plate.locator('a')).toHaveAttribute('target', '_blank')
   await page.mouse.move(4, 300)

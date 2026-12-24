@@ -230,6 +230,16 @@ describe('a video in the dialog of an explanation', () => {
     expect(shown()).toEqual([{ block: 'video', id: ID, name: 'A talk', start: 90 }])
   })
 
+  it('says under the field that a name of 121 letters was cut, until the person cuts it back to 120', () => {
+    const cut = 'The name of a video has 120 characters at most: the rest was left out.'
+    type(`![${'n'.repeat(121)}](https://youtu.be/${ID})`)
+    expect(said()).toContain(cut)
+    expect(look().querySelector('.explain__video strong')?.textContent).toBe('n'.repeat(120))
+    type(`![${'n'.repeat(120)}](https://youtu.be/${ID})`)
+    expect(said()).not.toContain(cut)
+    expect(look().querySelector('.explain__video strong')?.textContent).toBe('n'.repeat(120))
+  })
+
   it('lays no line for a third video, and says why in the reader’s own sentence', () => {
     const two = `![One](https://youtu.be/${ID})\n![Two](https://youtu.be/${ID}?t=5)`
     type(two)

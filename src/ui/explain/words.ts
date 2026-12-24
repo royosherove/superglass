@@ -198,9 +198,8 @@ export const picturesNotInFile = (count: number): string =>
   `${count === 1 ? '1 picture is' : `${count} pictures are`} not drawn in this file: export the diagram as SVG or PDF to get every picture.`
 /** The large viewer over the stage: its heading where a picture does not say what it shows, and its one button. */
 export const PICTURE = 'Picture'
-/** The plate of a video: what stands for a name where a person gave none, the site beside a name, and its one link. */
+/** The plate of a video: what stands for a name where a person gave none, and its one link, which says the site. */
 export const VIDEO_UNNAMED = 'A video on YouTube'
-export const VIDEO_SITE = 'YouTube'
 export const OPEN_VIDEO = 'Open on YouTube'
 /** The button of the editor that lays the line of a video, what stands in the place of its address until one is pasted over it, and the help under the field while it holds such a line. */
 export const ADD_VIDEO = 'Add a video'

@@ -310,6 +310,9 @@ const videosAtMost = (as: ReadAs): string => `${as.noun} has ${EXPLAIN_LIMITS.vi
 /** What is said where an explanation is given more videos than it may hold: by the reader, and by the dialog, which lays no line for a video that would not be kept. */
 export const VIDEOS_AT_MOST = videosAtMost(AS_EXPLANATION)
 
+/** What is said where the name of a video was cut at its bound. No letter of the name is in it. */
+const VIDEO_NAME_AT_MOST = `The name of a video has ${EXPLAIN_LIMITS.videoName} characters at most: the rest was left out.`
+
 /** The drawing's allowance for the pictures of its explanations, held in the order the explanations are read. */
 export interface PictureAllowance {
   /** These blocks without the pictures that are past the allowance. The same list back where none is. */
@@ -482,14 +485,20 @@ function read(raw: unknown, as: ReadAs, picture: PictureRule): ReadExplanation {
     return runs.length > 0 ? runs : noWords(where)
   }
 
-  /** A person's words about a picture or a video: one line, with its own bound. Said in anything but text, they are not said, and `otherwise` says so. */
-  const lineAbout = (said: unknown, most: number, otherwise: string): string => {
+  /**
+   * A person's words about a picture or a video: one line, with its own bound. Said in anything but text, they
+   * are not said, and `otherwise` says so. Where the bound left more than blanks out, `cut` is said, once.
+   */
+  const lineAbout = (said: unknown, most: number, otherwise: string, cut?: string): string => {
     if (typeof said !== 'string') {
       if (said !== undefined) note(otherwise)
       return ''
     }
     if (said.search(UNSEEN) !== -1) noteOnce(UNSEEN_READ)
-    return cutWords(wordsOf(said), most).trim()
+    const whole = wordsOf(said)
+    const kept = cutWords(whole, most)
+    if (cut !== undefined && whole.slice(kept.length).trim() !== '') noteOnce(cut)
+    return kept.trim()
   }
 
   /** What a picture shows, in a person's words. */
@@ -532,7 +541,7 @@ function read(raw: unknown, as: ReadAs, picture: PictureRule): ReadExplanation {
       return null
     }
     videosLeft -= 1
-    const name = lineAbout(own(entry, 'name'), EXPLAIN_LIMITS.videoName, `${where} does not name the video in words: it is kept without a name.`)
+    const name = lineAbout(own(entry, 'name'), EXPLAIN_LIMITS.videoName, `${where} does not name the video in words: it is kept without a name.`, VIDEO_NAME_AT_MOST)
     const written = own(entry, 'start')
     const start = videoStartOf(written)
     if (written !== undefined && start === null) note(`${where}: "start" is a whole number of seconds from 1 to ${VIDEO_START_MOST.toLocaleString('en-US')}, or left out. It was read as left out.`)

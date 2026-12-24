@@ -34,7 +34,7 @@ const MAY: Record<string, readonly string[]> = {
   pre: ['class'],
 }
 /** The only classes it writes: none of them comes from the data. */
-const CLASSES = ['explain', 'explain__heading', ...[1, 2, 3].map((size) => `explain__heading explain__heading--${size}`), 'explain__host', 'explain__link', 'explain__picture', 'explain__missing', 'explain__code', 'explain__video', 'explain__video-site']
+const CLASSES = ['explain', 'explain__heading', ...[1, 2, 3].map((size) => `explain__heading explain__heading--${size}`), 'explain__host', 'explain__link', 'explain__picture', 'explain__missing', 'explain__code', 'explain__video']
 /** A picture as the page may show one: embedded, of one of four kinds. */
 const EMBEDDED = /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/
 

@@ -145,6 +145,9 @@ export function resultLine(result: OpResult): string {
       return `${said(result) ?? `updated connector ${result.id}`}${labelPlace(result)}`
     case 'removeConnector':
       return `removed connector ${result.id}`
+    // A legend says its rows in its own sentence, after the zone that holds them.
+    case 'addLegend':
+      return `added legend ${result.id}${said(result) ? `; ${said(result)}` : ''}`
     // A loop's operation says what it did in its own sentence, by the two shapes of the loop.
     case 'addLoop':
       return said(result) ?? `added loop ${result.id}`

@@ -1704,9 +1704,9 @@ its run properties. A change that touches only how shapes
 behave in a run, or only the facts about them, says so too ("Changed how 2 shapes behave in a run", "Noted facts
 about 2 shapes", "Took the facts off 1 shape"): none of these shows on the stage, and "Changed 2 shapes" left a
 person to guess. An agent's
-explanation brings no link and no picture: a link is kept as its words and its address in plain words, and a
-person adds links and pictures by hand. An explanation in which you put a link or a picture is not written over
-by an operation of the agent: that operation is refused and the agent is told so. The agent can still take such
+explanation brings no link, no picture and no video: a link is kept as its words and its address in plain words,
+and a person adds links, pictures and videos by hand. An explanation in which you put a link, a picture or a video
+is not written over by an operation of the agent: that operation is refused and the agent is told so. The agent can still take such
 an explanation off whole, which the chat says ("Took the explanation off 1 shape") and one Undo brings back;
 where it replaces plain words, its tool's answer says on how many shapes. "Explain this" is still a question, answered in the chat. The agent can
 read what is there: the outline it is given with each message says of a shape or a connector that it is

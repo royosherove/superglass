@@ -95,7 +95,7 @@ describe('thumbnailMarkup', () => {
 
 describe('the cards of the examples browser', () => {
   const cards = exampleCards()
-  // The order itself is pinned once, in samples.test.ts: here every example of the registry that is not for testing has its card.
+  // The order itself is pinned once, in the kept list ../kept/examples.txt: here every example of the registry that is not for testing has its card.
   const examples = SAMPLES.filter((s) => !s.testing).map((s) => s.id)
 
   it('lists every example once in the registry’s order, the reference first, then a blank diagram, and none of the diagrams kept for testing', () => {

@@ -1,6 +1,6 @@
 import { videoLink } from '../../model/explanationVideo'
 import type { ExplanationBlock } from '../../model/types'
-import { OPEN_VIDEO, VIDEO_SITE, VIDEO_UNNAMED } from './words'
+import { OPEN_VIDEO, VIDEO_UNNAMED } from './words'
 
 interface VideoPlateProps {
   video: Extract<ExplanationBlock, { block: 'video' }>
@@ -21,7 +21,6 @@ export function VideoPlate({ video, live }: VideoPlateProps) {
     <p className="explain__video" dir="auto">
       <strong>{video.name === '' ? VIDEO_UNNAMED : video.name}</strong>
       <span>
-        {video.name !== '' && <span className="explain__video-site">{VIDEO_SITE}</span>}
         {link ? (
           <>
             <a href={link.href} target="_blank" rel="noopener noreferrer">

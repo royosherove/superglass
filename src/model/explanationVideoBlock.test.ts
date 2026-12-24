@@ -1,12 +1,29 @@
 import { describe, expect, it, vi } from 'vitest'
 import { random } from '../persistence/testing/documents'
 import type { Random } from '../persistence/testing/documents'
+import { createDocument, createNode } from './defaults'
 import { linesOf, orderedExplanation, wordsOf } from './explanation'
 import { blocksOfMarks, marksOfBlocks, readsBack } from './explanationMarks'
-import { AS_EXPLANATION, AS_NOTE, AS_WRITTEN_BY_OPERATION, EXPLAIN_LIMITS, readExplanation, readHeld } from './explanationRead'
+import { AS_EXPLANATION, AS_NOTE, AS_WRITTEN_BY_OPERATION, EXPLAIN_LIMITS, notArrivedWhole, readExplanation, readHeld } from './explanationRead'
 import { videoOfAddress } from './explanationVideo'
 import { explanationHtml, explanationLines, explanationMarkdown } from './explanationWords'
+import { PNG } from './testing/pictures'
 import type { ExplanationBlock } from './types'
+import { parseDocument, serializeDocument } from './validate'
+
+// The cleaner of words is counted by the letters it is handed, and cleans as it cleans.
+const handed = vi.hoisted(() => ({ letters: [] as number[] }))
+vi.mock('./line', async (original) => {
+  const actual = await original<typeof import('./line')>()
+  const cleanerOf: typeof actual.cleanerOf = (cleaning) => {
+    const clean = actual.cleanerOf(cleaning)
+    return (text) => {
+      handed.letters.push(text.length)
+      return clean(text)
+    }
+  }
+  return { ...actual, cleanerOf }
+})
 
 // The reader of an address is counted, and reads as it reads.
 vi.mock('./explanationVideo', async (original) => {
@@ -27,6 +44,8 @@ const VIDEO: ExplanationBlock = { block: 'video', id: ID, name: 'How the line dr
 const NO_VIDEO = 'Block 1 names no video: its "id" is the eleven letters that name a video on YouTube. It was left out.'
 const TWO_AT_MOST = 'An explanation has 2 videos at most: the rest were left out.'
 const UNSEEN_READ = 'A line break or a mark that is not seen was read as a space.'
+const NAME_CUT = 'The name of a video has 120 characters at most: the rest was left out.'
+const named = (name: unknown, id = ID): Record<string, unknown> => ({ block: 'video', id, name })
 
 describe('a video as the one reader keeps it', () => {
   it('keeps the letters, the name and the start, in the order a file writes them', () => {
@@ -55,10 +74,9 @@ describe('a video as the one reader keeps it', () => {
     }
   })
 
-  it('keeps 120 letters of a name, on one line, with nothing unseen in it', () => {
+  it('keeps 120 letters of a name and says that it left the rest out, on one line, with nothing unseen in it', () => {
     expect(EXPLAIN_LIMITS.videoName).toBe(120)
-    const [long] = readExplanation([{ block: 'video', id: ID, name: 'n'.repeat(121) }]).blocks
-    expect(long).toEqual({ block: 'video', id: ID, name: 'n'.repeat(120) })
+    expect(readExplanation([named('n'.repeat(121))])).toEqual({ blocks: [named('n'.repeat(120))], notes: [NAME_CUT], unknown: [] })
     const turned = readExplanation([{ block: 'video', id: ID, name: `A talk${of(0x202e)}gnp.exe\nsecond line` }])
     expect(turned).toEqual({ blocks: [{ block: 'video', id: ID, name: 'A talk gnp.exe second line' }], notes: [UNSEEN_READ], unknown: [] })
     expect(readExplanation([{ block: 'video', id: ID, name: 7 }])).toEqual({ blocks: [{ block: 'video', id: ID, name: '' }], notes: ['Block 1 does not name the video in words: it is kept without a name.'], unknown: [] })
@@ -88,6 +106,75 @@ describe('a video as the one reader keeps it', () => {
 
   it('is of a kind that is not known where a note is read, and where an operation writes', () => {
     for (const as of [AS_NOTE, AS_WRITTEN_BY_OPERATION]) expect(readExplanation([VIDEO, KEPT], as), as.named).toEqual({ blocks: [KEPT], notes: ['Block 1 is of a kind this app does not know: it was left out.'], unknown: [] })
+  })
+})
+
+describe('the name of a video that is longer than a name may be', () => {
+  const LONG = 'n'.repeat(121)
+  const typed = (name: string): string => `![${name}](https://youtu.be/${ID})`
+
+  it('says nothing of a name of 120 letters, nor of blanks behind them', () => {
+    for (const name of ['n'.repeat(120), `${'n'.repeat(120)}   `, `${'n'.repeat(120)}${of(0xa0, 0xa0)}`]) expect(readExplanation([named(name)]), `${name.length} letters`).toEqual({ blocks: [named('n'.repeat(120))], notes: [], unknown: [] })
+  })
+
+  it('is said once however many names are cut', () => {
+    expect(readExplanation([named(LONG), KEPT, named(`${LONG} again`, OTHER)]).notes).toEqual([NAME_CUT])
+    expect(readExplanation([named(LONG), named(LONG, OTHER), named(LONG), named(LONG, OTHER)]).notes).toEqual([NAME_CUT, TWO_AT_MOST])
+  })
+
+  it('is said once of a name of 100,000 letters, which the cleaner of words is handed once, and holds no letter of the name', () => {
+    handed.letters.length = 0
+    const { blocks, notes } = readExplanation([named('q'.repeat(100_000))])
+    expect(handed.letters).toEqual([100_000])
+    expect(blocks).toEqual([named('q'.repeat(120))])
+    expect(notes).toEqual([NAME_CUT])
+    expect(NAME_CUT).not.toContain('q')
+    // Markup and a mark that turns the direction of text: the sentences are the reader's own, to the letter.
+    const hostile = `${of(60)}b${of(62)}${of(0x202e)}${'z'.repeat(300)}`
+    expect(readExplanation([named(hostile)]).notes).toEqual([UNSEEN_READ, NAME_CUT])
+  })
+
+  it('is not said of a name that is no text: that says what it said', () => {
+    for (const name of [7, ['n'.repeat(500)], { length: 500 }]) expect(readExplanation([named(name)]).notes, JSON.stringify(name).slice(0, 20)).toEqual(['Block 1 does not name the video in words: it is kept without a name.'])
+  })
+
+  it('is among the sentences of a typed line whose name has 121 letters, and not of one of 120', () => {
+    expect(blocksOfMarks(typed(LONG))).toEqual({ blocks: [named('n'.repeat(120))], notes: [NAME_CUT], unknown: [] })
+    expect(blocksOfMarks(typed('n'.repeat(120)))).toEqual({ blocks: [named('n'.repeat(120))], notes: [], unknown: [] })
+  })
+
+  it('opens a file with such a name as the blocks it had, with one repair more', () => {
+    const file = (name: string): unknown => {
+      const doc = createDocument()
+      doc.nodes.a = { ...createNode({ layerId: doc.layers[0].id, id: 'a' }), explainedBy: 'x_1' }
+      doc.explanations = { x_1: { id: 'x_1', blocks: [KEPT, { block: 'video', id: ID, name: '' }] } }
+      const raw = JSON.parse(serializeDocument(doc))
+      raw.explanations.x_1.blocks[1].name = name
+      return raw
+    }
+    const fits = parseDocument(file('n'.repeat(120)))
+    const long = parseDocument(file(LONG))
+    expect([fits.repairs, fits.warnings]).toEqual([0, []])
+    expect([long.repairs, long.warnings]).toEqual([1, [`Explanation "x_1": ${NAME_CUT}`]])
+    expect(long.doc.explanations).toEqual({ x_1: { id: 'x_1', blocks: [KEPT, named('n'.repeat(120))] } })
+    expect(long.doc.explanations).toEqual(fits.doc.explanations)
+  })
+
+  it('counts a pasted explanation with such a name as one that did not come along whole', () => {
+    const came = (name: string) => ({ x_1: { id: 'x_1', blocks: [KEPT, named(name)] } })
+    const arrived = { x_1: { id: 'x_1', blocks: [KEPT, { block: 'video', id: ID, name: 'n'.repeat(120) }] as ExplanationBlock[] } }
+    expect([notArrivedWhole(came('n'.repeat(120)), arrived), notArrivedWhole(came(LONG), arrived)]).toEqual([0, 1])
+  })
+
+  it('is said of nothing else: what a picture shows, a sticky note and the text of an operation read as they read', () => {
+    // What a picture shows is cut at its own bound, and no sentence says so.
+    expect(readExplanation([{ block: 'picture', src: PNG, alt: 'a'.repeat(EXPLAIN_LIMITS.alt + 1) }])).toEqual({ blocks: [{ block: 'picture', src: PNG, alt: 'a'.repeat(EXPLAIN_LIMITS.alt) }], notes: [], unknown: [] })
+    for (const as of [AS_NOTE, AS_WRITTEN_BY_OPERATION]) {
+      expect(readExplanation([named(LONG), KEPT], as).notes, as.named).toEqual(['Block 1 is of a kind this app does not know: it was left out.'])
+      const read = blocksOfMarks(typed(LONG), [], as)
+      expect(read.blocks.some((block) => block.block === 'video'), as.named).toBe(false)
+      expect(read.notes, as.named).not.toContain(NAME_CUT)
+    }
   })
 })
 

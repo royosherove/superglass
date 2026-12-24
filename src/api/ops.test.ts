@@ -758,7 +758,7 @@ describe('error messages', () => {
 
   it('knows every op it documents', () => {
     expect([...OP_NAMES].sort()).toEqual(
-      ['addLayer', 'addLoop', 'addShape', 'adoptWhatIf', 'alignShapes', 'connect', 'copyShapes', 'createSubDiagram', 'groupShapes', 'layout', 'linkSubDiagram', 'markIntended', 'mergeLayers', 'moveToLayer', 'removeConnector', 'removeDecision', 'removeLayer', 'removeLoop', 'removeMovie', 'removePhase', 'removeSankey', 'removeScenario', 'removeShape', 'removeView', 'removeWorkKind', 'rename', 'saveView', 'setDecision', 'setFactory', 'setMovie', 'setPhase', 'setSankey', 'setScenario', 'setSettings', 'setWorkKind', 'splitLayer', 'ungroupShapes', 'unwrapShape', 'updateConnector', 'updateLayer', 'updateLoop', 'updateShape', 'updateWhere', 'wrapShapes'],
+      ['addLayer', 'addLegend', 'addLoop', 'addShape', 'adoptWhatIf', 'alignShapes', 'connect', 'copyShapes', 'createSubDiagram', 'groupShapes', 'layout', 'linkSubDiagram', 'markIntended', 'mergeLayers', 'moveToLayer', 'removeConnector', 'removeDecision', 'removeLayer', 'removeLoop', 'removeMovie', 'removePhase', 'removeSankey', 'removeScenario', 'removeShape', 'removeView', 'removeWorkKind', 'rename', 'saveView', 'setDecision', 'setFactory', 'setMovie', 'setPhase', 'setSankey', 'setScenario', 'setSettings', 'setWorkKind', 'splitLayer', 'ungroupShapes', 'unwrapShape', 'updateConnector', 'updateLayer', 'updateLoop', 'updateShape', 'updateWhere', 'wrapShapes'],
     )
   })
 })

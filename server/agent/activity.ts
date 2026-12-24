@@ -228,6 +228,7 @@ export function describeOps(ops: unknown, answer?: string): Activity {
   if (count('addShape') > 0) added.push(plural(count('addShape'), 'shape'))
   if (count('connect') > 0) added.push(plural(count('connect'), 'connector'))
   if (count('addLoop') > 0) added.push(plural(count('addLoop'), 'loop'))
+  if (count('addLegend') > 0) added.push(plural(count('addLegend'), 'legend'))
   if (count('createSubDiagram') > 0) added.push(plural(count('createSubDiagram'), 'inner diagram'))
   // A saveView that brings "start" says which saved view the drawing opens with, or takes that mark off: on a
   // view that is there it adds nothing. So it is said once, as a change, and never counted among what was added
@@ -317,7 +318,7 @@ export function describeOps(ops: unknown, answer?: string): Activity {
   const known = [
     ...['addLayer', 'addShape', 'connect', 'createSubDiagram', 'linkSubDiagram', 'saveView', 'updateShape', 'moveToLayer', 'updateWhere', 'updateConnector', 'updateLayer', 'setSettings'],
     ...['setScenario', 'setWorkKind', 'setFactory', 'removeShape', 'removeConnector', 'removeLayer', 'removeView', 'removeScenario', 'removeWorkKind', 'rename', 'layout', 'wrapShapes', 'unwrapShape', 'copyShapes', 'groupShapes', 'ungroupShapes', 'alignShapes'],
-    ...['mergeLayers', 'splitLayer', 'adoptWhatIf', 'setMovie', 'removeMovie', 'setDecision', 'removeDecision', 'addLoop', 'updateLoop', 'removeLoop', 'setPhase', 'removePhase', 'setSankey', 'removeSankey', 'markIntended'],
+    ...['mergeLayers', 'splitLayer', 'adoptWhatIf', 'setMovie', 'removeMovie', 'setDecision', 'removeDecision', 'addLoop', 'updateLoop', 'removeLoop', 'setPhase', 'removePhase', 'setSankey', 'removeSankey', 'markIntended', 'addLegend'],
   ]
   const rest = list.filter((op) => !known.includes(String(op.op))).length
   if (rest > 0) other.push(`made ${plural(rest, 'other change')}`)

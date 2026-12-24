@@ -1,0 +1,60 @@
+agent-platform-2027/opens 3d, Overview
+ticket-to-pull-request/opens as the stage finds it
+review-bottleneck/opens as the stage finds it
+emails-filtered/opens as the stage finds it
+alarm-at-night/opens as the stage finds it
+agentcore-on-aws/opens as the stage finds it
+ticket-in-three-phases/opens as the stage finds it
+built-the-old-way/opens as the stage finds it
+built-the-fast-lane/opens as the stage finds it
+workflow-3d/opens 3d, Overview
+dev-workflow/opens 2d
+factory-pack/opens as the stage finds it
+ai-software-factory/opens as the stage finds it
+abstract-one-station/opens 3d, Overview
+abstract-factory/opens as the stage finds it
+open-factory-ticket-line/opens 3d
+open-factory-page-line/opens 3d
+whiteboard-workflow/opens as the stage finds it
+layered-system/opens as the stage finds it
+bike-share-at-night/opens 2d
+event-pipeline/opens as the stage finds it
+when-an-event-fails/opens 3d, Overview
+recordings-to-tables/opens as the stage finds it
+release-in-steps/opens 2d
+threats-and-fixes/opens 2d
+threats-in-layers/opens 3d, Overview
+threats-by-trust/opens 3d, From above
+attack-tree/opens 3d, Standing
+data-flows/opens 2d
+ride-request/opens 2d
+stolen-access-key/opens 2d
+ransomware-in-a-cloud-account/opens 2d
+data-leaves-through-a-staff-account/opens 2d
+six-threats-and-responses/opens 2d
+c4-three-levels/opens 2d
+c4-deployment/opens 2d
+c4-in-layers/opens 3d, Overview
+one-server-to-two-regions/opens 2d
+moving-to-the-cloud/opens 2d
+booking-site-in-layers/opens 3d, Overview
+stations-on-the-network/opens 2d
+office-network-in-layers/opens 3d, Overview
+five-loops/opens 2d
+inner-loop/opens 2d
+failed-run/opens 2d
+review-by-risk/opens 2d
+from-production/opens 3d, Overview
+household-budget/opens 2d
+energy-balance/opens 2d
+shop-funnel/opens 2d
+agent-run-tokens/opens 3d, Overview
+line-to-finish/opens as the stage finds it
+tiny/opens as the stage finds it
+kitchen/opens as the stage finds it
+art-test/opens as the stage finds it
+loops/opens as the stage finds it
+loops-nested/opens as the stage finds it
+loops-play/opens as the stage finds it
+loops-two-flows/opens as the stage finds it
+loops-through/opens as the stage finds it

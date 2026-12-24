@@ -7,7 +7,7 @@ import type { ExplanationBlock } from '../../model/types'
 import { Explanation } from './Explanation'
 
 /**
- * The plate of a video, drawn by the one renderer of an explanation: a name, the site and one link. The page
+ * The plate of a video, drawn by the one renderer of an explanation: a name and one link. The page
  * holds nothing of the video itself. Every name of a video here is made up.
  */
 
@@ -26,13 +26,13 @@ const OF_A_PLATE: Record<string, readonly string[]> = { p: ['class', 'dir'], str
 const NEVER = 'iframe, frame, embed, object, video, audio, img, picture, source, script, link, button, svg, form, input'
 
 describe('the plate of a video', () => {
-  it('is the name, the site and one link to a new tab that says where it goes', () => {
+  it('is the name and one link to a new tab that says where it goes', () => {
     expect(html([WORDS, VIDEO], true)).toBe(
-      `<div class="explain"><p dir="auto">before</p><p class="explain__video" dir="auto"><strong>How the line drains</strong><span><span class="explain__video-site">YouTube</span><a href="${ADDRESS}" target="_blank" rel="noopener noreferrer">Open on YouTube</a><span class="explain__host"> (www.youtube.com)</span></span></p></div>`,
+      `<div class="explain"><p dir="auto">before</p><p class="explain__video" dir="auto"><strong>How the line drains</strong><span><a href="${ADDRESS}" target="_blank" rel="noopener noreferrer">Open on YouTube</a><span class="explain__host"> (www.youtube.com)</span></span></p></div>`,
     )
   })
 
-  it('says that it is a video on YouTube where a person gave no name, and the site once', () => {
+  it('says that it is a video on YouTube where a person gave no name', () => {
     expect(html([{ block: 'video', id: ID, name: '' }], true)).toBe(
       `<div class="explain"><p class="explain__video" dir="auto"><strong>A video on YouTube</strong><span><a href="https://www.youtube.com/watch?v=${ID}" target="_blank" rel="noopener noreferrer">Open on YouTube</a><span class="explain__host"> (www.youtube.com)</span></span></p></div>`,
     )
@@ -41,7 +41,19 @@ describe('the plate of a video', () => {
   it('holds no link where nothing can be pressed: the words alone', () => {
     const body = page([VIDEO], false)
     expect(body.querySelector('a')).toBeNull()
-    expect(body.querySelector('.explain__video')?.innerHTML).toBe('<strong>How the line drains</strong><span><span class="explain__video-site">YouTube</span><span class="explain__link">Open on YouTube</span></span>')
+    expect(body.querySelector('.explain__video')?.innerHTML).toBe('<strong>How the line drains</strong><span><span class="explain__link">Open on YouTube</span></span>')
+  })
+
+  it('says the site in the words of its link and in the address beside them: no element is the bare word of the site', () => {
+    const second = (live: boolean): string | null | undefined => page([VIDEO], live).querySelector('.explain__video > span')?.textContent
+    expect([second(true), second(false)]).toEqual(['Open on YouTube (www.youtube.com)', 'Open on YouTube'])
+    for (const live of [true, false]) {
+      for (const video of [VIDEO, { block: 'video', id: ID, name: '' }]) {
+        const drawn = [...page([video], live).querySelectorAll('.explain__video, .explain__video *')]
+        expect(drawn.length).toBeGreaterThanOrEqual(4)
+        for (const el of drawn) expect(el.textContent?.trim(), `a ${el.tagName.toLowerCase()} of a plate`).not.toBe('YouTube')
+      }
+    }
   })
 
   it('leaves on the page no frame, no picture and nothing of another site: its own four elements, and one link a plate at the most', () => {

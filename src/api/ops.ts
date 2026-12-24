@@ -193,6 +193,8 @@ import type { Fail, Roads } from './fields'
 import { readConnectorFilter, readShapeFilter } from './filterRead'
 import { barsLeftSaid, layoutDiagram, pastAFile, sankeysStanding, ZONE_PADDING, ZONE_TITLE, ZONES_DEEP_AT_MOST, ZonesTooDeep } from './layout'
 import { noRoom, placeShapes, ROOM_WORK_AT_MOST, tooLong, zoneFinder } from './layoutShapes'
+import { LEGEND_TEXT_SIZE, legendOfId, legendPlaces, legendRowIds, legendTextRoom, legendZoneId } from './legendLaid'
+import { LEGEND_SAMPLE, lineLegendRows } from './lineLegendRows'
 import type { Count } from './layoutShapes'
 import { DEFAULT_LAYOUT_STRATEGY, LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } from './layoutStrategies'
 import { farEndSaid, isLoop } from './loopSaid'
@@ -712,6 +714,20 @@ export interface UpdateConnectorOp extends Targeted {
 export interface RemoveConnectorOp extends Targeted {
   op: 'removeConnector'
   connector: ConnectorRef
+}
+
+/**
+ * Lays a legend of the connector styles that the diagram uses: a zone named Legend that holds, for each style, a
+ * small sample of the line and its words beside it, the style that the most connectors wear first. All of it is
+ * ordinary shapes and follows no restyle. Sent again, it takes away the legend that it laid before, the zone and
+ * what it laid in it, and lays the new one in its place.
+ */
+export interface AddLegendOp extends Targeted {
+  op: 'addLegend'
+  /** The layer the legend stands on. Default: the layer of the legend that stands, else the ground layer. */
+  layer?: LayerRef
+  /** The top left corner of the zone. Default: where the legend that stands has its corner, else under everything the diagram holds, at its left edge. */
+  at?: Vec2
 }
 
 /** The id of a loop, or the two shapes it runs between. A text that a loop says never names it. */
@@ -1405,6 +1421,7 @@ export type Op =
   | ConnectOp
   | UpdateConnectorOp
   | RemoveConnectorOp
+  | AddLegendOp
   | AddHomeLoopOp
   | UpdateHomeLoopOp
   | RemoveHomeLoopOp
@@ -1518,6 +1535,10 @@ export interface OpResult {
    * layout: only with "shapes": how many shapes were arranged, or that they were left where they are.
    * setSankey and removeSankey: always, the Sankey by its id and how much it holds (src/api/sankeySaid.ts; `id` is
    * the Sankey; `ids` the bars that setSankey made or that removeSankey took away).
+   * addLegend: always, each row as a reader who sees no picture reads it, how many styles are not listed, what
+   * it replaced, how many connectors went with that, how many shapes of the old legend were changed
+   * since and stay, and how the legend is made again (`id` is the zone; `ids` the zone, then the sample and the
+   * text of each row; `removedShapes` the shapes of the legend that stood, `removedConnectors` what ended at them).
    */
   say?: string
 }
@@ -1556,6 +1577,7 @@ export const OP_NAMES: readonly OpName[] = [
   'connect',
   'updateConnector',
   'removeConnector',
+  'addLegend',
   'addLoop',
   'updateLoop',
   'removeLoop',
@@ -3184,16 +3206,19 @@ function shapesAndConnectors(shapes: number, connectors: number): string {
   return said.join(' and ')
 }
 
+/** What `heldByHandAlone` asks for, as the answers of the field "explanation" name it. */
+const BY_HAND_ALONE = 'a link, a picture or a video'
+
 /**
  * Reads the field "explanation" and returns what it does to shapes and connectors of the operation's diagram,
  * or null when it was not written: ONE explanation, shown by all of them, or with null none. What the reader
  * left out or read another way is a warning of the operation.
  *
- * An explanation that holds a link or a picture is a person's own, and no operation can write those back. So
- * words are refused where they would replace one, also where this batch took it off first; null takes one off
- * and the answer says what went with it. Words in the place of other plain words are a warning with the count,
- * also where a null of this batch took those off first: the chat's line would say "Explained 2 shapes" of a
- * first explanation and of a replaced one alike.
+ * An explanation that holds a link, a picture or a video is a person's own, and no operation can write those
+ * back. So words are refused where they would replace one, also where this batch took it off first; null takes
+ * one off and the answer says what went with it. Words in the place of other plain words are a warning with the
+ * count, also where a null of this batch took those off first: the chat's line would say "Explained 2 shapes"
+ * of a first explanation and of a replaced one alike.
  */
 function readExplained(c: Context, f: Fields, scope: Scope): ((nodes: readonly ID[], edges: readonly ID[]) => void) | null {
   const field = `"${f.path('explanation')}"`
@@ -3216,13 +3241,13 @@ function readExplained(c: Context, f: Fields, scope: Scope): ((nodes: readonly I
     const byHand = showed(oncePerExplanation((shown) => heldByHandAlone(shown.blocks)))
     const named = (): string => listed(byHand.slice(0, EXPLAINED_BY_NAME).map((item) => item.name()), EXPLAINED_BY_NAME, byHand.length)
     if (asked === null) {
-      if (byHand.length > 0) c.warn(`${field}: took off an explanation that held a link or a picture, which an operation cannot write back: ${named()}.`)
+      if (byHand.length > 0) c.warn(`${field}: took off an explanation that held ${BY_HAND_ALONE}, which an operation cannot write back: ${named()}.`)
       for (const item of items) if (item.shows !== undefined && !c.unexplained.has(item.id)) c.unexplained.set(item.id, item.shows)
       explainItems(c.doc, scope.content, nodes, edges, null)
       return
     }
     if (byHand.length > 0) {
-      c.fail(`${field} would replace an explanation that holds a link or a picture, which an operation cannot write: ${named()}. Leave ${byHand.length === 1 ? 'it' : 'them'} out of this operation: a person changes such an explanation by hand, with "${EXPLAIN_TITLES.edit}".`)
+      c.fail(`${field} would replace an explanation that holds ${BY_HAND_ALONE}, which an operation cannot write: ${named()}. Leave ${byHand.length === 1 ? 'it' : 'them'} out of this operation: a person changes such an explanation by hand, with "${EXPLAIN_TITLES.edit}".`)
     }
     const written = { id: c.ids.make('x'), blocks: asked.blocks }
     const replaced = new Set(showed(oncePerExplanation((shown) => !sameWords(shown, written))).map((item) => item.id))
@@ -3688,6 +3713,107 @@ const addShape: Handler = (c, f, scope) => {
   const said = zoneByConcept ? DREW_A_ZONE : built?.note
   const roomSaid = madeRoomSaid(room)
   return { op: 'addShape', id, position: { ...node.position }, ...(built && { size: built.size, say: built.note }), ...(zoneByConcept && { say: DREW_A_ZONE }), ...(roomSaid && { say: said ? `${said}${zoneByConcept ? '.' : ''} ${roomSaid}` : roomSaid }) }
+}
+
+/** The name of the zone of a legend, and how its answer ends: a legend is ordinary shapes and follows nothing. */
+const LEGEND_NAME = 'Legend'
+const LEGEND_FOLLOWS_NOTHING = 'It follows no restyle and no change of look: send addLegend again, and a new legend replaces this one in its place.'
+
+/**
+ * The legends that the operation laid in a diagram and that stand: the zones, the ids of every shape of them and
+ * the highest number of a zone. A shape that wears the id of a row counts only where it is what the operation lays
+ * and holds nothing of its own: a sample of the kind art, a text of the kind text, neither with a diagram inside.
+ * A zone counts only where such a row of its id stands. What does not count is part of no legend, as a sample or a
+ * text is whose zone is gone or is no zone any more; `changed` counts those that wear the id of a row of a legend
+ * that stands.
+ */
+function legendsStanding(content: DiagramContent): { zones: NodeItem[]; shapes: ID[]; changed: number; highest: number } {
+  const byZone = new Map<ID, ID[]>()
+  const zonesOfChanged: ID[] = []
+  let highest = 0
+  const asLaid = (id: ID): boolean => content.nodes[id].explodesTo === undefined && content.nodes[id].kind === (id.includes('-sample-') ? 'art' : 'text')
+  for (const id of Object.keys(content.nodes)) {
+    const legend = legendOfId(id)
+    if (!legend || !Object.hasOwn(content.nodes, legend.zone) || content.nodes[legend.zone].kind !== 'zone') continue
+    highest = Math.max(highest, legend.number)
+    if (!byZone.has(legend.zone)) byZone.set(legend.zone, [])
+    if (id === legend.zone) continue
+    if (asLaid(id)) byZone.get(legend.zone)?.push(id)
+    else zonesOfChanged.push(legend.zone)
+  }
+  const standing = new Map([...byZone].filter(([, rows]) => rows.length > 0))
+  return {
+    zones: [...standing.keys()].map((zone) => content.nodes[zone]),
+    shapes: [...standing].flatMap(([zone, rows]) => [zone, ...rows]),
+    changed: zonesOfChanged.filter((zone) => standing.has(zone)).length,
+    highest,
+  }
+}
+
+/**
+ * A legend of the connector styles of the diagram: a zone, then for each row a picture of the line and a text with
+ * its words, each made by `addShape` as an operation would ask for it, at the places of ./legendLaid.ts. A legend
+ * that the operation laid before is taken away first, by `removeShape`, and the new one stands in its place. The
+ * texts are told of no label that stands twice: two styles that differ in colour or in width alone read the same
+ * words.
+ */
+const addLegend: Handler = (c, f, scope) => {
+  const stood = legendsStanding(scope.content)
+  const before: NodeItem | undefined = stood.zones[0]
+  const layerReference = f.peek('layer')
+  const layer = layerReference === undefined ? (scope.content.layers.find((one) => one.id === before?.layerId) ?? groundLayerOf(scope.content)) : resolveLayer(c, scope, layerReference, 'layer')
+  const placing = f.peek('at')
+  const asked = placing === undefined ? null : readPoint(c, placing, 'at')
+  f.finish()
+  const frame = before && footprintBounds(before)
+  const went = stood.shapes.length > 0 ? HANDLERS.removeShape(c, new Fields({ shapes: stood.shapes }, c.fail), scope) : null
+  const corner = asked ?? (frame ? { x: frame.minX, z: frame.minZ } : freeCorner(scope.content))
+  const { rows, unlisted } = lineLegendRows(asItStands(scope.content))
+  if (rows.length === 0) c.fail(`${scope.where} has no connector for a legend to list (the bands of a Sankey are not listed). Draw one with connect, then send addLegend again.`)
+  const shapes = 1 + 2 * rows.length
+  const inAll = heldInAll(c.doc).shapes + shapes
+  if (inAll > LIMITS.nodes) c.fail(`a legend of ${counted(rows.length)} ${rows.length === 1 ? 'row' : 'rows'} is ${shapes} shapes: that would make ${counted(inAll)} shapes in the document, and a document keeps ${counted(LIMITS.nodes)} at the most. Remove shapes first.`)
+  const texts = rows.map((row) => legendTextRoom(row.words.length))
+  const places = legendPlaces(LEGEND_SAMPLE, texts)
+  if (corner.x + places.zone.width > WORLD || corner.z + places.zone.depth > WORLD) {
+    const place = `x ${corner.x}, z ${corner.z}`
+    const past = `reach past where a shape may stand (${-WORLD} to ${WORLD})`
+    // A field is named only where it was sent: a legend that stands near the edge is no fault of the caller.
+    c.fail(
+      asked
+        ? `"at" ${place}: the legend would ${past}. Give a point further up and to the left.`
+        : `the legend would stand at ${place}${frame ? ', where the corner of the legend that stands is,' : ''} and ${past}. Send addLegend again with a point further up and to the left.`,
+    )
+  }
+  // The first number after the legends that stand whose ids nothing wears: an id that this batch took away stays in use until the batch has ended.
+  const idsOf = (number: number): { zone: ID; rows: { sample: ID; text: ID }[] } => ({ zone: legendZoneId(number), rows: rows.map((_, row) => legendRowIds(legendZoneId(number), row)) })
+  const taken = ({ zone, rows: ofRows }: ReturnType<typeof idsOf>): boolean => c.ids.has(zone) || ofRows.some(({ sample, text }) => c.ids.has(sample) || c.ids.has(text))
+  let number = stood.highest + 1
+  while (taken(idsOf(number))) number++
+  const wears = idsOf(number)
+  const at = (place: Vec2): Vec2 => ({ x: corner.x + place.x, z: corner.z + place.z })
+  const made = (context: Context, fields: Record<string, unknown>): ID => addShape(context, new Fields({ ...fields, layer: layer.id }, c.fail), scope).id as ID
+  const ids = [made(c, { id: wears.zone, kind: 'zone', label: LEGEND_NAME, size: places.zone, position: at({ x: places.zone.width / 2, z: places.zone.depth / 2 }) })]
+  rows.forEach((row, index) => {
+    ids.push(made(c, { id: wears.rows[index].sample, artSvg: row.sample, position: at(places.rows[index].sample) }))
+    // A table of labels of its own, with nothing in it: the words of this row are held against no other shape.
+    const alone: Context = { ...c, labelled: new Map([[scope.content, new Map<string, NodeItem>()]]) }
+    ids.push(made(alone, { id: wears.rows[index].text, kind: 'text', label: row.words, size: texts[index], style: { fontSize: LEGEND_TEXT_SIZE, bold: false }, position: at(places.rows[index].text) }))
+  })
+  // The texts joined no table: an addShape that follows reads the labels of the diagram anew.
+  c.labelled.delete(scope.content)
+  const listed = rows.map((row, index) => `(${index + 1}) ${row.said}`).join('; ')
+  const more = unlisted > 0 ? ` ${counted(unlisted)} more ${unlisted === 1 ? 'style is' : 'styles are'} not listed.` : ''
+  const withThem = went?.removedConnectors?.length ? `, and with them ${counted(went.removedConnectors.length)} ${went.removedConnectors.length === 1 ? 'connector that ended' : 'connectors that ended'} at one of them` : ''
+  const stays = stood.changed === 0 ? '' : `; ${counted(stood.changed)} ${stood.changed === 1 ? 'shape of that one was changed since it was laid and stays where it is' : 'shapes of that one were changed since they were laid and stay where they are'}`
+  const replaced = went ? ` It replaces the legend that stood: ${stood.changed === 0 ? 'the ' : ''}${counted(stood.shapes.length)} shapes of that one are removed${withThem}${stays}.` : ''
+  return {
+    op: 'addLegend',
+    id: ids[0],
+    ids,
+    ...(went && { removedShapes: stood.shapes, ...(went.removedConnectors?.length ? { removedConnectors: went.removedConnectors } : {}), ...(went.removedLoops && { removedLoops: went.removedLoops }) }),
+    say: `A legend of ${counted(rows.length)} ${rows.length === 1 ? 'row' : 'rows'}: ${listed}.${more}${replaced} ${LEGEND_FOLLOWS_NOTHING}`,
+  }
 }
 
 /** Refuses a glyph this build cannot draw, with the nearest one that it can. */
@@ -8797,6 +8923,7 @@ const HANDLERS: Record<OpName, Handler> = {
   connect,
   updateConnector,
   removeConnector: removeConnectorOrBand,
+  addLegend,
   addLoop,
   updateLoop,
   removeLoop,

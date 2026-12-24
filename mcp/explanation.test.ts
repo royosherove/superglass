@@ -139,7 +139,7 @@ describe('the explanation of a shape or a connector, through the MCP server', ()
 
     const refused = await call('apply_ops', { id: 'explained', ops: [{ op: 'updateShape', shape: 'Plan', label: 'Planner' }, { op: 'updateShape', shape: 'Review', explanation: 'Reads it.' }] })
     expect(refused.isError).toBe(true)
-    expect(refused.text).toContain('ops[1] (updateShape): "explanation" would replace an explanation that holds a link or a picture, which an operation cannot write: "Review" (')
+    expect(refused.text).toContain('ops[1] (updateShape): "explanation" would replace an explanation that holds a link, a picture or a video, which an operation cannot write: "Review" (')
     expect(await stored()).toEqual(held)
   })
 

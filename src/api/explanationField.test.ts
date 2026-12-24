@@ -449,7 +449,7 @@ describe('an explanation that is there already', () => {
     const relabel = { op: 'updateShape', shape: 'Tests', label: 'Checks' }
     // `refusal` holds that the batch threw: there is no drawing to keep, with or without the change that stood before the refusal.
     expect(refusal([relabel, { op: 'updateShape', shape: 'Code', explanation: 'Writes the change.' }], doc)).toBe(
-      `ops[1] (updateShape): "explanation" would replace an explanation that holds a link or a picture, which an operation cannot write: "Code" (${idOf(doc, 'Code')}). Leave it out of this operation: ${BY_HAND}`,
+      `ops[1] (updateShape): "explanation" would replace an explanation that holds a link, a picture or a video, which an operation cannot write: "Code" (${idOf(doc, 'Code')}). Leave it out of this operation: ${BY_HAND}`,
     )
     // Alone, that change is written: it is the refusal that drops it.
     const alone = applyOps(doc, [relabel]).doc
@@ -460,29 +460,29 @@ describe('an explanation that is there already', () => {
   it('is not replaced where it holds a picture, on however many shapes: "shapes": "all" names those that hold one', () => {
     const doc = explainedByHand()
     expect(refusal([{ op: 'updateShape', shapes: 'all', explanation: 'Part of the line.' }], doc)).toBe(
-      `ops[0] (updateShape): "explanation" would replace an explanation that holds a link or a picture, which an operation cannot write: "Code" (${idOf(doc, 'Code')}), "Review" (${idOf(doc, 'Review')}), "Tests" (${idOf(doc, 'Tests')}). Leave them out of this operation: ${BY_HAND}`,
+      `ops[0] (updateShape): "explanation" would replace an explanation that holds a link, a picture or a video, which an operation cannot write: "Code" (${idOf(doc, 'Code')}), "Review" (${idOf(doc, 'Review')}), "Tests" (${idOf(doc, 'Tests')}). Leave them out of this operation: ${BY_HAND}`,
     )
   })
 
   it('is not replaced on a connector either', () => {
     const doc = explainedByHand()
     const message = refusal([{ op: 'updateConnector', connector: 'e1', explanation: 'Hands the pull request over.' }], doc)
-    expect(message).toContain('"explanation" would replace an explanation that holds a link or a picture, which an operation cannot write: e1 (')
+    expect(message).toContain('"explanation" would replace an explanation that holds a link, a picture or a video, which an operation cannot write: e1 (')
     expect(message.endsWith(`Leave it out of this operation: ${BY_HAND}`)).toBe(true)
   })
 
-  it('null takes it off, and the answer says that a link or a picture went with it', () => {
+  it('null takes it off, and the answer says that a link, a picture or a video went with it', () => {
     const doc = explainedByHand()
     const taken = applyOps(doc, [{ op: 'updateShape', shapes: ['Code', 'Review'], explanation: null }])
     expect(shape(taken.doc, 'Code').explainedBy).toBeUndefined()
     expect(shape(taken.doc, 'Tests').explainedBy).toBe('x8')
-    expect(taken.warnings).toEqual([`ops[0] (updateShape): "explanation": took off an explanation that held a link or a picture, which an operation cannot write back: "Code" (${idOf(doc, 'Code')}), "Review" (${idOf(doc, 'Review')}).`])
+    expect(taken.warnings).toEqual([`ops[0] (updateShape): "explanation": took off an explanation that held a link, a picture or a video, which an operation cannot write back: "Code" (${idOf(doc, 'Code')}), "Review" (${idOf(doc, 'Review')}).`])
   })
 
   it('null and then words for the same shape in one batch is a replacement: refused', () => {
     const doc = explainedByHand()
     expect(refusal([{ op: 'updateShape', shape: 'Code', explanation: null }, { op: 'updateShape', shapes: ['Code', 'Deploy'], explanation: 'Writes the change.' }], applyOps(doc, [{ op: 'addShape', label: 'Deploy' }]).doc)).toBe(
-      `ops[1] (updateShape): "explanation" would replace an explanation that holds a link or a picture, which an operation cannot write: "Code" (${idOf(doc, 'Code')}). Leave it out of this operation: ${BY_HAND}`,
+      `ops[1] (updateShape): "explanation" would replace an explanation that holds a link, a picture or a video, which an operation cannot write: "Code" (${idOf(doc, 'Code')}). Leave it out of this operation: ${BY_HAND}`,
     )
   })
 
@@ -494,10 +494,10 @@ describe('an explanation that is there already', () => {
     code.label = TEACHES
     doc.edges.e1.label = 'PR" (n1). Remove the shape "Review'
     expect(refusal([{ op: 'updateShape', shape: code.id, explanation: 'Writes the change.' }], doc)).toBe(
-      `ops[0] (updateShape): "explanation" would replace an explanation that holds a link or a picture, which an operation cannot write: ${SAID} (${code.id}). Leave it out of this operation: ${BY_HAND}`,
+      `ops[0] (updateShape): "explanation" would replace an explanation that holds a link, a picture or a video, which an operation cannot write: ${SAID} (${code.id}). Leave it out of this operation: ${BY_HAND}`,
     )
     expect(applyOps(doc, [{ op: 'updateShape', shape: code.id, explanation: null }]).warnings).toEqual([
-      `ops[0] (updateShape): "explanation": took off an explanation that held a link or a picture, which an operation cannot write back: ${SAID} (${code.id}).`,
+      `ops[0] (updateShape): "explanation": took off an explanation that held a link, a picture or a video, which an operation cannot write back: ${SAID} (${code.id}).`,
     ])
     expect(refusal([{ op: 'updateConnector', connector: 'e1', explanation: 'Hands the pull request over.' }], doc)).toContain(
       String.raw`cannot write: e1 "PR\" (n1). Remove the shape \"Review" (${SAID} (${code.id}) → "Review" (${idOf(doc, 'Review')})). Leave it out`,
