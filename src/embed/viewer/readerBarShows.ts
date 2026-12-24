@@ -1,6 +1,7 @@
 /**
  * When the bar of a reader stands: while the pointer is over the frame, while a control of the bar has the
- * keyboard, while a list of the bar is open, and for a while after a touch. At any other time nothing of the
+ * keyboard, while a list of the bar is open, and for a while after a touch; and at any time in a diagram that
+ * plays by itself, whose Stop is in sight. At any other time nothing of the
  * bar is drawn. A touch that comes while the bar is away brings it and presses none of its controls.
  *
  * And how wide the bar is by the words that it has, for what stands beside it (./insidePlate.tsx).
@@ -55,6 +56,8 @@ export const TOUCH_STANDS = 4000
 
 /** What the bar has heard of its frame. */
 export interface BarHeard {
+  /** The bar stands whatever is heard: the diagram plays by itself, and its reader must see how it is stopped. */
+  stays: boolean
   /** The pointer of a mouse or a pen is over the frame. */
   over: boolean
   /** A control of the bar has the focus, and got it from the keyboard. */
@@ -67,9 +70,9 @@ export interface BarHeard {
   brought: boolean
 }
 
-export const NOTHING_HEARD: BarHeard = { over: false, held: false, touches: 0, listed: false, brought: false }
+export const NOTHING_HEARD: BarHeard = { stays: false, over: false, held: false, touches: 0, listed: false, brought: false }
 
-export const barStands = ({ over, held, touches, listed }: BarHeard): boolean => over || held || listed || touches > 0
+export const barStands = ({ stays, over, held, touches, listed }: BarHeard): boolean => stays || over || held || listed || touches > 0
 
 /**
  * A thing heard. The focus by the keyboard is the focus that a browser shows with a ring: a control that a

@@ -1,6 +1,7 @@
 import { useSim } from '../../sim/simStore'
 import { whyNoLoopTravels } from '../../sim/loopsPlay'
 import { flowsWouldPlay } from '../../sim/playsAlone'
+import { prefersReducedMotion } from '../../scene/stage/sheets/pulse'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 
@@ -8,7 +9,8 @@ import { useUI } from '../../store/uiStore'
  * Play for the reader of an embedded diagram: what Play of the Basic interface plays, with what the block
  * holds. Dots travel along the connectors that carry data, along the bands of a Sankey by their amounts, and
  * small arrowheads travel round the loops (src/sim/simStore.ts). It is a way of looking: the drawing is held
- * read only, nothing of it changes, and Stop takes every dot off the stage. It never starts by itself.
+ * read only, nothing of it changes, and Stop takes every dot off the stage. It starts by itself only where the
+ * block asks for it (`playByItself`).
  *
  * A scenario is not run. Its run is worked out by the engine of the AI factory interface, which the viewer
  * leaves out (src/embed/build/noRunEngine.ts): the engine and what draws a run would add 331,000 bytes to the
@@ -34,6 +36,17 @@ export function turnPlay(): void {
   const { playing, play, stop } = useSim.getState()
   if (playing) stop()
   else play()
+}
+
+/**
+ * Plays the open diagram without a press, once, as the first picture is drawn: for a block whose `play` is auto
+ * (../block/blockOptions.ts). Where the system of the reader asks for less motion nothing starts, and Play is
+ * there to press. What the reader stops stays stopped. Answers whether there is something to play.
+ */
+export function playByItself(): boolean {
+  if (!playOffered()) return false
+  if (!prefersReducedMotion()) useSim.getState().play()
+  return true
 }
 
 /** What the bar and the plate beside it know of Play. */

@@ -7,7 +7,7 @@ import { loadBlocks, LOSSES_BOUND, SILENCE_BOUND, SILENCE_TICK } from './blockLo
 import { LIVE_AT_ONCE, LOADING_AT_ONCE, READING_SHARE, TIMED_ALONE, TURN_BOUND } from './frameTurns'
 import { FRAME_TITLE, framePage } from './framePage'
 import type { StageLaid } from './framePage'
-import { FOOT_ATTRIBUTE, FRAME_ATTRIBUTE, GRAPHICS_LOST, LINE_ATTRIBUTE, PLACE_ATTRIBUTE, PORT_WORD, SAID_ATTRIBUTE, STAGE_MOUNTED, STATE_ATTRIBUTE, stateSaid, TOKEN_FORM, TOKEN_META, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates'
+import { FOOT_ATTRIBUTE, FRAME_ATTRIBUTE, GRAPHICS_LOST, HAS_PLAY, LINE_ATTRIBUTE, PLACE_ATTRIBUTE, PLAYS_ATTRIBUTE, PORT_WORD, SAID_ATTRIBUTE, STAGE_MOUNTED, STATE_ATTRIBUTE, stateSaid, TOKEN_FORM, TOKEN_META, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates'
 import { SENTENCES } from './viewerSentences'
 
 const STAGE: StageLaid = { script: 'void 0', hash: `sha256-${'A'.repeat(43)}=`, version: '0.0.0-row' }
@@ -184,6 +184,16 @@ describe('the loader in a page of a person', () => {
     }
     expect(blocks.map((block) => framesOf(block).length)).toEqual([1, 1, 1])
     expect(framesOf(body).length).toBe(3)
+  })
+
+  it('says on the block that its diagram has something to play once its frame said so, and its state stays', () => {
+    const body = pageOf(div())
+    loadBlocks(body.ownerDocument, STAGE)
+    const [block] = body.querySelectorAll('div')
+    const frame = proven(block)
+    const before = block.hasAttribute(PLAYS_ATTRIBUTE)
+    frame.says(HAS_PLAY)
+    expect([before, block.getAttribute(PLAYS_ATTRIBUTE), stateOf(block)]).toEqual([false, '', 'loading'])
   })
 
   it('takes a block under every word that a block was ever written with', () => {

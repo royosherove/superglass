@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 import type { Frame, Locator, Page } from '@playwright/test'
 import { VIEWER_FILE } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_CLASS } from '../src/embed/block/blockForm.ts'
-import { FRAME_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
+import { FRAME_ATTRIBUTE, PLAYS_ATTRIBUTE, STATE_ATTRIBUTE } from '../src/embed/loader/loaderStates.ts'
 import { heardOf, rested, ROOT, viewerWith } from './embedKit.ts'
 import type { ViewerBuilt } from './embedKit.ts'
 import { tellPlatform } from './keys.ts'
@@ -233,10 +233,37 @@ test('Play sets the dots in motion and Stop takes them away, by the control and 
   expect([await asked<string>(stage, '__file'), await page.evaluate(() => scrollY), await frame.count(), said]).toEqual([file, 0, 1, []])
 })
 
+test('a block that asks to play by itself plays as it opens, with Stop in sight; one press stops it and it stays stopped, in the flat view too', async ({ page }) => {
+  const { frame, stage, box, said } = await opened(page, built.blockOf(built.diagram, { view: '3d', play: 'auto', height: 480 }).div)
+  await expect.poll(() => asked<number>(stage, '__dots')).toBeGreaterThan(0)
+  expect(await page.locator(`div.${BLOCK_CLASS.written}[${PLAYS_ATTRIBUTE}]`).count()).toBe(1)
+  await expect(stage.getByRole('toolbar')).toHaveCSS('opacity', '1')
+  await play(stage).click()
+  await page.mouse.move(box.x + 5, box.y + box.height + 40)
+  await expect(play(stage)).toHaveAttribute('aria-label', 'Play the diagram')
+  await stage.getByRole('button', { name: '2D view' }).click()
+  await page.waitForTimeout(600)
+  expect([await asked<number>(stage, '__dots'), await frame.count(), said]).toEqual([0, 1, []])
+  await expect(stage.getByRole('toolbar')).toHaveCSS('opacity', '1')
+})
+
+test.describe('where less motion is asked', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
+  test('a block that asks to play by itself stands still, with Play there to press', async ({ page }) => {
+    const { stage, said } = await opened(page, built.blockOf(built.diagram, { view: '3d', play: 'auto', height: 480 }).div)
+    await page.waitForTimeout(600)
+    expect(await asked<number>(stage, '__dots')).toBe(0)
+    await play(stage).click()
+    await expect.poll(() => asked<number>(stage, '__dots')).toBeGreaterThan(0)
+    expect(said).toEqual([])
+  })
+})
+
 test('a drawing with nothing to play has no Play, and the space bar plays nothing', async ({ page }) => {
-  const { stage, box, said } = await opened(page, built.blockOf({ ...built.diagram, edges: {}, diagrams: {} }, { view: '2d', height: 480 }).div)
+  const { stage, box, said } = await opened(page, built.blockOf({ ...built.diagram, edges: {}, diagrams: {} }, { view: '2d', play: 'auto', height: 480 }).div)
   await page.mouse.click(box.x + 30, box.y + box.height - 20)
-  expect(await play(stage).count()).toBe(0)
+  expect([await play(stage).count(), await page.locator(`[${PLAYS_ATTRIBUTE}]`).count()]).toEqual([0, 0])
   await page.keyboard.press('Space')
   expect([await asked<number>(stage, '__dots'), said]).toEqual([0, []])
 })

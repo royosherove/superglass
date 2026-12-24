@@ -37,6 +37,11 @@ describe('when the bar of a reader stands', () => {
     expect(['touch', 'touch', 'touch'].reduce((heard, next) => hearing(heard, next as Heard), NOTHING_HEARD).touches).toBe(3)
   })
 
+  it('whatever it hears, where it stays: and then no touch brought it, so a first touch presses its control', () => {
+    const stays = { ...NOTHING_HEARD, stays: true }
+    expect([barStands(stays), barStands(hearing(stays, 'pointer away')), hearing(stays, 'touch').brought]).toEqual([true, true, false])
+  })
+
   it('a touch that comes while the bar is away brought it; a touch on a bar that stands did not', () => {
     expect([broughtAfter('touch'), broughtAfter('touch', 'touch'), broughtAfter('pointer over', 'touch'), broughtAfter('focus by the keyboard', 'touch')]).toEqual([true, false, false, false])
   })

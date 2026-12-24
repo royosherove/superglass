@@ -58,8 +58,15 @@ export const GRAPHICS_LOST = 'graphics lost'
  */
 export const STAGE_MOUNTED = 'stage mounted'
 
+/**
+ * What a frame of a block that asks to play by itself says over its port, after its token and before its first
+ * picture, where its diagram has something to play. It is no state of the block: the page may say so in words
+ * of its own beside the diagram.
+ */
+export const HAS_PLAY = 'has play'
+
 /** What a frame may say over its port after its token that is no state of its block. */
-export type FrameNote = typeof GRAPHICS_LOST | typeof STAGE_MOUNTED
+export type FrameNote = typeof GRAPHICS_LOST | typeof STAGE_MOUNTED | typeof HAS_PLAY
 
 /** The word under which the page hands the frame its one port, and nothing with it. */
 export const PORT_WORD = 'port'
@@ -82,6 +89,9 @@ export const STATE_ATTRIBUTE = `${BLOCK_ATTRIBUTE.written}-state`
 
 /** The attribute of a block's element that says which version of the viewer took it. */
 export const VIEWER_ATTRIBUTE = `${BLOCK_ATTRIBUTE.written}-viewer`
+
+/** The attribute of a block's element that says that its diagram, which was asked to play by itself, has something to play. */
+export const PLAYS_ATTRIBUTE = `${BLOCK_ATTRIBUTE.written}-plays`
 
 /** The attribute that marks a frame as the loader's own. */
 export const FRAME_ATTRIBUTE = `${BLOCK_ATTRIBUTE.written}-frame`

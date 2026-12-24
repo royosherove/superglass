@@ -6,6 +6,7 @@
 /** The options as a block holds them: each stands in the block only where it is set. */
 export interface BlockOptions {
   view?: '2d' | '3d'
+  play?: 'auto'
   height?: number
 }
 
@@ -29,6 +30,14 @@ export const BLOCK_OPTIONS: readonly BlockOption[] = [
     default: 'the view that the diagram opens in',
     says: 'Shows the diagram flat or in 3D first.',
     holds: (value) => value === '2d' || value === '3d',
+  },
+  // Before the height: the height is looked for at the end of the text (./heightAtTheEnds.ts).
+  {
+    name: 'play',
+    takes: 'auto',
+    default: 'nothing moves until the reader presses Play',
+    says: 'Starts the data flow as the diagram opens and keeps the bar with its Stop in sight.',
+    holds: (value) => value === 'auto',
   },
   {
     name: 'height',

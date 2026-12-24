@@ -4,7 +4,7 @@ import { FRAME_TITLE, framePage } from './framePage.ts'
 import type { StageLaid } from './framePage.ts'
 import { frameTurns } from './frameTurns.ts'
 import type { Turn, Turns } from './frameTurns.ts'
-import { FOOT_ATTRIBUTE, FRAME_ATTRIBUTE, GRAPHICS_LOST, LINE_ATTRIBUTE, PLACE_ATTRIBUTE, PORT_WORD, SAID_ATTRIBUTE, STAGE_MOUNTED, STATE_ATTRIBUTE, stateSaid, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates.ts'
+import { FOOT_ATTRIBUTE, FRAME_ATTRIBUTE, GRAPHICS_LOST, HAS_PLAY, LINE_ATTRIBUTE, PLACE_ATTRIBUTE, PLAYS_ATTRIBUTE, PORT_WORD, SAID_ATTRIBUTE, STAGE_MOUNTED, STATE_ATTRIBUTE, stateSaid, tokenSaid, VIEWER_ATTRIBUTE } from './loaderStates.ts'
 import type { BlockState, Unshown } from './loaderStates.ts'
 import { SENTENCES } from './viewerSentences.ts'
 
@@ -403,6 +403,7 @@ function layFrame(page: Document, block: Element, place: Element | undefined, bo
       if (word === GRAPHICS_LOST) return frameLost()
       // The stage is mounted: what is left is the picture, which a browser draws only where the frame is seen. The turn is free.
       if (word === STAGE_MOUNTED) return turn.giveBack()
+      if (word === HAS_PLAY) return block.setAttribute(PLAYS_ATTRIBUTE, '')
       const state = stateSaid(word)
       if (state === undefined) return
       says(state)

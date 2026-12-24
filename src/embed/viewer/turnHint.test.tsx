@@ -9,7 +9,7 @@ import { aReaderLooks, handedToTheStage } from '../../scene/readersStage'
 import { LEAST_FRAME_FOR_CUBE } from '../../scene/stage/cubeShown'
 import { useUI } from '../../store/uiStore'
 import { useCardStands } from './card/shapeCard'
-import { ROOM_FOR_THE_LINE, TurnHint } from './turnHint'
+import { LINE_LEAVES, ROOM_FOR_THE_LINE, TurnHint } from './turnHint'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -86,6 +86,19 @@ describe('the line that says how to turn the view', () => {
     act(() => root.unmount())
     expect([after, handedToTheStage().cubeTurned]).toEqual([null, undefined])
     root = createRoot(document.body)
+  })
+
+  it('goes by itself after a while where it was asked to, and then the question mark brings it back to stay; left alone it stands', () => {
+    act(() => vi.advanceTimersByTime(LINE_LEAVES))
+    const leftAlone = line() !== null
+    act(() => root.render(<TurnHint leaves />))
+    act(() => vi.advanceTimersByTime(LINE_LEAVES - 1))
+    const before = line() !== null
+    act(() => vi.advanceTimersByTime(1))
+    const after = line()
+    press()
+    act(() => vi.advanceTimersByTime(LINE_LEAVES))
+    expect([leftAlone, before, after, line() !== null]).toEqual([true, true, null, true])
   })
 
   it('stays away in the flat view and back in 3D', () => {
