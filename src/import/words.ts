@@ -109,6 +109,9 @@ const megabytes = (bytes: number): string => `${(bytes / IMPORT_LIMITS.megabyte)
  */
 const boundOver = ({ fileBytes }: ImportFormat, bytes: number): number => (bytes > fileBytes ? fileBytes : Math.min(fileBytes, IMPORT_LIMITS.jsonParsedBytes))
 
+/** The line of a fault, behind what the fault is: " (line 12)". Nothing where the reader names none, or what it names is no whole number from 1 that is exact. */
+const lineSaid = (line: unknown): string => (typeof line === 'number' && Number.isSafeInteger(line) && line >= 1 ? ` (line ${count(line)})` : '')
+
 /** Why a reader did not open a file of `bytes` bytes. A key of the reader's own that the reader has no words for is said as a file that is not of the format. */
 function whyOf(format: ImportFormat, bytes: number, refused: Refused, importer?: Pick<Importer, 'refusals'>): Why {
   const aThing = `${format.article} ${format.name} ${format.thing}`
@@ -130,8 +133,10 @@ function whyOf(format: ImportFormat, bytes: number, refused: Refused, importer?:
       return { why: `is ${aThing}, but the file is damaged or incomplete` }
     case 'notText':
       return { why: 'is not UTF-8 text', advice: 'save it as UTF-8 and open that' }
-    case 'own':
-      return ownOf(importer?.refusals, refused.key) ?? notThis
+    case 'own': {
+      const own = ownOf(importer?.refusals, refused.key)
+      return own ? { ...own, why: `${own.why}${lineSaid(refused.line)}` } : notThis
+    }
     // `notThis`, and a kind that no sentence knows: a reader that hands one still has the sentence of its file said.
     default:
       return notThis

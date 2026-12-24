@@ -1,0 +1,166 @@
+import { describe, expect, it } from 'vitest'
+import type { HandNotWritten, HandRefused } from './folderByHand'
+import { BY_HAND, handFilesLines, handNotWrittenSaid, handRefusedAnswer, handRefusedLines, handRefusedSaid } from './handSaid'
+import { KEPT_FOLDER, nameSaid } from './words'
+
+/**
+ * The sentences of a factory that was drawn by hand: one for each kind of thing that stands in the way and for
+ * each kind of thing that is said and not written, each on one line, the name of a shape and of a fact said as
+ * every name of a stranger is, and the room of each counted.
+ */
+
+const COMMAND = 'superglass'
+const said = (one: HandRefused): string => handRefusedSaid(one, COMMAND)
+
+/** A text made of marks by their numbers: nothing hidden stands in this file. */
+const marks = (...points: number[]): string => String.fromCodePoint(...points)
+
+/** Every kind of refusal with one thing of it, in the order in which the maker keeps them, and its sentence. */
+const REFUSED: Array<[one: HandRefused, sentence: string]> = [
+  [{ why: 'holdsNoFactory' }, 'This drawing holds no factory folder. Draw one with: superglass new --from-open-factory <folder>'],
+  [{ why: 'tooManyShapes', shapes: 2500 }, '2,500 shapes of the pack are more than the 400 files of a factory folder. Delete some.'],
+  [{ why: 'noCard' }, 'The drawing has no Factory configuration shape. Add one: its name names the factory.'],
+  [{ why: 'secondCard', shape: 'Night-bakery' }, 'Night-bakery: a second Factory configuration. A factory has one: delete this shape.'],
+  [{ why: 'noForeman' }, 'The drawing has no Foreman shape. Add one: a factory has one foreman.'],
+  [{ why: 'secondForeman', shape: 'Shift-lead' }, 'Shift-lead: a second foreman. A factory has one: change this shape to a Factory worker.'],
+  [{ why: 'workerSaysForeman', shape: 'Mixer', fact: 'workerRole' }, 'Mixer: a worker whose workerRole says foreman. Clear that fact, or make the shape a Foreman.'],
+  [{ why: 'foremanSaysOther', shape: 'Head-baker', fact: 'workerRole' }, 'Head-baker: a foreman whose workerRole says another role. Clear that fact.'],
+  [{ why: 'noModelNoHarness', shape: 'Bread-line' }, 'Bread-line: names no model and no harness for the workers. Give it one of the two.'],
+  [{ why: 'modelAndHarness', shape: 'Mixer' }, 'Mixer: names a model and a harness. A file takes one of the two: clear the other.'],
+  [{ why: 'harnessInPart', shape: 'Bread-line', fact: 'workerDefaults.harness.type' }, 'Bread-line: its harness lacks workerDefaults.harness.type. Add that fact, or name a model alone.'],
+  [{ why: 'otherVersion', shape: 'Bread-line', fact: 'schemaVersion' }, 'Bread-line: schemaVersion is not 0.1, the one version that is written. Clear that fact.'],
+  [{ why: 'notWrittenYet', shape: 'Proofing', kind: 'stage' }, 'Proofing: a stage of a blueprint is not written yet. Take the shape out of the drawing.'],
+  [{ why: 'notWrittenYet', shape: 'Mixer', fact: 'runner' }, 'Mixer: runner names another part of the factory, and none is written yet. Clear that fact.'],
+  [{ why: 'notOfThePack', shape: 'Flour-store' }, 'Flour-store: not a shape of the pack Open Factory Spec. Take it out of the drawing.'],
+  [{ why: 'diagramInside', shape: 'Packer' }, 'Packer: holds a diagram inside, which is not written yet. Take that diagram out.'],
+  [{ why: 'nameEmpty', shape: '' }, '"": a name with no letter. Give the shape a name.'],
+  [{ why: 'nameWithSlash', shape: 'Oven/hand' }, 'Oven/hand: a slash in its name, which names a folder. Give the shape a name without one.'],
+  [{ why: 'nameNotDrawn', shape: 'Oven hand' }, '"Oven hand": a name that is too long or holds a mark that is not seen. Give it a plain name.'],
+  [{ why: 'nameNotKept', shape: '..' }, '..: a name that no folder of a factory may have. Give the shape another name.'],
+  [{ why: 'nameOnNoDisk', shape: 'Mixer', disk: 'twice' }, 'Mixer: its path stands twice. Give the shape another name.'],
+  [{ why: 'nameOnNoDisk', shape: 'mixer', disk: 'oneOnADisk' }, 'mixer: one name with another shape on a disk that tells no capitals apart. Rename one.'],
+  [{ why: 'nameOnNoDisk', shape: 'nul', disk: 'device' }, 'nul: a name that Windows keeps for a device. Give the shape another name.'],
+  [{ why: 'nameOnNoDisk', shape: 'Packer.', disk: 'ending' }, 'Packer.: a name that ends with a dot or a blank. Give the shape another name.'],
+  [{ why: 'nameOnNoDisk', shape: 'Oven?', disk: 'signs' }, '"Oven?": a sign that Windows takes in no name. Give the shape another name.'],
+  [{ why: 'nameOnNoDisk', shape: 'Packer', disk: 'long' }, 'Packer: a name that is longer than the app writes. Give the shape another name.'],
+  [{ why: 'valueNotDrawn', shape: 'Mixer', fact: 'model' }, 'Mixer: model is too long or holds a mark that is not seen. Type it again, plain.'],
+  [{ why: 'looksSecret', shape: 'Mixer', looks: 'a private key' }, 'Mixer: its file would hold what looks like a private key. Take that value out of the shape.'],
+  [{ why: 'tooLarge', shape: 'Mixer' }, 'Mixer: its file would be larger than a file of a factory folder may be. Shorten its facts.'],
+  [{ why: 'folderTooLarge' }, 'The files would be larger together than a factory folder may be. Shorten facts.'],
+  [{ why: 'unread', shape: 'Mixer', refused: { refused: 'noMapping', file: 'workers/Mixer/worker.md', line: 2 } }, 'Mixer: workers/Mixer/worker.md, line 2: this file holds a list or a single text, not keys with values (key: value). Nothing was read.'],
+  [{ why: 'spec', shape: 'Bread-line', finding: { kind: 'otherValue', file: 'factory.yaml', line: 1, keys: ['schemaVersion'], written: '0.2', asked: ['0.1'] } }, 'Bread-line: factory.yaml, line 1: schemaVersion is "0.2"; version 0.1 asks for "0.1".'],
+  [{ why: 'across', shape: 'Bread-line', finding: { kind: 'workerNotThere', file: 'factory.yaml', line: 4, name: 'Glazer' } }, 'Bread-line: factory.yaml, line 4: the worker "Glazer" is named here, and the folder has no worker of that name.'],
+]
+
+/** Every kind of thing that is said and not written, and its sentence. */
+const NOT_WRITTEN: Array<[one: HandNotWritten, sentence: string]> = [
+  [{ why: 'noPlace', shape: 'Mixer', fact: 'speed' }, 'Not written: speed of Mixer. A factory folder has no place for it: it stays in the drawing.'],
+  [{ why: 'emptyValue', shape: 'Mixer', fact: 'model' }, 'Not written: model of Mixer. It says nothing: it stays in the drawing.'],
+  [{ why: 'noField', states: 2, accountIds: 0 }, 'Not written: the state of 2 shapes. A factory folder has no place for them: they stay in the drawing.'],
+  [{ why: 'lines', lines: 4 }, 'Not written: 4 lines between shapes. No line is written yet: they stay in the drawing.'],
+  [{ why: 'noRepository' }, 'Not written: a repository. The drawing names none: add yours in factory.yaml.'],
+]
+
+/** The kinds whose sentence is the one that the reader, its checks or the command say today: reused to the letter, whatever its length. */
+const OF_TODAY = new Set<HandRefused['why']>(['holdsNoFactory', 'unread', 'spec', 'across'])
+
+/** The letters of a sentence without the names of a stranger in it: the name of the shape and the name of the fact. */
+const ownLetters = (one: HandRefused | HandNotWritten, sentence: string): number => sentence.length - ('shape' in one ? nameSaid(one.shape).length : 0) - ('fact' in one ? nameSaid(one.fact).length : 0)
+
+describe('what stands in the way of a factory that was drawn by hand', () => {
+  it.each(REFUSED)('says %o on one line, to the letter', (one, sentence) => {
+    expect(said(one)).toBe(sentence)
+    expect(sentence).not.toContain('\n')
+  })
+
+  it('has a sentence for each of the kinds that the maker keeps', () => {
+    expect(new Set(REFUSED.map(([one]) => one.why)).size).toBe(27)
+  })
+
+  it('gives each new sentence 90 letters of its own at the most, and counts the ones of today', () => {
+    const own = REFUSED.map(([one, sentence]) => [one.why, ownLetters(one, sentence)] as const)
+    const fresh = own.filter(([why]) => !OF_TODAY.has(why)).map(([, letters]) => letters)
+    expect(Math.max(...fresh)).toBe(86)
+    expect(own.filter(([why]) => OF_TODAY.has(why))).toEqual([
+      ['holdsNoFactory', 96],
+      ['unread', 128],
+      ['spec', 75],
+      ['across', 101],
+    ])
+    // With one plain name of 60 letters a new sentence is 150 at the most: two lines of a terminal of 80 columns.
+    const long = 'M'.repeat(60)
+    expect(said({ why: 'tooLarge', shape: long })).toHaveLength(60 + 85)
+    expect(NOT_WRITTEN.map(([one, sentence]) => ownLetters(one, sentence))).toEqual([81, 60, 101, 86, 77])
+    expect(handNotWrittenSaid({ why: 'noField', states: 1000, accountIds: 1000 })).toHaveLength(140)
+    expect(handNotWrittenSaid({ why: 'noPlace', shape: long, fact: 'f'.repeat(60) })).toHaveLength(201)
+  })
+
+  it('writes out each hidden mark of a name, and pins the longest line that sixty of them make', () => {
+    // An escape of a terminal, a line break and a mark that turns the direction of a line.
+    const hostile = `Mix${marks(0x1b)}[2J${marks(0x0a, 0x202e)}er`
+    const sentence = said({ why: 'tooLarge', shape: hostile })
+    expect(sentence).toBe('"Mix\\u001b[2J\\n\\u202eer": its file would be larger than a file of a factory folder may be. Shorten its facts.')
+    for (const mark of [0x1b, 0x0a, 0x202e]) expect(sentence).not.toContain(marks(mark))
+    expect(said({ why: 'tooLarge', shape: marks(0x202e).repeat(60) })).toHaveLength(447)
+  })
+
+  it('says the count of 25 things, a line for each of the twenty that are kept, and one line of five more', () => {
+    const kept = Array.from({ length: 20 }, (_, nth): HandRefused => ({ why: 'notOfThePack', shape: `Shelf-${nth + 1}` }))
+    const lines = handRefusedLines({ found: 25, kept }, COMMAND)
+    expect(lines).toHaveLength(22)
+    expect(lines[0]).toBe('Nothing is written: 25 things in the drawing stand in the way.')
+    expect(lines[1]).toBe('  Shelf-1: not a shape of the pack Open Factory Spec. Take it out of the drawing.')
+    expect(lines[21]).toBe('  and 5 more, 25 in all: these 20 are the ones that --json names too.')
+    expect(handRefusedLines({ found: 1, kept: [{ why: 'noForeman' }] }, COMMAND)).toEqual(['Nothing is written: 1 thing in the drawing stands in the way.', '  The drawing has no Foreman shape. Add one: a factory has one foreman.'])
+  })
+
+  it('answers --json with the kind, the shape, the fact and the sentence of each thing, and nothing that a check found as it found it', () => {
+    const kept = [REFUSED[6], REFUSED[27], REFUSED[31], REFUSED[4]].map(([one]) => one)
+    expect(handRefusedAnswer({ found: 30, kept }, COMMAND)).toEqual({
+      found: 30,
+      things: [
+        { kind: 'workerSaysForeman', shape: 'Mixer', fact: 'workerRole', sentence: REFUSED[6][1] },
+        { kind: 'looksSecret', shape: 'Mixer', sentence: REFUSED[27][1] },
+        { kind: 'spec', shape: 'Bread-line', sentence: REFUSED[31][1] },
+        { kind: 'noForeman', sentence: REFUSED[4][1] },
+      ],
+    })
+  })
+})
+
+describe('what a factory that was drawn by hand says and its files do not', () => {
+  it.each(NOT_WRITTEN)('says %o on one line, to the letter', (one, sentence) => {
+    expect(handNotWrittenSaid(one)).toBe(sentence)
+    expect(sentence).not.toContain('\n')
+  })
+
+  it('says the name on the card, the files with their bytes and their paths, then each thing that is not written', () => {
+    const files = [
+      { path: 'factory.yaml', bytes: 120 },
+      { path: 'workers/Head-baker/worker.md', bytes: 40 },
+    ]
+    expect(handFilesLines('Bread line', files, [{ why: 'lines', lines: 1 }, { why: 'noRepository' }])).toEqual([
+      'The factory folder of "Bread line", made from the drawing: 2 files, 160 bytes.',
+      'Files: factory.yaml, workers/Head-baker/worker.md.',
+      'Not written: 1 line between shapes. No line is written yet: it stays in the drawing.',
+      'Not written: a repository. The drawing names none: add yours in factory.yaml.',
+    ])
+  })
+
+  it('names the first eight paths and the first eight things that are not written, and counts the rest', () => {
+    const files = Array.from({ length: 11 }, (_, nth) => ({ path: `workers/Hand-${nth + 1}/worker.md`, bytes: 8 }))
+    const notWritten = Array.from({ length: 10 }, (_, nth): HandNotWritten => ({ why: 'emptyValue', shape: `Hand-${nth + 1}`, fact: 'model' }))
+    const lines = handFilesLines('Bread line', files, notWritten)
+    expect(lines).toHaveLength(11)
+    expect(lines[1]).toBe(`Files: ${files.slice(0, 8).map((file) => file.path).join(', ')} and 3 more.`)
+    expect(lines[10]).toBe('Not written: 2 more. --json lists each.')
+  })
+
+  it('ends a write that stopped on the way with what holds for a folder that had to be new or empty', () => {
+    const stopped = { at: 'workers/Mixer/worker.md', changed: true as const, written: ['factory.yaml'], left: 3 }
+    expect(KEPT_FOLDER.stopped('out/bakery', stopped, undefined, BY_HAND.afterStop)).toBe(
+      'Stopped at workers/Mixer/worker.md: out/bakery changed while it was written. Written before it: factory.yaml. Not written: 3 files. Nothing is deleted: give a new folder, or empty this one yourself, and run the command again.',
+    )
+    expect(KEPT_FOLDER.stopped('out/bakery', stopped)).toMatch(/Run the same command again when nothing else is changing the folder\.$/)
+  })
+})

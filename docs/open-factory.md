@@ -220,8 +220,9 @@ Changed: factory.yaml (1 value), workers/checker/worker.md (1 value).
 Moved: workers/reviewer -> workers/checker.
 ```
 
-`--json` lists each file as `{ path, bytes }`. Nothing is written. A drawing that keeps no folder answers
-"This drawing holds no factory folder." and how to draw one, with exit code 4.
+`--json` lists each file as `{ path, bytes }`. Nothing is written. A drawing that keeps no folder and has
+no shape of the Open Factory Spec pack answers "This drawing holds no factory folder." and how to draw one,
+with exit code 4.
 
 To write the folder to your disk, give `--out` a folder in place of `--dry-run`. The folder is made if it is
 not there:
@@ -249,6 +250,36 @@ nothing is written, with exit code 4.
 A write that is cut short, by a full disk or a closed terminal, can leave a second name beside a file that is
 whole: a dot, 12 letters and `.tmp`. The next write says `Second name that a write leaves where it is cut:`
 with that name and its file, and leaves it. Remove it yourself; the file stays as it is.
+
+### A factory that you drew by hand
+
+A drawing that was not made from a folder can be written out too, if you drew it with the shapes of the
+Open Factory Spec pack. For now the Factory configuration becomes `factory.yaml`, and the Foreman and each
+Factory worker become a `worker.md`. Look first:
+
+```bash
+$ superglass export bike-workshop --what open-factory --dry-run
+The factory folder of "Bike workshop", made from the drawing: 5 files, 166 bytes.
+Files: factory.yaml, workers/Lead-mechanic/worker.md, workers/Wheel-builder/worker.md, workers/Brake-fitter/worker.md, workers/Painter/worker.md.
+Not written: speed of "Bike workshop". A factory folder has no place for it: it stays in the drawing.
+Not written: 2 lines between shapes. No line is written yet: they stay in the drawing.
+Not written: a repository. The drawing names none: add yours in factory.yaml.
+```
+
+If something in the drawing cannot be written, the answer names each shape with what to change, and the
+exit code is 4. Then write the files into a folder that is new or empty:
+
+```bash
+$ superglass export bike-workshop --what open-factory --out out/shop
+The factory folder of "Bike workshop", made from the drawing: 5 files, 166 bytes.
+Files: factory.yaml, workers/Lead-mechanic/worker.md, workers/Wheel-builder/worker.md, workers/Brake-fitter/worker.md, workers/Painter/worker.md.
+Not written: speed of "Bike workshop". A factory folder has no place for it: it stays in the drawing.
+Not written: 2 lines between shapes. No line is written yet: they stay in the drawing.
+Not written: a repository. The drawing names none: add yours in factory.yaml.
+Wrote 5 files to out/shop: factory.yaml, workers/Lead-mechanic/worker.md, workers/Wheel-builder/worker.md, workers/Brake-fitter/worker.md, workers/Painter/worker.md.
+```
+
+Nothing is written over here: a folder that holds anything is refused, and so is `--replace`.
 
 ## What is read
 

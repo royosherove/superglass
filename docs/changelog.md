@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+- A zone can move and grow from a later phase on. Show a later phase, then drag a zone, move it
+  with the arrow keys or the 3D handle, line it up with Align or Space evenly, or pull a handle of
+  its frame: the zone stands there and has that size from that phase on, and earlier phases keep it
+  where and as it was. The shapes that the phase draws in the zone go with it; a shape that is gone
+  by that phase stays. The options of the zone say what changed, with Take it back. A drawing file
+  may give a zone a place and a size from a phase on; an older copy of the app removes them from a
+  zone and says so when it opens the file.
+- Your agent can save a kept recording of a drawing as a video:
+  `superglass export <diagram> --what recording --out film.mp4` (also `.gif` and `.webm`).
+  `--option take=<name>` picks one recording of the list; without it the newest is saved. It needs
+  a running Superglass server on this computer, and the video shows the drawing as it was recorded.
+- A file or a trace whose secret values were already hidden as the word REDACTED or as stars is let
+  go where nothing else on the line may be a secret.
+- A factory that you drew by hand can be written out as a factory folder. Draw it with the shapes of
+  the Open Factory Spec pack, then type `superglass export <diagram> --what open-factory --dry-run`
+  to see the files, or what to change in the drawing first. With `--out <folder>` the files are
+  written into a new or an empty folder. For now only the Factory configuration, one Foreman and
+  the Factory workers are written.
+- The tutorial "Observe: every piece of work" shows a small clip of each task being done, beside the
+  words of the task, as "First steps" and "Simulate: a verdict and a what-if" do. To hide the clips,
+  open Tutorials and switch off "Show a clip of each task".
+- A factory definition file that you saved with "Save the definition as a file" opens again as a
+  drawing in a tab of its own: the card, the line of stations and gates, the forms, the platform and
+  the product. Choose the file in "Open diagram", drop it on the drawing by itself, run
+  `superglass new --from` with it, or let your agent call `create_diagram` with `fromFile`. Dropped
+  together with other files, or with Alt held, it is kept as a file. A file that cannot be read is
+  not opened: the message names what is wrong and the line where it stands.
 - Google Cloud services has ten more shapes, twenty-two in all: App Engine, Batch, Hyperdisk, Filestore,
   Spanner, AlloyDB, Bigtable, Memorystore, Dataflow and Dataproc. Type "/" and a name such as Google
   Cloud Spanner, or open the Library by pack. Typing spanner finds Google Cloud Spanner, and add-shape
@@ -39,8 +66,8 @@
   it on and the video shows the outline of every shape you selected, and the handles of a single
   selected shape, at the moments you had them selected; left off, the video is the canvas alone.
   Where the drawing also showed its grid the tick reads Handles and grid, and the video shows
-  both. A recording made before this, or opened again from the list of recordings, does not hold
-  what was selected.
+  both. A kept recording holds what you selected too: opened again from the list of recordings it
+  offers the same tick and shows the same outlines. A recording made before this does not.
 - An agent can list the recordings that the server keeps of a drawing, the one made last first:
   `superglass export <diagram> --what recording --format md --out -`. It needs a server on this
   computer.

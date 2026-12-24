@@ -3,7 +3,7 @@ import { MOST_LETTERS, THE_REST } from '../../../src/voice/aloud/whatIsRead'
 import { rowClock } from '../testing/plainPage'
 import { startedStandIn } from '../testing/standInService'
 import { MOST_CHARACTERS as STAND_IN_READS, VOICES } from '../testing/stand-in-speech.mjs'
-import { service } from '../testing/voiceServer'
+import { OWN_LIST, ownLine, service } from '../testing/voiceServer'
 import { ANSWER_MS, MOST_PAGE_BYTES } from './ask'
 import { FAULTS } from './provider'
 import type { SpeechProvider } from './provider'
@@ -19,17 +19,18 @@ const NO_SUCH_ID = 'A voice is named by its id: letters, digits, - and _.'
 const HOSTILE = `${String.fromCodePoint(0x0a, 0x202e, 0x3c)}script${String.fromCodePoint(0x3e)}`
 
 /** The voice service with the service of the tests handed in, and the stand-in behind it. */
-async function road({ boundMs, signIn, after }: { boundMs?: number; signIn?: string; after?: After } = {}) {
+async function road({ boundMs, signIn, after, now }: { boundMs?: number; signIn?: string; after?: After; now?: () => number } = {}) {
   const { speech, provider } = await startedStandIn(boundMs, signIn)
-  return { speech, provider, url: await service({}, true, { providers: [provider], after }) }
+  return { speech, provider, url: await service({}, true, { providers: [provider], after, now }) }
 }
 
 const pageNamed = (name: string) => ({ 'X-Superglass-Client': name })
 
+/** A line and a list as the app's own page at this address asks them, unless a row writes other headers over these. */
 const aloud = (url: string, line: unknown = LINE, headers: Record<string, string> = {}, signal?: AbortSignal) =>
-  fetch(`${url}/api/voice/aloud`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: typeof line === 'string' ? line : JSON.stringify(line), signal })
+  fetch(`${url}/api/voice/aloud`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...ownLine(url), ...headers }, body: typeof line === 'string' ? line : JSON.stringify(line), signal })
 
-const voices = (url: string, query = '', headers: Record<string, string> = {}) => fetch(`${url}/api/voice/voices${query}`, { headers })
+const voices = (url: string, query = '', headers: Record<string, string> = {}) => fetch(`${url}/api/voice/voices${query}`, { headers: { ...OWN_LIST, ...headers } })
 
 /** The status and the sentence of an answer that is no sound. */
 const said = async (answer: Response) => [answer.status, ((await answer.json()) as { error?: string }).error]
@@ -45,9 +46,11 @@ describe('who may ask for voices and for a line read aloud', () => {
     expect(speech.asked).toEqual([])
   })
 
-  it('is a program that names no page, as for a stretch of speech', async () => {
-    const { url } = await road()
-    expect([(await voices(url, '?provider=stand-in')).status, (await aloud(url)).status]).toEqual([200, 200])
+  it('is not a program that names no page: both routes answer 403 and the service is asked nothing', async () => {
+    const { url, speech } = await road()
+    const line = await fetch(`${url}/api/voice/aloud`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(LINE) })
+    expect([(await fetch(`${url}/api/voice/voices?provider=stand-in`)).status, line.status]).toEqual([403, 403])
+    expect(speech.asked).toEqual([])
   })
 })
 
@@ -96,6 +99,13 @@ describe('GET /api/voice/voices', () => {
     expect(await said(await voices(url, '?provider=elsewhere'))).toEqual([404, NO_SUCH_SERVICE])
     expect(await said(await voices(url, `?provider=stand-in&after=${'a'.repeat(201)}`))).toEqual([400, 'The word after is at most 200 characters.'])
     expect(speech.asked).toEqual([])
+  })
+
+  it.each([...Object.keys(FAULTS), 'whispered'])('answers a page of voices whose body is the text %s as a service that failed, not as that word', async (word) => {
+    const { url, speech } = await road()
+    speech.next({})
+    speech.next({ voices: word })
+    expect(await said(await voices(url, '?provider=stand-in'))).toEqual([502, FAULTS.failed.error])
   })
 
   it('answers the fault of a service that is not ready or does not answer its voices, and leaves out a next word that is too long', async () => {
@@ -156,7 +166,7 @@ describe('POST /api/voice/aloud', () => {
         to.close()
       },
     })
-    const streamed = await fetch(`${url}/api/voice/aloud`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, duplex: 'half' } as RequestInit)
+    const streamed = await fetch(`${url}/api/voice/aloud`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...ownLine(url) }, body, duplex: 'half' } as RequestInit)
     expect(await said(streamed)).toEqual([413, TOO_LONG])
     expect(speech.asked).toEqual([])
   })
@@ -284,10 +294,10 @@ describe('POST /api/voice/aloud', () => {
     speech.next({ pieces: 2, pauseMs: 3_600_000 })
     const answer = await aloud(url, LINE, pageNamed('voice-one'))
     expect(answer.status).toBe(200)
-    // The line took its place and its first piece is here; the third wait that was asked of the row's clock is the wait for the next piece.
-    await expect.poll(() => waits.length).toBe(3)
-    expect(waits.map(({ ms }) => ms)).toEqual([LINE_MS, ANSWER_MS, ANSWER_MS])
-    waits[2].over()
+    // The line took its place, the service answered and the first piece is here; the fourth wait that was asked of the row's clock is the wait for the next piece.
+    await expect.poll(() => waits.length).toBe(4)
+    expect(waits.map(({ ms }) => ms)).toEqual([LINE_MS, ANSWER_MS, ANSWER_MS, ANSWER_MS])
+    waits[3].over()
     await expect(answer.arrayBuffer()).rejects.toThrow()
     await expect.poll(() => speech.asked[0].ended).toBe(true)
     expect((await aloud(url, LINE, pageNamed('voice-one'))).status).toBe(200)
@@ -400,12 +410,14 @@ describe('the bound of one asking of a service', () => {
   })
 
   it('ends its request to the service when the page that asked for voices leaves', async () => {
-    const { url, speech } = await road({ boundMs: AN_HOUR, after: rowClock().after })
+    // Forty lists of one server: each is asked a minute after the one before, on a clock of the row.
+    let minutes = 0
+    const { url, speech } = await road({ boundMs: AN_HOUR, after: rowClock().after, now: () => ++minutes * 60_000 })
     for (let at = 1; at <= 40; at++) {
       speech.next({})
       speech.next({ stops: true })
       const leaves = new AbortController()
-      const answer = fetch(`${url}/api/voice/voices?provider=stand-in`, { signal: leaves.signal }).catch(() => 'left')
+      const answer = fetch(`${url}/api/voice/voices?provider=stand-in`, { headers: OWN_LIST, signal: leaves.signal }).catch(() => 'left')
       await expect.poll(() => lists(speech.asked)).toHaveLength(at)
       leaves.abort()
       expect(await answer).toBe('left')

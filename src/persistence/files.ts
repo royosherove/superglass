@@ -12,10 +12,11 @@ import type { Importer, ImportListener, Refused } from '../import/result'
 import { convertingSays, keptSays, leftOutSaid, neverReadSays, openedSays, refusedSays, tookTooLongSays } from '../import/words'
 import { HEAD } from '../factory/traces'
 import { fileEndsRead } from '../model/fileEnds'
-import type { ArchDocument } from '../model/types'
+import type { ArchDocument, ID } from '../model/types'
 import { DocumentError, LIMITS, mostFileBytes, parseDocument, serializeDocument, writtenTooLong } from '../model/validate'
 import { NAME } from '../name.mjs'
 import { useDoc } from '../store/docStore'
+import { useUI } from '../store/uiStore'
 import { noteSetAsideDownloaded } from './aside'
 import { barGoes, convert, useConverting } from './converting'
 import { showMade, showParsed } from './documents'
@@ -68,15 +69,22 @@ const DIAGRAM_FILES: FileSort = {
   accept: ['.json', ...fileEndsRead('drawing'), 'application/json'].join(','),
 }
 
+/** Whether the system's dialog is handed an ending: one with a second dot is not taken by every version of a browser, and a dialog that refuses one ending is gone for every format. */
+const dialogTakes = (ending: string): boolean => !ending.includes('.', 1)
+
 /**
  * What Open asks for where these are the formats of other diagram tools that open as a new diagram: a diagram's
  * file, or a file of one of them. The row of kinds names each; the endings of each, and those that it offers
- * besides, stand under its type. What a file is, its bytes tell, and its name where they do not.
+ * besides, stand under its type: the dialog is handed those of one dot alone, the plain file input each whole.
+ * What a file is, its bytes tell, and its name where they do not.
  */
 export function openedFilesOf(formats: readonly ImportFormat[]): FileSort {
   const accept = new Map(Object.entries(DIAGRAM_FILES.types[0].accept))
   const offered = formats.map(({ type, endings, alsoOffered = [] }) => ({ type, endings: [...endings, ...alsoOffered] }))
-  for (const { type, endings } of offered) accept.set(type, Array.from(new Set([...(accept.get(type) ?? []), ...endings])))
+  for (const { type, endings } of offered) {
+    const taken = Array.from(new Set([...(accept.get(type) ?? []), ...endings.filter(dialogTakes)]))
+    if (taken.length > 0) accept.set(type, taken)
+  }
   return {
     id: DIAGRAM_FILES.id,
     types: [{ description: `Diagrams (${[NAME.display, ...formats.map(({ name }) => name)].join(', ')})`, accept: Object.fromEntries(accept) }],
@@ -445,7 +453,7 @@ export async function showCarriedDrawing(picture: File, lists: Lists = LISTS, ad
 export type ImportEnded = 'opened' | 'refused' | 'busy' | 'tooLong' | { kept: string | undefined; unkept?: string }
 
 /** What the door shows of a file that its reader read: why it is not opened, or its diagram with the sentence of the opened file. */
-type Read = { refused: Refused } | { doc: ArchDocument; says: { message: string; tone: 'success' | 'info' } }
+type Read = { refused: Refused } | { doc: ArchDocument; says: { message: string; tone: 'success' | 'info' }; layerInHand?: ID }
 
 /** How far a reading is, from 0 to 1, whatever numbers its reader reports. */
 const share = (read: number, of: number): number => Math.min(1, Math.max(0, read / of)) || 0
@@ -464,7 +472,7 @@ async function readBy(importer: Importer, format: ImportFormat, bytes: Uint8Arra
       return read
     }
     const whole = leftOutSaid(read.leftOut).length === 0 && !(read.counts.parts > 1)
-    return { doc: parseDocument(read.doc).doc, says: { message: openedSays(format, fileName, read, importer), tone: whole ? 'success' : 'info' } }
+    return { doc: parseDocument(read.doc).doc, says: { message: openedSays(format, fileName, read, importer), tone: whole ? 'success' : 'info' }, layerInHand: read.layerInHand }
   } catch (error) {
     logRefusal(fileName, error)
     return { refused: { kind: 'damaged' } }
@@ -511,6 +519,8 @@ export async function showImported(file: File, format: ImportFormat & Required<P
     }
     if ('refused' in read) return notOpened(read.refused, importer)
     showMade([read.doc], () => read.says)
+    // The layer that the reader names is in hand from the first moment, where the diagram holds it.
+    if (read.doc.layers.some((layer) => layer.id === read.layerInHand)) useUI.setState({ activeLayerId: read.layerInHand })
     opened = true
     return 'opened'
   } finally {

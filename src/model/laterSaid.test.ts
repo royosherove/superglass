@@ -112,11 +112,8 @@ describe('the phases from which on a shape changes', () => {
     expect(changesFrom(both, REVIEW)).toEqual([{ phase: pilot, sort: shapeAsOf(both, both.nodes[REVIEW], PILOT), differs: { position: ELSEWHERE } }])
   })
 
-  it('answers none for a shape that says nothing of later phases, a zone, a drawing with no phases and an id that is no shape', () => {
+  it('answers none for a shape that says nothing of later phases, a drawing with no phases and an id that is no shape', () => {
     expect(changesFrom(phasesFixture(), REVIEW)).toEqual([])
-    const zone = phasesFixtureMoved()
-    zone.nodes[REVIEW].kind = 'zone'
-    expect(changesFrom(zone, REVIEW)).toEqual([])
     const none = phasesFixtureMoved()
     delete none.phases
     expect(changesFrom(none, REVIEW)).toEqual([])
@@ -192,16 +189,13 @@ describe('taking back what shapes say from a phase on', () => {
     expect([both.nodes[REVIEW].later, both.nodes[BUILD].later]).toEqual([undefined, undefined])
   })
 
-  it('leaves the document the same object for a shape that says nothing from that phase on, a zone, a phase that is not there and an id that is no shape', () => {
+  it('leaves the document the same object for a shape that says nothing from that phase on, a phase that is not there and an id that is no shape', () => {
     const moved = phasesFixtureMoved()
     expect(produce(moved, takenBackFrom([REVIEW], SCALE))).toBe(moved)
     expect(produce(moved, takenBackFrom([REVIEW], TODAY))).toBe(moved)
     expect(produce(moved, takenBackFrom([BUILD], PILOT))).toBe(moved)
     expect(produce(moved, takenBackFrom(['n_nobody'], PILOT))).toBe(moved)
     expect(produce(moved, takenBackFrom([], PILOT))).toBe(moved)
-    const zone = phasesFixtureMoved()
-    zone.nodes[REVIEW].kind = 'zone'
-    expect(produce(zone, takenBackFrom([REVIEW], PILOT))).toBe(zone)
     const noPhase = saying(HELD[3][1])
     expect(produce(noPhase, takenBackFrom([REVIEW], NO_PHASE))).toBe(noPhase)
     const text = saying(HELD[0][1])
@@ -287,7 +281,7 @@ describe('making shapes the same in every phase', () => {
     expect(same.edges).toBe(moved.edges)
   })
 
-  it('leaves the document the same object for a shape that says nothing of later phases, a zone, an id that is no shape and a phase that is not there', () => {
+  it('leaves the document the same object for a shape that says nothing of later phases, an id that is no shape and a phase that is not there', () => {
     const plainOne = phasesFixture()
     for (const phase of HANDED) expect(produce(plainOne, sameInEveryPhase([REVIEW, BUILD], phase))).toBe(plainOne)
     const moved = phasesFixtureMoved()
@@ -297,9 +291,6 @@ describe('making shapes the same in every phase', () => {
       expect(produce(moved, sameInEveryPhase([], phase))).toBe(moved)
     }
     expect(produce(moved, sameInEveryPhase([REVIEW], NO_PHASE))).toBe(moved)
-    const zone = phasesFixtureMoved()
-    zone.nodes[REVIEW].kind = 'zone'
-    for (const phase of HANDED) expect(produce(zone, sameInEveryPhase([REVIEW], phase))).toBe(zone)
   })
 
   it.each(HELD)('throws nothing whatever memory holds, and what is held goes: %s', (_name, later) => {

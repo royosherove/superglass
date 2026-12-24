@@ -1,6 +1,7 @@
 # Open a file from another diagram tool
 
 Superglass opens a file that was made in another diagram tool as a new diagram. Your file is not changed.
+A factory definition file is Superglass's own file, saved by the command "Save the definition as a file".
 [SECURITY.md](../SECURITY.md#what-superglass-reads-from-a-file-of-another-diagram-tool) says what is read of
 such a file.
 
@@ -26,6 +27,7 @@ such a file.
 | Excalidraw | `.excalidraw` | As in the file | 32 MB, with 1,000 shapes and 1,000 connectors |
 | Gliffy | `.gliffy` | As in the file | 32 MB, with 1,000 shapes and 1,000 connectors |
 | Markdown | `.md`, `.markdown` | Laid out by Superglass | 4 MB, with 1,000 shapes and 1,000 connectors |
+| factory definition | `.definition.yaml`, `.yaml` | As in the file | 6 MB, with 1,000 shapes and 1,000 connectors |
 
 ### draw.io
 
@@ -189,6 +191,30 @@ with no diagram that opens in "Open diagram", nothing is opened.
 The command line and an agent's tool do not look for fenced blocks. The command line reads a file that ends
 in `.md` or `.markdown` only when the file is itself a diagram by its first bytes, such as a Mermaid file
 under that name, and reads it as that diagram. The agent's tool takes no path that ends so.
+
+### factory definition
+
+A factory definition file is the file that the command "Save the definition as a file" writes. Its name ends
+in `.definition.yaml`. It opens again as a drawing in a tab of its own: the card, the line of stations and
+gates, the forms, the platform and the product.
+
+To try it, open a drawing of a factory and run "Save the definition as a file". Then open the saved file:
+choose it in "Open diagram", drop it on the drawing by itself, run `superglass new --from` with it, or let
+your agent call `create_diagram` with `fromFile`. An agent's tool takes a file whose name ends in
+`.definition.yaml`. A file that you drop together with other files is kept as a file. So is a file that you
+drop while you hold Alt.
+
+Saving the opened drawing again writes the file as it was, where Superglass wrote the file and nothing was
+left out. The drawing is named as the `name` line of the file says, and the answer of
+`superglass new --from` repeats that name. If the file had no `name` line, the drawing is named after the
+file, and the file saved again gains that line. The scopes, the constraints, the preferences and the standing checks of a file
+are counted in the message after opening and are not drawn yet, so a file saved again does not hold them.
+
+You can change the file by hand. Keep it as Superglass writes it: blanks and no tabs before a line, two
+blanks for each level, each key once in its place, each text on one line, and no anchor, alias or tag of
+YAML. A file that breaks one of these is not opened, and the message names what is wrong and the line where
+it stands. The table above says how many shapes open at the most, counting the card, the slots and the
+forms: a larger drawing saves a file that does not open again.
 
 ## Files that do not open
 

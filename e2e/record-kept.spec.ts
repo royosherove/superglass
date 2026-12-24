@@ -3,16 +3,17 @@ import type { Page } from '@playwright/test'
 import { RECORDINGS_FOLDER } from '../src/record/keptTakeBounds.ts'
 import { TAKES_NO_PRESS_MS } from '../src/ui/linked/firstMoment.ts'
 import { CLOSE, DISCARD, PLAY, RECORD, RECORD_CORNER, SAVE, STOP, TAKE_LIST } from '../src/ui/record/recordWords.ts'
-import { openApp, stageCentre, viewAtRest } from './helpers.ts'
+import { openApp, shapeOnPage, stageCentre, viewAtRest } from './helpers.ts'
 import { forgetKeptTakes, KEPT_CASE, keptTakes, serverIsBehind } from './record-kept.ts'
 
 /*
  * A take is kept when Stop is pressed, in the simple interface in Basic, by a real pointer at 1280 x 720: Close
  * stands after Discard, the row of More opens the list of the kept recordings under the corner, the list still
  * shows the take after the page is loaded anew, and Forget with its question removes it from the folder. Play of
- * its row brings a kept take back into the corner and plays it, and Save again opens the Export window on it.
+ * its row brings a kept take back into the corner and plays it, and Save again opens the Export window on it. A
+ * kept take holds what was selected: the Export window offers the same tick for it after the page is loaded anew.
  *
- * THE FIRST TWO CASES NEED THE APP'S OWN SERVER BEHIND THE PAGE, with a workspace it may write in. Against a page
+ * THE FIRST THREE CASES NEED THE APP'S OWN SERVER BEHIND THE PAGE, with a workspace it may write in. Against a page
  * with no server they are skipped. Other cases keep takes in the same folder, so the drawing bears a name of its
  * case alone, and a case forgets the takes of that name alone.
  *
@@ -158,6 +159,71 @@ test('Play of a row plays a kept take after the page was loaded anew: it comes b
   await row.getByRole('button', { name: TAKE_LIST.saveAgain, exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Export', exact: true })).toBeVisible()
   await expect(list(page)).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, CLOSE])
+  expect(errors).toEqual([])
+})
+
+/** The words that the tick of the tools of the canvas may read in the Export window. */
+const TOOL_TICKS = ['Grid', 'Handles', 'Handles and grid']
+const exportWindow = (page: Page) => page.getByRole('dialog', { name: 'Export', exact: true })
+/** The word of that tick in the Export window that stands open: none where the tick is not offered. */
+async function toolTickReads(page: Page): Promise<string[]> {
+  await expect(exportWindow(page)).toBeVisible()
+  const offered = await Promise.all(TOOL_TICKS.map((word) => exportWindow(page).getByRole('switch', { name: word, exact: true }).count()))
+  return TOOL_TICKS.filter((_, at) => offered[at] > 0)
+}
+
+test('a kept take holds what was selected: Save again of its row, after the page was loaded anew, opens the Export window with the tick Handles that it showed right after Stop', async ({ page, request }) => {
+  test.skip(!(await serverIsBehind(request)), 'the app’s server keeps the recordings, and none answers behind this page')
+  // No example in the address: the page loaded anew shows the drawing that the browser kept, which the take was recorded on.
+  const errors = await openApp(page, 'app=basic&mode=2d&shell=lean')
+  await viewAtRest(page)
+  const name = ownName()
+  await page.evaluate((to) => window.__app.useDoc.getState().renameDocument(to), name)
+  await forgetKeptTakes(page, name)
+  // One shape to select, in sight and left of every shape of the drawing: nothing stands over it.
+  const shape = await page.evaluate(() => {
+    const { useDoc, useUI, bridge } = window.__app
+    const stand = Object.values(useDoc.getState().doc.nodes as Record<string, { position: { x: number } }>)
+    const x = Math.min(0, ...stand.map((node) => node.position.x)) - 600
+    const id = useDoc.getState().addNode({ layerId: useUI.getState().activeLayerId as string, kind: 'box', x, z: 0, label: 'Lathe' }) as string
+    useUI.getState().clearSelection()
+    bridge.camera.fit('all', { animate: false })
+    return id
+  })
+  await viewAtRest(page)
+  const selected = () => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds as string[])
+  const on = await shapeOnPage(page, shape)
+  const stage = (await page.locator('canvas').first().boundingBox())!
+
+  // The take: a press on the shape selects it, a rest, and a press on empty canvas lets it go.
+  await tab(page, RECORD).click()
+  await corner(page).getByRole('button', { name: RECORD }).click()
+  await page.mouse.click(on.x, on.y)
+  await expect.poll(selected).toEqual([shape])
+  await page.waitForTimeout(600)
+  await page.mouse.click(stage.x + stage.width / 6, stage.y + (stage.height * 5) / 6)
+  await expect.poll(selected).toEqual([])
+  await page.waitForTimeout(400)
+  await corner(page).getByRole('button', { name: STOP }).click()
+  // Close stands: the take is kept.
+  await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, DISCARD, CLOSE])
+
+  await corner(page).getByRole('button', { name: SAVE }).click()
+  const afterStop = await toolTickReads(page)
+  expect(afterStop).toHaveLength(1)
+  expect(afterStop[0]).toContain('Handles')
+  await page.keyboard.press('Escape')
+
+  // The browser has kept the drawing by now.
+  await page.waitForTimeout(1_500)
+  await page.reload()
+  await page.waitForFunction(() => !!window.__app?.bridge?.root)
+  await viewAtRest(page)
+  await openList(page)
+  await list(page).getByRole('listitem').filter({ hasText: name }).getByRole('button', { name: TAKE_LIST.saveAgain, exact: true }).click()
+  expect(await toolTickReads(page)).toEqual(afterStop)
   await page.keyboard.press('Escape')
   await expect.poll(() => reads(page)).toEqual([PLAY, SAVE, CLOSE])
   expect(errors).toEqual([])

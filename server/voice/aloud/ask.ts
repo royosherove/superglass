@@ -37,7 +37,8 @@ function listed(url: string, addresses: readonly Address[]): boolean {
 
 /**
  * The one reader of an answer that is read whole: its JSON, within so many bytes, counted as they come. A body
- * over the bound is not read to its end; that, a body that breaks off and what is no JSON are the fault `failed`.
+ * over the bound is not read to its end; that, a body that breaks off, what is no JSON and a body that is a text
+ * are the fault `failed`.
  */
 export async function jsonWithin(answer: Response, mostBytes: number): Promise<unknown> {
   const failed: Fault = 'failed'
@@ -51,7 +52,9 @@ export async function jsonWithin(answer: Response, mostBytes: number): Promise<u
       if (bytes > mostBytes) return failed
       pieces.push(piece)
     }
-    return JSON.parse(Buffer.concat(pieces).toString('utf8')) as unknown
+    const said: unknown = JSON.parse(Buffer.concat(pieces).toString('utf8'))
+    // A fault is said by the code of a service, never by its body: a body that is a text is not the word of one.
+    return typeof said === 'string' ? failed : said
   } catch {
     return failed
   }

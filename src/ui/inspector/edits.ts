@@ -171,7 +171,7 @@ export function movableIds(ids: readonly ID[]): ID[] {
  * Puts every movable shape at the same X (`x`) or Y (`z`: a 2D diagram's "down the page") on its layer, in one
  * step of Undo. With a later phase in hand the shapes stand there from that phase on and earlier phases keep
  * them where they were: that axis alone is set, of the place that the stage draws, and each shape is then held to
- * what a file is held to. A zone is one in every phase and carries nothing along. The row is a hand (the store's
+ * what a file is held to. A zone set by this field carries nothing along. The row is a hand (the store's
  * word `byHand`): a bar of a Sankey stays where it is put, as after a drag.
  */
 export function setPosition(ids: readonly ID[], axis: 'x' | 'z', value: number): void {
@@ -232,7 +232,7 @@ export function resized(node: NodeItem, dimension: keyof Size3, value: number, f
  * Sets one dimension of every movable shape (see `resized` for what that does to each, and for `free`), in one
  * step of Undo. With a later phase in hand the shapes have that size from that phase on and earlier phases keep
  * them as they were: the number is set on the shape as the stage draws it, and each shape is then held to what a
- * file is held to. A zone and a bar of a Sankey are one in every phase (`sizedApart`). The row is a hand (the
+ * file is held to. A bar of a Sankey is one in every phase (`sizedApart`). The row is a hand (the
  * store's word `byHand`): a bar of a Sankey stands as tall as it is made; its Sankey lays its width and its
  * depth again.
  */

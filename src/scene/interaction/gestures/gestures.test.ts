@@ -5,6 +5,7 @@ import { registerShapeTheme } from '../../../art'
 import * as routing from '../../../geometry/routing'
 import { getRoutes, MOVED_ROUTE_NEARNESS } from '../../../geometry/routing'
 import { placesByPhase, movedFromPhaseOnBreaks } from '../../../model/testing/placesByPhase'
+import { IN_THE_YARD, YARD, YARD_AT, YARD_TODAY, yardCarriedBreaks, yardFixture } from '../../../model/testing/zoneYard'
 import { phasesFixtureScaleSays, SCALE_SAYS } from '../../../model/testing/phaseEdits'
 import { movedShapeSays } from '../../handles/bendRemoval'
 import { withShapesOnStage } from '../../../store/shapeOnStage'
@@ -2586,25 +2587,44 @@ describe('a drag made with a later phase shown moves the shapes from that phase 
     useDoc.getState().cancel()
   })
 
-  it('a drag that takes a zone along is of every phase: the shapes move in the file, and it is refused where a shape that rides in the zone stands elsewhere', () => {
-    const zoned = (around: ID) => (drawing: ArchDocument): void => {
-      const { position } = drawing.nodes[around]
+  it('a drag of a zone moves it from the phase in hand on and carries what that phase draws in it, in one step of Undo; with the first phase in hand it moves what the stage draws of it in the file', () => {
+    for (const phase of [PILOT, SCALE]) {
+      open(yardFixture())
+      show(phase)
+      useUI.getState().select({ nodeIds: [YARD] })
+      const was = doc()
+      dragOver(YARD, [BY])
+      expect(yardCarriedBreaks(was, doc(), phase, BY), phase).toEqual([])
+      expect(useDoc.getState().past.length, phase).toBe(1)
+      useDoc.getState().undo()
+      expect(doc(), phase).toBe(was)
+    }
+    open(yardFixture())
+    show(TODAY)
+    useUI.getState().select({ nodeIds: [YARD] })
+    const was = doc()
+    dragOver(YARD, [BY])
+    for (const id of YARD_TODAY) expect(doc().nodes[id], id).toEqual({ ...was.nodes[id], position: { x: was.nodes[id].position.x + BY.x, z: was.nodes[id].position.z + BY.z } })
+    for (const id of IN_THE_YARD.filter((one) => !YARD_TODAY.includes(one))) expect(doc().nodes[id], id).toBe(was.nodes[id])
+  })
+
+  it('where the stage holds a later phase and none is in hand, a drag that takes a zone along is of every phase: it is refused where the zone, or a shape that rides in it, stands elsewhere', () => {
+    const refused = 'From “Pilot” on this shape stands in another place. Show an earlier phase to move it.'
+    const zoned = (drawing: ArchDocument): void => {
+      const { position } = drawing.nodes[REVIEW]
       drawing.nodes.n_zone = { ...drawing.nodes.n_build, id: 'n_zone', kind: 'zone', concept: undefined, position: { ...position }, size: { width: 400, depth: 400, height: 0 } }
     }
-    open(phasesFixture(), zoned('n_build'))
-    show(PILOT)
-    useUI.getState().select({ nodeIds: ['n_zone'] })
-    const start = { ...pos('n_build') }
-    dragOver('n_zone', [BY])
-    expect(pos('n_build')).toEqual({ x: start.x + BY.x, z: start.z + BY.z })
-    expect(placesByPhase(doc())[TODAY].n_build).toEqual(pos('n_build'))
-
-    open(phasesFixtureMoved(), zoned(REVIEW))
-    show(PILOT)
-    useUI.getState().select({ nodeIds: ['n_zone'] })
-    const before = doc()
-    dragOver('n_zone', [BY])
-    expect(doc()).toBe(before)
-    expect(said()).toEqual(['From “Pilot” on this shape stands in another place. Show an earlier phase to move it.'])
+    const elsewhere = (drawing: ArchDocument): void => {
+      drawing.nodes[YARD].later = [{ from: PILOT, position: { x: YARD_AT.x + 60, z: YARD_AT.z } }]
+    }
+    for (const [zone, made] of [['n_zone', () => open(phasesFixtureMoved(), zoned)], [YARD, () => open(yardFixture(), elsewhere)]] as const) {
+      made()
+      show(PILOT, null)
+      useUI.getState().select({ nodeIds: [zone] })
+      const before = doc()
+      dragOver(zone, [BY])
+      expect(doc(), zone).toBe(before)
+      expect(said(), zone).toEqual([refused])
+    }
   })
 })

@@ -78,10 +78,10 @@ const ROWS: Row[] = [
   { who: 'src/freehand', rule: PURE, never: EITHER_SIDE },
   {
     who: 'src/definition',
-    rule: 'is pure: of the model it reads types alone and nothing else outside itself; the interface, the commands, the API, the server, the command line and MCP alone read it',
+    rule: 'is pure: of the model it reads types alone and nothing else outside itself; the interface, the commands, the list of imports, the API, the server, the command line and MCP alone read it',
     only: ['src/definition/'],
     crossings: ['src/definition/words.ts -> src/model/types.ts: types', 'src/definition/write.ts -> src/model/types.ts: types'],
-    readBy: ['src/ui/', 'src/commands/', 'src/api/', 'server/', 'cli/', 'mcp/'],
+    readBy: ['src/ui/', 'src/commands/', 'src/import/', 'src/api/', 'server/', 'cli/', 'mcp/'],
   },
   {
     who: 'src/geometry',

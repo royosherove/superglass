@@ -532,12 +532,16 @@ interface Planned {
   stood: 'nothing' | 'same' | BigIntStats
 }
 
-/** The work of `writeFactoryFolder` once the folder stands. `top`: what stood at `folder` when it was looked at. It leaves the process in whatever folder it ended in. */
-function writtenInto(folder: string, top: BigIntStats, files: readonly OpenedFile[], replace: boolean, moved: ReadonlyArray<{ from: string }>): FolderWritten | FolderRefused | WriteStopped {
+/** The work of `writeFactoryFolder` once the folder stands. `top`: what stood at `folder` when it was looked at. `newOrEmpty`: the folder must hold nothing. It leaves the process in whatever folder it ended in. */
+function writtenInto(folder: string, top: BigIntStats, files: readonly OpenedFile[], replace: boolean, moved: ReadonlyArray<{ from: string }>, newOrEmpty: boolean): FolderWritten | FolderRefused | WriteStopped {
   const step = stepInto(folder, top)
   if (step !== 'in') return { refused: 'folder', why: step === 'gone' ? 'changed' : step }
+  if (newOrEmpty) {
+    const empty = holdsNothing()
+    if (empty !== true) return { refused: 'folder', why: empty === false ? 'notEmpty' : empty }
+  }
   // A folder that holds other things and no factory.yaml is somebody's own: it gets no file unless writing over is asked.
-  if (!replace && standingAt(FACTORY_FILE) === 'nothing') {
+  else if (!replace && standingAt(FACTORY_FILE) === 'nothing') {
     const empty = holdsNothing()
     if (empty !== true) return { refused: 'folder', why: empty === false ? 'otherThings' : empty }
   }
@@ -678,13 +682,20 @@ function writtenInto(folder: string, top: BigIntStats, files: readonly OpenedFil
  * - A FILE HAS ITS NAME ONLY WHEN IT IS WHOLE: it is made new under a name of the writer, in its own folder,
  *   and then takes its name in one step. A name at which something stands that was not looked at is not
  *   written over: the write ends there. So it does where the name, once taken, is not the file that was opened.
+ * - WITH `newOrEmpty` THE FOLDER MUST BE NOT THERE OR HOLD NOTHING AT ALL, asked in the same look: a file that
+ *   begins with a dot, an empty folder and a factory.yaml of an earlier write each count as something, and
+ *   `replace` is never honoured.
  * - NOTHING IS DELETED but a file that this write made under a name of its own. A name of that form that an
  *   earlier write, cut on the way, left as a second name of a file that stands whole is named and left.
  * - THE FIRST WRITE THAT THE SYSTEM REFUSES ENDS IT: the files before it are whole, and the same call again
  *   writes the rest.
  * It steps the process as a look does, so a process whose other threads read by a relative path must not call it.
  */
-export function writeFactoryFolder(folder: string, handed: readonly OpenedFile[], { replace = false, moved = [] }: { replace?: boolean; moved?: ReadonlyArray<{ from: string }> } = {}): FolderWritten | FolderRefused | WriteStopped {
+export function writeFactoryFolder(
+  folder: string,
+  handed: readonly OpenedFile[],
+  { replace = false, moved = [], newOrEmpty = false }: { replace?: boolean; moved?: ReadonlyArray<{ from: string }>; newOrEmpty?: boolean } = {},
+): FolderWritten | FolderRefused | WriteStopped {
   const asked = filesForADisk(handed)
   if ('unwritable' in asked) return { refused: 'names', unwritable: asked.unwritable }
   let top = standingAt(folder)
@@ -700,6 +711,6 @@ export function writeFactoryFolder(folder: string, handed: readonly OpenedFile[]
   if (top.isSymbolicLink()) return { refused: 'folder', why: 'link' }
   if (!top.isDirectory()) return { refused: 'folder', why: 'notAFolder' }
   const stood = top
-  const answer = andBack(() => writtenInto(folder, stood, asked.files, replace, moved))
+  const answer = andBack(() => writtenInto(folder, stood, asked.files, replace && !newOrEmpty, moved, newOrEmpty))
   return answer === 'changed' ? { refused: 'folder', why: 'changed' } : answer
 }

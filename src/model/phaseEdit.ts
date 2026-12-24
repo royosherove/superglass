@@ -1,5 +1,5 @@
 import { anotherSort, canBeLater, drawnBefore, phaseOfNew, phasesOf, ranksOf, shapeAsOf, sortLater, thatChange, withShapesAsOf } from './phases'
-import { differing, LATER_LETS_IN, laterWritten, laterWrittenOf, placesMoved, readDiffers, withDiffers } from './shapeDiffers'
+import { differing, isZone, LATER_LETS_IN, laterWritten, laterWrittenOf, placesMoved, readDiffers, withDiffers } from './shapeDiffers'
 import type { DifferFields, DifferThing } from './shapeDiffers'
 import { shapeThemeOf } from './themes'
 import type { ArchDocument, EdgeItem, ID, KindChoice, LaterShape, NodeItem } from './types'
@@ -9,8 +9,8 @@ import { WORLD } from './validate'
  * AN EDIT MADE WHILE A LATER PHASE IS IN HAND, written so that it counts from that phase on. The edit runs on
  * the drawing as that phase draws it (`withShapesAsOf`), and what it leaves is written to the file in three ways:
  *
- * - Of a shape that an earlier phase draws, each thing that an entry of `later` may say (`LATER_LETS_IN`) and
- *   that the edit changed goes into the shape's entry of the phase in hand. The shape's own value stays, so
+ * - Of a shape that an earlier phase draws, a zone too, each thing that an entry of `later` may say of it
+ *   (`laterLetsIn`) and that the edit changed goes into the shape's entry of the phase in hand. The shape's own value stays, so
  *   every earlier phase is drawn as it was, and an entry of a later phase is left as it is. So does a change of
  *   its sort into what a shape can be from a later phase on (`canBeLater`): the entry says the change alone, and
  *   nothing that the change works out (a size, a colour, a name) is written anywhere.
@@ -18,9 +18,9 @@ import { WORLD } from './validate'
  *   them. So do those of a connector that the phase draws without them because an end stands elsewhere
  *   (`withShapesAsOf`), whatever the edit changed of it.
  * - Everything else is written as the edit left it and so is of every phase: whatever else the edit changed of
- *   such a shape (its name, its size, its colours, its turn), a shape that the edit makes a zone or a picture,
- *   a zone, a shape and a connector that no earlier phase draws, what the edit made or deleted, and all that is
- *   neither a shape nor a bend.
+ *   such a shape (its colours, its turn, the name of a zone), a shape that the edit makes a zone or a picture,
+ *   a zone that the edit makes another shape, a shape and a connector that no earlier phase draws, what the
+ *   edit made or deleted, and all that is neither a shape nor a bend.
  *
  * Nothing that only the phase laid is written: of a shape that the phase draws otherwise than the file has it,
  * only what the edit changed, and a shape that the edit did not touch is the same object of the file.
@@ -166,8 +166,6 @@ function drawnEarlier(doc: ArchDocument, phase: ID): { shapes: ReadonlySet<ID>; 
   return { shapes: new Set(there.flatMap(({ shapes }) => shapes)), connectors: new Set(there.flatMap(({ connectors }) => connectors)) }
 }
 
-const isZone = (shape: NodeItem): boolean => shape.kind === 'zone'
-
 /**
  * THE ONE WRITER of an edit made while a later phase is in hand: it runs `edit` on the drawing as that phase
  * draws it and answers the file after the edit, with what it caught. With a null, the first phase or a word
@@ -190,8 +188,8 @@ export function editFromPhase(doc: ArchDocument, phaseId: ID | null, edit: (draw
 
   const nodes = written(edited.nodes, drawn.nodes, doc.nodes, (id, now, was, own) => {
     const sort = sortGiven(was, now)
-    // A zone is one in every phase, and so is a shape that the edit makes what no shape can be from a later phase on.
-    const ofEveryPhase = isZone(own) || (!sameSort(was, now) && !(sort && canBeLater(sort)))
+    // A zone changes into nothing by phase, and no shape changes into what no shape can be from a later phase on.
+    const ofEveryPhase = !sameSort(was, now) && (isZone(own) || !(sort && canBeLater(sort)))
     // No entry says the name of a sticky note: it goes into the shape of the file with all else that no entry says.
     const mayCatch = !ofEveryPhase && (sort !== undefined || saidFrom(phase, own, was, now) !== undefined)
     if (!mayCatch || !earlier().shapes.has(id)) return shapeWritten(own, was, now)

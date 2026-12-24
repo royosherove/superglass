@@ -5,8 +5,13 @@ import type { SpeechProvider } from '../aloud/provider'
 import type { After } from '../aloud/routes'
 import { createVoiceService } from '../index'
 
-/** The voice service alone behind a plain server, set up by these variables and handed these speech services; it closes with its test. */
-export async function service(env: NodeJS.ProcessEnv, loopbackOnly = true, speech: { providers?: SpeechProvider[]; after?: After } = {}): Promise<string> {
+/** What a browser writes on a line that the app's own page at this address sends. */
+export const ownLine = (url: string): Record<string, string> => ({ Origin: url })
+/** What a browser writes on a list that the app's own page asks for: no Origin on a GET to its own address. */
+export const OWN_LIST: Record<string, string> = { 'Sec-Fetch-Site': 'same-origin' }
+
+/** The voice service alone behind a plain server, set up by these variables and handed these speech services and clocks; it closes with its test. */
+export async function service(env: NodeJS.ProcessEnv, loopbackOnly = true, speech: { providers?: SpeechProvider[]; after?: After; now?: () => number } = {}): Promise<string> {
   const voice = createVoiceService(
     {
       loopbackOnly,

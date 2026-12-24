@@ -127,9 +127,9 @@ describe('a name from a later phase on, in a file', () => {
     expect(({} as Raw).label).toBeUndefined()
   })
 
-  it('on a zone goes with the sentence of a zone', () => {
+  it('on a zone goes with a sentence of its own', () => {
     const { later, warnings, doc } = read(fileOf({ kind: 'zone', concept: undefined }, [{ from: SECOND, label: NEW }]))
-    expect(warnings).toEqual([says('a zone is the same in every phase; removed its change from a phase on.')])
+    expect(warnings).toEqual([says('1 name from a phase on was on a zone, which has one name in every phase; removed it.')])
     expect([later, doc.nodes[SHAPE].label]).toEqual([undefined, OWN])
   })
 

@@ -1,0 +1,91 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectSame, personNow, personOnStage } from '../record/replayTestkit'
+import { READING_MOST_MS } from '../record/takesKept'
+import { doorHandsOut, doorRefuses, folderStandIn, neverAnswers } from '../record/takesKeptTestkit'
+import { refusal, richTake, written } from '../record/takeWrittenTestkit'
+import { filmOfKeptRecording, OF_ANOTHER_DRAWING } from './keptRecordingFilm'
+import { filmTake, takeTooLong } from './recording'
+import { cannotRecordMessage } from './video'
+
+/**
+ * The film of a kept recording as a page makes it for a server: the door that hands a recording out is a
+ * stand-in of the server, and so is the maker of the film, which says what it was asked.
+ */
+
+vi.mock('./recording', async (importOriginal) => ({ ...(await importOriginal<typeof import('./recording')>()), filmTake: vi.fn() }))
+
+const NAME = 'd'.repeat(32)
+const FILM = new Blob(['film'])
+const bytesOf = (text: string): Uint8Array<ArrayBuffer> => new TextEncoder().encode(text)
+const asked = vi.mocked(filmTake)
+
+beforeEach(() => {
+  asked.mockReset()
+  asked.mockResolvedValue(FILM)
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+describe('the film of a kept recording', () => {
+  it.each(['mp4', 'gif', 'webm'] as const)('reads the recording by its name, once, and asks the film of it by its kind and no other word: %s', async (kind) => {
+    const take = personOnStage('changed')
+    const before = personNow()
+    const folder = folderStandIn({ read: () => doorHandsOut(bytesOf(written(take))) })
+    expect(await filmOfKeptRecording(NAME, kind)).toBe(FILM)
+    expect(folder.asked.map(({ door, take: named }) => [door, named])).toEqual([['read', NAME]])
+    expect(asked.mock.calls).toEqual([[expect.objectContaining({ length: take.length, drawing: expect.objectContaining({ id: take.drawing.id }) }), { kind }]])
+    expectSame(before, personNow())
+  })
+
+  const NO_RECORDING = 'a text that is no recording'
+
+  it.each<[string, () => Response, string]>([
+    ['the door refuses', () => doorRefuses(403, 'recordings-needs-the-app'), 'The server did not hand the recording to the page that films it (status 403), so no film was made.'],
+    ['the door is busy', () => doorRefuses(409, 'busy'), 'The server hands out other recordings just now, so no film was made: ask again in a moment.'],
+    ['the recording was forgotten since it was chosen', () => doorRefuses(404, 'no-take'), 'The recording is no longer kept, so no film was made of it.'],
+    ['its bytes are no recording: the sentence of the reader', () => doorHandsOut(bytesOf(NO_RECORDING)), refusal(NO_RECORDING)],
+    ['it was made on another drawing', () => doorHandsOut(bytesOf(written(richTake()))), OF_ANOTHER_DRAWING],
+  ])('rejects in a whole sentence where %s: no film is asked, and the drawing, Undo, the mark and the view are as before', async (_why, read, sentence) => {
+    personOnStage('changed')
+    const before = personNow()
+    folderStandIn({ read })
+    await expect(filmOfKeptRecording(NAME, 'webm')).rejects.toThrow(new Error(sentence))
+    expect(sentence).toMatch(/^[A-Z].*\.$/)
+    expect(asked).not.toHaveBeenCalled()
+    expectSame(before, personNow())
+  })
+
+  it('rejects where no answer comes within the bound of the reading', async () => {
+    vi.useFakeTimers()
+    personOnStage('just opened')
+    const before = personNow()
+    folderStandIn({ read: neverAnswers })
+    const film = filmOfKeptRecording(NAME, 'webm')
+    const heard = expect(film).rejects.toThrow(new Error(`The recording was not read within ${READING_MOST_MS / 1000} seconds, so no film was made.`))
+    await vi.advanceTimersByTimeAsync(READING_MOST_MS + 1)
+    await heard
+    expect(asked).not.toHaveBeenCalled()
+    expectSame(before, personNow())
+  })
+
+  it.each([
+    ['a gif of a recording of more than a minute', 'gif', takeTooLong('gif')],
+    ['a kind that this browser cannot write', 'mp4', cannotRecordMessage('mp4')],
+  ] as const)('hands on the sentence of the film itself: %s', async (_why, kind, sentence) => {
+    const take = personOnStage('changed')
+    const before = personNow()
+    folderStandIn({ read: () => doorHandsOut(bytesOf(written(take))) })
+    asked.mockRejectedValue(new Error(sentence))
+    await expect(filmOfKeptRecording(NAME, kind)).rejects.toThrow(new Error(sentence))
+    expect(sentence).toMatch(/^[A-Z].*\.$/)
+    expectSame(before, personNow())
+  })
+
+  it('says that two drawings of one name share one list, and that take names another recording', () => {
+    expect(OF_ANOTHER_DRAWING).toBe('This recording was made on another drawing of the same name, with which this drawing shares its list of kept recordings: name another recording of that list as the take.')
+  })
+})

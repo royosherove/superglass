@@ -498,3 +498,72 @@ describe('a write that the disk refuses on the way', () => {
     }
   })
 })
+
+describe('a folder that must be new or empty', () => {
+  const INTO = { newOrEmpty: true } as const
+  const ALL_MADE = { made: PATHS, replaced: [], unchanged: [], programs: ['skills/reply/scripts/draft'], stays: [] }
+
+  it('makes a folder that is not there, with the folders above it, and fills it', async () => {
+    const folder = path.join(await place(), 'above', 'mill')
+    expect(writeFactoryFolder(folder, FILES, INTO)).toEqual(ALL_MADE)
+    expect(everything(folder)).toEqual(WHOLE)
+  })
+
+  it('fills a folder that holds nothing', async () => {
+    const folder = await place()
+    expect(writeFactoryFolder(folder, FILES, INTO)).toEqual(ALL_MADE)
+    expect(everything(folder)).toEqual(WHOLE)
+  })
+
+  it.each<[what: string, put: (folder: string) => void]>([
+    ['one file', (folder) => writeFileSync(path.join(folder, 'notes.txt'), 'mine\n')],
+    ['one file that begins with a dot', (folder) => writeFileSync(path.join(folder, '.kept'), '')],
+    ['one empty folder', (folder) => mkdirSync(path.join(folder, 'workers'))],
+    ['a factory.yaml with the very bytes that would be written', (folder) => writeFileSync(path.join(folder, 'factory.yaml'), FILES[0].bytes)],
+  ])('refuses a folder that holds %s, with writing over asked too, and opens nothing for writing', async (_what, put) => {
+    const folder = await place()
+    put(folder)
+    const before = everything(folder)
+    disk.forWriting = []
+    for (const replace of [false, true]) expect(writeFactoryFolder(folder, FILES, { ...INTO, replace })).toEqual({ refused: 'folder', why: 'notEmpty' })
+    expect(disk.forWriting).toHaveLength(0)
+    expect(everything(folder)).toEqual(before)
+  })
+
+  it('refuses a folder named that is a link, as every write does', async () => {
+    const { folder: real, asItWas } = await outside()
+    const folder = path.join(await place(), 'mill')
+    symlinkSync(real, folder)
+    expect(writeFactoryFolder(folder, FILES, INTO)).toEqual({ refused: 'folder', why: 'link' })
+    asItWas()
+  })
+
+  it('writes over no file that was put at the path of factory.yaml after the folder was looked at', async () => {
+    const folder = await place()
+    afterLook(folder, 2, () => writeFileSync(path.join(folder, 'factory.yaml'), 'theirs\n'))
+    expect(writeFactoryFolder(folder, FILES, INTO)).toEqual({ stopped: { at: 'factory.yaml', changed: true, written: [], left: 5 } })
+    expect(everything(folder)).toEqual({ 'factory.yaml': `${PLAIN} theirs\n` })
+  })
+
+  it('ends as changed where a link was put at the name of a folder after the folder was looked at, and nothing lands outside', async () => {
+    const { folder: real, asItWas } = await outside()
+    const folder = await place()
+    afterLook(folder, 2, () => symlinkSync(real, path.join(folder, 'workers')))
+    expect(writeFactoryFolder(folder, FILES, INTO)).toEqual({ stopped: { at: 'workers/checker/worker.md', changed: true, written: ['factory.yaml', 'runners/small.yaml'], left: 3 } })
+    expect(everything(folder)).toEqual({ 'factory.yaml': WHOLE['factory.yaml'], runners: 'folder', 'runners/small.yaml': WHOLE['runners/small.yaml'], workers: `link to ${real}` })
+    asItWas()
+  })
+
+  it('ends as changed where the folder named becomes a link after it was looked at, and nothing lands outside', async () => {
+    const { folder: real, asItWas } = await outside()
+    const folder = path.join(await place(), 'mill')
+    mkdirSync(folder)
+    afterLook(folder, 2, () => {
+      renameSync(folder, `${folder}-moved`)
+      symlinkSync(real, folder)
+    })
+    expect(writeFactoryFolder(folder, FILES, INTO)).toEqual({ stopped: { at: 'runners/small.yaml', changed: true, written: ['factory.yaml'], left: 4 } })
+    expect(everything(`${folder}-moved`)).toEqual({ 'factory.yaml': WHOLE['factory.yaml'] })
+    asItWas()
+  })
+})

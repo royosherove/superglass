@@ -185,8 +185,8 @@ function inFileBefore(was: ArchDocument, now: ArchDocument, inHand: ID | undefin
 
 /**
  * The shapes of the open diagram that have another size in the file itself than they did, each there as of a
- * phase before the one in hand: a zone, a bar of a Sankey and a shape whose size follows what it holds are one
- * in every phase. A size that counts from the phase in hand on leaves the file's own as it was.
+ * phase before the one in hand: a bar of a Sankey and a shape whose size follows what it holds are one in
+ * every phase. A size that counts from the phase in hand on leaves the file's own as it was.
  */
 export function resizedInEveryPhase(was: ArchDocument, now: ArchDocument, inHand: ID | undefined): ID[] {
   return inFileBefore(was, now, inHand, (from, to) => !sameSize(from, to))

@@ -4,7 +4,7 @@ import type { Take } from './take'
 
 /**
  * The selection of a take: which shapes and connectors were selected at each moment (the track `selection` of
- * ./take.ts, which the recorder notes). Pure. A take holds it in memory alone.
+ * ./take.ts, which the recorder notes). Pure. A written take holds it too (./takeWritten.ts).
  */
 
 /** At the most this many entries of the selection are in one take: as many as the track of the pointer may hold. */

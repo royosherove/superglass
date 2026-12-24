@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { applyOps } from '../api/ops'
 import type { Lists } from '../drop/tell'
 import { drawio } from '../import/drawio/format'
 import type { ImportFormat } from '../import/format'
+import { FORMATS } from '../import/formats'
 import type { Imported, ImportListener } from '../import/result'
 import { formatRow } from '../import/testing/rows'
 import { neverReadSays, openedSays, refusedSays, tookTooLongSays } from '../import/words'
@@ -53,6 +55,21 @@ describe('File, Open diagram with a file of another diagram tool', () => {
       types: [{ description: 'Diagrams (Superglass, draw.io, Chart, Easel)', accept: { 'application/json': ['.json', '.easel'], 'application/xml': ['.drawio', '.dio', '.xml'], 'text/plain': ['.chart'] } }],
     })
     expect(openedFilesOf([chart, easel]).accept.split(',').slice(-3)).toEqual(['.chart', '.easel', '.json'])
+  })
+
+  it('hands the system dialog no ending with two dots, of the list or of a row of its own, and the plain file input every ending whole', () => {
+    const ledger = formatRow('ledger', { name: 'Ledger', type: 'text/x-ledger', endings: ['.ledger.txt'], alsoOffered: ['.txt'] })
+    const journal = formatRow('journal', { name: 'Journal', type: 'text/x-journal', endings: ['.journal.txt'] })
+    const rows: readonly ImportFormat[] = [...FORMATS, ledger, journal]
+    const sort = openedFilesOf(rows)
+    const [{ accept }] = sort.types
+    expect(Object.values(accept).flat().filter((ending) => ending.includes('.', 1))).toEqual([])
+    expect(accept['text/x-ledger']).toEqual(['.txt'])
+    // A type with no ending left is not handed on: a dialog refuses a type that lists none.
+    expect(Object.keys(accept)).not.toContain('text/x-journal')
+    expect(Object.values(accept).filter((endings) => endings.length === 0)).toEqual([])
+    for (const row of rows) for (const ending of [...row.endings, ...(row.alsoOffered ?? [])]) expect(sort.accept.split(','), ending).toContain(ending)
+    expect(sort.types[0].description).toContain('Ledger, Journal')
   })
 
   it('opens the diagram that the reader made, told by the name of the file, and says which part of how many it is', async () => {
@@ -200,5 +217,19 @@ describe('File, Open diagram with a reader whose answer is outside its type', ()
     }
     expect(await pick(text('seq.chart'))).toBe(true)
     expect(values).toEqual([0, 1, 0.5, 0, null])
+  })
+})
+
+describe('File, Open diagram with a reader that names the layer in hand', () => {
+  it('takes that layer in hand where the diagram holds it, and leaves the layer in hand as the stage has it where the reader names none or one that the diagram does not hold', async () => {
+    const doc = applyOps(createDocument('Seq'), [{ op: 'addLayer', name: 'Upper' }]).doc
+    const [ground, upper] = [doc.layers[0].id, doc.layers.find((layer) => layer.name === 'Upper')?.id]
+    expect(upper).toBeDefined()
+    for (const [named, inHand] of [[upper, upper], [undefined, ground], ['a layer of no diagram', ground]]) {
+      read = async () => ({ ...made(), doc, layerInHand: named })
+      useUI.setState({ activeLayerId: ground })
+      expect(await pick(text('seq.chart'))).toBe(true)
+      expect(useUI.getState().activeLayerId).toBe(inHand)
+    }
   })
 })

@@ -10,7 +10,12 @@ import { withoutUnseen } from '../../src/api/unseen'
 import { CAPTION_LIMIT } from '../../src/factory/story/captionFit'
 import { leftOutOfFolder } from '../../src/model/factoryFolder'
 import { fileEndsRead } from '../../src/model/fileEnds'
+import type { ArchDocument } from '../../src/model/types'
 import { FACTORY_FILE, folderNamed, folderOfDrawing, KEPT_FOLDER, leftOutByReason } from '../../src/openFactory'
+import type { OpenedFile } from '../../src/openFactory'
+import { folderByHand } from '../../src/openFactory/folderByHand'
+import { BY_HAND, handFilesLines, handRefusedAnswer, handRefusedLines, handRefusedSaid } from '../../src/openFactory/handSaid'
+import { KIND_OF } from '../../src/openFactory/undraw'
 import { NAME, TECH } from '../../src/name.mjs'
 import { compact, flag, keyValues, list, names, number, oneOf, text } from '../args'
 import type { Parsed } from '../args'
@@ -280,11 +285,14 @@ list of the recordings that the server keeps of the drawing.
                                    a server on this computer, and no other option goes with it: md
   --what open-factory --dry-run    the factory folder that the drawing was made from: which files a changed
                                    fact or a renamed shape changes and which folder or file moves (--json:
-                                   each path with its size); nothing is written, no --format or --out
+                                   each path with its size); nothing is written, no --format or --out. A
+                                   drawing made by hand with the pack says the files that would be written
+                                   (a card, one foreman, its workers), or by name each shape that stops it
   --what open-factory --out <folder>
                                    writes that folder into <folder>, with the facts and the names that you
                                    changed, and says what it wrote; a file there that differs is written
-                                   over only with --replace, and nothing is deleted
+                                   over only with --replace, and nothing is deleted. A drawing made by hand
+                                   is written into a new or an empty folder alone, and never over a file
   --what document                  the design document of the whole drawing, its text alone: every scenario
                                    (eight at the most), each run as the document runs it; no other
                                    option goes with it: md
@@ -303,6 +311,7 @@ ${RUN_HELP}
                          - writes it to standard output; with --what open-factory, the folder
                          that the files are written into
   --replace              with --what open-factory --out: write over the files there that differ
+                         (a drawing made from a folder alone; never one made by hand)
   --view <2d|3d>         pictures and video: the flat view from above, or the 3D view (default 3d)
   --camera <name>        pictures and video: iso (default), top, front, side, or a saved view's name or id
 ${CAMERA_IS_OF_THE_3D_VIEW}
@@ -400,6 +409,9 @@ function behindLinks(where: string): string | undefined {
  * path, and the lines of the writing follow: the folder is written where the command runs, whoever holds the
  * drawing. A link above the folder is the person's own path and is followed: the answer then names the folder
  * that the files stand in, asked of the system once the write has ended.
+ *
+ * A drawing that keeps no file of a folder, and of which the reading left none out, was not made from one: it
+ * goes the road of `drawnByHandListed`.
  */
 async function keptFolderListed(ctx: Context, args: Parsed): Promise<Outcome> {
   const out = text(args, 'out')
@@ -422,6 +434,7 @@ async function keptFolderListed(ctx: Context, args: Parsed): Promise<Outcome> {
   const noFactoryFile = !files.some((file) => file.path === FACTORY_FILE)
   const factoryFileLeft = noFactoryFile ? left.find((one) => one.path === FACTORY_FILE) : undefined
   if (out !== undefined && factoryFileLeft !== undefined) throw new CliError(KEPT_FOLDER.factoryFileLeftOut(factoryFileLeft.why), EXIT.refused, { leftOut })
+  if (files.length === 0 && left.length === 0) return drawnByHandListed(ctx, document, out, replace)
   if (files.length === 0) throw new CliError(KEPT_FOLDER.none(commandName()), EXIT.refused)
   // Kept files of which none is factory.yaml, under that very path, are no factory folder: the dry run says so and a write writes nothing.
   const without = noFactoryFile && factoryFileLeft === undefined
@@ -430,19 +443,53 @@ async function keptFolderListed(ctx: Context, args: Parsed): Promise<Outcome> {
   const listed = (written: boolean) => ({ factory: folder.name ?? null, files, bytes: files.reduce((sum, file) => sum + file.bytes, 0), written, changed, moved, notWritten, differs, ...(leftOut.length === 0 ? {} : { leftOut }) })
   const now = [KEPT_FOLDER.now(folder), ...KEPT_FOLDER.leftOut(leftOut)].join('\n')
   if (out === undefined) return without ? { json: { ...listed(false), noFactoryFile: true }, text: `${now}\n${KEPT_FOLDER.noFactoryFile}` } : { json: listed(false), text: now }
+  return folderWritten(ctx, out, folder.files, { replace, moved }, listed(true), now)
+}
 
+/**
+ * Writes the files of a factory folder into the folder that --out names and answers what was written, under
+ * `now`. `listed`: the answer of --json without the lines of the writing. `afterStop`: the last sentence of a
+ * write that ended on the way, where the same command again does not write the rest.
+ * @throws CliError where nothing was written (exit 4) or the write ended on the way
+ */
+function folderWritten(ctx: Context, out: string, files: readonly OpenedFile[], how: Parameters<typeof writeFactoryFolder>[2], listed: object, now: string, afterStop?: string): Outcome {
   const where = path.resolve(ctx.io.cwd, expandHome(out, ctx.io.home))
   const named = folderNamed(out, LONGEST_PATH)
-  const answer = writeFactoryFolder(where, folder.files, { replace, moved })
+  const answer = writeFactoryFolder(where, files, how)
   const real = behindLinks(where)
   const at = { out: where, ...(real === undefined ? {} : { realOut: real }) }
   if ('refused' in answer) throw new CliError(KEPT_FOLDER.refused(named, answer), EXIT.refused, { ...at, ...answer })
   if ('stopped' in answer) {
     const { error, ...stopped } = answer.stopped
-    throw new CliError(KEPT_FOLDER.stopped(named, stopped, error === undefined ? undefined : failureSaid(error)), stopped.changed === true ? EXIT.refused : EXIT.failed, { ...at, ...stopped })
+    throw new CliError(KEPT_FOLDER.stopped(named, stopped, error === undefined ? undefined : failureSaid(error), afterStop), stopped.changed === true ? EXIT.refused : EXIT.failed, { ...at, ...stopped })
   }
   const wroteInto = real === undefined ? named : KEPT_FOLDER.through(named, folderNamed(real, LONGEST_PATH))
-  return { json: { ...listed(true), ...at, ...answer }, text: `${now}\n${KEPT_FOLDER.wrote(wroteInto, answer)}` }
+  return { json: { ...listed, ...at, ...answer }, text: `${now}\n${KEPT_FOLDER.wrote(wroteInto, answer)}` }
+}
+
+/** The name on the card of a factory that was drawn by hand: the name of the factory. */
+const nameOnTheCard = (document: ArchDocument): string => Object.values(document.nodes).find((node) => KIND_OF.get(node.concept ?? '') === 'configuration')?.label ?? ''
+
+/**
+ * `export <diagram> --what open-factory` for a drawing that was not made from a folder: the files that the
+ * shapes of the pack make. A drawing with no such shape is answered as before. One that cannot be written is
+ * answered, on standard output with exit 4, how many things stand in the way and a line for each of the
+ * first; no folder is made and the disk is not looked at. Else --dry-run says the files, and --out writes
+ * them into a folder that is not there or holds nothing: nothing is ever written over, so --replace is
+ * refused before the disk is looked at.
+ */
+function drawnByHandListed(ctx: Context, document: ArchDocument, out: string | undefined, replace: boolean): Outcome {
+  const made = folderByHand(document)
+  const command = commandName()
+  if ('refused' in made && made.refused.kept[0].why === 'holdsNoFactory') throw new CliError(handRefusedSaid(made.refused.kept[0], command), EXIT.refused)
+  if (replace) throw new CliError(BY_HAND.noReplace, EXIT.refused)
+  if ('refused' in made) return { json: { drawnByHand: true, written: false, ...handRefusedAnswer(made.refused, command) }, text: handRefusedLines(made.refused, command).join('\n'), exit: EXIT.refused }
+  const name = nameOnTheCard(document)
+  const files = made.files.map(({ path: at, bytes }) => ({ path: at, bytes: bytes.length }))
+  const listed = (written: boolean) => ({ factory: name, files, bytes: files.reduce((sum, file) => sum + file.bytes, 0), written, drawnByHand: true, notWritten: made.notWritten })
+  const now = handFilesLines(name, files, made.notWritten).join('\n')
+  if (out === undefined) return { json: listed(false), text: now }
+  return folderWritten(ctx, out, made.files, { newOrEmpty: true }, listed(true), now, BY_HAND.afterStop)
 }
 
 /** A picture meant for looking at rather than for print: the size of the stage, not twice it. */

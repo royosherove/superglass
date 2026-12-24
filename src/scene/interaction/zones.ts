@@ -12,10 +12,10 @@ import type { ArchDocument, EdgeItem, ID, NodeItem, Vec2 } from '../../model/typ
 /** The ids that may be moved and the shapes that ride along with a zone: the model's, passed on to the stage. */
 export { movableIds, zonePassengers }
 
-/** Everything a drag of the selection moves: its editable shapes and, when zones carry, their passengers. */
-export function moveSet(doc: ArchDocument, selectedIds: readonly ID[], carryZoneContents: boolean): ID[] {
+/** Everything a drag of the selection moves: its editable shapes and, when zones carry, their passengers. A shape of `stays` rides in no zone. */
+export function moveSet(doc: ArchDocument, selectedIds: readonly ID[], carryZoneContents: boolean, stays?: ReadonlySet<ID>): ID[] {
   const base = movableIds(doc, selectedIds)
-  return carryZoneContents ? [...base, ...zonePassengers(doc, base)] : base
+  return carryZoneContents ? [...base, ...zonePassengers(doc, base, stays)] : base
 }
 
 /** The connectors that run between two shapes of the set (the ones a duplicate takes along). */

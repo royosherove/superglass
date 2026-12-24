@@ -161,15 +161,15 @@ describe.each(PLACES)('a shape of $place that says what it is from a later phase
     expect(read.said).toEqual([])
   })
 
-  it('keeps no change on a zone, which is one shape in every phase', () => {
+  it('keeps no change of shape on a zone, which is one shape in every phase', () => {
     const zone = (_file: Saved, shape: Raw): void => {
       delete shape.concept
       shape.kind = 'zone'
     }
     const one = readWith(place, [{ from: PILOT, concept: 'database' }], zone)
-    expect([one.kept, one.said]).toEqual([undefined, said('a zone is the same in every phase; removed its change from a phase on.')])
+    expect([one.kept, one.said]).toEqual([undefined, said('1 change of shape was on a zone, which is one shape in every phase; removed it.')])
     const two = readWith(place, [{ from: PILOT, concept: 'database' }, 7], zone)
-    expect([two.kept, two.said]).toEqual([undefined, said('a zone is the same in every phase; removed its 2 changes from a phase on.')])
+    expect([two.kept, two.said]).toEqual([undefined, [...said('1 change from a phase on was not written as an object; removed it.'), ...said('1 change of shape was on a zone, which is one shape in every phase; removed it.')]])
   })
 
   it('names a change by a count and never by what the file wrote there', () => {
@@ -429,13 +429,13 @@ describe.each(PLACES)('a shape of $place that says where it stands from a later 
     expect([counted.kept, counted.said]).toEqual([one, said('it changes more than once from the same phase; kept the first change of each phase and removed 2 others.')])
   })
 
-  it('keeps no place on a zone', () => {
+  it('keeps a place on a zone, as on any shape', () => {
     const zone = (_file: Saved, shape: Raw): void => {
       delete shape.concept
       shape.kind = 'zone'
     }
     const read = readWith(place, [{ from: PILOT, position: SOUTH }], zone)
-    expect([read.kept, read.said, shapeOf(read.doc, place).position]).toEqual([undefined, said('a zone is the same in every phase; removed its change from a phase on.'), own()])
+    expect([read.kept, read.said, shapeOf(read.doc, place).position]).toEqual([[{ from: PILOT, position: SOUTH }], [], own()])
   })
 
   it('keeps no place in a drawing that has no phases', () => {

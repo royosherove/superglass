@@ -506,8 +506,8 @@ describe('POST /api/diagrams/:id/export: what to export, and Markdown', () => {
       movie: 'mp4 webm gif png',
       // The design document's text: an entry of the doors alone.
       document: 'md',
-      // The list of the kept recordings of the drawing: an entry of the doors alone.
-      recording: 'md',
+      // The kept recordings of the drawing, an entry of the doors alone: the list of them, and one of them as a film.
+      recording: 'md mp4 gif webm',
     })
     expect(EXPORT_WHATS.bottleneck.name).toBe('The bottleneck')
     const asPicture = await call('POST', '/api/diagrams/ticket-line/export', { format: 'png', options: { what: 'bottleneck' } })

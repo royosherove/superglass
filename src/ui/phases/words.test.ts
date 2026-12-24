@@ -417,14 +417,14 @@ describe('what the status line says of a new shape and of a move', () => {
   })
 
   it('says that a change of what is the same in every phase is of every phase: the one thing by its name, one with no name and several by their count, and what a connector has one of where connectors alone changed; 120 letters at the most', () => {
-    expect(changedInEveryPhaseSays('Review', 1, 0)).toBe('“Review” changed in every phase: looks, zones and the text of a sticky note do not change by phase.')
-    expect(changedInEveryPhaseSays('', 1, 0)).toBe('1 shape changed in every phase: looks, zones and the text of a sticky note do not change by phase.')
+    expect(changedInEveryPhaseSays('Review', 1, 0)).toBe('“Review” changed in every phase: looks, zone names and sticky note text do not change by phase.')
+    expect(changedInEveryPhaseSays('', 1, 0)).toBe('1 shape changed in every phase: looks, zone names and sticky note text do not change by phase.')
     expect(changedInEveryPhaseSays('N'.repeat(60), 1, 0).length).toBe(120)
     expect(changedInEveryPhaseSays('N'.repeat(200), 0, 1).length).toBe(120)
     expect(changedInEveryPhaseSays(String.fromCharCode(0x201d).repeat(60), 1, 0).length).toBeLessThanOrEqual(120)
     expect(changedInEveryPhaseSays('calls', 0, 1)).toBe('“calls” changed in every phase: a connector has one name, look and pair of ends.')
     expect(changedInEveryPhaseSays('', 0, 1)).toBe('1 connector changed in every phase: a connector has one name, look and pair of ends.')
-    expect(changedInEveryPhaseSays('Review', 2, 1)).toBe('2 shapes and 1 connector changed in every phase: looks, zones and the text of a sticky note do not change by phase.')
+    expect(changedInEveryPhaseSays('Review', 2, 1)).toBe('2 shapes and 1 connector changed in every phase: looks, zone names and sticky note text do not change by phase.')
   })
 })
 

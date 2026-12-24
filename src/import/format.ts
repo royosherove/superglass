@@ -8,8 +8,8 @@ export interface ImportFormat {
   name: string
   /** What stands before the name: "a Mermaid file", "an Excalidraw file". */
   article: 'a' | 'an'
-  /** What one such file holds, as a refusal names it: "is not a DOT graph", "is not an Excalidraw drawing". */
-  thing: 'diagram' | 'graph' | 'drawing'
+  /** What one such file holds, as a refusal names it: "is not a DOT graph", "is not an Excalidraw drawing", "is not a factory definition file". */
+  thing: 'diagram' | 'graph' | 'drawing' | 'file'
   /** What `tooMany` counts beside the connectors: 'shapes and zones together'. */
   counted: string
   /** Lower case, with the dot. Open offers them, a path that an agent names must end in one, and where `nameTells` they tell the format. */

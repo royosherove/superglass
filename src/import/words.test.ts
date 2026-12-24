@@ -136,6 +136,19 @@ describe('the one sentence of a file that its reader does not open', () => {
     expect(refusedSays(chart, file, { kind: 'own', key: 'stencil' }, 'made', importer)).toBe('“plan.chart” is a set of stencils and holds no drawing, so nothing was made: open the drawing that uses it.')
   })
 
+  it('says the line of a fault behind what the fault is, where the reader names a whole number from 1 that is exact, and nothing of any other', () => {
+    const importer: Pick<Importer, 'refusals'> = { refusals: { stencil: { why: 'is a set of stencils and holds no drawing', advice: 'open the drawing that uses it' } } }
+    const said = (line: unknown): string => refusedSays(chart, file, { kind: 'own', key: 'stencil', line } as Refused, 'opened', importer)
+    const none = '“plan.chart” is a set of stencils and holds no drawing, so nothing was opened: open the drawing that uses it.'
+    expect(said(12)).toBe('“plan.chart” is a set of stencils and holds no drawing (line 12), so nothing was opened: open the drawing that uses it.')
+    expect(said(1)).toContain('holds no drawing (line 1), so')
+    expect(said(50_000)).toContain('holds no drawing (line 50,000), so')
+    expect(keptSays(chart, 2000, { kind: 'own', key: 'stencil', line: 3 }, importer)).toBe('It is a set of stencils and holds no drawing (line 3), so it was kept as a file: open the drawing that uses it.')
+    for (const line of [undefined, null, 0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53, '12', {}, [12]]) expect(said(line), String(line)).toBe(none)
+    // A key that the reader has no words for is said as before, with no line.
+    expect(refusedSays(chart, file, { kind: 'own', key: 'other', line: 12 }, 'opened', importer)).toBe(refusedSays(chart, file, { kind: 'notThis' }, 'opened', importer))
+  })
+
   it('says a key of its own that the reader lacks as a file that is not of the format: also a key that every object answers to', () => {
     const none = 'It is not a Chart graph, so it was kept as a file.'
     expect(keptSays(chart, 2000, { kind: 'own', key: 'sequence' })).toBe(none)

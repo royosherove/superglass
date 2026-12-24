@@ -132,10 +132,10 @@ export interface FolderWritten {
   leftover?: Array<{ file: string; name: string }>
 }
 
-/** Why nothing at all was written: no folder was made and no file was opened for writing. */
+/** Why nothing at all was written: no folder was made and no file was opened for writing. `notEmpty`: the folder had to be new or empty and holds something. */
 export type FolderRefused =
   | { refused: 'names'; unwritable: Unwritable[] }
-  | { refused: 'folder'; why: Exclude<NotListed, 'missing'> | 'otherThings' }
+  | { refused: 'folder'; why: Exclude<NotListed, 'missing'> | 'otherThings' | 'notEmpty' }
   | { refused: 'inTheWay'; inTheWay: Array<{ path: string; is: InTheWay }> }
   | { refused: 'differ'; differ: string[] }
 

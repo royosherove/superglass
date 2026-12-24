@@ -1060,12 +1060,12 @@ export function problems(doc: ArchDocument): string[] {
   // one of four things: a change of shape, into one of a ready-made shape and an outline and into something that
   // the shape is not just before; a place, two numbers within the bounds that are not where the shape stands
   // just before; a name, a text of 10,000 characters at the most, never on a sticky note; and a size, one to
-  // three measures, each a number within the bounds of that measure of a shape. A zone has none and is none.
+  // three measures, each a number within the bounds of that measure of a shape. A zone says a place and a size
+  // alone, and no shape changes into one.
   const phaseOrder: unknown[] = [...phaseIds]
   const changesLater = (node: Raw, w: string) => {
     const later: unknown[] = Array.isArray(node.later) ? node.later : []
     check(later.length >= 1 && later.length <= 12, `${w} changes shape 1 to 12 times`)
-    check(node.kind !== 'zone', `${w} is a zone and changes shape`)
     let before = { rank: Math.max(0, phaseOrder.indexOf(node.phase)), concept: node.concept, kind: node.kind }
     let stands: unknown = node.position
     const gone = 'until' in node ? phaseOrder.indexOf(node.until) : phaseOrder.length
@@ -1077,6 +1077,7 @@ export function problems(doc: ArchDocument): string[] {
       check('concept' in change || 'kind' in change || 'position' in change || 'label' in change || 'size' in change, `${c} says something`)
       if ('label' in change) check(typeof change.label === 'string' && change.label.length <= 10_000 && !(node.kind === 'note' && node.concept === undefined), `${c} name`)
       check(!('concept' in change && 'kind' in change), `${c} says at the most one of a ready-made shape and an outline`)
+      if (node.kind === 'zone') check(!('concept' in change || 'kind' in change || 'label' in change), `${c} of a zone says a place and a size alone`)
       // As on a shape, the id of a shape of a copied pack stands while its pack is away.
       if ('concept' in change) check((concept(change.concept) || isCopiedShapeId(change.concept as string)) && conceptById(change.concept as string)?.kind !== 'zone' && change.concept !== before.concept, `${c} concept`)
       if ('kind' in change) check(typeof change.kind === 'string' && Object.hasOwn(KINDS, change.kind) && !['art', 'image', 'zone'].includes(change.kind) && (before.concept !== undefined || change.kind !== before.kind), `${c} kind`)

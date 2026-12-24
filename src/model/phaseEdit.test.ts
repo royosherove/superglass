@@ -311,12 +311,19 @@ describe('what an edit under a later phase writes for every phase', () => {
     expect(under(plain, PILOT, becoming([REVIEW], choice)).doc).toEqual(produce(plain, becoming([REVIEW], choice)))
   })
 
-  it('a zone, whatever is changed of it: it is never caught', () => {
+  it('a zone of an earlier phase is caught in its place as a shape is, and one that the edit makes another shape is not', () => {
     const file = phasesFixture()
     file.nodes.n_zone = createNode({ id: 'n_zone', kind: 'zone', layerId: file.groundLayerId, x: 0, z: 0 })
     const { doc, caught } = under(file, PILOT, placed('n_zone', 360, 480))
-    expect(doc).toEqual(produce(file, placed('n_zone', 360, 480)))
-    expect(caught).toEqual(NOTHING_CAUGHT)
+    expect(doc.nodes.n_zone).toEqual({ ...file.nodes.n_zone, later: [{ from: PILOT, position: { x: 360, z: 480 } }] })
+    expect(caught).toEqual({ shapes: [{ id: 'n_zone', things: ['position'], sort: false }], bends: [] })
+    const boxed: Recipe = (draft) => {
+      placed('n_zone', 360, 480)(draft)
+      draft.nodes.n_zone.kind = 'box'
+    }
+    const made = under(file, PILOT, boxed)
+    expect(made.doc).toEqual(produce(file, boxed))
+    expect(made.caught).toEqual(NOTHING_CAUGHT)
   })
 
   it.each([

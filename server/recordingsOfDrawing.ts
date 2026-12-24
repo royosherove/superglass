@@ -2,11 +2,11 @@ import { NAME } from '../src/name.mjs'
 import { HEAD_MOST_BYTES, NAME_MOST_LETTERS } from '../src/record/keptTakeBounds'
 import { listTakes, nameKept } from './recordings'
 import type { KeptHead, Listed, ListedTake } from './recordings'
-import { NEEDS } from './recordingsRoute'
+import { NEEDS, SAYS } from './recordingsRoute'
 
 /**
  * The kept recordings of one drawing, for the door of exports: which recordings of the folder are of a
- * drawing, and the list of them as text.
+ * drawing, the list of them as text, and the one that a film is of.
  *
  * A head keeps the name of its drawing and no id. So a recording is of a drawing where its head bears the
  * name of that drawing as a head keeps it: cut as the page cuts it before it sends the head, then as the
@@ -62,15 +62,21 @@ function weightSaid(bytes: number): string {
 /** So many recordings with their verb: "1 recording is", "3 recordings are", "2 more recordings are". */
 const recordingsAre = (count: number, more = ''): string => `${count} ${more}${count === 1 ? 'recording is' : 'recordings are'}`
 
+/** When a recording was made and how long it is, as a line of the list and the answer of a film say it. */
+const madeAndLong = ({ made, ms }: KeptHead): string => `made ${made}, ${(ms / 1000).toFixed(1)} s`
+
 /** One recording as its line says it: the name that the server gave it, when it was made, how long it is and what it weighs. */
-const lineOf = ({ take, made, ms, bytes }: ListedTake): string => `- ${take}: made ${made}, ${(ms / 1000).toFixed(1)} s, ${weightSaid(bytes)}`
+const lineOf = (listed: ListedTake): string => `- ${listed.take}: ${madeAndLong(listed)}, ${weightSaid(listed.bytes)}`
 
 /** How a recording of a drawing is made by a command, for whoever reads that none is kept. */
 const HOW_ONE_IS_MADE = `One is made on a tab that a person has open in Basic: "${NAME.command} view <diagram> record start", then "${NAME.command} view <diagram> record stop".`
 
+/** What whoever asks is told where nothing is kept of the drawing: so, and how a recording is made. */
+const NONE_KEPT = `No recording of this drawing is kept. ${HOW_ONE_IS_MADE}`
+
 /** The kept recordings of a drawing as text: how many, a line each, then what else the folder holds. */
 export function recordingsSaid({ takes, others, passedOver, more }: KeptOfDrawing): string {
-  const first = takes.length === 0 ? `No recording of this drawing is kept. ${HOW_ONE_IS_MADE}` : `${recordingsAre(takes.length)} kept of this drawing, the one made last first:`
+  const first = takes.length === 0 ? NONE_KEPT : `${recordingsAre(takes.length)} kept of this drawing, the one made last first:`
   const lines = takes.length === 0 ? [] : ['', ...takes.map(lineOf)]
   const beside = [
     ...(others === 0 ? [] : [`${recordingsAre(others, 'more ')} kept under other names of a drawing.`]),
@@ -78,6 +84,20 @@ export function recordingsSaid({ takes, others, passedOver, more }: KeptOfDrawin
     ...(more ? ['The folder holds more than was looked at, so this list may not be whole.'] : []),
   ]
   return `${[first, ...lines, ...(beside.length === 0 ? [] : ['', ...beside])].join('\n')}\n`
+}
+
+/**
+ * The kept recording that a film is of, with the sentence that names it to whoever asked; or why there is none,
+ * with the status that the answer bears. `named`: the recording of that name among all that the folder keeps,
+ * whatever name its head bears (a drawing that was renamed has its earlier recordings under the other name; the
+ * page that films holds the recording to the drawing by its id). None named: the one of the drawing that was
+ * made last, by the time that its own head says. The sentence holds the name that the server drew, a time held
+ * to its form and a number: no letter of the name of a head.
+ */
+export function recordingToFilm(listed: Listed, drawing: string, named?: string): { take: ListedTake; said: string } | { refused: string; status: number } {
+  const take = named === undefined ? recordingsOf(listed, drawing).takes.at(0) : listed.takes.find((one) => one.take === named)
+  if (take === undefined) return { refused: named === undefined ? NONE_KEPT : SAYS['no-take'], status: 404 }
+  return { take, said: `The film is of the recording ${take.take}, ${madeAndLong(take)}.` }
 }
 
 /** Where an exporter's recordings lie, and whether its server answers this computer alone. */

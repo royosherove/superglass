@@ -546,6 +546,7 @@ describe('what is said of a factory folder that was written', () => {
     expect(refused({ refused: 'folder', why: 'link' })).toBe('Nothing was written: out/mill is a link, and a factory folder is not written through a link. Give the folder itself.')
     expect(refused({ refused: 'folder', why: 'notAFolder' })).toBe('Nothing was written: out/mill is not a folder. --out names the folder that the files are written into.')
     expect(refused({ refused: 'folder', why: 'otherThings' })).toBe('Nothing was written: out/mill holds other things and no factory.yaml. Give a new or an empty folder, or the folder of this factory; or add --replace to write into it as it is.')
+    expect(refused({ refused: 'folder', why: 'notEmpty' })).toBe('Nothing was written: out/mill is not empty. A factory drawn by hand is written into a new or an empty folder: nothing is written over.')
     expect(refused({ refused: 'folder', why: 'changed' })).toBe('Nothing was written: out/mill changed while it was looked at. Try again when nothing else is changing the folder.')
     expect(refused({ refused: 'folder', why: 'unseen:noPermission' })).toBe('Nothing was written: out/mill could not be looked at: you have no permission there.')
     expect(refused({ refused: 'folder', why: 'unlisted' })).toBe('Nothing was written: out/mill could not be listed.')

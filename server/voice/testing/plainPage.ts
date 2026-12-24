@@ -5,7 +5,7 @@ import type { After } from '../aloud/routes'
 const HEAD_END = '\r\n\r\n'
 
 /**
- * A page as a plain connection: it sends one line to read aloud and takes of the answer only what its row tells
+ * A page as a plain connection: it sends one line to read aloud as the app's own page and takes of the answer only what its row tells
  * it to. It ends with its test.
  */
 export function plainPage(url: string, name: string, line: unknown) {
@@ -27,7 +27,7 @@ export function plainPage(url: string, name: string, line: unknown) {
   })
   socket.on('error', () => undefined)
   socket.on('close', () => (closed = true))
-  socket.write(['POST /api/voice/aloud HTTP/1.1', `Host: ${host}`, 'Content-Type: application/json', `X-Superglass-Client: ${name}`, `Content-Length: ${Buffer.byteLength(body)}`].join('\r\n') + HEAD_END + body)
+  socket.write(['POST /api/voice/aloud HTTP/1.1', `Host: ${host}`, `Origin: http://${host}`, 'Content-Type: application/json', `X-Superglass-Client: ${name}`, `Content-Length: ${Buffer.byteLength(body)}`].join('\r\n') + HEAD_END + body)
   onTestFinished(() => void socket.destroy())
   const taken = () => got.reduce((sum, piece) => sum + piece.length, 0)
   return {

@@ -35,7 +35,8 @@ import { withStoredPictures } from './files'
 import { withoutKeys } from './agent/harnesses'
 import { logWithinSpan } from './logSpan'
 import { byLastName, wholeForLog } from './pathFromWorkspace'
-import { folderListed, recordingsListed } from './recordingsOfDrawing'
+import { isTakeName, listTakes } from './recordings'
+import { folderListed, recordingsListed, recordingToFilm } from './recordingsOfDrawing'
 import type { KeptBy } from './recordingsOfDrawing'
 import { cameraDrawsFile, isFlatView, isLabelsAsked, isProjection, layerNamesForPage, namesForPage, PROJECTION_NEEDS_A_CAMERA, projectionForPage, withLabelsAsked } from './pictureNames'
 import type { LabelsAsked } from './pictureNames'
@@ -64,7 +65,9 @@ import { addChromiumLine, isRelease, PICTURES_IN_A_RELEASE } from '../cli/host/i
  *   PowerPoint that opens with a picture of the 3D view) is produced by the app itself: the server opens the
  *   built web app in headless Chromium, hands it the document and calls its exporter
  *   (`window.__app.exportApi.exportDiagram`), so an agent gets exactly what a person would get from the
- *   export dialog. One browser is kept for all requests and closed with the server.
+ *   export dialog. The film of a kept recording is made there too, by the function of the page that plays the
+ *   recording and draws it (`filmOfKeptRecording`): the page reads the recording from the server itself. One
+ *   browser is kept for all requests and closed with the server.
  */
 
 export type ExportFormat = 'json' | 'svg' | 'pptx' | 'pdf' | 'png' | 'jpeg' | 'webp' | 'mp4' | 'webm' | 'gif' | 'glb' | 'md'
@@ -94,14 +97,14 @@ export function isExportFormat(value: unknown): value is ExportFormat {
   return typeof value === 'string' && Object.hasOwn(EXPORT_FORMATS, value)
 }
 
-/** What an export is of: the diagram, one of the things an AI factory is taken away as, the design document, or the list of the kept recordings. */
+/** What an export is of: the diagram, one of the things an AI factory is taken away as, the design document, or a kept recording (the list of them as text, one of them as a film). */
 export type ExportWhat = 'diagram' | 'story' | 'results' | 'trace' | 'factory' | 'bottleneck' | 'movie' | 'document' | 'recording'
 
 /**
  * What can be exported, with the formats each has (docs/design/ai-factory-spec.md, 13, the table): the same
  * entries, by the same names, as the switch at the top of the app's export dialog, and the sixth of the chapter
  * "What work waits for, and the view Bottleneck" (ai-factory-toc.md, T8.2). Markdown is not a format of the
- * diagram. The design document and the list of recordings are entries of the doors alone: the dialog has neither.
+ * diagram. The design document and the kept recordings are entries of the doors alone: the dialog has neither.
  */
 export const EXPORT_WHATS: Record<ExportWhat, { name: string; formats: readonly ExportFormat[] }> = {
   diagram: { name: 'The diagram', formats: ['json', 'svg', 'pptx', 'pdf', 'png', 'jpeg', 'webp', 'mp4', 'webm', 'gif', 'glb'] },
@@ -114,9 +117,12 @@ export const EXPORT_WHATS: Record<ExportWhat, { name: string; formats: readonly 
   movie: { name: 'The movie', formats: ['mp4', 'webm', 'gif', 'png'] },
   // The design document's text (docs/design-document.md): the file with its pictures inside is the app's own to save.
   document: { name: 'The design document', formats: ['md'] },
-  // The kept recordings of the drawing, a line each (./recordingsOfDrawing.ts): the server's own text, of its folder of recordings.
-  recording: { name: 'The list of kept recordings', formats: ['md'] },
+  // The kept recordings of the drawing: as md the list of them, a line each (./recordingsOfDrawing.ts: the server's own text, of its folder of recordings); as a film ONE of them, played and drawn again by the page.
+  recording: { name: 'A kept recording', formats: ['md', 'mp4', 'gif', 'webm'] },
 }
+
+/** The list of the kept recordings, as its own refusals name it. */
+const THE_LIST_OF_RECORDINGS = 'The list of kept recordings'
 
 export function isExportWhat(value: unknown): value is ExportWhat {
   return typeof value === 'string' && Object.hasOwn(EXPORT_WHATS, value)
@@ -549,7 +555,8 @@ function workOf(written: unknown): NonNullable<ReturnType<typeof readFollow>> | 
  * option names a run. @throws ExportError for an option that is not one, and for a step or a piece of work the run does not have
  */
 async function runAsked(doc: ArchDocument, what: ExportWhat, format: ExportFormat, options: ExportRequestOptions, given: (typeof RUN_OPTIONS)[number] | undefined, filmed: Film | null, asker: PictureAsker): Promise<{ run: PageJob['run']; told: Scenario | null; notHeld?: string }> {
-  if (given === undefined && what === 'diagram') return { run: null, told: null }
+  // A film of a kept recording is of the recording and of no run: a drawing with no scenario films.
+  if (what === 'recording' || (given === undefined && what === 'diagram')) return { run: null, told: null }
   if (options.diagram !== undefined) throw new ExportError(`"options.${given}" shows a run on the main diagram: leave "options.diagram" out.`)
   if (what === 'diagram' && !['png', 'jpeg', 'webp', 'mp4', 'webm', 'gif'].includes(format)) throw new ExportError(`A scenario's work is drawn by the app on the stage, so it can be shown in a picture or a video (png, jpeg, webp, gif, mp4, webm), not in ${format}.`)
   const whole = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
@@ -648,7 +655,10 @@ interface Readied<What extends ExportWhat = ExportWhat> {
 }
 
 /** A drawing made ready for an export that is drawn. */
-type ToDraw = Readied<Exclude<ExportWhat, 'document' | 'recording'>>
+interface ToDraw extends Readied<Exclude<ExportWhat, 'document'>> {
+  /** The kept recording that a film is of, as it was chosen here, with the sentence that names it. Absent: the export is of no recording. */
+  recording?: ReturnType<typeof recordingFilmed>
+}
 
 /** The writer of a text of a run: it hands out the runs that it needs and comes to the file. */
 type TextOfRun = () => Generator<RunWanted, ExportedFile, RunWorked>
@@ -656,7 +666,7 @@ type TextOfRun = () => Generator<RunWanted, ExportedFile, RunWorked>
 /**
  * What an export comes to before any run is worked out: the file itself of a text that needs no run (the design
  * document, the factory as text, the list of the recordings that `kept` holds), the writer of a text of a run, or
- * the drawing as it was made ready, to be drawn.
+ * the drawing as it was made ready, to be drawn: for a film of a kept recording with the recording that was chosen.
  * @throws ExportError for an option that a text does not take
  */
 function textOrDrawing(ready: Readied, format: ExportFormat, options: ExportRequestOptions, kept: KeptBy): ExportedFile | TextOfRun | ToDraw {
@@ -666,7 +676,8 @@ function textOrDrawing(ready: Readied, format: ExportFormat, options: ExportRequ
   // Named as the app names the file that it saves. Its own sentence refuses a diagram inside, with every other option.
   if (what === 'document') return asText(documentText(doc, besideDocument(options, given)), documentFileName(doc.name, 'md'))
   // The file is named after the drawing, as every export names its file; the text itself holds no letter of that name.
-  if (what === 'recording') return asText(recordingsText(doc.name, besideRecordings(options, given), kept), exportFileName(`${doc.name} - recordings`, 'md'))
+  if (what === 'recording' && format === 'md') return asText(recordingsText(doc.name, besideRecordings(options, given), kept), exportFileName(`${doc.name} - recordings`, 'md'))
+  if (what === 'recording') return { ...ready, what, recording: recordingFilmed(doc.name, format, options, given, kept) }
   if (what !== 'diagram' && options.diagram !== undefined) throw new ExportError(`${isOrAre(what)} of the main diagram and the run on it: leave "options.diagram" out.`)
   if (what === 'diagram' || format !== 'md') return { ...ready, what }
   const scenario = what === 'factory' ? null : scenarioOf(doc, options.scenario)
@@ -965,9 +976,9 @@ function besideDocument(options: ExportRequestOptions, ofARun: (typeof RUN_OPTIO
   return other === undefined ? null : `The design document tells the whole drawing as text, every layer and every diagram inside it, and takes no option: leave ${other} out.`
 }
 
-/** The first key beside `what` that holds a value, as a refusal says an option; undefined where there is none. */
-function optionBesideWhat(options: ExportRequestOptions): string | undefined {
-  const other = Object.entries(options).find(([key, value]) => key !== 'what' && value !== undefined)?.[0]
+/** The first key beside `what` and those that are `taken` that holds a value, as a refusal says an option; undefined where there is none. */
+function optionBesideWhat(options: ExportRequestOptions, taken: readonly string[] = []): string | undefined {
+  const other = Object.entries(options).find(([key, value]) => key !== 'what' && !taken.includes(key) && value !== undefined)?.[0]
   return other === undefined ? undefined : show(`options.${other}`)
 }
 
@@ -977,9 +988,9 @@ function optionBesideWhat(options: ExportRequestOptions): string | undefined {
  * takes none: an option of a run is refused in the words of a run, any other key that holds a value by its name.
  */
 function besideRecordings(options: ExportRequestOptions, ofARun: (typeof RUN_OPTIONS)[number] | undefined): string | null {
-  if (ofARun !== undefined) return `${EXPORT_WHATS.recording.name} is of the drawing, not of a run: leave "options.${ofARun}" out.`
+  if (ofARun !== undefined) return `${THE_LIST_OF_RECORDINGS} is of the drawing, not of a run: leave "options.${ofARun}" out.`
   const other = optionBesideWhat(options)
-  return other === undefined ? null : `${EXPORT_WHATS.recording.name} takes no option: leave ${other} out.`
+  return other === undefined ? null : `${THE_LIST_OF_RECORDINGS} takes no option: leave ${other} out.`
 }
 
 /**
@@ -993,6 +1004,40 @@ function recordingsText(drawing: string, beside: string | null, kept: KeptBy): s
   if ('refused' in folder) throw new ExportError(folder.refused, folder.status)
   if (beside !== null) throw new ExportError(beside)
   return recordingsListed(folder.dir, drawing)
+}
+
+/** What a film of a kept recording takes beside `what`: the name of the recording, and the bound of time of every export that a browser makes. */
+const FILM_OF_RECORDING_TAKES = ['take', 'timeout']
+
+/**
+ * The longest recording that is filmed as a gif, in seconds: what the app's own films say (`storyLimit` of
+ * src/export/filmLimits.ts, which a row holds this one equal to). The page that films refuses a longer one again,
+ * by the recording itself.
+ */
+const GIF_SECONDS = 60
+
+/**
+ * The kept recording of a drawing of this name that a film is of, chosen before a browser is asked, with the
+ * sentence that names it (./recordingsOfDrawing.ts). Refused, each in one sentence of the server's own. Before
+ * the folder is looked at: an exporter that keeps none and a server that answers other computers; an option
+ * beside the film, which shows the recording as it was recorded; a take that is no name of a recording. Then
+ * the folder is looked at once: a name of nothing kept, no recording of the drawing where none is named, and a
+ * gif of a recording whose head says more than `GIF_SECONDS`.
+ * @throws ExportError
+ */
+function recordingFilmed(drawing: string, format: ExportFormat, options: ExportRequestOptions, ofARun: (typeof RUN_OPTIONS)[number] | undefined, kept: KeptBy): { take: string; said: string } {
+  const folder = folderListed(kept)
+  if ('refused' in folder) throw new ExportError(folder.refused, folder.status)
+  const asRecorded = 'A film of a kept recording shows the recording as it was recorded'
+  if (ofARun !== undefined) throw new ExportError(`${asRecorded}, not a run: leave "options.${ofARun}" out.`)
+  const other = optionBesideWhat(options, FILM_OF_RECORDING_TAKES)
+  if (other !== undefined) throw new ExportError(`${asRecorded}: leave ${other} out.`)
+  const { take } = options
+  if (take !== undefined && !(typeof take === 'string' && isTakeName(take))) throw new ExportError('"options.take" must be the name that the list of kept recordings gives a recording.')
+  const chosen = recordingToFilm(listTakes(folder.dir), drawing, take)
+  if ('refused' in chosen) throw new ExportError(chosen.refused, chosen.status)
+  if (format === 'gif' && chosen.take.ms > GIF_SECONDS * 1000) throw new ExportError(`A recording of more than ${GIF_SECONDS} seconds is not filmed as a gif: ask for mp4 or webm.`)
+  return { take: chosen.take.take, said: chosen.said }
 }
 
 /**
@@ -1178,6 +1223,8 @@ interface PageApp {
     FRAMINGS?: readonly string[]
     /** Whether nothing of the stage is still arriving: there in a build that can say so. */
     stageHasArrived?: () => boolean
+    /** The film of a kept recording, by the name that the server gave the recording: there in a build that films one. */
+    filmOfKeptRecording?: (take: string, kind: string) => Promise<Blob>
   }
 }
 
@@ -1203,13 +1250,15 @@ interface PageJob {
   layerNames?: false
   /** The projection of this picture, whatever the camera says. Absent: a preset camera has perspective, a saved view its own. */
   projection?: Projection
+  /** The kept recording that the file is the film of, by the name that the server gave it. Absent: the file is of no recording. */
+  take?: string
 }
 
 /**
  * Runs inside the page. Self-contained on purpose: Playwright sends this function to the browser as text, so
  * it can use nothing from this module.
  */
-async function exportInPage(job: PageJob): Promise<{ base64: string; filename: string; waitedOut: boolean }> {
+async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: boolean }> {
   // The app's handle: a page of an older build has it under its earlier name only.
   const held = window as unknown as Record<string, PageApp | undefined>
   const app = (held.__app ?? held.__arch3d)!
@@ -1317,11 +1366,18 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; filename: s
       waitedOut = quiet < 2 && Date.now() >= until
     }
   }
-  const { blob, filename } = await app.exportApi.exportDiagram(job.format, job.options)
+  let blob: Blob
+  if (job.take === undefined) blob = (await app.exportApi.exportDiagram(job.format, job.options)).blob
+  else {
+    // A build from before the film of a recording would hand back the clip of the diagram, and nobody would be told.
+    if (!app.exportApi.filmOfKeptRecording) throw old('film a kept recording')
+    // The page reads the recording from the server itself and plays it on the drawing that was laid.
+    blob = await app.exportApi.filmOfKeptRecording(job.take, job.format)
+  }
   const bytes = new Uint8Array(await blob.arrayBuffer())
   let binary = ''
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return { base64: btoa(binary), filename, waitedOut }
+  return { base64: btoa(binary), waitedOut }
 }
 
 export interface ExporterOptions {
@@ -1453,7 +1509,7 @@ export class Exporter {
 
   /** The file of an export that is drawn, of a drawing made ready: by the app in a browser, or here where the format needs none. */
   private async drawn(ready: ToDraw, format: ExportFormat, options: ExportRequestOptions, gone: (() => boolean) | undefined, place: Place | undefined): Promise<ExportedFile> {
-    const { phase, inHand, focus, what, given, only, filmed } = ready
+    const { phase, inHand, focus, what, given, only, filmed, recording } = ready
     let doc = ready.doc
     // A deck is written with the name of its font as it is given: a value that is no font name is refused before anything is made.
     if (format === 'pptx' && options.fontFace !== undefined && fontName(options.fontFace) === null) {
@@ -1472,15 +1528,16 @@ export class Exporter {
     if (options.layerNames !== undefined && typeof options.layerNames !== 'boolean') throw new ExportError('"options.layerNames" must be true or false.')
     projectionChecked(options, what, format, doc.views)
     const { extension, mime } = EXPORT_FORMATS[format]
-    const filename = exportFileName(what === 'diagram' ? (phase ? nameAsOf(doc.name, phase) : doc.name) : filmed ? filmed.movie.name : entryName(what, doc, told), extension)
-    const toldWith = [inHand.told.said, notHeld].filter((one) => one !== undefined)
+    // The film of a kept recording is named after the drawing, as the app names the file that it saves of one.
+    const filename = exportFileName(what === 'diagram' ? (phase ? nameAsOf(doc.name, phase) : doc.name) : what === 'recording' ? doc.name : filmed ? filmed.movie.name : entryName(what, doc, told), extension)
+    const toldWith = [inHand.told.said, notHeld, recording?.said].filter((one) => one !== undefined)
     const said = { ...(toldWith.length > 0 ? { said: toldWith.join(' ') } : {}), ...(phase ? { phase: phase.name } : {}) }
 
     if (!Exporter.needsBrowser(format, options)) {
       const bytes = await this.inNode(doc, format, options)
       return { bytes, mime, filename, renderer: 'node', ...said }
     }
-    const rendered = await this.inBrowser(doc, format, options, focus.size > 0 ? [...focus] : null, run, only?.ids ?? null, gone)
+    const rendered = await this.inBrowser(doc, format, options, focus.size > 0 ? [...focus] : null, run, only?.ids ?? null, recording?.take ?? null, gone)
     return { bytes: rendered, mime, filename, renderer: 'browser', ...said, ...(only ? { only: only.shown } : {}) }
   }
 
@@ -1597,13 +1654,13 @@ export class Exporter {
     return this.browser
   }
 
-  private inBrowser(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run'], only: string[] | null, gone?: () => boolean): Promise<Uint8Array> {
-    const job = this.line.then(() => this.render(doc, format, options, focus, run, only, gone))
+  private inBrowser(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run'], only: string[] | null, take: string | null, gone?: () => boolean): Promise<Uint8Array> {
+    const job = this.line.then(() => this.render(doc, format, options, focus, run, only, take, gone))
     this.line = job.catch(() => undefined)
     return job
   }
 
-  private async render(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run'], only: string[] | null, gone?: () => boolean): Promise<Uint8Array> {
+  private async render(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run'], only: string[] | null, take: string | null, gone?: () => boolean): Promise<Uint8Array> {
     const appUrl = this.appUrl()
     if (!appUrl) {
       throw new ExportError(`A ${format} export is rendered by the web app, which has not been built yet. Run "npm run build" and try again.`, 503)
@@ -1671,6 +1728,7 @@ export class Exporter {
         focus,
         run,
         ...(only ? { only } : {}),
+        ...(take === null ? {} : { take }),
         settle: settleOfJob(settle),
         ...namesForPage(options.labelMode, { mode, camera: view, views: doc.views }, doc),
         ...layerNamesForPage(options.layerNames, { mode, camera: view, views: doc.views }),

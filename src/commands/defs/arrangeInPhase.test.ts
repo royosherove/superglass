@@ -64,10 +64,11 @@ function open(made: ArchDocument, phase: string | null, ids: string[]): ArchDocu
 afterEach(() => pressPhase(null))
 
 describe('Align and Space evenly while a shape stands in another place from a later phase on', () => {
-  it('Align of a zone in which such a shape rides changes nothing and says the sentence', () => {
+  it('Align of a zone in which such a shape rides, while the stage holds that phase and none is in hand, changes nothing and says the sentence', () => {
     const made = drawing(true)
     made.nodes.n_zone = { ...made.nodes.n_build, id: 'n_zone', kind: 'zone', concept: undefined, position: { ...made.nodes[REVIEW].position }, size: { width: 400, depth: 400, height: 0 } }
     const before = open(made, PILOT, ['n_zone', 'n_ticket'])
+    useDoc.getState().setPhaseForNew(null)
     runCommand('arrange.alignLeft')
     expect(doc()).toBe(before)
     expect(toasts()).toEqual([SAYS])

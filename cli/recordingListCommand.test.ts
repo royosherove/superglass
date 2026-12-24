@@ -1,10 +1,11 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { startServer } from '../server'
 import type { RunningServer } from '../server'
 import { keepTake } from '../server/recordings'
+import type { ListedTake } from '../server/recordings'
 import { KEPT_BY_A_SERVER, recordingsListed } from '../server/recordingsOfDrawing'
 import { EXIT } from './errors'
 import type { Io } from './io'
@@ -14,6 +15,23 @@ import { run } from './run'
  * `export --what recording`: the list of the recordings that a server keeps of a drawing, run in-process
  * against a server of these cases on a workspace of their own, in which five recordings are kept.
  */
+
+/**
+ * How many servers were started: by these cases, and by a command that starts one for an export. Where the cases
+ * name a folder with no app, the server that a command starts for one export is given that folder, so that a
+ * case holds the same on a checkout whose app is built and on one whose app is not.
+ */
+const servers = vi.hoisted(() => ({ started: 0, noApp: '' }))
+
+vi.mock('../server', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../server')>()
+  const startServer: typeof real.startServer = (asked = {}) => {
+    servers.started += 1
+    const forOneExport = servers.noApp !== '' && asked.watch === false
+    return real.startServer(forOneExport ? { ...asked, appDir: servers.noApp } : asked)
+  }
+  return { ...real, startServer }
+})
 
 let root: string
 let dir: string
@@ -76,10 +94,10 @@ describe('export --what recording', () => {
     expect(ofARun.out + other.out).toBe('')
   })
 
-  it('has one format: any other is refused in the sentence of the table before the server is asked', async () => {
-    const film = await command(['export', 'canal-basin', '--what', 'recording', '--format', 'mp4', '--out', '-', '--server', running.url])
-    expect(film.code).toBe(EXIT.usage)
-    expect(film.err).toContain('--what recording: The list of kept recordings is exported as md, not as mp4.')
+  it('has the list and the kinds of a film: any other format is refused in the sentence of the table before the server is asked', async () => {
+    const picture = await command(['export', 'canal-basin', '--what', 'recording', '--format', 'png', '--out', '-', '--server', running.url])
+    expect(picture.code).toBe(EXIT.usage)
+    expect(picture.err).toContain('--what recording: A kept recording is exported as md, mp4, gif or webm, not as png.')
   })
 
   it('is refused on a folder with no server: nothing is kept there, and the sentence says how a server is started', async () => {
@@ -99,5 +117,58 @@ describe('export --what recording', () => {
     const entry = lines.slice(lines.findIndex((line) => line.startsWith('  --what recording')), lines.findIndex((line) => line.startsWith('  --what open-factory')))
     expect(entry).toHaveLength(3)
     expect(Math.max(...entry.map((line) => line.length))).toBeLessThanOrEqual(109)
+  })
+})
+
+describe('export --what recording as a film, asked of a server whose app is not built', () => {
+  let bare: RunningServer
+  let kept: ListedTake
+  let wrote: string
+
+  /** A film of the drawing asked of that server, with what stands beside it. */
+  const film = (kind: string, ...beside: string[]): ReturnType<typeof command> => command(['export', 'lock-gates', '--what', 'recording', '--out', path.join(wrote, `film.${kind}`), ...beside, '--server', bare.url])
+
+  beforeAll(async () => {
+    const [folder, noApp] = [path.join(root, 'ws-film'), path.join(root, 'no-app')]
+    wrote = path.join(root, 'wrote')
+    for (const made of [folder, noApp, wrote]) await mkdir(made)
+    servers.noApp = noApp
+    bare = await startServer({ dir: folder, port: 0, appDir: noApp, agents: false })
+    expect((await command(['new', 'Lock gates', '--server', bare.url])).code).toBe(EXIT.ok)
+    const listed = keepTake(folder, new Uint8Array(2048), { name: 'Lock gates', made: '2026-08-09T07:11:00.000Z', ms: 2500 })
+    if (typeof listed === 'string') throw new Error(`The recording was not kept: ${listed}.`)
+    kept = listed
+  })
+
+  afterAll(async () => {
+    servers.noApp = ''
+    await bare.close()
+  })
+
+  it.each(['mp4', 'gif', 'webm'])('reaches the server with its kind and the name of a recording, and passes every check there: %s', async (kind) => {
+    const asked = await film(kind, '--option', `take=${kept.take}`)
+    expect(asked.code).not.toBe(EXIT.ok)
+    expect(asked.err).toContain(`A ${kind} export is rendered by the web app, which has not been built yet.`)
+  })
+
+  it('is refused in the sentence of the server where take is no name of a recording', async () => {
+    const asked = await film('webm', '--option', 'take=the-last-one')
+    expect(asked.code).toBe(EXIT.refused)
+    expect(asked.err).toContain('"options.take" must be the name that the list of kept recordings gives a recording.')
+  })
+
+  it('is refused on a folder with no server in the sentence that says how one is started, and no server is started for it', async () => {
+    const before = servers.started
+    const alone = await command(['export', 'canal-basin', '--what', 'recording', '--out', path.join(wrote, 'alone.webm'), '--dir', dir])
+    expect(alone.code).toBe(EXIT.refused)
+    expect(alone.err).toContain(KEPT_BY_A_SERVER)
+    expect(servers.started).toBe(before)
+  })
+
+  it('leaves every other export on a folder with no server as it was: a server is started for the one export', async () => {
+    const before = servers.started
+    const clip = await command(['export', 'canal-basin', '--out', path.join(wrote, 'clip.webm'), '--dir', dir])
+    expect(clip.code).not.toBe(EXIT.ok)
+    expect(servers.started).toBe(before + 1)
   })
 })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { plainPage, rowClock } from '../testing/plainPage'
 import { startedStandIn } from '../testing/standInService'
-import { service } from '../testing/voiceServer'
+import { ownLine, service } from '../testing/voiceServer'
 import { LINES_AT_ONCE, LINE_MS, MOST_SOUND_BYTES } from './routes'
 
 const LINE = { provider: 'stand-in', voice: 'bright', text: 'Put a checker behind the planner.' }
@@ -11,7 +11,7 @@ async function road() {
   const clock = rowClock()
   const { speech, provider } = await startedStandIn()
   const url = await service({}, true, { providers: [provider], after: clock.after })
-  const next = (name: string) => fetch(`${url}/api/voice/aloud`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Superglass-Client': name }, body: JSON.stringify(LINE) })
+  const next = (name: string) => fetch(`${url}/api/voice/aloud`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Superglass-Client': name, ...ownLine(url) }, body: JSON.stringify(LINE) })
   return { clock, speech, url, next }
 }
 

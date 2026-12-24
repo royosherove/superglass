@@ -448,4 +448,12 @@ describe('a trace of OpenTelemetry whose attribute is named as a password is and
     expect(asCommand(text)).toEqual(goes(plainLines(text)))
     expect(asChat(text)).toEqual(goes(plainLines(text)))
   })
+
+  it.each(WRITINGS)('answers yes where the text under that name was hidden as the word REDACTED or as stars before the trace was written, and hands its text: %s', (writing) => {
+    for (const hidden of ['REDACTED', '*'.repeat(4)]) {
+      const text = madeTrace([says(ATTRIBUTE.key, hidden), says('parcel.belt', 'belt-4')], writing)
+      expect(asCommand(text)).toEqual(goes(plainLines(text)))
+      expect(asChat(text)).toEqual(goes(plainLines(text)))
+    }
+  })
 })
