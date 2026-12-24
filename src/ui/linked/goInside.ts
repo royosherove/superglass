@@ -11,8 +11,8 @@ import { useDoc } from '../../store/docStore'
  * where none is kept the question about downloading it is opened, from here and nowhere else (./kept.ts has
  * what follows the press). So this function is called by the handlers of a
  * person's own press alone: the pointer, the chip in a shape's corner, the command, the inspector, the Story
- * view's "Go inside", the menu of an end inside a shape, the row of a shape's card and the small 3D model
- * that stands over a shape. Whatever a program, a
+ * view's "Go inside", the menu of an end inside a shape, the row of a shape's card, the small 3D model
+ * that stands over a shape, and a reader's click on a shape of an embedded diagram. Whatever a program, a
  * film, a run or a reload drives calls `openDiagramOf` itself, which opens nothing for such a shape and asks
  * nothing.
  *

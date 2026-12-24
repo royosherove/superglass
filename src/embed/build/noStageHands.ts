@@ -7,6 +7,8 @@
  *   (src/embed/viewer/readerPress.ts), and a claimed press is nobody's;
  * - the click of a press that a thing which is not the drawing's own hands on (`takePress`): it is run where
  *   the press ends without having travelled, and nothing else is done with the press;
+ * - the click on a shape that holds a diagram: it goes inside, as a click on the mark in its corner does. A reader has
+ *   nothing else to do with a shape, and the mark alone is small for a finger;
  * - the hover: of the shapes and connectors that the pointer entered, the one in front, by the rule of the
  *   app (`frontmostHover`) and the app's word on what reacts;
  * - the probes of whoever draws work, loops and bands: nothing asks them here, so none is kept, and no loop
@@ -17,6 +19,7 @@
  */
 import type { ThreeEvent } from '@react-three/fiber'
 import { dragOfShapes } from '../../geometry/routing'
+import { canEnter } from '../../model/diagrams'
 import type { ID } from '../../model/types'
 import { stillAClick } from '../../pointer/gestures'
 import type * as App from '../../scene/interaction/controller'
@@ -28,6 +31,7 @@ import { getDoc } from '../../store/docStore'
 import { isLayerInert } from '../../store/selectors'
 import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
+import { goInsideByPress } from '../../ui/linked/goInside'
 import { stillCannot } from './stillCannot.ts'
 
 const cannot = stillCannot('take a thing of the drawing in hand')
@@ -50,7 +54,15 @@ const endedByTheClaim = (e: ThreeEvent<PointerEvent | MouseEvent>): void => {
   if (e.nativeEvent !== claimed) cannot()
 }
 
-export const nodePointerDown: typeof App.nodePointerDown = endedByTheClaim
+export const nodePointerDown: typeof App.nodePointerDown = (e, id) => {
+  endedByTheClaim(e)
+  const press = e.nativeEvent
+  if (!isPrimaryPress(press) || !canEnter(getDoc(), id)) return
+  clickOf(press, () => {
+    // The second click of a double one is not one more way in.
+    if (useUI.getState().diagramTransition === null) void goInsideByPress(id)
+  })
+}
 export const edgePointerDown: typeof App.edgePointerDown = endedByTheClaim
 export const nodeDoubleClick: typeof App.nodeDoubleClick = endedByTheClaim
 export const edgeDoubleClick: typeof App.edgeDoubleClick = endedByTheClaim
@@ -106,6 +118,8 @@ function publishHover(): void {
       routeOf: (id) => dragOfShapes.drawn(doc).get(id)?.samples,
     })
   }
+  // Over a shape that a click goes into, the hand says so. It is set on the page: the canvas is the mark's own to set.
+  document.body.style.cursor = next.nodeId !== null && canEnter(getDoc(), next.nodeId) ? 'pointer' : ''
   if (ui.hoveredNodeId !== next.nodeId || ui.hoveredEdgeId !== next.edgeId) ui.setHovered(next)
 }
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { ThreeEvent } from '@react-three/fiber'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { homeLoopsOf } from '../../model/homeLoop'
 import { LINKED_DIAGRAM_CONCEPT } from '../../model/linkedDiagram'
 import { sankeysOf } from '../../model/sankey'
@@ -9,10 +9,12 @@ import { CLICK_TRAVEL } from '../../pointer/gestures'
 import { loadSample, SAMPLES } from '../../samples'
 import * as controller from '../../scene/interaction/controller'
 import { useVisuals } from '../../scene/interaction/visuals'
+import { handToTheStage } from '../../scene/readersStage'
 import { holdReadOnly } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { useWorkspaceNames } from '../../ui/linkedDiagram/workspaceNames'
 import { holdStill } from '../viewer/holdStill'
+import { drawingOfTwoLevels, ELSEWHERE, MILL, SACKS } from '../viewer/insideTestkit'
 import * as noStageHands from './noStageHands.ts'
 
 /**
@@ -229,9 +231,9 @@ function takenPress(more: { button?: number } = {}) {
   return { press, event, click, answered: noStageHands.takePress(event, click) }
 }
 
-describe('a taken press on the still stage', () => {
-  const sends = (...events: PointerEvent[]): void => events.forEach((event) => window.dispatchEvent(event))
+const sends = (...events: PointerEvent[]): void => events.forEach((event) => window.dispatchEvent(event))
 
+describe('a taken press on the still stage', () => {
   it(`runs its click once where the press of the main button is let go no more than ${CLICK_TRAVEL} px from where it went down, with the place of the release`, () => {
     const { click, answered } = takenPress()
     expect(answered).toBe(false)
@@ -275,5 +277,50 @@ describe('a taken press on the still stage', () => {
     sends(pointerEvent('pointerup', 100))
     expect(click).not.toHaveBeenCalled()
     told.mockRestore()
+  })
+})
+
+describe('a click on a shape of a still stage', () => {
+  /** Presses a shape as the scene forwards it, and lets go `travel` px away. */
+  function clicks(shape: ID, { travel = 0, button = 0 } = {}): void {
+    const press = pointerEvent('pointerdown', 100, { button })
+    noStageHands.claimPointer(press)
+    noStageHands.nodePointerDown({ nativeEvent: press, stopPropagation: () => {} } as unknown as ThreeEvent<PointerEvent>, shape)
+    sends(pointerEvent('pointerup', 100 + travel, { button }))
+  }
+  const goesInside = vi.fn(async () => true)
+  beforeEach(() => {
+    goesInside.mockClear()
+    holdStill(drawingOfTwoLevels())
+    handToTheStage({ goesInside })
+  })
+  afterEach(() => {
+    handToTheStage({ goesInside: undefined })
+    useUI.setState({ diagramTransition: null })
+  })
+
+  it('goes into the diagram that the shape holds, by the way in of the reader', () => {
+    clicks(MILL)
+    expect(goesInside.mock.calls).toEqual([[MILL]])
+  })
+
+  it('opens nothing for a shape that holds none, a press that travelled, another button, and while a diagram is on its way in or out', () => {
+    clicks(SACKS)
+    clicks(ELSEWHERE)
+    clicks(MILL, { travel: CLICK_TRAVEL + 1 })
+    clicks(MILL, { button: 2 })
+    useUI.setState({ diagramTransition: 'entering' })
+    clicks(MILL)
+    expect(goesInside).not.toHaveBeenCalled()
+  })
+
+  it('has the hand of the pointer over such a shape and over no other', () => {
+    const hands = [MILL, SACKS].map((shape) => {
+      noStageHands.nodePointerEnter(shape)
+      const { cursor } = document.body.style
+      noStageHands.nodePointerLeave(shape)
+      return [cursor, document.body.style.cursor]
+    })
+    expect(hands).toEqual([['pointer', ''], ['', '']])
   })
 })

@@ -7,8 +7,10 @@ import { bridge } from '../../scene/bridge'
 import type { CameraApi } from '../../scene/bridge'
 import { aReaderLooks, handedToTheStage } from '../../scene/readersStage'
 import { LEAST_FRAME_FOR_CUBE } from '../../scene/stage/cubeShown'
+import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { useCardStands } from './card/shapeCard'
+import { drawingOfTwoLevels } from './insideTestkit'
 import { LINE_LEAVES, ROOM_FOR_THE_LINE, TurnHint } from './turnHint'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -117,6 +119,16 @@ describe('the line that says how to turn the view', () => {
     const finger = line()
     pointer('pointermove', 'mouse', document.documentElement)
     expect([finger, line()?.includes('right-drag')]).toEqual(['To turn the diagram, drag one finger sideways. Or tap the cube.', true])
+  })
+
+  it('says how to go inside only while a shape of the open diagram holds a diagram', () => {
+    const before = useDoc.getState().doc
+    act(() => useDoc.getState().setDocument(drawingOfTwoLevels()))
+    expect(line()).toMatch(/Or drag the cube\. Click a shape with a small mark in its corner to see inside it\.$/)
+    pointer('pointerdown', 'touch', window)
+    expect(line()).toMatch(/Tap a shape with a small mark/)
+    act(() => useDoc.getState().setDocument(before))
+    expect(line()).not.toContain('mark')
   })
 
   it('in a small frame waits to be asked, and in one with no room for the cube is not there', () => {
