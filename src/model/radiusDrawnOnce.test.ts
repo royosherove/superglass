@@ -42,7 +42,7 @@ describe('the radius that the stage asks of a shape', () => {
   })
 
   it('reads no style where the kind has no such corner', () => {
-    for (const kind of ['ellipse', 'zone', 'note', 'image', 'art', 'text'] satisfies ShapeKind[]) {
+    for (const kind of ['ellipse', 'note', 'image', 'art', 'text'] satisfies ShapeKind[]) {
       const { style, reads } = counted(12)
       expect(radiusDrawn(kind, SIZE, style)).toBeUndefined()
       expect(reads()).toBe(0)

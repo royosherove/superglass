@@ -13,12 +13,15 @@ import {
   HISTORY,
   isHistory,
   isNotPublished,
+  isPublishedTest,
   linkedFiles,
+  namedByATest,
   NOT_PUBLISHED,
   privateLooking,
   PUBLISHED_ELSEWHERE,
   refusals,
   sentencesOfAKind,
+  TESTS_THAT_MAY_NAME,
   textBytes,
   walkAdded,
   walkTracked,
@@ -649,8 +652,8 @@ describe('the guard on what is not published', () => {
       `writeFileSync(join(folder, '${NOTES}'), 'Notes.')`,
       `const made = { '${FOLDER}paper.md': 'A paper.' }`,
     ]
-    const walked = walkOf(context, { 'src/cites.test.ts': `${code.join('\n')}\n` })
-    expect(walked).toMatchObject({ read: ['src/cites.test.ts'], refusals: [] })
+    const walked = walkOf(context, { 'src/cites.ts': `${code.join('\n')}\n` })
+    expect(walked).toMatchObject({ read: ['src/cites.ts'], refusals: [] })
   })
 
   it('says one line for a place that a page both names and links', (context) => {
@@ -677,8 +680,117 @@ describe('the guard on what is not published', () => {
   it.for<[what: string, file: string, line: () => string]>([
     ['fifty thousand readers and imports', 'src/long.ts', () => `fetch(design); const y = require(z); import('${'a'.repeat(20)}'); `.repeat(50_000)],
     ['a page of fifty thousand names of other files, and their links', 'docs/long.md', () => 'docs/design.md and [more](more.md) and docs/designs/ '.repeat(50_000)],
+    ['a test of fifty thousand joined parts and names after them', 'src/long.test.ts', () => "join('docs', 'designs'); join('docs', page); it(`docs/${page}`); ".repeat(50_000)],
   ])('reads a long line once: %s', ([, file, line], context) => {
     expect(walkOf(context, { [file]: line() }).refusals).toEqual([])
+  })
+})
+
+describe('the guard on what a published test names', () => {
+  const [ELSEWHERE_FIRST, ELSEWHERE_REST] = ELSEWHERE.slice(0, -1).split('/')
+  const [PAPERS_FIRST, PAPERS_REST] = FOLDER.slice(0, -1).split('/')
+  const TEST = 'server/copies.test.ts'
+  const refused = (file: string, line: number, entry: string) =>
+    `${file}:${line}  a test that names ${entry}, which is not published: read a file that is published, or one that the test makes; a test that asks first whether the path is there, or holds its name as a word of a rule, has a row with its reason in \`TESTS_THAT_MAY_NAME\` of scripts/public-guard.mjs`
+
+  /** A test that copies a pack of the folder that is published elsewhere, and the same behind a question whether the folder is there. */
+  const COPIES = `import { cp } from 'node:fs/promises'\nawait cp(join(ROOT, '${ELSEWHERE}bpmn'), folder, { recursive: true })\n`
+  const ASKS_FIRST = `const pack = join(ROOT, '${ELSEWHERE}bpmn')\nif (found(pack)) await cp(pack, folder, { recursive: true })\n`
+
+  it('refuses a test that copies a folder that is not published, by its file, its line and the path', (context) => {
+    expect(walkOf(context, { [TEST]: COPIES }).refusals).toEqual([refused(TEST, 2, ELSEWHERE)])
+  })
+
+  it('passes the same test behind a question whether the folder is there, with its row on the list, and refuses it without the row', (context) => {
+    const mayName = [{ test: TEST, why: 'asks whether the folder is there before it copies it' }]
+    expect(walkOf(context, { [TEST]: ASKS_FIRST }, { mayName }).refusals).toEqual([])
+    expect(walkOf(context, { [TEST]: ASKS_FIRST }).refusals).toEqual([refused(TEST, 1, ELSEWHERE)])
+  })
+
+  it('fails for a row of the list that excuses nothing', (context) => {
+    const mayName = [{ test: TEST, why: 'asks first' }]
+    expect(walkOf(context, { [TEST]: 'export {}\n' }, { mayName }).refusals).toEqual([`${TEST}  a row of \`TESTS_THAT_MAY_NAME\` that excuses nothing: take it out of scripts/public-guard.mjs`])
+  })
+
+  it.for<[how: string, code: string, line: number, entry: string]>([
+    ['a template with one name in it, and the rest in a table', `const from = (folder) => new URL(\`../${ELSEWHERE_FIRST}/\${folder}\`, import.meta.url)\nconst PACKS = [['packs/hello', 2], ['${ELSEWHERE_REST}/bpmn', 16]]`, 1, ELSEWHERE],
+    ['quoted parts that a comma joins', `const pack = join(ROOT, '${ELSEWHERE_FIRST}', '${ELSEWHERE_REST}', 'bpmn')`, 1, ELSEWHERE],
+    ['quoted parts that a plus joins', `const pack =\n  ROOT + '/${ELSEWHERE_FIRST}/' + "${ELSEWHERE_REST}/bpmn"`, 2, ELSEWHERE],
+    ['a name after a comma, and the rest quoted alone', `const PACKS = ['${ELSEWHERE_REST}']\nconst from = (folder) => join(ROOT, '${ELSEWHERE_FIRST}', folder)`, 2, ELSEWHERE],
+    ['a name after a plus', `const paper = '${PAPERS_REST}/paper.md'\nconst text = read('${PAPERS_FIRST}/' + paper)`, 2, FOLDER],
+    ['a file of the list in two parts', `const [test] = ['${ELSEWHERE_FILE.slice(ELSEWHERE_FILE.indexOf('/') + 1)}']\nconst text = read(\`${ELSEWHERE_FILE.slice(0, ELSEWHERE_FILE.indexOf('/'))}/\${test}\`)`, 2, ELSEWHERE_FILE],
+  ])('refuses a path in parts that a reader joins: %s', ([, code, line, entry], context) => {
+    expect(walkOf(context, { 'src/reads.test.ts': `${code}\n` }).refusals).toEqual([refused('src/reads.test.ts', line, entry)])
+  })
+
+  it('reads no comment and no title of a case, and refuses the same path in the code under them', (context) => {
+    const code = [
+      `// The lens is one for all views (${FOLDER}spec.md, 5.2), and ${NOT_PUBLISHED[0]} says why.`,
+      '/**',
+      ` * The run of a part, as ${FOLDER}core.md has it: 'quoted' there.`,
+      ' */',
+      `describe('the lens (${FOLDER}spec.md, 2.7 and 5.1)', () => {`,
+      `  it.each(ROWS)("reads %s as ${FOLDER}spec.md says", (row) => {})`,
+      `  it.skipIf(process.platform === 'win32')(\`keeps ${NOT_PUBLISHED[0]} out\`, () => {})`,
+      '  it.for([',
+      '    [1, 2],',
+      `  ])('holds %i as ${FOLDER}core.md has it', () => {})`,
+      `  it('reads the paper', () => expect(read('${FOLDER}spec.md')).toBe('')) // As ${FOLDER}spec.md has it.`,
+      '})',
+    ]
+    expect(walkOf(context, { 'e2e/lens.spec.ts': `${code.join('\n')}\n` }).refusals).toEqual([refused('e2e/lens.spec.ts', 11, FOLDER)])
+  })
+
+  it('holds a published test alone: no other file, and no test that is published elsewhere', (context) => {
+    const walked = walkOf(context, { 'src/copies.ts': COPIES, 'docs/copies.test.mjs': COPIES, [ELSEWHERE_FILE]: COPIES, [`${ELSEWHERE}bpmn/pack.json`]: '{}\n' })
+    expect(walked.refusals).toEqual([])
+  })
+
+  it.each<[path: string, held: boolean]>([
+    ['src/model/kept.test.ts', true],
+    ['src/ui/Bar.test.tsx', true],
+    ['e2e/phases.spec.ts', true],
+    ['scripts/build.test.mjs', true],
+    ['src/testing/time.ts', false],
+    ['src/latest.ts', false],
+    ['docs/page.test.ts', false],
+    [ELSEWHERE_FILE, false],
+  ])('takes a file of the folders of code for a published test by its name: %s', (path, held) => {
+    expect(isPublishedTest(path)).toBe(held)
+  })
+
+  it.for([
+    `const pack = join(ROOT, '${ELSEWHERE_FIRST}/packs/hello')`,
+    `const from = (folder) => join(ROOT, '${ELSEWHERE_FIRST}', folder)\nconst PACKS = ['packs/hello']`,
+    `const page = read(\`${PAPERS_FIRST}/\${name}\`)\nconst NAMES = ['${PAPERS_REST}s/one.md', '${PAPERS_REST}.md']`,
+    `const made = join(folder, 'more', '${PAPERS_FIRST}', '${PAPERS_REST}-notes')`,
+    `const copy = 'more/${FOLDER}paper.md'`,
+  ])('takes another path for none of the list: %s', (code, context) => {
+    expect(walkOf(context, { 'src/reads.test.ts': `${code}\n` }).refusals).toEqual([])
+  })
+
+  it('says one line for a line of a test that both opens and names such a path', (context) => {
+    const walked = walkOf(context, { 'src/reads.test.ts': `const notes = readFileSync('${NOT_PUBLISHED[0]}', 'utf8')\n` })
+    expect(walked.refusals).toEqual(['src/reads.test.ts:1  a file or a folder that is not published: leave it out, or use one that is published'])
+  })
+
+  it('says one line for a line of a test that names several entries, with each of them', (context) => {
+    const walked = walkOf(context, { 'src/reads.test.ts': `const made = ['${FOLDER}one.md', '${NOT_PUBLISHED[0]}', '${FOLDER}two.md']\n` })
+    expect(walked.refusals).toEqual([refused('src/reads.test.ts', 1, `${FOLDER} and ${NOT_PUBLISHED[0]}`).replace('which is', 'which are')])
+  })
+
+  it('says each place of a text by its line and its entry, in the order of the lines', () => {
+    const text = `const a = '${NOT_PUBLISHED[1]}'\n// ${NOT_PUBLISHED[0]}\nconst b = ['${FOLDER}one.md', '${NOT_PUBLISHED[0]}']\n`
+    expect(namedByATest(text)).toEqual([
+      { line: 1, entry: NOT_PUBLISHED[1] },
+      { line: 3, entry: FOLDER },
+      { line: 3, entry: NOT_PUBLISHED[0] },
+    ])
+  })
+
+  it('lists five tests of this repository, each with its reason', () => {
+    expect(TESTS_THAT_MAY_NAME.map(({ test }) => test)).toEqual(['cli/host/installed.test.ts', 'server/packShapesHanded.test.ts', 'src/nameGuard.test.ts', 'src/nameWrite.test.ts', 'src/publicGuard.test.ts'])
+    for (const { why } of TESTS_THAT_MAY_NAME) expect(why).toMatch(/^[a-z][^.]{20,120}$/)
   })
 })
 

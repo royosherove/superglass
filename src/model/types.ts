@@ -109,7 +109,7 @@ export interface NodeStyle {
   fillDirection?: string
   /** How the name of this shape is shown, whatever the drawing says for the others (./labelFloats.ts). Absent: as the drawing has it. A word equal to the drawing's is kept. */
   labelMode?: LabelMode
-  /** How round the corners are, in world units: over 0 up to 50,000 (./radiusWord.ts). Absent: as the kind has them. Never stored as 0. Answered for a box and a rounded box; any other shape keeps the word. */
+  /** How round the corners are, in world units: over 0 up to 50,000 (./radiusWord.ts). Absent: as the kind has them. Never stored as 0. Answered for a box, a rounded box and a zone; any other shape keeps the word. */
   radius?: number
 }
 

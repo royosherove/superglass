@@ -9,7 +9,7 @@ import { FREEHAND_ROLE } from './freehand'
 import { homeLoopBox, homeLoopHeadPath } from './homeLoops'
 import { clipPolyline, readableParts, typicalNameSize } from './parts'
 import { flatten, pathBox } from './path'
-import { zoneDashes } from './symbols'
+import { symbolParts, zoneDashes } from './symbols'
 import type { FlatConnector, FlatDiagram } from './types'
 
 // These tests are about cutting a diagram into parts, not about routing: connectors run straight from centre
@@ -339,6 +339,20 @@ describe('readableParts', () => {
       // The wall's band is cut with its zone: it runs along the cut frame's own edge.
       expect(cut.parts.map((part) => part.role)).toEqual(['wall', 'body'])
       expect(Math.max(...cut.parts[0].path.flatMap((c) => ('x' in c ? [c.x] : [])))).toBeCloseTo(cut.width / 2, 6)
+    }
+  })
+
+  it('cuts a zone that says a corner radius with the corner of the whole zone, at most half of what is left of it', () => {
+    const doc = grid(12, 1)
+    const zone = createNode({ id: 'zone', layerId: 'x', kind: 'zone', x: 2200, z: 0, size: { width: 4800, depth: 300 }, label: 'Everything', style: { radius: 90 } })
+    doc.nodes.zone = { ...zone, layerId: doc.layers[0].id }
+    const parts = readableParts(buildFlatDiagram(doc), ROOM, MIN_SCALE)
+    expect(parts.length).toBeGreaterThan(1)
+    for (const part of parts) {
+      const cut = shapesOf(part).find((s) => s.id === 'zone')!
+      expect(cut.width).toBeLessThan(4800)
+      expect(cut.parts.map((piece) => piece.path)).toEqual(symbolParts('zone', cut.width, cut.height, undefined, 90).map((piece) => piece.path))
+      expect(cut.parts.map((piece) => piece.path)).not.toEqual(symbolParts('zone', cut.width, cut.height).map((piece) => piece.path))
     }
   })
 

@@ -1,6 +1,6 @@
 /**
  * HOW ROUND THE CORNERS OF A BOX ARE: one word on the style of a shape, `radius`, a number in world units. It
- * is optional and never written as 0. Every shape keeps the word; a box and a rounded box answer it. The word
+ * is optional and never written as 0. Every shape keeps the word; a box, a rounded box and a zone answer it. The word
  * is held as it was written: a shape that is made smaller keeps it, and what is drawn is asked anew. This file
  * is the one place that reads the word: its bounds, the kinds that answer, the radius that a shape draws, the
  * reader of a style that came from outside, and the hands that lay the word and take it off.
@@ -17,7 +17,7 @@ export interface SaysRadius {
 }
 
 /** The kinds whose corners follow the word. */
-const ANSWERS: readonly ShapeKind[] = ['box', 'roundedBox']
+const ANSWERS: readonly ShapeKind[] = ['box', 'roundedBox', 'zone']
 
 /** Whether the corners of a shape of this kind follow the word. */
 export function answersRadius(kind: ShapeKind): boolean {

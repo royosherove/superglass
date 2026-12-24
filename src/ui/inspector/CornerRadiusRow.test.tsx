@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cornerRadius } from '../../geometry/outline'
+import { bodyOutlines } from '../../geometry/shapes3d'
 import { becomeOutline } from '../../model/become'
 import { CONCEPTS, createDocument, createNode, KINDS } from '../../model/defaults'
 import { answersRadius, RADIUS_BOUNDS, radiusDrawn } from '../../model/radiusWord'
@@ -14,7 +15,7 @@ import { useDoc } from '../../store/docStore'
 import { ROW_WORDS } from '../shapeColours/words'
 import { CornerRadiusRow } from './CornerRadiusRow'
 import ROW_SOURCE from './CornerRadiusRow.tsx?raw'
-import { CORNER_RADIUS, CORNER_RADIUS_OF_SHAPES, drawnLessSays, REMOVE_CORNER_RADIUS, squareCornersSay } from './cornerRadiusWords'
+import { CORNER_RADIUS, CORNER_RADIUS_OF_SHAPES, drawnLessSays, REMOVE_CORNER_RADIUS, SQUARE_ZONE_SAYS, squareCornersSay } from './cornerRadiusWords'
 import WORDS_SOURCE from './cornerRadiusWords.ts?raw'
 import { ShapeColours } from './shapeBodies'
 
@@ -41,14 +42,14 @@ const DEAF: Record<ID, Made> = {
   lens: { kind: 'ellipse', radius: 9 },
   plaque: { kind: 'text', radius: 9 },
   crest: { kind: 'crest', radius: 9 },
-  reef: { kind: 'zone', radius: 9 },
 }
+/** A zone of the lighthouse that says no radius. */
+const REEF: Made = { kind: 'zone', width: 600, depth: 400 }
 /** The labels of the body over each of them, as they stood before the row was mounted. */
 const LABELS_WITHOUT: Record<ID, string[]> = {
   lens: ['Fill', 'Border', 'Text colour', 'Text size', 'Opacity'],
   plaque: ['Border', 'Text colour', 'Text size', 'Opacity'],
   crest: ['Fill', ROW_WORDS.nameUnder, 'Text size', 'Opacity'],
-  reef: ['Fill', 'Border', 'Dashes', 'Text colour', 'Text size', 'Opacity'],
 }
 
 let host: HTMLDivElement
@@ -125,7 +126,7 @@ describe('the row "Corner radius" of the Design tab', () => {
     expect(host.querySelectorAll('.k-field')).toHaveLength(LABELS_WITHOUT[id].length)
   })
 
-  it('is not there over all four together', () => {
+  it('is not there over all three together', () => {
     open(DEAF)
     expect(host.textContent).toBe('')
     open(DEAF, true)
@@ -251,6 +252,7 @@ describe('the row "Corner radius" of the Design tab', () => {
     expect(drawnLessSays(RADIUS_BOUNDS.most)).toContain(String(RADIUS_BOUNDS.most))
     expect(drawnLessSays().length).toBeLessThanOrEqual(48)
     expect(squareCornersSay(KINDS.box.name).length).toBeLessThanOrEqual(48)
+    expect(SQUARE_ZONE_SAYS.length).toBeLessThanOrEqual(48)
   })
 
   it('60000 typed writes the most, minus 5 typed over 24 takes the word off, and letters are put back', () => {
@@ -295,6 +297,87 @@ describe('the row "Corner radius" of the Design tab', () => {
     // The word as a key of a style, as a name between marks, or assigned: the one writer of the model alone lays it.
     expect(source).not.toMatch(/\bradius\s*:|\.radius\s*=(?!=)|['"`]radius['"`]/)
     expect(source).not.toMatch(/\bbox\b|roundedBox/i)
+  })
+})
+
+describe('the row "Corner radius" over a zone', () => {
+  const hints = () => [...host.querySelectorAll('.k-field__hint')].map((line) => line.textContent)
+
+  it('stands once, right after Dashes: it says the corner of 14 of the kind and shows no Remove', () => {
+    open({ reef: REEF }, true)
+    expect(labels()).toEqual(['Fill', 'Border', 'Dashes', CORNER_RADIUS, 'Text colour', 'Text size', 'Opacity'])
+    expect(number()?.value).toBe('14')
+    expect(removeButton()).toBeNull()
+    expect(hints()).toEqual([])
+  })
+
+  it('60 typed over a zone and a box together lands on both in one step, and Undo takes it off both', () => {
+    open({ reef: REEF, keeper: KEEPER })
+    const before = steps()
+    type('60')
+    expect([style('reef').radius, style('keeper').radius]).toEqual([60, 60])
+    expect(steps()).toBe(before + 1)
+    act(() => useDoc.getState().undo())
+    expect([says('reef'), says('keeper')]).toEqual([false, false])
+  })
+
+  it('Remove gives a zone that says 60 its usual corner in one step, and Arrow Up from 14 writes 15', () => {
+    open({ reef: { ...REEF, radius: 60 } })
+    const before = steps()
+    act(() => removeButton()?.click())
+    expect(says('reef')).toBe(false)
+    expect(steps()).toBe(before + 1)
+    expect(number()?.value).toBe('14')
+    step('ArrowUp')
+    expect(style('reef').radius).toBe(15)
+  })
+
+  it('250 on a short side of 400 reads 250 and the hint says the 200 that is drawn', () => {
+    open({ reef: { ...REEF, radius: 250 } })
+    expect(number()?.value).toBe('250')
+    expect(hints()).toEqual([drawnLessSays(200)])
+  })
+
+  it('0 typed over a zone that says none writes nothing, reads 14 and brings the line of a zone, not the line that names a kind', () => {
+    open({ reef: REEF })
+    const [before, drawing] = [steps(), written()]
+    type('0')
+    expect([steps(), written()]).toEqual([before, drawing])
+    expect(number()?.value).toBe('14')
+    expect(hints()).toEqual(['For square corners on a zone, type 0.1'])
+    expect(hints()).toEqual([SQUARE_ZONE_SAYS])
+  })
+
+  it('the line of a zone is true: 0.1 typed lands as 0.1 in one step, the line is gone and the corner of the zone is square to a tenth of a unit', () => {
+    open({ reef: REEF })
+    type('0')
+    const before = steps()
+    type('0.1')
+    expect(style('reef').radius).toBe(0.1)
+    expect(steps()).toBe(before + 1)
+    expect(number()?.value).toBe('0.1')
+    expect(hints()).toEqual([])
+    const { kind, size } = useDoc.getState().doc.nodes.reef
+    const [outline] = bodyOutlines(kind, size.width, size.depth, radiusDrawn(kind, size, style('reef')))
+    expect(Math.max(...outline.map((p) => Math.hypot(p.x, p.z)))).toBeGreaterThan(Math.hypot(size.width / 2, size.depth / 2) - 0.1)
+  })
+
+  it('0 typed over a zone beside a plain rounded shape brings the line that names the kind; beside a shape with square corners the line of a zone', () => {
+    open({ reef: REEF, lantern: LANTERN })
+    type('0')
+    expect(hints()).toEqual([squareCornersSay(KINDS.box.name)])
+    open({ reef: REEF, keeper: KEEPER })
+    type('0')
+    expect(hints()).toEqual([SQUARE_ZONE_SAYS])
+  })
+
+  it('0 typed over a zone that says 60 takes the word off in one step and the line of a zone stands', () => {
+    open({ reef: { ...REEF, radius: 60 } })
+    const before = steps()
+    type('0')
+    expect(says('reef')).toBe(false)
+    expect(steps()).toBe(before + 1)
+    expect(hints()).toEqual([SQUARE_ZONE_SAYS])
   })
 })
 

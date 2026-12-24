@@ -51,7 +51,7 @@ import { complaintOf, scrubbedParser } from './scrub'
 import { createSetup } from './setup'
 import { changeForTurn, keepStyle, MOST_STYLE_BODY, putBack, readStyle, styleAnswer, styleAsked, styleSaid, suggestedAsked, toolRefused } from './style'
 import type { StyleAsk, StyleDeed } from './style'
-import { NOT_IN_THIS_DRAWING, presentRefused } from './presentHold'
+import { NOT_IN_THIS_DRAWING, presentRefused, WINDOW_NOT_IN_THIS_DRAWING, windowRefused } from './presentHold'
 import { chooseWeb, NO_WEB, webGiven } from './web'
 import type { WebGiven } from './web'
 
@@ -136,6 +136,8 @@ export interface AgentService {
   atWork: () => AtWork[]
   /** Why the agent of this chat may not start a presentation in this diagram now (./presentHold.ts), in a sentence for the agent; null when it may. */
   presentRefused: (chatId: string, diagram: string) => string | null
+  /** Why the agent of this chat may not open a window of the app in this diagram now (./presentHold.ts), in a sentence for the agent; null when it may. */
+  windowRefused: (chatId: string, diagram: string) => string | null
   /** Stops every agent that is running. Called when the server closes. */
   close: () => Promise<void>
 }
@@ -1387,6 +1389,17 @@ export function createAgentService(context: AgentContext): AgentService {
   }
 
   /**
+   * What the agent of a chat is answered where it asks, in a diagram, for a thing that is held to a typed turn
+   * (./presentHold.ts): `elsewhere` where its running turn is about another diagram, else what `refused` says of
+   * the message of that turn.
+   */
+  const heldToTypedTurn = (chatId: string, diagram: string, elsewhere: string, refused: typeof presentRefused): string | null => {
+    const { chat, turn } = runningTurnOf(chatId)
+    if (turn && chat?.diagram !== diagram) return elsewhere
+    return refused(turn?.message ?? null, turn?.suggested)
+  }
+
+  /**
    * Sets the person's style guide as a request asks (./style.ts): by the person's own hand (Settings), by "Put
    * back" beside a turn's change, or by the agent's tool, which is held to its rule: only in a running turn of
    * its chat about a diagram, whose message names the style guide. Answers why not, or null.
@@ -1428,12 +1441,9 @@ export function createAgentService(context: AgentContext): AgentService {
 
   return {
     atWork,
-    // Held to the running turn of that chat about that diagram (`runningTurnOf`), as the style guide's tool is (`setStyleNow`).
-    presentRefused(chatId, diagram) {
-      const { chat, turn } = runningTurnOf(chatId)
-      if (turn && chat?.diagram !== diagram) return NOT_IN_THIS_DRAWING
-      return presentRefused(turn?.message ?? null, turn?.suggested)
-    },
+    // Both held to the running turn of that chat about that diagram (`heldToTypedTurn`), as the style guide's tool is (`setStyleNow`).
+    presentRefused: (chatId, diagram) => heldToTypedTurn(chatId, diagram, NOT_IN_THIS_DRAWING, presentRefused),
+    windowRefused: (chatId, diagram) => heldToTypedTurn(chatId, diagram, WINDOW_NOT_IN_THIS_DRAWING, windowRefused),
     async handle(req, res, parts, query) {
       const method = req.method ?? 'GET'
       const allow = (...methods: string[]): void => {

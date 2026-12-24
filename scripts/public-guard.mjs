@@ -7,7 +7,8 @@
 // and does today, and the guard fails at a sentence of four other kinds, by its page and its line. It fails
 // too where the list of parts at the head of a page is not the page's parts, and where `docs/README.md` does
 // not link a page of `docs/`. And it fails where a file imports or opens what the list `NOT_PUBLISHED` names,
-// and where a page names or links it: a public repository does not hold those files.
+// and where a page names or links it: a public repository does not hold those files. A test runs there too, so
+// the code of a published test does not name them either, unless `TESTS_THAT_MAY_NAME` has the test.
 // `node scripts/public-guard.mjs --added <commit>` reads only the lines that the commits since that one add, and
 // refuses the notes of the project's builders in them as well. Its test is src/publicGuard.test.ts.
 
@@ -316,9 +317,6 @@ function pagesHeldTo({ allowed }) {
   }
 }
 
-/** What the pages of this repository are held to: its sentences that stay. */
-const OWN_RULES = { allowed: ALLOWED_SENTENCES }
-
 // A page may list its parts at its head, so that a reader sees all of them before the first. A row of such a
 // list is a list item that stands before the page's first heading of two hashes and begins with a link to a
 // place on the page itself. A link inside a sentence, an item that begins with other words and an item that
@@ -521,6 +519,15 @@ function importedOrOpened(path, text) {
   return [...new Set(linesOf(text, places))].map((line) => notPublishedAt(path, line))
 }
 
+/** Where a path begins: not after a letter, a digit, `_`, `-`, `.` or a folder's name and its slash. */
+const PATH_BEGINS = '(?<![\\w.-])(?<![\\w-]/)'
+/** Where a name ends: not before more letters of a name. */
+const NAME_ENDS = '(?!\\.?[\\w-])'
+/** An entry without the slash that says it is a folder. */
+const stemOf = (entry) => (entry.endsWith('/') ? entry.slice(0, -1) : entry)
+/** The shape of an entry where a path begins: a file by its whole name, a folder with or without its last slash, its letters written by `written`. */
+const entryShape = (entry, written = lettersOf) => `${written(stemOf(entry))}${entry.endsWith('/') ? '' : '(?!/)'}`
+
 /**
  * A page names what is not published by the letters of an entry where a path begins: a file by its whole name,
  * a folder with or without its last slash; not after a letter, a digit, `_`, `-`, `.` or a folder's name and its
@@ -529,8 +536,104 @@ function importedOrOpened(path, text) {
 const namedOf = (entries) => ({
   kind: OF_WHAT_IS_NOT_PUBLISHED,
   instead: LEAVE_IT_OUT,
-  shape: new RegExp(`(?<![\\w.-])(?<![\\w-]/)(?:${entries.map((entry) => (entry.endsWith('/') ? lettersOf(entry.slice(0, -1)) : `${lettersOf(entry)}(?!/)`)).join('|')})(?!\\.?[\\w-])`, 'g'),
+  shape: new RegExp(`${PATH_BEGINS}(?:${entries.map((entry) => entryShape(entry)).join('|')})${NAME_ENDS}`, 'g'),
 })
+
+// A test of a published checkout runs where no file of the list is: one that reads such a file passes in the
+// working repository and fails there. So the code of a test names no entry of the list, whole or in parts that
+// a reader joins, unless `TESTS_THAT_MAY_NAME` has the test with its reason. A comment and the title of a case
+// open nothing, and pass.
+
+/**
+ * The tests that name what is not published, each with its reason: the test asks first whether the path is
+ * there, or holds the name as a word of a rule and opens nothing. A row that excuses nothing fails the guard.
+ */
+export const TESTS_THAT_MAY_NAME = [
+  { test: 'cli/host/installed.test.ts', why: 'makes a folder of that name in a repository of its own making' },
+  { test: 'server/packShapesHanded.test.ts', why: 'asks whether each folder of examples is there before it copies it' },
+  { test: 'src/nameGuard.test.ts', why: 'hands made paths to the rules of names, and makes a checkout of its own that holds such files' },
+  { test: 'src/nameWrite.test.ts', why: 'holds the sentence that names the history, and makes a checkout of its own that holds such files' },
+  { test: 'src/publicGuard.test.ts', why: 'pins the lists, and makes checkouts of its own that hold such files' },
+]
+
+const CODE_FOLDERS = ['src/', 'server/', 'cli/', 'mcp/', 'e2e/', 'scripts/']
+/** Whether a path is a published test: a file of the folders of code whose name says `test` or `spec` before its ending. */
+export const isPublishedTest = (path) => CODE_FOLDERS.some((folder) => path.startsWith(folder)) && /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(path) && !isNotPublished(path)
+
+const blank = (letters) => letters.replace(/[^\n]/g, ' ')
+// A comment, or a quoted text: a quote ends with its line, a template where its mark closes it.
+const COMMENT_OR_QUOTED = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\[\s\S])*`/g
+// The title of a case or of a group: the first quoted text of `describe`, `it` or `test`, also after `.each(…)` and its like, and after a table that closes with `])`.
+const TITLE = /(?:\b(?:describe|it|test)(?:\.\w+)*(?:\([^()\n]*\))?|\]\))\(\s*(?:'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\[\s\S])*`)/g
+/** The code of a test with its comments and its titles made blank, letter for letter: every line keeps its number. */
+const codeAlone = (text) => text.replace(COMMENT_OR_QUOTED, (found) => (found.startsWith('/') ? blank(found) : found)).replace(TITLE, blank)
+
+const QUOTE = '[\'"`]'
+/** Where two parts of a path meet: at a slash, or where a quoted part ends and the next begins after a comma or a plus. */
+const JOINT = `(?:/|/?${QUOTE}\\s*[,+]\\s*${QUOTE}/?)`
+/** A path's letters, each slash a joint. */
+const inParts = (path) => path.split('/').map(lettersOf).join(JOINT)
+/** After the first parts of a path, a name that stands for the rest: `${name}` in a template, or a name after a plus or a comma. */
+const A_NAME_FOLLOWS = `(?:/\\$\\{|/?${QUOTE}\\s*[,+]\\s*[A-Za-z_$])`
+
+/** How a test may name each entry: `whole`, the entry with its parts joined; `cut`, each way to write its first parts before a name, with its other parts as a quoted text begins with them. */
+const NAMED_BY_A_TEST = NOT_PUBLISHED.map((entry) => {
+  const parts = stemOf(entry).split('/')
+  /** The entry from one of its parts on, a folder with its last slash. */
+  const from = (nth) => entry.split('/').slice(nth).join('/')
+  return {
+    entry,
+    parts,
+    whole: new RegExp(`${PATH_BEGINS}${entryShape(entry, inParts)}${NAME_ENDS}`, 'g'),
+    cut: parts.slice(1).map((_, nth) => ({
+      first: new RegExp(`${PATH_BEGINS}${inParts(parts.slice(0, nth + 1).join('/'))}${A_NAME_FOLLOWS}`, 'g'),
+      rest: new RegExp(`${QUOTE}/?${entryShape(from(nth + 1), inParts)}${NAME_ENDS}`),
+    })),
+  }
+})
+
+/** Each place where the code of a test names an entry of the list, by its line and the entry, in the order of the lines. */
+export function namedByATest(text) {
+  const named = NAMED_BY_A_TEST.filter(({ parts }) => parts.every((part) => text.includes(part)))
+  if (named.length === 0) return []
+  const code = codeAlone(text)
+  const places = named.flatMap(({ entry, whole, cut }) => {
+    const firsts = cut.flatMap(({ first, rest }) => (rest.test(code) ? [...code.matchAll(first)] : []))
+    return [...code.matchAll(whole), ...firsts].map(({ index }) => ({ index, entry }))
+  })
+  places.sort((one, other) => one.index - other.index)
+  const lines = linesOf(code, places.map(({ index }) => index))
+  return places.map(({ entry }, nth) => ({ line: lines[nth], entry }))
+}
+
+const A_ROW_OF_ITS_OWN = 'a test that asks first whether the path is there, or holds its name as a word of a rule, has a row with its reason in `TESTS_THAT_MAY_NAME` of scripts/public-guard.mjs'
+/** The file and the line that a refusal begins with, up to the blanks after them. */
+const fileAndLine = (refusal) => refusal.slice(0, refusal.indexOf('  ') + 2)
+/** One line for a line of a test, with every entry that it names. */
+const namedByATestAt = (path, line, entries) =>
+  `${path}:${line}  a test that names ${withAnd(entries)}, which ${entries.length === 1 ? 'is' : 'are'} not published: read a file that is published, or one that the test makes; ${A_ROW_OF_ITS_OWN}`
+
+/**
+ * Holds the published tests of a walk to a list of those that may name what is not published: `read` says one
+ * line for each line of another test that names it, `rest` one for each row that excused nothing.
+ */
+function testsHeldTo(mayName) {
+  const excused = new Set()
+  return {
+    read(path, text) {
+      if (!isPublishedTest(path)) return []
+      const named = namedByATest(text)
+      if (named.length === 0) return []
+      if (mayName.some(({ test }) => test === path)) {
+        excused.add(path)
+        return []
+      }
+      const entriesOn = (line) => [...new Set(named.filter((one) => one.line === line).map(({ entry }) => entry))]
+      return [...new Set(named.map(({ line }) => line))].map((line) => namedByATestAt(path, line, entriesOn(line)))
+    },
+    rest: () => mayName.filter(({ test }) => !excused.has(test)).map(({ test }) => `${test}  a row of \`TESTS_THAT_MAY_NAME\` that excuses nothing: take it out of scripts/public-guard.mjs`),
+  }
+}
 /** What a list bars to a page: `held`, the four kinds and a name of an entry, sentence by sentence; `leadsTo`, whether a link leads to an entry. */
 const barredBy = (entries) => ({ held: [...SENTENCES, namedOf(entries)], leadsTo: leadsTo(entries) })
 const NOTHING_NOT_PUBLISHED = barredBy(NOT_PUBLISHED)
@@ -568,12 +671,16 @@ export function textBytes(folder, path) {
   return bytes.subarray(0, 8000).includes(0) ? null : bytes
 }
 
+/** What this repository is held to: its sentences that stay, and its tests that may name what is not published. */
+const OWN_RULES = { allowed: ALLOWED_SENTENCES, mayName: TESTS_THAT_MAY_NAME }
+
 /**
  * Reads every tracked text file of a checkout but those of `HISTORY`, and says which of those the checkout
  * tracks. Each page that it reads (a file whose name ends in `.md`) is held to the four kinds as well, by this
  * repository's allowed sentences where a caller gives no others, and to its own list of parts; the index of
  * `docs/` is held to the pages under it. No file that it reads imports or opens what is not published, and no
- * page names or links it: a page that is published elsewhere may name and link its own files. A folder that is
+ * page names or links it: a page that is published elsewhere may name and link its own files. No published test
+ * names it in its code, but those that the rules list. A folder that is
  * no git checkout is not walked, and the answer says why. A checkout in which git names no file throws: reading
  * nothing is no pass.
  */
@@ -582,6 +689,7 @@ export function walkTracked(folder = ROOT, rules = OWN_RULES) {
   if (!tracked) return { skipped: 'This folder is not a git checkout, so there are no tracked files to read.' }
   const walked = { tracked, notPublished: tracked.filter(isHistory), read: [], bytes: 0, refusals: [] }
   const pages = pagesHeldTo(rules)
+  const tests = testsHeldTo(rules.mayName ?? [])
   const index = indexHeld()
   for (const path of tracked) {
     const bytes = isHistory(path) ? null : textBytes(folder, path)
@@ -591,13 +699,16 @@ export function walkTracked(folder = ROOT, rules = OWN_RULES) {
     const text = bytes.toString('utf8')
     for (const line of refusals(path, text)) walked.refusals.push(line)
     if (!path.endsWith('.md')) {
-      for (const line of importedOrOpened(path, text)) walked.refusals.push(line)
+      const opened = importedOrOpened(path, text)
+      // One line for a place: where a line imports or opens such a path, that is said and the name is not said again.
+      const named = tests.read(path, text).filter((line) => !opened.some((other) => other.startsWith(fileAndLine(line))))
+      for (const line of [...opened, ...named]) walked.refusals.push(line)
       continue
     }
     for (const line of [...pages.read(path, text), ...listFaults(path, text)]) walked.refusals.push(line)
     index.read(path, text)
   }
-  for (const line of [...pages.rest(), ...index.rest()]) walked.refusals.push(line)
+  for (const line of [...pages.rest(), ...tests.rest(), ...index.rest()]) walked.refusals.push(line)
   return walked
 }
 

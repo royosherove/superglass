@@ -6,6 +6,21 @@
   only the small mark in its corner did, which is hard to hit with a finger. The pointer is a hand
   over such a shape, its mark beats for the first seconds of a diagram that plays, and the line that
   says how to turn the diagram says how to go inside too. "Out", or Escape, brings you back.
+- A zone can have rounder or squarer corners. Select a zone and type a number in the row "Corner
+  radius" of the Design tab, or write `radius` into the style of a zone in a drawing file, through
+  an agent or with `superglass apply`. Its wall, its dashes and every saved file (SVG, PDF,
+  PowerPoint, 3D model) go round the same corner. A drawing whose zones already said `radius` draws
+  them with that corner from now on. An older copy of the app keeps the word and draws the usual
+  corner.
+- The agent in the chat of the app can open a window for you. Type "show me the shortcuts", "open
+  the tutorials" or "take me to the packs in Settings" and the window opens on your page. It does
+  this only when you typed the message yourself: a suggestion that you only pressed opens no
+  window, and the chat says why.
+- An agent that you connected can open a window of the app for you. Ask it to "show me the
+  shortcuts", "open the tutorials" or "take me to the packs in Settings" and the window opens on your
+  page, where your own key or menu row would have put it. From a terminal it is
+  `superglass view <diagram> window shortcuts`. The window opens and nothing else happens, and
+  nothing opens over a window that is already open or while you type.
 
 ## 0.11.0
 

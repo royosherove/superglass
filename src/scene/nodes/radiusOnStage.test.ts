@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { freehandOutline } from '../../freehand/outline'
 import { strokesOf } from '../../freehand/pieces'
@@ -5,11 +7,13 @@ import { cornerRadius, footprintOutline, pointInOutline } from '../../geometry/o
 import { bodyOutlines, flatTop, outlineHeight } from '../../geometry/shapes3d'
 import { strokeRibbon } from '../../geometry/strokeRibbon'
 import { createNode } from '../../model/defaults'
-import type { NodeItem, Size3 } from '../../model/types'
+import type { NodeItem, Size3, Vec2 } from '../../model/types'
 import { outlineOf, outlineOnStage } from '../interaction/footprint'
-import { LINE_LIFT, outlineByHand, withFill } from './freehandLine'
+import { ZONE_GRIP_OUTSIDE } from './constants'
+import { LINE_LIFT, outlineByHand, withFill, zoneDashesByHand } from './freehandLine'
 import { holdFacePiece } from './shapeFacePiece'
 import { wireByHand } from './wireLine'
+import { zoneBorderBand } from './zoneBorderBand'
 
 const SIZE: Size3 = { width: 200, depth: 100, height: 24 }
 const RADIUS = 30
@@ -27,7 +31,9 @@ function nearest(points: ArrayLike<number>, x: number, z: number): number {
 }
 
 describe('what the pointer reads of a shape whose style says a radius', () => {
-  it('is the outline with round corners for a box and a rounded box, and the outline of the kind for the rest', () => {
+  it('is the outline with round corners for a box, a rounded box and a zone, and the outline of the kind for the rest', () => {
+    expect(outlineOf(crate('zone', RADIUS))).toEqual(footprintOutline('box', SIZE.width, SIZE.depth, RADIUS))
+    expect(outlineOf(crate('zone'))).toEqual(footprintOutline('zone', SIZE.width, SIZE.depth))
     expect(outlineOf(crate('box', RADIUS))).toEqual(footprintOutline('box', SIZE.width, SIZE.depth, RADIUS))
     expect(outlineOf(crate('roundedBox', RADIUS))).toEqual(footprintOutline('box', SIZE.width, SIZE.depth, RADIUS))
     expect(outlineOf(crate('ellipse', RADIUS))).toEqual(footprintOutline('ellipse', SIZE.width, SIZE.depth))
@@ -84,6 +90,55 @@ describe('the line and the wire by hand of a box whose style says a radius', () 
     const lines = filled.positions.subarray(outline.positions.length)
     expect(lines.length).toBeGreaterThan(0)
     expect(nearest(lines, SIZE.width / 2, SIZE.depth / 2)).toBeGreaterThan(RADIUS * (Math.SQRT2 - 1) * 0.6)
+  })
+})
+
+describe('a zone whose style says a radius, under the pen and under a press', () => {
+  const YARD: Size3 = { width: 600, depth: 400, height: 2 }
+  const ROUND = 60
+  /** A place as far in from both sides of the south-east corner of the yard. */
+  const fromCorner = (inward: number): Vec2 => ({ x: YARD.width / 2 - inward, z: YARD.depth / 2 - inward })
+  /** Whether a press from above at a place lands on the band of the border of the yard. */
+  const takesPress = (place: Vec2, radius?: number): boolean => {
+    const { outer, floor } = zoneBorderBand(YARD, 1, radius)
+    return pointInOutline(outer, place) && !pointInOutline(floor, place)
+  }
+
+  it('the pen draws its line and its dashes round the corner that it says', () => {
+    const clear = ROUND * (Math.SQRT2 - 1)
+    const dashes = zoneDashesByHand(YARD, 2, 1, 'dashed')
+    for (const line of [outlineByHand('n-yard', 'zone', YARD, 2, 1, undefined, ROUND), outlineByHand('n-yard', 'zone', YARD, dashes.wide, 1, dashes, ROUND)]) {
+      expect(line).not.toBeNull()
+      expect(nearest(line!.positions, YARD.width / 2, YARD.depth / 2)).toBeGreaterThan(clear * 0.6)
+    }
+    expect(nearest(outlineByHand('n-yard', 'zone', YARD, dashes.wide, 1, dashes)!.positions, YARD.width / 2, YARD.depth / 2)).toBeLessThan(clear * 0.6)
+  })
+
+  it('every line that the stage asks of the pen is asked with the radius of the shape', () => {
+    const source = readFileSync(fileURLToPath(new URL('./NodeMesh.tsx', import.meta.url)), 'utf8')
+    const asked = source.split('\n').filter((line) => /\boutlineByHand\(/.test(line))
+    expect(asked.length).toBeGreaterThanOrEqual(2)
+    for (const line of asked) expect(line).toMatch(/, radius\)/)
+  })
+
+  it('a press 8 in from both sides of a corner lands on a zone that says no radius and misses one that says 60', () => {
+    expect(takesPress(fromCorner(8))).toBe(true)
+    expect(takesPress(fromCorner(8), ROUND)).toBe(false)
+    // The place lies farther outside the arc than the grip reaches.
+    expect(Math.hypot(ROUND - 8, ROUND - 8) - ROUND).toBeGreaterThan(ZONE_GRIP_OUTSIDE)
+  })
+
+  it('a press on the wall where the diagonal meets it lands on both, and one in the middle of the floor on neither', () => {
+    const onTheArc = fromCorner(ROUND - (ROUND - 8) * Math.SQRT1_2)
+    expect(takesPress(onTheArc, ROUND)).toBe(true)
+    expect(takesPress(fromCorner(8 * Math.SQRT1_2 + 14 * (1 - Math.SQRT1_2)))).toBe(true)
+    for (const radius of [undefined, ROUND]) expect(takesPress({ x: 0, z: 0 }, radius)).toBe(false)
+  })
+
+  it('the band of a zone that says no radius is the band of today, and a radius past half the short side is half the short side', () => {
+    expect(zoneBorderBand(YARD, 1)).toEqual(zoneBorderBand(YARD, 1, undefined))
+    expect(zoneBorderBand(YARD, 1).outline).toEqual(bodyOutlines('zone', YARD.width, YARD.depth)[0])
+    expect(zoneBorderBand(YARD, 1, 50_000)).toEqual(zoneBorderBand(YARD, 1, YARD.depth / 2))
   })
 })
 

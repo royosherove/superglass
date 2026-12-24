@@ -112,7 +112,7 @@ function addPresetBody(slide: Slide, shape: FlatShape, label: FlatLabel | null, 
       addBody(
         slide,
         'roundRect',
-        { ...base, rectRadius: adjust(cornerRadius(kind, width, height)), margin: insets(title.west, title.north * 0.75, title.east, 0, m) },
+        { ...base, rectRadius: adjust(cornerRadius(kind, width, height, shape.radius)), margin: insets(title.west, title.north * 0.75, title.east, 0, m) },
         label,
         m,
         link,

@@ -1,11 +1,12 @@
 import { memo, useEffect, useMemo } from 'react'
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Matrix4, Mesh, PlaneGeometry, Vector3 } from 'three'
 import type { Intersection, Ray, Raycaster } from 'three'
-import { bodyOutlines, footprintSolid, nodeParts, offsetOutline, releaseNodeParts, retainNodeParts } from '../../geometry/shapes3d'
-import { bandSolid, floorSeenThroughWall, ZONE_WALLS_USUAL, zoneWallThick, zoneWallTop } from '../../geometry/zoneWall'
+import { footprintSolid, nodeParts, releaseNodeParts, retainNodeParts } from '../../geometry/shapes3d'
+import { bandSolid, floorSeenThroughWall, ZONE_WALLS_USUAL, zoneWallTop } from '../../geometry/zoneWall'
 import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
 import type { ShapeKind, Size3, Vec2 } from '../../model/types'
-import { ZONE_GRIP_INSIDE, ZONE_GRIP_OUTSIDE } from './constants'
+import { ZONE_GRIP_OUTSIDE } from './constants'
+import { zoneBorderBand } from './zoneBorderBand'
 
 /** A 1 × 1 square lying on the ground, facing up. */
 const UNIT_FLOOR = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
@@ -105,23 +106,22 @@ function raycastSeenThrough(halfWidth: number, halfDepth: number, outline: reado
 
 /**
  * A band along a zone's border, standing as high as the zone's wall: a press on the wall reaches the zone from
- * above and, on the wall's face, from a low camera. It reaches as far into the zone as the wall is wide, and the
- * grip's own width at the least. The inside of a zone stays free for clicking and dragging on what is in it,
+ * above and, on the wall's face, from a low camera. It goes round the corner that the zone draws
+ * (`zoneBorderBand`). The inside of a zone stays free for clicking and dragging on what is in it,
  * also where it is seen through the near wall's top.
  */
-function BorderTarget({ size }: { size: Size3 }) {
+function BorderTarget({ size, radius }: Pick<NodePickTargetProps, 'size' | 'radius'>) {
   const { width, depth, height } = size
   const walls = useZoneWallsInUse()
   const { band, raycast } = useMemo(() => {
-    const outline = bodyOutlines('zone', width, depth)[0]
     const zone = { width, depth, height }
-    const floor = offsetOutline(outline, Math.max(ZONE_GRIP_INSIDE, zoneWallThick(zone, walls)))
-    const { positions, indices } = bandSolid(offsetOutline(outline, -ZONE_GRIP_OUTSIDE), floor, zoneWallTop(zone, walls))
+    const { outline, outer, floor } = zoneBorderBand(zone, walls, radius)
+    const { positions, indices } = bandSolid(outer, floor, zoneWallTop(zone, walls))
     return {
       band: new BufferGeometry().setAttribute('position', new Float32BufferAttribute(positions, 3)).setIndex(indices),
       raycast: raycastSeenThrough(width / 2 + ZONE_GRIP_OUTSIDE, depth / 2 + ZONE_GRIP_OUTSIDE, outline, floor),
     }
-  }, [width, depth, height, walls])
+  }, [width, depth, height, walls, radius])
   useEffect(() => () => band.dispose(), [band])
   return (
     <mesh geometry={band} visible={false} raycast={raycast}>
@@ -140,7 +140,7 @@ function BorderTarget({ size }: { size: Size3 }) {
  */
 export const NodePickTarget = memo(function NodePickTarget({ kind, size, radius, footprint, top }: NodePickTargetProps) {
   if (footprint) return <SolidTarget footprint={footprint} height={top ?? size.height} />
-  if (kind === 'zone') return <BorderTarget size={size} />
+  if (kind === 'zone') return <BorderTarget size={size} radius={radius} />
   if (kind === 'text') return <FootprintTarget size={size} y={0.1} />
   if (kind === 'person') return <FootprintTarget size={size} y={size.height} />
   return <BodyTarget kind={kind} size={size} radius={radius} />

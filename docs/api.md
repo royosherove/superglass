@@ -996,7 +996,7 @@ any other shape refuses it), `layer` (default: the ground layer),
 `height`), `style` (`fill`, `stroke`, `strokeWidth`, `textColor`, `fontSize`, `bold`, `italic`, `opacity`;
 `glow`, a number over 0 up to 1: how strongly a soft halo in the shape's own colour is drawn round it; `null`
 or `0` takes it off;
-`radius`, a number over 0 up to 50,000: how round the corners of a box or a rounded box are, in the units of
+`radius`, a number over 0 up to 50,000: how round the corners of a box, a rounded box or a zone are, in the units of
 `size`; any other kind of shape keeps the word and draws no round corner, and the answer says so; `null` or
 `0` takes it off: `{ "op": "updateShape", "shape": "n1", "style": { "radius": 12 } }`;
 `markColor`, the colour of the mark drawn on the shape, which is the sign of an icon tile or a picture's own
@@ -4585,7 +4585,10 @@ agent of a chat names it. With it, a list that holds `"present": true` is answer
 chat has a turn running whose message the person typed themselves: `Not started: the agent starts a presentation
 only while it answers a message that the person typed themselves. Do not try again in this turn. Tell the person
 that they can ask you for a presentation in a message of their own.` Turning a slide and ending a presentation are
-always taken.
+always taken. A list that holds an `open` is held the same way, with a sentence of its own: `Not opened: the agent
+opens a window only while it answers a message that the person typed themselves. Do not try again in this turn.
+Tell the person to ask for it in a message of their own.` Where that turn is about another diagram, the answer is
+403 as well. As in every list, the `open` goes alone.
 
 #### `"report": true`: what the tab did, and what the person now sees
 

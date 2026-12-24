@@ -9,7 +9,7 @@ import { FACTORY_VIEW_IDS } from '../src/api'
 import type { UiAction, UiFactoryLens } from '../src/api'
 import { show, showBare, showId } from '../src/api/fields'
 import { noPhasesSaid } from '../src/api/phasesSaid'
-import { BREAKPOINT_VERBS, droppedSaid, EVERY_PHASE, FLOW_VERBS, isAddedViewId, leftUnopened, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, PHASE_STEPS, phaseFromOutside, phaseStepOf, POSE_LIKE, presentsAlone, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, slideAsked, SLIDE_WORDS, stepOrNamedSaid, toldBack, ZOOM_PERCENT } from '../src/api/view'
+import { BREAKPOINT_VERBS, droppedSaid, EVERY_PHASE, FLOW_VERBS, isAddedViewId, leftUnopened, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, PHASE_STEPS, phaseFromOutside, phaseStepOf, POSE_LIKE, presentsAlone, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, slideAsked, SLIDE_WORDS, stepOrNamedSaid, toldBack, WINDOW_WORDS, ZOOM_PERCENT } from '../src/api/view'
 import type { ShapeIsField, ShowOnlyField, UiSlide } from '../src/api/view'
 import type { ArchDocument, Projection } from '../src/model/types'
 import type { Connection } from './backend'
@@ -153,16 +153,17 @@ const afterPage = (sent: Awaited<ReturnType<ArchClient['sendUi']>>): { only: str
 
 /** Registers the nine tools of the view, in the order in which the list of tools says them. */
 export function registerViewTools(server: McpServer, given: ViewToolsGiven): void {
-  const { onDiagram, say, diagramId, shapeIs, shapeState, PROJECTIONS_ASKED } = given
+  const { onDiagram, ownChat, say, diagramId, shapeIs, shapeState, PROJECTIONS_ASKED } = given
 
   /**
    * Sends view actions to the tabs showing a diagram, asks what the page did with them, and says what happened and what the person now sees.
    * `done` is the first sentence of the answer, or makes it from the actions as the server sent them on, with shapes by id.
    * Where a page left another diagram of the workspace unopened, the line that says where the list was done is not said.
+   * `chat`: the chat of this agent, named for a list that the server holds to a turn of that chat; what the server then refuses is the error of the tool.
    */
-  const sendView = (id: string, actions: UiAction[] | Array<Record<string, unknown>>, diagram: string | undefined, done: string | ((sent: readonly UiAction[]) => string)): Promise<CallToolResult> =>
+  const sendView = (id: string, actions: UiAction[] | Array<Record<string, unknown>>, diagram: string | undefined, done: string | ((sent: readonly UiAction[]) => string), chat?: string): Promise<CallToolResult> =>
     onDiagram(id, async (client, name) => {
-      const sent = await client.sendUi(name, actions, diagram, true)
+      const sent = await client.sendUi(name, actions, diagram, true, chat)
       const page = afterPage(sent)
       const where = leftUnopened(sent) ? '' : `\n${seenBy(sent, client.urlOf(name))}`
       return say('only' in page ? page.only : `${typeof done === 'string' ? done : done(sent.actions)}${where}${page.ends}`)
@@ -285,7 +286,7 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
     {
       title: 'Change how the diagram is looked at',
       description:
-        `Change the user's view of the diagram: the flat 2D view or the 3D view, a viewpoint in 3D (iso, top, front, side), and what fills the view (everything, the selection, or the shapes you name). For "show it in 3D", "look from the top", "zoom to the payment services", "fit everything", "zoom in", "go to the Data layer", "move a bit to the left", "turn it a little to the left", "show it without perspective". A zone is a shape: name it in "frame" to go to it and what stands in it. Give any of them: the view and the viewpoint come first, then what is framed, then "zoom", "pan", "orbit" and "projection". The answer ends with what the person now sees; while they drag, type or turn the view themselves, the command waits for their hand, and while they present their view is left alone and the answer says so (show_scenario drives a talk). This moves their camera, not the diagram; to keep a camera position in the diagram use the operation saveView. In the Basic interface it also drives the data flow: "flow" plays, pauses or stops it, and "flowOnly" shows only the data that the shapes you name send, like a click on their rows in the colour legend above the play bar. "phase" puts a phase of the drawing in hand on the canvas, and "pose" lays the whole camera in one step. "phase": ${STEPS_SAID} step one phase on or back, and the answer names the phase now in hand. There it records too: "record" starts or stops a take of what happens on the canvas, plays it or discards it. For "open the checkout diagram", "drawing" alone brings another diagram of the workspace to the front.`,
+        `Change the user's view of the diagram: the flat 2D view or the 3D view, a viewpoint in 3D (iso, top, front, side), and what fills the view (everything, the selection, or the shapes you name). For "show it in 3D", "look from the top", "zoom to the payment services", "fit everything", "zoom in", "go to the Data layer", "move a bit to the left", "turn it a little to the left", "show it without perspective". A zone is a shape: name it in "frame" to go to it and what stands in it. Give any of them: the view and the viewpoint come first, then what is framed, then "zoom", "pan", "orbit" and "projection". The answer ends with what the person now sees; while they drag, type or turn the view themselves, the command waits for their hand (a window never waits: it opens at once or is dropped), and while they present their view is left alone and the answer says so (show_scenario drives a talk). This moves their camera, not the diagram; to keep a camera position in the diagram use the operation saveView. In the Basic interface it also drives the data flow: "flow" plays, pauses or stops it, and "flowOnly" shows only the data that the shapes you name send, like a click on their rows in the colour legend above the play bar. "phase" puts a phase of the drawing in hand on the canvas, and "pose" lays the whole camera in one step. "phase": ${STEPS_SAID} step one phase on or back, and the answer names the phase now in hand. There it records too: "record" starts or stops a take of what happens on the canvas, plays it or discards it. For "open the checkout diagram", "drawing" alone brings another diagram of the workspace to the front. For "show me the shortcuts" or "open the tutorials", "window" opens a window of the app on the person's page, and "windowAt" says where in it ("packs" in Settings).`,
       inputSchema: z.strictObject({
         id: diagramId,
         mode: z.enum(['2d', '3d']).optional().describe('"2d": flat, from above, like a classic diagram. "3d": the layers stacked in space.'),
@@ -326,11 +327,26 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
         diagram: viewDiagram,
         // Any text is taken here: the server refuses what is no id of a diagram, with the sentence the other doors give.
         drawing: z.string().optional().describe('Another diagram of the workspace, by its id (list_diagrams shows them): it comes to the front in the tab it has, or opens in a new tab beside the one the person is on. Alone: give no other argument with it.'),
+        window: z
+          .enum(WINDOW_WORDS)
+          .optional()
+          .describe('A window of the app, opened on the page of the person where their own key or menu row opens it: "shortcuts" (the keyboard shortcuts), "tutorials" (their list), "settings", "roadmap" (of a drawing with phases), "factoryFolders" (those of the workspace), "explanationPicture" (the picture that explains the selected item, large). Nothing else is done, and nothing opens over a window that stands. Alone, or with "windowAt".'),
+        // Any text is taken here: the server refuses what is no place, with the sentence the other doors give.
+        windowAt: z.string().optional().describe('Where "window" opens. With "settings": a tab ("general", "look", "agent", "packs") or a part ("zoneWalls", "cardStay", "connections", "textSize", "hearing", "voice"). With "tutorials": the id of one tutorial: the list opens at its row and the tutorial is not started. No other window takes it.'),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (asked) => {
-      const { id, mode, viewpoint, frame, layers, keepZoom, saved, pose, zoom, pan, orbit, projection, phase, flow, flowOnly, record, diagram, drawing } = asked
+      const { id, mode, viewpoint, frame, layers, keepZoom, saved, pose, zoom, pan, orbit, projection, phase, flow, flowOnly, record, diagram, drawing, window, windowAt } = asked
+      if (window !== undefined || windowAt !== undefined) {
+        if ([mode, viewpoint, frame, layers, keepZoom, saved, pose, zoom, pan, orbit, projection, phase, flow, flowOnly, record, diagram, drawing].some((other) => other !== undefined)) {
+          throw new Error('"window" goes alone, or with "windowAt": it opens a window of the app, and every other argument is about the view of the diagram. Send them in a call of their own.')
+        }
+        if (window === undefined) throw new Error('"windowAt" says where a window opens: send "window" with it.')
+        // What became of it is the page's to say: the window by its title, or why it did not open.
+        // Under its chat the server holds the window to a turn that the person typed.
+        return sendView(id, [{ type: 'open', what: window, ...(windowAt === undefined ? {} : { at: windowAt }) }], undefined, `Asked for the window "${window}".`, ownChat)
+      }
       if (record !== undefined) {
         if ([mode, viewpoint, frame, layers, keepZoom, saved, pose, zoom, pan, orbit, projection, phase, flow, flowOnly, diagram, drawing].some((other) => other !== undefined)) {
           throw new Error('"record" goes alone: it starts, stops, plays or discards a take. Send what changes the view in a call of its own.')

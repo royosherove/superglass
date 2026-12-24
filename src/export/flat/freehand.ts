@@ -100,7 +100,7 @@ export interface DrawnShape {
   kind: ShapeKind
   width: number
   depth: number
-  /** The corner radius that a box or a rounded box draws (`FlatShape.radius`): its ring goes round that corner. */
+  /** The corner radius that a box, a rounded box or a zone draws (`FlatShape.radius`): its ring goes round that corner. */
   radius?: number
   /** The dash that a zone says: its frame of dashes is then ONE pass of the pen in the pattern of that frame. */
   dash?: ShapeDash

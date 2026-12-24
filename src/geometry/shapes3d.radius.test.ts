@@ -60,7 +60,7 @@ describe('a body with no radius handed in', () => {
     expect(reachInCorner(seenFromAbove(nodeParts('box', SIZE).fill), RADIUS)).toBeCloseTo(RADIUS * Math.SQRT2, 3)
   })
 
-  it.each(['ellipse', 'diamond', 'zone', 'note', 'cylinder', 'person'] as const)('a %s handed a radius is the body, the outline and the top that it is without', (kind) => {
+  it.each(['ellipse', 'diamond', 'note', 'cylinder', 'person'] as const)('a %s handed a radius is the body, the outline and the top that it is without', (kind) => {
     expect(nodeParts(kind, SIZE, 2, ZONE_WALLS_USUAL, undefined, undefined, RADIUS)).toBe(nodeParts(kind, SIZE, 2))
     expect(outlineLoops(kind, SIZE, RADIUS)).toBe(outlineLoops(kind, SIZE))
     expect(bodyOutlines(kind, SIZE.width, SIZE.depth, RADIUS)).toEqual(bodyOutlines(kind, SIZE.width, SIZE.depth))
@@ -167,12 +167,12 @@ describe('a body with a radius handed in', () => {
 })
 
 describe('the outlines of a shape whose style says a radius', () => {
-  it('follow the radius on a box and on a rounded box, and on no other kind', () => {
+  it('follow the radius on a box, on a rounded box and on a zone, and on no other kind', () => {
     const shape = (kind: 'box' | 'roundedBox' | 'ellipse' | 'zone') => ({ kind, size: SIZE, style: { radius: RADIUS } })
     expect(nodeOutlines(shape('box'))).toEqual(bodyOutlines('box', SIZE.width, SIZE.depth, RADIUS))
     expect(nodeOutlines(shape('roundedBox'))).toEqual(bodyOutlines('box', SIZE.width, SIZE.depth, RADIUS))
     expect(nodeOutlines(shape('ellipse'))).toEqual(bodyOutlines('ellipse', SIZE.width, SIZE.depth))
-    expect(nodeOutlines(shape('zone'))).toEqual(bodyOutlines('zone', SIZE.width, SIZE.depth))
+    expect(nodeOutlines(shape('zone'))).toEqual(bodyOutlines('box', SIZE.width, SIZE.depth, RADIUS))
     expect(nodeOutlines({ kind: 'box', size: SIZE })).toEqual(bodyOutlines('box', SIZE.width, SIZE.depth))
   })
 })

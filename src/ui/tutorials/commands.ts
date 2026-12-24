@@ -43,6 +43,17 @@ function openList(at: { id?: string; view?: FactoryView } | null = null): void {
 }
 
 /** The keys of "Tutorials": the chord a Mac reaches without fn (with Cmd: it types nothing in a field), then the function key. */
+/**
+ * Opens the list for a program that asks for the window, at the row of one tutorial where `id` names it. It
+ * never closes the list and starts no tutorial. False while a tutorial is being started: the list does not
+ * open for the person then either.
+ */
+export function openListFor(id?: string): boolean {
+  if (starting() || (running() && opening())) return false
+  openList(id === undefined ? null : { id })
+  return true
+}
+
 const TUTORIALS_KEYS = ['Alt+Mod+/', 'F1']
 
 /**

@@ -185,6 +185,13 @@ export type UiAction =
    * the one in front. Nothing a person has open is closed. The last action of its list; it goes to one page.
    */
   | { type: 'openDrawing'; drawing: string }
+  /**
+   * Puts a window of the app on the page of the person, where their own key or row of a menu puts it (`what`: one
+   * of `WINDOW_WORDS`), and does nothing else: no window is closed, nothing is started, and nothing is opened over
+   * a window that stands. `at`: beside Settings one of `SETTINGS_PLACES`, beside the tutorials the id of the one
+   * whose row the list stands at. The one action of its list; it goes to one page.
+   */
+  | { type: 'open'; what: UiWindow; at?: string }
   /** Shows a short message. */
   | { type: 'toast'; message: string; tone?: 'info' | 'success' | 'error' }
   /**
@@ -223,7 +230,7 @@ export type UiAction =
    */
   | { type: 'record'; do: UiRecordVerb }
 
-export const UI_ACTION_TYPES = ['select', 'showOnly', 'showAll', 'focusLayers', 'view', 'openDiagram', 'closeDiagram', 'openDrawing', 'toast', 'factory', 'playback', 'breakpoint', 'flow', 'record'] as const
+export const UI_ACTION_TYPES = ['select', 'showOnly', 'showAll', 'focusLayers', 'view', 'openDiagram', 'closeDiagram', 'openDrawing', 'open', 'toast', 'factory', 'playback', 'breakpoint', 'flow', 'record'] as const
 
 /** The words that turn the slide of a presentation: to the next one, to the one before, and to the start. */
 export const SLIDE_WORDS = ['next', 'back', 'first'] as const
@@ -287,6 +294,24 @@ export const LONGEST_FLOW_NAME = 200
 /** What a `record` action does: the presses of the button at the corner of Record. */
 export const RECORD_VERBS = ['start', 'stop', 'play', 'discard'] as const
 export type UiRecordVerb = (typeof RECORD_VERBS)[number]
+/**
+ * The windows of the app that an `open` action names: this list and no other, by these words. A window in which
+ * the key Enter alone saves a file or makes a download (Export, the design document, the business case) is not
+ * in it: the person opens those themselves.
+ */
+export const WINDOW_WORDS = ['shortcuts', 'tutorials', 'settings', 'roadmap', 'factoryFolders', 'explanationPicture'] as const
+export type UiWindow = (typeof WINDOW_WORDS)[number]
+/** Why a list that holds an `open` beside any other action is refused whole, before it or behind it: by the reader of a list, and by a page that such a list reaches. */
+export const OPEN_STANDS_ALONE = 'the window takes the keyboard of the person, at once or not at all: send "open" alone, as the one action of its list.'
+/** Why a list that holds an `open` is refused where it names another diagram than the page shows: the stage would go there first, and the window would come up after that. By the server, and by a page that such a list reaches. */
+export const OPEN_NAMES_NO_OTHER_DIAGRAM = 'A window of the app opens over the diagram that the page shows, at once or not at all: name no other diagram beside "open".'
+/** Where Settings opens for an `open` action that says `at`: its four tabs, then six of its parts. */
+export const SETTINGS_PLACES = ['general', 'look', 'agent', 'packs', 'zoneWalls', 'cardStay', 'connections', 'textSize', 'hearing', 'voice'] as const
+export type UiSettingsPlace = (typeof SETTINGS_PLACES)[number]
+/** The longest id of a tutorial that an `open` action names. */
+export const LONGEST_TUTORIAL_ID = 80
+/** What the id of a tutorial is made of: letters alone. */
+const TUTORIAL_ID = new RegExp(`^[A-Za-z]{1,${LONGEST_TUTORIAL_ID}}$`)
 /** How a page with the tab Record on says its take stands: none yet, being recorded, held after Stop, being played, being saved as a film. */
 export const RECORD_STATES = ['ready', 'recording', 'held', 'playing', 'saving'] as const
 /** The longest take that a page says, in seconds: no take is longer. */
@@ -375,9 +400,9 @@ export function refusedBecause(sentence: string): string {
 }
 
 /** The actions that are held back while a page presents, unless they carry `evenPresenting: true`: the ones that change the person's view, and those of `TO_ONE_PAGE`, which are no part of a talk and take no `evenPresenting`. A scenario, the playback and a message are how an agent drives a talk, and are obeyed. */
-export const HELD_WHILE_PRESENTING: ReadonlyArray<UiAction['type']> = ['view', 'select', 'showOnly', 'focusLayers', 'openDiagram', 'closeDiagram', 'openDrawing', 'breakpoint']
-/** The actions that go to one page alone, the one whose view the server holds: a breakpoint, which that page keeps, and another diagram of the workspace, which opens among the tabs of one page. */
-export const TO_ONE_PAGE: ReadonlyArray<UiAction['type']> = ['breakpoint', 'openDrawing']
+export const HELD_WHILE_PRESENTING: ReadonlyArray<UiAction['type']> = ['view', 'select', 'showOnly', 'focusLayers', 'openDiagram', 'closeDiagram', 'openDrawing', 'open', 'breakpoint']
+/** The actions that go to one page alone, the one whose view the server holds: a breakpoint, which that page keeps, another diagram of the workspace, which opens among the tabs of one page, and a window of the app, which one person reads. */
+export const TO_ONE_PAGE: ReadonlyArray<UiAction['type']> = ['breakpoint', 'openDrawing', 'open']
 
 /**
  * Whether an action, as it came over the network, goes to one page alone: one of `TO_ONE_PAGE`, or the opening
@@ -1055,6 +1080,20 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         if (raw.drawing.length > LONGEST_FOUND_ID) return fail(`"drawing" is ${raw.drawing.length} letters long: the id of a diagram is ${LONGEST_FOUND_ID} at the most.`)
         if (index < list.length - 1) return fail('another diagram comes to the stage, and an action after it would be about that one: send "openDrawing" last in its list.')
         return { type: 'openDrawing', drawing: raw.drawing }
+      }
+      case 'open': {
+        known(['what', 'at'])
+        const what = WINDOW_WORDS.find((word) => word === raw.what)
+        if (what === undefined) return fail(`"what" must be one of ${WINDOW_WORDS.map((word) => `"${word}"`).join(', ')}, not ${show(raw.what)}.`)
+        if (list.length > 1) return fail(OPEN_STANDS_ALONE)
+        if (raw.at === undefined) return { type: 'open', what }
+        if (what === 'settings') {
+          const place = SETTINGS_PLACES.find((one) => one === raw.at)
+          return place === undefined ? fail(`"at" must be a place of Settings: ${SETTINGS_PLACES.map((one) => `"${one}"`).join(', ')}, not ${show(raw.at)}.`) : { type: 'open', what, at: place }
+        }
+        if (what !== 'tutorials') return fail(`"at" goes with "settings" and "tutorials" alone: leave it out beside "${what}".`)
+        if (typeof raw.at !== 'string' || !TUTORIAL_ID.test(raw.at)) return fail(`"at" must be the id of a tutorial (letters alone, ${LONGEST_TUTORIAL_ID} at the most), not ${show(raw.at)}.`)
+        return { type: 'open', what, at: raw.at }
       }
       case 'factory': {
         // `overlay` is the lens by the name it had before (12.3): what was written against the tools as built still reads.

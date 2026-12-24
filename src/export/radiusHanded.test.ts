@@ -14,11 +14,9 @@ const BUILDERS = ['nodeParts', 'bodyOutlines', 'outlineLoops', 'flatTop', 'footp
  * its corners are those of the kind. A new call that hands none is named here with its reason, or hands one in.
  */
 const HAND_NONE: ReadonlyArray<readonly [file: string, builder: string, calls: number, why: string]> = [
-  ['src/export/flat/pptxShapes.ts', 'cornerRadius', 2, 'the frame of a zone and the card of a picture, which say no radius'],
-  ['src/export/flat/symbols.ts', 'bodyOutlines', 1, 'the line of a zone, which says no radius'],
-  ['src/export/flat/symbols.ts', 'cornerRadius', 3, 'the floor and the wall of a zone and the frame of a picture, which say no radius'],
+  ['src/export/flat/pptxShapes.ts', 'cornerRadius', 1, 'the card of a picture, whose kind draws no radius'],
+  ['src/export/flat/symbols.ts', 'cornerRadius', 1, 'the frame of a picture, whose kind draws no radius'],
   ['src/export/flat/symbols.ts', 'footprintOutline', 2, 'the kinds with slanted sides and the plain box that a standing figure is seated in'],
-  ['src/scene/nodes/NodePickTarget.tsx', 'bodyOutlines', 1, 'the border of a zone, which says no radius'],
   ['src/scene/nodes/badgeLayout.ts', 'bodyOutlines', 1, 'the chip of a diagram inside is seated on the face of the kind'],
 ]
 

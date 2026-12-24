@@ -55,11 +55,12 @@ export interface ZoneDashes {
  * The dashes of a zone `width` by `depth` whose own line is `lineWidth` wide. As many as the stage lays round
  * the zone (geometry/zoneWall.ts), as wide, a dash to its gap as there, stretched until they close round the
  * middle line. A stroke with a pattern and not a piece for each dash: a dashed zone is written shorter than a solid one.
+ * `radius` is the corner that the zone's own style says (`FlatShape.radius`): the dashes go round it.
  */
-export function zoneDashes(width: number, depth: number, lineWidth: number, dash: ShapeDash): ZoneDashes {
+export function zoneDashes(width: number, depth: number, lineWidth: number, dash: ShapeDash, radius?: number): ZoneDashes {
   const wide = zoneDashThick({ width, depth, height: 0 }, lineWidth)
-  const path = roundedRect(Math.max(0.5, width / 2) - wide / 2, Math.max(0.5, depth / 2) - wide / 2, cornerRadius('zone', width, depth) - wide / 2)
-  const { gaps } = zoneLineDashes(bodyOutlines('zone', width, depth)[0], wide, dash)
+  const path = roundedRect(Math.max(0.5, width / 2) - wide / 2, Math.max(0.5, depth / 2) - wide / 2, cornerRadius('zone', width, depth, radius) - wide / 2)
+  const { gaps } = zoneLineDashes(bodyOutlines('zone', width, depth, radius)[0], wide, dash)
   const count = gaps.filter((gap, k) => gap && !gaps[(k + 1) % gaps.length]).length
   if (count === 0) return { dash, wide, path, pattern: null }
   const [middle] = flatten(path, MIDDLE_STEPS)
@@ -166,7 +167,8 @@ export function actorFigure(width: number, depth: number): Figure {
 
 /**
  * The outlines a kind is drawn with, back to front. `text` has none; `image` has only its frame. A zone with `dashes` is its floor and that frame.
- * A box and a rounded box take `radius`, the corner that their own style says (`FlatShape.radius`), in place of the corner of their kind.
+ * A box, a rounded box and a zone take `radius`, the corner that their own style says (`FlatShape.radius`), in place of the corner of their kind:
+ * the floor and the wall of a zone go round it.
  */
 export function symbolParts(kind: ShapeKind, width: number, depth: number, dashes?: ZoneDashes, radius?: number): SymbolPart[] {
   const hw = Math.max(0.5, width / 2)
@@ -180,12 +182,12 @@ export function symbolParts(kind: ShapeKind, width: number, depth: number, dashe
     case 'zone': {
       // Under the floor and its line, the wall seen from above: a band as wide as the USUAL wall, whatever
       // size of walls the person who exports has chosen for their own stage.
-      const radius = cornerRadius(kind, width, depth)
-      const body: SymbolPart = { role: 'body', path: roundedRect(hw, hd, radius), tone: 'fill' }
+      const corner = cornerRadius(kind, width, depth, radius)
+      const body: SymbolPart = { role: 'body', path: roundedRect(hw, hd, corner), tone: 'fill' }
       // A zone that says a dash has no wall: over its floor the dashes alone, as on the stage.
       if (dashes) return [body, { role: DASHES_ROLE, path: dashes.path, tone: 'fill' }]
       const thick = zoneWallThick({ width, depth, height: 0 })
-      return [{ role: WALL_ROLE, path: [...roundedRect(hw, hd, radius), ...woundBack(roundedRect(hw - thick, hd - thick, radius - thick))], tone: 'fill' }, body]
+      return [{ role: WALL_ROLE, path: [...roundedRect(hw, hd, corner), ...woundBack(roundedRect(hw - thick, hd - thick, corner - thick))], tone: 'fill' }, body]
     }
     case 'image':
       return [{ role: 'frame', path: roundedRect(hw, hd, cornerRadius(kind, width, depth)), tone: 'fill' }]
@@ -241,7 +243,7 @@ export function symbolParts(kind: ShapeKind, width: number, depth: number, dashe
 /**
  * The outline connectors stop at, as a closed polygon. It is the footprint outline (where the router anchors
  * them) except for the cans, whose symbol is wider than their round footprint at the corners: a line arriving
- * diagonally would otherwise end underneath the symbol. A box and a rounded box take `radius` as `symbolParts` does.
+ * diagonally would otherwise end underneath the symbol. A box, a rounded box and a zone take `radius` as `symbolParts` does.
  */
 export function symbolSilhouette(kind: ShapeKind, width: number, depth: number, radius?: number): Vec2[] {
   if (kind === 'cylinder' || kind === 'pipe') {

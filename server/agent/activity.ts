@@ -3,8 +3,8 @@ import { kindWord } from '../../src/api/extensions'
 import { NULL_TAKES_OFF } from '../../src/api/ops'
 import { removedBySankeySentence } from '../../src/api/sankeySaid'
 import { showWhole } from '../../src/api/fields'
-import { BREAKPOINT_VERBS, factoryAsked, FACTORY_VIEW_NAMES, phaseFromOutside, phaseStepOf, presentsAlone, readSlide, RECORD_VERBS, slideAsked, stepOrNamedSaid } from '../../src/api/view'
-import type { UiBreakpointVerb, UiRecordVerb } from '../../src/api/view'
+import { BREAKPOINT_VERBS, didSomething, factoryAsked, FACTORY_VIEW_NAMES, phaseFromOutside, phaseStepOf, presentsAlone, readSlide, RECORD_VERBS, slideAsked, stepOrNamedSaid, WINDOW_WORDS } from '../../src/api/view'
+import type { UiBreakpointVerb, UiRecordVerb, UiWindow } from '../../src/api/view'
 import { EXTENSION_LIMITS } from '../../src/extend/format'
 import { knownById, takenOut } from '../../src/extend/known'
 import { PLAYS } from '../../src/factory/bottleneck'
@@ -434,6 +434,45 @@ function viewLine(input: Input): string {
   return line[0].toUpperCase() + line.slice(1)
 }
 
+/** The windows of the app that set_view opens, in the everyday words of a line of the chat. */
+const WINDOW_SAID: Readonly<Record<UiWindow, string>> = {
+  shortcuts: 'the shortcuts',
+  tutorials: 'the tutorials',
+  settings: 'Settings',
+  roadmap: 'the roadmap',
+  factoryFolders: 'the factory folders',
+  explanationPicture: 'the picture of the explanation',
+}
+
+/** How the answer of a view tool begins the line that says what the page did with the list (`toldBack` of src/api/view.ts). */
+const BECAME = 'What became of it: '
+
+/**
+ * The window that a call of set_view asks for, in the words of a line, with its place behind it: the place as
+ * it was given, cut, each mark of it that no person sees written out by its number. A word outside the list is
+ * not repeated. Null for a call that asks for no window.
+ */
+function windowAsked(input: Input): string | null {
+  if (input.window === undefined) return null
+  const word = WINDOW_WORDS.find((one) => one === input.window)
+  const window = word === undefined ? 'a window of the app' : WINDOW_SAID[word]
+  return said(input.windowAt) ? `${window} at ${showWhole(brief(input.windowAt, 40))}` : window
+}
+
+/**
+ * The line of a call that asked for a window, once the tool has answered. Opened only where the page said, in
+ * its own fixed words, that it did the action: that stands on one of the two lines under the first sentence of
+ * the answer, above every word of a drawing. Else the window did not open, with what the tool said of it: the
+ * word of the page, or the one sentence that is the whole answer for a list that was dropped.
+ */
+function windowLine(window: string, answer: string): string {
+  const lines = answer.split('\n')
+  const became = lines.slice(1, 3).find((line) => line.startsWith(BECAME))?.slice(BECAME.length)
+  if (became !== undefined && didSomething(became)) return `Opened ${window}`
+  const why = became ?? (lines.length === 1 ? answer : undefined)
+  return why === undefined ? `Asked for ${window}; the page did not say whether it opened` : `Asked for ${window}, which did not open (${brief(why, 200)})`
+}
+
 /** "a view" for the kind an extension says; "an extension" for a kind this server does not read. */
 function aKind(kind: unknown): string {
   const word = kindWord(kind)
@@ -689,10 +728,14 @@ export function describeToolCall(name: string, input: unknown, answer?: string):
       ]
       return { line: did.length === 0 ? 'Brought every layer back into focus' : sentenceOf(did), kind: 'view' }
     }
-    case 'set_view':
+    case 'set_view': {
+      // A window of the app: asked for at the call, and opened only once the answer says that the page did it.
+      const window = windowAsked(args)
+      if (window !== null) return { line: answer === undefined ? `Asked for ${window}` : windowLine(window, answer), kind: 'view' }
       // Another diagram of the workspace: the id as it was given, each mark of it that no person sees written out by its number.
       // The page says what became of it after the call, so the line says what was asked.
       return { line: said(args.drawing) ? `Asked for the diagram ${showWhole(brief(args.drawing, 40))}` : viewLine(args), kind: 'view' }
+    }
     case 'open_inner_diagram':
       // With `tab` the page says what became of it after the call, so the line says what was asked.
       return { line: `${args.tab === undefined ? 'Opened' : 'Asked for a tab of'} the diagram inside ${brief(args.shape ?? args.diagram ?? 'a shape', 40)}`, kind: 'view' }
@@ -746,11 +789,14 @@ export function describeToolCall(name: string, input: unknown, answer?: string):
 }
 
 /**
- * The line of a call made anew once the tool has answered, for the calls whose line counts what the answer
- * says (a batch of operations); undefined for every other call, whose line is the one made of the call.
+ * The line of a call made anew once the tool has answered, for the calls whose line says what the answer says
+ * (a batch of operations counted, a window of the app opened or not); undefined for every other call, whose
+ * line is the one made of the call.
  */
 export function describedByAnswer(name: string, input: unknown): ((answer: string) => Activity) | undefined {
-  return toolName(name) === 'apply_ops' ? (answer) => describeToolCall(name, input, answer) : undefined
+  const tool = toolName(name)
+  const byAnswer = tool === 'apply_ops' || (tool === 'set_view' && isRecord(input) && input.window !== undefined)
+  return byAnswer ? (answer) => describeToolCall(name, input, answer) : undefined
 }
 
 /** The line for a tool call that failed, with the reason the tool gave. */
