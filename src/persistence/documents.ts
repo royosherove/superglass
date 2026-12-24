@@ -10,6 +10,7 @@ import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import type { Theme } from '../store/uiStore'
 import { setAsideUnread } from './aside'
+import { offersMarkAll } from './listedAgainOffer'
 import { isNotADiagram, logRefusal, notify, reason, repairNote, reportRepairs, SET_ASIDE_ROW } from './notify'
 import { leaveWorkspaceOf, linkedPlace, listOpened } from './opened'
 import { listedPicturesId, listedPicturesIn, listOfOtherWords, readListed } from './otherWords'
@@ -58,6 +59,9 @@ function listedAgainNote(parsed: ParsedDocument): string {
   }
 }
 
+/** The one command that the message of an opening offers: where it counts the findings listed again (`listed`), the command that marks them all as intended on that drawing; none otherwise. */
+const markAllOffered = (parsed: ParsedDocument, listed: string, message: string): string | undefined => (listed === '' ? undefined : offersMarkAll(parsed.doc.id, message))
+
 /**
  * Puts the diagrams that were made of a file of another kind before the person: the first on the stage, and each
  * other in a tab of its own beside it for as long as a tab is free. `said` makes the words and their tone of how
@@ -86,10 +90,8 @@ export function showParsed(parsed: ParsedDocument, label: string): Outgoing {
   // A picture that is not handed to the browser is a slab with a few words on the stage: said here too, with the reason.
   const notDrawn = notDrawnSays(boundsBrokenIn(parsed.doc, MOST_PIXELS_OF_A_SHAPE), 'in it', MOST_PIXELS_OF_A_SHAPE)
   const listed = listedAgainNote(parsed)
-  notify(
-    `Opened ${label}.${repairNote(parsed.repairs, parsed.warnings)}${listed}${pictures}${notDrawn && ` ${notDrawn}`}${kept && ` ${kept}`}`,
-    parsed.repairs > 0 || listed !== '' || bare > 0 || notDrawn !== '' ? 'info' : 'success',
-  )
+  const message = `Opened ${label}.${repairNote(parsed.repairs, parsed.warnings)}${listed}${pictures}${notDrawn && ` ${notDrawn}`}${kept && ` ${kept}`}`
+  notify(message, parsed.repairs > 0 || listed !== '' || bare > 0 || notDrawn !== '' ? 'info' : 'success', markAllOffered(parsed, listed, message))
   return outgoing
 }
 
@@ -244,7 +246,8 @@ function reopen(kept: KeptWhole): void {
   const note = keptNote(outgoing, 'The one you had open')
   const listed = listedAgainNote(parsed)
   // With the count of the findings it is a thing to read, as the message of an opening is.
-  notify(`Reopened "${parsed.doc.name}".${repairNote(parsed.repairs, parsed.warnings)}${listed}${note && ` ${note}`}`, listed === '' ? 'success' : 'info')
+  const message = `Reopened "${parsed.doc.name}".${repairNote(parsed.repairs, parsed.warnings)}${listed}${note && ` ${note}`}`
+  notify(message, listed === '' ? 'success' : 'info', markAllOffered(parsed, listed, message))
 }
 
 /**

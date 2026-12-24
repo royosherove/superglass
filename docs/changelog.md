@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- When a file that an older version saved opens with findings about running it listed again, the
+  message now has the button Mark all findings as intended. One press marks every listed finding
+  that can be left as it is, and one Undo takes the marks back. The button is there while that
+  drawing is in front.
 - The colour of the grid can be chosen without the Design tab, and its style from the View menu.
   Under View, Canvas, the row Grid style lists Lines, Dots and Scanlines and ends with
   "Grid colour…". The canvas's right-click menu has the same row under Grid style, and the list of
