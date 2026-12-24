@@ -1,6 +1,6 @@
 import { movieDrives } from '../../factory/movie/driving'
 import type { UIState } from '../../store/uiStore'
-import { stageIsAReaders } from '../readersStage'
+import { handedToTheStage, stageIsAReaders } from '../readersStage'
 
 /** A movie plays with the interface hidden: the page is the film then, to the picture, and what no picture shows is off the stage. */
 export function pageIsFilm(ui: Pick<UIState, 'showUI'>): boolean {
@@ -55,9 +55,10 @@ const SMALL_FRAME = { width: 480, height: 360 }
 /** The least frame of a reader that has a cube: under it the cube would stand on the bar, which has two rows in a narrow frame, or on most of the drawing. */
 export const LEAST_FRAME_FOR_CUBE = { width: 280, height: 180 }
 
-/** Where the cube stands on a stage of this size; null where the frame of a reader has no room for it. */
+/** Where the cube stands on a stage of this size; null where the frame of a reader has no room for it, or is shown for a phone: a finger turns the view there. */
 export function cubeStands({ width, height }: { width: number; height: number }): CubeStands | null {
   if (!stageIsAReaders()) return IN_THE_APP
+  if (handedToTheStage().forAPhone) return null
   if (width < LEAST_FRAME_FOR_CUBE.width || height < LEAST_FRAME_FOR_CUBE.height) return null
   return width < SMALL_FRAME.width || height < SMALL_FRAME.height ? IN_A_SMALL_FRAME : FOR_A_READER
 }

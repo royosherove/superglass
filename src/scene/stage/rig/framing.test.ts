@@ -7,6 +7,7 @@ import { loadSample } from '../../../samples'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { presenceTargets } from '../../layerDive'
+import { handToTheStage } from '../../readersStage'
 import { captionBlock, CAPTION_GAP } from '../../nodes/labelLayout'
 import * as THREE from 'three'
 import { boxCorners, fitBox } from '../bounds'
@@ -1039,5 +1040,50 @@ describe('the shapes a framing is about', () => {
       draft.layers[1].visible = false
     })
     expect(shapesOnStage(useDoc.getState().doc)).toEqual(['n0', 'n1', 'n4', 'n5'])
+  })
+})
+
+describe('a drawing that is shown for a phone', () => {
+  const SMALL = { width: 390, height: 500 }
+  const FRONT = (6 * Math.PI) / 180
+  const framed = () => frameContent('all', FRONT, ISO_POLAR, SMALL, lens)!
+
+  afterEach(() => handToTheStage({ forAPhone: undefined }))
+
+  it('stands with every corner of its sheets and every name of a layer whole in the frame', () => {
+    handToTheStage({ forAPhone: true })
+    const close = framed()
+    const doc = useDoc.getState().doc
+    const view = { ...close, azimuth: FRONT, polar: ISO_POLAR }
+    const project = viewProjector(view, SMALL, FULL_TAN)
+    const sheets = doc.layers.map((layer) => ({ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)) }))
+    const corners = sheets.flatMap(({ rect, y, width }, index) => {
+      const column = nameColumns(sheets)[index]
+      const plate = namePlate(viewBasis(FRONT, ISO_POLAR), rect, width, ({ head }) => project(new THREE.Vector3(head.x, y, head.z))!.pixels, column.widest)
+      const name = plateCorners(plate, y, width, column.down).map(({ x, y: high, z }) => new THREE.Vector3(x, high, z))
+      return [...name, ...boxCorners({ min: { x: rect.minX, y, z: rect.minZ }, max: { x: rect.maxX, y, z: rect.maxZ } })]
+    })
+    // A hair past the edge is no cut: a name keeps its size on the screen, and the framing comes to it in a few rounds.
+    const at = corners.map((corner) => project(corner)!)
+    expect(Math.min(...at.map(({ x }) => x))).toBeGreaterThan(-1)
+    expect(Math.max(...at.map(({ x }) => x))).toBeLessThan(SMALL.width + 1)
+    // And it fills the frame from side to side.
+    expect(Math.max(...at.map(({ x }) => x)) - Math.min(...at.map(({ x }) => x))).toBeGreaterThan(SMALL.width * 0.9)
+  })
+
+  it('is not made small for a name that is longer than the frame is wide', () => {
+    handToTheStage({ forAPhone: true })
+    const before = framed().scale
+    const doc = stack()
+    doc.layers[1].name = 'A name of a layer that goes on and on, far past what the screen of any phone could ever show'
+    useDoc.getState().setDocument(doc)
+    expect(framed().scale).toBeGreaterThan(before * 0.7)
+  })
+
+  it('is no change for the drawing laid flat, nor for shapes that are asked for by name', () => {
+    const flatFit = frameContent('all', 0, 0, SMALL, flat)
+    const named = frameContent(['n0'], FRONT, ISO_POLAR, SMALL, lens)
+    handToTheStage({ forAPhone: true })
+    expect([frameContent('all', 0, 0, SMALL, flat), frameContent(['n0'], FRONT, ISO_POLAR, SMALL, lens)]).toEqual([flatFit, named])
   })
 })

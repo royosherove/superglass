@@ -1,6 +1,7 @@
 import { chordsFromEvent, formatChord } from '../../commands/registry'
 import { askForScreen, leaveScreen, onScreen } from '../../commands/screen'
 import { bridge } from '../../scene/bridge'
+import { handedToTheStage } from '../../scene/readersStage'
 import { useUI } from '../../store/uiStore'
 import { PLAY_KEY } from '../../factory/words/playKey'
 import { playOffered, turnPlay } from './playOfTheBar'
@@ -28,7 +29,7 @@ interface BarAct {
 export const BAR_ACTS: Readonly<Record<BarControl, BarAct>> = {
   flat: { keys: ['2'], run: () => useUI.getState().setViewMode('2d') },
   space: { keys: ['3'], run: () => useUI.getState().setViewMode('3d') },
-  fit: { keys: ['1'], run: () => bridge.camera?.fit('all') },
+  fit: { keys: ['1'], run: () => (handedToTheStage().fits ?? (() => bridge.camera?.fit('all')))() },
   zoomOut: { keys: ['-'], again: true, run: () => bridge.camera?.zoomBy(1 / ZOOM_STEP) },
   zoomIn: { keys: ['=', 'Shift+='], again: true, run: () => bridge.camera?.zoomBy(ZOOM_STEP) },
   play: { keys: [PLAY_KEY], offered: playOffered, run: turnPlay },

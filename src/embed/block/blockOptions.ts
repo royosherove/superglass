@@ -7,6 +7,7 @@
 export interface BlockOptions {
   view?: '2d' | '3d'
   play?: 'auto'
+  screen?: 'phone'
   height?: number
 }
 
@@ -38,6 +39,13 @@ export const BLOCK_OPTIONS: readonly BlockOption[] = [
     default: 'nothing moves until the reader presses Play',
     says: 'Starts the data flow as the diagram opens and keeps the bar with its Stop in sight.',
     holds: (value) => value === 'auto',
+  },
+  {
+    name: 'screen',
+    takes: 'phone',
+    default: 'the diagram is framed as on a computer, with a cube that turns it',
+    says: 'Frames the diagram close for a small screen, from the front where the frame is upright, with no cube.',
+    holds: (value) => value === 'phone',
   },
   {
     name: 'height',
