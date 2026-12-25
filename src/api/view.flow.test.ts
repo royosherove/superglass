@@ -39,8 +39,8 @@ describe('the action that plays the data flow and shows sources alone', () => {
 
   it('refuses a form that is none, each with what would have been accepted', () => {
     expect(refusal({ type: 'flow', speed: 2 })).toBe('actions[0] (flow): unknown field "speed". Fields here: "do", "only".')
-    expect(refusal({ type: 'flow' })).toBe('actions[0] (flow): give at least one of "do" ("play", "pause" or "stop") and "only" (the shapes whose data to show alone; an empty list shows every colour).')
-    expect(refusal({ type: 'flow', do: 'restart' })).toBe('actions[0] (flow): "do" must be one of "play", "pause", "stop", not "restart".')
+    expect(refusal({ type: 'flow' })).toBe('actions[0] (flow): give at least one of "do" ("play", "pause", "stop" or "burst") and "only" (the shapes whose data to show alone; an empty list shows every colour).')
+    expect(refusal({ type: 'flow', do: 'restart' })).toBe('actions[0] (flow): "do" must be one of "play", "pause", "stop", "burst", not "restart".')
     expect(refusal({ type: 'flow', only: 'Rider' })).toBe(
       'actions[0] (flow): "only" must be a list of shapes, each named by its label in the colour legend of the data flow or by its id, not "Rider". An empty list shows every colour.',
     )

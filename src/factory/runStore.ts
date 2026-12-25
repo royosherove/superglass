@@ -557,6 +557,44 @@ function extrasOf(root: ID | null): Extras {
   return extras
 }
 
+/**
+ * The most pieces of work that a program sends into one run (`sendOneAsked`), wherever its playhead stands. A
+ * person follows one piece and reads a line of a few dozen on a stage; the engine takes far more
+ * (`ENGINE_LIMITS`), so the number is what a stage still shows. The key of the person is not counted.
+ */
+export const ASKED_WORK_IN_RUN = 50
+
+/** The pieces of work that a program sent, among those that were sent by hand: each goes with the extras that hold it. */
+const askedStarts = new WeakSet<ScenarioStart>()
+/** The piece of work that `sendOne` took last. */
+let tookLast: ScenarioStart | null = null
+const lastTaken = (): ScenarioStart | null => tookLast
+
+/**
+ * How many pieces of work that a program sent are in the run on the stage. They stay in it while it is played,
+ * moved, started over or worked out again, and go where what was sent by hand goes (`Extras`): with another
+ * scenario in hand, another document, a recorded run that is opened, or the shape that a piece was sent from.
+ */
+function askedInRun(): number {
+  return extrasByRoot.get(stageRoot)?.starts.filter((start) => askedStarts.has(start)).length ?? 0
+}
+
+/**
+ * One piece of work for a program. It is sent by `press`, the command of the person, so that every sentence of
+ * that command holds; `press` answers whether the command ran. 'full' where the run holds `ASKED_WORK_IN_RUN`
+ * pieces that a program sent: nothing is pressed then. Else what became of the piece: the store took it, the
+ * command ran and the store took none, or the command did not run.
+ */
+export function sendOneAsked(press: () => boolean): 'taken' | 'notTaken' | 'notPressed' | 'full' {
+  if (askedInRun() >= ASKED_WORK_IN_RUN) return 'full'
+  tookLast = null
+  if (!press()) return 'notPressed'
+  const took = lastTaken()
+  if (took === null) return 'notTaken'
+  askedStarts.add(took)
+  return 'taken'
+}
+
 /** What was sent and dropped in by hand for a run of that root, as text to compare; '' for nothing. */
 function sentKey(root: ID | null): string {
   const sent = extrasByRoot.get(root)
@@ -3728,6 +3766,7 @@ export const useRun: UseBoundStore<StoreApi<RunState>> = create<RunState>()((set
     const sent = extrasOf(stageRoot)
     const start: ScenarioStart = { at: from, when: head.time }
     sent.starts.push(start)
+    tookLast = start
     // Both parts' runs have it from now on; neither is what the last edit did.
     aside = null
     editBefore = null

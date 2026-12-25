@@ -18,7 +18,9 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * shape was selected the same tick reads Handles: a film then holds the outline and the handles of that shape in
  * the pictures of the moments at which the take held it selected, and never what the person has selected. With
  * the tick Phase name, offered for a take in which a phase held the stage, a film holds the panel of a label in
- * the pictures in which the phase held.
+ * the pictures in which the phase held. For a take in which commands were chosen and every phase was shown the
+ * same tick reads Commands: a film then holds the panel in the pictures after a command was chosen, from a row
+ * of the menu or from the list of commands.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -464,6 +466,84 @@ test('Phase name is a tick under the others, off at first, for a take in which a
   expect([dark <= 40, drawing - dark >= 24]).toEqual([true, true])
   keepForALook(without.path, 'phase-off.gif', said)
   keepForALook(named.path, 'phase-on.gif', { ...said, letters, blue: { dark, drawing } })
+
+  // The browser keeps the tick with the kind and the size: the next window is on it.
+  await openOnTake(page)
+  await expect(tick).toBeChecked()
+  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('superglass.export') ?? '{}') as { recording?: unknown }).recording)).toEqual({ kind: 'gif', size: 'recorded', labels: true })
+  expect(errors).toEqual([])
+})
+
+/** A command that the case chooses from a row of the menu, and one that it chooses from the list of commands: neither opens a window nor changes the drawing. */
+const FROM_MENU = 'view.zoomIn'
+const FROM_LIST = 'view.fit'
+/** The command that opens the list of commands. */
+const OPENS_THE_LIST = 'help.palette'
+
+test('Commands is the word of the tick for a take in which commands were chosen and every phase was shown: a GIF saved with it holds a dark panel with words at the bottom centre of the pictures after a row of the menu was chosen, and the wider words of the next command after a row of the list of commands; a GIF saved without it holds none, and the next window is on the tick as it was saved', async ({ page }) => {
+  const errors = await openApp(page, BASIC)
+  await viewAtRest(page)
+  const tick = exportWindow(page).getByRole('switch', { name: 'Commands', exact: true })
+  const [, listed] = await page.evaluate((ids) => ids.map((id) => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === id)!.title), [FROM_MENU, FROM_LIST])
+  await tab(page, RECORD).click()
+  await corner(page).getByRole('button', { name: RECORD }).click()
+  await expect(corner(page).getByRole('button')).toHaveText(new RegExp(`^${STOP}\\d:\\d\\d$`))
+  await page.waitForTimeout(400)
+  // A row of the menu, under the row that leads to it.
+  await page.getByTestId('lean-top').getByRole('button', { name: 'Menu', exact: true }).click()
+  await page.locator(`.k-menu__item[data-menu-command~="${FROM_MENU}"]:not([data-menu-command="${FROM_MENU}"])`).click()
+  await page.locator(`.k-menu__item[data-menu-command="${FROM_MENU}"]`).click()
+  await page.waitForTimeout(500)
+  // A row of the list of commands, found by its title.
+  await page.keyboard.press('ControlOrMeta+K')
+  await page.locator('.palette input').fill(listed)
+  await expect(page.locator('.palette [role="option"][aria-selected="true"]')).toContainText(listed)
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(700)
+  await corner(page).getByRole('button', { name: STOP }).click()
+  await expect.poll(() => reads(page)).toEqual(HELD)
+  await viewAtRest(page)
+  // The take holds the three in the order of the hand: the row of the menu, the opening of the list, the row of the list.
+  const chosen = await page.evaluate(async () => {
+    const { useTake } = await import('/src/record/takeSession.ts' as string)
+    return (useTake.getState().take.commands as Array<{ ms: number; is: { id: string } }>).map(({ ms, is }) => ({ ms, id: is.id }))
+  })
+  expect(chosen.map(({ id }) => id)).toEqual([FROM_MENU, OPENS_THE_LIST, FROM_LIST])
+
+  await openOnTake(page)
+  await kind(page, 'gif').click()
+  // The last of the ticks, off at first, named for what a film of this take can write, with its line.
+  await expect(exportWindow(page).getByRole('switch').last()).toHaveAccessibleName('Commands')
+  await expect(tick).not.toBeChecked()
+  await expect(exportWindow(page).getByText('Draws the name of each command you chose.')).toBeVisible()
+  const without = await savedFilm(page)
+  await openOnTake(page)
+  await expect(tick).not.toBeChecked()
+  await tick.focus()
+  await page.keyboard.press('Space')
+  await expect(tick).toBeChecked()
+  const named = await savedFilm(page)
+
+  // One take, two films of the same pictures. Before the first command they do not differ; from the row of the
+  // menu on they differ where the panel is drawn, and after the row of the list the words are those of that
+  // command, which are wider: the opening of the list wrote nothing between the two.
+  const said = gifSaid(named.bytes)
+  expect(gifSaid(without.bytes)).toEqual(said)
+  /** The picture of the film that is drawn two pictures after a millisecond of the take. */
+  const pictureAfter = (ms: number): number => Math.ceil((ms * said.pictures) / said.ms) + 2
+  expect(await differAt(page, without.bytes, named.bytes, 0)).toBeNull()
+  const ofMenu = await differAt(page, without.bytes, named.bytes, pictureAfter(chosen[0].ms))
+  const ofList = await differAt(page, without.bytes, named.bytes, said.pictures - 3)
+  expect([ofMenu, ofList].map((box) => box !== null)).toEqual([true, true])
+  // What differs lies inside the panel of a caption, centred, its lower edge 6% of the height above the bottom.
+  const lower = said.height * 0.94
+  for (const { left, top, right, bottom } of [ofMenu!, ofList!]) {
+    expect([Math.abs((left + right + 1) / 2 - said.width / 2) <= 3, bottom <= lower + 1, top > lower - 90]).toEqual([true, true, true])
+    expect([right - left >= 30, bottom - top >= 20]).toEqual([true, true])
+  }
+  expect(ofList!.right - ofList!.left).toBeGreaterThan(ofMenu!.right - ofMenu!.left)
+  keepForALook(without.path, 'commands-off.gif', said)
+  keepForALook(named.path, 'commands-on.gif', { ...said, chosen, ofMenu, ofList })
 
   // The browser keeps the tick with the kind and the size: the next window is on it.
   await openOnTake(page)

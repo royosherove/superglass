@@ -53,7 +53,7 @@ import { createTrials, TRIAL_FOLDER } from './agentTrial'
 import type { TrialFolder } from './agentTrial'
 import { changeForTurn, keepStyle, MOST_STYLE_BODY, putBack, readStyle, styleAnswer, styleAsked, styleSaid, suggestedAsked, toolRefused } from './style'
 import type { StyleAsk, StyleDeed } from './style'
-import { NOT_IN_THIS_DRAWING, presentRefused, WINDOW_NOT_IN_THIS_DRAWING, windowRefused } from './presentHold'
+import { NOT_IN_THIS_DRAWING, presentRefused, WINDOW_NOT_IN_THIS_DRAWING, windowRefused, WORK_NOT_IN_THIS_DRAWING, workRefused } from './presentHold'
 import { chooseWeb, NO_WEB, webGiven } from './web'
 import type { WebGiven } from './web'
 
@@ -140,6 +140,8 @@ export interface AgentService {
   presentRefused: (chatId: string, diagram: string) => string | null
   /** Why the agent of this chat may not open a window of the app in this diagram now (./presentHold.ts), in a sentence for the agent; null when it may. */
   windowRefused: (chatId: string, diagram: string) => string | null
+  /** Why the agent of this chat may not send a piece of work into a run of this diagram now (./presentHold.ts), in a sentence for the agent; null when it may. */
+  workRefused: (chatId: string, diagram: string) => string | null
   /** Stops every agent that is running. Called when the server closes. */
   close: () => Promise<void>
 }
@@ -1483,9 +1485,10 @@ export function createAgentService(context: AgentContext): AgentService {
 
   return {
     atWork,
-    // Both held to the running turn of that chat about that diagram (`heldToTypedTurn`), as the style guide's tool is (`setStyleNow`).
+    // Each held to the running turn of that chat about that diagram (`heldToTypedTurn`), as the style guide's tool is (`setStyleNow`).
     presentRefused: (chatId, diagram) => heldToTypedTurn(chatId, diagram, NOT_IN_THIS_DRAWING, presentRefused),
     windowRefused: (chatId, diagram) => heldToTypedTurn(chatId, diagram, WINDOW_NOT_IN_THIS_DRAWING, windowRefused),
+    workRefused: (chatId, diagram) => heldToTypedTurn(chatId, diagram, WORK_NOT_IN_THIS_DRAWING, workRefused),
     async handle(req, res, parts, query) {
       const method = req.method ?? 'GET'
       const allow = (...methods: string[]): void => {

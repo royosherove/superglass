@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Phase } from '../model/types'
-import type { At, Take, TakeLook } from '../record/take'
+import type { At, Take, TakeCommand, TakeLook } from '../record/take'
 import type { LookRest } from '../record/takeLooking'
 import { REST, stillTake, yard } from '../record/takeWrittenTestkit'
 import { PANEL, PANEL_EDGE, PANEL_INK, PANEL_MUTED } from '../scene/factory/platePaint'
 import { plateFont } from '../scene/factory/plate'
 import { CAPTION_SIDES, captionMetrics } from '../scene/factory/stageText'
-import { drawLabel, holdsLabel, labelAt, someLabel } from './filmLabel'
-import type { FilmLabel, LabelPen } from './filmLabel'
+import { drawLabel, holdsCommand, holdsLabel, labelAt, someLabel } from './filmLabel'
+import type { CommandSays, CommandWords, FilmLabel, LabelPen } from './filmLabel'
 
 const PHASES: Phase[] = [
   { id: 'winter', name: 'Winter' },
@@ -233,5 +233,83 @@ describe('the label drawn into the frame of a film', () => {
   it('holds a line to the 64 letters of a caption however wide the film is', () => {
     const [over] = texts(drawn({ over: 'a'.repeat(70), words: 'Thaw' }, 3840, 2160))
     expect([over.length, over.endsWith('…')]).toEqual([64, true])
+  })
+})
+
+describe('the words of a command that was chosen in a take', () => {
+  /** The table of commands of a stand-in app: what each of its three says, and nothing for any other id. */
+  const TABLE: Record<string, CommandWords> = {
+    'yard.cut': { title: 'Cut', group: 'Edit' },
+    'yard.sweep': { title: 'Sweep the whole yard twice', group: 'Arrange' },
+    'yard.count': { title: 'Count the cranes', group: 'View' },
+  }
+  const says: CommandSays = (id) => TABLE[id] ?? null
+  const chosen = (ms: number, id: string): At<TakeCommand> => ({ ms, is: { id, byKey: false } })
+  const CUT: FilmLabel = { over: 'Edit', words: 'Cut' }
+  const SWEEP: FilmLabel = { over: 'Arrange', words: 'Sweep the whole yard twice' }
+  const SPRING: FilmLabel = { over: 'Phase 2 of 3', words: 'Spring thaw' }
+  /**
+   * The second phase holds the stage from 500. Cut is chosen at 1000 and, at 1200, a command that the table does
+   * not know; Sweep at 4000 and Cut over it at 5000; at 8000 one more that the table does not know.
+   */
+  const worked: Take = {
+    ...stillTake(drawing),
+    length: 9000,
+    look: look(REST.press),
+    looks: [{ ms: 500, is: holds('spring') }],
+    commands: [chosen(1000, 'yard.cut'), chosen(1200, 'yard.gone'), chosen(4000, 'yard.sweep'), chosen(5000, 'yard.cut'), chosen(8000, 'yard.gone')],
+  }
+  /** The same hand on a drawing in which every phase is shown throughout. */
+  const unphased: Take = { ...worked, looks: [] }
+  const at = (ms: number, of: Take = worked): FilmLabel | null => labelAt(of, ms, says)
+
+  it('stand from the millisecond it was chosen for as long as its two lines take to read, one and a half seconds at the least, and then the phase stands again', () => {
+    expect([at(999), at(1000), at(2499), at(2500)]).toEqual([SPRING, CUT, CUT, SPRING])
+    // Its group and its title are 34 letters: three seconds.
+    expect([at(3999), at(4000), at(4999)]).toEqual([SPRING, SWEEP, SWEEP])
+  })
+
+  it('give way to the next command, and when the time of that one is over the phase stands, not the command before it', () => {
+    expect([at(4999), at(5000), at(6499), at(6500), at(6999)]).toEqual([SWEEP, CUT, CUT, SPRING, SPRING])
+  })
+
+  it('are none for an id that the table does not know, which ends no title that stands', () => {
+    expect([at(1199), at(1200), at(2499), at(8000), at(8500)]).toEqual([CUT, CUT, CUT, SPRING, SPRING])
+  })
+
+  it('are the title alone, and nothing after it, where no phase holds the stage', () => {
+    expect([at(999, unphased), at(1000, unphased), at(2500, unphased), at(8000, unphased)]).toEqual([null, CUT, null, null])
+  })
+
+  it('are never said where no table of commands is handed: the label is that of the phase', () => {
+    expect([labelAt(worked, 1000), labelAt(worked, 4000), labelAt(unphased, 1000)]).toEqual([SPRING, SPRING, null])
+  })
+
+  it('are held by a take in which some command says them, and by none whose commands the table does not know', () => {
+    const unknown: Take = { ...unphased, commands: [chosen(1000, 'yard.gone')] }
+    expect([holdsCommand(worked, says), holdsCommand(unphased, says), holdsCommand(unknown, says), holdsCommand(take, says)]).toEqual([true, true, false, false])
+    expect([holdsLabel(unphased), holdsLabel(unphased, says), holdsLabel(unknown, says)]).toEqual([false, true, false])
+    expect([someLabel(unphased, says), someLabel(worked, says), someLabel(unknown, says)]).toEqual([CUT, SPRING, null])
+  })
+
+  it('are one line of 64 letters at the most that ends in three dots, with every line break and every mark that turns a text written out by its number', () => {
+    const turns = String.fromCodePoint(0x202e)
+    const breaks = String.fromCodePoint(10)
+    const unseen = String.fromCodePoint(0x200b)
+    const strangers: CommandSays = (id) => (id === 'yard.long' ? { title: 'Crane '.repeat(20), group: 'Insert' } : { title: `Crane${turns}${breaks}<b>gantry</b>${unseen}`, group: 'Insert' })
+    const hostile = labelAt({ ...unphased, commands: [chosen(1000, 'yard.pack')] }, 1000, strangers)
+    expect(hostile).toEqual({ over: 'Insert', words: 'Crane\\u202e\\n<b>gantry</b>\\u200b' })
+    expect(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(hostile?.words ?? '')).toBe(false)
+    const long = labelAt({ ...unphased, commands: [chosen(1000, 'yard.long')] }, 1000, strangers)
+    expect(long?.words).toBe(`${'Crane '.repeat(10)}Cra…`)
+    expect([...(long?.words ?? '')]).toHaveLength(64)
+    // A title of 64 letters stands for its reading time and no longer: 71 letters with its group, a little under 5,177 milliseconds.
+    expect([labelAt({ ...unphased, commands: [chosen(1000, 'yard.long')] }, 6176, strangers), labelAt({ ...unphased, commands: [chosen(1000, 'yard.long')] }, 6177, strangers)]).toEqual([long, null])
+  })
+
+  it('are the same words when the same take is asked twice, and the take is as it was', () => {
+    const before = JSON.stringify(worked)
+    expect(at(5000)).toEqual(at(5000))
+    expect(JSON.stringify(worked)).toBe(before)
   })
 })

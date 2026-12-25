@@ -1,3 +1,4 @@
+import { getCommand } from '../commands/registry'
 import type { Selection } from '../model/types'
 import { hearEnds, onItsDrawing, play } from '../record/player'
 import type { Replay } from '../record/player'
@@ -8,11 +9,12 @@ import { selectedAt } from '../record/takeSelected'
 import { bridge } from '../scene/bridge'
 import { loadPlateFonts } from '../scene/factory/plate'
 import { useUI } from '../store/uiStore'
+import { MODES, RECORDINGS_COMMAND } from '../ui/modes/words'
 import { NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, STAGE_IS_HELD } from '../ui/record/recordWords'
 import type { CaptureSession, PixelSize } from './capture'
 import { downloadBlob, exportFileName } from './download'
 import { drawLabel, labelAt, someLabel } from './filmLabel'
-import type { FilmLabel } from './filmLabel'
+import type { CommandSays, FilmLabel } from './filmLabel'
 import { FORMAT_NAME, storyLimit } from './filmLimits'
 import type { VideoFormat, VideoPlan } from './video'
 
@@ -37,7 +39,9 @@ import type { VideoFormat, VideoPlan } from './video'
  * of the film's own, the label of the take at that millisecond is drawn on the copy and over it the arrow
  * (../record/pointerMark.ts), and the sink reads the copy. The stage is never drawn on. The arrow is as
  * large beside the drawing as a pointer was on the screen, in every size of the film. A label is written in
- * the letters of the plates of the stage, which are loaded before the film waits for the stage.
+ * the letters of the plates of the stage, which are loaded before the film waits for the stage. It says the
+ * phase that held the stage and, for as long as it takes to read, the title of a command that was chosen, as
+ * the table of commands of this app has it at the saving (`commandSaid`).
  *
  * THE DATA FLOW IS THE TAKE'S. With each picture the player asks of the flow what the take was asked by that
  * millisecond, and the time of the picture then steps it, the frame loop stopped: every film of a take holds
@@ -72,7 +76,7 @@ export type TakeFilmSize = (typeof TAKE_SIZES)[number]
 /**
  * What a person chooses of a film: its kind of file, its size, whether it shows the pointer, whether it shows
  * the tools that lie in the canvas (the grid) and whether it writes labels (the name of the phase that held the
- * stage); where one of the three is not said it does not.
+ * stage, the title of a command that was chosen); where one of the three is not said it does not.
  */
 export interface TakeFilmChoice {
   readonly kind: VideoFormat
@@ -158,7 +162,32 @@ export function stageInFilm(film: PixelSize, stage: PixelSize): { scale: number;
 
 /** Said where this browser gives no canvas to copy the pictures of a film to: of a film that shows the pointer, and of one that writes labels alone. */
 export const NO_COPY_FOR_POINTER = 'This browser cannot draw the pointer into a film. Turn off Pointer and save again.'
-export const NO_COPY_FOR_LABEL = 'This browser cannot write the phase name into a film. Turn off Phase name and save again.'
+export const NO_COPY_FOR_LABEL = 'This browser cannot write words into a film. Turn off the tick that writes them and save again.'
+
+/**
+ * The command that cancels what is in hand or clears the selection, and the one that opens the list of commands,
+ * by their ids (../commands/defs/tools.ts, `FIND_A_COMMAND` of ../commands/defs/help.ts). The files of the
+ * commands are not read here: they read the take, which reads this file.
+ */
+const CANCELS = 'tool.cancel'
+const OPENS_THE_LIST = 'help.palette'
+
+/**
+ * The commands of which a label says nothing though a person can choose them: the two of Record itself, since a
+ * film says what was done to the drawing; the one that cancels; and the one that opens the list of commands,
+ * since the row that is chosen there follows it and is said.
+ */
+const saysNothing = (id: string): boolean => id === MODES.record.command || id === RECORDINGS_COMMAND.command || id === CANCELS || id === OPENS_THE_LIST
+
+/**
+ * What a label says of a command: its title and its group as the table of commands has them now. Null for an id
+ * that the table does not know, for a hidden command, whose title is no word for a film, and for those of
+ * `saysNothing`.
+ */
+export const commandSaid: CommandSays = (id) => {
+  const command = getCommand(id)
+  return !command || command.hidden || saysNothing(id) ? null : { title: command.title, group: command.group }
+}
 
 /** What a film draws over its pictures: the arrow of the pointer, and the labels of a take that says one; `label` is one of them. */
 interface DrawnOver {
@@ -187,7 +216,7 @@ function picturesDrawnOver(take: Take, drawn: HTMLCanvasElement, film: PixelSize
       pen.globalCompositeOperation = 'copy'
       pen.drawImage(drawn, 0, 0, film.width, film.height)
       pen.globalCompositeOperation = 'source-over'
-      if (onTop.label) drawLabel(pen, labelAt(take, ms) ?? (learns ? onTop.label : null), film)
+      if (onTop.label) drawLabel(pen, labelAt(take, ms, commandSaid) ?? (learns ? onTop.label : null), film)
       const mark = onTop.pointer ? markAt(take, ms) : null
       if (mark) drawMark(pen, mark.ring, left + mark.x * stage.width * scale, top + mark.y * stage.height * scale, scale)
     },
@@ -221,8 +250,8 @@ function asClip(plan: TakeFilmPlan): VideoPlan {
  * a ring at a press; a take that holds no pointer gives the film that it gives without. With `canvasTools` it
  * shows the grid where the drawing of the take showed its grid, and the outline and the handles of what the take
  * held selected. With `labels` it writes, on a panel at the bottom of each picture in which a phase held the
- * stage, the name of that phase and its place among the phases; a take that says no label gives the film that
- * it gives without. Rejects with a sentence where the take is no film of that kind, where
+ * stage, the name of that phase and its place among the phases, and in the pictures after a command was chosen
+ * the title of that command and its group; a take that says no label gives the film that it gives without. Rejects with a sentence where the take is no film of that kind, where
  * this browser cannot write the kind, where another drawing has taken the stage since the press or
  * where a drag or an export holds the drawing (nothing is touched in any of these); with an `AbortError` where
  * it was ended before its last picture; with the error itself where the encoder or the capture failed. The
@@ -231,7 +260,7 @@ function asClip(plan: TakeFilmPlan): VideoPlan {
 export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size = TAKE_FILM_FIRST.size, pointer = false, canvasTools = false, labels = false, progress, signal }: FilmHears = {}): Promise<Blob> {
   const refused = takeRefused(take.length, kind)
   if (refused) throw new Error(refused)
-  const onTop: DrawnOver = { pointer: pointer && holdsPointer(take), label: labels ? someLabel(take) : null }
+  const onTop: DrawnOver = { pointer: pointer && holdsPointer(take), label: labels ? someLabel(take, commandSaid) : null }
   const over = new AbortController()
   const stop = (): void => over.abort()
   if (signal?.aborted) stop()

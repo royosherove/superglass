@@ -21,14 +21,23 @@ import { heldNow } from './doneAtOnce'
 export const RAISE_SAID = {
   lieTogether: refusedBecause('The layers lie together on this page (a Spread of 0), so no room would show under a raised layer, and a raise writes nothing into the drawing. The operation "setSettings" spreads them apart ("layerSpacing").'),
   cameDown: (count: number): string => `${count} raised ${count === 1 ? 'layer' : 'layers'} came down`,
+  hiddenHere: 'the layer itself is hidden on this page',
+  hiddenByDrawing: 'the drawing itself hides the layer',
   back: (names: readonly string[]): string => `${named(names.map((name) => quoted(name)))} ${names.length === 1 ? 'is' : 'are'} back on the screen`,
 } as const
 
+/** The clause for a stepped layer that does not show: the drawing hides it, or else this page does. None for a layer that shows. */
+function hiddenSaid(layer: string): string[] {
+  if (useDoc.getState().doc.layers.find((one) => one.id === layer)?.visible === false) return [RAISE_SAID.hiddenByDrawing]
+  return useUI.getState().asideLayerIds.includes(layer) ? [RAISE_SAID.hiddenHere] : []
+}
+
 /** One step for the layer that the action names; false for a layer that is none of the drawing on the stage. */
 function step(layer: unknown, direction: 1 | -1): string | false {
-  const stepped = typeof layer === 'string' ? stepLayer(layer, direction, false) : null
+  if (typeof layer !== 'string') return false
+  const stepped = stepLayer(layer, direction, false)
   if (stepped === null) return false
-  if (stepped.came === 'stepped') return `${DID.done}; ${stepped.says}`
+  if (stepped.came === 'stepped') return [DID.done, stepped.says, ...hiddenSaid(layer)].join('; ')
   if (stepped.came === 'lieTogether') return RAISE_SAID.lieTogether
   return stepped.came === 'atItsPlace' ? `${DID.nothing}; ${stepped.why}` : refusedBecause(stepped.why)
 }

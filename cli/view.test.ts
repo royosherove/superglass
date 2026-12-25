@@ -101,9 +101,9 @@ describe('viewActions: the verb of the data flow', () => {
   })
 
   it('says what is wrong with a line it cannot read, by the option that was typed', () => {
-    expect(refused(['fly'])).toBe('"view flow" takes one of play, pause, stop after it, not "fly".')
-    expect(refused(['play', 'now'])).toMatch(/^"view flow" takes one of play, pause, stop after it, not /)
-    expect(refused([])).toBe('"view flow" needs one of play, pause, stop, or --only <shape>, or --all.')
+    expect(refused(['fly'])).toBe('"view flow" takes one of play, pause, stop, burst after it, not "fly".')
+    expect(refused(['play', 'now'])).toMatch(/^"view flow" takes one of play, pause, stop, burst after it, not /)
+    expect(refused([])).toBe('"view flow" needs one of play, pause, stop, burst, or --only <shape>, or --all.')
     expect(refused(['play'], { only: ['Rider'], all: true })).toBe('Give either --only (the shapes whose data to show alone) or --all (every colour again), not both.')
     expect(refused(['stop'], { only: ['Rider'] })).toBe('"view flow stop" shows every colour again: leave --only out.')
     expect(refused(['play'], { only: ['  '] })).toBe('--only needs a shape: its label in the colour legend above the play bar, or its id.')

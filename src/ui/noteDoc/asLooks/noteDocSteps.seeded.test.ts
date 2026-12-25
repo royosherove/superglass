@@ -96,7 +96,8 @@ function oneRun(seed: number, tried: Tried): void {
 }
 
 describe(`${RUNS.toLocaleString('en-US')} runs of ${STEPS} random steps on a note as it looks`, () => {
-  // Measured: 1.6 s for the slowest row of the ten, on a machine with other work.
+  // Measured: 1.6 s for the slowest row of the ten, on a machine with other work; over 8 s once, beside the whole
+  // suite on every core, where the row was cut at the bound that it had then.
   it.each(Array.from({ length: ROWS }, (_, row) => row))(
     'end with blocks that the reader reads back the same: runs of row %i',
     (row) => {
@@ -107,6 +108,6 @@ describe(`${RUNS.toLocaleString('en-US')} runs of ${STEPS} random steps on a not
       expect(tried.done / steps).toBeGreaterThan(0.6)
       expect((tried.refused.get(NOT_SAID) ?? 0) / steps).toBeLessThan(0.1)
     },
-    roomFor(2),
+    roomFor(9),
   )
 })

@@ -31,7 +31,7 @@ function refused(action: unknown): string {
 
 describe('a playback action that sets the speed', () => {
   it('names the two words among the verbs', () => {
-    expect(PLAYBACK_VERBS).toEqual(['play', 'pause', 'restart', 'step', 'back', 'seek', 'speed', 'allWork'])
+    expect(PLAYBACK_VERBS).toEqual(['play', 'pause', 'restart', 'step', 'back', 'seek', 'speed', 'allWork', 'sendOne', 'route', 'stepOnly'])
   })
 
   it.each(MOVIE_SPEEDS)('reads the step %s to one action', (step) => {
@@ -60,7 +60,7 @@ describe('a playback action that sets the speed', () => {
     expect(refused({ type: 'playback', do: 'speed' })).toBe(`actions[0] (playback): "do": "speed" needs how fast, in "speed": ${SPEED_TAKES}.`)
     const others = PLAYBACK_VERBS.filter((verb) => verb !== 'speed')
     const sentences = others.map((verb) => refused({ type: 'playback', do: verb, speed: 2, ...(verb === 'seek' ? { beat: 1 } : {}) }))
-    expect(sentences.filter((sentence, index) => sentence === `actions[0] (playback): "speed" goes with "do": "speed" alone: "${others[index]}" takes no speed.`)).toHaveLength(7)
+    expect(sentences.filter((sentence, index) => sentence === `actions[0] (playback): "speed" goes with "do": "speed" alone: "${others[index]}" takes no speed.`)).toHaveLength(10)
   })
 
   it('refuses a step, a moment, a piece of work or a shape beside either word', () => {

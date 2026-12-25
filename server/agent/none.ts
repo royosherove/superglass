@@ -1,5 +1,5 @@
 import type { AgentContext, AgentService } from './index'
-import { presentRefused, windowRefused } from './presentHold'
+import { presentRefused, windowRefused, workRefused } from './presentHold'
 
 /**
  * The agent service of a server that was started with no agents (`agents: false`): a program's own server for
@@ -14,6 +14,7 @@ export function noAgents(fail: AgentContext['fail']): AgentService {
     // No chat runs here: whoever names one is answered as for a chat that nobody knows.
     presentRefused: () => presentRefused(null),
     windowRefused: () => windowRefused(null),
+    workRefused: () => workRefused(null),
     close: async () => undefined,
   }
 }

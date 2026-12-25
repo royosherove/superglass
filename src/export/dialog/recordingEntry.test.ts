@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
+import { registerCommands, unregisterCommands } from '../../commands/registry'
 import type { Take } from '../../record/take'
 import * as takeSession from '../../record/takeSession'
 import { REST, stillTake, yard } from '../../record/takeWrittenTestkit'
@@ -483,8 +484,46 @@ describe('the tick Phase name', () => {
   })
 
   it('is named Phase name for a take in which a phase held the stage and says in one line what the film then shows, and is no tick for a take that holds none', () => {
-    expect(labelsTickSays(true)).toEqual({ word: 'Phase name', hint: 'Draws the name of the phase you were on.' })
-    expect(labelsTickSays(false)).toBeNull()
+    expect(labelsTickSays(true, false)).toEqual({ word: 'Phase name', hint: 'Draws the name of the phase you were on.' })
+    expect(labelsTickSays(false, false)).toBeNull()
+  })
+
+  it('is named Commands for a take that holds a command and no phase, and Phase name and commands for a take that holds both; no hint says a key', () => {
+    expect(labelsTickSays(false, true)).toEqual({ word: 'Commands', hint: 'Draws the name of each command you chose.' })
+    expect(labelsTickSays(true, true)).toEqual({ word: 'Phase name and commands', hint: 'Draws the name of the phase you were on and each command you chose.' })
+    const hints = [labelsTickSays(true, false), labelsTickSays(false, true), labelsTickSays(true, true)].map((says) => says?.hint ?? '')
+    expect(hints.filter((hint) => /key|shortcut/i.test(hint))).toEqual([])
+    // The longest is as long as the longest that stood in the window: 67 letters.
+    expect(Math.max(...hints.map((hint) => hint.length))).toBe(67)
+  })
+
+  describe('for a take that holds a command', () => {
+    const run = (): void => {}
+    const TABLE = [
+      { id: 'yard.sweep', title: 'Sweep the yard', group: 'Arrange' as const, run },
+      { id: 'yard.inner', title: 'Sweep needs a yard', group: 'Arrange' as const, hidden: true, run },
+    ]
+    const chosen = (id: string) => [{ ms: 100, is: { id, byKey: false } }]
+    registerCommands(TABLE)
+    afterAll(() => unregisterCommands(TABLE.map((command) => command.id)))
+
+    it('is offered where every phase was shown: the film is asked for labels and the browser keeps the tick', async () => {
+      const asked = saves()
+      inHand({ ...UNNAMED, commands: chosen('yard.sweep') })
+      useRecordingEntry.getState().setLabels(true)
+      await saveRecording({ kind: 'gif', size: 'recorded' })
+      expect(asked).toEqual([{ kind: 'gif', size: 'recorded', labels: true }])
+      expect(kept().labels).toBe(true)
+    })
+
+    it('is not offered where the commands of the take say nothing: a hidden one and one that the table does not know', async () => {
+      const asked = saves()
+      inHand({ ...UNNAMED, commands: [...chosen('yard.inner'), ...chosen('yard.gone')] })
+      useRecordingEntry.getState().setLabels(true)
+      await saveRecording({ kind: 'gif', size: 'recorded' })
+      expect(asked).toEqual([{ kind: 'gif', size: 'recorded' }])
+      expect(kept().labels).toBeUndefined()
+    })
   })
 
   it('is off until a person turns it, then as the last film was saved, and as ticked in the window over both', () => {
@@ -540,7 +579,7 @@ describe('the tick Phase name', () => {
   it('stands after the two ticks that were there, which keep their words: the film and the browser hold Pointer, then the tools of the canvas, then the phase name', async () => {
     const asked = saves()
     inHand(NAMED_AND_POINTED)
-    expect([POINTER_TICK, toolsTickSays(true, false)?.word, labelsTickSays(true)?.word]).toEqual(['Pointer', 'Grid', 'Phase name'])
+    expect([POINTER_TICK, toolsTickSays(true, false)?.word, labelsTickSays(true, false)?.word]).toEqual(['Pointer', 'Grid', 'Phase name'])
     useRecordingEntry.getState().setPointer(true)
     useRecordingEntry.getState().setCanvasTools(true)
     useRecordingEntry.getState().setLabels(true)
@@ -549,7 +588,7 @@ describe('the tick Phase name', () => {
     expect([JSON.stringify(asked[0]), JSON.stringify(kept())]).toEqual([all, all])
   })
 
-  it('is named by its word in the sentence of a browser that cannot write it into a film', () => {
-    expect(NO_COPY_FOR_LABEL).toBe(`This browser cannot write the phase name into a film. Turn off ${labelsTickSays(true)?.word} and save again.`)
+  it('is named by what it writes, and by none of its three words, in the sentence of a browser that cannot write into a film', () => {
+    expect(NO_COPY_FOR_LABEL).toBe('This browser cannot write words into a film. Turn off the tick that writes them and save again.')
   })
 })

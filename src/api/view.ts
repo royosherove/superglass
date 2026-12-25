@@ -19,7 +19,7 @@ import { NAME } from '../name.mjs'
 import { stopCount } from '../runDebug/words'
 import { nameKey, shapeTest } from '../model/shapeFilter'
 import { CAMERA, CAMERA_LEAST_ZOOM, isUsableId, WORLD } from '../model/validate'
-import { closest, Fields, isRecord, LONGEST_FOUND_ID, show } from './fields'
+import { closest, Fields, isRecord, LONGEST_FOUND_ID, show, showBare, showSome } from './fields'
 import { readShapeFilter } from './filterRead'
 import { homeLoopListed, homeLoopPicked, LOOPS_TAKES_ONE, MOST_LOOPS_LISTED, noHomeLoopCalled, noLoopsList } from './homeLoopSaid'
 import { quoted, textSaid } from './labelSaid'
@@ -48,7 +48,7 @@ export type UiFactoryLens =
   | 'none' | 'setup' | 'by' | 'memory' | 'unattended' | 'record' | 'people'
   | 'waiting' | 'load' | 'cost' | 'time' | 'outcomes'
   | 'teams'
-export type UiPlayback = 'play' | 'pause' | 'restart' | 'step' | 'back' | 'seek' | 'speed' | 'allWork'
+export type UiPlayback = 'play' | 'pause' | 'restart' | 'step' | 'back' | 'seek' | 'speed' | 'allWork' | 'sendOne' | 'route' | 'stepOnly'
 
 export const FACTORY_VIEW_IDS: readonly UiFactoryView[] = ['build', 'story', 'simulate', 'observe', 'bottleneck', 'movie', 'phases']
 /** The name on each view's tab. */
@@ -122,7 +122,7 @@ export function addedViewPlays(id: AddedViewId): 'lead' | 'load' | 'keep' {
   return plays === 'lead' || plays === 'keep' ? plays : 'load'
 }
 export const FACTORY_LENS_IDS: readonly UiFactoryLens[] = ['none', 'setup', 'by', 'memory', 'unattended', 'record', 'people', 'waiting', 'load', 'cost', 'time', 'outcomes', 'teams']
-export const PLAYBACK_VERBS: readonly UiPlayback[] = ['play', 'pause', 'restart', 'step', 'back', 'seek', 'speed', 'allWork']
+export const PLAYBACK_VERBS: readonly UiPlayback[] = ['play', 'pause', 'restart', 'step', 'back', 'seek', 'speed', 'allWork', 'sendOne', 'route', 'stepOnly']
 /** One step up or down the speeds of the playback bar, as the two keys of the person go. */
 export const SPEED_WORDS = ['faster', 'slower'] as const
 /** How fast a `playback` action asks the scenario to play: a step of the playback bar and no other number, or one step from where it stands. */
@@ -133,10 +133,13 @@ export const SPEED_TAKES = `one of ${MOVIE_SPEEDS.join(', ')} (the steps of the 
 export function readSpeed(value: unknown): UiSpeed | undefined {
   return MOVIE_SPEEDS.find((step) => Object.is(step, value)) ?? SPEED_WORDS.find((word) => word === value)
 }
-/** The verbs of a `playback` action that touch no run: each stands without a step, a moment, a piece of work or a shape, and says what it does alone. */
+/** The verbs of a `playback` action that play nothing: each stands without a step, a moment, a piece of work or a shape, and says what it does alone. */
 const PLAYS_NOTHING: Partial<Record<UiPlayback, string>> = {
   speed: 'sets how fast the scenario plays',
   allWork: 'lets go of the piece of work that is followed',
+  sendOne: 'sends one piece of work now',
+  route: 'lights everything that the story told so far',
+  stepOnly: 'lights only the step of the story again',
 }
 /**
  * What a `breakpoint` action does, each as the person's own command does it: sets a breakpoint on a shape or
@@ -153,6 +156,9 @@ export type UiBreakpointVerb = (typeof BREAKPOINT_VERBS)[number]
  */
 export const RAISE_VERBS = ['raise', 'letDown', 'putAllBack'] as const
 export type UiRaiseVerb = (typeof RAISE_VERBS)[number]
+
+/** The most ids that the refusal of a raise names, where several layers bear the name that it was sent. */
+const MOST_TWINS_SHOWN = 8
 
 /**
  * The piece of work a `playback` action follows (12.3): the scenario's lead; the first of the list of all work
@@ -236,9 +242,11 @@ export type UiAction =
    * Plays, pauses or steps the scenario in hand, or goes to a step (`beat`, 0 the first) or a moment (`time`,
    * seconds into the run); `follow` a piece of work; `pick` a shape (by id): it is selected and brought into
    * view, and in Observe its first row is picked (12.3). From outside, a shape is named by what is written on
-   * it or by its id, and `follow: 'first'` is still read, as `'lead'`. Two verbs play nothing and take none of
+   * it or by its id, and `follow: 'first'` is still read, as `'lead'`. Five verbs play nothing and take none of
    * those: `speed` sets how fast the scenario plays (`speed`: a step of the playback bar, or one step `faster`
-   * or `slower`), and `allWork` lets go of the piece of work that is followed.
+   * or `slower`), `allWork` lets go of the piece of work that is followed, `sendOne` sends one piece of work
+   * into the run now, as the command of the person does, and `route` and `stepOnly` light everything that the
+   * story told so far, or only its step again. Each of the five is done at once or not at all.
    */
   | { type: 'playback'; do: UiPlayback; beat?: number; time?: Seconds;
       follow?: UiFollow; pick?: string; speed?: UiSpeed }
@@ -253,7 +261,9 @@ export type UiAction =
    * The data flow of Basic, as the buttons of its play bar and the colour legend above it: plays, pauses or stops
    * it (`do`), then shows only the data that these shapes send (`only`: each by its label in that legend, or by
    * its id; an empty list shows every colour). The page matches the names: a name that matches no row of the
-   * legend changes nothing and is said back as a refusal (`DID.refused`).
+   * legend changes nothing and is said back as a refusal (`DID.refused`). `burst` goes alone: one packet leaves
+   * the selected shapes, or every source, as the command of the person sends it. It is done at once or not at
+   * all, and the page answers how many packets went, or why none did.
    */
   | { type: 'flow'; do?: UiFlowVerb; only?: string[] }
   /**
@@ -318,8 +328,8 @@ export interface SlidesSaid {
   closing?: true
 }
 
-/** What a `flow` action does to the data flow of Basic: the three buttons of its bar. */
-export const FLOW_VERBS = ['play', 'pause', 'stop'] as const
+/** What a `flow` action does to the data flow of Basic: the three buttons of its bar, and the burst of its key. */
+export const FLOW_VERBS = ['play', 'pause', 'stop', 'burst'] as const
 export type UiFlowVerb = (typeof FLOW_VERBS)[number]
 /** How a page in Basic says its data flow stands: stopped, nothing is on the way and nothing was sent. */
 export const FLOW_STATES = ['playing', 'paused', 'stopped'] as const
@@ -973,6 +983,11 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
       if (!layer) return fail(`"${field}": ${show(reference)} is not the id or the name of a layer in ${where}. Layers there, top first: ${[...content.layers].reverse().map((l) => `${show(l.name)} (${l.id})`).join(', ')}.`)
       return layer.id
     }
+    /** The ids, top first, of the layers that bear a reference as their name; none where a layer has it as its id. */
+    const layersBearing = (reference: string): ID[] => {
+      if (content.layers.some((l) => l.id === reference)) return []
+      return content.layers.filter((l) => normal(l.name) === normal(reference)).map((l) => l.id).reverse()
+    }
     /** The layers a list names, by id or by name, as ids; `empty` says what a list with nothing in it does. */
     const layersNamed = (value: unknown, field: string, empty: string): ID[] => {
       const written = strings(value)
@@ -1036,6 +1051,8 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         }
         if (Array.isArray(layer)) return fail(`"layer" is one layer by its name or its id, not a list: the ${layer.length} of it were not taken. Send one action for each layer.`)
         if (typeof layer !== 'string' || layer.trim() === '') return fail(`"${verb}" needs "layer": the name of one layer, or its id, not ${show(layer)}.`)
+        const bear = layersBearing(layer)
+        if (bear.length > 1) return fail(`"layer" ${show(layer)} is ambiguous: ${bear.length} layers in ${where} have that name (top first: ${showSome(bear, showBare, MOST_TWINS_SHOWN)}). Use the id of the layer that is meant.`)
         return { type: 'raiseLayer', do: verb, layer: layerNamed(layer, 'layer'), ...even() }
       }
       case 'view': {
@@ -1302,13 +1319,14 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
       }
       case 'flow': {
         known(['do', 'only'])
-        if (raw.do === undefined && raw.only === undefined) return fail('give at least one of "do" ("play", "pause" or "stop") and "only" (the shapes whose data to show alone; an empty list shows every colour).')
+        if (raw.do === undefined && raw.only === undefined) return fail(`give at least one of "do" (${FLOW_VERBS.map((id) => `"${id}"`).join(', ').replace(/, (?=[^,]*$)/, ' or ')}) and "only" (the shapes whose data to show alone; an empty list shows every colour).`)
         const action: Extract<UiAction, { type: 'flow' }> = { type: 'flow' }
         if (raw.do !== undefined) {
           const verb = FLOW_VERBS.find((id) => id === raw.do)
           if (!verb) return fail(`"do" must be one of ${FLOW_VERBS.map((id) => `"${id}"`).join(', ')}, not ${show(raw.do)}.`)
           action.do = verb
         }
+        if (action.do === 'burst' && raw.only !== undefined) return fail('"burst" sends from the selected shapes or from every source, as the command of the person does, and "only" shows colours alone: send "only" in an action of its own.')
         if (raw.only !== undefined) {
           const names: unknown = raw.only
           if (!Array.isArray(names)) return fail(`"only" must be a list of shapes, each named by its label in the colour legend of the data flow or by its id, not ${show(names)}. An empty list shows every colour.`)

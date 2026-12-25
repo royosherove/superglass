@@ -3,23 +3,23 @@ import { describeToolCall } from './activity'
 
 /*
  * The line that the chat writes for a call of focus_layers that raises a layer, lets it down or puts all layers
- * back: one clause each, in fixed words, and never the name of a layer.
+ * back, before the tool has answered: what was asked, in fixed words, and never the name of a layer.
  */
 
 const line = (call: Record<string, unknown>): string => describeToolCall('mcp__superglass__focus_layers', { id: 'orchard', ...call }).line
 
-describe('the line of the chat for a layer raised', () => {
+describe('the line of the chat for a raise that was asked', () => {
   it('says each of the three in fixed words', () => {
-    expect(line({ raise: 'Trunks' })).toBe('Raised a layer')
-    expect(line({ letDown: 'Trunks' })).toBe('Let a layer down')
-    expect(line({ putAllBack: true })).toBe('Put all layers back')
+    expect(line({ raise: 'Trunks' })).toBe('Asked to raise a layer')
+    expect(line({ letDown: 'Trunks' })).toBe('Asked to let a layer down')
+    expect(line({ putAllBack: true })).toBe('Asked to put all layers back')
   })
 
   it('never says the name of the layer, whatever it holds', () => {
     const marks = String.fromCodePoint(0x1b, 0x5b, 0x33, 0x31, 0x6d, 0x202e, 0x200b, 0)
     for (const name of [marks, 'k'.repeat(10_000), '__proto__', 'Trunks']) {
-      expect(line({ raise: name })).toBe('Raised a layer')
-      expect(line({ letDown: name })).toBe('Let a layer down')
+      expect(line({ raise: name })).toBe('Asked to raise a layer')
+      expect(line({ letDown: name })).toBe('Asked to let a layer down')
     }
   })
 
@@ -39,6 +39,6 @@ describe('the line of the chat for a layer raised', () => {
   })
 
   it('keeps the longest of them short', () => {
-    expect(Math.max(...[{ raise: 'x' }, { letDown: 'x' }, { putAllBack: true }].map((call) => line(call).length))).toBe(19)
+    expect(Math.max(...[{ raise: 'x' }, { letDown: 'x' }, { putAllBack: true }].map((call) => line(call).length))).toBe(28)
   })
 })

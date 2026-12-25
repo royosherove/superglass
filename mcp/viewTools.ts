@@ -84,6 +84,8 @@ interface ShownTyped {
   time?: number
   work?: string | number
   speed?: string | number
+  sendOne?: true
+  route?: boolean
   pick?: string
   present?: boolean
   slide?: UiSlide
@@ -91,7 +93,7 @@ interface ShownTyped {
 
 /** What show_scenario says it showed: a part for each thing that was typed, none for what was left out. A step is said by the number that was typed: 1 is the first. */
 export function shownWords(typed: ShownTyped): string[] {
-  const { part, whatIf, lens, play, beat, time, work, speed, pick, present, slide } = typed
+  const { part, whatIf, lens, play, beat, time, work, speed, sendOne, route, pick, present, slide } = typed
   const noWhatIf = whatIf !== undefined && isNone(whatIf)
   return [
     part ? `its ${part}` : '',
@@ -100,6 +102,8 @@ export function shownWords(typed: ShownTyped): string[] {
     beat !== undefined ? (play ? `playing from step ${beat}` : `at step ${beat}`) : time !== undefined ? (play ? `playing from ${time} s in` : `${time} s in`) : play ? 'playing' : '',
     work === undefined ? '' : letsWorkGo(work) ? 'asked to stop following a piece of work' : `asked to follow ${typeof work === 'number' ? `piece of work ${work}` : work === 'lead' || work === 'first' ? 'the lead' : work === 'failed' ? 'the first piece of work that failed' : `the ${work} piece of work`}`,
     speed === undefined ? '' : typeof speed === 'number' ? `asked to play at ${speed}×` : `asked to play one step ${speed}`,
+    sendOne === true ? 'asked to send one piece of work' : '',
+    route === undefined ? '' : route ? 'asked to light the route so far' : 'asked to light only the step',
     pick !== undefined ? `pointing at ${show(pick)}` : '',
     present === undefined ? '' : present ? 'presenting' : 'not presenting',
     slide === undefined ? '' : `turning to ${slideAsked(slide)}`,
@@ -154,6 +158,9 @@ const afterPage = (sent: Awaited<ReturnType<ArchClient['sendUi']>>): { only: str
 }
 
 /** What focus_layers says first of a layer that it asked to raise, to let down, or of all layers put back: what was asked, before the page says what it did. */
+/** How the data flow stands after each verb of set_view that plays, pauses or stops it. */
+const FLOW_STANDS = { play: 'playing', pause: 'paused', stop: 'stopped' } as const
+
 const raiseAsked = (verb: (typeof RAISE_VERBS)[number], layer: string | undefined): string =>
   layer === undefined ? 'Asked to put all layers back: raised layers come down, and layers hidden on the screen are back.' : verb === 'raise' ? `Asked to raise the layer ${showBare(layer)} one step, with nothing saved.` : `Asked to let the layer ${showBare(layer)} down one step.`
 
@@ -305,7 +312,7 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
     {
       title: 'Change how the diagram is looked at',
       description:
-        `Change the user's view of the diagram: the flat 2D view or the 3D view, a viewpoint in 3D (iso, top, front, side), and what fills the view (everything, the selection, or the shapes you name). For "show it in 3D", "look from the top", "zoom to the payment services", "fit everything", "zoom in", "go to the Data layer", "move a bit to the left", "turn it a little to the left", "show it without perspective". A zone is a shape: name it in "frame" to go to it and what stands in it. Give any of them: the view and the viewpoint come first, then what is framed, then "zoom", "pan", "orbit" and "projection". The answer ends with what the person now sees; while they drag, type or turn the view themselves, the command waits for their hand (a window never waits: it opens at once or is dropped), and while they present their view is left alone and the answer says so (show_scenario drives a talk). This moves their camera, not the diagram; to keep a camera position in the diagram use the operation saveView. In the Basic interface it also drives the data flow: "flow" plays, pauses or stops it, and "flowOnly" shows only the data that the shapes you name send, like a click on their rows in the colour legend above the play bar. "phase" puts a phase of the drawing in hand on the canvas, and "pose" lays the whole camera in one step. "phase": ${STEPS_SAID} step one phase on or back, and the answer names the phase now in hand. There it records too: "record" starts or stops a take of what happens on the canvas, plays it or discards it. For "open the checkout diagram", "drawing" alone brings another diagram of the workspace to the front. For "show me the shortcuts" or "open the tutorials", "window" opens a window of the app on the person's page, and "windowAt" says where in it ("packs" in Settings).`,
+        `Change the user's view of the diagram: the flat 2D view or the 3D view, a viewpoint in 3D (iso, top, front, side), and what fills the view (everything, the selection, or the shapes you name). For "show it in 3D", "look from the top", "zoom to the payment services", "fit everything", "zoom in", "go to the Data layer", "move a bit to the left", "turn it a little to the left", "show it without perspective". A zone is a shape: name it in "frame" to go to it and what stands in it. Give any of them: the view and the viewpoint come first, then what is framed, then "zoom", "pan", "orbit" and "projection". The answer ends with what the person now sees; while they drag, type or turn the view themselves, the command waits for their hand (a window never waits: it opens at once or is dropped), and while they present their view is left alone and the answer says so (show_scenario drives a talk). This moves their camera, not the diagram; to keep a camera position in the diagram use the operation saveView. In the Basic interface it also drives the data flow: "flow" plays, pauses or stops it, and "flowOnly" shows only the data that the shapes you name send, like a click on their rows in the colour legend above the play bar. "flow": "burst" sends one burst of packets, alone in its call and at once or not at all. "phase" puts a phase of the drawing in hand on the canvas, and "pose" lays the whole camera in one step. "phase": ${STEPS_SAID} step one phase on or back, and the answer names the phase now in hand. There it records too: "record" starts or stops a take of what happens on the canvas, plays it or discards it. For "open the checkout diagram", "drawing" alone brings another diagram of the workspace to the front. For "show me the shortcuts" or "open the tutorials", "window" opens a window of the app on the person's page, and "windowAt" says where in it ("packs" in Settings).`,
       inputSchema: z.strictObject({
         id: diagramId,
         mode: z.enum(['2d', '3d']).optional().describe('"2d": flat, from above, like a classic diagram. "3d": the layers stacked in space.'),
@@ -333,7 +340,10 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
           .max(200)
           .optional()
           .describe(`Put a phase of the drawing in hand on the canvas, by its name ("Pilot") or id, as the person's press on the phase bar: the canvas shows the drawing as of that phase. "${EVERY_PHASE}" puts every phase back. The tab stays where it is and nothing presents. ${STEPS_SAID} step one phase on or back from the phase in hand, as the arrows of the phase bar, and stay at an end: the answer names the phase now in hand. A phase with such a name or id comes first.`),
-        flow: z.enum(FLOW_VERBS).optional().describe('The data flow of the Basic interface: "play", "pause" or "stop" it, like the buttons of its play bar. get_view says whether it is playing, paused or stopped.'),
+        flow: z
+          .enum(FLOW_VERBS)
+          .optional()
+          .describe('The data flow of the Basic interface: "play", "pause" or "stop" it, like the buttons of its play bar. "burst" sends one packet from each selected shape, or from every source: alone in its call, nothing saved; the answer says how many went. get_view says whether it is playing, paused or stopped.'),
         flowOnly: z
           .array(z.string().min(1).max(LONGEST_FLOW_NAME))
           .max(MAX_FLOW_ONLY)
@@ -353,7 +363,8 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
         // Any text is taken here: the server refuses what is no place, with the sentence the other doors give.
         windowAt: z.string().optional().describe('Where "window" opens. With "settings": a tab ("general", "look", "agent", "packs") or a part ("zoneWalls", "cardStay", "connections", "textSize", "hearing", "voice"). With "tutorials": the id of one tutorial: the list opens at its row and the tutorial is not started. No other window takes it.'),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      // A burst asked twice sends twice.
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     async (asked) => {
       const { id, mode, viewpoint, frame, layers, keepZoom, saved, pose, zoom, pan, orbit, projection, phase, flow, flowOnly, record, diagram, drawing, window, windowAt } = asked
@@ -384,6 +395,12 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
         // What became of it is the page's to say: the tab that came to the front, a new tab, or why none.
         return sendView(id, [{ type: 'openDrawing', drawing }], undefined, `Asked for the diagram ${showBare(drawing)}.`)
       }
+      if (flow === 'burst') {
+        const beside = Object.entries({ mode, viewpoint, frame, layers, keepZoom, saved, pose, zoom, pan, orbit, projection, phase, flowOnly }).find(([, value]) => value !== undefined)
+        if (beside !== undefined) throw new Error(`"flow": "burst" goes alone in its call, beside "id" and "diagram": "${beside[0]}" was given too, so nothing was sent.`)
+        // What became of it is the page's to say: how many packets went, or why none did.
+        return sendView(id, [{ type: 'flow', do: flow }], diagram, 'Asked for one burst of the data flow, with nothing saved.')
+      }
       const action: Record<string, unknown> = { type: 'view' }
       if (mode !== undefined) action.mode = mode
       if (viewpoint !== undefined) action.preset = viewpoint
@@ -404,7 +421,7 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
       // The data flow has an action of its own: sent alone where nothing of the view was asked, else after the view.
       const flowAction = { type: 'flow', ...(flow === undefined ? {} : { do: flow }), ...(flowOnly === undefined ? {} : { only: flowOnly }) }
       const flowSaid = [
-        flow === undefined ? '' : { play: 'playing', pause: 'paused', stop: 'stopped' }[flow],
+        flow === undefined ? '' : FLOW_STANDS[flow],
         flowOnly === undefined ? '' : flowOnly.length === 0 ? 'every colour shown' : `showing only the data from ${flowOnly.map((name) => show(name)).join(', ')}`,
       ].filter(Boolean)
       try {
@@ -474,7 +491,7 @@ export function registerShowScenario(server: McpServer, given: ViewToolsGiven): 
     {
       title: 'Show a scenario in the app',
       description:
-        'The one view tool of the AI factory: take the user\'s tab to the AI factory interface and, as given, to a scenario, a view, the part of the scenario that plays, a what-if, a lens, a step or a moment, a piece of work to follow and a shape to point at; or set how fast it plays ("speed" alone changes nothing else); or start a presentation where the tab is, which the user walks slide by slide with their own keys ("present": true alone changes no interface), and turn its slide when they ask ("slide"); or do what the user does with a breakpoint ("breakpoint" alone changes no interface, no view and no scenario). For "show me how a ticket becomes a pull request", "play the busy day", "go to the step where CI fails", "show me where memory is read and written" ("lens": "memory"), "why did pull request 27 take so long" ("view": "observe", "work": 27, "pick": the shape). It changes what they see, never the diagram. ' +
+        'The one view tool of the AI factory: take the user\'s tab to the AI factory interface and, as given, to a scenario, a view, the part of the scenario that plays, a what-if, a lens, a step or a moment, a piece of work to follow and a shape to point at; or set how fast it plays ("speed" alone changes nothing else); or start a presentation where the tab is, which the user walks slide by slide with their own keys ("present": true alone changes no interface), and turn its slide when they ask ("slide"); or do what the user does with a breakpoint ("breakpoint" alone changes no interface, no view and no scenario). "sendOne": true sends one piece of work into the run now, and "route" lights the route of the story so far (true) or only its step (false): each at once or not at all, NOTHING SAVED. For "show me how a ticket becomes a pull request", "play the busy day", "go to the step where CI fails", "show me where memory is read and written" ("lens": "memory"), "why did pull request 27 take so long" ("view": "observe", "work": 27, "pick": the shape). It changes what they see, never the diagram. ' +
         'Views: build (the drawing and its run properties), story (the lead, step by step, with captions), simulate (the load in time, with the scorecard), observe (the record of the run, as a trace), bottleneck (the load in time, with the one place that limits how much gets done and the things to try on it), movie (the lead filmed along its camera marks, to play and to export), phases (the drawing as of each phase, with the numbers of every phase side by side). The answer says whether anyone saw it.',
       inputSchema: z.strictObject({
         id: diagramId,
@@ -504,6 +521,8 @@ export function registerShowScenario(server: McpServer, given: ViewToolsGiven): 
           .optional()
           .describe('While the tab presents: turn the slide, as the user\'s own key does: "next", "back", "first" (in AI factory the start, before the first step) or the number of a slide (1 is the first). The answer says the slide in hand, or why nothing was turned. get_view says which slide is up.'),
         interface: z.enum(INTERFACES).optional().describe('Take the tab to this interface first: "factory" (AI factory) or "basic". Default: AI factory where a scenario, a view, a part, a what-if, a lens, a step, a moment, a piece of work or a shape is given; else the interface the tab is in.'),
+        sendOne: z.literal(true).optional().describe('true: send one piece of work into the run now, as the key of the user does, from the source they have selected or from the first one. Where no run stands one is made first. The answer says that it was sent, or why not.'),
+        route: z.boolean().optional().describe('In the Story view: true lights every shape and connector that the story told so far, false only the step again. The answer says what is lit, or why nothing changed.'),
         breakpoint: z
           .strictObject({ do: z.enum(BREAKPOINT_VERBS), shape: z.string().min(1).max(200).optional() })
           .optional()
@@ -512,12 +531,12 @@ export function registerShowScenario(server: McpServer, given: ViewToolsGiven): 
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     async (typed) => {
-      const { id, scenario, view, part, whatIf, lens, play, beat, time, work, pick, present, slide, interface: taken, breakpoint } = typed
+      const { id, scenario, view, part, whatIf, lens, play, beat, time, work, sendOne, route, pick, present, slide, interface: taken, breakpoint } = typed
       if (beat !== undefined && time !== undefined) throw new Error('Give either "beat" (a step) or "time" (a moment), not both.')
       // A number that is no step of the playback bar is refused here, with the list: nothing is sent.
       const speed = readSpeed(typed.speed)
       if (typed.speed !== undefined && speed === undefined) throw new Error(`"speed" must be ${SPEED_TAKES}, not ${show(typed.speed)}.`)
-      const wanted = { scenario, view, part, whatIf, lens, play, beat: beat === undefined ? undefined : beat - 1, time, work, speed, pick, present, slide, interface: taken, breakpoint }
+      const wanted = { scenario, view, part, whatIf, lens, play, beat: beat === undefined ? undefined : beat - 1, time, work, speed, sendOne, route, pick, present, slide, interface: taken, breakpoint }
       const twoInterfaces = interfaceRefused(wanted)
       if (twoInterfaces !== null) throw new Error(twoInterfaces)
       const actions = scenarioActions(wanted)
@@ -555,7 +574,7 @@ export function registerShowScenario(server: McpServer, given: ViewToolsGiven): 
                   : ` That is ${JSON.stringify(sent.following)}.`
         const page = afterPage(sent)
         if ('only' in page) return say(page.only)
-        // A speed, a piece of work let go or a breakpoint asked alone shows no scenario: whether a tab took it, then the page's own words.
+        // A speed, a piece of work let go or sent, the route of a story or a breakpoint asked alone shows no scenario: whether a tab took it, then the page's own words.
         if (actions[0].type !== 'factory') return say(`${seenBy(sent, client.urlOf(name))}${page.ends}`)
         if (presentsAlone(wanted)) return say(`Asked the tab ${asked}.\n${seenBy(sent, client.urlOf(name))}${page.ends}`)
         const { document } = await client.get(name)

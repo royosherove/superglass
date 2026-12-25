@@ -364,6 +364,9 @@ const WAYS: AgentWayTable['ways'] = {
   // The data flow plays, pauses and stops by one action. Its speed and its counters are settings of the drawing: "sim".
   'flow.toggle': { view: 'flow' },
   'flow.stop': { view: 'flow' },
+  // The verb "burst" of the flow. It does less than the command: it never waits for the hand of the person (it is
+  // done at once or not at all), and it is not done while a film or a picture of the stage is made.
+  'flow.burst': { view: 'flow' },
   'flow.faster': { op: 'setSettings' },
   'flow.slower': { op: 'setSettings' },
   'flow.counters': { op: 'setSettings' },
@@ -420,6 +423,9 @@ const WAYS: AgentWayTable['ways'] = {
   // it leaves the speed alone while a film or a picture of the stage is made.
   'run.faster': { view: 'playback' },
   'run.slower': { view: 'playback' },
+  // The verb "sendOne" of the playback. It does less than the command: it never waits for the hand of the person
+  // (it is done at once or not at all), and it is not done while a film or a picture of the stage is made.
+  'run.sendOne': { view: 'playback' },
   // An agent runs a scenario by a tool and reads the answer: with other chances ("seed"), beside another run ("compare"), kept under a name ("keep").
   'run.again': { tool: 'run_scenario', chat: true },
   'run.compare': { tool: 'run_scenario', chat: true },
@@ -763,6 +769,9 @@ const WAYS: AgentWayTable['ways'] = {
   // Goes to a step by the playback, and to another scenario by the action that sets the scenario in hand.
   'story.problem.next': { view: 'playback' },
   'story.end': { view: 'playback' },
+  // The verbs "route" and "stepOnly" of the playback. They do less than the command: the route is named, not
+  // turned; they never wait for the hand of the person, and are not done while a film or a picture is made.
+  'story.route': { view: 'playback' },
   'story.otherWay': { view: 'factory' },
   // Where the keyboard is, and how a story is told on this page: this browser keeps it.
   'story.steps': { person: 'hand' },
@@ -948,10 +957,7 @@ const OWED: AgentWayTable['owed'] = {
   'style.picture': 'picture',
   // The bend of a band of a Sankey is of the person's hand and keys, and no operation writes it. A family: the command and the keys of the dot in hand.
   'sankey.bend.': 'bandBend',
-  // The action of the data flow plays, pauses and stops it, and sends no burst.
-  'flow.burst': 'unplanned',
-  // What a run shows on the stage beyond its steps: no action sends a piece of work or shows one of the forty runs.
-  'run.sendOne': 'unplanned',
+  // What a run shows on the stage beyond its steps: no action shows one of the forty runs.
   'run.luck.worst': 'unplanned',
   'run.luck.typical': 'unplanned',
   'run.luck.best': 'unplanned',
@@ -965,8 +971,6 @@ const OWED: AgentWayTable['owed'] = {
   'view.theme': 'page',
   // Opens the Export window.
   'story.export': 'open',
-  // The route of a story so far is drawn by the page alone: no action shows it.
-  'story.route': 'unplanned',
   // No action writes or takes back what a shape says from a later phase on.
   'phase.takeBack': 'fromPhase',
   'phase.same': 'fromPhase',

@@ -51,3 +51,19 @@ export const WINDOW_NOT_IN_THIS_DRAWING = 'Not opened: the agent opens a window 
 export function windowRefused(message: string | null, suggested: readonly string[] = []): string | null {
   return typedByPerson(message, suggested) ? null : WINDOW_NOT_TYPED
 }
+
+/**
+ * ONE PIECE OF WORK FROM THE AGENT OF A CHAT is held to the same rule: a piece that is sent stays in the run
+ * that the person watches, so the agent sends one only while it answers a message that the person typed
+ * themselves, in the drawing that its chat is about. A burst of the data flow, the route of a story and the
+ * speed are not held: they change what is seen and leave nothing in a run. Each sentence is under 200 letters.
+ */
+export const WORK_NOT_TYPED = 'Not sent: the agent sends a piece of work only while it answers a message that the person typed themselves. Do not try again in this turn. Tell the person to ask for it in a message of their own.'
+
+/** What the agent of a chat is told where it sends a piece of work in another drawing than the one its running turn is about. */
+export const WORK_NOT_IN_THIS_DRAWING = 'Not sent: the agent sends a piece of work only in the drawing that its chat is about. Do not try again in this turn. Tell the person to open that drawing and ask there.'
+
+/** Why the agent of a chat may not send a piece of work now, in a sentence for the agent; null when it may. The arguments are those of `presentRefused`. */
+export function workRefused(message: string | null, suggested: readonly string[] = []): string | null {
+  return typedByPerson(message, suggested) ? null : WORK_NOT_TYPED
+}

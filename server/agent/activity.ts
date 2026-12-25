@@ -466,11 +466,43 @@ function windowAsked(input: Input): string | null {
  * word of the page, or the one sentence that is the whole answer for a list that was dropped.
  */
 function windowLine(window: string, answer: string): string {
+  const { did, why } = becameOf(answer)
+  if (did) return `Opened ${window}`
+  return why === undefined ? `Asked for ${window}; the page did not say whether it opened` : `Asked for ${window}, which did not open (${brief(why, 200)})`
+}
+
+/**
+ * What the answer of a tool says became of its call. `did` only where the page said, in its own fixed words,
+ * that it did the action; `why` is the word of the page, or the one sentence that is the whole answer for a
+ * list that was dropped, and undefined where the answer does not say.
+ */
+function becameOf(answer: string): { did: boolean; why: string | undefined } {
   const lines = answer.split('\n')
   const became = lines.slice(1, 3).find((line) => line.startsWith(BECAME))?.slice(BECAME.length)
-  if (became !== undefined && didSomething(became)) return `Opened ${window}`
-  const why = became ?? (lines.length === 1 ? answer : undefined)
-  return why === undefined ? `Asked for ${window}; the page did not say whether it opened` : `Asked for ${window}, which did not open (${brief(why, 200)})`
+  return { did: became !== undefined && didSomething(became), why: became ?? (lines.length === 1 ? answer : undefined) }
+}
+
+/** What a call of focus_layers asks of the height of the layers, and the line once the page did it. Fixed words, and never the name of the layer. */
+interface RaiseSaid {
+  ask: string
+  done: string
+}
+
+/** The raises that a call of focus_layers asks for, in the forms that the tool takes. */
+function raisesAsked(input: Input): RaiseSaid[] {
+  return [
+    ...(typeof input.raise === 'string' ? [{ ask: 'raise a layer', done: 'Raised a layer' }] : []),
+    ...(typeof input.letDown === 'string' ? [{ ask: 'let a layer down', done: 'Let a layer down' }] : []),
+    ...(input.putAllBack === true ? [{ ask: 'put all layers back', done: 'Put all layers back' }] : []),
+  ]
+}
+
+/** The line of a call that asked for one raise: what was asked until the tool has answered, then what became of it by the word of the answer. */
+function raiseLine({ ask, done }: RaiseSaid, answer: string | undefined): string {
+  if (answer === undefined) return `Asked to ${ask}`
+  const { did, why } = becameOf(answer)
+  if (did) return done
+  return why === undefined ? `Asked to ${ask}; the page did not say what became of it` : `Asked to ${ask}, which was not done (${brief(why, 200)})`
 }
 
 /** "a view" for the kind an extension says; "an extension" for a kind this server does not read. */
@@ -566,11 +598,15 @@ function speedClause(args: Input): string | null {
 
 /**
  * The line for a call of `show_scenario`: every deed of the list that the call becomes (`scenarioActions` of
- * cli/commands/view.ts), in its order. A speed, a piece of work let go and a breakpoint are done last, and are
- * the only deeds where the call asks nothing else: then no scenario is shown and the line names none.
+ * cli/commands/view.ts), in its order. A speed, a piece of work let go, one piece of work sent, the route of a
+ * story and a breakpoint are done last, and are the only deeds where the call asks nothing else: then no
+ * scenario is shown and the line names none.
  */
 function showScenarioLine(args: Input): Activity {
-  const last = [speedClause(args), letsWorkGo(args.work) ? 'Stopped following a piece of work' : null, breakpointClause(args)].filter((clause) => clause !== null)
+  // One piece of work sent and the route of a story are what the page may not do: the line says what was asked, in fixed words.
+  const sends = args.sendOne === true ? 'Asked to send one piece of work' : null
+  const lights = typeof args.route === 'boolean' ? (args.route ? 'Asked to light the route of the story so far' : 'Asked to light only the step of the story') : null
+  const last = [speedClause(args), letsWorkGo(args.work) ? 'Stopped following a piece of work' : null, sends, lights, breakpointClause(args)].filter((clause) => clause !== null)
   if (last.length === 0) return shownLine(args)
   const then = (clauses: readonly string[]): string => clauses.map((clause) => `${clause[0].toLowerCase()}${clause.slice(1)}`).join(', then ')
   if (args.interface === undefined && factoryAsked(args) === undefined && !presentsAlone(args)) return { line: [last[0], ...(last.length > 1 ? [then(last.slice(1))] : [])].join(', then '), kind: 'view' }
@@ -733,17 +769,19 @@ export function describeToolCall(name: string, input: unknown, answer?: string):
         ...(layers === null ? [] : [layers === 0 ? 'brought every layer back into focus' : `focused ${plural(layers, 'layer')}`]),
         ...(hide === null ? [] : [hide === 0 ? 'brought back the layers it hid' : `hid ${plural(hide, 'layer')} from view`]),
         ...(back === null ? [] : [`brought ${plural(back, 'layer')} back into view`]),
-        // Fixed words, and never the name of the layer.
-        ...(typeof args.raise === 'string' ? ['raised a layer'] : []),
-        ...(typeof args.letDown === 'string' ? ['let a layer down'] : []),
-        ...(args.putAllBack === true ? ['put all layers back'] : []),
       ]
-      return { line: did.length === 0 ? 'Brought every layer back into focus' : sentenceOf(did), kind: 'view' }
+      const raises = raisesAsked(args)
+      // One raise alone is the form that the tool sends: its line says what became of it.
+      if (raises.length === 1 && did.length === 0) return { line: raiseLine(raises[0], answer), kind: 'view' }
+      const asked = [...did, ...raises.map(({ ask }) => `was asked to ${ask}`)]
+      return { line: asked.length === 0 ? 'Brought every layer back into focus' : sentenceOf(asked), kind: 'view' }
     }
     case 'set_view': {
       // A window of the app: asked for at the call, and opened only once the answer says that the page did it.
       const window = windowAsked(args)
       if (window !== null) return { line: answer === undefined ? `Asked for ${window}` : windowLine(window, answer), kind: 'view' }
+      // A burst of the data flow: the page says what became of it after the call, so the line says what was asked.
+      if (args.flow === 'burst') return { line: 'Asked for a burst of the data flow', kind: 'view' }
       // Another diagram of the workspace: the id as it was given, each mark of it that no person sees written out by its number.
       // The page says what became of it after the call, so the line says what was asked.
       return { line: said(args.drawing) ? `Asked for the diagram ${showWhole(brief(args.drawing, 40))}` : viewLine(args), kind: 'view' }
@@ -802,12 +840,12 @@ export function describeToolCall(name: string, input: unknown, answer?: string):
 
 /**
  * The line of a call made anew once the tool has answered, for the calls whose line says what the answer says
- * (a batch of operations counted, a window of the app opened or not); undefined for every other call, whose
+ * (a batch of operations counted, a window of the app opened or not, a layer raised or not); undefined for every other call, whose
  * line is the one made of the call.
  */
 export function describedByAnswer(name: string, input: unknown): ((answer: string) => Activity) | undefined {
   const tool = toolName(name)
-  const byAnswer = tool === 'apply_ops' || (tool === 'set_view' && isRecord(input) && input.window !== undefined)
+  const byAnswer = tool === 'apply_ops' || (isRecord(input) && ((tool === 'set_view' && input.window !== undefined) || (tool === 'focus_layers' && raisesAsked(input).length > 0)))
   return byAnswer ? (answer) => describeToolCall(name, input, answer) : undefined
 }
 

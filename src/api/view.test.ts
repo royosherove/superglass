@@ -267,7 +267,7 @@ describe('the playback action, as the server reads it', () => {
 
   it('goes on refusing what it refused before, in the same words', () => {
     const doc = reference()
-    expect(refused(doc, { type: 'playback', do: 'rewind' })).toContain('"do" must be one of "play", "pause", "restart", "step", "back", "seek", "speed", "allWork"')
+    expect(refused(doc, { type: 'playback', do: 'rewind' })).toContain('"do" must be one of "play", "pause", "restart", "step", "back", "seek", "speed", "allWork", "sendOne", "route", "stepOnly"')
     expect(refused(doc, { type: 'playback', do: 'seek' })).toContain('"seek" needs where to go')
     expect(refused(doc, { type: 'playback', do: 'seek', beat: 1, time: 2 })).toContain('give either "beat" (a step) or "time" (a moment), not both')
     expect(refused(doc, { type: 'playback', do: 'play', beat: -1 })).toContain('"beat" must be the number of a step')

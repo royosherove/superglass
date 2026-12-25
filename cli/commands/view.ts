@@ -85,6 +85,10 @@ export interface ScenarioView {
   work?: string | number
   /** How fast the scenario plays: a step of the playback bar, or one step faster or slower. */
   speed?: UiSpeed
+  /** One piece of work is sent into the run now. */
+  sendOne?: true
+  /** In Story: everything told so far is lit (true), or only the step again (false). */
+  route?: boolean
   /** What is written on a shape: it is selected and brought into view. */
   pick?: string
   present?: boolean
@@ -106,8 +110,9 @@ export function interfaceRefused(wanted: ScenarioView): string | null {
  * The two view actions that take a tab somewhere in the AI factory (docs/api.md, "The view"): `factory`, and
  * `playback` when there is a step, a moment, a piece of work or a shape to go to. Pure; the server checks them.
  * The interface: the one that is asked; else none where nothing but presenting or a slide is asked, so that a
- * tab presents where it is; else AI factory. A speed, a piece of work let go and a breakpoint go last, in that
- * order, each as an action of its own; asked alone they are the whole list, and the tab is taken nowhere.
+ * tab presents where it is; else AI factory. A speed, a piece of work let go, one piece of work sent, the route
+ * of a story lit and a breakpoint go last, in that order, each as an action of its own; asked alone they are
+ * the whole list, and the tab is taken nowhere.
  */
 export function scenarioActions(wanted: ScenarioView): Array<Record<string, unknown>> {
   const letsGo = letsWorkGo(wanted.work)
@@ -115,6 +120,8 @@ export function scenarioActions(wanted: ScenarioView): Array<Record<string, unkn
   const last = [
     ...(wanted.speed === undefined ? [] : [{ type: 'playback', do: 'speed', speed: wanted.speed }]),
     ...(letsGo ? [{ type: 'playback', do: 'allWork' }] : []),
+    ...(wanted.sendOne === true ? [{ type: 'playback', do: 'sendOne' }] : []),
+    ...(wanted.route === undefined ? [] : [{ type: 'playback', do: wanted.route ? 'route' : 'stepOnly' }]),
     ...(wanted.breakpoint === undefined ? [] : [{ type: 'breakpoint', ...wanted.breakpoint }]),
   ]
   if (last.length > 0 && wanted.interface === undefined && factoryAsked(wanted) === undefined && !presentsAlone(wanted)) return last
@@ -140,6 +147,9 @@ export function scenarioActions(wanted: ScenarioView): Array<Record<string, unkn
   }
   return [...actions, ...last]
 }
+
+/** What stands after --route: on lights everything that the story told so far, off only the step again. */
+const ROUTE_WORDS: ReadonlyMap<string, boolean> = new Map([['on', true], ['off', false]])
 
 /** The options of "view … scenario" by the field of the action each one becomes. */
 const SCENARIO_FLAGS: Record<string, string> = { view: '--view', part: '--part', whatIf: '--what-if', lens: '--lens', present: '--present', beat: '--beat', time: '--time', follow: '--work', pick: '--pick', speed: '--speed' }
@@ -240,6 +250,8 @@ export function viewActions(
     lens?: string
     work?: string
     speed?: string
+    sendOne?: boolean
+    route?: string
     pick?: string
     present?: boolean
     interface?: string
@@ -353,6 +365,8 @@ export function viewActions(
       if (options.work !== undefined && work === undefined) usage(`--work must be one of ${WORK_WORDS.join(', ')}, the number of a piece of work, or none (stop following), not ${show(options.work)}.`)
       const speed = options.speed === undefined ? undefined : speedNamed(options.speed)
       if (options.speed !== undefined && speed === undefined) usage(`--speed must be ${SPEED_TAKES}, not ${show(options.speed)}.`)
+      const route = options.route === undefined ? undefined : ROUTE_WORDS.get(options.route.trim().toLowerCase())
+      if (options.route !== undefined && route === undefined) usage(`--route must be on (everything that the story told so far is lit) or off (only the step again), not ${show(options.route)}.`)
       if (options.whatIf !== undefined && options.whatIf.trim() === '') usage('--what-if needs the name of a what-if, or none.')
       if (options.pick !== undefined && options.pick.trim() === '') usage('--pick needs what is written on a shape, or its id.')
       // Steps are numbered from 1 on the command line, as the outline numbers them; a beat counts from 0.
@@ -367,6 +381,8 @@ export function viewActions(
         time: options.time,
         work,
         speed,
+        ...(options.sendOne ? { sendOne: true as const } : {}),
+        route,
         pick: options.pick,
         present: options.present,
       })
@@ -387,6 +403,7 @@ export function viewActions(
       if (only.some((name) => name.trim() === '')) usage('--only needs a shape: its label in the colour legend above the play bar, or its id.')
       if (options.all && only.length > 0) usage('Give either --only (the shapes whose data to show alone) or --all (every colour again), not both.')
       if (does === 'stop' && only.length > 0) usage('"view flow stop" shows every colour again: leave --only out.')
+      if (does === 'burst' && (only.length > 0 || options.all)) usage('"view flow burst" sends from the selected shapes or from every source: leave --only and --all out.')
       if (does === undefined && only.length === 0 && !options.all) usage(`"view flow" needs one of ${FLOW_VERBS.join(', ')}, or --only <shape>, or --all.`)
       return [{ type: 'flow', ...(does === undefined ? {} : { do: does }), ...(only.length > 0 ? { only: [...only] } : options.all ? { only: [] } : {}) }]
     }
@@ -485,9 +502,12 @@ The verbs raise, let-down and layers-back never wait either: each is done at onc
                              options also open a view, choose the part that plays, put a what-if or a lens
                              on the stage, play it, go to a step, follow a piece of work, point at a shape,
                              or present
-  flow [play|pause|stop]     play, pause or stop the data flow of the Basic interface; with --only, show
+  flow [play|pause|stop|burst]
+                             play, pause or stop the data flow of the Basic interface; with --only, show
                              only the data that those shapes send, like a click on their rows in the
-                             colour legend above the play bar; with --all, every colour again
+                             colour legend above the play bar; with --all, every colour again;
+                             burst sends one burst of packets from the shapes the person has selected,
+                             or from every source, at once or not at all and with nothing saved
   record <start|stop|play|discard>
                              Record of the Basic interface, as the button at the top right of the canvas:
                              start a take of what happens on the canvas, stop it, play the take that is
@@ -555,6 +575,10 @@ ${wrapped(FACTORY_LENS_IDS, 25, 100)}
                          none stops following
   --speed <speed>        with scenario: how fast it plays: ${MOVIE_SPEEDS.join(', ')}, or faster or slower
                          (one step). It plays and pauses nothing
+  --send-one             with scenario: send one piece of work into the run now, as the person's own key
+                         does, from the source they have selected or from the first one
+  --route <on|off>       with scenario: in the Story view, light everything that the story told so far
+                         (on), or only the step again (off)
   --pick <shape>         with scenario: select the shape with this written on it and bring it into view
                          (in Observe its first row is picked; elsewhere what waits for it is lit and
                          framed with it, where work waits for it; while presenting it is not left
@@ -618,6 +642,8 @@ Examples
     time: { type: 'string' },
     work: { type: 'string' },
     speed: { type: 'string' },
+    'send-one': { type: 'boolean' },
+    route: { type: 'string' },
     pick: { type: 'string' },
     present: { type: 'boolean' },
     interface: { type: 'string' },
@@ -689,6 +715,8 @@ Examples
         lens: text(args, 'lens')?.trim().toLowerCase(),
         work: text(args, 'work'),
         speed: text(args, 'speed'),
+        sendOne: flag(args, 'send-one') === true,
+        route: text(args, 'route'),
         pick: text(args, 'pick'),
         present: flag(args, 'present'),
         interface: text(args, 'interface')?.trim().toLowerCase(),

@@ -32,6 +32,7 @@ import { programBegins } from './byProgram'
 import { FREE_HAND, handBusySaid, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
 import { applyRaise } from './raiseAsked'
+import { applyBurst, applyRoute, applySendOne } from './sendAsked'
 import { applyRecord, recordNow } from './recordAsked'
 import { applySpeed, letWorkGo } from './speedAsked'
 import { applyOpen } from './windowDoors'
@@ -1018,14 +1019,17 @@ function playedAlone(): string | null {
  * and the answer says so after its word (`playedAlone`); `pause` and `restart` end them,
  * but for a `pause` of a wave that a clip films, which is refused with its sentence until the clip is made.
  * Where the pick brought back a layer that the person had hidden themselves, the answer says so too, as `show`
- * says it. The verbs `speed` and `allWork` play nothing and answer a sentence of their own (./speedAsked.ts).
+ * says it. The verbs `speed` and `allWork` play nothing and answer a sentence of their own (./speedAsked.ts),
+ * and so do `sendOne`, `route` and `stepOnly` (./sendAsked.ts).
  */
 async function applyPlayback(a: Record<string, unknown>): Promise<boolean | string> {
-  // The two verbs that play nothing stand alone, here as at the reader: beside anything else nothing is done.
-  const playsNothing = a.do === 'speed' || a.do === 'allWork'
+  // The verbs that play nothing stand alone, here as at the reader: beside anything else nothing is done.
+  const playsNothing = a.do === 'speed' || a.do === 'allWork' || a.do === 'sendOne' || a.do === 'route' || a.do === 'stepOnly'
   if ((playsNothing || a.speed !== undefined) && (['beat', 'time', 'follow', 'pick'].some((field) => a[field] !== undefined) || (a.do === 'speed') !== (a.speed !== undefined))) return false
   if (a.do === 'speed') return applySpeed(a.speed)
   if (a.do === 'allWork') return letWorkGo()
+  if (a.do === 'sendOne') return applySendOne()
+  if (a.do === 'route' || a.do === 'stepOnly') return applyRoute(a.do === 'route')
   // Playback belongs to the AI factory interface: in Basic there is no run to play.
   if (useUI.getState().appMode !== 'factory') return true
   const pick = typeof a.pick === 'string' && a.pick.trim() !== '' ? a.pick : null
@@ -1089,11 +1093,14 @@ async function applyPlayback(a: Record<string, unknown>): Promise<boolean | stri
  * do: the verb first, then the sources shown alone. Where a part of it cannot be done nothing of it is, and the
  * answer is the refusal with its sentence; nothing is shown to the person. False for a form that is none. Outside
  * Basic it is refused, also while the flows of the drawing play alone in AI factory: a `playback` ends those.
+ * A burst alone goes by the command of the person (./sendAsked.ts), which says to them what it says after their
+ * own key.
  */
 function applyFlow(a: Record<string, unknown>): boolean | string {
   const verb = FLOW_VERBS.find((one) => one === a.do)
   const names = Array.isArray(a.only) ? a.only.filter((name): name is string => typeof name === 'string') : null
   if ((a.do !== undefined && verb === undefined) || (a.only !== undefined && names === null) || (verb === undefined && names === null)) return false
+  if (verb === 'burst') return a.only === undefined ? applyBurst() : false
   if (basicIsAway()) return refusedBecause(BASIC_ONLY)
   const sim = useSim.getState()
   const sources = names === null ? null : sourcesToShow(names, verb === 'play' || (verb !== 'stop' && !flowAtRest()))

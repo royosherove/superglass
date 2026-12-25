@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- A saved recording can name the commands you chose. Choose commands while you record, from the
+  menu, a button, the left bar or the list of commands; press "Save…" and, in the Export window,
+  turn on the last tick: it reads Commands, or Phase name and commands for a recording in which
+  you were also on a phase. The video then writes the name of each command, with its group such
+  as "View", on the dark panel at the bottom of the picture for as long as it takes to read. A
+  video still does not show the bars and menus of the app themselves, nor a command that you ran
+  with a single key that types a letter, a digit or a mark.
+- Ask your agent to send a burst of packets through the data flow in Basic, to send one more piece
+  of work into a run in AI factory, or in Story to light the whole route so far or only the step
+  again. It does on your page what your own key or command does, and tells you what happened: how
+  many packets went, that the piece of work was sent, what is lit, or why nothing was done. Nothing
+  of it is saved, and a reload ends it. While you drag, type, have a window open, present or
+  record a take, the agent sends nothing and says so. A program sends at most 50 pieces of work
+  into one run; another scenario or a reload makes room, and the agent tells you so. The agent in
+  the app sends a piece of work only while it answers a message that you typed yourself.
 - A new pack of shapes, Identity parts, draws who may do what without naming a cloud: a Role that
   a person or a program takes on for a while, a Token that is a pass for a short time, a
   Permission for one thing that is allowed and a Group that shares what its members may do. Type

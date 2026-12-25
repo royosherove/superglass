@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FIND_A_COMMAND } from '../commands/defs/help'
+import { registerCommands, unregisterCommands } from '../commands/registry'
 import { createDocument } from '../model/defaults'
 import type { CameraPose, Phase, Selection } from '../model/types'
 import { drawMark, markAt } from '../record/pointerMark'
@@ -15,11 +17,12 @@ import { advanceFlow, flowEngine, snapshotFlow } from '../sim/simStore'
 import { snapshot } from '../sim/testkit'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
+import { MODES, RECORDINGS_COMMAND } from '../ui/modes/words'
 import { NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, SAVING_STOPPED, STAGE_IS_HELD } from '../ui/record/recordWords'
 import * as download from './download'
 import { drawLabel, labelAt } from './filmLabel'
 import { STORY_LIMITS } from './filmLimits'
-import { filmTake, frameMs, learnMs, NO_COPY_FOR_LABEL, NO_COPY_FOR_POINTER, planTakeFilm, saveTakeFilm, stageInFilm, TAKE_FILM, TAKE_FILM_FIRST, TAKE_KINDS, takeRefused, takeTooLong } from './recording'
+import { commandSaid, filmTake, frameMs, learnMs, NO_COPY_FOR_LABEL, NO_COPY_FOR_POINTER, planTakeFilm, saveTakeFilm, stageInFilm, TAKE_FILM, TAKE_FILM_FIRST, TAKE_KINDS, takeRefused, takeTooLong } from './recording'
 import type { TakeFilmChoice } from './recording'
 import { BOXES_READ_AT_MOST, filmMeasured, headOfFilm, keptHeadAsText, keptHeadOfText, notOfSlideKind } from './testing/filmMeasured'
 import writtenFilmHead from './testing/writtenFilmHead.kept.txt?raw'
@@ -871,6 +874,61 @@ describe('the label in the film of a take', () => {
     await expect(filmTake(take, hears)).rejects.toThrow(sentence)
     expect([made.sinks.length, made.captures.length]).toEqual([0, 0])
     expectSame(before, person())
+  })
+
+  describe('of a command that was chosen', () => {
+    const run = (): void => {}
+    /** A stand-in table of commands: one that a person chose, one that is hidden, and under their own ids Record's two, the one that cancels and the one that opens the list of commands. */
+    const TABLE = [
+      { id: 'yard.sweep', title: 'Sweep the yard', group: 'Arrange' as const, run },
+      { id: 'yard.inner', title: 'Sweep needs a yard', group: 'Arrange' as const, hidden: true, run },
+      { id: MODES.record.command, title: 'Record', group: 'View' as const, run },
+      { id: RECORDINGS_COMMAND.command, title: 'Recordings', group: 'View' as const, run },
+      { id: 'tool.cancel', title: 'Cancel, or clear the selection', group: 'Tools' as const, run },
+      { id: FIND_A_COMMAND, title: 'Find a command', group: 'Help' as const, run },
+    ]
+    const SWEPT = { title: 'Sweep the yard', group: 'Arrange' }
+    const chosen = (ms: number, id: string) => ({ ms, is: { id, byKey: false } })
+
+    beforeEach(() => registerCommands(TABLE))
+    afterEach(() => unregisterCommands(TABLE.map((command) => command.id)))
+
+    it('says the title and the group of a command as the table of commands has them', () => {
+      expect(commandSaid('yard.sweep')).toEqual(SWEPT)
+    })
+
+    it('says nothing of an id that the table does not know, of a hidden command and of the two commands of Record', () => {
+      expect(['yard.gone', 'yard.inner', MODES.record.command, RECORDINGS_COMMAND.command].map(commandSaid)).toEqual([null, null, null, null])
+    })
+
+    it('says nothing of the command that cancels or clears the selection', () => {
+      expect(commandSaid('tool.cancel')).toBeNull()
+    })
+
+    it('says nothing of the command that opens the list of commands, and says the row that is chosen there after it', () => {
+      expect([commandSaid(FIND_A_COMMAND), commandSaid('yard.sweep')]).toEqual([null, SWEPT])
+      const take: Take = { ...named(), commands: [chosen(40, FIND_A_COMMAND), chosen(60, 'yard.sweep')] }
+      expect([labelAt(take, 40, commandSaid), labelAt(take, 60, commandSaid)]).toEqual([null, { over: 'Arrange', words: 'Sweep the yard' }])
+    })
+
+    it('writes the title of a command from the picture of its millisecond on, in place of the name of the phase while the title stands', async () => {
+      const take: Take = { ...named(), commands: [chosen(60, 'yard.sweep')] }
+      await filmTake(take, { labels: true })
+      const plan = planTakeFilm(take.length, CANVAS)
+      const titled = moments(plan).filter((ms) => ms >= 60).length
+      const lines = (words: string): number => asked.filter((line) => line.startsWith(`words ${words} `)).length
+      expect(titled).toBeGreaterThan(0)
+      expect([lines('Arrange'), lines('Sweep the yard'), lines('Spring thaw')]).toEqual([titled, titled, 0])
+    })
+
+    it('makes the copy for a take that holds a command and no phase, and none for a take whose commands say nothing', async () => {
+      await filmTake({ ...unnamed(), commands: [chosen(60, 'yard.sweep')] }, { labels: true })
+      expect([made.sources.length, made.sources[0] === stage, asked.some((line) => line.startsWith('words Sweep the yard '))]).toEqual([1, false, true])
+      made.sources.length = 0
+      asked = []
+      await filmTake({ ...unnamed(), commands: [chosen(60, 'tool.cancel'), chosen(80, 'yard.inner')] }, { labels: true })
+      expect([made.sources.length, made.sources[0] === stage, asked]).toEqual([1, true, []])
+    })
   })
 })
 
