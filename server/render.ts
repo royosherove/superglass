@@ -1562,6 +1562,8 @@ export class Exporter {
     // What is exported (13): the diagram, or of an AI factory its story, its results, a trace or the factory as text.
     const what = options.what ?? 'diagram'
     if (!isExportWhat(what)) throw new ExportError(`"options.what" must be one of ${Object.keys(EXPORT_WHATS).join(', ')}; got ${show(what)}.`)
+    // A script is read for the film of a recording alone: beside anything else the file would be of something that the script did not make.
+    if (what !== 'recording' && options.script !== undefined) throw new ExportError('A script ("options.script") goes with the export of a recording: send "what": "recording" in "options" with it, or leave the script out.')
     if (!EXPORT_WHATS[what].formats.includes(format)) throw new ExportError(notExportedAs(what, format))
     const given = RUN_OPTIONS.find((key) => options[key] !== undefined)
     const only = onlyAsked(doc, format, options, what, given, phase)

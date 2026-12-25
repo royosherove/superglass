@@ -403,6 +403,16 @@ describe('a film of a script is refused in one sentence before a browser is aske
     expect(await answered('mp4', { script: SCRIPT, [option]: 1 })).toEqual(refused(`A film of a script shows what its steps do, not a run: leave "options.${option}" out.`))
   })
 
+  it.each([
+    ['with what left out', 'webm', {}],
+    ['beside the diagram', 'png', { what: 'diagram' }],
+    ['beside the story', 'webm', { what: 'story' }],
+    ['beside the design document', 'md', { what: 'document' }],
+  ] as const)('%s: a script goes with the export of a recording, and nothing is drawn', async (_, format, beside) => {
+    expect(await asked(BUILT, format, { script: SCRIPT, ...beside })).toEqual(refused('A script ("options.script") goes with the export of a recording: send "what": "recording" in "options" with it, or leave the script out.'))
+    expect([page.jobs, folder.lookedAt]).toEqual([[], 0])
+  })
+
   it('as md: the list of kept recordings takes no option', async () => {
     expect(await answered('md', { script: SCRIPT })).toEqual(refused('The list of kept recordings takes no option: leave "options.script" out.'))
   })

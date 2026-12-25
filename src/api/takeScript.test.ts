@@ -3,7 +3,7 @@ import { createDocument } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { applyOps } from './ops'
 import { readScript, SCRIPT_BOUNDS, SCRIPT_TAKES, SCRIPT_TICKS_A_SECOND } from './takeScript'
-import { resolveUiActions, UI_ACTION_TYPES } from './view'
+import { MAX_UI_ACTIONS, resolveUiActions, UI_ACTION_TYPES } from './view'
 
 /**
  * The reader of a script of timed view steps: what it refuses, each in one sentence of fixed words, and what it
@@ -49,7 +49,7 @@ describe('a script that reads well', () => {
 
   it('is as long as duration says, else its last step and one second more', () => {
     expect(film([step(0), step(7)])).toMatchObject({ ticks: 8 * 30 })
-    expect(film([step(0), step(7)], { duration: 7 })).toMatchObject({ ticks: 7 * 30, steps: [{ tick: 0 }, { tick: 210 }] })
+    expect(film([step(0), step(7)], { duration: 7.5 })).toMatchObject({ ticks: 7.5 * 30, steps: [{ tick: 0 }, { tick: 210 }] })
     expect(film([step(0)], { duration: 0.001 })).toMatchObject({ ticks: 1 })
   })
 
@@ -147,10 +147,13 @@ describe('a step is refused with its number from 0, and the script with it', () 
     expect(film([step(2), step(2)])).toMatchObject({ steps: [{ tick: 60 }, { tick: 60 }] })
   })
 
-  it('with a time past the length that duration says; a step at the end is read', () => {
-    expect(film([step(0), step(3.1)], { duration: 3 })).toEqual({ refused: 'steps[1]: "at" is past the end of the film, whose length "duration" says.' })
-    expect(film([step(0), step(1e308)], { duration: 3 })).toEqual({ refused: 'steps[1]: "at" is past the end of the film, whose length "duration" says.' })
-    expect(film([step(0), step(3)], { duration: 3 })).toMatchObject({ ticks: 90, steps: [{ tick: 0 }, { tick: 90 }] })
+  it('with a time at the last picture of the length that duration says, or past it: a step is seen from the picture after its own; the start is always read', () => {
+    const noPicture = { refused: 'steps[1]: "at" is at or past the last picture of the film, whose length "duration" says: a step is seen from the picture after its own.' }
+    // Three seconds are the pictures 0 to 89.
+    for (const at of [89 / 30, 3, 3.1, 1e308]) expect(film([step(0), step(at)], { duration: 3 })).toEqual(noPicture)
+    expect(film([step(0), step(88 / 30)], { duration: 3 })).toMatchObject({ ticks: 90, steps: [{ tick: 0 }, { tick: 88 }] })
+    // The steps of the start are acted before the first picture, in a film of one picture too.
+    expect(film([step(0), step(0)], { duration: 0.001 })).toMatchObject({ ticks: 1, steps: [{ tick: 0 }, { tick: 0 }] })
   })
 })
 
@@ -186,8 +189,13 @@ describe('a view command is refused with the number of its step and its own, fro
     expect(film([step(0), step(1), step(4, actions)])).toEqual({ refused: `steps[2]: ${says}` })
   })
 
-  it('a step of no view command, and a field that a kind does not have: the reader’s sentences', () => {
-    expect(film([step(0, [])])).toMatchObject({ refused: expect.stringMatching(/^steps\[0\]: Send at least one action/) })
+  it('a step of no view command and one of 51 are told what a step holds; 50 are read', () => {
+    expect(film([step(0), step(1, [])])).toEqual({ refused: 'steps[1]: a step holds one view command or more, like { "type": "showAll" }.' })
+    expect(film([step(0, Array.from({ length: MAX_UI_ACTIONS + 1 }, () => ALL))])).toEqual({ refused: 'steps[0]: a step holds 50 view commands at the most: this one holds 51.' })
+    expect(film([step(0, Array.from({ length: MAX_UI_ACTIONS }, () => ALL))])).toMatchObject({ steps: [{ actions: { length: 50 } }] })
+  })
+
+  it('a field that a kind does not have: the sentence of the reader of view commands', () => {
     expect(film([step(0, [{ type: 'showAll', shapes: [] }])])).toMatchObject({ refused: expect.stringMatching(/^steps\[0\]: actions\[0\] \(showAll\): unknown field "shapes"/) })
   })
 

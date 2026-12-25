@@ -1,9 +1,10 @@
-import { writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
 import { filmMeasured } from '../src/export/testing/filmMeasured.ts'
 import { openApp } from './helpers.ts'
+import { serverIsBehind } from './record-kept.ts'
 
 /*
  * The film of a script, asked of the page as a server's page is asked: a page with no interface, a drawing of
@@ -14,7 +15,16 @@ import { openApp } from './helpers.ts'
  * src/record/takeScripted.test.ts: the page hands a case no take. Where the browser of the run has no encoder
  * for MP4, the case holds what the film says of that kind.
  *
- * RECORD_SCRIPT_LOOK=<a folder> keeps the first and the last picture of the GIF there, with what the case read.
+ * THE LAST CASE NEEDS THE APP'S OWN SERVER BEHIND THE ADDRESS, with a workspace on this computer; against a page
+ * with no server it is skipped. It opens no page of the app: a program saves the drawing in the workspace and
+ * asks the export of the server for the film of a script, in the words of that door (seconds and view commands).
+ * The server reads the script, opens its own page and answers an MP4 of 90 pictures whose first is not its last;
+ * asked again, the same count. The file of the drawing has the same bytes and the same revision after, and no
+ * recording of the drawing is kept. A script with a step that the reader refuses is answered 400 with the number
+ * of the step, long before a film could be made; a script with no word of a recording beside it is refused too.
+ *
+ * RECORD_SCRIPT_LOOK=<a folder> keeps the first and the last picture of the GIF there, with what the case read;
+ * of the film that the server made, the MP4 itself with its first, a middle and its last picture.
  */
 
 const SERVERS_PAGE = 'ui=0&mode=3d&app=basic'
@@ -215,4 +225,107 @@ test('The same script is filmed by the page as an MP4 of 90 pictures, and twice 
 
   const look = process.env.RECORD_SCRIPT_LOOK
   if (look) writeFileSync(join(look, 'mp4.json'), JSON.stringify({ pictures: [one.pictures, other.pictures], seconds: [first.seconds, second.seconds], bytes: [first.bytes.length, second.bytes.length], sameBytes: first.bytes.equals(second.bytes) }))
+})
+
+/** The same three seconds in the words of the server's door: seconds from the start, and view commands as a program sends them. */
+const TOUR_AS_SENT = TOUR.steps.map(({ tick, actions }) => ({ at: tick / 30, actions }))
+
+/** What the export of the server answers a program that asks for a film of a script: the film, or the kind and the sentence of its refusal; with the seconds that it took. */
+async function filmAsked(request: APIRequestContext, drawing: string, options: object): Promise<{ status: number; said: string; bytes: Buffer; seconds: number }> {
+  const began = Date.now()
+  const answer = await request.post(`/api/diagrams/${drawing}/export`, { data: { format: 'mp4', options }, timeout: 0 })
+  const bytes = await answer.body()
+  const seconds = (Date.now() - began) / 1000
+  return { status: answer.status(), said: answer.ok() ? '' : String((JSON.parse(bytes.toString('utf8')) as { error?: unknown }).error), bytes, seconds }
+}
+
+/** The pictures of an MP4 at these places, from 0, as PNGs: a page plays the film and draws each. */
+async function picturesOfMp4(page: Page, film: Buffer, places: number[]): Promise<Buffer[]> {
+  const drawn = await page.evaluate(
+    async ([text, at]) => {
+      const video = document.createElement('video')
+      video.muted = true
+      const loaded = new Promise<void>((resolve, reject) => {
+        video.onloadeddata = () => resolve()
+        video.onerror = () => reject(new Error(video.error?.message ?? 'this browser does not play the film'))
+      })
+      video.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0))], { type: 'video/mp4' }))
+      await loaded
+      const sheet = new OffscreenCanvas(video.videoWidth, video.videoHeight)
+      const pngs: string[] = []
+      for (const place of at) {
+        // The middle of the thirtieth of a second in which the picture stands.
+        await new Promise<void>((resolve) => {
+          video.onseeked = () => resolve()
+          video.currentTime = (place + 0.5) / 30
+        })
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        sheet.getContext('2d')!.drawImage(video, 0, 0)
+        const png = await sheet.convertToBlob({ type: 'image/png' })
+        const address = await new Promise<string>((resolve) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(String(reader.result))
+          reader.readAsDataURL(png)
+        })
+        pngs.push(address.slice(address.indexOf(',') + 1))
+      }
+      return pngs
+    },
+    [film.toString('base64'), places] as const,
+  )
+  return drawn.map((png) => Buffer.from(png, 'base64'))
+}
+
+test('With no page of the app open, the export of the server films a script of three poses and two phases over three seconds as an MP4 of 90 pictures whose first is not its last, and twice with the same count; the saved drawing and its recordings are as before, and a refused step is answered 400 with its number and no film', async ({ page, request }) => {
+  test.skip(!(await serverIsBehind(request)), 'the app’s server makes the film in a page of its own, and none answers behind this address')
+  // The server makes one film at a time: beside other cases this one waits its turn twice.
+  test.slow()
+  const { workspace } = (await (await request.get('/api/health')).json()) as { workspace: string }
+  // A drawing of this run alone: cases that run beside it save and remove their own.
+  const name = `${QUAY.name} ${test.info().testId} ${test.info().workerIndex}-${test.info().repeatEachIndex}-${test.info().retry}`
+  const saved = await request.post('/api/diagrams', { data: { ...QUAY, name } })
+  expect(saved.status()).toBe(201)
+  const { id } = (await saved.json()) as { id: string }
+  const script = { what: 'recording', script: TOUR_AS_SENT }
+  try {
+    /** The file of the drawing in the workspace, with the revision that the server says it has. */
+    const drawing = async (): Promise<{ file: Buffer; revision: unknown }> => {
+      const file = readdirSync(workspace).find((entry) => entry.startsWith(`${id}.`))!
+      return { file: readFileSync(join(workspace, file)), revision: ((await (await request.get(`/api/diagrams/${id}`)).json()) as { revision: unknown }).revision }
+    }
+    /** The recordings that are kept of the drawing, as the server lists them for a program. */
+    const kept = async (): Promise<string> => (await request.post(`/api/diagrams/${id}/export`, { data: { format: 'md', options: { what: 'recording' } } })).text()
+    const before = { drawing: await drawing(), kept: await kept() }
+
+    const first = await filmAsked(request, id, script)
+    expect([first.status, first.said]).toEqual([200, ''])
+    const one = filmMeasured(first.bytes)
+    expect([one.said, one.pictures, one.rate]).toEqual([[], 90, { pictures: 30, seconds: 1 }])
+    const [opens, middle, closes] = await picturesOfMp4(page, first.bytes, [0, 45, 89])
+    expect((await heldAgainst(page, opens, closes)).worst).toBeGreaterThan(SAME_TO_THE_EYE)
+
+    const second = await filmAsked(request, id, script)
+    expect([second.status, filmMeasured(second.bytes).pictures]).toEqual([200, 90])
+
+    // Nothing of the drawing changed, and nothing was kept.
+    const after = { drawing: await drawing(), kept: await kept() }
+    expect(after.drawing.file.equals(before.drawing.file)).toBe(true)
+    expect([after.drawing.revision, after.kept]).toEqual([before.drawing.revision, before.kept])
+
+    // A step that the reader refuses: the script is read whole before a page is opened, so the answer comes long before a film could.
+    const refused = await filmAsked(request, id, { what: 'recording', script: [...TOUR_AS_SENT, { at: 2.5, actions: [{ type: 'showOnly', shapes: ['no shape of the quay'] }] }] })
+    expect([refused.status, refused.said]).toEqual([400, expect.stringMatching(/^steps\[3\]: actions\[0\] \(showOnly\): /)])
+    expect(refused.seconds).toBeLessThan(Math.min(first.seconds, second.seconds) / 4)
+    // A script that is sent with no word of a recording is not acted, and the answer says where a script goes.
+    const beside = await filmAsked(request, id, { script: TOUR_AS_SENT })
+    expect([beside.status, beside.said]).toEqual([400, expect.stringMatching(/goes with the export of a recording/)])
+
+    const look = process.env.RECORD_SCRIPT_LOOK
+    if (!look) return
+    writeFileSync(join(look, 'door.mp4'), first.bytes)
+    for (const [picture, png] of Object.entries({ first: opens, middle, last: closes })) writeFileSync(join(look, `door-${picture}.png`), png)
+    writeFileSync(join(look, 'door.json'), JSON.stringify({ pictures: [one.pictures, filmMeasured(second.bytes).pictures], seconds: [first.seconds, second.seconds], bytes: [first.bytes.length, second.bytes.length], refused: [refused.said, beside.said], refusedSeconds: [refused.seconds, beside.seconds], revision: after.drawing.revision, kept: after.kept }))
+  } finally {
+    await request.delete(`/api/diagrams/${id}`)
+  }
 })

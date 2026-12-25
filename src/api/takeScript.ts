@@ -1,6 +1,6 @@
 import type { ArchDocument } from '../model/types'
 import { isRecord } from './fields'
-import { resolveUiActions, UI_ACTION_TYPES, UiActionError } from './view'
+import { MAX_UI_ACTIONS, resolveUiActions, UI_ACTION_TYPES, UiActionError } from './view'
 import type { UiAction } from './view'
 
 /**
@@ -73,7 +73,9 @@ const SAYS = {
   batch: `a step with "ops" is a batch of operations, and batches are not taken yet: ${THE_KINDS}.`,
   at: '"at" is a number of seconds from the start, 0 or more.',
   back: '"at" is never earlier than the "at" of the step before.',
-  past: '"at" is past the end of the film, whose length "duration" says.',
+  past: '"at" is at or past the last picture of the film, whose length "duration" says: a step is seen from the picture after its own.',
+  none: 'a step holds one view command or more, like { "type": "showAll" }.',
+  many: (held: number): string => `a step holds ${MAX_UI_ACTIONS} view commands at the most: this one holds ${held}.`,
   ids: (held: number): string => `the view commands of a script show, frame and focus ${SCRIPT_BOUNDS.ids} shapes and layers at the most in all: with this step they come to ${held}.`,
   kind: `${THE_KINDS}, and no other kind.`,
 } as const
@@ -156,8 +158,14 @@ function idsHandedOn(actions: UiAction[]): number {
 /** The kind of a view command where it is a kind that the app has; else undefined, whatever was sent. */
 const kindOf = (action: unknown): Kind | undefined => (isRecord(action) && typeof action.type === 'string' && Object.hasOwn(SCRIPT_TAKES, action.type) ? (action.type as Kind) : undefined)
 
-/** The view commands of one step as the reader of view commands resolves them, or the refusal of the step: a kind that a script does not take, then that reader's own sentence. */
+/**
+ * The view commands of one step as the reader of view commands resolves them, or the refusal of the step: a list
+ * of none or of more than that reader takes at once, a kind that a script does not take, then that reader's own
+ * sentence.
+ */
 function actionsRead(document: ArchDocument, number: number, actions: unknown[]): UiAction[] | Refused {
+  if (actions.length === 0) return atStep(number, SAYS.none)
+  if (actions.length > MAX_UI_ACTIONS) return atStep(number, SAYS.many(actions.length))
   for (const [place, action] of actions.entries()) {
     const kind = kindOf(action)
     if (kind === undefined || !SCRIPT_TAKES[kind]) return atStep(number, `actions[${place}]${kind ? ` (${kind})` : ''}: ${SAYS.kind}`)
@@ -173,6 +181,7 @@ function actionsRead(document: ArchDocument, number: number, actions: unknown[])
 /**
  * Reads a script whole against a document: `input` is what was sent as the script, `duration` what was sent as
  * the length of the film in seconds (absent: the last step and one second more), `gif` whether the film is one.
+ * A step of the start is acted before the first picture; every later step leaves a picture after its own.
  * Answers the script for the page, or `refused`: one sentence on one line, for a step with its number from 0.
  */
 export function readScript(document: ArchDocument, input: unknown, { duration, gif }: { duration?: unknown; gif: boolean }): TakeScript | Refused {
@@ -197,7 +206,8 @@ export function readScript(document: ArchDocument, input: unknown, { duration, g
   for (const [number, { seconds, actions }] of sent.entries()) {
     // A time of minus nought is the start: the page is handed a count from 0.
     const tick = Math.max(0, Math.round(seconds * SCRIPT_TICKS_A_SECOND))
-    if (tick > ticks) return atStep(number, SAYS.past)
+    // The pictures of the film are 0 to ticks - 1, and a step after the start is noted a hair after the picture of its tick: it stands from the next one.
+    if (tick > 0 && tick >= ticks - 1) return atStep(number, SAYS.past)
     const read = actionsRead(document, number, actions)
     if ('refused' in read) return read
     // Counted step by step, so that the reading ends at the step that passes the bound.
