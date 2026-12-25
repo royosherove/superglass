@@ -1,0 +1,13 @@
+{
+  "name": "Terminal",
+  "label": "$",
+  "hint": "The lines of a shell, in the monospace font on a dark ground: the first begins with a prompt",
+  "group": "Architecture",
+  "kind": "note",
+  "plain": true,
+  "style": { "fill": "#1d1f24", "font": "mono" },
+  "size": { "width": 420, "depth": 140 },
+  "words": "console",
+  "run": { "role": "none" },
+  "order": 5160
+}

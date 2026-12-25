@@ -91,7 +91,8 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   the Factory.
 - [Tests](tests/README.md) (`tests`, 12 shapes): Kinds of test, from unit to acceptance tests and evals of AI output, and a twin of an outside service to test
   against.
-- [Text blocks](text-blocks/README.md) (`text-blocks`, 1 shape): Words that stand on a drawing by themselves: a title in the monospace font.
+- [Text blocks](text-blocks/README.md) (`text-blocks`, 3 shapes): Words that stand on a drawing by themselves: a title, a block of code, the lines of a
+  terminal.
 - [Threat modelling](threat/README.md) (`threat`, 14 shapes): The shapes of a threat model: data flow diagrams with trust boundaries, process flow diagrams and
   attack trees.
 - [Tools](tools/README.md) (`tools`, 6 shapes): Where agents' work waits, runs and is scored: a work queue, a sandbox, traces and evals, a stage of a software

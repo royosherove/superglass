@@ -1,9 +1,11 @@
 import { MORE, MORE_ICON_SET, SHAPE } from '../factory/words/leanNamed.ts'
 import { FULL_UI, SIMPLE_UI } from '../factory/words/uiNames.ts'
+import { KINDS } from '../model/defaults'
 import { OWN_PICTURE } from '../model/packFacts'
 import type { GoesWithFact, PackFacts, RowsPackFacts, SetFacts, ShapeFacts } from '../model/packFacts'
 import { MAKERS_PAGE } from '../model/productFacts'
 import { asSentence } from '../model/shapeWords'
+import { wordsAreAll } from '../model/wordsAreAll'
 import { NAME, TECH } from '../name.mjs'
 
 /**
@@ -121,6 +123,9 @@ const items = (list: readonly string[]): string[] => list.flatMap((item) => wrap
 /** The parts of a page, a blank line between two: a part with no line is left out. */
 const asPage = (parts: readonly string[][]): string => `${parts.filter((lines) => lines.length > 0).map((lines) => lines.join('\n')).join('\n\n')}\n`
 
+/** What a page calls the outlines whose words are the shape, a text and a note: such a shape bears no name beside an outline. */
+const ALL_WORDS: ReadonlySet<string> = new Set(Object.values(KINDS).filter(wordsAreAll).map((kind) => kind.name.toLowerCase()))
+
 /** How the icon sets draw the pack's shapes, where no set has a picture of any: each says `plain`, is drawn by its pack or is a zone. Nothing for any other pack. */
 function drawnAlike(shapes: readonly ShapeFacts[]): string[] {
   const zones = shapes.filter((shape) => shape.zone).length
@@ -129,6 +134,8 @@ function drawnAlike(shapes: readonly ShapeFacts[]): string[] {
   if (plain + own === 0 || plain + own + zones < shapes.length) return []
   // One plain shape alone is no count of outlines: a pack of one line of words says what a reader sees.
   if (plain === 1 && shapes.length === 1) return [`In every ${ICON_SET} this shape looks the same: no set draws a picture of it.`]
+  // Plain shapes that are all words have no outline with a name on it either.
+  if (plain === shapes.length && shapes.every((shape) => ALL_WORDS.has(shape.outline))) return [`In every ${ICON_SET} these ${plain} look the same: no set draws a picture of them.`]
   const said = [
     ...(plain > 0 ? [`${plain} are plain outlines with their names`] : []),
     ...(own > 0 ? [own === 1 ? "1 is the pack's own picture" : `${own} are the pack's own pictures`] : []),

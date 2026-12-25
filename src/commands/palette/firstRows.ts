@@ -2409,7 +2409,8 @@ const WHERE_ITS_NAME_PUTS_IT = 'a shape stands where the words of its name put i
 const KIRO_AND_STRANDS: FirstRows[] = (['B0', 'BASIC'] as const).flatMap((state): FirstRows[] => [
   { typed: 'harness', state, first: [c('strands-harness'), c('deepseek-harness'), c('strands-harness-sdk')], rule: WHERE_ITS_NAME_PUTS_IT },
   { typed: 'box', state, first: ['insert.box', 'insert.roundedBox', c('strands-box')], rule: WHERE_ITS_NAME_PUTS_IT },
-  { typed: 'shell', state, first: [c('strands-shell'), c('aws-cloudshell')], rule: WHERE_ITS_NAME_PUTS_IT },
+  // The Terminal of the pack "Text blocks", whose hint says the word, stands between the two.
+  { typed: 'shell', state, first: [c('strands-shell'), c('text-blocks-terminal'), c('aws-cloudshell')], rule: WHERE_ITS_NAME_PUTS_IT },
   { typed: 'evals', state, first: [c('evals'), c('strands-evals')], rule: WHERE_ITS_NAME_PUTS_IT },
   { typed: 'sdk', state, first: [c('strands-harness-sdk'), c('aws-chime-sdk')], rule: WHERE_ITS_NAME_PUTS_IT },
   { typed: 'vscode', state, first: [c('vscode-copilot'), c('kiro-vscode')], whole: true, rule: WHERE_ITS_NAME_PUTS_IT },
@@ -2913,9 +2914,18 @@ const IDENTITY_PARTS_UNDER_A_COMMAND: readonly FirstRows[] = [
 
 /**
  * Title of the pack "Text blocks": its whole name is a word that the command that renames a layer was found by and led for. The command keeps
- * its row, in Basic too, and the shape stands right under it: it leads among the shapes.
+ * its row, in Basic too, and the shape stands right under it: it leads among the shapes. Terminal of the same pack leads for its whole name,
+ * with the older shape Terminal agent right under it, and steps aside one letter further for the command that led there. Title leads for the
+ * name of the pack as it did, and the two shapes that came after it stand under it.
  */
-const TEXT_BLOCKS_UNDER_A_COMMAND: readonly FirstRows[] = inStates(['B0', 'BASIC'], 'title', ['layer.rename', c('text-blocks-title')], MEASURE_STEPS_ASIDE)
+const TEXT_BLOCK_STEPS_ASIDE = 'steps aside for the row that led for these letters before the shape came, and stands right under it'
+const TEXT_BLOCKS_UNDER_A_COMMAND: readonly FirstRows[] = [
+  ...inStates(['B0', 'BASIC'], 'title', ['layer.rename', c('text-blocks-title')], MEASURE_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'terminal', [c('text-blocks-terminal'), c('terminal-agent')], 'leads for its whole name, and the shape that led for the word before it came stands right under it'),
+  ...inStates(['B0', 'BASIC'], 'terminal s', ['agent.connect', c('text-blocks-terminal')], TEXT_BLOCK_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'text block', [c('text-blocks-title'), c('text-blocks-code-block')], TEXT_BLOCK_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'text blocks', [c('text-blocks-title'), c('text-blocks-terminal')], TEXT_BLOCK_STEPS_ASIDE),
+]
 
 /**
  * Shapes of the pack "Data platforms": letters that begin a name or a word of a hint of theirs, and for which an older shape led. The older shape

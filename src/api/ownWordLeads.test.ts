@@ -23,6 +23,9 @@ vi.mock('../model/defaults', async (original) => {
 })
 
 const TITLE = 'text-blocks-title'
+/** The shapes that came into the pack after Title: the name of the first says “block” itself. */
+const CODE_BLOCK = 'text-blocks-code-block'
+const TERMINAL = 'text-blocks-terminal'
 const firstThree = (typed: string): string[] =>
   findConcepts(typed)
     .slice(0, 3)
@@ -30,26 +33,29 @@ const firstThree = (typed: string): string[] =>
 
 /**
  * The typings of one word that Title holds only in the letters of the id of its pack, each with the first three answers: the shapes that bear the
- * word themselves lead, and Title stands under them.
+ * word themselves lead, the Code block of the same pack among them where its name or the rest of its id holds the letters, and Title stands
+ * under them.
  */
 const OWN_WORD_LEADS: readonly (readonly [typed: string, ...answers: string[]])[] = [
-  ['blo', 'azure-blob-storage', 'human-in-the-loop', TITLE],
-  ['bloc', 'human-in-the-loop', TITLE, 'gcp-hyperdisk'],
-  ['block', 'human-in-the-loop', TITLE, 'gcp-hyperdisk'],
-  ['blocks', 'human-in-the-loop', TITLE, 'aws-bedrock-guardrails'],
-  ['lock', 'human-in-the-loop', 'gcp-hyperdisk', TITLE],
-  ['locks', 'human-in-the-loop', TITLE],
-  ['ocks', 'human-in-the-loop', TITLE],
-  ['-bl', 'azure-blob-storage', TITLE, 'aws-managed-blockchain'],
-  ['-blo', 'azure-blob-storage', TITLE, 'aws-managed-blockchain'],
+  ['blo', CODE_BLOCK, 'azure-blob-storage', 'human-in-the-loop'],
+  ['bloc', CODE_BLOCK, 'human-in-the-loop', TITLE],
+  ['block', CODE_BLOCK, 'human-in-the-loop', TITLE],
+  ['blocks', 'human-in-the-loop', TITLE, CODE_BLOCK],
+  ['lock', CODE_BLOCK, 'human-in-the-loop', 'gcp-hyperdisk'],
+  ['locks', 'human-in-the-loop', TITLE, CODE_BLOCK],
+  ['ocks', 'human-in-the-loop', TITLE, CODE_BLOCK],
+  ['-bl', CODE_BLOCK, 'azure-blob-storage', TITLE],
+  ['-blo', CODE_BLOCK, 'azure-blob-storage', TITLE],
+  ['-bloc', CODE_BLOCK, TITLE, TERMINAL],
+  ['-block', CODE_BLOCK, TITLE, TERMINAL],
 ]
 
-/** Typings that Title answers by a word of its own, by the id of its pack typed whole or not at all: their first three answers stay. */
+/** Typings that Title answers by a word of its own, by the id of its pack typed whole or not at all: their first answer stays, and the two shapes that came into the pack after it stand under it for the name and the id of the pack. */
 const STAYS: readonly (readonly [typed: string, ...answers: string[]])[] = [
   ['title', TITLE],
   ['heading', TITLE],
-  ['text blocks', TITLE, 'context-compaction', 'sms'],
-  ['text-blocks', TITLE, 'aws-bedrock-titan-text-embeddings', 'aws-textract'],
+  ['text blocks', TITLE, CODE_BLOCK, TERMINAL],
+  ['text-blocks', TITLE, CODE_BLOCK, TERMINAL],
   ['text-blocks-title', TITLE, 'aws-bedrock-titan-text-embeddings', 'aws-textract'],
   ['text', 'context-compaction', 'sms', 'aws-context'],
   ['large', 'data-warehouse', TITLE, 'gcp-bigquery'],

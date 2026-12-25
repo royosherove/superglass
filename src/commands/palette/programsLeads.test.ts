@@ -74,7 +74,8 @@ const STILL_LEADS: Readonly<Record<string, string>> = {
   shell: c('strands-shell'),
   env: c('dev-environment'),
   cli: c('kiro-cli'),
-  terminal: c('terminal-agent'),
+  // The whole word is the name of the shape Terminal of the pack "Text blocks", which came later and leads for it; what begins the word leads where it led.
+  termina: c('terminal-agent'),
   service: c('service'),
   session: c('agent-session'),
   'command line': c('aws-command-line-interface'),
@@ -189,8 +190,9 @@ describe('the Library with the pack “Files and programs”', () => {
     for (const [word, shape] of [...OWN_WORDS, ['yaml', mine('config-file')]]) expect(leads(word), word).toBe(shape)
   })
 
-  it('still leads where it led for “cron”, “shell”, “daemon”, “cli”, “terminal”, “service”, “session”, “tool”, “file” and “data”', () => {
-    const typed = ['cron', 'shell', 'daemon', 'cli', 'terminal', 'service', 'session', 'tool', 'file', 'data']
+  // “terminal” typed whole is the name of the shape Terminal of the pack "Text blocks", which came later and leads for it: the letters before its last are asked here.
+  it('still leads where it led for “cron”, “shell”, “daemon”, “cli”, “termina”, “service”, “session”, “tool”, “file” and “data”', () => {
+    const typed = ['cron', 'shell', 'daemon', 'cli', 'termina', 'service', 'session', 'tool', 'file', 'data']
     expect(typed.map(leads)).toEqual(['schedule', 'strands-shell', 'always-on-agent', 'client', 'terminal-agent', 'service', 'agent-session', 'tool-call', 'file-change', 'database'])
   })
 })

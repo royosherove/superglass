@@ -569,7 +569,7 @@ function olderLeads<Found extends { concept: ConceptInfo; every: boolean }>(foun
  * 4. A shape of a maker's pack that came later takes the first place from none of these (`olderLeads`): it leads where the query begins with the
  *    name of its maker ("azure disk") or where nothing older holds every word.
  * 5. A shape of the pack Text blocks or of a pack that came after it is listed under the shapes that bear a typed word themselves where it holds the
- *    word only in the letters of the id of its pack (`wordFound`, `packLettersCountLeast`): "block" lists `human-in-the-loop`, then
+ *    word only in the letters of the id of its pack (`wordFound`, `packLettersCountLeast`): "blocks" lists `human-in-the-loop`, then
  *    `text-blocks-title`. The id of the pack typed whole finds its shapes first as before, and the older packs keep the typings that they took.
  *
  * An AWS concept comes as an `AwsConceptInfo` (`isAwsConcept`). An empty query lists the catalogue alone. A query

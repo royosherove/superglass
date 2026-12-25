@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Two new entries, Code block and Terminal, put several lines in the monospace font on a drawing
+  in one step, on a pale or a dark ground. Every space is kept and the lines start at one left
+  edge. Write spaces, not tabs: a tab, or a letter that the monospace font does not have, puts the
+  whole block into the usual font. Type "/" and code block or terminal, or pick one in the Library
+  under Text blocks. An agent
+  adds one by its name or by the id `text-blocks-code-block` or `text-blocks-terminal`, with its
+  own lines as the label and a line break between two lines. Typing terminal after "/" now brings
+  the Terminal first and Terminal agent second. Each is an entry of the Library, an ordinary note
+  with its font, its ground and its size set, not a new kind of shape: every file, export and
+  older copy of the app reads it as a note. The letters are of one colour: there are no colours
+  of a language.
 - A connector's label in the monospace font is saved in that font. A drawing saved as an SVG, a PDF
   or a PowerPoint file now shows such a label as the app does: every letter as wide as the next, on
   a background as wide as the words, and the line stops at the words on both sides. A 3D model file
@@ -98,8 +109,8 @@
 - A batch of operations that copies a shape many times is carried out much faster, and every copy
   stands where it stood before.
 - A search of the catalogue for `block` (`superglass catalogue --search block`, or `get_catalogue`
-  for your agent) now lists the person in the loop first. Title, which has the word only in the
-  name of its pack, Text blocks, comes under the shapes that have it themselves.
+  for your agent) now lists the person in the loop before Title. Title, which has the word only in
+  the name of its pack, Text blocks, comes under the shapes that have it themselves.
 - A name that your agent or a script gives a shape, a layer or a diagram in a view command may
   hold 20,000 letters. A longer one is refused in one sentence that says which field it was in and
   how long it is.

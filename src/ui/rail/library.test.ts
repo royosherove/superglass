@@ -1046,7 +1046,9 @@ describe('the parts of an AI factory (the core, section 6)', () => {
     const dataParts = packGroups().find((pack) => pack.pack === 'data-parts')?.concepts.map((shape) => shape.id) ?? []
     // And the shapes of the pack "Identity parts": "permissions" and "role" are everyday words of an Access policy and of a User.
     const identityParts = packGroups().find((pack) => pack.pack === 'identity-parts')?.concepts.map((shape) => shape.id) ?? []
-    const added = new Set([...Object.values(NEW).flat(), ...cloud, ...products, ...dataPlatforms, ...incidentResponse, ...dataParts, ...identityParts, ...CONCEPTS.filter((c) => c.id.startsWith('abstract-') || c.id.startsWith('open-factory-')).map((c) => c.id)])
+    // And the shapes of the pack "Text blocks": "snippet" begins with the letters that begin "snapshot", an everyday word of a Checkpoint.
+    const textBlocks = packGroups().find((pack) => pack.pack === 'text-blocks')?.concepts.map((shape) => shape.id) ?? []
+    const added = new Set([...Object.values(NEW).flat(), ...cloud, ...products, ...dataPlatforms, ...incidentResponse, ...dataParts, ...identityParts, ...textBlocks, ...CONCEPTS.filter((c) => c.id.startsWith('abstract-') || c.id.startsWith('open-factory-')).map((c) => c.id)])
     const conceptOf = (id: string) => {
       const concept = CONCEPTS.find((c) => c.id === id)
       if (!concept) throw new Error(`no concept ${id}`)

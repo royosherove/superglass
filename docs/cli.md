@@ -656,7 +656,7 @@ superglass catalogue --search lambda                     # both lists: aws-lambd
 superglass catalogue --search tmux                       # an everyday word of a shape: programs-terminal-session; --pack programs lists them ("Also found by")
 superglass catalogue --pack data-parts                   # the page of the pack Data parts: ten shapes, from a Record to a Change stream
 superglass catalogue --pack identity-parts               # the page of the pack Identity parts: four shapes, from a Role to a Group
-superglass catalogue --pack text-blocks                  # the page of the pack Text blocks: one shape, Title
+superglass catalogue --pack text-blocks                  # the page of the pack Text blocks: three shapes, Title, Code block and Terminal
 superglass catalogue --search "AWS::S3"                  # the service, then its resource types: forty at the most, and how many more
 superglass add-shape agent-flow --concept aws-bedrock-agentcore-runtime --label "Agent runtime"
 ```

@@ -457,6 +457,8 @@ identity-parts-token
 identity-parts-permission
 identity-parts-group
 text-blocks-title
+text-blocks-code-block
+text-blocks-terminal
 aws-bedrock-agents
 aws-bedrock-knowledge-bases
 aws-bedrock-guardrails

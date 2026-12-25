@@ -14,8 +14,8 @@ import { enter, offered } from './tableStates'
 import { listed } from './testkit'
 
 /*
- * WHAT LED BEFORE THE PACK “TEXT BLOCKS” CAME STILL LEADS. Every beginning of the name of its one shape, Title, of every word of its hint and
- * of its everyday words, typed into the list of commands and into the Library. Walked on the real registry, in the classic and the simple
+ * WHAT LED BEFORE THE PACK “TEXT BLOCKS” CAME STILL LEADS. Every beginning of the names of its three shapes, Title, Code block and Terminal,
+ * of every word of their hints and of their everyday words, typed into the list of commands and into the Library. Walked on the real registry, in the classic and the simple
  * UI, in AI factory and in Basic, with the list opened for anything and by “/” to add a shape. A typing leads to its first row, or to the
  * first row that can run where the first is greyed; scattered letters alone lead to nothing.
  *
@@ -23,6 +23,10 @@ import { listed } from './testkit'
  * it. After “/” the shape leads, as every shape whose name is typed does. The row that adds the outline of a text led for “heading”, for
  * “caption” and for “text”: it leads still, and a Title is found under it by “heading”, an everyday word of its file. Nothing led for
  * “headline” and for “monospace”: a Title leads for them.
+ *
+ * Two whole names lead anew. Nothing led for “code block”: the Code block leads. “terminal” led with the shape Terminal agent: it is the whole
+ * name of the Terminal, which leads for it, and Terminal agent stands right under it. A typing that goes on behind the word, “terminal agent”,
+ * “terminal session”, “data transfer terminal”, leads where it led, and so does every beginning of either name.
  */
 
 vi.mock('../../export', async () => (await import('../defs/standIns')).exportStandIn())
@@ -38,6 +42,8 @@ afterEach(() => chooseShell('full'))
 
 const c = (shape: string) => `insert.concept.${shape}`
 const TITLE = 'text-blocks-title'
+const CODE_BLOCK = 'text-blocks-code-block'
+const TERMINAL = 'text-blocks-terminal'
 const TEXT_BLOCKS: readonly string[] = CONCEPTS.filter((spec) => spec.id.startsWith('text-blocks-')).map((spec) => spec.id)
 const STATES: readonly [Shell, ListState][] = [
   ['full', 'B0'],
@@ -73,8 +79,30 @@ const STILL_LEADS: Readonly<Record<string, string>> = {
   part: 'focus.next',
   block: 'insert.block',
   code: c('code-push'),
-  terminal: c('terminal-agent'),
+  cod: c('code-push'),
+  'code push': c('code-push'),
+  'code step': c('code-step'),
+  'code review': c('code-review'),
+  termina: c('terminal-agent'),
+  'terminal a': c('terminal-agent'),
+  'terminal agent': c('terminal-agent'),
+  'terminal session': c('programs-terminal-session'),
+  'data transfer terminal': c('aws-data-transfer-terminal'),
+  'aws data transfer terminal': c('aws-data-transfer-terminal'),
+  console: c('agent-console'),
+  shell: c('strands-shell'),
+  prompt: 'agent.connect',
+  source: c('source-control'),
+  'command line': c('aws-command-line-interface'),
 }
+/** The two whole names that lead anew, in any capitals: nothing led for the first, and the shape Terminal agent led for the second and stands right under it. */
+const WHOLE_NAMES: ReadonlyArray<readonly [typed: string, rows: readonly string[]]> = [
+  ['code block', [c(CODE_BLOCK)]],
+  ['Code Block', [c(CODE_BLOCK)]],
+  ['terminal', [c(TERMINAL), c('terminal-agent')]],
+  ['Terminal', [c(TERMINAL), c('terminal-agent')]],
+  ['TERMINAL', [c(TERMINAL), c('terminal-agent')]],
+]
 /** The commands that led on the way to the name before the pack came: each leads still where the list is opened for anything. */
 const ON_THE_WAY_TO_THE_NAME: Readonly<Record<string, string>> = { tit: 'settings.drawingTextSizes', titl: A_COMMAND_LED }
 /** The typings that found nothing before the pack came: a Title leads for each. */
@@ -93,9 +121,30 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
   // The classic UI's list of Basic finds a shape by its name and its hint, not by the everyday words of its file.
   const readsEverydayWords = !(shell === 'full' && state === 'BASIC')
 
-  it('holds the one shape of the pack, under the name Title', () => {
-    expect(TEXT_BLOCKS).toEqual([TITLE])
-    expect(conceptById(TITLE)?.name).toBe('Title')
+  it('holds the three shapes of the pack, under the names Title, Code block and Terminal', () => {
+    expect(TEXT_BLOCKS).toEqual([TITLE, CODE_BLOCK, TERMINAL])
+    expect(TEXT_BLOCKS.map((id) => conceptById(id)?.name)).toEqual(['Title', 'Code block', 'Terminal'])
+  })
+
+  it.each(DOORS)('leads with a Code block for “code block” and with a Terminal for “terminal”, each typed whole in any capitals, and the shape Terminal agent stands right under the Terminal, opened %s', (_door, toAddAShape) => {
+    for (const [typed, first] of WHOLE_NAMES) {
+      expect(rows(typed, toAddAShape).slice(0, first.length), typed).toEqual(first)
+      expect(leads(typed, toAddAShape), typed).toBe(first[0])
+    }
+  })
+
+  it('still leads with the row that led one letter behind the whole word, “terminal s”: the command that connects an agent where the list is opened for anything and the shape Terminal session after “/”, and the Terminal stands right under it', () => {
+    expect(rows('terminal s', false).slice(0, 2)).toEqual(['agent.connect', c(TERMINAL)])
+    expect(rows('terminal s', true).slice(0, 3)).toEqual([c('programs-terminal-session'), 'agent.connect', c(TERMINAL)])
+    expect(['terminal se', 'terminal session'].map((typed) => leads(typed, true))).toEqual([c('programs-terminal-session'), c('programs-terminal-session')])
+  })
+
+  it.each(DOORS)('still leads with Title for the name of the pack, from “text blo” to “text blocks”, and the two shapes that came after it stand under it, opened %s', (_door, toAddAShape) => {
+    for (const typed of ['text blo', 'text bloc', 'text block', 'text blocks']) expect([leads(typed, toAddAShape), rows(typed, toAddAShape).slice(1, 3).sort()], typed).toEqual([c(TITLE), [c(CODE_BLOCK), c(TERMINAL)]])
+  })
+
+  it.each(DOORS)('finds a Code block by “snippet”, which found nothing, where the everyday words of a file are read, opened %s', (_door, toAddAShape) => {
+    expect(leads('snippet', toAddAShape)).toBe(readsEverydayWords ? c(CODE_BLOCK) : undefined)
   })
 
   it('still leads with the command that renames a layer for “title” and “Title”, where the list is opened for anything, and the shape stands right under it', () => {
@@ -139,23 +188,34 @@ const ofThePack = (command: Command): boolean => TEXT_BLOCKS.map(c).includes(com
 /** Every other shape came before this one: the list as it was holds them all. */
 const nothingCameAfter = (): boolean => false
 /** Every beginning of the name, of every word of the hint and of the everyday words, and of the words of a text and a note. */
-const ON_THE_WAY = [...new Set([...typingsOf(['title']), ...hintTypingsOf(TEXT_BLOCKS), ...typingsOf(['heading', 'headline', 'titles', 'caption', 'banner', 'text', 'text blocks', 'note', 'label', 'header', 'words', 'block', 'blocks', 'mono'])])]
+const ON_THE_WAY = [
+  ...new Set([
+    ...typingsOf(['title', 'code block', 'terminal']),
+    ...hintTypingsOf(TEXT_BLOCKS),
+    ...typingsOf(['heading', 'headline', 'titles', 'caption', 'banner', 'text', 'text blocks', 'note', 'label', 'header', 'words', 'block', 'blocks', 'mono']),
+    ...typingsOf(['snippet', 'console', 'shell', 'prompt', 'source', 'command line', 'terminal agent', 'terminal session', 'data transfer terminal', 'aws data transfer terminal', 'code push', 'code step', 'code review']),
+  ]),
+]
+/** The whole names that lead anew: every other typing on the way leads where it led. */
+const LEAD_ANEW = new Set(['terminal'])
+const ELSEWHERE = ON_THE_WAY.filter((typed) => !LEAD_ANEW.has(typed))
 
 /** The eight lists: each interface in AI factory and in Basic, opened for anything and then by “/”. */
 const LISTS: ReadonlyArray<readonly [shell: Shell, state: ListState, afterTheKey: boolean]> = STATES.flatMap(([shell, state]) => DOORS.map(([, afterTheKey]) => [shell, state, afterTheKey] as const))
 
 describe('the list of commands with the pack “Text blocks”', () => {
-  it.each(LISTS)('leads with a Title only where nothing led before (the %s UI, %s, opened by “/”: %s)', (shell, state, afterTheKey) => {
-    expect(ledElsewhere(ON_THE_WAY, ofThePack, shell, state, afterTheKey, nothingCameAfter)).toEqual([])
+  it.each(LISTS)('leads with a shape of the pack only where nothing led before, but for “terminal” typed whole (the %s UI, %s, opened by “/”: %s)', (shell, state, afterTheKey) => {
+    expect(ledElsewhere(ELSEWHERE, ofThePack, shell, state, afterTheKey, nothingCameAfter)).toEqual([])
   }, AS_LONG_AS_IT_TAKES)
 })
 
 /*
- * THE LIBRARY has no table of who steps aside. A Title leads there only for a word typed whole: its name or one of its everyday words. A word
- * that is only begun and a word of the hint stay with the shape that led before the pack came. Nothing led for its name or its everyday words:
- * no whole typing moved.
+ * THE LIBRARY has no table of who steps aside. A shape of the pack leads there only for a word typed whole: a word of its name or one of its
+ * everyday words. A word that is only begun and a word of the hint stay with the shape that led before the pack came. Two whole typings moved,
+ * each by the standing rule of the Library that a whole word of a name leads: “terminal”, the name of the Terminal, from the shape Terminal
+ * agent, and “block”, a word of the name Code block, from a disk of Google Cloud that holds the word in its hint alone.
  */
-const MOVED_IN_THE_LIBRARY: Record<string, readonly string[]> = {}
+const MOVED_IN_THE_LIBRARY: Record<string, readonly string[]> = { 'terminal-agent': ['terminal'], 'gcp-hyperdisk': ['block'] }
 /** What the Library led to on the way to the name, for words of the hint and for the words of a text and a note before the pack came: it leads there still. */
 const LIBRARY_STILL_LEADS: Readonly<Record<string, string>> = {
   t: 'triage-agent',
@@ -171,9 +231,13 @@ const LIBRARY_STILL_LEADS: Readonly<Record<string, string>> = {
   line: 'terminal-agent',
   name: 'domain-owner',
   part: 'external',
-  block: 'gcp-hyperdisk',
+  bloc: 'gcp-hyperdisk',
   code: 'code-push',
-  terminal: 'terminal-agent',
+  termina: 'terminal-agent',
+  'terminal agent': 'terminal-agent',
+  'terminal session': 'programs-terminal-session',
+  console: 'agent-console',
+  shell: 'strands-shell',
 }
 
 describe('the Library with the pack “Text blocks”', () => {
@@ -184,7 +248,7 @@ describe('the Library with the pack “Text blocks”', () => {
     return all.entries[all.best]?.id
   }
 
-  it('leads with a Title only where nothing led before: no whole typing moved from an older shape', () => {
+  it('leads with a shape of the pack only where nothing led before, but for “terminal” and “block” typed whole', () => {
     expect(ledInTheLibrary(ON_THE_WAY, (shape) => shape.startsWith('text-blocks-'), nothingCameAfter)).toEqual(MOVED_IN_THE_LIBRARY)
   })
 
@@ -206,11 +270,16 @@ describe('the Library with the pack “Text blocks”', () => {
     expect(['tit', 'title'].map(leads)).toEqual([TITLE, TITLE])
   })
 
-  it('shows the pack by pack between “Tests” and “Threat modelling”, with its one shape, which stands in Architecture by category', () => {
+  it('leads to a Code block for “code block”, “block” and “snippet” and to a Terminal for “terminal”, in any capitals', () => {
+    expect(['code block', 'Code Block', 'block', 'snippet', 'terminal', 'TERMINAL'].map(leads)).toEqual([CODE_BLOCK, CODE_BLOCK, CODE_BLOCK, CODE_BLOCK, TERMINAL, TERMINAL])
+    expect(['code block', 'terminal'].map(withAws)).toEqual([CODE_BLOCK, TERMINAL])
+  })
+
+  it('shows the pack by pack between “Tests” and “Threat modelling”, with its three shapes, which stand in Architecture by category', () => {
     const packs = packGroups()
     const at = packs.findIndex((pack) => pack.pack === 'text-blocks')
     expect(packs.slice(at - 1, at + 2).map((pack) => pack.group)).toEqual(['Tests', 'Text blocks', 'Threat modelling'])
     expect(packs[at].concepts.map((shape) => shape.id)).toEqual(TEXT_BLOCKS)
-    expect(libraryEntries().filter((entry) => TEXT_BLOCKS.includes(entry.id)).map((entry) => entry.group)).toEqual(['Architecture'])
+    expect(libraryEntries().filter((entry) => TEXT_BLOCKS.includes(entry.id)).map((entry) => entry.group)).toEqual(['Architecture', 'Architecture', 'Architecture'])
   })
 })

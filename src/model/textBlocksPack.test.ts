@@ -24,13 +24,15 @@ import { restyleNode } from './themes'
 import { parseDocument, serializeDocument } from './validate'
 
 /**
- * The one shape of the pack "Text blocks" (builtin/text-blocks): a Title, one large line in the monospace font that names a
- * drawing or a part of it. It is an entry of the Library and no outline of its own: a new Title is a text shape whose file
+ * Title, the first of the three shapes of the pack "Text blocks" (builtin/text-blocks): one large line in the monospace font that
+ * names a drawing or a part of it. The Code block and the Terminal that stand behind it have their rows in ./textBlocksGrounds.test.ts. It is an entry of the Library and no outline of its own: a new Title is a text shape whose file
  * sets the font, the size of the letters and the room of the line, so every file, export and reader takes it as a text. It
  * stays a line of letters in every icon set: its file says `plain`, no set draws a picture of it and the table of signs has
  * no row for it. It takes no part when a diagram runs.
  */
 const ID = 'text-blocks-title'
+/** The pack in its own order. */
+const ALL = [ID, 'text-blocks-code-block', 'text-blocks-terminal']
 /** What a new Title is on a drawing, whatever the icon set: a text, with the font, the size of its letters and its room. */
 const LAID = { kind: 'text', label: 'Title', size: { width: 480, depth: 60 }, style: { font: 'mono', fontSize: 28 } }
 const concept = (id: string): ConceptSpec => conceptById(id)!
@@ -43,17 +45,17 @@ const AWAY = 'x-nowhere'
 const PICTURE = '<svg viewBox="0 0 100 100" data-height="20"><rect x="2" y="2" width="96" height="96" fill="#825cf6" data-role="body"/></svg>'
 const SETS = shapeThemes().map((set) => set.id)
 
-describe('the shape of the pack "Text blocks"', () => {
-  it('is the one file of the pack, Title, its id beginning with the folder’s name', () => {
+describe('the first shape of the pack "Text blocks"', () => {
+  it('is the first of the three files of the pack, Title, Code block and Terminal, each id beginning with the folder’s name', () => {
     expect(pack()?.name).toBe('Text blocks')
-    expect(files().map((file) => file.id)).toEqual([ID])
-    expect(CONCEPTS.filter((spec) => spec.id.startsWith('text-blocks-')).map((spec) => spec.id)).toEqual([ID])
+    expect(files().map((file) => file.id).sort()).toEqual([...ALL].sort())
+    expect(CONCEPTS.filter((spec) => spec.id.startsWith('text-blocks-')).map((spec) => spec.id)).toEqual(ALL)
   })
 
   it('comes with a pack whose small file says its three sentences to the letter, each inside its room', () => {
-    expect(pack()?.about).toBe('Words that stand on a drawing by themselves: a title in the monospace font.')
-    expect(pack()?.use).toBe('When a drawing or a part of it needs a name that reads from far. For free words in the usual font, take Text.')
-    expect(pack()?.together).toBe('A Title is one line of words: type the name over the word Title. It is a text shape: its size, its colour and its font are changed as those of any text.')
+    expect(pack()?.about).toBe('Words that stand on a drawing by themselves: a title, a block of code, the lines of a terminal.')
+    expect(pack()?.use).toBe('When a drawing needs a name that reads from far, or lines of code or of a shell as they were typed. For free words in the usual font, take Text.')
+    expect(pack()?.together).toBe('A Title is one large line. A Code block and a Terminal hold several lines and keep every space. Type over the words that each comes with: size, colour and font are changed as those of any text or note.')
     expect([pack()!.about.length <= EXTENSION_LIMITS.about, (pack()!.use ?? '').length <= 160, (pack()!.together ?? '').length <= 240]).toEqual([true, true, true])
   })
 
@@ -62,14 +64,14 @@ describe('the shape of the pack "Text blocks"', () => {
     expect(cloudMakers().map((maker) => maker.id)).not.toContain('text-blocks')
   })
 
-  it('stands last in Architecture but for the packs that came later, under its name, which is its label', () => {
+  it('stands with the two behind it last in Architecture but for the packs that came later, under its name, which is its label', () => {
     expect(concept(ID)).toMatchObject({ name: 'Title', label: 'Title', group: 'Architecture', kind: 'text' })
     const cameLater = ofAPackAfter('text-blocks')
-    expect(CONCEPTS.filter((spec) => spec.group === 'Architecture' && !cameLater(spec.id)).map((spec) => spec.id).at(-1)).toBe(ID)
+    expect(CONCEPTS.filter((spec) => spec.group === 'Architecture' && !cameLater(spec.id)).map((spec) => spec.id).slice(-3)).toEqual(ALL)
   })
 
   it('says in its file the outline of a text, plain, the font mono at 28 in a room of 480 by 60 and a run of the role none; no colour, sign, likeness or label', () => {
-    const said = JSON.parse(files()[0].text) as Record<string, unknown>
+    const said = JSON.parse(files().find((file) => file.id === ID)!.text) as Record<string, unknown>
     expect(said).toMatchObject({ name: 'Title', kind: 'text', plain: true, style: { font: 'mono', fontSize: 28 }, size: { width: 480, depth: 60 }, run: { role: 'none' }, order: 5140 })
     expect(Object.keys(said).filter((key) => ['like', 'glyph', 'label', 'sim', 'aws'].includes(key))).toEqual([])
     expect(Object.keys(said.style as object).sort()).toEqual(['font', 'fontSize'])
@@ -163,8 +165,8 @@ describe('finding and placing a Title', () => {
     ])
   })
 
-  it('answers an agent with the person in the loop first for “bloc” and “block”, letters of the id of its pack, and with Title first for “text blocks”, the name of its pack', () => {
-    expect(['bloc', 'block', 'text blocks'].map(first)).toEqual(['human-in-the-loop', 'human-in-the-loop', ID])
+  it('answers an agent with the Code block first for “bloc” and “block”, which its name says, and with Title first for “text blocks”, the name of its pack', () => {
+    expect(['bloc', 'block', 'text blocks'].map(first)).toEqual([ALL[1], ALL[1], ID])
   })
 
   it('is put on a drawing by an agent that names it: by its id, and by its name in any capitals', () => {

@@ -2,9 +2,9 @@
   "format": "superglass-pack",
   "version": 1,
   "name": "Text blocks",
-  "about": "Words that stand on a drawing by themselves: a title in the monospace font.",
-  "use": "When a drawing or a part of it needs a name that reads from far. For free words in the usual font, take Text.",
-  "together": "A Title is one line of words: type the name over the word Title. It is a text shape: its size, its colour and its font are changed as those of any text.",
+  "about": "Words that stand on a drawing by themselves: a title, a block of code, the lines of a terminal.",
+  "use": "When a drawing needs a name that reads from far, or lines of code or of a shell as they were typed. For free words in the usual font, take Text.",
+  "together": "A Title is one large line. A Code block and a Terminal hold several lines and keep every space. Type over the words that each comes with: size, colour and font are changed as those of any text or note.",
   "bar": false,
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }

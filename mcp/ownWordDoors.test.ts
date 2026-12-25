@@ -17,6 +17,8 @@ import { createMcpServer } from './server'
  * command line's `catalogue --search` list the shapes in the order of `findConcepts`, the shape that bears the word itself first.
  */
 
+/** The shape of the same pack whose own name says the word: it leads. */
+const NAMED_SO = 'text-blocks-code-block'
 const BEARS_THE_WORD = 'human-in-the-loop'
 const HOLDS_IT_IN_ITS_PACK = 'text-blocks-title'
 
@@ -55,34 +57,34 @@ async function atTheCommandLine(...more: string[]): Promise<{ code: number; out:
 const places = (text: string): number[] => [BEARS_THE_WORD, HOLDS_IT_IN_ITS_PACK].map((id) => text.indexOf(id))
 
 describe('a search for “block” at the doors of an agent', () => {
-  it('is answered by the search itself with the person in the loop first and Title under it', () => {
-    expect(findConcepts('block').slice(0, 2).map((concept) => concept.id)).toEqual([BEARS_THE_WORD, HOLDS_IT_IN_ITS_PACK])
+  it('is answered by the search itself with the Code block and the person in the loop first and Title under them', () => {
+    expect(findConcepts('block').slice(0, 3).map((concept) => concept.id)).toEqual([NAMED_SO, BEARS_THE_WORD, HOLDS_IT_IN_ITS_PACK])
   })
 
-  it('lists the person in the loop in the first row of the command line and Title in the row under it', async () => {
+  it('lists the Code block and the person in the loop in the first rows of the command line and Title in the row under them', async () => {
     const { code, out } = await atTheCommandLine()
     expect(code).toBe(EXIT.ok)
     const rows = out.split('\n')
     const head = rows.findIndex((row) => row.startsWith('CONCEPT'))
     expect(head).toBeGreaterThan(-1)
-    expect(rows.slice(head + 1, head + 3).map((row) => row.split(/\s+/)[0])).toEqual([BEARS_THE_WORD, HOLDS_IT_IN_ITS_PACK])
+    expect(rows.slice(head + 1, head + 4).map((row) => row.split(/\s+/)[0])).toEqual([NAMED_SO, BEARS_THE_WORD, HOLDS_IT_IN_ITS_PACK])
   })
 
-  it('lists the two first, in that order, in what the command line prints with --json', async () => {
+  it('lists the three first, in that order, in what the command line prints with --json', async () => {
     const { code, out } = await atTheCommandLine('--json')
     expect(code).toBe(EXIT.ok)
     const { concepts } = JSON.parse(out) as { concepts: Array<{ id: string }> }
-    expect(concepts.slice(0, 2).map((concept) => concept.id)).toEqual([BEARS_THE_WORD, HOLDS_IT_IN_ITS_PACK])
+    expect(concepts.slice(0, 3).map((concept) => concept.id)).toEqual([NAMED_SO, BEARS_THE_WORD, HOLDS_IT_IN_ITS_PACK])
   })
 
-  it('lists the person in the loop before Title in the answer of the tool get_catalogue, and no shape before the two', async () => {
+  it('lists the person in the loop before Title in the answer of the tool get_catalogue, and no shape before the two but the Code block', async () => {
     const result = (await client.callTool({ name: 'get_catalogue', arguments: { search: 'block' } })) as { isError?: boolean; content: Array<{ text?: string }> }
     const text = result.content.map((block) => block.text ?? '').join('\n')
     expect(result.isError === true, text.slice(0, 200)).toBe(false)
     const [bears, holds] = places(text)
     expect(bears).toBeGreaterThan(-1)
     expect(holds).toBeGreaterThan(bears)
-    const before = findConcepts('block').slice(2).map((concept) => text.indexOf(`${concept.id} `)).filter((at) => at > -1 && at < holds)
+    const before = findConcepts('block').slice(3).map((concept) => text.indexOf(`${concept.id} `)).filter((at) => at > -1 && at < holds)
     expect(before).toEqual([])
   })
 })

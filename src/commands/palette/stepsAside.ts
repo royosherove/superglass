@@ -1318,6 +1318,33 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: '"title" is a word that the command that renames a layer is found by, which led for it before the shape Title came, in Basic too, and it is the whole name of the shape. The command keeps its row: the shape steps aside for it and stands right under it, the first of the shapes. After "/" the shape leads.',
   },
   {
+    aside: 'insert.concept.text-blocks-terminal',
+    for: 'agent.connect',
+    when: 'whether or not the other can run',
+    from: 'terminal s',
+    upTo: ['terminal s'],
+    inBasicToo: true,
+    why: '"terminal s" led with the command that connects an agent before the shape Terminal came, in Basic too, where the list is opened for anything. The word "terminal" typed whole frees the shape, and its hint says "shell". The command keeps its row: the shape steps aside for it and stands right under it. After "/" the shape Terminal session, whose name is begun, takes the row from the command as it did.',
+  },
+  {
+    aside: 'insert.concept.text-blocks-code-block',
+    for: 'insert.concept.text-blocks-title',
+    when: 'whether or not the other can run',
+    from: 'text blo',
+    upTo: ['text blocks'],
+    inBasicToo: true,
+    why: '"text blo" to "text blocks" begin the name of the pack "Text blocks", for which its first shape, Title, led before the Code block came, in Basic too. The name of the Code block says "block". Title keeps its row: the Code block steps aside for it and stands right under it.',
+  },
+  {
+    aside: 'insert.concept.text-blocks-terminal',
+    for: 'insert.concept.text-blocks-title',
+    when: 'whether or not the other can run',
+    from: 'text blo',
+    upTo: ['text blocks'],
+    inBasicToo: true,
+    why: '"text blocks" is the name of the pack "Text blocks", for which its first shape, Title, led before the Terminal came, in Basic too. Title keeps its row: the Terminal steps aside for it and stands right under it.',
+  },
+  {
     aside: 'insert.concept.azure-data-explorer',
     for: 'insert.concept.azure-sql-database',
     when: 'whether or not the other can run',
@@ -1715,11 +1742,15 @@ const IDENTITY_PARTS: ReadonlyArray<readonly [shape: string, ownWords: readonly 
 ]
 
 /**
- * The one shape of the pack "Text blocks" (builtin/text-blocks), with the word that is its own: its whole name. A command led for the name,
- * and other rows for what begins it and for words of its hint: the shape leads among the shapes for its name typed whole, and what led on
- * the way to it leads where it led. IN THE PACK'S OWN ORDER, as the shapes of the pack "Identity parts".
+ * The three shapes of the pack "Text blocks" (builtin/text-blocks), each with the words that are its own: its whole name. Other rows led
+ * for what begins a name and for words of a hint: each shape leads among the shapes for its name typed whole, and what led on the way to it
+ * leads where it led. IN THE PACK'S OWN ORDER, as the shapes of the pack "Identity parts".
  */
-const TEXT_BLOCKS: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [['title', ['title']]]
+const TEXT_BLOCKS: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
+  ['title', ['title']],
+  ['code-block', ['code block']],
+  ['terminal', ['terminal']],
+]
 
 /**
  * The seven zones of the pack "Cloud" (builtin/cloud), each with the words that are its own. A word of its name, where its whole name finds other rows
@@ -2070,7 +2101,7 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     ([shape, words]): StandsBehind => ({
       commands: [`insert.concept.text-blocks-${shape}`],
       words,
-      why: 'The name and the hint of the one shape of the pack "Text blocks" begin with letters and hold words that led with other rows before the pack came: "t" with the row that adds a Text, "ti" with a command or a Timer, "tit" with the sizes of the text of a drawing, "titl" with the command that renames a layer, "large", "line", "font", "name", "drawing" and "part" with commands. The shape stands behind while its name is being typed and for the words of its hint, and leads among the shapes for "title" typed whole.',
+      why: 'The names and the hints of the three shapes of the pack "Text blocks" begin with letters and hold words that led with other rows before the pack came: "t" with the row that adds a Text, "ti" with a command or a Timer, "tit" with the sizes of the text of a drawing, "titl" with the command that renames a layer, "cod" and "code" with a Code push, "term" to "termina" with a Terminal agent, "large", "line", "font", "name", "drawing", "part", "space", "dark" and "first" with commands, "shell" and "console" with older shapes. Each shape stands behind while its name is being typed and for the words of its hint, and leads among the shapes for its name typed whole: "title", "code block", "terminal".',
     }),
   ),
   {

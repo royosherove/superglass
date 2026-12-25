@@ -801,3 +801,5 @@ Token	identity-parts-token
 Permission	identity-parts-permission
 Group	identity-parts-group
 Title	text-blocks-title
+Code block	text-blocks-code-block
+Terminal	text-blocks-terminal

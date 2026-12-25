@@ -257,7 +257,7 @@ describe('what a page says of a pack, from the files that ship', () => {
     expect(['open-factory-configuration', 'open-factory-scorer', 'open-factory-benchmark', 'sandbox', 'budget'].map((id) => shape(id).takesNoPart)).toEqual([true, true, true, true, true])
     expect(['open-factory-stage', 'open-factory-runner', 'agent', 'queue'].map((id) => shape(id).takesNoPart)).toEqual([false, false, false, false])
     const saying = (one: PackFacts): string[] => packPage(one).split('\n').filter((line) => line.includes('Takes no part when a diagram runs.'))
-    expect(PACKS.filter((one) => saying(one).length > 0).map((one) => [one.id, saying(one).length])).toEqual([['access-and-safety', 3], ['architecture', 5], ['incident', 2], ['open-factory', 3], ['programs', 4], ['text-blocks', 1], ['tools', 2]])
+    expect(PACKS.filter((one) => saying(one).length > 0).map((one) => [one.id, saying(one).length])).toEqual([['access-and-safety', 3], ['architecture', 5], ['incident', 2], ['open-factory', 3], ['programs', 4], ['tools', 2]])
     expect(packPage(pack('open-factory'))).toContain('\n  - Outline: rounded box. Takes no part when a diagram runs. Also found by: rubric.\n')
     const room: ShapeFacts = { ...shape('sandbox'), takesNoPart: true }
     expect(room.zone).toBe(true)
@@ -515,6 +515,15 @@ Two shapes to try a pack with.
     const one: PackFacts = { ...hello, shapes: planners(1).map((shape) => ({ ...shape, plain: true })), groups: ['Agents'] }
     expect(packPage(one)).toContain('- In every [icon set](../README.md#an-icon-set) this shape looks the same: no set draws a picture of it.')
     expect(packForTools(one, 'Add one.').split('\n\n').filter((part) => part.includes('icon set'))).toEqual(['In every icon set this shape looks the same: no set draws a picture of it.'])
+  })
+
+  it('says of a pack whose plain shapes are all words, a text and notes, that they look the same in every icon set, on its page and to an agent, and counts no outline with a name', () => {
+    const words: PackFacts = { ...hello, shapes: planners(3).map((shape, at) => ({ ...shape, plain: true, outline: at === 0 ? 'text' : 'sticky note' })), groups: ['Agents'] }
+    expect(packPage(words)).toContain('- In every [icon set](../README.md#an-icon-set) these 3 look the same: no set draws a picture of them.')
+    expect(packForTools(words, 'Add one.').split('\n\n').filter((part) => part.includes('icon set'))).toEqual(['In every icon set these 3 look the same: no set draws a picture of them.'])
+    const mixed: PackFacts = { ...words, shapes: words.shapes.map((shape, at) => (at === 2 ? { ...shape, outline: 'cloud' } : shape)) }
+    expect(packPage(mixed)).toContain('- In every [icon set](../README.md#an-icon-set) these 3 are plain outlines with their names.')
+    expect(packPage(PACKS.find((one) => one.id === 'text-blocks')!)).toContain('- In every [icon set](../README.md#an-icon-set) these 3 look the same: no set draws a picture of them.')
   })
 
   it('says of a pack of plain shapes and one zone that no set has a picture of the zone', () => {

@@ -340,7 +340,7 @@ Of the concepts of the catalogue that match equally well, one that names a produ
 `workers`). A product whose whole label of several words is the search comes before a product that has one of those
 words as its own (`cloud cdn` lists `gcp-cloud-cdn`, then `cloudflare-cdn`).
 A shape of the pack Text blocks, or of a pack added after it, that has a word of the search only in the id of
-its pack comes after the shapes that have the word themselves (`block` lists `human-in-the-loop`, then
+its pack comes after the shapes that have the word themselves (`blocks` lists `human-in-the-loop`, then
 `text-blocks-title`); a shape of an older pack is still found first by the id of its pack (`part` lists
 `data-parts-record`).
 "Amazon" and "AWS" find no AWS concept: with other words they are passed over (`aws queue` is AWS SQS first),
@@ -1024,7 +1024,9 @@ says it back as `mark colour #ffffff`; `font`, `"mono"` for the words of a text 
 font, DejaVu Sans Mono, which the app carries: every character is as wide as the next, the spaces inside a line
 are kept and lines start at the left, so a frame of box characters or a block of code keeps its columns; `"none"`
 gives the usual font back; a title is laid in one step by the concept `text-blocks-title`, a text in the font
-mono at size 28; a text shape never shrinks its words, so where a line is wider than the shape a
+mono at size 28, and a block of code or the lines of a shell by `text-blocks-code-block` or
+`text-blocks-terminal`, a note in the font mono on a ground of its own, with a line break between two lines of
+its label; a text shape never shrinks its words, so where a line is wider than the shape a
 warning names the width that holds it; on any other shape the font is not set and a warning says so;
 `get_diagram` says it back as `font mono`; `iconMode`, how the shape's icon is drawn (a tile of the shape theme,
 a maker's picture, a picture of its own), as the command "Icons in one colour" sets it: `"mono"` for one colour,

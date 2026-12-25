@@ -1,13 +1,15 @@
 # Text blocks
 
-Words that stand on a drawing by themselves: a title in the monospace font.
+Words that stand on a drawing by themselves: a title, a block of code, the lines of a terminal.
 
-**When to use it.** When a drawing or a part of it needs a name that reads from far. For free words in the usual font, take Text.
+**When to use it.** When a drawing needs a name that reads from far, or lines of code or of a shell as they were typed. For free words in the usual font, take
+Text.
 
-**How the shapes go together.** A Title is one line of words: type the name over the word Title. It is a text shape: its size, its colour and its font are
-changed as those of any text.
+**How the shapes go together.** A Title is one large line. A Code block and a Terminal hold several lines and keep every space. Type over the words that each
+comes with: size, colour and font are changed as those of any text or note.
 
-- Pack `text-blocks`: 1 shape, in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every pack.
+- Pack `text-blocks`: 3 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every
+  pack.
 - In the simple UI: the button "Shape…", under Text blocks.
 - In the advanced UI: the Library, under Text blocks.
 - From a terminal: `superglass catalogue --pack text-blocks` prints this page.
@@ -25,13 +27,19 @@ changed as those of any text.
   [Data parts](../data-parts/README.md), [Data platforms](../data-platforms/README.md), [Google Cloud services](../gcp/README.md),
   [Identity parts](../identity-parts/README.md), [Incident response](../incident/README.md), [Network](../network/README.md),
   [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md), [Threat modelling](../threat/README.md).
-- In every [icon set](../README.md#an-icon-set) this shape looks the same: no set draws a picture of it.
+- In every [icon set](../README.md#an-icon-set) these 3 look the same: no set draws a picture of them.
 - A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes
 
+Every shape here takes no part when a diagram runs.
+
 - **Title** (`text-blocks-title`): One large line in the monospace font: the name of a drawing or of a part of it.
-  - Outline: text. Takes no part when a diagram runs. Also found by: heading headline.
+  - Outline: text. Also found by: heading headline.
+- **Code block** (`text-blocks-code-block`): Lines of code in the monospace font on a pale ground of their own, every space kept.
+  - Outline: sticky note. Also found by: snippet.
+- **Terminal** (`text-blocks-terminal`): The lines of a shell, in the monospace font on a dark ground: the first begins with a prompt.
+  - Outline: sticky note. Label: $. Also found by: console.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

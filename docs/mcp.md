@@ -193,7 +193,9 @@ is answered:
 - `get_catalogue { "pack": "identity-parts" }`: the pack Identity parts draws who may do what: a Role, a Token,
   a Permission and a Group. Their ids begin `identity-parts-`; a policy is `access-policy`.
 - `get_catalogue { "pack": "text-blocks" }`: the pack Text blocks holds a Title: one large line in the
-  monospace font, laid in one step by the concept `text-blocks-title` with your words as its label.
+  monospace font, laid in one step by the concept `text-blocks-title` with your words as its label. A Code
+  block (`text-blocks-code-block`) and a Terminal (`text-blocks-terminal`) are laid the same way: several lines
+  in that font on a pale or a dark ground, a line break between two lines of the label.
 - `get_catalogue { "pack": "<folder>" }` of a pack that you installed: its page holds 72,000 letters at the most:
   past that, shapes stand by their id alone and one line says how many; every id is placed the same way. The
   list of the packs that you installed holds 48,000 letters at the most: past that, the last packs stand

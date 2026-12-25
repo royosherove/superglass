@@ -1,0 +1,12 @@
+{
+  "name": "Code block",
+  "hint": "Lines of code in the monospace font on a pale ground of their own, every space kept",
+  "group": "Architecture",
+  "kind": "note",
+  "plain": true,
+  "style": { "fill": "#dfe5ee", "font": "mono" },
+  "size": { "width": 420, "depth": 180 },
+  "words": "snippet",
+  "run": { "role": "none" },
+  "order": 5150
+}

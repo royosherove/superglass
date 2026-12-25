@@ -25,12 +25,12 @@ describe('what a pack says where a person meets it', () => {
     }
   })
 
-  it('reads as two sentences for each of them: its own ends as a sentence, and each ships a shape', () => {
+  it('reads as two sentences for each of them: its own ends as a sentence, and each ships several shapes', () => {
     for (const pack of PACKS) {
       expect(pack.about, pack.group).toMatch(/[.!?]$/)
       expect(pack.concepts.length, pack.group).toBeGreaterThan(0)
     }
-    expect(PACKS.filter((pack) => pack.concepts.length === 1).map((pack) => packSentenceWithCount(pack))).toEqual(['Words that stand on a drawing by themselves: a title in the monospace font. 1 shape.'])
+    expect(PACKS.filter((pack) => pack.concepts.length === 1).map((pack) => packSentenceWithCount(pack))).toEqual([])
   })
 
   it('is nothing for a category, which has no sentence', () => {

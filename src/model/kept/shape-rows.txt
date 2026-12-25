@@ -457,6 +457,8 @@ identity-parts-token 9707072f5a2227cb
 identity-parts-permission dca9745b046fad97
 identity-parts-group 3b935ac49437c3c0
 text-blocks-title c2959cca8729a856
+text-blocks-code-block be77729762beafc3
+text-blocks-terminal f75290d7ba62ae83
 aws-bedrock-agents 6be37801f8d530bd
 aws-bedrock-knowledge-bases ce550ef4728e4cc8
 aws-bedrock-guardrails 5efb342509054851
