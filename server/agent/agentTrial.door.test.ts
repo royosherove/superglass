@@ -269,7 +269,9 @@ describe('the bound of a trial', () => {
     const tried = await tryIt(id, quick)
     expect(tried.body).toEqual({ harness: id, kind: 'timed-out' })
     const pids = await hanging(id, quick)
-    expect([pids.pid, pids.child].filter(runs)).toEqual([])
+    // The server waits for the program that it started; the child of that program is ended by the same signal and may be
+    // there for a moment more: wait for both, as the rows below do.
+    await bothGone(pids)
     // The next trial is taken.
     expect((await tryIt('ready', quick)).body).toEqual({ harness: 'ready', kind: 'answers' })
   })
@@ -425,7 +427,7 @@ describe('what a trial leaves', () => {
     expect(await stands(pids.cwd)).toBe(true)
     await closing.close()
     pending.drop()
-    expect([pids.pid, pids.child].filter(runs)).toEqual([])
+    await bothGone(pids)
     expect(await stands(path.dirname(pids.cwd))).toBe(false)
   })
 })

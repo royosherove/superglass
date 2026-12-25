@@ -1,3 +1,5 @@
+import { PACK_LIMITS, wordsShown } from '../extend/packs/manifest'
+import { cutTo } from '../model/line'
 import { readCopiedShape } from './copied'
 import { copiedShapeId } from './id'
 import type { ShapeLists, ShapeSaid } from './shape'
@@ -11,6 +13,16 @@ import type { ShapeLists, ShapeSaid } from './shape'
 
 /** A pack's shape under the name a person reads: its own and its pack's, so that whose it is always shows. */
 export const copiedShapeName = (shape: string, pack: string): string => `${shape} · ${pack}`
+
+/** A text of a shape's file as a label shows it: without the signs that draw nothing, as long as a pack's name at the most. */
+const asLabel = (text: string): string => wordsShown(text, PACK_LIMITS.name, cutTo)
+
+/**
+ * The label that a shape of a copied pack is laid with, by a pick and by an operation alike: the label that the
+ * reader wrote, as it shows; where nothing of it shows, the shape's name; and where nothing of the name shows
+ * either, the name of its file, whose letters all show. Never empty, and as long as a pack's name at the most.
+ */
+const labelLaid = (label: string, name: string, file: string): string => asLabel(label) || asLabel(name) || cutTo(file, PACK_LIMITS.name)
 
 /** A shape of a copied pack as it is laid. */
 export interface CopiedConcept<Kind extends string, Group extends string> {
@@ -40,6 +52,6 @@ export function conceptOfReadShape<Kind extends string, Group extends string>(fo
   if (id === null) return null
   const { run, ...said } = shape
   // A size or a data flow may be the very object of the shape the file is like: the made shape holds its own.
-  const concept = { ...said, ...(said.size && { size: { ...said.size } }), ...(said.sim && { sim: { ...said.sim } }), id, name: copiedShapeName(said.name, pack) }
+  const concept = { ...said, ...(said.size && { size: { ...said.size } }), ...(said.sim && { sim: { ...said.sim } }), id, name: copiedShapeName(said.name, pack), label: labelLaid(said.label, said.name, file) }
   return { concept, own: said.name, ...(run && { run }) }
 }

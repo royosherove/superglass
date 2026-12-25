@@ -1,11 +1,12 @@
 import type { LayoutDirection } from '../../../api/layout'
-import { currentDoc, reachableEdges, reachableNodes, toast } from '../../../commands/context'
+import { currentDoc, phaseForNew, reachableEdges, reachableNodes, toast } from '../../../commands/context'
 import type { CommandDef } from '../../../commands/meta'
 import { runCommand, shortcutLabel } from '../../../commands/registry'
 import { isNodeEditable, layerById } from '../../../model/layers'
 import { isLoop } from '../../../model/loopLogic'
-import type { EdgeItem, ID, NodeItem } from '../../../model/types'
-import { bendsAsideAmong, otherPlaceSays, placeRefused, tidyRefusedSays } from '../../../scene/handles/laterShape'
+import { drawnBefore } from '../../../model/phases'
+import type { ArchDocument, EdgeItem, ID, NodeItem } from '../../../model/types'
+import { bendsAsideAmong, laterPhaseInHand, moveStartsIn, otherPlaceSays, placedFromPhaseOn, placeRefused, tidyRefusedSays } from '../../../scene/handles/laterShape'
 import { landedInView } from '../../../scene/layerMotion/landing'
 import { stageSeen } from '../../../scene/layerMotion/seen'
 import { useDoc } from '../../../store/docStore'
@@ -47,8 +48,8 @@ import {
   tidiedToast,
   tooLong,
 } from './sentences'
-import type { HeldBy } from './sentences'
-import { planTidy } from './tidy'
+import type { ArrangeFacts, HeldBy } from './sentences'
+import { connectorsThrough, isHandMade, planTidy } from './tidy'
 
 /**
  * "Tidy the connectors" and "Arrange the shapes": the two things that "auto arrange" can mean. The shapes are
@@ -56,6 +57,9 @@ import { planTidy } from './tidy'
  * ever runs by itself; each is one undo step, says what it did and names the way back. The plans are pure (./tidy.ts,
  * ./arrangeShapes.ts); this file asks what a person can reach, writes the plan in one step and says the toasts.
  * It is the same in the flat view and in 3D, in Basic and in AI factory.
+ *
+ * With a later phase in hand the shapes are arranged as that phase draws them and stand so from that phase on
+ * (`arranging`, `writeFromPhaseOn`): every earlier phase keeps its shapes and its connectors as they were.
  */
 
 /* ---------------------------------------------------------------------- tidy */
@@ -146,9 +150,25 @@ function heldBy(ids: readonly ID[]): HeldBy {
 }
 
 /**
- * True where one of the shapes that a press arranges, locked or not, is drawn at a place that it says of a later
- * phase: the plan is made from where the file has every shape, and that one is not seen there. Nothing is
- * arranged then, and the message says where the shape is moved (scene/handles/laterShape.ts).
+ * The drawing that a press of Arrange plans on, and whether its places count from the phase in hand on. With a
+ * later phase in hand it is the drawing as the stage draws it: each shape is kept in the zone that the phase
+ * draws it in and set down clear of what stays where that phase draws it. Else the file, for every phase.
+ */
+interface Arranging {
+  fromPhaseOn: boolean
+  doc: ArchDocument
+}
+
+function arranging(): Arranging {
+  const fromPhaseOn = laterPhaseInHand()
+  return { fromPhaseOn, doc: moveStartsIn(fromPhaseOn) }
+}
+
+/**
+ * Asked where the places are of every phase. True where one of the shapes that a press arranges, locked or not,
+ * is drawn at a place that it says of a later phase: the plan is made from where the file has every shape, and
+ * that one is not seen there. Nothing is arranged then, and the message says where the shape is moved
+ * (scene/handles/laterShape.ts).
  *
  * So too where a connector in reach that was bent by hand ends on one of those shapes and the stage draws it
  * without its bend points, its other end being such a shape: an arrangement gives up the routes of the
@@ -170,7 +190,8 @@ function reachableIds(among: (nodes: NodeItem[]) => NodeItem[] = (nodes) => node
 
 export function arrangeShapes(direction: LayoutDirection): void {
   if (whyNotArrange()) return
-  const doc = currentDoc()
+  const at = arranging()
+  const { doc } = at
   const selected = selectedShapes()
     .filter((node) => node.kind !== 'zone')
     .map((node) => node.id)
@@ -198,7 +219,7 @@ export function arrangeShapes(direction: LayoutDirection): void {
     return
   }
   // Everything is every shape a person can reach; a selection, and what "Show only" shows, is those shapes.
-  if (standsElsewhere(everything && !shownOnly ? reachableIds() : asked)) return
+  if (!at.fromPhaseOn && standsElsewhere(everything && !shownOnly ? reachableIds() : asked)) return
   const reach = new Set(reachableEdges().map((edge) => edge.id))
   let whole = everything && !shownOnly
   let plan = planArrangement(doc, { direction, selection: whole ? null : asked, movable, reach })
@@ -212,7 +233,7 @@ export function arrangeShapes(direction: LayoutDirection): void {
     plan = planArrangement(doc, { direction, selection: selected, movable, reach })
   }
   const undo = shortcutLabel('edit.undo')
-  const moved = carryOut(plan, (shapes) => (shownOnly ? arrangedShownToast(free, direction, undo) : arrangedToast(shapes, plan.layers, direction, undo)))
+  const moved = carryOut(plan, at, (shapes) => (shownOnly ? arrangedShownToast(free, direction, undo) : arrangedToast(shapes, plan.layers, direction, undo)))
   // The arranged drawing may be far larger than the old one: when everything moved, show all of it.
   if (moved && whole) runCommand('view.fit')
 }
@@ -233,12 +254,81 @@ function refusalSays(refusal: ArrangeRefusal): string {
   }
 }
 
+/** Writes where the plan sets its shapes, and for a zone the size and the turn that it is fitted to. */
+function writePlaces(draft: ArchDocument, plan: ArrangePlan): void {
+  for (const planned of Object.values(plan.nodes)) {
+    const node = draft.nodes[planned.id]
+    node.position = { x: planned.position.x, z: planned.position.z }
+    // A zone is fitted round what is in it.
+    if (node.kind === 'zone') {
+      node.size = { ...node.size, width: planned.size.width, depth: planned.size.depth }
+      node.rotation = planned.rotation
+    }
+  }
+}
+
+/** What the second message counts of the connectors. */
+type RouteFacts = Pick<ArrangeFacts, 'handMade' | 'through' | 'throughOffStage'>
+
+/** Writes the plan for every phase, in one step of Undo: its places and every route of it. */
+function writeInEveryPhase(plan: ArrangePlan): RouteFacts {
+  useDoc.getState().apply((draft) => {
+    writePlaces(draft, plan)
+    for (const planned of Object.values(plan.edges)) writeRoute(draft.edges[planned.id], planned)
+  })
+  return plan
+}
+
+/**
+ * The routes of the plan that are written with a later phase in hand, asked once the places are: those of the
+ * connectors that no earlier phase draws and whose two ends stand, as `drawn` has them, where the file has them.
+ * Every other connector keeps its route in the file: an earlier phase draws it there, or the stage works its
+ * route out because an end stands elsewhere.
+ */
+function routesOfThePhase(plan: ArrangePlan, drawn: ArchDocument): EdgeItem[] {
+  const doc = currentDoc()
+  const phase = phaseForNew()
+  const earlier = new Set(phase === undefined ? [] : drawnBefore(doc, phase).flatMap(({ connectors }) => connectors))
+  const whereTheFileHasIt = (id: ID): boolean => {
+    const [file, seen] = [doc.nodes[id].position, drawn.nodes[id].position]
+    return file.x === seen.x && file.z === seen.z
+  }
+  return Object.values(plan.edges).filter((planned) => !earlier.has(planned.id) && whereTheFileHasIt(planned.source.nodeId) && whereTheFileHasIt(planned.target.nodeId))
+}
+
+/**
+ * Writes the plan from the phase in hand on, in one step of Undo: the places through the one writer, so that
+ * every earlier phase keeps each shape where it was, then the routes that are of that phase alone
+ * (`routesOfThePhase`). `was` is the drawing that the plan was made on. What it counts is what was written and
+ * what is then drawn: a hand-made route that stays in the file has not gone.
+ */
+function writeFromPhaseOn(plan: ArrangePlan, was: ArchDocument): RouteFacts {
+  return placedFromPhaseOn(Object.keys(plan.nodes), (draft) => writePlaces(draft, plan), () => {
+    const drawn = moveStartsIn(true)
+    const routes = routesOfThePhase(plan, drawn)
+    if (routes.length > 0) {
+      useDoc.getState().apply((draft) => {
+        for (const planned of routes) writeRoute(draft.edges[planned.id], planned)
+      })
+    }
+    const ranThrough = connectorsThrough(was)
+    const reach = new Set(reachableEdges().map((edge) => edge.id))
+    const through = [...connectorsThrough({ ...drawn, edges: { ...drawn.edges, ...Object.fromEntries(routes.map((planned) => [planned.id, planned])) } })].filter((id) => !ranThrough.has(id))
+    return {
+      handMade: routes.filter((planned) => isHandMade(was.edges[planned.id]) && !isHandMade(planned)).length,
+      through: through.length,
+      throughOffStage: through.filter((id) => !reach.has(id)).length,
+    }
+  })
+}
+
 /**
  * What a press does with its plan. Where nothing is planned it says why, or that the shapes are arranged
- * already, and writes nothing: nothing is put on the undo stack. Else it writes the plan in one undo step, says
- * what was done (`done`, told how many shapes moved) and what is so afterwards. True where shapes moved.
+ * already, and writes nothing: nothing is put on the undo stack. Else it writes the plan in one undo step, for
+ * every phase or from the phase in hand on (`at`), says what was done (`done`, told how many shapes moved) and
+ * what is so afterwards. True where shapes moved.
  */
-function carryOut(plan: ArrangePlan, done: (shapes: number) => string): boolean {
+function carryOut(plan: ArrangePlan, at: Arranging, done: (shapes: number) => string): boolean {
   if (plan.refusal) {
     const { refusal } = plan
     toast(refusalSays(refusal))
@@ -251,20 +341,9 @@ function carryOut(plan: ArrangePlan, done: (shapes: number) => string): boolean 
     if (stayed) toast(stayed)
     return false
   }
-  useDoc.getState().apply((draft) => {
-    for (const planned of moved) {
-      const node = draft.nodes[planned.id]
-      node.position = { x: planned.position.x, z: planned.position.z }
-      // A zone is fitted round what is in it.
-      if (node.kind === 'zone') {
-        node.size = { ...node.size, width: planned.size.width, depth: planned.size.depth }
-        node.rotation = planned.rotation
-      }
-    }
-    for (const planned of Object.values(plan.edges)) writeRoute(draft.edges[planned.id], planned)
-  })
+  const routes = at.fromPhaseOn ? writeFromPhaseOn(plan, at.doc) : writeInEveryPhase(plan)
   toast(done(moved.length), 'success')
-  const facts = arrangedFacts({ handMade: plan.handMade, through: plan.through, throughOffStage: plan.throughOffStage, stayed: plan.stayed, held: plan.held })
+  const facts = arrangedFacts({ handMade: routes.handMade, through: routes.through, throughOffStage: routes.throughOffStage, stayed: plan.stayed, held: plan.held })
   if (facts) toast(facts)
   return true
 }
@@ -288,11 +367,12 @@ function whyNotArrangeLayer(): string | null {
  * far from where the view was. Where one of them that is on the stage is not whole in view (the question a shape
  * that was sent to another layer is asked, scene/layerMotion/landing.ts), the view goes where "Zoom to fit" takes
  * it, once; where every one is, and where there is no stage to measure, the view stays exactly where it is.
+ * The shapes are asked for where the stage draws them.
  */
 function keepLayerInSight(): void {
   const stage = stageSeen()
   if (!stage) return
-  const doc = currentDoc()
+  const { doc } = arranging()
   const onStage = onLayerInHand(Object.values(doc.nodes))
     .filter((node) => isNodeShown(node.id))
     .map((node) => node.id)
@@ -306,7 +386,8 @@ function keepLayerInSight(): void {
  */
 export function arrangeLayer(direction: LayoutDirection): void {
   if (whyNotArrangeLayer()) return
-  const doc = currentDoc()
+  const at = arranging()
+  const { doc } = at
   const { activeLayerId, shownNodeIds } = useUI.getState()
   const movable = new Set(movableShapes().map((node) => node.id))
   const reach = new Set(reachableEdges().map((edge) => edge.id))
@@ -318,11 +399,11 @@ export function arrangeLayer(direction: LayoutDirection): void {
       : onLayerInHand(Object.values(doc.nodes))
           .filter((node) => node.kind !== 'zone' && isNodeShown(node.id))
           .map((node) => node.id)
-  if (standsElsewhere(shown ?? reachableIds(onLayerInHand))) return
+  if (!at.fromPhaseOn && standsElsewhere(shown ?? reachableIds(onLayerInHand))) return
   const plan = planArrangement(doc, { direction, selection: shown, layer: activeLayerId, movable, reach })
   const name = shortName((layerById(doc, activeLayerId)?.name ?? '').trim(), NAME_ROOM_ALONE)
   const undo = shortcutLabel('edit.undo')
-  const moved = carryOut(plan, (shapes) => arrangedLayerToast(shown ? shown.filter((id) => movable.has(id)).length : shapes, name, direction, undo, shown !== null))
+  const moved = carryOut(plan, at, (shapes) => arrangedLayerToast(shown ? shown.filter((id) => movable.has(id)).length : shapes, name, direction, undo, shown !== null))
   if (moved) keepLayerInSight()
 }
 

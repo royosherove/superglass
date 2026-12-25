@@ -30,6 +30,8 @@ interface Seen {
   list: Box | null
   view: boolean
   run: boolean
+  /** The words that stand inside what the ring stood round are others as the task ends. */
+  ringTurned: boolean
 }
 
 interface FilmFile {
@@ -47,7 +49,7 @@ const box = (left: number, top: number, width = 120, height = 60): Box => ({ lef
 const ORDER = box(200, 330)
 const PACK = box(580, 330)
 const SHIP = box(960, 330)
-const seen = (over: Partial<Seen>): Seen => ({ window: WINDOW, ringed: { shape: false, box: null }, inHand: null, changed: [], first: [], all: [ORDER, PACK, SHIP], said: [], list: null, view: false, run: false, ...over })
+const seen = (over: Partial<Seen>): Seen => ({ window: WINDOW, ringed: { shape: false, box: null }, inHand: null, changed: [], first: [], all: [ORDER, PACK, SHIP], said: [], list: null, view: false, run: false, ringTurned: false, ...over })
 
 const holds = (part: Part, inner: Box): boolean => part.x <= inner.left && part.y <= inner.top && part.x + part.width >= inner.right && part.y + part.height >= inner.bottom
 const middleOf = (part: Part): { x: number; y: number } => ({ x: part.x + part.width / 2, y: part.y + part.height / 2 })
@@ -123,6 +125,38 @@ describe('the part of the window a film shows', () => {
     const part = partFilmed(seen({ view: true, ringed: { shape: false, box: box(900, 12, 80, 28) } }))
     expect(holds(part, ORDER) && holds(part, SHIP)).toBe(true)
     expect(part.width).toBeGreaterThan(FILM.width)
+  })
+
+  describe('for a task that turned the words inside what its ring stood round', () => {
+    /** A control over the drawing that names what is in hand, far from the shapes the work goes between first. */
+    const CHOOSER = box(520, 96, 260, 30)
+    const atChooser = { ringed: { shape: false, box: CHOOSER }, ringTurned: true }
+    const untouched = partFilmed(seen({ ringed: { shape: false, box: CHOOSER } }))
+
+    it('is what the ring stood round, though the task stepped a run or moved the view', () => {
+      const stepped = partFilmed(seen({ ...atChooser, run: true, first: [ORDER, PACK] }))
+      expect(holds(stepped, CHOOSER)).toBe(true)
+      expect(holds(stepped, ORDER) || holds(stepped, PACK)).toBe(false)
+      expect(stepped.width / stepped.height).toBe(FILM.width / FILM.height)
+      expect(stepped.width >= FILM.shown && stepped.width <= FILM.width).toBe(true)
+      expect(stepped.x >= 0 && stepped.y >= 0 && stepped.x + stepped.width <= WINDOW.width && stepped.y + stepped.height <= WINDOW.height).toBe(true)
+      expect(partFilmed(seen({ ...atChooser, view: true }))).toEqual(stepped)
+      // Where neither a run nor the view moved, the ring's place was the film's already.
+      expect(stepped).toEqual(untouched)
+    })
+
+    it('is as before where the rehearsal did not see those words turn', () => {
+      const still = { ringed: { shape: false, box: CHOOSER } }
+      expect(partFilmed(seen({ ...still, run: true, first: [ORDER, PACK] }))).toEqual(partFilmed(seen({ run: true, first: [ORDER, PACK] })))
+      expect(partFilmed(seen({ ...still, view: true }))).toEqual(partFilmed(seen({ view: true })))
+    })
+
+    it('stays with the shapes and with the open view’s card where the task is answered there', () => {
+      expect(partFilmed(seen({ ...atChooser, changed: [SHIP], run: true, first: [ORDER, PACK] }))).toEqual(partFilmed(seen({ changed: [SHIP], run: true, first: [ORDER, PACK] })))
+      expect(partFilmed(seen({ ringed: { shape: true, box: PACK }, ringTurned: true, view: true }))).toEqual(partFilmed(seen({ ringed: { shape: true, box: PACK }, view: true })))
+      const words = [box(77, 185, 120, 18)]
+      expect(partFilmed(seen({ ...atChooser, said: words, view: true }))).toEqual(partFilmed(seen({ said: words })))
+    })
   })
 
   it('is always in the film’s own shape, never narrower than the card shows it, and inside the window', () => {

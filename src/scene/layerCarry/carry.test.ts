@@ -1021,7 +1021,9 @@ describe('a zone carried while a phase is shown', () => {
         const was = open(fixture(), phase, drawing)
         holds?.(was)
         const hand = drawing.selected.includes(QUAY) ? QUAY : drawing.selected[0]
-        const asBefore = moveSet(was, drawing.selected, !mods.mod).filter(isNodeShown)
+        // With the first phase pressed and the zones carrying, the spare goes along unseen: it stands in the quay of the file and comes in with a later phase.
+        const unseenToo = phase === TODAY && !mods.mod ? [SPARE] : []
+        const asBefore = moveSet(was, drawing.selected, !mods.mod).filter((id) => isNodeShown(id) || unseenToo.includes(id))
         const said = `${fixture.name} ${phase} ${holds?.name} ${mods.mod}`
         const { letGo } = lift(hand, mods)
         expect([carry()?.carried, kept()], said).toEqual([asBefore, asBefore])
@@ -1032,6 +1034,20 @@ describe('a zone carried while a phase is shown', () => {
         pressPhase(null)
       }
     }
+  })
+
+  it('with the first phase shown takes what the key takes: with the quay, unseen, the shape of it that comes in with a later phase; the words and the sentence count it', () => {
+    const was = open(quayFixture(), TODAY)
+    const byTheKey = sorted(takenToLayer([QUAY]))
+    expect(byTheKey).toContain(SPARE)
+    useUI.setState({ panels: { layers: false, inspector: true } })
+    const { letGo } = lift()
+    expect([sorted(carry()?.carried), sorted(kept()), planned()]).toEqual([byTheKey, byTheKey, byTheKey])
+    expect(numberIn(layerCarrySays(carry()!.plan).before)).toBe(byTheKey.length)
+    letGo()
+    expect(sentSince(was)).toEqual(byTheKey)
+    expect(numberIn(toasts().at(-1))).toBe(byTheKey.length)
+    expect(undoSteps()).toBe(1)
   })
 
   it('takes along, unseen, what the phase in hand has gone and what comes in after it', () => {

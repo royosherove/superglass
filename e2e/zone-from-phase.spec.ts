@@ -317,11 +317,11 @@ test('Shift and a drag of the yard up the screen in the 3D view takes to the lay
   await page.screenshot({ path: testInfo.outputPath('carry-held.png') })
   expect(await letGo('Pilot', [yard, ...others], 'carry-landed')).toEqual([YARD, PALLET, HUT])
 
-  // Under "Today" the crate stands in the yard and the hut beside it, as the file has them; the stage does not
-  // draw the pallet there, and the carry leaves it.
+  // Under "Today" the crate stands in the yard and the hut beside it, as the file has them. The stage does not
+  // draw the pallet there, so it has no outline, and it goes along with the yard as it does with the keys.
   await show(page, 'Today')
   await carryTheYardUp()
-  await expect(words).toContainText('2 shapes')
-  expect(await letGo('Today', await outlinesHeld(2))).toEqual([YARD, CRATE])
+  await expect(words).toContainText('3 shapes')
+  expect(await letGo('Today', await outlinesHeld(2))).toEqual([YARD, CRATE, PALLET])
   expect(errors).toEqual([])
 })

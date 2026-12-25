@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- The tutorial "Scenarios: what work arrives" shows a small clip of each task being done, beside
+  the words of the task, as four other tutorials do. To hide the clips, open Tutorials and switch
+  off "Show a clip of each task".
+- A saved recording can name the phase you were on. Press a phase while you record, press "Save…"
+  and, in the Export window, turn on the tick Phase name under the others. The video then writes
+  the name of that phase, with its place such as "Phase 2 of 3", on a dark panel at the bottom of
+  the picture for as long as the phase was shown. The tick is offered only for a recording in
+  which you were on a phase, and your browser remembers it. A video still does not show the bars
+  and menus of the app themselves: it shows the canvas, with the pointer, the grid and the handles
+  where you tick them.
+- The page of a pack that you installed now tells your agent how to place its shapes: `superglass
+  catalogue --pack <folder>` ends its list of shapes with one sentence that says how. When your
+  agent places a shape that has a picture of its own in the pack, the answer says that the shape
+  stands as its outline. The label that a pack gives its shape comes without most of the signs
+  that cannot be seen, also when you place the shape by hand.
+- Three more product shapes show a sign of their own in the Icon tiles set: OpenRouter a home
+  router with two antennas, OpenCode its two letters, and Parquet files a sheet in columns.
+  Until now each showed a general sign, such as two crossing arrows or a stack of sheets. The
+  other icon sets are not changed. Saved drawings are not changed either and show the new sign.
+- With a later phase shown, Arrange the shapes and Arrange this layer arrange the shapes that you
+  see, each in the zone you see it in. The new places count from that phase on: earlier phases
+  keep every shape and every connector as they were, and one Undo takes it back. With the first
+  phase shown, hold Shift and drag a zone up or down in the 3D view: a shape of the zone that
+  comes in with a later phase now goes along, as it does with the keys.
 - `superglass doctor --try-agent` checks that your agent really answers. It asks the running app to
   start the agent that the chat starts with, once, for one short question. One more line of the
   report then says that the agent answers, or why not: it is not installed, nobody is signed in,

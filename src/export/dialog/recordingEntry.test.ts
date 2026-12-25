@@ -2,11 +2,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Take } from '../../record/take'
 import * as takeSession from '../../record/takeSession'
-import { stillTake, yard } from '../../record/takeWrittenTestkit'
+import { REST, stillTake, yard } from '../../record/takeWrittenTestkit'
 import { useUI } from '../../store/uiStore'
-import { TAKE_KINDS, takeRefused } from '../recording'
+import { NO_COPY_FOR_LABEL, TAKE_KINDS, takeRefused } from '../recording'
 import { formatList, RECORDING, switchEntries, whatName } from './formats'
-import { FULL_HD_HOLDS, GRID_SHOWS, GRID_TICK, gridShown, toolsTickSays, kindInHand, kindsRefused, NO_KIND, openOnRecording, pointerShown, POINTER_SHOWS, POINTER_TICK, recordingRests, recordingSaid, saveRecording, SIZE_NAMES, useRecordingEntry } from './recordingEntry'
+import { FULL_HD_HOLDS, GRID_SHOWS, GRID_TICK, gridShown, toolsTickSays, kindInHand, kindsRefused, labelsShown, labelsTickSays, NO_KIND, openOnRecording, pointerShown, POINTER_SHOWS, POINTER_TICK, recordingRests, recordingSaid, saveRecording, SIZE_NAMES, useRecordingEntry } from './recordingEntry'
 import { useExportRun } from './run'
 import { useExportSettings } from './settings'
 
@@ -456,5 +456,100 @@ describe('the tick of the tools of the canvas for a take that holds a selected s
     await saveRecording({ kind: 'webm', size: 'recorded' })
     expect(asked).toEqual([{ kind: 'webm', size: 'recorded' }])
     expect(kept().canvasTools).toBe(true)
+  })
+})
+
+describe('the tick Phase name', () => {
+  /** A film maker that says at once that the file was handed over, and what it was asked. */
+  function saves(): unknown[] {
+    const asked: unknown[] = []
+    vi.spyOn(takeSession, 'saveTake').mockImplementation(async (choice) => (asked.push(choice), 'saved'))
+    return asked
+  }
+  const inHand = (take: Take): void => takeSession.useTake.setState({ phase: 'taken', take })
+  /** The yard with two phases. */
+  const PHASED = { ...yard(), phases: [{ id: 'winter', name: 'Winter' }, { id: 'spring', name: 'Spring thaw' }] }
+  /** A take in which the second phase held the stage; the same with a hand that moved the pointer; and a take in which every phase was shown, on that drawing with its grid hidden: no tick is offered for it. */
+  const NAMED: Take = { ...stillTake(PHASED), look: { flat: true, projection: 'perspective', rest: REST.phase } }
+  const NAMED_AND_POINTED: Take = { ...NAMED, pointer: [{ ms: 100, is: { x: 0.5, y: 0.5, down: false } }] }
+  const UNNAMED: Take = stillTake({ ...BARE, phases: PHASED.phases })
+  const kept = () => useExportSettings.getState().recording
+
+  afterEach(() => {
+    takeSession.useTake.setState({ phase: 'idle', take: null })
+    useExportSettings.setState({ recording: { kind: 'mp4', size: 'recorded' } })
+    useExportRun.getState().finish()
+    vi.restoreAllMocks()
+  })
+
+  it('is named Phase name for a take in which a phase held the stage and says in one line what the film then shows, and is no tick for a take that holds none', () => {
+    expect(labelsTickSays(true)).toEqual({ word: 'Phase name', hint: 'Draws the name of the phase you were on.' })
+    expect(labelsTickSays(false)).toBeNull()
+  })
+
+  it('is off until a person turns it, then as the last film was saved, and as ticked in the window over both', () => {
+    expect([labelsShown(null, undefined), labelsShown(null, true), labelsShown(null, false), labelsShown(false, true), labelsShown(true, false)]).toEqual([false, true, false, false, true])
+  })
+
+  it('is held by the window until it closes', () => {
+    useRecordingEntry.getState().setLabels(true)
+    expect(useRecordingEntry.getState().labels).toBe(true)
+    useRecordingEntry.getState().rest()
+    expect(useRecordingEntry.getState().labels).toBeNull()
+  })
+
+  it('goes into the film where it is on and is no word of a film where it is off, and the browser keeps it with the kind and the size: the next window is on it', async () => {
+    const asked = saves()
+    inHand(NAMED)
+    await saveRecording({ kind: 'gif', size: 'recorded' })
+    useRecordingEntry.getState().setLabels(true)
+    await saveRecording({ kind: 'gif', size: 'fullHd' })
+    expect(asked).toEqual([
+      { kind: 'gif', size: 'recorded' },
+      { kind: 'gif', size: 'fullHd', labels: true },
+    ])
+    expect(JSON.stringify(kept())).toBe(JSON.stringify({ kind: 'gif', size: 'fullHd', labels: true }))
+    useRecordingEntry.getState().rest()
+    await saveRecording({ kind: 'mp4', size: 'recorded' })
+    expect(asked[2]).toEqual({ kind: 'mp4', size: 'recorded', labels: true })
+  })
+
+  it('keeps a tick that is off by leaving it out: a saving with the tick as it first stands writes nothing new, and a tick turned off again is gone from what is kept', async () => {
+    saves()
+    inHand(NAMED)
+    const first = JSON.stringify(kept())
+    await saveRecording({ kind: 'mp4', size: 'recorded' })
+    expect(JSON.stringify(kept())).toBe(first)
+    useRecordingEntry.getState().setLabels(true)
+    await saveRecording({ kind: 'mp4', size: 'recorded' })
+    expect(kept().labels).toBe(true)
+    useRecordingEntry.getState().setLabels(false)
+    await saveRecording({ kind: 'mp4', size: 'recorded' })
+    expect(JSON.stringify(kept())).toBe(first)
+  })
+
+  it('is no part of the film of a take in which every phase was shown, and what the browser held of it stays', async () => {
+    const asked = saves()
+    useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd', labels: true })
+    inHand(UNNAMED)
+    await saveRecording({ kind: 'webm', size: 'recorded' })
+    expect(asked).toEqual([{ kind: 'webm', size: 'recorded' }])
+    expect(JSON.stringify(kept())).toBe(JSON.stringify({ kind: 'gif', size: 'fullHd', labels: true }))
+  })
+
+  it('stands after the two ticks that were there, which keep their words: the film and the browser hold Pointer, then the tools of the canvas, then the phase name', async () => {
+    const asked = saves()
+    inHand(NAMED_AND_POINTED)
+    expect([POINTER_TICK, toolsTickSays(true, false)?.word, labelsTickSays(true)?.word]).toEqual(['Pointer', 'Grid', 'Phase name'])
+    useRecordingEntry.getState().setPointer(true)
+    useRecordingEntry.getState().setCanvasTools(true)
+    useRecordingEntry.getState().setLabels(true)
+    await saveRecording({ kind: 'gif', size: 'recorded' })
+    const all = JSON.stringify({ kind: 'gif', size: 'recorded', pointer: true, canvasTools: true, labels: true })
+    expect([JSON.stringify(asked[0]), JSON.stringify(kept())]).toEqual([all, all])
+  })
+
+  it('is named by its word in the sentence of a browser that cannot write it into a film', () => {
+    expect(NO_COPY_FOR_LABEL).toBe(`This browser cannot write the phase name into a film. Turn off ${labelsTickSays(true)?.word} and save again.`)
   })
 })

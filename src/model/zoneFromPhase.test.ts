@@ -1,7 +1,7 @@
 import { produce } from 'immer'
 import { describe, expect, it } from 'vitest'
 import { createNode } from './defaults'
-import { comesAfter, goneBy } from './goneByPhase'
+import { comesAfter, comesAfterFirst, goneBy } from './goneByPhase'
 import { changesFrom, sameInEveryPhase, takenBackFrom } from './laterSaid'
 import { applyMoves, planMoves, zonePassengers } from './lineUp'
 import { editFromPhase } from './phaseEdit'
@@ -58,6 +58,13 @@ describe('the shapes that a phase has gone', () => {
     const doc = yard()
     expect([...comesAfter(doc, PILOT)].sort()).toEqual(['n_deploy_pipeline', CRANE].sort())
     for (const phase of [null, TODAY, SCALE, 'nowhere']) expect(comesAfter(doc, phase).size).toBe(0)
+  })
+
+  it('and those that come in after the first phase are asked of the first phase alone; none with no phase, a later phase or a word that is no phase', () => {
+    const doc = yard()
+    expect([...comesAfterFirst(doc, TODAY)].sort()).toEqual(Object.values(doc.nodes).flatMap((shape) => (shape.phase === PILOT || shape.phase === SCALE ? [shape.id] : [])).sort())
+    expect(comesAfterFirst(doc, TODAY).size).toBeGreaterThan(comesAfter(doc, PILOT).size)
+    for (const phase of [null, PILOT, SCALE, 'nowhere']) expect(comesAfterFirst(doc, phase).size).toBe(0)
   })
 })
 

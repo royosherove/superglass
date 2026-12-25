@@ -4,6 +4,7 @@ import type { Take } from '../record/take'
 import { plateFont } from '../scene/factory/plate'
 import { PANEL, PANEL_EDGE, PANEL_INK, PANEL_MUTED } from '../scene/factory/platePaint'
 import { CAPTION_SIDES, captionHeight, captionLines, captionLower, captionMetrics } from '../scene/factory/stageText'
+import type { CaptionMetrics } from '../scene/factory/stageText'
 import { placeOf } from '../ui/phases/words'
 import type { PixelSize } from './capture'
 
@@ -63,13 +64,31 @@ export type LabelPen = Pick<
 >
 
 /**
+ * The most of a film's height that the panel of a label takes. A film as recorded may be far lower than any
+ * stage on which a caption keeps its least letters, and the picture is the drawing's.
+ */
+const PANEL_MOST = 0.2
+
+/**
+ * The lengths of a label in a film this high. A film is made to be shown to others, so they are those of a
+ * caption for an audience; where the panel would then be higher than `PANEL_MOST` of the film, every length
+ * is made smaller by one factor, under the least of a caption too.
+ */
+function labelLengths(filmHeight: number): CaptionMetrics {
+  const asked = captionMetrics(filmHeight, true)
+  const by = Math.min(1, (filmHeight * PANEL_MOST) / captionHeight(asked, 1, true))
+  const lengths = Object.entries(asked) as Array<[keyof CaptionMetrics, number]>
+  return Object.fromEntries(lengths.map(([name, length]) => [name, length * by])) as Record<keyof CaptionMetrics, number>
+}
+
+/**
  * Draws a label into a frame of `film` pixels, and nothing where none stands: the panel of a caption with one
  * small muted line over one line of words, each cut with three dots where it is longer than a line of a caption
  * or wider than the frame leaves it. The panel is centred, its lower edge 6% of the height above the bottom.
  */
 export function drawLabel(pen: LabelPen, label: FilmLabel | null, film: PixelSize): void {
   if (!label) return
-  const metrics = captionMetrics(film.height, false)
+  const metrics = labelLengths(film.height)
   const room = Math.max(120, film.width - CAPTION_SIDES - metrics.padX * 2)
   /** One line in the font that the pen holds, and how wide it is drawn. */
   const fitted = (text: string): [line: string, wide: number] => {

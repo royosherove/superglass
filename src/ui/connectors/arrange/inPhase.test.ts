@@ -44,38 +44,41 @@ function open(made: ArchDocument, phase: string | null, ids: string[] = []): Arc
   return doc()
 }
 
-/** The press wrote nothing, left no step of Undo and said where the shape is moved. */
-function refused(before: ArchDocument, told: string): void {
-  expect(doc(), told).toBe(before)
-  expect(steps(), told).toBe(0)
-  expect(toasts(), told).toEqual([SAYS])
+/** The press arranged from the phase shown on, in one step of Undo: the file keeps the place of every shape that an earlier phase draws, and no sentence names an earlier phase. */
+function arrangedFromPhaseOn(before: ArchDocument, phase: string, told: string): void {
+  expect(steps(), told).toBe(1)
+  const earlier = thereIn(before, TODAY, null).shapes
+  for (const id of earlier) expect(position(id), `${told} ${id}`).toEqual(before.nodes[id].position)
+  expect(earlier.some((id) => doc().nodes[id].later?.some((entry) => entry.from === phase && entry.position)), told).toBe(true)
+  expect(toasts(), told).not.toContain(SAYS)
 }
 
 afterEach(() => hold(null))
 
 describe('Arrange the shapes while a shape stands in another place from a later phase on', () => {
-  it.each(FOUR)('%s writes nothing while a shape it would arrange is drawn in that place, and says where it is moved', (id) => {
+  it.each(FOUR)('%s arranges from the phase shown on while a shape it arranges is drawn in that place, and names no earlier phase', (id) => {
     for (const phase of [PILOT, SCALE]) {
       for (const ids of [[], [REVIEW, 'n_build', 'n_ticket']]) {
         const before = open(phasesFixtureMoved(), phase, ids)
         runCommand(id)
-        refused(before, `${phase} ${ids.join(' ')}`)
+        arrangedFromPhaseOn(before, phase, `${phase} ${ids.join(' ')}`)
       }
     }
   })
 
-  it.each(LAYER)('%s arranges the whole layer whatever is selected: it writes nothing while the shape is not selected either', (id) => {
+  it.each(LAYER)('%s arranges the whole layer whatever is selected: so too while the shape is not selected', (id) => {
     const before = open(phasesFixtureMoved(), PILOT, ['n_build'])
     runCommand(id)
-    refused(before, id)
+    arrangedFromPhaseOn(before, PILOT, id)
   })
 
-  it('a locked shape that is drawn in that place is not what the others are set down clear of: nothing is written', () => {
+  it('a locked shape that is drawn in that place stays, and the others are arranged from the phase shown on', () => {
     const made = phasesFixtureMoved()
     made.nodes[REVIEW].locked = true
     const before = open(made, PILOT)
     runCommand('arrange.shapes.right')
-    refused(before, 'locked')
+    arrangedFromPhaseOn(before, PILOT, 'locked')
+    expect(doc().nodes[REVIEW]).toBe(before.nodes[REVIEW])
   })
 
   it.each(FOUR)('%s arranges as it does in a drawing with no such place: with no phase shown and with Today shown', (id) => {
@@ -117,10 +120,11 @@ describe('Arrange the shapes while a bent connector of a shape it would arrange 
   /** Two shapes that stand where the file has them in every phase; the bent connector from "Review" ends on the first. */
   const TWO = ['n_manual_deploy', 'n_production']
 
-  it.each(SHAPES)('%s writes nothing under Pilot and says which phase to show; under Today it arranges as in a drawing with no such connector', (id) => {
+  it.each(SHAPES)('%s arranges under Pilot from that phase on and leaves the bent connector to the file; under Today it arranges as in a drawing with no such connector', (id) => {
     const before = open(bentFixture(), PILOT, TWO)
     runCommand(id)
-    refused(before, id)
+    arrangedFromPhaseOn(before, PILOT, id)
+    expect(doc().edges[BENT]).toBe(before.edges[BENT])
     open(phasesFixtureMoved(), TODAY, TWO)
     runCommand(id)
     const [plain, plainSteps] = [places(), steps()]

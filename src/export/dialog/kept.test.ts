@@ -135,12 +135,15 @@ describe('a kept field that the dialog could not have laid is its default, and t
     ['recording', 'canvasTools', 'on'],
     ['recording', 'canvasTools', 1],
     ['recording', 'canvasTools', null],
+    ['recording', 'labels', 'on'],
+    ['recording', 'labels', 1],
+    ['recording', 'labels', null],
   ] as const)('%s.%s kept as a word or a number that its list does not have', (groupName, field, value) => {
     expect(withField(groupName, field, value)).toEqual({ ...CHANGED, [groupName]: { ...CHANGED[groupName], [field]: DEFAULT_SETTINGS[groupName][field as never] } })
   })
 
-  it('recording.canvasTools kept as a switch that is on is read with the rest of the group', () => {
-    expect(withField('recording', 'canvasTools', true)).toEqual({ ...CHANGED, recording: { ...CHANGED.recording, canvasTools: true } })
+  it.each(['canvasTools', 'labels'] as const)('recording.%s kept as a switch that is on is read with the rest of the group', (tick) => {
+    expect(withField('recording', tick, true)).toEqual({ ...CHANGED, recording: { ...CHANGED.recording, [tick]: true } })
   })
 
   it.each([

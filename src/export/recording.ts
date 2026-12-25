@@ -158,7 +158,7 @@ export function stageInFilm(film: PixelSize, stage: PixelSize): { scale: number;
 
 /** Said where this browser gives no canvas to copy the pictures of a film to: of a film that shows the pointer, and of one that writes labels alone. */
 export const NO_COPY_FOR_POINTER = 'This browser cannot draw the pointer into a film. Turn off Pointer and save again.'
-export const NO_COPY_FOR_LABEL = 'This browser cannot write words into a film. Save it again without them.'
+export const NO_COPY_FOR_LABEL = 'This browser cannot write the phase name into a film. Turn off Phase name and save again.'
 
 /** What a film draws over its pictures: the arrow of the pointer, and the labels of a take that says one; `label` is one of them. */
 interface DrawnOver {

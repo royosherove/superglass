@@ -1,9 +1,10 @@
 import { phaseForNew } from '../../commands/context'
-import { comesAfter, goneBy } from '../../model/goneByPhase'
+import { comesAfter, comesAfterFirst, goneBy } from '../../model/goneByPhase'
 import { movableIds } from '../../model/lineUp'
 import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { withShapesOnStage } from '../../store/shapeOnStage'
+import { useUI } from '../../store/uiStore'
 import { zonePassengers } from './moveSet'
 
 /*
@@ -24,6 +25,15 @@ export function staysBehind(): ReadonlySet<ID> {
 
 
 /**
+ * Whether a later phase is in hand. A move, a carry and an arrangement then take what that phase draws, where
+ * the stage draws it, and count from that phase on; with none in hand they take the shapes as the file has them.
+ */
+export function laterPhaseInHand(): boolean {
+  return phaseForNew() !== undefined
+}
+
+
+/**
  * The drawing that a move or a size made by hand takes its starts from: as the stage draws it where the act
  * counts from the phase in hand on, so that what is moved, sized, lined up and routed is what is seen; the file
  * where the act is of every phase.
@@ -40,6 +50,16 @@ export function moveStartsIn(fromPhaseOn: boolean): ArchDocument {
  */
 export function ridesUnseen(): ReadonlySet<ID> {
   return comesAfter(useDoc.getState().doc, phaseForNew() ?? null)
+}
+
+
+/**
+ * The shapes that come in with a later phase while the first phase holds the stage (`comesAfterFirst`). The
+ * stage does not draw them, and a zone that is carried to another layer takes those that stand in it along, as
+ * a move to another layer by a key does. None while no phase or a later phase holds the stage.
+ */
+export function comesInLater(): ReadonlySet<ID> {
+  return comesAfterFirst(useDoc.getState().doc, useUI.getState().phaseHolds?.phase ?? null)
 }
 
 
@@ -66,7 +86,7 @@ function withoutLocks(doc: ArchDocument): ArchDocument {
  * the file has in the zone. A copy takes a locked shape too: it asks with the locks `open`.
  */
 export function ridersTaken(nodeIds: readonly ID[], locks: 'kept' | 'open' = 'kept'): ID[] {
-  const stood = moveStartsIn(phaseForNew() !== undefined)
+  const stood = moveStartsIn(laterPhaseInHand())
   return zonePassengers(locks === 'open' ? withoutLocks(stood) : stood, nodeIds, staysBehind())
 }
 

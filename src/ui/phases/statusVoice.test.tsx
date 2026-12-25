@@ -247,7 +247,6 @@ describe('a move made with a later phase in hand, and how the app says it', () =
 
   it.each([
     ['a drag', () => [useDoc.getState().begin(), shift('n_review'), shift('n_review'), useDoc.getState().commit()]],
-    ['“Arrange the shapes left to right”', () => runCommand('arrange.shapes.right')],
   ] as const)('%s sets a shape of an earlier phase at another place', (_road, move) => {
     takeInHand(PILOT)
     const was = doc()
@@ -324,6 +323,14 @@ describe('a move that counts from the phase in hand on, and how the app says it'
     const was = doc()
     act(() => void [select(['n_review']), runCommand('edit.nudge.right')])
     expect(movedFromPhaseOn(was, doc(), PILOT)).toEqual(['n_review'])
+    expect(movedInEveryPhase(was, doc(), PILOT)).toEqual([])
+  })
+
+  it('“Arrange the shapes left to right” moves the shapes of an earlier phase from the phase in hand on, and none in a phase before it', () => {
+    takeInHand(PILOT)
+    const was = doc()
+    act(() => void runCommand('arrange.shapes.right'))
+    expect(movedFromPhaseOn(was, doc(), PILOT)).not.toEqual([])
     expect(movedInEveryPhase(was, doc(), PILOT)).toEqual([])
   })
 

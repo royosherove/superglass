@@ -16,7 +16,9 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * where the pointer was over the canvas, read here from the pictures of two GIFs of one take. With the tick Grid
  * a film holds the lines of the grid of the drawing, read from two GIFs of one take as well. For a take in which a
  * shape was selected the same tick reads Handles: a film then holds the outline and the handles of that shape in
- * the pictures of the moments at which the take held it selected, and never what the person has selected.
+ * the pictures of the moments at which the take held it selected, and never what the person has selected. With
+ * the tick Phase name, offered for a take in which a phase held the stage, a film holds the panel of a label in
+ * the pictures in which the phase held.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -396,6 +398,77 @@ test('Pointer is a tick under the sizes, off at first: a GIF saved with it holds
   await openOnTake(page)
   await expect(tick).toBeChecked()
   expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('superglass.export') ?? '{}') as { recording?: unknown }).recording)).toEqual({ kind: 'gif', size: 'recorded', pointer: true })
+  expect(errors).toEqual([])
+})
+
+/** A drawing with three phases: until one is pressed, every phase is shown. */
+const PHASED = 'app=basic&sample=ticket-in-three-phases&mode=2d&shell=lean'
+
+test('Phase name is a tick under the others, off at first, for a take in which a phase held the stage: a GIF saved with it holds a dark panel with two lines of words at the bottom centre of the pictures in which the phase held, a GIF saved without it holds none, and the next window is on the tick as it was saved; a take in which every phase was shown offers no such tick', async ({ page }) => {
+  const errors = await openApp(page, PHASED)
+  await viewAtRest(page)
+  const tick = exportWindow(page).getByRole('switch', { name: 'Phase name', exact: true })
+  /** A take of somewhat more than a second; with `held`, that phase is pressed in its middle and holds the stage to Stop. */
+  const taken = async (held?: string): Promise<void> => {
+    await tab(page, RECORD).click()
+    await corner(page).getByRole('button', { name: RECORD }).click()
+    await expect(corner(page).getByRole('button')).toHaveText(new RegExp(`^${STOP}\\d:\\d\\d$`))
+    await page.waitForTimeout(400)
+    if (held) await page.getByTestId('phase-bar').getByRole('radio', { name: held, exact: true }).click()
+    await page.waitForTimeout(900)
+    await corner(page).getByRole('button', { name: STOP }).click()
+    await expect.poll(() => reads(page)).toEqual(HELD)
+    await viewAtRest(page)
+  }
+
+  // Every phase is shown from the press to Stop: no film of this take can name one, and the tick is not offered.
+  await taken()
+  await openOnTake(page)
+  await kind(page, 'gif').click()
+  await expect(exportWindow(page).getByRole('switch').first()).toBeVisible()
+  await expect(tick).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await corner(page).getByRole('button', { name: DISCARD }).click()
+
+  await taken('Pilot')
+  await openOnTake(page)
+  await kind(page, 'gif').click()
+  // The last of the ticks, off at first, with its line.
+  await expect(exportWindow(page).getByRole('switch').last()).toHaveAccessibleName('Phase name')
+  await expect(tick).not.toBeChecked()
+  await expect(exportWindow(page).getByText('Draws the name of the phase you were on.')).toBeVisible()
+  const without = await savedFilm(page)
+  await openOnTake(page)
+  await expect(tick).not.toBeChecked()
+  // By the keyboard: the tick is reached with Tab and turned with Space.
+  await tick.focus()
+  await page.keyboard.press('Space')
+  await expect(tick).toBeChecked()
+  const named = await savedFilm(page)
+
+  // One take, two films of the same pictures: before the press on the phase they do not differ; while the phase
+  // held they differ where the panel is drawn.
+  const said = gifSaid(named.bytes)
+  expect(gifSaid(without.bytes)).toEqual(said)
+  expect(await differAt(page, without.bytes, named.bytes, 0)).toBeNull()
+  const letters = await differAt(page, without.bytes, named.bytes, said.pictures - 3)
+  expect(letters).not.toBeNull()
+  // What differs strongly is the light letters of the two lines (the panel is dark on a dark drawing): they are
+  // centred and lie inside the panel of a caption, whose lower edge is 6% of the height above the bottom.
+  const { left, top, right, bottom } = letters!
+  const lower = said.height * 0.94
+  expect([Math.abs((left + right + 1) / 2 - said.width / 2) <= 3, bottom < lower - 4, top > lower - 60]).toEqual([true, true, true])
+  expect([right - left >= 30, bottom - top >= 20]).toEqual([true, true])
+  // Beside the letters the film with the tick is the dark of the panel, and the film without it the drawing.
+  const [dark, drawing] = await Promise.all([named, without].map(async (film) => (await pictureOf(page, film.bytes, said.pictures - 3)).data[(Math.round(lower - 6) * said.width + left - 8) * 4 + 2]))
+  expect([dark <= 40, drawing - dark >= 24]).toEqual([true, true])
+  keepForALook(without.path, 'phase-off.gif', said)
+  keepForALook(named.path, 'phase-on.gif', { ...said, letters, blue: { dark, drawing } })
+
+  // The browser keeps the tick with the kind and the size: the next window is on it.
+  await openOnTake(page)
+  await expect(tick).toBeChecked()
+  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('superglass.export') ?? '{}') as { recording?: unknown }).recording)).toEqual({ kind: 'gif', size: 'recorded', labels: true })
   expect(errors).toEqual([])
 })
 

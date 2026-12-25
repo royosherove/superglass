@@ -91,12 +91,16 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   keys or with the move handle of the 3D view: it stands at the new place in that phase and in every phase after
   it until one gives it another place, and earlier phases keep it where it was. The status bar says so the first
   time: '"Review" moved from "Pilot" on. Earlier phases keep it where it was.' Undo takes the move back. Align,
-  Space evenly and the X and Y fields in the options of a shape count from that phase on too. The options stay
+  Space evenly and the X and Y fields in the options of a shape count from that phase on too. Arrange the
+  shapes and Arrange this layer arrange the shapes that you see, each in the zone you see it in, and count from
+  that phase on too. The options stay
   open when you press another phase, so you can read or set the place of a shape phase by phase. A zone moves
   from that phase on too and takes along the shapes that the phase draws in it; a shape that is gone by that
   phase stays where it is, and the zone stays on its layer. Copy, Cut, Duplicate and a move to another layer
   take those same shapes with a zone. A move to another layer also takes a shape that is gone by that phase
-  and stands in the zone in the first phase, so the earlier phases still show it in its zone. To see a shape
+  and stands in the zone in the first phase, so the earlier phases still show it in its zone. With the first
+  phase shown, a move of a zone to another layer, by a key, a menu or Shift and a drag in the 3D view, also
+  takes a shape that stands in the zone and comes in with a later phase. To see a shape
   that moves, open the
   example "From one server to two regions" (File, Browse examples, the tab "Cloud") and press "Next phase": the
   server stands in the public subnet on "One server" and in the private subnet from "Balanced" on.
@@ -137,9 +141,9 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   the stage and in the pictures of that phase. A connector that ends on such a shape takes the route that the
   app works out while the shape is drawn at that other place; the bend points you made are kept and are drawn
   again in every phase in which the shape stands where it starts. While such a connector is drawn on the route
-  of the app, Remove all bend points is not offered for it, and Tidy the connectors and Arrange the shapes ask
+  of the app, Remove all bend points is not offered for it, and Tidy the connectors asks
   for an earlier phase. "All phases at once" draws it where it
-  starts. The handles of such a shape stand where it is drawn. To arrange it with others, show an earlier phase.
+  starts. The handles of such a shape stand where it is drawn.
   A zone may say a place this way too. An older copy of the app takes it off a zone: it says so when it opens
   the file, draws the zone where it starts and leaves the place out of a save.
 - **A drawing file can give a shape another size from a later phase on.** In the file, add "size" with a

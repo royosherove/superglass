@@ -6,6 +6,7 @@ import { saveTake, stopTake, useTake } from '../../record/takeSession'
 import { useUI } from '../../store/uiStore'
 import { SAVING } from '../../ui/record/recordWords'
 import type { PixelSize } from '../capture'
+import { holdsLabel } from '../filmLabel'
 import { FORMAT_NAME } from '../filmLimits'
 import type { ExportFormat } from '../index'
 import { planTakeFilm, TAKE_KINDS, takeRefused } from '../recording'
@@ -18,9 +19,10 @@ import { takeShowsGrid } from './takeGrid'
 /**
  * "The recording" in the Export window: the take of Record that is held, as a film (../recording.ts). The entry
  * is the window's own and stands on the switch only while a take is held on the drawing on the stage. On it the
- * list is the kinds of film, one at a time, and the options are its size and two ticks, each off until a person
- * turns it: Pointer, for a take that holds where the pointer went, and under it Grid, for a take whose drawing
- * showed its grid. A tick is offered only for what a film of the take can show.
+ * list is the kinds of film, one at a time, and the options are its size and three ticks, each off until a person
+ * turns it: Pointer, for a take that holds where the pointer went; under it Grid, for a take whose drawing
+ * showed its grid; and under that Phase name, for a take in which a phase held the stage. A tick is offered only
+ * for what a film of the take can show.
  *
  * What is picked here is the window's until the press that saves: that press keeps the kind, the size and the
  * ticks that are offered in the browser with the other choices of the window (`recording` of settings.ts), and
@@ -41,6 +43,8 @@ interface RecordingEntry {
   pointer: boolean | null
   /** Whether the film shows the tools that lie in the canvas, as the tick Grid stands in this window; null until it is turned. */
   canvasTools: boolean | null
+  /** Whether the film writes labels, as the tick Phase name stands in this window; null until it is turned. */
+  labels: boolean | null
   take: () => void
   letGo: () => void
   /** A row of the list is taken in hand: a kind of film, and nothing where the format is none. */
@@ -48,11 +52,12 @@ interface RecordingEntry {
   setSize: (size: TakeFilmSize) => void
   setPointer: (pointer: boolean) => void
   setCanvasTools: (canvasTools: boolean) => void
+  setLabels: (labels: boolean) => void
   /** The window closed: it is on nothing and nothing is picked. */
   rest: () => void
 }
 
-const AT_REST = { inHand: false, kind: null, size: null, pointer: null, canvasTools: null } as const
+const AT_REST = { inHand: false, kind: null, size: null, pointer: null, canvasTools: null, labels: null } as const
 
 export const useRecordingEntry = create<RecordingEntry>()((set) => ({
   ...AT_REST,
@@ -62,6 +67,7 @@ export const useRecordingEntry = create<RecordingEntry>()((set) => ({
   setSize: (size) => set({ size }),
   setPointer: (pointer) => set({ pointer }),
   setCanvasTools: (canvasTools) => set({ canvasTools }),
+  setLabels: (labels) => set({ labels }),
   rest: () => set(AT_REST),
 }))
 
@@ -80,20 +86,26 @@ const windowStands = (): boolean => useUI.getState().dialog === 'export'
  * when the window goes in its middle, the window closes when the file is handed to the browser, and why a film
  * could not be made is said in the window (beside it, where the window has gone). The film shows the pointer
  * where the take holds one and the tick is on, and the tools of the canvas (the grid where the drawing of the
- * take showed one, the outline and the handles of what the take held selected) where their tick is on; the
- * browser keeps the choice as it was saved.
+ * take showed one, the outline and the handles of what the take held selected) where their tick is on, and it
+ * writes the name of the phase that held the stage where that tick is on; the browser keeps the choice as it
+ * was saved.
  */
 export async function saveRecording(choice: TakeFilmChoice): Promise<void> {
   const run = useExportRun.getState()
   if (run.phase === 'running') return
-  const { pointer, grid } = ticksOffered()
+  const { pointer, grid, labels } = ticksOffered()
   // Off is kept by leaving it out: a saving with the ticks as they first stand changes nothing that the browser
   // holds. A tick that is not offered says nothing, and what the browser held of it stays.
-  if (pointer !== null || grid !== null) {
-    useExportSettings.getState().keepRecording({ ...choice, ...(pointer !== null && { pointer: pointer || undefined }), ...(grid !== null && { canvasTools: grid || undefined }) })
+  if (pointer !== null || grid !== null || labels !== null) {
+    useExportSettings.getState().keepRecording({
+      ...choice,
+      ...(pointer !== null && { pointer: pointer || undefined }),
+      ...(grid !== null && { canvasTools: grid || undefined }),
+      ...(labels !== null && { labels: labels || undefined }),
+    })
   }
-  // The film is told of the pointer, on or off, where the take holds one, and of the tools of the canvas where their tick is on.
-  const film: TakeFilmChoice = { ...choice, ...(pointer !== null && { pointer }), ...(grid && { canvasTools: true }) }
+  // The film is told of the pointer, on or off, where the take holds one, and of the tools of the canvas and of the labels where their tick is on.
+  const film: TakeFilmChoice = { ...choice, ...(pointer !== null && { pointer }), ...(grid && { canvasTools: true }), ...(labels && { labels: true }) }
   run.start(film.kind).addEventListener('abort', stopTake)
   const stopWatchingWindow = windowStands() ? useUI.subscribe(() => void (windowStands() || run.cancel())) : null
   const became = await saveTake(film, (fraction) => run.report(fraction, SAVING))
@@ -135,6 +147,19 @@ export function toolsTickSays(grid: boolean, selected: boolean): TickSays | null
   return grid ? TOOLS_TICK.grid : null
 }
 
+/**
+ * The tick under that one, named for what the labels of a film of the take say. Today a label says the phase
+ * that held the stage; a word for another kind of label is one more row here.
+ */
+const LABELS_TICK: Record<'phase', TickSays> = {
+  phase: { word: 'Phase name', hint: 'Draws the name of the phase you were on.' },
+}
+
+/** The word and the hint of the tick of the labels, by whether a phase held the stage in the take; null where none did: no film can write a label, and no tick is offered. */
+export function labelsTickSays(phase: boolean): TickSays | null {
+  return phase ? LABELS_TICK.phase : null
+}
+
 /** Whether the film shows the pointer: as ticked in this window, before that as the last such film was saved, and not until a person turns it on. */
 export function pointerShown(ticked: boolean | null, kept: boolean | undefined): boolean {
   return ticked ?? kept ?? false
@@ -142,6 +167,9 @@ export function pointerShown(ticked: boolean | null, kept: boolean | undefined):
 
 /** Whether the film shows the grid: the tick Grid stands by the rule of the tick Pointer. */
 export const gridShown: typeof pointerShown = pointerShown
+
+/** Whether the film writes labels: the tick Phase name stands by the same rule. */
+export const labelsShown: typeof pointerShown = pointerShown
 
 /** True where the take in hand holds where the pointer went: only then is the tick offered. */
 const takeHoldsPointer = (take: Take | null): boolean => take !== null && holdsPointer(take)
@@ -154,6 +182,9 @@ const takeHasSelected = (take: Take | null): boolean => take !== null && takeSho
 
 /** True where a film of the take in hand can show a tool of the canvas: only then is their tick offered. */
 const takeHasTools = (take: Take | null): boolean => takeHasGrid(take) || takeHasSelected(take)
+
+/** True where a phase held the stage in the take in hand: only then is the tick of the labels offered. */
+const takeHoldsPhase = (take: Take | null): boolean => take !== null && holdsLabel(take)
 
 /** The tick Pointer as the window shows it; null where the take in hand holds no pointer: the tick is not offered for what no film can show. */
 export function usePointerTick(): boolean | null {
@@ -178,14 +209,28 @@ export function useGridTick(): boolean | null {
   return has ? gridShown(ticked, kept) : null
 }
 
-/** The two ticks as the window shows them at this moment, for a press that saves; null for one that is not offered for the take in hand. */
-function ticksOffered(): { pointer: boolean | null; grid: boolean | null } {
+/** What the tick of the labels reads for the take in hand; null where it is not offered. */
+export function useLabelsTickSays(): TickSays | null {
+  return labelsTickSays(useTake((s) => takeHoldsPhase(s.take)))
+}
+
+/** That tick as the window shows it; null where no phase held the stage in the take in hand. */
+export function useLabelsTick(): boolean | null {
+  const holds = useTake((s) => takeHoldsPhase(s.take))
+  const ticked = useRecordingEntry((s) => s.labels)
+  const kept = useExportSettings((s) => s.recording.labels)
+  return holds ? labelsShown(ticked, kept) : null
+}
+
+/** The three ticks as the window shows them at this moment, for a press that saves; null for one that is not offered for the take in hand. */
+function ticksOffered(): { pointer: boolean | null; grid: boolean | null; labels: boolean | null } {
   const take = useTake.getState().take
   const ticked = useRecordingEntry.getState()
   const kept = useExportSettings.getState().recording
   return {
     pointer: takeHoldsPointer(take) ? pointerShown(ticked.pointer, kept.pointer) : null,
     grid: takeHasTools(take) ? gridShown(ticked.canvasTools, kept.canvasTools) : null,
+    labels: takeHoldsPhase(take) ? labelsShown(ticked.labels, kept.labels) : null,
   }
 }
 

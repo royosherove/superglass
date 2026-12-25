@@ -7,7 +7,7 @@ import type { ArchDocument, ID, NodeItem, Vec2 } from '../../model/types'
 import { bridge } from '../../scene/bridge'
 import { looksDownTheUpright } from '../../scene/handles/heightStand'
 import { giveBackBesideMoved, movedShapeSays } from '../../scene/handles/bendRemoval'
-import { movedSettled, moveStartsIn, movesFromPhaseOn, placeRefused, settleSized, sizedApart, sizesFromPhaseOn, staysBehind } from '../../scene/handles/laterShape'
+import { moveStartsIn, movesFromPhaseOn, placedFromPhaseOn, placeRefused, settleSized, sizedApart, sizesFromPhaseOn, staysBehind } from '../../scene/handles/laterShape'
 import { layResizedTogether } from '../../scene/handles/layResized'
 import { resizeTogether } from '../../scene/handles/resizeMath'
 import { nodeReacts } from '../../scene/interaction/reach'
@@ -147,12 +147,7 @@ function writeInEveryPhase(doc: ArchDocument, moves: ReadonlyMap<ID, Vec2>): str
 /** Writes the moves from the phase in hand on. Answers what to say of the bend points that went, null where none did. */
 function writeFromPhaseOn(doc: ArchDocument, moves: ReadonlyMap<ID, Vec2>): string | null {
   const starts = new Map([...moves.keys()].map((id) => [id, doc.nodes[id].position]))
-  const gone = transact(() => {
-    useDoc.getState().apply((draft) => applyMoves(draft, moves), { fromPhaseOn: true })
-    const given = giveBackBesideMoved(starts)
-    useDoc.getState().apply(movedSettled([...moves.keys()]))
-    return given
-  })
+  const gone = placedFromPhaseOn([...moves.keys()], (draft) => applyMoves(draft, moves), () => giveBackBesideMoved(starts))
   return gone > 0 ? movedShapeSays(gone) : null
 }
 

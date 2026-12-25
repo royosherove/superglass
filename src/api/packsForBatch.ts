@@ -24,6 +24,12 @@ const LONGEST_ID = 113
 
 type Laid = CopiedConcept<ShapeKind, ConceptGroup>
 
+/** A shape of a pack that a batch lays, and whether a picture of its own stands beside its file. */
+interface Handed {
+  laid: Laid
+  picture: boolean
+}
+
 /** Takes any run but one whose answer is, or may be, a promise. */
 type NotAwaited<T> = [Extract<T, PromiseLike<unknown>>] extends [never] ? unknown : never
 
@@ -75,14 +81,15 @@ function nextOf(data: Opened): unknown {
 
 /**
  * The ids of packs' shapes that a batch can meet: every text of that form that the operations hold as a value,
- * at any depth, and the concept of every shape of the drawing. One walk, with no call that nests: operations
- * come from outside, as deep as they were sent and in a ring too. A value is read only when its turn comes.
+ * at any depth, and the concept of every shape of the drawing; `sent` holds those of the operations alone. One
+ * walk, with no call that nests: operations come from outside, as deep as they were sent and in a ring too. A
+ * value is read only when its turn comes.
  *
  * The different ids of the operations are counted, beside those of the drawing, whose shapes have a bound of
  * their own: at the id that passes `MOST_PACK_IDS` the walk ends, no further value is read and the batch is
  * refused.
  */
-function idsMet(doc: ArchDocument, ops: unknown): Set<string> {
+function idsMet(doc: ArchDocument, ops: unknown): { ids: Set<string>; sent: ReadonlySet<string> } {
   const ids = new Set<string>()
   const isId = (text: unknown): text is string => typeof text === 'string' && text.length <= LONGEST_ID && isCopiedShapeId(text)
   for (const content of everyContent(doc)) {
@@ -111,7 +118,7 @@ function idsMet(doc: ArchDocument, ops: unknown): Set<string> {
       ids.add(value)
     }
   }
-  return ids
+  return { ids, sent }
 }
 
 /** The names of the files that these ids say, by the folder of their pack. */
@@ -128,32 +135,41 @@ function filesByFolder(ids: ReadonlySet<string>): Map<string, string[]> {
 }
 
 /**
- * The concept of each of these files that a read pack handed, named with the pack's name as the look says it.
- * Nothing for a pack that is away or unreadable and for a name that no file answers.
+ * The concept of each of these files that a read pack handed, named with the pack's name as the look says it,
+ * and whether the look saw a picture beside the file. Nothing for a pack that is away or unreadable and for a
+ * name that no file answers.
  */
-function conceptsHanded(files: ReadonlyMap<string, string[]>, packs: ReadonlyMap<string, PackHanded>): Laid[] {
-  const made: Laid[] = []
+function conceptsHanded(files: ReadonlyMap<string, string[]>, packs: ReadonlyMap<string, PackHanded>): Handed[] {
+  const made: Handed[] = []
   for (const [folder, named] of files) {
     const pack = packs.get(folder)
     if (pack?.stands !== 'read') continue
-    const handed = new Map(pack.shapes.map(({ file, shape }) => [file, shape]))
+    const handed = new Map(pack.shapes.map((shape) => [shape.file, shape]))
     for (const file of named) {
-      const shape = handed.get(file)
-      const concept = shape && conceptOfReadShape(folder, file, shape, pack.name)
-      if (concept) made.push(concept)
+      const found = handed.get(file)
+      const laid = found && conceptOfReadShape(folder, file, found.shape, pack.name)
+      if (laid) made.push({ laid, picture: found.picture })
     }
   }
   return made
 }
 
-/** What the asker of a batch was answered of the packs: whether it works in a workspace, and how each pack that it asked for stands there, by its folder; null where no pack is read for it. */
+/** No id of a shape: what a batch keeps that laid no shape with a picture of its own. */
+const NO_IDS: ReadonlySet<string> = new Set()
+
+/**
+ * What the asker of a batch was answered of the packs: whether it works in a workspace, and how each pack that it
+ * asked for stands there, by its folder; null where no pack is read for it. And `pictured`: the ids that its
+ * operations name and the batch laid, whose file has a picture of its own beside it.
+ */
 interface Told {
   workspace: boolean
   packs: ReadonlyMap<string, PackHanded['stands']> | null
+  pictured: ReadonlySet<string>
 }
 
 /** What the batch that runs now was answered. Outside a batch nothing was asked. */
-let told: Told = { workspace: false, packs: null }
+let told: Told = { workspace: false, packs: null, pictured: NO_IDS }
 
 /** Runs `run` as a batch that was answered this, and puts back what the batch around it was answered. */
 function answered<T>(now: Told, run: () => T): T {
@@ -173,6 +189,41 @@ function answered<T>(now: Told, run: () => T): T {
  */
 export function packForBatch(folder: string): { stands: PackStands | 'none'; workspace: boolean } {
   return { stands: told.packs === null ? 'none' : (told.packs.get(folder) ?? 'away'), workspace: told.workspace }
+}
+
+/**
+ * How many shapes of `after` the batch that runs now left as their outline though their pack brings a picture for
+ * them: each bears an id that the operations name and whose file has a picture beside it, did not bear that id
+ * in `before`, and holds no picture of its own, in whichever diagram of the drawing it stands. Nothing is walked,
+ * and the answer is 0, where the batch laid no such id and outside a batch.
+ */
+export function outlinedByBatch(before: ArchDocument, after: ArchDocument): number {
+  const { pictured } = told
+  if (pictured.size === 0) return 0
+  const bore = new Map<string, string>()
+  for (const content of everyContent(before)) {
+    for (const node of Object.values(content.nodes)) {
+      if (node.concept !== undefined && pictured.has(node.concept)) bore.set(node.id, node.concept)
+    }
+  }
+  let outlined = 0
+  for (const content of everyContent(after)) {
+    for (const node of Object.values(content.nodes)) {
+      if (node.concept !== undefined && pictured.has(node.concept) && node.artSvg === undefined && bore.get(node.id) !== node.concept) outlined += 1
+    }
+  }
+  return outlined
+}
+
+/**
+ * What a batch says once of the shapes that `outlinedByBatch` counts: one sentence with their count and no word
+ * of a pack, or nothing where it counts none.
+ */
+export function outlinesSaid(before: ArchDocument, after: ArchDocument): string[] {
+  const outlined = outlinedByBatch(before, after)
+  if (outlined === 0) return []
+  const [these, such] = outlined === 1 ? ['1 shape of an installed pack has a picture of its own in its pack and stands as its outline', 'the shape'] : [`${outlined.toLocaleString('en')} shapes of installed packs have a picture of their own in their pack and stand as their outline`, 'such a shape']
+  return [`${these}, with the size, the colours, the label and the data flow of the pack: an operation lays no picture of a pack. A person who adds ${such} in the app gets its picture.`]
 }
 
 /** The run rows that stood, with those of the made shapes beside them: for an id that both say, what the made shape's file says, also where it says nothing. */
@@ -195,7 +246,7 @@ function rowsBeside(stood: ReadonlyMap<string, FactoryRow>, made: readonly Laid[
  * the look stands for the run. Afterwards what stood is laid again, the very same objects, also when the run
  * throws, and the pictures made of the laid shapes are forgotten before the run and after it. Where no id is
  * met, nothing but the run happens. For the length of the run `packForBatch` answers how a pack stands for this
- * asker, and afterwards what it answered before.
+ * asker and `outlinedByBatch` counts by the ids that this batch laid, and afterwards each answers what it answered before.
  *
  * @throws OpError for the batch, before the run and with nothing asked or laid, where the operations hold more
  *   than `MOST_PACK_IDS` different ids
@@ -204,15 +255,17 @@ function rowsBeside(stood: ReadonlyMap<string, FactoryRow>, made: readonly Laid[
  * next turn's look, and within the turn of a look they may differ from a list of packs that is asked afterwards.
  */
 export function withPackShapesLaid<T>(dir: string | undefined, doc: ArchDocument, ops: unknown, run: (() => T) & NotAwaited<T>): T {
-  if (dir === undefined) return answered({ workspace: false, packs: null }, run)
-  const ids = idsMet(doc, ops)
-  if (ids.size === 0) return answered({ workspace: true, packs: null }, run)
+  if (dir === undefined) return answered({ workspace: false, packs: null, pictured: NO_IDS }, run)
+  const { ids, sent } = idsMet(doc, ops)
+  if (ids.size === 0) return answered({ workspace: true, packs: null, pictured: NO_IDS }, run)
   lookAtPackSets()
   const files = filesByFolder(ids)
   const here = packsNamedHere([...files.keys()], dir)
   const packs = here.look === 'made' ? here.packs : null
-  const now: Told = { workspace: true, packs: packs && new Map([...packs].map(([folder, pack]) => [folder, pack.stands])) }
-  const made = packs ? conceptsHanded(files, packs) : []
+  const handed = packs ? conceptsHanded(files, packs) : []
+  const made = handed.map(({ laid }) => laid)
+  const pictured = new Set(handed.filter(({ laid, picture }) => picture && sent.has(laid.concept.id)).map(({ laid }) => laid.concept.id))
+  const now: Told = { workspace: true, packs: packs && new Map([...packs].map(([folder, pack]) => [folder, pack.stands])), pictured }
   if (made.length === 0) return answered(now, run)
   const laid = made.map(({ concept }) => concept.id)
   const stoodConcepts = layCopiedConcepts([])

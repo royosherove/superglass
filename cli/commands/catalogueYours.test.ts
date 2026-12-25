@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { pageOf, readPack } from '../../server/packs'
-import { A_PERSON_ADDS_A_COPIED_SHAPE, copiedPackForTools, PACK_WORDS_ARE_DATA } from '../../src/api/copiedPackPage'
+import { copiedPackForTools, HOW_A_COPIED_SHAPE_IS_PLACED, PACK_WORDS_ARE_DATA } from '../../src/api/copiedPackPage'
 import { OBEYED as WRITTEN_OUT, show, showLines } from '../../src/api/fields'
 import { PACK_LIMITS } from '../../src/extend/packs/manifest'
 import { YOUR_PACKS } from '../../src/extend/packs/yourPacks'
@@ -65,21 +65,43 @@ interface Ran {
   err: string
 }
 
-/** Runs `superglass catalogue` with these words. Nothing listens on port 1, so no row finds an app that it was not pointed at. */
-async function catalogue(...args: string[]): Promise<Ran> {
+/** Runs `superglass` with these words and this standard input. Nothing listens on port 1, so no row finds an app that it was not pointed at. */
+async function superglass(words: string[], stdin = ''): Promise<Ran> {
   const out: string[] = []
   const err: string[] = []
   const io: Io = {
     out: (text) => out.push(text),
     err: (text) => err.push(text),
     outBytes: (bytes) => out.push(Buffer.from(bytes).toString('utf8')),
-    readStdin: async () => '',
+    readStdin: async () => stdin,
     env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' },
     cwd: root,
     home: path.join(root, 'home'),
   }
-  const code = await run(['catalogue', ...args], io)
+  const code = await run(words, io)
   return { code, out: out.join('\n'), err: err.join('\n') }
+}
+
+/** Runs `superglass catalogue` with these words. */
+const catalogue = (...args: string[]): Promise<Ran> => superglass(['catalogue', ...args])
+
+/** What a batch says once where it places one shape that has a picture of its own in its pack. */
+const ONE_OUTLINED = '1 shape of an installed pack has a picture of its own in its pack and stands as its outline, with the size, the colours, the label and the data flow of the pack: an operation lays no picture of a pack. A person who adds the shape in the app gets its picture.'
+
+/** A made-up pack "printshop" in the packs of a workspace: a platen with a picture beside its file, and a tray with none. */
+function installPrintshop(workspace: string): void {
+  const shapes = path.join(workspace, 'packs', 'printshop', 'shapes')
+  fs.mkdirSync(shapes, { recursive: true })
+  fs.writeFileSync(path.join(workspace, 'packs', 'printshop', SMALL), JSON.stringify({ format: 'superglass-pack', version: 1, name: 'The printshop', about: 'Made up for a row.', brings: { shapes: { contract: 1 } } }))
+  fs.writeFileSync(path.join(shapes, 'platen.json'), JSON.stringify({ name: 'Platen', hint: 'Presses the sheet onto the type', group: 'Work and code', kind: 'cylinder', label: 'Platen press' }))
+  fs.writeFileSync(path.join(shapes, 'platen.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="12" y="20" width="40" height="24" fill="#3b5b7a"/></svg>')
+  fs.writeFileSync(path.join(shapes, 'tray.json'), JSON.stringify({ name: 'Tray', hint: 'Holds the sorted type', group: 'Work and code', kind: 'hexagon', label: 'Type tray' }))
+}
+
+/** The shapes of a drawing of a workspace as its file holds them: the label, the concept and the outline of each. */
+function written(workspace: string, id: string): [label: string, concept: string | undefined, kind: string][] {
+  const { nodes } = JSON.parse(fs.readFileSync(path.join(workspace, `${id}.superglass.json`), 'utf8')) as { nodes: Record<string, { label: string; concept?: string; kind: string }> }
+  return Object.values(nodes).map(({ label, concept, kind }) => [label, concept, kind])
 }
 
 /** Every name under a folder, no link followed. */
@@ -116,6 +138,42 @@ describe('superglass catalogue over the packs that a person installed', () => {
     expect(Object.keys(json.yours)).toEqual(['folder', 'packs', 'left', 'unread'])
   })
 
+  it('--pack ends the shapes of a pack with how one is placed, and what that sentence names places the shape: the id of a line as the concept of addShape, by apply', async () => {
+    const workspace = workspaceWith([])
+    installPrintshop(workspace)
+    const page = (await catalogue('--pack', 'printshop', '--dir', workspace)).out.split('\n')
+    expect(page.at(-1)).toBe(HOW_A_COPIED_SHAPE_IS_PLACED)
+    const line = page.find((one) => one.endsWith(' Drawn as an outline.')) ?? ''
+    expect(line).toBe('- x-printshop.tray: "Tray". "Holds the sorted type" Drawn as an outline.')
+    const id = line.slice('- '.length, line.indexOf(':'))
+    expect((await superglass(['new', 'Proofs', '--dir', workspace])).code).toBe(EXIT.ok)
+    const applied = await superglass(['apply', 'proofs', '-', '--dir', workspace], JSON.stringify([{ op: 'addShape', concept: id }]))
+    expect([applied.code, applied.err]).toEqual([EXIT.ok, ''])
+    expect(written(workspace, 'proofs')).toEqual([['Type tray', 'x-printshop.tray', 'hexagon']])
+  })
+
+  it('a shape whose line says its own picture is placed as its outline, as the page says: apply and add-shape say so once on standard error, or in "warnings" with --json, and exit as they do without it', async () => {
+    const workspace = workspaceWith([])
+    installPrintshop(workspace)
+    const page = (await catalogue('--pack', 'printshop', '--dir', workspace)).out.split('\n')
+    const line = page.find((one) => one.endsWith(' Drawn with its own picture.')) ?? ''
+    const id = line.slice('- '.length, line.indexOf(':'))
+    expect(id).toBe('x-printshop.platen')
+    expect((await superglass(['new', 'Proofs', '--dir', workspace])).code).toBe(EXIT.ok)
+    const tried = await superglass(['apply', 'proofs', '-', '--dry-run', '--dir', workspace], JSON.stringify([{ op: 'addShape', concept: id }]))
+    expect([tried.code, tried.err]).toEqual([EXIT.ok, `Warning: ${ONE_OUTLINED}`])
+    expect(written(workspace, 'proofs')).toEqual([])
+    const applied = await superglass(['apply', 'proofs', '-', '--dir', workspace], JSON.stringify([{ op: 'addShape', concept: id }, { op: 'addShape', concept: id, label: 'Second press' }]))
+    expect([applied.code, applied.err]).toEqual([EXIT.ok, `Warning: ${ONE_OUTLINED.replace('1 shape of an installed pack has a picture of its own in its pack and stands as its outline', '2 shapes of installed packs have a picture of their own in their pack and stand as their outline').replace('adds the shape', 'adds such a shape')}`])
+    const added = await superglass(['add-shape', 'proofs', '--concept', id, '--label', 'Third press', '--dir', workspace])
+    expect([added.code, added.err]).toEqual([EXIT.ok, `Warning: ${ONE_OUTLINED}`])
+    const inJson = await superglass(['add-shape', 'proofs', '--concept', id, '--label', 'Fourth press', '--json', '--dir', workspace])
+    expect([inJson.code, inJson.err, (JSON.parse(inJson.out) as { warnings: string[] }).warnings]).toEqual([EXIT.ok, '', [ONE_OUTLINED]])
+    const plain = await superglass(['add-shape', 'proofs', '--concept', 'x-printshop.tray', '--dir', workspace])
+    expect([plain.code, plain.err]).toEqual([EXIT.ok, ''])
+    expect(written(workspace, 'proofs')).toEqual([['Platen press', id, 'cylinder'], ['Second press', id, 'cylinder'], ['Third press', id, 'cylinder'], ['Fourth press', id, 'cylinder'], ['Type tray', 'x-printshop.tray', 'hexagon']])
+  })
+
   it('--pack prints the page of an installed pack by the name of its folder: the same page that an agent reads', async () => {
     const workspace = workspaceWith(['hello'])
     const page = await catalogue('--pack', 'hello', '--dir', workspace)
@@ -129,7 +187,7 @@ describe('superglass catalogue over the packs that a person installed', () => {
       '- x-hello.crate Drawn as an outline.',
       '- x-hello.router Drawn with its own picture.',
     ])
-    expect(lines.at(-1)).toBe(A_PERSON_ADDS_A_COPIED_SHAPE)
+    expect(lines.at(-1)).toBe(HOW_A_COPIED_SHAPE_IS_PLACED)
     const json = JSON.parse((await catalogue('--pack', 'hello', '--json', '--dir', workspace)).out) as { yours: { card: { id: string }; shapes: unknown[] } }
     expect([json.yours.card.id, json.yours.shapes.length]).toEqual(['hello', 2])
   })

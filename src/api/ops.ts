@@ -273,7 +273,7 @@ import {
 import { barsOfSankeys, type BarsOfSankeys } from './sankeyBarsAmong'
 import type { BarSaid, LinksLeftOut } from './sankeySaid'
 import { barsNotFollowed, handOfBar, sankeyNamed } from './sankeyRead'
-import { withPackShapesLaid } from './packsForBatch'
+import { outlinesSaid, withPackShapesLaid } from './packsForBatch'
 import { layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
 import type { PhaseDoor } from './phases'
 import { markEveryIntended } from './markEveryIntended'
@@ -9373,6 +9373,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     lookLinesAtEnd(warnings, work.settings.palette)
     warnings.push(...scenarioWarnings(work, scenariosSet))
     warnings.push(...scenariosLeftBroken(doc, work, scenariosSet))
+    warnings.push(...outlinesSaid(doc, work))
     // A loop goes with its shape, as on the page: no shape that a later batch adds under that id wears it. A loop
     // that stays without a shape that it passed is said, the first few one by one and the rest by their count: no
     // shape leaves a loop without a word, and the answer stays short.

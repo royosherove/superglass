@@ -3,7 +3,7 @@ import { Field, Segmented, Switch } from '../../ui/kit'
 import { TAKE_SIZES } from '../recording'
 import { formatEntry, RECORDING } from './formats'
 import type { RecordingOnWindow } from './hooks'
-import { FULL_HD_HOLDS, POINTER_SHOWS, POINTER_TICK, SIZE_NAMES, useGridTick, usePointerTick, useRecordingEntry, useToolsTickSays } from './recordingEntry'
+import { FULL_HD_HOLDS, POINTER_SHOWS, POINTER_TICK, SIZE_NAMES, useGridTick, useLabelsTick, useLabelsTickSays, usePointerTick, useRecordingEntry, useToolsTickSays } from './recordingEntry'
 
 export interface RecordingPanelProps {
   recording: RecordingOnWindow
@@ -15,8 +15,9 @@ export interface RecordingPanelProps {
  * The right-hand side of the Export window on "The recording": the drawing the take is of, the film as it will
  * be made, said before it is made, its size and, for a take that holds where the pointer went, the tick
  * Pointer; under it, for a take whose drawing showed its grid or that holds a selected shape or connector, the one tick of
- * the tools of the canvas, named for what a film of this take can show: Grid, Handles, or Handles and grid. Red is for what stops the button: the last attempt that failed, or why the kind in hand cannot be
- * made.
+ * the tools of the canvas, named for what a film of this take can show: Grid, Handles, or Handles and grid;
+ * and last, for a take in which a phase held the stage, the tick of the labels, Phase name. Red is for what
+ * stops the button: the last attempt that failed, or why the kind in hand cannot be made.
  */
 export function RecordingPanel({ recording, error }: RecordingPanelProps) {
   const { choice, drawing, said, rests } = recording
@@ -24,6 +25,8 @@ export function RecordingPanel({ recording, error }: RecordingPanelProps) {
   const pointer = usePointerTick()
   const grid = useGridTick()
   const tools = useToolsTickSays()
+  const labels = useLabelsTick()
+  const words = useLabelsTickSays()
   return (
     <div className="xd__options" role="group" aria-label={`${formatEntry(choice.kind, RECORDING).name} options`}>
       {problem && (
@@ -52,6 +55,11 @@ export function RecordingPanel({ recording, error }: RecordingPanelProps) {
         {grid !== null && tools && (
           <Field label={tools.word} hint={tools.hint}>
             <Switch checked={grid} onChange={useRecordingEntry.getState().setCanvasTools} />
+          </Field>
+        )}
+        {labels !== null && words && (
+          <Field label={words.word} hint={words.hint}>
+            <Switch checked={labels} onChange={useRecordingEntry.getState().setLabels} />
           </Field>
         )}
       </div>

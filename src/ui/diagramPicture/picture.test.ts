@@ -301,7 +301,7 @@ describe('the small picture of a diagram with no Sankey', () => {
     expect(drawn).toMatchInlineSnapshot(`
       {
         "Inside CI": "6d5a67a4589e712e",
-        "Inside an agent": "44e2fa529d4aa814",
+        "Inside an agent": "f1b9275b444b500d",
         "Inside the production pipeline": "c0c12e6b938cb69e",
       }
     `)

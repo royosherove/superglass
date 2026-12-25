@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" data-height="18">
   <path d="M19 1H77A18 18 0 0 1 95 19V77A18 18 0 0 1 77 95H19A18 18 0 0 1 1 77V19A18 18 0 0 1 19 1Z" fill="#50acee" stroke="#356b97" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="0"/>
   <path d="M19 8H77A11 11 0 0 1 88 19V77A11 11 0 0 1 77 88H19A11 11 0 0 1 8 77V19A11 11 0 0 1 19 8Z" fill="none" stroke="#3f83b8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M34 40L46 40L54 48L54 64A4 4 0 0 1 50 68L34 68A4 4 0 0 1 30 64L30 44A4 4 0 0 1 34 40ZM46 40L46 48L54 48M36 40L36 38A4 4 0 0 1 40 34L52 34L60 42L60 58A4 4 0 0 1 56 62L54 62M42 34L42 32A4 4 0 0 1 46 28L58 28L66 36L66 52A4 4 0 0 1 62 56L60 56" fill="none" stroke="#141b2d" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" data-role="mark"/>
+  <path d="M34.5 27L56.5 27L66.5 37L66.5 65A4 4 0 0 1 62.5 69L34.5 69A4 4 0 0 1 30.5 65L30.5 31A4 4 0 0 1 34.5 27ZM56.5 27L56.5 37L66.5 37M42.5 46L42.5 69M54.5 46L54.5 69" fill="none" stroke="#141b2d" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" data-role="mark"/>
 </svg>

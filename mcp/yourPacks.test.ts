@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { cp, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -9,8 +9,9 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { listPacks } from '../cli/commands/catalogue'
+import { run } from '../cli/run'
 import { pageOf, readPack } from '../server/packs'
-import { A_PERSON_ADDS_A_COPIED_SHAPE, copiedPackForTools, PACK_WORDS_ARE_DATA } from '../src/api/copiedPackPage'
+import { copiedPackForTools, HOW_A_COPIED_SHAPE_IS_PLACED, PACK_WORDS_ARE_DATA } from '../src/api/copiedPackPage'
 import { OBEYED as WRITTEN_OUT, show, showLines } from '../src/api/fields'
 import { YOUR_PACKS } from '../src/extend/packs/yourPacks'
 import { Backend } from './backend'
@@ -41,9 +42,30 @@ let backend: Backend
 let server: McpServer
 let client: Client
 
-async function catalogue(args: Record<string, unknown>): Promise<{ isError?: boolean; text: string }> {
-  const result = (await client.callTool({ name: 'get_catalogue', arguments: args })) as { isError?: boolean; content: Array<{ type: string; text?: string }> }
+async function tool(name: string, args: Record<string, unknown>): Promise<{ isError?: boolean; text: string }> {
+  const result = (await client.callTool({ name, arguments: args })) as { isError?: boolean; content: Array<{ type: string; text?: string }> }
   return { isError: result.isError, text: result.content.filter((block) => block.type === 'text').map((block) => block.text).join('\n') }
+}
+
+const catalogue = (args: Record<string, unknown>): Promise<{ isError?: boolean; text: string }> => tool('get_catalogue', args)
+
+/** What a batch says once where it places one shape that has a picture of its own in its pack. */
+const ONE_OUTLINED = '1 shape of an installed pack has a picture of its own in its pack and stands as its outline, with the size, the colours, the label and the data flow of the pack: an operation lays no picture of a pack. A person who adds the shape in the app gets its picture.'
+
+/** A made-up pack "printshop" among the packs: a platen with a picture beside its file, and a tray with none. */
+async function installPrintshop(): Promise<void> {
+  const shapes = path.join(packs, 'printshop', 'shapes')
+  await mkdir(shapes, { recursive: true })
+  await writeFile(path.join(packs, 'printshop', SMALL), JSON.stringify({ format: 'superglass-pack', version: 1, name: 'The printshop', about: 'Made up for a row.', brings: { shapes: { contract: 1 } } }))
+  await writeFile(path.join(shapes, 'platen.json'), JSON.stringify({ name: 'Platen', hint: 'Presses the sheet onto the type', group: 'Work and code', kind: 'cylinder', label: 'Platen press' }))
+  await writeFile(path.join(shapes, 'platen.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="12" y="20" width="40" height="24" fill="#3b5b7a"/></svg>')
+  await writeFile(path.join(shapes, 'tray.json'), JSON.stringify({ name: 'Tray', hint: 'Holds the sorted type', group: 'Work and code', kind: 'hexagon', label: 'Type tray' }))
+}
+
+/** The shapes of a drawing of the workspace as its file holds them: the label, the concept and the outline of each. */
+async function written(id: string): Promise<[label: string, concept: string | undefined, kind: string][]> {
+  const { nodes } = JSON.parse(await readFile(path.join(dir, `${id}.superglass.json`), 'utf8')) as { nodes: Record<string, { label: string; concept?: string; kind: string }> }
+  return Object.values(nodes).map(({ label, concept, kind }) => [label, concept, kind])
 }
 
 /** The example pack, copied into `packs/` under this name. */
@@ -107,8 +129,55 @@ describe('get_catalogue over the packs that a person installed', () => {
     expect(page.isError).toBeFalsy()
     expect(page.text).toBe(copiedPackForTools(pageOf(readPack(path.join(packs, 'hello'), 'hello'))))
     const lines = page.text.split('\n')
-    expect([lines[0], lines[2], lines.at(-1)]).toEqual([PACK_WORDS_ARE_DATA, '"hello": "Hello pack", release "1.0.0"', A_PERSON_ADDS_A_COPIED_SHAPE])
+    expect([lines[0], lines[2], lines.at(-1)]).toEqual([PACK_WORDS_ARE_DATA, '"hello": "Hello pack", release "1.0.0"', HOW_A_COPIED_SHAPE_IS_PLACED])
     expect(lines.filter((line) => line.startsWith('- x-hello.')).map((line) => line.split(':')[0]).toSorted()).toEqual(['- x-hello.crate', '- x-hello.router'])
+  })
+
+  it('"pack" ends the shapes of a pack with how one is placed, and what that sentence names places the shape: the id of a line as the concept of addShape, by apply_ops', async () => {
+    await installPrintshop()
+    const page = (await catalogue({ pack: 'printshop' })).text.split('\n')
+    expect(page.at(-1)).toBe(HOW_A_COPIED_SHAPE_IS_PLACED)
+    const line = page.find((one) => one.endsWith(' Drawn as an outline.')) ?? ''
+    expect(line).toBe('- x-printshop.tray: "Tray". "Holds the sorted type" Drawn as an outline.')
+    const id = line.slice('- '.length, line.indexOf(':'))
+    expect((await tool('create_diagram', { name: 'Proofs' })).isError).not.toBe(true)
+    expect((await tool('apply_ops', { id: 'proofs', ops: [{ op: 'addShape', concept: id }] })).isError).not.toBe(true)
+    expect(await written('proofs')).toEqual([['Type tray', 'x-printshop.tray', 'hexagon']])
+    await tool('delete_diagram', { id: 'proofs' })
+  })
+
+  it('a shape whose line says its own picture is placed as its outline, as the page says: add_shapes and apply_ops say so once under "Warnings:", a dry run too', async () => {
+    await installPrintshop()
+    const page = (await catalogue({ pack: 'printshop' })).text.split('\n')
+    const line = page.find((one) => one.endsWith(' Drawn with its own picture.')) ?? ''
+    const id = line.slice('- '.length, line.indexOf(':'))
+    expect(id).toBe('x-printshop.platen')
+    expect((await tool('create_diagram', { name: 'Proofs' })).isError).not.toBe(true)
+    const tried = await tool('apply_ops', { id: 'proofs', ops: [{ op: 'addShape', concept: id }], dryRun: true })
+    expect(tried.text.split('\n').slice(-2)).toEqual(['Warnings:', `- ${ONE_OUTLINED}`])
+    expect(await written('proofs')).toEqual([])
+    const added = await tool('add_shapes', { id: 'proofs', shapes: [{ concept: id }] })
+    expect([added.isError === true, added.text.split('\n').filter((one) => one.includes('installed pack'))]).toEqual([false, [`- ${ONE_OUTLINED}`]])
+    const applied = await tool('apply_ops', { id: 'proofs', ops: [{ op: 'addShape', concept: id, label: 'Second press' }, { op: 'addShape', concept: 'x-printshop.tray' }] })
+    expect(applied.text.split('\n').filter((one) => one.includes('installed pack'))).toEqual([`- ${ONE_OUTLINED}`])
+    const plain = await tool('add_shapes', { id: 'proofs', shapes: [{ concept: 'x-printshop.tray', label: 'Spare tray' }] })
+    expect(plain.text).not.toContain('installed pack')
+    expect(await written('proofs')).toEqual([['Platen press', id, 'cylinder'], ['Second press', id, 'cylinder'], ['Type tray', 'x-printshop.tray', 'hexagon'], ['Spare tray', 'x-printshop.tray', 'hexagon']])
+    await tool('delete_diagram', { id: 'proofs' })
+  })
+
+  it('the page of the operation addShape says behind the words of concept that it takes the id of a shape of an installed pack, in 110 letters at the most, and "apply --help" prints the same clause once', async () => {
+    const clause = '; also the id of a shape of an installed pack, x-<folder>.<file>, as the page of the pack lists it'
+    const concept = `concept (catalogue id; drawn the way the document's shape theme draws it${clause}) and / or kind,`
+    expect(clause.length).toBeLessThanOrEqual(110)
+    const page = (await catalogue({ operation: 'addShape' })).text
+    expect(page).toContain(concept)
+    expect(page.length).toBeLessThanOrEqual(10_000)
+    const help: string[] = []
+    const code = await run(['apply', '--help'], { out: (text) => help.push(text), err: () => {}, outBytes: () => {}, readStdin: async () => '', env: { SUPERGLASS_PORT: '1' }, cwd: dir, home: dir })
+    expect(code).toBe(0)
+    expect(help.join('\n').split(concept)).toHaveLength(2)
+    expect(help.join('\n').split(clause)).toHaveLength(2)
   })
 
   it('says a pack that is not read and a link each on its line and pages neither, and answers the page of the app for a folder named as a pack of the app', async () => {

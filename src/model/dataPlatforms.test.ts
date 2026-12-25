@@ -25,7 +25,7 @@ import { parseDocument, serializeDocument } from './validate'
  * outline's own box because their names are long; Icon tiles draws each of the
  * eleven others with a tile of its own, told apart by its sign, and the other sets show the picture of the built-in shape it is most like.
  * No picture is a maker's: a sign says what the thing does; the mark of ClickHouse, of Delta table and of Iceberg table recalls the logo of the
- * product, and the mark of Databricks says the name by a plain form (bricks).
+ * product, and the mark of Databricks and of Parquet files says what the thing is by a plain form (bricks, a sheet cut into columns).
  *
  * Eight general shapes stand in front of them in the catalogue, for what a drawing of data has whoever made it: Data lake, a zone to put files and tables in, and Data catalog,
  * Ingestion job, Topic, Query engine, Data warehouse, Dashboard and Notebook, each in a colour that is no brand's, with a sign of its own.
@@ -192,8 +192,8 @@ describe('the shapes of the pack "Data platforms"', () => {
 })
 
 describe('how a shape of the pack "Data platforms" is drawn', () => {
-  /** The tiles whose mark is a drawing of our own in place of the sign of the table: the first three recall the logo of the product, the last says its name by a plain form. */
-  const MARK_OF_ITS_OWN: readonly string[] = ['clickhouse', 'delta-table', 'iceberg-table', 'databricks']
+  /** The tiles whose mark is a drawing of our own in place of the sign of the table: the first three recall the logo of the product, the last two say what the thing is by a plain form. */
+  const MARK_OF_ITS_OWN: readonly string[] = ['clickhouse', 'delta-table', 'iceberg-table', 'databricks', 'parquet-files']
   const others = shapeThemes().map((set) => set.id).filter((set) => set !== 'classic' && set !== 'tiles')
   const everySet = shapeThemes().map((set) => set.id)
 

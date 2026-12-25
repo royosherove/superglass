@@ -4,7 +4,8 @@ import { conceptById, conceptLook, createNode } from '../model/defaults'
 /**
  * What the file of a drawing held of a product's shape before Icon tiles drew its tile or its sign anew, to the
  * letter: the id of the picture, its size and its style, never the picture. Most of these tiles recall the product's
- * logo; four say its name by a letter or a plain form, and Parquet files wears the tile it came with. Until then the app made the tile of Jira and of
+ * logo; the others say its name by a letter or a plain form, or wear the tile that came with the shape: the comment
+ * over each says which. Until then the app made the tile of Jira and of
  * Linear, and the tile of Claude Code and of Claude Platform bore another sign. A new shape must still be this
  * text, so that a drawing saved before is not changed by a save and shows the tile of today.
  */
@@ -32,8 +33,14 @@ const SAVED_BEFORE: Record<string, string> = {
   'azure-pipelines': '{"id":"a-shape","layerId":"a-layer","kind":"art","label":"Azure Pipelines","position":{"x":0,"z":0},"lift":0,"size":{"width":116,"depth":96,"height":34},"rotation":0,"style":{"fill":"#0078d4","stroke":"auto","strokeWidth":0,"textColor":"auto","fontSize":17,"bold":false,"italic":false,"opacity":1},"concept":"azure-pipelines","art":"tiles/azure-pipelines"}',
   'azure-devops': '{"id":"a-shape","layerId":"a-layer","kind":"art","label":"Azure DevOps","position":{"x":0,"z":0},"lift":0,"size":{"width":116,"depth":92,"height":30},"rotation":0,"style":{"fill":"#0078d4","stroke":"auto","strokeWidth":0,"textColor":"auto","fontSize":17,"bold":false,"italic":false,"opacity":1},"concept":"azure-devops","art":"tiles/azure-devops"}',
   databricks: '{"id":"a-shape","layerId":"a-layer","kind":"art","label":"Databricks","position":{"x":0,"z":0},"lift":0,"size":{"width":88,"depth":104,"height":24},"rotation":0,"style":{"fill":"#ff3621","stroke":"auto","strokeWidth":0,"textColor":"auto","fontSize":17,"bold":false,"italic":false,"opacity":1},"concept":"databricks","art":"tiles/databricks"}',
-  // Parquet files: the tile that came with its shape.
+  // Parquet files: the sign says what the file is, one sheet cut into columns, and recalls no logo.
   'parquet-files': '{"id":"a-shape","layerId":"a-layer","kind":"art","label":"Parquet files","position":{"x":0,"z":0},"lift":0,"size":{"width":96,"depth":96,"height":18},"rotation":0,"style":{"fill":"#50acee","stroke":"auto","strokeWidth":0,"textColor":"auto","fontSize":17,"bold":false,"italic":false,"opacity":1},"concept":"parquet-files","art":"tiles/parquet-files"}',
+  // Strands Harness: the tile that came with its shape.
+  'strands-harness': '{"id":"a-shape","layerId":"a-layer","kind":"art","label":"Strands Harness","position":{"x":0,"z":0},"lift":0,"size":{"width":144,"depth":108,"height":28},"rotation":0,"style":{"fill":"#0f766e","stroke":"auto","strokeWidth":0,"textColor":"auto","fontSize":17,"bold":false,"italic":false,"opacity":1},"concept":"strands-harness","art":"tiles/strands-harness"}',
+  // OpenRouter: the sign says the name by a plain thing, a home router, and recalls no logo.
+  openrouter: '{"id":"a-shape","layerId":"a-layer","kind":"art","label":"OpenRouter","position":{"x":0,"z":0},"lift":0,"size":{"width":100,"depth":100,"height":20},"rotation":0,"style":{"fill":"#5865f2","stroke":"auto","strokeWidth":0,"textColor":"auto","fontSize":17,"bold":false,"italic":false,"opacity":1},"concept":"openrouter","sim":{"delay":0.6},"art":"tiles/openrouter"}',
+  // OpenCode: the sign says the name by its two letters, o and c, and recalls no logo.
+  opencode: '{"id":"a-shape","layerId":"a-layer","kind":"art","label":"OpenCode","position":{"x":0,"z":0},"lift":0,"size":{"width":144,"depth":108,"height":28},"rotation":0,"style":{"fill":"#3b4252","stroke":"auto","strokeWidth":0,"textColor":"auto","fontSize":17,"bold":false,"italic":false,"opacity":1},"concept":"opencode","art":"tiles/opencode"}',
 }
 
 /** A new shape of the product in Icon tiles as a file holds it, under a name of its own that every laying shares. */

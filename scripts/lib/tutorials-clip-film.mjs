@@ -80,6 +80,8 @@ function partOfBoth(one, other, win) {
  * changed one ends); with none in hand the ringed shape, else the first of them. For a run that the task began or
  * stepped: the two shapes the work goes between first, and where both do not fit, the way between them.
  * A task that changed none of these: what the ring stood round.
+ * A task that changed no shape and turned the words inside what its ring stood round (a part of the window that
+ * names what is in hand): what the ring stood round, though the task stepped a run or moved the view.
  * Before all of these, a task that changed no shape, whose ring stood round none, and that turned what the open
  * view's card says (the card came, or says another thing): those words, from their head where they are taller
  * than the file. The card is where such a task is answered, whatever its ring stood round and whether a run began.
@@ -89,11 +91,13 @@ export function partFilmed(seen) {
   if (!ringedShape && seen.changed.length === 0 && seen.said.length > 0) {
     return partWithin(headOf(unionOf(seen.said)), seen.window)
   }
-  const shapes = seen.run ? seen.first : [...seen.changed, ...(ringedShape ? [ringedShape] : [])]
-  if (shapes.length === 0 && seen.view && seen.all.length > 0) return partRound(unionOf(seen.all), Math.max(LEAST, widthFor(unionOf(seen.all))), seen.window)
+  const atRing = seen.ringTurned && !ringedShape && seen.changed.length === 0
+  const run = seen.run && !atRing
+  const shapes = run ? seen.first : [...seen.changed, ...(ringedShape ? [ringedShape] : [])]
+  if (!atRing && shapes.length === 0 && seen.view && seen.all.length > 0) return partRound(unionOf(seen.all), Math.max(LEAST, widthFor(unionOf(seen.all))), seen.window)
   const about = shapes.length > 0 ? shapes : seen.ringed.box ? [seen.ringed.box] : seen.all
   const whole = unionOf(about)
-  const kept = widthFor(whole) <= MOST || seen.run ? whole : (seen.inHand ?? ringedShape ?? about[0])
+  const kept = widthFor(whole) <= MOST || run ? whole : (seen.inHand ?? ringedShape ?? about[0])
   return partWithin(kept, seen.window)
 }
 

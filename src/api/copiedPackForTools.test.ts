@@ -5,7 +5,7 @@ import type { PackCard } from '../extend/packs/card'
 import { NO_MANIFEST, PACK_LIMITS, PACK_ROWS_MOST } from '../extend/packs/manifest'
 import type { PackRow } from '../extend/packs/manifest'
 import { YOUR_PACKS } from '../extend/packs/yourPacks'
-import { A_PERSON_ADDS_A_COPIED_SHAPE, copiedPackForTools, PACK_WORDS_ARE_DATA, yourPacksSaid } from './copiedPackPage'
+import { copiedPackForTools, HOW_A_COPIED_SHAPE_IS_PLACED, PACK_WORDS_ARE_DATA, yourPacksSaid } from './copiedPackPage'
 import type { PageShape } from './copiedPackPage'
 import { OBEYED, showLines } from './fields'
 
@@ -80,14 +80,14 @@ Shapes, each by the id that a drawing keeps:
 - x-band.monitor: "Monitor". Drawn with its own picture.
 - x-band.speaker: "Speaker". "Plays to the room" Drawn as an outline.
 
-${A_PERSON_ADDS_A_COPIED_SHAPE}`)
+${HOW_A_COPIED_SHAPE_IS_PLACED}`)
   })
 
   it('answers the line of the list and no page for a pack that is not read, and no shape for a folder whose name no id of a shape can hold', () => {
     expect(copiedPackForTools({ card: card('broken', { faults: ['Its small file is no JSON.'] }), shapes: [] })).toBe(`${PACK_WORDS_ARE_DATA}\n- "broken": "broken". Not read: Its small file is no JSON.`)
     const page = copiedPackForTools({ card: card('My Pack'), shapes: [shape('one')] })
     expect(page).not.toContain('one')
-    expect(page).not.toContain(A_PERSON_ADDS_A_COPIED_SHAPE)
+    expect(page).not.toContain(HOW_A_COPIED_SHAPE_IS_PLACED)
   })
 
   it('says every text of a pack that reads as an order inside marks that it cannot close, on one line, after the sentence of the app', () => {
@@ -154,7 +154,7 @@ describe('the icon set of an installed pack, as an agent is told of it', () => {
 
   it('names the shape theme and the operation that takes it at the foot of the pack\'s page', () => {
     const page = copiedPackForTools({ card: card('band', { iconSet: SET_HOLDS }), shapes: [shape('speaker')] })
-    expect(page.endsWith(`${A_PERSON_ADDS_A_COPIED_SHAPE}\n\nIts icon set is the shape theme x-band: the operation setSettings with that id as its shapeTheme puts a drawing in it, for as long as the pack is installed.`)).toBe(true)
+    expect(page.endsWith(`${HOW_A_COPIED_SHAPE_IS_PLACED}\n\nIts icon set is the shape theme x-band: the operation setSettings with that id as its shapeTheme puts a drawing in it, for as long as the pack is installed.`)).toBe(true)
     expect(copiedPackForTools({ card: card('band'), shapes: [shape('speaker')] })).not.toContain('shape theme')
   })
 

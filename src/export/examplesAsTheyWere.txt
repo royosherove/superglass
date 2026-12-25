@@ -22,25 +22,25 @@ built-the-fast-lane/inside/g_workflow_script 17968 c8e9573b1965141b
 built-the-fast-lane/inside/g_short_check_inside 20215 6a00b97e3aa3bc70
 built-the-fast-lane/slides 7 168156 b1c75cb8feb9db8d
 workflow-3d/drawing 51186 2a66f23d7133a5a1
-workflow-3d/inside/g_inside_agent 44088 93be6662eceb0f19
+workflow-3d/inside/g_inside_agent 43999 676b6fd2ec9cf6d4
 workflow-3d/inside/g_inside_ci 17916 36974d533f30c041
 workflow-3d/inside/g_inside_pipeline 21528 eb43cd5f4b4366d6
 workflow-3d/slides 12 336631 ee3708e17f05ac11
 dev-workflow/drawing 51008 4b98341783fdaf2f
-dev-workflow/inside/g_inside_agent 44088 93be6662eceb0f19
+dev-workflow/inside/g_inside_agent 43999 676b6fd2ec9cf6d4
 dev-workflow/inside/g_inside_ci 17916 36974d533f30c041
 dev-workflow/inside/g_inside_pipeline 21528 eb43cd5f4b4366d6
 dev-workflow/slides 9 280929 0ce9ed614fada5cd
-factory-pack/drawing 316752 089527a3be52cbcc
+factory-pack/drawing 316655 ff5b0648dfa531e8
 factory-pack/slides 12 693023 91a9d587b9c50012
-ai-software-factory/drawing 116996 b30833645d6e71a5
-ai-software-factory/inside/g_inside_agent 44088 b1719704a6953ed1
+ai-software-factory/drawing 116907 ec1e94a27b215c15
+ai-software-factory/inside/g_inside_agent 43999 902c2d8e3545aa7b
 ai-software-factory/inside/g_inside_ci 17916 85a443cf2e1f9d5e
 ai-software-factory/inside/g_inside_pipeline 21528 53ed2e8fd3101eb4
 ai-software-factory/slides 15 626027 07328b2eb0e19ef3
-abstract-one-station/drawing 26393 6b5733a820ab1b16
+abstract-one-station/drawing 26385 90ba769d236a0af2
 abstract-one-station/slides 5 67215 4053cf868d72b2b6
-abstract-factory/drawing 114529 53cfb4848ca64ed4
+abstract-factory/drawing 114432 d01fbd43a8e5148c
 abstract-factory/slides 5 237585 d68997405fb8b1c7
 open-factory-ticket-line/drawing 35351 f804bda96976e3df
 open-factory-ticket-line/slides 6 84697 eff61d3f6b578c3b

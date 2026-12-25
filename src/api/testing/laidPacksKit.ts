@@ -13,5 +13,8 @@ type ReadShape = ShapeSaid<ShapeKind, ConceptGroup>
 /** A shape as the app's reader makes it of a file: its name, its label and its hint all differ, so that a row can tell which of them an answer holds. */
 export const readShape = (file: string, more: Partial<ReadShape> = {}): ReadShape => ({ id: file, name: `Name of ${file}`, group: 'Work and code', kind: 'box', label: `Label of ${file}`, hint: `Hint of ${file}`, ...more })
 
-/** A pack that is read, under the name that its row of the list says. */
-export const readPack = (folder: string, name: string, ...shapes: ReadShape[]) => ({ folder, name, stands: 'read' as const, shapes: shapes.map((shape) => ({ file: shape.id, shape, picture: false })) })
+/** A pack that is read, under the name that its row of the list says: `pictured` names the files of its shapes that have a picture of their own beside them. */
+export const readPackWithPictures = (folder: string, name: string, pictured: readonly string[], ...shapes: ReadShape[]) => ({ folder, name, stands: 'read' as const, shapes: shapes.map((shape) => ({ file: shape.id, shape, picture: pictured.includes(shape.id) })) })
+
+/** A pack that is read and whose shapes have no picture of their own. */
+export const readPack = (folder: string, name: string, ...shapes: ReadShape[]) => readPackWithPictures(folder, name, [], ...shapes)

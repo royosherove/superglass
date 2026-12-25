@@ -133,7 +133,7 @@ export function keptChoices(kept: object | null): KeptChoices {
     }),
     model: group(model, own(fields, 'model'), { sheets: isSwitchOrUnset, labels: isSwitch, base: isSwitch }),
     run: group(run, own(fields, 'run'), { hidden: isSwitch, record: oneOf(RECORDS), stretch: oneOf(STRETCHES), speed: oneOf<number>(RECORD_SPEEDS), clipName: isSwitchOrUnset, pictureName: isSwitchOrUnset }),
-    recording: group(recording, own(fields, 'recording'), { kind: oneOf<VideoFormat>(TAKE_KINDS), size: oneOf(TAKE_SIZES), pointer: isSwitch, canvasTools: isSwitch }),
+    recording: group(recording, own(fields, 'recording'), { kind: oneOf<VideoFormat>(TAKE_KINDS), size: oneOf(TAKE_SIZES), pointer: isSwitch, canvasTools: isSwitch, labels: isSwitch }),
   }
 }
 

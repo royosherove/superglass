@@ -108,6 +108,13 @@ describe('the outlines of a carried zone while a phase is shown', () => {
     for (const id of unseen) expect(middles, id).not.toContainEqual([file.nodes[id].position.x, file.nodes[id].position.z])
   })
 
+  it('with the first phase shown stand for the carried shapes that the stage draws, and for none that comes in with a later phase', () => {
+    const file = hold(quayFixture(), TODAY, (drawing) => [...byTheFile(drawing), SPARE])
+    expect(isNodeShown(SPARE)).toBe(false)
+    expect(outlines()).toHaveLength(byTheFile(file).length)
+    expect(outlines().map((corners) => [reach(corners).x, reach(corners).z])).not.toContainEqual([file.nodes[SPARE].position.x, file.nodes[SPARE].position.z])
+  })
+
   it.each([
     ['with no phase', quayFixture, null, HONEST_DRAWINGS[0]],
     ['with the first phase in hand', quayFixture, TODAY, HONEST_DRAWINGS[0]],

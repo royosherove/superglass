@@ -199,12 +199,26 @@ function listBox() {
   return { left: Math.min(...boxes.map((box) => box.left)), top: Math.min(...boxes.map((box) => box.top)), right: Math.max(...boxes.map((box) => box.right)), bottom: Math.max(...boxes.map((box) => box.bottom)) }
 }
 
+/** In the page: the words that stand inside a box of the window, as one line; none where there is no box. */
+function wordsIn(box) {
+  if (!box) return ''
+  const words = []
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+    const at = text.parentElement.getBoundingClientRect()
+    const inside = at.width > 0 && at.height > 0 && at.left >= box.left - 1 && at.top >= box.top - 1 && at.right <= box.right + 1 && at.bottom <= box.bottom + 1
+    if (inside && text.textContent.trim() !== '' && text.parentElement.checkVisibility({ visibilityProperty: true })) words.push(text.textContent.trim())
+  }
+  return words.join(' ')
+}
+
 /**
  * Carries a task out once, from a stage at rest, in a page with nothing drawn over it, and answers what `filmShows` (./tutorials-clip-film.mjs) needs: what the
  * ring stood round, where the shape in hand stood as the task began, which shapes the task changed (they came,
  * moved, were renamed or were marked) with their
  * boxes as the task ends, every shape's box before and after, the words that the open view's card says and did
- * not say as the task began, whether the view or a run changed, and, where an act went through the list of
+ * not say as the task began, whether the view or a run changed, whether the words inside what the ring stood
+ * round are others as the task ends, and, where an act went through the list of
  * commands, the list's box as it stood open with the command's title typed. Null where
  * the keys did not do the task: `done()` answers whether the engine then has the next task in hand.
  */
@@ -216,6 +230,8 @@ export async function rehearse(page, task, tables, done) {
   const all = await every()
   const saidBefore = new Set((await page.evaluate(cardSays)).map((words) => words.text))
   const inHand = (await boxesOf(page, before.marked.map((id) => before.shapes[id].label), tables))[0] ?? null
+  const ringBox = ringed?.boxes[0] ?? null
+  const ringSaid = await page.evaluate(wordsIn, ringBox)
   let list = null
   // The walk's helper says when it has typed a title into the list of commands: no act is asked for by its name.
   const watched = { whenTyped: async () => (list = await page.evaluate(listBox)) }
@@ -230,7 +246,7 @@ export async function rehearse(page, task, tables, done) {
   const run = !before.run.playing && (after.run.playing || after.run.beat !== before.run.beat)
   return {
     window: page.viewportSize(),
-    ringed: { shape: ringed?.shape === true, box: ringed?.boxes[0] ?? null },
+    ringed: { shape: ringed?.shape === true, box: ringBox },
     inHand,
     changed: await boxesOf(page, changed, tables),
     first: run ? await boxesOf(page, after.first, tables) : [],
@@ -239,6 +255,7 @@ export async function rehearse(page, task, tables, done) {
     list,
     view: before.view !== after.view,
     run,
+    ringTurned: (await page.evaluate(wordsIn, ringBox)) !== ringSaid,
   }
 }
 

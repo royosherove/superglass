@@ -1,5 +1,5 @@
 import type { ThreeEvent } from '@react-three/fiber'
-import { phaseForNew } from '../../commands/context'
+import { phaseForNew, transact } from '../../commands/context'
 import { isSankeyBar } from '../../geometry/sankeyBar'
 import { drawnBefore, phasesOf, ranksOf } from '../../model/phases'
 import { isZone } from '../../model/shapeDiffers'
@@ -23,19 +23,22 @@ import { zonePassengers } from './moveSet'
  * A move made by hand (a drag, the arrow keys, the arrows and the square of the handle) starts from the drawing
  * as the stage draws it and counts from the phase in hand on (`movesFromPhaseOn`), and so do Align and Space
  * evenly. With a later phase in hand a zone moves so too and carries what that phase draws in it and what comes
- * in after it (`ridersOf`, `staysBehind`, `ridesUnseen`, asked in ./ridersInZone.ts). What is of every phase is refused where it would write a shape that stands elsewhere: a
- * move, Align or Space evenly that takes a zone along while no later phase is in hand, and Arrange, which work
- * their places out from the file.
+ * in after it (`ridersOf`, `staysBehind`, `ridesUnseen`, asked in ./ridersInZone.ts), and Arrange the shapes and
+ * Arrange this layer plan on the drawing as the stage draws it and write their places from that phase on
+ * (`laterPhaseInHand`, `placedFromPhaseOn`). What is of every phase is refused where it would write a shape that
+ * stands elsewhere: a move, Align or Space evenly that takes a zone along while no later phase is in hand, and
+ * Arrange with none in hand, which work their places out from the file.
  *
  * A connector of which an end stands elsewhere is drawn there on the route that is worked out, without the
  * bend points of the file: a pull on its line bends nothing and says where it is bent. Every command that would
  * take or write the bend points of the file asks the same question (`bendsAsideOf`, `bendsAsideAmong`): the
- * bend points that are not seen stay, and Tidy the connectors and Arrange write nothing and say which phase to show.
+ * bend points that are not seen stay, and Tidy the connectors, and Arrange with no later phase in hand, write
+ * nothing and say which phase to show.
  */
 
 /** What would write the place of a shape for every phase: a frame round several shapes with a bar of a Sankey among them, a move, Align or Space evenly that takes a zone along with no later phase in hand, and Arrange. */
 /** Who rides in a zone and what a move starts from: asked in ./ridersInZone.ts and handed on to the handles and the gestures. */
-export { moveStartsIn, ridersOf, ridesUnseen, staysBehind } from './ridersInZone'
+export { laterPhaseInHand, moveStartsIn, ridersOf, ridesUnseen, staysBehind } from './ridersInZone'
 
 export type ShapeAct = 'resize' | 'move' | 'arrange'
 
@@ -114,6 +117,20 @@ export function sizesFromPhaseOn(nodeIds: readonly ID[]): boolean {
  * nothing of later phases is left.
  */
 export const movedSettled = shapesSettled
+
+/**
+ * Writes places that count from the phase in hand on, in one step of Undo: `place` runs on the drawing as that
+ * phase draws it and is written through the one writer, `then` writes what follows from where the shapes then
+ * stand, and each of those shapes is last held to what a file is held to (`movedSettled`). Answers what `then` answers.
+ */
+export function placedFromPhaseOn<Said>(nodeIds: readonly ID[], place: (draft: ArchDocument) => void, then: () => Said): Said {
+  return transact(() => {
+    useDoc.getState().apply(place, { fromPhaseOn: true })
+    const said = then()
+    useDoc.getState().apply(movedSettled(nodeIds))
+    return said
+  })
+}
 
 /** `movedSettled` at the end of a drag of the shapes of `starts`, inside its step of Undo. Nothing for a move of every phase. */
 export function settleDragged(fromPhaseOn: boolean, starts: ReadonlyMap<ID, unknown>): void {

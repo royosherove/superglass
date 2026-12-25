@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { phaseForNew, toast } from '../../commands/context'
+import { toast } from '../../commands/context'
 import { carryBarSays, floorHeights, floorOfLayers, fromAboveSays, heightToBe, planSend, sendShapes } from '../../commands/layerSend'
 import type { SendPlan } from '../../commands/layerSend'
 import { isSoloed } from '../../commands/solo'
@@ -9,7 +9,7 @@ import { getDoc } from '../../store/docStore'
 import { isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { invalidate, worldToScreen } from '../bridge'
-import { moveStartsIn, ridesUnseen, staysBehind, takenToLayer } from '../handles/ridersInZone'
+import { comesInLater, laterPhaseInHand, moveStartsIn, ridesUnseen, staysBehind, takenToLayer } from '../handles/ridersInZone'
 import type { Gesture } from '../interaction/gesture'
 import { dragThreshold, travelled } from '../interaction/pointer'
 import type { PointerSample, PressInfo } from '../interaction/pointer'
@@ -116,15 +116,6 @@ interface Upright {
   up: ScreenVector
 }
 
-/**
- * Whether a later phase is in hand. The carry then takes what that phase draws in a zone, and shows every
- * carried shape where the stage draws it: an outline stands where its shape lifts from. With none in hand it
- * takes and shows the shapes as the file has them.
- */
-export function laterPhaseInHand(): boolean {
-  return phaseForNew() !== undefined
-}
-
 /** How far a step on the screen goes along a direction, in px. */
 function along(direction: ScreenVector, dx: number, dy: number): number {
   return dx * direction.x + dy * direction.y
@@ -169,13 +160,15 @@ function stackFor(nodeId: ID, p: PointerSample): Upright | 'from above' | null {
  * The shapes that a carry of the selection takes. With a later phase in hand and the zones carrying, what a move
  * to another layer takes by any door (`takenToLayer`), so the pointer and the keys move the same shapes: what
  * that phase draws in a zone goes, and with the zone, unseen, what the phase has gone and what comes in after
- * it. Else what a drag of the same press moves, by the file. What "show only" has taken off the stage stays,
- * and so does a selected shape that the stage does not draw.
+ * it. Else what a drag of the same press moves, by the file, and with the first phase shown, unseen, what
+ * stands in a carried zone and comes in with a later phase. What "show only" has taken off the stage stays, and
+ * so does a selected shape that the stage does not draw.
  */
 function takenAlong(selected: readonly ID[], zonesCarry: boolean): ID[] {
-  if (!zonesCarry || !laterPhaseInHand()) return moveSet(getDoc(), selected, zonesCarry).filter(isNodeShown)
-  const unseen = new Set([...staysBehind(), ...ridesUnseen()])
-  return takenToLayer(selected).filter((id) => isNodeShown(id) || (unseen.has(id) && !selected.includes(id)))
+  const later = zonesCarry && laterPhaseInHand()
+  const unseen = later ? new Set([...staysBehind(), ...ridesUnseen()]) : comesInLater()
+  const taken = later ? takenToLayer(selected) : moveSet(getDoc(), selected, zonesCarry)
+  return taken.filter((id) => isNodeShown(id) || (unseen.has(id) && !selected.includes(id)))
 }
 
 /** A floor as its sheets stand along the stack at the shape. */

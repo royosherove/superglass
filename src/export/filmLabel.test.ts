@@ -149,6 +149,9 @@ describe('the words that stand at a millisecond of a take', () => {
 
 describe('the label drawn into the frame of a film', () => {
   const label: FilmLabel = { over: 'Phase 2 of 3', words: 'Spring thaw' }
+  /** How high the panel is in a film this high, and the sizes of the small line and of the words in it. */
+  const high = (height: number): number => drawn(label, 1920, height)[1].slice(4).split(' ').map(Number)[3]
+  const fonts = (height: number): number[] => drawn(label, 1920, height).filter((line) => line.startsWith('text ')).map((line) => round(sizeOf(line.split(' | ')[3])))
 
   it('draws nothing where nothing stands, and a panel with two lines where a label does', () => {
     expect(drawn(null, 1280, 720)).toEqual([])
@@ -158,8 +161,8 @@ describe('the label drawn into the frame of a film', () => {
   it.each([
     [1280, 720],
     [1920, 1080],
-  ])('stands at the bottom centre of a film of %i by %i with its lower edge 6 hundredths of the height above the bottom, by the numbers of a caption', (width, height) => {
-    const metrics = captionMetrics(height, false)
+  ])('stands at the bottom centre of a film of %i by %i with its lower edge 6 hundredths of the height above the bottom, by the numbers of a caption for an audience', (width, height) => {
+    const metrics = captionMetrics(height, true)
     // By the stub pen the words are the wider line: eleven letters, each half as wide as the font is high.
     const wide = Math.ceil(11 * metrics.font * 0.5 + metrics.padX * 2)
     const high = metrics.line + metrics.titleLine + metrics.padY * 2
@@ -178,29 +181,53 @@ describe('the label drawn into the frame of a film', () => {
     ])
   })
 
-  it('writes letters of 2.1 hundredths of the height: 15.12 pixels in a film 720 high and 22.68 in one 1080 high, the small line eight tenths of that', () => {
-    const fonts = (height: number): number[] => drawn(label, 1920, height).filter((line) => line.startsWith('text ')).map((line) => round(sizeOf(line.split(' | ')[3])))
+  it('writes letters of 2.8 hundredths of the height, the size of a caption for an audience: 20.16 pixels in a film 720 high and 30.24 in one 1080 high, the small line eight tenths of that', () => {
     expect([fonts(720), fonts(1080)]).toEqual([
-      [12.1, 15.12],
-      [18.14, 22.68],
+      [16.13, 20.16],
+      [24.19, 30.24],
     ])
   })
 
   it('cuts a name of 40 letters in a narrow film to one line that ends in three dots and fits the room of a caption', () => {
     const name = 'Harbour works along the far western quay'
     expect(name).toHaveLength(40)
-    const asked = drawn({ over: 'Phase 12 of 12', words: name }, 320, 240)
+    const asked = drawn({ over: 'Phase 12 of 12', words: name }, 320, 720)
     const [over, words] = texts(asked)
     expect(texts(asked)).toHaveLength(2)
     expect(over).toBe('Phase 12 of 12')
     expect(words.endsWith('…')).toBe(true)
     expect(name.startsWith(words.slice(0, -1).trimEnd())).toBe(true)
-    const metrics = captionMetrics(240, false)
+    const metrics = captionMetrics(720, true)
     const room = 320 - CAPTION_SIDES - metrics.padX * 2
     expect(words.length * metrics.font * 0.5).toBeLessThanOrEqual(room)
     // The panel is no wider than the room of a caption in that film.
     const [, , wide] = asked[1].slice(4).split(' ').map(Number)
     expect(wide).toBeLessThanOrEqual(320 - CAPTION_SIDES)
+  })
+
+  it('is a panel 78.14 pixels high in a film 720 high and 117.21 in one 1080 high, and never higher than 11 hundredths of a film from 720 high', () => {
+    expect([720, 1080].map(high)).toEqual([78.14, 117.21])
+    const shares = Array.from({ length: 37 }, (_, at) => high(720 + at * 40) / (720 + at * 40))
+    expect(Math.max(...shares)).toBeLessThanOrEqual(0.11)
+  })
+
+  it.each([360, 240, 120, 16])('makes the letters smaller in a film %i high: the panel is a fifth of the height, its lower edge 6 hundredths of it above the bottom, and the words stand a line under the small line', (height) => {
+    const asked = drawn(label, 1920, height)
+    const [, top, , tall] = asked[1].slice(4).split(' ').map(Number)
+    const [over, words] = asked.filter((line) => line.startsWith('text ')).map((line) => ({ size: sizeOf(line.split(' | ')[3]), base: Number(line.split(' | ')[1].split(' ')[1]) }))
+    expect([tall, round(top + tall)]).toEqual([round(height * 0.2), round(height * 0.94)])
+    expect(over.size).toBeGreaterThan(0)
+    expect(words.size).toBeCloseTo(over.size / 0.8, 5)
+    expect(words.base - over.base).toBeGreaterThan(words.size)
+    expect(words.base).toBeLessThan(top + tall)
+  })
+
+  it('writes letters of 18.58 pixels in a film 360 high, 12.38 in one 240 high and 0.83 in one 16 high, the small line eight tenths of that', () => {
+    expect([360, 240, 16].map(fonts)).toEqual([
+      [14.86, 18.58],
+      [9.91, 12.38],
+      [0.66, 0.83],
+    ])
   })
 
   it('holds a line to the 64 letters of a caption however wide the film is', () => {
