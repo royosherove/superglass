@@ -6,7 +6,7 @@ describe('the commands that stay with the person because they send a request to 
     const sends = Object.entries(AGENT_WAYS.ways)
       .filter(([, way]) => 'person' in way && way.person === 'sends')
       .map(([id]) => id)
-    expect(sends.sort()).toEqual(['diagram.checkLinked', 'diagram.previousLinked', 'diagram.updateLinked', 'flow.liveFeed', 'voice.answerOnce'])
+    expect(sends.sort()).toEqual(['diagram.checkLinked', 'diagram.previousLinked', 'diagram.updateLinked', 'flow.liveFeed', 'voice.answerOnce', 'voice.answerOnce.cartesia'])
     expect(PERSON_REASONS.sends).toBe('It sends a request to a host on the network.')
   })
 })

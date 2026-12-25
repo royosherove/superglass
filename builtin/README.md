@@ -240,8 +240,10 @@ A saved diagram keeps a shape's id, and a script or an agent may ask for a shape
 - In the Library a shape of a new pack comes first only for a word typed whole: its name, a word of its name
   or of its label, or one of its `words`. A word that is only begun stays with the shape that came first
   before (`cat` stays with Context graph, `catalog` finds Data catalog). Add the folder of a new pack at the
-  end of `CAME_LATER` in `src/model/arrivals.ts`. The pack's rows name each whole word that moved, with the
-  older shape, as `MOVED_IN_THE_LIBRARY` of `src/commands/palette/dataPlatformsLeads.test.ts` does.
+  end of `CAME_LATER` in `src/model/arrivals.ts`. For a new set of shapes in a cloud maker's pack, add its
+  first shape to the row of the pack in `MAKER_SETS` in `src/model/productShapes.ts`. The pack's rows name
+  each whole word that moved, with the older shape, as `MOVED_IN_THE_LIBRARY` of
+  `src/commands/palette/dataPlatformsLeads.test.ts` does.
 
 ## An icon set
 

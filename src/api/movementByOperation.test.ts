@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DOTS_UP_TO } from '../hoverFlow/large'
 import { DRAWN_WORDS } from '../look/dashesTravel'
+import { HALOS_MOST } from '../look/glow'
 import { MOVEMENT_WORDS } from '../look/fields'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
@@ -63,10 +64,11 @@ function rows(count: number, inside = false): ArchDocument {
 
 const ROWS = { label: 'Row' }
 
-/** The four lines of the answer, to the letter. */
+/** The five lines of the answer, to the letter. */
 const TRAVEL = (n: number): string => `${n} ${n === 1 ? 'connector now has' : 'connectors now have'} dashes that travel while the drawing is open in the app; a picture, a film, a saved file and an embedded page show ${n === 1 ? 'it' : 'them'} still.`
 const SOLID = (n: number): string => `${n} ${n === 1 ? 'connector keeps the word and stands still: its line is solid and has' : 'connectors keep the word and stand still: their lines are solid and have'} no dashes to move ("dash": "dashed" or "dotted" makes ${n === 1 ? 'it' : 'them'} move).`
-const NOT_DRAWN = (n: number, word: string): string => `${n} ${n === 1 ? 'connector keeps' : 'connectors keep'} "${word}", which this copy of the app does not draw yet: ${n === 1 ? 'its line stands' : 'their lines stand'} still.`
+const BREATHES = (n: number): string => `${n} ${n === 1 ? 'connector now has' : 'connectors now have'} a glow that breathes while the drawing is open in the app (a drawing shows 50 halos at the most, and none in dark ink on a light canvas); a picture, a film, a saved file and an embedded page show the glow still.`
+const NO_GLOW = (n: number): string => `${n} ${n === 1 ? 'connector keeps the word and stands still: its line has' : 'connectors keep the word and stand still: their lines have'} no glow ("glow": a number over 0 up to 1 makes ${n === 1 ? 'it' : 'them'} pulse).`
 const LARGE = (n: number): string => `${n} ${n === 1 ? 'connector keeps the word and stands still: it is' : 'connectors keep the word and stand still: they are'} in a diagram of more than 500 connectors, where no line moves.`
 
 /** The one sentence of the refusal, with the field as the operation names it and the value as any value is shown. */
@@ -101,11 +103,58 @@ describe('updateConnector sets how the line of a connector moves', () => {
     expect(warnings).toEqual([])
   })
 
-  it('keeps pulse, says it between quotation marks in the outline and counts it among those that stand', () => {
+  it('lays pulse on a line with no glow: the outline says it bare, the comparison says to pulse and the answer says why it stands', () => {
     const { doc, warnings } = run(still, moved('duct', 'pulse'))
     expect(doc.edges.duct.style.animate).toBe('pulse')
-    expect(looksOf(doc, 'duct')).toBe('(duct, dashed, movement "pulse")')
-    expect(warnings).toEqual([NOT_DRAWN(1, 'pulse')])
+    expect(looksOf(doc, 'duct')).toBe('(duct, dashed, movement pulse)')
+    expect(describeChanges(still, doc)).toEqual(['changed the movement of connector duct to pulse'])
+    expect(bytes(throughAFile(doc))).toBe(bytes(doc))
+    expect(warnings).toEqual([NO_GLOW(1)])
+  })
+
+  it('lays pulse on a line that glows: the answer says that its glow breathes, and names the most halos by the number of the drawing', () => {
+    const glowing = run(still, { op: 'updateConnector', connector: 'pipe', style: { glow: 0.6 } }).doc
+    const { doc, warnings } = run(glowing, moved('pipe', 'pulse'))
+    expect(looksOf(doc, 'pipe')).toContain('movement pulse')
+    expect(warnings).toEqual([BREATHES(1)])
+    expect(BREATHES(1)).toContain(`${HALOS_MOST} halos`)
+  })
+
+  it('counts pulse and a glow that one operation sends together among those that breathe, on a dashed line too', () => {
+    expect(run(still, { op: 'updateConnector', connector: 'pipe', style: { animate: 'pulse', glow: 0.6 } }).warnings).toContain(BREATHES(1))
+    const { doc, warnings } = run(still, { op: 'updateConnector', connector: 'duct', style: { animate: 'pulse', glow: 1 } })
+    expect(warnings).toContain(BREATHES(1))
+    expect(warnings.filter((line) => line.includes('dashes'))).toEqual([])
+    expect(doc.edges.duct.style.dash).toBe('dashed')
+  })
+
+  it('counts pulse as the drawing stands when the batch ends: a glow that a later operation takes off, and one that a later operation lays', () => {
+    const lit: Op = { op: 'updateConnector', connector: 'pipe', style: { animate: 'pulse', glow: 0.6 } }
+    expect(run(still, lit, { op: 'updateConnector', connector: 'pipe', style: { glow: null } }).warnings).toContain(NO_GLOW(1))
+    expect(run(still, lit, { op: 'updateConnector', connector: 'pipe', style: { glow: 0 } }).warnings).toContain(NO_GLOW(1))
+    expect(run(still, moved('pipe', 'pulse'), { op: 'updateConnector', connector: 'pipe', style: { glow: 0.3 } }).warnings).toContain(BREATHES(1))
+    expect(run(still, lit, moved('pipe', 'still')).warnings.filter((line) => /breathes|no glow/.test(line))).toEqual([])
+    expect(run(still, lit, moved('pipe', 'march')).warnings).toContain(SOLID(1))
+  })
+
+  it('keeps a word that a file says by hand and that this build does not draw: said between quotation marks, counted in no line, and replaced by a word that is sent', () => {
+    const kept = typed(still, 'duct', 'ripple')
+    expect(looksOf(kept, 'duct')).toBe('(duct, dashed, movement "ripple")')
+    const widened = run(kept, { op: 'updateConnector', connector: 'duct', style: { width: 3 } })
+    expect(widened.doc.edges.duct.style.animate).toBe('ripple')
+    expect(widened.warnings).toEqual(run(still, { op: 'updateConnector', connector: 'duct', style: { width: 3 } }).warnings)
+    expect(run(kept, moved('duct', 'march')).warnings).toEqual([TRAVEL(1)])
+  })
+
+  it('takes off the word still that a file says by hand, which no operation lays, and counts it in no line', () => {
+    const kept = typed(still, 'duct', 'still')
+    expect(kept.edges.duct.style.animate).toBe('still')
+    for (const word of ['still', null]) {
+      const { doc, warnings } = run(kept, moved('duct', word))
+      expect('animate' in doc.edges.duct.style).toBe(false)
+      expect(warnings).toEqual([])
+    }
+    expect(run(kept, moved('pipe', 'march'), { op: 'updateConnector', connector: 'duct', style: { width: 3 } }).warnings.filter((line) => line.includes('connector'))).toEqual([SOLID(1)])
   })
 
   it('never refuses a solid line: it keeps the word and the answer says why it stands', () => {
@@ -114,10 +163,12 @@ describe('updateConnector sets how the line of a connector moves', () => {
     expect(warnings).toEqual([SOLID(1)])
   })
 
-  it('answers by the list of the words that this build draws, for each word that is laid', () => {
+  it('lays no word but those that this build draws, and answers for each by what the word moves', () => {
     const laid = MOVEMENT_WORDS.filter((word) => run(still, moved('duct', word)).doc.edges.duct.style.animate === word)
     expect(laid).toHaveLength(MOVEMENT_WORDS.length - 1)
-    for (const word of laid) expect(run(still, moved('duct', word)).warnings).toEqual([DRAWN_WORDS.includes(word) ? TRAVEL(1) : NOT_DRAWN(1, word)])
+    expect([...laid]).toEqual(DRAWN_WORDS)
+    const says: Record<string, string> = { march: TRAVEL(1), pulse: NO_GLOW(1) }
+    for (const word of laid) expect(run(still, moved('duct', word)).warnings).toEqual([says[word]])
   })
 })
 
@@ -156,8 +207,8 @@ describe('updateWhere sets how the lines of the connectors that its rule finds m
   })
 
   it('says the lines in their order, each connector in one line, by the first reason that holds', () => {
-    const { warnings } = run(still, moved('pipe', 'pulse'), moved('hose', 'pulse'), moved('wire', 'march'), { op: 'updateConnector', connector: 'duct', style: { animate: 'march', dash: 'solid' } })
-    expect(warnings).toEqual([TRAVEL(1), SOLID(1), NOT_DRAWN(2, 'pulse')])
+    const { warnings } = run(still, moved('pipe', 'pulse'), { op: 'updateConnector', connector: 'hose', style: { animate: 'pulse', glow: 0.5 } }, moved('wire', 'march'), { op: 'updateConnector', connector: 'duct', style: { animate: 'march', dash: 'solid' } })
+    expect(warnings).toEqual([TRAVEL(1), SOLID(1), BREATHES(1), NO_GLOW(1)])
   })
 
   it('counts a connector as it stands when the batch ends: one that was stilled in no line, one that got dashes among those that travel', () => {
@@ -182,14 +233,23 @@ describe('updateWhere sets how the lines of the connectors that its rule finds m
     expect(warnings[0].length).toBeLessThanOrEqual(300)
   })
 
-  it('says four lines at the most, 1,200 letters together, however many operations name the field', () => {
+  it('says five lines at the most (travels, solid, breathes, no glow, large), each within 300 letters and 1,200 together, however many operations name the field', () => {
     const many = rows(40)
-    const each = Array.from({ length: 40 }, (_, at) => moved(`row${at}`, at % 2 === 0 ? 'march' : 'pulse'))
+    const each = Array.from({ length: 40 }, (_, at) => (at % 4 === 3 ? { op: 'updateConnector', connector: `row${at}`, style: { animate: 'pulse', glow: 0.5 } } : moved(`row${at}`, at % 2 === 0 ? 'march' : 'pulse')))
     const { warnings } = run(many, ...each, moved('pipe', 'march'))
-    expect(warnings).toEqual([TRAVEL(20), SOLID(1), NOT_DRAWN(20, 'pulse')])
-    const longest = [TRAVEL(40000), SOLID(40000), NOT_DRAWN(40000, 'pulse'), LARGE(40000)]
+    expect(warnings).toEqual([TRAVEL(20), SOLID(1), BREATHES(10), NO_GLOW(10)])
+    const longest = [TRAVEL(40000), SOLID(40000), BREATHES(40000), NO_GLOW(40000), LARGE(40000)]
     expect(longest.filter((line) => line.length > 300)).toEqual([])
     expect(longest.join('\n').length).toBeLessThanOrEqual(1200)
+  })
+
+  it(`counts a line that says pulse as the stage counts: at ${DOTS_UP_TO} connectors its glow breathes, at one more it stands as large, and with no glow it stands for that first`, () => {
+    const own = Object.keys(greenhouse().edges).length
+    const lit: Op = { op: 'updateWhere', connectors: ROWS, set: { style: { animate: 'pulse', glow: 0.5 } } }
+    const dark: Op = { op: 'updateWhere', connectors: ROWS, set: { style: { animate: 'pulse' } } }
+    expect(run(rows(DOTS_UP_TO - own), lit).warnings).toContain(BREATHES(DOTS_UP_TO - own))
+    expect(run(rows(DOTS_UP_TO - own + 1), lit).warnings).toContain(LARGE(DOTS_UP_TO - own + 1))
+    expect(run(rows(DOTS_UP_TO - own + 1), dark).warnings).toEqual([NO_GLOW(DOTS_UP_TO - own + 1)])
   })
 
   it('keeps the word on a band of a Sankey, does not refuse it and counts it in no line', () => {
@@ -198,6 +258,9 @@ describe('updateWhere sets how the lines of the connectors that its rule finds m
     const { doc, warnings } = run(sankey, moved(band, 'march'))
     expect(doc.edges[band].style.animate).toBe('march')
     expect(warnings).toEqual(run(sankey, { op: 'updateConnector', connector: band, style: { opacity: 0.9 } }).warnings)
+    const lit = run(sankey, { op: 'updateConnector', connector: band, style: { animate: 'pulse', glow: 0.5 } })
+    expect(lit.doc.edges[band].style.animate).toBe('pulse')
+    expect(lit.warnings.filter((line) => /breathes|no glow|keeps the word/.test(line))).toEqual([])
   })
 })
 

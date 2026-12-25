@@ -23,11 +23,13 @@ import { serverIsBehind } from './record-kept.ts'
  * recording of the drawing is kept. A script with a step that the reader refuses is answered 400 with the number
  * of the step, long before a film could be made; a script with no word of a recording beside it is refused too.
  * THE CASE AFTER IT NEEDS THAT SERVER TOO: with `viewport` beside the script the film has the size asked, 1920 by
- * 1080 for a slide, and with none the size of every day.
+ * 1080 for a slide, and with none the size of every day. AND SO DOES THE LAST: a script with a length of exactly
+ * 60 seconds, the longest that is filmed as a GIF, is answered a GIF of 900 pictures, and one of 61 seconds is
+ * refused in the sentence of that bound.
  *
  * RECORD_SCRIPT_LOOK=<a folder> keeps the first and the last picture of the GIF there, with what the case read;
- * of the film that the server made, the MP4 itself with its first, a middle and its last picture; and what the
- * films of the three sizes measured.
+ * of the film that the server made, the MP4 itself with its first, a middle and its last picture; what the
+ * films of the three sizes measured; and of the GIF of 60 seconds the file, its first and its last picture.
  */
 
 const SERVERS_PAGE = 'ui=0&mode=3d&app=basic'
@@ -234,9 +236,9 @@ test('The same script is filmed by the page as an MP4 of 90 pictures, and twice 
 const TOUR_AS_SENT = TOUR.steps.map(({ tick, actions }) => ({ at: tick / 30, actions }))
 
 /** What the export of the server answers a program that asks for a film of a script: the film, or the kind and the sentence of its refusal; with the seconds that it took. */
-async function filmAsked(request: APIRequestContext, drawing: string, options: object): Promise<{ status: number; said: string; bytes: Buffer; seconds: number }> {
+async function filmAsked(request: APIRequestContext, drawing: string, options: object, kind: 'mp4' | 'gif' = 'mp4'): Promise<{ status: number; said: string; bytes: Buffer; seconds: number }> {
   const began = Date.now()
-  const answer = await request.post(`/api/diagrams/${drawing}/export`, { data: { format: 'mp4', options }, timeout: 0 })
+  const answer = await request.post(`/api/diagrams/${drawing}/export`, { data: { format: kind, options }, timeout: 0 })
   const bytes = await answer.body()
   const seconds = (Date.now() - began) / 1000
   return { status: answer.status(), said: answer.ok() ? '' : String((JSON.parse(bytes.toString('utf8')) as { error?: unknown }).error), bytes, seconds }
@@ -366,6 +368,41 @@ test('With viewport beside the script, the export of the server films the same t
 
     const look = process.env.RECORD_SCRIPT_LOOK
     if (look) writeFileSync(join(look, 'sizes.json'), JSON.stringify({ slide, odd, usual }))
+  } finally {
+    await request.delete(`/api/diagrams/${id}`)
+  }
+})
+
+/** The whole quay at Ebb for 59 seconds, then the buoy at Flood: two steps as a program sends them. */
+const MINUTE_AS_SENT = [
+  { at: 0, actions: [{ type: 'view', phase: 'p_ebb' }, pose([40, 610, 690], [40, 0, 30])] },
+  { at: 59, actions: [{ type: 'view', phase: 'p_flood' }, pose([330, 250, 400], [320, 0, 120])] },
+]
+
+/** The bound of time of the case that asks 900 pictures as a GIF, beside whatever else the server films. */
+const GIF_OF_A_MINUTE_MS = 300_000
+
+test('With a length of exactly 60 seconds, the export of the server films a script of two steps as a GIF of 900 pictures; with 61 seconds it is refused with 400 in the sentence of the bound', async ({ page, request }) => {
+  test.skip(!(await serverIsBehind(request)), 'the app’s server makes the film in a page of its own, and none answers behind this address')
+  test.setTimeout(GIF_OF_A_MINUTE_MS)
+  const id = await quaySaved(request)
+  try {
+    // A small page, so that 900 pictures cost little.
+    const asked = (duration: number) => filmAsked(request, id, { what: 'recording', script: MINUTE_AS_SENT, duration, viewport: { width: 320, height: 200 } }, 'gif')
+    const film = await asked(60)
+    expect([film.status, film.said]).toEqual([200, ''])
+    expect(picturesOfGif(film.bytes)).toBe(900)
+    const longer = await asked(61)
+    expect([longer.status, longer.said]).toEqual([400, 'The film of a script is 120 seconds at the most, 60 as a gif.'])
+
+    const look = process.env.RECORD_SCRIPT_LOOK
+    if (!look) return
+    // The decoder of pictures is had on a page of this computer; the answer of the server's health is one, and no page of the app.
+    await page.goto('/api/health')
+    writeFileSync(join(look, 'minute.gif'), film.bytes)
+    writeFileSync(join(look, 'minute-first.png'), await pictureOfGif(page, film.bytes, 0))
+    writeFileSync(join(look, 'minute-last.png'), await pictureOfGif(page, film.bytes, 899))
+    writeFileSync(join(look, 'minute.json'), JSON.stringify({ status: film.status, pictures: picturesOfGif(film.bytes), bytes: film.bytes.length, seconds: film.seconds, refused: [longer.status, longer.said], refusedSeconds: longer.seconds }))
   } finally {
     await request.delete(`/api/diagrams/${id}`)
   }

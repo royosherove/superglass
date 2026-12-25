@@ -8,12 +8,14 @@ import type { ArchDocument } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { personZooms } from '../interaction/viewAtHand'
+import { haloWearersNow } from '../look/wearers'
 import { useLayersAway } from './layersAway'
-import { marchStands, marchSteps, pageHoldsStill, someLineTravels } from './march'
+import { marchStands, marchSteps, pageHoldsStill, someHaloBreathes, someLineTravels } from './march'
 
 /**
- * The one clock of the dashes that travel: the steps of march.ts on the stage of the app, its clock and its
- * timer, told whatever may hold the lines or let them go. It writes into no store and into no drawing.
+ * The one clock of the dashes that travel and of the glows that breathe: the steps of march.ts on the stage of
+ * the app, its clock and its timer, told whatever may hold the lines or let them go. It writes into no store and
+ * into no drawing.
  */
 
 /** What a person does that keeps the lines from resting, heard on the window: that it came, never what it was. */
@@ -102,6 +104,10 @@ export function MarchDriver() {
   const [still] = useState(pageHoldsStill)
   const doc = useDoc((s) => s.doc)
   const away = useLayersAway(doc)
-  const travels = useMemo(() => !still && someLineTravels(doc, away), [still, doc, away])
-  return travels ? <Marching /> : null
+  // Who wears a halo turns with the selection: a glowing line past the bound that is selected begins to breathe.
+  const selection = useUI((s) => s.selection)
+  // The wearers of the moment are chosen from the drawing and the selection in hand, which this asks again for.
+  // oxlint-disable-next-line react/exhaustive-deps
+  const moves = useMemo(() => !still && (someLineTravels(doc, away) || someHaloBreathes(doc, away, haloWearersNow().connectors)), [still, doc, away, selection])
+  return moves ? <Marching /> : null
 }

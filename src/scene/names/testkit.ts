@@ -33,7 +33,8 @@ export function layoutSaid(layout: NameLayout): { names: unknown[]; why: unknown
  * What a layout of a drawing costs, by a count and not by the clock: how many boxes it holds the places of its
  * names against. Each read of a shape's box, of a box that stands before every name and of a name that stands
  * already is counted, by the stage and the layout it is handed; the layout itself counts nothing. `shapes`: the
- * reads of the shapes' boxes alone. The same figures on every machine.
+ * reads of the shapes' boxes alone. A tag that stays in a single picture is counted as a box that stands before a
+ * name. The same figures on every machine.
  */
 export function boxesHeld(asks: readonly NameAsk[], stage: NameStage, opts: NameOptions = {}): { all: number; shapes: number; layout: NameLayout } {
   let shapes = 0
@@ -54,6 +55,7 @@ export function boxesHeld(asks: readonly NameAsk[], stage: NameStage, opts: Name
     }
   }
   const before = countingList(stage.before, () => void (others += 1))
-  const layout = layOutNames(asks, { ...stage, shapes: counted, before }, { ...opts, from: { names, cover: new Map(), why: new Map() } })
+  const tagsStand = stage.tagsStand && { ...stage.tagsStand, boxes: countingList(stage.tagsStand.boxes, () => void (others += 1)) }
+  const layout = layOutNames(asks, { ...stage, shapes: counted, before, tagsStand }, { ...opts, from: { names, cover: new Map(), why: new Map() } })
   return { all: shapes + others, shapes, layout }
 }

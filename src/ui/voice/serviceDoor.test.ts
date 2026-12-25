@@ -5,20 +5,14 @@ import type { LineNews } from '../../voice/aloud/player'
 import { pageSounder, serviceDoor } from './serviceDoor'
 
 const json = (value: unknown, status = 200): Response => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } })
-const SERVICES = {
-  providers: [
-    { id: 'asleep', name: 'Asleep', keeps: '', ready: false, missing: 'A key.' },
-    { id: 'elevenlabs', name: 'Stand-in', keeps: '', ready: true },
-  ],
-}
 const VOICES = { voices: [{ id: 'voice_one', name: 'One', language: 'en' }, { id: 'voice_two', name: 'Two', language: 'en' }] }
 
-/** A server of the two routes that the row answers, and a sounder that makes no sound. */
-function server(answers: { services?: () => Response | never; voices?: () => Response } = {}) {
+/** A server of the routes that a row asks, and a sounder that makes no sound. The list of the services answers too: no press asks it. */
+function server(answers: { voices?: () => Response } = {}) {
   const asked: { path: string; init?: RequestInit }[] = []
   const fetch = async (path: string, init?: RequestInit): Promise<Response> => {
     asked.push({ path, init })
-    if (path === '/api/voice/voices') return (answers.services ?? (() => json(SERVICES)))()
+    if (path === '/api/voice/voices') return json({ providers: [{ id: 'elevenlabs', name: 'Stand-in', keeps: '', ready: true }] })
     if (path.startsWith('/api/voice/voices?')) return (answers.voices ?? (() => json(VOICES)))()
     return new Response(Uint8Array.from([1, 2]), { headers: { 'content-type': 'audio/mpeg' } })
   }
@@ -27,50 +21,56 @@ function server(answers: { services?: () => Response | never; voices?: () => Res
 }
 
 describe('the door of the page to the speech service of its server', () => {
-  it('has the sound ready inside the press, then asks the services and one page of the voices of the first that is ready', async () => {
+  it('has the sound ready inside the press, then asks one page of the voices of the service of its row, and never the list of the services', async () => {
     const { asked, sounder, door } = server()
     const speaker = door.speaker()
-    expect([sounder.readied, asked.map((one) => one.path)]).toEqual([1, ['/api/voice/voices']])
+    expect([sounder.readied, asked.map((one) => one.path)]).toEqual([1, ['/api/voice/voices?provider=elevenlabs']])
     expect(typeof (await speaker)).toBe('object')
-    expect(asked.map((one) => one.path)).toEqual(['/api/voice/voices', '/api/voice/voices?provider=elevenlabs'])
+    expect(asked.map((one) => one.path)).toEqual(['/api/voice/voices?provider=elevenlabs'])
     expect(asked.every((one) => one.init?.cache === 'no-store')).toBe(true)
   })
 
-  it('asks no list at a later press: the first voice is kept for the visit', async () => {
+  it('asks no page at a later press: the first voice is kept for the visit', async () => {
     const { asked, sounder, door } = server()
     await door.speaker()
     await door.speaker()
-    expect([sounder.readied, asked.length]).toEqual([2, 2])
+    expect([sounder.readied, asked.length]).toEqual([2, 1])
   })
 
-  it('sends a line as one request whose body holds provider, voice and text alone, under a hand of its own name', async () => {
+  it('keeps a voice for each service: each row asks one page of its own service, once, and a call that names no service is the call of the first', async () => {
+    const { asked, door } = server()
+    const second = await door.speaker('cartesia')
+    const first = await door.speaker()
+    expect([await door.speaker('cartesia'), await door.speaker('elevenlabs')]).toEqual([second, first])
+    expect(second).not.toBe(first)
+    expect(asked.map((one) => one.path)).toEqual(['/api/voice/voices?provider=cartesia', '/api/voice/voices?provider=elevenlabs'])
+  })
+
+  it.each(['elevenlabs', 'cartesia'] as const)('sends a line as one request whose body holds provider, voice and text alone, under a hand of its own name: the row of %s', async (provider) => {
     const { asked, sounder, door } = server()
-    const speaker = await door.speaker()
+    const speaker = await door.speaker(provider)
     if (typeof speaker === 'string') throw new Error(speaker)
     const told: LineNews[] = []
     speaker.speak('Added Gate after Builder.', (news) => told.push(news))
     await vi.waitFor(() => expect(sounder.played).toBe(1))
-    const { path, init } = asked[2]
+    const { path, init } = asked[1]
     const headers = new Headers(init?.headers)
-    expect([asked.length, path, init?.method, init?.cache, headers.get('content-type')]).toEqual([3, '/api/voice/aloud', 'POST', 'no-store', 'application/json'])
-    expect(JSON.parse(String(init?.body))).toEqual({ provider: 'elevenlabs', voice: 'voice_one', text: 'Added Gate after Builder.' })
+    expect([asked.length, path, init?.method, init?.cache, headers.get('content-type')]).toEqual([2, '/api/voice/aloud', 'POST', 'no-store', 'application/json'])
+    expect(JSON.parse(String(init?.body))).toEqual({ provider, voice: 'voice_one', text: 'Added Gate after Builder.' })
     expect(headers.get(headerNames('client')[0])).toMatch(/^aloud-[a-z0-9]+$/)
     expect([init?.signal?.aborted, told]).toEqual([false, ['began']])
   })
 
-  it('follows no redirect: the two lists and the line are each asked so that a redirect is a fault', async () => {
+  it('follows no redirect: the page of voices and the line are each asked so that a redirect is a fault', async () => {
     const { asked, sounder, door } = server()
     const speaker = await door.speaker()
     if (typeof speaker === 'string') throw new Error(speaker)
     speaker.speak('Added Gate after Builder.', () => {})
     await vi.waitFor(() => expect(sounder.played).toBe(1))
-    expect(asked.map((one) => one.init?.redirect)).toEqual(['error', 'error', 'error'])
+    expect(asked.map((one) => one.init?.redirect)).toEqual(['error', 'error'])
   })
 
-  it.each<[string, 'services' | 'voices']>([
-    ['of services', 'services'],
-    ['of voices', 'voices'],
-  ])('reads a list %s under the bound of bytes of a sound: a longer one is ended and told as failed', async (_name, which) => {
+  it('reads a page of voices under the bound of bytes of a sound: a longer one is ended and told as failed', async () => {
     const PIECE = 1 << 20
     const read = { pieces: 0, ended: 0 }
     /** A list of four megabytes more than the bound, a megabyte a piece: it ends by itself, so that no reader of it reads on for ever. */
@@ -90,11 +90,11 @@ describe('the door of the page to the speech service of its server', () => {
         ),
         { headers: { 'content-type': 'application/json' } },
       )
-    expect(await server({ [which]: long }).door.speaker()).toBe('failed')
+    expect(await server({ voices: long }).door.speaker()).toBe('failed')
     expect([read.pieces, read.ended]).toEqual([MOST_SOUND_BYTES / PIECE + 1, 1])
   })
 
-  it('reads no byte of a list that says a length over that bound', async () => {
+  it('reads no byte of a page of voices that says a length over that bound', async () => {
     const read = { pieces: 0, ended: 0 }
     const long = (): Response =>
       new Response(
@@ -108,24 +108,21 @@ describe('the door of the page to the speech service of its server', () => {
         ),
         { headers: { 'content-type': 'application/json', 'content-length': String(MOST_SOUND_BYTES + 1) } },
       )
-    expect(await server({ services: long }).door.speaker()).toBe('failed')
+    expect(await server({ voices: long }).door.speaker()).toBe('failed')
     expect([read.pieces, read.ended]).toEqual([0, 1])
   })
 
-  it.each<[string, () => Response]>([
-    ['it has none', () => json({ providers: [] })],
-    ['none of them is ready', () => json({ providers: [SERVICES.providers[0]] })],
-  ])('says that the server has no service that is ready where %s, and asks again at the next press', async (_name, services) => {
-    const { asked, door } = server({ services })
-    expect([await door.speaker(), await door.speaker(), asked.length]).toEqual(['none', 'none', 2])
+  it('says that the server has no such service where it answers 404 for the page of voices, keeps nothing, and asks again at the next press', async () => {
+    const { asked, door } = server({ voices: () => json({ error: 'This server has no such speech service.' }, 404) })
+    expect([await door.speaker(), await door.speaker(), asked.map((one) => one.path)]).toEqual(['none', 'none', ['/api/voice/voices?provider=elevenlabs', '/api/voice/voices?provider=elevenlabs']])
   })
 
   it.each<[string, Parameters<typeof server>[0]]>([
-    ['the server refuses the list', { services: () => json({ error: 'Not for this page.' }, 403) }],
-    ['the server has had its lists of the minute', { services: () => json({ error: 'Wait.', wait: 1000 }, 429) }],
-    ['the list is no list', { services: () => new Response('<p>providers</p>', { headers: { 'content-type': 'text/html' } }) }],
-    ['the list names no services', { services: () => json({ voices: [] }) }],
-    ['the server does not answer', { services: () => {
+    ['the server refuses the page', { voices: () => json({ error: 'Not for this page.' }, 403) }],
+    ['the server has had its lists of the minute', { voices: () => json({ error: 'Wait.', wait: 1000 }, 429) }],
+    ['the page is no list', { voices: () => new Response('<p>voices</p>', { headers: { 'content-type': 'text/html' } }) }],
+    ['the page names no voices', { voices: () => json({ providers: [] }) }],
+    ['the server does not answer', { voices: () => {
       throw new Error('no answer')
     } }],
     ['the service does not list its voices', { voices: () => json({ error: 'The speech service failed.' }, 502) }],

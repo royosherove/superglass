@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
+import { NO_TEXT_PLATE } from '../../model/colors'
 import { BASIC_KINDS, createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
 import type { ArchDocument, EdgeItem, NodeItem } from '../../model/types'
 import { buildPdf } from '../pdf'
@@ -24,6 +25,22 @@ describe('soundNode / soundEdge', () => {
     const bad = createEdge({ id: 'e', source: 'a', target: 'b', label: 'x' })
     Object.assign(bad.style, { textColor: 'red', textBackground: 7 })
     expect(['textColor', 'textBackground'].filter((key) => key in soundEdge(bad).style)).toEqual([])
+  })
+
+  it('keeps the word by which a connector says that no plate is drawn under its text where it is that word itself, and leaves anything else out', () => {
+    const styleSaying = (textPlate: unknown): EdgeItem['style'] => {
+      const edge = createEdge({ id: 'e', source: 'a', target: 'b', label: 'x' })
+      Object.assign(edge.style, { textPlate })
+      return soundEdge(edge).style
+    }
+    expect(styleSaying(NO_TEXT_PLATE).textPlate).toBe(NO_TEXT_PLATE)
+    const capital = NO_TEXT_PLATE[0].toUpperCase() + NO_TEXT_PLATE.slice(1)
+    const others: unknown[] = [capital, NO_TEXT_PLATE.toUpperCase(), ` ${NO_TEXT_PLATE}`, 'outline', '', 7, true, null, {}, [NO_TEXT_PLATE], { toString: () => NO_TEXT_PLATE }, 'constructor', '__proto__', 'toString', 'hasOwnProperty']
+    expect(others.filter((other) => 'textPlate' in styleSaying(other))).toEqual([])
+    // A word that the style only inherits is not a word of the connector.
+    const inherits = createEdge({ id: 'e', source: 'a', target: 'b', label: 'x' })
+    inherits.style = Object.assign(Object.create({ textPlate: NO_TEXT_PLATE }), inherits.style)
+    expect('textPlate' in soundEdge(inherits).style).toBe(false)
   })
 
   it('repairs numbers that are missing, not finite or out of range', () => {

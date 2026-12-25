@@ -67,7 +67,7 @@ export const ACCOUNT_ID_IS = `the id of the account that the zone stands for, as
 const SHAPE_ACCOUNT_ID = `accountId (for an account zone: ${ACCOUNT_ID_IS})`
 const SHAPE_MARK = 'mark {color, glyph (an icon in place of its kind\'s), form: dot|diamond|triangle} (what leaves the shape is drawn this way through every later shape)'
 /** How the line of a connector moves, said after its name: the three words of an operation and what each does. */
-export const MOVEMENT_IS = 'march, pulse or still (how its line moves while the drawing is open in the app: march makes the dashes of a dashed or dotted line travel, pulse is kept and not drawn yet, still or null takes the word off; a picture and a saved file show every line still)'
+export const MOVEMENT_IS = 'march, pulse or still (how its line moves while the drawing is open in the app: march makes the dashes of a dashed or dotted line travel, pulse makes the glow of a line that has one breathe, still or null takes the word off; a picture and a saved file show every line still)'
 
 const LINE_STYLE = 'style {color, width, dash: solid|dashed|dotted, arrowStart, arrowEnd: none|arrow|dot|bar (a short line across the end) or null (on a connector that stands: the head goes back to the app), opacity, glow: ' + GLOW_IS + ', animate: ' + MOVEMENT_IS + ', fontSize: 1 to 1000 (the size of the label; null goes back to the size of the drawing), textColor, textBackground: #rgb or #rrggbb (the colour of the label and of the plate under it; null goes back to the usual colour), textPlate: none (no plate under the label; null draws the plate again)}'
 const LINE_FLOW = 'flow {enabled, speed, weight, color, size}'

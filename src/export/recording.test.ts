@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FIND_A_COMMAND } from '../commands/defs/help'
 import { registerCommands, unregisterCommands } from '../commands/registry'
+import { seeded } from '../definition/testing'
 import { createDocument } from '../model/defaults'
 import type { CameraPose, Phase, Selection } from '../model/types'
 import { drawMark, markAt } from '../record/pointerMark'
@@ -25,7 +26,7 @@ import { MODES, RECORDINGS_COMMAND } from '../ui/modes/words'
 import { NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, SAVING_STOPPED, STAGE_IS_HELD } from '../ui/record/recordWords'
 import * as download from './download'
 import { drawLabel, labelAt } from './filmLabel'
-import { STORY_LIMITS } from './filmLimits'
+import { STORY_LIMITS, storyLimit } from './filmLimits'
 import { commandSaid, filmTake, frameMs, learnMs, NO_COPY_FOR_LABEL, NO_COPY_FOR_POINTER, planTakeFilm, saveTakeFilm, stageInFilm, TAKE_FILM, TAKE_FILM_FIRST, TAKE_KINDS, takeRefused, takeTooLong } from './recording'
 import type { TakeFilmChoice } from './recording'
 import { BOXES_READ_AT_MOST, filmMeasured, headOfFilm, keptHeadAsText, keptHeadOfText, notOfSlideKind } from './testing/filmMeasured'
@@ -234,6 +235,40 @@ describe('the film of a take as a plan', () => {
     expect(TAKE_MOST_MS).toBeLessThanOrEqual(most)
     expect(TAKE_FILM.fps).toBe(TAKE_RATE)
     expect(planTakeFilm(TAKE_MOST_MS, CANVAS).frames).toBeLessThanOrEqual(STORY_LIMITS.frames)
+  })
+
+  /** The length of the take that a script of 1,800 pictures ends with: each a thirtieth of a second and a millionth of a millisecond. */
+  const SCRIPTED_MINUTE = 60_000.0018
+
+  it('holds a take by its whole milliseconds: the part of a length under one does not count, at one minute as a GIF and at ten as an MP4 or a WebM', () => {
+    const minute = STORY_LIMITS.gifSeconds * 1000
+    const most = STORY_LIMITS.seconds * 1000
+    expect([SCRIPTED_MINUTE, minute + 0.5, minute + 0.999].map((length) => takeRefused(length, 'gif'))).toEqual([null, null, null])
+    expect(takeRefused(minute + 1, 'gif')).toBe(takeTooLong('gif'))
+    for (const kind of ['mp4', 'webm'] as const) {
+      expect([most + 0.018, most + 0.5].map((length) => takeRefused(length, kind))).toEqual([null, null])
+      expect(takeRefused(most + 1, kind)).toBe(takeTooLong(kind))
+    }
+    expect(planTakeFilm(SCRIPTED_MINUTE, CANVAS, { kind: 'gif', size: 'recorded' }).frames).toBe(900)
+    expect(takeRefused(0.5)).toBeNull()
+  })
+
+  it.each(TAKE_KINDS)('answers 2,000 lengths as before the whole milliseconds counted, but for those under one millisecond past the bound, which plan no more pictures than the bound: %s', (kind) => {
+    const bound = storyLimit(kind) * 1000
+    /** The rule as it stood. */
+    const stood = (length: number): string | null => (!(length > 0) ? NOTHING_RECORDED : length > bound ? takeTooLong(kind) : null)
+    const pictures = (length: number): number => planTakeFilm(length, CANVAS, { kind, size: 'recorded' }).frames
+    const random = seeded(2966)
+    const elevenMinutes = 11 * 60_000
+    // Four of five anywhere, whole and with a fraction in turn; one of five within two milliseconds of the bound.
+    const lengths = Array.from({ length: 2000 }, (_, index) => {
+      if (index % 5 === 4) return bound - 2 + random() * 4
+      return index % 2 === 0 ? Math.floor(random() * elevenMinutes) : random() * elevenMinutes
+    })
+    const anew = lengths.filter((length) => takeRefused(length, kind) !== stood(length))
+    expect(anew.length).toBeGreaterThan(40)
+    expect(anew.filter((length) => !(takeRefused(length, kind) === null && length > bound && length < bound + 1 && pictures(length) <= pictures(bound)))).toEqual([])
+    expect(pictures(bound)).toBe(kind === 'gif' ? 900 : 18_000)
   })
 })
 
@@ -510,6 +545,23 @@ describe.each(
     useDoc.getState().cancel()
     await expect(filmTake({ ...take, length: 0 }, choice)).rejects.toThrow(NOTHING_RECORDED)
     expect(made.sinks.length).toBe(1)
+  })
+
+  it('rejects with the status 400 and its sentence where the take is too long for the kind or has no length, and touches nothing; a rejection for another reason bears no status', async () => {
+    const take = personOnStage(work)
+    const before = person()
+    await expect(filmTake({ ...take, length: storyLimit(kind) * 1000 + 1 }, choice)).rejects.toMatchObject({ message: takeTooLong(kind), status: 400 })
+    await expect(filmTake({ ...take, length: 0 }, choice)).rejects.toMatchObject({ message: NOTHING_RECORDED, status: 400 })
+    expect([made.sinks.length, made.captures.length]).toEqual([0, 0])
+    expectSame(before, person())
+    made.cannot = [kind]
+    const cannotWrite: unknown = await filmTake(take, choice).catch((error: unknown) => error)
+    made.cannot = []
+    useDoc.getState().begin()
+    const held: unknown = await filmTake(take, choice).catch((error: unknown) => error)
+    useDoc.getState().cancel()
+    expect([cannotWrite, held].map((error) => [error instanceof Error, Object.hasOwn(error as Error, 'status')])).toEqual([[true, false], [true, false]])
+    expect((held as Error).message).toBe(STAGE_IS_HELD)
   })
 })
 

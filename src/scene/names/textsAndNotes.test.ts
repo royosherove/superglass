@@ -9,13 +9,14 @@ import { boxesMeet, layOutNames, NAME_AIR, NAME_CLEAR, namePlaces } from './name
 import type { NameAsk, NameLayout, NameOptions, NamePlace, NameStage } from './nameRules'
 import captureSource from '../../export/capture.ts?raw'
 import pictureExport from '../../export/image.ts?raw'
+import filmExport from '../../export/scriptFilm.ts?raw'
 import storyExport from '../../export/story/capture.ts?raw'
 import clipExport from '../../export/video.ts?raw'
 import drawing from './ShapeNames.tsx?raw'
 import { FLOAT_GAP, LABEL_LIFT, TAG_PAD_X, TAG_PAD_Y, tagBorder } from '../nodes/labelLayout'
 import { fontVariant, layoutText } from '../nodes/textFit'
 import { boxesHeld, walledIn } from './testkit'
-import { notesStoodOn, tagsOverWords, tagStanding, textAndNoteBoxes, wordsSeen, wordsStanding } from './textsAndNotes'
+import { notesStoodOn, tagsOverTags, tagsOverWords, tagStanding, textAndNoteBoxes, wordsSeen, wordsStanding } from './textsAndNotes'
 import type { LabelView, WordsShown } from './textsAndNotes'
 import reckoning from './textsAndNotes.ts?raw'
 
@@ -98,8 +99,8 @@ describe('the names’ drawing, of a name that is large enough on its tag', () =
     expect(drawing).toContain('const tag = named.small || !picture ? null : tagSeen(node, base)\n      if (!named.small && !tag) continue\n')
     // The word is said round a picture alone, before its capture begins and until it has ended.
     expect(pictureExport).toMatch(/stillPicture\(true\)\n\s+else workStill\(true\)\n[\s\S]*await beginCapture\([\s\S]*stillPicture\(false\)\n\s+workStill\(false\)\n/)
-    // No recorder of a clip, no picture of a story and nothing of a capture itself says it, whatever time its first drawings take.
-    for (const source of [clipExport, storyExport, captureSource]) expect(source).not.toMatch(/\b(stillPicture|workStill)\(/)
+    // No recorder of a clip, no film of a script, no picture of a story and nothing of a capture itself says it, whatever time its first drawings take.
+    for (const source of [clipExport, filmExport, storyExport, captureSource]) expect(source).not.toMatch(/\b(stillPicture|workStill)\(/)
   })
 
   it('shows the name that stands for a tag whole at once: a picture has no later drawing to fade it in', () => {
@@ -108,14 +109,25 @@ describe('the names’ drawing, of a name that is large enough on its tag', () =
 
   it('lays it among the asked names only where its tag meets words, and its label then leaves whole, whatever it holds', () => {
     expect(drawing.match(/tagsOverWords\(/g)).toHaveLength(1)
-    expect(drawing).toContain('state.gave = tagsOverWords(onTags, notes)\n    for (const { id, rank } of onTags) {\n      if (state.gave.has(id)) {\n        ranks.push(rank)\n')
+    expect(drawing).toContain('state.gave = tagsOverWords(onTags, notes)\n')
+    expect(drawing).toContain('state.gave = tagsStand.clear\n    for (const { id, rank } of onTags) {\n      if (state.gave.has(id)) {\n        ranks.push(rank)\n')
     expect(drawing).toContain('labelStays: named.labelStays && !tag,\n')
     expect(drawing).toContain('const left = named.labelStays && !state.gave.has(named.id) ? 1 : 1 - next.shown\n')
+  })
+
+  it('holds the tags against each other once, behind the words, and hands the answer whole to the stage of the layout', () => {
+    expect(drawing.match(/tagsOverTags\(/g)).toHaveLength(1)
+    expect(drawing).toContain('const tagsStand = tagsOverTags(onTags, state.gave, { width, height })\n    state.gave = tagsStand.clear\n')
+    expect(drawing.indexOf('tagsOverTags(')).toBeGreaterThan(drawing.indexOf('state.gave = tagsOverWords(onTags, notes)\n'))
+    expect(drawing).toContain(', tagsStand, ownNotes: notesStoodOn(asks, notes, state.gave) }')
+    expect(drawing.match(/\btagsStand\b/g)).toHaveLength(3)
   })
 })
 
 /** A page of 932 by 614 px. */
 const FRAME = { width: 932, height: 614 }
+/** The most boxes that the walk over 2,000 tags that all stand apart holds a tag against. */
+const APART_MOST = 40_000
 type Words = { id: ID; box: Box; kind?: 'text' | 'note' }
 /** A readable name of 48 by 11 px that lies under its shape. */
 const name = (id: ID, shape: Box, more: Partial<NameAsk> = {}): NameAsk => ({ id, width: 48, height: 11, lies: 'under', shape, ...more })
@@ -486,6 +498,183 @@ describe('the names on tags that give way to the words of a text or a note', () 
     const home = name('home', HOME, { lies: 'face', upright: true })
     const walls = [at(home, 'over'), at(home, 'under'), at(home, 'right'), at(home, 'left'), HOME].map((where, index) => ({ id: `wall-${index}`, box: where }))
     expect(laid([home], walls).names.has('home')).toBe(false)
+  })
+})
+
+describe('the names on tags that give way to a tag that stays', () => {
+  /** A shape of 60 by 40 px and its tag of 50 by 16 px over it. */
+  const tagged = (id: ID, x: number, y: number) => ({ id, shape: box(x, y, 60, 40), tag: box(x + 5, y - 24, 50, 16) })
+  const NOBODY: ReadonlyMap<ID, readonly Box[]> = new Map()
+  const said = (tags: ReadonlyArray<{ id: ID; tag: Box }>, gave = NOBODY, frame = FRAME) => {
+    const stand = tagsOverTags(tags, gave, frame)
+    return { gave: [...stand.clear], stay: stand.boxes }
+  }
+
+  it('of two tags that meet the later gives way to the earlier, which stays; two apart stay both, and so do two that only share an edge', () => {
+    const first = tagged('first', 100, 100)
+    const second = tagged('second', 130, 108)
+    expect(said([first, second])).toEqual({ gave: [['second', [first.tag]]], stay: [first.tag] })
+    // Apart: nobody gives way, and the stage of the layout is handed no tag.
+    expect(said([first, tagged('far', 400, 100)])).toEqual({ gave: [], stay: [] })
+    // The second begins where the first ends: by `boxesMeet` with no air two boxes that share an edge do not meet.
+    const beside = tagged('beside', 150, 100)
+    expect(beside.tag.x).toBe(first.tag.x + first.tag.width)
+    expect(said([first, beside])).toEqual({ gave: [], stay: [] })
+  })
+
+  it('in a row of three, the second on the first and the third on the second alone, the second alone gives way', () => {
+    const [first, second, third] = [tagged('first', 100, 100), tagged('second', 140, 100), tagged('third', 180, 100)]
+    expect(boxesMeet(third.tag, first.tag)).toBe(false)
+    expect(said([first, second, third])).toEqual({ gave: [['second', [first.tag]]], stay: [first.tag, third.tag] })
+  })
+
+  it('of five on one spot four give way, each to the first', () => {
+    const five = ['a', 'b', 'c', 'd', 'e'].map((id) => tagged(id, 300, 200))
+    expect(said(five)).toEqual({ gave: ['b', 'c', 'd', 'e'].map((id) => [id, [five[0].tag]]), stay: [five[0].tag] })
+  })
+
+  it('a tag that gave way to words sends no later tag away, and gives way once: with the words that it met', () => {
+    const [first, second, third] = [tagged('first', 100, 100), tagged('second', 140, 100), tagged('third', 180, 100)]
+    const words = box(150, 60, 40, 30)
+    const toWords = new Map([['second', [words]]])
+    // The third meets the second alone, and the second does not stay: the third stays. The second meets the first, which stays.
+    expect(said([first, second, third], toWords)).toEqual({ gave: [['second', [words]]], stay: [first.tag, third.tag] })
+    // The same where the tag that stays comes later in the drawing than the one that gave way to words.
+    expect(said([second, third], toWords)).toEqual({ gave: [['second', [words]]], stay: [third.tag] })
+    // A tag that gave way to words and meets no tag: the stage of the layout is handed no tag.
+    expect(said([first, tagged('far', 400, 300)], new Map([['far', [words]]]))).toEqual({ gave: [['far', [words]]], stay: [] })
+  })
+
+  it('later is later in the list that is handed in: the same tags the other way round give the other one', () => {
+    const [first, second] = [tagged('first', 100, 100), tagged('second', 130, 108)]
+    expect(said([second, first])).toEqual({ gave: [['first', [second.tag]]], stay: [second.tag] })
+  })
+
+  it('a tag that is seen wholly outside the frame neither stays nor gives way', () => {
+    const [out, also] = [tagged('out', FRAME.width + 10, 100), tagged('also', FRAME.width + 30, 104)]
+    expect(boxesMeet(out.tag, also.tag)).toBe(true)
+    expect(said([out, also])).toEqual({ gave: [], stay: [] })
+    // One that reaches into the frame stays, and one outside that meets it is not asked.
+    const rim = tagged('rim', FRAME.width - 20, 100)
+    expect(said([rim, out, tagged('on-rim', FRAME.width - 40, 104)])).toEqual({ gave: [['on-rim', [rim.tag]]], stay: [rim.tag] })
+    // A tag with a side that is no number is seen nowhere.
+    expect(said([{ id: 'none', tag: box(Number.NaN, 100) }, { id: 'other', tag: box(Number.NaN, 100) }])).toEqual({ gave: [], stay: [] })
+  })
+
+  it('with no two tags that meet nobody new is asked, and the stage of the layout is the one without the tags', () => {
+    /** The tags of the rows of a tag before words: one behind a text, one behind a note, one apart. */
+    const text: WordsShown = { body: box(300, 200, 200, 30), words: box(330, 150, 140, 44) }
+    const note: WordsShown = { body: box(600, 300, 240, 160), words: box(690, 250, 60, 20) }
+    const tags = [tagged('clerk', 370, 160), tagged('porter', 700, 262), tagged('apart', 60, 60)]
+    const toWords = tagsOverWords(tags, [text, note])
+    const stand = tagsOverTags(tags, toWords, FRAME)
+    expect([...stand.clear]).toEqual([...toWords])
+    expect(stand.boxes).toEqual([])
+    // So the layout lays the same names at the same places among the same boxes.
+    const asks = tags.map(({ id, shape }) => name(id, shape, { lies: 'face', upright: true }))
+    const words: Words[] = [{ id: 'text', box: text.words, kind: 'text' }, { id: 'note', box: note.words }]
+    const today = stage(asks, words)
+    const now: NameStage = { ...today, tagsStand: stand }
+    expect(now.before).toHaveLength(today.before.length)
+    expect(places(layOutNames(asks, now))).toEqual(places(layOutNames(asks, today)))
+    expect(boxesHeld(asks, now).all).toBe(boxesHeld(asks, today).all)
+  })
+
+  it('a tag of a shape that the picture leaves out is a tag as any other: it stays, and the tag of a shown shape gives way to it', () => {
+    // The walk is handed the tags as they are reckoned, drawn or not: which shape is shown is no word of it.
+    const [leftOut, shown] = [tagged('left-out', 100, 100), tagged('shown', 130, 108)]
+    expect(said([leftOut, shown]).gave).toEqual([['shown', [leftOut.tag]]])
+  })
+})
+
+describe('a name whose tag gave way, among the tags that stay', () => {
+  /** A shape of 24 by 24 px in the middle of the page; its name's places: under 388..436 x 327..338, over 388..436 x 286..297, right 427..475, left 349..397. */
+  const HOME = box(400, 300)
+  const home = name('home', HOME)
+  /** The tag of a neighbour that stays, across the place under the shape. */
+  const tag = box(380, 322, 70, 20)
+  const among = (asks: readonly NameAsk[], boxes: readonly Box[], clear: readonly ID[] = ['home'], plates: readonly Box[] = []): NameStage => ({ ...stage(asks, [], { plates }), tagsStand: { boxes, clear: new Map(clear.map((id) => [id, []])) } })
+
+  it('takes its next place, clear of the tag by the air of the layout', () => {
+    expect(boxesMeet(at(home, 'under'), tag)).toBe(true)
+    const put = layOutNames([home], among([home], [tag])).names.get('home')!
+    expect(put.place).toBe('over')
+    expect(boxesMeet(put.box, tag, NAME_AIR)).toBe(false)
+  })
+
+  it('with a tag that stays at each of its places it does not show: the layout hands it nothing, and its tag stays', () => {
+    const tags = (['under', 'over', 'right', 'left'] as const).map((place) => at(home, place))
+    const layout = layOutNames([home], among([home], tags))
+    expect(layout.names.has('home')).toBe(false)
+    expect(layout.why.get('home')).toBe(['under', 'over', 'right', 'left'].map((place) => `${place}: a plate, a bar, a sign or a tab`).join('; '))
+  })
+
+  it('keeps clear of the words that its tag met and of the tag that stays, both', () => {
+    const words: Words = { id: 'text', box: box(380, 280, 70, 20), kind: 'text' }
+    expect(boxesMeet(at(home, 'over'), words.box)).toBe(true)
+    const put = layOutNames([home], { ...stage([home], [words]), tagsStand: { boxes: [tag], clear: new Map([['home', [words.box]]]) } }).names.get('home')!
+    expect(['right', 'left']).toContain(put.place)
+    expect(boxesMeet(put.box, words.box, NAME_AIR) || boxesMeet(put.box, tag, NAME_AIR)).toBe(false)
+  })
+
+  it('a small name beside it that never had a tag stands where it stands without the tags, place for place', () => {
+    const small = name('small', box(300, 300))
+    const onIt = box(280, 322, 70, 20)
+    expect(boxesMeet(at(small, 'under'), onIt)).toBe(true)
+    const without = layOutNames([small, home], stage([small, home], []))
+    const withTags = layOutNames([small, home], among([small, home], [tag, onIt]))
+    expect(withTags.names.get('small')).toEqual(without.names.get('small'))
+    expect(withTags.names.get('small')!.place).toBe('under')
+    expect(withTags.names.get('home')!.place).not.toBe(without.names.get('home')!.place)
+  })
+
+  it('in hand it stands further out, clear of the tag; walled in, it is drawn all the same where it lies on least of the tags', () => {
+    const held = { ...home, hand: true }
+    const strips = (['under', 'over', 'right', 'left'] as const).map((place) => ({ ...at(held, place), ...(place === 'under' || place === 'over' ? { x: at(held, place).x + 30 } : { y: at(held, place).y + 6 }) }))
+    expect(layOutNames([held], stage([held], [])).names.get('home')).toMatchObject({ place: 'under', forced: false })
+    const out = layOutNames([held], among([held], strips)).names.get('home')!
+    expect(out).toMatchObject({ hand: true, forced: false })
+    expect(out.out).toBeGreaterThan(0)
+    for (const strip of strips) expect(boxesMeet(out.box, strip, NAME_AIR)).toBe(false)
+    // In hand and not among the names that keep clear: the tags send it nowhere.
+    expect(layOutNames([held], among([held], strips, [])).names.get('home')).toMatchObject({ place: 'under', forced: false })
+    // Nothing free further out: where it lies on least. A tag across three of its places and the corner of one on the fourth.
+    const round = [...(['under', 'over', 'right'] as const).map((place) => at(held, place)), { ...at(held, 'left'), width: 6, height: 4 }]
+    const forced = layOutNames([held], among([held], round, ['home'], walledIn(held))).names.get('home')!
+    expect(forced).toMatchObject({ hand: true, forced: true, place: 'left' })
+  })
+})
+
+describe('what the tags that stay cost', () => {
+  it('the walk holds a tag against the tags that stay near it alone: 2,000 on one spot cost 1,999 boxes, 2,000 apart far fewer than every pair', () => {
+    const onOneSpot = { held: 0 }
+    const same = Array.from({ length: 2000 }, (_, index) => ({ id: `t${index}`, tag: box(300, 200, 50, 16) }))
+    expect(tagsOverTags(same, new Map(), FRAME, onOneSpot).clear.size).toBe(1999)
+    expect(onOneSpot.held).toBe(1999)
+    // Fifty columns of forty tags of 20 by 10 px, 4 px apart, in a frame that holds them all.
+    const apart = { held: 0 }
+    const grid = Array.from({ length: 2000 }, (_, index) => ({ id: `t${index}`, tag: box(4 + (index % 50) * 24, 4 + Math.floor(index / 50) * 14, 20, 10) }))
+    const stand = tagsOverTags(grid, new Map(), { width: 1204, height: 564 }, apart)
+    expect([stand.clear.size, stand.boxes.length]).toEqual([0, 0])
+    expect(apart.held).toBeLessThanOrEqual(APART_MOST)
+    expect(APART_MOST).toBeLessThan((2000 * 1999) / 2 / 20)
+  })
+
+  it('a hundred tags that stay cost the layout no more than twice its work', () => {
+    const COLUMNS = 20
+    const all: Words[] = Array.from({ length: 400 }, (_, index) => ({ id: `s${index}`, box: box(40 + (index % COLUMNS) * 120, 40 + Math.floor(index / COLUMNS) * 100) }))
+    const asks = all.slice(0, 300).map((each) => name(each.id, each.box))
+    const frame = { width: 40 + COLUMNS * 120, height: 40 + 20 * 100 }
+    const without = stage(asks, [], { frame })
+    /** A tag over each of the last hundred shapes, and every third name among those that keep clear of them. */
+    const boxes = all.slice(300).map((each) => box(each.box.x - 13, each.box.y - 24, 50, 16))
+    const among: NameStage = { ...without, tagsStand: { boxes, clear: new Map(asks.filter((_, index) => index % 3 === 0).map((ask) => [ask.id, []])) } }
+    const opts = { most: 300 }
+    const plain = boxesHeld(asks, without, opts)
+    const withTags = boxesHeld(asks, among, opts)
+    expect(withTags.layout.names.size).toBe(300)
+    expect(withTags.all).toBeGreaterThan(plain.all)
+    expect(withTags.all).toBeLessThanOrEqual(plain.all * 2)
   })
 })
 

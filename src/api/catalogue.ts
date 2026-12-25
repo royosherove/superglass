@@ -1,6 +1,6 @@
 import { defaultShapeTheme, isShapeTheme, shapeThemes } from '../art/registry'
 import { lookAtPackSets } from '../extend/icons/packSetsHere'
-import { arrivalOf, packLettersCountLeast } from '../model/arrivals'
+import { arrivalOf, olderLeadInSearch, packLettersCountLeast } from '../model/arrivals'
 import { AWS_TODAY } from '../model/aws'
 import { AWS_RESOURCE_ROWS } from '../model/awsResources'
 import { BETWEEN_TYPE_WORDS, cfnTypes } from '../model/cfn'
@@ -511,11 +511,12 @@ function typedWhole(query: string): string | undefined {
 const OF_A_MAKER = MAKER_SHAPES.map(([shape]) => shape)
 
 /**
- * The shapes of a cloud maker's services that came to their pack when the search already answered the words they are found by: the second and the third set of
- * Azure's, from Virtual Machines to the last before Google Cloud's, and the second set of Google Cloud's, from App Engine on, in the order of `MAKER_SHAPES`. A word of such a name ("machine", "disk",
- * "instance") found a general shape, a service of AWS or another maker's before the shape came, and still finds it first (`olderLeads`).
+ * The shapes of a cloud maker's services that came to their pack when the search already answered the words they are found by, in the order of
+ * `MAKER_SHAPES`: the sets that `OLDER_LEAD_SINCE` of src/model/arrivals.ts names in the table of sets of src/model/productShapes.ts, and the sets
+ * of the same pack after them. A word of such a name ("machine", "disk", "instance") found a general shape, a service of AWS or another maker's
+ * before the shape came, and still finds it first (`olderLeads`).
  */
-const CAME_LATER: ReadonlySet<string> = new Set([...OF_A_MAKER.slice(OF_A_MAKER.indexOf('azure-virtual-machines'), OF_A_MAKER.indexOf('gcp-cloud-run')), ...OF_A_MAKER.slice(OF_A_MAKER.indexOf('gcp-app-engine'))])
+const CAME_LATER: ReadonlySet<string> = new Set(OF_A_MAKER.filter(olderLeadInSearch))
 
 /**
  * True where a shape that came later waits for what was there before it: whatever is typed, but a typing that begins with the name of its maker

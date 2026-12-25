@@ -154,7 +154,7 @@ export const A_CAMERA_IS_OF_THE_3D_VIEW = 'A camera is of the 3D view, so this i
 /** What each value of "labels" does to shape names and zone titles in a 3D picture. */
 export const LABELS_WAYS =
   '"billboard" (default) turns them to face the camera so they can be read, but a shape whose style sets its own label mode keeps it, the name under a picture shape (a person, a standing figure, artwork, an image, every concept the shape theme draws as a picture) still lies on its layer, and one too small to read there is drawn again facing the screen: such a picture shows names both ways. ' +
-  'In a still picture a name whose tag would cover a text or a sticky note is plain words on or beside its shape instead. ' +
+  'In a still picture a name whose tag would cover a text, a sticky note or the label of an earlier shape is plain words on or beside its shape instead. ' +
   '"flat" lays every shape name and zone title on the drawing as the diagram has it, also the name of a shape that sets its own label mode, with no readable copy facing the screen, so a small name stays small. ' +
   '"document" is as the diagram is set: flat, or facing the camera, and a shape that sets its own label mode keeps it.'
 

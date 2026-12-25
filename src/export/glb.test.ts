@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { artworkFromText, buildRelief } from '../art'
 import ROBOT from '../art/testing/robot.svg?raw'
+import { NO_TEXT_PLATE } from '../model/colors'
 import { BASIC_KINDS, createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import { ZONE_WALL, zoneDashPaint, zoneWallStrength } from '../geometry/zoneWall'
 import { chooseZoneWalls, resetZoneWalls } from '../ui/settings/zoneWallChoices'
@@ -410,6 +411,28 @@ describe('buildModel', () => {
     expect(asked()).toMatchObject({ color: '#16181d', plate: '#ffe066' })
     Object.assign(doc.edges.e_1.style, { textColor: '#e5383b' })
     expect(asked()).toMatchObject({ color: '#e5383b', plate: '#ffe066' })
+  })
+
+  it('asks for the label of a connector that says that no plate is drawn with no colour of a plate and with the room of one', () => {
+    const doc = sampleDocument()
+    const asked = (): LabelSpec => {
+      const specs: LabelSpec[] = []
+      buildModel(doc, {}, (spec) => (specs.push(spec), null)).dispose()
+      return specs.find((spec) => spec.text === 'calls')!
+    }
+    const usual = asked()
+    expect(usual.plate).toBe(doc.settings.background)
+    expect(usual.plateShape).toBeDefined()
+    Object.assign(doc.edges.e_1.style, { textPlate: NO_TEXT_PLATE })
+    expect(asked()).toEqual({ ...usual, plate: undefined })
+    // Beside a colour of the plate the words stand in the colour of the line, not in the ink that reads on that plate.
+    Object.assign(doc.edges.e_1.style, { textBackground: '#ffe066' })
+    expect(asked()).toEqual({ ...usual, plate: undefined })
+    Object.assign(doc.edges.e_1.style, { textColor: '#e5383b' })
+    expect(asked()).toEqual({ ...usual, plate: undefined, color: '#e5383b' })
+    // Any other word under the property is drawn with its plate.
+    Object.assign(doc.edges.e_1.style, { textPlate: NO_TEXT_PLATE.toUpperCase() })
+    expect(asked()).toEqual({ ...usual, plate: '#ffe066', color: '#e5383b' })
   })
 
   it('asks for the text of a connector at the size the connector says, else at the one its drawing says, else at the usual one, on the same plate, and for every name at its own size', () => {

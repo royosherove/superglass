@@ -1,3 +1,5 @@
+import { makerSetOf } from '../model/productShapes.ts'
+
 /**
  * The shapes of the packs that name one cloud maker's services (builtin/cloudflare, builtin/azure, builtin/gcp), each by its id with the name
  * a person types and the AWS shape that is its twin: it does in a run what its twin does. `twin` is null for a
@@ -100,6 +102,17 @@ export const MAKER_SHAPES: readonly { id: string; name: string; twin: string | n
   { id: 'gcp-dataflow', name: 'Google Cloud Dataflow', twin: 'aws-glue' },
   { id: 'gcp-dataproc', name: 'Google Cloud Dataproc', twin: 'aws-emr' },
 ]
+
+/**
+ * The shapes of the set of a maker's pack that begins with this shape, in the order of the table. The sets are read from the table of sets of
+ * src/model/productShapes.ts and stand in no second table; a shape that begins no set is refused.
+ */
+export function setThatBeginsWith(first: string): ReadonlySet<string> {
+  const begun = makerSetOf(first)
+  const ofSet = MAKER_SHAPES.map((shape) => shape.id).filter((id) => begun !== undefined && makerSetOf(id)?.pack === begun.pack && makerSetOf(id)?.set === begun.set)
+  if (ofSet[0] !== first) throw new Error(`No set of a maker's pack begins with "${first}".`)
+  return new Set(ofSet)
+}
 
 /**
  * The packs of the cloud makers: their small file says that they stay off the left bar until a person ticks them and says a notice about the names

@@ -190,6 +190,7 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   answer ends, not while you present or record a take, and not for an answer that you did not ask for
   yourself in this browser tab. An answer whose first twenty lines are code alone is not read. Quiet, “quiet”
   or “stop”, and any dialog that opens, the list of commands too, silence it and end the request.
+  With your own key for Cartesia, the row “Have Cartesia read the last answer” does the same with Cartesia.
 - **A sign over the diagram while the agent works.** At the bottom right of the diagram a small sign says
   “Agent at work” and counts the time, even when the Agent tab is hidden or the side panel is closed. When
   the agent is done, the sign says “Agent is done” for four seconds, then goes away. If the agent fails,

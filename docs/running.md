@@ -363,8 +363,9 @@ is sent. SUPERGLASS_ELEVENLABS_URL names another server of ElevenLabs or a port 
 (http://127.0.0.1:<port>); unset, it is https://api.elevenlabs.io.
 SUPERGLASS_CARTESIA_API_KEY set to your own key for Cartesia does the same with Cartesia; unset, nothing is
 sent to it. SUPERGLASS_CARTESIA_URL names a port of this computer; unset, it is https://api.cartesia.ai.
-A server with both keys lists both services, ElevenLabs first. The command of the app reads with
-ElevenLabs alone: Cartesia answers the two routes of the server ([api.md](api.md#speech)).
+A server with both keys lists both services, ElevenLabs first. Each service has its own command in the
+app: “Have ElevenLabs read the last answer” and “Have Cartesia read the last answer”. A command whose
+service has no key is greyed and names the variable to set.
 [SECURITY.md](../SECURITY.md#what-it-calls-outside-your-computer) says what is sent and what each service keeps.
 
 ## Pictures

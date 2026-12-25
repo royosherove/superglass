@@ -83,7 +83,7 @@ test('the last answer is read once by the speech service at a press on its row; 
   const second = await ask(page, 'Name the gate Review')
   expect([service.lists, service.pages, service.lines]).toEqual([0, 0, []])
 
-  // (2) The list of commands, a few letters, the row with its second line, Enter: one list, one page of voices, one line.
+  // (2) The list of commands, a few letters, the row with its second line, Enter: no list of the services, one page of voices, one line.
   await listAt(page, 'eleven')
   await expect(row(page).locator('.palette__title')).toHaveText(said.title)
   await expect(row(page).locator('.palette__hint')).toHaveText(said.hint)
@@ -93,17 +93,17 @@ test('the last answer is read once by the speech service at a press on its row; 
   await expect(head(page)).toHaveText(said.reading)
   await expect(quiet(page)).toHaveText(said.quiet)
   await expect.poll(() => service.lines.length).toBe(1)
-  expect([service.lists, service.pages, service.lines]).toEqual([1, 1, [{ keys: ['provider', 'text', 'voice'], provider: MADE_PROVIDER, voice: MADE_VOICES[0], text: second }]])
+  expect([service.lists, service.pages, service.lines]).toEqual([0, 1, [{ keys: ['provider', 'text', 'voice'], provider: MADE_PROVIDER, voice: MADE_VOICES[0], text: second }]])
   await page.screenshot({ path: test.info().outputPath('sign.png') })
 
-  // (3) Quiet by the pointer: the request is ended and the sign is gone. A second press asks no list again.
+  // (3) Quiet by the pointer: the request is ended and the sign is gone. A second press asks no page of voices again.
   await quiet(page).click()
   await expect(sign(page)).toHaveCount(0)
   await expect.poll(() => service.ended).toBe(1)
   await pressTheRow(page)
   await expect(head(page)).toHaveText(said.reading)
   await expect.poll(() => service.lines.length).toBe(2)
-  expect([service.lists, service.pages]).toEqual([1, 1])
+  expect([service.lists, service.pages]).toEqual([0, 1])
   // The key of the list of commands while the line is read: silence at once, the request is ended, and nothing is sent.
   await page.keyboard.press('ControlOrMeta+k')
   await expect(dialog(page)).toBeVisible()
@@ -140,6 +140,6 @@ test('the last answer is read once by the speech service at a press on its row; 
   await page.keyboard.press('Enter')
   await page.keyboard.press('Escape')
   expect(service.lines.length).toBe(3)
-  expect([service.lists, service.pages, errors]).toEqual([1, 1, []])
+  expect([service.lists, service.pages, errors]).toEqual([0, 1, []])
   expect(await page.evaluate(() => (window as unknown as { __soundMade: { started: number } }).__soundMade.started)).toBe(0)
 })

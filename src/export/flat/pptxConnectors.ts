@@ -283,6 +283,7 @@ export function addConnectorLabel(slide: Slide, label: FlatLabel, m: Mapping): v
     margin: 0,
     isTextBox: true,
     objectName: `Label: ${singleLine(label.lines[0] ?? '')}`,
-    ...(label.plate ? { fill: { color: hex(label.plate.color), transparency: percent(1 - label.plate.opacity) } } : {}),
+    // A plate that is not drawn gives the box no fill: its room stands, and the letters keep their own fill.
+    ...(label.plate && !label.plate.notDrawn ? { fill: { color: hex(label.plate.color), transparency: percent(1 - label.plate.opacity) } } : {}),
   })
 }

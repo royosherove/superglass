@@ -4,10 +4,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Color as ThreeColor } from 'three'
 import { CONNECTOR_HALO, haloBandWidth, haloShown } from '../../look/glow'
 import type { SaysGlow } from '../../look/glow'
+import { breathShare } from '../../look/haloBreath'
 import type { Color, Vec3 } from '../../model/types'
 import { FADED_ORDER, fadeNow } from '../edges/fade'
 import type { EdgeFade } from '../edges/fade'
 import { haloPaint, paintHalo, tuneHaloMaterial } from '../edges/glow'
+import { marchedMs, openDrawingIsLarge } from '../edges/march'
 import { tuneLineMaterial } from '../edges/lineMaterial'
 import type { EdgeLineObject } from '../edges/lineMaterial'
 import { worldPerPixel } from '../edges/screen'
@@ -38,6 +40,8 @@ export interface ConnectorHaloProps {
   fade: EdgeFade
   /** The colour a lens gives the halo right now, read every frame; null while it has none. */
   tint: () => Color | null
+  /** Whether the halo breathes: the style of its connector says `pulse`. A halo that is not told stands whole. */
+  breathes?: boolean
 }
 
 /**
@@ -45,8 +49,12 @@ export interface ConnectorHaloProps {
  * dashed and with no gap at its text. It is part of the drawing, so a picture shows it. Each band is laid down as
  * the halo of a run is (edges/glow.ts), so nothing doubles where two halos cross. Its width goes by the line as
  * it is drawn this frame and has no least of its own, and it asks for no frame at rest.
+ *
+ * A halo that breathes is drawn at a share of that strength, never stronger: the share follows the sum of the
+ * march (../edges/march.ts), whose one driver asks for the frames. It is whole on a stage whose frames are
+ * stepped by hand, as a picture's are, and in a large drawing, where no step is taken.
  */
-export function ConnectorHalo({ style, way, color, width, least, anchor, fade, tint }: ConnectorHaloProps) {
+export function ConnectorHalo({ style, way, color, width, least, anchor, fade, tint, breathes = false }: ConnectorHaloProps) {
   const bands = useRef<Array<EdgeLineObject | null>>([])
   const points = useMemo(() => way.map((p): [number, number, number] => [p.x, p.y, p.z]), [way])
   const own = useMemo(() => haloPaint(color), [color])
@@ -63,17 +71,19 @@ export function ConnectorHalo({ style, way, color, width, least, anchor, fade, t
     }
   }, [points])
 
-  // A glow that is set, changed or taken away shows in the next frame.
+  // A glow that is set, changed or taken away shows in the next frame, and so does a breath that begins or ends.
   const invalidate = useThree((state) => state.invalidate)
   useEffect(() => {
     invalidate()
     return () => invalidate()
-  }, [style.glow, invalidate])
+  }, [style.glow, breathes, invalidate])
 
-  useFrame(({ camera, size, scene }) => {
+  useFrame(({ camera, size, scene, frameloop }) => {
     const behind = scene.background
     // With no background behind the scene there is nothing to glow against.
-    const shown = behind instanceof ThreeColor ? haloShown(style, fadeNow(fade), otherLightOnStage()) : 0
+    const standing = behind instanceof ThreeColor ? haloShown(style, fadeNow(fade), otherLightOnStage()) : 0
+    // Whether a halo is drawn at all is asked of its standing strength: the breath takes no halo away.
+    const shown = breathes && frameloop !== 'never' && !openDrawingIsLarge() ? standing * breathShare(marchedMs()) : standing
     const tinted = tint()
     const paint = tinted === null ? own : lensPaint(tinted)
     const line = Math.max(width, least * worldPerPixel(camera, size.height, anchor))

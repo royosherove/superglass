@@ -7,7 +7,8 @@ import { sendWay } from './sendWay'
 import { turnsOff } from './store'
 import { canReadAloud, voice, whyNoVoice } from './voice'
 import { noBoxHere } from './where'
-import { ALOUD_HINT, ALOUD_KEYWORDS, ALOUD_TITLE, ANSWER_ONCE_HINT, ANSWER_ONCE_KEYWORDS, ANSWER_ONCE_TITLE, CHOOSE_VOICE_HINT, CHOOSE_VOICE_KEYWORDS, CHOOSE_VOICE_TITLE, HEARING_HINT, HEARING_KEYWORDS, HEARING_TITLE, LISTEN_KEYWORDS, LISTEN_TITLE, listenHint } from './words'
+import { ALOUD_HINT, ALOUD_KEYWORDS, ALOUD_TITLE, answerOnceHint, answerOnceKeywords, answerOnceTitle, CHOOSE_VOICE_HINT, CHOOSE_VOICE_KEYWORDS, CHOOSE_VOICE_TITLE, HEARING_HINT, HEARING_KEYWORDS, HEARING_TITLE, LISTEN_KEYWORDS, LISTEN_TITLE, listenHint, SPEECH_SERVICES } from './words'
+import type { SpeechService } from './words'
 
 /**
  * The command of the microphone: "Talk to the agent", a toggle, in the list of commands and the Agent menu.
@@ -25,11 +26,13 @@ import { ALOUD_HINT, ALOUD_KEYWORDS, ALOUD_TITLE, ANSWER_ONCE_HINT, ANSWER_ONCE_
  * "Choose a voice…" opens Settings at the part of that switch, where the voice is chosen and
  * heard. It is a row of the list of commands alone, never greyed: the part says where things stand.
  *
- * "Have ElevenLabs read the last answer" sends the first lines of the last answer of the chat to the speech
- * service of the person's own server, once, at this press: its second line says so. A row of the list of
- * commands alone. Greyed, with one reason each, where the chat has no last answer to say, where a talk is
- * presented or a take recorded, and where the person did not ask for that answer on this page. While such a
- * line is read, the same row silences it.
+ * "Have ElevenLabs read the last answer" and "Have Cartesia read the last answer": one row for each speech
+ * service that the app knows (./words.ts). A row sends the first lines of the last answer of the chat to the
+ * service that it names, through the person's own server, once, at this press: its second line says so. Rows
+ * of the list of commands alone. A row whose service the server was not handed is greyed and names the
+ * variable to set. Else greyed, with one reason each, where the chat has no last answer to say, where a talk
+ * is presented or a take recorded, and where the person did not ask for that answer on this page. While a
+ * line of either service is read, either row silences it.
  *
  * The first three are in the list and the menu on a plain diagram as in AI factory: the microphone stands
  * wherever the message box of a diagram stands.
@@ -39,6 +42,8 @@ export const LISTEN = 'voice.listen'
 export const ALOUD = 'voice.aloud'
 export const CHOOSE_VOICE = 'voice.choose'
 export const ANSWER_ONCE = 'voice.answerOnce'
+/** The id of the row of a service: the first service keeps the id above, every other bears its own id behind it. */
+export const answerOnceId = (service: SpeechService): string => (service === SPEECH_SERVICES[0] ? ANSWER_ONCE : `${ANSWER_ONCE}.${service.id}`)
 
 const listen: CommandDef = {
   id: LISTEN,
@@ -80,16 +85,16 @@ const chooseVoice: CommandDef = {
   meta: { hint: CHOOSE_VOICE_HINT },
 }
 
-const answerOnce: CommandDef = {
-  id: ANSWER_ONCE,
-  title: ANSWER_ONCE_TITLE,
+const answerOnce = (service: SpeechService): CommandDef => ({
+  id: answerOnceId(service),
+  title: answerOnceTitle(service),
   group: 'Agent',
-  keywords: ANSWER_ONCE_KEYWORDS,
-  run: () => void voice.speakAnswer(),
-  enabled: () => voice.whyNotSpoken() === null,
-  meta: { hint: ANSWER_ONCE_HINT, unavailable: () => voice.whyNotSpoken() ?? undefined },
-}
+  keywords: answerOnceKeywords(service),
+  run: () => void voice.speakAnswer(service),
+  enabled: () => voice.whyNotSpoken(service) === null,
+  meta: { hint: answerOnceHint(service), unavailable: () => voice.whyNotSpoken(service) ?? undefined },
+})
 
 export function voiceCommands(): CommandDef[] {
-  return [listen, hearing, aloud, chooseVoice, answerOnce]
+  return [listen, hearing, aloud, chooseVoice, ...SPEECH_SERVICES.map(answerOnce)]
 }

@@ -1,9 +1,10 @@
 import type { Page } from '@playwright/test'
 
 /**
- * Stand-ins for a case that has an answer read by a speech service: the two routes of the app's server that
- * list the services and take a line, answered here and never by a service, and a sound of the page that makes
- * no sound. A line is held without an answer until the page ends its request, so the case decides when it is over.
+ * Stand-ins for a case that has an answer read by a speech service: the routes of the app's server that say
+ * which services it was handed, list the services and their voices and take a line, answered here and never
+ * by a service, and a sound of the page that makes no sound. A line is held without an answer until the page
+ * ends its request, so the case decides when it is over.
  */
 
 /** A line as the route was sent it: the keys of its body, sorted, and what they hold. */
@@ -15,9 +16,13 @@ export interface LineAsked {
 }
 
 export interface MadeService {
+  /** How often the page asked which services the server was handed. */
+  told: number
   /** How often the list of the services was asked, and how often a page of voices. */
   lists: number
   pages: number
+  /** The service of each page of voices that was asked, in the order they were asked. */
+  pagesOf: string[]
   lines: LineAsked[]
   /** The requests of a line that the page ended before an answer came. */
   ended: number
@@ -26,9 +31,20 @@ export interface MadeService {
 export const MADE_PROVIDER = 'elevenlabs'
 export const MADE_VOICES = ['made_voice_one', 'made_voice_two']
 
-/** Answers the two routes of the speech service; laid after the stand-in of the server, so these routes are asked first. */
-export async function madeService(page: Page): Promise<MadeService> {
-  const service: MadeService = { lists: 0, pages: 0, lines: [], ended: 0 }
+/**
+ * Answers the routes of the speech service as a server that was handed these services; laid after the stand-in
+ * of the server, so these routes are asked first. `has`: the services that it still has at a press, where a
+ * case has it lose one after the page loaded: a page of voices of any other service is answered 404.
+ */
+export async function madeService(page: Page, handed: string[] = [MADE_PROVIDER], has: string[] = handed): Promise<MadeService> {
+  const service: MadeService = { told: 0, lists: 0, pages: 0, pagesOf: [], lines: [], ended: 0 }
+  await page.route(
+    (url) => url.pathname === '/api/voice' && url.searchParams.get('only') === 'speech',
+    (route) => {
+      service.told++
+      return route.fulfill({ json: { speech: handed } })
+    },
+  )
   await page.route(
     (url) => url.pathname === '/api/voice/voices',
     (route) => {
@@ -36,7 +52,10 @@ export async function madeService(page: Page): Promise<MadeService> {
         service.lists++
         return route.fulfill({ json: { providers: [{ id: MADE_PROVIDER, name: 'ElevenLabs', keeps: 'A made-up service keeps nothing.', ready: true }] } })
       }
+      const provider = new URL(route.request().url()).searchParams.get('provider') ?? ''
       service.pages++
+      service.pagesOf.push(provider)
+      if (!has.includes(provider)) return route.fulfill({ status: 404, json: { error: 'This server has no such speech service.' } })
       return route.fulfill({ json: { voices: MADE_VOICES.map((id) => ({ id, name: id, language: 'en' })) } })
     },
   )

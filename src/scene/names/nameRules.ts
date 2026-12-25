@@ -615,6 +615,12 @@ export interface NameStage {
    * is laid out WITHOUT them, so the title of a table keeps its corner over the rows of the table.
    */
   ownNotes?: ReadonlyMap<ID, readonly Box[]>
+  /**
+   * In a single picture where the tag of one name lies on the tag of another: the tags that stay, and the names
+   * whose own tag gave way. THOSE names keep clear of the tags as of what stands before every name; no other
+   * name is laid among them.
+   */
+  tagsStand?: { boxes: readonly Box[]; clear: ReadonlyMap<ID, readonly Box[]> }
   /** Row 3: every sign that is drawn, with its text. */
   signs: readonly NameSign[]
   /**
@@ -889,6 +895,8 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
     for (const tab of stage.tabs) if (boxMeetsQuad(box, tab, air)) return true
     return false
   }
+  /** For a name whose own tag gave way in a single picture: the place meets a tag that stays. */
+  const onTagsThatStand = (id: ID, box: Box): boolean => stage.tagsStand?.clear.has(id) === true && stage.tagsStand.boxes.some((tag) => boxesMeet(box, tag, air))
   const onNames = (box: Box, self: ID): boolean => {
     for (const put of names.values()) if (put.id !== self && boxesMeet(box, put.box, air)) return true
     return false
@@ -1009,7 +1017,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
         ? 'the frame'
         : underFloor(ask, box)
           ? 'under a floor'
-          : onFixed(box, undefined, underAt(ask, place, under))
+          : onFixed(box, undefined, underAt(ask, place, under)) || onTagsThatStand(ask.id, box)
             ? 'a plate, a bar, a sign or a tab'
             : onNames(box, ask.id)
               ? 'a name before it'
@@ -1051,7 +1059,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
     const stacked = !!ask.line && entry.place === 'under'
     air = 0
     const hung = stacked ? lineUnder(ask, entry.box) : null
-    const free = inside(entry.box) && !underFloor(ask, entry.box) && !onFixed(entry.box, undefined, withOwnNotes(ask.id, signRooms)) && !onNames(entry.box, ask.id) && !onLines(entry.box, ask.id, !stacked) && (!stacked || hung !== null)
+    const free = inside(entry.box) && !underFloor(ask, entry.box) && !onFixed(entry.box, undefined, withOwnNotes(ask.id, signRooms)) && !onTagsThatStand(ask.id, entry.box) && !onNames(entry.box, ask.id) && !onLines(entry.box, ask.id, !stacked) && (!stacked || hung !== null)
     air = NAME_AIR
     if (!free) return false
     put(ask, entry.place, entry.box, false, hung, false, entry.place === 'by-sign' ? ask.wasOut : 0)
@@ -1059,7 +1067,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
   }
   /** A place is free for a name in hand (3.3): by the frame and what stands before it; `own`: nearest its own shape too. */
   const freeInHand = (ask: NameAsk, box: Box, own: boolean, under: readonly Box[] = NO_ROOMS): boolean =>
-    inside(box) && !underFloor(ask, box) && !onFixed(box, ask.id, under) && !onNames(box, ask.id) && (!own || nearest(ask, box))
+    inside(box) && !underFloor(ask, box) && !onFixed(box, ask.id, under) && !onTagsThatStand(ask.id, box) && !onNames(box, ask.id) && (!own || nearest(ask, box))
   /** A name in hand at one of its places. False where none is free. `under`: the signs' rooms it may lie under. */
   const atItsPlace = (ask: NameAsk, clearOfLines: boolean, own: boolean, under: readonly Box[] = NO_ROOMS): boolean => {
     for (const { place, box, out } of placesOf(ask)) {
@@ -1163,6 +1171,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
     const own = ownBarOf(ask.id)
     const notes = withOwnNotes(ask.id, NO_ROOMS)
     for (const other of stage.before) if (other !== own && !notes.includes(other)) on += overlapArea(aired, other)
+    if (stage.tagsStand?.clear.has(ask.id)) for (const tag of stage.tagsStand.boxes) on += overlapArea(aired, tag)
     for (const sign of stage.signs) {
       on += overlapArea(aired, { x: sign.x - sign.reach, y: sign.y - sign.reach, width: sign.reach * 2, height: sign.reach * 2 }) * NAME_ON_SIGN
       if (sign.text) on += overlapArea(aired, sign.text) * NAME_ON_SIGN

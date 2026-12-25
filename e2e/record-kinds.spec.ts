@@ -22,7 +22,9 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * same tick reads Commands: a film then holds the panel in the pictures after a command was chosen, from a row
  * of the menu or from the list of commands. For a take in which the pointer rested on a shape or on a connector,
  * or a loop was picked, the tick Handles is offered too: a film then holds the highlight of what was under the
- * pointer and the picked loop in the ink of a selection, in the pictures of those moments.
+ * pointer and the picked loop in the ink of a selection, in the pictures of those moments. For a take in the 3D
+ * view in which several shapes were selected a film with the tick Handles holds the move arrows at the middle of
+ * those shapes, turned as the view turned.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -1209,5 +1211,155 @@ test('View cube is the word of the tick for a take in the 3D view that holds not
   expect(apartBefore).not.toBeNull()
   expect([apartBefore!.left >= cubeCorner.left, apartBefore!.bottom <= cubeCorner.bottom]).toEqual([true, true])
   expect(beforePick.width).toBe(said.width)
+  expect(errors).toEqual([])
+})
+
+/** A press shop: four machines on one floor that shows no grid; the press and the oven are in no group, the saw and the drill are one group. */
+const MACHINES: Record<string, { label: string; x: number; z: number; groupId?: string }> = {
+  press: { label: 'Press', x: -300, z: -60 },
+  oven: { label: 'Oven', x: -20, z: 110 },
+  saw: { label: 'Saw', x: 280, z: -150, groupId: 'cutting' },
+  drill: { label: 'Drill', x: 280, z: 40, groupId: 'cutting' },
+}
+const pressShop = () => ({
+  format: 'superglass',
+  version: 1,
+  id: 'd_press_shop',
+  name: 'The press shop',
+  settings: { background: '#eef1f5', layerSpacing: 240, showLayerPlanes: true, showGrid: false, showShadows: false, gridSize: 20, snapToGrid: true, labelMode: 'flat', shapeTheme: 'tiles', sim: { speed: 1, maxPackets: 400, seed: 1, showCounters: false } },
+  layers: [{ id: 'l_floor', name: 'Floor', visible: true, locked: false, color: '#8a8f98' }],
+  groundLayerId: 'l_floor',
+  views: [],
+  nodes: Object.fromEntries(
+    Object.entries(MACHINES).map(([id, { label, x, z, groupId }]) => [
+      id,
+      { id, layerId: 'l_floor', kind: 'box', label, position: { x, z }, lift: 0, size: { width: 140, depth: 90, height: 60 }, rotation: 0, ...(groupId ? { groupId } : {}), style: { fill: '#8a8f98', stroke: 'auto', strokeWidth: 2, textColor: 'auto', fontSize: 15, bold: true, italic: false, opacity: 1 } },
+    ]),
+  ),
+  edges: {},
+})
+
+/** The middle of the pixels of a picture that are drawn in `ink` within `reach` pixels of a place, and how many they are. */
+function inkMiddle(picture: Picture, ink: string, at: { x: number; y: number }, reach: number): { x: number; y: number; pixels: number } {
+  const wanted = [1, 3, 5].map((from) => Number.parseInt(ink.slice(from, from + 2), 16))
+  let [pixels, sumX, sumY] = [0, 0, 0]
+  for (let y = Math.max(0, Math.round(at.y - reach)); y < Math.min(picture.height, at.y + reach); y += 1) {
+    for (let x = Math.max(0, Math.round(at.x - reach)); x < Math.min(picture.width, at.x + reach); x += 1) {
+      const from = (y * picture.width + x) * 4
+      if (!wanted.every((channel, which) => Math.abs(picture.data[from + which] - channel) <= 40)) continue
+      pixels += 1
+      sumX += x
+      sumY += y
+    }
+  }
+  return { x: pixels ? sumX / pixels : 0, y: pixels ? sumY / pixels : 0, pixels }
+}
+
+test('Handles shows the move arrows of several selected shapes for a take in the 3D view: a GIF saved with the tick holds the red and the green of the arrows at the middle of the two shapes in every picture from the second selection on, turned as the view turned, and none before it; a GIF saved without the tick holds none (the case reads the take, the palette of the handles and the middle of several shapes from the sources in the page)', async ({ page }) => {
+  const errors = await openApp(page, 'app=basic&sample=tiny&mode=3d&shell=lean')
+  await page.evaluate((drawing) => window.__app.useDoc.getState().setDocument(drawing as never), pressShop())
+  await expect.poll(() => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes))).toEqual(Object.keys(MACHINES))
+  await page.evaluate(() => window.__app.bridge.camera.fit('all'))
+  await viewAtRest(page)
+  const PAIR = ['press', 'oven']
+  const stage = (await page.locator('canvas').first().boundingBox())!
+  const ink: { red: string; green: string } = await page.evaluate(async () => {
+    const { handlePalette } = await import('/src/scene/handles/palette.ts' as string)
+    const { x, y } = handlePalette(window.__app.useDoc.getState().doc.settings.background)
+    return { red: x, green: y }
+  })
+  /** The middle of the two shapes as the camera of the page shows it now, in a picture of a film as recorded: the canvas is the picture. */
+  const middle = (): Promise<{ x: number; y: number }> =>
+    page.evaluate(async (ids) => {
+      const { centreOfSeveral } = await import('/src/scene/handles/moveSet.ts' as string)
+      const { doc } = window.__app.useDoc.getState()
+      const at = centreOfSeveral(
+        doc,
+        ids.map((id) => doc.nodes[id]),
+      )
+      const { camera, gl } = window.__app.bridge.root!
+      camera.updateMatrixWorld()
+      const rect = gl.domElement.getBoundingClientRect()
+      const on = camera.position.clone().set(at.x, at.y, at.z).project(camera)
+      return { x: ((on.x + 1) / 2) * rect.width, y: ((1 - on.y) / 2) * rect.height }
+    }, PAIR)
+  const [press, oven] = [await shapeOnPage(page, 'press'), await shapeOnPage(page, 'oven')]
+  const atFirst = await middle()
+
+  // The take: a click selects the press, a click with Shift adds the oven, and then a drag with the right button turns the view.
+  await recorded(page, async () => {
+    await page.waitForTimeout(400)
+    await page.mouse.click(press.x, press.y)
+    await page.waitForTimeout(500)
+    await page.keyboard.down('Shift')
+    await page.mouse.click(oven.x, oven.y)
+    await page.keyboard.up('Shift')
+    await page.waitForTimeout(500)
+    const from = { x: stage.x + 80, y: stage.y + stage.height - 40 }
+    await page.mouse.move(from.x, from.y, { steps: 3 })
+    await page.mouse.down({ button: 'right' })
+    await page.mouse.move(from.x + 90, from.y - 10, { steps: 6 })
+    await page.mouse.move(from.x + 180, from.y - 20, { steps: 6 })
+    await page.mouse.up({ button: 'right' })
+    await page.waitForTimeout(500)
+  })
+  const track: Array<{ ms: number; shapes: string[] }> = await page.evaluate(async () => {
+    const { useTake } = await import('/src/record/takeSession.ts' as string)
+    const take = useTake.getState().take as { selection?: Array<{ ms: number; is: { nodeIds: string[] } }> } | null
+    return (take?.selection ?? []).map((entry) => ({ ms: entry.ms, shapes: entry.is.nodeIds }))
+  })
+  expect(track.map((entry) => entry.shapes)).toEqual([['press'], PAIR])
+  // The view rests where the take ended: the middle of the two shapes on the page is that of the last picture.
+  const atLast = await middle()
+
+  const tick = exportWindow(page).getByRole('switch', { name: 'Handles', exact: true })
+  await openOnTake(page)
+  await kind(page, 'gif').click()
+  await expect(tick).not.toBeChecked()
+  await expect(exportWindow(page).getByText('Draws the view cube and handles of what you pointed at or selected.')).toBeVisible()
+  const without = await savedFilm(page)
+  await openOnTake(page)
+  await tick.focus()
+  await page.keyboard.press('Space')
+  await expect(tick).toBeChecked()
+  const shown = await savedFilm(page)
+
+  const said = gifSaid(shown.bytes)
+  expect(gifSaid(without.bytes)).toEqual(said)
+  const last = said.pictures - 1
+  const several = Math.ceil((track[1].ms * 15) / 1000)
+  expect(several).toBeGreaterThan(1)
+  expect(several).toBeLessThan(last)
+  // An arrow reaches 56 pixels from the middle of the shapes, and the middle travels as the view turns: one box holds every place of it.
+  const centre = { x: (atFirst.x + atLast.x) / 2, y: (atFirst.y + atLast.y) / 2 }
+  const REACH = 80 + Math.max(Math.abs(atFirst.x - atLast.x), Math.abs(atFirst.y - atLast.y)) / 2
+  const arrows = { red: [] as number[], green: [] as number[] }
+  const bare = { red: [] as number[], green: [] as number[] }
+  for (let index = 0; index <= last; index += 1) {
+    const [on, off] = [await pictureOf(page, shown.bytes, index), await pictureOf(page, without.bytes, index)]
+    arrows.red.push(inkNear(on, ink.red, centre, REACH))
+    arrows.green.push(inkNear(on, ink.green, centre, REACH))
+    bare.red.push(inkNear(off, ink.red, centre, REACH))
+    bare.green.push(inkNear(off, ink.green, centre, REACH))
+  }
+  const [came, ended] = [await pictureOf(page, shown.bytes, several), await pictureOf(page, shown.bytes, last)]
+  const redAt = { first: inkMiddle(came, ink.red, atFirst, 80), last: inkMiddle(ended, ink.red, atLast, 80) }
+  const greenAt = { first: inkMiddle(came, ink.green, atFirst, 80), last: inkMiddle(ended, ink.green, atLast, 80) }
+  const read = { ...said, track, stage, ink, atFirst, atLast, several, arrows, bare, redAt, greenAt }
+  keepForALook(without.path, 'several-off.gif', read)
+  keepForALook(shown.path, 'several-on.gif', read)
+  // The red arrow and the green arrow stand in every picture from the second selection on, and in none before it: one shape alone wears no arrow.
+  expect(Math.min(...arrows.red.slice(several))).toBeGreaterThan(30)
+  expect(Math.min(...arrows.green.slice(several))).toBeGreaterThan(30)
+  expect(Math.max(...arrows.red.slice(0, several), ...arrows.green.slice(0, several))).toBe(0)
+  // The film without the tick holds none.
+  expect(Math.max(...bare.red, ...bare.green)).toBe(0)
+  // The arrows stand at the middle of the two shapes in the first such picture and in the last, and the red arrow has turned with the view between them.
+  expect(redAt.first.pixels).toBeGreaterThan(30)
+  expect(redAt.last.pixels).toBeGreaterThan(30)
+  // The green arrow stands up from the middle of the shapes in both.
+  for (const [green, at] of [[greenAt.first, atFirst], [greenAt.last, atLast]] as const) expect([Math.abs(green.x - at.x) < 12, at.y - green.y > 15, at.y - green.y < 56]).toEqual([true, true, true])
+  const turned = Math.hypot(redAt.last.x - atLast.x - (redAt.first.x - atFirst.x), redAt.last.y - atLast.y - (redAt.first.y - atFirst.y))
+  expect(turned).toBeGreaterThan(10)
   expect(errors).toEqual([])
 })

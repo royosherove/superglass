@@ -8,7 +8,8 @@ import { Arrow } from './Arrow'
 import type { Ray3 } from './axisMath'
 import { dotQuadSize, UNIT_QUAD } from './dotMaterial'
 import type { DotLook } from './dotMaterial'
-import { hotHandle, useHandleState } from './handleStore'
+import { hotHandle } from './handleStore'
+import { useHandsDrawn } from './handsDrawn'
 import { heightHandleAt, liftSaysSide, plateSide } from './heightStand'
 import { HitArea } from './HitArea'
 import type { HitGeometry } from './HitArea'
@@ -74,7 +75,7 @@ export interface MoveGizmoProps {
 export function MoveGizmo({ nodeIds, anchor, offset, axes, lifts = true, single, overBody, dragging }: MoveGizmoProps) {
   const palette = useHandlePalette()
   const get = useThree((s) => s.get)
-  const hot = useHandleState(hotHandle)
+  const hot = useHandsDrawn(hotHandle)
   const { x, y, z } = anchor
 
   // An arrow seen end-on is a dot that cannot be dragged anywhere: it steps aside until the view turns.
@@ -184,7 +185,7 @@ function PlaneSquare({
   overBody?: (ray: Ray3) => boolean
 }) {
   const palette = useHandlePalette()
-  const hot = useHandleState((s) => hotHandle(s) === 'axis:plane')
+  const hot = useHandsDrawn((s) => hotHandle(s) === 'axis:plane')
   const { x, y, z } = anchor
   const cx = offset.x + PLANE_CENTRE
   const cy = offset.y

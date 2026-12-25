@@ -3,7 +3,8 @@
  * is optional and never written as 0. Every shape keeps the word; a box, a rounded box and a zone answer it. The word
  * is held as it was written: a shape that is made smaller keeps it, and what is drawn is asked anew. This file
  * is the one place that reads the word: its bounds, the kinds that answer, the radius that a shape draws, the
- * reader of a style that came from outside, and the hands that lay the word and take it off.
+ * reader of a style that came from outside, and the hands that lay the word and take it off. A second word,
+ * `corner`, says whether those corners are cut straight: it is read here too, beside the radius that sizes it.
  */
 
 import type { ShapeKind } from './types'
@@ -75,4 +76,52 @@ export function withRadius<Style extends SaysRadius>(style: Style, radius: numbe
   const word = held(radius)
   if (word === undefined) return withoutRadius(style)
   return style.radius === word ? style : { ...style, radius: word }
+}
+
+/** The one word for the corners of a shape that this build knows: they are cut straight. */
+export const CUT_CORNER = 'cut'
+
+/**
+ * A style as far as the form of its corners goes. `cut`: the corners are cut straight where they would be round,
+ * all four, by the size that `radius` says. Absent: round. Another word is kept as written and drawn round.
+ * Every shape keeps the word; a box, a rounded box and a zone answer it.
+ */
+export interface SaysCorner {
+  corner?: string
+}
+
+/** The corners of a shape as it draws them. */
+export interface CornerDrawn {
+  /** How much: what `radiusDrawn` answers. Nothing where the corners are cut and no radius is answered. */
+  size: number | undefined
+  /** Cut straight, or round. */
+  cut: boolean
+}
+
+/**
+ * THE CORNERS THAT A SHAPE DRAWS: the radius that it draws, and cut only where its style says the one word to the
+ * letter. Nothing where the kind does not answer, and nothing where the corners are round and no radius is
+ * answered: they are then as the kind has them.
+ */
+export function cornerDrawn(kind: ShapeKind, size: { width: number; depth: number } | undefined, style: (SaysRadius & SaysCorner) | undefined): CornerDrawn | undefined {
+  if (!answersRadius(kind)) return undefined
+  const cut = style?.corner === CUT_CORNER
+  const drawn = radiusDrawn(kind, size, style)
+  return drawn === undefined && !cut ? undefined : { size: drawn, cut }
+}
+
+/** The style without the word for its corners; the style itself where it says none. */
+export function withoutCorner<Style extends SaysCorner>(style: Style): Style {
+  if (!('corner' in style)) return style
+  const { corner: _taken, ...rest } = style
+  return rest as Style
+}
+
+/**
+ * The style with its corners cut; the style itself where it says that already. Laying nothing, or anything but
+ * the one word that this build knows, takes the word off.
+ */
+export function withCorner<Style extends SaysCorner>(style: Style, corner: string | undefined): Style {
+  if (corner !== CUT_CORNER) return withoutCorner(style)
+  return style.corner === CUT_CORNER ? style : { ...style, corner: CUT_CORNER }
 }

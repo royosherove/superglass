@@ -10,7 +10,7 @@ import { readSankeys } from '../model/sankey'
 import type { Color, DiagramContent, DrawingLook, EdgeStyle, ID, IconMode, NodeItem, NodeStyle, ShapeFont } from '../model/types'
 import { DOTS_UP_TO, isLargeDrawing } from '../hoverFlow/large'
 import { standsByDrawing } from './dashesTravel'
-import { GLOW_BOUNDS, glowOf } from './glow'
+import { GLOW_BOUNDS, HALOS_MOST, glowOf } from './glow'
 import type { SaysGlow } from './glow'
 import { LOOKS, shapeOutOfLook } from './palette'
 import type { LookOf } from './palette'
@@ -311,28 +311,29 @@ export function noteMovement(to: Answer, connector: ID, written: Partial<EdgeSty
   noted.add(connector)
 }
 
-/** What becomes of a connector that keeps a word of movement: its dashes travel, or it stands for the first reason of its drawing that holds. */
-type Movement = 'travels' | 'no dashes' | 'word not drawn' | 'large'
+/** What becomes of a connector that keeps a word of movement: its dashes travel or its glow breathes, or it stands for the first reason of its drawing that holds. */
+type Movement = 'travels' | 'no dashes' | 'breathes' | 'no glow' | 'large'
 
-/** The lines that say what became of the connectors whose movement a batch wrote, in the order in which they are said. `words`: the words kept and not drawn. */
-const MOVEMENT_SAYS: ReadonlyArray<[Movement, (connectors: number, words: string) => string]> = [
+/** The lines that say what became of the connectors whose movement a batch wrote, in the order in which they are said. */
+const MOVEMENT_SAYS: ReadonlyArray<[Movement, (connectors: number) => string]> = [
   ['travels', (n) => `${n} ${n === 1 ? 'connector now has' : 'connectors now have'} dashes that travel while the drawing is open in the app; a picture, a film, a saved file and an embedded page show ${n === 1 ? 'it' : 'them'} still.`],
   ['no dashes', (n) => `${n} ${n === 1 ? 'connector keeps the word and stands still: its line is solid and has' : 'connectors keep the word and stand still: their lines are solid and have'} no dashes to move ("dash": "dashed" or "dotted" makes ${n === 1 ? 'it' : 'them'} move).`],
-  ['word not drawn', (n, words) => `${n} ${n === 1 ? 'connector keeps' : 'connectors keep'} ${words}, which this copy of the app does not draw yet: ${n === 1 ? 'its line stands' : 'their lines stand'} still.`],
+  ['breathes', (n) => `${n} ${n === 1 ? 'connector now has' : 'connectors now have'} a glow that breathes while the drawing is open in the app (a drawing shows ${HALOS_MOST} halos at the most, and none in dark ink on a light canvas); a picture, a film, a saved file and an embedded page show the glow still.`],
+  ['no glow', (n) => `${n} ${n === 1 ? 'connector keeps the word and stands still: its line has' : 'connectors keep the word and stand still: their lines have'} no glow ("glow": a number over ${GLOW_BOUNDS.least} up to ${GLOW_BOUNDS.most} makes ${n === 1 ? 'it' : 'them'} pulse).`],
   ['large', (n) => `${n} ${n === 1 ? 'connector keeps the word and stands still: it is' : 'connectors keep the word and stand still: they are'} in a diagram of more than ${DOTS_UP_TO} connectors, where no line moves.`],
 ]
 
 /**
  * When a batch ends: one line for each thing that became of the connectors whose movement its operations wrote,
- * as the drawing stands now. A connector is counted once, by the first reason of its drawing that holds: a word
- * that is not drawn, a solid line, a diagram past the bound of moving lines; else its dashes travel. One whose
- * word went, or that is gone, is counted nowhere; nor is a band of a Sankey, which is no line.
+ * as the drawing stands now. A connector is counted once, by the first reason of its drawing that holds: a solid
+ * line that says march or a line with no glow that says pulse, then a diagram past the bound of moving lines;
+ * else its dashes travel or its glow breathes. One whose word went, or that is gone, is counted nowhere; nor is
+ * one whose word this build does not draw, which no operation lays, nor a band of a Sankey, which is no line.
  */
 export function movementLinesAtEnd(warnings: string[], diagrams: Iterable<DiagramContent>): void {
   const written = MOVEMENT_WRITTEN.get(warnings)
   if (!written) return
   const counted = new Map<Movement, number>()
-  const notDrawn = new Set<string>()
   for (const content of diagrams) {
     const edges = Object.values(content.edges).filter((edge) => written.has(edge.id) && (MOVEMENT_WORDS as readonly unknown[]).includes(edge.style.animate))
     if (edges.length === 0) continue
@@ -341,15 +342,14 @@ export function movementLinesAtEnd(warnings: string[], diagrams: Iterable<Diagra
     for (const edge of edges) {
       if (sankeys.isBand(edge)) continue
       const stands = standsByDrawing(edge.style)
-      const movement = stands === 'word not drawn' || stands === 'no dashes' ? stands : large ? 'large' : 'travels'
-      if (movement === 'word not drawn') notDrawn.add(String(edge.style.animate))
+      if (stands === 'no word' || stands === 'word not drawn') continue
+      const movement = stands !== null ? stands : large ? 'large' : edge.style.animate === 'pulse' ? 'breathes' : 'travels'
       counted.set(movement, (counted.get(movement) ?? 0) + 1)
     }
   }
-  const words = MOVEMENT_WORDS.filter((word) => notDrawn.has(word)).map((word) => `"${word}"`).join(' or ')
   for (const [movement, says] of MOVEMENT_SAYS) {
     const connectors = counted.get(movement)
-    if (connectors !== undefined) warnings.push(says(connectors, words))
+    if (connectors !== undefined) warnings.push(says(connectors))
   }
 }
 

@@ -20,6 +20,9 @@ import { nodeCount, openApp, viewAtRest } from './helpers.ts'
  * tag up where the tag would cover the words of a text or of a note: the name is plain words clear of them and
  * the tag is out of the picture. The last case lays the same shapes with each text and the small note close
  * behind its box, where the tag over the box lies on their words, and reads the picture as it is drawn.
+ *
+ * Nor do two labels lie on each other in a single picture: of two tags that meet, the one of the shape that the
+ * drawing holds later gives way in the same manner. The case after it lays boxes in pairs for that.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -40,7 +43,7 @@ const LAID = [
   { on: 'keeper', kind: 'box', label: 'Keeper', x: 40, z: 350, size: { width: 110, depth: 50 } },
 ] as const
 type On = (typeof LAID)[number]['on']
-type Laid = { on: On; kind: 'text' | 'box' | 'note'; label: string; x: number; z: number; size: { width: number; depth: number; height?: number }; fontSize?: number }
+type Laid<Name extends string = On> = { on: Name; kind: 'text' | 'box' | 'note'; label: string; x: number; z: number; size: { width: number; depth: number; height?: number }; fontSize?: number }
 /** The same shapes for a picture: each text and the small note stand close behind their box, so that the tag over the box lies on their words; the large note lies under its box as before. The boxes wear large labels: none is a small name, on the stage or in the picture. */
 const BEHIND: readonly Laid[] = [
   { on: 'ledger', kind: 'text', label: 'Ledger', x: -75, z: -75, size: { width: 80, depth: 20, height: 1 }, fontSize: 20 },
@@ -58,7 +61,7 @@ const NAMED: readonly On[] = ['clerk', 'porter', 'intake', 'keeper']
 const WORDS: ReadonlyArray<{ on: On; label: string }> = LAID.filter((each) => each.kind !== 'box').map(({ on, label }) => ({ on, label }))
 
 /** Lays the drawing in an empty diagram and answers the id of each shape. */
-const layDrawing = (page: Page, floating: boolean, shapes: readonly Laid[] = LAID): Promise<Record<On, string>> =>
+const layDrawing = <Name extends string>(page: Page, floating: boolean, shapes: readonly Laid<Name>[]): Promise<Record<Name, string>> =>
   page.evaluate(
     ([laid, floats]) => {
       const { useDoc, runCommand } = window.__app
@@ -66,7 +69,7 @@ const layDrawing = (page: Page, floating: boolean, shapes: readonly Laid[] = LAI
       useDoc.getState().updateSettings({ labelMode: floats ? 'billboard' : 'flat' })
       const ids = Object.fromEntries(laid.map((each) => [each.on, useDoc.getState().addNode({ kind: each.kind, layerId, x: each.x, z: each.z, label: each.label, size: each.size, ...(each.fontSize !== undefined && { style: { fontSize: each.fontSize } }) })]))
       runCommand('view.fit')
-      return ids as Record<On, string>
+      return ids as Record<Name, string>
     },
     [shapes, floating] as const,
   )
@@ -162,7 +165,7 @@ async function leftAlone(page: Page): Promise<void> {
 }
 
 /** An empty diagram in the 3D view with a drawing laid in it and the reader of its words in the page. */
-async function drawingLaid(page: Page, floating: boolean, shapes?: readonly Laid[]): Promise<{ errors: string[]; ids: Record<On, string> }> {
+async function drawingLaid<Name extends string>(page: Page, floating: boolean, shapes: readonly Laid<Name>[]): Promise<{ errors: string[]; ids: Record<Name, string> }> {
   const errors = await openApp(page, 'sample=tiny&mode=3d&theme=dark')
   await page.evaluate(() => window.__app.runCommand('file.new'))
   await expect.poll(() => nodeCount(page)).toBe(0)
@@ -172,7 +175,7 @@ async function drawingLaid(page: Page, floating: boolean, shapes?: readonly Laid
 
 /** That diagram with the drawing of the first cases, zoomed out by the key until every box wears a small readable name. */
 async function drawingWithSmallNames(page: Page, floating: boolean): Promise<{ errors: string[]; ids: Record<On, string> }> {
-  const { errors, ids } = await drawingLaid(page, floating)
+  const { errors, ids } = await drawingLaid(page, floating, LAID)
   let small = false
   for (let presses = 0; presses <= 8 && !small; presses++) {
     await leftAlone(page)
@@ -308,6 +311,66 @@ test('a single picture of labels that face the camera: a label whose tag would c
   expect(keeper, 'the tag of keeper is in the picture').not.toBeNull()
   expect(near(keeper!, shot.words[words.findIndex((each) => each.on === 'store')]!, 0)).toBe(true)
   for (const [at, each] of words.entries()) expect(shot.words[at], `the words of ${each.on} are in the picture`).not.toBeNull()
+
+  // The picture leaves nothing on the stage: each tag is back, and no name is asked.
+  await leftAlone(page)
+  await onStage()
+  expect(errors).toEqual([])
+})
+
+/**
+ * Boxes with large labels, in the order in which the drawing holds them: two so close that the tag of the second
+ * lies on the tag of the first, one that stands apart, and a second pair whose later box wears a label of three
+ * typed lines. No text and no note.
+ */
+const CLOSE = [
+  { on: 'baker', kind: 'box', label: 'Baker', x: -300, z: 0, size: { width: 110, depth: 50 }, fontSize: 24 },
+  { on: 'miller', kind: 'box', label: 'Miller', x: -270, z: -60, size: { width: 110, depth: 50 }, fontSize: 24 },
+  { on: 'cooper', kind: 'box', label: 'Cooper', x: 0, z: 170, size: { width: 110, depth: 50 }, fontSize: 24 },
+  { on: 'weaver', kind: 'box', label: 'Weaver', x: 270, z: 0, size: { width: 110, depth: 50 }, fontSize: 24 },
+  { on: 'dyer', kind: 'box', label: 'Dyer\nsoaks the cloth\nin three vats', x: 300, z: -60, size: { width: 110, depth: 50 }, fontSize: 24 },
+] as const
+/** The later box of each pair, and the boxes whose tags stay. */
+const LATER = ['miller', 'dyer'] as const
+const STAY = ['baker', 'cooper', 'weaver'] as const
+
+test('a single picture of labels that face the camera: of two labels whose tags meet the later is plain words clear of the tag that stays and its own tag is out of the picture; the stage keeps every tag', async ({ page }) => {
+  const { errors, ids } = await drawingLaid(page, true, CLOSE)
+  await leftAlone(page)
+  const boxes = CLOSE.map(({ on, label }) => ({ id: ids[on], label }))
+  const named = boxes.map(({ id }) => id)
+  const of = (on: (typeof CLOSE)[number]['on']): number => CLOSE.findIndex((each) => each.on === on)
+  /** On the stage every label is large enough on its tag: no name is asked, and each box wears its tag. */
+  const onStage = async (): Promise<Box[]> => {
+    await expect.poll(async () => (await seen(page, named)).small).toBe(0)
+    for (const { id, label } of boxes) await expect.poll(() => wordsDrawn(page, id, label), `the tag of "${label.split('\n')[0]}" is on the stage`).not.toBeNull()
+    return Promise.all(boxes.map(async ({ id, label }) => (await wordsDrawn(page, id, label))!))
+  }
+  const stood = await onStage()
+  // The drawing is what the case says it is: on the stage the tag of each later box lies on the tag before it, and the three others meet no tag.
+  expect(near(stood[of('miller')], stood[of('baker')], 0), 'the tags of the first pair meet on the stage').toBe(true)
+  expect(near(stood[of('dyer')], stood[of('weaver')], 0), 'the tags of the second pair meet on the stage').toBe(true)
+  for (const on of STAY) for (const other of STAY) if (on !== other) expect(near(stood[of(on)], stood[of(other)], 0), `the tags of ${on} and ${other} stand apart`).toBe(false)
+
+  const shot = (await pictured(page, boxes, []))!
+  expect(shot, 'the picture was drawn').not.toBeNull()
+  // Two labels give way: the later one of each pair.
+  expect(shot.asked).toBe(LATER.length)
+  // Every other tag is in the picture where the stage has it, and its box has no name beside it.
+  for (const on of STAY) {
+    expect(shot.names[of(on)], `${on} keeps its label`).toBeNull()
+    expect(shot.tags[of(on)], `the tag of ${on} is in the picture`).not.toBeNull()
+    expect(sameWithin(shot.tags[of(on)]!, stood[of(on)], 1), `the tag of ${on} is where it was`).toBe(true)
+  }
+  for (const on of LATER) {
+    const name = shot.names[of(on)]
+    expect(name, `${on} is named in plain words`).not.toBeNull()
+    expect(shot.tags[of(on)], `the tag of ${on} is out of the picture`).toBeNull()
+    for (const stays of STAY) expect(near(name!.box, shot.tags[of(stays)]!, 2), `the name of ${on} (${name!.place}) keeps 2 pixels from the tag of ${stays}`).toBe(false)
+  }
+  // A label of three typed lines leaves whole and is named by its first line.
+  expect(shot.names[of('miller')]!.lines).toEqual(['Miller'])
+  expect(shot.names[of('dyer')]!.lines).toEqual(['Dyer'])
 
   // The picture leaves nothing on the stage: each tag is back, and no name is asked.
   await leftAlone(page)

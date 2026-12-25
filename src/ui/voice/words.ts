@@ -29,12 +29,27 @@ export const ALOUD_HINT = 'A voice of this computer reads each answer; nothing i
 export const CHOOSE_VOICE_TITLE = 'Choose a voice…'
 export const CHOOSE_VOICE_KEYWORDS = 'voices narrator pick'
 export const CHOOSE_VOICE_HINT = 'The voice that reads to you: Settings opens at that part'
-/** The speech service that the row below names, by the id that the server lists it under: a press of the row asks that service and no other. */
-export const ANSWER_ONCE_SERVICE = { id: 'elevenlabs', name: 'ElevenLabs' } as const
-/** The row that has the last answer read once by the speech service of the person's own server, and its second line: what a press sends. */
-export const ANSWER_ONCE_TITLE = `Have ${ANSWER_ONCE_SERVICE.name} read the last answer`
-export const ANSWER_ONCE_KEYWORDS = 'eleven labs once'
-export const ANSWER_ONCE_HINT = `Sends the first lines of the answer to ${ANSWER_ONCE_SERVICE.name}`
+/**
+ * The speech services that the app knows, in the order in which a server lists them: the id that the server
+ * names each by, the name that a person reads, the variable that hands it to a server, and the everyday words
+ * that find its row beside its name. The list of commands holds one row for each, and a press of a row asks
+ * its service and no other.
+ */
+export const SPEECH_SERVICES = [
+  { id: 'elevenlabs', name: 'ElevenLabs', variable: 'ELEVENLABS_API_KEY', words: 'eleven labs' },
+  { id: 'cartesia', name: 'Cartesia', variable: 'CARTESIA_API_KEY', words: '' },
+] as const
+export type SpeechService = (typeof SPEECH_SERVICES)[number]
+export type SpeechServiceId = SpeechService['id']
+/** The row that has the last answer read once by a speech service of the person's own server: its title, the words that find it, and its second line: what a press sends. */
+export const answerOnceTitle = (service: SpeechService): string => `Have ${service.name} read the last answer`
+export const answerOnceKeywords = (service: SpeechService): string => `${service.words} once`.trim()
+export const answerOnceHint = (service: SpeechService): string => `Sends the first lines of the answer to ${service.name}`
+/** The title and the second line of the row of the first service. */
+export const ANSWER_ONCE_TITLE = answerOnceTitle(SPEECH_SERVICES[0])
+export const ANSWER_ONCE_HINT = answerOnceHint(SPEECH_SERVICES[0])
+/** The reason of a row whose service the server was not handed: the variable by its name, never a value. Short, so that the wide letters of the name stand whole in the row. */
+export const notHanded = (service: SpeechService): string => `Needs ${variableWritten(service.variable)}.`
 /** Why the last answer is not sent to the speech service: the row's reason, and of `noWords` also the message where a press finds no words in its first lines. */
 export const ANSWER_NOT_SENT = {
   none: 'The agent has not answered in this chat yet.',
@@ -45,8 +60,8 @@ export const ANSWER_NOT_SENT = {
   recording: 'Not while a take is recorded.',
   notAsked: 'Only for an answer that you asked for on this page.',
 } as const
-/** The message where the server has no speech service that is ready: the variable by its name, never a value. */
-export const NO_SERVICE = `No speech service is ready: start the server with ${variableWritten('ELEVENLABS_API_KEY')} set.`
+/** The message where the server does not have the service of a press: the variable of each service by its name, never a value. */
+export const NO_SERVICE = `No speech service is ready: start the server with ${SPEECH_SERVICES.map((service) => variableWritten(service.variable)).join(' or ')} set.`
 export const NO_VOICE_HERE = 'This browser has no voice on this computer to read aloud with'
 /** Said in its place where the browser lists voices of this computer and an online voice bears the name of each. */
 export const EVERY_VOICE_SHARES_ITS_NAME = 'Every voice of this computer shares its name with an online voice, so none is offered'

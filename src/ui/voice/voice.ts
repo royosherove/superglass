@@ -3,6 +3,7 @@ import { commandHint, commandUnavailable } from '../../commands/meta'
 import { getCommand, runCommand } from '../../commands/registry'
 import { openDiagramOfWorkspace } from '../../remote/openDiagram'
 import { useTake } from '../../record/takeSession'
+import { agentApi } from '../../remote/agent'
 import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
 import { messageLife, useUI } from '../../store/uiStore'
@@ -12,7 +13,7 @@ import type { Player } from '../../voice/aloud/player'
 import { browserMicrophone } from '../../voice/microphone'
 import type { Recogniser } from '../../voice/recogniser'
 import { throughServer } from '../../voice/throughServer'
-import { agent } from '../agent/agent'
+import { agent, mayAskServer } from '../agent/agent'
 import { dialogStands, onDialogs, oneDialogStands } from '../kit/focus'
 import { lookForAgent } from '../agent/asking'
 import { endWords, isWorking, turnText } from '../agent/chat'
@@ -22,6 +23,7 @@ import { aloudWay } from './aloudWay'
 import { openHearing } from './hearing/open'
 import { aboutHearing, hearingServer } from './server'
 import { pageSounder, serviceDoor } from './serviceDoor'
+import { createServicesHanded } from './servicesHanded'
 import { sendWay } from './sendWay'
 import { createVoice } from './store'
 import type { ChatDoor, TurnSeen, VoiceState } from './store'
@@ -115,6 +117,16 @@ export const whyNoVoice = (): string => (voicesNotOffered().length > 0 ? EVERY_V
 export const previewPlayer: Pick<Player, 'say' | 'stop'> = player
 
 /** Talking to the agent in this page: Whisper through the app's own server, and the answer read aloud by the browser's own voice. */
+const ofPage = (path: string, init?: RequestInit): Promise<Response> => globalThis.fetch(path, init)
+
+/** Which speech services the server of this page was handed, as the server said it: read when the line of the page to its server comes up, and never when this module is loaded. */
+export const servicesHanded = createServicesHanded({ mayAskServer, serverIsThere: (again) => agentApi.serverIsThere(again), fetch: ofPage })
+useRemote.subscribe((state, before) => {
+  if (state.connected && !before.connected) void servicesHanded.read()
+})
+
+const door = serviceDoor({ fetch: ofPage, sounder: pageSounder(globalThis) })
+
 export const voice = createVoice({
   recogniser: whisperHere('voice'),
   about: aboutHearing,
@@ -143,7 +155,7 @@ export const voice = createVoice({
   setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
   clearTimeout: (handle) => globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>),
   toast: (message) => useUI.getState().toast(message),
-  service: serviceDoor({ fetch: (path, init) => globalThis.fetch(path, init), sounder: pageSounder(globalThis) }),
+  service: { told: servicesHanded.told, speaker: door.speaker },
   showSays: () => (useUI.getState().presenting ? ANSWER_NOT_SENT.presenting : useTake.getState().phase === 'recording' ? ANSWER_NOT_SENT.recording : null),
   onShow(listener) {
     useUI.subscribe(listener)

@@ -3,7 +3,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { Group } from 'three'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { HEAD_IN_FLIGHT } from '../../geometry/shownStretch'
-import { standsByDrawing } from '../../look/dashesTravel'
+import { movesBy } from '../../look/dashesTravel'
 import { glowOf } from '../../look/glow'
 import { edgeTextColors, resolveEdgeColor, selectionColor } from '../../model/colors'
 import { connectorTextSize } from '../../model/textSize'
@@ -380,6 +380,9 @@ function ShownEdge({
   // A connector whose style says glow wears a standing halo along its whole way: not while it still draws
   // itself, and not one of which one end is shown, whose line fades along its length.
   const haloed = glowOf(edge.style) > 0 && half === undefined && !(reveal < 1) && tieWay.length >= 2
+  // By its word the dashes of the line travel or the glow of its halo breathes: never both, so a dashed line
+  // that glows and says pulse keeps its dashes where the drawing lays them.
+  const moves = movesBy(edge.style)
   const slot = order % DEPTH_SLOTS
   const depthBias = -DEPTH_STEP * (1 + slot)
 
@@ -387,7 +390,7 @@ function ShownEdge({
     <group ref={whole3d} name={departing ? `edge-leaving:${id}` : `edge:${id}`}>
       {haloed && (
         <HaloWithinBound kind="connectors" id={id}>
-          <ConnectorHalo style={edge.style} way={tieWay} color={own} width={across} least={least} anchor={layout.labelAt} fade={lineFade} tint={haloTint} />
+          <ConnectorHalo style={edge.style} way={tieWay} color={own} width={across} least={least} anchor={layout.labelAt} fade={lineFade} tint={haloTint} breathes={moves === 'pulse'} />
         </HaloWithinBound>
       )}
       {layout.segments.length >= 2 && (
@@ -408,7 +411,7 @@ function ShownEdge({
           tie={tie}
           ramp={layout.ramp}
           dashOffset={layout.dashOffset}
-          travels={standsByDrawing(edge.style) === null}
+          travels={moves === 'march'}
           two={two}
         />
       )}

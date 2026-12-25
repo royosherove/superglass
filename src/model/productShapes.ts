@@ -131,6 +131,45 @@ export const MAKER_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: read
 ]
 
 /**
+ * The sets in which the shapes of each maker's pack came, by the folder of the pack: the first shape of each set, in the order in which the sets of
+ * that pack came. A set holds the shapes of `MAKER_SHAPES` of its pack from its first shape up to the first shape of the next set of the same row,
+ * and the last set up to the last shape of the pack. A shape that joins the end of a pack joins its last set; a new set is one more word at the end
+ * of the row of its pack, and no row names a shape of another pack.
+ */
+export const MAKER_SETS: ReadonlyArray<readonly [pack: string, firstOfEachSet: readonly string[]]> = [
+  ['cloudflare', ['cloudflare-workers', 'cloudflare-containers', 'cloudflare-registrar', 'cloudflare-workflows', 'cloudflare-client-side-security']],
+  ['azure', ['azure-app-service', 'azure-virtual-machines', 'azure-managed-redis']],
+  ['gcp', ['gcp-cloud-run', 'gcp-app-engine']],
+]
+
+/** The pack of a maker that brings a shape, and the number of the set of that pack with which the shape came, from 1. */
+export type MakerSet = { readonly pack: string; readonly set: number }
+
+/**
+ * The pack and the set of each shape of a table of makers' shapes, by a table of sets. A shape is of the pack whose folder and a hyphen begin its
+ * id. A table of sets that cannot be read is refused, never guessed at: the first word of a row is the first shape of its pack, and every word
+ * after it is a later shape of that pack than the word before it.
+ */
+export function setsOfMakers(sets: typeof MAKER_SETS, shapes: typeof MAKER_SHAPES): ReadonlyMap<string, MakerSet> {
+  const found = new Map<string, MakerSet>()
+  for (const [pack, firsts] of sets) {
+    const ofPack = shapes.map(([shape]) => shape).filter((shape) => shape.startsWith(`${pack}-`))
+    const places = firsts.map((first) => ofPack.indexOf(first))
+    const misplaced = ofPack[0] === firsts[0] ? firsts.find((_first, at) => at > 0 && places[at] <= places[at - 1]) : (firsts[0] ?? pack)
+    if (misplaced !== undefined) throw new Error(`The sets of the pack "${pack}" cannot be read at "${misplaced}": each word is a shape of the pack, in the order of its shapes, and the first word is its first shape.`)
+    ofPack.forEach((shape, at) => found.set(shape, { pack, set: places.filter((place) => place <= at).length }))
+  }
+  return found
+}
+
+const SET_OF_A_MAKER_SHAPE = setsOfMakers(MAKER_SETS, MAKER_SHAPES)
+
+/** The pack and the set (`MAKER_SETS`) with which a shape of a maker's pack came. Nothing for any other id. */
+export function makerSetOf(shape: string): MakerSet | undefined {
+  return SET_OF_A_MAKER_SHAPE.get(shape)
+}
+
+/**
  * The named always-on agents that have a shape of their own, each with the word that is its own: the word of its name that, typed whole, must lead with
  * the shape. On the way to that word the shape stands behind what led before it came.
  */

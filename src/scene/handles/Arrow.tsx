@@ -5,7 +5,8 @@ import * as THREE from 'three'
 import type { Vec3 } from '../../model/types'
 import { FAINT_ARROW, useRim } from '../inside/rimState'
 import type { Ray3 } from './axisMath'
-import { hotHandle, useHandleState } from './handleStore'
+import { hotHandle } from './handleStore'
+import { useHandsDrawn } from './handsDrawn'
 import { HitArea } from './HitArea'
 import type { HitGeometry } from './HitArea'
 import { ARROW_GRAB_RADIUS, ARROW_HEAD, ARROW_HEAD_RADIUS, ORDER, SHAFT_RADIUS } from './metrics'
@@ -48,7 +49,7 @@ export interface ArrowProps {
 export function Arrow(props: ArrowProps) {
   const { id, origin, offset, direction, from, to, color, priority, cursor, usable, overBody, onPress } = props
   const palette = useHandlePalette()
-  const hot = useHandleState((s) => hotHandle(s) === id)
+  const hot = useHandsDrawn((s) => hotHandle(s) === id)
   const group = useRef<THREE.Group>(null)
   const shown = useRef(true)
 

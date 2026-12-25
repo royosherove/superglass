@@ -797,7 +797,7 @@ function monoLabelSvg(label: FlatLabel, lines: readonly string[], baseline: (i: 
 function connectorLabelSvg(connector: Pick<FlatConnector, 'id'>, label: FlatLabel, ctx: Context): string[] {
   const layout = layoutLabel(label, ctx)
   const out: string[] = [`<g${attrs({ id: ctx.id('label', label.lines[0] ?? '', 'label'), 'data-label-for': connector.id })}>`]
-  if (label.plate) {
+  if (label.plate && !label.plate.notDrawn) {
     const { padX, padY, radius, color, opacity } = label.plate
     out.push(
       `  <rect${attrs({

@@ -23,7 +23,7 @@ import { useHandlePalette } from './useHandlePalette'
 export interface GroupFrameProps {
   /** The shapes of the group that can be changed now: the frame stands round these and resizes these. */
   nodeIds: readonly ID[]
-  /** The gizmo and the handle of the heights of several shapes stand too (the 3D view with the gizmo on). */
+  /** What several shapes have stands too: at work in the 3D view with the gizmo on, in a film in every picture of the 3D view. */
   several: boolean
 }
 

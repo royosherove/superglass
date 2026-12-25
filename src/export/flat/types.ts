@@ -190,6 +190,11 @@ export interface FlatPlate {
   padX: number
   padY: number
   radius: number
+  /**
+   * The connector says that no plate is drawn under its text: a writer lays no paint for the plate. Its room
+   * stands as said here, and the line of the connector stops at it. Absent on every other label.
+   */
+  notDrawn?: true
 }
 
 export interface FlatLabel {

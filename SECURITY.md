@@ -329,9 +329,11 @@ folder is yours alone.
   With the key for Cartesia the same goes to `api.cartesia.ai`, or to the address
   `SUPERGLASS_CARTESIA_URL` names: that server, or a port of this computer.
   Each service is sent its own key and never the key of the other.
+  A line that holds one of these two keys, exactly as the server was started with it, is not sent to a speech service.
   A line of the text
   that looks like a secret is left out first; that check is a help, not a promise. The app's page asks
-  only when you run “Have ElevenLabs read the last answer” from the list of commands, for that one answer:
+  only when you run “Have ElevenLabs read the last answer” or “Have Cartesia read the last answer” from the
+  list of commands, for that one answer:
   its first two sentences, never by itself, only for an answer that you asked for yourself in this browser
   tab, and not while a talk is presented or a take is recorded. The check does
   not find every secret, so an answer that quotes one may still send it. The server asks only
@@ -340,8 +342,10 @@ folder is yours alone.
   the server starts again, and a list of services asks every service that has a key, with its own key and no text. By default
   ElevenLabs keeps the text and the sound in your account's history, and may keep logs after you delete them.
   Its own pages said so in December 2026.
-  The command named above sends text to ElevenLabs alone; no command of the app sends text to Cartesia.
-  A press of it asks each service that has a key whether it answers, with its own key and no text.
+  Each of the two commands sends text to the service that it names and to no other.
+  A press asks the service of its row whether it answers, with its own key and no text, and asks no other service.
+  When the page loads it asks its own server which services it was handed; the server answers from what it
+  was started with and asks no service, so nothing is sent to a speech service before a press.
   Cartesia may keep the text and the sound unless your organisation has switched on Zero Data Retention.
   Its own pages said so in November 2026.
   The key stays in the server's environment: it is written to no

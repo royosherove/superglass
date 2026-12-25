@@ -64,7 +64,7 @@ import { roomBeforeMark, roomInZone, titleLines } from './titleMark'
 import { arcShare, atRest, awaitsSize, cameraTaken, captureIsClip, choiceSeen, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NO_STAGE, nameBlock, nameDrawOrder, nameFades, nameGround, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeWaited, stageRemembered, stepClock, stepName, whoseLine } from './nameRules'
 import type { ChoiceKept, NameAsk, NameClock, NameLayout, NamePlace, NameRank, NameShown, NameSign, NameSpot, NameStage, NameTie, Pt } from './nameRules'
 import { titleAgainst } from './standsOn'
-import { notesStoodOn, tagsOverWords, tagStanding, textAndNoteBoxes, wordsSeen, wordsStanding } from './textsAndNotes'
+import { notesStoodOn, tagsOverTags, tagsOverWords, tagStanding, textAndNoteBoxes, wordsSeen, wordsStanding } from './textsAndNotes'
 import type { LabelView, WordsBlock } from './textsAndNotes'
 import { drawnBaseY } from './travelling'
 
@@ -1199,6 +1199,10 @@ function Names() {
     // And so would a tag: the names whose tag meets such words are asked with the small ones, and where one finds
     // a place its tag leaves the picture. Every other keeps its tag and is not asked: its line is no line of a name.
     state.gave = tagsOverWords(onTags, notes)
+    // Nor do two tags lie on each other: of two that meet, the one of the later shape gives way as before words,
+    // and every name that gave way keeps clear of the tags that stay (the stage of the layout, below).
+    const tagsStand = tagsOverTags(onTags, state.gave, { width, height })
+    state.gave = tagsStand.clear
     for (const { id, rank } of onTags) {
       if (state.gave.has(id)) {
         ranks.push(rank)
@@ -1318,7 +1322,7 @@ function Names() {
     // The bar over a selection, as `stageBars` read it in this very reading (never the page's box of this moment held against a reading a
     // quarter second old): the names of the selected shapes are laid out without it. The bar keeps off them, never they off the bar.
     const bar = selectionBarRead()
-    const stage: NameStage = { frame: { width, height }, before, rooms, signs, piles, tabs: quads, lines, shapes, covered, ownBar: bar && { box: bar, over: new Set(ui.selection.nodeIds) }, ownNotes: notesStoodOn(asks, notes, state.gave) }
+    const stage: NameStage = { frame: { width, height }, before, rooms, signs, piles, tabs: quads, lines, shapes, covered, ownBar: bar && { box: bar, over: new Set(ui.selection.nodeIds) }, tagsStand, ownNotes: notesStoodOn(asks, notes, state.gave) }
     // The places each name does not try in this drawing (`nameBars.ts`). No ground while the camera moves or
     // has only just stopped, nor while a diagram arrives: there the names are laid out by another rule, and
     // what a name leaves then it has not left for anything of its own doing.

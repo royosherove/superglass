@@ -1036,7 +1036,7 @@ type RecordingFilmed = ({ take: string } | { script: TakeScript }) & { said: str
 /**
  * The longest recording that is filmed as a gif, in seconds: what the app's own films say (`storyLimit` of
  * src/export/filmLimits.ts, which a row holds this one equal to). The page that films refuses a longer one again,
- * by the recording itself.
+ * by the recording itself, and its refusal bears 400: whoever asked is answered that sentence alone.
  */
 const GIF_SECONDS = 60
 

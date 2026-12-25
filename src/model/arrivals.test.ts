@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { arrivalOf, CAME_LATER, leadsOnlyTypedWhole, leavesEverydayWords, packLettersCountLeast } from './arrivals'
+import { arrivalOf, CAME_LATER, cameSinceASet, leadsOnlyTypedWhole, leavesEverydayWords, OLDER_LEAD_SINCE, olderLeadInSearch, packLettersCountLeast } from './arrivals'
 import { CONCEPTS, SHIPPED_PACKS } from './defaults'
+import { MAKER_SETS, MAKER_SHAPES, makerSetOf, setsOfMakers } from './productShapes'
 
 describe('when a shape came', () => {
   const place = new Map(CONCEPTS.map((concept, at) => [concept.id, at]))
@@ -54,5 +55,59 @@ describe('when a shape came', () => {
 
   it('is nothing for a service of AWS and for a shape of a copied pack, which no rule of an arrival holds', () => {
     expect(['aws-lambda', 'aws-s3', 'x-text-blocks.title'].map(arrivalOf)).toEqual([undefined, undefined, undefined])
+  })
+})
+
+describe('the shapes of a cloud maker that stand under what was there before them in a search of the catalogue', () => {
+  const SHAPES = MAKER_SHAPES.map(([shape]) => shape)
+  const waiting = SHAPES.filter((shape) => olderLeadInSearch(shape))
+  const from = (first: string, last: string): string[] => SHAPES.slice(SHAPES.indexOf(first), SHAPES.indexOf(last) + 1)
+
+  it('are 32: the 22 of Azure services from Virtual Machines to Private Link, then the 10 of Google Cloud services from App Engine to Dataproc', () => {
+    expect(waiting).toEqual([...from('azure-virtual-machines', 'azure-private-link'), ...from('gcp-app-engine', 'gcp-dataproc')])
+    expect([from('azure-virtual-machines', 'azure-private-link').length, from('gcp-app-engine', 'gcp-dataproc').length, waiting.length]).toEqual([22, 10, 32])
+  })
+
+  it('are no shape of Cloudflare services and no shape of the first set of a pack', () => {
+    expect(waiting.filter((shape) => shape.startsWith('cloudflare-') || makerSetOf(shape)?.set === 1)).toEqual([])
+  })
+
+  it('are named from the first shape of a set, once for a pack', () => {
+    const firsts = MAKER_SETS.flatMap(([, words]) => words)
+    expect(OLDER_LEAD_SINCE.filter((since) => !firsts.includes(since))).toEqual([])
+    expect(OLDER_LEAD_SINCE.map((since) => makerSetOf(since))).toEqual([
+      { pack: 'azure', set: 2 },
+      { pack: 'gcp', set: 2 },
+    ])
+  })
+
+  it('are no shape of another pack whose id begins with the folder of a maker, and no id that the tables do not hold', () => {
+    const outside = ['azure-devops', 'azure-pipelines', 'azure-data-explorer', 'x-azure.azure-files', 'azure-files-2', 'database', 'aws-ec2', '', '__proto__', 'constructor']
+    expect(outside.filter((shape) => olderLeadInSearch(shape))).toEqual([])
+  })
+
+  describe('for two made packs', () => {
+    const shapesOf = (pack: string, names: string): typeof MAKER_SHAPES => [...names].map((name) => [`${pack}-${name}`, []] as const)
+    const waitingOf = (sets: typeof MAKER_SETS, shapes: typeof MAKER_SHAPES, since: readonly string[]): string[] => {
+      const setOf = setsOfMakers(sets, shapes)
+      return shapes.map(([shape]) => shape).filter((shape) => cameSinceASet(shape, since, (asked) => setOf.get(asked)))
+    }
+    const NORTH: (typeof MAKER_SETS)[number] = ['north', ['north-a', 'north-c']]
+    const SOUTH: (typeof MAKER_SETS)[number] = ['south', ['south-a', 'south-c']]
+
+    it('hold the set that a since names and no set before it, in the pack of that since alone', () => {
+      const shapes = [...shapesOf('north', 'abcde'), ...shapesOf('south', 'abcd')]
+      expect(waitingOf([NORTH, SOUTH], shapes, ['north-c'])).toEqual(['north-c', 'north-d', 'north-e'])
+      expect(waitingOf([NORTH, SOUTH], shapes, [])).toEqual([])
+    })
+
+    it('stay the same in one pack where the other gains a set, and take in a new set of their own pack without a word more', () => {
+      const shapes = [...shapesOf('north', 'abcdefg'), ...shapesOf('south', 'abcdef')]
+      const grownSouth: (typeof MAKER_SETS)[number] = ['south', ['south-a', 'south-c', 'south-e']]
+      const grownNorth: (typeof MAKER_SETS)[number] = ['north', ['north-a', 'north-c', 'north-f']]
+      expect(waitingOf([NORTH, grownSouth], shapes, ['north-c'])).toEqual(['north-c', 'north-d', 'north-e', 'north-f', 'north-g'])
+      expect(waitingOf([grownNorth, grownSouth], shapes, ['north-c'])).toEqual(['north-c', 'north-d', 'north-e', 'north-f', 'north-g'])
+      expect(waitingOf([grownSouth, grownNorth], shapes, ['north-c', 'south-c'])).toEqual(['north-c', 'north-d', 'north-e', 'north-f', 'north-g', 'south-c', 'south-d', 'south-e', 'south-f'])
+    })
   })
 })

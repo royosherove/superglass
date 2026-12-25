@@ -14,7 +14,7 @@ import { fontVariant, layoutText } from '../nodes/textFit'
 import { tagWords } from '../noteDoc/noteDocCut'
 import { firstLineOf, noteDocRows } from '../noteDoc/noteDocRows'
 import { boxesMeet } from './nameRules'
-import type { NameAsk } from './nameRules'
+import type { NameAsk, NameStage } from './nameRules'
 
 /** How a drawing shows the names of its shapes: in the 3D view, from a camera near level or below, floating. */
 export interface LabelView {
@@ -164,4 +164,59 @@ export function tagsOverWords(tags: ReadonlyArray<{ id: ID; shape: Box; tag: Box
     if (met.length > 0) over.set(id, met.map(({ words }) => words))
   }
   return over
+}
+
+/**
+ * Of the names that stand on a tag in a single picture, the ones whose tag lies on the tag of another: of two
+ * tags that meet, the one that comes later in `tags` (the order in which the drawing holds its shapes) gives
+ * way to the one that stays. A tag that gave way to words (`gaveToWords`, of `tagsOverWords`) does not stay and
+ * sends no tag away; a tag that is seen wholly outside `frame` neither stays nor gives way.
+ *
+ * `clear`: every name whose tag gave way, to words or to a tag that stays, with what its tag met. `boxes`: the
+ * tags that stay, for those names to keep clear of; none where no tag meets a tag that stays, so that the names
+ * of such a picture are laid as they were without the tags. `count`: a test counts the boxes that a tag is held
+ * against. The tags that stay are sorted into cells by their corner, twice as wide as a tag of the picture is
+ * on average: a tag is held against those in the cells round it, and against the few that are wider than a cell.
+ */
+export function tagsOverTags(tags: ReadonlyArray<{ id: ID; tag: Box }>, gaveToWords: ReadonlyMap<ID, readonly Box[]>, frame: NameStage['frame'], count?: { held: number }): NonNullable<NameStage['tagsStand']> {
+  const clear = new Map(gaveToWords)
+  const seen = tags.filter(({ tag }) => boxesMeet(tag, { x: 0, y: 0, ...frame }))
+  const side = Math.max(1, (2 * seen.reduce((sum, { tag }) => sum + Math.max(tag.width, tag.height), 0)) / Math.max(1, seen.length))
+  const boxes: Box[] = []
+  const wide: Box[] = []
+  const cells = new Map<string, Box[]>()
+  const cellOf = (at: number): number => Math.floor(at / side)
+  const fits = (tag: Box): boolean => tag.width <= side && tag.height <= side
+  /** The tags that stay and that a tag lies on. */
+  const met = (tag: Box): Box[] => {
+    const on: Box[] = []
+    const hold = (others: readonly Box[] = []): void => {
+      if (count) count.held += others.length
+      for (const other of others) if (boxesMeet(tag, other)) on.push(other)
+    }
+    if (!fits(tag)) hold(boxes)
+    else {
+      hold(wide)
+      for (let y = cellOf(tag.y) - 1; y <= cellOf(tag.y + tag.height); y++) for (let x = cellOf(tag.x) - 1; x <= cellOf(tag.x + tag.width); x++) hold(cells.get(`${x},${y}`))
+    }
+    return on
+  }
+  let any = false
+  for (const { id, tag } of seen) {
+    if (gaveToWords.has(id)) continue
+    const on = met(tag)
+    if (on.length > 0) {
+      clear.set(id, on)
+      any = true
+      continue
+    }
+    boxes.push(tag)
+    const corner = `${cellOf(tag.x)},${cellOf(tag.y)}`
+    const held = fits(tag) ? (cells.get(corner) ?? []) : wide
+    if (held !== wide) cells.set(corner, held)
+    held.push(tag)
+  }
+  // The tag of a name that gave way to words may be the only one that lies on a tag that stays: its name keeps clear of that tag too.
+  any ||= seen.some(({ id, tag }) => gaveToWords.has(id) && met(tag).length > 0)
+  return { boxes: any ? boxes : [], clear }
 }

@@ -57,7 +57,7 @@ export const LOOKING = {
   lens: ['left', 'of the views of AI factory: a take is of Basic'],
   waits: ['left', 'the signs of a run: a take is of Basic'],
   roomLight: ['left', 'of presenting: a take ends when presenting starts'],
-  gizmo: ['left', 'a tool of the stage: out while a replay runs'],
+  gizmo: ['left', 'a tool of the stage: out while a replay runs; a film draws the move arrows of several shapes whatever it says'],
 
   tool: ['no', 'the tool in hand'],
   placing: ['no', 'the shape about to be placed'],

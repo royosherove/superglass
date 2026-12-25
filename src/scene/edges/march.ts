@@ -1,6 +1,6 @@
 import { runIsMoving } from '../../factory/stage'
 import { isLargeDrawing } from '../../hoverFlow/large'
-import { standsByDrawing } from '../../look/dashesTravel'
+import { movesBy } from '../../look/dashesTravel'
 import { halfShownEdges } from '../../model/halfShown'
 import { visibleEdges } from '../../model/layers'
 import { readSankeys } from '../../model/sankey'
@@ -8,6 +8,7 @@ import type { ArchDocument, EdgeItem, ID } from '../../model/types'
 import { lessMotionHolds } from '../../sim/loopsPlay'
 import { somethingPlays } from '../../sim/pulse'
 import { flowEngine, flowStandsDown } from '../../sim/runtime'
+import { useDoc } from '../../store/docStore'
 import { nextStepIn, turnedAfter, turnRests } from '../miniature/motion'
 
 /**
@@ -15,7 +16,7 @@ import { nextStepIn, turnedAfter, turnRests } from '../miniature/motion'
  * travelled, how fast, whether they move at this moment, and the steps by which a stage that draws on demand
  * is asked for its frames. One driver takes the steps (MarchDriver.tsx) and every line reads the sum in its own
  * frame (EdgeLine.tsx). Where no driver is mounted the sum stays at nought and every line is drawn where its
- * drawing lays it.
+ * drawing lays it. The halo of a connector whose glow breathes reads the same sum (../look/ConnectorHalo.tsx).
  */
 
 /** How far the dashes travel in a second, in units of the drawing: a dash and its gap of a usual line in about 900 ms. */
@@ -282,13 +283,40 @@ export function marchSteps(stage: MarchStage): MarchSteps {
 }
 
 /**
- * Whether a connector that the stage draws says a word that this build draws on a line with dashes: whole or
- * with one end shown, as EdgesView.tsx asks which connectors it draws; a band of a Sankey is no line.
+ * Whether a connector that the stage draws says the word that makes dashes travel on a line with dashes: whole
+ * or with one end shown, as EdgesView.tsx asks which connectors it draws; a band of a Sankey is no line.
  */
 export function someLineTravels(doc: ArchDocument, away: ReadonlySet<ID>): boolean {
-  const travels = (edge: EdgeItem) => standsByDrawing(edge.style) === null
+  const travels = (edge: EdgeItem) => movesBy(edge.style) === 'march'
   if (!Object.values(doc.edges).some(travels)) return false
   const sankeys = readSankeys(doc)
   const halves = halfShownEdges(doc, (layer) => layer.visible && !away.has(layer.id)).map((half) => half.edge)
   return [...visibleEdges(doc), ...halves].some((edge) => travels(edge) && !sankeys.isBand(edge))
+}
+
+/**
+ * Whether a connector that the stage draws whole wears a halo that breathes: its style says the word that makes
+ * a glow breathe and has a glow, it is one of `worn`, the connectors that wear their halo at this moment
+ * (../look/wearers.ts), and both its shapes stand on layers that are on the stage. A connector of which one end
+ * is shown wears no halo, and a band of a Sankey is no line.
+ */
+export function someHaloBreathes(doc: ArchDocument, away: ReadonlySet<ID>, worn: ReadonlySet<ID>): boolean {
+  const breathes = (edge: EdgeItem) => worn.has(edge.id) && movesBy(edge.style) === 'pulse'
+  if (!Object.values(doc.edges).some(breathes)) return false
+  const sankeys = readSankeys(doc)
+  const onStage = new Set(doc.layers.filter((layer) => layer.visible && !away.has(layer.id)).map((layer) => layer.id))
+  const drawn = (edge: EdgeItem) => onStage.has(doc.nodes[edge.source.nodeId]?.layerId) && onStage.has(doc.nodes[edge.target.nodeId]?.layerId)
+  return Object.values(doc.edges).some((edge) => breathes(edge) && drawn(edge) && !sankeys.isBand(edge))
+}
+
+let largeNow: { of: ArchDocument['edges']; large: boolean } | null = null
+
+/**
+ * Whether the open drawing is large, so that none of its lines moves (`isLargeDrawing`): its connectors are
+ * counted once for each change of them, so a halo may ask at every frame.
+ */
+export function openDrawingIsLarge(): boolean {
+  const { edges } = useDoc.getState().doc
+  if (largeNow?.of !== edges) largeNow = { of: edges, large: isLargeDrawing({ edges }) }
+  return largeNow.large
 }

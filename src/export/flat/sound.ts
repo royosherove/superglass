@@ -1,5 +1,5 @@
 import { ARROW_HEADS, DASHES, ICON_MODES, SHAPE_FONTS } from '../../model/choices'
-import { isHexColor, parseHex, toHex } from '../../model/colors'
+import { isHexColor, NO_TEXT_PLATE, parseHex, toHex } from '../../model/colors'
 import { DEFAULT_EDGE_STYLE, DEFAULT_NODE_STYLE, KINDS } from '../../model/defaults'
 import { HOME_LOOP_COLORS } from '../../model/homeLoop'
 import { readRadiusWord } from '../../model/radiusWord'
@@ -75,6 +75,8 @@ export function soundEdge(edge: EdgeItem): EdgeItem {
   // The colours of its text and of the plate under it stand only where they are colours.
   const textColor = colorIfAny(style.textColor)
   const textBackground = colorIfAny(style.textBackground)
+  // That no plate is drawn stands only where the connector says the word itself: anything else is drawn with a plate, as on the stage.
+  const noPlate = style.textPlate === NO_TEXT_PLATE
   return {
     ...edge,
     label: typeof edge.label === 'string' ? edge.label : '',
@@ -87,6 +89,7 @@ export function soundEdge(edge: EdgeItem): EdgeItem {
       opacity: number(style.opacity, 1, 0, 1),
       ...(textColor && { textColor }),
       ...(textBackground && { textBackground }),
+      ...(noPlate && { textPlate: NO_TEXT_PLATE }),
     },
   }
 }

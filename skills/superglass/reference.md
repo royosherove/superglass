@@ -288,7 +288,7 @@ layer above.
 
 `style.glow`, of a connector as of a shape: a number over 0 up to 1, how strongly a soft halo in its own colour is drawn round it; `null` or `0` takes it off.
 
-`style.animate`, of a connector: `"march"` makes the dashes of a dashed or dotted line travel while the drawing is open in the app, `"pulse"` is kept and not drawn yet, `"still"` or `null` takes the word off, and any other value is refused. The answer says how many lines now move and how many keep the word and stand still; `updateWhere` takes it in the `style` of its `set`.
+`style.animate`, of a connector: `"march"` makes the dashes of a dashed or dotted line travel while the drawing is open in the app, `"pulse"` makes the glow of a line that has one breathe, `"still"` or `null` takes the word off, and any other value is refused. The answer says how many lines now move and how many keep the word and stand still; `updateWhere` takes it in the `style` of its `set`.
 
 **A line that glows on a dark canvas.** Lay the look Neon by `setSettings` (or a dark `background` of your
 own), then a lively colour and a glow on the connectors by `updateWhere`:
@@ -348,7 +348,7 @@ drawn only round a colour that has a hue of its own.
 | Arrange a tidy diagram anyway | `layout --force` | `layout_diagram` `force` | `layout` `"force": true` |
 | Arrange some shapes alone | `layout --shapes a,b` | `layout_diagram` `shapes` | `layout` `"shapes": ["a", "b"]` |
 | One layer, or a close-up | `screenshot --layer`, `--shapes a,b`, `export --layer` | `screenshot_diagram` `layer`, `shapes` | export options `layer`, `shapes` |
-| Labels facing the camera in a picture | `screenshot --labels billboard` (default) | `labels` | export option `labelMode`; the name under a picture shape still lies (one too small to read is drawn again facing the screen); a name whose tag would cover a text or a sticky note is plain words on or beside its shape; a shape whose `style` sets its own `labelMode` keeps it |
+| Labels facing the camera in a picture | `screenshot --labels billboard` (default) | `labels` | export option `labelMode`; the name under a picture shape still lies (one too small to read is drawn again facing the screen); a name whose tag would cover a text, a sticky note or the label of an earlier shape is plain words on or beside its shape; a shape whose `style` sets its own `labelMode` keeps it |
 | Every name lying as the diagram has it, none on a tag | `screenshot --labels flat` | `labels` `"flat"` | export option `labelMode`: `flat`; it also lays the name of a shape that sets its own `labelMode`. `document` is the diagram as it is set, and such a shape keeps its own |
 | Close in on a step of a scenario | `screenshot --scenario … --beat n --shapes a,b` | `screenshot_diagram` `scenario`, `beat`, `shapes` | export options `scenario`, `beat`, `shapes` |
 | Stop the server | `superglass stop` | | |
@@ -751,7 +751,7 @@ brackets after it.
 | a saved view | `camera at` (`position`), `looks at` (`target`), `orthographic` (`projection`), `zoom` | `saveView` |
 
 A line that says `dashed` or `dotted`, of a shape or of a connector, has that word as the `dash` of its `style`.
-A line of a connector that says `movement march` has dashes that travel while the drawing is open in the app: send `"animate": "march"` in its `style` to make a dashed or dotted line move and `"still"` or `null` to stop it; a solid line keeps the word and stands still, and `"pulse"` is kept and not drawn yet, so its line says it in quotation marks.
+A line of a connector that says `movement march` has dashes that travel while the drawing is open in the app, and one that says `movement pulse` has a glow that breathes: send `"animate": "march"` in its `style` to make a dashed or dotted line move, `"animate": "pulse"` to make the glow of a glowing line breathe, and `"still"` or `null` to stop it; a solid line that says `march` and a line with no glow that says `pulse` keep the word and stand still.
 
 The settings on the line `Settings:`, and what to send to `setSettings` for each:
 

@@ -13,7 +13,8 @@ import { spokenWord } from '../../voice/spoken'
 import type { SpokenAct, SpokenWord } from '../../voice/spoken'
 import { withSuggestion } from '../agent/suggestions'
 import { parseRichText } from '../agent/textBlocks'
-import { AGENT_STOPPED, AGENT_WORKING, ANSWER_NOT_SENT, CANNOT, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, GOES_ON_AFTER_LIST, heardSays, madeNotShown, NO_SERVICE, NOT_HEARD_ALOUD, NOT_READ, NOT_SENT_AFTER, NOTHING_READ, NOTHING_TO_SCRATCH, NOTHING_TO_SEND, nowOn, oneLine, PAUSED, PAUSED_BY_DIALOG, READING_STOPPED, SAY_SEND_IT, SCRATCHED } from './words'
+import { AGENT_STOPPED, AGENT_WORKING, ANSWER_NOT_SENT, CANNOT, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, GOES_ON_AFTER_LIST, heardSays, madeNotShown, NO_SERVICE, NOT_HEARD_ALOUD, NOT_READ, NOT_SENT_AFTER, notHanded, NOTHING_READ, NOTHING_TO_SCRATCH, NOTHING_TO_SEND, nowOn, oneLine, PAUSED, PAUSED_BY_DIALOG, READING_STOPPED, SAY_SEND_IT, SCRATCHED, SPEECH_SERVICES } from './words'
+import type { SpeechService, SpeechServiceId } from './words'
 
 /**
  * Talking to the agent (a person talks, and the agent answers in text): what is heard is judged here,
@@ -126,10 +127,12 @@ interface VoiceDeps {
   setTimeout(fn: () => void, ms: number): unknown
   clearTimeout(handle: unknown): void
   toast(message: string): void
-  /** The speech service of the person's own server: asked only inside a press. */
+  /** The speech services of the person's own server: asked only inside a press, and each press its own service alone. */
   service: {
-    /** Has the sound of the page ready and resolves to the voice of the service; `none` where the server has no service that is ready, `failed` where it named no voice. */
-    speaker(): Promise<Speaker | 'none' | 'failed'>
+    /** Whether the page was told that its server was handed this service. */
+    told(provider: SpeechServiceId): boolean
+    /** Has the sound of the page ready and resolves to the voice of this service; `none` where the server has no such service, `failed` where it named no voice. */
+    speaker(provider: SpeechServiceId): Promise<Speaker | 'none' | 'failed'>
   }
   /** Why nothing is sent to a speech service for a show, in a sentence: a talk is presented, a take is recorded. Null where neither is. */
   showSays(): string | null
@@ -192,10 +195,10 @@ interface Voice {
   aloudChanged(): void
   /** The press on the sign's one button: "Quiet" while an answer is read aloud, else what turns the microphone off or closes the sign. */
   signPressed(): void
-  /** Why the last answer of the chat is not sent to the speech service now, in a sentence; null where a press sends it. */
-  whyNotSpoken(): string | null
-  /** A press of the person: the first lines of the last answer are read once by the speech service. While such a line is on its way or read, the press silences it and sends nothing. */
-  speakAnswer(): Promise<void>
+  /** Why the last answer of the chat is not sent to this speech service now (the first, where none is named), in a sentence; null where a press sends it. */
+  whyNotSpoken(service?: SpeechService): string | null
+  /** A press of the person: the first lines of the last answer are read once by this speech service (the first, where none is named). While a line of any service is on its way or read, the press silences it and sends nothing. */
+  speakAnswer(service?: SpeechService): Promise<void>
 }
 
 const QUIET = { level: 0, stretch: 'quiet', speakingSince: null, soFar: '', heard: null, says: null, noPause: null, holding: false, sent: false } as const
@@ -457,10 +460,13 @@ export function createVoice(deps: VoiceDeps): Voice {
   }
 
   /**
-   * Why the last answer of the chat is not sent to a speech service; null where a press may send it. The row
-   * says it, and the press asks it again before it sends: no caller sends past it.
+   * Why the last answer of the chat is not sent to this speech service (the first, where none is named); null
+   * where a press may send it. The row says it, and the press asks it again before it sends: no caller sends
+   * past it.
    */
-  const whyNotSpoken = (): string | null => {
+  const whyNotSpoken = (service: SpeechService = SPEECH_SERVICES[0]): string | null => {
+    // What does not change by itself is said first: the server was not handed the service of the row.
+    if (!deps.service.told(service.id)) return notHanded(service)
     const show = deps.showSays()
     if (show !== null) return show
     const turn = chat.lastTurn()
@@ -473,7 +479,7 @@ export function createVoice(deps: VoiceDeps): Voice {
   }
 
   /** True where nothing may go to a speech service now: the row's reasons, a page that is hidden, a dialog that stands. */
-  const sendsNothing = (): boolean => whyNotSpoken() !== null || deps.pageHidden() || deps.dialogOpen()
+  const sendsNothing = (service: SpeechService): boolean => whyNotSpoken(service) !== null || deps.pageHidden() || deps.dialogOpen()
 
   /** Ends a press that waits for the voice of the service, and silences a line of the service. True where there was either. */
   const serviceQuiet = (): boolean => {
@@ -485,21 +491,21 @@ export function createVoice(deps: VoiceDeps): Voice {
 
   /**
    * A press of the person: the line that goes of the last answer (../../voice/aloud/lineThatGoes.ts) is read
-   * once by the speech service. NOTHING IS SENT BUT HERE. The server is asked for its voice only once the
+   * once by this speech service (the first, where none is named) and by no other. NOTHING IS SENT BUT HERE. The server is asked for its voice only once the
    * answer has a line to say, and the line is sent only where nothing changed while the server was asked.
    */
-  const speakAnswer = async (): Promise<void> => {
-    if (serviceQuiet() || sendsNothing()) return
+  const speakAnswer = async (service: SpeechService = SPEECH_SERVICES[0]): Promise<void> => {
+    if (serviceQuiet() || sendsNothing(service)) return
     const turn = chat.lastTurn()
     if (turn === undefined || turn.ended === null) return
     const goes = lineThatGoes(turn.ended, chat.written().text, parseRichText)
     if (goes === null) return deps.toast(ANSWER_NOT_SENT.noWords)
     const mine = {}
     pressed = mine
-    const speaker = await deps.service.speaker()
+    const speaker = await deps.service.speaker(service.id)
     if (pressed !== mine) return
     pressed = null
-    if (sendsNothing() || chat.lastTurn()?.key !== turn.key) return
+    if (sendsNothing(service) || chat.lastTurn()?.key !== turn.key) return
     if (speaker === 'none') return deps.toast(NO_SERVICE)
     if (speaker === 'failed') return deps.toast(NOT_READ.failed)
     if (handed(goes.line, speaker) && goes.leftOut) deps.toast(SECRET_NOT_READ)

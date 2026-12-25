@@ -439,20 +439,33 @@ describe('the handles in the film of a recording that asked to show them', () =>
       expect(onStage()).toEqual(['end:source', 'end:target'])
     })
 
-    it.each([
-      ['the flat view', '2d', false],
-      ['the 3D view with the gizmo of the person on', '3d', true],
-    ] as const)('the frame of a laid whole group stands with its four corners and no gizmo in %s', (_, viewMode, gizmo) => {
+    /** The move arrows of several shapes that a camera straight above shows, as here: the arrow that lifts is seen end on and steps aside. */
+    const ARROWS_FROM_ABOVE = ['axis:plane', 'axis:x', 'axis:z']
+
+    it.each([['the flat view', '2d', false]] as const)('the frame of a laid whole group stands with its four corners and no gizmo in %s', (_, viewMode, gizmo) => {
       show(yard())
       act(() => useUI.setState({ viewMode, gizmo }))
       laid(['vat-1', 'vat-2'], [])
       expect(onStage()).toEqual(CORNERS)
     })
 
-    it('two laid shapes that are no whole group have no handle, in the 3D view with the gizmo on either', () => {
+    it.each([
+      ['on', true],
+      ['off', false],
+    ] as const)('the frame of a laid whole group stands with its four corners and the move arrows in the 3D view, with the switch of the person %s', (_, gizmo) => {
       show(yard())
-      act(() => useUI.setState({ viewMode: '3d', gizmo: true }))
+      act(() => useUI.setState({ viewMode: '3d', gizmo }))
+      laid(['vat-1', 'vat-2'], [])
+      expect(onStage()).toEqual([...ARROWS_FROM_ABOVE, ...CORNERS])
+    })
+
+    it('two laid shapes that are no whole group wear the move arrows in the 3D view and no handle in the flat view', () => {
+      show(yard())
+      act(() => useUI.setState({ viewMode: '3d', gizmo: false }))
       laid(['vat-2', 'vat-3'], [])
+      expect(onStage()).toEqual(ARROWS_FROM_ABOVE)
+      act(() => useUI.setState({ viewMode: '2d' }))
+      frame()
       expect(onStage()).toEqual([])
     })
 

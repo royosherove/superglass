@@ -36,9 +36,9 @@ const LAST = 'Then the judge.'
 /** A line that the check of a file stops, with a made-up value of its own. */
 const stopped = (seed: number): string => `api_key: ${madeUp(20, seed)}`
 
-/** The true calls of the check of a file for twenty lines at the most (236 for twenty lines that are each a find, in the two walks), and the signs handed to all checks: ninety-five for each sign of the beginning. */
+/** The true calls of the check of a file for twenty lines at the most (236 for twenty lines that are each a find, in the two walks), and the signs handed to all checks: ninety-eight for each sign of the beginning. */
 const CALLS_FOR_TWENTY = 240
-const SIGNS_FOR_TWENTY = 95 * ROOM_OF_THE_BEGINNING
+const SIGNS_FOR_TWENTY = 98 * ROOM_OF_THE_BEGINNING
 
 /** What goes of a text. Every row asks through here, so each line that goes is also freed once more as the road frees it: it comes back as it is. */
 const goes = (text: string, turnEnded: 'done' | 'failed' | 'stopped' = 'done') => {

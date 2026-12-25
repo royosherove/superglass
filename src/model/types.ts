@@ -111,6 +111,8 @@ export interface NodeStyle {
   labelMode?: LabelMode
   /** How round the corners are, in world units: over 0 up to 50,000 (./radiusWord.ts). Absent: as the kind has them. Never stored as 0. Answered for a box, a rounded box and a zone; any other shape keeps the word. */
   radius?: number
+  /** Whether the corners are cut straight (./radiusWord.ts). `cut`: cut where they would be round, all four, by the size that `radius` says. Absent: round. Another word is kept as written and drawn round. Answered for a box, a rounded box and a zone; any other shape keeps the word. */
+  corner?: string
 }
 
 /**

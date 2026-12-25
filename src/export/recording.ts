@@ -120,10 +120,15 @@ export interface TakeFilmPlan extends PixelSize {
   readonly frames: number
 }
 
-/** Why a take of this length, in milliseconds, is no film of this kind, as a sentence; null where it is one. It is never cut to fit. */
+/**
+ * Why a take of this length, in milliseconds, is no film of this kind, as a sentence; null where it is one. A
+ * take is held to the bound of its kind by its whole milliseconds: the part of a length under one millisecond
+ * does not count, so a take of 1,800 pictures that a script made, each a hair more than a thirtieth of a second,
+ * is a GIF of one minute. It is never cut to fit.
+ */
 export function takeRefused(length: number, kind: VideoFormat = TAKE_FILM_FIRST.kind): string | null {
   if (!(length > 0)) return NOTHING_RECORDED
-  return length > storyLimit(kind) * 1000 ? takeTooLong(kind) : null
+  return Math.floor(length) > storyLimit(kind) * 1000 ? takeTooLong(kind) : null
 }
 
 /**
@@ -262,10 +267,12 @@ function asClip(plan: TakeFilmPlan): VideoPlan {
  * where a drag or an export holds the drawing (nothing is touched in any of these); with an `AbortError` where
  * it was ended before its last picture; with the error itself where the encoder or the capture failed. The
  * drawing, its steps of Undo, its mark, the view and the selection are the person's again in every case.
+ * A take that is no film of the kind, by its length or for having none, is of whoever asked: that rejection
+ * bears the `status` 400, by which a server answers it. Every other rejection is of the page and bears none.
  */
 export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size = TAKE_FILM_FIRST.size, pointer = false, canvasTools = false, labels = false, progress, signal }: FilmHears = {}): Promise<Blob> {
   const refused = takeRefused(take.length, kind)
-  if (refused) throw new Error(refused)
+  if (refused) throw Object.assign(new Error(refused), { status: 400 })
   const onTop: DrawnOver = { pointer: pointer && holdsPointer(take), label: labels ? someLabel(take, commandSaid) : null }
   const over = new AbortController()
   const stop = (): void => over.abort()

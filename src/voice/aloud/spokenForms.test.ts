@@ -30,8 +30,8 @@ describe('a key or a token with a fixed head in a line that is read aloud', () =
     expect(holdsKnownForm(`I found ${said} in the old notes.`)).toBe(true)
   })
 
-  it('has sixteen such kinds, for fourteen forms', () => {
-    expect([told.length, FORMS_ASKED]).toEqual([16, 14])
+  it('has sixteen such kinds, for fifteen forms', () => {
+    expect([told.length, FORMS_ASKED]).toEqual([16, 15])
   })
 
   it('finds a password joined to the letter of its command, and in quotation marks', () => {

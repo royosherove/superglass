@@ -95,7 +95,7 @@ function saidBy(line: string, words: ReadonlyArray<readonly [string, string]>): 
 const DASH_SAID = 'A line that says `dashed` or `dotted`, of a shape or of a connector, has that word as the `dash` of its `style`.'
 
 /** The sentence of a page for the line of a connector that says how it moves, and how an operation sets the word. */
-const MOVEMENT_SAID = 'A line of a connector that says `movement march` has dashes that travel while the drawing is open in the app: send `"animate": "march"` in its `style` to make a dashed or dotted line move and `"still"` or `null` to stop it; a solid line keeps the word and stands still, and `"pulse"` is kept and not drawn yet, so its line says it in quotation marks.'
+const MOVEMENT_SAID = 'A line of a connector that says `movement march` has dashes that travel while the drawing is open in the app, and one that says `movement pulse` has a glow that breathes: send `"animate": "march"` in its `style` to make a dashed or dotted line move, `"animate": "pulse"` to make the glow of a glowing line breathe, and `"still"` or `null` to stop it; a solid line that says `march` and a line with no glow that says `pulse` keep the word and stand still.'
 
 /** The part of a page under a heading, up to the next heading of its rank. */
 function partOf(file: string, heading: string): string {

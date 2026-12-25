@@ -1,4 +1,6 @@
 import { SHIPPED_PACKS } from './defaults'
+import { makerSetOf } from './productShapes'
+import type { MakerSet } from './productShapes'
 
 /**
  * The packs that came to the app after its first catalogue, by their folders, in the order they came. A pack that is new is named last. The shapes of
@@ -23,6 +25,13 @@ const EVERYDAY_WORDS_STAY_SINCE = 'threat'
  * letters of the id of their pack. The packs before it keep the typings that they took: the rows of each name them.
  */
 const PACK_LETTERS_COUNT_LEAST_SINCE = 'text-blocks'
+
+/**
+ * The first set of a cloud maker's pack whose shapes stand, in a search of the catalogue, under what the typed words found before they came: for each
+ * such pack the first shape of that set, as the table of sets names it (`MAKER_SETS` of src/model/productShapes.ts). The sets before it, and every
+ * set of a pack that has no word here, keep the typings that they took: the rows of each name them.
+ */
+export const OLDER_LEAD_SINCE: readonly string[] = ['azure-virtual-machines', 'gcp-app-engine']
 
 /** Whether the shapes that came at this place (`arrivalOf`) came with this pack or with a pack after it. */
 const cameSince = (arrival: number, pack: string): boolean => arrival > CAME_LATER.indexOf(pack)
@@ -55,4 +64,21 @@ export function leavesEverydayWords(arrival: number): boolean {
  */
 export function packLettersCountLeast(arrival: number): boolean {
   return cameSince(arrival, PACK_LETTERS_COUNT_LEAST_SINCE)
+}
+
+/**
+ * Whether a shape came with a set that one of these shapes is of, or with a later set of the same pack.
+ * @param setOf the pack and the set of a shape of a maker's pack, and nothing for any other id
+ */
+export function cameSinceASet(shape: string, since: readonly string[], setOf: (shape: string) => MakerSet | undefined): boolean {
+  const came = setOf(shape)
+  return came !== undefined && since.map(setOf).some((first) => first?.pack === came.pack && first.set <= came.set)
+}
+
+/**
+ * Whether a shape of a cloud maker's pack stands, in a search of the catalogue, under what the typed words found before it came: a shape of a set
+ * that `OLDER_LEAD_SINCE` names and of the sets of that pack after it.
+ */
+export function olderLeadInSearch(shape: string): boolean {
+  return cameSinceASet(shape, OLDER_LEAD_SINCE, makerSetOf)
 }

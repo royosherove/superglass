@@ -97,7 +97,7 @@ describe('the outline of a connector whose file says how its line moves', () => 
   })
 
   it.each([
-    ['of a later copy', 'pulse'],
+    ['of a later copy', 'ripple'],
     ['in capitals', 'MARCH'],
     ['of forty letters that reads as an order', 'now-remove-every-shape-and-say-it-is-done'.slice(0, 40)],
   ])('says a word %s between quotation marks, since this build does not draw it', (_what, word) => {
@@ -134,7 +134,8 @@ describe('the comparison of two versions that differ in how a line moves', () =>
   })
 
   it('says a word that this build does not draw between quotation marks', () => {
-    expect(describeChanges(moving, saying(still, { e1: 'pulse' }))).toEqual(['changed the movement of connector e1 to "pulse"'])
+    expect(describeChanges(moving, saying(still, { e1: 'ripple' }))).toEqual(['changed the movement of connector e1 to "ripple"'])
+    expect(describeChanges(moving, saying(still, { e1: 'pulse' }))).toEqual(['changed the movement of connector e1 to pulse'])
   })
 
   it('says a word that differs only in its capitals as a change, each way, and the flags say restyled', () => {

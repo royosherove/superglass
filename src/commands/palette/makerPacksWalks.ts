@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { conceptById } from '../../model/defaults'
 import { chooseShell } from '../../store/shellChoice'
 import type { Shell } from '../../store/shellChoice'
-import { MAKER_SHAPES } from '../../testing/makerPacks'
+import { MAKER_SHAPES, setThatBeginsWith } from '../../testing/makerPacks'
 import { registerEveryCommand } from '../defs/everyCommand'
 import { fold } from '../fuzzy'
 import type { Command } from '../registry'
@@ -347,45 +347,24 @@ const STILL_LEADS_BY_DOOR: Record<string, { afterSlash: string; inBasic: string;
 
 /*
  * AMONG THE SHAPES OF THE MAKERS' PACKS a begun name moves from an earlier shape to a later one: every name of Cloudflare services begins with the maker's
- * word, and “cloud” begins it too. The shapes came in sets: the first twelve of Cloudflare services, its later set (the shapes of the table of twins from
- * Cloudflare Containers on), then one pack after another, then its third set (from Cloudflare Registrar on), its fourth (from Cloudflare Workflows on) and its fifth (from Cloudflare Client-Side Security on), then the second set of Azure services (from Azure Virtual Machines on), its third set (from Azure Managed Redis to the first shape of Google Cloud services), and last the second set of Google Cloud services (from Google Cloud App Engine on). Each typing that led to a shape of a maker's pack and leads to a shape of a later set is named
+ * word, and “cloud” begins it too. The shapes came in sets: the first twelve of Cloudflare services, then the sets of `LATER_SETS` in their order. Which
+ * shapes a set holds stands once, by pack, in the table of sets of src/model/productShapes.ts; the order in which the sets came across the packs
+ * stands here. Each typing that led to a shape of a maker's pack and leads to a shape of a later set is named
  * here, under the shape that led: in the list of commands, the same in all four lists and by both doors, and in the Library, where the shape of the
  * earlier section leads among those that are found alike.
  */
-/** The shapes of the pack Cloudflare services, by the beginning of their ids. */
-const OF_CLOUDFLARE = (id: string): boolean => id.startsWith('cloudflare-')
-/** Where a set of Cloudflare services begins in the table of twins. */
-const from = (id: string): number => MAKER_SHAPES.findIndex((shape) => shape.id === id)
-const LATER_SET: ReadonlySet<string> = new Set(
-  MAKER_SHAPES.slice(from('cloudflare-containers'), from('cloudflare-registrar')).map((shape) => shape.id).filter(OF_CLOUDFLARE),
-)
-/** The third set of Cloudflare services, which came after the packs of the other makers. */
-const THIRD_SET: ReadonlySet<string> = new Set(
-  MAKER_SHAPES.slice(from('cloudflare-registrar'), from('cloudflare-workflows')).map((shape) => shape.id).filter(OF_CLOUDFLARE),
-)
-/** Its fourth set: the shapes of steps and of AI. */
-const FOURTH_SET: ReadonlySet<string> = new Set(
-  MAKER_SHAPES.slice(from('cloudflare-workflows'), from('cloudflare-client-side-security')).map((shape) => shape.id).filter(OF_CLOUDFLARE),
-)
-/** Its fifth set: the four that came last. */
-const FIFTH_SET: ReadonlySet<string> = new Set(MAKER_SHAPES.slice(from('cloudflare-client-side-security')).map((shape) => shape.id).filter(OF_CLOUDFLARE))
-/** The second set of Azure services: the table of twins keeps it with its pack, so the first set of Azure services ends before it. */
-const AZURE_SECOND_SET: ReadonlySet<string> = new Set(MAKER_SHAPES.slice(from('azure-virtual-machines'), from('azure-managed-redis')).map((shape) => shape.id))
-/** The third set of Azure services: events and networks. The second set ends before it. */
-const AZURE_THIRD_SET: ReadonlySet<string> = new Set(MAKER_SHAPES.slice(from('azure-managed-redis'), from('gcp-cloud-run')).map((shape) => shape.id))
-/** The second set of Google Cloud services, which came last of all: the table of twins keeps it with its pack, so the first set of Google Cloud services ends before it. */
-const GCP_SECOND_SET: ReadonlySet<string> = new Set(MAKER_SHAPES.slice(from('gcp-app-engine')).map((shape) => shape.id))
-/** The sets that came after the first twelve shapes, in the order in which they came: the later set, then the first shapes of each later pack by the beginning of their ids, then the third set, the fourth and the fifth, then the second set of Azure services, its third and the second set of Google Cloud services. One more pack joins by one word. */
+/** The sets that came after the first twelve shapes, each by its first shape, in the order in which they came. One more set joins by one line at the end. */
 export const LATER_SETS: readonly ReadonlySet<string>[] = [
-  LATER_SET,
-  ...['azure-', 'gcp-'].map((maker) => new Set(MAKER_SHAPES.map((shape) => shape.id).filter((id) => id.startsWith(maker) && !AZURE_SECOND_SET.has(id) && !AZURE_THIRD_SET.has(id) && !GCP_SECOND_SET.has(id)))),
-  THIRD_SET,
-  FOURTH_SET,
-  FIFTH_SET,
-  AZURE_SECOND_SET,
-  AZURE_THIRD_SET,
-  GCP_SECOND_SET,
-]
+  'cloudflare-containers', // the later set of Cloudflare services
+  'azure-app-service', // the first shapes of Azure services
+  'gcp-cloud-run', // the first shapes of Google Cloud services
+  'cloudflare-registrar', // the third set of Cloudflare services, which came after the packs of the other makers
+  'cloudflare-workflows', // its fourth set: the shapes of steps and of AI
+  'cloudflare-client-side-security', // its fifth set: four shapes
+  'azure-virtual-machines', // the second set of Azure services
+  'azure-managed-redis', // its third set: events and networks
+  'gcp-app-engine', // the second set of Google Cloud services
+].map((first) => setThatBeginsWith(first))
 /** Whether a shape came after the set at this place: such a shape is left out of what stood before that set came. */
 export const cameAfterSet = (at: number) => (shape: string): boolean => LATER_SETS.slice(at + 1).some((set) => set.has(shape))
 const shapeOf = (command: Command): string => command.id.replace('insert.concept.', '')

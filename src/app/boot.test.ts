@@ -416,7 +416,8 @@ describe('a page at a plain address that the server marks as its own, over a wor
     const { workspaceAwaited } = await import('../remote')
     await workspaceAwaited()
     expect(page.where()).toEqual({ name: 'A workspace diagram', mode: '2d', app: 'basic', view: 'build' })
-    expect(asked.slice(0, 3)).toEqual(['GET /api/health', 'GET /api/diagrams', 'GET /api/diagrams/checker'])
+    // As its line to the server comes up the page also asks which speech services that server was started with: no ask of the drawing.
+    expect(asked.filter((ask) => ask !== 'GET /api/voice?only=speech').slice(0, 3)).toEqual(['GET /api/health', 'GET /api/diagrams', 'GET /api/diagrams/checker'])
     expect(new URLSearchParams(window.location.search).get('doc')).toBe('checker')
     expect(page.modes).toEqual(['2d'])
     // No drawing is kept in the browser for it: the diagram lives in its file.

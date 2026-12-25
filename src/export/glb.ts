@@ -177,7 +177,10 @@ export interface LabelSpec {
   plate?: string
   /** Colour and width (world units) of a line around the plate. */
   plateEdge?: { color: string; width: number }
-  /** Margins and corner radius of the plate in world units, when they are not to follow the font size. */
+  /**
+   * Margins and corner radius of the plate in world units, when they are not to follow the font size. Said with
+   * no colour of a plate, the picture keeps the room of that plate and nothing is painted behind the words.
+   */
   plateShape?: { padX: number; padY: number; radius: number }
 }
 
@@ -260,7 +263,7 @@ function wrapLines(text: string, fits: (line: string) => boolean): string[] {
   return lines
 }
 
-function createLabelPainter(): LabelPainter {
+export function createLabelPainter(): LabelPainter {
   const measuring = document.createElement('canvas').getContext('2d')
   return (spec) => {
     const text = spec.text.trim()
@@ -275,7 +278,7 @@ function createLabelPainter(): LabelPainter {
       const lineHeight = fontPixels * LINE_HEIGHT
       // Room for italic overhang and antialiasing; a plate has the margins of the stage's floating labels.
       const edge = (spec.plateEdge?.width ?? 0) * resolution
-      const shape = spec.plate ? spec.plateShape : undefined
+      const shape = spec.plateShape
       const padX = (shape ? shape.padX * resolution : spec.plate ? fontPixels * 0.5 : fontPixels * 0.12) + edge
       const padY = (shape ? shape.padY * resolution : spec.plate ? fontPixels * 0.16 : fontPixels * 0.06) + edge
       return {
@@ -1408,8 +1411,9 @@ function buildEdge(kit: Kit, edge: EdgeItem, route: RoutedEdge, sheets: readonly
   const end = (nodeId: ID): string => plainName(kit.doc.nodes[nodeId] ? labelWords(kit.doc.nodes[nodeId]) : '', 'Shape')
   const name = `${end(edge.source.nodeId)} to ${end(edge.target.nodeId)}`
   const look = edgeLook(edge, kit.background, { selected: false, hovered: false })
+  const { plate, noPlate } = edgeTextColors(edge, kit.background)
 
-  // The label first: the line leaves a gap for its plate.
+  // The label first: the line leaves a gap for its plate, which keeps its room where the connector says that none is drawn.
   const label = edge.label.trim()
     ? labelMesh(
         kit,
@@ -1421,7 +1425,7 @@ function buildEdge(kit: Kit, edge: EdgeItem, route: RoutedEdge, sheets: readonly
           color: look.label,
           maxWidth: Infinity,
           align: 'center',
-          plate: edgeTextColors(edge, kit.background).plate,
+          plate: noPlate ? undefined : plate,
           plateShape: { padX: EDGE_LABEL.padX, padY: EDGE_LABEL.padY, radius: EDGE_LABEL.cornerRadius },
         },
         `${name} label`,

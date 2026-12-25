@@ -1143,6 +1143,9 @@ A batch may add thousands of shapes with no `position`: each one lands where it 
 One batch can only search so much for free spots. Past that the batch is refused at the operation that
 searches ("this batch asks for more searching for free spots than one batch may do. Give the shapes a
 "position", or send the operations before this one as one batch and the rest after it.").
+One batch can only do so much work: past that it is refused at the operation that took it past ("this
+batch asks for more work than one batch may do. Send the operations before this one as one batch, and the
+rest after it."). Each part sent so is a batch of its own and ends as a batch ends.
 
 `in` puts the shape inside a zone (the zone's id or label): on the zone's layer, in the next free spot inside it
 (or at `position`), and the zone grows when the shape does not fit. The zones around it grow with it, and what
@@ -1362,7 +1365,7 @@ a zone that moved, `say` tells you how many shapes came with the zone and which 
 (`auto`, `n`, `s`, `e`, `w`, `up`, `down`: north is the top of the page, up is towards the layer above),
 `style` (`color`, `width`, `dash` `solid | dashed | dotted`, `arrowStart`, `arrowEnd` `none | arrow | dot | bar`
 (a `bar` is a short line across the end, lying against the shape),
-`opacity`, `glow` (a number over 0 up to 1: how strongly a soft halo in the connector's own colour is drawn round it; `null` or `0` takes it off; a recipe stands under [`updateWhere`](#updatewhere)), `animate` (how the line moves: `"march"` makes the dashes of a dashed or dotted line travel while the drawing is open in the app, `"pulse"` is kept and not drawn yet, `"still"` or `null` takes the word off, and any other value is refused; the answer says how many lines now move and how many keep the word and stand still), `fontSize` (the size of the label, 1 to 1000; `null` goes back to the size of the drawing), `textColor` and `textBackground` (the colour of the label and of the plate under it, written as `#` and three or six hex digits, like `#3d6dff`; `null` goes back to the usual colour), `textPlate` (`none`: no plate is drawn under the label, and the line still stops at the label; `null` draws the plate again, and so does a `textBackground` sent without `textPlate`)), `flow` (`enabled`, `speed`, `weight`, `color`, `size`), `waypoints` (bend points, `[{ "x", "z" }]`),
+`opacity`, `glow` (a number over 0 up to 1: how strongly a soft halo in the connector's own colour is drawn round it; `null` or `0` takes it off; a recipe stands under [`updateWhere`](#updatewhere)), `animate` (how the line moves: `"march"` makes the dashes of a dashed or dotted line travel while the drawing is open in the app, `"pulse"` makes the glow of a line that has one breathe, `"still"` or `null` takes the word off, and any other value is refused; the answer says how many lines now move and how many keep the word and stand still), `fontSize` (the size of the label, 1 to 1000; `null` goes back to the size of the drawing), `textColor` and `textBackground` (the colour of the label and of the plate under it, written as `#` and three or six hex digits, like `#3d6dff`; `null` goes back to the usual colour), `textPlate` (`none`: no plate is drawn under the label, and the line still stops at the label; `null` draws the plate again, and so does a `textBackground` sent without `textPlate`)), `flow` (`enabled`, `speed`, `weight`, `color`, `size`), `waypoints` (bend points, `[{ "x", "z" }]`),
 `explanation` (the words the connector's card shows, as in [`addShape`](#addshape)), `fromInside`, `toInside`
 (below), `value`, `back` (a band of a Sankey, below), `phase`, `until` (the phase the connector comes in with and the phase it is gone from, as in
 [`addShape`](#addshape)), `id`. The two shapes may be on different layers. Result: `id`. Where the connector
@@ -3628,7 +3631,7 @@ brackets after it.
 | a saved view | `camera at` (`position`), `looks at` (`target`), `orthographic` (`projection`), `zoom` | `saveView` |
 
 A line that says `dashed` or `dotted`, of a shape or of a connector, has that word as the `dash` of its `style`.
-A line of a connector that says `movement march` has dashes that travel while the drawing is open in the app: send `"animate": "march"` in its `style` to make a dashed or dotted line move and `"still"` or `null` to stop it; a solid line keeps the word and stands still, and `"pulse"` is kept and not drawn yet, so its line says it in quotation marks.
+A line of a connector that says `movement march` has dashes that travel while the drawing is open in the app, and one that says `movement pulse` has a glow that breathes: send `"animate": "march"` in its `style` to make a dashed or dotted line move, `"animate": "pulse"` to make the glow of a glowing line breathe, and `"still"` or `null` to stop it; a solid line that says `march` and a line with no glow that says `pulse` keep the word and stand still.
 
 The settings on the line `Settings:`, and what to send to `setSettings` for each:
 
@@ -4343,7 +4346,10 @@ is handed over by the app's own page, a stretch of speech at a time, and passed 
 you run beside the server ([running.md](running.md#the-agent)).
 
 - `GET /api/voice`: what this server can do with speech, and nothing secret: `{ hear: { way: 'whisper',
-  where: 'this machine' | 'the server' | 'another machine', host?, answers } }`.
+  where: 'this machine' | 'the server' | 'another machine', host?, answers }, speech? }`. `speech` lists
+  the ids of the speech services that the server was started with a key for, `elevenlabs` before
+  `cartesia`; it is absent when there is none. `GET /api/voice?only=speech` answers `{ speech }` alone, an
+  empty list when there is none, from what the server was started with: it asks no program and no service.
 - `POST /api/voice/hear`: one stretch of speech as `audio/wav`, at most 30 seconds and 1 MB, one at a time a
   page; answers `{ text, ms }`; `413` over the bound, `415` for what is no WAV, `429` with `wait` for a
   second stretch at once, `503` when no Whisper program answers, `502` when it refuses.
@@ -5139,8 +5145,8 @@ facing the screen, so a small name stays small; with no `labelMode` the picture 
 names and all. Whatever is asked: where labels face the camera, the name under a picture shape (a person, a
 standing figure, artwork, an image, every concept the shape theme draws as a picture) still lies on its layer (one
 too small to read there is drawn again facing the screen), so such a picture shows names both ways, and in a still
-picture a name whose tag would cover a text or a sticky note is plain words on or beside its shape instead (a name
-of three or more lines, its first line); a connector's
+picture a name whose tag would cover a text, a sticky note or the label of an earlier shape is plain words on or
+beside its shape instead (a name of three or more lines, its first line); a connector's
 label always faces the camera in 3D; a layer's name always faces the camera; and a camera lower than 20 degrees
 (`front`, `side`) stands every name up. With `scenario`, add `shapes` to close in on a step: the picture shows
 those shapes with the step lit (in a picture of the whole drawing a step is two small shapes). In a picture made with

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyOps } from '../api/ops'
+import { readScript, SCRIPT_BOUNDS } from '../api/takeScript'
 import { DID, refusedBecause } from '../api/view'
 import { createDocument } from '../model/defaults'
 import type { CameraPose } from '../model/types'
@@ -11,7 +12,7 @@ import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
 import { useDoc } from '../store/docStore'
 import { stageHasArrived } from './arrived'
-import { filmTake, planTakeFilm } from './recording'
+import { filmTake, planTakeFilm, takeRefused } from './recording'
 import { filmOfScript } from './scriptFilm'
 
 /**
@@ -81,6 +82,26 @@ describe('the film of a script', () => {
     expect(planTakeFilm(length, CANVAS, { kind: 'mp4', size: 'recorded' }).frames).toBe(ticks)
     expect(planTakeFilm(length, CANVAS, { kind: 'webm', size: 'recorded' }).frames).toBe(ticks)
     expect(planTakeFilm(length, CANVAS, { kind: 'gif', size: 'recorded' }).frames).toBe(Math.max(1, Math.round(ticks / 2)))
+  })
+
+  it.each([
+    { kind: 'gif', seconds: SCRIPT_BOUNDS.gifSeconds, ticks: 1800, pictures: 900 },
+    { kind: 'mp4', seconds: SCRIPT_BOUNDS.seconds, ticks: 3600, pictures: 3600 },
+    { kind: 'webm', seconds: SCRIPT_BOUNDS.seconds, ticks: 3600, pictures: 3600 },
+  ] as const)('is a film at the longest length that the reader of scripts takes, and a picture more is refused by the reader: $kind, $seconds seconds', async ({ kind, seconds, ticks, pictures }) => {
+    const sent = [{ at: 0, actions: [{ type: 'showAll' }] }]
+    const read = (duration: number) => readScript(DRAWING, sent, { duration, gif: kind === 'gif' })
+    // A hundredth of a second past the bound is still its last picture; a thirtieth is one picture more.
+    for (const duration of [seconds, seconds + 0.01]) {
+      expect(read(duration)).toMatchObject({ ticks })
+      filmed.mockClear()
+      // The steps are of the kind that the stand-ins act; the count of pictures is the reader's.
+      await made({ ticks, steps: [goes(0, 3), goes(ticks - 2, 7)] }, kind)
+      const { length } = filmed.mock.calls[0][0]
+      expect(takeRefused(length, kind)).toBeNull()
+      expect(planTakeFilm(length, CANVAS, { kind, size: 'recorded' }).frames).toBe(pictures)
+    }
+    expect(read(seconds + 1 / 30)).toEqual({ refused: `The film of a script is ${SCRIPT_BOUNDS.seconds} seconds at the most, ${SCRIPT_BOUNDS.gifSeconds} as a gif.` })
   })
 
   it('asks for no film where the page refuses an action, and says the step, the action and the sentence with 400', async () => {

@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+- The dashes of a connector can be set moving by hand. Select a dashed or dotted connector: a new
+  row "Moving dashes" under Dashes switches its moving dashes on and off. The row shows only for
+  such a line. If you make a moving line solid, the row stays and says that a solid line has no
+  dashes to move.
+- A drawing saved as SVG, PDF, PowerPoint or a 3D model file shows a connector label that has no
+  text background as the app shows it: the words alone, and the line stops at them on both sides.
+- In a picture of a 3D diagram whose labels face the camera (`superglass screenshot`, a saved PNG,
+  a copied picture), two labels no longer cover each other: the label of the later shape is small
+  plain words beside its shape. Where no place is free the label stays. The window of the app, a
+  video and an embedded diagram keep every label on its tag.
+- A batch of operations that asks for more work than one batch may do is refused at the operation
+  that took it past, and the answer says what to send instead.
+- A GIF that a script makes can be a full 60 seconds long:
+  `superglass export <diagram> --what recording --script steps.json --out tour.gif --duration 60`,
+  or the same through the API and the export tool of your agent. Asking for exactly 60 seconds
+  ended in an error before.
+- A saved recording of the 3D view can show the move arrows of several selected shapes. Turn on
+  Handles in the Export window: where you had two or more shapes selected, the video draws the
+  green, red and blue arrows and the small square between them at the middle of the shapes, and a
+  group wears them beside its frame. A recording you made earlier shows them too. The arrows are
+  drawn even where Show the move arrows was off while you recorded. The video still does not show
+  the handle that changes the height of several shapes, the arrows beside a single shape, or the
+  bars and menus of the app.
+- If you start the server with a key for Cartesia, the list of commands has "Have Cartesia read the
+  last answer": it reads the beginning of the last answer with Cartesia, as "Have ElevenLabs read the
+  last answer" does with ElevenLabs. A command whose service has no key is greyed and names the
+  variable to set.
+- A connector that glows can now pulse: its glow slowly fades and comes back while the drawing is
+  open. Ask your agent to make a glowing line pulse. It holds still in a picture, a film and an
+  embedded diagram, where your computer asks for less motion and on a very large drawing.
 - When a program sends your page a list that sets the same thing several times in a row (the speed of
   a scenario, a what-if), the page does the last one. Each earlier one answers that a later one decides.
 - The label of a connector can stand with no background behind it. Select a connector and press
@@ -12,7 +42,7 @@
   that differ only in the capitals of that word are told as a change. A diagram file says the same
   property, and a file that says `"none"` under `textBackground` still opens the same way. An older
   copy of the app, from release 0.4.0 on, keeps the property through a save and draws the
-  background. Saved SVG, PDF, PowerPoint and 3D model files still draw the background.
+  background.
 - A batch of operations that copies a shape many times is carried out much faster, and every copy
   stands where it stood before.
 - A search of the catalogue for `block` (`superglass catalogue --search block`, or `get_catalogue`

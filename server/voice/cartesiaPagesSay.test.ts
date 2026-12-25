@@ -18,7 +18,7 @@ const { keeps: firstKeeps } = elevenLabs(unasked, 'made-up-key-of-no-service-001
 const host = CARTESIA_SERVER.slice('https://'.length)
 
 describe('the pages on a line that is read aloud by Cartesia', () => {
-  it('SECURITY.md says the second service in the one point on speech: its key, its host and its address, that each service is sent its own key alone, that a list asks every service with a key, and what each service keeps', async () => {
+  it('SECURITY.md says the second service in the one point on speech: its key, its host and its address, that each service is sent its own key alone, that a line which holds one of the two keys is not sent, that a list asks every service with a key, and what each service keeps', async () => {
     const said = flat(await page('SECURITY.md'))
     expect(said.split('- **Speech read aloud.**')).toHaveLength(2)
     const point = said.slice(said.indexOf('- **Speech read aloud.**'), said.indexOf('- **The live feed.**'))
@@ -27,12 +27,14 @@ describe('the pages on a line that is read aloud by Cartesia', () => {
       'Without the variable nothing is sent to that service',
       `\`${host}\``,
       `the address \`${URL_NAME}\` names: that server, or a port of this computer`,
-      'Each service is sent its own key and never the key of the other',
+      'Each service is sent its own key and never the key of the other. A line that holds one of these two keys, exactly as the server was started with it, is not sent to a speech service. A line of the text that looks like a secret is left out first',
       'a list of services asks every service that has a key, with its own key and no text',
       `${firstKeeps} Its own pages said so in December 2026.`,
       `${keeps} Its own pages said so in November 2026.`,
-      'The command named above sends text to ElevenLabs alone; no command of the app sends text to Cartesia.',
-      'A press of it asks each service that has a key whether it answers, with its own key and no text.',
+      'only when you run “Have ElevenLabs read the last answer” or “Have Cartesia read the last answer” from the list of commands',
+      'Each of the two commands sends text to the service that it names and to no other.',
+      'A press asks the service of its row whether it answers, with its own key and no text, and asks no other service.',
+      'When the page loads it asks its own server which services it was handed; the server answers from what it was started with and asks no service, so nothing is sent to a speech service before a press.',
     ])
       expect(point, words).toContain(words)
   })
@@ -40,7 +42,7 @@ describe('the pages on a line that is read aloud by Cartesia', () => {
   it('docs/running.md names the two variables of Cartesia beside the two of ElevenLabs, and what holds where they are unset', async () => {
     const said = flat(await page('docs/running.md'))
     const part = said.slice(said.indexOf('Read aloud: a server started with'), said.indexOf('## Pictures'))
-    for (const words of [FIRST_KEY_NAME, FIRST_URL_NAME, `${KEY_NAME} set to your own key for Cartesia`, 'unset, nothing is sent to it', `${URL_NAME} names a port of this computer; unset, it is ${CARTESIA_SERVER}`, 'lists both services, ElevenLabs first', 'The command of the app reads with ElevenLabs alone'])
+    for (const words of [FIRST_KEY_NAME, FIRST_URL_NAME, `${KEY_NAME} set to your own key for Cartesia`, 'unset, nothing is sent to it', `${URL_NAME} names a port of this computer; unset, it is ${CARTESIA_SERVER}`, 'lists both services, ElevenLabs first', 'Each service has its own command in the app', 'A command whose service has no key is greyed and names the variable to set'])
       expect(part, words).toContain(words)
   })
 

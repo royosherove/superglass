@@ -472,8 +472,15 @@ describe('the handles in the film of a recording', () => {
     expect(film(edge, person)).toEqual({ kind: 'edge', edgeId: 'ab' })
   })
 
-  it.each(IN_HAND)('are the frame of the one whole group that the film laid, with no gizmo, whatever the person has in hand: %s', (_, person) => {
+  /** A picture of the 3D view: the view that the film laid for the picture, with whatever the person has as their switch of the move arrows. */
+  const in3d = ([, person]: [string, Partial<HandleContext>]) => person.viewMode === '3d'
+
+  it.each(IN_HAND.filter((row) => !in3d(row)))('are the frame of the one whole group that the film laid, with no gizmo, whatever the person has in hand: %s', (_, person) => {
     expect(film(two, { wholeGroup: true, ...person })).toEqual({ kind: 'group', nodeIds: ['a', 'b'], several: false })
+  })
+
+  it.each(IN_HAND.filter(in3d))('are the frame of the one whole group that the film laid and the move arrows of several shapes, in a picture of %s', (_, person) => {
+    expect(film(two, { wholeGroup: true, ...person })).toEqual({ kind: 'group', nodeIds: ['a', 'b'], several: true })
   })
 
   it('are those of the shape where the film laid one shape and a connector, as at work', () => {
@@ -488,7 +495,8 @@ describe('the handles in the film of a recording', () => {
 
   it.each<[string, Selection, Partial<HandleContext>]>([
     ['two shapes that are no whole group', two, {}],
-    ['two shapes that are no whole group, in the 3D view with the gizmo on', two, { viewMode: '3d', gizmo: true }],
+    ['two shapes that are no whole group, in a picture of the flat view with the switch of the move arrows off', two, { gizmo: false }],
+    ['two shapes in a picture of the 3D view of which neither takes handles', two, { viewMode: '3d', shown: () => false }],
     ['a whole group of which no shape takes handles', two, { wholeGroup: true, shown: () => false }],
     ['two connectors', { nodeIds: [], edgeIds: ['ab', 'ac'] }, {}],
     ['a connector that the drawing on the stage does not hold', { nodeIds: [], edgeIds: ['gone'] }, {}],
@@ -501,6 +509,37 @@ describe('the handles in the film of a recording', () => {
     ['a shape on a layer out of focus', one, { layerInert: (layer) => layer === 'base' }],
   ])('are none where the film laid %s', (_, laid, person) => {
     expect(film(laid, person)).toEqual({ kind: 'none' })
+  })
+
+  /** The switch of the move arrows as a person can have it: a film reads neither. */
+  const SWITCH: Array<[string, boolean]> = [
+    ['on', true],
+    ['off', false],
+  ]
+
+  it.each(SWITCH)('are the move arrows of two laid shapes that are no whole group in a picture of the 3D view, with the switch of the person %s', (_, gizmo) => {
+    expect(film(two, { viewMode: '3d', gizmo })).toEqual({ kind: 'several', nodeIds: ['a', 'b'] })
+  })
+
+  it.each(SWITCH)('are the frame without the move arrows for a laid whole group in a picture of the flat view, with the switch of the person %s', (_, gizmo) => {
+    expect(film(two, { wholeGroup: true, viewMode: '2d', gizmo })).toEqual({ kind: 'group', nodeIds: ['a', 'b'], several: false })
+  })
+
+  it.each(SWITCH)('one laid shape in a picture of the 3D view has nothing beside it and no move arrows, with the switch of the person %s', (_, gizmo) => {
+    expect(film(one, { viewMode: '3d', gizmo })).toEqual(frameOfA)
+  })
+
+  it('the move arrows of two laid shapes are of the one that takes handles: the other is locked, on a layer out of focus or off the stage', () => {
+    const locked = sample()
+    locked.nodes.b.locked = true
+    expect(resolveHandleTargets(locked, ctx({ exporting: true, filmed: true, viewMode: '3d', selection: two }))).toEqual({ kind: 'several', nodeIds: ['a'] })
+    expect(film(acrossLayers, { viewMode: '3d', layerInert: (layer) => layer === 'upper' })).toEqual({ kind: 'several', nodeIds: ['a'] })
+    expect(film(two, { viewMode: '3d', shown: (id) => id !== 'b' })).toEqual({ kind: 'several', nodeIds: ['a'] })
+  })
+
+  it('an id that the drawing on the stage does not hold is left out of the move arrows and throws nothing', () => {
+    expect(film({ nodeIds: ['a', 'gone', 'b'], edgeIds: [] }, { viewMode: '3d' })).toEqual({ kind: 'several', nodeIds: ['a', 'b'] })
+    expect(film({ nodeIds: ['gone', 'lost'], edgeIds: [] }, { viewMode: '3d' })).toEqual({ kind: 'none' })
   })
 
   it('are none for a connector with an end on a hidden layer, and for a shape on a locked layer', () => {
@@ -533,6 +572,7 @@ describe('the handles in the film of a recording', () => {
     for (const selection of [one, edge, two]) {
       expect(resolveHandleTargets(doc, ctx({ exporting: true, selection, wholeGroup: true }))).toEqual({ kind: 'none' })
       expect(resolveHandleTargets(doc, ctx({ exporting: true, filmed: false, selection, wholeGroup: true }))).toEqual({ kind: 'none' })
+      expect(resolveHandleTargets(doc, ctx({ exporting: true, selection, viewMode: '3d', gizmo: true }))).toEqual({ kind: 'none' })
     }
   })
 })

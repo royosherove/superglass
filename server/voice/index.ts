@@ -82,7 +82,10 @@ export function createVoiceService({ loopbackOnly, send, fail, providers, after,
   /** Answers 429 with how long to wait: in the body in milliseconds, in `Retry-After` in whole seconds, rounded up. */
   const wait = (res: ServerResponse, error: string, ms = WAIT_MS): void => send(res, 429, { error, wait: ms }, { 'Retry-After': String(Math.ceil(ms / 1000)) })
 
-  const aloud = aloudRoutes({ providers: providers ?? speechServices(env), after, now, send, wait, pageOf })
+  const services = providers ?? speechServices(env)
+  /** The ids of the speech services that this server was handed, in their order, as they were made when it started. */
+  const handed = services.map((service) => service.id)
+  const aloud = aloudRoutes({ providers: services, after, now, send, wait, pageOf })
 
   async function hear(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (!(req.headers['content-type'] ?? '').startsWith('audio/wav')) {
@@ -126,7 +129,11 @@ export function createVoiceService({ loopbackOnly, send, fail, providers, after,
         return aloud.aloud(req, res)
       }
       if (!fromOwnPage(req)) fail(403, `Speech is for the ${NAME.display} app itself: this request does not come from its page.`)
-      if (parts.length === 0 && method === 'GET') return send(res, 200, { hear: await program.about() })
+      if (parts.length === 0 && method === 'GET') {
+        // Asked for the speech services alone, the server answers from what it was started with and asks no program.
+        if (query.get('only') === 'speech') return send(res, 200, { speech: handed })
+        return send(res, 200, { hear: await program.about(), ...(handed.length > 0 ? { speech: handed } : {}) })
+      }
       if (door === 'POST hear') return hear(req, res)
       fail(404, noRouteSaid(method, `/api/voice/${parts.join('/')}`))
     },

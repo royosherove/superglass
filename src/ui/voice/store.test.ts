@@ -12,7 +12,7 @@ import { scriptedRecogniser } from '../../voice/testing/scriptedRecogniser'
 import { clock } from '../agent/testing/fakeAgent'
 import { AFTER_LIST_MS, AIMED_MS, createVoice, turnsOff } from './store'
 import type { TurnSeen } from './store'
-import { AGENT_WORKING, ANSWER_NOT_SENT, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, GOES_ON_AFTER_LIST, heardSays, NO_SERVICE, NOT_HEARD_ALOUD, NOT_READ, NOT_SENT_AFTER, NOTHING_READ, nowOn, PAUSED_BY_DIALOG, READING_STOPPED, SAY_SEND_IT } from './words'
+import { AGENT_WORKING, ANSWER_NOT_SENT, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, GOES_ON_AFTER_LIST, heardSays, NO_SERVICE, NOT_HEARD_ALOUD, NOT_READ, NOT_SENT_AFTER, notHanded, NOTHING_READ, nowOn, PAUSED_BY_DIALOG, READING_STOPPED, SAY_SEND_IT, SPEECH_SERVICES } from './words'
 
 const ABOUT: HearingAbout = { way: 'whisper', where: 'this machine', answers: true }
 
@@ -61,6 +61,9 @@ function setup() {
     serviceHeld: null as Promise<void> | null,
     /** How often the server was asked for its voice. */
     serviceAsked: 0,
+    /** The services that the page was told its server was handed, and the service that each press asked for. */
+    told: ['elevenlabs', 'cartesia'],
+    askedFor: [] as (string | undefined)[],
     /** Why nothing is sent to a speech service for a show; null where no talk is presented and no take is recorded. */
     show: null as string | null,
     /** Whether the person asked for the last answer on this page. */
@@ -142,7 +145,9 @@ function setup() {
     clearTimeout: time.clearTimeout,
     toast: (message) => void world.toasts.push(message),
     service: {
-      async speaker() {
+      told: (provider) => world.told.includes(provider),
+      async speaker(provider) {
+        world.askedFor.push(provider)
         world.serviceAsked++
         if (world.serviceHeld !== null) await world.serviceHeld
         return world.service === 'ready' ? fetched : world.service
@@ -2033,5 +2038,63 @@ describe('the last answer read once by the speech service of the server, at a pr
     answers(set, ['```', 'const gate = 1', '```'].join('\n'))
     await set.voice.speakAnswer()
     expect([set.world.serviceAsked, set.world.toasts]).toEqual([0, [ANSWER_NOT_SENT.noWords]])
+  })
+
+  describe('by the row of each speech service', () => {
+    const [FIRST, SECOND] = SPEECH_SERVICES
+
+    it('asks the service of the row alone, and the first where a call names none', async () => {
+      const set = setup()
+      answers(set)
+      await set.voice.speakAnswer(SECOND)
+      set.fetched.tell?.('ended')
+      await set.voice.speakAnswer(FIRST)
+      set.fetched.tell?.('ended')
+      await set.voice.speakAnswer()
+      expect([set.world.askedFor, set.fetched.lines.length, set.world.toasts]).toEqual([['cartesia', 'elevenlabs', 'elevenlabs'], 3, []])
+    })
+
+    it.each([
+      [FIRST, SECOND],
+      [SECOND, FIRST],
+    ])('rests with the variable where the page was not told of the service, before every other reason, and a press of that row asks nothing: without %o', async (absent, told) => {
+      const set = setup()
+      set.world.told = [told.id]
+      expect([set.voice.whyNotSpoken(absent), set.voice.whyNotSpoken(told)]).toEqual([notHanded(absent), ANSWER_NOT_SENT.none])
+      answers(set)
+      expect([set.voice.whyNotSpoken(absent), set.voice.whyNotSpoken(told)]).toEqual([notHanded(absent), null])
+      await set.voice.speakAnswer(absent)
+      expect([set.world.serviceAsked, set.fetched.lines, set.world.toasts]).toEqual([0, [], []])
+      await set.voice.speakAnswer(told)
+      expect([set.world.askedFor, set.fetched.lines.length]).toEqual([[told.id], 1])
+    })
+
+    it('rests both rows where the page was told of no service: no press asks anything', async () => {
+      const set = setup()
+      set.world.told = []
+      answers(set)
+      for (const service of SPEECH_SERVICES) await set.voice.speakAnswer(service)
+      expect([SPEECH_SERVICES.map((service) => set.voice.whyNotSpoken(service)), set.world.serviceAsked, set.fetched.lines]).toEqual([SPEECH_SERVICES.map(notHanded), 0, []])
+    })
+
+    it('takes a press of either row for Quiet while a line of the other is read, and while the other waits for its voice: nothing is sent', async () => {
+      const set = setup()
+      answers(set)
+      await set.voice.speakAnswer(FIRST)
+      await set.voice.speakAnswer(SECOND)
+      expect([set.fetched.silenced, set.state().reading, set.fetched.lines.length, set.world.askedFor]).toEqual([1, null, 1, ['elevenlabs']])
+      set.world.serviceHeld = new Promise(() => {})
+      void set.voice.speakAnswer(SECOND)
+      await set.voice.speakAnswer(FIRST)
+      expect([set.fetched.lines.length, set.world.askedFor]).toEqual([1, ['elevenlabs', 'cartesia']])
+    })
+
+    it('says the sign for no service, and sends nothing, where the server named a service as the page loaded and has none at the press', async () => {
+      const set = setup()
+      set.world.service = 'none'
+      answers(set)
+      await set.voice.speakAnswer(SECOND)
+      expect([set.world.askedFor, set.fetched.lines, set.world.toasts]).toEqual([['cartesia'], [], [NO_SERVICE]])
+    })
   })
 })

@@ -27,6 +27,9 @@ const FORMS: readonly RegExp[] = [
   /\bsshpass[ \t]{1,8}-p[ \t]{0,8}["']?[^\s"'$<][^\s]{3}/,
   // An access key id under its other heads.
   /\b(?:A3T[A-Z0-9]|AGPA|AIDA|AROA|AIPA|ANPA|ANVA)[A-Z0-9]{16}\b/,
+  // A key of Cartesia: the head that the pages of the service write, with sixteen signs of a key behind it. The
+  // head counts at the beginning of a word and behind an underscore, which Markdown writes around italics.
+  /(?<![A-Za-z0-9])sk_car_[A-Za-z0-9_-]{16}/,
   // A key of Bedrock, under either head.
   /\bABSK[A-Za-z0-9+/]{109}/,
   /\bbedrock-api-key-[A-Za-z0-9+/=_-]{20}/,

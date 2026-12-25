@@ -96,6 +96,9 @@ const FILMS = ['mp4', 'gif', 'webm'] as const
 /** The longest recording that the app films as a gif, in milliseconds. */
 const GIF_MS = storyLimit('gif') * 1000
 
+/** What the page that films says of a take that is longer than a gif may be. */
+const TOO_LONG_AS_GIF = 'A take of more than one minute cannot be saved as GIF. Save it as MP4.'
+
 /** The recordings of the workspace: three of the drawing, the third made last and a millisecond too long for a gif, and two under another name, the last as long as a gif may be. */
 const kept: ListedTake[] = []
 
@@ -313,6 +316,15 @@ describe('a refusal of the page that films', () => {
     expect(await answered({ status: 404, message: 7 })).toEqual({ status: 500, says: 'The webm export failed: 7' })
     expect(await answered({ status: 404 }, `${GONE}\nA second line.`)).toEqual(AS_A_FAULT)
   })
+
+  it('is answered 400 with the sentence of the page alone where the recording is longer than a gif may be though its head passed; the same sentence with no kind is a fault of the page', async () => {
+    const asGif = (bears: Record<string, unknown>): ReturnType<typeof asked> => {
+      page.refuses = Object.assign(new Error(TOO_LONG_AS_GIF), bears)
+      return asked(BUILT, 'gif', { what: 'recording', take: kept[0].take })
+    }
+    expect(await asGif({ status: 400 })).toEqual({ status: 400, says: TOO_LONG_AS_GIF })
+    expect(await asGif({})).toEqual({ status: 500, says: `The gif export failed: ${TOO_LONG_AS_GIF}` })
+  })
 })
 
 describe('a script of view steps as a film by the server’s export', () => {
@@ -496,6 +508,15 @@ describe('the page that films a script', () => {
   it.each([400, 504])('is answered by the kind that its refusal bears, with its sentence alone: %s', async (status) => {
     page.refuses = Object.assign(new Error(RESTLESS), { status })
     expect(await asked(BUILT, 'webm', { what: 'recording', script: SCRIPT })).toEqual({ status, says: RESTLESS })
+  })
+
+  it('is answered 400 with the sentence of the page alone where the take of the script is longer than a gif may be; the same sentence with no kind is a fault of the page', async () => {
+    const asGif = (bears: Record<string, unknown>): ReturnType<typeof asked> => {
+      page.refuses = Object.assign(new Error(TOO_LONG_AS_GIF), bears)
+      return asked(BUILT, 'gif', { what: 'recording', script: SCRIPT, duration: 60 })
+    }
+    expect(await asGif({ status: 400 })).toEqual({ status: 400, says: TOO_LONG_AS_GIF })
+    expect(await asGif({})).toEqual({ status: 500, says: `The gif export failed: ${TOO_LONG_AS_GIF}` })
   })
 
   it('is told to build the app again where its build films a kept recording and no script: never the clip of the diagram, never the recording', async () => {

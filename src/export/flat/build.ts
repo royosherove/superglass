@@ -580,11 +580,13 @@ function connectorLook(edge: EdgeItem, source: NodeItem, target: NodeItem, inkBa
 /**
  * The label of a connector at a place, in the colours that the stage draws it in (`edgeTextColors`): written in
  * its connector's colour unless the connector says another for its text or for the plate under it, and a
- * see-through connector's mixed toward the page.
+ * see-through connector's mixed toward the page. Where the connector says that no plate is drawn, the plate
+ * keeps its room and says that it is not drawn.
  */
 function connectorLabel(text: string, anchor: Pt, edge: EdgeItem, inkBackground: Color, fontSize: number): FlatLabel {
-  const { text: color, plate } = edgeTextColors(edge, inkBackground)
-  return lineLabel(text, anchor, color, plate, fontSize)
+  const { text: color, plate, noPlate } = edgeTextColors(edge, inkBackground)
+  const label = lineLabel(text, anchor, color, plate, fontSize)
+  return noPlate && label.plate ? { ...label, plate: { ...label.plate, notDrawn: true } } : label
 }
 
 /**

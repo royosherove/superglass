@@ -39,6 +39,7 @@ import { adoptPatches, expand, expandPreset, FACTORY_PRESETS, inForce, offerOf, 
 import { nameNow } from '../factory/words/callWaits'
 import { LINES_ANSWERED, linesTurned } from '../freehand/words'
 import { copyOffsetAmong } from '../geometry/copyBeside'
+import { placeBeyond, type RoomsHeld } from '../geometry/copyBeside'
 import { getRoutes, whyNoCable } from '../geometry/routing'
 import { hundredth, sankeyLaid, sankeysForgotten, settledOf } from '../geometry/sankeyLaid'
 import type { SankeyLaid } from '../geometry/sankeyLaid'
@@ -1714,6 +1715,30 @@ export const TOO_MUCH_SEARCHING_TO_LEAVE = 'taking these shapes out of their zon
 export const TOO_MUCH_ARRANGING = 'this batch asks for more arranging than one batch may do. Send the operations before this one as one batch, and the rest after it.'
 
 /**
+ * The most work the operations of one batch do between them by walking the drawing: asked once after each
+ * operation, and the operation that takes the count past it is refused, unless it is the first of its batch. One
+ * unit is one shape or connector looked at: a shape counted on its layer, before and after an operation that may
+ * take the last thing off one, and for a copyShapes each shape and connector of its diagram and of the document
+ * and, as 16 units (`ROOM_HELD_WORK`), each room that its search for a place past what stands holds against a place.
+ * By measure a unit takes about 200 nanoseconds wherever it is told (160 to 460 on a busy machine of 2026), and a
+ * batch that tells the whole bound holds the thread five to ten seconds, and about thirty where it takes away
+ * shapes of a drawing with many connectors. The dearest batch found that somebody
+ * would send, 1,700 shapes with no place on a drawing of 2,000, a shape that stood taken away after each, tells
+ * 6.8 million: the bound stands four times over it. It refuses the 701st of operations that each move a shape
+ * to a layer of a drawing of 20,000 shapes, the 246th of copies on a drawing of 19,000 shapes and 38,000
+ * connectors, and the 1,763rd of copies of one shape beside each other on a drawing of three. One operation
+ * alone and the end of a batch are bounded by what a file holds, not by this count: by measure one copy of
+ * 10,000 shapes and 20,000 connectors takes 0.2 seconds, and the end of a batch on twice as many 0.5.
+ */
+export const BATCH_WORK_AT_MOST = 28_000_000
+
+/** A room held against a place counts as so many units of `BATCH_WORK_AT_MOST`: the search asks the shapes of the row and the column of that place for their rooms and their order as well. */
+export const ROOM_HELD_WORK = 16
+
+/** Said by the operation that takes the work of its batch past `BATCH_WORK_AT_MOST`: what to send instead, of which the first batch is carried out and the second gets on by an operation at the least. */
+export const TOO_MUCH_WORK = 'this batch asks for more work than one batch may do. Send the operations before this one as one batch, and the rest after it.'
+
+/**
  * How much the `markIntended` of one batch may read between them. Each reads the factory and the whole list of
  * findings, so it tells what that reading walks as it stands when it begins (`intendedWork`). The first of a batch
  * always runs, and a later one while the sum with its own count is no more than this: twice the shapes that a
@@ -1980,6 +2005,8 @@ interface Context {
   arranging: { work: number }
   /** What the searches for a free spot of this batch have told of their work so far, and the first operation that searched: a search goes on only while the work is no more than `SPOT_WORK_AT_MOST`. */
   searching: { work: number; first?: number }
+  /** What the operations of this batch have told of their walks of the drawing so far, in the units of `BATCH_WORK_AT_MOST`: asked after each operation. */
+  walking: { work: number }
   /** How much the `markIntended` of this batch have read so far, each by `intendedWork`: one more begins only where the sum with its own is no more than `INTENDED_WORK_AT_MOST`. */
   intended: { work: number }
   /** What the answers of this batch have spent so far on counting the shapes that stand in a named zone and are not taken: past `ZONE_COUNT_WORK_AT_MOST` an answer says no such count. */
@@ -7073,6 +7100,8 @@ const copyShapes: Handler = (c, f, scope) => {
   const among = new Set(originals.map((node) => node.id))
   const between = Object.values(scope.content.edges).filter((edge) => among.has(edge.source.nodeId) && among.has(edge.target.nodeId))
   const held = heldInAll(c.doc)
+  // What a copy looks at whatever it copies: each shape and connector of its diagram and of the document.
+  c.walking.work += Object.keys(scope.content.nodes).length + Object.keys(scope.content.edges).length + held.shapes + held.connectors
   const kept = (count: number, things: string, most: number): void => {
     if (count > most) c.fail(`that would make ${counted(count)} ${things} in the document, and a document keeps ${counted(most)} at the most.${came.size > 0 ? ` ${came.size} of the copies would come with ${zonesOf(came)}: leave "contents" out to copy the named shapes alone.` : ''}`)
   }
@@ -7093,7 +7122,10 @@ const copyShapes: Handler = (c, f, scope) => {
     const shown = new Set(scope.content.layers.filter((layer) => layer.visible).map((layer) => layer.id))
     const inSight = Object.values(scope.content.nodes).filter((node) => !among.has(node.id) && shown.has(node.layerId))
     // Of the diagram as it stands: the model remembers the zones of a diagram by its list of shapes, which a batch changes in place.
-    offset = copyOffsetAmong(asItStands(scope.content), originals, inSight)
+    const roomsHeld: RoomsHeld = (rooms) => {
+      c.walking.work += ROOM_HELD_WORK * rooms
+    }
+    offset = copyOffsetAmong(asItStands(scope.content), originals, inSight, undefined, (copied, others, zones, anywhere) => placeBeyond(copied, others, zones, anywhere, roomsHeld))
   }
   const lands = [...originals.map((node) => node.position), ...between.flatMap((edge) => edge.waypoints ?? [])].map((at) => ({ x: at.x + offset.x, z: at.z + offset.z }))
   const far = lands.findIndex((at) => Math.abs(at.x) > WORLD || Math.abs(at.z) > WORLD)
@@ -9363,6 +9395,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     const written = { explanations: 0 }
     const arranging = { work: 0 }
     const searching: Context['searching'] = { work: 0 }
+    const walking = { work: 0 }
     const intended = { work: 0 }
     const zonesCounted = { work: 0 }
     const loopsFound: LoopsKept['found'] = new Map()
@@ -9412,7 +9445,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
       // a meaning, a data flow, a turn, a logic, a way through, a rule over many, a layout).
       const restyle = restylesAConnector(name, raw as Record<string, unknown>)
       if (!restyle) headsRead.clear()
-      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, searching, intended, zonesCounted, loopsFound, laidOnOriginals, hand, loopCounts, labelled, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, searching, walking, intended, zonesCounted, loopsFound, laidOnOriginals, hand, loopCounts, labelled, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
       // Where the operation before said a bar by hand or gave one a column, the bars follow now: this operation meets
       // the drawing that one operation a batch leaves. A diagram that the batch holds no more is left.
       for (const content of barsBehind) if (diagramIdIn(work, content) !== undefined) laySankeysNow(c, content)
@@ -9422,6 +9455,8 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
       const f = new Fields(raw as Record<string, unknown>, fail, '', name === 'setScenario' ? SCENARIO_ROADS : name === 'updateWhere' ? UPDATE_WHERE_ROADS : ROADS)
       f.peek('op')
       const stood = takesNothingOffALayer(name, f.source()) ? undefined : thingsStanding(work)
+      // Each shape that is counted on its layer here is counted once more after the operation.
+      if (stood) for (const onLayers of stood.values()) for (const things of Object.values(onLayers)) walking.work += 2 * things
       const before = work.decisions && MOVES_BETWEEN_DIAGRAMS.includes(name) ? whereThingsStand(work) : undefined
       const answer = HANDLERS[name as OpName](c, f, scopeOf(c, f))
       const said = stood ? withoutLayersLeft(c, stood, answer) : answer
@@ -9430,6 +9465,8 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
       answered += JSON.stringify(said).length
       for (; warned < warnings.length; warned++) answered += JSON.stringify(warnings[warned]).length
       if (answered > MAX_ANSWERS) fail(ANSWERS_TOO_LONG)
+      // Never the first operation: the rest of a batch that is cut here always gets on by one.
+      if (walking.work > BATCH_WORK_AT_MOST && index > 0) fail(TOO_MUCH_WORK)
       // A decision follows its shape into the diagram of a wrap and out of one that was unwrapped, as it does on the
       // page. At once: the batch's end cannot tell where a shape went that the batch itself added.
       if (before) work.decisions = followDecisions(before, work).decisions

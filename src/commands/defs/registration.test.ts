@@ -365,6 +365,7 @@ describe('the command set', () => {
         'Sankey',
         // A speech service is named as it writes its own name ("Have ElevenLabs read the last answer").
         'ElevenLabs',
+        'Cartesia',
         // The styles of a Sankey are named as their rows are ("Sankey style: Ribbons").
         ...Object.values(STYLE_NAMES),
         // And so are its colours ("Sankey colours: By meaning").

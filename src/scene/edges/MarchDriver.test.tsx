@@ -230,7 +230,7 @@ describe('the driver on the stage', () => {
 
   it.each([
     ['a solid line that says the word', drawing({ dash: 'solid', animate: 'march' })],
-    ['a dashed line that says a word of another build', drawing({ dash: 'dashed', animate: 'pulse' })],
+    ['a dashed line with no glow that says pulse', drawing({ dash: 'dashed', animate: 'pulse' })],
     ['the word on a line among more connectors than the dots move on', drawing(MARCHES, DOTS_UP_TO)],
   ])('asks no frame and runs no timer for %s', (_, doc) => {
     open(doc)

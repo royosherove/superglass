@@ -8,8 +8,8 @@ import type { EditingTarget, GestureKind, Tool, UIState, ViewMode } from '../../
  * in an exported picture, in the way of another gesture, or while the stage is swapping one diagram for another.
  *
  * The film of a recording that asked to show the tools of the canvas is the one capture with handles (`filmed`):
- * the selection handed in is then what the film laid, the handles are those that this selection has at rest, and
- * nothing that the person has in hand decides them.
+ * the selection and the view handed in are then what the film laid for the picture that it draws, the handles
+ * are those that this selection has at rest, and nothing that the person has in hand decides them.
  */
 
 /**
@@ -30,7 +30,7 @@ export interface HandleContext {
   /** What the canvas draws as selected (`selectionDrawn` of store/canvasToolsHidden.ts): at work the selection of the person, in a film what the film laid. */
   selection: Selection
   viewMode: ViewMode
-  /** The 3ds Max-style axis gizmo is switched on. */
+  /** The 3ds Max-style axis gizmo is switched on: the switch of the person, asked at work alone. */
   gizmo: boolean
   layerInert: InertTest
   /**
@@ -67,11 +67,11 @@ export type HandleTargets =
   | { kind: 'none' }
   /** One shape: resize + rotate, plus height / lift (`vertical`) and the axis gizmo (`gizmo`) in the 3D view. */
   | { kind: 'node'; nodeId: ID; vertical: boolean; gizmo: boolean }
-  /** Several shapes in the 3D view with the gizmo on: one gizmo that moves the editable ones together. */
+  /** Several shapes in the 3D view, at work with the gizmo on: one gizmo that moves the editable ones together. */
   | { kind: 'several'; nodeIds: ID[] }
   /**
-   * One whole group: one frame with four corners round those of its shapes that can be changed. `several`: the
-   * gizmo and the handle of the heights of several shapes stand too (the 3D view with the gizmo on).
+   * One whole group: one frame with four corners round those of its shapes that can be changed. `several`: what
+   * several shapes have stands too (the 3D view, at work with the gizmo on).
    */
   | { kind: 'group'; nodeIds: ID[]; several: boolean }
   /** One connector: end and bend handles. */
@@ -138,17 +138,21 @@ function handsHide(ctx: HandleContext): boolean {
  * In a film they are those of what the film laid, where it takes handles on the drawing that stands on the
  * stage, and the same recording gives the same film whatever the person has in hand: none of it is asked. A
  * shape wears its handles on its top face alone, in the 3D view too: what stands beside a shape there follows
- * the camera from corner to corner and would jump in a film whose camera turns. And no film has a gizmo: a
- * recording does not hold whether it was on. So several shapes that are no whole group wear their outlines and
- * no handle, and a whole group its frame alone. The loop is the one that the film laid as picked (`filmLoopId`),
+ * the camera from corner to corner and would jump in a film whose camera turns. Several shapes wear the move
+ * arrows in every picture of the 3D view, and a whole group wears them beside its frame: they stand at the middle
+ * of the shapes, where no camera moves them, and a recording does not hold whether the person had switched them
+ * off, so the switch is not asked. In a picture of the flat view several shapes wear their outlines and no
+ * handle, and a whole group its frame alone. The loop is the one that the film laid as picked (`filmLoopId`),
  * after a shape and a connector as at work: the loop that the person picked is in no film.
  */
 export function resolveHandleTargets(doc: ArchDocument, ctx: HandleContext): HandleTargets {
   const atWork = !ctx.filmed
   if (atWork && handsHide(ctx)) return NONE
 
-  const beside = atWork && ctx.viewMode === '3d'
+  const in3d = ctx.viewMode === '3d'
+  const beside = atWork && in3d
   const gizmo = beside && ctx.gizmo
+  const moveArrows = atWork ? gizmo : in3d
   const nodes = shapesOf(doc, ctx.selection)
 
   if (nodes.length === 1) {
@@ -158,10 +162,10 @@ export function resolveHandleTargets(doc: ArchDocument, ctx: HandleContext): Han
   }
 
   if (nodes.length > 1) {
-    if (!gizmo && !ctx.wholeGroup) return NONE
+    if (!moveArrows && !ctx.wholeGroup) return NONE
     const nodeIds = nodes.filter((n) => nodeTakesHandles(doc, ctx, n)).map((n) => n.id)
     if (nodeIds.length === 0) return NONE
-    return ctx.wholeGroup ? { kind: 'group', nodeIds, several: gizmo } : { kind: 'several', nodeIds }
+    return ctx.wholeGroup ? { kind: 'group', nodeIds, several: moveArrows } : { kind: 'several', nodeIds }
   }
 
   if (ctx.selection.edgeIds.length === 1) {

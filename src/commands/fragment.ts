@@ -55,7 +55,7 @@ import type {
 import { isLoop, isLoopLogic } from '../model/loopLogic'
 import { readShapePictureWords, shapePictureLanded } from '../model/pictureFill'
 import { readRadiusWord } from '../model/radiusWord'
-import { animateWord, DOCUMENT_FORMAT, isEmbeddedImage, parseDocument, readAccountId, readLater, readState, textPlateWord } from '../model/validate'
+import { animateWord, cornerWord, DOCUMENT_FORMAT, isEmbeddedImage, parseDocument, readAccountId, readLater, readState, textPlateWord } from '../model/validate'
 import type { Fragment } from '../store/docStore'
 
 /**
@@ -330,6 +330,8 @@ function nodeStyle(raw: unknown): Partial<NodeStyle> {
     ...readShapeFillRunWords(raw),
     // How round the corners are: the word goes with the copy, within the bounds that a file holds it to.
     ...readRadiusWord(raw),
+    // Whether the corners are cut: the word goes with the copy where a file would take it.
+    corner: cornerWord(raw.corner).ok ? String(raw.corner) : undefined,
   })
 }
 
