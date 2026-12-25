@@ -123,6 +123,9 @@ async function shown(page: Page, query: string, doc: Drawing, name: string): Pro
 }
 
 test('a legend that addLegend lays stands under the drawing as one laid by hand from the same rows does, flat and in 3D under the look Dark', async ({ page }) => {
+  // Four drawings are made from the sources and opened one after another: where the development server is still
+  // warming up this case ran past the usual bound of a test.
+  test.slow()
   const { plain, dark, byHand, byHandDark } = await fromTheSources((sources) => {
     const plain = made(sources)
     const dark = sources.applyOps(plain, [{ op: 'setSettings', palette: 'dark' }]).doc

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, opendirSync, openSync, readSync } from 'node:fs'
+import { isUtf8 } from 'node:buffer'
 import type { Dirent, Stats } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
@@ -31,7 +32,7 @@ import { NAME } from '../src/name.mjs'
 import { readCopiedShape } from '../src/packs/copied'
 import { canNameShapes } from '../src/packs/id'
 import { keepShapesOfWorkspace } from '../src/packs/shapesHere'
-import type { PackHanded, PackShape } from '../src/packs/shapesHere'
+import type { PackHanded, PackShape, PictureRead } from '../src/packs/shapesHere'
 import { noRouteSaid } from './addressWritten'
 import { sha256Of } from './linkedCopies'
 import { fromOwnPage } from './ownPage'
@@ -107,6 +108,8 @@ interface PictureFile {
   file: string
   bytes: number
   changed: number
+  /** All that the listing of a folder said of the file, so that a later reading opens that file alone (`bytesOf`); absent where the picture was not listed in a folder. */
+  seen?: Stats
 }
 
 /**
@@ -279,7 +282,7 @@ function picturesIn(folder: string, { entries, cut, unlisted }: Held): { picture
       else if (bytes + info.size > PACK_LIMITS.packBytes) passed.full += 1
       else {
         bytes += info.size
-        pictures.set(name, { file: entry.name, bytes: info.size, changed: info.mtimeMs })
+        pictures.set(name, { file: entry.name, bytes: info.size, changed: info.mtimeMs, seen: info })
       }
     }
   }
@@ -923,13 +926,34 @@ function handedOf({ row, shapes }: ReadPack): PackHanded {
 }
 
 /**
+ * The way to read the picture of one shape of these packs, as a look hands it on: the two names of an asking are
+ * looked up among the shapes whose picture the reading listed in their folder, and what is opened is the file
+ * that the reading joined, within the bound of a picture and only while it is the file that the listing saw. No
+ * path of an asker is joined. Bytes that are no UTF-8 text are answered as nothing.
+ */
+function pictureReadOf(packs: readonly ReadPack[], bytesAt: BytesAt): PictureRead {
+  const listed = new Map<string, Map<string, { at: string; seen: Stats }>>()
+  for (const { row, shapes } of packs) {
+    const pictures = new Map<string, { at: string; seen: Stats }>()
+    for (const [file, { picture }] of shapes.files) if (picture?.seen) pictures.set(file, { at: path.join(shapes.folder, picture.file), seen: picture.seen })
+    listed.set(row.id, pictures)
+  }
+  return (folder, file) => {
+    const picture = listed.get(folder)?.get(file)
+    const bytes = picture ? bytesAt(picture.at, PACK_LIMITS.svgBytes, picture.seen) : null
+    return bytes !== null && isUtf8(bytes) ? textIn(bytes) : null
+  }
+}
+
+/**
  * From now on this process holds the icon sets of the packs that stand in this workspace (`takePackSetsHere`):
  * each as the reading of its pack carries it, so a set that the row of a pack does not say is not held. The
  * folder is read once in a turn of the process, however many answers of that turn ask, and anew in the next: a
  * pack that was copied in, changed or taken away is found by the first answer after it.
  *
  * The same reading hands on the shapes of every pack of the list (`keepShapesOfWorkspace`), with no file opened
- * for them: each as the reader made it when the pack was read, and whether a picture stands beside it.
+ * for them: each as the reader made it when the pack was read, and whether a picture stands beside it. With them
+ * goes the way to read such a picture later (`pictureReadOf`), through the same reader of bytes: the look opens none.
  */
 export function holdPackSetsOf(dir: string, bytesAt: BytesAt = bytesOf): void {
   const folder = path.join(dir, PACKS_FOLDER)
@@ -942,13 +966,9 @@ export function holdPackSetsOf(dir: string, bytesAt: BytesAt = bytesOf): void {
       looked = false
     })
     const sets: PackSetHanded[] = []
-    const shapes: PackHanded[] = []
-    for (const standing of standingIn(folder).packs) {
-      const pack = readStanding(folder, standing, bytesAt, dir)
-      shapes.push(handedOf(pack))
-      if (pack.iconSet) sets.push({ folder: pack.row.id, name: pack.row.name, about: pack.row.about, files: pack.iconSet.files })
-    }
-    handShapes(shapes)
+    const packs = standingIn(folder).packs.map((standing) => readStanding(folder, standing, bytesAt, dir))
+    for (const { row, iconSet } of packs) if (iconSet) sets.push({ folder: row.id, name: row.name, about: row.about, files: iconSet.files })
+    handShapes(packs.map(handedOf), pictureReadOf(packs, bytesAt))
     return sets
   })
 }

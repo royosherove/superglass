@@ -1286,6 +1286,7 @@ is neither word, the shapes with no state among them.
 alone in `style` starts the gradient of each shape at its own colour). For
 connectors: `label`, `means`, `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset`, `style`, `flow`, `phase`, `until`.
 `glow` in `style` lays one glow on every shape or connector that matches; `null` or `0` takes it off.
+`animate` in `style` makes the line of every connector that matches move or stand, as [`connect`](#connect) takes it.
 `radius` in `style` lays one corner radius on every shape that matches; `null` or `0` takes it off.
 
 `"everywhere": true` applies the rule in the main diagram and every sub-diagram at once (a layer or zone named in
@@ -1357,7 +1358,7 @@ a zone that moved, `say` tells you how many shapes came with the zone and which 
 (`auto`, `n`, `s`, `e`, `w`, `up`, `down`: north is the top of the page, up is towards the layer above),
 `style` (`color`, `width`, `dash` `solid | dashed | dotted`, `arrowStart`, `arrowEnd` `none | arrow | dot | bar`
 (a `bar` is a short line across the end, lying against the shape),
-`opacity`, `glow` (a number over 0 up to 1: how strongly a soft halo in the connector's own colour is drawn round it; `null` or `0` takes it off; a recipe stands under [`updateWhere`](#updatewhere)), `fontSize` (the size of the label, 1 to 1000; `null` goes back to the size of the drawing), `textColor` and `textBackground` (the colour of the label and of the plate under it, written as `#` and three or six hex digits, like `#3d6dff`; `null` goes back to the usual colour)), `flow` (`enabled`, `speed`, `weight`, `color`, `size`), `waypoints` (bend points, `[{ "x", "z" }]`),
+`opacity`, `glow` (a number over 0 up to 1: how strongly a soft halo in the connector's own colour is drawn round it; `null` or `0` takes it off; a recipe stands under [`updateWhere`](#updatewhere)), `animate` (how the line moves: `"march"` makes the dashes of a dashed or dotted line travel while the drawing is open in the app, `"pulse"` is kept and not drawn yet, `"still"` or `null` takes the word off, and any other value is refused; the answer says how many lines now move and how many keep the word and stand still), `fontSize` (the size of the label, 1 to 1000; `null` goes back to the size of the drawing), `textColor` and `textBackground` (the colour of the label and of the plate under it, written as `#` and three or six hex digits, like `#3d6dff`; `null` goes back to the usual colour)), `flow` (`enabled`, `speed`, `weight`, `color`, `size`), `waypoints` (bend points, `[{ "x", "z" }]`),
 `explanation` (the words the connector's card shows, as in [`addShape`](#addshape)), `fromInside`, `toInside`
 (below), `value`, `back` (a band of a Sankey, below), `phase`, `until` (the phase the connector comes in with and the phase it is gone from, as in
 [`addShape`](#addshape)), `id`. The two shapes may be on different layers. Result: `id`. Where the connector
@@ -1520,7 +1521,7 @@ shapes must be bars of the same Sankey; to add a bar, use [`setSankey`](#setsank
 ### updateConnector
 
 `connector` (required), then any of `label`, `labelAlong`, `means` (as in [`connect`](#connect); `null` takes it off), `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset` (`null`
-lets the router place that end again), `style` (as in [`connect`](#connect); `"glow": null` or `0` takes a glow off), `flow`, `waypoints` (`null` or `[]` removes them), `explanation`
+lets the router place that end again), `style` (as in [`connect`](#connect); `"glow": null` or `0` takes a glow off; `"animate": "still"` or `null` stops a line that moves), `flow`, `waypoints` (`null` or `[]` removes them), `explanation`
 (the words its card shows, as in [`addShape`](#addshape); `null` takes it off), `phase`, `until` (as in
 [`addShape`](#addshape); `null` takes one off), `logic` (what a connector from a shape to itself says, as in
 [`connect`](#connect): `"while"`, `"recursive"`, or `null` to take it off), `reverse: true`
@@ -3616,14 +3617,14 @@ brackets after it.
 | --- | --- | --- |
 | a shape | `fill`, `outline colour` (`stroke`), `outline width` (`strokeWidth`), `text colour` (`textColor`), `mark colour` (`markColor`), `text size` (`fontSize`), `bold`, `italic`, `font`, `opacity`, `glow`, `corner radius` (`radius`) | `style` of `addShape` and `updateShape` |
 | a shape, in the brackets after `data flow` | `role`, `rate`, `delay`, `routing` | `flow` of `addShape` and `updateShape` |
-| a connector | `colour` (`color`), `width`, `opacity`, `text size` (`fontSize`), `text colour` (`textColor`), `text background` (`textBackground`), `glow` | `style` of `connect` and `updateConnector` |
+| a connector | `colour` (`color`), `width`, `opacity`, `text size` (`fontSize`), `text colour` (`textColor`), `text background` (`textBackground`), `glow`, `movement` (`animate`) | `style` of `connect` and `updateConnector` |
 | a connector | `2 bends` (`waypoints`), `label at 0.3 along` (`labelAlong`) | `connect` and `updateConnector` |
 | a layer | `colour` (`color`) | `addLayer` and `updateLayer` |
 | a loop | `colour` (`color`) | `addLoop` and `updateLoop` |
 | a saved view | `camera at` (`position`), `looks at` (`target`), `orthographic` (`projection`), `zoom` | `saveView` |
 
 A line that says `dashed` or `dotted`, of a shape or of a connector, has that word as the `dash` of its `style`.
-A line of a connector that says `movement march` has dashes that travel while the drawing is open in the app; the word is the `animate` of its `style` in the file, and a solid line or a word in quotation marks stands still.
+A line of a connector that says `movement march` has dashes that travel while the drawing is open in the app: send `"animate": "march"` in its `style` to make a dashed or dotted line move and `"still"` or `null` to stop it; a solid line keeps the word and stands still, and `"pulse"` is kept and not drawn yet, so its line says it in quotation marks.
 
 The settings on the line `Settings:`, and what to send to `setSettings` for each:
 
@@ -4025,7 +4026,9 @@ would be installed and installs the packs you tick. In the list of commands, Ctr
   the app's. A name in an operation (`"concept": "Database"`) always means the app's own shape. A drawing keeps
   a pack's shape, its look and its id while the pack is away, and runs it as a plain shape until the pack is
   back. The operations of this API, the command line and an agent place a pack's shape by that id
-  (`"concept": "x-hello.router"`) while the pack is read in the workspace, as its outline. Read the id on the page
+  (`"concept": "x-hello.router"`) while the pack is read in the workspace: with its own picture where
+  `addShape` places it and the picture is written in the artwork format, else as its outline, which the answer
+  says. Read the id on the page
   of the pack (`superglass catalogue --pack <folder>`, or `get_catalogue` with `pack`). An id that cannot be placed
   is refused, and the answer says how its pack stands. Where a pack with shapes is installed, the refusal of a
   name that the catalogue does not hold says where those ids are listed.

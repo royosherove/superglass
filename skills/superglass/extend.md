@@ -130,7 +130,7 @@ The command shows them the pack and asks once before it writes. Afterwards the p
 Settings, Packs. They place a shape with "/" and its name, and a picture with Insert, My shapes.
 
 Once installed, `superglass catalogue --pack <folder>` lists its shapes by id:
-`addShape` with one as concept places it as its outline.
+`addShape` with one as concept places it.
 
 ## A view, an icon set, a rule
 

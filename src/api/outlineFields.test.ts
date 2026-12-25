@@ -39,16 +39,7 @@ const SHAPE_LOOK: Record<string, unknown> = {
   glow: 0.45,
   radius: 14,
 }
-const CONNECTOR_LOOK: Record<string, unknown> = { color: '#123456', width: 7, dash: 'dashed', arrowStart: 'dot', arrowEnd: 'bar', opacity: 0.4, fontSize: 21, textColor: '#aabbcc', textBackground: '#113355', glow: 0.45 }
-
-/**
- * The looks of a connector that the outline says and no operation takes yet. The change that lets `connect` and
- * `updateConnector` take one empties this list and names the look in the two tables and in the description.
- */
-const SAID_AND_NOT_TAKEN: readonly string[] = ['animate']
-
-/** The looks of a connector that an operation takes, in the order of the list of what changed. */
-const CONNECTOR_WORDS_TAKEN = CONNECTOR_STYLE_WORDS.filter(([field]) => !SAID_AND_NOT_TAKEN.includes(field))
+const CONNECTOR_LOOK: Record<string, unknown> = { color: '#123456', width: 7, dash: 'dashed', arrowStart: 'dot', arrowEnd: 'bar', opacity: 0.4, fontSize: 21, textColor: '#aabbcc', textBackground: '#113355', glow: 0.45, animate: 'march' }
 
 /** The looks whose line says something other than the word of the list, each with what the line says after the colon: of a shape, of a connector. */
 const WORDED_OTHERWISE: Record<'shape' | 'connector', Record<string, string>> = {
@@ -103,8 +94,8 @@ function saidBy(line: string, words: ReadonlyArray<readonly [string, string]>): 
 /** The sentence of a page for the one look that a line of a shape and of a connector says by its value alone. */
 const DASH_SAID = 'A line that says `dashed` or `dotted`, of a shape or of a connector, has that word as the `dash` of its `style`.'
 
-/** The sentence of a page for the line of a connector whose file says how it moves. */
-const MOVEMENT_SAID = 'A line of a connector that says `movement march` has dashes that travel while the drawing is open in the app; the word is the `animate` of its `style` in the file, and a solid line or a word in quotation marks stands still.'
+/** The sentence of a page for the line of a connector that says how it moves, and how an operation sets the word. */
+const MOVEMENT_SAID = 'A line of a connector that says `movement march` has dashes that travel while the drawing is open in the app: send `"animate": "march"` in its `style` to make a dashed or dotted line move and `"still"` or `null` to stop it; a solid line keeps the word and stands still, and `"pulse"` is kept and not drawn yet, so its line says it in quotation marks.'
 
 /** The part of a page under a heading, up to the next heading of its rank. */
 function partOf(file: string, heading: string): string {
@@ -146,33 +137,32 @@ const missing = (pairs: Pair[], row: Pair[]): Pair[] => pairs.filter(([field, wo
 describe('the field of each look that the outline says', () => {
   const lines = drawn()
   const ofShape = saidBy(lines.shapes, SHAPE_STYLE_WORDS)
-  const ofConnector = saidBy(lines.connector, CONNECTOR_WORDS_TAKEN)
+  const ofConnector = saidBy(lines.connector, CONNECTOR_STYLE_WORDS)
 
-  it('an outline says twelve looks of a shape and seven of a connector in the words of the lists of what changed', () => {
+  it('an outline says twelve looks of a shape and eight of a connector in the words of the lists of what changed', () => {
     const fields = (words: ReadonlyArray<readonly [string, string]>): string[] => words.map(([field]) => field)
     expect(fields(SHAPE_STYLE_WORDS).filter((field) => !(field in SHAPE_LOOK))).toEqual([])
-    expect(fields(CONNECTOR_WORDS_TAKEN).filter((field) => !(field in CONNECTOR_LOOK))).toEqual([])
-    expect([ofShape.length, ofConnector.length]).toEqual([12, 7])
+    expect(fields(CONNECTOR_STYLE_WORDS).filter((field) => !(field in CONNECTOR_LOOK))).toEqual([])
+    expect([ofShape.length, ofConnector.length]).toEqual([12, 8])
     // Every other look of the two lists is said in other words, and its line says those.
     const notSaid = (words: ReadonlyArray<readonly [string, string]>, said: Pair[]): string[] => fields(words).filter((field) => !said.some(([saidField]) => saidField === field))
     const notInLine = (line: string, worded: Record<string, string>): string[] => Object.values(worded).filter((says) => !line.includes(says.split(': ')[1]))
     expect(notSaid(SHAPE_STYLE_WORDS, ofShape)).toEqual(Object.keys(WORDED_OTHERWISE.shape))
-    expect(notSaid(CONNECTOR_WORDS_TAKEN, ofConnector)).toEqual(Object.keys(WORDED_OTHERWISE.connector))
+    expect(notSaid(CONNECTOR_STYLE_WORDS, ofConnector)).toEqual(Object.keys(WORDED_OTHERWISE.connector))
     expect(notInLine(lines.shapes, WORDED_OTHERWISE.shape)).toEqual([])
     expect(notInLine(lines.connector, WORDED_OTHERWISE.connector)).toEqual([])
   })
 
-  it('connect, updateConnector and the set of updateWhere refuse each look that the outline says and no operation takes yet', () => {
-    const { doc } = applyOps(createDocument('Not taken'), [{ op: 'addShape', label: 'Near end' }, { op: 'addShape', label: 'Far end', position: { x: 600, z: 0 } }, { op: 'connect', from: 'Near end', to: 'Far end' }])
-    expect(SAID_AND_NOT_TAKEN.filter((field) => !CONNECTOR_STYLE_WORDS.some(([listed]) => listed === field))).toEqual([])
-    for (const field of SAID_AND_NOT_TAKEN) {
-      const style = { [field]: 'march' }
+  it('connect, updateConnector and the set of updateWhere take each look of a connector that the outline says', () => {
+    const { doc } = applyOps(createDocument('Taken'), [{ op: 'addShape', label: 'Near end' }, { op: 'addShape', label: 'Far end', position: { x: 600, z: 0 } }, { op: 'connect', from: 'Near end', to: 'Far end' }])
+    for (const [field] of CONNECTOR_STYLE_WORDS) {
+      const style = { [field]: CONNECTOR_LOOK[field] }
       const sent = [
         { op: 'connect', from: 'Far end', to: 'Near end', style },
         { op: 'updateConnector', connector: 'e1', style },
         { op: 'updateWhere', connectors: { dash: 'solid' }, set: { style } },
       ]
-      for (const op of sent) expect(() => applyOps(doc, [op])).toThrow(`style.${field}"`)
+      for (const op of sent) expect(() => applyOps(doc, [op])).not.toThrow()
     }
   })
 
@@ -228,7 +218,7 @@ describe('the field of each look that the outline says', () => {
   it('the description of the tool that reads a diagram names the field of each word that is not its own field', () => {
     const description = read('mcp/server.ts').split("'get_diagram',")[1].split('inputSchema')[0]
     const other = [...ofShape, ...ofConnector].filter(([field, word]) => field !== word)
-    expect(other).toHaveLength(10)
+    expect(other).toHaveLength(11)
     expect(other.filter(([field, word]) => !description.includes(`${word} is ${field}`))).toEqual([])
     const own = [...new Set([...ofShape, ...ofConnector].filter(([field, word]) => field === word).map(([, word]) => word))]
     expect(description).toContain(`(${own.join(', ')})`)

@@ -176,6 +176,7 @@ connect means: refused
 connect op: refused
 connect phase: refused
 connect routing: refused
+connect style.animate: refused
 connect style.arrowEnd: refused
 connect style.arrowStart: refused
 connect style.color: refused
@@ -785,6 +786,7 @@ updateConnector op: refused
 updateConnector phase: refused
 updateConnector reverse: refused
 updateConnector routing: refused
+updateConnector style.animate: refused
 updateConnector style.arrowEnd: refused
 updateConnector style.arrowStart: refused
 updateConnector style.color: refused

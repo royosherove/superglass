@@ -21,14 +21,21 @@ const loopedInside = after(wrapped, [{ op: 'addShape', kind: 'box', label: 'Form
 const turn = (change: object): ArchDocument => after(looped, [{ op: 'updateLoop', loop: 'h1', ...change }])
 const dark = after(wrapped, [{ op: 'setSettings', palette: 'dark' }])
 
-/** The drawing with a word typed into its file where the style of a connector says how its line moves: no operation sets it. */
+/** The drawing with a word typed into its file where the style of a connector says how its line moves: a file may say any short plain word. */
 function moving(doc: ArchDocument, connector: string, word: string): ArchDocument {
   const file = JSON.parse(serializeDocument(doc)) as { edges: Record<string, { style: Record<string, unknown> }> }
   file.edges[idOf(doc, connector)].style.animate = word
   return parseDocument(file).doc
 }
 
-/** Forty-eight pairs: what an agent or a file does to a drawing, one sort each, and nine that change nothing. */
+/** The drawing in memory with a colour laid on a connector as it is written, in either case of its letters. */
+function coloured(doc: ArchDocument, connector: string, colour: string): ArchDocument {
+  const copy = structuredClone(doc)
+  copy.edges[idOf(doc, connector)].style.color = colour
+  return copy
+}
+
+/** Fifty-two pairs: what an agent or a file does to a drawing, one sort each, and ten that change nothing. */
 const PAIRS: ReadonlyArray<readonly [what: string, before: ArchDocument, now: ArchDocument, changes: boolean]> = [
   ['the same file read again', base, asRead(base), false],
   ['a decision given the title it has', decided, after(decided, [{ op: 'setDecision', decision: 'D1', title: 'A person reviews every merge' }]), false],
@@ -46,6 +53,10 @@ const PAIRS: ReadonlyArray<readonly [what: string, before: ArchDocument, now: Ar
   ['a connector added', base, after(base, [{ op: 'connect', from: 'Merged', to: 'Ticket' }]), true],
   ['a connector rerouted', base, after(base, [{ op: 'updateConnector', connector: 'green', routing: 'straight' }]), true],
   ['a connector’s movement set', base, moving(base, 'green', 'march'), true],
+  ['a connector’s movement written in capitals', moving(base, 'green', 'march'), moving(base, 'green', 'MARCH'), true],
+  ['a connector’s movement written in small letters again', moving(base, 'green', 'MARCH'), moving(base, 'green', 'march'), true],
+  ['a connector’s movement in capitals taken off', moving(base, 'green', 'MARCH'), base, true],
+  ['a connector’s colour written in capitals', coloured(base, 'green', '#3355aa'), coloured(base, 'green', '#3355AA'), false],
   ['a connector’s run properties', base, after(base, [{ op: 'updateConnector', connector: 'green', factory: { on: 'failed' } }]), true],
   ['a layer hidden', base, after(base, [{ op: 'updateLayer', layer: base.layers[0].name, visible: false }]), true],
   ['the shape theme switched', base, after(base, [{ op: 'setSettings', shapeTheme: 'classic' }]), true],
@@ -81,8 +92,8 @@ const PAIRS: ReadonlyArray<readonly [what: string, before: ArchDocument, now: Ar
 ]
 
 describe('the flags’ comparison and the one that says changes in lines', () => {
-  it('holds forty-eight pairs', () => {
-    expect(PAIRS).toHaveLength(48)
+  it('holds fifty-two pairs', () => {
+    expect(PAIRS).toHaveLength(52)
   })
 
   it.each(PAIRS)('agree on %s', (_what, before, now, changes) => {

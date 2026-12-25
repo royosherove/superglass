@@ -16,6 +16,10 @@ import type { ShapeSaid } from './shape'
  * so no bound is written here. Whoever asks is answered a copy: a handed shape may hold the very size or data
  * flow of the shape of the app that its file says it is like, so nothing is frozen and nothing an asker does
  * reaches what is kept.
+ *
+ * A look may hand, beside the packs, a way to read the picture of one shape that it listed (`PictureRead`). It is
+ * kept beside the packs and never copied, and it goes with them: with the next handing, and the moment another
+ * workspace is named.
  */
 
 /** A shape of a pack as the app's reader makes it of its file. */
@@ -41,6 +45,13 @@ export interface PackHanded {
 }
 
 /**
+ * How the text of the picture of one listed shape is read: asked by the folder of a pack and the name of the file
+ * of a shape, as the look listed them. Null where no such picture was listed, or its file can no longer be read
+ * as the look listed it.
+ */
+export type PictureRead = (folder: string, file: string) => string | null
+
+/**
  * What this process knows of the packs of a workspace: `none` where no look was handed to it, so no pack is read
  * here; `not-yet` where a workspace is named and its folder was not looked at since; or the packs of the last
  * look, each by the name of its folder.
@@ -52,19 +63,25 @@ let namings = 0
 /** The folder of the workspace that was named last, as it was written; null before any is named. */
 let keptFor: string | null = null
 let kept: ReadonlyMap<string, PackHanded> | null = null
+/** The way to read a picture that came with the kept packs; null where they came with none. */
+let keptRead: PictureRead | null = null
 
 /**
  * From now on the packs that are kept are those of one workspace, the one in the folder `dir` that this call names:
  * what was kept goes at once. Answers the way to hand what a look at that workspace read: every pack of its list, in the
- * order of the list. Once another workspace is named, it hands nothing.
+ * order of the list, and the way to read the pictures of their shapes where the look has one. Once another
+ * workspace is named, it hands nothing.
  */
-export function keepShapesOfWorkspace(dir: string): (packs: readonly PackHanded[]) => void {
+export function keepShapesOfWorkspace(dir: string): (packs: readonly PackHanded[], readPicture?: PictureRead) => void {
   namings += 1
   const mine = namings
   keptFor = dir
   kept = null
-  return (packs) => {
-    if (mine === namings) kept = new Map(packs.map((pack) => [pack.folder, pack]))
+  keptRead = null
+  return (packs, readPicture) => {
+    if (mine !== namings) return
+    kept = new Map(packs.map((pack) => [pack.folder, pack]))
+    keptRead = readPicture ?? null
   }
 }
 
@@ -94,6 +111,18 @@ export function packsNamedHere(folders: Iterable<string>, dir: string | undefine
     }
     return named
   })
+}
+
+/**
+ * The text of the picture of one shape of a kept pack, by the name of the folder of its pack and the name of its
+ * file, for an asker of the workspace in the folder `dir`. The way that the last look handed is asked only for a
+ * shape that the same look listed with a picture, and only by an asker of the kept workspace: every other asking
+ * is answered nothing, and so is every asking where the look handed no way.
+ */
+export function pictureOfShapeHere(folder: string, file: string, dir: string | undefined): string | null {
+  if (dir === undefined || dir !== keptFor || keptRead === null) return null
+  const listed = kept?.get(folder)?.shapes.some((shape) => shape.file === file && shape.picture)
+  return listed ? keptRead(folder, file) : null
 }
 
 /**

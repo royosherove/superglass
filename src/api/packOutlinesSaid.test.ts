@@ -20,9 +20,10 @@ const GUILLOTINE = copiedShapeId('bookbinder', 'guillotine')!
 const BONEFOLDER = copiedShapeId('bookbinder', 'bonefolder')!
 const PICTURE = '<svg viewBox="0 0 10 10"><rect width="5" height="5" fill="#112233"/></svg>'
 
-const REST = 'with the size, the colours, the label and the data flow of the pack: an operation lays no picture of a pack. A person who adds'
-const ONE = `1 shape of an installed pack has a picture of its own in its pack and stands as its outline, ${REST} the shape in the app gets its picture.`
-const many = (count: string): string => `${count} shapes of installed packs have a picture of their own in their pack and stand as their outline, ${REST} such a shape in the app gets its picture.`
+const REST = 'an operation lays the picture of a pack only with addShape that sends no kind and no picture of its own, and only a picture that it reads as written in the artwork format. A person who adds'
+const ONE = `1 shape of an installed pack stands as its outline, with the size, the colours, the label and the data flow of the pack, though its pack brings a picture for it: ${REST} the shape in the app gets its picture.`
+const many = (count: string): string =>
+  `${count} shapes of installed packs stand as their outline, with the size, the colours, the label and the data flow of the pack, though their packs bring pictures for them: ${REST} such a shape in the app gets its picture.`
 
 const inBindery = (ops: unknown[], doc: ArchDocument = createDocument()) => applyOps(doc, ops, { packsOf: BINDERY })
 const everyShape = (doc: ArchDocument): NodeItem[] => everyContent(doc).flatMap((content) => Object.values(content.nodes))

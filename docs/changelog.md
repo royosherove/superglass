@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Your agent can now make the dashes of a connector move, or stop them, and is told which lines move
+  and which stand still. Two versions of a drawing whose lines differ only in the capitals of that
+  word are now told as a change.
+- Ask your agent for a shape of a pack you installed and it now arrives with the pack's own picture, the
+  same as when you pick it yourself. A picture that is not in Superglass's artwork format still arrives as
+  the plain outline, and the agent is told so.
 - The example "AI software factory" opens a little larger in the flat view, so that every name
   can be read, also in a window 720 px high. Nothing of the drawing changed.
 - When your agent shows you one of the 40 runs of a load, it shows another run at most once in
