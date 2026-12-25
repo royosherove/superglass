@@ -3889,7 +3889,9 @@ say how it opens. Section 3's row "the canvas" says which file holds what.
   presented stage. Where the settings say two colours for the canvas (`canvasRun` of `src/model/fillRun.ts`; a person
   sets them by the command `view.background.gradient` of `src/commands/defs/canvasGradientCommand.ts` and in the row
   "Canvas colour" of the Design tab, which shows the two colours, four arrows and "Remove" while the canvas has a
-  gradient: `src/ui/inspector/CanvasRunRow.tsx`),
+  gradient: `src/ui/inspector/CanvasRunRow.tsx`; an agent sends them by three fields of `setSettings`:
+  `canvasGradientAsked` of `src/api/ops.ts`, which waits under a look as the command does, by `lookOfTheCanvas` of
+  `src/look/palette.ts` and the words of `src/look/canvasLook.ts`),
   `src/scene/Stage.tsx` mounts one backdrop that fills the picture and is drawn before everything else
   (`src/scene/stage/Backdrop.tsx`, its corners from `backdropBands.ts`), only while the background of the scene
   is the middle of the run: the picture lies over the run as it lies over the colour. **The rules a maintainer keeps:**

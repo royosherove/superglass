@@ -396,6 +396,16 @@ export class Fields {
     return value === word ? word : this.fail(`${this.name(key)} ${mustBe}`)
   }
 
+  /**
+   * What `read` makes of a field. Where it makes nothing of it the field is refused by `refusal`, a whole sentence
+   * of the caller's, which shows nothing of what was sent.
+   */
+  taken<T>(key: string, read: (sent: unknown) => T | undefined, refusal: string): T | undefined {
+    const value = this.peek(key)
+    if (value === undefined) return undefined
+    return read(value) ?? this.fail(refusal)
+  }
+
   /** A nested object, or undefined when the field is absent. */
   object(key: string): Fields | undefined {
     const value = this.peek(key)

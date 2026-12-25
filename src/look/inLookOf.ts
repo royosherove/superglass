@@ -1,12 +1,9 @@
 import type { ArchDocument, DrawingLook } from '../model/types'
 import { keptOf, withKept } from './kept'
-import { applyLook, lookGround, LOOKS } from './palette'
+import { applyLook, lookOfTheCanvas, LOOKS } from './palette'
 
 /** What the settings may say where the rule of a look can turn a drawing: a look of the list, or none. */
 const turns = (look: unknown): look is DrawingLook | undefined => look === undefined || LOOKS.some((one) => one === look)
-
-/** Whether a drawing stands on the canvas colour of a look, in capitals or not. */
-const onGround = (doc: ArchDocument, look: DrawingLook): boolean => typeof doc.settings.background === 'string' && doc.settings.background.toLowerCase() === lookGround(look).toLowerCase()
 
 /**
  * The older of two versions of one drawing as the turn to the look of the newer one leaves it, for whoever
@@ -27,7 +24,7 @@ const onGround = (doc: ArchDocument, look: DrawingLook): boolean => typeof doc.s
 export function inLookOf(older: ArchDocument, newer: ArchDocument): ArchDocument {
   const look = newer.settings.palette
   if (older.settings.palette === look || !turns(older.settings.palette) || !turns(look)) return older
-  const own = look !== undefined && newer.settings.paletteOver === undefined && !onGround(newer, look)
+  const own = look !== undefined && newer.settings.paletteOver === undefined && lookOfTheCanvas(newer.settings) === undefined
   const turn = applyLook(older, look ?? 'none', keptOf(older.settings), own ? newer.settings.background : undefined)
   const { doc } = turn
   const kept = keptOf(newer.settings)

@@ -13,7 +13,7 @@ import { ACCOUNT_ID_MAX_LENGTH, accountZoneConcepts } from '../src/model/account
 import { READY_STATES, STATE_MAX_LENGTH } from '../src/model/shapeState'
 import { FACTORY_LIMITS, LIMITS } from '../src/model/validate'
 import { FILL_DIRECTIONS } from '../src/model/fillRun'
-import { FILL_OF_A_GRADIENT } from '../src/look/words'
+import { CANVAS_OF_A_GRADIENT, FILL_OF_A_GRADIENT } from '../src/look/words'
 import { FORMS_READ } from '../src/drop/words'
 import { PARTS_MARK } from '../src/solid/words'
 
@@ -44,6 +44,9 @@ export const RADIUS_IS = `over ${RADIUS_BOUNDS.least} up to ${RADIUS_BOUNDS.most
 
 /** What the three words of a gradient do in the style of a shape, said after their names: the directions and what each word lays. */
 export const SHAPE_GRADIENT_IS = `${FILL_DIRECTIONS.join('|')} (a gradient from fillFrom into fillTo, each a colour as fill takes it; fillTo alone starts at the colour the shape has, fillTo: null makes one colour again; ${FILL_OF_A_GRADIENT})`
+
+/** What the help of setSettings says of the three words of a gradient of the canvas. */
+export const CANVAS_GRADIENT_IS = `backgroundFrom, backgroundTo, backgroundDirection: ${FILL_DIRECTIONS.join('|')} (a gradient of the canvas from backgroundFrom into backgroundTo, each a colour as background takes it, both sent together; backgroundDirection alone turns it; backgroundTo: null makes one colour again; ${CANVAS_OF_A_GRADIENT}; under the look dark or neon it waits: palette none in an operation before)`
 
 /** Where a rule of updateWhere finds a shape that has a gradient: said beside the word fill of a rule. */
 const FOUND_BY_THE_MIDDLE = 'a shape with a gradient is found by the middle of its two colours'
@@ -249,10 +252,14 @@ export const OPS: readonly OpDoc[] = [
       'shapeFontSize',
       'backgroundPicture',
       'backgroundPictureTile',
+      'backgroundFrom',
+      'backgroundTo',
+      'backgroundDirection',
       'sim',
     ],
     signature: [
       'background (a colour, or blueprint|paper|graphite|white|black)',
+      CANVAS_GRADIENT_IS,
       'layerSpacing (0 flattens the stack)',
       'showLayerPlanes',
       'showGrid',

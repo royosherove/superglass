@@ -159,6 +159,15 @@ export function lookGround(look: Look): Color {
   return TABLES[look].ground
 }
 
+/**
+ * The look whose ground the canvas of these settings has, in capitals or not; nothing where the drawing is as
+ * drawn or its canvas has another colour. Settings built in memory may hold anything under the two names.
+ */
+export function lookOfTheCanvas({ palette, background }: { palette?: unknown; background?: unknown }): Look | undefined {
+  const look = LOOKS.find((one) => one === palette)
+  return look !== undefined && typeof background === 'string' && background.toLowerCase() === lookGround(look).toLowerCase() ? look : undefined
+}
+
 /** Every colour that a look may write. */
 export function lookWrites(look: Look): Color[] {
   const table = TABLES[look]

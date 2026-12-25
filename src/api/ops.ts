@@ -52,11 +52,11 @@ import { batchHand, began, beginsAgain, handWins, laidIntoLook } from '../look/h
 import type { BatchHand } from '../look/hand'
 import { joinsLook } from '../look/joins'
 import { keptOf, LOOKS_ASKED, withKept } from '../look/kept'
-import { applyLook, shapeIntoLook, shapeOutOfLook } from '../look/palette'
+import { applyLook, lookOfTheCanvas, shapeIntoLook, shapeOutOfLook } from '../look/palette'
 import type { LookAsked } from '../look/palette'
-import { leftToTheme, lookLaidSays } from '../look/words'
+import { canvasGradientSays, leftToTheme, lookLaidSays } from '../look/words'
 import { GRID_STYLES, MARK_FORMS } from '../model/choices'
-import { NO_TEXT_PLATE } from '../model/colors'
+import { isHexColor, NO_TEXT_PLATE } from '../model/colors'
 import { nameIn } from '../model/decisions'
 import type { Considered, DecisionState } from '../model/decisions'
 import { followDecisions } from '../model/decisionsFollow'
@@ -89,6 +89,8 @@ import { homeLoopsLetGoSentence, homeLoopsUnwrappedSentence } from '../model/hom
 import { homeLoopsCopied, layCopies, sankeysCopied, shiftOnto, storeysLacking } from '../model/copy'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
+import { CANVAS_RUN_WORDS, canvasRun, FILL_DIRECTION_USUAL, FILL_DIRECTIONS, withCanvasRun, withoutCanvasRun } from '../model/fillRun'
+import type { FillDirection } from '../model/fillRun'
 import { gridColourReads } from '../model/gridLook'
 import { blocksOf, group, groupsOf, groupWordByShape, groupWordsOf, settleGroups, ungroup, whyNoGroup } from '../model/group'
 import { grewPastInAll, grewPastSankeys, heldInAll, holdsNoMore } from '../model/held'
@@ -176,6 +178,7 @@ import type {
   WorkKindId,
 } from '../model/types'
 import { arrangedLeaves, leftToFixIn } from './arrangedLeaves'
+import { BATCH_KINDS_TELL, RULE_THING_WORK, toldBeforehand } from './batchKindsTell'
 import { NOT_BUNDLED } from './bundlesSaid'
 import { copiesLaidSaid } from './copiesLaidSaid'
 import { arrangingCures, checkContent, checkWork, columnsWidth, loopsLeft, summarizeFindings } from './check'
@@ -872,6 +875,12 @@ export interface SetSettingsOp {
   op: 'setSettings'
   /** A colour, or the id of a background preset such as `"paper"`. */
   background?: ColorInput
+  /** Where the gradient of the canvas starts: a colour as `background` takes it, sent together with `backgroundTo`; the canvas colour is then the middle of the two and is written by the app. */
+  backgroundFrom?: ColorInput
+  /** Where the gradient of the canvas ends: a colour, sent together with `backgroundFrom`; null takes the gradient off, and the canvas has its first colour again. */
+  backgroundTo?: ColorInput | null
+  /** Which way the gradient of the canvas runs: `"down"` (the usual way, said by no word of the file), `"right"`, `"up"` or `"left"`; alone it turns the gradient that the canvas shows. */
+  backgroundDirection?: FillDirection
   layerSpacing?: number
   showLayerPlanes?: boolean
   showGrid?: boolean
@@ -1715,16 +1724,18 @@ export const TOO_MUCH_SEARCHING_TO_LEAVE = 'taking these shapes out of their zon
 export const TOO_MUCH_ARRANGING = 'this batch asks for more arranging than one batch may do. Send the operations before this one as one batch, and the rest after it.'
 
 /**
- * The most work the operations of one batch do between them by walking the drawing: asked once after each
- * operation, and the operation that takes the count past it is refused, unless it is the first of its batch. One
- * unit is one shape or connector looked at: a shape counted on its layer, before and after an operation that may
- * take the last thing off one, and for a copyShapes each shape and connector of its diagram and of the document
- * and, as 16 units (`ROOM_HELD_WORK`), each room that its search for a place past what stands holds against a place.
- * By measure a unit takes about 200 nanoseconds wherever it is told (160 to 460 on a busy machine of 2026), and a
- * batch that tells the whole bound holds the thread five to ten seconds, and about thirty where it takes away
- * shapes of a drawing with many connectors. The dearest batch found that somebody
- * would send, 1,700 shapes with no place on a drawing of 2,000, a shape that stood taken away after each, tells
- * 6.8 million: the bound stands four times over it. It refuses the 701st of operations that each move a shape
+ * The most work the operations of one batch do between them by walking the drawing: the operation that takes the
+ * count past it is refused, unless it is the first of its batch. One unit is one shape or connector looked at, and
+ * each kind of operation tells what it walks. `BATCH_KINDS_TELL` (./batchKindsTell) says the units of each kind for
+ * each shape and each connector of its diagram, and a shape is counted on its layer before and after an operation
+ * that may take the last thing off one: both are told and asked before the operation is carried out. A copyShapes
+ * tells each shape and connector of its diagram and of the document and, as 16 units (`ROOM_HELD_WORK`), each room
+ * that its search for a place past what stands holds against a place, and an updateWhere each thing that its rule
+ * is held against: at the door of the walk, asked after the operation.
+ * By measure a unit takes about 200 nanoseconds where the layers and the copies are told (160 to 460 on a busy
+ * machine of 2026). The dearest
+ * batch found that somebody would send, 1,700 shapes with no place on a drawing of 2,000, a shape that stood
+ * taken away after each, tells 6.8 million: the bound stands four times over it. It refuses the 701st of operations that each move a shape
  * to a layer of a drawing of 20,000 shapes, the 246th of copies on a drawing of 19,000 shapes and 38,000
  * connectors, and the 1,763rd of copies of one shape beside each other on a drawing of three. One operation
  * alone and the end of a batch are bounded by what a file holds, not by this count: by measure one copy of
@@ -4331,6 +4342,8 @@ const updateWhere: Handler = (c, f, scope) => {
   if (everywhere && scope.diagramId !== null) c.fail('"everywhere" already means every diagram of the document: leave "diagram" out.')
   const scopes = everywhere ? allScopes(c.doc) : [scope]
   const ids: ID[] = []
+  // Told at the door of the walk: each thing of each diagram that the rule is held against.
+  for (const each of scopes) c.walking.work += RULE_THING_WORK * Object.keys(shapes ? each.content.nodes : each.content.edges).length
 
   if (shapes) {
     const rule = readShapeFilter(shapes, c.fail, 'shapes.')
@@ -6648,6 +6661,59 @@ function canvasPictureAsked(c: Context, f: Fields): (() => string | undefined) |
   }
 }
 
+/**
+ * The gradient of the canvas as `setSettings` was asked for it, judged whole with nothing laid: undefined where
+ * none of the three fields was sent. `write` lays it, turns it or takes it off through the two doors of the canvas
+ * (../model/fillRun.ts) and says what then stands; `lays` says whether it leaves a gradient on the canvas. A colour
+ * is laid as it was sent, without the blanks round it, or as the ready colour that its id names: so a file keeps
+ * it, and a taking off gives the canvas colour back as it was written. Every refusal is a fixed sentence.
+ */
+function canvasGradientAsked(c: Context, f: Fields, background: Color | undefined): { lays: boolean; write: () => string } | undefined {
+  const words = CANVAS_RUN_WORDS
+  const says = canvasGradientSays
+  if (f.isNull(words.from)) c.fail(says.noNull(words.from))
+  const off = f.isNull(words.to)
+  if (f.isNull(words.direction)) c.fail(says.noNull(words.direction))
+  const colour = (sent: unknown): Color | undefined => {
+    if (typeof sent !== 'string') return undefined
+    const written = sent.trim()
+    const id = written.toLowerCase()
+    return BACKGROUNDS.find((ready) => ready.id === id)?.color ?? (isHexColor(written) ? written : undefined)
+  }
+  const from = f.taken(words.from, colour, says.noColour)
+  const to = f.taken(words.to, colour, says.noColour)
+  const direction = f.taken(words.direction, (sent) => FILL_DIRECTIONS.find((one) => one === sent), says.noDirection)
+  if (!off && from === undefined && to === undefined && direction === undefined) return undefined
+  // The look that stands when the operation arrives: a look of the same operation does not change the judgement.
+  const look = lookOfTheCanvas(c.doc.settings)
+  if (look) c.fail(says.waits(look))
+  if (off) {
+    if (from !== undefined || direction !== undefined) c.fail(says.offAlone)
+    return {
+      lays: false,
+      write: () => {
+        const stood = c.doc.settings
+        c.doc.settings = withoutCanvasRun(stood)
+        return c.doc.settings === stood ? says.noneStood : says.takenOff
+      },
+    }
+  }
+  if (background !== undefined) c.fail(says.besideBackground)
+  // A direction alone turns the gradient that the canvas shows: the ends that stand and the new direction.
+  const shown = canvasRun(c.doc.settings) !== undefined
+  const first = from ?? (shown && to === undefined ? c.doc.settings.backgroundFrom : undefined)
+  const last = to ?? (shown && from === undefined ? c.doc.settings.backgroundTo : undefined)
+  if (first === undefined || last === undefined) return c.fail(says.together)
+  return {
+    lays: true,
+    write: () => {
+      // Where the canvas shows no gradient the usual direction is said, so a direction that stood unseen goes off.
+      c.doc.settings = withCanvasRun(c.doc.settings, { from: first, to: last, direction: direction ?? (shown ? undefined : FILL_DIRECTION_USUAL) })
+      return direction !== undefined && from === undefined ? says.turned(direction) : says.laid(c.doc.settings.background)
+    },
+  }
+}
+
 /** The sentences of one answer, in their order: undefined where there is none. */
 function sentences(...said: Array<string | undefined>): string | undefined {
   return said.filter((one) => one !== undefined).join(' ') || undefined
@@ -6682,6 +6748,7 @@ const setSettings: Handler = (c, f, scope) => {
   const connectorFontSize = f.isNull('connectorFontSize') ? null : f.number('connectorFontSize', TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most)
   const shapeFontSize = shapeFontSizeAsked(f)
   const layCanvasPicture = canvasPictureAsked(c, f)
+  const canvasGradient = canvasGradientAsked(c, f, background)
   const sim = f.object('sim')
   const speed = sim?.number('speed', 0.01, 100)
   const maxPackets = sim?.integer('maxPackets', 0, 100_000)
@@ -6690,8 +6757,9 @@ const setSettings: Handler = (c, f, scope) => {
   sim?.finish()
   f.finish()
 
-  // Laid first: the writer of the canvas picture answers the settings anew, and every line below writes the ones that then stand.
+  // Laid first: the writers of the canvas picture and of the canvas gradient answer the settings anew, and every line below writes the ones that then stand.
   const pictureSaid = layCanvasPicture?.()
+  const gradientSaid = canvasGradient?.write()
   const settings = c.doc.settings
   if (background !== undefined) settings.background = background
   if (layerSpacing !== undefined) settings.layerSpacing = layerSpacing
@@ -6756,7 +6824,7 @@ const setSettings: Handler = (c, f, scope) => {
   const drawn = (): string | undefined =>
     sentences(lines ? LINES_ANSWERED[lines] : undefined, bundlesSaid(f, bundles, wasBundled, () => whyNoCable(drawnAsItStands(c, scope))))
   if (palette === undefined) {
-    const say = sentences(drawn(), pictureSaid, gridColourSaid(settings, gridColor))
+    const say = sentences(drawn(), gradientSaid, pictureSaid, gridColourSaid(settings, gridColor))
     return { op: 'setSettings', ...(say && { say }) }
   }
   // Last, on the drawing as the fields above left it: a background of this operation stands in place of the ground of the look.
@@ -6769,7 +6837,10 @@ const setSettings: Handler = (c, f, scope) => {
   if (turn.doc.diagrams) c.doc.diagrams = turn.doc.diagrams
   beginsAgain(c.hand, c.doc)
   const look = lookLaidSays(palette, turn.count, canvas, leftToTheme(turn.count, shapeThemeOf(c.doc)))
-  return { op: 'setSettings', say: sentences(drawn(), look, pictureSaid, gridColourSaid(c.doc.settings, gridColor)) }
+  // A look that colours the canvas which this operation gave a gradient: the words stay, the canvas is one colour, and the answer says so in the words of the command of a person.
+  const ofTheLook = canvasGradient?.lays ? lookOfTheCanvas(c.doc.settings) : undefined
+  const gradient = ofTheLook ? canvasGradientSays.underLook(ofTheLook) : gradientSaid
+  return { op: 'setSettings', say: sentences(drawn(), look, gradient, pictureSaid, gridColourSaid(c.doc.settings, gridColor)) }
 }
 
 const rename: Handler = (c, f, scope) => {
@@ -9458,15 +9529,23 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
       // Each shape that is counted on its layer here is counted once more after the operation.
       if (stood) for (const onLayers of stood.values()) for (const things of Object.values(onLayers)) walking.work += 2 * things
       const before = work.decisions && MOVES_BETWEEN_DIAGRAMS.includes(name) ? whereThingsStand(work) : undefined
-      const answer = HANDLERS[name as OpName](c, f, scopeOf(c, f))
+      const scope = scopeOf(c, f)
+      walking.work += toldBeforehand(BATCH_KINDS_TELL[name as OpName], scope.content)
+      // What is in hand before an operation is asked before it: the one that takes the count past is not carried
+      // out. Never the first operation: the rest of a batch that is cut here always gets on by one.
+      const askTheCount = (): void => {
+        if (walking.work > BATCH_WORK_AT_MOST && index > 0) fail(TOO_MUCH_WORK)
+      }
+      askTheCount()
+      const answer = HANDLERS[name as OpName](c, f, scope)
       const said = stood ? withoutLayersLeft(c, stood, answer) : answer
       results.push(said)
       // Each answer is counted once, as it is made, with the warnings that came since the last: the batch ends here where they pass what one batch answers.
       answered += JSON.stringify(said).length
       for (; warned < warnings.length; warned++) answered += JSON.stringify(warnings[warned]).length
       if (answered > MAX_ANSWERS) fail(ANSWERS_TOO_LONG)
-      // Never the first operation: the rest of a batch that is cut here always gets on by one.
-      if (walking.work > BATCH_WORK_AT_MOST && index > 0) fail(TOO_MUCH_WORK)
+      // Asked again for what the operation told at the door of a walk of its own.
+      askTheCount()
       // A decision follows its shape into the diagram of a wrap and out of one that was unwrapped, as it does on the
       // page. At once: the batch's end cannot tell where a shape went that the batch itself added.
       if (before) work.decisions = followDecisions(before, work).decisions

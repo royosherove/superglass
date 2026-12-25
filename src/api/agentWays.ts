@@ -597,7 +597,7 @@ const WAYS: AgentWayTable['ways'] = {
   'view.background.black': { op: 'setSettings' },
   // Open the colour and the properties of the canvas for the person; an agent writes the same settings.
   'view.background.custom': { op: 'setSettings' },
-  // An agent writes the canvas colour by the same settings; they do not take the two ends of a gradient yet.
+  // An agent sends the two colours and the direction of the gradient by the same settings, and null at the second colour takes it off.
   'view.background.gradient': { op: 'setSettings' },
   // The person chooses a file; an agent brings the bytes as the card an upload answered, or names a file of the drawing.
   'view.background.picture': { op: 'setSettings' },

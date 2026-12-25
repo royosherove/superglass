@@ -1807,7 +1807,8 @@ Document settings (no `diagram`): `background` (a colour, or `blueprint`, `paper
 `shapeFontSize` (the size of the text on the shapes of the drawing, 6 to 200, as the size of the name on a plain box;
 every text on every shape gets larger or smaller by the same share; `null` goes back to 15),
 `backgroundPicture` (the picture of the canvas: the id of a file of the drawing, the card an upload answered, or `null`),
-`backgroundPictureTile` (the width of one tile of that picture, 5 to 100,000), `sim` (`speed`, `maxPackets`, `seed`, `showCounters`).
+`backgroundPictureTile` (the width of one tile of that picture, 5 to 100,000),
+`backgroundFrom`, `backgroundTo` and `backgroundDirection` (a gradient of the canvas: its two colours and which way it runs), `sim` (`speed`, `maxPackets`, `seed`, `showCounters`).
 
 `gridColor` and `gridStyle` say how the grid looks: a colour of its own in place of the one reckoned from the
 canvas colour, and a style: `"dots"` draws a dot where the lines would cross in place of the lines, and
@@ -1826,6 +1827,16 @@ where the bytes travel inside the card, up to 2 MB); `null` takes the picture of
 `backgroundPictureTile` is the width of one tile in the units of the drawing, 5 to 100,000, and 40 where none is
 said. Sent alone, it changes the tiles of the picture that stands. A card for which the drawing's files have no
 room makes room as the `file` of `addShape` does, and the answer warns how many files left.
+
+`backgroundFrom` and `backgroundTo` give the canvas a gradient: it runs from the first colour into the second.
+Each is a colour as `background` takes it, and the two are sent together. `backgroundDirection` says which way
+it runs: `"down"` (the usual way), `"right"`, `"up"` or `"left"`; sent alone, it turns the gradient that the
+canvas shows. `background` is then the colour between the two. The app writes it and the answer names it, so
+leave `background` out. `"backgroundTo": null` takes the gradient off, and the canvas has its first colour
+again. While the drawing is in the look Dark or Neon and the canvas has the colour of that look, the operation
+waits, as the command "Add a gradient to the canvas" does: send `setSettings` with `"palette": "none"` in an
+operation before it. For example:
+`{ "op": "setSettings", "backgroundFrom": "#12355b", "backgroundTo": "#f4a261", "backgroundDirection": "right" }`.
 
 `bundles` draws curved connectors that belong together as a bundle. With `true`, three or more curved
 connectors of one colour, width and dash between the same two zones, or the same two shapes, draw together, run

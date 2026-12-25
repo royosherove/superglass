@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- An agent or a script can give the canvas a gradient: `setSettings` takes two colours and a direction
+  (`backgroundFrom`, `backgroundTo`, `backgroundDirection`), and `"backgroundTo": null` takes the gradient
+  off again. It works through the API, the MCP tool `apply_ops` and `superglass apply`. Under the looks Dark
+  and Neon it waits, as the command "Add a gradient to the canvas" does.
 - Two new entries, Code block and Terminal, put several lines in the monospace font on a drawing
   in one step, on a pale or a dark ground. Every space is kept and the lines start at one left
   edge. Write spaces, not tabs: a tab, or a letter that the monospace font does not have, puts the

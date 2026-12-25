@@ -280,7 +280,8 @@ the…", use the view tools and leave the diagram alone; to change a set of thin
 ("every database", "the agents on the Workers layer"), use `update_where`, not one `updateShape` per shape; for
 the look of the whole diagram, the shape theme (`apply_ops` with `setSettings { shapeTheme }`), and a dark or a
 neon look of all its colours (`setSettings { palette }`: `dark` or `neon`; `none` brings back every colour that
-the look turned and nobody changed since).
+the look turned and nobody changed since), and a gradient of the canvas (`setSettings { backgroundFrom,
+backgroundTo }`: its two colours; `backgroundTo: null` takes it off).
 
 Notes on a few of them:
 

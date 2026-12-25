@@ -1,3 +1,7 @@
+import { BACKGROUNDS } from '../model/defaults'
+import { CANVAS_RUN_WORDS, FILL_DIRECTIONS, FILL_RUN_WORDS } from '../model/fillRun'
+import type { FillDirection } from '../model/fillRun'
+import { canvasWaitsUnder } from './canvasLook'
 import { madeAutomatic } from './palette'
 import type { Look, LookAsked, LookCount } from './palette'
 
@@ -105,8 +109,17 @@ export function lookLaidSays(look: LookAsked, count: LookCount, canvas: boolean,
   return `${turned}${automatic}${theme}${own}`
 }
 
+/** The three words of a gradient under the names of its seat: a shape or the canvas (../model/fillRun.ts). */
+type GradientWords = typeof FILL_RUN_WORDS | typeof CANVAS_RUN_WORDS
+
+/** What every text for an agent says of the one colour of a seat that has a gradient. */
+const middleIsWritten = (colour: string): string => `the ${colour} of a gradient is the middle of its two colours and is written by the app`
+
 /** What every text for an agent says of the fill of a shape that has a gradient. */
-export const FILL_OF_A_GRADIENT = 'the fill of a gradient is the middle of its two colours and is written by the app'
+export const FILL_OF_A_GRADIENT = middleIsWritten('fill')
+
+/** What every text for an agent says of the canvas colour of a drawing whose canvas has a gradient. */
+export const CANVAS_OF_A_GRADIENT = middleIsWritten('canvas colour')
 
 /** For shapes on which a gradient was laid: the fill that the app wrote on the first of them, and their count. */
 export function gradientLaidSays(fill: string, shapes: number): string {
@@ -133,23 +146,64 @@ export interface EndsNamed {
 
 /** Refuses a fill beside a word of a gradient; `fill` as the operation names it. */
 export function fillBesideGradientSays(fill: string): string {
-  return `"${fill}" is not sent beside "fillFrom", "fillTo" or "fillDirection": ${FILL_OF_A_GRADIENT}.`
+  return besideGradient(fill, FILL_RUN_WORDS, FILL_OF_A_GRADIENT)
 }
+
+/** Refuses the one colour of a seat beside a word of its gradient; `is` says who writes that colour. */
+const besideGradient = (colour: string, words: GradientWords, is: string): string => `"${colour}" is not sent beside "${words.from}", "${words.to}" or "${words.direction}": ${is}.`
+
+/** Refuses null at the start or at the direction of a gradient; `to` names the end that takes null. */
+const takesNoNull = (word: string, to: string, words: GradientWords): string => `"${word}" takes no null: "${to}": null takes the gradient off, and "${words.from}" and "${words.direction}" go with it.`
+
+/** Refuses a start or a direction beside the null that takes a gradient off. */
+const offAlone = (to: string, words: GradientWords): string => `"${to}": null takes the gradient off: leave "${words.from}" and "${words.direction}" out with it.`
 
 /** Refuses null at the start or at the direction of a gradient; `word` as the operation names it. */
 export function gradientTakesNoNullSays(word: string, ends: EndsNamed): string {
-  return `"${word}" takes no null: "${ends.to}": null takes the gradient off, and "fillFrom" and "fillDirection" go with it.`
+  return takesNoNull(word, ends.to, FILL_RUN_WORDS)
 }
 
 /** Refuses a start or a direction beside the null that takes a gradient off. */
 export function gradientOffAloneSays(ends: EndsNamed): string {
-  return `"${ends.to}": null takes the gradient off: leave "fillFrom" and "fillDirection" out with it.`
+  return offAlone(ends.to, FILL_RUN_WORDS)
 }
 
 /** Refuses a start or a direction alone on a shape that shows no gradient; `shape` as the operation names it. */
 export function noGradientToChangeSays(shape: string, ends: EndsNamed): string {
   return `${shape} shows no gradient to change: send "${ends.to}" to lay one (with "${ends.from}", or it starts at the colour that the shape has).`
 }
+
+/** The field of `setSettings` that holds the canvas colour. */
+const CANVAS_COLOUR_FIELD = 'background'
+
+/** The way of an agent to a gradient on a canvas that a look colours: the drawing as drawn, by an operation of its own. */
+const AS_DRAWN_BEFORE = 'an operation before this one: setSettings "palette": "none", in the same batch or an earlier one'
+
+const quoted = (words: readonly string[]): string => words.map((word) => `"${word}"`).join(', ')
+
+/**
+ * What `setSettings` answers and refuses of a gradient of the canvas. Every refusal is a whole fixed sentence:
+ * it names the fields of the operation and the words that they take, and nothing of what was sent.
+ */
+export const canvasGradientSays = {
+  /** Both colours were laid: the canvas colour that the app wrote, as six digits. */
+  laid: (middle: string): string => `A gradient was laid on the canvas: its "${CANVAS_COLOUR_FIELD}" is now the middle of the two colours, ${middle}, written by the app.`,
+  /** A direction alone turned the gradient that the canvas shows. */
+  turned: (direction: FillDirection): string => `The gradient of the canvas now runs ${direction}ward.`,
+  takenOff: 'The gradient was taken off the canvas.',
+  noneStood: 'The canvas has no gradient: nothing was written.',
+  /** The look of the same operation coloured the canvas that it gave a gradient: the words of the command of a person, as a sentence of an answer. */
+  underLook: (look: Look): string => `${canvasWaitsUnder(look)}.`,
+  noColour: `"${CANVAS_RUN_WORDS.from}" and "${CANVAS_RUN_WORDS.to}" each take a colour: # and three or six hex digits, like "#3d6dff", or one of ${quoted(BACKGROUNDS.map((ready) => ready.id))}.`,
+  noDirection: `"${CANVAS_RUN_WORDS.direction}" takes one of ${quoted(FILL_DIRECTIONS)}.`,
+  /** One colour alone, and a direction alone where the canvas shows no gradient. */
+  together: `"${CANVAS_RUN_WORDS.from}" and "${CANVAS_RUN_WORDS.to}" are sent together: the two colours lay a gradient on the canvas, and "${CANVAS_RUN_WORDS.direction}" alone turns a gradient that the canvas shows.`,
+  besideBackground: besideGradient(CANVAS_COLOUR_FIELD, CANVAS_RUN_WORDS, CANVAS_OF_A_GRADIENT),
+  noNull: (word: string): string => takesNoNull(word, CANVAS_RUN_WORDS.to, CANVAS_RUN_WORDS),
+  offAlone: offAlone(CANVAS_RUN_WORDS.to, CANVAS_RUN_WORDS),
+  /** The look of the drawing colours the canvas: the words of the command of a person, and behind them the way of an agent. */
+  waits: (look: Look): string => `${canvasWaitsUnder(look)} (${AS_DRAWN_BEFORE}).`,
+} as const
 
 /** Refuses a gradient that would start at a fill that the look of the drawing coloured. */
 export function gradientFromLookSays(look: Look, shape: string, ends: EndsNamed): string {

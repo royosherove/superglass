@@ -10,7 +10,8 @@ export const ADD_CANVAS_GRADIENT = 'Add a gradient to the canvas'
 export const REMOVE_CANVAS_GRADIENT = 'Remove the gradient from the canvas'
 export const CANVAS_GRADIENT_KEYWORDS = 'background backdrop colour color fade blend sky shade two colours'
 /**
- * Why the command waits where the look of the drawing colours the canvas: the look by its name, and the way out
- * by the name of the look that takes it off. Both are handed in: this file imports nothing.
+ * Why the command waits where the look of the drawing colours the canvas: said in one place for the command and
+ * for the operation of an agent, and handed on here. That file imports nothing, as this one did: a browser test
+ * reads both.
  */
-export const canvasIsOfTheLook = (look: string, asDrawn: string): string => `The look ${look} colours the canvas: choose ${asDrawn} first`
+export { canvasIsOfTheLook } from '../../look/canvasLook.ts'

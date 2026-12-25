@@ -1,3 +1,4 @@
+import { LOOK_NAMES } from '../../look/canvasLook'
 import type { LookAsked } from '../../look/palette'
 import type { LabelMode } from '../../model/types'
 // The two ways a name is shown are said once, by the field Labels: its words are read here.
@@ -12,8 +13,8 @@ import { LABEL_MODES } from '../inspector/options'
 /** The name of the thing: the first words of each row and the heading in Settings. */
 export const DRAWING_LOOK = 'Drawing look'
 
-/** The three choices as a person reads them. */
-export const LOOK_NAMES: Readonly<Record<LookAsked, string>> = { none: 'As drawn', dark: 'Dark', neon: 'Neon' }
+/** The three choices as a person reads them: said where an answer to an agent reads them too, and handed on here. */
+export { LOOK_NAMES }
 
 /** The second line of each row. */
 export const LOOK_HINTS: Readonly<Record<LookAsked, string>> = {

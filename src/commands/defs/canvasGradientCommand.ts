@@ -1,12 +1,11 @@
-import { LOOKS, lookGround } from '../../look/palette'
-import type { Look } from '../../look/palette'
+import { canvasWaitsUnder } from '../../look/canvasLook'
+import { lookOfTheCanvas } from '../../look/palette'
 import { canvasRun, FILL_DIRECTION_USUAL, fillRunShade, withCanvasRun, withoutCanvasRun } from '../../model/fillRun'
 import type { DocSettings } from '../../model/types'
 import { useDoc } from '../../store/docStore'
-import { LOOK_NAMES } from '../../ui/look/words'
 import type { CommandDef } from '../meta'
 import { getCommand, registerCommands } from '../registry'
-import { ADD_CANVAS_GRADIENT, CANVAS_GRADIENT_COMMAND, CANVAS_GRADIENT_KEYWORDS, canvasIsOfTheLook, REMOVE_CANVAS_GRADIENT } from './canvasGradientWords'
+import { ADD_CANVAS_GRADIENT, CANVAS_GRADIENT_COMMAND, CANVAS_GRADIENT_KEYWORDS, REMOVE_CANVAS_GRADIENT } from './canvasGradientWords'
 import { ADD_GRADIENT_AGAIN, REMOVE_GRADIENT_AGAIN } from './gradientWords'
 
 /**
@@ -25,16 +24,10 @@ import { ADD_GRADIENT_AGAIN, REMOVE_GRADIENT_AGAIN } from './gradientWords'
 
 const settingsNow = (): DocSettings => useDoc.getState().doc.settings
 
-/** The look whose colour the canvas has; nothing where the drawing is as drawn or its canvas has another colour. */
-function lookOfTheCanvas(settings: DocSettings): Look | undefined {
-  const look = LOOKS.find((one) => one === settings.palette)
-  return look && settings.background.toLowerCase() === lookGround(look).toLowerCase() ? look : undefined
-}
-
-/** Why no gradient is laid on the canvas or taken off it: the look of the drawing colours the canvas. */
+/** Why no gradient is laid on the canvas or taken off it: the look of the drawing colours the canvas. Asked and said where the operation of an agent asks and says it (../../look). */
 export function whyNoCanvasGradient(): string | undefined {
   const look = lookOfTheCanvas(settingsNow())
-  return look && canvasIsOfTheLook(LOOK_NAMES[look], LOOK_NAMES.none)
+  return look && canvasWaitsUnder(look)
 }
 
 /** Whether a press takes the gradient off: the canvas draws one. */

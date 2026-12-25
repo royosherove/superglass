@@ -715,8 +715,11 @@ setScenario whatIfs[].changes[].until: refused
 setScenario whatIfs[].id: refused
 setScenario whatIfs[].name: kept
 setSettings background: refused
+setSettings backgroundDirection: refused
+setSettings backgroundFrom: refused
 setSettings backgroundPicture: refused
 setSettings backgroundPictureTile: refused
+setSettings backgroundTo: refused
 setSettings bundles: refused
 setSettings connectorFontSize: refused
 setSettings diagram: refused

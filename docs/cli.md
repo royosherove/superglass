@@ -191,6 +191,8 @@ echo '[{"op":"updateWhere","shapes":{"concept":"database"},"set":{"style":{"fill
 echo '[{"op":"updateWhere","connectors":{"to":{"concept":"queue"}},"set":{"style":{"dash":"dashed"}}}]' | superglass apply checkout - --dry-run
 # the pictures the whole diagram is drawn with: tiles, notation, schematic, slate, pictograms, silhouettes, factory-floor, hand-drawn, classic
 echo '[{"op":"setSettings","shapeTheme":"classic"}]' | superglass apply checkout -
+# a gradient of the canvas, from one colour into another ("backgroundTo":null takes it off)
+echo '[{"op":"setSettings","backgroundFrom":"#12355b","backgroundTo":"#f4a261","backgroundDirection":"right"}]' | superglass apply checkout -
 # turn a shape into another concept; move a connector end to another shape, or along its side
 echo '[{"op":"updateShape","shape":"Sessions","concept":"rag-db"},{"op":"updateConnector","connector":"e4","to":"Billing DB","toSide":"n","toOffset":-0.5}]' | superglass apply checkout -
 # a sticky note that reads as Markdown: line breaks are \n in the label, and superglass outline says the label back
