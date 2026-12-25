@@ -3533,7 +3533,7 @@ Tutorials get a person who is new to the app started, one feature at a time.
   `src/tutorials/clipFiles.test.ts` is red until the clips are made again** by `scripts/record-tutorial-clips.mjs`,
   which films the app of the checkout it stands in, is told each task's digest and files by the page's handle
   (`clips()` and `caps(chord)` of `src/tutorials/handle.ts`) and holds no id, sentence or key of any lesson. The
-  tutorials `firstSteps`, `scenarios`, `factory`, `simulate`, `observe` and `bottleneck` are filmed.
+  tutorials `firstSteps`, `scenarios`, `factory`, `story`, `simulate`, `observe` and `bottleneck` are filmed.
 - **Whoever hands a blob to a video empties the element before the blob is revoked** (`empty` in `Clip.tsx`).
   A video that is taken off the page goes on playing, and at its next loop it would ask for a blob that is no
   longer there; the browser then says "Failed to load resource" on the console. So the video is paused and

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Box, WelcomePlace } from '../factory/welcomeOnce'
 import { placeCard } from './place'
-import { placeByRing, RING_CLEAR } from './placeByRing'
+import { FILM_ROOM, placeByRing, RING_CLEAR } from './placeByRing'
 import type { BesideWhat, Ringed } from './placeByRing'
 
 /*
@@ -280,6 +280,66 @@ describe('placeByRing', () => {
       const stands = place([BARS], beside(ringed(183, 501, 494, 533), { over: [{ left: 182, top: -4, right: 700, bottom: 621 }], filmed: true }))
 
       expect(stands.width).toBeLessThan(520)
+    })
+
+    it('with a film in it stands at its own width on no shape, further from the ring, before it stands beside the ring on a shape', () => {
+      const stands = place([BARS], beside(ZOOM_IN, { shapes: [PACK], filmed: true }))
+
+      // Without a film it stands beside the ring on the shape, at the same width.
+      expect(meet(boxOf(place([BARS], beside(ZOOM_IN, { shapes: [PACK] }))), PACK)).toBe(true)
+      expect([stands.width, meet(boxOf(stands), PACK), meet(boxOf(stands), BARS), meet(boxOf(stands), reach(ZOOM_IN))]).toEqual([520, false, false, false])
+    })
+
+    describe('with a film in it, where its own width has no place on no shape', () => {
+      /** Two columns of the drawing, from the top of the stage down to the bars: between them and beside them a card of 520 px has no room, one of 320 px has. */
+      const COLUMNS: Box[] = [
+        { left: 360, top: 0, right: 380, bottom: 560 },
+        { left: 740, top: 0, right: 760, bottom: 560 },
+      ]
+
+      it('is the card without a film: narrower, on no shape, where that card stands', () => {
+        const stands = place([BARS], beside(ZOOM_IN, { shapes: COLUMNS, filmed: true }))
+
+        expect(stands).toEqual(place([BARS], beside(ZOOM_IN, { shapes: COLUMNS })))
+        expect([stands.width, COLUMNS.filter((shape) => meet(boxOf(stands), shape))]).toEqual([320, []])
+      })
+
+      it('lies on a shape only at a width with no room for the film', () => {
+        // The drawing fills the stage: the card without a film keeps its width beside the ring; with one it is the widest that has no room for it.
+        const stands = place([BARS], beside(ZOOM_IN, { shapes: [WHOLE_DRAWING, ...COLUMNS], filmed: true }))
+
+        expect(place([BARS], beside(ZOOM_IN, { shapes: [WHOLE_DRAWING, ...COLUMNS] })).width).toBe(520)
+        expect(stands.width).toBeLessThan(FILM_ROOM)
+      })
+
+      it('stays where it stands, narrower, while that place holds', () => {
+        const stands = place([BARS], beside(ZOOM_IN, { shapes: COLUMNS, filmed: true }))
+
+        expect(place([BARS], beside(ZOOM_IN, { shapes: COLUMNS, filmed: true, stands }))).toBe(stands)
+      })
+    })
+
+    it('with a film in it stands on the open view’s card at its own width, on no shape, where the shape in hand leaves no other place of that width', () => {
+      // “Bottleneck” with a list open under the drawing, as it was measured: the stage is 384 px tall, the view’s card at its top left.
+      const lower = { width: 932, height: 384 }
+      const VIEW: Box = { left: 12, top: 12, right: 352, bottom: 258 }
+      const FOOT: Box[] = [
+        { left: 662, top: 334, right: 920, bottom: 372 },
+        { left: 12, top: 334, right: 654, bottom: 372 },
+      ]
+      const SHAPE: Box = { left: 546, top: 116, right: 738, bottom: 384 }
+      const stands = place([VIEW, ...FOOT], beside(ringed(618, 336, 652, 370), { shapes: [SHAPE], own: [SHAPE], viewCards: [VIEW], filmed: true }), lower)
+
+      expect([stands.width, meet(boxOf(stands), SHAPE), meet(boxOf(stands), VIEW)]).toEqual([520, false, true])
+    })
+
+    it('is placed as the card without a film on a stage whose row has no room for the film', () => {
+      const narrow = { width: 470, height: 614 }
+      const shapes: Box[] = [{ left: 150, top: 300, right: 470, bottom: 540 }]
+      const ring = ringed(400, 566, 434, 600)
+
+      expect(placeCard(narrow, [], heightAt, false).width).toBeLessThan(FILM_ROOM)
+      expect(place([], beside(ring, { shapes, filmed: true }), narrow)).toEqual(place([], beside(ring, { shapes }), narrow))
     })
 
     it('goes further out on no shape before it goes further out on a shape, where nothing beside the ring is free', () => {

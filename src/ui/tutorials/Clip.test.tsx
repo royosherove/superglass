@@ -303,6 +303,68 @@ describe('in a card that has no room for the clip', () => {
   })
 })
 
+describe('in a card that has no room for the clip, once the film is asked for', () => {
+  const group = () => clip()!.querySelector<HTMLElement>('[role="group"]')!
+  const rect = (left: number, top: number, width: number, height: number): DOMRect => ({ left, top, right: left + width, bottom: top + height, width, height }) as DOMRect
+
+  /** The page as it lays the card out at 1280 x 720: the stage, a narrow card at its left, and the clip's column, `column` px wide; the group is the film's size. */
+  function laidOut(column: number): void {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.matches('[data-tutorial-card]')) return rect(72, 351, 320, 187)
+      return this.matches('[data-tutorial-clip]') ? rect(379, 360, column, 108) : rect(52, 80, 932, 614)
+    })
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
+      return this.matches('[data-tutorial-clip]') ? column : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(384)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(216)
+  }
+
+  async function drawInCard(): Promise<void> {
+    act(() =>
+      root.render(
+        <div data-tutorial-card="made">
+          <Clip tutorial={MADE} index={0} phase="task" doing={false} />
+        </div>,
+      ),
+    )
+    await settle()
+  }
+
+  beforeEach(() => {
+    room.width = 0
+  })
+
+  it('says where the film opens: right of the card, level with its top, from the clip’s own corner', async () => {
+    laidOut(0)
+    await drawInCard()
+    expect(group().hasAttribute('data-opens')).toBe(false)
+
+    await roomIs(384)
+    expect([group().hasAttribute('data-opens'), group().style.left, group().style.top]).toEqual([true, '13px', '-9px'])
+    expect(browser.fetch).toHaveBeenCalledTimes(1)
+    expect(browser.play).toHaveBeenCalled()
+  })
+
+  it('says it no longer once the film is not asked for, and lets the film go', async () => {
+    laidOut(0)
+    await drawInCard()
+    await roomIs(384)
+    await roomIs(0)
+
+    expect([group().hasAttribute('data-opens'), group().style.left, group().style.top]).toEqual([false, '', ''])
+    expect(video()).toBeNull()
+  })
+
+  it('says nothing in a card that has room for the clip', async () => {
+    laidOut(204)
+    await drawInCard()
+    await roomIs(204)
+
+    expect([group().hasAttribute('data-opens'), group().style.left]).toEqual([false, ''])
+  })
+})
+
 describe('a clip that does not come', () => {
   it('says once that it did not load, in the box, with no message of the app and no error of the page', async () => {
     browser.fetch.mockImplementation(async () => ({ ok: false, status: 404 }))

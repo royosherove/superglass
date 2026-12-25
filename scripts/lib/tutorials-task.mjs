@@ -5,7 +5,10 @@
 // the pass has learnt of a tutorial (`broken`, `brokenAt`, `endsByKeys`).
 import { BOOT_TIMEOUT } from './harness.mjs'
 import { carryOut } from './tutorials-keys.mjs'
-import { appIsUp, cardIsPlaced, cardText, drawingOf, lessonLoaded, liesOver, LIMITS, look, rests, ringIsOf, ringRound, round, say, saysTheSame, someTaskInHand, taskInHand, tutorialAddress, within } from './tutorials-page.mjs'
+import { appIsUp, cardIsPlaced, cardText, drawingOf, HOOKS, lessonLoaded, liesOver, LIMITS, look, plural, rests, ringIsOf, ringRound, roomUnder, round, say, saysTheSame, someTaskInHand, taskInHand, tutorialAddress, within } from './tutorials-page.mjs'
+
+/** The picture of the task's clip in the card: it has a box only in a card that has room for the clip. */
+const CLIP_PICTURE = `${HOOKS.card} [data-tutorial-clip] .tutorial-clip__picture`
 
 /**
  * Carries one task out on a page where it is in hand. `full`: with everything a task is held to; else only
@@ -42,6 +45,10 @@ export async function doTask(walk, page, tutorial, index, name, full = true, bef
     )
     const over = liesOver(seen)
     expect('the card lies inside the stage and over no bar', card ? `the card ${round(card.box)}; the stage ${round(seen.stage)}; over ${over.length > 0 ? over.join(', ') : 'nothing'}` : 'no card on the page', card !== null && seen.stage !== null && within(card.box, seen.stage) && over.length === 0)
+    // A card that shows the task's clip lies on no shape: where the stage has no such place for it, it is narrower and shows no clip.
+    const showsClip = await page.evaluate((picture) => [...document.querySelectorAll(picture)].some((el) => el.getBoundingClientRect().width > 0), CLIP_PICTURE).catch(() => false)
+    const room = showsClip ? await roomUnder(page, HOOKS.card) : null
+    expect('a card that shows its clip lies on no shape of the drawing', room ? `the card ${room.card} shows its clip; ${room.under} of ${plural(room.shapes, 'shape')} under it` : 'the card shows no clip', room === null || room.under === 0)
   }
   if (beforeKeys) await beforeKeys()
   const pressed = []

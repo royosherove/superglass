@@ -11,8 +11,9 @@ export function packSentence(group: Family | PackGroup): string | undefined {
   return 'about' in group ? group.about : undefined
 }
 
-/** The pack's sentence and how many shapes it has: "The C4 model as shapes, ... 10 shapes."; undefined for a category. */
+/** The pack's sentence and how many shapes it has: "The C4 model as shapes, ... 10 shapes.", or "1 shape." for a pack of one; undefined for a category. */
 export function packSentenceWithCount(group: Family | PackGroup): string | undefined {
   const sentence = packSentence(group)
-  return sentence === undefined ? undefined : `${sentence} ${group.concepts.length} shapes.`
+  const count = group.concepts.length
+  return sentence === undefined ? undefined : `${sentence} ${count} ${count === 1 ? 'shape' : 'shapes'}.`
 }

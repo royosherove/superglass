@@ -502,6 +502,7 @@ Simulated in Superglass, run 1. 3 of 5 shapes run on usual numbers.
 | `superglass export <diagram> --what movie [--movie <name>] --out <file.mp4\|.webm\|.gif>` | the film of a movie (default: the first), as the Movie view plays it; with `--format png --second <s>` one picture of the film at that second |
 | `superglass export <diagram> --what recording --format md --out <file.md\|->` | the recordings that the server keeps of the drawing, as text: how many, then a line each, the one made last first, with the name that the server gave the recording, when it was made, its length in seconds and its weight; then how many more are kept under other names. A recording is told by the name of its drawing, so two drawings of one name share one list. It needs a server that answers this computer alone: with `--dir` and no server it is refused, and no other option goes with it |
 | `superglass export <diagram> --what recording --out <file.mp4\|.gif\|.webm> [--option take=<name>]` | one kept recording as a film, as it was recorded: the one made last, or the one that `--option take=<name>` names by its name in the list. Under `Wrote`, the command prints which recording was filmed. It needs a running server on this computer with the app built and Chromium: with `--dir` and no server it is refused, and no server is started; a recording that is no longer kept when it is filmed ends the command with exit code 3, and a server that hands out other recordings just then with 4 (ask again in a moment) |
+| `superglass export <diagram> --what recording --script <file.json\|-> --out <file.mp4\|.gif\|.webm> [--duration <s>]` | a video made by a script, with nobody at the screen and no tab open. The file holds a list of timed steps as JSON; `-` reads them from what is piped in. A step says its second in the video (`at`) and what the view does then (`actions`): `view`, `showOnly`, `showAll` or `focusLayers`. Under `Wrote`, the command prints how long the video is and how many steps it has. The video cuts from one step to the next, the drawing is not changed and no recording is kept. A video is 120 seconds at the most, 60 seconds as a gif, and a script is 2 MB of text at the most. It needs a running server on this computer with the app built and Chromium: with `--dir` and no server it is refused, and no server is started. `--script` is given once, and not with `--option take` or `--option script`. A script that the server refuses ends the command with exit code 4, and so does a file of more than 2 MB; an empty file and a file that is not JSON are errors of usage (exit code 2). The steps, every bound and every refusal: [A video made by a script](api.md#a-video-made-by-a-script) |
 | `superglass screenshot <diagram> --movie <name> --second <s> --out <file.png>` | ONE frame of that movie's film at that second, as the film's file has it (`--second` is needed: there is no default): look at what you authored (`superglass factory <diagram> --only movies` says each camera mark's second) |
 | `superglass screenshot <diagram> --out <file.png> [--view 3d\|2d] [--camera <name>] [--layer <layer>] [--shapes a,b] [--only a,b] [--phase <name>] [--labels billboard\|flat\|document]` | a 1600 x 1000 picture to look at: the whole diagram, one layer alone, or a close-up of some shapes. `--only a,b` shows those shapes alone, each where it stands in the picture of the whole diagram. `--labels flat` (and `document` on a diagram whose labels are flat) lays every shape name and zone title as the diagram has it, with no readable copy facing the screen; with `billboard` (the default) the name under a picture shape still lies on its layer, and one too small to read there is drawn again facing the screen; a connector's label always faces the camera, and a camera lower than 20 degrees (`front`, `side`) stands every name up |
 | `superglass screenshot <diagram> --scenario <name> [--part lead\|load] [--what-if <name>] [--lens <lens>] [--work <which>] [--beat <n> \| --time <s>] --out <file.png>` | the AI factory's stage with that scenario's run on it: the work at a step (1 is the first, and the default) or at a moment, a what-if, a lens with its legend, a piece of work followed. Add `--shapes` to close in on a step: the picture shows those shapes with the step lit. `superglass export` takes the same flags for a picture or a video |
@@ -532,6 +533,7 @@ says which file is there and exits with 4.
 | `--include-view`, `--no-include-view` | `includeView` | PowerPoint and PDF: open with a picture of the 3D view |
 | `--per-layer`, `--no-per-layer` | `perLayer` | PowerPoint and PDF: a slide or page per layer |
 | `--duration <s>`, `--fps <n>` | `duration`, `fps` | video |
+| `--script <file\|->` | `script` | with `--what recording`: the steps of a video made by a script, as JSON in a file, or `-` for what is piped in; `--duration` goes beside it |
 | `--what <what>` | `what` | `diagram` (default), `story`, `results`, `trace`, `factory` or `bottleneck`: what of an AI factory to export |
 | `--scenario <name>`, `--part lead\|load`, `--what-if <name>` | `scenario`, `part`, `whatIf` | which run: the scenario (default: the diagram's first), its lead or its load, with a what-if |
 | `--lens <lens>`, `--work <which>` | `lens`, `work` | a picture or a video of a run: the lens, with its legend, and the piece of work to follow; with `--what trace`, the piece of work to trace |
@@ -544,6 +546,28 @@ superglass export ticket-line --what results --what-if "A second reviewer" --for
 superglass export ticket-line --what trace --part load --work slowest --format md --out trace.md
 superglass export ticket-line --what factory --format md --out factory.md
 superglass export ticket-line --what bottleneck --scenario "A busy day" --format md --out bottleneck.md
+```
+
+A video made by a script: the file `walk.json` holds the steps,
+
+```json
+[
+  { "at": 0, "actions": [{ "type": "view", "mode": "3d", "preset": "iso", "fit": "all" }] },
+  { "at": 2, "actions": [{ "type": "focusLayers", "layers": ["kitchen"] }] },
+  { "at": 4, "actions": [{ "type": "showOnly", "shapes": ["oven", "rack"] }, { "type": "view", "fit": ["oven", "rack"] }] },
+  { "at": 6, "actions": [{ "type": "showAll" }, { "type": "focusLayers", "layers": [] }, { "type": "view", "mode": "2d" }] }
+]
+```
+
+and one command makes the video, with nobody at the screen and no tab open:
+
+```bash
+superglass export bakery-orders --what recording --script walk.json --out walk.mp4
+```
+
+```
+Wrote /home/you/walk.mp4 (449.7 kB, rendered by the app in headless Chromium)
+The film is of a recording that this script made: 7.0 s, 4 steps. It is not kept.
 ```
 
 #### A diagram in a page of your own: `superglass embed`
@@ -625,6 +649,7 @@ superglass catalogue --search lambda                     # both lists: aws-lambd
 superglass catalogue --search tmux                       # an everyday word of a shape: programs-terminal-session; --pack programs lists them ("Also found by")
 superglass catalogue --pack data-parts                   # the page of the pack Data parts: ten shapes, from a Record to a Change stream
 superglass catalogue --pack identity-parts               # the page of the pack Identity parts: four shapes, from a Role to a Group
+superglass catalogue --pack text-blocks                  # the page of the pack Text blocks: one shape, Title
 superglass catalogue --search "AWS::S3"                  # the service, then its resource types: forty at the most, and how many more
 superglass add-shape agent-flow --concept aws-bedrock-agentcore-runtime --label "Agent runtime"
 ```

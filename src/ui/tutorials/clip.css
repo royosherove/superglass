@@ -54,6 +54,31 @@
   .tutorial-clip__group {
     display: none;
   }
+
+  /*
+   * In a card with no room for the clip the film is shown only when it is asked for: while the pointer rests on
+   * the card above its buttons or on the film, or the keyboard is in the card. It opens beside the card at the file's own
+   * size and takes no room, so the card's box does not change and nothing of the film lies on the stage at rest.
+   * It is seen once it is told where the stage holds it whole (./Clip.tsx), and after the pointer has rested a
+   * moment: a pointer on its way to a button of the card opens nothing.
+   */
+  .tutorial-card:is(:hover:not(:has(> .tutorial-card__foot:hover)), :focus-within) .tutorial-clip__group {
+    display: grid;
+    position: absolute;
+    z-index: 1;
+    width: calc(2 * var(--clip-w));
+    opacity: 0;
+  }
+
+  .tutorial-card:is(:hover:not(:has(> .tutorial-card__foot:hover)), :focus-within) .tutorial-clip__group[data-opens] {
+    opacity: 1;
+    transition: opacity var(--dur-fast) var(--ease) 300ms;
+  }
+
+  .tutorial-clip__group > .tutorial-clip__picture {
+    width: 100%;
+    box-shadow: var(--shadow-pop);
+  }
 }
 
 /* The box is there at its final size from the first paint of a task, with or without a film: its ground until one plays. */

@@ -636,7 +636,7 @@ A part written as people call it, such as `"IAM policy"`, is refused with the id
 | `pptx` | in Node (in the app with `includeView`) | an editable deck: title, the whole diagram, a slide per layer, a section per sub-diagram |
 | `pdf` | in the app | pages: a picture of the 3D view, the whole diagram, a page per layer |
 | `png`, `jpeg`, `webp` | in the app | a picture of the stage |
-| `mp4`, `webm`, `gif` | in the app | a clip: camera move and / or data flow |
+| `mp4`, `webm`, `gif` | in the app | a clip: camera move and / or data flow; with `--what recording --script <file>` / `what: "recording"` and `script` in the options, a video made by a script (below) |
 | `glb` | in the app | the 3D model |
 | `md` | in Node | text of an AI factory, with `--what` / `what`: `story`, `results`, `trace`, `factory`, `bottleneck` or `document` (see `factories.md`), or `recording` for the list of the recordings that the server keeps of the drawing |
 
@@ -679,6 +679,19 @@ usual names of a small diagram come out at 14 points.
 `superglass export <diagram> --format pptx --option fontFace=Calibri` · tool `export_diagram` with `options: { "fontFace": "Calibri" }`: all text of the deck is set in that font instead of Arial Narrow. The slides are laid out for Arial Narrow, so a wider font may take more lines for a name.
 
 **A picture for a slide.** One command, with no view saved first: `superglass export <diagram> --out slide.png --option projection=orthographic --width 1920 --height 1080 --background transparent` / tool `export_diagram { id, format: "png", options: { projection: "orthographic", width: 1920, height: 1080, background: "transparent" } }`. The picture is fitted to the whole diagram; sheets that are hidden (`setSettings` with `showLayerPlanes: false`) still keep their room in it. Add `--option layerNames=false`, or `"layerNames": false` in the options of the tool, to leave the names of the layers out: the picture then closes in on the shapes. **Pictures that must lie on each other** (a diagram, and the same diagram with parts taken out): name the shapes of each picture with `--only "<a>,<b>"` / `options: { only: ["<a>", "<b>"] }` (the tool `screenshot_diagram` takes `only` too) and keep the size and the camera the same: each shape stands where the picture of the whole diagram has it, and the diagram is not changed. For pictures that differ in more than their shapes: one saved view (the row of `saveView` above says how to save one), `--camera <its name>` and `--option framing=view` / `options: { view: "<its name>", framing: "view" }`, because a fitted picture follows what is in it. With `framing=view` nothing is fitted: the picture is that view as it is saved, so give the view a `zoom` under 1 (try 0.75 first) until the largest picture is whole. **A change for one export** (larger names) goes on a file copy, never on the diagram that a person has open: `superglass export <diagram> --format json --out <a folder outside the workspace>/work.superglass.json`, then `superglass apply <that path> ops.json`, then `superglass export <that path> --out slide.png --option projection=orthographic --width 1920 --height 1080`. The pictures kept in the workspace's store and the diagrams that a shape links to stay with the workspace: a picture of the copy draws a stored picture as a card that says "File not here", and the export names the file.
+
+**A video made by a script.** A program makes a video of a drawing with nobody at the screen and no tab open: `superglass export <diagram> --what recording --script walk.json --out walk.mp4` (`--script -` reads the steps from what is piped in) / tool `export_diagram { id, format: "mp4", what: "recording", options: { script: [ … ] } }`. The script is a list of timed steps:
+
+```json
+[
+  { "at": 0, "actions": [{ "type": "view", "mode": "3d", "preset": "iso", "fit": "all" }] },
+  { "at": 2, "actions": [{ "type": "focusLayers", "layers": ["kitchen"] }] },
+  { "at": 4, "actions": [{ "type": "showOnly", "shapes": ["oven", "rack"] }, { "type": "view", "fit": ["oven", "rack"] }] },
+  { "at": 6, "actions": [{ "type": "showAll" }, { "type": "focusLayers", "layers": [] }, { "type": "view", "mode": "2d" }] }
+]
+```
+
+`at` is the second of the video at which a step happens, and `actions` are view commands of four kinds: `view`, `showOnly`, `showAll` and `focusLayers`. Name shapes and layers by their ids. Under `Wrote`, the answer says: `The film is of a recording that this script made: 7.0 s, 4 steps. It is not kept.` The video cuts from one step to the next: the camera does not fly and shapes do not slide, and it shows no pointer and no data flow. The drawing is not changed and no recording is kept. A video is 120 seconds at the most, 60 seconds as a gif; a script holds 120 steps and 2 MB of text at the most. It needs a running server on this computer with the app built and Chromium; with `--dir` and no server it is refused. Every bound and every refusal: `docs/api.md`, "A video made by a script".
 
 ---
 

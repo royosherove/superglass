@@ -212,7 +212,7 @@ describe('the Library by pack and by category', () => {
   it('says by pack what each pack is to a pointer at rest on its name in the index and on its title: its sentence and its count', () => {
     open()
     for (const pack of packGroups()) {
-      const says = `${pack.about} ${pack.concepts.length} shapes.`
+      const says = `${pack.about} ${pack.concepts.length} ${pack.concepts.length === 1 ? 'shape' : 'shapes'}.`
       expect(saidAtRest(indexRows().find((row) => row.getAttribute('data-section-jump') === pack.group)), `the name ${pack.group}`).toBe(says)
       expect(saidAtRest(titles().find((title) => title.textContent === pack.group)?.querySelector('span') ?? undefined), `the title ${pack.group}`).toBe(says)
       // A screen reader hears it as what the section is.

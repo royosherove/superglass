@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- A new entry, Title, puts one large line in the monospace font on a drawing in one step: type "/"
+  and title, or pick it in the Library under Text blocks. An agent adds it by the name Title or by
+  the id `text-blocks-title`, with its own words as the label. To put the pack Text blocks on the
+  left bar, tick it in the Library. A Title is an entry of the Library, an ordinary text shape with
+  its font and size set, not a new kind of shape: every file, export and older copy of the app
+  reads it as a text.
+- In a tutorial, the card with a clip stands where it covers no shape of the drawing. Where the
+  window has no such room the card is narrower and shows no clip: rest the pointer on the card,
+  or move the keyboard into it, and the clip opens beside the card.
+- The tutorial "Story: tell one piece of work" shows a small clip of each task being done, beside
+  the words of the task, as six other tutorials do. To hide the clips, open Tutorials and switch
+  off "Show a clip of each task".
+- The pages for the command line, the API, the MCP tools and the agent skill now say how a program
+  makes a video of a drawing by a script: what a step holds, the four kinds of view command, the
+  bounds of one request and what such a video never shows. Start at "A video made by a script" in
+  `docs/api.md`.
 - An export request or a list of view actions sent to the server may weigh 16 MB. A larger one is
   refused in one sentence, and the command line always shows that sentence.
 - A factory that you drew by hand with the Open Factory Spec shapes is written out with its Factory

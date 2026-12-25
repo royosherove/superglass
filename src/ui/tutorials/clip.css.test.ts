@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { declarations, declared, followed, inside, rules, sheet } from '../../styles/testing/sheet'
 import type { Declarations } from '../../styles/testing/sheet'
+import { FILM_ROOM } from './placeByRing'
 
 /**
  * A task's clip in the tutorial's card, as its sheet says it: the room it has by the card's own width, what its
@@ -14,7 +15,9 @@ const BUTTON = '.tutorial-clip__hide'
 const SHOWN = declarations(CSS, `.tutorial-clip:hover ${BUTTON}`)
 /** While the pointer rests on the picture or on its button, or the keyboard is on the button: one selector, whose own commas are no list of selectors. */
 const LARGER_LOOK = '.tutorial-clip:has(.tutorial-clip__picture:hover, .tutorial-clip__hide:hover, .tutorial-clip__hide:focus-visible) .tutorial-clip__film'
-const LARGER: Declarations = new Map(rules(CSS).filter((rule) => rule.head === LARGER_LOOK).flatMap((rule) => declared(rule.body)))
+/** What a sheet declares under one head, read whole: a head with commas of its own is one selector. */
+const underHead = (css: string, head: string): Declarations => new Map(rules(css).filter((rule) => rule.head === head).flatMap((rule) => declared(rule.body)))
+const LARGER = underHead(CSS, LARGER_LOOK)
 
 /** A length of the sheet in px: sums, products and brackets of px and plain numbers, with `calc` and `clamp`. */
 function px(length: string): number {
@@ -80,6 +83,31 @@ describe("the clip's room in the tutorial's card", () => {
   it('does not display the clip’s group in a column of no width: no picture, no line, no button, and nothing told', () => {
     expect(declarations(inside(CSS, '@container (width < 1px)'), '.tutorial-clip__group').get('display')).toBe('none')
     expect(declarations(CSS, '.tutorial-card > .tutorial-clip').get('container-type')).toBe('inline-size')
+  })
+
+  it('has its room from the width at which a card with a film in it is placed as wide', () => {
+    expect([roomAt(FILM_ROOM - 1), roomAt(FILM_ROOM)]).toEqual([0, px(ofTheCard('var(--clip-room)'))])
+  })
+})
+
+describe('the film in a card with no room for the clip', () => {
+  const NO_ROOM = inside(CSS, '@container (width < 1px)')
+  /** While the pointer rests on the card above its buttons or on the film, or the keyboard is in the card. */
+  const ASKED = '.tutorial-card:is(:hover:not(:has(> .tutorial-card__foot:hover)), :focus-within) .tutorial-clip__group'
+
+  it('is shown while it is asked for, at the size of the larger look, and takes no room', () => {
+    const asked = underHead(NO_ROOM, ASKED)
+
+    expect([asked.get('display'), asked.get('position')]).toEqual(['grid', 'absolute'])
+    expect(asked.get('width')).toBe(LARGER.get('width'))
+    expect(declarations(NO_ROOM, '.tutorial-clip__group > .tutorial-clip__picture').get('width')).toBe('100%')
+  })
+
+  it('is seen once it is told where it opens, after the pointer has rested a moment', () => {
+    const opened = underHead(NO_ROOM, `${ASKED}[data-opens]`)
+
+    expect([underHead(NO_ROOM, ASKED).get('opacity'), opened.get('opacity')]).toEqual(['0', '1'])
+    expect(opened.get('transition')).toMatch(/^opacity .* \d+ms$/)
   })
 })
 

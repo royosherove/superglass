@@ -1,9 +1,9 @@
 import { EyeOff } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, RefObject } from 'react'
 import { onCommandsChanged, singleKeysEnabled } from '../../commands/registry'
 import { useUI } from '../../store/uiStore'
-import { toCard } from '../../tutorials/cardOnPage'
+import { inCard, toCard } from '../../tutorials/cardOnPage'
 import { clipAddress, hasClips } from '../../tutorials/clipFiles'
 import { clipDigests } from '../../tutorials/clips'
 import { CLIPS_SWITCH, showClips, useClipsShown } from '../../tutorials/clipsShown'
@@ -11,6 +11,7 @@ import type { Phase } from '../../tutorials/store'
 import type { Tutorial } from '../../tutorials/types'
 import { wordsAsText } from '../../tutorials/words'
 import { IconButton } from '../kit'
+import { filmBeside } from './filmBeside'
 import { useReducedMotion } from './useReducedMotion'
 import './clip.css'
 
@@ -23,7 +24,9 @@ import './clip.css'
  * been filmed, in a browser that cannot play the file, while single-key shortcuts are off (the film would show a
  * key that then does nothing), once the tutorial was left or has ended, when the person switched the clips off,
  * and when they asked their machine for less motion. In a card too narrow for it the element stays (the card is
- * measured as it is drawn) and its sheet gives it no room: then nothing of it is told, fetched or played.
+ * measured as it is drawn) and its sheet gives it no room: then nothing of it is told, fetched or played, until
+ * the film is asked for. While the pointer rests on the card above its buttons, or the keyboard is in the card,
+ * the sheet shows the film beside the card at the file's own size, and it is fetched and played for as long.
  *
  * The clip is fetched when its task is shown and never before, and it is told what to show by the card as the
  * card draws it: the card holds its state still under a press, and a clip read from the store would change
@@ -64,6 +67,28 @@ function useRoom(group: RefObject<HTMLElement | null>): boolean {
     return () => watch.disconnect()
   }, [group])
   return room
+}
+
+/**
+ * Where the film opens in a card with no room for the clip, in pixels from the clip's own corner; null in a card
+ * that has room for it, and while the film is not shown. The clip's column is nothing in such a card, and its
+ * sheet shows the group beside the card when the film is asked for: once the group has its box (`room`), it is
+ * told where the stage holds it whole (./filmBeside.ts).
+ */
+function useOpensBeside(group: RefObject<HTMLElement | null>, room: boolean): { left: number; top: number } | null {
+  const [opens, setOpens] = useState<{ left: number; top: number } | null>(null)
+  useLayoutEffect(() => {
+    const el = group.current
+    const clip = el?.parentElement
+    const card = clip?.parentElement
+    const stage = card?.parentElement
+    if (!room || !el || !clip || !card || !stage || !inCard(clip) || clip.clientWidth > 0) return
+    const [on, of, from] = [stage.getBoundingClientRect(), card.getBoundingClientRect(), clip.getBoundingClientRect()]
+    const at = filmBeside({ left: of.left - on.left, top: of.top - on.top, right: of.right - on.left, bottom: of.bottom - on.top }, on, { width: el.offsetWidth, height: el.offsetHeight })
+    setOpens({ left: Math.round(at.left + on.left - from.left), top: Math.round(at.top + on.top - from.top) })
+    return () => setOpens(null)
+  }, [group, room])
+  return opens
 }
 
 /**
@@ -178,6 +203,7 @@ function Film({ address, name, still }: FilmProps) {
   /** The video that was last drawn with a film: kept past the moment React forgets it, for the way out. */
   const drawn = useRef<HTMLVideoElement | null>(null)
   const room = useRoom(group)
+  const opens = useOpensBeside(group, room)
   const press = useOwnPress()
   const [film, setFilm] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
@@ -218,7 +244,7 @@ function Film({ address, name, still }: FilmProps) {
   return (
     <div className="tutorial-clip" data-tutorial-clip="" onPointerDownCapture={press.downInClip}>
       {/* The group is what a screen reader is told, and what the sheet takes away in a card with no room for it. */}
-      <div ref={group} className="tutorial-clip__group" role="group" aria-label="A clip of this task">
+      <div ref={group} className="tutorial-clip__group" role="group" aria-label="A clip of this task" data-opens={opens ? '' : undefined} style={opens ?? undefined}>
         {/* The picture is named for a screen reader and holds nothing that is told: its button is its sibling. */}
         <div className="tutorial-clip__picture" role="img" aria-label={name}>
           {film !== null && !failed && <video ref={video} className="tutorial-clip__film" src={film} muted loop playsInline autoPlay aria-hidden="true" onError={() => setFailed(true)} />}

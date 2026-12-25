@@ -23,7 +23,8 @@ code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. 
   [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md),
   [Data parts](../data-parts/README.md), [Data platforms](../data-platforms/README.md), [Environments](../environments/README.md), [Flow](../flow/README.md),
   [Identity parts](../identity-parts/README.md), [Incident response](../incident/README.md), [Network](../network/README.md),
-  [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md), [Threat modelling](../threat/README.md).
+  [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md), [Text blocks](../text-blocks/README.md),
+  [Threat modelling](../threat/README.md).
 - A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 

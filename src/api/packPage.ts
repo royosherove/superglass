@@ -127,6 +127,8 @@ function drawnAlike(shapes: readonly ShapeFacts[]): string[] {
   const own = shapes.filter((shape) => !shape.zone && shape.outline === OWN_PICTURE).length
   const plain = shapes.filter((shape) => !shape.zone && shape.plain && shape.outline !== OWN_PICTURE).length
   if (plain + own === 0 || plain + own + zones < shapes.length) return []
+  // One plain shape alone is no count of outlines: a pack of one line of words says what a reader sees.
+  if (plain === 1 && shapes.length === 1) return [`In every ${ICON_SET} this shape looks the same: no set draws a picture of it.`]
   const said = [
     ...(plain > 0 ? [`${plain} are plain outlines with their names`] : []),
     ...(own > 0 ? [own === 1 ? "1 is the pack's own picture" : `${own} are the pack's own pictures`] : []),

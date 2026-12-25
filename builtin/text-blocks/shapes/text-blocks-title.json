@@ -1,0 +1,12 @@
+{
+  "name": "Title",
+  "hint": "One large line in the monospace font: the name of a drawing or of a part of it",
+  "group": "Architecture",
+  "kind": "text",
+  "plain": true,
+  "style": { "font": "mono", "fontSize": 28 },
+  "size": { "width": 480, "depth": 60 },
+  "words": "heading headline blocks",
+  "run": { "role": "none" },
+  "order": 5140
+}

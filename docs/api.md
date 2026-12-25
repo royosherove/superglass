@@ -1019,7 +1019,8 @@ for the picture's own colours; on a shape with no mark it is left out and a warn
 says it back as `mark colour #ffffff`; `font`, `"mono"` for the words of a text shape or a note in a monospace
 font, DejaVu Sans Mono, which the app carries: every character is as wide as the next, the spaces inside a line
 are kept and lines start at the left, so a frame of box characters or a block of code keeps its columns; `"none"`
-gives the usual font back; a text shape never shrinks its words, so where a line is wider than the shape a
+gives the usual font back; a title is laid in one step by the concept `text-blocks-title`, a text in the font
+mono at size 28; a text shape never shrinks its words, so where a line is wider than the shape a
 warning names the width that holds it; on any other shape the font is not set and a warning says so;
 `get_diagram` says it back as `font mono`; `iconMode`, how the shape's icon is drawn (a tile of the shape theme,
 a maker's picture, a picture of its own), as the command "Icons in one colour" sets it: `"mono"` for one colour,
@@ -3680,7 +3681,7 @@ that lists the shapes inside names them the same way.
 | `pptx` | `application/vnd.openxmlformats-officedocument.presentationml.presentation` | in Node (in the app with `includeView`) | an editable deck: title, the whole diagram, one slide per layer |
 | `pdf` | `application/pdf` | in the app | pages: a picture of the 3D view, the whole diagram, one page per layer |
 | `png`, `jpeg`, `webp` | `image/*` | in the app | a picture of the stage |
-| `mp4`, `webm`, `gif` | `video/*`, `image/gif` | in the app | a clip: camera move and / or data flow; with `what`: `recording`, a kept recording as it was recorded |
+| `mp4`, `webm`, `gif` | `video/*`, `image/gif` | in the app | a clip: camera move and / or data flow; with `what`: `recording`, a kept recording as it was recorded, or [a video made by a script](#a-video-made-by-a-script) |
 | `glb` | `model/gltf-binary` | in the app | the 3D model |
 | `md` | `text/markdown` | in Node | text, with `what`: a story, the results of a run, a trace, the factory, the bottleneck, the design document or the list of kept recordings. Never of the diagram itself |
 
@@ -3731,7 +3732,7 @@ that these doors alone have, the design document as text):
 | `movie` | `mp4`, `webm`, `gif`, `png` | the film of a movie (`movie`: its name or id; default the first), as the Movie view plays it; as `png` with `second`, ONE picture of the film at that second ([setMovie](#setmovie), "One picture of the film, and the film") |
 | `bottleneck` | `md` | the bottleneck of a scenario's load, as text for a person (no seconds, no line of JSON): the scenario and its load, the verdict, the one place that limits how much gets done with the things to try and what was tried (every what-if of the scenario is worked out for it), what is worth a look, what this cannot say, and that it is simulated. Of a scenario with no load it is of its one piece of work ("One piece of work shows what holds it, not what holds the factory back.", and what held it), as a run of that scenario says it. The file is that text in one fenced block of plain text |
 | `document` | `md` | the [design document](design-document.md) of the whole drawing, its text alone: what the app saves as "text (Markdown)", made on the server at that moment (the day in its second line is the server's, in UTC), with no picture. It tells every scenario of the drawing, eight at the most, each run as the document runs it: its one piece of work, and its load where it has one; no what-if; on a drawing with phases once for every phase. A drawing whose document would take more than 20,000 pieces of work is refused in one sentence that says the count (reckoned from what the drawing sends and tells: what every scenario sends, and the steps of its story, each time the document runs it), and so is one whose scenarios' work grows past that while the document is made (260,000 visits of work to shapes, as the engine counts them); the app's own "Save the design document" still makes it. No option goes with it: an option of a run (`scenario`, `part`, `whatIf`, `lens`, `work`, `beat` or `time`) and any other key that holds a value beside it (a layer, a diagram inside, a movie, an option of a picture) is refused. The door's text writes a mark of a name that is not seen out by its number; the app's own "Save as text" writes the names as they are |
-| `recording` | `md`, `mp4`, `gif`, `webm` | as `md`, the recordings that the server keeps of this drawing, as text: a first line that says how many, then a line each, the one made last first, with the name that the server gave the recording, when it was made, its length in seconds to the tenth and its weight; then how many more recordings are kept under other names, where there are any. A recording is told by the name of its drawing: a drawing that was renamed has its earlier recordings under the other name, and two drawings of one name share one list. Where none is kept the text says so in one sentence: that is no refusal. No option goes with the list: any key that holds a value beside it is refused. As `mp4`, `gif` or `webm`, the film of ONE recording: the one that `take` names by its name in the list, else the one made last. "Made last" is by the time that the recording itself says: that time is the word of the page that kept the recording, or of whatever put a file in the folder, and the server checks its form and nothing more. The film takes `take` and `timeout` and no other option. It is 1600 × 1000 pixels and shows the canvas alone, with no pointer; a `gif` is made of a recording of 60 seconds at the most. It shows the drawing as it was recorded, also what was removed from the drawing since. The answer names the recording that was filmed in the header `X-Superglass-Said`. In our test the server's Chromium wrote the `mp4` on Linux; where a browser cannot, the answer says so. Where the page that films refuses, the answer is its sentence with `404` for a recording that is no longer kept, `409` while the server hands out other recordings (ask again in a moment), `504` for a recording that was not read in time, and `400` for a file that is no recording or a recording of another drawing. Only a server that answers this computer alone lists or films its recordings, to a program and to its own page: any other server answers 403, and so does this one to a page that it does not serve |
+| `recording` | `md`, `mp4`, `gif`, `webm` | as `md`, the recordings that the server keeps of this drawing, as text: a first line that says how many, then a line each, the one made last first, with the name that the server gave the recording, when it was made, its length in seconds to the tenth and its weight; then how many more recordings are kept under other names, where there are any. A recording is told by the name of its drawing: a drawing that was renamed has its earlier recordings under the other name, and two drawings of one name share one list. Where none is kept the text says so in one sentence: that is no refusal. No option goes with the list: any key that holds a value beside it is refused. As `mp4`, `gif` or `webm`, the film of ONE recording: the one that `take` names by its name in the list, else the one made last. "Made last" is by the time that the recording itself says: that time is the word of the page that kept the recording, or of whatever put a file in the folder, and the server checks its form and nothing more. The film of a kept recording takes `take` and `timeout` and no other option. With `script` in the place of `take`, the film is of no kept recording: it is [a video made by a script](#a-video-made-by-a-script). It is 1600 × 1000 pixels and shows the canvas alone, with no pointer; a `gif` is made of a recording of 60 seconds at the most. It shows the drawing as it was recorded, also what was removed from the drawing since. The answer names the recording that was filmed in the header `X-Superglass-Said`. In our test the server's Chromium wrote the `mp4` on Linux; where a browser cannot, the answer says so. Where the page that films refuses, the answer is its sentence with `404` for a recording that is no longer kept, `409` while the server hands out other recordings (ask again in a moment), `504` for a recording that was not read in time, and `400` for a file that is no recording or a recording of another drawing. Only a server that answers this computer alone lists or films its recordings, to a program and to its own page: any other server answers 403, and so does this one to a page that it does not serve |
 
 With a `what` other than the diagram, and for a picture or a video of a run, these say which run: `scenario`
 (its id or name; default: the document's first), `part` (`"lead"` or `"load"`), `whatIf` (a what-if's name or
@@ -3836,6 +3837,92 @@ curl -X POST http://127.0.0.1:4317/api/diagrams/checkout/export -H 'Content-Type
 curl -X POST http://127.0.0.1:4317/api/diagrams/checkout/export -H 'Content-Type: application/json' \
   -d '{ "format": "gif", "options": { "duration": 4, "width": 960, "height": 540 } }' -o checkout.gif
 ```
+
+### A video made by a script
+
+A program can make a video of a drawing with nobody at the screen and no tab open. It sends a script, a list
+of timed steps, with the export of a recording:
+
+```json
+{ "format": "mp4", "options": { "what": "recording", "script": [
+  { "at": 0, "actions": [{ "type": "view", "mode": "3d", "preset": "iso", "fit": "all" }] },
+  { "at": 2, "actions": [{ "type": "focusLayers", "layers": ["kitchen"] }] },
+  { "at": 4, "actions": [{ "type": "showOnly", "shapes": ["oven", "rack"] }, { "type": "view", "fit": ["oven", "rack"] }] },
+  { "at": 6, "actions": [{ "type": "showAll" }, { "type": "focusLayers", "layers": [] }, { "type": "view", "mode": "2d" }] }
+] } }
+```
+
+Sent to `POST /api/diagrams/bakery-orders/export`, this makes a video of 7 seconds. It starts with the whole
+drawing in 3D. At second 2 it puts the layer `kitchen` in focus, at second 4 it shows two shapes alone, and at
+second 6 it shows everything again, in the flat view. The answer is the video, as `mp4`, `webm` or `gif`. Its
+header `X-Superglass-Said` says what was made:
+
+```
+The film is of a recording that this script made: 7.0 s, 4 steps. It is not kept.
+```
+
+The header travels percent-encoded (`The%20film%20is…`). Decode it before you read it, in JavaScript with
+`decodeURIComponent`.
+
+**A script** is a list of one step or more. **A step** holds `at` and `actions`, and nothing else. `at` is
+the second of the video at which the step happens: 0 or more, and never earlier than the step before.
+`actions` is a list of one view command or more. A step is held to the nearest picture, and the script counts
+30 pictures a second. Steps that fall on the same picture are done together, in the order of the list. The
+steps at second 0 are done before the first picture. A later step shows from the picture after its own.
+
+**Four kinds of view command** go in a step: `view`, `showOnly`, `showAll` and `focusLayers`. Write each as
+[POST /api/diagrams/:id/ui](#post-apidiagramsidui) takes it. Every other kind of view command is refused. So
+is a step with `ops`: a script takes no batches of operations.
+
+**Beside `script`** the options take `duration` and `timeout`, and nothing else. `duration` is the length of
+the video in seconds. Without it the video ends one second after the last step. With it, the last step must
+come before the last picture, or it would never show. `script` never goes together with `take`.
+
+**The bounds of one request**
+
+| A script may hold | At the most |
+| --- | --- |
+| Length of the video | 120 seconds, 60 seconds as a gif |
+| Steps | 120 steps |
+| View commands | 600 view commands in all, 50 view commands in one step |
+| Size | 2 MB of text |
+| Lists and objects inside one another | 8 deep, the script itself counted |
+| Shapes and layers that its view commands show, frame and put in focus | 250,000 shapes and layers in all |
+| Names that are looked up | 2,000,000 labels read. A name that is not an id is held against every shape, or every layer, so name shapes and layers by their ids |
+| Wait after a step | 8 seconds for the picture to come to rest |
+| Time for the whole export | 15 minutes, as for every export that a browser makes |
+
+The server makes one such export at a time: the next one waits.
+
+**What the video never shows, and what a script never does**
+
+- Every change is a cut: the camera does not fly and shapes do not slide.
+- There is no pointer and no data flow.
+- No step goes into the diagram inside a shape.
+- The drawing is not changed: the saved file keeps its bytes and its revision.
+- No recording is kept.
+- A person who has the drawing open sees nothing happen.
+
+The video is 1600 × 1000 pixels.
+
+**When a script is refused**, no video is made and the answer is one sentence, in `error`. A step and a view
+command are named by their numbers, from 0.
+
+| Status | When | The answer |
+| --- | --- | --- |
+| `400` | a step holds a kind of view command that a script does not take | `steps[0]: actions[0] (toast): a script takes the view commands view, showOnly, showAll and focusLayers, and no other kind.` |
+| `400` | `script` and `take` are sent together | `A film is of a kept recording ("options.take") or of a script ("options.script"): leave one of the two out.` |
+| `400` | another option stands beside the script, here `width` | `A film of a script shows what its steps do: leave "options.width" out.` |
+| `400` | the script is sent without `"what": "recording"` | `A script ("options.script") goes with the export of a recording: send "what": "recording" in "options" with it, or leave the script out.` |
+| `400` | the script is too large | `A script is 2 MB of text at the most.` |
+| `400` | the export is made with no server, as the command line does with `--dir` when no server runs | `Recordings are kept by a Superglass server in the folder of its workspace, and this export was made with no server. Start one with "superglass serve --dir <folder> --background" and ask it.` |
+| `403` | the server answers other computers | `Recordings are kept only by a Superglass server that answers this computer alone, for a request from this computer.` |
+| `403` | the request comes from a page on this computer that the server does not serve | `Recordings are kept, listed, read and forgotten only by the Superglass app that this server serves.` |
+| `503` | the server cannot start a browser, or the app is not built | the sentence that every export of a picture or a video gets there |
+| `504` | the picture did not come to rest in time after a step | `steps[0]: the stage did not come to rest within 8 seconds, so no film was made.` |
+
+The row of an export with no server and the two rows of `403` are answered before the script is looked at.
+The `503` comes after the script was read, so a script that does not read is answered `400` there too.
 
 ---
 

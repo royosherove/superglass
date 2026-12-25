@@ -25,11 +25,16 @@ import { placeCard } from './place'
  * nearer first; then one beside the ring on a shape that is not in hand, the least of the drawing under it first;
  * then one on no shape, further out; then one on a shape, further out. "The least of the drawing": the fewest
  * shapes, then the fewest square pixels of them. It is made narrower for a place that comes earlier in that order
- * or lies fewer reaches from the ring, never only to cover less of a shape; and A CARD WITH A FILM IN IT KEEPS ITS
- * WIDTH while that width has any clear place: a narrower card has no room for the film, which is what the task
- * shows. A shape that comes to lie under it moves it. AT A TASK THAT PLAYS THE STORY the middle of every shape
- * counts as in hand (./cardPage.ts): the work passes there, the drawing is what the person then watches, and the
- * card, film and all, lies on a third of a shape from its edge at the most.
+ * or lies fewer reaches from the ring, never only to cover less of a shape. A shape that comes to lie under it
+ * moves it. AT A TASK THAT PLAYS THE STORY the middle of every shape counts as in hand (./cardPage.ts): the work
+ * passes there, the drawing is what the person then watches, and the card lies on a third of a shape from its
+ * edge at the most.
+ *
+ * A CARD THAT SHOWS ITS FILM LIES ON NO SHAPE. It keeps its width, which the film needs (`FILM_ROOM`), for the
+ * best place clear of everything on the stage, however far from the ring. Where that width has none, it is placed
+ * as the card without a film, and a width that shows the film has no place on a shape: such a card stands on the
+ * open view's card, as below, or is made narrower. A narrower card shows the film only when it is asked to
+ * (./clip.css), so nothing of the drawing lies under a film at rest.
  *
  * THE OPEN VIEW'S CARD gives way before the shape the task is about does: where every place clear
  * of the stage's bars and cards lies on a shape in hand, the card stands on the view's card, off that shape: never
@@ -66,6 +71,8 @@ const BESIDE = 64
 const BESIDE_AT_MOST = 120
 /** A card this many reaches from the ring is still one glance from it: a place on no shape that near comes before one beside the ring on a shape. */
 const ONE_GLANCE = 2
+/** A card this wide has room for its film beside the words; a narrower one has none (./clip.css). */
+export const FILM_ROOM = 480
 
 /** The ring of the task in hand, round one thing. */
 export interface Ringed {
@@ -96,7 +103,7 @@ export interface BesideWhat {
   own?: readonly Box[]
   /** Those of `others` that are the open view's card: the card lies on one, where nothing on it is ringed, before it lies on a shape in hand. Absent: none. */
   viewCards?: readonly Box[]
-  /** The card shows the task's film, which a narrower card has no room for. Absent: it shows none. */
+  /** The card has the task's film in it, which shows at `FILM_ROOM` and wider. Absent: it has none. */
   filmed?: boolean
   /** Where the card stands now, for a card that stays while its place holds; null for a card that is placed anew. */
   stands: WelcomePlace | null
@@ -196,9 +203,17 @@ export function placeByRing(
     const flushWith = [...way.offRow, ...drawing, ...inHand]
     const lefts = [row.left, -Infinity, Infinity, middle.x - width / 2, ...flushWith.flatMap((box) => [Math.ceil(box.right), Math.floor(box.left - width)])]
     const tops = [-Infinity, Infinity, middle.y - height / 2, ...flushWith.flatMap((box) => [Math.ceil(box.bottom), Math.floor(box.top - height)])]
-    const alongRow: WelcomePlace[] = lefts.map((left) => ({ left: within(left, ends.least, ends.most), top: row.top, width }))
+    /** How much of the drawing lies under a card there: how many shapes, and how many square pixels of them. */
+    const covered = (place: WelcomePlace): [shapes: number, area: number] => {
+      const parts = drawing.map((box) => shared(boxAt(place), box)).filter((part) => part > 0)
+      return [parts.length, parts.reduce((sum, part) => sum + part, 0)]
+    }
+    const onShape = (place: WelcomePlace): boolean => covered(place)[0] > 0
+    /** A card wide enough to show its film has no place on a shape. */
+    const mayStand = (place: WelcomePlace): boolean => !(filmed && width >= FILM_ROOM) || !onShape(place)
+    const alongRow: WelcomePlace[] = lefts.map((left) => ({ left: within(left, ends.least, ends.most), top: row.top, width })).filter(mayStand)
     const hasInside = inside.right >= inside.left && inside.bottom >= inside.top
-    const offRow: WelcomePlace[] = hasInside ? lefts.flatMap((left) => tops.map((top) => ({ left: within(left, inside.left, inside.right), top: within(top, inside.top, inside.bottom), width }))) : []
+    const offRow: WelcomePlace[] = hasInside ? lefts.flatMap((left) => tops.map((top) => ({ left: within(left, inside.left, inside.right), top: within(top, inside.top, inside.bottom), width }))).filter(mayStand) : []
 
     const gap = (place: WelcomePlace): number => {
       const box = boxAt(place)
@@ -214,12 +229,6 @@ export function placeByRing(
     /** How far from a ring round a control a place is, in reaches past the first: 0 is beside the ring, no further from it than the card is tall. */
     const reach = Math.min(height, BESIDE_AT_MOST)
     const away = (place: WelcomePlace): number => (leavesRow ? Math.ceil(Math.max(0, gap(place) - reach) / reach) : 0)
-    /** How much of the drawing lies under a card there: how many shapes, and how many square pixels of them. */
-    const covered = (place: WelcomePlace): [shapes: number, area: number] => {
-      const parts = drawing.map((box) => shared(boxAt(place), box)).filter((part) => part > 0)
-      return [parts.length, parts.reduce((sum, part) => sum + part, 0)]
-    }
-    const onShape = (place: WelcomePlace): boolean => covered(place)[0] > 0
     /**
      * What a place costs, the least first: whether it lies on a shape in hand; then its step of the order (on no
      * shape within a glance of the ring, beside the ring on a shape, on no shape further out, on a shape further
@@ -263,6 +272,13 @@ export function placeByRing(
   }
   type OfWidth = ReturnType<typeof ofWidth>
 
+  // A card that shows its film stands first at its own width, clear of everything on the stage, however far from the ring.
+  if (filmed && row.width >= FILM_ROOM) {
+    const wide = ofWidth(row.width)
+    const place = stands !== null && stands.width === row.width && wide.holds(stands) ? stands : wide.clear(way)
+    if (place !== null) return place
+  }
+
   /** Of the cards of every width, widest first, the place `find` gives that weighs the least; the widest of those that weigh the same. */
   const lightest = (find: (card: OfWidth) => WelcomePlace | null, weigh: (card: OfWidth, place: WelcomePlace) => number[]): { place: WelcomePlace; weight: number[] } | null => {
     let chosen: { place: WelcomePlace; weight: number[] } | null = null
@@ -279,10 +295,8 @@ export function placeByRing(
   const offShapeInHand = ({ weight }: { weight: number[] }): boolean => weight[0] === 0
 
   // The widest card that has a clear place beside the ring on no shape; where none has, the one whose place costs the least.
-  // A card with a film in it is as wide as its row while that width has a clear place at all.
-  const forClear = filmed && ofWidth(row.width).clear(way) !== null ? [row.width] : widthsFrom(row.width)
   let clear: { place: WelcomePlace; weight: number[] } | null = null
-  for (const width of forClear) {
+  for (const width of widthsFrom(row.width)) {
     const card = ofWidth(width)
     // It stays where it stands while that place holds: one move a task.
     if (stands !== null && stands.width === width && card.holds(stands)) return stands

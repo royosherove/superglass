@@ -26,7 +26,7 @@ Marks stand on shapes; the Legend explains them. An attack tree's goal needs all
   [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md),
   [Data parts](../data-parts/README.md), [Data platforms](../data-platforms/README.md), [Google Cloud services](../gcp/README.md),
   [Identity parts](../identity-parts/README.md), [Incident response](../incident/README.md), [Network](../network/README.md),
-  [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md).
+  [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md), [Text blocks](../text-blocks/README.md).
 - These 14 look the same in every [icon set](../README.md#an-icon-set): 7 are plain outlines with their names, 5 are the pack's own pictures, and no set has a
   picture of the 2 zones.
 - A pack of your own: [Packs](../../docs/api.md#packs).

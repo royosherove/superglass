@@ -98,7 +98,10 @@ describe('the one point a breakpoint’s sign stands over, so that it does not m
       for (const concept of CONCEPTS) {
         const node = createNode({ id: 'n', layerId: 'l', concept: concept.id, theme: theme.id })
         const doc = drawingOf(node)
-        const built = new Box3().setFromBufferAttribute((artworkGeometry(node) ?? nodeGeometry(node.kind, node.size)).getAttribute('position') as BufferAttribute)
+        // A text shape builds no body: the scene draws its words alone, and there is no corner to hold its sign against.
+        const body = (artworkGeometry(node) ?? nodeGeometry(node.kind, node.size)).getAttribute('position') as BufferAttribute | undefined
+        if (body === undefined) continue
+        const built = new Box3().setFromBufferAttribute(body)
         const foot = markFoot(doc, node)
         const across = Math.hypot(foot.x - node.position.x - built.min.x, foot.z - node.position.z - built.min.z)
         const up = Math.abs(foot.y - nodeBaseY(doc, node) - built.max.y)

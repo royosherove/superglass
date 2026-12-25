@@ -2908,6 +2908,12 @@ const IDENTITY_PARTS_UNDER_A_COMMAND: readonly FirstRows[] = [
 ]
 
 /**
+ * Title of the pack "Text blocks": its whole name is a word that the command that renames a layer was found by and led for. The command keeps
+ * its row, in Basic too, and the shape stands right under it: it leads among the shapes.
+ */
+const TEXT_BLOCKS_UNDER_A_COMMAND: readonly FirstRows[] = inStates(['B0', 'BASIC'], 'title', ['layer.rename', c('text-blocks-title')], MEASURE_STEPS_ASIDE)
+
+/**
  * Shapes of the pack "Data platforms": letters that begin a name or a word of a hint of theirs, and for which an older shape led. The older shape
  * keeps its row, in Basic too, and the new shape stands right under it. And two whole names and one whole word for which the shape leads, with the
  * service or the table that such a typing also finds right under it.
@@ -3021,7 +3027,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...A_QUESTIONS_OPENING_WORDS,
   ...A_SANKEY,
   ...A_SHAPE_CONNECTED_TO_ITSELF,
-  ...A_TABLE_AMONG_THE_SHAPES, ...MEASURES_UNDER_A_COMMAND, ...PROGRAMS_UNDER_A_COMMAND, ...DATA_PARTS_UNDER_A_COMMAND, ...IDENTITY_PARTS_UNDER_A_COMMAND, ...DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE,
+  ...A_TABLE_AMONG_THE_SHAPES, ...MEASURES_UNDER_A_COMMAND, ...PROGRAMS_UNDER_A_COMMAND, ...DATA_PARTS_UNDER_A_COMMAND, ...IDENTITY_PARTS_UNDER_A_COMMAND, ...TEXT_BLOCKS_UNDER_A_COMMAND, ...DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE,
   ...THE_NODES_OF_AN_ATTACK_TREE,
   ...BASIC,
   ...EVERYDAY_WORDS,

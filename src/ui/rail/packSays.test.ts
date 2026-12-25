@@ -14,18 +14,23 @@ describe('what a pack says where a person meets it', () => {
     expect(packSentenceWithCount(MADE_UP)).toBe('Three shapes for a test. 3 shapes.')
   })
 
+  it('counts one shape as “1 shape”', () => {
+    expect(packSentenceWithCount({ ...MADE_UP, about: 'One shape for a test.', concepts: CONCEPTS.slice(0, 1) })).toBe('One shape for a test. 1 shape.')
+  })
+
   it('is said of each pack that ships shapes, in the Library and on the left bar alike', () => {
     for (const pack of [...PACKS, ...barPacks()]) {
       expect(packSentence(pack), pack.group).toBe(pack.about)
-      expect(packSentenceWithCount(pack), pack.group).toBe(`${pack.about} ${pack.concepts.length} shapes.`)
+      expect(packSentenceWithCount(pack), pack.group).toBe(`${pack.about} ${pack.concepts.length} ${pack.concepts.length === 1 ? 'shape' : 'shapes'}.`)
     }
   })
 
-  it('reads as two sentences for each of them: its own ends as a sentence, and none ships a single shape', () => {
+  it('reads as two sentences for each of them: its own ends as a sentence, and each ships a shape', () => {
     for (const pack of PACKS) {
       expect(pack.about, pack.group).toMatch(/[.!?]$/)
-      expect(pack.concepts.length, pack.group).toBeGreaterThan(1)
+      expect(pack.concepts.length, pack.group).toBeGreaterThan(0)
     }
+    expect(PACKS.filter((pack) => pack.concepts.length === 1).map((pack) => packSentenceWithCount(pack))).toEqual(['Words that stand on a drawing by themselves: a title in the monospace font. 1 shape.'])
   })
 
   it('is nothing for a category, which has no sentence', () => {

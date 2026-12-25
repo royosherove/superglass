@@ -153,7 +153,8 @@ describe('what comes with the app', () => {
     expect(fold().getAttribute('aria-expanded')).toBe('true')
     expect(folded().hidden).toBe(false)
     const holding = SHIPPED_PACKS.filter((pack) => pack.shapes.length > 0)
-    expect(rowsOf(folded())).toEqual(holding.map((pack) => `${pack.name} ${pack.shapes.length} shapes ${pack.id}/`))
+    // A pack of one shape says "1 shape".
+    expect(rowsOf(folded())).toEqual(holding.map((pack) => `${pack.name} ${pack.shapes.length} ${pack.shapes.length === 1 ? 'shape' : 'shapes'} ${pack.id}/`))
     expect(rowsOf(folded())).toContain('Kiro 9 shapes kiro/')
     expect(rowsOf(folded())).toHaveLength(Number(inPacks))
     expect(holding.reduce((sum, pack) => sum + pack.shapes.length, 0)).toBe(Number(shapes))

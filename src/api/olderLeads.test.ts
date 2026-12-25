@@ -67,7 +67,7 @@ const LED_BEFORE_THE_SECOND_SET_OF_GOOGLE_CLOUD: readonly (readonly string[])[] 
   ['jobs', 'edelbyte-table', 'azure-batch', 'gcp-batch'],
   ['mount', 'strands-stash', 'azure-files', 'gcp-filestore'],
   ['in-memory cache', 'cache', 'azure-managed-redis', 'gcp-memorystore'],
-  ['large', 'data-warehouse', 'gcp-bigquery', 'gcp-alloydb'],
+  ['large', 'data-warehouse', 'text-blocks-title', 'gcp-bigquery', 'gcp-alloydb'],
   ['asked', 'customer-need', 'acceptance-tests', 'azure-managed-redis', 'gcp-bigtable'],
   // A service of AWS.
   ['block storage', 'aws-elastic-block-store', 'gcp-hyperdisk'],
