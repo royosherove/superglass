@@ -379,16 +379,16 @@ interface Subject {
 const CLOSE_ROUNDS = 4
 /** The least that a close framing keeps of its size for the names of the layers: a longer name ends at the edge of the frame, as in the common fit (`NAMES_BACK_OFF`), and a small screen has less room beside a sheet. */
 const CLOSE_LEAST = 0.75
-/** The same for a computer, whose frame is wide enough for longer names. */
-const CLOSE_LEAST_WIDE = 0.6
+/** The same in a frame that is wider than tall: seen from the corner a name hangs beside its sheet and not under it. */
+const CLOSE_LEAST_WIDE = 0.5
 
 /**
  * The framing of the whole stack as close as what is drawn allows, for a small screen (`forAPhone` of
  * ../../readersStage.ts): around the corners of each sheet at its own height, each shape and each connector, where
  * the common fit frames the one box around them all, whose upper corners are empty over a small top sheet and
- * nearest to the lens. The names of the layers are part of it and stand whole, down to `least` of its size.
+ * nearest to the lens. The names of the layers are part of it and stand whole, down to `CLOSE_LEAST` of its size.
  */
-function framedClose(doc: ArchDocument, names: StackNames, azimuth: number, polar: number, viewport: Viewport, lens: boolean, padding: number, free: StagePart | null, least = CLOSE_LEAST): Framing {
+function framedClose(doc: ArchDocument, names: StackNames, azimuth: number, polar: number, viewport: Viewport, lens: boolean, padding: number, free: StagePart | null): Framing {
   const tanHalf = lens ? FULL_TAN : null
   const drawn = names.shown.flatMap(({ rect, y }) => boxCorners({ min: { x: rect.minX, y, z: rect.minZ }, max: { x: rect.maxX, y, z: rect.maxZ } }))
   for (const box of shapeBoxes(doc, visibleNodes(doc))) drawn.push(...boxCorners(box))
@@ -396,7 +396,7 @@ function framedClose(doc: ArchDocument, names: StackNames, azimuth: number, pola
   for (const { id } of visibleEdges(doc)) for (const { x, y, z } of routes.get(id)?.points ?? []) drawn.push(new THREE.Vector3(x, y, z))
   const bare = frameCorners(drawn, azimuth, polar, viewport, padding, tanHalf, 0, free)
   // A few shapes are not blown up to fill the frame, and leave that much more room for a name.
-  const smallest = Math.min(bare.scale, MAX_FIT_SCALE) * least
+  const smallest = Math.min(bare.scale, MAX_FIT_SCALE) * (viewport.width > viewport.height ? CLOSE_LEAST_WIDE : CLOSE_LEAST)
   let framing = bare
   for (let round = 0; round < CLOSE_ROUNDS; round++) {
     const plates = namePlates(names, { ...framing, azimuth, polar }, viewport, tanHalf).flat()
@@ -418,7 +418,7 @@ const BESIDE_THE_CUBE = 44
  * shows it larger. A sheet may reach under the cube: nothing is hidden there.
  */
 function framedClearOfCube(doc: ArchDocument, names: StackNames, azimuth: number, polar: number, viewport: Viewport, lens: boolean, padding: number, free: StagePart | null): Framing {
-  const framed = (part: StagePart | null) => framedClose(doc, names, azimuth, polar, viewport, lens, padding, part, CLOSE_LEAST_WIDE)
+  const framed = (part: StagePart | null) => framedClose(doc, names, azimuth, polar, viewport, lens, padding, part)
   const framing = framed(free)
   const cube = cubeCorner(viewport)
   if (!cube) return framing
