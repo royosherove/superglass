@@ -303,8 +303,10 @@ Notes on a few of them:
 
   The answer says where the file was written and, on the line under it: `The film is of a recording that this script made: 7.0 s, 4 steps. It is not kept.`
   The video cuts from one step to the next, the drawing is not changed and no recording is kept. A video is
-  120 seconds at the most, 60 seconds as a gif, and a script is 2 MB of text at the most. The steps, every
-  bound and every refusal: [A video made by a script](api.md#a-video-made-by-a-script).
+  120 seconds at the most, 60 seconds as a gif, and a script is 2 MB of text at the most. For a video in the
+  size of a slide, 1920 × 1080 pixels, put `"viewport": { "width": 1920, "height": 1080 }` in `options`
+  beside `script`. The steps, every bound and every refusal:
+  [A video made by a script](api.md#a-video-made-by-a-script).
 - **`embed_diagram`** writes a file only for a block of more than 40,000 letters, and then one file:
   `exports/checkout-flow-embed.html`, named after the diagram's id. It takes no path. The file goes where
   `export_diagram` writes with no path and by the same rules: a file of that name is replaced, nothing is

@@ -13,7 +13,7 @@ import { keepTake } from './recordings'
 import type { ListedTake } from './recordings'
 import { KEPT_BY_A_SERVER } from './recordingsOfDrawing'
 import { NEEDS, SAYS } from './recordingsRoute'
-import { EXPORT_WHATS, Exporter, ExportError, notExportedAs } from './render'
+import { EXPORT_WHATS, Exporter, ExportError, notExportedAs, STAGE_SIZE } from './render'
 import type { ExportedFile, ExportRequestOptions, ExporterOptions } from './render'
 import { EXPORT_READY_MS, exportReady } from './testing/exportReady'
 
@@ -37,8 +37,8 @@ vi.mock('./recordings', async (importOriginal) => {
   return { ...real, listTakes }
 })
 
-/** What the stand-in of the page was handed and asked. `build`: `old` is a build from before the film of a recording, `unscripted` one from before the film of a script. `refuses`: what its film rejects with, where a case says so. */
-const page = vi.hoisted(() => ({ jobs: [] as Array<Record<string, unknown>>, filmed: [] as unknown[][], scripted: [] as unknown[][], drawn: [] as string[], build: 'new' as 'new' | 'old' | 'unscripted', refuses: undefined as unknown }))
+/** What the stand-in of the page was handed and asked. `contexts`: what each context of the browser was made with; `went`: each address that a page was sent to. `build`: `old` is a build from before the film of a recording, `unscripted` one from before the film of a script. `refuses`: what its film rejects with, where a case says so. */
+const page = vi.hoisted(() => ({ jobs: [] as Array<Record<string, unknown>>, filmed: [] as unknown[][], scripted: [] as unknown[][], drawn: [] as string[], contexts: [] as unknown[], went: [] as string[], build: 'new' as 'new' | 'old' | 'unscripted', refuses: undefined as unknown }))
 
 vi.mock('playwright-core', () => {
   let laid: unknown
@@ -73,7 +73,7 @@ vi.mock('playwright-core', () => {
   }
   const standIn = {
     on: () => undefined,
-    goto: async () => undefined,
+    goto: async (address: string) => void page.went.push(address),
     waitForFunction: async () => undefined,
     // A page is asked twice: for its fonts, and then, with the job, for the file.
     evaluate: async (inPage: (job: unknown) => Promise<unknown>, job?: Record<string, unknown>) => {
@@ -84,7 +84,7 @@ vi.mock('playwright-core', () => {
     },
   }
   const context = { newPage: async () => standIn, close: async () => undefined }
-  return { chromium: { launch: async () => ({ newContext: async () => context, close: async () => undefined }) } }
+  return { chromium: { launch: async () => ({ newContext: async (made: unknown) => (page.contexts.push(made), context), close: async () => undefined }) } }
 })
 
 const root = mkdtempSync(path.join(tmpdir(), 'export-recording-film-'))
@@ -118,6 +118,8 @@ beforeEach(() => {
   page.filmed.length = 0
   page.scripted.length = 0
   page.drawn.length = 0
+  page.contexts.length = 0
+  page.went.length = 0
   page.build = 'new'
   page.refuses = undefined
 })
@@ -395,7 +397,7 @@ describe('a film of a script is refused in one sentence before a browser is aske
     expect(await answered('webm', { script: SCRIPT, take: 7 })).toEqual(both)
   })
 
-  it.each(['viewport', 'theme', 'view', 'mode', 'phase', 'pointer', 'labels', 'settle', 'width'])('with an option beside it that it does not take, by its name: %s', async (option) => {
+  it.each(['theme', 'view', 'mode', 'phase', 'pointer', 'labels', 'settle', 'background', 'scale', 'fps', 'framing'])('with an option beside it that it does not take, by its name: %s', async (option) => {
     expect(await answered('mp4', { script: SCRIPT, [option]: 'x' })).toEqual(refused(`A film of a script shows what its steps do: leave "options.${option}" out.`))
   })
 
@@ -501,5 +503,112 @@ describe('the page that films a script', () => {
     expect(await asked(BUILT, 'webm', { what: 'recording', script: SCRIPT })).toEqual({ status: 500, says: 'The webm export failed: This build of the web app cannot film a script. Build the app again ("npm run build").' })
     expect([page.drawn, page.filmed]).toEqual([[], []])
     expect(await asked(BUILT, 'webm', { what: 'recording' })).toMatchObject({ renderer: 'browser', bytes: new Uint8Array(Buffer.from('film')) })
+  })
+})
+
+describe('the size of a film of a script: viewport beside it', () => {
+  /** A drawing of one shape, and one step over it. */
+  const SIGNAL_BOX: ArchDocument = applyOps(createDocument('Signal box'), [{ op: 'addShape', id: 'lever', kind: 'box', label: 'Lever' }]).doc
+  const STEPS = [{ at: 0, actions: [{ type: 'showOnly', shapes: ['Lever'] }] }]
+  /** The size and the address of the page where nothing is asked. */
+  const USUAL = { width: STAGE_SIZE.width, height: STAGE_SIZE.height }
+  const ADDRESS = 'http://127.0.0.1:9/?ui=0&mode=3d&app=basic'
+  const TAKES = '"options.viewport" beside a script holds "width" and "height", each a number of pixels, and nothing else.'
+  /** What a viewport may be handed as: a row sends forms that the type of the options does not hold. */
+  const beside = (viewport: unknown, more: ExportRequestOptions = {}): ExportRequestOptions => ({ ...more, viewport: viewport as ExportRequestOptions['viewport'] })
+  const filmed = (format: string, options: ExportRequestOptions): ReturnType<typeof asked> => asked(BUILT, format, { what: 'recording', script: STEPS, ...options }, SIGNAL_BOX)
+  const context = (size: { width: number; height: number }): unknown[] => [{ viewport: size, deviceScaleFactor: 1 }]
+
+  it('reads the four numbers of a size in one place', () => {
+    expect(STAGE_SIZE).toEqual({ width: 1600, height: 1000, least: 200, most: 4096 })
+  })
+
+  it.each(FILMS)('is taken as %s: the page is 1920 by 1080 at a scale of 1 and is handed the script once and no size; the folder is asked nothing', async (format) => {
+    expect(await filmed(format, beside({ width: 1920, height: 1080 }))).toMatchObject({ bytes: new Uint8Array(Buffer.from('acted')), filename: `Signal box.${format}`, renderer: 'browser' })
+    expect(page.contexts).toEqual(context({ width: 1920, height: 1080 }))
+    expect(page.scripted).toHaveLength(1)
+    expect(page.jobs).toHaveLength(1)
+    expect(Object.keys(page.jobs[0]).sort()).toEqual(['doc', 'focus', 'format', 'options', 'run', 'script', 'settle', 'view'])
+    expect(page.jobs[0].options).toEqual({ framing: 'fit', what: 'recording', layerIds: undefined })
+    expect([page.went, folder.lookedAt]).toEqual([[ADDRESS], 0])
+  })
+
+  it('WITH NO VIEWPORT THE JOB, THE SIZE AND THE ADDRESS OF TODAY: a length and the bound of time alone beside the script', async () => {
+    expect(await filmed('mp4', { duration: 2, timeout: 60_000 })).toMatchObject({ renderer: 'browser' })
+    expect(page.contexts).toEqual(context(USUAL))
+    expect(page.jobs[0].options).toEqual({ framing: 'fit', what: 'recording', layerIds: undefined })
+    expect([page.went, folder.lookedAt]).toEqual([[ADDRESS], 0])
+  })
+
+  it.each([
+    ['a side below the least is the least', { width: 100, height: -3 }, { width: STAGE_SIZE.least, height: STAGE_SIZE.least }],
+    ['a side of nought is the least', { width: 0, height: 0 }, { width: STAGE_SIZE.least, height: STAGE_SIZE.least }],
+    ['a side above the most is the most', { width: 5000, height: 1e308 }, { width: STAGE_SIZE.most, height: STAGE_SIZE.most }],
+    ['a fraction is rounded', { width: 1280.4, height: 719.5 }, { width: 1280, height: 720 }],
+    ['the width alone leaves the height', { width: 1920 }, { width: 1920, height: STAGE_SIZE.height }],
+    ['the height alone leaves the width', { height: 1080 }, { width: STAGE_SIZE.width, height: 1080 }],
+    ['an empty viewport is the size where none is asked', {}, USUAL],
+  ])('a side that is a number is held, never refused: %s', async (_, viewport, size) => {
+    expect(await filmed('webm', beside(viewport))).toMatchObject({ renderer: 'browser' })
+    expect(page.contexts).toEqual(context(size))
+  })
+
+  it.each([
+    ['a text', 'wide'],
+    ['a text of 100,000 letters', 'w'.repeat(100_000)],
+    ['a number', 1920],
+    ['a list', [1920, 1080]],
+    ['a list of 100,000', Array.from({ length: 100_000 }, () => 1920)],
+    ['null', null],
+    ['true', true],
+    ['a key that is neither width nor height', { width: 1920, height: 1080, scale: 2 }],
+    ['a key of every object, as a body writes it', JSON.parse('{ "__proto__": { "width": 1920 } }')],
+    ['a side that is a text', { width: '1920', height: 1080 }],
+    ['a side that is null', { width: 1920, height: null }],
+    ['a side past every number, as a body writes it', JSON.parse('{ "width": 1e999, "height": 1080 }')],
+    ['a side that is no number', { width: Number.NaN }],
+  ])('a viewport of a wrong form is refused in the one sentence, which holds nothing of it; no page is opened and the folder is asked nothing: %s', async (_, viewport) => {
+    expect(await filmed('mp4', beside(viewport))).toEqual({ status: 400, says: TAKES })
+    expect([page.contexts, page.went, page.jobs, folder.lookedAt]).toEqual([[], [], [], 0])
+  })
+
+  it('is refused for its form before the script is read: a script that is no list beside it is not told of', async () => {
+    expect(await filmed('mp4', beside('wide', { script: { at: 0 } }))).toEqual({ status: 400, says: TAKES })
+  })
+
+  it.each(['width', 'height'])('the size of a picture or of a clip stays refused beside a script and is told where the size of the video goes: %s', async (option) => {
+    expect(await filmed('mp4', { [option]: 1920 })).toEqual({ status: 400, says: `A film of a script shows what its steps do: leave "options.${option}" out, and send the size of the video as "options.viewport" with "width" and "height".` })
+    expect([page.contexts, page.jobs, folder.lookedAt]).toEqual([[], [], 0])
+  })
+
+  it.each(['dark', 'light'])('theme stays refused beside a script by its name: %s', async (theme) => {
+    expect(await filmed('mp4', beside({ width: 1920, height: 1080 }, { theme: theme as 'dark' | 'light' }))).toEqual({ status: 400, says: 'A film of a script shows what its steps do: leave "options.theme" out.' })
+    expect(page.contexts).toEqual([])
+  })
+
+  it('stays refused beside take: a film of a kept recording has the size of every day', async () => {
+    expect(await asked(BUILT, 'mp4', beside({ width: 1920, height: 1080 }, { what: 'recording', take: kept[0].take }))).toEqual({ status: 400, says: 'A film of a kept recording shows the recording as it was recorded: leave "options.viewport" out.' })
+    await asked(BUILT, 'webm', { what: 'recording', take: kept[0].take }, SIGNAL_BOX)
+    expect(page.contexts).toEqual(context(USUAL))
+  })
+
+  describe('a picture of the diagram is drawn as before', () => {
+    it.each([['a text', 'wide'], ['a number', 1920], ['a list', [1920, 1080]], ['null', null], ['true', true], ['another key', { scale: 2 }], ['a side that is a text', { width: '1920' }], ['a side that is null', { height: null }], ['a side past every number', { width: Number.POSITIVE_INFINITY }]])(
+      'with a viewport of a wrong form nothing is refused and the size is that of every day: %s',
+      async (_, viewport) => {
+        expect(await asked(BUILT, 'png', beside(viewport), SIGNAL_BOX)).toMatchObject({ renderer: 'browser' })
+        expect([page.contexts, page.drawn]).toEqual([context(USUAL), ['png']])
+      },
+    )
+
+    it('with a viewport of numbers the sides are held as those of a film of a script are', async () => {
+      await asked(BUILT, 'png', beside({ width: 5000, height: 720.4 }), SIGNAL_BOX)
+      expect(page.contexts).toEqual(context({ width: STAGE_SIZE.most, height: 720 }))
+    })
+
+    it('with theme as any text nothing is refused: dark and light stand in the address, any other text is passed over', async () => {
+      for (const theme of ['dark', 'light', 'dusk']) await asked(BUILT, 'png', { theme: theme as 'dark' }, SIGNAL_BOX)
+      expect(page.went).toEqual([`${ADDRESS}&theme=dark`, `${ADDRESS}&theme=light`, ADDRESS])
+    })
   })
 })

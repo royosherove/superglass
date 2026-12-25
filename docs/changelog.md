@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A video made by a script can be asked in the size of a slide, 1920 × 1080 pixels. One command:
+  `superglass export <diagram> --what recording --script steps.json --out tour.mp4 --option viewport.width=1920 --option viewport.height=1080`.
+  Over the API and for an agent, `viewport` with `width` and `height` goes in the options, beside
+  `script`. Without it the video is 1600 × 1000 pixels.
 - Your agent can now make the dashes of a connector move, or stop them, and is told which lines move
   and which stand still. Two versions of a drawing whose lines differ only in the capitals of that
   word are now told as a change.

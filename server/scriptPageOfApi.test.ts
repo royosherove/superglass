@@ -5,15 +5,17 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { readScript, SCRIPT_BOUNDS } from '../src/api/takeScript'
 import type { TakeScript } from '../src/api/takeScript'
 import { DID, MAX_UI_ACTIONS } from '../src/api/view'
+import { TAKE_FILM } from '../src/export/recording'
+import { videoOf } from '../src/export/testing/videoOfViewport'
 import { REST, takeOfScript } from '../src/record/takeScripted'
 import type { ScriptStage } from '../src/record/takeScripted'
 import { anchorOf, onOneLine, read } from '../src/testing/pages'
 import type { RunningServer } from './app'
 import { KEPT_BY_A_SERVER } from './recordingsOfDrawing'
 import { NEEDS } from './recordingsRoute'
-import { Exporter, ExportError, givesUpAfter } from './render'
+import { Exporter, ExportError, givesUpAfter, STAGE_SIZE } from './render'
 import type { ExporterOptions } from './render'
-import { bakery, BAKERY_ID, cut, handed, HEADING, headingStands, jsonBlocksOf, kindsNamed, lengthAndSteps, SAID_OF_BOUNDS, serverWithBakery, TAKEN } from './testing/scriptOfPage'
+import { bakery, BAKERY_ID, contexts, cut, handed, HEADING, headingStands, jsonBlocksOf, kindsNamed, lengthAndSteps, SAID_OF_BOUNDS, serverWithBakery, TAKEN } from './testing/scriptOfPage'
 
 /**
  * What docs/api.md says of a video made by a script, held against the code: its numbers are read from the code,
@@ -120,7 +122,9 @@ describe('each refusal that docs/api.md quotes of a script is what is answered, 
     const tooLarge = [{ at: 0, actions: [{ type: 'showAll', note: 'x'.repeat(SCRIPT_BOUNDS.bytes) }] }]
     expect(await answered({ what: 'recording', script: [{ at: 0, actions: [{ type: 'toast', message: 'Fresh bread' }] }] })).toEqual({ status: 400, says: quoted('steps[0]: actions[0] (toast): a script takes the view commands view, showOnly, showAll and focusLayers, and no other kind.') })
     expect(await answered({ what: 'recording', script: ONE_STEP, take: 'any' })).toEqual({ status: 400, says: quoted('A film is of a kept recording ("options.take") or of a script ("options.script"): leave one of the two out.') })
-    expect(await answered({ what: 'recording', script: ONE_STEP, width: 800 })).toEqual({ status: 400, says: quoted('A film of a script shows what its steps do: leave "options.width" out.') })
+    expect(await answered({ what: 'recording', script: ONE_STEP, mode: '2d' })).toEqual({ status: 400, says: quoted('A film of a script shows what its steps do: leave "options.mode" out.') })
+    expect(await answered({ what: 'recording', script: ONE_STEP, width: 800 })).toEqual({ status: 400, says: quoted('A film of a script shows what its steps do: leave "options.width" out, and send the size of the video as "options.viewport" with "width" and "height".') })
+    expect(await answered({ what: 'recording', script: ONE_STEP, viewport: 'wide' })).toEqual({ status: 400, says: quoted('"options.viewport" beside a script holds "width" and "height", each a number of pixels, and nothing else.') })
     expect(await answered({ script: ONE_STEP })).toEqual({ status: 400, says: quoted('A script ("options.script") goes with the export of a recording: send "what": "recording" in "options" with it, or leave the script out.') })
     expect(await answered({ what: 'recording', script: tooLarge })).toEqual({ status: 400, says: quoted(`A script is ${SAID_OF_BOUNDS.text} at the most.`) })
   })
@@ -146,5 +150,48 @@ describe('each refusal that docs/api.md quotes of a script is what is answered, 
     }
     const ended = (await takeOfScript({ ticks: 30, steps: [{ tick: 0, actions: [{ type: 'showAll' }] }] }, stage, REST).catch((error: unknown) => error)) as Error & { status?: number }
     expect({ status: ended.status, says: ended.message }).toEqual({ status: 504, says: quoted(`steps[0]: the stage did not come to rest within ${REST.mostMs / 1000} seconds, so no film was made.`) })
+  })
+})
+
+describe('what docs/api.md says of the size of a video made by a script', () => {
+  /** The paragraph of the size, on one line. */
+  const SIZE = onOneLine(cut(PART, '**The size of the video.**', '\n\n'))
+  const { width, height, least, most } = STAGE_SIZE
+
+  it('names each option that goes beside a script, and the door takes each', async () => {
+    expect(SAYS).toContain('**Beside `script`** the options take `duration`, `viewport` and `timeout`. Every other option is refused by its name.')
+    expect(SAYS).not.toContain('and nothing else. `duration`')
+    handed.length = 0
+    expect((await exported({ format: 'mp4', options: { what: 'recording', script: ONE_STEP, duration: 2, viewport: {}, timeout: 60_000 } })).status).toBe(200)
+    expect(handed).toHaveLength(1)
+  })
+
+  it('says the size where none is asked, the bounds of a side and the longest side of a film with the numbers of the code', () => {
+    expect(SIZE).toContain(`Without \`viewport\` the video is ${width} × ${height} pixels.`)
+    expect(SIZE).toContain(`A side below ${least} counts as ${least} and a side above ${most} as ${most}, a fraction is rounded, and a side that is left out stays at ${width} or ${height}.`)
+    expect(SIZE).toContain(`it is never more than ${TAKE_FILM.side} pixels on a side`)
+    expect(SAYS).not.toContain(`The video is ${width} × ${height} pixels.`)
+  })
+
+  it('gives for each size that it names the video that the film maker plans of it', () => {
+    const given = [...SIZE.matchAll(/(\d+) × (\d+) gives (\d+ × \d+)/g)]
+    expect(given).toHaveLength(2)
+    for (const [, wide, high, video] of given) expect(videoOf({ width: Number(wide), height: Number(high) })).toBe(video)
+  })
+
+  it('prints a viewport for a slide that the server takes: the page that films is of that size, and so is the video', async () => {
+    const [, printed = ''] = SIZE.match(/`"viewport": (\{[^`]*\})`/) ?? []
+    const viewport = JSON.parse(printed) as { width: number; height: number }
+    expect(SIZE).toContain(`the video is then ${videoOf(viewport)} pixels`)
+    contexts.length = 0
+    expect((await exported({ format: 'mp4', options: { what: 'recording', script: ONE_STEP, viewport } })).status).toBe(200)
+    expect(contexts).toEqual([{ viewport, deviceScaleFactor: 1 }])
+    expect(viewport.width / viewport.height).toBe(16 / 9)
+  })
+
+  it('says of the film of a kept recording alone that it has the size where none is asked', () => {
+    const row = read(PAGE).split('\n').find((line) => line.startsWith('| `recording` |')) ?? ''
+    expect(row).toContain(`The film of a kept recording is ${width} × ${height} pixels`)
+    expect(row).not.toContain(`It is ${width} × ${height} pixels`)
   })
 })
