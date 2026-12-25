@@ -413,7 +413,7 @@ describe('what SECURITY.md says of a factory folder from somebody else', () => {
 
   it('says what the writing of a factory that was drawn by hand does and never does', () => {
     expect(part).toContain(
-      'A factory that you drew by hand keeps no files: the command makes them from the names, the facts and the lines of the drawing. A name of a shape is asked as the name of a folder before a path is made of it. The folder that you name must then be new or empty, and nothing is written over: `--replace` is refused.',
+      'A factory that you drew by hand keeps no files: the command makes them from the names, the facts and the lines of the drawing. A name of a shape is asked as the name of a folder or of a file before a path is made of it. The folder that you name must then be new or empty, and nothing is written over: `--replace` is refused.',
     )
   })
 

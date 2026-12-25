@@ -1,11 +1,13 @@
 import type { ArchDocument, NodeItem } from '../model/types'
 import { printYaml } from '../yaml'
-import type { YamlKeys, YamlPrinted } from '../yaml'
+import type { YamlBare, YamlKeys, YamlPrinted } from '../yaml'
 import { acrossFiles } from './acrossFiles'
 import type { AcrossFinding } from './acrossFiles'
 import { wordDrawn } from './draw'
-import { BLUEPRINT, factOf, FIELDS, NAMED_IN } from './fields'
+import { BLUEPRINT, factOf, FIELDS, LEADS_TO, SKILL_SAYS } from './fields'
 import type { Drawn, Fact } from './fields'
+import { formOf, formRefused, partLines, runnerRefused, standsBare, webhookRefused } from './handParts'
+import type { FactForm, PartRefused } from './handParts'
 import { isKeptPath } from './keptPath'
 import { FACTORY_DRAWING_LIMITS, FACTORY_FOLDER_LIMITS } from './limits'
 import type { FactoryFolderLimits } from './limits'
@@ -21,15 +23,16 @@ import type { NotWritten } from './undraw'
 import { filesForADisk } from './write'
 import type { Unwritable } from './write'
 import { notReadBack, printRefused, shapeAtLine, workflowByHand } from './workflowByHand'
-import type { LinesNotWritten, WorkflowRefused } from './workflowByHand'
+import type { HandShape, LinesNotWritten, WorkflowRefused } from './workflowByHand'
 
 /**
  * From a factory that a person drew by hand with the shapes of the pack to the files of a factory folder:
  * factory.yaml of the one card, with the workflow that the start, the stages, their gates, the end and the
- * lines say (workflowByHand.ts), and a worker.md of the one foreman and of each worker. A drawing may be a
- * stranger's, so a name is asked as the name of a folder before a path is made of it, only a key of the table
- * of facts and the name of a stage or of a gate that the printer prints as a key is ever a key of a file, and
- * the made files are handed to the reader and its checks before they are given. What is not made is refused
+ * lines say (workflowByHand.ts), a worker.md of the one foreman and of each worker, and one file of each
+ * runner, webhook and skill, with the lines that lead to a runner and to a skill (handParts.ts). A drawing may
+ * be a stranger's, so a name is asked as the name of a folder or of a file before a path is made of it, only a
+ * key of the table of facts and the name of a stage or of a gate that the printer prints as a key is ever a
+ * key of a file, and the made files are handed to the reader and its checks before they are given. What is not made is refused
  * as data, every thing counted and the first kept; nothing is worded here.
  *
  * It asks the check of the spec, which loads the copied schemas, so the folder's index does not hand it on: a
@@ -48,6 +51,7 @@ import type { LinesNotWritten, WorkflowRefused } from './workflowByHand'
  */
 export type HandRefused =
   | WorkflowRefused
+  | PartRefused
   | { why: 'holdsNoFactory' | 'noCard' | 'noForeman' | 'folderTooLarge' }
   | { why: 'tooManyShapes'; shapes: number }
   | { why: 'secondCard' | 'secondForeman' | 'noModelNoHarness' | 'modelAndHarness' | 'notOfThePack' | 'diagramInside' | 'nameEmpty' | 'nameWithSlash' | 'nameNotDrawn' | 'nameNotKept' | 'tooLarge' | 'workflowTooLarge'; shape: string }
@@ -74,6 +78,15 @@ const KEPT_IN_ORDER: Record<HandRefused['why'], null> = {
   modelAndHarness: null,
   harnessInPart: null,
   otherVersion: null,
+  runnerLinesMany: null,
+  notWholeNumber: null,
+  notTrueOrFalse: null,
+  linuxNoImage: null,
+  factOfOtherSystem: null,
+  signatureNoScheme: null,
+  schemeNoSignature: null,
+  skillNoDescription: null,
+  skillWorkersMany: null,
   noStart: null,
   noEnd: null,
   secondStart: null,
@@ -128,10 +141,10 @@ type NoField = Extract<NotWritten, { why: 'noField' }>
 /**
  * What the drawing says and the files do not, which stops nothing. `noPlace`: no key of the spec holds such a
  * fact of such a shape. `emptyValue`: the fact says nothing. `noField`: the states that shapes say.
- * `noRepository`: the files name no repository. What the lines say and the files do not is said where the
- * workflow is made.
+ * `wordsToPart`: the lines to a runner or to a skill that bear words. `noRepository`: the files name no
+ * repository. What the other lines say and the files do not is said where the workflow is made.
  */
-export type HandNotWritten = Extract<NotWritten, { why: 'noPlace' }> | NoField | { why: 'emptyValue'; shape: string; fact: string } | LinesNotWritten | { why: 'noRepository' }
+export type HandNotWritten = Extract<NotWritten, { why: 'noPlace' }> | NoField | { why: 'emptyValue'; shape: string; fact: string } | LinesNotWritten | { why: 'wordsToPart'; lines: number } | { why: 'noRepository' }
 
 /** The files of the folder with what is said and not written; or what is refused, all counted and the first kept. */
 export type FolderByHand = { files: OpenedFile[]; notWritten: HandNotWritten[] } | { refused: { found: number; kept: HandRefused[] } }
@@ -162,10 +175,10 @@ class Refused {
   }
 }
 
-/** The kinds of shape that are written, each with the kind of file whose places name another thing of the folder. */
-const FILE_OF = { configuration: 'factory', foreman: 'worker', worker: 'worker' } as const
-type Written = keyof typeof FILE_OF
-const isWritten = (kind: Drawn): kind is Written => Object.hasOwn(FILE_OF, kind)
+/** The kinds of shape that make a file. */
+const WRITTEN = { configuration: null, foreman: null, worker: null, runner: null, webhook: null, skill: null } as const
+type Written = keyof typeof WRITTEN
+const isWritten = (kind: Drawn): kind is Written => Object.hasOwn(WRITTEN, kind)
 
 /** The kinds of shape that make no file: together with their lines they are the workflow in the file of the card. */
 type InWorkflow = 'start' | 'stage' | 'gate' | 'end'
@@ -175,17 +188,15 @@ const isInWorkflow = (kind: Drawn): kind is InWorkflow => Object.hasOwn(IN_WORKF
 /** The kinds of shape of which nothing is written yet. */
 export type NotYet = Exclude<Drawn, Written | InWorkflow>
 
-/** A fact of a written kind. `names`: its value is the name of another thing of the folder, and no such thing is written yet. */
+/** A fact of a written kind, with the form in which it stands in the file. */
 interface Place extends Fact {
-  names: boolean
+  form: FactForm
 }
 
-function placesOf(kind: Written): Place[] {
-  const naming = new Set(Object.values(NAMED_IN[FILE_OF[kind]]).flat())
-  return FIELDS[kind].facts.map(factOf).map((fact) => ({ ...fact, names: naming.has(fact.keys.join('.')) }))
-}
+/** The facts that a person gives a shape of a written kind: those that a folder draws on it, and for a skill the two of this road. */
+const placesOf = (kind: Written): Place[] => (kind === 'skill' ? SKILL_SAYS : FIELDS[kind].facts).map(factOf).map((fact) => ({ ...fact, form: formOf(kind, fact.name) }))
 
-const PLACES: Record<Written, readonly Place[]> = { configuration: placesOf('configuration'), foreman: placesOf('foreman'), worker: placesOf('worker') }
+const PLACES: Record<Written, readonly Place[]> = { configuration: placesOf('configuration'), foreman: placesOf('foreman'), worker: placesOf('worker'), runner: placesOf('runner'), webhook: placesOf('webhook'), skill: placesOf('skill') }
 
 /** The keys of the spec that the maker itself writes or judges by. */
 const VERSION = 'schemaVersion'
@@ -200,6 +211,7 @@ const HARNESS_NEEDS = ['type', 'model'] as const
 const ROLE = 'workerRole'
 const FOREMAN = 'foreman'
 const FENCE = '---'
+const [DESCRIPTION, PROMPT] = SKILL_SAYS
 
 const saysForeman = (role: string): boolean => isForeman({ name: '', file: '', settings: null, body: '', role })
 
@@ -213,11 +225,13 @@ interface Shape {
 /** A fact of a shape that has a key at its kind and says something. */
 interface Said extends Fact {
   says: string
+  /** It stands in the file without quotation marks. */
+  bare: boolean
 }
 
 /** Keys with their values as they are gathered for the printer. */
 interface Keys {
-  entries: Array<[key: string, value: string | Keys | { items: [] }]>
+  entries: Array<[key: string, value: string | YamlBare | Keys | { items: [] }]>
 }
 
 /** A file before it is printed: its path, the shape that it is the file of, and what it says. */
@@ -229,30 +243,38 @@ interface Draft {
   fenced: boolean
   /** The workflow that the file holds after its keys, under the key of the blueprint. */
   workflow?: YamlKeys
+  /** The text that the file holds after its settings. */
+  text?: string
 }
 
 /**
  * What a shape says under the keys of its kind, in the order of the table. A fact with another name and a
- * fact that says nothing are said as not written; a fact that names a thing which is not written yet, and a
- * value that a drawing would not show again, are refused.
+ * fact that says nothing are said as not written; a value that does not stand in the form of its fact is
+ * refused.
  */
 function factsSaid(kind: Written, shape: Shape, refused: Refused, notWritten: HandNotWritten[]): Said[] {
   const facts = shape.node.factory?.facts ?? {}
   const places = PLACES[kind]
   for (const fact of Object.keys(facts)) if (!places.some((place) => place.name === fact)) notWritten.push({ why: 'noPlace', shape: shape.name, fact })
   const said: Said[] = []
-  for (const { name, keys, names } of places) {
+  for (const { name, keys, form } of places) {
     const says = own(facts, name)
     if (typeof says !== 'string') continue
     if (says.trim() === '') notWritten.push({ why: 'emptyValue', shape: shape.name, fact: name })
-    else if (names) refused.add({ why: 'notWrittenYet', shape: shape.name, fact: name })
     else {
-      if (wordDrawn(says, 'fact') !== says) refused.add({ why: 'valueNotDrawn', shape: shape.name, fact: name })
-      said.push({ name, keys, says })
+      const why = formRefused(form, says)
+      if (why !== undefined) refused.add({ why, shape: shape.name, fact: name })
+      said.push({ name, keys, says, bare: standsBare(form) })
     }
   }
   return said
 }
+
+/** What a shape says under a fact, where it says something. */
+const saysBy =
+  (said: readonly Said[]) =>
+  (fact: string): string | undefined =>
+    said.find((one) => one.name === fact)?.says
 
 /** What a shape says of what does its work, under the keys `under` of its file: a model, and which parts of a harness. */
 function worksWith(said: readonly Said[], under: readonly string[]): { model: boolean; harness: string[] } {
@@ -260,8 +282,8 @@ function worksWith(said: readonly Said[], under: readonly string[]): { model: bo
   return { model: rest.some((keys) => keys.length === 1 && keys[0] === MODEL), harness: rest.flatMap((keys) => (keys.length === 2 && keys[0] === HARNESS ? [keys[1]] : [])) }
 }
 
-/** Lays a text under its keys, each level made where it is not there yet. */
-function lay(top: Keys, keys: readonly string[], text: string): void {
+/** Lays a text or a bare word under its keys, each level made where it is not there yet. */
+function lay(top: Keys, keys: readonly string[], text: string | YamlBare): void {
   let level = top
   for (const key of keys.slice(0, -1)) {
     const held = level.entries.find(([name]) => name === key)?.[1]
@@ -275,8 +297,13 @@ function lay(top: Keys, keys: readonly string[], text: string): void {
   level.entries.push([keys[keys.length - 1], text])
 }
 
-/** factory.yaml of the card: the version, the name on the card, no repository, the facts of the card under their keys, and the workflow where the drawing has one. */
-function cardFile(card: Shape, workflow: YamlKeys | undefined, refused: Refused, notWritten: HandNotWritten[]): Draft {
+/** Lays the facts of a shape under their keys, a number and a truth bare. */
+function layFacts(keys: Keys, said: readonly Said[]): void {
+  for (const fact of said) lay(keys, fact.keys, fact.bare ? { bare: fact.says } : fact.says)
+}
+
+/** factory.yaml of the card: the version, the name on the card, no repository, the facts of the card under their keys, the runner that its line leads to, and the workflow where the drawing has one. */
+function cardFile(card: Shape, runner: string | undefined, workflow: YamlKeys | undefined, refused: Refused, notWritten: HandNotWritten[]): Draft {
   const said = factsSaid('configuration', card, refused, notWritten)
   const { model, harness } = worksWith(said, [WORKER_DEFAULTS])
   if (model && harness.length > 0) refused.add({ why: 'modelAndHarness', shape: card.name })
@@ -293,13 +320,26 @@ function cardFile(card: Shape, workflow: YamlKeys | undefined, refused: Refused,
       [REPOSITORIES, { items: [] }],
     ],
   }
-  for (const fact of said) if (fact.name !== VERSION) lay(keys, fact.keys, fact.says)
+  layFacts(keys, said.filter((fact) => fact.name !== VERSION))
+  if (runner !== undefined) lay(keys, [WORKER_DEFAULTS, LEADS_TO.runner], runner)
   return { path: FACTORY_FILE, shape: card.name, keys, fenced: false, ...(workflow === undefined ? {} : { workflow }) }
 }
 
-/** The path of the worker.md of a name; nothing where the name is no name of a folder, which is refused. A slash is asked before a path is made. */
-function pathOf(name: string, most: number, refused: Refused): string | undefined {
-  const path = `workers/${name}/worker.md`
+/** The path of the file of a name, by the kind of its shape, from the folder's top or from `within`. */
+const PATH_OF: Record<Exclude<Written, 'configuration' | 'foreman'>, (name: string) => string> = {
+  worker: (name) => `workers/${name}/worker.md`,
+  runner: (name) => `runners/${name}.yaml`,
+  webhook: (name) => `webhooks/${name}.yaml`,
+  skill: (name) => `skills/${name}/SKILL.md`,
+}
+
+/**
+ * The path of the file of a shape; nothing where its name is no name of a folder or of a file, which is
+ * refused. A slash is asked before a path is made. `within`: the folder of the worker whose skill it is,
+ * made of a name that was asked here before.
+ */
+function pathOf(kind: keyof typeof PATH_OF, name: string, most: number, refused: Refused, within = ''): string | undefined {
+  const path = `${within}${PATH_OF[kind](name)}`
   if (name.trim() === '') refused.add({ why: 'nameEmpty', shape: name })
   else if (name.includes('/')) refused.add({ why: 'nameWithSlash', shape: name })
   else if (wordDrawn(name, 'name') !== name) refused.add({ why: 'nameNotDrawn', shape: name })
@@ -308,25 +348,51 @@ function pathOf(name: string, most: number, refused: Refused): string | undefine
   return undefined
 }
 
-/** The worker.md of the foreman or of a worker: its role and its facts under their keys. Nothing where its name gives no path. */
-function workerFile(kind: 'foreman' | 'worker', worker: Shape, most: number, refused: Refused, notWritten: HandNotWritten[]): Draft | undefined {
+/** The worker.md of the foreman or of a worker: its role, its facts under their keys and the runner that its line leads to. Nothing where its name gives no path. */
+function workerFile(kind: 'foreman' | 'worker', worker: Shape, runner: string | undefined, most: number, refused: Refused, notWritten: HandNotWritten[]): Draft | undefined {
   const said = factsSaid(kind, worker, refused, notWritten)
   const role = said.find((fact) => fact.name === ROLE)
   if (role !== undefined && (kind === 'foreman') !== saysForeman(role.says)) refused.add({ why: kind === 'foreman' ? 'foremanSaysOther' : 'workerSaysForeman', shape: worker.name, fact: ROLE })
   const { model, harness } = worksWith(said, [])
   if (model && harness.length > 0) refused.add({ why: 'modelAndHarness', shape: worker.name })
   const keys: Keys = { entries: kind === 'foreman' ? [[ROLE, FOREMAN]] : [] }
-  for (const fact of said) if (kind !== 'foreman' || fact !== role) lay(keys, fact.keys, fact.says)
-  const path = pathOf(worker.name, most, refused)
+  layFacts(keys, said.filter((fact) => kind !== 'foreman' || fact !== role))
+  if (runner !== undefined) lay(keys, [LEADS_TO.runner], runner)
+  const path = pathOf('worker', worker.name, most, refused)
   return path === undefined ? undefined : { path, shape: worker.name, keys, fenced: true }
 }
 
+/** The file of a runner or of a webhook: its facts under their keys, after what the spec asks of them together. Nothing where its name gives no path. */
+function plainFile(kind: 'runner' | 'webhook', shape: Shape, most: number, refused: Refused, notWritten: HandNotWritten[]): Draft | undefined {
+  const said = factsSaid(kind, shape, refused, notWritten)
+  for (const one of (kind === 'runner' ? runnerRefused : webhookRefused)(shape.name, saysBy(said))) refused.add(one)
+  const keys: Keys = { entries: [] }
+  layFacts(keys, said)
+  const path = pathOf(kind, shape.name, most, refused)
+  return path === undefined ? undefined : { path, shape: shape.name, keys, fenced: false }
+}
+
+/**
+ * SKILL.md of a skill: its name and its description between the fences, then its prompt and one line end.
+ * `within`: the folder of the worker whose skill it is; a skill of all workers stands at the folder's top.
+ * Nothing where its name gives no path.
+ */
+function skillFile(skill: Shape, within: string, most: number, refused: Refused, notWritten: HandNotWritten[]): Draft | undefined {
+  const says = saysBy(factsSaid('skill', skill, refused, notWritten))
+  const description = says(DESCRIPTION)
+  const prompt = says(PROMPT)
+  if (description === undefined) refused.add({ why: 'skillNoDescription', shape: skill.name })
+  const keys: Keys = { entries: [[NAME, skill.name], ...(description === undefined ? [] : [[DESCRIPTION, description] satisfies Keys['entries'][number]])] }
+  const path = pathOf('skill', skill.name, most, refused, within)
+  return path === undefined ? undefined : { path, shape: skill.name, keys, fenced: true, ...(prompt === undefined ? {} : { text: `${prompt}\n` }) }
+}
+
 /** The text of a file, or what the printer refuses of it. */
-function textOf({ keys, fenced, workflow }: Draft): string | Extract<YamlPrinted, { refused: unknown }> {
-  if (keys.entries.length === 0) return `${FENCE}\n${FENCE}\n`
+function textOf({ keys, fenced, workflow, text = '' }: Draft): string | Extract<YamlPrinted, { refused: unknown }> {
+  if (keys.entries.length === 0) return fenced ? `${FENCE}\n${FENCE}\n` : ''
   const printed = printYaml(workflow === undefined ? keys : { entries: [...keys.entries, [BLUEPRINT, workflow]] })
   if ('refused' in printed) return printed
-  return fenced ? `${FENCE}\n${printed.text}${FENCE}\n` : printed.text
+  return fenced ? `${FENCE}\n${printed.text}${FENCE}\n${text}` : printed.text
 }
 
 const NO_BYTES = new Uint8Array()
@@ -335,8 +401,8 @@ const isNoField = (one: NotWritten): one is NoField => one.why === 'noField'
 
 /**
  * The files of the factory folder of a drawing that keeps none: factory.yaml, with the workflow where the
- * drawing has one, and one worker.md for the foreman and for each worker, with what the drawing says and the
- * files do not; or what is refused, and then no file. The made files read back with nothing refused, nothing
+ * drawing has one, one worker.md for the foreman and for each worker, and one file for each runner, webhook
+ * and skill, with what the drawing says and the files do not; or what is refused, and then no file. The made files read back with nothing refused, nothing
  * found by the checks of the reader, and the workflow as it was drawn. It never throws, it looks at nothing
  * but the drawing, and its work grows with the count of the shapes and of the lines: each name and each line
  * is read once, and none where the drawing has more shapes of the pack than a folder has files.
@@ -344,15 +410,15 @@ const isNoField = (one: NotWritten): one is NoField => one.why === 'noField'
 export function folderByHand(doc: Pick<ArchDocument, 'nodes' | 'edges' | 'diagrams'>, limits: FactoryFolderLimits = FACTORY_FOLDER_LIMITS): FolderByHand {
   const nodes = Object.values(doc.nodes)
   const kinds = nodes.map((node) => KIND_OF.get(node.concept ?? ''))
-  // A skill is drawn with a shape of another pack: it is no shape of this one.
-  const ofThePack = kinds.filter((kind) => kind !== undefined && kind !== 'skill').length
+  // A skill is drawn with a shape of another pack: it makes a file, and alone it makes no factory.
+  const drawn = kinds.filter((kind) => kind !== undefined).length
   const refused = new Refused()
-  if (ofThePack === 0) refused.add({ why: 'holdsNoFactory' })
-  else if (ofThePack > limits.files) refused.add({ why: 'tooManyShapes', shapes: ofThePack })
+  if (!kinds.some((kind) => kind !== undefined && kind !== 'skill')) refused.add({ why: 'holdsNoFactory' })
+  else if (drawn > limits.files) refused.add({ why: 'tooManyShapes', shapes: drawn })
   if (refused.any) return refused.answer()
 
   const notWritten: HandNotWritten[] = []
-  const written: Record<Written, Shape[]> = { configuration: [], foreman: [], worker: [] }
+  const written: Record<Written, Shape[]> = { configuration: [], foreman: [], worker: [], runner: [], webhook: [], skill: [] }
   const inWorkflow: Record<InWorkflow, Shape[]> = { start: [], stage: [], gate: [], end: [] }
   for (const shape of nodes.map((node, nth): Shape => ({ name: node.label, node, kind: kinds[nth] }))) {
     if (shape.kind === undefined) refused.add({ why: 'notOfThePack', shape: shape.name })
@@ -368,17 +434,33 @@ export function folderByHand(doc: Pick<ArchDocument, 'nodes' | 'edges' | 'diagra
   for (const second of cards) refused.add({ why: 'secondCard', shape: second.name })
   for (const second of foremen) refused.add({ why: 'secondForeman', shape: second.name })
 
-  const workflow = workflowByHand({ starts: inWorkflow.start, stages: inWorkflow.stage, gates: inWorkflow.gate, ends: inWorkflow.end, foreman, workers: written.worker, lines: Object.values(doc.edges) }, FACTORY_DRAWING_LIMITS.lines)
+  const staff = foreman === undefined ? written.worker : [foreman, ...written.worker]
+  const parts = partLines({ card, workers: staff, runners: written.runner, skills: written.skill, lines: Object.values(doc.edges) })
+  for (const one of parts.refused) refused.add(one)
+  const workflow = workflowByHand({ starts: inWorkflow.start, stages: inWorkflow.stage, gates: inWorkflow.gate, ends: inWorkflow.end, foreman, workers: written.worker, lines: parts.rest }, FACTORY_DRAWING_LIMITS.lines, parts.written)
   for (const one of workflow.refused) refused.add(one)
   // The name of a stage stands in the file wherever a way on leads to it: it is asked alone, so that the stage itself is named.
   for (const { name } of workflow.blueprint?.drawn.stages ?? []) {
     const secret = looksSecret([{ path: FACTORY_FILE, bytes: encoder.encode(name) }])
     if (secret !== null) refused.add({ why: 'looksSecret', shape: name, looks: secret.looks })
   }
-  const drafts: Draft[] = card === undefined ? [] : [cardFile(card, workflow.blueprint?.keys, refused, notWritten)]
-  const workers = [...(foreman === undefined ? [] : [workerFile('foreman', foreman, limits.path, refused, notWritten)]), ...written.worker.map((worker) => workerFile('worker', worker, limits.path, refused, notWritten))]
-  for (const draft of workers) if (draft !== undefined) drafts.push(draft)
+  const drafts: Draft[] = card === undefined ? [] : [cardFile(card, parts.runnerOf.get(card), workflow.blueprint?.keys, refused, notWritten)]
+  /** The folder of each worker whose name gave a path: a skill of that worker stands in it. */
+  const folderOf = new Map<HandShape, string>()
+  for (const worker of staff) {
+    const draft = workerFile(worker === foreman ? 'foreman' : 'worker', worker, parts.runnerOf.get(worker), limits.path, refused, notWritten)
+    if (draft === undefined) continue
+    drafts.push(draft)
+    folderOf.set(worker, `workers/${worker.name}/`)
+  }
+  const plain = [...written.runner.map((runner) => plainFile('runner', runner, limits.path, refused, notWritten)), ...written.webhook.map((webhook) => plainFile('webhook', webhook, limits.path, refused, notWritten))]
+  const skills = written.skill.map((skill) => {
+    const worker = parts.workerOf.get(skill)
+    return skillFile(skill, (worker === undefined ? undefined : folderOf.get(worker)) ?? '', limits.path, refused, notWritten)
+  })
+  for (const draft of [...plain, ...skills]) if (draft !== undefined) drafts.push(draft)
   notWritten.push(...workflow.notWritten)
+  if (parts.withWords > 0) notWritten.push({ why: 'wordsToPart', lines: parts.withWords })
   const shapeAt = new Map(drafts.map((draft) => [draft.path, draft.shape]))
   /** The stage, or the start, that a line of the file of the card is written of; set once that file is printed with a workflow. */
   let inTheWorkflow: ((line: number) => string | undefined) | undefined

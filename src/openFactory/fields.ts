@@ -76,6 +76,13 @@ export const STAGE_SAYS = ['prompt', 'inputs', 'outputs'] as const
 /** The facts of a gate that a person gives it in a drawing made by hand, written under the keys of the spec of their names: a gate must say both. A table of that road alone. */
 export const GATE_SAYS = ['prompt', 'outputs'] as const
 
+/**
+ * The facts of a skill that a person gives it in a drawing made by hand: the first stands under its key in
+ * the settings of SKILL.md and says when a worker uses the skill, so a skill must say it; the second is the
+ * text of that file. A table of that road alone: a folder that is read draws no fact on a skill.
+ */
+export const SKILL_SAYS = ['description', 'prompt'] as const
+
 /** The names that the start and the end bear in a drawing of a folder: the labels of the two shapes of the pack. */
 export const UNNAMED = { start: 'Start', end: 'End' } as const
 

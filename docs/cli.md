@@ -74,7 +74,8 @@ would serve. Each command says where it worked: `"checkout" on http://127.0.0.1:
 **A file you name is looked at before it is read.** A folder or a device is refused in one sentence (exit 3),
 and so is a file that is too large (exit 4): a diagram's file of more than 300 MB, and a file of more than
 64 MB where a command reads a list of operations or of view actions, a scenario, a trace or an extension
-(what the server takes as one request). Standard input (`-`) is read up to the same 64 MB, and so is a pipe:
+(what the server takes as one request; the server refuses a list of view actions of more than 16 MB).
+Standard input (`-`) is read up to the same 64 MB, and so is a pipe:
 one with a name, or the shell's `<(…)`. The look does not bound the read: every file is read through one reader
 that counts the bytes as they come, so a file that grows while it is read, or one of which the system says no
 size, is refused at the same bound, and no more than the bound and one chunk of it is read. While it is read, a

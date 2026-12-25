@@ -530,8 +530,10 @@ A factory folder written in the Open Factory Spec may come from somebody else. `
   `nul` or one that ends with a dot, is not written. Where a write fails on the way, the answer names
   what was written and how many files were not. A factory that you drew by hand keeps no files: the
   command makes them from the names, the facts and the lines of the drawing. A name of a shape is asked
-  as the name of a folder before a path is made of it. The folder that you name must then be new or
-  empty, and nothing is written over: `--replace` is refused.
+  as the name of a folder or of a file before a path is made of it. The folder that you name must then
+  be new or empty, and nothing is written over: `--replace` is refused. The description and the
+  prompt of a Skill go into its `SKILL.md` as the drawing has them: read them before you give the folder
+  to an agent where the drawing came from somebody else.
 - **A file that looks like it holds a secret.** Superglass looks in the text of each file that would be kept
   for the usual forms of a secret, by the forms it knows. It also stops at a file that is named like a file
   of secrets, such as `credentials` or `server.pem`. Where it finds one the folder is not read, with

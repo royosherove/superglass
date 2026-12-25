@@ -21,10 +21,7 @@ import { acrossFindingSaid, filesRefusedSaid, firstNotWritten, KEPT_FOLDER, name
 
 /** The kinds of shape, as a refusal names one of which no file is written yet. */
 const KIND_SAID: Record<NotYet, string> = {
-  skill: 'a skill',
   automation: 'an automation',
-  webhook: 'a webhook',
-  runner: 'a runner',
   scorer: 'a scorer',
   benchmark: 'a benchmark',
 }
@@ -64,6 +61,24 @@ export function handRefusedSaid(one: HandRefused, command: string, limits: Facto
     case 'notWrittenYet':
       if ('fact' in one) return `${shape}: ${fact} names another part of the factory, and none is written yet. Clear that fact.`
       return `${shape}: ${KIND_SAID[one.kind]} is not written yet. Take the shape out of the drawing.`
+    case 'runnerLinesMany':
+      return `${shape}: more than one line to a runner. A shape runs on one runner: keep one line.`
+    case 'notWholeNumber':
+      return `${shape}: ${fact} is no whole number from 1 up, of nine digits at most. Type one, such as 4.`
+    case 'notTrueOrFalse':
+      return `${shape}: ${fact} says neither true nor false. Type one of the two words.`
+    case 'linuxNoImage':
+      return `${shape}: a runner of Linux with no dockerImage. Give it that fact, or say another os.`
+    case 'factOfOtherSystem':
+      return `${shape}: ${fact} does not go with the os of this runner. Clear that fact, or change os.`
+    case 'signatureNoScheme':
+      return `${shape}: authMode says signature, and no signatureScheme says which. Add that fact.`
+    case 'schemeNoSignature':
+      return `${shape}: a signatureScheme goes with the authMode signature alone. Clear it, or say signature.`
+    case 'skillNoDescription':
+      return `${shape}: a skill with no description. Give it the fact description: when a worker uses it.`
+    case 'skillWorkersMany':
+      return `${shape}: more than one line from a worker to this skill. Keep one, or none for all workers.`
     case 'noStart':
       return 'The drawing has stages and no Blueprint start. Add one, with a line to the first stage.'
     case 'noEnd':
@@ -187,6 +202,8 @@ export function handNotWrittenSaid(one: HandNotWritten): string {
       return `Not written: ${counted(one.lines, 'line')} between shapes. ${one.lines === 1 ? 'It says' : 'They say'} no part of a workflow: ${one.lines === 1 ? 'it stays' : 'they stay'} in the drawing.`
     case 'wordsToWorker':
       return `Not written: the words on ${counted(one.lines, 'line')} to a worker. Such a line says who does a stage, and no more.`
+    case 'wordsToPart':
+      return `Not written: the words on ${counted(one.lines, 'line')} to a runner or to a skill. Such a line says which one, and no more.`
     case 'endNames':
       return `Not written: the name of ${counted(one.shapes, 'shape')}. A start and an end are read back as ${UNNAMED.start} and ${UNNAMED.end}.`
     case 'noRepository':

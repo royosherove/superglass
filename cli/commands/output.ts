@@ -347,7 +347,8 @@ list of the recordings that the server keeps of the drawing, or one of those rec
                                    fact or a renamed shape changes and which folder or file moves (--json:
                                    each path with its size); nothing is written, no --format or --out. A
                                    drawing made by hand with the pack says the files that would be written
-                                   (card, foreman, workers, workflow), or by name each shape that stops it
+                                   (card, foreman, workers, workflow, runners, webhooks, skills), or by
+                                   name each shape that stops it
   --what open-factory --out <folder>
                                    writes that folder into <folder>, with the facts and the names that you
                                    changed, and says what it wrote; a file there that differs is written

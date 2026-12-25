@@ -76,6 +76,7 @@ const ROWS: Row[] = [
   { who: 'src/look', rule: PURE, never: EITHER_SIDE },
   { who: 'src/hoverFlow', rule: PURE, never: EITHER_SIDE },
   { who: 'src/freehand', rule: PURE, never: EITHER_SIDE },
+  { who: 'src/art/writtenForFormat.ts', rule: PURE, never: EITHER_SIDE },
   {
     who: 'src/definition',
     rule: 'is pure: of the model it reads types alone and nothing else outside itself; the interface, the commands, the list of imports, the API, the server, the command line and MCP alone read it',

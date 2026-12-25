@@ -306,11 +306,14 @@ blueprint:
 /** The kinds of shape that are written: the others, with their lines, are not yet. */
 const WRITTEN: ReadonlySet<string> = new Set((['configuration', 'foreman', 'worker', 'start', 'stage', 'gate', 'end'] as const).map((kind) => FIELDS[kind].concept))
 
+/** The same kinds with the three that are one file of plain values each: a runner, a webhook and a skill. */
+const WRITTEN_WITH_PARTS: ReadonlySet<string> = new Set([...WRITTEN, ...(['runner', 'webhook', 'skill'] as const).map((kind) => FIELDS[kind].concept)])
+
 /** An example without the shapes that are not written yet and their lines, each stage with a prompt, each gate with a prompt and outputs, and each of several ways on with words. */
-function workflowAlone(example: ArchDocument): ArchDocument {
+function workflowAlone(example: ArchDocument, written = WRITTEN): ArchDocument {
   const doc = structuredClone(example)
   for (const node of Object.values(doc.nodes)) {
-    if (!WRITTEN.has(node.concept ?? '')) delete doc.nodes[node.id]
+    if (!written.has(node.concept ?? '')) delete doc.nodes[node.id]
     else if (node.concept === FIELDS.stage.concept) node.factory = { ...node.factory, facts: { ...node.factory?.facts, prompt: `Do the work of ${node.label}.` } }
     else if (node.concept === FIELDS.gate.concept) node.factory = { ...node.factory, facts: { ...node.factory?.facts, prompt: `Ask a person at ${node.label}.`, outputs: 'yes or no' } }
   }
@@ -409,6 +412,38 @@ describe('superglass export <diagram> --what open-factory, of a hand-drawn facto
   })
 })
 
+describe('superglass export <diagram> --what open-factory, of an example with its runners, its webhooks and its skills', () => {
+  /** The example with the three kinds too: each skill says when it is used, and a webhook that is signed names its scheme. */
+  function withParts(example: ArchDocument): ArchDocument {
+    const doc = workflowAlone(example, WRITTEN_WITH_PARTS)
+    for (const node of Object.values(doc.nodes)) {
+      const facts = node.factory?.facts ?? {}
+      if (node.concept === FIELDS.skill.concept) node.factory = { ...node.factory, facts: { ...facts, description: `When ${node.label} is asked for.` } }
+      else if (node.concept === FIELDS.webhook.concept && facts.authMode === 'signature') node.factory = { ...node.factory, facts: { ...facts, signatureScheme: 'standard-webhooks' } }
+    }
+    return doc
+  }
+
+  it.each([
+    ['open-factory-ticket-line', 14, 14, 3],
+    ['open-factory-page-line', 18, 19, 4],
+  ])('writes the example %s with them, and the written folder is drawn again as that drawing, shapes and lines to the count', async (id, shapes, lines, parts) => {
+    const example = loadSample(id)
+    if (example === null) throw new Error(`no example ${id}`)
+    const doc = withParts(example)
+    const workspace = await workspaceOf(doc)
+    const answer = await exported(workspace, '--out', 'made')
+    expect([answer.exit, answer.out.split('\n').filter((one) => !one.startsWith('Not written:') && !one.startsWith('Files:') && !one.startsWith('Wrote ') && !one.startsWith('The factory folder of'))]).toEqual([EXIT.ok, []])
+    const file = path.join(workspace, 'again.superglass.json')
+    await said(['new', 'Again', '--from-open-factory', 'made', '--file', file], workspace)
+    const again = JSON.parse(await readFile(file, 'utf8')) as ArchDocument
+    expect(shapesOf(again)).toEqual(shapesOf(doc))
+    expect(linesOf(again)).toEqual(linesOf(doc))
+    const partsOf = Object.values(doc.nodes).filter((node) => WRITTEN_WITH_PARTS.has(node.concept ?? '') && !WRITTEN.has(node.concept ?? '')).length
+    expect([Object.keys(doc.nodes).length, Object.keys(doc.edges).length, partsOf]).toEqual([shapes, lines, parts])
+  })
+})
+
 describe('superglass export <diagram> --what open-factory, of a drawing that goes the road of before', () => {
   it('says of a drawing whose only shape of the kind is a skill that it holds no factory folder (exit 4), with --replace too', async () => {
     const workspace = await workspaceOf(drawn([['skill', 'Truing a wheel'], [null, 'Parts shelf']]))
@@ -448,5 +483,106 @@ describe('superglass export <diagram> --what open-factory, of a drawing that goe
     const answer = await said(['export', path.join(workspace, `${NAME}.superglass.json`), '--what', 'open-factory', '--dry-run'], workspace)
     if (Array.isArray(says)) expect(answer.out.split('\n').slice(0, 1)).toEqual(says)
     else expect(`${answer.out}${answer.err.split('\n')[0]}`).toMatch(says)
+  })
+})
+
+/** A watch of the stars: a card, a foreman and a worker with two runners, a webhook, a skill of all workers and a skill of the worker. */
+const WATCH = 'star-watch'
+const WATCH_SHAPES: Shape[] = [
+  ['configuration', 'Star watch', { 'workerDefaults.model': 'fable-large' }],
+  ['foreman', 'Night-lead'],
+  ['worker', 'Plate-reader', { model: 'fable-small' }],
+  ['runner', 'Cold-shed', { os: 'linux', dockerImage: 'sky-tools', vcpus: '4', memoryGb: '16' }],
+  ['runner', 'Glass-desk', { os: 'macos', 'mac.version': '15', computerUse: 'true' }],
+  ['webhook', 'Sky-alert', { authMode: 'signature', signatureScheme: 'standard-webhooks', secretName: 'ALERT_SIGNING' }],
+  ['skill', 'Star-chart', { description: 'How a chart of the night is read.', prompt: 'Read the chart from the top. Name each star once.' }],
+  ['skill', 'Lens-care', { description: 'When a lens is cleaned.', prompt: 'Wipe from the middle out.' }],
+]
+/** From the card, the foreman and the worker to a runner, the last with words, and from the worker to its skill. */
+const WATCH_LINES: Array<[number, number, string?]> = [[0, 3], [1, 4], [2, 3, 'when it is cold'], [2, 7]]
+const WATCH_FILES: Array<[path: string, text: string]> = [
+  ['factory.yaml', 'schemaVersion: "0.1"\nname: Star watch\nrepositories: []\nworkerDefaults:\n  model: fable-large\n  runner: Cold-shed\n'],
+  ['workers/Night-lead/worker.md', '---\nworkerRole: foreman\nrunner: Glass-desk\n---\n'],
+  ['workers/Plate-reader/worker.md', '---\nmodel: fable-small\nrunner: Cold-shed\n---\n'],
+  ['runners/Cold-shed.yaml', 'platform:\n  os: linux\n  linux:\n    dockerImage: sky-tools\ninstanceShape:\n  vcpus: 4\n  memoryGb: 16\n'],
+  ['runners/Glass-desk.yaml', 'platform:\n  os: macos\n  mac:\n    version: "15"\ncapabilities:\n  computerUse: true\n'],
+  ['webhooks/Sky-alert.yaml', 'authMode: signature\nsignatureScheme: standard-webhooks\nsecretName: ALERT_SIGNING\n'],
+  ['skills/Star-chart/SKILL.md', '---\nname: Star-chart\ndescription: How a chart of the night is read.\n---\nRead the chart from the top. Name each star once.\n'],
+  ['workers/Plate-reader/skills/Lens-care/SKILL.md', '---\nname: Lens-care\ndescription: When a lens is cleaned.\n---\nWipe from the middle out.\n'],
+]
+const WATCH_PATHS = WATCH_FILES.map(([file]) => file)
+const WATCH_DRY_RUN = [
+  'The factory folder of "Star watch", made from the drawing: 8 files, 674 bytes.',
+  `Files: ${WATCH_PATHS.join(', ')}.`,
+  'Not written: the words on 1 line to a runner or to a skill. Such a line says which one, and no more.',
+  'Not written: a repository. The drawing names none: add yours in factory.yaml.',
+]
+
+describe('superglass export <diagram> --what open-factory, of a factory with runners, a webhook and skills', () => {
+  const exportedWatch = (workspace: string, ...more: string[]) => said(['export', WATCH, '--what', 'open-factory', '--dir', workspace, ...more], workspace)
+  const watch = (): Promise<string> => workspaceOf(drawn(WATCH_SHAPES, WATCH_LINES), {}, WATCH)
+
+  it('says with --dry-run a file for each runner, webhook and skill, and makes no file anywhere', async () => {
+    const workspace = await watch()
+    const before = await everyFile(workspace)
+    expect(await exportedWatch(workspace, '--dry-run')).toEqual({ exit: EXIT.ok, out: WATCH_DRY_RUN.join('\n'), err: '' })
+    expect(JSON.parse((await exportedWatch(workspace, '--dry-run', '--json')).out)).toMatchObject({
+      files: WATCH_FILES.map(([file, text]) => ({ path: file, bytes: text.length })),
+      bytes: 674,
+      written: false,
+      notWritten: [{ why: 'wordsToPart', lines: 1 }, { why: 'noRepository' }],
+    })
+    expect(await everyFile(workspace)).toEqual(before)
+  })
+
+  it('writes with --out each file to the letter, and every new file of the disk lies under the folder that was named', async () => {
+    const workspace = await watch()
+    const before = await everyFile(workspace)
+    expect(await exportedWatch(workspace, '--out', 'out/watch')).toEqual({ exit: EXIT.ok, out: [...WATCH_DRY_RUN, `Wrote 8 files to out/watch: ${WATCH_PATHS.join(', ')}.`].join('\n'), err: '' })
+    const fresh = (await everyFile(workspace)).filter((one) => !before.includes(one))
+    expect(fresh.filter((one) => one !== 'out' && !one.startsWith(`out${path.sep}watch`))).toEqual([])
+    expect(fresh.filter((one) => one.endsWith('.md') || one.endsWith('.yaml')).map((one) => path.relative(path.join('out', 'watch'), one).split(path.sep).join('/'))).toEqual([...WATCH_PATHS].sort())
+    for (const [file, text] of WATCH_FILES) expect(await readFile(path.join(workspace, 'out', 'watch', file), 'utf8'), file).toBe(text)
+  })
+
+  it('refuses a second run into the same folder (exit 4) and moves no byte of it, and refuses --replace before the disk is looked at', async () => {
+    const workspace = await watch()
+    await exportedWatch(workspace, '--out', 'out/watch')
+    const stands = async (): Promise<Array<[string, number, number]>> => Promise.all((await everyFile(workspace)).map(async (one): Promise<[string, number, number]> => [one, (await stat(path.join(workspace, one))).size, (await stat(path.join(workspace, one))).mtimeMs]))
+    const before = await stands()
+    const again = await exportedWatch(workspace, '--out', 'out/watch')
+    expect([again.exit, again.out]).toEqual([EXIT.refused, ''])
+    expect(again.err).toContain('Nothing was written: out/watch is not empty.')
+    const replace = await exportedWatch(workspace, '--out', 'out/other', '--replace')
+    expect([replace.exit, replace.out, replace.err]).toEqual([EXIT.refused, '', 'superglass: --replace does not go with a factory that was drawn by hand: it is written into a new or an empty folder, and nothing is written over.'])
+    expect(await stands()).toEqual(before)
+  })
+
+  it('answers a runner, a webhook and a skill that cannot be written with a line for each, the name of the shape first (exit 4)', async () => {
+    const faulty: Shape[] = [WATCH_SHAPES[0], WATCH_SHAPES[1], ['runner', 'Cold-shed', { dockerImage: 'sky-tools', vcpus: 'four', memoryGb: '16' }], ['webhook', 'Sky-alert', { authMode: 'signature', secretName: 'ALERT_SIGNING' }], ['skill', 'Star-chart']]
+    const workspace = await workspaceOf(drawn(faulty), {}, WATCH)
+    const before = await everyFile(workspace)
+    expect(await exportedWatch(workspace, '--out', 'out/watch')).toEqual({
+      exit: EXIT.refused,
+      out: [
+        'Nothing is written: 3 things in the drawing stand in the way.',
+        '  Cold-shed: vcpus is no whole number from 1 up, of nine digits at most. Type one, such as 4.',
+        '  Sky-alert: authMode says signature, and no signatureScheme says which. Add that fact.',
+        '  Star-chart: a skill with no description. Give it the fact description: when a worker uses it.',
+      ].join('\n'),
+      err: '',
+    })
+    expect(JSON.parse((await exportedWatch(workspace, '--dry-run', '--json')).out).things.map((one: { kind: string; shape: string; fact?: string }) => [one.kind, one.shape, one.fact])).toEqual([
+      ['notWholeNumber', 'Cold-shed', 'vcpus'],
+      ['signatureNoScheme', 'Sky-alert', undefined],
+      ['skillNoDescription', 'Star-chart', undefined],
+    ])
+    expect(await everyFile(workspace)).toEqual(before)
+  })
+
+  it('docs/open-factory.md shows the dry run of that drawing and the file of one of its runners, to the letter', async () => {
+    const page = await readFile(fileURLToPath(new URL('../docs/open-factory.md', import.meta.url)), 'utf8')
+    expect(page).toContain(`$ superglass export ${WATCH} --what open-factory --dry-run\n${WATCH_DRY_RUN.join('\n')}\n\`\`\``)
+    expect(page).toContain(`\`runners/Cold-shed.yaml\`:\n\n\`\`\`yaml\n${WATCH_FILES[3][1]}\`\`\``)
   })
 })

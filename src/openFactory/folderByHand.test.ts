@@ -165,7 +165,7 @@ describe('the round trip loses nothing', () => {
 
 describe('what is refused whole: no file is given, and each thing bears the name of its shape', () => {
   const kept = (doc: Drawing): HandRefused[] => refusedOf(doc).kept
-  const NOT_YET = ['automation', 'webhook', 'runner', 'scorer', 'benchmark', 'skill'] as const
+  const NOT_YET = ['automation', 'scorer', 'benchmark'] as const
 
   it('answers a drawing with no shape of the pack, and one with a skill alone, by a kind of its own', () => {
     expect(refusedOf(drawing(shape(null, 'a sticky note')))).toEqual({ found: 1, kept: [{ why: 'holdsNoFactory' }] })
@@ -193,7 +193,7 @@ describe('what is refused whole: no file is given, and each thing bears the name
       ],
     ],
     ['a card of another version', () => drawing(card({ ...HARNESS, schemaVersion: '0.2' }), foreman()), [{ why: 'otherVersion', shape: 'Corner bakery', fact: 'schemaVersion' }]],
-    ['a card that names a runner for its scorers', () => drawing(card({ ...HARNESS, 'scorerDefaults.runner': 'big oven' }), foreman()), [{ why: 'notWrittenYet', shape: 'Corner bakery', fact: 'scorerDefaults.runner' }]],
+    ['a card that names a runner for its scorers', () => drawing(card({ ...HARNESS, 'scorerDefaults.runner': 'big oven' }), foreman()), [{ why: 'across', shape: 'Corner bakery', finding: { kind: 'runnerNotThere', file: 'factory.yaml', line: 9, name: 'big oven' } }]],
     ['a shape of no pack', () => drawing(card(), foreman(), shape(null, 'a sticky note')), [{ why: 'notOfThePack', shape: 'a sticky note' }]],
     ['a diagram inside a shape', () => ({ ...drawing(card(), foreman(), worker('dough mixer', {}, { explodesTo: 'inner' })), diagrams: { inner: {} as never } }), [{ why: 'diagramInside', shape: 'dough mixer' }]],
     ['a card with no name', () => drawing(card(HARNESS, ''), foreman()), [{ why: 'nameEmpty', shape: '' }]],
@@ -253,12 +253,12 @@ describe('what is refused whole: no file is given, and each thing bears the name
   })
 
   it('counts three things that are refused at once as three, in the fixed order of their kinds', () => {
-    const doc = drawing(worker('dough/mixer'), shape(null, 'a sticky note'), card(), shape('runner', 'big oven'), card(HARNESS, 'Second bakery'), foreman())
+    const doc = drawing(worker('dough/mixer'), shape(null, 'a sticky note'), card(), shape('automation', 'early bell'), card(HARNESS, 'Second bakery'), foreman())
     expect(refusedOf(doc)).toEqual({
       found: 4,
       kept: [
         { why: 'secondCard', shape: 'Second bakery' },
-        { why: 'notWrittenYet', shape: 'big oven', kind: 'runner' },
+        { why: 'notWrittenYet', shape: 'early bell', kind: 'automation' },
         { why: 'notOfThePack', shape: 'a sticky note' },
         { why: 'nameWithSlash', shape: 'dough/mixer' },
       ],

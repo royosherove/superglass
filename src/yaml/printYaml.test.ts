@@ -203,3 +203,34 @@ describe('what is not printed is refused by its name, and nothing is thrown', ()
     expect(printYaml(stranger(loop))).toMatchObject({ refused: 'deep' })
   })
 })
+
+describe('a bare word is a whole number or one of true and false', () => {
+  /** The value under the key `k` as the reader reads it back: its text, and whether it stood without quotation marks. */
+  function underK(value: YamlPrintable): { text: string; plain: boolean } {
+    const read = readYaml(printed(keys(['k', value])))
+    if ('refused' in read || read.value?.kind !== 'map' || read.value.entries[0].value.kind !== 'text') throw new Error(`no text: ${JSON.stringify(read)}`)
+    const { text, plain } = read.value.entries[0].value
+    return { text, plain }
+  }
+
+  it('prints a whole number and a truth bare, and the reader reads each back as that plain text', () => {
+    expect(printed(keys(['vcpus', { bare: '4' }], ['on', { bare: 'true' }], ['off', { bare: 'false' }]))).toBe('vcpus: 4\non: true\noff: false\n')
+    for (const word of ['0', '1', '4', '64', '123456789', '999999999999999', 'true', 'false']) expect(underK({ bare: word })).toEqual({ text: word, plain: true })
+  })
+
+  it('still prints the text 15 and the text true between quotation marks', () => {
+    expect(printed(keys(['version', '15'], ['word', 'true']))).toBe('version: "15"\nword: "true"\n')
+    expect(underK('15')).toEqual({ text: '15', plain: false })
+  })
+
+  it('refuses every other word by the name of the form, with the keys that lead to it', () => {
+    const lineBreak = String.fromCharCode(10)
+    const others = ['', ' ', '04', '00', '1e3', '-1', '+1', '1.5', '1_000', '0x10', 'True', 'TRUE', 'yes', 'no', 'null', '~', ' 4', '4 ', `4${lineBreak}x: 1`, '4 # five', '1'.repeat(16), '9'.repeat(400)]
+    for (const word of others) expect(printYaml(keys(['a', keys(['k', { bare: word }])])), JSON.stringify(word.slice(0, 20))).toEqual({ refused: 'bare', at: ['a', 'k'] })
+  })
+
+  it('refuses a bare word that is no text, and a bare word as the value of an item', () => {
+    for (const word of [4, true, null, undefined, ['4'], { bare: '4' }]) expect(printYaml(keys(['k', { bare: word } as unknown as YamlPrintable]))).toEqual({ refused: 'bare', at: ['k'] })
+    expect(printYaml(keys(['list', { items: [{ entries: [['k', { bare: '4' } as unknown as string]] }] }]))).toEqual({ refused: 'itemValue', at: ['list', '0', 'k'] })
+  })
+})

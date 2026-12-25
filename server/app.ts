@@ -90,6 +90,16 @@ export const foundByItself = (address: string, startedBy?: string): boolean => a
 export const DEFAULT_HOST = '127.0.0.1'
 /** Largest request body accepted. Diagrams may carry pictures, so this is generous. */
 export const DEFAULT_MAX_BODY = 64 * 1024 * 1024
+/**
+ * Largest body of a request that carries no diagram: an export, whose largest field is a script of 2 MB of text,
+ * and what a tab reports or is asked to show, which is lists of ids and short texts. A sender may indent either,
+ * and the ids of a drawing may be long: the bound leaves room for both.
+ */
+export const MOST_BODY_NO_DRAWING = 16 * 1024 * 1024
+/** What such a request is told when its body is larger. Raising `--max-body` would not help, so it is not named. */
+export const TOO_LARGE_NO_DRAWING = `The request body is larger than an export or a view request can be (${MOST_BODY_NO_DRAWING / 1024 / 1024} MB).`
+/** How long the rest of a refused body may stay away before the answer goes without it. */
+export const REFUSED_BODY_WAIT_MS = 10_000
 /** Version of the HTTP API described in docs/api.md. */
 export const API_VERSION = 1
 
@@ -196,11 +206,41 @@ export function answeringAlways(handle: (req: IncomingMessage, res: ServerRespon
   }
 }
 
-/** The JSON body of a request, or undefined when there is none. */
-async function readJson(req: IncomingMessage, limit: number): Promise<unknown> {
-  const tooLarge = (): HttpError =>
-    new HttpError(413, `The request body is larger than this server accepts (${Math.round(limit / 1024 / 1024)} MB). Start the server with a higher --max-body to raise the limit.`)
-  if (Number(req.headers['content-length'] ?? 0) > limit) {
+/**
+ * Reads the rest of a body that is refused and keeps none of it: a sender writes its whole body before it reads an
+ * answer. Done at the body's last byte, or once no byte has come for `REFUSED_BODY_WAIT_MS`.
+ */
+function readUnkept(req: IncomingMessage): Promise<void> {
+  return new Promise((resolve) => {
+    const done = (): void => {
+      clearTimeout(silence)
+      req.off('data', heard).off('end', done).off('close', done).off('error', done)
+      resolve()
+    }
+    let silence = setTimeout(done, REFUSED_BODY_WAIT_MS)
+    const heard = (): void => {
+      clearTimeout(silence)
+      silence = setTimeout(done, REFUSED_BODY_WAIT_MS)
+    }
+    req.on('data', heard).once('end', done).once('close', done).once('error', done)
+  })
+}
+
+/**
+ * The JSON body of a request, or undefined when there is none. A body of more than `limit` bytes is refused by the
+ * length that it declares, else as its bytes arrive, before any of it is parsed; `says` is what it is told. One
+ * that declares no more than `most` bytes is read to its end, unkept, before it is refused.
+ */
+async function readJson(
+  req: IncomingMessage,
+  limit: number,
+  says = `The request body is larger than this server accepts (${Math.round(limit / 1024 / 1024)} MB). Start the server with a higher --max-body to raise the limit.`,
+  most = limit,
+): Promise<unknown> {
+  const tooLarge = (): HttpError => new HttpError(413, says)
+  const declared = Number(req.headers['content-length'] ?? 0)
+  if (declared > limit) {
+    if (declared <= most) await readUnkept(req)
     // Not reading it would leave the client writing into a closed socket instead of reading the answer.
     req.resume()
     throw tooLarge()
@@ -442,6 +482,8 @@ function contentDisposition(filename: string): string {
 export async function startServer(options: ServerOptions = {}): Promise<RunningServer> {
   const host = options.host ?? DEFAULT_HOST
   const maxBody = options.maxBody ?? DEFAULT_MAX_BODY
+  /** The body of a request that carries no diagram, under the smaller of its own bound and the server's, in the sentence of that bound. */
+  const readWithoutDrawing = (req: IncomingMessage): Promise<unknown> => (maxBody <= MOST_BODY_NO_DRAWING ? readJson(req, maxBody) : readJson(req, MOST_BODY_NO_DRAWING, TOO_LARGE_NO_DRAWING, maxBody))
   const workspace = new Workspace(options.dir ?? variableValue(process.env, 'DIR') ?? 'diagrams')
   const appDir = path.resolve(options.appDir ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist'))
   // Someone who binds to every interface has chosen to be reachable by name; otherwise only local names are.
@@ -831,7 +873,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
 
     if (action === 'export') {
       allow('POST')
-      const body = (await readJson(req, maxBody)) ?? {}
+      const body = (await readWithoutDrawing(req)) ?? {}
       if (!isRecord(body)) throw new HttpError(400, 'Send { "format": "png", "options": { … } }.')
       // What is exported, and how, is read inside "options": a field beside it is refused, never left unread
       // (an agent that sent "what" beside "format" was answered with the diagram's own film).
@@ -892,7 +934,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           text: `${describeView(held?.view ?? null, stored.document)}${held ? keptOfSaid(tabsOn(id)) : ''}`,
         })
       }
-      const body = await readJson(req, maxBody)
+      const body = await readWithoutDrawing(req)
       if (method === 'PUT') {
         // A tab reporting what its person is looking at. The latest report is the one kept, but for one of a
         // page nobody looks at while a page that is looked at has just reported (./viewReach.ts).

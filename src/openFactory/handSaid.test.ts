@@ -29,12 +29,21 @@ const REFUSED: Array<[one: HandRefused, sentence: string]> = [
   [{ why: 'modelAndHarness', shape: 'Mixer' }, 'Mixer: names a model and a harness. A file takes one of the two: clear the other.'],
   [{ why: 'harnessInPart', shape: 'Bread-line', fact: 'workerDefaults.harness.type' }, 'Bread-line: its harness lacks workerDefaults.harness.type. Add that fact, or name a model alone.'],
   [{ why: 'otherVersion', shape: 'Bread-line', fact: 'schemaVersion' }, 'Bread-line: schemaVersion is not 0.1, the one version that is written. Clear that fact.'],
+  [{ why: 'runnerLinesMany', shape: 'Glaze-hand' }, 'Glaze-hand: more than one line to a runner. A shape runs on one runner: keep one line.'],
+  [{ why: 'notWholeNumber', shape: 'Kiln-box', fact: 'vcpus' }, 'Kiln-box: vcpus is no whole number from 1 up, of nine digits at most. Type one, such as 4.'],
+  [{ why: 'notTrueOrFalse', shape: 'Kiln-box', fact: 'computerUse' }, 'Kiln-box: computerUse says neither true nor false. Type one of the two words.'],
+  [{ why: 'linuxNoImage', shape: 'Kiln-box' }, 'Kiln-box: a runner of Linux with no dockerImage. Give it that fact, or say another os.'],
+  [{ why: 'factOfOtherSystem', shape: 'Kiln-box', fact: 'mac.version' }, 'Kiln-box: mac.version does not go with the os of this runner. Clear that fact, or change os.'],
+  [{ why: 'signatureNoScheme', shape: 'Order-bell' }, 'Order-bell: authMode says signature, and no signatureScheme says which. Add that fact.'],
+  [{ why: 'schemeNoSignature', shape: 'Order-bell' }, 'Order-bell: a signatureScheme goes with the authMode signature alone. Clear it, or say signature.'],
+  [{ why: 'skillNoDescription', shape: 'Wedging' }, 'Wedging: a skill with no description. Give it the fact description: when a worker uses it.'],
+  [{ why: 'skillWorkersMany', shape: 'Wedging' }, 'Wedging: more than one line from a worker to this skill. Keep one, or none for all workers.'],
   [{ why: 'noStart' }, 'The drawing has stages and no Blueprint start. Add one, with a line to the first stage.'],
   [{ why: 'noEnd' }, 'The drawing has stages and no Blueprint end. Add one, with a line from the last stage.'],
   [{ why: 'secondStart', shape: 'Side-door' }, 'Side-door: a second Blueprint start. A workflow has one: delete this shape.'],
   [{ why: 'secondEnd', shape: 'Shelf' }, 'Shelf: a second Blueprint end. A workflow has one: delete this shape.'],
   [{ why: 'noStage', shape: 'Start' }, 'Start: a start, an end or a gate with no stage. Add a Blueprint stage, or delete this shape.'],
-  [{ why: 'notWrittenYet', shape: 'Big-oven', kind: 'runner' }, 'Big-oven: a runner is not written yet. Take the shape out of the drawing.'],
+  [{ why: 'notWrittenYet', shape: 'Early-bell', kind: 'automation' }, 'Early-bell: an automation is not written yet. Take the shape out of the drawing.'],
   [{ why: 'notWrittenYet', shape: 'Mixer', fact: 'runner' }, 'Mixer: runner names another part of the factory, and none is written yet. Clear that fact.'],
   [{ why: 'notOfThePack', shape: 'Flour-store' }, 'Flour-store: not a shape of the pack Open Factory Spec. Take it out of the drawing.'],
   [{ why: 'diagramInside', shape: 'Packer' }, 'Packer: holds a diagram inside, which is not written yet. Take that diagram out.'],
@@ -88,6 +97,7 @@ const NOT_WRITTEN: Array<[one: HandNotWritten, sentence: string]> = [
   [{ why: 'noField', states: 2, accountIds: 0 }, 'Not written: the state of 2 shapes. A factory folder has no place for them: they stay in the drawing.'],
   [{ why: 'lines', lines: 4 }, 'Not written: 4 lines between shapes. They say no part of a workflow: they stay in the drawing.'],
   [{ why: 'wordsToWorker', lines: 2 }, 'Not written: the words on 2 lines to a worker. Such a line says who does a stage, and no more.'],
+  [{ why: 'wordsToPart', lines: 3 }, 'Not written: the words on 3 lines to a runner or to a skill. Such a line says which one, and no more.'],
   [{ why: 'endNames', shapes: 1 }, 'Not written: the name of 1 shape. A start and an end are read back as Start and End.'],
   [{ why: 'noRepository' }, 'Not written: a repository. The drawing names none: add yours in factory.yaml.'],
 ]
@@ -105,7 +115,7 @@ describe('what stands in the way of a factory that was drawn by hand', () => {
   })
 
   it('has a sentence for each of the kinds that the maker keeps', () => {
-    expect(new Set(REFUSED.map(([one]) => one.why)).size).toBe(56)
+    expect(new Set(REFUSED.map(([one]) => one.why)).size).toBe(65)
   })
 
   it('gives each new sentence 90 letters of its own at the most, and counts the ones of today', () => {
@@ -121,7 +131,7 @@ describe('what stands in the way of a factory that was drawn by hand', () => {
     // With one plain name of 60 letters a new sentence is 150 at the most: two lines of a terminal of 80 columns.
     const long = 'M'.repeat(60)
     expect(said({ why: 'tooLarge', shape: long })).toHaveLength(60 + 85)
-    expect(NOT_WRITTEN.map(([one, sentence]) => ownLetters(one, sentence))).toEqual([81, 60, 101, 94, 94, 84, 77])
+    expect(NOT_WRITTEN.map(([one, sentence]) => ownLetters(one, sentence))).toEqual([81, 60, 101, 94, 94, 101, 84, 77])
     expect(handNotWrittenSaid({ why: 'noField', states: 1000, accountIds: 1000 })).toHaveLength(140)
     expect(handNotWrittenSaid({ why: 'noPlace', shape: long, fact: 'f'.repeat(60) })).toHaveLength(201)
   })
@@ -146,13 +156,13 @@ describe('what stands in the way of a factory that was drawn by hand', () => {
   })
 
   it('answers --json with the kind, the shape, the fact and the sentence of each thing, and nothing that a check found as it found it', () => {
-    const kept = [REFUSED[6], REFUSED[54], REFUSED[59], REFUSED[4]].map(([one]) => one)
+    const kept = [REFUSED[6], REFUSED[63], REFUSED[68], REFUSED[4]].map(([one]) => one)
     expect(handRefusedAnswer({ found: 30, kept }, COMMAND)).toEqual({
       found: 30,
       things: [
         { kind: 'workerSaysForeman', shape: 'Mixer', fact: 'workerRole', sentence: REFUSED[6][1] },
-        { kind: 'looksSecret', shape: 'Mixer', sentence: REFUSED[54][1] },
-        { kind: 'spec', shape: 'Bread-line', sentence: REFUSED[59][1] },
+        { kind: 'looksSecret', shape: 'Mixer', sentence: REFUSED[63][1] },
+        { kind: 'spec', shape: 'Bread-line', sentence: REFUSED[68][1] },
         { kind: 'noForeman', sentence: REFUSED[4][1] },
       ],
     })

@@ -145,7 +145,8 @@ describe('the colours and the lines of a draw.io file', () => {
     expect(nodes.map((node) => node.style)).toEqual([...forms.slice(0, 7).map(() => own('box')), { ...own('box'), fill: '#fff', stroke: '#fff' }, own('box')])
     expect(edges[0].style).toEqual(createEdge({ source: 'n1', target: 'n2' }).style)
     expect(leftOut).toEqual([{ kind: 'styles', count: 10 }])
-    expect(JSON.stringify(doc)).not.toMatch(/red|light-dark|rgb|url|javascript|ggg|12345/)
+    // Without the id of the drawing: it is made by chance and may spell one of these words.
+    expect(JSON.stringify({ ...doc, id: '' })).not.toMatch(/red|light-dark|rgb|url|javascript|ggg|12345/)
   })
 
   it('counts nothing where a style names no colour of its own: none, default or nothing', async () => {

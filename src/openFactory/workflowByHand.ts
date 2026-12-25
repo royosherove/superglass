@@ -14,7 +14,7 @@ import { mapOf, valueOf } from './value'
  * stage to a stage, to itself or to the end, is a way on, in the order of the lines; its words say when it is
  * taken. A line from a stage to the foreman or to a worker says who does the stage. A line from a stage to a
  * gate lays the gate under that stage, in the order of the lines; its words say when the gate opens. Every
- * other line is counted and not written. A drawing may be a stranger's: each line is read once and each part
+ * other line that is handed over is counted and not written. A drawing may be a stranger's: each line is read once and each part
  * of it is asked before it is read; a name becomes a key only through the printer, and nothing is worded here.
  */
 
@@ -112,7 +112,8 @@ type Role = 'start' | 'stage' | 'gate' | 'end' | 'worker'
 const OF_ANOTHER_KIND = /^(?:[0-9+\-.~=]|(?:y|yes|n|no|true|false|on|off|null)$)/i
 
 /** Whether a text holds a mark that a drawing does not show, by the rule of the labels; a line break stays, and so does the length. */
-const holdsNotSeen = (text: string): boolean => labelSigns(text) !== text
+/** Whether a text holds a mark that a drawing does not show. */
+export const holdsNotSeen = (text: string): boolean => labelSigns(text) !== text
 
 /** Why the name of a stage is no name of a stage; `taken`: the names of the stages before it. */
 function nameRefused(name: string, taken: ReadonlySet<string>): 'nameEmpty' | 'stageNameWithSlash' | 'stageNameKept' | 'nameNotDrawn' | 'nameOfAnotherKind' | 'stageTwice' | undefined {
@@ -171,12 +172,17 @@ function gateWritten(gate: HandShape, waits: readonly Waits[], refused: Workflow
 /**
  * The workflow of a drawing: the keys of its blueprint, or each thing that is refused, with what is said and
  * not written. `most`: the lines that a drawing of the written folder may have: each way on, each line to a
- * gate and one line for each stage. It never throws, walks the lines once and asks no name of a shape again.
+ * gate, one line for each stage, and the `already` lines that other files of the folder say. It never throws,
+ * walks the lines once and asks no name of a shape again.
  */
-export function workflowByHand({ starts, stages, gates, ends, foreman, workers, lines }: HandDrawn, most: number): WorkflowByHand {
+export function workflowByHand({ starts, stages, gates, ends, foreman, workers, lines }: HandDrawn, most: number, already = 0): WorkflowByHand {
   const refused: WorkflowRefused[] = []
   const notWritten: StageNotWritten[] = []
-  if (starts.length + stages.length + gates.length + ends.length === 0) return { refused, notWritten, left: lines.length === 0 ? [] : [{ why: 'lines', lines: lines.length }] }
+  const count = { lines: 0, wordsToWorker: 0, drawnAgain: stages.length + already }
+  if (starts.length + stages.length + gates.length + ends.length === 0) {
+    if (count.drawnAgain > most) refused.push({ why: 'tooManyLines', lines: count.drawnAgain, most })
+    return { refused, notWritten, left: lines.length === 0 ? [] : [{ why: 'lines', lines: lines.length }] }
+  }
 
   const [start, ...moreStarts] = starts
   const [end, ...moreEnds] = ends
@@ -210,7 +216,6 @@ export function workflowByHand({ starts, stages, gates, ends, foreman, workers, 
     if (held === undefined) into.set(shape, [one])
     else held.push(one)
   }
-  const count = { lines: 0, wordsToWorker: 0, drawnAgain: stages.length }
   for (const line of lines) {
     const from = at.get(line?.source?.nodeId)
     const to = at.get(line?.target?.nodeId)

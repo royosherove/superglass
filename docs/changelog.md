@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- An export request or a list of view actions sent to the server may weigh 16 MB. A larger one is
+  refused in one sentence, and the command line always shows that sentence.
+- A factory that you drew by hand with the Open Factory Spec shapes is written out with its Factory
+  runners, Webhook sources and Skills too: `superglass export DIAGRAM --what open-factory --out FOLDER`
+  writes `runners/NAME.yaml`, `webhooks/NAME.yaml` and a `SKILL.md` for each. A line to a runner says
+  where a worker runs, and a line from a worker to a Skill makes it the skill of that worker. A drawing
+  with a Factory automation, a Scorer or a Factory benchmark is still refused.
 - A saved recording can show what you pointed at. While you record, rest the pointer on a shape or
   a connector, or click a loop to pick it; press "Save…" and, in the Export window, turn on the
   tick Handles (it reads Handles and grid for a drawing that shows its grid). The video then

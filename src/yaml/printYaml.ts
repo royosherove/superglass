@@ -3,10 +3,10 @@ import type { YamlLimits } from './limits'
 import { isPlainKey, writtenAs } from './patch'
 
 /**
- * The app's own printer of YAML: a counted part of what the reader reads. A text, keys with their values in
- * their order, a list of nothing, and a list whose items are keys with texts; whatever else is handed is
- * refused by its name. A text is printed in the one form of quotation marks that a patch writes, so the reader
- * reads back that very text.
+ * The app's own printer of YAML: a counted part of what the reader reads. A text, a bare word, keys with their
+ * values in their order, a list of nothing, and a list whose items are keys with texts; whatever else is handed
+ * is refused by its name. A text is printed in the one form of quotation marks that a patch writes, so the
+ * reader reads back that very text.
  */
 
 /** Keys with their values, in the order in which they are printed: pairs, never an object, so a key may be any word. */
@@ -19,17 +19,23 @@ export interface YamlItem {
   entries: ReadonlyArray<readonly [key: string, value: string]>
 }
 
-/** What is printed: a text, keys with their values, or a list: of nothing, or of items. */
-export type YamlPrintable = string | YamlKeys | { items: readonly YamlItem[] }
+/** A word that stands without quotation marks, so that every reader of YAML takes it for a whole number or for a truth. */
+export interface YamlBare {
+  bare: string
+}
+
+/** What is printed: a text, a bare word, keys with their values, or a list: of nothing, or of items. */
+export type YamlPrintable = string | YamlBare | YamlKeys | { items: readonly YamlItem[] }
 
 /**
  * Why nothing is printed. `notPrinted`: something that is no text, no keys and no list. `listOfTexts`: an item
  * of a list is a text. `listInList`: an item of a list is a list. `itemValue`: a value of an item is no text.
- * `emptyMapping`: keys, or an item, with no entry. `key`: the reader would not read the key back as that key.
+ * `bare`: a bare word that is no whole number and neither true nor false. `emptyMapping`: keys, or an item,
+ * with no entry. `key`: the reader would not read the key back as that key.
  * `keyTwice`: the key stands twice at its level. `text`: no form says the text so that it reads back. `deep`:
  * more levels than the reader reads.
  */
-export type YamlPrintRefused = 'notPrinted' | 'listOfTexts' | 'listInList' | 'itemValue' | 'emptyMapping' | 'key' | 'keyTwice' | 'text' | 'deep'
+export type YamlPrintRefused = 'notPrinted' | 'listOfTexts' | 'listInList' | 'itemValue' | 'bare' | 'emptyMapping' | 'key' | 'keyTwice' | 'text' | 'deep'
 
 /** The printed text, each key on a line of its own; or what was refused, with the keys that lead to it from the top, an item by its number. */
 export type YamlPrinted = { text: string } | { refused: YamlPrintRefused; at: string[] }
@@ -46,6 +52,9 @@ const OF_ANOTHER_KIND: ReadonlySet<string> = new Set(['y', 'yes', 'n', 'no', 'tr
 
 /** Whether a text may stand without quotation marks: every reader then reads it as that text. */
 const staysAText = (text: string): boolean => WORDS.test(text) && !text.includes('---') && !OF_ANOTHER_KIND.has(text.toLowerCase())
+
+/** The one form of a bare word: true, false, or a whole number in digits alone with no leading nought, which every reader holds without loss. */
+const BARE = /^(?:true|false|0|[1-9][0-9]{0,14})$/
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
@@ -103,6 +112,9 @@ function linesOf(keys: unknown, depth: number, at: readonly string[], lines: str
       const written = textWritten(value)
       if (written === undefined) return { refused: 'text', at: here }
       lines.push(`${line} ${written}`)
+    } else if (isObject(value) && Object.hasOwn(value, 'bare')) {
+      if (typeof value.bare !== 'string' || !BARE.test(value.bare)) return { refused: 'bare', at: here }
+      lines.push(`${line} ${value.bare}`)
     } else if (isList(value)) {
       if (value.items.length === 0) lines.push(`${line} []`)
       else {

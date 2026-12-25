@@ -255,9 +255,9 @@ with that name and its file, and leaves it. Remove it yourself; the file stays a
 
 A drawing that was not made from a folder can be written out too, if you drew it with the shapes of the
 Open Factory Spec pack. The Factory configuration becomes `factory.yaml`, and the Foreman and each Factory
-worker become a `worker.md`. A workflow that you drew goes into `factory.yaml` too (see below). A drawing
-with another shape of the pack, such as a Factory runner or a Factory automation, is refused: the answer
-names the shape. Look first:
+worker become a `worker.md`. A workflow that you drew goes into `factory.yaml` too, and each Factory
+runner, Webhook source and Skill becomes a file of its own (see below). A drawing with a Factory
+automation, a Scorer or a Factory benchmark is refused: the answer names the shape. Look first:
 
 ```bash
 $ superglass export bike-workshop --what open-factory --dry-run
@@ -355,6 +355,45 @@ A workflow that the files cannot hold is refused with one line for each shape: a
 way on or no worker, a second start or end, or a stage whose name holds a slash, stands twice or is one of
 `start`, `end` and `foreman`. Superglass reads its own files back first: where the folder would not be
 drawn again as the same workflow, nothing is written and the answer names the stage.
+
+A Factory runner, a Webhook source and a Skill each become one file, named after the shape:
+
+| Shape | File | Facts |
+| --- | --- | --- |
+| Factory runner | `runners/NAME.yaml` | `dockerImage`, unless `os` says `macos` or `windows`. `vcpus` and `memoryGb` go together and are whole numbers. `computerUse` is `true` or `false`. |
+| Webhook source | `webhooks/NAME.yaml` | `secretName`. `signatureScheme` when `authMode` says `signature`, and only then. `enabled` is `true` or `false`. |
+| Skill | `skills/NAME/SKILL.md` | `description`: when a worker uses the skill. The fact `prompt` becomes the text of the file. |
+
+- A line from the Factory configuration, the Foreman or a Factory worker to a Factory runner says where
+  that shape runs. From the Factory configuration it is the runner of all workers. Draw one such line
+  from a shape at most.
+- A line from the Foreman or a Factory worker to a Skill makes it the skill of that worker alone, in
+  `workers/WORKER/skills/NAME/SKILL.md`. A Skill with no such line is for all workers.
+- Words on these lines are not written.
+
+```bash
+$ superglass export star-watch --what open-factory --dry-run
+The factory folder of "Star watch", made from the drawing: 8 files, 674 bytes.
+Files: factory.yaml, workers/Night-lead/worker.md, workers/Plate-reader/worker.md, runners/Cold-shed.yaml, runners/Glass-desk.yaml, webhooks/Sky-alert.yaml, skills/Star-chart/SKILL.md, workers/Plate-reader/skills/Lens-care/SKILL.md.
+Not written: the words on 1 line to a runner or to a skill. Such a line says which one, and no more.
+Not written: a repository. The drawing names none: add yours in factory.yaml.
+```
+
+A whole number and `true` or `false` stand in the file without quotation marks, as in
+`runners/Cold-shed.yaml`:
+
+```yaml
+platform:
+  os: linux
+  linux:
+    dockerImage: sky-tools
+instanceShape:
+  vcpus: 4
+  memoryGb: 16
+```
+
+When you draw the written folder again with `superglass new --from-open-factory`, a skill comes back
+with its name and its line. Its description and its prompt are read in its `SKILL.md` after that.
 
 ## What is read
 
