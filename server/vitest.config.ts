@@ -15,7 +15,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     // No test asks npm's registry for a newer version, and none meets a key for a speech service that the person who runs them has set: an empty key is no key.
-    env: { [variableWritten('NO_UPDATE_CHECK')]: '1', ...Object.fromEntries(variableNames('ELEVENLABS_API_KEY').map((name) => [name, ''])) },
+    env: { [variableWritten('NO_UPDATE_CHECK')]: '1', ...Object.fromEntries((['ELEVENLABS_API_KEY', 'CARTESIA_API_KEY'] as const).flatMap((key) => variableNames(key)).map((name) => [name, ''])) },
     include: ['server/**/*.test.ts', 'cli/**/*.test.ts', 'mcp/**/*.test.ts'],
     testTimeout: 30_000,
     hookTimeout: 30_000,

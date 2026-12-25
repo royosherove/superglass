@@ -14,12 +14,11 @@ describe('the table of ways: the three switches of the page', () => {
     expect(Object.keys(AGENT_WAYS.owed)).not.toContain(id)
   })
 
-  it('leaves the rows of the luck of a run owed, and no row under the word page', () => {
-    expect(Object.keys(AGENT_WAYS.owed)).toEqual(expect.arrayContaining(['run.luck.worst', 'run.luck.typical', 'run.luck.best', 'run.luck.own']))
+  it('leaves no row owed under the word page', () => {
     expect(Object.values(AGENT_WAYS.owed).filter((word) => (word as string) === 'page')).toEqual([])
   })
 
-  it('leaves 28 rows owed', () => {
-    expect(Object.keys(AGENT_WAYS.owed)).toHaveLength(28)
+  it('leaves 23 rows owed', () => {
+    expect(Object.keys(AGENT_WAYS.owed)).toHaveLength(23)
   })
 })

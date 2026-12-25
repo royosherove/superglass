@@ -31,11 +31,12 @@ import { BASIC_ONLY, clipSendsWave, endPlayingAlone, flowAtRest, linesWhileFlowi
 import { programBegins } from './byProgram'
 import { FREE_HAND, handBusySaid, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
+import { applyLuck, LUCK_SAID, lucksBehindLater } from './luckAsked'
 import { applyRaise } from './raiseAsked'
 import { applyBurst, applyRoute, applySendOne } from './sendAsked'
 import { applyRecord, recordNow } from './recordAsked'
 import { applySpeed, letWorkGo } from './speedAsked'
-import { applySwitch } from './switchAsked'
+import { applySwitch, switchesStand } from './switchAsked'
 import { applyOpen } from './windowDoors'
 import { WOULD_FORGET_PERSONS_TAKE, wouldForgetPersonsTake } from './takeBeganBy'
 import { recordedInHand } from './recordedInHand'
@@ -273,6 +274,7 @@ export function currentViewState(): ViewState {
     following: !recorded && run.run && run.followCase !== null ? workName(doc, run.run, run.followCase) : null,
     picked: recorded ? null : plateWords(),
     toFix: run.advice.filter((finding) => finding.level !== 'hint').length,
+    switches: switchesStand(ui),
     ...(bottleneck === null ? {} : { bottleneck }),
     ...(waiting === null ? {} : { waiting }),
     ...(flow === null ? {} : { flow }),
@@ -753,9 +755,10 @@ export async function applyAndTell(actions: readonly unknown[], hand?: HandAnswe
   // What a program selects is not a person's doing: whoever tells the two apart asks ./byProgram.ts.
   const done = programBegins()
   let before = openedNow()
+  const behindLaterLuck = lucksBehindLater(actions)
   const applied: Applied[] = []
   try {
-    for (const action of actions) {
+    for (const [at, action] of actions.entries()) {
       if (heldForTalk([action])) {
         applied.push({ understood: true, did: HELD_PRESENTING })
         continue
@@ -763,6 +766,10 @@ export async function applyAndTell(actions: readonly unknown[], hand?: HandAnswe
       // The person may begin a take while the list is on its way: an action that would forget it is refused where it comes, and the others are judged each by itself.
       if (wouldForgetPersonsTake([action])) {
         applied.push(FORGETS_TAKE)
+        continue
+      }
+      if (behindLaterLuck(at)) {
+        applied.push({ understood: true, did: LUCK_SAID.later })
         continue
       }
       // The person may take the stage while a flight is waited for: the hand is asked again before each, and a flight that finds it busy still is dropped by itself.
@@ -1022,16 +1029,18 @@ function playedAlone(): string | null {
  * but for a `pause` of a wave that a clip films, which is refused with its sentence until the clip is made.
  * Where the pick brought back a layer that the person had hidden themselves, the answer says so too, as `show`
  * says it. The verbs `speed` and `allWork` play nothing and answer a sentence of their own (./speedAsked.ts),
- * and so do `sendOne`, `route` and `stepOnly` (./sendAsked.ts).
+ * and so do `sendOne`, `route` and `stepOnly` (./sendAsked.ts) and `luck` (./luckAsked.ts).
  */
 async function applyPlayback(a: Record<string, unknown>): Promise<boolean | string> {
   // The verbs that play nothing stand alone, here as at the reader: beside anything else nothing is done.
-  const playsNothing = a.do === 'speed' || a.do === 'allWork' || a.do === 'sendOne' || a.do === 'route' || a.do === 'stepOnly'
-  if ((playsNothing || a.speed !== undefined) && (['beat', 'time', 'follow', 'pick'].some((field) => a[field] !== undefined) || (a.do === 'speed') !== (a.speed !== undefined))) return false
+  const playsNothing = a.do === 'speed' || a.do === 'allWork' || a.do === 'sendOne' || a.do === 'route' || a.do === 'stepOnly' || a.do === 'luck'
+  const wordsFit = (a.do === 'speed') === (a.speed !== undefined) && (a.do === 'luck') === (a.luck !== undefined)
+  if (!wordsFit || (playsNothing && ['beat', 'time', 'follow', 'pick'].some((field) => a[field] !== undefined))) return false
   if (a.do === 'speed') return applySpeed(a.speed)
   if (a.do === 'allWork') return letWorkGo()
   if (a.do === 'sendOne') return applySendOne()
   if (a.do === 'route' || a.do === 'stepOnly') return applyRoute(a.do === 'route')
+  if (a.do === 'luck') return applyLuck(a.luck)
   // Playback belongs to the AI factory interface: in Basic there is no run to play.
   if (useUI.getState().appMode !== 'factory') return true
   const pick = typeof a.pick === 'string' && a.pick.trim() !== '' ? a.pick : null

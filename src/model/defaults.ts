@@ -3,11 +3,11 @@ import type { ShapeParts } from '../solid/parts'
 import { baseOf, solidOf } from '../solid/solid'
 import { fallbackTile } from '../art/tile'
 import { AWS_CATEGORY_TABLE, AWS_ROWS, awsWording } from './aws'
-import type { AwsRow } from './aws'
 import { AWS_RESOURCE_ROWS, awsResourceName } from './awsResources'
 import { cfnConcept } from './cfnConcepts'
 import { hasGlyph } from '../glyphs'
 import { isCopiedShapeId } from '../packs/id'
+import { shapesOfRows } from '../packs/rowsAsShapes'
 import { shippedPacks, shippedTable } from '../packs/shipped'
 import type { ShapeSaid } from '../packs/shape'
 import { shapesInOrder, takePack } from '../packs/take'
@@ -424,48 +424,40 @@ export const CONCEPTS: ConceptSpec[] = shapesInOrder(SHIPPED_PACKS)
 /** AWS's categories in the order the AWS part of the library lists them, each with AWS's colour of it. */
 export const AWS_CATEGORIES: ReadonlyArray<{ name: string; colour: Color }> = AWS_CATEGORY_TABLE.map(([name, colour]) => ({ name, colour }))
 
-/** One row of AWS's table as a concept, in the app's wording. A row that runs like a zone is a zone, in a zone's own colour. */
-function awsConcept([id, awsName, awsLabel, awsShort, category, like, awsHint]: AwsRow): ConceptSpec {
-  const name = awsWording(awsName)
-  const as = CONCEPTS.find((concept) => concept.id === like)
-  const colour = AWS_CATEGORY_TABLE.find((entry) => entry[0] === category)?.[1]
-  const spec: ConceptSpec = {
-    id,
-    name,
-    group: as?.group ?? 'Architecture',
-    kind: as?.kind ?? 'roundedBox',
-    label: awsLabel === '' ? name : awsWording(awsLabel),
-    hint: awsWording(awsHint),
-    aws: { category, like, short: awsWording(awsShort) },
-  }
-  if (colour && spec.kind !== 'zone') spec.style = { fill: colour }
-  if (as?.size) spec.size = as.size
-  if (as?.sim) spec.sim = as.sim
-  return spec
-}
+/**
+ * The rows of AWS's table as shapes, read once by the loader of rows, after `CONCEPTS`: each row passes the
+ * reader of a shape's file, as a file of a pack does. A row runs as a shape of the catalogue, whatever folder
+ * that shape is in, and never as a row: the shapes a row can be like are one table, made here for all rows.
+ */
+const LIKED_BY_A_ROW = new Map(CONCEPTS.map((concept) => [concept.id, concept]))
+const AWS_SHAPES = shapesOfRows(
+  { services: AWS_ROWS, parts: AWS_RESOURCE_ROWS },
+  { ...SHAPE_LISTS, shipped: (id) => LIKED_BY_A_ROW.get(id) },
+  { wording: awsWording, partName: awsResourceName, colours: new Map(AWS_CATEGORY_TABLE) },
+)
 
 /**
  * AWS's services and their parts as concepts, a list of its own beside `CONCEPTS` (which stays what it is), made
- * from the one table in aws.ts, in the order the AWS part of the library lists them. The table's texts are AWS's
+ * from the rows of the one table, in the order the AWS part of the library lists them. The table's texts are AWS's
  * own; a concept says them in the app's wording (`awsWording`). Where a concept is shelved
  * (`aws.category`) is AWS's; what it is in a factory is the concept it runs like: its group, its basic shape, its
  * size and Basic's flow behaviour are that concept's. In Classic its colour is AWS's colour of its category.
  */
-export const AWS_CONCEPTS: ConceptSpec[] = AWS_ROWS.map(awsConcept)
-
-/** What a service of AWS is called under a shape, by AWS's whole name of it in the table ("Amazon Simple Storage Service" is "Amazon S3"). */
-const awsLabels = new Map(AWS_ROWS.map(([, name, label]) => [name, label === '' ? name : label]))
+export const AWS_CONCEPTS: ConceptSpec[] = AWS_SHAPES.services
 
 /**
  * AWS's resource icons as concepts (a bucket, a Lambda function), a list of its own beside
- * `AWS_CONCEPTS`, made from the one table in awsResources.ts as a service is made, in the same wording: named
+ * `AWS_CONCEPTS`, made from the parts of the same table as a service is made, in the same wording: named
  * "service: part", labelled and found by the part, run as a `service`. What it is for says whose part it is, in
  * the words people type: "Part of AWS S3" is how "s3 bucket" finds the bucket.
  */
-export const AWS_RESOURCE_CONCEPTS: ConceptSpec[] = AWS_RESOURCE_ROWS.map((row) => {
-  const [id, service, part, category] = row
-  return awsConcept([id, awsResourceName(row), part, part, category, 'service', service === '' ? '' : `Part of ${awsLabels.get(service) ?? service}`])
-})
+export const AWS_RESOURCE_CONCEPTS: ConceptSpec[] = AWS_SHAPES.parts
+
+/**
+ * The rows of the table that became no shape, a sentence each: a row that the reader of a shape's file refuses
+ * (one that runs as no shape of the catalogue) is left, and the other rows stand. Empty where every row was taken.
+ */
+export const AWS_ROWS_LEFT: readonly string[] = AWS_SHAPES.left
 
 /** The three lists by id, made at the first question. */
 let conceptsById: Map<string, ConceptSpec> | undefined

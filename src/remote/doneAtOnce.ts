@@ -9,7 +9,8 @@ import { WINDOW_STANDS_SAID, windowStands } from './windowDoors'
 /*
  * The actions of the view that are done at once or not at all: a `playback` that sets the speed or lets go of
  * the piece of work that is followed (./speedAsked.ts), a `raiseLayer` (./raiseAsked.ts), and a `flow` that
- * sends a burst or a `playback` that sends one piece of work or lights the route of a story (./sendAsked.ts).
+ * sends a burst or a `playback` that sends one piece of work or lights the route of a story (./sendAsked.ts),
+ * and a `playback` that shows one of the forty runs of the load (./luckAsked.ts).
  * A list that holds one never waits for the hand of the person. It is judged as it arrives (./sync.ts) and
  * again as the action is obeyed, here, by one rule for all of them. The verbs that send work or light a route
  * put something on the stage: they are held as well while the person presents or records a take. So is a
@@ -17,10 +18,10 @@ import { WINDOW_STANDS_SAID, windowStands } from './windowDoors'
  */
 
 /** The verbs of a `playback` that play nothing: each is done at once or not at all. */
-const AT_ONCE_PLAYBACK = ['speed', 'allWork', 'sendOne', 'route', 'stepOnly']
+const AT_ONCE_PLAYBACK = ['speed', 'allWork', 'sendOne', 'route', 'stepOnly', 'luck']
 
-/** Of them, the verbs that send one piece of work or light the route of a story. */
-const SENDS_PLAYBACK = ['sendOne', 'route', 'stepOnly']
+/** Of them, the verbs that send one piece of work, light the route of a story or show another run: each puts something on the stage. */
+const SENDS_PLAYBACK = ['sendOne', 'route', 'stepOnly', 'luck']
 
 /** True for an action that sends a burst or a piece of work, or lights the route of a story. */
 const sends = (action: unknown): boolean => isRecord(action) && ((action.type === 'playback' && SENDS_PLAYBACK.some((verb) => verb === action.do)) || (action.type === 'flow' && action.do === 'burst'))

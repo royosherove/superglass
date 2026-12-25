@@ -843,7 +843,10 @@ class Session {
           state.presenting !== previous.presenting ||
           state.phaseAt !== previous.phaseAt ||
           // The signs turned off or on (Alt+W): what waits at the playhead is said only while they are shown.
-          state.waits !== previous.waits
+          state.waits !== previous.waits ||
+          // The other two switches whose way the report says: dark or light, and the spotlight while presenting.
+          state.theme !== previous.theme ||
+          state.roomLight !== previous.roomLight
         ) {
           this.reportView()
         }

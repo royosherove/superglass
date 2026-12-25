@@ -22,7 +22,7 @@ export const PERSON_REASONS = {
 export type PersonReason = keyof typeof PERSON_REASONS
 
 /** What a command with no way for an agent waits for, in one word; `unplanned` where nothing is planned for it. */
-export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'packShape' | 'open' | 'fromPhase' | 'labelMode' | 'unplanned'
+export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'open' | 'fromPhase' | 'labelMode' | 'unplanned'
 
 /**
  * The way of one command: an operation of apply_ops, an action on the person's view, a tool of the MCP server
@@ -176,7 +176,8 @@ const WAYS: AgentWayTable['ways'] = {
   'insert.myShapes': { person: 'hand' },
   'insert.keepShape': { person: 'hand' },
   'insert.unkeepShape': { person: 'hand' },
-  // A family: one command for each shape of the catalogue.
+  // A family: one command for each shape of the catalogue, and for each shape of a pack that the person copied.
+  // get_catalogue lists the id of such a shape with "packs" and "pack"; its pack must stand in the workspace of the batch.
   'insert.concept.': { op: 'addShape' },
   'edit.undo': { tool: 'undo_change', chat: true },
   // Says only why Undo has nothing to undo: it has the key of Undo, and its row.
@@ -426,6 +427,12 @@ const WAYS: AgentWayTable['ways'] = {
   // The verb "sendOne" of the playback. It does less than the command: it never waits for the hand of the person
   // (it is done at once or not at all), and it is not done while a film or a picture of the stage is made.
   'run.sendOne': { view: 'playback' },
+  // The verb "luck" of the playback, with the word of the run. It does less than the command: it never waits for
+  // the hand of the person (it is done at once or not at all), and is not done while a film or a picture is made.
+  'run.luck.worst': { view: 'playback' },
+  'run.luck.typical': { view: 'playback' },
+  'run.luck.best': { view: 'playback' },
+  'run.luck.own': { view: 'playback' },
   // An agent runs a scenario by a tool and reads the answer: with other chances ("seed"), beside another run ("compare"), kept under a name ("keep").
   'run.again': { tool: 'run_scenario', chat: true },
   'run.compare': { tool: 'run_scenario', chat: true },
@@ -954,8 +961,6 @@ const WAYS: AgentWayTable['ways'] = {
 const OWED: AgentWayTable['owed'] = {
   'diagram.moveInto': 'moveInto',
   'insert.block': 'unplanned',
-  // A family: the shapes of a pack that a person copied. No operation takes such a shape.
-  'insert.concept.x-': 'packShape',
   'edit.redo': 'unplanned',
   'arrange.tidyConnectors': 'tidy',
   'arrange.lanes.team': 'unplanned',
@@ -964,11 +969,6 @@ const OWED: AgentWayTable['owed'] = {
   'style.picture': 'picture',
   // The bend of a band of a Sankey is of the person's hand and keys, and no operation writes it. A family: the command and the keys of the dot in hand.
   'sankey.bend.': 'bandBend',
-  // What a run shows on the stage beyond its steps: no action shows one of the forty runs.
-  'run.luck.worst': 'unplanned',
-  'run.luck.typical': 'unplanned',
-  'run.luck.best': 'unplanned',
-  'run.luck.own': 'unplanned',
   // The action that opens a window of the app does not open the Export window.
   'file.export': 'open',
   // Opens the Export window.
@@ -994,7 +994,7 @@ const OWED: AgentWayTable['owed'] = {
   'look.label.drawing.all': 'labelMode',
 }
 
-const FAMILIES: AgentWayTable['families'] = ['insert.concept.', 'insert.concept.x-', 'theme.', 'help.tutorial.', 'factory.view.', 'sankey.bend.']
+const FAMILIES: AgentWayTable['families'] = ['insert.concept.', 'theme.', 'help.tutorial.', 'factory.view.', 'sankey.bend.']
 
 export const AGENT_WAYS: AgentWayTable = { ways: WAYS, owed: OWED, families: FAMILIES }
 

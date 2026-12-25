@@ -7,6 +7,8 @@ import { AWS_CATEGORY_TABLE, AWS_HEADINGS, AWS_NAMED_BEFORE, AWS_ROWS, AWS_TODAY
 import {
   AWS_CATEGORIES,
   AWS_CONCEPTS,
+  AWS_RESOURCE_CONCEPTS,
+  AWS_ROWS_LEFT,
   conceptById,
   conceptLook,
   CONCEPTS,
@@ -382,5 +384,19 @@ describe('the name a service had before AWS renamed it', () => {
       expect(serializeDocument(read.doc), theme).toBe(text)
       expect(Object.values(read.doc.nodes).map((node) => node.label), theme).toEqual(AWS_NAMED_BEFORE.map(([, name]) => name))
     }
+  })
+})
+
+describe('the rows of the table, each through the reader of a shape file', () => {
+  it('are all shapes: 343 services and 419 parts of services, and no row is left', () => {
+    expect(AWS_ROWS_LEFT).toEqual([])
+    expect([AWS_CONCEPTS.length, AWS_RESOURCE_CONCEPTS.length]).toEqual([343, 419])
+  })
+
+  it('run as shapes of the catalogue of which none is itself like another, so what a row runs as is its own cell', () => {
+    const runAs = [...new Set([...AWS_CONCEPTS, ...AWS_RESOURCE_CONCEPTS].map((concept) => concept.aws?.like))]
+    expect(runAs.length).toBeGreaterThan(50)
+    expect(runAs.filter((id) => !CONCEPTS.some((concept) => concept.id === id) || conceptById(id)?.like !== undefined)).toEqual([])
+    expect([...AWS_CONCEPTS, ...AWS_RESOURCE_CONCEPTS].filter((concept) => 'like' in concept)).toEqual([])
   })
 })

@@ -1,5 +1,5 @@
 /** The variables that a person sets, each by the name behind the head that follows the technical word: see ./variables.mjs. */
-export declare const VARIABLES: readonly ['SERVER', 'DIR', 'PORT', 'NO_BROWSER', 'AGENT_CONFIG', 'AGENT_THROUGH', 'HOSTED', 'HOSTED_ADD', 'MAX_FILES', 'CHROMIUM_ARGS', 'HEAR_URL', 'HEAR_MODEL', 'ELEVENLABS_API_KEY', 'ELEVENLABS_URL', 'NO_UPDATE_CHECK']
+export declare const VARIABLES: readonly ['SERVER', 'DIR', 'PORT', 'NO_BROWSER', 'AGENT_CONFIG', 'AGENT_THROUGH', 'HOSTED', 'HOSTED_ADD', 'MAX_FILES', 'CHROMIUM_ARGS', 'HEAR_URL', 'HEAR_MODEL', 'ELEVENLABS_API_KEY', 'ELEVENLABS_URL', 'CARTESIA_API_KEY', 'CARTESIA_URL', 'NO_UPDATE_CHECK']
 
 /** One of the variables that a person sets. */
 export type Variable = (typeof VARIABLES)[number]

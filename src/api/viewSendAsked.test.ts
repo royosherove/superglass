@@ -23,8 +23,8 @@ const DOES = { sendOne: 'sends one piece of work now', route: 'lights everything
 const VERBS = Object.keys(DOES) as Array<keyof typeof DOES>
 
 describe('the verbs sendOne, route and stepOnly of a playback action', () => {
-  it('stand last in the list of the verbs', () => {
-    expect(PLAYBACK_VERBS).toEqual(['play', 'pause', 'restart', 'step', 'back', 'seek', 'speed', 'allWork', 'sendOne', 'route', 'stepOnly'])
+  it('stand in the list of the verbs', () => {
+    expect(PLAYBACK_VERBS).toEqual(['play', 'pause', 'restart', 'step', 'back', 'seek', 'speed', 'allWork', 'sendOne', 'route', 'stepOnly', 'luck'])
   })
 
   it.each(VERBS)('%s is taken alone', (verb) => {
@@ -43,7 +43,7 @@ describe('the verbs sendOne, route and stepOnly of a playback action', () => {
   })
 
   it('refuses a verb in other letters, with the list', () => {
-    expect(refused({ type: 'playback', do: 'sendone' })).toContain('"do" must be one of "play", "pause", "restart", "step", "back", "seek", "speed", "allWork", "sendOne", "route", "stepOnly", not "sendone".')
+    expect(refused({ type: 'playback', do: 'sendone' })).toContain('"do" must be one of "play", "pause", "restart", "step", "back", "seek", "speed", "allWork", "sendOne", "route", "stepOnly", "luck", not "sendone".')
   })
 })
 

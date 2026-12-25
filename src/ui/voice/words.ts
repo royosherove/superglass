@@ -29,10 +29,12 @@ export const ALOUD_HINT = 'A voice of this computer reads each answer; nothing i
 export const CHOOSE_VOICE_TITLE = 'Choose a voice…'
 export const CHOOSE_VOICE_KEYWORDS = 'voices narrator pick'
 export const CHOOSE_VOICE_HINT = 'The voice that reads to you: Settings opens at that part'
+/** The speech service that the row below names, by the id that the server lists it under: a press of the row asks that service and no other. */
+export const ANSWER_ONCE_SERVICE = { id: 'elevenlabs', name: 'ElevenLabs' } as const
 /** The row that has the last answer read once by the speech service of the person's own server, and its second line: what a press sends. */
-export const ANSWER_ONCE_TITLE = 'Have ElevenLabs read the last answer'
+export const ANSWER_ONCE_TITLE = `Have ${ANSWER_ONCE_SERVICE.name} read the last answer`
 export const ANSWER_ONCE_KEYWORDS = 'eleven labs once'
-export const ANSWER_ONCE_HINT = 'Sends the first lines of the answer to ElevenLabs'
+export const ANSWER_ONCE_HINT = `Sends the first lines of the answer to ${ANSWER_ONCE_SERVICE.name}`
 /** Why the last answer is not sent to the speech service: the row's reason, and of `noWords` also the message where a press finds no words in its first lines. */
 export const ANSWER_NOT_SENT = {
   none: 'The agent has not answered in this chat yet.',

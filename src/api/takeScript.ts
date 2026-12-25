@@ -1,5 +1,7 @@
 import type { ArchDocument } from '../model/types'
-import { isRecord } from './fields'
+import { writtenCounts } from '../model/validate'
+import { isRecord, OpError } from './fields'
+import { applyOps, MAX_OPS } from './ops'
 import { MAX_UI_ACTIONS, resolveUiActions, UI_ACTION_TYPES, UiActionError } from './view'
 import type { UiAction } from './view'
 
@@ -8,6 +10,11 @@ import type { UiAction } from './view'
  * reads the whole list before anything is made and answers either one sentence of refusal or the script as the
  * page that films acts it. Each list of view commands goes through the one reader of view commands
  * (`resolveUiActions`), against the document that is handed in, which is not changed. Pure.
+ *
+ * `readScript` takes steps of view commands alone. `readScriptWithBatches` also takes a step that holds a batch
+ * of operations: it applies each batch by the one reader of operations (`applyOps`) on a working copy, reads
+ * each later view step against that copy, and hands back the drawings that the batches left. Both ways call the
+ * same checks: the second is no second reader.
  *
  * A script is the text of a stranger: a sentence of this file holds fixed words and numbers that were counted
  * here, and no letter of the script. The reader of view commands names what it refuses in its own way, cut and
@@ -25,6 +32,19 @@ import type { UiAction } from './view'
  */
 export const SCRIPT_BOUNDS = { seconds: 120, gifSeconds: 60, steps: 120, actions: 600, bytes: 2 * 1024 * 1024, depth: 8, ids: 250_000, labelReads: 2_000_000 } as const
 
+/**
+ * What the steps with operations of one script may hold, beside the bounds of a script: such steps; the operations
+ * of one step (as many as one batch holds at the door of operations) and of all; the weight of the drawings that
+ * its batches make, each weighed once as it is made, as the file of that drawing at its least; the work of reading
+ * it, in milliseconds of the clock that is handed; and `depth`, how deep a step with operations nests, the script
+ * counted: an operation needs 10 (the script, the step, its operations, one that sets a scenario, its what-ifs,
+ * one of them, its changes, one of them, what it sets, the outcomes there), and two are left over.
+ */
+export const BATCH_BOUNDS = { steps: 60, ops: MAX_OPS, opsInAll: 10_000, bytes: 64 * 1024 * 1024, workMs: 15_000, depth: 12 } as const
+
+/** Bounds as a caller may hand them in place of the ruled numbers. */
+export type BatchBounds = { readonly [Bound in keyof typeof BATCH_BOUNDS]: number }
+
 /** The pictures of a second: a step is held to the nearest of them, and steps of one picture are done together, in the order of the list. */
 export const SCRIPT_TICKS_A_SECOND = 30
 
@@ -32,6 +52,22 @@ export const SCRIPT_TICKS_A_SECOND = 30
 export interface TakeScript {
   ticks: number
   steps: Array<{ tick: number; actions: UiAction[] }>
+}
+
+/** A script whose steps may hold operations, as it was worked out: a step of a batch bears the drawing that its batch left in place of view commands. */
+export interface BatchScript {
+  ticks: number
+  steps: Array<TakeScript['steps'][number] | { tick: number; document: ArchDocument }>
+}
+
+/** What the reader of a script with batches is handed and never takes by itself. */
+export interface BatchHands {
+  /** The folder of the workspace whose packs an operation may name a shape of. Absent: no pack is read. */
+  packsOf?: string
+  /** The clock that the work of reading is summed on, in milliseconds. */
+  now: () => number
+  /** Gives a turn away to whatever else waits. */
+  turn: () => Promise<void>
 }
 
 type Kind = (typeof UI_ACTION_TYPES)[number]
@@ -62,12 +98,13 @@ export const SCRIPT_TAKES: Record<Kind, boolean> = {
 const TAKEN = (Object.keys(SCRIPT_TAKES) as Kind[]).filter((kind) => SCRIPT_TAKES[kind])
 const THE_KINDS = `a script takes the view commands ${TAKEN.slice(0, -1).join(', ')} and ${TAKEN.at(-1)}`
 
+const MB = 1024 * 1024
 const A_STEP = '"at" (seconds from the start) and "actions" (a list of view commands)'
 const SAYS = {
   list: `A script is a list of one step or more: each step holds ${A_STEP}.`,
   steps: (held: number): string => `A script holds ${SCRIPT_BOUNDS.steps} steps at the most: this one holds ${held}.`,
   actions: (held: number): string => `A script holds ${SCRIPT_BOUNDS.actions} view commands at the most: this one holds ${held}.`,
-  weight: `A script is ${SCRIPT_BOUNDS.bytes / (1024 * 1024)} MB of text at the most.`,
+  weight: `A script is ${SCRIPT_BOUNDS.bytes / MB} MB of text at the most.`,
   deep: `A script nests lists and objects ${SCRIPT_BOUNDS.depth} deep at the most, itself counted: its steps, their view commands, and what a view command holds.`,
   labels: (held: number): string => `A script reads ${SCRIPT_BOUNDS.labelReads} labels at the most to find what it names (a name that is no id is held against every shape, or every layer): this one reads ${held}. Name shapes and layers by their ids.`,
   long: `The film of a script is ${SCRIPT_BOUNDS.seconds} seconds at the most, ${SCRIPT_BOUNDS.gifSeconds} as a gif.`,
@@ -81,6 +118,18 @@ const SAYS = {
   many: (held: number): string => `a step holds ${MAX_UI_ACTIONS} view commands at the most: this one holds ${held}.`,
   ids: (held: number): string => `the view commands of a script show, frame and focus ${SCRIPT_BOUNDS.ids} shapes and layers at the most in all: with this step they come to ${held}.`,
   kind: `${THE_KINDS}, and no other kind.`,
+  batchStep: 'a step with "ops" holds "at" (seconds from the start) and "ops" (a list of one operation or more), and nothing else.',
+} as const
+
+/** What is said of the bounds of steps with operations: each takes the bound that is in force. */
+const SAYS_OF_BATCHES = {
+  steps: (most: number, held: number): string => `A script holds ${most} steps with "ops" at the most: this one holds ${held}.`,
+  ops: (most: number, held: number): string => `a step holds ${most} operations at the most: this one holds ${held}.`,
+  opsInAll: (most: number, held: number): string => `A script holds ${most} operations at the most in all its steps: this one holds ${held}.`,
+  deep: (most: number): string => `A step with "ops" nests lists and objects ${most} deep at the most, the script counted: its operations, and what an operation holds.`,
+  heavy: (most: number): string => `the drawings that the steps with "ops" of a script make weigh ${Number((most / MB).toFixed(2))} MB together at the most, and with this step they weigh more: send fewer steps with "ops", or a smaller drawing.`,
+  work: (mostMs: number): string => `reading a script takes ${mostMs / 1000} seconds of work at the most, and the steps before this one took more: send fewer steps with "ops", or smaller ones.`,
+  labels: (held: number): string => `a script reads ${SCRIPT_BOUNDS.labelReads} labels at the most to find what it names: with this step it reads ${held}. Name shapes and layers by their ids.`,
 } as const
 
 type Refused = { refused: string }
@@ -124,26 +173,36 @@ interface Scale {
 /** The four letters of nothing, as a text writes what is no value of it. */
 const NOTHING = 4
 
+/** How deep the walk goes and what it says past that; `ops`: the depth of what a step holds under "ops", where that has one of its own. */
+interface Depth {
+  most: number
+  says: string
+  ops?: Depth
+}
+const OF_A_SCRIPT: Depth = { most: SCRIPT_BOUNDS.depth, says: SAYS.deep }
+/** A step lies two deep in a script, the script counted. */
+const DEPTH_OF_A_STEP = 2
+
 /**
  * Walks what was sent as a script, down to the depth that a script may have, and takes from the scale the bytes
  * of the text that it was sent as: its texts, numbers and words, the marks of its lists and objects, its commas
- * and the names of its fields. Says the sentence of the first bound that it passes, `deep` or `weight`, and
- * stops there; a list of more entries than bytes may still come is not walked. Writes nothing.
+ * and the names of its fields. Says the sentence of the first bound that it passes, of its depth or of its
+ * weight, and stops there; a list of more entries than bytes may still come is not walked. Writes nothing.
  */
-function passedOnTheWalk(value: unknown, depth: number, scale: Scale): 'deep' | 'weight' | undefined {
+function passedOnTheWalk(value: unknown, depth: number, scale: Scale, deep: Depth): string | undefined {
   if (typeof value === 'string') scale.left -= 2 + bytesOfText(value, scale.left)
   else if (typeof value === 'number') scale.left -= Number.isFinite(value) ? String(value).length : NOTHING
   else if (typeof value === 'boolean') scale.left -= value ? 4 : 5
   else if (typeof value !== 'object' || value === null) scale.left -= NOTHING
   else {
-    if (depth > SCRIPT_BOUNDS.depth) return 'deep'
+    if (depth > deep.most) return deep.says
     // One of its two marks; each entry takes one more, its comma (the first entry's stands for the second mark), and an empty one its second mark.
     scale.left -= 1
     if (Array.isArray(value)) {
-      if (value.length > scale.left) return 'weight'
+      if (value.length > scale.left) return SAYS.weight
       for (const entry of value) {
         scale.left -= 1
-        const passed = passedOnTheWalk(entry, depth + 1, scale)
+        const passed = passedOnTheWalk(entry, depth + 1, scale, deep)
         if (passed) return passed
       }
       if (value.length === 0) scale.left -= 1
@@ -154,13 +213,14 @@ function passedOnTheWalk(value: unknown, depth: number, scale: Scale): 'deep' | 
         fields += 1
         // The name in its quotation marks, the colon and the comma.
         scale.left -= 4 + bytesOfText(name, scale.left)
-        const passed = passedOnTheWalk((value as Record<string, unknown>)[name], depth + 1, scale)
+        const under = depth === DEPTH_OF_A_STEP && name === 'ops' && deep.ops ? deep.ops : deep
+        const passed = passedOnTheWalk((value as Record<string, unknown>)[name], depth + 1, scale, under)
         if (passed) return passed
       }
       if (fields === 0) scale.left -= 1
     }
   }
-  return scale.left < 0 ? 'weight' : undefined
+  return scale.left < 0 ? SAYS.weight : undefined
 }
 
 /** A step by its form alone: its time in seconds and its list of view commands, nothing of which is read yet. */
@@ -169,16 +229,34 @@ interface StepAsSent {
   actions: unknown[]
 }
 
-/** The steps of a list by their form, or the first refusal: a step that is no step, a batch, a time that is no time or that goes back. */
-function stepsAsSent(script: unknown[]): StepAsSent[] | Refused {
-  const sent: StepAsSent[] = []
+/** A step with operations by its form alone: its time in seconds and its batch, nothing of which is read yet. */
+interface BatchAsSent {
+  seconds: number
+  ops: unknown[]
+}
+
+const holdsOps = (step: unknown): step is Record<string, unknown> => isRecord(step) && Object.hasOwn(step, 'ops')
+/** Whether a step holds its time and this one list, and nothing else. */
+const holdsOnly = (step: Record<string, unknown>, list: 'actions' | 'ops'): boolean => !Object.keys(step).some((key) => key !== 'at' && key !== list) && Object.hasOwn(step, 'at') && Array.isArray(step[list])
+
+/**
+ * The steps of a list by their form, or the first refusal: a step that is no step, a time that is no time or
+ * that goes back. A step with "ops" is refused as a batch that is not taken, unless `batches` are: then it holds
+ * its time and a list of one operation or more.
+ */
+function stepsAsSent(script: unknown[]): StepAsSent[] | Refused
+function stepsAsSent(script: unknown[], batches: 'batches'): Array<StepAsSent | BatchAsSent> | Refused
+function stepsAsSent(script: unknown[], batches?: 'batches'): Array<StepAsSent | BatchAsSent> | Refused {
+  const sent: Array<StepAsSent | BatchAsSent> = []
   for (const [number, step] of script.entries()) {
-    if (isRecord(step) && Object.hasOwn(step, 'ops')) return atStep(number, SAYS.batch)
-    if (!isRecord(step) || Object.keys(step).some((key) => key !== 'at' && key !== 'actions') || !Object.hasOwn(step, 'at') || !Array.isArray(step.actions)) return atStep(number, SAYS.step)
-    const { at: seconds, actions } = step
+    const batch = holdsOps(step)
+    if (batch && !batches) return atStep(number, SAYS.batch)
+    if (batch && (!holdsOnly(step, 'ops') || (step.ops as unknown[]).length === 0)) return atStep(number, SAYS.batchStep)
+    if (!batch && (!isRecord(step) || !holdsOnly(step, 'actions'))) return atStep(number, SAYS.step)
+    const { at: seconds, actions, ops } = step as Record<string, unknown>
     if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) return atStep(number, SAYS.at)
     if (seconds < (sent.at(-1)?.seconds ?? 0)) return atStep(number, SAYS.back)
-    sent.push({ seconds, actions })
+    sent.push(batch ? { seconds, ops: ops as unknown[] } : { seconds, actions: actions as unknown[] })
   }
   return sent
 }
@@ -192,7 +270,7 @@ const LISTS_OF_LAYERS = ['layers', 'hide', 'show'] as const
  * shape, or of a layer, is found by its id and reads none; any other is held against every shape, or every
  * layer, of the drawing. Counted on the script as it was sent: nothing is looked up.
  */
-function labelsToRead(document: ArchDocument, sent: StepAsSent[]): number {
+function labelsToRead(document: ArchDocument, sent: readonly StepAsSent[]): number {
   const layers = new Set<unknown>(document.layers.map((layer) => layer.id))
   const lists = [
     { keys: LISTS_OF_SHAPES, among: Object.keys(document.nodes).length, isId: (name: string): boolean => Object.hasOwn(document.nodes, name) },
@@ -229,18 +307,19 @@ function idsHandedOn(actions: UiAction[]): number {
 /** The kind of a view command where it is a kind that the app has; else undefined, whatever was sent. */
 const kindOf = (action: unknown): Kind | undefined => (isRecord(action) && typeof action.type === 'string' && Object.hasOwn(SCRIPT_TAKES, action.type) ? (action.type as Kind) : undefined)
 
-/**
- * The view commands of one step as the reader of view commands resolves them, or the refusal of the step: a list
- * of none or of more than that reader takes at once, a kind that a script does not take, then that reader's own
- * sentence.
- */
-function actionsRead(document: ArchDocument, number: number, actions: unknown[]): UiAction[] | Refused {
+/** The refusal of the view commands of one step by what needs no drawing: a list of none or of more than the reader of view commands takes at once, a kind that a script does not take. */
+function actionsRefused(number: number, actions: unknown[]): Refused | undefined {
   if (actions.length === 0) return atStep(number, SAYS.none)
   if (actions.length > MAX_UI_ACTIONS) return atStep(number, SAYS.many(actions.length))
   for (const [place, action] of actions.entries()) {
     const kind = kindOf(action)
     if (kind === undefined || !SCRIPT_TAKES[kind]) return atStep(number, `actions[${place}]${kind ? ` (${kind})` : ''}: ${SAYS.kind}`)
   }
+  return undefined
+}
+
+/** The view commands of one step as the reader of view commands resolves them against a drawing, or the refusal of the step in that reader's own sentence. */
+function actionsResolved(document: ArchDocument, number: number, actions: unknown[]): UiAction[] | Refused {
   try {
     return resolveUiActions(document, actions)
   } catch (error) {
@@ -248,6 +327,20 @@ function actionsRead(document: ArchDocument, number: number, actions: unknown[])
     throw error
   }
 }
+
+/** The length of a film in pictures, by what was sent as its length in seconds (absent: the last step and one second more), or the refusal of the script. */
+function ticksOf(sent: ReadonlyArray<{ seconds: number }>, duration: unknown, gif: boolean): number | Refused {
+  const length = duration === undefined ? sent[sent.length - 1].seconds + 1 : duration
+  if (typeof length !== 'number' || !Number.isFinite(length) || length <= 0) return refused(SAYS.duration)
+  // A film has one picture at the least.
+  const ticks = Math.max(1, Math.round(length * SCRIPT_TICKS_A_SECOND))
+  return ticks > (gif ? SCRIPT_BOUNDS.gifSeconds : SCRIPT_BOUNDS.seconds) * SCRIPT_TICKS_A_SECOND ? refused(SAYS.long) : ticks
+}
+
+/** The picture of a step. A time of minus nought is the start: the page is handed a count from 0. */
+const tickOf = (seconds: number): number => Math.max(0, Math.round(seconds * SCRIPT_TICKS_A_SECOND))
+/** The pictures of a film are 0 to ticks - 1, and a step after the start is noted a hair after the picture of its tick: it stands from the next one. */
+const pastTheFilm = (tick: number, ticks: number): boolean => tick > 0 && tick >= ticks - 1
 
 /**
  * Reads a script whole against a document: `input` is what was sent as the script, `duration` what was sent as
@@ -258,8 +351,8 @@ function actionsRead(document: ArchDocument, number: number, actions: unknown[])
 export function readScript(document: ArchDocument, input: unknown, { duration, gif }: { duration?: unknown; gif: boolean }): TakeScript | Refused {
   if (!Array.isArray(input) || input.length === 0) return refused(SAYS.list)
   if (input.length > SCRIPT_BOUNDS.steps) return refused(SAYS.steps(input.length))
-  const passed = passedOnTheWalk(input, 1, { left: SCRIPT_BOUNDS.bytes })
-  if (passed) return refused(SAYS[passed])
+  const passed = passedOnTheWalk(input, 1, { left: SCRIPT_BOUNDS.bytes }, OF_A_SCRIPT)
+  if (passed) return refused(passed)
   const sent = stepsAsSent(input)
   if ('refused' in sent) return sent
   const commands = sent.reduce((sum, step) => sum + step.actions.length, 0)
@@ -267,20 +360,15 @@ export function readScript(document: ArchDocument, input: unknown, { duration, g
   const labels = labelsToRead(document, sent)
   if (labels > SCRIPT_BOUNDS.labelReads) return refused(SAYS.labels(labels))
 
-  const length = duration === undefined ? sent[sent.length - 1].seconds + 1 : duration
-  if (typeof length !== 'number' || !Number.isFinite(length) || length <= 0) return refused(SAYS.duration)
-  // A film has one picture at the least.
-  const ticks = Math.max(1, Math.round(length * SCRIPT_TICKS_A_SECOND))
-  if (ticks > (gif ? SCRIPT_BOUNDS.gifSeconds : SCRIPT_BOUNDS.seconds) * SCRIPT_TICKS_A_SECOND) return refused(SAYS.long)
+  const ticks = ticksOf(sent, duration, gif)
+  if (typeof ticks !== 'number') return ticks
 
   const steps: TakeScript['steps'] = []
   let ids = 0
   for (const [number, { seconds, actions }] of sent.entries()) {
-    // A time of minus nought is the start: the page is handed a count from 0.
-    const tick = Math.max(0, Math.round(seconds * SCRIPT_TICKS_A_SECOND))
-    // The pictures of the film are 0 to ticks - 1, and a step after the start is noted a hair after the picture of its tick: it stands from the next one.
-    if (tick > 0 && tick >= ticks - 1) return atStep(number, SAYS.past)
-    const read = actionsRead(document, number, actions)
+    const tick = tickOf(seconds)
+    if (pastTheFilm(tick, ticks)) return atStep(number, SAYS.past)
+    const read = actionsRefused(number, actions) ?? actionsResolved(document, number, actions)
     if ('refused' in read) return read
     // Counted step by step, so that the reading ends at the step that passes the bound.
     ids += idsHandedOn(read)
@@ -288,4 +376,115 @@ export function readScript(document: ArchDocument, input: unknown, { duration, g
     steps.push({ tick, actions: read })
   }
   return { ticks, steps }
+}
+
+/** The refusal of a script by the counts of its steps with operations: such steps, the operations of one, the operations of all. */
+function batchesRefused(sent: ReadonlyArray<StepAsSent | BatchAsSent>, bounds: BatchBounds): Refused | undefined {
+  const batches = sent.flatMap((step, number) => ('ops' in step ? [{ number, held: step.ops.length }] : []))
+  if (batches.length > bounds.steps) return refused(SAYS_OF_BATCHES.steps(bounds.steps, batches.length))
+  const large = batches.find(({ held }) => held > bounds.ops)
+  if (large) return atStep(large.number, SAYS_OF_BATCHES.ops(bounds.ops, large.held))
+  const inAll = batches.reduce((sum, { held }) => sum + held, 0)
+  return inAll > bounds.opsInAll ? refused(SAYS_OF_BATCHES.opsInAll(bounds.opsInAll, inAll)) : undefined
+}
+
+/** A script with batches while its steps are worked out: the copy that the last batch left, and what was counted so far. */
+interface Chain {
+  copy: ArchDocument
+  labels: number
+  ids: number
+  weight: number
+}
+
+/**
+ * One step worked out on the chain: a batch is applied in Basic on the copy that stands, which it replaces, and
+ * the drawing that it leaves is weighed; a view step is read against the copy that stands, its labels counted
+ * before it is read. Answers the step for the page, or its refusal: for a batch, the sentence of the reader of
+ * operations itself on one line.
+ */
+function stepWorked(chain: Chain, number: number, step: StepAsSent | BatchAsSent, packsOf: string | undefined, bounds: BatchBounds): BatchScript['steps'][number] | Refused {
+  const tick = tickOf(step.seconds)
+  if ('ops' in step) {
+    try {
+      // The answers and the warnings of the batch are let go here.
+      chain.copy = applyOps(chain.copy, step.ops, { interface: 'basic', packsOf }).doc
+    } catch (error) {
+      if (error instanceof OpError) return atStep(number, error.message.replace(/\s+/g, ' ').trim())
+      throw error
+    }
+    chain.weight += writtenCounts(chain.copy).least
+    return chain.weight > bounds.bytes ? atStep(number, SAYS_OF_BATCHES.heavy(bounds.bytes)) : { tick, document: chain.copy }
+  }
+  chain.labels += labelsToRead(chain.copy, [step])
+  if (chain.labels > SCRIPT_BOUNDS.labelReads) return atStep(number, SAYS_OF_BATCHES.labels(chain.labels))
+  const read = actionsResolved(chain.copy, number, step.actions)
+  if ('refused' in read) return read
+  chain.ids += idsHandedOn(read)
+  return chain.ids > SCRIPT_BOUNDS.ids ? atStep(number, SAYS.ids(chain.ids)) : { tick, actions: read }
+}
+
+/**
+ * Works the steps of a script with batches out, in the order of the list, beginning on the document that was
+ * handed in. A turn is given away between every two steps. The work is summed over what each step took on the
+ * clock that is handed, never over the wait of a turn, and read after each step: past its bound the next step
+ * is refused, so that no batch is cut in its middle. The first refusal ends it, and nothing is handed back.
+ */
+async function chainWorked(document: ArchDocument, sent: ReadonlyArray<StepAsSent | BatchAsSent>, ticks: number, hands: BatchHands, bounds: BatchBounds): Promise<BatchScript | Refused> {
+  const chain: Chain = { copy: document, labels: 0, ids: 0, weight: 0 }
+  const steps: BatchScript['steps'] = []
+  let workMs = 0
+  for (const [number, step] of sent.entries()) {
+    if (number > 0) await hands.turn()
+    if (workMs > bounds.workMs) return atStep(number, SAYS_OF_BATCHES.work(bounds.workMs))
+    const began = hands.now()
+    const worked = stepWorked(chain, number, step, hands.packsOf, bounds)
+    if ('refused' in worked) return worked
+    steps.push(worked)
+    workMs += hands.now() - began
+  }
+  return { ticks, steps }
+}
+
+/**
+ * Reads a script whose steps may hold operations: a step is "at" with "actions", or "at" with "ops", a batch of
+ * one operation or more. `input`, `duration` and `gif` are those of `readScript`; `hands` is what the reader
+ * never takes by itself; `bounds` are the ruled ones unless others are handed.
+ *
+ * It answers in two halves. At once, with no operation applied and no turn given away: `refused`, for the form
+ * of the script or a count of it, or `work`. `work()` is the half that waits: it works the steps out in the
+ * order of the list and answers a promise of the script, or of `refused`. Each batch is applied once, in Basic,
+ * on the copy that the batch before it left; a view step is read against the copy that the last batch before it
+ * left; a step of a batch bears the drawing that its batch left, the very object that the reader of operations
+ * answered. The document that is handed in is not changed.
+ *
+ * A script with no step of "ops" is handed to `readScript`, and `work()` answers what that read.
+ */
+export function readScriptWithBatches(
+  document: ArchDocument,
+  input: unknown,
+  { duration, gif }: { duration?: unknown; gif: boolean },
+  hands: BatchHands,
+  bounds: BatchBounds = BATCH_BOUNDS,
+): Refused | { work: () => Promise<BatchScript | Refused> } {
+  if (!Array.isArray(input) || input.length > SCRIPT_BOUNDS.steps || !input.some(holdsOps)) {
+    const read = readScript(document, input, { duration, gif })
+    return 'refused' in read ? read : { work: () => Promise.resolve(read) }
+  }
+  const passed = passedOnTheWalk(input, 1, { left: SCRIPT_BOUNDS.bytes }, { ...OF_A_SCRIPT, ops: { most: bounds.depth, says: SAYS_OF_BATCHES.deep(bounds.depth) } })
+  if (passed) return refused(passed)
+  const sent = stepsAsSent(input, 'batches')
+  if ('refused' in sent) return sent
+  const counted = batchesRefused(sent, bounds)
+  if (counted) return counted
+  const commands = sent.reduce((sum, step) => sum + ('actions' in step ? step.actions.length : 0), 0)
+  if (commands > SCRIPT_BOUNDS.actions) return refused(SAYS.actions(commands))
+  const ticks = ticksOf(sent, duration, gif)
+  if (typeof ticks !== 'number') return ticks
+  for (const [number, step] of sent.entries()) {
+    if (pastTheFilm(tickOf(step.seconds), ticks)) return atStep(number, SAYS.past)
+    const kinds = 'actions' in step ? actionsRefused(number, step.actions) : undefined
+    if (kinds) return kinds
+  }
+  let worked: Promise<BatchScript | Refused> | undefined
+  return { work: () => (worked ??= chainWorked(document, sent, ticks, hands, bounds)) }
 }

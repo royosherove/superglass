@@ -74,7 +74,7 @@ describe('the scenario verb with no scenario after it', () => {
   it('is refused bare, in a sentence that says both ways', () => {
     expect(() => unnamed({})).toThrow(UsageError)
     expect(() => unnamed({ sendOne: false })).toThrow(NEEDS)
-    expect(() => unnamed({})).toThrow('With none after it, it takes --speed, --work none, --send-one and --route alone')
+    expect(() => unnamed({})).toThrow('With none after it, it takes --speed, --work none, --send-one, --route and --luck alone')
   })
 
   it.each([
@@ -125,7 +125,7 @@ describe('the scenario verb with no scenario after it', () => {
 describe('the help of the view command', () => {
   it('says in the row of the verb scenario what it takes with no name, in lines no wider than the widest that stood', () => {
     const row = viewCommand.help.slice(viewCommand.help.indexOf('\n  scenario <name>'), viewCommand.help.indexOf('\n  flow [play|pause|stop|burst]')).split('\n').slice(1)
-    expect(row.join(' ').replace(/\s+/g, ' ')).toContain('with no name, --speed, --work none, --send-one and --route are asked where the tab stands')
+    expect(row.join(' ').replace(/\s+/g, ' ')).toContain('with no name, --speed, --work none, --send-one, --route and --luck are asked where the tab stands')
     // The widest line of this row stood at 107 before the sentence was added.
     expect(Math.max(...row.map((line) => line.length))).toBe(107)
   })

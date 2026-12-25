@@ -10,7 +10,7 @@ built-the-fast-lane/opens as the stage finds it
 workflow-3d/opens 3d, Overview
 dev-workflow/opens 2d
 factory-pack/opens as the stage finds it
-ai-software-factory/opens as the stage finds it
+ai-software-factory/opens flatTopRoom 12
 abstract-one-station/opens 3d, Overview
 abstract-factory/opens as the stage finds it
 open-factory-ticket-line/opens 3d

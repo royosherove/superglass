@@ -111,8 +111,13 @@ export interface SampleInfo {
    * How the example opens: the view mode, and the saved view whose pose the camera takes (by its name). The
    * app's own start is the flat view, so an example that is meant to be seen in 3D says so; absent, it opens
    * in the view mode the stage is in (docs/design/ai-factory-spec.md, 2.11).
+   *
+   * `flatTopRoom`: how many px an example that is opened by its card in the flat view keeps free at the top of
+   * the stage, where the fit of the stage keeps the strip of the bars free as at the foot: the drawing opens a
+   * little larger, its foot where the fit puts it (browser/flatStartPart.ts). An entry that says this alone
+   * names no view mode: the example opens in the one the stage is in, and in the 3D view as the stage frames it.
    */
-  opens?: { mode: '2d' | '3d'; view?: string }
+  opens?: { mode?: '2d' | '3d'; view?: string; flatTopRoom?: number }
   /** True for an example made with gaps, to finish: it comes last of the examples. */
   toFinish?: boolean
 }
@@ -235,6 +240,8 @@ const REGISTRY: Sample[] = [
       'Four layers of an AI software factory: people and channels, agents, models and context, and the delivery line down to production.',
     category: 'ai-factories',
     build: aiSoftwareFactory,
+    // In the flat view its rows stand close: with the strip at the top of the stage given to the drawing every name can be read, in a window of 1280 by 720 too. It names no view mode: a person in the 3D view stays there.
+    opens: { flatTopRoom: 12 },
   },
   {
     id: 'abstract-one-station',

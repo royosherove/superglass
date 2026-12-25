@@ -361,7 +361,11 @@ line of text spoken by ElevenLabs ([api.md](api.md#speech)). The app asks for it
 ElevenLabs read the last answer” from the list of commands ([agent.md](agent.md)). Unset, nothing
 is sent. SUPERGLASS_ELEVENLABS_URL names another server of ElevenLabs or a port of this computer
 (http://127.0.0.1:<port>); unset, it is https://api.elevenlabs.io.
-[SECURITY.md](../SECURITY.md#what-it-calls-outside-your-computer) says what is sent and what ElevenLabs keeps.
+SUPERGLASS_CARTESIA_API_KEY set to your own key for Cartesia does the same with Cartesia; unset, nothing is
+sent to it. SUPERGLASS_CARTESIA_URL names a port of this computer; unset, it is https://api.cartesia.ai.
+A server with both keys lists both services, ElevenLabs first. The command of the app reads with
+ElevenLabs alone: Cartesia answers the two routes of the server ([api.md](api.md#speech)).
+[SECURITY.md](../SECURITY.md#what-it-calls-outside-your-computer) says what is sent and what each service keeps.
 
 ## Pictures
 

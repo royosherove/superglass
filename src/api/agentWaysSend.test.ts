@@ -19,11 +19,11 @@ describe('the table of ways: a burst, one piece of work and the route of a story
     expect(Object.keys(AGENT_WAYS.owed)).not.toContain(id)
   })
 
-  it('leaves the rows of the luck of a run owed', () => {
-    expect(Object.keys(AGENT_WAYS.owed)).toEqual(expect.arrayContaining(['run.luck.worst', 'run.luck.typical', 'run.luck.best', 'run.luck.own']))
+  it('leaves no row of the luck of a run owed', () => {
+    expect(Object.keys(AGENT_WAYS.owed).filter((id) => id.startsWith('run.luck.'))).toEqual([])
   })
 
-  it('leaves 28 rows owed', () => {
-    expect(Object.keys(AGENT_WAYS.owed)).toHaveLength(28)
+  it('leaves 23 rows owed', () => {
+    expect(Object.keys(AGENT_WAYS.owed)).toHaveLength(23)
   })
 })

@@ -9,7 +9,7 @@ const KEY = 'made-up-key-of-no-service-0003'
 const NOBODY = 'http://127.0.0.1:9'
 
 describe('the key of a speech service in the environment of the server', () => {
-  it.each(variableNames('ELEVENLABS_API_KEY'))('is not handed to the program of an agent under %s, whichever recipe that the app brings starts it', (name) => {
+  it.each((['ELEVENLABS_API_KEY', 'CARTESIA_API_KEY'] as const).flatMap((key) => variableNames(key)))('is not handed to the program of an agent under %s, whichever recipe that the app brings starts it', (name) => {
     const recipes = builtinHarnesses()
     expect(recipes.length).toBeGreaterThan(0)
     for (const recipe of recipes) {

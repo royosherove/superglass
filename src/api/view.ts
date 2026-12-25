@@ -25,6 +25,7 @@ import { readShapeFilter } from './filterRead'
 import { homeLoopListed, homeLoopPicked, LOOPS_TAKES_ONE, MOST_LOOPS_LISTED, noHomeLoopCalled, noLoopsList } from './homeLoopSaid'
 import { quoted, textSaid } from './labelSaid'
 import { phaseAsked, phaseInHandSaid } from './phases'
+import { SWITCH_STANDS } from './switchStands'
 import type { PhaseStep } from './phases'
 
 /**
@@ -49,7 +50,7 @@ export type UiFactoryLens =
   | 'none' | 'setup' | 'by' | 'memory' | 'unattended' | 'record' | 'people'
   | 'waiting' | 'load' | 'cost' | 'time' | 'outcomes'
   | 'teams'
-export type UiPlayback = 'play' | 'pause' | 'restart' | 'step' | 'back' | 'seek' | 'speed' | 'allWork' | 'sendOne' | 'route' | 'stepOnly'
+export type UiPlayback = 'play' | 'pause' | 'restart' | 'step' | 'back' | 'seek' | 'speed' | 'allWork' | 'sendOne' | 'route' | 'stepOnly' | 'luck'
 
 export const FACTORY_VIEW_IDS: readonly UiFactoryView[] = ['build', 'story', 'simulate', 'observe', 'bottleneck', 'movie', 'phases']
 /** The name on each view's tab. */
@@ -123,7 +124,7 @@ export function addedViewPlays(id: AddedViewId): 'lead' | 'load' | 'keep' {
   return plays === 'lead' || plays === 'keep' ? plays : 'load'
 }
 export const FACTORY_LENS_IDS: readonly UiFactoryLens[] = ['none', 'setup', 'by', 'memory', 'unattended', 'record', 'people', 'waiting', 'load', 'cost', 'time', 'outcomes', 'teams']
-export const PLAYBACK_VERBS: readonly UiPlayback[] = ['play', 'pause', 'restart', 'step', 'back', 'seek', 'speed', 'allWork', 'sendOne', 'route', 'stepOnly']
+export const PLAYBACK_VERBS: readonly UiPlayback[] = ['play', 'pause', 'restart', 'step', 'back', 'seek', 'speed', 'allWork', 'sendOne', 'route', 'stepOnly', 'luck']
 /** One step up or down the speeds of the playback bar, as the two keys of the person go. */
 export const SPEED_WORDS = ['faster', 'slower'] as const
 /** How fast a `playback` action asks the scenario to play: a step of the playback bar and no other number, or one step from where it stands. */
@@ -134,6 +135,11 @@ export const SPEED_TAKES = `one of ${MOVIE_SPEEDS.join(', ')} (the steps of the 
 export function readSpeed(value: unknown): UiSpeed | undefined {
   return MOVIE_SPEEDS.find((step) => Object.is(step, value)) ?? SPEED_WORDS.find((word) => word === value)
 }
+/** Which of the forty runs of the load a `playback` action with the verb `luck` shows: the worst, the typical one, the best, or the own run of the scenario. */
+export const LUCK_WORDS = ['worst', 'typical', 'best', 'own'] as const
+export type UiLuck = (typeof LUCK_WORDS)[number]
+/** What `luck` takes, as a refusal says it. */
+const LUCK_TAKES = `one of ${LUCK_WORDS.map((word) => `"${word}"`).join(', ')} (the worst, the typical one or the best of the 40 runs of the load, or the own run of the scenario)`
 /** The verbs of a `playback` action that play nothing: each stands without a step, a moment, a piece of work or a shape, and says what it does alone. */
 const PLAYS_NOTHING: Partial<Record<UiPlayback, string>> = {
   speed: 'sets how fast the scenario plays',
@@ -141,6 +147,7 @@ const PLAYS_NOTHING: Partial<Record<UiPlayback, string>> = {
   sendOne: 'sends one piece of work now',
   route: 'lights everything that the story told so far',
   stepOnly: 'lights only the step of the story again',
+  luck: 'shows one of the 40 runs of the load',
 }
 /**
  * What a `breakpoint` action does, each as the person's own command does it: sets a breakpoint on a shape or
@@ -245,14 +252,16 @@ export type UiAction =
    * Plays, pauses or steps the scenario in hand, or goes to a step (`beat`, 0 the first) or a moment (`time`,
    * seconds into the run); `follow` a piece of work; `pick` a shape (by id): it is selected and brought into
    * view, and in Observe its first row is picked (12.3). From outside, a shape is named by what is written on
-   * it or by its id, and `follow: 'first'` is still read, as `'lead'`. Five verbs play nothing and take none of
+   * it or by its id, and `follow: 'first'` is still read, as `'lead'`. Six verbs play nothing and take none of
    * those: `speed` sets how fast the scenario plays (`speed`: a step of the playback bar, or one step `faster`
    * or `slower`), `allWork` lets go of the piece of work that is followed, `sendOne` sends one piece of work
    * into the run now, as the command of the person does, and `route` and `stepOnly` light everything that the
-   * story told so far, or only its step again. Each of the five is done at once or not at all.
+   * story told so far, or only its step again, and `luck` shows one of the forty runs of the load (`luck`: the
+   * `worst`, the `typical` one, the `best`, or the `own` run of the scenario). Each of the six is done at once or
+   * not at all.
    */
   | { type: 'playback'; do: UiPlayback; beat?: number; time?: Seconds;
-      follow?: UiFollow; pick?: string; speed?: UiSpeed }
+      follow?: UiFollow; pick?: string; speed?: UiSpeed; luck?: UiLuck }
   /**
    * A breakpoint, as the person's own commands: `set` and `clear` name one shape (`shape`, by id; from outside
    * by what is written on it too), the other verbs none. A breakpoint is kept by the page, so the server sends
@@ -364,6 +373,12 @@ export type UiSwitch = (typeof SWITCH_WORDS)[number]
 /** What `theme` takes. */
 export const THEME_WORDS = ['dark', 'light'] as const
 export type UiTheme = (typeof THEME_WORDS)[number]
+/** How the switches of a page stand, each by its word of `SWITCH_WORDS`, as a page reports them. */
+export interface ViewSwitches {
+  theme?: UiTheme
+  waits?: boolean
+  spotlight?: boolean
+}
 /** Whether an action, as it came over the network, asks for a switch of the page: a `view` that carries one of `SWITCH_WORDS`, whatever its value and whatever stands beside it. Every place that treats a switch apart asks here. */
 export function asksSwitch(action: unknown): boolean {
   return isRecord(action) && action.type === 'view' && SWITCH_WORDS.some((word) => action[word] !== undefined)
@@ -677,6 +692,8 @@ export interface ViewState {
   phase?: ID
   /** Beside `phase` alone: the stage shows every phase whatever is in hand, as Bottleneck and Movie do. Absent where the stage shows the drawing as of that phase. */
   everyPhaseDrawn?: true
+  /** How the three switches of the page stand (`SWITCH_WORDS`): read here, turned by a `view` action. All three also in Basic. Absent from a tab of a build before it. */
+  switches?: ViewSwitches
 }
 
 /** A camera as a page reports it and as `saveView` takes it: where it stands, what it looks at, its lens and zoom. */
@@ -1339,7 +1356,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         return action
       }
       case 'playback': {
-        known(['do', 'beat', 'time', 'follow', 'pick', 'speed'])
+        known(['do', 'beat', 'time', 'follow', 'pick', 'speed', 'luck'])
         const verb = PLAYBACK_VERBS.find((id) => id === raw.do)
         if (!verb) return fail(`"do" must be one of ${PLAYBACK_VERBS.map((id) => `"${id}"`).join(', ')}, not ${show(raw.do)}.`)
         const action: Extract<UiAction, { type: 'playback' }> = { type: 'playback', do: verb }
@@ -1352,6 +1369,12 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
           if (speed === undefined) return fail(`"speed" must be ${SPEED_TAKES}, not ${show(raw.speed)}.`)
           action.speed = speed
         } else if (verb === 'speed') return fail(`"do": "speed" needs how fast, in "speed": ${SPEED_TAKES}.`)
+        if (raw.luck !== undefined) {
+          if (verb !== 'luck') return fail(`"luck" goes with "do": "luck" alone: "${verb}" takes no luck.`)
+          const luck = LUCK_WORDS.find((word) => word === raw.luck)
+          if (luck === undefined) return fail(`"luck" must be ${LUCK_TAKES}, not ${show(raw.luck)}.`)
+          action.luck = luck
+        } else if (verb === 'luck') return fail(`"do": "luck" needs which run, in "luck": ${LUCK_TAKES}.`)
         if (raw.beat !== undefined) {
           if (typeof raw.beat !== 'number' || !Number.isInteger(raw.beat) || raw.beat < 0 || raw.beat > 1_000_000) return fail(`"beat" must be the number of a step, 0 for the first, not ${show(raw.beat)}.`)
           action.beat = raw.beat
@@ -1542,6 +1565,7 @@ export function readViewState(input: unknown): ViewState {
   const breakpoints = readBreakpoints(raw.breakpoints)
   // The id alone, where it is one that a drawing may have: the name and the place of the phase are the drawing's to say.
   const phase = typeof raw.phase === 'string' && isUsableId(raw.phase) ? raw.phase : undefined
+  const switches = readSwitches(raw.switches)
   // Said only by a tab that says them: an older tab's report reads as it did.
   const reach: Partial<ViewState> = {
     ...(zoom === undefined ? {} : { zoom }),
@@ -1558,6 +1582,7 @@ export function readViewState(input: unknown): ViewState {
     ...(stop === undefined ? {} : { stop }),
     ...(breakpoints === undefined ? {} : { breakpoints }),
     ...(phase === undefined ? {} : { phase, ...(raw.everyPhaseDrawn === true ? { everyPhaseDrawn: true } : {}) }),
+    ...(switches === undefined ? {} : { switches }),
   }
   return {
     ...reach,
@@ -1593,6 +1618,21 @@ export function readViewState(input: unknown): ViewState {
     ...(bottleneck === null ? {} : { bottleneck }),
     ...(waiting === null ? {} : { waiting }),
   }
+}
+
+/**
+ * How the switches of a page stand, as a tab sent them, cleaned: each word that holds a value of its own kind,
+ * and nothing else of what was sent. Undefined where none does.
+ */
+function readSwitches(input: unknown): ViewSwitches | undefined {
+  if (!isRecord(input)) return undefined
+  const theme = THEME_WORDS.find((word) => word === input.theme)
+  const said: ViewSwitches = {
+    ...(theme === undefined ? {} : { theme }),
+    ...(typeof input.waits === 'boolean' ? { waits: input.waits } : {}),
+    ...(typeof input.spotlight === 'boolean' ? { spotlight: input.spotlight } : {}),
+  }
+  return Object.keys(said).length === 0 ? undefined : said
 }
 
 /** A camera a tab sent, cleaned; undefined for anything that is not one. */
@@ -1959,5 +1999,16 @@ export function describeView(view: ViewState | null, document?: ArchDocument): s
     if (view.flow) lines.push(`Data flow: ${view.flow.state}${view.flow.only.length > 0 ? `, showing only the data from ${named(view.flow.only.map((name) => show(name)))}` : ''}`, ...stopLines(view.stop))
     if (view.record) lines.push(`Record: ${recordSaid(view.record)}`)
   }
+  const switches = switchesLine(view)
+  if (switches !== undefined) lines.push(switches)
   return textSaid(lines.join('\n'))
+}
+
+/**
+ * How the switches of the page stand, in one line and in the words of the app alone (`SWITCH_STANDS`). The signs
+ * for waiting work are of AI factory: a page in Basic says the other two. Undefined where the page said none.
+ */
+function switchesLine(view: ViewState): string | undefined {
+  const said = SWITCH_WORDS.filter((word) => view.switches?.[word] !== undefined && (word !== 'waits' || view.appMode === 'factory')).map((word) => SWITCH_STANDS[word](view.switches?.[word]))
+  return said.length === 0 ? undefined : `Switches of the page: ${said.join('; ')}`
 }

@@ -24,9 +24,9 @@ import { speechServices } from './speechServices'
  * - `POST /api/voice/aloud`: one line as JSON, `{ provider, voice, text }`, at most 1,000 characters, one at a
  *   time a page and four at once; answers the sound as it comes (./aloud/routes.ts).
  *
- * A server is handed a speech service by its environment alone (./speechServices.ts): ElevenLabs where it was
- * started with a key of the person's own, and none without. With none the list is empty, a line is answered
- * 404 and nothing leaves the computer.
+ * A server is handed a speech service by its environment alone (./speechServices.ts): ElevenLabs and Cartesia,
+ * each where it was started with a key of the person's own for it, and none without. With none the list is
+ * empty, a line is answered 404 and nothing leaves the computer.
  *
  * A server hands a speech service at most 30 lines in a minute and asks for at most 6 lists of services or
  * voices, whatever the pages name themselves: past that it answers 429 and how long to wait.

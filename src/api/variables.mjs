@@ -11,7 +11,7 @@ import { TECH } from '../name.mjs'
  */
 
 /** The variables that a person sets, each by the name behind the head. */
-export const VARIABLES = Object.freeze(['SERVER', 'DIR', 'PORT', 'NO_BROWSER', 'AGENT_CONFIG', 'AGENT_THROUGH', 'HOSTED', 'HOSTED_ADD', 'MAX_FILES', 'CHROMIUM_ARGS', 'HEAR_URL', 'HEAR_MODEL', 'ELEVENLABS_API_KEY', 'ELEVENLABS_URL', 'NO_UPDATE_CHECK'])
+export const VARIABLES = Object.freeze(['SERVER', 'DIR', 'PORT', 'NO_BROWSER', 'AGENT_CONFIG', 'AGENT_THROUGH', 'HOSTED', 'HOSTED_ADD', 'MAX_FILES', 'CHROMIUM_ARGS', 'HEAR_URL', 'HEAR_MODEL', 'ELEVENLABS_API_KEY', 'ELEVENLABS_URL', 'CARTESIA_API_KEY', 'CARTESIA_URL', 'NO_UPDATE_CHECK'])
 
 /** The variables that the repository's own checks, walks and tests read, each by the name behind the head: a person who runs the product sets none of them. */
 export const CHECKS_VARIABLES = Object.freeze(['ANGLE', 'PICTURES_ANGLE', 'E2E_PORT', 'VITE_CACHE', 'AGENT', 'BOOT_TIMEOUT', 'ROOM', 'ROOM_MAIN', 'ROOM_SIGHT', 'ROOM_HEAPS', 'WALK_ONLY', 'TUTORIALS_ONLY', 'SMOKE_BUNDLE', 'TEST_APP', 'BUILT_SERVER', 'FAKE_WRITES', 'FAKE_SET', 'FAKE_LEAKS'])

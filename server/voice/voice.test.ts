@@ -11,6 +11,7 @@ import type { RunningServer } from '../app'
 import { HEAR_MODEL, HEAR_URL, programFrom, whereOf } from './hear/program'
 import { MAX_STRETCH_BYTES } from './hear/stretch'
 import { HELLO, startStandInRecogniser } from './testing/stand-in-recogniser.mjs'
+import { STAND_IN_VOICES as CARTESIA_VOICES, startStandInCartesia } from './testing/standInCartesia'
 import { startStandInElevenLabs } from './testing/standInElevenLabs'
 import { service } from './testing/voiceServer'
 
@@ -147,6 +148,47 @@ describe('the routes of a line that is read aloud', () => {
       expect(said[2]).toContain('"id":"juniper-01"')
       // One request for the list, two for the page, one for each line: each bore the key, without its blanks.
       expect(standIn.asked.map(({ headers }) => headers['xi-api-key'])).toEqual([key, key, key, key, key])
+      const files = await readdir(root, { recursive: true, withFileTypes: true })
+      const kept = await Promise.all(files.filter((file) => file.isFile()).map(async (file) => `${file.name} ${await readFile(path.join(file.parentPath, file.name), 'latin1')}`))
+      expect(kept.length).toBeGreaterThan(0)
+      const printed = logged.flatMap((spy) => spy.mock.calls.map((call) => call.map(String).join(' ')))
+      for (const text of [...said, ...kept, ...printed]) for (const word of [key, mark]) expect(text.includes(word)).toBe(false)
+    } finally {
+      for (const [name, value] of was) {
+        if (value === undefined) delete process.env[name]
+        else process.env[name] = value
+      }
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('are handed Cartesia by a server that was started with its key, through the app’s own server: the list, a page of voices and a line for its own page, and the key in no answer, no line of the console and no file', async () => {
+    // A key that no service ever gave, and the mark of this row: both plainly made up.
+    const key = 'made-up-key-of-no-service-0007'
+    const mark = 'mark-of-the-second-whole-server-row'
+    const standIn = await startStandInCartesia(key)
+    const [voice] = CARTESIA_VOICES
+    const logged = (['log', 'info', 'warn', 'error', 'debug'] as const).map((way) => vi.spyOn(console, way))
+    const set = { CARTESIA_API_KEY: ` ${key} `, CARTESIA_URL: standIn.url } as const
+    const names = (['CARTESIA_API_KEY', 'CARTESIA_URL'] as const).flatMap((variable) => variableNames(variable).map((name) => [name, set[variable]] as const))
+    const was = names.map(([name]) => [name, process.env[name]] as const)
+    for (const [name, value] of names) process.env[name] = value
+    try {
+      const { running, root } = await wholeServer()
+      const own = { 'Sec-Fetch-Site': 'same-origin' }
+      const line = () =>
+        fetch(`${running.url}/api/voice/aloud`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: running.url }, body: JSON.stringify({ provider: 'cartesia', voice: voice.id, text: 'Add a gate after the builder.' }) })
+      const answers = [await fetch(`${running.url}/api/voice`), await fetch(`${running.url}/api/voice/voices`, { headers: own }), await fetch(`${running.url}/api/voice/voices?provider=cartesia`, { headers: own }), await line()]
+      // The stand-in refuses the next line, bears the mark and says the key back.
+      standIn.next({ status: 401, mark })
+      answers.push(await line())
+      expect(answers.map(({ status }) => status)).toEqual([200, 200, 200, 200, 502])
+      expect(answers[3].headers.get('content-type')).toBe('audio/mpeg')
+      const said = await Promise.all(answers.map(async (answer) => `${answer.status} ${[...answer.headers].flat().join(' ')} ${Buffer.from(await answer.arrayBuffer()).toString('latin1')}`))
+      expect(said[1]).toContain('"id":"cartesia"')
+      expect(said[2]).toContain(`"id":"${voice.id}"`)
+      // One request for the list, two for the page, one for each line: each bore the key, without its blanks.
+      expect(standIn.asked.map(({ headers }) => headers.authorization)).toEqual(Array.from({ length: 5 }, () => `Bearer ${key}`))
       const files = await readdir(root, { recursive: true, withFileTypes: true })
       const kept = await Promise.all(files.filter((file) => file.isFile()).map(async (file) => `${file.name} ${await readFile(path.join(file.parentPath, file.name), 'latin1')}`))
       expect(kept.length).toBeGreaterThan(0)
@@ -305,7 +347,7 @@ describe('nothing heard is kept', () => {
   it('has no way to write a file: no module of the service reads or writes the disk', async () => {
     const here = path.dirname(new URL(import.meta.url).pathname)
     const files = (await readdir(here, { recursive: true })).filter((file) => /\.ts$/.test(file) && !/\.test\.ts$/.test(file) && !file.startsWith('testing'))
-    expect(files.sort()).toEqual(['aloud/ask.ts', 'aloud/elevenlabs.ts', 'aloud/provider.ts', 'aloud/routes.ts', 'hear/program.ts', 'hear/rate.ts', 'hear/stretch.ts', 'index.ts', 'speechServices.ts'])
+    expect(files.sort()).toEqual(['aloud/ask.ts', 'aloud/cartesia.ts', 'aloud/elevenlabs.ts', 'aloud/provider.ts', 'aloud/routes.ts', 'hear/program.ts', 'hear/rate.ts', 'hear/stretch.ts', 'index.ts', 'speechServices.ts'])
     for (const file of files) expect(await readFile(path.join(here, file), 'utf8'), file).not.toMatch(/node:fs|from 'fs|console\./)
   })
 

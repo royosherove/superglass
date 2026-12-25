@@ -44,6 +44,16 @@ export interface ShapeLists<Kind extends string, Group extends string> {
    * with the app, and for no pack a person copied.
    */
   plain?: boolean
+  /**
+   * Whether the hint may be left empty: for a row of a pack's table, where nobody has written what a service is
+   * for yet. Whoever reads a file hands none, and a file says its hint.
+   */
+  hintMayBeEmpty?: boolean
+  /**
+   * The most characters of a name, a label and the short word of AWS, where they are longer than a pack's name:
+   * for a row of a pack's table, whose names are a vendor's own. Whoever reads a file hands none.
+   */
+  nameMost?: number
 }
 
 /** A shape as its file says it, under the id its file's name gives. */
@@ -346,7 +356,7 @@ function likedOf<Kind extends string, Group extends string>(raw: Raw, shipped: S
 }
 
 /** Where AWS shelves the shape and the short word for it, where the file says the shape is one of AWS's. */
-function awsOf(raw: Raw, categories: readonly string[], faults: string[], left: string[]): ShapeSaid<string, string>['aws'] {
+function awsOf(raw: Raw, categories: readonly string[], most: number, faults: string[], left: string[]): ShapeSaid<string, string>['aws'] {
   const value = objectOf(raw, 'aws', '{ "category": "Storage", "short": "S3" }', faults)
   if (value === undefined) return undefined
   const category = oneOf(value, 'category', categories, "AWS's categories", faults, 'aws.')
@@ -354,7 +364,7 @@ function awsOf(raw: Raw, categories: readonly string[], faults: string[], left: 
   if (short !== undefined && typeof short !== 'string') faults.push(`"aws.short" must be a text; it is ${describe(short)}.`)
   left.push(...unknownIn(value, AWS, 'aws.'))
   if (category === undefined) return undefined
-  return typeof short === 'string' ? { category, short: cutTo(oneLine(short), PACK_LIMITS.name).trim() } : { category }
+  return typeof short === 'string' ? { category, short: cutTo(oneLine(short), most).trim() } : { category }
 }
 
 /** What only a shape that comes with the app may say, each where its reader was handed the leave: a pack a person copied is handed neither. */
@@ -366,30 +376,48 @@ function looksLike(lists: ShapeLists<string, string>): string {
   return `It looks like { "name": "Router", "hint": "Sends each request to the agent that can answer it", "group": "${lists.groups[0]}", "kind": "${lists.kinds[0]}" }.`
 }
 
+/** Why `id` can name no shape, in one sentence; undefined where it can. */
+function idFault(id: string): string | undefined {
+  if (isShapeId(id)) return undefined
+  const length = id.length > PACK_LIMITS.fileName ? `, of ${id.length} characters` : ''
+  return `The name of a shape's file is the shape's id: lower-case letters, digits and hyphens, ${PACK_LIMITS.fileName} at the most. This one is ${describe(id)}${length}.`
+}
+
 /** Reads the text of a shape's file, whose name without ".json" is `id`. */
 export function readShape<Kind extends string, Group extends string>(id: string, text: string, lists: ShapeLists<Kind, Group>): ShapeRead<Kind, Group> {
-  if (!isShapeId(id)) {
-    const length = id.length > PACK_LIMITS.fileName ? `, of ${id.length} characters` : ''
-    return { ok: false, faults: [`The name of a shape's file is the shape's id: lower-case letters, digits and hyphens, ${PACK_LIMITS.fileName} at the most. This one is ${describe(id)}${length}.`] }
-  }
-  let raw: unknown
+  // A name that is no id is said before the text is parsed, whatever the file holds.
+  const fault = idFault(id)
+  if (fault !== undefined) return { ok: false, faults: [fault] }
+  let said: unknown
   try {
-    raw = jsonOf(text)
+    said = jsonOf(text)
   } catch {
     return { ok: false, faults: [`The file is not JSON, so no shape was read. ${looksLike(lists)}`] }
   }
+  return shapeOfSaid(id, said, lists)
+}
+
+/**
+ * The shape that `raw` says under the id `id`, where `raw` is what a shape's file holds, parsed already: the
+ * one road to a shape, for the text of a file and for a row of a pack's table, which is never written out as
+ * text to be read again.
+ */
+export function shapeOfSaid<Kind extends string, Group extends string>(id: string, raw: unknown, lists: ShapeLists<Kind, Group>): ShapeRead<Kind, Group> {
+  const fault = idFault(id)
+  if (fault !== undefined) return { ok: false, faults: [fault] }
   if (!isRecord(raw)) return { ok: false, faults: [`A shape's file must be one JSON object; it is ${describe(raw)}. ${looksLike(lists)}`] }
 
   const faults: string[] = []
   const left = unknownIn(raw, [...SAID, ...saidHereOnly(lists)])
-  const name = mustSay(raw, 'name', PACK_LIMITS.name, 'what the shape is called', faults)
-  const hint = mustSay(raw, 'hint', EXTENSION_LIMITS.about, 'what the shape is for, in one sentence', faults)
+  const nameMost = lists.nameMost ?? PACK_LIMITS.name
+  const name = mustSay(raw, 'name', nameMost, 'what the shape is called', faults)
+  const hint = lists.hintMayBeEmpty ? lineOf(raw, 'hint', EXTENSION_LIMITS.about, faults) : mustSay(raw, 'hint', EXTENSION_LIMITS.about, 'what the shape is for, in one sentence', faults)
   const liked = likedOf(raw, lists.shipped, faults)
   // A shape that says it is like another takes from that one what its own file leaves out.
   const lent = (key: string): boolean => own(raw, 'like') !== undefined && own(raw, key) === undefined
   const kind = lent('kind') ? liked?.kind : oneOf(raw, 'kind', lists.kinds, 'the outlines', faults)
   const group = lent('group') ? liked?.group : oneOf(raw, 'group', lists.groups, 'the families of the Library', faults)
-  const label = lineOf(raw, 'label', PACK_LIMITS.name, faults)
+  const label = lineOf(raw, 'label', nameMost, faults)
   const style = styleOf(raw, kind, faults, left)
   const size = lent('size') ? liked?.size : sizeOf(raw, faults, left)
   const sim = lent('sim') ? liked?.sim : simOf(raw, faults)
@@ -397,7 +425,7 @@ export function readShape<Kind extends string, Group extends string>(id: string,
   const plain = lists.plain ? plainOf(raw, faults) : false
   const words = wordsOf(raw, faults, left)
   const run = runOf(raw, lists.groups, faults)
-  const aws = lists.awsCategories ? awsOf(raw, lists.awsCategories, faults, left) : undefined
+  const aws = lists.awsCategories ? awsOf(raw, lists.awsCategories, nameMost, faults, left) : undefined
   const order = orderOf(own(raw, 'order'), faults)
   if (kind === undefined || group === undefined || faults.length > 0) return { ok: false, faults }
 

@@ -4,6 +4,8 @@ import { phasesOf } from '../../model/phases'
 import type { ArchDocument, Phase } from '../../model/types'
 import { startNewDocument } from '../../persistence'
 import { bridge } from '../../scene/bridge'
+import type { CameraApi } from '../../scene/bridge'
+import { fitBox } from '../../scene/stage/bounds'
 import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { useUI, withView } from '../../store/uiStore'
@@ -15,6 +17,7 @@ import { goToView } from '../../ui/inspector/views'
 import { inViewOfPhases, staysHereForPhases, VIEW_OF_PHASES } from '../../ui/phases/hold'
 import { showWindow } from '../../ui/phases/windowKept'
 import { loadSample, SAMPLES } from '../index'
+import { flatStartPart } from './flatStartPart'
 
 /**
  * Opening an example (or a blank diagram) from the examples browser: swap the document, show it the way the
@@ -26,7 +29,8 @@ import { loadSample, SAMPLES } from '../index'
  * - Nothing here frames the diagram. The stage frames a replaced document by itself and keeps that framing
  *   automatic, so the first switch to 3D frames the layers as well; an explicit fit from here would end that.
  *   The one move made from here is the one an example asks for (`SampleInfo.opens`, `showOpeningView`): its
- *   view mode, and the camera of the saved view it names. A view mode changed that way is given back to the
+ *   view mode, and the camera of the saved view it names, or the part of the stage that its flat start takes
+ *   (`showFlatStart`). A view mode changed that way is given back to the
  *   diagram it was changed over when that diagram comes back: the stage's one listener remembers it
  *   (`rememberLeftIn` of ui/canvas/takesTheStage.ts).
  *
@@ -73,14 +77,73 @@ function resetDataFlow(): boolean {
   return wasPlaying
 }
 
+/** Where a camera stands, whatever its angle: the place it looks at and how far it is from it. */
+interface Stood {
+  target: readonly number[]
+  distance: number
+}
+
+const stoodAt = ({ position, target }: ReturnType<CameraApi['getPose']>): Stood => ({ target, distance: Math.hypot(...position.map((at, axis) => at - target[axis])) })
+/** Whether two places are one, to a thousandth of the distance. */
+const sameStood = (a: Stood, b: Stood): boolean => [a.distance - b.distance, ...a.target.map((at, axis) => at - b.target[axis])].every((apart) => Math.abs(apart) <= a.distance / 1000)
+
+/** Ends the wait for the first change of view mode after a flat start (`fitAtFirstChangeOfMode`): one wait at a time. */
+let endFlatStart: (() => void) | null = null
+
+/**
+ * A fit into a part of the stage ends the automatic framing, so a change of view mode would frame nothing
+ * anew, where the message of the opening tells a person to press the key of the 3D view. So the first change of
+ * view mode after a flat start asks the stage for its fit of everything, where the diagram is still the one
+ * that was opened and the camera still stands where the start put it (`stood`); a person who has moved the
+ * view since keeps it, as always. The one subscription is dropped at its first call and by the next opening.
+ */
+function fitAtFirstChangeOfMode(opening: string, stood: Stood): void {
+  const end = useUI.subscribe((ui, before) => {
+    if (ui.viewMode === before.viewMode) return
+    endFlatStart?.()
+    const camera = bridge.camera
+    if (camera && useDoc.getState().doc.id === opening && sameStood(stoodAt(camera.getPose()), stood)) camera.fit('all')
+  })
+  endFlatStart = () => {
+    end()
+    endFlatStart = null
+  }
+}
+
+/**
+ * The flat start of an example that says how many px it keeps free at the top of the stage
+ * (`SampleInfo.opens.flatTopRoom`): asks the stage, once, to fit the diagram into the part that the rule
+ * answers (`flatStartPart`). Where the rule answers nothing (the 3D view, a stage whose framing is not the
+ * fit between the strips of the bars) the framing of the stage stands.
+ */
+function showFlatStart(topRoom: number): void {
+  const camera = bridge.camera
+  const stage = bridge.root?.size
+  if (!camera || !stage) return
+  const { doc } = useDoc.getState()
+  const { zoom, target } = camera.getPose()
+  const { min, max } = fitBox(doc, undefined, false)
+  const part = flatStartPart(topRoom, {
+    mode: useUI.getState().viewMode,
+    stage,
+    zoom,
+    middle: { x: target[0], z: target[2] },
+    framed: { minX: min.x, maxX: max.x, minZ: min.z, maxZ: max.z },
+  })
+  if (!part) return
+  camera.fit('all', { into: part, padding: 0, animate: false })
+  fitAtFirstChangeOfMode(doc.id, stoodAt(camera.getPose()))
+}
+
 /**
  * Shows the open diagram the way the example `id` says it opens (`SampleInfo.opens`; docs/design/
  * ai-factory-spec.md, 2.11): the view mode it names, and then the camera of the saved view it names, when the
- * open diagram has a view of that name. Called once the example is the open diagram: by `openSample`, and at a
- * first run by the app's start.
+ * open diagram has a view of that name, or its flat start where it says the room it keeps at the top
+ * (`showFlatStart`). Called once the example is the open diagram: by `openSample`, and at a first run by the
+ * app's start.
  *
- * An example that does not say how it opens keeps the view mode the stage is in, and an id that is no
- * example's does nothing.
+ * An example that does not say how it opens, or names no view mode, keeps the view mode the stage is in, and
+ * an id that is no example's does nothing.
  *
  * The stage frames a replaced diagram by itself, the moment it is replaced, and answers a change of view mode
  * with a move of its own; the saved view is asked for after both, so it is what stays. A stage that is still
@@ -89,12 +152,19 @@ function resetDataFlow(): boolean {
  * chosen the other view mode meanwhile.
  */
 export function showOpeningView(id: string): void {
+  endFlatStart?.()
   const opens = SAMPLES.find((sample) => sample.id === id)?.opens
   if (!opens) return
-  useUI.getState().setViewMode(opens.mode)
-  const name = opens.view
-  if (name === undefined) return
+  const { mode, view: name, flatTopRoom } = opens
+  if (mode !== undefined) useUI.getState().setViewMode(mode)
   const opening = useDoc.getState().doc.id
+  if (flatTopRoom !== undefined) {
+    // Another diagram that has come meanwhile, or a person who has turned to the 3D view, ends the wait with nothing done.
+    const still = () => (useDoc.getState().doc.id === opening && useUI.getState().viewMode === '2d' ? flatTopRoom : undefined)
+    if (bridge.camera) showFlatStart(flatTopRoom)
+    else whenFramed(still, showFlatStart)
+  }
+  if (name === undefined) return
   /** The view by that name of the diagram that was opened, or nothing once another diagram is on the stage. */
   const view = () => {
     const { doc } = useDoc.getState()
@@ -109,7 +179,7 @@ export function showOpeningView(id: string): void {
   // Another diagram has come onto the stage meanwhile, or the view was removed: there is nothing to show.
   // And a person who has picked the other view mode while waiting has said what they want to see.
   whenFramed(
-    () => (useUI.getState().viewMode === opens.mode ? view() : undefined),
+    () => (mode === undefined || useUI.getState().viewMode === mode ? view() : undefined),
     (saved) => void goToView(saved),
   )
 }

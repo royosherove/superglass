@@ -14,7 +14,7 @@ describe('the page of the API on a list that never waits', () => {
   })
 
   it('says that a talk and a take take no burst, no piece of work and no route, and how many pieces a program sends into one run', () => {
-    expect(api).toContain('While the person presents or records a take, a list that holds a `burst`, a `sendOne`, a `route` or a `stepOnly` is dropped whole as well')
+    expect(api).toContain('While the person presents or records a take, a list that holds a `burst`, a `sendOne`, a `route`, a `stepOnly` or a `luck` is dropped whole as well')
     expect(api).toContain('A program sends at most 50 pieces of work into one run, wherever its playhead stands; the next is answered `refused: 50 pieces of work that a program sent are in this run, which is the most for one run. They stay in it however it is played: tell the person that another scenario or a reload makes room.`')
   })
 

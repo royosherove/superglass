@@ -319,11 +319,17 @@ folder is yours alone.
   so set the variable if another program of yours uses 8080. The server starts no such program and keeps
   nothing it heard.
 - **Speech read aloud.** A server sends text to a speech service only if you started it with
-  `SUPERGLASS_ELEVENLABS_API_KEY` set to your own key for ElevenLabs. Without the variable nothing is sent:
+  `SUPERGLASS_ELEVENLABS_API_KEY` set to your own key for ElevenLabs, or with
+  `SUPERGLASS_CARTESIA_API_KEY` set to your own key for Cartesia. Without the variable nothing is sent to
+  that service:
   that is how to switch it off. With it, when the app's own page asks to have a line read aloud, the server
   sends the text of that line, the id of a voice, and your key in a header to `api.elevenlabs.io`, or to
   the address `SUPERGLASS_ELEVENLABS_URL` names: another server of ElevenLabs, or a port of this computer
-  (`http://127.0.0.1:<port>`). Whatever answers on that port gets the text and the key. A line of the text
+  (`http://127.0.0.1:<port>`). Whatever answers on that port gets the text and the key.
+  With the key for Cartesia the same goes to `api.cartesia.ai`, or to the address
+  `SUPERGLASS_CARTESIA_URL` names: that server, or a port of this computer.
+  Each service is sent its own key and never the key of the other.
+  A line of the text
   that looks like a secret is left out first; that check is a help, not a promise. The app's page asks
   only when you run “Have ElevenLabs read the last answer” from the list of commands, for that one answer:
   its first two sentences, never by itself, only for an answer that you asked for yourself in this browser
@@ -331,9 +337,14 @@ folder is yours alone.
   not find every secret, so an answer that quotes one may still send it. The server asks only
   for the app's own page, on this computer (a program can say so too: see "Who can reach it"). It sends at
   most 30 lines of 1,000 characters and asks for 6 lists of voices in a minute; the count starts anew when
-  the server starts again, and a list of services asks every service, with your key and no text. By default
+  the server starts again, and a list of services asks every service that has a key, with its own key and no text. By default
   ElevenLabs keeps the text and the sound in your account's history, and may keep logs after you delete them.
-  Its own pages said so in December 2026. The key stays in the server's environment: it is written to no
+  Its own pages said so in December 2026.
+  The command named above sends text to ElevenLabs alone; no command of the app sends text to Cartesia.
+  A press of it asks each service that has a key whether it answers, with its own key and no text.
+  Cartesia may keep the text and the sound unless your organisation has switched on Zero Data Retention.
+  Its own pages said so in November 2026.
+  The key stays in the server's environment: it is written to no
   file and no log, and no agent's program is handed it.
 - **The live feed.** The page opens a WebSocket to an address that you type.
 - **Linked diagrams.** The page sends for the diagram that a Diagram shape links to at an `https` address

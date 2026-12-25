@@ -2,6 +2,7 @@ import { boundedBody, fetchedVoice } from '../../voice/aloud/fetchedVoice'
 import type { Sounder } from '../../voice/aloud/fetchedVoice'
 import type { Speaker } from '../../voice/aloud/player'
 import { sayingHand } from './server'
+import { ANSWER_ONCE_SERVICE } from './words'
 
 /**
  * The speech service of the app's own server as the page reaches it (server/voice): same origin, so no other
@@ -41,13 +42,18 @@ async function listOf(fetch: Fetch, path: string, key: 'providers' | 'voices'): 
   return Array.isArray(list) ? list.filter((one) => typeof one === 'object' && one !== null) : null
 }
 
-/** The first voice of the first service that says it is ready; `none` where no service does, `failed` where the server names no voice. */
+/**
+ * The first voice of the first service that says it is ready, where that is the service that the words of the
+ * row name; `none` where no service is ready or another one is, `failed` where the server names no voice.
+ */
 async function firstVoice(fetch: Fetch): Promise<{ provider: string; voice: string } | 'none' | 'failed'> {
   try {
     const services = await listOf(fetch, VOICES, 'providers')
     if (services === null) return 'failed'
     const provider = services.find((one) => one.ready === true)?.id
     if (typeof provider !== 'string') return services.some((one) => one.ready === true) ? 'failed' : 'none'
+    // A line never goes to one service under the name of another.
+    if (provider !== ANSWER_ONCE_SERVICE.id) return 'none'
     const voice = (await listOf(fetch, `${VOICES}?provider=${encodeURIComponent(provider)}`, 'voices'))?.[0]?.id
     return typeof voice === 'string' && VOICE_ID.test(voice) ? { provider, voice } : 'failed'
   } catch {

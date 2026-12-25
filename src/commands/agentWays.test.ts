@@ -85,9 +85,10 @@ describe('every command of the app', () => {
     expect(gone.map(([id, file]) => notTyped(id, file))).toEqual([])
   })
 
-  it('that adds a shape of a copied pack has no way for an agent, by a family of its own', () => {
-    expect(agentWayOf(COPIED_SHAPE)).toEqual({ owed: 'packShape' })
+  it('that adds a shape of a copied pack answers the operation addShape, as every shape of the catalogue does, and is not owed', () => {
+    expect(agentWayOf(COPIED_SHAPE)).toEqual({ op: 'addShape' })
     expect(agentWayOf('insert.concept.agent')).toEqual({ op: 'addShape' })
+    expect(Object.keys(AGENT_WAYS.owed).filter((id) => id.startsWith('insert.concept.'))).toEqual([])
   })
 })
 
@@ -95,7 +96,7 @@ describe('the judgment, on made-up commands', () => {
   const IDS = ['edit.example', 'edit.other', 'insert.thing.one', 'insert.thing.own-two', 'view.top']
   const SOUND: AgentWayTable = {
     ways: { 'edit.example': { op: 'updateShape' }, 'insert.thing.': { op: 'addShape' }, 'view.top': { view: 'view' } },
-    owed: { 'edit.other': 'copy', 'insert.thing.own-': 'packShape' },
+    owed: { 'edit.other': 'copy', 'insert.thing.own-': 'tidy' },
     families: ['insert.thing.', 'insert.thing.own-'],
   }
   const withWays = (ways: AgentWayTable['ways']): AgentWayTable => ({ ...SOUND, ways: { ...SOUND.ways, ...ways } })
@@ -136,7 +137,7 @@ describe('the judgment, on made-up commands', () => {
     const table = withWays({ 'insert.thing.one': { tool: 'get_catalogue', chat: true } })
     expect(agentWayOf('insert.thing.one', table)).toEqual({ tool: 'get_catalogue', chat: true })
     expect(agentWayOf('insert.thing.three', table)).toEqual({ op: 'addShape' })
-    expect(agentWayOf('insert.thing.own-two', table)).toEqual({ owed: 'packShape' })
+    expect(agentWayOf('insert.thing.own-two', table)).toEqual({ owed: 'tidy' })
     expect(agentWayOf('edit.unknown', table)).toBeUndefined()
   })
 })

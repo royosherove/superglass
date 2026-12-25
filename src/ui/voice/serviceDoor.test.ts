@@ -8,7 +8,7 @@ const json = (value: unknown, status = 200): Response => new Response(JSON.strin
 const SERVICES = {
   providers: [
     { id: 'asleep', name: 'Asleep', keeps: '', ready: false, missing: 'A key.' },
-    { id: 'standin', name: 'Stand-in', keeps: '', ready: true },
+    { id: 'elevenlabs', name: 'Stand-in', keeps: '', ready: true },
   ],
 }
 const VOICES = { voices: [{ id: 'voice_one', name: 'One', language: 'en' }, { id: 'voice_two', name: 'Two', language: 'en' }] }
@@ -32,7 +32,7 @@ describe('the door of the page to the speech service of its server', () => {
     const speaker = door.speaker()
     expect([sounder.readied, asked.map((one) => one.path)]).toEqual([1, ['/api/voice/voices']])
     expect(typeof (await speaker)).toBe('object')
-    expect(asked.map((one) => one.path)).toEqual(['/api/voice/voices', '/api/voice/voices?provider=standin'])
+    expect(asked.map((one) => one.path)).toEqual(['/api/voice/voices', '/api/voice/voices?provider=elevenlabs'])
     expect(asked.every((one) => one.init?.cache === 'no-store')).toBe(true)
   })
 
@@ -53,7 +53,7 @@ describe('the door of the page to the speech service of its server', () => {
     const { path, init } = asked[2]
     const headers = new Headers(init?.headers)
     expect([asked.length, path, init?.method, init?.cache, headers.get('content-type')]).toEqual([3, '/api/voice/aloud', 'POST', 'no-store', 'application/json'])
-    expect(JSON.parse(String(init?.body))).toEqual({ provider: 'standin', voice: 'voice_one', text: 'Added Gate after Builder.' })
+    expect(JSON.parse(String(init?.body))).toEqual({ provider: 'elevenlabs', voice: 'voice_one', text: 'Added Gate after Builder.' })
     expect(headers.get(headerNames('client')[0])).toMatch(/^aloud-[a-z0-9]+$/)
     expect([init?.signal?.aborted, told]).toEqual([false, ['began']])
   })

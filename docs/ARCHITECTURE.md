@@ -1010,7 +1010,11 @@ Exports in the AI factory interface (§4.20):
   the camera takes (the reference: 3D, "Overview"). `showOpeningView(id)` in `samples/browser/open.ts` honours
   it in two places: `openSample` calls it, and at a first run on the example `app/boot.ts` does, unless the address has
   `?mode=` or names a workspace diagram (`?doc=`). An example opened by its link (`?sample=`) is not shown that
-  way. An example that says how it opens changes the view mode: so `open.ts` says which view mode the
+  way. An entry may say `opens.flatTopRoom` and no view mode: the px that the example keeps free at the top of
+  the stage when its card opens it in the flat view, where the fit of the stage keeps the strip of the bars free
+  (`flatStartPart` in `samples/browser/flatStartPart.ts` answers the part of the stage that the drawing is fitted
+  into), and an example opened by its link is not shown that way either.
+  An example that says how it opens changes the view mode: so `open.ts` says which view mode the
   diagram it replaced was left in (`rememberLeftIn` of `src/ui/canvas/takesTheStage.ts`, the one listener for
   a drawing that takes the stage, which remembers it for this page only: §4.27), and that diagram comes back in
   the view mode it was left in (File, "Reopen previous diagram"). The ids `?sample=` takes: the AI factories
@@ -3393,6 +3397,9 @@ the command line, the bounds and the contract of each kind in full. The app regi
   `copied`: which kinds are read of a pack is decided by the road its caller names and by no word of the
   pack. `readShape` (`src/packs/shape.ts`) is the one reader of a shape's file, which is data and never code:
   its name, its family, its outline, its colour, its size and its glyph, by words of lists the model closes.
+  A row of the table of `builtin/aws` passes the same reader, handed as an object and not as text
+  (`shapeOfSaid`), and is made a shape by the loader of rows (`shapesOfRows` of `src/packs/rowsAsShapes.ts`),
+  which leaves a row that the reader refuses and says it in one sentence (`AWS_ROWS_LEFT`).
   A file may also say `run`, where the shape differs from its family in a run (`src/model/runRow.ts` lists the
   fields with their bounds, and `CONCEPT_DEFAULTS` of `src/model/factory.ts` gathers the files' rows, by the
   shape's id); `sim`, its data flow (`src/model/simRow.ts`); `words`, the everyday words it is found

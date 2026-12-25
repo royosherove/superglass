@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { PACK_LIMITS } from '../extend/packs/manifest'
-import { isShapeId, readShape } from './shape'
+import { isShapeId, readShape, shapeOfSaid } from './shape'
 import type { ShapeLists } from './shape'
 
 const LISTS: ShapeLists<'box' | 'roundedBox', 'Agents' | 'Tools'> = { kinds: ['box', 'roundedBox'], groups: ['Agents', 'Tools'], hasGlyph: (name) => name === 'bot' }
@@ -409,5 +409,68 @@ describe('the font that a shape\'s file says under its style', () => {
       order: undefined,
       left: ['Ignored the unknown property "font".'],
     })
+  })
+})
+
+describe('what a file says, handed as an object that is parsed already', () => {
+  const SAID: unknown[] = [ROUTER, { ...ROUTER, label: 'Route', size: { width: 150 }, order: 3 }, { ...ROUTER, kind: 'star' }, { name: 'Router' }, ['Router'], 'Router', null, 7]
+
+  it('is the shape, or the sentences, that the text of the same file gives', () => {
+    for (const said of SAID) expect(shapeOfSaid('router', said, LISTS)).toEqual(readShape('router', JSON.stringify(said), LISTS))
+  })
+
+  it('says a name that is no id as the name of a file is said', () => {
+    for (const id of ['Router', 'toString', '', 'r'.repeat(PACK_LIMITS.fileName + 1)]) {
+      const read = shapeOfSaid(id, ROUTER, LISTS)
+      expect(read).toEqual(readShape(id, JSON.stringify(ROUTER), LISTS))
+      expect(read.ok).toBe(false)
+    }
+  })
+
+  it('parses no text', () => {
+    const parse = vi.spyOn(JSON, 'parse')
+    try {
+      expect(shapeOfSaid('router', ROUTER, LISTS).ok).toBe(true)
+      expect(parse).toHaveBeenCalledTimes(0)
+    } finally {
+      parse.mockRestore()
+    }
+  })
+
+  it('reads the words that every object has as no property of what was said', () => {
+    expect(shapeOfSaid('constructor', ROUTER, LISTS)).toMatchObject({ ok: true, shape: { id: 'constructor', name: 'Router' } })
+    expect(shapeOfSaid('router', Object.create(ROUTER), LISTS)).toMatchObject({ ok: false })
+  })
+})
+
+describe("the leaves that only the reader of a pack's table of rows hands", () => {
+  const ROW: ShapeLists<'box' | 'roundedBox', 'Agents' | 'Tools'> = { ...LISTS, awsCategories: ['Storage'], hintMayBeEmpty: true, nameMost: 80 }
+  const FILE: ShapeLists<'box' | 'roundedBox', 'Agents' | 'Tools'> = { ...LISTS, awsCategories: ['Storage'] }
+  const letters = (count: number): string => 'n'.repeat(count)
+  const named = (count: number) => ({ ...ROUTER, name: letters(count), label: letters(count), aws: { category: 'Storage', short: letters(count) } })
+
+  it('take a hint that is empty or not there', () => {
+    const { hint: _hint, ...noHint } = ROUTER
+    expect(shapeOfSaid('router', { ...ROUTER, hint: '' }, ROW)).toMatchObject({ ok: true, shape: { hint: '' } })
+    expect(shapeOfSaid('router', noHint, ROW)).toMatchObject({ ok: true, shape: { hint: '' } })
+  })
+
+  it('still refuse a hint that is no text', () => {
+    expect(shapeOfSaid('router', { ...ROUTER, hint: 7 }, ROW)).toEqual({ ok: false, faults: ['"hint" must be a text; it is 7.'] })
+  })
+
+  it.each([41, 80])('take a name, a label and a short word of %i letters whole', (count) => {
+    expect(shapeOfSaid('router', named(count), ROW)).toMatchObject({ ok: true, shape: { name: letters(count), label: letters(count), aws: { short: letters(count) } } })
+  })
+
+  it('cut a name, a label and a short word past their bound at the bound', () => {
+    expect(shapeOfSaid('router', named(81), ROW)).toMatchObject({ ok: true, shape: { name: letters(80), label: letters(80), aws: { short: letters(80) } } })
+  })
+
+  it('reach no file: without them an empty hint is refused and a name of 41 letters is cut at 40', () => {
+    const { hint: _hint, ...noHint } = ROUTER
+    expect(faultsOf({ ...ROUTER, hint: '' }, 'router', FILE)).toEqual(['"hint" must say what the shape is for, in one sentence; it is empty.'])
+    expect(faultsOf(noHint, 'router', FILE)).toEqual(['"hint" must say what the shape is for, in one sentence; it is not there.'])
+    expect(taken(named(41), 'router', FILE).shape).toMatchObject({ name: letters(40), label: letters(40), aws: { short: letters(40) } })
   })
 })

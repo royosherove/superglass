@@ -1,7 +1,7 @@
+import { SWITCH_STANDS } from '../api/switchStands'
 import { DID, refusedBecause, SWITCH_WORDS } from '../api/view'
-import type { UiSwitch } from '../api/view'
+import type { UiSwitch, ViewSwitches } from '../api/view'
 import { getCommand } from '../commands/registry'
-import { SIGNS_FOR_WAITING } from '../factory/words/shellNames'
 import { useUI } from '../store/uiStore'
 import type { UIState } from '../store/uiStore'
 import { switchHeldNow } from './doneAtOnce'
@@ -17,11 +17,16 @@ import { press } from './speedAsked'
  * (./doneAtOnce.ts): it is done at once or not at all, and the answer says what the page did.
  */
 
-/** A switch by its word: the command of the person that turns it, how it stands in the store, and how a sentence says a way that it stands. */
-const SWITCHES: Record<UiSwitch, { command: string; of: (ui: UIState) => unknown; said: (stands: unknown) => string }> = {
-  theme: { command: 'view.theme', of: (ui) => ui.theme, said: (theme) => `the page is ${theme === 'dark' ? 'dark' : 'light'}` },
-  waits: { command: 'factory.waits', of: (ui) => ui.waits, said: (on) => `the ${SIGNS_FOR_WAITING} are ${on === true ? 'drawn' : 'hidden'}` },
-  spotlight: { command: 'factory.present.spotlight', of: (ui) => ui.roomLight, said: (on) => `the spotlight while presenting is ${on === true ? 'on' : 'off'}` },
+/** A switch by its word: the command of the person that turns it, and how it stands in the store. How a sentence says a way that it stands: `SWITCH_STANDS`. */
+const SWITCHES: { [Word in UiSwitch]: { command: string; of: (ui: UIState) => Required<ViewSwitches>[Word] } } = {
+  theme: { command: 'view.theme', of: (ui) => ui.theme },
+  waits: { command: 'factory.waits', of: (ui) => ui.waits },
+  spotlight: { command: 'factory.present.spotlight', of: (ui) => ui.roomLight },
+}
+
+/** How the three switches stand on this page, for its report. It reads the store alone: nothing is pressed, no turn of a program is counted and no rest of a switch begins. */
+export function switchesStand(ui: UIState): Required<ViewSwitches> {
+  return { theme: SWITCHES.theme.of(ui), waits: SWITCHES.waits.of(ui), spotlight: SWITCHES.spotlight.of(ui) }
 }
 
 /** Most turns of one switch that a program does on a page until the person presses a key or a button of it: a switch that is turned again and again is a page that flashes. */
@@ -93,7 +98,8 @@ export function applySwitch(action: Record<string, unknown>): string | false {
   const held = switchHeldNow(action)
   if (held !== null) return held
   if (useUI.getState().exporting) return SEND_SAID.filming
-  const { command, of, said } = SWITCHES[word]
+  const { command, of } = SWITCHES[word]
+  const said = SWITCH_STANDS[word]
   const asked = action[word]
   if (of(useUI.getState()) === asked) return SWITCH_SAID.stands(said(asked))
   countFromPressOfPerson()

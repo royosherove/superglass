@@ -90,10 +90,10 @@ describe('a variable that a person sets', () => {
     expect(names.map((name) => turned.variableWritten(name))).toEqual(['KIT_DIR', 'KIT_ROOM', 'KIT_LAUNCHER_NODE_OPTIONS'])
   })
 
-  it('holds the fifteen variables that a person sets, as its types name them, and lets the list not be changed', () => {
+  it('holds the seventeen variables that a person sets, as its types name them, and lets the list not be changed', () => {
     // The type checker holds this list to the reader's types, and the row holds the reader's own list to it.
-    const fifteen: typeof VARIABLES = ['SERVER', 'DIR', 'PORT', 'NO_BROWSER', 'AGENT_CONFIG', 'AGENT_THROUGH', 'HOSTED', 'HOSTED_ADD', 'MAX_FILES', 'CHROMIUM_ARGS', 'HEAR_URL', 'HEAR_MODEL', 'ELEVENLABS_API_KEY', 'ELEVENLABS_URL', 'NO_UPDATE_CHECK']
-    expect(VARIABLES).toEqual(fifteen)
+    const seventeen: typeof VARIABLES = ['SERVER', 'DIR', 'PORT', 'NO_BROWSER', 'AGENT_CONFIG', 'AGENT_THROUGH', 'HOSTED', 'HOSTED_ADD', 'MAX_FILES', 'CHROMIUM_ARGS', 'HEAR_URL', 'HEAR_MODEL', 'ELEVENLABS_API_KEY', 'ELEVENLABS_URL', 'CARTESIA_API_KEY', 'CARTESIA_URL', 'NO_UPDATE_CHECK']
+    expect(VARIABLES).toEqual(seventeen)
     expect(Object.isFrozen(VARIABLES)).toBe(true)
   })
 

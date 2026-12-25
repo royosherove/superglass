@@ -147,7 +147,7 @@ describe('the five factory tools take what the specification gives them, and no 
     expect(run.compare.description).toContain('"noWhatIf"')
     expect(JSON.stringify(run.trace)).toContain('"slowest"')
     const show = properties('show_scenario')
-    expect(Object.keys(show)).toEqual(['id', 'scenario', 'view', 'part', 'whatIf', 'lens', 'play', 'beat', 'time', 'work', 'speed', 'pick', 'present', 'slide', 'interface', 'sendOne', 'route', 'breakpoint'])
+    expect(Object.keys(show)).toEqual(['id', 'scenario', 'view', 'part', 'whatIf', 'lens', 'play', 'beat', 'time', 'work', 'speed', 'pick', 'present', 'slide', 'interface', 'sendOne', 'route', 'luck', 'breakpoint'])
     // The slide: the words of the one list, or a whole number from 1; the interface: one of the two.
     expect(JSON.stringify(show.slide)).toContain(JSON.stringify([...SLIDE_WORDS]))
     expect(JSON.stringify(show.slide)).toContain(`"maximum":${MOST_SLIDE}`)

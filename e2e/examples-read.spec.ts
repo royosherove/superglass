@@ -44,7 +44,6 @@ const ALLOWED: Record<string, Record<string, Allowed>> = {
   'AI factories': {
     'Agent platform 2027': { names: 13, signs: 0 },
     'Shape pack': { names: 168, signs: 230 },
-    'AI software factory': { names: 1, signs: 0 },
   },
   'Factory specs': {
     'One station, filled two ways': { names: 0, signs: 6 },
@@ -64,6 +63,7 @@ const ALLOWED: Record<string, Record<string, Allowed>> = {
 const READ_TALLER: Record<string, string[]> = {
   Security: ["A bike share's data flows, with trust boundaries"],
   'Factory specs': ["A handbook team's page line"],
+  'AI factories': ['AI software factory'],
 }
 
 const DIALOG = '.ex-dialog'

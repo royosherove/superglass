@@ -9,8 +9,8 @@ import { FACTORY_VIEW_IDS } from '../src/api'
 import type { UiAction, UiFactoryLens } from '../src/api'
 import { show, showBare, showId } from '../src/api/fields'
 import { noPhasesSaid } from '../src/api/phasesSaid'
-import { BREAKPOINT_VERBS, droppedSaid, EVERY_PHASE, FLOW_VERBS, isAddedViewId, leftUnopened, letsWorkGo, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, PHASE_STEPS, RAISE_VERBS, phaseFromOutside, phaseStepOf, POSE_LIKE, presentsAlone, readSpeed, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, slideAsked, SLIDE_WORDS, SPEED_TAKES, SPEED_WORDS, stepOrNamedSaid, toldBack, WINDOW_WORDS, ZOOM_PERCENT, SWITCH_WORDS, THEME_WORDS } from '../src/api/view'
-import type { ShapeIsField, ShowOnlyField, UiSlide } from '../src/api/view'
+import { BREAKPOINT_VERBS, droppedSaid, EVERY_PHASE, FLOW_VERBS, isAddedViewId, leftUnopened, letsWorkGo, LONGEST_FLOW_NAME, LUCK_WORDS, matchedSaid, MAX_FLOW_ONLY, MOST_SLIDE, PAN_WAYS, PHASE_STEPS, RAISE_VERBS, phaseFromOutside, phaseStepOf, POSE_LIKE, presentsAlone, readSpeed, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, slideAsked, SLIDE_WORDS, SPEED_TAKES, SPEED_WORDS, stepOrNamedSaid, toldBack, WINDOW_WORDS, ZOOM_PERCENT, SWITCH_WORDS, THEME_WORDS } from '../src/api/view'
+import type { ShapeIsField, ShowOnlyField, UiLuck, UiSlide } from '../src/api/view'
 import type { ArchDocument, Projection } from '../src/model/types'
 import type { Connection } from './backend'
 import { addedViewNamed } from './extend'
@@ -86,6 +86,7 @@ interface ShownTyped {
   speed?: string | number
   sendOne?: true
   route?: boolean
+  luck?: UiLuck
   pick?: string
   present?: boolean
   slide?: UiSlide
@@ -93,7 +94,7 @@ interface ShownTyped {
 
 /** What show_scenario says it showed: a part for each thing that was typed, none for what was left out. A step is said by the number that was typed: 1 is the first. */
 export function shownWords(typed: ShownTyped): string[] {
-  const { part, whatIf, lens, play, beat, time, work, speed, sendOne, route, pick, present, slide } = typed
+  const { part, whatIf, lens, play, beat, time, work, speed, sendOne, route, luck, pick, present, slide } = typed
   const noWhatIf = whatIf !== undefined && isNone(whatIf)
   return [
     part ? `its ${part}` : '',
@@ -104,6 +105,7 @@ export function shownWords(typed: ShownTyped): string[] {
     speed === undefined ? '' : typeof speed === 'number' ? `asked to play at ${speed}×` : `asked to play one step ${speed}`,
     sendOne === true ? 'asked to send one piece of work' : '',
     route === undefined ? '' : route ? 'asked to light the route so far' : 'asked to light only the step',
+    luck === undefined ? '' : `asked to show the ${luck} run`,
     pick !== undefined ? `pointing at ${show(pick)}` : '',
     present === undefined ? '' : present ? 'presenting' : 'not presenting',
     slide === undefined ? '' : `turning to ${slideAsked(slide)}`,
@@ -187,7 +189,7 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
     {
       title: 'What the user is looking at',
       description:
-        'What the user has in front of them in the app right now: which shapes and connectors are selected, whether only some shapes are shown, which phase is in hand (its name and its place, and whether the stage shows every phase all the same), which layers are in focus, which inner diagram is open, whether they are in the 2D or the 3D view, the zoom and where they look from, how many shapes are in their window, the layers hidden on their screen, whether their hand is busy, in the Basic interface whether the data flow is playing, paused or stopped and, when only some of its data is shown, which shapes send it, with the tab Record on whether a take is being recorded, held or played and how long it is, and while they present, which slide is up (a step of the story, a saved view or a phase) and of how many. Use it when the request says "this", "these", "the selected ones" or "what I am looking at", and before changing the view. It reads only; it says so when nobody has the diagram open.',
+        'What the user has in front of them in the app right now: which shapes and connectors are selected, whether only some shapes are shown, which phase is in hand (its name and its place, and whether the stage shows every phase all the same), which layers are in focus, which inner diagram is open, whether they are in the 2D or the 3D view, the zoom and where they look from, how many shapes are in their window, the layers hidden on their screen, whether their hand is busy, in the Basic interface whether the data flow is playing, paused or stopped and, when only some of its data is shown, which shapes send it, with the tab Record on whether a take is being recorded, held or played and how long it is, and while they present, which slide is up (a step of the story, a saved view or a phase) and of how many. It also says how their page stands: dark or light, the signs for waiting work, the spotlight of a talk. Use it when the request says "this", "these", "the selected ones" or "what I am looking at", and before changing the view. It reads only; it says so when nobody has the diagram open.',
       inputSchema: z.strictObject({ id: diagramId }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -362,9 +364,9 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
           .describe('A window of the app, opened on the page of the person where their own key or menu row opens it: "shortcuts" (the keyboard shortcuts), "tutorials" (their list), "settings", "roadmap" (of a drawing with phases), "factoryFolders" (those of the workspace), "explanationPicture" (the picture that explains the selected item, large). Nothing else is done, and nothing opens over a window that stands. Alone, or with "windowAt".'),
         // Any text is taken here: the server refuses what is no place, with the sentence the other doors give.
         windowAt: z.string().optional().describe('Where "window" opens. With "settings": a tab ("general", "look", "agent", "packs") or a part ("zoneWalls", "cardStay", "connections", "textSize", "hearing", "voice"). With "tutorials": the id of one tutorial: the list opens at its row and the tutorial is not started. No other window takes it.'),
-        theme: z.enum(THEME_WORDS).optional().describe('The page of the person in "dark" or "light", by their own command: their browser keeps it. Alone in its call beside "id", at once or not at all; the answer is the word of the page. Not done while they present or record a take.'),
-        waits: z.boolean().optional().describe('The signs that a run draws for waiting work in AI factory: true draws them, false hides them, by the command of the person: their browser keeps it. Alone in its call beside "id", at once or not at all; the answer is the word of the page.'),
-        spotlight: z.boolean().optional().describe('The spotlight while presenting: true turns it on, false off, by the command of the person: their browser keeps it. Alone in its call beside "id", and before a talk: it is not turned while the person presents; the answer is the word of the page.'),
+        theme: z.enum(THEME_WORDS).optional().describe('The page of the person in "dark" or "light", by their own command: their browser keeps it. Alone in its call beside "id", at once or not at all; the answer is the word of the page. Not done while they present or record a take. get_view says how it stands.'),
+        waits: z.boolean().optional().describe('The signs that a run draws for waiting work in AI factory: true draws them, false hides them, by the command of the person: their browser keeps it. Alone in its call beside "id", at once or not at all; the answer is the word of the page. get_view says how it stands.'),
+        spotlight: z.boolean().optional().describe('The spotlight while presenting: true turns it on, false off, by the command of the person: their browser keeps it. Alone in its call beside "id", and before a talk: it is not turned while the person presents; the answer is the word of the page. get_view says how it stands.'),
       }),
       // A burst asked twice sends twice.
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
@@ -533,6 +535,7 @@ export function registerShowScenario(server: McpServer, given: ViewToolsGiven): 
         interface: z.enum(INTERFACES).optional().describe('Take the tab to this interface first: "factory" (AI factory) or "basic". Default: AI factory where a scenario, a view, a part, a what-if, a lens, a step, a moment, a piece of work or a shape is given; else the interface the tab is in.'),
         sendOne: z.literal(true).optional().describe('true: send one piece of work into the run now, as the key of the user does, from the source they have selected or from the first one. Where no run stands one is made first. The answer says that it was sent, or why not.'),
         route: z.boolean().optional().describe('In the Story view: true lights every shape and connector that the story told so far, false only the step again. The answer says what is lit, or why nothing changed.'),
+        luck: z.enum(LUCK_WORDS).optional().describe('One of the 40 runs of the load on the stage of the user: "worst", "typical", "best", or "own" for the own run of the scenario again. The 40 runs are worked out in the Simulate view: with no count there the answer says why not. At once or not at all; nothing is written into the diagram.'),
         breakpoint: z
           .strictObject({ do: z.enum(BREAKPOINT_VERBS), shape: z.string().min(1).max(200).optional() })
           .optional()
@@ -541,12 +544,12 @@ export function registerShowScenario(server: McpServer, given: ViewToolsGiven): 
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     async (typed) => {
-      const { id, scenario, view, part, whatIf, lens, play, beat, time, work, sendOne, route, pick, present, slide, interface: taken, breakpoint } = typed
+      const { id, scenario, view, part, whatIf, lens, play, beat, time, work, sendOne, route, luck, pick, present, slide, interface: taken, breakpoint } = typed
       if (beat !== undefined && time !== undefined) throw new Error('Give either "beat" (a step) or "time" (a moment), not both.')
       // A number that is no step of the playback bar is refused here, with the list: nothing is sent.
       const speed = readSpeed(typed.speed)
       if (typed.speed !== undefined && speed === undefined) throw new Error(`"speed" must be ${SPEED_TAKES}, not ${show(typed.speed)}.`)
-      const wanted = { scenario, view, part, whatIf, lens, play, beat: beat === undefined ? undefined : beat - 1, time, work, speed, sendOne, route, pick, present, slide, interface: taken, breakpoint }
+      const wanted = { scenario, view, part, whatIf, lens, play, beat: beat === undefined ? undefined : beat - 1, time, work, speed, sendOne, route, luck, pick, present, slide, interface: taken, breakpoint }
       const twoInterfaces = interfaceRefused(wanted)
       if (twoInterfaces !== null) throw new Error(twoInterfaces)
       const actions = scenarioActions(wanted)
@@ -584,7 +587,7 @@ export function registerShowScenario(server: McpServer, given: ViewToolsGiven): 
                   : ` That is ${JSON.stringify(sent.following)}.`
         const page = afterPage(sent)
         if ('only' in page) return say(page.only)
-        // A speed, a piece of work let go or sent, the route of a story or a breakpoint asked alone shows no scenario: whether a tab took it, then the page's own words.
+        // A speed, a piece of work let go or sent, the route of a story, one of the forty runs or a breakpoint asked alone shows no scenario: whether a tab took it, then the page's own words.
         if (actions[0].type !== 'factory') return say(`${seenBy(sent, client.urlOf(name))}${page.ends}`)
         if (presentsAlone(wanted)) return say(`Asked the tab ${asked}.\n${seenBy(sent, client.urlOf(name))}${page.ends}`)
         const { document } = await client.get(name)

@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- The example "AI software factory" opens a little larger in the flat view, so that every name
+  can be read, also in a window 720 px high. Nothing of the drawing changed.
+- When your agent shows you one of the 40 runs of a load, it shows another run at most once in
+  two seconds, and eight times until you press a key or click on your page. A request beyond that
+  changes nothing on your stage, and the agent tells you so. Your own commands are never held.
+- Your agent can say how your page stands without changing it: dark or light, whether the signs
+  for waiting work are drawn, and whether the spotlight of a talk is on. It reads; nothing is
+  turned. You can also ask it to show the worst, the typical or the best of the 40 runs of a
+  load, or to go back to the scenario's own run. Your stage then plays that run, or the agent
+  says why not: the 40 runs are counted in Simulate, and where they are not counted yet it says
+  what to open first. Nothing is written into the drawing. At the command line,
+  `superglass view <diagram>` prints how the page stands and
+  `superglass view <diagram> scenario --luck worst` shows a run.
+- If you have a key for Cartesia, start the server with it in `SUPERGLASS_CARTESIA_API_KEY` and the
+  server can have a line of text read aloud by Cartesia, as it can by ElevenLabs
+  (`POST /api/voice/aloud`). Without the key nothing leaves your computer. The command
+  "Have ElevenLabs read the last answer" reads with ElevenLabs alone. SECURITY.md says what is sent
+  and what Cartesia may keep.
 - Settings, Agent, Connections has a **Try it** button beside the list of agents. One press starts
   that agent once for one short question, and the part then says that the agent answers, or why not
   in one sentence. It uses the agent as one chat message would.

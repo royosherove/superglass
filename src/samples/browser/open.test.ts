@@ -5,7 +5,8 @@ import { phasesOf } from '../../model/phases'
 import { FIXTURE_PHASES } from '../../model/phasesFixture'
 import type { ArchDocument, CameraPose } from '../../model/types'
 import { bridge } from '../../scene/bridge'
-import type { CameraApi } from '../../scene/bridge'
+import type { CameraApi, FitOptions } from '../../scene/bridge'
+import { fitBox } from '../../scene/stage/bounds'
 import { useSim } from '../../sim/simStore'
 import { browserKey } from '../../store/browserMemory'
 import { useDoc } from '../../store/docStore'
@@ -20,6 +21,7 @@ import { PHASE_KEY } from '../../ui/phases/remembered'
 import { putWindowAway, showWindow, usePhasesWindow } from '../../ui/phases/windowKept'
 import { loadSample, SAMPLES } from '../index'
 import type { SampleInfo } from '../index'
+import { zoomBetweenStrips } from './flatStartPart'
 import { openBlank, openedOnFirstPhase, openSample, showOpeningView, takeDownOpenedMessages } from './open'
 
 const doc = () => useDoc.getState().doc
@@ -369,13 +371,150 @@ describe('showOpeningView', () => {
   it('is asked only for views that were saved in the view mode their example opens in', () => {
     const saying = SAMPLES.filter((sample) => sample.opens)
     for (const sample of saying) {
-      // The drawings that open in the flat view name no view: the stage frames each.
+      // The drawings that open in the flat view name no view: the stage frames each, or fits one into the part of its flat start.
       if (sample.opens?.view === undefined) continue
       const view = loadSample(sample.id)?.views.find((saved) => saved.name === sample.opens?.view)
       expect(view, sample.id).toBeDefined()
       // A saved view carries its own view mode (the pose says which): the two must agree, or the pose would win.
       if (view) expect(poseViewMode(view.pose), sample.id).toBe(sample.opens?.mode)
     }
+  })
+})
+
+describe('the flat start of an example that says the room it keeps at the top of the stage', () => {
+  const FACTORY = 'ai-software-factory'
+  const SIZE = { width: 932, height: 584 }
+  /** The part that the rule answers for 12 px at the top of a stage of that size. */
+  const PART = { x: 0, y: 12, width: 932, height: 516 }
+
+  /** What the stand-in of a stage was asked to fit, in order. */
+  let fits: Array<{ what: unknown; opts: FitOptions | undefined }>
+  /** Where the stand-in's camera was put, by a fit into a part or by a hand: null while it rests on its own fit of the open diagram. */
+  let put: CameraPose | null
+
+  /** The fit of the stage between the strips of the bars: the open diagram in the middle. `share`: how much of that zoom a stage shows of which a card takes a part. */
+  function ownFit(share = 1): CameraPose {
+    const { min, max } = fitBox(doc(), undefined, false)
+    const target: CameraPose['target'] = [(min.x + max.x) / 2, 0, (min.z + max.z) / 2]
+    return { position: [target[0], 3000, target[2]], target, projection: 'orthographic', zoom: zoomBetweenStrips(SIZE.height, max.z - min.z) * share }
+  }
+
+  /** A stage of 932 by 584 that rests on its own fit, goes where a fit into a part sends it and records every fit. */
+  function flatStage(share = 1): CameraApi {
+    put = null
+    return {
+      getPose: () => put ?? ownFit(share),
+      fit: (what: unknown, opts?: FitOptions) => {
+        fits.push({ what, opts })
+        const own = ownFit()
+        if (opts?.into) put = { ...own, position: [own.position[0], 2800, own.target[2] + 80], target: [own.target[0], 0, own.target[2] + 80] }
+      },
+      setPose: () => Promise.resolve(),
+    } as unknown as CameraApi
+  }
+
+  const START = { what: 'all', opts: { into: PART, padding: 0, animate: false } }
+  const FIT_OF_EVERYTHING = { what: 'all', opts: undefined }
+
+  beforeEach(() => {
+    fits = []
+    bridge.store = { getState: () => ({ size: SIZE, invalidate: () => {} }) } as unknown as typeof bridge.store
+    bridge.camera = flatStage()
+  })
+
+  afterEach(() => {
+    bridge.store = null
+  })
+
+  it('asks the stage once, in the flat view, for the part that keeps 12 px free at the top, and names no view mode', () => {
+    openSample(FACTORY)
+    expect(fits).toEqual([START])
+    expect(viewMode()).toBe('2d')
+    expect(toasts().at(-1)?.message).toBe('Opened AI software factory. Press 3 to see its 4 layers in 3D.')
+  })
+
+  it('asks nothing of the stage for a person in the 3D view, who stays there', () => {
+    useUI.setState({ viewMode: '3d' })
+    openSample(FACTORY)
+    expect(fits).toEqual([])
+    expect(viewMode()).toBe('3d')
+  })
+
+  it('asks nothing for an example that says no room at the top: one that names a view mode alone, and one that says nothing', () => {
+    openSample('dev-workflow')
+    openSample('factory-pack')
+    expect(fits).toEqual([])
+  })
+
+  it('asks nothing on a stage that does not rest on the fit between the strips of the bars: a card takes a part of it', () => {
+    bridge.camera = flatStage(0.8)
+    openSample(FACTORY)
+    expect(fits).toEqual([])
+  })
+
+  it('waits for a stage that is still starting and then asks once', () => {
+    vi.stubGlobal('requestAnimationFrame', (callback: (time: number) => void) => setTimeout(() => callback(Date.now()), 16))
+    bridge.camera = null
+    openSample(FACTORY)
+    vi.advanceTimersByTime(500)
+    expect(fits).toEqual([])
+    bridge.camera = flatStage()
+    vi.advanceTimersByTime(2000)
+    expect(fits).toEqual([START])
+    expect(vi.getTimerCount()).toBe(1)
+  })
+
+  it('gives the start up when another diagram has come onto the stage, or the person has turned to the 3D view, while the stage was starting', () => {
+    vi.stubGlobal('requestAnimationFrame', (callback: (time: number) => void) => setTimeout(() => callback(Date.now()), 16))
+    for (const meanwhile of [openOwnDiagram, () => useUI.getState().setViewMode('3d')]) {
+      useUI.setState({ viewMode: '2d' })
+      bridge.camera = null
+      openSample(FACTORY)
+      meanwhile()
+      bridge.camera = flatStage()
+      vi.advanceTimersByTime(2000)
+      expect(fits).toEqual([])
+    }
+  })
+
+  it('asks the stage for its fit of everything at the first change of view mode after the start, and at no later one', () => {
+    openSample(FACTORY)
+    useUI.getState().setViewMode('3d')
+    expect(fits).toEqual([START, FIT_OF_EVERYTHING])
+    useUI.getState().setViewMode('2d')
+    useUI.getState().setViewMode('3d')
+    expect(fits).toHaveLength(2)
+  })
+
+  it('asks nothing at the first change of view mode where the person has moved the view since the start', () => {
+    openSample(FACTORY)
+    put = { ...put!, target: [put!.target[0] + 40, 0, put!.target[2]], position: [put!.position[0] + 40, put!.position[1], put!.position[2]] }
+    useUI.getState().setViewMode('3d')
+    expect(fits).toEqual([START])
+  })
+
+  it('asks nothing at the first change of view mode where another diagram has taken the stage since the start', () => {
+    openSample(FACTORY)
+    openOwnDiagram()
+    useUI.getState().setViewMode('3d')
+    expect(fits).toEqual([START])
+  })
+
+  it('waits for one change of view mode at a time: the example opened twice is fitted once at the change', () => {
+    openSample(FACTORY)
+    // The stage frames the drawing that replaces the first by itself.
+    put = null
+    openSample(FACTORY)
+    useUI.getState().setViewMode('3d')
+    expect(fits).toEqual([START, START, FIT_OF_EVERYTHING])
+  })
+
+  it('ends the wait for a change of view mode with the next example that opens', () => {
+    openSample(FACTORY)
+    openSample('dev-workflow')
+    put = null
+    useUI.getState().setViewMode('3d')
+    expect(fits).toEqual([START])
   })
 })
 

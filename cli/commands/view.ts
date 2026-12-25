@@ -1,8 +1,8 @@
 import { FACTORY_LENS_IDS, FACTORY_VIEW_IDS } from '../../src/api'
 import { LONGEST_FOUND_ID, show, showId, showSome } from '../../src/api/fields'
 import { noPhasesSaid } from '../../src/api/phasesSaid'
-import { BREAKPOINT_VERBS, droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, PHASE_STEPS, phaseFromOutside, POSE_LIKE, letsWorkGo, presentsAlone, readSlide, readSpeed, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, SEND_3D_WITH_IT, SHOW_ONLY_FIELDS, SLIDE_WORDS, SPEED_TAKES, THEME_WORDS, toldBack, WINDOW_WORDS, ZOOM_PERCENT } from '../../src/api/view'
-import type { ShowOnlyField, UiBreakpointVerb, UiSlide, UiSpeed, ViewReport } from '../../src/api/view'
+import { BREAKPOINT_VERBS, droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, PHASE_STEPS, phaseFromOutside, POSE_LIKE, letsWorkGo, LUCK_WORDS, presentsAlone, readSlide, readSpeed, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, SEND_3D_WITH_IT, SHOW_ONLY_FIELDS, SLIDE_WORDS, SPEED_TAKES, THEME_WORDS, toldBack, WINDOW_WORDS, ZOOM_PERCENT } from '../../src/api/view'
+import type { ShowOnlyField, UiBreakpointVerb, UiLuck, UiSlide, UiSpeed, ViewReport } from '../../src/api/view'
 import { jsonOf } from '../../src/model/line'
 import { MOVIE_SPEEDS } from '../../src/model/movie'
 import { NAME } from '../../src/name.mjs'
@@ -89,6 +89,8 @@ export interface ScenarioView {
   sendOne?: true
   /** In Story: everything told so far is lit (true), or only the step again (false). */
   route?: boolean
+  /** One of the forty runs of the load is shown: the worst, the typical one, the best, or the own run of the scenario. */
+  luck?: UiLuck
   /** What is written on a shape: it is selected and brought into view. */
   pick?: string
   present?: boolean
@@ -122,6 +124,7 @@ export function scenarioActions(wanted: ScenarioView): Array<Record<string, unkn
     ...(letsGo ? [{ type: 'playback', do: 'allWork' }] : []),
     ...(wanted.sendOne === true ? [{ type: 'playback', do: 'sendOne' }] : []),
     ...(wanted.route === undefined ? [] : [{ type: 'playback', do: wanted.route ? 'route' : 'stepOnly' }]),
+    ...(wanted.luck === undefined ? [] : [{ type: 'playback', do: 'luck', luck: wanted.luck }]),
     ...(wanted.breakpoint === undefined ? [] : [{ type: 'breakpoint', ...wanted.breakpoint }]),
   ]
   if (last.length > 0 && wanted.interface === undefined && factoryAsked(wanted) === undefined && !presentsAlone(wanted)) return last
@@ -152,7 +155,7 @@ export function scenarioActions(wanted: ScenarioView): Array<Record<string, unkn
 const ON_OFF: ReadonlyMap<string, boolean> = new Map([['on', true], ['off', false]])
 
 /** What "view … scenario" is told where no scenario, or more than one, stands after it, or where what is asked without one goes somewhere. */
-const SCENARIO_NEEDS = '"view scenario" needs one scenario: its name (in quotes when it has spaces) or its id. With none after it, it takes --speed, --work none, --send-one and --route alone, and the tab is taken nowhere.'
+const SCENARIO_NEEDS = '"view scenario" needs one scenario: its name (in quotes when it has spaces) or its id. With none after it, it takes --speed, --work none, --send-one, --route and --luck alone, and the tab is taken nowhere.'
 
 /** The options of "view … scenario" by the field of the action each one becomes. */
 const SCENARIO_FLAGS: Record<string, string> = { view: '--view', part: '--part', whatIf: '--what-if', lens: '--lens', present: '--present', beat: '--beat', time: '--time', follow: '--work', pick: '--pick', speed: '--speed' }
@@ -255,6 +258,7 @@ export function viewActions(
     speed?: string
     sendOne?: boolean
     route?: string
+    luck?: string
     pick?: string
     present?: boolean
     interface?: string
@@ -355,7 +359,7 @@ export function viewActions(
     case 'scenario': {
       // With no scenario named, only what is done where the tab stands is taken: anything that goes somewhere needs the scenario it goes to.
       const goesSomewhere = [options.view, options.part, options.whatIf, options.lens, options.beat, options.time, options.pick, options.present].some((asked) => asked !== undefined) || options.play === true || (options.work !== undefined && !letsWorkGo(options.work))
-      const staysHere = options.speed !== undefined || letsWorkGo(options.work) || options.sendOne === true || options.route !== undefined
+      const staysHere = options.speed !== undefined || letsWorkGo(options.work) || options.sendOne === true || options.route !== undefined || options.luck !== undefined
       if (rest.length > 1 || (rest.length === 0 && (goesSomewhere || !staysHere))) usage(SCENARIO_NEEDS)
       const oneOf = (option: string, value: string | undefined, allowed: readonly string[]): void => {
         if (value !== undefined && !allowed.includes(value)) usage(`${option} must be one of ${allowed.join(', ')}, not ${show(value)}.`)
@@ -373,6 +377,9 @@ export function viewActions(
       if (options.speed !== undefined && speed === undefined) usage(`--speed must be ${SPEED_TAKES}, not ${show(options.speed)}.`)
       const route = options.route === undefined ? undefined : ON_OFF.get(options.route.trim().toLowerCase())
       if (options.route !== undefined && route === undefined) usage(`--route must be on (everything that the story told so far is lit) or off (only the step again), not ${show(options.route)}.`)
+      const asksLuck = options.luck?.trim().toLowerCase()
+      const luck = LUCK_WORDS.find((word) => word === asksLuck)
+      if (options.luck !== undefined && luck === undefined) usage(`--luck must be one of ${LUCK_WORDS.join(', ')} (of the 40 runs of the load; own is the own run of the scenario), not ${show(options.luck)}.`)
       if (options.whatIf !== undefined && options.whatIf.trim() === '') usage('--what-if needs the name of a what-if, or none.')
       if (options.pick !== undefined && options.pick.trim() === '') usage('--pick needs what is written on a shape, or its id.')
       // Steps are numbered from 1 on the command line, as the outline numbers them; a beat counts from 0.
@@ -389,6 +396,7 @@ export function viewActions(
         speed,
         ...(options.sendOne ? { sendOne: true as const } : {}),
         route,
+        luck,
         pick: options.pick,
         present: options.present,
       })
@@ -516,8 +524,8 @@ The verbs raise, let-down and layers-back never wait either: each is done at onc
   scenario <name>            go to the AI factory interface and take this scenario in hand; with its
                              options also open a view, choose the part that plays, put a what-if or a lens
                              on the stage, play it, go to a step, follow a piece of work, point at a shape,
-                             or present; with no name, --speed, --work none, --send-one and --route are
-                             asked where the tab stands, and it is taken nowhere
+                             or present; with no name, --speed, --work none, --send-one, --route and
+                             --luck are asked where the tab stands, and it is taken nowhere
   flow [play|pause|stop|burst]
                              play, pause or stop the data flow of the Basic interface; with --only, show
                              only the data that those shapes send, like a click on their rows in the
@@ -602,6 +610,8 @@ ${wrapped(FACTORY_LENS_IDS, 25, 100)}
                          does, from the source they have selected or from the first one
   --route <on|off>       with scenario: in the Story view, light everything that the story told so far
                          (on), or only the step again (off)
+  --luck <which>         with scenario: show one of the 40 runs of the load on the stage: worst, typical,
+                         best, or own (the own run of the scenario again). They are worked out in Simulate
   --pick <shape>         with scenario: select the shape with this written on it and bring it into view
                          (in Observe its first row is picked; elsewhere what waits for it is lit and
                          framed with it, where work waits for it; while presenting it is not left
@@ -667,6 +677,7 @@ Examples
     speed: { type: 'string' },
     'send-one': { type: 'boolean' },
     route: { type: 'string' },
+    luck: { type: 'string' },
     pick: { type: 'string' },
     present: { type: 'boolean' },
     interface: { type: 'string' },
@@ -740,6 +751,7 @@ Examples
         speed: text(args, 'speed'),
         sendOne: flag(args, 'send-one') === true,
         route: text(args, 'route'),
+        luck: text(args, 'luck'),
         pick: text(args, 'pick'),
         present: flag(args, 'present'),
         interface: text(args, 'interface')?.trim().toLowerCase(),
