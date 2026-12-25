@@ -299,8 +299,11 @@ export interface EdgeStyle {
   fontSize?: number
   /** The colour of the connector's text. Absent: the colour of its line, or the ink that reads on a plate of its own colour (./colors.ts). */
   textColor?: Color
-  /** The colour of the plate under the connector's text. Absent: the colour of the page. */
-  textBackground?: Color
+  /**
+   * The colour of the plate under the connector's text, or the word `none`. Absent: the colour of the page.
+   * `none`: no plate is drawn; the line still stops at the text (./colors.ts).
+   */
+  textBackground?: Color | 'none'
   /** The font of the connector's text. Absent: the usual one. */
   font?: ShapeFont
   /** How strongly it glows, over 0 up to 1. Absent: no glow. Never stored as 0. */

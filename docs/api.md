@@ -1134,6 +1134,11 @@ not reached, and a diagram inside it leaves the run with it.
 { "op": "addShape", "label": "Our gateway", "artSvg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 80'><rect x='4' y='4' width='112' height='72' rx='8' fill='#3d6dff'/><circle cx='60' cy='40' r='18' fill='#ffffff'/></svg>" }
 ```
 
+A batch may add thousands of shapes with no `position`: each one lands where it would if it were sent alone.
+One batch can only search so much for free spots. Past that the batch is refused at the operation that
+searches ("this batch asks for more searching for free spots than one batch may do. Give the shapes a
+"position", or send the operations before this one as one batch and the rest after it.").
+
 `in` puts the shape inside a zone (the zone's id or label): on the zone's layer, in the next free spot inside it
 (or at `position`), and the zone grows when the shape does not fit. The zones around it grow with it, and what
 stands beside it inside them moves out of the way. A zone that is put in a zone takes what stands in it along.
@@ -3617,6 +3622,7 @@ brackets after it.
 | a saved view | `camera at` (`position`), `looks at` (`target`), `orthographic` (`projection`), `zoom` | `saveView` |
 
 A line that says `dashed` or `dotted`, of a shape or of a connector, has that word as the `dash` of its `style`.
+A line of a connector that says `movement march` has dashes that travel while the drawing is open in the app; the word is the `animate` of its `style` in the file, and a solid line or a word in quotation marks stands still.
 
 The settings on the line `Settings:`, and what to send to `setSettings` for each:
 

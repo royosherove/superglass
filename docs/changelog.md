@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- A diagram file can say that the label of a connector has no background: `"textBackground": "none"`
+  in the style of the connector. The words then stand straight on the page and the gap in the line
+  stays. Saved SVG, PDF, PowerPoint and 3D model files still draw the background.
+- A large batch of shapes without positions is answered at once: an agent can add thousands of
+  shapes in one go, and each shape stands where it stood before. A batch that would search too long
+  for free spots is refused with one sentence that says what to send instead: give the shapes a
+  position, or send the batch in two parts.
+- An agent that reads a drawing is now told which connectors have moving dashes, and the list of
+  what changed between two versions says when that was switched on or off.
 - The list of the packs that you installed stays short enough for your agent to read: 48,000
   letters at the most. Where your packs say more, the last packs of the list stand without their
   sentence, the list says how many, and each is still asked for by its id. An agent that asks for

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { describeChanges } from '../api/diff'
 import { homeLoopsOf } from '../model/homeLoop'
 import type { ArchDocument } from '../model/types'
-import { after, asRead, ticketLine, withRecords, withSteps } from './testing'
+import { parseDocument, serializeDocument } from '../model/validate'
+import { after, asRead, idOf, ticketLine, withRecords, withSteps } from './testing'
 import { whatChanged } from './whatChanged'
 
 /**
@@ -20,7 +21,14 @@ const loopedInside = after(wrapped, [{ op: 'addShape', kind: 'box', label: 'Form
 const turn = (change: object): ArchDocument => after(looped, [{ op: 'updateLoop', loop: 'h1', ...change }])
 const dark = after(wrapped, [{ op: 'setSettings', palette: 'dark' }])
 
-/** Forty-seven pairs: what an agent or a file does to a drawing, one sort each, and nine that change nothing. */
+/** The drawing with a word typed into its file where the style of a connector says how its line moves: no operation sets it. */
+function moving(doc: ArchDocument, connector: string, word: string): ArchDocument {
+  const file = JSON.parse(serializeDocument(doc)) as { edges: Record<string, { style: Record<string, unknown> }> }
+  file.edges[idOf(doc, connector)].style.animate = word
+  return parseDocument(file).doc
+}
+
+/** Forty-eight pairs: what an agent or a file does to a drawing, one sort each, and nine that change nothing. */
 const PAIRS: ReadonlyArray<readonly [what: string, before: ArchDocument, now: ArchDocument, changes: boolean]> = [
   ['the same file read again', base, asRead(base), false],
   ['a decision given the title it has', decided, after(decided, [{ op: 'setDecision', decision: 'D1', title: 'A person reviews every merge' }]), false],
@@ -37,6 +45,7 @@ const PAIRS: ReadonlyArray<readonly [what: string, before: ArchDocument, now: Ar
   ['a shape sent to a new layer', base, after(base, [{ op: 'addLayer', name: 'People' }, { op: 'moveToLayer', shapes: ['Reviewer'], layer: 'People' }]), true],
   ['a connector added', base, after(base, [{ op: 'connect', from: 'Merged', to: 'Ticket' }]), true],
   ['a connector rerouted', base, after(base, [{ op: 'updateConnector', connector: 'green', routing: 'straight' }]), true],
+  ['a connector’s movement set', base, moving(base, 'green', 'march'), true],
   ['a connector’s run properties', base, after(base, [{ op: 'updateConnector', connector: 'green', factory: { on: 'failed' } }]), true],
   ['a layer hidden', base, after(base, [{ op: 'updateLayer', layer: base.layers[0].name, visible: false }]), true],
   ['the shape theme switched', base, after(base, [{ op: 'setSettings', shapeTheme: 'classic' }]), true],
@@ -72,8 +81,8 @@ const PAIRS: ReadonlyArray<readonly [what: string, before: ArchDocument, now: Ar
 ]
 
 describe('the flags’ comparison and the one that says changes in lines', () => {
-  it('holds forty-seven pairs', () => {
-    expect(PAIRS).toHaveLength(47)
+  it('holds forty-eight pairs', () => {
+    expect(PAIRS).toHaveLength(48)
   })
 
   it.each(PAIRS)('agree on %s', (_what, before, now, changes) => {

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { checkDocument } from '../../api/check'
+import { describeChanges } from '../../api/diff'
+import { describeDocument } from '../../api/outline'
 import { CLASSIC_THEME } from '../../art/registry'
 import { routeEdge } from '../../geometry/routing'
 import { standsByDrawing } from '../../look/dashesTravel'
@@ -195,6 +197,14 @@ describe('bike stations on the network', () => {
       expect(drawing.nodes[edge.target.nodeId].label, said(drawing, edge)).toBe('Internet')
     }
     expect(lines.filter((edge) => edge.style.animate !== undefined)).toEqual(travelling)
+  })
+
+  it('tells whoever reads its outline which lines move: movement march once for each connector that says the word, and held against a copy of itself nothing changed', () => {
+    const drawing = doc()
+    const moving = Object.values(drawing.edges).filter((edge) => edge.style.animate === 'march')
+    expect(moving.length).toBeGreaterThan(0)
+    expect(describeDocument(drawing).split('\n').filter((line) => line.includes(', movement march'))).toHaveLength(moving.length)
+    expect(describeChanges(drawing, structuredClone(drawing))).toEqual([])
   })
 
   it('is the same drawing every time it is built, apart from the document id', () => {

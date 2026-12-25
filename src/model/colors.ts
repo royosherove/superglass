@@ -105,12 +105,17 @@ export function resolveEdgeColor(edge: EdgeItem, background: string): Color {
   return edge.style.color === 'auto' ? inkFor(background) : edge.style.color
 }
 
+/** What a connector says in place of a colour of the plate under its text where no plate is drawn. */
+export const NO_TEXT_PLATE = 'none' satisfies EdgeItem['style']['textBackground']
+
 /** The colours of the text of a connector and of the plate under that text. */
 export interface EdgeTextColors {
   text: Color
   plate: Color
   /** The connector says the colour of the plate itself: the plate does not follow the ground. */
   ownPlate: boolean
+  /** The connector says that no plate is drawn under its text. Absent on every other connector. */
+  noPlate?: true
 }
 
 /**
@@ -118,13 +123,16 @@ export interface EdgeTextColors {
  * where the connector says one; else, on a plate of its own colour, in the ink that reads on that plate; else in
  * the colour of the line. The plate is in its own colour, else in the colour of the ground. The text of a
  * see-through connector is mixed toward the ground, as its line is (scene/edges/look.ts); its plate never is.
+ * A connector that says that no plate is drawn answers as one that says nothing for the plate, and says so.
  */
 export function edgeTextColors(edge: EdgeItem, background: string): EdgeTextColors {
   const { textColor, textBackground } = edge.style
-  const ownPlate = textBackground !== undefined
+  const noPlate = textBackground === NO_TEXT_PLATE
+  const ownPlate = textBackground !== undefined && !noPlate
   const said = textColor ?? (ownPlate ? inkFor(textBackground) : resolveEdgeColor(edge, background))
   const opacity = Math.max(0, Math.min(1, edge.style.opacity))
-  return { text: opacity >= 1 ? said : mix(background, said, opacity), plate: textBackground ?? background, ownPlate }
+  const text = opacity >= 1 ? said : mix(background, said, opacity)
+  return { text, plate: ownPlate ? textBackground : background, ownPlate, ...(noPlate && { noPlate }) }
 }
 
 export function resolveAuto(color: AutoColor, fallback: Color): Color {

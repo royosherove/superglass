@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createLayer, createNode, DEFAULT_SETTINGS } from '../model/defaults'
+import { NO_TEXT_PLATE } from '../model/colors'
 import { LIMITS, parseDocument, serializeDocument } from '../model/validate'
 import { useDoc } from '../store/docStore'
 import { at, expectSound, full, FULL } from './testing/documents'
@@ -440,26 +441,74 @@ describe('parseDocument reads the colour of the text of a connector and of the p
 
   /** A colour, then a line break, markup, a mark that turns the line and a mark of no width. */
   const HOSTILE = String.fromCodePoint(0x23, 0x66, 0x66, 0x66, 0x0a, 0x3c, 0x62, 0x3e, 0x202e, 0x200b)
+  /** The value is left out of this one of the two and said in one short note without its marks; the connector reads as one that says neither. */
+  function leftOutAndSaid(key: (typeof FIELDS)[number], value: unknown): void {
+    const neither = read(undefined, undefined).style
+    const { style, warnings } = key === 'textColor' ? read(value, undefined) : read(undefined, value)
+    expect(style).toEqual(neither)
+    expect(FIELDS.filter((field) => field in style)).toEqual([])
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]).toContain(`"style.${key}"`)
+    expect(warnings[0]).toMatch(/ignored\.$/)
+    expect(warnings[0].length).toBeLessThan(200)
+    expect(/[\n\u202e\u200b]/.test(warnings[0])).toBe(false)
+  }
+
   it.each([
     ['a colour by its name', 'red'],
     ['the word auto', 'auto'],
-    ['the word none', 'none'],
     ['a number', 7],
     ['a colour of five digits', '#12345'],
     ['a list', ['#ffffff']],
     ['a text of 300 letters', 'a'.repeat(300)],
     ['a text with a line break, markup and marks that are not seen', HOSTILE],
   ])('%s is left out of each of the two and said, short and without its marks, and the connector reads as one that says neither', (_, value) => {
-    const neither = read(undefined, undefined).style
-    for (const key of FIELDS) {
-      const { style, warnings } = key === 'textColor' ? read(value, undefined) : read(undefined, value)
-      expect(style).toEqual(neither)
-      expect(FIELDS.filter((field) => field in style)).toEqual([])
-      expect(warnings).toHaveLength(1)
-      expect(warnings[0]).toContain(`"style.${key}"`)
-      expect(warnings[0]).toMatch(/ignored\.$/)
-      expect(warnings[0].length).toBeLessThan(200)
-      expect(/[\n\u202e\u200b]/.test(warnings[0])).toBe(false)
-    }
+    for (const key of FIELDS) leftOutAndSaid(key, value)
+  })
+
+  it('the word none is left out of the colour of the text and said: the text takes a colour alone', () => {
+    leftOutAndSaid('textColor', NO_TEXT_PLATE)
+    leftOutAndSaid('textColor', 'none')
+  })
+
+  it('the word none for the plate is kept as it is written with no note, written where the colour is written, and the file read again gives the same file', () => {
+    const { doc, warnings, style } = read('#AbC', 'none')
+    expect([style.textColor, style.textBackground, warnings]).toEqual(['#AbC', NO_TEXT_PLATE, []])
+    const file = serializeDocument(doc)
+    expect(file).toMatch(/"fontSize":\s*18,\s*"textColor":\s*"#AbC",\s*"textBackground":\s*"none",\s*"glow":\s*0\.7,\s*"colorDrawn"/)
+    expect(serializeDocument(expectSound(JSON.parse(file)).doc)).toBe(file)
+  })
+
+  it('the word none for the plate of a connector that says no colour for its text is kept alone, with no note', () => {
+    const { doc, warnings, style } = read(undefined, 'none')
+    expect([FIELDS.filter((key) => key in style), style.textBackground, warnings]).toEqual([['textBackground'], 'none', []])
+    const file = serializeDocument(doc)
+    expect(at(JSON.parse(file), 'edges', 'e_ab', 'style').textBackground).toBe('none')
+    expect(serializeDocument(expectSound(JSON.parse(file)).doc)).toBe(file)
+  })
+
+  it.each([
+    ['the word with a capital', 'None'],
+    ['the word in capitals', 'NONE'],
+    ['the word after a blank', ' none'],
+    ['the word before a blank', 'none '],
+    ['the word between blanks', ' none '],
+    ['the word before a line break', 'none' + String.fromCodePoint(0x0a)],
+    ['the word after a mark of no width', String.fromCodePoint(0x200b) + 'none'],
+    ['the word twice', 'nonenone'],
+    ['the word in a list', ['none']],
+    ['an object that names the word', { none: true }],
+    ['the word no', 'no'],
+    ['the word transparent', 'transparent'],
+    ['nothing written between the quotes', ''],
+    ['false', false],
+  ])('%s is no word for the plate: it is left out and said, short and without its marks', (_, value) => {
+    leftOutAndSaid('textBackground', value)
+  })
+
+  it('a file of today reads and is written to the same bytes: the complete fixture says a colour for the plate and keeps it', () => {
+    const file = serializeDocument(expectSound(full()).doc)
+    expect(at(JSON.parse(file), 'edges', 'e_ab', 'style').textBackground).toBe('#3a2a08')
+    expect(serializeDocument(expectSound(JSON.parse(file)).doc)).toBe(file)
   })
 })

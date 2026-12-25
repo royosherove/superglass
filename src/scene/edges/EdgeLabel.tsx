@@ -60,6 +60,8 @@ export interface EdgeLabelProps {
   background: Color
   /** The colour that the connector says for the plate. Absent: the plate follows what is behind the scene. */
   plate?: Color
+  /** The connector says that no plate is drawn: the text stands on whatever is behind it. */
+  noPlate?: boolean
   /** The size of the text, in world units. */
   fontSize: number
   /** The font that the connector says for its text. Absent: the usual one. */
@@ -87,7 +89,7 @@ export interface EdgeLabelProps {
  * public server, and without a network the label would never appear.
  *
  * In a lens the text is in the colour of the connector's group (tint.ts); the plate stays the background's, or
- * the connector's own.
+ * the connector's own. A connector may say that no plate is drawn: its label is the text alone, in every state.
  * The text renderer takes the colour as it draws. A painted text is a picture, and is painted again, once,
  * when the lens gives it another colour.
  */
@@ -97,6 +99,7 @@ export function EdgeLabel({
   color,
   background,
   plate: ownPlate,
+  noPlate,
   fontSize,
   font,
   flat,
@@ -169,17 +172,19 @@ export function EdgeLabel({
 
   return (
     <group ref={group} position={[at.x, at.y, at.z]}>
-      <mesh ref={plateMesh} raycast={noRaycast}>
-        <shapeGeometry args={[shape, 6]} />
-        <meshBasicMaterial
-          ref={plate}
-          color={ownPlate ?? background}
-          toneMapped={false}
-          polygonOffset
-          polygonOffsetFactor={0}
-          polygonOffsetUnits={depthBias}
-        />
-      </mesh>
+      {!noPlate && (
+        <mesh ref={plateMesh} raycast={noRaycast}>
+          <shapeGeometry args={[shape, 6]} />
+          <meshBasicMaterial
+            ref={plate}
+            color={ownPlate ?? background}
+            toneMapped={false}
+            polygonOffset
+            polygonOffsetFactor={0}
+            polygonOffsetUnits={depthBias}
+          />
+        </mesh>
+      )}
       {system && (
         <group ref={painted} position={[0, 0, TEXT_GAP]}>
           <SystemText

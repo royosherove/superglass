@@ -220,7 +220,7 @@ function ShownEdge({
   // The colour the connector glows in is its own, at full strength: its halo's, and what the line and arrowheads
   // of a faint connector come up to. A mark keeps its colour whatever travels; it grows heavier and has the halo.
   const own = resolveEdgeColor(edge, background)
-  // The plate under the text follows the page unless the connector says a colour for it.
+  // The plate under the text follows the page unless the connector says a colour for it, or that none is drawn.
   const textColours = edgeTextColors(edge, background)
   const ownPlate = textColours.ownPlate ? textColours.plate : undefined
   // What React paints the parts with: the connector as it is with no lens.
@@ -430,6 +430,7 @@ function ShownEdge({
           color={rest.label}
           background={background}
           plate={ownPlate}
+          noPlate={textColours.noPlate}
           fontSize={fontSize}
           font={edge.style.font}
           flat={flat}

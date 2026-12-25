@@ -1,5 +1,6 @@
 import { decisionParts, homeLoopsCompared } from '../flags/whatChanged'
 import type { DecisionPart } from '../flags/whatChanged'
+import { drawsWord } from '../look/dashesTravel'
 import { inLookOf } from '../look/inLookOf'
 import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { DRAWING_LOOKS } from '../model/choices'
@@ -449,7 +450,20 @@ export const CONNECTOR_STYLE_WORDS: Array<[keyof EdgeStyle, string]> = [
   ['textColor', 'text colour'],
   ['textBackground', 'text background'],
   ['glow', 'glow'],
+  ['animate', 'movement'],
 ]
+
+/** What the line of a look of a connector ends with where the look was taken away and "to none" would say it wrongly: a line with no movement stands still. */
+const CONNECTOR_STYLE_AWAY: Partial<Record<keyof EdgeStyle, string>> = { animate: 'to still' }
+
+/**
+ * How the line of a connector moves, said to whoever reads a drawing: the word bare where this build draws it,
+ * and anything else as any value out of a file is shown (between quotation marks, on one line, cut at its bound).
+ */
+export const movementSaid = (word: unknown): string => (drawsWord(word) ? String(word) : show(word))
+
+/** The looks of a connector whose value is a word out of a file: each is said by a sayer of its own, never as it came. */
+const CONNECTOR_STYLE_SAID: Partial<Record<keyof EdgeStyle, (to: unknown) => string>> = { animate: movementSaid }
 
 /** The colours that the text of a connector may say: its own and that of the plate under it. Each has a usual colour to go back to. */
 export const CONNECTOR_TEXT_COLOURS = ['textColor', 'textBackground'] as const satisfies ReadonlyArray<keyof EdgeStyle>
@@ -819,8 +833,8 @@ function connectorLines(before: DiagramContent, after: DiagramContent, sankeys: 
   for (const [key, word] of CONNECTOR_STYLE_WORDS) {
     const moved = styleMoved(kept, key, () => (CONNECTOR_DRAWN as Readonly<Record<string, string>>)[key])
     // A colour of the text that is taken away is not gone: the text and its plate are drawn in their usual colours.
-    const away = (CONNECTOR_TEXT_COLOURS as readonly string[]).includes(key) ? 'back to the usual colour' : undefined
-    lines.push(...styleLines(moved.changed, word, (e) => `connector ${e.id}`, 'connector', away))
+    const away = CONNECTOR_STYLE_AWAY[key] ?? ((CONNECTOR_TEXT_COLOURS as readonly string[]).includes(key) ? 'back to the usual colour' : undefined)
+    lines.push(...styleLines(moved.changed, word, (e) => `connector ${e.id}`, 'connector', away, CONNECTOR_STYLE_SAID[key]))
     lines.push(...styleLines(moved.kept, word, (e) => `connector ${e.id}`, 'connector', undefined, keptSaid, AS_DRAWN))
   }
   lines.push(

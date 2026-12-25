@@ -31,7 +31,7 @@ import { markSaid } from '../workMark/words'
 import { QUIET_LINE, quietWithShapes } from '../factory/whileQuiet'
 import { readsAsMarkdown } from '../model/noteDoc'
 import { decisionOutline } from './decisions'
-import { CONNECTOR_STYLE_WORDS, SHAPE_STYLE_WORDS } from './diff'
+import { CONNECTOR_STYLE_WORDS, movementSaid, SHAPE_STYLE_WORDS } from './diff'
 import { connectorRunNotes, scenarioOutline, shapeRunNotes } from './factoryText'
 import { idToCopy, MOST_IDS_SHOWN, show, showWhole } from './fields'
 import { colourSaid, homeLoopLine } from './homeLoopSaid'
@@ -96,7 +96,9 @@ import { drawnOtherwiseSaid, measureSaid as number, placeSaid, sizeSaid } from '
  * A look that was set is said where it is not the usual one of its sort, in the words of the list of what
  * changed: the outline, the text and the opacity of a shape, the colour, the width, the opacity and the text size
  * of a connector with how many bend points it has and the place of its label, and the colour of a layer and of a
- * loop. Where the bend points lie, and which sides the ends attach to, is read in the drawing itself:
+ * loop. Where the bend points lie, and which sides the ends attach to, is read in the drawing itself. A connector
+ * whose style says `animate` says `movement` and that word last of its looks, as in `(e2, dashed, movement march)`:
+ * bare where this build draws the word, between quotation marks where it does not:
  *
  *   Layer "Data" (l4) ground, 2 shapes, colour #e0669b
  *     n5 "Payments" [service, roundedBox] at 780,-80, fill #8f7df2, outline colour #1f2937, outline width 4, text size 18, not bold, opacity 0.6
@@ -252,8 +254,9 @@ function shapeLooks(doc: ArchDocument, style: NodeStyle, usual: NodeStyle): stri
 
 /**
  * The colour, the width, the opacity and the text size of a connector where they are not the usual ones, the
- * colour of its text and of the plate under it where it says them, then how many bend points it has and the
- * place of its label where one was set. A width is usual where the app gives it
+ * colour of its text and of the plate under it where it says them, how its line moves where its file says so
+ * (the word as the file says it, whether or not the line has dashes to move), then how many bend points it has
+ * and the place of its label where one was set. A width is usual where the app gives it
  * to a connector of that role when it makes one.
  */
 function connectorLooks(content: DiagramContent, edge: EdgeItem): string[] {
@@ -267,6 +270,7 @@ function connectorLooks(content: DiagramContent, edge: EdgeItem): string[] {
     textColor: style.textColor === undefined ? null : colour(style.textColor),
     textBackground: style.textBackground === undefined ? null : colour(style.textBackground),
     glow: glowSet(style),
+    animate: style.animate === undefined ? null : movementSaid(style.animate),
   })
   if (Array.isArray(waypoints) && waypoints.length > 0) looks.push(plural(waypoints.length, 'bend'))
   if (edge.labelAlong !== undefined) looks.push(`label at ${amount(edge.labelAlong)} along`)

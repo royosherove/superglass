@@ -339,7 +339,7 @@ describe('serializeFragment and parseFragment', () => {
     expect(textColoursOf(parseFragment(serializeFragment(buildFragment(sample(), ['a', 'b', 'c'], 'base')!))).said).toEqual([])
   })
 
-  it.each(['"red"', '"auto"', '"none"', '"#12345"', '7', 'null', 'true', '["#ffffff"]', '{"colour":"#ffffff"}'])(
+  it.each(['"red"', '"auto"', '"None"', '"NONE"', '" none"', '"none "', '"#12345"', '7', 'null', 'true', '["none"]', '["#ffffff"]', '{"colour":"#ffffff"}'])(
     'a copied text that says %s as the colour of the text of a connector or of the plate under it is read without a throw, and the colour is left out',
     (written) => {
       for (const [field, other] of [['textColor', 'textBackground'], ['textBackground', 'textColor']] as const) {
@@ -349,6 +349,19 @@ describe('serializeFragment and parseFragment', () => {
       }
     },
   )
+
+  it('a connector that says that no plate is drawn under its text comes back with the word, with and without a colour of its text', () => {
+    expect(textColoursOf(parseFragment(copyIn('#ffe066', 'none')))).toEqual({ textColor: '#ffe066', textBackground: 'none', said: ['textColor', 'textBackground'] })
+    const alone = copyIn('#ffe066', 'none').replace('"textColor":"#ffe066",', '')
+    expect(alone).not.toContain('#ffe066')
+    expect(textColoursOf(parseFragment(alone))).toEqual({ textColor: undefined, textBackground: 'none', said: ['textBackground'] })
+  })
+
+  it('a copied text that says the word none as the colour of the text of a connector is read without a throw, and the colour is left out', () => {
+    const text = copyIn('#ffe066', '#101820').replace('"textColor":"#ffe066"', '"textColor":"none"')
+    expect(text).toContain('"textColor":"none"')
+    expect(textColoursOf(parseFragment(text)).said).toEqual(['textBackground'])
+  })
 })
 
 describe('retargetFragment', () => {

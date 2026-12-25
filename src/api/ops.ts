@@ -285,6 +285,8 @@ import type { StepRef } from './steps'
 import { batchTooLong } from './tooLongSaid'
 import { marksOnGoneSteps, moviesOfGoneScenario, removeMovie as removeMovieBy, setMovie as setMovieBy } from './movies'
 import type { MovieDoor } from './movies'
+import { ceilTo, spotsOfALayer } from './nextFreeSpot'
+import type { SpotsOfALayer, SpotsTold } from './nextFreeSpot'
 import type { MovieMode, MovieShape } from '../model/movie'
 import { innerDiagram, keptExtensionRefused, packSetNotHere } from './view'
 import type { LayoutDirection, LayoutOptions, LayoutOutcome, LeftToFix } from './layout'
@@ -1679,6 +1681,29 @@ const ANSWERS_TOO_LONG = `the answers of this batch would be longer than one bat
  */
 export const BATCH_LAYOUT_WORK_AT_MOST = 2 * ROOM_WORK_AT_MOST
 
+/**
+ * The most work the searches for a free spot of one batch do: past it the operation that searches is refused. One
+ * unit is a thing done: a footprint read, a spot tried, a cell of the net laid or asked, a rectangle held against
+ * a spot (./nextFreeSpot.ts). A search tells at most a quarter more than a walk through every footprint tells for
+ * the same shape, so a batch is refused only where that walk alone tells more than nine thousand million units.
+ * A batch that tells the whole bound holds the thread over a minute on a machine of 2026 before it is
+ * refused (twenty zones as large as a file holds and then shapes of a size of their own each: at the 7,828th,
+ * after 67 seconds beside other work); one shape on a drawing in memory with a footprint without end, about two and a half minutes.
+ * Two thousand shapes of forty sizes in turn on a drawing of two thousand tell 27 million; two thousand shapes,
+ * each followed by an operation that moves, sizes, copies or takes a shape, what the walk tells: up to two
+ * thousand million.
+ */
+export const SPOT_WORK_AT_MOST = 12_000_000_000
+
+/** Said by a search for a free spot that passes `SPOT_WORK_AT_MOST` after an earlier operation of its batch searched: both ways out. */
+export const TOO_MUCH_SEARCHING = 'this batch asks for more searching for free spots than one batch may do. Give the shapes a "position", or send the operations before this one as one batch and the rest after it.'
+
+/** Said by an addShape that passes it as the first operation of its batch that searches. */
+export const TOO_MUCH_SEARCHING_FOR_ONE = 'looking for a free spot for this shape asks for more searching than one batch may do. Give the shape a "position".'
+
+/** Said by an updateShape that passes it as the first operation of its batch that searches. */
+export const TOO_MUCH_SEARCHING_TO_LEAVE = 'taking these shapes out of their zone asks for more searching for free spots than one batch may do. Name fewer shapes at a time.'
+
 /** Said by a layout that comes after the layouts of its batch used their budget of work up: what to send instead, which is always carried out as far as the next such layout. */
 export const TOO_MUCH_ARRANGING = 'this batch asks for more arranging than one batch may do. Send the operations before this one as one batch, and the rest after it.'
 
@@ -1947,6 +1972,8 @@ interface Context {
   written: { explanations: number }
   /** What the layouts, the lining up and the growing of zones around a zone of this batch have told of their work so far: a layout or an `alignShapes` begins only while it is under `BATCH_LAYOUT_WORK_AT_MOST`. */
   arranging: { work: number }
+  /** What the searches for a free spot of this batch have told of their work so far, and the first operation that searched: a search goes on only while the work is no more than `SPOT_WORK_AT_MOST`. */
+  searching: { work: number; first?: number }
   /** How much the `markIntended` of this batch have read so far, each by `intendedWork`: one more begins only where the sum with its own is no more than `INTENDED_WORK_AT_MOST`. */
   intended: { work: number }
   /** What the answers of this batch have spent so far on counting the shapes that stand in a named zone and are not taken: past `ZONE_COUNT_WORK_AT_MOST` an answer says no such count. */
@@ -1957,6 +1984,10 @@ interface Context {
   hand: BatchHand
   /** The first shape of each label, a diagram at a time, while one addShape follows another: any other operation may change a label or take a shape. Only addShape reads it. */
   labelled: Map<DiagramContent, Map<string, NodeItem>>
+  /** The footprints of each layer of a diagram as a search for a free spot read them, while one addShape follows another, with connectors drawn in between: each new shape joins them as it stands when its operation ends; any other operation may move a footprint or take one, so the next search holds them against the shapes that stand (`spotsSure`). Only addShape reads it. */
+  spots: Map<DiagramContent, Map<ID, SpotsOfALayer>>
+  /** The kept footprints that no operation could have touched since they were read or last held against their layer. */
+  spotsSure: Set<SpotsOfALayer>
   /** Which shapes of a diagram are bars of a Sankey, with the count of the connectors walked for it, while one updateShape follows another: none makes a band or takes one. Only updateShape reads it. */
   barsSought: Map<DiagramContent, BarsOfSankeys>
   /** What updateShape said of one bar of a Sankey: said anew as the batch ends, where the batch carried that Sankey whole after it was said (`sayBarsCarried`). */
@@ -2745,39 +2776,46 @@ function withMarkColour(c: Context, node: NodeItem, style: Partial<NodeStyle>): 
 
 /* ------------------------------------------------------------- auto places */
 
-function ceilTo(value: number, grid: number): number {
-  // "+ 0" turns a negative zero into a plain one.
-  return Math.ceil(value / grid - 1e-9) * grid + 0
+/** The footprints of the shapes of a layer. */
+const footprintsOn = (content: DiagramContent, layerId: ID): Rect2[] =>
+  Object.values(content.nodes)
+    .filter((n) => n.layerId === layerId)
+    .map(footprintBounds)
+
+/** The next free spot among the footprints of a layer for a shape: rows of five from the top-left of what is already there. */
+function freeSpot(spots: SpotsOfALayer, node: NodeItem, grid: number, told: SpotsTold): Vec2 {
+  const own = footprintBounds({ ...node, position: { x: 0, z: 0 } })
+  return spots.next(own.maxX - own.minX, own.maxZ - own.minZ, grid, told)
 }
 
-/** The next free spot on a layer for a new shape: rows of five from the top-left of what is already there. */
-function freeSpot(content: DiagramContent, node: NodeItem, grid: number): Vec2 {
-  const taken = Object.values(content.nodes)
-    .filter((n) => n.layerId === node.layerId)
-    .map(footprintBounds)
-  const own = footprintBounds({ ...node, position: { x: 0, z: 0 } })
-  const width = own.maxX - own.minX
-  const depth = own.maxZ - own.minZ
-  const origin =
-    taken.length === 0
-      ? { x: 0, z: 0 }
-      : {
-          x: ceilTo(Math.min(...taken.map((r) => r.minX)) + width / 2, grid),
-          z: ceilTo(Math.min(...taken.map((r) => r.minZ)) + depth / 2, grid),
-        }
-  const stepX = ceilTo(Math.max(width, 160) + 60, grid)
-  const stepZ = ceilTo(Math.max(depth, 80) + 60, grid)
-  const margin = 20
-  const clear = (p: Vec2): boolean => {
-    const r: Rect2 = { minX: p.x - width / 2, maxX: p.x + width / 2, minZ: p.z - depth / 2, maxZ: p.z + depth / 2 }
-    return !taken.some((t) => r.minX < t.maxX + margin && r.maxX + margin > t.minX && r.minZ < t.maxZ + margin && r.maxZ + margin > t.minZ)
+/**
+ * The count of the searches for a free spot of one operation: it tells the budget of the batch, and refuses the
+ * operation the moment that budget is passed. `saidAlone` is the sentence of an operation that passes it as the
+ * first of its batch that searches: no cut of the batch helps there.
+ */
+function spotBudget(c: Context, saidAlone: string): SpotsTold {
+  return (units) => {
+    c.searching.first ??= c.index
+    c.searching.work += units
+    if (c.searching.work > SPOT_WORK_AT_MOST) c.fail(c.searching.first === c.index ? saidAlone : TOO_MUCH_SEARCHING)
   }
-  for (let row = 0; ; row++) {
-    for (let column = 0; column < 5; column++) {
-      const p = { x: origin.x + column * stepX, z: origin.z + row * stepZ }
-      if (clear(p)) return p
-    }
-  }
+}
+
+/**
+ * The footprints of a layer as the batch keeps them: read where it keeps none of that layer yet. Where another
+ * operation came since they were kept, they are held against the shapes that stand, in one walk: they stay where
+ * each footprint is what it was, and are made anew from that walk where one moved, grew, came or went.
+ */
+function spotsKept(c: Context, content: DiagramContent, layerId: ID, told: SpotsTold): SpotsOfALayer {
+  const ofLayers = c.spots.get(content) ?? new Map<ID, SpotsOfALayer>()
+  c.spots.set(content, ofLayers)
+  const kept = ofLayers.get(layerId)
+  if (kept && c.spotsSure.has(kept)) return kept
+  const footprints = footprintsOn(content, layerId)
+  const sure = kept?.keeps(footprints, told) ? kept : spotsOfALayer(footprints, told)
+  ofLayers.set(layerId, sure)
+  c.spotsSure.add(sure)
+  return sure
 }
 
 /* ------------------------------------------------------------------- zones */
@@ -3723,8 +3761,15 @@ const addShape: Handler = (c, f, scope) => {
   if (mark) layMark(c, node, mark)
   const grid = Math.max(1, c.doc.settings.gridSize)
   const room = noRoomMade()
-  if (zone) placeInZone(c, scope.content, zone, node, position, grid, room)
-  else node.position = position ?? freeSpot(scope.content, node, grid)
+  if (zone) {
+    placeInZone(c, scope.content, zone, node, position, grid, room)
+    // Zones grow and shapes give way: a search that follows reads the footprints anew.
+    c.spots.delete(scope.content)
+  } else if (position) node.position = position
+  else {
+    const told = spotBudget(c, TOO_MUCH_SEARCHING_FOR_ONE)
+    node.position = freeSpot(spotsKept(c, scope.content, node.layerId, told), node, grid, told)
+  }
   if (position === null) c.placedForYou.add(id)
   // Read once for a run of addShape; each new shape joins it below. An id starts with a letter, so a new shape stands after every shape that was there.
   const labelled = c.labelled.get(scope.content) ?? firstByLabel(scope.content)
@@ -3740,6 +3785,8 @@ const addShape: Handler = (c, f, scope) => {
   explain?.([id], [])
   phases?.([id], [])
   if (zone) warnOutsideZone(c, zone, [node])
+  // As it stands now: a look or a figure on its base may have sized the shape since it was placed.
+  c.spots.get(scope.content)?.get(node.layerId)?.join(footprintBounds(node))
   const built = builtParts(node)
   // A concept alone made the shape a zone: the answer says so, and the field that draws a plain shape.
   const zoneByConcept = kind === undefined && image === undefined && concept !== undefined && isDrawnAsZone(concept) && node.kind === 'zone'
@@ -3802,8 +3849,9 @@ const addLegend: Handler = (c, f, scope) => {
     const alone: Context = { ...c, labelled: new Map([[scope.content, new Map<string, NodeItem>()]]) }
     ids.push(made(alone, { id: wears.rows[index].text, kind: 'text', label: row.words, size: texts[index], style: { fontSize: LEGEND_TEXT_SIZE, bold: false }, position: at(places.rows[index].text) }))
   })
-  // The texts joined no table: an addShape that follows reads the labels of the diagram anew.
+  // The texts joined no table: an addShape that follows reads the labels of the diagram anew, and its footprints.
   c.labelled.delete(scope.content)
+  c.spots.delete(scope.content)
   const listed = rows.map((row, index) => `(${index + 1}) ${row.said}`).join('; ')
   const more = unlisted > 0 ? ` ${counted(unlisted)} more ${unlisted === 1 ? 'style is' : 'styles are'} not listed.` : ''
   const withThem = went?.removedConnectors?.length ? `, and with them ${counted(went.removedConnectors.length)} ${went.removedConnectors.length === 1 ? 'connector that ended' : 'connectors that ended'} at one of them` : ''
@@ -4138,6 +4186,7 @@ const updateShape: Handler = (c, f, scope) => {
 
   const grid = Math.max(1, c.doc.settings.gridSize)
   const room = noRoomMade()
+  const searched = spotBudget(c, TOO_MUCH_SEARCHING_TO_LEAVE)
   for (const node of nodes) {
     const labelBefore = node.label
     if (label !== undefined) node.label = label
@@ -4160,7 +4209,7 @@ const updateShape: Handler = (c, f, scope) => {
     else if (leaveZone && zoneOf(scope.content, node)) {
       // Off to one side first, so that the search for a free spot does not count the shape's own place as taken.
       node.position = { x: WORLD, z: WORLD }
-      node.position = freeSpot(scope.content, node, grid)
+      node.position = freeSpot(spotsOfALayer(footprintsOn(scope.content, node.layerId), searched), node, grid, searched)
     }
   }
   explain?.(nodes.map((node) => node.id), [])
@@ -4964,6 +5013,8 @@ const connect: Handler = (c, f, scope) => {
   if (factory) mergeFactory(edge, factory)
   if (means) edge.means = means
   if (sankey) Object.assign(edge, { value: amount, sankey: sankey.id, ...(back && { back: true }) })
+  // A band sizes the bars at its ends: a search for a free spot that follows reads the footprints anew.
+  if (sankey) c.spots.delete(scope.content)
   // The diagram as it was read before this connector: what the others were then (see below).
   const before = c.interface === 'factory' ? asItStands(scope.content) : undefined
   scope.content.edges[id] = edge
@@ -9294,6 +9345,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     const unexplained = new Map<ID, Explanation>()
     const written = { explanations: 0 }
     const arranging = { work: 0 }
+    const searching: Context['searching'] = { work: 0 }
     const intended = { work: 0 }
     const zonesCounted = { work: 0 }
     const loopsFound: LoopsKept['found'] = new Map()
@@ -9301,6 +9353,8 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     const hand = batchHand(start)
     let loopCounts: HomeLoopCounts | undefined
     const labelled: Context['labelled'] = new Map()
+    const spots: Context['spots'] = new Map()
+    const spotsSure: Context['spotsSure'] = new Set()
     const barsSought: Context['barsSought'] = new Map()
     const barsNoted: BarNoted[] = []
     const barsMoved: Context['barsMoved'] = new Map()
@@ -9330,6 +9384,10 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
       // any other operation may bend a connector.
       if (name !== 'layout') loopsFound.clear()
       if (name !== 'addShape') labelled.clear()
+      // The footprints kept for the searches for a free spot are sure only while nothing moves, sizes or takes a shape:
+      // while one addShape follows another, with connectors drawn in between. A connect that sizes bars lets them go itself.
+      // After any other operation the next search holds them against the shapes that stand.
+      if (name !== 'addShape' && name !== 'connect') spotsSure.clear()
       // Which shapes are bars is true only while one updateShape follows another: any other operation may make a band or take one.
       if (name !== 'updateShape') barsSought.clear()
       // The copy that the heads given back are read in is true only while one restyle of a connector follows another:
@@ -9337,7 +9395,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
       // a meaning, a data flow, a turn, a logic, a way through, a rule over many, a layout).
       const restyle = restylesAConnector(name, raw as Record<string, unknown>)
       if (!restyle) headsRead.clear()
-      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, intended, zonesCounted, loopsFound, laidOnOriginals, hand, loopCounts, labelled, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, searching, intended, zonesCounted, loopsFound, laidOnOriginals, hand, loopCounts, labelled, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
       // Where the operation before said a bar by hand or gave one a column, the bars follow now: this operation meets
       // the drawing that one operation a batch leaves. A diagram that the batch holds no more is left.
       for (const content of barsBehind) if (diagramIdIn(work, content) !== undefined) laySankeysNow(c, content)

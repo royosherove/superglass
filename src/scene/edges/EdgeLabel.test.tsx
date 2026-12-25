@@ -88,8 +88,8 @@ function frame(): void {
   })
 }
 
-function mount(text: string, color: Color = INK, ownPlate?: Color, font?: ShapeFont): void {
-  const fade: EdgeFade = { layers: { source: 'l', target: 'l' }, opacity: 1 }
+function mount(text: string, color: Color = INK, ownPlate?: Color, font?: ShapeFont, bare: { noPlate?: boolean; opacity?: number } = {}): void {
+  const fade: EdgeFade = { layers: { source: 'l', target: 'l' }, opacity: bare.opacity ?? 1 }
   act(() => {
     store = root.render(
       <EdgeLabel
@@ -98,6 +98,7 @@ function mount(text: string, color: Color = INK, ownPlate?: Color, font?: ShapeF
         color={color}
         background={NIGHT}
         plate={ownPlate}
+        noPlate={bare.noPlate}
         fontSize={connectorTextSize(undefined, {})}
         font={font}
         flat
@@ -239,6 +240,58 @@ describe('a label on a plate of its own colour', () => {
     state().scene.background = null
     frame()
     expect(shows(OWN_PLATE)).toBe(true)
+  })
+})
+
+describe('a label whose connector says that no plate is drawn', () => {
+  /** How many meshes the label itself draws: its plate, or nothing. */
+  function meshes(): number {
+    let count = 0
+    state().scene.traverse((object) => {
+      if ((object as THREE.Mesh).isMesh) count++
+    })
+    return count
+  }
+  const LETTERS = 'reads'
+  const PAINTED = 'reads ' + String.fromCodePoint(0x2192) + ' store'
+
+  it.each([
+    ['at rest', () => {}],
+    ['under a lens', () => void (tint = WRITES)],
+    ['with another colour behind the scene', () => void (state().scene.background = new THREE.Color('#ffffff'))],
+    ['with nothing behind the scene', () => void (state().scene.background = null)],
+  ])('draws no plate %s, and its text as ever', (_, enter) => {
+    for (const text of [LETTERS, PAINTED]) {
+      mount(text)
+      expect(meshes()).toBe(1)
+      mount(text, INK, undefined, undefined, { noPlate: true })
+      enter()
+      for (let i = 0; i < 3; i++) frame()
+      expect(meshes()).toBe(0)
+    }
+    expect(seen.fonts.length).toBeGreaterThan(0)
+    expect(seen.painted.at(-1)?.text).toBe(PAINTED)
+  })
+
+  it('draws no plate while it fades, where a label with nothing said draws its plate see-through', () => {
+    mount(LETTERS, INK, undefined, undefined, { opacity: 0.4 })
+    expect([plate().material.transparent, plate().material.blendAlpha]).toEqual([true, 0.4])
+    mount(LETTERS, INK, undefined, undefined, { noPlate: true, opacity: 0.4 })
+    for (let i = 0; i < 3; i++) frame()
+    expect(meshes()).toBe(0)
+  })
+
+  it('draws no plate though its connector also hands it a colour for one', () => {
+    mount(LETTERS, INK, OWN_PLATE, undefined, { noPlate: true })
+    expect(meshes()).toBe(0)
+  })
+
+  it('draws the plate again on the frame after the word is taken away', () => {
+    mount(LETTERS, INK, undefined, undefined, { noPlate: true })
+    expect(meshes()).toBe(0)
+    mount(LETTERS)
+    expect(plate().material.visible).toBe(true)
+    expect(plate().material.color.equals(new THREE.Color(NIGHT))).toBe(true)
   })
 })
 

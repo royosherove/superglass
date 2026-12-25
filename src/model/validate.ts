@@ -46,7 +46,7 @@ import {
   WHAT_IF_MAKERS,
   WORKING_HOURS,
 } from './choices'
-import { isHexColor } from './colors'
+import { isHexColor, NO_TEXT_PLATE } from './colors'
 import { conceptById, conceptLook, createLayer, DEFAULT_EDGE_STYLE, DEFAULT_NODE_STYLE, DEFAULT_SETTINGS, KINDS } from './defaults'
 import type { ConceptSpec } from './defaults'
 import { CONNECTOR_DRAWN, drawnOf, NO_MARK_COLOUR, SHAPE_DRAWN, withoutDrawn } from './drawn'
@@ -632,6 +632,9 @@ const color: Coerce<Color> = (value) => {
 }
 
 const autoColor: Coerce<AutoColor> = (value) => (value === 'auto' ? { ok: true, value: 'auto' } : color(value))
+
+/** The plate under the text of a connector: a colour, or the one word that says that no plate is drawn. */
+const textPlate: Coerce<Color> = (value) => (value === NO_TEXT_PLATE ? { ok: true, value } : color(value))
 
 // A shape of a copied pack keeps its id while its pack is away: the id says the pack it comes back with.
 const concept: Coerce<string> = (value) =>
@@ -2119,7 +2122,7 @@ function buildEdge(
   put(edge.style, 'fontSize', style.optional('fontSize', textSize))
   // Optional too: a connector that says no colour for its text or for the plate under it has no such property.
   put(edge.style, 'textColor', style.optional('textColor', color))
-  put(edge.style, 'textBackground', style.optional('textBackground', color))
+  put(edge.style, 'textBackground', style.optional('textBackground', textPlate))
   put(edge.style, 'font', style.optional('font', choice(SHAPE_FONTS)))
   // A glow of 0 is no glow: the connector then has no such property.
   put(edge.style, 'glow', style.optional('glow', number(GLOW_BOUNDS.least, GLOW_BOUNDS.most)) || undefined)

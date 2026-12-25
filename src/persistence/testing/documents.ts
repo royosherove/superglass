@@ -3,6 +3,7 @@ import { parseArtwork, serializeArtwork } from '../../art/parse'
 import { packArtwork } from '../../art/registry'
 import { readParts } from '../../solid/parts'
 import { DRAWING_LOOKS, RUN_OUTGREW } from '../../model/choices'
+import { NO_TEXT_PLATE } from '../../model/colors'
 import { CONNECTOR_DRAWN, NO_MARK_COLOUR, SHAPE_DRAWN } from '../../model/drawn'
 import { conceptById, createDocument, createEdge, createLayer, createNode, DEFAULT_SETTINGS, KINDS } from '../../model/defaults'
 import { COVER_LIMITS } from '../../model/cover'
@@ -1600,7 +1601,7 @@ export function problems(doc: ArchDocument): string[] {
           check(num(s.width, 0.1, 100) && num(s.opacity, 0, 1), `${w} style numbers`)
           if ('fontSize' in s) check(num(s.fontSize, 1, 1000), `${w} text size`)
           if ('textColor' in s) check(hex(s.textColor), `${w} text colour`)
-          if ('textBackground' in s) check(hex(s.textBackground), `${w} text background`)
+          if ('textBackground' in s) check(hex(s.textBackground) || s.textBackground === NO_TEXT_PLATE, `${w} text background`)
           if ('font' in s) check(s.font === 'mono', `${w} font`)
           if ('animate' in s) check(typeof s.animate === 'string' && THEME_ID.test(s.animate) && !(s.animate in Object.prototype), `${w} word for a moving line`)
           if ('glow' in s) check(num(s.glow, 0, 1) && s.glow !== 0, `${w} glow`)
