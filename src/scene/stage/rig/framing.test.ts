@@ -1,17 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument, createLayer, createNode } from '../../../model/defaults'
 import { layerHeights } from '../../../model/layerRoom'
-import { layerElevation } from '../../../model/layers'
+import { shapeBoxes } from '../../../model/geometry'
+import { layerElevation, visibleNodes } from '../../../model/layers'
 import type { ArchDocument } from '../../../model/types'
 import { loadSample } from '../../../samples'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { presenceTargets } from '../../layerDive'
-import { handToTheStage } from '../../readersStage'
+import { aReaderLooks, handToTheStage } from '../../readersStage'
 import { captionBlock, CAPTION_GAP } from '../../nodes/labelLayout'
 import * as THREE from 'three'
 import { boxCorners, fitBox } from '../bounds'
 import { BAR_CORNER, BAR_ROOM, FIT_PADDING, FULL_TAN, ISO_AZIMUTH, ISO_POLAR, MAX_FIT_SCALE } from '../constants'
+import { cubeCorner } from '../cubeShown'
 import { distanceForScale, frameCorners, viewBasis, viewHolds, viewProjector } from '../math'
 import { nameColumns, namePlate, NAMES_BACK_OFF, plateCorners } from '../sheets/namePlate'
 import { keepLayerNames } from '../sheets/nameTabs'
@@ -1085,5 +1087,47 @@ describe('a drawing that is shown for a phone', () => {
     const named = frameContent(['n0'], FRONT, ISO_POLAR, SMALL, lens)
     handToTheStage({ forAPhone: true })
     expect([frameContent('all', 0, 0, SMALL, flat), frameContent(['n0'], FRONT, ISO_POLAR, SMALL, lens)]).toEqual([flatFit, named])
+  })
+})
+
+describe('a drawing that is framed close with a cube beside it', () => {
+  const PAGE = { width: 920, height: 650 }
+  const framed = () => frameContent('all', ISO_AZIMUTH, ISO_POLAR, PAGE, lens)!
+  /** Where the framing shows the corners of each thing: the shapes, and the names of the layers. */
+  const seen = (framing: { target: THREE.Vector3; scale: number }) => {
+    const doc = useDoc.getState().doc
+    const project = viewProjector({ ...framing, azimuth: ISO_AZIMUTH, polar: ISO_POLAR }, PAGE, FULL_TAN)
+    const sheets = doc.layers.map((layer) => ({ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)) }))
+    const names = sheets.map(({ rect, y, width }, index) => {
+      const column = nameColumns(sheets)[index]
+      const plate = namePlate(viewBasis(ISO_AZIMUTH, ISO_POLAR), rect, width, ({ head }) => project(new THREE.Vector3(head.x, y, head.z))!.pixels, column.widest)
+      return plateCorners(plate, y, width, column.down).map(({ x, y: high, z }) => new THREE.Vector3(x, high, z))
+    })
+    return [...shapeBoxes(doc, visibleNodes(doc)).map(boxCorners), ...names].map((corners) => corners.map((corner) => project(corner)!))
+  }
+
+  beforeEach(aReaderLooks)
+  afterEach(() => handToTheStage({ close: undefined }))
+
+  it('stands with a long name of a layer whole in the frame, where the common framing cuts it', () => {
+    const doc = stack()
+    doc.layers[0].name = 'Everything that happens before and after the push'
+    useDoc.getState().setDocument(doc)
+    const left = () => Math.min(...seen(framed()).flat().map(({ x }) => x))
+    const before = left()
+    handToTheStage({ close: true })
+    expect(left()).toBeGreaterThan(-1)
+    expect(left()).toBeGreaterThan(before)
+  })
+
+  it('has no shape and no name in the corner of the cube, wherever a shape stands', () => {
+    handToTheStage({ close: true })
+    const cube = cubeCorner(PAGE)!
+    for (const x of [200, 600, 1000, 1400]) {
+      const doc = stack()
+      doc.nodes.n0.position = { x, z: 300 }
+      useDoc.getState().setDocument(doc)
+      for (const at of seen(framed())) expect(Math.max(...at.map((point) => point.x)) > cube.x && Math.max(...at.map((point) => point.y)) > cube.y, `n0 at ${x}`).toBe(false)
+    }
   })
 })

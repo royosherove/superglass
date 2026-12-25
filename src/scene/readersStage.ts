@@ -48,6 +48,11 @@ export interface HandedToTheStage {
    * cube stands on the stage (stage/cubeShown.ts).
    */
   forAPhone?: boolean
+  /**
+   * The 3D view of all of the drawing is framed as close as for a phone, but from the corner and with the cube,
+   * whose corner stays free of shapes and names (`screen` of a block again). For a phone it is always so.
+   */
+  close?: boolean
   /** What Fit of the bar does in place of the fit of everything (src/embed/viewer/phoneView.ts). */
   fits?: () => void
   /** How much larger than itself the mark of a shape that holds a diagram is drawn now, so that it is noticed: 1 is its own size. */

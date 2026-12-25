@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A diagram in a web page can fill its frame on a computer too: `superglass embed --screen computer`,
+  or `"screen":"computer"` in the block. The names of all layers stand whole in the picture, also
+  long ones, and no shape and no name stands under the bar or the cube. Without the option
+  nothing changes.
 - The example "AI software factory" opens a little larger in the flat view, so that every name
   can be read, also in a window 720 px high. Nothing of the drawing changed.
 - When your agent shows you one of the 40 runs of a load, it shows another run at most once in

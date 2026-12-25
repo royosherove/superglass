@@ -3,6 +3,7 @@ import { setConsoleFunction } from 'three'
 import { homeLoopsOf } from '../../model/homeLoop'
 import { DocumentError, parseDocument } from '../../model/validate'
 import { bridge } from '../../scene/bridge'
+import { handToTheStage } from '../../scene/readersStage'
 import { useDoc } from '../../store/docStore'
 import { readBlock } from '../block/readBlock'
 import { answerDataAlone } from '../build/dataRequests.ts'
@@ -100,6 +101,7 @@ async function shows(text: string, stopped: boolean, { failed, hasPlay, turned, 
     playsByItself = read.play === 'auto'
     forAPhone = read.screen === 'phone'
     if (forAPhone) showForAPhone()
+    if (read.screen === 'computer') handToTheStage({ close: true })
     holdStill(doc, read.view)
     readerGoesInside(read.view)
     // The routes are worked out here, in slices and under their own bound, of the document as the store holds it: the stage then finds them made.

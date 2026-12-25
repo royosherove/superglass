@@ -12,6 +12,7 @@ import { handedToTheStage } from '../../readersStage'
 import * as THREE from 'three'
 import { boxCorners, fitBox, groundLevel, visibleElevations } from '../bounds'
 import { BAR_CORNER, BAR_ROOM, FIT_PADDING, FULL_TAN, MAX_FIT_SCALE, MAX_SCALE, MIN_SCALE } from '../constants'
+import { cubeCorner } from '../cubeShown'
 import { shapesFramedAlone, shapesInSight } from '../fitNow'
 import { MOST_GIVEN } from '../freePart'
 import { clamp, frameCorners, partFrame, scaleForDistance, targetAtScale, viewBasis, viewHolds, viewProjector } from '../math'
@@ -346,7 +347,8 @@ export function frameContent(what: FitSubject, azimuth: number, polar: number, v
   const reserve = !opts.into && ui.showUI && (!ui.exporting || opts.asShown) ? BAR_ROOM : 0
   const names = sheets ? stackNames(doc) : null
   const framedInto = (part: StagePart | null | undefined) => framedPart(doc, { ids, everything, shown, names, named, padding, reserve }, azimuth, polar, viewport, opts, part)
-  if (names && handedToTheStage().forAPhone && !opts.into) return framedClose(doc, names, azimuth, polar, viewport, opts.lens, padding, opts.free ?? null)
+  const { forAPhone, close } = handedToTheStage()
+  if (names && (forAPhone || close) && !opts.into) return (forAPhone ? framedClose : framedClearOfCube)(doc, names, azimuth, polar, viewport, opts.lens, padding, opts.free ?? null)
   const framing = framedInto(opts.free)
   // The legend stands where the bars do, and not before a room; a part the caller names is the caller's whole.
   const legend = !opts.into && reserve > 0 && !ui.presenting && !ui.exporting ? opts.legend : null
@@ -377,14 +379,16 @@ interface Subject {
 const CLOSE_ROUNDS = 4
 /** The least that a close framing keeps of its size for the names of the layers: a longer name ends at the edge of the frame, as in the common fit (`NAMES_BACK_OFF`), and a small screen has less room beside a sheet. */
 const CLOSE_LEAST = 0.75
+/** The same for a computer, whose frame is wide enough for longer names. */
+const CLOSE_LEAST_WIDE = 0.6
 
 /**
  * The framing of the whole stack as close as what is drawn allows, for a small screen (`forAPhone` of
  * ../../readersStage.ts): around the corners of each sheet at its own height, each shape and each connector, where
  * the common fit frames the one box around them all, whose upper corners are empty over a small top sheet and
- * nearest to the lens. The names of the layers are part of it and stand whole, down to `CLOSE_LEAST`.
+ * nearest to the lens. The names of the layers are part of it and stand whole, down to `least` of its size.
  */
-function framedClose(doc: ArchDocument, names: StackNames, azimuth: number, polar: number, viewport: Viewport, lens: boolean, padding: number, free: StagePart | null): Framing {
+function framedClose(doc: ArchDocument, names: StackNames, azimuth: number, polar: number, viewport: Viewport, lens: boolean, padding: number, free: StagePart | null, least = CLOSE_LEAST): Framing {
   const tanHalf = lens ? FULL_TAN : null
   const drawn = names.shown.flatMap(({ rect, y }) => boxCorners({ min: { x: rect.minX, y, z: rect.minZ }, max: { x: rect.maxX, y, z: rect.maxZ } }))
   for (const box of shapeBoxes(doc, visibleNodes(doc))) drawn.push(...boxCorners(box))
@@ -395,13 +399,42 @@ function framedClose(doc: ArchDocument, names: StackNames, azimuth: number, pola
   for (let round = 0; round < CLOSE_ROUNDS; round++) {
     const plates = namePlates(names, { ...framing, azimuth, polar }, viewport, tanHalf).flat()
     framing = frameCorners([...drawn, ...plates], azimuth, polar, viewport, padding, tanHalf, 0, free)
-    if (framing.scale > bare.scale * CLOSE_LEAST) continue
+    if (framing.scale > bare.scale * least) continue
     const into = partFrame(viewport, free, 0)
-    const scale = bare.scale * CLOSE_LEAST
+    const scale = bare.scale * least
     framing = { target: into ? targetAtScale(bare, scale, azimuth, polar, into.dx, into.dy) : bare.target, scale }
     break
   }
   return { ...framing, scale: Math.min(framing.scale, MAX_FIT_SCALE) }
+}
+
+/** The air that a close framing keeps between the cube and what it frames, in pixels: a reader's hint has its button there (src/embed/viewer/turnHint.tsx). */
+const BESIDE_THE_CUBE = 44
+
+/**
+ * The close framing (`framedClose`) with no shape and no name of a layer in the corner where the view cube of a
+ * reader stands: where there is one, the drawing goes into the free part beside the cube or over it, whichever
+ * shows it larger. A sheet may reach under the cube: nothing is hidden there.
+ */
+function framedClearOfCube(doc: ArchDocument, names: StackNames, azimuth: number, polar: number, viewport: Viewport, lens: boolean, padding: number, free: StagePart | null): Framing {
+  const framed = (part: StagePart | null) => framedClose(doc, names, azimuth, polar, viewport, lens, padding, part, CLOSE_LEAST_WIDE)
+  const framing = framed(free)
+  const cube = cubeCorner(viewport)
+  if (!cube) return framing
+  const corner = { ...cube, x: cube.x - BESIDE_THE_CUBE }
+  const view = { ...framing, azimuth, polar }
+  const tanHalf = lens ? FULL_TAN : null
+  const project = viewProjector(view, viewport, tanHalf)
+  const things = [...shapeBoxes(doc, visibleNodes(doc)).map(boxCorners), ...namePlates(names, view, viewport, tanHalf)]
+  const meets = things.some((corners) => {
+    const at = corners.map((point) => project(point)).filter((point) => point !== null)
+    return Math.max(...at.map(({ x }) => x)) > corner.x && Math.max(...at.map(({ y }) => y)) > corner.y
+  })
+  if (!meets) return framing
+  const part = free ?? { x: 0, y: 0, width: viewport.width, height: viewport.height }
+  const beside = framed({ ...part, width: corner.x - part.x })
+  const over = framed({ ...part, height: corner.y - part.y })
+  return over.scale > beside.scale ? over : beside
 }
 
 /** The framing of a subject into a part of the stage that nothing floats over (`free`; null or left out: the whole stage), or into the part the caller names. */
