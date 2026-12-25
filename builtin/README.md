@@ -70,6 +70,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   in front.
 - [Harnesses](harnesses/README.md) (`harnesses`, 13 shapes): The programs that an agent runs in: named products for the terminal, the desktop and the editor,
   and general ones.
+- [Identity parts](identity-parts/README.md) (`identity-parts`, 4 shapes): The parts of who may do what as shapes: a role, a token, a permission and a group.
 - [Incident response](incident/README.md) (`incident`, 4 shapes): The shapes of an incident response playbook: what went wrong, the parts of the response, the
   actions and the evidence.
 - [Kiro](kiro/README.md) (`kiro`, 9 shapes): Kiro's interfaces as shapes: the IDE, the CLI, web and mobile sessions, a crew, Kiro inside other editors and a
@@ -324,7 +325,7 @@ nothing): it draws each picture of `pictograms` again with the app's pen. Its `G
 1. Make `builtin/<id>/` (lower-case letters, digits and hyphens) with a small file, `superglass-pack.json`, like the
    one above, and give `order` the place the set takes in the list.
 2. Draw `builtin/<id>/iconSet/<concept id>.svg`. The sets here each hold the same 196 files: `slate/iconSet/`
-   shows which. `tiles/iconSet/` holds 94 more: for shapes that wear another's picture in a set that has not
+   shows which. `tiles/iconSet/` holds 98 more: for shapes that wear another's picture in a set that has not
    drawn them, and for shapes of a product whose one picture every set takes from that file.
 3. `node scripts/art-check.mjs builtin/<id>/iconSet` holds the files to the artwork format, and
    `node scripts/art-sheet.mjs builtin/<id>/iconSet --out tmp/<id>.png` draws them all on one sheet, as the app

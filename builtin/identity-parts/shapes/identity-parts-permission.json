@@ -1,0 +1,11 @@
+{
+  "name": "Permission",
+  "hint": "One thing that is allowed, such as reading a folder",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#8fd9c4" },
+  "size": { "width": 130, "depth": 60 },
+  "words": "grant",
+  "run": { "role": "none" },
+  "order": 5120
+}

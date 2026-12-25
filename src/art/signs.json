@@ -420,5 +420,9 @@
   "data-parts-query": { "glyph": "custom:query", "why": "a look over the rows that fit" },
   "data-parts-expiry": { "glyph": "custom:expiry", "why": "the time that is up" },
   "data-parts-ledger": { "glyph": "custom:ledger", "why": "the book that every change is written in" },
-  "data-parts-change-stream": { "glyph": "custom:change-stream", "why": "changes that flow on, one after another" }
+  "data-parts-change-stream": { "glyph": "custom:change-stream", "why": "changes that flow on, one after another" },
+  "identity-parts-role": { "glyph": "custom:role", "why": "a mask that is put on for a while" },
+  "identity-parts-token": { "glyph": "custom:token", "why": "a ticket that is good for one ride" },
+  "identity-parts-permission": { "glyph": "custom:permission", "why": "one tick on a tag: this may be done" },
+  "identity-parts-group": { "glyph": "custom:group", "why": "heads in one ring, who share what they may do" }
 }

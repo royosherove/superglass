@@ -26,7 +26,7 @@ shape's size can change with its picture: run `superglass check <diagram>` after
   of that service: the 4 files that `iconSet/` holds for such shapes are never shown.
 - It draws 113 shapes as a tile in the shape's own colour with its sign: each has a sign of its own and no picture in this set.
 - Every other shape is drawn with the set's picture of the shape most like it. By pack: 18 of Data platforms, 14 of Abstract bindings, 12 of Open Factory Spec,
-  10 of Data parts, 10 of Files and programs, 8 of Network, 8 of Strands, 5 of Architecture, 5 of Kiro, 1 of Flow.
+  10 of Data parts, 10 of Files and programs, 8 of Network, 8 of Strands, 5 of Architecture, 5 of Kiro, 4 of Identity parts, 1 of Flow.
 
 What a shape means is on the page of its pack: [The packs](../README.md#the-packs).
 

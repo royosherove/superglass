@@ -1268,6 +1268,40 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: '"change stream" led to the command that changes to the simple UI before the shape Change stream came, in Basic too: its title begins with "change". It is the whole name of the shape. The command keeps its row where it can run, in the classic UI: the shape steps aside for it and stands right under it, the first of the shapes.',
   },
   {
+    aside: 'insert.concept.identity-parts-token',
+    for: 'insert.artwork',
+    when: 'whether or not the other can run',
+    upTo: ['token'],
+    inBasicToo: true,
+    why: '"token" is a word that the command that adds a picture as a shape is found by, which led for it before the shape Token came, in Basic too, and it is the whole name of the shape. The command keeps its row: the shape steps aside for it and stands right under it, the first of the shapes. After "/" the shape leads.',
+  },
+  {
+    aside: 'insert.concept.identity-parts-group',
+    for: 'arrange.group',
+    when: 'while the other can run',
+    upTo: ['group'],
+    inBasicToo: true,
+    why: '"group" is the whole title of the command that groups the selected shapes, which led for it wherever it could run before the shape Group came, in Basic too, and it is the whole name of the shape. The command keeps its row: the shape steps aside for it and stands right under it, the first of the shapes. After "/" the shape leads.',
+  },
+  {
+    aside: 'insert.concept.identity-parts-group',
+    for: 'view.bundles',
+    when: 'whether or not the other can run',
+    upTo: ['group'],
+    unless: 'arrange.group',
+    inBasicToo: true,
+    why: '"group" is a word that the command that shows lines as bundles is found by, which led for it before the shape Group came, in Basic too, where nothing is selected to group, and it is the whole name of the shape. Where the command that groups is listed and can run, that command led and this pair does not hold. The command keeps its row: the shape steps aside for it and stands right under it, the first of the shapes. After "/" the shape leads.',
+  },
+  {
+    aside: 'insert.concept.identity-parts-token',
+    for: 'insert.concept.aws-res-identity-access-management-temporary-security-credential',
+    when: 'whether or not the other can run',
+    from: 'temporary cr',
+    upTo: ['temporary credential'],
+    inBasicToo: true,
+    why: '"temporary cr" to "temporary credential" begin the name of the part Temporary Security Credential of AWS, which led for them before the shape Token came, in Basic too, and they begin two everyday words of the shape. The older shape keeps its row: the new one steps aside for it and stands right under it, and leads for "temporary credentials", which found nothing.',
+  },
+  {
     aside: 'insert.concept.azure-data-explorer',
     for: 'insert.concept.azure-sql-database',
     when: 'whether or not the other can run',
@@ -1653,6 +1687,18 @@ const DATA_PARTS: ReadonlyArray<readonly [shape: string, ownWords: readonly stri
 ]
 
 /**
+ * The four shapes of the pack "Identity parts" (builtin/identity-parts), each with the word that is its own: its whole name. A row that adds
+ * an outline, a picture or a service led for each of the names: the shape of that name leads for it typed whole, as a shape does among
+ * shapes, and what begins a name leads where it led. IN THE PACK'S OWN ORDER, as the shapes of the pack "Data parts".
+ */
+const IDENTITY_PARTS: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
+  ['role', ['role']],
+  ['token', ['token']],
+  ['permission', ['permission']],
+  ['group', ['group']],
+]
+
+/**
  * The seven zones of the pack "Cloud" (builtin/cloud), each with the words that are its own. A word of its name, where its whole name finds other rows
  * too and must lead with the zone: "cloud account", "region", "virtual network". And "vnet", which finds nothing else. The other four have none: their
  * whole names find nothing else.
@@ -1988,6 +2034,13 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
       commands: [`insert.concept.data-parts-${shape}`],
       words,
       why: 'The names and the hints of the ten shapes of the pack "Data parts" begin with letters and hold words that led with other rows before the pack came: "rec" and "record" with commands, "ke" and "key" with the help of the keys, "poin" and "pointer" with other commands, "entry" with a service of Azure, "current" with the phases of a drawing, "family" with an icon set, "col" and "column" with commands, "ind" and "index" with a Memory index, "sch" with a Schedule and "schema" with an icon set, "que" with a Queue and "query" with a service of AWS, "exp" with the export of a file, "led" with a Failed build, "cha" with a Chat message and "change" with the command that changes the interface. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads among the shapes once its whole name is typed.',
+    }),
+  ),
+  ...IDENTITY_PARTS.map(
+    ([shape, words]): StandsBehind => ({
+      commands: [`insert.concept.identity-parts-${shape}`],
+      words,
+      why: 'The names and the hints of the four shapes of the pack "Identity parts" begin with letters and hold words that led with other rows before the pack came: "rol" with a Rollback, "tok" with the row that adds a picture, "perm" with a service of AWS, "gro" and "grou" with commands, "person" and "people" with shapes of People, "pass", "time" and "folder" with older rows. Each shape stands behind while its name is being typed, so such a typing leads with what it led with, and leads among the shapes once its whole name is typed.',
     }),
   ),
   {

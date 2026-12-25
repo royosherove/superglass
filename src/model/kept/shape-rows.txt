@@ -452,6 +452,10 @@ data-parts-query 3b60e4d597f0b969
 data-parts-expiry ff4b8c345fdcfcf8
 data-parts-ledger 52b37ca099e3ae84
 data-parts-change-stream 338a7a1ed32502d2
+identity-parts-role ac219c3e899d5692
+identity-parts-token 9707072f5a2227cb
+identity-parts-permission dca9745b046fad97
+identity-parts-group 3b935ac49437c3c0
 aws-bedrock-agents 6be37801f8d530bd
 aws-bedrock-knowledge-bases ce550ef4728e4cc8
 aws-bedrock-guardrails 5efb342509054851

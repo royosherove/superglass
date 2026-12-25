@@ -59,7 +59,7 @@ describe('the shapes of the pack "Network"', () => {
     for (const { id, name, kind, fill } of SHAPES) expect(concept(id), id).toMatchObject({ name, label: name, group: 'Architecture', kind, style: { fill } })
     const ofDataPlatforms = new Set(SHIPPED_PACKS.find((pack) => pack.id === 'data-platforms')?.shapes.map((shape) => shape.id))
     const ofAMaker = new Set(MAKER_SHAPES.map((shape) => shape.id))
-    const architecture = CONCEPTS.filter((spec) => spec.group === 'Architecture' && !ofAMaker.has(spec.id) && !spec.id.startsWith('programs-') && !ofDataPlatforms.has(spec.id) && !spec.id.startsWith('threat-') && !spec.id.startsWith('incident-') && !spec.id.startsWith('data-parts-')).map((spec) => spec.id)
+    const architecture = CONCEPTS.filter((spec) => spec.group === 'Architecture' && !ofAMaker.has(spec.id) && !spec.id.startsWith('programs-') && !ofDataPlatforms.has(spec.id) && !spec.id.startsWith('threat-') && !spec.id.startsWith('incident-') && !spec.id.startsWith('data-parts-') && !spec.id.startsWith('identity-parts-')).map((spec) => spec.id)
     expect(architecture.slice(-IDS.length)).toEqual(IDS)
   })
 

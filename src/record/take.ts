@@ -21,7 +21,7 @@ import type { LookRest, TakeHead } from './takeLooking'
  *
  * Of the commands a take holds which were chosen while it ran: the id of each with its time, and whether a key
  * ran it (./takeCommands.ts). It holds no title, not the key, and nothing of the menu or the bar it was chosen
- * in. They are in memory alone: a take that is kept is written without them.
+ * in. A take that is kept writes them as a track of its own (./takeWritten.ts).
  *
  * Pure: `stateAt` is the one place that says what a take shows at a time.
  */

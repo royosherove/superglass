@@ -112,7 +112,8 @@ const STILL_LEADS_IN_THE_LIBRARY: Record<string, string> = {
   for: 'open-factory-foreman',
   computer: 'computer',
   second: 'rate',
-  group: 'cloud-security-group',
+  // “group” is the whole name of the shape Group of the pack "Identity parts", which came later: no zone of a cloud leads for it.
+  group: 'identity-parts-group',
   website: 'web-chat',
   built: 'product-person',
   put: 'cloudflare-spectrum',

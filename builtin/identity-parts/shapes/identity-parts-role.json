@@ -1,0 +1,11 @@
+{
+  "name": "Role",
+  "hint": "What a person or a program takes on for a while to be allowed something",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8fd9c4" },
+  "size": { "width": 120, "depth": 60 },
+  "words": "assume",
+  "run": { "role": "none" },
+  "order": 5100
+}

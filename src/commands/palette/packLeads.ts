@@ -29,6 +29,7 @@ const DATA_PLATFORMS: ReadonlySet<string> = new Set(SHIPPED_PACKS.find((pack) =>
 /** The seven shapes of the pack "Threat modelling" (builtin/threat), which came after the pack "Data platforms": every id begins `threat-`. */
 /** The four shapes of the pack "Incident response" (builtin/incident), which came after the pack "Threat modelling": every id begins `incident-`. */
 /** The ten shapes of the pack "Data parts" (builtin/data-parts), which came after the pack "Incident response": every id begins `data-parts-`. */
+/** The four shapes of the pack "Identity parts" (builtin/identity-parts), which came after the pack "Data parts": every id begins `identity-parts-`. */
 const ofThePackThatCameLast = (shape: string): boolean =>
   shape.startsWith('net-') ||
   MEASURES.has(shape) ||
@@ -36,7 +37,8 @@ const ofThePackThatCameLast = (shape: string): boolean =>
   DATA_PLATFORMS.has(shape) ||
   shape.startsWith('threat-') ||
   shape.startsWith('incident-') ||
-  shape.startsWith('data-parts-')
+  shape.startsWith('data-parts-') ||
+  shape.startsWith('identity-parts-')
 const shapeCameLater = (shape: string): boolean => MAKERS_SHAPES.has(shape) || ofThePackThatCameLast(shape)
 const shapeOf = (command: Command): string => command.id.replace('insert.concept.', '')
 const cameLater = (command: Command): boolean => shapeCameLater(shapeOf(command))

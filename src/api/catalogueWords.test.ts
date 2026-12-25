@@ -65,7 +65,6 @@ const AWS_LEADS: Record<string, string> = {
   poll: 'aws-polly',
   publish: 'aws-serverless-application-repository',
   retrieval: 'aws-bedrock-titan-text-embeddings',
-  role: 'aws-identity-and-access-management',
   runbook: 'aws-systems-manager',
   s3: 'aws-simple-storage-service',
   saas: 'aws-appflow',

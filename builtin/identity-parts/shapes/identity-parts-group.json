@@ -1,0 +1,11 @@
+{
+  "name": "Group",
+  "hint": "People or programs that share what they may do",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#8fd9c4" },
+  "size": { "width": 130, "depth": 60 },
+  "words": "members",
+  "run": { "role": "none" },
+  "order": 5130
+}

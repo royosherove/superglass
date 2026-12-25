@@ -22,8 +22,9 @@ a Query engine reads them in place, using a Data catalog. A Dashboard or a Noteb
   [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
 - Packs with shapes of the same category: [Abstract bindings](../abstract/README.md), [Architecture](../architecture/README.md),
   [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md),
-  [Data parts](../data-parts/README.md), [Google Cloud services](../gcp/README.md), [Incident response](../incident/README.md), [Network](../network/README.md),
-  [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md), [Threat modelling](../threat/README.md).
+  [Data parts](../data-parts/README.md), [Google Cloud services](../gcp/README.md), [Identity parts](../identity-parts/README.md),
+  [Incident response](../incident/README.md), [Network](../network/README.md), [Open Factory Spec](../open-factory/README.md),
+  [Files and programs](../programs/README.md), [Threat modelling](../threat/README.md).
 - A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 

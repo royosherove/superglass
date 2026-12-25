@@ -19,10 +19,10 @@ const MARK = markWritten('recording')
 const withEvents = (events: unknown[]): string => turned(stillTake(), (raw) => void (raw.events = events))
 
 /** The work of reading a text, counted, and the sentence where it is refused. */
-function workOf(text: string): Record<Exclude<TakeWork, 'flow' | 'pointer' | 'selection'>, number> & { said: string } {
+function workOf(text: string): Record<Exclude<TakeWork, 'flow' | 'pointer' | 'selection' | 'commands'>, number> & { said: string } {
   const work = { event: 0, drawing: 0, place: 0, part: 0 }
-  // The work of the data flow has its rows in ./takeWrittenFlow.test.ts, that of the pointer in ./takeWrittenPointer.test.ts, that of the selection in ./takeWrittenSelected.test.ts.
-  const answer = readTake(text, (what, many) => void (what !== 'flow' && what !== 'pointer' && what !== 'selection' && (work[what] += many)))
+  // The work of the data flow has its rows in ./takeWrittenFlow.test.ts, that of the pointer in ./takeWrittenPointer.test.ts, that of the selection in ./takeWrittenSelected.test.ts, that of the commands in ./takeWrittenCommands.test.ts.
+  const answer = readTake(text, (what, many) => void (what !== 'flow' && what !== 'pointer' && what !== 'selection' && what !== 'commands' && (work[what] += many)))
   return { ...work, said: answer.ok ? 'read' : answer.why }
 }
 
@@ -91,16 +91,17 @@ describe('a take as it is written', () => {
         if (key !== 'drawing') walk(inner)
       }
     }
-    walk(raw)
-    const closed = 'drawing events flat focusLayerIds format full gone head height kind length look made ms name names phase phaseAt phaseHolds pose position projection rest shapes shownBy shownNodeIds stage start target theme version way width zoom'
+    // The take with a command that was chosen: its track is the last key that a take writes.
+    walk(JSON.parse(written({ ...take, commands: [{ ms: 90, is: { id: 'yard.sweep', byKey: true } }] }, { width: 1280, height: 720 })))
+    const closed = 'commands drawing events flat focusLayerIds format full gone head height kind length look made ms name names phase phaseAt phaseHolds pose position projection rest shapes shownBy shownNodeIds stage start target theme version way width zoom'
     expect([...keys].sort()).toEqual(closed.split(' '))
     const words = ['moved', 'state', 'diagram', 'pose', 'look', 'perspective', 'orthographic', 'light', 'phase', 'person']
-    const ids = ['crane', 'dock', 'shed', 'shelf', 'spring', 'rope', 'quay']
+    const ids = ['crane', 'dock', 'shed', 'shelf', 'spring', 'rope', 'quay', 'yard.sweep']
     expect([...texts].sort()).toEqual([MARK, 'Yard', ...words, ...ids].sort())
   })
 
   it('writes nothing that a take carries beside what a take holds', () => {
-    const more = { ...take, typed: 'a key that was pressed', look: { ...take.look, field: 'the text of a field', rest: { ...REST.press, command: 'file.save' } }, pose: { ...poseAt(0), element: 'a button' } }
+    const more = { ...take, typed: 'a key that was pressed', look: { ...take.look, field: 'the text of a field', rest: { ...REST.press, title: 'Sweep the yard' } }, pose: { ...poseAt(0), element: 'a button' } }
     expect(written(more as unknown as Take, { width: 1280, height: 720 })).toBe(text)
   })
 
@@ -251,7 +252,7 @@ describe('a take read back', () => {
     expect(structuredClone(read)).toEqual(read)
     const source = readFileSync(new URL('./takeWritten.ts', import.meta.url), 'utf8')
     const brought = [...source.matchAll(/^import (type )?.* from '(.*)'$/gm)].filter((line) => line[1] === undefined).map((line) => line[2])
-    expect(brought.sort()).toEqual(['../model/colors', '../model/diagrams', '../model/formatMarks', '../model/validate', '../name.mjs', '../persistence/wholeDocument', '../remote/glide', '../sim/topology', './take', './takeSelected'])
+    expect(brought.sort()).toEqual(['../model/colors', '../model/diagrams', '../model/formatMarks', '../model/validate', '../name.mjs', '../persistence/wholeDocument', '../remote/glide', '../sim/topology', './take', './takeCommands', './takeSelected'])
   })
 })
 
@@ -364,6 +365,19 @@ describe('a text from anybody', () => {
     // What is passed over still has a time, and its time may not go back.
     expect(refusal(withEvents([{ ms: 50, kind: 'pointer' }, { ms: 40, kind: 'pointer' }]))).toBe('This recording is damaged: its event 2 is earlier than the one before it.')
     expect(refusal(withEvents([{ kind: 'pointer' }]))).toBe(damaged('its event 1'))
+  })
+
+  it('passes over a key of the text that it does not know, wherever the key stands and whatever it holds, and reads the same take', () => {
+    const take = richTake()
+    const plain = taken(written(take))
+    const more = turned(take, (raw) => {
+      raw.gestures = [[5, 'pinch', 1], [9]]
+      raw.menus = { open: ['file'], deep: [[[{}]]] }
+      raw.later = null
+    })
+    expect(taken(more)).toEqual(plain)
+    expect(taken(JSON.stringify({ gestures: 'none', ...(JSON.parse(written(take)) as Raw) }))).toEqual(plain)
+    expect(filmOf(taken(more))).toEqual(filmOf(take))
   })
 
   it('takes every whole drawing as the reader of a drawing file gives it: mended where it mends, and the take refused in one sentence where it refuses', () => {

@@ -1,0 +1,11 @@
+{
+  "name": "Token",
+  "hint": "A pass that holds for a short time and says what its holder may do",
+  "group": "Architecture",
+  "kind": "parallelogram",
+  "style": { "fill": "#8fd9c4" },
+  "size": { "width": 130, "depth": 60 },
+  "words": "temporary credentials session",
+  "run": { "role": "none" },
+  "order": 5110
+}

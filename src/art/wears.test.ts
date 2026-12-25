@@ -229,6 +229,10 @@ describe('a concept that not every set has drawn yet', () => {
       'data-parts-expiry wears schedule',
       'data-parts-ledger wears audit-log',
       'data-parts-change-stream wears event-stream',
+      'identity-parts-role wears identity',
+      'identity-parts-token wears secret',
+      'identity-parts-permission wears access-policy',
+      'identity-parts-group wears person',
     ])
     const inFolders = builtInFolderConcepts().map((concept) => concept.id)
     for (const concept of WEARERS) {

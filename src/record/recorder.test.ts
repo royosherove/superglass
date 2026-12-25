@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyOps } from '../api/ops'
-import { installHotkeys, registerCommands, runCommand, unregisterCommands } from '../commands/registry'
+import { installHotkeys, IS_MAC, onCommandRan, registerCommands, runCommand, unregisterCommands } from '../commands/registry'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument, CameraPose } from '../model/types'
 import { bridge } from '../scene/bridge'
@@ -470,13 +470,25 @@ describe('the commands in a take', () => {
   let clock = 0
   let uninstall = (): void => {}
   const RECORDS_OWN = [MODES.record.command, RECORDINGS_COMMAND.command]
-  const mine = ['t.align', 't.tidy', 't.greyed', 't.inner', ...RECORDS_OWN]
+  const typed = ['t.letter', 't.capital', 't.digit', 't.mark', 't.blank']
+  const mine = ['t.align', 't.tidy', 't.greyed', 't.inner', 't.chord', 't.out', 't.along', ...typed, ...RECORDS_OWN]
   /** A look `ms` after the press. */
   const lookAt = (taking: ReturnType<typeof beginTake>, ms: number): boolean => {
     clock = ms
     return taking.look()
   }
-  const pressShiftTab = (): boolean => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', shiftKey: true, bubbles: true, cancelable: true }))
+  const press = (init: KeyboardEventInit): boolean => document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }))
+  const pressShiftTab = (): boolean => press({ key: 'Tab', code: 'Tab', shiftKey: true })
+  /** The presses of the five commands whose key types a sign, in the order of `typed`. */
+  const TYPED: KeyboardEventInit[] = [
+    { key: 'j', code: 'KeyJ' },
+    { key: 'J', code: 'KeyJ', shiftKey: true },
+    { key: '8', code: 'Digit8' },
+    { key: ';', code: 'Semicolon' },
+    { key: ' ', code: 'Space' },
+  ]
+  const ran: string[] = []
+  let unhear = (): void => {}
 
   beforeEach(() => {
     clock = 0
@@ -486,12 +498,19 @@ describe('the commands in a take', () => {
       { id: 't.tidy', title: 'Tidy', group: 'Arrange', run: () => {} },
       { id: 't.greyed', title: 'Greyed', group: 'Arrange', run: () => {}, enabled: () => false },
       { id: 't.inner', title: 'Inner words', group: 'Edit', run: () => {}, hidden: true },
+      { id: 't.chord', title: 'Chord', group: 'Arrange', keys: ['Mod+J'], run: () => {} },
+      { id: 't.out', title: 'Out', group: 'Arrange', keys: ['Escape'], run: () => {} },
+      { id: 't.along', title: 'Along', group: 'Arrange', keys: ['ArrowRight'], run: () => {} },
+      ...['J', 'Shift+J', '8', ';', 'Space'].map((key, at) => ({ id: typed[at], title: key, group: 'Arrange' as const, keys: [key], run: () => {} })),
       ...RECORDS_OWN.map((id) => ({ id, title: id, group: 'View' as const, run: () => {} })),
     ])
     uninstall = installHotkeys(window)
+    ran.length = 0
+    unhear = onCommandRan((id) => ran.push(id))
   })
 
   afterEach(() => {
+    unhear()
     uninstall()
     unregisterCommands(mine)
   })
@@ -511,6 +530,39 @@ describe('the commands in a take', () => {
     const take = taking.end()
     expect(take.commands).toEqual([{ ms: 250, is: { id: 't.align', byKey: true } }])
     expect(JSON.stringify(take.commands)).not.toMatch(/Tab|Align/)
+  })
+
+  it('holds nothing of a command that a key ran which types a sign: a letter, a capital, a digit, a mark, the blank', () => {
+    const taking = beginTake(() => clock)
+    for (const [at, init] of TYPED.entries()) {
+      clock = 50 * (at + 1)
+      press(init)
+      lookAt(taking, clock + 10)
+    }
+    expect(ran).toEqual(['t.letter', 't.capital', 't.digit', 't.mark', 't.blank'])
+    expect('commands' in taking.end()).toBe(false)
+  })
+
+  it('holds a command that a key ran which types no sign, or one held with Ctrl or Cmd, and says that a key did', () => {
+    const taking = beginTake(() => clock)
+    for (const [at, init] of [{ key: 'j', code: 'KeyJ', [IS_MAC ? 'metaKey' : 'ctrlKey']: true }, { key: 'Escape', code: 'Escape' }, { key: 'ArrowRight', code: 'ArrowRight' }].entries()) {
+      clock = 50 * (at + 1)
+      press(init)
+      lookAt(taking, clock + 10)
+    }
+    expect(taking.end().commands).toEqual([
+      { ms: 50, is: { id: 't.chord', byKey: true } },
+      { ms: 100, is: { id: 't.out', byKey: true } },
+      { ms: 150, is: { id: 't.along', byKey: true } },
+    ])
+  })
+
+  it('holds the command of a menu that follows a typed letter before the next look: the letter takes no place', () => {
+    const taking = beginTake(() => clock)
+    clock = 20
+    press(TYPED[0])
+    runCommand('t.tidy')
+    expect(taking.end().commands).toEqual([{ ms: 20, is: { id: 't.tidy', byKey: false } }])
   })
 
   it('holds nothing of a command that could not run, of one that is hidden and of the two of Record itself', () => {

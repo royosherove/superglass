@@ -796,3 +796,7 @@ Query	data-parts-query
 Expiry	data-parts-expiry
 Ledger	data-parts-ledger
 Change stream	data-parts-change-stream
+Role	identity-parts-role
+Token	identity-parts-token
+Permission	identity-parts-permission
+Group	identity-parts-group

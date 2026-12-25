@@ -190,6 +190,8 @@ is answered:
   the Key that finds it, a Pointer to the record that counts now, a Column, an Index, a Schema, a Query, an
   Expiry, a Ledger and a Change stream. Their ids begin `data-parts-` (`data-parts-record`,
   `data-parts-change-stream`).
+- `get_catalogue { "pack": "identity-parts" }`: the pack Identity parts draws who may do what: a Role, a Token,
+  a Permission and a Group. Their ids begin `identity-parts-`; a policy is `access-policy`.
 - `get_catalogue { "search": "meter" }`: the measures are concepts of the section Architecture: `gauge` (one
   reading, such as load or how full something is), `metric` (one number that is measured over time), `counter`
   (a count of how often something happens), `rate` (how often something happens in a given time) and

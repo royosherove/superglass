@@ -1,0 +1,11 @@
+{
+  "format": "superglass-pack",
+  "version": 1,
+  "name": "Identity parts",
+  "about": "The parts of who may do what as shapes: a role, a token, a permission and a group.",
+  "use": "When a drawing shows who may do what: who takes on a role, what a token allows and who is in a group. For the rules as a whole, see Access policy.",
+  "together": "A person or a program takes on a Role for a while and gets a Token that holds for a short time. A Group shares what its members may do. An Access policy says which Permissions a Role or a Group has.",
+  "bar": false,
+  "release": "1.0.0",
+  "brings": { "shapes": { "contract": 1 } }
+}

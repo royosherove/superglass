@@ -189,7 +189,6 @@ const STILL_LEADS: Record<string, string> = {
   for: c('kiro-vscode'),
   computer: c('computer'),
   rented: c('aws-ec2'),
-  group: 'view.bundles',
   grows: c('aws-efs'),
   shrinks: c('aws-efs'),
   website: c('web-chat'),
@@ -342,6 +341,7 @@ const STILL_LEADS_BY_DOOR: Record<string, { afterSlash: string; inBasic: string;
   data: { afterSlash: c('database'), inBasic: 'flow.toggle', elsewhere: c('database') },
   'data f': { afterSlash: c('programs-data-file'), inBasic: 'flow.faster', elsewhere: 'file.export.json' },
   key: { afterSlash: c('data-parts-key'), inBasic: 'help.singleKeys', elsewhere: 'help.singleKeys' },
+  group: { afterSlash: c('identity-parts-group'), inBasic: 'view.bundles', elsewhere: 'view.bundles' },
   column: { afterSlash: c('data-parts-column'), inBasic: 'arrange.shapes.right', elsewhere: 'arrange.shapes.right' },
 }
 

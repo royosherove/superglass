@@ -109,6 +109,12 @@ function iconsSaidBy(plain: string): ConceptSpec[] {
  * in the one sentence there is for it, with the concepts that were most likely meant. Whoever reads a concept
  * from outside asks here: the operations (src/api/ops.ts) and the reader of a filter (src/api/filterRead.ts).
  */
+/**
+ * A shape of the pack "Identity parts" (builtin/identity-parts): a role, a token, a permission or a group of any cloud.
+ * Each bears a word that people say of AWS's own parts, so a text that names AWS is not answered with one of them first.
+ */
+const ofIdentityParts = (spec: ConceptSpec): boolean => spec.id.startsWith('identity-parts-')
+
 export function findConcept(fail: Fail, written: string): ConceptSpec {
   // By id from the catalogue and from AWS's set, else by name: the catalogue's concept first where both have one,
   // and a service before a resource icon, which is named by its service and its part ("AWS Lambda: Lambda Function").
@@ -156,7 +162,10 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
   const asked = (spec: ConceptSpec): boolean => (vendor ? spec.aws !== undefined : ofCatalogue(spec))
   const askedFirst = (specs: ConceptSpec[]): ConceptSpec[] => [...specs.filter(asked), ...specs.filter((spec) => !asked(spec))]
   // 1. What was written is exactly what a concept is called: that one is meant, and nothing that only looks like it.
-  const exact = said.length > 0 ? askedFirst(specsOf(texts.filter((text) => wordsOf(text).join(' ') === plain))) : []
+  //    Not a shape of the pack "Identity parts" behind the vendor's word ("AWS role" is the role that AWS drew): the
+  //    steps below read the text and name that shape behind what AWS has.
+  const calledSo = said.length > 0 ? askedFirst(specsOf(texts.filter((text) => wordsOf(text).join(' ') === plain))) : []
+  const exact = calledSo.filter((spec) => !(vendor && ofIdentityParts(spec)))
   // 2. What is ONE letter away is named with it (a plural, a slip of the pen): the catalogue's "guardrail" beside
   //    AWS's "Guardrails". Not for a word of three letters or fewer, where one letter makes another service, and
   //    beside an exact one only from the other list ("ECS Anywhere" is not "EKS Anywhere").
@@ -165,7 +174,7 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
     const called = wordsOf(text).join(' ')
     return Math.abs(called.length - plain.length) <= 1 && distance(plain, called) === 1
   }
-  const nearly = (plain.length > 3 ? askedFirst(specsOf(texts.filter(oneAway))) : []).filter((spec) => exact.every((one) => ofCatalogue(one) !== ofCatalogue(spec)))
+  const aLetterAway = (plain.length > 3 ? askedFirst(specsOf(texts.filter(oneAway))) : []).filter((spec) => exact.every((one) => ofCatalogue(one) !== ofCatalogue(spec)))
   // 3. The concepts whose own words hold every word written, for an id that was guessed with a part left out
   //    ("aws-bedrock-claude", "aws-opensearch"): after an exact one only where that is not of the list asked for.
   const holding = askedFirst(
@@ -174,6 +183,9 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
       return said.length > 0 && said.every((word) => own.has(word))
     }),
   )
+  // A shape of the pack "Identity parts" is no slip of the pen where a concept holds the written words whole
+  // ("permissions" is a service of AWS, not the shape Permission).
+  const nearly = aLetterAway.filter((spec) => !(ofIdentityParts(spec) && holding.length > 0))
   // 4. And where nothing is called so and no concept holds the words, the nearest by their letters, as always. Not
   //    where nothing but the vendor's word was written (nothing is near an empty text), and a text of fewer than
   //    three letters or digits is near only what is ONE letter away: two letters from it is every two-letter word

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A new pack of shapes, Identity parts, draws who may do what without naming a cloud: a Role that
+  a person or a program takes on for a while, a Token that is a pass for a short time, a
+  Permission for one thing that is allowed and a Group that shares what its members may do. Type
+  "/" and the name, or pick one in the Library under Identity parts; tick the pack there to put it
+  on the left bar. "policy" finds Access policy. In the list of commands opened without "/", a
+  command comes first for "token" and for "group", with the shape right under it, and "iam role"
+  finds the service of AWS.
 - The tutorial "Scenarios: what work arrives" shows a small clip of each task being done, beside
   the words of the task, as four other tutorials do. To hide the clips, open Tutorials and switch
   off "Show a clip of each task".

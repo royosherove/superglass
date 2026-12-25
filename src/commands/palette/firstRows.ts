@@ -816,7 +816,8 @@ const PUT_IN_A_ZONE: FirstRows[] = [
   ...inStates(['B0', 'SIM'], 'put in', ['shape.putIn'], A_GREYED_ROW_STAYS, { greyed: ['shape.putIn'], listed: ['diagram.moveInto'] }),
   ...inStates(['B0', 'SIM'], 'put i', ['shape.putIn'], A_GREYED_ROW_STAYS, { greyed: ['shape.putIn'] }),
   ...each('B1', 'the words a person says for it are its keywords', { surround: 'shape.putIn', enclose: 'shape.putIn', 'wall round': 'shape.putIn' }),
-  ...each('B2', 'the title typed whole leads', { group: 'arrange.group' }),
+  // The shape Group of the pack "Identity parts" stands right under the command of that title: it steps aside for it.
+  ...inStates(['B2'], 'group', ['arrange.group', c('identity-parts-group')], 'the title typed whole leads'),
   ...each('B2', AS_IT_WAS, { wrap: 'diagram.wrap' }),
   ...inStates(['B0', 'SIM'], 'sandbox', [c('sandbox'), 'settings.zoneWalls', 'shape.putIn'], 'the shape of the name leads; the setting of a zone’s walls, asked for by that word, right under it; the command by its keyword, greyed', { greyed: ['shape.putIn'] }),
   // The three wordings in the five views, nothing selected: the shape or the outline of the name, then “Put in…”, greyed.
@@ -2895,6 +2896,18 @@ const DATA_PARTS_UNDER_A_COMMAND: readonly FirstRows[] = [
 ]
 
 /**
+ * Token and Group of the pack "Identity parts": each whole name is a word that a command was found by and led for. The command keeps its row,
+ * in Basic too, and the shape stands right under it: it leads among the shapes. Where shapes are selected the command that groups them led
+ * for "group", and keeps its row in the same way. Role and Permission lead for their whole names, as a shape does among shapes: no row here.
+ * The Token stands under the part Temporary Security Credential of AWS, which led on the way to "temporary credentials", everyday words of the shape.
+ */
+const IDENTITY_PARTS_UNDER_A_COMMAND: readonly FirstRows[] = [
+  ...inStates(['B0', 'BASIC'], 'token', ['insert.artwork', c('identity-parts-token')], MEASURE_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'group', ['view.bundles', c('identity-parts-group')], MEASURE_STEPS_ASIDE),
+  ...inStates(['B0'], 'temporary credential', [c('aws-res-identity-access-management-temporary-security-credential'), c('identity-parts-token')], DATA_PARTS_STEP_ASIDE),
+]
+
+/**
  * Shapes of the pack "Data platforms": letters that begin a name or a word of a hint of theirs, and for which an older shape led. The older shape
  * keeps its row, in Basic too, and the new shape stands right under it. And two whole names and one whole word for which the shape leads, with the
  * service or the table that such a typing also finds right under it.
@@ -3008,7 +3021,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...A_QUESTIONS_OPENING_WORDS,
   ...A_SANKEY,
   ...A_SHAPE_CONNECTED_TO_ITSELF,
-  ...A_TABLE_AMONG_THE_SHAPES, ...MEASURES_UNDER_A_COMMAND, ...PROGRAMS_UNDER_A_COMMAND, ...DATA_PARTS_UNDER_A_COMMAND, ...DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE,
+  ...A_TABLE_AMONG_THE_SHAPES, ...MEASURES_UNDER_A_COMMAND, ...PROGRAMS_UNDER_A_COMMAND, ...DATA_PARTS_UNDER_A_COMMAND, ...IDENTITY_PARTS_UNDER_A_COMMAND, ...DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE,
   ...THE_NODES_OF_AN_ATTACK_TREE,
   ...BASIC,
   ...EVERYDAY_WORDS,

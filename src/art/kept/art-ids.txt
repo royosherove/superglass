@@ -1472,6 +1472,10 @@ tiles/human-step
 tiles/iceberg-table
 tiles/ide
 tiles/identity
+tiles/identity-parts-group
+tiles/identity-parts-permission
+tiles/identity-parts-role
+tiles/identity-parts-token
 tiles/inbox
 tiles/incoming-email
 tiles/inference-endpoint

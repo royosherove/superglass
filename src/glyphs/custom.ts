@@ -160,4 +160,33 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['path', { d: 'M3 17h5' }],
     ['path', { d: 'M11 17c1.8-3 3.7-3 5.5 0s3.7 3 5.5 0' }],
   ],
+  // A half mask with two eye slits: what is put on for a while, and taken off again.
+  'custom:role': [
+    ['path', { d: 'M3 8.5c3-1 6-1.5 9-1.5s6 .5 9 1.5v3c0 3-2 5.5-4.5 5.5-2 0-2.8-2-4.5-2s-2.5 2-4.5 2C5 17 3 14.5 3 11.5Z' }],
+    ['path', { d: 'M7 11.5h2.5' }],
+    ['path', { d: 'M14.5 11.5h2.5' }],
+  ],
+  // A ticket that lies level, torn a third from its left end: an upright line of three short dashes there, and a small
+  // round notch in the upper and in the lower edge where the line meets them. Nothing at its ends: a pass for one ride.
+  'custom:token': [
+    ['path', { d: 'M2 6.5A1.5 1.5 0 0 1 3.5 5h3.75a1.25 1.25 0 0 0 2.5 0H20.5A1.5 1.5 0 0 1 22 6.5v11a1.5 1.5 0 0 1-1.5 1.5H9.75a1.25 1.25 0 0 0-2.5 0H3.5A1.5 1.5 0 0 1 2 17.5Z' }],
+    ['path', { d: 'M8.5 9v.01' }],
+    ['path', { d: 'M8.5 12v.01' }],
+    ['path', { d: 'M8.5 15v.01' }],
+  ],
+  // A tag that lies level, its point with the eyelet at the left, with one tick on it: one thing that may be done.
+  'custom:permission': [
+    ['path', { d: 'M9.5 5H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9.5L3 12Z' }],
+    ['path', { d: 'M7.5 12h.01' }],
+    ['path', { d: 'm11.5 12 2.5 2.5 4-5' }],
+  ],
+  // Three round heads on one ring, and the three arcs of the ring between them: those who share what they may do.
+  'custom:group': [
+    ['circle', { cx: '12', cy: '5.5', r: '2.5' }],
+    ['circle', { cx: '5.5', cy: '16.8', r: '2.5' }],
+    ['circle', { cx: '18.5', cy: '16.8', r: '2.5' }],
+    ['path', { d: 'M16.8 7.3A7.5 7.5 0 0 1 19.4 11.7' }],
+    ['path', { d: 'M14.6 20A7.5 7.5 0 0 1 9.4 20' }],
+    ['path', { d: 'M4.6 11.7A7.5 7.5 0 0 1 7.2 7.3' }],
+  ],
 }

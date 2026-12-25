@@ -82,6 +82,16 @@ describe('glyphs', () => {
     expect(CUSTOM_GLYPHS[`custom:${part}`].map(([element]) => element)).toEqual(elements)
   })
 
+  it.each([
+    ['role', 'a mask that is put on, with its two eye slits', ['path', 'path', 'path']],
+    ['token', 'a ticket with a tear line of three short dashes a third from its left end and a notch in its upper and its lower edge at that line', ['path', 'path', 'path', 'path']],
+    ['permission', 'a tag with its point and its eyelet, and one tick on it', ['path', 'path', 'path']],
+    ['group', 'three round heads, and between them the three arcs of one ring', ['circle', 'circle', 'circle', 'path', 'path', 'path']],
+  ])('draws a sign of its own for a part of who may do what, %s: %s', (part, _drawn, elements) => {
+    expect(hasGlyph(`custom:${part}`)).toBe(true)
+    expect(CUSTOM_GLYPHS[`custom:${part}`].map(([element]) => element)).toEqual(elements)
+  })
+
   it('copies no drawing of its own from the installed glyph library: no path of an own glyph longer than a short stroke is a path of an icon there', () => {
     const icons = fileURLToPath(new URL('../../node_modules/lucide-react/dist/esm/icons', import.meta.url))
     const theirs = new Set(readdirSync(icons).flatMap((file) => [...readFileSync(`${icons}/${file}`, 'utf8').matchAll(/\bd: "([^"]+)"/g)].map(([, d]) => d)))

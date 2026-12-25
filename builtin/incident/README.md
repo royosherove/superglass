@@ -25,8 +25,8 @@ system. Evidence is what is kept. A STRIDE mark of Threat modelling, grouped wit
 - Packs with shapes of the same category: [Abstract bindings](../abstract/README.md), [Architecture](../architecture/README.md),
   [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md),
   [Data parts](../data-parts/README.md), [Data platforms](../data-platforms/README.md), [Google Cloud services](../gcp/README.md),
-  [Network](../network/README.md), [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md),
-  [Threat modelling](../threat/README.md).
+  [Identity parts](../identity-parts/README.md), [Network](../network/README.md), [Open Factory Spec](../open-factory/README.md),
+  [Files and programs](../programs/README.md), [Threat modelling](../threat/README.md).
 - These 4 look the same in every [icon set](../README.md#an-icon-set): 3 are the pack's own pictures, and no set has a picture of the zone.
 - A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).

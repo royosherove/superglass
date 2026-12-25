@@ -491,10 +491,7 @@ describe('an operation takes an AWS concept', () => {
     ['Amazon S3 Bucket', 'aws-res-simple-storage-service-bucket', 'aws-simple-storage-service'],
     ['S3/Bucket', 'aws-res-simple-storage-service-bucket', 'aws-simple-storage-service'],
     ['s3-bucket', 'aws-res-simple-storage-service-bucket', 'aws-simple-storage-service'],
-    ['IAM Role', 'aws-res-identity-access-management-role', 'aws-identity-and-access-management'],
-    ['aws_iam_role', 'aws-res-identity-access-management-role', 'aws-identity-and-access-management'],
-    ['iam/role', 'aws-res-identity-access-management-role', 'aws-identity-and-access-management'],
-    ['an iam role', 'aws-res-identity-access-management-role', 'aws-identity-and-access-management'],
+    // A role of IAM has a row of its own, below: the word alone names the general shape Role.
     ['sqs queue', 'aws-res-simple-queue-service-queue', 'aws-simple-queue-service'],
     // "SNS topic" has a row of its own below: its part is also the name of a general shape.
     // A plural for a part that AWS names in the singular, and a singular for one that it names in the plural.
@@ -514,6 +511,16 @@ describe('an operation takes an AWS concept', () => {
 
   it('answers "SNS topic" with the icon that AWS drew for that part, then the general shape Topic, which the part alone names, and then the service', () => {
     expect(suggested('SNS topic')).toEqual(['aws-res-simple-notification-service-topic', 'topic', 'aws-simple-notification-service'])
+  })
+
+  it.each([
+    ['IAM Role', ['aws-res-identity-access-management-role', 'identity-parts-role', 'aws-identity-and-access-management']],
+    ['iam/role', ['aws-res-identity-access-management-role', 'identity-parts-role', 'aws-identity-and-access-management']],
+    ['an iam role', ['aws-res-identity-access-management-role', 'identity-parts-role', 'aws-identity-and-access-management']],
+    // Written as one word with the vendor's: the service stands before the general shape.
+    ['aws_iam_role', ['aws-res-identity-access-management-role', 'aws-identity-and-access-management', 'identity-parts-role']],
+  ])('answers "%s" with the icon that AWS drew for that part first, and behind it the general shape Role, which the part alone names, and the service', (written, named) => {
+    expect(suggested(written)).toEqual(named)
   })
 
   it.each([
@@ -552,8 +559,9 @@ describe('an operation takes an AWS concept', () => {
 
   it('names the service alone where AWS drew no part that the other words say whole', () => {
     expect(suggested('S3 bucket policy')).toEqual(['aws-simple-storage-service'])
-    // A part of another service, also where the service's word begins a word of it, and a part with a word that was not written.
-    expect(suggested('Lambda role')).toEqual(['aws-lambda'])
+    // A part of another service: the general shape Role, which the word alone names, stands before the service.
+    expect(suggested('Lambda role')).toEqual(['identity-parts-role', 'aws-lambda'])
+    // Also where the service's word begins a word of the part, and a part with a word that was not written.
     expect(suggested('Connect VPN connection')).toEqual(['aws-connect'])
     expect(suggested('ElastiCache Redis')).toEqual(['aws-elasticache'])
     // The beginning of a part's word is not the word, and a service's own name behind a small word is no part of it.
@@ -564,6 +572,8 @@ describe('an operation takes an AWS concept', () => {
   const IAM = 'aws-identity-and-access-management'
   const PERMISSIONS = 'aws-res-identity-access-management-permissions'
   const CREDENTIAL = 'aws-res-identity-access-management-temporary-security-credential'
+  /** The general shape Token of the pack "Identity parts": the word alone names it, so it is offered behind the icon of AWS. */
+  const TOKEN = 'identity-parts-token'
 
   it.each([
     ['IAM policy', [PERMISSIONS, IAM]],
@@ -573,14 +583,33 @@ describe('an operation takes an AWS concept', () => {
     ['aws_iam_policy', [PERMISSIONS, IAM]],
     ['AWS IAM policy', [PERMISSIONS, IAM]],
     ['Identity and Access Management policy', [PERMISSIONS, IAM]],
-    ['IAM token', [CREDENTIAL, IAM]],
-    ['IAM STS token', [CREDENTIAL, IAM]],
+    ['IAM token', [CREDENTIAL, TOKEN, IAM]],
+    ['IAM STS token', [CREDENTIAL, TOKEN, IAM]],
     // No service of AWS is called STS: the vendor's word says whose the part is.
-    ['AWS STS token', [CREDENTIAL]],
-    ['aws-sts-token', [CREDENTIAL]],
+    ['AWS STS token', [CREDENTIAL, TOKEN]],
+    ['aws-sts-token', [CREDENTIAL, TOKEN]],
+    ['AWS token', [CREDENTIAL, TOKEN]],
     ['Amazon STS tokens', [CREDENTIAL]],
-    ['AWS token', [CREDENTIAL]],
-  ])('answers a part that is written as people call it, "%s", with the icon that AWS drew for it, then the service that was named', (written, named) => {
+  ])('answers a part that is written as people call it, "%s", with the icon that AWS drew for it, then the general shape that one of its words alone names and the service that was named', (written, named) => {
+    expect(suggested(written)).toEqual(named)
+  })
+
+  it.each([
+    ['AWS role', ['aws-res-identity-access-management-role', 'identity-parts-role']],
+    ['aws-role', ['aws-res-identity-access-management-role', 'identity-parts-role']],
+    ['Amazon role', ['aws-res-identity-access-management-role', 'identity-parts-role']],
+    ['AWS permission', [PERMISSIONS, 'identity-parts-permission']],
+    // AWS drew no part that is called a group: the shape that held the word before any was called so stands first.
+    ['AWS group', ['cloud-security-group', 'identity-parts-group']],
+    ['aws_group', ['cloud-security-group', 'identity-parts-group']],
+  ])('reads "%s", the vendor\'s word before the whole name of a shape of the pack "Identity parts", by its words and not as that name: what AWS has stands first and the general shape behind it', (written, named) => {
+    expect(suggested(written)).toEqual(named)
+  })
+
+  it.each([
+    ['permissions', ['aws-verified-permissions']],
+    ['AWS permissions', [PERMISSIONS, 'aws-verified-permissions']],
+  ])('answers "%s" with what holds the word whole, and not with the general shape Permission, which is one letter away', (written, named) => {
     expect(suggested(written)).toEqual(named)
   })
 
@@ -589,15 +618,14 @@ describe('an operation takes an AWS concept', () => {
     ['AWS policy', ['aws-res-iot-policy', 'access-policy']],
     ['IoT policy', ['aws-res-iot-policy']],
     ['IAM permissions', [PERMISSIONS, IAM]],
-    ['IAM MFA token', ['aws-res-identity-access-management-mfa-token', IAM]],
+    ['IAM MFA token', ['aws-res-identity-access-management-mfa-token', TOKEN, IAM]],
     // A word left over, and a service that the icon is not of.
-    ['IAM role policy', [IAM]],
+    ['IAM role policy', ['identity-parts-role', IAM]],
     ['IAM policy document', [IAM]],
-    ['S3 token', ['aws-simple-storage-service']],
+    ['S3 token', [TOKEN, 'aws-simple-storage-service']],
     // No AWS is named.
     ['policy', ['access-policy']],
-    ['token', []],
-    ['STS token', []],
+    ['STS token', [TOKEN]],
   ])('answers "%s" without the icon of a part that people call so: an own part, a word left over or no AWS', (written, named) => {
     expect(suggested(written)).toEqual(named)
   })

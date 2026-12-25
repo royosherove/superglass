@@ -6,7 +6,7 @@ import { useUI } from '../store/uiStore'
 import { MODES, RECORDINGS_COMMAND } from '../ui/modes/words'
 import { sameLook, samePose, TAKE_GAP_MS, TAKE_MOST_MS, TAKE_POINTER_MOST } from './take'
 import type { At, PointerPlace, Take, TakeCommand, TakeLook } from './take'
-import { noteCommands } from './takeCommands'
+import { noteCommands, typesASign } from './takeCommands'
 import { hearFlow } from './takeFlow'
 import { headOf, restOf } from './takeLooking'
 import { idsIn, NOTHING_SELECTED, sameSelected, TAKE_SELECTED_IDS_MOST, TAKE_SELECTED_MOST } from './takeSelected'
@@ -21,8 +21,8 @@ import { idsIn, NOTHING_SELECTED, sameSelected, TAKE_SELECTED_IDS_MOST, TAKE_SEL
  * canvas since the press and whether a button was down, never where it rested and nothing while it is over a
  * bar or a window. Of the selection it notes the shapes and the connectors that the store holds selected, as the
  * object of the store itself, where they differ from the last that were noted. Of the commands it notes which
- * were chosen, by their ids, and whether a key ran each. Nothing else is copied. Nothing listens before the press
- * or after Stop.
+ * were chosen, by their ids, and whether a key ran each; none that a key ran which types a sign. Nothing else is
+ * copied. Nothing listens before the press or after Stop.
  */
 
 /** The way of looking that the stage has now. */
@@ -114,14 +114,17 @@ interface CommandsHeard {
 /**
  * The commands that are chosen, from the press on Record: the one place that tells that a command ran is heard
  * (../commands/registry.ts), whatever ran it: a menu, a button, the list of commands, a key. A hidden command is
- * not noted, nor Record's own.
+ * not noted, nor Record's own, nor one that a key ran which types a sign (`typesASign`): the registry says which
+ * chord runs a command, and a letter typed on the page is no command chosen for a take.
  */
 function hearCommands(ms: () => number): CommandsHeard {
   const { track, chosen, looked } = noteCommands()
   const stop = onCommandRan((id) => {
     const command = getCommand(id)
     if (!command || command.hidden || RECORDS_OWN.has(id)) return
-    chosen(ms(), { id, byKey: chordThatRuns() !== null })
+    const chord = chordThatRuns()
+    if (chord !== null && typesASign(chord)) return
+    chosen(ms(), { id, byKey: chord !== null })
   })
   return { track, looked, stop }
 }

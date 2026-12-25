@@ -622,6 +622,7 @@ superglass catalogue --group "Artificial Intelligence"   # what each concept of 
 superglass catalogue --search lambda                     # both lists: aws-lambda first, then function
 superglass catalogue --search tmux                       # an everyday word of a shape: programs-terminal-session; --pack programs lists them ("Also found by")
 superglass catalogue --pack data-parts                   # the page of the pack Data parts: ten shapes, from a Record to a Change stream
+superglass catalogue --pack identity-parts               # the page of the pack Identity parts: four shapes, from a Role to a Group
 superglass catalogue --search "AWS::S3"                  # the service, then its resource types: forty at the most, and how many more
 superglass add-shape agent-flow --concept aws-bedrock-agentcore-runtime --label "Agent runtime"
 ```

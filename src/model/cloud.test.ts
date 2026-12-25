@@ -131,9 +131,14 @@ describe('finding the zones of the pack "Cloud"', () => {
     ['account', 'cloud-account'],
     ['zone', 'cloud-availability-zone'],
     ['network', 'cloud-virtual-network'],
-    ['group', 'cloud-security-group'],
   ])('"%s", the last word of a zone’s name, leads to that zone in the Library, where an older shape found by an everyday word led', (typed, id) => {
     expect(leads(typed)).toBe(id)
+  })
+
+  it('"group", the last word of the name Security group, leads in the Library to the shape Group of the pack "Identity parts", whose whole name it is and which came later; the zone is listed under it and leads for its own name', () => {
+    expect(leads('group')).toBe('identity-parts-group')
+    expect(found('group').entries.map((entry) => entry.id)).toContain('cloud-security-group')
+    expect(leads('security group')).toBe('cloud-security-group')
   })
 
   it.each([

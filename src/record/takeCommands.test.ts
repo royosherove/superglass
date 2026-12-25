@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { At, Take, TakeCommand } from './take'
-import { commandAt, noteCommands, TAKE_COMMANDS_MOST } from './takeCommands'
-import { writeTake } from './takeWritten'
+import { commandAt, noteCommands, TAKE_COMMANDS_MOST, typesASign } from './takeCommands'
+import { readTake, writeTake } from './takeWritten'
 import { richTake, stillTake } from './takeWrittenTestkit'
 
 const tidy: TakeCommand = { id: 'arrange.tidy', byKey: false }
@@ -77,19 +77,43 @@ describe('the command of a take at a time', () => {
 })
 
 describe('a take that is kept', () => {
-  it('is written byte for byte as a take that holds no commands: nothing of them reaches the text', () => {
-    const beside = { made: 1_700_000_000_000 }
-    const take = richTake()
-    const plain = writeTake(take, beside)
-    const heard = writeTake(
-      withCommands(take, [
-        { ms: 100, is: tidy },
-        { ms: 300, is: undo },
-      ]),
-      beside,
-    )
-    expect(plain.ok).toBe(true)
-    expect(heard).toEqual(plain)
-    expect(JSON.stringify(heard)).not.toMatch(/arrange\.tidy|edit\.undo|commands/)
+  it('holds no command whose id its file cannot hold: such a command is not noted, and nothing else of its look stands for it', () => {
+    const noted = noteCommands()
+    noted.chosen(10, { id: 'k'.repeat(81), byKey: false })
+    noted.chosen(12, tidy)
+    noted.looked()
+    noted.chosen(20, { id: String.fromCodePoint(107, 32, 110), byKey: true })
+    noted.looked()
+    noted.chosen(30, undo)
+    expect(noted.track).toEqual([{ ms: 30, is: undo }])
+    const kept = writeTake(withCommands(stillTake(), noted.track), { made: 1_700_000_000_000 })
+    expect(kept.ok && kept.text.endsWith(',"commands":[[30,"edit.undo",1]]}')).toBe(true)
+  })
+
+  it('writes the commands as they were noted, and they are read back so', () => {
+    const noted = noteCommands()
+    noted.chosen(100.7, tidy)
+    noted.looked()
+    noted.chosen(300, undo)
+    const kept = writeTake(withCommands(richTake(), noted.track), { made: 1_700_000_000_000 })
+    const back = kept.ok ? readTake(kept.text) : kept
+    expect(back.ok && back.take.commands).toEqual([
+      { ms: 100, is: tidy },
+      { ms: 300, is: undo },
+    ])
+  })
+})
+
+describe('a chord that types a sign', () => {
+  it.each(['V', 'Shift+L', '7', 'Shift+7', '/', 'Shift+/', '`', 'Space', 'Shift+Space', String.fromCodePoint(0x416)])('is %s: one key that types a letter, a digit, a mark or the blank, with Shift or without', (chord) => {
+    expect(typesASign(chord)).toBe(true)
+  })
+
+  it.each(['Mod+K', 'Ctrl+V', 'Alt+V', 'Alt+Shift+7', 'Shift+Mod+Z', 'Mod+Space', 'Alt+Space', 'Mod+/'])('is not %s: Ctrl, Cmd or Alt is held with the key', (chord) => {
+    expect(typesASign(chord)).toBe(false)
+  })
+
+  it.each(['Escape', 'Enter', 'Tab', 'Shift+Tab', 'ArrowLeft', 'Shift+ArrowUp', 'Delete', 'Backspace', 'Home', 'PageDown', 'F2', 'Shift+F8'])('is not %s: the key types no sign', (chord) => {
+    expect(typesASign(chord)).toBe(false)
   })
 })

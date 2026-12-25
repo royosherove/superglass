@@ -452,6 +452,10 @@ data-parts-query
 data-parts-expiry
 data-parts-ledger
 data-parts-change-stream
+identity-parts-role
+identity-parts-token
+identity-parts-permission
+identity-parts-group
 aws-bedrock-agents
 aws-bedrock-knowledge-bases
 aws-bedrock-guardrails
