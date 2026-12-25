@@ -18,6 +18,8 @@ import type { CameraApi } from './bridge'
 import { closeDiagram, closeTo, closeToRoot, openDiagramOf, stageContent, useDiagramTransition, whenDiagramSteady } from './diagramTransition'
 import { showWay } from './diagramWay'
 import { linksAreFollowedBy } from './linkFollower'
+import { handToTheStage } from './readersStage'
+import { stageView } from './stage/viewState'
 
 const store = () => useDoc.getState()
 const ui = () => useUI.getState()
@@ -1091,5 +1093,28 @@ describe('a start view inside a shape that shows nothing of its diagram', () => 
     camera.calls.length = 0
     await openDiagramOf('api', { fromStart: true })
     expect(camera.named('setPose')).toEqual([['setPose', SHOWS_NOTHING[1][1], { animate: false }]])
+  })
+})
+
+describe('a drawing that is framed close, whose frame has changed its size while its reader was inside a shape', () => {
+  const { width } = stageView
+  afterEach(() => {
+    stageView.width = width
+    handToTheStage({ close: undefined })
+  })
+
+  it.each([
+    ['is framed whole as they come out', true, 640, 0],
+    ['is shown from where they left it in a frame of the same size', true, width, 1],
+    ['is shown from where they left it where nothing asked for a close framing', false, 640, 1],
+  ])('%s', async (_what, close, later, poses) => {
+    handToTheStage({ close })
+    const door = shape('Door')
+    await openDiagramOf(door)
+    stageView.width = later
+    camera.calls.length = 0
+    await closeDiagram()
+    expect(camera.named('setPose')).toHaveLength(poses)
+    expect(camera.named('fit').some(([, what]) => what === 'all')).toBe(poses === 0)
   })
 })

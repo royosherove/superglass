@@ -38,6 +38,8 @@ import { displayText, wrapLines } from '../nodes/labelText'
 import { lowView } from '../nodes/labelView'
 import { litNameClear } from '../nodes/ring'
 import { fontVariant } from '../nodes/textFit'
+import { cubeCorner } from '../stage/cubeShown'
+import { handedToTheStage } from '../readersStage'
 import { wheelTurnsMade } from '../stage/framings'
 import { framingIsAutomatic, stageBetweenSizes } from '../stage/Rig'
 import { nodeThroughSheets, nodeUnderFloor, pointUnderFloor } from '../stage/sheets/floorView'
@@ -1251,6 +1253,13 @@ function Names() {
     // reduced nothing asks for the next drawing until the diagram has arrived.
     // The names of a picture open among the bars of the interface, as the names of the stage opened among them.
     if (!captionIsBare(ui) || (opens && !captionIsBare({ ...ui, exporting: false }))) before.push(...stageBars(seen.fresh))
+    // On a stage that is framed close a name is laid out clear of what stands over it: elsewhere the bar of a reader comes and goes.
+    const { close, forAPhone, stands } = handedToTheStage()
+    if (close || forAPhone) {
+      for (const { left, top, right, bottom } of stands?.() ?? []) before.push({ x: left, y: top, width: right - left, height: bottom - top })
+      const cube = in3d ? cubeCorner({ width, height }) : null
+      if (cube) before.push(cube)
+    }
     // And the words of every text and note.
     for (const note of notes) before.push(note.words)
     // Every layer's tab that is drawn, by its corners as they are seen.

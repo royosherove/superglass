@@ -64,12 +64,12 @@ describe('the table of the options of a block', () => {
     }
   })
 
-  it('view takes 2d and 3d; play takes auto; screen takes phone; height takes a whole number of pixels from 100 to 4000', () => {
+  it('view takes 2d and 3d; play takes auto; screen takes phone and computer; height takes a whole number of pixels from 100 to 4000', () => {
     const takes = (name: string, value: unknown) => BLOCK_OPTIONS.find((option) => option.name === name)?.holds(value)
     expect(['2d', '3d'].map((value) => takes('view', value))).toEqual([true, true])
     expect(['2D', '', 2, null, undefined].map((value) => takes('view', value))).toEqual([false, false, false, false, false])
     expect(['auto', true, 'on', '', null, undefined].map((value) => takes('play', value))).toEqual([true, false, false, false, false, false])
-    expect(['phone', 'tablet', true, '', null, undefined].map((value) => takes('screen', value))).toEqual([true, false, false, false, false, false])
+    expect(['phone', 'computer', 'tablet', true, '', null, undefined].map((value) => takes('screen', value))).toEqual([true, true, false, false, false, false, false])
     expect([100, 480, 4000].map((value) => takes('height', value))).toEqual([true, true, true])
     expect([99, 4001, 480.5, '480', Number.NaN, Infinity, null, undefined].map((value) => takes('height', value))).toEqual([false, false, false, false, false, false, false, false])
   })

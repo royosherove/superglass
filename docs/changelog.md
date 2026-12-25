@@ -343,6 +343,10 @@
   page, where your own key or menu row would have put it. From a terminal it is
   `superglass view <diagram> window shortcuts`. The window opens and nothing else happens, and
   nothing opens over a window that is already open or while you type.
+- A diagram in a web page can fill its frame on a computer too: `superglass embed --screen computer`,
+  or `"screen":"computer"` in the block. The names of the layers have their room in the picture, and
+  no shape and no name stands under the bar or the cube. A reader who comes out of a shape after the
+  window changed its size sees the whole diagram, also with `phone`. Without the option nothing changes.
 
 ## 0.11.0
 

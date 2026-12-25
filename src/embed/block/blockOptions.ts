@@ -7,7 +7,7 @@
 export interface BlockOptions {
   view?: '2d' | '3d'
   play?: 'auto'
-  screen?: 'phone'
+  screen?: 'phone' | 'computer'
   height?: number
 }
 
@@ -42,10 +42,10 @@ export const BLOCK_OPTIONS: readonly BlockOption[] = [
   },
   {
     name: 'screen',
-    takes: 'phone',
-    default: 'the diagram is framed as on a computer, with a cube that turns it',
-    says: 'Frames the diagram close for a small screen, from the front where the frame is upright, with no cube.',
-    holds: (value) => value === 'phone',
+    takes: 'phone or computer',
+    default: 'the diagram is framed as in the app, and a long name of a layer may end at the edge',
+    says: 'Frames the diagram close, with room for the names of its layers: phone from the front where the frame is upright and with no cube, computer from the corner and clear of the cube.',
+    holds: (value) => value === 'phone' || value === 'computer',
   },
   {
     name: 'height',

@@ -117,17 +117,29 @@ export function suitTheFrame(frame: Window): void {
   // Without a cube, Fit is the way back from the far side of the drawing.
   handToTheStage({ fits: () => suit(true, true) })
   keepUp(frame)
+  atEachSize(frame, () => suit(false, false))
+}
+
+/** Calls `act` each time the frame has taken another size and the camera works with it, which hears of it last. */
+function atEachSize(frame: Window, act: () => void): void {
   let toWait = 0
   const wait = (): void => {
     toWait -= 1
-    // The size that the camera works with, which it hears of last.
     if (stageView.width === frame.innerWidth && stageView.height === frame.innerHeight) {
       toWait = 0
-      suit(false, false)
+      act()
     } else if (toWait > 0) frame.requestAnimationFrame(wait)
   }
   frame.addEventListener('resize', () => {
     if (toWait === 0) frame.requestAnimationFrame(wait)
     toWait = PICTURES_TO_WAIT
+  })
+}
+
+/** For a computer (`screen` of a block too): a frame that changes its size shows all of the open diagram again, from wherever its reader looks. */
+export function staysWhole(frame: Window): void {
+  atEachSize(frame, () => {
+    bridge.camera?.fit('all', { animate: false })
+    bridge.store?.getState().invalidate()
   })
 }

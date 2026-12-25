@@ -88,7 +88,7 @@ on standard error), `--server <url>`, `--dir <folder>` and `--help`.
 | `layout <diagram> [--layer] [--shapes a,b] [--direction right\|down]` | tidy the diagram |
 | `apply <diagram> <ops.json\|-> [--if-revision <n>]` | apply any operations, from a file or standard input |
 | `export <diagram> --format <fmt> --out <file> […]` | export; see [Export options](#export-options) |
-| `embed <diagram> [--head \| --body] [--view 2d\|3d] [--play auto] [--screen phone] [--height <pixels>] [--out <file.html> [--offline]]` | the block of HTML that shows the diagram live in a web page; `--head` prints the script line alone and takes no diagram, `--body` the element alone, `--out` writes one small page to look at, and with `--offline` the viewer beside it, so the page opens with no internet; see `embed.md` |
+| `embed <diagram> [--head \| --body] [--view 2d\|3d] [--play auto] [--screen phone\|computer] [--height <pixels>] [--out <file.html> [--offline]]` | the block of HTML that shows the diagram live in a web page; `--head` prints the script line alone and takes no diagram, `--body` the element alone, `--out` writes one small page to look at, and with `--offline` the viewer beside it, so the page opens with no internet; see `embed.md` |
 | `screenshot <diagram> --out <file.png> [--view 3d\|2d] [--camera <name>]` | a 1600 x 1000 picture to look at |
 | `factory`, `scenarios`, `scenario`, `run`, `pattern`, `view <diagram> scenario <name>`, `export --what`, `screenshot --scenario` | the diagram as a factory that runs: see `factories.md` |
 | `catalogue [--group <section>] [--search <words>] [--kinds] [--packs] [--pack <folder>]` | the shape kinds and concepts; the packs of shapes, or one |
