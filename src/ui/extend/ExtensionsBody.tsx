@@ -7,7 +7,7 @@ import type { KindRow } from '../../extend/kinds'
 import { takenOut } from '../../extend/known'
 import { nothingOn } from '../../extend/shelf'
 import type { ShelfAnswer } from '../../extend/shelf'
-import { SHIPPED_PACKS } from '../../model/defaults'
+import { EVERY_SHIPPED_PACK } from '../../model/defaults'
 import { comesWith } from '../../packs/said'
 import { useUI } from '../../store/uiStore'
 import { Button, Dialog, MenuButton, Switch, Tooltip } from '../kit'
@@ -207,7 +207,7 @@ export default function ExtensionsBody() {
   return (
     <Dialog open onClose={closeExtensions} title="Extensions" description={head} width={640} className="xt-dialog" footer={footer}>
       <div className="xt" data-extend-dialog ref={panel}>
-        <div className="xt__about" data-extend-shipped>{comesWith(SHIPPED_PACKS)}</div>
+        <div className="xt__about" data-extend-shipped>{comesWith(EVERY_SHIPPED_PACK)}</div>
         {kinds.map((kind) => {
           const builtIn = kind.builtIn()
           const added = rows.filter((row) => row.kind === kind.id && row.accepted)

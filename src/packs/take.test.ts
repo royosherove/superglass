@@ -153,6 +153,12 @@ describe('what File, Extensions says of the packs that come with the app', () =>
     expect(comesWith([kiro])).toBe('Comes with Superglass: 2 shapes in 1 pack')
     expect(comesWith([set])).toBe('Comes with Superglass: 1 icon set')
   })
+
+  it('writes a count past 999 with a comma', () => {
+    const large = { ...kiro, shapes: Array.from({ length: 1000 }, () => kiro.shapes[0]) }
+    expect(comesWith([large, one])).toBe('Comes with Superglass: 1,001 shapes in 2 packs')
+    expect(comesWith([large])).toBe('Comes with Superglass: 1,000 shapes in 1 pack')
+  })
 })
 
 describe('the shapes of several packs as one list', () => {

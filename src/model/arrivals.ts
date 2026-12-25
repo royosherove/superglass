@@ -18,6 +18,12 @@ const WHOLE_WORDS_SINCE = 'data-platforms'
  */
 const EVERYDAY_WORDS_STAY_SINCE = 'threat'
 
+/**
+ * The first pack whose shapes a search of the catalogue lists under the shapes that bear a typed word themselves, where they hold the word only in the
+ * letters of the id of their pack. The packs before it keep the typings that they took: the rows of each name them.
+ */
+const PACK_LETTERS_COUNT_LEAST_SINCE = 'text-blocks'
+
 /** Whether the shapes that came at this place (`arrivalOf`) came with this pack or with a pack after it. */
 const cameSince = (arrival: number, pack: string): boolean => arrival > CAME_LATER.indexOf(pack)
 
@@ -41,4 +47,12 @@ export function leadsOnlyTypedWhole(arrival: number): boolean {
  */
 export function leavesEverydayWords(arrival: number): boolean {
   return cameSince(arrival, EVERYDAY_WORDS_STAY_SINCE)
+}
+
+/**
+ * Whether the shapes that came at this place (`arrivalOf`) count a typed word least in a search of the catalogue where only the letters of the id of
+ * their pack hold it: those of `PACK_LETTERS_COUNT_LEAST_SINCE` and of the packs after it.
+ */
+export function packLettersCountLeast(arrival: number): boolean {
+  return cameSince(arrival, PACK_LETTERS_COUNT_LEAST_SINCE)
 }

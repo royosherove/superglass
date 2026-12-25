@@ -1,7 +1,7 @@
 import { NAME } from '../name.mjs'
 import type { PackTaken } from './take'
 
-const counted = (count: number, thing: string): string => `${count} ${thing}${count === 1 ? '' : 's'}`
+const counted = (count: number, thing: string): string => `${String(count).replace(/\B(?=(\d{3})+$)/g, ',')} ${thing}${count === 1 ? '' : 's'}`
 
 /** What File, Extensions says of the packs that come with the app: how many shapes in how many packs, and how many icon sets. */
 export function comesWith(packs: readonly PackTaken<string, string>[]): string {

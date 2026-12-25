@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arrivalOf, CAME_LATER, leadsOnlyTypedWhole, leavesEverydayWords } from './arrivals'
+import { arrivalOf, CAME_LATER, leadsOnlyTypedWhole, leavesEverydayWords, packLettersCountLeast } from './arrivals'
 import { CONCEPTS, SHIPPED_PACKS } from './defaults'
 
 describe('when a shape came', () => {
@@ -44,5 +44,15 @@ describe('when a shape came', () => {
     const leaving = CAME_LATER.filter((pack) => SHIPPED_PACKS.find((taken) => taken.id === pack)?.shapes.every((shape) => leavesEverydayWords(arrivalOf(shape.id) ?? 0)))
     expect(leaving).toEqual(CAME_LATER.slice(CAME_LATER.indexOf('threat')))
     expect([0, CAME_LATER.indexOf('data-platforms') + 1].map(leavesEverydayWords)).toEqual([false, false])
+  })
+
+  it('counts a word that only the letters of the id of a pack hold least from the pack “Text blocks” on, and for no shape before', () => {
+    const least = CAME_LATER.filter((pack) => SHIPPED_PACKS.find((taken) => taken.id === pack)?.shapes.every((shape) => packLettersCountLeast(arrivalOf(shape.id) ?? 0)))
+    expect(least).toEqual(CAME_LATER.slice(CAME_LATER.indexOf('text-blocks')))
+    expect([0, CAME_LATER.indexOf('identity-parts') + 1].map(packLettersCountLeast)).toEqual([false, false])
+  })
+
+  it('is nothing for a service of AWS and for a shape of a copied pack, which no rule of an arrival holds', () => {
+    expect(['aws-lambda', 'aws-s3', 'x-text-blocks.title'].map(arrivalOf)).toEqual([undefined, undefined, undefined])
   })
 })

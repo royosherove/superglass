@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- A search of the catalogue for `block` (`superglass catalogue --search block`, or `get_catalogue`
+  for your agent) now lists the person in the loop first. Title, which has the word only in the
+  name of its pack, Text blocks, comes under the shapes that have it themselves.
+- A name that your agent or a script gives a shape, a layer or a diagram in a view command may
+  hold 20,000 letters. A longer one is refused in one sentence that says which field it was in and
+  how long it is.
+- Settings, Packs and File, Extensions now count AWS services, with its 762 shapes, among the packs
+  that come with the app.
 - A video made by a script can be asked in the size of a slide, 1920 × 1080 pixels. One command:
   `superglass export <diagram> --what recording --script steps.json --out tour.mp4 --option viewport.width=1920 --option viewport.height=1080`.
   Over the API and for an agent, `viewport` with `width` and `height` goes in the options, beside

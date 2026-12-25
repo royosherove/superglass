@@ -2743,7 +2743,9 @@ of its tool line shows the same families (4.28), and "Advanced bars here" brings
   `findConcepts` there looks through both, and who leads is the rule of the app's library, written a second
   time because `src/api` imports nothing of `src/ui`: a concept of the catalogue that the words name leads,
   else one of AWS's when the query is, whole, its short word, its label, its name or its
-  id. Of the catalogue's concepts that match equally well, one that names a product comes after the general
+  id; a shape of the pack Text blocks or of a later pack that holds a word only in the id of its pack
+  counts least for it (`wordFound`, `packLettersCountLeast` of `src/model/arrivals.ts`).
+  Of the catalogue's concepts that match equally well, one that names a product comes after the general
   shapes unless a word of the query is the product's own, or the query is its whole label of several words of
   which one is another product's own (`aWholeLabelLeads`, which the list of commands asks in
   `src/commands/palette/order.ts`): `src/model/productShapes.ts` holds each product with
@@ -3400,6 +3402,9 @@ the command line, the bounds and the contract of each kind in full. The app regi
   A row of the table of `builtin/aws` passes the same reader, handed as an object and not as text
   (`shapeOfSaid`), and is made a shape by the loader of rows (`shapesOfRows` of `src/packs/rowsAsShapes.ts`),
   which leaves a row that the reader refuses and says it in one sentence (`AWS_ROWS_LEFT`).
+  The folder of the table then holds those shapes as a pack holds its shapes, and `EVERY_SHIPPED_PACK` names
+  every folder of `builtin/`: whoever lists what comes with the app reads it, and whoever rules by the
+  catalogue reads `SHIPPED_PACKS`.
   A file may also say `run`, where the shape differs from its family in a run (`src/model/runRow.ts` lists the
   fields with their bounds, and `CONCEPT_DEFAULTS` of `src/model/factory.ts` gathers the files' rows, by the
   shape's id); `sim`, its data flow (`src/model/simRow.ts`); `words`, the everyday words it is found

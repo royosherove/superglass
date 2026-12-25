@@ -339,6 +339,10 @@ Of the concepts of the catalogue that match equally well, one that names a produ
 `cloudflare-workers`) comes after the general shapes, unless a word of the search is the product's own (`openclaw`,
 `workers`). A product whose whole label of several words is the search comes before a product that has one of those
 words as its own (`cloud cdn` lists `gcp-cloud-cdn`, then `cloudflare-cdn`).
+A shape of the pack Text blocks, or of a pack added after it, that has a word of the search only in the id of
+its pack comes after the shapes that have the word themselves (`block` lists `human-in-the-loop`, then
+`text-blocks-title`); a shape of an older pack is still found first by the id of its pack (`part` lists
+`data-parts-record`).
 "Amazon" and "AWS" find no AWS concept: with other words they are passed over (`aws queue` is AWS SQS first),
 and alone they find the concepts of the catalogue that are named so (`aws`: `bedrock`, `aws-context` and
 `codepipeline`, then the two whose hint says it; `amazon`, the word people learned for it, the first three). A concept of the catalogue is also found by the everyday words of its shape file, where a word of

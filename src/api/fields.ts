@@ -194,18 +194,29 @@ export function distance(a: string, b: string): number {
   return previous[t.length]
 }
 
+/** The most pairs of letters that one suggestion of near names compares: the letters of the text times the letters of every candidate that is measured, both in lower case. */
+export const MOST_PAIRS_MEASURED = 32_000_000
+
 /**
  * The candidates closest to what was written, nearest first; empty when nothing is close. Close is a third of
  * the text's length in edits, two at the least. Two texts are at least as far apart as their lengths differ, so
  * a candidate that much longer or shorter is not close and is not measured: a text of any length costs no
- * measure where no candidate is that long.
+ * measure where no candidate is that long. The candidates that are left are measured all or not at all: where
+ * they are more pairs of letters than `MOST_PAIRS_MEASURED`, none is measured and the answer is empty.
  */
 export function closest(written: string, candidates: readonly string[], limit = 3): string[] {
   const allowed = Math.max(2, Math.floor(written.length / 3))
   // The lengths as `distance` measures them: in lower case.
   const size = written.toLowerCase().length
-  return candidates
-    .filter((candidate) => Math.abs(candidate.toLowerCase().length - size) <= allowed)
+  let letters = 0
+  const inReach = candidates.filter((candidate) => {
+    const length = candidate.toLowerCase().length
+    if (Math.abs(length - size) > allowed) return false
+    letters += length
+    return true
+  })
+  if (size * letters > MOST_PAIRS_MEASURED) return []
+  return inReach
     .map((candidate) => ({ candidate, d: distance(written, candidate) }))
     .filter((entry) => entry.d <= allowed)
     .sort((a, b) => a.d - b.d)

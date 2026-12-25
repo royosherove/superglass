@@ -1,10 +1,11 @@
 import { defaultShapeTheme, isShapeTheme, shapeThemes } from '../art/registry'
 import { lookAtPackSets } from '../extend/icons/packSetsHere'
+import { arrivalOf, packLettersCountLeast } from '../model/arrivals'
 import { AWS_TODAY } from '../model/aws'
 import { AWS_RESOURCE_ROWS } from '../model/awsResources'
 import { BETWEEN_TYPE_WORDS, cfnTypes } from '../model/cfn'
 import { cfnTypesByName, namesCfnType, soughtCfnTypes } from '../model/cfnFind'
-import { AWS_CATEGORIES, AWS_CONCEPTS, BACKGROUNDS, CONCEPT_GROUPS, conceptById, CONCEPTS, createNode, KINDS, LINE_COLORS, PALETTE } from '../model/defaults'
+import { AWS_CATEGORIES, AWS_CONCEPTS, BACKGROUNDS, CONCEPT_GROUPS, conceptById, CONCEPTS, createNode, KINDS, LINE_COLORS, PALETTE, SHIPPED_PACKS } from '../model/defaults'
 import { MARK_FORMS } from '../model/choices'
 import type { ConceptSpec } from '../model/defaults'
 import { aProductGivesWay, aWholeLabelLeads, MAKER_SHAPES } from '../model/productShapes'
@@ -396,17 +397,60 @@ function alsoMeant(word: string): readonly string[] {
   return Object.hasOwn(ALSO, word) ? ALSO[word] : []
 }
 
+/** What a shape of the catalogue is found by, in lower case. */
+export interface FoundBy {
+  /** Its id, its name and its label. */
+  title: string
+  /** Its section, its hint and its basic shape. */
+  rest: string
+  /** Its everyday words. */
+  everyday: readonly string[]
+  /** The id of its pack, which its id begins with, where a word that only those letters hold counts least (`packLettersCountLeast`). */
+  pack?: string
+}
+
+/**
+ * How one word of a query counts for a shape: 4 where its title holds the word, 3 where its title holds what the word stands for, 2 where its other
+ * texts hold the word or an everyday word begins with it, 0 where nothing does. Where the shape names its pack, a word that the title holds only inside
+ * the letters of the id of the pack counts 1: not the id whole, and not a word that reaches past its letters ("blocks-title"). `written` says that the
+ * texts or the table hold the word.
+ */
+export function wordFound(word: string, { title, rest, everyday, pack }: FoundBy): { count: number; written: boolean } {
+  const inTitle = (held: string, count: number): number => {
+    if (!title.includes(held)) return 0
+    const onlyInPack = pack !== undefined && held !== pack && pack.includes(held) && !title.slice(pack.length).includes(held)
+    return onlyInPack ? 1 : count
+  }
+  // A word found as it was written counts for more than one found through what it stands for.
+  const text = Math.max(inTitle(word, 4), rest.includes(word) ? 2 : 0, ...alsoMeant(word).map((other) => inTitle(other, 3)))
+  // An everyday word says what the shape is for, as its hint does, and is read from its start, as the library reads it.
+  return { count: Math.max(text, everyday.some((own) => own.startsWith(word)) ? 2 : 0), written: text > 0 }
+}
+
 /**
  * How well a concept of the catalogue matches the words of a query: a word is found anywhere in its texts, or
  * where it begins one of its everyday words. `written` says that its texts and the table alone hold every word.
  */
-function scoreOf(words: readonly string[], title: string, rest: string, everyday: readonly string[]): { score: number; every: boolean; written: boolean } {
-  const hit = (word: string): number => (title.includes(word) ? 4 : rest.includes(word) ? 2 : 0)
-  // A word found as it was written counts for more than one found through what it stands for.
-  const texts = words.map((word) => Math.max(hit(word), ...alsoMeant(word).map((other) => (title.includes(other) ? 3 : 0))))
-  // An everyday word says what the shape is for, as its hint does, and is read from its start, as the library reads it.
-  const hits = texts.map((found, at) => found || (everyday.some((own) => own.startsWith(words[at])) ? 2 : 0))
-  return { ...tally(hits), written: texts.every((found) => found > 0) }
+function scoreOf(words: readonly string[], by: FoundBy): { score: number; every: boolean; written: boolean } {
+  const found = words.map((word) => wordFound(word, by))
+  return { ...tally(found.map(({ count }) => count)), written: found.every(({ written }) => written) }
+}
+
+let packsOfShapes: ReadonlyMap<string, { arrival: number; pack: string }> | undefined
+
+/**
+ * For each shape of a pack of the app whose id begins with the id of its pack and a hyphen: when the pack came (`arrivalOf`) and the id of the pack.
+ * Neither changes while the app runs: made once.
+ */
+function packOfShape(shape: string): { arrival: number; pack: string } | undefined {
+  packsOfShapes ??= new Map(
+    SHIPPED_PACKS.flatMap((pack) => {
+      const arrival = pack.shapes.length > 0 ? arrivalOf(pack.shapes[0].id) : undefined
+      const named = pack.shapes.filter((shape) => shape.id.startsWith(`${pack.id}-`))
+      return arrival === undefined ? [] : named.map((shape) => [shape.id, { arrival, pack: pack.id }] as const)
+    }),
+  )
+  return packsOfShapes.get(shape)
 }
 
 interface AwsSearched {
@@ -523,6 +567,9 @@ function olderLeads<Found extends { concept: ConceptInfo; every: boolean }>(foun
  *    catalogue's. Among AWS's of one score the order is the library's.
  * 4. A shape of a maker's pack that came later takes the first place from none of these (`olderLeads`): it leads where the query begins with the
  *    name of its maker ("azure disk") or where nothing older holds every word.
+ * 5. A shape of the pack Text blocks or of a pack that came after it is listed under the shapes that bear a typed word themselves where it holds the
+ *    word only in the letters of the id of its pack (`wordFound`, `packLettersCountLeast`): "block" lists `human-in-the-loop`, then
+ *    `text-blocks-title`. The id of the pack typed whole finds its shapes first as before, and the older packs keep the typings that they took.
  *
  * An AWS concept comes as an `AwsConceptInfo` (`isAwsConcept`). An empty query lists the catalogue alone. A query
  * of more than `LONGEST_SEARCH` letters is not read: it is refused (a `RangeError` that says `SEARCH_TOO_LONG`).
@@ -544,7 +591,9 @@ export function findConcepts(query: string, theme?: string): ConceptInfo[] {
       // Where a concept stands among those of its score: a product whose whole label was typed first, a product that gives way last.
       const place = itsLabelLeads(concept.id) ? -1 : Number(words.every((word) => aProductGivesWay(concept.id, word)))
       const everyday = (conceptById(concept.id)?.words ?? '').toLowerCase().split(/[^a-z0-9]+/)
-      return { concept, named, place, ...scoreOf(words, title, rest, everyday) }
+      const from = packOfShape(concept.id)
+      const pack = from && packLettersCountLeast(from.arrival) ? from.pack : undefined
+      return { concept, named, place, ...scoreOf(words, { title, rest, everyday, pack }) }
     })
     .filter((entry) => entry.score > 0)
   // Of one score they stand by that place. Array.prototype.sort is stable, so the rest keeps catalogue order (and AWS's the library's).

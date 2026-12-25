@@ -4,6 +4,7 @@ import { baseOf, solidOf } from '../solid/solid'
 import { fallbackTile } from '../art/tile'
 import { AWS_CATEGORY_TABLE, AWS_ROWS, awsWording } from './aws'
 import { AWS_RESOURCE_ROWS, awsResourceName } from './awsResources'
+import { AWS_FOLDER } from './awsRowsRead'
 import { cfnConcept } from './cfnConcepts'
 import { hasGlyph } from '../glyphs'
 import { isCopiedShapeId } from '../packs/id'
@@ -377,6 +378,7 @@ export interface ConceptSpec {
 /**
  * The packs that come with the app (the folders of builtin/), each read by the one loader on the shipped road,
  * in the order of the folders' names. A family of the Library is a pack, and so are a product's own shapes.
+ * Their shapes are files and are the catalogue: whoever rules by the catalogue reads this list.
  */
 export const SHIPPED_PACKS: PackTaken<ShapeKind, ConceptGroup>[] = []
 const SHAPE_LISTS = { kinds: Object.keys(KINDS) as ShapeKind[], groups: CONCEPT_GROUPS, hasGlyph, shipped: shippedShape, awsCategories: AWS_CATEGORY_TABLE.map(([name]) => name), plain: true }
@@ -395,8 +397,8 @@ do {
 } while (shapesTaken().length > takenBefore.length && shapesTaken().length < FILES)
 /**
  * The folders that hold their shapes as rows of a table (`shippedTable`), each read as every folder is. They are
- * kept here, beside the packs: the app does not list them among its packs, and their shapes are a list of their
- * own beside `CONCEPTS`.
+ * kept here, beside the packs: their shapes are lists of their own beside `CONCEPTS`, and the folder whose table
+ * the model reads holds the shapes of its rows once the rows are read. A folder whose table it does not read holds none.
  */
 export const SHIPPED_ROW_PACKS: PackTaken<ShapeKind, ConceptGroup>[] = SHIPPED_PACKS.filter((pack) => shippedTable(pack.id) !== undefined)
 for (const pack of SHIPPED_ROW_PACKS) SHIPPED_PACKS.splice(SHIPPED_PACKS.indexOf(pack), 1)
@@ -458,6 +460,16 @@ export const AWS_RESOURCE_CONCEPTS: ConceptSpec[] = AWS_SHAPES.parts
  * (one that runs as no shape of the catalogue) is left, and the other rows stand. Empty where every row was taken.
  */
 export const AWS_ROWS_LEFT: readonly string[] = AWS_SHAPES.left
+
+// The folder of the table holds the shapes of its rows as a pack holds its shapes: the services and then the
+// parts, the very objects of the two lists above. With no such folder, or no row read, nothing holds them.
+SHIPPED_ROW_PACKS.find((pack) => pack.id === AWS_FOLDER)?.shapes.push(...AWS_SHAPES.services, ...AWS_SHAPES.parts)
+
+/**
+ * Every pack that comes with the app, each folder once, in the order of the folders' names: the very objects of
+ * `SHIPPED_PACKS` and of `SHIPPED_ROW_PACKS`, made once. Whoever lists what comes with the app reads this list.
+ */
+export const EVERY_SHIPPED_PACK: readonly PackTaken<ShapeKind, ConceptGroup>[] = FOLDERS.flatMap(({ id }) => [...SHIPPED_PACKS, ...SHIPPED_ROW_PACKS].filter((pack) => pack.id === id))
 
 /** The three lists by id, made at the first question. */
 let conceptsById: Map<string, ConceptSpec> | undefined
