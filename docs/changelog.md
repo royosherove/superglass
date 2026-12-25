@@ -2,10 +2,14 @@
 
 ## Unreleased
 
-- A diagram in a web page can fill its frame on a computer too: `superglass embed --screen computer`,
-  or `"screen":"computer"` in the block. The names of all layers stand whole in the picture, also
-  long ones, and no shape and no name stands under the bar or the cube. Without the option
-  nothing changes.
+- A search of the catalogue for `block` (`superglass catalogue --search block`, or `get_catalogue`
+  for your agent) now lists the person in the loop first. Title, which has the word only in the
+  name of its pack, Text blocks, comes under the shapes that have it themselves.
+- A name that your agent or a script gives a shape, a layer or a diagram in a view command may
+  hold 20,000 letters. A longer one is refused in one sentence that says which field it was in and
+  how long it is.
+- Settings, Packs and File, Extensions now count AWS services, with its 762 shapes, among the packs
+  that come with the app.
 - A video made by a script can be asked in the size of a slide, 1920 × 1080 pixels. One command:
   `superglass export <diagram> --what recording --script steps.json --out tour.mp4 --option viewport.width=1920 --option viewport.height=1080`.
   Over the API and for an agent, `viewport` with `width` and `height` goes in the options, beside
@@ -329,6 +333,10 @@
   page, where your own key or menu row would have put it. From a terminal it is
   `superglass view <diagram> window shortcuts`. The window opens and nothing else happens, and
   nothing opens over a window that is already open or while you type.
+- A diagram in a web page can fill its frame on a computer too: `superglass embed --screen computer`,
+  or `"screen":"computer"` in the block. The names of the layers have their room in the picture, and
+  no shape and no name stands under the bar or the cube. A reader who comes out of a shape after the
+  window changed its size sees the whole diagram, also with `phone`. Without the option nothing changes.
 
 ## 0.11.0
 

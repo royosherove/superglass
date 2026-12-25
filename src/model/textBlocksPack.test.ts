@@ -151,10 +151,10 @@ describe('a new Title on a drawing', () => {
 })
 
 describe('finding and placing a Title', () => {
-  it('answers an agent first for “title”, “heading” and “headline”, for the words of its hint that found nothing, “monospace”, “font” and “drawing”, and for “blocks”, a word of the name of its pack', () => {
+  it('answers an agent first for “title”, “heading” and “headline” and for the words of its hint that found nothing, “monospace”, “font” and “drawing”: six of the words that it says', () => {
     expect(['title', 'Title', 'heading', 'headline'].map(first)).toEqual([ID, ID, ID, ID])
     const said = new Set(`${concept(ID).name} ${concept(ID).hint} ${concept(ID).words ?? ''}`.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word !== ''))
-    expect([...said].filter((word) => first(word) === ID).sort()).toEqual(['blocks', 'drawing', 'font', 'heading', 'headline', 'monospace', 'title'])
+    expect([...said].filter((word) => first(word) === ID).sort()).toEqual(['drawing', 'font', 'heading', 'headline', 'monospace', 'title'])
   })
 
   it('leaves the first answer of the catalogue as it was for the words that an agent or a script asked before it came', () => {
@@ -163,8 +163,8 @@ describe('finding and placing a Title', () => {
     ])
   })
 
-  it('answers an agent first for “block”, letters of its id, and for “text blocks”, the name of its pack', () => {
-    expect(['bloc', 'block', 'text blocks'].map(first)).toEqual([ID, ID, ID])
+  it('answers an agent with the person in the loop first for “bloc” and “block”, letters of the id of its pack, and with Title first for “text blocks”, the name of its pack', () => {
+    expect(['bloc', 'block', 'text blocks'].map(first)).toEqual(['human-in-the-loop', 'human-in-the-loop', ID])
   })
 
   it('is put on a drawing by an agent that names it: by its id, and by its name in any capitals', () => {

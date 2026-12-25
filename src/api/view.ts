@@ -19,7 +19,7 @@ import { AT_THIS_STOP } from '../factory/words/watch'
 import { NAME } from '../name.mjs'
 import { stopCount } from '../runDebug/words'
 import { nameKey, shapeTest } from '../model/shapeFilter'
-import { CAMERA, CAMERA_LEAST_ZOOM, isUsableId, WORLD } from '../model/validate'
+import { CAMERA, CAMERA_LEAST_ZOOM, isUsableId, LIMITS, WORLD } from '../model/validate'
 import { closest, Fields, isRecord, LONGEST_FOUND_ID, show, showBare, showSome } from './fields'
 import { readShapeFilter } from './filterRead'
 import { homeLoopListed, homeLoopPicked, LOOPS_TAKES_ONE, MOST_LOOPS_LISTED, noHomeLoopCalled, noLoopsList } from './homeLoopSaid'
@@ -777,6 +777,14 @@ function normal(text: string): string {
   return text.replace(/\s+/g, ' ').trim().toLowerCase()
 }
 
+/** The most letters of a name that a view command looks up, as it is written: twice the longest label that a file holds. */
+export const LONGEST_NAME = 2 * LIMITS.label
+
+/** What a longer name is refused with, before it is compared with anything: its field and its length, and no letter of it. */
+function nameTooLong(field: string, length: number): string {
+  return `"${field}" is ${length} letters long: a name is ${LONGEST_NAME} at the most.`
+}
+
 function strings(value: unknown): string[] | null {
   if (!Array.isArray(value) || value.length > MAX_IDS) return null
   return value.every((item) => typeof item === 'string' && item.trim() !== '') ? (value as string[]) : null
@@ -785,8 +793,10 @@ function strings(value: unknown): string[] | null {
 /** The diagram of a document that actions are about: a sub-diagram by id or name, else the main diagram. */
 function scopeOf(doc: ArchDocument, diagram: string | null | undefined, fail: (message: string) => never): { content: DiagramContent; where: string; id: ID | null } {
   if (diagram === undefined || diagram === null || diagram === 'root') return { content: doc, where: 'the diagram', id: null }
+  if (diagram.length > LONGEST_NAME) return fail(nameTooLong('diagram', diagram.length))
   const subs = Object.values(doc.diagrams ?? {})
-  const found = subs.find((s) => s.id === diagram) ?? subs.find((s) => normal(s.name) === normal(diagram))
+  const spelling = normal(diagram)
+  const found = subs.find((s) => s.id === diagram) ?? subs.find((s) => normal(s.name) === spelling)
   if (!found) {
     return fail(
       `"diagram" ${show(diagram)} is not a sub-diagram of this document.` +
@@ -987,6 +997,15 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
       if (raw.evenPresenting !== undefined && typeof raw.evenPresenting !== 'boolean') fail(`"evenPresenting" must be true (do it although the person is presenting) or false, not ${show(raw.evenPresenting)}.`)
       return raw.evenPresenting === true ? { evenPresenting: true } : {}
     }
+    /** Refuses a name that is longer than a name may be. */
+    const short = (name: string, field: string): void => {
+      if (name.length > LONGEST_NAME) fail(nameTooLong(field, name.length))
+    }
+    /** The names of a list, where none is longer than a name may be: asked of the whole list before its first name is looked up. */
+    const allShort = (names: string[], field: string): string[] => {
+      names.forEach((name, at) => short(name, `${field}[${at}]`))
+      return names
+    }
     /** `listed`: when nothing there is close to what was written, the refusal says what is there (the first dozen). */
     const shape = (reference: string, field: string, listed = false): NodeItem => {
       const found = shapesNamed(content.nodes, reference)
@@ -994,8 +1013,9 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
       if (found.length > 1) return fail(`"${field}" ${show(reference)} is ambiguous: ${found.length} shapes in ${where} have that label (${found.map((n) => n.id).join(', ')}). Use the id.`)
       const nodes = Object.values(content.nodes)
       const near = closest(reference, nodes.flatMap((n) => (n.label.trim() ? [n.label.trim(), n.id] : [n.id])))
+      const spelling = normal(reference)
       const elsewhere = [{ id: null as ID | null, nodes: doc.nodes }, ...Object.values(doc.diagrams ?? {}).map((s) => ({ id: s.id as ID | null, nodes: s.nodes }))].find(
-        (other) => other.nodes !== content.nodes && (Object.hasOwn(other.nodes, reference) || Object.values(other.nodes).some((n) => normal(n.label) === normal(reference))),
+        (other) => other.nodes !== content.nodes && (Object.hasOwn(other.nodes, reference) || Object.values(other.nodes).some((n) => normal(n.label) === spelling)),
       )
       const there = listed && near.length === 0 && nodes.length > 0 ? ` Shapes there: ${named(nodes.map((n) => (n.label.trim() ? show(n.label.replace(/\s+/g, ' ').trim()) : n.id)))}.` : ''
       return fail(
@@ -1029,7 +1049,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
     const shapes = (value: unknown, field: string): ID[] => {
       const written = strings(value)
       if (!written) return fail(`"${field}" must be a list of shape ids or labels, not ${show(value)}.`)
-      return [...new Set(written.map((reference, i) => shape(reference, `${field}[${i}]`).id))]
+      return [...new Set(allShort(written, field).map((reference, i) => shape(reference, `${field}[${i}]`).id))]
     }
     /** The shapes of the diagram on the stage that the rule in "where" matches, as ids: at least one, and no more than a list may name. */
     const matching = (rule: unknown): ID[] => {
@@ -1069,13 +1089,14 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
     /** The ids, top first, of the layers that bear a reference as their name; none where a layer has it as its id. */
     const layersBearing = (reference: string): ID[] => {
       if (content.layers.some((l) => l.id === reference)) return []
-      return content.layers.filter((l) => normal(l.name) === normal(reference)).map((l) => l.id).reverse()
+      const spelling = normal(reference)
+      return content.layers.filter((l) => normal(l.name) === spelling).map((l) => l.id).reverse()
     }
     /** The layers a list names, by id or by name, as ids; `empty` says what a list with nothing in it does. */
     const layersNamed = (value: unknown, field: string, empty: string): ID[] => {
       const written = strings(value)
       if (!written) return fail(`"${field}" must be a list of layer names or ids (${empty}), not ${show(value)}.`)
-      return [...new Set(written.map((reference) => layerNamed(reference, field)))]
+      return [...new Set(allShort(written, field).map((reference) => layerNamed(reference, field)))]
     }
 
     switch (type) {
@@ -1134,6 +1155,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         }
         if (Array.isArray(layer)) return fail(`"layer" is one layer by its name or its id, not a list: the ${layer.length} of it were not taken. Send one action for each layer.`)
         if (typeof layer !== 'string' || layer.trim() === '') return fail(`"${verb}" needs "layer": the name of one layer, or its id, not ${show(layer)}.`)
+        short(layer, 'layer')
         const bear = layersBearing(layer)
         if (bear.length > 1) return fail(`"layer" ${show(layer)} is ambiguous: ${bear.length} layers in ${where} have that name (top first: ${showSome(bear, showBare, MOST_TWINS_SHOWN)}). Use the id of the layer that is meant.`)
         return { type: 'raiseLayer', do: verb, layer: layerNamed(layer, 'layer'), ...even() }
@@ -1188,7 +1210,9 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         if (fliesCamera(raw) && ++cameraFlights > MAX_CAMERA_FLIGHTS) return fail(TOO_MANY_CAMERA_FLIGHTS)
         if (raw.saved !== undefined) {
           const written = raw.saved
-          const view = typeof written === 'string' ? (content.views.find((one) => one.id === written) ?? content.views.find((one) => normal(one.name) === normal(written))) : undefined
+          if (typeof written === 'string') short(written, 'saved')
+          const spelling = typeof written === 'string' ? normal(written) : undefined
+          const view = spelling === undefined ? undefined : (content.views.find((one) => one.id === written) ?? content.views.find((one) => normal(one.name) === spelling))
           if (!view) return fail(`"saved": ${show(written)} is not the name or the id of a saved view in ${where}. ${content.views.length > 0 ? `Saved views there: ${content.views.map((one) => `${show(one.name)} (${one.id})`).join(', ')}.` : 'It has no saved views: the operation saveView makes one.'}`)
           if (Object.keys(action).length > 1) return fail('"saved" goes to a saved view as it was saved, in its own 2D or 3D view: give it alone, or with "zoom" or "pan".')
           action.saved = view.id
@@ -1212,6 +1236,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         }
         if (raw.phase !== undefined) {
           if (raw.phase !== null && (typeof raw.phase !== 'string' || raw.phase.trim() === '')) return fail(`"phase" must be the id or the name of a phase, or null for every phase, not ${show(raw.phase)}.`)
+          if (raw.phase !== null) short(raw.phase, 'phase')
           action.phase = raw.phase === null ? null : phaseAsked(doc, raw.phase, fail)
         }
         if (Object.keys(action).length === 1) return fail('give at least one of "mode", "preset", "fit", "layers", "saved", "pose", "zoom", "pan", "orbit", "projection" and "phase".')
@@ -1223,7 +1248,9 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         if (raw.tab === true && raw.evenPresenting !== undefined) return fail('"tab" and "evenPresenting" do not go together: a tab is given on one page, which is no part of a talk.')
         if (typeof raw.shape !== 'string' || raw.shape.trim() === '') return fail(`"shape" must be the id or the label of a shape that has a sub-diagram, not ${show(raw.shape)}.`)
         // A sub-diagram may be named instead: any shape on the stage that opens it will do.
-        const opener = Object.values(content.nodes).find((n) => n.explodesTo !== undefined && (n.explodesTo === raw.shape || normal(doc.diagrams?.[n.explodesTo]?.name ?? '') === normal(raw.shape as string)))
+        short(raw.shape, 'shape')
+        const spelling = normal(raw.shape)
+        const opener = Object.values(content.nodes).find((n) => n.explodesTo !== undefined && (n.explodesTo === raw.shape || normal(doc.diagrams?.[n.explodesTo]?.name ?? '') === spelling))
         const node = Object.hasOwn(content.nodes, raw.shape) || !opener ? shape(raw.shape, 'shape') : opener
         if (!node.explodesTo || !doc.diagrams?.[node.explodesTo]) {
           return fail(`${node.id} ${show(node.label)} has no sub-diagram to open. Give it one with the operation { "op": "createSubDiagram", "shape": "${node.id}" }.`)
@@ -1272,6 +1299,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         }
         if (raw.scenario !== undefined) {
           if (typeof raw.scenario !== 'string' || raw.scenario.trim() === '') return fail(`"scenario" must be the id or the name of a scenario, not ${show(raw.scenario)}.`)
+          short(raw.scenario, 'scenario')
           const all = everyScenario
           const wanted = normal(raw.scenario)
           // "builtin:one" was a built-in scenario for a while: its id is read as "builtin:day".
@@ -1316,11 +1344,13 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
           else if (typeof raw.whatIf !== 'string' || raw.whatIf.trim() === '') return fail(`"whatIf" must be the name or the id of a what-if of ${ofScenario}, or null for none, not ${show(raw.whatIf)}.${listed}`)
           else {
             const written = raw.whatIf
+            short(written, 'whatIf')
             const wanted = normal(written)
             const byId = whatIfs.filter((w) => w.id === written)
             const byName = byId.length > 0 ? byId : whatIfs.filter((w) => normal(w.name) === wanted)
             // A name the app gave a what-if before still finds it: a script that learned that name is served as before.
-            const found = byName.length > 0 ? byName : whatIfs.filter((w) => normal(w.name) === normal(nameNow(written)))
+            const before = normal(nameNow(written))
+            const found = byName.length > 0 ? byName : whatIfs.filter((w) => normal(w.name) === before)
             if (found.length === 1) action.whatIf = found[0].id
             else if (found.length > 1) return fail(`"whatIf" ${show(written)} is ambiguous: ${found.length} what-ifs of ${ofScenario} have that name (${found.map((w) => w.id).join(', ')}). Use the id.`)
             // "none" is how a run is asked for without one (12.3): read here as null, unless a what-if is called that.
@@ -1397,6 +1427,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         }
         if (raw.pick !== undefined) {
           if (typeof raw.pick !== 'string' || raw.pick.trim() === '') return fail(`"pick" must be what is written on a shape, or its id, not ${show(raw.pick)}.`)
+          short(raw.pick, 'pick')
           action.pick = shapeAnywhere(raw.pick, 'pick')
         }
         return action
@@ -1410,6 +1441,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
           return { type: 'breakpoint', do: verb }
         }
         if (typeof raw.shape !== 'string' || raw.shape.trim() === '') return fail(`"${verb}" needs "shape": what is written on a shape, or its id, not ${show(raw.shape)}.`)
+        short(raw.shape, 'shape')
         return { type: 'breakpoint', do: verb, shape: shapeAnywhere(raw.shape, 'shape') }
       }
       case 'flow': {

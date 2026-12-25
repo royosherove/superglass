@@ -312,11 +312,12 @@ describe('the action of a breakpoint', () => {
       expect(said).toContain('"do" must be one of "set", "clear", "clearAll", "putBack", "next", "back", not ')
       expect(said.length).toBeLessThan(600)
     }
-    for (const shape of ['constructor', '__proto__', 'toString', 'x'.repeat(1_000_000)]) {
+    for (const shape of ['constructor', '__proto__', 'toString']) {
       const said = refusal({ type: 'breakpoint', do: 'set', shape })
       expect(said).toContain('is not the id or the label of a shape')
       expect(said.length).toBeLessThan(1200)
     }
+    expect(refusal({ type: 'breakpoint', do: 'set', shape: 'x'.repeat(1_000_000) })).toBe('actions[0] (breakpoint): "shape" is 1000000 letters long: a name is 20000 at the most.')
     expect(refusal({ type: 'breakpoint', do: 'set', shape: 'b', pick: 'b' })).toContain('unknown field "pick". Fields here: "do", "shape".')
   })
 

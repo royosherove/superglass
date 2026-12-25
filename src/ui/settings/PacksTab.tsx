@@ -9,7 +9,7 @@ import { askPacks } from '../../extend/packs/client'
 import type { Pack, PackList } from '../../extend/packs/client'
 import { packsAreMarked } from '../../extend/packs/marked'
 import { workspaceLabel } from '../../extend/workspace'
-import { SHIPPED_PACKS } from '../../model/defaults'
+import { EVERY_SHIPPED_PACK } from '../../model/defaults'
 import { Boundary } from '../Boundary'
 import { EXTEND_GUIDE, EXTEND_GUIDE_TITLE } from '../extendGuide/guideCommand'
 import { useConnect } from '../connect/store'
@@ -31,7 +31,7 @@ const InstallDialog = lazy(() => import('../packs/InstallDialog'))
 const PackFromLine = lazy(() => import('../myShapes/PackFromLine').catch(() => ({ default: () => null })))
 
 /** The packs that come with the app and hold a shape: a pack that brings an icon set alone holds none. */
-const PACKS_OF_SHAPES = SHIPPED_PACKS.filter((pack) => pack.shapes.length > 0)
+const PACKS_OF_SHAPES = EVERY_SHIPPED_PACK.filter((pack) => pack.shapes.length > 0)
 
 interface BlockProps {
   title: string

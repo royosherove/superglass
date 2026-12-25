@@ -316,7 +316,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await expect(fold(page)).toHaveAttribute('aria-expanded', 'true')
       await expect(behind).toBeVisible()
       // The line's own count is what its rows hold: as many rows as packs, and their shapes sum to its shapes.
-      const [, shapes, packs] = /^(\d+) shapes in (\d+) packs$/.exec((await fold(page).textContent()) ?? '') ?? []
+      const [, shapes, packs] = /^([\d,]+) shapes in (\d+) packs$/.exec((await fold(page).textContent()) ?? '')?.map((count) => count.replace(',', '')) ?? []
       const rows = await rowsOf(behind)
       expect(rows).toContain('Kiro 9 shapes kiro/')
       expect(rows).toHaveLength(Number(packs))

@@ -9,7 +9,7 @@ import { splitDefs } from '../../commands/meta'
 import { registerCommands, unregisterCommands } from '../../commands/registry'
 import type { Extension } from '../../extend/format'
 import { setKnown } from '../../extend/known'
-import { SHIPPED_PACKS } from '../../model/defaults'
+import { EVERY_SHIPPED_PACK } from '../../model/defaults'
 import { NAME } from '../../name.mjs'
 import { useUI } from '../../store/uiStore'
 import { memoryStorage } from '../../store/testkit'
@@ -145,14 +145,14 @@ describe('what comes with the app', () => {
 
   it('a fold says how many shapes stand in how many packs and is closed at first, its rows in the page; a press opens it to a row for each pack, whose shapes sum to the count of its line', () => {
     press(tab('Packs'))
-    const [, shapes, inPacks] = /^(\d+) shapes in (\d+) packs$/.exec(fold().textContent ?? '') ?? []
+    const [, shapes, inPacks] = /^([\d,]+) shapes in (\d+) packs$/.exec(fold().textContent ?? '')?.map((count) => count.replace(',', '')) ?? []
     expect(fold().getAttribute('aria-expanded')).toBe('false')
     expect(folded().hidden).toBe(true)
 
     press(fold())
     expect(fold().getAttribute('aria-expanded')).toBe('true')
     expect(folded().hidden).toBe(false)
-    const holding = SHIPPED_PACKS.filter((pack) => pack.shapes.length > 0)
+    const holding = EVERY_SHIPPED_PACK.filter((pack) => pack.shapes.length > 0)
     // A pack of one shape says "1 shape".
     expect(rowsOf(folded())).toEqual(holding.map((pack) => `${pack.name} ${pack.shapes.length} ${pack.shapes.length === 1 ? 'shape' : 'shapes'} ${pack.id}/`))
     expect(rowsOf(folded())).toContain('Kiro 9 shapes kiro/')
@@ -161,6 +161,16 @@ describe('what comes with the app', () => {
 
     press(fold())
     expect(folded().hidden).toBe(true)
+  })
+
+  it('the fold names AWS services with its 762 shapes and its folder right behind Architecture, and its line says the sum of its rows, past 999 with a comma', () => {
+    press(tab('Packs'))
+    press(fold())
+    const rows = rowsOf(folded())
+    expect(rows[rows.findIndex((row) => row.startsWith('Architecture ')) + 1]).toBe('AWS services 762 shapes aws/')
+    const sum = rows.reduce((shapes, row) => shapes + Number(/ (\d+) shapes? /.exec(row)?.[1]), 0)
+    expect(sum).toBeGreaterThan(999)
+    expect(fold().textContent).toBe(`${String(sum).replace(/\B(?=\d{3}$)/, ',')} shapes in ${rows.length} packs`)
   })
 
   it('stands under the folder that it lies in where the server says it: a line to copy right under the heading, drawn from the home folder’s sign and copied whole; a folder outside the home folder is drawn whole', async () => {

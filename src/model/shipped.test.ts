@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { comesWith } from '../packs/said'
 import { readShape } from '../packs/shape'
 import { shippedPacks } from '../packs/shipped'
-import { CONCEPT_GROUPS, conceptById, CONCEPTS, createDocument, createNode, runsLike, SHIPPED_PACKS, SHIPPED_ROW_PACKS } from './defaults'
+import { CONCEPT_GROUPS, conceptById, CONCEPTS, createDocument, createNode, EVERY_SHIPPED_PACK, runsLike, SHIPPED_PACKS, SHIPPED_ROW_PACKS } from './defaults'
 import { CONCEPT_DEFAULTS, resolveNodeFactory } from './factory'
 import { packFacts } from './packFacts'
 import { nameKey } from './shapeFilter'
@@ -23,10 +23,12 @@ describe('the packs that come with the app, as the catalogue takes them', () => 
     expect(read(SHIPPED_ROW_PACKS)).toEqual(shippedPacks().filter(ofRows).map(({ id }) => ({ id, faults: [], left: [] })))
   })
 
-  it('keep the folder aws beside the packs: no list of the packs names it, and what comes with the app counts no shape of it', () => {
-    expect(SHIPPED_ROW_PACKS.map(({ id, shapes }) => [id, shapes.length])).toEqual([['aws', 0]])
+  it('keep the folder aws beside the packs of files, holding its 762 shapes: SHIPPED_PACKS and the facts of the packs do not name it, and the list of every pack counts it', () => {
+    expect(SHIPPED_ROW_PACKS.map(({ id, shapes }) => [id, shapes.length])).toEqual([['aws', 762]])
     expect([...SHIPPED_PACKS, ...packFacts()].filter(({ id }) => id === 'aws')).toEqual([])
-    expect(comesWith(SHIPPED_PACKS)).toBe(comesWith([...SHIPPED_PACKS, ...SHIPPED_ROW_PACKS]))
+    const counts = (said: string): number[] => (/: ([\d,]+) shapes in (\d+) packs/.exec(said) ?? []).slice(1).map((count) => Number(count.replace(',', '')))
+    const [shapes, packs] = counts(comesWith(SHIPPED_PACKS))
+    expect(counts(comesWith(EVERY_SHIPPED_PACK))).toEqual([shapes + 762, packs + 1])
     expect(SHIPPED_PACKS).toHaveLength(listed.length)
   })
 
