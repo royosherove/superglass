@@ -95,12 +95,13 @@ describe('a definition file that the app saved, handed to the reader as bytes un
     expect(kept('first').split(BREAK)[0]).toBe(FIRST_LINE)
   })
 
-  it('opens the second kept file with nothing refused, and counts its scopes and its standing checks as not drawn yet', async () => {
+  it('opens the second kept file with nothing left out: its standing checks on the lowest layer, the line in hand, and the drawing saved again is the file to the byte', async () => {
     const read = await opened(kept('second'), 'second.definition.yaml')
-    expect(read.leftOut).toEqual([{ kind: LEFT_OUT.scopes, count: 2 }, { kind: LEFT_OUT.invariants, count: 2 }])
-    expect(openedSays(definition, 'second.definition.yaml', read, importer)).toBe(
-      'Opened “second.definition.yaml” as a new diagram, in Superglass\'s own colours. Left out: 2 scopes, not drawn yet; 2 standing checks, not drawn yet. The factory definition file stays as it is.',
-    )
+    expect(read.leftOut).toEqual([])
+    expect(openedSays(definition, 'second.definition.yaml', read, importer)).toBe('Opened “second.definition.yaml” as a new diagram, in Superglass\'s own colours. The factory definition file stays as it is.')
+    expect(await writtenAgain(read.doc)).toBe(kept('second'))
+    expect(read.doc.layers.map((layer) => layer.name)).toEqual(['Standing checks', 'Product', 'Platform', 'Line'])
+    expect(read.layerInHand).toBe(read.doc.layers.at(-1)?.id)
     expect(sound(read.doc)).toBe(0)
   })
 
@@ -303,6 +304,8 @@ describe('what a definition file holds and its drawing does not', () => {
 
 describe('the words of a stranger in a definition file', () => {
   const MARK = 'Zeppelinka'
+  /* A key that the reader takes into the name of a fact is written in small letters. */
+  const LOW = MARK.toLowerCase()
   const marked = lines(
     'definition: 1',
     `factory: ${MARK}-works`,
@@ -319,7 +322,15 @@ describe('the words of a stranger in a definition file', () => {
     `  - { gate: ${MARK}-door }`,
     `gates: { ${MARK}-door: { is: gate-merge } }`,
     `platform: { ${MARK}-yard: { is: ${MARK}-kind, about: "${MARK}" } }`,
-    `scopes: { ${MARK}: [${MARK}] }`,
+    'scopes:',
+    `  ${MARK}: [${MARK}]`,
+    `  environment: { ${LOW}-place: { binds: { platform.${MARK}-yard: { needs: { ${MARK}: ${MARK} } }, ${MARK}: { ${MARK}: 1 } }, ${MARK}: ${MARK} }, ${MARK}: {} }`,
+    `  lane: { ${LOW}-lane: { change: ${MARK}, level: ${MARK} } }`,
+    `constraints: { ${LOW}-need: ${MARK}, ${MARK}: ${MARK} }`,
+    `prefer: [${MARK}, { ${MARK}: 1 }]`,
+    'invariants:',
+    `  - { id: ${MARK}-check, check: ${MARK}, with: { ${LOW}-key: ${MARK} }, every: ${MARK}, on-break: ${MARK}, about: "${MARK}" }`,
+    `  - { id: ${MARK}, ${MARK}: ${MARK} }`,
   )
 
   it('stand in the name, the labels and the facts of the drawing alone: in no kind, count or sentence of the reader and the family, and in no line and no key of the answer of a door', async () => {

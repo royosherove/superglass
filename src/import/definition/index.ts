@@ -38,7 +38,7 @@ function textOf(bytes: Uint8Array): string | undefined {
 
 /**
  * The reader of a definition file that the app saved: the card, the line of stations and gates, the forms, the
- * platform and the product, drawn as the file says them. It is handed bytes and a name and nothing else. The
+ * platform, the product and the standing checks, drawn as the file says them. It is handed bytes and a name and nothing else. The
  * drawing is made whole or not at all, and what the file holds and the drawing does not is counted by its kind.
  * No word of the file stands in a refusal or a count: its words go into the name, the labels and the facts alone.
  */
@@ -66,10 +66,12 @@ export const importer: Importer = {
   leftOut: {
     [LEFT_OUT.name]: { one: '1 name too long for a label', several: (n) => `${n} names too long for a label` },
     [LEFT_OUT.otherMap]: { one: '1 map name, not the map in use', several: (n) => `${n} map names, not the map in use` },
-    [LEFT_OUT.scopes]: { one: '1 scope, not drawn yet', several: (n) => `${n} scopes, not drawn yet` },
-    [LEFT_OUT.constraints]: { one: '1 constraint, not drawn yet', several: (n) => `${n} constraints, not drawn yet` },
-    [LEFT_OUT.prefer]: { one: '1 preference, not drawn yet', several: (n) => `${n} preferences, not drawn yet` },
-    [LEFT_OUT.invariants]: { one: '1 standing check, not drawn yet', several: (n) => `${n} standing checks, not drawn yet` },
+    [LEFT_OUT.scopes]: { one: '1 scope that could not be drawn', several: (n) => `${n} scopes that could not be drawn` },
+    [LEFT_OUT.constraints]: { one: '1 constraint that could not be drawn', several: (n) => `${n} constraints that could not be drawn` },
+    [LEFT_OUT.prefer]: { one: '1 preference that could not be drawn', several: (n) => `${n} preferences that could not be drawn` },
+    [LEFT_OUT.invariants]: { one: '1 standing check that could not be drawn', several: (n) => `${n} standing checks that could not be drawn` },
+    [LEFT_OUT.bindsNoSlot]: { one: '1 difference for a slot not in the file', several: (n) => `${n} differences for slots not in the file` },
+    [LEFT_OUT.checksBeyond]: { one: '1 standing check over the shape limit', several: (n) => `${n} standing checks over the shape limit` },
     [LEFT_OUT.headKey]: { one: '1 unknown key at the top of the file', several: (n) => `${n} unknown keys at the top of the file` },
     [LEFT_OUT.block]: { one: '1 block that is not laid out as slots', several: (n) => `${n} blocks that are not laid out as slots` },
     [LEFT_OUT.lineItem]: { one: '1 line item that could not be placed', several: (n) => `${n} line items that could not be placed` },

@@ -5,9 +5,9 @@ import { writeLine } from './oneLine'
 import type { Line, Pair } from './oneLine'
 import { sentences } from './said'
 import type { Around } from './slotKeys'
-import { BLOCK, CARD_FACT, FACT, FORM, GATE_WORD, HEAD, ITEM, PLATFORM_LAYER, SLOT, asKey, keyOf } from './words'
+import { AXIS, BLOCK, CARD_FACT, CHECK_FACT, FACT, FORM, GATE_WORD, HEAD, INVARIANT, ITEM, PLATFORM_LAYER, SCOPE, SLOT, asKey, constraintFact, keyOf, scopeFact, withFact } from './words'
 import type { Block } from './words'
-import { CARD_LABEL, FIRST_REVISION, FORM_NUMBER, asFacts } from './write'
+import { CARD_LABEL, FIRST_REVISION, FORM_NUMBER, asFacts, isValueName } from './write'
 
 /**
  * The tree of a definition file as the operations that draw it: the other half of `writeDefinition`. The head is
@@ -15,7 +15,9 @@ import { CARD_LABEL, FIRST_REVISION, FORM_NUMBER, asFacts } from './write'
  * file, with the forms of a station in a column south of it and the gates that stand on no line at the east end;
  * the platform and the product stand each in a row on a layer of their own, south of the line and its forms, so
  * that no shape lies over another in the flat view. A key of a slot is a fact of its shape, and a path that a slot
- * uses is a connector where the path has a shape.
+ * uses is a connector where the path has a shape. The constraints, the preferences and the values of the scopes
+ * are facts of the card; what a value states differently for a slot is a fact of that slot, behind its own; and
+ * each standing check is a shape of its own, in a row on the lowest layer, drawn whole or not at all.
  *
  * Nothing of the file is refused for what it says: what is not drawn is counted by its kind, and no word of the
  * file stands in a refusal, a kind or a count. The words of the file go into labels and facts alone.
@@ -34,11 +36,15 @@ export const LEFT_OUT = {
   name: 'name',
   /** The file names another map than the one that reads it. */
   otherMap: 'otherMap',
-  /** The values of the scopes, the constraints, the preferences of the head and the standing checks. */
+  /** A thing of the scopes, of the constraints, of the preferences or a standing check that is not as the form writes it, or that no drawing can hold whole. */
   scopes: HEAD.scopes,
   constraints: HEAD.constraints,
   prefer: HEAD.prefer,
   invariants: HEAD.invariants,
+  /** What a value of a scope states differently for a path that is no slot of the file. */
+  bindsNoSlot: 'bindsNoSlot',
+  /** A standing check more than a drawing has room for. */
+  checksBeyond: 'checksBeyond',
   /** A key of the head that the form does not have. */
   headKey: 'headKey',
   /** A block that is no list of items or no mapping of slots. */
@@ -83,15 +89,19 @@ export interface Drawn {
 
 /** The pack's shape for a slot that says itself what it is. */
 const PLAIN_SLOT = `${PACK_PREFIX}slot`
+/** The shape of a standing check. */
+const CHECK_SHAPE = PLAIN_SLOT
 /** The layers, from the lowest: a slot of the platform is known by the name of its layer. */
-const LAYER = { product: 'Product', platform: PLATFORM_LAYER, line: 'Line' } as const
+const LAYER = { checks: 'Standing checks', product: 'Product', platform: PLATFORM_LAYER, line: 'Line' } as const
 const LAYER_OF: Readonly<Record<Block, string>> = { line: LAYER.line, gates: LAYER.line, platform: LAYER.platform, product: LAYER.product }
 /** From one shape of a row to the next, and from a station to its form. */
 const APART = 300
 const SLOT_KEYS: ReadonlySet<string> = new Set(Object.values(SLOT))
 const USABLE_ID = /^[A-Za-z][A-Za-z0-9_.:-]*$/
 const NO_LABEL = 'Slot'
+const NO_CHECK_LABEL = 'Check'
 const CARD_ID = 'card'
+const CHECK_KEYS: ReadonlySet<string> = new Set(Object.values(INVARIANT))
 
 /** A slot of the file: its block and key, what it is, its keys that become facts, its forms, and the paths that it uses. */
 interface Slot {
@@ -106,6 +116,16 @@ interface Slot {
 const valueAt = (pairs: readonly Pair[], key: string): Line | undefined => pairs.find(([each]) => each === key)?.[1]
 const textOf = (line: Line | undefined): string | undefined => (line?.kind === 'text' ? line.text : undefined)
 const pathOf = (slot: Slot): string => `${slot.block}.${slot.key}`
+/** Whether a name of the file is a key as the writer writes one: only such a name becomes part of the name of a fact. */
+const isKey = (name: string): boolean => name !== '' && asKey(name) === name
+const saysNothing = (line: Line): boolean => line.kind === 'nothing' || (line.kind === 'text' && line.text.trim() === '')
+
+/** A standing check that is drawn: the id that the file says, the label of its shape, and its facts. */
+interface Check {
+  readonly id: string
+  readonly label: string
+  readonly facts: ReadonlyArray<readonly [string, string]>
+}
 
 /** The operations that draw the head of a definition file on a new drawing whose one layer is `ground`; or why nothing is drawn. */
 export function definitionDrawn(head: readonly Pair[], map: DefinitionMap, ground: string): Drawn | { readonly refused: NotDrawn } {
@@ -120,8 +140,6 @@ export function definitionDrawn(head: readonly Pair[], map: DefinitionMap, groun
   const stated = new Map(head)
   const known: ReadonlySet<string> = new Set(Object.values(HEAD))
   leave(LEFT_OUT.headKey, head.filter(([key]) => !known.has(key)).length)
-  leave(LEFT_OUT.scopes, entriesOf(stated.get(HEAD.scopes)).reduce((sum, axis) => sum + Math.max(1, entriesOf(axis).length), 0))
-  for (const key of [HEAD.constraints, HEAD.prefer, HEAD.invariants] as const) leave(key, entriesOf(stated.get(key)).length)
   if (textOf(stated.get(HEAD.map)) !== map.map) leave(LEFT_OUT.otherMap)
 
   /* The slots, block by block, in the order of the file. */
@@ -182,13 +200,29 @@ export function definitionDrawn(head: readonly Pair[], map: DefinitionMap, groun
   const connectors = Math.max(0, row.length - 1) + forms + [...usedOf.values()].reduce((sum, each) => sum + each.joined.length, 0)
   if (shapes > READ_BOUNDS.shapes || connectors > READ_BOUNDS.connectors) return { refused: { kind: 'tooMany', shapes, connectors, most: shapes > READ_BOUNDS.shapes ? READ_BOUNDS.shapes : READ_BOUNDS.connectors } }
 
+  /* The standing checks, in the order of the file: an id is taken by the first that says it, and those that a drawing has no room for are counted. */
+  const around: Around = { map, said: sentences(String), forAll: new Map(), axes: new Set(), keys: [], gone: [] }
+  const invariants = stated.get(HEAD.invariants)
+  if (invariants !== undefined && invariants.kind !== 'list') leave(LEFT_OUT.invariants)
+  const saidIds = new Set<string>()
+  const whole = (invariants?.kind === 'list' ? invariants.items : []).flatMap((item): Check[] => {
+    const id = textOf(valueAt(pairsOf(item), INVARIANT.id))
+    const first = id !== undefined && !saidIds.has(asKey(id) || id)
+    if (id !== undefined) saidIds.add(asKey(id) || id)
+    const check = first ? checkOf(pairsOf(item), id, around) : undefined
+    if (check === undefined) leave(LEFT_OUT.invariants)
+    return check === undefined ? [] : [check]
+  })
+  const checks = whole.slice(0, READ_BOUNDS.shapes - shapes)
+  leave(LEFT_OUT.checksBeyond, whole.length - checks.length)
+
   /* The ids: the block, a dot and the key where that is an id which no other shape has; else one of the reader's own. */
-  const natural = new Set([...paths, ...slots.flatMap((each) => (formsOfSlot.get(each) ?? []).map(([is]) => `${pathOf(each)}.${is}`))])
+  const natural = new Set([...paths, ...slots.flatMap((each) => (formsOfSlot.get(each) ?? []).map(([is]) => `${pathOf(each)}.${is}`)), ...checks.map((each) => `${HEAD.invariants}.${each.id}`)])
   const taken = new Set<string>([CARD_ID])
-  const idOf = (wished: string, block: Block): string => {
+  const idOf = (wished: string, group: string, word = NO_LABEL): string => {
     let id = wished
     for (let number = 1; !isId(id) || taken.has(id); number += 1) {
-      id = `${block}.${NO_LABEL.toLowerCase()}-${number}`
+      id = `${group}.${word.toLowerCase()}-${number}`
       if (natural.has(id)) id = ''
     }
     taken.add(id)
@@ -199,28 +233,79 @@ export function definitionDrawn(head: readonly Pair[], map: DefinitionMap, groun
   for (const [each, id] of idAt) if (!ids.has(pathOf(each))) ids.set(pathOf(each), id)
 
   /* The card. */
-  const around: Around = { map, said: sentences(String), forAll: new Map(), axes: new Set(), keys: [], gone: [] }
-  const roomed = (facts: ReadonlyArray<readonly [string, string]>): { readonly factory?: { readonly facts: Readonly<Record<string, string>> } } => {
+  const fitted = (facts: ReadonlyArray<readonly [string, string]>): ReadonlyArray<readonly [string, string]> => {
     const fit = facts.filter(([name, text]) => {
       const why = text === '' ? LEFT_OUT.noText : name.length > READ_BOUNDS.factName ? LEFT_OUT.factName : text.length > READ_BOUNDS.factValue ? LEFT_OUT.factValue : undefined
       if (why !== undefined) leave(why)
       return why === undefined
     })
     leave(LEFT_OUT.facts, fit.length - READ_BOUNDS.facts)
-    return fit.length === 0 ? {} : { factory: { facts: Object.fromEntries(fit.slice(0, READ_BOUNDS.facts)) } }
+    return fit.slice(0, READ_BOUNDS.facts)
   }
+  const roomed = (facts: ReadonlyArray<readonly [string, string]>): { readonly factory?: { readonly facts: Readonly<Record<string, string>> } } => saidBy(fitted(facts))
   const written = textOf(stated.get(HEAD.name)) ?? ''
   const named = written !== '' && written.length <= READ_BOUNDS.label
   if (written !== '' && !named) leave(LEFT_OUT.name)
   const name = named ? written : ''
   const factory = textOf(stated.get(HEAD.factory)) ?? ''
   const revision = textOf(stated.get(HEAD.revision)) ?? FIRST_REVISION
-  const cardFacts: [string, string][] = [...(asKey(name) === factory ? [] : [[CARD_FACT.factory, factory] satisfies [string, string]]), ...(revision === FIRST_REVISION ? [] : [[CARD_FACT.revision, revision] satisfies [string, string]])]
+  const ofTheHead: [string, string][] = [...(asKey(name) === factory ? [] : [[CARD_FACT.factory, factory] satisfies [string, string]]), ...(revision === FIRST_REVISION ? [] : [[CARD_FACT.revision, revision] satisfies [string, string]])]
+
+  /* What holds for every slot, what is preferred, and the values of the scopes: facts of the card, behind those of the head. */
+  const constraints = stated.get(HEAD.constraints)
+  const constrained = pairsOf(constraints).filter(([key]) => isKey(key))
+  leave(LEFT_OUT.constraints, constraints === undefined || constraints.kind === 'mapping' ? pairsOf(constraints).length - constrained.length : 1)
+  const prefer = stated.get(HEAD.prefer)
+  const preferred = prefer?.kind === 'list' ? prefer.items.filter((item) => item.kind === 'text') : []
+  leave(LEFT_OUT.prefer, prefer === undefined ? 0 : prefer.kind === 'list' ? prefer.items.length - preferred.length : 1)
+  const scopes = stated.get(HEAD.scopes)
+  if (scopes !== undefined && scopes.kind !== 'mapping') leave(LEFT_OUT.scopes)
+  const values: [string, string][] = []
+  const bound: Array<{ readonly fact: string; readonly path: string; readonly line: Line }> = []
+  for (const [key, under] of pairsOf(scopes)) {
+    const axis = Object.values(AXIS).find((each) => each === key)
+    if (axis === undefined || under.kind !== 'mapping') {
+      leave(LEFT_OUT.scopes)
+      continue
+    }
+    for (const [value, says] of under.pairs) {
+      if (says.kind !== 'mapping' || !isValueName(value)) {
+        leave(LEFT_OUT.scopes)
+        continue
+      }
+      const lane = [SCOPE.change, SCOPE.level].flatMap((each): Pair[] => {
+        const line = valueAt(says.pairs, each)
+        return axis === AXIS.lane && line?.kind === 'text' ? [[each, line]] : []
+      })
+      const binds = valueAt(says.pairs, SCOPE.binds)
+      leave(LEFT_OUT.scopes, says.pairs.length - lane.length - (binds?.kind === 'mapping' ? 1 : 0))
+      const fact = scopeFact(axis, value)
+      values.push([fact, writeLine({ kind: 'mapping', pairs: lane })])
+      for (const [path, line] of pairsOf(binds)) bound.push({ fact, path, line })
+    }
+  }
+  const onCard = fitted([
+    ...ofTheHead,
+    ...typedAsNeeds(constrained, around).map((text, at): [string, string] => [constraintFact(constrained[at][0]), text]),
+    ...(preferred.length > 0 ? [[CARD_FACT.prefer, writeLine({ kind: 'list', items: preferred })] satisfies [string, string]] : []),
+    ...values,
+  ])
+
+  /* What a value states differently for a slot is a fact of that slot: the slot of a path is found by one look, and a value that the card does not name states nothing. */
+  const onTheCard = new Set(onCard.map(([fact]) => fact))
+  const differsOf = new Map(slots.map((each): [Slot, [string, string][]] => [each, []]))
+  const differsAt = new Map<string, [string, string][]>()
+  for (const [each, differs] of differsOf) if (!differsAt.has(pathOf(each))) differsAt.set(pathOf(each), differs)
+  for (const { fact, path, line } of bound) {
+    const differs = onTheCard.has(fact) && line.kind === 'mapping' ? differsAt.get(path) : undefined
+    if (differs !== undefined) differs.push([fact, writeLine(line)])
+    else leave(onTheCard.has(fact) && line.kind === 'mapping' ? LEFT_OUT.bindsNoSlot : LEFT_OUT.scopes)
+  }
 
   /* The layers: the one that the drawing brings takes the name of the lowest that holds a shape, and each higher one is laid on top. */
-  const layers = [...(product.length > 0 ? [LAYER.product] : []), ...(platform.length > 0 ? [LAYER.platform] : []), LAYER.line]
+  const layers = [...(checks.length > 0 ? [LAYER.checks] : []), ...(product.length > 0 ? [LAYER.product] : []), ...(platform.length > 0 ? [LAYER.platform] : []), LAYER.line]
   const operations: Operation[] = [{ op: 'updateLayer', layer: ground, name: layers[0] }, ...layers.slice(1).map((each): Operation => ({ op: 'addLayer', name: each }))]
-  operations.push({ op: 'addShape', id: CARD_ID, concept: CARD_SHAPE, label: named ? name : CARD_LABEL, layer: LAYER.line, position: { x: -APART, z: -APART }, ...roomed(cardFacts) })
+  operations.push({ op: 'addShape', id: CARD_ID, concept: CARD_SHAPE, label: named ? name : CARD_LABEL, layer: LAYER.line, position: { x: -APART, z: -APART }, ...saidBy(onCard) })
 
   /* The shapes: each row from west to east in the order of the file, and the forms of a station south of it. */
   const shapeOf = (each: Slot, x: number, z: number): Operation => {
@@ -237,6 +322,7 @@ export function definitionDrawn(head: readonly Pair[], map: DefinitionMap, groun
       ...(saysKey ? [[FACT.key, each.key] satisfies [string, string]] : []),
       ...asFacts(each.pairs, label, around),
       ...(used.length > 0 ? [[SLOT.uses, writeLine({ kind: 'list', items: used })] satisfies [string, string]] : []),
+      ...(differsOf.get(each) ?? []),
     ]
     return { op: 'addShape', id, concept, label, layer: LAYER_OF[each.block], position: { x, z }, ...roomed(facts) }
   }
@@ -256,6 +342,8 @@ export function definitionDrawn(head: readonly Pair[], map: DefinitionMap, groun
   stand(aside, row.length)
   stand(platform, 0, mostForms + 2)
   stand(product, 0, mostForms + (platform.length > 0 ? 3 : 2))
+  const southmost = mostForms + 2 + (platform.length > 0 ? 1 : 0) + (product.length > 0 ? 1 : 0)
+  checks.forEach((each, at) => operations.push({ op: 'addShape', id: idOf(`${HEAD.invariants}.${each.id}`, HEAD.invariants, NO_CHECK_LABEL), concept: CHECK_SHAPE, label: each.label, layer: LAYER.checks, position: { x: APART * at, z: APART * southmost }, ...saidBy(each.facts) }))
   leave(LEFT_OUT.partName, around.keys.length)
 
   /* The connectors: along the line, from each form into its station, and from a slot to each that it uses. */
@@ -264,20 +352,46 @@ export function definitionDrawn(head: readonly Pair[], map: DefinitionMap, groun
   for (const each of slots) for (const path of usedOf.get(each)?.joined ?? []) operations.push({ op: 'connect', from: idAt.get(each) ?? '', to: ids.get(path) ?? '', factory: { role: 'uses' } })
 
   const leftOut = Object.values(LEFT_OUT).flatMap((kind) => (counted.has(kind) ? [{ kind, count: counted.get(kind) ?? 0 }] : []))
-  return { name, operations, slots: slots.length, forms, checks: 0, leftOut }
+  return { name, operations, slots: slots.length, forms, checks: checks.length, leftOut }
 }
 
 const pairsOf = (line: Line | undefined): readonly Pair[] => (line?.kind === 'mapping' ? line.pairs : [])
-/** The entries of a mapping or a list; one for any other value, none for a missing one. */
-const entriesOf = (line: Line | undefined): readonly Line[] => (line === undefined ? [] : line.kind === 'mapping' ? line.pairs.map(([, value]) => value) : line.kind === 'list' ? line.items : [line])
+/** The facts as an operation takes them; nothing where there are none. */
+const saidBy = (facts: ReadonlyArray<readonly [string, string]>): { readonly factory?: { readonly facts: Readonly<Record<string, string>> } } => (facts.length === 0 ? {} : { factory: { facts: Object.fromEntries(facts) } })
+/** The values of these pairs, each as the value of a need of a slot is typed. */
+const typedAsNeeds = (pairs: readonly Pair[], around: Around): string[] => asFacts([[SLOT.needs, { kind: 'mapping', pairs }]], '', around).map(([, text]) => text)
+
+/**
+ * A standing check of the file as its shape says it; nothing where the shape could not say it whole: an item
+ * that names no check, that holds a key beside those of the form, or of which one value says nothing, has a name
+ * that no fact takes, or finds no room on a shape. The fact `id` stands only where the label does not give the id back.
+ */
+function checkOf(pairs: readonly Pair[], id: string, around: Around): Check | undefined {
+  const check = textOf(valueAt(pairs, INVARIANT.check))
+  const values = valueAt(pairs, INVARIANT.with)
+  if (check === undefined || pairs.some(([key, line]) => !CHECK_KEYS.has(key) || saysNothing(line)) || (values !== undefined && values.kind !== 'mapping')) return undefined
+  const under = pairsOf(values)
+  if (under.some(([key, line]) => !isKey(key) || saysNothing(line))) return undefined
+  const label = labelOf(id, BLOCK.line, NO_CHECK_LABEL)
+  const every = valueAt(pairs, INVARIANT.every)
+  const facts: [string, string][] = [
+    ...(asKey(label) === id ? [] : [[CHECK_FACT.id, id] satisfies [string, string]]),
+    [CHECK_FACT.check, check],
+    ...typedAsNeeds(under, around).map((text, at): [string, string] => [withFact(under[at][0]), text]),
+    ...(every === undefined ? [] : [[CHECK_FACT.every, typedAsNeeds([[INVARIANT.every, every]], around)[0]] satisfies [string, string]]),
+    ...asFacts(pairs.filter(([key]) => key === INVARIANT.onBreak || key === INVARIANT.about), label, around),
+  ]
+  const hasRoom = facts.length <= READ_BOUNDS.facts && facts.every(([name, text]) => name.length <= READ_BOUNDS.factName && text.length <= READ_BOUNDS.factValue)
+  return hasRoom ? { id, label, facts } : undefined
+}
 
 /** Whether an operation takes this as the id of a shape. */
 const isId = (id: string): boolean => id.length <= READ_BOUNDS.id && USABLE_ID.test(id)
 
 /** A key as a label: blanks for its hyphens and a capital first letter; a gate ends in the word that its key leaves out. */
-function labelOf(key: string, block: Block): string {
+function labelOf(key: string, block: Block, none: string = NO_LABEL): string {
   const words = key.replaceAll('-', ' ').trim()
-  const label = words === '' || words.length > READ_BOUNDS.label - GATE_WORD.length - 1 ? NO_LABEL : `${words[0].toUpperCase()}${words.slice(1)}`
+  const label = words === '' || words.length > READ_BOUNDS.label - GATE_WORD.length - 1 ? none : `${words[0].toUpperCase()}${words.slice(1)}`
   return block === BLOCK.gates ? `${label} ${GATE_WORD}` : label
 }
 

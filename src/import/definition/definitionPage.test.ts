@@ -43,7 +43,9 @@ describe('what docs/import.md says of a definition file', () => {
   it('says what comes back when the drawing is saved again, what a file that was changed by hand is held to, and where the bound of the shapes stands', () => {
     expect(section).toContain('Saving the opened drawing again writes the file as it was, where Superglass wrote the file and nothing was left out.')
     expect(section).toContain('If the file had no `name` line, the drawing is named after the file, and the file saved again gains that line.')
-    expect(section).toContain('The scopes, the constraints, the preferences and the standing checks of a file are counted in the message after opening and are not drawn yet')
+    expect(section).toContain('The constraints, the preferences and the values of the scopes of a file open as facts of the card, and what a slot states differently for one of those values opens as a fact of that slot.')
+    expect(section).toContain('Each standing check opens as a shape of its own on a layer named Standing checks, below the others. A file saved again holds them.')
+    expect(section).toContain('A part that could not be drawn is counted in the message after opening.')
     expect(section).toContain('blanks and no tabs before a line, two blanks for each level, each key once in its place, each text on one line, and no anchor, alias or tag of YAML.')
     expect(section).toContain('A file that breaks one of these is not opened, and the message names what is wrong and the line where it stands.')
     // The sections of the page name no figure: the bound stands in the table.
@@ -60,7 +62,7 @@ describe('what SECURITY.md says of a definition file', () => {
     expect(said).toContain(
       `A file of up to ${megabytes(DEFINITION_BOUNDS.fileBytes)} is read as text, line by line: up to ${counted(READ_BOUNDS.letters)} letters, ${counted(READ_BOUNDS.lines)} lines, ${counted(READ_BOUNDS.entries)} entries in one place and ${counted(READ_BOUNDS.levels)} levels inside one another.`,
     )
-    expect(said).toContain(`Up to ${shapes} shapes and ${counted(READ_BOUNDS.connectors)} connectors open; a file with more is not opened.`)
+    expect(said).toContain(`Up to ${shapes} shapes and ${counted(READ_BOUNDS.connectors)} connectors open; a file with more slots and forms, or with more connectors, is not opened, and a standing check that finds no room is left out and counted.`)
     expect(said).toContain(
       `A shape keeps a label of up to ${counted(READ_BOUNDS.label)} letters and up to ${counted(READ_BOUNDS.facts)} facts, each with a name of up to ${counted(READ_BOUNDS.factName)} letters and a text of up to ${counted(READ_BOUNDS.factValue)}.`,
     )

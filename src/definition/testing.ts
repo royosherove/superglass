@@ -179,3 +179,49 @@ export function madeDrawing(random: () => number): object[] {
   if (some(0.5)) shape('relay', 'abstract-slot', 'Mail relay', 900, { is: 'external-service', kind: 'mail-relay', about: 'Sends the mail.' })
   return ops
 }
+
+/**
+ * A made-up drawing of the made-up map with what a file holds beyond its slots, as the operations that make it: a
+ * card that names values of axes, a need for every slot and what is preferred; a gate and a slot of the product
+ * that differ along an axis and state what differs there; and standing checks, one of each check of the map.
+ */
+export function madeScopedDrawing(random: () => number): object[] {
+  const ops: object[] = []
+  const some = (chance: number): boolean => random() < chance
+  let east = 0
+  const shape = (id: string, concept: string, label: string, z: number, facts: Record<string, string>): void => {
+    ops.push({ op: 'addShape', id, concept, label, position: { x: 300 * east++, z }, factory: { facts } })
+  }
+  const environment = oneOf(random, ['dev', 'staging', 'night-shift'])
+  const lane = oneOf(random, ['docs', 'mending'])
+  const [laned, forAll, differs] = [some(0.7), some(0.6), some(0.7)]
+  shape('card', 'abstract-definition', oneOf(random, ['Parcel desk', 'Night shift']), -300, {
+    [`scopes.environment.${environment}`]: '{}',
+    ...(some(0.4) ? { 'scopes.region.north': '{}' } : {}),
+    ...(laned ? { [`scopes.lane.${lane}`]: `{ change: ${oneOf(random, ['documentation', 'small-repair'])} }` } : {}),
+    ...(forAll ? { 'constraints.data-residency': oneOf(random, ['eu', 'none']) } : {}),
+    ...(some(0.5) ? { prefer: 'data-residency' } : {}),
+  })
+  shape('intake', 'abstract-station-intake', 'Intake', 0, {})
+  shape('merge', 'abstract-gate-merge', 'Merge gate', 0, { 'needs.mode': 'human-on-exception', ...(laned ? { per: 'lane', [`scopes.lane.${lane}`]: '{ needs: { mode: automated } }' } : {}) })
+  shape('pack', 'abstract-slot', 'Pack', 0, { is: 'open-station', about: 'Packs the parcel.' })
+  ops.push({ op: 'connect', from: 'intake', to: 'merge' }, { op: 'connect', from: 'merge', to: 'pack' })
+  shape('uploads', 'abstract-slot', 'Uploads', 900, {
+    is: 'durable-store',
+    'needs.retention': '30 d',
+    holds: 'parcel-data',
+    ...(differs ? { per: 'environment', [`scopes.environment.${environment}`]: `{ needs: { retention: ${oneOf(random, ['60 d', '7 d'])} } }` } : {}),
+  })
+  if (some(0.5)) shape('binding', 'abstract-gate-binding-change', 'Binding gate', 300, { 'needs.mode': 'human-approves' })
+  const check = (label: string, facts: Record<string, string>): void => {
+    if (some(0.7)) shape(label.toLowerCase().replaceAll(' ', '-'), 'abstract-slot', label, 1200, { ...facts, ...(some(0.3) ? { about: `${label}, at all times.` } : {}) })
+  }
+  check('Gate holds', { check: 'gate-not-looser', 'on-break': 'refuse' })
+  check('A person decides', { check: 'person-decides', 'with.when': '[no-way-back, open-incident]', 'on-break': 'refuse' })
+  check('Tried first', { check: 'tried-as', 'with.slots': '[product.uploads, line]', 'with.kinds': 'canary', 'on-break': 'propose' })
+  check('Fresh evidence', { check: 'evidence-fresh', 'with.max-age': '90 d', 'with.environment': environment, every: '1 d', 'on-break': 'propose' })
+  if (forAll) check('Kept inside', { check: 'bound-inside', 'with.boundary': 'data-residency', 'with.holds': 'parcel-data', 'on-break': 'stop' })
+  check('Evidence held', { check: 'evidence-held', 'with.holds': 'parcel-data', 'on-break': 'propose-and-page' })
+  check('Releases hold', { check: 'releases-hold', 'with.failed-max': '3', 'with.needs': '[retention]', every: '12 h', 'on-break': 'stop' })
+  return ops
+}

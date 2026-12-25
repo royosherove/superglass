@@ -619,9 +619,10 @@ the table:
   with the file, what was left out and the name of the file. Its report holds no text from inside the file.
 - An agent's tool takes only a file whose name ends as one of these formats, and follows no link to a file
   that ends otherwise. The diagram that it makes holds the file's words as labels, what a factory
-  definition file says of a slot as the facts of its shape, and the messages of a sequence diagram as the
-  captions of its story, with the notes and the heads of the blocks of a Mermaid or PlantUML file and the
-  dividers of a PlantUML file, so an agent that may use the tool can read such files on this computer.
+  definition file says of its head, of a slot and of a standing check as the facts of their shapes, and
+  the messages of a sequence diagram as the captions of its story, with the notes and the heads of the
+  blocks of a Mermaid or PlantUML file and the dividers of a PlantUML file, so an agent that may use the
+  tool can read such files on this computer.
 
 | Format | What is read, and the limits |
 | --- | --- |
@@ -633,7 +634,7 @@ the table:
 | Excalidraw | A file of up to 32 MB. Pictures inside the file are never unpacked, and a line of more than 64 points (a drawing by hand) is skipped before the file is parsed. What is left may be 8 MB and may hold 1,000 shapes and 1,000 connectors. No link or web embed is opened, and no address of a link, a picture or an embed from the file is kept in the diagram. An address typed as a text or as the name of a frame stays as plain words and is never opened. |
 | Gliffy | A file of up to 32 MB with up to 1,000 shapes and 1,000 connectors. The part of the file that carries its pictures and drawings is skipped and never parsed, and up to 8 MB of the rest is read. A picture written anywhere else in the file is read as plain data with the rest and is never opened or kept. The address of a picture or of a link is not opened and not kept. |
 | Markdown | A file of 4 MB at the most is searched for fenced code blocks that are tagged as a diagram of a format in this table. Up to 1,000 such blocks are counted, and the first 8 are tried in their order until one opens. A block is read as a file of its own format is, within the limits of that format. No other part of the file is read as a diagram. The command line and an agent's tool do not look for fenced blocks: the command line reads a file that ends in `.md` or `.markdown` only where its first bytes are a diagram of a format in this table, as that diagram, and the tool takes no path that ends so. |
-| factory definition | A file of up to 6 MB is read as text, line by line: up to 2,000,000 letters, 50,000 lines, 10,000 entries in one place and 16 levels inside one another. Up to 1,000 shapes and 1,000 connectors open; a file with more is not opened. An anchor, an alias or a tag of YAML is refused, nothing in the file is run, and no file or address that it names is opened. A shape keeps a label of up to 10,000 letters and up to 24 facts, each with a name of up to 40 letters and a text of up to 200. The command line reads a file under any name whose first line says that it is a definition; an agent's tool takes only a path that ends in `.definition.yaml`. |
+| factory definition | A file of up to 6 MB is read as text, line by line: up to 2,000,000 letters, 50,000 lines, 10,000 entries in one place and 16 levels inside one another. Up to 1,000 shapes and 1,000 connectors open; a file with more slots and forms, or with more connectors, is not opened, and a standing check that finds no room is left out and counted. An anchor, an alias or a tag of YAML is refused, nothing in the file is run, and no file or address that it names is opened. A shape keeps a label of up to 10,000 letters and up to 24 facts, each with a name of up to 40 letters and a text of up to 200. The command line reads a file under any name whose first line says that it is a definition; an agent's tool takes only a path that ends in `.definition.yaml`. |
 
 ## What Superglass reads from a draw.io file
 

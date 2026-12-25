@@ -81,7 +81,7 @@ const whole = (digits: string): Line => ({ kind: 'text', text: digits, quoted: f
 const SLOT_KEYS: readonly string[] = Object.values(SLOT)
 const inSlotOrder = ([one]: Pair, [other]: Pair): number => SLOT_KEYS.indexOf(one) - SLOT_KEYS.indexOf(other)
 /** Whether the card can name a value of an axis so: an id of a name's length that no reader takes for another word. */
-const isValueName = (value: string): boolean => asKey(value) === value && value !== 'default' && !KEPT_WORDS.has(value) && value.length <= MOST.key
+export const isValueName = (value: string): boolean => asKey(value) === value && value !== 'default' && !KEPT_WORDS.has(value) && value.length <= MOST.key
 
 /** The drawing as a definition file; or, in one sentence, why none is written. */
 export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Handed): Written | { readonly refused: string } {

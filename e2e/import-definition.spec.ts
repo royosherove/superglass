@@ -16,6 +16,8 @@ const FILE = 'one-station-filled-two-ways.definition.yaml'
 const DRAWING = 'One station, filled two ways'
 /** The first kept file: a line, a platform under it and a product under that. */
 const KEPT_FIRST = readFileSync(new URL('../src/definition/kept/first.definition.yaml', import.meta.url), 'utf8')
+/** The second kept file: the first with scopes, standing checks and the gate for a change of a binding. */
+const KEPT_SECOND = readFileSync(new URL('../src/definition/kept/second.definition.yaml', import.meta.url), 'utf8')
 /** A picture of one dot, in base64. */
 const DOT = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
 
@@ -118,6 +120,16 @@ for (const [ui, shell] of [
     // Where the shape is in hand after the list, one click on an empty place of the stage lays it.
     await page.mouse.click(760, 440)
     await expect.poll(() => layersSaid(page, 'Verify'), { timeout: 60_000 }).toEqual({ inHand: 'Line', under: ['Line'] })
+    expect(errors).toEqual([])
+  })
+
+  test(`in ${ui} a definition file with scopes and standing checks opens by Open diagram with nothing left out, has the layer Line in hand and its standing checks on the lowest layer, and is saved again as the same file`, async ({ page }) => {
+    const errors = await openApp(page, `sample=tiny&mode=2d&shell=${shell}`)
+    await openByKeys(page, 'second.definition.yaml', KEPT_SECOND)
+    await expect(said(page, shell, 'second.definition.yaml')).toContainText(opened('second.definition.yaml'), { timeout: 60_000 })
+    await expect.poll(() => layersSaid(page, 'Fresh evidence'), { timeout: 60_000 }).toEqual({ inHand: 'Line', under: ['Standing checks'] })
+    expect(await page.evaluate(() => (window.__app.useDoc.getState().doc.layers as Array<{ name: string }>).map((layer) => layer.name))).toEqual(['Standing checks', 'Product', 'Platform', 'Line'])
+    expect((await saveDefinitionByKeys(page)).text).toBe(KEPT_SECOND)
     expect(errors).toEqual([])
   })
 }

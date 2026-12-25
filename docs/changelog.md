@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A factory definition file opens whole. Its constraints, its preferences and the values of its
+  scopes open as facts of the card, what a slot states differently for a value as a fact of that
+  slot, and each standing check as a shape on a layer named Standing checks. Save the definition
+  again and the file holds them.
 - The dashes of a connector can be set moving by hand. Select a dashed or dotted connector: a new
   row "Moving dashes" under Dashes switches its moving dashes on and off. The row shows only for
   such a line. If you make a moving line solid, the row stays and says that a solid line has no

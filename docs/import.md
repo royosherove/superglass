@@ -196,7 +196,7 @@ under that name, and reads it as that diagram. The agent's tool takes no path th
 
 A factory definition file is the file that the command "Save the definition as a file" writes. Its name ends
 in `.definition.yaml`. It opens again as a drawing in a tab of its own: the card, the line of stations and
-gates, the forms, the platform and the product.
+gates, the forms, the platform, the product and the standing checks.
 
 To try it, open a drawing of a factory and run "Save the definition as a file". Then open the saved file:
 choose it in "Open diagram", drop it on the drawing by itself, run `superglass new --from` with it, or let
@@ -207,8 +207,12 @@ drop while you hold Alt.
 Saving the opened drawing again writes the file as it was, where Superglass wrote the file and nothing was
 left out. The drawing is named as the `name` line of the file says, and the answer of
 `superglass new --from` repeats that name. If the file had no `name` line, the drawing is named after the
-file, and the file saved again gains that line. The scopes, the constraints, the preferences and the standing checks of a file
-are counted in the message after opening and are not drawn yet, so a file saved again does not hold them.
+file, and the file saved again gains that line.
+
+The constraints, the preferences and the values of the scopes of a file open as facts of the card, and what
+a slot states differently for one of those values opens as a fact of that slot. Each standing check opens as
+a shape of its own on a layer named Standing checks, below the others. A file saved again holds them. A part
+that could not be drawn is counted in the message after opening.
 
 You can change the file by hand. Keep it as Superglass writes it: blanks and no tabs before a line, two
 blanks for each level, each key once in its place, each text on one line, and no anchor, alias or tag of
