@@ -13,7 +13,7 @@
 //                 for what works, a tab for one piece of work or one document, slots for a queue, two layers
 //                 for a store
 //   the edge      whole, or dashed for what lives for one run
-//   the sign      which concept it is: one glyph from scripts/themes/glyphs.json (shared by the generated
+//   the sign      which concept it is: one glyph from src/art/signs.json (shared by the generated
 //                 themes); a person is the figure, with the sign of the role beside it
 //
 // The footprint follows from the kind (two formats, and a third for a person with a role), so it says nothing.
@@ -606,7 +606,7 @@ for (const concept of defaults.CONCEPTS) {
   if (own && own[0] === tabled) problems.push(`${id}: GLYPH_OF repeats the shared table's "${tabled}": delete the row`)
   const name = own?.[0] ?? tabled
   if (!name) {
-    problems.push(`${id}: no glyph in scripts/themes/glyphs.json`)
+    problems.push(`${id}: no glyph in src/art/signs.json`)
     continue
   }
   // A person is the figure; a role's sign stands beside it. Every other tile has its one sign.

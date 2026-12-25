@@ -1890,8 +1890,7 @@ fine marks lying on top. The shape's name is a caption below it (`KINDS.art.labe
   catalogue and the shared table of signs, `src/art/signs.json`: one sign for each concept, with its reason,
   which `check-glyphs.mjs` checks and `glyph-sheet.mjs` draws as a sheet; beside the three generators stand
   what one words its grammar with, `notation-grammar.mjs` and `schematic-style.mjs`, draws a sign from,
-  `slate-glyph.mjs`, and measures with, `slate-measure.mjs` and `schematic-squint.mjs`;
-  no generator reads `scripts/themes/glyphs.json`),
+  `slate-glyph.mjs`, and measures with, `slate-measure.mjs` and `schematic-squint.mjs`),
   `pictograms`, `factory-floor`,
   `silhouettes`, `hand-drawn` (the Pictograms drawn again by the pen of `src/freehand`: `scripts/themes/hand-drawn.mjs`
   writes it whole), and `classic`. A zone concept never becomes a picture. The size

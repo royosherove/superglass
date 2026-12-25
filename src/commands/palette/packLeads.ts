@@ -1,6 +1,7 @@
-import { conceptById, SHIPPED_PACKS } from '../../model/defaults'
+import { conceptById } from '../../model/defaults'
 import { chooseShell } from '../../store/shellChoice'
 import type { Shell } from '../../store/shellChoice'
+import { ofAPackAfter } from '../../testing/cameAfterAPack'
 import { MAKER_SHAPES } from '../../testing/makerPacks'
 import { libraryEntries, searchLibrary } from '../../ui/rail/library'
 import { fold } from '../fuzzy'
@@ -23,22 +24,13 @@ import { listed } from './testkit'
 const MAKERS_SHAPES: ReadonlySet<string> = new Set(MAKER_SHAPES.map((shape) => shape.id))
 /** The five shapes for measures and limits of the pack "Architecture" (builtin/architecture), which came after the pack "Network": a walk of an older pack reads none of them either. */
 const MEASURES: ReadonlySet<string> = new Set(['gauge', 'metric', 'counter', 'rate', 'threshold'])
-/** The packs that came last, the ten shapes of the pack "Files and programs" (builtin/programs) after the measures. A walk of an older pack reads no shape of them, in the list as it is now either: what that walk says is what its pack moved. */
-/** The sixteen shapes of the pack "Data platforms" (builtin/data-platforms), which came after the pack "Files and programs": their ids share no beginning, so they are read from the pack. */
-const DATA_PLATFORMS: ReadonlySet<string> = new Set(SHIPPED_PACKS.find((pack) => pack.id === 'data-platforms')?.shapes.map((shape) => shape.id))
-/** The seven shapes of the pack "Threat modelling" (builtin/threat), which came after the pack "Data platforms": every id begins `threat-`. */
-/** The four shapes of the pack "Incident response" (builtin/incident), which came after the pack "Threat modelling": every id begins `incident-`. */
-/** The ten shapes of the pack "Data parts" (builtin/data-parts), which came after the pack "Incident response": every id begins `data-parts-`. */
-/** The four shapes of the pack "Identity parts" (builtin/identity-parts), which came after the pack "Data parts": every id begins `identity-parts-`. */
-const ofThePackThatCameLast = (shape: string): boolean =>
-  shape.startsWith('net-') ||
-  MEASURES.has(shape) ||
-  shape.startsWith('programs-') ||
-  DATA_PLATFORMS.has(shape) ||
-  shape.startsWith('threat-') ||
-  shape.startsWith('incident-') ||
-  shape.startsWith('data-parts-') ||
-  shape.startsWith('identity-parts-')
+const ofAPackAfterTheMakers = ofAPackAfter('gcp')
+/**
+ * Whether a shape came after the services of the cloud makers: a measure, or a shape of a pack that the order of arrival (`CAME_LATER` of
+ * src/model/arrivals.ts) names after the last pack of a maker. A walk of an older pack reads no shape of them, in the list as it is now either: what
+ * that walk says is what its pack moved. A pack that is new is named in that order and needs no line here.
+ */
+const ofThePackThatCameLast = (shape: string): boolean => MEASURES.has(shape) || ofAPackAfterTheMakers(shape)
 const shapeCameLater = (shape: string): boolean => MAKERS_SHAPES.has(shape) || ofThePackThatCameLast(shape)
 const shapeOf = (command: Command): string => command.id.replace('insert.concept.', '')
 const cameLater = (command: Command): boolean => shapeCameLater(shapeOf(command))

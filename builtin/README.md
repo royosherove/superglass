@@ -312,7 +312,7 @@ screen).
 
 Three sets are written whole by a generator and never by hand: `notation`, `schematic` and `slate`
 (`node scripts/themes/<set>.mjs`, from the catalogue and the shared table of signs,
-`scripts/themes/glyphs.json`; a second run changes nothing). The generator writes the small file too. Each has
+`src/art/signs.json`; a second run changes nothing). The generator writes the small file too. Each has
 its grammar in words, the `GRAMMAR.md` in its pack: Notation's generator writes it at every run, Schematic's
 prints it (`node scripts/themes/schematic.mjs --style > builtin/schematic/GRAMMAR.md`), and Slate's is written
 by hand.

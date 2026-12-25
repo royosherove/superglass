@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A line that the server sends to a speech service now goes without more kinds of keys and tokens:
+  keys of more services, a key hidden behind characters that draw nothing, a long run of letters and
+  digits that is no word, and a key split over two lines. One sentence is spoken in their place. This
+  matters only where you started the server with your own ElevenLabs key, and the check is still a
+  help, not a promise.
 - `superglass doctor` waits 15 seconds at the most for a server to say which agents it has, then
   says so in one line and goes on; `superglass start` waits the same. In the report of `doctor`,
   every name, note and folder that a server answers stands on the line of its own check.

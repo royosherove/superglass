@@ -10,6 +10,7 @@ import { readCopiedShape } from '../packs/copied'
 import { copiedShapeId } from '../packs/id'
 import type { ShapeLists } from '../packs/shape'
 import { shippedPacks } from '../packs/shipped'
+import { ofAPackAfter } from '../testing/cameAfterAPack'
 import { cloudMakers } from './cloudMakers'
 import { conceptById, conceptLook, CONCEPTS, createDocument, createNode, KINDS, SHIPPED_PACKS } from './defaults'
 import type { ConceptSpec } from './defaults'
@@ -76,9 +77,10 @@ describe('the shapes of the pack "Data parts"', () => {
     expect(cloudMakers().map((maker) => maker.id)).not.toContain('data-parts')
   })
 
-  it('stand last in Architecture but for the shapes of the pack "Identity parts", which came later, each under its name, which is its label, with its outline and the colour of the pack, and smaller than a Table', () => {
+  it('stand last in Architecture but for the packs that came later, each under its name, which is its label, with its outline and the colour of the pack, and smaller than a Table', () => {
     for (const { id, name, kind, width } of SHAPES) expect(concept(id), id).toMatchObject({ name, label: name, group: 'Architecture', kind, style: { fill: FILL }, size: { width, depth: 60 } })
-    expect(CONCEPTS.filter((spec) => spec.group === 'Architecture' && !spec.id.startsWith('identity-parts-')).map((spec) => spec.id).slice(-IDS.length)).toEqual(IDS)
+    const cameLater = ofAPackAfter('data-parts')
+    expect(CONCEPTS.filter((spec) => spec.group === 'Architecture' && !cameLater(spec.id)).map((spec) => spec.id).slice(-IDS.length)).toEqual(IDS)
     const table = { ...KINDS[concept('table').kind].size, ...concept('table').size }
     for (const { id } of SHAPES) {
       const size = { ...KINDS[concept(id).kind].size, ...concept(id).size }

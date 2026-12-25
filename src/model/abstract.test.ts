@@ -6,7 +6,7 @@ import signs from '../art/signs.json'
 import { fallbackTile } from '../art/tile'
 import { wearsPictureOf } from '../art/wears'
 import { shippedPacks } from '../packs/shipped'
-import { MAKER_SHAPES } from '../testing/makerPacks'
+import { ofAPackAfter } from '../testing/cameAfterAPack'
 import { libraryEntries, searchLibrary } from '../ui/rail/library'
 import { conceptById, conceptLook, CONCEPTS, SHIPPED_PACKS } from './defaults'
 import type { ConceptSpec } from './defaults'
@@ -59,13 +59,12 @@ describe('the shapes of the pack "Abstract bindings"', () => {
     expect(CONCEPTS.filter((spec) => spec.id.startsWith('abstract-')).map((spec) => spec.id)).toEqual(IDS)
   })
 
-  it('stand at the end of Architecture, before the services of a cloud maker and the shapes of the packs "Network", "Files and programs", "Data platforms", "Threat modelling", "Incident response", "Data parts" and "Identity parts", each under its name and its label, with the outline and the colour of its kind', () => {
+  it('stand at the end of Architecture, before the shapes of the packs that came after the pack "Cloud", each under its name and its label, with the outline and the colour of its kind', () => {
     for (const { id, name, label, kind, fill } of SHAPES) {
       expect(concept(id), id).toMatchObject({ name, label, group: 'Architecture', kind, style: { fill } })
     }
-    const ofAMaker = new Set(MAKER_SHAPES.map((shape) => shape.id))
-    const ofDataPlatforms = new Set(SHIPPED_PACKS.find((pack) => pack.id === 'data-platforms')?.shapes.map((shape) => shape.id))
-    expect(CONCEPTS.filter((spec) => spec.group === 'Architecture' && !ofAMaker.has(spec.id) && !spec.id.startsWith('net-') && !spec.id.startsWith('programs-') && !ofDataPlatforms.has(spec.id) && !spec.id.startsWith('threat-') && !spec.id.startsWith('incident-') && !spec.id.startsWith('data-parts-') && !spec.id.startsWith('identity-parts-')).map((spec) => spec.id).slice(-IDS.length)).toEqual(IDS)
+    const cameAfterCloud = ofAPackAfter('cloud')
+    expect(CONCEPTS.filter((spec) => spec.group === 'Architecture' && !cameAfterCloud(spec.id)).map((spec) => spec.id).slice(-IDS.length)).toEqual(IDS)
   })
 
   it('name none of twenty makers and products in a name, a label, a hint or the words they are found by', () => {

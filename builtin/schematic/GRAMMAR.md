@@ -8,11 +8,11 @@ a picture, and each has one channel of its own:
 | **Frame** (the outline) | what the thing is | the catalogue's kind, else the family (`KIND_FRAME`, `FAMILY`, `FRAME_OF`) |
 | **Pen** (the line's colour, and its plate) | who does the work | the family, with a written list of exceptions (`FAMILY`, `WHO_OF`) |
 | **Line** (solid or dashed) | how long it lives | a written list (`TRANSIENT`) |
-| **Sign** (the symbol inside) | which one it is | `scripts/themes/glyphs.json`, shared by every generated set; this set's own rules where it draws another (`KINDS`, `NEVER_DRAWN`, `SIGNS_BY_RULE`) |
+| **Sign** (the symbol inside) | which one it is | `src/art/signs.json`, shared by every generated set; this set's own rules where it draws another (`KINDS`, `NEVER_DRAWN`, `SIGNS_BY_RULE`) |
 
 Made by `scripts/themes/schematic.mjs` into `builtin/schematic/iconSet/` (196 files, 183 KB; no two files are the same,
 and 194 pictures differ by frame, pen, line or sign); no file is drawn by hand. A new concept needs a line in
-glyphs.json and nothing in the generator, unless one of the checks below stops the run and says which rule its
+signs.json and nothing in the generator, unless one of the checks below stops the run and says which rule its
 sign breaks.
 
 ## The picture, back to front

@@ -17,12 +17,12 @@
 //   PEN     who does the work     plain code (slate), a model (green), a person (orchid); the family says, the
 //                                 exceptions are in WHO_OF; three concepts are a fault (red)
 //   LINE    how long it lives     dashed for what lives for one run (TRANSIENT), else solid
-//   SIGN    which one it is       scripts/themes/glyphs.json, shared by every generated theme; where this set
+//   SIGN    which one it is       src/art/signs.json, shared by every generated theme; where this set
 //                                 draws another sign, a rule says why (KINDS, NEVER_DRAWN, SIGNS_BY_RULE)
 //
 // The grammar in words is this generator's too: scripts/themes/schematic-style.mjs holds the sentences and
 // --style prints them with the tables and the measures of the run, so the text cannot fall behind the pack. A
-// new concept needs a line in glyphs.json and nothing here, unless a check below stops the run and says which
+// new concept needs a line in signs.json and nothing here, unless a check below stops the run and says which
 // rule its sign breaks.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -891,7 +891,7 @@ function reading(concept, signs) {
   const who = WHO_OF[concept.id]?.[0] ?? family.who
   const transient = concept.id in TRANSIENT
   const named = signs[concept.id]?.glyph
-  if (!named) throw new Error(`scripts/themes/glyphs.json names no glyph for "${concept.id}"`)
+  if (!named) throw new Error(`src/art/signs.json names no glyph for "${concept.id}"`)
   const sign = SIGN_OF[concept.id]?.[0] ?? NEVER_DRAWN[named]?.[0] ?? named
   if (!(frame in FRAMES) || !(frame in HEIGHT)) throw new Error(`"${frame}" is no frame (${concept.id})`)
   if (!(who in PENS)) throw new Error(`"${who}" is no pen (${concept.id})`)
@@ -1021,7 +1021,7 @@ for (const [kind, { of }] of Object.entries(KINDS)) for (const id of of) if (kin
 for (const id of Object.keys(SIGN_OF)) {
   const rules = Object.entries(SIGNS_BY_RULE).filter(([, lines]) => id in lines)
   if (rules.length > 1) fail(`${id} has ${rules.length} lines in SIGNS_BY_RULE: one of them`)
-  if (signs[id]?.glyph === SIGN_OF[id][0]) fail(`${id}: SIGNS_BY_RULE gives it "${SIGN_OF[id][0]}", which is what glyphs.json says: take the line out`)
+  if (signs[id]?.glyph === SIGN_OF[id][0]) fail(`${id}: SIGNS_BY_RULE gives it "${SIGN_OF[id][0]}", which is what signs.json says: take the line out`)
 }
 for (const concept of concepts) if (concept.group === 'Harnesses' && !kindOf.has(concept.id)) fail(`${concept.id} is a harness with no kind: name it in KINDS`)
 

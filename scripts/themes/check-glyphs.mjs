@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Checks scripts/themes/glyphs.json: the glyph of every concept in the generated shape themes.
+// Checks src/art/signs.json: the glyph of every concept in the generated shape themes.
 //
 //   node scripts/themes/check-glyphs.mjs [<another table.json>]
 //

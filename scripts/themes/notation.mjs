@@ -16,7 +16,7 @@
 // Nothing is drawn by hand. A picture is a CONTAINER (who does the work, or what the thing is) in the colour of
 // its SIDE of the factory, with at most one white sign. The container and the side follow from the catalogue
 // (src/model/defaults.ts: the concept's family and its basic shape) by the rules below; the sign comes from
-// scripts/themes/glyphs.json, which every generated theme shares; the footprint starts from the concept's
+// src/art/signs.json, which every generated theme shares; the footprint starts from the concept's
 // picture in `tiles`, which existing diagrams are laid out for. The glyphs are lucide's (ISC License,
 // (c) Lucide Contributors). The pictures that these rules do not make are the rows of drawn-as.mjs: each is the
 // picture that this file makes for another shape, with its face in the shape's own colour.
@@ -39,7 +39,7 @@
 //   - a colour stands under 3 : 1 on the navy or on paper, or white under 4.5 : 1 on a colour,
 //   - a container stands at a height that is not a rung of LADDER,
 //   - the theme's description is longer than the two lines the app shows of it (DESCRIPTION_MOST),
-//   - a concept with a picture in `tiles` has no sign in glyphs.json.
+//   - a concept with a picture in `tiles` has no sign in signs.json.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -217,7 +217,7 @@ const NEVER_DRAWN = {
 const TURNED = new Set(['split', 'merge'])
 
 /**
- * Signs this theme takes otherwise than scripts/themes/glyphs.json says (null: no sign), each with its reason.
+ * Signs this theme takes otherwise than src/art/signs.json says (null: no sign), each with its reason.
  * A container that already is the sign carries none: the plain member of its class.
  */
 const SIGNS = {
@@ -969,7 +969,7 @@ for (const concept of defaults.CONCEPTS) {
   const kind = defaults.KINDS[concept.kind]
   const container = containerOf(concept)
   const side = ROWS[concept.id]?.side ?? family.side
-  if (!(concept.id in table) && !(concept.id in SIGNS)) problems.push(`${concept.id}: no sign in glyphs.json`)
+  if (!(concept.id in table) && !(concept.id in SIGNS)) problems.push(`${concept.id}: no sign in signs.json`)
   const name = concept.id in SIGNS ? SIGNS[concept.id].sign : (table[concept.id]?.glyph ?? null)
   // One rung up where the catalogue stands a concept at least half as tall again as its basic shape, one rung
   // down where it stands it at half or less: what leads or never stops, and what lives for one run.
@@ -982,7 +982,7 @@ const byId = new Map(concepts.map((c) => [c.id, c]))
 /** The zones of the catalogue: the app keeps each a region, so none has a picture. */
 const zones = defaults.CONCEPTS.filter((concept) => concept.kind === 'zone').length
 for (const id of [...Object.keys(ROWS), ...Object.keys(SIGNS)]) if (!byId.has(id)) problems.push(`${id}: a row for a concept that has no picture`)
-for (const [id, row] of Object.entries(SIGNS)) if (row.sign !== null && table[id]?.glyph === row.sign) problems.push(`${id}: SIGNS gives it "${row.sign}", which is what glyphs.json says: take the row out`)
+for (const [id, row] of Object.entries(SIGNS)) if (row.sign !== null && table[id]?.glyph === row.sign) problems.push(`${id}: SIGNS gives it "${row.sign}", which is what signs.json says: take the row out`)
 
 /* ============================================================== the checks */
 
@@ -1284,7 +1284,7 @@ console.log(`  one weight: the median line is ${median.toFixed(0)} units, the ba
 console.log(`  kept outside the band, each with its reason (${asItIs.length}):\n${asItIs.join('\n')}`)
 const thin = byLine.filter((name) => measured.get(name).ink < 0.16)
 console.log(`  inking under 16% of their square at 40% (${thin.length}): ${thin.map((name) => `${name} ${(measured.get(name).ink * 100).toFixed(0)}%`).join(', ')}`)
-console.log(`  taken otherwise than glyphs.json says (${Object.keys(SIGNS).length}): ${Object.entries(SIGNS).map(([id, s]) => `${id} = ${s.sign ?? 'none'}`).join(', ')}`)
+console.log(`  taken otherwise than signs.json says (${Object.keys(SIGNS).length}): ${Object.entries(SIGNS).map(([id, s]) => `${id} = ${s.sign ?? 'none'}`).join(', ')}`)
 console.log(`\nThe same sign is the same thing, in two roles (${sameSign.length} signs):\n${sameSign.join('\n')}`)
 console.log(`\nA harness's sign says its kind:\n${harnessLines.join('\n')}`)
 console.log(`\nOne picture but for the colour, on purpose (${butColour.length}; any other stops the run):\n${butColour.join('\n')}`)

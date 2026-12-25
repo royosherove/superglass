@@ -2,7 +2,7 @@
 
 One quiet slate tile, one white line sign, one band of colour. Every picture in `builtin/slate/iconSet/` is
 written by `node scripts/themes/slate.mjs` from the catalogue (`src/model/defaults.ts`), the shared glyph table
-(`scripts/themes/glyphs.json`) and a few short tables in the script; nothing is drawn by hand. The script's two
+(`src/art/signs.json`) and a few short tables in the script; nothing is drawn by hand. The script's two
 helpers are `scripts/themes/slate-glyph.mjs` (a lucide icon as one placed path, and what it measures) and
 `scripts/themes/slate-measure.mjs` (colour distances, a glyph's ink, how alike two glyphs are at 40%). The
 set's page, [README.md](README.md), says how many shapes this set draws with a picture of its own and how the
@@ -150,7 +150,7 @@ stands 8 lower: `ephemeral-agent`, `agent-session`, `short-term-memory`, `previe
 
 ## The sign
 
-- One lucide icon per concept from `scripts/themes/glyphs.json`, the table shared by the generated themes.
+- One lucide icon per concept from `src/art/signs.json`, the table shared by the generated themes.
   White line, never filled, round ends, 48 units (lucide's grid doubled, so its own line weight: 4).
 - It stands in the middle of the plate that shows, between the edge and the band: at the same height in every
   tile of one depth, a store's included. Its ink keeps at least 8 units (two lines) from the edge line and

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Draws the glyph table (scripts/themes/glyphs.json) as a sheet, family by family, and screenshots it.
+// Draws the glyph table (src/art/signs.json) as a sheet, family by family, and screenshots it.
 //
 //   node scripts/themes/glyph-sheet.mjs [--out tmp/themes-pro/glyphs/sheet.png] [--pieces 4] [--table <file.json>]
 //

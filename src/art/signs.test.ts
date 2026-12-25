@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { glyphNodes } from '../glyphs'
@@ -8,7 +8,7 @@ import signs from './signs.json'
 import { KEPT } from './testing/setSizes'
 
 /**
- * The table of signs every generated set shares (./signs.json: it was scripts/themes/glyphs.json), and the
+ * The table of signs every generated set shares (./signs.json), and the
  * signs the app's own glyph set has
  * no drawing for (./signGlyphs.ts).
  */
@@ -33,12 +33,6 @@ describe('the table of signs', () => {
     const strokes = nodes.flatMap(([tag, attrs]) => (tag === 'path' ? [/^M([\d.]+) ([\d.]+)([hv])[\d.]+$/.exec(attrs.d)] : [])).filter((stroke) => stroke !== null)
     expect(strokes.some(([, , y, way]) => way === 'h' && Number(y) > top && Number(y) < bottom)).toBe(true)
     expect(strokes.some(([, x, , way]) => way === 'v' && Number(x) > left && Number(x) < right)).toBe(true)
-  })
-
-  // The table moved into the app. Until the old file is taken out at the seat's cut the
-  // two are ONE table in two places: this fails the moment they differ, and goes with the old file.
-  it.skipIf(!existsSync(path('../../scripts/themes/glyphs.json')))('is byte for byte the file it came from, while that file is still there', () => {
-    expect(readFileSync(path('./signs.json'), 'utf8')).toBe(readFileSync(path('../../scripts/themes/glyphs.json'), 'utf8'))
   })
 })
 

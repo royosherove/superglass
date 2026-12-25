@@ -8,6 +8,7 @@ import signs from '../art/signs.json'
 import { fallbackTile } from '../art/tile'
 import { wearsPictureOf } from '../art/wears'
 import { shippedPacks } from '../packs/shipped'
+import { ofAPackAfter } from '../testing/cameAfterAPack'
 import { MAKER_SHAPES } from '../testing/makerPacks'
 import { libraryEntries, searchLibrary } from '../ui/rail/library'
 import { cloudMakers } from './cloudMakers'
@@ -57,9 +58,9 @@ describe('the shapes of the pack "Network"', () => {
 
   it('stand in Architecture after every older shape of it, the services of a cloud maker left out, each under its name, which is its label, with its outline and its colour', () => {
     for (const { id, name, kind, fill } of SHAPES) expect(concept(id), id).toMatchObject({ name, label: name, group: 'Architecture', kind, style: { fill } })
-    const ofDataPlatforms = new Set(SHIPPED_PACKS.find((pack) => pack.id === 'data-platforms')?.shapes.map((shape) => shape.id))
+    const cameAfterNetwork = ofAPackAfter('network')
     const ofAMaker = new Set(MAKER_SHAPES.map((shape) => shape.id))
-    const architecture = CONCEPTS.filter((spec) => spec.group === 'Architecture' && !ofAMaker.has(spec.id) && !spec.id.startsWith('programs-') && !ofDataPlatforms.has(spec.id) && !spec.id.startsWith('threat-') && !spec.id.startsWith('incident-') && !spec.id.startsWith('data-parts-') && !spec.id.startsWith('identity-parts-')).map((spec) => spec.id)
+    const architecture = CONCEPTS.filter((spec) => spec.group === 'Architecture' && !ofAMaker.has(spec.id) && !cameAfterNetwork(spec.id)).map((spec) => spec.id)
     expect(architecture.slice(-IDS.length)).toEqual(IDS)
   })
 

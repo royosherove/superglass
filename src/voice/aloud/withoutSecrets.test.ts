@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { seemsSecret } from '../../fromFile/secrets'
-import { LEFT_OUT, withoutSecrets } from './withoutSecrets'
+import { madeUp } from './testing/kindsByWays'
+import { LEFT_OUT, SECRET_NOT_READ, leftByFile, withoutSecrets } from './withoutSecrets'
 
 const MOST = 1000
 const signs = (text: string): number => [...text].length
@@ -96,20 +97,67 @@ describe('a text that a speech service is to read', () => {
     expect(withoutSecrets(key.join('\n'), MOST)).toBe(LEFT_OUT)
   })
 
-  it('is one sentence of 60 letters at the most, in one line', () => {
-    expect(LEFT_OUT.length).toBeLessThanOrEqual(60)
-    expect(LEFT_OUT).toMatch(/^[A-Z][^.\n]*\.$/)
+  it.each([
+    ['spoken', LEFT_OUT],
+    ['read', SECRET_NOT_READ],
+  ])('is one sentence of 60 letters at the most, in one line: the one that is %s', (_how, sentence) => {
+    expect(sentence.length).toBeLessThanOrEqual(60)
+    expect(sentence).toMatch(/^[A-Z][^.\n]*\.$/)
   })
 
-  it('asks the check once for a text with no find, once more for each line left out, and once a line at the most', () => {
-    const count = (text: string): number => {
-      const asked = { times: 0 }
-      withoutSecrets(text, 1_000_000, asked)
-      return asked.times
+  it('stops neither of its two sentences, alone and among other lines', () => {
+    for (const sentence of [LEFT_OUT, SECRET_NOT_READ]) {
+      expect(seemsSecret('', sentence)).toBeNull()
+      expect(withoutSecrets(sentence, MOST)).toBe(sentence)
+      expect(withoutSecrets(`First the builder.\n${sentence}\nThen the judge.`, MOST)).toBe(`First the builder.\n${sentence}\nThen the judge.`)
     }
-    expect(count('one\ntwo\nthree')).toBe(1)
-    expect(count(`one\n${STOPPED[7]}\nthree`)).toBe(2)
-    expect(count(Array.from({ length: 500 }, (_, at) => `api_key: ${SHORT}${at}`).join('\n'))).toBe(500)
+  })
+
+  /** The askings and the signs handed for a text: by the check of a file alone, and by the rounds of the answer after it. */
+  const work = (text: string): { alone: { times: number; signs: number }; rounds: { times: number; signs: number } } => {
+    const asked = { times: 0, signs: 0 }
+    withoutSecrets(text, 1_000_000, asked)
+    const alone = { times: 0, signs: 0 }
+    leftByFile(text, alone, alone)
+    return { alone, rounds: { times: asked.times - alone.times, signs: asked.signs - alone.signs } }
+  }
+
+  it('asks the check of a file alone of the text once and once more for each line that it leaves out, and then the answer once for a text with no find, once more after a line is left out, and once for five hundred lines that are each a find', () => {
+    const count = (text: string): number[] => [work(text).alone.times, work(text).rounds.times]
+    expect(count('one\ntwo\nthree')).toEqual([1, 1])
+    expect(count(`one\n${STOPPED[7]}\nthree`)).toEqual([2, 2])
+    expect(count(Array.from({ length: 500 }, (_, at) => `api_key: ${SHORT}${at}`).join('\n'))).toEqual([500, 1])
+  })
+
+  it('hands the checks in its rounds no more than eighty signs for each sign of a text, at 1,000, 16,000 and 64,000 signs: that work grows with the text and not with its square, and the check of a file alone is asked once a line at the most', () => {
+    /** As many lines of `line` as have `most` signs together, with `last` under them. */
+    const filled = (most: number, line: (at: number) => string, last: string[] = []): string => {
+      const lines: string[] = []
+      for (let at = 0, signs = 0; (signs += line(at).length + 1) <= most; at++) lines.push(line(at))
+      return [...lines, ...last].join('\n')
+    }
+    const makers: ((most: number) => string)[] = [
+      // Lines that are each a find of the check of a file.
+      (most) => filled(most, (at) => `api_key: ${SHORT}${at}`),
+      // Lines of hashes above one find.
+      (most) => filled(most, (at) => `- ${madeUp(40, 700 + at, '0123456789abcdef')}`, [STOPPED[7]]),
+      // The name of a secret above values of twelve signs.
+      (most) => `token:\n${filled(most, (at) => madeUp(12, 800 + at))}`,
+      // Pairs of lines, each pair one run over its break.
+      (most) => filled(most, (at) => madeUp(14, 900 + at)),
+      // Plain sentences, and one long line with no blank.
+      (most) => filled(most, () => 'First the builder, then the judge.'),
+      (most) => 'ab1-'.repeat(most >> 2),
+    ]
+    for (const make of makers) {
+      for (const most of [1_000, 16_000, 64_000]) {
+        const text = make(most)
+        const { alone, rounds } = work(text)
+        expect(text.length).toBeGreaterThan(most * 0.9)
+        expect(rounds.signs / text.length).toBeLessThanOrEqual(80)
+        expect(alone.times).toBeLessThanOrEqual(text.split('\n').length)
+      }
+    }
   })
 
   it('is never longer than the bound with the sentence counted: the end gives way at a whole word, to the character', () => {
