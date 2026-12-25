@@ -801,7 +801,7 @@ async function pdfOf(doc: ArchDocument, opts: PdfOptions, allAsPixels: boolean, 
     section.name,
     ...section.flat.layers.flatMap((l) => [l.name, ...l.shapes.flatMap((s) => [s.label?.text ?? '', ...(s.marks ?? []).map((mark) => mark.word)]), ...l.connectors.map((c) => c.label?.text ?? ''), ...l.homeLoops.flatMap((h) => (h.labels ?? []).map((label) => label.text)), ...(l.barWords ?? []).flatMap((words) => words.lines.map((line) => line.text))]),
   ])
-  const mono = sections.some((section) => section.flat.layers.some((layer) => layer.shapes.some((shape) => shape.label?.font === 'mono')))
+  const mono = sections.some((section) => section.flat.layers.some((layer) => [...layer.shapes, ...layer.connectors].some(({ label }) => label?.font === 'mono')))
   if (mono || texts.some((text) => !font.covers(text))) await loadCanvasFonts(mono)
 
   // The pages of every diagram, planned before any is drawn: links are made before the pages they lead to.

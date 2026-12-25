@@ -312,6 +312,12 @@ function staysOffBar(raw: Record<string, unknown>, left: string[]): boolean {
 /** What the small file of a set that comes with the app says of the set beside its contract: its place in a chooser, and how its lines are drawn. */
 const SAID_OF_SHIPPED_SET: readonly string[] = ['order', 'lines']
 
+/** The keys under "brings" for what no pack holds: a view and a rule are each a file of their own, added by a person. What stands under such a key is not read. */
+const ADDED_FROM_A_FILE: readonly string[] = ['views', 'rules']
+
+/** Said once of a file that names such a key, in fixed words: the two ways to add a file are worded as the card words them for a folder of extension files. */
+const NOT_IN_A_PACK = `Views and rules do not come in a pack: add each of their files with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>.`
+
 /** The kinds the file names that this app takes; what it leaves is said in `left`, what is written wrongly in `faults`. */
 function bringsOf(raw: unknown, kinds: readonly PackKind[], shipped: boolean, faults: string[], left: string[]): PackKind[] {
   if (!isRecord(raw)) {
@@ -320,8 +326,8 @@ function bringsOf(raw: unknown, kinds: readonly PackKind[], shipped: boolean, fa
   }
   const taken: PackKind[] = []
   for (const [kind, said] of Object.entries(raw)) {
-    if (kind === 'views') {
-      left.push(`This pack also brings a view. ${NAME.display} takes no view from a pack yet: nothing of a pack is run as code.`)
+    if (ADDED_FROM_A_FILE.includes(kind)) {
+      if (!left.includes(NOT_IN_A_PACK)) left.push(NOT_IN_A_PACK)
       continue
     }
     if (!isPackKind(kind, kinds)) {

@@ -1,8 +1,8 @@
 import { artworkFor } from '../art/registry'
 import { artFootprint } from '../art/relief'
 import { rotateLocal } from '../model/geometry'
-import { answersRadius, radiusDrawn } from '../model/radiusWord'
-import type { SaysRadius } from '../model/radiusWord'
+import { answersRadius, cornerHanded } from '../model/radiusWord'
+import type { CornerHanded, SaysCorner, SaysRadius } from '../model/radiusWord'
 import type { NodeItem, ShapeKind, Vec2 } from '../model/types'
 
 /**
@@ -26,7 +26,9 @@ function ellipsePoints(hw: number, hd: number, segments = 64): Vec2[] {
   return out
 }
 
-function roundedRectPoints(hw: number, hd: number, radius: number, cornerSegments = 6): Vec2[] {
+/** A rectangle with round corners, or, where they are `cut`, with a straight chord from where each arc would begin to where it would end. */
+function roundedRectPoints(hw: number, hd: number, radius: number, cut = false): Vec2[] {
+  const cornerSegments = cut ? 1 : 6
   const r = Math.max(0, Math.min(radius, hw, hd))
   if (r < 0.01) {
     return [
@@ -81,18 +83,47 @@ function cloudPoints(hw: number, hd: number, segments = 120): Vec2[] {
   return out
 }
 
+/** The size that corners handed in say: the radius, or the size of the cut. */
+function cornerSize(corner: CornerHanded | undefined): number | undefined {
+  return typeof corner === 'object' ? corner.size : corner
+}
+
 /**
- * Corner radius used for rounded boxes of a given footprint. `drawn` is the radius that the shape's own style
- * answers (`radiusDrawn`): the kinds that answer the word take it, at most half their short side, in place of
- * their own. With nothing handed in a zone keeps its corner of 14, or a fifth of its short side.
+ * Corner radius used for rounded boxes of a given footprint. `drawn` is what the shape's own style answers
+ * (`cornerHanded` of model/radiusWord.ts): the kinds that answer the word take its size, at most half their short
+ * side, in place of their own. With nothing handed in, and with a cut that says no size, a zone keeps its corner
+ * of 14, or a fifth of its short side. Where the corners are cut it is the size of the cut.
  */
-export function cornerRadius(kind: ShapeKind, width: number, depth: number, drawn?: number): number {
+export function cornerRadius(kind: ShapeKind, width: number, depth: number, drawn?: CornerHanded): number {
   const m = Math.min(width, depth)
-  if (answersRadius(kind) && drawn !== undefined && drawn > 0) return Math.min(drawn, m / 2)
+  const size = cornerSize(drawn)
+  if (answersRadius(kind) && size !== undefined && size > 0) return Math.min(size, m / 2)
   if (kind === 'roundedBox') return Math.min(16, m * 0.28)
   if (kind === 'zone') return Math.min(14, m * 0.2)
   if (kind === 'note' || kind === 'image') return Math.min(3, m * 0.1)
   return 0
+}
+
+/**
+ * How much is cut straight off each corner of a shape of this kind and size with these corners handed in. Nothing
+ * where none is cut: with a radius or nothing handed in, on a kind that does not answer the word, and where the
+ * corner is under a hundredth (a plain box that says no radius has nothing to cut).
+ */
+export function cutDrawn(kind: ShapeKind, width: number, depth: number, corner?: CornerHanded): number | undefined {
+  if (typeof corner !== 'object' || !corner.cut || !answersRadius(kind)) return undefined
+  const size = cornerRadius(kind, width, depth, corner)
+  return size < 0.01 ? undefined : size
+}
+
+/**
+ * What the key of a kept outline says of the corners handed in: nothing where none are, the radius where they
+ * are round, and that they are cut, with the size, only where a cut is drawn.
+ */
+export function cornerKeyWord(kind: ShapeKind, width: number, depth: number, corner?: CornerHanded): string {
+  const cut = cutDrawn(kind, width, depth, corner)
+  if (cut !== undefined) return `cut ${cut}`
+  const size = cornerSize(corner)
+  return size === undefined ? '' : `${size}`
 }
 
 /** How far the top edge of a parallelogram is shifted east relative to its bottom edge. */
@@ -107,9 +138,9 @@ export function hexagonInset(width: number, depth: number): number {
 
 /**
  * Closed footprint polygon for a kind at the given footprint size, in footprint-local coordinates. `drawn` is
- * the corner radius that the shape's own style answers (see `cornerRadius`).
+ * what the shape's own style answers for its corners (see `cornerRadius`): round by a radius, or cut straight.
  */
-export function footprintOutline(kind: ShapeKind, width: number, depth: number, drawn?: number): Vec2[] {
+export function footprintOutline(kind: ShapeKind, width: number, depth: number, drawn?: CornerHanded): Vec2[] {
   const hw = Math.max(0.5, width / 2)
   const hd = Math.max(0.5, depth / 2)
   switch (kind) {
@@ -118,7 +149,7 @@ export function footprintOutline(kind: ShapeKind, width: number, depth: number, 
     case 'zone':
     case 'note':
     case 'image':
-      return roundedRectPoints(hw, hd, cornerRadius(kind, width, depth, drawn))
+      return roundedRectPoints(hw, hd, cornerRadius(kind, width, depth, drawn), cutDrawn(kind, width, depth, drawn) !== undefined)
     case 'diamond':
       return [
         { x: 0, z: -hd },
@@ -161,10 +192,11 @@ export function footprintOutline(kind: ShapeKind, width: number, depth: number, 
 }
 
 /**
- * A shape as far as its footprint goes. Of its style the corner radius alone is read: a shape handed in without
- * its style has the corners of its kind, which is all that a shape made of artwork has.
+ * A shape as far as its footprint goes. Of its style the corners alone are read (their radius, and whether they
+ * are cut): a shape handed in without its style has the corners of its kind, which is all that a shape made of
+ * artwork has.
  */
-export type Footed = Pick<NodeItem, 'kind' | 'size' | 'art' | 'artSvg'> & { style?: SaysRadius }
+export type Footed = Pick<NodeItem, 'kind' | 'size' | 'art' | 'artSvg'> & { style?: SaysRadius & SaysCorner }
 
 /**
  * The footprint outline of a particular shape, in footprint-local coordinates.
@@ -176,7 +208,7 @@ export function nodeFootprint(node: Footed): Vec2[] {
     const art = artworkFor(node)
     if (art) return artFootprint(art, node.size.width, node.size.depth)
   }
-  return footprintOutline(node.kind, node.size.width, node.size.depth, radiusDrawn(node.kind, node.size, node.style))
+  return footprintOutline(node.kind, node.size.width, node.size.depth, cornerHanded(node.kind, node.size, node.style))
 }
 
 /**

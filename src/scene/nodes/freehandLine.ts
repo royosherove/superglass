@@ -10,6 +10,7 @@ import { joinRibbons, strokeRibbon } from '../../geometry/strokeRibbon'
 import { NO_ZONE_WALLS, zoneDashLengths, zoneDashThick } from '../../geometry/zoneWall'
 import type { StrokeRibbon } from '../../geometry/strokeRibbon'
 import { nodeLabelPlacement } from '../../model/defaults'
+import type { CornerHanded } from '../../model/radiusWord'
 import type { ArchDocument, ID, NodeItem, ShapeDash, ShapeKind, Size3 } from '../../model/types'
 import { faceLabelBox, standingSize } from './labelLayout'
 import { displayText } from './labelText'
@@ -74,13 +75,13 @@ export function zoneDashesByHand(size: Size3, strokeWidth: number, walls: number
  * The line by hand round a shape as one flat ribbon, `strokeWidth` wide, a hair above its top edge. `size` is
  * what the outline of the shape is traced by: a zone's with its wall, so that its line lies on the wall's top.
  * With `dashes` the line is cut into dashes that are seen `ink` long with `gap` between them, once round: a
- * line in dashes ends where it began, and no dash lies doubled. `radius` is the corner radius that the shape's
- * style answers: the pen goes round that corner.
+ * line in dashes ends where it began, and no dash lies doubled. `radius` is what the shape's style answers
+ * for its corners: the pen goes round that corner, and along the chord of one that is cut.
  *
  * Nothing where there is no line to draw by hand: a width of nought, a size that is no size, a pen or a ribbon
  * that gives nothing. Who draws the shape then draws its exact border, or none.
  */
-export function outlineByHand(id: ID, kind: ShapeKind, size: Size3, strokeWidth: number, passes: 1 | 2, dashes?: Pick<DashesByHand, 'ink' | 'gap'>, radius?: number): StrokeRibbon | null {
+export function outlineByHand(id: ID, kind: ShapeKind, size: Size3, strokeWidth: number, passes: 1 | 2, dashes?: Pick<DashesByHand, 'ink' | 'gap'>, radius?: CornerHanded): StrokeRibbon | null {
   const { width, depth } = size
   // A line of no width is no line; a size that is no size has no ring: the geometry would draw one of its own smallest.
   if (!(strokeWidth > 0 && width > 0 && depth > 0 && Number.isFinite(width + depth))) return null
@@ -145,7 +146,7 @@ export function nameBlock(node: NodeItem): FillBlock | undefined {
  *
  * The very ribbon of the line where the ground gives no fill line: the solid fill then stands alone.
  */
-export function withFill(outline: StrokeRibbon, id: ID, kind: ShapeKind, size: Size3, strokeWidth: number, block?: FillBlock, radius?: number): StrokeRibbon {
+export function withFill(outline: StrokeRibbon, id: ID, kind: ShapeKind, size: Size3, strokeWidth: number, block?: FillBlock, radius?: CornerHanded): StrokeRibbon {
   const strokes = strokesOf(freehandFill(id, bodyOutlines(kind, size.width, size.depth, radius), strokeWidth, block))
   const fill = strokeRibbon(strokes, strokeWidth * FILL.widthShare, outlineHeight(kind, size) + LINE_LIFT)
   return fill.indices.length > 0 ? joinRibbons(outline, fill) : outline

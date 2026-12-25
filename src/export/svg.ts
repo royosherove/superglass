@@ -170,7 +170,7 @@ export function usedFontCuts(flat: FlatDiagram): Set<FontCut> {
   for (const layer of flat.layers) {
     // Words in the monospace font ask for no cut of the label font.
     for (const shape of layer.shapes) if (shape.label && shape.label.font !== 'mono') cuts.add(cutOf(shape.label.bold, shape.label.italic))
-    for (const connector of layer.connectors) if (connector.label) cuts.add(cutOf(connector.label.bold, connector.label.italic))
+    for (const connector of layer.connectors) if (connector.label && connector.label.font !== 'mono') cuts.add(cutOf(connector.label.bold, connector.label.italic))
     for (const words of layer.barWords ?? []) for (const line of words.lines) cuts.add(cutOf(line.bold, line.italic))
   }
   if (flat.states) for (const label of keyLabels(flat.states)) cuts.add(cutOf(label.bold, label.italic))
@@ -781,16 +781,18 @@ function labelSvg(label: FlatLabel, ctx: Context, layout: LabelLayout = layoutLa
 }
 
 /**
- * Words in the monospace font: one `<text>` a line, from the block's left edge, each with the width the app
- * reckoned for it. The file carries no font for them: a reader's own monospace font is drawn wider or narrower
- * to fill that width, so the columns stand and the lines of a frame of box characters still meet.
+ * Words in the monospace font: one `<text>` a line, each with the width the app reckoned for it: from the
+ * block's left edge, or centred on the place of a label that stands on its middle. The file carries no font for
+ * them: a reader's own monospace font is drawn wider or narrower to fill that width, so the columns stand and the
+ * lines of a frame of box characters still meet.
  */
 function monoLabelSvg(label: FlatLabel, lines: readonly string[], baseline: (i: number) => number): string[] {
   const font = { 'font-family': MONO_FONT_FAMILY, 'font-size': label.fontSize, 'font-weight': label.bold ? LABEL_WEIGHT_BOLD : null, fill: label.color }
   return lines.flatMap((line, i) => {
     if (!line) return []
     const textLength = measureMono(line, label.fontSize, label.bold, label.italic)
-    return [`<text${attrs({ x: label.x, y: baseline(i), textLength, lengthAdjust: 'spacingAndGlyphs', ...font })}>${escapeText(line)}</text>`]
+    const x = label.align === 'middle' ? label.x - textLength / 2 : label.x
+    return [`<text${attrs({ x, y: baseline(i), textLength, lengthAdjust: 'spacingAndGlyphs', ...font })}>${escapeText(line)}</text>`]
   })
 }
 

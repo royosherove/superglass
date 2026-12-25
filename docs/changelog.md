@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- A connector's label in the monospace font is saved in that font. A drawing saved as an SVG, a PDF
+  or a PowerPoint file now shows such a label as the app does: every letter as wide as the next, on
+  a background as wide as the words, and the line stops at the words on both sides. A 3D model file
+  still shows it in the usual font.
+- A pack whose `superglass-pack.json` lists `views` or `rules` under `brings` now says where such
+  files go: views and rules do not come in a pack, and each file is added with File, Extensions,
+  "Add from a file", or `superglass extension add <file>`. The pictures and shapes of the pack
+  are taken all the same.
+- A box, a rounded box and a zone can have their corners cut straight. Write `corner` into the
+  style of the shape in its drawing file, beside its radius, for example
+  `"style": { "radius": 24, "corner": "cut" }`. All four corners are cut by that radius, in 3D
+  and in the flat view, and in a picture. The outline, the highlight, the glow, a fill
+  that runs from one colour into another and the ends of connectors follow the cut, and a click
+  beyond it misses the shape. With no radius a rounded box and a zone are cut by the corner they
+  have by themselves, and a plain box stays square. A saved SVG, PDF, PowerPoint deck and 3D
+  model file still draw these corners round, and nothing in the app sets the word yet. An older
+  copy of the app keeps the word and draws the corners round.
 - Settings, Agent, Connections lists the speech services, ElevenLabs and Cartesia, where your server
   says which it has. A service says Ready when you started the server with your key for it, and
   names the variable to set when you did not. Press List voices on a ready service and choose a

@@ -4,11 +4,12 @@ import type { ArtElement, Artwork, Relief, ReliefRegion } from '../art'
 import { RUN_LIMITS, colourAt, middleOf, runKey } from '../art/run'
 import type { Run as FillRun } from '../art/run'
 import { wearsPicture } from '../model/pictureFill'
-import { radiusDrawn } from '../model/radiusWord'
+import { cornerHanded, cutCorner } from '../model/radiusWord'
+import type { CornerHanded } from '../model/radiusWord'
 import type { Color, NodeItem, ShapeDash, ShapeKind, Size3, Vec2 } from '../model/types'
 import { bodyRun, RUN_TOP_TRIANGLES } from './bodyRun'
 import type { BodyRun, SeatRun } from './bodyRun'
-import { cornerRadius, footprintOutline, nodeFootprint, personIcon, pointInOutline } from './outline'
+import { cornerRadius, cutDrawn, footprintOutline, nodeFootprint, personIcon, pointInOutline } from './outline'
 import type { Footed } from './outline'
 import { runBands } from './runBands'
 import type { RunTop } from './runBands'
@@ -658,10 +659,11 @@ function piecesFor(arcLength: number, min: number, max: number): number {
  * The outline a body is built on. For curved kinds this is the same curve `footprintOutline` describes
  * (same radii, same corner radius, same starting point and direction) cut into more pieces: the shared
  * outline uses a fixed number, which shows as flat spots on a large circle or a corner seen at high zoom.
- * The two never differ by more than a fraction of a unit. `radius` is the corner radius that the shape's own
- * style answers (`cornerRadius` of outline.ts): the corners of a box, of a rounded box and of a zone follow it.
+ * The two never differ by more than a fraction of a unit. `radius` is what the shape's own style answers for its
+ * corners (`cornerRadius` of outline.ts): the corners of a box, of a rounded box and of a zone follow it, round
+ * or, where they are cut, as the same straight chord that `footprintOutline` draws.
  */
-function shapeOutline(kind: ShapeKind, width: number, depth: number, radius?: number): Vec2[] {
+function shapeOutline(kind: ShapeKind, width: number, depth: number, radius?: CornerHanded): Vec2[] {
   const hw = Math.max(0.5, width / 2)
   const hd = Math.max(0.5, depth / 2)
   switch (kind) {
@@ -677,7 +679,7 @@ function shapeOutline(kind: ShapeKind, width: number, depth: number, radius?: nu
       const r = Math.max(0, Math.min(cornerRadius(kind, width, depth, radius), hw, hd))
       // A corner under a hundredth is square for every piece of the shape, whatever corner its kind has by itself.
       if (r < 0.01) return footprintOutline(kind, width, depth, radius)
-      const pieces = piecesFor((Math.PI / 2) * r * 2, 4, 16)
+      const pieces = cutDrawn(kind, width, depth, radius) === undefined ? piecesFor((Math.PI / 2) * r * 2, 4, 16) : 1
       const out: Vec2[] = []
       // corner centres, each swept through a quarter turn clockwise: nw, ne, se, sw
       const corners: Array<[number, number, number]> = [
@@ -857,9 +859,9 @@ function toParts(builders: Builders): NodeParts {
 /**
  * The parts of a body. With `run` its fill runs; null where the top of such a body would be cut into more
  * triangles than one may have. With `corner` the corners of a box, of a rounded box and of a zone have that
- * radius: the floor, the wall and the dashes of a zone go round it.
+ * radius, or are cut by it: the floor, the wall and the dashes of a zone go round it.
  */
-function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: number, dash: ShapeDash | undefined, run: BodyRun | null, corner: number | undefined): NodeParts | null {
+function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: number, dash: ShapeDash | undefined, run: BodyRun | null, corner: CornerHanded | undefined): NodeParts | null {
   const { width, depth, height } = size
   if (kind === 'text') return { fill: new BufferGeometry(), rim: null, trim: null }
   let parts: NodeParts
@@ -944,16 +946,25 @@ function roundSize(size: Size3): Size3 {
 }
 
 /**
- * The corner radius that a kept body or outline is built with, where the shape's own style answers one
- * (`cornerRadius` of outline.ts): to a tenth of a unit, as a size is, so that shapes which differ by less share
- * one geometry. Nothing where none is handed in, where the kind takes none, and where it is the corner that the
- * kind has by itself: the answer is then the one that no radius gives, kept by the same key.
+ * The corners that a kept body or outline is built with, where the shape's own style answers them
+ * (`cornerRadius` of outline.ts): their size to a tenth of a unit, as a size is, so that shapes which differ by
+ * less share one geometry. Nothing where none is handed in, where the kind takes none, and where the corner is
+ * round and the one that the kind has by itself: the answer is then the one that no radius gives, kept by the
+ * same key. Corners that are cut are kept as cut, also where their size is the corner of the kind.
  */
-function cornerKept(kind: ShapeKind, { width, depth }: Size3, radius: number | undefined): number | undefined {
+function cornerKept(kind: ShapeKind, { width, depth }: Size3, radius: CornerHanded | undefined): CornerHanded | undefined {
   if (radius === undefined) return undefined
   const said = cornerRadius(kind, width, depth, radius)
-  if (said === cornerRadius(kind, width, depth)) return undefined
-  return Math.min(Math.max(0.1, Math.round(said * 10) / 10), Math.min(width, depth) / 2)
+  const cut = cutDrawn(kind, width, depth, radius) !== undefined
+  if (!cut && said === cornerRadius(kind, width, depth)) return undefined
+  const size = Math.min(Math.max(0.1, Math.round(said * 10) / 10), Math.min(width, depth) / 2)
+  return cut ? cutCorner(size) : size
+}
+
+/** What the key of a kept body or outline says of its corners: nothing, their radius, or that they are cut by a size. */
+function cornerKey(corner: CornerHanded | undefined): string {
+  if (corner === undefined) return ''
+  return typeof corner === 'object' ? `|cut ${corner.size}` : `|corner ${corner}`
 }
 
 function trimCache(): void {
@@ -987,17 +998,18 @@ export function kindHasBody(kind: ShapeKind): boolean {
  * wall, line and dashes stay as they are. On any other kind, where both
  * colours are the same, and where the shape is too large for a run or its top would be cut too often, the body
  * is the one that no run gives.
- * `radius` is the corner radius that the shape's own style answers (`radiusDrawn`): the corners of a box, of a
- * rounded box and of a zone follow it; every other kind, and whoever hands nothing, has the body of the kind.
- * Cached by kind, rounded size, stroke width, a zone's walls and dashes, the run and such a radius: the same
+ * `radius` is what the shape's own style answers for its corners (`cornerHanded` of model/radiusWord.ts): the
+ * corners of a box, of a rounded box and of a zone follow it, round or cut straight; every other kind, and whoever
+ * hands nothing, has the body of the kind.
+ * Cached by kind, rounded size, stroke width, a zone's walls and dashes, the run and such corners: the same
  * arguments return the same objects. Do not modify or dispose them.
  */
-export function nodeParts(kind: ShapeKind, size: Size3, strokeWidth = 0, walls = ZONE_WALLS_USUAL, dash?: ShapeDash, run?: SeatRun, radius?: number): NodeParts {
+export function nodeParts(kind: ShapeKind, size: Size3, strokeWidth = 0, walls = ZONE_WALLS_USUAL, dash?: ShapeDash, run?: SeatRun, radius?: CornerHanded): NodeParts {
   const rounded = roundSize(size)
   const stroke = Math.max(0, Math.round((Number.isFinite(strokeWidth) ? strokeWidth : 0) * 10) / 10)
   const lays = run && wearsPicture(kind) ? bodyRun(run, rounded) : null
   const corner = cornerKept(kind, rounded, radius)
-  const key = `${kind}|${rounded.width}|${rounded.depth}|${rounded.height}|${stroke}|${kind === 'zone' ? `${walls}|${dash ?? ''}` : ''}${lays ? `|${runKey(lays)}` : ''}${corner === undefined ? '' : `|corner ${corner}`}`
+  const key = `${kind}|${rounded.width}|${rounded.depth}|${rounded.height}|${stroke}|${kind === 'zone' ? `${walls}|${dash ?? ''}` : ''}${lays ? `|${runKey(lays)}` : ''}${cornerKey(corner)}`
   let entry = cache.get(key)
   if (entry) {
     // Re-insert so the entry counts as recently used.
@@ -1052,9 +1064,9 @@ export function releaseNodeParts(parts: NodeParts): void {
  * The outlines of a shape's body as seen from above, in footprint-local (x, z): one loop for most kinds, two
  * for the person pictogram (head, then shoulders). Clockwise on screen, not closed. These are the silhouettes
  * of `footprintOutline` / `personIcon`; curved ones are cut into finer pieces (see `shapeOutline`). `radius` is
- * the corner radius that the shape's own style answers, as `nodeParts` takes it.
+ * what the shape's own style answers for its corners, as `nodeParts` takes it.
  */
-export function bodyOutlines(kind: ShapeKind, width: number, depth: number, radius?: number): Vec2[][] {
+export function bodyOutlines(kind: ShapeKind, width: number, depth: number, radius?: CornerHanded): Vec2[][] {
   return kind === 'person' ? personOutlines(width, depth) : [shapeOutline(kind, width, depth, radius)]
 }
 
@@ -1073,13 +1085,13 @@ const loopCache = new Map<string, Vector3[][]>()
 
 /**
  * Every outline loop of a shape, as closed loops of points in the body's local frame (the first point is
- * repeated at the end, so a loop can be handed straight to a line). `radius` is the corner radius that the
- * shape's own style answers, as `nodeParts` takes it. Cached: do not modify.
+ * repeated at the end, so a loop can be handed straight to a line). `radius` is what the shape's own style
+ * answers for its corners, as `nodeParts` takes it. Cached: do not modify.
  */
-export function outlineLoops(kind: ShapeKind, size: Size3, radius?: number): Vector3[][] {
+export function outlineLoops(kind: ShapeKind, size: Size3, radius?: CornerHanded): Vector3[][] {
   const rounded = roundSize(size)
   const corner = cornerKept(kind, rounded, radius)
-  const key = `${kind}|${rounded.width}|${rounded.depth}|${rounded.height}${corner === undefined ? '' : `|corner ${corner}`}`
+  const key = `${kind}|${rounded.width}|${rounded.depth}|${rounded.height}${cornerKey(corner)}`
   let loops = loopCache.get(key)
   if (!loops) {
     const y = outlineHeight(kind, rounded)
@@ -1131,11 +1143,11 @@ export interface FlatTop {
 /**
  * The top of a shape inside its rounded edge (the floor of a zone), for whatever lays a picture on it: the cap of
  * the body that `nodeParts` builds with no line, point for point, with the size read as the body reads it. Null
- * for a kind that wears no picture and for a size past every number. `radius` is the corner radius that the
- * shape's own style answers, as `nodeParts` takes it: the top is cut to the same corner. The answer is the
+ * for a kind that wears no picture and for a size past every number. `radius` is what the shape's own
+ * style answers for its corners, as `nodeParts` takes it: the top is cut to the same corner. The answer is the
  * asker's own: nothing is kept, and no body is built or changed.
  */
-export function flatTop(kind: ShapeKind, size: Size3, radius?: number): FlatTop | null {
+export function flatTop(kind: ShapeKind, size: Size3, radius?: CornerHanded): FlatTop | null {
   if (!wearsPicture(kind)) return null
   const rounded = roundSize(size)
   const { width, depth, height } = rounded
@@ -1784,12 +1796,12 @@ export function nodeTopHeight(node: ArtNode): number {
 
 /**
  * The outlines of a particular shape as seen from above (see `bodyOutlines`). A shape made of artwork has
- * the outline of its artwork, which only the shape knows: prefer this whenever you have the node. A box and a
- * rounded box whose style says a corner radius have it.
+ * the outline of its artwork, which only the shape knows: prefer this whenever you have the node. A box, a
+ * rounded box and a zone whose style says a corner radius have it, round or cut straight.
  */
 export function nodeOutlines(node: Footed): Vec2[][] {
   if (node.kind === 'art' && artworkFor(node)) return [nodeFootprint(node)]
-  return bodyOutlines(node.kind, node.size.width, node.size.depth, radiusDrawn(node.kind, node.size, node.style))
+  return bodyOutlines(node.kind, node.size.width, node.size.depth, cornerHanded(node.kind, node.size, node.style))
 }
 
 /**

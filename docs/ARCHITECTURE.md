@@ -273,11 +273,15 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   `pointInOutline`, `personIcon`, `cornerRadius`, …). **The single source of truth for a shape's silhouette**: the 3D
   extrusion, the outline stroke, connector anchoring and the 2D exporters all use it. A box, a rounded box and a zone
   whose style says a `radius` have corners of that radius, at most half their short side, and the floor, the wall
-  and the dashes of a zone go round it: `radiusDrawn` of
-  `model/radiusWord.ts` answers it for a shape, `nodeFootprint` asks it, and `cornerRadius`, `footprintOutline` and
+  and the dashes of a zone go round it. Where the style also says `corner` with the value `cut`, the corners are
+  cut straight on the stage, a chord where the arc was, by the radius that the shape would draw round.
+  `cornerDrawn` of `model/radiusWord.ts` answers both for a shape, and `cornerHanded` beside it hands the answer
+  on as the builders take it (the radius as a number, or one kept pair for a cut): `nodeFootprint` and the stage
+  ask it, and `cornerRadius`, `footprintOutline` and
   the builders of `geometry/shapes3d.ts` (`nodeParts`, `bodyOutlines`, `outlineLoops`, `flatTop`) take the answer as
-  their last argument. With nothing handed in each answers the corners of the kind. The stage and the 3D model
-  file hand it in. So do the saved SVG, PDF and deck: `export/flat/build.ts` asks once for each shape, and the
+  their last argument. With nothing handed in each answers the corners of the kind. The saved SVG, PDF and deck
+  and the 3D model file still hand the radius alone (`radiusDrawn`) and draw every corner round:
+  `export/flat/build.ts` asks once for each shape, and the
   flat shape carries the answer (`FlatShape.radius`) to its symbol, its pen line and its slide.
   While a selected shape is a box, a rounded box or a zone (`answersRadius`), the Design tab shows the row "Corner
   radius" after "Border", over a zone after "Dashes" (`src/ui/inspector/CornerRadiusRow.tsx`, mounted by

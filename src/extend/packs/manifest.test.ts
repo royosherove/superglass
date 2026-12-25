@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { marksRead, markWritten } from '../../model/formatMarks'
 import { NAME, TECH } from '../../name.mjs'
+import { CARD_SAYS } from './card'
 import { lineOf, nameOf, NO_MANIFEST, PACK_FILE, PACK_FILES_READ, PACK_LIMITS, readManifest, SERVED_KINDS } from './manifest'
 import type { ManifestRead, PackSaid } from './manifest'
 
@@ -73,10 +74,62 @@ describe('the small file of a pack', () => {
     expect(said.left).toEqual(['This pack brings "sounds", which this Superglass does not know: it was left. Update Superglass to take it.'])
   })
 
-  it('takes no view from a pack: nothing of a pack is run as code', () => {
-    const said = taken(readManifest(file({ brings: { views: { contract: 1 }, icons: { contract: 1 } } })))
-    expect(said.brings).toEqual(['icons'])
-    expect(said.left).toEqual(['This pack also brings a view. Superglass takes no view from a pack yet: nothing of a pack is run as code.'])
+  describe('that names views or rules among what it brings', () => {
+    const CONTRACT = { contract: 1 }
+    const ADDED_FROM_A_FILE = 'Views and rules do not come in a pack: add each of their files with File, Extensions, "Add from a file", or with superglass extension add <file>.'
+    const notKnown = (key: string): string => `This pack brings ${JSON.stringify(key)}, which this Superglass does not know: it was left. Update Superglass to take it.`
+    const fromTheMenu = (sentence: string): string => sentence.slice(sentence.indexOf('File, Extensions'))
+
+    it.each([
+      ['views', { icons: CONTRACT, views: CONTRACT }],
+      ['rules', { icons: CONTRACT, rules: CONTRACT }],
+      ['views, then rules', { views: CONTRACT, icons: CONTRACT, rules: CONTRACT }],
+      ['rules, then views', { rules: CONTRACT, views: CONTRACT, icons: CONTRACT }],
+    ])('%s: the rest is taken and one sentence says where such a file is added', (_, brings) => {
+      const said = taken(readManifest(file({ brings })))
+      expect(said.brings).toEqual(['icons'])
+      expect(said.left).toEqual([ADDED_FROM_A_FILE])
+    })
+
+    it('says the sentence where the first of the two keys stands in the file', () => {
+      const said = taken(readManifest(file({ brings: { sounds: CONTRACT, rules: CONTRACT, icons: { contract: 3 }, views: CONTRACT } })))
+      expect(said.left).toEqual([notKnown('sounds'), ADDED_FROM_A_FILE, 'The icons of this pack were written for contract 3; this app reads contract 1 of a pack\'s icons: they were left. Update Superglass to take them.'])
+    })
+
+    it('promises nothing and names no update', () => {
+      for (const word of ['yet', 'run as code', 'does not know', 'Update']) expect(ADDED_FROM_A_FILE).not.toContain(word)
+    })
+
+    it.each([
+      ['a number', 7],
+      ['a text', 'costs'],
+      ['null', null],
+      ['a list', [1, 'two']],
+      ['an object', {}],
+      ['a contract of 0', { contract: 0 }],
+      ['a contract of 99', { contract: 99 }],
+      ['a text of 5,000 letters with a line break', `${'m'.repeat(2500)}${String.fromCharCode(0x0a)}${'w'.repeat(2499)}`],
+      ['the mark of a turn from right to left', String.fromCharCode(0x202e)],
+      ['an escape', String.fromCharCode(0x1b)],
+    ])('never reads what stands under the key: %s', (_, under) => {
+      for (const key of ['views', 'rules']) {
+        const said = taken(readManifest(file({ brings: { icons: CONTRACT, [key]: under } })))
+        expect(said.brings).toEqual(['icons'])
+        expect(said.left).toEqual([ADDED_FROM_A_FILE])
+        expect(said.left[0]).toMatch(/^[\x20-\x7e]+$/)
+      }
+    })
+
+    it.each(['Views', 'RULES', 'Rules', 'view', 'rule', 'views ', ' rules', 'viewsrules', 'extensions'])('says of the key %j what it says of any kind it does not know', (key) => {
+      const said = taken(readManifest(file({ brings: { icons: CONTRACT, [key]: CONTRACT } })))
+      expect(said.brings).toEqual(['icons'])
+      expect(said.left).toEqual([notKnown(key)])
+    })
+
+    it('names the two ways to add a file as the sentence of a folder of extension files names them', () => {
+      expect(ADDED_FROM_A_FILE.indexOf('File, Extensions')).toBeGreaterThan(0)
+      expect(fromTheMenu(ADDED_FROM_A_FILE)).toBe(fromTheMenu(CARD_SAYS.extensionFiles(2)))
+    })
   })
 
   it('leaves a kind that was written for a later contract, and takes the rest', () => {

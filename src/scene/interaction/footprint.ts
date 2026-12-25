@@ -1,7 +1,7 @@
-import { nodeFootprint } from '../../geometry/outline'
+import { cornerKeyWord, nodeFootprint } from '../../geometry/outline'
 import type { Footed } from '../../geometry/outline'
 import { nodeStandingHeight, rotateLocal } from '../../model/geometry'
-import { radiusDrawn } from '../../model/radiusWord'
+import { cornerHanded } from '../../model/radiusWord'
 import type { NodeItem, Vec2 } from '../../model/types'
 
 /**
@@ -28,8 +28,8 @@ const basicOutlines = new Map<string, readonly Vec2[]>()
  */
 export function outlineOf(node: Shaped): readonly Vec2[] {
   if (node.kind === 'art') return nodeFootprint(node)
-  const radius = radiusDrawn(node.kind, node.size, node.style)
-  const key = `${node.kind}:${node.size.width}:${node.size.depth}${radius === undefined ? '' : `:${radius}`}`
+  const corner = cornerKeyWord(node.kind, node.size.width, node.size.depth, cornerHanded(node.kind, node.size, node.style))
+  const key = `${node.kind}:${node.size.width}:${node.size.depth}${corner && `:${corner}`}`
   let outline = basicOutlines.get(key)
   if (!outline) {
     if (basicOutlines.size >= LIMIT) basicOutlines.clear()

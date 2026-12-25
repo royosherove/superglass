@@ -6,6 +6,7 @@ import type { Relief } from '../../art/relief'
 import { bodyOutlines } from '../../geometry/shapes3d'
 import { haloShown, SHAPE_HALO } from '../../look/glow'
 import type { SaysGlow } from '../../look/glow'
+import type { CornerHanded } from '../../model/radiusWord'
 import type { Color, ShapeKind, Size3, Vec2 } from '../../model/types'
 import { artOutlines } from '../nodes/artOutline'
 import { noRaycast, ORDER } from '../nodes/constants'
@@ -21,8 +22,8 @@ export interface ShapeHaloProps {
   kind: ShapeKind
   /** The size the outline of the shape is traced by: a zone's with its walls. */
   size: Size3
-  /** The corner radius that the shape's style answers (`radiusDrawn`). Absent: the corners of its kind. */
-  radius?: number
+  /** The corners that the shape's style answers (`cornerHanded`): a radius, or cut straight. Absent: the corners of its kind. */
+  radius?: CornerHanded
   /** The colour the shape glows in (`shapeHaloInk` of haloOfShape.ts). */
   color: Color
   /** The shape's own outline, for a shape made of artwork. */

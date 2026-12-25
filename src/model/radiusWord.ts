@@ -110,6 +110,36 @@ export function cornerDrawn(kind: ShapeKind, size: { width: number; depth: numbe
   return drawn === undefined && !cut ? undefined : { size: drawn, cut }
 }
 
+/** What the builders of an outline take for the corners of a shape: a radius where they are round, the pair where they are cut. */
+export type CornerHanded = number | CornerDrawn
+
+/** As many cuts are kept, each by its size; past it the one asked longest ago goes. */
+const CUTS_KEPT = 512
+const cuts = new Map<number | undefined, CornerDrawn>()
+
+/**
+ * Corners cut by this size (nothing: by the corner that the kind has by itself). One size answers one object, so
+ * that a shape which is drawn again hands on the value of its last drawing and nothing that depends on it is made anew.
+ */
+export function cutCorner(size: number | undefined): CornerDrawn {
+  const kept = cuts.get(size)
+  cuts.delete(size)
+  const cut = kept ?? Object.freeze({ size, cut: true })
+  cuts.set(size, cut)
+  if (cuts.size > CUTS_KEPT) cuts.delete(cuts.keys().next().value)
+  return cut
+}
+
+/**
+ * THE CORNERS OF A SHAPE AS ITS OUTLINE IS BUILT: what `cornerDrawn` answers, in the form that the builders take.
+ * The radius as a number where the corners are round, the kept pair where they are cut, nothing where they are
+ * as the kind has them.
+ */
+export function cornerHanded(kind: ShapeKind, size: { width: number; depth: number } | undefined, style: (SaysRadius & SaysCorner) | undefined): CornerHanded | undefined {
+  const drawn = cornerDrawn(kind, size, style)
+  return drawn?.cut ? cutCorner(drawn.size) : drawn?.size
+}
+
 /** The style without the word for its corners; the style itself where it says none. */
 export function withoutCorner<Style extends SaysCorner>(style: Style): Style {
   if (!('corner' in style)) return style

@@ -14,12 +14,18 @@ function yard(): ArchDocument {
 }
 
 describe('a saved SVG of a drawing whose connector says the monospace font for its label', () => {
-  it('is the SVG of the same drawing without the word: the saved file shows the label in the usual font', () => {
+  it('differs from the SVG of the same drawing without the word in the group of that label and in the line of that connector alone', () => {
     const usual = yard()
     const inMono = structuredClone(usual)
     inMono.edges.hose.style.font = 'mono'
-    const saved = renderSvg(inMono).svg
-    expect(saved).toContain('fills 12 l')
-    expect(saved).toBe(renderSvg(usual).svg)
+    const saved = renderSvg(inMono).svg.split('\n')
+    const before = renderSvg(usual).svg.split('\n')
+    expect(saved.filter((line) => line.includes('fills 12 l'))).toHaveLength(1)
+    expect(saved).toHaveLength(before.length)
+    const opens = (word: string): number => saved.findIndex((line) => line.includes(`${word}="hose"`))
+    // The line is the first path of the group of the connector; the group of the label holds its rect and its words.
+    const turned = [opens('data-id') + 1, opens('data-label-for') + 1, opens('data-label-for') + 2]
+    expect(saved.flatMap((line, at) => (line === before[at] ? [] : [at]))).toEqual(turned)
+    expect(turned.map((at) => saved[at].trimStart().split(' ')[0])).toEqual(['<path', '<rect', '<text'])
   })
 })

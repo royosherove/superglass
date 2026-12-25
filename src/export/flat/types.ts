@@ -223,7 +223,8 @@ export interface FlatLabel {
   italic: boolean
   /**
    * Set where the words stand in the monospace font: every line is as wide as its characters times the font's
-   * advance, and `align` is `'start'`: the block is placed as a whole and its lines begin at its left edge.
+   * advance. The words of a shape say `align: 'start'`: the block is placed as a whole and its lines begin at its
+   * left edge. The label of a connector keeps `align: 'middle'`: each of its lines is centred on `x`.
    */
   font?: ShapeFont
   color: Color

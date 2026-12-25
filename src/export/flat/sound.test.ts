@@ -43,6 +43,22 @@ describe('soundNode / soundEdge', () => {
     expect('textPlate' in soundEdge(inherits).style).toBe(false)
   })
 
+  it('keeps the word by which a connector says the monospace font for its label where it is that word itself, and leaves anything else out', () => {
+    const styleSaying = (font: unknown): EdgeItem['style'] => {
+      const edge = createEdge({ id: 'e', source: 'a', target: 'b', label: 'x' })
+      Object.assign(edge.style, { font })
+      return soundEdge(edge).style
+    }
+    expect(styleSaying('mono').font).toBe('mono')
+    const others: unknown[] = ['Mono', 'MONO', ' mono', 'monospace', 'serif', '', 7, true, null, {}, ['mono'], { toString: () => 'mono' }, 'constructor', '__proto__', 'toString', 'hasOwnProperty']
+    expect(others.filter((other) => 'font' in styleSaying(other))).toEqual([])
+    expect('font' in soundEdge(createEdge({ id: 'e', source: 'a', target: 'b', label: 'x' })).style).toBe(false)
+    // A word that the style only inherits is not a word of the connector.
+    const inherits = createEdge({ id: 'e', source: 'a', target: 'b', label: 'x' })
+    inherits.style = Object.assign(Object.create({ font: 'mono' }), inherits.style)
+    expect('font' in soundEdge(inherits).style).toBe(false)
+  })
+
   it('repairs numbers that are missing, not finite or out of range', () => {
     const broken = createNode({ id: 'a', layerId: 'l' })
     broken.position = { x: Number.NaN, z: Infinity }

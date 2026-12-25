@@ -34,6 +34,7 @@ import { EDGE_LABEL } from '../../scene/edges/look'
 import { homeLoopTextSize } from '../../scene/homeLoops/labelPlace'
 import { nameBlock } from '../../scene/nodes/freehandLine'
 import { artFaceSpot, nameOnStage, standingFaceSpot, standingSize } from '../../scene/nodes/labelLayout'
+import { needsSystemFont } from '../../scene/nodes/labelText'
 import { lineHeightOf } from '../../scene/nodes/textFit'
 import { measureMono, monoWords } from '../monoWords'
 import { blockWidth, fitText, keepsWordsWhole, measureText, tidyLabel, wrapText } from '../text'
@@ -531,12 +532,17 @@ function betweenOutlines(points: Pt[], source: NodeItem, target: NodeItem): Pt[]
   return toTarget ? toTarget.reverse() : null
 }
 
-/** The label of a line: small text on a plate, centred on a place. Of a connector, and of a trip of a loop, whose plate is in the colour of the page. */
-function lineLabel(text: string, anchor: Pt, color: Color, plate: Color, fontSize: number): FlatLabel {
+/**
+ * The label of a line: small text on a plate, centred on a place. Of a connector, and of a trip of a loop, whose
+ * plate is in the colour of the page. `mono`: the words stand in the monospace font, each line as wide as its
+ * letters and centred on the place, as the stage draws them.
+ */
+function lineLabel(text: string, anchor: Pt, color: Color, plate: Color, fontSize: number, mono = false): FlatLabel {
   const lineHeight = fontSize * EDGE_LABEL.lineHeight
   const maxWidth = LINE_LABEL_MAX_WIDTH * (fontSize / CONNECTOR_TEXT_SIZE)
   const wholeWords = keepsWordsWhole('line', text)
-  const lines = wrapText(text, maxWidth, fontSize, false, { wholeWords })
+  const measure = mono ? measureMono : undefined
+  const lines = wrapText(text, maxWidth, fontSize, false, { wholeWords, measure })
   return {
     text,
     lines,
@@ -550,8 +556,9 @@ function lineLabel(text: string, anchor: Pt, color: Color, plate: Color, fontSiz
     lineHeight,
     bold: false,
     italic: false,
+    ...(mono && { font: 'mono' as const }),
     color,
-    width: blockWidth(lines, fontSize, false, false),
+    width: blockWidth(lines, fontSize, false, false, measure),
     height: lines.length * lineHeight,
     plate: { color: plate, opacity: EDGE_LABEL.flatOpacity, padX: EDGE_LABEL.padX, padY: EDGE_LABEL.padY, radius: EDGE_LABEL.cornerRadius },
   }
@@ -581,11 +588,13 @@ function connectorLook(edge: EdgeItem, source: NodeItem, target: NodeItem, inkBa
  * The label of a connector at a place, in the colours that the stage draws it in (`edgeTextColors`): written in
  * its connector's colour unless the connector says another for its text or for the plate under it, and a
  * see-through connector's mixed toward the page. Where the connector says that no plate is drawn, the plate
- * keeps its room and says that it is not drawn.
+ * keeps its room and says that it is not drawn. In the monospace font only where the stage draws it so: the
+ * connector says the font and the font holds every letter of these words.
  */
 function connectorLabel(text: string, anchor: Pt, edge: EdgeItem, inkBackground: Color, fontSize: number): FlatLabel {
   const { text: color, plate, noPlate } = edgeTextColors(edge, inkBackground)
-  const label = lineLabel(text, anchor, color, plate, fontSize)
+  const mono = edge.style.font === 'mono' && !needsSystemFont(text, 'mono')
+  const label = lineLabel(text, anchor, color, plate, fontSize, mono)
   return noPlate && label.plate ? { ...label, plate: { ...label.plate, notDrawn: true } } : label
 }
 

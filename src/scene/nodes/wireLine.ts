@@ -5,6 +5,7 @@ import { freehandRing } from '../../freehand/outline'
 import { strokesOf } from '../../freehand/pieces'
 import { bodyOutlines, outlineHeight } from '../../geometry/shapes3d'
 import { wireEdges } from '../../geometry/wireEdges'
+import type { CornerHanded } from '../../model/radiusWord'
 import type { ArchDocument, ID, ShapeKind, Size3, Vec2 } from '../../model/types'
 import { SIGHT_FROM_SOUTH, flankPlaces } from './wireFlanks'
 import type { WireFlanks } from './wireFlanks'
@@ -77,12 +78,12 @@ function flanksByHand(id: ID, ring: readonly Vec2[], height: number, passes: 1 |
 
 /**
  * The wire by hand of a shape, in the shape's own frame with its foot at a height of nought. `size` is what
- * the outline of the shape is traced by, as for its top line, and `radius` the corner radius that its style answers.
+ * the outline of the shape is traced by, as for its top line, and `radius` what its style answers for its corners.
  *
  * Nothing where there is no wire to draw: a size that is no size, a shape with no height under its top line,
  * rings that the pen does not draw. The edges of the shape are then the exact ones of its body alone.
  */
-export function wireByHand(id: ID, kind: ShapeKind, size: Size3, passes: 1 | 2, radius?: number): WireByHand | null {
+export function wireByHand(id: ID, kind: ShapeKind, size: Size3, passes: 1 | 2, radius?: CornerHanded): WireByHand | null {
   const { width, depth } = size
   if (!(width > 0 && depth > 0 && Number.isFinite(width + depth))) return null
   const wire = wireEdges(kind, bodyOutlines(kind, width, depth, radius), outlineHeight(kind, size))

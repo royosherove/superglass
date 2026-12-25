@@ -6,6 +6,7 @@ import { nodeParts, releaseNodeParts, retainNodeParts } from '../../geometry/sha
 import { isWalled, NO_ZONE_WALLS, zoneDashPaint, zoneLinePaint, zoneWallOrders, zoneWallStrength } from '../../geometry/zoneWall'
 import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
 import type { RunInSeat } from '../../model/fillRun'
+import type { CornerHanded } from '../../model/radiusWord'
 import type { Color, ShapeDash, ShapeKind, Size3 } from '../../model/types'
 import { noRaycast, PULSE_GLOW, PULSE_RIM_GLOW, pulseLight, SHADOW_PRESENCE } from './constants'
 import { paintOpacity, usePresencePaint } from './presence'
@@ -13,8 +14,8 @@ import { paintOpacity, usePresencePaint } from './presence'
 export interface NodeBodyProps {
   kind: ShapeKind
   size: Size3
-  /** The corner radius that the shape's style answers (`radiusDrawn`). Absent: the corners of its kind. */
-  radius?: number
+  /** The corners that the shape's style answers (`cornerHanded`): a radius, or cut straight. Absent: the corners of its kind. */
+  radius?: CornerHanded
   fill: Color
   /** The run of a fill that runs from one colour into another, as the shape draws it: `fill` is then its middle. Absent: one colour. */
   run?: RunInSeat

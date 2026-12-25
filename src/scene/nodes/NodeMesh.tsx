@@ -21,7 +21,7 @@ import { nodeRotationY, nodeStandingHeight } from '../../model/geometry'
 import { labelFloats } from '../../model/labelFloats'
 import { isLayerLocked, layerElevation } from '../../model/layers'
 import { readsAsMarkdown } from '../../model/noteDoc'
-import { radiusDrawn } from '../../model/radiusWord'
+import { cornerHanded } from '../../model/radiusWord'
 import type { ArchDocument, Color, ID, NodeItem } from '../../model/types'
 import { nodePulse, nodeWorking } from '../../sim/pulse'
 import { bodyParts, namesModel } from '../../solid/body'
@@ -197,8 +197,9 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   // border. Made once for a shape of its size and width: a move, a hover and a selection make nothing anew.
   const plain = !figure && !relief && !namesModel(node)
   const { width, depth } = size
-  // The corner that a box, a rounded box or a zone draws where its style says a radius: every piece of the shape goes round it.
-  const radius = radiusDrawn(kind, size, style)
+  // The corner that a box, a rounded box or a zone draws where its style says a radius, round or cut straight: every
+  // piece of the shape goes round it. One value from one drawing to the next, so that no piece is made anew.
+  const radius = cornerHanded(kind, size, style)
   // What the outline of the shape is traced by: a zone's with its walls. Its line, its marks and its standing halo go round it.
   // A frame of dashes that the pen draws lies on the floor of its zone: there is no kerb under it.
   const dashByHand = kind === 'zone' && plain && passes > 0 ? style.dash : undefined

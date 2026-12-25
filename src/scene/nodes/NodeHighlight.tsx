@@ -4,6 +4,7 @@ import { DoubleSide, Vector3 } from 'three'
 import type { Group, Material, Mesh } from 'three'
 import type { Relief } from '../../art/relief'
 import { bodyOutlines, outlineLoops } from '../../geometry/shapes3d'
+import type { CornerHanded } from '../../model/radiusWord'
 import type { Color, ShapeKind, Size3, Vec2 } from '../../model/types'
 import { selectionDrawn } from '../../store/canvasToolsHidden'
 import { useUI } from '../../store/uiStore'
@@ -16,8 +17,8 @@ import { ribbonGeometry } from './ribbon'
 export interface NodeHighlightProps {
   kind: ShapeKind
   size: Size3
-  /** The corner radius that the shape's style answers (`radiusDrawn`). Absent: the corners of its kind. */
-  radius?: number
+  /** The corners that the shape's style answers (`cornerHanded`): a radius, or cut straight. Absent: the corners of its kind. */
+  radius?: CornerHanded
   color: Color
   selected: boolean
   /**

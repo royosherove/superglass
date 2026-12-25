@@ -5,6 +5,7 @@ import type { Group } from 'three'
 import type { Relief } from '../../art/relief'
 import { footprintOutline } from '../../geometry/outline'
 import { INK_DARK, INK_LIGHT, mix } from '../../model/colors'
+import type { CornerHanded } from '../../model/radiusWord'
 import type { Color, ShapeKind, Size3, Vec2 } from '../../model/types'
 import type { WorkingLook } from '../../runDebug/working'
 import { workingBeat } from '../../sim/pulse'
@@ -59,8 +60,8 @@ export interface NodeRingProps {
   parent: RefObject<Group | null>
   kind: ShapeKind
   size: Size3
-  /** The corner radius that the shape's style answers (`radiusDrawn`). Absent: the corners of its kind. */
-  radius?: number
+  /** The corners that the shape's style answers (`cornerHanded`): a radius, or cut straight. Absent: the corners of its kind. */
+  radius?: CornerHanded
   /**
    * The shape's own outline (`nodeFootprint`), for a shape whose kind alone does not give it: one made of
    * artwork. The ring goes round the footprint as a whole, not round each part of the picture.

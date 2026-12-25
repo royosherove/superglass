@@ -3818,7 +3818,8 @@ columns hold on a machine that lacks the font; the file carries no monospace fon
 draws such words as a sharp picture, so they cannot be selected or searched there. A deck sets them in Courier
 New, as text that can be edited. A 3D model still draws them in the usual font. A connector's label uses the
 font when the drawing's file says `"font": "mono"` in the connector's `style`; no operation sets it yet. The
-stage and a picture show it; an SVG, a PDF, a deck and a 3D model still draw that label in the usual font.
+stage and a picture show it; an SVG, a PDF and a deck draw it as they draw such words of a shape; a 3D model
+still draws it in the usual font.
 
 **PowerPoint and PDF**: `perLayer` (default true: a slide or page per layer), `includeSubDiagrams` (default
 true: a section for each diagram inside a shape), `title` (PowerPoint), `slideTitles` (PowerPoint: default
@@ -4083,8 +4084,9 @@ would be installed and installs the packs you tick. In the list of commands, Ctr
   person chooses the set or an operation sets it: `{ "op": "setSettings", "shapeTheme": "x-harbour" }` for
   the pack in `packs/harbour`, while that pack is installed. The drawing then names the set `x-<folder>`.
 - **Older and newer.** A kind in `brings` that this build does not read (it reads `icons`, `shapes` and `iconSet`), or one written for a
-  later contract, is left and said in `left`, and the rest is taken. `views` is left with `This pack also brings
-  a view. Superglass takes no view from a pack yet: nothing of a pack is run as code.` A `version` above 1 leaves the
+  later contract, is left and said in `left`, and the rest is taken. `views` and `rules` are left with one sentence
+  for both, said once: `Views and rules do not come in a pack: add each of their files with File, Extensions,
+  "Add from a file", or with superglass extension add <file>.` A `version` above 1 leaves the
   whole pack: `Update Superglass to take it.` A property this build does not know is passed over with a note.
 - **What a pack may never do.** Name a file outside its folder: the server lists the folder itself and takes
   plain files only. A link is never followed (not `packs`, a pack's folder, its `icons`, a picture or the small

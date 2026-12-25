@@ -4,6 +4,7 @@ import type { Intersection, Ray, Raycaster } from 'three'
 import { footprintSolid, nodeParts, releaseNodeParts, retainNodeParts } from '../../geometry/shapes3d'
 import { bandSolid, floorSeenThroughWall, ZONE_WALLS_USUAL, zoneWallTop } from '../../geometry/zoneWall'
 import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
+import type { CornerHanded } from '../../model/radiusWord'
 import type { ShapeKind, Size3, Vec2 } from '../../model/types'
 import { ZONE_GRIP_OUTSIDE } from './constants'
 import { zoneBorderBand } from './zoneBorderBand'
@@ -14,8 +15,8 @@ const UNIT_FLOOR = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
 export interface NodePickTargetProps {
   kind: ShapeKind
   size: Size3
-  /** The corner radius that the shape's style answers (`radiusDrawn`). Absent: the corners of its kind. */
-  radius?: number
+  /** The corners that the shape's style answers (`cornerHanded`): a radius, or cut straight. Absent: the corners of its kind. */
+  radius?: CornerHanded
   /** For a shape made of artwork: its outline (`nodeFootprint`) and how tall its relief stands. */
   footprint?: readonly Vec2[] | null
   top?: number

@@ -77,6 +77,8 @@ export function soundEdge(edge: EdgeItem): EdgeItem {
   const textBackground = colorIfAny(style.textBackground)
   // That no plate is drawn stands only where the connector says the word itself: anything else is drawn with a plate, as on the stage.
   const noPlate = style.textPlate === NO_TEXT_PLATE
+  // The font of its text stands only where it is a font that words may be set in, as for a shape.
+  const font = style.font !== undefined && SHAPE_FONTS.includes(style.font) && style.font
   return {
     ...edge,
     label: typeof edge.label === 'string' ? edge.label : '',
@@ -90,6 +92,7 @@ export function soundEdge(edge: EdgeItem): EdgeItem {
       ...(textColor && { textColor }),
       ...(textBackground && { textBackground }),
       ...(noPlate && { textPlate: NO_TEXT_PLATE }),
+      ...(font && { font }),
     },
   }
 }

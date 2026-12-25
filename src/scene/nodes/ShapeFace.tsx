@@ -5,6 +5,7 @@ import { BufferGeometry } from 'three'
 import type { Camera, Group, Mesh, MeshBasicMaterial, Object3D } from 'three'
 import type { DocFile } from '../../files/table'
 import { ZONE_WALL, zoneWallOrders } from '../../geometry/zoneWall'
+import type { CornerHanded } from '../../model/radiusWord'
 import type { ID, ShapeKind, Size3 } from '../../model/types'
 import { useSeatPicture } from '../../remote/files'
 import { useUI } from '../../store/uiStore'
@@ -89,7 +90,7 @@ function FaceHolder({ file, faces, place }: { file: DocFile; faces: ShapeFaces; 
 interface FaceTilesProps {
   kind: ShapeKind
   size: Size3
-  radius: number | undefined
+  radius: CornerHanded | undefined
   tile: number
   twin: FaceTwin
   opacity: number
@@ -133,8 +134,8 @@ export interface ShapeFaceProps extends WornPicture {
   nodeId: ID
   kind: ShapeKind
   size: Size3
-  /** The corner radius that the shape's style answers (`radiusDrawn`). Absent: the corners of its kind. */
-  radius?: number
+  /** The corners that the shape's style answers (`cornerHanded`): a radius, or cut straight. Absent: the corners of its kind. */
+  radius?: CornerHanded
   /** 1, or less when the shape is dimmed or translucent: the wash of a zone, times its dimming. */
   opacity: number
   /** For a zone: how many zones it is stacked on (`stackRank`), as its body is told. */
