@@ -1,0 +1,12 @@
+{
+  "format": "superglass-pack",
+  "version": 1,
+  "name": "AWS services",
+  "about": "AWS's services and the parts of those services as shapes, each drawn with AWS's own icon.",
+  "use": "When a system runs on AWS. For the frames round it, see Cloud; for the general shapes, see Architecture.",
+  "together": "A request comes through Route 53, CloudFront and API Gateway to Lambda, ECS, EKS or EC2. The code uses S3, DynamoDB, RDS and SQS. A part of a service, such as a bucket of S3, stands for one thing that the service holds.",
+  "bar": false,
+  "notice": "The names of AWS's services and of their parts are AWS's, and these shapes are drawn with AWS's own icons: AWS Architecture Icons, © Amazon Web Services, Inc. or its affiliates. All rights reserved. Superglass is not AWS's and is not endorsed by AWS.",
+  "release": "1.0.0",
+  "brings": { "shapes": { "contract": 1 } }
+}

@@ -18,6 +18,8 @@ A pack here brings one of two kinds:
   `ci-cd/`, …), and so are the shapes of one product (`kiro/`, `strands/`), of the C4 model (`c4/`), of the
   Open Factory Spec (`open-factory/`), of a cloud (`cloud/`) and of a software factory with no product named (`abstract/`).
   [The packs](#the-packs) lists them, and [A pack of shapes](#a-pack-of-shapes) says what a file holds.
+  One folder holds no file a shape: `aws/` holds AWS's services and the parts of those services as the rows of one
+  table, `service-rows.json`, and its page says how many.
 - **An icon set** (the other folders): [An icon set](#an-icon-set), [What a set does](#what-a-set-does),
   [A picture](#a-picture), [The sets that a script writes](#the-sets-that-a-script-writes) and
   [Adding a set](#adding-a-set).

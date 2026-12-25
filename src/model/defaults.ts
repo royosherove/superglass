@@ -8,7 +8,7 @@ import { AWS_RESOURCE_ROWS, awsResourceName } from './awsResources'
 import { cfnConcept } from './cfnConcepts'
 import { hasGlyph } from '../glyphs'
 import { isCopiedShapeId } from '../packs/id'
-import { shippedPacks } from '../packs/shipped'
+import { shippedPacks, shippedTable } from '../packs/shipped'
 import type { ShapeSaid } from '../packs/shape'
 import { shapesInOrder, takePack } from '../packs/take'
 import type { PackTaken } from '../packs/take'
@@ -393,6 +393,13 @@ do {
   SHIPPED_PACKS.length = 0
   for (const found of FOLDERS) SHIPPED_PACKS.push(takePack(found, 'shipped', SHAPE_LISTS))
 } while (shapesTaken().length > takenBefore.length && shapesTaken().length < FILES)
+/**
+ * The folders that hold their shapes as rows of a table (`shippedTable`), each read as every folder is. They are
+ * kept here, beside the packs: the app does not list them among its packs, and their shapes are a list of their
+ * own beside `CONCEPTS`.
+ */
+export const SHIPPED_ROW_PACKS: PackTaken<ShapeKind, ConceptGroup>[] = SHIPPED_PACKS.filter((pack) => shippedTable(pack.id) !== undefined)
+for (const pack of SHIPPED_ROW_PACKS) SHIPPED_PACKS.splice(SHIPPED_PACKS.indexOf(pack), 1)
 // A picture that a pack draws a shape of its own with is that shape's look in every icon set (`conceptLook`).
 for (const pack of SHIPPED_PACKS) registerPackPictures(pack.id, pack.pictures)
 

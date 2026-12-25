@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SHIPPED_PACKS } from '../../src/model/defaults'
+import { SHIPPED_PACKS, SHIPPED_ROW_PACKS } from '../../src/model/defaults'
 import { packOfTheApp } from './ownPack'
 
 describe('the pack of the app that an id names', () => {
@@ -33,6 +33,10 @@ describe('the pack of the app that an id names', () => {
     const plain = ['garden', 'uml-extra', 'my-pack', 'pack2', 'network-2026', 'k8s', 'aws-icons', 'team.icons', 'Flowers', 'a', 'x1', 'office_plan', 'db', 'c44', 'c-4', 'c4-extra', 'clouds', 'kiro2', 'slates', 'tile', 'pictogram', '2d', '3d-parts', 'io', 'hello', 'north-wind', 'robots']
     expect([...plain, ...others].filter((name) => packOfTheApp(name) !== undefined)).toEqual([])
     expect(plain.length + others.length).toBe(32)
+  })
+
+  it('is none for the folder of the app that holds its shapes as rows of a table: it is not listed among the packs', () => {
+    expect(SHIPPED_ROW_PACKS.map(({ id }) => [id, packOfTheApp(id)])).toEqual([['aws', undefined]])
   })
 
   it('is none for an id that no pack of the app has', () => {

@@ -329,17 +329,23 @@ describe('a document with AWS concepts', () => {
 })
 
 describe('what the table costs', () => {
-  it('is at most 85,000 characters and 24 KB when packed', () => {
-    const text = readFileSync(new URL('./aws.ts', import.meta.url), 'utf8')
-    expect(text.length).toBeLessThanOrEqual(85_000)
-    expect(deflateSync(text, { level: 9 }).length).toBeLessThanOrEqual(24 * 1024)
+  const TABLE = readFileSync(new URL('../../builtin/aws/service-rows.json', import.meta.url), 'utf8')
+  /** The list of the services as it stands in the table: from its key to the key of the parts. */
+  const SERVICES = TABLE.slice(TABLE.indexOf('"services"'), TABLE.indexOf('"parts"'))
+
+  it('is at most 85,000 characters and 24 KB when packed for the services, and 101,000 characters and 22 KB for the whole table with the parts', () => {
+    expect(SERVICES.length).toBeGreaterThan(50_000)
+    expect(SERVICES.length).toBeLessThanOrEqual(85_000)
+    expect(deflateSync(SERVICES, { level: 9 }).length).toBeLessThanOrEqual(24 * 1024)
+    expect(TABLE.length).toBeLessThanOrEqual(101_000)
+    expect(deflateSync(TABLE, { level: 9 }).length).toBeLessThanOrEqual(22 * 1024)
   })
 
   it('adds, with the pictures of the first paint, at most 96 KB packed to the first download: under 7% of what it was', () => {
     // Each seat's own number, never a difference between two builds: the table, and the pictures' first set with
     // its index (the 76 that come with the first paint; the other 227 are a later download).
     const packed = (bytes: Buffer) => gzipSync(bytes, { level: 9 }).length
-    const table = packed(readFileSync(new URL('./aws.ts', import.meta.url)))
+    const table = packed(Buffer.from(SERVICES))
     const folder = new URL('../art/official/aws/first/', import.meta.url)
     const files = readdirSync(folder).sort()
     expect(files).toHaveLength(76)

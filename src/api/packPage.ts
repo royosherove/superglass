@@ -1,7 +1,7 @@
 import { MORE, MORE_ICON_SET, SHAPE } from '../factory/words/leanNamed.ts'
 import { FULL_UI, SIMPLE_UI } from '../factory/words/uiNames.ts'
 import { OWN_PICTURE } from '../model/packFacts'
-import type { GoesWithFact, PackFacts, SetFacts, ShapeFacts } from '../model/packFacts'
+import type { GoesWithFact, PackFacts, RowsPackFacts, SetFacts, ShapeFacts } from '../model/packFacts'
 import { MAKERS_PAGE } from '../model/productFacts'
 import { asSentence } from '../model/shapeWords'
 import { NAME, TECH } from '../name.mjs'
@@ -112,7 +112,8 @@ const withItsId = (fact: GoesWithFact): string => `${fact.oneOfSeveral ? `a ${fa
 const linkTo = ({ id, name }: Pick<PackFacts, 'id' | 'name'>, from: string): string => `[${name}](${from}${id}/README.md)`
 
 /** A page's last line, which GitHub does not show: where its words live and the command that writes it. */
-const madeFrom = (whose: string, files: string): string => `<!-- Made from this ${whose}'s files (${TECH.packFile.written}, ${files}): change those, then \`${WRITES_THE_PAGES}\` writes this page. -->`
+const madeOf = (files: string): string => `<!-- Made from ${files}: change those, then \`${WRITES_THE_PAGES}\` writes this page. -->`
+const madeFrom = (whose: string, files: string): string => madeOf(`this ${whose}'s files (${TECH.packFile.written}, ${files})`)
 
 /** The items of a list, each behind its dash. */
 const items = (list: readonly string[]): string[] => list.flatMap((item) => wrapped(item, '- ', '  '))
@@ -159,6 +160,9 @@ function howToRun(pack: PackFacts): string[] {
   return [`To run a diagram, which sends simulated work through its shapes: \`${NAME.command} run <diagram>\` ([Factories and scenarios](${DOCS}cli.md#factories-and-scenarios)).${needsAStart ? ` ${toStart}` : ''}`]
 }
 
+/** The item that says how a shape is added by its id, with the id of one shape. */
+const addsById = (id: string): string => `To add a shape by its id: \`${NAME.command} add-shape <diagram> --concept ${id}\`. \`<diagram>\` is a diagram's id or name, or a file; \`${NAME.command} new <name>\` makes one.`
+
 function bullets(pack: PackFacts): string[] {
   const first = pack.shapes[0].id
   return [
@@ -166,7 +170,7 @@ function bullets(pack: PackFacts): string[] {
     `In the ${SIMPLE_UI}: the button "${SHAPE}", under ${pack.name}.`,
     `In the ${FULL_UI}: the ${PAGE_SAYS.library}, under ${pack.name}.`,
     printsThisPage(pack.id),
-    `To add a shape by its id: \`${NAME.command} add-shape <diagram> --concept ${first}\`. \`<diagram>\` is a diagram's id or name, or a file; \`${NAME.command} new <name>\` makes one.`,
+    addsById(first),
     `As an [operation](${DOCS}api.md#operations) from a terminal: \`echo '[{"op":"addShape","concept":"${first}"}]' | ${NAME.command} apply <diagram> -\`.`,
     `With the MCP server: \`${PAGE_TOOLS.catalogue}\` with \`"pack": "${pack.id}"\` answers this pack and \`${PAGE_TOOLS.add}\` adds its shapes ([mcp.md](${DOCS}mcp.md)).`,
     `What can be set on one: ${SET_ON_A_SHAPE.map((option) => `\`--${option}\``).join(', ')} (\`${NAME.command} add-shape --help\` says each).`,
@@ -261,7 +265,7 @@ function shapeLines(shape: ShapeFacts, severalCategories: boolean, once: readonl
 const opening = ({ name, about }: Pick<PackFacts, 'name' | 'about'>): string[][] => [[`# ${name}`], wrapped(about)]
 
 /** What a pack is, when it is used and how its shapes go together: the last two where its small file says them. */
-const aboutPack = (pack: PackFacts): string[][] => [
+const aboutPack = (pack: Pick<PackFacts, 'name' | 'about' | 'use' | 'together'>): string[][] => [
   ...opening(pack),
   wrapped(pack.use === undefined ? '' : `**When to use it.** ${pack.use}`),
   wrapped(pack.together === undefined ? '' : `**How the shapes go together.** ${pack.together}`),
@@ -277,6 +281,20 @@ function shapesOf(pack: PackFacts): string[][] {
 /** The page of one pack of shapes. It ends with the pack's notice, where its small file says one. */
 export function packPage(pack: PackFacts): string {
   return asPage([...aboutPack(pack), items(bullets(pack)), ...shapesOf(pack), wrapped(pack.notice ?? ''), [madeFrom('pack', 'shapes/')]])
+}
+
+/** What a pack of rows holds and where: its rows counted, the table, and how a shape of it is added by its id. */
+function rowsItems(pack: RowsPackFacts): string[] {
+  return [
+    `Pack \`${pack.id}\`: ${counted(pack.services, 'service')} and ${counted(pack.parts, 'part')} of services, in ${pack.categories} categories.`,
+    `Each service and each part is one row of \`${pack.table}\` in this folder, and a new one is a new row there. The id of a row is never changed.`,
+    ...(pack.first === '' ? [] : [addsById(pack.first)]),
+  ]
+}
+
+/** The page of one pack that holds its shapes as rows of a table. It ends with the pack's notice, where its small file says one. */
+export function rowsPackPage(pack: RowsPackFacts): string {
+  return asPage([...aboutPack(pack), items(rowsItems(pack)), wrapped(pack.notice ?? ''), [madeOf(`${TECH.packFile.written} and ${pack.table}`)]])
 }
 
 /** A set's id, and the set that a new diagram starts with. */

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { comesWith } from '../packs/said'
 import { readShape } from '../packs/shape'
 import { shippedPacks } from '../packs/shipped'
-import { CONCEPT_GROUPS, conceptById, CONCEPTS, createDocument, createNode, runsLike, SHIPPED_PACKS } from './defaults'
+import { CONCEPT_GROUPS, conceptById, CONCEPTS, createDocument, createNode, runsLike, SHIPPED_PACKS, SHIPPED_ROW_PACKS } from './defaults'
 import { CONCEPT_DEFAULTS, resolveNodeFactory } from './factory'
+import { packFacts } from './packFacts'
 import { nameKey } from './shapeFilter'
 import { parseDocument } from './validate'
 
@@ -11,12 +13,25 @@ import { parseDocument } from './validate'
  * everyday words it is found by. A wrong word in such a file is caught here, where the compiler does not see it.
  */
 describe('the packs that come with the app, as the catalogue takes them', () => {
-  it('read with no fault, and nothing of them is left', () => {
-    expect(SHIPPED_PACKS.map(({ id, faults, left }) => ({ id, faults, left }))).toEqual(shippedPacks().map(({ id }) => ({ id, faults: [], left: [] })))
+  /** Whether a folder holds its shapes as rows of a table: such a folder is kept beside the packs. */
+  const ofRows = ({ id }: { id: string }): boolean => SHIPPED_ROW_PACKS.some((pack) => pack.id === id)
+  const listed = shippedPacks().filter((folder) => !ofRows(folder))
+
+  it('read with no fault, and nothing of them is left: the packs, and the folder of rows that is kept beside them', () => {
+    const read = (packs: typeof SHIPPED_PACKS) => packs.map(({ id, faults, left }) => ({ id, faults, left }))
+    expect(read(SHIPPED_PACKS)).toEqual(listed.map(({ id }) => ({ id, faults: [], left: [] })))
+    expect(read(SHIPPED_ROW_PACKS)).toEqual(shippedPacks().filter(ofRows).map(({ id }) => ({ id, faults: [], left: [] })))
+  })
+
+  it('keep the folder aws beside the packs: no list of the packs names it, and what comes with the app counts no shape of it', () => {
+    expect(SHIPPED_ROW_PACKS.map(({ id, shapes }) => [id, shapes.length])).toEqual([['aws', 0]])
+    expect([...SHIPPED_PACKS, ...packFacts()].filter(({ id }) => id === 'aws')).toEqual([])
+    expect(comesWith(SHIPPED_PACKS)).toBe(comesWith([...SHIPPED_PACKS, ...SHIPPED_ROW_PACKS]))
+    expect(SHIPPED_PACKS).toHaveLength(listed.length)
   })
 
   it('give a shape for every file of a shape', () => {
-    expect(SHIPPED_PACKS.map((pack) => [pack.id, pack.shapes.length])).toEqual(shippedPacks().map((pack) => [pack.id, pack.shapes.length]))
+    expect(SHIPPED_PACKS.map((pack) => [pack.id, pack.shapes.length])).toEqual(listed.map((pack) => [pack.id, pack.shapes.length]))
   })
 
   it("put each shape in the catalogue once, under the name of its file", () => {
@@ -72,7 +87,7 @@ describe('the packs that come with the app, as the catalogue takes them', () => 
   it('say when to use them and how their shapes go together in full: what is taken is what the small file says, so neither was cut at its bound', () => {
     for (const { id, manifest } of shippedPacks()) {
       const written = JSON.parse(manifest) as { use?: string; together?: string }
-      const taken = SHIPPED_PACKS.find((pack) => pack.id === id)
+      const taken = [...SHIPPED_PACKS, ...SHIPPED_ROW_PACKS].find((pack) => pack.id === id)
       expect({ use: taken?.use, together: taken?.together }, `${id}: "use" and "together" are one line each, and a line that is longer than its bound is cut there: say it shorter.`).toEqual({ use: written.use, together: written.together })
     }
   })

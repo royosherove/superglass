@@ -692,7 +692,7 @@ describe('catalogue', () => {
     expect(unknown.err).toContain('There is no concept section called "Wizards". Sections: Agents')
   })
 
-  it('--packs lists every folder of builtin/: a pack of shapes with its name, its count of shapes and its sentence, then each icon set', async () => {
+  it('--packs lists every folder of builtin/ but aws, whose shapes are rows of a table: a pack of shapes with its name, its count of shapes and its sentence, then each icon set', async () => {
     const listed = await arch3d(['catalogue', '--packs'])
     expect(listed.code).toBe(EXIT.ok)
     const lines = listed.out.split('\n')
@@ -700,7 +700,7 @@ describe('catalogue', () => {
     expect(lines).toContain('c4                 C4 model               10        The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment nodes.')
     expect(lines).toContain('tiles              Icon tiles             icon set  Coloured tiles with a bold symbol, in the manner of cloud architecture icons.')
     const folders = (await readdir(path.resolve(import.meta.dirname, '../builtin'), { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
-    expect(lines.slice(3, -2).map((line) => line.split(' ')[0]).sort()).toEqual(folders.sort())
+    expect(lines.slice(3, -2).map((line) => line.split(' ')[0]).sort()).toEqual(folders.filter((folder) => folder !== 'aws').sort())
     expect(lines.at(-1)).toBe(`${PACKS.length} packs of shapes and ${SETS.length} icon sets. What one is and what each of its shapes means: npx superglass catalogue --pack <folder>`)
     const { packs, sets } = (await arch3d(['catalogue', '--packs', '--json'])).json()
     expect(packs).toContainEqual({ id: 'c4', name: 'C4 model', shapes: 10, about: 'The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment nodes.' })

@@ -9,6 +9,7 @@ const pack = (id: string, shapes: Record<string, object>): PackFound => ({
 
 // The model reads the folders of builtin/ as it loads: here it is handed three small packs in their place.
 vi.mock('../packs/shipped', () => ({
+  shippedTable: () => undefined,
   shippedPacks: () => [
     pack('early', {
       'slow-line': { name: 'Slow line', hint: 'Waits a long time', like: 'line', order: 30 },

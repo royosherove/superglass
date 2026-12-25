@@ -28,7 +28,7 @@
 // The table beside this script (cfn-types.table.json) is written by hand: for every namespace the short word its
 // types are labelled with and the app's AWS concept the service belongs to, and for a resource type or a whole
 // namespace the resource icon AWS drew for it, where there is one. The icons' ids are read from the app's own table
-// (src/model/awsResources.ts), as text.
+// (the list "parts" of builtin/aws/service-rows.json).
 //
 // It STOPS, writes nothing and says what it met at anything it does not know: a namespace with no row in the
 // table, a link whose words look like a type's name and are none, a page that is missing, too large or lists no
@@ -40,7 +40,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const TABLE = path.join(ROOT, 'scripts', 'cfn-types.table.json')
 const TABLES = path.join(ROOT, 'src', 'model')
-const RESOURCE_ICONS = path.join(TABLES, 'awsResources.ts')
+const RESOURCE_ICONS = path.join(ROOT, 'builtin', 'aws', 'service-rows.json')
 const SERVICES_FILE = 'cfnServices.ts'
 const TYPES_FILE = 'cfnTypes.ts'
 const MAIN_PAGE = 'aws-template-resource-type-ref.html'
@@ -67,8 +67,6 @@ const SERVICE_ROW = new RegExp(`^  \\['(${NAMESPACE})', '(${SHORT})', '((?:${CON
 const TYPE_CONCEPT_ROW = new RegExp(`^  \\['(${NAMESPACE}::${LAST})', '(${CONCEPT})'\\],$`, 'gm')
 const PICTURE_ROW = new RegExp(`^  \\['(${PICTURED})', '(${CONCEPT})'\\],$`, 'gm')
 const TYPES_ROW = new RegExp(`^  \\['(${NAMESPACE})', '(${LAST}(?: ${LAST})*)'\\],$`, 'gm')
-/** A row of the app's table of resource icons, as far as its id. */
-const RESOURCE_ICON_ROW = new RegExp(`^  \\['(${CONCEPT})', `, 'gm')
 
 /** No saved page is near this: the largest of 5 December 2026 is the main page, 33,369 bytes. */
 const MAX_PAGE = 2_000_000
@@ -102,6 +100,13 @@ function callOf(argv) {
   return call
 }
 
+/** The ids of the app's resource icons: the first cell of each row of "parts" in the app's table of AWS's rows. */
+function resourceIcons() {
+  const { parts } = JSON.parse(fs.readFileSync(RESOURCE_ICONS, 'utf8'))
+  if (!Array.isArray(parts)) throw new Stop(`${rel(RESOURCE_ICONS)}: "parts" is not a list of rows`)
+  return parts.map(([id]) => id)
+}
+
 /** The hand table: each namespace's short word and concept (and whether the concept IS the service), the types that are a concept themselves, and the pictures AWS drew for a resource itself. */
 function readTable() {
   const table = JSON.parse(fs.readFileSync(TABLE, 'utf8'))
@@ -118,7 +123,7 @@ function readTable() {
     if (!fits(IS.type, type) || !fits(IS.concept, concept)) throw new Stop(`${rel(TABLE)}: ${quoted(type)} is not a resource type with a concept`)
     types.set(type, concept)
   }
-  const icons = new Set([...fs.readFileSync(RESOURCE_ICONS, 'utf8').matchAll(RESOURCE_ICON_ROW)].map(([, id]) => id))
+  const icons = new Set(resourceIcons())
   const pictures = new Map()
   for (const [of, picture] of Object.entries(table.pictures)) {
     if (!fits(whole(PICTURED), of) || !fits(IS.concept, picture)) throw new Stop(`${rel(TABLE)}: ${quoted(of)} is not a resource type or a namespace with a picture`)

@@ -6,7 +6,9 @@ import { ALREADY_DRAWN, ALREADY_IN_SCENARIO, ALREADY_IN_WHAT_IF } from '../facto
 import { CANNOT_TELL } from '../factory/bottleneck/text'
 import * as loadTitles from '../factory/words/loadTitles'
 import * as shellNames from '../factory/words/shellNames'
+import { AWS_FOLDER } from '../model/awsRowsRead'
 import { EARLIER } from '../name.mjs'
+import { shippedTable } from '../packs/shipped'
 import { CANVAS_COLOUR } from '../scene/overlay/showProperties'
 import { useUI } from '../store/uiStore'
 import * as bottleneckWords from '../ui/factory/bottleneck/bottleneckWords'
@@ -44,8 +46,14 @@ beforeEach(() => {
   resetApp()
 })
 
-/** Every source file of the app as text: no test, and not the table itself. */
-const SOURCES = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.{ts,tsx}', '!./oldTitles.ts'], { query: '?raw', import: 'default' })
+/**
+ * Every source file of the app as text: no test, and not the table itself. The names of AWS's services are the
+ * app's words too, and they are written in the table of rows that the app reads them from.
+ */
+const SOURCES: Record<string, () => Promise<string>> = {
+  ...import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.{ts,tsx}', '!./oldTitles.ts'], { query: '?raw', import: 'default' }),
+  [`builtin/${AWS_FOLDER}`]: async () => shippedTable(AWS_FOLDER) ?? '',
+}
 
 /** Every test file of the app as text. */
 const TESTS = import.meta.glob<string>('../**/*.test.{ts,tsx}', { query: '?raw', import: 'default' })

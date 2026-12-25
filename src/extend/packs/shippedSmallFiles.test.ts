@@ -10,7 +10,7 @@ import type { PackKind } from './manifest'
  * and how many packs lie in it.
  */
 const FOLDERS: [folder: string, kinds: readonly PackKind[], ofTheApp: boolean, packs: number][] = [
-  ['builtin', ['shapes', 'iconSet'], true, 43],
+  ['builtin', ['shapes', 'iconSet'], true, 44],
   ['examples/packs', SERVED_KINDS, false, 2],
 ]
 
@@ -26,9 +26,9 @@ function smallFilesOf(folder: string): [pack: string, text: string][] {
 describe('the small file of every pack that this repository ships', () => {
   const read = FOLDERS.map(([folder, kinds, ofTheApp]) => smallFilesOf(folder).map(([pack, text]) => `${folder}/${pack}\t${JSON.stringify(readManifest(text, kinds, PACK_FILE, ofTheApp))}`))
 
-  it('is found in each folder as often as packs lie there, 45 in all', () => {
+  it('is found in each folder as often as packs lie there, 46 in all', () => {
     expect(read.map((rows) => rows.length)).toEqual(FOLDERS.map(([, , , packs]) => packs))
-    expect(read.flat()).toHaveLength(45)
+    expect(read.flat()).toHaveLength(46)
   })
 
   it('is read as the kept text says, to the byte', async () => {

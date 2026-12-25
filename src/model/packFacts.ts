@@ -1,7 +1,9 @@
 import { defaultShapeTheme, isOfficialArt, packArtIds, packPictureId, themeArtId } from '../art/registry'
 import { SHIPPED_SETS } from '../art/shippedSets'
 import { wearsPictureOf } from '../art/wears'
-import { CONCEPT_GROUPS, CONCEPTS, createDocument, createNode, KINDS, SHIPPED_PACKS } from './defaults'
+import { ROWS_FILE } from '../packs/serviceRows'
+import { AWS_FOLDER, AWS_PART_ROWS, AWS_SERVICE_ROWS } from './awsRowsRead'
+import { CONCEPT_GROUPS, CONCEPTS, createDocument, createNode, KINDS, SHIPPED_PACKS, SHIPPED_ROW_PACKS } from './defaults'
 import type { ConceptGroup, ConceptSpec } from './defaults'
 import { resolveNodeFactory } from './factory'
 import { GOES_WITH, goesWithKind } from './goesWith'
@@ -79,6 +81,20 @@ export interface PackFacts {
   goesWith: GoesWithFact[]
   /** The other packs that have shapes of its categories, in the order of their folders' names. */
   alike: { id: string; name: string }[]
+}
+
+/** A pack that holds its shapes as rows of one table: its own words, and its rows counted. */
+export interface RowsPackFacts extends Pick<PackFacts, 'id' | 'name' | 'about' | 'use' | 'together' | 'notice'> {
+  /** The name of the table in the pack's folder. */
+  table: string
+  /** The rows that are services. */
+  services: number
+  /** The rows that are parts of services. */
+  parts: number
+  /** The categories that hold a row. */
+  categories: number
+  /** The id of the first service. */
+  first: string
 }
 
 /** One icon set. */
@@ -171,6 +187,24 @@ export function packFacts(): PackFacts[] {
   const packs = packsOfShapes()
   const doc = createDocument()
   return packs.map((pack) => factsOf(pack, packs, doc))
+}
+
+/** Every pack that holds its shapes as rows of one table, with its rows counted as the model reads them: the table of AWS is the one that it reads. */
+export function rowsPackFacts(): RowsPackFacts[] {
+  const categories = new Set([...AWS_SERVICE_ROWS.map((row) => row[4]), ...AWS_PART_ROWS.map((row) => row[3])])
+  return SHIPPED_ROW_PACKS.filter((pack) => pack.id === AWS_FOLDER).map((pack) => ({
+    id: pack.id,
+    name: pack.name,
+    about: pack.about,
+    ...(pack.use !== undefined && { use: pack.use }),
+    ...(pack.together !== undefined && { together: pack.together }),
+    ...(pack.notice !== undefined && { notice: pack.notice }),
+    table: ROWS_FILE,
+    services: AWS_SERVICE_ROWS.length,
+    parts: AWS_PART_ROWS.length,
+    categories: categories.size,
+    first: AWS_SERVICE_ROWS[0]?.[0] ?? '',
+  }))
 }
 
 /** The sets whose folder holds GRAMMAR.md beside the set's page: a script writes their pictures by rules, and the rules are said there. */

@@ -271,6 +271,24 @@ describe('scripts/cfn-types.mjs, which keeps the list', () => {
     expect(existsSync(path.join(scratch, 'not-saved-out'))).toBe(false)
   })
 
+  it('stops at a picture of its hand table that is no part of the table of rows, and names both tables', () => {
+    // The script finds both tables from its own place: a copy of it stands in a folder whose table of rows holds two made parts.
+    const copy = path.join(scratch, 'made-rows')
+    mkdirSync(path.join(copy, 'scripts'), { recursive: true })
+    mkdirSync(path.join(copy, 'builtin', 'aws'), { recursive: true })
+    for (const file of ['cfn-types.mjs', 'cfn-types.table.json']) writeFileSync(path.join(copy, 'scripts', file), readFileSync(path.join(root, 'scripts', file)))
+    const parts = [
+      ['orchard-res-cellar-barrel', 'Orchard Cellar', 'Barrel', 'Cellars'],
+      ['orchard-res-press-crank', '', 'Crank', 'Presses'],
+    ]
+    writeFileSync(path.join(copy, 'builtin', 'aws', 'service-rows.json'), JSON.stringify({ services: [], parts }))
+    const [of, picture] = Object.entries(JSON.parse(readFileSync(path.join(root, 'scripts', 'cfn-types.table.json'), 'utf8')).pictures as Record<string, string>)[0]
+    const result = spawnSync(process.execPath, [path.join(copy, 'scripts', 'cfn-types.mjs')], { cwd: copy, encoding: 'utf8' })
+    expect(result.status).toBe(1)
+    expect(result.stderr.trim()).toBe(`STOPPED, nothing written: scripts/cfn-types.table.json: the picture of "${of}", "${picture}", is no resource icon of builtin/aws/service-rows.json`)
+    expect(result.stdout).toBe('')
+  })
+
   it('refuses a call it does not understand, with how it is called', () => {
     for (const args of [['--nope'], ['--out'], ['a', 'b']]) {
       const result = run(...args)

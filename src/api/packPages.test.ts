@@ -9,11 +9,11 @@ import { CONCEPTS, createDocument } from '../model/defaults'
 import { madeToSayWork } from '../model/testing/madeToSayWork'
 import type { ConceptSpec } from '../model/defaults'
 import { GOES_WITH } from '../model/goesWith'
-import { OWN_PICTURE, packFacts, setFacts, shapesShown } from '../model/packFacts'
+import { OWN_PICTURE, packFacts, rowsPackFacts, setFacts, shapesShown } from '../model/packFacts'
 import type { PackFacts, SetFacts, ShapeFacts } from '../model/packFacts'
 import { factoryReport } from './factory'
 import { applyOps } from './ops'
-import { asText, packForTools, packPage, packsList, setForTools, setPage, STARTS_WORK, WRITES_THE_PAGES } from './packPage'
+import { asText, packForTools, packPage, packsList, rowsPackPage, setForTools, setPage, STARTS_WORK, WRITES_THE_PAGES } from './packPage'
 
 /**
  * The page of every pack of shapes and of every icon set, builtin/<folder>/README.md, and the list of them in
@@ -31,7 +31,8 @@ const SETS = setFacts()
 const pageOf = (id: string, text: string): { file: string; path: string; text: string } => ({ file: `builtin/${id}/README.md`, path: resolve(BUILTIN, id, 'README.md'), text })
 const PAGES = PACKS.map((pack) => pageOf(pack.id, packPage(pack)))
 const SET_PAGES = SETS.map((set) => pageOf(set.id, setPage(set)))
-const MADE = [...PAGES, ...SET_PAGES]
+const ROWS_PAGES = rowsPackFacts().map((pack) => pageOf(pack.id, rowsPackPage(pack)))
+const MADE = [...PAGES, ...SET_PAGES, ...ROWS_PAGES]
 
 /** The list of the packs stands between these two lines of builtin/README.md. */
 const [START, END] = ['<!-- packs:start -->', '<!-- packs:end -->']
@@ -61,7 +62,11 @@ describe('the pages of the packs of shapes', () => {
     for (const { file, path, text } of SET_PAGES) await expect(text, old(file)).toMatchFileSnapshot(path)
   })
 
-  it('every folder of builtin/ holds a made page: it is a pack of shapes or an icon set', () => {
+  it('every pack that holds its shapes as rows of a table holds the page that its small file and its table make', async () => {
+    for (const { file, path, text } of ROWS_PAGES) await expect(text, old(file)).toMatchFileSnapshot(path)
+  })
+
+  it('every folder of builtin/ holds a made page: it is a pack of shapes, an icon set or a pack of rows', () => {
     const folders = readdirSync(BUILTIN, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
     expect(MADE.map(({ file }) => file).sort()).toEqual(folders.map((folder) => `builtin/${folder}/README.md`).sort())
   })
@@ -786,7 +791,7 @@ What a shape means is on the page of its pack: ask for the list.`)
 
   it('holds no command of a terminal and no file for any pack or set that ships: each span of code is an id, and no square bracket stands in it', () => {
     const answers = [...PACKS.map((pack) => packForTools(pack, 'Add one.')), ...SETS.map((one) => setForTools(one, SAYS))]
-    expect(answers).toHaveLength(MADE.length)
+    expect(answers).toHaveLength(MADE.length - ROWS_PAGES.length)
     for (const answer of answers) {
       const [title] = answer.split('\n')
       expect((answer.match(/`[^`]*`/g) ?? []).filter((span) => !/^`[a-z0-9-]+`$/.test(span)), title).toEqual([])

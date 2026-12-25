@@ -146,8 +146,9 @@ AWS releases the icons at the end of January, April and July.
 1. Fetch the asset package from the link on https://aws.amazon.com/architecture/icons/ and check its sha256.
 2. Unpack it into a new, empty folder outside this repository. Run nothing from inside it.
 3. `node scripts/aws-icons.mjs <that folder> --compare` lists what the release adds, drops or redraws.
-4. Add the new rows to `scripts/aws-icons.table.json` (and their concepts to `src/model/aws.ts`; a resource
-   icon's row goes under `resources`, and its concept to `src/model/awsResources.ts`). An id is never changed.
+4. Add the new rows to `scripts/aws-icons.table.json` (and their concepts to "services" of
+   `builtin/aws/service-rows.json`; a resource icon's row goes under `resources`, and its concept to "parts" of
+   that table). An id is never changed.
 5. `node scripts/aws-icons.mjs <that folder>` writes the pictures and the index; it stops, and writes nothing, at
    anything in a file that it does not know. `--check` compares what is here with the package, and `--cost`
    prints what the first paint waits for. Each of these commands also takes `--given <folder>`: the folder that
