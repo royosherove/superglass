@@ -93,15 +93,24 @@ function addPreset(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink |
 }
 
 /**
- * How far east the round corners of a zone move its sign and its title in the flat shapes: what the arc of the
- * corner takes at the top of their row. A slide takes it off again: there both stand as in a zone that says no
- * radius, where the text of its rounded rectangle begins.
+ * How far east the round corners of a zone moved its sign and its title in the flat shapes: what the arc of the
+ * corner takes at the top of their row, or less where the arc gave way in a narrow zone. A slide takes it off
+ * again: there both stand as in a zone that says no radius, where the text of its rounded rectangle begins.
  */
 function arcTaken(zone: FlatShape): number {
   // The corner that the flat shapes laid by: at most half the short side of what a part of a large drawing keeps of the zone.
   const radius = radiusDrawn('zone', { width: zone.width, depth: zone.height }, { radius: zone.radius })
-  const { north } = zoneTitle({ width: 0, fontSize: 0 })
-  return cornerArcAt(roundForTitle(radius), north)
+  const plain = zoneTitle({ width: 0, fontSize: 0 })
+  const whole = cornerArcAt(roundForTitle(radius), plain.north)
+  // The first thing of the row, as it was laid: the sign, or the title where no sign stands before it.
+  const first = zone.sign ? { x: zone.sign.x - zone.sign.radius, y: zone.sign.y - zone.sign.radius } : zone.label
+  if (whole === 0 || !first) return 0
+  // The zone as it stands has its north edge that far above the row: turned a quarter, its depth lies where its width lay.
+  const deep = 2 * (plain.north - first.y)
+  const wide = Math.abs(deep - zone.height) <= Math.abs(deep - zone.width) ? zone.width : zone.height
+  const laid = first.x + wide / 2 - plain.sign
+  // Where the whole arc was laid it is taken off to the last digit.
+  return whole - laid < 1e-9 ? whole : Math.max(0, laid)
 }
 
 /**

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { pageOf, readPack } from '../../server/packs'
-import { copiedPackForTools, HOW_A_COPIED_SHAPE_IS_PLACED, PACK_WORDS_ARE_DATA } from '../../src/api/copiedPackPage'
+import { copiedPackForTools, HOW_A_COPIED_SHAPE_IS_PLACED, PACK_PAGE_MOST, PACK_WORDS_ARE_DATA, shapesByIdAlone } from '../../src/api/copiedPackPage'
 import { OBEYED as WRITTEN_OUT, show, showLines } from '../../src/api/fields'
 import { PACK_LIMITS } from '../../src/extend/packs/manifest'
 import { YOUR_PACKS } from '../../src/extend/packs/yourPacks'
@@ -97,6 +97,32 @@ function installPrintshop(workspace: string): void {
   fs.writeFileSync(path.join(shapes, 'platen.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="12" y="20" width="40" height="24" fill="#3b5b7a"/></svg>')
   fs.writeFileSync(path.join(shapes, 'tray.json'), JSON.stringify({ name: 'Tray', hint: 'Holds the sorted type', group: 'Work and code', kind: 'hexagon', label: 'Type tray' }))
 }
+
+/** A filler of Hangul, and a letter of Mongolian with a free variation selector behind it: a page writes each such mark by its number. */
+const FILLER = String.fromCodePoint(0x115f)
+const MONGOLIAN = String.fromCodePoint(0x1820, 0x180b)
+
+/** A made-up pack "aviary" in the packs of a workspace: 200 perches, the name and the hint of each a letter and then `mark` to its bound. */
+function installAviary(workspace: string, mark: string): void {
+  const shapes = path.join(workspace, 'packs', 'aviary', 'shapes')
+  fs.mkdirSync(shapes, { recursive: true })
+  fs.writeFileSync(path.join(workspace, 'packs', 'aviary', SMALL), JSON.stringify({ format: 'superglass-pack', version: 1, name: 'The aviary', about: 'Made up for a row.', brings: { shapes: { contract: 1 } } }))
+  const filled = (letter: string, units: number): string => letter + mark.repeat((units - 1) / mark.length)
+  for (let at = 0; at < PACK_LIMITS.shapes; at += 1) {
+    fs.writeFileSync(path.join(shapes, `perch${String(at).padStart(3, '0')}.json`), JSON.stringify({ name: filled('n', 40), hint: filled('h', 120), group: 'Work and code', kind: 'hexagon', label: `Perch ${at}` }))
+  }
+}
+
+/** The page of the aviary as `--pack` prints it: its lines, the ids of its shapes in the order of the page, and how many of them stand by id alone. */
+async function aviaryPage(workspace: string): Promise<{ out: string; lines: string[]; ids: string[]; short: number }> {
+  const page = await catalogue('--pack', 'aviary', '--dir', workspace)
+  expect([page.code, page.err]).toEqual([EXIT.ok, ''])
+  const lines = page.out.split('\n')
+  const ofShapes = lines.filter((line) => line.startsWith('- x-aviary.'))
+  return { out: page.out, lines, ids: ofShapes.map((line) => line.slice('- '.length, line.indexOf(':'))), short: ofShapes.filter((line) => line.endsWith(': Drawn as an outline.')).length }
+}
+
+const PERCHES = Array.from({ length: PACK_LIMITS.shapes }, (_, at) => `x-aviary.perch${String(at).padStart(3, '0')}`)
 
 /** The shapes of a drawing of a workspace as its file holds them: the label, the concept and the outline of each. */
 function written(workspace: string, id: string): [label: string, concept: string | undefined, kind: string][] {
@@ -291,5 +317,43 @@ describe('superglass catalogue over the packs that a person installed', () => {
     expect(folder.out).toContain('\n"ft\\udb40\\udd6f')
     expect(refusal.err).toContain(thrown)
     expect(thrown).toMatch(/\. Your packs: "ft\\udb40\\udd6f(\\udb40\\udd[0-9a-f]{2}){7}", "tags"\.$/)
+  })
+
+  it('--pack prints the page of a pack of 200 shapes of fillers inside its most letters, every id on it, and the id of its last line, which stands by id alone, places the shape', async () => {
+    const workspace = workspaceWith([])
+    installAviary(workspace, FILLER)
+    const { out, lines, ids, short } = await aviaryPage(workspace)
+    expect(out).toBe(copiedPackForTools(pageOf(readPack(path.join(workspace, 'packs', 'aviary'), 'aviary'))))
+    expect(out.length).toBeLessThanOrEqual(PACK_PAGE_MOST)
+    expect(ids).toEqual(PERCHES)
+    expect(short).toBeGreaterThan(100)
+    expect(lines.filter((line) => /^\d/.test(line))).toEqual([shapesByIdAlone(short)])
+    expect(lines.slice(-3)).toEqual(['- x-aviary.perch199: Drawn as an outline.', '', HOW_A_COPIED_SHAPE_IS_PLACED])
+    expect((await superglass(['new', 'Flights', '--dir', workspace])).code).toBe(EXIT.ok)
+    const applied = await superglass(['apply', 'flights', '-', '--dir', workspace], JSON.stringify([{ op: 'addShape', concept: ids.at(-1) }]))
+    expect([applied.code, applied.err]).toEqual([EXIT.ok, ''])
+    expect(written(workspace, 'flights')).toEqual([['Perch 199', 'x-aviary.perch199', 'hexagon']])
+  })
+
+  it('--pack with --json prints every shape of that pack with its name and its hint whole', async () => {
+    const workspace = workspaceWith([])
+    installAviary(workspace, FILLER)
+    const json = JSON.parse((await catalogue('--pack', 'aviary', '--json', '--dir', workspace)).out) as { yours: { shapes: { id: string; name: string; hint: string }[] } }
+    expect(json.yours.shapes.map(({ id }) => `x-aviary.${id}`).toSorted()).toEqual(PERCHES)
+    expect(new Set(json.yours.shapes.map(({ name, hint }) => `${name} ${hint}`))).toEqual(new Set([`n${FILLER.repeat(39)} h${FILLER.repeat(119)}`]))
+  })
+
+  it('--pack keeps every id of a pack whose names and hints are Mongolian with its selectors, and the last, by id alone, places the shape', async () => {
+    const workspace = workspaceWith([])
+    installAviary(workspace, MONGOLIAN)
+    const { out, lines, ids, short } = await aviaryPage(workspace)
+    expect(out.length).toBeLessThanOrEqual(PACK_PAGE_MOST)
+    expect(ids).toEqual(PERCHES)
+    expect(short).toBeGreaterThan(0)
+    expect(lines.filter((line) => /^\d/.test(line))).toEqual([shapesByIdAlone(short)])
+    expect((await superglass(['new', 'Flights', '--dir', workspace])).code).toBe(EXIT.ok)
+    const applied = await superglass(['apply', 'flights', '-', '--dir', workspace], JSON.stringify([{ op: 'addShape', concept: ids.at(-1) }]))
+    expect([applied.code, applied.err]).toEqual([EXIT.ok, ''])
+    expect(written(workspace, 'flights')).toEqual([['Perch 199', 'x-aviary.perch199', 'hexagon']])
   })
 })

@@ -4497,7 +4497,7 @@ document, and one test lists who on the stage reads it, one reader a line with w
 (src/store/shapeOnStage.sources.test.ts).
 The document of the store stays the file: showing a phase writes
 nothing, and every edit goes to the shape of the file. While a shape is drawn at a place that an entry of its
-`later` says, a move, Align or Space evenly that takes a zone along while no later phase is in hand, Arrange,
+`later` says, a move, Align or Space evenly that takes a zone along while no later phase is in hand
 and a pull on the frame of several shapes with a bar of a Sankey among them write nothing and say that an earlier phase is the place for
 it (`otherPlaceAmong`, src/scene/handles/laterShape.ts).
 
@@ -4522,10 +4522,15 @@ from the phase on and which hold in every phase.
 The doors that say the word are those of a move made by hand (`movesFromPhaseOn`,
 src/scene/handles/laterShape.ts; a move that takes a zone along says it only while a later phase is in hand, and
 the zone then carries what that phase draws in it and what comes in after it, and leaves what the phase has
-gone: `ridersOf`, `staysBehind`, `ridesUnseen`, src/model/goneByPhase.ts): each step of a drag of shapes by their body and by the arrows and the square
+gone: `ridersOf`, `staysBehind`, `ridesUnseen`, src/model/goneByPhase.ts; with the first phase shown a zone
+that is moved by a drag of its body, by the keys or by the handle carries, unseen, what stands in it and comes
+in with a later phase): each step of a drag of shapes by their body and by the arrows and the square
 of the 3D handle (`shapesMoved.step`, src/scene/shapesMoved.ts), the arrow keys (`nudge`,
 src/commands/defs/edit.ts, through `applyBurst`), Align and Space evenly (`move`,
-src/commands/defs/arrange.ts) and the fields X and Y of the options (`setPosition`,
+src/commands/defs/arrange.ts), Arrange the shapes and Arrange this layer (`arrangeShapes`, `arrangeLayer`,
+src/ui/connectors/arrange/commands.ts: the plan is made on the drawing as the stage draws it, the places are
+written through `placedFromPhaseOn`, and a route of the plan is written only for a connector that no earlier
+phase draws and whose two ends stand where the file has them) and the fields X and Y of the options (`setPosition`,
 src/ui/inspector/edits.ts). Such a move takes its starts from the drawing as the stage
 draws it (`moveStartsIn`) and tells the router those drawings, and at its end each moved shape is held to what
 a file is held to (`movedSettled`), so the file reads back with no repair. The status line says once which
@@ -4541,6 +4546,10 @@ Shift and a drag of a zone up or down in the 3D view asks `takenToLayer` too, on
 (`alongTheStack`, src/scene/layerCarry/carry.ts), and keeps the filter of a drag: a shape that "show only" has
 taken off the stage stays, and so does a selected shape that the stage does not draw.
 With no later phase in hand they take what the file has in the zone.
+With the first phase shown the carry and a drag of a zone by its body (`begin`,
+src/scene/interaction/gestures/move.ts) also take, unseen, what stands in the zone and comes in with a later
+phase (`comesInLater`, src/scene/handles/ridersInZone.ts; `comesAfterFirst`, src/model/goneByPhase.ts). A drag
+that makes copies takes none of those, and the guides of a drag are judged by the shapes that the stage draws.
 A size made by hand says the word as well (`sizedApart`, `sizesFromPhaseOn`, src/scene/handles/laterShape.ts):
 a pull on a handle of the frame of a shape or of several and on the handle of the height (`startResize`,
 `startGroupResize`, `startHeight`, src/scene/handles/nodeDrags.ts), Make taller, Make shorter and Make the same

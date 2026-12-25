@@ -99,8 +99,9 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   phase stays where it is, and the zone stays on its layer. Copy, Cut, Duplicate and a move to another layer
   take those same shapes with a zone. A move to another layer also takes a shape that is gone by that phase
   and stands in the zone in the first phase, so the earlier phases still show it in its zone. With the first
-  phase shown, a move of a zone to another layer, by a key, a menu or Shift and a drag in the 3D view, also
-  takes a shape that stands in the zone and comes in with a later phase. To see a shape
+  phase shown, a zone that you move, on its layer by a drag or the arrow keys or to another layer by a key, a
+  menu or Shift and a drag in the 3D view, also takes a shape that stands in the zone and comes in with a
+  later phase. To see a shape
   that moves, open the
   example "From one server to two regions" (File, Browse examples, the tab "Cloud") and press "Next phase": the
   server stands in the public subnet on "One server" and in the private subnet from "Balanced" on.

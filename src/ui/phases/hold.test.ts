@@ -391,6 +391,37 @@ describe('the phase in hand', () => {
     expect(ui().phaseAt).toBeNull()
   })
 
+  it('is the phase that holds the stage, or none where none holds it, after a diagram inside a shape is opened and left, presenting begins and ends, a phase goes by Redo and comes back by Undo, and another drawing is opened', () => {
+    const same = (told: string): void => expect(useDoc.getState().phaseForNew, told).toBe(ui().phaseHolds?.phase ?? null)
+    ui().showPhase(PILOT)
+    expect(useDoc.getState().phaseForNew).toBe(PILOT)
+    useDoc.getState().enterDiagram('n_reviewer_agent')
+    same('a diagram inside opened')
+    useDoc.getState().exitDiagram()
+    same('the diagram inside left')
+    for (const appMode of ['factory', 'basic'] as const) {
+      useUI.setState({ appMode })
+      useUI.setState({ presenting: true })
+      same(`presenting from ${appMode}`)
+      useUI.setState({ presenting: false })
+      same(`presenting from ${appMode} ended`)
+      expect(ui().phaseHolds?.phase, appMode).toBe(PILOT)
+    }
+    useDoc.getState().removePhase(PILOT)
+    useDoc.getState().undo()
+    ui().showPhase(PILOT)
+    same('the phase back by Undo')
+    useDoc.getState().redo()
+    same('the phase gone by Redo')
+    expect(ui().phaseHolds).toBeNull()
+    useDoc.getState().undo()
+    same('the phase back again')
+    ui().showPhase(SCALE)
+    useDoc.getState().setDocument(phasesFixture())
+    same('another drawing opened')
+    expect(ui().phaseHolds).toBeNull()
+  })
+
   it('is not in the document: a save holds no trace of it', () => {
     const before = doc()
     ui().showPhase(SCALE)

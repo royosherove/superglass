@@ -256,7 +256,7 @@ function signWritten(node: NodeItem, worn: readonly WornMark[]): FlatZoneSign | 
   const art = sign ? officialArtworkAtHand(sign.artwork) : null
   if (!sign || !art) return null
   const stands = standingSize(node)
-  return seatedSign(sign, art, stands.width, stands.depth, zoneSignSide(node.style.fontSize * lineOf(nameOf(node))), cornerDrawn(node))
+  return seatedSign(sign, art, stands.width, stands.depth, zoneSignSide(node.style.fontSize * lineOf(nameOf(node))), cornerDrawn(node), node.style.fontSize)
 }
 
 function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null, signWidth: number): FlatLabel | null {

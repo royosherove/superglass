@@ -3923,8 +3923,9 @@ would be installed and installs the packs you tick. In the list of commands, Ctr
   the app's. A name in an operation (`"concept": "Database"`) always means the app's own shape. A drawing keeps
   a pack's shape, its look and its id while the pack is away, and runs it as a plain shape until the pack is
   back. The operations of this API, the command line and an agent place a pack's shape by that id
-  (`"concept": "x-hello.router"`) while the pack is read in the workspace, as its outline: a picture of its own
-  is not drawn yet. An id that cannot be placed is refused, and the answer says how its pack stands.
+  (`"concept": "x-hello.router"`) while the pack is read in the workspace, as its outline. Read the id on the page
+  of the pack (`superglass catalogue --pack <folder>`, or `get_catalogue` with `pack`). An id that cannot be placed
+  is refused, and the answer says how its pack stands.
 - **A folder of `.svg` files with no small file** is taken as a pack of icons under its folder's name: its
   pictures are the `.svg` files of the folder itself, and its `about` is `no superglass-pack.json: taken as a folder
   of icons`.

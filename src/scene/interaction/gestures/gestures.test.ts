@@ -5,7 +5,7 @@ import { registerShapeTheme } from '../../../art'
 import * as routing from '../../../geometry/routing'
 import { getRoutes, MOVED_ROUTE_NEARNESS } from '../../../geometry/routing'
 import { placesByPhase, movedFromPhaseOnBreaks } from '../../../model/testing/placesByPhase'
-import { IN_THE_YARD, YARD, YARD_AT, YARD_TODAY, yardCarriedBreaks, yardFixture } from '../../../model/testing/zoneYard'
+import { IN_THE_YARD, YARD, YARD_AT, yardCarriedBreaks, yardFixture } from '../../../model/testing/zoneYard'
 import { phasesFixtureScaleSays, SCALE_SAYS } from '../../../model/testing/phaseEdits'
 import { movedShapeSays } from '../../handles/bendRemoval'
 import { withShapesOnStage } from '../../../store/shapeOnStage'
@@ -2587,7 +2587,7 @@ describe('a drag made with a later phase shown moves the shapes from that phase 
     useDoc.getState().cancel()
   })
 
-  it('a drag of a zone moves it from the phase in hand on and carries what that phase draws in it, in one step of Undo; with the first phase in hand it moves what the stage draws of it in the file', () => {
+  it('a drag of a zone moves it from the phase in hand on and carries what that phase draws in it, in one step of Undo; with the first phase in hand it moves all that the file has in it, what comes in with a later phase too', () => {
     for (const phase of [PILOT, SCALE]) {
       open(yardFixture())
       show(phase)
@@ -2604,8 +2604,7 @@ describe('a drag made with a later phase shown moves the shapes from that phase 
     useUI.getState().select({ nodeIds: [YARD] })
     const was = doc()
     dragOver(YARD, [BY])
-    for (const id of YARD_TODAY) expect(doc().nodes[id], id).toEqual({ ...was.nodes[id], position: { x: was.nodes[id].position.x + BY.x, z: was.nodes[id].position.z + BY.z } })
-    for (const id of IN_THE_YARD.filter((one) => !YARD_TODAY.includes(one))) expect(doc().nodes[id], id).toBe(was.nodes[id])
+    for (const id of IN_THE_YARD) expect(doc().nodes[id], id).toEqual({ ...was.nodes[id], position: { x: was.nodes[id].position.x + BY.x, z: was.nodes[id].position.z + BY.z } })
   })
 
   it('where the stage holds a later phase and none is in hand, a drag that takes a zone along is of every phase: it is refused where the zone, or a shape that rides in it, stands elsewhere', () => {

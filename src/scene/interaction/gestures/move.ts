@@ -10,7 +10,7 @@ import { useUI } from '../../../store/uiStore'
 import { closestOnAxis } from '../../handles/axisMath'
 import { giveBackBesideMoved, movedShapeSays } from '../../handles/bendRemoval'
 import { copiesOnOriginals } from '../../handles/copiesOnOriginals'
-import { moveStartsIn, movesFromPhaseOn, placeRefused, ridesUnseen, settleDragged, staysBehind } from '../../handles/laterShape'
+import { comesInLater, moveStartsIn, movesFromPhaseOn, placeRefused, ridesUnseen, settleDragged, staysBehind } from '../../handles/laterShape'
 import { activeGrid, sayEdgeOnMove } from '../create'
 import { standingHeight } from '../footprint'
 import type { Gesture } from '../gesture'
@@ -208,8 +208,10 @@ export function createMoveGesture(
     const fromPhaseOn = movesFromPhaseOn(named)
     const stood = moveStartsIn(fromPhaseOn)
     // What "show only" has taken off the stage cannot be touched, selected or not, in a zone or not. What comes
-    // in after the phase in hand rides in its zone unseen.
-    const unseen = ridesUnseen()
+    // in after the phase in hand rides in its zone unseen, and so does, with the first phase shown, what comes in
+    // with a later phase: the keys and the handle take it too. A copy is of what the stage draws.
+    const later = duplicate ? new Set<ID>() : comesInLater()
+    const unseen = new Set([...ridesUnseen(), ...later])
     let ids = moveSet(stood, selection.nodeIds, carry, staysBehind()).filter((id) => isNodeShown(id) || (unseen.has(id) && !named.includes(id)))
     let grabId = nodeId
 
@@ -256,9 +258,10 @@ export function createMoveGesture(
     const grab = doc.nodes[grabId]
     const starts = new Map(ids.map((id) => [id, { ...doc.nodes[id].position }]))
     const bends = new Map(bendsWithin(doc, ids).map((edge) => [edge.id, edge.waypoints.map((w) => ({ ...w }))]))
-    // Alignment is judged for the grabbed shape and for the moving shapes on its layer as one block.
+    // Alignment is judged for the grabbed shape and for the moving shapes on its layer as one block: of those
+    // that the first phase shown does not draw, none.
     const movingStart = [footprintBounds(grab)]
-    const sameLayer = ids.map((id) => doc.nodes[id]).filter((n) => n.layerId === grab.layerId)
+    const sameLayer = ids.filter((id) => !later.has(id)).map((id) => doc.nodes[id]).filter((n) => n.layerId === grab.layerId)
     const block = sameLayer.length > 1 ? footprintUnion(sameLayer) : null
     if (block) movingStart.push(block)
     const scale = unitsPerPixelAt({ x: grab.position.x, y: layerElevation(doc, grab.layerId), z: grab.position.z })

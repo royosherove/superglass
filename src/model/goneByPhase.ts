@@ -36,8 +36,8 @@ export function comesAfter(doc: Drawing, phaseId: ID | null): ReadonlySet<ID> {
 
 /**
  * The shapes of the open diagram that come in with a later phase, asked of the first phase. The stage does not
- * draw them while the first phase is shown; a zone that goes to another layer then takes those that stand in it
- * along, and their own phase then draws them inside the zone. A null, a later phase and a word that is no
+ * draw them while the first phase is shown; a zone that is moved on its layer or goes to another layer then
+ * takes those that stand in it along, and their own phase then draws them inside the zone. A null, a later phase and a word that is no
  * phase answer none.
  */
 export function comesAfterFirst(doc: Drawing, phaseId: ID | null): ReadonlySet<ID> {

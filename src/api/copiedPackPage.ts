@@ -1,4 +1,4 @@
-import { byNumber, byOrderThenId, CARD_SAYS, cardLines, packCard } from '../extend/packs/card'
+import { asideLines, byNumber, byOrderThenId, CARD_SAYS, cardLines, packCard } from '../extend/packs/card'
 import type { CardShape, PackCard } from '../extend/packs/card'
 import { EXTENSION_LIMITS, inMarks } from '../extend/format'
 import { SET_WAITS } from '../extend/icons/kind'
@@ -9,6 +9,7 @@ import { packSetId } from '../extend/packs/packIconSet'
 import { boundedTo } from '../extend/packs/sentence'
 import { drawnWithin } from '../extend/packs/whatDraws'
 import { YOUR_PACKS } from '../extend/packs/yourPacks'
+import { formatCount } from '../factory/words'
 import { MORE, MORE_ICON_SET } from '../factory/words/leanNamed'
 import { FULL_UI, SIMPLE_UI } from '../factory/words/uiNames'
 import { NAME } from '../name.mjs'
@@ -321,15 +322,88 @@ export function yourPacksSaid(rows: readonly PackRow[], readOne: string, ofTheAp
  * shape by the id that a drawing keeps with its name, what it is for and how it is drawn, and how such a shape
  * comes onto a drawing; then the shape theme that its icon set is, with the operation that puts a drawing in it.
  * Of a pack that is not read: its line of the list, and no page. In letters alone, as the list is.
+ *
+ * The page holds `PACK_PAGE_MOST` letters at the most. Where a pack says more, two things give way and nothing
+ * else: first the name and the hint on the lines of its last shapes (`withinRoom`), and only where the page with
+ * every shape by its id alone is still too long, the last lines of the card that say what was left out
+ * (`withFewerAsides`). A page that fits is said whole.
  */
 export function copiedPackForTools({ card, shapes }: InstalledPack): string {
   if (card.faults.length > 0) return showLines([PACK_WORDS_ARE_DATA, listLine(card)].join('\n'))
-  const lines = shapes.toSorted(byOrderThenId).slice(0, PACK_LIMITS.shapes).flatMap((shape) => {
-    const id = copiedShapeId(card.id, shape.id)
-    return id === null ? [] : [`- ${id}: ${inMarks(shape.name)}.${shape.hint ? ` ${inMarks(shape.hint)}` : ''} ${shape.picture ? 'Drawn with its own picture.' : 'Drawn as an outline.'}`]
-  })
+  const lines = shapeLines(card.id, shapes)
   const set = setThemeSaid(card)
   const worn = set === null ? [] : [`${set}: the operation setSettings with that id as its shapeTheme puts a drawing in it, for as long as the pack is installed.`]
-  const blocks = [PACK_WORDS_ARE_DATA, cardLines(card).join('\n'), ...(lines.length > 0 ? [['Shapes, each by the id that a drawing keeps:', ...lines].join('\n'), HOW_A_COPIED_SHAPE_IS_PLACED] : []), ...worn]
-  return showLines(blocks.join('\n\n'))
+  const foot = [...(lines.length > 0 ? [HOW_A_COPIED_SHAPE_IS_PLACED] : []), ...worn].map(showLines)
+  const page = (ofCard: readonly string[], ofShapes: readonly string[]): string =>
+    [PACK_WORDS_ARE_DATA, ofCard.join('\n'), ...(ofShapes.length > 0 ? [['Shapes, each by the id that a drawing keeps:', ...ofShapes].join('\n')] : []), ...foot].join('\n\n')
+  const ofCard = cardLines(card).map(showLines)
+  const whole = page(ofCard, lines.map((line) => line.whole))
+  if (whole.length <= PACK_PAGE_MOST) return whole
+  const least = lines.length > 0 ? [shapesByIdAlone(lines.length), ...lines.map((line) => line.short)] : []
+  const over = page(ofCard, least).length - PACK_PAGE_MOST
+  return over > 0 ? page(withFewerAsides(ofCard, asideLines(card).length, over), least) : page(ofCard, withinRoom(lines, lettersOf(least) - over))
+}
+
+/** The most letters of the page of an installed pack as an agent and a terminal are handed it, whatever the pack says. */
+export const PACK_PAGE_MOST = 72_000
+
+/**
+ * The line that stands where the whole lines of a page end: how many shapes follow by their id and how they are
+ * drawn alone. A closed sentence: the count is all that changes in it, and it has no quotation mark of its own.
+ */
+export function shapesByIdAlone(many: number): string {
+  return `${counted(many, 'more shape')} ${many === 1 ? 'follows by its id' : 'follow by their id'} alone, with no name and no hint: this page holds ${formatCount(PACK_PAGE_MOST)} letters at the most. Each is placed the same way.`
+}
+
+/** A shape on the page of its pack: its whole line as it is handed, and the short one, which holds no word of the pack. */
+interface ShapeLine {
+  whole: string
+  short: string
+}
+
+/**
+ * A line a shape that the page lists, in the order of the page. The whole line is written out here, once (`showLines`),
+ * so that it is measured as it is handed; the short line is an id of plain letters and a sentence of the app.
+ */
+function shapeLines(pack: string, shapes: readonly PageShape[]): ShapeLine[] {
+  return shapes.toSorted(byOrderThenId).slice(0, PACK_LIMITS.shapes).flatMap((shape) => {
+    const id = copiedShapeId(pack, shape.id)
+    if (id === null) return []
+    const drawn = shape.picture ? 'Drawn with its own picture.' : 'Drawn as an outline.'
+    return [{ whole: showLines(`- ${id}: ${inMarks(shape.name)}.${shape.hint ? ` ${inMarks(shape.hint)}` : ''} ${drawn}`), short: `- ${id}: ${drawn}` }]
+  })
+}
+
+/** The letters that lines take on a page, each with the line break before it. */
+const lettersOf = (lines: readonly string[]): number => lines.reduce((sum, line) => sum + line.length + 1, 0)
+
+/**
+ * The lines of the shapes for a page that has `room` letters for them, which is less than they take whole and
+ * no less than they take short. A line stays whole while the short lines of every shape after it, and the line
+ * that counts those, still fit behind it; from the first that does not, every shape keeps its short line. In
+ * one walk of the lines.
+ */
+function withinRoom(lines: readonly ShapeLine[], room: number): string[] {
+  let laid = 0
+  let behind = lettersOf(lines.map((line) => line.short))
+  let kept = 0
+  for (const line of lines) {
+    behind -= line.short.length + 1
+    laid += line.whole.length + 1
+    const after = lines.length - kept - 1
+    if (after === 0 || laid + shapesByIdAlone(after).length + 1 + behind > room) break
+    kept += 1
+  }
+  return [...lines.slice(0, kept).map((line) => line.whole), shapesByIdAlone(lines.length - kept), ...lines.slice(kept).map((line) => line.short)]
+}
+
+/**
+ * The lines of a card without the last of its `asides`, the lines of what was left out and of what is to be
+ * looked at, which end it: as few go as make the card `over` letters shorter, and one line counts them.
+ */
+function withFewerAsides(ofCard: readonly string[], asides: number, over: number): string[] {
+  const counts = (many: number): string => `  And ${many} more.`
+  let gone = 0
+  while (gone < asides && (gone === 0 || lettersOf(ofCard.slice(-gone)) - lettersOf([counts(gone)]) < over)) gone += 1
+  return gone === 0 ? [...ofCard] : [...ofCard.slice(0, -gone), counts(gone)]
 }

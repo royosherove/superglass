@@ -114,7 +114,7 @@ function zoneInPart(zone: FlatShape, content: Box, frame: Box): FlatShape | null
   const marks = worn && roomy ? worn.map((mark) => seatedMark(mark, 'zone', width, height)) : undefined
   // The sign and the title begin past the arc of that corner.
   const radius = radiusDrawn('zone', { width, depth: height }, { radius: zone.radius })
-  const sign = wornSign && roomy ? seatedSign(wornSign, wornSign.art, width, height, 2 * wornSign.radius, radius) : undefined
+  const sign = wornSign && roomy ? seatedSign(wornSign, wornSign.art, width, height, 2 * wornSign.radius, radius, zone.label?.fontSize) : undefined
   let label = zone.label
   if (label) {
     // The title stays in the corner of what is left of the zone, after its sign, wrapped to its new width.

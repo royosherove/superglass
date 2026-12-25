@@ -129,7 +129,7 @@ ${HOW_A_COPIED_SHAPE_IS_PLACED}`)
     for (const answer of honest) expect(showLines(answer)).toBe(answer)
   })
 
-  it('holds the largest list under 48,000 letters and the largest page under 72,000, of packs at every bound', () => {
+  it('holds the largest list under 48,000 letters and the largest page under 72,000, of packs of plain letters at every bound', () => {
     const full = (most: number): string => 'w'.repeat(most)
     const rows = Array.from({ length: PACK_ROWS_MOST + 5 }, (_, at) => row(`${full(PACK_LIMITS.fileName - 3)}${String(at).padStart(3, '0')}`, { faults: Array.from({ length: 12 }, () => full(PACK_LIMITS.sentence)) }))
     const listed = yourPacksSaid(rows, READ_ONE, none)

@@ -6,14 +6,13 @@ import { isNodeEditable, layerById } from '../../../model/layers'
 import { isLoop } from '../../../model/loopLogic'
 import { drawnBefore } from '../../../model/phases'
 import type { ArchDocument, EdgeItem, ID, NodeItem } from '../../../model/types'
-import { bendsAsideAmong, laterPhaseInHand, moveStartsIn, otherPlaceSays, placedFromPhaseOn, placeRefused, tidyRefusedSays } from '../../../scene/handles/laterShape'
+import { bendsAsideAmong, laterPhaseInHand, moveStartsIn, placedFromPhaseOn, tidyRefusedSays } from '../../../scene/handles/laterShape'
 import { landedInView } from '../../../scene/layerMotion/landing'
 import { stageSeen } from '../../../scene/layerMotion/seen'
 import { useDoc } from '../../../store/docStore'
 import { isNodeShown } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
 import { NAME_ROOM_ALONE, shortName } from '../../phases/words'
-import { keepsBends } from '../handling/shownBends'
 import { planArrangement } from './arrangeShapes'
 import type { ArrangePlan, ArrangeRefusal } from './arrangeShapes'
 import {
@@ -164,30 +163,6 @@ function arranging(): Arranging {
   return { fromPhaseOn, doc: moveStartsIn(fromPhaseOn) }
 }
 
-/**
- * Asked where the places are of every phase. True where one of the shapes that a press arranges, locked or not,
- * is drawn at a place that it says of a later phase: the plan is made from where the file has every shape, and
- * that one is not seen there. Nothing is arranged then, and the message says where the shape is moved
- * (scene/handles/laterShape.ts).
- *
- * So too where a connector in reach that was bent by hand ends on one of those shapes and the stage draws it
- * without its bend points, its other end being such a shape: an arrangement gives up the routes of the
- * connectors of what it moves, and would take bend points that nobody sees.
- */
-function standsElsewhere(arranged: readonly ID[]): boolean {
-  if (placeRefused(arranged, 'arrange')) return true
-  const moved = new Set(arranged)
-  const bent = reachableEdges().filter((edge) => keepsBends(edge) && (moved.has(edge.source.nodeId) || moved.has(edge.target.nodeId)))
-  const from = bendsAsideAmong(bent.map((edge) => edge.id))
-  if (from) toast(otherPlaceSays(from, 'arrange'))
-  return from !== undefined
-}
-
-/** Every shape a person can reach, a locked one too: what a press arranges where it arranges all there is. */
-function reachableIds(among: (nodes: NodeItem[]) => NodeItem[] = (nodes) => nodes): ID[] {
-  return among(reachableNodes()).map((node) => node.id)
-}
-
 export function arrangeShapes(direction: LayoutDirection): void {
   if (whyNotArrange()) return
   const at = arranging()
@@ -219,7 +194,6 @@ export function arrangeShapes(direction: LayoutDirection): void {
     return
   }
   // Everything is every shape a person can reach; a selection, and what "Show only" shows, is those shapes.
-  if (!at.fromPhaseOn && standsElsewhere(everything && !shownOnly ? reachableIds() : asked)) return
   const reach = new Set(reachableEdges().map((edge) => edge.id))
   let whole = everything && !shownOnly
   let plan = planArrangement(doc, { direction, selection: whole ? null : asked, movable, reach })
@@ -399,7 +373,6 @@ export function arrangeLayer(direction: LayoutDirection): void {
       : onLayerInHand(Object.values(doc.nodes))
           .filter((node) => node.kind !== 'zone' && isNodeShown(node.id))
           .map((node) => node.id)
-  if (!at.fromPhaseOn && standsElsewhere(shown ?? reachableIds(onLayerInHand))) return
   const plan = planArrangement(doc, { direction, selection: shown, layer: activeLayerId, movable, reach })
   const name = shortName((layerById(doc, activeLayerId)?.name ?? '').trim(), NAME_ROOM_ALONE)
   const undo = shortcutLabel('edit.undo')

@@ -55,8 +55,8 @@ export function ridesUnseen(): ReadonlySet<ID> {
 
 /**
  * The shapes that come in with a later phase while the first phase holds the stage (`comesAfterFirst`). The
- * stage does not draw them, and a zone that is carried to another layer takes those that stand in it along, as
- * a move to another layer by a key does. None while no phase or a later phase holds the stage.
+ * stage does not draw them, and a zone that is dragged by its body or carried to another layer takes those that
+ * stand in it along, as the keys and the handle do. None while no phase or a later phase holds the stage.
  */
 export function comesInLater(): ReadonlySet<ID> {
   return comesAfterFirst(useDoc.getState().doc, useUI.getState().phaseHolds?.phase ?? null)

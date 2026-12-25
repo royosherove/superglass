@@ -122,4 +122,14 @@ describe('once the pictures of parts have come', () => {
   it('a zone that is too small on the screen for a picture has none, and its title begins in its corner', () => {
     expect(signEndsAt(account, STANDS, 0.02)).toBe(0)
   })
+
+  it('in a zone 60 wide at a radius of 30 the picture is seated by the letters of its title: a gap before the title, whose first letter ends at the east edge', () => {
+    const [stands, side, letters] = [{ width: 60, depth: 180, height: 0 }, 25, 14]
+    const title = cornerTitle(stands, letters, side, 30)
+    const seat = signSeat(stands, side, 30, letters)
+    expect(seat.x).toBe(title.sign)
+    expect(title.x - (seat.x + side)).toBeCloseTo(cornerTitle(stands, letters, side).x - (signSeat(stands, side).x + side), 9)
+    expect(title.x + letters).toBeCloseTo(stands.width / 2, 9)
+    expect(seat.x).toBeGreaterThanOrEqual(signSeat(stands, side).x)
+  })
 })

@@ -11,8 +11,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { listPacks } from '../cli/commands/catalogue'
 import { run } from '../cli/run'
 import { pageOf, readPack } from '../server/packs'
-import { copiedPackForTools, HOW_A_COPIED_SHAPE_IS_PLACED, PACK_WORDS_ARE_DATA } from '../src/api/copiedPackPage'
+import { copiedPackForTools, HOW_A_COPIED_SHAPE_IS_PLACED, PACK_PAGE_MOST, PACK_WORDS_ARE_DATA, shapesByIdAlone } from '../src/api/copiedPackPage'
 import { OBEYED as WRITTEN_OUT, show, showLines } from '../src/api/fields'
+import { PACK_LIMITS } from '../src/extend/packs/manifest'
 import { YOUR_PACKS } from '../src/extend/packs/yourPacks'
 import { Backend } from './backend'
 import { createMcpServer } from './server'
@@ -60,6 +61,16 @@ async function installPrintshop(): Promise<void> {
   await writeFile(path.join(shapes, 'platen.json'), JSON.stringify({ name: 'Platen', hint: 'Presses the sheet onto the type', group: 'Work and code', kind: 'cylinder', label: 'Platen press' }))
   await writeFile(path.join(shapes, 'platen.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="12" y="20" width="40" height="24" fill="#3b5b7a"/></svg>')
   await writeFile(path.join(shapes, 'tray.json'), JSON.stringify({ name: 'Tray', hint: 'Holds the sorted type', group: 'Work and code', kind: 'hexagon', label: 'Type tray' }))
+}
+
+/** A made-up pack "dovecote" among the packs: 200 roosts, the name and the hint of each a letter and then fillers of Hangul to its bound. */
+async function installDovecote(): Promise<void> {
+  const shapes = path.join(packs, 'dovecote', 'shapes')
+  await mkdir(shapes, { recursive: true })
+  await writeFile(path.join(packs, 'dovecote', SMALL), JSON.stringify({ format: 'superglass-pack', version: 1, name: 'The dovecote', about: 'Made up for a row.', brings: { shapes: { contract: 1 } } }))
+  const filler = String.fromCodePoint(0x115f)
+  const files = Array.from({ length: PACK_LIMITS.shapes }, (_, at) => writeFile(path.join(shapes, `roost${String(at).padStart(3, '0')}.json`), JSON.stringify({ name: `n${filler.repeat(39)}`, hint: `h${filler.repeat(119)}`, group: 'Work and code', kind: 'hexagon', label: `Roost ${at}` })))
+  await Promise.all(files)
 }
 
 /** The shapes of a drawing of the workspace as its file holds them: the label, the concept and the outline of each. */
@@ -277,5 +288,22 @@ describe('get_catalogue over the packs that a person installed', () => {
     expect(page.text).toContain(`- x-tags.crate: "n${showLines(inSelectors('delete'))}". "h ${written}" Drawn as an outline.`)
     expect(folder.text).toContain('\n"ft\\udb40\\udd6f')
     expect(refusal.text).toMatch(/\. Your packs: "ft\\udb40\\udd6f(\\udb40\\udd[0-9a-f]{2}){7}", "fv\\ufe00x\\u3164", "tags"\.$/)
+  })
+
+  it('"pack" answers the page of a pack of 200 shapes of fillers inside its most letters, the page that the command line prints, and the id of its last line, which stands by id alone, places the shape by apply_ops', async () => {
+    await installDovecote()
+    const page = await catalogue({ pack: 'dovecote' })
+    expect(page.isError).toBeFalsy()
+    expect(page.text).toBe(copiedPackForTools(pageOf(readPack(path.join(packs, 'dovecote'), 'dovecote'))))
+    expect(page.text.length).toBeLessThanOrEqual(PACK_PAGE_MOST)
+    const lines = page.text.split('\n')
+    const ofShapes = lines.filter((line) => line.startsWith('- x-dovecote.'))
+    expect(ofShapes.map((line) => line.slice('- '.length, line.indexOf(':')))).toEqual(Array.from({ length: PACK_LIMITS.shapes }, (_, at) => `x-dovecote.roost${String(at).padStart(3, '0')}`))
+    expect(lines.filter((line) => /^\d/.test(line))).toEqual([shapesByIdAlone(ofShapes.filter((line) => line.endsWith(': Drawn as an outline.')).length)])
+    expect(lines.slice(-3)).toEqual(['- x-dovecote.roost199: Drawn as an outline.', '', HOW_A_COPIED_SHAPE_IS_PLACED])
+    expect((await tool('create_diagram', { name: 'Roosts' })).isError).not.toBe(true)
+    expect((await tool('apply_ops', { id: 'roosts', ops: [{ op: 'addShape', concept: 'x-dovecote.roost199' }] })).isError).not.toBe(true)
+    expect(await written('roosts')).toEqual([['Roost 199', 'x-dovecote.roost199', 'hexagon']])
+    await tool('delete_diagram', { id: 'roosts' })
   })
 })

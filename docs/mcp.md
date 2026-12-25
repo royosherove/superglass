@@ -192,6 +192,8 @@ is answered:
   `data-parts-change-stream`).
 - `get_catalogue { "pack": "identity-parts" }`: the pack Identity parts draws who may do what: a Role, a Token,
   a Permission and a Group. Their ids begin `identity-parts-`; a policy is `access-policy`.
+- `get_catalogue { "pack": "<folder>" }` of a pack that you installed: its page holds 72,000 letters at the most:
+  past that, shapes stand by their id alone and one line says how many; every id is placed the same way.
 - `get_catalogue { "search": "meter" }`: the measures are concepts of the section Architecture: `gauge` (one
   reading, such as load or how full something is), `metric` (one number that is measured over time), `counter`
   (a count of how often something happens), `rate` (how often something happens in a given time) and

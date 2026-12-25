@@ -54,18 +54,19 @@ export function signSide(zone: SignedZone): number {
 /** The corner radius that a zone draws where it stands this wide and deep and its style says `corner`: at most half its short side. */
 export const signCorner = (stands: Size3, corner: number | undefined): number | undefined => radiusDrawn('zone', stands, { radius: corner })
 
-/** How far the picture stands in from the west edge of a zone that stands this wide: past the arc of a corner of `radius`. */
-const inset = (stands: Size3, side: number, radius?: number): number => cornerTitle(stands, 0, side, radius).sign + stands.width / 2
+/** How far the picture stands in from the west edge of a zone that stands this wide: past the arc of a corner of `radius`, before a title with these `letters`. */
+const inset = (stands: Size3, side: number, radius?: number, letters = 0): number => cornerTitle(stands, letters, side, radius).sign + stands.width / 2
 
 /**
  * The seat of the picture in a zone that stands this wide and deep: its north-west corner where the rule of
  * the title puts a sign, as wide as `side`. Zoomed out it grows from that corner so that it stays readable, as
  * every mark does, for as long as the zone has room for it beside the same inset on the far side. `radius`: the
- * corner radius that the zone draws, where its style says one.
+ * corner radius that the zone draws, where its style says one. `letters`: the size of the letters of the title
+ * that it stands before, by which the rule of the title seats both in a narrow zone.
  */
-export function signSeat(stands: Size3, side: number, radius?: number): MarkSeat {
-  const corner = cornerTitle(stands, 0, side, radius)
-  const room = Math.max(side, Math.min(stands.width, stands.depth) - 2 * inset(stands, side, radius))
+export function signSeat(stands: Size3, side: number, radius?: number, letters = 0): MarkSeat {
+  const corner = cornerTitle(stands, letters, side, radius)
+  const room = Math.max(side, Math.min(stands.width, stands.depth) - 2 * inset(stands, side, radius, letters))
   return { x: corner.sign, y: stands.height + LABEL_LIFT, z: corner.z, towardX: -1, towardZ: -1, across: side, room }
 }
 
@@ -78,6 +79,7 @@ export function signEndsAt(zone: SignedZone, stands: Size3, pixelsPerUnit: numbe
   const side = signSide(zone)
   if (side === 0) return 0
   const radius = radiusDrawn(zone.kind, stands, zone.style)
-  const seen = markSeen(signSeat(stands, side, radius), pixelsPerUnit)
-  return seen.strength > 0 ? inset(stands, side, radius) * pixelsPerUnit + seen.across : 0
+  const letters = zone.style.fontSize
+  const seen = markSeen(signSeat(stands, side, radius, letters), pixelsPerUnit)
+  return seen.strength > 0 ? inset(stands, side, radius, letters) * pixelsPerUnit + seen.across : 0
 }

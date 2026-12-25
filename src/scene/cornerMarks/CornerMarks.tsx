@@ -173,8 +173,8 @@ export function ZoneSign({ sign, size, in3d, billboard, onTell }: ZoneSignProps)
   const { width, depth, height } = size
   useLayoutEffect(() => {
     const stands = { width, depth, height }
-    if (door && slot.current) door.picture(slot.current, { artwork, art }, signSeat(stands, side, signCorner(stands, corner)), standing, letters)
-  }, [door, slot, artwork, art, side, corner, letters, width, depth, height, standing])
+    if (door && slot.current) door.picture(slot.current, { artwork, art }, signSeat(stands, side, signCorner(stands, corner), sign.letters), standing, letters)
+  }, [door, slot, artwork, art, side, corner, sign.letters, letters, width, depth, height, standing])
 
   const told = useTell(door, slot)
   useLayoutEffect(() => {

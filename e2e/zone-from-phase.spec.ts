@@ -325,3 +325,33 @@ test('Shift and a drag of the yard up the screen in the 3D view takes to the lay
   expect(await letGo('Today', await outlinesHeld(2))).toEqual([YARD, CRATE, PALLET])
   expect(errors).toEqual([])
 })
+
+test('with the first phase shown the yard dragged by its body takes the pallet that comes in later; the second phase draws the pallet in the yard as far from its middle as before, and one Undo puts all back', async ({ page }, testInfo) => {
+  test.slow()
+  const errors = await openApp(page, EXAMPLE)
+  await layTheYard(page)
+  await show(page, 'Today')
+  await expect.poll(() => drawn(page)).toEqual({ ...HOME, [PALLET]: null })
+  const inFile = async (): Promise<Record<string, Place | null>> => Object.fromEntries(await Promise.all([YARD, CRATE, PALLET, HUT].map(async (id) => [id, await nodePosition(page, id)])))
+
+  // The yard is picked by its border and dragged by its body, pressed well clear of what stands in it.
+  const border = await onPage(page, { x: HOME[YARD].x - WIDTH / 2, z: HOME[YARD].z })
+  await page.mouse.click(border.x, border.y)
+  await expect.poll(() => selected(page)).toEqual([YARD])
+  const steps = await stepsOfUndo(page)
+  await drag(page, await onPage(page, { x: HOME[YARD].x, z: HOME[YARD].z + 90 }), await onPage(page, { x: HOME[YARD].x - 120, z: HOME[YARD].z + 90 + 60 }))
+  const went = { x: (await drawnAt(page, YARD))!.x - HOME[YARD].x, z: (await drawnAt(page, YARD))!.z - HOME[YARD].z }
+  expect(went.x).toBeLessThan(-60)
+  expect(await inFile()).toEqual(moved(went, [YARD, CRATE, PALLET]))
+  expect(await stepsOfUndo(page)).toBe(steps + 1)
+
+  await show(page, 'Pilot')
+  await expect.poll(() => drawn(page)).toEqual(moved(went, [YARD, CRATE, PALLET]))
+  await page.screenshot({ path: testInfo.outputPath('second-phase-after-drag.png') })
+
+  await show(page, 'Today')
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => inFile()).toEqual(HOME)
+  expect(await stepsOfUndo(page)).toBe(steps)
+  expect(errors).toEqual([])
+})

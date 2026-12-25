@@ -59,11 +59,17 @@ export function roundForTitle(radius: number | undefined): number | undefined {
  * Where the title of a zone begins and how much room its lines have. A sign that stands before the title, in the
  * title's row, moves the title east by its own width and a gap, and the lines have that much less room. In a
  * zone with round corners the sign and the title begin past the arc at the top of their row, and the lines end
- * as far before the arc of the east corner. Every file that an export writes lays the title by this answer.
+ * as far before the arc of the east corner. In a zone too narrow for that the arc gives way, down to the inset
+ * of a zone with no radius: as far as leaves the sign, its gap and one letter of the title west of the east
+ * edge. Every file that an export writes lays the title by this answer.
  */
 export function zoneTitle(zone: TitledZone, signWidth = 0): ZoneTitle {
-  const edge = INSET + cornerArcAt(roundForTitle(zone.radius), INSET)
-  const west = edge + (signWidth > 0 ? signWidth + SIGN_GAP : 0)
+  const before = signWidth > 0 ? signWidth + SIGN_GAP : 0
+  const pastArc = INSET + cornerArcAt(roundForTitle(zone.radius), INSET)
+  // What the zone leaves west of its sign and the first letter. A width that is no number keeps the whole arc.
+  const room = zone.width - before - zone.fontSize
+  const edge = room < pastArc ? Math.max(INSET, room) : pastArc
+  const west = edge + before
   return { west, sign: edge, north: INSET, east: edge, width: Math.max(zone.fontSize, zone.width - (west + edge)) }
 }
 

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- A narrow zone with round corners keeps its sign and the start of its title inside the zone.
+  Where a zone has no room for its sign, the first letter of its title and both round corners, the
+  two begin nearer the corner, at most where they begin in a zone with no corner radius: in the flat
+  view and in 3D, and in an SVG, a PDF and a 3D model file. A PowerPoint slide of a drawing with
+  such a zone is framed without the title that hung over the edge, so everything on that slide
+  stands a hair further right; nothing moves against its zone.
+- With the first phase shown, drag a zone by its body and a shape of the zone that only comes in
+  with a later phase now moves with it, so the later phase still shows that shape inside its
+  zone. The arrow keys and the handle already moved it.
+- The page of a pack that you installed stays short enough for your agent to read, however much
+  the pack says: it holds 72,000 letters at the most. For a very large pack the last shapes of
+  the page stand by their id alone, the page says how many, and every shape can still be placed.
+  The agent skill names the command that prints that page.
 - A saved recording can name the commands you chose. Choose commands while you record, from the
   menu, a button, the left bar or the list of commands; press "Save…" and, in the Export window,
   turn on the last tick: it reads Commands, or Phase name and commands for a recording in which

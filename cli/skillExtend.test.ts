@@ -148,15 +148,22 @@ describe('the page of the skill that says how the app is extended', () => {
     expect(outlines.filter((outline) => !(outline in KINDS))).toEqual([])
   })
 
-  it('says that addShape places a shape of an installed pack by its id, which is so', async () => {
-    expect(sentences()).toContain('Once it is installed, `addShape` with concept `x-<folder>.<file>` places a shape of it, as its outline, with no picture of its own yet.')
+  it('says which command lists the shapes of an installed pack by id and that addShape places one by its id as its outline, which is so', async () => {
+    const said = 'Once installed, `superglass catalogue --pack <folder>` lists its shapes by id: `addShape` with one as concept places it as its outline.'
+    expect(sentences()).toContain(said)
     const dir = await mkdtemp(path.join(tmpdir(), 'skill-pack-placed-'))
     try {
       await mkdir(path.join(dir, PACKS_FOLDER, 'tannery', 'shapes'), { recursive: true })
       await writeFile(path.join(dir, PACKS_FOLDER, 'tannery', PACK_FILE), JSON.stringify({ format: 'superglass-pack', version: 1, name: 'The tannery', about: 'Made up for a row.', brings: { shapes: { contract: 1 } } }))
       await writeFile(path.join(dir, PACKS_FOLDER, 'tannery', 'shapes', 'hide.json'), JSON.stringify({ name: 'Hide', hint: 'What is tanned', group: 'Work and code', kind: 'hexagon' }))
+      const out: string[] = []
+      const io: Io = { out: (text) => out.push(text), err: (text) => out.push(text), outBytes: () => undefined, readStdin: async () => '', env: {}, cwd: dir, home: path.join(dir, 'home') }
+      const [, command] = said.split('`')
+      expect(await run([...command.replace('<folder>', 'tannery').split(' ').slice(1), '--dir', dir], io)).toBe(EXIT.ok)
+      const line = out.join('\n').split('\n').find((one) => one.startsWith('- x-')) ?? ''
+      expect(line).toBe('- x-tannery.hide: "Hide". "What is tanned" Drawn as an outline.')
       holdPackSetsOf(dir)
-      const placed = Object.values(createFromOps('A drawing', [{ op: 'addShape', concept: 'x-tannery.hide' }], { packsOf: dir }).doc.nodes)
+      const placed = Object.values(createFromOps('A drawing', [{ op: 'addShape', concept: line.slice('- '.length, line.indexOf(':')) }], { packsOf: dir }).doc.nodes)
       expect(placed.map(({ concept, kind, artSvg }) => ({ concept, kind, artSvg }))).toEqual([{ concept: 'x-tannery.hide', kind: 'hexagon', artSvg: undefined }])
     } finally {
       // The look of this row is of a folder that goes now: the next look of this process hands nothing of it.

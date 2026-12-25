@@ -627,6 +627,9 @@ superglass catalogue --search "AWS::S3"                  # the service, then its
 superglass add-shape agent-flow --concept aws-bedrock-agentcore-runtime --label "Agent runtime"
 ```
 
+The page of an installed pack holds 72,000 letters at the most: past that, shapes stand by their id alone and
+one line says how many; every id is placed the same way.
+
 A row of AWS's own ends `(AWS, {category})`. `--search` takes 200 letters at the most and looks through both
 lists, and an AWS concept whose short word, label, name or id was typed whole leads
 ([the search](api.md#get-apicatalogue)). A search by words also lists, after the other rows, AWS's resource icons
