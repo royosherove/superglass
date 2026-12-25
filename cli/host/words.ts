@@ -1,5 +1,6 @@
 import type { SetupCause } from '../../src/api/agentSetup'
 import { entryForms, mcpEntry } from '../../src/api/connect'
+import { TRIAL_WHY } from '../../src/api/trialWhy'
 import { variableValue } from '../../src/api/variables.mjs'
 import { NAME, TECH } from '../../src/name.mjs'
 import { defaultServerUrl } from '../client'
@@ -122,29 +123,6 @@ export const causeQuoted = (cause: unknown): string => onOneLine(typeof cause ==
 /** Why the request was turned away: the table's sentence for a word that is a row of it, the word itself for any other. */
 const turnedAway = (cause: unknown, url: string): string =>
   typeof cause === 'string' && Object.hasOwn(TURNED_AWAY, cause) ? TURNED_AWAY[cause](url) : `the server names the cause "${causeQuoted(cause)}"`
-
-/** Why an agent that was tried does not answer, in everyday words, by the cause that the server names (`SETUP_CAUSES`). */
-const TRIAL_WHY: Readonly<Record<SetupCause, string>> = {
-  'not-installed': 'it is not installed',
-  'signed-out': 'nobody is signed in to it',
-  'no-key': 'it has no key',
-  'key-refused': 'its key was refused',
-  'no-credentials': 'it found no credentials',
-  'not-allowed': 'its account is not allowed to use the model',
-  'no-model-access': 'its account has no access to the model',
-  'needs-profile': 'the model asks for a profile that is not set',
-  throttled: 'its service is asked too often right now',
-  'denied-by-organization': 'its organization does not allow it',
-  'no-network': 'it could not reach its service',
-  'tools-not-built': "the app's tools are not built",
-  'tools-not-connected': "it could not start the app's tools",
-  'would-not-ask': 'it would not go on without asking a person',
-  timeout: 'it took longer than it is given',
-  stopped: 'it was stopped before it answered',
-  unknown: 'the cause is not known',
-}
-
-
 
 /** Why a tried agent does not answer: the table's words for a cause that is a row of it, the cause itself, as it is quoted, for any other. */
 const trialWhy = (cause: string): string => (Object.hasOwn(TRIAL_WHY, cause) ? TRIAL_WHY[cause as SetupCause] : `the server names the cause "${cause}"`)

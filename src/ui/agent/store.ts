@@ -70,6 +70,8 @@ export interface AgentState {
   takesFolders: boolean
   /** True when the server says at the start of every turn how the agent takes the chat up: the line of the folder waits for that word. */
   turnsBegin: boolean
+  /** True when the server says that it tries an agent when it is asked to: a server that does not is asked for no trial. */
+  triesAgents: boolean
   /** True when the server says that a message may come with pictures: a server that does not is sent none. */
   takesPictures: boolean
   /** True when the server says that a message may name files under the folder the agent works in: a server that does not is sent none. */
@@ -460,6 +462,7 @@ export function createAgent(deps: AgentDeps): Agent {
     keepsChats: false,
     takesFolders: false,
     turnsBegin: false,
+    triesAgents: false,
     takesPictures: false,
     takesFiles: false,
     folders: readFolders(),
@@ -1156,7 +1159,7 @@ export function createAgent(deps: AgentDeps): Agent {
         // again whenever it is drawn does not keep it looking).
         const had = get().harnesses
         const harnesses = quiet && JSON.stringify(list.harnesses) === JSON.stringify(had) ? had : list.harnesses
-        set({ service: 'ready', serviceError: null, harnesses, defaultHarness: list.default || null, configError: list.configError ?? null, tutorials: list.tutorials === true, keepsChats: list.keepsChats === true, takesFolders: list.folders === true, turnsBegin: list.began === true, takesPictures: list.pictures === true, takesFiles: list.files === true })
+        set({ service: 'ready', serviceError: null, harnesses, defaultHarness: list.default || null, configError: list.configError ?? null, tutorials: list.tutorials === true, keepsChats: list.keepsChats === true, takesFolders: list.folders === true, turnsBegin: list.began === true, triesAgents: list.trial === true, takesPictures: list.pictures === true, takesFiles: list.files === true })
         dropGoneChoices(harnesses)
       } catch (error) {
         const reason = error instanceof AgentApiError ? error.reason : 'refused'

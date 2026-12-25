@@ -1,8 +1,10 @@
 import { seemsSecret } from '../../fromFile/secrets'
 import type { Seems } from '../../fromFile/secrets'
+import { leftAsWritten } from './linesAsWritten'
 import { holdsLongRun, oddAtBreak, runAtEdge, wordAtEdge, wordMeetsName } from './longRuns'
 import { holdsKnownForm } from './spokenForms'
 import { madePlain, withoutUnseen } from './unseenSigns'
+import { withoutMarks, withoutUnderscores } from './withoutMarks'
 
 /**
  * A text that is to be read aloud by a speech service, without the lines that look like a secret. Two checks
@@ -14,8 +16,13 @@ import { madePlain, withoutUnseen } from './unseenSigns'
  * left out. Then both checks are asked of the text as it came once more, in three readings of each line
  * (./unseenSigns.ts): as it came, without the signs that draw nothing, and in its plain letters without them, so
  * that neither such a sign nor another form of a letter hides anything from them: a find in any reading leaves
- * the line out. What goes on is what both askings let through, and it is the lines as they came. Both checks
- * are a help, and no promise that nothing secret is in what goes on.
+ * the line out. A line alone and a pair of lines are read twice more, in the plain copy without its marks of
+ * Markdown and in that copy without its underscores (./withoutMarks.ts): a value that is written with marks
+ * inside it, or behind a mark at a line break, is whole in one of them. The text is walked so twice, and each
+ * walk decides alone: once in its lines as written, where no mark is taken off and an empty line parts a pair
+ * (./linesAsWritten.ts), and once with the copies without marks beside them. What goes on is what the check of a
+ * file and both walks let through, and it is the lines as they came: a line is left out where one of the three
+ * leaves it out. The checks are a help, and no promise that nothing secret is in what goes on.
  *
  * Whether something was left out is told by the answer: a text with no find comes back as it is, and every
  * other text comes back another. A text that was freed comes back as it is when it is freed again.
@@ -26,8 +33,9 @@ import { madePlain, withoutUnseen } from './unseenSigns'
  * more as one line, joined at the break without the blanks there: where that line is a find, both are left out.
  * The sentence that stands for a line left out is no half of a pair, and an ordinary word that meets a hash, an
  * id or a name at the break is no long run with it. And where a line is left out, a line beside it goes too
- * where its word at the break is a run that is no name: the rest of the value. Pairs alone: a value over three
- * lines and more is not met so.
+ * where its word at the break is a run that is no name: the rest of the value. In the walk that reads a line
+ * without its marks, a line that is empty without them parts no pair: the lines around it stand side by side.
+ * Pairs alone: a value over three lines and more is not met so.
  */
 
 /** What is spoken, once a text, in the place of the first line that was left out. */
@@ -74,34 +82,61 @@ export function leftByFile(text: string, asked: { times: number } = { times: 0 }
   return left
 }
 
-/** A line of the text: as it came, without the signs that draw nothing, its plain copy, and where it stood. */
-interface Line {
+/** The plain copy of a line without its marks of Markdown, and that copy without its underscores too. */
+interface Unmarked {
+  unmarked: string
+  flat: string
+}
+
+/**
+ * A line of the text: as it came, without the signs that draw nothing, its plain copy, that copy without its
+ * marks, the same as the lower line of a pair (`under`), and where it stood.
+ */
+interface Line extends Unmarked {
   line: string
   bare: string
   seen: string
+  under: Unmarked
   at: number
 }
 
-/** The sentence as a line of the answer: it stood nowhere in the text. */
-const SENTENCE: Line = { line: LEFT_OUT, bare: LEFT_OUT, seen: LEFT_OUT, at: -1 }
+const unmarkedOf = (seen: string, under: boolean): Unmarked => {
+  const unmarked = withoutMarks(seen, under)
+  return { unmarked, flat: withoutUnderscores(unmarked) }
+}
 
-/** The readings of a line, the plain copy first. */
+/** A line of the text at its place, in each of its copies. */
+function lineAt(line: string, at: number): Line {
+  const seen = madePlain(line)
+  return { line, bare: withoutUnseen(line), seen, ...unmarkedOf(seen, false), under: unmarkedOf(seen, true), at }
+}
+
+/** The sentence as a line of the answer: it stood nowhere in the text. */
+const SENTENCE: Line = lineAt(LEFT_OUT, -1)
+
+/** The readings of a line in the answer as a whole, the plain copy first. */
 const READS: readonly ((one: Line) => string)[] = [({ seen }) => seen, ({ line }) => line, ({ bare }) => bare]
 
-/** What a check is asked of a line: each reading of it that is a text of its own. */
-const readings = (one: Line): string[] => [...new Set(READS.map((read) => read(one)))]
+/** What a check is asked of a line alone, or as the lower line of a pair (`under`): each reading of it that is a text of its own, the two copies without marks among them. */
+function readings(one: Line, under = false): string[] {
+  const { unmarked, flat } = under ? one.under : one
+  return [...new Set([...READS.map((read) => read(one)), unmarked, flat])]
+}
+
+/** Whether a line is empty once its marks are gone: it parts no pair of lines. */
+const isEmpty = (one: Line): boolean => one.flat.trim() === ''
 
 /**
- * The lines that go on and where the first line that was left out stood (-1: none was); null where the sentence
- * is all that may be said. The check of a file is asked of the whole text first, and then it and the check of a
+ * The places of the lines that the walk leaves out which reads a line without its marks too; null where the
+ * sentence is all that may be said. The check of a file is asked of the whole text first, and then it and the check of a
  * spoken line of each line alone, once: a text of lines that are each a find is freed in one round. From the
  * first line left out on, the check of a file is asked of the answer as it will be said, the sentence in its
  * place: leaving a line out makes new neighbours, and the sentence is one of them.
  * Where the check names the sentence's own line, the sentence is the neighbour of a name above it and no find:
  * the lines are asked without it from there on. The answer is asked in `ROUNDS_MOST` rounds at the most.
  */
-function kept(text: string, asked: { times: number }, walked: { signs: number }): { lines: Line[]; first: number } | null {
-  const all: Line[] = text.split('\n').map((line, at) => ({ line, bare: withoutUnseen(line), seen: madePlain(line), at }))
+function leftUnmarked(text: string, asked: { times: number }, walked: { signs: number }): ReadonlySet<number> | null {
+  const all: Line[] = text.split('\n').map(lineAt)
   const gone = new Set<number>()
   let first = -1
   const leave = (at: number): void => {
@@ -116,8 +151,8 @@ function kept(text: string, asked: { times: number }, walked: { signs: number })
   }
   /** A question of two lines that stand one above the other, asked of each reading of the two that is a pair of its own. */
   const ofEither = (above: Line, below: Line, stops: (above: string, below: string) => boolean): boolean => {
-    const pairs = new Map(READS.map((read) => [`${read(above)}\n${read(below)}`, read]))
-    return [...pairs.values()].some((read) => stops(read(above), read(below)))
+    const pairs = new Map([...READS.map((read) => [read(above), read(below)]), [above.unmarked, below.under.unmarked], [above.flat, below.under.flat]].map((pair) => [pair.join('\n'), pair]))
+    return [...pairs.values()].some(([one, two]) => stops(one, two))
   }
   /** The checks that know a value by its head or by its name. */
   const byHead: readonly ((read: string) => boolean)[] = [(read) => holdsKnownForm(read, walked), (read) => fileSays(read) !== null]
@@ -126,18 +161,27 @@ function kept(text: string, asked: { times: number }, walked: { signs: number })
     const [head, tail] = leftBelow ? [above.trimEnd(), wordAtEdge(below, false)] : [wordAtEdge(above, true), below.trimStart()]
     return head !== '' && tail !== '' && byHead.some((stops) => stops(head + tail) && !stops(head) && !stops(tail))
   }
+  /** The place of the nearest line above or below that is not empty; outside the text where there is none. */
+  const beside = (at: number, below: boolean): number => {
+    const step = below ? 1 : -1
+    let other = at + step
+    while (other >= 0 && other < all.length && isEmpty(all[other])) other += step
+    return other
+  }
   /** Leaves a line out, and with it a line beside it that begins or ends with the rest of a value that lay over the break. */
   const leaveWithRest = (at: number): void => {
     leave(at)
     /** Whether the line at `other`, below or above, stands and holds the rest: its word at the break is a run that is no name, or it is a find with the word that it meets. */
     const holdsRest = (other: number, below: boolean): boolean => {
       if (other < 0 || other >= all.length || gone.has(other)) return false
-      if (readings(all[at]).some((read) => runAtEdge(read, below)) && readings(all[other]).some((read) => oddAtBreak(read, !below, walked))) return true
+      if (readings(all[at], !below).some((read) => runAtEdge(read, below)) && readings(all[other], below).some((read) => oddAtBreak(read, !below, walked))) return true
       const [above, under] = below ? [all[at], all[other]] : [all[other], all[at]]
       return ofEither(above, under, (one, two) => meetsAsFind(one, two, !below))
     }
-    if (holdsRest(at - 1, false)) leave(at - 1)
-    if (holdsRest(at + 1, true)) leave(at + 1)
+    for (const below of [false, true]) {
+      const other = beside(at, below)
+      if (holdsRest(other, below)) leave(other)
+    }
   }
   /** Whether a line alone is a find of the check of a spoken line, or one of the check of a file that names a line. */
   const stopsAlone = (read: string): boolean => holdsKnownForm(read, walked) || holdsLongRun(read, walked) || fileSays(read)?.mayBeSent === true
@@ -156,7 +200,8 @@ function kept(text: string, asked: { times: number }, walked: { signs: number })
   }
   const paired = new Set<string>()
   /** Leaves out both lines of each pair of the answer that is a find over its break, each pair asked once and none across the sentence, in its place or as a line of the text; says whether it left a line out. */
-  const pairsLeave = (lines: Line[]): boolean => {
+  const pairsLeave = (staying: Line[]): boolean => {
+    const lines = staying.filter((one) => !isEmpty(one))
     const after = lines.findIndex(({ at }) => at > first)
     const row = first < 0 ? lines : [...lines.slice(0, after < 0 ? lines.length : after), SENTENCE, ...lines.slice(after < 0 ? lines.length : after)]
     let left = false
@@ -195,7 +240,7 @@ function kept(text: string, asked: { times: number }, walked: { signs: number })
     }
     if (seems === null) {
       if ((whole && spokenLeaves()) || pairsLeave(lines)) continue
-      return { lines, first }
+      return gone
     }
     if (!seems.mayBeSent || seems.line === null || seems.line < 1 || seems.line > lines.length + (sentence >= 0 ? 1 : 0)) return null
     const named = seems.line - 1
@@ -204,11 +249,31 @@ function kept(text: string, asked: { times: number }, walked: { signs: number })
     if (whole) spokenLeaves()
   }
   // A text whose rounds ran out before the check of a file found nothing more is not said.
-  return staying().length === 0 ? { lines: [], first } : null
+  return staying().length === 0 ? gone : null
+}
+
+/** A walk of a text: the places of the lines that it leaves out, or null where it says that the sentence is all that may be said. */
+type Walk = (text: string, asked: { times: number }, walked: { signs: number }) => ReadonlySet<number> | null
+
+/** The walks of a text, each asked of the text as it came: the check of a file alone, the walk of the lines as written, and the walk that reads a line without its marks too. */
+const WALKS: readonly Walk[] = [leftByFile, (text, asked, walked) => leftAsWritten(text, LEFT_OUT, ROUNDS_MOST, asked, walked), leftUnmarked]
+
+/**
+ * The places of the lines that are left out of a text: each line that one of the walks leaves out, whatever the
+ * others say of it. Null where one of them says that the sentence is all that may be said.
+ */
+function leftByAny(text: string, asked: { times: number }, walked: { signs: number }): ReadonlySet<number> | null {
+  const left = new Set<number>()
+  for (const walk of WALKS) {
+    const places = walk(text, asked, walked)
+    if (places === null) return null
+    for (const at of places) left.add(at)
+  }
+  return left
 }
 
 /**
- * The text without each line that a check stops, with `LEFT_OUT` once where the first of them stood: a text
+ * The text without each line that a walk leaves out, with `LEFT_OUT` once where the first of them stood: a text
  * with no find comes back as it is. Where the check of a file says that all of a text is secret, or names no
  * line, the sentence is all that comes back. The answer is never longer than `most` signs, the sentence counted:
  * the end of the text gives way, at a whole word. `asked` counts the askings of the check of a file of the whole
@@ -216,16 +281,15 @@ function kept(text: string, asked: { times: number }, walked: { signs: number })
  */
 export function withoutSecrets(text: string, most: number, asked: { times: number; signs?: number } = { times: 0 }): string {
   const walked = { signs: 0 }
-  const byFile = leftByFile(text, asked, walked)
-  const goes = byFile === null ? null : kept(text, asked, walked)
+  const left = leftByAny(text, asked, walked)
   asked.signs = (asked.signs ?? 0) + walked.signs
-  if (byFile === null || goes === null) return LEFT_OUT
-  // What goes on is what both let through; the sentence stands where the first line that either left out stood.
-  const lines = goes.lines.filter(({ at }) => !byFile.has(at))
-  let first = goes.first
-  for (const at of byFile) if (first < 0 || at < first) first = at
+  if (left === null) return LEFT_OUT
+  // What goes on is what every walk lets through; the sentence stands where the first line that one left out stood.
+  let first = -1
+  for (const at of left) if (first < 0 || at < first) first = at
   if (first < 0) return text
-  const part = (some: Line[]): string => some.map(({ line }) => line).join('\n')
+  const lines = text.split('\n').map((line, at) => ({ line, at })).filter(({ at }) => !left.has(at))
+  const part = (some: { line: string }[]): string => some.map(({ line }) => line).join('\n')
   const before = part(lines.filter(({ at }) => at < first))
   const after = part(lines.filter(({ at }) => at > first))
   const said = (head: string, tail: string): string => [head, LEFT_OUT, tail].filter((one, at) => at === 1 || one !== '').join('\n')

@@ -165,7 +165,6 @@ describe('the round trip loses nothing', () => {
 
 describe('what is refused whole: no file is given, and each thing bears the name of its shape', () => {
   const kept = (doc: Drawing): HandRefused[] => refusedOf(doc).kept
-  const NOT_YET = ['automation', 'scorer', 'benchmark'] as const
 
   it('answers a drawing with no shape of the pack, and one with a skill alone, by a kind of its own', () => {
     expect(refusedOf(drawing(shape(null, 'a sticky note')))).toEqual({ found: 1, kept: [{ why: 'holdsNoFactory' }] })
@@ -225,8 +224,12 @@ describe('what is refused whole: no file is given, and each thing bears the name
     expect(refusedOf(doc())).toEqual({ found: refused.length, kept: refused })
   })
 
-  it.each(NOT_YET)('says of a %s that it is not written yet', (kind) => {
-    expect(kept(drawing(card(), foreman(), shape(kind, 'a later piece')))).toEqual([{ why: 'notWrittenYet', shape: 'a later piece', kind }])
+  it.each<[Drawn, HandRefused[]]>([
+    ['automation', [{ why: 'factNotSaid', shape: 'a later piece', fact: 'triggers' }, { why: 'startsNothing', shape: 'a later piece' }]],
+    ['scorer', [{ why: 'factNotSaid', shape: 'a later piece', fact: 'passingScore' }, { why: 'factNotSaid', shape: 'a later piece', fact: 'rubric' }, { why: 'factNotSaid', shape: 'a later piece', fact: 'labels' }, { why: 'judgesNothing', shape: 'a later piece' }]],
+    ['benchmark', [{ why: 'judgesNothing', shape: 'a later piece' }]],
+  ])('says of a %s with no fact and no line what its file lacks', (kind, lacks) => {
+    expect(kept(drawing(card(), foreman(), shape(kind, 'a later piece')))).toEqual(lacks)
   })
 
   it('refuses a file and a folder past the bytes of the bounds, and more shapes than a folder has files', () => {
@@ -253,12 +256,12 @@ describe('what is refused whole: no file is given, and each thing bears the name
   })
 
   it('counts three things that are refused at once as three, in the fixed order of their kinds', () => {
-    const doc = drawing(worker('dough/mixer'), shape(null, 'a sticky note'), card(), shape('automation', 'early bell'), card(HARNESS, 'Second bakery'), foreman())
+    const doc = drawing(worker('dough/mixer'), shape(null, 'a sticky note'), card(), shape('benchmark', 'early bell'), card(HARNESS, 'Second bakery'), foreman())
     expect(refusedOf(doc)).toEqual({
       found: 4,
       kept: [
         { why: 'secondCard', shape: 'Second bakery' },
-        { why: 'notWrittenYet', shape: 'early bell', kind: 'automation' },
+        { why: 'judgesNothing', shape: 'early bell' },
         { why: 'notOfThePack', shape: 'a sticky note' },
         { why: 'nameWithSlash', shape: 'dough/mixer' },
       ],

@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- Settings, Agent, Connections has a **Try it** button beside the list of agents. One press starts
+  that agent once for one short question, and the part then says that the agent answers, or why not
+  in one sentence. It uses the agent as one chat message would.
+- A factory that you drew by hand with the Open Factory Spec shapes is written out whole:
+  `superglass export DIAGRAM --what open-factory --out FOLDER` now also writes
+  `automations/NAME/automation.md`, `scorers/NAME/scorer.md` and `benchmarks/NAME/suite.yaml`. A line
+  says what an automation starts and what a scorer or a benchmark judges. You type the triggers of an
+  automation and the labels of a scorer as one fact each, such as `github issue_labeled` and
+  `pass 1; fail 0`.
+- The example "A handbook team's page line" opens so that every name and every sign on a shape
+  can be read, also in a window 720 px high. It opens on a saved view of its own, "Overview",
+  which is also its one slide when you present it in Basic. A copy of the example that you saved
+  before opens as you saved it.
+- A saved recording can show the handles of a picked loop and the view cube. Record, click a loop
+  to pick it, turn the 3D view; press "Save…" and, in the Export window, turn on the tick Handles.
+  The video then shows the round handle on each end of the picked loop (in the flat view also the
+  small square outside each arch and the dot of each point that bends a side) and, in every
+  picture taken in the 3D view, the view cube in its corner, turned as the view was at that
+  moment. For a recording in the 3D view that holds nothing else the tick reads View cube. With
+  the tick off the video shows none of these. No video shows the bars and menus of the app.
 - A new entry, Title, puts one large line in the monospace font on a drawing in one step: type "/"
   and title, or pick it in the Library under Text blocks. An agent adds it by the name Title or by
   the id `text-blocks-title`, with its own words as the label. To put the pack Text blocks on the
@@ -23,16 +43,14 @@
 - A factory that you drew by hand with the Open Factory Spec shapes is written out with its Factory
   runners, Webhook sources and Skills too: `superglass export DIAGRAM --what open-factory --out FOLDER`
   writes `runners/NAME.yaml`, `webhooks/NAME.yaml` and a `SKILL.md` for each. A line to a runner says
-  where a worker runs, and a line from a worker to a Skill makes it the skill of that worker. A drawing
-  with a Factory automation, a Scorer or a Factory benchmark is still refused.
+  where a worker runs, and a line from a worker to a Skill makes it the skill of that worker.
 - A saved recording can show what you pointed at. While you record, rest the pointer on a shape or
   a connector, or click a loop to pick it; press "Save…" and, in the Export window, turn on the
   tick Handles (it reads Handles and grid for a drawing that shows its grid). The video then
   shows the highlight of the shape or the connector for as long as the pointer rested on it, and
   the picked loop in the colour of a selection with the dashed ring round the shape it starts
   from. The tick is offered for such a recording even where nothing was selected. A recording
-  made before this holds none of it. A video still does not show the handles of a picked loop,
-  the cube of the 3D view, or the bars and menus of the app.
+  made before this holds none of it. A video still does not show the bars and menus of the app.
 - The example "A bike share's data flows, with trust boundaries" opens so that every name and
   sign can be read: the id of each mark, and of each row of its three legends, stands beside it.
   The legends stand side by side under the drawing, clear of the control in the lower left corner

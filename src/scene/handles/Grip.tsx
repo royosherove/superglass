@@ -6,7 +6,8 @@ import type { Vec3 } from '../../model/types'
 import type { Ray3 } from './axisMath'
 import { applyDotLook, createDotMaterial, dotQuadSize, UNIT_QUAD } from './dotMaterial'
 import type { DotLook, DotShape } from './dotMaterial'
-import { hotHandle, useHandleState } from './handleStore'
+import { hotHandle } from './handleStore'
+import { useHandsDrawn } from './handsDrawn'
 import { HitArea } from './HitArea'
 import type { HitGeometry } from './HitArea'
 import { BORDER, END_HALO, ORDER } from './metrics'
@@ -61,7 +62,7 @@ export function Grip(props: GripProps) {
   const { onDoubleClick, reach = 0, halo = false, ring, overBody } = props
   const palette = useHandlePalette()
   const invalidate = useThree((s) => s.invalidate)
-  const hot = useHandleState((s) => hotHandle(s) === id)
+  const hot = useHandsDrawn((s) => hotHandle(s) === id)
   const dot = useRef<THREE.Group>(null)
   /** Whether the last frame drew this grip; a hidden grip cannot be picked. */
   const shown = useRef(true)

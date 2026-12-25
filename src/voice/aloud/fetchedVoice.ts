@@ -1,3 +1,4 @@
+import { longestMs } from './player'
 import type { LineNews, Speaker } from './player'
 
 /**
@@ -5,7 +6,8 @@ import type { LineNews, Speaker } from './player'
  * things that it is handed, a door that asks the app's server for the sound of the line and a sounder that plays
  * the bytes of a sound. One request a line. The line is told as begun the moment it is asked, so that it can be
  * silenced from then on; silence ends the request and the sound at once. Whatever the server answers that is
- * no sound is told as failed, and no word of such an answer goes anywhere. Nothing is kept.
+ * no sound is told as failed, and no word of such an answer goes anywhere. Nothing is kept. The sounder is told
+ * how long the player lets the line last: a sound that is longer is not played.
  */
 
 /** What became of a sound that was handed over to be played. */
@@ -13,8 +15,8 @@ type SoundNews = Exclude<LineNews, 'began'>
 
 /** Plays the bytes of one sound at a time on the page, or a test's stand-in of that. */
 export interface Sounder {
-  /** Plays the sound whole and tells how it ended; `refused` where the browser lets the page make no sound. */
-  play(sound: ArrayBuffer, tell: (news: SoundNews) => void): void
+  /** Plays the sound whole and tells how it ended; `refused` where the browser lets the page make no sound, `failed` where the sound is longer than `longest` milliseconds. */
+  play(sound: ArrayBuffer, tell: (news: SoundNews) => void, longest: number): void
   /** Silence at once: nothing more is told of the sound that played. */
   silence(): void
 }
@@ -22,7 +24,7 @@ export interface Sounder {
 /** Asks the app's server to have a line spoken; the request ends when the signal says so. */
 type Door = (line: string, signal: AbortSignal) => Promise<Response>
 
-/** The most sound of one line, as the app's server passes it on. */
+/** The most sound of one line, as the app's server passes it on: the most bytes that the page reads of any answer of the speech service of its server. */
 export const MOST_SOUND_BYTES = 8 * 1024 * 1024
 /** The types of sound that the app's server passes on. */
 const SOUND_TYPES = ['audio/mpeg', 'audio/wav']
@@ -51,15 +53,23 @@ async function bytesOf(body: ReadableStream<Uint8Array>): Promise<ArrayBuffer | 
   return sound.buffer
 }
 
-/** The sound of an answer of the server; null where the answer is no sound, or more of it than the bound. */
-async function soundOf(answer: Response): Promise<ArrayBuffer | null> {
-  const type = answer.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
-  const isSound = answer.status === 200 && type !== undefined && SOUND_TYPES.includes(type) && !(Number(answer.headers.get('content-length')) > MOST_SOUND_BYTES)
-  if (!isSound || answer.body === null) {
+/** The bytes of an answer of the server, `MOST_SOUND_BYTES` at the most; null where it has no body, says a greater length, or is longer: its body is ended then. */
+export async function boundedBody(answer: Response): Promise<ArrayBuffer | null> {
+  if (answer.body === null || Number(answer.headers.get('content-length')) > MOST_SOUND_BYTES) {
     void answer.body?.cancel()
     return null
   }
-  const sound = await bytesOf(answer.body)
+  return bytesOf(answer.body)
+}
+
+/** The sound of an answer of the server; null where the answer is no sound, or more of it than the bound. */
+async function soundOf(answer: Response): Promise<ArrayBuffer | null> {
+  const type = answer.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
+  if (answer.status !== 200 || type === undefined || !SOUND_TYPES.includes(type)) {
+    void answer.body?.cancel()
+    return null
+  }
+  const sound = await boundedBody(answer)
   return sound === null || sound.byteLength === 0 ? null : sound
 }
 
@@ -92,7 +102,7 @@ export function fetchedVoice({ ask, sounder }: { ask: Door; sounder: Sounder }):
         .then((sound) => {
           if (request !== mine) return
           if (sound === null) return over('failed')
-          sounder.play(sound, over)
+          sounder.play(sound, over, longestMs(line))
         })
         .catch(() => over('failed'))
       return true

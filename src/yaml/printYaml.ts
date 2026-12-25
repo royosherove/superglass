@@ -4,8 +4,8 @@ import { isPlainKey, writtenAs } from './patch'
 
 /**
  * The app's own printer of YAML: a counted part of what the reader reads. A text, a bare word, keys with their
- * values in their order, a list of nothing, and a list whose items are keys with texts; whatever else is handed
- * is refused by its name. A text is printed in the one form of quotation marks that a patch writes, so the
+ * values in their order, a list of nothing, a list of texts, and a list whose items are keys with a text, a
+ * bare word, or keys with texts one level deep; whatever else is handed is refused by its name. A text is printed in the one form of quotation marks that a patch writes, so the
  * reader reads back that very text.
  */
 
@@ -14,28 +14,33 @@ export interface YamlKeys {
   entries: ReadonlyArray<readonly [key: string, value: YamlPrintable]>
 }
 
-/** One item of a list: keys with texts, in the order in which they are printed. */
-export interface YamlItem {
+/** Keys with texts, under a key of an item of a list. */
+export interface YamlTexts {
   entries: ReadonlyArray<readonly [key: string, value: string]>
 }
 
-/** A word that stands without quotation marks, so that every reader of YAML takes it for a whole number or for a truth. */
+/** One item of a list: keys in the order in which they are printed, each with a text, a bare word, or keys with texts. */
+export interface YamlItem {
+  entries: ReadonlyArray<readonly [key: string, value: string | YamlBare | YamlTexts]>
+}
+
+/** A word that stands without quotation marks, so that every reader of YAML takes it for a number or for a truth. */
 export interface YamlBare {
   bare: string
 }
 
-/** What is printed: a text, a bare word, keys with their values, or a list: of nothing, or of items. */
-export type YamlPrintable = string | YamlBare | YamlKeys | { items: readonly YamlItem[] }
+/** What is printed: a text, a bare word, keys with their values, or a list: of nothing, of texts, or of items. */
+export type YamlPrintable = string | YamlBare | YamlKeys | { items: readonly YamlItem[] | readonly string[] }
 
 /**
- * Why nothing is printed. `notPrinted`: something that is no text, no keys and no list. `listOfTexts`: an item
- * of a list is a text. `listInList`: an item of a list is a list. `itemValue`: a value of an item is no text.
- * `bare`: a bare word that is no whole number and neither true nor false. `emptyMapping`: keys, or an item,
+ * Why nothing is printed. `notPrinted`: something that is no text, no keys and no list. `listInList`: an item
+ * of a list is a list. `itemValue`: a value of an item is no text, no bare word and no keys with texts.
+ * `bare`: a bare word that is no number in the one form and neither true nor false. `emptyMapping`: keys, or an item,
  * with no entry. `key`: the reader would not read the key back as that key.
  * `keyTwice`: the key stands twice at its level. `text`: no form says the text so that it reads back. `deep`:
  * more levels than the reader reads.
  */
-export type YamlPrintRefused = 'notPrinted' | 'listOfTexts' | 'listInList' | 'itemValue' | 'bare' | 'emptyMapping' | 'key' | 'keyTwice' | 'text' | 'deep'
+export type YamlPrintRefused = 'notPrinted' | 'listInList' | 'itemValue' | 'bare' | 'emptyMapping' | 'key' | 'keyTwice' | 'text' | 'deep'
 
 /** The printed text, each key on a line of its own; or what was refused, with the keys that lead to it from the top, an item by its number. */
 export type YamlPrinted = { text: string } | { refused: YamlPrintRefused; at: string[] }
@@ -53,8 +58,11 @@ const OF_ANOTHER_KIND: ReadonlySet<string> = new Set(['y', 'yes', 'n', 'no', 'tr
 /** Whether a text may stand without quotation marks: every reader then reads it as that text. */
 const staysAText = (text: string): boolean => WORDS.test(text) && !text.includes('---') && !OF_ANOTHER_KIND.has(text.toLowerCase())
 
-/** The one form of a bare word: true, false, or a whole number in digits alone with no leading nought, which every reader holds without loss. */
-const BARE = /^(?:true|false|0|[1-9][0-9]{0,14})$/
+/**
+ * The one form of a bare word: true, false, or a number in digits alone with no leading nought, whole or with
+ * one point and one to six digits behind it. No sign and no exponent: every reader reads the same number.
+ */
+const BARE = /^(?:true|false|(?:0|[1-9][0-9]{0,14})(?:\.[0-9]{1,6})?)$/
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
@@ -74,13 +82,43 @@ function entryOf(entry: unknown, seen: Set<string>, at: readonly string[]): { ke
 /** A text as it stands after its key; undefined where no form says it so that it reads back. */
 const textWritten = (text: string): string | undefined => writtenAs(text, staysAText(text) ? undefined : '"', false)?.written
 
-/** The lines of a list whose items are keys with texts, `depth` levels in: a dash before the first key of an item, its other keys under that key. */
+/** A text or a bare word as it stands after its key, or why it is not printed; nothing where the value is neither. */
+function wordWritten(value: unknown, here: string[]): string | Refused | undefined {
+  if (typeof value === 'string') return textWritten(value) ?? { refused: 'text', at: here }
+  if (!isObject(value) || !Object.hasOwn(value, 'bare')) return undefined
+  return typeof value.bare === 'string' && BARE.test(value.bare) ? value.bare : { refused: 'bare', at: here }
+}
+
+/** The lines of keys with texts under a key of an item, `depth` levels in. */
+function textsOf(entries: readonly unknown[], depth: number, at: readonly string[], lines: string[]): Refused | null {
+  if (entries.length === 0) return { refused: 'emptyMapping', at: [...at] }
+  const seen = new Set<string>()
+  for (const entry of entries) {
+    const one = entryOf(entry, seen, at)
+    if ('refused' in one) return one
+    const written = typeof one.value === 'string' ? wordWritten(one.value, one.here) : undefined
+    if (written === undefined) return { refused: 'itemValue', at: one.here }
+    if (typeof written !== 'string') return written
+    lines.push(`${INDENT.repeat(depth)}${one.key}: ${written}`)
+  }
+  return null
+}
+
+/**
+ * The lines of a list, `depth` levels in: a text after its dash; of an item, a dash before its first key and
+ * its other keys under that key, and the keys with texts of one of them one level further in.
+ */
 function itemsOf(items: readonly unknown[], depth: number, at: readonly string[], lines: string[], limits: YamlLimits): Refused | null {
   // The reader counts the list as one level and the keys of its items as one more.
   if (depth + 1 >= limits.depth) return { refused: 'deep', at: [...at] }
   for (const [nth, item] of items.entries()) {
     const numbered = [...at, String(nth)]
-    if (typeof item === 'string') return { refused: 'listOfTexts', at: numbered }
+    if (typeof item === 'string') {
+      const written = wordWritten(item, numbered)
+      if (typeof written !== 'string') return written ?? { refused: 'notPrinted', at: numbered }
+      lines.push(`${INDENT.repeat(depth)}- ${written}`)
+      continue
+    }
     if (isList(item)) return { refused: 'listInList', at: numbered }
     if (!isObject(item) || !Array.isArray(item.entries)) return { refused: 'notPrinted', at: numbered }
     if (item.entries.length === 0) return { refused: 'emptyMapping', at: numbered }
@@ -88,10 +126,17 @@ function itemsOf(items: readonly unknown[], depth: number, at: readonly string[]
     for (const [first, entry] of (item.entries as readonly unknown[]).entries()) {
       const one = entryOf(entry, seen, numbered)
       if ('refused' in one) return one
-      if (typeof one.value !== 'string') return { refused: 'itemValue', at: one.here }
-      const written = textWritten(one.value)
-      if (written === undefined) return { refused: 'text', at: one.here }
-      lines.push(`${INDENT.repeat(depth)}${first === 0 ? '- ' : INDENT}${one.key}: ${written}`)
+      const line = `${INDENT.repeat(depth)}${first === 0 ? '- ' : INDENT}${one.key}:`
+      const written = wordWritten(one.value, one.here)
+      if (typeof written === 'string') lines.push(`${line} ${written}`)
+      else if (written !== undefined) return written
+      else if (isList(one.value) || !isObject(one.value) || !Array.isArray(one.value.entries)) return { refused: 'itemValue', at: one.here }
+      else {
+        if (depth + 2 >= limits.depth) return { refused: 'deep', at: one.here }
+        lines.push(line)
+        const refused = textsOf(one.value.entries, depth + 2, one.here, lines)
+        if (refused !== null) return refused
+      }
     }
   }
   return null
@@ -108,14 +153,10 @@ function linesOf(keys: unknown, depth: number, at: readonly string[], lines: str
     if ('refused' in one) return one
     const { key, value, here } = one
     const line = `${INDENT.repeat(depth)}${key}:`
-    if (typeof value === 'string') {
-      const written = textWritten(value)
-      if (written === undefined) return { refused: 'text', at: here }
-      lines.push(`${line} ${written}`)
-    } else if (isObject(value) && Object.hasOwn(value, 'bare')) {
-      if (typeof value.bare !== 'string' || !BARE.test(value.bare)) return { refused: 'bare', at: here }
-      lines.push(`${line} ${value.bare}`)
-    } else if (isList(value)) {
+    const written = wordWritten(value, here)
+    if (typeof written === 'string') lines.push(`${line} ${written}`)
+    else if (written !== undefined) return written
+    else if (isList(value)) {
       if (value.items.length === 0) lines.push(`${line} []`)
       else {
         lines.push(line)

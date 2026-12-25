@@ -122,14 +122,14 @@ describe('a text that a speech service is to read', () => {
     return { alone, rounds: { times: asked.times - alone.times, signs: asked.signs - alone.signs } }
   }
 
-  it('asks the check of a file alone of the text once and once more for each line that it leaves out, and then the answer once for a text with no find, once more after a line is left out, and once for five hundred lines that are each a find', () => {
+  it('asks the check of a file alone of the text once and once more for each line that it leaves out, and then the answer in each of the two walks: once for a text with no find, once more after a line is left out, and once for five hundred lines that are each a find', () => {
     const count = (text: string): number[] => [work(text).alone.times, work(text).rounds.times]
-    expect(count('one\ntwo\nthree')).toEqual([1, 1])
-    expect(count(`one\n${STOPPED[7]}\nthree`)).toEqual([2, 2])
-    expect(count(Array.from({ length: 500 }, (_, at) => `api_key: ${SHORT}${at}`).join('\n'))).toEqual([500, 1])
+    expect(count('one\ntwo\nthree')).toEqual([1, 2])
+    expect(count(`one\n${STOPPED[7]}\nthree`)).toEqual([2, 4])
+    expect(count(Array.from({ length: 500 }, (_, at) => `api_key: ${SHORT}${at}`).join('\n'))).toEqual([500, 2])
   })
 
-  it('hands the checks in its rounds no more than eighty signs for each sign of a text, at 1,000, 16,000 and 64,000 signs: that work grows with the text and not with its square, and the check of a file alone is asked once a line at the most', () => {
+  it('hands the checks in its rounds no more than a hundred and fifty signs for each sign of a text, at 1,000, 16,000 and 64,000 signs: that work grows with the text and not with its square, and the check of a file alone is asked once a line at the most', () => {
     /** As many lines of `line` as have `most` signs together, with `last` under them. */
     const filled = (most: number, line: (at: number) => string, last: string[] = []): string => {
       const lines: string[] = []
@@ -154,7 +154,7 @@ describe('a text that a speech service is to read', () => {
         const text = make(most)
         const { alone, rounds } = work(text)
         expect(text.length).toBeGreaterThan(most * 0.9)
-        expect(rounds.signs / text.length).toBeLessThanOrEqual(80)
+        expect(rounds.signs / text.length).toBeLessThanOrEqual(150)
         expect(alone.times).toBeLessThanOrEqual(text.split('\n').length)
       }
     }

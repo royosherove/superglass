@@ -9,13 +9,15 @@ import { expectSame, HOME, onStage, personNow, personOnStage, said, SEEN } from 
 import { saveTake, useTake } from '../record/takeSession'
 import { stateAt, TAKE_MOST_MS, TAKE_RATE } from '../record/take'
 import type { Take } from '../record/take'
-import { hoverAt, NOTHING_HOVERED } from '../record/takeHover'
+import { hoverAt, NOTHING_HOVERED, TAKE_HOVER_MOST } from '../record/takeHover'
 import { NOTHING_SELECTED, selectedAt } from '../record/takeSelected'
 import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
+import { cubeDrawn } from '../scene/stage/cubeShown'
 import type { FlowPacket } from '../sim/engine'
 import { advanceFlow, flowEngine, snapshotFlow } from '../sim/simStore'
 import { snapshot } from '../sim/testkit'
+import { loopDrawnPicked } from '../store/canvasToolsHidden'
 import type { Hover } from '../store/canvasToolsHidden'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
@@ -65,6 +67,9 @@ const made = vi.hoisted(() => ({
   /** What the store held as the hover of the film at each moment that a sink learnt from, and at each frame that was kept. */
   learntHover: [] as Array<Hover | null>,
   keptHover: [] as Array<Hover | null>,
+  /** Whether the view cube was drawn, and the loop that the canvas drew as picked, at each frame that was kept. */
+  keptCube: [] as boolean[],
+  keptLoop: [] as Array<string | null>,
   captureEnds: 0,
   cancels: 0,
   /** The drawing on the stage, as its text, and the count of the sinks that were made, each time the letters of the plates were asked for. */
@@ -92,6 +97,8 @@ vi.mock('./video', () => {
         made.kept.push(said(onStage()))
         made.keptSelected.push(useUI.getState().filmSelection)
         made.keptHover.push(useUI.getState().filmHover)
+        made.keptCube.push(cubeDrawn(useUI.getState()))
+        made.keptLoop.push(loopDrawnPicked(useUI.getState()))
         made.packets.push(snapshot(flowEngine.packets))
       },
       finish: async () => (made.whileItFinishes?.(), new Blob(['film'], { type: format === 'gif' ? 'image/gif' : `video/${format}` })),
@@ -140,7 +147,7 @@ vi.mock('./capture', () => ({
 const CANVAS = { width: 1280, height: 720 }
 
 beforeEach(() => {
-  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, toolsShown: [], learntSelected: [], keptSelected: [], learntHover: [], keptHover: [], captureEnds: 0, cancels: 0, letters: [] })
+  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, toolsShown: [], learntSelected: [], keptSelected: [], learntHover: [], keptHover: [], keptCube: [], keptLoop: [], captureEnds: 0, cancels: 0, letters: [] })
   let pose = HOME
   bridge.camera = {
     getPose: () => pose,
@@ -685,6 +692,35 @@ describe.each(TAKE_KINDS)('the tools of the canvas in the film of a take, as %s'
     else made.between = (kept) => void (kept === after && does(cancel))
     await expect(filmTake(take, { ...asked, signal: cancel.signal })).rejects.toBeDefined()
     expect(useUI.getState().filmHover).toBeNull()
+  })
+
+  const IN_3D = { flat: false, projection: 'perspective' } as const
+  const FLAT = { flat: true, projection: 'perspective' } as const
+
+  it('draws the view cube in the pictures of the 3D view of a take that begins flat, turns to the 3D view and back, and in none where the tools of the canvas are not asked for', async () => {
+    const take: Take = { ...personOnStage('changed'), look: FLAT, looks: [{ ms: 100, is: IN_3D }, { ms: 200, is: FLAT }] }
+    await filmTake(take, asked)
+    const plan = planTakeFilm(take.length, CANVAS, asked)
+    const in3d = Array.from({ length: plan.frames }, (_, index) => !stateAt(take, frameMs(plan, index)).look.flat)
+    expect(new Set(in3d).size).toBe(2)
+    expect(made.keptCube).toEqual(in3d)
+    made.keptCube.length = 0
+    await filmTake(take, { kind })
+    expect(new Set(made.keptCube)).toEqual(new Set([false]))
+  })
+
+  it('makes the film of a take in the 3D view whose camera at the press is none and that holds no track of a hover, with the view cube in every picture and no picked loop', async () => {
+    const take: Take = { ...personOnStage('changed'), pose: null, look: IN_3D, looks: [] }
+    await expect(filmTake(take, asked)).resolves.toBeInstanceOf(Blob)
+    expect([new Set(made.keptCube), new Set(made.keptLoop)]).toEqual([new Set([true]), new Set([null])])
+  })
+
+  it('makes the film of a take at the bound of its track in which every entry picks another loop that no drawing holds: one loop is laid as picked a picture', async () => {
+    const bare = personOnStage('changed')
+    const hover = Array.from({ length: TAKE_HOVER_MOST }, (_, at) => ({ ms: Math.floor((at * bare.length) / TAKE_HOVER_MOST), is: { nodeId: null, edgeId: null, loopId: `round-${at}` } }))
+    await expect(filmTake({ ...bare, hover }, asked)).resolves.toBeInstanceOf(Blob)
+    expect(made.keptLoop.filter((loop) => !loop?.startsWith('round-'))).toEqual([])
+    expect(new Set(made.keptLoop).size).toBe(made.keptLoop.length)
   })
 
   it('writes the hover of the film 0 times where the tools of the canvas are not asked for, and for a take that holds no such track: each is the film of the take without it, draw for draw', async () => {

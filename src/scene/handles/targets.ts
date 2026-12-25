@@ -51,6 +51,12 @@ export interface HandleContext {
    */
   pickedLoopId?: ID | null
   /**
+   * The loop that the film laid as picked for the picture that it draws (`loopDrawnPicked` of
+   * store/canvasToolsHidden.ts), where the drawing on the stage holds it and it is there for the pointer. Read in
+   * that film alone, in the place of `pickedLoopId`. Left out or null: the film laid none, or one that takes no handles.
+   */
+  filmLoopId?: ID | null
+  /**
    * True in the film of a recording that asked to show the tools of the canvas: `selection` and `wholeGroup` are
    * of what the film laid for the picture that it draws. Left out: no such film is drawn.
    */
@@ -134,7 +140,8 @@ function handsHide(ctx: HandleContext): boolean {
  * shape wears its handles on its top face alone, in the 3D view too: what stands beside a shape there follows
  * the camera from corner to corner and would jump in a film whose camera turns. And no film has a gizmo: a
  * recording does not hold whether it was on. So several shapes that are no whole group wear their outlines and
- * no handle, and a whole group its frame alone. The picked loop is of the person.
+ * no handle, and a whole group its frame alone. The loop is the one that the film laid as picked (`filmLoopId`),
+ * after a shape and a connector as at work: the loop that the person picked is in no film.
  */
 export function resolveHandleTargets(doc: ArchDocument, ctx: HandleContext): HandleTargets {
   const atWork = !ctx.filmed
@@ -161,5 +168,6 @@ export function resolveHandleTargets(doc: ArchDocument, ctx: HandleContext): Han
     const edge = doc.edges[ctx.selection.edgeIds[0]]
     if (edge && edgeTakesHandles(doc, ctx, edge)) return { kind: 'edge', edgeId: edge.id }
   }
-  return atWork && ctx.pickedLoopId ? { kind: 'homeLoop', loopId: ctx.pickedLoopId } : NONE
+  const loopId = atWork ? ctx.pickedLoopId : ctx.filmLoopId
+  return loopId ? { kind: 'homeLoop', loopId } : NONE
 }

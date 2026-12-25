@@ -804,3 +804,17 @@ describe('how a turn began, as the stream says it', () => {
     expect(parseHarnessList(list)).not.toHaveProperty('began')
   })
 })
+
+describe('whether the server tries an agent, as its list says it', () => {
+  it('is read where the word is true itself and nowhere else', () => {
+    const list = { default: 'claude', harnesses: [{ id: 'claude', name: 'Claude Code', installed: true }] }
+    expect(parseHarnessList({ ...list, trial: true }).trial).toBe(true)
+    for (const word of [1, 'true', { trial: true }, false, null]) expect(parseHarnessList({ ...list, trial: word })).not.toHaveProperty('trial')
+    expect(parseHarnessList(list)).not.toHaveProperty('trial')
+  })
+
+  it('is read beside words of a later server that the page does not know, and the rest of the list as without them', () => {
+    const list = { default: 'claude', harnesses: [{ id: 'claude', name: 'Claude Code', installed: true }] }
+    expect(parseHarnessList({ ...list, trial: true, later: { word: true }, trials: 3 })).toEqual({ ...parseHarnessList(list), trial: true })
+  })
+})

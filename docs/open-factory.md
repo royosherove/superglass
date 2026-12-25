@@ -256,8 +256,8 @@ with that name and its file, and leaves it. Remove it yourself; the file stays a
 A drawing that was not made from a folder can be written out too, if you drew it with the shapes of the
 Open Factory Spec pack. The Factory configuration becomes `factory.yaml`, and the Foreman and each Factory
 worker become a `worker.md`. A workflow that you drew goes into `factory.yaml` too, and each Factory
-runner, Webhook source and Skill becomes a file of its own (see below). A drawing with a Factory
-automation, a Scorer or a Factory benchmark is refused: the answer names the shape. Look first:
+runner, Webhook source, Skill, Factory automation, Scorer and Factory benchmark becomes a file of its
+own (see below). Look first:
 
 ```bash
 $ superglass export bike-workshop --what open-factory --dry-run
@@ -356,19 +356,28 @@ way on or no worker, a second start or end, or a stage whose name holds a slash,
 `start`, `end` and `foreman`. Superglass reads its own files back first: where the folder would not be
 drawn again as the same workflow, nothing is written and the answer names the stage.
 
-A Factory runner, a Webhook source and a Skill each become one file, named after the shape:
+Each of these shapes becomes one file, named after the shape:
 
 | Shape | File | Facts |
 | --- | --- | --- |
 | Factory runner | `runners/NAME.yaml` | `dockerImage`, unless `os` says `macos` or `windows`. `vcpus` and `memoryGb` go together and are whole numbers. `computerUse` is `true` or `false`. |
 | Webhook source | `webhooks/NAME.yaml` | `secretName`. `signatureScheme` when `authMode` says `signature`, and only then. `enabled` is `true` or `false`. |
 | Skill | `skills/NAME/SKILL.md` | `description`: when a worker uses the skill. The fact `prompt` becomes the text of the file. |
+| Factory automation | `automations/NAME/automation.md` | `triggers`. `enabled` is `true` or `false`. The fact `prompt` becomes the text of the file. |
+| Scorer | `scorers/NAME/scorer.md` | `labels`, `passingScore` (a number from 0 to 1) and `rubric`, which becomes the text of the file. `samplingRate` is a number from 0 to 100. `runner` names a Factory runner. |
+| Factory benchmark | `benchmarks/NAME/suite.yaml` | None, or `scopeMode` with the word `task`. |
 
 - A line from the Factory configuration, the Foreman or a Factory worker to a Factory runner says where
   that shape runs. From the Factory configuration it is the runner of all workers. Draw one such line
   from a shape at most.
 - A line from the Foreman or a Factory worker to a Skill makes it the skill of that worker alone, in
   `workers/WORKER/skills/NAME/SKILL.md`. A Skill with no such line is for all workers.
+- One line from a Factory automation says what it starts: the Blueprint start, a Blueprint stage, the
+  Foreman or a Factory worker. A line from it to a Factory runner says where it runs. An automation
+  that starts a stage names no model, no harness and no runner.
+- Lines from a Scorer to workers, or to stages, say what it judges. With no line, give it the fact
+  `scopeMode` with the word `task`: it then judges the whole task. A Factory benchmark judges one
+  worker or one stage by one line, or the whole task by `scopeMode`.
 - Words on these lines are not written.
 
 ```bash
@@ -392,8 +401,48 @@ instanceShape:
   memoryGb: 16
 ```
 
-When you draw the written folder again with `superglass new --from-open-factory`, a skill comes back
-with its name and its line. Its description and its prompt are read in its `SKILL.md` after that.
+The triggers of an automation and the labels of a scorer are one fact each, typed on one line:
+
+- `triggers`: `github issue_labeled; schedule cron_fired (mondays: 0 6 * * 1)`. A trigger is a provider
+  and an event. Only `schedule cron_fired` takes brackets: its cron, with the name of the schedule and
+  a colon before it if you name it. One to twenty triggers, with a semicolon between them.
+- `labels`: `on time 1; late 0`. A label is its value, then its score, a number from 0 to 1. Two to
+  twenty labels: one scores at `passingScore` or above, and one below.
+
+A prompt or a rubric that you type in a drawing holds 200 letters: type a longer one into the written
+file. The tasks and the configurations of a benchmark are added in the folder too.
+
+```bash
+$ superglass export ferry-desk --what open-factory --dry-run
+The factory folder of "Ferry desk", made from the drawing: 9 files, 986 bytes.
+Files: factory.yaml, workers/Dock-lead/worker.md, workers/Deck-hand/worker.md, runners/Pier-shed.yaml, automations/Gauge-alarm/automation.md, automations/Monday-sweep/automation.md, scorers/Crossing-check/scorer.md, scorers/Whole-trip/scorer.md and 1 more.
+Not written: the words on 1 line to what is started or judged. Such a line says which, and no more.
+Not written: a repository. The drawing names none: add yours in factory.yaml.
+```
+
+A number with a point stands in the file without quotation marks, as in
+`scorers/Crossing-check/scorer.md`:
+
+```text
+---
+name: Crossing-check
+passingScore: 0.8
+workers:
+  - Dock-lead
+  - Deck-hand
+labels:
+  - value: on time
+    score: 1
+  - value: late
+    score: 0
+---
+On time means within five minutes.
+```
+
+When you draw the written folder again with `superglass new --from-open-factory`, a skill, an
+automation, a scorer and a benchmark come back with their names and their lines. The description and
+the prompt of a skill, the triggers, the prompt, the labels and the rubric are read in their files
+after that.
 
 ## What is read
 

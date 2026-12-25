@@ -548,6 +548,10 @@ for no frame itself.
   ask `shapeDrawnHovered`, `connectorDrawnHovered` and `loopDrawnPicked` of the same file, which in that film
   answer what the film laid in `useUI.filmHover` (what the recording held under the pointer and picked at that
   moment), in every other capture nothing, and never what the person points at or picked.
+  The handles of that picked loop are given for the loop that the film laid (`filmLoopId` of
+  `scene/handles/targets.ts`) and read every hand at rest, and the view cube asks `cubeDrawn` of
+  `scene/stage/cubeShown.ts`, which in that film says yes in the pictures of the 3D view, while whoever keeps
+  room for the cube still asks `cubeShown`.
 - Visibility: render only nodes on visible layers (`visibleNodes`). An edge whose two ends are on visible
   layers is drawn whole (`visibleEdges`); one with one end on a layer that is not shown is drawn from the
   shape that is seen and fades (`halfShownEdges` of `model/halfShown.ts`; §4.4, "Ghost lines, the connectors").

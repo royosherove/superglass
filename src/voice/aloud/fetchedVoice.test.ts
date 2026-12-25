@@ -11,13 +11,15 @@ const answerOf = (body: BodyInit | null, type: string | null = 'audio/mpeg', sta
   new Response(body, { status, headers: { ...(type === null ? {} : { 'content-type': type }), ...more } })
 
 /** A sounder that makes no sound: what it was handed, and its sound is ended by the row. */
-function standInSounder(): Sounder & { played: number[][]; silenced: number; ends(news: 'ended' | 'refused' | 'failed'): void } {
+function standInSounder(): Sounder & { played: number[][]; bounds: number[]; silenced: number; ends(news: 'ended' | 'refused' | 'failed'): void } {
   let tells: ((news: 'ended' | 'refused' | 'failed') => void) | null = null
   const sounder = {
     played: [] as number[][],
+    bounds: [] as number[],
     silenced: 0,
-    play(sound: ArrayBuffer, tell: (news: 'ended' | 'refused' | 'failed') => void) {
+    play(sound: ArrayBuffer, tell: (news: 'ended' | 'refused' | 'failed') => void, longest: number) {
       sounder.played.push([...new Uint8Array(sound)])
+      sounder.bounds.push(longest)
       tells = tell
     },
     silence() {
@@ -139,6 +141,14 @@ describe('a line read by a speech service that the server asks', () => {
     expect(told).toEqual(['began', news])
   })
 
+  it('hands the sounder the longest that the player lets the line last: a sound that is longer is not played', async () => {
+    const { door, sounder, speak } = service()
+    speak()
+    door.asked[0].answer(answerOf(SOUND))
+    await vi.waitFor(() => expect(sounder.played.length).toBe(1))
+    expect(sounder.bounds).toEqual([longestMs(LINE)])
+  })
+
   it('bounds its sound at the 8 MB that the server passes on', () => {
     expect(MOST_SOUND_BYTES).toBe(8 * 1024 * 1024)
   })
@@ -177,14 +187,24 @@ describe('the one player with the voice of the computer and a voice that is fetc
     expect([fetched.door.asked[0].signal.aborted, told, own.silenced]).toEqual([true, ['began', 'ended'], 0])
   })
 
-  it('ends a line whose sound never comes at the bound of a line that began when it was asked', () => {
+  it('tells a line whose sound never comes as failed at the bound of a line that began when it was asked, and ends its request', () => {
     const { fetched, timers, player } = one()
     const told: LineNews[] = []
     player.say(LINE, (news) => told.push(news), fetched.voice)
     const bound = timers.filter((timer) => timer.ms >= 0)
     expect(bound.map((timer) => timer.ms)).toEqual([longestMs(LINE)])
     bound[0].fn()
-    expect([fetched.door.asked[0].signal.aborted, told]).toEqual([true, ['began', 'ended']])
+    expect([fetched.door.asked[0].signal.aborted, told]).toEqual([true, ['began', 'failed']])
+  })
+
+  it('tells a line of the voice of the computer that never ends as ended at that bound, as before', () => {
+    const { own, timers, player } = one()
+    const told: LineNews[] = []
+    player.say(LINE, (news) => told.push(news))
+    const bound = timers.filter((timer) => timer.ms >= 0)
+    expect(bound.map((timer) => timer.ms)).toEqual([longestMs(LINE)])
+    bound[0].fn()
+    expect([own.silenced, told]).toEqual([1, ['began', 'ended']])
   })
 
   it('answers for the voice of the computer alone whether it can speak', () => {

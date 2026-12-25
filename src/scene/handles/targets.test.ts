@@ -512,6 +512,23 @@ describe('the handles in the film of a recording', () => {
     expect(resolveHandleTargets(locked, ctx({ exporting: true, filmed: true, selection: one }))).toEqual({ kind: 'none' })
   })
 
+  it.each(IN_HAND)('are those of the loop that the film laid as picked where it laid nothing selected, whatever the person has in hand: %s', (_, person) => {
+    expect(film(nothing, { filmLoopId: 'loop-3', ...person })).toEqual({ kind: 'homeLoop', loopId: 'loop-3' })
+  })
+
+  it('are those of the shape or of the connector where the film laid one that takes handles and a picked loop: the order at work', () => {
+    expect(film(one, { filmLoopId: 'loop-3' })).toEqual(frameOfA)
+    expect(film(edge, { filmLoopId: 'loop-3' })).toEqual({ kind: 'edge', edgeId: 'ab' })
+    expect(film({ nodeIds: [], edgeIds: ['gone'] }, { filmLoopId: 'loop-3' })).toEqual({ kind: 'homeLoop', loopId: 'loop-3' })
+    expect(film(one, { filmLoopId: 'loop-3', shown: (id) => id !== 'a' })).toEqual({ kind: 'none' })
+  })
+
+  it('the loop that a film laid is read in that film alone: not at work, and not in a capture that is no such film', () => {
+    expect(resolveHandleTargets(doc, ctx({ filmLoopId: 'loop-3' }))).toEqual({ kind: 'none' })
+    expect(resolveHandleTargets(doc, ctx({ filmLoopId: 'loop-3', pickedLoopId: 'loop-7' }))).toEqual({ kind: 'homeLoop', loopId: 'loop-7' })
+    expect(resolveHandleTargets(doc, ctx({ exporting: true, filmLoopId: 'loop-3' }))).toEqual({ kind: 'none' })
+  })
+
   it('are none in a capture that is no such film, whatever is handed in as selected', () => {
     for (const selection of [one, edge, two]) {
       expect(resolveHandleTargets(doc, ctx({ exporting: true, selection, wholeGroup: true }))).toEqual({ kind: 'none' })

@@ -9,17 +9,20 @@ import { settledInto, chain } from '../../geometry/testing/sankeys'
 import { getRoutes } from '../../geometry/routing'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
 import { group } from '../../model/group'
-import { putHomeLoop } from '../../model/homeLoop'
+import { patchedHomeLoop, putHomeLoop } from '../../model/homeLoop'
 import { thereIn } from '../../model/phases'
-import type { ArchDocument } from '../../model/types'
+import type { ArchDocument, HomeLoop } from '../../model/types'
 import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixtureTurned } from '../../model/phasesFixture'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { bridge } from '../bridge'
+import { useVisuals } from '../interaction/visuals'
+import { readsPage } from '../stageRoom/room'
 import { BAND_BOW } from './bandBow'
 import { Handles } from './Handles'
 import { FRAME, IDLE, useHandleState } from './handleStore'
 import { refreshHoverSoon } from './hover'
+import { useLoopWidthInHand } from './loopWidth'
 import { visibleHandles } from './registry'
 
 /**
@@ -36,6 +39,12 @@ vi.mock('./Readout', () => ({
     return null
   },
 }))
+
+/** The page as the stage reads it, counted: the plate of a square of a loop asks for it at work alone. */
+vi.mock('../stageRoom/room', async (original) => {
+  const real = await original<typeof import('../stageRoom/room')>()
+  return { ...real, readsPage: vi.fn(real.readsPage) }
+})
 
 extend(THREE as unknown as Parameters<typeof extend>[0])
 
@@ -465,5 +474,167 @@ describe('the handles in the film of a recording that asked to show them', () =>
       laid([], [])
       expect(onStage()).toEqual([])
     })
+  })
+})
+
+describe('the handles of the loop that the film of a recording laid as picked', () => {
+  /** What a loop wears in the flat view: the round handle on each end and the square outside each arch. */
+  const OF_A_LOOP = ['loopEnd:end', 'loopEnd:home', 'loopWidth:back', 'loopWidth:out']
+  /** The dot of each point that bends a side of the first round. */
+  const ITS_DOTS = ['loopPoint:back:0', 'loopPoint:out:0']
+  const OF_THE_BENT_ROUND = [...OF_A_LOOP, ...ITS_DOTS].sort()
+  const NO_HOVER = { nodeId: null, edgeId: null, loopId: null }
+
+  /** Three sheds and two rounds between them, of which the first is bent by one point on each side; nothing is picked or selected. */
+  function sheds(change: (doc: ArchDocument) => void = () => {}): void {
+    const doc = createDocument('Test')
+    const places = { 'shed-1': [-300, 0], 'shed-2': [300, 0], 'shed-3': [0, 700] }
+    for (const [id, [x, z]] of Object.entries(places)) doc.nodes[id] = createNode({ id, layerId: doc.layers[0].id, kind: 'box', x, z })
+    putHomeLoop(doc, { id: 'round-1', home: 'shed-1', end: 'shed-2', color: '#41e0ff', outBends: [{ at: 0.4, by: 1.5 }], backBends: [{ at: 0.5, by: 1.4 }] })
+    putHomeLoop(doc, { id: 'round-2', home: 'shed-2', end: 'shed-3', color: '#ff9d41' })
+    change(doc)
+    useDoc.getState().setDocument(doc)
+    useUI.setState({ selection: { nodeIds: [], edgeIds: [] } })
+    act(() => {
+      store = root.render(<Handles />)
+    })
+    bridge.store = store
+    frame()
+    frame()
+  }
+  const onStage = (): string[] => visibleHandles().map(({ entry }) => entry.id).sort()
+  /** The handles on the stage with how far each reaches: a handle that is lit or in hand is larger. */
+  const sized = (): Array<[string, number]> => visibleHandles().map(({ entry }): [string, number] => [entry.id, entry.reach]).sort()
+  /** The film draws a picture for which it laid this loop as picked. */
+  function film(loopId: string | null, more: Partial<ReturnType<typeof useUI.getState>> = {}): void {
+    act(() => useUI.setState({ exporting: true, filmShowsTools: true, filmHover: { ...NO_HOVER, loopId }, ...more }))
+    frame()
+  }
+  const pick = (loopId: string | null): void => {
+    act(() => useUI.getState().pickHomeLoop(loopId))
+    frame()
+  }
+  /** Whether a ray straight down onto the handle of this id finds something that takes the pointer. */
+  function taken(id: string): boolean {
+    const found = visibleHandles().find(({ entry }) => entry.id === id)
+    const where = found?.entry.extent(state().camera, state().size.height)
+    if (!where) throw new Error(`no handle ${id} on the stage`)
+    const ray = new THREE.Raycaster()
+    ray.camera = state().camera
+    ray.set(new THREE.Vector3(where.a.x, 400, where.a.z), new THREE.Vector3(0, -1, 0))
+    return ray.intersectObjects(state().scene.children, true).length > 0
+  }
+
+  afterEach(() => {
+    useUI.setState({ exporting: false, filmShowsTools: false, filmSelection: null, filmHover: null, pickedHomeLoopId: null, shownNodeIds: null, viewMode: '2d' })
+    useVisuals.setState({ homeLoopDraft: null })
+    useLoopWidthInHand.setState({ said: null })
+  })
+
+  it('in the flat view it wears its two ends, the square outside each arch and the dot of each point that bends a side, as the loop that a person picked does', () => {
+    sheds()
+    expect(onStage()).toEqual([])
+    pick('round-1')
+    expect(onStage()).toEqual(OF_THE_BENT_ROUND)
+    const atWork = sized()
+    pick(null)
+    film('round-1')
+    expect(sized()).toEqual(atWork)
+    film(null)
+    expect(onStage()).toEqual([])
+  })
+
+  it('in the 3D view it wears its two ends alone', () => {
+    sheds()
+    film('round-1', { viewMode: '3d' })
+    expect(onStage()).toEqual(['loopEnd:end', 'loopEnd:home'])
+  })
+
+  it('the loop that the person picked has none in a film that laid none, and a film that laid another loop draws the handles of that one', () => {
+    sheds()
+    pick('round-1')
+    film(null)
+    expect(onStage()).toEqual([])
+    film('round-2')
+    expect(onStage()).toEqual(OF_A_LOOP)
+    expect(useUI.getState().pickedHomeLoopId).toBe('round-1')
+  })
+
+  it.each([
+    ['a loop that the drawing on the stage does not hold', 'round-9'],
+    ['the id of a shape', 'shed-1'],
+    ['the id of a shape of the loop and its end, as loops are named', 'shed-1>shed-2'],
+    ['a word of the language', '__proto__'],
+    ['another word of the language', 'constructor'],
+    ['a third word of the language', 'toString'],
+  ])('%s laid as the picked loop has no handle and throws nothing', (_, loopId) => {
+    sheds()
+    expect(() => film(loopId)).not.toThrow()
+    expect(onStage()).toEqual([])
+  })
+
+  it('a loop whose shape show only took off the stage has no handle and throws nothing', () => {
+    sheds()
+    expect(() => film('round-1', { shownNodeIds: ['shed-2', 'shed-3'] })).not.toThrow()
+    expect(onStage()).toEqual([])
+  })
+
+  it('where the film laid a shape that takes handles and a loop, the handles are those of the shape', () => {
+    sheds()
+    film('round-1', { filmSelection: { nodeIds: ['shed-3'], edgeIds: [] } })
+    expect(onStage().length).toBeGreaterThan(0)
+    expect(onStage().filter((id) => id.startsWith('loop'))).toEqual([])
+  })
+
+  it('reads no hand of the person: a carried end, a square in hand, a point in hand and a handle that was lit do not show, and none of them is let go of', () => {
+    sheds()
+    film('round-1')
+    const atRest = sized()
+    film(null)
+    const carried = { homeId: 'shed-1', over: null, drawn: null, carried: { loopId: 'round-1', end: 'end' as const, at: { x: 40, y: 0, z: 260 } } }
+    const square = { loopId: 'round-1', trip: 'out' as const, width: 320, says: 'dragged' as const }
+    const point = { loopId: 'round-1', trip: 'out' as const, place: 0 }
+    act(() => {
+      useVisuals.setState({ homeLoopDraft: carried })
+      useLoopWidthInHand.setState({ said: square })
+      useHandleState.setState({ loopPointInHand: point, hovered: 'loopEnd:home', givenBack: { x: 10, y: 0, z: 10 }, dragging: true, pressed: 'loopPoint:out:0' })
+    })
+    plates.drawn.length = 0
+    vi.mocked(readsPage).mockClear()
+    film('round-1')
+    expect(sized()).toEqual(atRest)
+    expect(plates.drawn).toEqual([])
+    expect(vi.mocked(readsPage).mock.calls.length).toBe(0)
+    // The drawing changes under the film, and the film ends: the watch of a point in hand was never started.
+    act(() => useDoc.getState().apply((draft) => void putHomeLoop(draft, patchedHomeLoop(draft, 'round-1', { outBends: [{ at: 0.6, by: 1.2 }] }) as HomeLoop)))
+    frame()
+    act(() => useUI.setState({ exporting: false, filmShowsTools: false, filmHover: null }))
+    frame()
+    expect(useVisuals.getState().homeLoopDraft).toBe(carried)
+    expect(useLoopWidthInHand.getState().said).toBe(square)
+    expect(useHandleState.getState().loopPointInHand).toBe(point)
+  })
+
+  it('writes nothing of the person over the pictures of a film: not the store of handles, not the store of visuals, not the pick', () => {
+    sheds()
+    pick('round-2')
+    const writes = { handles: 0, visuals: 0, pick: 0 }
+    const off = [
+      useHandleState.subscribe(() => void writes.handles++),
+      useVisuals.subscribe(() => void writes.visuals++),
+      useUI.subscribe((now, before) => void (writes.pick += now.pickedHomeLoopId === before.pickedHomeLoopId ? 0 : 1)),
+    ]
+    for (const [loopId, viewMode] of [['round-1', '2d'], ['round-2', '2d'], ['round-1', '3d'], [null, '3d'], ['round-9', '2d'], ['round-1', '2d']] as const) film(loopId, { viewMode })
+    for (const stop of off) stop()
+    expect(writes).toEqual({ handles: 0, visuals: 0, pick: 0 })
+  })
+
+  it('takes no pointer: a ray onto an end of the loop finds a handle at work and none in the film', () => {
+    sheds()
+    pick('round-1')
+    expect(taken('loopEnd:home')).toBe(true)
+    pick(null)
+    film('round-1')
+    expect(taken('loopEnd:home')).toBe(false)
   })
 })

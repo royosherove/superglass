@@ -36,9 +36,9 @@ const LAST = 'Then the judge.'
 /** A line that the check of a file stops, with a made-up value of its own. */
 const stopped = (seed: number): string => `api_key: ${madeUp(20, seed)}`
 
-/** The true calls of the check of a file for twenty lines at the most (100 for twenty lines that are each a find), and the signs handed to all checks: eighty for each sign of the beginning, as the check itself is held. */
-const CALLS_FOR_TWENTY = 120
-const SIGNS_FOR_TWENTY = 80 * ROOM_OF_THE_BEGINNING
+/** The true calls of the check of a file for twenty lines at the most (236 for twenty lines that are each a find, in the two walks), and the signs handed to all checks: ninety-five for each sign of the beginning. */
+const CALLS_FOR_TWENTY = 240
+const SIGNS_FOR_TWENTY = 95 * ROOM_OF_THE_BEGINNING
 
 /** What goes of a text. Every row asks through here, so each line that goes is also freed once more as the road frees it: it comes back as it is. */
 const goes = (text: string, turnEnded: 'done' | 'failed' | 'stopped' = 'done') => {
@@ -94,7 +94,19 @@ describe('the part of an answer that the check is handed before it is read by a 
   })
 
   it('reads a carriage return as the end of a line, alone and before a line feed', () => {
-    for (const ends of ['\r', '\r\n', '\n']) expect(lineOf([FIRST, stopped(4), LAST].join(ends))).toBe(`${FIRST} ${LEFT_OUT} ${THE_REST}`)
+    for (const ends of ['\r\n', '\n']) expect(lineOf([FIRST, stopped(4), LAST].join(ends))).toBe(`${FIRST} ${LEFT_OUT} ${THE_REST}`)
+    expect(lineOf([FIRST, LAST].join('\r'))).toBe(lineOf([FIRST, LAST].join('\n')))
+  })
+
+  it('says the sentence alone where lines are parted by a carriage return alone and the check of the text as it was written leaves anything out', () => {
+    const texts = [[FIRST, stopped(4), LAST].join('\r'), [stopped(5), `Then ${madeUp(12, 77)} again.`].join('\r'), [FIRST, [stopped(6), LAST].join('\r')].join('\n')]
+    for (const text of texts) {
+      // The check of a whole text reads a carriage return alone as no end of a line: the page hands on no more than it does.
+      const whole = withoutSecrets(text, ROOM_OF_THE_BEGINNING).split('\n')
+      const line = lineOf(text)
+      expect(whole).toContain(LEFT_OUT)
+      expect(line).toBe(LEFT_OUT)
+    }
   })
 })
 
@@ -130,8 +142,8 @@ describe('a made-up secret in the first lines of an answer', () => {
 
   it('that only the line as it is said shows is left out of that line, and the sentence is all that goes', () => {
     const value = madeUp(20, 9)
-    const said = goes(`Set **api**_key: ${value} there.`)
-    expect(withoutSecrets(`Set **api**_key: ${value} there.`, ROOM_OF_THE_BEGINNING)).toContain(value)
+    const said = goes(`Set api_[key](/notes): ${value} there.`)
+    expect(withoutSecrets(`Set api_[key](/notes): ${value} there.`, ROOM_OF_THE_BEGINNING)).toContain(value)
     expect(said).toEqual({ line: LEFT_OUT, leftOut: true })
   })
 })

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { headerNames } from '../../api/wire.mjs'
+import { MOST_SOUND_BYTES } from '../../voice/aloud/fetchedVoice'
 import type { LineNews } from '../../voice/aloud/player'
 import { pageSounder, serviceDoor } from './serviceDoor'
 
@@ -57,6 +58,60 @@ describe('the door of the page to the speech service of its server', () => {
     expect([init?.signal?.aborted, told]).toEqual([false, ['began']])
   })
 
+  it('follows no redirect: the two lists and the line are each asked so that a redirect is a fault', async () => {
+    const { asked, sounder, door } = server()
+    const speaker = await door.speaker()
+    if (typeof speaker === 'string') throw new Error(speaker)
+    speaker.speak('Added Gate after Builder.', () => {})
+    await vi.waitFor(() => expect(sounder.played).toBe(1))
+    expect(asked.map((one) => one.init?.redirect)).toEqual(['error', 'error', 'error'])
+  })
+
+  it.each<[string, 'services' | 'voices']>([
+    ['of services', 'services'],
+    ['of voices', 'voices'],
+  ])('reads a list %s under the bound of bytes of a sound: a longer one is ended and told as failed', async (_name, which) => {
+    const PIECE = 1 << 20
+    const read = { pieces: 0, ended: 0 }
+    /** A list of four megabytes more than the bound, a megabyte a piece: it ends by itself, so that no reader of it reads on for ever. */
+    const pieces = MOST_SOUND_BYTES / PIECE + 4
+    const long = (): Response =>
+      new Response(
+        new ReadableStream<Uint8Array>(
+          {
+            pull(to) {
+              if (read.pieces === pieces) return to.close()
+              read.pieces++
+              to.enqueue(new Uint8Array(PIECE).fill(32))
+            },
+            cancel: () => void read.ended++,
+          },
+          { highWaterMark: 0 },
+        ),
+        { headers: { 'content-type': 'application/json' } },
+      )
+    expect(await server({ [which]: long }).door.speaker()).toBe('failed')
+    expect([read.pieces, read.ended]).toEqual([MOST_SOUND_BYTES / PIECE + 1, 1])
+  })
+
+  it('reads no byte of a list that says a length over that bound', async () => {
+    const read = { pieces: 0, ended: 0 }
+    const long = (): Response =>
+      new Response(
+        new ReadableStream<Uint8Array>(
+          {
+            // Three pieces and no more: a reader that reads on ends with them.
+            pull: (to) => (read.pieces === 3 ? to.close() : void (read.pieces++, to.enqueue(new Uint8Array(8)))),
+            cancel: () => void read.ended++,
+          },
+          { highWaterMark: 0 },
+        ),
+        { headers: { 'content-type': 'application/json', 'content-length': String(MOST_SOUND_BYTES + 1) } },
+      )
+    expect(await server({ services: long }).door.speaker()).toBe('failed')
+    expect([read.pieces, read.ended]).toEqual([0, 1])
+  })
+
   it.each<[string, () => Response]>([
     ['it has none', () => json({ providers: [] })],
     ['none of them is ready', () => json({ providers: [SERVICES.providers[0]] })],
@@ -82,7 +137,7 @@ describe('the door of the page to the speech service of its server', () => {
 })
 
 /** A sound context that makes no sound: what was asked of it. */
-function standInContext(state: 'running' | 'suspended' = 'running', decodes = true) {
+function standInContext(state: 'running' | 'suspended' = 'running', decodes = true, seconds = 1) {
   const made: Context[] = []
   interface Source {
     started: number
@@ -102,7 +157,7 @@ function standInContext(state: 'running' | 'suspended' = 'running', decodes = tr
       return Promise.resolve()
     }
     decodeAudioData(): Promise<object> {
-      return decodes ? Promise.resolve({}) : Promise.reject(new Error('no sound'))
+      return decodes ? Promise.resolve({ duration: seconds }) : Promise.reject(new Error('no sound'))
     }
     createBufferSource(): object {
       const source = { buffer: null, started: 0, stopped: 0, onended: null, connect: () => {}, disconnect: () => {}, start: () => void source.started++, stop: () => void source.stopped++ }
@@ -115,6 +170,8 @@ function standInContext(state: 'running' | 'suspended' = 'running', decodes = tr
 
 describe('the sound of the page for a line that was fetched', () => {
   const SOUND = new ArrayBuffer(8)
+  /** The longest sound that the rows let play, in milliseconds. */
+  const LONGEST = 12_000
 
   it('is one context, made at the first press and resumed where the browser holds it', () => {
     const { made, page } = standInContext('suspended')
@@ -130,7 +187,7 @@ describe('the sound of the page for a line that was fetched', () => {
     const sounder = pageSounder(page)
     const told: string[] = []
     sounder.ready()
-    sounder.play(SOUND, (news) => told.push(news))
+    sounder.play(SOUND, (news) => told.push(news), LONGEST)
     await vi.waitFor(() => expect(made[0].sources.map((source) => source.started)).toEqual([1]))
     made[0].sources[0].onended?.()
     expect(told).toEqual(['ended'])
@@ -141,7 +198,7 @@ describe('the sound of the page for a line that was fetched', () => {
     const sounder = pageSounder(page)
     const told: string[] = []
     sounder.ready()
-    sounder.play(SOUND, (news) => told.push(news))
+    sounder.play(SOUND, (news) => told.push(news), LONGEST)
     await vi.waitFor(() => expect(made[0].sources.length).toBe(1))
     const [source] = made[0].sources
     sounder.silence()
@@ -156,15 +213,29 @@ describe('the sound of the page for a line that was fetched', () => {
     const sounder = pageSounder(page)
     const told: string[] = []
     if (readied) sounder.ready()
-    sounder.play(SOUND, (news) => told.push(news))
+    sounder.play(SOUND, (news) => told.push(news), LONGEST)
     expect(told).toEqual(['refused'])
+  })
+
+  it.each<[number, string[], number]>([
+    [12, [], 1],
+    [12.001, ['failed'], 0],
+    [7200, ['failed'], 0],
+  ])('plays a sound of %d seconds under a bound of twelve only where it is no longer: told %j, %d sound begun', async (seconds, tells, begun) => {
+    const { made, page } = standInContext('running', true, seconds)
+    const sounder = pageSounder(page)
+    const told: string[] = []
+    sounder.ready()
+    sounder.play(SOUND, (news) => told.push(news), LONGEST)
+    await vi.waitFor(() => expect(made[0].sources.length + told.length).toBe(1))
+    expect([told, made[0].sources.length]).toEqual([tells, begun])
   })
 
   it('tells bytes that are no sound as failed', async () => {
     const sounder = pageSounder(standInContext('running', false).page)
     const told: string[] = []
     sounder.ready()
-    sounder.play(SOUND, (news) => told.push(news))
+    sounder.play(SOUND, (news) => told.push(news), LONGEST)
     await vi.waitFor(() => expect(told).toEqual(['failed']))
   })
 })

@@ -2,7 +2,8 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import type * as THREE from 'three'
 import { homeLoopsOf } from '../../model/homeLoop'
-import { canvasToolsFilmed, selectionDrawn } from '../../store/canvasToolsHidden'
+import type { ID } from '../../model/types'
+import { canvasToolsFilmed, loopDrawnPicked, selectionDrawn } from '../../store/canvasToolsHidden'
 import { useDoc } from '../../store/docStore'
 import { isLayerInert, isShapeAtHand } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
@@ -56,7 +57,10 @@ function cameraChanged(camera: THREE.Camera, seen: Float64Array): boolean {
  * In the film of a recording that asked to show the tools of the canvas they are those of what the film laid as
  * selected, as it wears them at rest: one shape on its top face alone, one connector with its ends and bends
  * (no dot of a band), one whole group with its frame and four corners; nothing stands beside a shape and there
- * is no gizmo. They are a picture: none is lit, takes the pointer or sets a cursor (targets.ts, HitArea.tsx).
+ * is no gizmo. Where it laid nothing that takes them, they are those of the loop that it laid as picked: its
+ * two ends, and in the flat view its squares and the dots of its points. They are a picture: none is lit,
+ * takes the pointer or sets a cursor, and none reads or writes what a person has in hand (targets.ts,
+ * HitArea.tsx, handsDrawn.ts).
  *
  * Handles keep a constant size on screen, are drawn over everything and are picked before everything.
  * Which of them appear is decided in targets.ts; what dragging them does, in nodeDrags.ts, edgeDrags.ts,
@@ -84,6 +88,10 @@ export function Handles() {
   const wholeGroup = (filmed ? groupHeldOf(selection) : heldByPerson)?.kind === 'whole'
   // In front of a room the picked loop is drawn as every loop: it has no handles there.
   const pickedLoop = useUI((s) => (s.presenting ? null : s.pickedHomeLoopId))
+  // The loop that the film laid as picked for the picture that it draws: the pick of the person is in no film.
+  const filmLoop = useUI((s) => (canvasToolsFilmed(s) ? loopDrawnPicked(s) : null))
+  /** The loop of this id where the drawing on the stage holds it and it is there for the pointer: only such a loop has handles. */
+  const loopAtHand = (id: ID | null): ID | null => (homeLoopsOf(doc).some((one) => one.id === id && homeLoopReacts(doc, one)) ? id : null)
   // `isLayerInert` answers from the layers in focus and the layers the dive has ghosted. Following both lists
   // is what takes the handles away and brings them back as focus moves and as the camera passes through a layer.
   useUI((s) => s.focusLayerIds)
@@ -106,7 +114,8 @@ export function Handles() {
     shown: isShapeAtHand,
     ownDrag,
     wholeGroup,
-    pickedLoopId: homeLoopsOf(doc).some((one) => one.id === pickedLoop && homeLoopReacts(doc, one)) ? pickedLoop : null,
+    pickedLoopId: loopAtHand(pickedLoop),
+    filmLoopId: loopAtHand(filmLoop),
     filmed,
   })
 

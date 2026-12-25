@@ -83,6 +83,20 @@ export const GATE_SAYS = ['prompt', 'outputs'] as const
  */
 export const SKILL_SAYS = ['description', 'prompt'] as const
 
+/**
+ * The facts of an automation that a person gives it in a drawing made by hand, beside those of the table: the
+ * first is read into the list of its triggers, so an automation must say it; the second is the text of its
+ * file. A table of that road alone: a folder that is read draws neither.
+ */
+export const AUTOMATION_SAYS = ['triggers', 'prompt'] as const
+
+/**
+ * The facts of a scorer that a person gives it in a drawing made by hand, beside those of the table: the first
+ * is read into the list of its labels, the second is the text of its file, and a scorer must say both. A table
+ * of that road alone: a folder that is read draws neither.
+ */
+export const SCORER_SAYS = ['labels', 'rubric'] as const
+
 /** The names that the start and the end bear in a drawing of a folder: the labels of the two shapes of the pack. */
 export const UNNAMED = { start: 'Start', end: 'End' } as const
 

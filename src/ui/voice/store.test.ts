@@ -1900,6 +1900,16 @@ describe('the last answer read once by the speech service of the server, at a pr
     expect([set.state().reading, set.fetched.lines.length, set.world.serviceAsked]).toEqual([null, 1, 1])
   })
 
+  it('says once that the answer could not be read where the line of the service neither ends nor fails within its bound: it is silenced and the sign leaves', async () => {
+    const set = setup()
+    answers(set)
+    await set.voice.speakAnswer()
+    await set.time.advance(longestMs(GATE) - 1)
+    expect([set.state().reading, set.fetched.silenced, set.world.toasts]).toEqual(['aloud', 0, []])
+    await set.time.advance(1)
+    expect([set.state().reading, set.fetched.silenced, set.world.toasts]).toEqual([null, 1, [NOT_READ.failed]])
+  })
+
   it('takes a press while the line is read for Quiet: the line is silenced and nothing is sent', async () => {
     const set = setup()
     answers(set)

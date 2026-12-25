@@ -77,6 +77,8 @@ export interface AgentHarnessList {
   files?: true
   /** True when every turn begins by saying how the agent takes the chat up (the event `began`): a server that does not say it sends no such word. */
   began?: true
+  /** True when the server tries one agent with one short fixed question when it is asked to (docs/agent.md, `POST /api/agent/harnesses/:id/trial`): a server that does not say it is asked for no trial. */
+  trial?: true
 }
 
 /**
@@ -563,6 +565,7 @@ export function parseHarnessList(body: unknown): AgentHarnessList {
     ...(source.pictures === true ? { pictures: true } : {}),
     ...(source.files === true ? { files: true } : {}),
     ...(source.began === true ? { began: true } : {}),
+    ...(source.trial === true ? { trial: true } : {}),
   }
 }
 

@@ -70,6 +70,12 @@ export const TOLD_KINDS: readonly Kind[] = [
 /** Three runs that bear no known head. */
 export const RUN_KINDS: readonly Kind[] = [32, 40, 64].map((count, at) => kind(`a run of ${count} signs`, madeUp(count, 40 + at)))
 
+/** The words that an answer would write around a value, cut in two behind so many signs of the value. */
+export const cutAt = (one: Kind, signs: number): [string, string] => {
+  const cut = one.said.indexOf(one.value) + signs
+  return [one.said.slice(0, cut), one.said.slice(cut)]
+}
+
 /** The five lines of a made-up private key: its three body lines have 64 signs each, as a tool writes them. */
 export function madeUpKey(name = 'RSA PRIVATE'): string[] {
   return [`-----BEGIN ${name} ${'KEY-----'}`, ...[50, 51, 52].map((seed) => madeUp(64, seed, BASE64)), `-----END ${name} ${'KEY-----'}`]

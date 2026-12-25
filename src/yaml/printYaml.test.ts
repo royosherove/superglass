@@ -7,6 +7,8 @@ import type { YamlText, YamlValue } from './read'
 
 const keys = (...entries: Array<[string, YamlPrintable]>): YamlKeys => ({ entries })
 const NO_ITEMS: YamlPrintable = { items: [] }
+/** Keys with texts, as an item of a list holds them under one of its keys. */
+const texts = (...entries: Array<[string, string]>): { entries: Array<[string, string]> } => ({ entries })
 
 const printed = (top: YamlKeys): string => {
   const answer = printYaml(top)
@@ -169,10 +171,10 @@ describe('what is not printed is refused by its name, and nothing is thrown', ()
   const stranger = (value: unknown): YamlKeys => value as YamlKeys
 
   it.each([
-    ['a list of texts', keys(['list', stranger({ items: ['one'] })]), { refused: 'listOfTexts', at: ['list', '0'] }],
+    ['a list of texts that holds a number', keys(['list', stranger({ items: ['one', 12] })]), { refused: 'notPrinted', at: ['list', '1'] }],
     ['a list inside a list', keys(['list', stranger({ items: [{ entries: [['a', 'v']] }, { items: [] }] })]), { refused: 'listInList', at: ['list', '1'] }],
     ['an item with no entry', keys(['list', { items: [{ entries: [] }] }]), { refused: 'emptyMapping', at: ['list', '0'] }],
-    ['an item whose value is keys', keys(['list', stranger({ items: [{ entries: [['a', keys(['b', 'v'])]] }] })]), { refused: 'itemValue', at: ['list', '0', 'a'] }],
+    ['an item whose value is keys two levels deep', keys(['list', stranger({ items: [{ entries: [['a', keys(['b', keys(['c', 'v'])])]] }] })]), { refused: 'itemValue', at: ['list', '0', 'a', 'b'] }],
     ['an item whose value is a list', keys(['list', stranger({ items: [{ entries: [['a', NO_ITEMS]] }] })]), { refused: 'itemValue', at: ['list', '0', 'a'] }],
     ['an item that is a number', keys(['list', stranger({ items: [12] })]), { refused: 'notPrinted', at: ['list', '0'] }],
     ['an item with a key twice', keys(['list', { items: [{ entries: [['a', 'one'], ['a', 'two']] }] }]), { refused: 'keyTwice', at: ['list', '0', 'a'] }],
@@ -204,7 +206,7 @@ describe('what is not printed is refused by its name, and nothing is thrown', ()
   })
 })
 
-describe('a bare word is a whole number or one of true and false', () => {
+describe('a bare word is a number, whole or with a point, or one of true and false', () => {
   /** The value under the key `k` as the reader reads it back: its text, and whether it stood without quotation marks. */
   function underK(value: YamlPrintable): { text: string; plain: boolean } {
     const read = readYaml(printed(keys(['k', value])))
@@ -225,12 +227,44 @@ describe('a bare word is a whole number or one of true and false', () => {
 
   it('refuses every other word by the name of the form, with the keys that lead to it', () => {
     const lineBreak = String.fromCharCode(10)
-    const others = ['', ' ', '04', '00', '1e3', '-1', '+1', '1.5', '1_000', '0x10', 'True', 'TRUE', 'yes', 'no', 'null', '~', ' 4', '4 ', `4${lineBreak}x: 1`, '4 # five', '1'.repeat(16), '9'.repeat(400)]
+    const others = ['', ' ', '04', '00', '1e3', '-1', '+1', '1.', '.5', '01.5', '1.5.5', '1,5', '0.1234567', '1_000', '0x10', 'True', 'TRUE', 'yes', 'no', 'null', '~', ' 4', '4 ', `4${lineBreak}x: 1`, '4 # five', '1'.repeat(16), '9'.repeat(400)]
     for (const word of others) expect(printYaml(keys(['a', keys(['k', { bare: word }])])), JSON.stringify(word.slice(0, 20))).toEqual({ refused: 'bare', at: ['a', 'k'] })
   })
 
   it('refuses a bare word that is no text, and a bare word as the value of an item', () => {
     for (const word of [4, true, null, undefined, ['4'], { bare: '4' }]) expect(printYaml(keys(['k', { bare: word } as unknown as YamlPrintable]))).toEqual({ refused: 'bare', at: ['k'] })
-    expect(printYaml(keys(['list', { items: [{ entries: [['k', { bare: '4' } as unknown as string]] }] }]))).toEqual({ refused: 'itemValue', at: ['list', '0', 'k'] })
+    expect(printYaml(keys(['list', { items: [{ entries: [['k', { bare: '04' }]] }] }]))).toEqual({ refused: 'bare', at: ['list', '0', 'k'] })
+  })
+
+  it('prints a number with a point bare, and the reader reads it back as that plain text', () => {
+    expect(printed(keys(['passingScore', { bare: '0.8' }], ['samplingRate', { bare: '12.5' }]))).toBe('passingScore: 0.8\nsamplingRate: 12.5\n')
+    for (const word of ['0.8', '0.0', '1.0', '0.123456', '12.5', '100.000001']) expect(underK({ bare: word })).toEqual({ text: word, plain: true })
+    expect(printed(keys(['schemaVersion', '0.1']))).toBe('schemaVersion: "0.1"\n')
+  })
+})
+
+describe('a list holds texts, and an item holds a bare word and keys with texts one level deep', () => {
+  it('prints an item with a bare word and an item with keys under a key, and reads both back as they were handed', () => {
+    const top = keys(['found', { items: [{ entries: [['kind', 'timed'], ['often', texts(['label', 'early shift'], ['plan', '0 9 * * 1'])]] }, { entries: [['mark', 'fine'], ['weight', { bare: '0.5' }]] }, { entries: [['often', texts(['plan', 'x'])], ['kind', 'led by keys']] }] }])
+    expect(printed(top)).toBe('found:\n  - kind: timed\n    often:\n      label: early shift\n      plan: "0 9 * * 1"\n  - mark: fine\n    weight: 0.5\n  - often:\n      plan: x\n    kind: led by keys\n')
+    expect(readBack(printed(top))).toEqual(keys(['found', { items: [{ entries: [['kind', 'timed'], ['often', texts(['label', 'early shift'], ['plan', '0 9 * * 1'])]] }, { entries: [['mark', 'fine'], ['weight', '0.5']] }, { entries: [['often', texts(['plan', 'x'])], ['kind', 'led by keys']] }] }]))
+  })
+
+  it('prints a list of texts in a block, each a text that no reader takes for a truth, a number or a key', () => {
+    const texts = ['north desk', 'yes', 'true', '12', '0.5', 'a: b', '- x', 'null', '# no', '---']
+    const top = keys(['judged', { items: texts }])
+    expect(printed(top)).toBe('judged:\n  - north desk\n  - "yes"\n  - "true"\n  - "12"\n  - "0.5"\n  - "a: b"\n  - "- x"\n  - "null"\n  - "# no"\n  - "---"\n')
+    expect(readBack(printed(top))).toEqual(top)
+  })
+
+  it('refuses what an item holds past that: a text too long, keys with no entry, a key twice, and one level too deep for the reader', () => {
+    const under = (value: unknown): YamlKeys => keys(['list', { items: [{ entries: [['a', value]] }] } as YamlPrintable])
+    expect(printYaml(keys(['list', { items: ['x'.repeat(YAML_LIMITS.letters + 1)] }]))).toEqual({ refused: 'text', at: ['list', '0'] })
+    expect(printYaml(under(keys()))).toEqual({ refused: 'emptyMapping', at: ['list', '0', 'a'] })
+    expect(printYaml(under(keys(['b', 'one'], ['b', 'two'])))).toEqual({ refused: 'keyTwice', at: ['list', '0', 'a', 'b'] })
+    expect(printYaml(under(keys(['b', { bare: '4' }])))).toEqual({ refused: 'itemValue', at: ['list', '0', 'a', 'b'] })
+    const deep = (levels: number): YamlKeys => (levels === 0 ? under(keys(['b', 'v'])) : keys(['k', deep(levels - 1)]))
+    expect(readBack(printed(deep(YAML_LIMITS.depth - 4)))).toEqual(deep(YAML_LIMITS.depth - 4))
+    expect(printYaml(deep(YAML_LIMITS.depth - 3))).toMatchObject({ refused: 'deep' })
   })
 })

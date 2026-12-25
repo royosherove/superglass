@@ -586,3 +586,116 @@ describe('superglass export <diagram> --what open-factory, of a factory with run
     expect(page).toContain(`\`runners/Cold-shed.yaml\`:\n\n\`\`\`yaml\n${WATCH_FILES[3][1]}\`\`\``)
   })
 })
+
+/** A ferry desk: a card, a foreman, a worker and a runner with a workflow of one stage, two automations, two scorers and a benchmark. */
+const FERRY = 'ferry-desk'
+const FERRY_SHAPES: Shape[] = [
+  ['configuration', 'Ferry desk', { 'workerDefaults.model': 'fable-large' }],
+  ['foreman', 'Dock-lead'],
+  ['worker', 'Deck-hand'],
+  ['runner', 'Pier-shed', { os: 'linux', dockerImage: 'harbour-tools' }],
+  ['automation', 'Gauge-alarm', { enabled: 'true', triggers: 'webhook received', prompt: 'Read the gauge. Say how high the water stands.' }],
+  ['automation', 'Monday-sweep', { triggers: 'schedule cron_fired (mondays: 0 6 * * 1)' }],
+  ['scorer', 'Crossing-check', { passingScore: '0.8', labels: 'on time 1; late 0', rubric: 'On time means within five minutes.' }],
+  ['scorer', 'Whole-trip', { scopeMode: 'task', passingScore: '1', labels: 'pass 1; fail 0', rubric: 'The boat came back.' }],
+  ['benchmark', 'Rough-sea'],
+  ['start', 'Start'],
+  ['stage', 'Boarding', { prompt: 'Count who comes aboard.' }],
+  ['end', 'End'],
+]
+/** The workflow; then from the first automation to the start, with words, and to the runner, from the second to the stage, from the first scorer to the foreman and the worker, and from the benchmark to the stage. */
+const FERRY_LINES: Array<[number, number, string?]> = [[9, 10], [10, 11], [10, 2], [4, 9, 'when it rings'], [4, 3], [5, 10], [6, 1], [6, 2], [8, 10]]
+const FERRY_FILES: Array<[path: string, text: string]> = [
+  ['factory.yaml', 'schemaVersion: "0.1"\nname: Ferry desk\nrepositories: []\nworkerDefaults:\n  model: fable-large\nblueprint:\n  worker: Dock-lead\n  start:\n    to: Boarding\n  stages:\n    Boarding:\n      worker: Deck-hand\n      prompt: Count who comes aboard.\n      to: end\n'],
+  ['workers/Dock-lead/worker.md', '---\nworkerRole: foreman\n---\n'],
+  ['workers/Deck-hand/worker.md', '---\n---\n'],
+  ['runners/Pier-shed.yaml', 'platform:\n  os: linux\n  linux:\n    dockerImage: harbour-tools\n'],
+  ['automations/Gauge-alarm/automation.md', '---\nenabled: true\nrunner: Pier-shed\ntriggers:\n  - provider: webhook\n    event: received\n---\nRead the gauge. Say how high the water stands.\n'],
+  ['automations/Monday-sweep/automation.md', '---\nstage: Boarding\ntriggers:\n  - provider: schedule\n    event: cron_fired\n    schedule:\n      name: mondays\n      cron: "0 6 * * 1"\n---\n'],
+  ['scorers/Crossing-check/scorer.md', '---\nname: Crossing-check\npassingScore: 0.8\nworkers:\n  - Dock-lead\n  - Deck-hand\nlabels:\n  - value: on time\n    score: 1\n  - value: late\n    score: 0\n---\nOn time means within five minutes.\n'],
+  ['scorers/Whole-trip/scorer.md', '---\nname: Whole-trip\nscopeMode: task\npassingScore: 1\nlabels:\n  - value: pass\n    score: 1\n  - value: fail\n    score: 0\n---\nThe boat came back.\n'],
+  ['benchmarks/Rough-sea/suite.yaml', 'name: Rough-sea\nstage: Boarding\n'],
+]
+const FERRY_PATHS = FERRY_FILES.map(([file]) => file)
+/** A sentence names eight files and counts the rest. */
+const FERRY_NAMED = `${FERRY_PATHS.slice(0, 8).join(', ')} and 1 more`
+const FERRY_DRY_RUN = [
+  'The factory folder of "Ferry desk", made from the drawing: 9 files, 986 bytes.',
+  `Files: ${FERRY_NAMED}.`,
+  'Not written: the words on 1 line to what is started or judged. Such a line says which, and no more.',
+  'Not written: a repository. The drawing names none: add yours in factory.yaml.',
+]
+
+describe('superglass export <diagram> --what open-factory, of a factory with automations, scorers and a benchmark', () => {
+  const exportedFerry = (workspace: string, ...more: string[]) => said(['export', FERRY, '--what', 'open-factory', '--dir', workspace, ...more], workspace)
+  const ferry = (): Promise<string> => workspaceOf(drawn(FERRY_SHAPES, FERRY_LINES), {}, FERRY)
+
+  it('says with --dry-run a file for each automation, scorer and benchmark, and makes no file anywhere', async () => {
+    const workspace = await ferry()
+    const before = await everyFile(workspace)
+    expect(await exportedFerry(workspace, '--dry-run')).toEqual({ exit: EXIT.ok, out: FERRY_DRY_RUN.join('\n'), err: '' })
+    expect(JSON.parse((await exportedFerry(workspace, '--dry-run', '--json')).out)).toMatchObject({
+      files: FERRY_FILES.map(([file, text]) => ({ path: file, bytes: text.length })),
+      bytes: 986,
+      written: false,
+      notWritten: [{ why: 'wordsFromPart', lines: 1 }, { why: 'noRepository' }],
+    })
+    expect(await everyFile(workspace)).toEqual(before)
+  })
+
+  it('writes with --out each file to the letter under the folder that was named, as text and as --json, and the folder is drawn again to the count', async () => {
+    const workspace = await ferry()
+    const before = await everyFile(workspace)
+    expect(await exportedFerry(workspace, '--out', 'out/ferry')).toEqual({ exit: EXIT.ok, out: [...FERRY_DRY_RUN, `Wrote 9 files to out/ferry: ${FERRY_NAMED}.`].join('\n'), err: '' })
+    expect(JSON.parse((await exportedFerry(workspace, '--out', 'out/second', '--json')).out)).toMatchObject({ files: FERRY_FILES.map(([file, text]) => ({ path: file, bytes: text.length })), written: true })
+    const fresh = (await everyFile(workspace)).filter((one) => !before.includes(one))
+    expect(fresh.filter((one) => one !== 'out' && !one.startsWith(`out${path.sep}ferry`) && !one.startsWith(`out${path.sep}second`))).toEqual([])
+    expect(fresh.filter((one) => one.startsWith(`out${path.sep}ferry`) && (one.endsWith('.md') || one.endsWith('.yaml'))).map((one) => path.relative(path.join('out', 'ferry'), one).split(path.sep).join('/'))).toEqual([...FERRY_PATHS].sort())
+    for (const [file, text] of FERRY_FILES) expect(await readFile(path.join(workspace, 'out', 'ferry', file), 'utf8'), file).toBe(text)
+    const file = path.join(workspace, 'again.superglass.json')
+    await said(['new', 'Again', '--from-open-factory', 'out/ferry', '--file', file], workspace)
+    const again = JSON.parse(await readFile(file, 'utf8')) as ArchDocument
+    expect([Object.keys(again.nodes).length, Object.keys(again.edges).length]).toEqual([FERRY_SHAPES.length, FERRY_LINES.length])
+  })
+
+  it('refuses a second run into the same folder (exit 4) and moves no byte of it, and refuses --replace before the disk is looked at', async () => {
+    const workspace = await ferry()
+    await exportedFerry(workspace, '--out', 'out/ferry')
+    const stands = async (): Promise<Array<[string, number, number]>> => Promise.all((await everyFile(workspace)).map(async (one): Promise<[string, number, number]> => [one, (await stat(path.join(workspace, one))).size, (await stat(path.join(workspace, one))).mtimeMs]))
+    const before = await stands()
+    const again = await exportedFerry(workspace, '--out', 'out/ferry')
+    expect([again.exit, again.out]).toEqual([EXIT.refused, ''])
+    expect(again.err).toContain('Nothing was written: out/ferry is not empty.')
+    const replace = await exportedFerry(workspace, '--out', 'out/other', '--replace')
+    expect([replace.exit, replace.out, replace.err]).toEqual([EXIT.refused, '', 'superglass: --replace does not go with a factory that was drawn by hand: it is written into a new or an empty folder, and nothing is written over.'])
+    expect(await stands()).toEqual(before)
+  })
+
+  it('answers an automation, a scorer and a benchmark that cannot be written with a line for each thing, the name of the shape first (exit 4)', async () => {
+    const faulty: Shape[] = [FERRY_SHAPES[0], FERRY_SHAPES[1], ['automation', 'Gauge-alarm', { triggers: 'webhook' }], ['scorer', 'Crossing-check', { scopeMode: 'task', passingScore: '8', labels: 'on time 1; late 0', rubric: 'On time means within five minutes.' }], ['benchmark', 'Rough-sea']]
+    const workspace = await workspaceOf(drawn(faulty, [[2, 1]]), {}, FERRY)
+    const before = await everyFile(workspace)
+    expect(await exportedFerry(workspace, '--out', 'out/ferry')).toEqual({
+      exit: EXIT.refused,
+      out: [
+        'Nothing is written: 3 things in the drawing stand in the way.',
+        '  Crossing-check: passingScore is no number from 0 to 1. Type one in digits, such as 0.8.',
+        '  Gauge-alarm: triggers does not read. Type each as: github issue_labeled; schedule cron_fired (0 9 * * 1)',
+        '  Rough-sea: nothing says what it judges. Draw a line to a worker or to a stage, or say scopeMode.',
+      ].join('\n'),
+      err: '',
+    })
+    expect(JSON.parse((await exportedFerry(workspace, '--dry-run', '--json')).out).things.map((one: { kind: string; shape: string; fact?: string }) => [one.kind, one.shape, one.fact])).toEqual([
+      ['notNumberToOne', 'Crossing-check', 'passingScore'],
+      ['triggersNotRead', 'Gauge-alarm', 'triggers'],
+      ['judgesNothing', 'Rough-sea', undefined],
+    ])
+    expect(await everyFile(workspace)).toEqual(before)
+  })
+
+  it('docs/open-factory.md shows the dry run of that drawing and the file of one of its scorers, to the letter', async () => {
+    const page = await readFile(fileURLToPath(new URL('../docs/open-factory.md', import.meta.url)), 'utf8')
+    expect(page).toContain(`$ superglass export ${FERRY} --what open-factory --dry-run\n${FERRY_DRY_RUN.join('\n')}\n\`\`\``)
+    expect(page).toContain(`\`scorers/Crossing-check/scorer.md\`:\n\n\`\`\`text\n${FERRY_FILES[6][1]}\`\`\``)
+  })
+})

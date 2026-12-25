@@ -185,6 +185,27 @@ describe('the tick of the tools of the canvas for a recording that holds a selec
     expect(host.querySelectorAll('input[role="switch"]')).toHaveLength(1)
   })
 
+  const in3d = { flat: false, projection: 'perspective' } as const
+
+  it.each([
+    ['View cube', 'Draws the view cube where the recording showed it.', { ...stillTake(bare), look: in3d }],
+    ['View cube', 'Draws the view cube where the recording showed it.', { ...stillTake(bare), looks: [{ ms: 200, is: in3d }] }],
+    ['Grid', 'Draws the grid and view cube where the recording showed them.', { ...stillTake(), look: in3d }],
+    ['Handles', 'Draws the view cube and handles of what you pointed at or selected.', { ...stillTake(bare), look: in3d, selection: selected }],
+    ['Handles', 'Draws the view cube and handles of what you pointed at or selected.', { ...stillTake(bare), look: in3d, hover: onSilo }],
+    ['Handles and grid', 'Draws the grid, the view cube and what you pointed at or selected.', { ...stillTake(), look: in3d, hover: onSilo }],
+  ])('is offered as %s, off, with the hint that names the view cube, for a recording that stood in the 3D view', (word, hint, take) => {
+    draw(take)
+    expect(tick(word)?.checked).toBe(false)
+    expect(host.textContent).toContain(hint)
+    expect(host.querySelectorAll('input[role="switch"]')).toHaveLength(1)
+  })
+
+  it('is not offered for a recording in the flat view that holds nothing selected or pointed at, on a drawing that never showed its grid', () => {
+    draw(stillTake(bare))
+    expect(host.querySelectorAll('input[role="switch"]')).toHaveLength(0)
+  })
+
   it('is not offered for a recording whose hover holds only that the pointer left, on a drawing that never showed its grid', () => {
     draw({ ...stillTake(bare), hover: [{ ms: 100, is: { nodeId: null, edgeId: null, loopId: null } }] })
     expect(host.querySelectorAll('input[role="switch"]')).toHaveLength(0)

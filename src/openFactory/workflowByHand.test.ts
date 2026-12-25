@@ -337,7 +337,7 @@ describe('what of a workflow is refused, each by a kind of its own, and no file 
     ['a stage with lines to two workers', () => oneStage('wedge', undefined, ({ wedge, hand }) => [line(wedge, hand)]), [{ why: 'stageWorkersMany', shape: 'wedge' }]],
     ['a prompt that the printer cannot write', () => oneStage('wedge', { prompt: LONG }), [{ why: 'wordsNotPrinted', shape: 'wedge', fact: 'prompt' }]],
     ['words on a line that the printer cannot write', () => oneStage('wedge', undefined, undefined, LONG), [{ why: 'whenNotPrinted', shape: 'wedge' }]],
-    ['an automation, which is not written yet', () => oneStage('wedge', undefined, undefined, '', [shape('automation', 'kiln')]), [{ why: 'notWrittenYet', shape: 'kiln', kind: 'automation' }]],
+    ['a benchmark that no line and no fact gives something to judge', () => oneStage('wedge', undefined, undefined, '', [shape('benchmark', 'kiln')]), [{ why: 'judgesNothing', shape: 'kiln' }]],
     ['a gate and no stage', () => yard(() => ({ shapes: [gate('look')] })), [{ why: 'noStage', shape: 'look' }, { why: 'gateNoStage', shape: 'look' }]],
     ['a gate with no line from a stage', () => oneStage('wedge', undefined, undefined, '', [gate('look')]), [{ why: 'gateNoStage', shape: 'look' }]],
     ['a gate with two lines from stages', () => ((look) => oneStage('wedge', undefined, ({ wedge }) => [line(wedge, look), line(wedge, look)], '', [look]))(gate('look')), [{ why: 'gateLinesMany', shape: 'look' }]],

@@ -145,8 +145,8 @@ describe('a text that was freed of what looks like a secret', () => {
     const handed = (text: string): number => {
       const asked = { times: 0, signs: 0 }
       withoutSecrets(text, 1_000_000, asked)
-      // The check of a file alone once, for these texts with no find of it, and then the rounds of the answer.
-      expect(asked.times).toBeLessThanOrEqual(1 + text.split('\n').length)
+      // The check of a file alone once, for these texts with no find of it, and then the rounds of the answer in each of the two walks.
+      expect(asked.times).toBeLessThanOrEqual(1 + 2 * text.split('\n').length)
       return asked.signs
     }
     const head = TOLD_KINDS[5].value.slice(0, 8)
@@ -161,9 +161,11 @@ describe('a text that was freed of what looks like a secret', () => {
       expect(text.length).toBeGreaterThanOrEqual(990)
       expect(text.length).toBeLessThanOrEqual(1000)
       // A sign is handed to fourteen forms, to the walk of a run and, in a pair, to the check of a file: in its
-      // line, and in a pair with the line above and with the line below. So many a sign at any length.
+      // line, and in a pair with the line above and with the line below; a line with marks or underscores
+      // once more in its copies without them; and the walk of the lines as written hands it on again. So many a
+      // sign at any length.
       const twice = `${text}\n${text}`
-      for (const one of [text, twice, `${twice}\n${twice}`]) expect(handed(one)).toBeLessThanOrEqual(3 * 20 * one.length)
+      for (const one of [text, twice, `${twice}\n${twice}`]) expect(handed(one)).toBeLessThanOrEqual(3 * (26 + 20) * one.length)
     }
   })
 })

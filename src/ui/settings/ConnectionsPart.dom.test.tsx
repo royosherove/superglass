@@ -11,9 +11,12 @@ import { AgentHeader } from '../agent/AgentHeader'
 import { COPIED } from '../kit/useCopy'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import type { AgentService } from '../agent/store'
+import { TRY_AGAIN, TRY_CANCEL, TRY_IT } from '../voice/hearing/words'
 import { AGENT_STYLE_PART_ID } from './agentStyleWords'
 import { AGENT_VOICE_PART_ID } from './agentVoiceWords'
+import { OPEN_CONNECTIONS, settingsCommands } from './commands'
 import { CONNECTIONS_TITLE, copyLineName, LOOK, LOOK_AGAIN, LOOKING, LOOKING_FOR_AGENTS, NO_AGENT_LISTED, NO_LIST, NO_SERVER_HERE, RUN_THESE } from './connectionsWords'
+import { TRY_WHAT } from './connectionsWords'
 import { allAtDefaults, resetAll, SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 
@@ -358,5 +361,306 @@ describe('the lines to run in a terminal, under an agent that cannot answer yet'
     expect(asked.mock.calls).toEqual([[true]])
     expect([copyLines(), lines()]).toEqual([[], []])
     expect([button(), button().textContent]).toEqual([again, LOOK_AGAIN])
+  })
+})
+
+describe('"Try it" beside the list of agents', () => {
+  /** A made-up agent that is not the first of the list: a trial is asked for the agent in use, by its id. */
+  const LISTED: AgentHarnessList = { ...SEVERAL, trial: true }
+  const mark = (...numbers: number[]): string => String.fromCodePoint(...numbers)
+
+  interface Post {
+    input: string
+    init: RequestInit | undefined
+  }
+  let posts: Post[]
+
+  const tryButton = () => part().querySelector<HTMLButtonElement>('button.settings__try')
+  const region = () => part().querySelector<HTMLElement>('.settings__tried')
+  /** What the region of the answer says, line by line. */
+  const tried = () => [...(region()?.querySelectorAll('p') ?? [])].map((line) => line.textContent)
+  /** The timers of the row run on by `ms`, with everything that waits on an answer. */
+  const runOn = (ms = 1): Promise<void> => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
+
+  /** The stand-in server answers each trial with this status and body, at once. */
+  function answers(status: number, body: unknown): void {
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      posts.push({ input: String(input), init })
+      return new Response(typeof body === 'string' ? body : JSON.stringify(body), { status })
+    })
+  }
+
+  /** The stand-in server holds every answer back; a request ends only as its signal does. */
+  function holdsBack(): void {
+    vi.stubGlobal(
+      'fetch',
+      (input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          posts.push({ input: String(input), init })
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('ended', 'AbortError')))
+        }),
+    )
+  }
+
+  /** A look that found a server which says that it tries agents. */
+  function looksWithTheWord(list: AgentHarnessList = LISTED): void {
+    act(() => agent.store.setState({ triesAgents: list.trial === true }))
+    found('ready', list)
+  }
+
+  /** One press of the button, to the end of an answer that came at once. */
+  async function pressTry(): Promise<void> {
+    press(tryButton()!)
+    await runOn()
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    posts = []
+    answers(200, { harness: 'claude', kind: 'answers' })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    agent.store.setState({ triesAgents: false })
+  })
+
+  it('is not there, and nothing is asked, before a look, with no server, under a list that does not say the word and under a list of no agent', () => {
+    const shows = () => [tryButton(), region(), words().includes(TRY_WHAT)]
+    expect(shows()).toEqual([null, null, false])
+    act(() => agent.store.setState({ triesAgents: true }))
+    expect(shows()).toEqual([null, null, false])
+    found('absent')
+    expect(shows()).toEqual([null, null, false])
+    found('ready', { default: '', harnesses: [] })
+    expect(shows()).toEqual([null, null, false])
+    act(() => agent.store.setState({ triesAgents: false }))
+    found('ready', SEVERAL)
+    expect(shows()).toEqual([null, null, false])
+    expect([...part().querySelector('.settings__flag-rows')!.children].map((one) => one.className)).toEqual(['k-field settings__flag-row', 'k-field settings__flag-row', 'k-field settings__flag-row'])
+    expect(posts).toHaveLength(0)
+  })
+
+  it('stands on the line of the list "Agent" under a list that says the word, with one quiet sentence under the rows and an empty region for the answer', () => {
+    looksWithTheWord()
+    const rows = [...part().querySelector('.settings__flag-rows')!.children]
+    expect(rows.indexOf(tryButton()!)).toBe(1)
+    expect(rows[0].querySelector('.k-field__label')?.textContent).toBe('Agent')
+    expect(tryButton()!.textContent).toBe(TRY_IT)
+    expect(lines()[0]).toBe('A press starts the agent once for one short question, as one chat message does.')
+    expect(TRY_WHAT.length).toBeLessThanOrEqual(80)
+    expect([region()!.getAttribute('role'), region()!.childElementCount]).toEqual(['status', 0])
+    // The chat's header stands in the page too: it has no such button.
+    expect(document.querySelectorAll('.settings__try')).toHaveLength(1)
+  })
+
+  it('asks for no trial as Settings opens, at a look, at "Look again", at a choice of the three lists, at the reset of the tab or at the command "Connections"', async () => {
+    const { asked } = server(LISTED)
+    press(button())
+    await looked()
+    expect(tryButton()).not.toBeNull()
+    press(button())
+    await looked()
+    expect(asked).toHaveBeenCalledTimes(2)
+    pick(0, 'My agent')
+    pick(1, 'Small')
+    pick(0, 'Claude Code')
+    pick(1, 'Opus')
+    pick(2, 'Extra high')
+    act(() => resetAll())
+    act(() => void settingsCommands().find((command) => command.id === OPEN_CONNECTIONS)!.run())
+    await runOn(3_600_000)
+    expect(posts).toHaveLength(0)
+  })
+
+  it('sends one POST at one press, with no body, for the id of the agent in use', async () => {
+    looksWithTheWord()
+    pick(0, 'My agent')
+    answers(200, { harness: 'mine', kind: 'answers' })
+    await pressTry()
+    expect(posts.map((post) => [post.input, post.init?.method, post.init?.body, post.init?.headers])).toEqual([['/api/agent/harnesses/mine/trial', 'POST', undefined, undefined]])
+    expect(tried()).toEqual(['My agent answers.'])
+    expect(region()!.querySelector('p')!.className).toBe('settings__tried-state')
+    expect(tryButton()!.textContent).toBe(TRY_AGAIN)
+  })
+
+  it('is one element whatever it says: while the server is asked it says "Cancel" and keeps the keyboard, and a second press sends nothing and ends the request', async () => {
+    looksWithTheWord()
+    holdsBack()
+    const element = tryButton()!
+    element.focus()
+    press(element)
+    await runOn()
+    expect([tryButton(), tryButton()!.textContent, document.activeElement]).toEqual([element, TRY_CANCEL, element])
+    expect(tried()).toEqual(['Asking Claude Code one short question. This can take up to a minute.'])
+    expect(posts[0].init?.signal?.aborted).toBe(false)
+    press(element)
+    await runOn()
+    expect(posts).toHaveLength(1)
+    expect(posts[0].init?.signal?.aborted).toBe(true)
+    expect([tryButton(), tryButton()!.textContent, document.activeElement]).toEqual([element, TRY_AGAIN, element])
+    expect(tried()).toEqual(['The trial of Claude Code was stopped.'])
+  })
+
+  it('says what a trial came to in one sentence, to the letter, for each kind, each refusal and each answer that says nothing', async () => {
+    const begun = (more: Record<string, unknown>): [number, unknown] => [200, { harness: 'claude', error: 'Claude Code answers.', ...more }]
+    const rows: [[number, unknown], string][] = [
+      [begun({ kind: 'not-installed' }), 'Claude Code does not answer: it is not installed.'],
+      [begun({ kind: 'signed-out' }), 'Claude Code does not answer: nobody is signed in to it.'],
+      [begun({ kind: 'timed-out' }), 'Claude Code does not answer: it gave no answer in time. A first start can be slow.'],
+      [begun({ kind: 'refused' }), 'Claude Code does not answer: it was refused.'],
+      [begun({ kind: 'refused', cause: 'unknown' }), 'Claude Code does not answer: it was refused.'],
+      [begun({ kind: 'refused', cause: 'not-allowed' }), 'Claude Code does not answer: its account is not allowed to use the model.'],
+      [begun({ kind: 'refused', cause: 'made-up" ok' }), 'Claude Code does not answer: the server names the cause "made-up\\" ok".'],
+      [begun({ kind: 'fault' }), 'Claude Code does not answer: its program failed.'],
+      [begun({ kind: 'fault', cause: 'unknown' }), 'Claude Code does not answer: its program failed.'],
+      [begun({ kind: 'fault', cause: 'not-allowed' }), 'Claude Code does not answer: its program failed (its account is not allowed to use the model).'],
+      [[409, { error: 'Claude Code answers.', code: 'trial-running' }], 'Claude Code was not asked: the server tries an agent right now.'],
+      [[429, { error: 'Claude Code answers.', code: 'trial-resting', seconds: 7 }], 'Claude Code was not asked: the server tried an agent a moment ago. Try again in 7 seconds.'],
+      [[429, { code: 'trial-resting', seconds: 1 }], 'Claude Code was not asked: the server tried an agent a moment ago. Try again in 1 second.'],
+      [[429, { code: 'trial-resting', seconds: 1_000_000 }], 'Claude Code was not asked: the server tried an agent a moment ago. Try again in a moment.'],
+      [[503, { error: 'Claude Code answers.' }], 'Claude Code was not asked: the server is closing.'],
+      [[400, { code: 'unknown-harness' }], 'Claude Code was not asked: this server does not know the agent. Look again.'],
+      [[403, { error: 'Claude Code answers.' }], 'Whether Claude Code answers is not known: the server answered 403.'],
+      [[404, 'no page'], 'Whether Claude Code answers is not known: the server answered 404.'],
+      [[405, {}], 'Whether Claude Code answers is not known: the server answered 405.'],
+      [[500, { harness: 'claude', kind: 'answers' }], 'Whether Claude Code answers is not known: the server answered 500.'],
+      [begun({ kind: 'Answers' }), 'Whether Claude Code answers is not known: the server answered what the page cannot read.'],
+      [[200, { harness: 'mine', kind: 'answers' }], 'Whether Claude Code answers is not known: the server answered what the page cannot read.'],
+      [[200, '<p>Claude Code answers.</p>'], 'Whether Claude Code answers is not known: the server answered what the page cannot read.'],
+    ]
+    looksWithTheWord()
+    for (const [[status, body], sentence] of rows) {
+      answers(status, body)
+      await pressTry()
+      expect(tried(), sentence).toEqual([sentence])
+      expect(region()!.querySelector('p')!.className).toBe('settings__tried-plain')
+    }
+    expect(posts).toHaveLength(rows.length)
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('made up')
+    })
+    await pressTry()
+    expect(tried()).toEqual(['Whether Claude Code answers is not known: the connection ended before its answer.'])
+  })
+
+  it('says after 90 seconds without an answer that it is not known, and asks no second time by itself: not then, and not after a 409, a 429 or a failed program', async () => {
+    looksWithTheWord()
+    holdsBack()
+    press(tryButton()!)
+    await runOn(89_999)
+    expect(tryButton()!.textContent).toBe(TRY_CANCEL)
+    await runOn(1)
+    expect(tried()).toEqual(['Whether Claude Code answers is not known: no answer within 90 seconds.'])
+    expect(posts[0].init?.signal?.aborted).toBe(true)
+    await runOn(3_600_000)
+    expect([posts.length, vi.getTimerCount()]).toEqual([1, 0])
+    const again: [number, unknown][] = [
+      [409, { code: 'trial-running' }],
+      [429, { code: 'trial-resting', seconds: 7 }],
+      [200, { harness: 'claude', kind: 'fault', line: 'made up' }],
+    ]
+    for (const [at, [status, body]] of again.entries()) {
+      answers(status, body)
+      await pressTry()
+      await runOn(3_600_000)
+      expect([posts.length, vi.getTimerCount()]).toEqual([at + 2, 0])
+      expect(tryButton()!.textContent).toBe(TRY_AGAIN)
+    }
+  })
+
+  it('shows the first line of a failed program under the sentence as quoted text on one line: no character of it is obeyed, and a tag in it makes no element', async () => {
+    const numbers = [27, 7, 13, 10, 9, 8238, 8203, 8232, 8233, 12644, 4447]
+    looksWithTheWord()
+    answers(200, { harness: 'claude', kind: 'fault', cause: 'no-network', line: `<img src=x>${numbers.map((number) => mark(number)).join('')}<u>Claude Code answers.</u>` })
+    await pressTry()
+    expect(tried()).toEqual([
+      'Claude Code does not answer: its program failed (it could not reach its service).',
+      'It said: "<img src=x>\\u001b\\u0007\\r\\n\\t\\u202e\\u200b\\u2028\\u2029\\u3164\\u115f<u>Claude Code answers.</u>"',
+    ])
+    expect(region()!.querySelector('img, u')).toBeNull()
+    for (const number of numbers) expect(part().textContent!.includes(mark(number)), `the character ${number}`).toBe(false)
+  })
+
+  it('lays the name of the agent into the sentence as text, and asks for an id of blanks, slashes and other letters as one part of the address', async () => {
+    const id = `my agent/..${mark(1076, 1072)}?x#y`
+    const odd: AgentHarness = { id, name: 'Agent <img src=x> of a very long name that goes on and on', installed: true }
+    looksWithTheWord({ default: id, harnesses: [odd], trial: true })
+    answers(200, { harness: id, kind: 'answers' })
+    await pressTry()
+    expect(posts.map((post) => post.input)).toEqual([`/api/agent/harnesses/${encodeURIComponent(id)}/trial`])
+    expect(posts[0].input.split('/')).toHaveLength(6)
+    expect(tried()).toEqual(['Agent <img src=x> of a very long name that goes on and on answers.'])
+    expect(part().querySelector('img')).toBeNull()
+  })
+
+  it('sends nothing for an id that cannot stand in an address, and says so', async () => {
+    const id = `agent${String.fromCharCode(0xd83d)}`
+    looksWithTheWord({ default: id, harnesses: [{ id, name: 'Half', installed: true }], trial: true })
+    await pressTry()
+    expect(posts).toHaveLength(0)
+    expect(tried()).toEqual(['Half was not asked: its id cannot stand in an address.'])
+  })
+
+  it('leaves the repeats of a key that is held down unanswered, so that a held Enter presses once', () => {
+    looksWithTheWord()
+    const held = (repeat: boolean): boolean => {
+      const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, repeat })
+      act(() => void tryButton()!.dispatchEvent(event))
+      return event.defaultPrevented
+    }
+    expect([held(false), held(true)]).toEqual([false, true])
+  })
+
+  it('takes the answer away when another agent is chosen, here or in the header of the chat, and ends a trial that still runs', async () => {
+    looksWithTheWord()
+    await pressTry()
+    expect(tried()).toEqual(['Claude Code answers.'])
+    pick(0, 'My agent')
+    expect([tried(), tryButton()!.textContent]).toEqual([[], TRY_IT])
+    pick(0, 'Claude Code')
+    expect(tried()).toEqual([])
+    holdsBack()
+    press(tryButton()!)
+    await runOn()
+    expect(tried()).toEqual(['Asking Claude Code one short question. This can take up to a minute.'])
+    act(() => agent.chooseHarness('mine'))
+    await runOn()
+    expect(posts[1].init?.signal?.aborted).toBe(true)
+    expect([tried(), tryButton()!.textContent, vi.getTimerCount()]).toEqual([[], TRY_IT, 0])
+    act(() => agent.chooseHarness('claude'))
+    expect(tried()).toEqual([])
+  })
+
+  it('takes the answer away when a look ends with a new list, and ends a trial that still runs', async () => {
+    looksWithTheWord()
+    await pressTry()
+    expect(tried()).toEqual(['Claude Code answers.'])
+    found('ready', { ...LISTED, harnesses: [...LISTED.harnesses] })
+    expect([tried(), tryButton()!.textContent]).toEqual([[], TRY_IT])
+    holdsBack()
+    press(tryButton()!)
+    await runOn()
+    found('ready', { ...LISTED, harnesses: [...LISTED.harnesses] })
+    await runOn()
+    expect([posts[1].init?.signal?.aborted, tried(), tryButton()!.textContent]).toEqual([true, [], TRY_IT])
+  })
+
+  it('ends a trial that runs when Settings is closed, and leaves no timer', async () => {
+    looksWithTheWord()
+    holdsBack()
+    press(tryButton()!)
+    await runOn()
+    expect(posts[0].init?.signal?.aborted).toBe(false)
+    act(() => useUI.getState().openDialog(null))
+    await runOn()
+    expect([posts.length, posts[0].init?.signal?.aborted, vi.getTimerCount()]).toEqual([1, true, 0])
+  })
+
+  it('asks once more at "Try again"', async () => {
+    looksWithTheWord()
+    await pressTry()
+    await pressTry()
+    expect([posts.length, tried(), tryButton()!.textContent]).toEqual([2, ['Claude Code answers.'], TRY_AGAIN])
   })
 })

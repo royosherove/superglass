@@ -48,7 +48,6 @@ const ALLOWED: Record<string, Record<string, Allowed>> = {
   },
   'Factory specs': {
     'One station, filled two ways': { names: 0, signs: 6 },
-    "A handbook team's page line": { names: 1, signs: 2 },
   },
   C4: {
     'A bike share in layers': { names: 6, signs: 0 },
@@ -64,6 +63,7 @@ const ALLOWED: Record<string, Record<string, Allowed>> = {
  */
 const READ_TALLER: Record<string, string[]> = {
   Security: ["A bike share's data flows, with trust boundaries"],
+  'Factory specs': ["A handbook team's page line"],
 }
 
 const DIALOG = '.ex-dialog'

@@ -15,6 +15,7 @@ import type { TakeFilmChoice, TakeFilmSize } from '../recording'
 import type { VideoFormat } from '../video'
 import { useExportRun } from './run'
 import { clipLength, useExportSettings } from './settings'
+import { takeShowsCube } from './takeCube'
 import { takeShowsGrid } from './takeGrid'
 
 /**
@@ -88,7 +89,8 @@ const windowStands = (): boolean => useUI.getState().dialog === 'export'
  * when the window goes in its middle, the window closes when the file is handed to the browser, and why a film
  * could not be made is said in the window (beside it, where the window has gone). The film shows the pointer
  * where the take holds one and the tick is on, and the tools of the canvas (the grid where the drawing of the
- * take showed one, the outline and the handles of what the take held selected) where their tick is on, and it
+ * take showed one, the outline and the handles of what the take held selected, the handles of its picked loop
+ * and the view cube in its pictures of the 3D view) where their tick is on, and it
  * writes the name of the phase that held the stage and the title of each command that was chosen where that
  * tick is on; the browser keeps the choice as it was saved.
  */
@@ -135,23 +137,33 @@ interface TickSays {
 /**
  * That tick as it reads by what a film of the take can show: a grid alone, a selected shape or connector alone,
  * or both; and the same two where the take also holds what the pointer was on or a picked loop: the words
- * stand, and the hint names what was pointed at too.
+ * stand, and the hint names what was pointed at too. A take that stood in the 3D view holds the view cube: the
+ * words stand, each hint names the cube, and a take that holds nothing else reads View cube.
  */
-const TOOLS_TICK: Record<'grid' | 'handles' | 'both' | 'handlesAndHover' | 'bothAndHover', TickSays> = {
+const TOOLS_TICK: Record<'grid' | 'handles' | 'both' | 'handlesAndHover' | 'bothAndHover' | 'cube' | 'gridAndCube' | 'handlesAndCube' | 'bothAndCube', TickSays> = {
   grid: { word: GRID_TICK, hint: GRID_SHOWS },
   handles: { word: 'Handles', hint: 'Draws the highlight and handles of what you selected.' },
   both: { word: 'Handles and grid', hint: 'Draws the grid, and the highlight and handles of what you selected.' },
   handlesAndHover: { word: 'Handles', hint: 'Draws the highlight and handles of what you pointed at or selected.' },
   bothAndHover: { word: 'Handles and grid', hint: 'Draws the grid, and highlights what you pointed at or selected.' },
+  cube: { word: 'View cube', hint: 'Draws the view cube where the recording showed it.' },
+  gridAndCube: { word: GRID_TICK, hint: 'Draws the grid and view cube where the recording showed them.' },
+  handlesAndCube: { word: 'Handles', hint: 'Draws the view cube and handles of what you pointed at or selected.' },
+  bothAndCube: { word: 'Handles and grid', hint: 'Draws the grid, the view cube and what you pointed at or selected.' },
 }
 
 /**
  * The word and the hint of the tick of the tools of the canvas, by whether the drawing of the take showed its
  * grid, whether the take holds a selected shape or connector, and whether it holds a shape or a connector that
- * was under the pointer or a picked loop (`hover`: such a take reads as one that holds something selected);
- * null where none of the three: no film can show a tool, and no tick is offered.
+ * was under the pointer or a picked loop (`hover`: such a take reads as one that holds something selected),
+ * and whether it stood in the 3D view (`cube`); null where none of the four: no film can show a tool, and no
+ * tick is offered.
  */
-export function toolsTickSays(grid: boolean, selected: boolean, hover = false): TickSays | null {
+export function toolsTickSays(grid: boolean, selected: boolean, hover = false, cube = false): TickSays | null {
+  if (cube) {
+    if (selected || hover) return grid ? TOOLS_TICK.bothAndCube : TOOLS_TICK.handlesAndCube
+    return grid ? TOOLS_TICK.gridAndCube : TOOLS_TICK.cube
+  }
   if (hover) return grid ? TOOLS_TICK.bothAndHover : TOOLS_TICK.handlesAndHover
   if (selected) return grid ? TOOLS_TICK.both : TOOLS_TICK.handles
   return grid ? TOOLS_TICK.grid : null
@@ -200,8 +212,11 @@ const takeHasSelected = (take: Take | null): boolean => take !== null && takeSho
 /** True where the take in hand holds a shape or a connector that was under the pointer, or a picked loop. */
 const takeHasHover = (take: Take | null): boolean => take !== null && takeShowsHover(take)
 
+/** True where the take in hand stood in the 3D view, whose cube a film can show. */
+const takeHasCube = (take: Take | null): boolean => take !== null && takeShowsCube(take)
+
 /** True where a film of the take in hand can show a tool of the canvas: only then is their tick offered. */
-const takeHasTools = (take: Take | null): boolean => takeHasGrid(take) || takeHasSelected(take) || takeHasHover(take)
+const takeHasTools = (take: Take | null): boolean => takeHasGrid(take) || takeHasSelected(take) || takeHasHover(take) || takeHasCube(take)
 
 /** True where a phase held the stage in the take in hand. */
 const takeHoldsPhase = (take: Take | null): boolean => take !== null && holdsLabel(take)
@@ -225,10 +240,11 @@ export function useToolsTickSays(): TickSays | null {
   const grid = useTake((s) => takeHasGrid(s.take))
   const selected = useTake((s) => takeHasSelected(s.take))
   const hover = useTake((s) => takeHasHover(s.take))
-  return toolsTickSays(grid, selected, hover)
+  const cube = useTake((s) => takeHasCube(s.take))
+  return toolsTickSays(grid, selected, hover, cube)
 }
 
-/** That tick as the window shows it; null where the drawing of the take in hand never showed its grid and the take holds no selected shape or connector, nothing that was under the pointer and no picked loop. */
+/** That tick as the window shows it; null where the drawing of the take in hand never showed its grid and the take holds no selected shape or connector, nothing that was under the pointer, no picked loop and no look in the 3D view. */
 export function useGridTick(): boolean | null {
   const has = useTake((s) => takeHasTools(s.take))
   const ticked = useRecordingEntry((s) => s.canvasTools)

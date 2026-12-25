@@ -892,21 +892,24 @@ test('Handles is offered for a take in which a connector alone was selected: a G
 
 const LOOPS = 'app=basic&sample=loops-through&mode=2d&shell=lean'
 
+/** Record is on, and a take is made of what `during` does and stopped. */
+async function recorded(page: Page, during: () => Promise<void>): Promise<void> {
+  await tab(page, RECORD).click()
+  await corner(page).getByRole('button', { name: RECORD }).click()
+  await expect(corner(page).getByRole('button')).toHaveText(new RegExp(`^${STOP}\\d:\\d\\d$`))
+  await during()
+  await corner(page).getByRole('button', { name: STOP }).click()
+  await expect.poll(() => reads(page)).toEqual(HELD)
+  await viewAtRest(page)
+}
+
 test('Handles is offered for a take in which the pointer rested on a shape and on a connector and a loop was picked, though nothing was selected: a GIF saved with it holds the ink of the highlight at that shape and on that connector in the pictures of the moments at which the pointer rested there, and the ink of a selection on the picked loop from the pick on; a GIF saved without it holds none; a take in which nothing was pointed at offers no such tick (the case reads modules of the sources inside the page)', async ({ page }) => {
   const errors = await openApp(page, LOOPS)
   await viewAtRest(page)
   // No grid on the drawing: the tick is of what was pointed at alone.
   await page.evaluate(() => window.__app.useDoc.getState().updateSettings({ showGrid: false }))
   const toolsTick = exportWindow(page).getByRole('switch', { name: 'Handles', exact: true })
-  const record = async (during: () => Promise<void>): Promise<void> => {
-    await tab(page, RECORD).click()
-    await corner(page).getByRole('button', { name: RECORD }).click()
-    await expect(corner(page).getByRole('button')).toHaveText(new RegExp(`^${STOP}\\d:\\d\\d$`))
-    await during()
-    await corner(page).getByRole('button', { name: STOP }).click()
-    await expect.poll(() => reads(page)).toEqual(HELD)
-    await viewAtRest(page)
-  }
+  const record = (during: () => Promise<void>): Promise<void> => recorded(page, during)
 
   // A take in which the pointer never comes onto the canvas: no film of it can show a tool, and no tick of the tools is offered.
   await record(() => page.waitForTimeout(500))
@@ -1033,5 +1036,178 @@ test('Handles is offered for a take in which the pointer rested on a shape and o
   expect(await marked(loopCame - 1, inks.selection, onLoop)).toBe(0)
   expect(await marked(loopCame, inks.selection, onLoop)).toBeGreaterThan(8)
   expect(await marked(said.pictures - 1, inks.selection, onLoop)).toBeGreaterThan(8)
+  expect(errors).toEqual([])
+})
+
+/** How many pixels of a box of a picture differ from a colour (as #rrggbb) by more than 24 in a channel. */
+function offColour(picture: Picture, colour: string, box: { left: number; top: number; right: number; bottom: number }): number {
+  const ground = [1, 3, 5].map((from) => Number.parseInt(colour.slice(from, from + 2), 16))
+  let pixels = 0
+  for (let y = box.top; y < box.bottom; y += 1) {
+    for (let x = box.left; x < box.right; x += 1) {
+      const from = (y * picture.width + x) * 4
+      if (ground.some((channel, which) => Math.abs(picture.data[from + which] - channel) > 24)) pixels += 1
+    }
+  }
+  return pixels
+}
+
+/** How many pixels of a box differ between two pictures by more than 24 in a channel. */
+function differIn(one: Picture, other: Picture, box: { left: number; top: number; right: number; bottom: number }): number {
+  let pixels = 0
+  for (let y = box.top; y < box.bottom; y += 1) {
+    for (let x = box.left; x < box.right; x += 1) {
+      const from = (y * one.width + x) * 4
+      if ([0, 1, 2].some((channel) => Math.abs(one.data[from + channel] - other.data[from + channel]) > 24)) pixels += 1
+    }
+  }
+  return pixels
+}
+
+/** A part of the page as it stands, as its pixels, and where the run names a folder for a look, as a file of this name there. */
+async function pictureOfPage(page: Page, clip: { x: number; y: number; width: number; height: number }, name: string): Promise<Picture> {
+  const look = process.env.RECORD_KINDS_LOOK
+  const shot = await page.screenshot({ clip, ...(look && { path: join(look, name) }) })
+  const { pixels, width, height } = await page.evaluate(async (text) => {
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0))], { type: 'image/png' }))
+    const pen = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+    pen.drawImage(image, 0, 0)
+    const drawn = pen.getImageData(0, 0, image.width, image.height)
+    let letters = ''
+    for (let from = 0; from < drawn.data.length; from += 0x8000) letters += String.fromCharCode(...drawn.data.subarray(from, from + 0x8000))
+    return { pixels: btoa(letters), width: drawn.width, height: drawn.height }
+  }, shot.toString('base64'))
+  return { data: Buffer.from(pixels, 'base64'), width, height }
+}
+
+const LOOPS_IN_3D = 'app=basic&sample=loops-through&mode=3d&shell=lean'
+
+test('View cube is the word of the tick for a take in the 3D view that holds nothing else, and a take in the flat view that holds nothing is offered no tick; for a take in the 3D view in which a loop was picked and the view was turned, a GIF saved with the tick Handles holds a handle at each of the two feet of the loop after the pick and the view cube in the corner of the stage in every picture, turned as the view turned, and a GIF saved without it holds neither (the case reads modules of the sources inside the page)', async ({ page }) => {
+  const errors = await openApp(page, LOOPS_IN_3D)
+  await viewAtRest(page)
+  // No grid on the drawing: the tick is of the view cube and of what was picked alone.
+  await page.evaluate(() => window.__app.useDoc.getState().updateSettings({ showGrid: false }))
+  const tick = (word: string) => exportWindow(page).getByRole('switch', { name: word, exact: true })
+  const TICKS = ['View cube', 'Grid', 'Handles', 'Handles and grid']
+  const turnTo = async (mode: '2d' | '3d'): Promise<void> => {
+    await page.evaluate((to) => window.__app.useUI.getState().setViewMode(to), mode)
+    await viewAtRest(page)
+  }
+  /** The words of the ticks of the tools that the window offers for the take in hand; the take is then let go. */
+  const offered = async (): Promise<string[]> => {
+    await openOnTake(page)
+    await kind(page, 'gif').click()
+    await expect(exportButton(page)).toBeVisible()
+    const words: string[] = []
+    for (const word of TICKS) if ((await tick(word).count()) > 0) words.push(word)
+    return words
+  }
+  const letGo = async (): Promise<void> => {
+    await page.keyboard.press('Escape')
+    await corner(page).getByRole('button', { name: DISCARD }).click()
+  }
+
+  // A take in the 3D view in which the pointer never comes onto the canvas: the tick reads View cube.
+  await recorded(page, () => page.waitForTimeout(400))
+  expect(await offered()).toEqual(['View cube'])
+  await expect(tick('View cube')).not.toBeChecked()
+  await expect(exportWindow(page).getByText('Draws the view cube where the recording showed it.')).toBeVisible()
+  await letGo()
+  // The same take in the flat view: no film of it can show a tool, and no tick of the tools is offered.
+  await turnTo('2d')
+  await recorded(page, () => page.waitForTimeout(400))
+  expect(await offered()).toEqual([])
+  await letGo()
+  await turnTo('3d')
+
+  await expect.poll(() => homeLoopCount(page)).toBeGreaterThan(0)
+  const loop: string = await page.evaluate(() => {
+    const all = (window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): { userData: { homeLoopsDrawn?: Map<string, unknown> } } | undefined }).getObjectByName('home-loops')
+    return [...(all?.userData.homeLoopsDrawn?.keys() ?? [])][0]
+  })
+  const [onLoop] = await homeLoopSeenClear(page, loop, 'line')
+  expect(onLoop).toBeDefined()
+  const stage = (await page.locator('canvas').first().boundingBox())!
+  // The take: a press picks the loop on its arch, and then a drag with the right button turns the view.
+  await recorded(page, async () => {
+    await page.waitForTimeout(400)
+    await page.mouse.move(onLoop.x, onLoop.y, { steps: 4 })
+    await page.mouse.click(onLoop.x, onLoop.y)
+    await page.waitForTimeout(500)
+    const from = { x: stage.x + 80, y: stage.y + stage.height - 40 }
+    await page.mouse.move(from.x, from.y, { steps: 3 })
+    await page.mouse.down({ button: 'right' })
+    await page.mouse.move(from.x + 90, from.y - 10, { steps: 6 })
+    await page.mouse.move(from.x + 180, from.y - 20, { steps: 6 })
+    await page.mouse.up({ button: 'right' })
+    await page.waitForTimeout(500)
+  })
+  const held: { pickedAt: number; turned: number; selected: boolean } = await page.evaluate(async (id) => {
+    const { useTake } = await import('/src/record/takeSession.ts' as string)
+    const take = useTake.getState().take as { hover?: Array<{ ms: number; is: { loopId: string | null } }>; poses: unknown[]; selection?: unknown[] }
+    return { pickedAt: take.hover?.find((entry) => entry.is.loopId === id)?.ms ?? -1, turned: take.poses.length, selected: take.selection !== undefined }
+  }, loop)
+  expect(held.pickedAt).toBeGreaterThan(0)
+  expect(held.turned).toBeGreaterThan(3)
+  expect(held.selected).toBe(false)
+  // The person still holds the loop picked, and the view rests where the take ended: its two feet on the page are those of the last picture.
+  const feet: Array<{ x: number; y: number }> = await page.evaluate(async () => {
+    const { handleScreenPoints } = await import('/src/scene/handles/registry.ts' as string)
+    return (handleScreenPoints() as Array<{ id: string; x: number; y: number }>).filter(({ id }) => id.startsWith('loopEnd:')).map(({ x, y }) => ({ x, y }))
+  })
+  expect(feet).toHaveLength(2)
+  const atWork = await pictureOfPage(page, stage, 'cube-work.png')
+  const ground: string = await page.evaluate(() => window.__app.useDoc.getState().doc.settings.background)
+
+  expect(await offered()).toEqual(['Handles'])
+  await expect(tick('Handles')).not.toBeChecked()
+  await expect(exportWindow(page).getByText('Draws the view cube and handles of what you pointed at or selected.')).toBeVisible()
+  const without = await savedFilm(page)
+  await openOnTake(page)
+  await tick('Handles').focus()
+  await page.keyboard.press('Space')
+  await expect(tick('Handles')).toBeChecked()
+  const shown = await savedFilm(page)
+
+  const said = gifSaid(shown.bytes)
+  expect(gifSaid(without.bytes)).toEqual(said)
+  const last = said.pictures - 1
+  const pickFrom = Math.ceil((held.pickedAt * 15) / 1000)
+  expect(pickFrom).toBeGreaterThan(0)
+  expect(pickFrom).toBeLessThan(last)
+  /** The corner of the stage that the view cube keeps, in the picture. */
+  const cubeCorner = { left: said.width - 120, top: 0, right: said.width, bottom: 120 }
+  /** The middle of the round handle that stands on a foot of the loop: six pixels by six of the eight that it is across. */
+  const middleOf = ({ x, y }: { x: number; y: number }) => ({ left: Math.round(x - stage.x) - 3, top: Math.round(y - stage.y) - 3, right: Math.round(x - stage.x) + 3, bottom: Math.round(y - stage.y) + 3 })
+  const cubeInk: number[] = []
+  const bareInk: number[] = []
+  for (let index = 0; index <= last; index += 1) {
+    cubeInk.push(offColour(await pictureOf(page, shown.bytes, index), ground, cubeCorner))
+    bareInk.push(offColour(await pictureOf(page, without.bytes, index), ground, cubeCorner))
+  }
+  const [first, beforePick, atEnd, bareAtEnd] = [await pictureOf(page, shown.bytes, 0), await pictureOf(page, shown.bytes, pickFrom - 1), await pictureOf(page, shown.bytes, last), await pictureOf(page, without.bytes, last)]
+  expect([atWork.width, atWork.height]).toEqual([said.width, said.height])
+  /** On each foot: how many of the 36 pixels of the last picture of each film differ from the canvas at work, which wears the handles of the loop that the person still holds picked. */
+  const handles = feet.map((foot) => ({ shown: differIn(atEnd, atWork, middleOf(foot)), bare: differIn(bareAtEnd, atWork, middleOf(foot)) }))
+  const cube = { turned: differIn(first, atEnd, cubeCorner), firstFromWork: differIn(first, atWork, cubeCorner), lastFromWork: differIn(atEnd, atWork, cubeCorner) }
+  const read = { ...said, held, stage, feet, pickFrom, cubeInk, bareInk, handles, cube }
+  keepForALook(without.path, 'cube-off.gif', read)
+  keepForALook(shown.path, 'cube-on.gif', read)
+  // The view cube stands in the corner of the stage in every picture of the film with the tick, and in none of the film without it.
+  expect(Math.min(...cubeInk)).toBeGreaterThan(300)
+  expect(Math.max(...bareInk)).toBe(0)
+  // It is turned as the view turned: its corner differs between the first picture and the last, and in the last it is the cube of the canvas at work, whose view rests where the take ended.
+  expect(cube.turned).toBeGreaterThan(150)
+  expect(cube.lastFromWork).toBeLessThan(cube.firstFromWork / 4)
+  // A handle stands at each foot of the picked loop in the last picture of the film with the tick, as on the canvas at work; the film without the tick holds none there.
+  for (const foot of handles) {
+    expect(foot.shown).toBeLessThanOrEqual(4)
+    expect(foot.bare).toBeGreaterThanOrEqual(24)
+  }
+  // Before the pick the two films differ in the corner of the cube alone.
+  const apartBefore = await differAt(page, shown.bytes, without.bytes, pickFrom - 1)
+  expect(apartBefore).not.toBeNull()
+  expect([apartBefore!.left >= cubeCorner.left, apartBefore!.bottom <= cubeCorner.bottom]).toEqual([true, true])
+  expect(beforePick.width).toBe(said.width)
   expect(errors).toEqual([])
 })

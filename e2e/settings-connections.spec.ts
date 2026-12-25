@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page, Route } from '@playwright/test'
-import { CONNECTIONS_WHOSE, copyLineName, LOOK, LOOK_AGAIN, NO_SERVER_HERE, RUN_THESE } from '../src/ui/settings/connectionsWords.ts'
+import { CONNECTIONS_WHOSE, copyLineName, LOOK, LOOK_AGAIN, NO_SERVER_HERE, RUN_THESE, TRIAL_SAYS, TRY_WHAT } from '../src/ui/settings/connectionsWords.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { openApp, pressIsOver, servedByTheServer, sideTab, toSettingsTab } from './helpers.ts'
 
@@ -51,8 +51,17 @@ interface StandIn {
   anew: number
 }
 
-/** Stands in for the app's server: on every address under /api its list of agents and a workspace that takes the diagram the page saves into it, and its mark in the page. */
-async function standInServer(page: Page, agents: Listed[]): Promise<StandIn> {
+/** The door of trials of a stand-in server: what it answers the next trial with, and every POST that reached it, with the id, the body and the query that it came with. */
+interface TrialDoor {
+  answer: { status: number; body: unknown }
+  posts: { id: string; body: string | null; query: string }[]
+}
+
+/**
+ * Stands in for the app's server: on every address under /api its list of agents and a workspace that takes the diagram the page saves into it, and its mark in the page.
+ * With `trials` its list says that it tries agents, and a POST to the door of trials is counted and answered with what the case laid there.
+ */
+async function standInServer(page: Page, agents: Listed[], trials?: TrialDoor): Promise<StandIn> {
   const server: StandIn = { there: true, agents, asks: 0, anew: 0 }
   const diagrams = new Map<string, { document: unknown; revision: number }>()
 
@@ -81,7 +90,12 @@ async function standInServer(page: Page, agents: Listed[]): Promise<StandIn> {
       if (pathname === '/api/agent/harnesses') {
         server.asks += 1
         if (searchParams.has('refresh')) server.anew += 1
-        return route.fulfill({ json: { default: server.agents[0]?.id ?? '', harnesses: server.agents, keepsChats: true } })
+        return route.fulfill({ json: { default: server.agents[0]?.id ?? '', harnesses: server.agents, keepsChats: true, ...(trials ? { trial: true } : {}) } })
+      }
+      const tried = trials && method === 'POST' ? /^\/api\/agent\/harnesses\/([^/]+)\/trial$/.exec(pathname) : null
+      if (trials && tried) {
+        trials.posts.push({ id: decodeURIComponent(tried[1]), body: route.request().postData(), query: new URL(route.request().url()).search })
+        return route.fulfill({ status: trials.answer.status, json: trials.answer.body })
       }
       if (pathname === '/api/agent/chats') return route.fulfill({ json: { chats: [], most: 200, folder: '/work/.chats' } })
       if (pathname === '/api/diagrams' && method === 'POST') {
@@ -424,6 +438,175 @@ for (const shell of ['classic', 'simple'] as const) {
     const longest = await placesAtRest(page)
     expect(wholeOnTheLine(longest), `the button whole inside the header and on the line after a long name: ${JSON.stringify(longest)}`).toBe(true)
     expect([longest.sideways, longest.head.right - longest.head.left]).toEqual([false, largest.head.right - largest.head.left])
+    expect(errors).toEqual([])
+  })
+}
+
+/*
+ * "Try it" beside the list of agents. The stand-in server says that it tries agents and answers its door of
+ * trials with what a case lays there: no server of the app runs behind the page, and no agent program is started.
+ */
+
+// The words of the button stand in src/ui/voice/hearing/words.ts (TRY_IT and TRY_AGAIN), whose imports bear no endings: a browser file cannot load it.
+const TRY_IT = 'Try it'
+const TRY_AGAIN = 'Try again'
+
+// Two stand-ins by the room that their names take: the longest name of an agent that the app knows (11 letters), and a made-up one of 24.
+const ELEVEN: Listed = { id: 'eleven', name: 'Claude Code', installed: true }
+const TWENTY_FOUR: Listed = { id: 'twenty-four', name: 'Stand-in agent of a name', installed: true }
+
+const tryButton = (page: Page): Locator => part(page).locator('button.settings__try')
+/** The lines of the region that says what a trial came to. */
+const triedLines = (page: Page): Locator => part(page).locator('.settings__tried > p')
+
+/** On how many lines the words of each of these places stand. */
+const linesOf = (places: Locator): Promise<number[]> =>
+  places.evaluateAll((all) =>
+    all.map((one) => {
+      const words = document.createRange()
+      words.selectNodeContents(one)
+      return new Set([...words.getClientRects()].map((box) => Math.round(box.top))).size
+    }),
+  )
+
+/** Whether the button stands whole in the window, to the right of the list of agents and on its line. */
+async function buttonStands(page: Page): Promise<{ whole: boolean; besideTheList: boolean; onItsLine: boolean }> {
+  const button = (await tryButton(page).boundingBox())!
+  const list = (await row(page, 'Agent').boundingBox())!
+  return {
+    whole: button.x >= 0 && button.x + button.width <= 1280 && button.y >= 0 && button.y + button.height <= 720,
+    besideTheList: button.x >= list.x + list.width,
+    onItsLine: Math.abs(button.y + button.height / 2 - (list.y + list.height / 2)) <= 2,
+  }
+}
+const BESIDE_THE_LIST = { whole: true, besideTheList: true, onItsLine: true }
+
+/** The room of the part as the browser lays it out: how wide a line is, how many letters of the quiet sentence would fill it, and how wide the three lists are with the button and without it. */
+const roomOfThePart = (page: Page): Promise<{ line: number; letters: number; lists: number[]; listsWithoutTheButton: number[]; button: number }> =>
+  part(page).evaluate((section) => {
+    const quiet = section.querySelectorAll<HTMLElement>('.settings__flag-whose')[1]
+    const words = document.createRange()
+    words.selectNodeContents(quiet)
+    const button = section.querySelector<HTMLElement>('.settings__try')!
+    const widths = (): number[] => [...section.querySelectorAll('.k-select')].map((list) => Math.round(list.getBoundingClientRect().width))
+    const lists = widths()
+    const buttonWidth = Math.round(button.getBoundingClientRect().width)
+    button.style.display = 'none'
+    const listsWithoutTheButton = widths()
+    button.style.display = ''
+    const line = quiet.getBoundingClientRect().width
+    return { line: Math.round(line), letters: Math.floor(line / (words.getBoundingClientRect().width / quiet.textContent!.length)), lists, listsWithoutTheButton, button: buttonWidth }
+  })
+
+/** One press of the button by keys, to the sentence that the answer of the door brings. */
+async function tryByKeys(page: Page, door: TrialDoor, status: number, body: unknown, sentence: string): Promise<void> {
+  door.answer = { status, body }
+  await tryButton(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(triedLines(page).first()).toHaveText(sentence)
+  await expect(tryButton(page)).toBeFocused()
+  await expect(tryButton(page)).toHaveText(TRY_AGAIN)
+}
+
+for (const shell of ['classic', 'simple'] as const) {
+  const query = (theme: string): string => `sample=tiny&mode=2d&theme=${theme}${shell === 'simple' ? '&shell=lean' : ''}`
+
+  test(`in the ${shell} interface "Try it" asks the server at a press alone, by keys, and each sentence of what a trial came to stands on the lines that it is given`, async ({ page }, testInfo) => {
+    const door: TrialDoor = { answer: { status: 200, body: {} }, posts: [] }
+    await standInServer(page, [ELEVEN, TWENTY_FOUR], door)
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const errors = await openApp(page, query('dark'))
+
+    await openSettings(page)
+    await expect(tryButton(page)).toHaveCount(0)
+    await part(page).getByRole('button', { name: LOOK }).focus()
+    await page.keyboard.press('Enter')
+    await expect(tryButton(page)).toHaveText(TRY_IT)
+    expect(await buttonStands(page)).toEqual(BESIDE_THE_LIST)
+    expect((await lines(page))[0]).toBe(TRY_WHAT)
+    expect(await linesOf(part(page).locator('.settings__flag-whose').nth(1)), 'lines of the quiet sentence').toEqual([1])
+    await expect(triedLines(page)).toHaveCount(0)
+    expect(door.posts, 'trials asked for with Settings open and a look made').toEqual([])
+    const room = await roomOfThePart(page)
+
+    // By keys: Enter on the button asks once, with no body and no query, and the button keeps the keyboard.
+    await tryByKeys(page, door, 200, { harness: ELEVEN.id, kind: 'answers' }, TRIAL_SAYS.answers(ELEVEN.name))
+    expect(door.posts).toEqual([{ id: ELEVEN.id, body: null, query: '' }])
+    expect(await linesOf(triedLines(page))).toEqual([1])
+    expect(await buttonStands(page)).toEqual(BESIDE_THE_LIST)
+    await page.screenshot({ path: testInfo.outputPath(`answers-${shell}.png`) })
+
+    await tryByKeys(page, door, 409, { error: 'A sentence of the stand-in.', code: 'trial-running' }, TRIAL_SAYS.running(ELEVEN.name))
+    expect(await linesOf(triedLines(page))).toEqual([1])
+
+    // The four longest sentences whose cause is a word of the table, under both names: whole, on two lines at the most.
+    const longest: Record<string, number[]> = {}
+    for (const agent of [ELEVEN, TWENTY_FOUR]) {
+      if (agent !== ELEVEN) {
+        await pick(page, 'Agent', agent.name)
+        await expect(triedLines(page)).toHaveCount(0)
+        await expect(tryButton(page)).toHaveText(TRY_IT)
+      }
+      const rows: [number, unknown, string][] = [
+        [200, { harness: agent.id, kind: 'timed-out' }, TRIAL_SAYS.timedOut(agent.name)],
+        [200, { harness: agent.id, kind: 'Answers' }, TRIAL_SAYS.unread(agent.name)],
+        [429, { error: 'A sentence of the stand-in.', code: 'trial-resting', seconds: 3600 }, TRIAL_SAYS.resting(agent.name, 3600)],
+        [200, { harness: agent.id, kind: 'fault', cause: 'not-allowed' }, TRIAL_SAYS.fault(agent.name, 'its account is not allowed to use the model')],
+      ]
+      longest[agent.name] = []
+      for (const [status, body, sentence] of rows) {
+        await tryByKeys(page, door, status, body, sentence)
+        const [stands] = await linesOf(triedLines(page))
+        expect(stands, `lines of: ${sentence}`).toBeLessThanOrEqual(2)
+        longest[agent.name].push(stands)
+        expect(await buttonStands(page)).toEqual(BESIDE_THE_LIST)
+        expect(await dialogStands(page)).toEqual(IN_ITS_PLACE)
+      }
+    }
+    await page.screenshot({ path: testInfo.outputPath(`longest-${shell}.png`) })
+    expect(door.posts.map((post) => [post.body, post.query])).toEqual(Array.from({ length: 10 }, () => [null, '']))
+    await testInfo.attach(`room-${shell}`, { body: JSON.stringify({ room, longest }), contentType: 'application/json' })
+    expect(errors).toEqual([])
+  })
+
+  test(`in the ${shell} interface the first line of a failed program is quoted text on one line of words, and no name, cause or line widens Settings`, async ({ page }, testInfo) => {
+    const wordy: Listed = { id: 'wordy', name: `Agent ${'W'.repeat(300)}`, installed: true }
+    const door: TrialDoor = { answer: { status: 200, body: {} }, posts: [] }
+    await standInServer(page, [ELEVEN, wordy], door)
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const errors = await openApp(page, query('light'))
+    await openSettings(page)
+    await part(page).getByRole('button', { name: LOOK }).focus()
+    await page.keyboard.press('Enter')
+    await expect(tryButton(page)).toHaveText(TRY_IT)
+
+    await tryByKeys(page, door, 429, { code: 'trial-resting', seconds: 7 }, TRIAL_SAYS.resting(ELEVEN.name, 7))
+    await page.screenshot({ path: testInfo.outputPath(`rest-${shell}.png`) })
+
+    // A line of 200 letters with a tag: it is laid in as text, written out between quotation marks.
+    const line = `<img src=x onerror=1><u>${'made-up words of a program '.repeat(8)}`.slice(0, 200)
+    await tryByKeys(page, door, 200, { harness: ELEVEN.id, kind: 'fault', line }, TRIAL_SAYS.fault(ELEVEN.name))
+    await expect(triedLines(page)).toHaveText([TRIAL_SAYS.fault(ELEVEN.name), TRIAL_SAYS.said(JSON.stringify(line))])
+    await expect(part(page).locator('img, u')).toHaveCount(0)
+    expect(await dialogStands(page)).toEqual(IN_ITS_PLACE)
+    const counted: Record<string, number[]> = { 'a line of 200 letters': await linesOf(triedLines(page)) }
+    await page.screenshot({ path: testInfo.outputPath(`fault-line-${shell}.png`) })
+
+    // 200 marks that turn the direction of text (8238), each written out in six letters: 40 of them are shown, and none is obeyed.
+    await tryByKeys(page, door, 200, { harness: ELEVEN.id, kind: 'fault', cause: 'x'.repeat(5000), line: String.fromCodePoint(8238).repeat(200) }, TRIAL_SAYS.fault(ELEVEN.name, TRIAL_SAYS.causeNamed(`"${'x'.repeat(40)}"`)))
+    await expect(triedLines(page).nth(1)).toHaveText(TRIAL_SAYS.said(`"${'\\u202e'.repeat(40)}"`))
+    expect(await part(page).evaluate((section, number) => section.textContent!.includes(String.fromCodePoint(number)), 8238)).toBe(false)
+    expect(await dialogStands(page)).toEqual(IN_ITS_PLACE)
+    counted['a cause that the table does not know, and a line of marks'] = await linesOf(triedLines(page))
+
+    // A name of one long unbroken word: its sentence breaks inside the part.
+    await pick(page, 'Agent', 'Agent')
+    await tryByKeys(page, door, 200, { harness: wordy.id, kind: 'answers' }, TRIAL_SAYS.answers(wordy.name))
+    expect(await dialogStands(page)).toEqual(IN_ITS_PLACE)
+    expect((await buttonStands(page)).whole).toBe(true)
+    counted['a name of 306 letters'] = await linesOf(triedLines(page))
+    await testInfo.attach(`lines-${shell}`, { body: JSON.stringify(counted), contentType: 'application/json' })
+    expect(door.posts).toHaveLength(4)
     expect(errors).toEqual([])
   })
 }

@@ -193,10 +193,11 @@ describe('what was carried out before the bound is carried out with it', () => {
     expect(work()).toBeLessThan(SPOT_WORK_AT_MOST / 20)
   })
 
+  // The row counts work and not seconds: on a busy machine it has run past the usual two minutes, so it has a bound of its own.
   it('5,000 shapes, each followed by a connector to it, on a drawing of 5: a hundredth of the bound', () => {
     expect(Object.keys(carriedOut(standing(5), paired(5_000)).edges)).toHaveLength(5_000)
     expect(work()).toBeLessThan(SPOT_WORK_AT_MOST / 100)
-  })
+  }, 600_000)
 
   it('5,000 shapes, each followed by a rename, on an empty drawing: under two thirds of the bound', () => {
     expect(Object.keys(carriedOut(createDocument('Pairs'), pairs('a', 5_000, LEAVES_FOOTPRINTS.rename)).nodes)).toHaveLength(5_000)

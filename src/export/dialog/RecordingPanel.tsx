@@ -14,9 +14,10 @@ export interface RecordingPanelProps {
 /**
  * The right-hand side of the Export window on "The recording": the drawing the take is of, the film as it will
  * be made, said before it is made, its size and, for a take that holds where the pointer went, the tick
- * Pointer; under it, for a take whose drawing showed its grid or that holds a selected shape or connector, a
- * shape or a connector that was under the pointer or a picked loop, the one tick of
- * the tools of the canvas, named for what a film of this take can show: Grid, Handles, or Handles and grid;
+ * Pointer; under it, for a take whose drawing showed its grid, that holds a selected shape or connector, a
+ * shape or a connector that was under the pointer or a picked loop, or that stood in the 3D view, the one tick
+ * of the tools of the canvas, named for what a film of this take can show: Grid, Handles, Handles and grid, or
+ * View cube for a take in the 3D view that holds nothing else (the handles are also those of a picked loop);
  * and last, for a take in which a phase held the stage or a command was chosen, the tick of the labels, named
  * for what they say: Phase name, Commands, or Phase name and commands. Red is for what stops the button: the
  * last attempt that failed, or why the kind in hand cannot be made.

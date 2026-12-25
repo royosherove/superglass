@@ -344,7 +344,9 @@ chosen. The same three selects are reached from:
   does when the chat is first shown, the part asks the server for none: it has one button, **Look for agents**,
   and looks when a person presses it; where the agent in use cannot answer yet and the server lists commands
   that are left to run, the part shows each on a line with a button that copies it (none for an agent that is
-  not installed and has no command that installs it);
+  not installed and has no command that installs it), and where the server says that it tries agents, a button
+  **Try it** beside the list of agents asks it, at a press and never by itself, to start the agent in use once
+  for one short question; the part then says that the agent answers, or why not in one sentence;
 - an empty chat while the agent in use cannot answer, which says so and that the agent is changed above.
 
 **Choosing moves nothing.** Whatever agent, model or effort is chosen, everything in the chat stands where it
@@ -1286,7 +1288,8 @@ output. Its program is started in a folder of its own that is removed afterwards
 and without the app's address, and nothing is kept: no chat, no file. An id the server does not know gets
 `400` (`unknown-harness`). Like a message of the chat, a trial is answered for the app's own page and for
 programs on this computer, and it starts the real agent program, so it uses a little of the person's
-subscription or tokens. `superglass doctor --try-agent` asks for one ([cli.md](cli.md)).
+subscription or tokens. `superglass doctor --try-agent` asks for one ([cli.md](cli.md)), and so does **Try it**
+in Settings, under **Agent**, **Connections**, at a press.
 
 ### `POST /api/agent/chats/:chatId/turns`
 

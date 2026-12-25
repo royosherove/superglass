@@ -271,8 +271,8 @@ const REGISTRY: Sample[] = [
     description:
       "A handbook team's page line, drawn from a factory folder in the Open Factory Spec: five stages, two gates, four workers, a scorer and a benchmark.",
     category: 'factory-specs',
-    // Four sheets and a kept diagram file, as the ticket line: it opens in 3D for the same reasons.
-    opens: { mode: '3d' },
+    // Four sheets and a kept diagram file, as the ticket line: it opens in 3D. Its view Overview is laid over the kept drawing and looks from a little higher and nearer than the stage frames it, so every name and sign can be read.
+    opens: { mode: '3d', view: 'Overview' },
     build: inTheme(FACTORY_FOLDER_EXAMPLES.pageLine.build),
   },
   {

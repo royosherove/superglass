@@ -14,7 +14,7 @@ ai-software-factory/opens as the stage finds it
 abstract-one-station/opens 3d, Overview
 abstract-factory/opens as the stage finds it
 open-factory-ticket-line/opens 3d
-open-factory-page-line/opens 3d
+open-factory-page-line/opens 3d, Overview
 whiteboard-workflow/opens as the stage finds it
 layered-system/opens as the stage finds it
 bike-share-at-night/opens 2d

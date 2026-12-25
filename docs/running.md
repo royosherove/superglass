@@ -347,7 +347,8 @@ kept in `.chats`). `doctor` and `start` print no variable's value.
 
 Every message to the agent uses your subscription or your tokens, exactly as if you had typed it into the
 agent yourself. `doctor` never sends one unless you ask it to: `npx superglass doctor --try-agent` sends one
-short question ([Does it work](#does-it-work)).
+short question ([Does it work](#does-it-work)). In the app, **Try it** in Settings, under **Agent**,
+**Connections**, asks the same one question.
 
 Speech: the app's server passes what a person says to a Whisper server you run beside it; it starts none.
 Set SUPERGLASS_HEAR_URL to its address: whisper.cpp's `whisper-server` (…/inference) or a server with OpenAI's

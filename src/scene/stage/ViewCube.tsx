@@ -1,9 +1,10 @@
 import { GizmoHelper, GizmoViewcube } from '@react-three/drei'
-import { useStore, useThree } from '@react-three/fiber'
+import { useFrame, useStore, useThree } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { inkFor, isDark, mix, selectionColor } from '../../model/colors'
+import { canvasToolsFilmed } from '../../store/canvasToolsHidden'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { LABEL_FONT_FAMILY } from '../fonts'
@@ -11,7 +12,7 @@ import { interaction } from '../interaction'
 import { handedToTheStage, stageIsAReaders } from '../readersStage'
 import { useGraphicsEpoch } from '../stageSurface'
 import { DRAG_THRESHOLD } from './constants'
-import { cubeShown, cubeStands } from './cubeShown'
+import { cubeDrawn, cubePassInFilm, cubeStands } from './cubeShown'
 import { getRig } from './Rig'
 
 const FACE_FONT_SIZE = 26
@@ -22,6 +23,34 @@ const TURN_PER_PIXEL = 0.6
 /** After the graphics have come back from a crash, the stage is drawn again this long afterwards (milliseconds). */
 const SETTLE_FRAMES_MS = [100, 300, 800, 2000]
 
+/** The ray test of a part of the cube while a film draws it: it answers nothing. */
+const NO_RAY: THREE.Object3D['raycast'] = () => {}
+const cameraTurn = new THREE.Matrix4()
+
+/** The camera of the pass that draws the cube: the helper lays it beside its group, in a scene of its own. */
+function passCamera(cube: THREE.Object3D): THREE.OrthographicCamera | undefined {
+  return cube.parent?.parent?.children.find((one): one is THREE.OrthographicCamera => (one as THREE.OrthographicCamera).isOrthographicCamera === true)
+}
+
+/**
+ * Lays the pass that draws the cube for a film of this size on a stage of this size (`cubePassInFilm`), or as the
+ * helper laid it where no film is made (`film` null); answers whether the pass is squeezed now. A pass that is
+ * not squeezed and need not be is not touched.
+ */
+function layPass(cube: THREE.Object3D | null, stage: { width: number; height: number }, film: { width: number; height: number } | null, squeezed: boolean): boolean {
+  const squeeze = film && cubePassInFilm(stage, film)
+  const squeezes = !!squeeze && (squeeze.x !== 1 || squeeze.y !== 1)
+  const pass = (squeezes || squeezed) && cube ? passCamera(cube) : undefined
+  if (!pass) return squeezed
+  pass.updateProjectionMatrix()
+  if (squeezes) {
+    pass.projectionMatrix.elements[0] *= squeeze.x
+    pass.projectionMatrix.elements[5] *= squeeze.y
+    pass.projectionMatrixInverse.copy(pass.projectionMatrix).invert()
+  }
+  return squeezes
+}
+
 /**
  * The view cube: a small cube in a corner of the 3D view that shows which way the camera faces, takes it to
  * a face, edge or corner when clicked, and turns the view when dragged.
@@ -29,17 +58,30 @@ const SETTLE_FRAMES_MS = [100, 300, 800, 2000]
  * drei's GizmoHelper draws it and keeps it turned with the camera, but its own "fly to this side" animation
  * assumes orbit controls (it rolls the camera's up vector and measures distance from the world origin). The clicks
  * are therefore routed to the rig, which knows how to get there.
+ *
+ * The film of a recording that asked to show the tools of the canvas draws the cube in its pictures of the 3D
+ * view, turned as the camera of each picture. There it is a picture: no ray finds it, so it takes no press, lights
+ * no face and sets no cursor. Its faces are painted once a film: it stays mounted from the first picture of the
+ * 3D view to the end of the film, and is hidden in the pictures of the flat view. In a film of another shape
+ * than the stage it stands in the corner of the stage inside the film (`cubePassInFilm`).
  */
 export function ViewCube() {
-  // In the 3D view, and in no picture: not while one is made, nor while someone presents (cubeShown.ts, which says its corner too).
-  const wanted = useUI(cubeShown)
+  // In the 3D view, and in no picture but those of the film that asked for the tools of the canvas (cubeShown.ts, which says its corner too).
+  const wanted = useUI(cubeDrawn)
+  const filmed = useUI(canvasToolsFilmed)
+  // A film keeps the cube that one of its pictures drew, to its end.
+  const [kept, setKept] = useState(false)
+  const keeps = filmed && (kept || wanted)
+  if (keeps !== kept) setKept(keeps)
   const stands = cubeStands(useThree((s) => s.size))
-  const shown = wanted && stands !== null
+  const shown = (wanted || keeps) && stands !== null
   const background = useDoc((s) => s.doc.settings.background)
   const store = useStore()
   const group = useRef<THREE.Group>(null)
   // The press in progress (or the last one) turned the view: it was a drag, whatever the click that follows says.
   const turned = useRef(false)
+  // Whether the pass that draws the cube is squeezed now, for the film that is made (`layPass`).
+  const squeezed = useRef(false)
   const font = useFaceFont()
   const colors = useMemo(() => cubeColors(background), [background])
   // The faces are painted into canvases once and kept. A crash of the graphics process empties every canvas, so
@@ -61,16 +103,40 @@ export function ViewCube() {
   useEffect(
     () =>
       useUI.subscribe((s) => {
-        if (group.current) group.current.visible = cubeShown(s)
+        if (group.current) group.current.visible = cubeDrawn(s)
+        // A film that ended, was stopped or failed leaves the pass as the helper laid it, with no frame drawn in between.
+        if (!canvasToolsFilmed(s)) squeezed.current = layPass(group.current, store.getState().size, null, squeezed.current)
       }),
-    [],
+    [store],
   )
+  // Before each frame is drawn: whether the cube is in it, and in a film its turn and its place. The helper turns
+  // the cube from the matrix of the camera, which is made anew from where the camera stands only when a scene is
+  // drawn: for a film, whose camera stands otherwise in every picture, it is brought up to date here, and the cube
+  // turned from it. The drawing buffer has the size of the film while one is made: the pass is laid for that size.
+  useFrame((root) => {
+    const cube = group.current
+    if (!cube) return
+    const ui = useUI.getState()
+    const filming = canvasToolsFilmed(ui)
+    cube.visible = cubeDrawn(ui)
+    squeezed.current = layPass(cube, root.size, filming ? root.gl.domElement : null, squeezed.current)
+    if (!cube.visible || !filming) return
+    root.camera.updateMatrixWorld()
+    cube.parent?.quaternion.setFromRotationMatrix(cameraTurn.copy(root.camera.matrix).invert())
+  })
+  // In a film no ray finds the cube; the cube of a person answers again when the film has ended.
+  useLayoutEffect(() => {
+    group.current?.traverse((part) => {
+      if (filmed) part.raycast = NO_RAY
+      else delete (part as Partial<THREE.Object3D>).raycast
+    })
+  }, [filmed, shown, epoch])
   // The cube is clickable; say so. (An empty value hands the cursor back to whatever the stage element asks for.)
   const setCursor = (cursor: string) => {
     store.getState().gl.domElement.style.cursor = cursor
   }
   // A cube that goes from under the pointer hears no leave: the cursor goes with it.
-  useEffect(() => () => void (store.getState().gl.domElement.style.cursor = ''), [store, shown])
+  useEffect(() => () => void (store.getState().gl.domElement.style.cursor = ''), [store, shown, filmed])
 
   // drei draws each face's label into a canvas texture and never lets go of it. The cube is taken down for every
   // capture and every switch to the flat view, and redrawn for a new font or background: free what it leaves.
@@ -87,7 +153,7 @@ export function ViewCube() {
     return () => {
       for (const map of maps) map.dispose()
     }
-  }, [shown, font, colors, epoch])
+  }, [shown, font, colors, epoch, filmed])
 
   if (!shown || !stands) return null
 
@@ -152,8 +218,9 @@ export function ViewCube() {
         <mesh visible={false} scale={SENSOR_SIZE} onPointerOver={() => setCursor('pointer')} onPointerOut={() => setCursor('')}>
           <boxGeometry />
         </mesh>
+        {/* Made anew where a film begins and where it ends: a face that the pointer lit before is not in the film, nor left lit after it. */}
         <GizmoViewcube
-          key={epoch}
+          key={`${epoch}:${filmed}`}
           font={font}
           color={colors.face}
           textColor={colors.text}

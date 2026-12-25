@@ -2,7 +2,7 @@ import { show } from '../api/fields'
 import { counted } from '../extend/packs/leftSays'
 import { formatCount } from '../factory/words'
 import { UNNAMED } from './fields'
-import type { FolderByHand, HandNotWritten, HandRefused, NotYet } from './folderByHand'
+import type { FolderByHand, HandNotWritten, HandRefused } from './folderByHand'
 import { FACTORY_FOLDER_LIMITS } from './limits'
 import type { FactoryFolderLimits } from './limits'
 import { findingSaid } from './schema/says'
@@ -18,13 +18,6 @@ import { acrossFindingSaid, filesRefusedSaid, firstNotWritten, KEPT_FOLDER, name
  * way and what to change in the drawing. Like the maker, this file reads the copied schemas, so the folder's
  * index does not hand it on: a command imports it itself.
  */
-
-/** The kinds of shape, as a refusal names one of which no file is written yet. */
-const KIND_SAID: Record<NotYet, string> = {
-  automation: 'an automation',
-  scorer: 'a scorer',
-  benchmark: 'a benchmark',
-}
 
 /**
  * One thing that stands in the way, on one line. `command`: the command as the person types it, for the
@@ -58,15 +51,16 @@ export function handRefusedSaid(one: HandRefused, command: string, limits: Facto
       return `${shape}: its harness lacks ${fact}. Add that fact, or name a model alone.`
     case 'otherVersion':
       return `${shape}: ${fact} is not ${SPEC.version}, the one version that is written. Clear that fact.`
-    case 'notWrittenYet':
-      if ('fact' in one) return `${shape}: ${fact} names another part of the factory, and none is written yet. Clear that fact.`
-      return `${shape}: ${KIND_SAID[one.kind]} is not written yet. Take the shape out of the drawing.`
     case 'runnerLinesMany':
       return `${shape}: more than one line to a runner. A shape runs on one runner: keep one line.`
     case 'notWholeNumber':
       return `${shape}: ${fact} is no whole number from 1 up, of nine digits at most. Type one, such as 4.`
     case 'notTrueOrFalse':
       return `${shape}: ${fact} says neither true nor false. Type one of the two words.`
+    case 'notNumberToOne':
+      return `${shape}: ${fact} is no number from 0 to 1. Type one in digits, such as 0.8.`
+    case 'notNumberToHundred':
+      return `${shape}: ${fact} is no number from 0 to 100. Type one in digits, such as 12.5.`
     case 'linuxNoImage':
       return `${shape}: a runner of Linux with no dockerImage. Give it that fact, or say another os.`
     case 'factOfOtherSystem':
@@ -79,6 +73,28 @@ export function handRefusedSaid(one: HandRefused, command: string, limits: Facto
       return `${shape}: a skill with no description. Give it the fact description: when a worker uses it.`
     case 'skillWorkersMany':
       return `${shape}: more than one line from a worker to this skill. Keep one, or none for all workers.`
+    case 'factNotSaid':
+      return `${shape}: no ${fact}. Its file needs that fact: type it in the card of the shape.`
+    case 'triggersNotRead':
+      return `${shape}: ${fact} does not read. Type each as: github issue_labeled; schedule cron_fired (0 9 * * 1)`
+    case 'labelsNotRead':
+      return `${shape}: ${fact} does not read. Type two or more, each with a score from 0 to 1: pass 1; fail 0`
+    case 'labelsOneSide':
+      return `${shape}: its labels all pass or all fail. One scores at passingScore or above, one below.`
+    case 'startsNothing':
+      return `${shape}: no line says what this automation starts. Draw one to the start, a stage or a worker.`
+    case 'startsMany':
+      return `${shape}: more than one line says what this automation starts. It starts one thing: keep one.`
+    case 'notWithStage':
+      return `${shape}: starts a stage, which takes no ${fact} beside it. Take that out, or start a worker.`
+    case 'judgesNothing':
+      return `${shape}: nothing says what it judges. Draw a line to a worker or to a stage, or say scopeMode.`
+    case 'judgesMixed':
+      return `${shape}: says in more than one way what it judges. Keep workers, or stages, or scopeMode alone.`
+    case 'judgesTwice':
+      return `${shape}: two lines from this scorer to one shape. A shape is judged once: keep one line.`
+    case 'benchmarkLinesMany':
+      return `${shape}: more than one line from this benchmark. It judges one worker or one stage: keep one.`
     case 'noStart':
       return 'The drawing has stages and no Blueprint start. Add one, with a line to the first stage.'
     case 'noEnd':
@@ -204,6 +220,8 @@ export function handNotWrittenSaid(one: HandNotWritten): string {
       return `Not written: the words on ${counted(one.lines, 'line')} to a worker. Such a line says who does a stage, and no more.`
     case 'wordsToPart':
       return `Not written: the words on ${counted(one.lines, 'line')} to a runner or to a skill. Such a line says which one, and no more.`
+    case 'wordsFromPart':
+      return `Not written: the words on ${counted(one.lines, 'line')} to what is started or judged. Such a line says which, and no more.`
     case 'endNames':
       return `Not written: the name of ${counted(one.shapes, 'shape')}. A start and an end are read back as ${UNNAMED.start} and ${UNNAMED.end}.`
     case 'noRepository':

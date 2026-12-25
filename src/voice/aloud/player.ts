@@ -3,7 +3,9 @@
  * one before it, so nothing ever waits behind a line that is still said. `stop` is silence at once, and is told
  * as an end, never as a fault. NO VOICE SPEAKS A LINE THAT THE PLAYER NO LONGER KNOWS OF: a voice that has not
  * begun a line within `BEGINS_WITHIN_MS` is silenced and the line told as failed, and a line that neither ends
- * nor fails within `longestMs` of its beginning is silenced and told as ended.
+ * nor fails within `longestMs` of its beginning is silenced and told as ended. A line with a speaker of its own
+ * is told as failed at that bound: such a speaker begins a line when it asks for its sound, so a line that is
+ * still not over then is one whose sound never came.
  */
 
 /** What becomes of a line: the voice began it; it ended, or was silenced; the browser refused to speak; the voice failed. */
@@ -77,7 +79,7 @@ export function createPlayer({ speaker, setTimeout, clearTimeout }: PlayerDeps):
         if (line.began) return
         line.began = true
         clearTimeout(line.bound)
-        line.bound = within(longestMs(text), 'ended')
+        line.bound = within(longestMs(text), by === speaker ? 'ended' : 'failed')
         tell(news)
       }
       const line: NonNullable<typeof said> = { tell, bound: null, began: false, by }

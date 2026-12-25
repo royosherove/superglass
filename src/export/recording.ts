@@ -35,6 +35,8 @@ import type { VideoFormat, VideoPlan } from './video'
  * take in which the drawing showed its grid, as the canvas draws it. And for each picture the film lays what the
  * take held selected at that millisecond in a field of its own (`filmSelection`), which the outline of a shape
  * and the handles read: the selection of the person is never written by a film and is in no picture of it.
+ * The handles of the loop that the film laid as picked read the same store at rest, and the view cube reads it
+ * for the pictures of the 3D view (../scene/stage/cubeShown.ts): the film lays nothing more for either.
  *
  * THE POINTER AND THE LABEL ARE DRAWN ON A COPY. Where the pointer is asked for and the take holds where a hand
  * moved it, or labels are asked for and the take says one (./filmLabel.ts), each picture is copied to a canvas
@@ -251,8 +253,9 @@ function asClip(plan: TakeFilmPlan): VideoPlan {
  * track and no sound, or a GIF that loops. With `pointer` it shows the pointer of the take as a drawn arrow, with
  * a ring at a press; a take that holds no pointer gives the film that it gives without. With `canvasTools` it
  * shows the grid where the drawing of the take showed its grid, the outline and the handles of what the take
- * held selected, the highlight of the shape or the connector that was under the pointer, and the picked loop in
- * the colour of a selection with the ring of its shape. With `labels` it writes, on a panel at the bottom of each picture in which a phase held the
+ * held selected, the highlight of the shape or the connector that was under the pointer, the picked loop in
+ * the colour of a selection with the ring of its shape and its handles, and the view cube in the pictures of the
+ * 3D view, in the corner of the stage as the film holds it. With `labels` it writes, on a panel at the bottom of each picture in which a phase held the
  * stage, the name of that phase and its place among the phases, and in the pictures after a command was chosen
  * the title of that command and its group; a take that says no label gives the film that it gives without. Rejects with a sentence where the take is no film of that kind, where
  * this browser cannot write the kind, where another drawing has taken the stage since the press or

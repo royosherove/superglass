@@ -63,8 +63,8 @@ describe('the row that has the last answer read once by the speech service', () 
     expect(NO_SERVICE.match(/[.!?]/g)).toEqual(['.'])
   })
 
-  it('is a row of the list of commands alone, of the hand of the person: no menu holds it and no agent runs it', () => {
+  it('is a row of the list of commands alone and stays with the person, because it sends a request: no menu holds it and no agent runs it', () => {
     expect(staticCommandIds()).not.toContain(ANSWER_ONCE)
-    expect(agentWayOf(ANSWER_ONCE)).toEqual({ person: 'hand' })
+    expect(agentWayOf(ANSWER_ONCE)).toEqual({ person: 'sends' })
   })
 })

@@ -43,8 +43,19 @@ const REFUSED: Array<[one: HandRefused, sentence: string]> = [
   [{ why: 'secondStart', shape: 'Side-door' }, 'Side-door: a second Blueprint start. A workflow has one: delete this shape.'],
   [{ why: 'secondEnd', shape: 'Shelf' }, 'Shelf: a second Blueprint end. A workflow has one: delete this shape.'],
   [{ why: 'noStage', shape: 'Start' }, 'Start: a start, an end or a gate with no stage. Add a Blueprint stage, or delete this shape.'],
-  [{ why: 'notWrittenYet', shape: 'Early-bell', kind: 'automation' }, 'Early-bell: an automation is not written yet. Take the shape out of the drawing.'],
-  [{ why: 'notWrittenYet', shape: 'Mixer', fact: 'runner' }, 'Mixer: runner names another part of the factory, and none is written yet. Clear that fact.'],
+  [{ why: 'notNumberToOne', shape: 'Taster', fact: 'passingScore' }, 'Taster: passingScore is no number from 0 to 1. Type one in digits, such as 0.8.'],
+  [{ why: 'notNumberToHundred', shape: 'Taster', fact: 'samplingRate' }, 'Taster: samplingRate is no number from 0 to 100. Type one in digits, such as 12.5.'],
+  [{ why: 'factNotSaid', shape: 'Early-bell', fact: 'triggers' }, 'Early-bell: no triggers. Its file needs that fact: type it in the card of the shape.'],
+  [{ why: 'triggersNotRead', shape: 'Early-bell', fact: 'triggers' }, 'Early-bell: triggers does not read. Type each as: github issue_labeled; schedule cron_fired (0 9 * * 1)'],
+  [{ why: 'labelsNotRead', shape: 'Taster', fact: 'labels' }, 'Taster: labels does not read. Type two or more, each with a score from 0 to 1: pass 1; fail 0'],
+  [{ why: 'labelsOneSide', shape: 'Taster' }, 'Taster: its labels all pass or all fail. One scores at passingScore or above, one below.'],
+  [{ why: 'startsNothing', shape: 'Early-bell' }, 'Early-bell: no line says what this automation starts. Draw one to the start, a stage or a worker.'],
+  [{ why: 'startsMany', shape: 'Early-bell' }, 'Early-bell: more than one line says what this automation starts. It starts one thing: keep one.'],
+  [{ why: 'notWithStage', shape: 'Early-bell', fact: 'model' }, 'Early-bell: starts a stage, which takes no model beside it. Take that out, or start a worker.'],
+  [{ why: 'judgesNothing', shape: 'Taster' }, 'Taster: nothing says what it judges. Draw a line to a worker or to a stage, or say scopeMode.'],
+  [{ why: 'judgesMixed', shape: 'Taster' }, 'Taster: says in more than one way what it judges. Keep workers, or stages, or scopeMode alone.'],
+  [{ why: 'judgesTwice', shape: 'Taster' }, 'Taster: two lines from this scorer to one shape. A shape is judged once: keep one line.'],
+  [{ why: 'benchmarkLinesMany', shape: 'Bake-off' }, 'Bake-off: more than one line from this benchmark. It judges one worker or one stage: keep one.'],
   [{ why: 'notOfThePack', shape: 'Flour-store' }, 'Flour-store: not a shape of the pack Open Factory Spec. Take it out of the drawing.'],
   [{ why: 'diagramInside', shape: 'Packer' }, 'Packer: holds a diagram inside, which is not written yet. Take that diagram out.'],
   [{ why: 'nameEmpty', shape: '' }, '"": a name with no letter. Give the shape a name.'],
@@ -98,6 +109,7 @@ const NOT_WRITTEN: Array<[one: HandNotWritten, sentence: string]> = [
   [{ why: 'lines', lines: 4 }, 'Not written: 4 lines between shapes. They say no part of a workflow: they stay in the drawing.'],
   [{ why: 'wordsToWorker', lines: 2 }, 'Not written: the words on 2 lines to a worker. Such a line says who does a stage, and no more.'],
   [{ why: 'wordsToPart', lines: 3 }, 'Not written: the words on 3 lines to a runner or to a skill. Such a line says which one, and no more.'],
+  [{ why: 'wordsFromPart', lines: 2 }, 'Not written: the words on 2 lines to what is started or judged. Such a line says which, and no more.'],
   [{ why: 'endNames', shapes: 1 }, 'Not written: the name of 1 shape. A start and an end are read back as Start and End.'],
   [{ why: 'noRepository' }, 'Not written: a repository. The drawing names none: add yours in factory.yaml.'],
 ]
@@ -115,7 +127,7 @@ describe('what stands in the way of a factory that was drawn by hand', () => {
   })
 
   it('has a sentence for each of the kinds that the maker keeps', () => {
-    expect(new Set(REFUSED.map(([one]) => one.why)).size).toBe(65)
+    expect(new Set(REFUSED.map(([one]) => one.why)).size).toBe(77)
   })
 
   it('gives each new sentence 90 letters of its own at the most, and counts the ones of today', () => {
@@ -131,7 +143,7 @@ describe('what stands in the way of a factory that was drawn by hand', () => {
     // With one plain name of 60 letters a new sentence is 150 at the most: two lines of a terminal of 80 columns.
     const long = 'M'.repeat(60)
     expect(said({ why: 'tooLarge', shape: long })).toHaveLength(60 + 85)
-    expect(NOT_WRITTEN.map(([one, sentence]) => ownLetters(one, sentence))).toEqual([81, 60, 101, 94, 94, 101, 84, 77])
+    expect(NOT_WRITTEN.map(([one, sentence]) => ownLetters(one, sentence))).toEqual([81, 60, 101, 94, 94, 101, 100, 84, 77])
     expect(handNotWrittenSaid({ why: 'noField', states: 1000, accountIds: 1000 })).toHaveLength(140)
     expect(handNotWrittenSaid({ why: 'noPlace', shape: long, fact: 'f'.repeat(60) })).toHaveLength(201)
   })
@@ -156,13 +168,13 @@ describe('what stands in the way of a factory that was drawn by hand', () => {
   })
 
   it('answers --json with the kind, the shape, the fact and the sentence of each thing, and nothing that a check found as it found it', () => {
-    const kept = [REFUSED[6], REFUSED[63], REFUSED[68], REFUSED[4]].map(([one]) => one)
+    const kept = [REFUSED[6], REFUSED[74], REFUSED[79], REFUSED[4]].map(([one]) => one)
     expect(handRefusedAnswer({ found: 30, kept }, COMMAND)).toEqual({
       found: 30,
       things: [
         { kind: 'workerSaysForeman', shape: 'Mixer', fact: 'workerRole', sentence: REFUSED[6][1] },
-        { kind: 'looksSecret', shape: 'Mixer', sentence: REFUSED[63][1] },
-        { kind: 'spec', shape: 'Bread-line', sentence: REFUSED[68][1] },
+        { kind: 'looksSecret', shape: 'Mixer', sentence: REFUSED[74][1] },
+        { kind: 'spec', shape: 'Bread-line', sentence: REFUSED[79][1] },
         { kind: 'noForeman', sentence: REFUSED[4][1] },
       ],
     })

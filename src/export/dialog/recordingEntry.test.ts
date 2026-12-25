@@ -497,6 +497,61 @@ describe('the tick of the tools of the canvas for a take that holds a selected s
     expect(asked).toEqual([{ kind: 'webm', size: 'recorded', canvasTools: true }])
   })
 
+  /** A take that stood in the 3D view at the press, and one that turned to it later, on a drawing with no grid; nothing selected or pointed at. */
+  const IN_3D: Take = { ...stillTake(BARE), look: { flat: false, projection: 'perspective' } }
+  const TURNED_TO_3D: Take = { ...stillTake(BARE), looks: [{ ms: 300, is: { flat: false, projection: 'perspective' } }] }
+  const CUBE_HINT = 'Draws the view cube where the recording showed it.'
+  const GRID_HINT_WITH_CUBE = 'Draws the grid and view cube where the recording showed them.'
+  const HANDLES_HINT_WITH_CUBE = 'Draws the view cube and handles of what you pointed at or selected.'
+  const BOTH_HINT_WITH_CUBE = 'Draws the grid, the view cube and what you pointed at or selected.'
+
+  it.each([
+    ['nothing else', false, false, false, 'View cube', CUBE_HINT],
+    ['a grid', true, false, false, 'Grid', GRID_HINT_WITH_CUBE],
+    ['something selected', false, true, false, 'Handles', HANDLES_HINT_WITH_CUBE],
+    ['something pointed at', false, false, true, 'Handles', HANDLES_HINT_WITH_CUBE],
+    ['something selected and something pointed at', false, true, true, 'Handles', HANDLES_HINT_WITH_CUBE],
+    ['a grid and something selected', true, true, false, 'Handles and grid', BOTH_HINT_WITH_CUBE],
+    ['a grid and something pointed at', true, false, true, 'Handles and grid', BOTH_HINT_WITH_CUBE],
+    ['a grid, something selected and something pointed at', true, true, true, 'Handles and grid', BOTH_HINT_WITH_CUBE],
+  ])('names the view cube in its hint for a take that stood in the 3D view and holds %s', (_, grid, selected, hover, word, hint) => {
+    expect(toolsTickSays(grid, selected, hover, true)).toEqual({ word, hint })
+    expect(toolsTickSays(grid, selected, hover, true)).toBe(toolsTickSays(grid, selected, hover, true))
+  })
+
+  it('says the four hints of the view cube in 50, 61, 67 and 66 letters: the one under Grid in 64 at the most, and none longer than the longest hint of the window', () => {
+    expect([CUBE_HINT.length, GRID_HINT_WITH_CUBE.length, HANDLES_HINT_WITH_CUBE.length, BOTH_HINT_WITH_CUBE.length]).toEqual([50, 61, 67, 66])
+    expect(GRID_HINT_WITH_CUBE.length).toBeLessThanOrEqual(64)
+  })
+
+  it('reads as before for a take that never stood in the 3D view: the same words for each of the eight takes', () => {
+    for (const grid of [false, true]) for (const selected of [false, true]) for (const hover of [false, true]) expect(toolsTickSays(grid, selected, hover, false)).toBe(toolsTickSays(grid, selected, hover))
+  })
+
+  it.each([
+    ['stood in the 3D view at the press', IN_3D],
+    ['turned to the 3D view at a later look', TURNED_TO_3D],
+  ])('goes into the film of a take that %s and holds nothing else, and the browser keeps it under the word that the tick Grid is kept by', async (_, take) => {
+    const asked = saves()
+    inHand(take)
+    await saveRecording({ kind: 'gif', size: 'recorded' })
+    useRecordingEntry.getState().setCanvasTools(true)
+    await saveRecording({ kind: 'gif', size: 'fullHd' })
+    expect(asked).toEqual([
+      { kind: 'gif', size: 'recorded' },
+      { kind: 'gif', size: 'fullHd', canvasTools: true },
+    ])
+    expect(JSON.stringify(kept())).toBe(JSON.stringify({ kind: 'gif', size: 'fullHd', canvasTools: true }))
+  })
+
+  it('is on for a take in the 3D view that holds nothing else where the browser kept the tick on: one tick, one kept word', async () => {
+    const asked = saves()
+    useExportSettings.getState().keepRecording({ kind: 'webm', size: 'recorded', canvasTools: true })
+    inHand(IN_3D)
+    await saveRecording({ kind: 'webm', size: 'recorded' })
+    expect(asked).toEqual([{ kind: 'webm', size: 'recorded', canvasTools: true }])
+  })
+
   it('is no part of the film of a take whose hover holds only that the pointer left, on a drawing with no grid, and what the browser held of it stays', async () => {
     const asked = saves()
     useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd', canvasTools: true })

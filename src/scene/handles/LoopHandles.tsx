@@ -3,6 +3,7 @@ import type { HomeLoopTrip } from '../../model/homeLoop'
 import { laidHomeLoops } from '../../sim/loopsPlay'
 import type { ID, Vec2 } from '../../model/types'
 import type { RoomBox } from '../../stageRoom/types'
+import { canvasToolsFilmed } from '../../store/canvasToolsHidden'
 import { useDoc } from '../../store/docStore'
 import { useShapesShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
@@ -18,8 +19,9 @@ import { readsPage } from '../stageRoom/room'
 import { Grip } from './Grip'
 import { HANDLING_SAYS } from './edgeDrags'
 import { HOME_LOOP_ENDS, loopEndHandle, loopEndPlaces, startLoopEndDrag } from './loopDrags'
-import { handleFamily, useHandleState } from './handleStore'
-import { LOOP_POINT, loopDotsDrawn, loopPointHandle, removeLoopPoint, startLoopPointDrag, watchLoopPointInHand } from './loopPoints'
+import { handleFamily } from './handleStore'
+import { useHandsDrawn } from './handsDrawn'
+import { LOOP_POINT, loopDotsDrawn, loopPointDots, loopPointHandle, removeLoopPoint, startLoopPointDrag, watchLoopPointInHand } from './loopPoints'
 import { loopPlateStand } from './loopPlate'
 import type { AroundPlate, OnPage, PageBox, PlateStand } from './loopPlate'
 import { loopLinesDrawn, loopTextPlates, loopWidthAtRest, loopWidthHandle, loopWidthSquares, plainWidthByDoubleClick, startLoopWidthDrag, useLoopWidthInHand } from './loopWidth'
@@ -78,6 +80,10 @@ export interface LoopHandlesProps {
  * point of a connector: drag it and the side bends through it; pulled back onto the line, a hollow handle says
  * that letting go removes it; a double click takes the point off (loopPoints.ts). The point in hand wears the
  * larger dot and the ring of a bend point in hand, with the same words beside it.
+ *
+ * In the film of a recording that asked to show the tools of the canvas the loop is the one that the film laid as
+ * picked, and it wears all of these at rest: no carried end, no square, point or hollow handle in hand, none lit
+ * and no plate. A recording holds no hand, so none is read here, and nothing of the person is written or let go of.
  */
 export function LoopHandles({ loopId }: LoopHandlesProps) {
   const doc = useDoc((s) => s.doc)
@@ -86,17 +92,20 @@ export function LoopHandles({ loopId }: LoopHandlesProps) {
   const trip = useLoopArch()
   /** How large the words of a plate are at the text size in use: a plate in sight is placed anew when the choice turns. */
   const plateType = sizesOf(useTextSize().step).sm
-  const carried = useVisuals((s) => (s.homeLoopDraft?.carried?.loopId === loopId ? s.homeLoopDraft.carried : null))
+  /** Whether these are drawn for a film: every hand below is then read at rest. */
+  const filmed = useUI(canvasToolsFilmed)
+  const carried = useVisuals((s) => (!filmed && s.homeLoopDraft?.carried?.loopId === loopId ? s.homeLoopDraft.carried : null))
 
   const shownNodeIds = useUI((s) => s.shownNodeIds)
-  const inHand = useLoopWidthInHand((s) => (s.said?.loopId === loopId ? s.said : null))
+  const inHand = useLoopWidthInHand((s) => (!filmed && s.said?.loopId === loopId ? s.said : null))
   /** Where the hollow handle stands while a dragged point of this loop would go back to the line. */
-  const givenBack = useHandleState((s) => (s.dragging && handleFamily(s.pressed) === LOOP_POINT ? s.givenBack : null))
+  const givenBack = useHandsDrawn((s) => (s.dragging && handleFamily(s.pressed) === LOOP_POINT ? s.givenBack : null))
   /** The point of this loop in hand, while nothing is dragged. */
-  const pointInHand = useHandleState((s) => (!s.dragging && s.loopPointInHand?.loopId === loopId ? s.loopPointInHand : null))
-  useEffect(() => watchLoopPointInHand(loopId), [loopId])
+  const pointInHand = useHandsDrawn((s) => (!s.dragging && s.loopPointInHand?.loopId === loopId ? s.loopPointInHand : null))
+  // The watch names the loop for the keys and lets go of the point that a person has in hand: a film starts none.
+  useEffect(() => (filmed ? undefined : watchLoopPointInHand(loopId)), [loopId, filmed])
   /** The handle under a pointer that presses nothing. */
-  const restsOn = useHandleState((s) => (s.pressed === null ? s.hovered : null))
+  const restsOn = useHandsDrawn((s) => (s.pressed === null ? s.hovered : null))
 
   /** The stand of the plate of the square in hand, which it keeps through the drag for as long as it is free there. */
   const [stood, setStood] = useState<PlateStand | null>(null)
@@ -112,7 +121,8 @@ export function LoopHandles({ loopId }: LoopHandlesProps) {
   const unitsAPixel = pixelScale(tips[0])
   const room = (SIDE_SIZE / 2 + HIT_PAD) * unitsAPixel
   const squares = arched || carried?.at ? [] : loopWidthSquares(doc, laid, loopTextPlates(doc, shownNodeIds, loopId), room)
-  const dots = loopDotsDrawn(loopId)
+  // At work the dots are those that the stage draws now, which go while an end is carried; a film reads the laid loop alone.
+  const dots = !filmed ? loopDotsDrawn(loopId) : arched ? [] : loopPointDots(doc, laid)
   /** What the plate of each square says: of the one in hand what the drag met, of the one under a pointer at rest what it does. */
   const says: Partial<Record<HomeLoopTrip, string>> = inHand
     ? { [inHand.trip]: loopWidthText(inHand.width, inHand.says) }
@@ -190,7 +200,7 @@ export function LoopHandles({ loopId }: LoopHandlesProps) {
           <Readout at={givenBack} text={HANDLING_SAYS.givenBack} />
         </>
       )}
-      {squares.length > 0 && <PageRead />}
+      {squares.length > 0 && !filmed && <PageRead />}
       {squares.map((square) => {
         const { trip: side, onLine, outward, beyond } = square
         const at = { x: onLine.x + outward.x * beyond, y: floor, z: onLine.z + outward.z * beyond }
