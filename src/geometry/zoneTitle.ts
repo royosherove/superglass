@@ -55,6 +55,11 @@ export function roundForTitle(radius: number | undefined): number | undefined {
   return radius !== undefined && radius > OWN_CORNER ? radius : undefined
 }
 
+/** How much rounder than the corner that a zone has by itself the corner is that the zone draws: nothing up to that corner. */
+export function rounderThanOwn(radius: number | undefined): number {
+  return (roundForTitle(radius) ?? OWN_CORNER) - OWN_CORNER
+}
+
 /**
  * Where the title of a zone begins and how much room its lines have. A sign that stands before the title, in the
  * title's row, moves the title east by its own width and a gap, and the lines have that much less room. In a

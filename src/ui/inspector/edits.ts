@@ -2,6 +2,7 @@ import { asideSaid } from '../../api/view'
 import { artworkFor } from '../../art'
 import { clampHeight } from '../../commands/arrange'
 import { transact } from '../../commands/context'
+import { named } from '../../commands/layerSend'
 import { getRoutes } from '../../geometry/routing'
 import { accountIdOf, isAccountId, isAccountZone } from '../../model/accountId'
 import { kindHasBody } from '../../geometry/shapes3d'
@@ -291,7 +292,7 @@ export function moveToLayer(ids: readonly ID[], layerId: ID): void {
   if (targets.length === 0) return
   const ui = useUI.getState()
   if (layer.locked) {
-    ui.toast(`“${layer.name}” is locked. Unlock it to move shapes onto it.`, 'error')
+    ui.toast(`${named(layer)} is locked. Unlock it to move shapes onto it.`, 'error')
     return
   }
   const wasHidden = !layer.visible
@@ -315,7 +316,7 @@ export function moveToLayer(ids: readonly ID[], layerId: ID): void {
       : unrevealedLayerIds().includes(layerId)
         ? ' That layer is not on the stage yet: it appears as you zoom in.'
         : ''
-  ui.toast(`Moved ${targets.length === 1 ? '1 shape' : `${targets.length} shapes`} to “${layer.name}”.${shown}${waiting}`)
+  ui.toast(`Moved ${targets.length === 1 ? '1 shape' : `${targets.length} shapes`} to ${named(layer)}.${shown}${waiting}`)
 }
 
 export function setLocked(ids: readonly ID[], locked: boolean): void {

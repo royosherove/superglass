@@ -1,6 +1,6 @@
 import type PptxGenJS from 'pptxgenjs'
 import { cornerRadius, hexagonInset, parallelogramSkew } from '../../geometry/outline'
-import { cornerArcAt, roundForTitle, zoneTitle } from '../../geometry/zoneTitle'
+import { cornerArcAt, rounderThanOwn, roundForTitle, zoneTitle } from '../../geometry/zoneTitle'
 import { radiusDrawn } from '../../model/radiusWord'
 import type { Color, ID } from '../../model/types'
 import { measureMono } from '../monoWords'
@@ -89,7 +89,7 @@ function adjustment(units: number, m: Mapping): number {
 function addPreset(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink | null): void {
   const own = shape.rotation ? null : shape.label
   addPresetBody(slide, shape, own, m, link)
-  if (shape.label && !own) addTextBox(slide, shape, shape.kind === 'zone' ? titleWithNoRadius(shape, shape.label) : shape.label, m, `${singleLine(shape.name)} (label)`, link)
+  if (shape.label && !own) addTextBox(slide, shape, shape.kind === 'zone' ? levelTitle(shape, shape.label) : shape.label, m, `${singleLine(shape.name)} (label)`, link)
 }
 
 /**
@@ -114,20 +114,65 @@ function arcTaken(zone: FlatShape): number {
 }
 
 /**
- * The title of a turned zone for its level text box, laid as in a zone that says no radius: begun with the arc
- * taken off, and wrapped anew in the room that the arcs of both corners took from its rows.
+ * The text rectangle of the preset `roundRect`: the share of its corner radius by which the rounded rectangle of
+ * a slide holds its own text in from every side.
  */
-function titleWithNoRadius(zone: FlatShape, label: FlatLabel): FlatLabel {
+const ROUND_RECT_TEXT_INSET = 1 - Math.SQRT1_2
+
+/**
+ * How much further in and down the rounded rectangle of a zone holds its own text than that of the same zone
+ * with no radius: nothing up to the corner that a zone has by itself. The sign of the zone and the level title
+ * of a zone turned a quarter stand that much further in and down where the zone has the room (`heldInRoom`):
+ * where the text of the rectangle begins, inside its wall.
+ */
+function heldIn(zone: FlatShape): number {
+  return ROUND_RECT_TEXT_INSET * rounderThanOwn(radiusDrawn('zone', { width: zone.width, depth: zone.height }, { radius: zone.radius }))
+}
+
+/** `held`, or the `room` where that is less, and never under nothing. A room that is no number keeps what is held. */
+function withinRoom(held: number, room: number): number {
+  return room < held ? Math.max(0, room) : held
+}
+
+/**
+ * How far in and down the first thing in the row of a zone's title is held, its sign or else its title: as the
+ * rectangle holds its own text, and at most by half the room that the short side of the zone leaves past the
+ * inset of the title on both sides and the sign: the sign stands no nearer the far edge than the near one. A
+ * level title is held with its sign, so it too begins no nearer the east edge of the zone as it stands than the
+ * north one. A zone barely larger than its sign keeps the sign where it stands with no radius. So does a zone
+ * turned by no quarter turn: its sign and its title lie level, and its wall leans away under them.
+ */
+function heldInRoom(zone: FlatShape): number {
+  if ((zone.rotation || 0) % 90 !== 0) return 0
+  const signWidth = zone.sign ? 2 * zone.sign.radius : 0
+  const { sign: inset, west } = zoneTitle({ width: 0, fontSize: 0 }, signWidth)
+  const room = (Math.min(zone.width, zone.height) - 2 * inset - signWidth) / 2
+  // A turned zone that bears a title has a level one. Turned a quarter, its depth lies where its width lay.
+  const stands = zone.rotation % 180 === 0 ? zone.width : zone.height
+  const titleRoom = zone.rotation && zone.label ? (stands - inset - west) / 2 : room
+  return withinRoom(heldIn(zone), Math.min(room, titleRoom))
+}
+
+/**
+ * The title of a turned zone for its level text box, laid as in a zone that says no radius and, where the zone
+ * is turned a quarter, held in as the rectangle holds its own text: begun with the arc taken off, as far down
+ * as the sign of its row, as much further in where the zone as it stands has that room east of where the title
+ * begins, and wrapped anew in the room of a zone with no radius, as much narrower on each side.
+ */
+function levelTitle(zone: FlatShape, label: FlatLabel): FlatLabel {
   const arc = arcTaken(zone)
-  if (arc === 0) return label
+  const down = heldInRoom(zone)
+  if (arc === 0 && down === 0) return label
   const signWidth = zone.sign ? 2 * zone.sign.radius : 0
   const x = label.x - arc
+  const plain = zoneTitle({ width: 0, fontSize: 0 }, signWidth)
   // The title says how wide the zone stands: it begins this far in from the west edge, which lies half a width west of the middle.
-  const width = 2 * (zoneTitle({ width: 0, fontSize: 0 }, signWidth).west - x)
-  const maxWidth = zoneTitle({ width, fontSize: label.fontSize }, signWidth).width
+  const width = 2 * (plain.west - x)
+  const held = withinRoom(down, width - plain.west)
+  const maxWidth = Math.max(label.fontSize, zoneTitle({ width, fontSize: label.fontSize }, signWidth).width - 2 * held)
   const measure = label.font === 'mono' ? measureMono : measureText
   const lines = wrapText(label.text, maxWidth, label.fontSize, label.bold, { italic: label.italic, measure, wholeWords: label.wholeWords })
-  return { ...label, x, maxWidth, lines, width: blockWidth(lines, label.fontSize, label.bold, label.italic, measure), height: lines.length * label.lineHeight }
+  return { ...label, x: x + held, y: label.y + down, maxWidth, lines, width: blockWidth(lines, label.fontSize, label.bold, label.italic, measure), height: lines.length * label.lineHeight }
 }
 
 function addPresetBody(slide: Slide, shape: FlatShape, label: FlatLabel | null, m: Mapping, link: SlideLink | null): void {
@@ -329,9 +374,11 @@ function addRoundMark(slide: Slide, seat: Seat, mark: RoundMark, name: string, m
 function addZoneSign(slide: Slide, shape: FlatShape, sign: FlatZoneSign, name: string, m: Mapping, pictures: ReadonlyMap<string, string | null>, link: SlideLink | null): void {
   const data = pictures.get(signPictureKey(sign))
   if (!data) return
-  // Seated in the zone as it stands, with the arc of a round corner taken off: beside the title of a slide.
-  const { y, radius } = sign
-  const x = sign.x - arcTaken(shape)
+  // Seated in the zone as it stands, with the arc of a round corner taken off and held in as the title of a slide is: beside it.
+  const held = heldInRoom(shape)
+  const { radius } = sign
+  const x = sign.x - arcTaken(shape) + held
+  const y = sign.y + held
   // The box is counted from the middle of the zone and never turned.
   const frame = frameOf({ ...shape, rotation: 0 }, { minX: x - radius, minY: y - radius, maxX: x + radius, maxY: y + radius }, m)
   slide.addImage({ ...frame, path: `${sign.artwork}.png`, data, objectName: name, altText: sign.says, ...(link ? { hyperlink: { ...link } } : {}) })

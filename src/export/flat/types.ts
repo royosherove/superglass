@@ -266,6 +266,11 @@ export interface FlatZoneSign extends SignMark {
   x: number
   y: number
   radius: number
+  /**
+   * The size of the letters of the zone's title, whether or not a title stands: the rule of the title seated the
+   * sign by them, and what a part of a large drawing keeps of the zone seats it by them again.
+   */
+  letters: number
   /** The picture, with no body: nothing of it takes the zone's colour. */
   art: Artwork
 }

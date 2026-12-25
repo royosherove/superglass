@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- On a PowerPoint slide a zone with a large corner radius keeps its sign inside the round corner,
+  and so does the title of such a zone that is turned by a quarter or a half turn. In a zone with
+  little room beside its sign both move in less. In a zone barely larger than its sign, or turned
+  to any other angle, both stay where they stand with no corner radius.
+- The two messages of Move to layer now shorten a long layer name, as the other messages about
+  layers do.
 - A line that the server sends to a speech service now goes without more kinds of keys and tokens:
   keys of more services, a key hidden behind characters that draw nothing, a long run of letters and
   digits that is no word, and a key split over two lines. One sentence is spoken in their place. This

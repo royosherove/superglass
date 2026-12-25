@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
-import JSZip from 'jszip'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { officialArtReady } from '../art'
 import { createDocument, createNode } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
+import { signCorner, signOnStage, signSeat } from '../scene/cornerMarks/zoneSignRules'
 import { buildFlatDiagram } from './flat/build'
+import { readableParts } from './flat/parts'
 import type { FlatShape } from './flat/types'
 import { buildModel, GLB_SCALE } from './glb'
 import type { LabelPainter } from './glb'
-import { buildPptx } from './pptx'
 import { renderSvg } from './svg'
+import { expectSeats, zoneOnSlides } from './testing/zoneOnSlide'
 
 /*
  * A zone 60 wide and 180 deep with a sign, letters of 14 and a corner radius of half its width has no room for
@@ -21,9 +22,9 @@ import { renderSvg } from './svg'
 const NAME = 'Cold store'
 const [WIDTH, DEPTH, LETTERS] = [60, 180, 14]
 
-function narrow(radius?: number, rotation = 0): ArchDocument {
+function narrow(radius?: number, rotation = 0, name = NAME): ArchDocument {
   const doc = createDocument('Yard')
-  const zone = createNode({ id: 'zone', kind: 'zone', layerId: doc.layers[0].id, label: NAME })
+  const zone = createNode({ id: 'zone', kind: 'zone', layerId: doc.layers[0].id, label: name })
   doc.nodes.zone = { ...zone, size: { ...zone.size, width: WIDTH, depth: DEPTH }, rotation, style: { ...zone.style, fontSize: LETTERS, ...(radius !== undefined && { radius }) }, concept: 'aws-account' }
   return doc
 }
@@ -75,24 +76,45 @@ describe('the sign and the title of a narrow zone with round corners in the file
     expect(shapeOf(narrowBare(20)).label!.x).toBe(shapeOf(narrowBare()).label!.x)
   })
 
-  it('seat the sign of a slide 12 in and 12 down of the zone as it stands and its title 6 past the sign, with no turn, on its side and turned half', async () => {
+  it('seat the sign of a slide where the own text of its rounded rectangle begins and its title 6 past the sign, with no turn, on its side and turned half', async () => {
     for (const turn of [0, 90, 180]) {
-      const zip = await JSZip.loadAsync(await (await buildPptx(narrow(WIDTH / 2, turn), { slideTitles: false })).arrayBuffer())
-      const slide = new DOMParser().parseFromString(await zip.files['ppt/slides/slide1.xml'].async('string'), 'application/xml')
-      const frameOf = (object: Element | undefined): number[] => {
-        const read = (tag: string, attribute: string) => Number(object?.getElementsByTagName(tag)[0]?.getAttribute(attribute) ?? Number.NaN)
-        return [read('a:off', 'x'), read('a:off', 'y'), read('a:ext', 'cx'), read('a:ext', 'cy')]
-      }
-      const named = (name: string) => [...slide.getElementsByTagName('p:sp')].find((one) => one.getElementsByTagName('p:cNvPr')[0]?.getAttribute('name') === name)
-      const zone = frameOf(named(NAME))
-      const unit = zone[2] / WIDTH
-      const [stands, lies] = turn === 90 ? [DEPTH, WIDTH] : [WIDTH, DEPTH]
-      const corner = { x: zone[0] + zone[2] / 2 - (stands * unit) / 2, y: zone[1] + zone[3] / 2 - (lies * unit) / 2 }
-      const sign = frameOf(slide.getElementsByTagName('p:pic')[0])
-      expect([turn, Math.round((sign[0] - corner.x) / unit), Math.round((sign[1] - corner.y) / unit)]).toEqual([turn, 12, 12])
-      // The title of a zone with no turn is the own text of its rectangle, behind a west margin; that of a turned zone is a level text box.
-      const title = turn === 0 ? zone[0] + Number(named(NAME)?.getElementsByTagName('a:bodyPr')[0]?.getAttribute('lIns') ?? Number.NaN) : frameOf(named(`${NAME} (label)`))[0]
-      expect([turn, Math.round((title - sign[0] - sign[2]) / unit)]).toEqual([turn, 6])
+      const [seats] = await zoneOnSlides(narrow(WIDTH / 2, turn), { name: NAME, radius: WIDTH / 2, turn, measure: ['zone', WIDTH] })
+      expect(seats.sign).not.toBeNull()
+      expectSeats(seats, turn, `turned ${turn}`)
+    }
+  })
+
+  /** A slide is fitted to its drawing, so the zone lies on it by what its title reaches past its east edge. */
+  const fromWest = async (doc: ArchDocument, width: number, radius?: number) => (await zoneOnSlides(doc, { name: NAME, radius, turn: 0, measure: ['zone', width] }))[0].fromWest
+
+  it('lie on the slide of the zone with a sign as far from its west edge as is kept here', async () => {
+    expect(await fromWest(narrow(WIDTH / 2), WIDTH, WIDTH / 2)).toBe(5_613_410)
+  })
+
+  it('lie on the slide of the zone 40 wide with no sign where the same zone with no radius lies', async () => {
+    expect(await fromWest(narrowBare(20), 40, 20)).toBe(await fromWest(narrowBare(), 40))
+  })
+
+  it('seat the sign of a zone with no title where the stage seats it, in the whole drawing and in what a part of a large drawing keeps of the zone', () => {
+    const west = (shape: FlatShape) => shape.sign!.x - shape.sign!.radius + shape.width / 2
+    const whole = narrow(WIDTH / 2, 0, '')
+    const { size } = whole.nodes.zone
+    const stage = signOnStage(whole.nodes.zone)!
+    const onStage = signSeat(size, stage.side, signCorner(size, stage.corner), stage.letters).x + WIDTH / 2
+    expect(onStage).toBeGreaterThan(12)
+    expect(onStage).toBeLessThan(18)
+    expect(west(shapeOf(whole))).toBeCloseTo(onStage, 9)
+    // The same zone 4800 deep beside twelve boxes in a column: the frames of the parts cut it along its long side.
+    const tall = narrow(WIDTH / 2, 0, '')
+    tall.nodes.zone = { ...tall.nodes.zone, size: { ...size, depth: 4800 }, position: { ...tall.nodes.zone.position, x: 0, z: 2200 } }
+    for (let at = 0; at < 12; at++) tall.nodes[`box${at}`] = createNode({ id: `box${at}`, kind: 'box', layerId: tall.layers[0].id, label: `Box ${at}`, z: 400 * at })
+    const parts = readableParts(buildFlatDiagram(tall), { width: 12.4, height: 6.15 }, 6 / (15 * 72))
+    const signed = parts.flatMap((part) => part.layers.flatMap((layer) => layer.shapes)).filter((shape) => shape.sign)
+    expect(parts.length).toBeGreaterThan(1)
+    expect(signed.length).toBeGreaterThan(0)
+    for (const kept of signed) {
+      expect(kept.height).toBeLessThan(4800)
+      expect(west(kept)).toBeCloseTo(onStage, 9)
     }
   })
 

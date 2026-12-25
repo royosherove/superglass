@@ -104,6 +104,8 @@ async function carryOver(page: Page, { press, over }: Made): Promise<void> {
 test('a zone dragged onto the sheet of the layer beside joins it with its shapes; Escape, Undo and the key that keeps the layer', async ({ page }) => {
   const errors = await openApp(page, EXAMPLE)
   const made = await splitWithAZone(page)
+  // The split puts a new sheet on its way; this case reads below whether anything is, so it begins at rest.
+  await page.waitForFunction(() => !window.__app.layerMotion.active())
   await settled(page)
   const things = [made.zone, ...made.inside]
   const before = await seen(page, things)

@@ -161,14 +161,21 @@ describe('the sign before the title of a zone with round corners on a slide', ()
     }
   }
 
-  it('stands 12 in and 12 down, and the title 6 past it, at no radius, at 60 and at 200', async () => {
+  it('stands 12 in and 12 down at no radius, and as much further in and down as the rectangle holds its text at 60 and at 200, before a title whose margin stays', async () => {
     const plain = await seatsOf(account())
     const side = 2 * (shapeOf(account()).sign?.radius ?? Number.NaN)
     expect(plain.sign[0]).toBeCloseTo(12, 1)
     expect(plain.sign[1]).toBeCloseTo(12, 1)
     expect(plain.sign[2]).toBeCloseTo(side, 1)
     expect(plain.title).toBeCloseTo(12 + side + 6, 1)
-    expect(await seatsOf(account(60))).toEqual(plain)
-    expect(await seatsOf(account(200))).toEqual(plain)
+    for (const radius of [60, 200]) {
+      const round = await seatsOf(account(radius))
+      // The text rectangle of a rounded rectangle lies 0.29289 of its corner in: of what the corner is rounder than the 14 of a zone.
+      const begins = 12 + 0.29289 * (radius - 14)
+      expect(round.sign[0]).toBeCloseTo(begins, 1)
+      expect(round.sign[1]).toBeCloseTo(begins, 1)
+      expect(round.sign[2]).toBeCloseTo(side, 1)
+      expect(round.title).toBe(plain.title)
+    }
   })
 })

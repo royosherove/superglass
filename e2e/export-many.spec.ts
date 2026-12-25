@@ -311,24 +311,27 @@ test('the preview of a Sankey is drawn as the chosen format saves it: a PDF blen
   await pressChord(page, 'Mod+E', 'windows')
   const dialog = page.getByRole('dialog', { name: 'Export' })
   const row = (format: string) => dialog.locator(`[role="option"][data-format="${format}"]`)
-  /** How many bands the picture on show draws, and how many of them blend two colours. */
+  /**
+   * How many bands the picture on show draws, and how many of them blend two colours. Null where its address can
+   * no longer be read: the window takes an address back the moment the next picture is in, and the poll asks again.
+   */
   const bands = () =>
     dialog.locator('.xd__preview img').evaluate(async (picture) => {
-      const text = await (await fetch((picture as HTMLImageElement).src)).text()
-      return { drawn: text.split('data-band=').length - 1, blended: text.split('<linearGradient').length - 1 }
+      const text = await fetch((picture as HTMLImageElement).src).then((answer) => answer.text()).catch(() => null)
+      return text === null ? null : { drawn: text.split('data-band=').length - 1, blended: text.split('<linearGradient').length - 1 }
     })
   const said = dialog.locator('.xd__preview-lacks')
 
   await row('pdf').locator('.xd__format-name').click()
-  await expect.poll(bands).toEqual({ drawn: 12, blended: 12 })
+  await expect.poll(bands, { message: 'the picture on show is the one a PDF saves' }).toEqual({ drawn: 12, blended: 12 })
   await expect(said).toHaveText('')
 
   await row('pptx').locator('.xd__format-name').click()
-  await expect.poll(bands).toEqual({ drawn: 12, blended: 0 })
+  await expect.poll(bands, { message: 'the picture on show is the one slides save' }).toEqual({ drawn: 12, blended: 0 })
   await expect(said).toHaveText('Each band of a Sankey has one colour in this preview: slides cannot blend two colours along a band.')
 
   await row('svg').locator('.xd__format-name').click()
-  await expect.poll(bands).toEqual({ drawn: 12, blended: 12 })
+  await expect.poll(bands, { message: 'the picture on show is the one an SVG saves' }).toEqual({ drawn: 12, blended: 12 })
   await expect(said).toHaveText('')
   expect(errors).toEqual([])
 })

@@ -26,7 +26,8 @@ const heldTo = (id: string): readonly Standard[] => (id in KEEPS_ITS_IDS ? DRAWI
 
 describe.each(THEMES)('every listed example, in the %s theme', (theme) => {
   it.each(EXAMPLES)('%s is drawn to the standard', (id) => {
-    expect(heldTo(id).flatMap((standard) => standard.problems(load(id, theme)))).toEqual([])
+    const doc = load(id, theme)
+    expect(heldTo(id).flatMap((standard) => standard.problems(doc))).toEqual([])
   })
 
   // A drawing with no scenario of its own is no factory, and neither is one that only tells: how it runs is asked of the others, as factory.test.ts does.

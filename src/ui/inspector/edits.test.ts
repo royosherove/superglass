@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { registerShapeTheme } from '../../art'
+import { sendShapes } from '../../commands/layerSend'
 import { registerCommands } from '../../commands/registry'
 import { stepFontSize } from '../../commands/styleOps'
 import { getRoutes } from '../../geometry/routing'
@@ -266,6 +267,34 @@ describe('shape edits', () => {
     const toast = useUI.getState().toasts.at(-1)
     expect(toast?.message).toBe('“Upper” is locked. Unlock it to move shapes onto it.')
     expect(toast?.tone).toBe('error')
+  })
+
+  /** What Move to layer says of the upper layer under a name: after a move, and in red once the layer is locked. */
+  function saidOfUpper(name: string): { moved: string | undefined; locked: string | undefined } {
+    useDoc.getState().updateLayer('l_upper', { name })
+    moveToLayer(['a'], 'l_upper')
+    const moved = useUI.getState().toasts.at(-1)?.message
+    useDoc.getState().updateLayer('l_upper', { locked: true })
+    moveToLayer(['b'], 'l_upper')
+    return { moved, locked: useUI.getState().toasts.at(-1)?.message }
+  }
+
+  it.each([
+    ['a name of 300 letters by its first thirty-nine and the ellipsis', 'w'.repeat(300), `${'w'.repeat(39)}…`],
+    ['a name of forty letters whole', 'w'.repeat(40), 'w'.repeat(40)],
+    ['a name of blanks alone as Unnamed layer', '   ', 'Unnamed layer'],
+    ['a name with a blank at each end without them', ' Vault ', 'Vault'],
+  ])('says %s in both messages of a move to a layer', (_what, name, said) => {
+    expect(saidOfUpper(name)).toEqual({ moved: `Moved 1 shape to “${said}”.`, locked: `“${said}” is locked. Unlock it to move shapes onto it.` })
+  })
+
+  it('cuts a name of sixty signs after its thirty-ninth in both messages, as the keys of a move do', () => {
+    const cut = `Depot\u202E${'k'.repeat(33)}…`
+    const said = saidOfUpper(`Depot\u202E${'k'.repeat(54)}`)
+    expect(said).toEqual({ moved: `Moved 1 shape to “${cut}”.`, locked: `“${cut}” is locked. Unlock it to move shapes onto it.` })
+    useUI.setState({ toasts: [] })
+    sendShapes(['b'], 1)
+    expect(useUI.getState().toasts.at(-1)?.message).toBe(said.locked)
   })
 
   it('shows a hidden layer as shapes are moved onto it, in the same undo step', () => {

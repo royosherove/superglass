@@ -381,12 +381,13 @@ export function seatedMark(worn: StateMark, kind: ShapeKind, width: number, dept
 
 /**
  * The sign of a zone, seated before the title in the corner of a zone this wide and deep: a square of this side,
- * past the arc of the corner where the zone draws a corner radius. `fontSize`: the letters of the title that it
- * stands before, by which the rule of the title seats both in a narrow zone.
+ * past the arc of the corner where the zone draws a corner radius. `letters`: the size of the letters of the
+ * zone's title, by which the rule of the title seats both in a narrow zone: those of its style, as on the stage,
+ * whether or not a title stands.
  */
-export function seatedSign(worn: SignMark, art: Artwork, width: number, depth: number, side: number, radius?: number, fontSize = 0): FlatZoneSign {
-  const title = zoneTitle({ width, fontSize, radius }, side)
-  return { role: worn.role, corner: worn.corner, artwork: worn.artwork, word: worn.word, says: worn.says, art, x: -width / 2 + title.sign + side / 2, y: -depth / 2 + title.north + side / 2, radius: side / 2 }
+export function seatedSign(worn: SignMark, art: Artwork, width: number, depth: number, side: number, radius: number | undefined, letters: number): FlatZoneSign {
+  const title = zoneTitle({ width, fontSize: letters, radius }, side)
+  return { role: worn.role, corner: worn.corner, artwork: worn.artwork, word: worn.word, says: worn.says, art, x: -width / 2 + title.sign + side / 2, y: -depth / 2 + title.north + side / 2, radius: side / 2, letters }
 }
 
 export interface LabelBox {

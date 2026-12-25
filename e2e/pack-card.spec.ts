@@ -187,7 +187,13 @@ for (const { where, query } of INTERFACES) {
       // Every letter of the name lies in its one chip, which is not cut and lies inside the card; the app's last line is under it.
       await expect(chip(page)).toHaveText([READS_ON])
       expect(await chip(page).evaluate((name) => name.scrollWidth <= name.clientWidth)).toBe(true)
-      const [around, name] = [(await card(page).boundingBox())!, (await chip(page).boundingBox())!]
+      // Both boxes are read at one moment: the card is laid at the corner of the stage after it comes.
+      const [around, name] = await card(page).evaluate((drawn) =>
+        [drawn, drawn.querySelector('.k-namechip')!].map((part) => {
+          const { x, width } = part.getBoundingClientRect()
+          return { x, width }
+        }),
+      )
       expect(name.x).toBeGreaterThan(around.x)
       expect(name.x + name.width).toBeLessThan(around.x + around.width)
       expect((await lines(page)).at(-1)).toBe('Show in My shapes')
