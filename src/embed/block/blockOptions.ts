@@ -44,7 +44,7 @@ export const BLOCK_OPTIONS: readonly BlockOption[] = [
     name: 'screen',
     takes: 'phone or computer',
     default: 'the diagram is framed as in the app, and a long name of a layer may end at the edge',
-    says: 'Frames the diagram close with every name whole: phone from the front where the frame is upright and with no cube, computer from the corner and clear of the cube.',
+    says: 'Frames the diagram close, with room for the names of its layers: phone from the front where the frame is upright and with no cube, computer from the corner and clear of the cube.',
     holds: (value) => value === 'phone' || value === 'computer',
   },
   {

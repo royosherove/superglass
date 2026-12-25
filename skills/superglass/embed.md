@@ -13,9 +13,9 @@ several diagrams takes one element for each diagram and the script line once.
 `embed_diagram {id, view?, play?, screen?, height?}` answers with what to know of the block, then the block, then its facts as JSON.
 
 - `view` takes 2d or 3d: what the diagram shows first. `play` takes auto: the
-  data flow starts as the diagram opens, and the bar with its Stop stays in sight. `screen` takes phone: for a page that
-  only phones show, the diagram is framed close, from the front in an upright frame, with no cube; or computer: as
-  close, from the corner, clear of the cube, with the name of every layer whole. `height` takes a whole number of pixels from 100 to 4000:
+  data flow starts as the diagram opens, and the bar with its Stop stays in sight. `screen` takes phone or computer: the
+  diagram is framed close, with the names of its layers whole. For a page that only phones show, from the front in an
+  upright frame and with no cube; for a computer, from the corner and clear of the cube. `height` takes a whole number of pixels from 100 to 4000:
   how tall the diagram stands in the page. Leave all four out unless the person asks.
 - A block of more than 40,000 letters is not in the answer. It is written as a whole web page into the folder
   `exports` of the workspace, and the answer says the path and the two lines of that file where the block

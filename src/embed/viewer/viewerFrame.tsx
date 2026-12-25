@@ -3,7 +3,7 @@ import { setConsoleFunction } from 'three'
 import { homeLoopsOf } from '../../model/homeLoop'
 import { DocumentError, parseDocument } from '../../model/validate'
 import { bridge } from '../../scene/bridge'
-import { handToTheStage } from '../../scene/readersStage'
+import { handedToTheStage, handToTheStage } from '../../scene/readersStage'
 import { useDoc } from '../../store/docStore'
 import { readBlock } from '../block/readBlock'
 import { answerDataAlone } from '../build/dataRequests.ts'
@@ -15,7 +15,7 @@ import { graphicsCanBeMade } from './graphicsTold'
 import { oneFingerScrollsThePage } from './guestManners'
 import { holdStill } from './holdStill'
 import { InsidePlate } from './insidePlate'
-import { showForAPhone, suitTheFrame } from './phoneView'
+import { showForAPhone, staysWhole, suitTheFrame } from './phoneView'
 import { hearPlayTurned, playByItself } from './playOfTheBar'
 import { ReaderBar } from './readerBar'
 import { SentenceInPlace } from './sentenceInPlace'
@@ -121,6 +121,7 @@ async function shows(text: string, stopped: boolean, { failed, hasPlay, turned, 
   oneFingerScrollsThePage(document)
   // Before the page is told of the first picture, which then has the view that suits the frame.
   if (forAPhone) atFirstPicture(() => suitTheFrame(window))
+  if (handedToTheStage().close) staysWhole(window)
   if (playsByItself) {
     hearPlayTurned(turned)
     atFirstPicture(() => void (playByItself(stopped) && hasPlay()))

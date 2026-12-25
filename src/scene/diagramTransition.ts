@@ -15,6 +15,8 @@ import type { CameraApi, FitOptions } from './bridge'
 import { resetDive } from './layerDive'
 import { followLinkOf } from './linkFollower'
 import { stageShowsFrom } from './poseShows'
+import { handedToTheStage } from './readersStage'
+import { stageView } from './stage/viewState'
 
 /**
  * Exploding a shape into its own diagram, and collapsing that diagram back into the shape
@@ -93,6 +95,8 @@ interface Level {
   modeGiven: boolean
   /** That visit gave the shape its (empty) diagram: left untouched, it is taken back on the way out. */
   created: boolean
+  /** The size of the stage then: a pose shows another part of the drawing on another stage. */
+  stage: string
 }
 
 /**
@@ -283,7 +287,15 @@ async function returnTo(camera: CameraApi, level: Level & { pose: CameraPose }, 
 function currentLevel(created: boolean): Level {
   if (heading) return { ...heading, created }
   const { viewMode, projection } = useUI.getState()
-  return { pose: bridge.camera?.getPose() ?? null, viewMode, projection, modeGiven: modeFromStartView, created }
+  return { pose: bridge.camera?.getPose() ?? null, viewMode, projection, modeGiven: modeFromStartView, created, stage: stageSize() }
+}
+
+const stageSize = (): string => `${stageView.width} x ${stageView.height}`
+
+/** A drawing that is framed close shows all of itself at every size of its frame, so a pose of another size is not gone back to. */
+function ofThisSize(level: Level): boolean {
+  const { close, forAPhone } = handedToTheStage()
+  return !(close || forAPhone) || level.stage === stageSize()
 }
 
 /** True where the stage is looked at as it was at that level: the same view (flat or 3D) and, in 3D, the same projection. */
@@ -482,7 +494,7 @@ export async function closeTo(depth: number): Promise<boolean> {
     let to: (Level & { pose: CameraPose }) | null = null
     if (camera) {
       if (back) await backInItsMode(back)
-      if (back && sameView(back)) to = back
+      if (back && sameView(back) && ofThisSize(back)) to = back
       else {
         // The view changed while inside (2D ↔ 3D, the projection), or nothing is known of how this level was
         // looked at: stay in the view and frame the diagram instead. Framed at once, still under the veil, which
@@ -490,7 +502,7 @@ export async function closeTo(depth: number): Promise<boolean> {
         // it is still moving remembers the diagram in frame and not a point along the way.
         camera.fit('all', { animate: false })
         const { viewMode, projection } = useUI.getState()
-        if (!still) to = { pose: camera.getPose(), viewMode, projection, modeGiven: modeFromStartView, created: false }
+        if (!still) to = { pose: camera.getPose(), viewMode, projection, modeGiven: modeFromStartView, created: false, stage: stageSize() }
       }
       // Start close to the shape we came out of, then pull back to where the camera was before the explosion.
       if (to && via && !still) camera.fit([via], { animate: false, padding: 0.35 })

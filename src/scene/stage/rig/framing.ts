@@ -395,14 +395,15 @@ function framedClose(doc: ArchDocument, names: StackNames, azimuth: number, pola
   const routes = getRoutes(doc)
   for (const { id } of visibleEdges(doc)) for (const { x, y, z } of routes.get(id)?.points ?? []) drawn.push(new THREE.Vector3(x, y, z))
   const bare = frameCorners(drawn, azimuth, polar, viewport, padding, tanHalf, 0, free)
+  // A few shapes are not blown up to fill the frame, and leave that much more room for a name.
+  const smallest = Math.min(bare.scale, MAX_FIT_SCALE) * least
   let framing = bare
   for (let round = 0; round < CLOSE_ROUNDS; round++) {
     const plates = namePlates(names, { ...framing, azimuth, polar }, viewport, tanHalf).flat()
     framing = frameCorners([...drawn, ...plates], azimuth, polar, viewport, padding, tanHalf, 0, free)
-    if (framing.scale > bare.scale * least) continue
+    if (framing.scale > smallest) continue
     const into = partFrame(viewport, free, 0)
-    const scale = bare.scale * least
-    framing = { target: into ? targetAtScale(bare, scale, azimuth, polar, into.dx, into.dy) : bare.target, scale }
+    framing = { target: into ? targetAtScale(bare, smallest, azimuth, polar, into.dx, into.dy) : bare.target, scale: smallest }
     break
   }
   return { ...framing, scale: Math.min(framing.scale, MAX_FIT_SCALE) }
