@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `superglass doctor` waits 15 seconds at the most for a server to say which agents it has, then
+  says so in one line and goes on; `superglass start` waits the same. In the report of `doctor`,
+  every name, note and folder that a server answers stands on the line of its own check.
 - The tutorial "A first factory" shows a small clip of each task being done, beside the words of
   the task, as five other tutorials do. To hide the clips, open Tutorials and switch off "Show a
   clip of each task".

@@ -158,6 +158,12 @@ export class AnswerTooLong extends Error {
   }
 }
 
+/**
+ * The most bytes of a health that are read. The longest part of an honest one is the workspace's folder: 32,767
+ * letters where a system names its longest path, six bytes each where every letter is written by its number.
+ */
+export const MOST_HEALTH = 1_048_576
+
 /** Nothing answered at the address, or what answered is not Superglass. */
 export class ServerUnreachable extends Error {
   readonly url: string
@@ -321,13 +327,14 @@ interface CallOptions {
   /** A body that is sent as it is, bytes and not JSON: a file for the workspace's store. */
   bytes?: Uint8Array
   headers?: Record<string, string>
-  /** Milliseconds to wait for the answer; 0 waits for as long as it takes. */
-  timeout?: number
   /** Whoever asked may call the request off: when this fires the connection is closed, so the server sees that nobody waits for the answer. */
   signal?: AbortSignal
   /** The most bytes of an answer that are read: past it the connection is closed and the call fails with `AnswerTooLong`. Unset, every byte is kept. */
   most?: number
 }
+
+/** The two bounds of a call whose answer may not end: of its whole wait, and of the bytes of the answer that are read. */
+type Bounds = Required<Pick<CallOptions, 'signal' | 'most'>>
 
 /** What a batch is answered where a field of an operation, named by its path inside it, holds what JSON makes of a number such as 1e999. */
 export function numberTooLargeSaid(index: number, op: string, field: string): string {
@@ -380,6 +387,7 @@ export class ArchClient {
     }
     return new Promise<Answer>((resolve, reject) => {
       const start = target.protocol === 'https:' ? httpsRequest : httpRequest
+      let answered = false
       // A call never rides a connection kept from an earlier one: a server may close such a connection in the
       // instant a call is written into it, and a call is never sent twice.
       const req = start(target, { method, headers, signal: options.signal, agent: false }, (res) => {
@@ -395,11 +403,11 @@ export class ArchClient {
           req.destroy()
         })
         res.on('error', (error) => reject(new ServerUnreachable(this.url, error.message)))
-        res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) }))
+        res.on('end', () => {
+          answered = true
+          resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) })
+        })
       })
-      if (options.timeout) {
-        req.setTimeout(options.timeout, () => req.destroy(new Error(`no answer within ${options.timeout} ms`)))
-      }
       req.on('error', (error: NodeJS.ErrnoException) => {
         // Called off by whoever asked (`signal`): a server is there, so nobody is told that none answers.
         if (options.signal?.aborted) {
@@ -408,6 +416,12 @@ export class ArchClient {
         }
         const reason = error.code === 'ECONNREFUSED' ? 'nothing is listening there' : error.message || String(error.code ?? 'the connection failed')
         reject(new ServerUnreachable(this.url, reason))
+      })
+      // A connection may close with neither an answer nor an error (a server that changes its protocol, which
+      // no call asks for): the call ends there. After an answer nothing is made here, since the error asks the
+      // disk how the command is typed; after an error the call has failed already and stays as it failed.
+      req.on('close', () => {
+        if (!answered) reject(new ServerUnreachable(this.url, 'the connection ended without an answer'))
       })
       req.end(payload)
     })
@@ -453,6 +467,16 @@ export class ArchClient {
     return ArchClient.said(await this.send(method, pathname, { body }))
   }
 
+  /**
+   * One question (a GET) with both bounds: `signal` ends the whole wait and `most` is the most bytes of the
+   * answer that are read; the connection is closed at either. Answered as `request` answers.
+   *
+   * @throws AnswerTooLong for an answer of more than `most` bytes
+   */
+  async question(pathname: string, bounds: Bounds): Promise<{ status: number; body: unknown }> {
+    return ArchClient.said(await this.send('GET', pathname, bounds))
+  }
+
   /** The status of an answer, and the answer as JSON: null where it is none. */
   private static said(answer: Answer): { status: number; body: unknown } {
     try {
@@ -470,7 +494,7 @@ export class ArchClient {
    *
    * @throws AnswerTooLong for an answer of more than `most` bytes
    */
-  async trial(part: string, bounds: { signal: AbortSignal; most: number }): Promise<{ status: number; body: unknown }> {
+  async trial(part: string, bounds: Bounds): Promise<{ status: number; body: unknown }> {
     return ArchClient.said(await this.send('POST', `/api/agent/harnesses/${part}/trial`, bounds))
   }
 
@@ -498,19 +522,27 @@ export class ArchClient {
   }
 
   /**
-   * What answers the health question at the address within `timeout` ms: a Superglass server (its health), a
-   * sign-in in a browser, or null: nothing that is known.
+   * What answers the health question at the address: a Superglass server (its health), a sign-in in a browser,
+   * null: nothing that is known, or `late`: the answer was not whole within `timeout` ms, or is longer than
+   * `MOST_HEALTH` bytes. The connection is closed then.
    */
-  async ask(timeout = 1500): Promise<Health | 'sign-in' | null> {
+  async askInTime(timeout: number): Promise<Health | 'sign-in' | 'late' | null> {
+    const signal = AbortSignal.timeout(timeout)
     try {
-      const answer = await this.send('GET', '/api/health', { timeout })
+      const answer = await this.send('GET', '/api/health', { signal, most: MOST_HEALTH })
       if (this.asksToSignIn(answer)) return 'sign-in'
       if (answer.status !== 200) return null
       const body = JSON.parse(answer.body.toString('utf8')) as Partial<Health>
       return isHealthName(body.name) && typeof body.workspace === 'string' ? (body as Health) : null
-    } catch {
-      return null
+    } catch (error) {
+      return signal.aborted || error instanceof AnswerTooLong ? 'late' : null
     }
+  }
+
+  /** `askInTime`, for whoever does not tell an answer that did not come in time from none: null for both. */
+  async ask(timeout = 1500): Promise<Health | 'sign-in' | null> {
+    const said = await this.askInTime(timeout)
+    return said === 'late' ? null : said
   }
 
   /** The server's health, or null when no Superglass server answers at the address within `timeout` ms. */

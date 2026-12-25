@@ -2,9 +2,10 @@ import { accessSync, constants, existsSync, readdirSync, readFileSync, statSync 
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { diagramsAmong } from '../../server'
+import { AnswerTooLong } from '../client'
 import type { ArchClient, Health } from '../client'
 import { packageRoot, packageVersion } from '../paths'
-import { examine, readAgentList, saysHosted } from './checks'
+import { examine, HEALTH_WAIT_SECONDS, isCount, LIST_WAIT_SECONDS, readAgentList, saysHosted } from './checks'
 import type { AgentList, Local, Pictures, Report } from './checks'
 import type { Tried } from './tryAgent'
 import { portAgain, stopLine } from './words'
@@ -88,14 +89,35 @@ function nodeAsked(): string | null {
   }
 }
 
-async function agentList(client: ArchClient): Promise<AgentList | null> {
+/**
+ * The most bytes that are read of a list of agents, and of how the server is reached. A list of a hundred
+ * agents with every text as long as a server lets it be, and its longest sentence about the file of agents,
+ * is about 1.1 million bytes where every letter is written by its number.
+ */
+export const MOST_LISTED = 4_000_000
+
+/**
+ * What the server answers one question with, waited for `within` thousandths of a second at the most: the
+ * answer of a 200 whole, null for any other answer and for none, and `late` where the wait ran out or the
+ * answer went past `MOST_LISTED`, however much of an answer had come. The connection is closed then.
+ */
+async function answered(client: ArchClient, pathname: string, within: number): Promise<{ body: unknown } | 'late' | null> {
+  const signal = AbortSignal.timeout(within)
   try {
-    const answer = await client.request('GET', '/api/agent/harnesses')
-    return answer.status === 200 ? readAgentList(answer.body) : null
-  } catch {
-    return null
+    const answer = await client.question(pathname, { signal, most: MOST_LISTED })
+    return answer.status === 200 ? { body: answer.body } : null
+  } catch (error) {
+    return signal.aborted || error instanceof AnswerTooLong ? 'late' : null
   }
 }
+
+async function agentList(client: ArchClient, within: number): Promise<AgentList | 'late' | null> {
+  const answer = await answered(client, '/api/agent/harnesses', within)
+  return answer === 'late' || answer === null ? answer : readAgentList(answer.body)
+}
+
+/** No trial is asked of a server whose list of agents did not come: which agent its chat starts with is not known. */
+const LIST_LATE: Tried = { kind: 'not-asked', why: 'list-late' }
 
 /** What nothing is known of: a server that does not say listens here alone, as one does unless it is told otherwise, and has no count of tabs. */
 const NOTHING_SAID = { network: false, tabs: null }
@@ -103,22 +125,19 @@ const NOTHING_SAID = { network: false, tabs: null }
 /** The tabs of one entry of `open`: a whole number of 0 or more, else none. */
 const tabsOf = (entry: unknown): number => {
   const tabs = (entry as { tabs?: unknown } | null)?.tabs
-  return typeof tabs === 'number' && Number.isInteger(tabs) && tabs >= 0 ? tabs : 0
+  return isCount(tabs) ? tabs : 0
 }
 
 /**
  * What the server says in one answer (`GET /api/connect`): whether it listens beyond this computer (`reach`),
  * and how many browser tabs have a diagram of its workspace open (the `tabs` of its list `open`, added up).
+ * An answer that does not come within the wait is one that says nothing.
  */
-async function connectSaid(client: ArchClient): Promise<{ network: boolean; tabs: number | null }> {
-  try {
-    const answer = await client.request('GET', '/api/connect')
-    if (answer.status !== 200) return NOTHING_SAID
-    const { reach, open } = (answer.body ?? {}) as { reach?: unknown; open?: unknown }
-    return { network: reach === 'network', tabs: Array.isArray(open) ? open.reduce<number>((sum, entry) => sum + tabsOf(entry), 0) : null }
-  } catch {
-    return NOTHING_SAID
-  }
+async function connectSaid(client: ArchClient, within: number): Promise<{ network: boolean; tabs: number | null }> {
+  const answer = await answered(client, '/api/connect', within)
+  if (answer === 'late' || answer === null) return NOTHING_SAID
+  const { reach, open } = (answer.body ?? {}) as { reach?: unknown; open?: unknown }
+  return { network: reach === 'network', tabs: Array.isArray(open) ? open.reduce<number>((sum, entry) => sum + tabsOf(entry), 0) : null }
 }
 
 /** How many diagrams a folder holds, by the workspace's own rule for a diagram's file name: an id whose file lies under more than one ending is one. A folder that is not there holds none. */
@@ -136,23 +155,32 @@ export function diagramsIn(dir: string): number {
  * for a server that is this machine's: one that says it is hosted, or whose workspace is no folder here, is
  * described by its own answers. `env` is the terminal's that asked: a line of the report that stops the server
  * is one that runs there. `tryIt`, where `doctor` was asked for a trial, is handed whether a server answered
- * and its list of agents after the three questions, and what it comes to is a line of the report.
+ * and its list of agents after the three questions, and what it comes to is a line of the report. The list
+ * and how the server is reached are each waited for `within` thousandths of a second at the most: a list that
+ * has not come by then, or is longer than is read, is said in a line of its own, none is handed on, and no trial is asked.
  */
-export async function reportWithAgents(client: ArchClient, env: NodeJS.ProcessEnv, tryIt?: (running: boolean, agents: AgentList | null) => Promise<Tried>): Promise<{ report: Report; agents: AgentList | null }> {
-  const said = await client.ask(5000)
-  const health = said === 'sign-in' ? null : said
-  const agents = health ? await agentList(client) : null
+export async function reportWithAgents(
+  client: ArchClient,
+  env: NodeJS.ProcessEnv,
+  tryIt?: (running: boolean, agents: AgentList | null) => Promise<Tried>,
+  within = LIST_WAIT_SECONDS * 1000,
+): Promise<{ report: Report; agents: AgentList | null }> {
+  const said = await client.askInTime(HEALTH_WAIT_SECONDS * 1000)
+  const health = said === 'sign-in' || said === 'late' ? null : said
+  const listed = health ? await agentList(client, within) : null
+  const late = listed === 'late'
+  const agents = late ? null : listed
   const here = health !== null && !saysHosted(agents) && isFolder(health.workspace)
   // What this installation carries says nothing of a server that runs from another one (a release beside the repository).
   const mine = here && runsThisInstallation(health)
   const local: Local | null = here ? { writable: canWrite(health.workspace), tools: mine ? toolsAreBuilt() : null, pictures: mine ? await picturesHere() : null } : null
-  const { network, tabs } = here ? await connectSaid(client) : NOTHING_SAID
-  const trial = tryIt ? { trial: await tryIt(health !== null, agents) } : {}
-  const report = examine({ version: packageVersion(), node: process.versions.node, nodeAsked: nodeAsked(), address: client.url, stop: stopLine(client.url, env), port: portAgain(client.url, env), health, agents, local, network, tabs, ...trial, ...(said === 'sign-in' ? { signIn: client.signInSaid() } : {}) })
+  const { network, tabs } = here ? await connectSaid(client, within) : NOTHING_SAID
+  const trial = tryIt ? { trial: late ? LIST_LATE : await tryIt(health !== null, agents) } : {}
+  const report = examine({ version: packageVersion(), node: process.versions.node, nodeAsked: nodeAsked(), address: client.url, stop: stopLine(client.url, env), port: portAgain(client.url, env), health, agents, ...(said === 'late' ? { healthLate: true as const } : {}), ...(late ? { agentsLate: true as const } : {}), local, network, tabs, ...trial, ...(said === 'sign-in' ? { signIn: client.signInSaid() } : {}) })
   return { report, agents: here ? agents : null }
 }
 
-/** `doctor`'s report alone, with the line of a trial where `tryIt` asks for one. */
-export async function doctorReport(client: ArchClient, env: NodeJS.ProcessEnv, tryIt?: (running: boolean, agents: AgentList | null) => Promise<Tried>): Promise<Report> {
-  return (await reportWithAgents(client, env, tryIt)).report
+/** `doctor`'s report alone, with the line of a trial where `tryIt` asks for one. `within` is `reportWithAgents`'s. */
+export async function doctorReport(client: ArchClient, env: NodeJS.ProcessEnv, tryIt?: (running: boolean, agents: AgentList | null) => Promise<Tried>, within?: number): Promise<Report> {
+  return (await reportWithAgents(client, env, tryIt, within)).report
 }

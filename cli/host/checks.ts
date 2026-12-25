@@ -2,6 +2,7 @@ import type { Health } from '../client'
 import { EXIT } from '../errors'
 import type { ExitCode } from '../errors'
 import { showWhole } from '../../src/api/fields'
+import { MOST_ADDRESS, MOST_NAME, MOST_NOTE, MOST_PATH, MOST_SETTINGS, onOneLine } from './heldLine'
 import { TRIAL_WAIT_SECONDS } from './tryAgent'
 import type { NotAsked, Tried } from './tryAgent'
 import { doctorWords as say } from './words'
@@ -16,6 +17,15 @@ import { doctorWords as say } from './words'
  */
 
 export type Status = 'ok' | 'no' | '?'
+
+/** How long `start` and `doctor` wait for a server's health, whole. */
+export const HEALTH_WAIT_SECONDS = 5
+
+/**
+ * How long `start` and `doctor` wait for the list of agents, and for how the server is reached. A server asks
+ * its agent programs side by side and ends each after five seconds, so its list takes little more than that.
+ */
+export const LIST_WAIT_SECONDS = 15
 
 export interface Check {
   /** Which thing the line is about: `server`, `page`, `agent:claude` … The same in every state. */
@@ -73,6 +83,10 @@ export interface Seen {
   health: Health | null
   /** Null: the server did not say which agents it has. */
   agents: AgentList | null
+  /** Only where the health did not come whole within `HEALTH_WAIT_SECONDS`, or was longer than is read. */
+  healthLate?: true
+  /** Only where the server answered its health and its list of agents did not come within `LIST_WAIT_SECONDS`. */
+  agentsLate?: true
   /** Null: the server is not this machine's, or none answers. */
   local: Local | null
   /** The server says that it listens beyond this computer (it was started with `--host`). */
@@ -109,6 +123,15 @@ export interface Report {
 }
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
+
+/** A count as an answer may name one: a whole number of nought or more. */
+export const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0
+
+/** A text of an answer that may be absent, as a line says it (`onOneLine`). */
+const held = (said: string | undefined, most: number): string | undefined => (said === undefined ? undefined : onOneLine(said, most))
+
+/** The address that people sign in at, as a line says it: one that is no text is no address. */
+const addressSaid = (url: unknown): string => (typeof url === 'string' ? onOneLine(url, MOST_ADDRESS) : say.addressNotNamed)
 
 function readAgent(item: unknown): AgentSeen[] {
   if (typeof item !== 'object' || item === null) return []
@@ -171,21 +194,24 @@ function toolsCheck(health: Health | null, local: Local | null): Check {
 
 function agentCheck(agent: AgentSeen, first: boolean): Check {
   const id = `agent:${agent.id}`
-  if (!agent.installed) return no(id, say.agentMissing(agent.name, first, agent.note))
-  if (agent.signedOut) return no(id, say.agentSignedOut(agent.name, agent.version, agent.note))
-  return ok(id, say.agentInstalled(agent.name, agent.version, first, agent.note))
+  const [name, version, note] = [onOneLine(agent.name, MOST_NAME), held(agent.version, MOST_NAME), held(agent.note, MOST_NOTE)]
+  if (!agent.installed) return no(id, say.agentMissing(name, first, note))
+  if (agent.signedOut) return no(id, say.agentSignedOut(name, version, note))
+  return ok(id, say.agentInstalled(name, version, first, note))
 }
 
-function agentChecks(health: Health | null, agents: AgentList | null): Check[] {
+function agentChecks({ health, agents, agentsLate }: Seen): Check[] {
   if (!health) return [unknown('agent', say.agentsUnknown)]
+  if (agentsLate) return [unknown('agent', say.agentsLate(LIST_WAIT_SECONDS))]
   if (!agents) return [unknown('agent', say.agentsNotSaid)]
   const lines = agents.agents.map((agent) => agentCheck(agent, agent.id === agents.first))
-  return agents.settingsError === undefined ? lines : [...lines, no('agent-settings', say.agentSettings(agents.settingsError))]
+  return agents.settingsError === undefined ? lines : [...lines, no('agent-settings', say.agentSettings(onOneLine(agents.settingsError, MOST_SETTINGS)))]
 }
 
 /** Why no kind of a trial is known, in the command's own words. `name` is of the agent, where one was chosen. */
 const NOT_ASKED: Readonly<Record<NotAsked, (name: string, tried: { status?: number; seconds?: number }) => string>> = {
   'no-server': () => say.trialUnknown,
+  'list-late': () => say.trialListLate(LIST_WAIT_SECONDS),
   'not-said': () => say.trialNotSaid,
   cannot: () => say.trialCannot,
   'no-agent': () => say.trialNoAgent,
@@ -236,8 +262,9 @@ const trialExit = (tried: Tried): ExitCode => (tried.kind === 'answers' ? EXIT.o
 function addressChecks(health: Health | null): Check[] {
   const front = health?.front
   if (!front) return []
-  const seen = front.seen === 'nothing' ? say.addressUnasked(front.url) : front.seen === 'signed-in' ? say.addressSignedIn(front.url) : say.addressReached(front.url)
-  const says = front.refused === undefined ? seen : `${seen}. ${say.addressRefused(front.refused, front.url)}`
+  const url = addressSaid(front.url)
+  const seen = front.seen === 'nothing' ? say.addressUnasked(url) : front.seen === 'signed-in' ? say.addressSignedIn(url) : say.addressReached(url)
+  const says = front.refused === undefined ? seen : `${seen}. ${say.addressRefused(front.refused, url)}`
   return [front.seen === 'nothing' ? unknown('address', says) : ok('address', says)]
 }
 
@@ -251,27 +278,27 @@ function picturesCheck(health: Health | null, local: Local | null): Check {
 
 function reach({ address, stop, port, health, agents, network, signIn }: Seen, here: boolean): string {
   if (!health) return signIn === undefined ? say.reachedHere : say.reachedBySignIn(address)
-  if (health.front) return say.reachedBehind(health.front.url)
+  if (health.front) return say.reachedBehind(addressSaid(health.front.url))
   if (here) return network ? say.reachedNetwork(stop, port) : say.reachedHere
-  return saysHosted(agents) ? say.reachedHosted(agents?.placeName ?? 'a hosted server') : say.reachedElsewhere
+  return saysHosted(agents) ? say.reachedHosted(held(agents?.placeName, MOST_NAME) ?? 'a hosted server') : say.reachedElsewhere
 }
 
 /** The lines whose `no` is exit 1: the parts without which the app does not work. An agent or pictures can be added later. */
 const NEEDED: ReadonlySet<string> = new Set(['page', 'writable', 'tools'])
 
 export function examine(seen: Seen): Report {
-  const { address, health, agents, local, trial } = seen
+  const { address, health, local, trial } = seen
   const here = health !== null && local !== null
   const checks = [
     commandCheck(seen),
-    health ? ok('server', say.answers(address)) : no('server', seen.signIn ?? say.noServer(address)),
+    health ? ok('server', say.answers(address)) : no('server', seen.signIn ?? (seen.healthLate ? say.serverLate(address, HEALTH_WAIT_SECONDS) : say.noServer(address))),
     ...addressChecks(health),
     pageCheck(health, here),
-    health ? ok('workspace', say.workspace(health.workspace, health.diagrams)) : unknown('workspace', say.workspaceUnknown),
+    health ? ok('workspace', say.workspace(onOneLine(health.workspace, MOST_PATH), isCount(health.diagrams) ? health.diagrams : null)) : unknown('workspace', say.workspaceUnknown),
     writableCheck(seen),
     ...tabsChecks(seen),
     toolsCheck(health, local),
-    ...agentChecks(health, agents),
+    ...agentChecks(seen),
     ...(trial ? [trialCheck(trial)] : []),
     picturesCheck(health, local),
   ]

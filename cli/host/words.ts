@@ -1,12 +1,12 @@
 import type { SetupCause } from '../../src/api/agentSetup'
 import { entryForms, mcpEntry } from '../../src/api/connect'
-import { UNSEEN } from '../../src/api/factoryText'
 import { variableValue } from '../../src/api/variables.mjs'
 import { NAME, TECH } from '../../src/name.mjs'
 import { defaultServerUrl } from '../client'
 import { plural } from '../format'
 import { NO_HOME, startedIn } from '../io'
 import type { ClaudeAdd } from './claudeAdds'
+import { onOneLine } from './heldLine'
 import { chromiumLine, commandLine, installedAs, makeWhole, PICTURES_IN_A_RELEASE } from './installed'
 import type { Left } from '../mcpFile'
 import { pathSaid } from '../pathSaid'
@@ -117,7 +117,7 @@ const MOST_CAUSE = 40
  * A cause that has no row, as it is quoted: the server's own word, without the letters that nobody sees, cut.
  * The word is read from an answer, so it may be no text at all: then it is quoted as the answer wrote it.
  */
-export const causeQuoted = (cause: unknown): string => Array.from((typeof cause === 'string' ? cause : JSON.stringify(cause)).replace(UNSEEN, '')).slice(0, MOST_CAUSE).join('')
+export const causeQuoted = (cause: unknown): string => onOneLine(typeof cause === 'string' ? cause : JSON.stringify(cause), MOST_CAUSE)
 
 /** Why the request was turned away: the table's sentence for a word that is a row of it, the word itself for any other. */
 const turnedAway = (cause: unknown, url: string): string =>
@@ -166,6 +166,7 @@ export const doctorWords = {
   noFolder: `"doctor" looks at a server, not at a folder, so --dir means nothing to it. Leave --dir out, or name the server: ${RUN} doctor --server <address>`,
 
   answers: (address: string): string => `The server answers at ${address}`,
+  serverLate: (address: string, seconds: number): string => `The server at ${address} did not answer within ${plural(seconds, 'second')}`,
   noServer: (address: string): string => `No server answers at ${address}. To start the app on this computer: ${START_LINE}`,
 
   page: 'The page is built and served',
@@ -173,7 +174,8 @@ export const doctorWords = {
   noPageThere: 'The page is not built on that server, so no app opens at this address',
   pageUnknown: `The page: ${UNTIL_A_SERVER}`,
 
-  workspace: (folder: string, diagrams: number): string => `Workspace: ${folder} (${plural(diagrams, 'diagram')})`,
+  /** `diagrams` is null where the server names no count of them. */
+  workspace: (folder: string, diagrams: number | null): string => `Workspace: ${folder} (${diagrams === null ? 'how many diagrams is not known' : plural(diagrams, 'diagram')})`,
   workspaceUnknown: `The workspace: ${UNTIL_A_SERVER}`,
 
   writable: 'The workspace can be written',
@@ -203,6 +205,8 @@ export const doctorWords = {
     `Agent${first ? STARTS_WITH_IT : ''}: ${withNote(`${name} is not installed.`, name, note)}`,
   agentSettings: (error: string): string => `The agent's settings: ${error}`,
   agentsNotSaid: 'The agent: this server does not say which agents it has',
+  /** The server answered its health, and its list of agents did not come within the wait. */
+  agentsLate: (seconds: number): string => `The agent: the server did not say which agents it has within ${plural(seconds, 'second')}`,
   agentsUnknown: `The agent: ${UNTIL_A_SERVER}`,
 
   /**
@@ -220,6 +224,7 @@ export const doctorWords = {
     `${name} does not answer: its program failed${namesWhy(cause) ? ` (${trialWhy(cause)})` : ''}.${said === undefined ? '' : ` It said: ${said}`}`,
   trialUnknown: `The trial of the agent: ${UNTIL_A_SERVER}`,
   trialNotSaid: 'The trial of the agent: this server does not say which agents it has, so none was asked',
+  trialListLate: (seconds: number): string => `The trial of the agent: the server did not say which agents it has within ${plural(seconds, 'second')}, so none was asked`,
   trialNoAgent: 'The trial of the agent: this server names no agent of its list that the chat starts with, so none was asked',
   trialCannot: 'The trial of the agent: this server cannot try an agent, so none was asked',
   trialNoPart: (name: string): string => `${name} was not asked: its id cannot stand in an address`,
@@ -247,6 +252,8 @@ export const doctorWords = {
   addressUnasked: (url: string): string => `People are to sign in at ${url}. No load balancer has asked this server yet`,
   addressReached: (url: string): string => `People are to sign in at ${url}. The load balancer reaches the server; nobody has signed in through it yet`,
   addressSignedIn: (url: string): string => `People sign in at ${url}`,
+  /** What stands in the place of the address where the server names none that is a text. */
+  addressNotNamed: 'an address that this server does not name',
   addressRefused: (cause: string, url: string): string => `The latest request that was turned away there: ${turnedAway(cause, url)}`,
 
   reachedHere: `Reached from: this computer only. ${WARNING}`,

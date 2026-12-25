@@ -12,8 +12,9 @@ import { EXIT, UsageError } from '../errors'
 import { sameFolder } from '../files'
 import type { Io } from '../io'
 import { noteStarted, serverLookedAt, startedApp } from '../host/found'
+import { HEALTH_WAIT_SECONDS, LIST_WAIT_SECONDS } from '../host/checks'
 import type { AgentList } from '../host/checks'
-import { doctorReport, diagramsIn, reportWithAgents } from '../host/look'
+import { doctorReport, diagramsIn, MOST_LISTED, reportWithAgents } from '../host/look'
 import { missingText } from '../host/missing'
 import { offer, offerLooked } from '../host/offer'
 import type { Offered, SetUpAsked } from '../host/offer'
@@ -317,8 +318,9 @@ which version, or the line that installs it); pictures (PNG, PDF). The last line
 the app.
 
 Without --try-agent it only looks: it asks the server three questions (/api/health, /api/agent/harnesses,
-/api/connect) and reads a few files of this computer. It starts no agent, writes no file and changes no
-setting.
+/api/connect), waiting ${HEALTH_WAIT_SECONDS} seconds at the most for the first and ${LIST_WAIT_SECONDS} for each of the others and reading
+${MOST_LISTED / 1_000_000} MB of an answer at the most, and reads a few files of this computer. It starts no agent, writes no
+file and changes no setting.
 
 With --try-agent, and never without it, it does one thing more: it asks the running server to start the
 agent that the chat starts with, once, for one short question. One line more then says that the agent

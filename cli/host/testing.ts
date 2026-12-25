@@ -1,4 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startServer } from '../../server'
@@ -125,3 +128,83 @@ export function wizardOf(line: string | null): (list: Listed) => Promise<Choice<
     return line === null ? null : choiceOf(line, list.numbered)
   }
 }
+
+/** How a stand-in server answers one request: by itself, or never. */
+type FarAnswer = (req: IncomingMessage, res: ServerResponse) => void
+
+export interface FarServer {
+  url: string
+  /** Every request as its method and its address, in the order in which it came. */
+  asked: string[]
+  /** How many connections the asker closed before their answer had ended. */
+  closed: () => number
+  close: () => Promise<void>
+}
+
+/**
+ * Something on 127.0.0.1 that is not the app's server and answers each request as `answer` does: as a server
+ * somewhere else would, wrongly, a letter at a time or never. It starts nothing and writes down what it was asked.
+ */
+export async function farServer(answer: FarAnswer): Promise<FarServer> {
+  const asked: string[] = []
+  let closed = 0
+  const far = createServer((req, res) => {
+    asked.push(`${req.method} ${req.url}`)
+    res.on('close', () => {
+      if (!res.writableEnded) closed += 1
+    })
+    answer(req, res)
+  })
+  await new Promise<void>((resolve) => far.listen(0, '127.0.0.1', resolve))
+  const close = (): Promise<void> =>
+    new Promise((resolve) => {
+      far.close(() => resolve())
+      far.closeAllConnections()
+    })
+  return { url: `http://127.0.0.1:${(far.address() as AddressInfo).port}`, asked, closed: () => closed, close }
+}
+
+/**
+ * An answer by the method and the address of a request (`GET /api/health`): a function answers by itself, any
+ * other value is sent as JSON, and a request that is no key is answered 404.
+ */
+export function answersBy(answers: Readonly<Record<string, unknown>>): FarAnswer {
+  return (req, res) => {
+    const said = Object.hasOwn(answers, `${req.method} ${req.url}`) ? answers[`${req.method} ${req.url}`] : undefined
+    if (typeof said === 'function') return void (said as FarAnswer)(req, res)
+    res.writeHead(said === undefined ? 404 : 200, { 'Content-Type': 'application/json' }).end(JSON.stringify(said ?? { error: 'Not found.' }))
+  }
+}
+
+/** An answer that says that the server changes the protocol of the connection, which no request asked for. */
+export const switches: FarAnswer = (req) => void req.socket.write('HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: other\r\n\r\n')
+
+const BLANKS = Buffer.alloc(262_144, ' ')
+
+/** Runs `more` every hundredth of a second until the asker closes the connection. */
+function again(req: IncomingMessage, more: () => void): void {
+  const going = setInterval(more, 10)
+  req.socket.on('close', () => clearInterval(going))
+}
+
+/** The answers of a server that do not end, each by what it sends until the asker closes the connection. */
+export const withoutEnd = {
+  nothing: () => undefined,
+  'a body one blank at a time': (req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    again(req, () => res.write(' '))
+  },
+  'a head one line at a time': (req) => {
+    req.socket.write('HTTP/1.1 200 OK\r\n')
+    again(req, () => req.socket.write('X-More: 1\r\n'))
+  },
+  'that it goes on, again and again': (req, res) => again(req, () => res.writeContinue()),
+  'a body as fast as it is taken': (_, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    const more = (): void => {
+      while (!res.destroyed && res.write(BLANKS));
+    }
+    res.on('drain', more)
+    more()
+  },
+} satisfies Record<string, FarAnswer>

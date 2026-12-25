@@ -1080,7 +1080,7 @@ where the folder of an earlier name in your home holds diagrams beside the one t
 workspace that was asked for) where the app on the port shows another.
 
 Without `--try-agent`, `superglass doctor` only looks: it asks the server three questions (`GET /api/health`, `GET /api/agent/harnesses`,
-`GET /api/connect` for how the server is reached and how many tabs are open) and reads a few files of this computer. It starts no agent, writes no file, changes no setting and prints
+`GET /api/connect` for how the server is reached and how many tabs are open) and reads a few files of this computer. It waits 5 seconds at the most for the first answer and 15 for each of the others, and reads 4 MB of an answer at the most; a server that does not answer in time is one line of the report. It starts no agent, writes no file, changes no setting and prints
 nothing of the environment. Its lines, always these and always in this order: this command and Node; the
 server and where it answers; the page; the workspace folder and how many diagrams it holds; whether the
 workspace can be written; for an app of this computer, how many browser tabs have a diagram of the workspace

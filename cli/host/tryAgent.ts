@@ -1,11 +1,11 @@
 import { partOfAddress } from '../../src/api/addressPart'
 import { SETUP_CAUSES, TRIAL_KINDS } from '../../src/api/agentSetup'
 import type { TrialKind } from '../../src/api/agentSetup'
-import { UNSEEN } from '../../src/api/factoryText'
 import { isRecord } from '../../src/api/fields'
 import { AnswerTooLong } from '../client'
 import type { ArchClient } from '../client'
 import type { AgentList } from './checks'
+import { cut, MOST_NAME, MOST_NOTE, onOneLine } from './heldLine'
 import { causeQuoted } from './words'
 
 /**
@@ -22,9 +22,6 @@ export const MOST_ANSWER = 65_536
 
 /** The most letters of the first line of the agent program that are said. */
 const MOST_LINE = 200
-/** The most letters of an agent's name, and of the server's sentence of what to do, in the line of the trial. */
-const MOST_NAME = 80
-const MOST_NOTE = 400
 
 /** The agent that is tried: its id as the list says it, and its name and note held to one line. */
 export interface TriedAgent {
@@ -34,7 +31,7 @@ export interface TriedAgent {
 }
 
 /** Why no kind is known: no trial was begun, or its answer was not read. */
-export type NotAsked = 'no-server' | 'not-said' | 'cannot' | 'no-agent' | 'no-part' | 'running' | 'resting' | 'closing' | 'unknown-agent' | 'status' | 'unread' | 'silent' | 'gone'
+export type NotAsked = 'no-server' | 'list-late' | 'not-said' | 'cannot' | 'no-agent' | 'no-part' | 'running' | 'resting' | 'closing' | 'unknown-agent' | 'status' | 'unread' | 'silent' | 'gone'
 
 /** What an answer says: one of the six kinds, or why none is known. */
 export type TrialRead =
@@ -43,12 +40,6 @@ export type TrialRead =
 
 /** What a trial came to, with the agent where one was chosen. */
 export type Tried = TrialRead & { agent?: TriedAgent }
-
-/** The first letters of a text, counted by letters: a letter outside the first plane is one. */
-const cut = (text: string, most: number): string => Array.from(text).slice(0, most).join('')
-
-/** A text of the list on one line: without a line break, a tab or any other mark that nobody sees, and cut. */
-const onOneLine = (text: string, most: number): string => cut(text.replace(UNSEEN, ''), most)
 
 /** The seconds after which to ask again, where the answer names a whole number of them that is worth saying. */
 const secondsLeft = (seconds: unknown): number | undefined => (typeof seconds === 'number' && Number.isInteger(seconds) && seconds >= 1 && seconds <= 3600 ? seconds : undefined)
@@ -95,6 +86,15 @@ export function agentToTry(running: boolean, agents: AgentList | null): TriedAge
   return { id: first.id, name: onOneLine(first.name, MOST_NAME), ...(first.note === undefined ? {} : { note: onOneLine(first.note, MOST_NOTE) }) }
 }
 
+/** The id of an agent as one part of an address. None where no address holds it: a text that is not well formed cannot be coded. */
+function partOfId(id: string): string | undefined {
+  try {
+    return partOfAddress(id)
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * Asks the server behind `client` once for a trial of the agent its chat starts with, and reads the answer.
  * `before` is told the agent the moment before the request goes out; where none goes out it is not called.
@@ -103,7 +103,7 @@ export function agentToTry(running: boolean, agents: AgentList | null): TriedAge
 export async function tryAgent(client: ArchClient, running: boolean, agents: AgentList | null, before: (agent: TriedAgent) => void, within = TRIAL_WAIT_SECONDS * 1000): Promise<Tried> {
   const agent = agentToTry(running, agents)
   if (typeof agent === 'string') return notAsked(agent)
-  const part = partOfAddress(agent.id)
+  const part = partOfId(agent.id)
   if (part === undefined) return { agent, ...notAsked('no-part') }
   before(agent)
   const signal = AbortSignal.timeout(within)
