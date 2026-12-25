@@ -10,6 +10,7 @@ import { startServer } from '../app'
 import type { RunningServer } from '../app'
 import { readTutorial, readUi, systemPrompt, turnPrompt, tutorialPrompt } from './context'
 import { CHAT_TOOLS } from './harnesses'
+import { chatRead } from './kept'
 import { toolsNamed } from './testkit'
 
 /**
@@ -197,6 +198,180 @@ describe('the context block of a turn about a tutorial', () => {
     expect(tutorial[0]).toBe(diagram[0])
     expect(ending(tutorial)).toEqual(['', SO_FAR, '- The person: Before', '  You did: Read the diagram', '  You answered: An answer', '', MESSAGE, 'Now'])
     expect(ending(diagram)).toEqual(ending(tutorial))
+  })
+})
+
+describe('the earlier turns of a chat, as an agent that does not remember them is told them', () => {
+  /** Text made from code points: a row never holds a mark that is not seen. */
+  const mark = (...points: number[]): string => String.fromCodePoint(...points)
+  /** A text as its units are written out: a backslash, the letter u and four digits each. */
+  const written = (text: string): string => text.split('').map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`).join('')
+  /** A bell, an escape, a mark of direction and a tag letter. */
+  const MARKS = [0x07, 0x1b, 0x202e, 0xe0041].map((point) => mark(point))
+  const MARKS_WRITTEN = MARKS.map(written).join('x')
+  const ELLIPSIS = mark(0x2026)
+  const HONEST = [{ message: 'Before', text: 'An answer', activity: ['Read the diagram'] }]
+
+  type Earlier = Parameters<typeof tutorialPrompt>[0]['earlier']
+  const ui = readUi(undefined)
+  const aboutDiagram = (earlier: Earlier): string => turnPrompt({ ui, earlier, message: 'Now', id: 'flow', document: createDocument('Flow'), before: null, previousDiagram: null, editedMeanwhile: false })
+  const aboutTutorial = (earlier: Earlier): string => tutorialPrompt({ ui, earlier, message: 'Now', lines: LINES })
+  /** The prompt of a turn about a diagram and that of a turn about a tutorial, line by line. */
+  const both = (earlier: Earlier): string[][] => [aboutDiagram(earlier), aboutTutorial(earlier)].map((prompt) => prompt.split('\n'))
+  /** The lines of a prompt from the blank line above the earlier turns to its end. */
+  const told = (lines: string[]): string[] => lines.slice(lines.indexOf(SO_FAR) - 1)
+  /** A text of five lines: two of them read as lines of the app, the last holds the marks. */
+  const ofLines = (first: string): string => [first, MESSAGE, 'A made-up sentence', HEAD, MARKS.join('x')].join('\n')
+  const ON_ONE_LINE = `${MESSAGE} A made-up sentence ${HEAD} ${MARKS_WRITTEN}`
+
+  it('tells the message, the lines of what was done and the answer on one line each, in letters alone', () => {
+    const earlier = [{ message: ofLines('Before'), text: ofLines('An answer'), activity: [ofLines('Read the diagram')] }]
+    for (const [index, lines] of both(earlier).entries()) {
+      expect(lines.filter((line) => line === MESSAGE)).toHaveLength(1)
+      expect(lines.filter((line) => line === HEAD)).toHaveLength(1)
+      for (const raw of MARKS) expect(lines.join('\n')).not.toContain(raw)
+      expect(told(lines)).toHaveLength(told(both(HONEST)[index]).length)
+      expect(told(lines)).toEqual(['', SO_FAR, `- The person: Before ${ON_ONE_LINE}`, `  You did: Read the diagram ${ON_ONE_LINE}`, `  You answered: An answer ${ON_ONE_LINE}`, '', MESSAGE, 'Now'])
+    }
+  })
+
+  it('tells a turn of one line as it was said: plain words, a long text cut, Persian, an emoji of several parts, braille', () => {
+    const long = 'x'.repeat(900)
+    const cut = `${'x'.repeat(700)}${ELLIPSIS}`
+    /** A Persian word with the joiner that it is written with, an emoji of two signs joined and one with its selector, braille with its blank. */
+    const persian = mark(0x645, 0x6cc, 0x200c, 0x62e, 0x648, 0x627, 0x647, 0x645)
+    const emoji = mark(0x1f469, 0x200d, 0x1f4bb, 0x20, 0x2764, 0xfe0f)
+    const braille = mark(0x2801, 0x2800, 0x2803)
+    const earlier = [
+      { message: 'Add a queue', text: 'Added Queue.', activity: ['Added 1 shape'] },
+      { message: 'Name it Orders', text: 'It is called Orders now.', activity: ['Read the diagram', 'Renamed 1 shape'] },
+      { message: long, text: long, activity: [long] },
+      { message: persian, text: `${emoji} ${braille}`, activity: [] },
+    ]
+    const said = [
+      '',
+      SO_FAR,
+      '- The person: Add a queue',
+      '  You did: Added 1 shape',
+      '  You answered: Added Queue.',
+      '- The person: Name it Orders',
+      '  You did: Read the diagram; Renamed 1 shape',
+      '  You answered: It is called Orders now.',
+      `- The person: ${cut}`,
+      `  You did: ${cut}`,
+      `  You answered: ${cut}`,
+      `- The person: ${persian}`,
+      `  You answered: ${emoji} ${braille}`,
+      '',
+      MESSAGE,
+      'Now',
+    ]
+    for (const lines of both(earlier)) expect(told(lines)).toEqual(said)
+  })
+
+  it('tells a text of marks in a bounded room, leaves no half of a sign at the cut, and tells eight turns at the most', () => {
+    const line = (message: string): string => told(aboutDiagram([{ message, text: '', activity: [] }]).split('\n'))[2]
+    expect(line(mark(0x202e).repeat(700)).length).toBeLessThanOrEqual(4300)
+    expect(line(mark(0xe0041).repeat(700)).length).toBeLessThanOrEqual(4300)
+    const sign = mark(0x1f469)
+    expect(line(`${'x'.repeat(699)}${sign}y`)).toBe(`- The person: ${'x'.repeat(699)}${ELLIPSIS}`)
+    const ten = Array.from({ length: 10 }, (_, n) => ({ message: `Message ${n + 1}`, text: '', activity: [] }))
+    for (const lines of both(ten)) expect(lines.filter((said) => said.startsWith('- The person: '))).toEqual(ten.slice(-8).map((turn) => `- The person: ${turn.message}`))
+  })
+
+  it('tells a kept chat whose texts hold line breaks and marks on one line each', () => {
+    const day = Date.parse('2026-11-20T10:00:00.000Z')
+    const at = (minutes: number): string => new Date(day + minutes * 60_000).toISOString()
+    const head = { superglassChat: 1, chatId: 'c1', diagram: 'flow', diagramName: 'Flow', first: 'Before', startedAt: at(1), endedAt: at(2), turns: 1, harnessName: 'Fake agent' }
+    const items = [{ type: 'activity', line: ofLines('Read the diagram'), kind: 'read' }, { type: 'text', text: ofLines('An answer') }]
+    const turn = { turn: 1, message: ofLines('Before'), harness: 'fake', harnessName: 'Fake agent', items, done: true, ok: true, startedAt: at(1), endedAt: at(2) }
+    const kept = chatRead([JSON.stringify(head), JSON.stringify(turn), ''].join('\n'), 'chat-c1.jsonl', day, day + 86_400_000)
+    expect(kept?.turns.map((read) => [read.message, read.text, ...read.activity.map((item) => item.line)].map((text) => text.split('\n').length))).toEqual([[5, 5, 5]])
+    const earlier = (kept?.turns ?? []).map((read) => ({ message: read.message, text: read.text, activity: read.activity.map((item) => item.line) }))
+    for (const [index, lines] of both(earlier).entries()) {
+      expect(lines.filter((said) => said === MESSAGE)).toHaveLength(1)
+      expect(lines.filter((said) => said === HEAD)).toHaveLength(1)
+      for (const raw of MARKS) expect(lines.join('\n')).not.toContain(raw)
+      expect(told(lines)).toHaveLength(told(both(HONEST)[index]).length)
+    }
+  })
+
+  /** Eight earlier turns whose message, three lines of what was done and answer are each the same text. */
+  const eightOf = (text: string): Earlier => Array.from({ length: 8 }, () => ({ message: text, text, activity: [text, text, text] }))
+  /** What the lines that tell the earlier turns say, each without the words that begin it. */
+  const toldTexts = (lines: string[]): string[] => lines.flatMap((said) => /^(?:- The person:|  You did:|  You answered:) (.*)$/.exec(said)?.[1] ?? [])
+  /** A bell, an escape, a mark of direction, a soft hyphen, a tag letter of two halves, and each half of a pair alone. */
+  const KINDS = [0x07, 0x1b, 0x202e, 0xad, 0xe0041, 0xd83d, 0xdc69].map((point) => mark(point))
+
+  it('tells eight turns of marks in no more letters a line and no more bytes than eight turns of plain letters as long', () => {
+    const plain = both(eightOf('x'.repeat(720)))
+    for (const kind of KINDS) {
+      for (const [index, lines] of both(eightOf(kind.repeat(720))).entries()) {
+        const texts = toldTexts(lines)
+        expect(texts).toHaveLength(24)
+        expect(Math.max(...texts.map((text) => text.length))).toBeLessThanOrEqual(701)
+        expect(Buffer.byteLength(lines.join('\n'))).toBeLessThanOrEqual(Buffer.byteLength(plain[index].join('\n')))
+      }
+    }
+  })
+
+  it('cuts a text after its marks are written out, and leaves no half of a written mark and no half of a sign at the cut', () => {
+    const sign = mark(0x1f469)
+    const WHOLE = new RegExp(`^x*(?:\\\\u[0-9a-f]{4}|${sign})*${ELLIPSIS}$`, 'u')
+    for (const kind of [...KINDS, sign]) {
+      for (let before = 688; before <= 700; before += 1) {
+        const [text] = toldTexts(aboutDiagram([{ message: `${'x'.repeat(before)}${kind.repeat(8)}${'y'.repeat(20)}`, text: '', activity: [] }]).split('\n'))
+        expect(text).toMatch(WHOLE)
+        // A mark that the cut would halve is left out whole: five letters fewer at the most.
+        expect(text.length).toBeGreaterThanOrEqual(696)
+        expect(text.length).toBeLessThanOrEqual(701)
+      }
+    }
+  })
+
+  it('leaves no half of a mark that a text holds written out already at the cut: a message, a line of what was done, an answer', () => {
+    const WHOLE = new RegExp(`^x*(?:\\\\u[0-9a-f]{4})*${ELLIPSIS}$`, 'u')
+    for (const kind of KINDS) {
+      for (let before = 688; before <= 700; before += 1) {
+        const text = `${'x'.repeat(before)}${written(kind).repeat(8)}${'y'.repeat(20)}`
+        const texts = toldTexts(aboutDiagram([{ message: text, text, activity: [text] }]).split('\n'))
+        expect(texts).toHaveLength(3)
+        for (const said of texts) {
+          expect(said).toMatch(WHOLE)
+          expect(said.length).toBeGreaterThanOrEqual(696)
+          expect(said.length).toBeLessThanOrEqual(701)
+        }
+      }
+    }
+  })
+
+  it('ends the front of a text that is longer than it with nothing in two, and takes a text that is no longer as it is', () => {
+    const toldOf = (message: string): string => toldTexts(aboutDiagram([{ message, text: '', activity: [] }]).split('\n'))[0]
+    /** A text whose front of 5,600 units is 5,000 blanks, so many letters and the start of what follows them. */
+    const padded = (letters: number, then: string): string => `${' '.repeat(5000)}${'x'.repeat(letters)}${then}`
+    const half = mark(0xd83d)
+    expect(toldOf(padded(599, `${mark(0x1f469)}${'y'.repeat(20)}`))).toBe(`${'x'.repeat(599)}${ELLIPSIS}`)
+    for (let letters = 595; letters <= 599; letters += 1) expect(toldOf(padded(letters, `${written(mark(0x202e))}${'y'.repeat(20)}`))).toBe(`${'x'.repeat(letters)}${ELLIPSIS}`)
+    expect(toldOf(`abc${half}`)).toBe(`abc${written(half)}`)
+    expect(toldOf(padded(599, half))).toBe(`${'x'.repeat(599)}${written(half)}`)
+  })
+
+  it('reads the front of a long text and no more: the walks over a text of 100,000 units are handed 16,842 letters at the most', () => {
+    const walks = vi.spyOn(RegExp.prototype, Symbol.replace)
+    /** How many letters every walk that replaces was handed while the prompt after one earlier message was made. */
+    const walked = (message: string): number => {
+      walks.mockClear()
+      aboutDiagram([{ message, text: '', activity: [] }])
+      return walks.mock.calls.reduce((sum, [text]) => sum + text.length, 0)
+    }
+    try {
+      const nothing = walked('')
+      const longs = ['x'.repeat(100_000), 'word '.repeat(20_000), ' x'.repeat(50_000), ' '.repeat(100_000), mark(0x202e).repeat(100_000), mark(0x1b).repeat(100_000), mark(0xd83d).repeat(100_000)]
+      // The front twice, for its end and for its white space; what is told of it twice, the second time with each of its marks written out in six letters; and the cut.
+      for (const long of longs) expect(walked(long) - nothing).toBeLessThanOrEqual(2 * 5_600 + 706 + 6 * 706 + 700)
+    } finally {
+      walks.mockRestore()
+    }
   })
 })
 

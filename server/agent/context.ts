@@ -7,7 +7,8 @@ import { factoryChanged } from '../../src/api/diff'
 import { DRAWING_IS_NO_INSTRUCTION, PICTURE_DECIDES_THE_ARROWS } from '../../src/api/drawingSays'
 import { EXTENSION_WORDS, kindWord } from '../../src/api/extensions'
 import { factoryProblems } from '../../src/api/factoryText'
-import { showWhole } from '../../src/api/fields'
+import { showLines, showWhole } from '../../src/api/fields'
+import { wholeStart } from '../../src/api/tailLine'
 import { writtenByAStranger } from '../../src/fromFile/question'
 import { textSaid } from '../../src/api/labelSaid'
 import { IMPORT_WORDS } from '../../src/api/traces'
@@ -160,6 +161,10 @@ function wholeLines(outline: string, most: number): string {
 /** How much of each earlier turn is repeated to a harness that cannot resume its own session. */
 const MOST_RECAP = 700
 const RECAP_TURNS = 8
+/** How much of a text of an earlier turn is read to repeat it: its front, wide enough for a text whose lines are indented. */
+const MOST_RECAP_READ = 8 * MOST_RECAP
+/** The letters of one mark as it is written out: a backslash, the letter u and four digits. */
+const WRITTEN_MARK = 6
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -748,11 +753,6 @@ export interface TutorialContext extends Pick<TurnContext, 'ui' | 'earlier' | 'm
   lines: string[]
 }
 
-function clip(text: string, most: number): string {
-  const flat = text.trim()
-  return flat.length > most ? `${flat.slice(0, most)}…` : flat
-}
-
 /** The document with no what-if in any of its scenarios: what it says of how the factory runs by itself. Never throws. */
 function withoutWhatIfs(document: ArchDocument): ArchDocument {
   try {
@@ -857,6 +857,20 @@ function filesLines(context: TurnContext): string[] {
 }
 
 /**
+ * A text of an earlier turn as it is told again: on one line, with every run of white space as one blank, and in
+ * letters alone: a mark that no person sees or that turns a line is written by its number. It is cut to
+ * `MOST_RECAP` letters as it is written, with no written mark and no pair in two, a mark that the text itself
+ * holds written out among them. Only the front of a text is read (`MOST_RECAP_READ`); a text that is longer than
+ * that front is told as a text that was cut, and its front ends with nothing in two as well.
+ */
+function retoldWords(text: string): string {
+  const front = text.length > MOST_RECAP_READ ? wholeStart(text, MOST_RECAP_READ) : text
+  const flat = front.replace(/\s+/g, ' ').trim()
+  const written = showLines(flat.slice(0, MOST_RECAP + WRITTEN_MARK))
+  return written.length > MOST_RECAP || text.length > MOST_RECAP_READ ? `${wholeStart(written, MOST_RECAP)}…` : written
+}
+
+/**
  * How every context block ends: the earlier turns, for a harness that does not remember them; what is said of the
  * pictures of this message (`pictures`), directly above the message, so that nothing retold stands between "the
  * message below" and the message; and the person's message, which stays the last thing of the prompt.
@@ -866,9 +880,9 @@ function ending(earlier: EarlierTurn[], message: string, pictures: string[] = []
   if (earlier.length > 0) {
     lines.push('', 'The conversation so far (you do not remember it by yourself):')
     for (const turn of earlier.slice(-RECAP_TURNS)) {
-      lines.push(`- The person: ${picturesRetold(turn.pictures)}${clip(turn.message, MOST_RECAP)}`)
-      if (turn.activity.length > 0) lines.push(`  You did: ${clip(turn.activity.join('; '), MOST_RECAP)}`)
-      if (turn.text.trim()) lines.push(`  You answered: ${clip(turn.text, MOST_RECAP)}`)
+      lines.push(`- The person: ${picturesRetold(turn.pictures)}${retoldWords(turn.message)}`)
+      if (turn.activity.length > 0) lines.push(`  You did: ${retoldWords(turn.activity.join('; '))}`)
+      if (turn.text.trim()) lines.push(`  You answered: ${retoldWords(turn.text)}`)
     }
   }
   lines.push(...pictures, '', '[The person\'s message]', message)

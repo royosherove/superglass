@@ -37,4 +37,16 @@ describe('one line of what an agent did, as a person is shown it', () => {
     // A pair that the cut leaves whole stays.
     expect(tailLine(`${'a'.repeat(100)}${face}${'b'.repeat(77)}`)).toBe(`${'a'.repeat(40)}…${face}${'b'.repeat(77)}`)
   })
+
+  it('leaves no half of a mark that is written out at the cut: one that the cut would halve is left out whole', () => {
+    for (const written of ['\\u001b', '\\u202e', '\\udb40\\udc41']) {
+      for (let aside = 0; aside <= 12; aside += 1) {
+        const atTheStart = tailLine(`${'a'.repeat(40 - aside)}${written.repeat(3)}${'b'.repeat(200)}`)
+        expect(atTheStart).toMatch(/^a*(?:\\u[0-9a-f]{4})*…b{79}$/)
+        const atTheEnd = tailLine(`${'a'.repeat(200)}${written.repeat(3)}${'b'.repeat(79 - aside)}`)
+        expect(atTheEnd).toMatch(/^a{40}…(?:\\u[0-9a-f]{4})*b*$/)
+        for (const cut of [atTheStart, atTheEnd]) expect(cut.length).toBeGreaterThan(114)
+      }
+    }
+  })
 })

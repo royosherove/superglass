@@ -77,7 +77,7 @@ describe('a script that reads well', () => {
 
   it('counts a second as the thirty pictures of the shape that the page is handed: 3,600 ticks at the most', () => {
     expect(SCRIPT_TICKS_A_SECOND).toBe(30)
-    expect(SCRIPT_BOUNDS).toEqual({ seconds: 120, gifSeconds: 60, steps: 120, actions: 600, bytes: 2 * 1024 * 1024, ids: 250_000, labelReads: 2_000_000 })
+    expect(SCRIPT_BOUNDS).toEqual({ seconds: 120, gifSeconds: 60, steps: 120, actions: 600, bytes: 2 * 1024 * 1024, depth: 8, ids: 250_000, labelReads: 2_000_000 })
     expect(film([step(0)], { duration: 120 })).toMatchObject({ ticks: 3600 })
   })
 })
@@ -119,6 +119,108 @@ describe('a script is refused whole, in one sentence of fixed words', () => {
   })
 })
 
+/** The bytes of the text that a script is sent as. */
+const sentAs = (script: unknown): number => new TextEncoder().encode(JSON.stringify(script)).length
+const TOO_HEAVY = { refused: 'A script is 2 MB of text at the most.' }
+const TOO_DEEP = { refused: 'A script nests lists and objects 8 deep at the most, itself counted: its steps, their view commands, and what a view command holds.' }
+/** Refused by the reader of view commands at the first step: the walk let the script through. */
+const WALKED_THROUGH = { refused: expect.stringMatching(/^steps\[0\]: actions\[0\]/) }
+
+describe('a script is weighed and its depth is told by one walk that counts as it goes', () => {
+  /** A list in a list, this many deep with the script itself, and under which depth each was read: every reading of a list is counted. */
+  function nest(deep: number): { script: unknown[]; read: Map<number, number> } {
+    const read = new Map<number, number>()
+    let script: unknown[] = []
+    for (let depth = deep; depth >= 1; depth -= 1) {
+      script = new Proxy(depth === deep ? [] : [script], {
+        get: (list, key, proxy) => {
+          read.set(depth, (read.get(depth) ?? 0) + 1)
+          return Reflect.get(list, key, proxy)
+        },
+      })
+    }
+    return { script, read }
+  }
+
+  it('a list 100,000 deep is refused after eight lists of it were read: nothing of the ninth is', () => {
+    const { script, read } = nest(100_000)
+    expect(film(script)).toEqual(TOO_DEEP)
+    expect([...read.keys()].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    // Each of the eight is asked its length, its walker and its one entry: a handful of readings, whatever lies under it.
+    expect(Math.max(...read.values())).toBeLessThan(10)
+  })
+
+  /** A view command whose rule holds a list in a list, so that the innermost lies this deep in the script. */
+  const ruleDeep = (deep: number): unknown[] => {
+    let states: unknown = 'open'
+    for (let depth = deep; depth > 5; depth -= 1) states = [states]
+    return [step(0, [{ type: 'showOnly', where: { state: states } }])]
+  }
+
+  it('8 deep is walked through and 9 is refused; the deepest that a view command asks for, 6, is read', () => {
+    expect(film(ruleDeep(8))).toEqual(WALKED_THROUGH)
+    expect(film(ruleDeep(9))).toEqual(TOO_DEEP)
+    const pose = { position: [4, 5, 6], target: [0, 0, 0], projection: 'perspective', zoom: 1 }
+    expect(film([step(0, [{ type: 'view', pose }, { type: 'showOnly', where: { kind: ['box'] } }])])).toMatchObject({ steps: [{ actions: [{ pose }, { shapes: ['sluice', 'gauge'] }] }] })
+  })
+
+  /** A script of one name of a shape, padded with a letter of so many bytes until its text weighs this much; what is left over is filled with plain letters. */
+  const weighing = (bytes: number, letter: string, each: number, more: Record<string, unknown> = {}): unknown[] => {
+    const around = (name: string): unknown[] => [step(0.5, [{ type: 'showOnly', shapes: [name], ...more }])]
+    const room = bytes - sentAs(around(''))
+    const script = around(letter.repeat(Math.floor(room / each)) + 'x'.repeat(room % each))
+    expect(sentAs(script)).toBe(bytes)
+    return script
+  }
+
+  it.each([
+    ['a plain letter', 0x78, 1],
+    ['the last plain mark', 0x7f, 1],
+    ['a letter of two bytes', 0xe9, 2],
+    ['a letter of three bytes', 0x20ac, 3],
+    ['a pair of four bytes', 0x1f600, 4],
+    ['half a pair alone, written by its number', 0xd83d, 6],
+    ['the other half alone', 0xde00, 6],
+    ['a quotation mark', 0x22, 2],
+    ['a backslash', 0x5c, 2],
+    ['a line break', 0x0a, 2],
+    ['a mark of control, written by its number', 0x01, 6],
+  ])('to the byte of the text that it was sent as: 2 MB are walked through and one letter more is refused: %s', (_what, mark, each) => {
+    const letter = String.fromCharCode(...(mark > 0xffff ? [0xd800 + ((mark - 0x10000) >> 10), 0xdc00 + ((mark - 0x10000) & 0x3ff)] : [mark]))
+    expect(film(weighing(SCRIPT_BOUNDS.bytes, letter, each))).toEqual(WALKED_THROUGH)
+    expect(film(weighing(SCRIPT_BOUNDS.bytes + 1, letter, each))).toEqual(TOO_HEAVY)
+  })
+
+  it('with its numbers, its yes and no, its nothing and its fields in fields weighed as they were sent', () => {
+    const more = { even: true, keepZoom: false, phase: null, zoom: -0.5, far: 1e21, where: { state: ['open', 7], layer: {} }, none: [] }
+    expect(film(weighing(SCRIPT_BOUNDS.bytes, 'x', 1, more))).toEqual(WALKED_THROUGH)
+    expect(film(weighing(SCRIPT_BOUNDS.bytes + 1, 'x', 1, more))).toEqual(TOO_HEAVY)
+  })
+
+  it('a list of more entries than the bound has bytes is refused with no entry of it read', () => {
+    let entries = 0
+    const many = new Proxy(Array.from({ length: SCRIPT_BOUNDS.bytes }), {
+      get: (list, key, proxy) => {
+        if (typeof key === 'string' && /^\d+$/.test(key)) entries += 1
+        return Reflect.get(list, key, proxy)
+      },
+    })
+    expect(film([step(0, [{ type: 'showOnly', shapes: many }])])).toEqual(TOO_HEAVY)
+    expect(entries).toBe(0)
+  })
+
+  it('nothing of a script is written again, be it refused for its weight or read: a writer would ask each list and object for toJSON first', () => {
+    let asked = 0
+    const watched = <T extends object>(held: T): T => Object.defineProperty(held, 'toJSON', { get: () => ((asked += 1), undefined) })
+    const script = (name: string): unknown[] => watched([watched(step(0, watched([watched({ type: 'showOnly', shapes: watched([name]) })])))])
+    expect(film(script('x'.repeat(SCRIPT_BOUNDS.bytes)))).toEqual(TOO_HEAVY)
+    expect(film(script('sluice'))).toMatchObject({ steps: [{ actions: [{ shapes: ['sluice'] }] }] })
+    expect(asked).toBe(0)
+    JSON.stringify(script('sluice'))
+    expect(asked).toBe(5)
+  })
+})
+
 describe('a step is refused with its number from 0, and the script with it', () => {
   it.each([
     ['a key more', { at: 1, actions: [ALL], [HOSTILE]: 1 }],
@@ -148,7 +250,8 @@ describe('a step is refused with its number from 0, and the script with it', () 
   })
 
   it('with a time at the last picture of the length that duration says, or past it: a step is seen from the picture after its own; the start is always read', () => {
-    const noPicture = { refused: 'steps[1]: "at" is at or past the last picture of the film, whose length "duration" says: a step is seen from the picture after its own.' }
+    const noPicture = { refused: 'steps[1]: "at" is at or past the last picture of the film, whose length "duration" says, and a step is seen from the picture after its own: make the film longer or the step earlier.' }
+    expect(noPicture.refused.length).toBeLessThan(200)
     // Three seconds are the pictures 0 to 89.
     for (const at of [89 / 30, 3, 3.1, 1e308]) expect(film([step(0), step(at)], { duration: 3 })).toEqual(noPicture)
     expect(film([step(0), step(88 / 30)], { duration: 3 })).toMatchObject({ ticks: 90, steps: [{ tick: 0 }, { tick: 88 }] })

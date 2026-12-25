@@ -1,9 +1,9 @@
 import type { ArtElement, Artwork } from '../../art'
 import type { Hears } from '../../art/drawn'
-import { sameColour, stillTheMiddle } from '../../art/run'
+import { sameColour, sixDigits, stillTheMiddle } from '../../art/run'
 import type { Run } from '../../art/run'
-import { shapeFillRun } from '../../model/fillRun'
-import type { RunInSeat } from '../../model/fillRun'
+import { canvasRun, shapeFillRun } from '../../model/fillRun'
+import type { CanvasSaid, RunInSeat } from '../../model/fillRun'
 import type { Color, ID, NodeItem } from '../../model/types'
 import type { FlatDiagram, FlatPart, FlatShape } from './types'
 
@@ -56,6 +56,25 @@ export function fillRunForAFile(shape: Pick<NodeItem, 'kind' | 'style'>): RunInS
   return run && !sameColour(run.stops[0].color, run.stops[1].color) ? run : undefined
 }
 
+/**
+ * What the canvas is told by where a file shows it in one colour. It holds a blank, which the id of a shape or
+ * of a band never does, and it is no address of a picture, so what is told of the canvas is kept apart from
+ * what is told of any of them. No person reads it.
+ */
+export const CANVAS_TOLD_AS = 'the canvas'
+
+/**
+ * The run of the canvas that a file carries and tells of: the run that the canvas draws on the stage
+ * (`canvasRun`), while the page colour of the file still is its middle. Nothing for a page that is see-through
+ * (`page` null) or in another colour: whoever chose that page sees what was chosen. Nothing where both ends are
+ * one colour: the stage shows one colour there, and so does every file.
+ */
+export function canvasRunForAFile(settings: CanvasSaid, page: Color | null): RunInSeat | undefined {
+  const run = canvasRun(settings)
+  if (!run || page === null || sameColour(run.stops[0].color, run.stops[1].color)) return undefined
+  return stillTheMiddle(sixDigits(page) ?? page, { kind: 'linear', ...run }) ? run : undefined
+}
+
 /** A list with each item turned: the list itself where no item changes. */
 function eachTurned<Item>(items: Item[], turn: (item: Item) => Item): Item[] {
   let turned: Item[] | undefined
@@ -76,8 +95,9 @@ function flatPart(part: FlatPart): FlatPart {
 /**
  * A flat drawing for a writer that cannot draw a fill that runs from one colour to the next: the picture of each
  * shape is without its runs (`pictureInOneColour`) and so is its body, and `tell` hears of each shape on which a
- * run would have been drawn, by its id: once for a picture, once for a fill. A drawing in which nothing runs is
- * handed back as it came.
+ * run would have been drawn, by its id: once for a picture, once for a fill. The page is without the run of the
+ * canvas, and `tell` hears of the canvas under `CANVAS_TOLD_AS`. A drawing in which nothing runs is handed back
+ * as it came; where the canvas alone runs, its layers are the ones that came.
  */
 export function picturesInOneColour(flat: FlatDiagram, tell: Hears): FlatDiagram {
   const plain = (shape: FlatShape): FlatShape => {
@@ -90,5 +110,8 @@ export function picturesInOneColour(flat: FlatDiagram, tell: Hears): FlatDiagram
     const shapes = eachTurned(layer.shapes, plain)
     return shapes === layer.shapes ? layer : { ...layer, shapes }
   })
-  return layers === flat.layers ? flat : { ...flat, layers }
+  if (flat.canvasRun === undefined) return layers === flat.layers ? flat : { ...flat, layers }
+  tell('run-one-colour', CANVAS_TOLD_AS)
+  const { canvasRun: _run, ...page } = flat
+  return { ...page, layers }
 }

@@ -421,6 +421,23 @@ describe('a film of a script is refused in one sentence before a browser is aske
     expect(await answered('webm', { script: { at: 0 } })).toEqual(refused('A script is a list of one step or more: each step holds "at" (seconds from the start) and "actions" (a list of view commands).'))
   })
 
+  it('where it lies deeper than a script nests, or weighs more than one may: after a walk, and nothing of it is written again', async () => {
+    let asked = 0
+    // A writer of text asks a list for toJSON before it writes it.
+    const watched = (script: unknown[]): unknown[] => Object.defineProperty(script, 'toJSON', { get: () => ((asked += 1), undefined) })
+    let deep: unknown[] = []
+    for (let depth = 1; depth < 100_000; depth += 1) deep = [deep]
+    expect(await answered('mp4', { script: watched(deep) })).toEqual(refused('A script nests lists and objects 8 deep at the most, itself counted: its steps, their view commands, and what a view command holds.'))
+    const heavy = [{ at: 0, actions: [{ type: 'showOnly', shapes: ['x'.repeat(SCRIPT_BOUNDS.bytes)] }] }]
+    expect(await answered('mp4', { script: watched(heavy) })).toEqual(refused('A script is 2 MB of text at the most.'))
+    expect(asked).toBe(0)
+  })
+
+  it('with a step at the last picture of its length, told to make the film longer or the step earlier', async () => {
+    const late = [...SCRIPT, { at: 3, actions: [{ type: 'showAll' }] }]
+    expect(await answered('mp4', { script: late, duration: 3 })).toEqual(refused('steps[1]: "at" is at or past the last picture of the film, whose length "duration" says, and a step is seen from the picture after its own: make the film longer or the step earlier.'))
+  })
+
   it('with a length that is no length, in the sentence of the reader', async () => {
     expect(await answered('webm', { script: SCRIPT, duration: '4' })).toEqual(refused('"duration" is the length of the film in seconds: a number above 0.'))
   })

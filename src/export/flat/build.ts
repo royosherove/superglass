@@ -60,7 +60,7 @@ import { ownKeyInPlace, withStatesKey } from './key'
 import { growBox, pathBox, rotatePoint, unionBox } from './path'
 import type { Box, Pt } from './path'
 import { pictureBox, pictureSize } from './pictureSize'
-import { fillRunForAFile } from './runsOff'
+import { canvasRunForAFile, fillRunForAFile } from './runsOff'
 import { sankeyBandsOnPage, sankeyMembers, sankeysOnPage } from './sankey'
 import { soundEdge, soundNode } from './sound'
 import { DASHES_ROLE, insideMark, labelBox, marksWritten, seatedMark, seatedSign, symbolParts, symbolSilhouette, WALL_ROLE, zoneDashes } from './symbols'
@@ -866,6 +866,8 @@ export function buildFlatDiagram(asHanded: ArchDocument, options: FlatOptions = 
     bounds: toBounds(box, padding),
     layers,
   }
+  const canvas = canvasRunForAFile(doc.settings, background)
+  if (canvas) page.canvasRun = canvas
   return options.states ? withStatesKey(page, padding) : page
 }
 

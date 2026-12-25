@@ -4,13 +4,16 @@ import type { Hears } from '../../art/drawn'
 import { runInBox } from '../../art/run'
 import { freehandSet } from '../../freehand/on'
 import { inMode } from '../../look/iconMode'
-import { FILL_RUN_WORDS, shapeFillRun } from '../../model/fillRun'
+import { canvasRun, FILL_RUN_WORDS, shapeFillRun, withCanvasRun } from '../../model/fillRun'
 import { floorOpacity } from '../../model/floorOpacity'
-import type { NodeItem, NodeStyle } from '../../model/types'
+import type { DocSettings, NodeItem, NodeStyle } from '../../model/types'
+import { isEmbeddedImage, isUsableId } from '../../model/validate'
 import { PLUM, runs, SAND, vat, vats, withEach } from '../testing/boxesThatRun'
+import { canvasRuns, CHALK, onACanvasThatRuns, PINE, withSettings } from '../testing/canvasThatRuns'
 import { buildFlatDiagram } from './build'
+import { DARK_PAGE, LIGHT_PAGE } from './deck'
 import { drawingOfPicture, MIDDLE, tileThatRuns } from './runByHand.testkit'
-import { fillRunForAFile, pictureInOneColour, picturesInOneColour } from './runsOff'
+import { CANVAS_TOLD_AS, canvasRunForAFile, fillRunForAFile, pictureInOneColour, picturesInOneColour } from './runsOff'
 import { TILE_ART } from './testDiagrams'
 
 /*
@@ -209,6 +212,130 @@ describe('a flat drawing of fills that run, for a writer that draws no gradient'
 
   it('hands a drawing in which no fill runs back as it came, and tells nothing', () => {
     const flat = buildFlatDiagram(vats(3))
+    const { tell, told } = hearer()
+    expect(picturesInOneColour(flat, tell)).toBe(flat)
+    expect(told).toEqual([])
+  })
+})
+
+/*
+ * A file that draws no gradient shows a canvas that runs from one colour into another in its one colour, the
+ * middle: the page of the flat drawing carries the run while the page colour still is that middle, and the one
+ * function takes it off and tells of the canvas.
+ */
+
+/** Two vats on a canvas that runs from pine into chalk, and the colour that stands for that run. */
+const ON_A_RUN = onACanvasThatRuns(vats(2))
+const PINE_CHALK = ON_A_RUN.settings.background
+
+/** The keys of the page of a drawing whose canvas is one colour, in their order. */
+const KEYS_OF_A_PAGE = ['name', 'background', 'inkBackground', 'ink', 'bounds', 'layers']
+
+describe('the run of the canvas that a file carries and tells of', () => {
+  it('is the run that the canvas draws, while the page colour is its middle', () => {
+    const run = canvasRunForAFile(ON_A_RUN.settings, PINE_CHALK)
+    expect(run?.stops.map((stop) => stop.color)).toEqual([PINE, CHALK])
+    expect(run).toEqual(canvasRun(ON_A_RUN.settings))
+  })
+
+  it.each([
+    ['no background', { background: undefined }],
+    ['a background that is a number', { background: 7 }],
+  ])('is nothing for settings built in memory with %s, and asking throws nothing', (_what, words) => {
+    expect(canvasRunForAFile(withSettings(ON_A_RUN, words).settings, PINE_CHALK)).toBeUndefined()
+  })
+
+  it('is nothing where both ends are one colour, though the canvas says a run', () => {
+    const alike = withCanvasRun(ON_A_RUN.settings, { from: PINE, to: PINE })
+    expect(canvasRun(alike)).toBeDefined()
+    expect(canvasRunForAFile(alike, alike.background)).toBeUndefined()
+  })
+
+  it.each([
+    ['a see-through page', null],
+    ['the light page', LIGHT_PAGE],
+    ['the dark page', DARK_PAGE],
+    ['a colour that is not the middle', '#6a4c93'],
+    ['the first end', PINE],
+  ])('is nothing for %s', (_what, page) => {
+    expect(canvasRunForAFile(ON_A_RUN.settings, page)).toBeUndefined()
+  })
+
+  it.each(['#111', '#111111', '#111'.toUpperCase()])('is the run for the page colour %s, the middle however it is written', (page) => {
+    const greys = { ...ON_A_RUN.settings, background: '#111', backgroundFrom: '#000', backgroundTo: '#222' } satisfies DocSettings
+    expect(canvasRunForAFile(greys, page)).toEqual(canvasRun(greys))
+    expect(canvasRun(greys)).toBeDefined()
+  })
+})
+
+describe('the key that the canvas is told by', () => {
+  it('is the id of no shape and of no band, and no address of a picture that a file may hold', () => {
+    expect(isUsableId(CANVAS_TOLD_AS)).toBe(false)
+    expect(/\s/.test(CANVAS_TOLD_AS)).toBe(true)
+    expect(isEmbeddedImage(CANVAS_TOLD_AS)).toBe(false)
+    expect(CANVAS_TOLD_AS.startsWith('data:')).toBe(false)
+  })
+})
+
+describe('the page of the flat drawing of a canvas that runs', () => {
+  it('bears the run that the canvas draws, as its last key', () => {
+    const flat = buildFlatDiagram(ON_A_RUN)
+    expect(flat.canvasRun).toEqual(canvasRun(ON_A_RUN.settings))
+    expect(flat.canvasRun).toBeDefined()
+    expect(Object.keys(flat)).toEqual([...KEYS_OF_A_PAGE, 'canvasRun'])
+  })
+
+  it('bears it for a page colour that was chosen and is the middle, and for a canvas that wears a picture too', () => {
+    expect(buildFlatDiagram(ON_A_RUN, { background: PINE_CHALK.toUpperCase() }).canvasRun).toEqual(canvasRun(ON_A_RUN.settings))
+    const pictured = withSettings(ON_A_RUN, { backgroundPicture: 'p1', backgroundPictureTile: 80 })
+    expect(buildFlatDiagram(pictured).canvasRun).toEqual(canvasRun(ON_A_RUN.settings))
+  })
+
+  it.each([
+    ['a canvas in one colour', vats(2), undefined],
+    ['a see-through page', ON_A_RUN, null],
+    ['the word transparent', ON_A_RUN, 'transparent'],
+    ['the light page', ON_A_RUN, 'light'],
+    ['the dark page', ON_A_RUN, 'dark'],
+    ['a colour that is not the middle', ON_A_RUN, '#6a4c93'],
+    ['a background chosen after the run', withSettings(ON_A_RUN, { background: '#2f8f5b' }), undefined],
+    ['two ends alike', withSettings(vats(2), withCanvasRun(vats(2).settings, { from: PINE, to: PINE })), undefined],
+    ['one end alone', withSettings(vats(2), { backgroundFrom: PINE }), undefined],
+  ] as const)('has the keys of a page in one colour and not one more: %s', (_what, doc, background) => {
+    expect(Object.keys(buildFlatDiagram(doc, { background }))).toEqual(KEYS_OF_A_PAGE)
+  })
+
+  it('keeps the run beside the key of the states', () => {
+    expect(buildFlatDiagram(ON_A_RUN, { states: true }).canvasRun).toEqual(canvasRun(ON_A_RUN.settings))
+  })
+})
+
+describe('a flat drawing whose canvas runs, for a writer that draws no gradient', () => {
+  it('comes back with a page that bears no run and the layers that came, and the canvas is told once', () => {
+    const flat = buildFlatDiagram(ON_A_RUN)
+    const { tell, told } = hearer()
+    const plain = picturesInOneColour(flat, tell)
+    expect(Object.keys(plain)).toEqual(KEYS_OF_A_PAGE)
+    expect(plain.layers).toBe(flat.layers)
+    expect(told).toEqual([['run-one-colour', CANVAS_TOLD_AS]])
+    // The drawing that was handed in still bears its run: whoever draws it reads it there.
+    expect(flat.canvasRun).toBeDefined()
+    expect({ ...plain, canvasRun: flat.canvasRun }).toEqual(flat)
+  })
+
+  it('tells of the canvas and of each shape whose fill runs, each once', () => {
+    const { tell, told } = hearer()
+    const plain = picturesInOneColour(buildFlatDiagram(withEach(ON_A_RUN, runs)), tell)
+    expect(plain.canvasRun).toBeUndefined()
+    expect(told).toEqual([
+      ['run-one-colour', 'v1'],
+      ['run-one-colour', 'v2'],
+      ['run-one-colour', CANVAS_TOLD_AS],
+    ])
+  })
+
+  it('is the very drawing that came where neither the canvas nor a shape runs', () => {
+    const flat = buildFlatDiagram(withSettings(vats(2), { background: canvasRuns(vats(2).settings).background }))
     const { tell, told } = hearer()
     expect(picturesInOneColour(flat, tell)).toBe(flat)
     expect(told).toEqual([])

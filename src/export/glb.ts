@@ -10,7 +10,7 @@ import { decodedPicture } from './decodedPicture'
 import { homeLoopName } from './flat/homeLoops'
 import { pairMeasure } from './flat/connectors'
 import { flatten } from './flat/path'
-import { fillRunForAFile, pictureInOneColour } from './flat/runsOff'
+import { CANVAS_TOLD_AS, canvasRunForAFile, fillRunForAFile, pictureInOneColour } from './flat/runsOff'
 import { sankeyBandsOnPage, sankeyMembers } from './flat/sankey'
 import { soundHomeLoopColor } from './flat/sound'
 import { marksWritten } from './flat/symbols'
@@ -1554,6 +1554,8 @@ export function buildModel(
     kit.owned.push(geometry)
     const base = new THREE.Mesh(geometry, kit.solid(doc.settings.background))
     base.name = 'Base'
+    // The plate is one colour: a canvas that runs on the stage is its background here, and whoever makes the export hears of it.
+    if (canvasRunForAFile(doc.settings, doc.settings.background)) tellLeftOut('run-one-colour', CANVAS_TOLD_AS)
     at(base, (rect.minX + rect.maxX) / 2, lowest - SHEET_THICKNESS - BASE_THICKNESS / 2 - 0.6, (rect.minZ + rect.maxZ) / 2)
     root.add(base)
   }

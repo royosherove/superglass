@@ -7,10 +7,12 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { startServer } from '../app'
 import type { RunningServer } from '../app'
+import { tailLine } from '../../src/api/tailLine'
 import { homeFolders, startFolder } from './folder'
 import { becomesProgram, NODE_OPTIONS_CARRIED } from './folderRule'
 import { loadConfig } from './harnesses'
 import { SCRATCH_PREFIX } from './index'
+import { fileOf } from './kept'
 
 /**
  * A turn that names the folder its agent is started in, end to end: a real server on a free port, a throwaway
@@ -826,5 +828,51 @@ describe.skipIf(REGROUPS === null)('a recipe whose program puts itself into a pr
     expect((await stream.until('done')).at(-1)?.data).toMatchObject({ ok: false, stopped: true })
     stream.close()
     await eventually(() => !alive(program) && !alive(pid) && !alive(child), 'the program, the stand-in and its child to end', 6000)
+  })
+})
+
+describe('a line of the chat is said in letters alone', () => {
+  /** Text made from code points: a row never holds a mark that is not seen. */
+  const mark = (...points: number[]): string => String.fromCodePoint(...points)
+  /** A text as its units are written out: a backslash, the letter u and four digits each. */
+  const written = (text: string): string => text.split('').map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`).join('')
+  /** A bell, an escape, a mark of direction and a tag letter, four times over: written out they are longer than the tail of the command line shows. */
+  const MARKS = [0x07, 0x1b, 0x202e, 0xe0041].map((point) => mark(point))
+  const MARKED = MARKS.join('').repeat(4)
+  /** The lines of the turn in the stream, as the page is sent them. */
+  const sent = (events: Sent[]): string[] => events.filter((event) => event.event === 'activity').map((event) => event.data.line as string)
+  /** The lines of each turn in the chat's file once it holds `turns` turns: a turn is kept a moment after it ends. */
+  const kept = (chatId: string, turns: number): Promise<string[][]> =>
+    eventually(async () => {
+      const file = path.join(root, 'diagrams', '.chats', fileOf(chatId))
+      const lines = existsSync(file) ? (await readFile(file, 'utf8')).trimEnd().split('\n') : []
+      if (lines.length !== turns + 1) return undefined
+      return lines.slice(1).map((line) => (JSON.parse(line) as { items: { type: string; line?: string }[] }).items.flatMap((item) => (item.type === 'activity' ? [item.line ?? ''] : [])))
+    }, `the chat ${chatId} to be kept`)
+
+  it('a line that names what the agent asked for holds each mark by its number and no path of the folder: in the stream, in the kept chat, told again and at the tail', async () => {
+    const line = `Read the page https://example.invalid/at/notes${written(MARKED)}`
+    const lines = sent(await turn('letters', { message: `fake:link read https://example.invalid/at/${checkout}/notes${MARKED}`, folder: checkout }))
+    expect(lines).toEqual([line])
+    expect(await kept('letters', 1)).toEqual([[line]])
+    // Another folder: the agent is told the chat again, and the stand-in answers with what it was told.
+    expect(textOf(await turn('letters', { message: 'fake:echo', folder: other })).split('\n')).toContain(`  You did: ${line}`)
+    const tail = tailLine(lines[0])
+    expect(tail.length).toBeLessThanOrEqual(120)
+    for (const raw of MARKS) expect(tail).not.toContain(raw)
+  })
+
+  it('a path under a folder whose name holds a mark is said from the folder all the same, in the stream and in the kept chat', async () => {
+    const marked = path.join(root, `soft${mark(0xad)}hyphen`)
+    await mkdir(marked)
+    const lines = sent(await turn('letters-folder', { message: `fake:link read https://example.invalid/at/${marked}/notes`, folder: marked }))
+    expect(lines).toEqual(['Read the page https://example.invalid/at/notes'])
+    expect(await kept('letters-folder', 1)).toEqual([lines])
+  })
+
+  it('a line of plain letters is what it was, in the stream and in the kept chat', async () => {
+    const lines = sent(await turn('letters-plain', { message: 'fake:link read https://example.com/post?page=2 and <https://docs.example.org/a>', folder: checkout }))
+    expect(lines).toEqual(['Read the page https://example.com/post?page=2', 'Read the page https://docs.example.org/a'])
+    expect(await kept('letters-plain', 1)).toEqual([lines])
   })
 })

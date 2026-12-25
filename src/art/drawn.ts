@@ -168,7 +168,7 @@ type BandNotAsDrawn = 'band-one-colour' | 'band-no-place' | 'band-on-no-page'
 /**
  * Why a file draws a shape otherwise than the stage, told by the shape's id: its writer cannot draw a fill that
  * runs from one colour to the next (the gradient of a picture, ./run.ts, or of the shape's own fill) and gives
- * the fill its one flat colour.
+ * the fill its one flat colour. The same is told of the canvas, by a key of its teller's that no id is.
  */
 type RunNotAsDrawn = 'run-one-colour'
 
@@ -303,7 +303,7 @@ function leftOutSays(heard: ReadonlyMap<string, LeftOut>, of: LeftOutOf): string
     .join(' ')
 }
 
-/** Who hears, while it makes a file or a preview, of a picture that was left out of it (why, and the picture's address), of a band of a Sankey that it draws otherwise than the stage (why, and the band's id) and of a shape whose picture or whose fill it draws in one colour where the stage draws a gradient (why, and the shape's id). */
+/** Who hears, while it makes a file or a preview, of a picture that was left out of it (why, and the picture's address), of a band of a Sankey that it draws otherwise than the stage (why, and the band's id) and of a shape whose picture or whose fill it draws in one colour where the stage draws a gradient (why, and the shape's id), as of the canvas (why, and the key that its teller gives it). */
 export type Hears = (why: LeftOut, picture: string) => void
 
 /** Who makes an export just now: its drawers ask the place themselves and name no hearer. */

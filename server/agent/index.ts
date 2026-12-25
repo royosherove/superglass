@@ -10,6 +10,7 @@ import { AGENT_LABEL } from '../../src/api/agentLabel.mjs'
 import type { SetupCause } from '../../src/api/agentSetup'
 import { CHAT_BEGAN } from '../../src/api/chatBegan'
 import type { PictureCard, ServedPictures } from '../../src/api/chatPictures.mjs'
+import { showLines } from '../../src/api/fields'
 import { variableSet } from '../../src/api/variables.mjs'
 import { sentHeader } from '../../src/api/wire.mjs'
 import type { ArchDocument } from '../../src/model/types'
@@ -759,8 +760,10 @@ export function createAgentService(context: AgentContext): AgentService {
     emit(chat, turn, 'text', { delta })
   }
 
-  const did = (chat: Chat, turn: Turn, line: string, kind: ActivityKind, diagram?: string): void => {
+  const did = (chat: Chat, turn: Turn, asItCame: string, kind: ActivityKind, diagram?: string): void => {
     if (turn.done) return
+    // In letters alone, for the page, the kept chat and an agent that is told the chat again: a mark that is not seen or that turns a line is written by its number.
+    const line = showLines(asItCame)
     // The id of a diagram the turn made goes with its line, to the page and into the kept chat: the line opens it.
     const item = diagram === undefined ? { line, kind } : { line, kind, diagram }
     turn.activity.push({ line, kind })

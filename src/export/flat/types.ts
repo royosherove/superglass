@@ -3,6 +3,7 @@ import type { Run } from '../../art/run'
 import type { SignMark, StateMark } from '../../cornerMark/worn'
 import type { StillEnds } from '../../freehand/run'
 import type { CableOfStrand } from '../../geometry/bundles'
+import type { RunInSeat } from '../../model/fillRun'
 import type { TwoLines } from '../../model/lineAtRest'
 import type { LoopLogic } from '../../model/loopLogic'
 import type { ArrowHead, Color, DashStyle, ID, ShapeDash, ShapeFont, ShapeKind, Vec3 } from '../../model/types'
@@ -36,6 +37,11 @@ export interface FlatDiagram {
   layers: FlatLayer[]
   /** The key of the states that the page shows (./key.ts). Absent where the page carries none. */
   states?: FlatKey
+  /**
+   * The run of the canvas from one colour into another, its two ends in shares of the box of the page, while the
+   * page colour still is its middle (./runsOff.ts). Absent where the page carries none.
+   */
+  canvasRun?: RunInSeat
 }
 
 /** One row of the key of the states: the mark of a state, and beside it the state and how many shapes of the page have it. */

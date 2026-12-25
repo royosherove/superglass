@@ -22,9 +22,10 @@
   `superglass export <diagram> --what recording --format mp4 --out tour.mp4 --option
   script='[{"at":0,"actions":[{"type":"view","preset":"top"}]},{"at":2,"actions":[{"type":"view","preset":"iso"}]}]'`
   (also gif and webm). A step says its second in the video ("at") and what the view does then:
-  move the camera, go to a phase, show some shapes alone or put layers in focus. The video cuts
-  from one step to the next: the camera does not fly and shapes do not slide. The drawing is not
-  changed and no recording is kept.
+  move the camera, go to a phase, show some shapes alone or put layers in focus. If you set the
+  length of the video ("duration"), the last step must come before its last picture, or it
+  would never show. The video cuts from one step to the next: the camera does not fly and shapes
+  do not slide. The drawing is not changed and no recording is kept.
 - On a PowerPoint slide a zone with a large corner radius keeps its sign inside the round corner,
   and so does the title of such a zone that is turned by a quarter or a half turn. In a zone with
   little room beside its sign both move in less. In a zone barely larger than its sign, or turned

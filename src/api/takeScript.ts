@@ -19,9 +19,11 @@ import type { UiAction } from './view'
  * and its weight as text. Then what its view commands come to: `ids`, the shapes and layers that they hand on
  * to the page in all (as many as one request of view commands hands a tab: enough to show every shape of a
  * drawing of 2,000 shapes anew in each of 120 steps), and `labelReads`, the labels that are read to find its
- * names (about a second of reading).
+ * names (about a second of reading). And `depth`, how deep its lists and objects lie in one another, the script
+ * itself counted: a script needs 6 (the script, a step, its list of view commands, a view command, a rule or a
+ * camera pose in it, a list in that), and two are left over.
  */
-export const SCRIPT_BOUNDS = { seconds: 120, gifSeconds: 60, steps: 120, actions: 600, bytes: 2 * 1024 * 1024, ids: 250_000, labelReads: 2_000_000 } as const
+export const SCRIPT_BOUNDS = { seconds: 120, gifSeconds: 60, steps: 120, actions: 600, bytes: 2 * 1024 * 1024, depth: 8, ids: 250_000, labelReads: 2_000_000 } as const
 
 /** The pictures of a second: a step is held to the nearest of them, and steps of one picture are done together, in the order of the list. */
 export const SCRIPT_TICKS_A_SECOND = 30
@@ -66,6 +68,7 @@ const SAYS = {
   steps: (held: number): string => `A script holds ${SCRIPT_BOUNDS.steps} steps at the most: this one holds ${held}.`,
   actions: (held: number): string => `A script holds ${SCRIPT_BOUNDS.actions} view commands at the most: this one holds ${held}.`,
   weight: `A script is ${SCRIPT_BOUNDS.bytes / (1024 * 1024)} MB of text at the most.`,
+  deep: `A script nests lists and objects ${SCRIPT_BOUNDS.depth} deep at the most, itself counted: its steps, their view commands, and what a view command holds.`,
   labels: (held: number): string => `A script reads ${SCRIPT_BOUNDS.labelReads} labels at the most to find what it names (a name that is no id is held against every shape, or every layer): this one reads ${held}. Name shapes and layers by their ids.`,
   long: `The film of a script is ${SCRIPT_BOUNDS.seconds} seconds at the most, ${SCRIPT_BOUNDS.gifSeconds} as a gif.`,
   duration: '"duration" is the length of the film in seconds: a number above 0.',
@@ -73,7 +76,7 @@ const SAYS = {
   batch: `a step with "ops" is a batch of operations, and batches are not taken yet: ${THE_KINDS}.`,
   at: '"at" is a number of seconds from the start, 0 or more.',
   back: '"at" is never earlier than the "at" of the step before.',
-  past: '"at" is at or past the last picture of the film, whose length "duration" says: a step is seen from the picture after its own.',
+  past: '"at" is at or past the last picture of the film, whose length "duration" says, and a step is seen from the picture after its own: make the film longer or the step earlier.',
   none: 'a step holds one view command or more, like { "type": "showAll" }.',
   many: (held: number): string => `a step holds ${MAX_UI_ACTIONS} view commands at the most: this one holds ${held}.`,
   ids: (held: number): string => `the view commands of a script show, frame and focus ${SCRIPT_BOUNDS.ids} shapes and layers at the most in all: with this step they come to ${held}.`,
@@ -85,11 +88,79 @@ const refused = (says: string): Refused => ({ refused: says })
 /** A refusal of one step, by its number from 0. */
 const atStep = (step: number, says: string): Refused => refused(`steps[${step}]: ${says}`)
 
-/** Whether a list weighs more than a script may, written as the text that it was sent as. */
-function weighsTooMuch(script: unknown[]): boolean {
-  const text = JSON.stringify(script)
-  // A letter is a byte at the least: a text of more letters than the bound is not measured again.
-  return text.length > SCRIPT_BOUNDS.bytes || new TextEncoder().encode(text).length > SCRIPT_BOUNDS.bytes
+/** The marks that the text of a script writes as two letters: a backspace, a tab, the three breaks of a line, a quotation mark and a backslash. */
+const WRITTEN_AS_TWO = new Set([0x08, 0x09, 0x0a, 0x0c, 0x0d, 0x22, 0x5c])
+const isSecondOfPair = (unit: number): boolean => unit >= 0xdc00 && unit <= 0xdfff
+
+/**
+ * The bytes of a text between its quotation marks, as the text of a script holds it: UTF-8, a mark of control
+ * and half a pair alone by their numbers. A count past `most` is not finished: it is past it, and that is all
+ * that is asked of it.
+ */
+function bytesOfText(text: string, most: number): number {
+  // A letter is a byte at the least: a text of more letters than may still come is not read.
+  if (text.length > most) return text.length
+  let bytes = 0
+  for (let at = 0; at < text.length && bytes <= most; at += 1) {
+    const unit = text.charCodeAt(at)
+    if (WRITTEN_AS_TWO.has(unit)) bytes += 2
+    else if (unit < 0x20) bytes += 6
+    else if (unit < 0x80) bytes += 1
+    else if (unit < 0x800) bytes += 2
+    else if (unit < 0xd800 || unit > 0xdfff) bytes += 3
+    else if (unit < 0xdc00 && isSecondOfPair(text.charCodeAt(at + 1))) {
+      bytes += 4
+      at += 1
+    } else bytes += 6
+  }
+  return bytes
+}
+
+/** The bytes that may still come while a script is walked: below nought, the script weighs more than one may. */
+interface Scale {
+  left: number
+}
+
+/** The four letters of nothing, as a text writes what is no value of it. */
+const NOTHING = 4
+
+/**
+ * Walks what was sent as a script, down to the depth that a script may have, and takes from the scale the bytes
+ * of the text that it was sent as: its texts, numbers and words, the marks of its lists and objects, its commas
+ * and the names of its fields. Says the sentence of the first bound that it passes, `deep` or `weight`, and
+ * stops there; a list of more entries than bytes may still come is not walked. Writes nothing.
+ */
+function passedOnTheWalk(value: unknown, depth: number, scale: Scale): 'deep' | 'weight' | undefined {
+  if (typeof value === 'string') scale.left -= 2 + bytesOfText(value, scale.left)
+  else if (typeof value === 'number') scale.left -= Number.isFinite(value) ? String(value).length : NOTHING
+  else if (typeof value === 'boolean') scale.left -= value ? 4 : 5
+  else if (typeof value !== 'object' || value === null) scale.left -= NOTHING
+  else {
+    if (depth > SCRIPT_BOUNDS.depth) return 'deep'
+    // One of its two marks; each entry takes one more, its comma (the first entry's stands for the second mark), and an empty one its second mark.
+    scale.left -= 1
+    if (Array.isArray(value)) {
+      if (value.length > scale.left) return 'weight'
+      for (const entry of value) {
+        scale.left -= 1
+        const passed = passedOnTheWalk(entry, depth + 1, scale)
+        if (passed) return passed
+      }
+      if (value.length === 0) scale.left -= 1
+    } else {
+      let fields = 0
+      for (const name in value) {
+        if (!Object.hasOwn(value, name)) continue
+        fields += 1
+        // The name in its quotation marks, the colon and the comma.
+        scale.left -= 4 + bytesOfText(name, scale.left)
+        const passed = passedOnTheWalk((value as Record<string, unknown>)[name], depth + 1, scale)
+        if (passed) return passed
+      }
+      if (fields === 0) scale.left -= 1
+    }
+  }
+  return scale.left < 0 ? 'weight' : undefined
 }
 
 /** A step by its form alone: its time in seconds and its list of view commands, nothing of which is read yet. */
@@ -187,7 +258,8 @@ function actionsRead(document: ArchDocument, number: number, actions: unknown[])
 export function readScript(document: ArchDocument, input: unknown, { duration, gif }: { duration?: unknown; gif: boolean }): TakeScript | Refused {
   if (!Array.isArray(input) || input.length === 0) return refused(SAYS.list)
   if (input.length > SCRIPT_BOUNDS.steps) return refused(SAYS.steps(input.length))
-  if (weighsTooMuch(input)) return refused(SAYS.weight)
+  const passed = passedOnTheWalk(input, 1, { left: SCRIPT_BOUNDS.bytes })
+  if (passed) return refused(SAYS[passed])
   const sent = stepsAsSent(input)
   if ('refused' in sent) return sent
   const commands = sent.reduce((sum, step) => sum + step.actions.length, 0)
