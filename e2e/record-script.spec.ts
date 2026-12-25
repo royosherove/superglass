@@ -1,0 +1,218 @@
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { filmMeasured } from '../src/export/testing/filmMeasured.ts'
+import { openApp } from './helpers.ts'
+
+/*
+ * The film of a script, asked of the page as a server's page is asked: a page with no interface, a drawing of
+ * two phases laid on it, and the function of the export handle that acts timed view steps and films them. Three
+ * poses of the camera and two phases over three seconds are a GIF of 45 pictures and an MP4 of 90, the first
+ * picture is not the last, and the same script filmed twice gives the same count and begins with a picture
+ * that is the same to the eye. That the two takes are equal entry for entry is held by the rows of
+ * src/record/takeScripted.test.ts: the page hands a case no take. Where the browser of the run has no encoder
+ * for MP4, the case holds what the film says of that kind.
+ *
+ * RECORD_SCRIPT_LOOK=<a folder> keeps the first and the last picture of the GIF there, with what the case read.
+ */
+
+const SERVERS_PAGE = 'ui=0&mode=3d&app=basic'
+
+const STYLE = { fill: '#3d6fb4', stroke: 'auto', strokeWidth: 2, textColor: 'auto', fontSize: 15, bold: true, italic: false, opacity: 1 }
+const shape = (id: string, label: string, x: number, z: number, more: object = {}) => [id, { id, layerId: 'l_quay', kind: 'box', label, position: { x, z }, lift: 0, size: { width: 140, depth: 90, height: 60 }, rotation: 0, style: STYLE, ...more }]
+
+/** A quay in two phases: a crane and a barge at Ebb, and a buoy that comes with Flood. */
+const QUAY = {
+  format: 'superglass',
+  version: 1,
+  id: 'd_quay',
+  name: 'The quay at dawn',
+  settings: { background: '#10263f', layerSpacing: 240, showLayerPlanes: true, showGrid: true, showShadows: false, gridSize: 20, snapToGrid: true, labelMode: 'flat', shapeTheme: 'tiles', sim: { speed: 1, maxPackets: 400, seed: 1, showCounters: false } },
+  layers: [{ id: 'l_quay', name: 'Quay', visible: true, locked: false, color: '#5b8cff' }],
+  groundLayerId: 'l_quay',
+  views: [],
+  phases: [
+    { id: 'p_ebb', name: 'Ebb' },
+    { id: 'p_flood', name: 'Flood' },
+  ],
+  nodes: Object.fromEntries([shape('crane', 'Crane', -200, 0), shape('barge', 'Barge', 60, 0), shape('buoy', 'Buoy', 320, 120, { phase: 'p_flood' })]),
+  edges: {},
+}
+
+const pose = (position: number[], target: number[]) => ({ type: 'view', pose: { position, target, projection: 'perspective', zoom: 1 } })
+
+/** Three seconds: the whole quay at Ebb, then the crane from its side, then the buoy at Flood. */
+const TOUR = {
+  ticks: 90,
+  steps: [
+    { tick: 0, actions: [{ type: 'view', phase: 'p_ebb' }, pose([60, 520, 760], [60, 0, 0])] },
+    { tick: 30, actions: [pose([-560, 300, 420], [-200, 0, 0])] },
+    { tick: 60, actions: [{ type: 'view', phase: 'p_flood' }, pose([640, 360, 520], [320, 0, 120])] },
+  ],
+}
+
+/** The film of the script as the page makes it: its bytes, how long the page took, or the sentence with which it made none. */
+async function filmed(page: Page, kind: 'gif' | 'mp4'): Promise<{ bytes: Buffer; seconds: number } | { said: string }> {
+  const made = await page.evaluate(
+    async ([script, format]) => {
+      const film = (window.__app.exportApi as unknown as { filmOfScript: (script: unknown, kind: string) => Promise<Blob> }).filmOfScript
+      const began = performance.now()
+      try {
+        const bytes = new Uint8Array(await (await film(script, format)).arrayBuffer())
+        let letters = ''
+        for (let from = 0; from < bytes.length; from += 0x8000) letters += String.fromCharCode(...bytes.subarray(from, from + 0x8000))
+        return { base64: btoa(letters), seconds: (performance.now() - began) / 1000 }
+      } catch (refusal) {
+        return { said: String((refusal as Error).message) }
+      }
+    },
+    [TOUR, kind] as const,
+  )
+  if (made.said !== undefined) return { said: made.said }
+  return { bytes: Buffer.from(made.base64, 'base64'), seconds: made.seconds }
+}
+
+/** How many pictures a GIF holds, by its blocks. */
+function picturesOfGif(bytes: Buffer): number {
+  expect(bytes.subarray(0, 6).toString('latin1')).toBe('GIF89a')
+  const table = (flags: number): number => (flags & 0x80 ? 3 * 2 ** ((flags & 7) + 1) : 0)
+  let at = 13 + table(bytes[10])
+  let pictures = 0
+  const blocks = (): void => {
+    while (bytes[at] !== 0) at += bytes[at] + 1
+    at += 1
+  }
+  while (at < bytes.length && bytes[at] !== 0x3b) {
+    if (bytes[at] === 0x21) at += 2
+    else if (bytes[at] === 0x2c) {
+      pictures += 1
+      at += 10 + table(bytes[at + 9]) + 1
+    } else throw new Error(`no block of a GIF at ${at}`)
+    blocks()
+  }
+  return pictures
+}
+
+/** The picture `index` of a GIF as a PNG: the browser decodes the one and writes the other. */
+async function pictureOfGif(page: Page, gif: Buffer, index: number): Promise<Buffer> {
+  const png = await page.evaluate(
+    async ([text, at]) => {
+      /** The decoder of pictures that this browser has, as far as the case asks it. */
+      type Decoder = new (from: { data: Uint8Array; type: string }) => { decode: (which: { frameIndex: number }) => Promise<{ image: VideoFrame }> }
+      const decoder = new (window as unknown as { ImageDecoder: Decoder }).ImageDecoder({ data: Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0)), type: 'image/gif' })
+      const { image } = await decoder.decode({ frameIndex: at })
+      const sheet = new OffscreenCanvas(image.displayWidth, image.displayHeight)
+      sheet.getContext('2d')!.drawImage(image, 0, 0)
+      image.close()
+      const bytes = new Uint8Array(await (await sheet.convertToBlob({ type: 'image/png' })).arrayBuffer())
+      let letters = ''
+      for (let from = 0; from < bytes.length; from += 0x8000) letters += String.fromCharCode(...bytes.subarray(from, from + 0x8000))
+      return btoa(letters)
+    },
+    [gif.toString('base64'), index] as const,
+  )
+  return Buffer.from(png, 'base64')
+}
+
+/** The most levels of 255 that a pixel of two pictures which are the same to the eye is apart in red, green or blue. */
+const SAME_TO_THE_EYE = 48
+
+/** Fewer bright pixels than this are no name: at the first pose the name of Crane lays about 220 and that of Barge about 260. */
+const NAME_INK = 100
+
+/**
+ * Two pictures of one size held against each other: the most levels that one pixel is apart in red, green or
+ * blue, and for each picture the bright pixels above the tab of the layer, left of where the two shapes part
+ * (the name of Crane) and right of it (the name of Barge). The browser decodes both.
+ */
+function heldAgainst(page: Page, one: Buffer, other: Buffer): Promise<{ worst: number; names: Array<[crane: number, barge: number]> }> {
+  return page.evaluate(
+    async (texts) => {
+      const [here, there] = await Promise.all(
+        texts.map(async (text) => {
+          const picture = await createImageBitmap(new Blob([Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0))], { type: 'image/png' }))
+          const sheet = new OffscreenCanvas(picture.width, picture.height)
+          const pen = sheet.getContext('2d')!
+          pen.drawImage(picture, 0, 0)
+          return pen.getImageData(0, 0, sheet.width, sheet.height)
+        }),
+      )
+      let worst = here.width === there.width && here.height === there.height ? 0 : 255
+      for (let at = 0; worst < 255 && at < here.data.length; at += 4) {
+        worst = Math.max(worst, Math.abs(here.data[at] - there.data[at]), Math.abs(here.data[at + 1] - there.data[at + 1]), Math.abs(here.data[at + 2] - there.data[at + 2]))
+      }
+      const names = [here, there].map(({ data, width, height }): [number, number] => {
+        const ink: [number, number] = [0, 0]
+        for (let y = 0; y < height * 0.8; y += 1) {
+          for (let x = 0; x < width; x += 1) {
+            const at = (y * width + x) * 4
+            if (Math.min(data[at], data[at + 1], data[at + 2]) >= 200) ink[x < width * 0.35 ? 0 : 1] += 1
+          }
+        }
+        return ink
+      })
+      return { worst, names }
+    },
+    [one.toString('base64'), other.toString('base64')],
+  )
+}
+
+async function quayOnAServersPage(page: Page): Promise<void> {
+  expect(await openApp(page, SERVERS_PAGE)).toEqual([])
+  await page.evaluate((drawing) => window.__app.useDoc.getState().setDocument(drawing as never), QUAY)
+  await page.waitForFunction(() => window.__app.bridge.root!.scene.getObjectByName('node:barge') !== undefined && window.__app.exportApi.stageHasArrived())
+}
+
+test('A script of three poses and two phases over three seconds is filmed by the page as a GIF of 45 pictures whose first is not its last, and twice with the same count', async ({ page }) => {
+  await quayOnAServersPage(page)
+  const before = await page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
+  const first = await filmed(page, 'gif')
+  if ('said' in first) throw new Error(first.said)
+  expect(picturesOfGif(first.bytes)).toBe(45)
+  const [opens, closes] = [await pictureOfGif(page, first.bytes, 0), await pictureOfGif(page, first.bytes, 44)]
+  expect(opens.equals(closes)).toBe(false)
+  // The take began after the steps of tick 0: the first picture is the quay at Ebb as the first pose sees it, and the film of the second asking begins with it too.
+  const second = await filmed(page, 'gif')
+  if ('said' in second) throw new Error(second.said)
+  expect(picturesOfGif(second.bytes)).toBe(45)
+  // To the eye, not to the byte: a graphics card may draw the edge of a shape a few levels apart from one drawing to the next, and a GIF takes its 256 colours from the pictures that were drawn.
+  const opensAgain = await pictureOfGif(page, second.bytes, 0)
+  const held = await heldAgainst(page, opens, opensAgain)
+  expect(held.worst).toBeLessThanOrEqual(SAME_TO_THE_EYE)
+  for (const [crane, barge] of held.names) expect(Math.min(crane, barge)).toBeGreaterThan(NAME_INK)
+  // The stage holds the last step, and the drawing is the one that was laid.
+  expect(await page.evaluate(() => window.__app.useUI.getState().phaseAt)).toBe('p_flood')
+  expect(await page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))).toBe(before)
+
+  const look = process.env.RECORD_SCRIPT_LOOK
+  if (!look) return
+  writeFileSync(join(look, 'first.png'), opens)
+  writeFileSync(join(look, 'first-again.png'), opensAgain)
+  writeFileSync(join(look, 'last.png'), closes)
+  writeFileSync(join(look, 'gif.json'), JSON.stringify({ firstPictures: held, pictures: [45, 45], seconds: [first.seconds, second.seconds], bytes: [first.bytes.length, second.bytes.length], sameBytes: first.bytes.equals(second.bytes) }))
+})
+
+test('The same script is filmed by the page as an MP4 of 90 pictures, and twice with the same count', async ({ page }) => {
+  await quayOnAServersPage(page)
+  const writes = await page.evaluate(async () => {
+    if (typeof VideoEncoder === 'undefined') return false
+    const { supported } = await VideoEncoder.isConfigSupported({ codec: 'avc1.42001f', width: 1280, height: 720, bitrate: 4_000_000, framerate: 30 })
+    return supported === true
+  })
+  const first = await filmed(page, 'mp4')
+  if (!writes) {
+    // This browser has no encoder for MP4: the film says so, and the script was acted for nothing.
+    expect(first).toEqual({ said: expect.stringMatching(/MP4/) })
+    return
+  }
+  if ('said' in first) throw new Error(first.said)
+  const second = await filmed(page, 'mp4')
+  if ('said' in second) throw new Error(second.said)
+  const [one, other] = [filmMeasured(first.bytes), filmMeasured(second.bytes)]
+  expect([one.said, one.pictures, one.rate]).toEqual([[], 90, { pictures: 30, seconds: 1 }])
+  expect([other.said, other.pictures]).toEqual([[], 90])
+
+  const look = process.env.RECORD_SCRIPT_LOOK
+  if (look) writeFileSync(join(look, 'mp4.json'), JSON.stringify({ pictures: [one.pictures, other.pictures], seconds: [first.seconds, second.seconds], bytes: [first.bytes.length, second.bytes.length], sameBytes: first.bytes.equals(second.bytes) }))
+})

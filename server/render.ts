@@ -8,6 +8,8 @@ import { NOTHING_ASKED, readDown, readOf, recordOf } from '../src/api/readDown'
 import type { AskedOfRecord, ReadDown, RunWorked } from '../src/api/readDown'
 import { cutBeforeAnyArrived, cutShort, whyApart, whyCut, whyUnchecked } from '../src/api/runCut'
 import type { Place } from '../src/api/inTurn'
+import { readScript, SCRIPT_TICKS_A_SECOND } from '../src/api/takeScript'
+import type { TakeScript } from '../src/api/takeScript'
 import { fileTooLong } from '../src/api/tooLongSaid'
 import { variableValue } from '../src/api/variables.mjs'
 import { NO_LOAD_IN_PICTURE, partWhileMarked } from '../src/factory/whileQuiet'
@@ -66,8 +68,9 @@ import { addChromiumLine, isRelease, PICTURES_IN_A_RELEASE } from '../cli/host/i
  *   built web app in headless Chromium, hands it the document and calls its exporter
  *   (`window.__app.exportApi.exportDiagram`), so an agent gets exactly what a person would get from the
  *   export dialog. The film of a kept recording is made there too, by the function of the page that plays the
- *   recording and draws it (`filmOfKeptRecording`): the page reads the recording from the server itself. One
- *   browser is kept for all requests and closed with the server.
+ *   recording and draws it (`filmOfKeptRecording`): the page reads the recording from the server itself. The
+ *   film of a script of timed view steps is made there as well (`filmOfScript`): the server reads the script
+ *   whole first and hands the page what it read. One browser is kept for all requests and closed with the server.
  */
 
 export type ExportFormat = 'json' | 'svg' | 'pptx' | 'pdf' | 'png' | 'jpeg' | 'webp' | 'mp4' | 'webm' | 'gif' | 'glb' | 'md'
@@ -656,8 +659,8 @@ interface Readied<What extends ExportWhat = ExportWhat> {
 
 /** A drawing made ready for an export that is drawn. */
 interface ToDraw extends Readied<Exclude<ExportWhat, 'document'>> {
-  /** The kept recording that a film is of, as it was chosen here, with the sentence that names it. Absent: the export is of no recording. */
-  recording?: ReturnType<typeof recordingFilmed>
+  /** What a film of a recording is of, as it was chosen or read here, with the sentence that says so. Absent: the export is of no recording. */
+  recording?: RecordingFilmed
 }
 
 /** The writer of a text of a run: it hands out the runs that it needs and comes to the file. */
@@ -677,7 +680,7 @@ function textOrDrawing(ready: Readied, format: ExportFormat, options: ExportRequ
   if (what === 'document') return asText(documentText(doc, besideDocument(options, given)), documentFileName(doc.name, 'md'))
   // The file is named after the drawing, as every export names its file; the text itself holds no letter of that name.
   if (what === 'recording' && format === 'md') return asText(recordingsText(doc.name, besideRecordings(options, given), kept), exportFileName(`${doc.name} - recordings`, 'md'))
-  if (what === 'recording') return { ...ready, what, recording: recordingFilmed(doc.name, format, options, given, kept) }
+  if (what === 'recording') return { ...ready, what, recording: recordingFilmed(doc, format, options, given, kept) }
   if (what !== 'diagram' && options.diagram !== undefined) throw new ExportError(`${isOrAre(what)} of the main diagram and the run on it: leave "options.diagram" out.`)
   if (what === 'diagram' || format !== 'md') return { ...ready, what }
   const scenario = what === 'factory' ? null : scenarioOf(doc, options.scenario)
@@ -1009,6 +1012,12 @@ function recordingsText(drawing: string, beside: string | null, kept: KeptBy): s
 /** What a film of a kept recording takes beside `what`: the name of the recording, and the bound of time of every export that a browser makes. */
 const FILM_OF_RECORDING_TAKES = ['take', 'timeout']
 
+/** What a film of a script takes beside `what`: the script, the length of the film in seconds, and the bound of time of every export that a browser makes. */
+const FILM_OF_SCRIPT_TAKES = ['script', 'duration', 'timeout']
+
+/** What a film of a recording is of: a kept recording by the name that the server gave it, or a script as it was read; with the sentence that says which. */
+type RecordingFilmed = ({ take: string } | { script: TakeScript }) & { said: string }
+
 /**
  * The longest recording that is filmed as a gif, in seconds: what the app's own films say (`storyLimit` of
  * src/export/filmLimits.ts, which a row holds this one equal to). The page that films refuses a longer one again,
@@ -1022,22 +1031,39 @@ const GIF_SECONDS = 60
  * the folder is looked at: an exporter that keeps none and a server that answers other computers; an option
  * beside the film, which shows the recording as it was recorded; a take that is no name of a recording. Then
  * the folder is looked at once: a name of nothing kept, no recording of the drawing where none is named, and a
- * gif of a recording whose head says more than `GIF_SECONDS`.
+ * gif of a recording whose head says more than `GIF_SECONDS`. With a script, never together with a take, the film
+ * is of the script (`scriptFilmed`) and the folder is not looked at.
  * @throws ExportError
  */
-function recordingFilmed(drawing: string, format: ExportFormat, options: ExportRequestOptions, ofARun: (typeof RUN_OPTIONS)[number] | undefined, kept: KeptBy): { take: string; said: string } {
+function recordingFilmed(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, ofARun: (typeof RUN_OPTIONS)[number] | undefined, kept: KeptBy): RecordingFilmed {
   const folder = folderListed(kept)
   if ('refused' in folder) throw new ExportError(folder.refused, folder.status)
-  const asRecorded = 'A film of a kept recording shows the recording as it was recorded'
-  if (ofARun !== undefined) throw new ExportError(`${asRecorded}, not a run: leave "options.${ofARun}" out.`)
-  const other = optionBesideWhat(options, FILM_OF_RECORDING_TAKES)
-  if (other !== undefined) throw new ExportError(`${asRecorded}: leave ${other} out.`)
-  const { take } = options
+  const { take, script } = options
+  if (take !== undefined && script !== undefined) throw new ExportError('A film is of a kept recording ("options.take") or of a script ("options.script"): leave one of the two out.')
+  const shows = script === undefined ? 'A film of a kept recording shows the recording as it was recorded' : 'A film of a script shows what its steps do'
+  if (ofARun !== undefined) throw new ExportError(`${shows}, not a run: leave "options.${ofARun}" out.`)
+  const other = optionBesideWhat(options, script === undefined ? FILM_OF_RECORDING_TAKES : FILM_OF_SCRIPT_TAKES)
+  if (other !== undefined) throw new ExportError(`${shows}: leave ${other} out.`)
+  if (script !== undefined) return scriptFilmed(doc, format, script, options.duration)
+  const drawing = doc.name
   if (take !== undefined && !(typeof take === 'string' && isTakeName(take))) throw new ExportError('"options.take" must be the name that the list of kept recordings gives a recording.')
   const chosen = recordingToFilm(listTakes(folder.dir), drawing, take)
   if ('refused' in chosen) throw new ExportError(chosen.refused, chosen.status)
   if (format === 'gif' && chosen.take.ms > GIF_SECONDS * 1000) throw new ExportError(`A recording of more than ${GIF_SECONDS} seconds is not filmed as a gif: ask for mp4 or webm.`)
   return { take: chosen.take.take, said: chosen.said }
+}
+
+/**
+ * The script that a film is made of, read whole against the drawing before a browser is asked, with the sentence
+ * of the answer: how long the film is and how many steps it has. The folder of recordings is not looked at:
+ * nothing of a script is kept. Refused in the one sentence of the reader (../src/api/takeScript.ts).
+ * @throws ExportError
+ */
+function scriptFilmed(doc: ArchDocument, format: ExportFormat, sent: unknown, duration: unknown): RecordingFilmed {
+  const script = readScript(doc, sent, { duration, gif: format === 'gif' })
+  if ('refused' in script) throw new ExportError(script.refused)
+  const steps = script.steps.length
+  return { script, said: `The film is of a recording that this script made: ${(script.ticks / SCRIPT_TICKS_A_SECOND).toFixed(1)} s, ${steps} ${steps === 1 ? 'step' : 'steps'}. It is not kept.` }
 }
 
 /**
@@ -1247,6 +1273,8 @@ interface PageApp {
     stageHasArrived?: () => boolean
     /** The film of a kept recording, by the name that the server gave the recording: there in a build that films one. */
     filmOfKeptRecording?: (take: string, kind: string) => Promise<Blob>
+    /** The film of a script that the page acts itself, step by step: there in a build that films one. */
+    filmOfScript?: (script: TakeScript, kind: string) => Promise<Blob>
   }
 }
 
@@ -1274,6 +1302,8 @@ interface PageJob {
   projection?: Projection
   /** The kept recording that the file is the film of, by the name that the server gave it. Absent: the file is of no recording. */
   take?: string
+  /** The script that the file is the film of, as the server read it. Absent: the file is of no script. */
+  script?: TakeScript
 }
 
 /**
@@ -1389,13 +1419,16 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: 
     }
   }
   let blob: Blob
-  if (job.take === undefined) blob = (await app.exportApi.exportDiagram(job.format, job.options)).blob
+  const { exportApi } = app
+  const { take, script } = job
+  if (take === undefined && script === undefined) blob = (await exportApi.exportDiagram(job.format, job.options)).blob
   else {
-    // A build from before the film of a recording would hand back the clip of the diagram, and nobody would be told.
-    if (!app.exportApi.filmOfKeptRecording) throw old('film a kept recording')
-    // The page reads the recording from the server itself and plays it on the drawing that was laid.
+    // A build from before the film that is asked would hand back the clip of the diagram, and nobody would be told.
+    if (script !== undefined && !exportApi.filmOfScript) throw old('film a script')
+    if (script === undefined && !exportApi.filmOfKeptRecording) throw old('film a kept recording')
     try {
-      blob = await app.exportApi.filmOfKeptRecording(job.take, job.format)
+      // The page acts a script on the drawing that was laid; a kept recording it reads from the server itself and plays on that drawing.
+      blob = await (script !== undefined ? exportApi.filmOfScript!(script, job.format) : exportApi.filmOfKeptRecording!(take!, job.format))
     } catch (refusal) {
       // A throw crosses the browser as words alone: a refusal that bears a number goes back as a value.
       const { message: says, status } = refusal as { message?: unknown; status?: unknown }
@@ -1566,7 +1599,7 @@ export class Exporter {
       const bytes = await this.inNode(doc, format, options)
       return { bytes, mime, filename, renderer: 'node', ...said }
     }
-    const rendered = await this.inBrowser(doc, format, options, focus.size > 0 ? [...focus] : null, run, only?.ids ?? null, recording?.take ?? null, gone)
+    const rendered = await this.inBrowser(doc, format, options, focus.size > 0 ? [...focus] : null, run, only?.ids ?? null, recording ?? null, gone)
     return { bytes: rendered, mime, filename, renderer: 'browser', ...said, ...(only ? { only: only.shown } : {}) }
   }
 
@@ -1683,13 +1716,13 @@ export class Exporter {
     return this.browser
   }
 
-  private inBrowser(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run'], only: string[] | null, take: string | null, gone?: () => boolean): Promise<Uint8Array> {
-    const job = this.line.then(() => this.render(doc, format, options, focus, run, only, take, gone))
+  private inBrowser(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run'], only: string[] | null, recording: RecordingFilmed | null, gone?: () => boolean): Promise<Uint8Array> {
+    const job = this.line.then(() => this.render(doc, format, options, focus, run, only, recording, gone))
     this.line = job.catch(() => undefined)
     return job
   }
 
-  private async render(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run'], only: string[] | null, take: string | null, gone?: () => boolean): Promise<Uint8Array> {
+  private async render(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run'], only: string[] | null, recording: RecordingFilmed | null, gone?: () => boolean): Promise<Uint8Array> {
     const appUrl = this.appUrl()
     if (!appUrl) {
       throw new ExportError(`A ${format} export is rendered by the web app, which has not been built yet. Run "npm run build" and try again.`, 503)
@@ -1717,7 +1750,9 @@ export class Exporter {
     // one that closes in on a layer or on some shapes shows what the camera was pointed at.
     // Shapes shown alone stand where the picture of the whole diagram has them, unless the view as the camera has it was asked.
     const frame = only && passed.framing !== 'view' ? { framing: 'whole' } : {}
-    const exportOptions: Record<string, unknown> = { framing: focus ? 'view' : 'fit', ...passed, ...frame, layerIds: layersAsked(doc, options) }
+    // A script goes to the page in the job, as it was read: what was sent as the script and as its length stays here.
+    const { script: _script, duration: _duration, ...besideScript } = passed
+    const exportOptions: Record<string, unknown> = { framing: focus ? 'view' : 'fit', ...(recording && 'script' in recording ? besideScript : passed), ...frame, layerIds: layersAsked(doc, options) }
 
     // Its asker went while it waited its turn: no browser, no context and no page for it.
     if (gone?.()) throw askerGone()
@@ -1757,7 +1792,7 @@ export class Exporter {
         focus,
         run,
         ...(only ? { only } : {}),
-        ...(take === null ? {} : { take }),
+        ...(recording === null ? {} : 'script' in recording ? { script: recording.script } : { take: recording.take }),
         settle: settleOfJob(settle),
         ...namesForPage(options.labelMode, { mode, camera: view, views: doc.views }, doc),
         ...layerNamesForPage(options.layerNames, { mode, camera: view, views: doc.views }),

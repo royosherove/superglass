@@ -6,7 +6,9 @@ import { applyOps } from '../src/api'
 import { createDocument } from '../src/model/defaults'
 import type { ArchDocument } from '../src/model/types'
 import { storyLimit } from '../src/export/filmLimits'
+import { TAKE_RATE } from '../src/record/take'
 import { aiSoftwareFactory } from '../src/samples/softwareFactory'
+import { SCRIPT_BOUNDS, SCRIPT_TICKS_A_SECOND } from '../src/api/takeScript'
 import { keepTake } from './recordings'
 import type { ListedTake } from './recordings'
 import { KEPT_BY_A_SERVER } from './recordingsOfDrawing'
@@ -35,8 +37,8 @@ vi.mock('./recordings', async (importOriginal) => {
   return { ...real, listTakes }
 })
 
-/** What the stand-in of the page was handed and asked. `build`: `old` is a build from before the film of a recording. `refuses`: what its film rejects with, where a case says so. */
-const page = vi.hoisted(() => ({ jobs: [] as Array<Record<string, unknown>>, filmed: [] as unknown[][], drawn: [] as string[], build: 'new' as 'new' | 'old', refuses: undefined as unknown }))
+/** What the stand-in of the page was handed and asked. `build`: `old` is a build from before the film of a recording, `unscripted` one from before the film of a script. `refuses`: what its film rejects with, where a case says so. */
+const page = vi.hoisted(() => ({ jobs: [] as Array<Record<string, unknown>>, filmed: [] as unknown[][], scripted: [] as unknown[][], drawn: [] as string[], build: 'new' as 'new' | 'old' | 'unscripted', refuses: undefined as unknown }))
 
 vi.mock('playwright-core', () => {
   let laid: unknown
@@ -56,6 +58,15 @@ vi.mock('playwright-core', () => {
               page.filmed.push(asked)
               if (page.refuses !== undefined) throw page.refuses
               return new Blob(['film'])
+            }
+      },
+      get filmOfScript() {
+        return page.build !== 'new'
+          ? undefined
+          : async (...asked: unknown[]) => {
+              page.scripted.push(asked)
+              if (page.refuses !== undefined) throw page.refuses
+              return new Blob(['acted'])
             }
       },
     },
@@ -105,6 +116,7 @@ beforeEach(() => {
   folder.lookedAt = 0
   page.jobs.length = 0
   page.filmed.length = 0
+  page.scripted.length = 0
   page.drawn.length = 0
   page.build = 'new'
   page.refuses = undefined
@@ -298,5 +310,169 @@ describe('a refusal of the page that films', () => {
   it('is answered as a fault of the page where its sentence is no text or has a second line, whatever kind it bears', async () => {
     expect(await answered({ status: 404, message: 7 })).toEqual({ status: 500, says: 'The webm export failed: 7' })
     expect(await answered({ status: 404 }, `${GONE}\nA second line.`)).toEqual(AS_A_FAULT)
+  })
+})
+
+describe('a script of view steps as a film by the server’s export', () => {
+  /** Two steps over two seconds on a drawing of one shape, with what the reader makes of them. */
+  const LOCK: ArchDocument = applyOps(createDocument(DRAWING), [{ op: 'addShape', id: 'paddle', kind: 'box', label: 'Paddle' }]).doc
+  const SCRIPT = [{ at: 0, actions: [{ type: 'showOnly', shapes: ['Paddle'] }] }, { at: 1, actions: [{ type: 'showAll' }, { type: 'view', mode: '2d' }] }]
+  const READ = { ticks: 60, steps: [{ tick: 0, actions: [{ type: 'showOnly', shapes: ['paddle'] }] }, { tick: 30, actions: [{ type: 'showAll' }, { type: 'view', mode: '2d' }] }] }
+  const SAID = 'The film is of a recording that this script made: 2.0 s, 2 steps. It is not kept.'
+  const scripted = (made: ExporterOptions, format: string, beside: ExportRequestOptions = {}, script: unknown = SCRIPT): ReturnType<typeof asked> => asked(made, format, { what: 'recording', script, ...beside }, LOCK)
+
+  it.each(FILMS)('passes every check as %s, with a length and the bound of time beside it, and asks the folder nothing', async (format) => {
+    expect(await scripted(HERE, format)).toEqual(notBuilt(format))
+    expect(await scripted(HERE, format, { duration: 5, timeout: 30_000 })).toEqual(notBuilt(format))
+    expect(folder.lookedAt).toBe(0)
+  })
+
+  it('hands the page ticks and steps as the reader made them, and the page acts them: no recording, no text as it was sent, and the folder is asked nothing', async () => {
+    const file = await scripted(BUILT, 'webm', { duration: 2 })
+    expect(file).toEqual({ bytes: new Uint8Array(Buffer.from('acted')), mime: 'video/webm', filename: 'Lock gates.webm', renderer: 'browser', said: SAID })
+    expect(page.jobs).toHaveLength(1)
+    expect(page.jobs[0].script).toEqual(READ)
+    expect(page.scripted).toEqual([[READ, 'webm']])
+    expect(Object.keys(page.jobs[0]).sort()).toEqual(['doc', 'focus', 'format', 'options', 'run', 'script', 'settle', 'view'])
+    expect(page.jobs[0].options).toEqual({ framing: 'fit', what: 'recording', layerIds: undefined })
+    expect([page.filmed, page.drawn, folder.lookedAt]).toEqual([[], [], 0])
+  })
+
+  it('says in the answer how long the film is and how many steps it has, each kind of film alike', async () => {
+    expect(await scripted(BUILT, 'mp4', { duration: 12 }, [...SCRIPT, { at: 11.5, actions: [{ type: 'showAll' }] }])).toMatchObject({ filename: 'Lock gates.mp4', said: 'The film is of a recording that this script made: 12.0 s, 3 steps. It is not kept.' })
+    expect(await scripted(BUILT, 'gif')).toMatchObject({ filename: 'Lock gates.gif', said: SAID })
+  })
+
+  it('A REQUEST WITH NO SCRIPT MAKES THE JOB OF TODAY, FIELD FOR FIELD: the film of a kept recording', async () => {
+    await asked(BUILT, 'webm', { what: 'recording', take: kept[0].take, timeout: 60_000 }, LOCK)
+    const [job] = page.jobs
+    expect(Object.keys(job).sort()).toEqual(['doc', 'focus', 'format', 'options', 'run', 'settle', 'take', 'view'])
+    expect(job).toMatchObject({ format: 'webm', view: null, focus: null, run: null, take: kept[0].take })
+    expect(job.options).toEqual({ framing: 'fit', what: 'recording', take: kept[0].take, layerIds: undefined })
+    expect(page.scripted).toEqual([])
+  })
+
+  it('A REQUEST WITH NO SCRIPT MAKES THE JOB OF TODAY, FIELD FOR FIELD: a clip of the diagram keeps its duration', async () => {
+    await asked(BUILT, 'webm', { duration: 4 }, LOCK)
+    const [job] = page.jobs
+    expect(Object.keys(job).sort()).toEqual(['doc', 'focus', 'format', 'options', 'run', 'settle', 'view'])
+    expect(job.options).toEqual({ framing: 'fit', duration: 4, layerIds: undefined })
+    expect([page.drawn, page.scripted]).toEqual([['webm'], []])
+  })
+
+  it('reads the drawing that it is handed and leaves it as it was', async () => {
+    const before = JSON.stringify(LOCK)
+    await scripted(BUILT, 'webm')
+    await scripted(BUILT, 'webm', {}, [{ at: 0, actions: [{ type: 'showOnly', shapes: ['nobody'] }] }])
+    expect(JSON.stringify(LOCK)).toBe(before)
+  })
+
+  it('counts a second and the longest gif as the recorder and the films of the app do', () => {
+    expect(SCRIPT_TICKS_A_SECOND).toBe(TAKE_RATE)
+    expect(SCRIPT_BOUNDS.gifSeconds).toBe(storyLimit('gif'))
+  })
+})
+
+describe('a film of a script is refused in one sentence before a browser is asked', () => {
+  const SCRIPT = [{ at: 0, actions: [{ type: 'showAll' }] }]
+  const refused = (says: string, status = 400): { status: number; says: string } => ({ status, says })
+
+  /** What an exporter with an app answers, and that no page was opened for it and the folder asked nothing. */
+  const answered = async (format: string, options: ExportRequestOptions): Promise<Awaited<ReturnType<typeof asked>>> => {
+    const answer = await asked(BUILT, format, { what: 'recording', ...options })
+    expect([page.jobs, folder.lookedAt]).toEqual([[], 0])
+    return answer
+  }
+
+  it('by an exporter with no workspace and by a server that answers other computers, as the film of a kept recording is', async () => {
+    expect(await asked({ appUrl: () => null, alone: true }, 'webm', { what: 'recording', script: SCRIPT })).toEqual(refused(KEPT_BY_A_SERVER))
+    expect(await asked({ appUrl: () => null, files: dir }, 'webm', { what: 'recording', script: SCRIPT })).toEqual(refused(NEEDS['needs-this-computer'], 403))
+  })
+
+  it('together with take, whatever the take is', async () => {
+    const both = refused('A film is of a kept recording ("options.take") or of a script ("options.script"): leave one of the two out.')
+    expect(await answered('webm', { script: SCRIPT, take: kept[0].take })).toEqual(both)
+    expect(await answered('webm', { script: SCRIPT, take: 7 })).toEqual(both)
+  })
+
+  it.each(['viewport', 'theme', 'view', 'mode', 'phase', 'pointer', 'labels', 'settle', 'width'])('with an option beside it that it does not take, by its name: %s', async (option) => {
+    expect(await answered('mp4', { script: SCRIPT, [option]: 'x' })).toEqual(refused(`A film of a script shows what its steps do: leave "options.${option}" out.`))
+  })
+
+  it.each(['scenario', 'beat', 'time', 'whatIf'])('with an option of a run beside it: %s', async (option) => {
+    expect(await answered('mp4', { script: SCRIPT, [option]: 1 })).toEqual(refused(`A film of a script shows what its steps do, not a run: leave "options.${option}" out.`))
+  })
+
+  it('as md: the list of kept recordings takes no option', async () => {
+    expect(await answered('md', { script: SCRIPT })).toEqual(refused('The list of kept recordings takes no option: leave "options.script" out.'))
+  })
+
+  it('where it is no list, with the sentence of the reader alone', async () => {
+    expect(await answered('webm', { script: { at: 0 } })).toEqual(refused('A script is a list of one step or more: each step holds "at" (seconds from the start) and "actions" (a list of view commands).'))
+  })
+
+  it('with a length that is no length, in the sentence of the reader', async () => {
+    expect(await answered('webm', { script: SCRIPT, duration: '4' })).toEqual(refused('"duration" is the length of the film in seconds: a number above 0.'))
+  })
+
+  it('as a gif past 60 seconds; 60 pass, and the longer one as mp4', async () => {
+    const long = refused('The film of a script is 120 seconds at the most, 60 as a gif.')
+    expect(await answered('gif', { script: SCRIPT, duration: 61 })).toEqual(long)
+    expect(await answered('mp4', { script: SCRIPT, duration: 121 })).toEqual(long)
+    expect(await asked(HERE, 'gif', { what: 'recording', script: SCRIPT, duration: 60 })).toEqual(notBuilt('gif'))
+    expect(await asked(HERE, 'mp4', { what: 'recording', script: SCRIPT, duration: 61 })).toEqual(notBuilt('mp4'))
+  })
+
+  it('at the step that the reader of view commands refuses, with the number of the step, of the action and its sentence', async () => {
+    const answer = await answered('webm', { script: [...SCRIPT, { at: 1, actions: [{ type: 'showAll' }, { type: 'showOnly', shapes: ['nobody'] }] }] })
+    expect(answer).toMatchObject({ status: 400, says: expect.stringMatching(/^steps\[1\]: actions\[1\] \(showOnly\): /) })
+  })
+
+  it('at a step with a batch and at a kind that is not taken, in the sentence that lists the four', async () => {
+    expect(await answered('webm', { script: [{ at: 0, ops: [] }] })).toEqual(refused('steps[0]: a step with "ops" is a batch of operations, and batches are not taken yet: a script takes the view commands view, showOnly, showAll and focusLayers.'))
+    expect(await answered('webm', { script: [{ at: 0, actions: [{ type: 'record', do: 'start' }] }] })).toEqual(refused('steps[0]: actions[0] (record): a script takes the view commands view, showOnly, showAll and focusLayers, and no other kind.'))
+  })
+})
+
+describe('a film of a script is refused by what its view commands come to on the drawing, before a browser is asked', () => {
+  const refused = (says: string): { status: number; says: string } => ({ status: 400, says })
+  /** A drawing of 500 shapes. */
+  const QUAY: ArchDocument = applyOps(createDocument(DRAWING), Array.from({ length: 500 }, (_, n) => ({ op: 'addShape' as const, id: `bollard${n}`, kind: 'box', label: `Bollard ${n}` }))).doc
+  const answered = async (script: unknown): Promise<Awaited<ReturnType<typeof asked>>> => {
+    const answer = await asked(BUILT, 'webm', { what: 'recording', script }, QUAY)
+    expect([page.jobs, folder.lookedAt]).toEqual([[], 0])
+    return answer
+  }
+
+  it('past 250000 shapes and layers in all, at the step that passes it', async () => {
+    const everyShape = Array.from({ length: 50 }, () => ({ type: 'showOnly', where: { kind: 'box' } }))
+    const script = Array.from({ length: 12 }, (_, at) => ({ at, actions: everyShape }))
+    expect(await answered(script)).toEqual(refused('steps[10]: the view commands of a script show, frame and focus 250000 shapes and layers at the most in all: with this step they come to 275000.'))
+    expect(await asked(HERE, 'webm', { what: 'recording', script: script.slice(0, 10) }, QUAY)).toEqual(notBuilt('webm'))
+  })
+
+  it('past 2000000 labels read to find its names', async () => {
+    const names = (count: number): unknown[] => [{ at: 0, actions: [{ type: 'showOnly', shapes: Array.from({ length: count }, () => 'Bollard 7') }] }]
+    expect(await answered(names(4001))).toEqual(
+      refused('A script reads 2000000 labels at the most to find what it names (a name that is no id is held against every shape, or every layer): this one reads 2000500. Name shapes and layers by their ids.'),
+    )
+    expect(await asked(HERE, 'webm', { what: 'recording', script: names(4000) }, QUAY)).toEqual(notBuilt('webm'))
+  })
+})
+
+describe('the page that films a script', () => {
+  const SCRIPT = [{ at: 0, actions: [{ type: 'showAll' }] }]
+  const RESTLESS = 'steps[0]: the stage did not come to rest within 8 seconds, so no film was made.'
+
+  it.each([400, 504])('is answered by the kind that its refusal bears, with its sentence alone: %s', async (status) => {
+    page.refuses = Object.assign(new Error(RESTLESS), { status })
+    expect(await asked(BUILT, 'webm', { what: 'recording', script: SCRIPT })).toEqual({ status, says: RESTLESS })
+  })
+
+  it('is told to build the app again where its build films a kept recording and no script: never the clip of the diagram, never the recording', async () => {
+    page.build = 'unscripted'
+    expect(await asked(BUILT, 'webm', { what: 'recording', script: SCRIPT })).toEqual({ status: 500, says: 'The webm export failed: This build of the web app cannot film a script. Build the app again ("npm run build").' })
+    expect([page.drawn, page.filmed]).toEqual([[], []])
+    expect(await asked(BUILT, 'webm', { what: 'recording' })).toMatchObject({ renderer: 'browser', bytes: new Uint8Array(Buffer.from('film')) })
   })
 })
