@@ -48,7 +48,8 @@ describe('the view of a diagram that is shown for a phone', () => {
 
 describe('the view of a diagram that is framed close for a computer', () => {
   it('shows all of it again once the frame has another size, and turns nothing', async () => {
-    const camera = { fit: vi.fn(), setView: vi.fn(), orbitBy: vi.fn() }
+    // No pose: the phones of the tests above still hear the window, and let a stage without one be.
+    const camera = { fit: vi.fn(), setView: vi.fn(), orbitBy: vi.fn(), getPose: () => undefined }
     bridge.camera = camera as unknown as CameraApi
     staysWhole(window)
     window.dispatchEvent(new Event('resize'))
