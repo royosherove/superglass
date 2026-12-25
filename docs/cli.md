@@ -746,7 +746,8 @@ be the id of a pack, something is already at the path, or the folder that would 
 it, as the app would when the folder is copied into `packs/` of a workspace ([api.md](api.md), "Packs"). It
 prints the pack's card: its name and release, what it is about, who the pack says its author is and which
 license it names, when to use it, how many shapes and pictures it brings, up to six sample shapes, and what was
-left out and why. For a pack with a fault the card is its name, the faults and what was left out. The last line
+left out and why. For a pack with a fault the card is its name, the faults and what was left out. For a folder
+with extension files and no pack, the fault says how to add each: `superglass extension add <file>`. The last line
 is "Superglass takes this pack." (exit code 0) or "Superglass does not take this pack: 2 faults." (exit code
 1), with each fault in a sentence above it. The check opens each picture. It says `Left out:` of a picture
 of which the app makes no shape: one that cannot be read, or that has no element that draws. A picture that is
@@ -862,6 +863,8 @@ want, such as `2 4`. A repository that is one pack itself is installed under its
   that one, in `packs/`, and changes nothing of it. The list says so.
 - A folder of packs may hold folders that are not read as packs, such as `.git`. The list says how many
   were passed over.
+- A folder with extension files and no pack is not installed. The list says how to add each file:
+  `superglass extension add <file>`.
 - Nothing is written before your yes. With no terminal to ask at, nothing is installed unless you add
   `--yes`: a "y" from a pipe does not count. What was typed before the question is shown is not taken as its
   answer either.

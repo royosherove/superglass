@@ -25,6 +25,7 @@ import type { OriginFile, PackOrigin } from '../src/extend/packs/origin'
 import { packOfSetId, packSetId, setChecked, setFileMost, setLeftSaid, setListed, setNameTaken } from '../src/extend/packs/packIconSet'
 import type { SetLeft } from '../src/extend/packs/packIconSet'
 import { ICON_SET, ICONS, SHAPES } from '../src/extend/packs/packPath'
+import { namesAnExtensionFile } from '../src/extend/packs/tree'
 import { boundedTo } from '../src/extend/packs/sentence'
 import { formatCount } from '../src/factory/words'
 import { jsonOf } from '../src/model/line'
@@ -255,20 +256,37 @@ const hidden = (name: string): boolean => name.startsWith('.')
 const NOT_READ_AS_TEXT = String.fromCodePoint(0xfffd)
 
 /**
+ * The files of extensions that lie at the top of a folder with no small file: how many there are, and what was
+ * left of the folder as it reads without them. `packOf` says them where the folder is no pack.
+ */
+export interface ExtensionFilesBeside {
+  count: number
+  left: string[]
+}
+
+const NO_EXTENSION_FILES: ExtensionFilesBeside = { count: 0, left: [] }
+
+/**
  * The pictures a folder brings: its own plain `.svg` files, within the bounds, each under its file's name
  * without ".svg". What is not taken is counted by its reason and said in a sentence a reason, so that no name of
- * a stranger's file stands in a sentence.
+ * a stranger's file stands in a sentence. `atTheTop`: the folder is one with no small file, read as a pack: the
+ * files of extensions among the files that are no picture are counted apart as well, by their names alone.
  */
-function picturesIn(folder: string, { entries, cut, unlisted }: Held): { pictures: Map<string, PictureFile>; left: string[] } {
+function picturesIn(folder: string, { entries, cut, unlisted }: Held, atTheTop = false): { pictures: Map<string, PictureFile>; left: string[]; extensionFiles: ExtensionFilesBeside } {
   const pictures = new Map<string, PictureFile>()
   const passed = { links: 0, folders: 0, others: 0, long: 0, unseen: 0, unsaid: 0, twice: 0, heavy: 0, many: 0, full: 0 }
   let bytes = 0
+  let extensionFiles = 0
   for (const entry of entries) {
     if (hidden(entry.name)) continue
     const name = entry.name.replace(SVG, '')
     if (entry.isSymbolicLink()) passed.links += 1
     else if (entry.isDirectory()) passed.folders += 1
-    else if (!entry.isFile() || name === entry.name) passed.others += 1
+    else if (!entry.isFile() || name === entry.name) {
+      passed.others += 1
+      // A count of a part of a folder is no count: where the folder holds more names than are looked at, none is made.
+      if (atTheTop && !cut && entry.isFile() && namesAnExtensionFile(entry.name)) extensionFiles += 1
+    }
     else if (name.length > PACK_LIMITS.fileName) passed.long += 1
     else if (breaksALine(name)) passed.unseen += 1
     else if (pictures.has(name)) passed.twice += 1
@@ -286,8 +304,8 @@ function picturesIn(folder: string, { entries, cut, unlisted }: Held): { picture
       }
     }
   }
-  const { links, folders, others, long, unseen, unsaid, twice, heavy, many, full } = passed
-  const left = [
+  const { links, folders, long, unseen, unsaid, twice, heavy, many, full } = passed
+  const leftWith = (others: number): string[] => [
     unlisted && LEFT_SAYS.unlisted,
     cut && LEFT_SAYS.cut,
     links > 0 && LEFT_SAYS.links(links),
@@ -300,8 +318,9 @@ function picturesIn(folder: string, { entries, cut, unlisted }: Held): { picture
     heavy > 0 && `${counted(heavy, 'picture')} of more than ${formatCount(PACK_LIMITS.svgBytes)} bytes ${was(heavy)} left: that is the most a picture may be.`,
     many > 0 && LEFT_SAYS.manyPictures(many),
     full > 0 && LEFT_SAYS.full(full),
-  ]
-  return { pictures, left: left.filter((sentence): sentence is string => sentence !== false) }
+  ].filter((sentence): sentence is string => sentence !== false)
+  const left = leftWith(passed.others)
+  return { pictures, left, extensionFiles: { count: extensionFiles, left: extensionFiles === 0 ? left : leftWith(passed.others - extensionFiles) } }
 }
 
 /**
@@ -387,12 +406,17 @@ const withAnEnd = (sentence: string): string => boundedTo(byNumber(sentence), PA
 /**
  * A pack as it is answered: what it says of itself, and what of it is taken. A pack with a fault brings nothing,
  * and so does one that is refused by its folder's name or by the name it goes by (`refusedByName`). A folder of
- * which no shape, no picture and no icon set is taken is no pack: that is its fault where it has no other.
+ * which no shape, no picture and no icon set is taken is no pack: that is its fault where it has no other. Where
+ * such a folder holds files of extensions (`extensionFiles`), the fault says where they go instead, and what was
+ * left is said without them. Only here is every fault known, so no reader of a folder decides that.
  */
-export function packOf(id: string, said: Omit<PackSaid, 'brings'>, small: Stats | null, read: Taken, readFaults: readonly string[] = []): ReadPack {
+export function packOf(id: string, said: Omit<PackSaid, 'brings'>, small: Stats | null, read: Taken, readFaults: readonly string[] = [], extensionFiles: ExtensionFilesBeside = NO_EXTENSION_FILES): ReadPack {
   const name = nameOf(said, id)
   const faults = [...readFaults, ...refusedByName(id, name)]
-  if (faults.length === 0 && read.pictures.size === 0 && read.shapes.files.size === 0 && !read.iconSet) faults.push(CARD_SAYS.nothing)
+  const noPack = faults.length === 0 && read.pictures.size === 0 && read.shapes.files.size === 0 && !read.iconSet
+  const onlyExtensionFiles = noPack && extensionFiles.count > 0
+  if (noPack) faults.push(onlyExtensionFiles ? CARD_SAYS.extensionFiles(extensionFiles.count) : CARD_SAYS.nothing)
+  if (onlyExtensionFiles) said = { ...said, left: extensionFiles.left }
   const taken = faults.length > readFaults.length ? nothingOf(read.folder) : read
   const row: PackRow = {
     id,
@@ -635,8 +659,8 @@ export function readPack(folder: string, id: string, bytesAt: BytesAt = bytesOf,
     }
   }
   if (!small) {
-    const { pictures, left } = picturesIn(folder, entriesOf(folder))
-    return packOf(id, { name: '', about: NO_MANIFEST, release: '', left }, null, { ...nothingOf(folder), pictures })
+    const { pictures, left, extensionFiles } = picturesIn(folder, entriesOf(folder), true)
+    return packOf(id, { name: '', about: NO_MANIFEST, release: '', left }, null, { ...nothingOf(folder), pictures }, [], extensionFiles)
   }
   const { name, info } = small
 

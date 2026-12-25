@@ -73,6 +73,7 @@ export const CARD_SAYS = {
   lookAlike: 'The name or the author has letters that can look like other letters. Check where the pack comes from.',
   noSmallFile: `No ${PACK_FILE} here: read as a folder of pictures.`,
   nothing: 'This pack brings no shape and no picture.',
+  extensionFiles: (count: number): string => `This folder holds ${counted(count, 'extension file')} and no pack: add ${count === 1 ? 'it' : 'each'} with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>.`,
   noSuchSample: (count: number): string => `${counted(count, 'id')} under "samples" ${count === 1 ? 'is not a shape' : 'are not shapes'} of this pack.`,
 } as const
 

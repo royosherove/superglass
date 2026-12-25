@@ -7,9 +7,11 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ARCHIVE_SAYS } from '../../src/extend/packs/archive'
+import { CARD_SAYS } from '../../src/extend/packs/card'
 import { PACK_FILE, PACK_LIMITS } from '../../src/extend/packs/manifest'
 import { SAMPLE_LIMITS } from '../../src/extend/packs/sampleFiles'
 import { readPackAddresses } from '../../src/extend/packs/source'
+import { fileEndWritten } from '../../src/model/fileEnds'
 import { COMMIT, repositoryZip } from '../../src/solid/model/testing/repositoryZip'
 import type { Held } from '../../src/solid/model/testing/repositoryZip'
 import { NAME } from '../../src/name.mjs'
@@ -509,6 +511,15 @@ describe('POST /api/pack-install answers the plan of the command', () => {
     expect(status).toBe(200)
     expect(pack.faults.length).toBeGreaterThan(0)
     expect([pack.id, pack.does, pack.why]).toEqual(['uml', 'left-out', pack.faults.join(' ')])
+  })
+
+  it('leaves a folder out that holds the files of extensions and no pack, and says where they go as why', async () => {
+    const end = fileEndWritten('extension')
+    await serveRepository({ uml: { [`costs${end}`]: '{ "never": "read" }', [`reviews${end}`]: '{ "never": "read" }' } })
+    const { status, body } = await ask()
+    const [pack] = body.packs as { id: string; faults: string[]; left: string[]; does: string; why: string }[]
+    expect(status).toBe(200)
+    expect([pack.id, pack.does, pack.why, pack.faults, pack.left]).toEqual(['uml', 'left-out', CARD_SAYS.extensionFiles(2), [CARD_SAYS.extensionFiles(2)], []])
   })
 
   it('says with the sentence of the plan that the packs of the workspace became a file while GitHub was asked', async () => {

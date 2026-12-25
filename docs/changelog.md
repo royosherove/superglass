@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A folder that holds view or rule files and no pack now says where they go. `superglass pack install`,
+  `pack check` and `pack list`, the row under Your packs in Settings, and the install dialog say how
+  many extension files the folder holds and how to add each: File, Extensions, "Add from a file", or
+  `superglass extension add <file>`.
 - Settings, Agent, Connections now shows the two commands for Gemini CLI too, when you choose it and
   it is not installed: the one that installs it and the one that signs in, each with a button that
   copies it. Gemini CLI is not tried with the app.

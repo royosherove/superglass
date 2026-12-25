@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { breaksALine, EXTENSION_LIMITS } from '../extend/format'
-import { packCard } from '../extend/packs/card'
+import { CARD_SAYS, packCard } from '../extend/packs/card'
 import type { PackCard } from '../extend/packs/card'
 import { NO_MANIFEST, PACK_LIMITS, PACK_ROWS_MOST } from '../extend/packs/manifest'
 import type { PackRow } from '../extend/packs/manifest'
@@ -81,6 +81,12 @@ Shapes, each by the id that a drawing keeps:
 - x-band.speaker: "Speaker". "Plays to the room" Drawn as an outline.
 
 ${HOW_A_COPIED_SHAPE_IS_PLACED}`)
+  })
+
+  it('says of a folder that holds the files of extensions and no pack, whole, where they go', () => {
+    const whereTheyGo = CARD_SAYS.extensionFiles(PACK_LIMITS.names)
+    const [, , views] = yourPacksSaid([row('views', { faults: [whereTheyGo] })], READ_ONE, () => undefined).split('\n')
+    expect(views).toBe(`- "views": "views". Not read: ${whereTheyGo}`)
   })
 
   it('answers the line of the list and no page for a pack that is not read, and no shape for a folder whose name no id of a shape can hold', () => {

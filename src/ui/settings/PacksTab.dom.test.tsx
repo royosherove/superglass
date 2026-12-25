@@ -9,6 +9,7 @@ import { splitDefs } from '../../commands/meta'
 import { registerCommands, unregisterCommands } from '../../commands/registry'
 import type { Extension } from '../../extend/format'
 import { setKnown } from '../../extend/known'
+import { CARD_SAYS } from '../../extend/packs/card'
 import { EVERY_SHIPPED_PACK } from '../../model/defaults'
 import { NAME } from '../../name.mjs'
 import { useUI } from '../../store/uiStore'
@@ -236,6 +237,12 @@ describe('your packs', () => {
   it('a pack that is not read says so in its row, with the server’s sentence whole under it', async () => {
     await shownWith(listOf([HELLO, BROKEN]))
     expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 pictures, 2 shapes hello/', `Broken not read: Its small file is not JSON broken/ ${NOT_JSON}`])
+  })
+
+  it('a folder that holds the files of extensions and no pack says under its row, whole, where they go', async () => {
+    const whereTheyGo = CARD_SAYS.extensionFiles(2)
+    await shownWith(listOf([aPack('views', 'views', [], [], { faults: [whereTheyGo] })]))
+    expect(rowsOf(listUnder('Your packs'))).toEqual([`views not read: This folder holds 2 extension files and no pack views/ ${whereTheyGo}`])
   })
 
   it('a pack whose icon set was taken says the set after what else it holds, in its row', async () => {

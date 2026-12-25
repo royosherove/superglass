@@ -11,8 +11,8 @@ import { nameOf, NO_MANIFEST, PACK_LIMITS, readManifest, SERVED_KINDS } from '..
 import type { PackRow, PackSaid } from '../../src/extend/packs/manifest'
 import { setCheckedInSteps, setLeftSaid, setListed } from '../../src/extend/packs/packIconSet'
 import { BYTES_MOST, ICON_SET, onADisk, readPackPath, SHAPES } from '../../src/extend/packs/packPath'
-import { judgeEntries, leftSaid, smallFileOf } from '../../src/extend/packs/tree'
-import type { JudgedFile } from '../../src/extend/packs/tree'
+import { judgeEntries, leftSaid, smallFileOf, withoutExtensionFiles } from '../../src/extend/packs/tree'
+import type { JudgedFile, TreeCounts } from '../../src/extend/packs/tree'
 import { pictureToWrite } from '../../src/extend/packs/writtenByInstall'
 import { formatCount } from '../../src/factory/words'
 import { readCopiedShape } from '../../src/packs/copied'
@@ -282,9 +282,10 @@ function* packIn<E extends LookEntry, F extends string | null>(folder: F, id: st
   }
   if (unwritten.length > 0) notes.push(LEFT_SAYS.notWritten(unwritten))
   const left = { ...judged.left, ...(stray > 0 && { stray: (judged.left.stray ?? 0) + stray }) }
-  const about = [...said.left, ...(held.unlisted ? [LEFT_SAYS.unlisted] : []), ...(held.cut ? [LEFT_SAYS.cut] : []), ...notes, ...leftSaid(left)]
+  const aboutWith = (counts: TreeCounts): string[] => [...said.left, ...(held.unlisted ? [LEFT_SAYS.unlisted] : []), ...(held.cut ? [LEFT_SAYS.cut] : []), ...notes, ...leftSaid(counts)]
+  const extensionFiles = { count: judged.extensionFiles, left: aboutWith(withoutExtensionFiles(left, judged.extensionFiles)) }
   const taking = { folder: lies, pictures, shapes: { folder: lies, files: shapes } }
-  const packWith = (ofSet: Pick<ReadPack, 'iconSet' | 'setLeft'>, files: LookedFile<E>[]): LookedOf<E, F> => made(packOf(id, { ...said, left: about }, infoOf(small), { ...taking, ...ofSet }), files)
+  const packWith = (ofSet: Pick<ReadPack, 'iconSet' | 'setLeft'>, files: LookedFile<E>[]): LookedOf<E, F> => made(packOf(id, { ...said, left: aboutWith(left) }, infoOf(small), { ...taking, ...ofSet }, [], extensionFiles), files)
   if (set === null) return packWith({}, written)
   if ('left' in set) return packWith({ setLeft: set.left }, written)
   const kept = yield* setReadOf(set.files)
