@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The list of the packs that you installed stays short enough for your agent to read: 48,000
+  letters at the most. Where your packs say more, the last packs of the list stand without their
+  sentence, the list says how many, and each is still asked for by its id. An agent that asks for
+  a shape of one of your packs by a name is now told where the ids of those shapes are listed.
 - Ask your agent to make your page dark or light, to hide the signs for waiting work or show them
   again, or to turn the spotlight of your talk off or on. Your page does it at once, as your own
   command does, or the agent tells you why not; no program turns the same switch twice within two

@@ -153,6 +153,21 @@ describe('the packs of a few folders that a process keeps', () => {
     expect(here.packsNamedHere(['constructor'], YARD)).toEqual(looked(pack('constructor', shape('constructor'))))
     expect(here.packsNamedHere(['tostring', 'hasownproperty', '__proto__', 'valueOf'], YARD)).toEqual(looked())
   })
+
+  it('says whether a shape of an installed pack is kept for a workspace: only for the one that is kept, once a look handed a read pack with a shape, and copies nothing', () => {
+    expect(here.keepsAShapeOf(YARD)).toBe(false)
+    const hand = here.keepShapesOfWorkspace(YARD)
+    expect(here.keepsAShapeOf(YARD)).toBe(false)
+    hand([pack('gallery'), withAFault('cellar')])
+    expect(here.keepsAShapeOf(YARD)).toBe(false)
+    hand([pack('gallery'), withAFault('cellar'), pack('weir', shape('sluice'))])
+    const copies = vi.spyOn(globalThis, 'structuredClone')
+    expect([here.keepsAShapeOf(YARD), here.keepsAShapeOf('/srv/sluices'), here.keepsAShapeOf(undefined)]).toEqual([true, false, false])
+    expect(copies).not.toHaveBeenCalled()
+    copies.mockRestore()
+    here.keepShapesOfWorkspace('/srv/sluices')
+    expect(here.keepsAShapeOf(YARD)).toBe(false)
+  })
 })
 
 describe('what loads the module', () => {

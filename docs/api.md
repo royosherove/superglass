@@ -3934,7 +3934,8 @@ would be installed and installs the packs you tick. In the list of commands, Ctr
   back. The operations of this API, the command line and an agent place a pack's shape by that id
   (`"concept": "x-hello.router"`) while the pack is read in the workspace, as its outline. Read the id on the page
   of the pack (`superglass catalogue --pack <folder>`, or `get_catalogue` with `pack`). An id that cannot be placed
-  is refused, and the answer says how its pack stands.
+  is refused, and the answer says how its pack stands. Where a pack with shapes is installed, the refusal of a
+  name that the catalogue does not hold says where those ids are listed.
 - **A folder of `.svg` files with no small file** is taken as a pack of icons under its folder's name: its
   pictures are the `.svg` files of the folder itself, and its `about` is `no superglass-pack.json: taken as a folder
   of icons`.

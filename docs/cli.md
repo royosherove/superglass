@@ -629,7 +629,9 @@ superglass add-shape agent-flow --concept aws-bedrock-agentcore-runtime --label 
 ```
 
 The page of an installed pack holds 72,000 letters at the most: past that, shapes stand by their id alone and
-one line says how many; every id is placed the same way.
+one line says how many; every id is placed the same way. The list of the packs that you installed holds 48,000
+letters at the most: past that, the last packs stand without their sentence and one line says how many; the
+page of each still says it.
 
 A row of AWS's own ends `(AWS, {category})`. `--search` takes 200 letters at the most and looks through both
 lists, and an AWS concept whose short word, label, name or id was typed whole leads

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { pageOf, readPack } from '../../server/packs'
-import { copiedPackForTools, HOW_A_COPIED_SHAPE_IS_PLACED, PACK_PAGE_MOST, PACK_WORDS_ARE_DATA, shapesByIdAlone } from '../../src/api/copiedPackPage'
+import { copiedPackForTools, HOW_A_COPIED_SHAPE_IS_PLACED, PACK_LIST_MOST, PACK_PAGE_MOST, PACK_WORDS_ARE_DATA, shapesByIdAlone, yourPacksSaid } from '../../src/api/copiedPackPage'
 import { OBEYED as WRITTEN_OUT, show, showLines } from '../../src/api/fields'
 import { PACK_LIMITS } from '../../src/extend/packs/manifest'
 import { YOUR_PACKS } from '../../src/extend/packs/yourPacks'
@@ -13,7 +13,7 @@ import { EXIT } from '../errors'
 import { commandName } from '../host/installed'
 import type { Io } from '../io'
 import { run } from '../run'
-import { findPack } from './catalogue'
+import { appPackAsked, findPack, listPacks } from './catalogue'
 
 /**
  * `superglass catalogue --packs` and `--pack` over the packs that a person installed: listed under "Your packs"
@@ -355,5 +355,40 @@ describe('superglass catalogue over the packs that a person installed', () => {
     const applied = await superglass(['apply', 'flights', '-', '--dir', workspace], JSON.stringify([{ op: 'addShape', concept: ids.at(-1) }]))
     expect([applied.code, applied.err]).toEqual([EXIT.ok, ''])
     expect(written(workspace, 'flights')).toEqual([['Perch 199', 'x-aviary.perch199', 'hexagon']])
+  })
+
+  it('--packs prints the list of twenty-five folders, read, not read and past the twentieth, as the maker of the list hands it: inside its bound, a whole row a folder and no counting line', async () => {
+    const ids = Array.from({ length: PACK_LIMITS.packs + 5 }, (_, at) => `quarry${String(at).padStart(2, '0')}`)
+    const workspace = workspaceWith(ids)
+    for (const id of ids.slice(0, 6)) fs.writeFileSync(path.join(workspace, 'packs', id, SMALL), '{ no json')
+    const { out } = await catalogue('--packs', '--dir', workspace)
+    const block = out.slice(out.indexOf(YOUR_PACKS))
+    const { yours } = await listPacks(workspace)
+    expect(block).toBe(yourPacksSaid(yours?.packs ?? [], READ_ONE, appPackAsked))
+    expect(block.length).toBeLessThanOrEqual(PACK_LIST_MOST)
+    const rows = block.split('\n').slice(2, -1)
+    expect(rows.map((line) => /^- "([^"]*)"/.exec(line)?.[1])).toEqual(ids)
+    expect(rows.filter((line) => line.endsWith('Not read.'))).toEqual([])
+  })
+
+  it('add-shape with the name of a shape of an installed pack is refused as with no pack and then told where the ids are listed: the command that the sentence names lists the pack, its page prints the id, and the id places the shape', async () => {
+    const [workspace, bare] = [workspaceWith([]), workspaceWith([])]
+    const shapes = path.join(workspace, 'packs', 'causeway', 'shapes')
+    fs.mkdirSync(shapes, { recursive: true })
+    fs.writeFileSync(path.join(workspace, 'packs', 'causeway', SMALL), JSON.stringify({ format: 'superglass-pack', version: 1, name: 'The causeway', about: 'Made up for a row.', brings: { shapes: { contract: 1 } } }))
+    fs.writeFileSync(path.join(shapes, 'culvert.json'), JSON.stringify({ name: 'Culvert', hint: 'Lets the tide through', group: 'Work and code', kind: 'hexagon', label: 'Tide culvert' }))
+    for (const at of [workspace, bare]) expect((await superglass(['new', 'Tides', '--dir', at])).code).toBe(EXIT.ok)
+    const byName = (at: string): Promise<Ran> => superglass(['add-shape', 'tides', '--concept', 'Culvert', '--dir', at])
+    const [today, refused] = [await byName(bare), await byName(workspace)]
+    expect(today.err).toContain('"concept" "Culvert" is not in the catalogue.')
+    const ends = ' A shape of a pack of the workspace is placed by its id and not by a name. The packs of the workspace and the ids of their shapes are listed by the catalogue command ("superglass catalogue --packs", then "--pack <folder>"), the get_catalogue tool ("packs", then "pack") and GET /api/packs.'
+    expect(refused).toEqual({ ...today, err: today.err.replace('GET /api/catalogue.', `GET /api/catalogue.${ends}`) })
+    expect(refused.err).toContain(ends)
+    expect((await catalogue('--packs', '--dir', workspace)).out).toContain('\n- "causeway": "The causeway", 1 shape and 0 pictures. "Made up for a row."')
+    const line = (await catalogue('--pack', 'causeway', '--dir', workspace)).out.split('\n').find((one) => one.startsWith('- x-causeway.')) ?? ''
+    expect(line).toBe('- x-causeway.culvert: "Culvert". "Lets the tide through" Drawn as an outline.')
+    const placed = await superglass(['add-shape', 'tides', '--concept', line.slice('- '.length, line.indexOf(':')), '--dir', workspace])
+    expect([placed.code, placed.err]).toEqual([EXIT.ok, ''])
+    expect(written(workspace, 'tides')).toEqual([['Tide culvert', 'x-causeway.culvert', 'hexagon']])
   })
 })

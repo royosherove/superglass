@@ -33,3 +33,18 @@ it('writes the page of 200 shapes of fillers by number in one walk: each line of
   expect(handed.calls).toBe(cardLines(card).length + shapes.length + 1)
   expect(handed.letters).toBeLessThan(PACK_PAGE_MOST)
 })
+
+it('takes the last lines of what was left out of a card in one walk: as many lists are cut for 2,000 such lines as for 300', () => {
+  const cuts = (many: number): number => {
+    const row = { id: 'orrery', name: 'The orrery', about: 'Wheels for the planets.', release: '', icons: [], left: Array.from({ length: many }, (_, at) => `${at} ${'z'.repeat(990)}`), faults: [] }
+    const card = packCard(row, {}, [])
+    const cut = vi.spyOn(Array.prototype, 'slice')
+    const page = copiedPackForTools({ card, shapes: [] })
+    const count = cut.mock.calls.length
+    cut.mockRestore()
+    expect(page.length).toBeLessThanOrEqual(PACK_PAGE_MOST)
+    expect(page.split('\n').at(-1)).toMatch(/^ {2}And \d+ more\.$/)
+    return count
+  }
+  expect(cuts(2000)).toBe(cuts(300))
+})

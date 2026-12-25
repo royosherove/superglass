@@ -95,3 +95,13 @@ export function packsNamedHere(folders: Iterable<string>, dir: string | undefine
     return named
   })
 }
+
+/**
+ * Whether the packs that are kept are those of the workspace in the folder `dir` and one of them stands read with
+ * a shape or more. Nothing is copied and no folder is read.
+ */
+export function keepsAShapeOf(dir: string | undefined): boolean {
+  if (dir === undefined || dir !== keptFor || kept === null) return false
+  for (const pack of kept.values()) if (pack.stands === 'read' && pack.shapes.length > 0) return true
+  return false
+}

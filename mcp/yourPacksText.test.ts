@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { findPack, listPacks } from '../cli/commands/catalogue'
-import { cardOfRow, copiedPackForTools, PACK_WORDS_ARE_DATA } from '../src/api/copiedPackPage'
+import { cardOfRow, copiedPackForTools, PACK_LIST_MOST, PACK_WORDS_ARE_DATA, packsWithoutSentence } from '../src/api/copiedPackPage'
+import { PACK_LIMITS, PACK_ROWS_MOST } from '../src/extend/packs/manifest'
 import type { PackRow } from '../src/extend/packs/manifest'
 import { YOUR_PACKS } from '../src/extend/packs/yourPacks'
 import { packsText, packText } from './text'
@@ -91,5 +92,26 @@ describe('the packs of a workspace in the texts of get_catalogue', () => {
     const whole = { card: { ...listed.card, author: 'Four friends', samples: [{ id: 'one', name: 'One' }], left: ['a text'] }, shapes: [] }
     const taken = async (address: string): Promise<{ status: number; body: unknown }> => ({ status: 200, body: address === '/api/packs' ? yours(row('band')) : whole })
     expect(await findPack('band', taken)).toEqual({ yours: whole })
+  })
+
+  it('holds the list of forty packs that a function hands, with sentences of why at their bound in fillers, inside its bound, and the page of the last short row, asked for by the id of its line, says its sentence of why', async () => {
+    const filler = String.fromCodePoint(0x115f)
+    const packs = Array.from({ length: PACK_ROWS_MOST }, (_, at) => row(`ferry${at}`, { name: `Ferry ${at}`, faults: [`Why${at} ${filler.repeat(PACK_LIMITS.sentence - 8)}`] }))
+    const from = async (address: string): Promise<{ status: number; body: unknown }> => {
+      const asked = packs.find((pack) => address === `/api/packs/${pack.id}/page`)
+      return { status: 200, body: asked ? { card: cardOfRow(asked), shapes: [] } : yours(...packs) }
+    }
+    const text = packsText(await listPacks(from))
+    const lines = text.slice(text.indexOf(YOUR_PACKS)).split('\n')
+    expect(lines.join('\n').length).toBeLessThanOrEqual(PACK_LIST_MOST)
+    expect(lines.at(-1)).toBe('Ask again with the id of one, the first word in quotation marks of its line, as "pack" to read its page.')
+    expect(lines.filter((line) => line.startsWith('- "'))).toHaveLength(PACK_ROWS_MOST)
+    const short = lines.filter((line) => line.endsWith('. Not read.'))
+    expect(lines.indexOf(packsWithoutSentence(short.length))).toBe(lines.indexOf(short[0]) - 1)
+    const last = PACK_ROWS_MOST - 1
+    const id = /^- "([^"]*)"/.exec(short.at(-1) ?? '')?.[1] ?? ''
+    expect(id).toBe(`ferry${last}`)
+    expect(short.at(-1)).not.toContain(`Why${last}`)
+    expect(packText(await findPack(id, from))).toContain(`${PACK_WORDS_ARE_DATA}\n- "${id}": "Ferry ${last}". Not read: Why${last} \\u115f`)
   })
 })

@@ -9,7 +9,7 @@ import { conceptOfReadShape } from '../packs/concept'
 import type { CopiedConcept } from '../packs/concept'
 import { isCopiedShapeId, packOfCopiedShape } from '../packs/id'
 import type { PackStands } from '../packs/packStands'
-import { packsNamedHere } from '../packs/shapesHere'
+import { keepsAShapeOf, packsNamedHere } from '../packs/shapesHere'
 import type { PackHanded } from '../packs/shapesHere'
 import { OpError } from './fields'
 
@@ -158,18 +158,19 @@ function conceptsHanded(files: ReadonlyMap<string, string[]>, packs: ReadonlyMap
 const NO_IDS: ReadonlySet<string> = new Set()
 
 /**
- * What the asker of a batch was answered of the packs: whether it works in a workspace, and how each pack that it
- * asked for stands there, by its folder; null where no pack is read for it. And `pictured`: the ids that its
- * operations name and the batch laid, whose file has a picture of its own beside it.
+ * What the asker of a batch was answered of the packs: the folder of the workspace that it works in, undefined
+ * for a drawing that is a file alone, and how each pack that it asked for stands there, by its folder; null where
+ * no pack is read for it. And `pictured`: the ids that its operations name and the batch laid, whose file has a
+ * picture of its own beside it.
  */
 interface Told {
-  workspace: boolean
+  dir: string | undefined
   packs: ReadonlyMap<string, PackHanded['stands']> | null
   pictured: ReadonlySet<string>
 }
 
 /** What the batch that runs now was answered. Outside a batch nothing was asked. */
-let told: Told = { workspace: false, packs: null, pictured: NO_IDS }
+let told: Told = { dir: undefined, packs: null, pictured: NO_IDS }
 
 /** Runs `run` as a batch that was answered this, and puts back what the batch around it was answered. */
 function answered<T>(now: Told, run: () => T): T {
@@ -188,8 +189,15 @@ function answered<T>(now: Told, run: () => T): T {
  * the process keeps no look at that workspace. `workspace` says which of the two.
  */
 export function packForBatch(folder: string): { stands: PackStands | 'none'; workspace: boolean } {
-  return { stands: told.packs === null ? 'none' : (told.packs.get(folder) ?? 'away'), workspace: told.workspace }
+  return { stands: told.packs === null ? 'none' : (told.packs.get(folder) ?? 'away'), workspace: told.dir !== undefined }
 }
+
+/**
+ * Whether the workspace of the batch that runs now keeps a shape of an installed pack: the last look at its packs
+ * handed one that is read with a shape or more. It asks what is kept and makes no look. No outside a batch, for a
+ * drawing that is a file alone, in a process that was handed no look, and for another workspace than the kept one.
+ */
+export const batchKeepsAPackShape = (): boolean => keepsAShapeOf(told.dir)
 
 /**
  * How many shapes of `after` the batch that runs now left as their outline though their pack brings a picture for
@@ -255,9 +263,9 @@ function rowsBeside(stood: ReadonlyMap<string, FactoryRow>, made: readonly Laid[
  * next turn's look, and within the turn of a look they may differ from a list of packs that is asked afterwards.
  */
 export function withPackShapesLaid<T>(dir: string | undefined, doc: ArchDocument, ops: unknown, run: (() => T) & NotAwaited<T>): T {
-  if (dir === undefined) return answered({ workspace: false, packs: null, pictured: NO_IDS }, run)
+  if (dir === undefined) return answered({ dir, packs: null, pictured: NO_IDS }, run)
   const { ids, sent } = idsMet(doc, ops)
-  if (ids.size === 0) return answered({ workspace: true, packs: null, pictured: NO_IDS }, run)
+  if (ids.size === 0) return answered({ dir, packs: null, pictured: NO_IDS }, run)
   lookAtPackSets()
   const files = filesByFolder(ids)
   const here = packsNamedHere([...files.keys()], dir)
@@ -265,7 +273,7 @@ export function withPackShapesLaid<T>(dir: string | undefined, doc: ArchDocument
   const handed = packs ? conceptsHanded(files, packs) : []
   const made = handed.map(({ laid }) => laid)
   const pictured = new Set(handed.filter(({ laid, picture }) => picture && sent.has(laid.concept.id)).map(({ laid }) => laid.concept.id))
-  const now: Told = { workspace: true, packs: packs && new Map([...packs].map(([folder, pack]) => [folder, pack.stands])), pictured }
+  const now: Told = { dir, packs: packs && new Map([...packs].map(([folder, pack]) => [folder, pack.stands])), pictured }
   if (made.length === 0) return answered(now, run)
   const laid = made.map(({ concept }) => concept.id)
   const stoodConcepts = layCopiedConcepts([])

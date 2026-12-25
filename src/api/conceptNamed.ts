@@ -12,7 +12,7 @@ import type { PackStands } from '../packs/packStands'
 import { ALSO_CALLED, awsResourceDrawn } from './awsResourceIcons'
 import { closest, distance, show } from './fields'
 import type { Fail } from './fields'
-import { packForBatch } from './packsForBatch'
+import { batchKeepsAPackShape, packForBatch } from './packsForBatch'
 import { isTooLongToSearch } from './searchWords'
 
 /** The one sentence for a concept that is not in the catalogue, with those that were most likely meant. */
@@ -40,6 +40,12 @@ const PACK_SAID: Record<PackStands | 'none', (folder: string) => string> = {
 
 /** Where the packs of a workspace and the ids of their shapes are listed: what a sentence for such an id says to do, for an asker that works in a workspace. */
 const PACKS_LISTED = `The packs of the workspace and the ids of their shapes are listed by the catalogue command ("${NAME.command} catalogue --packs", then "--pack <folder>"), the get_catalogue tool ("packs", then "pack") and GET /api/packs.`
+
+/**
+ * What the refusal of a name says before `PACKS_LISTED` where the workspace of the batch keeps a shape of an
+ * installed pack: no name places such a shape. A closed sentence: the same words whatever the packs say.
+ */
+const PLACED_BY_ID = 'A shape of a pack of the workspace is placed by its id and not by a name.'
 
 /** What an asker that works in no workspace does instead: its drawing is a file alone. */
 const WORK_IN_A_WORKSPACE = 'Packs are read for a diagram in a workspace: work against a server or with "--dir".'
@@ -313,5 +319,5 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
   const givesWay = new Set(all.filter((spec) => !ofTheMakerNamed(spec) && said.every((word) => aProductGivesWay(spec.id, word))))
   const generalFirst = (step: ConceptSpec[]): ConceptSpec[] => [...step.filter((spec) => !givesWay.has(spec)), ...step.filter((spec) => givesWay.has(spec))]
   const ids = [...new Set(steps.flatMap(generalFirst).map((spec) => spec.id))].slice(0, 3)
-  return fail(notInCatalogue(written, ids))
+  return fail(`${notInCatalogue(written, ids)}${batchKeepsAPackShape() ? ` ${PLACED_BY_ID} ${PACKS_LISTED}` : ''}`)
 }

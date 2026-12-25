@@ -290,15 +290,24 @@ export function setThemeSaid(card: PackCard): string | null {
  * sentence of why and how many more there are. `ofTheApp` is the pack of the app that answers where this one's
  * id is asked for. The sentence of the pack and the sentence of why say a mark that is drawn as nothing by its
  * number, as the card does: the sentence of why before it is cut, so the line is no longer for it.
+ *
+ * The short line is the whole one less that sentence: the pack's own, or the sentence of why with its count. Each
+ * stretch of the line is written out once (`showLines`), so that both are measured as they are handed.
  */
-function listLine(card: PackCard, ofTheApp?: string): string {
+function listRow(card: PackCard, ofTheApp?: string): ListedLine {
   const [head] = cardLines(card)
   const [fault, ...more] = card.faults
-  if (fault !== undefined) return `- ${head}. Not read: ${boundedTo(byNumber(fault), PACK_LIMITS.sentence)}${more.length > 0 ? ` And ${more.length} more.` : ''}`
-  const about = card.about === NO_MANIFEST ? CARD_SAYS.noSmallFile : card.about && byNumber(inMarks(card.about))
-  const shadowed = ofTheApp === undefined ? '' : ` Asked for by this name, the page is the one of the pack ${ofTheApp} that comes with the app.`
+  if (fault !== undefined) {
+    const notRead = showLines(`- ${head}. Not read`)
+    return { whole: `${notRead}: ${showLines(`${boundedTo(byNumber(fault), PACK_LIMITS.sentence)}${more.length > 0 ? ` And ${more.length} more.` : ''}`)}`, short: `${notRead}.` }
+  }
   const set = setThemeSaid(card)
-  return `- ${head}, ${counted(card.shapes, 'shape')} and ${counted(card.icons, 'picture')}.${set === null ? '' : ` ${set}.`}${about ? ` ${about}` : ''}${shadowed}`
+  const brings = showLines(`- ${head}, ${counted(card.shapes, 'shape')} and ${counted(card.icons, 'picture')}.${set === null ? '' : ` ${set}.`}`)
+  const noSmallFile = card.about === NO_MANIFEST ? ` ${CARD_SAYS.noSmallFile}` : ''
+  const about = card.about && !noSmallFile ? showLines(` ${byNumber(inMarks(card.about))}`) : ''
+  const shadowed = ofTheApp === undefined ? '' : ` Asked for by this name, the page is the one of the pack ${ofTheApp} that comes with the app.`
+  const stays = showLines(`${noSmallFile}${shadowed}`)
+  return { whole: `${brings}${about}${stays}`, short: `${brings}${stays}` }
 }
 
 /** The card of a pack that its row of the list alone makes: what the pack's small file says beyond the row is not on it. */
@@ -311,10 +320,30 @@ export function cardOfRow(row: PackRow): PackCard {
  * in the marks, a line a pack in the order of the rows, and `readOne`, how the page of one is asked for.
  * `ofTheApp` says which pack of the app answers for an id, where one does. In letters alone: a mark that no
  * person sees is written out as a message writes it (`showLines`), so an agent reads what a person is shown.
+ *
+ * The block holds `PACK_LIST_MOST` letters at the most. Where the packs say more, one thing gives way: the
+ * sentence on the lines of the last packs (`withinRoom`). Every pack keeps its line, and a list that fits is
+ * said whole.
  */
 export function yourPacksSaid(rows: readonly PackRow[], readOne: string, ofTheApp: (id: string) => string | undefined): string {
-  const lines = rows.slice(0, PACK_ROWS_MOST).map((row) => listLine(cardOfRow(row), ofTheApp(row.id)))
-  return showLines([YOUR_PACKS, PACK_WORDS_ARE_DATA, ...lines, readOne].join('\n'))
+  const lines = rows.slice(0, PACK_ROWS_MOST).map((row) => listRow(cardOfRow(row), ofTheApp(row.id)))
+  const [head, last] = [[YOUR_PACKS, PACK_WORDS_ARE_DATA].join('\n'), readOne].map(showLines)
+  const room = PACK_LIST_MOST - head.length - last.length - 1
+  const whole = lines.map((line) => line.whole)
+  return [head, ...(lettersOf(whole) <= room ? whole : withinRoom(lines, room, packsWithoutSentence)), last].join('\n')
+}
+
+/** The most letters of the list of the packs of a workspace as an agent and a terminal are handed it, whatever the packs say. */
+export const PACK_LIST_MOST = 48_000
+
+/**
+ * The line that stands where the whole lines of a list of packs end: how many packs follow without their sentence,
+ * and where it is said. A closed sentence: the count is all that changes in it, and it has no quotation mark of
+ * its own.
+ */
+export function packsWithoutSentence(many: number): string {
+  const one = many === 1
+  return `${counted(many, 'more pack')} ${one ? 'follows without its' : 'follow without their'} sentence: this list holds ${formatCount(PACK_LIST_MOST)} letters at the most. Asked for alone, ${one ? 'it' : 'each'} says its sentence.`
 }
 
 /**
@@ -329,7 +358,7 @@ export function yourPacksSaid(rows: readonly PackRow[], readOne: string, ofTheAp
  * (`withFewerAsides`). A page that fits is said whole.
  */
 export function copiedPackForTools({ card, shapes }: InstalledPack): string {
-  if (card.faults.length > 0) return showLines([PACK_WORDS_ARE_DATA, listLine(card)].join('\n'))
+  if (card.faults.length > 0) return [PACK_WORDS_ARE_DATA, listRow(card).whole].join('\n')
   const lines = shapeLines(card.id, shapes)
   const set = setThemeSaid(card)
   const worn = set === null ? [] : [`${set}: the operation setSettings with that id as its shapeTheme puts a drawing in it, for as long as the pack is installed.`]
@@ -341,7 +370,7 @@ export function copiedPackForTools({ card, shapes }: InstalledPack): string {
   if (whole.length <= PACK_PAGE_MOST) return whole
   const least = lines.length > 0 ? [shapesByIdAlone(lines.length), ...lines.map((line) => line.short)] : []
   const over = page(ofCard, least).length - PACK_PAGE_MOST
-  return over > 0 ? page(withFewerAsides(ofCard, asideLines(card).length, over), least) : page(ofCard, withinRoom(lines, lettersOf(least) - over))
+  return over > 0 ? page(withFewerAsides(ofCard, asideLines(card).length, over), least) : page(ofCard, withinRoom(lines, lettersOf(least) - over, shapesByIdAlone))
 }
 
 /** The most letters of the page of an installed pack as an agent and a terminal are handed it, whatever the pack says. */
@@ -355,8 +384,8 @@ export function shapesByIdAlone(many: number): string {
   return `${counted(many, 'more shape')} ${many === 1 ? 'follows by its id' : 'follow by their id'} alone, with no name and no hint: this page holds ${formatCount(PACK_PAGE_MOST)} letters at the most. Each is placed the same way.`
 }
 
-/** A shape on the page of its pack: its whole line as it is handed, and the short one, which holds no word of the pack. */
-interface ShapeLine {
+/** A line of a list as it is handed, whole and short: the short one is what never gives way of it. Of a shape on the page of its pack, the short line holds no word of the pack. */
+interface ListedLine {
   whole: string
   short: string
 }
@@ -365,7 +394,7 @@ interface ShapeLine {
  * A line a shape that the page lists, in the order of the page. The whole line is written out here, once (`showLines`),
  * so that it is measured as it is handed; the short line is an id of plain letters and a sentence of the app.
  */
-function shapeLines(pack: string, shapes: readonly PageShape[]): ShapeLine[] {
+function shapeLines(pack: string, shapes: readonly PageShape[]): ListedLine[] {
   return shapes.toSorted(byOrderThenId).slice(0, PACK_LIMITS.shapes).flatMap((shape) => {
     const id = copiedShapeId(pack, shape.id)
     if (id === null) return []
@@ -378,12 +407,12 @@ function shapeLines(pack: string, shapes: readonly PageShape[]): ShapeLine[] {
 const lettersOf = (lines: readonly string[]): number => lines.reduce((sum, line) => sum + line.length + 1, 0)
 
 /**
- * The lines of the shapes for a page that has `room` letters for them, which is less than they take whole and
- * no less than they take short. A line stays whole while the short lines of every shape after it, and the line
- * that counts those, still fit behind it; from the first that does not, every shape keeps its short line. In
- * one walk of the lines.
+ * The lines of a list that has `room` letters for them, which is less than they take whole and no less than they
+ * take short. A line stays whole while the short lines of everything after it, and the line that counts those
+ * (`counts`), still fit behind it; from the first that does not, every line is the short one. In one walk of the
+ * lines.
  */
-function withinRoom(lines: readonly ShapeLine[], room: number): string[] {
+function withinRoom(lines: readonly ListedLine[], room: number, counts: (many: number) => string): string[] {
   let laid = 0
   let behind = lettersOf(lines.map((line) => line.short))
   let kept = 0
@@ -391,19 +420,24 @@ function withinRoom(lines: readonly ShapeLine[], room: number): string[] {
     behind -= line.short.length + 1
     laid += line.whole.length + 1
     const after = lines.length - kept - 1
-    if (after === 0 || laid + shapesByIdAlone(after).length + 1 + behind > room) break
+    if (after === 0 || laid + counts(after).length + 1 + behind > room) break
     kept += 1
   }
-  return [...lines.slice(0, kept).map((line) => line.whole), shapesByIdAlone(lines.length - kept), ...lines.slice(kept).map((line) => line.short)]
+  return [...lines.slice(0, kept).map((line) => line.whole), counts(lines.length - kept), ...lines.slice(kept).map((line) => line.short)]
 }
 
 /**
  * The lines of a card without the last of its `asides`, the lines of what was left out and of what is to be
- * looked at, which end it: as few go as make the card `over` letters shorter, and one line counts them.
+ * looked at, which end it: as few go as make the card `over` letters shorter, and one line counts them. In one
+ * walk from the end of the card, with a running sum of the letters that went.
  */
 function withFewerAsides(ofCard: readonly string[], asides: number, over: number): string[] {
   const counts = (many: number): string => `  And ${many} more.`
   let gone = 0
-  while (gone < asides && (gone === 0 || lettersOf(ofCard.slice(-gone)) - lettersOf([counts(gone)]) < over)) gone += 1
+  let went = 0
+  while (gone < asides && (gone === 0 || went - lettersOf([counts(gone)]) < over)) {
+    gone += 1
+    went += lettersOf([ofCard[ofCard.length - gone]])
+  }
   return gone === 0 ? [...ofCard] : [...ofCard.slice(0, -gone), counts(gone)]
 }

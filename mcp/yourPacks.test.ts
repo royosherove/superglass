@@ -8,10 +8,10 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { listPacks } from '../cli/commands/catalogue'
+import { appPackAsked, listPacks } from '../cli/commands/catalogue'
 import { run } from '../cli/run'
 import { pageOf, readPack } from '../server/packs'
-import { copiedPackForTools, HOW_A_COPIED_SHAPE_IS_PLACED, PACK_PAGE_MOST, PACK_WORDS_ARE_DATA, shapesByIdAlone } from '../src/api/copiedPackPage'
+import { copiedPackForTools, HOW_A_COPIED_SHAPE_IS_PLACED, PACK_LIST_MOST, PACK_PAGE_MOST, PACK_WORDS_ARE_DATA, shapesByIdAlone, yourPacksSaid } from '../src/api/copiedPackPage'
 import { OBEYED as WRITTEN_OUT, show, showLines } from '../src/api/fields'
 import { PACK_LIMITS } from '../src/extend/packs/manifest'
 import { YOUR_PACKS } from '../src/extend/packs/yourPacks'
@@ -305,5 +305,41 @@ describe('get_catalogue over the packs that a person installed', () => {
     expect((await tool('apply_ops', { id: 'roosts', ops: [{ op: 'addShape', concept: 'x-dovecote.roost199' }] })).isError).not.toBe(true)
     expect(await written('roosts')).toEqual([['Roost 199', 'x-dovecote.roost199', 'hexagon']])
     await tool('delete_diagram', { id: 'roosts' })
+  })
+
+  it('lists twenty-five folders, read, not read and past the twentieth, as the maker of the list hands it: inside its bound, a whole row a folder and no counting line', async () => {
+    const ids = Array.from({ length: PACK_LIMITS.packs + 5 }, (_, at) => `moraine${String(at).padStart(2, '0')}`)
+    await Promise.all(ids.map(install))
+    await Promise.all(ids.slice(0, 6).map((id) => writeFile(path.join(packs, id, SMALL), '{ no json')))
+    const { text } = await catalogue({ packs: true })
+    const block = text.slice(text.indexOf(YOUR_PACKS))
+    const { yours } = await listPacks(dir)
+    expect(block).toBe(yourPacksSaid(yours?.packs ?? [], READ_ONE, appPackAsked))
+    expect(block.length).toBeLessThanOrEqual(PACK_LIST_MOST)
+    const rows = block.split('\n').slice(2, -1)
+    expect(rows.map((line) => /^- "([^"]*)"/.exec(line)?.[1])).toEqual(ids)
+    expect(rows.filter((line) => line.endsWith('Not read.'))).toEqual([])
+  })
+
+  it('apply_ops with the name of a shape of an installed pack is refused as with no pack and then told where the ids are listed: "packs" lists the pack, "pack" says the id on its page, and the id places the shape', async () => {
+    expect((await tool('create_diagram', { name: 'Shores' })).isError).not.toBe(true)
+    const byName = (): Promise<{ isError?: boolean; text: string }> => tool('apply_ops', { id: 'shores', ops: [{ op: 'addShape', concept: 'Groyne' }] })
+    const today = await byName()
+    expect(today.isError).toBe(true)
+    expect(today.text).toContain('"concept" "Groyne" is not in the catalogue.')
+    const shapes = path.join(packs, 'breakwater', 'shapes')
+    await mkdir(shapes, { recursive: true })
+    await writeFile(path.join(packs, 'breakwater', SMALL), JSON.stringify({ format: 'superglass-pack', version: 1, name: 'The breakwater', about: 'Made up for a row.', brings: { shapes: { contract: 1 } } }))
+    await writeFile(path.join(shapes, 'groyne.json'), JSON.stringify({ name: 'Groyne', hint: 'Slows the drift', group: 'Work and code', kind: 'hexagon', label: 'Shore groyne' }))
+    const ends = ' A shape of a pack of the workspace is placed by its id and not by a name. The packs of the workspace and the ids of their shapes are listed by the catalogue command ("superglass catalogue --packs", then "--pack <folder>"), the get_catalogue tool ("packs", then "pack") and GET /api/packs.'
+    const refused = await byName()
+    expect(refused).toEqual({ isError: true, text: today.text.replace('GET /api/catalogue.', `GET /api/catalogue.${ends}`) })
+    expect(refused.text).toContain(ends)
+    expect((await catalogue({ packs: true })).text).toContain('\n- "breakwater": "The breakwater", 1 shape and 0 pictures. "Made up for a row."')
+    const line = (await catalogue({ pack: 'breakwater' })).text.split('\n').find((one) => one.startsWith('- x-breakwater.')) ?? ''
+    expect(line).toBe('- x-breakwater.groyne: "Groyne". "Slows the drift" Drawn as an outline.')
+    expect((await tool('apply_ops', { id: 'shores', ops: [{ op: 'addShape', concept: line.slice('- '.length, line.indexOf(':')) }] })).isError).not.toBe(true)
+    expect(await written('shores')).toEqual([['Shore groyne', 'x-breakwater.groyne', 'hexagon']])
+    await tool('delete_diagram', { id: 'shores' })
   })
 })
