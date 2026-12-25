@@ -418,9 +418,10 @@ describe('an operation takes an AWS concept', () => {
       const guess = `aws-${concept.short.toLowerCase().replace(/^(amazon|aws) /, '').replace(/[^a-z0-9]+/g, '-')}`
       if (guess !== concept.id) expect(suggested(guess)[0], guess).toBe(concept.id)
     }
-    // Where the catalogue has the word itself, AWS's that hold it follow: the vendor's word asked for them.
-    expect(suggested('aws-queue')).toEqual(['queue', 'aws-simple-queue-service'])
-    expect(suggested('aws-budget')).toEqual(['budget', 'aws-budgets'])
+    // Where a shape of the catalogue is called by the word itself, what AWS has for it stands first and the shape
+    // right behind it: the vendor's word asked for AWS.
+    expect(suggested('aws-queue')).toEqual(['aws-res-simple-queue-service-queue', 'aws-simple-queue-service', 'queue'])
+    expect(suggested('aws-budget')).toEqual(['aws-budgets', 'budget'])
     // Nothing is made up for a word no concept has.
     expect(suggested('aws-zzzzzz')).toEqual([])
   })
@@ -669,15 +670,16 @@ describe('an operation takes an AWS concept', () => {
     expect(vi.mocked(awsResourceDrawn)).toHaveBeenCalledTimes(1)
   })
 
-  it('names an icon so only where no concept is called by the words written, and never for a text longer than a search reads', () => {
+  it('names an icon so only where no concept of AWS is called by the words written, and never for a text longer than a search reads', () => {
     // One word, a word that is a service's own, and a word that the search does not pass over: answered as before.
     expect(suggested('bucket')).toEqual(['budget', 'aws-braket'])
     expect(suggested('S3')).toEqual(['aws-simple-storage-service'])
     expect(suggested('bucket for s3')).toEqual(['aws-simple-storage-service'])
-    // Words that a concept is called by in another writing mean that concept: not the part that AWS drew by the same words.
+    // Words that a concept of AWS is called by in another writing mean that concept: not the part that AWS drew by the same words.
     expect(suggested('aws_auto_scaling')).toEqual(['aws-auto-scaling'])
     expect(suggested('s3_on_outposts')).toEqual(['aws-s3-on-outposts'])
-    expect(suggested('aws-queue')).toEqual(['queue', 'aws-simple-queue-service'])
+    // Words that a shape of no maker is called by, behind the vendor's word, name the part that AWS drew by them before that shape.
+    expect(suggested('aws-queue')).toEqual(['aws-res-simple-queue-service-queue', 'aws-simple-queue-service', 'queue'])
     const long = 's3 bucket '.repeat(30)
     expect(refusal([{ op: 'addShape', concept: long }])).toContain('is not in the catalogue.')
     vi.mocked(awsResourceDrawn).mockClear()

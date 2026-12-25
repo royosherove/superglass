@@ -2739,7 +2739,9 @@ of its tool line shows the same families (4.28), and "Advanced bars here" brings
   its own words, and `findConcepts`, the Library (`src/ui/rail/library.ts`) and the list of commands
   (`src/commands/palette/stepsAside.ts`) all read it, and so does `findConcept` (`src/api/conceptNamed.ts`) for
   the shapes it suggests where it refuses a name; where that name names one cloud maker it suggests no shape of
-  another, and `cloudMakers` (`src/model/cloudMakers.ts`) says which packs are a maker's. No operation turns AWS's icon: `keepUpright` in `src/api/ops.ts` refuses a rotation other than 0 on a
+  another, and `cloudMakers` (`src/model/cloudMakers.ts`) says which packs are a maker's; behind `aws` or `Amazon` it
+  names what AWS has for the name before the general shape that is called so, but for the six names of
+  `PART_OF_ANOTHER_THING`, whose icon is a part of another service. No operation turns AWS's icon: `keepUpright` in `src/api/ops.ts` refuses a rotation other than 0 on a
   shape drawn with it and stands a turned shape upright when an operation makes it one. Tests:
   `src/model/aws.test.ts` holds the table (a list of its own, three texts a concept, what each is in a
   factory, how it is drawn); the tests of `src/art/official` the files as they are committed, the one rule of
@@ -3526,7 +3528,7 @@ Tutorials get a person who is new to the app started, one feature at a time.
   `src/tutorials/clipFiles.test.ts` is red until the clips are made again** by `scripts/record-tutorial-clips.mjs`,
   which films the app of the checkout it stands in, is told each task's digest and files by the page's handle
   (`clips()` and `caps(chord)` of `src/tutorials/handle.ts`) and holds no id, sentence or key of any lesson. The
-  tutorials `firstSteps`, `scenarios`, `simulate`, `observe` and `bottleneck` are filmed.
+  tutorials `firstSteps`, `scenarios`, `factory`, `simulate`, `observe` and `bottleneck` are filmed.
 - **Whoever hands a blob to a video empties the element before the blob is revoked** (`empty` in `Clip.tsx`).
   A video that is taken off the page goes on playing, and at its next loop it would ask for a blob that is no
   longer there; the browser then says "Failed to load resource" on the console. So the video is paused and

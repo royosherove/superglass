@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- The tutorial "A first factory" shows a small clip of each task being done, beside the words of
+  the task, as five other tutorials do. To hide the clips, open Tutorials and switch off "Show a
+  clip of each task".
+- An agent that adds a shape by a name with AWS in front, such as "AWS queue" or "Amazon topic", is
+  told what AWS has for it first, the icon that AWS drew and then the service, and the general
+  shape of that name right after them. Where AWS has nothing by that name, or only a part of
+  another service (a function of CloudFront for "AWS function"), the general shape is still
+  offered first.
 - A narrow zone with round corners keeps its sign and the start of its title inside the zone.
   Where a zone has no room for its sign, the first letter of its title and both round corners, the
   two begin nearer the corner, at most where they begin in a zone with no corner radius: in the flat

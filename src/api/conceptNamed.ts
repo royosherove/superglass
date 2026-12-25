@@ -104,17 +104,23 @@ function iconsSaidBy(plain: string): ConceptSpec[] {
   return iconsByWords.filter(([words]) => words === plain).map(([, icon]) => icon)
 }
 
+/** A shape of the pack "Identity parts" (builtin/identity-parts): a role, a token, a permission or a group of any cloud. */
+const ofIdentityParts = (spec: ConceptSpec): boolean => spec.id.startsWith('identity-parts-')
+
+/**
+ * The shape of the catalogue that stands for a part of AWS which AWS drew no icon of, by the word that people call
+ * the part: behind the vendor's word it counts as what AWS has for that word ("AWS group" is a security group).
+ */
+export const DRAWN_FOR_AWS: ReadonlyMap<string, string> = new Map([['group', 'cloud-security-group']])
+
+/** The names that the shape of no maker answers first behind the vendor's word too: the part of AWS that bears the word is a part of another thing (a function of CloudFront, a service of ECS, a database of Backup). */
+export const PART_OF_ANOTHER_THING: ReadonlySet<string> = new Set(['function', 'service', 'developer', 'automation', 'database', 'storage'])
+
 /**
  * The concept a written id or name means, in the catalogue and in AWS's set; one that is in neither is refused
  * in the one sentence there is for it, with the concepts that were most likely meant. Whoever reads a concept
  * from outside asks here: the operations (src/api/ops.ts) and the reader of a filter (src/api/filterRead.ts).
  */
-/**
- * A shape of the pack "Identity parts" (builtin/identity-parts): a role, a token, a permission or a group of any cloud.
- * Each bears a word that people say of AWS's own parts, so a text that names AWS is not answered with one of them first.
- */
-const ofIdentityParts = (spec: ConceptSpec): boolean => spec.id.startsWith('identity-parts-')
-
 export function findConcept(fail: Fail, written: string): ConceptSpec {
   // By id from the catalogue and from AWS's set, else by name: the catalogue's concept first where both have one,
   // and a service before a resource icon, which is named by its service and its part ("AWS Lambda: Lambda Function").
@@ -162,10 +168,7 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
   const asked = (spec: ConceptSpec): boolean => (vendor ? spec.aws !== undefined : ofCatalogue(spec))
   const askedFirst = (specs: ConceptSpec[]): ConceptSpec[] => [...specs.filter(asked), ...specs.filter((spec) => !asked(spec))]
   // 1. What was written is exactly what a concept is called: that one is meant, and nothing that only looks like it.
-  //    Not a shape of the pack "Identity parts" behind the vendor's word ("AWS role" is the role that AWS drew): the
-  //    steps below read the text and name that shape behind what AWS has.
-  const calledSo = said.length > 0 ? askedFirst(specsOf(texts.filter((text) => wordsOf(text).join(' ') === plain))) : []
-  const exact = calledSo.filter((spec) => !(vendor && ofIdentityParts(spec)))
+  const exact = said.length > 0 ? askedFirst(specsOf(texts.filter((text) => wordsOf(text).join(' ') === plain))) : []
   // 2. What is ONE letter away is named with it (a plural, a slip of the pen): the catalogue's "guardrail" beside
   //    AWS's "Guardrails". Not for a word of three letters or fewer, where one letter makes another service, and
   //    beside an exact one only from the other list ("ECS Anywhere" is not "EKS Anywhere").
@@ -255,8 +258,19 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
     const icon = readings.length > 0 ? awsResourceDrawn(written, readings, ALSO_CALLED) : undefined
     return icon ? [icon] : []
   }
-  const icons = (called.length > 0 || exact.length > 0 ? called : drawn()).filter(mayBeNamed)
-  const steps = exact.length > 0 ? [exact, icons, nearly, exact.some(asked) ? [] : holding.filter(asked)] : [icons, nearly, holding, ...(holding.length > 0 ? [] : [specsOf(lettered).filter((spec) => !wordsNameAnother(spec)), worded])]
+  // Behind the vendor's word a shape of no maker that is called exactly so gives its first place to what AWS has for
+  // that name ("AWS queue" is the Queue that AWS drew, then the Simple Queue Service, then the shape Queue): the icon
+  // of the part, then the services that run like the shape and that the steps 2 and 3 find, two in all at the most;
+  // where AWS has neither, the shape that the app draws for the word (`DRAWN_FOR_AWS`). The shape stands right behind
+  // them, and first where AWS has nothing for its name.
+  const ofNoMaker = (spec: ConceptSpec): boolean => spec.aws === undefined && !makerOf.has(spec.id)
+  const awsMayLead = vendor && exact.length > 0 && exact.every(ofNoMaker) && !PART_OF_ANOTHER_THING.has(plain)
+  const icons = (called.length > 0 || (exact.length > 0 && !awsMayLead) ? called : drawn()).filter(mayBeNamed)
+  const runsLikeIt = (spec: ConceptSpec): boolean => exact.some((shape) => spec.aws?.like === shape.id)
+  const drawnForAws = (): ConceptSpec[] => [conceptById(DRAWN_FOR_AWS.get(plain))].filter((spec) => spec !== undefined)
+  const ofAws = awsMayLead ? [...icons, ...nearly.filter(runsLikeIt), ...holding.filter(runsLikeIt)].slice(0, 2) : []
+  const awsHas = awsMayLead && ofAws.length === 0 ? drawnForAws() : ofAws
+  const steps = exact.length > 0 ? [awsHas, exact, icons, nearly, exact.some(asked) ? [] : holding.filter(asked)] : [icons, nearly, holding, ...(holding.length > 0 ? [] : [specsOf(lettered).filter((spec) => !wordsNameAnother(spec)), worded])]
   // Among the concepts that one step finds, a shape that names a product stands after those that name none, unless a
   // word that was written is the product's own (`aProductGivesWay`): "claude" names Claude Code before Claude Duet.
   // A product of the one maker that the text names gives way to none.

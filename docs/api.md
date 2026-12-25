@@ -297,8 +297,13 @@ answered with IAM's Permissions icon, `"AWS STS token"` with its Temporary Secur
 other text is answered as any text is, with no icon put first: a part that AWS did not draw for that service
 (`"KMS key"`, `"S3 bucket policy"`: the service alone), a part without its service and without the vendor's word
 (`"NAT gateway"`, `"load balancer"`), a word of the catalogue behind a small word (`"the agent"`: `agent`), words
-that a concept is called by (`"aws-queue"`: `queue`), one word alone (`"bucket"`) and a word that is no part's
-(`"bucket for s3"`). A
+that a concept of AWS is called by in another writing (`"aws_auto_scaling"`: `aws-auto-scaling`), one word alone
+(`"bucket"`) and a word that is no part's (`"bucket for s3"`). If you put `aws` or `Amazon` in front of the name
+of a general shape (`"AWS queue"`), the refusal names what AWS has for it first, the icon of the part and then
+the service that works like the shape, and the general shape after them:
+`Did you mean "aws-res-simple-queue-service-queue" or "aws-simple-queue-service" or "queue"?`. For `function`,
+`service`, `developer`, `automation`, `database` and `storage` the general shape stays first: the icon of AWS
+with that word is a part of another service (a function of CloudFront). A
 search by words lists those of which every word names a word of the part, of the id or of the service, its short
 word too (`findAwsResources`: `"s3 bucket"`, `"iam role"`), the nearest first and forty at the most, after every
 other row. The vendor's word, the possessive's mark and the small words that no icon holds (`a`, `an`, `the`, `of`,
