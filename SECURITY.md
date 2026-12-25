@@ -331,7 +331,7 @@ folder is yours alone.
   Each service is sent its own key and never the key of the other.
   A line that holds one of these two keys, exactly as the server was started with it, is not sent to a speech service.
   A line of the text
-  that looks like a secret is left out first; that check is a help, not a promise. The app's page asks
+  that looks like a secret is left out first; that check is a help, not a promise. The app's page sends an answer
   only when you run “Have ElevenLabs read the last answer” or “Have Cartesia read the last answer” from the
   list of commands, for that one answer:
   its first two sentences, never by itself, only for an answer that you asked for yourself in this browser
@@ -343,7 +343,12 @@ folder is yours alone.
   ElevenLabs keeps the text and the sound in your account's history, and may keep logs after you delete them.
   Its own pages said so in December 2026.
   Each of the two commands sends text to the service that it names and to no other.
-  A press asks the service of its row whether it answers, with its own key and no text, and asks no other service.
+  A press asks the service of its row whether it answers, with its own key and no text, and asks no other service;
+  with a voice that you chose it sends the line alone.
+  Which voice reads for a service is kept in this browser's storage as an id. The app writes it only at a press
+  in Settings: no agent, no drawing and no address of a page sets it, and it does not change which service an
+  answer is sent to.
+  Listing the voices of a service in Settings asks that service alone, with its own key and no text.
   When the page loads it asks its own server which services it was handed; the server answers from what it
   was started with and asks no service, so nothing is sent to a speech service before a press.
   Cartesia may keep the text and the sound unless your organisation has switched on Zero Data Retention.

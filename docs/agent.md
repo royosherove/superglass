@@ -191,6 +191,10 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   yourself in this browser tab. An answer whose first twenty lines are code alone is not read. Quiet, “quiet”
   or “stop”, and any dialog that opens, the list of commands too, silence it and end the request.
   With your own key for Cartesia, the row “Have Cartesia read the last answer” does the same with Cartesia.
+  Settings, under **Agent**, the part **Connections** lists both services where your server says which it
+  was started with: each is Ready or names the variable to set, and **List voices** shows the voices of one
+  that is ready. A voice that you choose there is kept in this browser, and the command of that service
+  reads with it in place of the first voice.
 - **A sign over the diagram while the agent works.** At the bottom right of the diagram a small sign says
   “Agent at work” and counts the time, even when the Agent tab is hidden or the side panel is closed. When
   the agent is done, the sign says “Agent is done” for four seconds, then goes away. If the agent fails,
@@ -343,7 +347,8 @@ chosen. The same three selects are reached from:
 - **Settings**, Ctrl+Comma (Cmd+Comma on a Mac), under **Agent**, the part **Connections**: the same three lists as one choice with
   the header's (what is picked in either place shows in the other); until the app has looked for agents, as it
   does when the chat is first shown, the part asks the server for none: it has one button, **Look for agents**,
-  and looks when a person presses it; where the agent in use cannot answer yet and the server lists commands
+  and looks when a person presses it (a speech service that your server has a key for adds a button of its
+  own, **List voices**); where the agent in use cannot answer yet and the server lists commands
   that are left to run, the part shows each on a line with a button that copies it (none for an agent that is
   not installed and has no command that installs it), and where the server says that it tries agents, a button
   **Try it** beside the list of agents asks it, at a press and never by itself, to start the agent in use once

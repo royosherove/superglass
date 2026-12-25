@@ -70,3 +70,38 @@ export const TRIAL_SAYS = {
   gone: (name: string): string => notKnown(name, 'the connection ended before its answer'),
   stopped: (name: string): string => `The trial of ${name} was stopped.`,
 } as const
+
+/** The speech services at the end of the part, only where the server said which it was handed: the small heading and what the services do. */
+export const SPEECH_HEADING = 'Speech services'
+export const SPEECH_WHAT = 'A service reads the last answer when you run its command.'
+
+/** The state of a service that the server was started with a key for. */
+export const SPEECH_READY = 'Ready'
+
+/** The one button of a service that is ready: before a list is in, while the server is asked, and once a list is in. */
+export const LIST_VOICES = 'List voices'
+export const LIST_STOP = 'Stop listing'
+export const LIST_AGAIN = 'List again'
+/** What a screen reader hears of the button of one service, and of its list. */
+export const listVoicesOf = (name: string, says: string): string => `${says}: ${name}`
+export const voicesOf = (name: string): string => `Voices of ${name}`
+
+/** Under the rows wherever such a button stands: what a press does, and what it uses. */
+export const LIST_WHAT = 'A press asks that service for its voices, with the key of your server and no text.'
+
+/** Which voice reads for a service that is ready: with none chosen, with one chosen before its name is known, and before the name of the chosen voice. */
+export const READS_FIRST = 'Reads with the first voice.'
+export const READS_CHOSEN = 'Reads with a voice you chose.'
+export const READS_WITH = 'Reads with'
+/** Said where the list of the service does not hold the voice that is chosen: it stays chosen. */
+export const CHOSEN_NOT_LISTED = 'The voice you chose is not among the voices listed.'
+
+/** The first row of a list of voices: the way back to no choice. */
+export const FIRST_VOICE = 'First voice'
+
+/** Under a list that is not all of the voices of its service. */
+export const NOT_ALL_VOICES = 'These are the first voices of the service, not all of them.'
+
+/** What a press that failed says, where the server did not answer that it has no such service. */
+export const LISTED_TOO_OFTEN = 'Asked too often. Try again in a moment.'
+export const notListed = (name: string): string => `The voices of ${name} could not be listed.`

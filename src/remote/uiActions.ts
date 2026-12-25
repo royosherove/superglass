@@ -9,6 +9,8 @@ import { runCommand } from '../commands/registry'
 import { slidesNow } from '../commands/slides'
 import { isTaken } from '../extend/taking'
 import { workspaceLabel } from '../extend/workspace'
+import { listBegins, RUN_NOT_BEGUN_SAID } from '../factory/begunByAList'
+import type { ListCount } from '../factory/begunByAList'
 import { cardSentence, inLineAt, triedRows } from '../factory/bottleneck'
 import { recordEnd } from '../factory/engine/measures'
 import { baselineReader, graphOfRun, openScenario, phaseOfRun, pickScenario, runReader, useRun, whatIfIdleInRun } from '../factory/runStore'
@@ -738,10 +740,14 @@ const droppedByHand = (hand: HandAnswer): Applied => ({ understood: true, did: `
 /** What is said of an action that would forget a take that the person began. */
 const FORGETS_TAKE: Applied = { understood: true, did: refusedBecause(WOULD_FORGET_PERSONS_TAKE) }
 
+/** What is said of an action whose run was not begun: refused where nothing of it was done, done where something else of it was. */
+const runNotBegun = (nothingDone: boolean): Applied => ({ understood: true, did: nothingDone ? refusedBecause(RUN_NOT_BEGUN_SAID) : `${DID.done}; ${RUN_NOT_BEGUN_SAID}` })
+
 /**
  * Applies the actions of one request and says what became of each. `hand`: what ./hand.ts answered where the
  * list was first taken up; a caller that did not ask has it asked here. A list that waited for the person's hand
- * and found it busy still is dropped whole: nothing is changed, and each action says so.
+ * and found it busy still is dropped whole: nothing is changed, and each action says so. One list has the page
+ * begin a bounded number of runs (../factory/begunByAList.ts): an action whose run was not begun says so.
  */
 export async function applyAndTell(actions: readonly unknown[], hand?: HandAnswer): Promise<Applied[]> {
   // Each flight of the camera is waited for: a list that asks for more than a few is refused whole before anything moves.
@@ -755,6 +761,8 @@ export async function applyAndTell(actions: readonly unknown[], hand?: HandAnswe
   stepsBegin()
   // What a program selects is not a person's doing: whoever tells the two apart asks ./byProgram.ts.
   const done = programBegins()
+  // The runs that the actions of this list ask of the store in their own turn are counted for this list alone.
+  const begun = listBegins()
   let before = openedNow()
   const behindLaterLuck = lucksBehindLater(actions)
   // Of the actions that set one thing of the page one behind another the last is carried out: the page is read as each comes to its turn.
@@ -786,10 +794,12 @@ export async function applyAndTell(actions: readonly unknown[], hand?: HandAnswe
         continue
       }
       const was = stateNow()
-      const result = await applyOne(action)
+      const result = await applyOne(action, begun)
       // A slide that turned is the presentation's own move, as after the person's key: where it shows the scenario of another phase, that is not said as opened by the agent.
       if (turnsASlideAlone(action)) before = openedNow()
-      applied.push(result === true && !alwaysDoes(action) && stateNow() === was ? { understood: true, did: DID.nothing } : told(result, held.was !== 'free' || again.was !== 'free'))
+      const nothingDone = (): boolean => stateNow() === was
+      const asToday = result === true && !alwaysDoes(action) && nothingDone() ? { understood: true, did: DID.nothing } : told(result, held.was !== 'free' || again.was !== 'free')
+      applied.push(begun.refusedSinceAsked() && asToday.understood ? runNotBegun(nothingDone()) : asToday)
     }
   } finally {
     // Also when an action could not be applied: what the ones before it opened is open.
@@ -972,8 +982,12 @@ function presentingAnswer(started: boolean, notTurned: string | null): string {
   return [`${DID.done}.`, ...(started ? [presentingKeys(slidesNow().word)] : []), ...(inHand ? [`Slide in hand: ${inHand}.`] : []), ...(notTurned === null ? [] : [`The slide was not turned: ${notTurned}`])].join(' ')
 }
 
-/** Puts on this tab what a `factory` action names: the interface, the view, the scenario, the part, the what-if, the lens, presenting and the slide, in that order. */
-async function applyFactory(a: Record<string, unknown>, doc: ArchDocument, ui: UIState): Promise<true | string> {
+/**
+ * Puts on this tab what a `factory` action names: the interface, the view, the scenario, the part, the what-if,
+ * the lens, presenting and the slide, in that order. The slide is turned in the own turn of the list's count
+ * `begun`: the run that it asks of the store is counted as the run of a step is.
+ */
+async function applyFactory(a: Record<string, unknown>, doc: ArchDocument, ui: UIState, begun: ListCount): Promise<true | string> {
   if (a.mode === 'factory' || a.mode === 'basic') ui.setAppMode(a.mode)
   // One of the five, or a view that was added: the server let its id through only while it is added and on.
   const view = FACTORY_VIEWS.find((id) => id === a.view) ?? (isAddedView(a.view) ? a.view : undefined)
@@ -1006,7 +1020,7 @@ async function applyFactory(a: Record<string, unknown>, doc: ArchDocument, ui: U
   const started = turns && useUI.getState().presenting
   const slide = readSlide(a.slide)
   if (!started && slide === undefined) return true
-  return presentingAnswer(started, slide === undefined ? null : turnSlide(slide))
+  return presentingAnswer(started, slide === undefined ? null : begun.ownTurn(() => turnSlide(slide)))
 }
 
 /** The verbs of a `playback` action that make a run where none stands; to pause and to go back to the start make none. */
@@ -1029,46 +1043,11 @@ function playedAlone(): string | null {
 }
 
 /**
- * Plays a `playback` action on the run of this tab: the piece of work to follow, the step or the moment, the verb
- * and, last, the shape picked. False for a verb that is not one. A `play` that names no piece of work, step or
- * moment plays what a person's press of Play plays: where that makes no run the flows and the loops play alone
- * and the answer says so after its word (`playedAlone`); `pause` and `restart` end them,
- * but for a `pause` of a wave that a clip films, which is refused with its sentence until the clip is made.
- * Where the pick brought back a layer that the person had hidden themselves, the answer says so too, as `show`
- * says it. The verbs `speed` and `allWork` play nothing and answer a sentence of their own (./speedAsked.ts),
- * and so do `sendOne`, `route` and `stepOnly` (./sendAsked.ts) and `luck` (./luckAsked.ts).
+ * What a `playback` asks of the store of the run behind what it follows: the step or the moment first, then the
+ * verb. `bare`: no piece of work is named. `understood`: false for a verb that is not one. `alone`: what a bare
+ * `play` says where the flows or the loops played in the place of a run.
  */
-async function applyPlayback(a: Record<string, unknown>): Promise<boolean | string> {
-  // The verbs that play nothing stand alone, here as at the reader: beside anything else nothing is done.
-  const playsNothing = a.do === 'speed' || a.do === 'allWork' || a.do === 'sendOne' || a.do === 'route' || a.do === 'stepOnly' || a.do === 'luck'
-  const wordsFit = (a.do === 'speed') === (a.speed !== undefined) && (a.do === 'luck') === (a.luck !== undefined)
-  if (!wordsFit || (playsNothing && ['beat', 'time', 'follow', 'pick'].some((field) => a[field] !== undefined))) return false
-  if (a.do === 'speed') return applySpeed(a.speed)
-  if (a.do === 'allWork') return letWorkGo()
-  if (a.do === 'sendOne') return applySendOne()
-  if (a.do === 'route' || a.do === 'stepOnly') return applyRoute(a.do === 'route')
-  if (a.do === 'luck') return applyLuck(a.luck)
-  // Playback belongs to the AI factory interface: in Basic there is no run to play.
-  if (useUI.getState().appMode !== 'factory') return true
-  const pick = typeof a.pick === 'string' && a.pick.trim() !== '' ? a.pick : null
-  // `'first'` is the lead by the name it had before (12.3).
-  const follow = readFollow(a.follow)
-  const beat = typeof a.beat === 'number' && Number.isInteger(a.beat) && a.beat >= 0 ? a.beat : null
-  const time = typeof a.time === 'number' && Number.isFinite(a.time) && a.time >= 0 ? a.time : null
-  const makesRun = follow !== undefined || beat !== null || time !== null || MAKES_A_RUN.includes(a.do)
-  // A clip that films the wave would send it again before its next frame: nothing of the action is done, and the answer says why.
-  if (a.do === 'pause' && !makesRun && clipSendsWave()) return refusedBecause(VIDEO_PLAYS_FLOWS)
-  if (follow !== undefined) {
-    // The piece of work is found in the run: one that is not there yet is made first, and waited for.
-    useRun.getState().ensure()
-    await runCanSay(follow)
-    const found = workNamed(follow)
-    // With the camera, unless a shape is picked as well: then that shape is what is framed. While the tab
-    // is presenting the camera stays held whatever is picked (lead-addenda 31 d).
-    if (found !== null) useRun.getState().follow(found, { camera: pick === null || useUI.getState().presenting })
-    // A tour has no lead: nothing is followed then.
-    else if (follow === 'lead') useRun.getState().follow(null)
-  }
+function seekAndDo(verb: unknown, beat: number | null, time: number | null, bare: boolean): { understood: boolean; alone: string | null } {
   const run = useRun.getState()
   // A step or a moment that comes with the verb is where it starts from: "play from step 3", "pause at 10 min".
   // A step past the last one is the last one: what the tab reports says where the playhead is.
@@ -1076,10 +1055,10 @@ async function applyPlayback(a: Record<string, unknown>): Promise<boolean | stri
   else if (time !== null) run.seek(time)
   let understood = true
   let alone: string | null = null
-  switch (a.do) {
+  switch (verb) {
     case 'play':
       // What is named is of a run, which is then on the stage: only a bare `play` can find that none is to be made.
-      alone = follow === undefined && beat === null && time === null ? playedAlone() : null
+      alone = bare && beat === null && time === null ? playedAlone() : null
       if (alone === null) useRun.getState().play()
       break
     case 'pause':
@@ -1101,6 +1080,52 @@ async function applyPlayback(a: Record<string, unknown>): Promise<boolean | stri
     default:
       understood = false
   }
+  return { understood, alone }
+}
+
+/**
+ * Plays a `playback` action on the run of this tab: the piece of work to follow, the step or the moment, the verb
+ * and, last, the shape picked. False for a verb that is not one. A `play` that names no piece of work, step or
+ * moment plays what a person's press of Play plays: where that makes no run the flows and the loops play alone
+ * and the answer says so after its word (`playedAlone`); `pause` and `restart` end them,
+ * but for a `pause` of a wave that a clip films, which is refused with its sentence until the clip is made.
+ * Where the pick brought back a layer that the person had hidden themselves, the answer says so too, as `show`
+ * says it. The verbs `speed` and `allWork` play nothing and answer a sentence of their own (./speedAsked.ts),
+ * and so do `sendOne`, `route` and `stepOnly` (./sendAsked.ts) and `luck` (./luckAsked.ts). What may ask the
+ * store for a run is asked in the own turn of the action, for the count of its list (`begun`), never across a wait.
+ */
+async function applyPlayback(a: Record<string, unknown>, begun: ListCount): Promise<boolean | string> {
+  // The verbs that play nothing stand alone, here as at the reader: beside anything else nothing is done.
+  const playsNothing = a.do === 'speed' || a.do === 'allWork' || a.do === 'sendOne' || a.do === 'route' || a.do === 'stepOnly' || a.do === 'luck'
+  const wordsFit = (a.do === 'speed') === (a.speed !== undefined) && (a.do === 'luck') === (a.luck !== undefined)
+  if (!wordsFit || (playsNothing && ['beat', 'time', 'follow', 'pick'].some((field) => a[field] !== undefined))) return false
+  if (a.do === 'speed') return applySpeed(a.speed)
+  if (a.do === 'allWork') return letWorkGo()
+  if (a.do === 'sendOne') return begun.ownTurn(applySendOne)
+  if (a.do === 'route' || a.do === 'stepOnly') return applyRoute(a.do === 'route')
+  if (a.do === 'luck') return begun.ownTurn(() => applyLuck(a.luck))
+  // Playback belongs to the AI factory interface: in Basic there is no run to play.
+  if (useUI.getState().appMode !== 'factory') return true
+  const pick = typeof a.pick === 'string' && a.pick.trim() !== '' ? a.pick : null
+  // `'first'` is the lead by the name it had before (12.3).
+  const follow = readFollow(a.follow)
+  const beat = typeof a.beat === 'number' && Number.isInteger(a.beat) && a.beat >= 0 ? a.beat : null
+  const time = typeof a.time === 'number' && Number.isFinite(a.time) && a.time >= 0 ? a.time : null
+  const makesRun = follow !== undefined || beat !== null || time !== null || MAKES_A_RUN.includes(a.do)
+  // A clip that films the wave would send it again before its next frame: nothing of the action is done, and the answer says why.
+  if (a.do === 'pause' && !makesRun && clipSendsWave()) return refusedBecause(VIDEO_PLAYS_FLOWS)
+  if (follow !== undefined) {
+    // The piece of work is found in the run: one that is not there yet is made first, and waited for.
+    begun.ownTurn(() => useRun.getState().ensure())
+    await runCanSay(follow)
+    const found = workNamed(follow)
+    // With the camera, unless a shape is picked as well: then that shape is what is framed. While the tab
+    // is presenting the camera stays held whatever is picked (lead-addenda 31 d).
+    if (found !== null) useRun.getState().follow(found, { camera: pick === null || useUI.getState().presenting })
+    // A tour has no lead: nothing is followed then.
+    else if (follow === 'lead') useRun.getState().follow(null)
+  }
+  const { understood, alone } = begun.ownTurn(() => seekAndDo(a.do, beat, time, follow === undefined))
   // Last, so that the row Observe picks for the shape is what stays in hand.
   const more = [...(alone === null ? [] : [alone]), ...(pick === null ? [] : backSaid(await pickShape(pick)))]
   return more.length === 0 ? understood : [understood ? DID.done : NOT_UNDERSTOOD, ...more].join('; ')
@@ -1227,7 +1252,7 @@ export const INNER_TAB_SAID: Record<Exclude<InnerTabLanding, object> | 'not', st
 }
 
 /** True when it was done, false when it was not understood, and a sentence where the action has something of its own to say. */
-async function applyOne(action: unknown): Promise<boolean | string> {
+async function applyOne(action: unknown, begun: ListCount): Promise<boolean | string> {
   if (typeof action !== 'object' || action === null) return false
   const a = action as Record<string, unknown>
   const doc = useDoc.getState().doc
@@ -1296,9 +1321,9 @@ async function applyOne(action: unknown): Promise<boolean | string> {
       return true
     }
     case 'factory':
-      return applyFactory(a, doc, ui)
+      return applyFactory(a, doc, ui, begun)
     case 'playback':
-      return applyPlayback(a)
+      return applyPlayback(a, begun)
     case 'breakpoint':
       return applyBreakpoint(a)
     case 'flow':

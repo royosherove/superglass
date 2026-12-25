@@ -1,11 +1,10 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import type { KeyboardEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 import { commandUnavailable } from '../../commands/meta'
 import { voicesAsked } from '../../voice/aloud/browsersOwn'
 import type { VoiceHere, VoiceNotOffered } from '../../voice/aloud/browsersOwn'
-import { Button, Switch, TextField, Tooltip } from '../kit'
+import { Button, Switch, TextField } from '../kit'
 import { aloudWay, setAloud } from '../voice/aloudWay'
 import { ALOUD } from '../voice/commands'
 import { canReadAloud, previewPlayer, whyNoVoice } from '../voice/voice'
@@ -14,6 +13,8 @@ import { ALOUD_HINT, ALOUD_TITLE } from '../voice/words'
 import { AGENT_VOICE_PART_ID, AGENT_VOICE_TITLE, BROWSER_DEFAULT, HEAR_IT, HEARD_SENTENCE, moreVoices, NO_VOICE_MATCHES, NOT_HEARD, readsInstead, SEARCH_VOICES, VOICE_ROWS_MOST, VOICES_LIST } from './agentVoiceWords'
 import { useInSight } from './inSight'
 import type { SettingsPart } from './part'
+import { VoiceListBox, VoiceName } from './voiceListBox'
+import type { VoiceRow } from './voiceListBox'
 
 /**
  * The voices of this computer as the browser last answered, with the one that reads, and those that are not
@@ -51,11 +52,7 @@ function hear(notHeard: (failed: boolean) => void): void {
 }
 
 /** One row of the list: the browser's default first, which keeps nothing, then each voice by its name and its language. */
-interface Row {
-  key: string | null
-  name: string
-  hint: string
-}
+type Row = VoiceRow
 
 const rowsOf = (voices: readonly VoiceHere[]): Row[] => [{ key: null, name: BROWSER_DEFAULT, hint: voices.find((voice) => voice.isDefault)?.name ?? '' }, ...voices.map(({ key, name, lang }) => ({ key, name, hint: lang }))]
 
@@ -72,27 +69,6 @@ function drawnOf(rows: readonly Row[], marked: string | null): readonly Row[] {
   if (rows.length <= most) return rows
   const at = rows.findIndex((row) => row.key === marked)
   return at < most ? rows.slice(0, most) : [...rows.slice(0, most - 1), rows[at]]
-}
-
-/** Where a key takes the choice from the row at `at` in a list of `rows`: the arrows by one row, Home and End to the ends. */
-function rowAfter(key: string, at: number, rows: number): number | null {
-  const to: Record<string, number> = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows - 1 }
-  return key in to ? Math.max(0, Math.min(rows - 1, to[key])) : null
-}
-
-/**
- * The name of a voice on one line, cut at its end where it is short of room (./settings.css). Cut, it is whole
- * at a rest of the pointer: the bubble draws it as text, and no attribute of the page holds a name.
- */
-function VoiceName({ className, children }: { className: string; children: string | undefined }) {
-  const [cut, setCut] = useState(false)
-  return (
-    <Tooltip content={cut ? <bdi className="settings__voice-whole">{children}</bdi> : null}>
-      <bdi className={className} onPointerEnter={(e) => setCut(e.currentTarget.scrollWidth > e.currentTarget.clientWidth)}>
-        {children}
-      </bdi>
-    </Tooltip>
-  )
 }
 
 /**
@@ -146,9 +122,7 @@ function AgentVoicePart() {
   const [typed, setTyped] = useState('')
   const [notHeard, setNotHeard] = useState(false)
   const part = useRef<HTMLDivElement>(null)
-  const list = useRef<HTMLUListElement>(null)
   const seen = useInSight(part)
-  const option = useId()
 
   useEffect(() => (seen ? ask() : hush()), [seen])
   // Settings closed, by any of its ways, takes the part out of the page.
@@ -168,23 +142,12 @@ function AgentVoicePart() {
   const matching = rowsOf(voices).filter((row) => holds(row, typed))
   const shown = drawnOf(matching, marked)
   const more = matching.length - shown.length
-  const markedAt = shown.findIndex((row) => row.key === marked)
-  // The marked row stays in sight inside the list, as the rows open and as the keys move it.
-  useEffect(() => {
-    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
-  }, [marked, seen])
 
   const pick = (key: string | null): void => {
     hush()
     setNotHeard(false)
     chooseVoice(key)
     ask()
-  }
-  const move = (event: KeyboardEvent): void => {
-    const to = rowAfter(event.key, markedAt, shown.length)
-    if (to === null) return
-    event.preventDefault()
-    if (to !== markedAt) pick(shown[to].key)
   }
 
   return (
@@ -202,14 +165,7 @@ function AgentVoicePart() {
               {NO_VOICE_MATCHES}
             </p>
           ) : (
-            <ul ref={list} className="settings__voices" role="listbox" aria-label={VOICES_LIST} tabIndex={0} aria-activedescendant={markedAt < 0 ? undefined : `${option}-${markedAt}`} onKeyDown={move}>
-              {shown.map((row, at) => (
-                <li key={row.key === null ? 'default' : `voice ${row.key}`} id={`${option}-${at}`} role="option" aria-selected={row.key === marked} onClick={() => pick(row.key)}>
-                  {row.key === null ? <span>{row.name}</span> : <VoiceName className="settings__voice-name">{row.name}</VoiceName>}
-                  {row.key === null ? <VoiceName className="settings__voice-name">{row.hint}</VoiceName> : <span>{row.hint}</span>}
-                </li>
-              ))}
-            </ul>
+            <VoiceListBox rows={shown} marked={marked} label={VOICES_LIST} seen={seen} onPick={pick} />
           )}
           {more > 0 && (
             <p className="settings__flag-whose" role="status">

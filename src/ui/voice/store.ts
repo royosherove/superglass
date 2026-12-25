@@ -13,7 +13,7 @@ import { spokenWord } from '../../voice/spoken'
 import type { SpokenAct, SpokenWord } from '../../voice/spoken'
 import { withSuggestion } from '../agent/suggestions'
 import { parseRichText } from '../agent/textBlocks'
-import { AGENT_STOPPED, AGENT_WORKING, ANSWER_NOT_SENT, CANNOT, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, GOES_ON_AFTER_LIST, heardSays, madeNotShown, NO_SERVICE, NOT_HEARD_ALOUD, NOT_READ, NOT_SENT_AFTER, notHanded, NOTHING_READ, NOTHING_TO_SCRATCH, NOTHING_TO_SEND, nowOn, oneLine, PAUSED, PAUSED_BY_DIALOG, READING_STOPPED, SAY_SEND_IT, SCRATCHED, SPEECH_SERVICES } from './words'
+import { AGENT_STOPPED, AGENT_WORKING, ANSWER_NOT_SENT, CANNOT, chosenVoiceGone, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, GOES_ON_AFTER_LIST, heardSays, madeNotShown, NO_SERVICE, NOT_HEARD_ALOUD, NOT_READ, NOT_SENT_AFTER, notHanded, NOTHING_READ, NOTHING_TO_SCRATCH, NOTHING_TO_SEND, nowOn, oneLine, PAUSED, PAUSED_BY_DIALOG, READING_STOPPED, SAY_SEND_IT, SCRATCHED, SPEECH_SERVICES } from './words'
 import type { SpeechService, SpeechServiceId } from './words'
 
 /**
@@ -133,6 +133,8 @@ interface VoiceDeps {
     told(provider: SpeechServiceId): boolean
     /** Has the sound of the page ready and resolves to the voice of this service; `none` where the server has no such service, `failed` where it named no voice. */
     speaker(provider: SpeechServiceId): Promise<Speaker | 'none' | 'failed'>
+    /** The service whose line bore the voice that a person chose and was answered that the service has no such voice, since the last press; null else. A door that reads no choice has none. */
+    voiceGone?(): SpeechService | null
   }
   /** Why nothing is sent to a speech service for a show, in a sentence: a talk is presented, a take is recorded. Null where neither is. */
   showSays(): string | null
@@ -448,7 +450,8 @@ export function createVoice(deps: VoiceDeps): Voice {
         if (news === 'began') return set({ reading: 'aloud' })
         ofService = false
         lineOver()
-        if (news !== 'ended') deps.toast(NOT_READ[news])
+        const gone = by !== undefined && news === 'failed' ? (deps.service.voiceGone?.() ?? null) : null
+        if (news !== 'ended') deps.toast(gone === null ? NOT_READ[news] : chosenVoiceGone(gone))
       },
       by,
     )

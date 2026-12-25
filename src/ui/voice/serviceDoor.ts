@@ -2,37 +2,74 @@ import { boundedBody, fetchedVoice } from '../../voice/aloud/fetchedVoice'
 import type { Sounder } from '../../voice/aloud/fetchedVoice'
 import type { Speaker } from '../../voice/aloud/player'
 import { sayingHand } from './server'
+import { isVoiceId } from './serviceVoiceKept'
 import { SPEECH_SERVICES } from './words'
-import type { SpeechServiceId } from './words'
+import type { SpeechService, SpeechServiceId } from './words'
 
 /**
  * The speech service of the app's own server as the page reaches it (server/voice): same origin, so no other
  * program's address stands anywhere in the page. IT IS ASKED ONLY INSIDE A PRESS OF THE PERSON, AND A PRESS
- * ASKS THE SERVICE OF ITS ROW ALONE. The first press of a row in a visit asks one page of the voices of its
- * service: the first voice of that page reads, and it is kept for that service in the memory of the page
- * alone, so a later press of the row asks no page. The list of the services is never asked. A line is one
- * request that holds the service, the voice and the text, and nothing else, under a hand of its own name
- * (./server.ts): the server reads one line at a time under a name. No word that the server answers is shown
- * or kept: the page is told a voice, that the server has no such service (its 404 for the first page of
- * voices: no later page is asked, so the answer means nothing else), or that it failed. No request follows a
- * redirect: an answer that sends the page elsewhere is a fault. A page of voices is read under the bound of
- * bytes of a sound: a longer one is ended and is a fault.
+ * ASKS THE SERVICE OF ITS ROW ALONE. Where a person chose a voice for the service (./serviceVoiceKept.ts), a
+ * press of its row asks no page of voices: the line goes with that voice, as the choice stands at that press.
+ * With none chosen, the first press of a row in a visit asks one page of the voices of its service: the first
+ * voice of that page reads, and it is kept for that service in the memory of the page alone, so a later press
+ * of the row asks no page. The list of the services is never asked. A line is one request that holds the
+ * service, the voice and the text, and nothing else, under a hand of its own name (./server.ts): the server
+ * reads one line at a time under a name. Settings asks one page of the voices of a service at a press of its
+ * own, and sends no line. No word that the server answers for a line is shown or kept: the page is told a
+ * voice, that the server has no such service (its 404 for a page of voices), that the service does not have
+ * the chosen voice (its 404 for a line that bore one), or that it failed. Of a page of voices the ids, names
+ * and languages are read, bounded. No request follows a redirect: an answer that sends the page elsewhere is
+ * a fault. A page of voices is read under the bound of bytes of a sound: a longer one is ended and is a fault.
  */
 
 const VOICES = '/api/voice/voices'
 const ALOUD = '/api/voice/aloud'
-/** The id of a voice as the server takes it. */
-const VOICE_ID = /^[A-Za-z0-9_-]{1,100}$/
+/** The most voices of a page that the page keeps, and the most signs of a name and of a language. */
+const MOST_VOICES = 200
+const MOST_SIGNS = 100
 
 type Fetch = (path: string, init?: RequestInit) => Promise<Response>
 
 /** What every request of the page to the speech routes bears: nothing is kept of its answer and no redirect is followed. */
 export const ASKED: RequestInit = { cache: 'no-store', redirect: 'error' }
 
+/** A voice of a page of voices as Settings lists it: its id, and its name and its language as the service wrote them, cut. */
+export interface VoiceListed {
+  id: string
+  name: string
+  language: string
+}
+
+/**
+ * One page of the voices of a service: the voices, the name of the voice that reads where none is chosen
+ * (empty where the page begins with none), and whether the service has more than the list shows. `none`:
+ * the server has no such service; `often`: it was asked too often; `failed`: anything else.
+ */
+export type VoicesPage = { voices: VoiceListed[]; first: string; more: boolean } | 'none' | 'often' | 'failed'
+
 /** The sounder of a page: a browser lets a page sound only once a press has made its sound ready. */
 export interface PageSounder extends Sounder {
   /** Makes the sound of the page, or resumes it. Called inside a press. */
   ready(): void
+}
+
+/** The text of a stranger, cut to its bound: a sign that the cut would leave by half is left out. */
+const cut = (value: unknown): string => (typeof value === 'string' ? value.slice(0, MOST_SIGNS).replace(/[\uD800-\uDBFF]$/, '') : '')
+
+/** One page of the voices of this service as the server answered it: what it lists and whether it names a next page; else the status of its answer, 0 where the answer cannot be read. */
+async function pageRead(fetch: Fetch, provider: SpeechServiceId, signal?: AbortSignal): Promise<{ list: Record<string, unknown>[]; next: boolean } | number> {
+  const answer = await fetch(`${VOICES}?provider=${provider}`, signal === undefined ? ASKED : { ...ASKED, signal })
+  if (!answer.ok) {
+    void answer.body?.cancel()
+    return answer.status
+  }
+  const bytes = await boundedBody(answer)
+  if (bytes === null) return 0
+  const said = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown> | null
+  const list: unknown = said?.voices
+  if (!Array.isArray(list)) return 0
+  return { list: list.filter((one): one is Record<string, unknown> => typeof one === 'object' && one !== null), next: typeof said?.next === 'string' && said.next !== '' }
 }
 
 /**
@@ -41,36 +78,70 @@ export interface PageSounder extends Sounder {
  */
 async function firstVoice(fetch: Fetch, provider: SpeechServiceId): Promise<{ voice: string } | 'none' | 'failed'> {
   try {
-    const answer = await fetch(`${VOICES}?provider=${provider}`, ASKED)
-    if (answer.status === 404) return 'none'
-    if (!answer.ok) return 'failed'
-    const bytes = await boundedBody(answer)
-    if (bytes === null) return 'failed'
-    const list = (JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown> | null)?.voices
-    const voice = Array.isArray(list) ? (list.find((one) => typeof one === 'object' && one !== null) as Record<string, unknown> | undefined)?.id : undefined
-    return typeof voice === 'string' && VOICE_ID.test(voice) ? { voice } : 'failed'
+    const page = await pageRead(fetch, provider)
+    if (typeof page === 'number') return page === 404 ? 'none' : 'failed'
+    const voice = page.list[0]?.id
+    return isVoiceId(voice) ? { voice } : 'failed'
   } catch {
     return 'failed'
   }
 }
 
-export function serviceDoor({ fetch, sounder }: { fetch: Fetch; sounder: PageSounder }): { speaker(provider?: SpeechServiceId): Promise<Speaker | 'none' | 'failed'> } {
-  /** The voice that reads for each service, for this visit of the page. */
-  const voices = new Map<SpeechServiceId, Speaker>()
+export interface ServiceDoor {
+  /** Inside a press of the row of this service (the first, where none is named): has the sound of the page ready, and resolves to the voice that reads. */
+  speaker(provider?: SpeechServiceId): Promise<Speaker | 'none' | 'failed'>
+  /** The service whose line bore a chosen voice and was answered that the service has no such voice, since the last press; null else. */
+  voiceGone(): SpeechService | null
+  /** For Settings, inside a press there: one page of the voices of this service. It sends no text. */
+  voicesPage(provider: SpeechServiceId, signal?: AbortSignal): Promise<VoicesPage>
+}
+
+/** `kept`: the voice that a person chose for a service, read at each press; a door that is handed none reads with the first voice always. */
+export function serviceDoor({ fetch, sounder, kept }: { fetch: Fetch; sounder: PageSounder; kept?: (service: SpeechServiceId) => string | null }): ServiceDoor {
+  /** The first voice of each service, for this visit of the page: it reads where none is chosen. */
+  const firsts = new Map<SpeechServiceId, Speaker>()
+  let gone: SpeechServiceId | null = null
+
+  /** A voice of a service: each line is one request. Of the answer to a line with a chosen voice the door reads the status, and no word. */
+  const voiceOf = (provider: SpeechServiceId, voice: string, chosen: boolean): Speaker => {
+    const ask = async (text: string, signal: AbortSignal): Promise<Response> => {
+      const answer = await fetch(ALOUD, { ...ASKED, method: 'POST', signal, headers: { 'Content-Type': 'application/json', ...sayingHand('aloud') }, body: JSON.stringify({ provider, voice, text }) })
+      if (chosen && answer.status === 404) gone = provider
+      return answer
+    }
+    return fetchedVoice({ ask, sounder })
+  }
+
   return {
-    /** Inside a press of the row of this service (the first, where none is named): has the sound of the page ready, and resolves to the voice that reads. */
     async speaker(provider = SPEECH_SERVICES[0].id) {
       sounder.ready()
-      const kept = voices.get(provider)
-      if (kept !== undefined) return kept
+      gone = null
+      const chosen = kept?.(provider)
+      // Made at the press and kept nowhere: the next press reads the choice anew.
+      if (isVoiceId(chosen)) return voiceOf(provider, chosen, true)
+      const before = firsts.get(provider)
+      if (before !== undefined) return before
       const first = await firstVoice(fetch, provider)
       if (typeof first === 'string') return first
-      const line = (text: string): string => JSON.stringify({ provider, voice: first.voice, text })
-      const ask = (text: string, signal: AbortSignal): Promise<Response> =>
-        fetch(ALOUD, { ...ASKED, method: 'POST', signal, headers: { 'Content-Type': 'application/json', ...sayingHand('aloud') }, body: line(text) })
-      const voice = fetchedVoice({ ask, sounder })
-      voices.set(provider, voice)
+      const voice = voiceOf(provider, first.voice, false)
+      firsts.set(provider, voice)
       return voice
+    },
+    voiceGone: () => SPEECH_SERVICES.find((service) => service.id === gone) ?? null,
+    async voicesPage(provider, signal) {
+      try {
+        const page = await pageRead(fetch, provider, signal)
+        if (typeof page === 'number') return page === 404 ? 'none' : page === 429 ? 'often' : 'failed'
+        const voices = new Map<string, VoiceListed>()
+        for (const { id, name, language } of page.list) {
+          if (voices.size === MOST_VOICES) break
+          if (isVoiceId(id) && !voices.has(id)) voices.set(id, { id, name: cut(name), language: cut(language) })
+        }
+        const [first] = page.list
+        return { voices: [...voices.values()], first: first !== undefined && isVoiceId(first.id) ? cut(first.name) : '', more: page.next || page.list.length > MOST_VOICES }
+      } catch {
+        return 'failed'
+      }
     },
   }
 }

@@ -23,7 +23,9 @@ import { aloudWay } from './aloudWay'
 import { openHearing } from './hearing/open'
 import { aboutHearing, hearingServer } from './server'
 import { pageSounder, serviceDoor } from './serviceDoor'
+import type { ServiceDoor } from './serviceDoor'
 import { createServicesHanded } from './servicesHanded'
+import { keptVoice } from './serviceVoiceKept'
 import { sendWay } from './sendWay'
 import { createVoice } from './store'
 import type { ChatDoor, TurnSeen, VoiceState } from './store'
@@ -125,7 +127,10 @@ useRemote.subscribe((state, before) => {
   if (state.connected && !before.connected) void servicesHanded.read()
 })
 
-const door = serviceDoor({ fetch: ofPage, sounder: pageSounder(globalThis) })
+const door = serviceDoor({ fetch: ofPage, sounder: pageSounder(globalThis), kept: keptVoice })
+
+/** For Settings, inside a press there: one page of the voices of a speech service of the server of this page. No text is sent. */
+export const voicesPage: ServiceDoor['voicesPage'] = (service, signal) => door.voicesPage(service, signal)
 
 export const voice = createVoice({
   recogniser: whisperHere('voice'),
@@ -155,7 +160,7 @@ export const voice = createVoice({
   setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
   clearTimeout: (handle) => globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>),
   toast: (message) => useUI.getState().toast(message),
-  service: { told: servicesHanded.told, speaker: door.speaker },
+  service: { told: servicesHanded.told, speaker: door.speaker, voiceGone: door.voiceGone },
   showSays: () => (useUI.getState().presenting ? ANSWER_NOT_SENT.presenting : useTake.getState().phase === 'recording' ? ANSWER_NOT_SENT.recording : null),
   onShow(listener) {
     useUI.subscribe(listener)

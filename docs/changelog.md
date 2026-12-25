@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Settings, Agent, Connections lists the speech services, ElevenLabs and Cartesia, where your server
+  says which it has. A service says Ready when you started the server with your key for it, and
+  names the variable to set when you did not. Press List voices on a ready service and choose a
+  voice: "Have ElevenLabs read the last answer" and "Have Cartesia read the last answer" then read
+  with the voice you chose. The first row of the list goes back to the first voice.
+- When a program sends your page one list of view actions, the playback actions of the list and the
+  slides that it turns begin 16 runs at the most. An action that would begin one more answers that its
+  run was not begun and that it should be sent in a next request. Your own keys and commands are never
+  counted or refused.
 - A folder that holds view or rule files and no pack now says where they go. `superglass pack install`,
   `pack check` and `pack list`, the row under Your packs in Settings, and the install dialog say how
   many extension files the folder holds and how to add each: File, Extensions, "Add from a file", or

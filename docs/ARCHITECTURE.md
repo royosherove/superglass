@@ -2333,7 +2333,10 @@ stage ◀── the diagram's own event stream: document changes (they animate i
   stream and applied there (`applyUiAction` in `src/remote/uiActions.ts`). The actions of one request are
   applied one after another as they were sent (of several that set the same thing with nothing but such
   settings between them the last, where the page ends the same without the earlier ones,
-  `src/remote/laterOfKind.ts`), and what they opened is said once, after the last of them
+  `src/remote/laterOfKind.ts`; the `playback` actions of one list and the slides that its `factory` actions
+  turn have the page begin 16 runs at the most, counted where they ask the store of the run for one,
+  `src/factory/begunByAList.ts`), and what they opened is said once, after
+  the last of them
   (`applyUiActions`): a list that goes to a view and then takes a scenario in hand says one toast, and one
   that ends where it began says none. While a tab presents, a pick (`pickShape`) puts the camera's hold down
   for its one move and asks for it afresh, so that the presenter's next step is followed again; beside a

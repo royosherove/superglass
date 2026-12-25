@@ -50,6 +50,8 @@ export const ANSWER_ONCE_TITLE = answerOnceTitle(SPEECH_SERVICES[0])
 export const ANSWER_ONCE_HINT = answerOnceHint(SPEECH_SERVICES[0])
 /** The reason of a row whose service the server was not handed: the variable by its name, never a value. Short, so that the wide letters of the name stand whole in the row. */
 export const notHanded = (service: SpeechService): string => `Needs ${variableWritten(service.variable)}.`
+/** Said in place of the sentence of a line that failed, where the line bore the voice that a person chose and the server answered that the service has no such voice: what is so, and where one is chosen. */
+export const chosenVoiceGone = (service: SpeechService): string => `${service.name} does not have the voice you chose. Choose one in Settings, Connections.`
 /** Why the last answer is not sent to the speech service: the row's reason, and of `noWords` also the message where a press finds no words in its first lines. */
 export const ANSWER_NOT_SENT = {
   none: 'The agent has not answered in this chat yet.',

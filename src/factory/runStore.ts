@@ -17,6 +17,7 @@ import { useDoc } from '../store/docStore'
 import { breakpointsNow, glideSince } from '../store/runDebug'
 import { useUI } from '../store/uiStore'
 import type { Finding } from './advice/types'
+import { runRefused, runTried } from './begunByAList'
 import * as engine from './engine'
 import type { Beat, Cursor, FactoryGraph, FactoryProblem, RunReader, SimulateOptions, Simulation } from './engine'
 import { readLens } from './lenses'
@@ -2164,8 +2165,9 @@ function makeRun(opts: { keep: boolean; alone?: boolean; quiet?: boolean }): boo
   return false
 }
 
-/** `makeRun` without its words: true when a run was made, false when the engine could not work it out. */
+/** `makeRun` without its words: true when a run was made, false when the engine could not work it out. Every try is told to the count of the list in turn (./begunByAList.ts). */
 function workOut(opts: { keep: boolean; alone?: boolean }): boolean {
+  runTried()
   const scenario = openScenario()
   const whole = graphOfRun()
   const key = scenarioKey(scenario)
@@ -2323,13 +2325,17 @@ function runSlice(job: Job, exact: boolean): void {
   }
 }
 
-/** True when a run is on the stage that is up to date, or was just made; makes one when there is none or it is old. */
+/**
+ * True when a run is on the stage that is up to date, or was just made; makes one when there is none or it is old.
+ * A list of view actions that has tried its most is not made one more (./begunByAList.ts): false then, with
+ * nothing said and nothing written, and a run that was called old still comes at its moment.
+ */
 function ensureRun(): boolean {
   // Playback belongs to the AI factory interface: in Basic nothing is worked out, played or stepped.
   if (useUI.getState().appMode !== 'factory') return false
   const { status, run } = useRun.getState()
   if (run && (status === 'ready' || status === 'working')) return true
-  return makeRun({ keep: run !== null })
+  return !runRefused() && makeRun({ keep: run !== null })
 }
 
 /**
@@ -3816,7 +3822,7 @@ export const useRun: UseBoundStore<StoreApi<RunState>> = create<RunState>()((set
     const pending = editBefore
     // Asked for by hand: nothing is said of what an edit did (5.4).
     editBefore = null
-    if (makeRun({ keep: get().run !== null })) {
+    if (!runRefused() && makeRun({ keep: get().run !== null })) {
       // With other luck the record of the other part is another run too.
       if (opts?.reseed || opts?.seed !== undefined) {
         aside = null

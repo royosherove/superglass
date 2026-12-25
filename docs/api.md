@@ -4774,6 +4774,12 @@ Of several actions of one list that set the same thing (the `speed` of a `playba
 action with `whatIf` alone) with nothing but such settings between them, the last is carried out wherever
 the page ends the same without the earlier ones, and each earlier one that is left out answers
 `nothing to do; a later action of this list decides the same thing, and this one was not carried out.`
+The page counts the runs that one list of view actions asks for with a `playback` that plays, steps, goes
+back, goes to a step or a moment, follows a piece of work, sends one or shows a luck, and with a `factory`
+action that turns a slide to the next, to the one before or to a number: it begins 16 of them at the most.
+An action whose run would be one more is not given it: it answers
+`refused: One list of view actions has the page begin 16 runs at the most, …` where nothing of it was done
+and `done; …` with the same sentence where something else of it was. Send it in a next request.
 To learn how a switch stands, read the view: its report says the three in `switches`
 and in the line of its text that begins `Switches of the page:`, for that same page, and reading turns nothing
 and counts as no turn.

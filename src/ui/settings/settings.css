@@ -663,6 +663,56 @@
   gap: var(--sp-3);
 }
 
+/*
+ * The speech services at the end of the part "Connections": a small heading, then a row a service. The name
+ * and the one button of a service that is ready share a line; the state stands under them on a line of its
+ * own that breaks, so that the name of a variable is never cut and never pushes the dialog wider.
+ */
+.settings__speech-head {
+  margin: var(--sp-2) 0 0;
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.settings__speech-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.settings__speech-line {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-md);
+}
+
+.settings__speech-line > button {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* A name of a voice in the state of a row is cut on one line, as in a sentence of the voices of this computer. */
+.settings__speech-state > .settings__voice-name {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: bottom;
+}
+
+/* The sentence of a press that failed: empty, it takes no room, not its own and not the gap before it. */
+.settings__speech-said:empty {
+  display: none;
+}
+
+/* What a service says after the name of a voice gives way first, and never takes more than two fifths of the row. */
+.settings__voices > li > .settings__voice-said {
+  flex: 0 1 auto;
+  max-width: 40%;
+}
+
 /* The list of voices is six rows high at the most and scrolls inside itself: the dialog keeps its box. */
 .settings__voices {
   flex: none;

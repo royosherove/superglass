@@ -31,9 +31,11 @@ describe('the pages on a line that is read aloud by Cartesia', () => {
       'a list of services asks every service that has a key, with its own key and no text',
       `${firstKeeps} Its own pages said so in December 2026.`,
       `${keeps} Its own pages said so in November 2026.`,
-      'only when you run “Have ElevenLabs read the last answer” or “Have Cartesia read the last answer” from the list of commands',
+      'The app\'s page sends an answer only when you run “Have ElevenLabs read the last answer” or “Have Cartesia read the last answer” from the list of commands',
       'Each of the two commands sends text to the service that it names and to no other.',
-      'A press asks the service of its row whether it answers, with its own key and no text, and asks no other service.',
+      'A press asks the service of its row whether it answers, with its own key and no text, and asks no other service; with a voice that you chose it sends the line alone.',
+      'Which voice reads for a service is kept in this browser\'s storage as an id. The app writes it only at a press in Settings: no agent, no drawing and no address of a page sets it, and it does not change which service an answer is sent to.',
+      'Listing the voices of a service in Settings asks that service alone, with its own key and no text.',
       'When the page loads it asks its own server which services it was handed; the server answers from what it was started with and asks no service, so nothing is sent to a speech service before a press.',
     ])
       expect(point, words).toContain(words)

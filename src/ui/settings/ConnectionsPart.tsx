@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
+import { useStore } from 'zustand'
+import { createStore } from 'zustand/vanilla'
 import type { SetupCause } from '../../api/agentSetup'
 import { trialWhyOf } from '../../api/trialWhy'
 import type { AgentHarness, AgentOption } from '../../remote/agent'
@@ -15,8 +17,46 @@ import { answeredBy, cannotAnswerWords, WAITING_SAYS } from '../agent/words'
 import { Button, Field, Select } from '../kit'
 import { CopyLine } from '../kit/CopyLine'
 import { TRY_AGAIN, TRY_CANCEL, TRY_IT } from '../voice/hearing/words'
-import { CONNECTIONS_PART_ID, CONNECTIONS_TITLE, CONNECTIONS_WHOSE, copyLineName, LOOK, LOOK_AGAIN, LOOKING, LOOKING_FOR_AGENTS, NO_AGENT_LISTED, NO_LIST, NO_SERVER_HERE, RUN_THESE, TRIAL_SAYS, TRY_WHAT } from './connectionsWords'
+import type { VoicesPage } from '../voice/serviceDoor'
+import { keepVoice, keptVoice } from '../voice/serviceVoiceKept'
+import { servicesHanded, voicesPage } from '../voice/voice'
+import { notHanded, SPEECH_SERVICES } from '../voice/words'
+import type { SpeechService, SpeechServiceId } from '../voice/words'
+import {
+  CHOSEN_NOT_LISTED,
+  CONNECTIONS_PART_ID,
+  CONNECTIONS_TITLE,
+  CONNECTIONS_WHOSE,
+  copyLineName,
+  FIRST_VOICE,
+  LIST_AGAIN,
+  LIST_STOP,
+  LIST_VOICES,
+  LIST_WHAT,
+  LISTED_TOO_OFTEN,
+  listVoicesOf,
+  LOOK,
+  LOOK_AGAIN,
+  LOOKING,
+  LOOKING_FOR_AGENTS,
+  NO_AGENT_LISTED,
+  NO_LIST,
+  NO_SERVER_HERE,
+  NOT_ALL_VOICES,
+  notListed,
+  READS_CHOSEN,
+  READS_FIRST,
+  READS_WITH,
+  RUN_THESE,
+  SPEECH_HEADING,
+  SPEECH_READY,
+  SPEECH_WHAT,
+  TRIAL_SAYS,
+  TRY_WHAT,
+  voicesOf,
+} from './connectionsWords'
 import type { SettingsPart } from './part'
+import { VoiceListBox, VoiceName } from './voiceListBox'
 
 /** No list: an agent that offers no choice of the kind, or no agent at all. */
 const NO_OPTIONS: AgentOption[] = []
@@ -98,6 +138,134 @@ function trialSays(name: string, read: TrialRead): string {
   }
 }
 
+/** One page of the voices of a service as the server listed it. */
+type Listed = Exclude<VoicesPage, string>
+
+/**
+ * The pages of voices that the part listed, for this visit of the page, and the service whose list is open:
+ * Settings opened again shows the list and asks no page. The names and the languages of a service stay here,
+ * in the memory of the page: this browser keeps the id of a chosen voice alone (../voice/serviceVoiceKept.ts).
+ */
+export const voicesListed = createStore<{ pages: Partial<Record<SpeechServiceId, Listed>>; open: SpeechServiceId | null }>()(() => ({ pages: {}, open: null }))
+
+/** The voice that is kept for each service, as the browser holds it now. */
+const keptNow = (): Record<SpeechServiceId, string | null> => Object.fromEntries(SPEECH_SERVICES.map((service) => [service.id, keptVoice(service.id)])) as Record<SpeechServiceId, string | null>
+
+/**
+ * The speech services of the app, as the last lines of the part: DRAWN ONLY WHERE THE SERVER OF THE PAGE SAID
+ * WHICH SERVICES IT WAS HANDED, and read from what the page learned as it loaded: drawing them asks nothing.
+ * Each service is a row with its state: "Ready" where the server was started with a key for it (no service is
+ * asked to say so), else the sentence that names the variable to set, on a line of its own that breaks.
+ *
+ * A SERVICE THAT IS READY HAS ONE BUTTON, AND IT ASKS ONLY AT A PRESS: one page of the voices of that service
+ * through the door of the page, with no text. A press while the server is asked ends the request and sends
+ * nothing. What comes back is drawn as text, in one list box that is open for one service at a time. Its first
+ * row is the way back: it keeps nothing, and the first voice of the service reads. A choice holds at once and
+ * is kept in this browser as the id of the voice: the command of that service then reads with it. NOTHING
+ * HERE SENDS A LINE OF TEXT TO A SERVICE. A press that fails says one sentence where a screen reader hears it,
+ * never a word of the server, and nothing is asked again by itself.
+ */
+function SpeechServices() {
+  const answered = useStore(servicesHanded.store, (handed) => handed.listed)
+  const told = useStore(servicesHanded.store, (handed) => handed.ids)
+  const { pages, open } = useStore(voicesListed)
+  const [chosen, setChosen] = useState(keptNow)
+  const [asking, setAsking] = useState<SpeechServiceId | null>(null)
+  const [said, setSaid] = useState('')
+  /** The request of a page of voices that runs: ended by a press and with the part. */
+  const asked = useRef<AbortController | null>(null)
+  const end = (): void => {
+    asked.current?.abort()
+    asked.current = null
+  }
+  useEffect(() => end, [])
+  if (!answered) return null
+
+  const list = (service: SpeechService): void => {
+    const running = asking
+    end()
+    setAsking(null)
+    setSaid('')
+    if (running === service.id) return
+    const mine = new AbortController()
+    asked.current = mine
+    setAsking(service.id)
+    void voicesPage(service.id, mine.signal).then((page) => {
+      if (asked.current !== mine) return
+      asked.current = null
+      setAsking(null)
+      if (typeof page === 'string') return setSaid(page === 'none' ? notHanded(service) : page === 'often' ? LISTED_TOO_OFTEN : notListed(service.name))
+      voicesListed.setState((before) => ({ pages: { ...before.pages, [service.id]: page }, open: service.id }))
+    })
+  }
+  const pick = (service: SpeechService, voice: string | null): void => {
+    keepVoice(service.id, voice)
+    setChosen(keptNow())
+  }
+  /** Which voice reads for a service that is ready: by its name once a list is in, never by its id. */
+  const reads = (service: SpeechService) => {
+    const voice = chosen[service.id]
+    if (voice === null) return READS_FIRST
+    const page = pages[service.id]
+    if (page === undefined) return READS_CHOSEN
+    const name = page.voices.find((one) => one.id === voice)?.name
+    if (name === undefined) return CHOSEN_NOT_LISTED
+    return (
+      <>
+        {READS_WITH} <VoiceName className="settings__voice-name">{name}</VoiceName>.
+      </>
+    )
+  }
+
+  return (
+    <>
+      <p className="settings__speech-head">{SPEECH_HEADING}</p>
+      <p className="settings__flag-whose">{SPEECH_WHAT}</p>
+      {SPEECH_SERVICES.map((service) => {
+        const ready = told.includes(service.id)
+        const page = ready && open === service.id ? pages[service.id] : undefined
+        const button = asking === service.id ? LIST_STOP : pages[service.id] === undefined ? LIST_VOICES : LIST_AGAIN
+        return (
+          <div key={service.id} className="settings__speech-row" data-speech={service.id}>
+            <div className="settings__speech-line">
+              <span className="settings__speech-name">{service.name}</span>
+              {ready && (
+                <Button size="sm" aria-label={listVoicesOf(service.name, button)} onClick={() => list(service)} onKeyDown={onceAKey}>
+                  {button}
+                </Button>
+              )}
+            </div>
+            <p className="settings__flag-whose settings__speech-state">
+              {ready ? (
+                <>
+                  {SPEECH_READY}. {reads(service)}
+                </>
+              ) : (
+                notHanded(service)
+              )}
+            </p>
+            {page !== undefined && (
+              <VoiceListBox
+                rows={[{ key: null, name: FIRST_VOICE, hint: page.first }, ...page.voices.map(({ id, name, language }) => ({ key: id, name, hint: language }))]}
+                marked={chosen[service.id] === null || page.voices.some((one) => one.id === chosen[service.id]) ? chosen[service.id] : undefined}
+                label={voicesOf(service.name)}
+                strangersHints
+                onPick={(voice) => pick(service, voice)}
+              />
+            )}
+            {page?.more && <p className="settings__flag-whose">{NOT_ALL_VOICES}</p>}
+          </div>
+        )
+      })}
+      {told.length > 0 && <p className="settings__flag-whose">{LIST_WHAT}</p>}
+      {/* In the page while the rows are, so that a screen reader hears what a press came to: empty, it takes no room. */}
+      <p className="settings__flag-whose settings__speech-said" role="status">
+        {said}
+      </p>
+    </>
+  )
+}
+
 /**
  * The part "Connections" of Settings: what answers in the chat is also managed here. Its three rows are the
  * lists of the chat's header (the agent, its model, its effort), given what the header gives them and written
@@ -118,6 +286,8 @@ function trialSays(name: string, read: TrialRead): string {
  * the rows says what came of it. A press while the server is asked ends the request and sends nothing. The
  * answer is of the agent and of the list that it was asked under: it goes when another agent is chosen and
  * when a look brings a new list, and a trial that still runs ends with it, as it does when the part leaves the page.
+ *
+ * THE SPEECH SERVICES ARE ITS LAST LINES, only where the server said which it was handed (SpeechServices, above).
  */
 function ConnectionsPart() {
   const service = useAgent((s) => s.service)
@@ -204,6 +374,7 @@ function ConnectionsPart() {
       <Button size="sm" className="settings__flag-reset" aria-disabled={looking || undefined} onClick={() => !looking && void agent.check(service !== 'unknown').catch(() => undefined)}>
         {looking ? LOOKING : service === 'unknown' ? LOOK : LOOK_AGAIN}
       </Button>
+      <SpeechServices />
     </>
   )
 }

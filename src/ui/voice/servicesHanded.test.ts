@@ -107,4 +107,25 @@ describe('what the page was told of the speech services of its server', () => {
     await handed.read()
     expect(ids()).toEqual([])
   })
+  it.each<[string, () => Response, boolean]>([
+    ['a list of both', () => json({ speech: ['elevenlabs', 'cartesia'] }), true],
+    ['an empty list', () => json({ speech: [] }), true],
+    ['a list of ids that the app does not know', () => json({ speech: ['made-up'] }), true],
+    ['no list', () => json({ hear: {} }), false],
+    ['a text in the place of the list', () => json({ speech: 'elevenlabs' }), false],
+    ['a refusal', () => json({ speech: [] }, 403), false],
+  ])('says whether an answer with a list is in: none before a reading, and after %s', async (_what, answer, listed) => {
+    const { handed } = page(answer)
+    expect(handed.store.getState().listed).toBe(false)
+    await handed.read()
+    expect(handed.store.getState().listed).toBe(listed)
+  })
+
+  it('says that no answer with a list is in once a later reading finds no server', async () => {
+    const { world, handed } = page()
+    await handed.read()
+    world.there = false
+    await handed.read()
+    expect(handed.store.getState()).toEqual({ ids: [], listed: false })
+  })
 })
