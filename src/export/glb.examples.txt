@@ -27,7 +27,7 @@ threats-and-fixes/model 1004132 2f661c3bca0638d1
 threats-in-layers/model 1609820 b1feea92948c7ecb
 threats-by-trust/model 598536 73fcacd15ec3b2ff
 attack-tree/model 335104 b0a9b4e886270d75
-data-flows/model 392748 d5115301fcb8eeba
+data-flows/model 407608 65bdfe2fd7c7132e
 ride-request/model 112740 cf76c2abcae0b4be
 stolen-access-key/model 838628 e80b6ce3392ee25f
 ransomware-in-a-cloud-account/model 618432 fc9bc0fd72ed1317

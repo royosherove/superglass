@@ -19,10 +19,10 @@ const MARK = markWritten('recording')
 const withEvents = (events: unknown[]): string => turned(stillTake(), (raw) => void (raw.events = events))
 
 /** The work of reading a text, counted, and the sentence where it is refused. */
-function workOf(text: string): Record<Exclude<TakeWork, 'flow' | 'pointer' | 'selection' | 'commands'>, number> & { said: string } {
+function workOf(text: string): Record<Exclude<TakeWork, 'flow' | 'pointer' | 'selection' | 'commands' | 'hover'>, number> & { said: string } {
   const work = { event: 0, drawing: 0, place: 0, part: 0 }
-  // The work of the data flow has its rows in ./takeWrittenFlow.test.ts, that of the pointer in ./takeWrittenPointer.test.ts, that of the selection in ./takeWrittenSelected.test.ts, that of the commands in ./takeWrittenCommands.test.ts.
-  const answer = readTake(text, (what, many) => void (what !== 'flow' && what !== 'pointer' && what !== 'selection' && what !== 'commands' && (work[what] += many)))
+  // The work of the data flow has its rows in ./takeWrittenFlow.test.ts, that of the pointer in ./takeWrittenPointer.test.ts, that of the selection in ./takeWrittenSelected.test.ts, that of the commands in ./takeWrittenCommands.test.ts, that of the hover in ./takeWrittenHover.test.ts.
+  const answer = readTake(text, (what, many) => void (what !== 'flow' && what !== 'pointer' && what !== 'selection' && what !== 'commands' && what !== 'hover' && (work[what] += many)))
   return { ...work, said: answer.ok ? 'read' : answer.why }
 }
 
@@ -91,9 +91,9 @@ describe('a take as it is written', () => {
         if (key !== 'drawing') walk(inner)
       }
     }
-    // The take with a command that was chosen: its track is the last key that a take writes.
-    walk(JSON.parse(written({ ...take, commands: [{ ms: 90, is: { id: 'yard.sweep', byKey: true } }] }, { width: 1280, height: 720 })))
-    const closed = 'commands drawing events flat focusLayerIds format full gone head height kind length look made ms name names phase phaseAt phaseHolds pose position projection rest shapes shownBy shownNodeIds stage start target theme version way width zoom'
+    // The take with a command that was chosen and a shape, a connector and a loop that were pointed at: the hover is the last key that a take writes.
+    walk(JSON.parse(written({ ...take, commands: [{ ms: 90, is: { id: 'yard.sweep', byKey: true } }], hover: [{ ms: 95, is: { nodeId: 'crane', edgeId: 'rope', loopId: 'spring' } }] }, { width: 1280, height: 720 })))
+    const closed = 'commands drawing events flat focusLayerIds format full gone head height hover kind length look made ms name names phase phaseAt phaseHolds pose position projection rest shapes shownBy shownNodeIds stage start target theme version way width zoom'
     expect([...keys].sort()).toEqual(closed.split(' '))
     const words = ['moved', 'state', 'diagram', 'pose', 'look', 'perspective', 'orthographic', 'light', 'phase', 'person']
     const ids = ['crane', 'dock', 'shed', 'shelf', 'spring', 'rope', 'quay', 'yard.sweep']
@@ -252,7 +252,7 @@ describe('a take read back', () => {
     expect(structuredClone(read)).toEqual(read)
     const source = readFileSync(new URL('./takeWritten.ts', import.meta.url), 'utf8')
     const brought = [...source.matchAll(/^import (type )?.* from '(.*)'$/gm)].filter((line) => line[1] === undefined).map((line) => line[2])
-    expect(brought.sort()).toEqual(['../model/colors', '../model/diagrams', '../model/formatMarks', '../model/validate', '../name.mjs', '../persistence/wholeDocument', '../remote/glide', '../sim/topology', './take', './takeCommands', './takeSelected'])
+    expect(brought.sort()).toEqual(['../model/colors', '../model/diagrams', '../model/formatMarks', '../model/validate', '../name.mjs', '../persistence/wholeDocument', '../remote/glide', '../sim/topology', './take', './takeCommands', './takeHover', './takeSelected'])
   })
 })
 

@@ -1,6 +1,13 @@
 import type { ID, Selection } from '../model/types'
 import type { UIState } from './uiStore'
 
+/** What is under the pointer and which loop is picked: the id of a shape, of a connector and of a loop, each or none. */
+export interface Hover {
+  readonly nodeId: ID | null
+  readonly edgeId: ID | null
+  readonly loopId: ID | null
+}
+
 type CaptureFlags = Pick<UIState, 'exporting' | 'filmShowsTools'>
 type DrawnFlags = CaptureFlags & Pick<UIState, 'selection' | 'filmSelection'>
 
@@ -60,4 +67,33 @@ export function shapeDrawnSelected(ui: DrawnFlags, id: ID): boolean {
 /** Whether the canvas draws this connector as selected now: the same reader, asked for a connector. */
 export function connectorDrawnSelected(ui: DrawnFlags, id: ID): boolean {
   return among(selectionDrawn(ui).edgeIds, id)
+}
+
+type HoverFlags = CaptureFlags & Pick<UIState, 'hoveredNodeId' | 'hoveredEdgeId' | 'pickedHomeLoopId' | 'filmHover'>
+
+/** What a capture draws as under the pointer and as picked where nothing was laid for it: nothing. */
+const NOTHING_HOVERED: Hover = { nodeId: null, edgeId: null, loopId: null }
+
+/**
+ * What a capture draws as under the pointer and as the picked loop: in the film that asked to show the tools of
+ * the canvas, what the film laid for the picture it draws (`filmHover`), and else nothing. What the person
+ * points at and the loop that they picked are in no capture: their pointer rests on the window that saves.
+ */
+function hoverFilmed(ui: HoverFlags): Hover {
+  return (ui.filmShowsTools && ui.filmHover) || NOTHING_HOVERED
+}
+
+/** Whether the canvas draws this shape as under the pointer now: at work where the person points at it, in a capture as `hoverFilmed` says. */
+export function shapeDrawnHovered(ui: HoverFlags, id: ID): boolean {
+  return (ui.exporting ? hoverFilmed(ui).nodeId : ui.hoveredNodeId) === id
+}
+
+/** Whether the canvas draws this connector as under the pointer now: the same reader, asked for a connector. */
+export function connectorDrawnHovered(ui: HoverFlags, id: ID): boolean {
+  return (ui.exporting ? hoverFilmed(ui).edgeId : ui.hoveredEdgeId) === id
+}
+
+/** The loop that the canvas draws as picked now, or none: at work the one that the person picked, in a capture as `hoverFilmed` says. */
+export function loopDrawnPicked(ui: HoverFlags): ID | null {
+  return ui.exporting ? hoverFilmed(ui).loopId : ui.pickedHomeLoopId
 }

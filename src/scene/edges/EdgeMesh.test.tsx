@@ -322,6 +322,36 @@ describe('a connector in the colour of its lens', () => {
     expect(drawn).toEqual(allIn(READS))
   })
 
+  it.each([
+    ['a capture', { exporting: true }, { exporting: false }],
+    ['presenting', { presenting: true }, { presenting: false }],
+  ])('in a capture and while presenting is not drawn as under the pointer, though the person points at it (%s)', (_, bare, back) => {
+    mount({ plain: true })
+    lens(READS)
+    act(() => useUI.setState({ ...bare, hoveredEdgeId: 'ab' }))
+    frame()
+    const drawn = colours()
+    act(() => useUI.setState({ ...back, hoveredEdgeId: null }))
+    expect(drawn).toEqual(allIn(READS))
+  })
+
+  it('in the film of a recording that asked for the tools of the canvas wears the mark of the pointer where the film laid it, and never where the person points', () => {
+    mount({ plain: true })
+    lens(READS)
+    const mark = hoverColor(NIGHT)
+    const film = { exporting: true, filmShowsTools: true }
+    act(() => useUI.setState({ ...film, filmHover: { nodeId: null, edgeId: 'ab', loopId: null }, hoveredEdgeId: null }))
+    frame()
+    const laid = colours()
+    // The film laid another connector, a shape of the same id and a loop of the same id; the person points at this one.
+    act(() => useUI.setState({ ...film, filmHover: { nodeId: 'ab', edgeId: 'elsewhere', loopId: 'ab' }, hoveredEdgeId: 'ab' }))
+    frame()
+    const notLaid = colours()
+    act(() => useUI.setState({ exporting: false, filmShowsTools: false, filmHover: null, hoveredEdgeId: null }))
+    expect(laid).toEqual({ line: onScreen(mark), heads: [onScreen(mark), onScreen(mark)], text: onScreen(READS), plate: onScreen(NIGHT) })
+    expect(notLaid).toEqual(allIn(READS))
+  })
+
   it('on a light diagram is drawn in the colour deepened toward ink, every part of it, and in the colour itself on a dark one', () => {
     mount({ background: DAY })
     lens(READS)

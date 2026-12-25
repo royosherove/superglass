@@ -29,10 +29,13 @@ import { background, layerTint } from '../palette'
  * A mark stands just north or just south of its shape or of its boundary, outside it, and is in its group,
  * so it moves with it. No mark stands on a flow: a flow is
  * routed anew and a mark would stay behind. Every mark of one id shows one explanation, and the three legends
- * in the south-west say each id once.
+ * south of the plan say each id once.
  *
  * The whole sheet is in the window when the example opens, so two things are larger here than a new drawing
- * has them: the words on the flows, and the marks, which then carry their ids inside them.
+ * has them: the words on the flows, and the marks. The id on a mark is still under the least size of read
+ * words then, so the stage writes it again beside the mark: every mark and every chip of a legend has room
+ * for that on one side, and the legends stand east of the lower left corner of the stage, where a control of
+ * the app floats.
  *
  * The drawing says nothing of how work runs: it shows where data goes.
  */
@@ -82,10 +85,15 @@ interface Frame {
   south: number
 }
 
-/** The five trust boundaries, the outer before the inner: each holds its shapes, their marks and, in its north-west corner, its own name. */
+/**
+ * The five trust boundaries, the outer before the inner: each holds its shapes, their marks and, in its north-west
+ * corner, its own name. The phone begins far enough north that its name stands clear of the id beside the mark of
+ * the rider's app, and far enough south of the internet's north side that it stands clear of that name too; it
+ * ends as far south of the app as it begins north of the mark, so that its middle stands on the grid.
+ */
 const FRAMES = {
   internet: { west: -760, east: -440, north: -740, south: 340 },
-  phone: { west: -720, east: -480, north: -660, south: -380 },
+  phone: { west: -720, east: -480, north: -680, south: -360 },
   street: { west: -720, east: -480, north: -60, south: 220 },
   cloud: { west: -380, east: 780, north: -740, south: 340 },
   tier: { west: 480, east: 760, north: -300, south: 300 },
@@ -166,9 +174,10 @@ const FLOW_WORDS = 20
 
 /**
  * The legends: three frames of one size, side by side. Each has its title in the north-west corner, then one
- * row for each mark: a chip and, east of it, its words.
+ * row for each mark: a chip, room east of it for its id as the stage writes it there, and its words. The band
+ * of the title is deep enough that the id of the first row stands clear of the title.
  */
-const LEGENDS = { north: 440, west: -1000, width: 440, gap: 20, title: 80, row: 60, foot: 60, chipAt: 60, wordsAt: 260, words: 280 } as const
+const LEGENDS = { north: 440, west: -720, width: 520, gap: 20, title: 100, row: 60, foot: 40, chipAt: 60, wordsAt: 360, words: 280 } as const
 
 /** A flow: a curved line with one head, at the end the data goes to. */
 const flow: LinkSpec = { routing: 'curved', style: { dash: 'solid' } }

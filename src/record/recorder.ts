@@ -8,6 +8,7 @@ import { sameLook, samePose, TAKE_GAP_MS, TAKE_MOST_MS, TAKE_POINTER_MOST } from
 import type { At, PointerPlace, Take, TakeCommand, TakeLook } from './take'
 import { noteCommands, typesASign } from './takeCommands'
 import { hearFlow } from './takeFlow'
+import { hoverOf, noteHover } from './takeHover'
 import { headOf, restOf } from './takeLooking'
 import { idsIn, NOTHING_SELECTED, sameSelected, TAKE_SELECTED_IDS_MOST, TAKE_SELECTED_MOST } from './takeSelected'
 
@@ -21,8 +22,10 @@ import { idsIn, NOTHING_SELECTED, sameSelected, TAKE_SELECTED_IDS_MOST, TAKE_SEL
  * canvas since the press and whether a button was down, never where it rested and nothing while it is over a
  * bar or a window. Of the selection it notes the shapes and the connectors that the store holds selected, as the
  * object of the store itself, where they differ from the last that were noted. Of the commands it notes which
- * were chosen, by their ids, and whether a key ran each; none that a key ran which types a sign. Nothing else is
- * copied. Nothing listens before the press or after Stop.
+ * were chosen, by their ids, and whether a key ran each; none that a key ran which types a sign. Of what a hand
+ * points at it notes the shape and the connector under the pointer and the picked loop, by their ids, where one
+ * of the three differs from the last that were noted (./takeHover.ts). Nothing else is copied. Nothing listens
+ * before the press or after Stop.
  */
 
 /** The way of looking that the stage has now. */
@@ -173,6 +176,7 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
   }
   // What stands selected at the press is the first entry.
   if (idsIn(selected) > 0) noteSelected(0, selected)
+  const hover = noteHover(hoverOf(useUI.getState()))
 
   const elapsed = (): number => Math.min(now() - began, TAKE_MOST_MS)
   const flow = hearFlow(elapsed)
@@ -203,8 +207,10 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
       pointedAt = ms
       hand.noted()
     }
-    const held = useUI.getState().selection
+    const ui = useUI.getState()
+    const held = ui.selection
     if (!closed && !sameSelected(held, selected) && (last || ms - selectedAt >= TAKE_GAP_MS)) noteSelected(ms, held)
+    hover.looked(ms, hoverOf(ui), last)
     commands.looked()
   }
   return {
@@ -232,6 +238,7 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
         ...(pointer.length > 0 && { pointer }),
         ...(selection.length > 0 && { selection }),
         ...(commands.track.length > 0 && { commands: commands.track }),
+        ...(hover.track.length > 0 && { hover: hover.track }),
         length,
         full: length >= TAKE_MOST_MS,
       }

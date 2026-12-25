@@ -383,7 +383,7 @@ const REGISTRY: Sample[] = [
     name: "A bike share's data flows, with trust boundaries",
     description: 'A data flow diagram of a bike share, one kind of threat model, on two layers with what is outside the bike share on top: processes, data stores and outside parties in dashed trust boundaries, with marks for assets, controls and threat actors, and two flows across a boundary that name no encrypted protocol, left for a check of the model to find.',
     category: 'security',
-    // Every name and the words on every flow can be read in the flat view, so it opens there: its two levels stand in the 3D view.
+    // Every name and the words on every flow can be read in the flat view, in a window of 1280 by 720 and in one of 1280 by 800, so it opens there: its two levels stand in the 3D view.
     opens: { mode: '2d' },
     build: dataFlows,
   },

@@ -2,6 +2,7 @@ import { useStore } from 'zustand'
 import { commandHint, commandUnavailable } from '../../commands/meta'
 import { getCommand, runCommand } from '../../commands/registry'
 import { openDiagramOfWorkspace } from '../../remote/openDiagram'
+import { useTake } from '../../record/takeSession'
 import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
 import { messageLife, useUI } from '../../store/uiStore'
@@ -20,14 +21,19 @@ import { parseRichText } from '../agent/textBlocks'
 import { aloudWay } from './aloudWay'
 import { openHearing } from './hearing/open'
 import { aboutHearing, hearingServer } from './server'
+import { pageSounder, serviceDoor } from './serviceDoor'
 import { sendWay } from './sendWay'
 import { createVoice } from './store'
 import type { ChatDoor, TurnSeen, VoiceState } from './store'
+import { askedByPerson } from './turnOfPerson'
 import { voiceChoice } from './voiceChoice'
 import { noBoxHere } from './where'
-import { EVERY_VOICE_SHARES_ITS_NAME, MADE_A_DIAGRAM, NO_VOICE_HERE } from './words'
+import { ANSWER_NOT_SENT, EVERY_VOICE_SHARES_ITS_NAME, MADE_A_DIAGRAM, NO_VOICE_HERE } from './words'
 
 const lastOfChat = (): ChatTurn | undefined => agent.store.getState().chats[useRemote.getState().documentId ?? '']?.turns.at(-1)
+
+/** The answer of a turn as it was written; of a failed turn, the sentence under it. */
+const writtenIn = (turn: ChatTurn): string => (turn.status === 'failed' ? (endWords(turn) ?? '') : turnText(turn))
 
 /** The chat of the drawing on the stage, through the chat's own store and nothing beside it. */
 const chat: ChatDoor = {
@@ -58,8 +64,11 @@ const chat: ChatDoor = {
   },
   answer() {
     const turn = lastOfChat()
-    if (turn === undefined) return []
-    return parseRichText(turn.status === 'failed' ? (endWords(turn) ?? '') : turnText(turn))
+    return turn === undefined ? [] : parseRichText(writtenIn(turn))
+  },
+  written() {
+    const turn = lastOfChat()
+    return turn === undefined ? { text: '', asked: false } : { text: writtenIn(turn), asked: askedByPerson(turn) }
   },
   subscribe(listener) {
     const stops = [agent.store.subscribe(listener), useRemote.subscribe(listener)]
@@ -134,6 +143,12 @@ export const voice = createVoice({
   setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
   clearTimeout: (handle) => globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>),
   toast: (message) => useUI.getState().toast(message),
+  service: serviceDoor({ fetch: (path, init) => globalThis.fetch(path, init), sounder: pageSounder(globalThis) }),
+  showSays: () => (useUI.getState().presenting ? ANSWER_NOT_SENT.presenting : useTake.getState().phase === 'recording' ? ANSWER_NOT_SENT.recording : null),
+  onShow(listener) {
+    useUI.subscribe(listener)
+    useTake.subscribe(listener)
+  },
 })
 
 sendWay.subscribe(() => voice.sendWayChanged())

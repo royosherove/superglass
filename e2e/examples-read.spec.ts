@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Browser, Page } from '@playwright/test'
 import { CATEGORIES } from '../src/samples/categories.ts'
 import { openApp, viewAtRest } from './helpers.ts'
 
@@ -7,11 +7,21 @@ import { openApp, viewAtRest } from './helpers.ts'
  * Every example of the examples browser, opened by its card as a person opens it in a window of 1280 by 720:
  * whether the names of its shapes and the pictures that its shapes wear can be read as it opens. One case a kind
  * of example. The cards of a kind are read from its tab, so an example that is added later is measured with no
- * line changed here. Everything is asked of the page alone: the dialog, the stage and what the stage records of
- * its names, so the file runs against a built app as against the development server.
+ * line changed here. The examples of one list are read in a taller window too, where nothing is allowed.
+ * Everything is asked of the page alone: the dialog, the stage and what the stage records of its names, so the
+ * file runs against a built app as against the development server.
  */
 
-test.use({ viewport: { width: 1280, height: 720 } })
+/** A window by its size in px. */
+interface Size {
+  width: number
+  height: number
+}
+/** The window that every example is read in, and the taller one that the examples of `READ_TALLER` are read in too. */
+const WINDOW: Size = { width: 1280, height: 720 }
+const TALLER: Size = { width: 1280, height: 800 }
+
+test.use({ viewport: WINDOW })
 
 /**
  * The least side of a picture that a shape wears, in px: the least side at which the app draws a sign of its own
@@ -45,8 +55,15 @@ const ALLOWED: Record<string, Record<string, Allowed>> = {
   },
   Security: {
     "Threats to a rider's app, in layers": { names: 1, signs: 0 },
-    "A bike share's data flows, with trust boundaries": { names: 8, signs: 0 },
   },
+}
+
+/**
+ * The examples that are read in the taller window too, by the name of their tab and their own name. There an
+ * example shows no name that cannot be read and no sign under the floor: the taller window has no rows.
+ */
+const READ_TALLER: Record<string, string[]> = {
+  Security: ["A bike share's data flows, with trust boundaries"],
 }
 
 const DIALOG = '.ex-dialog'
@@ -225,6 +242,59 @@ function apart(example: string, seen: Read, row: Allowed | undefined): string[] 
   return says
 }
 
+/** A card of a tab as its example has opened: the cards that the tab held at that opening, the name of the example and what it shows. */
+interface Opened {
+  cards: string[]
+  example: string
+  seen: Read
+}
+
+/**
+ * Opens the examples browser in a window of the size said, in a context of its own, and reads the example of one
+ * card of a tab as it has opened: the card at a place of the tab, or the card of a name. Only the cards where the
+ * tab holds no such card.
+ */
+async function openedByCard(browser: Browser, tab: string, which: number | string, size: Size): Promise<Opened | { cards: string[] }> {
+  // A new context for each card: nothing that one example leaves (a view, a tab in front, what the page keeps) reaches the next.
+  const context = await browser.newContext({ viewport: size })
+  const page = await context.newPage()
+  const errors = await openApp(page, 'sample=tiny&mode=2d')
+  await page.keyboard.press('ControlOrMeta+Alt+o')
+  await page.locator(DIALOG).getByRole('tab', { name: tab, exact: true }).click()
+  await expect(tabInFront(page)).toHaveText(tab)
+  const cards = await cardNames(page)
+  expect(cards.length, `the tab ${tab} holds no card`).toBeGreaterThan(0)
+  const at = typeof which === 'number' ? which : cards.indexOf(which)
+  if (at < 0 || at >= cards.length) {
+    await context.close()
+    return { cards }
+  }
+  const example = cards[at]
+
+  // The card by its place in the tab: the words of a name may stand in another card's picture too.
+  const card = page.locator(`${DIALOG} .ex-card`).nth(at)
+  await expect(card.locator('.ex-card__name')).toHaveText(example)
+  await card.click()
+  await expect(page.locator(DIALOG)).toHaveCount(0)
+  await expect.poll(() => drawingName(page)).toBe(example)
+  await viewAtRest(page)
+  // The pointer rests where the card was, over the stage: it goes to a place that holds nothing before the names are read.
+  await layReader(page)
+  const free = await freePlace(page)
+  expect(free, `${example}: no place of the stage is free for the pointer`).not.toBeNull()
+  await page.mouse.move(free!.x, free!.y)
+  await viewAtRest(page)
+  expect(await namesStand(page), `${example}: its names do not come to rest`).toBe(true)
+
+  const seen = await read(page)
+  test.info().annotations.push({ type: 'read', description: JSON.stringify({ kind: tab, example, window: `${size.width} by ${size.height}`, ...seen }) })
+  expect(await page.evaluate(() => [window.innerWidth, window.innerHeight]), `${example}: the size of the window`).toEqual([size.width, size.height])
+  expect(seen.inHand, `${example}: a name stands for the pointer, which rests at ${free!.x}, ${free!.y}`).toBe(0)
+  expect(errors, `${example}: the errors of the page`).toEqual([])
+  await context.close()
+  return { cards, example, seen }
+}
+
 for (const kind of CATEGORIES) {
   test(`${kind.name}: each example of the tab, opened by its card in a window of 1280 by 720, shows no more names that cannot be read and no more signs under ${SIGN_FLOOR} px than its row allows`, async ({ browser }) => {
     // One page opened anew for every card of the tab: three times the time of a short case.
@@ -233,43 +303,25 @@ for (const kind of CATEGORIES) {
     const says: string[] = []
     let cards: string[] | null = null
     for (let at = 0; cards === null || at < cards.length; at++) {
-      // A new context for each card: nothing that one example leaves (a view, a tab in front, what the page keeps) reaches the next.
-      const context = await browser.newContext()
-      const page = await context.newPage()
-      const errors = await openApp(page, 'sample=tiny&mode=2d')
-      await page.keyboard.press('ControlOrMeta+Alt+o')
-      await page.locator(DIALOG).getByRole('tab', { name: kind.name, exact: true }).click()
-      await expect(tabInFront(page)).toHaveText(kind.name)
-      const shown = await cardNames(page)
-      expect(shown.length, `the tab ${kind.name} holds no card`).toBeGreaterThan(0)
-      cards ??= shown
-      expect(shown, `the cards of the tab ${kind.name}, at every opening`).toEqual(cards)
-      const example = cards[at]
-
-      // The card by its place in the tab: the words of a name may stand in another card's picture too.
-      const card = page.locator(`${DIALOG} .ex-card`).nth(at)
-      await expect(card.locator('.ex-card__name')).toHaveText(example)
-      await card.click()
-      await expect(page.locator(DIALOG)).toHaveCount(0)
-      await expect.poll(() => drawingName(page)).toBe(example)
-      await viewAtRest(page)
-      // The pointer rests where the card was, over the stage: it goes to a place that holds nothing before the names are read.
-      await layReader(page)
-      const free = await freePlace(page)
-      expect(free, `${example}: no place of the stage is free for the pointer`).not.toBeNull()
-      await page.mouse.move(free!.x, free!.y)
-      await viewAtRest(page)
-      expect(await namesStand(page), `${example}: its names do not come to rest`).toBe(true)
-
-      const seen = await read(page)
-      test.info().annotations.push({ type: 'read', description: JSON.stringify({ kind: kind.name, example, ...seen }) })
-      expect(await page.evaluate(() => [window.innerWidth, window.innerHeight]), `${example}: the size of the window`).toEqual([1280, 720])
-      expect(seen.inHand, `${example}: a name stands for the pointer, which rests at ${free!.x}, ${free!.y}`).toBe(0)
-      expect(errors, `${example}: the errors of the page`).toEqual([])
-      says.push(...apart(example, seen, rows[example]))
-      await context.close()
+      const opened = await openedByCard(browser, kind.name, at, WINDOW)
+      cards ??= opened.cards
+      expect(opened.cards, `the cards of the tab ${kind.name}, at every opening`).toEqual(cards)
+      if ('seen' in opened) says.push(...apart(opened.example, opened.seen, rows[opened.example]))
     }
     for (const example of Object.keys(rows)) if (!cards.includes(example)) says.push(`the row “${example}” names no card of the tab ${kind.name}`)
+    expect(says).toEqual([])
+  })
+}
+
+for (const [tab, examples] of Object.entries(READ_TALLER)) {
+  test(`${tab}: each example of the list of the taller window, opened by its card in a window of 1280 by 800, shows no name that cannot be read and no sign under ${SIGN_FLOOR} px`, async ({ browser }) => {
+    test.slow()
+    const says: string[] = []
+    for (const example of examples) {
+      const opened = await openedByCard(browser, tab, example, TALLER)
+      if ('seen' in opened) says.push(...apart(example, opened.seen, undefined))
+      else says.push(`the list of the taller window names “${example}”, which is no card of the tab ${tab}`)
+    }
     expect(says).toEqual([])
   })
 }

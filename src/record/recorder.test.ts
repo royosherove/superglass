@@ -466,6 +466,141 @@ describe('the selection in a take', () => {
   })
 })
 
+describe('the hover in a take', () => {
+  let clock = 0
+  const point = (hoveredNodeId: string | null, hoveredEdgeId: string | null = null): void => useUI.setState({ hoveredNodeId, hoveredEdgeId })
+  const pick = (pickedHomeLoopId: string | null): void => useUI.setState({ pickedHomeLoopId })
+  /** A look `ms` after the press. */
+  const lookAt = (taking: ReturnType<typeof beginTake>, ms: number): void => {
+    clock = ms
+    taking.look()
+  }
+
+  beforeEach(() => {
+    clock = 0
+    point(null)
+    pick(null)
+    useUI.setState({ selection: NOTHING_SELECTED })
+  })
+
+  it('holds no track in a take in which nothing came under the pointer and no loop was picked: the keys of the take are those of a take without it', () => {
+    const taking = beginTake(() => clock)
+    lookAt(taking, 100)
+    point(null)
+    lookAt(taking, 200)
+    clock = 300
+    const take = taking.end()
+    expect('hover' in take).toBe(false)
+    expect(Object.keys(take)).toEqual(['head', 'drawing', 'pose', 'look', 'states', 'poses', 'looks', 'flow', 'length', 'full'])
+  })
+
+  it('holds a shape that comes under the pointer with its time, and its leaving as an entry of nothing', () => {
+    const taking = beginTake(() => clock)
+    point('crane')
+    lookAt(taking, 100.6)
+    point(null)
+    lookAt(taking, 250)
+    clock = 400
+    expect(taking.end().hover).toEqual([
+      { ms: 100, is: { nodeId: 'crane', edgeId: null, loopId: null } },
+      { ms: 250, is: { nodeId: null, edgeId: null, loopId: null } },
+    ])
+  })
+
+  it('holds a connector that comes under the pointer with its time, and its leaving as an entry of nothing', () => {
+    const taking = beginTake(() => clock)
+    point(null, 'rail')
+    lookAt(taking, 60)
+    point(null)
+    lookAt(taking, 120)
+    clock = 400
+    expect(taking.end().hover).toEqual([
+      { ms: 60, is: { nodeId: null, edgeId: 'rail', loopId: null } },
+      { ms: 120, is: { nodeId: null, edgeId: null, loopId: null } },
+    ])
+  })
+
+  it('holds a picked loop until it is let go, beside what is under the pointer', () => {
+    const taking = beginTake(() => clock)
+    pick('retry')
+    lookAt(taking, 50)
+    point('dock')
+    lookAt(taking, 100)
+    lookAt(taking, 150)
+    pick(null)
+    lookAt(taking, 200)
+    clock = 300
+    expect(taking.end().hover).toEqual([
+      { ms: 50, is: { nodeId: null, edgeId: null, loopId: 'retry' } },
+      { ms: 100, is: { nodeId: 'dock', edgeId: null, loopId: 'retry' } },
+      { ms: 200, is: { nodeId: 'dock', edgeId: null, loopId: null } },
+    ])
+  })
+
+  it('holds what stood at the press as its first entry, at 0', () => {
+    point('crane')
+    pick('retry')
+    const taking = beginTake(() => clock)
+    lookAt(taking, 400)
+    expect(taking.end().hover).toEqual([{ ms: 0, is: { nodeId: 'crane', edgeId: null, loopId: 'retry' } }])
+  })
+
+  it('notes one entry of two changes inside one gap of its pace, and the look at Stop however short the time', () => {
+    const taking = beginTake(() => clock)
+    point('crane')
+    lookAt(taking, 100)
+    point('dock')
+    lookAt(taking, 110)
+    point(null, 'rail')
+    lookAt(taking, 120)
+    clock = 125
+    expect(taking.end().hover).toEqual([
+      { ms: 100, is: { nodeId: 'crane', edgeId: null, loopId: null } },
+      { ms: 125, is: { nodeId: null, edgeId: 'rail', loopId: null } },
+    ])
+  })
+
+  it('hears nothing before the press or after Stop', () => {
+    point('crane')
+    point(null)
+    const taking = beginTake(() => clock)
+    lookAt(taking, 100)
+    clock = 200
+    const take = taking.end()
+    point('dock')
+    pick('retry')
+    expect('hover' in take).toBe(false)
+  })
+
+  it('leaves the tracks of the selection and of the commands entry for entry as in the same take with nothing under the pointer', () => {
+    const taken = (pointing: boolean): Take => {
+      clock = 0
+      point(null)
+      pick(null)
+      useUI.setState({ selection: NOTHING_SELECTED })
+      const taking = beginTake(() => clock)
+      if (pointing) point('crane')
+      useUI.setState({ selection: { nodeIds: ['crane'], edgeIds: [] } })
+      lookAt(taking, 100)
+      if (pointing) point(null, 'rail')
+      useUI.setState({ selection: { nodeIds: ['dock'], edgeIds: ['rail'] } })
+      lookAt(taking, 200)
+      if (pointing) pick('retry')
+      lookAt(taking, 300)
+      clock = 400
+      return taking.end()
+    }
+    const { hover, ...rest } = taken(true)
+    const plain = taken(false)
+    expect(hover).toHaveLength(3)
+    expect(Object.keys(rest)).toEqual(Object.keys(plain))
+    expect(rest.selection).toEqual(plain.selection)
+    expect(rest.commands).toEqual(plain.commands)
+    expect(rest.pointer).toEqual(plain.pointer)
+    expect(rest.selection).toHaveLength(2)
+  })
+})
+
 describe('the commands in a take', () => {
   let clock = 0
   let uninstall = (): void => {}

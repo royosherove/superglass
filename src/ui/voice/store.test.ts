@@ -2,14 +2,17 @@ import { describe, expect, it } from 'vitest'
 import type { HearingAbout } from '../../voice/about'
 import { browsersOwnVoice } from '../../voice/aloud/browsersOwn'
 import { BEGINS_WITHIN_MS, createPlayer, longestMs } from '../../voice/aloud/player'
+import type { LineNews } from '../../voice/aloud/player'
+import { madeUp } from '../../voice/aloud/testing/kindsByWays'
 import { REMOTE_DEFAULT, standInVoice } from '../../voice/aloud/testing/standInVoice'
 import { THE_REST } from '../../voice/aloud/whatIsRead'
+import { LEFT_OUT, SECRET_NOT_READ } from '../../voice/aloud/withoutSecrets'
 import { HOLD_MS } from '../../voice/pause'
 import { scriptedRecogniser } from '../../voice/testing/scriptedRecogniser'
 import { clock } from '../agent/testing/fakeAgent'
 import { AFTER_LIST_MS, AIMED_MS, createVoice, turnsOff } from './store'
 import type { TurnSeen } from './store'
-import { AGENT_WORKING, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, GOES_ON_AFTER_LIST, heardSays, NOT_HEARD_ALOUD, NOT_READ, NOT_SENT_AFTER, NOTHING_READ, nowOn, PAUSED_BY_DIALOG, READING_STOPPED, SAY_SEND_IT } from './words'
+import { AGENT_WORKING, ANSWER_NOT_SENT, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, GOES_ON_AFTER_LIST, heardSays, NO_SERVICE, NOT_HEARD_ALOUD, NOT_READ, NOT_SENT_AFTER, NOTHING_READ, nowOn, PAUSED_BY_DIALOG, READING_STOPPED, SAY_SEND_IT } from './words'
 
 const ABOUT: HearingAbout = { way: 'whisper', where: 'this machine', answers: true }
 
@@ -52,7 +55,32 @@ function setup() {
     /** A row holds a diagram back: `show` brings it only once this has resolved. */
     held: null as Promise<void> | null,
     toasts: [] as string[],
+    /** What the server says of its speech service at a press: a voice, none that is ready, or nothing that the page can read. */
+    service: 'ready' as 'ready' | 'none' | 'failed',
+    /** A row holds the server's answer back: the voice comes only once this has resolved. */
+    serviceHeld: null as Promise<void> | null,
+    /** How often the server was asked for its voice. */
+    serviceAsked: 0,
+    /** Why nothing is sent to a speech service for a show; null where no talk is presented and no take is recorded. */
+    show: null as string | null,
+    /** Whether the person asked for the last answer on this page. */
+    askedHere: true,
   }
+  /** The voice of the speech service: it sends nothing, and a row ends the line that it was handed. */
+  const fetched = {
+    lines: [] as string[],
+    silenced: 0,
+    tell: null as ((news: LineNews) => void) | null,
+    hasVoice: () => true,
+    speak(line: string, tell: (news: LineNews) => void) {
+      fetched.lines.push(line)
+      fetched.tell = tell
+      tell('began')
+      return true
+    },
+    silence: () => void fetched.silenced++,
+  }
+  const showListeners = new Set<() => void>()
   const chatListeners = new Set<() => void>()
   const pageListeners = new Set<() => void>()
   const dialogListeners = new Set<() => void>()
@@ -84,6 +112,7 @@ function setup() {
       },
       lastTurn: () => world.turn,
       answer: () => (world.turn?.text ?? '').split('\n').filter(Boolean).map((line) => ({ type: 'paragraph', spans: [{ text: line }] })),
+      written: () => ({ text: world.turn?.text ?? '', asked: world.askedHere }),
       subscribe(listener) {
         chatListeners.add(listener)
         return () => void chatListeners.delete(listener)
@@ -112,6 +141,15 @@ function setup() {
     setTimeout: time.setTimeout,
     clearTimeout: time.clearTimeout,
     toast: (message) => void world.toasts.push(message),
+    service: {
+      async speaker() {
+        world.serviceAsked++
+        if (world.serviceHeld !== null) await world.serviceHeld
+        return world.service === 'ready' ? fetched : world.service
+      },
+    },
+    showSays: () => world.show,
+    onShow: (listener) => void showListeners.add(listener),
   })
   /** The Composer as it stands on the page: Enter's own rule, read at the moment of the send. */
   const hands = () => {
@@ -174,7 +212,12 @@ function setup() {
     world.dialog = world.listAlone = stands
     dialogListeners.forEach((listener) => listener())
   }
-  return { voice, hear, aloud, world, time, state, draft, listen, ends, works, readAloud, answered, changed, dialog, list, showPage: () => pageListeners.forEach((listener) => listener()) }
+  /** A talk begins to be presented or a take to be recorded, with the sentence of why nothing is sent then; or it has ended. */
+  const show = (why: string | null): void => {
+    world.show = why
+    showListeners.forEach((listener) => listener())
+  }
+  return { voice, hear, aloud, fetched, world, time, state, draft, listen, ends, works, readAloud, answered, changed, dialog, list, show, showPage: () => pageListeners.forEach((listener) => listener()) }
 }
 
 describe('before a track opens', () => {
@@ -1824,5 +1867,161 @@ describe('an answer read aloud', () => {
       expect(aloud.cancelled).toBe(0)
       expect(state().reading).toBeNull()
     })
+  })
+})
+
+describe('the last answer read once by the speech service of the server, at a press', () => {
+  type Set = ReturnType<typeof setup>
+  const GATE = 'Added Gate after Builder.'
+  const answers = (set: Set, text = GATE): void => {
+    set.works('t1')
+    set.ends('done', text)
+  }
+  /** A press whose voice the server holds back until the row lets it come. */
+  const pressHeld = (set: Set): { press: Promise<void>; comes(): void } => {
+    let comes = (): void => {}
+    set.world.serviceHeld = new Promise((done) => (comes = done))
+    return { press: set.voice.speakAnswer(), comes }
+  }
+
+  it.each([true, false])('sends nothing over a whole turn without the press, with the row of reading aloud on (%s) and off', (on) => {
+    const set = setup()
+    set.readAloud(on)
+    answers(set)
+    expect([set.world.serviceAsked, set.fetched.lines]).toEqual([0, []])
+  })
+
+  it('reads the line that goes once: the sign stands from the sending on and leaves when the line is over', async () => {
+    const set = setup()
+    answers(set, 'One. Two. Three.')
+    await set.voice.speakAnswer()
+    expect([set.fetched.lines, set.state().reading, set.world.toasts]).toEqual([[`One. Two. ${THE_REST}`], 'aloud', []])
+    set.fetched.tell?.('ended')
+    expect([set.state().reading, set.fetched.lines.length, set.world.serviceAsked]).toEqual([null, 1, 1])
+  })
+
+  it('takes a press while the line is read for Quiet: the line is silenced and nothing is sent', async () => {
+    const set = setup()
+    answers(set)
+    await set.voice.speakAnswer()
+    await set.voice.speakAnswer()
+    expect([set.fetched.silenced, set.state().reading, set.fetched.lines.length, set.world.serviceAsked]).toEqual([1, null, 1, 1])
+  })
+
+  it('takes a press while the server is still asked for its voice for Quiet too', async () => {
+    const set = setup()
+    answers(set)
+    const { press, comes } = pressHeld(set)
+    await set.voice.speakAnswer()
+    comes()
+    await press
+    expect([set.fetched.lines, set.state().reading, set.world.serviceAsked]).toEqual([[], null, 1])
+  })
+
+  it.each<[string, (set: Set) => void, string | null]>([
+    ['the chat has no answer yet', () => {}, ANSWER_NOT_SENT.none],
+    ['the agent works still', (set) => set.works('t1'), ANSWER_NOT_SENT.working],
+    ['the answer was stopped', (set) => (set.works('t1'), set.ends('stopped', 'Half an answer.')), ANSWER_NOT_SENT.stopped],
+    ['the answer is empty', (set) => answers(set, ' \n'), ANSWER_NOT_SENT.noWords],
+    ['a talk is presented', (set) => (answers(set), set.show(ANSWER_NOT_SENT.presenting)), ANSWER_NOT_SENT.presenting],
+    ['a take is recorded', (set) => (answers(set), set.show(ANSWER_NOT_SENT.recording)), ANSWER_NOT_SENT.recording],
+    ['the person did not ask for the answer on this page', (set) => (answers(set), (set.world.askedHere = false)), ANSWER_NOT_SENT.notAsked],
+    ['the page is hidden', (set) => (answers(set), (set.world.hidden = true)), null],
+    ['a dialog stands', (set) => (answers(set), set.dialog(true)), null],
+  ])('refuses in the function that sends, with no row asked, where %s', async (_name, arrange, why) => {
+    const set = setup()
+    arrange(set)
+    expect(set.voice.whyNotSpoken()).toBe(why)
+    await set.voice.speakAnswer()
+    expect([set.world.serviceAsked, set.fetched.lines, set.world.toasts, set.state().reading]).toEqual([0, [], [], null])
+  })
+
+  it('silences the line and ends its request where a talk begins to be presented or a take to be recorded', async () => {
+    const set = setup()
+    answers(set)
+    await set.voice.speakAnswer()
+    set.show(ANSWER_NOT_SENT.recording)
+    expect([set.fetched.silenced, set.state().reading]).toEqual([1, null])
+  })
+
+  it('leaves a line of the voice of the computer as it is where a show begins', () => {
+    const set = setup()
+    set.readAloud(true)
+    set.answered('t1')
+    set.show(ANSWER_NOT_SENT.presenting)
+    expect([set.aloud.cancelled, set.state().reading]).toEqual([0, 'aloud'])
+  })
+
+  it.each<[string, (set: Set) => void]>([
+    ['a talk begins to be presented', (set) => set.show(ANSWER_NOT_SENT.presenting)],
+    ['the page is hidden', (set) => (set.world.hidden = true)],
+    ['a dialog comes to stand', (set) => set.dialog(true)],
+    ['the agent works on another turn', (set) => set.works('t2')],
+  ])('sends nothing where %s while the server is asked for its voice', async (_name, happens) => {
+    const set = setup()
+    answers(set)
+    const { press, comes } = pressHeld(set)
+    happens(set)
+    comes()
+    await press
+    expect([set.fetched.lines, set.state().reading]).toEqual([[], null])
+  })
+
+  it('is silenced by a dialog that comes to stand', async () => {
+    const set = setup()
+    answers(set)
+    await set.voice.speakAnswer()
+    set.dialog(true)
+    expect([set.fetched.silenced, set.state().reading]).toEqual([1, null])
+  })
+
+  it('silences a line of the voice of the computer, and is silenced by the next one', async () => {
+    const set = setup()
+    set.readAloud(true)
+    set.answered('t1')
+    await set.voice.speakAnswer()
+    expect([set.aloud.cancelled, set.fetched.lines, set.state().reading]).toEqual([1, [GATE], 'aloud'])
+    set.answered('t2', 'Then the judge.')
+    expect([set.fetched.silenced, set.state().reading]).toEqual([1, 'aloud'])
+  })
+
+  it('says once that part was left out where the sentence stands in the line that goes, and nothing where it does not', async () => {
+    const find = `api_key: ${madeUp(20, 3)}`
+    const set = setup()
+    answers(set, ['First the builder.', find, 'Then the judge.'].join('\n'))
+    await set.voice.speakAnswer()
+    expect([set.fetched.lines, set.world.toasts]).toEqual([[`First the builder. ${LEFT_OUT} ${THE_REST}`], [SECRET_NOT_READ]])
+    const behind = setup()
+    answers(behind, ['One. Two.', '', find].join('\n'))
+    await behind.voice.speakAnswer()
+    expect([behind.fetched.lines, behind.world.toasts]).toEqual([[`One. Two. ${THE_REST}`], []])
+  })
+
+  it('says in one message that no speech service is ready, and reads nothing', async () => {
+    const set = setup()
+    set.world.service = 'none'
+    answers(set)
+    await set.voice.speakAnswer()
+    expect([set.world.toasts, set.fetched.lines, set.state().reading]).toEqual([[NO_SERVICE], [], null])
+  })
+
+  it('says the standing message where the server names no voice, where the line fails and where the browser refuses its sound', async () => {
+    const set = setup()
+    set.world.service = 'failed'
+    answers(set)
+    await set.voice.speakAnswer()
+    set.world.service = 'ready'
+    for (const news of ['failed', 'refused'] as const) {
+      await set.voice.speakAnswer()
+      set.fetched.tell?.(news)
+    }
+    expect([set.world.toasts, set.state().reading]).toEqual([[NOT_READ.failed, NOT_READ.failed, NOT_READ.refused], null])
+  })
+
+  it('asks no server and says that there are no words where the first lines of the answer are code alone', async () => {
+    const set = setup()
+    answers(set, ['```', 'const gate = 1', '```'].join('\n'))
+    await set.voice.speakAnswer()
+    expect([set.world.serviceAsked, set.world.toasts]).toEqual([0, [ANSWER_NOT_SENT.noWords]])
   })
 })

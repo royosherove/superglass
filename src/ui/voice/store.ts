@@ -2,15 +2,18 @@ import { createStore } from 'zustand/vanilla'
 import type { StoreApi } from 'zustand/vanilla'
 import { fold, typedWords } from '../../commands/fuzzy'
 import type { HearingAbout } from '../../voice/about'
-import type { Player } from '../../voice/aloud/player'
+import { lineThatGoes } from '../../voice/aloud/lineThatGoes'
+import type { Player, Speaker } from '../../voice/aloud/player'
 import { whatIsRead } from '../../voice/aloud/whatIsRead'
 import type { AnswerBlock } from '../../voice/aloud/whatIsRead'
+import { SECRET_NOT_READ } from '../../voice/aloud/withoutSecrets'
 import { HOLD_MS } from '../../voice/pause'
 import type { HearingFault, NoPause, Recogniser, StretchNews } from '../../voice/recogniser'
 import { spokenWord } from '../../voice/spoken'
 import type { SpokenAct, SpokenWord } from '../../voice/spoken'
 import { withSuggestion } from '../agent/suggestions'
-import { AGENT_STOPPED, AGENT_WORKING, CANNOT, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, GOES_ON_AFTER_LIST, heardSays, madeNotShown, NOT_HEARD_ALOUD, NOT_READ, NOT_SENT_AFTER, NOTHING_READ, NOTHING_TO_SCRATCH, NOTHING_TO_SEND, nowOn, oneLine, PAUSED, PAUSED_BY_DIALOG, READING_STOPPED, SAY_SEND_IT, SCRATCHED } from './words'
+import { parseRichText } from '../agent/textBlocks'
+import { AGENT_STOPPED, AGENT_WORKING, ANSWER_NOT_SENT, CANNOT, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, GOES_ON_AFTER_LIST, heardSays, madeNotShown, NO_SERVICE, NOT_HEARD_ALOUD, NOT_READ, NOT_SENT_AFTER, NOTHING_READ, NOTHING_TO_SCRATCH, NOTHING_TO_SEND, nowOn, oneLine, PAUSED, PAUSED_BY_DIALOG, READING_STOPPED, SAY_SEND_IT, SCRATCHED } from './words'
 
 /**
  * Talking to the agent (a person talks, and the agent answers in text): what is heard is judged here,
@@ -69,6 +72,8 @@ export interface ChatDoor {
   lastTurn(): TurnSeen | undefined
   /** The last turn's answer as the chat shows it, in the blocks of the chat's own reader; of a failed turn, the sentence under it. Asked when it is read aloud. */
   answer(): readonly AnswerBlock[]
+  /** The last turn's answer as it was written, or the sentence under a failed turn, and whether the person asked for it on this page. Asked for a press that has it read by a speech service. */
+  written(): { text: string; asked: boolean }
   /** Tells when the chat, or the drawing on the stage, changes. */
   subscribe(listener: () => void): () => void
 }
@@ -121,6 +126,15 @@ interface VoiceDeps {
   setTimeout(fn: () => void, ms: number): unknown
   clearTimeout(handle: unknown): void
   toast(message: string): void
+  /** The speech service of the person's own server: asked only inside a press. */
+  service: {
+    /** Has the sound of the page ready and resolves to the voice of the service; `none` where the server has no service that is ready, `failed` where it named no voice. */
+    speaker(): Promise<Speaker | 'none' | 'failed'>
+  }
+  /** Why nothing is sent to a speech service for a show, in a sentence: a talk is presented, a take is recorded. Null where neither is. */
+  showSays(): string | null
+  /** Tells whenever a talk may have begun to be presented or a take to be recorded, for as long as the page lives. */
+  onShow(listener: () => void): void
 }
 
 export interface VoiceState {
@@ -178,6 +192,10 @@ interface Voice {
   aloudChanged(): void
   /** The press on the sign's one button: "Quiet" while an answer is read aloud, else what turns the microphone off or closes the sign. */
   signPressed(): void
+  /** Why the last answer of the chat is not sent to the speech service now, in a sentence; null where a press sends it. */
+  whyNotSpoken(): string | null
+  /** A press of the person: the first lines of the last answer are read once by the speech service. While such a line is on its way or read, the press silences it and sends nothing. */
+  speakAnswer(): Promise<void>
 }
 
 const QUIET = { level: 0, stretch: 'quiet', speakingSince: null, soFar: '', heard: null, says: null, noPause: null, holding: false, sent: false } as const
@@ -243,6 +261,10 @@ export function createVoice(deps: VoiceDeps): Voice {
   let started = false
   /** When a line last stopped being read aloud, by the store's clock. */
   let readUntil = Number.NEGATIVE_INFINITY
+  /** The press that waits for the voice of the speech service; null while none does. */
+  let pressed: object | null = null
+  /** True while the line that is with the voice is one of the speech service. */
+  let ofService = false
   /** The diagram this store asked the stage for while the line of the turn that made it is with the voice: its coming alone leaves that line. */
   let awaited: string | null = null
   /** The listening that is ending pauses: by the hidden `page`, and goes on when it is shown; by a `dialog`, and goes on at a press alone; or by the `list` of commands alone, and goes on when the list has closed. */
@@ -404,20 +426,83 @@ export function createVoice(deps: VoiceDeps): Voice {
   const readAloud = (turn: TurnSeen): boolean => {
     if (turn.ended === null || !deps.readsAloud() || !deps.player.canSpeak() || deps.pageHidden() || deps.dialogOpen()) return false
     const line = whatIsRead(turn.ended, chat.answer())
-    if (line === null) return false
+    return line !== null && handed(line)
+  }
+
+  /**
+   * Hands a line to the player in place of the line that is read, through `by` where a speech service reads it,
+   * and follows it: the sign, what waited for the line, a message where it was not read. True while the line is
+   * with the voice.
+   */
+  const handed = (line: string, by?: Speaker): boolean => {
     deps.player.stop()
     stopHold()
     set({ reading: 'asked' })
-    const said = deps.player.say(line, (news) => {
-      if (news === 'began') return set({ reading: 'aloud' })
-      lineOver()
-      if (news !== 'ended') deps.toast(NOT_READ[news])
-    })
+    ofService = by !== undefined
+    const said = deps.player.say(
+      line,
+      (news) => {
+        if (news === 'began') return set({ reading: 'aloud' })
+        ofService = false
+        lineOver()
+        if (news !== 'ended') deps.toast(NOT_READ[news])
+      },
+      by,
+    )
     if (!said) lineOver()
     if (store.getState().reading === null) return false
     // A stretch that is open goes on under the line: the loudspeaker would be in its words, so it is dropped whole.
     open = open.map((why) => why ?? NOT_HEARD_ALOUD)
     return true
+  }
+
+  /**
+   * Why the last answer of the chat is not sent to a speech service; null where a press may send it. The row
+   * says it, and the press asks it again before it sends: no caller sends past it.
+   */
+  const whyNotSpoken = (): string | null => {
+    const show = deps.showSays()
+    if (show !== null) return show
+    const turn = chat.lastTurn()
+    if (turn === undefined) return ANSWER_NOT_SENT.none
+    if (turn.ended === null) return ANSWER_NOT_SENT.working
+    if (turn.ended === 'stopped') return ANSWER_NOT_SENT.stopped
+    const { text, asked } = chat.written()
+    if (!/\S/.test(text)) return ANSWER_NOT_SENT.noWords
+    return asked ? null : ANSWER_NOT_SENT.notAsked
+  }
+
+  /** True where nothing may go to a speech service now: the row's reasons, a page that is hidden, a dialog that stands. */
+  const sendsNothing = (): boolean => whyNotSpoken() !== null || deps.pageHidden() || deps.dialogOpen()
+
+  /** Ends a press that waits for the voice of the service, and silences a line of the service. True where there was either. */
+  const serviceQuiet = (): boolean => {
+    const was = pressed !== null || ofService
+    pressed = null
+    if (ofService) quiet()
+    return was
+  }
+
+  /**
+   * A press of the person: the line that goes of the last answer (../../voice/aloud/lineThatGoes.ts) is read
+   * once by the speech service. NOTHING IS SENT BUT HERE. The server is asked for its voice only once the
+   * answer has a line to say, and the line is sent only where nothing changed while the server was asked.
+   */
+  const speakAnswer = async (): Promise<void> => {
+    if (serviceQuiet() || sendsNothing()) return
+    const turn = chat.lastTurn()
+    if (turn === undefined || turn.ended === null) return
+    const goes = lineThatGoes(turn.ended, chat.written().text, parseRichText)
+    if (goes === null) return deps.toast(ANSWER_NOT_SENT.noWords)
+    const mine = {}
+    pressed = mine
+    const speaker = await deps.service.speaker()
+    if (pressed !== mine) return
+    pressed = null
+    if (sendsNothing() || chat.lastTurn()?.key !== turn.key) return
+    if (speaker === 'none') return deps.toast(NO_SERVICE)
+    if (speaker === 'failed') return deps.toast(NOT_READ.failed)
+    if (handed(goes.line, speaker) && goes.leftOut) deps.toast(SECRET_NOT_READ)
   }
 
   /** One of the app's own words: does it, and has the sign say what became of it. */
@@ -689,12 +774,19 @@ export function createVoice(deps: VoiceDeps): Voice {
     turnOff()
   })
 
+  // A talk that begins to be presented, or a take to be recorded, ends what is with the speech service.
+  deps.onShow(() => {
+    if (deps.showSays() !== null) serviceQuiet()
+  })
+
   aloudChanged()
 
   return {
     store,
     off,
     aloudChanged,
+    whyNotSpoken,
+    speakAnswer,
     signPressed() {
       if (store.getState().reading === 'aloud') return void quiet()
       // A press that was aimed at "Quiet" and lands as the line ends does not turn the microphone off.

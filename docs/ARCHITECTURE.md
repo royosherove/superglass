@@ -544,6 +544,10 @@ for no frame itself.
   the handles and the frame of a whole group. In that film it answers what the film laid in
   `useUI.filmSelection` for the picture it draws (what the recording held selected at that moment), in every
   other capture nothing, and never the selection of the person.
+  The highlight of a shape and of a connector under the pointer and the picked loop with the ring of its shape
+  ask `shapeDrawnHovered`, `connectorDrawnHovered` and `loopDrawnPicked` of the same file, which in that film
+  answer what the film laid in `useUI.filmHover` (what the recording held under the pointer and picked at that
+  moment), in every other capture nothing, and never what the person points at or picked.
 - Visibility: render only nodes on visible layers (`visibleNodes`). An edge whose two ends are on visible
   layers is drawn whole (`visibleEdges`); one with one end on a layer that is not shown is drawn from the
   shape that is seen and fades (`halfShownEdges` of `model/halfShown.ts`; §4.4, "Ghost lines, the connectors").

@@ -21,8 +21,8 @@ export interface Speaker {
 
 export interface Player {
   canSpeak(): boolean
-  /** Says the line in place of any line before it. False where there is no voice to say it with. */
-  say(line: string, tell: (news: LineNews) => void): boolean
+  /** Says the line in place of any line before it, through `by` where the line has a speaker of its own. False where there is no voice to say it with. */
+  say(line: string, tell: (news: LineNews) => void, by?: Speaker): boolean
   /** Silences the line that is said, if any: it is told as ended. */
   stop(): void
 }
@@ -40,7 +40,7 @@ export const longestMs = (line: string): number => 10_000 + 200 * line.length
 export const BEGINS_WITHIN_MS = 5_000
 
 export function createPlayer({ speaker, setTimeout, clearTimeout }: PlayerDeps): Player {
-  let said: { tell(news: LineNews): void; bound: unknown; began: boolean } | null = null
+  let said: { tell(news: LineNews): void; bound: unknown; began: boolean; by: Speaker } | null = null
 
   const over = (news: LineNews): void => {
     const line = said
@@ -52,10 +52,11 @@ export function createPlayer({ speaker, setTimeout, clearTimeout }: PlayerDeps):
 
   /** Silences the line that is said, if any, and tells what became of it. */
   const silenced = (news: LineNews): void => {
-    if (said === null) return
+    const line = said
+    if (line === null) return
     // Told first: what the voice tells of a line that was silenced is no longer heard.
     over(news)
-    speaker.silence()
+    line.by.silence()
   }
 
   const stop = (): void => silenced('ended')
@@ -63,7 +64,7 @@ export function createPlayer({ speaker, setTimeout, clearTimeout }: PlayerDeps):
   return {
     canSpeak: () => speaker.hasVoice(),
     stop,
-    say(text, tell) {
+    say(text, tell, by = speaker) {
       stop()
       /** A bound of this line alone: it silences nothing once another line is said. */
       const within = (ms: number, news: LineNews): unknown =>
@@ -79,10 +80,10 @@ export function createPlayer({ speaker, setTimeout, clearTimeout }: PlayerDeps):
         line.bound = within(longestMs(text), 'ended')
         tell(news)
       }
-      const line: NonNullable<typeof said> = { tell, bound: null, began: false }
+      const line: NonNullable<typeof said> = { tell, bound: null, began: false, by }
       line.bound = within(BEGINS_WITHIN_MS, 'failed')
       said = line
-      if (speaker.speak(text, told)) return true
+      if (by.speak(text, told)) return true
       said = null
       clearTimeout(line.bound)
       return false

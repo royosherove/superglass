@@ -10,6 +10,12 @@ import type { Heard, HearingServer } from '../../voice/throughServer'
 
 const PAGE = Math.random().toString(36).slice(2, 10)
 
+/** The hands of this page that ask the server for speech: talking, "Try it", and a line that is read aloud. */
+type Hand = 'voice' | 'trial' | 'aloud'
+
+/** What a request of one hand of this page says of who asks. */
+export const sayingHand = (hand: Hand): Record<string, string> => headersSaying({ client: `${hand}-${PAGE}` })
+
 /** What this server says of hearing, or null where no server says anything. */
 export async function aboutHearing(): Promise<HearingAbout | null> {
   try {
@@ -21,10 +27,10 @@ export async function aboutHearing(): Promise<HearingAbout | null> {
   }
 }
 
-async function hear(wav: Uint8Array, name: string): Promise<Heard> {
+async function hear(wav: Uint8Array, hand: Hand): Promise<Heard> {
   let response: Response
   try {
-    response = await fetch('/api/voice/hear', { method: 'POST', headers: { 'Content-Type': 'audio/wav', ...headersSaying({ client: name }) }, body: new Blob([new Uint8Array(wav)]) })
+    response = await fetch('/api/voice/hear', { method: 'POST', headers: { 'Content-Type': 'audio/wav', ...sayingHand(hand) }, body: new Blob([new Uint8Array(wav)]) })
   } catch {
     return 'nothing-answers'
   }
@@ -38,6 +44,6 @@ async function hear(wav: Uint8Array, name: string): Promise<Heard> {
 export function hearingServer(hand: 'voice' | 'trial'): HearingServer {
   return {
     answers: async () => (await aboutHearing())?.answers === true,
-    hear: (wav) => hear(wav, `${hand}-${PAGE}`),
+    hear: (wav) => hear(wav, hand),
   }
 }

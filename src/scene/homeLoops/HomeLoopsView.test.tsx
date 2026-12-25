@@ -736,6 +736,38 @@ describe('a picked loop on the stage', () => {
   })
 })
 
+describe('a loop in the film of a recording that asked for the tools of the canvas', () => {
+  const film = { exporting: true, filmShowsTools: true }
+  const laid = (loopId: string | null) => ({ nodeId: null, edgeId: null, loopId })
+  afterEach(() => act(() => useUI.setState({ exporting: false, filmShowsTools: false, filmHover: null, pickedHomeLoopId: null })))
+
+  it('is in the colour of a selection where the film laid it as picked, and as every other loop where the film laid another or none', () => {
+    mount()
+    act(() => useUI.setState({ ...film, filmHover: laid('h_east') }))
+    expect([lineColourOf('h_east'), lineColourOf('h_north')]).toEqual([markColour(), ownColour('h_north')])
+    act(() => useUI.setState({ filmHover: laid('h_north') }))
+    expect([lineColourOf('h_east'), lineColourOf('h_north')]).toEqual([ownColour('h_east'), markColour()])
+    act(() => useUI.setState({ filmHover: null }))
+    expect([lineColourOf('h_east'), lineColourOf('h_north')]).toEqual([ownColour('h_east'), ownColour('h_north')])
+  })
+
+  it('shows neither the loop that the person picked nor the one that their pointer lights', () => {
+    mount()
+    act(() => useUI.getState().pickHomeLoop('h_east'))
+    light('h_north')
+    act(() => useUI.setState({ ...film, filmHover: laid(null) }))
+    expect([lineColourOf('h_east'), lineColourOf('h_north')]).toEqual([ownColour('h_east'), ownColour('h_north')])
+    expect(useUI.getState().pickedHomeLoopId).toBe('h_east')
+    light(null)
+  })
+
+  it('draws every loop as it is, and throws nothing, where the film laid a loop that the drawing does not hold', () => {
+    mount()
+    act(() => useUI.setState({ ...film, filmHover: laid('never-drawn') }))
+    expect([lineColourOf('h_east'), lineColourOf('h_north')]).toEqual([ownColour('h_east'), ownColour('h_north')])
+  })
+})
+
 const travellersOf = (sheaf: string) => group()?.getObjectByName(`home-loop-travellers:${sheaf}`) as THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
 
 /** Where the tip of each small arrowhead stands that the scene draws on a loop right now, by its number among the loop's three. */

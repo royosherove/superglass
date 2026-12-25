@@ -1,3 +1,4 @@
+import { variableWritten } from '../../api/variables.mjs'
 import { NAME } from '../../name.mjs'
 import type { HearingAbout } from '../../voice/about'
 import type { Dropped, HearingFault, NoPause } from '../../voice/recogniser'
@@ -28,6 +29,22 @@ export const ALOUD_HINT = 'A voice of this computer reads each answer; nothing i
 export const CHOOSE_VOICE_TITLE = 'Choose a voice…'
 export const CHOOSE_VOICE_KEYWORDS = 'voices narrator pick'
 export const CHOOSE_VOICE_HINT = 'The voice that reads to you: Settings opens at that part'
+/** The row that has the last answer read once by the speech service of the person's own server, and its second line: what a press sends. */
+export const ANSWER_ONCE_TITLE = 'Have ElevenLabs read the last answer'
+export const ANSWER_ONCE_KEYWORDS = 'eleven labs once'
+export const ANSWER_ONCE_HINT = 'Sends the first lines of the answer to ElevenLabs'
+/** Why the last answer is not sent to the speech service: the row's reason, and of `noWords` also the message where a press finds no words in its first lines. */
+export const ANSWER_NOT_SENT = {
+  none: 'The agent has not answered in this chat yet.',
+  working: 'The agent is still working on its answer.',
+  stopped: 'The last answer was stopped.',
+  noWords: 'The last answer has no words to say.',
+  presenting: 'Not while a talk is presented.',
+  recording: 'Not while a take is recorded.',
+  notAsked: 'Only for an answer that you asked for on this page.',
+} as const
+/** The message where the server has no speech service that is ready: the variable by its name, never a value. */
+export const NO_SERVICE = `No speech service is ready: start the server with ${variableWritten('ELEVENLABS_API_KEY')} set.`
 export const NO_VOICE_HERE = 'This browser has no voice on this computer to read aloud with'
 /** Said in its place where the browser lists voices of this computer and an online voice bears the name of each. */
 export const EVERY_VOICE_SHARES_ITS_NAME = 'Every voice of this computer shares its name with an online voice, so none is offered'

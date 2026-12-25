@@ -181,6 +181,15 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   sentence in that voice. A voice that shares its name with an online voice is not offered. If you had chosen
   it, a line under the switch says so and names the voice that reads instead. The
   row is greyed in a browser that offers no other voice of its own computer.
+  If you started the server with your own key for ElevenLabs ([running.md](running.md)), ElevenLabs can read
+  one answer: open the list of commands, type “eleven” and run “Have ElevenLabs read the last answer”. That
+  press sends the beginning of the last answer to ElevenLabs, as the row says on its second line: its first
+  two sentences, 300 letters at the most, taken from its first twenty lines, and for a longer answer the
+  words “The rest is in the chat.” A line that looks like a secret is left out, one sentence
+  is spoken in its place and a message says that part was not read. Nothing is sent by itself: not when an
+  answer ends, not while you present or record a take, and not for an answer that you did not ask for
+  yourself in this browser tab. An answer whose first twenty lines are code alone is not read. Quiet, “quiet”
+  or “stop”, and any dialog that opens, the list of commands too, silence it and end the request.
 - **A sign over the diagram while the agent works.** At the bottom right of the diagram a small sign says
   “Agent at work” and counts the time, even when the Agent tab is hidden or the side panel is closed. When
   the agent is done, the sign says “Agent is done” for four seconds, then goes away. If the agent fails,

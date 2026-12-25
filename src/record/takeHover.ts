@@ -1,0 +1,94 @@
+import type { Hover } from '../store/canvasToolsHidden'
+import type { UIState } from '../store/uiStore'
+import { countAt, TAKE_GAP_MS, TAKE_POINTER_MOST } from './take'
+import type { At, Take } from './take'
+
+/**
+ * The hover of a take: which shape and which connector were under the pointer at each moment, and which loop
+ * was picked (the track `hover` of ./take.ts, which the recorder notes). The picked loop rides in the same
+ * entry: one track holds the three, since a film shows them on one tick. An entry is three ids or none: no
+ * name, no text, no place and no key. The loop that a resting pointer lights before a press is not in it. Pure.
+ */
+
+/** At the most this many entries of the hover are in one take: as many as the track of the pointer may hold. */
+export const TAKE_HOVER_MOST = TAKE_POINTER_MOST
+
+/** Nothing is under the pointer and no loop is picked: what stood before the first entry, and the entry that ends a track that met its bound. */
+export const NOTHING_HOVERED: Hover = { nodeId: null, edgeId: null, loopId: null }
+
+/** The hover that the store holds now. */
+export function hoverOf(ui: Pick<UIState, 'hoveredNodeId' | 'hoveredEdgeId' | 'pickedHomeLoopId'>): Hover {
+  return { nodeId: ui.hoveredNodeId, edgeId: ui.hoveredEdgeId, loopId: ui.pickedHomeLoopId }
+}
+
+/** Whether an entry names a shape, a connector or a loop. */
+export function holdsHover(hover: Hover): boolean {
+  return hover.nodeId !== null || hover.edgeId !== null || hover.loopId !== null
+}
+
+/** Whether two entries say the same: by the object first, then by their three ids. */
+export function sameHover(a: Hover, b: Hover): boolean {
+  return a === b || (a.nodeId === b.nodeId && a.edgeId === b.edgeId && a.loopId === b.loopId)
+}
+
+/**
+ * What was under the pointer and which loop was picked `ms` after the press: before the first entry nothing,
+ * between two entries the earlier one, after the last one the last. The object is the one that the take holds:
+ * the same answer is the same object. `looked` is told of every entry that is read.
+ */
+export function hoverAt(take: Take, ms: number, looked?: () => void): Hover {
+  const track = take.hover
+  if (!track) return NOTHING_HOVERED
+  const count = countAt(track, ms, looked)
+  return count === 0 ? NOTHING_HOVERED : track[count - 1].is
+}
+
+/** What was found of a take: a window asks at each of its drawings, and a track holds thousands of entries. */
+const found = new WeakMap<Take, boolean>()
+
+/**
+ * True where a film of this take can show something of its hover: some entry names a shape, a connector or a
+ * loop. Read from the take once; asked again, the answer is the one that was found.
+ */
+export function takeShowsHover(take: Take): boolean {
+  let shows = found.get(take)
+  if (shows === undefined) {
+    shows = take.hover?.some((entry) => holdsHover(entry.is)) ?? false
+    found.set(take, shows)
+  }
+  return shows
+}
+
+/** The track of one take while it is made. */
+export interface HoverNoted {
+  /** In the order of their time, in whole milliseconds. */
+  readonly track: ReadonlyArray<At<Hover>>
+  /**
+   * The recorder looked `ms` after the press and the store held `hover`. It is noted where it differs from the
+   * last that was noted and a whole gap of the pace of a take has passed; `last`, the look at Stop, is noted
+   * however short the gap. At the bound the track ends with an entry of nothing and takes no more.
+   */
+  looked: (ms: number, hover: Hover, last: boolean) => void
+}
+
+/** Begins the track: what stands at the press is its first entry, at nought. */
+export function noteHover(atPress: Hover): HoverNoted {
+  const track: Array<At<Hover>> = []
+  let noted = NOTHING_HOVERED
+  let notedAt = -TAKE_GAP_MS
+  let closed = false
+  const note = (ms: number, hover: Hover): void => {
+    const fits = track.length < TAKE_HOVER_MOST - 1
+    track.push({ ms: Math.floor(ms), is: fits ? hover : NOTHING_HOVERED })
+    closed = !fits
+    noted = hover
+    notedAt = ms
+  }
+  if (holdsHover(atPress)) note(0, atPress)
+  return {
+    track,
+    looked(ms, hover, last) {
+      if (!closed && !sameHover(hover, noted) && (last || ms - notedAt >= TAKE_GAP_MS)) note(ms, hover)
+    },
+  }
+}

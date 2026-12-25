@@ -2,6 +2,7 @@ import { Line } from '@react-three/drei'
 import { useMemo } from 'react'
 import { nodeTopY } from '../../../model/geometry'
 import type { Color, ID } from '../../../model/types'
+import { canvasToolsFilmed, loopDrawnPicked } from '../../../store/canvasToolsHidden'
 import { useDoc } from '../../../store/docStore'
 import { useShapesShown } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
@@ -46,16 +47,18 @@ function HomeRing({ homeId, color }: { homeId: ID; color: Color }) {
  * The dashed ring round the shape that a loop starts from, while that loop is picked or is the one that a click
  * would pick where the pointer rests (homeRings.ts says which shapes and in which colour). Where the ring of a
  * drop is solid and in the colour of the selection (`DropTarget`), this one is dashed and in the colour of its
- * loop. It is a mark of the editor, drawn over the diagram: it is in no picture, takes no pointer and hides
- * nothing.
+ * loop. It is a mark of the editor, drawn over the diagram: it takes no pointer and hides nothing, and it is in
+ * no picture but the film of a recording that asked for the tools of the canvas. There it stands round the home
+ * of the loop that the film laid as picked: what a person lights or drags is in no film.
  */
 export function HomeRings() {
   const doc = useDoc((s) => s.doc)
   const shown = useShapesShown()
-  const picked = useUI((s) => s.pickedHomeLoopId)
+  const picked = useUI(loopDrawnPicked)
   const presenting = useUI((s) => s.presenting)
-  const lit = useVisuals((s) => s.litHomeLoopId)
-  const dragged = useVisuals((s) => s.homeLoopDraft !== null)
+  const filmed = useUI(canvasToolsFilmed)
+  const lit = useVisuals((s) => (filmed ? null : s.litHomeLoopId))
+  const dragged = useVisuals((s) => !filmed && s.homeLoopDraft !== null)
   const worn = useMemo(() => homeRings({ doc, shown, picked, lit, presenting, dragged }), [doc, shown, picked, lit, presenting, dragged])
   return worn.map(({ homeLoopId, homeId, color }) => <HomeRing key={homeLoopId} homeId={homeId} color={color} />)
 }

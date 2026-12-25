@@ -172,6 +172,24 @@ describe('the tick of the tools of the canvas for a recording that holds a selec
     expect(host.querySelectorAll('input[role="switch"]')).toHaveLength(1)
   })
 
+  const onSilo = [{ ms: 100, is: { nodeId: 'silo', edgeId: null, loopId: null } }]
+
+  it.each([
+    ['Handles', 'Draws the highlight and handles of what you pointed at or selected.', { ...stillTake(bare), hover: onSilo }],
+    ['Handles', 'Draws the highlight and handles of what you pointed at or selected.', { ...stillTake(bare), hover: onSilo, selection: selected }],
+    ['Handles and grid', 'Draws the grid, and highlights what you pointed at or selected.', { ...stillTake(), hover: onSilo }],
+  ])('is offered as %s, off, with the hint that names what was pointed at, for a recording that holds a shape that was under the pointer', (word, hint, take) => {
+    draw(take)
+    expect([tick(word)?.checked, tick('Grid')]).toEqual([false, null])
+    expect(host.textContent).toContain(hint)
+    expect(host.querySelectorAll('input[role="switch"]')).toHaveLength(1)
+  })
+
+  it('is not offered for a recording whose hover holds only that the pointer left, on a drawing that never showed its grid', () => {
+    draw({ ...stillTake(bare), hover: [{ ms: 100, is: { nodeId: null, edgeId: null, loopId: null } }] })
+    expect(host.querySelectorAll('input[role="switch"]')).toHaveLength(0)
+  })
+
   it('is not offered for a recording that holds only that a selection was let go, on a drawing that never showed its grid', () => {
     draw({ ...stillTake(bare), selection: [{ ms: 100, is: { nodeIds: [], edgeIds: [] } }] })
     expect(host.querySelectorAll('input[role="switch"]')).toHaveLength(0)

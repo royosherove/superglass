@@ -908,12 +908,46 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
     { id: null, where: 'the main diagram', nodes: doc.nodes },
     ...Object.values(doc.diagrams ?? {}).map((s) => ({ id: s.id as ID | null, where: `sub-diagram ${show(s.name)} (${s.id})`, nodes: s.nodes })),
   ]
+  /** The tables of each diagram that this call has named a shape of by its label, by the record of its shapes. They last for this call alone: the document may change before the next. */
+  const labelTables = new Map<Record<ID, NodeItem>, Record<'written' | 'spelled', Map<string, NodeItem[]>>>()
+  /** The shapes of one diagram by their label as written, and by their label whatever the case and the spacing (none for a label of blanks alone), each list in the order of the diagram. Every label is read once. */
+  const labelsOf = (nodes: Record<ID, NodeItem>): Record<'written' | 'spelled', Map<string, NodeItem[]>> => {
+    const made = labelTables.get(nodes)
+    if (made) return made
+    const tables = { written: new Map<string, NodeItem[]>(), spelled: new Map<string, NodeItem[]>() }
+    const bears = (table: Map<string, NodeItem[]>, key: string, node: NodeItem): void => {
+      const bearers = table.get(key)
+      if (bearers) bearers.push(node)
+      else table.set(key, [node])
+    }
+    for (const node of Object.values(nodes)) {
+      const { label } = node
+      bears(tables.written, label, node)
+      const spelling = normal(label)
+      if (spelling !== '') bears(tables.spelled, spelling, node)
+    }
+    labelTables.set(nodes, tables)
+    return tables
+  }
   /** The shapes of one diagram that a reference names: the one with that id, else those with that label as written, else whatever the case and the spacing. */
   const shapesNamed = (nodes: Record<ID, NodeItem>, reference: string): NodeItem[] => {
     if (Object.hasOwn(nodes, reference)) return [nodes[reference]]
-    const all = Object.values(nodes)
-    const exact = all.filter((n) => n.label === reference)
-    return exact.length > 0 ? exact : all.filter((n) => normal(n.label) !== '' && normal(n.label) === normal(reference))
+    const { written, spelled } = labelsOf(nodes)
+    return written.get(reference) ?? spelled.get(normal(reference)) ?? []
+  }
+  /** The tables of each list of layers that this call has named a layer of by its name. They last for this call alone, as the tables of labels do. */
+  const layerTables = new Map<DiagramContent['layers'], Map<string, DiagramContent['layers'][number]>>()
+  /** The first layer of a list for each name, whatever the case and the spacing. Every name is read once. */
+  const layersSpelled = (layers: DiagramContent['layers']): Map<string, DiagramContent['layers'][number]> => {
+    const made = layerTables.get(layers)
+    if (made) return made
+    const spelled = new Map<string, DiagramContent['layers'][number]>()
+    for (const layer of layers) {
+      const spelling = normal(layer.name)
+      if (!spelled.has(spelling)) spelled.set(spelling, layer)
+    }
+    layerTables.set(layers, spelled)
+    return spelled
   }
 
   return list.map((raw, index): UiAction => {
@@ -1011,7 +1045,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
     }
     /** The layer that a reference names, by id or by name, as its id. */
     const layerNamed = (reference: string, field: string): ID => {
-      const layer = content.layers.find((l) => l.id === reference) ?? content.layers.find((l) => normal(l.name) === normal(reference))
+      const layer = content.layers.find((l) => l.id === reference) ?? layersSpelled(content.layers).get(normal(reference))
       if (!layer) return fail(`"${field}": ${show(reference)} is not the id or the name of a layer in ${where}. Layers there, top first: ${[...content.layers].reverse().map((l) => `${show(l.name)} (${l.id})`).join(', ')}.`)
       return layer.id
     }

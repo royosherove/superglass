@@ -41,7 +41,7 @@ export const LOOKING = {
   names: ['head', 'readable names are drawn on the stage'],
 
   selection: ['back', 'let go of where a state does not hold what is selected'],
-  pickedHomeLoopId: ['back', 'let go of where a state does not hold what is picked'],
+  pickedHomeLoopId: ['back', 'let go of where a state does not hold what is picked; a track of its own notes it for a film'],
   activeLayerId: ['back', 'follows the layers in focus'],
   pinnedLayerId: ['back', 'let go of where a state does not hold the layer'],
   soloRestore: ['back', 'let go of where a state does not hold its layers'],
@@ -62,8 +62,8 @@ export const LOOKING = {
   tool: ['no', 'the tool in hand'],
   placing: ['no', 'the shape about to be placed'],
   findingsListedOf: ['no', 'a list of a panel'],
-  hoveredNodeId: ['no', 'under the pointer now'],
-  hoveredEdgeId: ['no', 'under the pointer now'],
+  hoveredNodeId: ['no', 'under the pointer now; a track of its own notes it for a film'],
+  hoveredEdgeId: ['no', 'under the pointer now; a track of its own notes it for a film'],
   ghostLayerIds: ['no', 'said by the stage every frame'],
   sidePanel: ['no', 'a panel'],
   appMode: ['no', 'the interface: a take is of Basic and ends when it is left'],
@@ -86,6 +86,7 @@ export const LOOKING = {
   exporting: ['no', 'the flag of a capture: the replay sets it and takes it off'],
   filmShowsTools: ['no', 'the film of a take sets it for its pictures and takes it off'],
   filmSelection: ['no', 'what the film of a take shows as selected: the film lays it for its pictures and takes it off'],
+  filmHover: ['no', 'what the film of a take shows as under the pointer and as picked: the film lays it for its pictures and takes it off'],
   toasts: ['no', 'what the app says'],
 } as const satisfies Record<LookField, readonly [TakeDoes, string]>
 

@@ -9,12 +9,14 @@ import { expectSame, HOME, onStage, personNow, personOnStage, said, SEEN } from 
 import { saveTake, useTake } from '../record/takeSession'
 import { stateAt, TAKE_MOST_MS, TAKE_RATE } from '../record/take'
 import type { Take } from '../record/take'
+import { hoverAt, NOTHING_HOVERED } from '../record/takeHover'
 import { NOTHING_SELECTED, selectedAt } from '../record/takeSelected'
 import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
 import type { FlowPacket } from '../sim/engine'
 import { advanceFlow, flowEngine, snapshotFlow } from '../sim/simStore'
 import { snapshot } from '../sim/testkit'
+import type { Hover } from '../store/canvasToolsHidden'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { MODES, RECORDINGS_COMMAND } from '../ui/modes/words'
@@ -60,6 +62,9 @@ const made = vi.hoisted(() => ({
   /** What the store held as the selection of the film at each moment that a sink learnt from, and at each frame that was kept. */
   learntSelected: [] as Array<Selection | null>,
   keptSelected: [] as Array<Selection | null>,
+  /** What the store held as the hover of the film at each moment that a sink learnt from, and at each frame that was kept. */
+  learntHover: [] as Array<Hover | null>,
+  keptHover: [] as Array<Hover | null>,
   captureEnds: 0,
   cancels: 0,
   /** The drawing on the stage, as its text, and the count of the sinks that were made, each time the letters of the plates were asked for. */
@@ -80,11 +85,13 @@ vi.mock('./video', () => {
       learn: () => {
         made.learnt.push(said(onStage()))
         made.learntSelected.push(useUI.getState().filmSelection)
+        made.learntHover.push(useUI.getState().filmHover)
       },
       add: async (index: number) => {
         if (index === made.failsAt) throw new Error('The encoder gave up')
         made.kept.push(said(onStage()))
         made.keptSelected.push(useUI.getState().filmSelection)
+        made.keptHover.push(useUI.getState().filmHover)
         made.packets.push(snapshot(flowEngine.packets))
       },
       finish: async () => (made.whileItFinishes?.(), new Blob(['film'], { type: format === 'gif' ? 'image/gif' : `video/${format}` })),
@@ -133,7 +140,7 @@ vi.mock('./capture', () => ({
 const CANVAS = { width: 1280, height: 720 }
 
 beforeEach(() => {
-  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, toolsShown: [], learntSelected: [], keptSelected: [], captureEnds: 0, cancels: 0, letters: [] })
+  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, toolsShown: [], learntSelected: [], keptSelected: [], learntHover: [], keptHover: [], captureEnds: 0, cancels: 0, letters: [] })
   let pose = HOME
   bridge.camera = {
     getPose: () => pose,
@@ -146,7 +153,7 @@ beforeEach(() => {
 
 afterEach(() => {
   if (useDoc.getState().inGesture()) useDoc.getState().cancel()
-  useUI.setState({ diagramTransition: null, exporting: false, filmShowsTools: false, filmSelection: null })
+  useUI.setState({ diagramTransition: null, exporting: false, filmShowsTools: false, filmSelection: null, filmHover: null, hoveredNodeId: null, hoveredEdgeId: null, pickedHomeLoopId: null })
   bridge.camera = null
   bridge.store = null
   vi.restoreAllMocks()
@@ -580,9 +587,9 @@ describe.each(TAKE_KINDS)('the tools of the canvas in the film of a take, as %s'
     ],
   })
   /** Counts how often a field of the store is laid as another object. */
-  const writesOf = (field: 'selection' | 'filmSelection'): { count: () => number } => {
+  const writesOf = (...fields: Array<'selection' | 'filmSelection' | 'filmHover' | 'hoveredNodeId' | 'hoveredEdgeId' | 'pickedHomeLoopId'>): { count: () => number } => {
     let count = 0
-    const stop = useUI.subscribe((now, before) => void (now[field] !== before[field] && (count += 1)))
+    const stop = useUI.subscribe((now, before) => void (count += fields.filter((field) => now[field] !== before[field]).length))
     return { count: () => (stop(), count) }
   }
 
@@ -643,6 +650,84 @@ describe.each(TAKE_KINDS)('the tools of the canvas in the film of a take, as %s'
     expect(mine.nodeIds).toEqual(['gate'])
     await filmTake(take, asked)
     expect(useUI.getState().selection).toBe(mine)
+  })
+
+  /** The take of the rows with its hover: the crane under the pointer from 30, the connector from 120, nothing from 200, and from 260 a picked loop that no drawing of the take holds. */
+  const pointing = (take: Take): Take => ({
+    ...take,
+    hover: [
+      { ms: 30, is: { nodeId: 'crane', edgeId: null, loopId: null } },
+      { ms: 120, is: { nodeId: null, edgeId: 'c1', loopId: null } },
+      { ms: 200, is: NOTHING_HOVERED },
+      { ms: 260, is: { nodeId: null, edgeId: null, loopId: 'never-drawn' } },
+    ],
+  })
+
+  it('lays for each picture what the take held under the pointer and picked at its millisecond, at the moments that a GIF learns from too, and nothing after the last', async () => {
+    const take = pointing(personOnStage('changed'))
+    await filmTake(take, asked)
+    const plan = planTakeFilm(take.length, CANVAS, asked)
+    const samples = kind === 'gif' ? made.gifLearns : 0
+    const held = Array.from({ length: plan.frames }, (_, index) => hoverAt(take, frameMs(plan, index)))
+    const learnt = Array.from({ length: samples }, (_, moment) => hoverAt(take, learnMs(take.length, moment, samples)))
+    // Nothing, the crane, the connector, nothing again and the loop: four objects, of which nothing is one.
+    expect(new Set(held).size).toBe(4)
+    // The very objects of the take.
+    expect(made.keptHover.map((laid, index) => laid === held[index])).toEqual(held.map(() => true))
+    expect(made.learntHover.map((laid, moment) => laid === learnt[moment])).toEqual(learnt.map(() => true))
+    expect(useUI.getState().filmHover).toBeNull()
+  })
+
+  it.each(endings)('lays no hover after %s ends a film that asked', async (_, does, after) => {
+    const cancel = new AbortController()
+    const take = pointing(personOnStage('changed'))
+    if (after === 0) does(cancel)
+    else made.between = (kept) => void (kept === after && does(cancel))
+    await expect(filmTake(take, { ...asked, signal: cancel.signal })).rejects.toBeDefined()
+    expect(useUI.getState().filmHover).toBeNull()
+  })
+
+  it('writes the hover of the film 0 times where the tools of the canvas are not asked for, and for a take that holds no such track: each is the film of the take without it, draw for draw', async () => {
+    const writes = writesOf('filmHover')
+    const bare = personOnStage('changed')
+    await filmTake(bare, { kind })
+    const [plain, plainKept] = [made.renders, made.kept.splice(0)]
+    await filmTake(pointing(bare), { kind })
+    expect([made.renders - plain, made.kept.splice(0)]).toEqual([plain, plainKept])
+    await filmTake(bare, asked)
+    expect([made.renders - 2 * plain, made.kept.splice(0)]).toEqual([plain, plainKept])
+    expect(writes.count()).toBe(0)
+    expect(new Set([...made.keptHover, ...made.learntHover])).toEqual(new Set([null]))
+  })
+
+  it('draws the stage at the most once more a picture for a take whose hover changes at every picture', async () => {
+    const bare = personOnStage('changed')
+    await filmTake(bare, asked)
+    const plain = made.renders
+    const busy: Take = { ...bare, hover: Array.from({ length: bare.length }, (_, ms) => ({ ms, is: { nodeId: ms % 2 === 0 ? 'crane' : 'dock', edgeId: null, loopId: null } })) }
+    await filmTake(busy, asked)
+    const pictures = planTakeFilm(bare.length, CANVAS, asked).frames + (kind === 'gif' ? made.gifLearns : 0)
+    const more = made.renders - 2 * plain
+    expect(more).toBeGreaterThan(0)
+    expect(more).toBeLessThanOrEqual(pictures)
+  })
+
+  it.each<[string, (cancel: AbortController) => void, boolean]>([
+    ['runs to its end', () => undefined, true],
+    ['is stopped', (cancel) => void (made.between = (kept) => void (kept === 3 && cancel.abort())), false],
+    ['fails', () => void (made.failsAt = 2), false],
+  ])('writes what the person points at and the loop that they picked 0 times where the film %s: the same before, at every picture and after', async (_, does, ends) => {
+    const take = pointing(personOnStage('changed'))
+    // A shape that every state of the take holds: nothing has cause to let go of it.
+    useUI.setState({ hoveredNodeId: 'crane', hoveredEdgeId: null, pickedHomeLoopId: null })
+    const writes = writesOf('hoveredNodeId', 'hoveredEdgeId', 'pickedHomeLoopId')
+    const cancel = new AbortController()
+    does(cancel)
+    const film = filmTake(take, { ...asked, signal: cancel.signal })
+    await (ends ? film : expect(film).rejects.toBeDefined())
+    expect(writes.count()).toBe(0)
+    const { hoveredNodeId, hoveredEdgeId, pickedHomeLoopId, filmHover } = useUI.getState()
+    expect({ hoveredNodeId, hoveredEdgeId, pickedHomeLoopId, filmHover }).toEqual({ hoveredNodeId: 'crane', hoveredEdgeId: null, pickedHomeLoopId: null, filmHover: null })
   })
 })
 

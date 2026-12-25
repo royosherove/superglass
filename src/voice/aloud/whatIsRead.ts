@@ -50,7 +50,7 @@ function linesOf(block: AnswerBlock): string[] {
  * that end within them. The cut is at a blank outside square brackets: an id in brackets, an address and a link
  * hold no other blank, so none is cut in two and said by its half. Where no such blank stands, nothing is handed over.
  */
-function beginningOf(line: string): string {
+export function beginningOf(line: string): string {
   if (line.length <= MOST_OF_A_LINE) return line
   let cut = 0
   let inBrackets = false
@@ -106,7 +106,8 @@ function cutAtAWord(text: string, most: number): string {
   return ended(text.slice(0, space > 0 ? space : most))
 }
 
-export function whatIsRead(turnEnded: 'done' | 'failed' | 'stopped', answer: readonly AnswerBlock[]): string | null {
+/** `allOfIt` is false where the blocks are the beginning of a longer answer: `THE_REST` is said then, however few they are. */
+export function whatIsRead(turnEnded: 'done' | 'failed' | 'stopped', answer: readonly AnswerBlock[], allOfIt = true): string | null {
   if (turnEnded === 'stopped') return null
   const { lines, whole } = beginning(answer)
   const sentences = lines
@@ -115,6 +116,6 @@ export function whatIsRead(turnEnded: 'done' | 'failed' | 'stopped', answer: rea
     .flatMap(sentencesOf)
   if (sentences.length === 0) return null
   const all = sentences.join(' ')
-  if (whole && sentences.length <= MOST_SENTENCES && all.length <= MOST_LETTERS) return all
+  if (allOfIt && whole && sentences.length <= MOST_SENTENCES && all.length <= MOST_LETTERS) return all
   return `${cutAtAWord(sentences.slice(0, MOST_SENTENCES).join(' '), MOST_LETTERS)} ${THE_REST}`
 }

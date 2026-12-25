@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- A saved recording can show what you pointed at. While you record, rest the pointer on a shape or
+  a connector, or click a loop to pick it; press "Save…" and, in the Export window, turn on the
+  tick Handles (it reads Handles and grid for a drawing that shows its grid). The video then
+  shows the highlight of the shape or the connector for as long as the pointer rested on it, and
+  the picked loop in the colour of a selection with the dashed ring round the shape it starts
+  from. The tick is offered for such a recording even where nothing was selected. A recording
+  made before this holds none of it. A video still does not show the handles of a picked loop,
+  the cube of the 3D view, or the bars and menus of the app.
+- The example "A bike share's data flows, with trust boundaries" opens so that every name and
+  sign can be read: the id of each mark, and of each row of its three legends, stands beside it.
+  The legends stand side by side under the drawing, clear of the control in the lower left corner
+  of the window. A copy of the example that you saved before opens as you saved it.
+- If you started the server with your own ElevenLabs key, ElevenLabs can now read the agent's last
+  answer to you: open the list of commands, type "eleven" and run "Have ElevenLabs read the last
+  answer". The first lines of that one answer are sent when you press, and a line that looks like a
+  secret is left out. Nothing is sent by itself, while you present or record, or for an answer you
+  did not ask for yourself. Quiet on the sign stops it.
 - A diagram file can say that the label of a connector has no background: `"textBackground": "none"`
   in the style of the connector. The words then stand straight on the page and the gap in the line
   stays. Saved SVG, PDF, PowerPoint and 3D model files still draw the background.
@@ -133,9 +150,8 @@
   the flat view and in 3D, and in an SVG, a PDF and a 3D model file. On a slide the title keeps its
   place. A zone with no corner radius, or with a radius up to the usual 14, does not change.
 - Start the server with your own ElevenLabs key in `SUPERGLASS_ELEVENLABS_API_KEY` and it can have a line
-  of text read aloud by ElevenLabs (`POST /api/voice/aloud`). The app itself does not use the voice
-  yet. Without the key nothing leaves your computer. SECURITY.md says what is sent and what ElevenLabs
-  keeps.
+  of text read aloud by ElevenLabs (`POST /api/voice/aloud`). Without the key nothing leaves your
+  computer. SECURITY.md says what is sent and what ElevenLabs keeps.
 - Ask your agent to raise a layer so that you can look under it: "raise the Data layer", "a bit
   higher", "let it down again", "put all the layers back". In the 3D view the layer goes up one
   step with the layers above it, as with Raise layer, and the agent tells you how far it is raised.

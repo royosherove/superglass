@@ -1,5 +1,6 @@
 import type { ArchDocument, CameraPose, ID, Projection, Selection } from '../model/types'
 import type { FlowSnapshot } from '../sim/engine'
+import type { Hover } from '../store/canvasToolsHidden'
 import { sameRest } from './takeLooking'
 import type { LookRest, TakeHead } from './takeLooking'
 
@@ -22,6 +23,9 @@ import type { LookRest, TakeHead } from './takeLooking'
  * Of the commands a take holds which were chosen while it ran: the id of each with its time, and whether a key
  * ran it (./takeCommands.ts). It holds no title, not the key, and nothing of the menu or the bar it was chosen
  * in. A take that is kept writes them as a track of its own (./takeWritten.ts).
+ *
+ * Of what a hand points at a take holds which shape and which connector were under the pointer and which loop
+ * was picked: three ids at each change, or none (./takeHover.ts). It holds no name, no text and no place.
  *
  * Pure: `stateAt` is the one place that says what a take shows at a time.
  */
@@ -122,6 +126,12 @@ export interface Take {
    * it). None in a take in which no command was chosen, and in one that was made before they were noted.
    */
   readonly commands?: ReadonlyArray<At<TakeCommand>>
+  /**
+   * The shape and the connector under the pointer and the picked loop, in the order of their time, in whole
+   * milliseconds (./takeHover.ts reads it). None in a take in which nothing came under the pointer and no loop
+   * was picked, and in one that was made before they were noted.
+   */
+  readonly hover?: ReadonlyArray<At<Hover>>
   /** From the press to Stop, in milliseconds. */
   readonly length: number
   /** It ended by itself at `TAKE_MOST_MS`. */

@@ -924,6 +924,8 @@ const WAYS: AgentWayTable['ways'] = {
   'voice.listen': { person: 'browser' },
   // Whether the answers of the agent are read aloud is kept by this browser alone.
   'voice.aloud': { person: 'hand' },
+  // What is sent to a speech service goes at a press of the person, one answer at a time.
+  'voice.answerOnce': { person: 'hand' },
   // The action "open" puts one of six windows on the page of the person, by the door of the command. It does less
   // than the command: it never closes a window (the commands of the shortcuts, of the list of tutorials and of
   // Settings are switches: the same command closes the window again); it opens over no window that stands; and

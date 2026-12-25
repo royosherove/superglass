@@ -1,5 +1,5 @@
 import type { ID } from '../../model/types'
-import { shapeDrawnSelected } from '../../store/canvasToolsHidden'
+import { shapeDrawnHovered, shapeDrawnSelected } from '../../store/canvasToolsHidden'
 import { useShapeFaint, useShapeInert, useStartsStandOut } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 
@@ -26,12 +26,12 @@ export const IDLE_FLAGS: Omit<NodeFlags, 'faint'> = { hovered: false, selected: 
 
 /**
  * Hover and selection belong to the editor, so during a capture (`exporting`) no shape is either; but for the
- * film of a recording that asked to show the tools of the canvas, in which a shape is selected where the film
- * laid it (`shapeDrawnSelected`). That is decided inside the selectors: a capture starting or ending re-renders the
+ * film of a recording that asked to show the tools of the canvas, in which a shape is selected, and under the
+ * pointer, where the film laid it (`shapeDrawnSelected`, `shapeDrawnHovered`). That is decided inside the selectors: a capture starting or ending re-renders the
  * shapes that were hovered or selected, not every shape of the diagram.
  */
 export function useNodeFlags(id: ID, layerId: ID): NodeFlags {
-  const hovered = useUI((s) => !s.exporting && s.hoveredNodeId === id)
+  const hovered = useUI((s) => shapeDrawnHovered(s, id))
   const selected = useUI((s) => shapeDrawnSelected(s, id))
   const start = useStartsStandOut(id)
   const faint = useShapeFaint(id, layerId)

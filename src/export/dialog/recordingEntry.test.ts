@@ -450,6 +450,62 @@ describe('the tick of the tools of the canvas for a take that holds a selected s
     expect(kept()).toEqual({ kind: 'webm', size: 'recorded', canvasTools: true })
   })
 
+  /** A take in which the pointer rested on a shape, on a connector, or a loop was picked, and nothing was selected. */
+  const hovering = (is: { nodeId: string | null; edgeId: string | null; loopId: string | null }, drawing = BARE): Take => ({ ...stillTake(drawing), hover: [{ ms: 100, is }] })
+  const NOTHING_POINTED_AT = { nodeId: null, edgeId: null, loopId: null }
+  const ON_SILO = { ...NOTHING_POINTED_AT, nodeId: 'silo' }
+  const HANDLES_HINT_WITH_HOVER = 'Draws the highlight and handles of what you pointed at or selected.'
+  const BOTH_HINT_WITH_HOVER = 'Draws the grid, and highlights what you pointed at or selected.'
+
+  it.each([
+    ['no grid, nothing selected', false, false, 'Handles', HANDLES_HINT_WITH_HOVER],
+    ['no grid, something selected', false, true, 'Handles', HANDLES_HINT_WITH_HOVER],
+    ['a grid, nothing selected', true, false, 'Handles and grid', BOTH_HINT_WITH_HOVER],
+    ['a grid, something selected', true, true, 'Handles and grid', BOTH_HINT_WITH_HOVER],
+  ])('keeps its word and names in its hint what was pointed at, for a take that holds a hover with %s', (_, grid, selected, word, hint) => {
+    expect(toolsTickSays(grid, selected, true)).toEqual({ word, hint })
+    expect(toolsTickSays(grid, selected, true)).toBe(toolsTickSays(grid, selected, true))
+  })
+
+  it('says the two new hints in 67 and 63 letters, no longer than the longest hint of the window', () => {
+    expect([HANDLES_HINT_WITH_HOVER.length, BOTH_HINT_WITH_HOVER.length]).toEqual([67, 63])
+  })
+
+  it.each([
+    ['a shape that was under the pointer', hovering(ON_SILO)],
+    ['a connector that was under the pointer', hovering({ ...NOTHING_POINTED_AT, edgeId: 'chute' })],
+    ['a picked loop', hovering({ ...NOTHING_POINTED_AT, loopId: 'refill' })],
+    ['a shape that was under the pointer, on a drawing that showed its grid', hovering(ON_SILO, yard())],
+  ])('goes into the film of a take that holds %s and nothing selected, and the browser keeps it under the word that the tick Grid is kept by', async (_, take) => {
+    const asked = saves()
+    inHand(take)
+    await saveRecording({ kind: 'gif', size: 'recorded' })
+    useRecordingEntry.getState().setCanvasTools(true)
+    await saveRecording({ kind: 'gif', size: 'fullHd' })
+    expect(asked).toEqual([
+      { kind: 'gif', size: 'recorded' },
+      { kind: 'gif', size: 'fullHd', canvasTools: true },
+    ])
+    expect(JSON.stringify(kept())).toBe(JSON.stringify({ kind: 'gif', size: 'fullHd', canvasTools: true }))
+  })
+
+  it('is on for a take that holds a hover alone where the browser kept the tick on: one tick, one kept word', async () => {
+    const asked = saves()
+    useExportSettings.getState().keepRecording({ kind: 'webm', size: 'recorded', canvasTools: true })
+    inHand(hovering(ON_SILO))
+    await saveRecording({ kind: 'webm', size: 'recorded' })
+    expect(asked).toEqual([{ kind: 'webm', size: 'recorded', canvasTools: true }])
+  })
+
+  it('is no part of the film of a take whose hover holds only that the pointer left, on a drawing with no grid, and what the browser held of it stays', async () => {
+    const asked = saves()
+    useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd', canvasTools: true })
+    inHand(hovering(NOTHING_POINTED_AT))
+    await saveRecording({ kind: 'webm', size: 'recorded' })
+    expect(asked).toEqual([{ kind: 'webm', size: 'recorded' }])
+    expect(kept().canvasTools).toBe(true)
+  })
+
   it('is no part of the film of a take that holds only that a selection was let go, on a drawing with no grid, and what the browser held of it stays', async () => {
     const asked = saves()
     useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd', canvasTools: true })

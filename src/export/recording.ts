@@ -5,9 +5,11 @@ import type { Replay } from '../record/player'
 import { drawMark, holdsPointer, markAt } from '../record/pointerMark'
 import { stateAt } from '../record/take'
 import type { Take, TakeMoment } from '../record/take'
+import { hoverAt } from '../record/takeHover'
 import { selectedAt } from '../record/takeSelected'
 import { bridge } from '../scene/bridge'
 import { loadPlateFonts } from '../scene/factory/plate'
+import type { Hover } from '../store/canvasToolsHidden'
 import { useUI } from '../store/uiStore'
 import { MODES, RECORDINGS_COMMAND } from '../ui/modes/words'
 import { NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, STAGE_IS_HELD } from '../ui/record/recordWords'
@@ -248,8 +250,9 @@ function asClip(plan: TakeFilmPlan): VideoPlan {
  * Makes the film of `take` in the kind and size asked for (an MP4 as recorded where nothing is said): one video
  * track and no sound, or a GIF that loops. With `pointer` it shows the pointer of the take as a drawn arrow, with
  * a ring at a press; a take that holds no pointer gives the film that it gives without. With `canvasTools` it
- * shows the grid where the drawing of the take showed its grid, and the outline and the handles of what the take
- * held selected. With `labels` it writes, on a panel at the bottom of each picture in which a phase held the
+ * shows the grid where the drawing of the take showed its grid, the outline and the handles of what the take
+ * held selected, the highlight of the shape or the connector that was under the pointer, and the picked loop in
+ * the colour of a selection with the ring of its shape. With `labels` it writes, on a panel at the bottom of each picture in which a phase held the
  * stage, the name of that phase and its place among the phases, and in the pictures after a command was chosen
  * the title of that command and its group; a take that says no label gives the film that it gives without. Rejects with a sentence where the take is no film of that kind, where
  * this browser cannot write the kind, where another drawing has taken the stage since the press or
@@ -289,15 +292,15 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
       let replay: Replay | null = null
       /**
        * The capture ends, then the loan; the flag of a capture is off as before the film (the capture found it
-       * set by the loan, and sets it so again as it ends), and no later capture shows the tools of the canvas
-       * or a selection of this film.
+       * set by the loan, and sets it so again as it ends), and no later capture shows the tools of the canvas,
+       * a selection or a hover of this film.
        */
       const back = (): void => {
         session?.end()
         replay?.end()
         const ui = useUI.getState()
         if (ui.exporting) ui.setExporting(false)
-        if (ui.filmShowsTools || ui.filmSelection) useUI.setState({ filmShowsTools: false, filmSelection: null })
+        if (ui.filmShowsTools || ui.filmSelection || ui.filmHover) useUI.setState({ filmShowsTools: false, filmSelection: null, filmHover: null })
       }
       try {
         over.signal.throwIfAborted()
@@ -320,6 +323,8 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
           let last: TakeMoment | null = null
           /** What the picture before showed as selected; null in a film that shows none. */
           let lastSelected: Selection | null = null
+          /** What the picture before showed as under the pointer and as the picked loop; null in a film that shows none. */
+          let lastHover: Hover | null = null
           /**
            * The stage shows the take at `ms` and is drawn, and `seconds` of the data flow pass with the picture;
            * with `anew` the flow starts at the press again first. Nothing is awaited after the drawing: the
@@ -328,12 +333,16 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
           const draw = async (ms: number, seconds: number, anew = false): Promise<void> => {
             const moment = stateAt(take, ms)
             const selected = canvasTools && take.selection ? selectedAt(take, ms) : null
-            // A selection that came is kept as a state that came: its outline and its handles stand a frame later.
-            const came = last === null || moment.state !== last.state || moment.look !== last.look || selected !== lastSelected
+            const hover = canvasTools && take.hover ? hoverAt(take, ms) : null
+            // A selection or a hover that came is kept as a state that came: its outline, its handles and its ring stand a frame later.
+            const came = last === null || moment.state !== last.state || moment.look !== last.look || selected !== lastSelected || hover !== lastHover
             last = moment
             lastSelected = selected
+            lastHover = hover
             loan.at(ms, anew)
             if (selected && useUI.getState().filmSelection !== selected) useUI.setState({ filmSelection: selected })
+            // The film lays its own field: what the person points at and the loop that they picked are never written here.
+            if (hover && useUI.getState().filmHover !== hover) useUI.setState({ filmHover: hover })
             // React commits what the state brought, and the page takes a press or a key.
             await video.breathe()
             over.signal.throwIfAborted()

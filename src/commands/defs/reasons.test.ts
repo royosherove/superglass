@@ -47,8 +47,9 @@ import { told } from '../../tutorials/running'
 import { NO_PHASES } from '../../ui/phases/words'
 import { runStandsAtStop } from '../../factory/breakStop'
 import { watchInSight } from '../../ui/runWatch/windowKept'
+import { agent } from '../../ui/agent/agent'
 import { canReadAloud } from '../../ui/voice/voice'
-import { NO_BOX, NO_VOICE_HERE } from '../../ui/voice/words'
+import { ANSWER_NOT_SENT, NO_BOX, NO_VOICE_HERE } from '../../ui/voice/words'
 import { isUsual, larger } from '../../ui/settings/textSizeChoice'
 import { textSizeInUse } from '../../ui/settings/textSizeChoices'
 import { NO_DECISIONS } from '../../ui/decisions/words'
@@ -201,6 +202,9 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [new RegExp(`^${NO_BOX.localOnly}$`), () => useRemote.getState().documentId === null && !inPractice()],
   // "Read the agent's answers aloud" (src/ui/voice/commands.ts): greyed where the browser has no voice made on this computer.
   [new RegExp(`^${NO_VOICE_HERE}$`), () => !canReadAloud()],
+  // "Have ElevenLabs read the last answer" (src/ui/voice/commands.ts): greyed where the chat of the drawing on the stage has no answer, and while a talk is presented.
+  [new RegExp(`^${ANSWER_NOT_SENT.none}$`), () => (agent.store.getState().chats[useRemote.getState().documentId ?? '']?.turns.length ?? 0) === 0],
+  [new RegExp(`^${ANSWER_NOT_SENT.presenting}$`), () => useUI.getState().presenting],
   // "Copy the decisions as text" (src/ui/decisions/commands.ts): nothing to copy until the drawing has a decision.
   [new RegExp(`^${NO_DECISIONS}$`), () => decisionsOf(doc()).length === 0],
   // A mark's commands (src/ui/workMark/commands.ts): a colour for every source at once, and every mark taken away.

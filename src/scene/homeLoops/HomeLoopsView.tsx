@@ -8,6 +8,7 @@ import { homeLoopsOf } from '../../model/homeLoop'
 import type { Color, ID } from '../../model/types'
 import { getDoc, useDoc } from '../../store/docStore'
 import { useShapesShown } from '../../store/selectors'
+import { loopDrawnPicked } from '../../store/canvasToolsHidden'
 import { useUI } from '../../store/uiStore'
 import { useLoopArch } from '../../ui/settings/loopArchChoices'
 import { PICK_MARGIN, PICK_PX } from '../edges/EdgeHit'
@@ -119,17 +120,19 @@ export function HomeLoopsView() {
     })
     return () => interaction.setHomeLoopProbe(null)
   }, [drawn, texts, get])
-  const picked = useUI((s) => s.pickedHomeLoopId)
+  // Picked as the canvas draws it now: at work by the person, in a capture only where the film of a recording
+  // laid it. In front of a room no loop is the mark of a pick.
+  const picked = useUI((s) => (s.presenting ? null : loopDrawnPicked(s)))
   const lit = useVisuals((s) => s.litHomeLoopId)
-  // While presenting the stage is for an audience, as a capture is: the marks of the editor are not drawn.
+  // While presenting the stage is for an audience, as a capture is: the loop that the pointer lights is not marked.
   const plain = useUI((s) => s.presenting || s.exporting)
   // The loop whose end is carried away by its handle is drawn by the ghost of that drag alone; the others stay as they lie.
   const carried = useVisuals((s) => (s.homeLoopDraft?.carried?.at ? s.homeLoopDraft.carried.loopId : null))
   // Kept while the document and what is shown stand: a pick lays out nothing anew.
   const toDraw = useMemo(() => loopsToDraw(doc, laidHomeLoops(doc, shown), DEPTH_SLOTS, arched).filter((one) => one.id !== carried), [doc, shown, arched, carried])
   // The one writer of the arrays: taking the same loops and the same mark a second time writes nothing.
-  const marked = (id: ID | null, colorOn: (background: string) => Color) => (id === null || plain ? null : { id, color: colorOn(doc.settings.background) })
-  drawn.take(toDraw, marked(picked, selectionColor), marked(lit, hoverColor))
+  const marked = (id: ID | null, colorOn: (background: string) => Color) => (id === null ? null : { id, color: colorOn(doc.settings.background) })
+  drawn.take(toDraw, marked(picked, selectionColor), marked(plain ? null : lit, hoverColor))
   return (
     // Where each drawn loop stands hangs on the group, for whoever asks the scene what it draws.
     <group name="home-loops" userData={{ homeLoopsDrawn: drawn.standing }}>

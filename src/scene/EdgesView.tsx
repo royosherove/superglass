@@ -55,8 +55,8 @@ import { useRim } from './inside/rimState'
  * its group (docs/design/ai-factory-spec.md 6.2): each connector's own business too, read every frame from
  * the stage contract and from nowhere else. Three things are said from here: that a run is being captured, so
  * that a connector has the halo of its glow ready before the first frame of a recording; that the stage is
- * bare (a capture, or presenting), so that no connector is drawn as the mark of the pointer (what is drawn as
- * selected each connector asks of store/canvasToolsHidden.ts);
+ * bare (a capture, or presenting), so that the pointer on a connector of which one end is shown is not marked
+ * (what is drawn as selected, and as under the pointer, each whole connector asks of store/canvasToolsHidden.ts);
  * and which interface is open, because in AI factory a thin line stays thinner than a heavier one however far
  * the view is zoomed out (edges/look.ts).
  *

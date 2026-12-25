@@ -1,5 +1,6 @@
 import { useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
+import { canvasToolsFilmed } from '../store/canvasToolsHidden'
 import { useUI } from '../store/uiStore'
 import { Handles } from './handles/Handles'
 import { attachInteraction } from './interaction/controller'
@@ -28,6 +29,7 @@ import { DragCard } from './layerRaise/DragCard'
 export function InteractionLayer() {
   const canvas = useThree((s) => s.gl.domElement)
   const exporting = useUI((s) => s.exporting)
+  const filmed = useUI(canvasToolsFilmed)
   const stage = useMemo(
     () => canvas.closest<HTMLElement>('[data-testid="stage"]') ?? canvas.parentElement,
     [canvas],
@@ -57,6 +59,8 @@ export function InteractionLayer() {
           <DropIntoPlate />
         </>
       )}
+      {/* The film of a recording that asked for the tools of the canvas shows the ring of the loop that it laid as picked, and no other of these. */}
+      {filmed && <HomeRings />}
     </>
   )
 }

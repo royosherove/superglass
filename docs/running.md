@@ -356,7 +356,8 @@ http://127.0.0.1:8080/inference; a server started with `--host` on another addre
 large Whisper wants a graphics card (speaches' real-time needs CUDA).
 
 Read aloud: a server started with SUPERGLASS_ELEVENLABS_API_KEY set to your own key for ElevenLabs can have a
-line of text spoken by ElevenLabs ([api.md](api.md#speech)); no button of the app asks for it. Unset, nothing
+line of text spoken by ElevenLabs ([api.md](api.md#speech)). The app asks for it only when you run “Have
+ElevenLabs read the last answer” from the list of commands ([agent.md](agent.md)). Unset, nothing
 is sent. SUPERGLASS_ELEVENLABS_URL names another server of ElevenLabs or a port of this computer
 (http://127.0.0.1:<port>); unset, it is https://api.elevenlabs.io.
 [SECURITY.md](../SECURITY.md#what-it-calls-outside-your-computer) says what is sent and what ElevenLabs keeps.

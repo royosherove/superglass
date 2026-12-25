@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { CANCEL, DISCARD, RECORD, RECORD_CORNER, SAVE, SAVING_STOPPED, STOP } from '../src/ui/record/recordWords.ts'
-import { onPage, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { homeLoopCount, homeLoopSeenClear, onPage, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
 
 /*
@@ -20,7 +20,9 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * the tick Phase name, offered for a take in which a phase held the stage, a film holds the panel of a label in
  * the pictures in which the phase held. For a take in which commands were chosen and every phase was shown the
  * same tick reads Commands: a film then holds the panel in the pictures after a command was chosen, from a row
- * of the menu or from the list of commands.
+ * of the menu or from the list of commands. For a take in which the pointer rested on a shape or on a connector,
+ * or a loop was picked, the tick Handles is offered too: a film then holds the highlight of what was under the
+ * pointer and the picked loop in the ink of a selection, in the pictures of those moments.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -581,8 +583,26 @@ test('Grid is a tick under Pointer, off at first: a GIF saved with it holds the 
   const errors = await openApp(page, BASIC)
   await viewAtRest(page)
   await page.evaluate((ink) => window.__app.useDoc.getState().updateSettings({ gridColor: ink }), GRID_INK)
-  // The pointer moves and presses nothing: no shape is selected in this take, and the tick is of the grid alone.
-  await take(page, 700, false)
+  // The pointer moves over empty ground and presses nothing: nothing is selected and nothing is pointed at in this
+  // take, and the tick is of the grid alone.
+  const ground = (await page.locator('canvas').first().boundingBox())!
+  await tab(page, RECORD).click()
+  await corner(page).getByRole('button', { name: RECORD }).click()
+  await expect(corner(page).getByRole('button')).toHaveText(new RegExp(`^${STOP}\\d:\\d\\d$`))
+  await page.mouse.move(ground.x + ground.width / 2, ground.y + ground.height - 40)
+  await page.mouse.move(ground.x + ground.width / 2 + 60, ground.y + ground.height - 50, { steps: 4 })
+  await page.mouse.move(ground.x + ground.width / 2 + 120, ground.y + ground.height - 60, { steps: 4 })
+  await page.waitForTimeout(700)
+  await corner(page).getByRole('button', { name: STOP }).click()
+  await expect.poll(() => reads(page)).toEqual(HELD)
+  await viewAtRest(page)
+  expect(
+    await page.evaluate(async () => {
+      const { useTake } = await import('/src/record/takeSession.ts' as string)
+      const taken = useTake.getState().take as { pointer?: unknown[]; hover?: unknown[]; selection?: unknown[] } | null
+      return [(taken?.pointer?.length ?? 0) > 0, taken?.hover === undefined, taken?.selection === undefined]
+    }),
+  ).toEqual([true, true, true])
 
   const tick = exportWindow(page).getByRole('switch', { name: 'Grid', exact: true })
   const pointer = exportWindow(page).getByRole('switch', { name: 'Pointer', exact: true })
@@ -644,6 +664,28 @@ function inkNear(picture: Picture, ink: string, at: { x: number; y: number }, re
   return pixels
 }
 
+/**
+ * How many pixels of a picture, within `reach` pixels of a place, are drawn clearly nearer to `ink` (a colour as
+ * #rrggbb) than the same pixels of `bare`, the same picture of a film without the mark. A thin line is blended
+ * with what lies under it: it is read by where its colour went, not by the ink itself.
+ */
+function inkedBeside(picture: Picture, bare: Picture, ink: string, at: { x: number; y: number }, reach: number): number {
+  const wanted = [1, 3, 5].map((from) => Number.parseInt(ink.slice(from, from + 2), 16))
+  let pixels = 0
+  for (let y = Math.max(0, Math.round(at.y - reach)); y < Math.min(picture.height, at.y + reach); y += 1) {
+    for (let x = Math.max(0, Math.round(at.x - reach)); x < Math.min(picture.width, at.x + reach); x += 1) {
+      const from = (y * picture.width + x) * 4
+      const way = wanted.map((channel, which) => channel - bare.data[from + which])
+      const whole = way.reduce((sum, step) => sum + step * step, 0)
+      // Where the ink is what stood there, nothing can be said.
+      if (whole < 60 * 60) continue
+      const gone = way.reduce((sum, step, which) => sum + step * (picture.data[from + which] - bare.data[from + which]), 0)
+      if (gone / whole > 0.4) pixels += 1
+    }
+  }
+  return pixels
+}
+
 /** The colour of a selection on the drawing of the page, as #rrggbb. */
 const inkOfSelection = (page: Page): Promise<string> =>
   page.evaluate(async () => {
@@ -694,7 +736,8 @@ test('Handles is the word of the tick for a take in which a shape was selected: 
   await openOnTake(page)
   await kind(page, 'gif').click()
   await expect(tick).not.toBeChecked()
-  await expect(exportWindow(page).getByText('Draws the highlight and handles of what you selected.')).toBeVisible()
+  // The pointer rested on what it then selected: the hint names what was pointed at too.
+  await expect(exportWindow(page).getByText('Draws the highlight and handles of what you pointed at or selected.')).toBeVisible()
   await expect(exportWindow(page).getByRole('switch', { name: 'Grid', exact: true })).toHaveCount(0)
   const without = await savedFilm(page)
   expect(await mine()).toEqual([other])
@@ -802,7 +845,8 @@ test('Handles is offered for a take in which a connector alone was selected: a G
   await openOnTake(page)
   await kind(page, 'gif').click()
   await expect(tick).not.toBeChecked()
-  await expect(exportWindow(page).getByText('Draws the highlight and handles of what you selected.')).toBeVisible()
+  // The pointer rested on what it then selected: the hint names what was pointed at too.
+  await expect(exportWindow(page).getByText('Draws the highlight and handles of what you pointed at or selected.')).toBeVisible()
   await expect(exportWindow(page).getByRole('switch', { name: 'Grid', exact: true })).toHaveCount(0)
   const without = await savedFilm(page)
   expect(await mine()).toEqual([held.id])
@@ -843,5 +887,151 @@ test('Handles is offered for a take in which a connector alone was selected: a G
   await openOnTake(page)
   await expect(tick).toBeChecked()
   expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('superglass.export') ?? '{}') as { recording?: unknown }).recording)).toEqual({ kind: 'gif', size: 'recorded', canvasTools: true })
+  expect(errors).toEqual([])
+})
+
+const LOOPS = 'app=basic&sample=loops-through&mode=2d&shell=lean'
+
+test('Handles is offered for a take in which the pointer rested on a shape and on a connector and a loop was picked, though nothing was selected: a GIF saved with it holds the ink of the highlight at that shape and on that connector in the pictures of the moments at which the pointer rested there, and the ink of a selection on the picked loop from the pick on; a GIF saved without it holds none; a take in which nothing was pointed at offers no such tick (the case reads modules of the sources inside the page)', async ({ page }) => {
+  const errors = await openApp(page, LOOPS)
+  await viewAtRest(page)
+  // No grid on the drawing: the tick is of what was pointed at alone.
+  await page.evaluate(() => window.__app.useDoc.getState().updateSettings({ showGrid: false }))
+  const toolsTick = exportWindow(page).getByRole('switch', { name: 'Handles', exact: true })
+  const record = async (during: () => Promise<void>): Promise<void> => {
+    await tab(page, RECORD).click()
+    await corner(page).getByRole('button', { name: RECORD }).click()
+    await expect(corner(page).getByRole('button')).toHaveText(new RegExp(`^${STOP}\\d:\\d\\d$`))
+    await during()
+    await corner(page).getByRole('button', { name: STOP }).click()
+    await expect.poll(() => reads(page)).toEqual(HELD)
+    await viewAtRest(page)
+  }
+
+  // A take in which the pointer never comes onto the canvas: no film of it can show a tool, and no tick of the tools is offered.
+  await record(() => page.waitForTimeout(500))
+  await openOnTake(page)
+  await kind(page, 'gif').click()
+  await expect(exportButton(page)).toBeVisible()
+  await expect(toolsTick).toHaveCount(0)
+  await expect(exportWindow(page).getByRole('switch', { name: 'Grid', exact: true })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await corner(page).getByRole('button', { name: DISCARD }).click()
+
+  const inks: { highlight: string; selection: string } = await page.evaluate(async () => {
+    const { hoverColor, selectionColor } = await import('/src/model/colors.ts' as string)
+    const background = window.__app.useDoc.getState().doc.settings.background
+    return { highlight: hoverColor(background), selection: selectionColor(background) }
+  })
+  const stage = (await page.locator('canvas').first().boundingBox())!
+  const inPicture = (on: { x: number; y: number }) => ({ x: on.x - stage.x, y: on.y - stage.y })
+  const apart = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y))
+  // The loop, by the table of the stage, at a place where it is seen clear of every shape.
+  await expect.poll(() => homeLoopCount(page)).toBeGreaterThan(0)
+  const loopIds: string[] = await page.evaluate(() => {
+    const all = (window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): { userData: { homeLoopsDrawn?: Map<string, unknown> } } | undefined }).getObjectByName('home-loops')
+    return [...(all?.userData.homeLoopsDrawn?.keys() ?? [])]
+  })
+  const loop = loopIds[0]
+  const [onLoop] = await homeLoopSeenClear(page, loop, 'line')
+  expect(onLoop).toBeDefined()
+  // The connector, at the middle of its longest leg, and the shape, each away from the other and from the loop.
+  const middles: Array<{ id: string; at: { x: number; z: number } }> = await page.evaluate(async () => {
+    const { getRoutes } = await import('/src/geometry/routing.ts' as string)
+    const doc = window.__app.useDoc.getState().doc
+    const routes = getRoutes(doc) as Map<string, { points: Array<{ x: number; z: number }> }>
+    return Object.keys(doc.edges).flatMap((id) => {
+      const points = routes.get(id)?.points ?? []
+      if (points.length < 2) return []
+      const length = (leg: number) => Math.hypot(points[leg + 1].x - points[leg].x, points[leg + 1].z - points[leg].z)
+      let longest = 0
+      for (let leg = 1; leg < points.length - 1; leg += 1) if (length(leg) > length(longest)) longest = leg
+      const [from, to] = [points[longest], points[longest + 1]]
+      return [{ id, at: { x: (from.x + to.x) / 2, z: (from.z + to.z) / 2 } }]
+    })
+  })
+  const REACH = { shape: 70, line: 12 }
+  const lines: Array<{ id: string; on: { x: number; y: number } }> = []
+  for (const { id, at } of middles) lines.push({ id, on: await onPage(page, at) })
+  const shapes: Array<{ id: string; on: { x: number; y: number } }> = []
+  for (const id of await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes))) shapes.push({ id, on: await shapeOnPage(page, id) })
+  const line = lines.find(({ on }) => apart(on, onLoop) > 4 * REACH.line && shapes.every((shape) => apart(on, shape.on) > 30))!
+  expect(line).toBeDefined()
+  const shape = shapes.find(({ on }) => apart(on, line.on) > 2 * REACH.shape && apart(on, onLoop) > 2 * REACH.shape)!
+  expect(shape).toBeDefined()
+
+  // The take: the pointer rests on the shape, then on the connector, and then a press picks the loop.
+  await record(async () => {
+    await page.waitForTimeout(500)
+    await page.mouse.move(shape.on.x, shape.on.y, { steps: 4 })
+    await page.waitForTimeout(600)
+    await page.mouse.move(line.on.x, line.on.y, { steps: 4 })
+    await page.waitForTimeout(600)
+    await page.mouse.move(onLoop.x, onLoop.y, { steps: 4 })
+    await page.mouse.click(onLoop.x, onLoop.y)
+    await page.waitForTimeout(600)
+  })
+  const track: Array<{ ms: number; shape: string | null; connector: string | null; loop: string | null }> = await page.evaluate(async () => {
+    const { useTake } = await import('/src/record/takeSession.ts' as string)
+    const take = useTake.getState().take as { hover?: Array<{ ms: number; is: { nodeId: string | null; edgeId: string | null; loopId: string | null } }>; selection?: unknown[] } | null
+    if (take?.selection) throw new Error('something was selected in the take')
+    return (take?.hover ?? []).map((entry) => ({ ms: entry.ms, shape: entry.is.nodeId, connector: entry.is.edgeId, loop: entry.is.loopId }))
+  })
+  /** When the take first held what `holds` says, and when it held it no longer. */
+  const moment = (holds: (entry: (typeof track)[number]) => boolean): { came: number; gone: number } => {
+    const first = track.findIndex(holds)
+    expect(first).toBeGreaterThanOrEqual(0)
+    const after = track.findIndex((entry, at) => at > first && !holds(entry))
+    return { came: track[first].ms, gone: after < 0 ? Number.POSITIVE_INFINITY : track[after].ms }
+  }
+  const [onShape, onLine, picked] = [moment((entry) => entry.shape === shape.id), moment((entry) => entry.connector === line.id), moment((entry) => entry.loop === loop)]
+  expect(onShape.gone).toBeLessThanOrEqual(onLine.came)
+  expect(onLine.gone).toBeLessThanOrEqual(picked.came)
+  expect(picked.gone).toBe(Number.POSITIVE_INFINITY)
+
+  await openOnTake(page)
+  await kind(page, 'gif').click()
+  await expect(toolsTick).not.toBeChecked()
+  await expect(exportWindow(page).getByText('Draws the highlight and handles of what you pointed at or selected.')).toBeVisible()
+  await expect(exportWindow(page).getByRole('switch', { name: 'Grid', exact: true })).toHaveCount(0)
+  const without = await savedFilm(page)
+  await openOnTake(page)
+  await toolsTick.focus()
+  await page.keyboard.press('Space')
+  await expect(toolsTick).toBeChecked()
+  const shown = await savedFilm(page)
+
+  const said = gifSaid(shown.bytes)
+  expect(gifSaid(without.bytes)).toEqual(said)
+  keepForALook(without.path, 'hover-off.gif', { ...said, track, shape, line, loop, onLoop })
+  keepForALook(shown.path, 'hover-on.gif', { ...said, track, shape, line, loop, onLoop })
+  /** The first picture of a film that shows what stood from `ms` of the take on: fifteen pictures a second. */
+  const pictureFrom = (ms: number): number => Math.ceil((ms * 15) / 1000)
+  const inked = async (gif: Buffer, index: number, ink: string, on: { x: number; y: number }, reach: number) => inkNear(await pictureOf(page, gif, index), ink, inPicture(on), reach)
+  // The highlight stands at the shape in the pictures of the moment at which the pointer rested on it, and in none before it or after it.
+  const [shapeCame, shapeGone] = [pictureFrom(onShape.came), pictureFrom(onShape.gone)]
+  expect(shapeCame).toBeGreaterThan(0)
+  expect(shapeGone).toBeGreaterThan(shapeCame + 1)
+  expect(await inked(shown.bytes, shapeCame - 1, inks.highlight, shape.on, REACH.shape)).toBe(0)
+  expect(await inked(shown.bytes, shapeCame, inks.highlight, shape.on, REACH.shape)).toBeGreaterThan(100)
+  expect(await inked(shown.bytes, shapeGone - 1, inks.highlight, shape.on, REACH.shape)).toBeGreaterThan(100)
+  expect(await inked(shown.bytes, shapeGone, inks.highlight, shape.on, REACH.shape)).toBe(0)
+  // The film without the tick holds no highlight at the shape.
+  expect(await inked(without.bytes, shapeCame, inks.highlight, shape.on, REACH.shape)).toBe(0)
+  /** A line is thin: its mark is read against the same picture of the film without the tick. */
+  const marked = async (index: number, ink: string, on: { x: number; y: number }) => inkedBeside(await pictureOf(page, shown.bytes, index), await pictureOf(page, without.bytes, index), ink, inPicture(on), REACH.line)
+  // The connector is drawn toward the ink of the highlight in the pictures of the moment at which the pointer rested on it, and in none before it or after it.
+  const [lineCame, lineGone] = [pictureFrom(onLine.came), pictureFrom(onLine.gone)]
+  expect(lineGone).toBeGreaterThan(lineCame + 1)
+  expect(await marked(lineCame - 1, inks.highlight, line.on)).toBe(0)
+  expect(await marked(lineCame, inks.highlight, line.on)).toBeGreaterThan(10)
+  expect(await marked(lineGone - 1, inks.highlight, line.on)).toBeGreaterThan(10)
+  expect(await marked(lineGone, inks.highlight, line.on)).toBe(0)
+  // The picked loop is drawn toward the ink of a selection from the pick to the last picture, and in none before it: the pick that the person still holds at the saving is in no picture.
+  const loopCame = pictureFrom(picked.came)
+  expect(loopCame).toBeLessThan(said.pictures)
+  expect(await marked(loopCame - 1, inks.selection, onLoop)).toBe(0)
+  expect(await marked(loopCame, inks.selection, onLoop)).toBeGreaterThan(8)
+  expect(await marked(said.pictures - 1, inks.selection, onLoop)).toBeGreaterThan(8)
   expect(errors).toEqual([])
 })

@@ -69,8 +69,8 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount())
-  useUI.setState({ pickedHomeLoopId: null, presenting: false })
-  useVisuals.setState({ litHomeLoopId: null })
+  useUI.setState({ pickedHomeLoopId: null, presenting: false, exporting: false, filmShowsTools: false, filmHover: null })
+  useVisuals.setState({ litHomeLoopId: null, homeLoopDraft: null })
   globalThis.IS_REACT_ACT_ENVIRONMENT = undefined
 })
 
@@ -109,6 +109,37 @@ describe('the dashed ring round the home of a loop', () => {
     act(() => useUI.setState({ presenting: true }))
     expect(rings()).toEqual([])
     act(() => useUI.setState({ presenting: false, pickedHomeLoopId: null }))
+    expect(rings()).toEqual([])
+  })
+
+  it('in the film of a recording that asked for the tools of the canvas stands round the home of the loop that the film laid, and of no loop that the person picked or lights', () => {
+    act(() => useUI.getState().pickHomeLoop('toRoute'))
+    act(() => useVisuals.setState({ litHomeLoopId: 'toRoute' }))
+    act(() => useUI.setState({ exporting: true, filmShowsTools: true, filmHover: { nodeId: null, edgeId: null, loopId: 'onward' } }))
+    const [ring, ...more] = rings()
+    expect(more).toEqual([])
+    const { doc } = useDoc.getState()
+    expect(`#${ring.material.color.getHexString()}`).toBe(tintOn('#41e0ff', doc.settings.background))
+    ring.geometry.computeBoundingBox()
+    const { min, max } = ring.geometry.boundingBox as THREE.Box3
+    expect([Math.round((min.x + max.x) / 2), Math.round((min.z + max.z) / 2)]).toEqual([doc.nodes.route.position.x, doc.nodes.route.position.z])
+    // Nothing laid: no ring, whatever the person picked and lights.
+    act(() => useUI.setState({ filmHover: null }))
+    expect(rings()).toEqual([])
+  })
+
+  it.each([
+    ['a loop that the drawing does not hold', 'never-drawn'],
+    ['the id of a shape', 'client'],
+    ['a word that every object has', 'constructor'],
+  ])('in that film there is none, and nothing is thrown, where the film laid %s', (_, loopId) => {
+    act(() => useUI.setState({ exporting: true, filmShowsTools: true, filmHover: { nodeId: null, edgeId: null, loopId } }))
+    expect(rings()).toEqual([])
+  })
+
+  it('in a capture that did not ask there is none, though a loop is picked and one lies laid', () => {
+    act(() => useUI.getState().pickHomeLoop('toRoute'))
+    act(() => useUI.setState({ exporting: true, filmHover: { nodeId: null, edgeId: null, loopId: 'onward' } }))
     expect(rings()).toEqual([])
   })
 })

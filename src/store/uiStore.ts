@@ -3,6 +3,7 @@ import type { NewNodeInput } from '../model/defaults'
 import type { HomeLoopTrip } from '../model/homeLoop'
 import type { ID, Projection, Selection, ShapeKind } from '../model/types'
 import { browserKey, readItem, savedChoice, savedSwitch, saveSwitch, saveText, writeItem } from './browserMemory'
+import type { Hover } from './canvasToolsHidden'
 import { leanInUse } from './shellChoice'
 
 /**
@@ -277,6 +278,8 @@ export interface UIState {
   filmShowsTools: boolean
   /** What that film shows as selected at the picture it draws: ./canvasToolsHidden.ts answers what the canvas draws as selected. Null at rest. */
   filmSelection: Selection | null
+  /** What that film shows as under the pointer and as the picked loop at the picture it draws: ./canvasToolsHidden.ts answers what the canvas then draws so. Null at rest. */
+  filmHover: Hover | null
   toasts: Toast[]
 
   setTool: (tool: Tool) => void
@@ -583,6 +586,7 @@ export const useUI = create<UIState>()((set, get) => ({
   exporting: false,
   filmShowsTools: false,
   filmSelection: null,
+  filmHover: null,
   toasts: [],
 
   setTool: (tool) => set({ tool, placing: tool === 'place' ? get().placing : null }),

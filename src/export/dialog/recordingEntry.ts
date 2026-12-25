@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { holdsPointer } from '../../record/pointerMark'
 import type { Take } from '../../record/take'
+import { takeShowsHover } from '../../record/takeHover'
 import { takeShowsSelected } from '../../record/takeSelected'
 import { saveTake, stopTake, useTake } from '../../record/takeSession'
 import { useUI } from '../../store/uiStore'
@@ -131,19 +132,27 @@ interface TickSays {
   readonly hint: string
 }
 
-/** That tick as it reads by what a film of the take can show: a grid alone, a selected shape or connector alone, or both. */
-const TOOLS_TICK: Record<'grid' | 'handles' | 'both', TickSays> = {
+/**
+ * That tick as it reads by what a film of the take can show: a grid alone, a selected shape or connector alone,
+ * or both; and the same two where the take also holds what the pointer was on or a picked loop: the words
+ * stand, and the hint names what was pointed at too.
+ */
+const TOOLS_TICK: Record<'grid' | 'handles' | 'both' | 'handlesAndHover' | 'bothAndHover', TickSays> = {
   grid: { word: GRID_TICK, hint: GRID_SHOWS },
   handles: { word: 'Handles', hint: 'Draws the highlight and handles of what you selected.' },
   both: { word: 'Handles and grid', hint: 'Draws the grid, and the highlight and handles of what you selected.' },
+  handlesAndHover: { word: 'Handles', hint: 'Draws the highlight and handles of what you pointed at or selected.' },
+  bothAndHover: { word: 'Handles and grid', hint: 'Draws the grid, and highlights what you pointed at or selected.' },
 }
 
 /**
  * The word and the hint of the tick of the tools of the canvas, by whether the drawing of the take showed its
- * grid and whether the take holds a selected shape or connector; null where neither: no film can show a tool,
- * and no tick is offered.
+ * grid, whether the take holds a selected shape or connector, and whether it holds a shape or a connector that
+ * was under the pointer or a picked loop (`hover`: such a take reads as one that holds something selected);
+ * null where none of the three: no film can show a tool, and no tick is offered.
  */
-export function toolsTickSays(grid: boolean, selected: boolean): TickSays | null {
+export function toolsTickSays(grid: boolean, selected: boolean, hover = false): TickSays | null {
+  if (hover) return grid ? TOOLS_TICK.bothAndHover : TOOLS_TICK.handlesAndHover
   if (selected) return grid ? TOOLS_TICK.both : TOOLS_TICK.handles
   return grid ? TOOLS_TICK.grid : null
 }
@@ -188,8 +197,11 @@ const takeHasGrid = (take: Take | null): boolean => take !== null && takeShowsGr
 /** True where the take in hand holds a selected shape or connector. */
 const takeHasSelected = (take: Take | null): boolean => take !== null && takeShowsSelected(take)
 
+/** True where the take in hand holds a shape or a connector that was under the pointer, or a picked loop. */
+const takeHasHover = (take: Take | null): boolean => take !== null && takeShowsHover(take)
+
 /** True where a film of the take in hand can show a tool of the canvas: only then is their tick offered. */
-const takeHasTools = (take: Take | null): boolean => takeHasGrid(take) || takeHasSelected(take)
+const takeHasTools = (take: Take | null): boolean => takeHasGrid(take) || takeHasSelected(take) || takeHasHover(take)
 
 /** True where a phase held the stage in the take in hand. */
 const takeHoldsPhase = (take: Take | null): boolean => take !== null && holdsLabel(take)
@@ -212,10 +224,11 @@ export function usePointerTick(): boolean | null {
 export function useToolsTickSays(): TickSays | null {
   const grid = useTake((s) => takeHasGrid(s.take))
   const selected = useTake((s) => takeHasSelected(s.take))
-  return toolsTickSays(grid, selected)
+  const hover = useTake((s) => takeHasHover(s.take))
+  return toolsTickSays(grid, selected, hover)
 }
 
-/** That tick as the window shows it; null where the drawing of the take in hand never showed its grid and the take holds no selected shape or connector. */
+/** That tick as the window shows it; null where the drawing of the take in hand never showed its grid and the take holds no selected shape or connector, nothing that was under the pointer and no picked loop. */
 export function useGridTick(): boolean | null {
   const has = useTake((s) => takeHasTools(s.take))
   const ticked = useRecordingEntry((s) => s.canvasTools)
