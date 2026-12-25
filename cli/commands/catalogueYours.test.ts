@@ -85,8 +85,9 @@ async function superglass(words: string[], stdin = ''): Promise<Ran> {
 /** Runs `superglass catalogue` with these words. */
 const catalogue = (...args: string[]): Promise<Ran> => superglass(['catalogue', ...args])
 
-/** What a batch says once where it places one shape that has a picture of its own in its pack. */
-const ONE_OUTLINED = '1 shape of an installed pack has a picture of its own in its pack and stands as its outline, with the size, the colours, the label and the data flow of the pack: an operation lays no picture of a pack. A person who adds the shape in the app gets its picture.'
+/** What a batch says once where it places one shape, or two, whose picture in the pack is not written in the artwork format. */
+const ONE_OUTLINED = '1 shape of an installed pack stands as its outline, with the size, the colours, the label and the data flow of the pack, though its pack brings a picture for it: an operation lays the picture of a pack only with addShape that sends no kind and no picture of its own, and only a picture that it reads as written in the artwork format. A person who adds the shape in the app gets its picture.'
+const TWO_OUTLINED = '2 shapes of installed packs stand as their outline, with the size, the colours, the label and the data flow of the pack, though their packs bring pictures for them: an operation lays the picture of a pack only with addShape that sends no kind and no picture of its own, and only a picture that it reads as written in the artwork format. A person who adds such a shape in the app gets its picture.'
 
 /** A made-up pack "printshop" in the packs of a workspace: a platen with a picture beside its file, and a tray with none. */
 function installPrintshop(workspace: string): void {
@@ -123,6 +124,15 @@ async function aviaryPage(workspace: string): Promise<{ out: string; lines: stri
 }
 
 const PERCHES = Array.from({ length: PACK_LIMITS.shapes }, (_, at) => `x-aviary.perch${String(at).padStart(3, '0')}`)
+
+/** A made-up pack "chandlery" in the packs of a workspace: a snuffer whose picture says a marker of the artwork format. */
+function installChandlery(workspace: string): void {
+  const shapes = path.join(workspace, 'packs', 'chandlery', 'shapes')
+  fs.mkdirSync(shapes, { recursive: true })
+  fs.writeFileSync(path.join(workspace, 'packs', 'chandlery', SMALL), JSON.stringify({ format: 'superglass-pack', version: 1, name: 'The chandlery', about: 'Made up for a row.', brings: { shapes: { contract: 1 } } }))
+  fs.writeFileSync(path.join(shapes, 'snuffer.json'), JSON.stringify({ name: 'Snuffer', hint: 'Puts the flame out', group: 'Work and code', kind: 'cylinder' }))
+  fs.writeFileSync(path.join(shapes, 'snuffer.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80"><rect data-role="body" width="120" height="80" fill="#3b5b7a"/></svg>')
+}
 
 /** The shapes of a drawing of a workspace as its file holds them: the label, the concept and the outline of each. */
 function written(workspace: string, id: string): [label: string, concept: string | undefined, kind: string][] {
@@ -178,7 +188,19 @@ describe('superglass catalogue over the packs that a person installed', () => {
     expect(written(workspace, 'proofs')).toEqual([['Type tray', 'x-printshop.tray', 'hexagon']])
   })
 
-  it('a shape whose line says its own picture is placed as its outline, as the page says: apply and add-shape say so once on standard error, or in "warnings" with --json, and exit as they do without it', async () => {
+  it('a shape whose picture is written in the artwork format is placed with it by add-shape and by apply on a folder, with nothing said, and the file of the drawing holds the picture', async () => {
+    const workspace = workspaceWith([])
+    installChandlery(workspace)
+    expect((await superglass(['new', 'Bench', '--dir', workspace])).code).toBe(EXIT.ok)
+    const added = await superglass(['add-shape', 'bench', '--concept', 'x-chandlery.snuffer', '--dir', workspace])
+    const applied = await superglass(['apply', 'bench', '-', '--dir', workspace], JSON.stringify([{ op: 'addShape', concept: 'x-chandlery.snuffer', label: 'Second' }]))
+    expect([added.code, added.err, applied.code, applied.err]).toEqual([EXIT.ok, '', EXIT.ok, ''])
+    expect(written(workspace, 'bench')).toEqual([['Snuffer', 'x-chandlery.snuffer', 'art'], ['Second', 'x-chandlery.snuffer', 'art']])
+    const { nodes } = JSON.parse(fs.readFileSync(path.join(workspace, 'bench.superglass.json'), 'utf8')) as { nodes: Record<string, { artSvg?: string }> }
+    expect(Object.values(nodes).map(({ artSvg }) => [artSvg?.startsWith('<svg'), artSvg?.includes('data-role="body"')])).toEqual([[true, true], [true, true]])
+  })
+
+  it('a shape whose line says its own picture and whose picture is not written in the artwork format is placed as its outline: apply and add-shape say so once on standard error, or in "warnings" with --json, and exit as they do without it', async () => {
     const workspace = workspaceWith([])
     installPrintshop(workspace)
     const page = (await catalogue('--pack', 'printshop', '--dir', workspace)).out.split('\n')
@@ -190,7 +212,7 @@ describe('superglass catalogue over the packs that a person installed', () => {
     expect([tried.code, tried.err]).toEqual([EXIT.ok, `Warning: ${ONE_OUTLINED}`])
     expect(written(workspace, 'proofs')).toEqual([])
     const applied = await superglass(['apply', 'proofs', '-', '--dir', workspace], JSON.stringify([{ op: 'addShape', concept: id }, { op: 'addShape', concept: id, label: 'Second press' }]))
-    expect([applied.code, applied.err]).toEqual([EXIT.ok, `Warning: ${ONE_OUTLINED.replace('1 shape of an installed pack has a picture of its own in its pack and stands as its outline', '2 shapes of installed packs have a picture of their own in their pack and stand as their outline').replace('adds the shape', 'adds such a shape')}`])
+    expect([applied.code, applied.err]).toEqual([EXIT.ok, `Warning: ${TWO_OUTLINED}`])
     const added = await superglass(['add-shape', 'proofs', '--concept', id, '--label', 'Third press', '--dir', workspace])
     expect([added.code, added.err]).toEqual([EXIT.ok, `Warning: ${ONE_OUTLINED}`])
     const inJson = await superglass(['add-shape', 'proofs', '--concept', id, '--label', 'Fourth press', '--json', '--dir', workspace])

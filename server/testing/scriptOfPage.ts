@@ -84,9 +84,12 @@ export const BAKERY_ID = 'bakery-orders'
 /** The scripts that the stand-in page was handed, as the server read them. */
 export const handed: unknown[] = []
 
+/** What each context of the stand-in browser was made with: the size of its page among it. */
+export const contexts: unknown[] = []
+
 /**
- * A stand-in of the browser of a server, in place of `playwright-core`: no Chromium is started. Its page notes
- * the script that it is handed and gives back a film of four letters.
+ * A stand-in of the browser of a server, in place of `playwright-core`: no Chromium is started. It notes what
+ * each context is made with; its page notes the script that it is handed and gives back a film of four letters.
  */
 export function standInBrowser(): Record<string, unknown> {
   let laid: unknown
@@ -112,7 +115,7 @@ export function standInBrowser(): Record<string, unknown> {
     },
   }
   const context = { newPage: async () => page, close: async () => undefined }
-  return { chromium: { launch: async () => ({ newContext: async () => context, close: async () => undefined }) } }
+  return { chromium: { launch: async () => ({ newContext: async (made: unknown) => (contexts.push(made), context), close: async () => undefined }) } }
 }
 
 /**

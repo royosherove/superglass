@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
-import { filmMeasured } from '../src/export/testing/filmMeasured.ts'
+import { filmMeasured, notOfSlideKind } from '../src/export/testing/filmMeasured.ts'
 import { openApp } from './helpers.ts'
 import { serverIsBehind } from './record-kept.ts'
 
@@ -22,9 +22,12 @@ import { serverIsBehind } from './record-kept.ts'
  * asked again, the same count. The file of the drawing has the same bytes and the same revision after, and no
  * recording of the drawing is kept. A script with a step that the reader refuses is answered 400 with the number
  * of the step, long before a film could be made; a script with no word of a recording beside it is refused too.
+ * THE CASE AFTER IT NEEDS THAT SERVER TOO: with `viewport` beside the script the film has the size asked, 1920 by
+ * 1080 for a slide, and with none the size of every day.
  *
  * RECORD_SCRIPT_LOOK=<a folder> keeps the first and the last picture of the GIF there, with what the case read;
- * of the film that the server made, the MP4 itself with its first, a middle and its last picture.
+ * of the film that the server made, the MP4 itself with its first, a middle and its last picture; and what the
+ * films of the three sizes measured.
  */
 
 const SERVERS_PAGE = 'ui=0&mode=3d&app=basic'
@@ -239,6 +242,14 @@ async function filmAsked(request: APIRequestContext, drawing: string, options: o
   return { status: answer.status(), said: answer.ok() ? '' : String((JSON.parse(bytes.toString('utf8')) as { error?: unknown }).error), bytes, seconds }
 }
 
+/** The quay saved in the workspace of the server as a drawing of this run alone, by its id: cases that run beside it save and remove their own. */
+async function quaySaved(request: APIRequestContext): Promise<string> {
+  const name = `${QUAY.name} ${test.info().testId} ${test.info().workerIndex}-${test.info().repeatEachIndex}-${test.info().retry}`
+  const saved = await request.post('/api/diagrams', { data: { ...QUAY, name } })
+  expect(saved.status()).toBe(201)
+  return ((await saved.json()) as { id: string }).id
+}
+
 /** The pictures of an MP4 at these places, from 0, as PNGs: a page plays the film and draws each. */
 async function picturesOfMp4(page: Page, film: Buffer, places: number[]): Promise<Buffer[]> {
   const drawn = await page.evaluate(
@@ -281,11 +292,7 @@ test('With no page of the app open, the export of the server films a script of t
   // The server makes one film at a time: beside other cases this one waits its turn twice.
   test.slow()
   const { workspace } = (await (await request.get('/api/health')).json()) as { workspace: string }
-  // A drawing of this run alone: cases that run beside it save and remove their own.
-  const name = `${QUAY.name} ${test.info().testId} ${test.info().workerIndex}-${test.info().repeatEachIndex}-${test.info().retry}`
-  const saved = await request.post('/api/diagrams', { data: { ...QUAY, name } })
-  expect(saved.status()).toBe(201)
-  const { id } = (await saved.json()) as { id: string }
+  const id = await quaySaved(request)
   const script = { what: 'recording', script: TOUR_AS_SENT }
   try {
     /** The file of the drawing in the workspace, with the revision that the server says it has. */
@@ -325,6 +332,40 @@ test('With no page of the app open, the export of the server films a script of t
     writeFileSync(join(look, 'door.mp4'), first.bytes)
     for (const [picture, png] of Object.entries({ first: opens, middle, last: closes })) writeFileSync(join(look, `door-${picture}.png`), png)
     writeFileSync(join(look, 'door.json'), JSON.stringify({ pictures: [one.pictures, filmMeasured(second.bytes).pictures], seconds: [first.seconds, second.seconds], bytes: [first.bytes.length, second.bytes.length], refused: [refused.said, beside.said], refusedSeconds: [refused.seconds, beside.seconds], revision: after.drawing.revision, kept: after.kept }))
+  } finally {
+    await request.delete(`/api/diagrams/${id}`)
+  }
+})
+
+test('With viewport beside the script, the export of the server films the same three seconds as an MP4 of 90 pictures in the size asked: 1920 by 1080 of the kind that a slide program plays, 801 by 601 as 800 by 600, and with no viewport 1600 by 1000', async ({ request }) => {
+  test.skip(!(await serverIsBehind(request)), 'the app’s server makes the film in a page of its own, and none answers behind this address')
+  // Three films, one at a time, beside whatever else the server films.
+  test.slow()
+  const id = await quaySaved(request)
+  try {
+    /** The film of the tour with this viewport beside it, measured: its pictures, its sides as drawn and as shown, and what keeps it from a slide. */
+    const sized = async (viewport?: { width: number; height: number }) => {
+      const film = await filmAsked(request, id, { what: 'recording', script: TOUR_AS_SENT, ...(viewport && { viewport }) })
+      // The browser of this server has no encoder for MP4: the film says so, and nothing is measured.
+      if (film.status !== 200) return { said: film.said }
+      const measured = filmMeasured(film.bytes)
+      return { pictures: measured.pictures, drawn: measured.entrySides, shown: measured.trackSides, notOfSlideKind: notOfSlideKind(measured), seconds: film.seconds, bytes: film.bytes.length }
+    }
+    const film = (width: number, height: number) => ({ pictures: 90, drawn: { width, height }, shown: { width, height }, notOfSlideKind: [] })
+
+    const slide = await sized({ width: 1920, height: 1080 })
+    if ('said' in slide) {
+      expect(slide.said).toMatch(/MP4/)
+      return
+    }
+    expect(slide).toMatchObject(film(1920, 1080))
+    const odd = await sized({ width: 801, height: 601 })
+    expect(odd).toMatchObject(film(800, 600))
+    const usual = await sized()
+    expect(usual).toMatchObject(film(1600, 1000))
+
+    const look = process.env.RECORD_SCRIPT_LOOK
+    if (look) writeFileSync(join(look, 'sizes.json'), JSON.stringify({ slide, odd, usual }))
   } finally {
     await request.delete(`/api/diagrams/${id}`)
   }

@@ -3,15 +3,16 @@ import { drawsWord } from '../look/dashesTravel'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
-import { describeChanges, MAX_CHANGE_CHARACTERS, MAX_CHANGE_LINES } from './diff'
+import { whatChanged } from '../flags/whatChanged'
+import { describeChanges, MAX_CHANGE_CHARACTERS, MAX_CHANGE_LINES, movementSaid } from './diff'
 import { LONGEST_SHOWN, show } from './fields'
 import { applyOps } from './ops'
 import { describeDocument } from './outline'
 
 /**
  * What the outline and the comparison of two versions say of a connector whose file says how its line moves
- * (`animate` of its style). No operation sets the word, so a drawing gets it as a file lays it: written, the
- * word typed into the file, read.
+ * (`animate` of its style). A file may say any short plain word, so a drawing gets it here as a file lays it:
+ * written, the word typed into the file, read.
  */
 
 /** The connectors of a file, of its top diagram or of a diagram inside a shape. */
@@ -136,10 +137,42 @@ describe('the comparison of two versions that differ in how a line moves', () =>
     expect(describeChanges(moving, saying(still, { e1: 'pulse' }))).toEqual(['changed the movement of connector e1 to "pulse"'])
   })
 
-  it('says nothing of a word that differs only in its capitals, as of any text of a style, though the outline says the new one', () => {
+  it('says a word that differs only in its capitals as a change, each way, and the flags say restyled', () => {
     const loud = saying(still, { e1: 'MARCH' })
-    expect(describeChanges(moving, loud)).toEqual([])
+    expect(describeChanges(moving, loud)).toEqual(['changed the movement of connector e1 to "MARCH"'])
+    expect(describeChanges(loud, moving)).toEqual(['changed the movement of connector e1 to march'])
     expect(looksOf(loud, 'e1')).toBe('(e1, dashed, movement "MARCH")')
+    for (const [before, now] of [[moving, loud], [loud, moving]]) {
+      expect(whatChanged(before, now)).toEqual([expect.objectContaining({ kind: 'connector', id: 'e1', how: 'changed', which: ['restyled'] })])
+    }
+  })
+
+  it('says a word in capitals that went as to still', () => {
+    expect(describeChanges(saying(still, { e1: 'MARCH' }), still)).toEqual(['changed the movement of connector e1 to still'])
+  })
+
+  it('says four connectors turned to four spellings of one word in one line with no ending', () => {
+    const spelled = saying(still, { e1: 'march', e2: 'March', e3: 'MARCH', e4: 'mARCH' })
+    expect(describeChanges(still, spelled)).toEqual(['changed the movement of 4 connectors'])
+    expect(describeChanges(still, saying(still, { e1: 'MARCH', e2: 'MARCH', e3: 'MARCH', e4: 'MARCH' }))).toEqual(['changed the movement of 4 connectors to "MARCH"'])
+  })
+
+  it('says two words in memory as changed that are alike as far as a word is shown and differ after', () => {
+    const head = 'm'.repeat(LONGEST_SHOWN)
+    const [one, other] = [holding(still, `${head}a`), holding(still, `${head}b`)]
+    expect(movementSaid(`${head}a`)).toBe(movementSaid(`${head}b`))
+    expect(describeChanges(one, other)).toHaveLength(1)
+    expect(whatChanged(one, other)).toHaveLength(1)
+  })
+
+  it('says nothing of a colour that differs only in its capitals, as before', () => {
+    const coloured = (colour: string): ArchDocument => {
+      const copy = structuredClone(still)
+      copy.edges.e5.style.color = colour
+      return copy
+    }
+    expect(describeChanges(coloured('#2255aa'), coloured('#2255AA'))).toEqual([])
+    expect(whatChanged(coloured('#2255aa'), coloured('#2255AA'))).toEqual([])
   })
 
   it('says four connectors in one line, with the word where it is the same for all', () => {

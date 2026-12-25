@@ -1,4 +1,4 @@
-import { decisionParts, homeLoopsCompared } from '../flags/whatChanged'
+import { CONNECTOR_STYLE_TO_THE_LETTER, decisionParts, homeLoopsCompared } from '../flags/whatChanged'
 import type { DecisionPart } from '../flags/whatChanged'
 import { drawsWord } from '../look/dashesTravel'
 import { inLookOf } from '../look/inLookOf'
@@ -465,6 +465,12 @@ export const movementSaid = (word: unknown): string => (drawsWord(word) ? String
 /** The looks of a connector whose value is a word out of a file: each is said by a sayer of its own, never as it came. */
 const CONNECTOR_STYLE_SAID: Partial<Record<keyof EdgeStyle, (to: unknown) => string>> = { animate: movementSaid }
 
+/** Whether two values of a look that is read to the letter are the same: two texts only where they are equal. */
+const sameToTheLetter = (a: unknown, b: unknown): boolean => (typeof a === 'string' && typeof b === 'string' ? a === b : same(a, b))
+
+/** How two values of a look of a connector are held against each other: to the letter for the looks named so, else as any two values. */
+const connectorStyleSame = (key: keyof EdgeStyle): typeof same => (CONNECTOR_STYLE_TO_THE_LETTER.includes(key) ? sameToTheLetter : same)
+
 /** The colours that the text of a connector may say: its own and that of the plate under it. Each has a usual colour to go back to. */
 export const CONNECTOR_TEXT_COLOURS = ['textColor', 'textBackground'] as const satisfies ReadonlyArray<keyof EdgeStyle>
 
@@ -476,15 +482,16 @@ function value(v: unknown): string {
 /**
  * "changed the fill of n3 "Billing" to #ff0000" for a few, "changed the fill of 12 shapes (to #ff0000)" for many.
  * `away`: what the line ends with where the look was taken away, for a look that "to none" would say wrongly.
+ * `sameValue`: how two values are held against each other where one line counts many.
  */
-function styleLines<T>(changed: Array<{ item: T; to: unknown }>, word: string, name: (item: T) => string, noun: string, away = 'to none', said: (to: unknown) => string = value, ending = ''): string[] {
+function styleLines<T>(changed: Array<{ item: T; to: unknown }>, word: string, name: (item: T) => string, noun: string, away = 'to none', said: (to: unknown) => string = value, ending = '', sameValue = same): string[] {
   const went = (to: unknown): string => (to === undefined ? away : `to ${said(to)}`)
   return listed(
     changed,
     (c) => `changed the ${word} of ${name(c.item)} ${went(c.to)}${ending}`,
     (all) => {
-      const alike = all.every((c) => same(c.to, all[0].to))
-      return `changed the ${word} of ${all.length} ${noun}s${alike ? ` ${went(all[0].to)}` : ''}${ending}`
+      const oneValue = all.every((c) => sameValue(c.to, all[0].to))
+      return `changed the ${word} of ${all.length} ${noun}s${oneValue ? ` ${went(all[0].to)}` : ''}${ending}`
     },
   )
 }
@@ -497,19 +504,19 @@ type StyleChange<T> = { item: T; to: unknown }
  * it for the way back (`keptUnder` names where; ../model/drawn.ts). An item is in one list at the most. A kept
  * value that is gone is no change of its own. Where the value moved as well, the kept one is told only where
  * it is a colour that neither version shows: a value kept beside itself, and one that the look took as it
- * stood, are told by the value that moved.
+ * stood, are told by the value that moved. `sameValue`: how two values are held against each other.
  */
-function styleMoved<T extends Styled>(pairs: ReadonlyArray<{ old: T; now: T }>, key: string, keptUnder: (item: T) => string | undefined): { changed: Array<StyleChange<T>>; kept: Array<StyleChange<T>> } {
+function styleMoved<T extends Styled>(pairs: ReadonlyArray<{ old: T; now: T }>, key: string, keptUnder: (item: T) => string | undefined, sameValue = same): { changed: Array<StyleChange<T>>; kept: Array<StyleChange<T>> } {
   const changed: Array<StyleChange<T>> = []
   const kept: Array<StyleChange<T>> = []
   for (const { old, now } of pairs) {
     const was = (old.style ?? {}) as Readonly<Record<string, unknown>>
     const is = (now.style ?? {}) as Readonly<Record<string, unknown>>
-    const moved = !same(was[key], is[key])
+    const moved = !sameValue(was[key], is[key])
     const name = keptUnder(now)
     const keeps = name === undefined ? undefined : is[name]
-    const anew = name !== undefined && keeps !== undefined && !same(was[name], keeps)
-    if (anew && (!moved || (!same(keeps, is[key]) && !same(keeps, was[key])))) kept.push({ item: now, to: keeps })
+    const anew = name !== undefined && keeps !== undefined && !sameValue(was[name], keeps)
+    if (anew && (!moved || (!sameValue(keeps, is[key]) && !sameValue(keeps, was[key])))) kept.push({ item: now, to: keeps })
     else if (moved) changed.push({ item: now, to: is[key] })
   }
   return { changed, kept }
@@ -831,10 +838,11 @@ function connectorLines(before: DiagramContent, after: DiagramContent, sankeys: 
     ),
   )
   for (const [key, word] of CONNECTOR_STYLE_WORDS) {
-    const moved = styleMoved(kept, key, () => (CONNECTOR_DRAWN as Readonly<Record<string, string>>)[key])
+    const sameValue = connectorStyleSame(key)
+    const moved = styleMoved(kept, key, () => (CONNECTOR_DRAWN as Readonly<Record<string, string>>)[key], sameValue)
     // A colour of the text that is taken away is not gone: the text and its plate are drawn in their usual colours.
     const away = CONNECTOR_STYLE_AWAY[key] ?? ((CONNECTOR_TEXT_COLOURS as readonly string[]).includes(key) ? 'back to the usual colour' : undefined)
-    lines.push(...styleLines(moved.changed, word, (e) => `connector ${e.id}`, 'connector', away, CONNECTOR_STYLE_SAID[key]))
+    lines.push(...styleLines(moved.changed, word, (e) => `connector ${e.id}`, 'connector', away, CONNECTOR_STYLE_SAID[key], '', sameValue))
     lines.push(...styleLines(moved.kept, word, (e) => `connector ${e.id}`, 'connector', undefined, keptSaid, AS_DRAWN))
   }
   lines.push(

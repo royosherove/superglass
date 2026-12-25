@@ -163,7 +163,7 @@ export interface ExportRequestOptions {
   mode?: '2d' | '3d'
   /** Browser exports: a camera preset (`iso`, `top`, `front`, `side`) or the name or id of a saved view. */
   view?: string
-  /** Browser exports: the size of the stage in CSS pixels (default 1600 × 1000). */
+  /** Browser exports: the size of the stage in CSS pixels (`STAGE_SIZE` says the size where none is asked, and what a side is held to). */
   viewport?: { width?: number; height?: number }
   /** Browser exports: UI theme of the app, which only shows in transparent pictures' label inks. */
   theme?: 'dark' | 'light'
@@ -1012,8 +1012,23 @@ function recordingsText(drawing: string, beside: string | null, kept: KeptBy): s
 /** What a film of a kept recording takes beside `what`: the name of the recording, and the bound of time of every export that a browser makes. */
 const FILM_OF_RECORDING_TAKES = ['take', 'timeout']
 
-/** What a film of a script takes beside `what`: the script, the length of the film in seconds, and the bound of time of every export that a browser makes. */
-const FILM_OF_SCRIPT_TAKES = ['script', 'duration', 'timeout']
+/** What a film of a script takes beside `what`: the script, the length of the film in seconds, the size of the page that films it, and the bound of time of every export that a browser makes. */
+const FILM_OF_SCRIPT_TAKES = ['script', 'duration', 'viewport', 'timeout']
+
+/** What `viewport` holds beside a script, in the one sentence that answers every other form of it. */
+const VIEWPORT_OF_SCRIPT_HOLDS = '"options.viewport" beside a script holds "width" and "height", each a number of pixels, and nothing else.'
+
+/** The size of a picture or of a clip, which a film of a script does not take: who sends one is told where the size of the video goes. */
+const SIZE_OF_A_PICTURE = [show('options.width'), show('options.height')]
+
+/**
+ * Whether a viewport beside a script has the form that is taken: `width` and `height` alone, each a number where
+ * it stands. `stageSize` then holds each side to its bounds.
+ */
+function viewportOfScriptFormed(viewport: unknown): boolean {
+  if (typeof viewport !== 'object' || viewport === null || Array.isArray(viewport)) return false
+  return Object.entries(viewport).every(([key, side]) => (key === 'width' || key === 'height') && (side === undefined || (typeof side === 'number' && Number.isFinite(side))))
+}
 
 /** What a film of a recording is of: a kept recording by the name that the server gave it, or a script as it was read; with the sentence that says which. */
 type RecordingFilmed = ({ take: string } | { script: TakeScript }) & { said: string }
@@ -1032,7 +1047,8 @@ const GIF_SECONDS = 60
  * beside the film, which shows the recording as it was recorded; a take that is no name of a recording. Then
  * the folder is looked at once: a name of nothing kept, no recording of the drawing where none is named, and a
  * gif of a recording whose head says more than `GIF_SECONDS`. With a script, never together with a take, the film
- * is of the script (`scriptFilmed`) and the folder is not looked at.
+ * is of the script (`scriptFilmed`) and the folder is not looked at; a viewport beside it that has not the form
+ * that is taken is refused before the script is read.
  * @throws ExportError
  */
 function recordingFilmed(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, ofARun: (typeof RUN_OPTIONS)[number] | undefined, kept: KeptBy): RecordingFilmed {
@@ -1043,8 +1059,11 @@ function recordingFilmed(doc: ArchDocument, format: ExportFormat, options: Expor
   const shows = script === undefined ? 'A film of a kept recording shows the recording as it was recorded' : 'A film of a script shows what its steps do'
   if (ofARun !== undefined) throw new ExportError(`${shows}, not a run: leave "options.${ofARun}" out.`)
   const other = optionBesideWhat(options, script === undefined ? FILM_OF_RECORDING_TAKES : FILM_OF_SCRIPT_TAKES)
-  if (other !== undefined) throw new ExportError(`${shows}: leave ${other} out.`)
-  if (script !== undefined) return scriptFilmed(doc, format, script, options.duration)
+  if (other !== undefined) throw new ExportError(`${shows}: leave ${other} out${script !== undefined && SIZE_OF_A_PICTURE.includes(other) ? ', and send the size of the video as "options.viewport" with "width" and "height"' : ''}.`)
+  if (script !== undefined) {
+    if (options.viewport !== undefined && !viewportOfScriptFormed(options.viewport)) throw new ExportError(VIEWPORT_OF_SCRIPT_HOLDS)
+    return scriptFilmed(doc, format, script, options.duration)
+  }
   const drawing = doc.name
   if (take !== undefined && !(typeof take === 'string' && isTakeName(take))) throw new ExportError('"options.take" must be the name that the list of kept recordings gives a recording.')
   const chosen = recordingToFilm(listTakes(folder.dir), drawing, take)
@@ -1099,6 +1118,23 @@ function documentText(doc: ArchDocument, beside: string | null): string {
     if (error instanceof DocumentOutgrown) throw new ExportError(OUTGREW)
     throw error
   }
+}
+
+/**
+ * The size of the page that draws an export of a browser, in CSS pixels: its sides where none is asked, and the
+ * least and the most that a side asked for is held to.
+ */
+export const STAGE_SIZE = { width: 1600, height: 1000, least: 200, most: 4096 } as const
+
+/**
+ * The size that `options.viewport` asks, for a picture and for a film of a script alike: a side that is a number
+ * is rounded and held to the bounds of `STAGE_SIZE`; any other side, and the side that is left out, is the side
+ * where none is asked.
+ */
+function stageSize(viewport: ExportRequestOptions['viewport']): { width: number; height: number } {
+  const side = (asked: unknown, usual: number): number =>
+    typeof asked === 'number' && Number.isFinite(asked) ? Math.max(STAGE_SIZE.least, Math.min(STAGE_SIZE.most, Math.round(asked))) : usual
+  return { width: side(viewport?.width, STAGE_SIZE.width), height: side(viewport?.height, STAGE_SIZE.height) }
 }
 
 /** Chromium flags that give headless runs hardware WebGL where the platform has it. */
@@ -1740,9 +1776,7 @@ export class Exporter {
         throw new ExportError(`There is no camera or saved view called ${show(view)} in this diagram. Use iso, top, front, side${saved ? ` or a saved view: ${saved}` : ' (the diagram has no saved views)'}.`)
       }
     }
-    const side = (value: unknown, fallback: number): number =>
-      typeof value === 'number' && Number.isFinite(value) ? Math.max(200, Math.min(4096, Math.round(value))) : fallback
-    const size = { width: side(viewport?.width, 1600), height: side(viewport?.height, 1000) }
+    const size = stageSize(viewport)
     // A video is a frame at a time, and a story's slides are a picture of the stage for every step: both take minutes.
     const slides = options.what !== undefined && options.what !== 'diagram' && (format === 'pptx' || format === 'pdf')
     // A picture of a movie's film is told to its second as the film is, frame by frame.

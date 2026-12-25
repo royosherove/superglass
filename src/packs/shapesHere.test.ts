@@ -170,6 +170,91 @@ describe('the packs of a few folders that a process keeps', () => {
   })
 })
 
+describe('the picture of one listed shape', () => {
+  /** A way to read that counts its askings and answers the two names that it was asked by. */
+  const wayThatCounts = () => vi.fn((folder: string, file: string): string | null => `<svg>${folder}/${file}</svg>`)
+  const chandlery = (): PackHanded => pack('chandlery', shape('snuffer'), shape('dipping'))
+
+  it('answers nothing where no look handed a way to read: before a workspace is named, before its look, and after a handing of packs alone', () => {
+    expect(here.pictureOfShapeHere('chandlery', 'snuffer', YARD)).toBeNull()
+    const hand = here.keepShapesOfWorkspace(YARD)
+    expect(here.pictureOfShapeHere('chandlery', 'snuffer', YARD)).toBeNull()
+    hand([chandlery()])
+    expect(here.pictureOfShapeHere('chandlery', 'snuffer', YARD)).toBeNull()
+  })
+
+  it('asks the way that the last look handed by the folder of the pack and the file of the shape, once for each asking, and answers what it answers', () => {
+    const read = wayThatCounts()
+    here.keepShapesOfWorkspace(YARD)([chandlery()], read)
+    expect(here.pictureOfShapeHere('chandlery', 'snuffer', YARD)).toBe('<svg>chandlery/snuffer</svg>')
+    read.mockReturnValueOnce(null)
+    expect(here.pictureOfShapeHere('chandlery', 'snuffer', YARD)).toBeNull()
+    expect(read.mock.calls).toEqual([
+      ['chandlery', 'snuffer'],
+      ['chandlery', 'snuffer'],
+    ])
+  })
+
+  it('asks the way for no shape but one that the look listed with a picture, whatever a property of an object its names are', () => {
+    const read = wayThatCounts()
+    here.keepShapesOfWorkspace(YARD)([chandlery(), withAFault('cellar'), pack('constructor', shape('valueOf'), shape('toString'))], read)
+    const notListed = [
+      ['chandlery', 'dipping'],
+      ['chandlery', 'wick'],
+      ['chandlery', 'snuffer.svg'],
+      ['chandlery', '../chandlery/snuffer'],
+      ['chandlery', '__proto__'],
+      ['chandlery', 'constructor'],
+      ['glassworks', 'snuffer'],
+      ['cellar', 'snuffer'],
+      ['__proto__', 'snuffer'],
+      ['toString', 'valueOf'],
+      ['constructor', 'toString'],
+      ['', ''],
+    ]
+    for (const [folder, file] of notListed) expect(here.pictureOfShapeHere(folder, file, YARD), `${folder}/${file}`).toBeNull()
+    expect(read).not.toHaveBeenCalled()
+    expect(here.pictureOfShapeHere('constructor', 'valueOf', YARD)).toBe('<svg>constructor/valueOf</svg>')
+  })
+
+  it('answers nothing to an asker that says no workspace or another than the kept one, and does not ask the way for it', () => {
+    const read = wayThatCounts()
+    here.keepShapesOfWorkspace(YARD)([chandlery()], read)
+    for (const asker of [undefined, '/srv/quay', '/srv/yard/', '/srv/Yard', '']) expect(here.pictureOfShapeHere('chandlery', 'snuffer', asker)).toBeNull()
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('forgets the way the moment another workspace is named, and takes no way that a handing of the workspace before brings after', () => {
+    const read = wayThatCounts()
+    const first = here.keepShapesOfWorkspace(YARD)
+    first([chandlery()], read)
+    const second = here.keepShapesOfWorkspace('/srv/quay')
+    first([chandlery()], read)
+    second([chandlery()])
+    first([chandlery()], read)
+    expect([YARD, '/srv/quay'].map((asker) => here.pictureOfShapeHere('chandlery', 'snuffer', asker))).toEqual([null, null])
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('puts the way of the next handing in the place of the one before, and keeps none after a handing that brings none', () => {
+    const [before, after] = [wayThatCounts(), wayThatCounts()]
+    const hand = here.keepShapesOfWorkspace(YARD)
+    hand([chandlery()], before)
+    hand([chandlery()], after)
+    here.pictureOfShapeHere('chandlery', 'snuffer', YARD)
+    expect([before.mock.calls.length, after.mock.calls.length]).toEqual([0, 1])
+    hand([chandlery()])
+    expect(here.pictureOfShapeHere('chandlery', 'snuffer', YARD)).toBeNull()
+    expect([before.mock.calls.length, after.mock.calls.length]).toEqual([0, 1])
+  })
+
+  it('answers the packs as plain copies while a way is kept: the way is kept beside them and never copied', () => {
+    here.keepShapesOfWorkspace(YARD)([chandlery()], wayThatCounts())
+    expect(here.packsHere()).toEqual(looked(chandlery()))
+    expect(here.packsNamedHere(['chandlery'], YARD)).toEqual(looked(chandlery()))
+  })
+})
+
 describe('what loads the module', () => {
   const FILE = 'src/packs/shapesHere.ts'
 

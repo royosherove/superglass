@@ -50,8 +50,8 @@ async function tool(name: string, args: Record<string, unknown>): Promise<{ isEr
 
 const catalogue = (args: Record<string, unknown>): Promise<{ isError?: boolean; text: string }> => tool('get_catalogue', args)
 
-/** What a batch says once where it places one shape that has a picture of its own in its pack. */
-const ONE_OUTLINED = '1 shape of an installed pack has a picture of its own in its pack and stands as its outline, with the size, the colours, the label and the data flow of the pack: an operation lays no picture of a pack. A person who adds the shape in the app gets its picture.'
+/** What a batch says once where it places one shape whose picture in the pack is not written in the artwork format. */
+const ONE_OUTLINED = '1 shape of an installed pack stands as its outline, with the size, the colours, the label and the data flow of the pack, though its pack brings a picture for it: an operation lays the picture of a pack only with addShape that sends no kind and no picture of its own, and only a picture that it reads as written in the artwork format. A person who adds the shape in the app gets its picture.'
 
 /** A made-up pack "printshop" among the packs: a platen with a picture beside its file, and a tray with none. */
 async function installPrintshop(): Promise<void> {
@@ -61,6 +61,15 @@ async function installPrintshop(): Promise<void> {
   await writeFile(path.join(shapes, 'platen.json'), JSON.stringify({ name: 'Platen', hint: 'Presses the sheet onto the type', group: 'Work and code', kind: 'cylinder', label: 'Platen press' }))
   await writeFile(path.join(shapes, 'platen.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="12" y="20" width="40" height="24" fill="#3b5b7a"/></svg>')
   await writeFile(path.join(shapes, 'tray.json'), JSON.stringify({ name: 'Tray', hint: 'Holds the sorted type', group: 'Work and code', kind: 'hexagon', label: 'Type tray' }))
+}
+
+/** A made-up pack "chandlery" among the packs: a snuffer whose picture says a marker of the artwork format. */
+async function installChandlery(): Promise<void> {
+  const shapes = path.join(packs, 'chandlery', 'shapes')
+  await mkdir(shapes, { recursive: true })
+  await writeFile(path.join(packs, 'chandlery', SMALL), JSON.stringify({ format: 'superglass-pack', version: 1, name: 'The chandlery', about: 'Made up for a row.', brings: { shapes: { contract: 1 } } }))
+  await writeFile(path.join(shapes, 'snuffer.json'), JSON.stringify({ name: 'Snuffer', hint: 'Puts the flame out', group: 'Work and code', kind: 'cylinder' }))
+  await writeFile(path.join(shapes, 'snuffer.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80"><rect data-role="body" width="120" height="80" fill="#3b5b7a"/></svg>')
 }
 
 /** A made-up pack "dovecote" among the packs: 200 roosts, the name and the hint of each a letter and then fillers of Hangul to its bound. */
@@ -157,7 +166,19 @@ describe('get_catalogue over the packs that a person installed', () => {
     await tool('delete_diagram', { id: 'proofs' })
   })
 
-  it('a shape whose line says its own picture is placed as its outline, as the page says: add_shapes and apply_ops say so once under "Warnings:", a dry run too', async () => {
+  it('a shape whose picture is written in the artwork format is placed with it by create_diagram with operations, by add_shapes and by apply_ops, with nothing said of a pack, and the file of the drawing holds the picture', async () => {
+    await installChandlery()
+    const made = await tool('create_diagram', { name: 'Bench', ops: [{ op: 'addShape', concept: 'x-chandlery.snuffer' }] })
+    const added = await tool('add_shapes', { id: 'bench', shapes: [{ concept: 'x-chandlery.snuffer', label: 'Second' }] })
+    const applied = await tool('apply_ops', { id: 'bench', ops: [{ op: 'addShape', concept: 'x-chandlery.snuffer', label: 'Third' }] })
+    expect([made, added, applied].map((answer) => [answer.isError === true, answer.text.includes('installed pack')])).toEqual([[false, false], [false, false], [false, false]])
+    expect(await written('bench')).toEqual([['Snuffer', 'x-chandlery.snuffer', 'art'], ['Second', 'x-chandlery.snuffer', 'art'], ['Third', 'x-chandlery.snuffer', 'art']])
+    const { nodes } = JSON.parse(await readFile(path.join(dir, 'bench.superglass.json'), 'utf8')) as { nodes: Record<string, { artSvg?: string }> }
+    expect(Object.values(nodes).map(({ artSvg }) => [artSvg?.startsWith('<svg'), artSvg?.includes('data-role="body"')])).toEqual([[true, true], [true, true], [true, true]])
+    await tool('delete_diagram', { id: 'bench' })
+  })
+
+  it('a shape whose line says its own picture and whose picture is not written in the artwork format is placed as its outline: add_shapes and apply_ops say so once under "Warnings:", a dry run too', async () => {
     await installPrintshop()
     const page = (await catalogue({ pack: 'printshop' })).text.split('\n')
     const line = page.find((one) => one.endsWith(' Drawn with its own picture.')) ?? ''

@@ -6,10 +6,11 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { RunningServer } from '../server/app'
-import { ADDRESS, bakery, cut, handed, headingStands, jsonBlocksOf, kindsNamed, lengthAndSteps, SAID_OF_BOUNDS, serverWithBakery, TAKEN } from '../server/testing/scriptOfPage'
+import { ADDRESS, bakery, contexts, cut, handed, headingStands, jsonBlocksOf, kindsNamed, lengthAndSteps, SAID_OF_BOUNDS, serverWithBakery, TAKEN } from '../server/testing/scriptOfPage'
 import { readScript } from '../src/api/takeScript'
 import type { TakeScript } from '../src/api/takeScript'
-import { read } from '../src/testing/pages'
+import { videoOf } from '../src/export/testing/videoOfViewport'
+import { onOneLine, read } from '../src/testing/pages'
 import { Backend } from './backend'
 import { createMcpServer } from './server'
 
@@ -86,5 +87,20 @@ describe('what docs/mcp.md says of a video made by a script', () => {
     expect(wrote).toMatch(/^Wrote .*\.mp4 \(mp4, 4 bytes, rendered by the app in headless Chromium\)\.$/)
     expect(WORDS).toContain(`\`${said}\``)
     expect(more).toEqual([])
+  })
+})
+
+describe('what docs/mcp.md says of the size of a video made by a script', () => {
+  it('prints a viewport for a slide with the video that it gives, and the tool takes it beside the script: the page that films has that size', async () => {
+    const said = onOneLine(WORDS)
+    const [, printed = ''] = said.match(/`"viewport": (\{[^`]*\})`/) ?? []
+    const viewport = JSON.parse(printed) as { width: number; height: number }
+    expect(said).toContain(`For a video in the size of a slide, ${videoOf(viewport)} pixels, put \`"viewport": ${printed}\` in \`options\` beside \`script\`.`)
+    contexts.length = 0
+    handed.length = 0
+    const answer = (await client.callTool({ name: 'export_diagram', arguments: { ...ARGUMENTS, options: { ...ARGUMENTS.options, viewport } } })) as { isError?: boolean }
+    expect(answer.isError).toBeFalsy()
+    expect(contexts).toEqual([{ viewport, deviceScaleFactor: 1 }])
+    expect(handed).toEqual([script()])
   })
 })

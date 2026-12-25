@@ -6,6 +6,16 @@
   or `"screen":"computer"` in the block. The names of all layers stand whole in the picture, also
   long ones, and no shape and no name stands under the bar or the cube. Without the option
   nothing changes.
+- A video made by a script can be asked in the size of a slide, 1920 × 1080 pixels. One command:
+  `superglass export <diagram> --what recording --script steps.json --out tour.mp4 --option viewport.width=1920 --option viewport.height=1080`.
+  Over the API and for an agent, `viewport` with `width` and `height` goes in the options, beside
+  `script`. Without it the video is 1600 × 1000 pixels.
+- Your agent can now make the dashes of a connector move, or stop them, and is told which lines move
+  and which stand still. Two versions of a drawing whose lines differ only in the capitals of that
+  word are now told as a change.
+- Ask your agent for a shape of a pack you installed and it now arrives with the pack's own picture, the
+  same as when you pick it yourself. A picture that is not in Superglass's artwork format still arrives as
+  the plain outline, and the agent is told so.
 - The example "AI software factory" opens a little larger in the flat view, so that every name
   can be read, also in a window 720 px high. Nothing of the drawing changed.
 - When your agent shows you one of the 40 runs of a load, it shows another run at most once in

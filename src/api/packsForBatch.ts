@@ -1,5 +1,7 @@
 import { forgetTilesOf } from '../art/registry'
+import { alreadyArtwork } from '../art/writtenForFormat'
 import { lookAtPackSets } from '../extend/icons/packSetsHere'
+import { counted } from '../extend/packs/leftSays'
 import { layCopiedConcepts } from '../model/defaults'
 import type { ConceptGroup } from '../model/defaults'
 import { everyContent, layCopiedRuns } from '../model/factory'
@@ -9,9 +11,10 @@ import { conceptOfReadShape } from '../packs/concept'
 import type { CopiedConcept } from '../packs/concept'
 import { isCopiedShapeId, packOfCopiedShape } from '../packs/id'
 import type { PackStands } from '../packs/packStands'
-import { keepsAShapeOf, packsNamedHere } from '../packs/shapesHere'
+import { keepsAShapeOf, packsNamedHere, pictureOfShapeHere } from '../packs/shapesHere'
 import type { PackHanded } from '../packs/shapesHere'
 import { OpError } from './fields'
+import { judgeSentArtwork } from './sentArtwork'
 
 /**
  * A batch of operations run with the shapes of the workspace's installed packs laid, for the length of that
@@ -158,19 +161,49 @@ function conceptsHanded(files: ReadonlyMap<string, string[]>, packs: ReadonlyMap
 const NO_IDS: ReadonlySet<string> = new Set()
 
 /**
+ * How many different pictures of packs one batch reads: as many as one pack brings shapes. A batch is not
+ * awaited, and each picture is read and judged while nothing else is answered.
+ */
+export const MOST_PICTURES_READ = 200
+
+/**
+ * How many letters of pictures one batch reads before it reads no further picture. Each picture is parsed by the
+ * test of the page and by the judge, some 40 thousandths of a second for the longest that a pack brings: twenty
+ * such pictures keep a batch near a second.
+ */
+export const MOST_LETTERS_READ = 4 * 1024 * 1024
+
+/**
+ * The pictures of packs that one batch read: each once, under the id of its shape, as the drawing keeps it, or
+ * null where the shape stands as its outline; how many letters were read for them; and the ids that came after
+ * the batch had read as much as one batch reads. It goes with the batch: nothing of a picture is kept after.
+ */
+interface PicturesRead {
+  kept: Map<string, string | null>
+  letters: number
+  past: Set<string>
+}
+
+const noPictures = (): PicturesRead => ({ kept: new Map(), letters: 0, past: new Set() })
+
+/**
  * What the asker of a batch was answered of the packs: the folder of the workspace that it works in, undefined
  * for a drawing that is a file alone, and how each pack that it asked for stands there, by its folder; null where
  * no pack is read for it. And `pictured`: the ids that its operations name and the batch laid, whose file has a
- * picture of its own beside it.
+ * picture of its own beside it, with what the batch read of those pictures so far.
  */
 interface Told {
   dir: string | undefined
   packs: ReadonlyMap<string, PackHanded['stands']> | null
   pictured: ReadonlySet<string>
+  pictures: PicturesRead
 }
 
+/** What a batch was answered that laid no shape with a picture of its own. */
+const toldNoPicture = (dir: string | undefined): Told => ({ dir, packs: null, pictured: NO_IDS, pictures: noPictures() })
+
 /** What the batch that runs now was answered. Outside a batch nothing was asked. */
-let told: Told = { dir: undefined, packs: null, pictured: NO_IDS }
+let told: Told = toldNoPicture(undefined)
 
 /** Runs `run` as a batch that was answered this, and puts back what the batch around it was answered. */
 function answered<T>(now: Told, run: () => T): T {
@@ -200,6 +233,41 @@ export function packForBatch(folder: string): { stands: PackStands | 'none'; wor
 export const batchKeepsAPackShape = (): boolean => keepsAShapeOf(told.dir)
 
 /**
+ * The picture of a pack as a drawing keeps it: only a picture that the test of the page reads as written in the
+ * artwork format, written out by the one judge of a sent picture. Null for every other text: the judge's
+ * warnings and refusals are not passed on, so no word of the file reaches an answer.
+ */
+function keptPictureOf(text: string): string | null {
+  if (alreadyArtwork(text)?.authored !== true) return null
+  const judged = judgeSentArtwork(text)
+  return 'refusal' in judged ? null : judged.artSvg
+}
+
+/**
+ * The picture of its pack for a shape that the batch that runs now places by this id, as the drawing keeps it;
+ * undefined where the shape stands as its outline. The picture is read by the way that the look handed and
+ * judged once a batch for each id, however often the id is placed. Undefined for an id that this batch did not
+ * lay with a picture beside its file, for a picture that cannot be read as the look listed it or that is not
+ * written in the artwork format, outside a batch, and for every further id once the batch has read
+ * `MOST_PICTURES_READ` pictures or `MOST_LETTERS_READ` letters of them.
+ */
+export function pictureForBatch(id: string): string | undefined {
+  const { dir, pictured, pictures } = told
+  if (!pictured.has(id)) return undefined
+  if (!pictures.kept.has(id)) {
+    if (pictures.kept.size >= MOST_PICTURES_READ || pictures.letters >= MOST_LETTERS_READ) {
+      pictures.past.add(id)
+      return undefined
+    }
+    const folder = packOfCopiedShape(id)
+    const text = folder === null ? null : pictureOfShapeHere(folder, id.slice(`x-${folder}.`.length), dir)
+    pictures.letters += text?.length ?? 0
+    pictures.kept.set(id, text === null ? null : keptPictureOf(text))
+  }
+  return pictures.kept.get(id) ?? undefined
+}
+
+/**
  * How many shapes of `after` the batch that runs now left as their outline though their pack brings a picture for
  * them: each bears an id that the operations name and whose file has a picture beside it, did not bear that id
  * in `before`, and holds no picture of its own, in whichever diagram of the drawing it stands. Nothing is walked,
@@ -225,13 +293,24 @@ export function outlinedByBatch(before: ArchDocument, after: ArchDocument): numb
 
 /**
  * What a batch says once of the shapes that `outlinedByBatch` counts: one sentence with their count and no word
- * of a pack, or nothing where it counts none.
+ * of a pack, or nothing where it counts none. A second sentence, with its counts alone, where the batch read as
+ * many pictures as one batch reads and ids came after.
  */
 export function outlinesSaid(before: ArchDocument, after: ArchDocument): string[] {
   const outlined = outlinedByBatch(before, after)
   if (outlined === 0) return []
-  const [these, such] = outlined === 1 ? ['1 shape of an installed pack has a picture of its own in its pack and stands as its outline', 'the shape'] : [`${outlined.toLocaleString('en')} shapes of installed packs have a picture of their own in their pack and stand as their outline`, 'such a shape']
-  return [`${these}, with the size, the colours, the label and the data flow of the pack: an operation lays no picture of a pack. A person who adds ${such} in the app gets its picture.`]
+  const [these, though, such] =
+    outlined === 1
+      ? ['1 shape of an installed pack stands as its outline', 'its pack brings a picture for it', 'the shape']
+      : [`${outlined.toLocaleString('en')} shapes of installed packs stand as their outline`, 'their packs bring pictures for them', 'such a shape']
+  const said = [
+    `${these}, with the size, the colours, the label and the data flow of the pack, though ${though}: an operation lays the picture of a pack only with addShape that sends no kind and no picture of its own, and only a picture that it reads as written in the artwork format. A person who adds ${such} in the app gets its picture.`,
+  ]
+  const { kept, past } = told.pictures
+  if (past.size > 0) {
+    said.push(`This batch read ${counted(kept.size, 'picture')} of installed packs, which is as much as one batch reads: the shapes of ${counted(past.size, 'other id')} stand as their outline and get their picture in a batch of their own.`)
+  }
+  return said
 }
 
 /** The run rows that stood, with those of the made shapes beside them: for an id that both say, what the made shape's file says, also where it says nothing. */
@@ -254,7 +333,8 @@ function rowsBeside(stood: ReadonlyMap<string, FactoryRow>, made: readonly Laid[
  * the look stands for the run. Afterwards what stood is laid again, the very same objects, also when the run
  * throws, and the pictures made of the laid shapes are forgotten before the run and after it. Where no id is
  * met, nothing but the run happens. For the length of the run `packForBatch` answers how a pack stands for this
- * asker and `outlinedByBatch` counts by the ids that this batch laid, and afterwards each answers what it answered before.
+ * asker, `outlinedByBatch` counts by the ids that this batch laid and `pictureForBatch` reads the pictures of
+ * those ids, and afterwards each answers what it answered before: what the batch read of pictures goes with it.
  *
  * @throws OpError for the batch, before the run and with nothing asked or laid, where the operations hold more
  *   than `MOST_PACK_IDS` different ids
@@ -263,9 +343,9 @@ function rowsBeside(stood: ReadonlyMap<string, FactoryRow>, made: readonly Laid[
  * next turn's look, and within the turn of a look they may differ from a list of packs that is asked afterwards.
  */
 export function withPackShapesLaid<T>(dir: string | undefined, doc: ArchDocument, ops: unknown, run: (() => T) & NotAwaited<T>): T {
-  if (dir === undefined) return answered({ dir, packs: null, pictured: NO_IDS }, run)
+  if (dir === undefined) return answered(toldNoPicture(dir), run)
   const { ids, sent } = idsMet(doc, ops)
-  if (ids.size === 0) return answered({ dir, packs: null, pictured: NO_IDS }, run)
+  if (ids.size === 0) return answered(toldNoPicture(dir), run)
   lookAtPackSets()
   const files = filesByFolder(ids)
   const here = packsNamedHere([...files.keys()], dir)
@@ -273,7 +353,7 @@ export function withPackShapesLaid<T>(dir: string | undefined, doc: ArchDocument
   const handed = packs ? conceptsHanded(files, packs) : []
   const made = handed.map(({ laid }) => laid)
   const pictured = new Set(handed.filter(({ laid, picture }) => picture && sent.has(laid.concept.id)).map(({ laid }) => laid.concept.id))
-  const now: Told = { dir, packs: packs && new Map([...packs].map(([folder, pack]) => [folder, pack.stands])), pictured }
+  const now: Told = { dir, packs: packs && new Map([...packs].map(([folder, pack]) => [folder, pack.stands])), pictured, pictures: noPictures() }
   if (made.length === 0) return answered(now, run)
   const laid = made.map(({ concept }) => concept.id)
   const stoodConcepts = layCopiedConcepts([])

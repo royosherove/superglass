@@ -148,8 +148,8 @@ describe('the page of the skill that says how the app is extended', () => {
     expect(outlines.filter((outline) => !(outline in KINDS))).toEqual([])
   })
 
-  it('says which command lists the shapes of an installed pack by id and that addShape places one by its id as its outline, which is so', async () => {
-    const said = 'Once installed, `superglass catalogue --pack <folder>` lists its shapes by id: `addShape` with one as concept places it as its outline.'
+  it('says which command lists the shapes of an installed pack by id and that addShape places one by its id, which is so', async () => {
+    const said = 'Once installed, `superglass catalogue --pack <folder>` lists its shapes by id: `addShape` with one as concept places it.'
     expect(sentences()).toContain(said)
     const dir = await mkdtemp(path.join(tmpdir(), 'skill-pack-placed-'))
     try {

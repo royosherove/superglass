@@ -18,3 +18,14 @@ export const readPackWithPictures = (folder: string, name: string, pictured: rea
 
 /** A pack that is read and whose shapes have no picture of their own. */
 export const readPack = (folder: string, name: string, ...shapes: ReadShape[]) => readPackWithPictures(folder, name, [], ...shapes)
+
+/**
+ * A way to read pictures as a look hands it beside its packs: the text that `texts` holds for "<folder>/<file>",
+ * nothing for any other asking. Each asking is written into `asked`, so that a row counts them.
+ */
+export const wayToRead =
+  (texts: ReadonlyMap<string, string>, asked: string[] = []) =>
+  (folder: string, file: string): string | null => {
+    asked.push(`${folder}/${file}`)
+    return texts.get(`${folder}/${file}`) ?? null
+  }

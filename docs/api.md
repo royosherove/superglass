@@ -1286,6 +1286,7 @@ is neither word, the shapes with no state among them.
 alone in `style` starts the gradient of each shape at its own colour). For
 connectors: `label`, `means`, `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset`, `style`, `flow`, `phase`, `until`.
 `glow` in `style` lays one glow on every shape or connector that matches; `null` or `0` takes it off.
+`animate` in `style` makes the line of every connector that matches move or stand, as [`connect`](#connect) takes it.
 `radius` in `style` lays one corner radius on every shape that matches; `null` or `0` takes it off.
 
 `"everywhere": true` applies the rule in the main diagram and every sub-diagram at once (a layer or zone named in
@@ -1357,7 +1358,7 @@ a zone that moved, `say` tells you how many shapes came with the zone and which 
 (`auto`, `n`, `s`, `e`, `w`, `up`, `down`: north is the top of the page, up is towards the layer above),
 `style` (`color`, `width`, `dash` `solid | dashed | dotted`, `arrowStart`, `arrowEnd` `none | arrow | dot | bar`
 (a `bar` is a short line across the end, lying against the shape),
-`opacity`, `glow` (a number over 0 up to 1: how strongly a soft halo in the connector's own colour is drawn round it; `null` or `0` takes it off; a recipe stands under [`updateWhere`](#updatewhere)), `fontSize` (the size of the label, 1 to 1000; `null` goes back to the size of the drawing), `textColor` and `textBackground` (the colour of the label and of the plate under it, written as `#` and three or six hex digits, like `#3d6dff`; `null` goes back to the usual colour)), `flow` (`enabled`, `speed`, `weight`, `color`, `size`), `waypoints` (bend points, `[{ "x", "z" }]`),
+`opacity`, `glow` (a number over 0 up to 1: how strongly a soft halo in the connector's own colour is drawn round it; `null` or `0` takes it off; a recipe stands under [`updateWhere`](#updatewhere)), `animate` (how the line moves: `"march"` makes the dashes of a dashed or dotted line travel while the drawing is open in the app, `"pulse"` is kept and not drawn yet, `"still"` or `null` takes the word off, and any other value is refused; the answer says how many lines now move and how many keep the word and stand still), `fontSize` (the size of the label, 1 to 1000; `null` goes back to the size of the drawing), `textColor` and `textBackground` (the colour of the label and of the plate under it, written as `#` and three or six hex digits, like `#3d6dff`; `null` goes back to the usual colour)), `flow` (`enabled`, `speed`, `weight`, `color`, `size`), `waypoints` (bend points, `[{ "x", "z" }]`),
 `explanation` (the words the connector's card shows, as in [`addShape`](#addshape)), `fromInside`, `toInside`
 (below), `value`, `back` (a band of a Sankey, below), `phase`, `until` (the phase the connector comes in with and the phase it is gone from, as in
 [`addShape`](#addshape)), `id`. The two shapes may be on different layers. Result: `id`. Where the connector
@@ -1520,7 +1521,7 @@ shapes must be bars of the same Sankey; to add a bar, use [`setSankey`](#setsank
 ### updateConnector
 
 `connector` (required), then any of `label`, `labelAlong`, `means` (as in [`connect`](#connect); `null` takes it off), `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset` (`null`
-lets the router place that end again), `style` (as in [`connect`](#connect); `"glow": null` or `0` takes a glow off), `flow`, `waypoints` (`null` or `[]` removes them), `explanation`
+lets the router place that end again), `style` (as in [`connect`](#connect); `"glow": null` or `0` takes a glow off; `"animate": "still"` or `null` stops a line that moves), `flow`, `waypoints` (`null` or `[]` removes them), `explanation`
 (the words its card shows, as in [`addShape`](#addshape); `null` takes it off), `phase`, `until` (as in
 [`addShape`](#addshape); `null` takes one off), `logic` (what a connector from a shape to itself says, as in
 [`connect`](#connect): `"while"`, `"recursive"`, or `null` to take it off), `reverse: true`
@@ -3616,14 +3617,14 @@ brackets after it.
 | --- | --- | --- |
 | a shape | `fill`, `outline colour` (`stroke`), `outline width` (`strokeWidth`), `text colour` (`textColor`), `mark colour` (`markColor`), `text size` (`fontSize`), `bold`, `italic`, `font`, `opacity`, `glow`, `corner radius` (`radius`) | `style` of `addShape` and `updateShape` |
 | a shape, in the brackets after `data flow` | `role`, `rate`, `delay`, `routing` | `flow` of `addShape` and `updateShape` |
-| a connector | `colour` (`color`), `width`, `opacity`, `text size` (`fontSize`), `text colour` (`textColor`), `text background` (`textBackground`), `glow` | `style` of `connect` and `updateConnector` |
+| a connector | `colour` (`color`), `width`, `opacity`, `text size` (`fontSize`), `text colour` (`textColor`), `text background` (`textBackground`), `glow`, `movement` (`animate`) | `style` of `connect` and `updateConnector` |
 | a connector | `2 bends` (`waypoints`), `label at 0.3 along` (`labelAlong`) | `connect` and `updateConnector` |
 | a layer | `colour` (`color`) | `addLayer` and `updateLayer` |
 | a loop | `colour` (`color`) | `addLoop` and `updateLoop` |
 | a saved view | `camera at` (`position`), `looks at` (`target`), `orthographic` (`projection`), `zoom` | `saveView` |
 
 A line that says `dashed` or `dotted`, of a shape or of a connector, has that word as the `dash` of its `style`.
-A line of a connector that says `movement march` has dashes that travel while the drawing is open in the app; the word is the `animate` of its `style` in the file, and a solid line or a word in quotation marks stands still.
+A line of a connector that says `movement march` has dashes that travel while the drawing is open in the app: send `"animate": "march"` in its `style` to make a dashed or dotted line move and `"still"` or `null` to stop it; a solid line keeps the word and stands still, and `"pulse"` is kept and not drawn yet, so its line says it in quotation marks.
 
 The settings on the line `Settings:`, and what to send to `setSettings` for each:
 
@@ -3732,7 +3733,7 @@ that these doors alone have, the design document as text):
 | `movie` | `mp4`, `webm`, `gif`, `png` | the film of a movie (`movie`: its name or id; default the first), as the Movie view plays it; as `png` with `second`, ONE picture of the film at that second ([setMovie](#setmovie), "One picture of the film, and the film") |
 | `bottleneck` | `md` | the bottleneck of a scenario's load, as text for a person (no seconds, no line of JSON): the scenario and its load, the verdict, the one place that limits how much gets done with the things to try and what was tried (every what-if of the scenario is worked out for it), what is worth a look, what this cannot say, and that it is simulated. Of a scenario with no load it is of its one piece of work ("One piece of work shows what holds it, not what holds the factory back.", and what held it), as a run of that scenario says it. The file is that text in one fenced block of plain text |
 | `document` | `md` | the [design document](design-document.md) of the whole drawing, its text alone: what the app saves as "text (Markdown)", made on the server at that moment (the day in its second line is the server's, in UTC), with no picture. It tells every scenario of the drawing, eight at the most, each run as the document runs it: its one piece of work, and its load where it has one; no what-if; on a drawing with phases once for every phase. A drawing whose document would take more than 20,000 pieces of work is refused in one sentence that says the count (reckoned from what the drawing sends and tells: what every scenario sends, and the steps of its story, each time the document runs it), and so is one whose scenarios' work grows past that while the document is made (260,000 visits of work to shapes, as the engine counts them); the app's own "Save the design document" still makes it. No option goes with it: an option of a run (`scenario`, `part`, `whatIf`, `lens`, `work`, `beat` or `time`) and any other key that holds a value beside it (a layer, a diagram inside, a movie, an option of a picture) is refused. The door's text writes a mark of a name that is not seen out by its number; the app's own "Save as text" writes the names as they are |
-| `recording` | `md`, `mp4`, `gif`, `webm` | as `md`, the recordings that the server keeps of this drawing, as text: a first line that says how many, then a line each, the one made last first, with the name that the server gave the recording, when it was made, its length in seconds to the tenth and its weight; then how many more recordings are kept under other names, where there are any. A recording is told by the name of its drawing: a drawing that was renamed has its earlier recordings under the other name, and two drawings of one name share one list. Where none is kept the text says so in one sentence: that is no refusal. No option goes with the list: any key that holds a value beside it is refused. As `mp4`, `gif` or `webm`, the film of ONE recording: the one that `take` names by its name in the list, else the one made last. "Made last" is by the time that the recording itself says: that time is the word of the page that kept the recording, or of whatever put a file in the folder, and the server checks its form and nothing more. The film of a kept recording takes `take` and `timeout` and no other option. With `script` in the place of `take`, the film is of no kept recording: it is [a video made by a script](#a-video-made-by-a-script). It is 1600 × 1000 pixels and shows the canvas alone, with no pointer; a `gif` is made of a recording of 60 seconds at the most. It shows the drawing as it was recorded, also what was removed from the drawing since. The answer names the recording that was filmed in the header `X-Superglass-Said`. In our test the server's Chromium wrote the `mp4` on Linux; where a browser cannot, the answer says so. Where the page that films refuses, the answer is its sentence with `404` for a recording that is no longer kept, `409` while the server hands out other recordings (ask again in a moment), `504` for a recording that was not read in time, and `400` for a file that is no recording or a recording of another drawing. Only a server that answers this computer alone lists or films its recordings, to a program and to its own page: any other server answers 403, and so does this one to a page that it does not serve |
+| `recording` | `md`, `mp4`, `gif`, `webm` | as `md`, the recordings that the server keeps of this drawing, as text: a first line that says how many, then a line each, the one made last first, with the name that the server gave the recording, when it was made, its length in seconds to the tenth and its weight; then how many more recordings are kept under other names, where there are any. A recording is told by the name of its drawing: a drawing that was renamed has its earlier recordings under the other name, and two drawings of one name share one list. Where none is kept the text says so in one sentence: that is no refusal. No option goes with the list: any key that holds a value beside it is refused. As `mp4`, `gif` or `webm`, the film of ONE recording: the one that `take` names by its name in the list, else the one made last. "Made last" is by the time that the recording itself says: that time is the word of the page that kept the recording, or of whatever put a file in the folder, and the server checks its form and nothing more. The film of a kept recording takes `take` and `timeout` and no other option. With `script` in the place of `take`, the film is of no kept recording: it is [a video made by a script](#a-video-made-by-a-script). The film of a kept recording is 1600 × 1000 pixels and shows the canvas alone, with no pointer; a `gif` is made of a recording of 60 seconds at the most. It shows the drawing as it was recorded, also what was removed from the drawing since. The answer names the recording that was filmed in the header `X-Superglass-Said`. In our test the server's Chromium wrote the `mp4` on Linux; where a browser cannot, the answer says so. Where the page that films refuses, the answer is its sentence with `404` for a recording that is no longer kept, `409` while the server hands out other recordings (ask again in a moment), `504` for a recording that was not read in time, and `400` for a file that is no recording or a recording of another drawing. Only a server that answers this computer alone lists or films its recordings, to a program and to its own page: any other server answers 403, and so does this one to a page that it does not serve |
 
 With a `what` other than the diagram, and for a picture or a video of a run, these say which run: `scenario`
 (its id or name; default: the document's first), `part` (`"lead"` or `"load"`), `whatIf` (a what-if's name or
@@ -3874,9 +3875,10 @@ steps at second 0 are done before the first picture. A later step shows from the
 [POST /api/diagrams/:id/ui](#post-apidiagramsidui) takes it. Every other kind of view command is refused. So
 is a step with `ops`: a script takes no batches of operations.
 
-**Beside `script`** the options take `duration` and `timeout`, and nothing else. `duration` is the length of
-the video in seconds. Without it the video ends one second after the last step. With it, the last step must
-come before the last picture, or it would never show. `script` never goes together with `take`.
+**Beside `script`** the options take `duration`, `viewport` and `timeout`. Every other option is refused by
+its name. `duration` is the length of the video in seconds. Without it the video ends one second after the
+last step. With it, the last step must come before the last picture, or it would never show. `viewport` is
+the size of the video, told below. `script` never goes together with `take`.
 
 **The bounds of one request**
 
@@ -3903,7 +3905,14 @@ The server makes one such export at a time: the next one waits.
 - No recording is kept.
 - A person who has the drawing open sees nothing happen.
 
-The video is 1600 × 1000 pixels.
+**The size of the video.** Without `viewport` the video is 1600 × 1000 pixels. For a slide, send
+`"viewport": { "width": 1920, "height": 1080 }` beside the script: the video is then 1920 × 1080 pixels and
+fills a 16:9 slide with no bars. `viewport` holds `width` and `height`, each a number of pixels, and nothing
+else. A side below 200 counts as 200 and a side above 4096 as 4096, a fraction is rounded, and a side that is
+left out stays at 1600 or 1000. The video has the shape that `viewport` asks, with two limits. Its sides are
+always even: 801 × 601 gives 800 × 600. And it is never more than 1920 pixels on a side: 4096 × 2304 gives
+1920 × 1080. `width` and `height` beside the script are not the size of the video, and are refused. The video
+is drawn on the background of the drawing.
 
 **When a script is refused**, no video is made and the answer is one sentence, in `error`. A step and a view
 command are named by their numbers, from 0.
@@ -3912,7 +3921,9 @@ command are named by their numbers, from 0.
 | --- | --- | --- |
 | `400` | a step holds a kind of view command that a script does not take | `steps[0]: actions[0] (toast): a script takes the view commands view, showOnly, showAll and focusLayers, and no other kind.` |
 | `400` | `script` and `take` are sent together | `A film is of a kept recording ("options.take") or of a script ("options.script"): leave one of the two out.` |
-| `400` | another option stands beside the script, here `width` | `A film of a script shows what its steps do: leave "options.width" out.` |
+| `400` | another option stands beside the script, here `mode` | `A film of a script shows what its steps do: leave "options.mode" out.` |
+| `400` | `width` or `height` stands beside the script, here `width` | `A film of a script shows what its steps do: leave "options.width" out, and send the size of the video as "options.viewport" with "width" and "height".` |
+| `400` | `viewport` is not an object, holds another key than `width` and `height`, or has a side that is not a number | `"options.viewport" beside a script holds "width" and "height", each a number of pixels, and nothing else.` |
 | `400` | the script is sent without `"what": "recording"` | `A script ("options.script") goes with the export of a recording: send "what": "recording" in "options" with it, or leave the script out.` |
 | `400` | the script is too large | `A script is 2 MB of text at the most.` |
 | `400` | the export is made with no server, as the command line does with `--dir` when no server runs | `Recordings are kept by a Superglass server in the folder of its workspace, and this export was made with no server. Start one with "superglass serve --dir <folder> --background" and ask it.` |
@@ -4025,7 +4036,9 @@ would be installed and installs the packs you tick. In the list of commands, Ctr
   the app's. A name in an operation (`"concept": "Database"`) always means the app's own shape. A drawing keeps
   a pack's shape, its look and its id while the pack is away, and runs it as a plain shape until the pack is
   back. The operations of this API, the command line and an agent place a pack's shape by that id
-  (`"concept": "x-hello.router"`) while the pack is read in the workspace, as its outline. Read the id on the page
+  (`"concept": "x-hello.router"`) while the pack is read in the workspace: with its own picture where
+  `addShape` places it and the picture is written in the artwork format, else as its outline, which the answer
+  says. Read the id on the page
   of the pack (`superglass catalogue --pack <folder>`, or `get_catalogue` with `pack`). An id that cannot be placed
   is refused, and the answer says how its pack stands. Where a pack with shapes is installed, the refusal of a
   name that the catalogue does not hold says where those ids are listed.

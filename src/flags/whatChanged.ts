@@ -9,7 +9,7 @@ import { phasesOf } from '../model/phases'
 import { readSankeys } from '../model/sankey'
 import { shapeTextSize, withShapeTextSize } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
-import type { ArchDocument, DiagramContent, EdgeItem, Explanation, HomeLoop, ID, Layer, NodeItem, Scenario, ScenarioStep, WhatIf } from '../model/types'
+import type { ArchDocument, DiagramContent, EdgeItem, EdgeStyle, Explanation, HomeLoop, ID, Layer, NodeItem, Scenario, ScenarioStep, WhatIf } from '../model/types'
 
 /**
  * What differs between two versions of a drawing, ITEM BY ITEM: which shape, connector, loop, layer, scenario,
@@ -90,6 +90,17 @@ function alike(a: unknown, b: unknown, loose = false): boolean {
   return true
 }
 
+/**
+ * The looks of a connector whose value is a word that is read to the letter: two words that differ in their
+ * capitals alone are two words, where a colour is the same in either case. A look more is one name more.
+ */
+export const CONNECTOR_STYLE_TO_THE_LETTER: ReadonlyArray<keyof EdgeStyle> = ['animate']
+
+/** Whether two styles of a connector are the same: loosely, but for the looks that are read to the letter. */
+function sameConnectorStyle(a: EdgeStyle, b: EdgeStyle): boolean {
+  return alike(a, b, true) && CONNECTOR_STYLE_TO_THE_LETTER.every((look) => alike(a[look], b[look]))
+}
+
 /** An item without the fields that are told by name. */
 function without<Item extends object>(item: Item, fields: readonly string[]): Partial<Item> {
   return Object.fromEntries(Object.entries(item).filter(([key]) => !fields.includes(key))) as Partial<Item>
@@ -132,7 +143,7 @@ function connectorWhich(old: EdgeItem, now: EdgeItem, was: Version, is: Version,
   const route = (edge: EdgeItem): unknown => (band ? [edge.source.nodeId, edge.target.nodeId, edge.waypoints, edge.labelAlong] : [edge.source, edge.target, edge.routing, edge.waypoints, edge.labelAlong])
   if (!alike(route(old), route(now))) which.push('route')
   if (band && !alike(old.value, now.value)) which.push('amount')
-  if (!alike(old.style, now.style, true)) which.push('restyled')
+  if (!sameConnectorStyle(old.style, now.style)) which.push('restyled')
   if (!alike(old.factory, now.factory)) which.push('run')
   const told = ['label', 'source', 'target', 'routing', 'waypoints', 'labelAlong', 'style', 'factory', 'explainedBy', ...(band ? ['value'] : [])]
   if (!alike(without(old, told), without(now, told)) || !alike(explained(old, was.explanations), explained(now, is.explanations))) which.push('other')

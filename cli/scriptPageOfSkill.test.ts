@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { bakery, cut, HEADING, headingStands, jsonBlocksOf, kindsNamed, lengthAndSteps, SAID_OF_BOUNDS, TAKEN } from '../server/testing/scriptOfPage'
 import { readScript } from '../src/api/takeScript'
 import type { TakeScript } from '../src/api/takeScript'
+import { videoOf } from '../src/export/testing/videoOfViewport'
 import { read } from '../src/testing/pages'
 
 /**
@@ -37,5 +38,13 @@ describe('the paragraph of the skill on a video made by a script', () => {
     const script = readScript(bakery(), jsonBlocksOf(PART)[0], { gif: false })
     expect(script).not.toHaveProperty('refused')
     expect(PART).toContain(`${lengthAndSteps(script as TakeScript)}.`)
+  })
+})
+
+describe('the size of a video made by a script in the paragraph of the skill', () => {
+  it('types the size for the command and for the tool side by side, the same sides in both, with the video that they give', () => {
+    const [, wide, high] = PART.match(/`--option viewport\.width=(\d+) --option viewport\.height=(\d+)`/) ?? []
+    const viewport = { width: Number(wide), height: Number(high) }
+    expect(PART).toContain(`For a video in the size of a slide, ${videoOf(viewport)} pixels, add \`--option viewport.width=${wide} --option viewport.height=${high}\` / \`viewport: { width: ${wide}, height: ${high} }\` in \`options\`, beside \`script\`.`)
   })
 })

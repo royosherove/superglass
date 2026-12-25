@@ -45,7 +45,7 @@ import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { sankeyOrder } from '../geometry/sankeyOrder'
 import { withBarsInHand, withSankeysSettled } from '../geometry/sankeySettle'
 import { glyphIds, hasGlyph } from '../glyphs'
-import { keepFont, keepIconMode, layFillRun, lookLinesAtEnd, present, readFillRun, readFont, readGlow, readIconMode, readRadius, sayCameInLook, sayFontWraps, sayRadiusKept } from '../look/fields'
+import { keepFont, keepIconMode, layFillRun, lookLinesAtEnd, movementLinesAtEnd, noteMovement, present, readFillRun, readFont, readGlow, readIconMode, readMovement, readRadius, sayCameInLook, sayFontWraps, sayRadiusKept } from '../look/fields'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
 import { batchHand, began, beginsAgain, handWins, laidIntoLook } from '../look/hand'
 import type { BatchHand } from '../look/hand'
@@ -273,7 +273,7 @@ import {
 import { barsOfSankeys, type BarsOfSankeys } from './sankeyBarsAmong'
 import type { BarSaid, LinksLeftOut } from './sankeySaid'
 import { barsNotFollowed, handOfBar, sankeyNamed } from './sankeyRead'
-import { outlinesSaid, withPackShapesLaid } from './packsForBatch'
+import { outlinesSaid, pictureForBatch, withPackShapesLaid } from './packsForBatch'
 import { layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
 import type { PhaseDoor } from './phases'
 import { markEveryIntended } from './markEveryIntended'
@@ -2424,6 +2424,7 @@ function readConnectorStyle(f: Fields | undefined): Partial<EdgeStyle> | undefin
     }
   }
   readGlow(f, style)
+  readMovement(f, style)
   f.finish()
   return style
 }
@@ -3728,6 +3729,8 @@ const addShape: Handler = (c, f, scope) => {
   const parts = keptParts(c, readSentParts(f), { kind, concept: conceptName, artSvg: sentSvg, image })
   if (sentSvg !== undefined && kind !== undefined && kind !== 'art') c.fail(notAlsoKind(kind))
   const artSvg = sentSvg === undefined ? undefined : keptArtwork(c, sentSvg)
+  // A shape of an installed pack comes with the picture of its pack, as a pick in the app makes it, where the operation sends no kind and no body of its own.
+  const packArt = concept === undefined || kind !== undefined || artSvg !== undefined || parts !== undefined || file !== undefined || image !== undefined ? undefined : pictureForBatch(concept.id)
   if (artSvg === undefined && parts === undefined && file === undefined && kind === 'art') {
     c.fail('a shape of kind "art" needs its picture: give "artSvg" (SVG text), or use a concept, which the shape theme draws.')
   }
@@ -3736,7 +3739,7 @@ const addShape: Handler = (c, f, scope) => {
   f.finish()
 
   // A concept is drawn the way the document's shape theme draws it (a picture, or its basic shape in the classic theme).
-  const node = createNode({ kind: artSvg !== undefined || parts !== undefined ? undefined : kind, concept: concept?.id, theme: shapeThemeOf(c.doc), drawing: c.doc.settings, layerId: layer.id, label, size, style: present(withoutMarkColour(style)), id, lift, rotation, sim, imageSrc: image, artSvg, parts })
+  const node = createNode({ kind: artSvg !== undefined || parts !== undefined ? undefined : kind, concept: concept?.id, theme: shapeThemeOf(c.doc), drawing: c.doc.settings, layerId: layer.id, label, size: packArt === undefined ? size : (size ?? concept?.size), style: present(withoutMarkColour(style)), id, lift, rotation, sim, imageSrc: image, artSvg: artSvg ?? packArt, parts })
   // The mark's colour is laid on the shape as it was made: whether it has a mark is the shape's to say.
   if (style?.markColor !== undefined) layStyle(node.style, withMarkColour(c, node, { markColor: style.markColor, ...(style.fill === undefined ? {} : { fill: style.fill }) }))
   // A new shape that is one of AWS's icons is never turned (0 is taken).
@@ -4690,6 +4693,7 @@ function readConnectorChange(c: Context, f: Fields): ConnectorChange | null {
     if (clearTargetOffset || !isCompass(edge.target.side)) delete edge.target.offset
     if (style) layStyle(edge.style, style)
     noteHeadsSaid(edge, style)
+    noteMovement(c, edge.id, style)
     if (flow) edge.flow = { ...edge.flow, ...flow }
     if (clearFactory) delete edge.factory
     else if (factory) mergeFactory(edge, factory)
@@ -4976,8 +4980,8 @@ const connect: Handler = (c, f, scope) => {
   if (sourceOffset !== undefined && !isCompass(sourceSide)) c.fail(offsetNeedsSide('fromOffset', 'fromSide', sourceSide ?? 'auto'))
   if (targetOffset !== undefined && !isCompass(targetSide)) c.fail(offsetNeedsSide('toOffset', 'toSide', targetSide ?? 'auto'))
   const written = readConnectorStyle(f.object('style'))
-  // A new connector has no size, no colour of its text and no glow to give back: null says nothing there.
-  if (written) for (const key of ['fontSize', ...CONNECTOR_TEXT_COLOURS, 'glow'] as const) if (written[key] === undefined) delete written[key]
+  // A new connector has no size, no colour of its text, no glow and no movement to give back: null says nothing there.
+  if (written) for (const key of ['fontSize', ...CONNECTOR_TEXT_COLOURS, 'glow', 'animate'] as const) if (written[key] === undefined) delete written[key]
   const flow = readConnectorFlow(f.object('flow'))
   const factoryFields = f.object('factory')
   const factory = readEdgeFactory(c, factoryFields)
@@ -5019,6 +5023,7 @@ const connect: Handler = (c, f, scope) => {
   const before = c.interface === 'factory' ? asItStands(scope.content) : undefined
   scope.content.edges[id] = edge
   noteHeadsSaid(edge, written)
+  noteMovement(c, id, written)
   explain?.([], [id])
   phases?.([], [id])
   if (factory && factoryFields) shareFits(c, scope.content, edge, edge.factory?.share, undefined, factoryFields.path('share'))
@@ -9429,6 +9434,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     letGoOfWays(work)
     sayAsRead(work, results, connectorsNoted)
     lookLinesAtEnd(warnings, work.settings.palette)
+    movementLinesAtEnd(warnings, [work, ...Object.values(work.diagrams ?? {})])
     warnings.push(...scenarioWarnings(work, scenariosSet))
     warnings.push(...scenariosLeftBroken(doc, work, scenariosSet))
     warnings.push(...outlinesSaid(doc, work))
