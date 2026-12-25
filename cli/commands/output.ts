@@ -6,10 +6,12 @@ import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, ONLY_W
 import { FACTORY_LENS_IDS, PICTURE_SIZE } from '../../src/api'
 import { show } from '../../src/api/fields'
 import { fileOfPhaseSaid } from '../../src/api/roadmapText'
+import { SCRIPT_BOUNDS } from '../../src/api/takeScript'
 import { withoutUnseen } from '../../src/api/unseen'
 import { CAPTION_LIMIT } from '../../src/factory/story/captionFit'
 import { leftOutOfFolder } from '../../src/model/factoryFolder'
 import { fileEndsRead } from '../../src/model/fileEnds'
+import { jsonOf } from '../../src/model/line'
 import type { ArchDocument } from '../../src/model/types'
 import { FACTORY_FILE, folderNamed, folderOfDrawing, KEPT_FOLDER, leftOutByReason } from '../../src/openFactory'
 import type { OpenedFile } from '../../src/openFactory'
@@ -24,10 +26,11 @@ import { DIAGRAM_ARGUMENT, GLOBAL_HELP, identity } from '../command'
 import type { Command, Context, Outcome } from '../command'
 import { CliError, EXIT, UsageError } from '../errors'
 import { writeFactoryFolder } from '../factoryFolder'
-import { writeOutput } from '../files'
+import { readSource, writeOutput } from '../files'
 import { failureSaid, isPath, LONGEST_PATH, pathInMarks, pathSaid } from '../pathSaid'
 import { isReadAsInstructions } from '../readAsInstructions'
 import { noSuchStep, bytes as size, wrapped } from '../format'
+import type { Io } from '../io'
 import { commandName } from '../host/installed'
 import { expandHome, openDiagram } from '../where'
 import { isNone, WORK_WORDS, workNamed } from './view'
@@ -120,13 +123,18 @@ export function exportOptions(args: Parsed, command: string): ExportRequestOptio
 
 /**
  * The options that put a run in a picture or a file, those that say which layer, which shapes or which phase a
- * picture shows, the two of a deck that do not go together, and the recording that a film is of, as a refusal names
- * them, by the flags they are typed as in `command`. The shapes to close in on have a flag in `screenshot`; `export`
- * takes them by their key, as it takes the titles of a deck and the name of a recording.
+ * picture shows, the two of a deck that do not go together, and the recording or the script that a film is of, as a
+ * refusal names them, by the flags they are typed as in `command`. The shapes to close in on have a flag in
+ * `screenshot`; `export` takes them by their key, as it takes the titles of a deck and the name of a recording. A
+ * script has a flag in `export` alone.
  */
+/** Whether `command` takes an option of an export by its key alone, with no flag of its own. */
+const byKeyAlone = (field: string, command: string): boolean =>
+  field === 'slideTitles' || field === 'take' || (field === 'shapes' && command !== 'screenshot') || (field === 'script' && command !== 'export')
+
 export function optionsInFlags(message: string, command: string): string {
-  return message.replace(/"options\.(scenario|part|whatIf|lens|work|beat|time|what|movie|second|layer|shapes|only|phase|slideTitles|includeView|take)"/g, (_all, field: string) =>
-    field === 'whatIf' ? '--what-if' : field === 'includeView' ? '--include-view' : field === 'slideTitles' || field === 'take' || (field === 'shapes' && command !== 'screenshot') ? `--option ${field}` : `--${field}`,
+  return message.replace(/"options\.(scenario|part|whatIf|lens|work|beat|time|what|movie|second|layer|shapes|only|phase|slideTitles|includeView|take|script)"/g, (_all, field: string) =>
+    field === 'whatIf' ? '--what-if' : field === 'includeView' ? '--include-view' : byKeyAlone(field, command) ? `--option ${field}` : `--${field}`,
   )
 }
 
@@ -200,6 +208,37 @@ async function exportTo(ctx: Context, args: Parsed, format: ExportFormat, out: s
   }
 }
 
+/** What `export` says of `--script` before a server is asked. `source` is the file as a sentence names it, or "Standard input": no letter of what it holds is said. */
+const SCRIPT = {
+  recordingAlone: '--script goes with --what recording alone: it is the script that a film of a recording is made of.',
+  orTake: 'A film is of a script (--script) or of a kept recording (--option take), not of both: leave one of the two out.',
+  once: 'Give the script once: as --script <file>, or as --option script=<the steps>, not both.',
+  flagOnce: 'Give --script once: a film is made of one script.',
+  none: (source: string, why: 'is empty' | 'is not JSON'): string => `${source} ${why}, so no script was sent: --script takes a file that holds the steps as JSON, or - for a script that is piped in.`,
+  tooLarge: (source: string): string => `${source} is too large for a script, so no script was sent: a script is ${SCRIPT_BOUNDS.bytes / (1024 * 1024)} MB of text at the most.`,
+}
+
+/** Whether a text weighs more than the server takes of a script. A letter is a byte at the least, so a text of more letters is not measured again. */
+const weighsMoreThanAScript = (held: string): boolean => held.length > SCRIPT_BOUNDS.bytes || Buffer.byteLength(held, 'utf8') > SCRIPT_BOUNDS.bytes
+
+/**
+ * The script that `--script` names, as its file or standard input holds it: read by the one reader of a text
+ * given as a file, and handed on as the JSON that it is. The server reads the script: only a text that cannot be
+ * sent, or that weighs more than the server takes of a script, is refused here. The text is weighed before it
+ * is read as JSON: the time that reading takes is then bounded by the weight.
+ * @throws CliError (exit 4) when the text weighs more than a script may, UsageError when it is empty or no JSON, and whatever `readSource` throws
+ */
+async function scriptFrom(io: Io, source: string): Promise<unknown> {
+  const { text: held, label } = await readSource(io, source)
+  if (weighsMoreThanAScript(held)) throw new CliError(SCRIPT.tooLarge(label), EXIT.refused)
+  if (held.trim() === '') throw new UsageError(SCRIPT.none(label, 'is empty'), 'export')
+  try {
+    return jsonOf(held)
+  } catch {
+    throw new UsageError(SCRIPT.none(label, 'is not JSON'), 'export')
+  }
+}
+
 /** The lines of help the two commands share: the run a picture or a video shows. */
 /** A sentence of the tools' descriptions, said the command line's way: "shapes" is --shapes. */
 const inFlags = (words: string): string => words.replace(/"(shapes|scenario)"/g, '--$1')
@@ -266,6 +305,12 @@ const ONLY_ROW = optionRow('--only <a,b,…>', ONLY_WAY)
 
 /** The row of --phase in the help of both commands. */
 const PHASE_ROW = optionRow('--phase <name>', PHASE_WAY)
+
+/** The row of --script in the help of export. */
+const SCRIPT_ROW = optionRow(
+  '--script <file|->',
+  'with --what recording: the film of a script in place of a kept recording. The file holds its steps as JSON: [{ "at": seconds, "actions": [ … ] }], each action as view --actions takes one; - reads them from standard input',
+)
 
 const exportCommand: Command = {
   name: 'export',
@@ -346,6 +391,7 @@ ${CAMERA_IS_OF_THE_3D_VIEW}
 ${PHASE_ROW}
   --layer <layer>        export one layer alone, by name or id
 ${ONLY_ROW}
+${SCRIPT_ROW}
   --option <key=value>   any other export option of docs/api.md, repeatable: --option quality=0.9
                          --option pageSize=a4 --option embedFont=false --option viewport.width=1200
                          --option fontFace=Calibri (pptx: the font of all text)
@@ -371,7 +417,8 @@ Examples
   ${NAME.command} export ticket-line --what movie --movie "Launch film" --out launch.mp4
   ${NAME.command} export ticket-line --what document --format md --out design.md
   ${NAME.command} export ticket-line --what recording --format md --out -
-  ${NAME.command} export ticket-line --what recording --option take=3f9a1c07b2d84e65a0c1f7d29e4b8a36 --out film.mp4`,
+  ${NAME.command} export ticket-line --what recording --option take=3f9a1c07b2d84e65a0c1f7d29e4b8a36 --out film.mp4
+  ${NAME.command} export ticket-line --what recording --script tour.json --out tour.mp4`,
   options: {
     ...SHARED_OPTIONS,
     format: { type: 'string', short: 'f' },
@@ -383,9 +430,10 @@ Examples
     'per-layer': { type: 'boolean' },
     duration: { type: 'string' },
     fps: { type: 'string' },
+    script: { type: 'string', multiple: true },
   },
   positionals: [1, 1],
-  run: (ctx, args) => {
+  run: async (ctx, args) => {
     if (text(args, 'what') === KEPT_FOLDER.what) return keptFolderListed(ctx, args)
     if (flag(args, 'dry-run') !== undefined) throw new UsageError(KEPT_FOLDER.dryRunAlone, 'export')
     if (flag(args, 'replace') !== undefined) throw new UsageError(KEPT_FOLDER.replaceAlone, 'export')
@@ -403,6 +451,14 @@ Examples
       throw new UsageError(what === 'diagram' && format === 'md' ? `${notExportedAs(what, format)} As in: --what story --format md.` : `--what ${what}: ${notExportedAs(what, format)}`, 'export')
     }
     if (what !== 'diagram') options.what = what
+    const [script, ...again] = list(args, 'script')
+    if (script !== undefined) {
+      if (what !== 'recording') throw new UsageError(SCRIPT.recordingAlone, 'export')
+      if (again.length > 0) throw new UsageError(SCRIPT.flagOnce, 'export')
+      if (options.take !== undefined) throw new UsageError(SCRIPT.orTake, 'export')
+      if (options.script !== undefined) throw new UsageError(SCRIPT.once, 'export')
+      options.script = await scriptFrom(ctx.io, script)
+    }
     return exportTo(ctx, args, format, out, options, 'export')
   },
 }

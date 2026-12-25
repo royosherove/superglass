@@ -2739,8 +2739,10 @@ of its tool line shows the same families (4.28), and "Advanced bars here" brings
   (`src/commands/palette/stepsAside.ts`) all read it, and so does `findConcept` (`src/api/conceptNamed.ts`) for
   the shapes it suggests where it refuses a name; where that name names one cloud maker it suggests no shape of
   another, and `cloudMakers` (`src/model/cloudMakers.ts`) says which packs are a maker's; behind `aws` or `Amazon` it
-  names what AWS has for the name before the general shape that is called so, but for the six names of
-  `PART_OF_ANOTHER_THING`, whose icon is a part of another service. No operation turns AWS's icon: `keepUpright` in `src/api/ops.ts` refuses a rotation other than 0 on a
+  names what AWS has for the name before the general shape that is called so: the one or two services that run like
+  the shape whatever they are called (not for the seven names of `SERVICE_NARROWER_THAN_NAME`, whose service is one
+  narrow kind of the thing), and never the icon of the six names of `PART_OF_ANOTHER_THING`, which is a part
+  of another service and whose plural is read as the name. No operation turns AWS's icon: `keepUpright` in `src/api/ops.ts` refuses a rotation other than 0 on a
   shape drawn with it and stands a turned shape upright when an operation makes it one. Tests:
   `src/model/aws.test.ts` holds the table (a list of its own, three texts a concept, what each is in a
   factory, how it is drawn); the tests of `src/art/official` the files as they are committed, the one rule of

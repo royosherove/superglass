@@ -7,6 +7,7 @@ import { BASIC_ONLY, flowEngine } from '../sim/simStore'
 import { useUI } from '../store/uiStore'
 import { useStory } from '../ui/factory/story/store'
 import { sendHeldNow } from './doneAtOnce'
+import { press } from './speedAsked'
 
 /*
  * What a person sends with one key and the one switch of Story that nothing keeps, asked by an action of the
@@ -41,11 +42,6 @@ export const SEND_SAID = {
   stepStands: `${DID.nothing}; only the step of the story is lit already.`,
   notStory: refusedBecause('The route of a story is lit in the Story view of AI factory, and this page shows another view. A "factory" action with "view": "story" goes there.'),
 } as const
-
-/** Runs a command of the person; where it is greyed, the reason that it gives, and undefined where it gives none. */
-function press(id: string): true | string | undefined {
-  return runCommand(id) ? true : commandUnavailable(id)
-}
 
 /**
  * Sends a burst of the data flow, from the selected shapes or from every source, as the key of the person does.

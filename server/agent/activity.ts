@@ -2,8 +2,8 @@ import { STYLE_CHANGED, STYLE_TOOL } from '../../src/api/agentStyle'
 import { kindWord } from '../../src/api/extensions'
 import { NULL_TAKES_OFF } from '../../src/api/ops'
 import { removedBySankeySentence } from '../../src/api/sankeySaid'
-import { showWhole } from '../../src/api/fields'
-import { BREAKPOINT_VERBS, didSomething, factoryAsked, FACTORY_VIEW_NAMES, letsWorkGo, phaseFromOutside, phaseStepOf, presentsAlone, readSlide, RECORD_VERBS, slideAsked, stepOrNamedSaid, WINDOW_WORDS } from '../../src/api/view'
+import { showLines, showWhole } from '../../src/api/fields'
+import { BREAKPOINT_VERBS, didSomething, factoryAsked, FACTORY_VIEW_NAMES, letsWorkGo, phaseFromOutside, phaseStepOf, presentsAlone, readSlide, RECORD_VERBS, slideAsked, stepOrNamedSaid, SWITCH_WORDS, WINDOW_WORDS } from '../../src/api/view'
 import type { UiBreakpointVerb, UiRecordVerb, UiWindow } from '../../src/api/view'
 import { EXTENSION_LIMITS } from '../../src/extend/format'
 import { knownById, takenOut } from '../../src/extend/known'
@@ -497,12 +497,23 @@ function raisesAsked(input: Input): RaiseSaid[] {
   ]
 }
 
-/** The line of a call that asked for one raise: what was asked until the tool has answered, then what became of it by the word of the answer. */
+/** The line of a call that asked for one raise, or for one switch of the page: what was asked until the tool has answered, then what became of it by the word of the answer, each mark of that word that no person sees written out by its number. */
 function raiseLine({ ask, done }: RaiseSaid, answer: string | undefined): string {
   if (answer === undefined) return `Asked to ${ask}`
   const { did, why } = becameOf(answer)
   if (did) return done
-  return why === undefined ? `Asked to ${ask}; the page did not say what became of it` : `Asked to ${ask}, which was not done (${brief(why, 200)})`
+  return why === undefined ? `Asked to ${ask}; the page did not say what became of it` : `Asked to ${ask}, which was not done (${showLines(brief(why, 200))})`
+}
+
+/** The switch of the page of the person that a call of set_view asks for, in fixed words by its word and its value alone; a value that the word does not take is not repeated. Null for a call that asks for none. */
+function switchAsked(input: Input): RaiseSaid | null {
+  const turned = SWITCH_WORDS.find((word) => input[word] !== undefined)
+  if (turned === undefined) return null
+  const asked = input[turned]
+  if (turned === 'theme' && (asked === 'dark' || asked === 'light')) return { ask: `turn the page ${asked}`, done: `Turned the page ${asked}` }
+  if (turned === 'waits' && typeof asked === 'boolean') return asked ? { ask: 'draw the signs for waiting work', done: 'Drew the signs for waiting work' } : { ask: 'hide the signs for waiting work', done: 'Hid the signs for waiting work' }
+  if (turned === 'spotlight' && typeof asked === 'boolean') return { ask: `turn the spotlight while presenting ${asked ? 'on' : 'off'}`, done: `Turned the spotlight while presenting ${asked ? 'on' : 'off'}` }
+  return { ask: 'turn a switch of the page', done: 'Turned a switch of the page' }
 }
 
 /** "a view" for the kind an extension says; "an extension" for a kind this server does not read. */
@@ -780,6 +791,9 @@ export function describeToolCall(name: string, input: unknown, answer?: string):
       // A window of the app: asked for at the call, and opened only once the answer says that the page did it.
       const window = windowAsked(args)
       if (window !== null) return { line: answer === undefined ? `Asked for ${window}` : windowLine(window, answer), kind: 'view' }
+      // A switch of the page of the person: asked at the call, and turned only once the answer says that the page did it.
+      const turns = switchAsked(args)
+      if (turns !== null) return { line: raiseLine(turns, answer), kind: 'view' }
       // A burst of the data flow: the page says what became of it after the call, so the line says what was asked.
       if (args.flow === 'burst') return { line: 'Asked for a burst of the data flow', kind: 'view' }
       // Another diagram of the workspace: the id as it was given, each mark of it that no person sees written out by its number.
@@ -845,7 +859,7 @@ export function describeToolCall(name: string, input: unknown, answer?: string):
  */
 export function describedByAnswer(name: string, input: unknown): ((answer: string) => Activity) | undefined {
   const tool = toolName(name)
-  const byAnswer = tool === 'apply_ops' || (isRecord(input) && ((tool === 'set_view' && input.window !== undefined) || (tool === 'focus_layers' && raisesAsked(input).length > 0)))
+  const byAnswer = tool === 'apply_ops' || (isRecord(input) && ((tool === 'set_view' && (input.window !== undefined || switchAsked(input) !== null)) || (tool === 'focus_layers' && raisesAsked(input).length > 0)))
   return byAnswer ? (answer) => describeToolCall(name, input, answer) : undefined
 }
 

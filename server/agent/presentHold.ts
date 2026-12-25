@@ -67,3 +67,19 @@ export const WORK_NOT_IN_THIS_DRAWING = 'Not sent: the agent sends a piece of wo
 export function workRefused(message: string | null, suggested: readonly string[] = []): string | null {
   return typedByPerson(message, suggested) ? null : WORK_NOT_TYPED
 }
+
+/**
+ * A SWITCH OF THE PAGE FROM THE AGENT OF A CHAT is held to the same rule: dark or light, the signs for waiting
+ * work and the spotlight while presenting are the person's own, and their browser keeps each, so the agent
+ * turns one only while it answers a message that the person typed themselves, in the drawing that its chat is
+ * about. Each sentence is under 200 letters.
+ */
+export const SWITCH_NOT_TYPED = 'Not turned: the agent turns a switch of the page only while it answers a message that the person typed themselves. Do not try again in this turn. Tell the person to ask in a message of their own.'
+
+/** What the agent of a chat is told where it turns a switch of the page in another drawing than the one its running turn is about. */
+export const SWITCH_NOT_IN_THIS_DRAWING = 'Not turned: the agent turns a switch of the page only in the drawing that its chat is about. Do not try again in this turn. Tell the person to open that drawing and ask there.'
+
+/** Why the agent of a chat may not turn a switch of the page now, in a sentence for the agent; null when it may. The arguments are those of `presentRefused`. */
+export function switchRefused(message: string | null, suggested: readonly string[] = []): string | null {
+  return typedByPerson(message, suggested) ? null : SWITCH_NOT_TYPED
+}

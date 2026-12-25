@@ -83,10 +83,10 @@ describe('set_view that sends a burst', () => {
     }
   })
 
-  it('gains 120 letters at the most in its description, the same for the chat', async () => {
+  it('gains 240 letters at the most in its description, the same for the chat', async () => {
     const { description = '' } = await setView(outside)
     expect(description).toContain('"burst"')
-    expect(description.length).toBeLessThanOrEqual(1806 + 120)
+    expect(description.length).toBeLessThanOrEqual(1806 + 240)
     expect((await setView(chat)).description).toBe(description)
   })
 

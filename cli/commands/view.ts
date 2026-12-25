@@ -1,7 +1,7 @@
 import { FACTORY_LENS_IDS, FACTORY_VIEW_IDS } from '../../src/api'
 import { LONGEST_FOUND_ID, show, showId, showSome } from '../../src/api/fields'
 import { noPhasesSaid } from '../../src/api/phasesSaid'
-import { BREAKPOINT_VERBS, droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, PHASE_STEPS, phaseFromOutside, POSE_LIKE, letsWorkGo, presentsAlone, readSlide, readSpeed, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, SEND_3D_WITH_IT, SHOW_ONLY_FIELDS, SLIDE_WORDS, SPEED_TAKES, toldBack, WINDOW_WORDS, ZOOM_PERCENT } from '../../src/api/view'
+import { BREAKPOINT_VERBS, droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, PHASE_STEPS, phaseFromOutside, POSE_LIKE, letsWorkGo, presentsAlone, readSlide, readSpeed, RECORD_NEEDS_A_TAB, RECORD_VERBS, recordAnswered, refusedSaid, SEND_3D_WITH_IT, SHOW_ONLY_FIELDS, SLIDE_WORDS, SPEED_TAKES, THEME_WORDS, toldBack, WINDOW_WORDS, ZOOM_PERCENT } from '../../src/api/view'
 import type { ShowOnlyField, UiBreakpointVerb, UiSlide, UiSpeed, ViewReport } from '../../src/api/view'
 import { jsonOf } from '../../src/model/line'
 import { MOVIE_SPEEDS } from '../../src/model/movie'
@@ -23,7 +23,7 @@ import { forgivingId, resolveWhere } from '../where'
  * this touches the diagram; it is sent to the tabs that have it open, so it needs the server.
  */
 
-const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', 'show', 'raise', 'let-down', 'layers-back', '2d', '3d', 'frame', 'zoom', 'pan', 'orbit', 'open', 'close', 'say', 'scenario', 'flow', 'breakpoint', 'present', 'record', 'phase', 'pose', 'window'] as const
+const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', 'show', 'raise', 'let-down', 'layers-back', '2d', '3d', 'frame', 'zoom', 'pan', 'orbit', 'open', 'close', 'say', 'scenario', 'flow', 'breakpoint', 'theme', 'waits', 'spotlight', 'present', 'record', 'phase', 'pose', 'window'] as const
 type Verb = (typeof VERBS)[number]
 
 const VIEWPOINTS = ['iso', 'top', 'front', 'side']
@@ -148,8 +148,11 @@ export function scenarioActions(wanted: ScenarioView): Array<Record<string, unkn
   return [...actions, ...last]
 }
 
-/** What stands after --route: on lights everything that the story told so far, off only the step again. */
-const ROUTE_WORDS: ReadonlyMap<string, boolean> = new Map([['on', true], ['off', false]])
+/** The two words of a switch: after --route, where on lights everything that the story told so far and off only the step again, and after the verbs waits and spotlight. */
+const ON_OFF: ReadonlyMap<string, boolean> = new Map([['on', true], ['off', false]])
+
+/** What "view … scenario" is told where no scenario, or more than one, stands after it, or where what is asked without one goes somewhere. */
+const SCENARIO_NEEDS = '"view scenario" needs one scenario: its name (in quotes when it has spaces) or its id. With none after it, it takes --speed, --work none, --send-one and --route alone, and the tab is taken nowhere.'
 
 /** The options of "view … scenario" by the field of the action each one becomes. */
 const SCENARIO_FLAGS: Record<string, string> = { view: '--view', part: '--part', whatIf: '--what-if', lens: '--lens', present: '--present', beat: '--beat', time: '--time', follow: '--work', pick: '--pick', speed: '--speed' }
@@ -350,7 +353,10 @@ export function viewActions(
       none()
       return [{ type: 'closeDiagram' }]
     case 'scenario': {
-      if (rest.length !== 1) usage('"view scenario" needs one scenario: its name (in quotes when it has spaces) or its id.')
+      // With no scenario named, only what is done where the tab stands is taken: anything that goes somewhere needs the scenario it goes to.
+      const goesSomewhere = [options.view, options.part, options.whatIf, options.lens, options.beat, options.time, options.pick, options.present].some((asked) => asked !== undefined) || options.play === true || (options.work !== undefined && !letsWorkGo(options.work))
+      const staysHere = options.speed !== undefined || letsWorkGo(options.work) || options.sendOne === true || options.route !== undefined
+      if (rest.length > 1 || (rest.length === 0 && (goesSomewhere || !staysHere))) usage(SCENARIO_NEEDS)
       const oneOf = (option: string, value: string | undefined, allowed: readonly string[]): void => {
         if (value !== undefined && !allowed.includes(value)) usage(`${option} must be one of ${allowed.join(', ')}, not ${show(value)}.`)
       }
@@ -365,7 +371,7 @@ export function viewActions(
       if (options.work !== undefined && work === undefined) usage(`--work must be one of ${WORK_WORDS.join(', ')}, the number of a piece of work, or none (stop following), not ${show(options.work)}.`)
       const speed = options.speed === undefined ? undefined : speedNamed(options.speed)
       if (options.speed !== undefined && speed === undefined) usage(`--speed must be ${SPEED_TAKES}, not ${show(options.speed)}.`)
-      const route = options.route === undefined ? undefined : ROUTE_WORDS.get(options.route.trim().toLowerCase())
+      const route = options.route === undefined ? undefined : ON_OFF.get(options.route.trim().toLowerCase())
       if (options.route !== undefined && route === undefined) usage(`--route must be on (everything that the story told so far is lit) or off (only the step again), not ${show(options.route)}.`)
       if (options.whatIf !== undefined && options.whatIf.trim() === '') usage('--what-if needs the name of a what-if, or none.')
       if (options.pick !== undefined && options.pick.trim() === '') usage('--pick needs what is written on a shape, or its id.')
@@ -420,6 +426,15 @@ export function viewActions(
         return usage(`"view pose" takes the whole camera after it as one JSON text, as "camera" of the view says it: '${POSE_LIKE}'.`)
       }
     }
+    case 'theme': {
+      const theme = rest.length === 1 ? THEME_WORDS.find((word) => word === rest[0].trim().toLowerCase()) : undefined
+      return theme === undefined ? usage(`"view theme" takes ${THEME_WORDS.join(' or ')} after it, not ${rest.length === 0 ? 'nothing' : showSome(rest)}.`) : [{ type: 'view', theme }]
+    }
+    case 'waits':
+    case 'spotlight': {
+      const on = rest.length === 1 ? ON_OFF.get(rest[0].trim().toLowerCase()) : undefined
+      return on === undefined ? usage(`"view ${verb}" takes on or off after it, not ${rest.length === 0 ? 'nothing' : showSome(rest)}.`) : [{ type: 'view', [verb]: on }]
+    }
     case 'window': {
       const [word, at, ...more] = rest
       const what = WINDOW_WORDS.find((one) => one === word)
@@ -456,7 +471,7 @@ export const viewCommand: Command = {
   name: 'view',
   group: 'Drawing',
   summary: 'see what is on screen in the app, or change it: select, show only, focus, hide a layer, frame, zoom, 2D / 3D',
-  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|show|raise|let-down|layers-back|2d|3d|frame|zoom|pan|orbit|open|close|say|scenario|flow|breakpoint|present|record|phase|pose|window] [arguments] [options]`,
+  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|show|raise|let-down|layers-back|2d|3d|frame|zoom|pan|orbit|open|close|say|scenario|flow|breakpoint|theme|waits|spotlight|present|record|phase|pose|window] [arguments] [options]`,
   help: `With nothing after the diagram: says what the person who has it open in the app is looking at (the view,
 the inner diagram that is open, what is selected, what is shown, the phase in hand, the layers in focus,
 and while they present, which slide is up).
@@ -501,7 +516,8 @@ The verbs raise, let-down and layers-back never wait either: each is done at onc
   scenario <name>            go to the AI factory interface and take this scenario in hand; with its
                              options also open a view, choose the part that plays, put a what-if or a lens
                              on the stage, play it, go to a step, follow a piece of work, point at a shape,
-                             or present
+                             or present; with no name, --speed, --work none, --send-one and --route are
+                             asked where the tab stands, and it is taken nowhere
   flow [play|pause|stop|burst]
                              play, pause or stop the data flow of the Basic interface; with --only, show
                              only the data that those shapes send, like a click on their rows in the
@@ -528,6 +544,13 @@ The verbs raise, let-down and layers-back never wait either: each is done at onc
                              a shape or clear it, clear all of them, put the cleared ones back, put the
                              run at the next one, or back at the last stop; the page answers what its
                              screen says
+  theme dark|light           turn the person's page dark or light, as their own command does: their
+                             browser keeps it; at once or not at all, and not while they present or
+                             record a take
+  waits on|off               draw or hide the signs for waiting work in AI factory, as the person's own
+                             command does: their browser keeps it; at once or not at all
+  spotlight on|off           turn the spotlight while presenting on or off, as the person's own command
+                             does: their browser keeps it; before a talk, not while the person presents
   present [next|back|first|<n>|end]
                              present where the tab is: the stage alone, which the person walks slide by
                              slide with their own keys (the steps of the story in AI factory, the saved

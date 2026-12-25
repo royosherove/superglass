@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Ask your agent to make your page dark or light, to hide the signs for waiting work or show them
+  again, or to turn the spotlight of your talk off or on. Your page does it at once, as your own
+  command does, or the agent tells you why not; no program turns the same switch twice within two
+  seconds. It is done only while you neither present nor
+  record a take, and the agent in the app does it only while it answers a message that you typed
+  yourself. Your browser keeps the switch as after your own press, and nothing is written into the
+  drawing. At the command line, `superglass view <diagram> scenario` with no scenario after it
+  takes `--speed`, `--work none`, `--send-one` and `--route` and leaves the tab where it is.
+- `superglass export <diagram> --what recording --format mp4 --out tour.mp4 --script steps.json`
+  makes the video of a script from a file, or from what is piped in with `--script -`. A file of
+  more than 2 MB is refused, and so is `--script` given twice.
 - Your agent, or any program, can make a video of a drawing with nobody at the screen and no tab
   open. It sends a script, a list of timed steps, with the export of a recording:
   `superglass export <diagram> --what recording --format mp4 --out tour.mp4 --option
@@ -29,9 +40,10 @@
   clip of each task".
 - An agent that adds a shape by a name with AWS in front, such as "AWS queue" or "Amazon topic", is
   told what AWS has for it first, the icon that AWS drew and then the service, and the general
-  shape of that name right after them. Where AWS has nothing by that name, or only a part of
-  another service (a function of CloudFront for "AWS function"), the general shape is still
-  offered first.
+  shape of that name right after them. Where only one or two services of AWS do the job of the
+  shape, they come first too: "AWS function" is answered with Lambda and then the general shape,
+  and so is "AWS functions". Where AWS has nothing for the name, or only a service that is a
+  narrower thing than the name (as for "AWS IDE"), the general shape is still offered first.
 - A narrow zone with round corners keeps its sign and the start of its title inside the zone.
   Where a zone has no room for its sign, the first letter of its title and both round corners, the
   two begin nearer the corner, at most where they begin in a zone with no corner radius: in the flat

@@ -1,7 +1,7 @@
 import { show } from '../api/fields'
 import { phaseStepHanded, phaseStepped } from '../api/phases'
 import { quoted } from '../api/labelSaid'
-import { BREAKPOINT_VERBS, DID, FACTORY_VIEW_NAMES, flatViewSaid, fliesCamera, FLOW_VERBS, goesToOnePage, HELD_PRESENTING, HELD_WHILE_PRESENTING, idSaid, MAX_CAMERA_FLIGHTS, MAX_TOAST, named, OF_3D_VIEW, ORBIT_END_SAID, orbitNoneSaid, PAN_WAYS, poseAsked, projectionNoneSaid, readFollow, readSlide, readSlides, refusedBecause, slideInHandSaid, TOO_MANY_CAMERA_FLIGHTS, wayToDiagram, workToFollow } from '../api/view'
+import { asksSwitch, BREAKPOINT_VERBS, DID, FACTORY_VIEW_NAMES, flatViewSaid, fliesCamera, FLOW_VERBS, goesToOnePage, HELD_PRESENTING, HELD_WHILE_PRESENTING, idSaid, MAX_CAMERA_FLIGHTS, MAX_TOAST, named, OF_3D_VIEW, ORBIT_END_SAID, orbitNoneSaid, PAN_WAYS, poseAsked, projectionNoneSaid, readFollow, readSlide, readSlides, refusedBecause, slideInHandSaid, TOO_MANY_CAMERA_FLIGHTS, wayToDiagram, workToFollow } from '../api/view'
 import type { SlidesSaid, UiFactoryLens, UiFactoryView, UiFollow, UiSlide, UiViewMode, UiViewpoint, ViewState } from '../api/view'
 import { commandUnavailable } from '../commands/meta'
 import { duringAScriptsPick } from '../commands/presentPointer'
@@ -35,6 +35,7 @@ import { applyRaise } from './raiseAsked'
 import { applyBurst, applyRoute, applySendOne } from './sendAsked'
 import { applyRecord, recordNow } from './recordAsked'
 import { applySpeed, letWorkGo } from './speedAsked'
+import { applySwitch } from './switchAsked'
 import { applyOpen } from './windowDoors'
 import { WOULD_FORGET_PERSONS_TAKE, wouldForgetPersonsTake } from './takeBeganBy'
 import { recordedInHand } from './recordedInHand'
@@ -690,11 +691,11 @@ function alwaysDoes(action: unknown): boolean {
   return a.type === 'view' && ['preset', 'fit', 'layers', 'saved', 'pose', 'zoom', 'pan', 'orbit', 'projection'].some((field) => a[field] !== undefined)
 }
 
-/** True for an action that asks nothing of the window: a message, the data flow, a breakpoint, a take of Record, a window of the app, which moves no camera, and a playback that names no shape and no piece of work to go to. */
+/** True for an action that asks nothing of the window: a message, the data flow, a breakpoint, a take of Record, a window of the app and a switch of the page, which move no camera, and a playback that names no shape and no piece of work to go to. */
 function leavesWindow(action: unknown): boolean {
   if (typeof action !== 'object' || action === null) return true
   const a = action as Record<string, unknown>
-  return a.type === 'toast' || a.type === 'flow' || a.type === 'breakpoint' || a.type === 'record' || a.type === 'open' || (a.type === 'playback' && a.pick === undefined && a.follow === undefined)
+  return a.type === 'toast' || a.type === 'flow' || a.type === 'breakpoint' || a.type === 'record' || a.type === 'open' || asksSwitch(a) || (a.type === 'playback' && a.pick === undefined && a.follow === undefined)
 }
 
 /** True for an action that turns a slide and names nothing of what is said as opened: no interface, no view and no scenario. */
@@ -714,7 +715,8 @@ export function heldForTalk(actions: readonly unknown[]): boolean {
     if (typeof action !== 'object' || action === null) return false
     const { type, evenPresenting } = action as { type?: unknown; evenPresenting?: unknown }
     // What goes to one page is no part of a talk: it is held back whatever it says.
-    return (HELD_WHILE_PRESENTING as readonly unknown[]).includes(type) && (goesToOnePage(action) || evenPresenting !== true)
+    // A switch of the page answers a talk in its own sentence, where it is obeyed (./switchAsked.ts).
+    return (HELD_WHILE_PRESENTING as readonly unknown[]).includes(type) && !asksSwitch(action) && (goesToOnePage(action) || evenPresenting !== true)
   })
 }
 
@@ -1253,7 +1255,7 @@ async function applyOne(action: unknown): Promise<boolean | string> {
     case 'raiseLayer':
       return applyRaise(a, backSaid)
     case 'view':
-      return applyView(a, doc, ui)
+      return asksSwitch(a) ? applySwitch(a) : applyView(a, doc, ui)
     case 'openDiagram': {
       if (typeof a.shape !== 'string' || !shapeIn(doc.nodes, a.shape)?.explodesTo) return true
       // The tab is laid first, as the person's command lays it: where there can be none, nothing of the action is done.

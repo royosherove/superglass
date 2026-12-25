@@ -14,6 +14,7 @@ import { phasesOf } from '../model/phases'
 import { PROJECTIONS } from '../model/choices'
 import type { ArchDocument, CameraPose, DiagramContent, ID, NodeItem, Projection, Scenario, Seconds } from '../model/types'
 import { NO_LOAD_BY_ACTION, partWhileMarked } from '../factory/whileQuiet'
+import { SIGNS_FOR_WAITING } from '../factory/words/shellNames'
 import { AT_THIS_STOP } from '../factory/words/watch'
 import { NAME } from '../name.mjs'
 import { stopCount } from '../runDebug/words'
@@ -207,8 +208,10 @@ export type UiAction =
    * by its name too; null: every phase again), as a press on the phase bar: the tab stays where it is. From outside
    * the words next and back, where no phase bears them, are a step from the phase in hand: the server hands it on as
    * a `PhaseStep`, and the page that holds the phase in hand resolves it and says where it went.
+   * `theme`, `waits`, `spotlight`: a switch of the page of the person (`SWITCH_WORDS`), turned by their own
+   * command at once or not at all; one of the three stands alone in its action, which is the one action of its list.
    */
-  | ({ type: 'view'; mode?: UiViewMode; preset?: UiViewpoint; fit?: 'all' | 'selection' | ID[]; layers?: ID[]; keepZoom?: boolean; saved?: ID; pose?: CameraPose; zoom?: UiZoom; pan?: UiPan; orbit?: UiPan; projection?: Projection; phase?: ID | PhaseStep | null } & EvenPresenting)
+  | ({ type: 'view'; mode?: UiViewMode; preset?: UiViewpoint; fit?: 'all' | 'selection' | ID[]; layers?: ID[]; keepZoom?: boolean; saved?: ID; pose?: CameraPose; zoom?: UiZoom; pan?: UiPan; orbit?: UiPan; projection?: Projection; phase?: ID | PhaseStep | null; theme?: UiTheme; waits?: boolean; spotlight?: boolean } & EvenPresenting)
   /**
    * Opens the diagram inside a shape (the shape must have one). `tab`: one page alone obeys, the one whose view
    * the server holds, and gives that diagram a tab of its own on its strip of open diagrams as well.
@@ -352,6 +355,25 @@ export type UiWindow = (typeof WINDOW_WORDS)[number]
 export const OPEN_STANDS_ALONE = 'the window takes the keyboard of the person, at once or not at all: send "open" alone, as the one action of its list.'
 /** Why a list that holds an `open` is refused where it names another diagram than the page shows: the stage would go there first, and the window would come up after that. By the server, and by a page that such a list reaches. */
 export const OPEN_NAMES_NO_OTHER_DIAGRAM = 'A window of the app opens over the diagram that the page shows, at once or not at all: name no other diagram beside "open".'
+/**
+ * The words of a `view` action that turn a switch of the page of the person, which their browser keeps: dark or
+ * light (`theme`), the signs that a run draws for waiting work (`waits`), the spotlight while presenting (`spotlight`).
+ */
+export const SWITCH_WORDS = ['theme', 'waits', 'spotlight'] as const
+export type UiSwitch = (typeof SWITCH_WORDS)[number]
+/** What `theme` takes. */
+export const THEME_WORDS = ['dark', 'light'] as const
+export type UiTheme = (typeof THEME_WORDS)[number]
+/** Whether an action, as it came over the network, asks for a switch of the page: a `view` that carries one of `SWITCH_WORDS`, whatever its value and whatever stands beside it. Every place that treats a switch apart asks here. */
+export function asksSwitch(action: unknown): boolean {
+  return isRecord(action) && action.type === 'view' && SWITCH_WORDS.some((word) => action[word] !== undefined)
+}
+/** Why a `view` that carries a switch beside anything else is refused: by the reader of a list, and by a page that such an action reaches. */
+export const SWITCH_ALONE_IN_ACTION = 'a switch of the page of the person stands alone in its action: send one of "theme", "waits" and "spotlight", and no other field beside it.'
+/** Why a list that holds a switch beside any other action is refused whole: by the reader of a list, and by a page that such a list reaches. */
+export const SWITCH_STANDS_ALONE = 'a switch of the page of the person is turned at once or not at all: send it alone, as the one action of its list.'
+/** Why a list that holds a switch is refused where it names another diagram than the page shows: the stage would go there first. By the server. */
+export const SWITCH_NAMES_NO_OTHER_DIAGRAM = 'A switch of the page of the person is turned on the page as it stands, at once or not at all: name no other diagram beside it.'
 /** Where Settings opens for an `open` action that says `at`: its four tabs, then six of its parts. */
 export const SETTINGS_PLACES = ['general', 'look', 'agent', 'packs', 'zoneWalls', 'cardStay', 'connections', 'textSize', 'hearing', 'voice'] as const
 export type UiSettingsPlace = (typeof SETTINGS_PLACES)[number]
@@ -453,7 +475,7 @@ export function refusedBecause(sentence: string): string {
 
 /** The actions that are held back while a page presents, unless they carry `evenPresenting: true`: the ones that change the person's view, and those of `TO_ONE_PAGE`, which are no part of a talk and take no `evenPresenting`. A scenario, the playback and a message are how an agent drives a talk, and are obeyed. */
 export const HELD_WHILE_PRESENTING: ReadonlyArray<UiAction['type']> = ['view', 'select', 'showOnly', 'focusLayers', 'raiseLayer', 'openDiagram', 'closeDiagram', 'openDrawing', 'open', 'breakpoint']
-/** The actions that go to one page alone, the one whose view the server holds: a breakpoint, which that page keeps, another diagram of the workspace, which opens among the tabs of one page, and a window of the app, which one person reads. */
+/** The actions that go to one page alone, the one whose view the server holds: a breakpoint, which that page keeps, another diagram of the workspace, which opens among the tabs of one page, and a window of the app, which one person reads. A switch of the page, which one browser keeps, goes there too (`asksSwitch`). */
 export const TO_ONE_PAGE: ReadonlyArray<UiAction['type']> = ['breakpoint', 'openDrawing', 'open']
 
 /**
@@ -462,7 +484,7 @@ export const TO_ONE_PAGE: ReadonlyArray<UiAction['type']> = ['breakpoint', 'open
  */
 export function goesToOnePage(action: unknown): boolean {
   if (!isRecord(action)) return false
-  return (TO_ONE_PAGE as readonly unknown[]).includes(action.type) || (action.type === 'openDiagram' && action.tab === true)
+  return (TO_ONE_PAGE as readonly unknown[]).includes(action.type) || (action.type === 'openDiagram' && action.tab === true) || asksSwitch(action)
 }
 /** What an agent is told of an action that was held back because the person presents. */
 export const HELD_FOR_TALK_SAID = 'The person is presenting: their view was left alone. Use show_scenario to drive the talk.'
@@ -845,6 +867,16 @@ export function workToFollow(cases: readonly CaseSummary[], follow: UiFollow, en
   return first
 }
 
+/** A `view` that carries one switch and nothing beside it, read: the action, or the sentence that says what its word takes. */
+function switchRead(raw: Record<string, unknown>): Extract<UiAction, { type: 'view' }> | string {
+  if (raw.theme !== undefined) {
+    const theme = THEME_WORDS.find((word) => word === raw.theme)
+    return theme === undefined ? `"theme" must be "dark" or "light", not ${show(raw.theme)}.` : { type: 'view', theme }
+  }
+  if (raw.waits !== undefined) return typeof raw.waits === 'boolean' ? { type: 'view', waits: raw.waits } : `"waits" must be true (the ${SIGNS_FOR_WAITING} are drawn) or false (they are hidden), not ${show(raw.waits)}.`
+  return typeof raw.spotlight === 'boolean' ? { type: 'view', spotlight: raw.spotlight } : `"spotlight" must be true (the spotlight while presenting is on) or false (it is off), not ${show(raw.spotlight)}.`
+}
+
 /**
  * Checks a list of actions against a document and returns them ready to send to a tab: every shape is named
  * by its id (a label is accepted and looked up, as in an operation), every layer by its id, and a scenario and
@@ -1056,7 +1088,13 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         return { type: 'raiseLayer', do: verb, layer: layerNamed(layer, 'layer'), ...even() }
       }
       case 'view': {
-        known(['mode', 'preset', 'fit', 'layers', 'keepZoom', 'saved', 'pose', 'zoom', 'pan', 'orbit', 'projection', 'phase', 'evenPresenting'])
+        known(['mode', 'preset', 'fit', 'layers', 'keepZoom', 'saved', 'pose', 'zoom', 'pan', 'orbit', 'projection', 'phase', ...SWITCH_WORDS, 'evenPresenting'])
+        if (asksSwitch(raw)) {
+          if (Object.keys(raw).length !== 2) return fail(SWITCH_ALONE_IN_ACTION)
+          const turned = switchRead(raw)
+          if (typeof turned === 'string') return fail(turned)
+          return list.length > 1 ? fail(SWITCH_STANDS_ALONE) : turned
+        }
         const action: Extract<UiAction, { type: 'view' }> = { type: 'view' }
         if (raw.mode !== undefined) {
           if (raw.mode !== '2d' && raw.mode !== '3d') return fail(`"mode" must be "2d" (flat, from above) or "3d", not ${show(raw.mode)}.`)

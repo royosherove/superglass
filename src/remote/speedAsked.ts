@@ -32,7 +32,7 @@ export const SPEED_SAID = {
 } as const
 
 /** Runs a command of the person; where it is greyed, the reason that it gives, and undefined where it gives none. */
-function press(id: string): true | string | undefined {
+export function press(id: string): true | string | undefined {
   return runCommand(id) ? true : commandUnavailable(id)
 }
 

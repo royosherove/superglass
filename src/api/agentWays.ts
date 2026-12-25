@@ -22,7 +22,7 @@ export const PERSON_REASONS = {
 export type PersonReason = keyof typeof PERSON_REASONS
 
 /** What a command with no way for an agent waits for, in one word; `unplanned` where nothing is planned for it. */
-export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'packShape' | 'open' | 'page' | 'fromPhase' | 'labelMode' | 'unplanned'
+export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'packShape' | 'open' | 'fromPhase' | 'labelMode' | 'unplanned'
 
 /**
  * The way of one command: an operation of apply_ops, an action on the person's view, a tool of the MCP server
@@ -456,6 +456,9 @@ const WAYS: AgentWayTable['ways'] = {
   // A batch: the action factory with the view, then the playback from the start.
   'factory.stream': { view: 'playback' },
   // Goes to a shape that holds work up: an agent reads which one it is and picks it by the playback.
+  // The signs for waiting work and the spotlight are switches of the page of the person: the words `waits` and `spotlight` of the action `view` set them.
+  'factory.waits': { view: 'view' },
+  'factory.present.spotlight': { view: 'view' },
   'factory.waits.next': { view: 'playback' },
   'factory.waits.previous': { view: 'playback' },
   // Which panels show is of the page of the person.
@@ -522,6 +525,8 @@ const WAYS: AgentWayTable['ways'] = {
   'view.front': { view: 'view' },
   'view.side': { view: 'view' },
   'view.iso': { view: 'view' },
+  // Dark or light is a switch of the page of the person: the word `theme` of the action sets it.
+  'view.theme': { view: 'view' },
   'view.zoomIn': { view: 'view' },
   'view.zoomOut': { view: 'view' },
   'view.zoomReset': { view: 'view' },
@@ -962,13 +967,8 @@ const OWED: AgentWayTable['owed'] = {
   'run.luck.typical': 'unplanned',
   'run.luck.best': 'unplanned',
   'run.luck.own': 'unplanned',
-  // The signs for waiting work and the spotlight are kept by the page alone: no action sets them.
-  'factory.waits': 'unplanned',
-  'factory.present.spotlight': 'unplanned',
   // The action that opens a window of the app does not open the Export window.
   'file.export': 'open',
-  // No action sets dark or light on the page of the person.
-  'view.theme': 'page',
   // Opens the Export window.
   'story.export': 'open',
   // No action writes or takes back what a shape says from a later phase on.

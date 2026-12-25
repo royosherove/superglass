@@ -477,6 +477,7 @@ change their VIEW and leave the diagram alone:
 | a short message on their screen | `say` | `… say "<message>"` |
 | a presentation: start it where their tab is, turn its slide (`next`, `back`, `first` or its number), end it | `show_scenario` with `present: true`, with `slide`, with `present: false` | `… present`, `… present next`, `… present end` |
 | send one more piece of work into the run; light the whole route of a story so far, or only its step again | `show_scenario` with `sendOne: true`, with `route` | `… scenario <name> --send-one`, `… scenario <name> --route on`, `… scenario <name> --route off` |
+| a switch of their page: dark or light, the signs for waiting work, the spotlight while presenting (done at once or not at all; their browser keeps it; not while they present or record) | `set_view` with `theme`, `waits` or `spotlight`, alone in its call | `… theme dark`, `… waits off`, `… spotlight on` |
 | how fast a scenario plays: one of the seven steps of the playback bar, or one step faster or slower; stop following a piece of work | `show_scenario` with `speed`, with `work: "none"` | `… scenario <name> --speed 2`, `… scenario <name> --speed faster`, `… scenario <name> --work none` |
 
 Never delete, hide or restyle shapes to answer a "show me": that changes the diagram for good. The view tools say

@@ -495,7 +495,7 @@ describe('the surface stays what it was', () => {
     expect(tools).toHaveLength(36)
     expect(UI_ACTION_TYPES).toHaveLength(16)
     const args = (name: string): string[] => Object.keys(tools.find((tool) => tool.name === name)?.inputSchema.properties ?? {})
-    expect(args('set_view')).toEqual(['id', 'mode', 'viewpoint', 'frame', 'layers', 'keepZoom', 'saved', 'pose', 'zoom', 'pan', 'orbit', 'projection', 'phase', 'flow', 'flowOnly', 'record', 'diagram', 'drawing', 'window', 'windowAt'])
+    expect(args('set_view')).toEqual(['id', 'mode', 'viewpoint', 'frame', 'layers', 'keepZoom', 'saved', 'pose', 'zoom', 'pan', 'orbit', 'projection', 'phase', 'flow', 'flowOnly', 'record', 'diagram', 'drawing', 'window', 'windowAt', 'theme', 'waits', 'spotlight'])
     expect(args('focus_layers')).toEqual(['id', 'layers', 'hide', 'show', 'raise', 'letDown', 'putAllBack', 'diagram'])
     expect(args('show_all')).toEqual(['id', 'layers', 'frame'])
   })

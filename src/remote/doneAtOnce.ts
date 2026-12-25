@@ -1,5 +1,5 @@
 import { isRecord } from '../api/fields'
-import { DID } from '../api/view'
+import { asksSwitch, DID, refusedBecause, SWITCH_STANDS_ALONE } from '../api/view'
 import type { HandSaid } from '../api/view'
 import { useTake } from '../record/takeSession'
 import { useUI } from '../store/uiStore'
@@ -12,7 +12,8 @@ import { WINDOW_STANDS_SAID, windowStands } from './windowDoors'
  * sends a burst or a `playback` that sends one piece of work or lights the route of a story (./sendAsked.ts).
  * A list that holds one never waits for the hand of the person. It is judged as it arrives (./sync.ts) and
  * again as the action is obeyed, here, by one rule for all of them. The verbs that send work or light a route
- * put something on the stage: they are held as well while the person presents or records a take.
+ * put something on the stage: they are held as well while the person presents or records a take. So is a
+ * `view` that turns a switch of the page of the person (./switchAsked.ts), which stands alone in its list.
  */
 
 /** The verbs of a `playback` that play nothing: each is done at once or not at all. */
@@ -24,7 +25,7 @@ const SENDS_PLAYBACK = ['sendOne', 'route', 'stepOnly']
 /** True for an action that sends a burst or a piece of work, or lights the route of a story. */
 const sends = (action: unknown): boolean => isRecord(action) && ((action.type === 'playback' && SENDS_PLAYBACK.some((verb) => verb === action.do)) || (action.type === 'flow' && action.do === 'burst'))
 
-const doneAtOnce = (action: unknown): boolean => isRecord(action) && (action.type === 'raiseLayer' || (action.type === 'playback' && AT_ONCE_PLAYBACK.some((verb) => verb === action.do)) || sends(action))
+const doneAtOnce = (action: unknown): boolean => asksSwitch(action) || (isRecord(action) && (action.type === 'raiseLayer' || (action.type === 'playback' && AT_ONCE_PLAYBACK.some((verb) => verb === action.do)) || sends(action)))
 
 /** True for a list that holds such an action. */
 export const asksAtOnce = (actions: readonly unknown[]): boolean => actions.some(doneAtOnce)
@@ -42,6 +43,8 @@ export function heldNow(hand: HandSaid = handNow()): string | null {
 export const SHOWN_SAID = {
   presenting: `${DID.held}: The person is presenting, and this would show in their talk: nothing was changed. Ask again after the talk.`,
   recording: `${DID.held}: The person is recording a take, and this would be in it: nothing was changed. Ask again after the take.`,
+  /** Of the spotlight, which shows nowhere but in a talk. */
+  spotlightInTalk: `${DID.held}: The person is presenting, and the spotlight is part of their talk: nothing was changed. Ask before a talk begins.`,
 } as const
 
 /** The sentence of `SHOWN_SAID` that holds at this moment; null where the person neither presents nor records. */
@@ -55,8 +58,17 @@ export function sendHeldNow(hand: HandSaid = handNow()): string | null {
   return heldNow(hand) ?? shownNow()
 }
 
+/** `sendHeldNow` for a switch of the page: a talk and a take hold it as well, and the spotlight is told to ask before the talk. */
+export function switchHeldNow(action: unknown, hand: HandSaid = handNow()): string | null {
+  const held = sendHeldNow(hand)
+  return held === SHOWN_SAID.presenting && isRecord(action) && action.spotlight !== undefined ? SHOWN_SAID.spotlightInTalk : held
+}
+
 /** What each action of such a list says where the list is dropped whole as it arrives; null where the list is taken, and for a list that holds no such action. */
 export function droppedAtOnceSaid(list: readonly unknown[], hand: HandSaid, earlierInWork: boolean): string | null {
   if (!asksAtOnce(list)) return null
-  return (list.some(sends) ? sendHeldNow(hand) : heldNow(hand)) ?? (earlierInWork ? BEHIND_EARLIER_SAID : null)
+  const turns = list.find(asksSwitch)
+  if (turns !== undefined && list.length > 1) return refusedBecause(SWITCH_STANDS_ALONE)
+  const held = turns !== undefined ? switchHeldNow(turns, hand) : list.some(sends) ? sendHeldNow(hand) : heldNow(hand)
+  return held ?? (earlierInWork ? BEHIND_EARLIER_SAID : null)
 }
