@@ -21,6 +21,7 @@ import { builtinHarnesses, CHAT_TOOLS, DENIED_TOOLS, detect, expandHome, fill, l
 import type { PlaceValues } from './harnesses'
 import { SCRATCH_PREFIX, size } from './index'
 import { fileOf, KEPT_CHATS } from './kept'
+import { linesFor } from './nine'
 import { createParser } from './streams'
 import { firstTurn } from './testkit'
 
@@ -253,6 +254,9 @@ describe('GET /api/agent/harnesses', () => {
     for (const id of ['claude', 'kiro', 'codex', 'gemini']) {
       if (!byId[id].installed) expect(byId[id].note).toMatch(/^Install /)
     }
+    // Said of Gemini CLI whether or not its program is on this computer: that it is not tried, and both lines to copy.
+    expect([byId.gemini.untested, byId.gemini.how]).toEqual([true, linesFor({ id: 'gemini', program: 'gemini' })])
+    expect(Object.keys(byId.gemini.how)).toEqual(['install', 'login'])
     // Nothing about how a harness is started leaves the server.
     expect(JSON.stringify(body)).not.toContain(FAKE)
   })

@@ -1488,12 +1488,16 @@ const ONE_LAYER_ARRANGED: FirstRows[] = [
  * the word found by a keyword before it came. It leads greyed with nothing selected and with a shape of the example selected, which is an icon and draws no
  * gradient. With a plain shape selected it leads and can run, in both interfaces and under both its titles: where the shape has a gradient the row reads
  * "Remove the gradient from the fill" and still leads (its second line says what another press does: it is no command that takes something away for good).
+ * The command of a gradient on the canvas is of the same family and can run with nothing selected: it stands right under the one of the fill (a pair of
+ * ./stepsAside.ts), so that Enter lays no gradient on the canvas while a shape is in hand. A typing that names the canvas beside the gradient finds it alone.
  */
 const A_GRADIENT_BY_ITS_WORD = 'the word of a gradient leads with its command, which stands behind for every other typing'
+const THE_CANVAS_BESIDE_THE_GRADIENT = 'a typing that names the canvas beside the gradient finds the command of the canvas alone'
 const THE_GRADIENT_OF_A_FILL: FirstRows[] = [
-  ...inStates(['B0', 'B1'], 'gradient', ['style.gradient', 'insert.asPicture'], A_GRADIENT_BY_ITS_WORD, { greyed: ['style.gradient', 'insert.asPicture'] }),
-  ...inStates(['B0', 'B1'], 'add a gradient', ['style.gradient'], A_GRADIENT_BY_ITS_WORD, { greyed: ['style.gradient'] }),
-  ...inStates(['PLAIN', 'PLAIN_BASIC', 'RUNS', 'RUNS_BASIC'], 'gradient', ['style.gradient', 'insert.asPicture'], A_GRADIENT_BY_ITS_WORD, { greyed: ['insert.asPicture'] }),
+  ...inStates(['B0', 'B1'], 'gradient', ['style.gradient', 'view.background.gradient', 'insert.asPicture'], A_GRADIENT_BY_ITS_WORD, { greyed: ['style.gradient', 'insert.asPicture'] }),
+  ...inStates(['B0', 'B1'], 'add a gradient', ['style.gradient', 'view.background.gradient'], A_GRADIENT_BY_ITS_WORD, { greyed: ['style.gradient'] }),
+  ...inStates(['PLAIN', 'PLAIN_BASIC', 'RUNS', 'RUNS_BASIC'], 'gradient', ['style.gradient', 'view.background.gradient', 'insert.asPicture'], A_GRADIENT_BY_ITS_WORD, { greyed: ['insert.asPicture'] }),
+  ...['canvas gradient', 'gradient canvas', 'add a gradient to the canvas'].map((typed): FirstRows => ({ typed, state: 'B0', first: ['view.background.gradient'], rule: THE_CANVAS_BESIDE_THE_GRADIENT })),
 ]
 
 /**

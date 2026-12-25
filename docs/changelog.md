@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Settings, Agent, Connections now shows the two commands for Gemini CLI too, when you choose it and
+  it is not installed: the one that installs it and the one that signs in, each with a button that
+  copies it. Gemini CLI is not tried with the app.
+- The glow of a connector can be set pulsing by hand. Select a connector that glows: a new row
+  "Pulsing glow" makes its glow slowly fade and come back, or stand still. The row shows only for
+  a line that glows. A line moves in one way at a time, so on a dashed glowing line "Moving
+  dashes" goes Off when the glow pulses. A line that is set to pulse and has no glow says that it
+  has nothing to pulse.
+- The canvas can have a gradient: it runs from one colour into another. Press Ctrl+K (Cmd+K on a
+  Mac), type "gradient" and choose "Add a gradient to the canvas", or right-click the empty canvas
+  and choose it under "Canvas colour". The canvas then runs downward from its colour into a shade
+  of it. While it does, the row "Canvas colour" of the Design tab shows the two colours, four
+  arrows for the direction and "Remove", and the same command reads "Remove the gradient from the
+  canvas". The gradient fills the window behind the drawing in both views, in a PNG, in a film and
+  while presenting, and a canvas picture lies over it. The plates and the glow of connectors keep
+  the one colour of the canvas over it, and a see-through picture or a picture over another colour
+  shows no gradient. Under the looks Dark and Neon the canvas has the colour of the look, and the
+  command waits until you choose "As drawn".
 - A factory definition file opens whole. Its constraints, its preferences and the values of its
   scopes open as facts of the card, what a slot states differently for a value as a fact of that
   slot, and each standing check as a shape on a layer named Standing checks. Save the definition

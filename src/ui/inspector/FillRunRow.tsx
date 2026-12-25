@@ -25,9 +25,9 @@ const DIRECTIONS: Readonly<Record<FillDirection, { icon: ReactNode; title: strin
 }
 
 /** What the arrows are given where the shapes run in unlike directions: none of them is marked. */
-const NO_DIRECTION = ''
+export const NO_DIRECTION = ''
 
-const ARROWS: Array<SegmentedOption<FillDirection | typeof NO_DIRECTION>> = FILL_DIRECTIONS.map((value) => ({ value, ...DIRECTIONS[value] }))
+export const ARROWS: Array<SegmentedOption<FillDirection | typeof NO_DIRECTION>> = FILL_DIRECTIONS.map((value) => ({ value, ...DIRECTIONS[value] }))
 
 /**
  * The row "Fill" while the fill of every selected shape has a gradient: its two colours, four arrows for its

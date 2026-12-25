@@ -1258,8 +1258,8 @@ is handed and reads by itself. Where a key or Bedrock is what would be used, or 
 own list is set, `signedOut` is not said and the note is the one of before the question: whether somebody is
 signed in to the program itself matters only where its own login would be used. `untested: true` says that
 a whole turn with the recipe is not tried. `how` holds the lines to copy into a terminal on your own
-machine: `install` and `login` for the built-in Claude Code and Codex CLI, `login` alone for the built-in
-Kiro CLI, neither for Gemini CLI nor for a recipe that a config file wrote, also under a built-in agent's id;
+machine: `install` and `login` for the built-in Claude Code, Codex CLI and Gemini CLI, `login` alone for the
+built-in Kiro CLI, neither for a recipe that a config file wrote, also under a built-in agent's id;
 and `key`, the line that sets the recipe's `keyEnv` variable, with `<your key>` where the key goes; never a
 value. `"keys": false` says that this server keeps no key: a key goes into that variable, where the
 server is started.

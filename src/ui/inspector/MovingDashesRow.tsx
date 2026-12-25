@@ -4,11 +4,8 @@ import type { EdgeItem, ID } from '../../model/types'
 import { Field, Segmented } from '../kit'
 import type { SegmentedOption } from '../kit'
 import { patchEdges } from './edits'
-import { common, isMixed } from './mixed'
 import { DASHES_MOVE, DASHES_STAND, MOVEMENT_NOT_DRAWN, MOVING_DASHES, NO_DASHES_TO_MOVE } from './movingDashesWords'
-
-/** The word of a connector's style that this row lays: its dashes travel along the line. */
-const TRAVELS = 'march'
+import { DASHES_TRAVEL, GLOW_PULSES, losesItsWord, readOfAll } from './oneMovementWord'
 
 const OFF = 'off'
 const ON = 'on'
@@ -43,22 +40,24 @@ function whyStanding(edges: readonly EdgeItem[]): string | undefined {
 
 /**
  * One row of a line's look: whether the dashes of the selected connectors move while the drawing is open. It
- * stands only where one of them has dashes or dots, or says a movement already. "On" lays the movement on all of
- * them and "Off" takes it off; neither is lit where they differ, or where all say a movement that is not this
- * one. The hint says why a line that is set to move stands all the same.
+ * stands only where one of them has dashes or dots, or says a movement that is not of its glow. "On" lays the
+ * movement on all of them; "Off" takes it off and leaves a line whose glow pulses as it is. Neither is lit where
+ * they differ, or where all say a movement of neither row. The hint says why a line that is set to move stands
+ * all the same.
  */
 export function MovingDashesRow({ edges, ids }: { edges: EdgeItem[]; ids: ID[] }) {
-  if (!edges.some((edge) => hasDashes(edge.style.dash) || edge.style.animate !== undefined)) return null
-  const word = common(edges, (edge) => edge.style.animate)
-  const lit: Choice = word === undefined ? OFF : word === TRAVELS ? ON : NEITHER
+  if (!edges.some((edge) => hasDashes(edge.style.dash) || (edge.style.animate !== undefined && edge.style.animate !== GLOW_PULSES))) return null
+  const read = readOfAll(edges, DASHES_TRAVEL)
+  const lit: Choice = read === 'stands so' ? OFF : read === 'moves so' ? ON : NEITHER
   return (
-    <Field label={MOVING_DASHES} hint={isMixed(word) ? 'Mixed' : whyStanding(edges)}>
+    <Field label={MOVING_DASHES} hint={read === 'differ' ? 'Mixed' : whyStanding(edges)}>
       <Segmented
         fill
         value={lit}
         options={CHOICES}
         onChange={(next) => {
-          if (next !== NEITHER) patchEdges(ids, { style: { animate: next === ON ? TRAVELS : undefined } })
+          if (next === ON) patchEdges(ids, { style: { animate: DASHES_TRAVEL } })
+          if (next === OFF) patchEdges(losesItsWord(edges, DASHES_TRAVEL), { style: { animate: undefined } })
         }}
       />
     </Field>

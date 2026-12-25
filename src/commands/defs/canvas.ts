@@ -15,10 +15,11 @@ import { MENU_WHILE_PRESENTING } from '../../ui/modes/words'
 import { NAME_ROOM_ALONE, shortName } from '../../ui/phases/words'
 import { currentDoc, toast } from '../context'
 import type { CommandDef } from '../meta'
+import { canvasGradientCommand } from './canvasGradientCommand'
 import { ICON_SET, OLD_WORDS } from './themeWords'
 
 /**
- * The canvas's own commands: the view a drawing opens with, any colour and a picture for the canvas, the style and the colour of its grid, the way to
+ * The canvas's own commands: the view a drawing opens with, any colour, a gradient and a picture for the canvas, the style and the colour of its grid, the way to
  * the rest of its properties, and its right-click menu from the keyboard. "View" in "start view" is the camera (flat or 3D,
  * its place and its zoom), never Build or Story. The canvas's ready-made colours and its switches are commands
  * of ./view.ts.
@@ -116,6 +117,7 @@ export function canvasCommands(): CommandDef[] {
       enabled: stageIsUp,
       meta: { hint: 'Any colour: type its code or pick it' },
     },
+    canvasGradientCommand(),
     {
       id: 'view.background.picture',
       title: 'Choose a canvas picture…',

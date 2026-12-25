@@ -406,6 +406,6 @@ describe('the command that adds a gradient to the fill and takes it off', () => 
       expect(found('add a').slice(0, 3).map((row) => row.command.id), appMode).not.toContain(GRADIENT_COMMAND)
     }
     expect(GRADIENT_COMMAND.startsWith('style.fill.')).toBe(false)
-    expect(allCommands().filter((command) => /gradient/i.test(command.title)).map((command) => command.id)).toEqual([GRADIENT_COMMAND])
+    expect(allCommands().filter((command) => /gradient/i.test(command.title)).map((command) => command.id).sort()).toEqual([GRADIENT_COMMAND, 'view.background.gradient'])
   })
 })

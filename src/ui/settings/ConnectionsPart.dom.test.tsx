@@ -2,7 +2,8 @@
 import { act } from 'react'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { agentApi } from '../../remote/agent'
+import { linesFor } from '../../../server/agent/nine'
+import { agentApi, parseHarnessList } from '../../remote/agent'
 import type { AgentHarness, AgentHarnessList } from '../../remote/agent'
 import { memoryStorage } from '../../store/testkit'
 import { useUI } from '../../store/uiStore'
@@ -314,6 +315,18 @@ describe('the lines to run in a terminal, under an agent that cannot answer yet'
     expect(lines()).toEqual(['Far agent cannot answer yet', 'Nobody is signed in to Far agent.', RUN_THESE])
     expect(drawn()).toEqual([LOGIN])
     expect(named()).toEqual([copyLineName(LOGIN)])
+  })
+
+  it('are both lines of Gemini CLI as the server\'s list says them, while it is not installed; once it is, none, and the note that nobody tried it stands', () => {
+    const how = linesFor({ id: 'gemini', program: 'gemini' })
+    const listed = { id: 'gemini', name: 'Gemini CLI', installed: false, note: 'Install Gemini CLI, then sign in to it.', untested: true, how }
+    const notTried = 'Nobody has run Gemini CLI with this app yet.'
+    found('ready', parseHarnessList({ default: 'gemini', harnesses: [listed] }))
+    expect(lines()).toEqual(['Gemini CLI cannot answer yet', listed.note, RUN_THESE])
+    expect(drawn()).toEqual([how.install, how.login])
+    expect(named()).toEqual(drawn().map((line) => copyLineName(line ?? '')))
+    found('ready', parseHarnessList({ default: 'gemini', harnesses: [{ ...listed, installed: true, note: notTried }] }))
+    expect([copyLines(), lines()]).toEqual([[], [notTried]])
   })
 
   it('go to the clipboard to the letter as they are drawn, each by its own button, which then says "Copied"', async () => {

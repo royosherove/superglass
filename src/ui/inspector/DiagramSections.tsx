@@ -1,8 +1,10 @@
-import { useEffect, useReducer } from 'react'
+import { useEffect, useMemo, useReducer } from 'react'
 import { ICON_SET, NEXT_ICON_SET } from '../../commands/defs/themeWords'
 import { DRAWS_BY_HAND, drawsByHand } from '../../freehand/words'
 import { BACKGROUNDS, conceptById } from '../../model/defaults'
 import { isInsideSubDiagram } from '../../model/diagrams'
+import { canvasRun } from '../../model/fillRun'
+import type { RunInSeat } from '../../model/fillRun'
 import { shapeThemeOf } from '../../model/themes'
 import type { LabelMode } from '../../model/types'
 import { CANVAS_COLOUR } from '../../scene/overlay/showProperties'
@@ -13,6 +15,7 @@ import { endGesture, patchSettings, setFlowSpeed, setShowCounters } from './edit
 import { useRegistryVersion } from '../rail/run'
 import { chordOf, oneUndoStep } from './bind'
 import { CanvasPictureRow } from './CanvasPictureRow'
+import { CanvasRunRow } from './CanvasRunRow'
 import { Lead, Tip } from './fields'
 import { GridLookRow } from './GridLookRow'
 import { KeptSection } from './KeptSection'
@@ -141,6 +144,12 @@ function ShapeTheme() {
   )
 }
 
+/** The gradient that the canvas of the drawing draws, asked again where the settings of the drawing changed; nothing where the canvas is one colour. */
+function useCanvasRun(): RunInSeat | undefined {
+  const settings = useDoc((s) => s.doc.settings)
+  return useMemo(() => canvasRun(settings), [settings])
+}
+
 function Canvas() {
   useEffect(() => endGesture, [])
   // The keys in the tips of the grid's two switches follow what a typed letter does: drawn again when that changes.
@@ -154,31 +163,37 @@ function Canvas() {
   const ownLabels = useDoc((s) => shapesWithOwnLabel(s.doc))
   const labelsDo = LABEL_MODES.find((m) => m.value === labelMode)?.hint
   const current = background.toLowerCase()
+  // While the canvas has a gradient the row shows its two colours in the place of the one.
+  const run = useCanvasRun()
 
   return (
     <>
-      <Field label={CANVAS_COLOUR} stack>
-        <Row gap={2} className="insp-swatches">
-          {BACKGROUNDS.map((preset) => (
-            <Swatch
-              key={preset.id}
-              color={preset.color}
-              label={preset.name}
-              selected={preset.color.toLowerCase() === current}
-              onClick={() => runOr(`view.background.${preset.id}`, () => patchSettings({ background: preset.color }))}
+      {run ? (
+        <CanvasRunRow run={run} />
+      ) : (
+        <Field label={CANVAS_COLOUR} stack>
+          <Row gap={2} className="insp-swatches">
+            {BACKGROUNDS.map((preset) => (
+              <Swatch
+                key={preset.id}
+                color={preset.color}
+                label={preset.name}
+                selected={preset.color.toLowerCase() === current}
+                onClick={() => runOr(`view.background.${preset.id}`, () => patchSettings({ background: preset.color }))}
+              />
+            ))}
+            <ColorField
+              label={CANVAS_COLOUR}
+              value={background}
+              swatches={BACKGROUNDS}
+              showValue
+              align="end"
+              onChange={(color) => patchSettings({ background: color })}
+              {...oneUndoStep}
             />
-          ))}
-          <ColorField
-            label={CANVAS_COLOUR}
-            value={background}
-            swatches={BACKGROUNDS}
-            showValue
-            align="end"
-            onChange={(color) => patchSettings({ background: color })}
-            {...oneUndoStep}
-          />
-        </Row>
-      </Field>
+          </Row>
+        </Field>
+      )}
       <CanvasPictureRow />
       <Field label="Grid size">
         <NumberField

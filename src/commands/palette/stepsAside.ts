@@ -95,6 +95,14 @@ const CONTINUUM_PARTS: ReadonlyArray<readonly [part: string, words: readonly str
 
 export const STEPS_ASIDE: readonly StepsAside[] = [
   {
+    aside: 'view.background.gradient',
+    for: 'style.gradient',
+    when: 'whether or not the other can run',
+    upTo: ['gradient', 'add a gradient', 'remove the gradient'],
+    inBasicToo: true,
+    why: 'The command that adds a gradient to the canvas came after the one that adds a gradient to the fill, which leads for the word "gradient" and for the beginnings of its two titles, greyed or not. With a shape in hand Enter must not lay a gradient on the canvas unasked, and the list cannot tell nothing selected from a shape that takes no gradient: the command of the fill leads as it led and the one of the canvas stands right under it. Words that name the canvas beside the gradient find the command of the canvas alone.',
+  },
+  {
     aside: 'view.startView.clear',
     for: 'view.startView',
     when: 'while it cannot run',
@@ -1825,9 +1833,9 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The fourteen commands that colour what is written or drawn on a shape are found by the beginnings of "colour": with a shape selected they can run, and led for "col", "colo" and "colou", where a connector\'s first colour led, greyed, before they came. A new command takes no leading row from a typing that led before it came: they stand behind until one of their own words is typed whole ("text", "colour", "ink", a colour\'s name), in both interfaces, and from "text c" on they lead.',
   },
   {
-    commands: ['style.gradient'],
+    commands: ['style.gradient', 'view.background.gradient'],
     words: ['gradient'],
-    why: 'The command that adds a gradient to the fill of the selected shapes and takes it off again bears titles that begin with "add a" and "remove": it led "add a", where "Add an extension from a file" leads. A new command takes no leading row from a typing that led before it came: it stands behind until "gradient" is typed whole, and there it leads by its title.',
+    why: 'The command that adds a gradient to the fill of the selected shapes and takes it off again, and the one that does the same for the canvas, bear titles that begin with "add a" and "remove": each led "add a", where "Add an extension from a file" leads, and the one of the canvas is found by "colour" and "background", where the colours of the canvas lead. A new command takes no leading row from a typing that led before it came: both stand behind until "gradient" is typed whole, and there each leads by its title.',
   },
   {
     commands: ['style.picture'],

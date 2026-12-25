@@ -16,6 +16,7 @@ const LINES: CopiedLines[] = [
   { id: 'kiro', program: 'kiro-cli', login: 'kiro-cli login' },
   { id: 'claude', program: 'claude', install: 'npm install -g @anthropic-ai/claude-code', login: 'claude' },
   { id: 'codex', program: 'codex', install: 'npm install -g @openai/codex', login: 'codex login' },
+  { id: 'gemini', program: 'gemini', install: 'npm install -g @google/gemini-cli', login: 'gemini' },
 ]
 
 /** The lines to copy for a recipe, where it starts the very program they are about: a file's recipe that took the id for another program has none. */

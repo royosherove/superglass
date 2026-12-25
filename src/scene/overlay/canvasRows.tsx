@@ -1,4 +1,5 @@
 import { GRID_STYLES } from '../../model/choices'
+import { CANVAS_GRADIENT_COMMAND } from '../../commands/defs/canvasGradientWords'
 import { BACKGROUNDS } from '../../model/defaults'
 import type { Color } from '../../model/types'
 import { moveCanvasColour, moveGridColour } from '../../ui/canvas/colourPanel'
@@ -17,7 +18,8 @@ import { CANVAS_COLOUR } from './showProperties'
  * one that works, and a command that is not registered leaves its row out. So the colours here are the colours
  * of the View menu and of the palette, and nothing about the canvas is written a second time. Each submenu ends,
  * after a line, with the rows that lead on from it: "More colours…" (any colour, in a panel where the canvas was
- * clicked) and "A picture…" (a file from the person's computer, repeated behind the drawing), and "More canvas
+ * clicked), the command that adds a gradient to the canvas or takes it off, under the title that says which, and
+ * "A picture…" (a file from the person's computer, repeated behind the drawing), and "More canvas
  * properties…" (the Design tab). "Grid style" stands right under "Show grid", as in the Design tab: it opens the
  * list of the styles and runs nothing itself; that list ends with "Grid colour…" (any colour for the grid, in a
  * panel where the canvas was clicked).
@@ -64,6 +66,11 @@ function gridColour(at: Point): MenuActionItem | undefined {
   return opensWhereClicked(ofRegistry(GRID_COLOUR_COMMAND, at), moveGridColour, at)
 }
 
+/** The gradient of the canvas: its command under its own title, which says what a press does; greyed with its reason where it waits. */
+function aGradient(at: Point): MenuActionItem | undefined {
+  return ofRegistry(CANVAS_GRADIENT_COMMAND, at)
+}
+
 /** "A picture…": the command "Choose a canvas picture…" under the menu's own words. */
 function aPicture(at: Point): MenuActionItem | undefined {
   return ofRegistry('view.background.picture', at, { label: 'A picture…' })
@@ -98,7 +105,7 @@ function switchRows(at: Point): MenuActionItem[] {
 /** The canvas's rows for a right click at `at`; none while none of their commands is registered. */
 export function canvasRows(at: Point): MenuActionItem[] {
   return present([
-    group('canvasColour', CANVAS_COLOUR, colourRows(at), [moreColours(at), aPicture(at)]),
+    group('canvasColour', CANVAS_COLOUR, colourRows(at), [moreColours(at), aGradient(at), aPicture(at)]),
     group('canvasProperties', 'Canvas properties', switchRows(at), [ofRegistry('view.canvas', at)]),
     ofRegistry('view.startView', at),
   ])

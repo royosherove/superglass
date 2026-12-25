@@ -86,8 +86,9 @@ describe('the lines to copy of a program', () => {
 
   it('are said of the app\'s own recipe, and not of one that a config file wrote under its id: also where that one starts a program of the same name', async () => {
     vi.stubEnv('SUPERGLASS_HOSTED', '')
-    const how = await named([{ id: 'kiro', program: 'kiro-cli', args: ['{prompt}'] }, { id: 'codex', program: 'codex', args: ['{prompt}'], keyEnv: 'MY_CODEX_KEY' }])
+    const how = await named([{ id: 'kiro', program: 'kiro-cli', args: ['{prompt}'] }, { id: 'codex', program: 'codex', args: ['{prompt}'], keyEnv: 'MY_CODEX_KEY' }, { id: 'gemini', program: 'gemini', args: ['{prompt}'] }])
     expect(how.kiro).toEqual({})
+    expect(how.gemini).toEqual({})
     // What the file itself says stays: the line that sets the variable it names.
     expect(how.codex).toEqual({ key: `${process.platform === 'win32' ? 'set' : 'export'} MY_CODEX_KEY=<your key>` })
     // The built-in recipe that no file replaced keeps the app's lines.

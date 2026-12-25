@@ -499,7 +499,7 @@ describe('what the list says of the built-in agents', () => {
     expect(rows.claude.untested).toBeUndefined()
     expect(rows.kiro).toMatchObject({ signIn: ['login'], signInBy: 'login', untested: true, how: { login: 'kiro-cli login' } })
     expect(rows.codex).toMatchObject({ signIn: ['login'], signInBy: 'login', untested: true, how: { install: 'npm install -g @openai/codex', login: 'codex login' } })
-    expect(rows.gemini).toMatchObject({ signIn: ['login'], signInBy: 'login', untested: true, how: {} })
+    expect(rows.gemini).toMatchObject({ signIn: ['login'], signInBy: 'login', untested: true, how: { install: 'npm install -g @google/gemini-cli', login: 'gemini' } })
   })
 
   it('is the note of an agent that is not installed as it always was: the recipe\'s own, to the letter', async () => {

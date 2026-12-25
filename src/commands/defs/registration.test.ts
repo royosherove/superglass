@@ -586,6 +586,7 @@ const KEYS: Record<string, string[]> = {
   'view.startView.slowTurn': [],
   'view.wireframe': [],
   'view.background.custom': [],
+  'view.background.gradient': [],
   'view.background.picture': [],
   'view.canvas': [],
   'stage.menu': ['Alt+Shift+Enter', 'Shift+F10'],

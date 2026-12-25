@@ -54,6 +54,7 @@ import {
   SIDES_EXPLAINED,
 } from './options'
 import type { PartView } from './partNames'
+import { PulsingGlowRow } from './PulsingGlowRow'
 import { TEXT_SIZE, TextSizeField } from './TextSizeField'
 import { quick, runOr } from './quickActions'
 import { ConnectorRunBody } from './RunSections'
@@ -276,6 +277,7 @@ export function LineLook({ edges, ids, factory = false, essentials = false }: Gr
         />
       </Field>
       {!essentials && <MovingDashesRow edges={edges} ids={ids} />}
+      {!essentials && <PulsingGlowRow edges={edges} ids={ids} />}
       {/* Beside the dashes: the word changes how the line is drawn, and here it is in sight with nothing scrolled. */}
       {!essentials && LINE_MEANINGS.map((word) => <MeaningRow key={word} edges={edges} ids={ids} word={word} factory={factory} />)}
       <Field label="Start head">

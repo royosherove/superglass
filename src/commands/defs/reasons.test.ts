@@ -8,7 +8,7 @@ import { waitingAt } from '../../factory/waits'
 import { NO_LOAD_TO_PLAY } from '../../factory/words/loadTitles'
 import { IS_CLASSIC, IS_SIMPLE, TUTORIAL_IS_CLASSIC } from '../../factory/words/shellSwitch'
 import { byHand, freehandLoad, freehandPlan, linesOf } from '../../freehand/on'
-import { shapeOutOfLook } from '../../look/palette'
+import { lookGround, shapeOutOfLook } from '../../look/palette'
 import { decisionsOf } from '../../model/decisions'
 import { explanationOf } from '../../model/explanation'
 import { factoryOf, hasLoad, isTour } from '../../model/factory'
@@ -343,6 +343,8 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^No selected shape takes a picture: a plain shape or a zone does$/, () => shapes().length > 0 && !shapes().some((n) => wearsPicture(n.kind))],
   // The same command waits where the look of the drawing coloured the fill of a selected shape that draws a gradient: out of the look, that shape has another fill.
   [/^The look (Dark|Neon) coloured this fill: choose "Drawing look: As drawn" first, then add the gradient$/, () => shapes().some((n) => shapeFillRun({ kind: n.kind, style: withFillRun(n.style, { from: '#000000', to: '#ffffff' }) }) !== undefined && shapeOutOfLook(n, useDoc.getState().doc.settings).style.fill !== n.style.fill)],
+  // "Add a gradient to the canvas" (./canvasGradientCommand.ts) waits where the drawing is in a look and its canvas has the colour of that look.
+  [/^The look (Dark|Neon) colours the canvas: choose As drawn first$/, () => (['dark', 'neon'] as const).some((look) => doc().settings.palette === look && doc().settings.background.toLowerCase() === lookGround(look).toLowerCase())],
   [/^The selected shape holds no picture$/, () => editable().length === 1 && !editable()[0].imageSrc],
   [/^Not every selected shape holds a picture$/, () => editable().length > 1 && editable().some((n) => !n.imageSrc)],
   [/^Select one shape first$/, () => !(shapes().length === 1 && connectors().length === 0)],

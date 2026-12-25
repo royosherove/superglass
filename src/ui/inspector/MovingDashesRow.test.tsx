@@ -29,6 +29,7 @@ import { DASHES_MOVE, DASHES_STAND, MOVEMENT_NOT_DRAWN, MOVING_DASHES, NO_DASHES
 import WORDS_SOURCE from './movingDashesWords.ts?raw'
 import { DASHES } from './options'
 import { PART_TITLE } from './partNames'
+import { PULSING_GLOW } from './pulsingGlowWords'
 
 /*
  * The row of a connector's look that makes its dashes move or stand: where it stands, which choice it lights,
@@ -40,7 +41,7 @@ const ON = 'march'
 const SHOUTED = 'MARCH'
 const LATER = 'drift'
 const BREATH = 'pulse'
-/** What a connector may say of its movement: nothing, the word of the row, and three that the row does not lay. */
+/** What a connector may say of its movement: nothing, the word of the row, two that no row lays, and the word of the row of the glow. */
 const WORDS: Array<string | undefined> = [undefined, ON, SHOUTED, LATER, BREATH]
 const DASHINGS: DashStyle[] = ['solid', 'dashed', 'dotted']
 interface Pair {
@@ -50,8 +51,10 @@ interface Pair {
 const PAIRS: Pair[] = DASHINGS.flatMap((dash) => WORDS.map((word) => ({ dash, word })))
 const told = ({ dash, word }: Pair): string => `${dash}, ${word ?? 'no word'}`
 const TOLD: Array<[string, Pair]> = PAIRS.map((pair) => [told(pair), pair])
-/** Where the row is due: asked of the module that the row asks. */
-const due = ({ dash, word }: Pair): boolean => hasDashes(dash) || word !== undefined
+/** Where the row is due: asked of the module that the row asks. A word of the glow alone does not call it. */
+const due = ({ dash, word }: Pair): boolean => hasDashes(dash) || (word !== undefined && word !== BREATH)
+/** The row of the glow stands straight behind this one, or in its place, for a line that is set to pulse. */
+const rowAfter = ({ word }: Pair): string => (word === BREATH ? PULSING_GLOW : FIRST_ROW_AFTER)
 
 const BELT = 'kiln-shelf'
 const CHUTE = 'shelf-crate'
@@ -139,11 +142,11 @@ afterEach(() => {
 })
 
 describe.each(VIEWS)('where the row of moving dashes stands, in $name', ({ open }) => {
-  it.each(TOLD)('once, straight under the dashes, where the line has dashes or dots or says a word, and not otherwise: %s', (_told, pair) => {
+  it.each(TOLD)('once, straight under the dashes, where the line has dashes or dots or says a word that is not of the glow, and not otherwise: %s', (_told, pair) => {
     lay(BELT, pair)
     const look = open(BELT)
     expect(rows(document).length).toBe(due(pair) ? 1 : 0)
-    expect(fromDashes(look, 3)).toEqual(due(pair) ? [DASHES, MOVING_DASHES, FIRST_ROW_AFTER] : [DASHES, FIRST_ROW_AFTER, 'Start head'])
+    expect(fromDashes(look, 3)).toEqual(due(pair) ? [DASHES, MOVING_DASHES, rowAfter(pair)] : [DASHES, rowAfter(pair), pair.word === BREATH ? FIRST_ROW_AFTER : 'Start head'])
   })
 })
 
@@ -154,8 +157,8 @@ describe('where the row of moving dashes stands', () => {
     expect([rows(document).length, fromDashes(look, 3)]).toEqual([1, [DASHES, MOVING_DASHES, FIRST_ROW_AFTER]])
   })
 
-  it('in fourteen of the fifteen pairs: all but the solid line that says no word', () => {
-    expect([PAIRS.length, PAIRS.filter(due).length, PAIRS.filter((pair) => !due(pair)).map(told)]).toEqual([15, 14, ['solid, no word']])
+  it('in thirteen of the fifteen pairs: all but the solid lines that say no word or the word of the glow', () => {
+    expect([PAIRS.length, PAIRS.filter(due).length, PAIRS.filter((pair) => !due(pair)).map(told)]).toEqual([15, 13, ['solid, no word', `solid, ${BREATH}`]])
   })
 
   it('not while a shape is selected too, and not for a band of a Sankey that keeps the word', () => {
@@ -181,10 +184,10 @@ function sentenceDue({ dash, word }: Pair): string | null {
 }
 
 describe('what the row of moving dashes reads', () => {
-  it.each(TOLD.filter(([, pair]) => due(pair)))('On only for its own word to the letter, Off only for no word, else no choice; the sentence only where a set line stands as it is drawn: %s', (_told, pair) => {
+  it.each(TOLD.filter(([, pair]) => due(pair)))('On only for its own word to the letter, Off for no word and for the word of the glow, else no choice; the sentence only where a set line stands as it is drawn: %s', (_told, pair) => {
     lay(BELT, pair)
     const look = part(BELT)
-    expect(reads(look)).toEqual([pair.word === undefined ? DASHES_STAND : pair.word === ON ? DASHES_MOVE : null, sentenceDue(pair)])
+    expect(reads(look)).toEqual([pair.word === undefined || pair.word === BREATH ? DASHES_STAND : pair.word === ON ? DASHES_MOVE : null, sentenceDue(pair)])
   })
 
   it('says its two sentences in exactly the pairs of their reasons, and none where the dashes travel or no word is set', () => {

@@ -2,6 +2,7 @@ import { isValidElement } from 'react'
 import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { canvasCommands } from '../../commands/defs/canvas'
+import { ADD_CANVAS_GRADIENT, CANVAS_GRADIENT_COMMAND, canvasIsOfTheLook, REMOVE_CANVAS_GRADIENT } from '../../commands/defs/canvasGradientWords'
 import { fakeCamera } from '../../commands/defs/testkit'
 import { viewCommands } from '../../commands/defs/view'
 import { splitDefs } from '../../commands/meta'
@@ -91,16 +92,40 @@ describe('the canvas’s rows on a right click', () => {
 })
 
 describe('“Canvas colour”', () => {
-  it('lists the preset colours by their names, in their order, and after a line “More colours…” and “A picture…”', () => {
-    expect(labels(colours())).toEqual([...BACKGROUNDS.map((preset) => preset.name), '-', 'More colours…', 'A picture…'])
+  it.each(['factory', 'basic'] as const)('lists the preset colours by their names, in their order, and after a line “More colours…”, the gradient and “A picture…”: %s', (appMode) => {
+    useUI.setState({ appMode })
+    expect(labels(colours())).toEqual([...BACKGROUNDS.map((preset) => preset.name), '-', 'More colours…', ADD_CANVAS_GRADIENT, 'A picture…'])
   })
 
   it.each([
-    ['view.background.picture', 'More colours…'],
-    ['view.background.custom', 'A picture…'],
-  ])('leaves the row of %s out while that command is not registered: after the line stands “%s” alone', (id, left) => {
+    ['view.background.picture', ['More colours…', ADD_CANVAS_GRADIENT]],
+    ['view.background.custom', [ADD_CANVAS_GRADIENT, 'A picture…']],
+    [CANVAS_GRADIENT_COMMAND, ['More colours…', 'A picture…']],
+  ])('leaves the row of %s out while that command is not registered: after the line stand the others', (id, left) => {
     unregisterCommands([id])
-    expect(labels(colours())).toEqual([...BACKGROUNDS.map((preset) => preset.name), '-', left])
+    expect(labels(colours())).toEqual([...BACKGROUNDS.map((preset) => preset.name), '-', ...left])
+  })
+
+  it('the row of the gradient runs a canvas of one colour and then reads that a press removes it', () => {
+    const before = useDoc.getState().past.length
+    row(colours(), ADD_CANVAS_GRADIENT).onSelect?.()
+    expect([settings().backgroundFrom !== undefined, settings().backgroundTo !== undefined, useDoc.getState().past.length - before]).toEqual([true, true, 1])
+    expect(labels(colours()).slice(-3)).toEqual(['More colours…', REMOVE_CANVAS_GRADIENT, 'A picture…'])
+    row(colours(), REMOVE_CANVAS_GRADIENT).onSelect?.()
+    expect(['backgroundFrom' in settings(), 'backgroundTo' in settings()]).toEqual([false, false])
+  })
+
+  it('under the look Dark the row of the gradient is greyed and bears the sentence of its command', () => {
+    useDoc.getState().setDrawingLook('dark')
+    const { disabled, description } = row(colours(), ADD_CANVAS_GRADIENT)
+    expect([disabled, description]).toEqual([true, canvasIsOfTheLook('Dark', 'As drawn')])
+  })
+
+  it('the first level of the menu of the empty canvas keeps its rows', () => {
+    const first = labels(buildContextMenu({ type: 'empty' }, AT))
+    unregisterCommands([CANVAS_GRADIENT_COMMAND])
+    expect(labels(buildContextMenu({ type: 'empty' }, AT))).toEqual(first)
+    expect(labels(canvasRows(AT))).toHaveLength(3)
   })
 
   it('“A picture…” runs the command “Choose a canvas picture…”', () => {
@@ -113,7 +138,7 @@ describe('“Canvas colour”', () => {
   })
 
   it('lists the preset colours alone, with no line, while “Choose a canvas colour…” is not registered', () => {
-    unregisterCommands(MORE)
+    unregisterCommands([...MORE, CANVAS_GRADIENT_COMMAND])
     expect(labels(colours())).toEqual(BACKGROUNDS.map((preset) => preset.name))
   })
 
