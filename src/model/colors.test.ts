@@ -61,7 +61,7 @@ describe('the colours of the text of a connector that says that no plate is draw
   const LIGHT = '#ffffff'
   const DARK = '#0f2440'
   const line = (style: Partial<EdgeStyle> = {}) => createEdge({ id: 'e', source: 'a', target: 'b', label: 'asks', style })
-  const bare = (style: Partial<EdgeStyle> = {}) => line({ ...style, textBackground: NO_TEXT_PLATE })
+  const bare = (style: Partial<EdgeStyle> = {}) => line({ ...style, textPlate: NO_TEXT_PLATE })
 
   it('the word is none', () => {
     expect(NO_TEXT_PLATE).toBe('none')
@@ -92,8 +92,16 @@ describe('the colours of the text of a connector that says that no plate is draw
     }
   })
 
-  it('says so only where the word stands: no other connector has that answer', () => {
-    for (const style of [{}, { textColor: '#ffe066' }, { textBackground: '#101820' }, { textBackground: '#ffffff' }] as Array<Partial<EdgeStyle>>) {
+  it('with a colour of the plate beside the word: the answer of the word alone, the colour is not drawn', () => {
+    for (const style of [{}, { color: '#e5383b' }, { textColor: '#ffe066' }, { opacity: 0.25 }] as Array<Partial<EdgeStyle>>) {
+      expect(edgeTextColors(bare({ ...style, textBackground: '#101820' }), DARK)).toEqual(edgeTextColors(bare(style), DARK))
+    }
+  })
+
+  it('says so only where the word stands: no other connector has that answer, nor one with another word', () => {
+    for (const style of [{}, { textColor: '#ffe066' }, { textBackground: '#101820' }, { textBackground: '#ffffff' }, { textPlate: 'None' }, { textPlate: 'drawn', textBackground: '#101820' }] as Array<Partial<EdgeStyle>>) {
+      const { textPlate: _word, ...without } = style
+      expect(edgeTextColors(line(style), DARK)).toEqual(edgeTextColors(line(without), DARK))
       expect('noPlate' in edgeTextColors(line(style), DARK)).toBe(false)
     }
   })

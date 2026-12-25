@@ -126,7 +126,7 @@ afterEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = undefined
 })
 
-const BARE: Partial<EdgeStyle> = { textBackground: NO_TEXT_PLATE }
+const BARE: Partial<EdgeStyle> = { textPlate: NO_TEXT_PLATE }
 
 describe.each([
   ['the 2D view', true],

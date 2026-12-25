@@ -18,6 +18,7 @@ import { CONNECTOR_PART } from './connectorParts'
 import type { ConnectorPartId } from './connectorParts'
 import { reverseEdges, setEdgeRouting, setEndSide } from './edits'
 import { forgetFolds } from './folds'
+import { NO_TEXT_BACKGROUND } from './lineTextColours'
 
 /**
  * WHAT THE OPTIONS OF A BAND OF A SANKEY HOLD, in the right bar and in the dialog alike, on the real stores: the
@@ -110,7 +111,7 @@ afterEach(() => {
 const PLAIN_SHOWS: Record<'line' | 'ends' | 'flow', Omit<Shown, 'text'>> = {
   line: {
     fields: ['Path', 'Line', 'Dashes', 'Trusts', 'Start head', 'End head', 'Text size', 'Text colours', 'Opacity'],
-    controls: ['Right-angled', 'Straight', 'Curved: one bow where the two ends face each other, rounded corners elsewhere', 'Line colour: Auto', 'Line width', 'Solid', 'Dashed', 'Dotted', 'Text size', 'Text colour: Auto', 'Text background: Auto'],
+    controls: ['Right-angled', 'Straight', 'Curved: one bow where the two ends face each other, rounded corners elsewhere', 'Line colour: Auto', 'Line width', 'Solid', 'Dashed', 'Dotted', 'Text size', 'Text colour: Auto', 'Text background: Auto', NO_TEXT_BACKGROUND],
     buttons: ['AAuto', 'None', 'Arrow', 'A', 'A', REVERSE_TITLE],
   },
   ends: {

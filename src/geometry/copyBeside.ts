@@ -316,6 +316,58 @@ interface Beyond {
   clear: number
 }
 
+/** Told, for each place that a search past what stands tries, how many rooms it holds against that place. */
+export type RoomsHeld = (rooms: number) => void
+
+/** Rooms in the order in which they begin along an axis; `ends[at]` is how far the rooms up to that one reach. */
+interface RoomsAlong {
+  rooms: Rect2[]
+  ends: number[]
+}
+
+function inOrderAlong(rooms: readonly Rect2[], axis: Axis): RoomsAlong {
+  const inOrder = [...rooms].sort((one, other) => lo(one, axis) - lo(other, axis))
+  let reach = -Infinity
+  return { rooms: inOrder, ends: inOrder.map((room) => (reach = Math.max(reach, hi(room, axis)))) }
+}
+
+/**
+ * The rooms that can come within `CLEARANCE` of the box along the axis: all but those that begin past it and
+ * those that end short of it together with every room before them. The two halves of `shares` choose them, so
+ * a room that it would find is never left out.
+ */
+function inReachOf(box: Rect2, { rooms, ends }: RoomsAlong, axis: Axis): Rect2[] {
+  const beginsBefore = (room: Rect2): boolean => hi(box, axis) + CLEARANCE > lo(room, axis) + EPSILON
+  let past = rooms.length
+  for (let from = 0; from < past; ) {
+    const middle = (from + past) >> 1
+    if (beginsBefore(rooms[middle])) from = middle + 1
+    else past = middle
+  }
+  const inReach: Rect2[] = []
+  for (let at = past - 1; at >= 0 && lo(box, axis) - CLEARANCE < ends[at] - EPSILON; at--) inReach.push(rooms[at])
+  return inReach
+}
+
+/** What a search past what stands is asked: the copies, what is in their way, and the rooms of both in order along an axis. */
+interface Sought {
+  copied: readonly Standing[]
+  others: readonly Standing[]
+  zones: readonly ZoneThere[]
+  along: (axis: Axis) => RoomsAlong
+  anywhere?: (by: Vec2) => boolean
+  held?: RoomsHeld
+}
+
+/** `onNothing` for a search past what stands: the place is held against the rooms that can reach it along the axis alone. */
+function onNothingInReach({ copied, along, held }: Sought, block: Standing, axis: Axis, by: Vec2): boolean {
+  const together = moved(block.room, by)
+  const inReach = inReachOf(together, along(axis), axis)
+  held?.(inReach.length)
+  const near = inReach.filter((room) => !apart(together, room, CLEARANCE))
+  return copied.every((original) => near.every((room) => apart(moved(original.room, by), room, CLEARANCE)))
+}
+
 /**
  * How far the block is moved on one side to stand just past each thing in its row or column there: `CLEARANCE`
  * past the far end of a shape, of a name or of a zone's edge, or at the near end of the room inside a zone.
@@ -335,7 +387,8 @@ function stopsPast(block: Standing, side: Side, others: readonly Standing[], zon
  * most: on no shape, on no name and across no zone's edge. With `stays`, where the zones hold the originals.
  * With `anywhere`, past as many shapes and as far as it takes, at a place that `anywhere` lets a copy stand at.
  */
-function nearestBeyond(side: Side, copied: readonly Standing[], others: readonly Standing[], zones: readonly ZoneThere[], stays: boolean, anywhere?: (by: Vec2) => boolean): Beyond | undefined {
+function nearestBeyond(side: Side, stays: boolean, sought: Sought): Beyond | undefined {
+  const { copied, others, zones, anywhere } = sought
   const block = boxOf(copied)
   const length = lengthOf(block.room, side.axis)
   const walls = ahead(
@@ -349,7 +402,7 @@ function nearestBeyond(side: Side, copied: readonly Standing[], others: readonly
     .filter(({ clear }) => clear >= CLEARANCE - EPSILON)
     .filter(({ by, clear }) => (anywhere ? anywhere(by) : clear <= BEYOND_REACH + EPSILON && walls.filter((wall) => wall < clear - EPSILON).length <= 1))
     .sort((one, other) => one.clear - other.clear)
-    .find(({ by }) => onNothing(copied, others, by) && keepsToZones(copied, by, zones, stays))
+    .find(({ by }) => onNothingInReach(sought, block, side.axis, by) && keepsToZones(copied, by, zones, stays))
 }
 
 /**
@@ -365,15 +418,24 @@ function nearestBeyond(side: Side, copied: readonly Standing[], others: readonly
  * @param zones the zones a copy may not lie across
  * @param anywhere given, the copy goes past as many shapes as it takes, however far: to the nearest free place of
  *   its row or of its column at which `anywhere` lets it stand. `others` are then the shapes of that row and column.
+ * @param held given, it is told how many rooms each place that is tried is held against
  */
-export function placeBeyond(copied: readonly Standing[], others: readonly Standing[], zones: readonly ZoneThere[] = [], anywhere?: (by: Vec2) => boolean): Vec2 | null {
+export function placeBeyond(copied: readonly Standing[], others: readonly Standing[], zones: readonly ZoneThere[] = [], anywhere?: (by: Vec2) => boolean, held?: RoomsHeld): Vec2 | null {
+  // A place is held against the rooms that can reach it alone: they are put in order once along each axis.
+  const rooms = [...copied, ...others].map((there) => there.room)
+  const lines: Partial<Record<Axis, RoomsAlong>> = {}
+  const along = (axis: Axis): RoomsAlong => (lines[axis] ??= inOrderAlong(rooms, axis))
+  const sought: Sought = { copied, others, zones, along, anywhere, held }
   for (const stays of [true, false]) {
-    const places = SIDES.flatMap((side) => nearestBeyond(side, copied, others, zones, stays, anywhere) ?? [])
+    const places = SIDES.flatMap((side) => nearestBeyond(side, stays, sought) ?? [])
     const nearest = places.reduce<Beyond | null>((best, place) => (best === null || place.clear < best.clear - EPSILON ? place : best), null)
     if (nearest) return nearest.by
   }
   return null
 }
+
+/** A search for a place past what stands at the sides of what is copied, as `placeBeyond` answers it. */
+export type SearchBeyond = (copied: readonly Standing[], others: readonly Standing[], zones?: readonly ZoneThere[], anywhere?: (by: Vec2) => boolean) => Vec2 | null
 
 function standing(node: NodeItem): Standing {
   return { foot: footprintBounds(node), room: roomOf(node) }
@@ -500,8 +562,10 @@ export interface Asked {
  * Only what stands near is asked for its room: a copy of a few shapes costs what stands round them, and of the
  * rest of a large drawing one look at each shape and connector. Where the drawing is packed so that the copy
  * goes to the end of its row or column, the shapes of that row and column are asked too, each once.
+ *
+ * @param beyond the search for a place past what stands, where the copies have no place beside: `placeBeyond`
  */
-export function copyOffsetAmong(doc: DiagramContent, nodes: readonly NodeItem[], inSight: readonly NodeItem[], asked?: Asked): Vec2 {
+export function copyOffsetAmong(doc: DiagramContent, nodes: readonly NodeItem[], inSight: readonly NodeItem[], asked?: Asked, beyond: SearchBeyond = placeBeyond): Vec2 {
   const stands = new Map<ID, NodeItem>(nodes.map((node) => [node.id, node]))
   const copies = new Map(stands)
   const isOriginal = (other: NodeItem): boolean => {
@@ -531,7 +595,7 @@ export function copyOffsetAmong(doc: DiagramContent, nodes: readonly NodeItem[],
     const turning = asked.turns ? there.filter(asked.turns).filter(inTheWay).map(standingOf) : others
     if (liesFree(copied, turning)) return { x: 0, z: 0 }
   }
-  const beside = placeBeside(copied, others, zones, lines) ?? placeBeyond(copied, others, zones)
+  const beside = placeBeside(copied, others, zones, lines) ?? beyond(copied, others, zones)
   if (beside) return beside
   const block = boxOf(copied).room
   const inLine = there.filter((node) => mayStandInLine(block, node))
@@ -539,5 +603,5 @@ export function copyOffsetAmong(doc: DiagramContent, nodes: readonly NodeItem[],
   const zonesInLine = inLine.filter((node) => node.kind === 'zone').map((zone) => zoneThere(zone, isHome(zone)))
   // The place past the last thing of a row is free. Only a row and a column that both run from end to end of what
   // a position may be leave none: the copy then lies on what stands at its right, and not on its original.
-  return placeBeyond(copied, inLine.filter(inTheWay).map(standingOf), zonesInLine, inWorld) ?? toward(RIGHT, lengthOf(block, 'x') + COPY_GAP)
+  return beyond(copied, inLine.filter(inTheWay).map(standingOf), zonesInLine, inWorld) ?? toward(RIGHT, lengthOf(block, 'x') + COPY_GAP)
 }

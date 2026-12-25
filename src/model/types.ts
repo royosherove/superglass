@@ -299,11 +299,8 @@ export interface EdgeStyle {
   fontSize?: number
   /** The colour of the connector's text. Absent: the colour of its line, or the ink that reads on a plate of its own colour (./colors.ts). */
   textColor?: Color
-  /**
-   * The colour of the plate under the connector's text, or the word `none`. Absent: the colour of the page.
-   * `none`: no plate is drawn; the line still stops at the text (./colors.ts).
-   */
-  textBackground?: Color | 'none'
+  /** The colour of the plate under the connector's text. Absent: the colour of the page. */
+  textBackground?: Color
   /** The font of the connector's text. Absent: the usual one. */
   font?: ShapeFont
   /** How strongly it glows, over 0 up to 1. Absent: no glow. Never stored as 0. */
@@ -312,6 +309,12 @@ export interface EdgeStyle {
   colorDrawn?: AutoColor
   /** How its line moves: a short plain word. Absent: it stands still. A word that no build draws is kept as written. */
   animate?: string
+  /**
+   * Whether a plate is drawn under the connector's text: a short plain word. `none`: no plate is drawn, whatever
+   * colour `textBackground` says, and the line still stops at the text (./colors.ts). Absent: a plate. Another
+   * word is kept as written and drawn as a plate.
+   */
+  textPlate?: string
 }
 
 /** Data-flow behaviour of an edge. Stored as a partial; see `resolveEdgeFlow`. */

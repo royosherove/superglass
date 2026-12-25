@@ -5,6 +5,7 @@ import { knownEdgeStyle, knownNodeStyle } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { outlineDash, setEdgeRouting, setZoneDash, takesDashes } from '../../ui/inspector/edits'
+import { NO_TEXT_BACKGROUND, noTextBackgroundIsOn, pressNoTextBackground } from '../../ui/inspector/lineTextColours'
 import { CONNECTOR_DASHES, CONNECTOR_PATH, DASH_STYLES, EDGE_ROUTINGS, ZONE_DASHES } from '../../ui/inspector/options'
 import type { Choice } from '../../ui/inspector/options'
 import { patchByRule } from '../../ui/shapeColours/write'
@@ -135,6 +136,18 @@ function lineCommand(id: string, name: string, color: AutoColor): CommandDef {
     },
     meta: color === 'auto' ? { hint: 'Dark on light backgrounds, light on dark ones' } : { swatch: color },
   }
+}
+
+/** The press of the button of that name in the row "Text colours", for the selected connectors. */
+const noTextBackgroundCommand: CommandDef = {
+  id: 'style.noTextBackground',
+  title: NO_TEXT_BACKGROUND,
+  group: 'Style',
+  keywords: 'connector label words plate bare transparent clear',
+  run: () => pressNoTextBackground(selectedEdges()),
+  enabled: hasConnectors,
+  checked: () => noTextBackgroundIsOn(selectedEdges()),
+  meta: { hint: 'The text of a connector with no plate under it' },
 }
 
 function canBecome(kind: ShapeKind): boolean {
@@ -432,6 +445,7 @@ export function styleCommands(): CommandDef[] {
     pictureFillCommand(),
     lineCommand('auto', 'Automatic', 'auto'),
     ...LINE_COLORS.map((swatch) => lineCommand(swatch.id, swatch.name, swatch.color)),
+    noTextBackgroundCommand,
     ...TARGET_KINDS.map(shapeCommand),
   ]
 }

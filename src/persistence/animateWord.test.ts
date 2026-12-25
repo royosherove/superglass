@@ -25,10 +25,13 @@ const LINE_BREAK = mark(10)
 const ZERO_WIDTH_SPACE = mark(0x200b)
 const TURNS_THE_TEXT = mark(0x202e)
 
-/** The full fixture with the word on no connector. */
+/** The full fixture with the word on no connector, and without the one word that a style writes after it: the word for the plate under its text. */
 function still(): Raw {
   const input = full()
-  for (const path of [MAIN, INSIDE]) delete at(input, ...path).animate
+  for (const path of [MAIN, INSIDE]) {
+    delete at(input, ...path).animate
+    delete at(input, ...path).textPlate
+  }
   return input
 }
 

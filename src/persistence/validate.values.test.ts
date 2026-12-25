@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createLayer, createNode, DEFAULT_SETTINGS } from '../model/defaults'
-import { NO_TEXT_PLATE } from '../model/colors'
+import { edgeTextColors, NO_TEXT_PLATE } from '../model/colors'
 import { LIMITS, parseDocument, serializeDocument } from '../model/validate'
 import { useDoc } from '../store/docStore'
 import { at, expectSound, full, FULL } from './testing/documents'
@@ -471,19 +471,12 @@ describe('parseDocument reads the colour of the text of a connector and of the p
     leftOutAndSaid('textColor', 'none')
   })
 
-  it('the word none for the plate is kept as it is written with no note, written where the colour is written, and the file read again gives the same file', () => {
+  it('the word none where the colour of the plate stands, as an earlier form wrote it, is read as the word for no plate with no note, and is written under the property of that word alone', () => {
     const { doc, warnings, style } = read('#AbC', 'none')
-    expect([style.textColor, style.textBackground, warnings]).toEqual(['#AbC', NO_TEXT_PLATE, []])
+    expect([style.textColor, style.textBackground, style.textPlate, warnings]).toEqual(['#AbC', undefined, NO_TEXT_PLATE, []])
     const file = serializeDocument(doc)
-    expect(file).toMatch(/"fontSize":\s*18,\s*"textColor":\s*"#AbC",\s*"textBackground":\s*"none",\s*"glow":\s*0\.7,\s*"colorDrawn"/)
-    expect(serializeDocument(expectSound(JSON.parse(file)).doc)).toBe(file)
-  })
-
-  it('the word none for the plate of a connector that says no colour for its text is kept alone, with no note', () => {
-    const { doc, warnings, style } = read(undefined, 'none')
-    expect([FIELDS.filter((key) => key in style), style.textBackground, warnings]).toEqual([['textBackground'], 'none', []])
-    const file = serializeDocument(doc)
-    expect(at(JSON.parse(file), 'edges', 'e_ab', 'style').textBackground).toBe('none')
+    expect(file).toMatch(/"fontSize":\s*18,\s*"textColor":\s*"#AbC",\s*"glow":\s*0\.7,\s*"colorDrawn"/)
+    expect(at(JSON.parse(file), 'edges', 'e_ab', 'style')).toMatchObject({ textPlate: 'none' })
     expect(serializeDocument(expectSound(JSON.parse(file)).doc)).toBe(file)
   })
 
@@ -502,7 +495,7 @@ describe('parseDocument reads the colour of the text of a connector and of the p
     ['the word transparent', 'transparent'],
     ['nothing written between the quotes', ''],
     ['false', false],
-  ])('%s is no word for the plate: it is left out and said, short and without its marks', (_, value) => {
+  ])('%s where the colour of the plate stands is no colour and not the word of the earlier form: it is left out and said, short and without its marks', (_, value) => {
     leftOutAndSaid('textBackground', value)
   })
 
@@ -510,5 +503,108 @@ describe('parseDocument reads the colour of the text of a connector and of the p
     const file = serializeDocument(expectSound(full()).doc)
     expect(at(JSON.parse(file), 'edges', 'e_ab', 'style').textBackground).toBe('#3a2a08')
     expect(serializeDocument(expectSound(JSON.parse(file)).doc)).toBe(file)
+  })
+})
+
+describe('parseDocument reads the word that says whether a plate is drawn under the text of a connector', () => {
+  /** The styles of the three connectors of a made-up file: two of the drawing and one of a diagram inside a shape. */
+  function three(input: ReturnType<typeof full>) {
+    const second = structuredClone(at(input, 'edges', 'e_ab'))
+    at(input, 'edges').e_second = Object.assign(second, { id: 'e_second' })
+    const inner = Object.values(at(input, 'diagrams')).flatMap((diagram) => Object.values(at(diagram, 'edges')))
+    expect(inner).toHaveLength(1)
+    return [at(input, 'edges', 'e_ab', 'style'), at(second, 'style'), at(inner[0], 'style')]
+  }
+  /** The file read with this written on each of its three connectors; `undefined` takes a property away. */
+  function read(written: Record<string, unknown>) {
+    const input = full()
+    for (const style of three(input)) {
+      for (const [key, value] of Object.entries(written)) {
+        if (value === undefined) delete style[key]
+        else style[key] = value
+      }
+    }
+    const parsed = expectSound(input)
+    const inner = Object.values(parsed.doc.diagrams ?? {}).flatMap((diagram) => Object.values(diagram.edges))
+    const connectors = [parsed.doc.edges.e_ab, parsed.doc.edges.e_second, ...inner]
+    const file = serializeDocument(parsed.doc)
+    return { ...parsed, connectors, styles: connectors.map((edge) => edge.style), file, noPlate: connectors.map((edge) => edgeTextColors(edge, '#ffffff').noPlate ?? false) }
+  }
+  const count = (text: string, part: RegExp): number => text.match(part)?.length ?? 0
+  const WORD = /"textPlate":\s*"none"/g
+  const EARLIER = /"textBackground":\s*"none"/g
+  const YES = [true, true, true]
+  const NO = [false, false, false]
+
+  it('the word none opens with no note and no repair, no plate is answered, and the file saved and read again is the same file', () => {
+    const { warnings, repairs, styles, noPlate, file } = read({ textPlate: 'none', textBackground: undefined })
+    expect([warnings, repairs, noPlate]).toEqual([[], 0, YES])
+    expect(styles.map((style) => [style.textPlate, 'textBackground' in style])).toEqual([['none', false], ['none', false], ['none', false]])
+    expect(count(file, WORD)).toBe(3)
+    const again = expectSound(JSON.parse(file))
+    expect([again.warnings, again.repairs, serializeDocument(again.doc)]).toEqual([[], 0, file])
+  })
+
+  it('a file of the earlier form opens with no note and no repair, answers no plate, and is saved with the word three times and the earlier form never', () => {
+    const { warnings, repairs, noPlate, file } = read({ textPlate: undefined, textBackground: 'none' })
+    expect([warnings, repairs, noPlate]).toEqual([[], 0, YES])
+    expect([count(file, WORD), count(file, EARLIER)]).toEqual([3, 0])
+    const again = expectSound(JSON.parse(file))
+    expect([again.warnings, again.repairs, serializeDocument(again.doc)]).toEqual([[], 0, file])
+  })
+
+  it('the word is written last in the style, after the word for a moving line', () => {
+    expect(read({ textPlate: 'none' }).file).toMatch(/"animate":\s*"march",\s*"textPlate":\s*"none"\s*\}/)
+  })
+
+  it('the word beside a colour of the plate keeps both through a save, and no plate is answered', () => {
+    const { warnings, repairs, styles, noPlate, file } = read({ textPlate: 'none', textBackground: '#224466' })
+    expect([warnings, repairs, noPlate]).toEqual([[], 0, YES])
+    expect(styles.map((style) => [style.textBackground, style.textPlate])).toEqual(Array(3).fill(['#224466', 'none']))
+    expect(expectSound(JSON.parse(file)).doc.edges.e_ab.style).toMatchObject({ textBackground: '#224466', textPlate: 'none' })
+  })
+
+  it('where both forms stand, the word of its own property holds', () => {
+    const { warnings, styles, noPlate } = read({ textPlate: 'drawn', textBackground: 'none' })
+    expect([warnings, noPlate]).toEqual([[], NO])
+    expect(styles.map((style) => [style.textPlate, 'textBackground' in style])).toEqual(Array(3).fill(['drawn', false]))
+  })
+
+  it.each(['drawn', 'None', 'NONE', 'soft-2', 'a'.repeat(40)])('the short plain word %s is kept as written with no note, answers a plate and is written again', (word) => {
+    const { warnings, repairs, styles, noPlate, file } = read({ textPlate: word, textBackground: undefined })
+    expect([warnings, repairs, noPlate]).toEqual([[], 0, NO])
+    expect(styles.map((style) => style.textPlate)).toEqual([word, word, word])
+    expect(at(JSON.parse(file), 'edges', 'e_ab', 'style').textPlate).toBe(word)
+  })
+
+  /** The word, then a mark of no width and a mark that turns the line. */
+  const HIDDEN = 'none' + String.fromCodePoint(0x200b, 0x202e)
+  it.each([
+    ['a blank before the word', ' none'],
+    ['a blank after the word', 'none '],
+    ['a number', 7],
+    ['true', true],
+    ['false', false],
+    ['a list', ['none']],
+    ['an object', { none: true }],
+    ['a word of 41 letters', 'a'.repeat(41)],
+    ['nothing between the quotes', ''],
+    ['the word with marks that are not seen', HIDDEN],
+  ])('%s is left out with one note for each connector, under 200 letters, that names the word none and holds no hidden mark', (_, value) => {
+    const { warnings, repairs, styles, noPlate } = read({ textPlate: value, textBackground: undefined })
+    expect([warnings.length, repairs, noPlate]).toEqual([3, 3, NO])
+    expect(styles.filter((style) => 'textPlate' in style)).toEqual([])
+    for (const warning of warnings) {
+      expect(warning).toContain('"style.textPlate"')
+      expect(warning).toMatch(/not a word for the plate under a text like "none"; ignored\.$/)
+      expect(warning.length).toBeLessThan(200)
+      expect(/[\u200b\u202e]/.test(warning)).toBe(false)
+    }
+  })
+
+  it('a word that is left out beside the earlier form leaves the earlier form read: no plate, and one note for the word', () => {
+    const { warnings, styles, noPlate } = read({ textPlate: 7, textBackground: 'none' })
+    expect([warnings.length, noPlate]).toEqual([3, YES])
+    expect(styles.map((style) => style.textPlate)).toEqual(['none', 'none', 'none'])
   })
 })

@@ -31,6 +31,7 @@ import { BASIC_ONLY, clipSendsWave, endPlayingAlone, flowAtRest, linesWhileFlowi
 import { programBegins } from './byProgram'
 import { FREE_HAND, handBusySaid, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
+import { LATER_OF_KIND_SAID, laterOfKind } from './laterOfKind'
 import { applyLuck, LUCK_SAID, lucksBehindLater } from './luckAsked'
 import { applyRaise } from './raiseAsked'
 import { applyBurst, applyRoute, applySendOne } from './sendAsked'
@@ -756,6 +757,8 @@ export async function applyAndTell(actions: readonly unknown[], hand?: HandAnswe
   const done = programBegins()
   let before = openedNow()
   const behindLaterLuck = lucksBehindLater(actions)
+  // Of the actions that set one thing of the page one behind another the last is carried out: the page is read as each comes to its turn.
+  const behindLaterOfKind = laterOfKind(actions, () => ({ whatIf: useRun.getState().whatIf, whatIfs: openScenario().whatIfs ?? [], compares: useRun.getState().comparing !== null }))
   const applied: Applied[] = []
   try {
     for (const [at, action] of actions.entries()) {
@@ -770,6 +773,10 @@ export async function applyAndTell(actions: readonly unknown[], hand?: HandAnswe
       }
       if (behindLaterLuck(at)) {
         applied.push({ understood: true, did: LUCK_SAID.later })
+        continue
+      }
+      if (behindLaterOfKind(at)) {
+        applied.push({ understood: true, did: LATER_OF_KIND_SAID })
         continue
       }
       // The person may take the stage while a flight is waited for: the hand is asked again before each, and a flight that finds it busy still is dropped by itself.

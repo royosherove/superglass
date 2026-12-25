@@ -4,7 +4,7 @@ import { drawsWord } from '../look/dashesTravel'
 import { inLookOf } from '../look/inLookOf'
 import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { DRAWING_LOOKS } from '../model/choices'
-import { isHexColor } from '../model/colors'
+import { isHexColor, NO_TEXT_PLATE } from '../model/colors'
 import { decisionsOf, tagOf } from '../model/decisions'
 import type { Decision } from '../model/decisions'
 import { conceptById } from '../model/defaults'
@@ -451,10 +451,14 @@ export const CONNECTOR_STYLE_WORDS: Array<[keyof EdgeStyle, string]> = [
   ['textBackground', 'text background'],
   ['glow', 'glow'],
   ['animate', 'movement'],
+  ['textPlate', 'text plate'],
 ]
 
-/** What the line of a look of a connector ends with where the look was taken away and "to none" would say it wrongly: a line with no movement stands still. */
-const CONNECTOR_STYLE_AWAY: Partial<Record<keyof EdgeStyle, string>> = { animate: 'to still' }
+/**
+ * What the line of a look of a connector ends with where the look was taken away and "to none" would say it
+ * wrongly: a line with no movement stands still, and with no word for the plate under its text the plate is drawn.
+ */
+const CONNECTOR_STYLE_AWAY: Partial<Record<keyof EdgeStyle, string>> = { animate: 'to still', textPlate: 'back to drawn' }
 
 /**
  * How the line of a connector moves, said to whoever reads a drawing: the word bare where this build draws it,
@@ -462,8 +466,14 @@ const CONNECTOR_STYLE_AWAY: Partial<Record<keyof EdgeStyle, string>> = { animate
  */
 export const movementSaid = (word: unknown): string => (drawsWord(word) ? String(word) : show(word))
 
+/**
+ * Whether a plate is drawn under the text of a connector, said to whoever reads a drawing: the word for no plate
+ * bare, and any other word as any value out of a file is shown.
+ */
+export const textPlateSaid = (word: unknown): string => (word === NO_TEXT_PLATE ? NO_TEXT_PLATE : show(word))
+
 /** The looks of a connector whose value is a word out of a file: each is said by a sayer of its own, never as it came. */
-const CONNECTOR_STYLE_SAID: Partial<Record<keyof EdgeStyle, (to: unknown) => string>> = { animate: movementSaid }
+const CONNECTOR_STYLE_SAID: Partial<Record<keyof EdgeStyle, (to: unknown) => string>> = { animate: movementSaid, textPlate: textPlateSaid }
 
 /** Whether two values of a look that is read to the letter are the same: two texts only where they are equal. */
 const sameToTheLetter = (a: unknown, b: unknown): boolean => (typeof a === 'string' && typeof b === 'string' ? a === b : same(a, b))

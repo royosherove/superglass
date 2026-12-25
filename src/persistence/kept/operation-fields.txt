@@ -186,6 +186,7 @@ connect style.glow: refused
 connect style.opacity: refused
 connect style.textBackground: refused
 connect style.textColor: refused
+connect style.textPlate: refused
 connect style.width: refused
 connect style: refused
 connect to: refused
@@ -796,6 +797,7 @@ updateConnector style.glow: refused
 updateConnector style.opacity: refused
 updateConnector style.textBackground: refused
 updateConnector style.textColor: refused
+updateConnector style.textPlate: refused
 updateConnector style.width: refused
 updateConnector style: refused
 updateConnector to: refused

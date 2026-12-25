@@ -350,11 +350,39 @@ describe('serializeFragment and parseFragment', () => {
     },
   )
 
-  it('a connector that says that no plate is drawn under its text comes back with the word, with and without a colour of its text', () => {
-    expect(textColoursOf(parseFragment(copyIn('#ffe066', 'none')))).toEqual({ textColor: '#ffe066', textBackground: 'none', said: ['textColor', 'textBackground'] })
-    const alone = copyIn('#ffe066', 'none').replace('"textColor":"#ffe066",', '')
-    expect(alone).not.toContain('#ffe066')
-    expect(textColoursOf(parseFragment(alone))).toEqual({ textColor: undefined, textBackground: 'none', said: ['textBackground'] })
+  /** What a copy that was read says of the plate under the text of the connector `ab`: its word and its colour. */
+  const plateOf = (read: ReturnType<typeof parseFragment>) => {
+    const style = read!.edges.find(({ id }) => id === 'ab')!.style
+    return { textPlate: style.textPlate, textBackground: style.textBackground, said: ['textPlate', 'textBackground'].filter((key) => key in style) }
+  }
+  /** The text of a copy in which the connector `ab` says this word for its plate beside a colour of that plate. */
+  function copyWithPlate(word: string): string {
+    const doc = sample()
+    Object.assign(doc.edges.ab.style, { textBackground: '#101820', textPlate: word })
+    return serializeFragment(buildFragment(doc, ['a', 'b', 'c'], 'base')!)
+  }
+
+  it('a connector that says that no plate is drawn under its text comes back with the word, with and without a colour of its plate', () => {
+    expect(plateOf(parseFragment(copyWithPlate('none')))).toEqual({ textPlate: 'none', textBackground: '#101820', said: ['textPlate', 'textBackground'] })
+    const alone = copyWithPlate('none').replace('"textBackground":"#101820",', '')
+    expect(alone).not.toContain('#101820')
+    expect(plateOf(parseFragment(alone))).toEqual({ textPlate: 'none', textBackground: undefined, said: ['textPlate'] })
+  })
+
+  it('a connector that says another short word for its plate comes back with that word', () => {
+    expect(plateOf(parseFragment(copyWithPlate('Later-word')))).toMatchObject({ textPlate: 'Later-word', textBackground: '#101820' })
+  })
+
+  it('a copied text of the earlier form, with the word none where the colour of the plate stands, is read as the word for no plate', () => {
+    const earlier = copyIn('#ffe066', '#101820').replace('"textBackground":"#101820"', '"textBackground":"none"')
+    expect(earlier).toContain('"textBackground":"none"')
+    expect(plateOf(parseFragment(earlier))).toEqual({ textPlate: 'none', textBackground: undefined, said: ['textPlate'] })
+  })
+
+  it.each(['" none"', '"none "', '7', 'true', 'null', '["none"]', '{"none":true}', `"${'a'.repeat(41)}"`])('a copied text that says %s as the word for the plate is read without a throw, and the word is left out', (written) => {
+    const text = copyWithPlate('none').replace('"textPlate":"none"', `"textPlate":${written}`)
+    expect(text).toContain(`"textPlate":${written}`)
+    expect(plateOf(parseFragment(text))).toEqual({ textPlate: undefined, textBackground: '#101820', said: ['textBackground'] })
   })
 
   it('a copied text that says the word none as the colour of the text of a connector is read without a throw, and the colour is left out', () => {

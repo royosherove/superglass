@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { edgeTextColors, inkFor } from '../../model/colors'
+import { edgeTextColors, inkFor, NO_TEXT_PLATE } from '../../model/colors'
 import { LINE_COLORS, PALETTE } from '../../model/defaults'
 import type { ArchDocument, EdgeItem, ID } from '../../model/types'
 import { loadSample } from '../../samples'
@@ -39,6 +39,8 @@ const saysOne = (ids: readonly ID[]): boolean[] => ids.map((id) => 'textColor' i
 const RED = LINE_COLORS.find((swatch) => swatch.id === 'red')!
 const SMOKE = PALETTE.find((swatch) => swatch.id === 'smoke')!
 const AUTO = 'Auto'
+/** A swatch of the background that is not the one kept under the word in the rows of the plate. */
+const OTHER = PALETTE.find((swatch) => swatch.id !== SMOKE.id)!
 
 const VIEWS = [
   {
@@ -201,5 +203,43 @@ describe('what a field of "Text colours" lays on its connectors', () => {
     }
     expect(saysOne(ids)).toEqual([false, false])
     expect(undoSteps()).toBe(steps)
+  })
+})
+
+describe.each(VIEWS)('the field of the background for connectors that say that no plate is drawn, in $name', ({ selected, open }) => {
+  const plates = (ids: readonly ID[]): Array<[string | undefined, string | undefined]> => ids.map((id) => [line(id).style.textPlate, line(id).style.textBackground])
+  /** The selected connectors, each saying the word, with a colour of the plate kept under it. */
+  function bare(): ID[] {
+    const ids = selected()
+    act(() => useDoc.getState().updateEdges(ids, { style: { textPlate: NO_TEXT_PLATE, textBackground: SMOKE.color } }))
+    return ids
+  }
+
+  it('reads none, never the colour that is kept under the word', () => {
+    const root = open(bare())
+    expect([holds(root, TEXT_COLOUR), holds(root, TEXT_BACKGROUND)]).toEqual([AUTO, NO_TEXT_PLATE])
+  })
+
+  it.each([
+    ['a colour', OTHER.name, OTHER.color],
+    ['Auto', AUTO, undefined],
+  ])('a pick of %s lays it and takes the word off in one step of Undo, and Undo brings both back', (_, name, colour) => {
+    const ids = bare()
+    const root = open(ids)
+    const steps = undoSteps()
+    pick(root, TEXT_BACKGROUND, name)
+    expect(plates(ids)).toEqual(ids.map(() => [undefined, colour]))
+    expect(ids.map((id) => 'textPlate' in line(id).style)).toEqual(ids.map(() => false))
+    expect(undoSteps()).toBe(steps + 1)
+    act(() => useDoc.getState().undo())
+    expect(plates(ids)).toEqual(ids.map(() => [NO_TEXT_PLATE, SMOKE.color]))
+  })
+
+  it('a pick in the field of the colour of the text leaves the word and the colour under it', () => {
+    const ids = bare()
+    const root = open(ids)
+    pick(root, TEXT_COLOUR, RED.name)
+    expect(plates(ids)).toEqual(ids.map(() => [NO_TEXT_PLATE, SMOKE.color]))
+    expect(holds(root, TEXT_BACKGROUND)).toBe(NO_TEXT_PLATE)
   })
 })

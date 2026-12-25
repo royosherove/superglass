@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Eraser, Route } from 'lucide-react'
+import { ArrowLeftRight, Eraser, Route, SquareSlash } from 'lucide-react'
 import { useEffect } from 'react'
 import { BEND_ROW, SEVERAL_BARS, THICKNESS, THICKNESS_HINT, thicknessSaid } from '../../commands/defs/sankeyWords'
 import { REVERSE_TITLE } from '../../commands/reverseConnectors'
@@ -18,7 +18,7 @@ import { ExplainSection } from '../explain/ExplainSection'
 import { sayLoop } from '../factory/build/loopRuns'
 import { InsideField } from '../inside/InsideField'
 import { RingPicture } from '../lineSigns/SignPicture'
-import { Button, ColorField, cx, Field, NumberField, Row, Segmented, Select, Slider, Switch } from '../kit'
+import { Button, ColorField, cx, Field, IconButton, NumberField, Row, Segmented, Select, Slider, Switch } from '../kit'
 import type { SegmentedOption, SelectOption } from '../kit'
 import { useAllBands, useAmountOfBands, useBendOfBands } from './bands'
 import {
@@ -37,7 +37,7 @@ import { chordOf, colorProps, oneUndoStep } from './bind'
 import { FractionSlider, LABEL_KEYS_CLOSING, LabelField, Tip } from './fields'
 import { DASH_OPTIONS } from './dashChoices'
 import { HeadGlyph, RoutingGlyph } from './glyphs'
-import { layTextColour } from './lineTextColours'
+import { layTextColour, NO_TEXT_BACKGROUND, noTextBackgroundIsOn, pressNoTextBackground, textColourShown } from './lineTextColours'
 import { MeaningRow } from './meaningRow'
 import { common, commonNumber, isMixed, unmix } from './mixed'
 import {
@@ -305,14 +305,14 @@ export function LineLook({ edges, ids, factory = false, essentials = false }: Gr
           </Button>
         </Row>
       )}
-      {/* Two chips, each named by its tip: two codes do not fit the row. Auto shows what the text and its background take once the connector gives that colour back, so never the colour that is set. */}
+      {/* Two chips, each named by its tip: two codes do not fit the row. Auto shows what the text and its background take once the connector gives that colour back, so never the colour that is set. The button after them is named by its tip too: its words do not fit the row, so the row says them under the chips while it is on. */}
       {!essentials && (
-        <Field label={TEXT_COLOURS}>
+        <Field label={TEXT_COLOURS} hint={noTextBackgroundIsOn(edges) ? NO_TEXT_BACKGROUND : undefined}>
           {TEXT_COLOUR_FIELDS.map(({ label, property, swatches, shown }) => (
             <ColorField
               key={property}
               label={label}
-              {...colorProps(common(edges, (e) => e.style[property]?.toLowerCase() ?? 'auto'))}
+              {...colorProps(common(edges, (e) => textColourShown(e, property)))}
               swatches={swatches}
               allowAuto
               autoPreview={edgeTextColors({ ...first, style: { ...first.style, [property]: undefined } }, background)[shown]}
@@ -320,6 +320,7 @@ export function LineLook({ edges, ids, factory = false, essentials = false }: Gr
               {...oneUndoStep}
             />
           ))}
+          <IconButton icon={<SquareSlash />} label={NO_TEXT_BACKGROUND} active={noTextBackgroundIsOn(edges)} onClick={() => pressNoTextBackground(edges)} />
         </Field>
       )}
       <Field label="Opacity">
