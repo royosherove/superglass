@@ -66,6 +66,19 @@ describe('how often a batch counts the things on the layers', () => {
     expect(walkedBy(createDocument('Empty'), [...adds, ...chain])).toEqual([])
   })
 
+  it('200 copyShapes, one of them into the diagram inside and one that adds a layer there for a storey, count none', () => {
+    const beside = Array.from({ length: 198 }, (_, nth) => ({ op: 'copyShapes', shapes: [nth % 2 === 0 ? 'a' : 'c'] }))
+    walked.length = 0
+    const { doc, results } = applyOps(SMALL, [...beside, { op: 'copyShapes', shapes: ['b'], into: 'Inside' }, { op: 'copyShapes', shapes: ['a', 'c'], into: 'Inside' }])
+    expect(walked).toEqual([])
+    expect(Object.keys(doc.nodes)).toHaveLength(5 + 198)
+    const [inside] = Object.values(doc.diagrams ?? {})
+    expect(Object.keys(inside.nodes)).toHaveLength(2 + 3)
+    // The copy of the shape of the upper layer stands a storey up in the diagram inside, on a layer that came for it.
+    expect(inside.layers).toHaveLength(2)
+    expect(results[199].say).toContain('to keep the copies on the storeys of their originals')
+  })
+
   it('an updateShape that names a layer or a zone, also as null, counts every diagram before it and after it', () => {
     for (const named of [{ layer: 'top' }, { layer: null }, { in: 'Zone' }, { in: null }]) {
       expect(walkedBy(SMALL, [{ op: 'updateShape', shape: 'a', ...named }]), JSON.stringify(named)).toEqual(BOTH_TWICE)

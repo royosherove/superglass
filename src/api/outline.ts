@@ -31,7 +31,7 @@ import { markSaid } from '../workMark/words'
 import { QUIET_LINE, quietWithShapes } from '../factory/whileQuiet'
 import { readsAsMarkdown } from '../model/noteDoc'
 import { decisionOutline } from './decisions'
-import { CONNECTOR_STYLE_WORDS, movementSaid, SHAPE_STYLE_WORDS } from './diff'
+import { CONNECTOR_STYLE_WORDS, movementSaid, SHAPE_STYLE_WORDS, textPlateSaid } from './diff'
 import { connectorRunNotes, scenarioOutline, shapeRunNotes } from './factoryText'
 import { idToCopy, MOST_IDS_SHOWN, show, showWhole } from './fields'
 import { colourSaid, homeLoopLine } from './homeLoopSaid'
@@ -255,7 +255,8 @@ function shapeLooks(doc: ArchDocument, style: NodeStyle, usual: NodeStyle): stri
 /**
  * The colour, the width, the opacity and the text size of a connector where they are not the usual ones, the
  * colour of its text and of the plate under it where it says them, how its line moves where its file says so
- * (the word as the file says it, whether or not the line has dashes to move), then how many bend points it has
+ * (the word as the file says it, whether or not the line has dashes to move), its word for the plate under its
+ * text where it says one, then how many bend points it has
  * and the place of its label where one was set. A width is usual where the app gives it
  * to a connector of that role when it makes one.
  */
@@ -271,6 +272,7 @@ function connectorLooks(content: DiagramContent, edge: EdgeItem): string[] {
     textBackground: style.textBackground === undefined ? null : colour(style.textBackground),
     glow: glowSet(style),
     animate: style.animate === undefined ? null : movementSaid(style.animate),
+    textPlate: style.textPlate === undefined ? null : textPlateSaid(style.textPlate),
   })
   if (Array.isArray(waypoints) && waypoints.length > 0) looks.push(plural(waypoints.length, 'bend'))
   if (edge.labelAlong !== undefined) looks.push(`label at ${amount(edge.labelAlong)} along`)

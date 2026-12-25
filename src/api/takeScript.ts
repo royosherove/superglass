@@ -2,8 +2,8 @@ import type { ArchDocument } from '../model/types'
 import { writtenCounts } from '../model/validate'
 import { isRecord, OpError } from './fields'
 import { applyOps, MAX_OPS } from './ops'
-import { MAX_UI_ACTIONS, resolveUiActions, UI_ACTION_TYPES, UiActionError } from './view'
-import type { UiAction } from './view'
+import { MAX_UI_ACTIONS, nameTables, resolveUiActions, UI_ACTION_TYPES, UiActionError } from './view'
+import type { NameTables, UiAction } from './view'
 
 /**
  * The reader of a script: a list of timed steps of view commands that a film is made of with no open tab. It
@@ -318,10 +318,14 @@ function actionsRefused(number: number, actions: unknown[]): Refused | undefined
   return undefined
 }
 
-/** The view commands of one step as the reader of view commands resolves them against a drawing, or the refusal of the step in that reader's own sentence. */
-function actionsResolved(document: ArchDocument, number: number, actions: unknown[]): UiAction[] | Refused {
+/**
+ * The view commands of one step as the reader of view commands resolves them against a drawing, or the refusal of
+ * the step in that reader's own sentence. `tables`: the tables of names of that drawing, which the steps before
+ * this one have asked.
+ */
+function actionsResolved(document: ArchDocument, number: number, actions: unknown[], tables: NameTables): UiAction[] | Refused {
   try {
-    return resolveUiActions(document, actions)
+    return resolveUiActions(document, actions, { tables })
   } catch (error) {
     if (error instanceof UiActionError) return atStep(number, error.message)
     throw error
@@ -364,11 +368,13 @@ export function readScript(document: ArchDocument, input: unknown, { duration, g
   if (typeof ticks !== 'number') return ticks
 
   const steps: TakeScript['steps'] = []
+  // The document does not change while its script is read: every step asks the same tables of names.
+  const tables = nameTables()
   let ids = 0
   for (const [number, { seconds, actions }] of sent.entries()) {
     const tick = tickOf(seconds)
     if (pastTheFilm(tick, ticks)) return atStep(number, SAYS.past)
-    const read = actionsRefused(number, actions) ?? actionsResolved(document, number, actions)
+    const read = actionsRefused(number, actions) ?? actionsResolved(document, number, actions, tables)
     if ('refused' in read) return read
     // Counted step by step, so that the reading ends at the step that passes the bound.
     ids += idsHandedOn(read)
@@ -388,9 +394,10 @@ function batchesRefused(sent: ReadonlyArray<StepAsSent | BatchAsSent>, bounds: B
   return inAll > bounds.opsInAll ? refused(SAYS_OF_BATCHES.opsInAll(bounds.opsInAll, inAll)) : undefined
 }
 
-/** A script with batches while its steps are worked out: the copy that the last batch left, and what was counted so far. */
+/** A script with batches while its steps are worked out: the copy that the last batch left with the tables of names of that copy, and what was counted so far. */
 interface Chain {
   copy: ArchDocument
+  tables: NameTables
   labels: number
   ids: number
   weight: number
@@ -408,6 +415,8 @@ function stepWorked(chain: Chain, number: number, step: StepAsSent | BatchAsSent
     try {
       // The answers and the warnings of the batch are let go here.
       chain.copy = applyOps(chain.copy, step.ops, { interface: 'basic', packsOf }).doc
+      // A copy is replaced and never changed: tables last as long as their copy stands, and none is asked of another.
+      chain.tables = nameTables()
     } catch (error) {
       if (error instanceof OpError) return atStep(number, error.message.replace(/\s+/g, ' ').trim())
       throw error
@@ -417,7 +426,7 @@ function stepWorked(chain: Chain, number: number, step: StepAsSent | BatchAsSent
   }
   chain.labels += labelsToRead(chain.copy, [step])
   if (chain.labels > SCRIPT_BOUNDS.labelReads) return atStep(number, SAYS_OF_BATCHES.labels(chain.labels))
-  const read = actionsResolved(chain.copy, number, step.actions)
+  const read = actionsResolved(chain.copy, number, step.actions, chain.tables)
   if ('refused' in read) return read
   chain.ids += idsHandedOn(read)
   return chain.ids > SCRIPT_BOUNDS.ids ? atStep(number, SAYS.ids(chain.ids)) : { tick, actions: read }
@@ -430,7 +439,7 @@ function stepWorked(chain: Chain, number: number, step: StepAsSent | BatchAsSent
  * is refused, so that no batch is cut in its middle. The first refusal ends it, and nothing is handed back.
  */
 async function chainWorked(document: ArchDocument, sent: ReadonlyArray<StepAsSent | BatchAsSent>, ticks: number, hands: BatchHands, bounds: BatchBounds): Promise<BatchScript | Refused> {
-  const chain: Chain = { copy: document, labels: 0, ids: 0, weight: 0 }
+  const chain: Chain = { copy: document, tables: nameTables(), labels: 0, ids: 0, weight: 0 }
   const steps: BatchScript['steps'] = []
   let workMs = 0
   for (const [number, step] of sent.entries()) {

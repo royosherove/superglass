@@ -46,7 +46,7 @@ import {
   WHAT_IF_MAKERS,
   WORKING_HOURS,
 } from './choices'
-import { isHexColor, NO_TEXT_PLATE } from './colors'
+import { earlierTextPlate, isHexColor } from './colors'
 import { conceptById, conceptLook, createLayer, DEFAULT_EDGE_STYLE, DEFAULT_NODE_STYLE, DEFAULT_SETTINGS, KINDS } from './defaults'
 import type { ConceptSpec } from './defaults'
 import { CONNECTOR_DRAWN, drawnOf, NO_MARK_COLOUR, SHAPE_DRAWN, withoutDrawn } from './drawn'
@@ -632,9 +632,6 @@ const color: Coerce<Color> = (value) => {
 }
 
 const autoColor: Coerce<AutoColor> = (value) => (value === 'auto' ? { ok: true, value: 'auto' } : color(value))
-
-/** The plate under the text of a connector: a colour, or the one word that says that no plate is drawn. */
-const textPlate: Coerce<Color> = (value) => (value === NO_TEXT_PLATE ? { ok: true, value } : color(value))
 
 // A shape of a copied pack keeps its id while its pack is away: the id says the pack it comes back with.
 const concept: Coerce<string> = (value) =>
@@ -1234,6 +1231,12 @@ export const animateWord: Coerce<string> = (value) =>
   typeof value === 'string' && isThemeId(value)
     ? { ok: true, value }
     : { ok: false, note: `was ${describe(value)}, not a word for a moving line like "march"` }
+
+/** Whether a plate is drawn under the text of a connector: a short plain word, as the word for a moving line is. Whether this build draws such a word is not asked. */
+export const textPlateWord: Coerce<string> = (value) =>
+  typeof value === 'string' && isThemeId(value)
+    ? { ok: true, value }
+    : { ok: false, note: `was ${describe(value)}, not a word for the plate under a text like "none"` }
 
 /** The directions of a fill that a word says: the usual one is said by no word. */
 const FILL_DIRECTIONS_SAID = offered(FILL_DIRECTIONS.filter((direction) => direction !== FILL_DIRECTION_USUAL))
@@ -2122,11 +2125,14 @@ function buildEdge(
   put(edge.style, 'fontSize', style.optional('fontSize', textSize))
   // Optional too: a connector that says no colour for its text or for the plate under it has no such property.
   put(edge.style, 'textColor', style.optional('textColor', color))
-  put(edge.style, 'textBackground', style.optional('textBackground', textPlate))
+  // A file of an earlier form says the word for no plate where the colour stands: it is read as the word, with no note.
+  const earlierPlate = earlierTextPlate(style.peek('textBackground'))
+  if (!earlierPlate) put(edge.style, 'textBackground', style.optional('textBackground', color))
   put(edge.style, 'font', style.optional('font', choice(SHAPE_FONTS)))
   // A glow of 0 is no glow: the connector then has no such property.
   put(edge.style, 'glow', style.optional('glow', number(GLOW_BOUNDS.least, GLOW_BOUNDS.most)) || undefined)
   put(edge.style, 'animate', style.optional('animate', animateWord))
+  put(edge.style, 'textPlate', style.optional('textPlate', textPlateWord) ?? earlierPlate)
   readDrawn(report, style, edge.style, CONNECTOR_DRAWN)
   const flow = buildEdgeFlow(r)
   if (flow) edge.flow = flow
@@ -5009,7 +5015,7 @@ const SANKEY_HAND_KEYS = keysOf<SankeyHand>()(['x', 'z', 'height', 'followed'])
 const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back', 'wide', 'outBends', 'backBends', 'outLabel', 'backLabel', 'hidden'])
 const EDGE_END_KEYS = keysOf<EdgeEnd>()(['nodeId', 'side', 'offset', 'rise', 'inside', 'insideAt'])
 const INSIDE_PLACE_KEYS = keysOf<InsidePlace>()(['side', 'offset'])
-const EDGE_STYLE_KEYS = keysOf<EdgeStyle>()(['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity', 'fontSize', 'textColor', 'textBackground', 'glow', 'colorDrawn', 'font', 'animate'])
+const EDGE_STYLE_KEYS = keysOf<EdgeStyle>()(['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity', 'fontSize', 'textColor', 'textBackground', 'glow', 'colorDrawn', 'font', 'animate', 'textPlate'])
 const EDGE_FLOW_KEYS = keysOf<EdgeFlow>()(['enabled', 'speed', 'weight', 'color', 'size'])
 
 // The AI factory parts: the run properties of a shape and of a connector, and the document's scenarios, kinds of

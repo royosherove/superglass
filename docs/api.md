@@ -1362,7 +1362,7 @@ a zone that moved, `say` tells you how many shapes came with the zone and which 
 (`auto`, `n`, `s`, `e`, `w`, `up`, `down`: north is the top of the page, up is towards the layer above),
 `style` (`color`, `width`, `dash` `solid | dashed | dotted`, `arrowStart`, `arrowEnd` `none | arrow | dot | bar`
 (a `bar` is a short line across the end, lying against the shape),
-`opacity`, `glow` (a number over 0 up to 1: how strongly a soft halo in the connector's own colour is drawn round it; `null` or `0` takes it off; a recipe stands under [`updateWhere`](#updatewhere)), `animate` (how the line moves: `"march"` makes the dashes of a dashed or dotted line travel while the drawing is open in the app, `"pulse"` is kept and not drawn yet, `"still"` or `null` takes the word off, and any other value is refused; the answer says how many lines now move and how many keep the word and stand still), `fontSize` (the size of the label, 1 to 1000; `null` goes back to the size of the drawing), `textColor` and `textBackground` (the colour of the label and of the plate under it, written as `#` and three or six hex digits, like `#3d6dff`; `null` goes back to the usual colour)), `flow` (`enabled`, `speed`, `weight`, `color`, `size`), `waypoints` (bend points, `[{ "x", "z" }]`),
+`opacity`, `glow` (a number over 0 up to 1: how strongly a soft halo in the connector's own colour is drawn round it; `null` or `0` takes it off; a recipe stands under [`updateWhere`](#updatewhere)), `animate` (how the line moves: `"march"` makes the dashes of a dashed or dotted line travel while the drawing is open in the app, `"pulse"` is kept and not drawn yet, `"still"` or `null` takes the word off, and any other value is refused; the answer says how many lines now move and how many keep the word and stand still), `fontSize` (the size of the label, 1 to 1000; `null` goes back to the size of the drawing), `textColor` and `textBackground` (the colour of the label and of the plate under it, written as `#` and three or six hex digits, like `#3d6dff`; `null` goes back to the usual colour), `textPlate` (`none`: no plate is drawn under the label, and the line still stops at the label; `null` draws the plate again, and so does a `textBackground` sent without `textPlate`)), `flow` (`enabled`, `speed`, `weight`, `color`, `size`), `waypoints` (bend points, `[{ "x", "z" }]`),
 `explanation` (the words the connector's card shows, as in [`addShape`](#addshape)), `fromInside`, `toInside`
 (below), `value`, `back` (a band of a Sankey, below), `phase`, `until` (the phase the connector comes in with and the phase it is gone from, as in
 [`addShape`](#addshape)), `id`. The two shapes may be on different layers. Result: `id`. Where the connector
@@ -3565,7 +3565,7 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
   layer, then in brackets the connector id, its label, `trusts` where the connector says that the shape at its start trusts the shape at its end, and what is unusual about it (`dashed`, `curved`,
   `no arrowheads`, `arrows both ways` where both ends are arrows, any other end that is not the usual one
   (nothing at the start, an arrow at the end) by its name: `dot at its end`, `bar at its start`,
-  `none at its end`, `bar at both ends`; a `colour`, `width`, `opacity`, `text size`, `text colour`, `text background` or `glow` that was set; how many
+  `none at its end`, `bar at both ends`; a `colour`, `width`, `opacity`, `text size`, `text colour`, `text background` or `glow` that was set; `text plate none` where no plate is drawn under its label; how many
   bend points it has (`2 bends`: where they lie, and which sides its ends attach to, is in the connector in the
   JSON of the drawing); `label at 0.3 along` where the label was placed; `no data flow`).
 - After them, one line per loop that starts at the shape: `loop to <end> and back (<loop id>)`. Where it
@@ -3621,7 +3621,7 @@ brackets after it.
 | --- | --- | --- |
 | a shape | `fill`, `outline colour` (`stroke`), `outline width` (`strokeWidth`), `text colour` (`textColor`), `mark colour` (`markColor`), `text size` (`fontSize`), `bold`, `italic`, `font`, `opacity`, `glow`, `corner radius` (`radius`) | `style` of `addShape` and `updateShape` |
 | a shape, in the brackets after `data flow` | `role`, `rate`, `delay`, `routing` | `flow` of `addShape` and `updateShape` |
-| a connector | `colour` (`color`), `width`, `opacity`, `text size` (`fontSize`), `text colour` (`textColor`), `text background` (`textBackground`), `glow`, `movement` (`animate`) | `style` of `connect` and `updateConnector` |
+| a connector | `colour` (`color`), `width`, `opacity`, `text size` (`fontSize`), `text colour` (`textColor`), `text background` (`textBackground`), `glow`, `movement` (`animate`), `text plate` (`textPlate`) | `style` of `connect` and `updateConnector` |
 | a connector | `2 bends` (`waypoints`), `label at 0.3 along` (`labelAlong`) | `connect` and `updateConnector` |
 | a layer | `colour` (`color`) | `addLayer` and `updateLayer` |
 | a loop | `colour` (`color`) | `addLoop` and `updateLoop` |
@@ -4764,6 +4764,10 @@ shows is worked out on the page of the person: a program shows another run once 
 the person presses a key or a button of the page. One more is refused in one sentence that says both, is not kept
 for later and is none of the 8, and a luck that the stage plays already is none either. Of several lucks in one
 list the last alone is worked out: each earlier one answers `nothing to do; …` and says that a later one decides.
+Of several actions of one list that set the same thing (the `speed` of a `playback` by a number, a `factory`
+action with `whatIf` alone) with nothing but such settings between them, the last is carried out wherever
+the page ends the same without the earlier ones, and each earlier one that is left out answers
+`nothing to do; a later action of this list decides the same thing, and this one was not carried out.`
 To learn how a switch stands, read the view: its report says the three in `switches`
 and in the line of its text that begins `Switches of the page:`, for that same page, and reading turns nothing
 and counts as no turn.

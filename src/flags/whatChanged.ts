@@ -94,7 +94,7 @@ function alike(a: unknown, b: unknown, loose = false): boolean {
  * The looks of a connector whose value is a word that is read to the letter: two words that differ in their
  * capitals alone are two words, where a colour is the same in either case. A look more is one name more.
  */
-export const CONNECTOR_STYLE_TO_THE_LETTER: ReadonlyArray<keyof EdgeStyle> = ['animate']
+export const CONNECTOR_STYLE_TO_THE_LETTER: ReadonlyArray<keyof EdgeStyle> = ['animate', 'textPlate']
 
 /** Whether two styles of a connector are the same: loosely, but for the looks that are read to the letter. */
 function sameConnectorStyle(a: EdgeStyle, b: EdgeStyle): boolean {

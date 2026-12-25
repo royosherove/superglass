@@ -3,7 +3,6 @@ import { parseArtwork, serializeArtwork } from '../../art/parse'
 import { packArtwork } from '../../art/registry'
 import { readParts } from '../../solid/parts'
 import { DRAWING_LOOKS, RUN_OUTGREW } from '../../model/choices'
-import { NO_TEXT_PLATE } from '../../model/colors'
 import { CONNECTOR_DRAWN, NO_MARK_COLOUR, SHAPE_DRAWN } from '../../model/drawn'
 import { conceptById, createDocument, createEdge, createLayer, createNode, DEFAULT_SETTINGS, KINDS } from '../../model/defaults'
 import { COVER_LIMITS } from '../../model/cover'
@@ -508,7 +507,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       label: 'calls',
       labelAlong: 0.25,
       means: 'trusts',
-      style: { color: '#e5383b', width: 4, dash: 'dotted', arrowStart: 'dot', arrowEnd: 'none', opacity: 0.25, fontSize: 18, textColor: '#fff4d6', textBackground: '#3a2a08', glow: 0.7, colorDrawn: '#101060', font: 'mono', animate: 'march' },
+      style: { color: '#e5383b', width: 4, dash: 'dotted', arrowStart: 'dot', arrowEnd: 'none', opacity: 0.25, fontSize: 18, textColor: '#fff4d6', textBackground: '#3a2a08', glow: 0.7, colorDrawn: '#101060', font: 'mono', animate: 'march', textPlate: 'none' },
       headsSaid: 'both',
       flow: { enabled: false, speed: 120, weight: 3, color: 'auto', size: 9 },
       factory: RUN_CONNECTOR,
@@ -726,7 +725,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
           label: 'feeds',
           labelAlong: 0.8,
           means: 'trusts',
-          style: { color: 'auto', width: 1.5, dash: 'dashed', arrowStart: 'arrow', arrowEnd: 'dot', opacity: 0.6, fontSize: 9.5, textColor: '#102a43', textBackground: '#e6f0ff', glow: 0.15, colorDrawn: 'auto', font: 'mono', animate: 'Sway-2b' },
+          style: { color: 'auto', width: 1.5, dash: 'dashed', arrowStart: 'arrow', arrowEnd: 'dot', opacity: 0.6, fontSize: 9.5, textColor: '#102a43', textBackground: '#e6f0ff', glow: 0.15, colorDrawn: 'auto', font: 'mono', animate: 'Sway-2b', textPlate: 'Later-word' },
           headsSaid: 'start',
           flow: { enabled: true, speed: 60, weight: 0.5, color: '#2fc5a0', size: 3 },
           factory: RUN_CONNECTOR,
@@ -1593,7 +1592,7 @@ export function problems(doc: ArchDocument): string[] {
         if ('means' in edge) check(edge.means === 'trusts', `${w} meaning`)
         // Which of its arrowheads somebody said: one of three words.
         if ('headsSaid' in edge) check(['start', 'end', 'both'].includes(edge.headsSaid as string), `${w} heads said`)
-        if (plain(edge.style, `${w} style`, ['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity'], ['fontSize', 'textColor', 'textBackground', 'glow', ...Object.values(CONNECTOR_DRAWN), 'font', 'animate'], true)) {
+        if (plain(edge.style, `${w} style`, ['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity'], ['fontSize', 'textColor', 'textBackground', 'glow', ...Object.values(CONNECTOR_DRAWN), 'font', 'animate', 'textPlate'], true)) {
           const kept = (edge.style as Record<string, unknown>).colorDrawn
           if (kept !== undefined) check(inLook && auto(kept), `${w} colour kept from before the look`)
           const s = edge.style
@@ -1601,9 +1600,10 @@ export function problems(doc: ArchDocument): string[] {
           check(num(s.width, 0.1, 100) && num(s.opacity, 0, 1), `${w} style numbers`)
           if ('fontSize' in s) check(num(s.fontSize, 1, 1000), `${w} text size`)
           if ('textColor' in s) check(hex(s.textColor), `${w} text colour`)
-          if ('textBackground' in s) check(hex(s.textBackground) || s.textBackground === NO_TEXT_PLATE, `${w} text background`)
+          if ('textBackground' in s) check(hex(s.textBackground), `${w} text background`)
           if ('font' in s) check(s.font === 'mono', `${w} font`)
           if ('animate' in s) check(typeof s.animate === 'string' && THEME_ID.test(s.animate) && !(s.animate in Object.prototype), `${w} word for a moving line`)
+          if ('textPlate' in s) check(typeof s.textPlate === 'string' && THEME_ID.test(s.textPlate) && !(s.textPlate in Object.prototype), `${w} word for the plate under its text`)
           if ('glow' in s) check(num(s.glow, 0, 1) && s.glow !== 0, `${w} glow`)
           check(['solid', 'dashed', 'dotted'].includes(s.dash), `${w} dash`)
           check(['none', 'arrow', 'dot', 'bar'].includes(s.arrowStart) && ['none', 'arrow', 'dot', 'bar'].includes(s.arrowEnd), `${w} arrows`)

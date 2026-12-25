@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- When a program sends your page a list that sets the same thing several times in a row (the speed of
+  a scenario, a what-if), the page does the last one. Each earlier one answers that a later one decides.
+- The label of a connector can stand with no background behind it. Select a connector and press
+  "No text background" in the row Text colours, or run the command of that name; a second press
+  draws the background again. The words then stand straight on the page and the gap in the line
+  stays. An agent sends `"textPlate": "none"` in the style of a connector and reads
+  `text plate none` in the outline; `null` draws the background again. Two versions of a drawing
+  that differ only in the capitals of that word are told as a change. A diagram file says the same
+  property, and a file that says `"none"` under `textBackground` still opens the same way. An older
+  copy of the app, from release 0.4.0 on, keeps the property through a save and draws the
+  background. Saved SVG, PDF, PowerPoint and 3D model files still draw the background.
+- A batch of operations that copies a shape many times is carried out much faster, and every copy
+  stands where it stood before.
 - A search of the catalogue for `block` (`superglass catalogue --search block`, or `get_catalogue`
   for your agent) now lists the person in the loop first. Title, which has the word only in the
   name of its pack, Text blocks, comes under the shapes that have it themselves.
@@ -96,9 +109,6 @@
   answer". The first lines of that one answer are sent when you press, and a line that looks like a
   secret is left out. Nothing is sent by itself, while you present or record, or for an answer you
   did not ask for yourself. Quiet on the sign stops it.
-- A diagram file can say that the label of a connector has no background: `"textBackground": "none"`
-  in the style of the connector. The words then stand straight on the page and the gap in the line
-  stays. Saved SVG, PDF, PowerPoint and 3D model files still draw the background.
 - A large batch of shapes without positions is answered at once: an agent can add thousands of
   shapes in one go, and each shape stands where it stood before. A batch that would search too long
   for free spots is refused with one sentence that says what to send instead: give the shapes a

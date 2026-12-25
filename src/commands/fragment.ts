@@ -9,7 +9,7 @@ import type { LookAsked } from '../look/palette'
 import { namesModel } from '../solid/body'
 import { readParts } from '../solid/parts'
 import { ARROW_HEADS, DASHES, ICON_MODES, LABEL_MODES, NODE_ROLES, NODE_ROUTINGS, ROUTINGS, SHAPE_FONTS, SIDES } from '../model/choices'
-import { isHexColor, NO_TEXT_PLATE } from '../model/colors'
+import { earlierTextPlate, isHexColor } from '../model/colors'
 import { homeLoopsCopied, sankeysCopied, storeysLacking } from '../model/copy'
 import { conceptById, createEdge, createNode, KINDS } from '../model/defaults'
 import { NO_MARK_COLOUR } from '../model/drawn'
@@ -55,7 +55,7 @@ import type {
 import { isLoop, isLoopLogic } from '../model/loopLogic'
 import { readShapePictureWords, shapePictureLanded } from '../model/pictureFill'
 import { readRadiusWord } from '../model/radiusWord'
-import { animateWord, DOCUMENT_FORMAT, isEmbeddedImage, parseDocument, readAccountId, readLater, readState } from '../model/validate'
+import { animateWord, DOCUMENT_FORMAT, isEmbeddedImage, parseDocument, readAccountId, readLater, readState, textPlateWord } from '../model/validate'
 import type { Fragment } from '../store/docStore'
 
 /**
@@ -498,10 +498,11 @@ function parseEdge(raw: unknown, nodeIds: ReadonlySet<ID>, sankeys: ReadonlyMap<
       opacity: finite(style.opacity, 0, 1),
       fontSize: finite(style.fontSize, TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most),
       textColor: color(style.textColor),
-      textBackground: style.textBackground === NO_TEXT_PLATE ? NO_TEXT_PLATE : color(style.textBackground),
+      textBackground: color(style.textBackground),
       font: oneOf(style.font, SHAPE_FONTS),
       glow: finite(style.glow, GLOW_BOUNDS.least, GLOW_BOUNDS.most) || undefined,
       animate: animateWord(style.animate).ok ? String(style.animate) : undefined,
+      textPlate: textPlateWord(style.textPlate).ok ? String(style.textPlate) : earlierTextPlate(style.textBackground),
       colorDrawn: autoColor(style.colorDrawn),
     }),
     flow: Object.keys(flow).length > 0 ? flow : undefined,

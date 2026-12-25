@@ -40,10 +40,10 @@ describe('the font of a connector\'s text, in a file', () => {
     expect(written('mono').font).toBe('mono')
   })
 
-  it('a file with the word comes back byte for byte, the word last in the style but for the word of a moving line', () => {
+  it('a file with the word comes back byte for byte, the word last in the style but for the words of a moving line and of the plate under the text', () => {
     const first = serializeDocument(parseDocument(withFont('mono')).doc)
     expect(serializeDocument(parseDocument(JSON.parse(first)).doc)).toBe(first)
-    expect(Object.keys(at(JSON.parse(first), 'edges', LINE, 'style')).slice(-2)).toEqual(['font', 'animate'])
+    expect(Object.keys(at(JSON.parse(first), 'edges', LINE, 'style')).slice(-3)).toEqual(['font', 'animate', 'textPlate'])
   })
 
   it('the reading knows the word: it is not among the names kept without being known', () => {

@@ -39,7 +39,7 @@ const SHAPE_LOOK: Record<string, unknown> = {
   glow: 0.45,
   radius: 14,
 }
-const CONNECTOR_LOOK: Record<string, unknown> = { color: '#123456', width: 7, dash: 'dashed', arrowStart: 'dot', arrowEnd: 'bar', opacity: 0.4, fontSize: 21, textColor: '#aabbcc', textBackground: '#113355', glow: 0.45, animate: 'march' }
+const CONNECTOR_LOOK: Record<string, unknown> = { color: '#123456', width: 7, dash: 'dashed', arrowStart: 'dot', arrowEnd: 'bar', opacity: 0.4, fontSize: 21, textColor: '#aabbcc', textBackground: '#113355', glow: 0.45, animate: 'march', textPlate: 'none' }
 
 /** The looks whose line says something other than the word of the list, each with what the line says after the colon: of a shape, of a connector. */
 const WORDED_OTHERWISE: Record<'shape' | 'connector', Record<string, string>> = {
@@ -139,11 +139,11 @@ describe('the field of each look that the outline says', () => {
   const ofShape = saidBy(lines.shapes, SHAPE_STYLE_WORDS)
   const ofConnector = saidBy(lines.connector, CONNECTOR_STYLE_WORDS)
 
-  it('an outline says twelve looks of a shape and eight of a connector in the words of the lists of what changed', () => {
+  it('an outline says twelve looks of a shape and nine of a connector in the words of the lists of what changed', () => {
     const fields = (words: ReadonlyArray<readonly [string, string]>): string[] => words.map(([field]) => field)
     expect(fields(SHAPE_STYLE_WORDS).filter((field) => !(field in SHAPE_LOOK))).toEqual([])
     expect(fields(CONNECTOR_STYLE_WORDS).filter((field) => !(field in CONNECTOR_LOOK))).toEqual([])
-    expect([ofShape.length, ofConnector.length]).toEqual([12, 8])
+    expect([ofShape.length, ofConnector.length]).toEqual([12, 9])
     // Every other look of the two lists is said in other words, and its line says those.
     const notSaid = (words: ReadonlyArray<readonly [string, string]>, said: Pair[]): string[] => fields(words).filter((field) => !said.some(([saidField]) => saidField === field))
     const notInLine = (line: string, worded: Record<string, string>): string[] => Object.values(worded).filter((says) => !line.includes(says.split(': ')[1]))
@@ -218,7 +218,7 @@ describe('the field of each look that the outline says', () => {
   it('the description of the tool that reads a diagram names the field of each word that is not its own field', () => {
     const description = read('mcp/server.ts').split("'get_diagram',")[1].split('inputSchema')[0]
     const other = [...ofShape, ...ofConnector].filter(([field, word]) => field !== word)
-    expect(other).toHaveLength(11)
+    expect(other).toHaveLength(12)
     expect(other.filter(([field, word]) => !description.includes(`${word} is ${field}`))).toEqual([])
     const own = [...new Set([...ofShape, ...ofConnector].filter(([field, word]) => field === word).map(([, word]) => word))]
     expect(description).toContain(`(${own.join(', ')})`)

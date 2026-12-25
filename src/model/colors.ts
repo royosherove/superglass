@@ -105,8 +105,13 @@ export function resolveEdgeColor(edge: EdgeItem, background: string): Color {
   return edge.style.color === 'auto' ? inkFor(background) : edge.style.color
 }
 
-/** What a connector says in place of a colour of the plate under its text where no plate is drawn. */
-export const NO_TEXT_PLATE = 'none' satisfies EdgeItem['style']['textBackground']
+/** The word of `textPlate` by which a connector says that no plate is drawn under its text. */
+export const NO_TEXT_PLATE = 'none' satisfies EdgeItem['style']['textPlate']
+
+/** What a style of an earlier form says of the plate: there the word stood where the colour of the plate stands. */
+export function earlierTextPlate(textBackground: unknown): typeof NO_TEXT_PLATE | undefined {
+  return textBackground === NO_TEXT_PLATE ? NO_TEXT_PLATE : undefined
+}
 
 /** The colours of the text of a connector and of the plate under that text. */
 export interface EdgeTextColors {
@@ -123,11 +128,12 @@ export interface EdgeTextColors {
  * where the connector says one; else, on a plate of its own colour, in the ink that reads on that plate; else in
  * the colour of the line. The plate is in its own colour, else in the colour of the ground. The text of a
  * see-through connector is mixed toward the ground, as its line is (scene/edges/look.ts); its plate never is.
- * A connector that says that no plate is drawn answers as one that says nothing for the plate, and says so.
+ * A connector that says that no plate is drawn answers as one that says nothing for the plate, and says so: the
+ * colour of the plate that it may say beside the word is kept and not drawn.
  */
 export function edgeTextColors(edge: EdgeItem, background: string): EdgeTextColors {
-  const { textColor, textBackground } = edge.style
-  const noPlate = textBackground === NO_TEXT_PLATE
+  const { textColor, textBackground, textPlate } = edge.style
+  const noPlate = textPlate === NO_TEXT_PLATE
   const ownPlate = textBackground !== undefined && !noPlate
   const said = textColor ?? (ownPlate ? inkFor(textBackground) : resolveEdgeColor(edge, background))
   const opacity = Math.max(0, Math.min(1, edge.style.opacity))

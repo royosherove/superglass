@@ -841,6 +841,24 @@ export function wayToDiagram(document: ArchDocument, diagram: ID | null): ID[] |
   return null
 }
 
+/** The shapes of one diagram by their label as written, and by their label whatever the case and the spacing. */
+type LabelTables = Record<'written' | 'spelled', Map<string, NodeItem[]>>
+type Layers = DiagramContent['layers']
+
+/**
+ * The tables of names that the reader of view commands makes of a document as it is asked for them: of each
+ * diagram by the record of its shapes, of each list of layers by the list.
+ */
+export interface NameTables {
+  labels: Map<Record<ID, NodeItem>, LabelTables>
+  layers: Map<Layers, Map<string, Layers[number]>>
+}
+
+/** Tables with nothing in them yet: for a caller that reads several lists of actions against one document and changes nothing of it between them (`ResolveOptions.tables`). */
+export function nameTables(): NameTables {
+  return { labels: new Map(), layers: new Map() }
+}
+
 export interface ResolveOptions {
   /**
    * The diagram the tab has on its stage, which is the one the ids must belong to: a sub-diagram id or name.
@@ -853,6 +871,11 @@ export interface ResolveOptions {
    * Default: the document's first scenario, which is what a tab has in hand before a person chooses another.
    */
   scenario?: string | null
+  /**
+   * The tables of names of the calls before this one, where the document has not changed since: this call
+   * asks them and adds to them. Default: tables for this call alone, since the document may change before the next.
+   */
+  tables?: NameTables
 }
 
 /**
@@ -935,13 +958,13 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
     { id: null, where: 'the main diagram', nodes: doc.nodes },
     ...Object.values(doc.diagrams ?? {}).map((s) => ({ id: s.id as ID | null, where: `sub-diagram ${show(s.name)} (${s.id})`, nodes: s.nodes })),
   ]
-  /** The tables of each diagram that this call has named a shape of by its label, by the record of its shapes. They last for this call alone: the document may change before the next. */
-  const labelTables = new Map<Record<ID, NodeItem>, Record<'written' | 'spelled', Map<string, NodeItem[]>>>()
+  /** The tables of each diagram that a shape was named of by its label, and of each list of layers that a layer was named of by its name: for this call alone, unless the caller hands its own. */
+  const { labels: labelTables, layers: layerTables } = options.tables ?? nameTables()
   /** The shapes of one diagram by their label as written, and by their label whatever the case and the spacing (none for a label of blanks alone), each list in the order of the diagram. Every label is read once. */
-  const labelsOf = (nodes: Record<ID, NodeItem>): Record<'written' | 'spelled', Map<string, NodeItem[]>> => {
+  const labelsOf = (nodes: Record<ID, NodeItem>): LabelTables => {
     const made = labelTables.get(nodes)
     if (made) return made
-    const tables = { written: new Map<string, NodeItem[]>(), spelled: new Map<string, NodeItem[]>() }
+    const tables: LabelTables = { written: new Map(), spelled: new Map() }
     const bears = (table: Map<string, NodeItem[]>, key: string, node: NodeItem): void => {
       const bearers = table.get(key)
       if (bearers) bearers.push(node)
@@ -962,13 +985,11 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
     const { written, spelled } = labelsOf(nodes)
     return written.get(reference) ?? spelled.get(normal(reference)) ?? []
   }
-  /** The tables of each list of layers that this call has named a layer of by its name. They last for this call alone, as the tables of labels do. */
-  const layerTables = new Map<DiagramContent['layers'], Map<string, DiagramContent['layers'][number]>>()
   /** The first layer of a list for each name, whatever the case and the spacing. Every name is read once. */
-  const layersSpelled = (layers: DiagramContent['layers']): Map<string, DiagramContent['layers'][number]> => {
+  const layersSpelled = (layers: Layers): Map<string, Layers[number]> => {
     const made = layerTables.get(layers)
     if (made) return made
-    const spelled = new Map<string, DiagramContent['layers'][number]>()
+    const spelled = new Map<string, Layers[number]>()
     for (const layer of layers) {
       const spelling = normal(layer.name)
       if (!spelled.has(spelling)) spelled.set(spelling, layer)

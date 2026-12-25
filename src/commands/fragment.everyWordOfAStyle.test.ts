@@ -49,6 +49,7 @@ const CONNECTOR_SAYS: Required<EdgeStyle> = {
   colorDrawn: '#0055aa',
   font: 'mono',
   animate: 'march',
+  textPlate: 'none',
 }
 
 function drawing(): ArchDocument {

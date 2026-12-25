@@ -275,6 +275,7 @@ const WAYS: AgentWayTable['ways'] = {
   'style.line.blue': { op: 'updateConnector' },
   'style.line.violet': { op: 'updateConnector' },
   'style.line.pink': { op: 'updateConnector' },
+  'style.noTextBackground': { op: 'updateConnector' },
   'style.shape.roundedBox': { op: 'updateShape' },
   'style.shape.box': { op: 'updateShape' },
   'style.shape.diamond': { op: 'updateShape' },

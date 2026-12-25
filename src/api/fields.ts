@@ -386,6 +386,16 @@ export class Fields {
     return this.fail(`${this.name(key)} must be a colour written as # and three or six hex digits, like "#3d6dff", or null for the usual colour.`)
   }
 
+  /**
+   * The one word that a field takes, to the letter. Anything else is refused by the sentence that `mustBe` ends,
+   * which shows nothing of what was sent.
+   */
+  theWord<T extends string>(key: string, word: T, mustBe: string): T | undefined {
+    const value = this.peek(key)
+    if (value === undefined) return undefined
+    return value === word ? word : this.fail(`${this.name(key)} ${mustBe}`)
+  }
+
   /** A nested object, or undefined when the field is absent. */
   object(key: string): Fields | undefined {
     const value = this.peek(key)

@@ -55,6 +55,7 @@ import { applyLook, shapeIntoLook, shapeOutOfLook } from '../look/palette'
 import type { LookAsked } from '../look/palette'
 import { leftToTheme, lookLaidSays } from '../look/words'
 import { GRID_STYLES, MARK_FORMS } from '../model/choices'
+import { NO_TEXT_PLATE } from '../model/colors'
 import { nameIn } from '../model/decisions'
 import type { Considered, DecisionState } from '../model/decisions'
 import { followDecisions } from '../model/decisionsFollow'
@@ -378,9 +379,14 @@ export interface ConnectorStyleInput {
   fontSize?: number | null
   /** The colour of the connector's text, as # and three or six hex digits; null gives the text back its usual colour. */
   textColor?: string | null
-  /** The colour of the plate under the connector's text, as # and three or six hex digits; null gives the plate back its usual colour. */
+  /** The colour of the plate under the connector's text, as # and three or six hex digits; null gives the plate back its usual colour. Said without `textPlate`, it draws the plate again. */
   textBackground?: string | null
+  /** The word none: no plate is drawn under the connector's text, and the line still stops at the text. null draws the plate again. */
+  textPlate?: typeof NO_TEXT_PLATE | null
 }
+
+/** What ends the sentence that refuses a `textPlate` that is neither the word nor null. */
+const TEXT_PLATE_MUST_BE = `must be the word "${NO_TEXT_PLATE}", for no plate under the text, or null for a plate drawn again.`
 
 /**
  * What a shape does in a run: any fields of `NodeFactory` (role, by, workers, takes, varies, hours, holds,
@@ -2425,6 +2431,11 @@ function readConnectorStyle(f: Fields | undefined): Partial<EdgeStyle> | undefin
   }
   readGlow(f, style)
   readMovement(f, style)
+  // null draws the plate again: the word is taken away. So does a word about the colour of the plate that comes
+  // without the word for no plate, as a pick of that colour in the app does.
+  const noPlate = f.theWord('textPlate', NO_TEXT_PLATE, TEXT_PLATE_MUST_BE)
+  if (noPlate !== undefined) style.textPlate = noPlate
+  else if (f.isNull('textPlate') || 'textBackground' in style) style.textPlate = undefined
   f.finish()
   return style
 }
@@ -4980,8 +4991,8 @@ const connect: Handler = (c, f, scope) => {
   if (sourceOffset !== undefined && !isCompass(sourceSide)) c.fail(offsetNeedsSide('fromOffset', 'fromSide', sourceSide ?? 'auto'))
   if (targetOffset !== undefined && !isCompass(targetSide)) c.fail(offsetNeedsSide('toOffset', 'toSide', targetSide ?? 'auto'))
   const written = readConnectorStyle(f.object('style'))
-  // A new connector has no size, no colour of its text, no glow and no movement to give back: null says nothing there.
-  if (written) for (const key of ['fontSize', ...CONNECTOR_TEXT_COLOURS, 'glow', 'animate'] as const) if (written[key] === undefined) delete written[key]
+  // A new connector has no size, no colour of its text, no glow, no movement and no word for its plate to give back: null says nothing there.
+  if (written) for (const key of ['fontSize', ...CONNECTOR_TEXT_COLOURS, 'glow', 'animate', 'textPlate'] as const) if (written[key] === undefined) delete written[key]
   const flow = readConnectorFlow(f.object('flow'))
   const factoryFields = f.object('factory')
   const factory = readEdgeFactory(c, factoryFields)
@@ -9194,12 +9205,13 @@ export const MOVES_BETWEEN_DIAGRAMS: readonly string[] = ['wrapShapes', 'unwrapS
 /**
  * The operations that add to a diagram or change a thing where it stands: none of them can take the last thing off
  * a layer, so the layers are not counted around them. An updateShape that names "layer" or "in" may move its shape.
+ * A copyShapes lays its copies, and layers for their storeys, and takes no shape from where it stands.
  * An updateConnector writes its connector and nothing of a shape, and a markIntended writes facts on shapes. A
  * setSankey lays new bars and takes shapes away only under "replace": one that names it, whatever it says, is counted
  * (src/api/saidByEveryOperation.test.ts walks every operation's examples for it).
  */
 export function takesNothingOffALayer(name: string, raw: Readonly<Record<string, unknown>>): boolean {
-  if (name === 'addShape' || name === 'connect' || name === 'updateConnector' || name === 'markIntended') return true
+  if (name === 'addShape' || name === 'copyShapes' || name === 'connect' || name === 'updateConnector' || name === 'markIntended') return true
   if (name === 'setSankey') return !Object.hasOwn(raw, 'replace')
   return name === 'updateShape' && !Object.hasOwn(raw, 'layer') && !Object.hasOwn(raw, 'in')
 }
