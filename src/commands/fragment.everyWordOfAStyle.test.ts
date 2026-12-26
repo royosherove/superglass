@@ -35,6 +35,7 @@ const SHAPE_SAYS: Required<NodeStyle> = {
   radius: 18,
   corner: 'cut',
   frame: 'brackets',
+  prompt: '$',
 }
 
 const CONNECTOR_SAYS: Required<EdgeStyle> = {

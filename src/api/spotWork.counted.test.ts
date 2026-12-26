@@ -48,10 +48,10 @@ const oneOfForty = (nth: number): Op => ({ size: { width: 100 + 20 * (nth % 40),
 /** `count` shapes with no place, each followed by a connector to it from a shape that stands. */
 const paired = (count: number): Op[] => pairs('a', count, (shape) => ({ op: 'connect', from: 's0', to: shape }))
 
-/** Carries a batch out with the count at nought before it. */
-function carriedOut(doc: ArchDocument, ops: Op[], endsPast = Infinity): ArchDocument {
+/** Carries a batch out with the count at nought before it, in Basic where the row says so. */
+function carriedOut(doc: ArchDocument, ops: Op[], endsPast = Infinity, basic = false): ArchDocument {
   Object.assign(told, { footprint: 0, spot: 0, cell: 0, rectangle: 0, nets: 0, endsPast })
-  return applyOps(doc, ops).doc
+  return applyOps(doc, ops, basic ? { interface: 'basic' } : undefined).doc
 }
 
 /** The refusal of a batch: the operation that was refused and its sentence. */
@@ -200,11 +200,11 @@ describe('what was carried out before the bound is carried out with it', () => {
     expect(work()).toBeLessThan(SPOT_WORK_AT_MOST / 20)
   })
 
-  // The row counts work and not seconds: on a busy machine it has run past the usual two minutes, so it has a bound of its own.
+  // Sent in Basic: the search for a free spot is the same in both interfaces, and the row of 2,000 pairs holds AI factory with its exact counts.
   it('5,000 shapes, each followed by a connector to it, on a drawing of 5: a hundredth of the bound', () => {
-    expect(Object.keys(carriedOut(standing(5), paired(5_000)).edges)).toHaveLength(5_000)
+    expect(Object.keys(carriedOut(standing(5), paired(5_000), undefined, true).edges)).toHaveLength(5_000)
     expect(work()).toBeLessThan(SPOT_WORK_AT_MOST / 100)
-  }, 600_000)
+  })
 
   it('5,000 shapes, each followed by a rename, on an empty drawing: under two thirds of the bound', () => {
     expect(Object.keys(carriedOut(createDocument('Pairs'), pairs('a', 5_000, LEAVES_FOOTPRINTS.rename)).nodes)).toHaveLength(5_000)

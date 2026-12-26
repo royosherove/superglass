@@ -39,7 +39,7 @@ export function isLoopback(address: string | undefined): boolean {
  * or an `Origin`, and that names the page. A program writes neither, and a browser writes `Sec-Fetch-Site: none`
  * and no `Origin` where somebody opened the address itself.
  */
-const browserSaysOwnPage = (req: IncomingMessage): boolean => (req.headers['sec-fetch-site'] === 'same-origin' || req.headers.origin !== undefined) && fromOwnPage(req)
+export const browserSaysOwnPage = (req: IncomingMessage): boolean => (req.headers['sec-fetch-site'] === 'same-origin' || req.headers.origin !== undefined) && fromOwnPage(req)
 
 /** Why a request is not taken for a person's own press in the app. */
 export type PressRefusal = 'needs-this-computer' | 'needs-the-app'

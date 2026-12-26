@@ -36,6 +36,7 @@ import { diagramIn, ownEntry } from '../model/ownEntry'
 import { editFromPhase } from '../model/phaseEdit'
 import { earliestOf, layPhases, layRemoval, phaseOfNew, planRemovePhase, planSetPhaseOf, planSetPhases, withoutStrayChanges } from '../model/phases'
 import type { MarksPlanned, MergeInto, PhaseInput, PhasesPlanned, RemovalPlanned } from '../model/phases'
+import { withPrompt } from '../model/prompt'
 import { barsOf, patchedSankey, sankeyOf, sankeysCarried, sankeysHeld, sankeysOf, withSankey } from '../model/sankey'
 import { themeDealt } from '../model/sankeyColours'
 import type { SankeyPatch } from '../model/sankey'
@@ -418,6 +419,8 @@ function applyNodePatch(node: NodeItem, patch: NodePatch): void {
   const { style, size, position, sim, factory, ...rest } = patch
   Object.assign(node, rest)
   if (style) Object.assign(node.style, style)
+  // A label that a hand changes keeps the prompt of its shape before its first line.
+  if (rest.label !== undefined) node.label = withPrompt(rest.label, node.style?.prompt)
   if (size) Object.assign(node.size, size)
   if (position) Object.assign(node.position, position)
   if (sim) node.sim = { ...node.sim, ...sim }

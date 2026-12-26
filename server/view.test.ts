@@ -318,6 +318,15 @@ describe('the view of a diagram: /api/diagrams/:id/ui', () => {
     await expect.poll(async () => (await call('GET', '/api/diagrams/factory/ui')).body.view).toBeNull()
   })
 
+  it('answers a report that comes while no tab has the diagram open, and keeps nothing of it', async () => {
+    const view = { selection: { shapes: ['n2'], connectors: [] }, shown: ['n1', 'n2'], focusLayers: [], activeLayer: null, openDiagram: 'g1', viewMode: '3d' }
+    const report = await call('PUT', '/api/diagrams/factory/ui', { view }, { 'X-Superglass-Client': 'browser-abc123' })
+    expect(report).toEqual({ status: 200, body: { id: 'factory', ok: true } })
+    const after = await call('GET', '/api/diagrams/factory/ui')
+    expect(after.body).toMatchObject({ tabs: 0, view: null, at: null })
+    expect(after.body.text).toMatch(/^No tab has this diagram open/)
+  })
+
   it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf'])('takes actions for the main diagram after a tab said that it has %s open, which is no diagram of the drawing', async (word) => {
     const tab = await listen('/api/diagrams/factory/events?client=browser-abc123')
     await tab.next()

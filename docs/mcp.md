@@ -50,6 +50,9 @@ add no second one.
 Standard output carries the protocol and nothing else. What the server has to say (which Superglass server it is
 using) goes to standard error, where MCP clients keep their server logs.
 
+A message is 10 MB at the most. A longer one ends the session with an exit code that is not 0, and standard error
+says: "The session ended because a message was longer than 10 MB. Send a large text as the path of a file instead."
+
 ---
 
 ## Which Superglass server it uses

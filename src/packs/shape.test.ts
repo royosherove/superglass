@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { PACK_LIMITS } from '../extend/packs/manifest'
 import { LABEL_MODES } from '../model/choices'
+import { PROMPT_IS } from '../model/prompt'
+import { PROMPTS_PARTLY_UNSEEN, PROMPTS_SEEN, PROMPTS_UNSEEN } from '../model/testing/promptsUnseen'
 import { isShapeId, readShape, shapeOfSaid } from './shape'
 import type { ShapeLists } from './shape'
 
@@ -461,6 +463,77 @@ describe('how the name of a shape is shown, as its file says under its style', (
   it('is a property nobody knows where it stands beside the style and not under it', () => {
     expect(taken({ ...ROUTER, labelMode: 'billboard' })).toMatchObject({ shape: { id: 'router' }, left: ['Ignored the unknown property "labelMode".'] })
     expect(taken({ ...ROUTER, labelMode: 'billboard' }).shape.style).toBeUndefined()
+  })
+})
+
+describe('the prompt that the label of a shape keeps, as its file says under its style', () => {
+  /** A character by its number: none that a person does not see is typed into this file. */
+  const mark = (code: number): string => String.fromCodePoint(code)
+  const mustBe = (value: string): string => `"style.prompt" must be ${PROMPT_IS}; it is ${value}.`
+
+  it.each(['$', '>', 'quay ~ $', 'x'.repeat(12), mark(0x25b6)])('is read as %j on every outline, and nothing is left', (prompt) => {
+    for (const kind of LISTS.kinds) {
+      expect(readShape('router', textOf({ ...ROUTER, kind, style: { prompt, bold: true } }), LISTS), kind).toEqual({
+        ok: true,
+        shape: { id: 'router', ...ROUTER, kind, label: 'Router', style: { prompt, bold: true } },
+        order: undefined,
+        left: [],
+      })
+    }
+  })
+
+  it('lays no sign into the label that the file says, nor into the name where it says none', () => {
+    expect(taken({ ...ROUTER, style: { prompt: '$' } }).shape.label).toBe('Router')
+    expect(taken({ ...ROUTER, label: 'route --all', style: { prompt: '$' } }).shape.label).toBe('route --all')
+  })
+
+  it.each<[string, unknown, string]>([
+    ['no character', '', '""'],
+    ['13 characters', 'x'.repeat(13), '"xxxxxxxxxxxxx"'],
+    ['a letter that the font does not draw', mark(0x4e2d), `"${mark(0x4e2d)}"`],
+    ['a number', 7, '7'],
+    ['true', true, 'true'],
+    ['a list that holds a prompt', ['$'], 'a list'],
+    ['an object', { sign: '$' }, 'an object'],
+    ['null', null, 'empty (null)'],
+  ])('gives no shape for a value with %s', (_what, prompt, value) => {
+    expect(faultsOf({ ...ROUTER, style: { prompt } })).toEqual([mustBe(value)])
+  })
+
+  it.each<[string, string]>([
+    ['two lines', `$${mark(10)}>`],
+    ['a tab', `$${mark(9)}`],
+    ['an escape', `${mark(27)}[31m$`],
+    ['a direction override', `${mark(0x202e)}$`],
+    ['a right-to-left mark', `${mark(0x200f)}$`],
+    ['a space of no width', `$${mark(0x200b)}`],
+  ])('gives no shape for a value with %s, and its one sentence carries none of the marks', (_what, prompt) => {
+    const faults = faultsOf({ ...ROUTER, style: { prompt } })
+    expect(faults).toHaveLength(1)
+    expect(faults[0].startsWith(`"style.prompt" must be ${PROMPT_IS}; it is `)).toBe(true)
+    for (const code of [10, 9, 27, 0x202e, 0x200f, 0x200b]) expect(faults[0]).not.toContain(mark(code))
+  })
+
+  it.each([...PROMPTS_UNSEEN, ...PROMPTS_PARTLY_UNSEEN])('gives no shape for a value that nobody sees whole, %s, with the one sentence', (_what, prompt) => {
+    const faults = faultsOf({ ...ROUTER, style: { prompt } })
+    expect(faults).toHaveLength(1)
+    expect(faults[0].startsWith(`"style.prompt" must be ${PROMPT_IS}; it is `)).toBe(true)
+  })
+
+  it.each([...PROMPTS_SEEN])('still reads %j, and nothing is left', (prompt) => {
+    expect(taken({ ...ROUTER, style: { prompt } })).toMatchObject({ shape: { style: { prompt } }, left: [] })
+  })
+
+  it('says 40 letters at the most of a value of 100,000', () => {
+    const faults = faultsOf({ ...ROUTER, style: { prompt: 'q'.repeat(100_000) } })
+    expect(faults).toHaveLength(1)
+    expect(faults[0].split('q').length - 1).toBe(40)
+    expect(faults[0].length).toBeLessThan(160)
+  })
+
+  it('is a property nobody knows where it stands beside the style and not under it', () => {
+    expect(taken({ ...ROUTER, prompt: '$' })).toMatchObject({ shape: { id: 'router' }, left: ['Ignored the unknown property "prompt".'] })
+    expect(taken({ ...ROUTER, prompt: '$' }).shape.style).toBeUndefined()
   })
 })
 

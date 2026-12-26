@@ -61,7 +61,7 @@ import { factoryDoorRoute, makeOpenFactoryFolder, OPEN_FACTORY_FOLDER } from './
 import { fileRoute } from './files'
 import { linkedRoute } from './linked'
 import { passLiveMessage } from './live'
-import { fromOwnPage, pageThatLoads } from './ownPage'
+import { browserSaysOwnPage, fromOwnPage, pageThatLoads } from './ownPage'
 import { packInstallRoute } from './packInstall/planRoute'
 import { logWithinSpan } from './logSpan'
 import { failureFromWorkspaceOn, wholeForLog } from './pathFromWorkspace'
@@ -294,13 +294,6 @@ function clientOf(req: IncomingMessage): string {
 
 /** Whether a label is that of a tab of the app: a tab names itself `browser`, or `browser-` and its own id. */
 const ofATab = (label: string | null): boolean => label !== null && label.startsWith('browser')
-
-/**
- * Whether a browser says that a page of the address asked sent a request: `Sec-Fetch-Site` is `same-origin`, or
- * an `Origin` stands, and it names that page. A program writes neither, whatever it names itself, and a browser
- * writes `Sec-Fetch-Site: none` and no `Origin` where somebody opened the address itself.
- */
-const browserSaysOwnPage = (req: IncomingMessage): boolean => (req.headers['sec-fetch-site'] === 'same-origin' || req.headers.origin !== undefined) && fromOwnPage(req)
 
 /** How many seconds an asker that found the line of runs full is told to wait before it asks again (`Retry-After`). */
 const LINE_ASK_AGAIN_SECONDS = 5
@@ -937,9 +930,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       const body = await readWithoutDrawing(req)
       if (method === 'PUT') {
         // A tab reporting what its person is looking at. The latest report is the one kept, but for one of a
-        // page nobody looks at while a page that is looked at has just reported (./viewReach.ts).
+        // page nobody looks at while a page that is looked at has just reported (./viewReach.ts), and for one
+        // that comes while no tab has the diagram open: a view is what a tab that is there shows.
         const view = readViewState(isRecord(body) && body.view !== undefined ? body.view : body)
-        if (!keptReportStays(views.get(id), view, clientOf(req), Date.now())) views.set(id, { view, at: new Date().toISOString(), by: clientOf(req) })
+        if (tabsOn(id) > 0 && !keptReportStays(views.get(id), view, clientOf(req), Date.now())) views.set(id, { view, at: new Date().toISOString(), by: clientOf(req) })
         // And its last word for a numbered request: what became of each action there, each on one line, in letters alone and cut to a length.
         if (isRecord(body) && typeof body.request === 'number' && Array.isArray(body.did)) {
           viewAnswers.heard(body.request, { view, did: readDid(body.did) })

@@ -1,6 +1,7 @@
 import { describe, EXTENSION_LIMITS, isRecord } from '../extend/format'
 import { lineOf, PACK_LIMITS } from '../extend/packs/manifest'
 import { cutTo, jsonOf, oneLine } from '../model/line'
+import { isPrompt, PROMPT_IS } from '../model/prompt'
 import { RUN_FIELDS } from '../model/runRow'
 import type { OutcomesRule, RunSaid } from '../model/runRow'
 import { SIM_FIELDS } from '../model/simRow'
@@ -65,7 +66,7 @@ export interface ShapeSaid<Kind extends string, Group extends string> {
   /** The name under a new shape: the file's `label`, or its name where it gives none. */
   label: string
   hint: string
-  style?: { fill?: Color; stroke?: Color; dash?: ShapeDash; font?: ShapeFont; opacity?: number; strokeWidth?: number; fontSize?: number; bold?: boolean; labelMode?: LabelMode }
+  style?: { fill?: Color; stroke?: Color; dash?: ShapeDash; font?: ShapeFont; opacity?: number; strokeWidth?: number; fontSize?: number; bold?: boolean; labelMode?: LabelMode; prompt?: string }
   size?: Partial<Size3>
   /** The settings of its data flow in which it differs from any other shape. */
   sim?: Partial<NodeSim>
@@ -120,7 +121,7 @@ const FONT_OUTLINES: readonly string[] = ['text', 'note']
  * two equal.
  */
 const STYLE_LABEL_MODES: readonly LabelMode[] = ['flat', 'billboard']
-const STYLE: readonly string[] = [...STYLE_COLOURS, 'dash', 'font', ...Object.keys(STYLE_NUMBERS), 'bold', 'labelMode']
+const STYLE: readonly string[] = [...STYLE_COLOURS, 'dash', 'font', ...Object.keys(STYLE_NUMBERS), 'bold', 'labelMode', 'prompt']
 const AWS: readonly string[] = ['category', 'short']
 const SIDES = ['width', 'depth', 'height'] as const
 const COLOUR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
@@ -204,6 +205,13 @@ function labelModeOf(value: unknown, faults: string[]): LabelMode | undefined {
   return mode
 }
 
+/** The prompt that the label of the shape keeps, where the style says one: as the model reads it (../model/prompt), on every outline. The label of the file is taken as written. */
+function promptOf(value: unknown, faults: string[]): string | undefined {
+  if (value === undefined || isPrompt(value)) return value
+  faults.push(`"style.prompt" must be ${PROMPT_IS}; it is ${describe(value)}.`)
+  return undefined
+}
+
 /** The style the file says, for a shape of the outline `kind`. */
 function styleOf(raw: Raw, kind: string | undefined, faults: string[], left: string[]): ShapeSaid<string, string>['style'] {
   const value = objectOf(raw, 'style', '{ "fill": "#8e47ff" }', faults)
@@ -231,6 +239,8 @@ function styleOf(raw: Raw, kind: string | undefined, faults: string[], left: str
   else if (bold !== undefined) faults.push(`"style.bold" must be true or false; it is ${describe(bold)}.`)
   const labelMode = labelModeOf(own(value, 'labelMode'), faults)
   if (labelMode !== undefined) style.labelMode = labelMode
+  const prompt = promptOf(own(value, 'prompt'), faults)
+  if (prompt !== undefined) style.prompt = prompt
   left.push(...unknownIn(value, STYLE, 'style.'))
   return style
 }

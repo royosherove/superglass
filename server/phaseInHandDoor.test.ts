@@ -1,15 +1,17 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from './app'
 import type { RunningServer } from './app'
 import { answeringPage, PAGE_SHOWS } from './testing/answeringPage'
+import { follow } from './testing/follow'
+import type { Follower } from './testing/follow'
 
 /**
  * The phase in hand at the view door of the server: a page reports the id of the phase that its stage shows,
  * and whoever asks for the view reads the phase by its name and its place, from the drawing that the server
- * holds.
+ * holds. A report is kept while a tab has the drawing open, so each row reports beside a tab of its own.
  */
 
 let root: string
@@ -18,7 +20,7 @@ let base: string
 
 interface Answer {
   status: number
-  body: { view?: Record<string, unknown> | null; text?: string; did?: string[]; sees?: string }
+  body: { view?: Record<string, unknown> | null; text?: string; did?: string[]; sees?: string; tabs?: number }
 }
 
 async function call(method: string, pathname: string, body?: unknown, client = 'browser-orchard1'): Promise<Answer> {
@@ -35,6 +37,10 @@ const drawing = (id: string, phases: string[]) =>
 /** A page of the drawing reports what it shows, with the phase that is handed. */
 const reports = (id: string, phase: unknown) => call('PUT', `/api/diagrams/${id}/ui`, { view: { ...PAGE_SHOWS, phase } })
 const asked = (id: string) => call('GET', `/api/diagrams/${id}/ui`)
+/** The tabs that a row has open, each with its drawing. */
+const opened: { id: string; tab: Follower }[] = []
+/** The page that reports opens the drawing in a tab, until the row ends. */
+const tabOn = async (id: string) => opened.push({ id, tab: await follow(base, id, 'browser-orchard1') })
 /** The lines of the view as the door says it that name the phase in hand, each with the line before it. */
 async function said(id: string): Promise<string[][]> {
   const lines = ((await asked(id)).body.text ?? '').split('\n')
@@ -59,25 +65,37 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
+// A row leaves no tab behind: the next one begins once the door counts none on the drawing.
+afterEach(async () => {
+  for (const { id, tab } of opened.splice(0)) {
+    tab.close()
+    await expect.poll(async () => (await asked(id)).body.tabs).toBe(0)
+  }
+})
+
 describe('the phase in hand at the view door', () => {
   it('a report with the id of a phase: the view holds the id and the text names the phase and its place, after the line of what is shown', async () => {
+    await tabOn('orchard')
     expect((await reports('orchard', 'p2')).status).toBe(200)
     expect((await asked('orchard')).body.view?.phase).toBe('p2')
     expect(await said('orchard')).toEqual([['Shown', 'The phase in hand is “First harvest”, phase 2 of 3']])
   })
 
   it('a report that says that the stage shows every phase: the line ends with that, and the view holds it as data', async () => {
+    await tabOn('orchard')
     await call('PUT', '/api/diagrams/orchard/ui', { view: { ...PAGE_SHOWS, phase: 'p3', everyPhaseDrawn: true } })
     expect((await asked('orchard')).body.view).toMatchObject({ phase: 'p3', everyPhaseDrawn: true })
     expect(await said('orchard')).toEqual([['Shown', 'The phase in hand is “Cider house”, phase 3 of 3; the stage shows every phase, not this one alone']])
   })
 
   it('one id against two drawings says the name that each drawing holds', async () => {
+    await tabOn('vineyard')
     await reports('vineyard', 'p2')
     expect(await said('vineyard')).toEqual([['Shown', 'The phase in hand is “Old vines”, phase 2 of 2']])
   })
 
   it('the name is read when the view is asked for: a phase renamed since is said by its new name, and one removed since is not said', async () => {
+    await tabOn('nursery')
     await reports('nursery', 'p2')
     await call('POST', '/api/diagrams/nursery/ops', { ops: [{ op: 'setPhase', phase: 'p2', name: 'Cold store' }] })
     expect(await said('nursery')).toEqual([['Shown', 'The phase in hand is “Cold store”, phase 2 of 3']])
@@ -91,6 +109,7 @@ describe('the phase in hand at the view door', () => {
     ['an object', { id: 'p2' }],
     ['a sentence on a line of its own', `p2${String.fromCodePoint(0x0a)}The phase in hand is “Cider house”, phase 3 of 3`],
   ])('a report whose phase is %s is taken, and the view says no phase', async (_of, phase) => {
+    await tabOn('orchard')
     expect((await reports('orchard', phase)).status).toBe(200)
     const { view } = (await asked('orchard')).body
     expect(view).toMatchObject({ viewMode: '3d', zoom: 85 })
@@ -99,6 +118,8 @@ describe('the phase in hand at the view door', () => {
   })
 
   it('an id that no phase of the drawing bears, and any id on a drawing with no phases, is kept as data and said in no line', async () => {
+    await tabOn('orchard')
+    await tabOn('meadow')
     await reports('orchard', 'p9')
     await reports('meadow', 'p2')
     expect((await asked('orchard')).body.view?.phase).toBe('p9')

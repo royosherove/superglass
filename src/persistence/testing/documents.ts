@@ -392,6 +392,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         iconMode: 'mono',
         glow: 0.4,
         labelMode: 'flat',
+        prompt: '$',
         radius: 12,
         corner: 'cut',
         frame: 'brackets',
@@ -436,6 +437,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         iconMode: 'mono',
         glow: 1,
         labelMode: 'billboard',
+        prompt: '>',
         radius: 0.5,
         corner: 'cut',
         frame: 'brackets',
@@ -481,6 +483,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         iconMode: 'mono',
         glow: 0.05,
         labelMode: 'flat',
+        prompt: '#',
         radius: 50_000,
         corner: 'cut',
         frame: 'brackets',
@@ -615,6 +618,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             iconMode: 'mono',
             glow: 0.6,
             labelMode: 'billboard',
+            prompt: '%',
             radius: 7.25,
             corner: 'cut',
             frame: 'brackets',
@@ -660,6 +664,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             iconMode: 'mono',
             glow: 0.25,
             labelMode: 'flat',
+            prompt: '>>>',
             radius: 180,
             corner: 'Snip-3a',
             frame: 'Posts-2b',
@@ -705,6 +710,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             iconMode: 'mono',
             glow: 0.8,
             labelMode: 'billboard',
+            prompt: '$',
             radius: 33,
             corner: 'cut',
             frame: 'brackets',
@@ -790,6 +796,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             iconMode: 'mono',
             glow: 0.5,
             labelMode: 'flat',
+            prompt: '>',
             radius: 2400,
             corner: 'cut',
             frame: 'brackets',
@@ -953,6 +960,8 @@ const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f\ufffe\uffff]/
 // oxlint-disable-next-line no-control-regex -- looking for the control characters a kept text may not hold
 const HIDDEN = /[\u0080-\u009f\u2028\u2029\p{Cf}\p{Co}\p{Default_Ignorable_Code_Point}]/u
 const THEME_ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,39}$/
+/** A prompt as a file holds one: one line of 1 to 12 characters, each of the set that the monospace font draws. */
+const PROMPT = /^[\u0020-\u007e\u00a0-\u017f\u2010-\u2023\u2026\u2030-\u2037\u2039\u203a\u20ac\u2122\u2190-\u21ff\u2212\u2215\u2500-\u25ff]{1,12}$/
 const ARTWORK_ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,39}\/[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$/
 
 // The AI factory parts, as docs/design/ai-factory-core.md has them (2.2, 2.4, 2.5).
@@ -1499,7 +1508,7 @@ export function problems(doc: ArchDocument): string[] {
           check(num(node.size.width, 1, 1e5) && num(node.size.depth, 1, 1e5) && num(node.size.height, 0, 1e5), `${w} size values`)
         }
         check(num(node.rotation, -1e6, 1e6), `${w} rotation`)
-        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['dash', 'markColor', 'font', 'iconMode', 'glow', ...Object.values(SHAPE_DRAWN), 'picture', 'pictureTile', 'fillFrom', 'fillTo', 'fillDirection', 'labelMode', 'radius', 'corner', 'frame'], true)) {
+        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['dash', 'markColor', 'font', 'iconMode', 'glow', ...Object.values(SHAPE_DRAWN), 'picture', 'pictureTile', 'fillFrom', 'fillTo', 'fillDirection', 'labelMode', 'radius', 'corner', 'frame', 'prompt'], true)) {
           const s = node.style
           if ('fillFrom' in s || 'fillTo' in s) check(hex(s.fillFrom) && hex(s.fillTo), `${w} two colours of a fill that runs`)
           if ('fillDirection' in s) check('fillFrom' in s && typeof s.fillDirection === 'string' && s.fillDirection !== 'down' && THEME_ID.test(s.fillDirection) && !(s.fillDirection in Object.prototype), `${w} direction of a fill that runs`)
@@ -1516,6 +1525,7 @@ export function problems(doc: ArchDocument): string[] {
           if ('radius' in s) check(num(s.radius, 0, 50_000) && s.radius !== 0, `${w} radius`)
           if ('corner' in s) check(typeof s.corner === 'string' && THEME_ID.test(s.corner) && !(s.corner in Object.prototype), `${w} word for its corners`)
           if ('frame' in s) check(typeof s.frame === 'string' && THEME_ID.test(s.frame) && !(s.frame in Object.prototype), `${w} word for the frame of a zone`)
+          if ('prompt' in s) check(typeof s.prompt === 'string' && PROMPT.test(s.prompt), `${w} prompt`)
           const kept = s as Record<string, unknown>
           // A shape that a shape theme draws holds no colour from before the look, and only a zone holds a wash.
           const colours = !('concept' in node) && node.kind !== 'art'

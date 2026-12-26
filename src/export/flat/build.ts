@@ -30,6 +30,7 @@ import type { CornerHanded } from '../../model/radiusWord'
 import { CONNECTOR_TEXT_SIZE, connectorTextSize } from '../../model/textSize'
 import { unrotateLocal } from '../../model/geometry'
 import type { ArchDocument, Color, EdgeItem, ID, Layer, NodeItem, ShapeKind, SubDiagram, Vec2 } from '../../model/types'
+import { BRACKETS, zoneFrame } from '../../model/zoneWords'
 import { stillEnds } from '../../scene/edges/layout'
 import { EDGE_LABEL } from '../../scene/edges/look'
 import { homeLoopTextSize } from '../../scene/homeLoops/labelPlace'
@@ -64,7 +65,7 @@ import { pictureBox, pictureSize } from './pictureSize'
 import { canvasRunForAFile, fillRunForAFile } from './runsOff'
 import { sankeyBandsOnPage, sankeyMembers, sankeysOnPage } from './sankey'
 import { soundEdge, soundNode } from './sound'
-import { DASHES_ROLE, insideMark, labelBox, marksWritten, seatedMark, seatedSign, symbolParts, symbolSilhouette, WALL_ROLE, zoneDashes } from './symbols'
+import { insideMark, labelBox, marksWritten, seatedMark, seatedSign, symbolParts, symbolSilhouette, WALL_ROLE, zoneKerb } from './symbols'
 import type { LabelBox, Tone } from './symbols'
 import type { FlatBarWords, FlatBounds, FlatConnector, FlatDiagram, FlatImage, FlatInside, FlatLabel, FlatLayer, FlatPart, FlatShape, FlatZoneSign } from './types'
 import { xmlSafe } from './xml'
@@ -406,10 +407,12 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   const picture = node.kind === 'image' ? drawnHere(node.imageSrc, tell) : undefined
   // Artwork brings its own lines: the shape's border does not apply to it.
   const art = node.kind === 'art' ? paintedArtwork(node, inkBackground) : null
-  // A zone that says a dash is a frame of dashes with no line of its own (geometry/zoneWall.ts).
-  const dashes = isZone && style.dash ? zoneDashes(width, depth, style.strokeWidth, style.dash, radius) : undefined
+  // A zone that draws dashes or corner brackets is a frame of those with no line of its own (geometry/zoneWall.ts).
+  const framed = zoneFrame(node.kind, style)
+  const kerb = zoneKerb(framed, width, depth, style.strokeWidth, radius)
+  const dash = framed === BRACKETS ? undefined : framed
   // A shape with a body of its own brings `solid`, the picture of its front (flat/solid.ts): no block is drawn under it.
-  const strokeWidth = node.kind === 'text' || art || solid || dashes ? 0 : style.strokeWidth
+  const strokeWidth = node.kind === 'text' || art || solid || kerb ? 0 : style.strokeWidth
   const stroke = strokeWidth > 0 ? lineColor(node, inkBackground, lineByHandInFlat(plan, node.kind)) : null
   // The fill of a plain shape gets the lines that the stage lays over it, weighed in the colour of the line on this page.
   const filled = fillLinesInFlat(plan, node.kind, strokeWidth, stroke, style.fill)
@@ -429,13 +432,13 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   const parts: FlatPart[] = []
   // An image shape keeps its slab under the picture: the card that shows around a fitted picture and through
   // the transparent parts of one.
-  for (const part of art || solid ? [] : symbolParts(node.kind, width, depth, dashes, radius)) {
+  for (const part of art || solid ? [] : symbolParts(node.kind, width, depth, kerb, radius)) {
     const fill = toneColor(part.tone, style.fill)
     if (!fill && !stroke) continue
     // A zone's wall is a band as strong as the stage paints the wall, with no line of its own: the line is the floor's.
     const wall = part.role === WALL_ROLE
-    // A zone's dashes are one line, as wide as the stage paints them and in the stage's paint.
-    const frame = part.role === DASHES_ROLE ? dashes : undefined
+    // A zone's dashes are one line and its brackets four, as wide as the stage paints them and in the stage's paint.
+    const frame = part.role === kerb?.role ? kerb : undefined
     const paint = frame && zoneDashPaint(style.fill, opacity, inkBackground)
     parts.push({
       role: part.role,
@@ -467,10 +470,10 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
     strokeWidth,
     opacity: isZone ? 1 : opacity,
     fillOpacity: isZone ? opacity : 1,
-    ...(dashes && { dash: dashes.dash }),
+    ...(dash && { dash }),
     ...(radius !== undefined && { radius }),
     // Under a set that draws lines by hand, the outline is the pen's, and so are the lines of the fill (flat/freehand.ts).
-    parts: partsByHand(parts, { id: node.id, kind: node.kind, width, depth, radius, dash: dashes?.dash, ...(filled && { fill: { block: nameBlock(node) } }) }, plan),
+    parts: partsByHand(parts, { id: node.id, kind: node.kind, width, depth, radius, dash, ...(filled && { fill: { block: nameBlock(node) } }) }, plan),
     image: picture ? buildPicture(node, picture) : solid,
     art,
     label: shapeLabel(node, inkBackground, art, sign ? 2 * sign.radius : 0),

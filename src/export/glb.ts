@@ -45,6 +45,7 @@ import { cornerHanded, radiusDrawn } from '../model/radiusWord'
 import { sheetOutline } from '../model/sheetPlace'
 import { connectorTextSize } from '../model/textSize'
 import type { ArchDocument, EdgeItem, ID, Layer, NodeItem, ShapeFont, Vec3 } from '../model/types'
+import { zoneFrame } from '../model/zoneWords'
 import { CELL_PIXELS, paintMark, PLATE_SHARE } from '../scene/cornerMarks/markPaint'
 import { seatOnStage } from '../scene/cornerMarks/markRules'
 import { layoutEdge } from '../scene/edges/layout'
@@ -739,16 +740,19 @@ function hasTriangles(geometry: THREE.BufferGeometry | null): geometry is THREE.
 function buildBody(kit: Kit, node: NodeItem, name: string): THREE.Mesh | null {
   // The corners as the stage hands them on: a radius where they are round, the kept pair where they are cut.
   const radius = cornerHanded(node.kind, node.size, node.style)
-  const parts = nodeParts(node.kind, node.size, Math.max(0, node.style.strokeWidth), ZONE_WALLS_USUAL, node.style.dash, undefined, radius)
+  // What a zone draws in the place of its wall, as the stage asks it: its dashes, its dots or its corner brackets.
+  const frame = zoneFrame(node.kind, node.style)
+  const parts = nodeParts(node.kind, node.size, Math.max(0, node.style.strokeWidth), ZONE_WALLS_USUAL, frame, undefined, radius)
   const stroke = resolveStroke(node, kit.background)
   // A material of the file is one colour: a fill that runs on the stage is its fill here, and whoever makes the export hears of it.
   if (fillRunForAFile(node)) tellLeftOut('run-one-colour', node.id)
   // Border and details keep their full strength on a see-through shape. A zone's are the line on its wall's top
   // and the wall itself, in the zone's own colour: see-through, at the stage's strengths (zoneWall.ts), the wall
   // from both sides as on the stage (a viewer that leaves out back faces would show a wall seen from within as gone).
-  // A zone that says a dash has its dashes where the wall is, in the stage's paint, and no line.
+  // A zone that says a dash has its dashes where the wall is, in the stage's paint, and no line; one that says
+  // corner brackets has four low kerbs there, in the paint of the dashes, and the floor open between them.
   const zone = node.kind === 'zone'
-  const dashes = zone && node.style.dash ? zoneDashPaint(node.style.fill, node.style.opacity, kit.background) : null
+  const dashes = frame ? zoneDashPaint(node.style.fill, node.style.opacity, kit.background) : null
   const painted: Array<[THREE.BufferGeometry | null, THREE.Material]> = [
     [parts.fill, kit.solid(node.style.fill, node.style.opacity)],
     [parts.rim, kit.solid(stroke, zone ? ZONE_WALL.line : 1)],

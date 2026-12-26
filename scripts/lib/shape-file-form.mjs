@@ -5,7 +5,7 @@ import { TECH } from '../../src/name.mjs'
 
 /** The properties of an object inside a shape's file, in the order they are written; a run and its outcomes keep the order they have. */
 export const INSIDE = {
-  style: ['fill', 'opacity', 'stroke', 'strokeWidth', 'dash', 'font', 'fontSize', 'bold', 'labelMode'],
+  style: ['fill', 'opacity', 'stroke', 'strokeWidth', 'dash', 'font', 'fontSize', 'bold', 'labelMode', 'prompt'],
   size: ['width', 'depth', 'height'],
   sim: ['role', 'rate', 'delay', 'routing'],
   aws: ['category', 'short'],

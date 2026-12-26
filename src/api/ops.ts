@@ -26,6 +26,7 @@ import { goneNewlyNamed, picturesNotNamed } from '../model/noteDocBlocks'
 import { picturesThere } from '../model/noteDocPictures'
 import { endElsewhereFirst, phasesOf, placeSaidFrom } from '../model/phases'
 import { canvasPictureFill, canvasPictureId, PICTURE_TILE, PICTURE_WORDS, withCanvasPicture } from '../model/pictureFill'
+import { withPrompt } from '../model/prompt'
 import { markPatch } from '../model/shapeColours'
 import { cutWarnings } from '../factory/story/captionFit'
 import { checkScenario, MEASURES, readFactory } from '../factory/engine'
@@ -2993,6 +2994,21 @@ function bendsOfMoved(bent: ReadonlyMap<ID, readonly EdgeItem[]>, moves: Readonl
   return travelling
 }
 
+/** The connectors with bend points at a shape that moves, from one walk of the connectors: the bend points that travel under these moves, and the connectors that keep theirs. Nothing where no shape moves. */
+function bendsAtMoved(edges: DiagramContent['edges'], moves: ReadonlyMap<ID, Vec2>): { travelling: ReturnType<typeof bendsUnder>; kept: EdgeItem[] } {
+  const travelling: ReturnType<typeof bendsUnder> = []
+  const kept: EdgeItem[] = []
+  if (moves.size === 0) return { travelling, kept }
+  for (const id in edges) {
+    const edge = edges[id]
+    if (!edge.waypoints?.length || !(moves.has(edge.source.nodeId) || moves.has(edge.target.nodeId))) continue
+    const travel = bendsThatTravel(edge, moves)
+    if (travel) travelling.push(travel)
+    else kept.push(edge)
+  }
+  return { travelling, kept }
+}
+
 function setFrame(zone: NodeItem, frame: Rect2): void {
   zone.position = { x: (frame.minX + frame.maxX) / 2 + 0, z: (frame.minZ + frame.maxZ) / 2 + 0 }
   zone.size = { ...zone.size, width: frame.maxX - frame.minX, depth: frame.maxZ - frame.minZ }
@@ -3242,8 +3258,9 @@ function placeInZone(c: Context, content: DiagramContent, zone: NodeItem, node: 
     node.position = stood
     budget(MOVED_SHAPE_WORK * carried.size)
     const moves = new Map([...carried.keys()].map((id) => [id, { x: to.x - stood.x, z: to.z - stood.z }]))
-    movesAFileHolds(c, content, zone, moves, 'taking along what stands in the shape')
-    applyMoves(content, moves)
+    const travelling = bendsUnder(content.edges, moves)
+    movesAFileHolds(c, content, zone, moves, 'taking along what stands in the shape', travelling)
+    applyMoves(content, moves, travelling)
     node.position = to
   }
   // Room for the shape, with the zone's margin around it. A turned zone is left alone: its outline is not a rectangle on the grid.
@@ -3746,6 +3763,16 @@ function readPhases(c: Context, f: Fields, scope: Scope): ((nodes: readonly ID[]
   return marks && ((nodes, edges) => layPhaseMarks(phaseDoor(c), marks, { nodes, edges }, scope.diagramId))
 }
 
+/**
+ * A label that is sent, as the shape keeps it: with the prompt that its style says before its first line
+ * (../model/prompt). Nothing is cut: a label that the sign makes longer than a label may be is refused.
+ */
+function labelKept(c: Context, node: NodeItem, label: string): string {
+  const kept = withPrompt(label, node.style.prompt)
+  if (kept.length > LABEL_MAX) c.fail(`"label" is too long with the prompt that this shape keeps before its first line (${kept.length} characters; the limit is ${LABEL_MAX}). Send a shorter label, or one whose first line begins with the prompt.`)
+  return kept
+}
+
 /** The first shape of each label of a diagram, in the order of its shapes: the one that a new shape of that label is held against. */
 function firstByLabel(content: DiagramContent): Map<string, NodeItem> {
   const first = new Map<string, NodeItem>()
@@ -3803,6 +3830,8 @@ const addShape: Handler = (c, f, scope) => {
 
   // A concept is drawn the way the document's shape theme draws it (a picture, or its basic shape in the classic theme).
   const node = createNode({ kind: artSvg !== undefined || parts !== undefined ? undefined : kind, concept: concept?.id, theme: shapeThemeOf(c.doc), drawing: c.doc.settings, layerId: layer.id, label, size: packArt === undefined ? size : (size ?? concept?.size), style: present(withoutMarkColour(style)), id, lift, rotation, sim, imageSrc: image, artSvg: artSvg ?? packArt, parts })
+  // A label that is sent keeps the prompt of the new shape before its first line; the label of an entry is as its file says it.
+  if (label !== undefined) node.label = labelKept(c, node, label)
   // The mark's colour is laid on the shape as it was made: whether it has a mark is the shape's to say.
   if (style?.markColor !== undefined) layStyle(node.style, withMarkColour(c, node, { markColor: style.markColor, ...(style.fill === undefined ? {} : { fill: style.fill }) }))
   // A new shape that is one of AWS's icons is never turned (0 is taken).
@@ -4257,7 +4286,8 @@ const updateShape: Handler = (c, f, scope) => {
   const searched = spotBudget(c, TOO_MUCH_SEARCHING_TO_LEAVE)
   for (const node of nodes) {
     const labelBefore = node.label
-    if (label !== undefined) node.label = label
+    // A label that is sent keeps the prompt of the shape before its first line.
+    if (label !== undefined) node.label = labelKept(c, node, label)
     // Before the rest of the change: a "size" written in the same operation wins over the picture's.
     if (artSvg !== undefined) repaint(c, node, artSvg)
     if (parts !== undefined) takeParts(node, parts)
@@ -7734,16 +7764,13 @@ function warnLeftInPlace(c: Context, content: DiagramContent, stayed: readonly N
   c.warn(`left ${one ? '1 shape where it is' : `${counted(stayed.length)} shapes where they are`} (${listed(stayed.map((node) => node.id))}): ${why}.`)
 }
 
-/** What `alignShapes` warns of the shapes that it moved: the phases that draw them elsewhere, and the bend points that did not travel. */
-function warnOfMoved(c: Context, content: DiagramContent, moves: ReadonlyMap<ID, Vec2>): void {
+/** What `alignShapes` warns of the shapes that it moved: the phases that draw them elsewhere, and the bend points that did not travel (`kept`: the connectors that keep theirs). */
+function warnOfMoved(c: Context, content: DiagramContent, moves: ReadonlyMap<ID, Vec2>, kept: readonly EdgeItem[]): void {
   const elsewhere = phasesOf(c.doc).length === 0 ? [] : [...moves.keys()].flatMap((id) => movedBeforeSays(c, content.nodes[id]) ?? [])
   for (const says of elsewhere.slice(0, MOVED_BEFORE_SHOWN)) c.warn(says)
   const more = elsewhere.length - MOVED_BEFORE_SHOWN
   if (more > 0) c.warn(`${counted(more)} more moved ${more === 1 ? 'shape stands' : 'shapes stand'} in another place from a later phase on.`)
   // Bend points follow only where both ends of their connector made the same move: the others stay as they were laid.
-  const kept = Object.values(content.edges).filter(
-    (edge) => edge.waypoints?.length && (moves.has(edge.source.nodeId) || moves.has(edge.target.nodeId)) && !bendsThatTravel(edge, moves),
-  )
   if (kept.length === 0) return
   const one = kept.length === 1
   c.warn(
@@ -7815,11 +7842,12 @@ const alignShapes: Handler = (c, f, scope) => {
   const moves = planMoves(content, fixedBlocksStay(content, positions, blocks), told)
   told(MOVED_SHAPE_WORK * moves.size)
   oneDistanceABlock(moves, blocks)
-  const outside = setOutside(content, moves)
+  const { travelling, kept } = bendsAtMoved(content.edges, moves)
+  const outside = setOutside(content, moves, travelling)
   if (outside) return c.fail(`this would set ${outside} outside what a position may be (${-WORLD} to ${WORLD}), so nothing is moved.`)
-  applyMoves(content, moves)
+  applyMoves(content, moves, travelling)
   if (fixed.length > 0) warnLeftInPlace(c, content, fixed.flat())
-  warnOfMoved(c, content, moves)
+  warnOfMoved(c, content, moves, kept)
   const all = counted(named.length)
   const lined = named.filter((node) => moves.has(node.id))
   warnOfGroupsParted(c, content, lined, moves)

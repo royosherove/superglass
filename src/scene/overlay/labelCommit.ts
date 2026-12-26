@@ -5,6 +5,7 @@ import { isNodeEditable } from '../../model/layers'
 import { cleanText, feedsAsBlanks } from '../../model/line'
 import { ownEntry } from '../../model/ownEntry'
 import { shapeAsOf } from '../../model/phases'
+import { withPrompt } from '../../model/prompt'
 import { shapesSettled } from '../../model/shapesSettled'
 import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -50,11 +51,15 @@ export function nameInHand(id: ID): string | null {
   return shape ? shapeAsOf(doc, shape, phaseForNew).label : null
 }
 
-/** The recipe that gives shapes a name. */
-const named = (ids: readonly ID[], label: string) => (draft: ArchDocument): void => {
+/**
+ * The recipe that gives shapes a name: each keeps the prompt that its style says before the first line of it, and
+ * the name is then no longer than a file holds one: its end gives way to the sign. A name that an edit puts back
+ * is laid `asFound`, to the letter: it is the name that the shape had, not one that a hand typed.
+ */
+const named = (ids: readonly ID[], label: string, asFound = false) => (draft: ArchDocument): void => {
   for (const id of ids) {
     const shape = ownEntry(draft.nodes, id)
-    if (shape) shape.label = label
+    if (shape) shape.label = asFound ? label : withinLabelLimit(withPrompt(label, shape.style.prompt))
   }
 }
 
@@ -89,15 +94,16 @@ export function currentLabel(target: EditingTarget): string | null {
 /**
  * Writes a label without an undo step. A shape's name is written as every name of a shape is: from the phase
  * in hand on (`nameShapes` says what that is). It is not yet held to what a file is held to: a later phase
- * that says the very words typed so far keeps its own until the edit ends.
+ * that says the very words typed so far keeps its own until the edit ends. A name of a shape that is put back
+ * `asFound` is written to the letter (`named`).
  */
-function setLabelQuietly(target: EditingTarget, label: string): void {
+function setLabelQuietly(target: EditingTarget, label: string, asFound = false): void {
   if (target.type === 'loop') {
     const loop = patchedHomeLoop(useDoc.getState().doc, target.id, homeLoopLabelPatch(target.trip, label))
     if (loop) useDoc.getState().apply((d) => putHomeLoop(d, loop), { history: false })
     return
   }
-  if (target.type === 'node') return useDoc.getState().apply(named([target.id], label), { history: false, fromPhaseOn: true })
+  if (target.type === 'node') return useDoc.getState().apply(named([target.id], label, asFound), { history: false, fromPhaseOn: true })
   useDoc.getState().apply(
     (d) => {
       const edge = d.edges[target.id]
@@ -182,7 +188,7 @@ export function commitLabel(target: EditingTarget, text: string, options: Commit
   if (target.type === 'amount') return commitAmount(target.id, text)
   const label = asKept(target, text)
   if (options.from !== undefined && currentLabel(target) !== null && currentLabel(target) !== options.from) {
-    setLabelQuietly(target, options.from)
+    setLabelQuietly(target, options.from, true)
   }
   const store = useDoc.getState()
 

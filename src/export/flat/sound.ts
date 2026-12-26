@@ -4,6 +4,7 @@ import { DEFAULT_EDGE_STYLE, DEFAULT_NODE_STYLE, KINDS } from '../../model/defau
 import { HOME_LOOP_COLORS } from '../../model/homeLoop'
 import { CUT_CORNER, readRadiusWord } from '../../model/radiusWord'
 import type { AutoColor, Color, DashStyle, EdgeItem, NodeItem, ShapeKind } from '../../model/types'
+import { BRACKETS, zoneFrame } from '../../model/zoneWords'
 
 /**
  * Copies of a shape or connector in which every number is finite and in range and every colour is a colour.
@@ -64,6 +65,8 @@ export function soundNode(node: NodeItem): NodeItem {
       ...readRadiusWord(style),
       // That its corners are cut is one word of the drawing: it stays where it is that word to the letter.
       ...(style.corner === CUT_CORNER && { corner: CUT_CORNER }),
+      // That a zone draws corner brackets is one word of the drawing: it stays where the frame of the zone is that word (model/zoneWords.ts).
+      ...(zoneFrame(kind, style) === BRACKETS && { frame: BRACKETS }),
     },
   }
   if (typeof node.imageSrc !== 'string' || !node.imageSrc) delete sound.imageSrc

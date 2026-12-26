@@ -6,12 +6,14 @@ import type { Corner, SignMark, StateMark, Wearer, WornMark } from '../../corner
 import { cornerRadius, cutDrawn, footprintOutline, hexagonInset, outlineExit, parallelogramSkew, personIcon } from '../../geometry/outline'
 import { bodyOutlines, offsetOutline } from '../../geometry/shapes3d'
 import { zoneTitle } from '../../geometry/zoneTitle'
-import { ZONE_LINE_DASH, zoneDashThick, zoneLineDashes, zoneWallThick } from '../../geometry/zoneWall'
+import { ZONE_LINE_DASH, zoneBrackets, zoneDashThick, zoneLineDashes, zoneWallThick } from '../../geometry/zoneWall'
 import { INK_DARK, INK_LIGHT } from '../../model/colors'
 import { KINDS } from '../../model/defaults'
 import type { LabelPlacement } from '../../model/defaults'
 import type { CornerHanded } from '../../model/radiusWord'
 import type { ShapeDash, ShapeKind, Vec2 } from '../../model/types'
+import { BRACKETS } from '../../model/zoneWords'
+import type { ZoneFrame } from '../../model/zoneWords'
 import { arc, ellipse, flatten, polygon, roundedRect } from './path'
 import type { PathCommand, Pt } from './path'
 import type { FlatMark, FlatPart, FlatZoneSign } from './types'
@@ -41,15 +43,24 @@ export const WALL_ROLE = 'wall'
 /** The frame of a zone that says a dash, seen from above: ONE line in the zone's own colour along the middle of its dashes, over the floor. Nothing is filled. */
 export const DASHES_ROLE = 'dashes'
 
-/** The dashes of a zone's frame as an export draws them: the usual frame's, whatever size of walls the person who exports has chosen for their own stage. */
-export interface ZoneDashes {
-  dash: ShapeDash
-  /** How wide the dashes are. */
+/** The frame of a zone that draws corner brackets, seen from above: FOUR open lines in the zone's own colour, one round each corner along the middle of its kerb, over the floor. Nothing is filled. */
+export const BRACKETS_ROLE = 'brackets'
+
+/** What an export draws in the place of the wall of a zone: the usual frame's, whatever size of walls the person who exports has chosen for their own stage. */
+export interface ZoneKerb {
+  /** The part that draws it: `DASHES_ROLE` or `BRACKETS_ROLE`. */
+  role: string
+  /** How wide its line is. */
   wide: number
-  /** The middle of the dashes, once round the zone: half their width inside its outline. */
+  /** The middle of the kerb, half its width inside the outline of the zone: once round the zone for its dashes, an open line for each bracket. */
   path: PathCommand[]
-  /** How long a dash and the gap after it are along `path`. Null where the stage lays no gap: a solid line. */
+  /** How long a dash and the gap after it are along `path`. Null where the stage lays no gap: a solid line, and every bracket. */
   pattern: [number, number] | null
+}
+
+/** The dashes of a zone's frame as an export draws them. */
+export interface ZoneDashes extends ZoneKerb {
+  dash: ShapeDash
 }
 
 /**
@@ -64,12 +75,42 @@ export function zoneDashes(width: number, depth: number, lineWidth: number, dash
   const path = cut ? insideOutline(cut, wide / 2) : roundedRect(Math.max(0.5, width / 2) - wide / 2, Math.max(0.5, depth / 2) - wide / 2, cornerRadius('zone', width, depth, radius) - wide / 2)
   const { gaps } = zoneLineDashes(bodyOutlines('zone', width, depth, radius)[0], wide, dash)
   const count = gaps.filter((gap, k) => gap && !gaps[(k + 1) % gaps.length]).length
-  if (count === 0) return { dash, wide, path, pattern: null }
+  if (count === 0) return { role: DASHES_ROLE, dash, wide, path, pattern: null }
   const [middle] = flatten(path, MIDDLE_STEPS)
   const period = middle.reduce((sum, p, k) => sum + Math.hypot(middle[(k + 1) % middle.length].x - p.x, middle[(k + 1) % middle.length].y - p.y), 0) / count
   const { ink, gap } = ZONE_LINE_DASH[dash]
   const inked = (period * ink) / (ink + gap)
-  return { dash, wide, path, pattern: [inked, period - inked] }
+  return { role: DASHES_ROLE, dash, wide, path, pattern: [inked, period - inked] }
+}
+
+/**
+ * The corner brackets of a zone `width` by `depth` whose own line is `lineWidth` wide: the four runs that the stage
+ * lays round its corners (geometry/zoneWall.ts), each an open line along the middle of its kerb, as wide as the kerb.
+ * A run is the geometry's own outline between the two ends of a bracket, moved in by half the kerb: it goes round
+ * the corner that the zone's own style says (`radius`), or along its chord where it is cut.
+ */
+export function zoneBracketLines(width: number, depth: number, lineWidth: number, radius?: CornerHanded): ZoneKerb {
+  const wide = zoneDashThick({ width, depth, height: 0 }, lineWidth)
+  const { outline, gaps } = zoneBrackets(bodyOutlines('zone', width, depth, radius)[0])
+  const middle = offsetOutline(outline, wide / 2).map(toPt)
+  const count = gaps.length
+  const path = gaps.flatMap((gap, first) => {
+    // A bracket begins at the side that follows a gap and takes every side up to the next gap.
+    if (gap || !gaps[(first + count - 1) % count]) return []
+    let sides = 1
+    while (!gaps[(first + sides) % count]) sides++
+    return polygon(
+      Array.from({ length: sides + 1 }, (_, step) => middle[(first + step) % count]),
+      false,
+    )
+  })
+  return { role: BRACKETS_ROLE, wide, path, pattern: null }
+}
+
+/** What a zone that draws that frame (`zoneFrame`) has in the place of its wall. Nothing where it draws none: its wall. */
+export function zoneKerb(frame: ZoneFrame | undefined, width: number, depth: number, lineWidth: number, radius?: CornerHanded): ZoneKerb | undefined {
+  if (!frame) return undefined
+  return frame === BRACKETS ? zoneBracketLines(width, depth, lineWidth, radius) : zoneDashes(width, depth, lineWidth, frame, radius)
 }
 
 /** Straight pieces for each corner of a frame's middle line when its length is measured: the last dash ends within a hundredth of a unit of the first. */
@@ -184,11 +225,11 @@ export function actorFigure(width: number, depth: number): Figure {
 }
 
 /**
- * The outlines a kind is drawn with, back to front. `text` has none; `image` has only its frame. A zone with `dashes` is its floor and that frame.
+ * The outlines a kind is drawn with, back to front. `text` has none; `image` has only its frame. A zone with a `kerb` is its floor and that frame.
  * A box, a rounded box and a zone take `radius`, the corner that their own style says (`FlatShape.radius`), in place of the corner of their kind:
  * the floor and the wall of a zone go round it. Where it says a cut that is drawn, they go along the chords of the outline that the geometry answers.
  */
-export function symbolParts(kind: ShapeKind, width: number, depth: number, dashes?: ZoneDashes, radius?: CornerHanded): SymbolPart[] {
+export function symbolParts(kind: ShapeKind, width: number, depth: number, kerb?: ZoneKerb, radius?: CornerHanded): SymbolPart[] {
   const hw = Math.max(0.5, width / 2)
   const hd = Math.max(0.5, depth / 2)
   switch (kind) {
@@ -206,8 +247,8 @@ export function symbolParts(kind: ShapeKind, width: number, depth: number, dashe
       const cut = cutOutline(kind, width, depth, radius)
       const floor = cut ? polygon(cut.map(toPt)) : roundedRect(hw, hd, corner)
       const body: SymbolPart = { role: 'body', path: floor, tone: 'fill' }
-      // A zone that says a dash has no wall: over its floor the dashes alone, as on the stage.
-      if (dashes) return [body, { role: DASHES_ROLE, path: dashes.path, tone: 'fill' }]
+      // A zone that draws dashes or brackets has no wall: over its floor those alone, as on the stage.
+      if (kerb) return [body, { role: kerb.role, path: kerb.path, tone: 'fill' }]
       const thick = zoneWallThick({ width, depth, height: 0 })
       const innerEdge = cut ? insideOutline(cut, thick, true) : woundBack(roundedRect(hw - thick, hd - thick, corner - thick))
       return [{ role: WALL_ROLE, path: [...floor, ...innerEdge], tone: 'fill' }, body]

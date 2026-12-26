@@ -37,10 +37,10 @@ const BOTH = [CODE, TERMINAL] as const
 const swatch = (id: string): string => PALETTE.find((one) => one.id === id)!.color
 /** The two grounds: a pale quiet one and a dark one, colours of the palette. */
 const GROUND = { [CODE]: swatch('smoke'), [TERMINAL]: swatch('ink') }
-/** What a new one is on a drawing, whatever the icon set: a note, with the font, its ground and its room. */
+/** What a new one is on a drawing, whatever the icon set: a note, with the font, its ground and its room, and the Terminal with the prompt that its label keeps. */
 const LAID = {
   [CODE]: { kind: 'note', label: 'Code block', size: { width: 420, depth: 180 }, style: { font: 'mono', fill: GROUND[CODE] } },
-  [TERMINAL]: { kind: 'note', label: '$', size: { width: 420, depth: 140 }, style: { font: 'mono', fill: GROUND[TERMINAL] } },
+  [TERMINAL]: { kind: 'note', label: '$', size: { width: 420, depth: 140 }, style: { font: 'mono', fill: GROUND[TERMINAL], prompt: '$' } },
 }
 const HINT = {
   [CODE]: 'Lines of code in the monospace font on a pale ground of their own, every space kept',
@@ -68,7 +68,7 @@ describe('the Code block and the Terminal of the pack "Text blocks"', () => {
   it.each(BOTH)('says in the file of %s the outline of a note, plain, the font mono, a fill of the palette, its room, a run of the role none and its order', (id) => {
     expect(said(id)).toMatchObject({ kind: 'note', plain: true, group: 'Architecture', style: { font: 'mono', fill: GROUND[id] }, size: LAID[id].size, run: { role: 'none' } })
     expect([said(CODE).name, said(CODE).order, said(TERMINAL).name, said(TERMINAL).order]).toEqual(['Code block', 5150, 'Terminal', 5160])
-    expect(Object.keys(said(id).style as object).sort()).toEqual(['fill', 'font'])
+    expect(Object.keys(said(id).style as object).sort()).toEqual(Object.keys(LAID[id].style).sort())
     expect(Object.keys(said(id).size as object).sort()).toEqual(['depth', 'width'])
     expect(Object.keys(said(id)).filter((key) => ['like', 'glyph', 'sim', 'aws'].includes(key))).toEqual([])
   })
@@ -76,6 +76,12 @@ describe('the Code block and the Terminal of the pack "Text blocks"', () => {
   it('says a label in the file of the Terminal, the sign of a prompt alone, and none in the file of the Code block, whose name is its label', () => {
     expect([said(TERMINAL).label, said(CODE).label]).toEqual([String.fromCharCode(36), undefined])
     expect([concept(TERMINAL).label, concept(CODE).label]).toEqual(['$', 'Code block'])
+  })
+
+  it('says in the file of the Terminal the prompt that its label keeps, the sign that is its label, and none in the file of the Code block', () => {
+    expect([said(TERMINAL).style, said(CODE).style]).toEqual([{ fill: GROUND[TERMINAL], font: 'mono', prompt: said(TERMINAL).label }, { fill: GROUND[CODE], font: 'mono' }])
+    const layerId = createDocument('Named').layers[0].id
+    expect([createNode({ concept: TERMINAL, layerId }).style.prompt, Object.hasOwn(createNode({ concept: CODE, layerId }).style, 'prompt')]).toEqual(['$', false])
   })
 
   it.each(BOTH)('says for %s a hint of one sentence that fits with its name under a lit tile of the Library, and no word of the hint a second time in its words', (id) => {

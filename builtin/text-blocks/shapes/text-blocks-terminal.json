@@ -5,7 +5,7 @@
   "group": "Architecture",
   "kind": "note",
   "plain": true,
-  "style": { "fill": "#1d1f24", "font": "mono" },
+  "style": { "fill": "#1d1f24", "font": "mono", "prompt": "$" },
   "size": { "width": 420, "depth": 140 },
   "words": "console",
   "run": { "role": "none" },

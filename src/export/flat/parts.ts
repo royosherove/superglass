@@ -1,6 +1,7 @@
 import { zoneTitle } from '../../geometry/zoneTitle'
 import { radiusDrawn } from '../../model/radiusWord'
 import type { ID } from '../../model/types'
+import { BRACKETS } from '../../model/zoneWords'
 import { blockWidth, wrapText } from '../text'
 import { barWordsBox, connectorBox, DEFAULT_PADDING, shapeExtent } from './build'
 import { distance, distanceToPolyline, pointAlong, polylineLength } from './connectors'
@@ -9,7 +10,7 @@ import { ownKeyUnder } from './key'
 import { flatten, growBox, pathBox, polygon, unionBox } from './path'
 import type { Box, PathCommand, Pt } from './path'
 import { FREEHAND_ROLE } from './freehand'
-import { cornerLength, DASHES_ROLE, insideMark, roomForMarks, seatedMark, seatedSign, symbolParts, zoneDashes } from './symbols'
+import { BRACKETS_ROLE, cornerLength, DASHES_ROLE, insideMark, roomForMarks, seatedMark, seatedSign, symbolParts, zoneKerb } from './symbols'
 import type { FlatBand, FlatBounds, FlatConnector, FlatDiagram, FlatHomeLoop, FlatLabel, FlatShape } from './types'
 
 /**
@@ -101,13 +102,14 @@ function zoneInPart(zone: FlatShape, content: Box, frame: Box): FlatShape | null
   if (width < MIN_ZONE || height < MIN_ZONE) return null
 
   // The dashes of a zone go round what is left of it: as wide as they were, where the cut zone has room, and closing anew.
+  // Its brackets stand at the corners of what is left of it, with the arms of a zone of that size.
   // The corner is the one that the whole zone says, round or cut, at most half the short side of what is left.
-  const line = zone.parts.find((part) => part.role === DASHES_ROLE)
-  const dashes = zone.dash && line ? zoneDashes(width, height, line.strokeWidth, zone.dash, zone.radius) : undefined
-  const outlines = symbolParts('zone', width, height, dashes, zone.radius)
+  const line = zone.parts.find((part) => part.role === DASHES_ROLE || part.role === BRACKETS_ROLE)
+  const kerb = line && zoneKerb(line.role === BRACKETS_ROLE ? BRACKETS : zone.dash, width, height, line.strokeWidth, zone.radius)
+  const outlines = symbolParts('zone', width, height, kerb, zone.radius)
   // The pen drew the line of the whole zone: round what is left of it the line is exact, along the edge of its floor.
   const edge = outlines.find((outline) => outline.role === 'body') ?? outlines[0]
-  const parts = zone.parts.map((part, index) => ({ ...part, path: (part.role === FREEHAND_ROLE ? edge : (outlines[index] ?? outlines[0])).path, ...(part === line && dashes && { strokeWidth: dashes.wide, dash: dashes.pattern }) }))
+  const parts = zone.parts.map((part, index) => ({ ...part, path: (part.role === FREEHAND_ROLE ? edge : (outlines[index] ?? outlines[0])).path, ...(part === line && kerb && { strokeWidth: kerb.wide, dash: kerb.pattern }) }))
   // The marks at its corners sit at the corners of what is left of it, and its sign before its title, where that has room for them.
   const { marks: worn, sign: wornSign, ...whole } = zone
   const roomy = roomForMarks(width, height)

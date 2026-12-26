@@ -7,6 +7,7 @@ import { measureMono } from '../monoWords'
 import { blockWidth, measureText, wrapText } from '../text'
 import { artBox } from './build'
 import { insideTitle } from './deck'
+import { flatten, polygon } from './path'
 import type { Box, PathCommand, Pt } from './path'
 import { containPicture, pictureSize } from './pictureSize'
 import { artPictureKey, signPictureKey } from './pictures'
@@ -31,7 +32,7 @@ import {
   tightBox,
 } from './pptxSlide'
 import type { LineProps, Mapping, Seat, ShapeName, Slide, SlideLink, TextOptions } from './pptxSlide'
-import { canCapRadius, cornerLength, DASHES_ROLE, LABEL_PAD, WALL_ROLE } from './symbols'
+import { BRACKETS_ROLE, canCapRadius, cornerLength, DASHES_ROLE, LABEL_PAD, WALL_ROLE } from './symbols'
 import type { FlatImage, FlatKey, FlatLabel, FlatPart, FlatShape, FlatZoneSign } from './types'
 
 /**
@@ -228,7 +229,8 @@ function addPresetBody(slide: Slide, shape: FlatShape, label: FlatLabel | null, 
           m,
           link,
         )
-      return addZoneDashes(slide, shape, m, link)
+      addZoneDashes(slide, shape, m, link)
+      return addZoneBrackets(slide, shape, m, link)
     }
     case 'diamond':
       return addBody(slide, 'diamond', { ...base, margin: 0 }, label, m, link)
@@ -286,19 +288,39 @@ function addZoneWall(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink
   addLinkedShape(slide, FREEFORM, options, link)
 }
 
-/** The frame of a zone that says a dash, over the zone's floor: one freeform with no fill whose line is in PowerPoint's own dashes, as wide and as strong as the stage paints the dashes. */
-function addZoneDashes(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink | null): void {
-  const frame = shape.parts.find((part) => part.role === DASHES_ROLE)
-  if (!frame?.stroke || !shape.dash) return
-  const box = tightBox(frame.path)
-  const transparency = percent(1 - shape.opacity * (frame.strokeOpacity ?? 1))
+/** The line of a zone's dashes or brackets on a slide: as wide and as strong as the stage paints their kerb. */
+function kerbLine(shape: FlatShape, kerb: FlatPart & { stroke: Color }, m: Mapping): LineProps {
+  const transparency = percent(1 - shape.opacity * (kerb.strokeOpacity ?? 1))
+  return { color: hex(kerb.stroke), width: linePoints(kerb.strokeWidth, m), ...(transparency && { transparency }) }
+}
+
+/** A line of a zone's frame over the zone's floor: one freeform with no fill, named after the zone with `what` it is. */
+function addKerb(slide: Slide, shape: FlatShape, what: string, path: readonly PathCommand[], line: LineProps, m: Mapping, link: SlideLink | null): void {
+  const box = tightBox(path)
   const options: PptxGenJS.ShapeProps = {
     ...frameOf(shape, box, m),
-    objectName: `${singleLine(shape.name)} (${frame.role})`,
-    line: { color: hex(frame.stroke), width: linePoints(frame.strokeWidth, m), dashType: DASH_TYPE[shape.dash], ...(transparency && { transparency }) },
-    points: freeformPoints(frame.path, { x: box.minX, y: box.minY }, m),
+    objectName: `${singleLine(shape.name)} (${what})`,
+    line,
+    points: freeformPoints(path, { x: box.minX, y: box.minY }, m),
   }
   addLinkedShape(slide, FREEFORM, options, link)
+}
+
+const strokedPart = (shape: FlatShape, role: string) => shape.parts.find((part): part is FlatPart & { stroke: Color } => part.role === role && part.stroke !== null)
+
+/** The frame of a zone that says a dash, over the zone's floor: one freeform whose line is in PowerPoint's own dashes. */
+function addZoneDashes(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink | null): void {
+  const frame = strokedPart(shape, DASHES_ROLE)
+  if (!frame || !shape.dash) return
+  addKerb(slide, shape, frame.role, frame.path, { ...kerbLine(shape, frame, m), dashType: DASH_TYPE[shape.dash] }, m, link)
+}
+
+/** The corner brackets of a zone, over the zone's floor: each bracket an open freeform of its own, numbered in the order of the outline. */
+function addZoneBrackets(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink | null): void {
+  const frame = strokedPart(shape, BRACKETS_ROLE)
+  if (!frame) return
+  const line = kerbLine(shape, frame, m)
+  flatten(frame.path).forEach((bracket, at) => addKerb(slide, shape, `${frame.role} ${at + 1}`, polygon(bracket, false), line, m, link))
 }
 
 /** A shape drawn as one freeform per part (clouds, sticky notes, the person and figure pictograms). */

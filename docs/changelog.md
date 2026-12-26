@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- A drawing saved as a 3D model file (.glb) now shows the corner brackets of a zone as the app does
+  in 3D: four low corner pieces with the floor open between them. They follow round and cut corners,
+  and a zone that says brackets and a dash shows brackets. The file of a drawing with no such zone
+  does not change.
+- A zone with corner brackets is saved with them. Save the drawing as SVG, PDF or slides and the
+  zone shows its four corner brackets where the flat view draws them, round a round corner and
+  along a cut one. In slides each bracket is a shape of its own that you can select.
+- An MCP session that ends at a very long message now says why. A message to the MCP server is 10 MB
+  at the most. When a longer one arrives, the session ends, the MCP process ends with an exit code
+  that is not 0, and its log says: "The session ended because a message was longer than 10 MB. Send
+  a large text as the path of a file instead." Nothing new shows in the app.
+- A new Terminal from the pack Text blocks keeps its `$`. Type over its words, or have an agent
+  send new ones, and the first line that is not empty still begins with `$`. Empty it and the `$`
+  alone stays. A Terminal that is already on a drawing does not keep it: its `$` goes when you
+  type over it. Not yet: no command changes the sign or takes it off, a shape that is changed
+  into a Terminal shows no `$` until its words are typed over or sent after the change, and a
+  name that a step of a story gives a Terminal is shown as it is written.
 - An agent or a script can now say how the name of one shape is shown, whatever the drawing says
   for the other shapes: `"labelMode": "flat"` or `"billboard"` in the `style` of the shape, by
   `addShape`, `updateShape` and `updateWhere`, and `null` gives the shape back to the drawing. It
@@ -84,8 +101,7 @@
   side, up to three times the short arm. A bracket is a low kerb, like the dashes, not a piece of
   wall. Solid, Dashed and Dotted in the row "Dashes" of the Design tab take the brackets off. Not
   yet: brackets by an agent (dashes that an agent lays on such a zone do not take
-  the brackets off), and brackets in SVG, PDF, slides and the 3D model file, which draw the usual
-  wall, or the dashes of a zone that also says a dash. An older copy of the app and the published
+  the brackets off). An older copy of the app and the published
   viewer of embedded diagrams keep the word and draw the usual wall. A drawing whose zones already
   say this word draws brackets from now on, also where they say a dash. A zone with walls not
   shown and a border width of 0 shows no frame, as with dashes.

@@ -1,17 +1,18 @@
-import { createHash } from 'node:crypto'
 import type * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { hearingWhatIsLeftOut } from '../art/drawn'
 import { cornerRadius } from '../geometry/outline'
 import { nodeParts } from '../geometry/shapes3d'
 import { ZONE_WALLS_USUAL } from '../geometry/zoneWall'
-import { createDocument, createEdge, createNode } from '../model/defaults'
+import { createEdge, createNode } from '../model/defaults'
 import { withFillRun } from '../model/fillRun'
 import { cornerHanded } from '../model/radiusWord'
 import type { ArchDocument, NodeStyle, ShapeKind } from '../model/types'
 import { EXTENT } from '../model/validate'
-import { buildModel, GLB_SCALE, writeGlb } from './glb'
-import { readGlb, withCanvas, withFileReader } from './testing/glbFile'
+import { buildModel, GLB_SCALE } from './glb'
+import { bodyOf, bodyPieces, lengthAndHash, modelFileOf as fileOf, shapesInARow } from './testing/bodyInModel'
+import type { Laid, Point } from './testing/bodyInModel'
+import { readGlb, withFileReader } from './testing/glbFile'
 
 /*
  * A box, a rounded box and a zone whose style says that their corners are cut, saved as a 3D model file: the
@@ -23,47 +24,9 @@ const CUT = 36
 /** The three kinds that answer the word. */
 const ANSWER: ShapeKind[] = ['box', 'roundedBox', 'zone']
 
-type Point = [x: number, y: number, z: number]
-interface Laid {
-  name: string
-  kind: ShapeKind
-  style?: Partial<NodeStyle>
-  size?: { width: number; depth: number }
-  rotation?: number
-}
-
-/** A drawing of the shapes in a row, n_0, n_1 and so on, each under its own name. */
-function drawing(shapes: Laid[]): ArchDocument {
-  const doc = createDocument('Joinery')
-  shapes.forEach(({ name, kind, style, size = SIZE, rotation }, at) => {
-    doc.nodes[`n_${at}`] = createNode({ id: `n_${at}`, layerId: doc.layers[0].id, kind, x: at * 700, z: 0, label: name, size, style, rotation })
-  })
-  return doc
-}
+const drawing = (shapes: Laid[]): ArchDocument => shapesInARow(shapes, SIZE)
 
 const cutBy = (radius: number | undefined): Partial<NodeStyle> => ({ ...(radius !== undefined && { radius }), corner: 'cut' })
-
-function bodyOf(root: THREE.Object3D, name: string): THREE.Mesh {
-  const body = root.getObjectByName(`${name} shape`) as THREE.Mesh | undefined
-  if (!body) throw new Error(`no body of ${name}`)
-  return body
-}
-
-/** The points of each primitive of the body of a shape in a built model (the fill, the border, the details), in the units of the drawing, about the middle of the shape. */
-function bodyPieces(root: THREE.Object3D, name: string): Point[][] {
-  const { geometry } = bodyOf(root, name)
-  const at = geometry.getAttribute('position')
-  const index = geometry.getIndex()
-  const groups = geometry.groups.length > 0 ? geometry.groups : [{ start: 0, count: index ? index.count : at.count }]
-  return groups.map(({ start, count }) => {
-    const points: Point[] = []
-    for (let corner = start; corner < start + count; corner++) {
-      const vertex = index ? index.getX(corner) : corner
-      points.push([at.getX(vertex) / GLB_SCALE, at.getY(vertex) / GLB_SCALE, at.getZ(vertex) / GLB_SCALE])
-    }
-    return points
-  })
-}
 
 /** How far a point lies past the straight line across the corner of its quarter, for corners cut by `cut`: nought on the line, less within. */
 const past = ([x, , z]: Point, size: { width: number; depth: number }, cut: number): number => (Math.abs(x) + Math.abs(z) - (size.width / 2 + size.depth / 2 - cut)) * Math.SQRT1_2
@@ -76,14 +39,6 @@ function cornersOnLine(points: Point[], size: { width: number; depth: number }, 
   for (const point of points) if (Math.abs(past(point, size, cut)) <= 0.01) corners.add(`${Math.sign(point[0])} ${Math.sign(point[2])}`)
   return corners.size
 }
-
-async function fileOf(doc: ArchDocument): Promise<Uint8Array> {
-  const blob = await withCanvas(() => writeGlb(buildModel(doc)))
-  return new Uint8Array(await blob.arrayBuffer())
-}
-
-/** A file as its length and sixteen letters that change with any byte of it. */
-const lengthAndHash = (bytes: Uint8Array): string => `${bytes.length} ${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}`
 
 /** How many bodies of shapes the file holds: each set of points once, however many shapes stand in it. */
 function bodiesInFile(bytes: Uint8Array): number {
