@@ -18,6 +18,7 @@ import { meaningOf } from '../model/lineMeaning'
 import { labelFloats } from '../model/labelFloats'
 import { sheetMark } from '../model/layerSheet'
 import { storeyPlaces } from '../model/storey'
+import { BRACKETS, zoneFrame } from '../model/zoneWords'
 import { shapeIn } from '../model/neighbours'
 import { isAccountZone } from '../model/accountId'
 import { keptFilesOf } from '../model/factoryFolder'
@@ -442,6 +443,8 @@ function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, i
   if (node.style.iconMode !== undefined) parts.push(`icon ${node.style.iconMode}`)
   // An outline in dashes (style.dash), by the word a connector's has: absent, a solid line.
   if (node.style.dash !== undefined) parts.push(node.style.dash)
+  // The corner brackets (style.frame), where the dash is said. The style is asked as that of a zone: a shape that is no zone keeps the word and says it too, as it says a dash.
+  if (zoneFrame('zone', node.style) === BRACKETS) parts.push('corner brackets')
   // A picture that names no concept is made as its kind is, not as a plain box: its looks are held against that.
   parts.push(...shapeLooks(doc, node.style, node.kind === 'art' && concept === undefined ? createNode({ kind: 'art', layerId: node.layerId }).style : fresh.style))
   // How the name of this one shape is shown where its style says so (style.labelMode): absent, as the drawing has it.

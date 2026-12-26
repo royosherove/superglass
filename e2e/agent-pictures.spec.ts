@@ -267,6 +267,8 @@ const FLOOR = {
 } as const
 
 test('with no picture the chat’s foot is what it was: nothing stands above the box, and the box, the hint, Send and the first thing to ask stand where they stood; at the usual text and at 130%, as Linux and as a Mac', async ({ page }) => {
+  // Four loads of the page in one test: the first, then one for each computer and text size.
+  test.slow()
   const { errors } = await open(page)
   for (const computer of ['linux', 'mac'] as const) {
     // The page reads which computer it is on as it loads: told here, it is a Mac from the next load on.

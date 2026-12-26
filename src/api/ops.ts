@@ -47,7 +47,7 @@ import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { sankeyOrder } from '../geometry/sankeyOrder'
 import { withBarsInHand, withSankeysSettled } from '../geometry/sankeySettle'
 import { glyphIds, hasGlyph } from '../glyphs'
-import { keepFont, keepIconMode, layFillRun, lookLinesAtEnd, movementLinesAtEnd, noteMovement, present, readCorner, readFillRun, readFont, readGlow, readIconMode, readLabelMode, readMovement, readRadius, sayCameInLook, sayCornerKept, sayFontWraps, sayRadiusKept } from '../look/fields'
+import { keepFont, keepIconMode, layFillRun, layFrame, lookLinesAtEnd, movementLinesAtEnd, noteMovement, present, readCorner, readFillRun, readFont, readFrame, readGlow, readIconMode, readLabelMode, readMovement, readRadius, sayCameInLook, sayCornerKept, sayFontWraps, sayRadiusKept } from '../look/fields'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
 import { batchHand, began, beginsAgain, handWins, laidIntoLook } from '../look/hand'
 import type { BatchHand } from '../look/hand'
@@ -352,6 +352,8 @@ export interface ShapeStyleInput {
   strokeWidth?: number
   /** The outline in dashes or dots, drawn on a zone: any other shape keeps the word and its solid line. "solid" takes it off. */
   dash?: DashStyle
+  /** "brackets" gives a zone four corner brackets in place of its wall and of its dashes; "whole" or null takes them off. A dash laid without this word takes them off too. Any other shape keeps the word. */
+  frame?: 'brackets' | 'whole' | null
   textColor?: ColorInput | 'auto'
   /**
    * The colour of the mark drawn on the shape (the sign of an icon tile, a picture's own drawing): a colour, "auto"
@@ -2399,6 +2401,7 @@ function readShapeStyle(f: Fields | undefined, fail: Fail): Partial<NodeStyle> |
   // A solid outline is said by no word: "solid" takes the field away.
   const dash = f.oneOf('dash', DASHES)
   if (dash !== undefined) style.dash = dash === 'solid' ? undefined : dash
+  readFrame(f, style)
   const textColor = f.color('textColor', { names: LINE_COLORS, auto: true })
   if (textColor !== undefined) style.textColor = textColor
   // null gives a picture back the colours it was drawn in: the field is taken away.
@@ -3844,6 +3847,7 @@ const addShape: Handler = (c, f, scope) => {
   keepIconMode(c, node, style)
   sayRadiusKept(c, node, style)
   sayCornerKept(c, node, style)
+  layFrame(c, node, style)
   sayColumns(c, node)
   takeFile(node, file, c.doc.files, size)
   layLabelAs(c, node, labelAs, 'this shape is not: leave "labelAs" out')
@@ -4135,6 +4139,7 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
     keepIconMode(c, node, style, hadIconMode)
     sayRadiusKept(c, node, style)
     sayCornerKept(c, node, style)
+    layFrame(c, node, style)
     // The style of this operation is on the shape as drawn when it goes into the look again: it is the hand's, and what the batch writes after it is too.
     if (sort) {
       node.style = shapeIntoLook(node, c.doc.settings).style

@@ -1,8 +1,9 @@
 /**
  * THE WORDS OF A ZONE: optional short words on the style of a shape that say how a zone is drawn. Every shape
  * keeps them; a zone answers them. Today there is one, `frame`: `brackets` draws four corner brackets in the
- * place of the wall and of the dashes. Brackets are solid, so the word and `dash` are never laid together: the
- * hand that lays one takes the other off, and a style that says both draws brackets. This file is the one place
+ * place of the wall and of the dashes. Brackets are solid: a hand or an operation that lays the word alone takes
+ * `dash` off, one that lays a dash alone takes the word off, an operation that says both keeps both (as a file
+ * may), and a style that says both draws brackets. This file is the one place
  * that reads the word: the table of the words, the frame that a zone draws, and the hands that lay it and take
  * it off.
  */
@@ -67,4 +68,16 @@ export function withZoneDash<Style extends SaysFrame>(style: Style, dash: ShapeD
   if (!('dash' in whole)) return whole
   const { dash: _taken, ...rest } = whole
   return rest as Style
+}
+
+/**
+ * THE STYLE AS ONE WRITER LEAVES IT who says a dash, the word of the frame, or both in one go, each under its
+ * key: a key with nothing under it takes that word off, a key that is not there says nothing. Brackets alone
+ * take the dash off and a dash alone takes the brackets off, as the two hands above do; brackets with a dash
+ * are both kept as said, as a file may say both.
+ */
+export function withFrameSaid<Style extends SaysFrame>(style: Style, said: SaysFrame): Style {
+  if (!('dash' in said)) return 'frame' in said ? withFrame(style, said.frame) : style
+  const dashed = withZoneDash(style, said.dash)
+  return said.frame === BRACKETS ? { ...dashed, frame: BRACKETS } : dashed
 }

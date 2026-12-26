@@ -801,6 +801,9 @@ drag its shapes onto the drawing. A pack that brings only icons opens in My shap
 while the Library is not on screen. When several packs are new, the card says how many and names the first
 two; a click shows the first.
 
+Where there is no workspace folder, the command still prints the folder and each pack's card, then says
+`There is no workspace folder "<folder>".` and ends with exit code 3.
+
 An install writes each picture as Superglass writes pictures out: its shapes and their colours, and nothing
 else that stood in the file. A picture that is not in the artwork format is written as it is when it is a
 drawing and nothing more: shapes, groups, gradients, clips, masks and parts that are used again, with a

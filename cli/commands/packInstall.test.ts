@@ -348,7 +348,7 @@ describe('superglass pack install', () => {
 
     const gone = path.join(workspace, 'not', 'there')
     const noWorkspace = await install([from, '--dir', gone, '--yes'])
-    expect([noWorkspace.code, noWorkspace.out]).toEqual([EXIT.notFound, ''])
+    expect([noWorkspace.code, noWorkspace.out.split('\n')[0]]).toEqual([EXIT.notFound, `From "${from}":`])
     expect(noWorkspace.err).toContain(`There is no workspace folder "${gone}".`)
     expect(lies(workspace)).toEqual([])
 

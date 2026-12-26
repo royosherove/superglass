@@ -125,7 +125,8 @@ for (const shell of SHELLS) {
     await viewAtRest(page)
     const theirs = await cameraPlace(page)
 
-    // Play: the interface goes away and the camera turns.
+    // Play: the interface goes away and the camera turns. The place at the press is read with no wait, for the message of the view that comes back.
+    const atPlay = await cameraPlace(page)
     await press(page, PLAY, shell.keys)
     await expect.poll(() => ui<boolean>(page, 'showUI')).toBe(false)
     const places = new Set<string>()
@@ -135,7 +136,8 @@ for (const shell of SHELLS) {
     await page.keyboard.press('Escape')
     await expect.poll(() => ui<boolean>(page, 'showUI')).toBe(true)
     await viewAtRest(page)
-    await expect.poll(() => cameraPlace(page)).toBe(theirs)
+    const ownFraming: boolean = await page.evaluate(() => window.__app.bridge.camera.framingIsAutomatic())
+    await expect.poll(() => cameraPlace(page), { message: `the view the person had is back (at the press of Play ${atPlay}; the stage's own framing after the film: ${ownFraming})` }).toBe(theirs)
     await expect(buttons(page)).toHaveText([PLAY, ADD_VIEW, EXPORT])
     if (shell.keys) {
       // The card that comes back has the keyboard on "Play", and Tab walks the card in the order in which it is read.

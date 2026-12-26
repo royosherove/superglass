@@ -9,6 +9,7 @@ import { cornerDrawn, CUT_CORNER, RADIUS_BOUNDS, radiusDrawn, withCorner, withRa
 import type { SaysCorner, SaysRadius } from '../model/radiusWord'
 import { readSankeys } from '../model/sankey'
 import type { Color, DiagramContent, DrawingLook, EdgeStyle, ID, IconMode, NodeItem, NodeStyle, ShapeFont } from '../model/types'
+import { BRACKETS, withFrameSaid, ZONE_WORDS, zoneFrame } from '../model/zoneWords'
 import { DOTS_UP_TO, isLargeDrawing } from '../hoverFlow/large'
 import { standsByDrawing } from './dashesTravel'
 import { GLOW_BOUNDS, HALOS_MOST, glowOf } from './glow'
@@ -134,6 +135,20 @@ export function readLabelMode(f: WrittenCorner, style: Pick<NodeStyle, 'labelMod
     const mode = f.taken('labelMode', (sent) => LABEL_MODES.find((one) => one === sent), refusal)
     if (mode !== undefined) style.labelMode = mode
   }
+}
+
+/** The word of an operation that takes the brackets off. No style keeps it: a zone with no word is whole. */
+const WHOLE = ZONE_WORDS.frame.off
+
+/**
+ * The frame of a zone as an operation writes it: "brackets", laid as written. "whole" and null take the word off
+ * whatever it was, and are written as `undefined` as the corner "round" is. Anything else is no value: refused
+ * by one sentence that names the field and shows nothing of what was sent.
+ */
+export function readFrame(f: WrittenCorner, style: Pick<NodeStyle, 'frame'>): void {
+  const refusal = `"${f.path('frame')}" must be "${BRACKETS}", "${WHOLE}" or null.`
+  const frame = f.isNull('frame') ? WHOLE : f.taken('frame', (sent) => (sent === BRACKETS || sent === WHOLE ? sent : undefined), refusal)
+  if (frame !== undefined) style.frame = frame === BRACKETS ? BRACKETS : undefined
 }
 
 /** The word of an operation that takes the movement of a line away. No style keeps it: a line with no word stands. */
@@ -295,6 +310,22 @@ export function sayCornerKept(to: Answer, node: NodeItem, written: Partial<NodeS
   const drawn = cornerDrawn(node.kind, node.size, node.style)
   if (drawn === undefined) sayCounted(to, 'cut not drawn', node.id, cutNotDrawnSays)
   else if (drawn.size === undefined && cornerRadius(node.kind, node.size.width, node.size.depth) === 0) sayCounted(to, 'cut needs a radius', node.id, cutNeedsRadiusSays)
+}
+
+/** For shapes that keep the brackets that an operation wrote and are no zone. */
+function bracketsNotDrawnSays(shapes: number): string {
+  return `"frame" lays corner brackets on a zone: ${shapes} other ${shapes === 1 ? 'shape keeps' : 'shapes keep'} the word and ${shapes === 1 ? 'draws' : 'draw'} no brackets.`
+}
+
+/**
+ * Lays what an operation wrote of the dash and of the frame of a shape as the row of the dashes lays them:
+ * brackets take a dash off and a dash takes the brackets off, unless the operation wrote both. Says where a
+ * shape keeps the brackets and draws none: it is no zone. Every kind keeps the word, as a file does.
+ */
+export function layFrame(to: Answer, node: NodeItem, written: Partial<NodeStyle> | undefined): void {
+  if (written === undefined) return
+  node.style = withFrameSaid(node.style, written)
+  if (written.frame === BRACKETS && zoneFrame(node.kind, node.style) !== BRACKETS) sayCounted(to, 'brackets not drawn', node.id, bracketsNotDrawnSays)
 }
 
 /** Whether the look of the drawing coloured the fill of this shape: taken out of the look, the shape has another. */

@@ -298,6 +298,9 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   `dashChoices.tsx`, `ZONE_DASH_CYCLE` of `commands/styleOps.ts`), so the row, the bar and the command of a
   connector keep three. One writer, `setZoneDash` of `ui/inspector/edits.ts`, lays brackets or a dash on every
   selected zone through the hands of `zoneWords.ts` in one undo step, and makes no step where no style changes.
+  An operation lays the word by `frame` in the style of a shape: `readFrame` and `layFrame` of `look/fields.ts`,
+  through `withFrameSaid` of `model/zoneWords.ts`, the one helper over `withFrame` and `withZoneDash`; the outline
+  says `corner brackets`.
   While a selected shape is a box, a rounded box or a zone (`answersRadius`), the Design tab shows the row "Corner
   radius" after "Border", over a zone after "Dashes" (`src/ui/inspector/CornerRadiusRow.tsx`, mounted by
   `ShapeColours`): the number that

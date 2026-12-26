@@ -242,6 +242,7 @@ const WAYS: AgentWayTable['ways'] = {
   'style.fontLarger': { op: 'updateShape' },
   'style.fontSmaller': { op: 'updateShape' },
   'style.cycleDash': { op: 'updateConnector' },
+  // The four choices of the zone dashes: style.dash for solid, dashed and dotted, style.frame for the corner brackets.
   'style.zoneDash': { op: 'updateShape' },
   'style.cycleRouting': { op: 'updateConnector' },
   'style.cycleArrows': { op: 'updateConnector' },

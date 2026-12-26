@@ -257,16 +257,26 @@ function isFolder(folder: string): boolean {
 /**
  * The workspace folder that an install writes into: the folder of `--dir`, or the one that a command works on
  * with no server; of a server, its workspace only where the server is on this computer and that folder stands
- * here. The folder itself is never made.
+ * here. The folder itself is never made: where a command with no server works on a folder that does not stand,
+ * `missing` names it.
  */
-export async function workspaceHere(ctx: Context): Promise<string> {
+async function workspaceAsked(ctx: Context): Promise<{ dir: string } | { missing: string }> {
   const where = await resolveWhere(ctx.globals, ctx.io)
   if (where.kind === 'server') {
     if (!onThisComputer(where.client.url) || !isFolder(where.health.workspace)) throw new CliError(INSTALL_SAYS.elsewhere(where.client.url), EXIT.refused)
-    return where.health.workspace
+    return { dir: where.health.workspace }
   }
-  if (!isFolder(where.workspace.dir)) throw new CliError(INSTALL_SAYS.noWorkspace(where.workspace.dir), EXIT.notFound)
-  return where.workspace.dir
+  return isFolder(where.workspace.dir) ? { dir: where.workspace.dir } : { missing: where.workspace.dir }
+}
+
+/** How a command ends where its workspace folder does not stand. */
+const noWorkspace = (folder: string): CliError => new CliError(INSTALL_SAYS.noWorkspace(folder), EXIT.notFound)
+
+/** The workspace folder of `workspaceAsked`; a command that can say nothing without it ends where it does not stand. */
+export async function workspaceHere(ctx: Context): Promise<string> {
+  const asked = await workspaceAsked(ctx)
+  if ('missing' in asked) throw noWorkspace(asked.missing)
+  return asked.dir
 }
 
 /**
@@ -316,6 +326,18 @@ interface Source {
   exactly?: readonly string[]
   /** True where the top of a repository was looked at: its packs are chosen by their numbers. */
   top?: boolean
+}
+
+/**
+ * The list of an install: the line over it, then each folder's packs with its sentences under them; a folder of
+ * which nothing is shown gets no line of its own. `lines` says a pack, and nothing of one that is not shown.
+ */
+function listSaid(head: string, parts: Source['parts'], lines: (pack: ShownPack) => readonly string[]): string {
+  const of = ({ look, under }: Source['parts'][number]): string[] => {
+    const said = [...look.packs.flatMap(lines), ...look.said]
+    return under !== undefined && said.length > 0 ? [under, ...said] : said
+  }
+  return [head, ...parts.flatMap(of)].join('\n')
 }
 
 /** The packs of a folder of this computer. */
@@ -407,7 +429,14 @@ async function install(ctx: Context, args: Parsed, words: readonly string[]): Pr
   // Every pack that was asked for: with no `--only`, the packs of every folder, also those that one look does not
   // take, and a folder that was passed over for a name that cannot be shown: nobody saw what it is.
   const allLookedAt = args.values.only !== undefined || source.parts.every(({ look }) => look.notLookedAt === 0 && look.unseen === 0)
-  const workspace = source.workspace ?? (await workspaceHere(ctx))
+  const here = source.workspace === undefined ? await workspaceAsked(ctx) : { dir: source.workspace }
+  if ('missing' in here) {
+    // Outside a workspace the list still stands on the screen before the sentence that ends the command: each pack
+    // by its card alone, since what an install does with a pack is said of a workspace.
+    if (!ctx.json) ctx.io.out(listSaid(source.head, source.parts, (pack) => (asked.includes(pack) ? cardLinesToInstall(pack.card) : [])))
+    throw noWorkspace(here.missing)
+  }
+  const workspace = here.dir
   // Each pack as it lands in this workspace: an icon set whose id the shelf of its extensions holds is left, and the list says so before the question.
   const landing = new Map(asked.map((pack) => [pack, inWorkspace(workspace, pack)]))
   const parts = source.parts.map((part) => ({ ...part, look: { ...part.look, packs: part.look.packs.map((pack) => landing.get(pack) ?? pack) } }))
@@ -444,12 +473,7 @@ async function install(ctx: Context, args: Parsed, words: readonly string[]): Pr
     const number = numbered && files !== undefined ? `${numberSaid(offered.findIndex((offer) => offer.pack === pack))}. ` : ''
     return [`${number}${head}`, ...under, ...planned.map((line) => `  ${line}`), ...(files === undefined ? [] : [`  ${INSTALL_SAYS.writes(files, pack.row.id)}`]), ...(own === undefined ? [] : [`  ${INSTALL_SAYS.besideOwn(own)}`])]
   }
-  // Each folder's packs with its sentences under them; a folder of which nothing is shown gets no line of its own.
-  const listOf = ({ look, under }: Source['parts'][number]): string[] => {
-    const lines = [...look.packs.filter((pack) => packs.includes(pack)).flatMap(listed), ...look.said]
-    return under !== undefined && lines.length > 0 ? [under, ...lines] : lines
-  }
-  if (!ctx.json) ctx.io.out([source.head, ...parts.flatMap(listOf)].join('\n'))
+  if (!ctx.json) ctx.io.out(listSaid(source.head, parts, (pack) => (packs.includes(pack) ? listed(pack) : [])))
 
   if (dryRun) {
     // After a dry run of addresses that would write a pack: how to install the commit that was shown. The line for a shell

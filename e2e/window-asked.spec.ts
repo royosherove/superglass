@@ -1,15 +1,15 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { PNG } from '../src/model/testing/pictures.ts'
-import { TECH } from '../src/name.mjs'
+import { workspaceOf } from './askedKit.ts'
 import { openApp, savedToTheWorkspace, ui } from './helpers.ts'
 
 /*
  * A program of the person opens a window of the app on their page: the view action "open".
  *
- * No server of the app runs. The workspace is stood in by the page's own routes, as
- * e2e/agent-opens-diagram.spec.ts stands one in: a list of actions is written into the next answer of the
- * stream of its diagram, as the server sends one, and what the page says of it is read from its report.
+ * No server of the app runs. The workspace is stood in by the page's own routes, as e2e/askedKit.ts lays
+ * them: a list of actions is written into the next answer of the stream of its diagram, as the server
+ * sends one, and what the page says of it is read from its report.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -28,50 +28,23 @@ const DIALOGS = [
   ['factoryFolders', 'factoryFolders', 'Open a factory folder'],
 ] as const
 
-/** The workspace: one diagram, every save taken, and the lists of actions that a caller sends to its page. */
-async function workspaceOf(page: Page, place: string, document: object) {
-  const file = { doc: document, revision: 1 }
-  let unsaid: string[] = []
-  const did = new Map<number, string[]>()
-  let requests = 0
+/** The workspace of e2e/askedKit.ts with the factory folders of this file laid over it: it sends the list that opens one window, and counts the folders that the page asks to be drawn. */
+async function workspaceWithFolders(page: Page, place: string, document: object) {
+  const workspace = await workspaceOf(page, place, document)
   let drawn = 0
+  // The factory folders of the workspace: one folder, listed a moment after the window asked for them, and counted where it is asked to be drawn.
   await page.route(
-    (url) => url.pathname.startsWith('/api/'),
+    (url) => url.pathname === '/api/open-factory' || url.pathname.startsWith('/api/open-factory/'),
     (route) => {
-      const request = route.request()
-      const path = new URL(request.url()).pathname
-      if (path === '/api/health') return route.fulfill({ json: { name: TECH.healthName.written } })
-      if (path === '/api/events') return route.fulfill({ contentType: 'text/event-stream', body: `retry: 300\n\nevent: hello\ndata: ${JSON.stringify({ api: 1 })}\n\n` })
-      // The factory folders of the workspace: one folder, listed a moment after the window asked for them, and counted where it is asked to be drawn.
-      if (path === '/api/open-factory') return void setTimeout(() => void route.fulfill({ json: { path: '/srv/factories', folders: [{ name: 'bread-line', files: 3 }], said: [] } }).catch(() => undefined), 300)
-      if (path.startsWith('/api/open-factory/')) drawn += 1
-      const [, written, rest] = /^\/api\/diagrams\/([^/]+)(\/.*)?$/.exec(path) ?? []
-      if (written === undefined || decodeURIComponent(written) !== place || (rest !== undefined && rest !== '/ui' && rest !== '/events')) return route.fulfill({ status: 404, json: { error: 'Not here.' } })
-      if (rest === '/ui') {
-        const report = JSON.parse(request.postData() ?? '{}') as { request?: number; did?: string[] }
-        if (typeof report.request === 'number' && Array.isArray(report.did)) did.set(report.request, report.did)
-        return route.fulfill({ json: {} })
-      }
-      if (rest === '/events') {
-        const lists = unsaid
-        unsaid = []
-        return route.fulfill({ contentType: 'text/event-stream', body: `retry: 300\n\nevent: hello\ndata: ${JSON.stringify({ id: place, revision: file.revision })}\n\n${lists.join('')}` })
-      }
-      if (request.method() === 'GET') return route.fulfill({ json: { document: file.doc, revision: file.revision } })
-      file.doc = JSON.parse(request.postData() ?? '') as object
-      file.revision += 1
-      return route.fulfill({ json: { revision: file.revision, warnings: [], changed: true } })
+      if (new URL(route.request().url()).pathname === '/api/open-factory') return void setTimeout(() => void route.fulfill({ json: { path: '/srv/factories', folders: [{ name: 'bread-line', files: 3 }], said: [] } }).catch(() => undefined), 300)
+      drawn += 1
+      // A folder that is asked to be drawn is answered as the kit answers what it does not hold.
+      return route.fallback()
     },
   )
   return {
     /** Sends the page a list that opens the window `what`, at a place where `at` names one, and answers with what the page says of it. */
-    async opens(what: string, at?: string): Promise<string[]> {
-      const request = ++requests
-      const action = at === undefined ? { type: 'open', what } : { type: 'open', what, at }
-      unsaid.push(`event: ui\ndata: ${JSON.stringify({ id: place, actions: [action], by: 'mcp', revision: file.revision, request })}\n\n`)
-      await expect.poll(() => did.get(request), { timeout: 30_000 }).toBeDefined()
-      return did.get(request)!
-    },
+    opens: (what: string, at?: string): Promise<string[]> => workspace.sends(at === undefined ? { type: 'open', what } : { type: 'open', what, at }),
     /** How often the page asked the server to draw a factory folder. */
     foldersDrawn: (): number => drawn,
   }
@@ -81,7 +54,7 @@ async function workspaceOf(page: Page, place: string, document: object) {
 async function bakery(page: Page) {
   await openApp(page)
   const example = (await page.evaluate(() => JSON.parse(JSON.stringify(window.__app.useDoc.getState().doc)) as never)) as object
-  const workspace = await workspaceOf(page, 'bakery', { ...example, name: 'Bakery', phases: [{ id: 'p_dawn', name: 'Dawn shift' }, { id: 'p_noon', name: 'Noon shift' }] })
+  const workspace = await workspaceWithFolders(page, 'bakery', { ...example, name: 'Bakery', phases: [{ id: 'p_dawn', name: 'Dawn shift' }, { id: 'p_noon', name: 'Noon shift' }] })
   const errors = await openApp(page, 'doc=bakery&mode=2d&app=factory')
   await expect(() => savedToTheWorkspace(page)).toPass({ timeout: 60_000 })
   await page.evaluate((picture) => {

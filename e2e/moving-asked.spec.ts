@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { MOTION_HELD_COMMAND, MOTION_HELD_SWITCHED, MOTION_HELD_TITLE, SYSTEM_REDUCES_MOTION } from '../src/commands/defs/motionHeldWords.ts'
 import { MENU as MENU_WORD } from '../src/factory/words/leanLines.ts'
-import { TECH } from '../src/name.mjs'
+import { workspaceOf } from './askedKit.ts'
 import { openApp, savedToTheWorkspace, settled } from './helpers.ts'
 
 /*
@@ -11,8 +11,8 @@ import { openApp, savedToTheWorkspace, settled } from './helpers.ts'
  * started, frames are drawn again. The sentence of the command of the person stands on the page and its tick
  * under View, Canvas. Where less motion is asked of the browser the answer is the refusal with the reason.
  *
- * No server of the app runs. The workspace is stood in by the routes of the page, as e2e/switch-asked.spec.ts
- * stands one in: a list of actions is written into the next answer of the stream of its diagram, and what the
+ * No server of the app runs. The workspace is stood in by the page's own routes, as e2e/askedKit.ts lays
+ * them: a list of actions is written into the next answer of the stream of its diagram, and what the
  * page says of it is read from its report. Every row by counts of frames and of places.
  */
 
@@ -48,53 +48,9 @@ const weatherStation = () => ({
   edges: Object.fromEntries([joins('wire', 'mast', 'vane', { dash: 'dashed', animate: 'march' }), joins('beacon', 'vane', 'logger', { dash: 'solid', glow: 0.8, animate: 'pulse' })]),
 })
 
-/** The workspace: one diagram, every save counted, and the lists of actions that a caller sends to its page. */
-async function workspaceOf(page: Page, document: object) {
-  const file = { doc: document, revision: 1 }
-  let unsaid: string[] = []
-  const did = new Map<number, string[]>()
-  let requests = 0
-  await page.route(
-    (url) => url.pathname.startsWith('/api/'),
-    (route) => {
-      const request = route.request()
-      const path = new URL(request.url()).pathname
-      if (path === '/api/health') return route.fulfill({ json: { name: TECH.healthName.written } })
-      if (path === '/api/events') return route.fulfill({ contentType: 'text/event-stream', body: `retry: 300\n\nevent: hello\ndata: ${JSON.stringify({ api: 1 })}\n\n` })
-      const [, written, rest] = /^\/api\/diagrams\/([^/]+)(\/.*)?$/.exec(path) ?? []
-      if (written === undefined || decodeURIComponent(written) !== PLACE || (rest !== undefined && rest !== '/ui' && rest !== '/events')) return route.fulfill({ status: 404, json: { error: 'Not here.' } })
-      if (rest === '/ui') {
-        const report = JSON.parse(request.postData() ?? '{}') as { request?: number; did?: string[] }
-        if (typeof report.request === 'number' && Array.isArray(report.did)) did.set(report.request, report.did)
-        return route.fulfill({ json: {} })
-      }
-      if (rest === '/events') {
-        const lists = unsaid
-        unsaid = []
-        return route.fulfill({ contentType: 'text/event-stream', body: `retry: 300\n\nevent: hello\ndata: ${JSON.stringify({ id: PLACE, revision: file.revision })}\n\n${lists.join('')}` })
-      }
-      if (request.method() === 'GET') return route.fulfill({ json: { document: file.doc, revision: file.revision } })
-      file.doc = JSON.parse(request.postData() ?? '') as object
-      file.revision += 1
-      return route.fulfill({ json: { revision: file.revision, warnings: [], changed: true } })
-    },
-  )
-  return {
-    /** Sends the page one list of actions, and answers with what the page says of each. */
-    async sends(...actions: object[]): Promise<string[]> {
-      const request = ++requests
-      unsaid.push(`event: ui\ndata: ${JSON.stringify({ id: PLACE, actions, by: 'mcp', revision: file.revision, request })}\n\n`)
-      await expect.poll(() => did.get(request), { timeout: 30_000 }).toBeDefined()
-      return did.get(request)!
-    },
-    /** How often the drawing was written to the workspace. */
-    saves: (): number => file.revision - 1,
-  }
-}
-
 /** The app in Basic on the weather station, a drawing of the workspace. */
 async function station(page: Page) {
-  const workspace = await workspaceOf(page, weatherStation())
+  const workspace = await workspaceOf(page, PLACE, weatherStation())
   const errors = await openApp(page, `doc=${PLACE}&mode=2d&app=basic`)
   await expect(() => savedToTheWorkspace(page)).toPass({ timeout: 60_000 })
   await page.waitForFunction(() => window.__app.bridge.root!.scene.getObjectByName('edge:beacon') !== undefined)

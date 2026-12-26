@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- An agent or a script can now give a zone corner brackets and take them off:
+  `"frame": "brackets"` in the `style` of the zone, by `addShape`, `updateShape` and `updateWhere`;
+  `"whole"` or `null` takes them off. Dashes that an agent lays on such a zone take the brackets
+  off, as the row "Dashes" of the Design tab does. A zone added with `"dash": "solid"` is solid,
+  also a Trust boundary, which draws dashes by itself. It works in a batch of operations, by the
+  tools of the MCP server and by `superglass apply`. The outline of the diagram says
+  `corner brackets` on the line of such a zone.
+- `superglass pack install <folder>` typed where there is no workspace folder now shows the folder
+  and the card of each pack first, and then says that there is no workspace folder. So a folder
+  that holds view or rule files and no pack tells you there too where they go. Nothing is
+  installed, and the command ends with exit code 3.
 - A drawing saved as a 3D model file (.glb) now shows the corner brackets of a zone as the app does
   in 3D: four low corner pieces with the floor open between them. They follow round and cut corners,
   and a zone that says brackets and a dash shows brackets. The file of a drawing with no such zone
@@ -51,7 +62,6 @@
   the row "Dashes" under Border has a fourth picture, Corner brackets. One press lays them on every
   selected zone and takes its dashes off, and one Undo takes that back. The command "Next zone
   dashes: solid, dashed, dotted, corner brackets" in the list of commands goes round all four.
-  Not yet by an agent.
 - A drawing with cut corners is saved with them. A box, a rounded box and a zone whose style says
   `"corner": "cut"` now have all four corners cut straight in a saved SVG, PDF and PowerPoint
   deck, as in the flat view: the border, the wall and the dashes of a zone, a fill that runs
@@ -99,9 +109,8 @@
   file: `"frame": "brackets"` in the style of a zone. Copy and paste keep them. An arm is a
   quarter of the zone's short side; along the long side of a long zone it is an eighth of that
   side, up to three times the short arm. A bracket is a low kerb, like the dashes, not a piece of
-  wall. Solid, Dashed and Dotted in the row "Dashes" of the Design tab take the brackets off. Not
-  yet: brackets by an agent (dashes that an agent lays on such a zone do not take
-  the brackets off). An older copy of the app and the published
+  wall. Solid, Dashed and Dotted in the row "Dashes" of the Design tab take the brackets off. An
+  older copy of the app and the published
   viewer of embedded diagrams keep the word and draw the usual wall. A drawing whose zones already
   say this word draws brackets from now on, also where they say a dash. A zone with walls not
   shown and a border width of 0 shows no frame, as with dashes.
