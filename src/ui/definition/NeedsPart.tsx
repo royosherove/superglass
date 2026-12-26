@@ -13,6 +13,7 @@ import { Button, Field, IconButton, MenuButton, NumberField, Segmented, Select, 
 import type { MenuItem, SelectOption } from '../kit'
 import { HOW_MANY_ANSWERS, WHO_DECIDES_ANSWERS } from './answers'
 import { Conditions } from './Conditions'
+import { saidOnce } from './gateConditions'
 import { ListField } from './ListField'
 import { FLAG, MOST_COUNT, countSaid, needsShown } from './needs'
 import type { AmountEntry, NeedRow } from './needs'
@@ -66,7 +67,7 @@ const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim().slice
 /** Says a fact to the selected slots; an empty text takes it back. */
 type Say = (fact: string, text: string) => void
 
-/** Says to each selected slot what `next` makes of what it says, in one undo step; a slot of which it makes nothing keeps what it says. */
+/** Says to each selected slot what `next` makes of what it says, a text once to all the slots that take it, in one undo step; a slot of which it makes nothing keeps what it says. */
 type SayEach = (fact: string, next: (said: string) => string | undefined) => void
 
 /** The cross at the end of a need that is said. */
@@ -387,14 +388,14 @@ export function NeedsBody({ nodes }: { nodes: NodeItem[] }) {
   const sayEach: SayEach = (fact, next) => {
     const says = nodes.flatMap((node) => {
       const text = next(node.factory?.facts?.[fact] ?? '')
-      return text === undefined ? [] : [{ node, text }]
+      return text === undefined ? [] : [{ node, fact, text }]
     })
     if (says.length === 0) return
     const store = useDoc.getState()
     const opened = !store.inGesture()
     if (opened) store.begin()
     try {
-      for (const { node, text } of says) sayToSlots([node], map, fact, text)
+      for (const once of saidOnce(says)) sayToSlots(once.nodes, map, once.fact, once.text)
     } finally {
       if (opened) useDoc.getState().commit()
     }

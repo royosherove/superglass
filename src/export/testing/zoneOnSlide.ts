@@ -94,7 +94,7 @@ export async function zoneOnSlides(doc: ArchDocument, { name, radius: says, turn
 }
 
 /** How far outside the round wall of a zone that stands this wide and deep a point lies, `x` in from its west edge and `y` under its north edge: nothing or less where it is inside. */
-function outsideWall({ width, depth }: ZoneOnSlide['stands'], radius: number, x: number, y: number): number {
+export function outsideWall({ width, depth }: ZoneOnSlide['stands'], radius: number, x: number, y: number): number {
   const [fromSide, fromEnd] = [Math.min(x, width - x), Math.min(y, depth - y)]
   if (fromSide < 0 || fromEnd < 0) return Math.max(-fromSide, -fromEnd)
   if (fromSide >= radius || fromEnd >= radius) return 0

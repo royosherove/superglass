@@ -1084,8 +1084,8 @@ corner, in 2D and in 3D: `{ "op": "updateShape", "shape": "n1", "style": { "titl
 or `null` takes the tab off; on a round zone or a pill the tab is cut to the floor of the zone; over a
 picture on the floor the tab is solid, in the colour of the canvas; a zone with cut corners or turned by
 anything but quarter turns keeps the word and shows its title in the corner with no tab, and so does every
-zone zoomed far out and where names face the camera; a saved SVG, PDF and 3D model file show the tab too,
-see-through, as they draw no picture on a floor, and a deck shows the title in the corner with no tab;
+zone zoomed far out and where names face the camera; a saved SVG, PDF, 3D model file and PowerPoint deck
+show the tab too, see-through, as they draw no picture on a floor;
 any other shape keeps
 the word and draws no tab, and a warning says how many; `get_diagram` says it back as `title on a tab`;
 `fillFrom` and `fillTo`, a gradient: the fill runs from the first colour into the second, each a

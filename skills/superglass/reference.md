@@ -13,6 +13,7 @@
 - [In the app: the agent chat](#in-the-app-the-agent-chat)
 - [Shapes: kinds](#shapes-kinds)
 - [Shapes: the concept catalogue](#shapes-the-concept-catalogue)
+- [A factory definition: slots and what they need](#a-factory-definition-slots-and-what-they-need)
 - [Coordinates, sizes and layout](#coordinates-sizes-and-layout)
 - [Export options](#export-options)
 - [Reading a diagram: the outline](#reading-a-diagram-the-outline)
@@ -605,6 +606,75 @@ after the service), forty at the most; `--search "iam policy"` finds IAM's Permi
 emoji counts as two). A short word is not an id: `"concept":
 "S3"` is refused with `Did you mean "aws-simple-storage-service"?`, and so is a guess such as `"aws-s3"`.
 A part written as people call it, such as `"IAM policy"`, is refused with the id of its icon first.
+
+---
+
+## A factory definition: slots and what they need
+
+A factory definition says what each place of a software factory needs, with no product chosen for it yet.
+You draw it with the shapes of the pack Abstract bindings: the card `abstract-definition`, seven stations
+(`abstract-station-intake`, `abstract-station-specify`, `abstract-station-build`, `abstract-station-verify`,
+`abstract-station-accept`, `abstract-station-release`, `abstract-station-learn`), five gates
+(`abstract-gate-spec`, `abstract-gate-merge`, `abstract-gate-deploy`, `abstract-gate-production-action`,
+`abstract-gate-binding-change`) and `abstract-slot` for every other slot.
+
+**What is what.** The card is the shape `abstract-definition`, and its label names the factory. A slot is any
+other shape of the pack, or any shape that says `is`. A shape that says `check` is a standing check and no slot.
+
+**What a shape says.** A shape says things as facts: `"factory": { "facts": { "is": "file-storage" } }` in
+`addShape` and `updateShape`, each value a text. A slot's facts go by these names: `is`, `kind`, `about`,
+`arity`, `per`, `prefer`, `holds`, `without`, `admit`, `key`. `is` says what the slot stands for by an id of
+the app's map of slots, as `file-storage`; a station or a gate of the pack says it by its shape. A need is a
+fact named `needs.` and the key of the need: `needs.max-wait`. On the card the facts are `factory`, `revision`,
+`prefer` and, for a need that holds for every slot, `constraints.` and its key: `constraints.max-duration`.
+`facts` in `updateShape` replaces the whole map of the shape: send the facts that stay with the one that you
+change.
+
+**How a value is written.** Write a flag as `true` or `false`, a count as a whole number (`4`), an amount as a
+number and its unit (`2 h`), a word as it stands (`in-repo`) and a list in square brackets
+(`[linux-x64, macos]`).
+
+**The room of a shape.** A shape holds 24 facts at the most; the name of a fact has 40 letters at the most and
+its value 200.
+
+**Which connector says what.** A `connect` from a station to a gate or to the next station says the order of
+the line. A `connect` from a form's slot into its station says that the station takes that form of work. A
+`connect` with `"factory": { "role": "uses" }` says that the slot it leaves uses the slot it enters. A slot
+that is no station, gate or form belongs to the platform on a layer named Platform, else where the map puts
+what it is, else to the product.
+
+**Who decides at a gate.** A gate says who decides in `needs.mode`: `human-approves`, `human-on-exception` or
+`automated`. A gate that does not say it is left out of the file. Each condition for asking a person is a fact
+by its number, from 1: `needs.exception-rule.1` with a value such as `{ when: change-size, above: 400 lines }`.
+
+**The file.** No command and no tool writes the file: a person saves it in the app with the command "Save the
+definition as a file", and its name ends `.definition.yaml`. What the file leaves out is said to that person
+under the rows of the slot that it is about. A saved file opens as a drawing again: see `new --from <file>` in
+the row of `new` under "The command line" and `fromFile` in the row of `create_diagram` under "The MCP tools".
+Two examples come with the app, `abstract-one-station` and `abstract-factory`: `create_diagram` takes each as
+`example`.
+
+**A small definition to copy.** These operations draw a made-up factory whole: the card, three stations and a
+gate along the line, one form, one slot of the platform that Build uses and one slot of the product; the app
+saves it as a file of 6 slots and 1 form with nothing left out.
+
+```json
+[
+  { "op": "addShape", "id": "card", "concept": "abstract-definition", "label": "Seed library", "position": { "x": 0, "z": -300 } },
+  { "op": "addShape", "id": "intake", "concept": "abstract-station-intake", "label": "Intake", "position": { "x": 0, "z": 0 }, "factory": { "facts": { "needs.max-wait": "2 h" } } },
+  { "op": "addShape", "id": "specify", "concept": "abstract-station-specify", "label": "Specify", "position": { "x": 300, "z": 0 }, "factory": { "facts": { "needs.spec-location": "in-repo", "needs.questions-max": "4" } } },
+  { "op": "addShape", "id": "merge", "concept": "abstract-gate-merge", "label": "Merge gate", "position": { "x": 600, "z": 0 }, "factory": { "facts": { "needs.mode": "human-approves", "needs.audit-trail": "true" } } },
+  { "op": "addShape", "id": "build", "concept": "abstract-station-build", "label": "Build", "position": { "x": 900, "z": 0 }, "factory": { "facts": { "needs.max-attempts": "2" } } },
+  { "op": "addShape", "id": "requests", "concept": "abstract-slot", "label": "Requests", "position": { "x": 0, "z": 300 }, "factory": { "facts": { "is": "intake-direct-request" } } },
+  { "op": "addShape", "id": "runtime", "concept": "abstract-slot", "label": "Runtime", "position": { "x": 900, "z": 300 }, "factory": { "facts": { "is": "platform-isolated-runtime", "needs.platforms": "[linux-x64, macos]" } } },
+  { "op": "addShape", "id": "photos", "concept": "abstract-slot", "label": "Seed photos", "position": { "x": 450, "z": 300 }, "factory": { "facts": { "is": "file-storage", "needs.file-locking": "true" } } },
+  { "op": "connect", "from": "intake", "to": "specify" },
+  { "op": "connect", "from": "specify", "to": "merge" },
+  { "op": "connect", "from": "merge", "to": "build" },
+  { "op": "connect", "from": "requests", "to": "intake" },
+  { "op": "connect", "from": "build", "to": "runtime", "factory": { "role": "uses" } }
+]
+```
 
 ---
 

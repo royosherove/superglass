@@ -7,6 +7,7 @@ import type { ArchDocument, ID } from '../../model/types'
 import { FACTORY_LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import { MIXED_WORD } from '../factory/build/panel/fields'
+import { setFact } from '../factory/build/panel/shapeRows'
 import { choose, click, enter, entries, key, leave, mount, prepare, type, undoSteps, unmountAll } from '../factory/build/panel/testkit'
 import { PART } from '../inspector/partNames'
 import { PartBody } from '../inspector/PartBody'
@@ -24,6 +25,11 @@ import { ADD, ADD_A_CONDITION, ADD_A_NEED, ANOTHER_NEED, DO_NOT_ADD, HOW_MANY, K
 vi.mock('../../definition/map', async (original) => {
   const real = await original<typeof import('../../definition/map')>()
   return { ...real, loadMap: vi.fn(real.loadMap) }
+})
+
+vi.mock('../factory/build/panel/shapeRows', async (original) => {
+  const real = await original<typeof import('../factory/build/panel/shapeRows')>()
+  return { ...real, setFact: vi.fn(real.setFact) }
 })
 
 /** A merge gate and two durable stores, each a plain shape that says what it is and what its team is; a shape that says nothing; the card; and the pack's own shape of a merge gate, which says nothing yet. */
@@ -958,5 +964,113 @@ describe('several slots', () => {
     enter(text('Egress cost'), '0.01 USD per GB')
     choose(list(HOW_MANY), 'Split by share')
     for (const id of ['store', 'second']) expect([facts(id)?.['needs.egress-cost'], facts(id)?.arity], id).toEqual(['0.01 USD per GB', 'split'])
+  })
+})
+
+describe('a word of a list and a unit picked again are said once to all the slots that take the same text', () => {
+  type Facts = Record<string, string>
+  const OPS = 'gate-production-action'
+  const ACTIONS = 'needs.allowed-actions'
+  const WAIT = 'needs.max-wait'
+  const NAME = 'Allowed actions'
+  const gate = (facts: Facts = {}): Facts => ({ is: OPS, 'needs.mode': 'automated', ...facts })
+  /** The gates of a made-up dairy, each by its id: a plain shape with its facts, or the pack's own shape of the gate, which says nothing yet. */
+  const dairy = (gates: Record<ID, Facts | undefined>) => {
+    unmountAll()
+    const made = createDocument('Dairy')
+    const layerId = made.layers[0].id
+    for (const [id, said] of Object.entries(gates)) made.nodes[id] = { ...createNode({ id, layerId, label: id }), ...(said ? { factory: { facts: said } } : { concept: `abstract-${OPS}` }) }
+    act(() => useDoc.getState().setDocument(made))
+  }
+  /** The facts of each gate, key for key in their order. */
+  const ends = (ids: ID[]) => ids.map((id) => JSON.stringify(Object.entries(facts(id) ?? {})))
+  /** What the store was asked: how many shapes, which fact, what text. */
+  const asked = () => vi.mocked(setFact).mock.calls.map(([to, fact, said]) => [to.length, fact, said])
+
+  it(
+    '400 gates that say one list alike: a word added is one call of the store with 400 shapes and a word crossed is one, each in one undo step, and one Undo gives every gate back',
+    async () => {
+      const ids = Array.from({ length: 400 }, (_, at) => `vat-${at}`)
+      dairy(Object.fromEntries(ids.map((id) => [id, gate({ [ACTIONS]: '[rollback, restart]' })])))
+      await show(...ids)
+      const before = ends(ids)
+      const steps = undoSteps()
+      vi.mocked(setFact).mockClear()
+      addTo(NAME, 'scale')
+      expect([asked(), undoSteps() - steps]).toEqual([[[400, ACTIONS, '[rollback, restart, scale]']], 1])
+      act(() => useDoc.getState().undo())
+      expect(ends(ids)).toEqual(before)
+      vi.mocked(setFact).mockClear()
+      click(chipCrosses(NAME)[0])
+      expect([asked(), undoSteps() - steps]).toEqual([[[400, ACTIONS, '[restart]']], 1])
+      act(() => useDoc.getState().undo())
+      expect(ends(ids)).toEqual(before)
+    },
+    120_000,
+  )
+
+  it('gates whose longest waits are four different numbers: a unit picked again is four calls, one for each number, and each gate keeps its own number', async () => {
+    const hours = [2, 4, 6, 8]
+    const ids = Array.from({ length: 8 }, (_, at) => `vat-${at}`)
+    dairy(Object.fromEntries(ids.map((id, at) => [id, gate({ [WAIT]: `${hours[at % 4]} h` })])))
+    await show(...ids)
+    const steps = undoSteps()
+    vi.mocked(setFact).mockClear()
+    choose(list('Longest wait'), TIME_WORDS.d)
+    expect([asked(), undoSteps() - steps]).toEqual([hours.map((number) => [2, WAIT, `${number} d`]), 1])
+    expect(ids.map((id) => facts(id)?.[WAIT])).toEqual(ids.map((_, at) => `${hours[at % 4]} d`))
+  })
+
+  it('gates of which half lack a word: the word is said last in each that lacks it, by one call for each different list that is said', async () => {
+    const lists = { a: '[rollback, restart]', b: '[restart, rollback]', c: '[restart]', d: '[rollback]', e: '[rollback]', f: '[scale]' }
+    const ids = Object.keys(lists)
+    dairy(Object.fromEntries(Object.entries(lists).map(([id, said]) => [id, gate({ [ACTIONS]: said })])))
+    await show(...ids)
+    const steps = undoSteps()
+    vi.mocked(setFact).mockClear()
+    addTo(NAME, 'restart')
+    expect(ids.map((id) => facts(id)?.[ACTIONS])).toEqual(['[rollback, restart]', '[restart, rollback]', '[restart]', '[rollback, restart]', '[rollback, restart]', '[scale, restart]'])
+    expect([asked(), undoSteps() - steps]).toEqual([[[2, ACTIONS, '[rollback, restart]'], [1, ACTIONS, '[scale, restart]']], 1])
+  })
+
+  it('a shape of the pack among them that has not said what it is says it with the first word said on it, in the same undo step', async () => {
+    dairy({ a: gate({ [ACTIONS]: '[rollback]' }), b: gate({ [ACTIONS]: '[rollback]' }), packed: undefined })
+    await show('a', 'b', 'packed')
+    const steps = undoSteps()
+    vi.mocked(setFact).mockClear()
+    addTo(NAME, 'restart')
+    expect(asked()).toEqual([[2, ACTIONS, '[rollback, restart]'], [1, 'is', OPS], [1, ACTIONS, '[restart]']])
+    expect([ends(['packed']), undoSteps() - steps]).toEqual([[JSON.stringify([['is', OPS], [ACTIONS, '[restart]']])], 1])
+  })
+
+  it('every slot ends with the facts, key for key in their order, that it gets when it is said alone: slots that differ, a shape that says nothing yet, a slot with no room for one fact more, and the last word crossed', async () => {
+    const full = Object.fromEntries([['is', OPS], ...Array.from({ length: FACTORY_LIMITS.facts - 1 }, (_, at) => [`fact ${at}`, 'x'])]) as Facts
+    const differ = { a: gate({ [ACTIONS]: '[rollback]', team: 'Whey' }), b: gate({ team: 'Curd', [ACTIONS]: '[scale, rollback]' }), c: gate({ [ACTIONS]: '[restart]' }), packed: undefined, full }
+    const last = { a: gate({ [ACTIONS]: '[rollback]', team: 'Whey' }), b: { is: OPS, [ACTIONS]: 'rollback' } }
+    /** Adds the word where the row lets it: a slot that says it already, or has no room, is left. */
+    const adds = () => {
+      if (!labels().includes(NAME) && addButton()?.disabled) return
+      if (!labels().includes(NAME)) pickFromList(NAME)
+      if (addWord(NAME).disabled) return
+      click(addWord(NAME))
+      if (listRow('restart')) click(listRow('restart')!)
+      else key(document.activeElement!, 'Escape')
+    }
+    const crosses = () => click(chipCrosses(NAME)[0])
+    for (const [gates, change] of [[differ, adds], [last, crosses]] as const) {
+      const ids = Object.keys(gates)
+      dairy(gates)
+      await show(...ids)
+      change()
+      const together = ends(ids)
+      dairy(gates)
+      for (const id of ids) {
+        unmountAll()
+        await show(id)
+        change()
+      }
+      expect(together).toEqual(ends(ids))
+      expect(together).not.toEqual(ids.map((id) => JSON.stringify(Object.entries((gates as Record<ID, Facts | undefined>)[id] ?? {}))))
+    }
   })
 })

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- When you drag the slider of a playback in Record, the data flow now shows the packets of that
+  moment at their places on the connectors, and the line above the flow bar counts them. Press
+  `Play` or Space and those same packets travel on. In a text field of the side panel, Space types
+  a blank during a playback and the playback runs on.
+- The agent skill says how to draw a factory definition: which shapes are the card, the stations,
+  the gates and a slot, how a shape says what it is and what it needs, which connectors say the
+  line, a form and a use, and how the file is saved and opened again. It ends with a list of
+  operations to copy that draws a small definition whole. The part is in `reference.md` of the skill,
+  under "A factory definition: slots and what they need". To get it into a skill that you installed
+  before: `superglass skill install --force`.
+- A zone that shows its title on a tab keeps the tab in a PowerPoint deck too. The slide holds the
+  tab as a shape of its own under the title, in the colour of the zone, and it turns with a zone
+  that is turned a quarter. PowerPoint sets the words in its own font, so the tab may end a little
+  before or past the title.
 - An agent can say where a run starts and where it ends. `startPoint` and `endPoint` of `addShape`,
   `updateShape` and the `set` of `updateWhere` take `true` or `false`, and `null` in an update takes
   the word off again: the shape is then what the drawing reads. The outline says the word back on the
@@ -94,7 +108,7 @@
   before each turn, says four things more: that a zone took corner brackets for its wall or a tab
   for its title, and that a shape took a prompt or the inks of a shell, or gave one of them up.
 - A zone that shows its title on a tab keeps the tab when you save the diagram as SVG, PDF or a
-  3D model file. A PowerPoint deck still shows the title in the corner, with no tab.
+  3D model file.
 - A new Terminal shows its commands and their answers in two colours: each command in the text
   colour with a green `$`, each answer in grey. To set this by hand, select a text or a note in
   the monospace font and open the list of commands: `Colours: By kind` gives it the two colours

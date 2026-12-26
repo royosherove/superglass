@@ -32,7 +32,7 @@ import {
   tightBox,
 } from './pptxSlide'
 import type { LineProps, Mapping, Seat, ShapeName, Slide, SlideLink, TextOptions } from './pptxSlide'
-import { BRACKETS_ROLE, canCapRadius, cornerLength, DASHES_ROLE, LABEL_PAD, WALL_ROLE } from './symbols'
+import { BRACKETS_ROLE, canCapRadius, cornerLength, DASHES_ROLE, LABEL_PAD, TAB_ROLE, WALL_ROLE } from './symbols'
 import type { FlatImage, FlatKey, FlatLabel, FlatPart, FlatShape, FlatZoneSign } from './types'
 
 /**
@@ -88,8 +88,8 @@ function adjustment(units: number, m: Mapping): number {
  * whose own text would turn with it: there the name is a level text box over the shape.
  */
 function addPreset(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink | null): void {
-  // A freeform holds its own text by its box and not clear of its corners: the title of a zone whose corners are cut is a level text box too.
-  const own = shape.rotation || (shape.kind === 'zone' && cutBody(shape)) ? null : shape.label
+  // A freeform holds its own text by its box and not clear of its corners, and a plate lies where the flat shapes laid the title: the title of such a zone is a level text box too.
+  const own = shape.rotation || (shape.kind === 'zone' && laidAsFlat(shape)) ? null : shape.label
   addPresetBody(slide, shape, own, m, link)
   if (shape.label && !own) addTextBox(slide, shape, shape.kind === 'zone' ? levelTitle(shape, shape.label) : shape.label, m, `${singleLine(shape.name)} (label)`, link)
 }
@@ -100,8 +100,7 @@ function addPreset(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink |
  * again: there both stand as in a zone that says no radius, where the text of its rounded rectangle begins.
  */
 function arcTaken(zone: FlatShape): number {
-  // A zone whose corners are cut is no rounded rectangle on a slide: its sign and its title stay where the flat shapes laid them.
-  if (cutBody(zone)) return 0
+  if (laidAsFlat(zone)) return 0
   // The corner that the flat shapes laid by: at most half the short side of what a part of a large drawing keeps of the zone.
   const radius = radiusDrawn('zone', { width: zone.width, depth: zone.height }, { radius: cornerLength(zone.radius) })
   const plain = zoneTitle({ width: 0, fontSize: 0 })
@@ -130,7 +129,7 @@ const ROUND_RECT_TEXT_INSET = 1 - Math.SQRT1_2
  * where the text of the rectangle begins, inside its wall.
  */
 function heldIn(zone: FlatShape): number {
-  if (cutBody(zone)) return 0
+  if (laidAsFlat(zone)) return 0
   return ROUND_RECT_TEXT_INSET * rounderThanOwn(radiusDrawn('zone', { width: zone.width, depth: zone.height }, { radius: cornerLength(zone.radius) }))
 }
 
@@ -188,6 +187,20 @@ function cutBody(shape: FlatShape): FlatPart | undefined {
   return cutDrawn(shape.kind, shape.width, shape.height, shape.radius) === undefined ? undefined : shape.parts.find((part) => part.role === 'body')
 }
 
+/** The plate under the title of a zone that shows its title on a tab, as the flat shape draws it. Nothing where the zone draws no tab. */
+function tabPlate(zone: FlatShape): FlatPart | undefined {
+  return zone.parts.find((part) => part.role === TAB_ROLE)
+}
+
+/**
+ * Whether the sign and the title of a zone stay on a slide where the flat shapes laid them. A zone whose corners
+ * are cut is no rounded rectangle there, and the plate of a tab lies under the title as the flat shapes laid it:
+ * neither is moved to where a rounded rectangle would begin its own text.
+ */
+function laidAsFlat(zone: FlatShape): boolean {
+  return cutBody(zone) !== undefined || tabPlate(zone) !== undefined
+}
+
 /** A body whose corners are cut, as one freeform with what the preset of the shape would bear: its name, its fill, its line and, as its own text, `label`. */
 function addCutBody(slide: Slide, shape: FlatShape, body: FlatPart, base: TextOptions, label: FlatLabel | null, m: Mapping, link: SlideLink | null): void {
   const box = tightBox(body.path)
@@ -218,6 +231,7 @@ function addPresetBody(slide: Slide, shape: FlatShape, label: FlatLabel | null, 
       // The title begins after the sign that the zone wears before it. Asked with no radius: a rounded rectangle
       // of a slide holds its own text clear of its corners.
       const title = zoneTitle({ width, fontSize: label?.fontSize ?? 0 }, shape.sign ? 2 * shape.sign.radius : 0)
+      addZoneTab(slide, shape, m, link)
       addZoneWall(slide, shape, m, link)
       if (cut) addCutBody(slide, shape, cut, base, null, m, link)
       else
@@ -272,6 +286,26 @@ export function freeformPoints(path: readonly PathCommand[], origin: Pt, m: Mapp
     else points.push({ x: px(c.x), y: py(c.y), curve: { type: 'cubic', x1: px(c.x1), y1: py(c.y1), x2: px(c.x2), y2: py(c.y2) } })
   }
   return points
+}
+
+/**
+ * The plate under the title of a zone that shows its title on a tab, under the wall and the floor of the zone: one
+ * closed freeform with no line, as strong as the flat shape paints it. A plate that a slide would write with no
+ * width or no depth is left out: the title stands without it.
+ */
+function addZoneTab(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink | null): void {
+  const tab = tabPlate(shape)
+  if (!tab) return
+  const box = tightBox(tab.path)
+  const frame = frameOf(shape, box, m)
+  if (!(frame.w > 0 && frame.h > 0)) return
+  const options: PptxGenJS.ShapeProps = {
+    ...frame,
+    objectName: `${singleLine(shape.name)} (${tab.role})`,
+    fill: fillOf(shape, tab.fill, tab.fillOpacity),
+    points: freeformPoints(tab.path, { x: box.minX, y: box.minY }, m),
+  }
+  addLinkedShape(slide, FREEFORM, options, link)
 }
 
 /** A zone's wall seen from above, under the zone's own frame: its band as one freeform with a hole, as strong as the stage paints the wall. */

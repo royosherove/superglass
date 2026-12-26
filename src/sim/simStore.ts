@@ -398,7 +398,8 @@ useLiveFeed.subscribe((state, prev) => {
 let sinceStats = 0
 let wasAnimating = false
 
-function publishStats(): void {
+/** The readout of the flow reads the counts of the simulation as they stand now. */
+export function publishStats(): void {
   sinceStats = 0
   useSim.setState({ stats: readStats(useSim.getState().playing) })
 }

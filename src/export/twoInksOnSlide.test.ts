@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
 import { officialArtReady } from '../art'
 import { shellInksOn } from '../look/labelInks'
@@ -12,9 +11,10 @@ import { buildFlatDiagram } from './flat/build'
 import { addLabelText, hex } from './flat/pptxSlide'
 import type { Slide } from './flat/pptxSlide'
 import type { FlatLabel } from './flat/types'
-import { buildPptx, loadPptxGen } from './pptx'
+import { loadPptxGen } from './pptx'
 import { lettersOf, slideObjects } from './testing/filesRead'
 import type { SlideObject } from './testing/filesRead'
+import { paragraphsIn, slidesIn, slidesOf } from './testing/slideParagraphs'
 
 /*
  * A label that the stage draws in two inks, on a slide: a run of text a stretch, each with its colour, whichever
@@ -133,32 +133,6 @@ describe('a slide of a label that says the inks of a shell', () => {
     ])
   })
 })
-
-/** The XML of every slide of a deck. */
-async function slidesIn(deck: ArrayBuffer): Promise<string[]> {
-  const zip = await JSZip.loadAsync(deck)
-  const slides = Object.keys(zip.files).filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name))
-  return Promise.all(slides.map((name) => zip.files[name].async('string')))
-}
-
-/** The XML of every slide of the deck of a drawing. */
-const slidesOf = async (doc: ArchDocument): Promise<string[]> => slidesIn(await (await buildPptx(doc)).arrayBuffer())
-
-const RUN = /<a:(r|fld)\b[^>]*>.*?<\/a:\1>/gs
-const PROPERTIES = /<a:pPr\b[^>]*\/>|<a:pPr\b[^>]*>.*?<\/a:pPr>/gs
-/** The properties of a paragraph twice with no run between them, or behind a run with no run after them. */
-const PROPERTIES_WITHOUT_A_RUN = /\{P\}\{P\}|\{R\}\{P\}(?!\{R\})/
-const EMPTY_TEXT = /<a:t><\/a:t>|<a:t\/>/
-
-/**
- * How many paragraphs and runs these slides hold, and the paragraphs among them that no slide may hold: one
- * that says its properties with no run to follow them where it has runs, and one with a run of no text.
- */
-function paragraphsIn(slides: string[]): { paragraphs: number; runs: number; unsound: string[] } {
-  const all = slides.flatMap((slide) => slide.match(/<a:p>.*?<\/a:p>/gs) ?? [])
-  const unsound = all.filter((paragraph) => EMPTY_TEXT.test(paragraph) || PROPERTIES_WITHOUT_A_RUN.test(paragraph.replace(RUN, '{R}').replace(PROPERTIES, '{P}')))
-  return { paragraphs: all.length, runs: all.reduce((sum, paragraph) => sum + (paragraph.match(RUN)?.length ?? 0), 0), unsound }
-}
 
 type Inks = ReturnType<typeof inksOf>
 type Paragraphs = [colour: string, words: string][][]

@@ -1,8 +1,8 @@
 import type { ID } from '../model/types'
 import { flowEngine, forgetParkedRuns, swapParkedRuns, syncFlowTopology, wakeScene } from '../sim/runtime'
-import { restoreFlow, snapshotFlow, useSim } from '../sim/simStore'
+import { publishStats, restoreFlow, snapshotFlow, useSim } from '../sim/simStore'
 import type { FlowSnapshot, SimState } from '../sim/simStore'
-import { playsAfter, TAKE_CONTROLS_MOST } from './take'
+import { countAt, playsAfter, TAKE_CONTROLS_MOST, TAKE_MOST_MS } from './take'
 import type { At, FlowControl, FlowMoment, TakeFlow } from './take'
 
 /**
@@ -19,9 +19,14 @@ import type { At, FlowControl, FlowMoment, TakeFlow } from './take'
  * are held from the loan to its end and are theirs again after it, as a run that compares equal (the simulation
  * copies a run that it takes back). The take's run at the press goes on the stage, and what was asked of the
  * flow is asked of the simulation itself at its time: the store's own Stop and burst speak to the person and
- * let go of what is set aside. Time is not moved here: the stage's one clock of the flow steps the flow of the
- * take as it steps any, by the frames of a replay and by the pictures of a film.
+ * let go of what is set aside. From one moment to the next, time is not moved here: the stage's one clock of the
+ * flow steps the flow of the take as it steps any, by the frames of a replay and by the pictures of a film. A
+ * moment that is asked for by its time alone is reckoned from the press: the simulation is handed the time
+ * between the controls of the take, as a film of the take hands it picture by picture.
  */
+
+/** The latest moment of a take that the flow is brought to: the longest take, and a second for the frame that ended it. */
+const MOMENT_MOST_MS = TAKE_MOST_MS + 1000
 
 type Heard = Pick<SimState, 'play' | 'pause' | 'stop' | 'burst'>
 
@@ -95,6 +100,12 @@ export interface FlowLoan {
    * that are no part of what is played: they may have moved the connectors under the packets.
    */
   lay: (moment: FlowMoment, anew?: boolean) => void
+  /**
+   * The flow of the stage is the take's as it stood `ms` after the press, with its packets at their places: the
+   * run of the press, each control up to then at its time, and the time between them handed to the simulation.
+   * The same whatever was laid before. The readout of the flow counts the packets of that moment.
+   */
+  bring: (ms: number) => void
   /** The replay stands, or goes on: under one that stands the flow of the stage is off, and gone on it is as the take says at the moment last laid. */
   stand: (stands: boolean) => void
   /** The flow is the person's again. With `theirs` false another drawing has come: its flow is left as it stands. */
@@ -128,21 +139,56 @@ export function lendFlow(flow: TakeFlow): FlowLoan {
     given = 0
     takeTurns(flow.playing)
   }
-  const give = (control: FlowControl): void => {
+  /** Asks of the simulation what a control of the take asked of the flow. */
+  const ask = (control: FlowControl): void => {
     if (control.kind === 'burst') sendBurst(control.from, control.alone)
     else if (control.kind === 'stop') {
       syncFlowTopology()
       flowEngine.reset()
       forgetParkedRuns()
     } else if (control.kind === 'play' && flowEngine.pristine) flowEngine.reset()
+  }
+  const give = (control: FlowControl): void => {
+    ask(control)
     // The stage is turned at a control alone: a flow that stopped at a shape in between stands until the take plays it on.
     takeTurns(playsAfter(control))
+  }
+  /**
+   * Hands the simulation time of the take in one step, which handles what falls in it in the order of its time:
+   * the whole flow where the take plays, else what was sent to travel alone. A flow in which nothing flowed is handed none.
+   */
+  const pass = (seconds: number): void => {
+    if (!(seconds > 0)) return
+    if (plays) flowEngine.step(seconds)
+    else if (!flowEngine.pristine) flowEngine.stepLive(seconds)
   }
   turn(false)
   return {
     lay: (moment, anew = false) => {
       if (anew || given < 0 || moment.given < given) fromPress()
       for (; given < moment.given; given += 1) give(flow.controls[given].is)
+    },
+    bring: (ms) => {
+      const moment = Math.min(ms, MOMENT_MOST_MS)
+      const upTo = countAt(flow.controls, moment)
+      fromPress()
+      let at = 0
+      /** Time goes on to `to`, never back and never past the moment, whatever time a control says. */
+      const passTo = (to: number): void => {
+        const next = Math.min(Math.max(to, at), moment)
+        pass((next - at) / 1000)
+        at = next
+      }
+      for (; given < upTo; given += 1) {
+        const control = flow.controls[given]
+        passTo(control.ms)
+        ask(control.is)
+        plays = playsAfter(control.is)
+      }
+      passTo(moment)
+      // The stage is turned once, as the take says at the moment, and wakes; the readout is told last.
+      takeTurns(plays)
+      publishStats()
     },
     stand: (stands) => {
       still = stands

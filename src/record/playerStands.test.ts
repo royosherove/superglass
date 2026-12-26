@@ -329,6 +329,46 @@ describe('the keys of a replay that stands and is pulled', () => {
     expect([heard, ended]).toEqual([[], 2])
   })
 
+  /** A thing of the page that is no part of the replay: a field that takes typed text, or a control that takes none. */
+  function ofThePage(kind: 'input' | 'textarea' | 'edited in place' | 'tick' | 'select'): HTMLElement {
+    const thing = document.createElement(kind === 'edited in place' ? 'p' : kind === 'tick' ? 'input' : kind)
+    if (kind === 'edited in place') thing.setAttribute('contenteditable', 'true')
+    if (kind === 'tick') thing.setAttribute('type', 'checkbox')
+    document.body.append(thing)
+    stops.push(() => thing.remove())
+    return thing
+  }
+
+  it.each(['input', 'textarea', 'edited in place'] as const)('Space in a field that takes typed text is the field\'s own, held down too: it reaches the page, turns nothing and ends nothing (%s)', (kind) => {
+    const field = ofThePage(kind)
+    const replay = begin(personOnStage('changed'))
+    const heard: boolean[] = []
+    const hears = (event: KeyboardEvent): void => void heard.push(event.repeat)
+    window.addEventListener('keydown', hears)
+    stops.push(() => window.removeEventListener('keydown', hears))
+    const blanks = [key(' '), key(' ', { repeat: true }), key(' ', { repeat: true })]
+    for (const blank of blanks) field.dispatchEvent(blank)
+    expect([blanks.map((blank) => blank.defaultPrevented), heard, replay.stands(), stood, ended]).toEqual([[false, false, false], [false, true, true], false, [], 0])
+    field.dispatchEvent(key('a'))
+    expect(ended).toBe(1)
+  })
+
+  it.each(['tick', 'select'] as const)('Space on a control of the page that takes no typed text turns the replay and reaches nobody (%s)', (kind) => {
+    const control = ofThePage(kind)
+    const replay = begin(personOnStage('changed'))
+    const blank = key(' ')
+    control.dispatchEvent(blank)
+    expect([replay.stands(), stood, blank.defaultPrevented, ended]).toEqual([true, [true], true, 0])
+  })
+
+  it('Space in a field that takes typed text ends a replay that is stepped by its caller, as on the page', () => {
+    const field = ofThePage('input')
+    const replay = play(personOnStage('changed'), { stepped: true, ended: () => void (ended += 1) })
+    const blank = key(' ')
+    field.dispatchEvent(blank)
+    expect([ended, blank.defaultPrevented, replay?.at(150)]).toEqual([1, true, false])
+  })
+
   it('Space ends a replay that is stepped by its caller and stands nothing there; its doors of standing and pulling do nothing', () => {
     const take = personOnStage('changed')
     const replay = play(take, { stepped: true, ended: () => void (ended += 1), stood: (stands) => void stood.push(stands) })

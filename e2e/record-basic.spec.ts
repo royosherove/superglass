@@ -29,12 +29,42 @@ test.afterEach(({ page }) => forgetKeptTakes(page))
 /** The first shape of the drawing. */
 const firstShape = (page: Page) => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes)[0])
 /** Where the stage has the shape, and how far the camera is zoomed in: what a replay is seen by. */
-const seen = (page: Page, id: string) =>
-  page.evaluate((shape) => {
-    const { useDoc, bridge } = window.__app
-    const { x, z } = useDoc.getState().doc.nodes[shape].position
-    return { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, zoom: Math.round(bridge.camera.getZoomPercent()) }
-  }, id)
+type Sight = { x: number; z: number; zoom: number }
+/** What the page notes of a replay for `shownInReplay`. */
+type Noted = { replayShown: Sight[] }
+
+/**
+ * What the stage shows of the shape now. With `inReplay` the page also notes it at every frame from now on while
+ * a replay runs, wherever it differs from the frame before, and stops when that replay has ended.
+ */
+const seen = (page: Page, id: string, inReplay = false) =>
+  page.evaluate(
+    ([shape, watch]) => {
+      const { useDoc, useUI, bridge } = window.__app
+      const now = (): Sight => {
+        const { x, z } = useDoc.getState().doc.nodes[shape].position
+        return { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, zoom: Math.round(bridge.camera.getZoomPercent()) }
+      }
+      if (!watch) return now()
+      const shown: Sight[] = ((window as unknown as Noted).replayShown = [])
+      let ran = false
+      const look = (): void => {
+        const runs = useUI.getState().exporting
+        if (ran && !runs) return
+        ran = runs
+        const sight = now()
+        if (runs && JSON.stringify(sight) !== JSON.stringify(shown.at(-1))) shown.push(sight)
+        requestAnimationFrame(look)
+      }
+      look()
+      return now()
+    },
+    [id, inReplay] as const,
+  )
+/** Before a replay is started: a moment of a take may stand for less time than lies between two looks from outside the page, so the page itself looks. */
+const watchReplay = (page: Page, id: string) => seen(page, id, true)
+/** What the replay showed since `watchReplay`, in the order it was shown. */
+const shownInReplay = (page: Page) => page.evaluate(() => (window as unknown as Noted).replayShown)
 
 /** Everything of the person that a replay leaves as it was, as one text; the drawing itself is kept in the page to be held by its identity. */
 const person = (page: Page) =>
@@ -110,15 +140,17 @@ test('Record stands after “Basic”; a take of a dragged shape and a zoom play
   expect(JSON.parse(before)).toMatchObject({ itself: true, steps: 1, dirty: true, held: false, look: ['2d', expect.any(String), false] })
 
   // Play: the first moment is the press, then the shape stands where it was dragged to under the first zoom, then the zoom comes.
+  await watchReplay(page, shape)
   await corner(page).getByRole('button', { name: PLAY }).click()
-  expect(await seen(page, shape)).toEqual(atPress)
   expect(JSON.parse(await person(page))).toMatchObject({ itself: false, steps: 1, held: true, look: ['2d', expect.any(String), true] })
-  await expect.poll(() => seen(page, shape)).toEqual(dragged)
-  await expect.poll(() => seen(page, shape)).toEqual(zoomed)
   expect(await reads(page)).toEqual([STOP, PAUSE, DISCARD])
 
   // The take ends by itself: the drawing, Undo, the mark, the view, the selection and the browser's keys are the person's.
   await expect.poll(() => reads(page), { timeout: 30_000 }).toEqual(HELD)
+  const shown = await shownInReplay(page)
+  expect(shown[0]).toEqual(atPress)
+  expect(shown).toContainEqual(dragged)
+  expect(shown.at(-1)).toEqual(zoomed)
   await viewAtRest(page)
   expect(await person(page)).toBe(before)
 

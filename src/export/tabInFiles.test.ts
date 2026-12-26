@@ -288,10 +288,13 @@ describe('a saved PDF of a zone with its title on a tab', () => {
 })
 
 describe('a deck of a zone with its title on a tab', () => {
-  it('lays the objects of the same zone without the word: a slide shows the title in the corner', async () => {
+  it('lays the plate before the objects of the same zone without the word, and the title as a text box of its own after them', async () => {
     const plain = court()
     const [withTab, without] = [await slideObjects(onTab(plain)), await slideObjects(plain)]
-    expect(withTab.map(lettersOf)).toEqual(without.map(lettersOf))
+    const ofCourt = (objects: typeof withTab) => objects.filter(({ name }) => name.startsWith('Court'))
+    expect(ofCourt(withTab).map(({ name }) => name)).toEqual([`Court (${TAB_ROLE})`, ...ofCourt(without).map(({ name }) => name), 'Court (label)'])
+    // The wall is written to the letter as without the word.
+    expect(lettersOf(ofCourt(withTab)[1])).toBe(lettersOf(ofCourt(without)[0]))
   })
 })
 

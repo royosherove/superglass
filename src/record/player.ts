@@ -1,9 +1,10 @@
+import { isTextInput } from '../commands/registry'
 import type { ArchDocument, CameraPose } from '../model/types'
 import { bridge } from '../scene/bridge'
 import { beforeGesture, keptNow, previewHeld, stillOnStage, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { samePose, stateAt, STILL_FLOW } from './take'
-import type { Take, TakeLook } from './take'
+import type { FlowMoment, Take, TakeLook } from './take'
 import { lendFlow } from './takeFlow'
 import { lookingOf, notYet, shownOfHead } from './takeLooking'
 import type { Looking } from './takeLooking'
@@ -128,6 +129,16 @@ function isPlainSpace(event: Event): boolean {
   return event instanceof KeyboardEvent && event.key === ' ' && !(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
 }
 
+/**
+ * Whether the event is in a field that takes typed text: an input of text, a textarea, a thing that is edited
+ * in place. A select takes none. The attribute is asked beside the page's own answer, which not every page gives.
+ */
+function isInATextField(event: Event): boolean {
+  const { target } = event
+  if (!(target instanceof HTMLElement) || target instanceof HTMLSelectElement) return false
+  return isTextInput(target) || target.closest('[contenteditable]:not([contenteditable="false"])') !== null
+}
+
 /** The event reaches nobody else and the browser does nothing for it. */
 function spend(event: Event): void {
   event.preventDefault()
@@ -177,7 +188,8 @@ function spendRepeats(): void {
  * are after the hearing until the key is let go. `spares` says of a key or a press that it is of the hearer's
  * own buttons, where only what a button takes goes on: a chord there would run on a state of the take; and of
  * the hearer's own track, where the keys that move a track go on, held down too. With `space`, a plain Space
- * ends nothing: it is handed to `space` and spent, wherever the keyboard is but on a button of the hearer's own.
+ * ends nothing: it is handed to `space` and spent, wherever the keyboard is but on a button of the hearer's own
+ * and in a field that takes typed text, where it goes on to the field as the blank that it types, held down too.
  */
 export function hearEnds(end: () => void, spares?: (event: Event) => boolean, space?: () => void): () => void {
   let hears = true
@@ -185,8 +197,9 @@ export function hearEnds(end: () => void, spares?: (event: Event) => boolean, sp
     const key = event instanceof KeyboardEvent ? event.key : null
     if (key !== null && HOLDS.has(key)) return
     if (isOfATrack(event) && spares?.(event)) return
-    if (event instanceof KeyboardEvent && event.repeat) return spend(event)
     const turns = space !== undefined && isPlainSpace(event)
+    if (turns && isInATextField(event)) return
+    if (event instanceof KeyboardEvent && event.repeat) return spend(event)
     if (!(turns && isOnATrack(event)) && isOfAButton(event) && spares?.(event)) return
     if (turns) {
       space()
@@ -246,8 +259,6 @@ export function play(take: Take, { now = () => performance.now(), spares, ended,
   let pulling = false
   /** The moment that a pull asked for and no frame has laid yet. */
   let asked: number | null = null
-  /** The moment last laid: a pull to an earlier one starts the data flow of the take anew. */
-  let laidAt = 0
   /** The state of the take that the stage shows, and the object that stands for it in the store. */
   let shown: ArchDocument = found
   let onStage: ArchDocument = found
@@ -319,9 +330,8 @@ export function play(take: Take, { now = () => performance.now(), spares, ended,
   /** The moment of the take that the replay is at, which may lie past its end. */
   const reached = (): number => (runs() ? from + now() - since : from)
 
-  const show = (ms: number, anew: boolean): void => {
+  const show = (ms: number, flowTo: (moment: FlowMoment) => void): void => {
     const moment = stateAt(take, ms)
-    laidAt = ms
     // The rest of looking goes on with a state as with a look: the store's keepers turn it under a new state.
     const turned = moment.state !== shown || moment.look !== looked
     if (moment.state !== shown) {
@@ -342,7 +352,7 @@ export function play(take: Take, { now = () => performance.now(), spares, ended,
     }
     if (again > 0) again -= 1
     // After the state and show only: the flow runs on the connectors that the stage of the take shows now.
-    flow.lay(moment.flow, anew)
+    flowTo(moment.flow)
   }
 
   const end = (): void => {
@@ -375,11 +385,13 @@ export function play(take: Take, { now = () => performance.now(), spares, ended,
     }
   }
 
-  const at = (ms: number, anew = false): boolean => {
+  /** Shows the take at `ms`, at the most its end; `flowTo` brings the flow of the stage there. False where the replay is over. */
+  const shows = (ms: number, flowTo: (moment: FlowMoment, ms: number) => void): boolean => {
     if (over) return false
     try {
+      const within = Math.min(ms, take.length)
       // Asked before a state is laid and after: a state goes on the stage in the bracket of the replay alone.
-      if (holds()) show(Math.min(ms, take.length), anew)
+      if (holds()) show(within, (moment) => flowTo(moment, within))
       if (!holds()) end()
     } catch (error) {
       console.error('The replay of a take ended by an error', error)
@@ -387,6 +399,9 @@ export function play(take: Take, { now = () => performance.now(), spares, ended,
     }
     return !over
   }
+
+  /** The moment that the clock of the replay or its caller reached: the flow is handed what the take asked of it since the moment before. */
+  const at = (ms: number, anew = false): boolean => shows(ms, (moment) => flow.lay(moment, anew))
 
   /** The next frame of the page is asked for where the replay runs or a pull waits, and none is asked for yet. */
   const wake = (): void => {
@@ -399,7 +414,8 @@ export function play(take: Take, { now = () => performance.now(), spares, ended,
     if (asked !== null) {
       const ms = asked
       asked = null
-      if (!at(ms, ms < laidAt)) return
+      // A moment that was pulled to came by no clock: the flow is brought there whole, its packets at their places.
+      if (!shows(ms, (_, within) => flow.bring(within))) return
     } else if (runs()) {
       const ms = reached()
       if (!at(ms)) return
