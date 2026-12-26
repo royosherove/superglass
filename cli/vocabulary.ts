@@ -42,6 +42,9 @@ export const GLOW_IS = `over ${GLOW_BOUNDS.least} up to ${GLOW_BOUNDS.most} (how
 /** What the corner radius of the style of a shape is, said after its name. */
 export const RADIUS_IS = `over ${RADIUS_BOUNDS.least} up to ${RADIUS_BOUNDS.most} (how round the corners of a box, a rounded box or a zone are, in the units of its size; any other kind keeps the word and draws no round corner; null or 0 takes it off)`
 
+/** What the word for the corners of the style of a shape is, said after its name. */
+export const CORNER_IS = 'cut|round (cut: the corners of a box, a rounded box or a zone are cut straight, as wide as its radius; any other kind keeps the word; round or null takes it off)'
+
 /** What the three words of a gradient do in the style of a shape, said after their names: the directions and what each word lays. */
 export const SHAPE_GRADIENT_IS = `${FILL_DIRECTIONS.join('|')} (a gradient from fillFrom into fillTo, each a colour as fill takes it; fillTo alone starts at the colour the shape has, fillTo: null makes one colour again; ${FILL_OF_A_GRADIENT})`
 
@@ -51,7 +54,7 @@ export const CANVAS_GRADIENT_IS = `backgroundFrom, backgroundTo, backgroundDirec
 /** Where a rule of updateWhere finds a shape that has a gradient: said beside the word fill of a rule. */
 const FOUND_BY_THE_MIDDLE = 'a shape with a gradient is found by the middle of its two colours'
 
-const SHAPE_STYLE = 'style {fill, fillFrom, fillTo, fillDirection: ' + SHAPE_GRADIENT_IS + ', stroke, strokeWidth, textColor, markColor (the colour of the sign on an icon tile or a picture, as the toolbar\'s "Mark colour" sets it: a colour, "auto" for the ink that reads on the fill, null for the picture\'s own colours), fontSize, bold, italic, opacity, glow: ' + GLOW_IS + ', radius: ' + RADIUS_IS + ', font: mono|none (mono: the words of a text shape or a note in a monospace font, so that columns line up; none: the usual font again), iconMode: mono|none (how the shape\'s icon is drawn, as "Icons in one colour" sets it: mono for one colour, its sign in one ink on the shape\'s own fill; none for the icon as it was made; the ink is markColor where the shape has one, else the ink that reads on its fill), dash: dashed|dotted|solid (the outline in dashes or in dots: a zone is then a frame of dashes with no wall, any other shape keeps the word and draws its solid outline; solid takes the word off)}'
+const SHAPE_STYLE = 'style {fill, fillFrom, fillTo, fillDirection: ' + SHAPE_GRADIENT_IS + ', stroke, strokeWidth, textColor, markColor (the colour of the sign on an icon tile or a picture, as the toolbar\'s "Mark colour" sets it: a colour, "auto" for the ink that reads on the fill, null for the picture\'s own colours), fontSize, bold, italic, opacity, glow: ' + GLOW_IS + ', radius: ' + RADIUS_IS + ', corner: ' + CORNER_IS + ', font: mono|none (mono: the words of a text shape or a note in a monospace font, so that columns line up; none: the usual font again), iconMode: mono|none (how the shape\'s icon is drawn, as "Icons in one colour" sets it: mono for one colour, its sign in one ink on the shape\'s own fill; none for the icon as it was made; the ink is markColor where the shape has one, else the ink that reads on its fill), dash: dashed|dotted|solid (the outline in dashes or in dots: a zone is then a frame of dashes with no wall, any other shape keeps the word and draws its solid outline; solid takes the word off)}'
 const SHAPE_FLOW = 'flow {role: auto|source|process|sink, rate, delay, routing: random|all|roundRobin}'
 /** What the app does with the state of a shape: the end of what the help and the MCP tool say of `state`. */
 export const STATE_KEPT_AND_DRAWN =

@@ -139,7 +139,7 @@ describe('view: zoom, a step sideways, a layer as an area, the zoom kept', () =>
   })
 
   it('names every field in its refusal of an unknown one, and of an action with none', () => {
-    expect(refused({ type: 'view', tilt: 3 })).toContain('unknown field "tilt". Fields here: "mode", "preset", "fit", "layers", "keepZoom", "saved", "pose", "zoom", "pan", "orbit", "projection", "phase", "theme", "waits", "spotlight", "evenPresenting".')
+    expect(refused({ type: 'view', tilt: 3 })).toContain('unknown field "tilt". Fields here: "mode", "preset", "fit", "layers", "keepZoom", "saved", "pose", "zoom", "pan", "orbit", "projection", "phase", "theme", "waits", "spotlight", "moving", "evenPresenting".')
     expect(refused({ type: 'view' })).toContain('give at least one of "mode", "preset", "fit", "layers", "saved", "pose", "zoom", "pan", "orbit", "projection" and "phase".')
   })
 })

@@ -103,7 +103,7 @@ describe('the three verbs of the view command that turn a switch of the page', (
 
 describe('the help of the view command', () => {
   it('names the three verbs before present in its usage, each in a row of its own, in lines no wider than 106 letters', () => {
-    expect(viewCommand.usage).toContain('|breakpoint|theme|waits|spotlight|present|')
+    expect(viewCommand.usage).toContain('|breakpoint|theme|waits|spotlight|moving|present|')
     const from = viewCommand.help.indexOf('\n  theme dark|light')
     const rows = viewCommand.help.slice(from, viewCommand.help.indexOf('\n  present [next|back|first|<n>|end]')).split('\n').slice(1)
     expect(from).toBeGreaterThan(0)

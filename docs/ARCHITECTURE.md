@@ -295,6 +295,9 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   `ShapeColours`): the number that
   the file holds or, where it says none, the corner of the kind, "Mixed" where the shapes differ, and "Remove"
   while one says a radius, each in one undo step through `withRadius` on the shapes of those kinds alone;
+  between the two a pair of pictures chooses round or cut corners, one undo step a press, through `withCorner`
+  and `withRoundCorner` of `model/radiusWord.ts`; `corner` in the style of `addShape`, `updateShape` and
+  `updateWhere` goes through `withCorner` alone (`readCorner` of `look/fields.ts`), and its round takes any word off;
   after a 0 that left a plain rounded box round, one line under the row names the shape with square corners,
   and after a 0 that left a zone round the line says the number that gives a zone square corners.
 - Connector routes: `geometry/routing.ts` → `getRoutes(doc): Map<edgeId, RoutedEdge>` (memoised per document

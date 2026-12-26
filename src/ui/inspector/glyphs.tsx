@@ -42,6 +42,15 @@ export function DashGlyph({ dash }: { dash: DashStyle }) {
   )
 }
 
+/** One corner of a shape, round as an arc or cut straight as a chord: wide enough for the two to lie nearly 3 px apart at the 16 px of a button. */
+export function CornerGlyph({ cut = false }: { cut?: boolean }) {
+  return (
+    <Glyph>
+      <path d={cut ? 'M3 21v-4L17 3h4' : 'M3 21v-4A14 14 0 0 1 17 3h4'} />
+    </Glyph>
+  )
+}
+
 /** A line of that width, among the widths the bar offers: thin enough and thick enough to be told apart at 16 px. */
 export function WidthGlyph({ width }: { width: number }) {
   return (

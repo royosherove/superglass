@@ -35,8 +35,8 @@ const MARKS = String.fromCodePoint(0x1b, 0x202e, 0x200b, 0)
 const TAKEN: ReadonlyArray<Record<string, unknown>> = [{ theme: 'dark' }, { theme: 'light' }, { waits: true }, { waits: false }, { spotlight: true }, { spotlight: false }]
 
 describe('a view action that turns a switch of the page of the person', () => {
-  it('names the three words', () => {
-    expect(SWITCH_WORDS).toEqual(['theme', 'waits', 'spotlight'])
+  it('names the three words, and the fourth behind them', () => {
+    expect(SWITCH_WORDS).toEqual(['theme', 'waits', 'spotlight', 'moving'])
   })
 
   it.each(TAKEN)('takes %j alone, as the one action of its list', (word) => {

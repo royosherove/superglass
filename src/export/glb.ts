@@ -17,6 +17,7 @@ import { marksWritten } from './flat/symbols'
 import type { FlatBand } from './flat/types'
 import { modelMesh, solidMesh } from './glbModel'
 import { modelsInHand } from './modelsInHand'
+import { lineInMono, measureMono, monoFontCss, monoNameWords } from './monoWords'
 import type { ModelsInHand } from './modelsInHand'
 import { pairInSpace, pairReach, pulledBack } from './pairInSpace'
 import type { PairEnd } from './pairInSpace'
@@ -43,7 +44,7 @@ import { labelWords } from '../model/noteDocPlain'
 import { radiusDrawn } from '../model/radiusWord'
 import { sheetOutline } from '../model/sheetPlace'
 import { connectorTextSize } from '../model/textSize'
-import type { ArchDocument, EdgeItem, ID, Layer, NodeItem, Vec3 } from '../model/types'
+import type { ArchDocument, EdgeItem, ID, Layer, NodeItem, ShapeFont, Vec3 } from '../model/types'
 import { CELL_PIXELS, paintMark, PLATE_SHARE } from '../scene/cornerMarks/markPaint'
 import { seatOnStage } from '../scene/cornerMarks/markRules'
 import { layoutEdge } from '../scene/edges/layout'
@@ -64,7 +65,7 @@ import {
   floatingLabelWidth,
 } from '../scene/nodes/labelLayout'
 import { STACK_STEP, stackRank } from '../scene/nodes/stacking'
-import { fitScale, fontVariant, LINE_HEIGHT, MIN_FIT } from '../scene/nodes/textFit'
+import { fitScale, fontVariant, LINE_HEIGHT, lineHeightOf, MIN_FIT } from '../scene/nodes/textFit'
 import { layerSheet, stackSheet } from '../scene/stage/sheets/sheetBox'
 import { barSeat } from '../ui/connectors/look/barFacing'
 
@@ -182,6 +183,11 @@ export interface LabelSpec {
    * no colour of a plate, the picture keeps the room of that plate and nothing is painted behind the words.
    */
   plateShape?: { padX: number; padY: number; radius: number }
+  /**
+   * Said where the words stand in the monospace font: upright, each line as wide as its characters by the one
+   * advance of the font. Absent: the usual font.
+   */
+  font?: ShapeFont
 }
 
 export interface PaintedLabel {
@@ -234,6 +240,7 @@ function loadLabelFonts(): Promise<void> {
 }
 
 function labelFont(spec: LabelSpec, pixels: number): string {
+  if (spec.font === 'mono') return monoFontCss(spec.bold, pixels)
   return `${spec.italic ? 'italic ' : ''}${spec.bold ? 700 : 500} ${pixels}px "${LABEL_FAMILY}", "Arial Narrow", Arial, sans-serif`
 }
 
@@ -263,19 +270,25 @@ function wrapLines(text: string, fits: (line: string) => boolean): string[] {
   return lines
 }
 
+/** Words in the monospace font without the white space around them; a no-break space is a column and stays. */
+const withoutSpaceAround = (words: string): string => words.replace(/^[^\S\u00a0]+|[^\S\u00a0]+$/g, '')
+
 export function createLabelPainter(): LabelPainter {
   const measuring = document.createElement('canvas').getContext('2d')
   return (spec) => {
-    const text = spec.text.trim()
+    const mono = spec.font === 'mono'
+    const text = mono ? withoutSpaceAround(spec.text) : spec.text.trim()
     if (!measuring || !text || !(spec.fontSize > 0)) return null
     let resolution = LABEL_RESOLUTION
     const layout = () => {
       const fontPixels = spec.fontSize * resolution
       measuring.font = labelFont(spec, fontPixels)
+      // The room of words in the monospace font is reckoned: a canvas measures with whatever font it has by now.
+      const widthOf = (line: string) => (mono ? measureMono(line, fontPixels, spec.bold, false) : measuring.measureText(line).width)
       const limit = Math.max(fontPixels, spec.maxWidth * resolution)
-      const lines = wrapLines(text, (line) => measuring.measureText(line).width <= limit)
-      const widest = Math.max(1, ...lines.map((line) => measuring.measureText(line).width))
-      const lineHeight = fontPixels * LINE_HEIGHT
+      const lines = wrapLines(text, (line) => widthOf(line) <= limit)
+      const widest = Math.max(1, ...lines.map(widthOf))
+      const lineHeight = fontPixels * lineHeightOf(text, spec.font)
       // Room for italic overhang and antialiasing; a plate has the margins of the stage's floating labels.
       const edge = (spec.plateEdge?.width ?? 0) * resolution
       const shape = spec.plateShape
@@ -667,7 +680,7 @@ interface BuiltLabel {
 function labelMesh(kit: Kit, spec: LabelSpec, name: string, standing = false): BuiltLabel | null {
   if (!kit.paint) return null
   // Labels with the same words and the same look are one picture in the file, however many shapes carry them.
-  const key = JSON.stringify([spec.text, spec.fontSize, spec.bold, spec.italic, spec.color, String(spec.maxWidth), spec.align, spec.plate, spec.plateEdge, spec.plateShape, standing])
+  const key = JSON.stringify([spec.text, spec.fontSize, spec.bold, spec.italic, spec.color, String(spec.maxWidth), spec.align, spec.plate, spec.plateEdge, spec.plateShape, standing, spec.font])
   let shared = kit.labels.get(key)
   if (shared === undefined) {
     const painted = kit.paint(spec)
@@ -889,12 +902,16 @@ function buildLabel(
   const face = artwork?.art.label === 'face' ? artFaceSpot(artwork.parts.relief, size, fontSize) : null
   // A name on the face of a picture is read against the picture's body, not against the diagram's background.
   const color = face && style.textColor === 'auto' ? inkFor(style.fill) : resolveTextColor(node, kit.background)
-  const text = { text: words, bold, italic, color }
+  const mono = monoNameWords(node) || null
+  // In the monospace font the words keep their columns, stand upright and begin at one left edge, as on the stage.
+  const text: Pick<LabelSpec, 'text' | 'bold' | 'italic' | 'color' | 'font'> =
+    mono === null ? { text: words, bold, italic, color } : { text: mono, bold, italic: false, color, font: 'mono' }
+  const align = mono === null ? 'center' : 'left'
   const labelName = `${name} label`
   const placement = kind === 'text' || face ? 'face' : KINDS[kind].labelPlacement
 
   if (placement === 'below') {
-    const label = labelMesh(kit, { ...text, fontSize, maxWidth: captionWidth(size), align: 'center' }, labelName)
+    const label = labelMesh(kit, { ...text, fontSize, maxWidth: captionWidth(size), align }, labelName)
     if (!label) return []
     at(label.mesh, 0, LIFT, depth / 2 + CAPTION_GAP - label.padY + label.depth / 2)
     return [label.mesh]
@@ -918,7 +935,7 @@ function buildLabel(
       ...text,
       fontSize,
       maxWidth: floatingLabelWidth(size, fontSize),
-      align: 'center',
+      align,
       plate: style.fill,
       plateEdge: edge > 0 ? { color: resolveStroke(node, kit.background), width: edge } : undefined,
     }
@@ -936,8 +953,8 @@ function buildLabel(
   // On the top face (free text: on the sheet), shrunk to fit the room the shape leaves, never below 60%.
   const box = face ?? faceLabelBox(kind, size, fontSize)
   const paint = (scale: number) =>
-    labelMesh(kit, { ...text, fontSize: fontSize * scale, maxWidth: box.maxWidth, align: 'center' }, labelName)
-  let scale = fitScale(words, fontSize, box.maxWidth, box.maxHeight, fontVariant(bold, italic))
+    labelMesh(kit, { ...text, fontSize: fontSize * scale, maxWidth: box.maxWidth, align }, labelName)
+  let scale = fitScale(text.text, fontSize, box.maxWidth, box.maxHeight, fontVariant(bold, text.italic), text.font)
   let label = paint(scale)
   // The estimate does not know the real letter widths; when the painted text still comes out too tall, step down once more.
   if (label && Number.isFinite(box.maxHeight) && label.textHeight > box.maxHeight + 0.5 && scale > MIN_FIT + 1e-3) {
@@ -1402,6 +1419,9 @@ function ribbonMesh(kit: Kit, band: FlatBand, way: readonly Vec3[], name: string
   return mesh
 }
 
+/** Whether the label of a connector is painted in the monospace font, by the rule of the flat files. */
+const saysMono = (edge: EdgeItem): boolean => lineInMono(edge, edge.label.trim())
+
 /**
  * A connector: its line as a tube (cut into dashes or beads for the dashed styles), its arrowheads and its
  * label, laid out exactly as the stage lays them out. A band of a Sankey (`band`: what the saved flat files hold
@@ -1427,6 +1447,7 @@ function buildEdge(kit: Kit, edge: EdgeItem, route: RoutedEdge, sheets: readonly
           align: 'center',
           plate: noPlate ? undefined : plate,
           plateShape: { padX: EDGE_LABEL.padX, padY: EDGE_LABEL.padY, radius: EDGE_LABEL.cornerRadius },
+          ...(saysMono(edge) && { font: 'mono' as const }),
         },
         `${name} label`,
       )
@@ -1520,6 +1541,22 @@ function bandsInFile(doc: ArchDocument, layers: readonly Layer[], isShown: (node
   return new Map([...bands].map((id) => [id, laid.get(id) ?? null]))
 }
 
+/** Which shapes the file shows: all of them, or those that "Show only" leaves in sight. */
+function shownBy(options: GlbOptions): (nodeId: ID) => boolean {
+  const shown = options.shownNodeIds && options.shownNodeIds.length > 0 ? new Set(options.shownNodeIds) : null
+  return (nodeId) => shown === null || shown.has(nodeId)
+}
+
+/** True where a shape or a connector that the file shows has its words painted in the monospace font. */
+function paintsMonoWords(doc: ArchDocument, options: GlbOptions): boolean {
+  const isShown = shownBy(options)
+  const layers = new Set(doc.layers.filter((layer) => layer.visible).map((layer) => layer.id))
+  return (
+    Object.values(doc.nodes).some((node) => layers.has(node.layerId) && isShown(node.id) && labelWords(node).trim() !== '' && Boolean(monoNameWords(node))) ||
+    visibleEdges(doc).some((edge) => isShown(edge.source.nodeId) && isShown(edge.target.nodeId) && saysMono(edge))
+  )
+}
+
 export function buildModel(
   doc: ArchDocument,
   options: GlbOptions = {},
@@ -1542,8 +1579,7 @@ export function buildModel(
   const withSheets = options.sheets ?? doc.settings.showLayerPlanes
   // "Show only": what is out of sight on the stage is left out of the model. The sheets and the base keep the
   // size they have on the stage, which reads the whole diagram and not what is shown.
-  const shown = options.shownNodeIds && options.shownNodeIds.length > 0 ? new Set(options.shownNodeIds) : null
-  const isShown = (nodeId: ID) => shown === null || shown.has(nodeId)
+  const isShown = shownBy(options)
   const root = new THREE.Group()
   // The model is of the diagram that is open on the stage, so it carries that diagram's name.
   root.name = plainName(openDiagramName(doc), 'Diagram')
@@ -1665,6 +1701,9 @@ export async function buildGlb(doc: ArchDocument, options: GlbOptions = {}): Pro
   const inBrowser = typeof document !== 'undefined'
   const withText = inBrowser && options.labels !== false
   if (withText) await loadLabelFonts()
+  // A canvas never waits for a font: the two cuts of the monospace font are asked before a label is painted.
+  // Their loader comes late, with a file that says such words: the small model of a diagram inside never asks it.
+  if (withText && paintsMonoWords(doc, options)) await (await import('./glbMonoFonts')).loadMonoCanvasFonts()
   const pictures = inBrowser ? await loadPictures(doc, options.shownNodeIds) : new Map<string, HTMLImageElement>()
   const models = await modelsInHand(Object.values(doc.nodes), doc.files)
   const marks = withText ? await paintedMarks(doc) : null

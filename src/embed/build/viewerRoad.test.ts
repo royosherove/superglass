@@ -60,6 +60,11 @@ describe('the road of the viewer through the sources', () => {
     expect(road.filter((file) => file.includes('GLTFExporter'))).toEqual([])
   })
 
+  it('takes with the 3D export no font of the flat files, no painter of their pictures and no data of a font', () => {
+    const ofFonts = ['src/export/glbMonoFonts.ts', 'src/export/flat/raster.ts', 'src/export/flat/fonts.ts', 'src/export/flat/fontData.ts']
+    expect(road.filter((file) => ofFonts.includes(file))).toEqual([])
+  })
+
   it('leaves out a late part that the build cuts and every file that a stand-in stands for', () => {
     expect(road.filter((file) => file.startsWith('src/tutorials/lessons/') || Object.hasOwn(SWAPPED_OUT, file))).toEqual([])
   })

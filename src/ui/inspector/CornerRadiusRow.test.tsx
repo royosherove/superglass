@@ -15,7 +15,7 @@ import { useDoc } from '../../store/docStore'
 import { ROW_WORDS } from '../shapeColours/words'
 import { CornerRadiusRow } from './CornerRadiusRow'
 import ROW_SOURCE from './CornerRadiusRow.tsx?raw'
-import { CORNER_RADIUS, CORNER_RADIUS_OF_SHAPES, drawnLessSays, REMOVE_CORNER_RADIUS, SQUARE_ZONE_SAYS, squareCornersSay } from './cornerRadiusWords'
+import { CORNER_RADIUS, CORNER_RADIUS_OF_SHAPES, CUT_NEEDS_RADIUS, drawnLessSays, MIXED_CORNERS, REMOVE_CORNER_RADIUS, SQUARE_ZONE_SAYS, squareCornersSay } from './cornerRadiusWords'
 import WORDS_SOURCE from './cornerRadiusWords.ts?raw'
 import { ShapeColours } from './shapeBodies'
 
@@ -253,6 +253,8 @@ describe('the row "Corner radius" of the Design tab', () => {
     expect(drawnLessSays().length).toBeLessThanOrEqual(48)
     expect(squareCornersSay(KINDS.box.name).length).toBeLessThanOrEqual(48)
     expect(SQUARE_ZONE_SAYS.length).toBeLessThanOrEqual(48)
+    expect(MIXED_CORNERS.length).toBeLessThanOrEqual(48)
+    expect(CUT_NEEDS_RADIUS.length).toBeLessThanOrEqual(48)
   })
 
   it('60000 typed writes the most, minus 5 typed over 24 takes the word off, and letters are put back', () => {

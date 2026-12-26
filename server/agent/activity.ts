@@ -513,6 +513,7 @@ function switchAsked(input: Input): RaiseSaid | null {
   if (turned === 'theme' && (asked === 'dark' || asked === 'light')) return { ask: `turn the page ${asked}`, done: `Turned the page ${asked}` }
   if (turned === 'waits' && typeof asked === 'boolean') return asked ? { ask: 'draw the signs for waiting work', done: 'Drew the signs for waiting work' } : { ask: 'hide the signs for waiting work', done: 'Hid the signs for waiting work' }
   if (turned === 'spotlight' && typeof asked === 'boolean') return { ask: `turn the spotlight while presenting ${asked ? 'on' : 'off'}`, done: `Turned the spotlight while presenting ${asked ? 'on' : 'off'}` }
+  if (turned === 'moving' && typeof asked === 'boolean') return asked ? { ask: 'let the dashes and glows move again', done: 'Let the dashes and glows move again' } : { ask: 'hold the moving dashes and glows still', done: 'Held the moving dashes and glows still' }
   return { ask: 'turn a switch of the page', done: 'Turned a switch of the page' }
 }
 

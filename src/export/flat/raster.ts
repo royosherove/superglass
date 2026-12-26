@@ -53,8 +53,18 @@ export function rasteriseLabel(label: FlatLabel, pixelsPerUnit = 4): FlatRaster 
  * With `mono`, the two cuts of the monospace font as well: for a drawing that has words in it.
  */
 export async function loadCanvasFonts(mono = false): Promise<void> {
-  if (!hasLayoutEngine() || !document.fonts || typeof document.fonts.load !== 'function') return
   const cuts = FONT_CUTS.map((cut) => labelFontCss(cut === 'bold' || cut === 'boldItalic', cut === 'italic' || cut === 'boldItalic', 16))
-  if (mono) cuts.push(monoFontCss(false, 16), monoFontCss(true, 16))
+  await askThePageFor(mono ? [...cuts, ...monoCuts()] : cuts)
+}
+
+/** The two cuts of the monospace font alone: for a painter that brings the usual font to its canvas itself. */
+export async function loadMonoCanvasFonts(): Promise<void> {
+  await askThePageFor(monoCuts())
+}
+
+const monoCuts = (): string[] => [monoFontCss(false, 16), monoFontCss(true, 16)]
+
+async function askThePageFor(cuts: string[]): Promise<void> {
+  if (!hasLayoutEngine() || !document.fonts || typeof document.fonts.load !== 'function') return
   await Promise.all(cuts.map((font) => document.fonts.load(font).catch(() => [])))
 }

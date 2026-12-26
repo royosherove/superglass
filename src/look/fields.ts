@@ -1,11 +1,12 @@
 import { artworkFor } from '../art/registry'
+import { cornerRadius } from '../geometry/outline'
 import { DRAWING_LOOKS, SHAPE_FONTS } from '../model/choices'
 import { PALETTE } from '../model/defaults'
 import type { Swatch } from '../model/defaults'
 import { FILL_DIRECTIONS, FILL_RUN_WORDS, shapeFillRun, withFillChosen, withFillRun, withoutFillRun } from '../model/fillRun'
 import type { FillDirection } from '../model/fillRun'
-import { RADIUS_BOUNDS, radiusDrawn, withRadius } from '../model/radiusWord'
-import type { SaysRadius } from '../model/radiusWord'
+import { cornerDrawn, CUT_CORNER, RADIUS_BOUNDS, radiusDrawn, withCorner, withRadius } from '../model/radiusWord'
+import type { SaysCorner, SaysRadius } from '../model/radiusWord'
 import { readSankeys } from '../model/sankey'
 import type { Color, DiagramContent, DrawingLook, EdgeStyle, ID, IconMode, NodeItem, NodeStyle, ShapeFont } from '../model/types'
 import { DOTS_UP_TO, isLargeDrawing } from '../hoverFlow/large'
@@ -97,6 +98,27 @@ export function readGlow(f: WrittenAmounts, style: SaysGlow): void {
 export function readRadius(f: WrittenAmounts, style: SaysRadius): void {
   const radius = f.isNull('radius') ? 0 : f.number('radius', RADIUS_BOUNDS.least, RADIUS_BOUNDS.most)
   if (radius !== undefined) style.radius = withRadius<SaysRadius>({}, radius).radius
+}
+
+/** What the corners need of that reader: a null that was written, a field as a reader of the caller's makes it, and a field as the operation names it. */
+interface WrittenCorner {
+  isNull(key: string): boolean
+  taken<T>(key: string, read: (sent: unknown) => T | undefined, refusal: string): T | undefined
+  path(key: string): string
+}
+
+/** The word of an operation that gives round corners back. No style keeps it: a shape with no word is round. */
+const ROUND = 'round'
+
+/**
+ * The corners of a style as an operation writes them: "cut", laid by the hand that lays the word in the model.
+ * "round" and null take the word off whatever it was, and are written as `undefined` as the radius 0 is. Anything
+ * else is no value: refused by one sentence that names the field and shows nothing of what was sent.
+ */
+export function readCorner(f: WrittenCorner, style: SaysCorner): void {
+  const refusal = `"${f.path('corner')}" must be "${CUT_CORNER}", "${ROUND}" or null.`
+  const corner = f.isNull('corner') ? ROUND : f.taken('corner', (sent) => (sent === CUT_CORNER || sent === ROUND ? sent : undefined), refusal)
+  if (corner !== undefined) style.corner = withCorner<SaysCorner>({}, corner).corner
 }
 
 /** The word of an operation that takes the movement of a line away. No style keeps it: a line with no word stands. */
@@ -237,6 +259,27 @@ function radiusNotDrawnSays(shapes: number): string {
 export function sayRadiusKept(to: Answer, node: NodeItem, written: Partial<NodeStyle> | undefined): void {
   if (written?.radius === undefined || radiusDrawn(node.kind, node.size, node.style) !== undefined) return
   sayCounted(to, 'radius not drawn', node.id, radiusNotDrawnSays)
+}
+
+/** For shapes that keep a cut that an operation wrote and are of a kind that draws none. */
+function cutNotDrawnSays(shapes: number): string {
+  return `"corner" cuts the corners of a box, a rounded box and a zone: ${shapes} other ${shapes === 1 ? 'shape keeps' : 'shapes keep'} the word and ${shapes === 1 ? 'draws' : 'draw'} no cut corner.`
+}
+
+/** For boxes that keep a cut that an operation wrote and say no radius: the corner of their kind is square, so nothing is cut. */
+function cutNeedsRadiusSays(shapes: number): string {
+  return `"corner" cuts a corner as wide as its radius: ${shapes} ${shapes === 1 ? 'box has' : 'boxes have'} no "radius" and ${shapes === 1 ? 'stays' : 'stay'} square until one is set.`
+}
+
+/**
+ * Says that a shape keeps the cut that an operation wrote on it and draws no cut corner: its kind draws none, or
+ * it says no radius and the corner of its kind is square. Every kind keeps the word, as a file does.
+ */
+export function sayCornerKept(to: Answer, node: NodeItem, written: Partial<NodeStyle> | undefined): void {
+  if (written?.corner !== CUT_CORNER) return
+  const drawn = cornerDrawn(node.kind, node.size, node.style)
+  if (drawn === undefined) sayCounted(to, 'cut not drawn', node.id, cutNotDrawnSays)
+  else if (drawn.size === undefined && cornerRadius(node.kind, node.size.width, node.size.depth) === 0) sayCounted(to, 'cut needs a radius', node.id, cutNeedsRadiusSays)
 }
 
 /** Whether the look of the drawing coloured the fill of this shape: taken out of the look, the shape has another. */

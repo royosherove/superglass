@@ -4,7 +4,8 @@
  * is held as it was written: a shape that is made smaller keeps it, and what is drawn is asked anew. This file
  * is the one place that reads the word: its bounds, the kinds that answer, the radius that a shape draws, the
  * reader of a style that came from outside, and the hands that lay the word and take it off. A second word,
- * `corner`, says whether those corners are cut straight: it is read here too, beside the radius that sizes it.
+ * `corner`, says whether those corners are cut straight: it is read, laid and taken off here too, beside the
+ * radius that sizes it.
  */
 
 import type { ShapeKind } from './types'
@@ -154,4 +155,12 @@ export function withoutCorner<Style extends SaysCorner>(style: Style): Style {
 export function withCorner<Style extends SaysCorner>(style: Style, corner: string | undefined): Style {
   if (corner !== CUT_CORNER) return withoutCorner(style)
   return style.corner === CUT_CORNER ? style : { ...style, corner: CUT_CORNER }
+}
+
+/**
+ * The style with round corners as a hand asks for them: the word that cuts them goes off. The style itself
+ * where it says no such word: a word that this build does not draw is drawn round already and stays as written.
+ */
+export function withRoundCorner<Style extends SaysCorner>(style: Style): Style {
+  return style.corner === CUT_CORNER ? withoutCorner(style) : style
 }

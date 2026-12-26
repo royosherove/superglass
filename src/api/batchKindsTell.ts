@@ -10,14 +10,19 @@ export interface KindTells {
   readonly shapes: number
   /** Units for each connector of the operation's diagram: told and asked before the operation is carried out. */
   readonly connectors: number
+  /** Units for each shape and each connector of every diagram of the document: told and asked before the operation is carried out. */
+  readonly document: number
   /** True where the operation tells more itself, at the door of a walk whose length it alone knows: asked after it. */
   readonly inside: boolean
 }
 
-const tells = (shapes: number, connectors: number, inside = false): KindTells => ({ shapes, connectors, inside })
+const tells = (shapes: number, connectors: number, inside = false): KindTells => ({ shapes, connectors, document: 0, inside })
 
 /** A kind that tells nothing beside the count of the layers. */
 const NOTHING_MORE = tells(0, 0)
+
+/** A kind that tells so many units for each thing of the whole document. */
+const tellsTheDocument = (document: number): KindTells => ({ ...NOTHING_MORE, document })
 
 /**
  * A legend reads every connector of its diagram as it stands, with its ends and its look, and seeks a free corner
@@ -55,14 +60,17 @@ export const BATCH_KINDS_TELL: Readonly<Record<OpName, KindTells>> = {
   addLoop: NOTHING_MORE,
   updateLoop: NOTHING_MORE,
   removeLoop: NOTHING_MORE,
-  setSankey: NOTHING_MORE,
+  // Its diagram is read for the Sankeys that stand in it, their bars and their bands, whatever the operation sends.
+  setSankey: tells(5, 5),
   removeSankey: NOTHING_MORE,
   setSettings: NOTHING_MORE,
   rename: NOTHING_MORE,
   createSubDiagram: NOTHING_MORE,
   linkSubDiagram: NOTHING_MORE,
-  wrapShapes: NOTHING_MORE,
-  unwrapShape: NOTHING_MORE,
+  // The connectors of its diagram are read for the ones that cross into the new shape, and each for its role.
+  wrapShapes: tells(0, 28),
+  // Its way in is read from the factory of the whole document, beside the diagram inside the shape and the one around it.
+  unwrapShape: tellsTheDocument(100),
   // Each shape and connector of its diagram and of the document, and the rooms that its search for a place holds.
   copyShapes: tells(0, 0, true),
   groupShapes: NOTHING_MORE,
@@ -87,6 +95,12 @@ export const BATCH_KINDS_TELL: Readonly<Record<OpName, KindTells>> = {
   removePhase: NOTHING_MORE,
 }
 
+/** The maps of one diagram whose sizes a kind tells. */
+interface Sized {
+  readonly nodes: object
+  readonly edges: object
+}
+
 /** How many things a map of a diagram holds. */
 const sizeOf = (things: object): number => Object.keys(things).length
 
@@ -94,6 +108,15 @@ const sizeOf = (things: object): number => Object.keys(things).length
  * What a kind tells before it is carried out, by the sizes of its diagram as they stand. A size is read once, and
  * only where the kind has a weight for it: a kind that tells nothing reads none.
  */
-export function toldBeforehand(kind: KindTells, diagram: { readonly nodes: object; readonly edges: object }, size: (things: object) => number = sizeOf): number {
+export function toldBeforehand(kind: KindTells, diagram: Sized, size: (things: object) => number = sizeOf): number {
   return (kind.shapes && kind.shapes * size(diagram.nodes)) + (kind.connectors && kind.connectors * size(diagram.edges))
+}
+
+/**
+ * What a kind tells of the whole document before it is carried out, by the sizes of every diagram as they stand.
+ * The diagrams are asked for only where the kind has a weight for the document.
+ */
+export function toldOfDocument(kind: KindTells, diagrams: () => readonly Sized[], size: (things: object) => number = sizeOf): number {
+  if (kind.document === 0) return 0
+  return kind.document * diagrams().reduce((things, diagram) => things + size(diagram.nodes) + size(diagram.edges), 0)
 }

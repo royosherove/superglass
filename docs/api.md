@@ -1017,6 +1017,10 @@ or `0` takes it off;
 `radius`, a number over 0 up to 50,000: how round the corners of a box, a rounded box or a zone are, in the units of
 `size`; any other kind of shape keeps the word and draws no round corner, and the answer says so; `null` or
 `0` takes it off: `{ "op": "updateShape", "shape": "n1", "style": { "radius": 12 } }`;
+`corner`, the word `"cut"`: the corners of a box, a rounded box or a zone are cut straight, as wide as its
+`radius`; `"round"` or `null` gives round corners back; a plain box with no `radius` stays square and any other
+kind of shape keeps the word, and the answer says so:
+`{ "op": "updateShape", "shape": "n1", "style": { "radius": 24, "corner": "cut" } }`;
 `markColor`, the colour of the mark drawn on the shape, which is the sign of an icon tile or a picture's own
 drawing, as the toolbar's "Mark colour" sets it: a colour, `"auto"` for the ink that reads on the fill, `null`
 for the picture's own colours; on a shape with no mark it is left out and a warning says so; `get_diagram`
@@ -1181,7 +1185,7 @@ Leave the placing to `"auto"` and finish the batch with `layout`: that is the ea
 notes alone; `null` makes the note plain again, and is nothing to any other shape; `label` alone never changes
 it, so a note that reads as Markdown stays one; a note that becomes a shape that is no sticky note does not
 keep the word, and the answer says so), `artSvg`, `kind`, `concept`, `position` (`x` and /
-or `z`), `size`, `style` (as in [`addShape`](#addshape); `"glow": null` or `0` takes a glow off; `"radius": null` or `0` takes a corner radius off;
+or `z`), `size`, `style` (as in [`addShape`](#addshape); `"glow": null` or `0` takes a glow off; `"radius": null` or `0` takes a corner radius off; `"corner": "round"` or `null` gives round corners back;
 on a shape that has a gradient `fillTo` alone keeps
 the first colour, and `fillFrom` or `fillDirection` alone changes where it starts or which way it runs: on a
 shape with no gradient those two are refused; `"fillTo": null` makes the shape one colour again, its first;
@@ -1297,6 +1301,7 @@ connectors: `label`, `means`, `routing`, `fromSide`, `toSide`, `fromOffset`, `to
 `glow` in `style` lays one glow on every shape or connector that matches; `null` or `0` takes it off.
 `animate` in `style` makes the line of every connector that matches move or stand, as [`connect`](#connect) takes it.
 `radius` in `style` lays one corner radius on every shape that matches; `null` or `0` takes it off.
+`"corner": "cut"` in `style` cuts the corners of every box, rounded box and zone that matches; `"round"` or `null` rounds them again.
 
 `"everywhere": true` applies the rule in the main diagram and every sub-diagram at once (a layer or zone named in
 the rule then simply matches nothing where it does not exist); otherwise it works in one diagram, the main one or
@@ -3832,10 +3837,10 @@ drawing, default 40), `scale`.
 them. An SVG names the font with the system's monospace fonts behind it and gives every line its width, so the
 columns hold on a machine that lacks the font; the file carries no monospace font, with `embedFont` too. A PDF
 draws such words as a sharp picture, so they cannot be selected or searched there. A deck sets them in Courier
-New, as text that can be edited. A 3D model still draws them in the usual font. A connector's label uses the
+New, as text that can be edited. A 3D model paints them in the font on the picture of each label, every line as
+wide as its characters, and its file carries no font. A connector's label uses the
 font when the drawing's file says `"font": "mono"` in the connector's `style`; no operation sets it yet. The
-stage and a picture show it; an SVG, a PDF and a deck draw it as they draw such words of a shape; a 3D model
-still draws it in the usual font.
+stage and a picture show it; an SVG, a PDF, a deck and a 3D model draw it as they draw such words of a shape.
 
 **PowerPoint and PDF**: `perLayer` (default true: a slide or page per layer), `includeSubDiagrams` (default
 true: a section for each diagram inside a shape), `title` (PowerPoint), `slideTitles` (PowerPoint: default
@@ -4706,6 +4711,7 @@ that has the diagram open:
 | `{ "type": "raiseLayer", "do": "raise" \| "letDown" \| "putAllBack", "layer": "…" }` | raises a layer to look under it, as the person's own "Raise layer" does. `raise`: in the 3D view the layer named (`layer`: one name or id; a name that several layers have is refused with their ids) goes up by one step, with every layer above it. `letDown`: it comes one step down again. `putAllBack` names no layer: every raised layer comes down and every layer hidden on that page is back. Nothing is written into the diagram: nothing is saved, Undo gets no step, the active layer of the person stays, and a reload ends it. Its word says where the layer stands, as the status bar does (`done; Data raised 240`, `done; Data is down again`), `nothing to do; …`, or `refused: …` with the reason of the person's greyed command (the flat view, the bottom layer, a diagram of one layer, a layer that is as high as it goes or rests on a raised one). Where the layers lie together (a Spread of 0) a raise is refused and spreads nothing: `setSettings` with `layerSpacing` spreads them. It never waits for the person's hand |
 | `{ "type": "view", "mode": "2d" \| "3d", "preset": "iso" \| "top" \| "front" \| "side", "fit": "all" \| "selection" \| [..], "layers": [..], "keepZoom": true, "zoom": "in" \| "out" \| 100, "pan": "left" \| "right" \| "up" \| "down", "orbit": "left" \| "right" \| "up" \| "down", "projection": "perspective" \| "orthographic" }` | the flat or the 3D view, a viewpoint, and what to frame (any of them, applied in this order). `layers` (names or ids): the shapes of those layers are framed, with the shapes of `fit` when both are given; a layer with no shapes, a hidden one and one hidden on the screen are left out and said. A zone is a shape: name it in `fit`. `keepZoom`: the least move that brings the shapes or layers named into the window, at the zoom the person has (nothing moves when they are in sight). A shape in `fit` (or in `select`) that is on a layer hidden on the screen is left out and said. `"saved": "Overview"`: a saved view of the diagram, by its name or id: the person's camera goes there as their own press on it does, in the 2D or 3D view it was saved in (alone, or with `zoom` or `pan`; one that is not there is refused with the saved views that are; one from which the stage would show nothing of the diagram is dropped, the page says so, and the person's camera stays). So "keep this view as Overview" is `GET …/ui`, then the operation `saveView` with its `camera`, and "back to Overview" is `saved`. `"pose": { "position": [x, y, z], "target": [x, y, z], "projection": "perspective" \| "orthographic", "zoom": 1 }`: the whole camera in one step, written as the `camera` of `GET …/ui` and as the `pose` of a saved view: the camera flies there as to a saved view, in the 2D or the 3D view that the pose is of, and stands as near to the pose as the view allows: the view keeps its own limits of zoom, distance and angle, and `GET …/ui` says where the camera stands. A pose that would show nothing of the diagram is dropped by the page and nothing moves. One request holds four flights of the camera at the most, a `pose` and a `saved` view counted together: a fifth is refused whole before anything moves (alone, or with `phase`; each coordinate is a number from -10000000 to 10000000 and the zoom one from 0.0001 to 1000000; a number outside, a text for a number, a missing field or an unknown one is refused whole and nothing moves). `"phase": "Pilot"`: the phase shown on the canvas, by its name or id, as the person's press on the phase bar; `null` shows every phase again; a phase that the drawing does not have is refused with the phases it has. `"phase": "next"` and `"phase": "back"` step one phase on or back from the phase in hand, as the arrows of the phase bar: from every phase to the first or the last, and at an end it stays. The answer names the phase now in hand and its place (`done; the phase in hand is “Pilot”, phase 2 of 3`), or the end at which it stayed. A phase of the drawing with such a name or id comes first, and a drawing with no phases refuses the step. The tab stays where it is and nothing presents. Nothing is written into the drawing: a scenario that belongs to the phase comes into hand with it, and the browser keeps that choice as it keeps the person's own. A take that is being recorded holds both. `zoom`: one step closer or further out, as the person's own key, or a percent as the status bar shows it (5 to 800; anything else is refused with the range); after a `fit` it leaves what was framed in the middle. `pan`: one step sideways, as the person's arrow key. `orbit`: one step round the diagram in the 3D view, as the person's own key: `left` and `right` go round it, `up` looks more from above, `down` more from the side; one request holds four such steps at the most: for a far turn send `preset` or `saved`. `projection`: the 3D view with perspective, or `orthographic` without it (parallel lines stay parallel). Both are of the 3D view: with `"mode": "2d"` they are refused, and where the person is in the flat view the tab refuses them: nothing changes, and the answer says to send `"mode": "3d"` with them. A step `up` at the top, or `down` at the bottom, turns nothing, and the answer says so |
 | `{ "type": "view", "theme": "dark" \| "light" }`, `{ "type": "view", "waits": true \| false }`, `{ "type": "view", "spotlight": true \| false }` | turns a switch of the person's page, as their own command does: dark or light, the signs that a run draws for waiting work in AI factory, the spotlight while presenting. One of the three, with no other field, as the one action of its list; it is done at once or not at all, on one page, and the answer says what the page did (see below) |
+| `{ "type": "view", "moving": true \| false }` | holds every travelling dash and pulsing glow on the person's page still (`false`) or lets them move again (`true`), as their own command under View, Canvas does. A fourth switch of the page under the rules of the three above: no other field, the one action of its list, at once or not at all, on one page. No browser keeps this one: it holds until the page is loaded again, and no diagram is changed. It is not the `animate` of a connector, which `updateConnector` sets for good (see below) |
 | `{ "type": "openDiagram", "shape": "…" }` | opens the diagram inside a shape (the sub-diagram's id or name works too), with the whole diagram in frame: its start view is for a person's own press. With `"tab": true` one page alone goes inside and also gives that diagram a tab of its own on its strip of open diagrams, right of the tab of its drawing, as the command "Open the diagram inside in a new tab" does. Its word says what became of it: `done; the diagram inside has a tab of its own now.`, `done; the tab of the diagram inside is there already.`, or `refused: …` with the reason (four such tabs stand, or a practice drawing has no tabs): the page then stays where it is. A page that an older version of the app loaded does not know the word: it goes inside, gives no tab and says `done`; reload that page. `tab` has no other value, and it does not go with `evenPresenting` |
 | `{ "type": "closeDiagram" }` | goes back one level |
 | `{ "type": "openDrawing", "drawing": "…" }` | brings another diagram of the workspace to the stage, by its id (`GET /api/diagrams` lists them): the tab it has comes to the front, or it opens in a new tab beside the one in front. Nothing the person has open is closed. With every tab taken, or in a practice drawing, nothing opens and the tab's word says why. It is the last action of its list |
@@ -4802,6 +4808,17 @@ and `done; …` with the same sentence where something else of it was. Send it i
 To learn how a switch stands, read the view: its report says the three in `switches`
 and in the line of its text that begins `Switches of the page:`, for that same page, and reading turns nothing
 and counts as no turn.
+
+A `view` that carries `moving` turns a fourth switch of the person's page, under every rule of the three: alone
+in its action and in its list, on one page, held back while the person presents or records a take, 8 turns and
+two seconds. `false` holds every travelling dash and pulsing glow on that page still, `true` lets them move
+again, by the person's own command under View, Canvas. No browser keeps this switch: it holds until the page is
+loaded again, and no diagram is changed. The answer says how the switch stands, not whether a line moves:
+`done; the page holds dashes and glows still now: the switch holds until the page is loaded again, and no drawing is changed.`,
+or `nothing to do; the page lets dashes and glows move already.` Where the person's system asks for less motion
+every line stands already: both values are refused with that reason, and nothing is changed. This is a switch of
+the page and not the `animate` of a connector, which the operation `updateConnector` sets for good. The report of
+a page (`switches`) says the three and not this one.
 
 The body also takes `"chat"`, a text: the id of the chat whose agent asks. The tool that the server starts for the
 agent of a chat names it. With it, a list that holds `"present": true` is answered 403 with one sentence unless that

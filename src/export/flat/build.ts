@@ -34,9 +34,8 @@ import { EDGE_LABEL } from '../../scene/edges/look'
 import { homeLoopTextSize } from '../../scene/homeLoops/labelPlace'
 import { nameBlock } from '../../scene/nodes/freehandLine'
 import { artFaceSpot, nameOnStage, standingFaceSpot, standingSize } from '../../scene/nodes/labelLayout'
-import { needsSystemFont } from '../../scene/nodes/labelText'
 import { lineHeightOf } from '../../scene/nodes/textFit'
-import { measureMono, monoWords } from '../monoWords'
+import { lineInMono, measureMono, monoNameWords } from '../monoWords'
 import { blockWidth, fitText, keepsWordsWhole, measureText, tidyLabel, wrapText } from '../text'
 import {
   barFacings,
@@ -236,9 +235,8 @@ function fromTheLeft(box: LabelBox, width: number): Pick<FlatLabel, 'x' | 'align
 
 /** The words a shape shows as its name: its own words in the monospace font (`mono`), else its label. */
 function nameOf(node: NodeItem): { mono: string | null; text: string } {
-  const words = labelWords(node)
-  const mono = monoWords(words === node.label ? node : { ...node, label: words })
-  return { mono, text: mono ?? cleanLabel(words) }
+  const mono = monoNameWords(node)
+  return { mono, text: mono ?? cleanLabel(labelWords(node)) }
 }
 
 /** How high a line of these words stands for each unit of their size. */
@@ -593,7 +591,7 @@ function connectorLook(edge: EdgeItem, source: NodeItem, target: NodeItem, inkBa
  */
 function connectorLabel(text: string, anchor: Pt, edge: EdgeItem, inkBackground: Color, fontSize: number): FlatLabel {
   const { text: color, plate, noPlate } = edgeTextColors(edge, inkBackground)
-  const mono = edge.style.font === 'mono' && !needsSystemFont(text, 'mono')
+  const mono = lineInMono(edge, text)
   const label = lineLabel(text, anchor, color, plate, fontSize, mono)
   return noPlate && label.plate ? { ...label, plate: { ...label.plate, notDrawn: true } } : label
 }

@@ -31,6 +31,10 @@ describe('what the build of the viewer cuts', () => {
     expect(latePart('src/export/glb.ts', 'three/examples/jsm/exporters/GLTFExporter.js')).toBe('cut')
   })
 
+  it('cuts the fonts that the export asks for before it paints the words of a model file in the monospace font', () => {
+    expect(latePart('src/export/glb.ts', './glbMonoFonts')).toBe('cut')
+  })
+
   it('names for every late part a file that stands and asks for it', () => {
     for (const named of Object.keys(LATE_PARTS)) {
       const [asks, part] = named.split(' -> ')

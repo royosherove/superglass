@@ -215,10 +215,10 @@ export type UiAction =
    * by its name too; null: every phase again), as a press on the phase bar: the tab stays where it is. From outside
    * the words next and back, where no phase bears them, are a step from the phase in hand: the server hands it on as
    * a `PhaseStep`, and the page that holds the phase in hand resolves it and says where it went.
-   * `theme`, `waits`, `spotlight`: a switch of the page of the person (`SWITCH_WORDS`), turned by their own
-   * command at once or not at all; one of the three stands alone in its action, which is the one action of its list.
+   * `theme`, `waits`, `spotlight`, `moving`: a switch of the page of the person (`SWITCH_WORDS`), turned by their own
+   * command at once or not at all; one of the four stands alone in its action, which is the one action of its list.
    */
-  | ({ type: 'view'; mode?: UiViewMode; preset?: UiViewpoint; fit?: 'all' | 'selection' | ID[]; layers?: ID[]; keepZoom?: boolean; saved?: ID; pose?: CameraPose; zoom?: UiZoom; pan?: UiPan; orbit?: UiPan; projection?: Projection; phase?: ID | PhaseStep | null; theme?: UiTheme; waits?: boolean; spotlight?: boolean } & EvenPresenting)
+  | ({ type: 'view'; mode?: UiViewMode; preset?: UiViewpoint; fit?: 'all' | 'selection' | ID[]; layers?: ID[]; keepZoom?: boolean; saved?: ID; pose?: CameraPose; zoom?: UiZoom; pan?: UiPan; orbit?: UiPan; projection?: Projection; phase?: ID | PhaseStep | null; theme?: UiTheme; waits?: boolean; spotlight?: boolean; moving?: boolean } & EvenPresenting)
   /**
    * Opens the diagram inside a shape (the shape must have one). `tab`: one page alone obeys, the one whose view
    * the server holds, and gives that diagram a tab of its own on its strip of open diagrams as well.
@@ -367,8 +367,9 @@ export const OPEN_NAMES_NO_OTHER_DIAGRAM = 'A window of the app opens over the d
 /**
  * The words of a `view` action that turn a switch of the page of the person, which their browser keeps: dark or
  * light (`theme`), the signs that a run draws for waiting work (`waits`), the spotlight while presenting (`spotlight`).
+ * And `moving`, whether the dashes that travel and the glows that pulse may move, which no browser keeps: it holds until the page is loaded again.
  */
-export const SWITCH_WORDS = ['theme', 'waits', 'spotlight'] as const
+export const SWITCH_WORDS = ['theme', 'waits', 'spotlight', 'moving'] as const
 export type UiSwitch = (typeof SWITCH_WORDS)[number]
 /** What `theme` takes. */
 export const THEME_WORDS = ['dark', 'light'] as const
@@ -379,12 +380,14 @@ export interface ViewSwitches {
   waits?: boolean
   spotlight?: boolean
 }
+/** The words of `SWITCH_WORDS` whose switch a page reports, in the order in which a report says them. */
+const SWITCHES_REPORTED = ['theme', 'waits', 'spotlight'] as const satisfies ReadonlyArray<UiSwitch & keyof ViewSwitches>
 /** Whether an action, as it came over the network, asks for a switch of the page: a `view` that carries one of `SWITCH_WORDS`, whatever its value and whatever stands beside it. Every place that treats a switch apart asks here. */
 export function asksSwitch(action: unknown): boolean {
   return isRecord(action) && action.type === 'view' && SWITCH_WORDS.some((word) => action[word] !== undefined)
 }
 /** Why a `view` that carries a switch beside anything else is refused: by the reader of a list, and by a page that such an action reaches. */
-export const SWITCH_ALONE_IN_ACTION = 'a switch of the page of the person stands alone in its action: send one of "theme", "waits" and "spotlight", and no other field beside it.'
+export const SWITCH_ALONE_IN_ACTION = 'a switch of the page of the person stands alone in its action: send one of "theme", "waits", "spotlight" and "moving", and no other field beside it.'
 /** Why a list that holds a switch beside any other action is refused whole: by the reader of a list, and by a page that such a list reaches. */
 export const SWITCH_STANDS_ALONE = 'a switch of the page of the person is turned at once or not at all: send it alone, as the one action of its list.'
 /** Why a list that holds a switch is refused where it names another diagram than the page shows: the stage would go there first. By the server. */
@@ -490,7 +493,7 @@ export function refusedBecause(sentence: string): string {
 
 /** The actions that are held back while a page presents, unless they carry `evenPresenting: true`: the ones that change the person's view, and those of `TO_ONE_PAGE`, which are no part of a talk and take no `evenPresenting`. A scenario, the playback and a message are how an agent drives a talk, and are obeyed. */
 export const HELD_WHILE_PRESENTING: ReadonlyArray<UiAction['type']> = ['view', 'select', 'showOnly', 'focusLayers', 'raiseLayer', 'openDiagram', 'closeDiagram', 'openDrawing', 'open', 'breakpoint']
-/** The actions that go to one page alone, the one whose view the server holds: a breakpoint, which that page keeps, another diagram of the workspace, which opens among the tabs of one page, and a window of the app, which one person reads. A switch of the page, which one browser keeps, goes there too (`asksSwitch`). */
+/** The actions that go to one page alone, the one whose view the server holds: a breakpoint, which that page keeps, another diagram of the workspace, which opens among the tabs of one page, and a window of the app, which one person reads. A switch of the page, which one browser keeps or one page alone holds, goes there too (`asksSwitch`). */
 export const TO_ONE_PAGE: ReadonlyArray<UiAction['type']> = ['breakpoint', 'openDrawing', 'open']
 
 /**
@@ -692,7 +695,7 @@ export interface ViewState {
   phase?: ID
   /** Beside `phase` alone: the stage shows every phase whatever is in hand, as Bottleneck and Movie do. Absent where the stage shows the drawing as of that phase. */
   everyPhaseDrawn?: true
-  /** How the three switches of the page stand (`SWITCH_WORDS`): read here, turned by a `view` action. All three also in Basic. Absent from a tab of a build before it. */
+  /** How the three switches that a page reports stand (`SWITCHES_REPORTED`): read here, turned by a `view` action. All three also in Basic. Absent from a tab of a build before it. */
   switches?: ViewSwitches
 }
 
@@ -924,7 +927,8 @@ function switchRead(raw: Record<string, unknown>): Extract<UiAction, { type: 'vi
     return theme === undefined ? `"theme" must be "dark" or "light", not ${show(raw.theme)}.` : { type: 'view', theme }
   }
   if (raw.waits !== undefined) return typeof raw.waits === 'boolean' ? { type: 'view', waits: raw.waits } : `"waits" must be true (the ${SIGNS_FOR_WAITING} are drawn) or false (they are hidden), not ${show(raw.waits)}.`
-  return typeof raw.spotlight === 'boolean' ? { type: 'view', spotlight: raw.spotlight } : `"spotlight" must be true (the spotlight while presenting is on) or false (it is off), not ${show(raw.spotlight)}.`
+  if (raw.spotlight !== undefined) return typeof raw.spotlight === 'boolean' ? { type: 'view', spotlight: raw.spotlight } : `"spotlight" must be true (the spotlight while presenting is on) or false (it is off), not ${show(raw.spotlight)}.`
+  return typeof raw.moving === 'boolean' ? { type: 'view', moving: raw.moving } : `"moving" must be true (the page lets dashes and glows move) or false (the page holds them still), not ${show(raw.moving)}.`
 }
 
 /**
@@ -2062,6 +2066,6 @@ export function describeView(view: ViewState | null, document?: ArchDocument): s
  * for waiting work are of AI factory: a page in Basic says the other two. Undefined where the page said none.
  */
 function switchesLine(view: ViewState): string | undefined {
-  const said = SWITCH_WORDS.filter((word) => view.switches?.[word] !== undefined && (word !== 'waits' || view.appMode === 'factory')).map((word) => SWITCH_STANDS[word](view.switches?.[word]))
+  const said = SWITCHES_REPORTED.filter((word) => view.switches?.[word] !== undefined && (word !== 'waits' || view.appMode === 'factory')).map((word) => SWITCH_STANDS[word](view.switches?.[word]))
   return said.length === 0 ? undefined : `Switches of the page: ${said.join('; ')}`
 }

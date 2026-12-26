@@ -102,7 +102,7 @@ describe('set_view that turns a switch of the page of the person', () => {
   it('names the three arguments last, each in 300 letters at the most, the same for the chat', async () => {
     for (const client of [outside, chat]) {
       const properties = (await setView(client)).inputSchema.properties as Record<string, { enum?: string[]; type?: string; description?: string }>
-      expect(Object.keys(properties).slice(-3)).toEqual(['theme', 'waits', 'spotlight'])
+      expect(Object.keys(properties).slice(-4, -1)).toEqual(['theme', 'waits', 'spotlight'])
       expect(properties.theme.enum).toEqual(['dark', 'light'])
       expect([properties.waits.type, properties.spotlight.type]).toEqual(['boolean', 'boolean'])
       for (const [name] of SWITCHES) {
@@ -116,7 +116,7 @@ describe('set_view that turns a switch of the page of the person', () => {
     const { description = '' } = await setView(outside)
     const sentence = description.slice(description.lastIndexOf(' For "make it dark"'))
     expect(description.endsWith(sentence)).toBe(true)
-    expect(sentence).toContain('"theme", "waits" or "spotlight"')
+    expect(sentence).toContain('"theme", "waits", "spotlight" or "moving"')
     expect(sentence.length).toBeLessThanOrEqual(150)
     expect(description.length).toBeLessThanOrEqual(2046)
     expect((await setView(chat)).description).toBe(description)

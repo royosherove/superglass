@@ -21,5 +21,12 @@ export function laidByHand(shapes: number, connectors = 0, bends = 0): ArchDocum
   return doc
 }
 
+/** Such a drawing with `spares` boxes more ("spare0" and up) that no connector touches. */
+export function laidByHandWithSpares(shapes: number, connectors: number, spares: number): ArchDocument {
+  const doc = laidByHand(shapes, connectors)
+  for (let nth = 0; nth < spares; nth++) doc.nodes[`spare${nth}`] = { ...structuredClone(doc.nodes.bay0), id: `spare${nth}`, label: `Spare ${nth}`, position: { x: nth * 220, z: -1_400 } }
+  return doc
+}
+
 /** The most shapes and connectors that such a drawing holds beside the room that a batch which adds things needs. */
 export const NEAR_THE_BOUNDS = { shapes: 19_900, connectors: 39_000 } as const

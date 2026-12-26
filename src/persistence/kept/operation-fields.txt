@@ -121,6 +121,7 @@ addShape size.width: refused
 addShape size: refused
 addShape state: kept
 addShape style.bold: refused
+addShape style.corner: refused
 addShape style.dash: refused
 addShape style.fill: refused
 addShape style.fillDirection: refused
@@ -926,6 +927,7 @@ updateShape size.width: refused
 updateShape size: refused
 updateShape state: kept
 updateShape style.bold: refused
+updateShape style.corner: refused
 updateShape style.dash: refused
 updateShape style.fill: refused
 updateShape style.fillDirection: refused
@@ -996,6 +998,7 @@ updateWhere set.size.height: refused
 updateWhere set.size.width: refused
 updateWhere set.state: kept
 updateWhere set.style.bold: refused
+updateWhere set.style.corner: refused
 updateWhere set.style.dash: refused
 updateWhere set.style.fill: refused
 updateWhere set.style.fillDirection: refused

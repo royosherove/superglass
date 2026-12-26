@@ -1,5 +1,6 @@
 import { MONO_ADVANCE } from '../look/mono'
-import type { NodeItem } from '../model/types'
+import { labelWords } from '../model/noteDocPlain'
+import type { EdgeItem, NodeItem } from '../model/types'
 import { displayText, needsSystemFont } from '../scene/nodes/labelText'
 import { xmlSafe } from './flat/xml'
 import { LABEL_WEIGHT_BOLD } from './text'
@@ -33,6 +34,23 @@ export function monoWords(node: NodeItem): string | null {
   if (node.style.font !== 'mono') return null
   const words = displayText(xmlSafe(node.label), 'mono')
   return needsSystemFont(words, 'mono') ? null : words
+}
+
+/**
+ * The same for the words that the label of a shape says (src/model/noteDocPlain.ts): a note that is a small
+ * document is asked by its words without marks.
+ */
+export function monoNameWords(node: NodeItem): string | null {
+  const words = labelWords(node)
+  return monoWords(words === node.label ? node : { ...node, label: words })
+}
+
+/**
+ * True where the stage draws these words of a connector's label in the monospace font: the connector says the
+ * font and the font holds every character of them.
+ */
+export function lineInMono(edge: Pick<EdgeItem, 'style'>, text: string): boolean {
+  return edge.style.font === 'mono' && !needsSystemFont(text, 'mono')
 }
 
 /** CSS `font` shorthand for such words at a size in pixels, for a canvas that draws them. */

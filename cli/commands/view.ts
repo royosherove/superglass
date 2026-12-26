@@ -23,7 +23,7 @@ import { forgivingId, resolveWhere } from '../where'
  * this touches the diagram; it is sent to the tabs that have it open, so it needs the server.
  */
 
-const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', 'show', 'raise', 'let-down', 'layers-back', '2d', '3d', 'frame', 'zoom', 'pan', 'orbit', 'open', 'close', 'say', 'scenario', 'flow', 'breakpoint', 'theme', 'waits', 'spotlight', 'present', 'record', 'phase', 'pose', 'window'] as const
+const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', 'show', 'raise', 'let-down', 'layers-back', '2d', '3d', 'frame', 'zoom', 'pan', 'orbit', 'open', 'close', 'say', 'scenario', 'flow', 'breakpoint', 'theme', 'waits', 'spotlight', 'moving', 'present', 'record', 'phase', 'pose', 'window'] as const
 type Verb = (typeof VERBS)[number]
 
 const VIEWPOINTS = ['iso', 'top', 'front', 'side']
@@ -151,7 +151,7 @@ export function scenarioActions(wanted: ScenarioView): Array<Record<string, unkn
   return [...actions, ...last]
 }
 
-/** The two words of a switch: after --route, where on lights everything that the story told so far and off only the step again, and after the verbs waits and spotlight. */
+/** The two words of a switch: after --route, where on lights everything that the story told so far and off only the step again, and after the verbs waits, spotlight and moving. */
 const ON_OFF: ReadonlyMap<string, boolean> = new Map([['on', true], ['off', false]])
 
 /** What "view … scenario" is told where no scenario, or more than one, stands after it, or where what is asked without one goes somewhere. */
@@ -439,7 +439,8 @@ export function viewActions(
       return theme === undefined ? usage(`"view theme" takes ${THEME_WORDS.join(' or ')} after it, not ${rest.length === 0 ? 'nothing' : showSome(rest)}.`) : [{ type: 'view', theme }]
     }
     case 'waits':
-    case 'spotlight': {
+    case 'spotlight':
+    case 'moving': {
       const on = rest.length === 1 ? ON_OFF.get(rest[0].trim().toLowerCase()) : undefined
       return on === undefined ? usage(`"view ${verb}" takes on or off after it, not ${rest.length === 0 ? 'nothing' : showSome(rest)}.`) : [{ type: 'view', [verb]: on }]
     }
@@ -479,7 +480,7 @@ export const viewCommand: Command = {
   name: 'view',
   group: 'Drawing',
   summary: 'see what is on screen in the app, or change it: select, show only, focus, hide a layer, frame, zoom, 2D / 3D',
-  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|show|raise|let-down|layers-back|2d|3d|frame|zoom|pan|orbit|open|close|say|scenario|flow|breakpoint|theme|waits|spotlight|present|record|phase|pose|window] [arguments] [options]`,
+  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|show|raise|let-down|layers-back|2d|3d|frame|zoom|pan|orbit|open|close|say|scenario|flow|breakpoint|theme|waits|spotlight|moving|present|record|phase|pose|window] [arguments] [options]`,
   help: `With nothing after the diagram: says what the person who has it open in the app is looking at (the view,
 the inner diagram that is open, what is selected, what is shown, the phase in hand, the layers in focus,
 and while they present, which slide is up).
@@ -559,6 +560,9 @@ The verbs raise, let-down and layers-back never wait either: each is done at onc
                              command does: their browser keeps it; at once or not at all
   spotlight on|off           turn the spotlight while presenting on or off, as the person's own command
                              does: their browser keeps it; before a talk, not while the person presents
+  moving on|off              let every travelling dash and pulsing glow on the person's page move (on) or
+                             hold them still (off), as their own command does: no drawing is changed;
+                             no browser keeps it: a reload starts them; not the "animate" of a connector
   present [next|back|first|<n>|end]
                              present where the tab is: the stage alone, which the person walks slide by
                              slide with their own keys (the steps of the story in AI factory, the saved

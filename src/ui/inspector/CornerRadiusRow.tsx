@@ -1,14 +1,28 @@
 import { useState } from 'react'
 import { cornerRadius } from '../../geometry/outline'
 import { KINDS } from '../../model/defaults'
-import { answersRadius, RADIUS_BOUNDS, radiusDrawn, readRadiusWord, withRadius } from '../../model/radiusWord'
+import { answersRadius, cornerDrawn, CUT_CORNER, RADIUS_BOUNDS, radiusDrawn, readRadiusWord, withCorner, withRadius, withRoundCorner } from '../../model/radiusWord'
 import { fromLibrary } from '../../model/shapeWords'
 import type { NodeItem } from '../../model/types'
-import { Button, Field, NumberField, Tooltip } from '../kit'
+import { Button, Field, NumberField, Segmented, Tooltip } from '../kit'
+import type { SegmentedOption } from '../kit'
 import { restyle } from '../shapeColours/write'
 import { oneUndoStep } from './bind'
-import { CORNER_RADIUS, CORNER_RADIUS_OF_SHAPES, drawnLessSays, REMOVE_CORNER_RADIUS, SQUARE_ZONE_SAYS, squareCornersSay } from './cornerRadiusWords'
-import { commonNumber, roundTo, unmix } from './mixed'
+import {
+  CORNER_RADIUS,
+  CORNER_RADIUS_OF_SHAPES,
+  cornersHeard,
+  CUT_CORNERS,
+  CUT_NEEDS_RADIUS,
+  drawnLessSays,
+  MIXED_CORNERS,
+  REMOVE_CORNER_RADIUS,
+  ROUND_CORNERS,
+  SQUARE_ZONE_SAYS,
+  squareCornersSay,
+} from './cornerRadiusWords'
+import { CornerGlyph } from './glyphs'
+import { common, commonNumber, isMixed, roundTo, unmix } from './mixed'
 
 /** The radius that the file holds for a shape, or nothing where it says none. */
 const said = (node: NodeItem): number | undefined => readRadiusWord(node.style).radius
@@ -35,14 +49,41 @@ const leftRound = (node: NodeItem): boolean => said(node) === undefined && shown
  */
 const staysRound = (node: NodeItem): boolean => leftRound(node) && node.kind !== 'zone' && !fromLibrary(node)
 
+/** What the row says after a 0 that left one of the shapes round; nothing where none stays round. */
+function leftRoundSays(shapes: readonly NodeItem[]): string | undefined {
+  if (SQUARE_KIND !== undefined && shapes.some(staysRound)) return squareCornersSay(SQUARE_KIND)
+  return shapes.some((node) => node.kind === 'zone' && leftRound(node)) ? SQUARE_ZONE_SAYS : undefined
+}
+
+/** Round corners as the pair names them, and the pair with neither chosen: over shapes that differ. */
+const ROUND = 'round'
+const NEITHER = ''
+type Corners = typeof CUT_CORNER | typeof ROUND | typeof NEITHER
+
+/** The two forms of a corner as pictures: an arc and a chord. */
+const CORNER_OPTIONS: Array<SegmentedOption<Corners>> = [
+  { value: ROUND, title: ROUND_CORNERS, icon: <CornerGlyph /> },
+  { value: CUT_CORNER, title: CUT_CORNERS, icon: <CornerGlyph cut /> },
+]
+
+/** The form that the stage draws the corners of a shape in: cut where its style says the one word to the letter. */
+const drawnAs = (node: NodeItem): Corners => (cornerDrawn(node.kind, node.size, node.style)?.cut ? CUT_CORNER : ROUND)
+
+/** A shape whose cut shows nothing: it says no radius and the corner of its kind is square. */
+const cutUnseen = (node: NodeItem): boolean => drawnAs(node) === CUT_CORNER && shown(node) === 0
+
 /**
  * The row over the shapes whose corners follow the word. The field says the number that the file holds, or the
  * corner of the kind where a shape says none, and "Mixed" where the shapes differ in that. A number typed or
  * stepped is laid on every one of them, and "Remove", there while one of them says a radius, takes it off them:
  * both through the one writer of the word (`withRadius`), in one step of the store. Laying 0 takes the word off.
- * One line stands under the row at the most: while the stage draws one of them less round than it says, that;
- * else, after a number that is no length came through the field and one of them stays round, the name of the
- * kind with square corners, or, where what stays round is a zone, the number that draws a square corner. That try is remembered for these shapes alone, until a length lands or "Remove"
+ * Between the two a pair of pictures says whether the corners are round or cut straight, neither where the
+ * shapes differ: a press cuts the corners of every one of them, or rounds the cut ones again, in one step,
+ * through the hands of the model that lay that word. One line stands under the row at the most: while the stage
+ * draws one of them less round than it says, that; else, after a number that is no length came through the field
+ * and one of them stays round, the name of the kind with square corners, or, where what stays round is a zone,
+ * the number that draws a square corner; else that the shapes differ in their corners; else that a cut shows
+ * nothing without a radius. That try is remembered for these shapes alone, until a length lands or "Remove"
  * is pressed. The row is stacked, its label over its controls: beside the label the right bar has no room for
  * the number and the whole word of the button.
  */
@@ -53,15 +94,17 @@ function Standing({ shapes }: { shapes: readonly NodeItem[] }) {
   // Over other shapes the try is forgotten: back over the first ones the line waits for a new try.
   if (tried !== undefined && tried !== these) setTried(undefined)
   const less = shapes.map(drawnLess).filter((drawn) => drawn !== undefined)
+  const corners = common(shapes, drawnAs)
   const lay = (word: number | undefined, isTry = false) => {
     restyle(ids, (node) => withRadius(node.style, word))
     setTried(isTry ? these : undefined)
   }
   const hint = () => {
     if (less.length > 0) return drawnLessSays(shapes.length === 1 ? roundTo(less[0], 2) : undefined)
-    if (tried !== these) return undefined
-    if (SQUARE_KIND !== undefined && shapes.some(staysRound)) return squareCornersSay(SQUARE_KIND)
-    return shapes.some((node) => node.kind === 'zone' && leftRound(node)) ? SQUARE_ZONE_SAYS : undefined
+    const afterTry = tried === these ? leftRoundSays(shapes) : undefined
+    if (afterTry !== undefined) return afterTry
+    if (isMixed(corners)) return MIXED_CORNERS
+    return shapes.some(cutUnseen) ? CUT_NEEDS_RADIUS : undefined
   }
 
   return (
@@ -74,6 +117,12 @@ function Standing({ shapes }: { shapes: readonly NodeItem[] }) {
         max={RADIUS_BOUNDS.most}
         onChange={(word) => lay(word, word <= RADIUS_BOUNDS.least)}
         {...oneUndoStep}
+      />
+      <Segmented
+        aria-label={cornersHeard(isMixed(corners))}
+        value={unmix(corners, NEITHER)}
+        options={CORNER_OPTIONS}
+        onChange={(next) => restyle(ids, (node) => (next === CUT_CORNER ? withCorner(node.style, next) : withRoundCorner(node.style)))}
       />
       {shapes.some((node) => said(node) !== undefined) && (
         <Tooltip content={REMOVE_CORNER_RADIUS}>

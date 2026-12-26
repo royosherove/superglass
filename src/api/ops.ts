@@ -46,7 +46,7 @@ import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { sankeyOrder } from '../geometry/sankeyOrder'
 import { withBarsInHand, withSankeysSettled } from '../geometry/sankeySettle'
 import { glyphIds, hasGlyph } from '../glyphs'
-import { keepFont, keepIconMode, layFillRun, lookLinesAtEnd, movementLinesAtEnd, noteMovement, present, readFillRun, readFont, readGlow, readIconMode, readMovement, readRadius, sayCameInLook, sayFontWraps, sayRadiusKept } from '../look/fields'
+import { keepFont, keepIconMode, layFillRun, lookLinesAtEnd, movementLinesAtEnd, noteMovement, present, readCorner, readFillRun, readFont, readGlow, readIconMode, readMovement, readRadius, sayCameInLook, sayCornerKept, sayFontWraps, sayRadiusKept } from '../look/fields'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
 import { batchHand, began, beginsAgain, handWins, laidIntoLook } from '../look/hand'
 import type { BatchHand } from '../look/hand'
@@ -178,7 +178,7 @@ import type {
   WorkKindId,
 } from '../model/types'
 import { arrangedLeaves, leftToFixIn } from './arrangedLeaves'
-import { BATCH_KINDS_TELL, RULE_THING_WORK, toldBeforehand } from './batchKindsTell'
+import { BATCH_KINDS_TELL, RULE_THING_WORK, toldBeforehand, toldOfDocument } from './batchKindsTell'
 import { NOT_BUNDLED } from './bundlesSaid'
 import { copiesLaidSaid } from './copiesLaidSaid'
 import { arrangingCures, checkContent, checkWork, columnsWidth, loopsLeft, summarizeFindings } from './check'
@@ -370,6 +370,8 @@ export interface ShapeStyleInput {
    */
   iconMode?: WrittenIconMode
   opacity?: number
+  /** "cut" cuts the corners of a box, a rounded box or a zone straight, as wide as its radius; "round" or null gives round corners back. Any other shape keeps the word. */
+  corner?: 'cut' | 'round' | null
 }
 
 export interface ConnectorStyleInput {
@@ -1727,7 +1729,7 @@ export const TOO_MUCH_ARRANGING = 'this batch asks for more arranging than one b
  * The most work the operations of one batch do between them by walking the drawing: the operation that takes the
  * count past it is refused, unless it is the first of its batch. One unit is one shape or connector looked at, and
  * each kind of operation tells what it walks. `BATCH_KINDS_TELL` (./batchKindsTell) says the units of each kind for
- * each shape and each connector of its diagram, and a shape is counted on its layer before and after an operation
+ * each shape and each connector of its diagram, and of an unwrap for each of the whole document, and a shape is counted on its layer before and after an operation
  * that may take the last thing off one: both are told and asked before the operation is carried out. A copyShapes
  * tells each shape and connector of its diagram and of the document and, as 16 units (`ROOM_HELD_WORK`), each room
  * that its search for a place past what stands holds against a place, and an updateWhere each thing that its rule
@@ -2406,6 +2408,7 @@ function readShapeStyle(f: Fields | undefined, fail: Fail): Partial<NodeStyle> |
   if (opacity !== undefined) style.opacity = opacity
   readGlow(f, style)
   readRadius(f, style)
+  readCorner(f, style)
   f.finish()
   return style
 }
@@ -3800,6 +3803,7 @@ const addShape: Handler = (c, f, scope) => {
   keepFont(c, node, style)
   keepIconMode(c, node, style)
   sayRadiusKept(c, node, style)
+  sayCornerKept(c, node, style)
   sayColumns(c, node)
   takeFile(node, file, c.doc.files, size)
   layLabelAs(c, node, labelAs, 'this shape is not: leave "labelAs" out')
@@ -4090,6 +4094,7 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
     keepFont(c, node, style)
     keepIconMode(c, node, style, hadIconMode)
     sayRadiusKept(c, node, style)
+    sayCornerKept(c, node, style)
     // The style of this operation is on the shape as drawn when it goes into the look again: it is the hand's, and what the batch writes after it is too.
     if (sort) {
       node.style = shapeIntoLook(node, c.doc.settings).style
@@ -9530,7 +9535,8 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
       if (stood) for (const onLayers of stood.values()) for (const things of Object.values(onLayers)) walking.work += 2 * things
       const before = work.decisions && MOVES_BETWEEN_DIAGRAMS.includes(name) ? whereThingsStand(work) : undefined
       const scope = scopeOf(c, f)
-      walking.work += toldBeforehand(BATCH_KINDS_TELL[name as OpName], scope.content)
+      const kind = BATCH_KINDS_TELL[name as OpName]
+      walking.work += toldBeforehand(kind, scope.content) + toldOfDocument(kind, () => everyStack(work))
       // What is in hand before an operation is asked before it: the one that takes the count past is not carried
       // out. Never the first operation: the rest of a batch that is cut here always gets on by one.
       const askTheCount = (): void => {

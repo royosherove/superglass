@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- A drawing saved as a 3D model file (.glb) now shows words in the monospace font in that font, as
+  the app does: the name of a shape, the lines of a note or a text, and a connector's label. Every
+  letter is as wide as the next, so columns line up, and the line stops at a connector's label on
+  both sides. Words with a letter that the font does not have keep the usual font. The file holds
+  its words as pictures and carries no font.
+- You can now choose cut corners in the app. Select a box, a rounded box or a zone: the row Corner
+  radius of the Design tab has two small pictures, Round and Cut. A press cuts all four corners of
+  the selected shapes, or rounds them again, and one Undo takes it back. A plain box needs a radius
+  before its cut shows, and the row says so. An agent or a script does the same with
+  `"corner": "cut"` in the `style` of `addShape`, `updateShape` or `updateWhere`; `"round"` or
+  `null` gives round corners back.
+- An agent, a script and the command line can stop every moving dash and pulsing glow on your page
+  and start them again: the view action `{ "type": "view", "moving": false }`, the MCP tool `set_view`
+  with `moving`, and `superglass view <diagram> moving off` (`true` or `on` starts them). It presses
+  "Stop pulsing and moving" for you, so you see its sentence and its tick. Your drawing is not
+  changed, and loading the page again starts the lines.
 - An agent that reads a drawing is now told of cut corners and of a gradient of the canvas. The
   outline says `corners cut` on the line of a shape. On the line of the settings it says the two
   colours of the gradient and its direction:
@@ -60,8 +76,7 @@
   of a language.
 - A connector's label in the monospace font is saved in that font. A drawing saved as an SVG, a PDF
   or a PowerPoint file now shows such a label as the app does: every letter as wide as the next, on
-  a background as wide as the words, and the line stops at the words on both sides. A 3D model file
-  still shows it in the usual font.
+  a background as wide as the words, and the line stops at the words on both sides.
 - A pack whose `superglass-pack.json` lists `views` or `rules` under `brings` now says where such
   files go: views and rules do not come in a pack, and each file is added with File, Extensions,
   "Add from a file", or `superglass extension add <file>`. The pictures and shapes of the pack
@@ -73,7 +88,7 @@
   that runs from one colour into another and the ends of connectors follow the cut, and a click
   beyond it misses the shape. With no radius a rounded box and a zone are cut by the corner they
   have by themselves, and a plain box stays square. A saved SVG, PDF, PowerPoint deck and 3D
-  model file still draw these corners round, and nothing in the app sets the word yet. An older
+  model file still draw these corners round. An older
   copy of the app keeps the word and draws the corners round.
 - Settings, Agent, Connections lists the speech services, ElevenLabs and Cartesia, where your server
   says which it has. A service says Ready when you started the server with your key for it, and
