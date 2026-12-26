@@ -34,6 +34,7 @@ const SHAPE_SAYS: Required<NodeStyle> = {
   labelMode: 'billboard',
   radius: 18,
   corner: 'cut',
+  frame: 'brackets',
 }
 
 const CONNECTOR_SAYS: Required<EdgeStyle> = {

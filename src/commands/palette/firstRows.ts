@@ -3021,6 +3021,22 @@ const AN_EMBEDDED_DIAGRAM: FirstRows[] = [
   { typed: 'page', state: 'BASIC', first: ['file.export.pdf', 'file.embed'], rule: 'the export leads as it did; the command by a word of its hint, under it' },
 ]
 
+/**
+ * The command that holds what moves on the page still (“Stop pulsing and moving”) stands behind until “moving”, “pulsing” or a word of a glow is
+ * typed (`STANDS_BEHIND` of ./stepsAside.ts), in both interfaces: “stop” and “sto” list under the command that stops the agent the rows that stood
+ * there before it came, at a stop of a run too, and its own words lead with it.
+ */
+const WHAT_MOVES_STANDS_BEHIND = 'the command that holds what moves on the page still stands behind until one of its own words is typed: what led before it came leads'
+const WHAT_MOVES_BY_ITS_OWN_WORD = 'the command that holds what moves on the page still leads once one of its own words is typed whole'
+const THE_SWITCH_OF_WHAT_MOVES: readonly FirstRows[] = [
+  ...inStates(['STOP', 'STOP_SEEN'], 'stop', ['agent.stop', 'observe.look.all', 'settings.scrollPans', 'help.tutorial.story'], WHAT_MOVES_STANDS_BEHIND, { greyed: ['agent.stop', 'observe.look.all'], listed: ['view.stopMoving'] }),
+  { typed: 'stop', state: 'BASIC', first: ['agent.stop', 'flow.stop', 'settings.scrollPans'], greyed: ['agent.stop'], listed: ['view.stopMoving'], rule: WHAT_MOVES_STANDS_BEHIND },
+  ...inStates(['B0', 'STOP', 'BASIC'], 'stop moving', ['view.stopMoving'], WHAT_MOVES_BY_ITS_OWN_WORD, { whole: true }),
+  ...inStates(['B0', 'BASIC'], 'stop pulsing and moving', ['view.stopMoving'], WHAT_MOVES_BY_ITS_OWN_WORD, { whole: true }),
+  ...inStates(['B0', 'BASIC'], 'moving', ['view.stopMoving'], WHAT_MOVES_BY_ITS_OWN_WORD),
+  ...inStates(['B0', 'BASIC'], 'pulsing', ['view.stopMoving'], WHAT_MOVES_BY_ITS_OWN_WORD, { whole: true }),
+]
+
 export const FIRST_ROWS: readonly FirstRows[] = [
   ...ALL_LAYERS_PUT_BACK,
   ...HIDING_A_LAYER_HERE,
@@ -3109,6 +3125,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...THE_START_AND_END_POINTS,
   ...THE_STORYS_NEXT_STEP,
   ...THE_STORY_TUTORIAL,
+  ...THE_SWITCH_OF_WHAT_MOVES,
   ...THE_TEAMS,
   ...THE_STATE_OF_SHAPES,
   ...THE_TEAMS_PHRASES,

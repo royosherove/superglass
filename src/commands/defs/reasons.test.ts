@@ -8,6 +8,7 @@ import { waitingAt } from '../../factory/waits'
 import { NO_LOAD_TO_PLAY } from '../../factory/words/loadTitles'
 import { IS_CLASSIC, IS_SIMPLE, TUTORIAL_IS_CLASSIC } from '../../factory/words/shellSwitch'
 import { byHand, freehandLoad, freehandPlan, linesOf } from '../../freehand/on'
+import { lessMotionHolds } from '../../sim/loopsPlay'
 import { lookGround, shapeOutOfLook } from '../../look/palette'
 import { decisionsOf } from '../../model/decisions'
 import { explanationOf } from '../../model/explanation'
@@ -73,6 +74,7 @@ import { BARS_OF_SEVERAL, NO_BAND_PICKED, NO_ONE_BAND_PICKED, NO_PASTED_SANKEY, 
 import { doc, edge, node, resetApp, select, stageSelects, ui } from './testkit'
 import { ADD_A_BOUNDARY_FIRST } from './threatsWords'
 import { TOO_LARGE_FOR_WIRES } from './wireframeWords'
+import { SYSTEM_REDUCES_MOTION } from './motionHeldWords'
 import { NO_LINE_TO_LIST } from './legendOfLinesWords'
 
 vi.mock('../../export', () => ({ quickExport: vi.fn(async () => {}), copyImageToClipboard: vi.fn(async () => {}) }))
@@ -439,6 +441,8 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   // “Wireframe in 3D” (./wireframeSwitch.ts) turns where the shapes of the drawing wear pen edges in 3D: its row says which of the two is missing.
   [/^Choose (?:the icon set .+|an icon set that is drawn by hand) first$/, () => linesOf(doc().settings) === 'exact'],
   [new RegExp(`^${TOO_LARGE_FOR_WIRES}$`), () => linesOf(doc().settings) === 'freehand' && !byHand(freehandPlan(doc().settings, freehandLoad(doc())), 'edges', 'box')],
+  // “Stop pulsing and moving” (./motionHeldSwitch.ts) turns where lines may move on this computer.
+  [new RegExp(`^${SYSTEM_REDUCES_MOTION}$`), () => lessMotionHolds()],
   // “Add a legend of the lines” (./legendOfLines.ts) lists the connectors of the open diagram that no Sankey paints: its row says which of the two is missing.
   [new RegExp(`^${NO_LINE_TO_LIST.none}$`), () => Object.keys(doc().edges).length === 0],
   [new RegExp(`^${NO_LINE_TO_LIST.bands}$`), () => Object.keys(doc().edges).length > 0 && Object.values(doc().edges).every((line) => sankeyOf(doc(), line.id) !== undefined)],

@@ -585,6 +585,7 @@ const KEYS: Record<string, string[]> = {
   'view.startView.clear': [],
   'view.startView.slowTurn': [],
   'view.wireframe': [],
+  'view.stopMoving': [],
   'view.background.custom': [],
   'view.background.gradient': [],
   'view.background.picture': [],

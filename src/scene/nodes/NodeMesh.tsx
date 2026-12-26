@@ -22,6 +22,7 @@ import { labelFloats } from '../../model/labelFloats'
 import { isLayerLocked, layerElevation } from '../../model/layers'
 import { readsAsMarkdown } from '../../model/noteDoc'
 import { cornerHanded } from '../../model/radiusWord'
+import { zoneFrame } from '../../model/zoneWords'
 import type { ArchDocument, Color, ID, NodeItem } from '../../model/types'
 import { nodePulse, nodeWorking } from '../../sim/pulse'
 import { bodyParts, namesModel } from '../../solid/body'
@@ -203,7 +204,9 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   // What the outline of the shape is traced by: a zone's with its walls. Its line, its marks and its standing halo go round it.
   // A frame of dashes that the pen draws lies on the floor of its zone: there is no kerb under it.
   const dashByHand = kind === 'zone' && plain && passes > 0 ? style.dash : undefined
-  const outlined = useMemo(() => (kind === 'zone' && !dashByHand ? zoneWalled(size, walls, style.dash) : size), [kind, dashByHand, size, walls, style.dash])
+  // What the zone draws in the place of its wall: its dashes, or corner brackets, which the pen never draws.
+  const frame = zoneFrame(kind, style)
+  const outlined = useMemo(() => (kind === 'zone' && !dashByHand ? zoneWalled(size, walls, frame) : size), [kind, dashByHand, size, walls, frame])
   const { height } = outlined
   // Where its fill gets lines they are pieces of the same ribbon, with the room of its name left free. That room
   // is read from the file: its two numbers stand still through a move, a hover and a selection.
@@ -388,7 +391,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             // band of its border is painted as its fill where its details are built with the border.
             strokeWidth={line ? (keepsDetails(kind) ? style.strokeWidth : 0) : strokeWidth}
             bandAsFill={line !== null && keepsDetails(kind)}
-            dash={line && dashByHand ? undefined : style.dash}
+            frame={line && dashByHand ? undefined : frame}
             floorOnly={line !== null && dashByHand !== undefined}
             canvas={background}
             highlight={line ? null : highlight}
@@ -466,6 +469,14 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   )
 }
 
+/**
+ * How often the pen goes round that shape in that drawing. A zone is asked with what it draws in the place of
+ * its wall; every other kind with the dash of its style, so one that says a dash is outlined once.
+ */
+function penPasses(doc: ArchDocument, node: NodeItem): OutlinePasses {
+  return outlinePasses(doc, node.kind, zoneFrame(node.kind, node.style) ?? node.style.dash)
+}
+
 function LiveNode({ node }: { node: NodeItem }) {
   const { id, layerId } = node
   const elevation = useDoc((s) => layerElevation(s.doc, layerId))
@@ -473,7 +484,7 @@ function LiveNode({ node }: { node: NodeItem }) {
   const background = useDoc((s) => s.doc.settings.background)
   const layerLocked = useDoc((s) => isLayerLocked(s.doc, layerId))
   const billboardLabels = useDoc((s) => labelFloats(s.doc, node))
-  const passes = useDoc((s) => outlinePasses(s.doc, node.kind, node.style.dash))
+  const passes = useDoc((s) => penPasses(s.doc, node))
   const wired = useDoc((s) => wiredByHand(s.doc, node.kind))
   const filled = useDoc((s) => filledByHand(s.doc, node))
   const flags = useNodeFlags(id, layerId)
@@ -520,7 +531,7 @@ export const LeavingNodeMesh = memo(function LeavingNodeMesh({ node, doc, leavin
       background: doc.settings.background,
       layerLocked: true,
       billboardLabels: labelFloats(doc, node),
-      passes: outlinePasses(doc, node.kind, node.style.dash),
+      passes: penPasses(doc, node),
       wired: wiredByHand(doc, node.kind),
       filled: filledByHand(doc, node),
     }),

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CLASSIC_THEME, registerShapeTheme, shapeThemes } from '../../art'
 import type { ShapeTheme } from '../../art'
 import { atEveryPlace } from '../../commands/letterPlacesTestkit'
+import { MOTION_HELD_COMMAND } from '../../commands/defs/motionHeldWords'
 import { setSingleKeysEnabled } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
 import { NO_LOAD_TO_PLAY, PLAY_ALL_TITLE } from '../../factory/words/loadTitles'
@@ -922,6 +923,29 @@ describe('dynamic lists', () => {
     // The switches keep their ticks and their keys one level down.
     const ticked = canvas([command('view.grid', { keys: ['G'], checked: () => true })])
     expect(findCommand(ticked, 'view.grid')).toMatchObject({ chord: 'G', checked: true, enabled: true })
+  })
+
+  it('has the switch that holds what moves on the lines once, straight under the shadows, by the title of its command: ticked with it, and greyed it says why', () => {
+    const SWITCHES = ['view.grid', 'view.snap', 'view.sheets', 'view.shadows']
+    const why = 'Nothing moves on this computer'
+    const colours = BACKGROUNDS.map((b) => `view.background.${b.id}`)
+    const canvas = (more: Command[], says?: string) =>
+      findSubmenu(resolveMenu(menu('view'), { ...context(), lookup: { ...lookupOf([...[...colours, ...SWITCHES].map((id) => command(id)), ...more]), ...(says ? { why: () => says } : {}) } }), 'Canvas').rows
+    const kinds = (rows: MenuRow[]) => rows.map((r) => (r.type === 'command' ? r.id : r.type))
+    // Until its command is registered: no row, and no rule that dangles.
+    expect(kinds(canvas([]))).toEqual([...colours, 'separator', ...SWITCHES])
+    expectTidy(canvas([]))
+    const held = (extra: Partial<Command>) => command(MOTION_HELD_COMMAND, { title: 'Hold the looms', ...extra })
+    const moving = canvas([held({ checked: () => false })])
+    expect(kinds(moving)).toEqual([...colours, 'separator', ...SWITCHES, MOTION_HELD_COMMAND])
+    expect(findCommand(moving, MOTION_HELD_COMMAND)).toEqual({ type: 'command', id: MOTION_HELD_COMMAND, title: 'Hold the looms', enabled: true, checked: false, saysWhy: true })
+    expect(findCommand(canvas([held({ checked: () => true })]), MOTION_HELD_COMMAND).checked).toBe(true)
+    expect(findCommand(canvas([held({ checked: () => false, enabled: () => false })], why), MOTION_HELD_COMMAND)).toMatchObject({ enabled: false, reason: why, saysWhy: true })
+    // Under its name it says what its command says of itself.
+    const said = findSubmenu(resolveMenu(menu('view'), { ...context(), lookup: { ...lookupOf([held({})]), hint: () => 'The looms rest' } }), 'Canvas').rows
+    expect(findCommand(said, MOTION_HELD_COMMAND).detail).toBe('The looms rest')
+    // It stands in no other place of the bar.
+    for (const bar of [MENUS, FACTORY_MENUS]) expect(bar.flatMap((spec) => staticCommandIds(spec.entries)).filter((id) => id === MOTION_HELD_COMMAND)).toHaveLength(1)
   })
 
   it('lists the styles of the grid in the canvas row of View, under "Grid style" right after "Show grid", each by its own command and ticked by it', () => {

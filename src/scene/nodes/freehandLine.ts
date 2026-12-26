@@ -12,6 +12,7 @@ import type { StrokeRibbon } from '../../geometry/strokeRibbon'
 import { nodeLabelPlacement } from '../../model/defaults'
 import type { CornerHanded } from '../../model/radiusWord'
 import type { ArchDocument, ID, NodeItem, ShapeDash, ShapeKind, Size3 } from '../../model/types'
+import type { ZoneFrame } from '../../model/zoneWords'
 import { faceLabelBox, standingSize } from './labelLayout'
 import { displayText } from './labelText'
 import { fitScale, fontVariant, layoutText } from './textFit'
@@ -48,11 +49,12 @@ export type OutlinePasses = 0 | 1 | 2
 /**
  * How often the outline of a shape of that kind is drawn by hand in a drawing (src/freehand/on.ts says so). A
  * line in dashes is drawn once where it is drawn by hand: a second pass would fill the gaps of the first.
+ * `frame` is what a zone draws in the place of its wall (`zoneFrame`).
  */
-export function outlinePasses(doc: Pick<ArchDocument, 'settings' | 'nodes' | 'edges'>, kind: ShapeKind, dash?: ShapeDash): OutlinePasses {
+export function outlinePasses(doc: Pick<ArchDocument, 'settings' | 'nodes' | 'edges'>, kind: ShapeKind, frame?: ZoneFrame): OutlinePasses {
   const plan = freehandPlan(doc.settings, freehandLoad(doc))
-  if (plan === null || !lineByHand(plan, kind, dash)) return 0
-  return dash ? 1 : plan.passes
+  if (plan === null || !lineByHand(plan, kind, frame)) return 0
+  return frame ? 1 : plan.passes
 }
 
 /** The dashes of a line by hand: how wide the line is, how long a dash is as it is seen, and the gap after it. */

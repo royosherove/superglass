@@ -35,6 +35,7 @@ import { legendOfLinesCommands } from './legendOfLines'
 import { selectCommands } from './select'
 import { slowTurnCommands } from './slowTurnSwitch'
 import { wireframeCommands } from './wireframeSwitch'
+import { motionHeldCommands } from './motionHeldSwitch'
 import { styleCommands } from './style'
 import { threatCommands } from './threats'
 import { toolCommands } from './tools'
@@ -170,6 +171,7 @@ export function commandDefs(): CommandDef[] {
     ...canvasCommands(),
     ...slowTurnCommands(),
     ...wireframeCommands(),
+    ...motionHeldCommands(),
     ...threatCommands(),
     // The modes of the window: "Full screen". Presenting is in the factory's block.
     ...modeCommands(),

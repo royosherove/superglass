@@ -9,6 +9,7 @@ import { lessMotionHolds } from '../../sim/loopsPlay'
 import { somethingPlays } from '../../sim/pulse'
 import { flowEngine, flowStandsDown } from '../../sim/runtime'
 import { useDoc } from '../../store/docStore'
+import { motionIsHeld } from '../../store/motionHeld'
 import { nextStepIn, turnedAfter, turnRests } from '../miniature/motion'
 
 /**
@@ -81,13 +82,15 @@ type Drawing = Parameters<typeof isLargeDrawing>[0]
 
 /**
  * Why the lines stand at a moment, each with its read, in the order in which they are said: a picture or a film
- * is being made (its loop is stepped by hand); the system asks for less motion; the page is hidden; the drawing
- * is large; its steps were slow and the lines wait to try again; something plays; packets stand on the stage
- * where the data flow answers; nobody has touched the page for a minute.
+ * is being made (its loop is stepped by hand); the system asks for less motion; the person stopped what moves on
+ * this page (../../store/motionHeld.ts); the page is hidden; the drawing is large; its steps were slow and the
+ * lines wait to try again; something plays; packets stand on the stage where the data flow answers; nobody has
+ * touched the page for a minute.
  */
 const STANDS = [
   ['picture', (loop: string) => loop === 'never'],
   ['less motion', () => lessMotionHolds()],
+  ['held', () => motionIsHeld()],
   ['hidden', () => typeof document !== 'undefined' && document.hidden],
   ['large', (_: string, doc: Drawing) => isLargeDrawing(doc)],
   ['slow', () => slow],

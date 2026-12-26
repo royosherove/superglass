@@ -6,6 +6,7 @@ import { useLoopsAlone } from '../../sim/loopsPlay'
 import { useSim } from '../../sim/simStore'
 import type { ArchDocument } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { useMotionHeld } from '../../store/motionHeld'
 import { useUI } from '../../store/uiStore'
 import { personZooms } from '../interaction/viewAtHand'
 import { haloWearersNow } from '../look/wearers'
@@ -31,7 +32,7 @@ function hearTheMoment(reader: () => void): () => void {
   const ui = useUI.subscribe((now, before) => {
     if (now.exporting !== before.exporting || now.appMode !== before.appMode || now.presenting !== before.presenting) reader()
   })
-  const stops = [ui, useDoc.subscribe(reader), useSim.subscribe(reader), useRun.subscribe(reader), useLoopsAlone.subscribe(reader)]
+  const stops = [ui, useDoc.subscribe(reader), useSim.subscribe(reader), useRun.subscribe(reader), useLoopsAlone.subscribe(reader), useMotionHeld.subscribe(reader)]
   document.addEventListener('visibilitychange', reader)
   const asked = typeof matchMedia === 'function' ? matchMedia(LESS_MOTION) : null
   asked?.addEventListener('change', reader)

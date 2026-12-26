@@ -3,6 +3,8 @@ import { zoneDashLengths } from '../geometry/zoneWall'
 import { READS } from '../look/palette'
 import { contrast } from '../model/colors'
 import type { Color, DocSettings, EdgeItem, ID, NodeItem, ShapeDash, ShapeKind, Vec2 } from '../model/types'
+import { BRACKETS } from '../model/zoneWords'
+import type { ZoneFrame } from '../model/zoneWords'
 import { DASHES_MOST } from './dashes'
 import { FILL } from './fillLines'
 import { FREEHAND } from './line'
@@ -263,12 +265,12 @@ export function byHand(plan: FreehandPlan | null, part: Part, kind?: ShapeKind):
 }
 
 /**
- * Whether the line round a shape is drawn by hand: for a zone its solid line, or its dashes where it says a
- * `dash`; the border for every other kind.
+ * Whether the line round a shape is drawn by hand: for a zone its solid line, or its dashes where it draws them
+ * as its `frame`, and never its corner brackets, which are exact; the border for every other kind.
  */
-export function lineByHand(plan: FreehandPlan | null, kind: ShapeKind, dash?: ShapeDash): boolean {
+export function lineByHand(plan: FreehandPlan | null, kind: ShapeKind, frame?: ZoneFrame): boolean {
   if (kind !== 'zone') return byHand(plan, 'outline', kind)
-  return byHand(plan, dash ? 'dashes' : 'zone')
+  return frame !== BRACKETS && byHand(plan, frame ? 'dashes' : 'zone')
 }
 
 /**

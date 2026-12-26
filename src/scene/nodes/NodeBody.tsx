@@ -7,7 +7,8 @@ import { isWalled, NO_ZONE_WALLS, zoneDashPaint, zoneLinePaint, zoneWallOrders, 
 import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
 import type { RunInSeat } from '../../model/fillRun'
 import type { CornerHanded } from '../../model/radiusWord'
-import type { Color, ShapeDash, ShapeKind, Size3 } from '../../model/types'
+import type { Color, ShapeKind, Size3 } from '../../model/types'
+import type { ZoneFrame } from '../../model/zoneWords'
 import { noRaycast, PULSE_GLOW, PULSE_RIM_GLOW, pulseLight, SHADOW_PRESENCE } from './constants'
 import { paintOpacity, usePresencePaint } from './presence'
 
@@ -27,8 +28,8 @@ export interface NodeBodyProps {
   stroke: Color
   /** Border width in world units, as seen from above. 0 means no border. */
   strokeWidth: number
-  /** A zone's line in dashes (`style.dash`). Absent: a solid line. */
-  dash?: ShapeDash
+  /** What a zone draws in the place of its wall (`zoneFrame`): its dashes, dots or corner brackets. Absent: the wall. */
+  frame?: ZoneFrame
   /** The drawing's background: what the dashes of a zone are read against. */
   canvas: Color
   /** When set, the border is drawn in this colour instead, flat and exact (hover / selection). */
@@ -72,14 +73,14 @@ const AS_THE_CORNERS: Color = '#ffffff'
  * the run, and are as faint as the zone.
  */
 export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
-  const { kind, size, radius, fill, run, fillOpacity, wash, stroke, strokeWidth, dash, canvas, highlight, floorOnly = false, bandAsFill = false, inkOpacity, shadow, pulse, rank = 0 } = props
+  const { kind, size, radius, fill, run, fillOpacity, wash, stroke, strokeWidth, frame, canvas, highlight, floorOnly = false, bandAsFill = false, inkOpacity, shadow, pulse, rank = 0 } = props
   const { width, depth, height } = size
   const walls = useZoneWallsInUse()
   const built = floorOnly ? NO_ZONE_WALLS : walls
   // The body is kept by the words of the run, so a run that is said anew in the same words is the same body.
   const runWords = run && `${run.direction} ${run.stops[0].color} ${run.stops[1].color}`
   // oxlint-disable-next-line react/exhaustive-deps -- `run` is read by its words: `runWords` stands for it
-  const parts = useMemo(() => nodeParts(kind, { width, depth, height }, strokeWidth, built, dash, run, radius), [kind, width, depth, height, strokeWidth, built, dash, runWords, radius])
+  const parts = useMemo(() => nodeParts(kind, { width, depth, height }, strokeWidth, built, frame, run, radius), [kind, width, depth, height, strokeWidth, built, frame, runWords, radius])
   const byCorners = parts.fill.hasAttribute('color')
   useEffect(() => {
     retainNodeParts(parts)
@@ -106,10 +107,10 @@ export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
   // are drawn at orders of their own, before everything else that is see-through, the line after every wall.
   const wall = isWalled(kind, walls) ? { order: zoneWallOrders(rank).wall, strength: zoneWallStrength(wash) } : null
   const line = zoneLinePaint(kind, walls, rank)
-  // With walls not shown a dashed zone's line lies ON its slab, where a solid one's is a part of the slab's surface: it is drawn a step nearer.
-  const lineLaidOn = kind === 'zone' && !wall && dash !== undefined
-  // A walled zone that says a dash has its dashes where the wall would be: painted as its line, not as a wall.
-  const dashes = useMemo(() => (isWalled(kind, walls) && dash ? zoneDashPaint(fill, wash, canvas) : null), [kind, walls, dash, fill, wash, canvas])
+  // With walls not shown the line of a zone in dashes or brackets lies ON its slab, where a solid one's is a part of the slab's surface: it is drawn a step nearer.
+  const lineLaidOn = kind === 'zone' && !wall && frame !== undefined
+  // A walled zone that draws dashes or brackets has them where the wall would be: painted as its line, not as a wall.
+  const dashes = useMemo(() => (isWalled(kind, walls) && frame ? zoneDashPaint(fill, wash, canvas) : null), [kind, walls, frame, fill, wash, canvas])
   const trimStrength = dashes?.strength ?? wall?.strength ?? 1
   usePresencePaint((shown, marks) => {
     paintOpacity(fillMaterial.current, fillOpacity * shown)

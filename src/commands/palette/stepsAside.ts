@@ -2149,4 +2149,9 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     words: [],
     why: 'The command that opens the panel of the colour of the grid has a title that begins with "Grid" and ends with "colour", a search word "color" and a second line that says "usual": it led "gri" and "grid", where Show grid led, "grid c", where the canvas properties led, "col" to "colour", where the colour of a layer led, and "usual", where another command led. A new command takes no leading row from a typing that led before it came. It has no word of its own, so it stands behind whatever is typed and leads where it is the one row found: from "grid co" on.',
   },
+  {
+    commands: ['view.stopMoving'],
+    words: ['moving', 'pulsing', 'glow', 'glows'],
+    why: 'The command that holds the moving dashes and the pulsing glows of the page still has a title that begins with "Stop": by it the command stood second for "stop", above the two rows that stood under the command that stops the agent, in Basic above the command that stops the data flow, and third for "sto". A new command takes no row from a typing that led before it came: it stands behind until "moving", "pulsing", "glow" or "glows" is typed whole, so "stop moving", "moving" and its title lead with it.',
+  },
 ]

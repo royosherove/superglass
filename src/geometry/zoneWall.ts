@@ -3,6 +3,7 @@ import { contrast, inkFor, mix } from '../model/colors'
 import { DEFAULT_NODE_STYLE, KINDS } from '../model/defaults'
 import { pushed } from '../model/sankeyColours'
 import type { Color, ShapeDash, ShapeKind, Size3, Vec2 } from '../model/types'
+import type { ZoneFrame } from '../model/zoneWords'
 import { pointInOutline } from './outline'
 import type { BodyPart } from './shapes3d'
 
@@ -63,9 +64,9 @@ export function zoneWallThick(size: Size3, walls = ZONE_WALLS_USUAL): number {
   return Math.min(ZONE_WALL.thick * walls, Math.min(size.width, size.depth) / 5)
 }
 
-/** A zone as tall as its wall, or as its dashes where it says a `dash`: what goes round the top of a zone (the outline of a selected one) is handed this. */
-export function zoneWalled(size: Size3, walls = ZONE_WALLS_USUAL, dash?: ShapeDash): Size3 {
-  return { ...size, height: dash ? zoneDashTop(size, walls) : zoneWallTop(size, walls) }
+/** A zone as tall as its wall, or as the kerb of its dashes or brackets where it draws such a `frame`: what goes round the top of a zone (the outline of a selected one) is handed this. */
+export function zoneWalled(size: Size3, walls = ZONE_WALLS_USUAL, frame?: ZoneFrame): Size3 {
+  return { ...size, height: frame ? zoneDashTop(size, walls) : zoneWallTop(size, walls) }
 }
 
 /** A straight stretch of the wall's cross-section, between two places given as how far in from the zone's outline and how high. */
@@ -208,6 +209,108 @@ export function zoneLineDashes(outline: readonly Vec2[], wide: number, dash: Sha
     travelled += lengths[k]
   })
   return cut
+}
+
+/**
+ * A zone that draws brackets is its floor and four corner brackets, with no wall and no line: each bracket a run
+ * of the zone's own outline round one corner, in the kerb and the paint of the dashes (`ZONE_DASH_FRAME`,
+ * `zoneDashSection`, `zoneDashPaint`). These are the lengths of its two arms.
+ */
+export const ZONE_BRACKETS = {
+  /** An arm along the short side of a zone: this share of that side, so the two arms of a short side leave half of it open. */
+  ofShortSide: 0.25,
+  /** An arm along the long side is this share of the long side where that is longer: on a long thin zone four corners alone would not hold the long side. */
+  ofOwnSide: 0.125,
+  /** The most that an arm along the long side is, in arms of the short side. With 1 every arm is the arm of the short side. */
+  longMost: 3,
+  /** The most of the way along the outline from the middle of one corner to the middle of the next that an arm takes: two brackets never meet. */
+  ofTheWay: 0.45,
+} as const
+
+/** How long an arm of a bracket is along a side of that length, on a zone whose short side is `short`. */
+function zoneBracketArm(side: number, short: number): number {
+  const shortArm = short * ZONE_BRACKETS.ofShortSide
+  return Math.min(Math.max(shortArm, side * ZONE_BRACKETS.ofOwnSide), shortArm * ZONE_BRACKETS.longMost)
+}
+
+/**
+ * A zone's `outline` (clockwise, as it is made) cut into FOUR RUNS, one round each corner, with a gap between
+ * each two: its brackets. A run is the outline's own points between two cut ends, so no form of corner is a case
+ * of its own. An arm is measured ALONG THE OUTLINE from the middle of its corner (the place of the outline
+ * nearest to that corner of its box: a point of a round corner, the middle of the chord of a corner cut straight),
+ * as long as `zoneBracketArm` says for the side it runs along. No point of the outline is lost and none stands
+ * twice. An outline with no length, or with one that is no finite number, comes back whole with no gap.
+ */
+export function zoneBrackets(outline: readonly Vec2[]): DashedOutline {
+  const points = outline.filter((p, k) => Math.hypot(p.x - outline[(k + 1) % outline.length].x, p.z - outline[(k + 1) % outline.length].z) > DASH_SLIVER)
+  const lengths = points.map((p, k) => Math.hypot(points[(k + 1) % points.length].x - p.x, points[(k + 1) % points.length].z - p.z))
+  const around = lengths.reduce((sum, length) => sum + length, 0)
+  if (!(around > 0) || !Number.isFinite(around)) return { outline: [...outline], gaps: outline.map(() => false) }
+  // How far along the outline each point is.
+  const starts: number[] = []
+  lengths.reduce((sum, length, k) => ((starts[k] = sum), sum + length), 0)
+  const xs = points.map((p) => p.x)
+  const zs = points.map((p) => p.z)
+  const [west, east, north, south] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]
+  // How far along the outline its place nearest to (x, z) is. A side counts before its end points only where it passes nearer by more than a sliver.
+  const nearestAlong = (x: number, z: number) => {
+    let best = { along: 0, far: Infinity }
+    points.forEach((from, k) => {
+      const to = points[(k + 1) % points.length]
+      const share = Math.max(0, Math.min(1, ((x - from.x) * (to.x - from.x) + (z - from.z) * (to.z - from.z)) / lengths[k] ** 2))
+      const far = Math.hypot(from.x + (to.x - from.x) * share - x, from.z + (to.z - from.z) * share - z)
+      if (far < best.far - DASH_SLIVER) best = { along: starts[k] + share * lengths[k], far }
+    })
+    return best.along
+  }
+  // The middles of the four corners, in the order in which the outline comes to them.
+  const corners = [
+    { x: west, z: north },
+    { x: east, z: north },
+    { x: east, z: south },
+    { x: west, z: south },
+  ]
+    .map((corner) => ({ ...corner, at: nearestAlong(corner.x, corner.z) }))
+    .sort((a, b) => a.at - b.at)
+  const short = Math.min(east - west, south - north)
+  // The arm on each side of the outline, from a corner to the next: the two brackets at its ends have it alike.
+  const arms = corners.map((corner, k) => {
+    const next = corners[(k + 1) % corners.length]
+    const way = (next.at - corner.at + around) % around
+    return Math.min(zoneBracketArm(corner.z === next.z ? east - west : south - north, short), way * ZONE_BRACKETS.ofTheWay)
+  })
+  const runs = corners.map((corner, k) => ({ from: corner.at - arms[(k + corners.length - 1) % corners.length], to: corner.at + arms[k] }))
+  const inRun = (along: number) => runs.some(({ from, to }) => [along - around, along, along + around].some((at) => at > from && at < to))
+  const ends = runs.flatMap(({ from, to }) => [(from + around) % around, to % around])
+  const cut: DashedOutline = { outline: [], gaps: [] }
+  points.forEach((from, k) => {
+    const to = points[(k + 1) % points.length]
+    // The places on this side where a bracket begins or ends, each as how far along the side.
+    const stops = [0, ...ends.map((end) => end - starts[k]).filter((stop) => stop > DASH_SLIVER && stop < lengths[k] - DASH_SLIVER).sort((a, b) => a - b)]
+    stops.forEach((stop, at) => {
+      const share = stop / lengths[k]
+      cut.outline.push(stop === 0 ? from : { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share })
+      cut.gaps.push(!inRun(starts[k] + (stop + (stops[at + 1] ?? lengths[k])) / 2))
+    })
+  })
+  return cut
+}
+
+/** What stands round a zone: its wall, its dashes, dots or brackets, the line that it has with walls not shown, or nothing. */
+export interface ZoneFrameDrawn {
+  frame: 'wall' | ZoneFrame | 'line' | 'none'
+  /** How far in from its outline the floor of the zone is free of that frame. */
+  inset: number
+}
+
+/**
+ * WHICH FRAME A ZONE DRAWS, and how far in its floor is free of it: the width of the wall; of the kerb of its
+ * dashes, dots or brackets (`frame`: what `zoneFrame` answers for the zone); with walls not shown the width of
+ * its line, which is then dashed or cut into brackets as the frame says; and none where that line has no width.
+ */
+export function zoneFrameDrawn(size: Size3, lineWidth: number, walls = ZONE_WALLS_USUAL, frame?: ZoneFrame): ZoneFrameDrawn {
+  if (walls > NO_ZONE_WALLS) return frame ? { frame, inset: zoneDashThick(size, lineWidth, walls) } : { frame: 'wall', inset: zoneWallThick(size, walls) }
+  return lineWidth > 0 ? { frame: frame ?? 'line', inset: lineWidth } : { frame: 'none', inset: 0 }
 }
 
 /**

@@ -283,6 +283,13 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   and the 3D model file still hand the radius alone (`radiusDrawn`) and draw every corner round:
   `export/flat/build.ts` asks once for each shape, and the
   flat shape carries the answer (`FlatShape.radius`) to its symbol, its pen line and its slide.
+  A zone whose style says `frame: "brackets"` draws four corner brackets in the place of its wall: `zoneFrame` of
+  `model/zoneWords.ts`, the one place that reads the word, answers what a zone draws there (its dashes, its dots
+  or its brackets), the stage hands that answer down as the one argument where the dash went (`nodeParts`,
+  `zoneWalled`, `outlinePasses`, `lineByHand`), and `zoneBrackets` and `zoneFrameDrawn` of `geometry/zoneWall.ts`
+  say where each bracket begins and ends and how far in from the outline the floor is free of the frame. An arm
+  of a bracket is measured along the outline from the middle of its corner: on a corner cut straight that is the
+  middle of the chord, so the bracket goes round the cut along it.
   While a selected shape is a box, a rounded box or a zone (`answersRadius`), the Design tab shows the row "Corner
   radius" after "Border", over a zone after "Dashes" (`src/ui/inspector/CornerRadiusRow.tsx`, mounted by
   `ShapeColours`): the number that

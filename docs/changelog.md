@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- A zone can have corner brackets as its frame: four low corner pieces in place of the wall, with
+  the floor open between them, in the flat view and in 3D. For now you get them from the drawing
+  file: write `"frame": "brackets"` in the style of a zone. Copy and paste keep them. An arm is a
+  quarter of the zone's short side; along the long side of a long zone it is an eighth of that
+  side, up to three times the short arm. A bracket is a low kerb, like the dashes, not a piece of
+  wall. Solid, Dashed and Dotted in the row "Dashes" of the Design tab, and the command "Next zone
+  dashes", take the brackets off; the row shows no choice while a zone has them. Not yet: a choice
+  in the Design tab, brackets by an agent (dashes that an agent lays on such a zone do not take
+  the brackets off), and brackets in SVG, PDF, slides and the 3D model file, which draw the usual
+  wall, or the dashes of a zone that also says a dash. An older copy of the app and the published
+  viewer of embedded diagrams keep the word and draw the usual wall. A drawing whose zones already
+  say this word draws brackets from now on, also where they say a dash. A zone with walls not
+  shown and a border width of 0 shows no frame, as with dashes.
+- "Stop pulsing and moving" holds every moving dash and every pulsing glow of the page still. Find
+  it in the list of commands and under View, Canvas; a tick shows while they are held. Run it again,
+  or load the page again, and they move on. Your drawing is not changed, and Play and a run are not
+  paused by it.
 - Azure services has seven more shapes, forty-one in all: Entra ID, Managed Identities, Monitor,
   Application Insights, Log Analytics, Foundry and Machine Learning. Type "/" and a name such as Azure
   Monitor, or open the Library by pack. Typing fou, foun or found now leads to Microsoft Foundry, and

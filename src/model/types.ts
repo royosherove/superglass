@@ -113,6 +113,8 @@ export interface NodeStyle {
   radius?: number
   /** Whether the corners are cut straight (./radiusWord.ts). `cut`: cut where they would be round, all four, by the size that `radius` says. Absent: round. Another word is kept as written and drawn round. Answered for a box, a rounded box and a zone; any other shape keeps the word. */
   corner?: string
+  /** What a zone draws in the place of its wall (./zoneWords.ts). `brackets`: four corner brackets, and no dash. Absent: the wall, or the `dash`. Another word is kept as written and draws the wall or the dash. Answered for a zone; any other shape keeps the word. */
+  frame?: string
 }
 
 /**

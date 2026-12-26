@@ -1,5 +1,6 @@
 import { CONNECT_TITLE, LIVE_EVENTS_TITLE } from '../../api/connect'
 import { GRID_STYLES } from '../../model/choices'
+import { MOTION_HELD_COMMAND } from '../../commands/defs/motionHeldWords'
 import { ICON_SET, NEXT_ICON_SET } from '../../commands/defs/themeWords'
 import { BREAKPOINTS_MENU } from '../../runDebug/words'
 import type { AppMode, FactoryView } from '../../store/uiStore'
@@ -615,6 +616,9 @@ const VIEW: MenuSpec = {
       cmd('view.snap', 'Snap to grid'),
       cmd('view.sheets', 'Show layer sheets'),
       cmd('view.shadows', 'Show shadows'),
+      // Whether the dashes that travel and the glows that pulse hold still on this page: by the title of its command,
+      // with its second line under it; greyed it says why there.
+      { ...titled(MOTION_HELD_COMMAND), optional: true, saysWhy: true, saysHint: true },
       sep,
       extra('view.canvas', 'More canvas properties…'),
       // The one row on the screen that says the canvas has a menu of its own, with the key that opens it.

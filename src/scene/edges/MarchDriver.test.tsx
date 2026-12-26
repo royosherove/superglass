@@ -9,6 +9,7 @@ import { createDocument, createEdge, createLayer, createNode } from '../../model
 import type { ArchDocument, EdgeStyle } from '../../model/types'
 import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
+import { switchMotionHeld } from '../../store/motionHeld'
 import { useUI } from '../../store/uiStore'
 import { SLOW_FRAME_MS } from '../miniature/measures'
 import { marchedMs, marchStepIn, marchSteps, someLineTravels } from './march'
@@ -287,6 +288,10 @@ describe('the driver on the stage', () => {
     'Play stops': () => {
       useSim.setState({ playing: true })
       return () => useSim.setState({ playing: false })
+    },
+    'the person starts what they stopped': () => {
+      switchMotionHeld()
+      return () => void switchMotionHeld()
     },
     'the tab shows again': () => {
       const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)

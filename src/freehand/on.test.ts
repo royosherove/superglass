@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SHIPPED_SETS } from '../art/shippedSets'
 import type { EdgeItem, ID, NodeItem, ShapeDash, ShapeKind, Vec2 } from '../model/types'
+import { BRACKETS } from '../model/zoneWords'
 import { FILL } from './fillLines'
 import { FREEHAND_FULL, FREEHAND_MOST, byHand, fillByHand, freehandLoad, freehandPlan, freehandSet, linesOf, mostPieces, type FreehandLoad, type FreehandPlan, type Part } from './on'
 
@@ -512,6 +513,22 @@ describe('with shipped sets that say that their lines are drawn by hand', () => 
     expect((['dashed', 'dotted'] as const).map((dash) => on.lineByHand({ ...plan, every: true }, 'zone', dash))).toEqual([true, true])
     // A dash that another kind says is not the dash of a zone: its border is asked as before.
     expect(on.lineByHand(plan, 'box', 'dashed')).toBe(true)
+  })
+
+  it('the corner brackets of a zone are never drawn by hand, under any plan, and the solid line of a zone is as before', async () => {
+    const on = await theOnePlace()
+    const plans: FreehandPlan[] = [
+      { passes: 2, every: true, hatch: true },
+      { passes: 1, every: true, hatch: false },
+      { passes: 1, every: false, hatch: false },
+    ]
+    for (const plan of plans) {
+      expect(on.lineByHand(plan, 'zone', BRACKETS)).toBe(false)
+      expect(on.lineByHand(plan, 'zone')).toBe(true)
+      // A frame that another kind is asked with is not the frame of a zone: its border is asked as before.
+      expect(on.lineByHand(plan, 'box', BRACKETS)).toBe(true)
+    }
+    expect(on.lineByHand(null, 'zone', BRACKETS)).toBe(false)
   })
 
   it('the line round a shape is by hand for those eleven kinds and for a zone, and never without a plan', async () => {

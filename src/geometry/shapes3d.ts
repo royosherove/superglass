@@ -6,14 +6,16 @@ import type { Run as FillRun } from '../art/run'
 import { wearsPicture } from '../model/pictureFill'
 import { cornerHanded, cutCorner } from '../model/radiusWord'
 import type { CornerHanded } from '../model/radiusWord'
-import type { Color, NodeItem, ShapeDash, ShapeKind, Size3, Vec2 } from '../model/types'
+import type { Color, NodeItem, ShapeKind, Size3, Vec2 } from '../model/types'
+import { BRACKETS } from '../model/zoneWords'
+import type { ZoneFrame } from '../model/zoneWords'
 import { bodyRun, RUN_TOP_TRIANGLES } from './bodyRun'
 import type { BodyRun, SeatRun } from './bodyRun'
 import { cornerRadius, cutDrawn, footprintOutline, nodeFootprint, personIcon, pointInOutline } from './outline'
 import type { Footed } from './outline'
 import { runBands } from './runBands'
 import type { RunTop } from './runBands'
-import { isWalled, ZONE_WALLS_USUAL, zoneDashSection, zoneDashThick, zoneLineDashes, zoneWallProfile } from './zoneWall'
+import { isWalled, ZONE_WALLS_USUAL, zoneBrackets, zoneDashSection, zoneDashThick, zoneLineDashes, zoneWallProfile } from './zoneWall'
 import type { DashedOutline, DashPlace } from './zoneWall'
 
 /**
@@ -861,7 +863,7 @@ function toParts(builders: Builders): NodeParts {
  * triangles than one may have. With `corner` the corners of a box, of a rounded box and of a zone have that
  * radius, or are cut by it: the floor, the wall and the dashes of a zone go round it.
  */
-function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: number, dash: ShapeDash | undefined, run: BodyRun | null, corner: CornerHanded | undefined): NodeParts | null {
+function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: number, frame: ZoneFrame | undefined, run: BodyRun | null, corner: CornerHanded | undefined): NodeParts | null {
   const { width, depth, height } = size
   if (kind === 'text') return { fill: new BufferGeometry(), rim: null, trim: null }
   let parts: NodeParts
@@ -885,13 +887,15 @@ function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: nu
       // are not shown is the frame it was: the slab with its line, as every prism.
       // A zone that says a dash is its floor and its dashes (zoneWall.ts), with no wall and no line between them:
       // each dash a solid of its own in the wall's place, or, with walls not shown, a strip of the line laid on the slab.
+      // A zone that draws brackets is the same with four runs round its corners in the place of the dashes.
       // In each of the three the floor comes first: it alone is fill, and it alone runs.
       const outline = shapeOutline(kind, width, depth, corner)
-      if (dash) {
+      if (frame) {
         const walled = isWalled(kind, walls)
         const wide = walled ? zoneDashThick(size, strokeWidth, walls) : lineOn(strokeWidth, m)
         recipes = [prism(outline, height, m, 0)]
-        dashes = { part: walled ? 'trim' : 'rim', cut: zoneLineDashes(outline, wide, dash), places: zoneDashSection(size, wide, walls) }
+        const cut = frame === BRACKETS ? zoneBrackets(outline) : zoneLineDashes(outline, wide, frame)
+        dashes = { part: walled ? 'trim' : 'rim', cut, places: zoneDashSection(size, wide, walls) }
       } else if (isWalled(kind, walls)) {
         const wall = zoneWallProfile(size, strokeWidth, walls).map(({ part, from, to }) => straight(part, [1, ...from], [1, ...to]))
         recipes = [prism(outline, height, m, 0), { contour: prepareContour(outline), runs: wall, caps: [] }]
@@ -992,7 +996,7 @@ export function kindHasBody(kind: ShapeKind): boolean {
  * The body of a shape split into separately paintable parts that tile its surface (see the file header).
  * `strokeWidth` is the border width in world units, as seen from above; 0 gives a body with no rim or trim.
  * `walls` is how large a zone's walls are (zoneWall.ts): the usual for whoever hands nothing.
- * `dash` is a zone's line in dashes (`style.dash`): a solid line for whoever hands nothing, and on every other kind.
+ * `frame` is what a zone draws in the place of its wall (`zoneFrame`): its dashes, dots or corner brackets; the wall for whoever hands nothing, and nothing of it on every other kind.
  * `run` is the run of a fill that runs from one colour into another, as the shape says it: the top of a plain
  * shape or the floor of a zone, and its rounded edge, then run and the fill bears a colour at each corner: a zone's
  * wall, line and dashes stay as they are. On any other kind, where both
@@ -1001,15 +1005,15 @@ export function kindHasBody(kind: ShapeKind): boolean {
  * `radius` is what the shape's own style answers for its corners (`cornerHanded` of model/radiusWord.ts): the
  * corners of a box, of a rounded box and of a zone follow it, round or cut straight; every other kind, and whoever
  * hands nothing, has the body of the kind.
- * Cached by kind, rounded size, stroke width, a zone's walls and dashes, the run and such corners: the same
+ * Cached by kind, rounded size, stroke width, a zone's walls and frame, the run and such corners: the same
  * arguments return the same objects. Do not modify or dispose them.
  */
-export function nodeParts(kind: ShapeKind, size: Size3, strokeWidth = 0, walls = ZONE_WALLS_USUAL, dash?: ShapeDash, run?: SeatRun, radius?: CornerHanded): NodeParts {
+export function nodeParts(kind: ShapeKind, size: Size3, strokeWidth = 0, walls = ZONE_WALLS_USUAL, frame?: ZoneFrame, run?: SeatRun, radius?: CornerHanded): NodeParts {
   const rounded = roundSize(size)
   const stroke = Math.max(0, Math.round((Number.isFinite(strokeWidth) ? strokeWidth : 0) * 10) / 10)
   const lays = run && wearsPicture(kind) ? bodyRun(run, rounded) : null
   const corner = cornerKept(kind, rounded, radius)
-  const key = `${kind}|${rounded.width}|${rounded.depth}|${rounded.height}|${stroke}|${kind === 'zone' ? `${walls}|${dash ?? ''}` : ''}${lays ? `|${runKey(lays)}` : ''}${cornerKey(corner)}`
+  const key = `${kind}|${rounded.width}|${rounded.depth}|${rounded.height}|${stroke}|${kind === 'zone' ? `${walls}|${frame ?? ''}` : ''}${lays ? `|${runKey(lays)}` : ''}${cornerKey(corner)}`
   let entry = cache.get(key)
   if (entry) {
     // Re-insert so the entry counts as recently used.
@@ -1017,8 +1021,8 @@ export function nodeParts(kind: ShapeKind, size: Size3, strokeWidth = 0, walls =
     cache.set(key, entry)
     return entry.parts
   }
-  const parts = buildParts(kind, rounded, stroke, walls, dash, lays, corner)
-  if (!parts) return nodeParts(kind, size, strokeWidth, walls, dash, undefined, radius)
+  const parts = buildParts(kind, rounded, stroke, walls, frame, lays, corner)
+  if (!parts) return nodeParts(kind, size, strokeWidth, walls, frame, undefined, radius)
   entry = { key, parts, holds: 0 }
   entryOf.set(entry.parts, entry)
   cache.set(key, entry)

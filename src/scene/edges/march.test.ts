@@ -4,6 +4,7 @@ import { DOTS_UP_TO } from '../../hoverFlow/large'
 import { useLoopsAlone } from '../../sim/loopsPlay'
 import { flowEngine } from '../../sim/runtime'
 import { useSim } from '../../sim/simStore'
+import { switchMotionHeld, useMotionHeld } from '../../store/motionHeld'
 import { useUI } from '../../store/uiStore'
 import { SLOW_FRAME_MS, TURN_RESTS_MS } from '../miniature/measures'
 import { nextStepIn } from '../miniature/motion'
@@ -20,6 +21,10 @@ const MADE: Record<Exclude<MarchStands, 'picture' | 'large' | 'slow' | 'resting'
   'less motion': {
     make: () => vi.stubGlobal('matchMedia', () => ({ matches: true })),
     end: () => vi.unstubAllGlobals(),
+  },
+  held: {
+    make: () => void switchMotionHeld(),
+    end: () => useMotionHeld.setState({ held: false }),
   },
   hidden: {
     make: () => vi.spyOn(document, 'hidden', 'get').mockReturnValue(true),
@@ -44,6 +49,7 @@ afterEach(() => {
   vi.restoreAllMocks()
   useSim.setState({ playing: false })
   useLoopsAlone.setState({ playing: false, flows: false })
+  useMotionHeld.setState({ held: false })
   useUI.setState({ appMode: 'factory' })
 })
 
@@ -137,11 +143,13 @@ describe('whether the lines move at this moment', () => {
     const said: (MarchStands | null)[] = [marchStands('never', large), marchStands('demand', large)]
     vi.unstubAllGlobals()
     said.push(marchStands('demand', large))
+    MADE.held.end()
+    said.push(marchStands('demand', large))
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
     said.push(marchStands('demand', large), marchStands('demand', SMALL))
     useSim.setState({ playing: false })
     said.push(marchStands('demand', SMALL))
-    expect(said).toEqual(['picture', 'less motion', 'hidden', 'large', 'plays', 'paused'])
+    expect(said).toEqual(['picture', 'less motion', 'held', 'hidden', 'large', 'plays', 'paused'])
     // The two that the steps of the driver hold: slow steps right behind a large drawing, the rest last.
     const { stage, frame, due } = madeSteps()
     frame(MARCH_SLOW_FRAME_MS + 1)

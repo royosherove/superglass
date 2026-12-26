@@ -29,7 +29,6 @@ import type { SelectOption } from '../kit'
 import {
   endGesture,
   moveToLayer,
-  outlineDash,
   patchNodes,
   setLift,
   setLocked,
@@ -41,6 +40,7 @@ import {
   setSize,
   setZoneDash,
   takesDashes,
+  zoneDashShown,
 } from './edits'
 import { ACCOUNT_ID_ROW, accountIdFull, AWS_ACCOUNT_ID_FORM, NO_ACCOUNT_ID } from './accountIdWords'
 import { BAR_LENGTH, barLengthHint, barLengthSaid } from './barWords'
@@ -235,7 +235,7 @@ export function ShapeColours({ nodes, ids }: GroupProps) {
   const fill = common(nodes, (n) => drawnFill(n).toLowerCase())
   const stroke = common(bordered, (n) => n.style.stroke.toLowerCase())
   const strokeWidth = commonNumber(bordered, (n) => n.style.strokeWidth, 1)
-  const dash = common(nodes, outlineDash)
+  const dash = common(nodes, zoneDashShown)
   const textColor = common(nodes, (n) => n.style.textColor.toLowerCase())
   const fontSize = commonNumber(nodes, (n) => n.style.fontSize, 1)
   const bold = common(nodes, (n) => n.style.bold)
