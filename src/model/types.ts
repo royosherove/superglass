@@ -416,6 +416,12 @@ export interface Layer {
    * src/model/storey.ts.
    */
   beside?: true
+  /**
+   * How strongly the edge of the layer's sheet glows in the 3D view, above 0 up to 1: a soft line of light along
+   * the border of the sheet, on the stage and in every picture of that view. A layer with no number has no
+   * glowing edge. Never stored as 0. Read and written through src/model/layerSheet.ts.
+   */
+  sheetGlow?: number
 }
 
 export type LabelMode = 'flat' | 'billboard'

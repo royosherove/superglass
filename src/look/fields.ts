@@ -293,7 +293,7 @@ const COUNTED = new WeakMap<string[], Map<string, Counted>>()
  * ONE line of a batch's warnings that counts its shapes: added for the first shape, and kept up to date where it
  * stands for each shape after, so that a batch over a thousand shapes answers in one line.
  */
-function sayCounted(to: Answer, which: string, shape: ID, says: Counted['says']): void {
+export function sayCounted(to: Answer, which: string, shape: ID, says: Counted['says']): void {
   const lines = COUNTED.get(to.warnings) ?? new Map<string, Counted>()
   COUNTED.set(to.warnings, lines)
   const said = lines.get(which)

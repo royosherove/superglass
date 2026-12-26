@@ -7,7 +7,7 @@ import { sentences } from './said'
 import type { Around } from './slotKeys'
 import { AXIS, BLOCK, CARD_FACT, CHECK_FACT, FACT, FORM, GATE_WORD, HEAD, INVARIANT, ITEM, PLATFORM_LAYER, SCOPE, SLOT, asKey, constraintFact, keyOf, scopeFact, withFact } from './words'
 import type { Block } from './words'
-import { CARD_LABEL, FIRST_REVISION, FORM_NUMBER, asFacts, isValueName } from './write'
+import { CARD_LABEL, FIRST_REVISION, FORM_NUMBER, asFacts, isValueName, typedNeed } from './write'
 
 /**
  * The tree of a definition file as the operations that draw it: the other half of `writeDefinition`. The head is
@@ -286,7 +286,7 @@ export function definitionDrawn(head: readonly Pair[], map: DefinitionMap, groun
   }
   const onCard = fitted([
     ...ofTheHead,
-    ...typedAsNeeds(constrained, around).map((text, at): [string, string] => [constraintFact(constrained[at][0]), text]),
+    ...constrained.map(([key, value]): [string, string] => [constraintFact(key), typedNeed(value)]),
     ...(preferred.length > 0 ? [[CARD_FACT.prefer, writeLine({ kind: 'list', items: preferred })] satisfies [string, string]] : []),
     ...values,
   ])
@@ -358,8 +358,6 @@ export function definitionDrawn(head: readonly Pair[], map: DefinitionMap, groun
 const pairsOf = (line: Line | undefined): readonly Pair[] => (line?.kind === 'mapping' ? line.pairs : [])
 /** The facts as an operation takes them; nothing where there are none. */
 const saidBy = (facts: ReadonlyArray<readonly [string, string]>): { readonly factory?: { readonly facts: Readonly<Record<string, string>> } } => (facts.length === 0 ? {} : { factory: { facts: Object.fromEntries(facts) } })
-/** The values of these pairs, each as the value of a need of a slot is typed. */
-const typedAsNeeds = (pairs: readonly Pair[], around: Around): string[] => asFacts([[SLOT.needs, { kind: 'mapping', pairs }]], '', around).map(([, text]) => text)
 
 /**
  * A standing check of the file as its shape says it; nothing where the shape could not say it whole: an item
@@ -377,8 +375,8 @@ function checkOf(pairs: readonly Pair[], id: string, around: Around): Check | un
   const facts: [string, string][] = [
     ...(asKey(label) === id ? [] : [[CHECK_FACT.id, id] satisfies [string, string]]),
     [CHECK_FACT.check, check],
-    ...typedAsNeeds(under, around).map((text, at): [string, string] => [withFact(under[at][0]), text]),
-    ...(every === undefined ? [] : [[CHECK_FACT.every, typedAsNeeds([[INVARIANT.every, every]], around)[0]] satisfies [string, string]]),
+    ...under.map(([key, value]): [string, string] => [withFact(key), typedNeed(value)]),
+    ...(every === undefined ? [] : [[CHECK_FACT.every, typedNeed(every)] satisfies [string, string]]),
     ...asFacts(pairs.filter(([key]) => key === INVARIANT.onBreak || key === INVARIANT.about), label, around),
   ]
   const hasRoom = facts.length <= READ_BOUNDS.facts && facts.every(([name, text]) => name.length <= READ_BOUNDS.factName && text.length <= READ_BOUNDS.factValue)

@@ -2,11 +2,12 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { CONNECTOR_HALO, haloBandWidth } from '../../../look/glow'
 import { luminance, mix } from '../../../model/colors'
 import { BACKGROUNDS, LAYER_COLORS } from '../../../model/defaults'
 import type { Color } from '../../../model/types'
 import { sourcesOf } from '../../../testing/imports'
-import { ACTIVE, ACTIVE_BEFORE, floorTone, GRID_CONTRAST_FLOOR, gridColors, gridColourReads, INACTIVE, OUTLINE, sheetColors, sheetTone } from './palette'
+import { ACTIVE, ACTIVE_BEFORE, EDGE_LIGHT, floorTone, GRID_CONTRAST_FLOOR, gridColors, gridColourReads, INACTIVE, OUTLINE, sheetColors, sheetTone } from './palette'
 
 /** WCAG contrast ratio of two colours. */
 function contrast(a: string, b: string): number {
@@ -177,6 +178,126 @@ describe('a sheet that is outline only', () => {
     expect(OUTLINE.dash * 0.15).toBeGreaterThanOrEqual(10)
     expect(OUTLINE.gap * 0.15).toBeGreaterThanOrEqual(6)
     expect(OUTLINE.dash).toBeGreaterThan(OUTLINE.gap)
+  })
+})
+
+describe('a sheet whose layer says a glowing edge', () => {
+  const GROUNDS = [
+    ['#0f2440', 'dark'],
+    ['#f3f5f9', 'light'],
+  ] as const
+  /** A neighbour of the layer in hand with a surface and that glow on its edge. */
+  const neighbour = (background: string, tint: string, glow: number, dimmed = false, solid = 0) => sheetColors(background, tint, false, dimmed, solid, false, glow)
+  /** The widest band of the falloff, in screen pixels. */
+  const reach = Math.max(...CONNECTOR_HALO.bands.map((band) => haloBandWidth(EDGE_LIGHT.line, band)))
+
+  it('has a core on its border that stands out from the ground more than the border does, and more with a higher number', () => {
+    for (const [background] of GROUNDS) {
+      for (const tint of LAYER_COLORS) {
+        const said = `${tint} on ${background}`
+        const [faint, middle, strong] = [0.15, 0.4, 1].map((glow) => contrast(neighbour(background, tint, glow).edgeLight!.core, background))
+        expect(faint, said).toBeGreaterThan(contrast(neighbour(background, tint, 0.15).border, background))
+        expect(middle, said).toBeGreaterThan(faint)
+        expect(strong, said).toBeGreaterThan(middle)
+        // At 1 the core stands out from the ground more than the border of the layer in hand does, or as much.
+        expect(strong, said).toBeGreaterThanOrEqual(contrast(sheetColors(background, tint, true, false).border, background))
+      }
+    }
+  })
+
+  it('on a dark ground the core at 1 is lighter than the border of the layer in hand; on a pale one it is that border, the layer at full strength', () => {
+    for (const tint of LAYER_COLORS) {
+      expect(luminance(neighbour('#0f2440', tint, 1).edgeLight!.core), tint).toBeGreaterThan(luminance(sheetColors('#0f2440', tint, true, false).border))
+      expect(neighbour('#f3f5f9', tint, 1).edgeLight!.core, tint).toBe(sheetColors('#f3f5f9', tint, true, false).border)
+    }
+  })
+
+  it('falls off in the line of its layer at full strength, shown by the number that the layer says and by no other', () => {
+    for (const [background] of GROUNDS) {
+      for (const tint of LAYER_COLORS) {
+        for (const glow of [0.15, 0.4, 1]) {
+          expect(neighbour(background, tint, glow).edgeLight).toMatchObject({ ink: sheetColors(background, tint, true, false).border, glow })
+        }
+      }
+    }
+  })
+
+  it('has a thin core and a falloff that shows on both sides of every border, narrower than the line of light of the layer in hand', () => {
+    expect(EDGE_LIGHT.coreWidth).toBeLessThan(ACTIVE.borderWidth)
+    expect(EDGE_LIGHT.coreWidth).toBeGreaterThanOrEqual(INACTIVE.borderWidth)
+    expect(reach).toBeGreaterThan(ACTIVE.borderWidth)
+    expect(reach).toBeLessThan(ACTIVE.glowWidth)
+  })
+
+  it('leaves the border, the wash, the tab, the shadows and the line of light of the sheet what they are without it, glass or floor', () => {
+    for (const [background] of GROUNDS) {
+      for (const solid of [0, 0.6, 1]) {
+        for (const dimmed of [true, false]) {
+          const { edgeLight, ...rest } = neighbour(background, '#2fc5a0', 0.5, dimmed, solid)
+          const plain = sheetColors(background, '#2fc5a0', false, dimmed, solid)
+          expect(rest).toEqual(plain)
+          expect([plain.glow, plain.glowWidth, 'edgeLight' in plain]).toEqual([null, 0, false])
+          expect(edgeLight).toBeDefined()
+        }
+      }
+    }
+  })
+
+  it('a sheet with a surface that is in hand is drawn as it is without the word, whatever the word says', () => {
+    for (const [background] of GROUNDS) {
+      for (const solid of [0, 0.6, 1]) {
+        for (const glow of [0.25, 1]) expect(sheetColors(background, '#f6a23c', true, false, solid, false, glow)).toEqual(sheetColors(background, '#f6a23c', true, false, solid))
+      }
+    }
+  })
+
+  it('the layer in hand is told from a neighbour that says 1 as from one that says nothing: the wash and the border by more than twice what they were', () => {
+    for (const [background, theme] of GROUNDS) {
+      for (const tint of LAYER_COLORS) {
+        const active = sheetColors(background, tint, true, false, 0, false, 1)
+        const beside = neighbour(background, tint, 1)
+        const washBefore = ACTIVE_BEFORE.fill[theme] - INACTIVE.fill[theme]
+        expect(active.fillOpacity - beside.fillOpacity, `wash on ${background}`).toBeGreaterThanOrEqual(2 * washBefore)
+        const lineBefore = ACTIVE_BEFORE.borderStrength * ACTIVE_BEFORE.borderWidth - INACTIVE.borderStrength * INACTIVE.borderWidth
+        expect(1 * active.borderWidth - INACTIVE.borderStrength * beside.borderWidth, `border on ${background}`).toBeGreaterThanOrEqual(2 * lineBefore)
+        expect(contrast(active.border, background)).toBeGreaterThan(contrast(beside.border, background))
+        // The wide line of light is the layer in hand's alone, and wider than the whole light of the neighbour.
+        expect([active.glow === null, beside.glow]).toEqual([false, null])
+        expect(active.glowWidth).toBeGreaterThan(reach)
+      }
+    }
+  })
+
+  it('out of focus has half the strength, as every line of such a sheet', () => {
+    for (const [background] of GROUNDS) {
+      for (const tint of LAYER_COLORS) {
+        expect(neighbour(background, tint, 1, true).edgeLight!.glow).toBe(0.5)
+        expect(neighbour(background, tint, 1, true).edgeLight!.ink).toBe(neighbour(background, tint, 1).edgeLight!.ink)
+        expect(contrast(neighbour(background, tint, 1, true).edgeLight!.core, background)).toBeLessThan(contrast(neighbour(background, tint, 1).edgeLight!.core, background))
+      }
+    }
+  })
+
+  it('on a sheet that is outline only has the falloff of a sheet with a surface, in hand or not, and leaves the striped line as it is', () => {
+    for (const [background] of GROUNDS) {
+      for (const tint of LAYER_COLORS) {
+        for (const active of [true, false]) {
+          for (const dimmed of [true, false]) {
+            const { edgeLight, ...rest } = sheetColors(background, tint, active, dimmed, 0, true, 0.5)
+            expect(rest).toEqual(sheetColors(background, tint, active, dimmed, 0, true))
+            expect(rest.stripes).toEqual({ dash: OUTLINE.dash, gap: OUTLINE.gap })
+            const { ink, glow } = neighbour(background, tint, 0.5, dimmed).edgeLight!
+            expect(edgeLight).toMatchObject({ ink, glow })
+          }
+        }
+      }
+    }
+  })
+
+  it('what is no glow gives no light, and a number past the most is the most', () => {
+    for (const none of [0, -0, -3, Number.NaN]) expect(neighbour('#0f2440', '#5b8cff', none)).toEqual(sheetColors('#0f2440', '#5b8cff', false, false))
+    expect(neighbour('#0f2440', '#5b8cff', 7)).toEqual(neighbour('#0f2440', '#5b8cff', 1))
+    expect(sheetColors('#0f2440', '#5b8cff', false, false, 0, true, 1e308)).toEqual(sheetColors('#0f2440', '#5b8cff', false, false, 0, true, 1))
   })
 })
 

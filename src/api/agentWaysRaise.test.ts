@@ -19,7 +19,7 @@ describe('the table of ways: a layer raised to look under it', () => {
     expect(Object.values(AGENT_WAYS.owed).filter((word) => (word as string) === 'raise')).toEqual([])
   })
 
-  it('leaves 14 rows owed', () => {
-    expect(Object.keys(AGENT_WAYS.owed)).toHaveLength(14)
+  it('leaves 12 rows owed', () => {
+    expect(Object.keys(AGENT_WAYS.owed)).toHaveLength(12)
   })
 })

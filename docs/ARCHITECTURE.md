@@ -647,7 +647,12 @@ for no frame itself.
   ink; its stronger tab, tint and border say which layer it is. The numbers are `ACTIVE` and `INACTIVE` in
   `scene/stage/sheets/palette.ts`: a wash of 0.24 of the layer's colour on a dark diagram and 0.22 on a light
   one, where every other sheet has 0.07 and 0.06, a border of 4 px with a line of light along it, and a tab
-  filled with the layer's colour, its name in the ink that reads on that colour (`sheetColors`). When
+  filled with the layer's colour, its name in the ink that reads on that colour (`sheetColors`). A layer
+  whose file says `sheetGlow` (above 0 up to 1) has a glowing edge as well: a bright core of 2 px on the border
+  of its sheet and under it a falloff to both sides, drawn as the halo of a glowing connector is (`EDGE_LIGHT`,
+  `CONNECTOR_HALO`) and as strong as its number says: on a sheet with a surface while it is not the active
+  one, as stripes on a sheet that is outline only, and in every picture of the 3D view, where no sheet is the
+  active one (`LayerSheet.tsx` draws it as the parts `sheet-halo` and `sheet-core`). It does not pulse. When
   another layer becomes the active one its sheet pulses once, for a third of a second (`PULSE_MS` in
   `scene/stage/sheets/pulse.ts`): never in a capture or while presenting, and never for a person who asked for
   reduced motion. Holding a tab down is the cut (`hold.ts`, `layerCut.ts`; `layer.cut` in section 6).
@@ -1413,8 +1418,13 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   (`src/api/ops.ts`) and the Layers pane (`src/ui/layers/sheetSolid.ts`) all write through it. `sheetKept`
   reads what may say more than a layer may keep (a file that says both is read as its number), and
   `sheetMark` is how a sheet is said ("outline only", "solid", "60% solid"). Outline only is the far left of
-  a sheet's slider, one notch left of 0%, and the command `layer.sheetOutline` (section 6). Tests:
-  `src/model/layerSheet.test.ts`, `src/ui/layers/sheetOutline.test.ts`, `e2e/layer-outline.spec.ts`.
+  a sheet's slider, one notch left of 0%, and the command `layer.sheetOutline` (section 6). Beside those two a
+  layer may keep how strongly the edge of its sheet glows (`Layer.sheetGlow`, above 0 up to 1, the last key of
+  a layer in a file): `keepSheetGlow` is its one writer and `sheetGlowOf` its one reader, both through `glowOf`
+  of `src/look/glow.ts`, so the bounds of a glow stand in one place. The reader of a file writes through it;
+  no operation and no control sets it yet. Tests: `src/model/layerSheet.test.ts`,
+  `src/persistence/sheetGlowWord.test.ts`, `src/ui/layers/sheetOutline.test.ts`, `e2e/layer-outline.spec.ts`,
+  `e2e/sheet-edge-glow.spec.ts`.
 - **The two keys that send shapes to another layer and the carry share one rule**
   (`src/commands/layerSend.ts`): `layer.sendUp` Shift+] and `layer.sendDown` Shift+[, and the carry with the
   pointer in the 3D view (Shift and a drag of a shape up or down the screen, §4.4). A step of them is a floor:

@@ -14,7 +14,7 @@ import { partsShown } from '../inspector/shapeParts'
 import type { PartSelection } from '../inspector/shapeParts'
 import { ADD_MENU } from './NeedsPart'
 import { forgetMap } from './useMap'
-import { ADD, ADD_A_NEED, ANOTHER_NEED, DO_NOT_ADD, HOW_MANY, KEY_NAME, MORE_NEEDS, NO, TIME_WORDS, VALUE_NAME, WHO_DECIDES_MEANS, YES, fullSays, removeNeed, removeWord, tooLongSays } from './words'
+import { ADD, ADD_A_CONDITION, ADD_A_NEED, ANOTHER_NEED, DO_NOT_ADD, HOW_MANY, KEY_NAME, MORE_NEEDS, NO, TIME_WORDS, VALUE_NAME, WHO_DECIDES_MEANS, YES, fullSays, removeNeed, removeWord, tooLongSays } from './words'
 
 /*
  * The fields of the part "What it needs" (./NeedsPart.tsx), mounted as a view mounts a part of what a shape has,
@@ -589,8 +589,8 @@ describe('a need is entered by its kind', () => {
     expect([waits(), undoSteps() - before]).toEqual([['5 d', '5 d'], 2])
   })
 
-  it('a text and a gate’s conditions are typed as text, as is a word for which the map closes no list', async () => {
-    act(() => useDoc.getState().updateNodes(['gate'], () => ({ factory: { facts: { is: 'gate-merge', 'needs.approver': 'a code owner', 'needs.exception-rule': '[{ when: change-risk, at-least: medium }]' } } })))
+  it('a text and a gate’s rule that reads as no list of conditions are typed as text, as is a word for which the map closes no list', async () => {
+    act(() => useDoc.getState().updateNodes(['gate'], () => ({ factory: { facts: { is: 'gate-merge', 'needs.approver': 'a code owner', 'needs.exception-rule': 'tier 1' } } })))
     act(() => useDoc.getState().updateNodes(['store'], () => ({ factory: { facts: { is: 'durable-store', 'needs.data-residency': 'the north yard' } } })))
     act(() => useDoc.getState().updateNodes(['second'], () => ({ factory: { facts: { is: 'work-tracking', 'needs.exit-path': 'json' } } })))
     for (const [id, names] of [
@@ -918,13 +918,15 @@ describe('a gate', () => {
     expect(facts('gate')).toEqual({ is: 'gate-merge', team: 'Platform' })
   })
 
-  it('with "A person, on exception" picked, the next row is "When a person is asked"; what is typed there is kept as the fact `needs.exception-rule`', async () => {
+  it('with "A person, on exception" picked, the next row is "When a person is asked"; a condition that is added there is kept as the fact `needs.exception-rule.1`', async () => {
     await show('gate')
     choose(list('Who decides'), 'A person, on exception')
     expect(labels()).toEqual(['Who decides', 'When a person is asked', HOW_MANY])
-    expect(text('When a person is asked').placeholder).toBe('such as [{ when: change-risk, at-least: medium }] (a list of named conditions)')
-    enter(text('When a person is asked'), '[{ when: change-size, above: 400 lines }]')
-    expect(facts('gate')).toEqual({ is: 'gate-merge', team: 'Platform', 'needs.mode': 'human-on-exception', 'needs.exception-rule': '[{ when: change-size, above: 400 lines }]' })
+    expect(fieldOf('When a person is asked').querySelector('input')).toBeNull()
+    click(button(ADD_A_CONDITION))
+    click(listRow('The change is larger than')!)
+    enter(text('When a person is asked'), '400')
+    expect(facts('gate')).toEqual({ is: 'gate-merge', team: 'Platform', 'needs.mode': 'human-on-exception', 'needs.exception-rule.1': '{ when: change-size, above: 400 lines }' })
     choose(list('Who decides'), 'A rule')
     expect(labels()).toEqual(['Who decides', 'When a person is asked', HOW_MANY])
   })

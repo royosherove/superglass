@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { GLOW_BOUNDS } from '../look/glow'
 import { createLayer } from './defaults'
-import { keepSheet, keepSheetBox, keepSheetShape, layerCopied, OUTLINE_ONLY, SHEET_BOX_NAMES, SHEET_SHAPES, sheetBoxKept, sheetKept, sheetMark, sheetShapeOf } from './layerSheet'
+import { keepSheet, keepSheetBox, keepSheetGlow, keepSheetShape, layerCopied, OUTLINE_ONLY, SHEET_BOX_NAMES, SHEET_SHAPES, sheetBoxKept, sheetGlowOf, sheetKept, sheetMark, sheetShapeOf } from './layerSheet'
 
 describe('what a layer keeps of its sheet', () => {
   // What is said of a sheet (by a file, an operation, another layer), what a layer keeps of it, and its mark.
@@ -97,7 +98,50 @@ describe('the outline that a layer keeps of its sheet', () => {
   })
 })
 
+describe('the glowing edge that a layer keeps of its sheet', () => {
+  it('a layer with no number has none, and a number above 0 up to 1 is kept as it is', () => {
+    const layer = createLayer('Mid', 1, 'mid')
+    expect(sheetGlowOf(layer)).toBe(0)
+    for (const glow of [0.01, 0.35, 1]) {
+      keepSheetGlow(layer, glow)
+      expect(layer.sheetGlow).toBe(glow)
+      expect(sheetGlowOf(layer)).toBe(glow)
+    }
+  })
+
+  it.each([undefined, 0, -0, -3, Number.NaN, Number.POSITIVE_INFINITY])('%s is kept as no number', (none) => {
+    const layer = createLayer('Mid', 1, 'mid')
+    keepSheetGlow(layer, 0.35)
+    keepSheetGlow(layer, none)
+    expect(layer).toEqual(createLayer('Mid', 1, 'mid'))
+  })
+
+  it('a number over the most that a glow may be is kept as the most, and one that a layer holds past it is read as the most', () => {
+    const layer = createLayer('Mid', 1, 'mid')
+    keepSheetGlow(layer, 7)
+    expect(layer.sheetGlow).toBe(GLOW_BOUNDS.most)
+    expect(sheetGlowOf({ sheetGlow: 1e308 })).toBe(GLOW_BOUNDS.most)
+    expect(sheetGlowOf({ sheetGlow: 'bright' as unknown as number })).toBe(0)
+  })
+
+  it('goes beside what else the sheet keeps: its look, its box and its outline stay', () => {
+    const layer = createLayer('Mid', 1, 'mid')
+    keepSheet(layer, { outlineOnly: true })
+    keepSheetShape(layer, 'hexagon')
+    keepSheetGlow(layer, 0.35)
+    expect(layer).toMatchObject({ outlineOnly: true, sheetShape: 'hexagon', sheetGlow: 0.35 })
+    keepSheet(layer, { solid: 0.6 })
+    expect(layer.sheetGlow).toBe(0.35)
+  })
+})
+
 describe('the copy of a layer that another diagram gains', () => {
+  it('has the glowing edge of its sheet, and none where the layer has none', () => {
+    const layer = { ...createLayer('Mid', 1, 'mid'), sheetGlow: 0.35 }
+    expect(layerCopied(layer, 'copy').sheetGlow).toBe(0.35)
+    expect('sheetGlow' in layerCopied(createLayer('Mid', 1, 'mid'), 'copy')).toBe(false)
+  })
+
   it('has its name, its colour, the look and the outline of its sheet, under a new id, shown and unlocked', () => {
     const layer = { ...createLayer('Mid', 1, 'mid'), visible: false, locked: true, solid: 0.6, sheetShape: 'circle' }
     expect(layerCopied(layer, 'copy')).toEqual({ id: 'copy', name: 'Mid', color: layer.color, visible: true, locked: false, solid: 0.6, sheetShape: 'circle' })

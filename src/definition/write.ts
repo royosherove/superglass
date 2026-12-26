@@ -1,5 +1,6 @@
 import type { ArchDocument, DiagramContent, NodeItem } from '../model/types'
 import { standingChecks } from './checks'
+import { READ_BOUNDS } from './definitionText'
 import { alongTheLine } from './lineOrder'
 import { PART, entryOf, formsOf, sharedNeeds } from './map'
 import type { DefinitionMap } from './map'
@@ -9,7 +10,7 @@ import { MOST, REFUSED, sentences, sentencesThere } from './said'
 import type { Say } from './said'
 import { byKey, itemsOf, listOf, needsWritten, partNameRefused, sentence, slotPairs, told, whyNotWritten, word } from './slotKeys'
 import type { Around, Facts } from './slotKeys'
-import { AXIS, BLOCK, CARD_FACT, FACT, FORM, GATE_NEED, HEAD, ITEM, KEPT_WORDS, MODE, OPEN, SCOPE, SLOT, asKey, blockOf, constraintOf, isCard, isCheck, isSlot, keyOf, needFact, partFact, scopeOf, slotIs } from './words'
+import { AXIS, BLOCK, CARD_FACT, FACT, FORM, GATE_NEED, HEAD, ITEM, KEPT_WORDS, MODE, OPEN, SCOPE, SLOT, asKey, blockOf, conditionFact, constraintOf, isCard, isCheck, isSlot, keyOf, needFact, partFact, scopeOf, slotIs } from './words'
 import type { Axis, Block } from './words'
 import { writeYaml } from './yaml'
 
@@ -368,6 +369,20 @@ function usesWritten(label: string, stated: string | undefined, paths: ReadonlyS
 /** A value in braces as the fact of a shape says it: a text as it reads, and with its quotes where they say that it is no flag and no number; anything else as one line. */
 const asTyped = (line: Line, keepsQuotes = false): string => (line.kind === 'text' && !(keepsQuotes && line.quoted) ? line.text : writeLine(line))
 
+/** The value of a need as the fact of a shape says it. */
+export const typedNeed = (value: Line): string => asTyped(value, true)
+
+/**
+ * One need of a slot as the facts of a shape say it: one fact. The rule of a gate whose list is longer on one
+ * line than a fact holds is a fact a condition, by number from 1: every condition is read, and the file that is
+ * written of those facts is the file that was read.
+ */
+function needFacts(need: string, value: Line): [string, string][] {
+  const one = typedNeed(value)
+  const apart = need === GATE_NEED.exceptionRule && value.kind === 'list' && one.length > READ_BOUNDS.factValue
+  return apart ? value.items.map((item, at): [string, string] => [conditionFact(need, at + 1), typedNeed(item)]) : [[needFact(need), one]]
+}
+
 /**
  * The keys of a slot in braces as the facts of a shape say them: a need and a fact of a part each under its dotted
  * name. A part that is no mapping says nothing of what it is. A part whose name a file cannot hold is left out
@@ -376,7 +391,7 @@ const asTyped = (line: Line, keepsQuotes = false): string => (line.kind === 'tex
  */
 export function asFacts(pairs: readonly Pair[], label: string, around: Around): [string, string][] {
   return pairs.flatMap(([key, line]): [string, string][] => {
-    if (key === SLOT.needs && line.kind === 'mapping') return line.pairs.map(([need, value]) => [needFact(need), asTyped(value, true)])
+    if (key === SLOT.needs && line.kind === 'mapping') return line.pairs.flatMap(([need, value]) => needFacts(need, value))
     if (key !== SLOT.parts || line.kind !== 'mapping') return [[key, asTyped(line)]]
     return line.pairs.flatMap(([part, stated]) => {
       const why = partNameRefused(label, part, around.said)

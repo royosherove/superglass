@@ -99,6 +99,24 @@ describe('a definition file as the operations that draw it', () => {
     expect(made).toMatchObject({ slots: 7, forms: 1, checks: 2 })
   })
 
+  it('leaves a standing check out whole where a value under `with` is a list longer than a fact holds, whatever the key is named, and draws the rest', () => {
+    const short = 'with: { when: [no-way-back, data-leaves-region] }'
+    const long = `[${Array.from({ length: 12 }, (_, at) => `{ when: other, about: "reason ${at + 1} of a made-up mill" }`).join(', ')}]`
+    expect([kept('second').split(short).length, long.length > READ_BOUNDS.factValue]).toEqual([2, true])
+    for (const key of ['when', 'exception-rule']) {
+      const { made } = drawn(kept('second').replace(short, `with: { ${key}: ${long} }`), app)
+      expect(made, key).toMatchObject({ slots: 7, forms: 1, checks: 1, leftOut: [{ kind: 'invariants', count: 1 }] })
+    }
+  })
+
+  it('leaves a constraint of the card out where its list is longer than a fact holds, whatever the key is named, and says the constraints after it under their own names', () => {
+    const long = `[${Array.from({ length: 12 }, (_, at) => `{ when: other, about: "reason ${at + 1} of a made-up mill" }`).join(', ')}]`
+    for (const key of ['data-residency', 'exception-rule']) {
+      const { made } = drawn(lines('definition: 1', 'factory: made', 'map: made-up', 'revision: 1', `constraints: { ${key}: ${long}, kept-days: 30 }`, 'line: []'))
+      expect([made.leftOut, shapes(made)[0].factory?.facts], key).toEqual([[{ kind: 'factValue', count: 1 }], { factory: 'made', 'constraints.kept-days': '30' }])
+    }
+  })
+
   it('draws of the second kept file what the first draws, the binding gate beside it, and its standing checks in one row on the lowest layer, south of the product', () => {
     const first = drawn(kept('first'), app).made
     const { made, doc } = drawn(kept('second'), app)

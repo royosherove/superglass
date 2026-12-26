@@ -1,8 +1,8 @@
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import type { ClipboardEvent, FocusEvent, KeyboardEvent, ReactNode } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import type { Need } from '../../definition/map'
-import { FACT, asKey, needFact } from '../../definition/words'
+import { FACT, GATE_NEED, asKey, needFact } from '../../definition/words'
 import type { NodeItem } from '../../model/types'
 import { FACTORY_LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
@@ -12,9 +12,11 @@ import type { MaybeMixed } from '../inspector/mixed'
 import { Button, Field, IconButton, MenuButton, NumberField, Segmented, Select, TextField } from '../kit'
 import type { MenuItem, SelectOption } from '../kit'
 import { HOW_MANY_ANSWERS, WHO_DECIDES_ANSWERS } from './answers'
+import { Conditions } from './Conditions'
 import { ListField } from './ListField'
-import { FLAG, MOST_COUNT, countPasted, countSaid, needsShown } from './needs'
+import { FLAG, MOST_COUNT, countSaid, needsShown } from './needs'
 import type { AmountEntry, NeedRow } from './needs'
+import { inOpenListOf, noFraction, pasteCount, useLeft } from './rowKeyboard'
 import { isToSay, sayToSlots } from './say'
 import { useMap } from './useMap'
 import { ADD, ADD_A_NEED, ANOTHER_NEED, DO_NOT_ADD, HOW_MANY, KEY, KEY_NAME, MORE_NEEDS, NO, VALUE, VALUE_NAME, WHO_DECIDES_MEANS, YES, fullSays, removeNeed, unitWord } from './words'
@@ -26,7 +28,7 @@ import { ADD, ADD_A_NEED, ANOTHER_NEED, DO_NOT_ADD, HOW_MANY, KEY, KEY_NAME, MOR
  * Every row stands under its name: the longest word of a list, and most of what a field says in grey of how a
  * value is stated, are then read whole in the right bar. A need is entered by its kind: a flag and a word are
  * picked, a count is a number, an amount is a number with its unit beside it, a list is said word by word
- * (./ListField.tsx), every other kind is typed as text.
+ * (./ListField.tsx), the conditions of a gate are a row each (./Conditions.tsx), every other kind is typed as text.
  */
 
 /** The menu "Add a need", as `data-menu` names it. */
@@ -145,37 +147,6 @@ function Pick({ say, fact, words, said, rests }: PickProps) {
   )
 }
 
-/**
- * Whether a place on the page is inside a list that a control of the group has open. An open menu of the kit
- * takes the keyboard off the button that opened it, and a control names its list while that is open.
- */
-function inOpenListOf(group: Element, place: EventTarget | null): boolean {
-  if (!(place instanceof Element)) return false
-  const open = [...group.querySelectorAll('[aria-controls]')].map((control) => control.getAttribute('aria-controls'))
-  for (let at: Element | null = place; at !== null; at = at.parentElement) if (at.id !== '' && open.includes(at.id)) return true
-  return false
-}
-
-/**
- * Tells when the keyboard leaves a group of controls: not when it goes from one of them to another or into a
- * list that one of them has open, and not for a press inside the group (some browsers leave the keyboard where
- * it was when a button is pressed, and say only that the field lost it).
- */
-function useLeft(onLeft: () => void) {
-  const pressed = useRef(false)
-  return {
-    onPointerDownCapture: () => {
-      pressed.current = true
-    },
-    onPointerUpCapture: () => {
-      pressed.current = false
-    },
-    onBlur: (event: FocusEvent<HTMLElement>) => {
-      if (!pressed.current && !event.currentTarget.contains(event.relatedTarget) && !inOpenListOf(event.currentTarget, event.relatedTarget)) onLeft()
-    },
-  }
-}
-
 interface HeldProps {
   /** The row was just picked from the list: its control takes the keyboard. */
   picked: boolean
@@ -212,26 +183,6 @@ function Held({ picked, onSettled, children }: HeldProps) {
       {children}
     </div>
   )
-}
-
-/** A count has no fraction: the comma and the point, which the kit's number field reads as one, are not typed into it. */
-const noFraction = (event: KeyboardEvent<HTMLElement>) => {
-  if (event.key === ',' || event.key === '.') event.preventDefault()
-}
-
-/**
- * What is pasted into a count's field is taken here, never by the kit's reading (a comma is a decimal point to
- * it, so 10,000 would come out as 10): a pasted count goes in as its digits, where the cursor is; any other text
- * is not taken, and the field shows what stood.
- */
-const pasteCount = (event: ClipboardEvent<HTMLElement>) => {
-  const field = event.target
-  if (!(field instanceof HTMLInputElement)) return
-  event.preventDefault()
-  const digits = countPasted(event.clipboardData.getData('text'))
-  if (digits === undefined) return
-  field.setRangeText(digits, field.selectionStart ?? field.value.length, field.selectionEnd ?? field.value.length, 'end')
-  field.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
 interface NeedCountProps {
@@ -462,7 +413,7 @@ export function NeedsBody({ nodes }: { nodes: NodeItem[] }) {
     left.current = false
     adds.current?.querySelector('button')?.focus()
   })
-  const { decides, rows, list, howMany } = needsShown(nodes, map, picked)
+  const { decides, rows, conditions, list, howMany } = needsShown(nodes, map, picked)
   /** The facts that a shape has room for yet: one fewer where the first thing said on it says what it is as well. */
   const room = (node: NodeItem): number => FACTORY_LIMITS.facts - Object.keys(node.factory?.facts ?? {}).length - (map && isToSay(node, map) !== undefined ? 1 : 0)
   const full = nodes.every((node) => room(node) < 1)
@@ -486,10 +437,16 @@ export function NeedsBody({ nodes }: { nodes: NodeItem[] }) {
       )}
       {rows.map((row) => (
         <Field key={row.key} label={row.name} stack>
-          <div className="bf-fact">
-            <NeedValue say={say} sayEach={sayEach} row={row} picked={row.key === picked} onSettled={() => settle(row.key)} rests={rests(needFact(row.key))} onGone={() => (left.current = true)} />
-            <Cross say={say} row={row} />
-          </div>
+          {conditions !== undefined && row.key === GATE_NEED.exceptionRule ? (
+            <Held picked={row.key === picked} onSettled={() => settle(row.key)}>
+              <Conditions shown={conditions} shapes={nodes.length} map={map} />
+            </Held>
+          ) : (
+            <div className="bf-fact">
+              <NeedValue say={say} sayEach={sayEach} row={row} picked={row.key === picked} onSettled={() => settle(row.key)} rests={rests(needFact(row.key))} onGone={() => (left.current = true)} />
+              <Cross say={say} row={row} />
+            </div>
+          )}
         </Field>
       ))}
       {typing ? (

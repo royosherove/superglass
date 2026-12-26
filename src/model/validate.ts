@@ -68,7 +68,7 @@ import { dropLooseWords } from './group'
 import { HOME_LOOP_BENDS, HOME_LOOP_TRIPS, HOME_LOOP_WIDE, homeLoopBends, homeLoopBendsKey, homeLoopsOf, isHomeLoopWide, tallyHomeLoops, trueHomeLoop, trueHomeLoopBends } from './homeLoop'
 import type { HomeLoopTrip, LostMember, NoHomeLoop } from './homeLoop'
 import { newId } from './ids'
-import { keepSheet, keepSheetBox, keepSheetShape, SHEET_BOX_NAMES, SHEET_SHAPES, sheetBoxKept } from './layerSheet'
+import { keepSheet, keepSheetBox, keepSheetGlow, keepSheetShape, SHEET_BOX_NAMES, SHEET_SHAPES, sheetBoxKept } from './layerSheet'
 import type { SheetBox } from './layerSheet'
 import { keepBeside } from './storey'
 import { CLEANED_SAYS, cleanText, cutTo } from './line'
@@ -1535,6 +1535,8 @@ function buildLayer(report: Report, raw: Raw, id: ID, index: number): Layer {
   const beside = r.optional('beside', boolean)
   if (beside && index === 0) r.warn('"beside" is for a layer that has a layer under it; ignored.')
   keepBeside(layer, beside && index > 0)
+  // The glowing edge of its sheet: a glow as a style says one. A layer with no number, or with 0, keeps none.
+  keepSheetGlow(layer, r.optional('sheetGlow', number(GLOW_BOUNDS.least, GLOW_BOUNDS.most)))
   r.finish(layer)
   return layer
 }
@@ -5043,8 +5045,9 @@ const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'show
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])
 // The box of its sheet, in the order in which a build that does not know the four writes them back (by name), then
 // the outline of the sheet, where a build that knows the box and not the outline writes it back, then that it
-// stands beside the layer before it: last, where a build that knows the outline and not this writes it back.
-const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly', ...SHEET_BOX_NAMES, 'sheetShape', 'beside'])
+// stands beside the layer before it, where a build that knows the outline and not this writes it back, then the
+// glowing edge of its sheet: last, where a build that knows of standing beside and not of this writes it back.
+const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly', ...SHEET_BOX_NAMES, 'sheetShape', 'beside', 'sheetGlow'])
 const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start', 'slowTurn'])
 const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoom'])
 const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'labelAs', 'pictures', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])

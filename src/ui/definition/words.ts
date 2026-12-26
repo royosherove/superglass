@@ -39,6 +39,12 @@ export const TIME_WORDS: Readonly<Record<string, string>> = { ms: 'milliseconds'
 /** A unit as the screen says it: a unit of time in a word, every other as a file writes it. */
 export const unitWord = (unit: string): string => (Object.hasOwn(TIME_WORDS, unit) ? TIME_WORDS[unit] : unit)
 
+/** The button under the conditions of a gate, and the cross of one. */
+export const ADD_A_CONDITION = 'Add a condition'
+export const REMOVE_CONDITION = 'Remove this condition'
+/** Under a condition's list that was typed and reads as none. */
+export const NOT_A_LIST = 'Not taken: write a list, such as [docs, billing].'
+
 export const HOW_MANY = 'How many products'
 
 /** Under the last row: the line over the sentences of what the definition file leaves out of the selected slots, and the line that counts the sentences past those that are shown. */

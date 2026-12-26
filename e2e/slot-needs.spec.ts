@@ -4,8 +4,9 @@ import type { Locator, Page } from '@playwright/test'
 import { createServer } from 'vite'
 import { FIRST_DRAWING } from '../src/definition/kept/firstDrawing.ts'
 import { SECOND_DRAWING } from '../src/definition/kept/secondDrawing.ts'
+import { conditionSays } from '../src/ui/definition/conditionWords.ts'
 import { SAVE_HINT, SAVE_TITLE } from '../src/ui/definition/saveWords.ts'
-import { ADD, ADD_A_NEED, ANOTHER_NEED, HOW_MANY, KEY, KEY_NAME, MORE_NEEDS, NO, TIME_WORDS, YES, removeNeed, removeWord } from '../src/ui/definition/words.ts'
+import { ADD, ADD_A_CONDITION, ADD_A_NEED, ANOTHER_NEED, HOW_MANY, KEY, KEY_NAME, MORE_NEEDS, NO, REMOVE_CONDITION, TIME_WORDS, YES, removeNeed, removeWord } from '../src/ui/definition/words.ts'
 import { PART, PART_TITLE } from '../src/ui/inspector/partNames.ts'
 import { openApp, shapeOnPage, ui } from './helpers.ts'
 
@@ -363,6 +364,33 @@ for (const { name, app } of INTERFACES) {
     await expect(part(panel).locator('.k-field__label')).toHaveText(['Egress cost', HOW_MANY])
   })
 }
+
+test(`a merge gate at which a person is asked on exception: "${ADD_A_CONDITION}" adds "${conditionSays('change-size')}" with 400, kept as one fact as a definition file writes it; its cross, pressed by a key, takes the fact off`, async ({ page }) => {
+  await openWithSlots(page, 'app=factory')
+  await pressOn(page, GATE)
+  await pick(bar(page), 'Who decides', 'A person, on exception')
+  const asked = row(bar(page), 'When a person is asked')
+  await asked.getByRole('button', { name: ADD_A_CONDITION }).click()
+  await page.locator('.k-menu').getByRole('menuitem', { name: conditionSays('change-size') }).click()
+  // The keyboard is in the value of the row that came.
+  await expect(asked.getByRole('textbox')).toBeFocused()
+  await page.keyboard.type('400')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => facts(page, GATE)).toEqual({ is: 'gate-merge', 'needs.mode': 'human-on-exception', 'needs.exception-rule.1': '{ when: change-size, above: 400 lines }' })
+  // The cross is the next stop of Tab; pressed by a key it takes the fact off, and the keyboard stands on the button that adds.
+  await asked.getByRole('textbox').focus()
+  await page.keyboard.press('Tab')
+  await expect(asked.getByRole('button', { name: REMOVE_CONDITION })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => facts(page, GATE)).toEqual({ is: 'gate-merge', 'needs.mode': 'human-on-exception' })
+  await expect(asked.getByRole('button', { name: ADD_A_CONDITION })).toBeFocused()
+  // A level is picked from the list of the row that was just added: the row stays while its list is open.
+  await asked.getByRole('button', { name: ADD_A_CONDITION }).click()
+  await page.locator('.k-menu').getByRole('menuitem', { name: conditionSays('change-risk') }).click()
+  await asked.getByRole('combobox').click()
+  await page.getByRole('option', { name: 'high', exact: true }).click()
+  await expect.poll(() => facts(page, GATE)).toEqual({ is: 'gate-merge', 'needs.mode': 'human-on-exception', 'needs.exception-rule.1': '{ when: change-risk, at-least: high }' })
+})
 
 /*
  * THE DRAWING AS A DEFINITION FILE. The drawing of the kept file is made from its one list of operations; the

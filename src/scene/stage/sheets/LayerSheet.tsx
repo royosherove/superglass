@@ -1,25 +1,28 @@
 import { Line } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
-import { Suspense, useMemo, useRef } from 'react'
+import { Suspense, useLayoutEffect, useMemo, useRef } from 'react'
 import type { ComponentRef } from 'react'
 import * as THREE from 'three'
+import { CONNECTOR_HALO, haloBandWidth, haloShown } from '../../../look/glow'
 import type { Rect2 } from '../../../model/geometry'
 import type { SheetShape } from '../../../model/layerSheet'
 import { rectSheetBox, sheetOutline } from '../../../model/sheetPlace'
 import type { Color, ID } from '../../../model/types'
 import { useLayerOutOfFocus } from '../../../store/selectors'
+import { haloPaint, paintHalo, tuneHaloMaterial } from '../../edges/glow'
 import { layerPresence, presenceOpacity } from '../../layerDive'
 import { FIELD, standAbout } from '../../layerMotion/field'
 import { sheetField, sheetSlide } from '../../layerMotion/motion'
 import { sheetGive } from '../../layerRaise/sheetGive'
 import { SheetSides } from '../../layerSize/SheetSides'
+import { otherLightOnStage } from '../../look/standing'
 import { WordsToCome } from '../../nodes/WordsToCome'
 import { stageView } from '../viewState'
 import type { NameColumn } from './namePlate'
 import { NameTab } from './NameTab'
 import { noRaycast } from './noRaycast'
-import { ACTIVE, sheetColors } from './palette'
+import { ACTIVE, EDGE_LIGHT, sheetColors } from './palette'
 import { pulseOf } from './pulse'
 import { keepsOut, SHEET_DROP } from './solid'
 
@@ -28,8 +31,11 @@ import { keepsOut, SHEET_DROP } from './solid'
  * overlapping planes by distance would make their tints flicker as the camera moves.
  */
 export const SHEET_RENDER_ORDER = -1000
-/** The wash, the shadows, the line of light of the active sheet, the border, the tab and its name. */
+/** The wash, the shadows, the line of light along the border, the border, the tab and its name. */
 const ORDERS_PER_SHEET = 6
+
+/** The bands of the falloff of a glowing edge, the widest first: the widest lies lowest. */
+const EDGE_BANDS = CONNECTOR_HALO.bands.toSorted((a, b) => b.widths - a.widths)
 /** The side of the sheet in hand that is under the pointer or dragged: over the border, under the tab. */
 const SIDE_ORDER = 3.5
 /** What a solid sheet hides is cut out after everything of the sheet itself is drawn, and before the next sheet up. */
@@ -104,6 +110,8 @@ export interface LayerSheetProps {
   solid: number
   /** The sheet is outline only (`Layer.outlineOnly`): no surface and no shadow on it, its outer edge a striped line. */
   outlineOnly: boolean
+  /** How strongly the edge of the sheet glows (`Layer.sheetGlow`), 0 … 1: 0 for a layer that says no glowing edge. */
+  sheetGlow: number
   /** Shapes cast shadows (a document setting): the sheet catches them. */
   shadows: boolean
   /** Position in the stack, bottom = 0. */
@@ -136,9 +144,18 @@ export interface LayerSheetProps {
  * those same moments it takes the pointer: what cannot be seen through it cannot be pointed at.
  *
  * A layer can also leave nothing of its sheet but the EDGE (`Layer.outlineOnly`, the far left of the pane's
- * slider; palette.ts, `OUTLINE`): no wash, no mask, no shadow and no line of light are drawn, the border is a
- * striped line whose stripes lie still in the world, and the name tab is as it always is. Such a sheet has no
- * `sheet-fill`, and the pointer goes through it as it goes through the glass sheet.
+ * slider; palette.ts, `OUTLINE`): no wash, no mask, no shadow and no line of light of the layer in hand are drawn,
+ * the border is a striped line whose stripes lie still in the world, and the name tab is as it always is. Such a
+ * sheet has no `sheet-fill`, and the pointer goes through it as it goes through the glass sheet.
+ *
+ * A layer can give its sheet a GLOWING EDGE (`Layer.sheetGlow`; palette.ts, `EdgeLight`): a thin bright core on
+ * the border and under it a falloff to both sides, as strong as the layer says, on the stage and in every
+ * picture, clip and film of the 3D view, where no sheet is in hand. The falloff is the halo of a glowing
+ * connector (its bands, its strength, its way of being laid down), so it steps back with every other halo while
+ * a run is lit. A sheet with a surface that is in hand keeps its own, wider line of light and is drawn as it is
+ * without the word. On a sheet that is outline only the core and the falloff are striped as the border is, in
+ * hand or not. The light does not pulse. A sheet that forms or leaves wears the light of its field, and its own
+ * light comes as the field lets go.
  *
  * A layer can give its sheet an OUTLINE other than the square (`Layer.sheetShape`; model/sheetPlace.ts,
  * `sheetOutline`): the surface, the mask, the shadows, the border, the line of light and the rims of a field are
@@ -146,8 +163,10 @@ export interface LayerSheetProps {
  * corners of its box, as it always was.
  *
  * Its parts are named for whoever reads the scene: the group `layer-sheet` carries `userData.layerId` and
- * `userData.active`, and holds `sheet-fill`, `sheet-glow` (the active sheet only) and `sheet-border`. In the
- * flat view no sheet is drawn, the active layer's neither: every one of them is gone there.
+ * `userData.active`, and holds `sheet-fill`, `sheet-glow` (the active sheet where it has a surface),
+ * `sheet-border` and, where its layer says a glowing edge, the bands `sheet-halo` under the border, the widest
+ * first, and `sheet-core` on it. In the flat view no sheet is drawn, the active
+ * layer's neither: every one of them is gone there.
  *
  * A HIDDEN layer has no sheet, but its name tab stays on the stage, so that the layer can be shown again
  * there: the group is then `layer-tag` and holds the tab alone, on a fainter plate, whichever layer is in
@@ -165,7 +184,7 @@ export interface LayerSheetProps {
  * is this same component under the name `layer-sheet-leaving`, never `layer-sheet`. And a layer that stands at
  * another height because the stack changed slides there. At rest every number is the sheet's own.
  */
-export function LayerSheet({ layerId, rect, shape, elevation, name, tint, background, active, lit, gone, hidden, bare, solid, outlineOnly, shadows, index, tabColumn, onTabWidth }: LayerSheetProps) {
+export function LayerSheet({ layerId, rect, shape, elevation, name, tint, background, active, lit, gone, hidden, bare, solid, outlineOnly, sheetGlow, shadows, index, tabColumn, onTabWidth }: LayerSheetProps) {
   const dimmed = useLayerOutOfFocus(layerId)
   /** How much of the sheet shows right now, for the name tab: the 2D ↔ 3D fade times the layer's presence. */
   const showing = useRef(0)
@@ -178,14 +197,31 @@ export function LayerSheet({ layerId, rect, shape, elevation, name, tint, backgr
   const border = useRef<ComponentRef<typeof Line>>(null)
   const glow = useRef<ComponentRef<typeof Line>>(null)
   const echo = useRef<ComponentRef<typeof Line>>(null)
+  /** The glowing edge: the bands of its falloff, and its core. */
+  const halo = useRef<Array<ComponentRef<typeof Line> | null>>([])
+  const core = useRef<ComponentRef<typeof Line>>(null)
 
-  const colors = sheetColors(background, tint, active && !hidden, dimmed, solid, outlineOnly)
+  const colors = sheetColors(background, tint, active && !hidden, dimmed, solid, outlineOnly, sheetGlow)
   /** What the sheet is mounted in: the look of the sheet in hand while its field shows, else its own. */
-  const look = lit && !active && !hidden ? sheetColors(background, tint, true, dimmed, solid, outlineOnly) : colors
+  const look = lit && !active && !hidden ? sheetColors(background, tint, true, dimmed, solid, outlineOnly, sheetGlow) : colors
   /** The plate of a hidden layer's tab steps back as a layer out of focus does; its name keeps its strength. */
   const tabFill = hidden ? sheetColors(background, tint, false, true).tab : colors.tab
   /** The sheet is a floor whenever it is fully there. */
   const floor = keepsOut(colors.cover, 1)
+  /** The glowing edge is the sheet's own, whatever look its field lends it. */
+  const edge = colors.edgeLight
+  const glows = edge !== undefined
+  const ink = edge?.ink
+  const edgeInk = useMemo(() => (ink ? haloPaint(ink) : null), [ink])
+  // Laid down, not blended, and not drawn until a frame has said how strong it is. (Hidden here and not by a
+  // property of the line: what a line is handed, its material is handed too.)
+  useLayoutEffect(() => {
+    for (const band of halo.current) {
+      if (!band) continue
+      tuneHaloMaterial(band.material)
+      band.visible = false
+    }
+  }, [glows, hidden, bare])
   // The floor answers a ray only while it hides: drawn, in the 3D view, and not faded by the dive or the cut.
   const raycastFloor = useMemo(
     () =>
@@ -223,7 +259,7 @@ export function LayerSheet({ layerId, rect, shape, elevation, name, tint, backgr
   }, [rect, rim])
 
   // Opacities are set here rather than as props: they follow the camera every frame while the view switches.
-  useFrame(({ invalidate }) => {
+  useFrame(({ invalidate, scene }) => {
     const sheet = group.current
     if (!sheet) return
     // A sheet that forms or leaves is its field (null at rest), a layer that slides is drawn on its way, and
@@ -259,6 +295,20 @@ export function LayerSheet({ layerId, rect, shape, elevation, name, tint, backgr
       // A line of light that is the field's and not the sheet's own goes out with the field's look.
       glow.current.material.opacity = look === colors ? visible : visible * light
       glow.current.material.linewidth = look.glowWidth * (1 + ACTIVE.pulseGlow * pulse) * rim
+    }
+    if (edge && edgeInk) {
+      // The sheet's own light comes as its field lets go of its look: none of it on a sheet that leaves.
+      const own = visible * (1 - light)
+      const behind = scene.background
+      // With no background behind the scene there is nothing to glow against.
+      const by = behind instanceof THREE.Color ? CONNECTOR_HALO.strength * haloShown(edge, own, otherLightOnStage()) : 0
+      halo.current.forEach((band, at) => {
+        if (!band) return
+        const share = by * EDGE_BANDS[at].share
+        band.visible = share > 0
+        if (band.visible) paintHalo(band.material, edgeInk, behind as THREE.Color, share)
+      })
+      if (core.current) core.current.material.opacity = own
     }
     // A ghost catches no shadows (they would be the only solid thing left of it): they go before the sheet does.
     const presence = layerPresence(layerId)
@@ -313,6 +363,21 @@ export function LayerSheet({ layerId, rect, shape, elevation, name, tint, backgr
               <shadowMaterial ref={shadow} depthWrite={false} />
             </mesh>
           )}
+          {/* The falloff of a glowing edge: the bands of a halo under the border, the widest first, striped where the border is. */}
+          {edge &&
+            EDGE_BANDS.map((band, at) => (
+              <Line
+                key={band.widths}
+                ref={(line) => void (halo.current[at] = line)}
+                name="sheet-halo"
+                points={outline}
+                color={edge.ink}
+                lineWidth={haloBandWidth(EDGE_LIGHT.line, band)}
+                raycast={noRaycast}
+                renderOrder={order + 2}
+                {...stripes}
+              />
+            ))}
           {/* The line of light along the border of the active sheet: wider and softer, under the border itself. */}
           {look.glow && (
             <Line
@@ -339,6 +404,8 @@ export function LayerSheet({ layerId, rect, shape, elevation, name, tint, backgr
             renderOrder={order + 3}
             {...stripes}
           />
+          {/* The core of a glowing edge: thin, on the border, after it in the same turn. */}
+          {edge && <Line ref={core} name="sheet-core" points={outline} color={edge.core} lineWidth={EDGE_LIGHT.coreWidth} transparent depthWrite={false} raycast={noRaycast} renderOrder={order + 3} {...stripes} />}
           {/* The sides of the sheet in hand take the pointer: a drag of one sizes the sheet. */}
           {active && !gone && <SheetSides layerId={layerId} rect={rect} rim={rim} color={look.border} lineWidth={look.borderWidth} renderOrder={order + SIDE_ORDER} />}
           {/* The second rim of a field, there for as long as the field's look is: it runs after the first as a ripple follows a wave. */}

@@ -27,6 +27,7 @@ import { phasesOf } from '../model/phases'
 import type { Phased } from '../model/phases'
 import { CUT_CORNER } from '../model/radiusWord'
 import { reversedEdge } from '../model/reverse'
+import { takesPoint } from '../startEnd/points'
 import { shapeTextSize, withShapeTextSize } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, Layer, NodeItem, NodeStyle, EdgeStyle, Phase, Sankey, Scenario, WhatIf } from '../model/types'
@@ -36,6 +37,7 @@ import { decisionOutline } from './decisions'
 import { show } from './fields'
 import { homeLoopChangedLine, homeLoopListedChange, homeLoopsCounted } from './homeLoopSaid'
 import { quotedWhole, sayShapeInside } from './labelSaid'
+import { POINT_WORDS } from './pointWords'
 import { sheetKeptChanges } from './sheetSaid'
 import { farEndSaid } from './loopSaid'
 import { amountChanged, bandListed, bandsCounted, barByHandListed, barsByHandCounted, handOfBar, laidAnew, MOST_BARS_NOTED, nowBand, nowPlain, sankeyAdded, sankeyRemoved, sankeysSaid, turnedCounted } from './sankeyRead'
@@ -138,6 +140,15 @@ function accountIdTurned(old: NodeItem, now: NodeItem): string {
   if (now.accountId === undefined) return `took the account id off ${shapeName(now)}`
   if (old.accountId === undefined) return `set the account id of ${shapeName(now)} to ${quotedWhole(now.accountId)}`
   return `changed the account id of ${shapeName(now)} from ${quotedWhole(old.accountId)} to ${quotedWhole(now.accountId)}`
+}
+
+/**
+ * What became of the word of a file for a start point or an end point: set (true), said to be none (false) or taken
+ * off (absent). `words`: the word as each shape has it now; where they differ, the line says only that it changed.
+ */
+function pointTurned(point: string, words: readonly (boolean | undefined)[], at: string, off: string, of = at): string {
+  if (words.some((word) => word !== words[0])) return `changed the ${point} ${of}`
+  return words[0] === undefined ? `took the word of the ${point} ${off}` : `set ${words[0] ? 'the' : 'no'} ${point} ${at}`
 }
 
 /** One line each for a few, one counted line for many. */
@@ -703,6 +714,13 @@ function shapeLines(before: DiagramContent, after: DiagramContent, sankeys: Sank
       kept.filter((p) => p.old.state !== p.now.state),
       (p) => (p.now.state === undefined ? `took the state off ${shapeName(p.now)}` : `set the state of ${shapeName(p.now)} to ${quotedWhole(p.now.state)}`),
       (all) => `changed the state of ${all.length} shapes`,
+    ),
+    ...POINT_WORDS.flatMap(({ key, point }) =>
+      listed(
+        kept.filter((p) => takesPoint(p.now) && p.old[key] !== p.now[key]),
+        (p) => pointTurned(point, [p.now[key]], `at ${shapeName(p.now)}`, `off ${shapeName(p.now)}`),
+        (all) => pointTurned(point, all.map((p) => p.now[key]), `at ${all.length} shapes`, `off ${all.length} shapes`, `of ${all.length} shapes`),
+      ),
     ),
     ...listed(
       kept.filter((p) => p.old.accountId !== p.now.accountId),

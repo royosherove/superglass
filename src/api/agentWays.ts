@@ -22,7 +22,7 @@ export const PERSON_REASONS = {
 export type PersonReason = keyof typeof PERSON_REASONS
 
 /** What a command with no way for an agent waits for, in one word; `unplanned` where nothing is planned for it. */
-export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'noDoor' | 'fromPhase' | 'unplanned'
+export type OwedWord = 'copy' | 'tidy' | 'picture' | 'bandBend' | 'moveInto' | 'linkTo' | 'noDoor' | 'fromPhase' | 'unplanned'
 
 /**
  * The way of one command: an operation of apply_ops, an action on the person's view, a tool of the MCP server
@@ -205,6 +205,10 @@ const WAYS: AgentWayTable['ways'] = {
   'edit.nudgeBig.up': { op: 'updateShape' },
   'edit.nudgeBig.down': { op: 'updateShape' },
   'edit.lock': { op: 'updateShape' },
+  // The operation writes the word that it is sent: true, false, or null to take it off. The command sets the point where not every
+  // selected shape is one, removes it where all are, and leaves the word out where the drawing reads the same.
+  'startEnd.start': { op: 'updateShape' },
+  'startEnd.end': { op: 'updateShape' },
   'edit.unlockAll': { op: 'updateShape' },
   'edit.options': { op: 'updateShape' },
   // Says only why the options cannot open: it has the key of the options, and their row.
@@ -1009,9 +1013,6 @@ const OWED: AgentWayTable['owed'] = {
   // No action writes or takes back what a shape says from a later phase on.
   'phase.takeBack': 'fromPhase',
   'phase.same': 'fromPhase',
-  // No operation sets the start point or the end point of a shape.
-  'startEnd.start': 'points',
-  'startEnd.end': 'points',
   // The business case is made on the page of the person: no tool, no route of the server and no command of the command line makes it.
   'deliver.case': 'noDoor',
   // Plays a recorded request on the stage: no action plays one.

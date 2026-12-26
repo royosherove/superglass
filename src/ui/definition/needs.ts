@@ -5,6 +5,8 @@ import type { AllowedNeeds, DefinitionMap, MapEntry, Need } from '../../definiti
 import { FACT, GATE_NEED, MODE, isSlot, needFact, needOf, slotIs } from '../../definition/words'
 import type { NodeItem } from '../../model/types'
 import { common, isMixed } from '../inspector/mixed'
+import { conditionsShown } from './gateConditions'
+import type { ConditionsShown } from './gateConditions'
 import type { MaybeMixed } from '../inspector/mixed'
 
 /**
@@ -93,6 +95,8 @@ export interface NeedsShown {
   decides?: NeedRow
   /** A row a need, in the order they were said; a need that is being added stands last. */
   rows: NeedRow[]
+  /** The conditions of the row of when a person is asked, a row each; nothing where that row is typed as text. */
+  conditions?: ConditionsShown
   /**
    * What "Add a need" lists, of what these slots do not say yet: the needs that each of them lists as its own;
    * and, as more needs, every other need that each of them can be asked for (of what it is made of, and of any
@@ -300,13 +304,17 @@ export function needsShown(nodes: readonly NodeItem[], map: DefinitionMap | unde
   // Who decides is drawn with answers of its own: it carries no control.
   const decides = gate ? { ...row(GATE_NEED.mode), control: undefined } : undefined
   const asked = decides?.said === MODE.humanOnException ? [GATE_NEED.exceptionRule] : []
+  const conditions = gate ? conditionsShown(nodes, map) : undefined
+  // A condition that is a fact of its own stands in the row of the rule, in the place where the first was said.
+  const saidKeys = keysSaid(nodes).map((key) => (conditions?.taken.has(key) ? GATE_NEED.exceptionRule : key))
   // Who decides is a gate's own row, or none: beside a slot that is no gate it would be a field that reads "Mixed" and takes none of its answers.
-  const keys = [...new Set([...asked, ...keysSaid(nodes), ...(adding === undefined ? [] : [adding])])].filter((key) => !(gates > 0 && key === GATE_NEED.mode))
+  const keys = [...new Set([...asked, ...saidKeys, ...(adding === undefined ? [] : [adding])])].filter((key) => !(gates > 0 && key === GATE_NEED.mode))
   const shown = new Set(gate ? [GATE_NEED.mode, ...keys] : keys)
   const ownKeys = new Set(own.map((need) => need.key))
   return {
     decides,
     rows: keys.map(row),
+    conditions,
     list: map ? { own: own.filter((need) => !shown.has(need.key)), more: fromAToZ(all.filter((need) => !shown.has(need.key) && !ownKeys.has(need.key))) } : undefined,
     howMany: common(nodes, (node) => factsOf(node)[FACT.arity] ?? (map ? entryFor(node, map)?.arity : undefined) ?? ''),
   }

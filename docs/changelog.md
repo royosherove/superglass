@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- An agent can say where a run starts and where it ends. `startPoint` and `endPoint` of `addShape`,
+  `updateShape` and the `set` of `updateWhere` take `true` or `false`, and `null` in an update takes
+  the word off again: the shape is then what the drawing reads. The outline says the word back on the
+  line of the shape, and so does the list of what changed between two drawings. A text and a note
+  take neither.
+- The sheet of a layer can have a glowing edge in the 3D view: a soft line of light along its
+  border, on the stage and in pictures saved from that view. For now a drawing file says it: give a
+  layer `"sheetGlow": 0.6`, a number above 0 up to 1, and a higher number is a stronger light. On a
+  sheet that is outline only the light follows the stripes. The layer you work on keeps its wide
+  border and its own light, so you still see which one it is. No command and no agent sets it yet.
+  A 3D model file does not carry it, and the flat view has no sheets. An older copy of Superglass
+  keeps the line in the file and draws no glow.
+- At a gate where a person is asked on exception, **When a person is asked** under **What it
+  needs** is a list of conditions, a row each: the condition in plain words, its value (a level
+  to pick, a number, a number with its unit, a sentence, or names added one by one) and a cross
+  that takes it off. **Add a condition** lists the conditions that a definition file can name at
+  that kind of gate. Each condition is kept as a fact of its own on the shape, such as
+  `needs.exception-rule.1`. A condition that the list does not know stays as it was written.
 - A new Code block shows its comments, quoted text and numbers in colours of their own: comments in
   grey, quoted text in green and numbers in amber, in the flat view, in 3D and in a saved SVG. One
   fixed rule picks them. It knows no programming language, so now and then it leaves a word in the

@@ -47,8 +47,11 @@ import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { sankeyOrder } from '../geometry/sankeyOrder'
 import { withBarsInHand, withSankeysSettled } from '../geometry/sankeySettle'
 import { glyphIds, hasGlyph } from '../glyphs'
-import { keepFont, keepIconMode, layFillRun, layFrame, layTitleAs, lookLinesAtEnd, movementLinesAtEnd, noteMovement, present, readCorner, readFillRun, readFont, readFrame, readGlow, readIconMode, readInks, readLabelMode, readPrompt, readMovement, readRadius, readTitleAs, sayCameInLook, sayCornerKept, sayFontWraps, sayRadiusKept } from '../look/fields'
+import { keepFont, keepIconMode, layFillRun, layFrame, layTitleAs, lookLinesAtEnd, movementLinesAtEnd, noteMovement, present, readCorner, readFillRun, readFont, readFrame, readGlow, readIconMode, readInks, readLabelMode, readPrompt, readMovement, readRadius, readTitleAs, sayCameInLook, sayCornerKept, sayCounted, sayFontWraps, sayRadiusKept } from '../look/fields'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
+import { takesPoint } from '../startEnd/points'
+import { POINT_WORDS } from './pointWords'
+import type { PointKey } from './pointWords'
 import { batchHand, began, beginsAgain, handWins, laidIntoLook } from '../look/hand'
 import type { BatchHand } from '../look/hand'
 import { joinsLook } from '../look/joins'
@@ -548,6 +551,10 @@ export interface AddShapeOp extends Targeted {
   state?: string
   /** The id of the account that an account zone stands for, as text: "123456789012". Only with a concept that is an account zone. */
   accountId?: string
+  /** true: a run starts at this shape; false: none starts here, whatever the drawing reads. Not for a text or a note. */
+  startPoint?: boolean
+  /** true: a run ends at this shape; false: none ends here, whatever the drawing reads. Not for a text or a note. */
+  endPoint?: boolean
   /** For kind `image`: the picture as a base64 `data:image/…` URL. */
   image?: string
   /**
@@ -619,6 +626,10 @@ export interface UpdateShapeOp extends Targeted {
   state?: string | null
   /** The id of the account that an account zone stands for, as text; null takes the id off. Only on a shape whose concept is an account zone. */
   accountId?: string | null
+  /** true: a run starts at the shape; false: none starts there, whatever the drawing reads; null takes the word off. Not for a text or a note. */
+  startPoint?: boolean | null
+  /** true: a run ends at the shape; false: none ends there, whatever the drawing reads; null takes the word off. Not for a text or a note. */
+  endPoint?: boolean | null
   /** Move it to this layer. */
   layer?: LayerRef
   /** Move it into this zone (its id or label): a zone takes along what stands in it. null moves it out of the zone it is in, to the next free spot. */
@@ -945,7 +956,7 @@ export interface SetSettingsOp {
  * Changes every shape, or every connector, that matches a rule, in one step: "make every database teal",
  * "turn the agents on the Workers layer into ephemeral agents", "dash every connector into a queue".
  * Give `shapes` or `connectors` (one of the two) and `set`: for shapes what `updateShape` takes for several
- * shapes (kind, concept, size, style, lift, rotation, flow, factory, mark, locked, state, accountId, layer), for connectors what
+ * shapes (kind, concept, size, style, lift, rotation, flow, factory, mark, locked, state, accountId, layer, startPoint, endPoint), for connectors what
  * `updateConnector` takes (label, means, routing, fromSide, toSide, fromOffset, toOffset, style, flow, factory).
  * The result says how many matched (`matched`) and which (`ids`); nothing matching is not an error.
  */
@@ -3841,6 +3852,7 @@ const addShape: Handler = (c, f, scope) => {
   const locked = f.boolean('locked')
   const state = readState(c, f, 'leave "state" out')
   const accountId = readAccountId(c, f, 'leave "accountId" out')
+  const points = readPoints(c, f, false)
   const explain = readExplained(c, f, scope)
   const image = f.text('image', { max: Number.MAX_SAFE_INTEGER })
   if (image !== undefined && !IMAGE_URL.test(image)) c.fail('"image" must be a picture as a base64 data URL ("data:image/png;base64,…").')
@@ -3890,6 +3902,7 @@ const addShape: Handler = (c, f, scope) => {
   takeFile(node, file, c.doc.files, size)
   layLabelAs(c, node, labelAs, 'this shape is not: leave "labelAs" out')
   if (locked) node.locked = true
+  layPoints(c, f, node, points, 'give another "kind"')
   if (state !== undefined) node.state = state
   if (accountId !== undefined) {
     if (!isAccountZone(node)) c.fail(`"${f.path('accountId')}" is the id of an account zone: give ${byAccountConcept(f)} with it, or leave "${f.path('accountId')}" out.`)
@@ -4057,12 +4070,12 @@ function layMark(c: Context, node: NodeItem, change: MarkChange): void {
  * written. For whoever says in a line what an update did (server/agent/activity.ts).
  */
 export const NULL_TAKES_OFF: Readonly<Record<'updateShape' | 'updateConnector', readonly string[]>> = {
-  updateShape: ['concept', 'factory', 'mark', 'state', 'accountId', 'labelAs', 'in', 'phase', 'until'],
+  updateShape: ['concept', 'factory', 'mark', 'state', 'accountId', 'startPoint', 'endPoint', 'labelAs', 'in', 'phase', 'until'],
   updateConnector: ['fromOffset', 'toOffset', 'factory', 'fromInside', 'toInside', 'labelAlong', 'means', 'waypoints', 'value', 'back', 'phase', 'until'],
 }
 
 /** The fields that change the look or the place of any number of shapes at once (updateShape, updateWhere). */
-const SHAPE_CHANGE_FIELDS = 'kind, concept, size, style, lift, rotation, flow, factory, mark, locked, state, accountId, layer, phase, until'
+const SHAPE_CHANGE_FIELDS = 'kind, concept, size, style, lift, rotation, flow, factory, mark, locked, state, accountId, layer, startPoint, endPoint, phase, until'
 
 /** What the operations of a batch said of a state or an account id that they keep as another text, each with its operation's index: a batch has one list of warnings. */
 const SAID_OF_KEPT = new WeakMap<string[], Set<string>>()
@@ -4075,6 +4088,52 @@ function firstSaidOfKept(c: Context, said: string): boolean {
   if (before.has(mine)) return false
   before.add(mine)
   return true
+}
+
+/** What an operation says of the start point and the end point of a shape: true or false is written as it is sent, null takes the word off. */
+type PointsSent = Partial<Record<PointKey, boolean | null>>
+
+/**
+ * The two words as they were sent, or undefined where the operation says neither. `takesOff`: null takes a word
+ * off (an update); without it null says nothing (a new shape).
+ */
+function readPoints(c: Context, f: Fields, takesOff: boolean): PointsSent | undefined {
+  const sent: PointsSent = {}
+  for (const { key } of POINT_WORDS) {
+    if (takesOff && f.isNull(key)) sent[key] = null
+    const value = f.peek(key)
+    if (value === undefined) continue
+    if (typeof value !== 'boolean') return c.fail(`"${f.path(key)}" must be true or false${takesOff ? ', or null to take the word off' : ''}, not ${show(value)}.`)
+    sent[key] = value
+  }
+  return Object.keys(sent).length === 0 ? undefined : sent
+}
+
+/** For the texts and notes that an operation on several shapes leaves without the words: the first by its name. */
+const pointsLeftSays =
+  (words: string, first: string) =>
+  (shapes: number): string => {
+    const [are, them] = words.includes(' and ') ? ['are', 'them'] : ['is', 'it']
+    return `${words} ${are} not for a text or a note: ${shapes === 1 ? `${first} is` : `${shapes} of these shapes are`} left without ${them}${shapes === 1 ? '' : `, ${first} first`}.`
+  }
+
+/**
+ * Lays the two words on a shape as they were sent: no reading of the drawing is asked. A text and a note take
+ * neither: where the operation names such a shape alone it is refused (`alone` ends the cure), among several the
+ * shape is left and the answer counts it in one line. A word is taken off any shape.
+ */
+function layPoints(c: Context, f: Fields, node: NodeItem, sent: PointsSent | undefined, alone: string | null): void {
+  if (sent === undefined) return
+  const takes = takesPoint(node)
+  const left = takes ? [] : POINT_WORDS.filter(({ key }) => typeof sent[key] === 'boolean')
+  const words = left.map(({ key }) => `"${f.path(key)}"`).join(' and ')
+  if (left.length > 0 && alone !== null) c.fail(`${words} ${left.length === 1 ? 'is' : 'are'} not for a text or a note, and ${nameShape(node)} is a ${node.kind}: leave ${words} out, or ${alone}.`)
+  for (const { key } of POINT_WORDS) {
+    const value = sent[key]
+    if (value === null) delete node[key]
+    else if (value !== undefined && takes) node[key] = value
+  }
+  if (left.length > 0) sayCounted(c, `points left: ${words}`, node.id, pointsLeftSays(words, nameShape(node)))
 }
 
 /**
@@ -4119,8 +4178,11 @@ function byAccountConcept(f: Fields): string {
   return `"${f.path('concept')}": ${accountZoneConcepts().map((id) => `"${id}"`).join(' or ')}`
 }
 
-/** Reads those fields and returns what they do to one shape, or null when none of them was given. `on` gives the shapes it is for. */
-function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly NodeItem[]): ((node: NodeItem) => void) | null {
+/**
+ * Reads those fields and returns what they do to one shape, or null when none of them was given. `on` gives the
+ * shapes it is for; `alone`: the operation names one shape by itself.
+ */
+function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly NodeItem[], alone = false): ((node: NodeItem) => void) | null {
   const kind = f.oneOf('kind', SHAPE_KINDS)
   const clearConcept = f.isNull('concept')
   const conceptName = f.text('concept')
@@ -4139,12 +4201,13 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
   const state = readState(c, f, 'null to take the state off')
   const clearAccountId = f.isNull('accountId')
   const accountId = readAccountId(c, f, 'null to take the id off')
+  const points = readPoints(c, f, true)
   const layerReference = f.peek('layer')
   const layer = layerReference === undefined ? undefined : resolveLayer(c, scope, layerReference, 'layer')
   if (kind === 'art') c.fail('a shape becomes artwork through its concept (the shape theme draws it), not through "kind": give "concept" instead.')
   // What of this change can make a zone of a shape, for the words of a refusal: the kind where it says so, else the concept.
   const zoneBy = kind === 'zone' ? `"${f.path('kind')}" "zone"` : `"${f.path('concept')}" ${show(conceptName)}`
-  const given = [kind, concept, size, style, lift, rotation, sim, factory, mark, locked, state, accountId, layer].some((value) => value !== undefined) || clearConcept || clearFactory || clearMark || clearState || clearAccountId
+  const given = [kind, concept, size, style, lift, rotation, sim, factory, mark, locked, state, accountId, points, layer].some((value) => value !== undefined) || clearConcept || clearFactory || clearMark || clearState || clearAccountId
   // What a shape that is no account zone is told of an id: with it, how many more of the operation's shapes are none.
   const noAccountZone = (node: NodeItem): string => {
     const more = on().filter((each) => each !== node && !isAccountZone(each)).length
@@ -4203,6 +4266,7 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
     else if (mark) layMark(c, node, mark)
     if (locked === true) node.locked = true
     else if (locked === false) delete node.locked
+    layPoints(c, f, node, points, alone ? 'name a shape that is neither' : null)
     if (clearState) delete node.state
     else if (state !== undefined) node.state = state
     if (clearAccountId) delete node.accountId
@@ -4317,7 +4381,7 @@ const updateShape: Handler = (c, f, scope) => {
   const x = position?.number('x', -WORLD, WORLD)
   const z = position?.number('z', -WORLD, WORLD)
   position?.finish()
-  const change = readShapeChange(c, f, scope, () => nodes)
+  const change = readShapeChange(c, f, scope, () => nodes, !every && nodes.length === 1)
   const explain = readExplained(c, f, scope)
   const phases = readPhases(c, f, scope)
   const layerReference = f.peek('layer')

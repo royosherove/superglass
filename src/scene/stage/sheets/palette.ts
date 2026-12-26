@@ -1,3 +1,4 @@
+import { glowOf } from '../../../look/glow'
 import { INK_DARK, INK_LIGHT, inkFor, isDark, luminance, mix } from '../../../model/colors'
 import type { Color } from '../../../model/types'
 
@@ -9,6 +10,20 @@ export type { GridColors } from '../../../model/gridLook'
  * background and the layer's own tint, so a sheet reads on Blueprint navy and on Paper white alike.
  */
 
+/**
+ * The glowing edge of a sheet: a thin bright core on its border and, under the border, a falloff to both sides
+ * that is drawn as the halo of a glowing connector is (`CONNECTOR_HALO` of src/look/glow.ts: its bands, its
+ * strength, laid as the lighter of two colours on a dark ground and as the darker on a pale one).
+ */
+export interface EdgeLight {
+  /** The core: drawn opaque on the border, mixed with the ground already. `EDGE_LIGHT.coreWidth` wide. */
+  core: Color
+  /** The colour that the falloff is laid in: the line of the layer at full strength. */
+  ink: Color
+  /** The glow that the falloff is shown by, 0 … 1: what the layer says, half of it on a layer out of focus. */
+  glow: number
+}
+
 export interface SheetColors {
   fill: Color
   fillOpacity: number
@@ -17,11 +32,17 @@ export interface SheetColors {
   /** Screen pixels. */
   borderWidth: number
   /**
-   * The soft line of light along the border of the active sheet, under the border itself: its colour (mixed with
-   * the background already, like the border) and its width in screen pixels. Null and 0 for every other sheet.
+   * The soft line of light along the border of the sheet, under the border itself: its colour (mixed with the
+   * background already, like the border) and its width in screen pixels. The active sheet with a surface has
+   * one. Null and 0 for every other.
    */
   glow: Color | null
   glowWidth: number
+  /**
+   * The light of a sheet whose layer says a glowing edge (`Layer.sheetGlow`): of a sheet with a surface that is
+   * not in hand, and of a sheet that is outline only. Every other sheet has no such key.
+   */
+  edgeLight?: EdgeLight
   tab: Color
   /** The tab while the pointer is on it: it can be clicked to make its layer the active one. */
   tabHover: Color
@@ -70,9 +91,20 @@ export const ACTIVE_BEFORE = { fill: { dark: 0.12, light: 0.1 }, borderWidth: 2,
 export const INACTIVE = { fill: { dark: 0.07, light: 0.06 }, borderWidth: 1, borderStrength: 0.5 } as const
 
 /**
+ * The measures of a glowing edge (`EdgeLight`), in screen pixels whatever the number of the layer says, which
+ * sets the strength alone. The core is thinner than the border of the layer in hand and covers the border of
+ * every other sheet with a surface. `line` is the width that the bands of the falloff are counted in
+ * (`haloBandWidth`): the widest band shows on both sides of every border and stays narrower than the line of
+ * light of the layer in hand, which is the widest on the stage. Chosen with pictures of a drawing of three layers
+ * at 0.15, 0.4 and 1, on a dark diagram and a light one.
+ */
+export const EDGE_LIGHT = { coreWidth: 2, line: 3 } as const
+
+/**
  * A sheet that is OUTLINE ONLY, the far left of the pane's slider (nothing of it is seen but its outer
  * edge, which becomes a striped line, and its label): no surface, no shadow on
- * it and no line of light, only its outer edge, striped, and its name tab as it is.
+ * it and no line of light of the layer in hand, only its outer edge, striped, and its name tab as it is. Where
+ * its layer says a glowing edge, each stripe has the core on it and the falloff under it, cut as the stripe is.
  *
  * With the wash gone the line says the layer by itself, so another layer's line is wider than a glass sheet's
  * border. The layer in hand keeps the wide border in its colour at full strength, and the pulse of a layer that
@@ -179,18 +211,48 @@ export function plateAndInk(colour: Color, atLeast: number = TAB_CONTRAST): { pl
   return { plate, ink: contrast(INK_DARK, plate) >= contrast(INK_LIGHT, plate) ? INK_DARK : INK_LIGHT }
 }
 
-/**
- * How a layer's sheet is drawn: with its surface (the glass sheet at `solid` 0, a floor at 1), or, where the
- * layer is outline only, with nothing but its striped edge. The name tab is the same either way.
- */
-export function sheetColors(background: Color, tint: Color, active: boolean, dimmed: boolean, solid = 0, outlineOnly = false): SheetColors {
-  // An outline-only sheet has no number: whatever comes with it is not read.
-  if (outlineOnly) return edgeAlone(surfaceColors(background, tint, active, dimmed, 0), background, tint, active, dimmed)
-  return surfaceColors(background, tint, active, dimmed, solid)
+/** The line of a layer as a light has it: lifted toward white on a dark ground, kept on a pale one (`ACTIVE.glowLift`). */
+function litLine(background: Color, tint: Color): Color {
+  return mix(lineOf(background, tint), '#ffffff', ACTIVE.glowLift[isDark(background) ? 'dark' : 'light'])
 }
 
-/** The same sheet with its surface taken away: what is left is its edge, striped, and its name tab untouched. */
-function edgeAlone(sheet: SheetColors, background: Color, tint: Color, active: boolean, dimmed: boolean): SheetColors {
+/** The line of light along the border of the sheet in hand: the lit line of the layer, mixed with the ground. */
+function lineOfLight(background: Color, tint: Color, dimmed: boolean): Color {
+  return mix(background, litLine(background, tint), ACTIVE.glowStrength[isDark(background) ? 'dark' : 'light'] * strengthOf(dimmed))
+}
+
+/**
+ * The glowing edge of a sheet whose layer says that glow, 0 … 1, on the border that the sheet is drawn with:
+ * no key at 0. The core goes from that border to the lit line of the layer as the number rises, so a faint
+ * light is a border a little brighter and a strong one a line of light. On a pale ground nothing is brighter
+ * than the ground: there the core is the layer at full strength and the falloff deepens the ground toward it,
+ * as the halo of a glowing shape does.
+ */
+function glowingEdge(background: Color, tint: Color, dimmed: boolean, glow: number, border: Color): Pick<SheetColors, 'edgeLight'> {
+  if (!(glow > 0)) return {}
+  const strength = strengthOf(dimmed)
+  return { edgeLight: { core: mix(border, mix(background, litLine(background, tint), strength), glow), ink: lineOf(background, tint), glow: glow * strength } }
+}
+
+/**
+ * How a layer's sheet is drawn: with its surface (the glass sheet at `solid` 0, a floor at 1), or, where the
+ * layer is outline only, with nothing but its striped edge. The name tab is the same either way. `glow` is the
+ * glowing edge that the layer says (`Layer.sheetGlow`), 0 for none: a sheet with a surface has that light while it
+ * is not in hand (in hand it is drawn as it is without one), a sheet that is outline only in hand or not.
+ */
+export function sheetColors(background: Color, tint: Color, active: boolean, dimmed: boolean, solid = 0, outlineOnly = false, glow = 0): SheetColors {
+  const edge = glowOf({ glow })
+  // An outline-only sheet has no number: whatever comes with it is not read.
+  if (outlineOnly) return edgeAlone(surfaceColors(background, tint, active, dimmed, 0, 0), background, tint, active, dimmed, edge)
+  return surfaceColors(background, tint, active, dimmed, solid, edge)
+}
+
+/**
+ * The same sheet with its surface taken away: what is left is its edge, striped, and its name tab untouched;
+ * and on that edge the light of a layer that says a glowing edge.
+ */
+function edgeAlone(sheet: SheetColors, background: Color, tint: Color, active: boolean, dimmed: boolean, glow: number): SheetColors {
+  const border = active ? sheet.border : mix(background, lineOf(background, tint), OUTLINE.borderStrength[isDark(background) ? 'dark' : 'light'] * strengthOf(dimmed))
   return {
     ...sheet,
     fillOpacity: 0,
@@ -198,20 +260,20 @@ function edgeAlone(sheet: SheetColors, background: Color, tint: Color, active: b
     shadowOpacity: 0,
     glow: null,
     glowWidth: 0,
-    border: active ? sheet.border : mix(background, lineOf(background, tint), OUTLINE.borderStrength[isDark(background) ? 'dark' : 'light'] * strengthOf(dimmed)),
+    ...glowingEdge(background, tint, dimmed, glow, border),
+    border,
     borderWidth: active ? sheet.borderWidth : OUTLINE.borderWidth,
     stripes: { dash: OUTLINE.dash, gap: OUTLINE.gap },
     borderPulse: OUTLINE.pulseWidth,
   }
 }
 
-/** A sheet with its surface: the glass sheet, a floor, and everything between. */
-function surfaceColors(background: Color, tint: Color, active: boolean, dimmed: boolean, solid: number): SheetColors {
+/** A sheet with its surface: the glass sheet, a floor, and everything between. Not in hand, it wears the glowing edge that its layer says. */
+function surfaceColors(background: Color, tint: Color, active: boolean, dimmed: boolean, solid: number, glow: number): SheetColors {
   const dark = isDark(background)
   const ink = inkFor(background)
   const line = lineOf(background, tint)
   const strength = strengthOf(dimmed)
-  const theme = dark ? 'dark' : 'light'
   const cover = solidity(solid)
   const surface = solidFill(background, tint, washOf(background, active, dimmed), cover)
   if (active) {
@@ -221,13 +283,12 @@ function surfaceColors(background: Color, tint: Color, active: boolean, dimmed: 
     const { plate: tab, ink: tabText } = plateAndInk(mix(background, line, 0.92 * strength), Math.max(TAB_CONTRAST, others))
     // The pointer on it: a step toward its ink, no further than the name still reads.
     const hover = mix(tab, tabText, 0.1)
-    const light = mix(line, '#ffffff', ACTIVE.glowLift[theme])
     return {
       ...surface,
       cover,
       border: mix(background, line, strength),
       borderWidth: ACTIVE.borderWidth,
-      glow: mix(background, light, ACTIVE.glowStrength[theme] * strength),
+      glow: lineOfLight(background, tint, dimmed),
       glowWidth: ACTIVE.glowWidth,
       tab,
       tabHover: contrast(tabText, hover) >= 4.5 ? hover : mix(tab, tabText === INK_DARK ? '#ffffff' : '#000000', 0.1),
@@ -237,13 +298,15 @@ function surfaceColors(background: Color, tint: Color, active: boolean, dimmed: 
       borderPulse: 0,
     }
   }
+  const border = mix(background, line, INACTIVE.borderStrength * strength)
   return {
     ...surface,
     cover,
-    border: mix(background, line, INACTIVE.borderStrength * strength),
+    border,
     borderWidth: INACTIVE.borderWidth,
     glow: null,
     glowWidth: 0,
+    ...glowingEdge(background, tint, dimmed, glow, border),
     tab: mix(background, line, 0.24 * strength),
     tabHover: mix(background, line, 0.4),
     tabText: mix(ink, background, dimmed ? 0.5 : 0.22),

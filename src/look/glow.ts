@@ -1,4 +1,7 @@
-/** The least and the most that a style may say as its glow: of a shape and of a connector, in a file and on the clipboard. */
+/**
+ * The least and the most that a style may say as its glow: of a shape and of a connector, in a file and on the
+ * clipboard. The edge of a layer's sheet glows inside the same two (`Layer.sheetGlow`, src/model/layerSheet.ts).
+ */
 export const GLOW_BOUNDS = { least: 0, most: 1 } as const
 
 /** A style as far as its glow goes: of a shape or of a connector. */

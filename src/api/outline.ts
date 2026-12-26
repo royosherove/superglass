@@ -22,6 +22,8 @@ import { storeyPlaces } from '../model/storey'
 import { BRACKETS, titleOnTab, zoneFrame } from '../model/zoneWords'
 import { shapeIn } from '../model/neighbours'
 import { isAccountZone } from '../model/accountId'
+import { takesPoint } from '../startEnd/points'
+import { POINT_WORDS } from './pointWords'
 import { keptFilesOf } from '../model/factoryFolder'
 import { phasesOf } from '../model/phases'
 import type { Phased } from '../model/phases'
@@ -461,6 +463,8 @@ function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, i
   if (node.rotation !== 0) parts.push(`rotated ${number(node.rotation)}`)
   if (node.locked) parts.push('locked')
   if (node.state !== undefined) parts.push(`state ${quotedWhole(node.state)}`)
+  // The word of the file for a start point and an end point, not what the drawing reads: said of a shape that takes a point alone.
+  if (takesPoint(node)) parts.push(...POINT_WORDS.flatMap(({ key, point }) => (node[key] === undefined ? [] : [node[key] ? point : `no ${point}`])))
   // The id of the account a zone stands for: said of an account zone alone, as only that shows one.
   if (node.accountId !== undefined && isAccountZone(node)) parts.push(`account id ${quotedWhole(node.accountId)}`)
   if (inGroup !== undefined) parts.push(`in group ${inGroup}`)

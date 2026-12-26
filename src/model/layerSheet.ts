@@ -1,3 +1,4 @@
+import { glowOf } from '../look/glow'
 import type { ID, Layer } from './types'
 
 /**
@@ -11,7 +12,10 @@ import type { ID, Layer } from './types'
  *
  * And a layer may keep the outline of its sheet (`SheetShape`) as one word: no word is the square.
  *
- * A copy of a layer in another diagram (`layerCopied`) takes the look and the outline, and not the box.
+ * And a layer may keep how strongly the edge of its sheet glows (`Layer.sheetGlow`): no number is no glowing edge.
+ *
+ * A copy of a layer in another diagram (`layerCopied`) takes the look, the outline and the glowing edge, and not
+ * the box.
  */
 
 /** What a layer keeps of its sheet: nothing (the see-through sheet), a number, or that it is outline only. Never both. */
@@ -93,13 +97,29 @@ export function keepSheetShape(layer: Layer, shape: string | undefined): void {
 }
 
 /**
+ * How strongly the edge of a layer's sheet glows, 0 … 1: the number that the layer keeps, inside the bounds of
+ * every glow (src/look/glow.ts), and 0 where it keeps none. Whoever draws the edge asks here.
+ */
+export function sheetGlowOf(layer: Pick<Layer, 'sheetGlow'>): number {
+  return glowOf({ glow: layer.sheetGlow })
+}
+
+/** Makes a layer keep that glow of the edge of its sheet, or none (nothing, 0, or what is no finite number): the one writer of the number. */
+export function keepSheetGlow(layer: Layer, glow: number | undefined): void {
+  const kept = glowOf({ glow })
+  if (kept > 0) layer.sheetGlow = kept
+  else delete layer.sheetGlow
+}
+
+/**
  * The copy of a layer that another diagram gains, under that id: its name and its colour, shown and unlocked, with
- * the look and the outline of its sheet. Not the box that the layer keeps of its sheet: the sheet of the copy is
- * worked out from what went with it.
+ * the look, the outline and the glowing edge of its sheet. Not the box that the layer keeps of its sheet: the sheet
+ * of the copy is worked out from what went with it.
  */
 export function layerCopied(layer: Layer, id: ID): Layer {
   const copy: Layer = { id, name: layer.name, visible: true, locked: false, color: layer.color, ...sheetKept(layer) }
   keepSheetShape(copy, layer.sheetShape)
+  keepSheetGlow(copy, layer.sheetGlow)
   return copy
 }
 

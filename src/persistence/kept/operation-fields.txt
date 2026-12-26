@@ -14,6 +14,7 @@ addLegend at.x: refused
 addLegend at.z: refused
 addLegend concept: refused
 addLegend diagram: refused
+addLegend endPoint: refused
 addLegend explanation: refused
 addLegend factory: refused
 addLegend file: refused
@@ -34,6 +35,7 @@ addLegend phase: refused
 addLegend position: refused
 addLegend rotation: refused
 addLegend size: refused
+addLegend startPoint: refused
 addLegend state: refused
 addLegend style: refused
 addLegend until: refused
@@ -54,6 +56,7 @@ addShape accountId: kept
 addShape artSvg: refused
 addShape concept: refused
 addShape diagram: refused
+addShape endPoint: refused
 addShape explanation: kept
 addShape factory (a name): refused
 addShape factory.budget: refused
@@ -119,6 +122,7 @@ addShape size.depth: refused
 addShape size.height: refused
 addShape size.width: refused
 addShape size: refused
+addShape startPoint: refused
 addShape state: kept
 addShape style.bold: refused
 addShape style.corner: refused
@@ -866,6 +870,7 @@ updateShape accountId: kept
 updateShape artSvg: refused
 updateShape concept: refused
 updateShape diagram: refused
+updateShape endPoint: refused
 updateShape explanation: kept
 updateShape factory (a name): refused
 updateShape factory.budget: refused
@@ -930,6 +935,7 @@ updateShape size.depth: refused
 updateShape size.height: refused
 updateShape size.width: refused
 updateShape size: refused
+updateShape startPoint: refused
 updateShape state: kept
 updateShape style.bold: refused
 updateShape style.corner: refused
@@ -963,6 +969,7 @@ updateWhere op: refused
 updateWhere set (a name): refused
 updateWhere set.accountId: kept
 updateWhere set.concept: refused
+updateWhere set.endPoint: refused
 updateWhere set.factory (a name): refused
 updateWhere set.factory.budget: refused
 updateWhere set.factory.by: refused
@@ -1006,6 +1013,7 @@ updateWhere set.rotation: refused
 updateWhere set.size.depth: refused
 updateWhere set.size.height: refused
 updateWhere set.size.width: refused
+updateWhere set.startPoint: refused
 updateWhere set.state: kept
 updateWhere set.style.bold: refused
 updateWhere set.style.corner: refused
