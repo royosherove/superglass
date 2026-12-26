@@ -1,6 +1,8 @@
 import { hexagonInset, nodeFootprint, parallelogramSkew, standingOutline } from '../../geometry/outline'
 import type { CompassSide } from '../../geometry/outline'
 import { facedOnStage } from '../../geometry/stageSides'
+import { zoneTab } from '../../geometry/zoneTab'
+import type { TabbedZone, ZoneTab } from '../../geometry/zoneTab'
 import { zoneTitle } from '../../geometry/zoneTitle'
 import { nodeLabelPlacement } from '../../model/defaults'
 import type { LabelPlacement } from '../../model/defaults'
@@ -317,6 +319,19 @@ export function cornerTitle(size: Size3, fontSize: number, signWidth = 0, radius
 /** Wrapping width of a zone's title. */
 export function cornerLabelWidth(size: Size3, fontSize: number): number {
   return cornerTitle(size, fontSize).width
+}
+
+/**
+ * The tab under the title of a zone on the stage: the one rule of the plate (geometry/zoneTab.ts), its sides read
+ * from the middle of the zone as it stands, as `cornerTitle` reads the title. `block`: the words of the title as
+ * the stage measures them. Nothing where the zone keeps its title with no plate.
+ */
+export function titleTab(zone: TabbedZone, block: { width: number; height: number }): ZoneTab | null {
+  const tab = zoneTab(zone, block)
+  if (!tab) return null
+  const west = -zone.size.width / 2
+  const north = -zone.size.depth / 2
+  return { ...tab, west: west + tab.west, east: west + tab.east, north: north + tab.north, south: north + tab.south }
 }
 
 /**

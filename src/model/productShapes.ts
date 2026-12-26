@@ -139,6 +139,8 @@ export const MAKER_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: read
   ['gcp-cloud-scheduler', ['cloud scheduler']],
   ['gcp-workflows', []],
   ['gcp-apigee', ['apigee']],
+  ['gcp-cloud-armor', []],
+  ['gcp-cloud-interconnect', []],
 ]
 
 /**
@@ -150,7 +152,7 @@ export const MAKER_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: read
 export const MAKER_SETS: ReadonlyArray<readonly [pack: string, firstOfEachSet: readonly string[]]> = [
   ['cloudflare', ['cloudflare-workers', 'cloudflare-containers', 'cloudflare-registrar', 'cloudflare-workflows', 'cloudflare-client-side-security']],
   ['azure', ['azure-app-service', 'azure-virtual-machines', 'azure-managed-redis', 'azure-entra-id']],
-  ['gcp', ['gcp-cloud-run', 'gcp-app-engine', 'gcp-cloud-tasks']],
+  ['gcp', ['gcp-cloud-run', 'gcp-app-engine', 'gcp-cloud-tasks', 'gcp-cloud-armor']],
 ]
 
 /** The pack of a maker that brings a shape, and the number of the set of that pack with which the shape came, from 1. */

@@ -723,7 +723,7 @@ describe('a list whose words the map closes is said word by word', () => {
     lay('store', { ...STORE, 'needs.platforms': '[macos, solaris]' })
     lay('second', { ...STORE, 'needs.platforms': '[macos]' })
     await show('store')
-    expect([text('Platforms').value, text('Platforms').maxLength, chips('Platforms'), host.querySelector('.bf-note')]).toEqual(['[macos, solaris]', FACTORY_LIMITS.factValue, [], null])
+    expect([text('Platforms').value, text('Platforms').maxLength, chips('Platforms'), fieldOf('Platforms').querySelector('.bf-note')]).toEqual(['[macos, solaris]', FACTORY_LIMITS.factValue, [], null])
     unmountAll()
     await show('store', 'second')
     expect([text('Platforms').value, text('Platforms').placeholder, chips('Platforms')]).toEqual(['', MIXED_WORD, []])

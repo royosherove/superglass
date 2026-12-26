@@ -35,6 +35,7 @@ const SHAPE_SAYS: Required<NodeStyle> = {
   radius: 18,
   corner: 'cut',
   frame: 'brackets',
+  titleAs: 'tab',
   prompt: '$',
 }
 

@@ -1411,7 +1411,9 @@ export class Rig implements InputHost {
       return
     }
     const to = this.motion.goal()
-    const framing = this.framing(what, to.azimuth, to.polar, { padding: opts.padding, into: opts.into })
+    // Asked for now, so the bars and cards are read from the page now: framed into a reading a moment old, a
+    // card that has come to its place since would be framed for at the next look of the stage, a second move.
+    const framing = this.framing(what, to.azimuth, to.polar, { padding: opts.padding, into: opts.into, free: this.free(true) })
     if (!framing) return
     // Everything, framed: that is the automatic framing, and it is automatic again from here (key 1 re-arms it,
     // and so does the fit a diagram gets when it comes onto the stage). Not into a part the caller named: that

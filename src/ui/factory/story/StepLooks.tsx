@@ -13,17 +13,18 @@ import type { LookChange } from './actions'
 import { LOOK_TITLE } from './commands'
 import { onStage } from './store'
 import { WordsField } from './StoryHeader'
-import { LOOK_FILL, LOOK_NAME, LOOK_NOT_KEPT, LOOK_STATE, LOOKS_AT_STEP } from './storyWords'
+import { LOOK_FILL, LOOK_NAME, LOOK_NOT_KEPT, LOOK_STATE, LOOK_STAYS, LOOKS_AT_STEP } from './storyWords'
 import { CommandButton } from './TellingOptions'
 import { useTyped } from './useTyped'
 
 /**
  * How shapes look at the step in hand (`ScenarioStep.looks`): one line that names the shapes that look
- * different there, and, while one shape is selected, the hand that gives that shape another name, state or
+ * different there, under it, where one of them wears a look (`worn`), one sentence that says how long a look
+ * stays, and, while one shape is selected, the hand that gives that shape another name, state or
  * fill colour from this step on, or puts it back as drawn. With no shape or several selected: one button with the
  * title of the command, off, with why. Every act is `setLook`: the step changes, the drawing never does.
  */
-export function StepLooks({ stepId, line }: { stepId: ID; line: string }) {
+export function StepLooks({ stepId, line, worn }: { stepId: ID; line: string; worn: boolean }) {
   // The hand is of the selected shape: asked again when the selection changes.
   useUI((state) => state.selection)
   const node = selectedShape()
@@ -32,6 +33,7 @@ export function StepLooks({ stepId, line }: { stepId: ID; line: string }) {
     <div className="story-looks" role="group" aria-label={LOOKS_AT_STEP}>
       <span className="story-moves__label">{LOOKS_AT_STEP}</span>
       <span className="story-looks__names">{line}</span>
+      {worn && <p className="story-note story-looks__stays">{LOOK_STAYS}</p>}
       {node !== undefined && look !== undefined ? (
         // Another step or another shape is another hand: a name typed for one never reaches the other.
         <LookHand key={`${stepId}/${node}`} stepId={stepId} node={node} look={look} />

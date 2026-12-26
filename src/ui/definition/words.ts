@@ -41,5 +41,9 @@ export const unitWord = (unit: string): string => (Object.hasOwn(TIME_WORDS, uni
 
 export const HOW_MANY = 'How many products'
 
+/** Under the last row: the line over the sentences of what the definition file leaves out of the selected slots, and the line that counts the sentences past those that are shown. */
+export const NOT_IN_THE_FILE = 'Not in the definition file:'
+export const andMore = (sentences: number): string => `and ${sentences.toLocaleString('en-US')} more`
+
 /** Under the row of who decides at a gate: what the answer means. */
 export const WHO_DECIDES_MEANS = 'the most automation that a person allows'

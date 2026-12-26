@@ -133,6 +133,8 @@ describe('a text that names one maker is suggested no shape of another maker', (
     expect(suggested('gcp API Gateway')).toEqual(['gateway'])
     expect(answerOf('Azure DevOps').taken).toBe('azure-devops')
     expect(answerOf('Google Cloud Tasks').taken).toBe('gcp-cloud-tasks')
+    expect(answerOf('Google Cloud Armor').taken).toBe('gcp-cloud-armor')
+    expect(answerOf('Google Cloud Interconnect').taken).toBe('gcp-cloud-interconnect')
     expect(answerOf('API gateway').taken).toBe('gateway')
     expect(suggested('Workflows')).toEqual(['aws-express-workflows', 'aws-managed-workflows-for-apache-airflow', 'cloudflare-workflows'])
   })

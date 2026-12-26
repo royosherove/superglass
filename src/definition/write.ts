@@ -35,7 +35,11 @@ export interface Handed {
   readonly inReadingOrder: (content: DiagramContent) => readonly NodeItem[]
 }
 
-/** The file, the id of its factory, how much it holds, and a sentence for each thing of the drawing that is not in it. */
+/**
+ * The file, the id of its factory, how much it holds, and a sentence for each thing of the drawing that is not in
+ * it. `leftOutAbout` says for each of those sentences, by its place in `leftOut`, the id of the one slot that it is
+ * about: the slot whose label leads it. A sentence about the card, a standing check or the drawing is about none.
+ */
 export interface Written {
   readonly text: string
   readonly factory: string
@@ -43,6 +47,7 @@ export interface Written {
   readonly forms: number
   readonly checks: number
   readonly leftOut: readonly string[]
+  readonly leftOutAbout: readonly (string | null)[]
 }
 
 /** The label of the card as its shape brings it: such a card gives the factory no name. */
@@ -71,6 +76,38 @@ interface Slot {
   readonly uses: Set<string>
 }
 
+/** The lists of sentences, in the order in which the answer joins them. */
+const LISTS = ['slots', 'keys', 'gone', 'rest'] as const
+type Lists<Item> = Record<(typeof LISTS)[number], Item[]>
+
+/**
+ * The sentences of what is left out as they are gathered, and beside each the id of the one slot that it is about.
+ * Whoever reads a shape lays its sentences into `left`. `oneByOne` hands the things of a loop one by one and, once a
+ * thing is read, notes its slot for every sentence that was said since; what is said outside such a loop is about
+ * no slot. `joined` is the answer: both lists, place by place.
+ */
+function leftOutLists() {
+  const left: Lists<string> = { slots: [], keys: [], gone: [], rest: [] }
+  const about: Lists<string | null> = { slots: [], keys: [], gone: [], rest: [] }
+  const note = (slot: string | null): void => {
+    for (const list of LISTS) while (about[list].length < left[list].length) about[list].push(slot)
+  }
+  function* oneByOne<Thing>(things: Iterable<Thing>, slotOf: (thing: Thing) => string | null): Generator<Thing, void, undefined> {
+    note(null)
+    for (const thing of things) {
+      yield thing
+      note(slotOf(thing))
+    }
+  }
+  const joined = (): Pick<Written, 'leftOut' | 'leftOutAbout'> => {
+    note(null)
+    return { leftOut: LISTS.flatMap((list) => left[list]), leftOutAbout: LISTS.flatMap((list) => about[list]) }
+  }
+  return { left, oneByOne, joined }
+}
+const idOfShape = (shape: NodeItem): string => shape.id
+const idOfSlot = (slot: Slot): string => slot.shape.id
+
 const factsOf = (shape: NodeItem): Facts => shape.factory?.facts ?? {}
 const pathOf = (slot: Slot): string => `${slot.block}.${slot.key}`
 const onTheLine = (slot: Slot): boolean => slot.block === BLOCK.line || (slot.block === BLOCK.gates && !OFF_THE_LINE.has(slot.is))
@@ -92,12 +129,12 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
   if (slotShapes.length > MOST.slots) return { refused: REFUSED.tooManySlots(slotShapes.length) }
 
   const said = sentences(handed.say)
-  const left = { slots: [] as string[], keys: [] as string[], gone: [] as string[], rest: [] as string[] }
+  const { left, oneByOne, joined: leftOut } = leftOutLists()
   const cards = shapes.filter(isCard)
   const card = cards[0]
   const cardFacts = card ? factsOf(card) : {}
   const cardLabel = card?.label ?? ''
-  for (const [shape, facts] of noText) {
+  for (const [shape, facts] of oneByOne(noText, ([shape]) => (isSlot(shape) ? shape.id : null))) {
     const into = shape === card ? left.rest : isSlot(shape) || isCheck(shape) ? left.keys : []
     into.push(...facts.map((fact) => said.noText(shape.label, fact)))
   }
@@ -111,7 +148,7 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
   const forms: NodeItem[] = []
   const notWritten = new Map<string, NodeItem>()
   const taken = new Set<string>()
-  for (const shape of slotShapes) {
+  for (const shape of oneByOne(slotShapes, idOfShape)) {
     const facts = factsOf(shape)
     const is = slotIs(shape, map)
     const entry = is === undefined ? undefined : entryOf(map, is)
@@ -141,7 +178,7 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
   /* The connectors, each read once: along the line, or from a slot to one that it uses. `entered` keeps for every shape the shapes that its connectors enter. */
   const leads = new Map<string, string[]>()
   const entered = new Map<string, string[]>()
-  for (const edge of Object.values(drawing.edges)) {
+  for (const edge of oneByOne(Object.values(drawing.edges), (edge) => edge.source.nodeId)) {
     listAt(entered, edge.source.nodeId).push(edge.target.nodeId)
     const from = written.get(edge.source.nodeId)
     const to = written.get(edge.target.nodeId)
@@ -162,7 +199,7 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
 
   /* The forms of each station, from top to bottom. */
   const formsOfStation = new Map<string, Pair[]>()
-  for (const form of forms) {
+  for (const form of oneByOne(forms, idOfShape)) {
     const is = slotIs(form, map) ?? ''
     const station = (entered.get(form.id) ?? []).flatMap((id) => written.get(id) ?? []).find((slot) => formsOf(map, slot.is).includes(is))
     if (station === undefined) {
@@ -182,14 +219,14 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
 
   /* The keys of each slot; then what it uses, once every path that can be used is known. */
   const paths = new Set<string>()
-  for (const slot of written.values()) {
+  for (const slot of oneByOne(written.values(), idOfSlot)) {
     const stated = formsOfStation.get(slot.shape.id)
     slot.pairs = [...slotPairs(slot.shape.label, slot.is, slot.facts, around), ...(stated ? [[SLOT.forms, mapping(stated)] satisfies Pair] : [])]
     paths.add(pathOf(slot))
     const parts = valueAt(slot.pairs, SLOT.parts)
     if (parts?.kind === 'mapping') for (const [part] of parts.pairs) paths.add(`${pathOf(slot)}.${part}`)
   }
-  for (const slot of written.values()) {
+  for (const slot of oneByOne(written.values(), idOfSlot)) {
     for (const path of usesWritten(slot.shape.label, told(slot.facts, SLOT.uses), paths, around)) slot.uses.add(path)
     if (slot.uses.size > 0) slot.pairs.push([SLOT.uses, listOf([...slot.uses])])
     slot.pairs.sort(inSlotOrder)
@@ -199,7 +236,7 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
   const candidates = [...written.values()].filter(onTheLine)
   const joined = new Set([...leads].flatMap(([from, tos]) => [from, ...tos]))
   const lineItems = candidates.filter((slot) => slot.block === BLOCK.line || joined.has(slot.shape.id))
-  for (const slot of candidates) if (!lineItems.includes(slot)) left.slots.push(said.notJoined(slot.shape.label))
+  for (const slot of oneByOne(candidates, idOfSlot)) if (!lineItems.includes(slot)) left.slots.push(said.notJoined(slot.shape.label))
   const line = alongTheLine(lineItems.map((slot) => slot.shape.id), leads).flatMap((id) => written.get(id) ?? [])
   const gatesOnLine = line.filter((slot) => slot.block === BLOCK.gates)
   const under = (block: Block): Slot[] => [...written.values()].filter((slot) => slot.block === block)
@@ -218,7 +255,7 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
     }),
   )
   const differs = new Map<string, Pair[]>()
-  for (const slot of [...line.filter((each) => each.block === BLOCK.line), ...gates, ...under(BLOCK.platform), ...under(BLOCK.product)]) {
+  for (const slot of oneByOne([...line.filter((slot) => slot.block === BLOCK.line), ...gates, ...under(BLOCK.platform), ...under(BLOCK.product)], idOfSlot)) {
     for (const fact of Object.keys(slot.facts)) {
       const scope = scopeOf(fact)
       const text = told(slot.facts, fact)
@@ -282,7 +319,7 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
     ...(stood.length > 0 ? [[HEAD.invariants, { kind: 'list', items: stood }] satisfies Pair] : []),
   ])
   if (text.length > MOST.letters) return { refused: REFUSED.tooLong(text.length) }
-  return { text, factory, slots: written.size, forms: [...formsOfStation.values()].reduce((sum, stated) => sum + stated.length, 0), checks: stood.length, leftOut: [...left.slots, ...left.keys, ...left.gone, ...left.rest] }
+  return { text, factory, slots: written.size, forms: [...formsOfStation.values()].reduce((sum, stated) => sum + stated.length, 0), checks: stood.length, ...leftOut() }
 }
 
 /**

@@ -163,6 +163,8 @@ const WEARS: ReadonlyMap<string, string> = new Map([
   ['gcp-cloud-scheduler', 'event-message'],
   ['gcp-workflows', 'code-step'],
   ['gcp-apigee', 'gateway'],
+  ['gcp-cloud-armor', 'egress-gateway'],
+  ['gcp-cloud-interconnect', 'service'],
   ['net-router', 'gateway'],
   ['net-switch', 'gateway'],
   ['net-firewall', 'egress-gateway'],

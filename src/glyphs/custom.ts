@@ -189,4 +189,19 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['path', { d: 'M14.6 20A7.5 7.5 0 0 1 9.4 20' }],
     ['path', { d: 'M4.6 11.7A7.5 7.5 0 0 1 7.2 7.3' }],
   ],
+  // An arched gateway with its grating let down, two upright bars and two level ones: what comes to the door stops here unless a rule lets it in.
+  'custom:barred-gate': [
+    ['path', { d: 'M4 21V11a8 8 0 0 1 16 0v10' }],
+    ['path', { d: 'M9.3 3.6V21' }],
+    ['path', { d: 'M14.7 3.6V21' }],
+    ['path', { d: 'M4 11h16' }],
+    ['path', { d: 'M4 16h16' }],
+  ],
+  // A small building with its door, a cloud above it to the right, and one line with one bend from the one to the other: a line of your own to the cloud.
+  'custom:site-to-cloud': [
+    ['path', { d: 'M13 10.8h6a2.5 2.5 0 0 0 .4-4.97a3.6 3.6 0 0 0-6.9-.6a2.8 2.8 0 0 0 .5 5.57Z' }],
+    ['rect', { x: '2', y: '13', width: '7', height: '8', rx: '1' }],
+    ['path', { d: 'M5.5 21v-3' }],
+    ['path', { d: 'M9 17h7v-6.2' }],
+  ],
 }

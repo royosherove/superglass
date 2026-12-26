@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Armor",
+  "label": "Cloud Armor",
+  "hint": "Filters requests on Google Cloud by rules before they reach an app",
+  "like": "egress-gateway",
+  "glyph": "custom:barred-gate",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 5360
+}

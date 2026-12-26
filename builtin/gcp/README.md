@@ -7,8 +7,9 @@ Google Cloud's services as shapes drawn by Superglass: code, data, tasks, schedu
 **How the shapes go together.** A request comes through Cloud DNS, Cloud Load Balancing and Cloud CDN to Cloud Run, Kubernetes Engine or Compute Engine. The
 code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. BigQuery holds data for reports.
 
-- Pack `gcp`: 26 shapes, in the categories Triggers (`superglass catalogue --group Triggers`), Workflows (`--group Workflows`), Environments
-  (`--group Environments`), Flow (`--group Flow`) and Architecture (`--group Architecture`). `--group` lists a whole category, from every pack.
+- Pack `gcp`: 28 shapes, in the categories Triggers (`superglass catalogue --group Triggers`), Workflows (`--group Workflows`), Environments
+  (`--group Environments`), Access and safety (`--group "Access and safety"`), Flow (`--group Flow`) and Architecture (`--group Architecture`). `--group` lists
+  a whole category, from every pack.
 - In the simple UI: the button "Shape…", under Google Cloud services.
 - In the advanced UI: the Library, under Google Cloud services.
 - From a terminal: `superglass catalogue --pack gcp` prints this page.
@@ -22,12 +23,13 @@ code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. 
 - To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
 - A trigger here usually goes with: Agent (`agent`), Guardrail (`guardrail`).
-- Packs with shapes of the same categories: [Abstract bindings](../abstract/README.md), [Architecture](../architecture/README.md),
-  [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md),
-  [Data parts](../data-parts/README.md), [Data platforms](../data-platforms/README.md), [Environments](../environments/README.md), [Flow](../flow/README.md),
-  [Identity parts](../identity-parts/README.md), [Incident response](../incident/README.md), [Network](../network/README.md),
-  [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md), [Text blocks](../text-blocks/README.md),
-  [Threat modelling](../threat/README.md), [Triggers](../triggers/README.md), [Workflows](../workflows/README.md).
+- Packs with shapes of the same categories: [Abstract bindings](../abstract/README.md), [Access and safety](../access-and-safety/README.md),
+  [Architecture](../architecture/README.md), [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md),
+  [Cloudflare services](../cloudflare/README.md), [Data parts](../data-parts/README.md), [Data platforms](../data-platforms/README.md),
+  [Environments](../environments/README.md), [Flow](../flow/README.md), [Identity parts](../identity-parts/README.md),
+  [Incident response](../incident/README.md), [Network](../network/README.md), [Open Factory Spec](../open-factory/README.md),
+  [Files and programs](../programs/README.md), [Text blocks](../text-blocks/README.md), [Threat modelling](../threat/README.md),
+  [Triggers](../triggers/README.md), [Workflows](../workflows/README.md).
 - A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 
@@ -85,6 +87,10 @@ code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. 
   - Outline: rounded box. Category: Workflows. Label: Workflows. Also found by: gcp.
 - **Google Cloud Apigee** (`gcp-apigee`): APIs on Google Cloud with keys, quotas and rules for every call.
   - Outline: hexagon. Category: Architecture. Label: Apigee. Also found by: gcp.
+- **Google Cloud Armor** (`gcp-cloud-armor`): Filters requests on Google Cloud by rules before they reach an app.
+  - Outline: hexagon. Category: Access and safety. Label: Cloud Armor. Ends as allowed or denied when a diagram runs. Also found by: gcp.
+- **Google Cloud Interconnect** (`gcp-cloud-interconnect`): A direct line between your own network and Google Cloud.
+  - Outline: rounded box. Category: Architecture. Label: Cloud Interconnect. Also found by: gcp.
 
 Google Cloud and the names of its services are trademarks of Google. The shapes in this pack are Superglass's own drawings, not Google's icons. Superglass is
 not affiliated with Google or endorsed by it.

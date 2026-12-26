@@ -5,9 +5,10 @@ import type { Take } from '../../record/take'
 import * as takeSession from '../../record/takeSession'
 import { REST, stillTake, yard } from '../../record/takeWrittenTestkit'
 import { useUI } from '../../store/uiStore'
+import { VIDEO_HOLDS } from '../../ui/record/recordWords'
 import { NO_COPY_FOR_LABEL, TAKE_KINDS, takeRefused } from '../recording'
 import { formatList, RECORDING, switchEntries, whatName } from './formats'
-import { FULL_HD_HOLDS, GRID_SHOWS, GRID_TICK, gridShown, toolsTickSays, kindInHand, kindsRefused, labelsShown, labelsTickSays, NO_KIND, openOnRecording, pointerShown, POINTER_SHOWS, POINTER_TICK, recordingRests, recordingSaid, saveRecording, SIZE_NAMES, useRecordingEntry } from './recordingEntry'
+import { FULL_HD_HOLDS, GRID_SHOWS, GRID_TICK, gridShown, toolsTickSays, kindInHand, kindsRefused, labelsShown, labelsTickSays, NO_KIND, openOnRecording, pointerShown, POINTER_SHOWS, POINTER_TICK, recordingRests, recordingSaid, saveRecording, SIZE_NAMES, useRecordingEntry, videoHolds } from './recordingEntry'
 import { useExportRun } from './run'
 import { useExportSettings } from './settings'
 
@@ -701,5 +702,74 @@ describe('the tick Phase name', () => {
 
   it('is named by what it writes, and by none of its three words, in the sentence of a browser that cannot write into a film', () => {
     expect(NO_COPY_FOR_LABEL).toBe('This browser cannot write words into a film. Turn off the tick that writes them and save again.')
+  })
+})
+
+describe('the words under the ticks of The recording', () => {
+  /** What is said whatever the take holds: two short sentences. */
+  const ALWAYS = 'The video shows the canvas only. Ticks add the pointer and tools.'
+  /** Whether the tick Pointer, the tick of the tools and the tick of the labels are offered, and the words then, to their letter. */
+  const SAID: [pointer: boolean, tools: boolean, labels: boolean, sentence: string][] = [
+    [true, true, true, ALWAYS],
+    [false, true, true, 'The video shows the canvas only. Ticks add the pointer and tools. No Pointer tick here: no pointer movement was recorded.'],
+    [true, false, true, 'The video shows the canvas only. Ticks add the pointer and tools. No Handles, Grid or View cube tick here: no grid, selection or 3D view was recorded.'],
+    [true, true, false, 'The video shows the canvas only. Ticks add the pointer and tools. No Phase name or Commands tick here: no phase or command was recorded.'],
+    [false, false, true, 'The video shows the canvas only. Ticks add the pointer and tools. No Pointer, Handles, Grid or View cube tick here: no pointer movement, grid, selection or 3D view was recorded.'],
+    [false, true, false, 'The video shows the canvas only. Ticks add the pointer and tools. No Pointer, Phase name or Commands tick here: no pointer movement, phase or command was recorded.'],
+    [true, false, false, 'The video shows the canvas only. Ticks add the pointer and tools. No Handles, Grid, View cube, Phase name or Commands tick here: no grid, selection, 3D view, phase or command was recorded.'],
+    [false, false, false, 'The video shows the canvas only. Ticks add the pointer and tools. No ticks here: no pointer movement, grid, selection, 3D view, phase or command was recorded.'],
+  ]
+  const sentences = SAID.map(([, , , sentence]) => sentence)
+  /** The sentence after the two that always stand: empty where every tick is offered. */
+  const second = (sentence: string): string => sentence.slice(ALWAYS.length).trimStart()
+  /** The ticks that a sentence names as missing: the words between "No" and "tick". */
+  const namedMissing = (sentence: string): string => /^No (.*) tick here: /.exec(second(sentence))?.[1] ?? ''
+  /** Every word that the tick of the tools and the tick of the labels can bear, whatever a take holds. */
+  const BOOLS = [false, true]
+  const toolsWords = BOOLS.flatMap((grid) => BOOLS.flatMap((selected) => BOOLS.flatMap((hover) => BOOLS.map((cube) => toolsTickSays(grid, selected, hover, cube)?.word)))).filter((word) => word !== undefined)
+  const labelsWords = BOOLS.flatMap((phase) => BOOLS.map((commands) => labelsTickSays(phase, commands)?.word)).filter((word) => word !== undefined)
+  /** The names in a word of a tick: Handles and grid is Handles, and Grid. */
+  const namesIn = (word: string): string[] => word.toLowerCase().split(' and ')
+
+  it.each(SAID)('with Pointer %s, the tools %s and the labels %s offered are written whole, to their letter', (pointer, tools, labels, sentence) => {
+    expect(videoHolds(pointer, tools, labels)).toBe(sentence)
+  })
+
+  it('is one of eight different sentences, which are the table of the words and nothing else', () => {
+    expect(new Set(sentences).size).toBe(8)
+    expect(Object.values(VIDEO_HOLDS).toSorted()).toEqual(sentences.toSorted())
+  })
+
+  it('begin with the same two short sentences, which are all that is said where every tick is offered, and say one sentence more where a tick is missing', () => {
+    expect(sentences.filter((sentence) => !sentence.startsWith(ALWAYS))).toEqual([])
+    expect(sentences.map(second).filter((more) => more === '')).toHaveLength(1)
+    expect(sentences.map(second).filter((more) => more !== '' && !/^No [^.]+: no [^.]+ was recorded\.$/.test(more))).toEqual([])
+  })
+
+  it.each(SAID)('with Pointer %s, the tools %s and the labels %s offered names a tick as missing exactly where it is not offered', (pointer, tools, labels, sentence) => {
+    if (pointer && tools && labels) return expect(sentence).toBe(ALWAYS)
+    if (!pointer && !tools && !labels) return expect(second(sentence)).toMatch(/^No ticks here: /)
+    const named = namesIn(namedMissing(sentence).replaceAll(',', ' and').replaceAll(' or ', ' and '))
+    expect(named.includes(POINTER_TICK.toLowerCase())).toBe(!pointer)
+    expect(toolsWords.flatMap(namesIn).filter((name) => named.includes(name)).length > 0).toBe(!tools)
+    expect(labelsWords.flatMap(namesIn).filter((name) => named.includes(name)).length > 0).toBe(!labels)
+  })
+
+  it('names a missing tick by every word that the tick can bear: Pointer; Handles, Grid and View cube; Phase name and Commands', () => {
+    const named = (pointer: boolean, tools: boolean, labels: boolean) => namesIn(namedMissing(videoHolds(pointer, tools, labels)).replaceAll(',', ' and').replaceAll(' or ', ' and '))
+    expect(named(false, true, true)).toEqual([POINTER_TICK.toLowerCase()])
+    expect(new Set(named(true, false, true))).toEqual(new Set(toolsWords.flatMap(namesIn)))
+    expect(new Set(named(true, true, false))).toEqual(new Set(labelsWords.flatMap(namesIn)))
+    // As the ticks bear them, capital letter and all: a tick that is renamed turns the row.
+    for (const word of [POINTER_TICK, GRID_TICK, toolsTickSays(false, true)?.word, toolsTickSays(false, false, false, true)?.word]) expect(videoHolds(false, false, true)).toContain(word)
+    for (const word of [labelsTickSays(true, false)?.word, labelsTickSays(false, true)?.word]) expect(videoHolds(true, true, false)).toContain(word)
+  })
+
+  it('have 65 letters with every tick, and a sentence more of 122 letters at the most with its one full stop as its last letter; plain letters alone', () => {
+    const more = sentences.map(second).filter(Boolean)
+    expect(videoHolds(true, true, true)).toHaveLength(65)
+    expect(Math.max(...more.map((sentence) => sentence.length))).toBe(122)
+    expect(more.map((sentence) => sentence.indexOf('.') - sentence.length)).toEqual(more.map(() => -1))
+    expect(sentences.filter((sentence) => [...sentence].some((letter) => letter.charCodeAt(0) < 32 || letter.charCodeAt(0) > 126))).toEqual([])
   })
 })

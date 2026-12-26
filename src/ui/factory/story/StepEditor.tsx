@@ -11,6 +11,7 @@ import type { StepFacts, StepRow } from '../../../factory/story/facts'
 import { formatMoney, formatSpan, kindName, outcomeWords, readingSeconds } from '../../../factory/words'
 import { stopOf, stopWords } from '../../../factory/words/stops'
 import { factoryOf, TONE_COLORS, workKind } from '../../../model/factory'
+import { lookWritten } from '../../../model/shapeDiffers'
 import { namesShape } from '../../../model/stepFields'
 import type { ArchDocument, Doer, ID, LinkRole, NodeRef, Scenario, ScenarioStep, StepLight, WorkKindId } from '../../../model/types'
 import { FACTORY_LIMITS, LIMITS } from '../../../model/validate'
@@ -248,6 +249,15 @@ function looksWords(graph: FactoryGraph, { fromThis, fromEarlier }: ReturnType<t
   return andMore([here && `from this step: ${here}`, earlier && `from earlier steps: ${earlier}`].filter(Boolean).join('; '), all - NAMES_SHOWN)
 }
 
+/**
+ * Whether a shape of that line wears a look at the step: the look of an earlier step, or one that the step
+ * itself gives it. Of several looks that a step holds of one shape the last one says, and `asDrawn` gives none.
+ */
+function looksWorn(step: ScenarioStep, { fromThis, fromEarlier }: ReturnType<typeof looksAtStep>): boolean {
+  const held = Array.isArray(step.looks) ? step.looks.flatMap((one) => lookWritten(one) ?? []) : []
+  return fromEarlier.length > 0 || fromThis.some((ref) => held.findLast((look) => look.node === ref.node && look.diagram === ref.diagram)?.asDrawn !== true)
+}
+
 /* --------------------------------------------------------------------------- facts */
 
 /** The shape the stop on the stage arrives at, as the run says it; null where nothing moved and while the run cannot be read. */
@@ -467,6 +477,7 @@ export const StepEditor = memo(function StepEditor({ doc, graph, scenario, beat,
   const becomes = row !== null && row.facts.kindBefore !== row.facts.kindAfter
   const shows = step?.shows ?? []
   const lights = step?.lights ?? []
+  const looks = looksAtStep()
   // The name a step told together with the one before has in the list: its hop in words.
   const listed = together ? row?.folded.find((one) => one.id === step.id)?.title : row?.title
 
@@ -588,7 +599,7 @@ export const StepEditor = memo(function StepEditor({ doc, graph, scenario, beat,
         </div>
       )}
 
-      {step !== null && <StepLooks stepId={step.id} line={looksWords(graph, looksAtStep())} />}
+      {step !== null && <StepLooks stepId={step.id} line={looksWords(graph, looks)} worn={looksWorn(step, looks)} />}
 
       {step !== null && <StepLights line={lightsWords(graph, lights)} lit={lights.length > 0} />}
 

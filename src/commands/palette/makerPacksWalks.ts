@@ -411,6 +411,7 @@ export const LATER_SETS: readonly ReadonlySet<string>[] = [
   'gcp-app-engine', // the second set of Google Cloud services
   'azure-entra-id', // the fourth set of Azure services: identity, monitoring and AI
   'gcp-cloud-tasks', // the third set of Google Cloud services: tasks, schedules, steps and APIs
+  'gcp-cloud-armor', // its fourth set: what guards the way in, and a line of your own to the cloud
 ].map((first) => setThatBeginsWith(first))
 /** Whether a shape came after the set at this place: such a shape is left out of what stood before that set came. */
 export const cameAfterSet = (at: number) => (shape: string): boolean => LATER_SETS.slice(at + 1).some((set) => set.has(shape))
@@ -488,16 +489,18 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     'azure-managed-redis': ['azure m', 'azure managed i'],
     'azure-virtual-machine-scale-sets': ['azure machine', 'azure machine l', 'azure machine le'],
     // The third set of Google Cloud services: each of these is on the way to the name of one of its shapes. “google cloud a” led to Google Cloud SQL, then to
-    // Google Cloud AlloyDB, and leads to Google Cloud Apigee, as “google cloud ap” does; “google cloud t” is on the way to Google Cloud Tasks, “google cloud sc”
+    // Google Cloud AlloyDB, and led to Google Cloud Apigee until the fourth set, as “google cloud ap” still does; “google cloud t” is on the way to Google Cloud Tasks, “google cloud sc”
     // and “cloud sch” to Google Cloud Scheduler, and “google cloud w” and “cloud workf” to Google Cloud Workflows.
     'cloudflare-api-shield': ['cloud sch', 'cloud sche'],
     'cloudflare-workflows': ['cloud workf', 'cloud workfl', 'cloud workflo', 'cloud workflow', 'cloud workflows'],
-    'gcp-alloydb': ['google cloud a'],
     'gcp-app-engine': ['google cloud ap', 'google cloud api'],
     'gcp-batch': ['google cloud t'],
-    'gcp-cloud-run': ['google cloud sc'],
+    'gcp-cloud-run': ['google cloud ar', 'google cloud in', 'google cloud sc'],
     'gcp-dataflow': ['google cloud ta', 'google cloud w', 'google cloud wo', 'google cloud wor'],
     'gcp-dataproc': ['google cloud work'],
+    // The fourth set of Google Cloud services: “google cloud a” leads to Google Cloud Armor and “google cloud i” to Google Cloud Interconnect, where Google
+    // Cloud Apigee led; “google cloud ar” and “google cloud in” are on the way to the same two names, where Google Cloud Run led.
+    'gcp-apigee': ['google cloud a', 'google cloud i'],
   },
   // In the two lists of Basic alone, on the way to “load balancer”: Azure Load Balancer, a shape of a pack that came later, leads.
   inBasicToo: { 'cloudflare-load-balancing': ['load ba'] },
@@ -518,6 +521,7 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
       ...['cloudflare acces', 'cloudflare access', 'cloudflare ap', 'cloudflare c', 'cloudflare cl', 'cloudflare h', 'cloudflare re', 'cloudflare w'],
     ],
     'cloudflare-tunnel': [
+      ...['cloud inte', 'cloud inter'],
       ...['cloudflare net', 'cloudflare netw', 'cloudflare netwo', 'cloudflare networ', 'cloudflare network'],
       ...['cloudflare network i', 'cloudflare network in', 'cloudflare network int', 'cloudflare network inte', 'cloudflare network inter'],
       ...['cloudflare t', 'cloudflare tu'],
@@ -580,10 +584,12 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     'azure-managed-redis': ['azure managed', 'azure managed i', 'managed', 'managed i'],
     'azure-virtual-machine-scale-sets': ['azure machine l'],
     'azure-virtual-machines': ['azure m', 'azure ma', 'azure mac', 'azure mach', 'azure machi', 'azure machin', 'azure machine'],
-    // The third set of Google Cloud services: each of these is on the way to a name of one of its shapes, where a shape of an earlier set led.
-    'gcp-app-engine': ['google cloud api'],
+    // The third set of Google Cloud services: each of these is on the way to a name of one of its shapes, where a shape of an earlier set led. Of the
+    // fourth set: “google cloud a” and “google cloud ar” are on the way to the name Google Cloud Armor, “google cloud i” and “google cloud in” to the name
+    // Google Cloud Interconnect, and “cloud inte” and “cloud inter”, above, to its label.
+    'gcp-app-engine': ['google cloud a', 'google cloud api'],
     'gcp-batch': ['google cloud t'],
-    'gcp-cloud-run': ['cloud sc', 'google cloud sc', 'google cloud t', 'google cloud w'],
+    'gcp-cloud-run': ['cloud sc', 'google cloud ar', 'google cloud i', 'google cloud in', 'google cloud sc', 'google cloud t', 'google cloud w'],
     'gcp-dataflow': ['google cloud wo', 'google cloud wor', 'google cloud work'],
   },
 }

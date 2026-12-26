@@ -140,10 +140,10 @@ describe('the frame of a zone, in a file', () => {
     }
   })
 
-  it('the word for a title on a tab is not read yet: a file keeps it as a word that nobody knows', () => {
+  it('the word for a title on a tab is a word of the style too: it is written right behind the frame', () => {
     const { doc, warnings, kept } = parseDocument(farm({ frame: BRACKETS, titleAs: 'tab' }))
     expect(warnings).toEqual([])
-    expect(kept).toEqual(['titleAs'])
+    expect(kept).toEqual([])
     expect(Object.keys(at(JSON.parse(serializeDocument(doc)), ...PADDOCK)).slice(-2)).toEqual(['frame', 'titleAs'])
   })
 })

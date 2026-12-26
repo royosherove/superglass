@@ -56,7 +56,7 @@ import { isLoop, isLoopLogic } from '../model/loopLogic'
 import { readShapePictureWords, shapePictureLanded } from '../model/pictureFill'
 import { isPrompt } from '../model/prompt'
 import { readRadiusWord } from '../model/radiusWord'
-import { animateWord, cornerWord, DOCUMENT_FORMAT, isEmbeddedImage, parseDocument, readAccountId, readLater, readState, textPlateWord, zoneFrameWord } from '../model/validate'
+import { animateWord, cornerWord, DOCUMENT_FORMAT, isEmbeddedImage, parseDocument, readAccountId, readLater, readState, textPlateWord, zoneFrameWord, zoneTitleWord } from '../model/validate'
 import type { Fragment } from '../store/docStore'
 
 /**
@@ -335,6 +335,8 @@ function nodeStyle(raw: unknown): Partial<NodeStyle> {
     corner: cornerWord(raw.corner).ok ? String(raw.corner) : undefined,
     // The frame of a zone: the word goes with the copy where a file would take it.
     frame: zoneFrameWord(raw.frame).ok ? String(raw.frame) : undefined,
+    // How a zone lays its title: the word goes with the copy where a file would take it.
+    titleAs: zoneTitleWord(raw.titleAs).ok ? String(raw.titleAs) : undefined,
     // The prompt that the label keeps: the word goes with the copy where a file would take it.
     prompt: isPrompt(raw.prompt) ? raw.prompt : undefined,
   })

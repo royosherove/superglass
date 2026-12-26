@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { MARKS_NAME } from '../src/scene/cornerMarks/named.ts'
-import { LOOK_STATE } from '../src/ui/factory/story/storyWords.ts'
+import { LOOK_STATE, LOOK_STAYS } from '../src/ui/factory/story/storyWords.ts'
 import { NO_STATE, READY_STATES_BUTTON } from '../src/ui/inspector/stateWords.ts'
 import { rowSaid, STATES_TITLE } from '../src/ui/states/words.ts'
 import { openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
@@ -318,6 +318,18 @@ for (const [shell, query] of [
     await expect(page.locator('.story-looks__state .k-field__hint')).toBeVisible()
     expect(await whole('the longest state')).toBe(width)
     await page.keyboard.press('Escape')
+    // One ready state, kept by one press in the list: the sentence that says how long a look stays is whole inside the tab, and the hand under it too.
+    await list.click()
+    await rows.filter({ hasText: ready }).click()
+    await expect(state).toHaveValue(ready)
+    const stays = page.locator('.story-looks__stays')
+    await expect(stays).toBeVisible()
+    await expect(stays).toHaveText(LOOK_STAYS)
+    const [tabBox, staysBox] = await Promise.all([boxOf(tab), boxOf(stays)])
+    expect(staysBox.x).toBeGreaterThanOrEqual(tabBox.x - 0.5)
+    expect(staysBox.x + staysBox.width).toBeLessThanOrEqual(Math.min(tabBox.x + tabBox.width, window_.width) + 0.5)
+    expect(await stays.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+    expect(await whole('a ready state kept')).toBe(width)
     expect(large.errors).toEqual([])
   })
 }

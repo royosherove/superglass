@@ -112,6 +112,8 @@ export const MAKER_SHAPES: readonly { id: string; name: string; twin: string | n
   { id: 'gcp-cloud-scheduler', name: 'Google Cloud Scheduler', twin: 'aws-eventbridge' },
   { id: 'gcp-workflows', name: 'Google Cloud Workflows', twin: 'aws-step-functions' },
   { id: 'gcp-apigee', name: 'Google Cloud Apigee', twin: 'aws-api-gateway' },
+  { id: 'gcp-cloud-armor', name: 'Google Cloud Armor', twin: 'aws-waf' },
+  { id: 'gcp-cloud-interconnect', name: 'Google Cloud Interconnect', twin: 'aws-direct-connect' },
 ]
 
 /**

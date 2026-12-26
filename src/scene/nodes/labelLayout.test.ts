@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { buildRelief, parseArtwork } from '../../art'
 import { nodeFootprint } from '../../geometry/outline'
+import { zoneTab } from '../../geometry/zoneTab'
 import { MONO_ADVANCE } from '../../look/mono'
 import { createNode } from '../../model/defaults'
-import { artFaceSpot, CAPTION_GAP, CAPTION_MIN_WIDTH, captionBlock, FACE_INSET, footprintSouth, tagBlock } from './labelLayout'
+import { artFaceSpot, CAPTION_GAP, CAPTION_MIN_WIDTH, captionBlock, cornerTitle, FACE_INSET, footprintSouth, tagBlock, titleTab } from './labelLayout'
 import { fontVariant, layoutText, LINE_HEIGHT } from './textFit'
 
 function relief(svg: string, size: { width: number; depth: number; height: number }) {
@@ -194,5 +195,20 @@ describe('the name under a shape, in the monospace font', () => {
     expect(captionBlock(node)!.width).toBeCloseTo(4 * fontSize, 6)
     node.style.font = 'mono'
     expect(captionBlock(node)!.width).toBeCloseTo(6 * MONO_ADVANCE * fontSize, 6)
+  })
+})
+
+describe('the tab under the title of a zone, on the stage', () => {
+  const zone = { size: { width: 440, depth: 300, height: 4 }, rotation: 0, fontSize: 15, signWidth: 0, radius: undefined, cut: false, lineWidth: 2, walls: 1, frame: 'brackets' as const }
+  const block = { width: 118, height: 18 }
+
+  it('is the plate of the one rule, its sides read from the middle of the zone as the title is', () => {
+    const tab = titleTab(zone, block)!
+    const title = cornerTitle(zone.size, zone.fontSize)
+    expect(tab).toEqual({ west: -220 + 6, north: -150 + 6, east: title.x + 118 + 12, south: title.z + 18 + 6, corners: zoneTab(zone, block)!.corners })
+  })
+
+  it('is nothing where the rule answers none', () => {
+    expect(titleTab({ ...zone, rotation: 30 }, block)).toBeNull()
   })
 })

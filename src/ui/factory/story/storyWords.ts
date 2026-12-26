@@ -18,6 +18,9 @@ export const LOOK_NAME = 'Name from this step on'
 export const LOOK_STATE = 'State from this step on'
 export const LOOK_FILL = 'Fill from this step on'
 
+/** Under the names of that line, only where a shape wears a look at the step: how long a look stays, in the words of the button of the hand that ends it. */
+export const LOOK_STAYS = 'A look stays until a later step says As drawn.'
+
 /** The line of the step in hand that names the shapes and connectors that the step lights beside the work (`ScenarioStep.lights`). */
 export const LIT_AT_STEP = 'Also lit at this step'
 

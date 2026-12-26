@@ -2,6 +2,47 @@
 
 ## Unreleased
 
+- With a slot of a factory drawing selected, the part "What it needs" now ends with a short list,
+  "Not in the definition file:", of what "Save the definition as a file" leaves out of that slot,
+  in the sentences that the save itself says, such as a need that the slot cannot have. Before,
+  the message of a save named how many things it left out and the first alone. The list stands
+  in the right bar, in the dialog of the shape's options and in the simple UI. A slot of which
+  nothing is left out shows no list.
+- In Story, where a step makes a shape look different, the tab now says how long that lasts.
+  Under Shapes that look different at this step it reads: A look stays until a later step says
+  As drawn. To end a look, go to a later step, select the shape and press As drawn.
+- An SVG file that you drop, add or paste, or choose to replace the picture of a shape, keeps its words:
+  each `<text>` element is drawn as the outlines of its letters in the app's monospace font, flat in 2D and
+  raised in 3D. One line of plain letters, 40 an element and 200 a file. A message says that the words were
+  drawn in that font, or why a word was left out (words inside a `<tspan>`, as some drawing tools write
+  them, are left out); a file of more than 300,000 characters, or one with a CDATA section or declarations
+  in its DOCTYPE, is read without its words, and the message says only that text was left out. For the
+  exact lettering of the file, convert its text to outlines in a drawing tool first. The picture of a pack
+  still leaves words out.
+- In a narrow window the Export window shows both sizes of a recording, As recorded and Full HD,
+  side by side under the word Size. Tried in Chromium at the usual text size.
+- Where you save a recording, the Export window now says under the ticks what the video holds: the
+  canvas only, with ticks that add the pointer and tools. When a tick is missing for a recording, one
+  more sentence says why, for example that no pointer movement was recorded. Tried in Chromium.
+- Google Cloud services has one more shape, twenty-eight in all: Cloud Interconnect, a direct line
+  between your own network and Google Cloud, with a sign of its own: a building joined to a cloud.
+  Type "/" and Google Cloud Interconnect, or open the Library by pack. add-shape takes the name
+  Google Cloud Interconnect, and a draw.io icon of Google Cloud named cloud_interconnect opens as
+  that shape.
+- Google Cloud services has one more shape, twenty-seven in all: Cloud Armor, with a sign of its
+  own, a gate with bars. Type "/" and Google Cloud Armor, or open the Library by pack. add-shape
+  takes the name Google Cloud Armor, and a draw.io icon of Google Cloud named cloud_armor opens as
+  that shape.
+- After a film ends, the view stays where it was when you pressed Play, also on a busy computer.
+- A zone can show its title on a tab. A drawing file that says `"titleAs": "tab"` in the `style` of
+  a zone opens with the title on a small plate in the zone's top-left corner, in the flat view and
+  in 3D, whatever the zone has round it: its wall, dashes, dots or corner brackets. Nothing in the
+  drawing moves, and a copy and paste keeps the tab. Not yet: no command, no row in the Design tab
+  and no way for an agent to set it. Not yet on a round zone or a pill, on a zone with cut corners,
+  over a picture on the floor, or on a zone turned by anything but quarter turns: these show the
+  title in the corner with no tab. So do a saved SVG, PDF, PowerPoint deck and 3D model file. An
+  older copy of the app keeps the word in the file and draws the title as it does today. Zoomed
+  far out, and where names face the camera, the tab is not drawn.
 - You can now set the sign that a text keeps before its first line, or take it off. Select a text
   or a note in the monospace font and open the list of commands: `Prompt: $` makes its first line
   always begin with `$`, and `Prompt: None` takes the sign off again. A shape that you change into
@@ -19,8 +60,7 @@
   height, one step above the highest filled part of the picture drawn before it (an earlier word is no
   part), and the element may say its own `data-raise`. Not yet: the words are kept as outlines, so nothing finds or edits them and the outline
   does not say them; to change them, send the picture again. A drawing file whose own artwork holds a
-  `<text>` element still loses it when it is opened. Words in a dropped SVG file and in the picture of a
-  pack are not read yet.
+  `<text>` element still loses it when it is opened. Words in the picture of a pack are not read yet.
 - An agent or a script can now give a zone corner brackets and take them off:
   `"frame": "brackets"` in the `style` of the zone, by `addShape`, `updateShape` and `updateWhere`;
   `"whole"` or `null` takes them off. Dashes that an agent lays on such a zone take the brackets

@@ -199,6 +199,14 @@ function listBox() {
   return { left: Math.min(...boxes.map((box) => box.left)), top: Math.min(...boxes.map((box) => box.top)), right: Math.max(...boxes.map((box) => box.right)), bottom: Math.max(...boxes.map((box) => box.bottom)) }
 }
 
+/** In the page: the box of the field that holds the keyboard, where it takes text and is not the field of the list of commands; else null. */
+function typedField() {
+  const field = document.activeElement
+  if (!field?.matches('input, textarea, [contenteditable]:not([contenteditable="false"])') || field.matches('[role="dialog"] [role="combobox"]')) return null
+  const box = field.getBoundingClientRect()
+  return box.width > 0 && box.height > 0 ? { left: box.left, top: box.top, right: box.right, bottom: box.bottom } : null
+}
+
 /** In the page: the words that stand inside a box of the window, as one line; none where there is no box. */
 function wordsIn(box) {
   if (!box) return ''
@@ -218,7 +226,8 @@ function wordsIn(box) {
  * moved, were renamed or were marked) with their
  * boxes as the task ends, every shape's box before and after, the words that the open view's card says and did
  * not say as the task began, whether the view or a run changed, whether the words inside what the ring stood
- * round are others as the task ends, and, where an act went through the list of
+ * round are others as the task ends, the field that held the keyboard as an act last typed a text into one (a
+ * word typed into the list of commands is typed into none), and, where an act went through the list of
  * commands, the list's box as it stood open with the command's title typed. Null where
  * the keys did not do the task: `done()` answers whether the engine then has the next task in hand.
  */
@@ -235,7 +244,11 @@ export async function rehearse(page, task, tables, done) {
   let list = null
   // The walk's helper says when it has typed a title into the list of commands: no act is asked for by its name.
   const watched = { whenTyped: async () => (list = await page.evaluate(listBox)) }
-  for (const act of task.keys) if ((await carryOut(page, act, watched)) === null) return null
+  let typed = null
+  for (const act of task.keys) {
+    if ((await carryOut(page, act, watched)) === null) return null
+    if ('type' in act) typed = (await page.evaluate(typedField)) ?? typed
+  }
   if (!(await done())) return null
   await cameraRests(page, FILM.answer)
   const after = await page.evaluate(stageIn)
@@ -253,6 +266,7 @@ export async function rehearse(page, task, tables, done) {
     all: [...all, ...(await every())],
     said: (await page.evaluate(cardSays)).filter((words) => !saidBefore.has(words.text)),
     list,
+    typed,
     view: before.view !== after.view,
     run,
     ringTurned: (await page.evaluate(wordsIn, ringBox)) !== ringSaid,

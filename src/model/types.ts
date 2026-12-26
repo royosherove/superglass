@@ -117,6 +117,8 @@ export interface NodeStyle {
   corner?: string
   /** What a zone draws in the place of its wall (./zoneWords.ts). `brackets`: four corner brackets, and no dash. Absent: the wall, or the `dash`. Another word is kept as written and draws the wall or the dash. Answered for a zone; any other shape keeps the word. */
   frame?: string
+  /** How a zone lays its title (./zoneWords.ts). `tab`: on a plate in its north-west corner. Absent: in the corner, with no plate. Another word is kept as written and lays the title in the corner. Answered for a zone; any other shape keeps the word. */
+  titleAs?: string
 }
 
 /**

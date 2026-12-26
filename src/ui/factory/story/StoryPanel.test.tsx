@@ -31,7 +31,7 @@ import { NEW_WORK, NO_STEPS_YET } from './nextStep'
 import { nextStepNow } from './nextStepNow'
 import { runBeats, STORY_DEFAULTS, useStory, waysOnNow } from './store'
 import { StoryPanel } from './StoryPanel'
-import { ALSO_CHOOSE, LIGHTS_OFF, LIT_AT_STEP, LOOK_FILL, LOOK_NAME, LOOK_NOT_KEPT, LOOK_STATE, LOOKS_AT_STEP, OWN_PATH, STORY_IS } from './storyWords'
+import { ALSO_CHOOSE, LIGHTS_OFF, LIT_AT_STEP, LOOK_FILL, LOOK_NAME, LOOK_NOT_KEPT, LOOK_STATE, LOOK_STAYS, LOOKS_AT_STEP, OWN_PATH, STORY_IS } from './storyWords'
 import { WorkCard } from './WorkCard'
 
 /**
@@ -2630,6 +2630,135 @@ describe('how shapes look at the step in hand: the line, and the hand for the on
     go(() => editLook())
     expect(document.activeElement).toBe(nameField())
     expect(story().focus).toBeNull()
+  })
+
+  describe('one sentence under the names says how long a look stays', () => {
+    const group = () => host.querySelector('.story-looks') as HTMLElement
+    const stays = () => [...host.querySelectorAll<HTMLElement>('.story-looks__stays')]
+    /** The last button of the hand: the one that takes the look off the selected shape. */
+    const takesOff = () => {
+      const last = [...host.querySelectorAll<HTMLButtonElement>('.story-looks__hand > button')].at(-1)
+      if (!last) throw new Error('No button at the end of the hand of a look')
+      return last
+    }
+    const keepName = (node: ID, name: string) => {
+      select(node)
+      focus(nameField())
+      type(nameField(), name)
+      press('Enter')
+    }
+    /** The story of the fixture with its second step holding these looks, as a file or an agent leaves them, and that step in hand. */
+    const heldBySecondStep = (looks: unknown) => {
+      const steps = toldSteps()
+      steps[1] = { ...steps[1], looks: looks as ScenarioStep['looks'] }
+      open(told(steps))
+      go(() => run().seekBeat(1))
+    }
+
+    it('is not there at a step where no shape looks different, with no shape, one shape or two selected: the group holds its three parts', () => {
+      for (const selected of [[], ['ci'], ['ci', 'pr']]) {
+        select(...selected)
+        expect(line()).toBe('none')
+        expect(stays()).toEqual([])
+        expect(group().children.length).toBe(3)
+      }
+    })
+
+    it('stands once, directly behind the names, at the step that gives a shape a look, and says the words of the button that takes the look off', () => {
+      keepName('ci', 'CI: red')
+      expect(stays().length).toBe(1)
+      const [sentence] = stays()
+      expect(sentence.parentElement).toBe(group())
+      expect(sentence.previousElementSibling?.className).toBe('story-looks__names')
+      expect(group().children.length).toBe(4)
+      expect(sentence.textContent).toBe(LOOK_STAYS)
+      expect(said(takesOff()).length).toBeGreaterThan(0)
+      expect(LOOK_STAYS).toContain(said(takesOff()))
+      click(takesOff())
+      expect('looks' in openScenario().steps[1]).toBe(false)
+      expect(stays()).toEqual([])
+    })
+
+    it('stands at a later step while the shape wears the look, is gone at the step that puts the shape back and after it, and one undo brings it back', () => {
+      keepName('ci', 'CI: red')
+      go(() => run().seekBeat(2))
+      select()
+      expect(line()).toBe('from earlier steps: CI pipeline')
+      expect(stays().length).toBe(1)
+      select('ci')
+      click(takesOff())
+      expect(looksOf(2)).toEqual([{ node: 'ci', asDrawn: true }])
+      expect(line()).toBe('from this step: CI pipeline')
+      expect(stays()).toEqual([])
+      go(() => run().seekBeat(3))
+      expect(line()).toBe('none')
+      expect(stays()).toEqual([])
+      go(() => useDoc.getState().undo())
+      expect(line()).toBe('from earlier steps: CI pipeline')
+      expect(stays().length).toBe(1)
+    })
+
+    it('stands at a step that puts one shape back and gives another a look', () => {
+      keepName('ci', 'CI: red')
+      go(() => run().seekBeat(2))
+      select('ci')
+      click(takesOff())
+      expect(stays()).toEqual([])
+      keepName('pr', 'PR: open')
+      expect(line()).toBe('from this step: CI pipeline, Pull request')
+      expect(stays().length).toBe(1)
+    })
+
+    it('is nowhere in the tab before the first step, where there is no group', () => {
+      keepName('ci', 'CI: red')
+      go(() => run().seekBeat(-1))
+      expect(host.querySelector('.story-looks')).toBeNull()
+      expect(stays()).toEqual([])
+    })
+
+    it('adds no control: with a look worn and no shape selected the group holds one button and no field, as with none, and the sentence is words alone', () => {
+      const controls = () => [group().querySelectorAll('button').length, group().querySelectorAll('input, select, textarea, a, [tabindex], [role], [title], [aria-live]').length]
+      select()
+      const withNone = controls()
+      expect(withNone[0]).toBe(1)
+      expect(group().querySelectorAll('input, select, textarea').length).toBe(0)
+      keepName('ci', 'CI: red')
+      select()
+      expect(controls()).toEqual(withNone)
+      const [sentence] = stays()
+      expect(sentence.tagName).toBe('P')
+      expect(sentence.getAttributeNames()).toEqual(['class'])
+      expect(sentence.children.length).toBe(0)
+    })
+
+    it('follows the one rule for looks that a file holds: of a shape that left the drawing, of a shape of another diagram, and of a step whose looks are no list of looks', () => {
+      const left = { node: 'left_the_drawing', label: 'Old gate' }
+      const back = { node: 'left_the_drawing', asDrawn: true }
+      const inner = { node: 'ci', diagram: 'no_such_diagram', label: 'Inner CI' }
+      const cases: [looks: unknown, line: string, sentences: number][] = [
+        [[left], 'from this step: a shape', 1],
+        [[inner], 'from this step: a shape', 1],
+        [[back], 'from this step: a shape', 0],
+        [[left, back], 'from this step: a shape', 0],
+        [[back, left], 'from this step: a shape', 1],
+        [[inner, back], 'from this step: a shape, a shape', 1],
+        ['looks', 'none', 0],
+        [[null, 7, {}, { node: 7, label: 'No shape' }], 'none', 0],
+        [{ length: 1, 0: left }, 'none', 0],
+      ]
+      for (const [looks, names, sentences] of cases) {
+        heldBySecondStep(looks)
+        const which = JSON.stringify(looks)
+        expect(tab(), which).not.toBeNull()
+        expect(line(), which).toBe(names)
+        expect(stays().length, which).toBe(sentences)
+      }
+    })
+
+    it('is one sentence of 50 letters at the most: one full stop, at its end', () => {
+      expect(LOOK_STAYS.length).toBeLessThanOrEqual(50)
+      expect(LOOK_STAYS.indexOf('.')).toBe(LOOK_STAYS.length - 1)
+    })
   })
 })
 

@@ -966,7 +966,7 @@ describe('adding the shape', () => {
   it('says what was lost on the way in', async () => {
     const id = await addArtworkFromFile(new File([`<svg ${SVG} viewBox="0 0 100 100"><rect width="100" height="100" fill="#fff"/><text y="50">Acme</text></svg>`], 'acme.svg'))
     expect(id).not.toBeNull()
-    expect(toasts()).toEqual(['Text was left out. Convert it to outlines in a drawing tool to keep it.'])
+    expect(toasts()).toEqual(["Words were drawn in the app's monospace font. For the exact lettering, convert them to outlines in a drawing tool."])
   })
 
   it('explains in plain words why a file could not be used', async () => {

@@ -1,6 +1,7 @@
 /**
- * The words of the corner of Record, and the time. None of them says what Record is. The file reads no other,
- * so that a browser case can read the words where they are written.
+ * The words of the corner of Record, and the time, and what the Export window says of the video of a
+ * recording. None of the corner's says what Record is. The file reads no other, so that a
+ * browser case can read the words where they are written.
  */
 
 /** The name of the tab and of its command (../modes/words.ts), and the word on the button. */
@@ -16,6 +17,21 @@ export const CLOSE = 'Close'
 export const CANCEL = 'Cancel'
 /** Over the bar of the Export window while the film is made. */
 export const SAVING = 'Saving'
+/**
+ * Under the size and the ticks of The recording in the Export window: that the video shows the canvas only and
+ * that ticks add the pointer and the tools; then, where a tick is not offered, one more sentence that says what
+ * was not recorded. Each set of ticks has its words whole; a missing tick is named by every word that it can bear.
+ */
+export const VIDEO_HOLDS = {
+  everyTick: 'The video shows the canvas only. Ticks add the pointer and tools.',
+  noPointer: 'The video shows the canvas only. Ticks add the pointer and tools. No Pointer tick here: no pointer movement was recorded.',
+  noTools: 'The video shows the canvas only. Ticks add the pointer and tools. No Handles, Grid or View cube tick here: no grid, selection or 3D view was recorded.',
+  noLabels: 'The video shows the canvas only. Ticks add the pointer and tools. No Phase name or Commands tick here: no phase or command was recorded.',
+  noPointerNoTools: 'The video shows the canvas only. Ticks add the pointer and tools. No Pointer, Handles, Grid or View cube tick here: no pointer movement, grid, selection or 3D view was recorded.',
+  noPointerNoLabels: 'The video shows the canvas only. Ticks add the pointer and tools. No Pointer, Phase name or Commands tick here: no pointer movement, phase or command was recorded.',
+  noToolsNoLabels: 'The video shows the canvas only. Ticks add the pointer and tools. No Handles, Grid, View cube, Phase name or Commands tick here: no grid, selection, 3D view, phase or command was recorded.',
+  noTick: 'The video shows the canvas only. Ticks add the pointer and tools. No ticks here: no pointer movement, grid, selection, 3D view, phase or command was recorded.',
+}
 
 /** The name of the corner, for a screen reader. */
 export const RECORD_CORNER = 'Recording'

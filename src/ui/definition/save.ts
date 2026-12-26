@@ -1,16 +1,14 @@
-import { quoted } from '../../api/labelSaid'
 import { holdsSaid, leftOutSaid } from '../../definition/said'
-import { DEFINITION_FILE_END, writeDefinition } from '../../definition/write'
+import { DEFINITION_FILE_END } from '../../definition/write'
 import { saidAlone } from '../../drop/words'
 import { safeFileName } from '../../export/download'
-import { inReadingOrder } from '../../factory/engine/readingOrder'
-import { flattenToRoot } from '../../model/diagrams'
 import { downloadSaid, placeText } from '../../persistence/files'
 import type { FileSort } from '../../persistence/files'
 import { notify } from '../../persistence/notify'
 import { useDoc } from '../../store/docStore'
 import { FILE_SORT, MAP_DID_NOT_COME, NOT_READ, downloadedAs, downloadedInstead, notChanged, savedAs } from './saveWords'
 import { mapForNow } from './useMap'
+import { writtenNow } from './writtenNow'
 
 /**
  * Saves the drawing as a definition file, `<factory>.definition.yaml`: at the place that the person chooses
@@ -30,9 +28,9 @@ export const definitionFileName = (factory: string): string => `${safeFileName(f
 export async function saveDefinition(): Promise<void> {
   const map = await mapForNow()
   if (map === undefined) return notify(MAP_DID_NOT_COME, 'error')
-  let written: ReturnType<typeof writeDefinition>
+  let written: ReturnType<typeof writtenNow>
   try {
-    written = writeDefinition(flattenToRoot(useDoc.getState().doc), map, { say: quoted, inReadingOrder })
+    written = writtenNow(useDoc.getState().doc, map)
   } catch (error) {
     // The app's doors let no such drawing in; one that came another way is told, and the console says more.
     console.error('Writing the definition failed', error)

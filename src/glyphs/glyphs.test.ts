@@ -92,6 +92,23 @@ describe('glyphs', () => {
     expect(CUSTOM_GLYPHS[`custom:${part}`].map(([element]) => element)).toEqual(elements)
   })
 
+  it('draws a sign of its own for a guarded way in: an arched gateway with its grating let down, two upright bars and two level ones', () => {
+    expect(hasGlyph('custom:barred-gate')).toBe(true)
+    const [arch, ...bars] = CUSTOM_GLYPHS['custom:barred-gate'].map(([, { d }]) => d ?? '')
+    expect(arch).toContain('a8 8 0 0 1 16 0')
+    expect(bars.map((bar) => bar.at(-3))).toEqual(['V', 'V', 'h', 'h'])
+    expect([bars[0].endsWith('V21'), bars[1].endsWith('V21'), bars[2].endsWith('h16'), bars[3].endsWith('h16')]).toEqual([true, true, true, true])
+  })
+
+  it('draws a sign of its own for a line of your own to the cloud: a cloud, a small building with its door, and one line with one bend that joins them', () => {
+    expect(hasGlyph('custom:site-to-cloud')).toBe(true)
+    const [cloud, site, door, line] = CUSTOM_GLYPHS['custom:site-to-cloud']
+    expect([cloud[0], site[0], door[0], line[0]]).toEqual(['path', 'rect', 'path', 'path'])
+    expect([cloud[1].d.endsWith('Z'), cloud[1].d.match(/a/g)?.length]).toEqual([true, 3])
+    expect([Number(site[1].x) + Number(site[1].width), Number(site[1].y) + Number(site[1].height)]).toEqual([9, 21])
+    expect([door[1].d, line[1].d]).toEqual(['M5.5 21v-3', 'M9 17h7v-6.2'])
+  })
+
   it('copies no drawing of its own from the installed glyph library: no path of an own glyph longer than a short stroke is a path of an icon there', () => {
     const icons = fileURLToPath(new URL('../../node_modules/lucide-react/dist/esm/icons', import.meta.url))
     const theirs = new Set(readdirSync(icons).flatMap((file) => [...readFileSync(`${icons}/${file}`, 'utf8').matchAll(/\bd: "([^"]+)"/g)].map(([, d]) => d)))

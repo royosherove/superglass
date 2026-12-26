@@ -2,13 +2,15 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { registerCommands, unregisterCommands } from '../../commands/registry'
 import type { Take } from '../../record/take'
 import { useTake } from '../../record/takeSession'
-import { stillTake, yard } from '../../record/takeWrittenTestkit'
+import { REST, stillTake, yard } from '../../record/takeWrittenTestkit'
+import { VIDEO_HOLDS } from '../../ui/record/recordWords'
 import type { RecordingOnWindow } from './hooks'
 import { RecordingPanel } from './RecordingPanel'
-import { GRID_SHOWS, POINTER_SHOWS, useRecordingEntry } from './recordingEntry'
+import { GRID_SHOWS, POINTER_SHOWS, useRecordingEntry, videoHolds } from './recordingEntry'
 import { useExportSettings } from './settings'
 
 /** The panel The recording as the Export window draws it: the tick Pointer under the sizes, and the tick Grid under it. */
@@ -28,6 +30,8 @@ function draw(take: Take | null): void {
 /** The tick of this name, as its field names it; null where none stands. */
 const tick = (name = 'Pointer') => [...host.querySelectorAll<HTMLInputElement>('input[role="switch"]')].find((input) => document.getElementById(input.getAttribute('aria-labelledby') ?? '')?.textContent === name) ?? null
 const labels = () => [...host.querySelectorAll('label, .k-field__label')].map((label) => label.textContent)
+/** The words of the fields: their names, their ticks and their hints, without the sentence under them. */
+const fieldsSay = (word: string) => host.querySelector('.xd__fields')?.textContent?.includes(word)
 
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -74,7 +78,7 @@ describe('the tick Pointer of The recording', () => {
     ['a take in which no hand moved, as one that a program records on a tab that nobody touches', { ...stillTake(), pointer: [] }],
   ])('is not offered for %s', (_, take) => {
     draw(take)
-    expect([tick(), host.textContent?.includes('Pointer')]).toEqual([null, false])
+    expect([tick(), fieldsSay('Pointer')]).toEqual([null, false])
     expect(host.querySelector('[aria-label="Size"]')).not.toBeNull()
   })
 })
@@ -111,7 +115,7 @@ describe('the tick Grid of The recording', () => {
 
   it('is not offered for a take whose drawing never showed its grid, with a pointer or without', () => {
     draw({ ...POINTED, drawing: bare })
-    expect([grid(), tick()?.checked, host.textContent?.includes('Grid')]).toEqual([null, false, false])
+    expect([grid(), tick()?.checked, fieldsSay('Grid')]).toEqual([null, false, false])
     draw(stillTake(bare))
     expect([grid(), tick()]).toEqual([null, null])
     expect(host.querySelector('[aria-label="Size"]')).not.toBeNull()
@@ -214,5 +218,84 @@ describe('the tick of the tools of the canvas for a recording that holds a selec
   it('is not offered for a recording that holds only that a selection was let go, on a drawing that never showed its grid', () => {
     draw({ ...stillTake(bare), selection: [{ ms: 100, is: { nodeIds: [], edgeIds: [] } }] })
     expect(host.querySelectorAll('input[role="switch"]')).toHaveLength(0)
+  })
+})
+
+describe('the words under the ticks of The recording', () => {
+  const bare = { ...yard(), settings: { ...yard().settings, showGrid: false } }
+  /** The bare yard with two phases, of which the look of the testkit holds the second. */
+  const seasons = { ...bare, phases: [{ id: 'frost', name: 'Frost' }, { id: 'spring', name: 'Thaw' }] }
+  const flat = { flat: true, projection: 'perspective' } as const
+  const in3d = { flat: false, projection: 'perspective' } as const
+  const hand = [{ ms: 100, is: { x: 0.25, y: 0.75, down: false } }]
+  const run = (): void => {}
+  const BARROW = [
+    { id: 'barrow.tip', title: 'Tip the barrow', group: 'Arrange' as const, run },
+    { id: 'barrow.inner', title: 'Tip needs a barrow', group: 'Arrange' as const, hidden: true, run },
+  ]
+  const chosen = (id: string) => [{ ms: 100, is: { id, byKey: false } }]
+  registerCommands(BARROW)
+  afterAll(() => unregisterCommands(BARROW.map((command) => command.id)))
+
+  const sentence = () => [...host.querySelectorAll('.xd__video-holds')].map((said) => said.textContent)
+  const TOOLS = ['Grid', 'Handles', 'Handles and grid', 'View cube']
+  const LABELS = ['Phase name', 'Commands', 'Phase name and commands']
+  /** The ticks that the panel draws: Pointer, the one of the tools, the one of the labels. */
+  const drawn = () => [tick() !== null, TOOLS.some((word) => tick(word)), LABELS.some((word) => tick(word))] as const
+
+  /** A recording for each way in which a tick is offered or not, and the ticks that the panel then draws. */
+  const RECORDINGS: [what: string, take: Take, pointer: boolean, tools: boolean, labels: boolean][] = [
+    ['no track of the pointer', stillTake(bare), false, false, false],
+    ['an empty track of the pointer', { ...stillTake(bare), pointer: [] }, false, false, false],
+    ['one place of the pointer', { ...stillTake(bare), pointer: hand }, true, false, false],
+    ['a grid at the press', stillTake(), false, true, false],
+    ['a grid in a later state alone', { ...stillTake(bare), states: [{ ms: 100, is: yard() }] }, false, true, false],
+    ['a selection that holds a shape', { ...stillTake(bare), selection: [{ ms: 100, is: { nodeIds: ['silo'], edgeIds: [] } }] }, false, true, false],
+    ['a selection that only lets go', { ...stillTake(bare), selection: [{ ms: 100, is: { nodeIds: [], edgeIds: [] } }] }, false, false, false],
+    ['a hover that names a shape', { ...stillTake(bare), hover: [{ ms: 100, is: { nodeId: 'silo', edgeId: null, loopId: null } }] }, false, true, false],
+    ['a hover where the pointer only left', { ...stillTake(bare), hover: [{ ms: 100, is: { nodeId: null, edgeId: null, loopId: null } }] }, false, false, false],
+    ['the 3D view at the press', { ...stillTake(bare), look: in3d }, false, true, false],
+    ['the 3D view at a later look alone', { ...stillTake(bare), looks: [{ ms: 200, is: in3d }] }, false, true, false],
+    ['a phase that held the stage', { ...stillTake(seasons), look: { ...flat, rest: REST.phase } }, false, false, true],
+    ['every phase shown from the press', { ...stillTake(seasons), look: { ...flat, rest: REST.press } }, false, false, false],
+    ['phases and no rest of looking', stillTake(seasons), false, false, false],
+    ['a command that says its title', { ...stillTake(bare), commands: chosen('barrow.tip') }, false, false, true],
+    ['only commands that say nothing', { ...stillTake(bare), commands: [...chosen('barrow.inner'), ...chosen('barrow.gone')] }, false, false, false],
+    ['a pointer, a grid and a phase', { ...stillTake({ ...seasons, settings: yard().settings }), pointer: hand, look: { ...flat, rest: REST.phase } }, true, true, true],
+    ['a pointer and a command on a bare drawing', { ...stillTake(bare), pointer: hand, commands: chosen('barrow.tip') }, true, false, true],
+  ]
+
+  it.each(RECORDINGS)('names as missing each tick that the panel does not draw, and no tick that it draws, for a recording with %s', (_, take, pointer, tools, labels) => {
+    draw(take)
+    expect(drawn()).toEqual([pointer, tools, labels])
+    expect(sentence()).toEqual([videoHolds(pointer, tools, labels)])
+  })
+
+  it('stands once, after the last field, in a paragraph that is no field, no tick and no alert, and the fields stand as they stood', () => {
+    draw({ ...stillTake(), pointer: hand })
+    const [said, ...more] = host.querySelectorAll('.xd__video-holds')
+    const fields = [...host.querySelectorAll('.k-field')]
+    expect([more.length, said.tagName, said.textContent]).toEqual([0, 'P', VIDEO_HOLDS.noLabels])
+    expect([said.getAttribute('role'), said.closest('.k-field, label'), said.querySelector('input, button, label')]).toEqual([null, null, null])
+    expect(fields.at(-1) && (fields.at(-1) as Node).compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(host.querySelectorAll('[role="alert"]')).toHaveLength(0)
+    expect(host.querySelectorAll('input[role="switch"]')).toHaveLength(2)
+    expect(labels().filter(Boolean)).toEqual(['Size', 'Pointer', 'Grid'])
+  })
+
+  it('turns when the recording in hand turns', () => {
+    draw({ ...stillTake(), pointer: hand })
+    expect(sentence()).toEqual([VIDEO_HOLDS.noLabels])
+    draw({ ...stillTake(bare), pointer: hand })
+    expect(sentence()).toEqual([VIDEO_HOLDS.noToolsNoLabels])
+    draw({ ...stillTake({ ...seasons, settings: yard().settings }), pointer: hand, look: { ...flat, rest: REST.phase } })
+    expect(sentence()).toEqual([VIDEO_HOLDS.everyTick])
+  })
+
+  it('is said of a recording of an older copy of the app, which holds none of the later tracks and no rest of looking', () => {
+    const older: Take = { drawing: yard(), pose: null, look: flat, states: [], poses: [], looks: [], length: 1000, full: false }
+    expect(() => draw(older)).not.toThrow()
+    expect(sentence()).toEqual([VIDEO_HOLDS.noPointerNoLabels])
+    expect(labels().filter(Boolean)).toEqual(['Size', 'Grid'])
   })
 })

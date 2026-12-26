@@ -78,26 +78,33 @@ function partOfBoth(one, other, win) {
  * than the bound, what the task is about: the shape that was in hand as it began, where it stood then (a task done
  * from a menu has its ring on the menu, and a view that slides for a new shape puts another shape where the first
  * changed one ends); with none in hand the ringed shape, else the first of them. For a run that the task began or
- * stepped: the two shapes the work goes between first, and where both do not fit, the way between them.
+ * stepped with its ring round no shape: the two shapes the work goes between first, and where both do not fit, the
+ * way between them.
  * A task that changed none of these: what the ring stood round.
  * A task that changed no shape and turned the words inside what its ring stood round (a part of the window that
  * names what is in hand): what the ring stood round, though the task stepped a run or moved the view.
+ * A run that the task began or stepped with its ring round a shape: that shape is what the task is done to. The
+ * part holds it whole, with the shapes the task changed where all fit in the file one to one, else it alone,
+ * whatever shape was in hand.
  * Before all of these, a task that changed no shape, whose ring stood round none, and that turned what the open
  * view's card says (the card came, or says another thing): those words, from their head where they are taller
  * than the file. The card is where such a task is answered, whatever its ring stood round and whether a run began.
+ * And before that, a task that changed no shape, whose ring stood round none, and of which an act typed a text
+ * into a field (`seen.typed`; the field of the list of commands is none): the field that held the keyboard, from
+ * its head where it is larger than the file, so that the typed words are seen to come.
  */
 export function partFilmed(seen) {
   const ringedShape = seen.ringed.shape && seen.ringed.box ? seen.ringed.box : null
-  if (!ringedShape && seen.changed.length === 0 && seen.said.length > 0) {
-    return partWithin(headOf(unionOf(seen.said)), seen.window)
-  }
-  const atRing = seen.ringTurned && !ringedShape && seen.changed.length === 0
-  const run = seen.run && !atRing
-  const shapes = run ? seen.first : [...seen.changed, ...(ringedShape ? [ringedShape] : [])]
+  const offShapes = !ringedShape && seen.changed.length === 0
+  if (offShapes && seen.typed) return partWithin(headOf(seen.typed), seen.window)
+  if (offShapes && seen.said.length > 0) return partWithin(headOf(unionOf(seen.said)), seen.window)
+  const atRing = seen.ringTurned && offShapes
+  const betweenFirst = seen.run && !atRing && !ringedShape
+  const shapes = betweenFirst ? seen.first : [...seen.changed, ...(ringedShape ? [ringedShape] : [])]
   if (!atRing && shapes.length === 0 && seen.view && seen.all.length > 0) return partRound(unionOf(seen.all), Math.max(LEAST, widthFor(unionOf(seen.all))), seen.window)
   const about = shapes.length > 0 ? shapes : seen.ringed.box ? [seen.ringed.box] : seen.all
   const whole = unionOf(about)
-  const kept = widthFor(whole) <= MOST || run ? whole : (seen.inHand ?? ringedShape ?? about[0])
+  const kept = widthFor(whole) <= MOST || betweenFirst ? whole : ((seen.run ? null : seen.inHand) ?? ringedShape ?? about[0])
   return partWithin(kept, seen.window)
 }
 

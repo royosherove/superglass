@@ -84,7 +84,8 @@ interface WordsWalked {
   notes: WordsNote[]
 }
 
-function noteSaid([sentence, times]: WordsNote): string {
+/** A note as it is said: its sentence, and of how many elements it holds where of more than one. */
+export function noteSaid([sentence, times]: WordsNote): string {
   return times === 1 ? sentence : `${sentence} (${times} times)`
 }
 
@@ -195,21 +196,58 @@ export function wordsAsPaths(sent: string): { text: string; said: string[] } {
   return { text: walked.text, said: saidOf(walked) }
 }
 
+/** A picture that goes on as it was sent: it holds no `<text>` element, or is not walked. */
+const asSent = (sent: string): WordsWalked => ({ text: sent, laid: { texts: 0, paths: 0, letters: 0 }, notes: [] })
+
+/** A walk of the words of a picture before a word that says no raise has its height. */
+interface Walk extends Omit<WordsWalked, 'text'> {
+  /** The picture as it will be written, piece by piece; a word that says no raise is written as on a bare plate. */
+  written: string[]
+  /** The words that say no raise, each with the place of its paths in what is written. */
+  unraised: Array<{ place: number; letters: LaidLetters }>
+  /** The path data of every letter that was laid. */
+  words: ReadonlySet<string>
+}
+
+/** The walk of the words of a picture that an operation sends: its words as paths, each at its height, what was laid as numbers, and the notes. */
 function walkWords(sent: string): WordsWalked {
-  const asSent: WordsWalked = { text: sent, laid: { texts: 0, paths: 0, letters: 0 }, notes: [] }
-  if (typeof sent !== 'string' || sent.length > ART_LIMITS.text) return asSent
+  const walk = wordsWalk(sent)
+  if (!walk) return asSent(sent)
+  const { written, unraised, words, laid, notes } = walk
+  if (unraised.length > 0) {
+    const before = highestBeforeWords(written.join(''), words)
+    for (const { place, letters } of unraised) written[place] = pathElements(letters, () => before.get(letters.paths[0])?.shift() ?? 0)
+  }
+  return { text: written.join(''), laid, notes }
+}
+
+/**
+ * The walk of the words of a file that a person hands in. The parser is not asked: a word that says no raise
+ * stays written as on a bare plate, and `unraised` names the path data of each such word, word by word, for
+ * the reader that stacks the parts of the file and gives the word its height. `letters` is the path data of
+ * every letter that was laid, for the reader that says whether a letter stands in the shape it keeps.
+ */
+export function walkWordsOfFile(sent: string): WordsWalked & { unraised: string[][]; letters: ReadonlySet<string> } {
+  const walk = wordsWalk(sent)
+  if (!walk) return { ...asSent(sent), unraised: [], letters: new Set() }
+  const unraised = walk.unraised.map(({ letters }) => [...letters.paths])
+  return { text: walk.written.join(''), laid: walk.laid, notes: walk.notes, unraised, letters: walk.words }
+}
+
+/** The one walk of the words of a picture, from left to right; null where the picture goes on as it was sent. */
+function wordsWalk(sent: string): Walk | null {
+  if (typeof sent !== 'string' || sent.length > ART_LIMITS.text) return null
   // A text inside a comment is no text.
   const source = withoutAsides(sent)
   // The parser takes the same out of what it is handed. Where that would change the picture once more (asides
   // that nest), the walk and the parser would read two pictures: the picture goes on as it was sent, and the
   // parser says its own sentence of a text.
-  if (withoutAsides(source) !== source) return asSent
+  if (withoutAsides(source) !== source) return null
   const root = /<svg\b/i.exec(source)
   const rootEnd = root ? source.indexOf('>', root.index) : -1
-  if (rootEnd < 0) return asSent
+  if (rootEnd < 0) return null
 
   let frame: LettersFrame | null | undefined
-  /** The picture as it will be written, piece by piece. */
   const written: string[] = []
   let copied = 0
   let laid = { texts: 0, paths: 0, letters: 0 }
@@ -220,8 +258,7 @@ function walkWords(sent: string): WordsWalked {
   let notDrawn = 0
   /** The letters that were laid out and not kept: of texts outside the frame and of texts past the elements of a picture. */
   let unkept = 0
-  /** The words that say no raise, each with the place of its paths in what is written. */
-  const unraised: Array<{ place: number; letters: LaidLetters }> = []
+  const unraised: Walk['unraised'] = []
   /** For each group that is open, whether it says anything. */
   const groups: boolean[] = []
   const times = new Map<string, number>()
@@ -248,7 +285,7 @@ function walkWords(sent: string): WordsWalked {
     met = true
     frame ??= frameOf(source.slice(0, rootEnd + 1))
     // A picture that the parser will not take: it says why, and nothing is laid.
-    if (!frame) return asSent
+    if (!frame) return null
 
     let inside = ''
     let closed = tag.endsItself
@@ -282,7 +319,6 @@ function walkWords(sent: string): WordsWalked {
         say(SENT_TEXT_SAYS.elements)
         unkept += letters.letters
       } else {
-        // A word that says no raise is written as on a bare plate until the whole picture can be read.
         if (letters.raise === null) unraised.push({ place: written.length, letters })
         written.push(pathElements(letters))
         letters.paths.forEach((d) => words.add(d))
@@ -293,13 +329,9 @@ function walkWords(sent: string): WordsWalked {
       }
     }
   }
-  if (!met) return asSent
+  if (!met) return null
   written.push(source.slice(copied))
-  if (unraised.length > 0) {
-    const before = highestBeforeWords(written.join(''), words)
-    for (const { place, letters } of unraised) written[place] = pathElements(letters, () => before.get(letters.paths[0])?.shift() ?? 0)
-  }
-  return { text: written.join(''), laid, notes: Array.from(times) }
+  return { written, unraised, words, laid, notes: Array.from(times) }
 }
 
 export function judgeSentArtwork(sent: string): JudgedArtwork {

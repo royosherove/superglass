@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
+import { importSvgArtwork } from '../../art/importSvg'
+import { parseArtwork } from '../../art/parse'
 import { createDocument, createNode } from '../../model/defaults'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -53,6 +55,22 @@ describe('replacing the artwork of a shape', () => {
     useDoc.getState().undo()
     expect(node().artSvg).toBe(SQUARE)
     expect(node().size).toMatchObject({ width: 144, depth: 144 })
+  })
+
+  it('keeps a word of the file as outlines of its letters, and says in which font they were drawn', async () => {
+    const worded = WIDE.replace('</svg>', '<text x="100" y="85" font-size="20" text-anchor="middle" fill="#ffffff">Depot</text></svg>')
+    expect(await replaceArtworkFromFile('own', file(worded))).toBe(true)
+    expect(node().artSvg).toContain('<path')
+    expect(node().artSvg).not.toContain('<text')
+    expect(toasts()).toEqual([expect.stringContaining("Words were drawn in the app's monospace font. For the exact lettering, convert them to outlines in a drawing tool.")])
+  })
+
+  it('leaves the parts of a file at the heights that the reader gives them where it leaves the word out, the word one step above the part it lies on', async () => {
+    const heights = (artSvg = ''): Array<number | null> => parseArtwork(artSvg).artwork?.elements.map((element) => element.raise ?? null) ?? []
+    const worded = WIDE.replace('</svg>', '<text x="100" y="86" font-size="16" text-anchor="middle" fill="#ffffff">Depot</text></svg>')
+    expect(heights((await importSvgArtwork(worded))?.svg)).toEqual([0, 1])
+    expect(await replaceArtworkFromFile('own', file(worded))).toBe(true)
+    expect(heights(node().artSvg)).toEqual([0, 1, 1])
   })
 
   it('says why a file cannot be used and leaves the shape as it is', async () => {

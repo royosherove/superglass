@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { LOOK_STAYS } from '../src/ui/factory/story/storyWords.ts'
 import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 
 /**
@@ -148,7 +149,23 @@ const hand = (page: Page) => ({
   fill: page.locator('.story-looks__hand [aria-label^="Fill from this step on"]'),
   asDrawn: page.locator('.story-looks').getByRole('button', { name: 'As drawn' }),
   command: page.locator('.story-looks').getByRole('button', { name: LOOK_TITLE }),
+  stays: page.locator('.story-looks__stays'),
 })
+
+/**
+ * The sentence under the names that says how long a look stays: its words, whole inside the tab, and nothing
+ * scrolls sideways. Answers on how many lines it stands: the height of its box against the height of one line.
+ */
+async function staysWhole(page: Page): Promise<number> {
+  const { stays } = hand(page)
+  await expect(stays).toBeVisible()
+  await expect(stays).toHaveText(LOOK_STAYS)
+  const [tab, box] = [(await page.getByTestId('story-tab').boundingBox())!, (await stays.boundingBox())!]
+  expect(box.x).toBeGreaterThanOrEqual(tab.x - 0.5)
+  expect(box.x + box.width).toBeLessThanOrEqual(tab.x + tab.width + 0.5)
+  expect(await page.evaluate(() => [...document.querySelectorAll('.story-looks__stays, .story-looks, [data-testid="story-tab"]')].map((el) => el.scrollWidth - el.clientWidth).concat(document.documentElement.scrollWidth - document.documentElement.clientWidth))).toEqual([0, 0, 0, 0])
+  return stays.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)))
+}
 
 /** Runs the command by the list of commands, its whole title typed. */
 async function byTheList(page: Page): Promise<void> {
@@ -178,7 +195,7 @@ for (const [ui, query] of [
     await page.evaluate((id) => void ((window as unknown as { shapeWas: unknown }).shapeWas = window.__app.useDoc.getState().doc.nodes[id]), SHAPE)
     const sameShape = () => page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id] === (window as unknown as { shapeWas: unknown }).shapeWas, SHAPE)
     const [last, red, after] = ['s_told_8', 's_told_9', 's_told_10'].map((id) => stops.indexOf(id))
-    const { line, name, fill, asDrawn: back, command } = hand(page)
+    const { line, name, fill, asDrawn: back, command, stays } = hand(page)
 
     // To the step: by a press on its row of the list of steps; the simple UI keeps that list off the screen, so by the key.
     if (ui === 'classic') {
@@ -200,6 +217,7 @@ for (const [ui, query] of [
     await expect(name).toHaveValue(asDrawn.name)
     await expect(command).toHaveCount(0)
     await expect(back).toHaveCount(0)
+    await expect(stays).toHaveCount(0)
 
     // A name, typed and kept with Enter: worn at this step and at the next, not at the step before.
     await name.click()
@@ -209,15 +227,19 @@ for (const [ui, query] of [
     await page.keyboard.press('Enter')
     await reads(page, red, { name: 'CI: red', fill: asDrawn.fill })
     await expect(line).toHaveText(`from this step: ${asDrawn.name}`)
+    // Under the names one sentence now says how long the look stays, on one line of the tab at its usual width.
+    expect(await staysWhole(page)).toBe(1)
     expect((await file(page)).undo).toBe(before.undo + 1)
     expect(await sameShape()).toBe(true)
     await page.keyboard.press("'")
     await reads(page, after, { name: 'CI: red', fill: asDrawn.fill })
     await expect(line).toHaveText(`from earlier steps: ${asDrawn.name}`)
+    await expect(stays).toHaveText(LOOK_STAYS)
     await page.keyboard.press(';')
     await page.keyboard.press(';')
     await reads(page, last, asDrawn)
     await expect(line).toHaveText('none')
+    await expect(stays).toHaveCount(0)
     await page.keyboard.press("'")
     await reads(page, red, { name: 'CI: red', fill: asDrawn.fill })
 
@@ -243,10 +265,13 @@ for (const [ui, query] of [
     await back.click()
     await reads(page, after, asDrawn)
     await expect(line).toHaveText(`from this step: ${asDrawn.name}`)
+    // A step that only puts the shape back wears no look: the sentence is gone there, and stands at the step before.
+    await expect(stays).toHaveCount(0)
     expect((await file(page)).undo).toBe(before.undo + 3)
     expect(await sameShape()).toBe(true)
     await page.keyboard.press(';')
     await reads(page, red, { name: 'CI: red', fill: SLATE.fill })
+    await expect(stays).toHaveCount(1)
 
     // The list of commands puts the keyboard into the name field; Escape leaves it and writes nothing.
     await byTheList(page)
@@ -263,6 +288,7 @@ for (const [ui, query] of [
     }
     expect(await file(page)).toEqual(before)
     expect(await inFile(page)).toEqual(asDrawn)
+    await expect(stays).toHaveCount(0)
 
     // With nothing selected the place of the hand holds the one button of the command, off, and its tip says why.
     await page.keyboard.press('Escape')

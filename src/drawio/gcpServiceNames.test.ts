@@ -66,6 +66,37 @@ describe('an icon of draw.io’s Google Cloud set that is named by a service of 
     ])
   })
 
+  it('opens as Google Cloud Armor by the words of its label and of its name, whatever their order, their case and the marks between them', () => {
+    expect(conceptById('gcp-cloud-armor')?.id).toBe('gcp-cloud-armor')
+    expect(['cloud_armor', 'google_cloud_armor', 'Armor-Cloud'].map(gcp)).toEqual(Array(3).fill('gcp-cloud-armor'))
+  })
+
+  it('finds no shape where an icon says armor alone, and none for cloud_armor in the set of another cloud or in no set', () => {
+    expect(['armor', 'firewall', 'security'].map(gcp).filter((shape) => shape !== undefined)).toEqual([])
+    expect(['mxgraph.aws4.cloud_armor', 'mxgraph.azure.cloud_armor', 'cloud_armor'].map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])
+  })
+
+  it('opens a file whose icons say cloud_armor and cloud_dns with as many shapes and lines as it has, each icon as the shape of its service', async () => {
+    const icons = ['cloud_armor', 'cloud_dns']
+    const cells = icons.map((icon, at) => cell(`id="s${at}" value="Pier ${at}" style="shape=mxgraph.gcp2.${icon};" vertex="1" parent="1"`, geometry(200 * at, 0, 78, 78)))
+    const { nodes, edges } = await opened(drawn(...cells, arrow('l0', 's0', 's1')))
+    expect([nodes.length, edges.length]).toEqual([2, 1])
+    expect(nodes.map((node) => [node.label, node.concept])).toEqual([
+      ['Pier 0', 'gcp-cloud-armor'],
+      ['Pier 1', 'gcp-cloud-dns'],
+    ])
+  })
+
+  it('opens as Google Cloud Interconnect by the words of its label and of its name, whatever their order, their case and the marks between them', () => {
+    expect(conceptById('gcp-cloud-interconnect')?.id).toBe('gcp-cloud-interconnect')
+    expect(['cloud_interconnect', 'google_cloud_interconnect', 'INTERCONNECT.cloud'].map(gcp)).toEqual(Array(3).fill('gcp-cloud-interconnect'))
+  })
+
+  it('finds no shape where an icon says interconnect alone or with another word, and none for cloud_interconnect in the set of another cloud or in no set', () => {
+    expect(['interconnect', 'dedicated_interconnect', 'partner_interconnect'].map(gcp).filter((shape) => shape !== undefined)).toEqual([])
+    expect(['mxgraph.aws4.cloud_interconnect', 'mxgraph.azure.cloud_interconnect', 'cloud_interconnect'].map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])
+  })
+
   it('opens as that shape whatever the order of the words, their case and the marks between them', () => {
     expect(['Engine-App', 'SPANNER.Cloud', 'bigtable cloud', 'Cloud-Memorystore'].map(gcp)).toEqual(['gcp-app-engine', 'gcp-spanner', 'gcp-bigtable', 'gcp-memorystore'])
   })

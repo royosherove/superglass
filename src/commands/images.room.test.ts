@@ -64,7 +64,7 @@ const shapes = () => Object.values(useDoc.getState().doc.nodes)
 const handedToRooms = () => stoodIn.rooms.flatMap((room) => room.asks).flatMap((ask) => ('picture' in ask ? [ask.picture] : []))
 
 /** An SVG picture that has no shape to build from: a paste and a drop add it as a flat picture, through the door. */
-const WORDS_ALONE = '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="24"><text x="2" y="16">Hello</text></svg>'
+const WORDS_ALONE = '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="24"><text x="2" y="16"><tspan>Hello</tspan></text></svg>'
 
 const TOO_SLOW = (name: string) => `“${name}” was not read: it took too long to draw. Save a simpler copy of it from a drawing tool, or save it as a PNG.`
 

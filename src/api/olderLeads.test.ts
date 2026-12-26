@@ -127,6 +127,16 @@ const LED_BEFORE_THE_THIRD_SET_OF_GOOGLE_CLOUD: readonly (readonly string[])[] =
   ['api keys', 'azure-api-management', 'gcp-apigee'],
 ]
 
+/**
+ * Three typings that find Google Cloud Interconnect, a shape of the fourth set of the pack "Google Cloud services", with the older shapes that the search
+ * lists first and that shape right under them.
+ */
+const UNDER_OLDER_SHAPES_IN_THE_FOURTH_SET_OF_GOOGLE_CLOUD: readonly (readonly string[])[] = [
+  ['interconnect', 'cloudflare-network-interconnect', 'gcp-cloud-interconnect'],
+  ['direct line', 'cloudflare-network-interconnect', 'gcp-cloud-interconnect'],
+  ['direct connect', 'aws-direct-connect', 'cloudflare-network-interconnect', 'gcp-cloud-interconnect'],
+]
+
 describe('a search of the catalogue that finds a shape of a maker that came later', () => {
   it('lists first what it listed first before the shape came, and the shape right under it', () => {
     expect(LED_BEFORE.map(([typed]) => [typed, ...firstTwo(typed)])).toEqual(LED_BEFORE)
@@ -151,6 +161,16 @@ describe('a search of the catalogue that finds a shape of a maker that came late
     expect(['google workflows', 'gcp workflows', 'google cloud workflows'].map((typed) => firstTwo(typed))).toEqual(Array(3).fill(['gcp-workflows', 'cloudflare-workflows']))
     expect([firstTwo('cloudflare workflows')[0], firstTwo('workflows')]).toEqual(['cloudflare-workflows', ['cloudflare-workflows', 'gcp-workflows']])
     expect([firstTwo('apigee'), firstTwo('cloud scheduler')[0]]).toEqual([['gcp-apigee'], 'gcp-cloud-scheduler'])
+  })
+
+  it('lists Google Cloud Interconnect, a shape of the fourth set of Google Cloud services, under the older shapes that the search lists first', () => {
+    const listed = UNDER_OLDER_SHAPES_IN_THE_FOURTH_SET_OF_GOOGLE_CLOUD.map(([typed, ...shapes]) => [typed, ...findConcepts(typed).slice(0, shapes.length).map((concept) => concept.id)])
+    expect(listed).toEqual(UNDER_OLDER_SHAPES_IN_THE_FOURTH_SET_OF_GOOGLE_CLOUD)
+  })
+
+  it('leads with Google Cloud Interconnect where the typing names its maker, and with the shape of Cloudflare where it names none', () => {
+    expect(['gcp cloud interconnect', 'google cloud interconnect'].map((typed) => firstTwo(typed))).toEqual(Array(2).fill(['gcp-cloud-interconnect', 'cloudflare-network-interconnect']))
+    expect(firstTwo('interconnect')[0]).toBe('cloudflare-network-interconnect')
   })
 
   it('leads with a shape of that set where the typing names its maker, and with no shape of another maker that bears the same label', () => {

@@ -307,7 +307,8 @@ describe('what a page says of a pack, from the files that ship', () => {
   it('counts the shapes of a pack on its page from the files of its folder', () => {
     for (const one of PACKS) {
       const files = readdirSync(resolve(BUILTIN, one.id, 'shapes')).filter((file) => file.endsWith('.json')).length
-      const said = readFileSync(resolve(BUILTIN, one.id, 'README.md'), 'utf8').match(/^- Pack `[^`]+`: (\d+) shapes?,/m)?.[1]
+      // The page as it is made, which the first row holds equal to the file: a run that writes the pages is then green at once.
+      const said = packPage(one).match(/^- Pack `[^`]+`: (\d+) shapes?,/m)?.[1]
       expect([one.id, said], one.id).toEqual([one.id, String(files)])
     }
   })

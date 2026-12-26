@@ -298,6 +298,27 @@
   gap: var(--sp-2);
 }
 
+/*
+ * The recording's fields, the ones over the words of what the video holds, lay the size out by their own
+ * width. Beside its name the switch of the sizes needs 244px at the usual text and 332px at the largest; in
+ * a narrower panel it stands under the name, with its hint under both, so every size stays in sight.
+ */
+.xd__fields:has(+ .xd__video-holds) {
+  container: xd-take / inline-size;
+}
+
+@container xd-take (max-width: 340px) {
+  .k-field:has(.k-seg) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--sp-1);
+  }
+
+  .k-field:has(.k-seg) > .k-field__hint {
+    grid-column: 1;
+    margin-top: 0;
+  }
+}
+
 /* A colour chip beside the background choice keeps its own width. */
 .xd__chip {
   flex: none;
@@ -523,7 +544,8 @@
 /* ------------------------------------------------------------------ embed in HTML */
 
 .xd__embed-says,
-.xd__embed-goes {
+.xd__embed-goes,
+.xd__video-holds {
   margin: 0;
   color: var(--text-muted);
   font-size: var(--text-sm);

@@ -504,7 +504,7 @@ test.describe('an SVG that is not whole in its shape', () => {
     const [drawing] = await shapes(page)
     expect(drawing).toMatchObject({ kind: 'art', label: 'Evening sky' })
     // What was lost is said; that the shape was added is said by the plate of the offer, and not a second time.
-    expect((await messages(page)).join(' ')).toBe('Text was left out. Convert it to outlines in a drawing tool to keep it. Gradients and patterns became flat colours.')
+    expect((await messages(page)).join(' ')).toBe("Words were drawn in the app's monospace font. For the exact lettering, convert them to outlines in a drawing tool. Gradients and patterns became flat colours.")
 
     const offer = page.getByTestId('drop-offer')
     await expect(offer).toContainText('“Evening sky” is not exactly as it was drawn.')

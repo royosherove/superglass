@@ -1,5 +1,5 @@
 import { artworkFor, artworkFromText } from '../../art'
-import { importSvgArtwork } from '../../art/importSvg'
+import { importSvgWithWords } from '../../art/importSvg'
 import { sameColour } from '../../art/run'
 import { saidName } from '../../drop/words'
 import { KINDS } from '../../model/defaults'
@@ -83,7 +83,7 @@ export async function replaceArtworkFromFile(id: ID, file: File): Promise<boolea
     toast(`${what} is not an SVG picture. Artwork can only be replaced with an SVG file.`, 'error')
     return false
   }
-  const imported = await importSvgArtwork(text)
+  const imported = await importSvgWithWords(text)
   // The shape may have gone, or changed its kind, while the file was being chosen and read.
   const node = useDoc.getState().doc.nodes[id]
   if (!node || node.kind !== 'art') return false

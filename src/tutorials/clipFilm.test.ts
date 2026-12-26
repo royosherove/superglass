@@ -32,6 +32,8 @@ interface Seen {
   run: boolean
   /** The words that stand inside what the ring stood round are others as the task ends. */
   ringTurned: boolean
+  /** The field that held the keyboard as an act of the task typed a text; not the field of the list of commands. */
+  typed?: Box | null
 }
 
 interface FilmFile {
@@ -52,6 +54,7 @@ const SHIP = box(960, 330)
 const seen = (over: Partial<Seen>): Seen => ({ window: WINDOW, ringed: { shape: false, box: null }, inHand: null, changed: [], first: [], all: [ORDER, PACK, SHIP], said: [], list: null, view: false, run: false, ringTurned: false, ...over })
 
 const holds = (part: Part, inner: Box): boolean => part.x <= inner.left && part.y <= inner.top && part.x + part.width >= inner.right && part.y + part.height >= inner.bottom
+const meets = (part: Part, other: Box): boolean => part.x < other.right && part.x + part.width > other.left && part.y < other.bottom && part.y + part.height > other.top
 const middleOf = (part: Part): { x: number; y: number } => ({ x: part.x + part.width / 2, y: part.y + part.height / 2 })
 
 describe('the part of the window a film shows', () => {
@@ -159,6 +162,81 @@ describe('the part of the window a film shows', () => {
     })
   })
 
+  describe('for a task whose ring stood round a shape while it began or stepped a run', () => {
+    /** A fourth shape, far from the two that the work goes between first. */
+    const WEIGH = box(1010, 560)
+    const stepped = { ringed: { shape: true, box: WEIGH }, run: true, first: [ORDER, PACK], all: [ORDER, PACK, SHIP, WEIGH] }
+    const alone = partFilmed(seen(stepped))
+    const MIDDLE = { x: (WEIGH.left + WEIGH.right) / 2, y: (WEIGH.top + WEIGH.bottom) / 2 }
+
+    it('is the ringed shape, whole, and neither of the two shapes the work goes between first', () => {
+      expect(holds(alone, WEIGH)).toBe(true)
+      expect(meets(alone, ORDER) || meets(alone, PACK)).toBe(false)
+      expect(middleOf(alone)).toEqual(MIDDLE)
+    })
+
+    it('is the ringed shape alone, whatever shape was in hand and however far apart the changed shapes lie', () => {
+      expect(middleOf(partFilmed(seen({ ...stepped, inHand: SHIP })))).toEqual(MIDDLE)
+      const apart = partFilmed(seen({ ...stepped, inHand: SHIP, changed: [ORDER, WEIGH] }))
+      expect(middleOf(apart)).toEqual(MIDDLE)
+      expect(meets(apart, ORDER) || meets(apart, SHIP)).toBe(false)
+    })
+
+    it('holds the shapes the task changed with the ringed one, where all fit in the file one to one', () => {
+      const came = box(830, 560)
+      const part = partFilmed(seen({ ...stepped, changed: [came] }))
+      expect(holds(part, WEIGH) && holds(part, came)).toBe(true)
+      expect(part.width).toBeLessThanOrEqual(FILM.width)
+      expect(meets(part, ORDER) || meets(part, PACK)).toBe(false)
+    })
+  })
+
+  describe('for a task that typed a text into a field', () => {
+    /** A field of a panel at the side, far from the open view’s card, which says a thing anew; the ring on a button. */
+    const NOTE = box(1010, 420, 240, 56)
+    const COUNT = box(77, 185, 120, 18)
+    const answered = { ringed: { shape: false, box: box(330, 181, 24, 24) }, said: [COUNT] }
+    const typedIn = { ...answered, typed: NOTE }
+
+    it('is the field that held the keyboard, where the ring stood round no shape and no shape changed, whatever the card says', () => {
+      const part = partFilmed(seen(typedIn))
+      expect(holds(part, NOTE)).toBe(true)
+      expect(meets(part, COUNT)).toBe(false)
+      expect(partFilmed(seen({ ...typedIn, run: true, first: [ORDER, PACK] }))).toEqual(part)
+    })
+
+    it('is the head of a field that is taller or wider than the file, one to one', () => {
+      expect(partFilmed(seen({ typed: box(900, 100, 360, 500) }))).toEqual({ x: 884, y: 84, width: FILM.width, height: FILM.height })
+      expect(partFilmed(seen({ typed: box(300, 300, 900, 30) }))).toEqual({ x: 284, y: 207, width: FILM.width, height: FILM.height })
+    })
+
+    it('stays with the shapes where the ring stood round one or the task changed one, with the field as without it', () => {
+      const onShapes = [{ ringed: { shape: true, box: PACK } }, { changed: [SHIP] }, { ringed: { shape: true, box: PACK }, changed: [ORDER, SHIP], run: true, first: [ORDER, PACK] }]
+      for (const one of onShapes) expect(partFilmed(seen({ ...one, typed: NOTE }))).toEqual(partFilmed(seen(one)))
+    })
+
+    it('is as before where the rehearsal answered no typed field', () => {
+      const before = partFilmed(seen(answered))
+      expect(holds(before, COUNT)).toBe(true)
+      expect(partFilmed(seen({ ...answered, typed: null }))).toEqual(before)
+    })
+  })
+
+  it('is in the film’s own shape, no wider than the file and inside the window, for a ringed shape with a run and for a typed field', () => {
+    const corner = box(1236, 4, 40, 20)
+    const parts = [
+      partFilmed(seen({ ringed: { shape: true, box: corner }, run: true, first: [ORDER, SHIP] })),
+      partFilmed(seen({ ringed: { shape: true, box: ORDER }, changed: [box(4, 4, 30, 30)], run: true, first: [PACK, SHIP] })),
+      partFilmed(seen({ typed: corner })),
+      partFilmed(seen({ typed: box(0, 600, 1280, 120) })),
+    ]
+    for (const part of parts) {
+      expect(part.width / part.height).toBe(FILM.width / FILM.height)
+      expect(part.width >= FILM.shown && part.width <= FILM.width).toBe(true)
+      expect(part.x >= 0 && part.y >= 0 && part.x + part.width <= WINDOW.width && part.y + part.height <= WINDOW.height).toBe(true)
+    }
+  })
+
   it('is always in the film’s own shape, never narrower than the card shows it, and inside the window', () => {
     const corner = box(1230, 690, 40, 20)
     const parts = [
@@ -217,6 +295,34 @@ describe('what the film of a task done through the list of commands shows', () =
     // The file drives a browser: read as text. The caps are asked of the page by the key: the command’s, else the list’s.
     const page = readFileSync(new URL('../../scripts/lib/tutorials-clip.mjs', import.meta.url), 'utf8')
     expect(page).toMatch(/if \('run' in one\) \{\n\s+await expectCaps\(page, \(await keysFor\(page, one\.run\)\)\[0\] \?\? \(await keysFor\(page, COMMANDS\.palette\)\)\[0\] \?\? null\)/)
+  })
+})
+
+describe('the tasks of the filmed lessons, as one rehearsal answered each', () => {
+  /** A task with what its rehearsal answered and the part or parts its film was made at. */
+  interface Rehearsed {
+    lesson: string
+    task: string
+    seen: Seen
+    parts: Part[]
+  }
+  const REHEARSED: Rehearsed[] = JSON.parse(readFileSync(new URL('./clipFilm.rehearsed.json', import.meta.url), 'utf8'))
+  const count = (test: (one: Rehearsed) => boolean): number => REHEARSED.filter(test).length
+
+  it('are shown the part or parts their films were made at', () => {
+    const moved = REHEARSED.filter((one) => JSON.stringify(filmShows(one.seen)) !== JSON.stringify(one.parts)).map((one) => `${one.lesson}/${one.task}`)
+    expect(moved).toEqual([])
+  })
+
+  it('are 41, of seven lessons', () => {
+    const lessons = [...new Set(REHEARSED.map((one) => one.lesson))]
+    expect(lessons.map((lesson) => count((one) => one.lesson === lesson))).toEqual([9, 6, 4, 6, 5, 5, 6])
+    expect(REHEARSED).toHaveLength(41)
+  })
+
+  it('hold none whose ring stood round a shape while a run began or was stepped, and none that typed into a field with no ring round a shape and no shape changed', () => {
+    expect(count((one) => one.seen.ringed.shape && one.seen.run)).toBe(0)
+    expect(count((one) => Boolean(one.seen.typed) && !one.seen.ringed.shape && one.seen.changed.length === 0)).toBe(0)
   })
 })
 

@@ -396,6 +396,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         radius: 12,
         corner: 'cut',
         frame: 'brackets',
+        titleAs: 'tab',
       },
       concept: 'service',
       sim: { role: 'source', rate: 2, delay: 0, routing: 'roundRobin' },
@@ -441,6 +442,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         radius: 0.5,
         corner: 'cut',
         frame: 'brackets',
+        titleAs: 'tab',
       },
       concept: 'database',
       sim: { role: 'sink', rate: 0, delay: 1.5, routing: 'all' },
@@ -487,6 +489,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         radius: 50_000,
         corner: 'cut',
         frame: 'brackets',
+        titleAs: 'tab',
       },
       concept: 'always-on-agent',
       sim: { role: 'process', rate: 3, delay: 0.1, routing: 'random' },
@@ -622,6 +625,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             radius: 7.25,
             corner: 'cut',
             frame: 'brackets',
+            titleAs: 'tab',
           },
           concept: 'queue',
           sim: { role: 'process', rate: 4, delay: 0.25, routing: 'random' },
@@ -668,6 +672,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             radius: 180,
             corner: 'Snip-3a',
             frame: 'Posts-2b',
+            titleAs: 'Flag-2b',
           },
           concept: 'cache',
           sim: { role: 'auto', rate: 1.5, delay: 2, routing: 'all' },
@@ -714,6 +719,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             radius: 33,
             corner: 'cut',
             frame: 'brackets',
+            titleAs: 'tab',
           },
           concept: 'unit-tests',
           sim: { role: 'sink', rate: 0.5, delay: 4, routing: 'all' },
@@ -800,6 +806,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             radius: 2400,
             corner: 'cut',
             frame: 'brackets',
+            titleAs: 'tab',
           },
           concept: 'user',
           sim: { role: 'source', rate: 0.2, delay: 5, routing: 'roundRobin' },
@@ -1508,7 +1515,7 @@ export function problems(doc: ArchDocument): string[] {
           check(num(node.size.width, 1, 1e5) && num(node.size.depth, 1, 1e5) && num(node.size.height, 0, 1e5), `${w} size values`)
         }
         check(num(node.rotation, -1e6, 1e6), `${w} rotation`)
-        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['dash', 'markColor', 'font', 'iconMode', 'glow', ...Object.values(SHAPE_DRAWN), 'picture', 'pictureTile', 'fillFrom', 'fillTo', 'fillDirection', 'labelMode', 'radius', 'corner', 'frame', 'prompt'], true)) {
+        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['dash', 'markColor', 'font', 'iconMode', 'glow', ...Object.values(SHAPE_DRAWN), 'picture', 'pictureTile', 'fillFrom', 'fillTo', 'fillDirection', 'labelMode', 'radius', 'corner', 'frame', 'titleAs', 'prompt'], true)) {
           const s = node.style
           if ('fillFrom' in s || 'fillTo' in s) check(hex(s.fillFrom) && hex(s.fillTo), `${w} two colours of a fill that runs`)
           if ('fillDirection' in s) check('fillFrom' in s && typeof s.fillDirection === 'string' && s.fillDirection !== 'down' && THEME_ID.test(s.fillDirection) && !(s.fillDirection in Object.prototype), `${w} direction of a fill that runs`)
@@ -1525,6 +1532,7 @@ export function problems(doc: ArchDocument): string[] {
           if ('radius' in s) check(num(s.radius, 0, 50_000) && s.radius !== 0, `${w} radius`)
           if ('corner' in s) check(typeof s.corner === 'string' && THEME_ID.test(s.corner) && !(s.corner in Object.prototype), `${w} word for its corners`)
           if ('frame' in s) check(typeof s.frame === 'string' && THEME_ID.test(s.frame) && !(s.frame in Object.prototype), `${w} word for the frame of a zone`)
+          if ('titleAs' in s) check(typeof s.titleAs === 'string' && THEME_ID.test(s.titleAs) && !(s.titleAs in Object.prototype), `${w} word for the title of a zone`)
           if ('prompt' in s) check(typeof s.prompt === 'string' && PROMPT.test(s.prompt), `${w} prompt`)
           const kept = s as Record<string, unknown>
           // A shape that a shape theme draws holds no colour from before the look, and only a zone holds a wash.

@@ -1,3 +1,4 @@
+import { noteSaid, SENT_TEXT_SAYS, walkWordsOfFile } from '../api/sentArtwork'
 import { shortcutLabel } from '../commands/registry'
 import { saidName, shapeNameOf } from '../drop/words'
 import { NO_COLOUR, OTHER_FORM, alphaValue, readCssColour, rgb, type Paint } from '../model/cssColour'
@@ -13,6 +14,7 @@ import { stands } from '../store/stands'
 import { useUI } from '../store/uiStore'
 import { flattenElement, pointInRing, ringArea, toRegions } from './flatten'
 import type { Point, Ring } from './flatten'
+import { LETTERS_RAISE } from './lettersPath'
 import { mendXml } from './mendXml'
 import { ART_LIMITS, parseArtwork, serializeArtwork, without } from './parse'
 import type { ArtElement, ArtRole, ArtTag, Artwork } from './parse'
@@ -777,10 +779,11 @@ function inherit(from: Inherited, changes: Partial<Inherited>): Inherited {
 /* ----------------------------------------------------------------- reading */
 
 /** What the importer left out or changed, by kind; each kind is said once. */
-type NoteKind = 'scripts' | 'text' | 'images' | 'gradients' | 'clipping' | 'external' | 'colour' | 'styles' | 'complex' | 'capped' | 'cropped' | 'simplified' | 'plate'
+type NoteKind = 'scripts' | 'words' | 'text' | 'images' | 'gradients' | 'clipping' | 'external' | 'colour' | 'styles' | 'complex' | 'capped' | 'cropped' | 'simplified' | 'plate'
 
 const NOTES: Record<NoteKind, string> = {
   scripts: 'Scripts and embedded web content were removed.',
+  words: "Words were drawn in the app's monospace font. For the exact lettering, convert them to outlines in a drawing tool.",
   text: 'Text was left out. Convert it to outlines in a drawing tool to keep it.',
   images: 'Photos and other embedded images were left out.',
   gradients: 'Gradients and patterns became flat colours.',
@@ -796,7 +799,7 @@ const NOTES: Record<NoteKind, string> = {
 }
 
 /** The notes worth telling the person who dropped the file: parts of the picture that are simply gone. */
-const LOSSES: readonly NoteKind[] = ['text', 'images', 'gradients', 'external', 'styles', 'complex', 'capped']
+const LOSSES: readonly NoteKind[] = ['words', 'text', 'images', 'gradients', 'external', 'styles', 'complex', 'capped']
 
 /** One drawable element of the source, ready to be placed. */
 interface Piece {
@@ -814,6 +817,10 @@ interface Piece {
   /** A role or height the file itself asks for (files written for the format carry them). */
   role: ArtRole | null
   raise: number | null
+  /** Which word of the picture it is a path of, where that word says no raise; null for a part. */
+  word: number | null
+  /** Whether it is a path of the letters of a word. */
+  letter: boolean
   /** The clip-paths it is seen through, outermost first. */
   clips: readonly Clip[]
 }
@@ -839,6 +846,10 @@ interface Reading {
   /** What could run or load something, and all that stands in it: passed over wherever the reading comes to it. */
   passed: ReadonlySet<Element>
   viewport: Viewport
+  /** The paths of the words that say no raise, by their path data: which word each is of. */
+  words: ReadonlyMap<string, number>
+  /** The paths of the letters of every word that was laid, by their path data. */
+  letters: ReadonlySet<string>
   pieces: Piece[]
   notes: Set<NoteKind>
   /** Steps of the budget still to draw; below zero once more was asked for than was left. */
@@ -1066,6 +1077,8 @@ interface Outline {
   /** A role or height the file itself asks for (files written for the format carry them). */
   role: ArtRole | null
   raise: number | null
+  word: number | null
+  letter: boolean
 }
 
 function outlineOf(el: Element, tag: string, reading: Reading): Outline | null {
@@ -1074,11 +1087,17 @@ function outlineOf(el: Element, tag: string, reading: Reading): Outline | null {
     if (!shape) return null
     const role = el.getAttribute('data-role')
     const raise = Number.parseFloat(el.getAttribute('data-raise') ?? '')
+    // Asked only of a picture with words that were laid: its text is within the bound of the reader of words.
+    const lettersData = tag === 'path' && reading.letters.size > 0 ? (el.getAttribute('d') ?? '') : null
+    const word = (lettersData === null ? undefined : reading.words.get(lettersData)) ?? null
     return {
       shape,
       cost: drawingCost(shape),
       role: role === 'body' || role === 'accent' ? role : null,
-      raise: Number.isFinite(raise) ? Math.round(clamp(raise, 0, ART_LIMITS.raise)) : null,
+      // What is written for a word that says no raise is its raise on a bare plate: the stacking gives it its height.
+      raise: word === null && Number.isFinite(raise) ? Math.round(clamp(raise, 0, ART_LIMITS.raise)) : null,
+      word,
+      letter: lettersData !== null && reading.letters.has(lettersData),
     }
   })
 }
@@ -1138,6 +1157,8 @@ function draw(outline: Outline, scope: Scope, reading: Reading): void {
     opacity: Math.round(clamp(alpha, 0, 1) * 100) / 100,
     role: outline.role,
     raise: outline.raise,
+    word: outline.word,
+    letter: outline.letter,
     clips: scope.clips,
   })
 }
@@ -1585,6 +1606,30 @@ function stackLevels(filled: readonly Placed[], reading: Reading): number[] | nu
     levels.push(level)
   }
   return reading.work < 0 ? null : levels
+}
+
+/**
+ * The height of each word that says no raise, one for all its paths, by the number of the word. Where the parts
+ * are stacked (`levels`, in their order among the filled pieces that are no letters): one step above the highest
+ * part under a path of the word, and `ground` where it lies on none. Where they are not (the file says a raise,
+ * or is stacked deeper than the format can say): one step above the highest part drawn before the word, a part
+ * that says no raise counted by its place, as in a picture that an operation sends.
+ */
+function wordRaises(filled: readonly Placed[], levels: readonly number[] | null, ground: number, reading: Reading): Map<number, number> {
+  const raises = new Map<number, number>()
+  const parts: Placed[] = []
+  let highest = 0
+  filled.forEach((p, place) => {
+    const { word } = p.piece
+    if (word === null) {
+      parts.push(p)
+      highest = Math.max(highest, p.piece.raise ?? place + ground)
+      return
+    }
+    const under = levels ? parts.flatMap((part, at) => (overlaps(part, p, reading) ? [levels[at] + LETTERS_RAISE] : [])) : [highest + LETTERS_RAISE]
+    raises.set(word, Math.min(ART_LIMITS.raise, Math.max(ground, raises.get(word) ?? 0, ...under)))
+  })
+  return raises
 }
 
 /** A point this near the edge of a filled piece (where a picture is about TARGET_SIDE across) is on it. */
@@ -2141,16 +2186,20 @@ function compose(reading: Reading, view: Box | null, root: Element): Artwork | n
   const fit = multiply([k, 0, 0, k, offsetX, offsetY], first)
 
   const filled = placed.filter((p) => p.piece.fill)
+  // The letters of a word that says no raise are no parts: the parts are stacked as the file is without the word.
+  const parts = filled.filter((p) => p.piece.word === null)
   const ownBody = filled.some((p) => p.piece.role === 'body')
   const ownRaise = placed.some((p) => p.piece.raise !== null)
   const largest = filled.reduce<Placed | null>((best, p) => (!best || p.weight > best.weight ? p : best), null)
   // The plate is one more level under everything else. Stacked deeper than the format can say, the picture is
   // left to its drawing order.
-  let levels = ownRaise ? null : stackLevels(filled, reading)
+  let levels = ownRaise ? null : stackLevels(parts, reading)
   if (levels && plate) levels = levels.map((level) => level + 1)
   if (levels?.some((level) => level > ART_LIMITS.raise)) levels = null
+  const wordRaise = wordRaises(filled, levels, plate ? 1 : 0, reading)
 
   const elements: ArtElement[] = []
+  const letters = new Set<ArtElement>()
   if (plate) {
     // Dark lines read on a light plate and light lines on a dark one.
     const tone = ink > 0 ? marks.reduce((sum, p) => sum + luminance(p.piece.stroke as Color) * p.weight, 0) / ink : 0
@@ -2201,8 +2250,9 @@ function compose(reading: Reading, view: Box | null, root: Element): Artwork | n
     if (!plate && !ownBody && largest && piece.fill && piece.fill === largest.piece.fill && (p === largest || piece.opacity >= 0.99)) role = 'body'
     if (plate && role === 'body') role = 'detail'
     let raise = piece.raise
-    if (piece.fill && levels) raise = levels[filled.indexOf(p)]
-    elements.push({
+    if (piece.word !== null) raise = wordRaise.get(piece.word) ?? null
+    else if (piece.fill && levels) raise = levels[parts.indexOf(p)]
+    const element: ArtElement = {
       tag,
       geometry,
       fill: piece.fill,
@@ -2214,7 +2264,9 @@ function compose(reading: Reading, view: Box | null, root: Element): Artwork | n
       opacity: piece.opacity,
       role,
       raise,
-    })
+    }
+    elements.push(element)
+    if (piece.letter) letters.add(element)
   }
   const artwork: Artwork = {
     width: Number(width.toFixed(2)),
@@ -2228,6 +2280,8 @@ function compose(reading: Reading, view: Box | null, root: Element): Artwork | n
   fitText(artwork, reading)
   // A plate that nothing stands on is no picture, and neither is nothing at all.
   if (artwork.elements.length === (plate ? 1 : 0)) return null
+  // Said of a letter that is in the picture: words of which none is kept were drawn for nobody to see.
+  if (artwork.elements.some((e) => letters.has(e))) notes.add('words')
   artwork.bodyFill = artwork.elements.find((e) => e.role === 'body' && e.fill)?.fill ?? MID_COLOUR
   return artwork
 }
@@ -2269,20 +2323,75 @@ interface Imported {
  */
 type Unread = Extract<ArtworkFailure, 'empty' | 'too-big' | 'not-xml'> | 'over-full' | TextBound
 
-function readSvg(svgText: string): Imported | Unread {
+/** A picture as a road reads its words, and what a person is told of them. */
+interface WordsRead {
+  text: string
+  /** Whether the road read the words of the picture: a person is then told what became of them. */
+  told: boolean
+  /** Why an element was left out or what of it was not drawn, a fixed sentence each. */
+  reasons: string[]
+  /** The paths that were laid for the words that say no raise, by their path data: which word each is of. */
+  unraised: ReadonlyMap<string, number>
+  /** The path data of every letter that was laid. */
+  letters: ReadonlySet<string>
+}
+
+/**
+ * The words of the `<text>` elements of a picture laid as paths of their letters, by the one place that lays
+ * them for a picture that an operation sends (`walkWordsOfFile`). That reader takes every `<text>` element out of a
+ * picture it reads, so the walk of this file meets none of them again; a picture without one comes back as it
+ * came. Its notes are fixed sentences that repeat nothing of the file. Its sentence about a group is not
+ * passed on: the walk of this file places a path by what its groups say. A picture that says more than tags is
+ * not handed to it: its words are left out as those of a picture for a pack.
+ */
+function wordsLaid(text: string): WordsRead {
+  if (saysMoreThanTags(text)) return wordsLeft(text)
+  const words = walkWordsOfFile(text)
+  const reasons = words.notes.filter(([sentence]) => sentence !== SENT_TEXT_SAYS.group).map(noteSaid)
+  const unraised = new Map(words.unraised.flatMap((paths, word) => paths.map((d) => [d, word] as const)))
+  return { text: words.text, told: words.laid.texts > 0 || reasons.length > 0, reasons, unraised, letters: words.letters }
+}
+
+/** A document type, up to where it ends or opens declarations of its own. */
+const DOCUMENT_TYPE = /<!doctype[^>[]*(\[?)/gi
+
+/**
+ * Whether a picture holds what a parser reads and the reader of words does not: a CDATA section, or a document
+ * type with declarations of its own. Asked in one pass over the text.
+ */
+function saysMoreThanTags(text: string): boolean {
+  if (text.includes('<![CDATA[')) return true
+  for (const type of text.matchAll(DOCUMENT_TYPE)) if (type[1]) return true
+  return false
+}
+
+/** The picture as it came: its `<text>` elements are left to the walk, which leaves them out and says so. */
+function wordsLeft(text: string): WordsRead {
+  return { text, told: false, reasons: [], unraised: new Map(), letters: new Set() }
+}
+
+function readSvg(svgText: string, wordsRead: (text: string) => WordsRead): Imported | Unread {
   if (typeof svgText !== 'string') return 'empty'
   if (svgText.length > MAX_SOURCE) return 'too-big'
-  const text = svgText.replace(/^\uFEFF/, '')
-  const ready = alreadyArtwork(text)
+  const asItCame = svgText.replace(/^\uFEFF/, '')
+  // Asked of the file as it came: a picture with a word was never one written for the format.
+  const ready = alreadyArtwork(asItCame)
   const asItIs = (artwork: Artwork): Imported => ({ svg: serializeArtwork(artwork), problems: [], losses: [] })
   // A file written for the format means what the format says. So does any clean file when there is no DOM to
   // read it a second way with.
   if (ready && (ready.authored || typeof DOMParser === 'undefined')) return asItIs(ready.artwork)
 
-  // Counted before a parser is handed it: what a parser builds of a text is the browser's own work.
-  const broken = brokenBound(text)
+  // Counted as it came, before any road reads its words: what the count refuses, no road makes a shape of.
+  const broken = brokenBound(asItCame)
   if (broken) return broken
-  const root = parseSvgDocument(text)
+  const laid = wordsRead(asItCame)
+  const walked = laid.text !== asItCame
+  // Counted before a parser is handed it: what a parser builds of a text is the browser's own work.
+  const written = (walked ? brokenBound(laid.text) : null) ?? parseSvgDocument(laid.text)
+  // What the reader of words wrote is no picture: the file is read once more as it came, its words left out.
+  const unwritten = walked && typeof written === 'string'
+  const words = unwritten ? wordsLeft(asItCame) : laid
+  const root = unwritten ? parseSvgDocument(asItCame) : written
   if (root === null || typeof root === 'string') return ready ? asItIs(ready.artwork) : (root ?? 'empty')
   const notes = new Set<NoteKind>()
   /** Nothing is left to make a shape of: because the reading stopped short, or because there never was. */
@@ -2332,6 +2441,8 @@ function readSvg(svgText: string): Imported | Unread {
     ids,
     passed,
     viewport: { width: vw, height: vh, diagonal: Math.hypot(vw, vh) / Math.SQRT2 },
+    words: words.unraised,
+    letters: words.letters,
     pieces: [],
     notes,
     work: WORK_BUDGET,
@@ -2360,12 +2471,23 @@ function readSvg(svgText: string): Imported | Unread {
   // The last word belongs to the strict parser: what it reads back is what a shape will be made of.
   const check = parseArtwork(serializeArtwork(artwork))
   if (!check.artwork) return nothing()
+  // What became of the words that a road read: drawn where a letter stands in the shape that is kept, else left out.
+  const ofWords: NoteKind | null = words.told ? (notes.has('words') ? 'words' : 'text') : null
+  if (ofWords) notes.add(ofWords)
   const kinds = (Object.keys(NOTES) as NoteKind[]).filter((kind) => notes.has(kind))
+  // What the reader of words said of single elements follows the note of the words.
+  const told = (said: readonly NoteKind[]): string[] => said.flatMap((kind) => (kind === ofWords ? [NOTES[kind], ...words.reasons] : [NOTES[kind]]))
   return {
     svg: serializeArtwork(check.artwork),
-    problems: kinds.map((kind) => NOTES[kind]),
-    losses: kinds.filter((kind) => LOSSES.includes(kind)).map((kind) => NOTES[kind]),
+    problems: told(kinds),
+    losses: told(kinds.filter((kind) => LOSSES.includes(kind))),
   }
+}
+
+/** A picture as artwork and what was said of it; null where it came to nothing or was refused. */
+function artworkOf(svgText: string, wordsRead: (text: string) => WordsRead): { svg: string; problems: string[] } | null {
+  const imported = readSvg(svgText, wordsRead)
+  return typeof imported === 'string' ? null : { svg: imported.svg, problems: imported.problems }
 }
 
 /**
@@ -2382,8 +2504,16 @@ function readSvg(svgText: string): Imported | Unread {
  * problems.
  */
 export async function importSvgArtwork(svgText: string): Promise<{ svg: string; problems: string[] } | null> {
-  const imported = readSvg(svgText)
-  return typeof imported === 'string' ? null : { svg: imported.svg, problems: imported.problems }
+  return artworkOf(svgText, wordsLeft)
+}
+
+/**
+ * Turns the SVG picture of a file that a person hands in into artwork, as `importSvgArtwork` does but for its
+ * words: its `<text>` elements become outlines of their letters in the app's monospace font. The problems say
+ * so, and the fixed sentence of each element that was left out.
+ */
+export async function importSvgWithWords(svgText: string): Promise<{ svg: string; problems: string[] } | null> {
+  return artworkOf(svgText, wordsLaid)
 }
 
 /* ------------------------------------------------------------ adding shapes */
@@ -2452,6 +2582,7 @@ export type ArtworkOutcome = { id: string } | { failure: ArtworkFailure; message
 
 /**
  * Reads an SVG file, turns it into artwork and adds a shape made of it on the active layer, selected.
+ * The words of its `<text>` elements become outlines of their letters in the app's monospace font.
  * Says nothing when it fails: the outcome carries the words, for callers that have something better to do than
  * show them (a dropped SVG that cannot be a shape is still added as a flat picture). A picture that is not whole
  * in its shape is told what is missing, and offered as a flat picture instead (`asPicture.ts`).
@@ -2471,7 +2602,7 @@ export async function artworkShapeFromFile(file: Blob, at?: { x: number; z: numb
   if (!/<svg[\s>]/i.test(text)) {
     return { failure: 'not-svg', message: `${what} is not an SVG picture. Shapes are made from SVG files; for any other picture, ${asImage}.` }
   }
-  const imported = readSvg(text)
+  const imported = readSvg(text, wordsLaid)
   // More than is read of a picture, and nothing of what was read can stand: said as of a file that is too large to read.
   if (imported === 'too-big') return tooBig
   if (imported === 'empty') {

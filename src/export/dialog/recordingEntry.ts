@@ -5,7 +5,7 @@ import { takeShowsHover } from '../../record/takeHover'
 import { takeShowsSelected } from '../../record/takeSelected'
 import { saveTake, stopTake, useTake } from '../../record/takeSession'
 import { useUI } from '../../store/uiStore'
-import { SAVING } from '../../ui/record/recordWords'
+import { SAVING, VIDEO_HOLDS } from '../../ui/record/recordWords'
 import type { PixelSize } from '../capture'
 import { holdsCommand, holdsLabel } from '../filmLabel'
 import { FORMAT_NAME } from '../filmLimits'
@@ -25,7 +25,7 @@ import { takeShowsGrid } from './takeGrid'
  * turns it: Pointer, for a take that holds where the pointer went; under it Grid, for a take whose drawing
  * showed its grid; and under that the tick of the labels, for a take in which a phase held the stage or a
  * command was chosen: Phase name, Commands, or Phase name and commands. A tick is offered only for what a film
- * of the take can show.
+ * of the take can show, and the words under the ticks say what the video holds and why a tick is missing.
  *
  * What is picked here is the window's until the press that saves: that press keeps the kind, the size and the
  * ticks that are offered in the browser with the other choices of the window (`recording` of settings.ts), and
@@ -265,6 +265,19 @@ export function useLabelsTick(): boolean | null {
   const ticked = useRecordingEntry((s) => s.labels)
   const kept = useExportSettings((s) => s.recording.labels)
   return holds ? labelsShown(ticked, kept) : null
+}
+
+/**
+ * The words under the ticks, by whether the tick Pointer, the tick of the tools and the tick of the labels are
+ * offered: what the video holds and, where a tick is not, one more sentence of what the recording does not hold.
+ */
+export function videoHolds(pointer: boolean, tools: boolean, labels: boolean): string {
+  if (pointer) {
+    if (tools) return labels ? VIDEO_HOLDS.everyTick : VIDEO_HOLDS.noLabels
+    return labels ? VIDEO_HOLDS.noTools : VIDEO_HOLDS.noToolsNoLabels
+  }
+  if (tools) return labels ? VIDEO_HOLDS.noPointer : VIDEO_HOLDS.noPointerNoLabels
+  return labels ? VIDEO_HOLDS.noPointerNoTools : VIDEO_HOLDS.noTick
 }
 
 /** The three ticks as the window shows them at this moment, for a press that saves; null for one that is not offered for the take in hand. */

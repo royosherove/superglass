@@ -1,11 +1,11 @@
 /**
  * THE WORDS OF A ZONE: optional short words on the style of a shape that say how a zone is drawn. Every shape
- * keeps them; a zone answers them. Today there is one, `frame`: `brackets` draws four corner brackets in the
+ * keeps them; a zone answers them. One is `frame`: `brackets` draws four corner brackets in the
  * place of the wall and of the dashes. Brackets are solid: a hand or an operation that lays the word alone takes
  * `dash` off, one that lays a dash alone takes the word off, an operation that says both keeps both (as a file
  * may), and a style that says both draws brackets. This file is the one place
  * that reads the word: the table of the words, the frame that a zone draws, and the hands that lay it and take
- * it off.
+ * it off. The other is `titleAs`: `tab` lays the title of a zone on a plate in its corner; `titleOnTab` reads it.
  */
 
 import type { ShapeDash, ShapeKind } from './types'
@@ -16,10 +16,23 @@ import type { ShapeDash, ShapeKind } from './types'
  */
 export const ZONE_WORDS = {
   frame: { drawn: 'brackets', off: 'whole' },
+  titleAs: { drawn: 'tab', off: 'corner' },
 } as const
 
 /** The frame of four corner brackets, as a style says it. */
 export const BRACKETS = ZONE_WORDS.frame.drawn
+
+/** The title of a zone on a tab, as a style says it. */
+export const TAB = ZONE_WORDS.titleAs.drawn
+
+/**
+ * WHETHER A ZONE LAYS ITS TITLE ON A TAB: where its style says that word to the letter. Another word under
+ * `titleAs` is kept as written and lays the title in the corner, as no word does. Never for another kind, whose
+ * style is not read.
+ */
+export function titleOnTab(kind: ShapeKind, style: { titleAs?: string } | undefined): boolean {
+  return kind === 'zone' && style?.titleAs === TAB
+}
 
 /** A style as far as the frame of a zone goes. */
 export interface SaysFrame {

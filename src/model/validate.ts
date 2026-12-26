@@ -82,7 +82,7 @@ import type { FieldReader } from './phases'
 import { PICTURE_TILE, PICTURE_WORDS } from './pictureFill'
 import { isPrompt, PROMPT_IS } from './prompt'
 import { RADIUS_BOUNDS } from './radiusWord'
-import { BRACKETS } from './zoneWords'
+import { BRACKETS, TAB } from './zoneWords'
 import { framesNamed, isAmount, isBandBow, isSankeyUnit, isSankeyWord, readSankeys, SANKEY_LIMITS, sankeyHandOf, sankeysMadeTrue, shapesNamed } from './sankey'
 import type { SankeyRepair } from './sankey'
 import { emptyName, isZone, LATER_KEYS, laterEntry, laterLetsIn, laterWritten, LOOK_LETS_IN, lookWritten, readDiffers, unknownInPlace, unknownInSize } from './shapeDiffers'
@@ -1255,6 +1255,12 @@ export const zoneFrameWord: Coerce<string> = (value) =>
     ? { ok: true, value }
     : { ok: false, note: `was ${describe(value)}, not a word for the frame of a zone like "${BRACKETS}"` }
 
+/** How a zone lays its title: a short plain word, as the word for its frame is. Whether this build draws such a word is not asked. */
+export const zoneTitleWord: Coerce<string> = (value) =>
+  typeof value === 'string' && isThemeId(value)
+    ? { ok: true, value }
+    : { ok: false, note: `was ${describe(value)}, not a word for the title of a zone like "${TAB}"` }
+
 /** The directions of a fill that a word says: the usual one is said by no word. */
 const FILL_DIRECTIONS_SAID = offered(FILL_DIRECTIONS.filter((direction) => direction !== FILL_DIRECTION_USUAL))
 
@@ -1708,6 +1714,8 @@ function buildNode(
   if (corner !== undefined) node.style.corner = corner
   const frame = style?.optional('frame', zoneFrameWord)
   if (frame !== undefined) node.style.frame = frame
+  const titleAs = style?.optional('titleAs', zoneTitleWord)
+  if (titleAs !== undefined) node.style.titleAs = titleAs
   // A solid outline is no dash: the style then has no such property.
   const dash = style?.optional('dash', choice(DASHES))
   if (dash !== undefined && dash !== 'solid') node.style.dash = dash
@@ -5029,7 +5037,7 @@ const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoo
 const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'labelAs', 'pictures', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
 const VEC2_KEYS = keysOf<Vec2>()(['x', 'z'])
 const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
-const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn', 'picture', 'pictureTile', 'fillDirection', 'fillFrom', 'fillTo', 'labelMode', 'radius', 'corner', 'frame', 'prompt'])
+const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn', 'picture', 'pictureTile', 'fillDirection', 'fillFrom', 'fillTo', 'labelMode', 'radius', 'corner', 'frame', 'titleAs', 'prompt'])
 const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
 const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'means', 'style', 'headsSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back', 'bow'])

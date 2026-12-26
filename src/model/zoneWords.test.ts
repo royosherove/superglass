@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { SHAPE_KINDS } from './shapeFilter'
 import { NEWER_FRAMES, NO_FRAME_WORDS } from './testing/zoneFrameValues'
+import { NEWER_TITLES } from './testing/zoneTitleValues'
 import type { ShapeDash, ShapeKind } from './types'
-import { BRACKETS, withFrame, withoutFrame, withZoneDash, ZONE_WORDS, zoneFrame } from './zoneWords'
+import { BRACKETS, TAB, titleOnTab, withFrame, withoutFrame, withZoneDash, ZONE_WORDS, zoneFrame } from './zoneWords'
 import type { SaysFrame } from './zoneWords'
 
 type Style = SaysFrame & { fill?: string }
@@ -27,7 +28,7 @@ const DASHES: Array<ShapeDash | undefined> = ['dashed', 'dotted', undefined]
 
 describe('the frame that a zone draws', () => {
   it('the one word that this build draws is brackets, and the word that takes it off is whole', () => {
-    expect(ZONE_WORDS).toEqual({ frame: { drawn: 'brackets', off: 'whole' } })
+    expect(ZONE_WORDS.frame).toEqual({ drawn: 'brackets', off: 'whole' })
     expect(BRACKETS).toBe('brackets')
   })
 
@@ -121,5 +122,44 @@ describe('the hands that lay the frame of a zone and take it off', () => {
     const frozen = Object.freeze(saying(BRACKETS, 'dashed'))
     expect(() => [withoutFrame(frozen), withFrame(frozen, BRACKETS), withFrame(frozen, undefined), withZoneDash(frozen, 'dotted'), withZoneDash(frozen, undefined)]).not.toThrow()
     expect(frozen).toEqual({ fill: '#557799', dash: 'dashed', frame: BRACKETS })
+  })
+})
+
+describe('whether a zone lays its title on a tab', () => {
+  /** A style that counts how often the word is read. */
+  function counted(titleAs: unknown): { style: { titleAs?: string }; reads: () => number } {
+    let reads = 0
+    const style = Object.defineProperty({}, 'titleAs', { enumerable: true, get: () => (reads++, titleAs) }) as { titleAs?: string }
+    return { style, reads: () => reads }
+  }
+
+  it('the one word that this build draws is tab, and the word that takes it off is corner: the table has two rows', () => {
+    expect(ZONE_WORDS.titleAs).toEqual({ drawn: 'tab', off: 'corner' })
+    expect(TAB).toBe('tab')
+    expect(Object.keys(ZONE_WORDS)).toEqual(['frame', 'titleAs'])
+  })
+
+  it('a zone does where its style says the word to the letter, and reads it once', () => {
+    const { style, reads } = counted(TAB)
+    expect(titleOnTab('zone', style)).toBe(true)
+    expect(reads()).toBe(1)
+  })
+
+  it('a zone that says no style, no word, the off word or a word of a newer build lays its title in the corner', () => {
+    expect(titleOnTab('zone', undefined)).toBe(false)
+    expect(titleOnTab('zone', {})).toBe(false)
+    for (const word of [...NEWER_TITLES, ZONE_WORDS.titleAs.off]) expect(titleOnTab('zone', { titleAs: word }), word).toBe(false)
+  })
+
+  it('every kind but a zone answers no, and its style is not read', () => {
+    for (const kind of SHAPE_KINDS.filter((kind) => kind !== 'zone')) {
+      const { style, reads } = counted(TAB)
+      expect(titleOnTab(kind, style), kind).toBe(false)
+      expect(reads(), kind).toBe(0)
+    }
+  })
+
+  it.each([...NO_FRAME_WORDS, ['nothing', null] as [string, unknown]])('%s in memory lays no tab and throws nothing', (_what, value) => {
+    expect(titleOnTab('zone', Object.freeze({ titleAs: value }) as { titleAs?: string })).toBe(false)
   })
 })

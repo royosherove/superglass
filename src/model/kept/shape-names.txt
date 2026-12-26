@@ -814,3 +814,5 @@ Google Cloud Tasks	gcp-cloud-tasks
 Google Cloud Scheduler	gcp-cloud-scheduler
 Google Cloud Workflows	gcp-workflows
 Google Cloud Apigee	gcp-apigee
+Google Cloud Armor	gcp-cloud-armor
+Google Cloud Interconnect	gcp-cloud-interconnect

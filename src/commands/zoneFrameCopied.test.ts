@@ -48,9 +48,9 @@ describe('the frame of a zone, copied and pasted', () => {
   })
 
   it('a word under a name that no build knows does not go with the copy, where the frame does', () => {
-    for (const written of ['"fence":"brackets"', '"titleAs":"tab"']) {
+    for (const written of ['"fence":"brackets"', '"hedge":"tab"']) {
       const style = pasted(written)
-      expect(['fence' in style, 'titleAs' in style, 'frame' in style], written).toEqual([false, false, false])
+      expect(['fence' in style, 'hedge' in style, 'frame' in style], written).toEqual([false, false, false])
       expect(style.radius, written).toBe(24)
     }
   })

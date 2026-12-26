@@ -3,7 +3,7 @@ import { Field, Segmented, Switch } from '../../ui/kit'
 import { TAKE_SIZES } from '../recording'
 import { formatEntry, RECORDING } from './formats'
 import type { RecordingOnWindow } from './hooks'
-import { FULL_HD_HOLDS, POINTER_SHOWS, POINTER_TICK, SIZE_NAMES, useGridTick, useLabelsTick, useLabelsTickSays, usePointerTick, useRecordingEntry, useToolsTickSays } from './recordingEntry'
+import { FULL_HD_HOLDS, POINTER_SHOWS, POINTER_TICK, SIZE_NAMES, useGridTick, useLabelsTick, useLabelsTickSays, usePointerTick, useRecordingEntry, useToolsTickSays, videoHolds } from './recordingEntry'
 
 export interface RecordingPanelProps {
   recording: RecordingOnWindow
@@ -19,8 +19,9 @@ export interface RecordingPanelProps {
  * of the tools of the canvas, named for what a film of this take can show: Grid, Handles, Handles and grid, or
  * View cube for a take in the 3D view that holds nothing else (the handles are also those of a picked loop);
  * and last, for a take in which a phase held the stage or a command was chosen, the tick of the labels, named
- * for what they say: Phase name, Commands, or Phase name and commands. Red is for what stops the button: the
- * last attempt that failed, or why the kind in hand cannot be made.
+ * for what they say: Phase name, Commands, or Phase name and commands. Under the last field a muted line
+ * says what the video holds and why a tick is missing. Red is for what stops the button: the last attempt that
+ * failed, or why the kind in hand cannot be made.
  */
 export function RecordingPanel({ recording, error }: RecordingPanelProps) {
   const { choice, drawing, said, rests } = recording
@@ -66,6 +67,7 @@ export function RecordingPanel({ recording, error }: RecordingPanelProps) {
           </Field>
         )}
       </div>
+      <p className="xd__video-holds">{videoHolds(pointer !== null, grid !== null && tools !== null, labels !== null && words !== null)}</p>
     </div>
   )
 }

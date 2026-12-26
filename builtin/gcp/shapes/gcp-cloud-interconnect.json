@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Interconnect",
+  "label": "Cloud Interconnect",
+  "hint": "A direct line between your own network and Google Cloud",
+  "like": "service",
+  "glyph": "custom:site-to-cloud",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 5390
+}

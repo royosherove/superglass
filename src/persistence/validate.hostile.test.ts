@@ -261,8 +261,9 @@ describe('parseDocument survives a wrong value in any place', () => {
         // the way its icon is drawn: it is then drawn as its picture was made. And so may the word for its own
         // name: it is then shown as the drawing shows the others. And so may the radius of its corners: they are
         // then as its kind has them. And so may the word for its corners: they are then round. And so may the
-        // word for the frame of a zone: the zone then has its wall, or its dashes.
-        '(diagrams\\.\\w+\\.)?nodes\\.\\w+\\.(id|concept|sim(\\.\\w+)?|imageSrc|locked|state|accountId|art|style\\.(dash|markColor|font|iconMode|glow|fillDrawn|markColorDrawn|opacityDrawn|strokeDrawn|textColorDrawn|labelMode|radius|corner|frame|prompt)|mark(\\.(glyph|form))?|startPoint|endPoint)' +
+        // word for the frame of a zone: the zone then has its wall, or its dashes. And so may the word for the
+        // title of a zone: the title then lies in the corner.
+        '(diagrams\\.\\w+\\.)?nodes\\.\\w+\\.(id|concept|sim(\\.\\w+)?|imageSrc|locked|state|accountId|art|style\\.(dash|markColor|font|iconMode|glow|fillDrawn|markColorDrawn|opacityDrawn|strokeDrawn|textColorDrawn|labelMode|radius|corner|frame|titleAs|prompt)|mark(\\.(glyph|form))?|startPoint|endPoint)' +
         // A link to a diagram may go where no connector says a shape of that diagram at this shape. Where one
         // does (the fixture's two "e_ab", at both their ends), the way it said goes with the link, and that is
         // said: one repair for each.

@@ -470,6 +470,8 @@ gcp-cloud-tasks
 gcp-cloud-scheduler
 gcp-workflows
 gcp-apigee
+gcp-cloud-armor
+gcp-cloud-interconnect
 aws-bedrock-agents
 aws-bedrock-knowledge-bases
 aws-bedrock-guardrails

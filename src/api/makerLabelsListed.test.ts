@@ -141,12 +141,16 @@ const LISTED: readonly (readonly [typed: string, ...shapes: string[]])[] = [
   ['gcp workflows', 'gcp-workflows', 'cloudflare-workflows', 'gcp-cloud-run'],
   ['apigee', 'gcp-apigee'],
   ['gcp apigee', 'gcp-apigee', 'gcp-cloud-run', 'gcp-cloud-run-functions'],
+  ['cloud armor', 'gcp-cloud-armor', 'cloud-session', 'computer'],
+  ['gcp cloud armor', 'gcp-cloud-armor', 'gcp-cloud-run', 'gcp-cloud-run-functions'],
+  ['cloud interconnect', 'cloudflare-network-interconnect', 'gcp-cloud-interconnect', 'aws-interconnect'],
+  ['gcp cloud interconnect', 'gcp-cloud-interconnect', 'cloudflare-network-interconnect', 'gcp-cloud-run'],
 ]
 
 describe('a search of the catalogue for the label of a service of Azure or of Google Cloud', () => {
-  // 134 searches of the whole catalogue: the row counts work, so its bound is its own.
-  it('lists the same shapes first, second and third for each of the 134 typings', () => {
-    expect(LISTED).toHaveLength(134)
+  // 138 searches of the whole catalogue: the row counts work, so its bound is its own.
+  it('lists the same shapes first, second and third for each of the 138 typings', () => {
+    expect(LISTED).toHaveLength(138)
     expect(LISTED.map(([typed]) => [typed, ...findConcepts(typed).slice(0, 3).map((concept) => concept.id)])).toEqual(LISTED)
   }, 140_000)
 })

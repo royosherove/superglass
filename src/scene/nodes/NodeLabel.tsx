@@ -2,15 +2,21 @@ import { Billboard, Text } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement, ReactNode, RefObject } from 'react'
-import { Shape, ShapeGeometry, Vector3 } from 'three'
-import type { Camera, Group, Material, MeshBasicMaterial, Object3D } from 'three'
+import { BufferAttribute, Shape, ShapeGeometry, Vector3 } from 'three'
+import type { Camera, Group, Material, MeshBasicMaterial, MeshStandardMaterial, Object3D } from 'three'
 import type { DocFile } from '../../files/table'
 import { sankeyLaid } from '../../geometry/sankeyLaid'
+import { ZONE_TAB } from '../../geometry/zoneTab'
+import type { ZoneTab } from '../../geometry/zoneTab'
+import { zoneWallStrength } from '../../geometry/zoneWall'
 import type { LabelPlacement } from '../../model/defaults'
-import { radiusDrawn } from '../../model/radiusWord'
-import type { Color, ID, NodeStyle, ShapeKind, Size3 } from '../../model/types'
+import { cornerDrawn, radiusDrawn } from '../../model/radiusWord'
+import type { Color, ID, NodeItem, NodeStyle, ShapeKind, Size3 } from '../../model/types'
+import { titleOnTab, zoneFrame } from '../../model/zoneWords'
 import { useDoc } from '../../store/docStore'
+import { useShapeOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
+import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
 import { stageFrame } from '../factory/frame'
 import { labelFont } from '../fonts'
 import { registerSmallName } from '../names'
@@ -33,6 +39,7 @@ import {
   tagBlock,
   tagBorder,
   tagWidth,
+  titleTab,
 } from './labelLayout'
 import type { FaceSpot } from './labelLayout'
 import { displayText, needsSystemFont, wordsStayWhole } from './labelText'
@@ -471,6 +478,73 @@ function PlateOnPicture({ picture, at, fromCorner = false, edge, label, fontSize
   )
 }
 
+/** The name of the plate under the title of a zone whose style says a tab. */
+export const TITLE_TAB = 'title-tab'
+
+/** The shape on the stage differs in nothing that the tab is laid by while its turn is the same. */
+const sameTurn = (before: NodeItem, now: NodeItem): boolean => before.rotation === now.rotation
+
+/**
+ * The tab as a flat piece, drawn standing and laid down by `FLAT`: up on the piece looks north. Its `strength` is
+ * written into the piece itself, as how see-through each of its corners is: the opacity of its material is then
+ * free for how much of the name is left, which the readable names write into every see-through material of a
+ * name that is handed over to them (names/ShapeNames.tsx).
+ */
+function tabGeometry({ west, north, east, south, corners }: ZoneTab, strength: number): ShapeGeometry {
+  const outline = new Shape()
+  // One corner of the plate, whose inside lies toward (`inX`, `inY`): round by its radius, or square.
+  const corner = (x: number, y: number, radius: number, inX: number, inY: number, from: number): void => {
+    if (radius > 0) outline.absarc(x + inX * radius, y + inY * radius, radius, from, from + Math.PI / 2, false)
+    else outline.lineTo(x, y)
+  }
+  outline.moveTo((west + east) / 2, -south)
+  corner(east, -south, corners.southEast, -1, 1, -Math.PI / 2)
+  corner(east, -north, corners.northEast, -1, -1, 0)
+  corner(west, -north, corners.northWest, 1, -1, Math.PI / 2)
+  corner(west, -south, corners.southWest, 1, 1, Math.PI)
+  const piece = new ShapeGeometry(outline, 5)
+  const paint = new Float32Array(piece.getAttribute('position').count * 4)
+  for (let at = 0; at < paint.length; at += 4) paint.set([1, 1, 1, strength], at)
+  piece.setAttribute('color', new BufferAttribute(paint, 4))
+  return piece
+}
+
+/**
+ * The tab that the lying title of a zone lies on: a flat plate in the corner of the floor, in the zone's own
+ * colour at the strength of its wall, see-through and never writing depth as the wall is. It lies between the
+ * floor and the words, leaves the pointer to the zone, and fades with the name where the name is handed over.
+ * Where the one rule of the plate answers none (geometry/zoneTab.ts) nothing is drawn, and the title is as it is
+ * with no word.
+ */
+function TabUnderTitle({ nodeId, kind, label, size, style, fill, opacity, signWidth = 0, maxWidth }: NodeLabelProps & { maxWidth: number }) {
+  const walls = useZoneWallsInUse()
+  // The name is turned back to lie level (NodeMesh.tsx), so the turn of its zone is asked of the stage. A shape that is leaving has no id here, and no tab.
+  const rotation = useShapeOnStage(nodeId ?? '', sameTurn)?.rotation
+  const variant = fontVariant(style.bold, style.italic)
+  const block = useMemo(() => layoutText(label, style.fontSize, maxWidth, variant, style.font), [label, style.fontSize, maxWidth, variant, style.font])
+  const frame = zoneFrame(kind, style)
+  const radius = radiusDrawn(kind, size, style)
+  const cut = cornerDrawn(kind, size, style)?.cut ?? false
+  const strength = zoneWallStrength(style.opacity)
+  const geometry = useMemo(() => {
+    if (rotation === undefined) return null
+    const tab = titleTab({ size, rotation, fontSize: style.fontSize, signWidth, radius, cut, lineWidth: style.strokeWidth, walls, frame }, block)
+    return tab && tabGeometry(tab, strength)
+  }, [size, rotation, style.fontSize, signWidth, radius, cut, style.strokeWidth, walls, frame, block, strength])
+  useEffect(() => () => geometry?.dispose(), [geometry])
+  const material = useRef<MeshStandardMaterial>(null)
+  // As much as the name: blended at every strength, so the material is see-through and writes no depth for good.
+  usePresencePaint((presence) => {
+    if (material.current) material.current.opacity = opacity * presence
+  })
+  if (!geometry) return null
+  return (
+    <mesh name={TITLE_TAB} geometry={geometry} position={[0, size.height + LABEL_LIFT - PLATE_UNDER, 0]} rotation={FLAT} renderOrder={ZONE_TAB.order} raycast={noRaycast}>
+      <meshStandardMaterial ref={material} color={fill} vertexColors roughness={1} metalness={0} transparent opacity={opacity} depthWrite={false} />
+    </mesh>
+  )
+}
+
 /** How wide the words on this shape's tag may run. */
 function tagWidthOf({ placement, size, style }: NodeLabelProps): number {
   return tagWidth(placement, size, style.fontSize)
@@ -615,7 +689,8 @@ function Caption(props: NodeLabelProps) {
 
 /**
  * A zone's title, inside its north-west corner. Where the floor of the zone draws a picture the title lies on a
- * plate with no edge, in the colour of the canvas that its ink is read against, as solid as the title is.
+ * plate with no edge, in the colour of the canvas that its ink is read against, as solid as the title is. On a
+ * floor with no picture, a zone whose style says so lays its title on a tab; under a picture the plate stays.
  */
 function CornerTitle(props: NodeLabelProps) {
   const { kind, label, size, style, color, opacity, picture, canvas } = props
@@ -636,17 +711,24 @@ function CornerTitle(props: NodeLabelProps) {
       pickable
     />
   )
+  // One plate under a title, never two: the plate over a picture, or the tab.
+  const plate =
+    picture !== undefined ? (
+      canvas !== undefined && <PlateOnPicture {...props} picture={picture} at={at} fromCorner edge={0} fill={canvas} fontSize={style.fontSize} maxWidth={corner.width} />
+    ) : (
+      titleOnTab(kind, style) && <TabUnderTitle {...props} maxWidth={corner.width} />
+    )
   return handedOver(
     props,
     style.fontSize,
     true,
-    picture === undefined || canvas === undefined ? (
-      title
-    ) : (
+    plate ? (
       <>
-        <PlateOnPicture {...props} picture={picture} at={at} fromCorner edge={0} fill={canvas} fontSize={style.fontSize} maxWidth={corner.width} />
+        {plate}
         {title}
       </>
+    ) : (
+      title
     ),
   )
 }
