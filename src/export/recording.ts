@@ -12,7 +12,7 @@ import { loadPlateFonts } from '../scene/factory/plate'
 import { picturesOnTheirWay } from '../scene/nodes/imageTextures'
 import type { Hover } from '../store/canvasToolsHidden'
 import { useUI } from '../store/uiStore'
-import { MODES, RECORDINGS_COMMAND } from '../ui/modes/words'
+import { MODES, RECORD_TAKE, RECORDINGS_COMMAND } from '../ui/modes/words'
 import { NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, STAGE_IS_HELD } from '../ui/record/recordWords'
 import type { CaptureSession, PixelSize } from './capture'
 import { downloadBlob, exportFileName } from './download'
@@ -194,7 +194,7 @@ const OPENS_THE_LIST = 'help.palette'
  * film says what was done to the drawing; the one that cancels; and the one that opens the list of commands,
  * since the row that is chosen there follows it and is said.
  */
-const saysNothing = (id: string): boolean => id === MODES.record.command || id === RECORDINGS_COMMAND.command || id === CANCELS || id === OPENS_THE_LIST
+const saysNothing = (id: string): boolean => id === MODES.record.command || id === RECORD_TAKE.command || id === RECORDINGS_COMMAND.command || id === CANCELS || id === OPENS_THE_LIST
 
 /**
  * What a label says of a command: its title and its group as the table of commands has them now. Null for an id

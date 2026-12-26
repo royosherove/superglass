@@ -34,7 +34,7 @@ function read(raw: Record<string, unknown>): { style: Pick<NodeStyle, 'inks'>; r
   return { style, refused: fields.refused }
 }
 
-const SENTENCE = '"style.inks" must be "shell", "none" or null.'
+const SENTENCE = '"style.inks" must be "shell", "code", "none" or null.'
 
 describe('the inks of the label of one shape as an operation writes them', () => {
   it('lays the word shell as it is written', () => {

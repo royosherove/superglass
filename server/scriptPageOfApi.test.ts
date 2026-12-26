@@ -67,10 +67,10 @@ describe('the part of docs/api.md on a video made by a script', () => {
     for (const first of ['| `mp4`, `webm`, `gif` |', '| `recording` |']) expect(rows.find((row) => row.startsWith(first))).toContain(`(#${anchorOf(HEADING)})`)
   })
 
-  it('says of a kept recording alone that its film takes take and timeout and no other option', () => {
+  it('says of a kept recording alone that its film takes take, timeout and the three ticks and no other option', () => {
     const row = read(PAGE).split('\n').find((line) => line.startsWith('| `recording` |')) ?? ''
-    expect(row).not.toContain('The film takes `take` and `timeout` and no other option.')
-    expect(row).toContain('The film of a kept recording takes `take` and `timeout` and no other option.')
+    expect(row).not.toContain('The film takes `take`')
+    expect(row).toContain('The film of a kept recording takes `take`, `timeout`, `pointer`, `canvasTools` and `labels`, and no other option.')
   })
 
   it('says each bound of one script with the number of the code', () => {
@@ -80,13 +80,13 @@ describe('the part of docs/api.md on a video made by a script', () => {
 
   it('has no number in its table of bounds that the code does not hold', () => {
     const table = cut(PART, '| A script may hold |', '\n\n')
-    const held = [SCRIPT_BOUNDS.seconds, SCRIPT_BOUNDS.gifSeconds, SCRIPT_BOUNDS.steps, SCRIPT_BOUNDS.actions, MAX_UI_ACTIONS, SCRIPT_BOUNDS.bytes / (1024 * 1024), SCRIPT_BOUNDS.depth, SCRIPT_BOUNDS.ids, SCRIPT_BOUNDS.labelReads, REST.mostMs / 1000, givesUpAfter(undefined, true) / 60_000]
+    const held = [SCRIPT_BOUNDS.seconds, SCRIPT_BOUNDS.gifSeconds, SCRIPT_BOUNDS.steps, SCRIPT_BOUNDS.actions, MAX_UI_ACTIONS, SCRIPT_BOUNDS.bytes / (1024 * 1024), SCRIPT_BOUNDS.depth, SCRIPT_BOUNDS.ids, SCRIPT_BOUNDS.labelReads, SCRIPT_BOUNDS.goingsIn, REST.mostMs / 1000, givesUpAfter(undefined, true) / 60_000]
     const numbers = (table.match(/\d[\d,]*/g) ?? []).map((number) => Number(number.replaceAll(',', '')))
     expect(numbers.length).toBeGreaterThanOrEqual(held.length)
     expect(numbers.filter((number) => !held.includes(number))).toEqual([])
   })
 
-  it('names the four kinds of view command that a script takes, and no other kind', () => {
+  it('names the kinds of view command that a script takes, and no other kind', () => {
     expect(kindsNamed(PART)).toEqual(TAKEN)
   })
 
@@ -120,7 +120,7 @@ describe('each refusal that docs/api.md quotes of a script is what is answered, 
 
   it('400 by a server on this computer: a kind that is not taken, a take beside the script, another option, no recording, a script that is too large', async () => {
     const tooLarge = [{ at: 0, actions: [{ type: 'showAll', note: 'x'.repeat(SCRIPT_BOUNDS.bytes) }] }]
-    expect(await answered({ what: 'recording', script: [{ at: 0, actions: [{ type: 'toast', message: 'Fresh bread' }] }] })).toEqual({ status: 400, says: quoted('steps[0]: actions[0] (toast): a script takes the view commands view, showOnly, showAll and focusLayers, and no other kind.') })
+    expect(await answered({ what: 'recording', script: [{ at: 0, actions: [{ type: 'toast', message: 'Fresh bread' }] }] })).toEqual({ status: 400, says: quoted('steps[0]: actions[0] (toast): a script takes the view commands view, showOnly, showAll, focusLayers, openDiagram and closeDiagram, and no other kind.') })
     expect(await answered({ what: 'recording', script: ONE_STEP, take: 'any' })).toEqual({ status: 400, says: quoted('A film is of a kept recording ("options.take") or of a script ("options.script"): leave one of the two out.') })
     expect(await answered({ what: 'recording', script: ONE_STEP, mode: '2d' })).toEqual({ status: 400, says: quoted('A film of a script shows what its steps do: leave "options.mode" out.') })
     expect(await answered({ what: 'recording', script: ONE_STEP, width: 800 })).toEqual({ status: 400, says: quoted('A film of a script shows what its steps do: leave "options.width" out, and send the size of the video as "options.viewport" with "width" and "height".') })

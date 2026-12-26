@@ -34,6 +34,7 @@ import { isLayerInert, isNodeShown } from '../../store/selectors'
 import { leanInUse } from '../../store/shellChoice'
 import { useDoc } from '../../store/docStore'
 import { BACK_NOTHING } from '../../lanes/words'
+import { takeIsShown, useTake } from '../../record/takeSession'
 import { reachShownBy } from '../../scene/reach/shownReach'
 import { workCanBeShown } from '../../ui/agentSign/tail'
 import { memoryId, placesFor } from '../../ui/lanes/memory'
@@ -41,6 +42,7 @@ import { copyInFront } from '../../ui/linked/opened'
 import { flagsOf } from '../../store/flags'
 import { breakpointsNow, useRunDebug } from '../../store/runDebug'
 import { useUI } from '../../store/uiStore'
+import { RECORD_TAKE_IN_HAND, RECORD_TAKE_SHOWN, RECORD_TAKE_WITH_RECORD } from '../../ui/modes/words'
 import { isBoundary } from '../../threats/boundaries'
 import { isBoundaryLine } from '../../threats/lines'
 import { hiddenHomeLoopTrip, homeLoopsOf, homeLoopWide } from '../../model/homeLoop'
@@ -455,6 +457,10 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^Record belongs to the Basic interface$/, inFactory],
   [/^Turn Record on to see its recordings$/, () => !useUI.getState().record],
   [/^Recordings are kept when .+ runs from its own server on this computer$/, () => useUI.getState().record],
+  // “Start or stop recording” (./modes.ts) where Record is on in Basic or could be: the tab is off, a take rests in hand, or the take is played or its video is made.
+  [new RegExp(`^${RECORD_TAKE_WITH_RECORD}$`), () => !useUI.getState().record],
+  [new RegExp(`^${RECORD_TAKE_IN_HAND}$`), () => useTake.getState().phase === 'taken'],
+  [new RegExp(`^${RECORD_TAKE_SHOWN}$`), takeIsShown],
   [/^This belongs to the AI factory interface$/, () => !inFactory()],
   [/^Go to Story first( \(.+\))?$/, () => inFactory() && ui().factoryView !== 'story'],
   [/^This is the fastest a scenario plays$/, () => inFactory() && useRun.getState().speed === RUN_SPEEDS.at(-1)],

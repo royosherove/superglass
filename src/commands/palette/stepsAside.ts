@@ -1361,6 +1361,15 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: '"azure ex" begins a word of the name of Azure Data Explorer, which led for those letters before the shape Azure ExpressRoute came, in Basic too, and it begins the name of that shape. The older shape keeps its row while the letters fit both names and the new one stands right under it; from "azure expr" on, Azure ExpressRoute leads.',
   },
   {
+    aside: 'insert.concept.gcp-cloud-kms',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['kms'],
+    inBasicToo: true,
+    underRowsThatWait: true,
+    why: '"kms" is the last word of the label of the shape Cloud KMS of Google Cloud and the whole label of the Key Management Service of AWS, which was the first row that could run for that word before the shape came, in Basic too under a command that waits for a selection: that row is the first that can run again and the shape stands right under it, and "cloud kms" leads with Cloud KMS.',
+  },
+  {
     aside: 'insert.concept.ingestion-job',
     for: 'insert.concept.aws-res-redshift-streaming-ingestion',
     when: 'whether or not the other can run',
@@ -2178,5 +2187,10 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     commands: ['view.stopMoving'],
     words: ['moving', 'pulsing', 'glow', 'glows'],
     why: 'The command that holds the moving dashes and the pulsing glows of the page still has a title that begins with "Stop": by it the command stood second for "stop", above the two rows that stood under the command that stops the agent, in Basic above the command that stops the data flow, and third for "sto". A new command takes no row from a typing that led before it came: it stands behind until "moving", "pulsing", "glow" or "glows" is typed whole, so "stop moving", "moving" and its title lead with it.',
+  },
+  {
+    commands: ['view.record.take'],
+    words: ['record', 'recording'],
+    why: 'The command that starts and stops a recording has a title that begins with "Start" and holds "stop": by it the command led "start" in Basic, greyed, where the new chat with the agent led, stood among the first rows of "start view", and stood third for "stop", above the setting of scrolling. It stands behind until "record" or "recording" is typed.',
   },
 ]

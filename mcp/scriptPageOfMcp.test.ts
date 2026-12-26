@@ -69,7 +69,7 @@ describe('what docs/mcp.md says of a video made by a script', () => {
     for (const said of [SAID_OF_BOUNDS.seconds, SAID_OF_BOUNDS.gifSeconds, SAID_OF_BOUNDS.text]) expect(WORDS).toContain(said)
   })
 
-  it('names the four kinds of view command that a script takes, and no other kind', () => {
+  it('names the kinds of view command that a script takes, and no other kind', () => {
     expect(kindsNamed(WORDS)).toEqual(TAKEN)
   })
 

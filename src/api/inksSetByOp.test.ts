@@ -12,7 +12,7 @@ import { refusal } from './testing/refusal'
  */
 
 const TERMINAL = 'text-blocks-terminal'
-const SENTENCE = 'must be "shell", "none" or null.'
+const SENTENCE = 'must be "shell", "code", "none" or null.'
 
 /** A new Terminal `term`, which says shell as its file does, a mono note `inked` that says shell already, and a box that says no inks. */
 function drawing(): ArchDocument {

@@ -6,10 +6,10 @@ import type { IconMode, LabelMode, NodeItem, ShapeFont } from '../../model/types
 import { SELECT_FIRST as SELECT_ANY_FIRST } from '../explain/words'
 import { SELECT_FIRST } from '../moveInto/words'
 import { LOOKS_ASKED } from '../../look/kept'
-import { SHELL_INKS } from '../../look/labelInks'
+import { CODE_INKS } from '../../look/labelInks'
 import { useDoc } from '../../store/docStore'
 import { drawingLook, layDrawingLook } from './drawingLook'
-import { clearLabelModes, drawingHasIcons, layFont, layIconMode, layInks, layLabelMode, layPrompt, selectedFontTakers, selectedIcons, selectedInksHolders, selectedMonoWords, selectedPromptHolders, selectedZones, shapesWithOwnLabel, terminalPrompt, toggleZoneTitleTab, zoneTitlesOnTab } from './edits'
+import { clearLabelModes, drawingHasIcons, inksByKind, layFont, layIconMode, layInksByKind, layLabelMode, layOneInk, layPrompt, selectedFontTakers, selectedIcons, selectedInksHolders, selectedMonoWords, selectedPromptHolders, selectedZones, shapesWithOwnLabel, terminalPrompt, toggleZoneTitleTab, zoneTitlesOnTab } from './edits'
 import { INKS_HINTS, INKS_TITLES, LABEL_HINTS, LABELS_AS_DRAWING, labelTitle, LOOK_HINTS, lookTitle, NO_LABEL_OF_ITS_OWN, NO_MONO_WORDS, NO_ZONE_SELECTED, PROMPT_HINTS, promptTitle, ZONE_TITLE_HINT, ZONE_TITLE_ON_TAB } from './words'
 
 /**
@@ -23,9 +23,10 @@ import { INKS_HINTS, INKS_TITLES, LABEL_HINTS, LABELS_AS_DRAWING, labelTitle, LO
  * off that line. None is offered for every shape whose style says a prompt, whatever its font. One undo step each.
  *
  * "Colours: By kind" and "Colours: One", beside them: the words of each selected text or note in the monospace
- * font as the lines of a shell, each command in the colour of the text with its sign in an accent ink and each
- * answer in a softer ink; and in one colour again. One is offered for every shape whose style says inks, whatever
- * its font. One undo step each.
+ * font in the inks of its kind, and in one colour again. A Code block gets each comment, each quoted text and
+ * each number in an ink of its own; a Terminal and every other shape get the lines of a shell, each command in
+ * the colour of the text with its sign in an accent ink and each answer in a softer ink. One is offered for
+ * every shape whose style says inks, whatever its font. One undo step each.
  *
  * "Icons in one colour" and "Icons as made", beside them: the selected shapes that are drawn as an icon (a tile
  * of a shape theme, a maker's picture, a picture of one's own) with their sign in one ink on the shape's own
@@ -107,6 +108,15 @@ function promptRows(): CommandDef[] {
 
 const INKS_KEYWORDS = 'inks ink syntax'
 
+/** True where there are shapes and each says the inks of its kind. */
+const inksAreByKind = (nodes: readonly NodeItem[]): boolean => nodes.length > 0 && nodes.every((node) => node.style.inks === inksByKind(node))
+
+/** The second line of the row By kind: the rule of code while every shape that the row is for gets it, else the rule of a shell. */
+const byKindHint = (): string => {
+  const nodes = selectedMonoWords()
+  return nodes.length > 0 && nodes.every((node) => inksByKind(node) === CODE_INKS) ? INKS_HINTS.byKindOfCode : INKS_HINTS.byKind
+}
+
 /** The two rows of the colours of a label: the one that holds for every shape they are for is ticked. */
 function inksRows(): CommandDef[] {
   return [
@@ -115,17 +125,17 @@ function inksRows(): CommandDef[] {
       title: INKS_TITLES.byKind,
       group: 'Style',
       keywords: INKS_KEYWORDS,
-      run: () => layInks(SHELL_INKS),
+      run: layInksByKind,
       enabled: () => selectedMonoWords().length > 0,
-      checked: () => allSay(selectedMonoWords(), 'inks', SHELL_INKS),
-      meta: { hint: INKS_HINTS.byKind, unavailable: monoWordsAwaited },
+      checked: () => inksAreByKind(selectedMonoWords()),
+      meta: { hint: byKindHint, unavailable: monoWordsAwaited },
     },
     {
       id: 'look.inks.none',
       title: INKS_TITLES.one,
       group: 'Style',
       keywords: `${INKS_KEYWORDS} off single`,
-      run: () => layInks(undefined),
+      run: layOneInk,
       enabled: () => selectedInksHolders().length > 0,
       checked: () => allSay(selectedInksHolders(), 'inks', undefined),
       meta: { hint: INKS_HINTS.one, unavailable: monoWordsAwaited },

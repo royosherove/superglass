@@ -9,6 +9,7 @@ import { baseOf, boxOfModel, solidOf } from '../solid/solid'
 import { readFileRef, readShapeFile } from '../files/refs'
 import { entryOf, readFiles, type FileTable } from '../files/table'
 import { GLOW_BOUNDS } from '../look/glow'
+import { INKS_DRAWN } from '../look/labelInks'
 import {
   ARROW_HEADS,
   COMPARISONS,
@@ -1254,7 +1255,7 @@ export const cornerWord: Coerce<string> = (value) =>
 export const inksWord: Coerce<string | undefined> = (value) =>
   typeof value === 'string' && isThemeId(value)
     ? { ok: true, value: saysNoStyleWord(value) ? undefined : value }
-    : { ok: false, note: `was ${describe(value)}, not a word for the inks of a label like "shell"` }
+    : { ok: false, note: `was ${describe(value)}, not a word for the inks of a label like ${INKS_DRAWN.map((word) => `"${word}"`).join(' or ')}` }
 
 /** The prompt of a shape (./prompt.ts), as written or not at all: nothing is cut or cleaned into one, since half a sign is another sign. */
 const promptWord: Coerce<string> = (value) => (isPrompt(value) ? { ok: true, value } : { ok: false, note: `was ${describe(value)}, not a prompt of ${PROMPT_IS}, like "$"` })

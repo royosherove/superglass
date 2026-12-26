@@ -229,6 +229,21 @@ describe('the tick Pointer', () => {
     expect(useRecordingEntry.getState().pointer).toBeNull()
   })
 
+  it('is kept by the browser the moment it is turned, as a saving keeps it: on by its word and off by leaving it out, beside the kind and the size that were kept', () => {
+    useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd' })
+    useRecordingEntry.getState().setPointer(true)
+    expect(useExportSettings.getState().recording).toEqual({ kind: 'gif', size: 'fullHd', pointer: true })
+    useRecordingEntry.getState().setPointer(false)
+    expect(JSON.stringify(useExportSettings.getState().recording)).toBe(JSON.stringify({ kind: 'gif', size: 'fullHd' }))
+  })
+
+  it('stands as it was turned in a window that closed without a saving: the next window opens on it', () => {
+    useRecordingEntry.getState().setPointer(true)
+    useRecordingEntry.getState().rest()
+    const { pointer: ticked } = useRecordingEntry.getState()
+    expect([ticked, pointerShown(ticked, useExportSettings.getState().recording.pointer)]).toEqual([null, true])
+  })
+
   it('goes into the film of a take that holds a pointer, on or off, and the browser keeps it with the kind and the size', async () => {
     const asked = saves()
     inHand(POINTED)
@@ -262,7 +277,7 @@ describe('the tick Pointer', () => {
   it('is no part of the film of a take that holds no pointer, and what the browser kept of it stays', async () => {
     const asked = saves()
     useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd', pointer: true })
-    useRecordingEntry.getState().setPointer(false)
+    useRecordingEntry.setState({ pointer: false })
     for (const take of [stillTake(BARE), { ...stillTake(BARE), pointer: [] }]) {
       inHand(take)
       await saveRecording({ kind: 'webm', size: 'recorded' })
@@ -320,6 +335,16 @@ describe('the tick Grid', () => {
     expect(useRecordingEntry.getState().canvasTools).toBeNull()
   })
 
+  it('is kept by the browser the moment it is turned, as a saving keeps it, and stands in the next window after one that closed without a saving', () => {
+    useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd' })
+    useRecordingEntry.getState().setCanvasTools(true)
+    expect(useExportSettings.getState().recording).toEqual({ kind: 'gif', size: 'fullHd', canvasTools: true })
+    useRecordingEntry.getState().rest()
+    expect(gridShown(useRecordingEntry.getState().canvasTools, useExportSettings.getState().recording.canvasTools)).toBe(true)
+    useRecordingEntry.getState().setCanvasTools(false)
+    expect(JSON.stringify(useExportSettings.getState().recording)).toBe(JSON.stringify({ kind: 'gif', size: 'fullHd' }))
+  })
+
   it('goes into the film where it is on, and the browser keeps it with the kind and the size: the next window is on it', async () => {
     const asked = saves()
     inHand(BOTH)
@@ -353,7 +378,7 @@ describe('the tick Grid', () => {
   it('is offered alone for a take with a grid and no pointer: the saving keeps it and leaves what the browser held of the pointer', async () => {
     const asked = saves()
     useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd', pointer: true })
-    useRecordingEntry.getState().setPointer(false)
+    useRecordingEntry.setState({ pointer: false })
     useRecordingEntry.getState().setCanvasTools(true)
     inHand(GRID_ALONE)
     await saveRecording({ kind: 'webm', size: 'recorded' })
@@ -364,7 +389,7 @@ describe('the tick Grid', () => {
   it('is no part of the film of a take whose drawing never showed its grid, and what the browser held of it stays', async () => {
     const asked = saves()
     useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd', canvasTools: true })
-    useRecordingEntry.getState().setCanvasTools(false)
+    useRecordingEntry.setState({ canvasTools: false })
     inHand(POINTER_ALONE)
     await saveRecording({ kind: 'webm', size: 'recorded' })
     expect(asked).toEqual([{ kind: 'webm', size: 'recorded', pointer: false }])
@@ -631,7 +656,7 @@ describe('the tick Phase name', () => {
     it('is not offered where the commands of the take say nothing: a hidden one and one that the table does not know', async () => {
       const asked = saves()
       inHand({ ...UNNAMED, commands: [...chosen('yard.inner'), ...chosen('yard.gone')] })
-      useRecordingEntry.getState().setLabels(true)
+      useRecordingEntry.setState({ labels: true })
       await saveRecording({ kind: 'gif', size: 'recorded' })
       expect(asked).toEqual([{ kind: 'gif', size: 'recorded' }])
       expect(kept().labels).toBeUndefined()
@@ -647,6 +672,21 @@ describe('the tick Phase name', () => {
     expect(useRecordingEntry.getState().labels).toBe(true)
     useRecordingEntry.getState().rest()
     expect(useRecordingEntry.getState().labels).toBeNull()
+  })
+
+  it('is kept by the browser the moment it is turned, as a saving keeps it: on by its word and off by leaving it out, beside the kind and the size that were kept', () => {
+    useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd' })
+    useRecordingEntry.getState().setLabels(true)
+    expect(useExportSettings.getState().recording).toEqual({ kind: 'gif', size: 'fullHd', labels: true })
+    useRecordingEntry.getState().setLabels(false)
+    expect(JSON.stringify(useExportSettings.getState().recording)).toBe(JSON.stringify({ kind: 'gif', size: 'fullHd' }))
+  })
+
+  it('stands as it was turned in a window that closed without a saving: the next window opens on it', () => {
+    useRecordingEntry.getState().setLabels(true)
+    useRecordingEntry.getState().rest()
+    const { labels: ticked } = useRecordingEntry.getState()
+    expect([ticked, labelsShown(ticked, useExportSettings.getState().recording.labels)]).toEqual([null, true])
   })
 
   it('goes into the film where it is on and is no word of a film where it is off, and the browser keeps it with the kind and the size: the next window is on it', async () => {
@@ -688,7 +728,7 @@ describe('the tick Phase name', () => {
     expect(JSON.stringify(kept())).toBe(JSON.stringify({ kind: 'gif', size: 'fullHd', labels: true }))
   })
 
-  it('stands after the two ticks that were there, which keep their words: the film and the browser hold Pointer, then the tools of the canvas, then the phase name', async () => {
+  it('stands after the two ticks that were there, which keep their words: the film holds Pointer, then the tools of the canvas, then the phase name, and the browser keeps the three', async () => {
     const asked = saves()
     inHand(NAMED_AND_POINTED)
     expect([POINTER_TICK, toolsTickSays(true, false)?.word, labelsTickSays(true, false)?.word]).toEqual(['Pointer', 'Grid', 'Phase name'])
@@ -697,7 +737,7 @@ describe('the tick Phase name', () => {
     useRecordingEntry.getState().setLabels(true)
     await saveRecording({ kind: 'gif', size: 'recorded' })
     const all = JSON.stringify({ kind: 'gif', size: 'recorded', pointer: true, canvasTools: true, labels: true })
-    expect([JSON.stringify(asked[0]), JSON.stringify(kept())]).toEqual([all, all])
+    expect([JSON.stringify(asked[0]), kept()]).toEqual([all, JSON.parse(all)])
   })
 
   it('is named by what it writes, and by none of its three words, in the sentence of a browser that cannot write into a film', () => {

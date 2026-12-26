@@ -305,21 +305,45 @@ describe('the slides of the examples that are shown in parts', () => {
   })
 
   // And a label that was on no slide of the shape pack ("link 10", on a connector a person had drawn): its
-  // place lay between the frames of two parts. Incoming email to Windsurf is such a connector there.
+  // place lay between the frames of two parts. The row draws such a connector between two shapes that it
+  // chooses from the plan of the example as it is: two shapes of two parts that stand on one level, the
+  // middle between them in no part's frame; of those pairs, the first whose label stands in no part's frame.
   it('keeps the label of a connector whose label lies between the parts, on one of its stretches', () => {
-    const slides = slidesOf('factory-pack', (doc) => {
-      expect(doc.nodes.n_incoming_email).toBeDefined()
-      expect(doc.nodes.n_windsurf).toBeDefined()
-      const edge = createEdge({ id: 'e_link10', source: 'n_incoming_email', target: 'n_windsurf', label: 'link 10' })
-      doc.edges[edge.id] = edge
-    }).filter(({ plan }) => /\(part \d+ of \d+\)$/.test(plan.title))
-    const whole = slides[0].from.find((connector) => connector.id === 'e_link10')
-    expect(whole?.label?.text).toBe('link 10')
+    const inParts = (slides: ReturnType<typeof slidesOf>) => slides.filter(({ plan }) => /\(part \d+ of \d+\)$/.test(plan.title))
     const inFrame = (plan: PagePlan, at: { x: number; y: number }) => {
       const { x, y, width, height } = plan.flat.bounds
       return at.x >= x && at.x <= x + width && at.y >= y && at.y <= y + height
     }
+    const linked = (source: string, target: string) =>
+      inParts(
+        slidesOf('factory-pack', (doc) => {
+          const edge = createEdge({ id: 'e_link10', source, target, label: 'link 10' })
+          doc.edges[edge.id] = edge
+        }),
+      )
+    const parts = inParts(slidesOf('factory-pack'))
+    const shapes = parts.map(({ plan }) => plan.flat.layers.flatMap((layer) => layer.shapes))
+    const between = shapes.flatMap((ofOne, at) =>
+      shapes.slice(at + 1).flatMap((ofAnother) =>
+        ofOne.flatMap((a) =>
+          ofAnother
+            .filter((b) => b.id !== a.id && Math.abs(a.cy - b.cy) < 1 && !parts.some(({ plan }) => inFrame(plan, { x: (a.cx + b.cx) / 2, y: a.cy })))
+            .map((b) => [a.id, b.id] as const),
+        ),
+      ),
+    )
+    let slides: ReturnType<typeof slidesOf> = []
+    for (const [source, target] of between) {
+      const drawn = linked(source, target)
+      const label = drawn[0]?.from.find((connector) => connector.id === 'e_link10')?.label
+      if (!label || drawn.some(({ plan }) => inFrame(plan, label))) continue
+      slides = drawn
+      break
+    }
     // The case: where the label stands on the whole diagram is in no part's frame.
+    expect(slides.length, 'no two shapes of the example make the case').toBeGreaterThan(1)
+    const whole = slides[0].from.find((connector) => connector.id === 'e_link10')
+    expect(whole?.label?.text).toBe('link 10')
     expect(slides.filter(({ plan }) => inFrame(plan, whole!.label!))).toEqual([])
     const pieces = slides.flatMap(({ plan }) => connectorsOf(plan.flat).filter((piece) => piece.id === 'e_link10').map((piece) => ({ plan, piece })))
     // It runs through more than one part, and one of its stretches carries the label, inside that part's frame.

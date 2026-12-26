@@ -116,6 +116,7 @@ export const MAKER_SHAPES: readonly { id: string; name: string; twin: string | n
   { id: 'gcp-cloud-interconnect', name: 'Google Cloud Interconnect', twin: 'aws-direct-connect' },
   { id: 'gcp-cloud-vpn', name: 'Google Cloud VPN', twin: 'aws-site-to-site-vpn' },
   { id: 'gcp-secret-manager', name: 'Google Cloud Secret Manager', twin: 'aws-secrets-manager' },
+  { id: 'gcp-cloud-kms', name: 'Google Cloud KMS', twin: 'aws-key-management-service' },
 ]
 
 /**

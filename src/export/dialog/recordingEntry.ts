@@ -1,22 +1,16 @@
 import { create } from 'zustand'
-import { holdsPointer } from '../../record/pointerMark'
-import type { Take } from '../../record/take'
-import { takeShowsHover } from '../../record/takeHover'
-import { takeShowsSelected } from '../../record/takeSelected'
 import { saveTake, stopTake, useTake } from '../../record/takeSession'
 import { useUI } from '../../store/uiStore'
 import { SAVING, VIDEO_HOLDS } from '../../ui/record/recordWords'
 import type { PixelSize } from '../capture'
-import { holdsCommand, holdsLabel } from '../filmLabel'
 import { FORMAT_NAME } from '../filmLimits'
 import type { ExportFormat } from '../index'
-import { commandSaid, planTakeFilm, TAKE_KINDS, takeRefused } from '../recording'
+import { planTakeFilm, TAKE_KINDS, takeRefused } from '../recording'
 import type { TakeFilmChoice, TakeFilmSize } from '../recording'
 import type { VideoFormat } from '../video'
 import { useExportRun } from './run'
 import { clipLength, useExportSettings } from './settings'
-import { takeShowsCube } from './takeCube'
-import { takeShowsGrid } from './takeGrid'
+import { takeHasCube, takeHasGrid, takeHasHover, takeHasSelected, takeHasTools, takeHoldsCommand, takeHoldsPhase, takeHoldsPointer, takeHoldsWords } from './takeTicks'
 
 /**
  * "The recording" in the Export window: the take of Record that is held, as a film (../recording.ts). The entry
@@ -27,9 +21,11 @@ import { takeShowsGrid } from './takeGrid'
  * command was chosen: Phase name, Commands, or Phase name and commands. A tick is offered only for what a film
  * of the take can show, and the words under the ticks say what the video holds and why a tick is missing.
  *
- * What is picked here is the window's until the press that saves: that press keeps the kind, the size and the
- * ticks that are offered in the browser with the other choices of the window (`recording` of settings.ts), and
- * the next window opens on them.
+ * The kind and the size are the window's until the press that saves: that press keeps them and the ticks that
+ * are offered in the browser with the other choices of the window (`recording` of settings.ts), and the next
+ * window opens on them. A tick is kept there the moment it is turned (`keepTick`): the next window opens on it
+ * also where this one closed without a saving, and a look at the take shows its marks by the tick Pointer and
+ * the tick of the labels (src/ui/record/LookMarks.tsx).
  * Until a kind is picked the window is on the kept one where it can be made, else on the first that can.
  *
  * The film is the one export that runs (./run.ts): the window draws its bar and its Cancel as for every export.
@@ -42,11 +38,11 @@ interface RecordingEntry {
   kind: VideoFormat | null
   /** The size picked in this window; null until one is. */
   size: TakeFilmSize | null
-  /** Whether the film shows the pointer, as ticked in this window; null until it is. */
+  /** Whether the film shows the pointer, as ticked in this window; null until it is. The browser keeps it as it is turned. */
   pointer: boolean | null
-  /** Whether the film shows the tools that lie in the canvas, as the tick Grid stands in this window; null until it is turned. */
+  /** Whether the film shows the tools that lie in the canvas, as the tick Grid stands in this window; null until it is turned. The browser keeps it as it is turned. */
   canvasTools: boolean | null
-  /** Whether the film writes labels, as the tick of the labels stands in this window; null until it is turned. */
+  /** Whether the film writes labels, as the tick of the labels stands in this window; null until it is turned. The browser keeps it as it is turned. */
   labels: boolean | null
   take: () => void
   letGo: () => void
@@ -62,15 +58,21 @@ interface RecordingEntry {
 
 const AT_REST = { inHand: false, kind: null, size: null, pointer: null, canvasTools: null, labels: null } as const
 
+/** The browser keeps a tick as it was turned, in the form of a saving: on by its word, off by leaving it out. */
+function keepTick(tick: 'pointer' | 'canvasTools' | 'labels', on: boolean): void {
+  const settings = useExportSettings.getState()
+  settings.keepRecording({ ...settings.recording, [tick]: on || undefined })
+}
+
 export const useRecordingEntry = create<RecordingEntry>()((set) => ({
   ...AT_REST,
   take: () => set({ inHand: true }),
   letGo: () => set({ inHand: false }),
   pick: (format) => set((s) => ({ kind: TAKE_KINDS.find((kind) => kind === format) ?? s.kind })),
   setSize: (size) => set({ size }),
-  setPointer: (pointer) => set({ pointer }),
-  setCanvasTools: (canvasTools) => set({ canvasTools }),
-  setLabels: (labels) => set({ labels }),
+  setPointer: (pointer) => (keepTick('pointer', pointer), set({ pointer })),
+  setCanvasTools: (canvasTools) => (keepTick('canvasTools', canvasTools), set({ canvasTools })),
+  setLabels: (labels) => (keepTick('labels', labels), set({ labels })),
   rest: () => set(AT_REST),
 }))
 
@@ -199,33 +201,6 @@ export const gridShown: typeof pointerShown = pointerShown
 
 /** Whether the film writes labels: their tick stands by the same rule. */
 export const labelsShown: typeof pointerShown = pointerShown
-
-/** True where the take in hand holds where the pointer went: only then is the tick offered. */
-const takeHoldsPointer = (take: Take | null): boolean => take !== null && holdsPointer(take)
-
-/** True where the drawing of the take in hand showed its grid. */
-const takeHasGrid = (take: Take | null): boolean => take !== null && takeShowsGrid(take)
-
-/** True where the take in hand holds a selected shape or connector. */
-const takeHasSelected = (take: Take | null): boolean => take !== null && takeShowsSelected(take)
-
-/** True where the take in hand holds a shape or a connector that was under the pointer, or a picked loop. */
-const takeHasHover = (take: Take | null): boolean => take !== null && takeShowsHover(take)
-
-/** True where the take in hand stood in the 3D view, whose cube a film can show. */
-const takeHasCube = (take: Take | null): boolean => take !== null && takeShowsCube(take)
-
-/** True where a film of the take in hand can show a tool of the canvas: only then is their tick offered. */
-const takeHasTools = (take: Take | null): boolean => takeHasGrid(take) || takeHasSelected(take) || takeHasHover(take) || takeHasCube(take)
-
-/** True where a phase held the stage in the take in hand. */
-const takeHoldsPhase = (take: Take | null): boolean => take !== null && holdsLabel(take)
-
-/** True where the take in hand holds a command of which a label says the title. */
-const takeHoldsCommand = (take: Take | null): boolean => take !== null && holdsCommand(take, commandSaid)
-
-/** True where a film of the take in hand can write a label: only then is their tick offered. */
-const takeHoldsWords = (take: Take | null): boolean => takeHoldsPhase(take) || takeHoldsCommand(take)
 
 /** The tick Pointer as the window shows it; null where the take in hand holds no pointer: the tick is not offered for what no film can show. */
 export function usePointerTick(): boolean | null {

@@ -15,7 +15,7 @@ import type { RunningServer } from './app'
  * browser is asked.
  */
 
-const BATCHES_NOT_TAKEN = (step: number): string => `steps[${step}]: a step with "ops" is a batch of operations, and batches are not taken yet: a script takes the view commands view, showOnly, showAll and focusLayers.`
+const BATCHES_NOT_TAKEN = (step: number): string => `steps[${step}]: a step with "ops" is a batch of operations, and batches are not taken yet: a script takes the view commands view, showOnly, showAll, focusLayers, openDiagram and closeDiagram.`
 const TOO_DEEP = 'A script nests lists and objects 8 deep at the most, itself counted: its steps, their view commands, and what a view command holds.'
 const TOO_HEAVY = 'A script is 2 MB of text at the most.'
 

@@ -1,5 +1,6 @@
 import { currentDoc, selectedEdges, selectedNodes } from '../../commands/context'
 import { connectorsTakingFont, takesFont, takesIconMode } from '../../look/fields'
+import { INKS_DRAWN, SHELL_INKS } from '../../look/labelInks'
 import { createNode } from '../../model/defaults'
 import { promptSwapped } from '../../model/prompt'
 import type { ArchDocument, EdgeItem, IconMode, LabelMode, NodeItem, ShapeFont } from '../../model/types'
@@ -201,17 +202,29 @@ export function layPrompt(prompt: string | undefined): void {
 }
 
 /**
- * Lays inks on the labels of the selected texts and notes in the monospace font, or with none takes the inks
- * off every selected shape that says them. No label changes. ONE undo step; none where every one of them is so
- * already.
+ * The word that the row of the colours by kind lays on this shape: the one that the file of its own ready-made
+ * shape says for a new one, where this build draws that word (code on a Code block, shell on a Terminal); on
+ * every other shape the word of a shell.
  */
-export function layInks(inks: string | undefined): void {
-  const ids = (inks === undefined ? selectedNodes() : selectedMonoWords()).filter((node) => node.style.inks !== inks).map((node) => node.id)
-  if (ids.length === 0) return
+export function inksByKind(node: NodeItem): string {
+  const said = node.concept === undefined ? undefined : createNode({ concept: node.concept, layerId: node.layerId }).style.inks
+  return said !== undefined && INKS_DRAWN.includes(said) ? said : SHELL_INKS
+}
+
+/** Writes on each of these shapes the inks that `word` says for it, or takes them off where it says none. No label changes. ONE undo step; none where every one of them is so already. */
+function writeInks(nodes: readonly NodeItem[], word: (node: NodeItem) => string | undefined): void {
+  const turned = nodes.map((node) => [node, word(node)] as const).filter(([node, inks]) => node.style.inks !== inks)
+  if (turned.length === 0) return
   useDoc.getState().apply((draft) => {
-    for (const id of ids) {
+    for (const [{ id }, inks] of turned) {
       if (inks === undefined) delete draft.nodes[id].style.inks
       else draft.nodes[id].style.inks = inks
     }
   })
 }
+
+/** Lays on the label of each selected text or note in the monospace font the inks of its kind. */
+export const layInksByKind = (): void => writeInks(selectedMonoWords(), inksByKind)
+
+/** Takes the inks off every selected shape that says them. */
+export const layOneInk = (): void => writeInks(selectedNodes(), () => undefined)

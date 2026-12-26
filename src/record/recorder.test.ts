@@ -9,7 +9,7 @@ import type { CameraApi } from '../scene/bridge'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import type { UIState } from '../store/uiStore'
-import { MODES, RECORDINGS_COMMAND } from '../ui/modes/words'
+import { MODES, RECORD_TAKE, RECORDINGS_COMMAND } from '../ui/modes/words'
 import { beginTake, record } from './recorder'
 import { TAKE_GAP_MS, TAKE_MOST_MS } from './take'
 import type { Take } from './take'
@@ -604,7 +604,7 @@ describe('the hover in a take', () => {
 describe('the commands in a take', () => {
   let clock = 0
   let uninstall = (): void => {}
-  const RECORDS_OWN = [MODES.record.command, RECORDINGS_COMMAND.command]
+  const RECORDS_OWN = [MODES.record.command, RECORD_TAKE.command, RECORDINGS_COMMAND.command]
   const typed = ['t.letter', 't.capital', 't.digit', 't.mark', 't.blank']
   const mine = ['t.align', 't.tidy', 't.greyed', 't.inner', 't.chord', 't.out', 't.along', ...typed, ...RECORDS_OWN]
   /** A look `ms` after the press. */
@@ -700,7 +700,7 @@ describe('the commands in a take', () => {
     expect(taking.end().commands).toEqual([{ ms: 20, is: { id: 't.tidy', byKey: false } }])
   })
 
-  it('holds nothing of a command that could not run, of one that is hidden and of the two of Record itself', () => {
+  it('holds nothing of a command that could not run, of one that is hidden and of the three of Record itself', () => {
     const taking = beginTake(() => clock)
     for (const [at, id] of ['t.greyed', 't.nowhere', 't.inner', ...RECORDS_OWN].entries()) {
       runCommand(id)

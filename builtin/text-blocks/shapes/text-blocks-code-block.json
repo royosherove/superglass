@@ -4,7 +4,7 @@
   "group": "Architecture",
   "kind": "note",
   "plain": true,
-  "style": { "fill": "#dfe5ee", "font": "mono" },
+  "style": { "fill": "#dfe5ee", "font": "mono", "inks": "code" },
   "size": { "width": 420, "depth": 180 },
   "words": "snippet",
   "run": { "role": "none" },

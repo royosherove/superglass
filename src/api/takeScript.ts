@@ -1,15 +1,19 @@
-import type { ArchDocument } from '../model/types'
+import type { ArchDocument, DiagramContent } from '../model/types'
 import { writtenCounts } from '../model/validate'
 import { isRecord, OpError } from './fields'
 import { applyOps, MAX_OPS } from './ops'
-import { MAX_UI_ACTIONS, nameTables, resolveUiActions, UI_ACTION_TYPES, UiActionError } from './view'
-import type { NameTables, UiAction } from './view'
+import { MAX_UI_ACTIONS, nameTables, resolveUiActions, subDiagramById, UI_ACTION_TYPES, UiActionError } from './view'
+import type { NameTables, ResolveOptions, UiAction } from './view'
 
 /**
  * The reader of a script: a list of timed steps of view commands that a film is made of with no open tab. It
  * reads the whole list before anything is made and answers either one sentence of refusal or the script as the
  * page that films acts it. Each list of view commands goes through the one reader of view commands
  * (`resolveUiActions`), against the document that is handed in, which is not changed. Pure.
+ *
+ * A script begins at the main diagram. A step may go into the diagram inside a shape and come out of it: the
+ * reader of view commands says which diagrams the stage has gone into at the end of each list, and the next step
+ * is read against the diagram that the steps before it left on the stage.
  *
  * `readScript` takes steps of view commands alone. `readScriptWithBatches` also takes a step that holds a batch
  * of operations: it applies each batch by the one reader of operations (`applyOps`) on a working copy, reads
@@ -28,9 +32,11 @@ import type { NameTables, UiAction } from './view'
  * drawing of 2,000 shapes anew in each of 120 steps), and `labelReads`, the labels that are read to find its
  * names (about a second of reading). And `depth`, how deep its lists and objects lie in one another, the script
  * itself counted: a script needs 6 (the script, a step, its list of view commands, a view command, a rule or a
- * camera pose in it, a list in that), and two are left over.
+ * camera pose in it, a list in that), and two are left over. And `goingsIn`, the times that its view commands go
+ * into the diagram inside a shape: the page acts each as a cut and waits for the stage after it, and no step
+ * comes out more often than the steps before it went in.
  */
-export const SCRIPT_BOUNDS = { seconds: 120, gifSeconds: 60, steps: 120, actions: 600, bytes: 2 * 1024 * 1024, depth: 8, ids: 250_000, labelReads: 2_000_000 } as const
+export const SCRIPT_BOUNDS = { seconds: 120, gifSeconds: 60, steps: 120, actions: 600, bytes: 2 * 1024 * 1024, depth: 8, ids: 250_000, labelReads: 2_000_000, goingsIn: 100 } as const
 
 /**
  * What the steps with operations of one script may hold, beside the bounds of a script: such steps; the operations
@@ -83,8 +89,8 @@ export const SCRIPT_TAKES: Record<Kind, boolean> = {
   focusLayers: true,
   select: false,
   raiseLayer: false,
-  openDiagram: false,
-  closeDiagram: false,
+  openDiagram: true,
+  closeDiagram: true,
   openDrawing: false,
   open: false,
   toast: false,
@@ -107,6 +113,7 @@ const SAYS = {
   weight: `A script is ${SCRIPT_BOUNDS.bytes / MB} MB of text at the most.`,
   deep: `A script nests lists and objects ${SCRIPT_BOUNDS.depth} deep at the most, itself counted: its steps, their view commands, and what a view command holds.`,
   labels: (held: number): string => `A script reads ${SCRIPT_BOUNDS.labelReads} labels at the most to find what it names (a name that is no id is held against every shape, or every layer): this one reads ${held}. Name shapes and layers by their ids.`,
+  goingsIn: (held: number): string => `a script goes into a diagram ${SCRIPT_BOUNDS.goingsIn} times at the most: this one goes in ${held} times, and this is the first past ${SCRIPT_BOUNDS.goingsIn}.`,
   long: `The film of a script is ${SCRIPT_BOUNDS.seconds} seconds at the most, ${SCRIPT_BOUNDS.gifSeconds} as a gif.`,
   duration: '"duration" is the length of the film in seconds: a number above 0.',
   step: `a step holds ${A_STEP}, and nothing else.`,
@@ -118,6 +125,8 @@ const SAYS = {
   many: (held: number): string => `a step holds ${MAX_UI_ACTIONS} view commands at the most: this one holds ${held}.`,
   ids: (held: number): string => `the view commands of a script show, frame and focus ${SCRIPT_BOUNDS.ids} shapes and layers at the most in all: with this step they come to ${held}.`,
   kind: `${THE_KINDS}, and no other kind.`,
+  tab: '"tab" gives the diagram a tab on a page that a person looks at, and the page that films has none: leave "tab" out.',
+  besideOps: 'a script with a step of "ops" does not go into a diagram or out of one yet: leave out the steps with "ops", or this view command.',
   batchStep: 'a step with "ops" holds "at" (seconds from the start) and "ops" (a list of one operation or more), and nothing else.',
 } as const
 
@@ -268,9 +277,9 @@ const LISTS_OF_LAYERS = ['layers', 'hide', 'show'] as const
 /**
  * How many labels the reader of view commands reads to find the names of a script: a name that is the id of a
  * shape, or of a layer, is found by its id and reads none; any other is held against every shape, or every
- * layer, of the drawing. Counted on the script as it was sent: nothing is looked up.
+ * layer, of the diagram. Counted on the script as it was sent: nothing is looked up.
  */
-function labelsToRead(document: ArchDocument, sent: readonly StepAsSent[]): number {
+function labelsToRead(document: Pick<DiagramContent, 'nodes' | 'layers'>, sent: readonly StepAsSent[]): number {
   const layers = new Set<unknown>(document.layers.map((layer) => layer.id))
   const lists = [
     { keys: LISTS_OF_SHAPES, among: Object.keys(document.nodes).length, isId: (name: string): boolean => Object.hasOwn(document.nodes, name) },
@@ -307,13 +316,43 @@ function idsHandedOn(actions: UiAction[]): number {
 /** The kind of a view command where it is a kind that the app has; else undefined, whatever was sent. */
 const kindOf = (action: unknown): Kind | undefined => (isRecord(action) && typeof action.type === 'string' && Object.hasOwn(SCRIPT_TAKES, action.type) ? (action.type as Kind) : undefined)
 
-/** The refusal of the view commands of one step by what needs no drawing: a list of none or of more than the reader of view commands takes at once, a kind that a script does not take. */
+/** Whether a view command goes into the diagram inside a shape, or out of the one that is open. */
+const goesInOrOut = (action: unknown): boolean => {
+  const kind = kindOf(action)
+  return kind === 'openDiagram' || kind === 'closeDiagram'
+}
+
+/**
+ * The refusal of a script that goes into a diagram more often than one may: at the first going in past the
+ * bound, with how often the script goes in. Counted on the script as it was sent: nothing is looked up.
+ */
+function goingsInRefused(sent: readonly StepAsSent[]): Refused | undefined {
+  let held = 0
+  let firstPast: { number: number; place: number } | undefined
+  for (const [number, { actions }] of sent.entries()) {
+    for (const [place, action] of actions.entries()) {
+      if (kindOf(action) !== 'openDiagram') continue
+      held += 1
+      if (held === SCRIPT_BOUNDS.goingsIn + 1) firstPast = { number, place }
+    }
+  }
+  return firstPast && atStep(firstPast.number, `actions[${firstPast.place}] (openDiagram): ${SAYS.goingsIn(held)}`)
+}
+
+/** The diagram that a way ends in: the last diagram gone into, or the main one where the way is empty. */
+function diagramOn(document: ArchDocument, way: readonly string[]): DiagramContent {
+  const last = way.at(-1)
+  return (last === undefined ? undefined : subDiagramById(document, last)) ?? document
+}
+
+/** The refusal of the view commands of one step by what needs no drawing: a list of none or of more than the reader of view commands takes at once, a kind that a script does not take, the word "tab" in a going in. */
 function actionsRefused(number: number, actions: unknown[]): Refused | undefined {
   if (actions.length === 0) return atStep(number, SAYS.none)
   if (actions.length > MAX_UI_ACTIONS) return atStep(number, SAYS.many(actions.length))
   for (const [place, action] of actions.entries()) {
     const kind = kindOf(action)
     if (kind === undefined || !SCRIPT_TAKES[kind]) return atStep(number, `actions[${place}]${kind ? ` (${kind})` : ''}: ${SAYS.kind}`)
+    if (kind === 'openDiagram' && isRecord(action) && Object.hasOwn(action, 'tab')) return atStep(number, `actions[${place}] (${kind}): ${SAYS.tab}`)
   }
   return undefined
 }
@@ -321,11 +360,12 @@ function actionsRefused(number: number, actions: unknown[]): Refused | undefined
 /**
  * The view commands of one step as the reader of view commands resolves them against a drawing, or the refusal of
  * the step in that reader's own sentence. `tables`: the tables of names of that drawing, which the steps before
- * this one have asked.
+ * this one have asked. `along`: the holder of the diagrams that the stage has gone into before this step, which
+ * bears those after it once the step is read; with none the step is read at the main diagram.
  */
-function actionsResolved(document: ArchDocument, number: number, actions: unknown[], tables: NameTables): UiAction[] | Refused {
+function actionsResolved(document: ArchDocument, number: number, actions: unknown[], tables: NameTables, along?: ResolveOptions['along']): UiAction[] | Refused {
   try {
-    return resolveUiActions(document, actions, { tables })
+    return resolveUiActions(document, actions, { tables, along })
   } catch (error) {
     if (error instanceof UiActionError) return atStep(number, error.message)
     throw error
@@ -350,6 +390,9 @@ const pastTheFilm = (tick: number, ticks: number): boolean => tick > 0 && tick >
  * Reads a script whole against a document: `input` is what was sent as the script, `duration` what was sent as
  * the length of the film in seconds (absent: the last step and one second more), `gif` whether the film is one.
  * A step of the start is acted before the first picture; every later step leaves a picture after its own.
+ * The goings into a diagram are counted on the script as it was sent, before a label is counted or a step read.
+ * The labels that a script reads are counted whole and against the main diagram where no step goes into a
+ * diagram or out of one; else step by step, each step against the diagram that it begins in.
  * Answers the script for the page, or `refused`: one sentence on one line, for a step with its number from 0.
  */
 export function readScript(document: ArchDocument, input: unknown, { duration, gif }: { duration?: unknown; gif: boolean }): TakeScript | Refused {
@@ -361,7 +404,10 @@ export function readScript(document: ArchDocument, input: unknown, { duration, g
   if ('refused' in sent) return sent
   const commands = sent.reduce((sum, step) => sum + step.actions.length, 0)
   if (commands > SCRIPT_BOUNDS.actions) return refused(SAYS.actions(commands))
-  const labels = labelsToRead(document, sent)
+  const goingsIn = goingsInRefused(sent)
+  if (goingsIn) return goingsIn
+  const inAndOut = sent.some((step) => step.actions.some(goesInOrOut))
+  let labels = inAndOut ? 0 : labelsToRead(document, sent)
   if (labels > SCRIPT_BOUNDS.labelReads) return refused(SAYS.labels(labels))
 
   const ticks = ticksOf(sent, duration, gif)
@@ -371,10 +417,18 @@ export function readScript(document: ArchDocument, input: unknown, { duration, g
   // The document does not change while its script is read: every step asks the same tables of names.
   const tables = nameTables()
   let ids = 0
-  for (const [number, { seconds, actions }] of sent.entries()) {
-    const tick = tickOf(seconds)
+  /** The diagrams that the stage has gone into as the steps go: a script begins at the main diagram. */
+  const along: NonNullable<ResolveOptions['along']> = { way: [] }
+  for (const [number, step] of sent.entries()) {
+    const tick = tickOf(step.seconds)
     if (pastTheFilm(tick, ticks)) return atStep(number, SAYS.past)
-    const read = actionsRefused(number, actions) ?? actionsResolved(document, number, actions, tables)
+    const kinds = actionsRefused(number, step.actions)
+    if (kinds) return kinds
+    if (inAndOut) {
+      labels += labelsToRead(diagramOn(document, along.way), [step])
+      if (labels > SCRIPT_BOUNDS.labelReads) return atStep(number, SAYS_OF_BATCHES.labels(labels))
+    }
+    const read = actionsResolved(document, number, step.actions, tables, along)
     if ('refused' in read) return read
     // Counted step by step, so that the reading ends at the step that passes the bound.
     ids += idsHandedOn(read)
@@ -426,6 +480,7 @@ function stepWorked(chain: Chain, number: number, step: StepAsSent | BatchAsSent
   }
   chain.labels += labelsToRead(chain.copy, [step])
   if (chain.labels > SCRIPT_BOUNDS.labelReads) return atStep(number, SAYS_OF_BATCHES.labels(chain.labels))
+  // No step of a script with batches goes into a diagram or out of one: every view step is read at the main diagram.
   const read = actionsResolved(chain.copy, number, step.actions, chain.tables)
   if ('refused' in read) return read
   chain.ids += idsHandedOn(read)
@@ -466,7 +521,8 @@ async function chainWorked(document: ArchDocument, sent: ReadonlyArray<StepAsSen
  * left; a step of a batch bears the drawing that its batch left, the very object that the reader of operations
  * answered. The document that is handed in is not changed.
  *
- * A script with no step of "ops" is handed to `readScript`, and `work()` answers what that read.
+ * A script with no step of "ops" is handed to `readScript`, and `work()` answers what that read. One that holds
+ * a step of "ops" and a view command that goes into a diagram or out of one is refused at once.
  */
 export function readScriptWithBatches(
   document: ArchDocument,
@@ -493,6 +549,10 @@ export function readScriptWithBatches(
     if (pastTheFilm(tickOf(step.seconds), ticks)) return atStep(number, SAYS.past)
     const kinds = 'actions' in step ? actionsRefused(number, step.actions) : undefined
     if (kinds) return kinds
+    if ('actions' in step) {
+      const place = step.actions.findIndex(goesInOrOut)
+      if (place >= 0) return atStep(number, `actions[${place}] (${kindOf(step.actions[place])}): ${SAYS.besideOps}`)
+    }
   }
   let worked: Promise<BatchScript | Refused> | undefined
   return { work: () => (worked ??= chainWorked(document, sent, ticks, hands, bounds)) }

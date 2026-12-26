@@ -126,7 +126,7 @@ const STYLE_LABEL_MODES: readonly LabelMode[] = ['flat', 'billboard']
  * list is `INKS_DRAWN` of ../look/labelInks, written here a second time because this reader loads nothing of
  * the model, and that file reads the model's colours. A case holds the two equal.
  */
-const STYLE_INKS: readonly string[] = ['shell']
+const STYLE_INKS: readonly string[] = ['shell', 'code']
 const STYLE: readonly string[] = [...STYLE_COLOURS, 'dash', 'font', ...Object.keys(STYLE_NUMBERS), 'bold', 'labelMode', 'prompt', 'inks']
 const AWS: readonly string[] = ['category', 'short']
 const SIDES = ['width', 'depth', 'height'] as const

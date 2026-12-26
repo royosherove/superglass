@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud KMS",
+  "label": "Cloud KMS",
+  "hint": "Makes and keeps the keys that encrypt data on Google Cloud",
+  "like": "credential-vault",
+  "glyph": "custom:key-ring",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 5420
+}

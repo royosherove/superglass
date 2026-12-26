@@ -379,8 +379,8 @@ export interface ShapeStyleInput {
   corner?: 'cut' | 'round' | null
   /** How the name of this one shape is shown, whatever the drawing says for the others: "flat" lies on the shape, "billboard" floats and faces the reader; null gives the shape back to the label mode of the drawing. */
   labelMode?: LabelMode | null
-  /** How the words of the label of this one shape are coloured: "shell" draws them as the lines of a shell, each command in the colour of the text with its sign in an accent ink and each answer in a softer ink; "none" or null gives one ink back. */
-  inks?: 'shell' | 'none' | null
+  /** How the words of the label of this one shape are coloured: "shell" draws them as the lines of a shell, each command in the colour of the text with its sign in an accent ink and each answer in a softer ink; "code" draws each comment, each quoted text and each number in an ink of its own, by one fixed rule that knows no language; "none" or null gives one ink back. */
+  inks?: 'shell' | 'code' | 'none' | null
 }
 
 export interface ConnectorStyleInput {

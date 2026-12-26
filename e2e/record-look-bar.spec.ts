@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { NPM_PACKAGE } from '../src/name.mjs'
-import { DISCARD, PAUSE, PLAY, RECORD, RECORD_CORNER, STOP } from '../src/ui/record/recordWords.ts'
+import { DISCARD, PAUSE, PLAY, RECORD, RECORD_CORNER, SAVE, STOP } from '../src/ui/record/recordWords.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
@@ -12,7 +12,8 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * in the classic and the simple interface, at every size of the text: the corner lies inside the stage, no word
  * of a button is cut, the track keeps its least width, and the corner shares no pixel with the room of the view
  * cube, the list of hidden layers and the card of an update. One case works it by real keys: Space, the arrows
- * of the track and Escape. The words are read from their one file.
+ * of the track and Escape. One case turns the tick Pointer on in the Export window and closes the window
+ * without a saving: the look then draws the recorded pointer. The words are read from their one file.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -165,6 +166,56 @@ test('the corner with the bar lies inside the stage with every word whole and a 
   test.info().annotations.push({ type: 'the widths of the corner with the bar', description: widths.join('; ') })
   test.info().annotations.push({ type: 'beside the corner in some layout', description: [...beside].join('; ') })
   expect(wrong).toEqual([])
+})
+
+test('the look draws the recorded pointer once the tick Pointer is turned on in the Export window, which is closed without a saving; the next window opens on the tick', async ({ page }) => {
+  const errors = await openApp(page, `${INTERFACES.simple.query}&mode=2d`)
+  await viewAtRest(page)
+  await INTERFACES.simple.record(page).click()
+  await takeOf(page, 1500)
+  const marks = page.locator('canvas.record-look-marks')
+  const tick = page.getByRole('dialog', { name: 'Export', exact: true }).getByRole('switch', { name: 'Pointer', exact: true })
+  /** How many pixels of the canvas of the marks are drawn on. */
+  const drawn = () =>
+    marks.evaluate((canvas: HTMLCanvasElement) => {
+      const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+      let count = 0
+      for (let at = 3; at < data.length; at += 4) if (data[at] > 0) count += 1
+      return count
+    })
+
+  // No tick was turned: a look has no marks.
+  await corner(page).getByRole('button', { name: PLAY }).click()
+  await expect(track(page)).toBeVisible()
+  await expect(marks).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect.poll(() => reads(page)).toEqual(HELD)
+
+  // The tick is turned on, and Escape closes the window: no video is saved.
+  await corner(page).getByRole('button', { name: SAVE }).click()
+  await expect(tick).not.toBeChecked()
+  await tick.focus()
+  await page.keyboard.press('Space')
+  await expect(tick).toBeChecked()
+  await page.keyboard.press('Escape')
+  await expect(tick).toHaveCount(0)
+
+  // The look stands in the middle of the drag: the arrow is on the canvas of the marks.
+  await corner(page).getByRole('button', { name: PLAY }).click()
+  await corner(page).getByRole('button', { name: PAUSE }).click()
+  await track(page).focus()
+  await page.keyboard.press('Home')
+  for (let step = 0; step < 3; step += 1) await page.keyboard.press('ArrowRight')
+  await expect(marks).toHaveCount(1)
+  await expect.poll(drawn).toBeGreaterThan(40)
+  await page.keyboard.press('Escape')
+  await expect.poll(() => reads(page)).toEqual(HELD)
+
+  // The next window opens on the tick as it was turned.
+  await corner(page).getByRole('button', { name: SAVE }).click()
+  await expect(tick).toBeChecked()
+  await page.keyboard.press('Escape')
+  expect(errors).toEqual([])
 })
 
 test('by real keys: Space stands the look and runs it on, on the bar and on the canvas; an arrow on the track moves the time; Escape ends the look and the drawing is the person’s', async ({ page }) => {

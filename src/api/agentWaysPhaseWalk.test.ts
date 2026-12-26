@@ -13,8 +13,9 @@ describe('the table of ways: the walk of the phases and Record', () => {
     expect(Object.values(AGENT_WAYS.owed)).not.toContain('phaseStage')
   })
 
-  it('Record answers the view action record, and the list of kept recordings is the person alone', () => {
+  it('Record and the start or stop of a take answer the view action record, and the list of kept recordings is the person alone', () => {
     expect(agentWayOf('view.record')).toEqual({ view: 'record' })
+    expect(agentWayOf('view.record.take')).toEqual({ view: 'record' })
     expect(agentWayOf('view.recordings')).toEqual({ person: 'hand' })
   })
 })

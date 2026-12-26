@@ -9,7 +9,7 @@ built-the-old-way/model 1372940 1514a4fcd3ebbc9d
 built-the-fast-lane/model 1512048 fd80e99418071cf5
 workflow-3d/model 1555636 93ed4c35bf50298a
 dev-workflow/model 1251504 39fbf6060dc8485b
-factory-pack/model 13335332 5ee78bdb608e1f2e
+factory-pack/model 13365540 a1b96b905ac2a006
 ai-software-factory/model 3905112 627bd5a77a91a71c
 abstract-one-station/model 1689700 30ff6d54cea7dd67
 abstract-factory/model 7930948 f45390920d7b83fb

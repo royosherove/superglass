@@ -1,3 +1,4 @@
+import { startTake, stopTake, takeIsShown, useTake } from '../../record/takeSession'
 import { takeListOpens, toggleTakeList, useTakesListed } from '../../record/takesListed'
 import { useUI } from '../../store/uiStore'
 // Loading it also starts what follows the store's flag and closes the windows of the distraction-free build.
@@ -14,6 +15,11 @@ import {
   MODES,
   RECORD_IN_BASIC,
   RECORD_KEYWORDS,
+  RECORD_TAKE,
+  RECORD_TAKE_IN_HAND,
+  RECORD_TAKE_KEYWORDS,
+  RECORD_TAKE_SHOWN,
+  RECORD_TAKE_WITH_RECORD,
   RECORDINGS_COMMAND,
   RECORDINGS_KEYWORDS,
   RECORDINGS_NEED_SERVER,
@@ -103,6 +109,7 @@ function commands(): CommandDef[] {
     },
     ...onlyIn('factory', [buildOnly()]),
     record(),
+    recordTake(),
     recordings(),
   ]
 }
@@ -124,6 +131,34 @@ function record(): CommandDef {
     enabled: () => inBasic() && !useUI.getState().presenting,
     checked: () => useUI.getState().record,
     meta: { only: 'basic', unavailable: () => (inBasic() ? BUILD_ONLY_WHILE_PRESENTING : RECORD_IN_BASIC) },
+  }
+}
+
+/** Why "Start or stop recording" rests, the nearest cure first; null where it runs. */
+function recordTakeRests(): string | null {
+  const ui = useUI.getState()
+  if (inFactory()) return RECORD_IN_BASIC
+  if (ui.presenting) return BUILD_ONLY_WHILE_PRESENTING
+  if (!ui.record) return RECORD_TAKE_WITH_RECORD
+  if (useTake.getState().phase === 'taken') return RECORD_TAKE_IN_HAND
+  return takeIsShown() ? RECORD_TAKE_SHOWN : null
+}
+
+/**
+ * A take begins and, run again, ends: the press of the one button of Record's corner while it reads Record or
+ * Stop (src/ui/record/RecordCorner.tsx), for a person who works by the list of commands. It runs where the tab
+ * Record is on and no take is in hand, or one is being recorded; everywhere else it is greyed and says why. It
+ * has no key, and no take holds it (src/record/recorder.ts).
+ */
+function recordTake(): CommandDef {
+  return {
+    id: RECORD_TAKE.command,
+    title: RECORD_TAKE.title,
+    group: 'View',
+    keywords: RECORD_TAKE_KEYWORDS,
+    run: () => (useTake.getState().phase === 'recording' ? stopTake() : startTake()),
+    enabled: () => recordTakeRests() === null,
+    meta: { only: 'basic', unavailable: () => recordTakeRests() ?? undefined },
   }
 }
 

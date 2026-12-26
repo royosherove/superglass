@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openScenario } from '../../factory'
+import * as takeSession from '../../record/takeSession'
 import { useUI } from '../../store/uiStore'
 import { useShell } from '../../ui/factory/shell'
-import { MODES } from '../../ui/modes/words'
+import { BUILD_ONLY_WHILE_PRESENTING, MODES, RECORD_IN_BASIC, RECORD_TAKE, RECORD_TAKE_IN_HAND, RECORD_TAKE_SHOWN, RECORD_TAKE_WITH_RECORD } from '../../ui/modes/words'
 import { FACTORY_ONLY } from '../interface'
 import { commandMeta, commandUnavailable } from '../meta'
 import { paletteRows } from '../palette/model'
@@ -431,6 +432,69 @@ describe('Record', () => {
     useUI.setState({ presenting: true })
     expect([isEnabled(record()), commandUnavailable(RECORD)]).toEqual([false, 'Presenting shows the stage alone: Esc ends it'])
     useUI.setState({ presenting: false })
+  })
+})
+
+describe('Start or stop recording', () => {
+  const TAKE = RECORD_TAKE.command
+  const command = () => getCommand(TAKE)!
+  const phase = (phase: takeSession.TakePhase): void => takeSession.useTake.setState({ phase })
+  /** How often the command began a take and ended one. */
+  const pressed = { start: 0, stop: 0 }
+  let spies: Array<{ mockRestore: () => void }> = []
+
+  // Basic with the tab Record on and no take in hand; a take that begins is one that is recorded, and one that ends rests in hand.
+  beforeEach(() => {
+    Object.assign(pressed, { start: 0, stop: 0 })
+    spies = [
+      vi.spyOn(takeSession, 'startTake').mockImplementation(() => void ((pressed.start += 1), phase('recording'))),
+      vi.spyOn(takeSession, 'stopTake').mockImplementation(() => void ((pressed.stop += 1), phase('taken'))),
+    ]
+    useUI.getState().setAppMode('basic')
+    useUI.getState().setRecord(true)
+  })
+
+  afterEach(() => {
+    for (const spy of spies) spy.mockRestore()
+    phase('idle')
+    useUI.setState({ presenting: false })
+    useUI.getState().setRecord(false)
+  })
+
+  it('is a command of View in Basic alone, with no key and no tick, found by the words a person types; the word record still finds Record first', () => {
+    expect([command().title, command().group, command().keys, shortcutLabel(TAKE), commandMeta(TAKE)?.only, command().checked]).toEqual(['Start or stop recording', 'View', undefined, undefined, 'basic', undefined])
+    const found = (typed: string): string[] => paletteRows(allCommands(), typed).flatMap((row) => (row.type === 'command' ? [row.command.title] : []))
+    expect(['start recording', 'stop recording', 'begin recording', 'end recording'].map((typed) => found(typed)[0])).toEqual(Array(4).fill(RECORD_TAKE.title))
+    expect([found('record')[0], found('film')[0]]).toEqual([MODES.record.title, MODES.record.title])
+  })
+
+  it('starts a take where Record is on and none is in hand, and run again stops the one that is recorded', () => {
+    expect([isEnabled(command()), runCommand(TAKE), pressed]).toEqual([true, true, { start: 1, stop: 0 }])
+    expect([isEnabled(command()), runCommand(TAKE), pressed]).toEqual([true, true, { start: 1, stop: 1 }])
+  })
+
+  it.each([
+    ['in AI factory', () => useUI.getState().setAppMode('factory'), RECORD_IN_BASIC],
+    ['while presenting', () => useUI.setState({ presenting: true }), BUILD_ONLY_WHILE_PRESENTING],
+    ['with the tab Record off', () => useUI.getState().setRecord(false), RECORD_TAKE_WITH_RECORD],
+    ['with a take at rest in hand', () => phase('taken'), RECORD_TAKE_IN_HAND],
+    ['while the take is played', () => phase('playing'), RECORD_TAKE_SHOWN],
+    ['while a video of the take is made', () => phase('saving'), RECORD_TAKE_SHOWN],
+  ])('is greyed %s, says why, and a run of it does nothing', (_where, lay, reason) => {
+    lay()
+    expect([isEnabled(command()), commandUnavailable(TAKE), runCommand(TAKE), pressed]).toEqual([false, reason, false, { start: 0, stop: 0 }])
+  })
+
+  it('says its three reasons to the letter, and each of the five within the room of its row: 69 letters beside its title of 23', () => {
+    // The reckoning of the rows of the list (./rowsAndPlacing.test.ts): 492 px for a title at 6.1 px a letter and a line at 5.05 px a letter.
+    const room = Math.floor((492 - RECORD_TAKE.title.length * 6.1) / 5.05)
+    expect([RECORD_TAKE.title.length, room]).toEqual([23, 69])
+    expect([RECORD_TAKE_WITH_RECORD, RECORD_TAKE_IN_HAND, RECORD_TAKE_SHOWN]).toEqual([
+      'Turn Record on to start a recording',
+      'Discard or close the recording you have first',
+      'The recording is playing or being saved: end that first',
+    ])
+    for (const reason of [RECORD_IN_BASIC, BUILD_ONLY_WHILE_PRESENTING, RECORD_TAKE_WITH_RECORD, RECORD_TAKE_IN_HAND, RECORD_TAKE_SHOWN]) expect(reason.length, reason).toBeLessThanOrEqual(room)
   })
 })
 

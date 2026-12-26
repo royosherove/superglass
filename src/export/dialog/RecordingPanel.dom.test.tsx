@@ -61,10 +61,10 @@ describe('the tick Pointer of The recording', () => {
     expect(sizes && tick() && sizes.compareDocumentPosition(tick() as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('is turned by a press, for this window', () => {
+  it('is turned by a press, and the browser keeps it at once', () => {
     draw(POINTED)
     act(() => tick()?.click())
-    expect([tick()?.checked, useRecordingEntry.getState().pointer, useExportSettings.getState().recording.pointer]).toEqual([true, true, undefined])
+    expect([tick()?.checked, useRecordingEntry.getState().pointer, useExportSettings.getState().recording.pointer]).toEqual([true, true, true])
   })
 
   it('stands as the last film was saved', () => {
@@ -96,10 +96,10 @@ describe('the tick Grid of The recording', () => {
     expect(tick() && grid() && (tick() as Node).compareDocumentPosition(grid() as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('is turned by a press, for this window, and turns no other tick', () => {
+  it('is turned by a press, which the browser keeps at once, and turns no other tick', () => {
     draw(POINTED)
     act(() => grid()?.click())
-    expect([grid()?.checked, tick()?.checked, useRecordingEntry.getState().canvasTools, useRecordingEntry.getState().pointer, useExportSettings.getState().recording.canvasTools]).toEqual([true, false, true, null, undefined])
+    expect([grid()?.checked, tick()?.checked, useRecordingEntry.getState().canvasTools, useRecordingEntry.getState().pointer, useExportSettings.getState().recording.canvasTools]).toEqual([true, false, true, null, true])
   })
 
   it('stands as the last film was saved', () => {

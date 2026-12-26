@@ -31,7 +31,7 @@ import { armConcept } from './arm'
 import { armAws } from './awsArm'
 import { familyOfConcept } from './families'
 import { forgetLastUsed, lastUsed } from './lastUsed'
-import { groupsOf, hasArtwork, libraryEntries, searchLibrary, sections } from './library'
+import { groupsOf, hasArtwork, isPassedOver, libraryEntries, searchLibrary, sections } from './library'
 import type { LibraryEntry } from './library'
 import { forgetRecentConcepts, recentConcepts } from './recent'
 
@@ -205,9 +205,10 @@ describe('the door’s search', () => {
         if (text === '') continue
         asked++
         if (inDoor(text) !== concept.id) lost.push(`the door, “${text}”: ${inDoor(text)}`)
-        // In the Library a concept of the catalogue that the words name keeps its lead (rule 1).
+        // In the Library a concept of the catalogue that the words name keeps its lead (rule 1), unless it is passed over for what was typed.
         const terms = text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
         const named = searchLibrary(catalogue, text).entries.some((entry) => {
+          if (isPassedOver(entry, text.trim().toLowerCase())) return false
           const name = entry.name.toLowerCase().split(/[^a-z0-9]+/)
           return terms.every((term) => name.some((word) => word.startsWith(term)))
         })
@@ -462,13 +463,61 @@ describe('Google Cloud Secret Manager in the Library, beside the services of AWS
   })
 })
 
+/**
+ * Typings on the way to the label and to the name of Google Cloud KMS, and typings that say a word of it or of its hint, each with the shape that the
+ * Library lit before that shape came.
+ */
+const LIT_BEFORE_CLOUD_KMS: readonly (readonly [typed: string, lit: string])[] = [
+  ['kms', 'aws-key-management-service'],
+  ['KMS', 'aws-key-management-service'],
+  ['km', 'credential-vault'],
+  ['aws kms', 'aws-key-management-service'],
+  ['kms key', 'aws-key-management-service'],
+  ['key management', 'azure-api-management'],
+  ['key management service', 'aws-key-management-service'],
+  ['cloud', 'cloud-session'],
+  ['cloud k', 'kiro-mobile'],
+  ['google', 'gemini-cli'],
+  ['google k', 'gcp-kubernetes-engine'],
+  ['google cloud k', 'gcp-kubernetes-engine'],
+  ['key', 'data-parts-key'],
+  ['keys', 'llm-gateway'],
+  ['enc', 'cloudflare-stream'],
+  ['encrypt', 'azure-vpn-gateway'],
+  ['vault', 'credential-vault'],
+  ['key vault', 'azure-key-vault'],
+  ['makes', 'aws-nova-canvas'],
+  ['and', 'threat-and'],
+  ['keeps', 'chief-of-staff'],
+  ['encrypt data', 'aws-res-identity-access-management-data-encryption-key'],
+  ['the', 'human-in-the-loop'],
+  ['that', 'chief-of-staff'],
+  ['data', 'database'],
+  ['on', 'on-call'],
+]
+
+describe('Google Cloud KMS in the Library, beside the services of AWS', () => {
+  it('is lit where its whole label or its whole name is typed, in small letters and in capitals', () => {
+    const typed = ['cloud kms', 'CLOUD KMS', 'Cloud KMS', 'google cloud kms', 'GOOGLE CLOUD KMS']
+    expect(typed.map(inLibrary)).toEqual(Array(5).fill('gcp-cloud-kms'))
+  })
+
+  it('leaves every shorter typing with the shape that was lit before it came: the short word of the service of AWS typed alone lights that service', () => {
+    expect(LIT_BEFORE_CLOUD_KMS.map(([typed]) => [typed, inLibrary(typed)])).toEqual(LIT_BEFORE_CLOUD_KMS)
+  })
+
+  it('is lit for a typing that found no shape before it came', () => {
+    expect(['cloud km', 'google cloud km', 'gcp kms'].map(inLibrary)).toEqual(Array(3).fill('gcp-cloud-kms'))
+  })
+})
+
 /** Every beginning of a text, in small letters and without a blank at its end, each once. */
 const beginningsOf = (text: string): string[] => [...new Set([...text].map((_letter, at) => text.slice(0, at + 1).toLowerCase().trim()))]
 
 describe('a shape that leads only for its whole name or label', () => {
-  it('is Google Cloud Secret Manager alone, and is the first neither in the Library nor in the search of the catalogue where the Library finds another shape for what was typed', () => {
+  it('is Google Cloud Secret Manager or Google Cloud KMS, and is the first neither in the Library nor in the search of the catalogue where the Library finds another shape for what was typed', () => {
     const held = catalogue.filter((entry) => leadsOnlyTypedOut(entry.id))
-    expect(held.map((entry) => entry.id)).toEqual(['gcp-secret-manager'])
+    expect(held.map((entry) => entry.id)).toEqual(['gcp-secret-manager', 'gcp-cloud-kms'])
     for (const entry of held) {
       const label = conceptById(entry.id)?.label ?? ''
       const whole = [entry.name, label].map((said) => said.toLowerCase())

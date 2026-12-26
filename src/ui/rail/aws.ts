@@ -260,7 +260,8 @@ export function typedWhole(entries: readonly LibraryEntry[], query: string): num
  * 4. Where nothing of the catalogue fits, the best AWS match leads, also for a word still being typed.
  *
  * A shape of the catalogue that leads only for its whole name or label and was not typed so (`isPassedOver`) keeps no lead where AWS has a match:
- * "secrets m" is the Secrets Manager of AWS, though Google Cloud Secret Manager is the one shape of the catalogue that fits.
+ * "secrets m" is the Secrets Manager of AWS, though Google Cloud Secret Manager is the one shape of the catalogue that fits. Such a shape names
+ * nothing for rule 1 either: "kms" is the Key Management Service of AWS, though the name of Google Cloud KMS holds the word.
  *
  * With nothing typed it is the catalogue alone.
  */
@@ -271,11 +272,13 @@ export function searchWithAws(catalogue: readonly LibraryEntry[], aws: readonly 
   const more = searchAws(aws, query)
   const entries = [...own.entries, ...more.entries]
   const after = own.entries.length
+  const typedAs = query.trim().toLowerCase()
   const named = own.entries.some((entry) => {
+    if (isPassedOver(entry, typedAs)) return false
     const name = words(entry.name)
     return terms.every((term) => name.some((word) => word.startsWith(term)))
   })
-  const waits = own.best >= 0 && more.best >= 0 && isPassedOver(own.entries[own.best], query.trim().toLowerCase())
+  const waits = own.best >= 0 && more.best >= 0 && isPassedOver(own.entries[own.best], typedAs)
   if (named && !waits) return { entries, best: own.best }
   // A resource icon typed whole takes no lead: the services stand first among AWS's matches, in the same order.
   const typed = typedWhole(more.entries.filter((entry) => !resources.has(entry.id)), query)

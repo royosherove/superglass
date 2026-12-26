@@ -51,6 +51,7 @@ export const SAID_OF_BOUNDS = {
   depth: `${SCRIPT_BOUNDS.depth} deep`,
   ids: `${counted(SCRIPT_BOUNDS.ids)} shapes and layers`,
   labels: `${counted(SCRIPT_BOUNDS.labelReads)} labels`,
+  goingsIn: `${SCRIPT_BOUNDS.goingsIn} times in all`,
   rest: `${REST.mostMs / 1000} seconds for the picture to come to rest`,
   pictures: `${SCRIPT_TICKS_A_SECOND} pictures a second`,
 } as const

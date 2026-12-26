@@ -37,9 +37,9 @@ const BOTH = [CODE, TERMINAL] as const
 const swatch = (id: string): string => PALETTE.find((one) => one.id === id)!.color
 /** The two grounds: a pale quiet one and a dark one, colours of the palette. */
 const GROUND = { [CODE]: swatch('smoke'), [TERMINAL]: swatch('ink') }
-/** What a new one is on a drawing, whatever the icon set: a note, with the font, its ground and its room, and the Terminal with the prompt that its label keeps and the inks of that label. */
+/** What a new one is on a drawing, whatever the icon set: a note, with the font, its ground and its room, each with the inks of its label, and the Terminal with the prompt that its label keeps. */
 const LAID = {
-  [CODE]: { kind: 'note', label: 'Code block', size: { width: 420, depth: 180 }, style: { font: 'mono', fill: GROUND[CODE] } },
+  [CODE]: { kind: 'note', label: 'Code block', size: { width: 420, depth: 180 }, style: { font: 'mono', fill: GROUND[CODE], inks: 'code' } },
   [TERMINAL]: { kind: 'note', label: '$', size: { width: 420, depth: 140 }, style: { font: 'mono', fill: GROUND[TERMINAL], prompt: '$', inks: 'shell' } },
 }
 const HINT = {
@@ -78,11 +78,11 @@ describe('the Code block and the Terminal of the pack "Text blocks"', () => {
     expect([concept(TERMINAL).label, concept(CODE).label]).toEqual(['$', 'Code block'])
   })
 
-  it('says in the file of the Terminal the prompt that its label keeps, the sign that is its label, and the inks of a shell, and neither in the file of the Code block', () => {
-    expect([said(TERMINAL).style, said(CODE).style]).toEqual([{ fill: GROUND[TERMINAL], font: 'mono', prompt: said(TERMINAL).label, inks: 'shell' }, { fill: GROUND[CODE], font: 'mono' }])
+  it('says in the file of the Terminal the prompt that its label keeps, the sign that is its label, and the inks of a shell; in the file of the Code block the inks of code and no prompt', () => {
+    expect([said(TERMINAL).style, said(CODE).style]).toEqual([{ fill: GROUND[TERMINAL], font: 'mono', prompt: said(TERMINAL).label, inks: 'shell' }, { fill: GROUND[CODE], font: 'mono', inks: 'code' }])
     const layerId = createDocument('Named').layers[0].id
     expect([createNode({ concept: TERMINAL, layerId }).style.prompt, Object.hasOwn(createNode({ concept: CODE, layerId }).style, 'prompt')]).toEqual(['$', false])
-    expect([createNode({ concept: TERMINAL, layerId }).style.inks, Object.hasOwn(createNode({ concept: CODE, layerId }).style, 'inks')]).toEqual(['shell', false])
+    expect([createNode({ concept: TERMINAL, layerId }).style.inks, createNode({ concept: CODE, layerId }).style.inks]).toEqual(['shell', 'code'])
   })
 
   it.each(BOTH)('says for %s a hint of one sentence that fits with its name under a lit tile of the Library, and no word of the hint a second time in its words', (id) => {

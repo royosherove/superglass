@@ -238,7 +238,7 @@ describe('a step with ops is refused by its form with its number, at once', () =
   it('everything that needs no drawing is said at once, before a step that only a drawing can refuse', () => {
     const given = handsOf()
     const script = [view(0, [{ type: 'showOnly', shapes: ['nobody'] }]), batch(1, [{ op: 'connect', from: 'press', to: 'nobody' }]), view(2, [{ type: 'toast', text: 'x' }])]
-    expect(atOnce(ORCHARD, script, given)).toEqual({ refused: 'steps[2]: actions[0] (toast): a script takes the view commands view, showOnly, showAll and focusLayers, and no other kind.' })
+    expect(atOnce(ORCHARD, script, given)).toEqual({ refused: 'steps[2]: actions[0] (toast): a script takes the view commands view, showOnly, showAll, focusLayers, openDiagram and closeDiagram, and no other kind.' })
     expect(atOnce(ORCHARD, [view(0, []), batch(1, PLANT)], given)).toEqual({ refused: 'steps[0]: a step holds one view command or more, like { "type": "showAll" }.' })
     expect(given.counted.turns).toBe(0)
     expect(applied).not.toHaveBeenCalled()

@@ -137,6 +137,9 @@ describe('a text that names one maker is suggested no shape of another maker', (
     expect(answerOf('Google Cloud Interconnect').taken).toBe('gcp-cloud-interconnect')
     expect(answerOf('Google Cloud VPN').taken).toBe('gcp-cloud-vpn')
     expect(answerOf('Google Cloud Secret Manager').taken).toBe('gcp-secret-manager')
+    expect(answerOf('Google Cloud KMS').taken).toBe('gcp-cloud-kms')
+    // A name of the Key Management Service of AWS suggests that service first, as before Google Cloud KMS came.
+    expect(['KMS', 'AWS KMS', 'KMS key', 'Key Management Service'].map((written) => suggested(written)[0])).toEqual(Array(4).fill('aws-key-management-service'))
     expect(answerOf('API gateway').taken).toBe('gateway')
     expect(suggested('Workflows')).toEqual(['aws-express-workflows', 'aws-managed-workflows-for-apache-airflow', 'cloudflare-workflows'])
   })

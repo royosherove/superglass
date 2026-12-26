@@ -58,7 +58,7 @@ export const PROMPT_WORD_IS = 'the sign that the first line of the label of this
 export const TITLE_AS_IS = 'tab|corner (tab: a zone lays its title on a tab in its corner, any other kind keeps the word; corner or null takes it off)'
 
 /** What the inks of the label of one shape are, said after their name. */
-export const INKS_WORD_IS = 'shell|none (shell: the label is coloured like the lines of a shell: the first line and every line that begins with the prompt of the shape is a command, in the text colour with its prompt in green; every other line is an answer, in grey; with no prompt the first line alone is a command; none or null gives one colour back)'
+export const INKS_WORD_IS = 'shell|code|none (shell: the label is coloured like the lines of a shell: the first line and every line that begins with the prompt of the shape is a command, in the text colour with its prompt in green; every other line is an answer, in grey; with no prompt the first line alone is a command; code: each comment, each quoted text and each number of the label in a colour of its own, picked by one fixed rule that knows no programming language; none or null gives one colour back)'
 
 /** What the three words of a gradient do in the style of a shape, said after their names: the directions and what each word lays. */
 export const SHAPE_GRADIENT_IS = `${FILL_DIRECTIONS.join('|')} (a gradient from fillFrom into fillTo, each a colour as fill takes it; fillTo alone starts at the colour the shape has, fillTo: null makes one colour again; ${FILL_OF_A_GRADIENT})`

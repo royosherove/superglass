@@ -1129,4 +1129,6 @@ export { recordVideo } from './video'
 export type { RecordVideoOptions, VideoMotion } from './video'
 /** The film of a kept recording: a page that makes files for a server is asked it by the name that the server gave the recording. */
 export { filmOfKeptRecording } from './keptRecordingFilm'
+/** The ticks that the film of a kept recording takes: a page that makes files for a server says by this list which of them its build knows. */
+export { FILM_TICKS } from './keptRecordingFilm'
 export { filmOfScript } from './scriptFilm'

@@ -818,3 +818,4 @@ Google Cloud Armor	gcp-cloud-armor
 Google Cloud Interconnect	gcp-cloud-interconnect
 Google Cloud VPN	gcp-cloud-vpn
 Google Cloud Secret Manager	gcp-secret-manager
+Google Cloud KMS	gcp-cloud-kms

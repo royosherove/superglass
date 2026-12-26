@@ -552,8 +552,8 @@ describe('the inks of the label of a shape, as its file says under its style', (
     }
   })
 
-  it('says the one word that this build draws', () => {
-    expect(mustBe('7')).toBe('"style.inks" must be "shell"; it is 7.')
+  it('says the words that this build draws', () => {
+    expect(mustBe('7')).toBe('"style.inks" must be "shell" or "code"; it is 7.')
   })
 
   it.each<[string, unknown, string]>([

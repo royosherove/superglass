@@ -187,7 +187,7 @@ describe('a film of a kept recording is refused in one sentence before a browser
     expect(folder.lookedAt).toBe(0)
   })
 
-  it.each(['phase', 'view', 'mode', 'theme', 'viewport', 'width', 'height', 'background', 'movie', 'second', 'pointer', 'settle'])('with any other option beside it, by its name: %s', async (option) => {
+  it.each(['phase', 'view', 'mode', 'theme', 'viewport', 'width', 'height', 'background', 'movie', 'second', 'settle'])('with any other option beside it, by its name: %s', async (option) => {
     expect(await asked(HERE, 'mp4', { what: 'recording', take: 'no name', [option]: 'x' })).toEqual({ status: 400, says: `A film of a kept recording shows the recording as it was recorded: leave "options.${option}" out.` })
     expect(folder.lookedAt).toBe(0)
   })
@@ -470,8 +470,8 @@ describe('a film of a script is refused in one sentence before a browser is aske
   })
 
   it('at a step with a batch and at a kind that is not taken, in the sentence that lists the four', async () => {
-    expect(await answered('webm', { script: [{ at: 0, ops: [] }] })).toEqual(refused('steps[0]: a step with "ops" is a batch of operations, and batches are not taken yet: a script takes the view commands view, showOnly, showAll and focusLayers.'))
-    expect(await answered('webm', { script: [{ at: 0, actions: [{ type: 'record', do: 'start' }] }] })).toEqual(refused('steps[0]: actions[0] (record): a script takes the view commands view, showOnly, showAll and focusLayers, and no other kind.'))
+    expect(await answered('webm', { script: [{ at: 0, ops: [] }] })).toEqual(refused('steps[0]: a step with "ops" is a batch of operations, and batches are not taken yet: a script takes the view commands view, showOnly, showAll, focusLayers, openDiagram and closeDiagram.'))
+    expect(await answered('webm', { script: [{ at: 0, actions: [{ type: 'record', do: 'start' }] }] })).toEqual(refused('steps[0]: actions[0] (record): a script takes the view commands view, showOnly, showAll, focusLayers, openDiagram and closeDiagram, and no other kind.'))
   })
 })
 

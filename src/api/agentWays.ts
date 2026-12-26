@@ -619,6 +619,8 @@ const WAYS: AgentWayTable['ways'] = {
   // The view action record starts a take, stops it, plays it and discards it, and its start turns the tab Record on; the window of kept recordings is the person's, and an agent reads their list by the export of what recording.
   'view.record': { view: 'record' },
   'view.recordings': { person: 'hand' },
+  // A take that the list of commands starts or stops is one that the view action record starts or stops.
+  'view.record.take': { view: 'record' },
   'view.shell.lean': { person: 'hand' },
   'view.shell.full': { person: 'hand' },
   'view.shell.more': { person: 'hand' },
@@ -896,7 +898,7 @@ const WAYS: AgentWayTable['ways'] = {
   // The sign that the first line of one shape keeps: style.prompt, and null to take it off; the label follows in the same operation.
   'look.prompt.sign': { op: 'updateShape' },
   'look.prompt.none': { op: 'updateShape' },
-  // The colours of the label of one shape: style.inks, "shell" for commands and answers in two colours, "none" or null for one colour.
+  // The colours of the label of one shape: style.inks, "shell" for commands and answers in two colours, "code" for comments, quoted text and numbers each in a colour of its own, "none" or null for one colour.
   'look.inks.shell': { op: 'updateShape' },
   'look.inks.none': { op: 'updateShape' },
   // The look of the whole drawing, and how far the rest steps back while a step is lit, are settings of the drawing: "palette" and "dimLevel".

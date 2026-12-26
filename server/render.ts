@@ -1010,8 +1010,51 @@ function recordingsText(drawing: string, beside: string | null, kept: KeptBy): s
   return recordingsListed(folder.dir, drawing)
 }
 
-/** What a film of a kept recording takes beside `what`: the name of the recording, and the bound of time of every export that a browser makes. */
-const FILM_OF_RECORDING_TAKES = ['take', 'timeout']
+/**
+ * The ticks of "The recording" in the Export window that a film of a kept recording takes, by the names that the
+ * window hands the film (`FILM_TICKS` of ../src/export/keptRecordingFilm.ts, which a row holds this list equal
+ * to), each with what was not recorded where a film cannot show it, in the words of the window.
+ */
+const FILM_TICKS = { pointer: ['pointer movement'], canvasTools: ['grid', 'selection', '3D view'], labels: ['phase', 'command'] } as const
+type FilmTick = keyof typeof FILM_TICKS
+const FILM_TICK_NAMES = Object.keys(FILM_TICKS) as FilmTick[]
+
+/** What a film of a kept recording takes beside `what`: the name of the recording, the bound of time of every export that a browser makes, and the ticks. */
+const FILM_OF_RECORDING_TAKES: readonly string[] = ['take', 'timeout', ...FILM_TICK_NAMES]
+
+/**
+ * The ticks that a film of a kept recording was asked with, in the order of the list. Each is true or false, and
+ * one that is false is one left out.
+ * @throws ExportError where a tick holds anything else, by its name: nothing of what was sent is said back.
+ */
+function ticksAsked(options: ExportRequestOptions): FilmTick[] {
+  const wrong = FILM_TICK_NAMES.find((tick) => options[tick] !== undefined && typeof options[tick] !== 'boolean')
+  if (wrong !== undefined) throw new ExportError(`${show(`options.${wrong}`)} must be true or false.`)
+  return FILM_TICK_NAMES.filter((tick) => options[tick] === true)
+}
+
+/** Words as a list in a sentence: "a", "a or b", "a, b or c". */
+const inWords = (words: readonly string[], last: 'and' | 'or'): string => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} ${last} ${words[words.length - 1]}`)
+
+/**
+ * Of what the page said back beside the film, the asked ticks that the recording does not hold. The page says
+ * it of a recording that anyone may have laid in the folder: each asked name of this server's own list is looked
+ * for in it, and nothing else of it is read.
+ */
+function ticksNotRecorded(asked: readonly FilmTick[], saidBack: unknown): FilmTick[] {
+  return Array.isArray(saidBack) ? asked.filter((tick) => saidBack.includes(tick)) : []
+}
+
+/**
+ * The sentence behind the one that names the recording, where the film shows not every tick that was asked:
+ * which options are not in the video, and why, in the reasons of the Export window. Nothing where none is missing.
+ */
+function notInVideo(missing: readonly FilmTick[]): string[] {
+  if (missing.length === 0) return []
+  const options = inWords(missing.map((tick) => show(`options.${tick}`)), 'and')
+  const reasons = inWords(missing.flatMap((tick) => FILM_TICKS[tick]), 'or')
+  return [`${options} ${missing.length === 1 ? 'is' : 'are'} not in the video: no ${reasons} was recorded.`]
+}
 
 /** What a film of a script takes beside `what`: the script, the length of the film in seconds, the size of the page that films it, and the bound of time of every export that a browser makes. */
 const FILM_OF_SCRIPT_TAKES = ['script', 'duration', 'viewport', 'timeout']
@@ -1031,8 +1074,12 @@ function viewportOfScriptFormed(viewport: unknown): boolean {
   return Object.entries(viewport).every(([key, side]) => (key === 'width' || key === 'height') && (side === undefined || (typeof side === 'number' && Number.isFinite(side))))
 }
 
-/** What a film of a recording is of: a kept recording by the name that the server gave it, or a script as it was read; with the sentence that says which. */
-type RecordingFilmed = ({ take: string } | { script: TakeScript }) & { said: string }
+/**
+ * What a film of a recording is of: a kept recording by the name that the server gave it, with the ticks that are
+ * on, or a script as it was read; with the sentence that says which. `notRecorded`: of the ticks that are on,
+ * those that the recording does not hold. It is empty until the page has filmed the recording, which writes it.
+ */
+type RecordingFilmed = ({ take: string; ticks: FilmTick[]; notRecorded: FilmTick[] } | { script: TakeScript }) & { said: string }
 
 /**
  * The longest recording that is filmed as a gif, in seconds: what the app's own films say (`storyLimit` of
@@ -1045,7 +1092,8 @@ const GIF_SECONDS = 60
  * The kept recording of a drawing of this name that a film is of, chosen before a browser is asked, with the
  * sentence that names it (./recordingsOfDrawing.ts). Refused, each in one sentence of the server's own. Before
  * the folder is looked at: an exporter that keeps none and a server that answers other computers; an option
- * beside the film, which shows the recording as it was recorded; a take that is no name of a recording. Then
+ * beside the film, which shows the recording as it was recorded; a tick that is not true or false; a take that
+ * is no name of a recording. Then
  * the folder is looked at once: a name of nothing kept, no recording of the drawing where none is named, and a
  * gif of a recording whose head says more than `GIF_SECONDS`. With a script, never together with a take, the film
  * is of the script (`scriptFilmed`) and the folder is not looked at; a viewport beside it that has not the form
@@ -1066,11 +1114,12 @@ function recordingFilmed(doc: ArchDocument, format: ExportFormat, options: Expor
     return scriptFilmed(doc, format, script, options.duration)
   }
   const drawing = doc.name
+  const ticks = ticksAsked(options)
   if (take !== undefined && !(typeof take === 'string' && isTakeName(take))) throw new ExportError('"options.take" must be the name that the list of kept recordings gives a recording.')
   const chosen = recordingToFilm(listTakes(folder.dir), drawing, take)
   if ('refused' in chosen) throw new ExportError(chosen.refused, chosen.status)
   if (format === 'gif' && chosen.take.ms > GIF_SECONDS * 1000) throw new ExportError(`A recording of more than ${GIF_SECONDS} seconds is not filmed as a gif: ask for mp4 or webm.`)
-  return { take: chosen.take.take, said: chosen.said }
+  return { take: chosen.take.take, ticks, notRecorded: [], said: chosen.said }
 }
 
 /**
@@ -1311,8 +1360,10 @@ interface PageApp {
     FRAMINGS?: readonly string[]
     /** Whether nothing of the stage is still arriving: there in a build that can say so. */
     stageHasArrived?: () => boolean
-    /** The film of a kept recording, by the name that the server gave the recording: there in a build that films one. */
-    filmOfKeptRecording?: (take: string, kind: string) => Promise<Blob>
+    /** The film of a kept recording, by the name that the server gave the recording: there in a build that films one. With ticks, the film and the asked ticks that the recording does not hold. */
+    filmOfKeptRecording?: { (take: string, kind: string): Promise<Blob>; (take: string, kind: string, ticks: readonly string[]): Promise<{ film: Blob; notRecorded: unknown }> }
+    /** The ticks that the film of a kept recording takes: there in a build that takes ticks. */
+    FILM_TICKS?: readonly string[]
     /** The film of a script that the page acts itself, step by step: there in a build that films one. */
     filmOfScript?: (script: TakeScript, kind: string) => Promise<Blob>
   }
@@ -1342,6 +1393,8 @@ interface PageJob {
   projection?: Projection
   /** The kept recording that the file is the film of, by the name that the server gave it. Absent: the file is of no recording. */
   take?: string
+  /** The ticks that are on for the film of the kept recording. Absent: none is, and the page is asked the film as a build without ticks is asked it. */
+  ticks?: readonly string[]
   /** The script that the file is the film of, as the server read it. Absent: the file is of no script. */
   script?: TakeScript
 }
@@ -1350,7 +1403,7 @@ interface PageJob {
  * Runs inside the page. Self-contained on purpose: Playwright sends this function to the browser as text, so
  * it can use nothing from this module.
  */
-async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: boolean } | { refused: PageRefusal }> {
+async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: boolean; notRecorded?: unknown } | { refused: PageRefusal }> {
   // The app's handle: a page of an older build has it under its earlier name only.
   const held = window as unknown as Record<string, PageApp | undefined>
   const app = (held.__app ?? held.__arch3d)!
@@ -1460,15 +1513,20 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: 
   }
   let blob: Blob
   const { exportApi } = app
-  const { take, script } = job
+  const { take, script, ticks } = job
+  let notRecorded: unknown
   if (take === undefined && script === undefined) blob = (await exportApi.exportDiagram(job.format, job.options)).blob
   else {
     // A build from before the film that is asked would hand back the clip of the diagram, and nobody would be told.
     if (script !== undefined && !exportApi.filmOfScript) throw old('film a script')
     if (script === undefined && !exportApi.filmOfKeptRecording) throw old('film a kept recording')
+    // A build from before a tick would hand back the film without it.
+    if (ticks !== undefined && !ticks.every((tick) => exportApi.FILM_TICKS?.includes(tick))) throw old('show the pointer, the tools of the canvas or labels in the film of a kept recording')
     try {
       // The page acts a script on the drawing that was laid; a kept recording it reads from the server itself and plays on that drawing.
-      blob = await (script !== undefined ? exportApi.filmOfScript!(script, job.format) : exportApi.filmOfKeptRecording!(take!, job.format))
+      if (script !== undefined) blob = await exportApi.filmOfScript!(script, job.format)
+      else if (ticks === undefined) blob = await exportApi.filmOfKeptRecording!(take!, job.format)
+      else ({ film: blob, notRecorded } = await exportApi.filmOfKeptRecording!(take!, job.format, ticks))
     } catch (refusal) {
       // A throw crosses the browser as words alone: a refusal that bears a number goes back as a value.
       const { message: says, status } = refusal as { message?: unknown; status?: unknown }
@@ -1479,7 +1537,7 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: 
   const bytes = new Uint8Array(await blob.arrayBuffer())
   let binary = ''
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return { base64: btoa(binary), waitedOut }
+  return { base64: btoa(binary), waitedOut, notRecorded }
 }
 
 export interface ExporterOptions {
@@ -1635,14 +1693,16 @@ export class Exporter {
     // The film of a kept recording is named after the drawing, as the app names the file that it saves of one.
     const filename = exportFileName(what === 'diagram' ? (phase ? nameAsOf(doc.name, phase) : doc.name) : what === 'recording' ? doc.name : filmed ? filmed.movie.name : entryName(what, doc, told), extension)
     const toldWith = [inHand.told.said, notHeld, recording?.said].filter((one) => one !== undefined)
-    const said = { ...(toldWith.length > 0 ? { said: toldWith.join(' ') } : {}), ...(phase ? { phase: phase.name } : {}) }
+    const saying = (sentences: readonly string[]): { said?: string; phase?: string } => ({ ...(sentences.length > 0 ? { said: sentences.join(' ') } : {}), ...(phase ? { phase: phase.name } : {}) })
 
     if (!Exporter.needsBrowser(format, options)) {
       const bytes = await this.inNode(doc, format, options)
-      return { bytes, mime, filename, renderer: 'node', ...said }
+      return { bytes, mime, filename, renderer: 'node', ...saying(toldWith) }
     }
     const rendered = await this.inBrowser(doc, format, options, focus.size > 0 ? [...focus] : null, run, only?.ids ?? null, recording ?? null, gone)
-    return { bytes: rendered, mime, filename, renderer: 'browser', ...said, ...(only ? { only: only.shown } : {}) }
+    // What the film does not show of what was asked is known only once the page has read the recording: its sentence stands last.
+    const notShown = recording && 'take' in recording ? notInVideo(recording.notRecorded) : []
+    return { bytes: rendered, mime, filename, renderer: 'browser', ...saying([...toldWith, ...notShown]), ...(only ? { only: only.shown } : {}) }
   }
 
   private async inNode(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions): Promise<Uint8Array> {
@@ -1798,7 +1858,10 @@ export class Exporter {
     const frame = only && passed.framing !== 'view' ? { framing: 'whole' } : {}
     // A script goes to the page in the job, as it was read: what was sent as the script and as its length stays here.
     const { script: _script, duration: _duration, ...besideScript } = passed
-    const exportOptions: Record<string, unknown> = { framing: focus ? 'view' : 'fit', ...(recording && 'script' in recording ? besideScript : passed), ...frame, layerIds: layersAsked(doc, options) }
+    // The ticks of the film of a kept recording go to the page in the job as well, those that are on alone.
+    const { pointer: _pointer, canvasTools: _canvasTools, labels: _labels, ...besideTicks } = passed
+    const kept = recording && 'take' in recording ? recording : null
+    const exportOptions: Record<string, unknown> = { framing: focus ? 'view' : 'fit', ...(recording === null ? passed : 'script' in recording ? besideScript : besideTicks), ...frame, layerIds: layersAsked(doc, options) }
 
     // Its asker went while it waited its turn: no browser, no context and no page for it.
     if (gone?.()) throw askerGone()
@@ -1839,6 +1902,7 @@ export class Exporter {
         run,
         ...(only ? { only } : {}),
         ...(recording === null ? {} : 'script' in recording ? { script: recording.script } : { take: recording.take }),
+        ...(kept && kept.ticks.length > 0 ? { ticks: kept.ticks } : {}),
         settle: settleOfJob(settle),
         ...namesForPage(options.labelMode, { mode, camera: view, views: doc.views }, doc),
         ...layerNamesForPage(options.layerNames, { mode, camera: view, views: doc.views }),
@@ -1852,6 +1916,7 @@ export class Exporter {
         const result = await Promise.race([page.evaluate(exportInPage, pageJob), expired])
         if ('refused' in result) throw refusedByPage(format, result.refused)
         if (result.waitedOut) console.error(waitedOutSaid(format))
+        if (kept) kept.notRecorded = ticksNotRecorded(kept.ticks, result.notRecorded)
         return new Uint8Array(Buffer.from(result.base64, 'base64'))
       } catch (error) {
         if (error instanceof ExportError) throw error

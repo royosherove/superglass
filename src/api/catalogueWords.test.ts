@@ -81,8 +81,8 @@ const AWS_LEADS: Record<string, string> = {
 const LEAD_IN_ORDER: readonly (readonly [search: string, first: readonly string[]])[] = [
   ['timer', ['programs-timer', SCHEDULE]],
   ['cron', [SCHEDULE]],
-  // One of AWS's that matches the word leads, and the shape that the everyday word finds stands right under it.
-  ['kms', [AWS_LEADS.kms, 'credential-vault']],
+  // One of AWS's that matches the word leads, and the shape that the everyday word finds stands right under it, or under a shape whose name says the word.
+  ['kms', [AWS_LEADS.kms, 'gcp-cloud-kms', 'credential-vault']],
   ['memcached', [AWS_LEADS.memcached, 'cache']],
   // A word that stands for a word of a name: under the shape that has the word in its name, and first with a second word.
   ['shell', ['strands-shell', SCRIPT]],

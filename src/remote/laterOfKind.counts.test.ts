@@ -315,7 +315,7 @@ describe('a list that sets nothing twice', () => {
 
   it('is every step of a script of 600 view commands in 120 steps: the film is made to its end', async () => {
     const takes = Object.entries(SCRIPT_TAKES).filter(([, taken]) => taken).map(([kind]) => kind)
-    expect(takes).toEqual(['view', 'showOnly', 'showAll', 'focusLayers'])
+    expect(takes).toEqual(['view', 'showOnly', 'showAll', 'focusLayers', 'openDiagram', 'closeDiagram'])
     const command = (at: number): object => [{ type: 'view', mode: at % 8 === 0 ? '2d' : '3d' }, { type: 'showOnly', shapes: [at % 3 === 0 ? 'reviewer' : 'model'] }, { type: 'showAll' }, { type: 'focusLayers', layers: [] }][at % 4]
     const steps = Array.from({ length: SCRIPT_BOUNDS.steps }, (_, step) => ({ tick: step, actions: Array.from({ length: SCRIPT_BOUNDS.actions / SCRIPT_BOUNDS.steps }, (_, at) => command(step * 5 + at)) }))
     const answers: string[] = []

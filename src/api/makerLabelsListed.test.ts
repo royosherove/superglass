@@ -151,6 +151,8 @@ const LISTED: readonly (readonly [typed: string, ...shapes: string[]])[] = [
   ['gcp cloud vpn', 'gcp-cloud-vpn', 'gcp-cloud-run', 'gcp-cloud-run-functions'],
   ['secret manager', 'gcp-secret-manager', 'aws-secrets-manager', 'secret'],
   ['gcp secret manager', 'gcp-secret-manager', 'secret', 'gcp-cloud-run'],
+  ['cloud kms', 'gcp-cloud-kms', 'cloud-session', 'computer'],
+  ['gcp cloud kms', 'gcp-cloud-kms', 'gcp-cloud-run', 'gcp-cloud-run-functions'],
 ]
 
 describe('a search of the catalogue for the label of a service of Azure or of Google Cloud', () => {

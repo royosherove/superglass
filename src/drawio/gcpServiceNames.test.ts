@@ -117,6 +117,16 @@ describe('an icon of draw.io’s Google Cloud set that is named by a service of 
     expect(['mxgraph.aws4.secret_manager', 'mxgraph.azure.secret_manager', 'secret_manager'].map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])
   })
 
+  it('opens as Google Cloud KMS by the words of its label and of its name, whatever their order, their case and the marks between them', () => {
+    expect(conceptById('gcp-cloud-kms')?.id).toBe('gcp-cloud-kms')
+    expect(['cloud_kms', 'google_cloud_kms', 'KMS.cloud'].map(gcp)).toEqual(Array(3).fill('gcp-cloud-kms'))
+  })
+
+  it('finds no shape where an icon says kms alone or the long name of the service, and none for cloud_kms in the set of another cloud or in no set', () => {
+    expect(['kms', 'kms_key', 'key_management', 'key_management_service', 'cloud_key_management_service'].map(gcp).filter((shape) => shape !== undefined)).toEqual([])
+    expect(['mxgraph.aws4.cloud_kms', 'mxgraph.azure.cloud_kms', 'cloud_kms'].map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])
+  })
+
   it('opens as that shape whatever the order of the words, their case and the marks between them', () => {
     expect(['Engine-App', 'SPANNER.Cloud', 'bigtable cloud', 'Cloud-Memorystore'].map(gcp)).toEqual(['gcp-app-engine', 'gcp-spanner', 'gcp-bigtable', 'gcp-memorystore'])
   })

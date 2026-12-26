@@ -122,8 +122,9 @@ export const NO_MONO_WORDS = 'Select a text or a note in the monospace font firs
 /** The titles of the two rows of the colours of a label. */
 export const INKS_TITLES = { byKind: 'Colours: By kind', one: 'Colours: One' } as const
 
-/** The second line of the two rows. */
+/** The second line of the two rows; the row By kind says the rule of code while every shape that it is for is a Code block. */
 export const INKS_HINTS = {
   byKind: 'Commands in the text colour with a green sign, answers in grey',
+  byKindOfCode: 'Comments, quoted text and numbers in colours of their own',
   one: 'Every line in the colour of the text',
 } as const

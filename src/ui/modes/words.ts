@@ -180,6 +180,17 @@ export const RECORD_KEYWORDS = 'take film'
 /** Why it is greyed in AI factory. */
 export const RECORD_IN_BASIC = 'Record belongs to the Basic interface'
 
+/**
+ * The command that starts a take and, run again, stops it: the press of Record's one button, from the list of
+ * commands. What the palette finds it by beside its title, and why it is greyed where Record is on in Basic: the
+ * tab is off, a take rests in hand, or the take is played or its video is made.
+ */
+export const RECORD_TAKE = { command: 'view.record.take', title: 'Start or stop recording' } as const
+export const RECORD_TAKE_KEYWORDS = 'begin end'
+export const RECORD_TAKE_WITH_RECORD = 'Turn Record on to start a recording'
+export const RECORD_TAKE_IN_HAND = 'Discard or close the recording you have first'
+export const RECORD_TAKE_SHOWN = 'The recording is playing or being saved: end that first'
+
 /** The command that opens the list of the kept recordings, what the palette finds it by beside its title, and why it is greyed. */
 export const RECORDINGS_COMMAND = { command: 'view.recordings', title: RECORDINGS } as const
 export const RECORDINGS_KEYWORDS = 'takes kept'

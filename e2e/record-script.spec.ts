@@ -34,8 +34,14 @@ import { serverIsBehind } from './record-kept.ts'
  * 60 seconds, the longest that is filmed as a GIF, is answered a GIF of 900 pictures, and one of 61 seconds is
  * refused in the sentence of that bound.
  *
+ * A STEP MAY GO INTO THE DIAGRAM INSIDE A SHAPE AND COME OUT OF IT: the page is handed the two view steps as it
+ * is handed any other. One case films a mill whose wheel has a loft inside it, with one sack in a magenta that
+ * nothing of the yard bears: in at second 1, out at second 2. The sack is in a picture between the two steps and
+ * in neither the first nor the last, each change is a cut, and the stage shows the main diagram at the end.
+ *
  * RECORD_SCRIPT_LOOK=<a folder> keeps the first and the last picture of the GIF there, with what the case read
- * (of the film with a state under names that begin with `state`);
+ * (of the film with a state under names that begin with `state`; of the film that goes into a diagram, with a
+ * picture between its two steps, under names that begin with `inside`);
  * of the film that the server made, the MP4 itself with its first, a middle and its last picture; what the
  * films of the three sizes measured; and of the GIF of 60 seconds the file, its first and its last picture.
  */
@@ -341,6 +347,98 @@ test('A step that bears a drawing is filmed from its picture on: a shape that th
   }
   expect(shapes).toEqual(['chart', 'mast', 'slip'])
   for (const [stood, asked] of [[stands.position, OVER_THE_YARD.position], [stands.target, OVER_THE_YARD.target]]) for (const axis of [0, 1, 2]) expect(Math.abs(stood[axis] - asked[axis])).toBeLessThan(1)
+})
+
+/** A magenta that nothing of the mill's yard bears: the fill of the one shape of the loft. */
+const SACK_FILL = '#e61fd2'
+
+/** A mill: a wheel with a diagram inside it, the loft, and a barn beside the wheel. In the loft stands one sack. */
+const MILL = {
+  ...QUAY,
+  id: 'd_mill',
+  name: 'The mill',
+  layers: [{ ...QUAY.layers[0], name: 'Yard' }],
+  phases: [],
+  nodes: Object.fromEntries([shape('wheel', 'Wheel', -180, 0, { explodesTo: 'd_loft' }), shape('barn', 'Barn', 180, 0)]),
+  diagrams: {
+    d_loft: {
+      id: 'd_loft',
+      name: 'The loft',
+      layers: [{ id: 'l_loft', name: 'Loft', visible: true, locked: false, color: '#5b8cff' }],
+      groundLayerId: 'l_loft',
+      views: [],
+      nodes: Object.fromEntries([shape('sack', 'Sack', 0, 0, { layerId: 'l_loft', style: { ...STYLE, fill: SACK_FILL } })]),
+      edges: {},
+    },
+  },
+}
+
+/** Three seconds: the whole mill, at second 1 into the loft inside the wheel, at second 2 out of it again. */
+const INTO_THE_LOFT = {
+  ticks: 90,
+  steps: [
+    { tick: 0, actions: [{ type: 'showAll' }] },
+    { tick: 30, actions: [{ type: 'openDiagram', shape: 'wheel' }] },
+    { tick: 60, actions: [{ type: 'closeDiagram' }] },
+  ],
+}
+
+/** The pixels of a picture that are magenta: red and blue both well above green, as the sack is filled and nothing of the yard is. */
+function inkOfSack(page: Page, picture: Buffer): Promise<number> {
+  return page.evaluate(async (text) => {
+    const drawn = await createImageBitmap(new Blob([Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0))], { type: 'image/png' }))
+    const sheet = new OffscreenCanvas(drawn.width, drawn.height)
+    const pen = sheet.getContext('2d')!
+    pen.drawImage(drawn, 0, 0)
+    const { data } = pen.getImageData(0, 0, sheet.width, sheet.height)
+    let magenta = 0
+    for (let at = 0; at < data.length; at += 4) if (data[at] > data[at + 1] + 60 && data[at + 2] > data[at + 1] + 60) magenta += 1
+    return magenta
+  }, picture.toString('base64'))
+}
+
+async function millOnAServersPage(page: Page): Promise<void> {
+  await page.evaluate((drawing) => window.__app.useDoc.getState().setDocument(drawing as never), MILL)
+  await page.waitForFunction(() => window.__app.bridge.root!.scene.getObjectByName('node:barn') !== undefined && window.__app.exportApi.stageHasArrived())
+}
+
+/** Which diagram the stage shows (null: the main one) and which shapes are selected there. */
+const stageOfMill = (page: Page): Promise<{ open: string | null; selected: string[] }> =>
+  page.evaluate(() => ({ open: window.__app.useDoc.getState().doc.openDiagramId ?? null, selected: [...(window.__app.useUI.getState().selection.nodeIds as string[])] }))
+
+test('A script that goes into the diagram inside a shape at second 1 and comes out at second 2 is filmed by the page as a GIF of 45 pictures: the shape of the diagram inside stands in a picture between the two steps and in neither the first nor the last, and twice the same counts', async ({ page }) => {
+  expect(await openApp(page, SERVERS_PAGE)).toEqual([])
+  const films: Array<{ pictures: number; ink: [first: number, between: number, last: number]; opens: Buffer; inside: Buffer; closes: Buffer; seconds: number; stage: Awaited<ReturnType<typeof stageOfMill>>; stood: unknown; stands: unknown }> = []
+  for (let time = 0; time < 2; time += 1) {
+    // The stage keeps what the last step left (the main diagram, come out of the wheel): the mill is laid anew before it is filmed again.
+    await millOnAServersPage(page)
+    const stood = await page.evaluate(() => window.__app.bridge.camera!.getPose())
+    const film = await filmed(page, 'gif', INTO_THE_LOFT)
+    if ('said' in film) throw new Error(film.said)
+    const [opens, inside, closes] = [await pictureOfGif(page, film.bytes, 0), await pictureOfGif(page, film.bytes, 22), await pictureOfGif(page, film.bytes, 44)]
+    const ink: [number, number, number] = [await inkOfSack(page, opens), await inkOfSack(page, inside), await inkOfSack(page, closes)]
+    films.push({ pictures: picturesOfGif(film.bytes), ink, opens, inside, closes, seconds: film.seconds, stage: await stageOfMill(page), stood, stands: await page.evaluate(() => window.__app.bridge.camera!.getPose()) })
+  }
+
+  const look = process.env.RECORD_SCRIPT_LOOK
+  if (look) {
+    writeFileSync(join(look, 'inside-first.png'), films[0].opens)
+    writeFileSync(join(look, 'inside-between.png'), films[0].inside)
+    writeFileSync(join(look, 'inside-last.png'), films[0].closes)
+    const held = { firstAndLast: (await heldAgainst(page, films[0].opens, films[0].closes)).worst, betweenTwice: (await heldAgainst(page, films[0].inside, films[1].inside)).worst, lastTwice: (await heldAgainst(page, films[0].closes, films[1].closes)).worst }
+    writeFileSync(join(look, 'inside.json'), JSON.stringify({ films: films.map(({ pictures, ink, seconds, stage, stood, stands }) => ({ pictures, ink, seconds, stage, stood, stands })), held }))
+  }
+
+  for (const { pictures, ink, stage } of films) {
+    expect(pictures).toBe(45)
+    const [first, between, last] = ink
+    // Before the going in and after the coming out: the yard, with nothing magenta. Between them: the sack of the loft.
+    expect(first).toBeLessThan(SHAPE_INK)
+    expect(between).toBeGreaterThan(SHAPE_INK)
+    expect(last).toBeLessThan(SHAPE_INK)
+    // The stage holds the last step: the main diagram.
+    expect(stage.open).toBeNull()
+  }
 })
 
 const TOUR_AS_SENT = TOUR.steps.map(({ tick, actions }) => ({ at: tick / 30, actions }))

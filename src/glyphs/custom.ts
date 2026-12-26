@@ -219,4 +219,10 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['path', { d: 'M14 3v5h5' }],
     ['path', { d: 'M10.9 14.3a2 2 0 1 1 2.2 0l.5 3.2h-3.2Z' }],
   ],
+  // A ring, and two keys that hang from it and fan apart, a long one and a short one, each a shaft with two teeth that point away from the other key: keys that are kept together.
+  'custom:key-ring': [
+    ['circle', { cx: '12', cy: '6', r: '3.5' }],
+    ['path', { d: 'M10.3 9L6.6 20.5l-2.5-.8M7.6 17.4l-2.5-.8' }],
+    ['path', { d: 'M13.7 9L16.3 17.1l2.5-.8M15.3 14l2.5-.8' }],
+  ],
 }

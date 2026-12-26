@@ -150,6 +150,25 @@ const UNDER_OLDER_SHAPES_FOR_A_VPN_OF_GOOGLE_CLOUD: readonly (readonly string[])
  * Typings on the way to the label and to the name of Google Cloud Secret Manager, and typings that say a word of it, each with the shape that the search
  * listed first before that shape came.
  */
+/** Typings that say a word of Google Cloud KMS or of its hint, or stand on the way to its label, each with the shape that the search listed first before that shape came. */
+const LED_BEFORE_CLOUD_KMS: readonly (readonly [typed: string, first: string])[] = [
+  ['kms', 'aws-key-management-service'],
+  ['km', 'aws-key-management-service'],
+  ['kms key', 'aws-key-management-service'],
+  ['key management', 'azure-api-management'],
+  ['cloud', 'cloud-session'],
+  ['cloud k', 'cloud-virtual-network'],
+  ['google', 'gcp-cloud-run'],
+  ['google k', 'gcp-kubernetes-engine'],
+  ['google cloud k', 'gcp-kubernetes-engine'],
+  ['key', 'data-parts-key'],
+  ['keys', 'llm-gateway'],
+  ['enc', 'opencode'],
+  ['encrypt', 'aws-wickr'],
+  ['makes', 'aws-nova-canvas'],
+  ['keeps', 'chief-of-staff'],
+]
+
 const LED_BEFORE_SECRET_MANAGER: readonly (readonly [typed: string, first: string])[] = [
   ['sec', 'security-scan'],
   ['secret', 'secret'],
@@ -221,6 +240,21 @@ describe('a search of the catalogue that finds a shape of a maker that came late
 
   it('leaves every shorter typing with the shape that led before Google Cloud Secret Manager came', () => {
     expect(LED_BEFORE_SECRET_MANAGER.map(([typed]) => [typed, firstTwo(typed)[0]])).toEqual(LED_BEFORE_SECRET_MANAGER)
+  })
+
+  it('leads with Google Cloud KMS where its whole label or its whole name is typed, in small letters and in capitals', () => {
+    const typed = ['cloud kms', 'CLOUD KMS', 'Cloud KMS', 'google cloud kms', 'GOOGLE CLOUD KMS']
+    expect(typed.map((whole) => firstTwo(whole)[0])).toEqual(Array(5).fill('gcp-cloud-kms'))
+    expect(firstTwo('cloud kms')).toEqual(['gcp-cloud-kms', 'cloud-session'])
+  })
+
+  it('leaves every shorter typing where another shape holds every word with the shape that led before Google Cloud KMS came', () => {
+    expect(LED_BEFORE_CLOUD_KMS.map(([typed]) => [typed, firstTwo(typed)[0]])).toEqual(LED_BEFORE_CLOUD_KMS)
+    expect(firstTwo('kms')).toEqual(['aws-key-management-service', 'gcp-cloud-kms'])
+  })
+
+  it('leads with Google Cloud KMS for a typing on the way to its label or its name where no other shape holds every word', () => {
+    expect(['cloud km', 'google cloud km', 'gcp kms'].map((typed) => firstTwo(typed)[0])).toEqual(Array(3).fill('gcp-cloud-kms'))
   })
 
   it('leads with a shape of that set where the typing names its maker, and with no shape of another maker that bears the same label', () => {

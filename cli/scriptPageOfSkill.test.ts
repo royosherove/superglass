@@ -25,7 +25,7 @@ describe('the paragraph of the skill on a video made by a script', () => {
     for (const said of [SAID_OF_BOUNDS.seconds, SAID_OF_BOUNDS.gifSeconds, SAID_OF_BOUNDS.steps, SAID_OF_BOUNDS.text]) expect(PART).toContain(said)
   })
 
-  it('names the four kinds of view command that a script takes, and no other kind', () => {
+  it('names the kinds of view command that a script takes, and no other kind', () => {
     expect(kindsNamed(PART)).toEqual(TAKEN)
   })
 

@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- A new Code block shows its comments, quoted text and numbers in colours of their own: comments in
+  grey, quoted text in green and numbers in amber, in the flat view, in 3D and in a saved SVG. One
+  fixed rule picks them. It knows no programming language, so now and then it leaves a word in the
+  text colour, or takes the rest of a line behind two slashes for a comment where it is none. A Code
+  block that was saved before keeps its one colour until you select it and pick
+  `Colours: By kind` in the list of commands; `Colours: One` takes the colours off again. A Code
+  block whose text holds a tab is drawn in one colour. An agent says `"inks": "code"` in the `style`
+  of a shape, in `addShape`, `updateShape` and `updateWhere`, and a pack says it in the file of a
+  shape.
+- Google Cloud services has one more shape, thirty-one in all: Cloud KMS, which makes and keeps
+  the keys that encrypt data on Google Cloud, with a sign of its own: a ring with two keys. In the
+  Library type Cloud KMS whole, or type "/" and Google Cloud KMS. KMS typed alone still finds the
+  Key Management Service of AWS, and Cloud KMS stands under it. add-shape takes the name Google
+  Cloud KMS, and a draw.io icon of Google Cloud named cloud_kms opens as that shape.
+- A video made by a script can go into the diagram inside a shape and come back out. In a step,
+  write `{ "type": "openDiagram", "shape": "<id or label>" }` to go in and
+  `{ "type": "closeDiagram" }` to come out. The steps in between are about the diagram inside,
+  and each change is a cut. A shape with no diagram inside is refused before anything is filmed,
+  with the number of the step.
+- An agent or a script that saves the video of a kept recording can choose what the video shows,
+  as the ticks of the Export window do: the pointer, the grid with the handles of a selected shape,
+  and the name of the phase that was in hand. Each is off until it is set to true:
+  `superglass export <diagram> --what recording --format gif --out film.gif --option pointer=true`,
+  and `--option canvasTools=true` and `--option labels=true` the same way. Where the recording does
+  not hold one of them, the video is made without it and the answer says why.
 - Four things that were asked for are decided and are not built, and a fifth is already done.
   The 3D view has no bloom. A shape or a connector glows by a soft halo that is drawn with it, in
   the flat view, in 3D and in a picture or a film of the stage. A pass over the whole picture is
@@ -17,8 +42,11 @@
 - While you play a recording back in Record, the corner has `Pause` and a slider beside `Stop`.
   `Pause` holds the recording at one moment and `Play` runs it on. Drag the slider, or press the
   arrow keys on it, to go to any moment. Space pauses and plays too, and Esc still ends the
-  playback. After you have saved a video of a recording with the `Pointer` or the `Commands` tick
-  on, the playback also shows the recorded pointer and the name of each command you chose.
+  playback. With the `Pointer` or the `Commands` tick on in the Export window, the playback also
+  shows the recorded pointer and the name of each command you chose; the `Grid` tick is for the
+  video alone. Every tick there is kept as soon as you turn it, so you do not have to save a
+  video first. `Start or stop recording` in the list of commands starts a recording while Record
+  is on, and stops the one that is running.
 - When `removeSteps` of `setScenario` takes more than six steps of a story away at once, the answer
   describes the first six in the order in which they were named and counts the others, with the
   looks of shapes that they held. The described steps keep within 16,000 characters together: a

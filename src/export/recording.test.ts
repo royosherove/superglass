@@ -22,7 +22,7 @@ import { loopDrawnPicked } from '../store/canvasToolsHidden'
 import type { Hover } from '../store/canvasToolsHidden'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
-import { MODES, RECORDINGS_COMMAND } from '../ui/modes/words'
+import { MODES, RECORD_TAKE, RECORDINGS_COMMAND } from '../ui/modes/words'
 import { NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, SAVING_STOPPED, STAGE_IS_HELD } from '../ui/record/recordWords'
 import * as download from './download'
 import { drawLabel, labelAt } from './filmLabel'
@@ -1061,11 +1061,12 @@ describe('the label in the film of a take', () => {
 
   describe('of a command that was chosen', () => {
     const run = (): void => {}
-    /** A stand-in table of commands: one that a person chose, one that is hidden, and under their own ids Record's two, the one that cancels and the one that opens the list of commands. */
+    /** A stand-in table of commands: one that a person chose, one that is hidden, and under their own ids Record's three, the one that cancels and the one that opens the list of commands. */
     const TABLE = [
       { id: 'yard.sweep', title: 'Sweep the yard', group: 'Arrange' as const, run },
       { id: 'yard.inner', title: 'Sweep needs a yard', group: 'Arrange' as const, hidden: true, run },
       { id: MODES.record.command, title: 'Record', group: 'View' as const, run },
+      { id: RECORD_TAKE.command, title: 'Start or stop recording', group: 'View' as const, run },
       { id: RECORDINGS_COMMAND.command, title: 'Recordings', group: 'View' as const, run },
       { id: 'tool.cancel', title: 'Cancel, or clear the selection', group: 'Tools' as const, run },
       { id: FIND_A_COMMAND, title: 'Find a command', group: 'Help' as const, run },
@@ -1080,8 +1081,8 @@ describe('the label in the film of a take', () => {
       expect(commandSaid('yard.sweep')).toEqual(SWEPT)
     })
 
-    it('says nothing of an id that the table does not know, of a hidden command and of the two commands of Record', () => {
-      expect(['yard.gone', 'yard.inner', MODES.record.command, RECORDINGS_COMMAND.command].map(commandSaid)).toEqual([null, null, null, null])
+    it('says nothing of an id that the table does not know, of a hidden command and of the three commands of Record', () => {
+      expect(['yard.gone', 'yard.inner', MODES.record.command, RECORD_TAKE.command, RECORDINGS_COMMAND.command].map(commandSaid)).toEqual([null, null, null, null, null])
     })
 
     it('says nothing of the command that cancels or clears the selection', () => {

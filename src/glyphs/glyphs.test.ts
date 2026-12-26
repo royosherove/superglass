@@ -126,6 +126,17 @@ describe('glyphs', () => {
     expect([keyhole[1].d.endsWith('Z'), keyhole[1].d.match(/a/g)?.length, keyhole[1].d.includes('l.5 3.2h-3.2')]).toEqual([true, 1, true])
   })
 
+  it('draws a sign of its own for keys that are kept together: one ring, and two keys that hang from it and fan apart, each a shaft with two teeth that point away from the other key', () => {
+    expect(hasGlyph('custom:key-ring')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:key-ring']
+    const [ring, longKey, shortKey] = nodes
+    expect(nodes.map(([tag]) => tag)).toEqual(['circle', 'path', 'path'])
+    expect([ring[1].cx, ring[1].cy, ring[1].r]).toEqual(['12', '6', '3.5'])
+    // A key is three strokes in one path: its shaft, a tooth at its end and a tooth a little way up.
+    expect([longKey[1].d, shortKey[1].d].map((d) => [d.match(/L/g)?.length, d.match(/l/g)?.length])).toEqual([[1, 2], [1, 2]])
+    expect([longKey[1].d, shortKey[1].d]).toEqual(['M10.3 9L6.6 20.5l-2.5-.8M7.6 17.4l-2.5-.8', 'M13.7 9L16.3 17.1l2.5-.8M15.3 14l2.5-.8'])
+  })
+
   it('copies no drawing of its own from the installed glyph library: no path of an own glyph longer than a short stroke is a path of an icon there', () => {
     const icons = fileURLToPath(new URL('../../node_modules/lucide-react/dist/esm/icons', import.meta.url))
     const theirs = new Set(readdirSync(icons).flatMap((file) => [...readFileSync(`${icons}/${file}`, 'utf8').matchAll(/\bd: "([^"]+)"/g)].map(([, d]) => d)))

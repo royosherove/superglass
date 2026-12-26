@@ -3,7 +3,7 @@ import type { ArchDocument, CameraPose, Selection } from '../model/types'
 import { bridge } from '../scene/bridge'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
-import { MODES, RECORDINGS_COMMAND } from '../ui/modes/words'
+import { MODES, RECORD_TAKE, RECORDINGS_COMMAND } from '../ui/modes/words'
 import { sameLook, samePose, TAKE_GAP_MS, TAKE_MOST_MS, TAKE_POINTER_MOST } from './take'
 import type { At, PointerPlace, Take, TakeCommand, TakeLook } from './take'
 import { noteCommands, typesASign } from './takeCommands'
@@ -105,7 +105,7 @@ function samePlace(a: PointerPlace | null, b: PointerPlace | null): boolean {
 }
 
 /** The commands of Record itself: a take says what was done to the drawing, not how the take was made. */
-const RECORDS_OWN: ReadonlySet<string> = new Set([MODES.record.command, RECORDINGS_COMMAND.command])
+const RECORDS_OWN: ReadonlySet<string> = new Set([MODES.record.command, RECORD_TAKE.command, RECORDINGS_COMMAND.command])
 
 interface CommandsHeard {
   track: ReadonlyArray<At<TakeCommand>>

@@ -2,6 +2,7 @@
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRecordingEntry } from '../../export/dialog/recordingEntry'
+import { useExportSettings } from '../../export/dialog/settings'
 import * as recording from '../../export/recording'
 import type { Phase } from '../../model/types'
 import { POINTER_MARK, RING_MS } from '../../record/pointerMark'
@@ -142,6 +143,7 @@ describe('the canvas of the marks in the page', () => {
 
   afterEach(() => {
     act(() => useRecordingEntry.setState({ pointer: null, labels: null }))
+    act(() => useExportSettings.setState({ recording: recording.TAKE_FILM_FIRST }))
     takeOutOfPage(page)
     bridge.store = null
     vi.unstubAllGlobals()
@@ -168,6 +170,17 @@ describe('the canvas of the marks in the page', () => {
     expect([asked[0], tip(asked), useTake.getState().phase]).toEqual(['clearRect 0 0 800 400', 'moveTo 600 50', 'playing'])
     press('Stop')
     expect([marks(), useTake.getState().phase]).toEqual([null, 'taken'])
+  })
+
+  it('draws the arrow for a tick Pointer that was turned on in a window which closed without a saving', async () => {
+    await inHand(take, { pointer: null, labels: null })
+    act(() => useRecordingEntry.getState().setPointer(true))
+    act(() => useRecordingEntry.getState().rest())
+    clock = 10_000
+    press('Play')
+    framesAt(10_500)
+    expect([marks() !== null, tip(asked)]).toEqual([true, 'moveTo 200 200'])
+    press('Stop')
   })
 
   it('is not in the page with both ticks off, for a take that holds neither with both ticks on, or while a film is made', async () => {

@@ -12,7 +12,7 @@ import { MOVIE_SPEEDS } from '../model/movie'
 import { diagramIn } from '../model/ownEntry'
 import { phasesOf } from '../model/phases'
 import { PROJECTIONS } from '../model/choices'
-import type { ArchDocument, CameraPose, DiagramContent, ID, NodeItem, Projection, Scenario, Seconds } from '../model/types'
+import type { ArchDocument, CameraPose, DiagramContent, ID, NodeItem, Projection, Scenario, Seconds, SubDiagram } from '../model/types'
 import { NO_LOAD_BY_ACTION, partWhileMarked } from '../factory/whileQuiet'
 import { SIGNS_FOR_WAITING } from '../factory/words/shellNames'
 import { AT_THIS_STOP } from '../factory/words/watch'
@@ -795,13 +795,26 @@ function strings(value: unknown): string[] | null {
   return value.every((item) => typeof item === 'string' && item.trim() !== '') ? (value as string[]) : null
 }
 
+/** The diagram inside a shape that a document holds, by the id that the diagram bears; undefined where the document holds none of that id. */
+export function subDiagramById(doc: ArchDocument, id: string): SubDiagram | undefined {
+  return Object.values(doc.diagrams ?? {}).find((sub) => sub.id === id)
+}
+
+/** The diagram that a document holds under a key of its record: an own key of the record alone. */
+function subDiagramAt(doc: ArchDocument, key: string): SubDiagram | undefined {
+  return doc.diagrams && Object.hasOwn(doc.diagrams, key) ? doc.diagrams[key] : undefined
+}
+
+/** Whether the word `diagram` is the id of a sub-diagram that stands under that id in the record: `scopeOf` answers that id for it, and here it is found with no walk over the diagrams. */
+const isKeyAndId = (doc: ArchDocument, diagram: string): boolean => diagram !== 'root' && diagram.length <= LONGEST_NAME && subDiagramAt(doc, diagram)?.id === diagram
+
 /** The diagram of a document that actions are about: a sub-diagram by id or name, else the main diagram. */
 function scopeOf(doc: ArchDocument, diagram: string | null | undefined, fail: (message: string) => never): { content: DiagramContent; where: string; id: ID | null } {
   if (diagram === undefined || diagram === null || diagram === 'root') return { content: doc, where: 'the diagram', id: null }
   if (diagram.length > LONGEST_NAME) return fail(nameTooLong('diagram', diagram.length))
   const subs = Object.values(doc.diagrams ?? {})
   const spelling = normal(diagram)
-  const found = subs.find((s) => s.id === diagram) ?? subs.find((s) => normal(s.name) === spelling)
+  const found = subDiagramById(doc, diagram) ?? subs.find((s) => normal(s.name) === spelling)
   if (!found) {
     return fail(
       `"diagram" ${show(diagram)} is not a sub-diagram of this document.` +
@@ -835,10 +848,11 @@ export function wayToDiagram(document: ArchDocument, diagram: ID | null): ID[] |
     for (const { nodes, way } of level) {
       for (const node of Object.values(nodes)) {
         const inner = node.explodesTo
-        if (inner === undefined || seen.has(inner) || !doc.diagrams?.[inner]) continue
+        const inside = inner === undefined || seen.has(inner) ? undefined : subDiagramAt(doc, inner)
+        if (inner === undefined || !inside) continue
         if (inner === diagram) return [...way, node.id]
         seen.add(inner)
-        next.push({ nodes: doc.diagrams[inner].nodes, way: [...way, node.id] })
+        next.push({ nodes: inside.nodes, way: [...way, node.id] })
       }
     }
     level = next
@@ -870,6 +884,17 @@ export interface ResolveOptions {
    * Default: the main diagram.
    */
   diagram?: string | null
+  /**
+   * For a caller that reads list after list and follows the stage through them, in place of `diagram`: the
+   * holder of the way, which is the diagrams gone into from the main one down to the one on the stage, in the
+   * order in which they were gone into, each by its id or its name (empty: the main diagram is on the stage).
+   * Where the list is read to its end, the holder then bears the way at the end of the list, by ids. Along a
+   * way a "closeDiagram" leads to the diagram that the way came from; a shape of another diagram that is named
+   * to be brought into view leaves the way that a tab walks to it (`wayToDiagram`); a diagram of the way that
+   * the document does not hold is refused as the word `diagram` is, and so is an "openDiagram" into the diagram
+   * on the stage or into one of the way: the stage does not go into a diagram that is open.
+   */
+  along?: { way: readonly string[] }
   /**
    * The scenario the tab has in hand, by its id (what the tab last reported, `ViewState.scenario`): the one a
    * what-if is looked for in, and whose load is asked for, when the actions name no scenario themselves.
@@ -933,6 +958,21 @@ function switchRead(raw: Record<string, unknown>): Extract<UiAction, { type: 'vi
   return typeof raw.moving === 'boolean' ? { type: 'view', moving: raw.moving } : `"moving" must be true (the page lets dashes and glows move) or false (the page holds them still), not ${show(raw.moving)}.`
 }
 
+/** What a going into a diagram that is on the stage, or that the way to the stage went through, is refused with. Fixed words: no letter of a list is in them. */
+const OPEN_ALREADY = 'the diagram inside this shape is open already: the stage shows it or came through it, and a diagram is not gone into twice.'
+
+/** The diagrams that the shapes of a way open, one inside the other from the main diagram down (`wayToDiagram`). */
+function diagramsOpenedBy(doc: ArchDocument, shapes: readonly ID[]): ID[] {
+  const opened: ID[] = []
+  let nodes = doc.nodes
+  for (const shape of shapes) {
+    const inner = nodes[shape].explodesTo!
+    opened.push(inner)
+    nodes = doc.diagrams![inner].nodes
+  }
+  return opened
+}
+
 /**
  * Checks a list of actions against a document and returns them ready to send to a tab: every shape is named
  * by its id (a label is accepted and looked up, as in an operation), every layer by its id, and a scenario and
@@ -948,7 +988,10 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
   const doc = flattenToRoot(document)
   // The diagram on the stage changes as the list goes: an action after "openDiagram" is about the diagram
   // that was opened, one after "closeDiagram" about the diagram it was opened from.
-  let current: string | null = options.diagram ?? null
+  const { along } = options
+  let current: string | null = along ? (along.way.at(-1) ?? null) : (options.diagram ?? null)
+  /** With a way handed: the inner diagrams gone through to the one on the stage, from the main one down. A "closeDiagram" leads to the last of them, or to the main diagram where there is none. */
+  let above: string[] | undefined = along?.way.slice(0, -1)
   const parentOf = (id: ID): ID | null => {
     if (Object.values(doc.nodes).some((n) => n.explodesTo === id)) return null
     return Object.values(doc.diagrams ?? {}).find((s) => s.id !== id && Object.values(s.nodes).some((n) => n.explodesTo === id))?.id ?? null
@@ -1004,7 +1047,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
     return spelled
   }
 
-  return list.map((raw, index): UiAction => {
+  const actions = list.map((raw, index): UiAction => {
     const type = isRecord(raw) && typeof raw.type === 'string' ? raw.type : ''
     const fail = (message: string): never => {
       throw new UiActionError(index, `actions[${index}]${type ? ` (${type})` : ''}: ${message}`)
@@ -1013,6 +1056,9 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
     if (!(UI_ACTION_TYPES as readonly string[]).includes(type)) {
       return fail(`${type ? `there is no action called "${type}".` : 'the "type" field is missing.'} Actions: ${UI_ACTION_TYPES.join(', ')}.`)
     }
+    // A way that was handed is read as the word "diagram" is, before the first action: each diagram of it is one of the document, said by its id from here on.
+    // One that is its own key of the record is looked up by that key: a deep way then costs a look at each of its diagrams, not a walk over all of them.
+    if (index === 0 && above) above = above.flatMap((diagram) => (isKeyAndId(doc, diagram) ? diagram : (scopeOf(doc, diagram, fail).id ?? [])))
     const { content, where, id: scopeId } = scopeOf(doc, current, fail)
     current = scopeId
     const known = (allowed: readonly string[]): void => {
@@ -1067,10 +1113,12 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
       if (elsewhere.length === 0) return shape(reference, field, true).id
       if (elsewhere.length > 1) return fail(`"${field}" ${show(reference)} is not on the stage (${where}), and ${elsewhere.length} shapes of other diagrams have that label: ${places}. Use the id of the one you mean.`)
       const [{ other, node }] = elsewhere
-      if (wayToDiagram(doc, other.id) === null) return fail(`"${field}" ${show(reference)} is ${places}, and no shape opens that sub-diagram, so it cannot be brought into view.`)
+      const shapesDown = wayToDiagram(doc, other.id)
+      if (shapesDown === null) return fail(`"${field}" ${show(reference)} is ${places}, and no shape opens that sub-diagram, so it cannot be brought into view.`)
       // The tab finds the shape by its id, on its stage first: an id that names another shape there would be taken instead.
       if (Object.hasOwn(content.nodes, node.id)) return fail(`"${field}" ${show(reference)} is ${places}, but ${where} has another shape with the id ${node.id}. Open its diagram first (openDiagram), then ${field === 'pick' ? 'pick' : 'name'} it.`)
       current = other.id
+      if (above) above = diagramsOpenedBy(doc, shapesDown).slice(0, -1)
       return node.id
     }
     const shapes = (value: unknown, field: string): ID[] => {
@@ -1277,18 +1325,21 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         // A sub-diagram may be named instead: any shape on the stage that opens it will do.
         short(raw.shape, 'shape')
         const spelling = normal(raw.shape)
-        const opener = Object.values(content.nodes).find((n) => n.explodesTo !== undefined && (n.explodesTo === raw.shape || normal(doc.diagrams?.[n.explodesTo]?.name ?? '') === spelling))
+        const opener = Object.values(content.nodes).find((n) => n.explodesTo !== undefined && (n.explodesTo === raw.shape || normal(subDiagramAt(doc, n.explodesTo)?.name ?? '') === spelling))
         const node = Object.hasOwn(content.nodes, raw.shape) || !opener ? shape(raw.shape, 'shape') : opener
-        if (!node.explodesTo || !doc.diagrams?.[node.explodesTo]) {
+        if (!node.explodesTo || !subDiagramAt(doc, node.explodesTo)) {
           return fail(`${node.id} ${show(node.label)} has no sub-diagram to open. Give it one with the operation { "op": "createSubDiagram", "shape": "${node.id}" }.`)
         }
+        // A caller that follows the stage is told what the stage would not do: it does not go into a diagram that is open.
+        if (above && (node.explodesTo === current || above.includes(node.explodesTo))) return fail(OPEN_ALREADY)
+        if (above && current !== null) above.push(current)
         current = node.explodesTo
         return { type: 'openDiagram', shape: node.id, ...(raw.tab === true ? { tab: true } : {}), ...even() }
       }
       case 'closeDiagram':
         known(['evenPresenting'])
         if (current === null) return fail('no inner diagram is open: the main diagram is on the stage.')
-        current = parentOf(current)
+        current = above ? (above.pop() ?? null) : parentOf(current)
         return { type: 'closeDiagram', ...even() }
       case 'openDrawing': {
         known(['drawing'])
@@ -1511,6 +1562,8 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
       }
     }
   })
+  if (along && above) along.way = current === null ? [] : [...above, current]
+  return actions
 }
 
 /** Words a tab says of what is on its stage: one line, cut to a length, null when there are none. */

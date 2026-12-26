@@ -116,6 +116,7 @@ insert.concept.text-blocks-code-block for insert.concept.text-blocks-title
 insert.concept.text-blocks-terminal for insert.concept.text-blocks-title
 insert.concept.azure-data-explorer for insert.concept.azure-sql-database
 insert.concept.azure-expressroute for insert.concept.azure-data-explorer
+insert.concept.gcp-cloud-kms for the row under it
 insert.concept.ingestion-job for insert.concept.aws-res-redshift-streaming-ingestion
 insert.concept.dataset for insert.concept.aws-res-file-cache-s3-linked-datasets
 insert.concept.aws-datazone for insert.concept.data-catalog

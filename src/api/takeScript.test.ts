@@ -24,7 +24,7 @@ const steps = (count: number, actions: unknown[] = [ALL]): unknown[] => Array.fr
 
 const A_LIST = 'A script is a list of one step or more: each step holds "at" (seconds from the start) and "actions" (a list of view commands).'
 const A_STEP = 'a step holds "at" (seconds from the start) and "actions" (a list of view commands), and nothing else.'
-const THE_KINDS = 'a script takes the view commands view, showOnly, showAll and focusLayers, and no other kind.'
+const THE_KINDS = 'a script takes the view commands view, showOnly, showAll, focusLayers, openDiagram and closeDiagram, and no other kind.'
 const AT_IS = '"at" is a number of seconds from the start, 0 or more.'
 const TOO_LONG = 'The film of a script is 120 seconds at the most, 60 as a gif.'
 const DURATION_IS = '"duration" is the length of the film in seconds: a number above 0.'
@@ -63,9 +63,12 @@ describe('a script that reads well', () => {
     expect('steps' in read && Object.is(read.steps[0].tick, 0)).toBe(true)
   })
 
-  it('takes each of the four kinds', () => {
+  it('takes each of the six kinds', () => {
     const four = [{ type: 'view', preset: 'top' }, { type: 'showOnly', shapes: ['gauge'] }, ALL, { type: 'focusLayers', layers: [WEIR.layers[0].id] }]
     expect(film([step(0, four)])).toMatchObject({ steps: [{ actions: four }] })
+    const withInside = applyOps(WEIR, [{ op: 'createSubDiagram', shape: 'sluice', name: 'Inside the sluice' }]).doc
+    const six = [...four, { type: 'openDiagram', shape: 'sluice' }, { type: 'closeDiagram' }]
+    expect(readScript(withInside, [step(0, six)], { gif: false })).toMatchObject({ steps: [{ actions: six }] })
   })
 
   it('leaves the document that it was handed as it was', () => {
@@ -77,7 +80,7 @@ describe('a script that reads well', () => {
 
   it('counts a second as the thirty pictures of the shape that the page is handed: 3,600 ticks at the most', () => {
     expect(SCRIPT_TICKS_A_SECOND).toBe(30)
-    expect(SCRIPT_BOUNDS).toEqual({ seconds: 120, gifSeconds: 60, steps: 120, actions: 600, bytes: 2 * 1024 * 1024, depth: 8, ids: 250_000, labelReads: 2_000_000 })
+    expect(SCRIPT_BOUNDS).toEqual({ seconds: 120, gifSeconds: 60, steps: 120, actions: 600, bytes: 2 * 1024 * 1024, depth: 8, ids: 250_000, labelReads: 2_000_000, goingsIn: 100 })
     expect(film([step(0)], { duration: 120 })).toMatchObject({ ticks: 3600 })
   })
 })
@@ -234,8 +237,8 @@ describe('a step is refused with its number from 0, and the script with it', () 
     expect(film([step(0), second])).toEqual({ refused: `steps[1]: ${A_STEP}` })
   })
 
-  it('with ops: told that batches are not taken yet, in the sentence that lists the four', () => {
-    const batch = 'steps[2]: a step with "ops" is a batch of operations, and batches are not taken yet: a script takes the view commands view, showOnly, showAll and focusLayers.'
+  it('with ops: told that batches are not taken yet, in the sentence that lists the kinds', () => {
+    const batch = 'steps[2]: a step with "ops" is a batch of operations, and batches are not taken yet: a script takes the view commands view, showOnly, showAll, focusLayers, openDiagram and closeDiagram.'
     expect(film([step(0), step(1), { at: 2, ops: [{ op: 'addShape', kind: 'box' }] }])).toEqual({ refused: batch })
     expect(film([step(0), step(1), { at: 2, actions: [ALL], ops: [] }])).toEqual({ refused: batch })
   })
@@ -263,13 +266,13 @@ describe('a step is refused with its number from 0, and the script with it', () 
 describe('a view command is refused with the number of its step and its own, from 0', () => {
   const REFUSED = UI_ACTION_TYPES.filter((kind) => !SCRIPT_TAKES[kind])
 
-  it('every kind of view command is taken or refused: the four are taken, twelve are not', () => {
+  it('every kind of view command is taken or refused: six are taken, ten are not', () => {
     expect(Object.keys(SCRIPT_TAKES).sort()).toEqual([...UI_ACTION_TYPES].sort())
-    expect(Object.keys(SCRIPT_TAKES).filter((kind) => SCRIPT_TAKES[kind as keyof typeof SCRIPT_TAKES])).toEqual(['view', 'showOnly', 'showAll', 'focusLayers'])
-    expect(REFUSED).toHaveLength(12)
+    expect(Object.keys(SCRIPT_TAKES).filter((kind) => SCRIPT_TAKES[kind as keyof typeof SCRIPT_TAKES])).toEqual(['view', 'showOnly', 'showAll', 'focusLayers', 'openDiagram', 'closeDiagram'])
+    expect(REFUSED).toHaveLength(10)
   })
 
-  it.each(REFUSED)('a kind that is not taken, by its name, in the sentence that lists the four: %s', (kind) => {
+  it.each(REFUSED)('a kind that is not taken, by its name, in the sentence that lists the kinds: %s', (kind) => {
     expect(film([step(0), step(1, [ALL, { type: kind }])])).toEqual({ refused: `steps[1]: actions[1] (${kind}): ${THE_KINDS}` })
   })
 

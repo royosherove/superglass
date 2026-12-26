@@ -457,7 +457,7 @@ identity-parts-token 9707072f5a2227cb
 identity-parts-permission dca9745b046fad97
 identity-parts-group 3b935ac49437c3c0
 text-blocks-title 6b28e43699b50faa
-text-blocks-code-block be77729762beafc3
+text-blocks-code-block 69647b0f6cbefdd3
 text-blocks-terminal af0652363b19a682
 azure-entra-id a7393247156a6e23
 azure-managed-identities 7cd65164a786f1e8
@@ -474,6 +474,7 @@ gcp-cloud-armor ca793f0b1a0678df
 gcp-cloud-interconnect 80bf781b98b3858f
 gcp-cloud-vpn 313bd0c6affc0202
 gcp-secret-manager 37bba1dcd1c6fb30
+gcp-cloud-kms d6894548e4b28594
 aws-bedrock-agents 6be37801f8d530bd
 aws-bedrock-knowledge-bases ce550ef4728e4cc8
 aws-bedrock-guardrails 5efb342509054851

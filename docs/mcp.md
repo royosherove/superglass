@@ -297,8 +297,9 @@ Notes on a few of them:
 - **`export_diagram`** names the file after the diagram's id (`exports/checkout-flow.pptx`), not its display name.
 - **`export_diagram`** makes a video by a script, with nobody at the screen and no tab open, when `options`
   holds `script` beside `what: "recording"`. A script is a list of timed steps: `at` is the second of the video
-  at which a step happens, and `actions` are view commands of four kinds, `view`, `showOnly`, `showAll` and
-  `focusLayers`.
+  at which a step happens, and `actions` are view commands of six kinds: `view`, `showOnly`, `showAll`,
+  `focusLayers`, `openDiagram` and `closeDiagram`. A step can go into the diagram inside a shape
+  (`openDiagram`) and come back out (`closeDiagram`), each as a cut.
 
   ```json
   { "id": "bakery-orders", "format": "mp4", "what": "recording", "options": { "script": [
@@ -564,8 +565,10 @@ Notes on a few of them:
   `prompt "$"` on the line of such a shape.
 - **`inks` in the `style` of a shape** colours its label like the lines of a shell: `"shell"` draws each command
   in the text colour with its prompt in green, and each answer in grey. The first line, and every line that
-  begins with the `prompt` of the shape, is a command. `"none"` or `null` gives one colour back. `get_diagram`
-  says `inks "shell"` on the line of such a shape.
+  begins with the `prompt` of the shape, is a command. `"code"` draws each comment, each quoted text and each
+  number of the label in a colour of its own; one fixed rule picks them and knows no programming language.
+  `"none"` or `null` gives one colour back. `get_diagram` says `inks "shell"` or `inks "code"` on the line of
+  such a shape.
 - **A step of a scenario is small in a picture of the whole drawing** (two shapes of about 50 px). With
   `scenario`, add `shapes` to close in on a step: the picture shows those shapes with the step lit. The answer of
   a whole-drawing picture of a step ends with the call: `Step 3 lights "Chief of staff" and "Orchestrator", small in a

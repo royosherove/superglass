@@ -4,7 +4,8 @@ import { expectSame, personNow, personOnStage } from '../record/replayTestkit'
 import { READING_MOST_MS } from '../record/takesKept'
 import { doorHandsOut, doorRefuses, folderStandIn, neverAnswers } from '../record/takesKeptTestkit'
 import { refusal, richTake, written } from '../record/takeWrittenTestkit'
-import { filmOfKeptRecording, OF_ANOTHER_DRAWING } from './keptRecordingFilm'
+import { FILM_TICKS, filmOfKeptRecording, OF_ANOTHER_DRAWING } from './keptRecordingFilm'
+import type { FilmTick } from './keptRecordingFilm'
 import { filmTake, takeTooLong } from './recording'
 import { cannotRecordMessage } from './video'
 
@@ -15,6 +16,14 @@ import { cannotRecordMessage } from './video'
 
 vi.mock('./recording', async (importOriginal) => ({ ...(await importOriginal<typeof import('./recording')>()), filmTake: vi.fn() }))
 
+/** Which ticks the stand-in of the questions says that a recording holds. */
+const held = vi.hoisted(() => ({ ticks: [] as string[], asked: 0 }))
+
+vi.mock('./dialog/takeTicks', () => {
+  const holds = (tick: string) => (): boolean => ((held.asked += 1), held.ticks.includes(tick))
+  return { TAKE_CAN_SHOW: { pointer: holds('pointer'), canvasTools: holds('canvasTools'), labels: holds('labels') } }
+})
+
 const NAME = 'd'.repeat(32)
 const FILM = new Blob(['film'])
 const bytesOf = (text: string): Uint8Array<ArrayBuffer> => new TextEncoder().encode(text)
@@ -23,6 +32,8 @@ const asked = vi.mocked(filmTake)
 beforeEach(() => {
   asked.mockReset()
   asked.mockResolvedValue(FILM)
+  held.ticks = [...FILM_TICKS]
+  held.asked = 0
 })
 
 afterEach(() => {
@@ -91,3 +102,63 @@ describe('the film of a kept recording', () => {
     expect(OF_ANOTHER_DRAWING).toBe('This recording was made on another drawing, so no film was made of it: name another recording of the list of kept recordings as the take.')
   })
 })
+
+describe('the film of a kept recording that is asked ticks', () => {
+  /** A kept recording of the drawing on the stage, behind a stand-in of the door. */
+  function kept(): void {
+    const take = personOnStage('changed')
+    folderStandIn({ read: () => doorHandsOut(bytesOf(written(take))) })
+  }
+  const SETS: FilmTick[][] = [['pointer'], ['canvasTools'], ['labels'], ['pointer', 'canvasTools'], ['pointer', 'labels'], ['canvasTools', 'labels'], ['pointer', 'canvasTools', 'labels']]
+
+  it.each(SETS.map((ticks) => [ticks]))('hands the film each tick that is on, true, and no other word, and answers the film with nothing missing where the recording holds them: %j', async (ticks) => {
+    kept()
+    expect(await filmOfKeptRecording(NAME, 'gif', ticks)).toStrictEqual({ film: FILM, notRecorded: [] })
+    expect(asked.mock.calls.map(([, choice]) => choice)).toStrictEqual([{ kind: 'gif', ...Object.fromEntries(ticks.map((tick) => [tick, true])) }])
+    expect(held.asked).toBe(ticks.length)
+  })
+
+  it.each(SETS.map((ticks) => [ticks]))('names beside the film each asked tick that the recording does not hold, in the order of the list, and still asks the film each: %j', async (ticks) => {
+    kept()
+    held.ticks = []
+    expect(await filmOfKeptRecording(NAME, 'webm', [...ticks].reverse())).toStrictEqual({ film: FILM, notRecorded: ticks })
+    expect(asked.mock.calls.map(([, choice]) => choice)).toStrictEqual([{ kind: 'webm', ...Object.fromEntries(ticks.map((tick) => [tick, true])) }])
+  })
+
+  it('names only what was asked: a recording that holds the pointer alone, asked the pointer and the labels, misses the labels', async () => {
+    kept()
+    held.ticks = ['pointer']
+    expect(await filmOfKeptRecording(NAME, 'mp4', ['pointer', 'labels'])).toStrictEqual({ film: FILM, notRecorded: ['labels'] })
+  })
+
+  it('takes of the list that it is handed only names of the three, each once', async () => {
+    kept()
+    held.ticks = []
+    const handed = ['labels', 'size', 'labels', 'kind', '__proto__', 'pointer'] as FilmTick[]
+    expect(await filmOfKeptRecording(NAME, 'mp4', handed)).toStrictEqual({ film: FILM, notRecorded: ['pointer', 'labels'] })
+    expect(asked.mock.calls.map(([, choice]) => choice)).toStrictEqual([{ kind: 'mp4', pointer: true, labels: true }])
+  })
+
+  it('with a list of no tick asks the film by its kind alone, asks no question and names nothing', async () => {
+    kept()
+    expect(await filmOfKeptRecording(NAME, 'mp4', [])).toStrictEqual({ film: FILM, notRecorded: [] })
+    expect(asked.mock.calls.map(([, choice]) => choice)).toStrictEqual([{ kind: 'mp4' }])
+    expect(held.asked).toBe(0)
+  })
+
+  it('without the list asks no question of the recording: the call of a server that knows no tick', async () => {
+    kept()
+    expect(await filmOfKeptRecording(NAME, 'mp4')).toBe(FILM)
+    expect(asked.mock.calls.map(([, choice]) => choice)).toStrictEqual([{ kind: 'mp4' }])
+    expect(held.asked).toBe(0)
+  })
+
+  it('refuses as without ticks, and asks no film and no question, where the recording is of another drawing', async () => {
+    personOnStage('changed')
+    folderStandIn({ read: () => doorHandsOut(bytesOf(written(richTake()))) })
+    await expect(filmOfKeptRecording(NAME, 'gif', ['pointer'])).rejects.toThrow(Object.assign(new Error(OF_ANOTHER_DRAWING), { status: 400 }))
+    expect(asked).not.toHaveBeenCalled()
+    expect(held.asked).toBe(0)
+  })
+})
+

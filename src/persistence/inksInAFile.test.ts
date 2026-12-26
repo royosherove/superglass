@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { INKS_DRAWN } from '../look/labelInks'
 import { knownNodeStyle, parseDocument, serializeDocument } from '../model/validate'
 import { expectSound, handwritten } from './testing/documents'
 import type { Raw } from './testing/documents'
@@ -78,7 +79,9 @@ describe('a file keeps the inks of the label of a shape', () => {
     expect(whole.doc.nodes.a.style.fill).toBe('#2c3e50')
     expect(whole.warnings).toHaveLength(1)
     expect(whole.warnings[0].startsWith(`Shape "a": "style.${WORD}" was `)).toBe(true)
-    expect(whole.warnings[0].endsWith('not a word for the inks of a label like "shell"; ignored.')).toBe(true)
+    expect(whole.warnings[0]).toContain('not a word for the inks of a label like ')
+    for (const word of INKS_DRAWN) expect(whole.warnings[0]).toContain(`"${word}"`)
+    expect(whole.warnings[0].endsWith('; ignored.')).toBe(true)
     expect(whole.warnings[0].length).toBeLessThan(260)
     for (const code of [0x202e, 27, 10]) expect(whole.warnings[0]).not.toContain(mark(code))
   })
