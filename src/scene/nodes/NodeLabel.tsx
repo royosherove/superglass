@@ -534,13 +534,10 @@ function tabGeometry({ west, north, east, south, corners, cut }: ZoneTab, streng
 }
 
 /**
- * The tab that the lying title of a zone lies on: a flat plate in the corner of the floor, in the zone's own
- * colour at the strength of its wall, see-through and never writing depth as the wall is. It lies between the
- * floor and the words, leaves the pointer to the zone, and fades with the name where the name is handed over.
- * Where the one rule of the plate answers none (geometry/zoneTab.ts) nothing is drawn, and the title is as it is
- * with no word.
+ * The piece of the tab under the title of a zone, for its words as the stage measures them, as strong as
+ * `strength` says. Nothing where the one rule of the plate answers none (geometry/zoneTab.ts).
  */
-function TabUnderTitle({ nodeId, kind, label, size, style, fill, opacity, signWidth = 0, maxWidth }: NodeLabelProps & { maxWidth: number }) {
+function useTabPiece({ nodeId, kind, label, size, style, signWidth = 0 }: NodeLabelProps, maxWidth: number, strength: number): ShapeGeometry | null {
   const walls = useZoneWallsInUse()
   // The name is turned back to lie level (NodeMesh.tsx), so the turn of its zone is asked of the stage. A shape that is leaving has no id here, and no tab.
   const rotation = useShapeOnStage(nodeId ?? '', sameTurn)?.rotation
@@ -549,13 +546,27 @@ function TabUnderTitle({ nodeId, kind, label, size, style, fill, opacity, signWi
   const frame = zoneFrame(kind, style)
   const radius = radiusDrawn(kind, size, style)
   const cut = cornerDrawn(kind, size, style)?.cut ?? false
-  const strength = zoneWallStrength(style.opacity)
   const geometry = useMemo(() => {
     if (rotation === undefined) return null
     const tab = titleTab({ size, rotation, fontSize: style.fontSize, signWidth, radius, cut, lineWidth: style.strokeWidth, walls, frame }, block)
     return tab && tabGeometry(tab, strength)
   }, [size, rotation, style.fontSize, signWidth, radius, cut, style.strokeWidth, walls, frame, block, strength])
   useEffect(() => () => geometry?.dispose(), [geometry])
+  return geometry
+}
+
+/** Where the piece of a tab lies in its zone: between the floor and the words. */
+const tabPlace = (size: Size3): [number, number, number] => [0, size.height + LABEL_LIFT - PLATE_UNDER, 0]
+
+/**
+ * The tab that the lying title of a zone lies on: a flat plate in the corner of the floor, in the zone's own
+ * colour at the strength of its wall, see-through and never writing depth as the wall is. It lies between the
+ * floor and the words, leaves the pointer to the zone, and fades with the name where the name is handed over.
+ * Where the one rule of the plate answers none nothing is drawn, and the title is as it is with no word.
+ */
+function TabUnderTitle(props: NodeLabelProps & { maxWidth: number }) {
+  const { size, style, fill, opacity, maxWidth } = props
+  const geometry = useTabPiece(props, maxWidth, zoneWallStrength(style.opacity))
   const material = useRef<MeshStandardMaterial>(null)
   // As much as the name: blended at every strength, so the material is see-through and writes no depth for good.
   usePresencePaint((presence) => {
@@ -563,8 +574,44 @@ function TabUnderTitle({ nodeId, kind, label, size, style, fill, opacity, signWi
   })
   if (!geometry) return null
   return (
-    <mesh name={TITLE_TAB} geometry={geometry} position={[0, size.height + LABEL_LIFT - PLATE_UNDER, 0]} rotation={FLAT} renderOrder={ZONE_TAB.order} raycast={noRaycast}>
+    <mesh name={TITLE_TAB} geometry={geometry} position={tabPlace(size)} rotation={FLAT} renderOrder={ZONE_TAB.order} raycast={noRaycast}>
       <meshStandardMaterial ref={material} color={fill} vertexColors roughness={1} metalness={0} transparent opacity={opacity} depthWrite={false} />
+    </mesh>
+  )
+}
+
+interface TabOnPictureProps extends NodeLabelProps {
+  picture: DocFile
+  /** The colour of the canvas, which the ink of the title is read against. */
+  canvas: Color
+  maxWidth: number
+  /** The plate that the same zone has over its picture without the word. */
+  plate: ReactElement
+}
+
+/**
+ * The tab over a floor that draws a picture: the one plate under the title, in the place of the plate that the
+ * zone has there without the word. While the picture is not drawn the tab is that of a floor with none.
+ */
+function TabOnPicture({ picture, canvas, plate, ...props }: TabOnPictureProps) {
+  const drawn = useFaceDrawn(picture)
+  return drawn ? <SolidTab {...props} canvas={canvas} plate={plate} /> : <TabUnderTitle {...props} />
+}
+
+/**
+ * The tab over a picture that is drawn, painted as the plate of a zone without the word is: solid, in the colour
+ * of the canvas, so that the lines of the picture do not cross the words. Where the rule of the plate answers no
+ * tab that plate stays under the words.
+ */
+function SolidTab({ canvas, plate, ...props }: Omit<TabOnPictureProps, 'picture'>) {
+  const { size, opacity, maxWidth } = props
+  const geometry = useTabPiece(props, maxWidth, 1)
+  const material = useRef<MeshBasicMaterial>(null)
+  usePresencePaint((presence) => paintOpacity(material.current, opacity * presence))
+  if (!geometry) return plate
+  return (
+    <mesh name={TITLE_TAB} geometry={geometry} position={tabPlace(size)} rotation={FLAT} raycast={noRaycast}>
+      <meshBasicMaterial ref={material} color={canvas} {...ON_THE_TOP} />
     </mesh>
   )
 }
@@ -715,12 +762,22 @@ function Caption(props: NodeLabelProps) {
 }
 
 /**
- * A zone's title, inside its north-west corner. Where the floor of the zone draws a picture the title lies on a
- * plate with no edge, in the colour of the canvas that its ink is read against, as solid as the title is. On a
- * floor with no picture, a zone whose style says so lays its title on a tab; under a picture the plate stays.
+ * The one plate under the title of a zone, never two. Where the floor of the zone draws a picture: a plate with
+ * no edge, in the colour of the canvas that the ink of the title is read against, as solid as the title is; in
+ * a zone whose style says a tab, the tab in its place. On a floor with no picture: the tab, or nothing.
  */
+function titlePlate(props: NodeLabelProps, at: [number, number, number], maxWidth: number): ReactElement | false {
+  const { kind, style, picture, canvas } = props
+  const onTab = titleOnTab(kind, style)
+  if (picture === undefined) return onTab && <TabUnderTitle {...props} maxWidth={maxWidth} />
+  if (canvas === undefined) return false
+  const plate = <PlateOnPicture {...props} picture={picture} at={at} fromCorner edge={0} fill={canvas} fontSize={style.fontSize} maxWidth={maxWidth} />
+  return onTab ? <TabOnPicture {...props} picture={picture} canvas={canvas} maxWidth={maxWidth} plate={plate} /> : plate
+}
+
+/** A zone's title, inside its north-west corner, on the one plate that it has where it has one (`titlePlate`). */
 function CornerTitle(props: NodeLabelProps) {
-  const { kind, label, size, style, color, opacity, picture, canvas } = props
+  const { kind, label, size, style, color, opacity } = props
   const corner = cornerTitle(size, style.fontSize, props.signWidth, radiusDrawn(kind, size, style))
   const at: [number, number, number] = [corner.x, size.height + LABEL_LIFT, corner.z]
   const title = (
@@ -739,13 +796,7 @@ function CornerTitle(props: NodeLabelProps) {
       pickable
     />
   )
-  // One plate under a title, never two: the plate over a picture, or the tab.
-  const plate =
-    picture !== undefined ? (
-      canvas !== undefined && <PlateOnPicture {...props} picture={picture} at={at} fromCorner edge={0} fill={canvas} fontSize={style.fontSize} maxWidth={corner.width} />
-    ) : (
-      titleOnTab(kind, style) && <TabUnderTitle {...props} maxWidth={corner.width} />
-    )
+  const plate = titlePlate(props, at, corner.width)
   return handedOver(
     props,
     style.fontSize,

@@ -184,7 +184,6 @@ describe('the title of a zone whose style says a tab', () => {
     ['has an empty name', { label: '', style: { titleAs: 'tab' } }],
     ['is turned by no quarter turn', { rotation: 30, style: { titleAs: 'tab' } }],
     ['has cut corners', { style: { titleAs: 'tab', corner: 'cut', radius: 20 } }],
-    ['wears a picture on its floor', { style: { titleAs: 'tab', picture: 'f1' } }],
     ['shows its own name facing the camera', { style: { titleAs: 'tab', labelMode: 'billboard' } }],
   ] as [string, Partial<Laid>][])('a shape that %s has no tab, and mounts what the same shape mounts without the word', (_what, laid) => {
     const { titleAs: _word, ...rest } = laid.style ?? {}
@@ -215,6 +214,16 @@ describe('the title of a zone whose style says a tab', () => {
       const fromNorth = 150 - piece.getY(corner)
       expect(Math.hypot(Math.max(0, radius - fromWest), Math.max(0, radius - fromNorth))).toBeLessThan(radius - 6 + 1e-3)
     }
+  })
+
+  it('a zone whose floor names a picture that is not drawn has the tab of a floor with none', () => {
+    lay([{ id: 'waits', style: { titleAs: 'tab', picture: 'f1', fill: '#3a7d5c' } }, { id: 'bare', style: { titleAs: 'tab', fill: '#3a7d5c' } }])
+    mount(['waits', 'bare'])
+    const [plate, ...more] = tabsUnder('waits')
+    expect(more).toEqual([])
+    expect(plate.material.type).toBe('MeshStandardMaterial')
+    expect(plate.material.color.getHexString()).toBe('3a7d5c')
+    expect(sidesOf(plate)).toEqual(sidesOf(tabsUnder('bare')[0]))
   })
 
   it('comes and goes with the word, and the title does not move by a unit', () => {

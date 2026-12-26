@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A zone with a picture on its floor can show its title on a tab too. Over the picture the tab is
+  solid, in the colour of the canvas, so the lines of the picture do not cross the title. It takes
+  the place of the small plate that such a title lies on without a tab; a zone without a tab keeps
+  that plate.
 - The title of a round zone can lie on a tab too. On a zone with a large corner radius, on a pill
   and on a circle the tab follows the round floor of the zone and stays inside its outline, in the
   flat view and in 3D. Select the zone and pick `Zone title on a tab` in the list of commands, as
@@ -28,9 +32,8 @@
   Google Cloud VPN, and a draw.io icon of Google Cloud named cloud_vpn opens as that shape.
 - You can now put the title of a zone on a tab yourself. Select one or more zones, open the list
   of commands and pick `Zone title on a tab`. The row is ticked while every selected zone has the
-  tab; pick it again to take the tab off. One Undo takes it back. A zone with cut corners, with a
-  picture on its floor or turned by anything but quarter turns keeps your choice and shows no tab
-  yet.
+  tab; pick it again to take the tab off. One Undo takes it back. A zone with cut corners or turned by
+  anything but quarter turns keeps your choice and shows no tab yet.
 - An agent or a script can now put the title of a zone on a tab and take it off:
   `"titleAs": "tab"` in the `style` of the zone, by `addShape`, `updateShape` and `updateWhere`;
   `"corner"` or `null` takes the tab off. It works in a batch of operations, by the tools of the
@@ -89,9 +92,8 @@
   a zone opens with the title on a small plate in the zone's top-left corner, in the flat view and
   in 3D, whatever the zone has round it: its wall, dashes, dots or corner brackets. Nothing in the
   drawing moves, and a copy and paste keeps the tab. The command `Zone title on a tab` sets it;
-  the Design tab has no row for it. Not yet on a zone with cut corners, over a picture on the
-  floor, or on a zone turned by anything but quarter turns: these show the title in the corner
-  with no tab. So do a saved SVG, PDF, PowerPoint deck and 3D model file. An
+  the Design tab has no row for it. Not yet on a zone with cut corners or on a zone turned by
+  anything but quarter turns: these show the title in the corner with no tab. So do a saved SVG, PDF, PowerPoint deck and 3D model file. An
   older copy of the app keeps the word in the file and draws the title as it does today. Zoomed
   far out, and where names face the camera, the tab is not drawn.
 - You can now set the sign that a text keeps before its first line, or take it off. Select a text

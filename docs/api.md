@@ -1074,10 +1074,10 @@ dashes, in 2D and in 3D: `{ "op": "updateShape", "shape": "n1", "style": { "fram
 both, and the zone draws brackets; any other shape keeps the word and draws no brackets, and a warning says
 how many; `get_diagram` says it back as `corner brackets`; `titleAs`, `"tab"`: a zone lays its title on a tab in its
 corner, in 2D and in 3D: `{ "op": "updateShape", "shape": "n1", "style": { "titleAs": "tab" } }`; `"corner"`
-or `null` takes the tab off; on a round zone or a pill the tab is cut to the floor of the zone; a zone with
-cut corners, with a picture on its floor or turned by anything but quarter turns keeps the word and shows its
-title in the corner with no tab, and so does every zone zoomed far out and where names face the camera; any
-other shape keeps
+or `null` takes the tab off; on a round zone or a pill the tab is cut to the floor of the zone; over a
+picture on the floor the tab is solid, in the colour of the canvas; a zone with cut corners or turned by
+anything but quarter turns keeps the word and shows its title in the corner with no tab, and so does every
+zone zoomed far out and where names face the camera; any other shape keeps
 the word and draws no tab, and a warning says how many; `get_diagram` says it back as `title on a tab`;
 `fillFrom` and `fillTo`, a gradient: the fill runs from the first colour into the second, each a
 colour as `fill` takes it, downward, or with `fillDirection` `"right"`, `"up"` or `"left"` (`"down"` is the
