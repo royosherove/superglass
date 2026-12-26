@@ -6,6 +6,7 @@ import { counted } from './leftSays'
 import { AN_ICON_SET, NO_MANIFEST, PACK_FILE, PACK_LIMITS } from './manifest'
 import type { PackRow, PackSaid } from './manifest'
 import { isDevice, nameLeft, UNWRITABLE } from './packPath'
+import { setSaid } from './sentence'
 
 /**
  * The card of a pack: what a person reads of it before they take it. One place for its facts and its words,
@@ -45,6 +46,8 @@ export interface PackCard {
   icons: number
   /** What its icon set holds, in a sentence; not there where it brings none that was taken. */
   iconSet?: string
+  /** What became of the words in the pictures of its icon set, in a sentence; not there where they hold none. */
+  iconSetWords?: string
   /** How many of its shapes bring a picture of their own that the app draws. Only a check of a folder opens the pictures and says it; not there where none does. */
   ownPictures?: number
   samples: CardSample[]
@@ -155,7 +158,7 @@ function samplesOf(named: readonly string[], shapes: readonly CardShape[], icons
 }
 
 /** The card of a pack that was read: its row of the list, what its small file says beyond the row, and its shapes that were taken. */
-export function packCard(row: Pick<PackRow, 'id' | 'name' | 'about' | 'release' | 'icons' | 'iconSet' | 'left' | 'faults'>, words: CardWords, shapes: readonly CardShape[]): PackCard {
+export function packCard(row: Pick<PackRow, 'id' | 'name' | 'about' | 'release' | 'icons' | 'iconSet' | 'iconSetWords' | 'left' | 'faults'>, words: CardWords, shapes: readonly CardShape[]): PackCard {
   const { samples, unknown } = samplesOf(words.samples ?? [], shapes, row.icons)
   const { author, license, use, together } = words
   return {
@@ -170,6 +173,7 @@ export function packCard(row: Pick<PackRow, 'id' | 'name' | 'about' | 'release' 
     shapes: shapes.length,
     icons: row.icons.length,
     ...(row.iconSet && { iconSet: row.iconSet }),
+    ...(row.iconSetWords && { iconSetWords: row.iconSetWords }),
     samples,
     left: unknown > 0 && row.faults.length === 0 ? [...row.left, CARD_SAYS.noSuchSample(unknown)] : [...row.left],
     notes: looksAlike(row.name) || looksAlike(author ?? '') ? [CARD_SAYS.lookAlike] : [],
@@ -239,7 +243,7 @@ function linesOf(card: PackCard, toInstall: boolean): string[] {
     ...labelled('When to use it:', card.use),
     ...labelled('How its shapes go together:', card.together),
     `  ${bringsLine(card)}`,
-    ...(card.iconSet ? [`  Icon set: ${card.iconSet}${toInstall ? ` ${SET_WAITS}` : ''}`] : []),
+    ...(card.iconSet ? [`  Icon set: ${setSaid(card.iconSet, card.iconSetWords)}${toInstall ? ` ${SET_WAITS}` : ''}`] : []),
     ...(card.samples.length > 0 ? [`  Samples: ${card.samples.map((sample) => describe(sample.name)).join(', ')}.`] : []),
     ...card.notes.map((note) => `  ${note}`),
     ...asides,

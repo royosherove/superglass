@@ -488,9 +488,35 @@ function shapeWhileBuilding(a: Found<Listed>, b: Found<Listed>): number {
   return useUI.getState().factoryView === 'build' ? shapeFirst : -shapeFirst
 }
 
+/** True when what was typed read the same letters of two rows: the same field for each of its words, at the same places. */
+function readAlike(a: QueryMatch, b: QueryMatch): boolean {
+  const fields = (match: QueryMatch): string => (match.words ?? []).map((word) => word.field).join()
+  return fields(a) === fields(b) && a.positions.join() === b.positions.join()
+}
+
+/** The families whose commands stand among themselves in the order the table names them (`inThisOrder` of ./stepsAside.ts). */
+const IN_THEIR_OWN_ORDER = STANDS_BEHIND.filter((family) => family.inThisOrder)
+
+/**
+ * The rows of such a family, where what was typed read the same letters of each and all of them can run or none can: they keep the places they have in the list
+ * and stand in them in the order the family names them. A shorter title scores higher, and would lead there. No other row moves.
+ */
+function inTheirOwnOrder<Row extends Listed>(found: Found<Row>[]): Found<Row>[] {
+  const rows = [...found]
+  for (const { commands } of IN_THEIR_OWN_ORDER) {
+    const places = rows.flatMap((f, at) => (commands.includes(f.row.command.id) ? [at] : []))
+    const theirs = places.map((at) => rows[at])
+    if (theirs.length < 2 || !theirs.every((f) => f.row.enabled === theirs[0].row.enabled && readAlike(f.match, theirs[0].match))) continue
+    const named = theirs.toSorted((a, b) => commands.indexOf(a.row.command.id) - commands.indexOf(b.row.command.id))
+    places.forEach((at, nth) => (rows[at] = named[nth]))
+  }
+  return rows
+}
+
 /**
  * The rows in their order: the shelves, then the score, then the two tie-breaks. Rows that tie stand in the order
- * of the registry (the sort keeps it), never in the order they were used last.
+ * of the registry (the sort keeps it), never in the order they were used last. The rows of a family that has an
+ * order of its own then take it (`inTheirOwnOrder`).
  */
 export function inOrder<Row extends Listed>(found: readonly Found<Row>[], typed: string): Found<Row>[] {
   const said = saidOf(typed)
@@ -498,9 +524,8 @@ export function inOrder<Row extends Listed>(found: readonly Found<Row>[], typed:
   const shelved = found.map((f) => ({ found: f, shelf: shelfOf(f, awsLeads, said), score: f.match.score - penaltyOf(f) }))
   const led = shelved.some((place) => place.shelf === FIRST_SHELF)
   const placed = shelved.map((place) => (led && place.found.row.enabled && standsBehind(place.found, said) ? { ...place, shelf: BEHIND_WHAT_LEADS } : place))
-  return placed
-    .sort((a, b) => a.shelf - b.shelf || b.score - a.score || factoryShapeFirst(a.found, b.found) || shapeWhileBuilding(a.found, b.found))
-    .map((place) => place.found)
+  const sorted = placed.sort((a, b) => a.shelf - b.shelf || b.score - a.score || factoryShapeFirst(a.found, b.found) || shapeWhileBuilding(a.found, b.found))
+  return inTheirOwnOrder(sorted.map((place) => place.found))
 }
 
 /** A list with the row at `at` moved to its head: no other row moves. */

@@ -7,3 +7,6 @@ import { cutTo } from '../../model/line'
 export function boundedTo(sentence: string, most: number): string {
   return sentence.length > most ? `${cutTo(sentence, most - 1)}…` : sentence
 }
+
+/** What a person reads of an icon set: what became of the words of its pictures first, where they held some, then what the set holds. */
+export const setSaid = (holds: string, words?: string): string => (words ? `${words} ${holds}` : holds)

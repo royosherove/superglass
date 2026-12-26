@@ -5,6 +5,7 @@ import type { StillEnds } from '../../freehand/run'
 import type { CableOfStrand } from '../../geometry/bundles'
 import type { RunInSeat } from '../../model/fillRun'
 import type { TwoLines } from '../../model/lineAtRest'
+import type { InkRun } from '../../look/labelInks'
 import type { LoopLogic } from '../../model/loopLogic'
 import type { CornerHanded } from '../../model/radiusWord'
 import type { ArrowHead, Color, DashStyle, ID, ShapeDash, ShapeFont, ShapeKind, Vec3 } from '../../model/types'
@@ -147,7 +148,7 @@ export interface FlatPart {
   strokeWidth: number
   /** Dash pattern for the line, or null for a solid line (every shape's outline, as on the stage; the frame of a zone that says a dash has one). */
   dash: number[] | null
-  /** How strong this part's fill is, in place of the shape's `fillOpacity`: the wall of a zone has one, and so has the floor of a zone whose fill runs, with its `run`: as strong as the stage draws that floor (model/floorOpacity.ts). */
+  /** How strong this part's fill is, in place of the shape's `fillOpacity`: the wall of a zone has one, the tab under its title has the wall's, and so has the floor of a zone whose fill runs, with its `run`: as strong as the stage draws that floor (model/floorOpacity.ts). */
   fillOpacity?: number
   /** How strong this part's line is, where it is not whole: the dashes of a zone alone have one. */
   strokeOpacity?: number
@@ -198,6 +199,16 @@ export interface FlatPlate {
   notDrawn?: true
 }
 
+/**
+ * The inks of a label that the stage draws in more than one: the runs of colour that the one place for them
+ * hands out (src/look/labelInks.ts), and the words that their starts count in, which are the words of the
+ * label as the stage draws them.
+ */
+export interface FlatInks {
+  words: string
+  runs: readonly InkRun[]
+}
+
 export interface FlatLabel {
   /** The text as typed, with its explicit line breaks. PowerPoint breaks it itself inside a shape; a text box is handed `lines`. */
   text: string
@@ -229,6 +240,11 @@ export interface FlatLabel {
    */
   font?: ShapeFont
   color: Color
+  /**
+   * Set where the stage draws the words in more than one ink. A writer cuts them to the lines that it draws
+   * (`lineStretches` of labelStretches.ts); one that does not draws the words in `color` alone.
+   */
+  inks?: FlatInks
   /** Width of the widest line and height of all lines, as measured when the label was wrapped. */
   width: number
   height: number

@@ -154,6 +154,14 @@ describe('the card of a pack that brings an icon set', () => {
     expect(cardLines({ ...card, ownPictures: 1 })[2]).toBe('  Brings 2 shapes, 1 with its own picture, 3 more pictures and an icon set.')
   })
 
+  it('says what became of the words of the set first in the line of the set, from a field of its own', () => {
+    const words = '2 words were laid as paths.'
+    const card = packCard({ ...ROW, iconSet: SET, iconSetWords: words }, {}, SHAPES)
+    expect([card.iconSet, card.iconSetWords]).toEqual([SET, words])
+    expect(cardLines(card)[3]).toBe(`  Icon set: ${words} ${SET}`)
+    expect(Object.hasOwn(packCard({ ...ROW, iconSet: SET }, {}, SHAPES), 'iconSetWords')).toBe(false)
+  })
+
   it('has no word of an icon set on the card of a pack that brings none', () => {
     const card = packCard(ROW, {}, SHAPES)
     expect(Object.hasOwn(card, 'iconSet')).toBe(false)

@@ -125,9 +125,12 @@ describe('what the rim of a zone’s title is coloured as', () => {
   })
 
   it('the drawing makes the words of a name with it, and paints a name anew in the very drawing in which its place changes it', () => {
-    expect(drawing).toMatch(/\n        rim: readAgainst\(entry\.against, entry\.shown\.put \? entry\.shown\.put\.place : entry\.place\),\n/)
-    expect(drawing).toMatch(/\n      const rim = readAgainst\(named\.against, next\.put\.place\)\n      if \(named\.words && \(tie !== named\.tie \|\| lines !== named\.words\.lines \|\| rim !== named\.words\.rim\)\) \{\n/)
-    expect(drawing).toMatch(/\n        named\.words = \{ \.\.\.named\.words, lines, rim, linkFrom: linkFrom\(named, lines\) \}\n/)
+    // On a tab the rim is the tab's: the words are made with the tab that is on the plate, and painted anew when the tab under them turns.
+    expect(drawing).toMatch(/\n        rim: readAgainst\(entry\.against, entry\.shown\.put \? entry\.shown\.put\.place : entry\.place, entry\.tab !== null\),\n/)
+    expect(drawing).toMatch(
+      /\n      const rim = readAgainst\(named\.against, next\.put\.place, tab !== null\)\n      if \(named\.words && \(tie !== named\.tie \|\| lines !== named\.words\.lines \|\| rim !== named\.words\.rim \|\| tabKey\(tab\) !== tabKey\(named\.tab\)\)\) \{\n/,
+    )
+    expect(drawing).toMatch(/\n        named\.words = \{ \.\.\.named\.words, lines, rim, linkFrom: linkFrom\(named, lines\), tab \}\n/)
     expect(drawing.match(/readAgainst\(/g)).toHaveLength(2)
   })
 })

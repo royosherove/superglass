@@ -1,6 +1,7 @@
 import { monoFontCss } from '../monoWords'
 import { baselineOf, labelFontCss } from '../text'
 import { FONT_CUTS } from './fonts'
+import { lineStretches } from './labelStretches'
 import { hasLayoutEngine } from './layoutless'
 import type { FlatLabel, FlatRaster } from './types'
 
@@ -38,8 +39,26 @@ export function rasteriseLabel(label: FlatLabel, pixelsPerUnit = 4): FlatRaster 
   context.textBaseline = 'alphabetic'
   context.textAlign = label.align === 'middle' ? 'center' : 'left'
   const x = label.align === 'middle' ? width / 2 : pad
+  const inked = lineStretches(label, label.lines)
   label.lines.forEach((line, i) => {
-    if (line) context.fillText(line, x, pad + baselineOf(i, 0, label.fontSize, label.lineHeight))
+    if (!line) return
+    const baseline = pad + baselineOf(i, 0, label.fontSize, label.lineHeight)
+    const stretches = inked?.[i]
+    if (!stretches) {
+      context.fillText(line, x, baseline)
+      return
+    }
+    // A line that wears inks is painted a stretch at a time from where the whole line would begin.
+    const left = label.align === 'middle' ? x - context.measureText(line).width / 2 : x
+    let before = ''
+    context.textAlign = 'left'
+    for (const { text, colour } of stretches) {
+      context.fillStyle = colour
+      context.fillText(text, left + context.measureText(before).width, baseline)
+      before += text
+    }
+    context.fillStyle = label.color
+    context.textAlign = label.align === 'middle' ? 'center' : 'left'
   })
 
   const left = label.align === 'middle' ? label.x - blockWidth / 2 : label.x

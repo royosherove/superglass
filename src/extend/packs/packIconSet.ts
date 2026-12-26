@@ -1,3 +1,4 @@
+import { laidSentence, walkWordsOfFile, wordsAsPaths } from '../../api/sentArtwork'
 import { pictureChecked, readIconSet, ROOT_SAYS_LISTED, SET_RULES } from '../../art/check'
 import type { ReadIconSet } from '../../art/check'
 import { drawableConcepts, ELSE_FRAME, familyNamed, grammarFamilies } from '../../art/grammar'
@@ -25,6 +26,13 @@ import type { EntryKind } from './tree'
  * set (`readIconSet`, src/art/check.ts), so a set is the same content whichever way it came, and no bound of a
  * set stands here a second time. A sentence of the check that would name what a file of the pack says is said
  * here in the app's own words: the card of a pack says no word of a file.
+ *
+ * A picture of a pack may hold words. The artwork format keeps no text, so the words of its `<text>` elements
+ * are laid out as paths of their letters before the check reads the picture, by the walk that lays the words of
+ * a picture that is sent to a drawing (`src/api/sentArtwork.ts`), within its bounds. The check then holds the
+ * picture with its paths to every bound of a set. A picture of which one word cannot be kept whole is left, in
+ * the fixed sentence of the walk: nothing of an element is repeated. A picture without a `<text>` element goes
+ * to the check as it came.
  *
  * Pure: it reads no folder. Whoever read the files, within the bounds of a pack, hands their text.
  */
@@ -68,7 +76,23 @@ const SET_KEEPS = `in the artwork format alone, its root saying ${ROOT_SAYS_LIST
  * A picture that the one check faults by itself. The check's sentences name what the picture says (an element,
  * an attribute); here the picture is said by its file, with how a set keeps one.
  */
-const pictureNotKept = (name: string): string => `${inMarks(`${ICON_SET}/${name}.svg`)} is not written as a set keeps a picture: ${SET_KEEPS}.`
+const pictureNotKept = (name: string, worded: boolean): string =>
+  `${inMarks(`${ICON_SET}/${name}.svg`)} is not written as a set keeps a picture${worded ? ' once its words are paths of the outlines of their letters' : ''}: ${SET_KEEPS}.`
+
+/** A picture with a word that the walk of the words does not keep whole: the picture by its file, and the sentence of the walk. */
+const wordsNotKept = (name: string, sentence: string): string => `${inMarks(`${ICON_SET}/${name}.svg`)} is left, because a set keeps a picture only with all its words as paths. ${sentence}`
+
+/** How many `<text>` elements of a set were laid as paths, of how many paths and letters. */
+export type WordsLaid = ReturnType<typeof walkWordsOfFile>['laid']
+
+/** The words that were laid of the pictures before and of one more. */
+const laidOfBoth = (before: WordsLaid | undefined, more: WordsLaid): WordsLaid =>
+  before ? { texts: before.texts + more.texts, paths: before.paths + more.paths, letters: before.letters + more.letters } : more
+
+/** The content of a pack's icon set as the one check reads it, and what became of the words of its pictures, where it holds some. */
+export interface ReadPackSet extends ReadIconSet {
+  laid?: WordsLaid
+}
 
 /** The fields that a grammar has: the names that the app itself writes. */
 const GRAMMAR_SAYS: Readonly<Record<keyof IconGrammar, true>> = { paper: true, ink: true, pen: true, dash: true, corner: true, frames: true, sign: true }
@@ -98,7 +122,7 @@ function grammarKnown(said: unknown, problems: string[]): unknown {
  * The check of the whole set is asked once every picture is one that a set keeps, and is handed each picture
  * as it was written out here: a picture is read once. A step is one picture, and then the whole set.
  */
-export function* packIconSetInSteps({ grammar, pictures }: PackSetFiles): InSteps<ReadIconSet> {
+export function* packIconSetInSteps({ grammar, pictures }: PackSetFiles): InSteps<ReadPackSet> {
   const problems: string[] = []
   const names = new Set<string>()
   for (const { name } of pictures) {
@@ -112,20 +136,30 @@ export function* packIconSetInSteps({ grammar, pictures }: PackSetFiles): InStep
     problems.push(`"${ICON_SET}/${SET_GRAMMAR}" is not JSON.`)
   }
   const checked = new Map<string, string>()
+  let laid: WordsLaid | undefined
   for (const { name, svg } of pictures) {
-    const picture = pictureChecked(name, svg)
-    if (picture.problems.length > 0) problems.push(pictureNotKept(name))
-    else if (picture.written !== null) checked.set(svg, picture.written)
+    const words = walkWordsOfFile(svg)
+    const worded = words.laid.texts > 0
+    if (words.notes.length > 0) problems.push(wordsNotKept(name, words.notes[0][0]))
+    else {
+      const picture = pictureChecked(name, worded ? wordsAsPaths(svg).text : svg)
+      if (picture.problems.length > 0) problems.push(pictureNotKept(name, worded))
+      else if (picture.written !== null) {
+        checked.set(svg, picture.written)
+        if (worded) laid = laidOfBoth(laid, words.laid)
+      }
+    }
     yield
   }
   if (problems.length > 0) return { content: null, problems }
   const input = { ...(pictures.length > 0 && { pictures: Object.fromEntries(pictures.map(({ name, svg }) => [name, svg])) }), ...(said !== undefined && { grammar: grammarKnown(said, problems) }) }
   const read = readIconSet(input, { checked })
-  return problems.length > 0 ? { content: null, problems: [...problems, ...read.problems] } : read
+  if (problems.length > 0) return { content: null, problems: [...problems, ...read.problems] }
+  return laid ? { ...read, laid } : read
 }
 
 /** The same, in one go. */
-export const packIconSet = (files: PackSetFiles): ReadIconSet => atOnce(packIconSetInSteps(files))
+export const packIconSet = (files: PackSetFiles): ReadPackSet => atOnce(packIconSetInSteps(files))
 
 /** One name of the folder of a set, with what stands under it, itself: a link is a link. */
 export interface SetName {
@@ -143,6 +177,8 @@ export interface SetLeft {
 export interface SetChecked {
   files: PackSetFiles
   says: string
+  /** What became of the words of its pictures, in a sentence. It stands beside `says`, because `files` holds no word any more: read again, they say `says` alone. Not there where no picture held a word. */
+  words?: string
 }
 
 /** The bytes that a text of so many characters has at the most, as a file holds it. */
@@ -208,11 +244,11 @@ export function* setCheckedInSteps(texts: readonly { file: string; text: string 
     else files.pictures.push({ name: file.replace(PICTURE_ENDING, ''), svg: text })
   }
   if (unread > 0) return { why: SET_LEFT.unread(unread) }
-  const { content, problems } = yield* packIconSetInSteps(files)
+  const { content, problems, laid } = yield* packIconSetInSteps(files)
   const said = problems.slice(0, EXTENSION_LIMITS.problems)
   if (content === null) return { why: SET_LEFT.checked(problems.length, said.length), faults: said }
   const written: PackSetFiles = { grammar: content.grammar ? JSON.stringify(content.grammar) : null, pictures: Object.entries(content.pictures).map(([name, svg]) => ({ name, svg })) }
-  return { files: written, says: sheetSaid(content) }
+  return { files: written, says: sheetSaid(content), ...(laid && { words: laidSentence(laid.texts, laid.paths, laid.letters) }) }
 }
 
 /** The same, in one go: for the reader of a pack that stands. */

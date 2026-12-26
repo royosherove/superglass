@@ -54,12 +54,15 @@ function adopt(node: NodeItem, from: NodeItem, to: NodeItem): void {
  * The prompt goes with the ready-made shape whose file says it: where a shape stops being that ready-made shape
  * and its prompt is the sign of the file, the word is taken off its style, and the sign goes from its label as
  * it was laid (`promptSwapped`): a box that was made a Terminal and is a box again has its words again. A
- * prompt that is another sign than the one of the file stays with the shape, and its label as it is.
+ * prompt that is another sign than the one of the file stays with the shape, and its label as it is. The inks
+ * of that label go the same way: a word that the file laid is taken off, another word stays.
  */
 export function promptLeavesWithConcept(node: NodeItem): void {
-  const { prompt } = node.style
-  if (prompt === undefined || node.concept === undefined) return
-  if (createNode({ concept: node.concept, layerId: node.layerId }).style.prompt !== prompt) return
+  if (node.concept === undefined) return
+  const laid = createNode({ concept: node.concept, layerId: node.layerId }).style
+  const { prompt, inks } = node.style
+  if (inks !== undefined && laid.inks === inks) delete node.style.inks
+  if (prompt === undefined || laid.prompt !== prompt) return
   delete node.style.prompt
   node.label = promptSwapped(node.label, prompt, undefined)
 }

@@ -66,7 +66,7 @@ export interface ShapeSaid<Kind extends string, Group extends string> {
   /** The name under a new shape: the file's `label`, or its name where it gives none. */
   label: string
   hint: string
-  style?: { fill?: Color; stroke?: Color; dash?: ShapeDash; font?: ShapeFont; opacity?: number; strokeWidth?: number; fontSize?: number; bold?: boolean; labelMode?: LabelMode; prompt?: string }
+  style?: { fill?: Color; stroke?: Color; dash?: ShapeDash; font?: ShapeFont; opacity?: number; strokeWidth?: number; fontSize?: number; bold?: boolean; labelMode?: LabelMode; prompt?: string; inks?: string }
   size?: Partial<Size3>
   /** The settings of its data flow in which it differs from any other shape. */
   sim?: Partial<NodeSim>
@@ -121,7 +121,13 @@ const FONT_OUTLINES: readonly string[] = ['text', 'note']
  * two equal.
  */
 const STYLE_LABEL_MODES: readonly LabelMode[] = ['flat', 'billboard']
-const STYLE: readonly string[] = [...STYLE_COLOURS, 'dash', 'font', ...Object.keys(STYLE_NUMBERS), 'bold', 'labelMode', 'prompt']
+/**
+ * The words that a style can say for the inks of the label of its shape: the ones that this build draws. The
+ * list is `INKS_DRAWN` of ../look/labelInks, written here a second time because this reader loads nothing of
+ * the model, and that file reads the model's colours. A case holds the two equal.
+ */
+const STYLE_INKS: readonly string[] = ['shell']
+const STYLE: readonly string[] = [...STYLE_COLOURS, 'dash', 'font', ...Object.keys(STYLE_NUMBERS), 'bold', 'labelMode', 'prompt', 'inks']
 const AWS: readonly string[] = ['category', 'short']
 const SIDES = ['width', 'depth', 'height'] as const
 const COLOUR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
@@ -212,6 +218,13 @@ function promptOf(value: unknown, faults: string[]): string | undefined {
   return undefined
 }
 
+/** The inks of the label of the shape, where the style says them: a word of the list, on every outline. */
+function inksOf(value: unknown, faults: string[]): string | undefined {
+  const inks = STYLE_INKS.find((word) => word === value)
+  if (inks === undefined && value !== undefined) faults.push(`"style.inks" must be ${STYLE_INKS.map((word) => `"${word}"`).join(' or ')}; it is ${describe(value)}.`)
+  return inks
+}
+
 /** The style the file says, for a shape of the outline `kind`. */
 function styleOf(raw: Raw, kind: string | undefined, faults: string[], left: string[]): ShapeSaid<string, string>['style'] {
   const value = objectOf(raw, 'style', '{ "fill": "#8e47ff" }', faults)
@@ -241,6 +254,8 @@ function styleOf(raw: Raw, kind: string | undefined, faults: string[], left: str
   if (labelMode !== undefined) style.labelMode = labelMode
   const prompt = promptOf(own(value, 'prompt'), faults)
   if (prompt !== undefined) style.prompt = prompt
+  const inks = inksOf(own(value, 'inks'), faults)
+  if (inks !== undefined) style.inks = inks
   left.push(...unknownIn(value, STYLE, 'style.'))
   return style
 }

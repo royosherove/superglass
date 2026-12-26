@@ -1,5 +1,7 @@
+import { zoneWallStrength } from '../../geometry/zoneWall'
 import { mix } from '../../model/colors'
 import type { ArchDocument, Color, NodeItem } from '../../model/types'
+import { titleOnTab } from '../../model/zoneWords'
 import { layerOutOfFocus } from '../../store/selectors'
 import { zonesRound } from '../handles/underPointer'
 import { DIMMED_OPACITY } from '../nodes/constants'
@@ -22,17 +24,29 @@ export function standsOn(doc: ArchDocument, node: NodeItem, ui: SheetsUI): Color
   return zonesRound(doc, node).reduceRight((under, zone) => floorOver(under, zone, ui), sheet ? mix(ground, sheet.fill, sheet.fillOpacity) : ground)
 }
 
+/** The colour of a zone over what lies under it, at a strength: fainter while its layer is out of focus. */
+function zoneOver(under: Color, zone: NodeItem, strength: number, ui: Pick<SheetsUI, 'focusLayerIds'>): Color {
+  return mix(under, zone.style.fill, strength * (layerOutOfFocus(ui, zone.layerId) ? DIMMED_OPACITY : 1))
+}
+
 /** The floor of a zone over what lies under it: its fill at the opacity its body is drawn with, fainter while its layer is out of focus. */
 export function floorOver(under: Color, zone: NodeItem, ui: Pick<SheetsUI, 'focusLayerIds'>): Color {
-  return mix(under, zone.style.fill, zone.style.opacity * (layerOutOfFocus(ui, zone.layerId) ? DIMMED_OPACITY : 1))
+  return zoneOver(under, zone, zone.style.opacity, ui)
+}
+
+/** The tab under the title of a zone over the floor of that zone: the zone's own colour at the strength of its wall. */
+export function tabOver(floor: Color, zone: NodeItem, ui: Pick<SheetsUI, 'focusLayerIds'>): Color {
+  return zoneOver(floor, zone, zoneWallStrength(zone.style.opacity), ui)
 }
 
 /**
  * What the title of a zone is read against (`readAgainst`). Outside its zone: the ground of the drawing, in
  * every view and whatever the zone stands on (a sheet or the floor of another zone ends where the title may
  * lie past it, and the ground's colour is the one that holds on both sides of that edge). At its places in the
- * zone: the floor of the zone over what the zone stands on.
+ * zone: the floor of the zone over what the zone stands on. On a tab, for a zone whose style lays its title on
+ * one: the tab over that floor; no such colour for any other zone.
  */
-export function titleAgainst(doc: ArchDocument, zone: NodeItem, ui: SheetsUI): { rim: Color; floor: Color } {
-  return { rim: doc.settings.background, floor: floorOver(standsOn(doc, zone, ui), zone, ui) }
+export function titleAgainst(doc: ArchDocument, zone: NodeItem, ui: SheetsUI): { rim: Color; floor: Color; tab?: Color } {
+  const floor = floorOver(standsOn(doc, zone, ui), zone, ui)
+  return { rim: doc.settings.background, floor, tab: titleOnTab(zone.kind, zone.style) ? tabOver(floor, zone, ui) : undefined }
 }

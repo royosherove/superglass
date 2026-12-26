@@ -1565,6 +1565,12 @@ export interface StandsBehind {
    * only says why it waits, and such a row passes no row that was found before the family came. Where it is the one row found it leads, greyed, and says why.
    */
   alsoWhileItCannotRun?: true
+  /**
+   * True where the family's commands stand among themselves IN THE ORDER THEY ARE NAMED HERE wherever what was typed reads the same letters of each and all of them
+   * can run or none can (`inTheirOwnOrder` of ./order.ts): the one with the shorter title does not lead there. A typing that goes on into the name of one reads
+   * other letters of it, and leads with it.
+   */
+  inThisOrder?: true
   why: string
 }
 
@@ -1790,6 +1796,12 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     commands: ['look.prompt.sign', 'look.prompt.none'],
     words: ['prompt', 'prompts'],
     why: 'The two commands that lay a prompt on a text or a note in the monospace font and take it off have titles that begin with "Prompt": they stood third and fifth for "pr", where Product person and Preview environment stand. They stand behind until "prompt" is typed whole.',
+  },
+  {
+    commands: ['look.inks.shell', 'look.inks.none'],
+    words: ['inks', 'syntax'],
+    inThisOrder: true,
+    why: 'The two commands that draw the words of a text or a note in the monospace font in two colours and in one again have titles that begin with "Colours": they led "col" and "colou", where the commands that colour the text and the fill of a shape lead, and stood among the first rows for "colours" and "colors", where the theme and the colours of the selection lead. They stand behind until "inks" or "syntax" is typed whole. The command that lays the colours stands above the one that takes them off where a typing reads both alike, "colours" as "inks": Enter lays the colours.',
   },
   {
     commands: ['look.icons.mono', 'look.icons.mono.all', 'look.icons.made', 'look.icons.made.all'],

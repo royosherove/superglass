@@ -18,7 +18,7 @@ import type { LaterSet } from './official/loader'
 import { parseArtwork } from './parse'
 import type { Artwork } from './parse'
 import { SHIPPED_SETS } from './shippedSets'
-import { wearsPictureOf } from './wears'
+import { readLikeFrom, wearsPictureOf } from './wears'
 
 /**
  * The artwork a shape is made of, and the shape themes that supply it.
@@ -175,6 +175,15 @@ function tileOf(conceptId: string): string | null | undefined {
 export function setTileSource(source: (conceptId: string) => string | null | undefined): void {
   tileSource = source
   madeTiles.clear()
+  forgetFallbacks()
+}
+
+/**
+ * Says what a shape is like, by its id, where its own file says so and names a glyph (./wears.ts answers with it
+ * for such a shape); undefined for any other id. Set once, by src/model/defaults.ts, for the reason `setTileSource` gives.
+ */
+export function setLikeSource(source: (conceptId: string) => string | undefined): void {
+  readLikeFrom(source)
   forgetFallbacks()
 }
 

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { glyphNodes } from '../glyphs'
-import { drawableConcepts, signNodes } from './grammar'
+import { drawableConcepts, signNodes, signOf } from './grammar'
 import { SIGN_GLYPHS } from './signGlyphs'
 import signs from './signs.json'
 import { KEPT } from './testing/setSizes'
@@ -18,8 +18,8 @@ const TABLE = signs as Record<string, { glyph: string; why: string }>
 const NAMES = [...new Set(Object.values(TABLE).map((row) => row.glyph))]
 
 describe('the table of signs', () => {
-  it('has a sign for every concept a set can draw, and no row but those and the four that a built-in folder keeps and never shows', () => {
-    for (const concept of drawableConcepts()) expect(TABLE[concept.id]?.glyph, concept.id).toBeTypeOf('string')
+  it('leaves no concept that a set can draw without a sign, the table\'s or its own file\'s, and has no row but for such a concept and for the four that a built-in folder keeps and never shows', () => {
+    for (const concept of drawableConcepts()) expect(signOf(concept), concept.id).toBeTypeOf('string')
     const drawable = new Set(drawableConcepts().map((concept) => concept.id))
     expect(Object.keys(TABLE).filter((id) => !drawable.has(id)).sort()).toEqual([...KEPT].sort())
   })

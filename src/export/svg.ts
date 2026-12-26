@@ -17,6 +17,8 @@ import { penStrokes, headByHand, connectorLineByHand } from './flat/freehand'
 import { lineAroundLabel, piecesOf } from './flat/halfShown'
 import { homeLoopHeadPath } from './flat/homeLoops'
 import { keyLabels } from './flat/key'
+import { lineStretches } from './flat/labelStretches'
+import type { InkStretch } from './flat/labelStretches'
 import { fmt, polygon, toSvgPath } from './flat/path'
 import type { PathCommand, Pt } from './flat/path'
 import { artPictureKey } from './flat/pictures'
@@ -758,12 +760,30 @@ function layoutLabel(label: FlatLabel, ctx: Context): LabelLayout {
   }
 }
 
+/**
+ * The words of one line as the content of its text element: the line as it is, or, where it wears inks, each
+ * stretch a span with its fill. Every word goes through `escapeText` and every colour through `attrs`. With
+ * `from`, each span says where it begins: `from` answers that for the words before it on the line.
+ */
+function lineWords(line: string, stretches: readonly InkStretch[] | null | undefined, from?: (before: string) => number): string {
+  if (!stretches) return escapeText(line)
+  let before = ''
+  return stretches
+    .map(({ text, colour }) => {
+      const span = `<tspan${attrs({ x: from ? from(before) : null, fill: colour })}>${escapeText(text)}</tspan>`
+      before += text
+      return span
+    })
+    .join('')
+}
+
 function labelSvg(label: FlatLabel, ctx: Context, layout: LabelLayout = layoutLabel(label, ctx)): string[] {
   if (label.raster) {
     const { x, y, width, height, href } = label.raster
     return [`<image${attrs({ x, y, width, height, 'xlink:href': href })}/>`]
   }
   const baseline = (i: number) => baselineOf(i, layout.top, label.fontSize, label.lineHeight)
+  const inked = lineStretches(label, layout.lines)
 
   if (ctx.text) {
     const { measure, fontFamily, styled } = ctx.text
@@ -778,11 +798,12 @@ function labelSvg(label: FlatLabel, ctx: Context, layout: LabelLayout = layoutLa
     layout.lines.forEach((line, i) => {
       if (!line) return
       const x = label.align === 'middle' ? label.x - measure(line, label.fontSize, label.bold, label.italic) / 2 : label.x
-      out.push(`<text${attrs({ x, y: baseline(i), ...font })}>${escapeText(line)}</text>`)
+      const from = (before: string) => x + measure(before, label.fontSize, label.bold, label.italic)
+      out.push(`<text${attrs({ x, y: baseline(i), ...font })}>${lineWords(line, inked?.[i], from)}</text>`)
     })
     return out
   }
-  if (label.font === 'mono') return monoLabelSvg(label, layout.lines, baseline)
+  if (label.font === 'mono') return monoLabelSvg(label, layout.lines, baseline, inked)
 
   const font = {
     'font-size': label.fontSize,
@@ -792,7 +813,7 @@ function labelSvg(label: FlatLabel, ctx: Context, layout: LabelLayout = layoutLa
   }
   const anchor = label.align === 'middle' ? 'middle' : null
   const spans = layout.lines
-    .map((line, i) => (line ? `<tspan${attrs({ x: label.x, y: baseline(i) })}>${escapeText(line)}</tspan>` : ''))
+    .map((line, i) => (line ? `<tspan${attrs({ x: label.x, y: baseline(i) })}>${lineWords(line, inked?.[i])}</tspan>` : ''))
     .join('')
   return spans ? [`<text${attrs({ 'text-anchor': anchor, ...font })}>${spans}</text>`] : []
 }
@@ -801,15 +822,16 @@ function labelSvg(label: FlatLabel, ctx: Context, layout: LabelLayout = layoutLa
  * Words in the monospace font: one `<text>` a line, each with the width the app reckoned for it: from the
  * block's left edge, or centred on the place of a label that stands on its middle. The file carries no font for
  * them: a reader's own monospace font is drawn wider or narrower to fill that width, so the columns stand and the
- * lines of a frame of box characters still meet.
+ * lines of a frame of box characters still meet. A line that wears inks keeps its one `<text>` and its width:
+ * its stretches are spans inside it.
  */
-function monoLabelSvg(label: FlatLabel, lines: readonly string[], baseline: (i: number) => number): string[] {
+function monoLabelSvg(label: FlatLabel, lines: readonly string[], baseline: (i: number) => number, inked: ReturnType<typeof lineStretches>): string[] {
   const font = { 'font-family': MONO_FONT_FAMILY, 'font-size': label.fontSize, 'font-weight': label.bold ? LABEL_WEIGHT_BOLD : null, fill: label.color }
   return lines.flatMap((line, i) => {
     if (!line) return []
     const textLength = measureMono(line, label.fontSize, label.bold, label.italic)
     const x = label.align === 'middle' ? label.x - textLength / 2 : label.x
-    return [`<text${attrs({ x, y: baseline(i), textLength, lengthAdjust: 'spacingAndGlyphs', ...font })}>${escapeText(line)}</text>`]
+    return [`<text${attrs({ x, y: baseline(i), textLength, lengthAdjust: 'spacingAndGlyphs', ...font })}>${lineWords(line, inked?.[i])}</text>`]
   })
 }
 

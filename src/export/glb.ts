@@ -13,7 +13,7 @@ import { flatten } from './flat/path'
 import { CANVAS_TOLD_AS, canvasRunForAFile, fillRunForAFile, pictureInOneColour } from './flat/runsOff'
 import { sankeyBandsOnPage, sankeyMembers } from './flat/sankey'
 import { soundHomeLoopColor } from './flat/sound'
-import { marksWritten } from './flat/symbols'
+import { marksWritten, tabUnderTitle } from './flat/symbols'
 import type { FlatBand } from './flat/types'
 import { modelMesh, solidMesh } from './glbModel'
 import { modelsInHand } from './modelsInHand'
@@ -888,6 +888,26 @@ function buildPicture(kit: Kit, node: NodeItem, name: string): THREE.Mesh | null
 }
 
 /**
+ * The tab under the title of a zone whose style lays the title on one: the plate that the one rule of the tab
+ * answers (geometry/zoneTab.ts) for the `block` of the words as they were painted, a flat piece between the floor
+ * and the words in the colour of the zone, as strong as its wall. In a file the title turns with its zone, and so
+ * does the plate: it is asked for the zone as it is sized. Null where the stage draws no tab.
+ */
+function tabPiece(kit: Kit, node: NodeItem, name: string, signSide: number, block: { width: number; height: number }): THREE.Mesh | null {
+  const { size, style } = node
+  const plate = tabUnderTitle(node, size, signSide, block)
+  if (!plate) return null
+  const [outline] = flatten(plate)
+  // Drawn standing and laid down, as a quad of a label is: up on the piece looks north.
+  const piece = withoutUv(scaled(new THREE.ShapeGeometry(new THREE.Shape(outline.map((p) => new THREE.Vector2(p.x, -p.y)))).rotateX(-Math.PI / 2)))
+  kit.owned.push(piece)
+  const tab = new THREE.Mesh(piece, kit.solid(style.fill, zoneWallStrength(style.opacity)))
+  tab.name = `${name} tab`
+  at(tab, 0, size.height + LIFT / 2, 0)
+  return tab
+}
+
+/**
  * A shape's label, placed, wrapped and sized by the rules the stage uses (scene/nodes/labelLayout.ts).
  * `artwork` is the picture and relief of a shape made of artwork: its name is a caption below it, unless the
  * picture asks for the name on its face (`data-label="face"`), where the stage's `artFaceSpot` says it lies.
@@ -932,7 +952,8 @@ function buildLabel(
       height + LIFT,
       -depth / 2 + title.north - label.padY + label.depth / 2,
     )
-    return [label.mesh]
+    const tab = tabPiece(kit, node, name, signSide, { width: label.width - 2 * label.padX, height: label.textHeight })
+    return tab ? [tab, label.mesh] : [label.mesh]
   }
   if (labelFloats(kit.doc, node) && kind !== 'text') {
     // "Face the camera" has no camera here: the tag stands above the shape and can be read from front and back.

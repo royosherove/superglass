@@ -1043,7 +1043,8 @@ in green. Every other line is an answer, drawn in grey. With no prompt, the firs
 on the fill of the shape, or on the canvas for free text, a caption and a title. A label with a tab, or with
 letters that the label font does not have, stays one colour. So does a label that would change colour too
 often: more than 400 stretches of one colour, such as 201 lines that begin with the prompt. So does a sticky
-note whose label is a small document, and so does every label in an SVG, PDF or PowerPoint file:
+note whose label is a small document. An SVG, a PDF and a PowerPoint file show the two colours as the
+diagram does:
 `{ "op": "updateShape", "shape": "n1", "style": { "inks": "shell" } }`;
 `markColor`, the colour of the mark drawn on the shape, which is the sign of an icon tile or a picture's own
 drawing, as the toolbar's "Mark colour" sets it: a colour, `"auto"` for the ink that reads on the fill, `null`
@@ -1077,7 +1078,9 @@ corner, in 2D and in 3D: `{ "op": "updateShape", "shape": "n1", "style": { "titl
 or `null` takes the tab off; on a round zone or a pill the tab is cut to the floor of the zone; over a
 picture on the floor the tab is solid, in the colour of the canvas; a zone with cut corners or turned by
 anything but quarter turns keeps the word and shows its title in the corner with no tab, and so does every
-zone zoomed far out and where names face the camera; any other shape keeps
+zone zoomed far out and where names face the camera; a saved SVG, PDF and 3D model file show the tab too,
+see-through, as they draw no picture on a floor, and a deck shows the title in the corner with no tab;
+any other shape keeps
 the word and draws no tab, and a warning says how many; `get_diagram` says it back as `title on a tab`;
 `fillFrom` and `fillTo`, a gradient: the fill runs from the first colour into the second, each a
 colour as `fill` takes it, downward, or with `fillDirection` `"right"`, `"up"` or `"left"` (`"down"` is the
@@ -4160,7 +4163,12 @@ would be installed and installs the packs you tick. In the list of commands, Ctr
   set's files in its folder `iconSet/`: `<concept id>.svg`, a picture for a concept, and `grammar.json`, the
   set's grammar. A picture's name may end in `.SVG`: an install writes it as `.svg`. A set has pictures, a
   grammar, or both. They say what an icon set that you add as an extension
-  says in one file ([extensions.md](extensions.md), "An icon set"), and they pass the same check.
+  says in one file ([extensions.md](extensions.md), "An icon set"), and they pass the same check, but for
+  one thing: a picture in a pack may hold a short word. Write it as a `<text>` element that says `x`, `y`,
+  `font-size`, a hex `fill`, `text-anchor`, `font-weight`, `data-role` or `data-raise` and nothing else:
+  plain letters on one line, 40 at the most and 200 in a picture. Superglass keeps the word as the outlines
+  of its letters in its own monospace font, not as text, and the card of the pack says so. A word that it
+  cannot keep whole leaves the picture out, and the set with it, in a line that says why.
   `superglass pack check <folder>` reads the set. Its card then says `Brings 2 shapes, 3 pictures and an icon
   set.` and what the set holds: `Icon set: 12 pictures of its own, 342 from its grammar.` A pack with an icon
   set and nothing else is a pack.
@@ -4218,7 +4226,7 @@ content="1">`); without the mark the app asks nothing.
 
 | Route | Does | Refuses |
 | --- | --- | --- |
-| `GET /api/packs` | `{ "folder", "shipped", "extensions", "packs": [{ "id", "name", "about", "release", "from", "mark", "icons": [name], "shapes": [id], "iconSet": sentence, "left": [sentence], "faults": [sentence] }], "left": [sentence], "unread": sentence or null }`, in the order of the folders' names. `iconSet` is one sentence of what the pack's icon set holds; it is there only for a pack whose icon set was taken. `folder` is the full path of `packs/`, whether it is there or not (the server makes it when it starts, and leaves whatever stands under that name). `shipped` is the full path of the folder that holds the packs and icon sets the app comes with, or `null` where this installation has no such folder. `extensions` is the full path of the workspace's `extensions/`, whether it is there or not: what a person adds in File, Extensions is kept there. The listing's own `left` says what of `packs/` itself is no pack: `3 pictures lie loose in "packs". Put them in a folder of their own: the folder's name is the pack's name.`; more than 10,000 names. `unread` is `null`, or says why no pack is read and what to do: `"packs" of this workspace is a link, not a folder of its own: no pack is read. Give it another name or take it away, then start Superglass again: it makes the folder.` (or `a file`), or `"packs" of this workspace cannot be listed: no pack is read. Give yourself the right to read that folder, then open this list again.` `from` is `null` for a pack that was copied in or installed from a folder; for a pack installed from a GitHub address it is `{ "host", "owner", "repo", "folder", "asked", "commit", "at" }`: the repository, the folder in it (`""` for a pack that came from a whole repository), the branch, tag or commit named after `@` (or `null`; the commit for a pack that the app's own page installed), the full commit and the time of the install, for as long as the pack's files are the ones that were installed. `mark` moves when a file of the pack changes. `shapes` names the shapes that were read and taken. `left` says what was left and why (a pack's folder that cannot be listed says so there); a pack with a sentence in `faults` brings nothing. Each list holds 12 sentences, then `and {n} more.`; a sentence holds 1,000 characters, and one that was cut ends in `…` | `403` for a page that is not this server's own (below) |
+| `GET /api/packs` | `{ "folder", "shipped", "extensions", "packs": [{ "id", "name", "about", "release", "from", "mark", "icons": [name], "shapes": [id], "iconSet": sentence, "iconSetWords": sentence, "left": [sentence], "faults": [sentence] }], "left": [sentence], "unread": sentence or null }`, in the order of the folders' names. `iconSet` is one sentence of what the pack's icon set holds; it is there only for a pack whose icon set was taken. `iconSetWords` is one sentence of what became of the words in the set's pictures; it is there only where a picture of the set holds a word, so a pack that an install wrote has none: an install writes the pictures without words. `folder` is the full path of `packs/`, whether it is there or not (the server makes it when it starts, and leaves whatever stands under that name). `shipped` is the full path of the folder that holds the packs and icon sets the app comes with, or `null` where this installation has no such folder. `extensions` is the full path of the workspace's `extensions/`, whether it is there or not: what a person adds in File, Extensions is kept there. The listing's own `left` says what of `packs/` itself is no pack: `3 pictures lie loose in "packs". Put them in a folder of their own: the folder's name is the pack's name.`; more than 10,000 names. `unread` is `null`, or says why no pack is read and what to do: `"packs" of this workspace is a link, not a folder of its own: no pack is read. Give it another name or take it away, then start Superglass again: it makes the folder.` (or `a file`), or `"packs" of this workspace cannot be listed: no pack is read. Give yourself the right to read that folder, then open this list again.` `from` is `null` for a pack that was copied in or installed from a folder; for a pack installed from a GitHub address it is `{ "host", "owner", "repo", "folder", "asked", "commit", "at" }`: the repository, the folder in it (`""` for a pack that came from a whole repository), the branch, tag or commit named after `@` (or `null`; the commit for a pack that the app's own page installed), the full commit and the time of the install, for as long as the pack's files are the ones that were installed. `mark` moves when a file of the pack changes. `shapes` names the shapes that were read and taken. `left` says what was left and why (a pack's folder that cannot be listed says so there); a pack with a sentence in `faults` brings nothing. Each list holds 12 sentences, then `and {n} more.`; a sentence holds 1,000 characters, and one that was cut ends in `…` | `403` for a page that is not this server's own (below) |
 | `GET /api/packs/:id/icons?name=A&name=B` | `{ "icons": [{ "name", "svg" }] }`: the text of the pictures asked for, each once, in the order asked. A name is looked up in the pack's own list and is never part of a path: one that is not of the list is simply not in the answer | `400` for more than 24 names: `One request hands 24 pictures at the most, and this one names 25: ask for the rest in a request of its own.`; `404` `There is no pack "nope" in the folder "packs" of this workspace.` |
 | `GET /api/packs/:id/shapes?name=A&name=B` | `{ "shapes": [{ "id", "text", "picture" }] }`: the shapes asked for, each once, in the order asked. `text` is the shape's file as the server read it, `picture` whether the shape has a picture of its own. The picture's text is handed, and its file read, only with `&svg=1`: `svg` is then that text, or `null` where the file cannot be read. Without it a shape with a picture has no `svg`; a shape with none says `"svg": null` either way. An id is looked up in the pack's own list and is never part of a path: one that is not of the list is simply not in the answer | `400` for more than 24 names: `One request hands 24 shapes at the most, and this one names 25: ask for the rest in a request of its own.`; `404` for a pack that is not there, as above |
 | `GET /api/packs/:id/iconSet` | `{ "iconSet": { "grammar": text or null, "pictures": [{ "name", "svg" }] } }`: the pack's icon set, for a set that passed its check, as Superglass writes it out: no comment and nothing else of a file that the artwork format has no place for. `grammar` is the grammar as JSON text with every field, or `null` where the set has none; a picture's `name` is the id of its concept. `"iconSet": null` for a pack that brings no icon set, or whose set was left out | `404` for a pack that is not there, as above |
@@ -4258,7 +4266,8 @@ the commit and what it said of each pack: 8 answers at the most, each for 10 min
   thing the server has to say beside the packs, and `notLookedAt` counts the folders that it did not look
   at. Each of `packs` is the card of a pack as `superglass pack install --json` prints it (`id`, `name`,
   `about`, `release`, `shapes` and `icons` as counts, `samples`, `left`, `notes`, `faults`, `iconSet` with
-  what its icon set holds where an install writes one, and `author`, `license`, `use` and `together` where
+  what its icon set holds where an install writes one, `iconSetWords` with what became of the words in the
+  set's pictures where one holds a word, and `author`, `license`, `use` and `together` where
   the pack says them), with `does`: `install`; `replace`, with
   `replaces`, the id of the pack that stands under that name; `same`, where the pack is installed as it is;
   or `left-out`, with `why` in one sentence. A pack whose id a pack of Superglass also has is left out here;
@@ -4402,7 +4411,11 @@ data: {"id":"checkout","kind":"deleted","revision":5,"by":"api","modified":"2026
   that kept its id and took another tag says so first, with the tag that it had: `its tag (it was D1)`. The
   decisions' lines stand before the scenarios' and the drawing's, and the list holds 40 lines and 24,000
   characters at the most: a line that does not fit is not said, and the last line counts the changes that were
-  not said).
+  not said). A zone that takes corner brackets for its wall or a tab for its title, and a shape that takes a
+  prompt or the inks of a shell, each say a line: `changed the frame of z1 "Core" to brackets`, `changed the
+  title place of z1 "Core" to tab`, `changed the prompt of n7 "Deploy" to "$"`, `changed the inks of n7
+  "Deploy" to shell`; taken off again, the lines end `to the whole wall`, `to the corner`, `to no prompt` and
+  `to one ink`. A word that this version does not draw stands in quotation marks, cut after 60 characters.
 - A tab of the app follows the stream as `?client=browser-…`, which is how the server knows that someone is
   looking.
 

@@ -6,6 +6,9 @@
  * is among the files every set's folder holds (`builtInFolderConcepts` of ./check.ts). So a shape made
  * meanwhile names its own picture and shows it the moment its set draws it. A row leaves this table when every
  * shipped set holds its pictures.
+ *
+ * A shape that comes with the app has no row here where its own file says what it is like and names a glyph: its
+ * file is its row (`readLikeFrom`). A shape that says what it is like and names no glyph needs a row to wear a picture.
  */
 const WEARS: ReadonlyMap<string, string> = new Map([
   ['kiro-mobile', 'kiro-web'],
@@ -57,116 +60,6 @@ const WEARS: ReadonlyMap<string, string> = new Map([
   ['ollama', 'inference-endpoint'],
   ['octopus-deploy', 'deploy'],
   ['datadog', 'monitoring'],
-  ['cloudflare-workers', 'function'],
-  ['cloudflare-pages', 'service'],
-  ['cloudflare-r2', 'storage'],
-  ['cloudflare-d1', 'database'],
-  ['cloudflare-kv', 'database'],
-  ['cloudflare-durable-objects', 'service'],
-  ['cloudflare-queues', 'queue'],
-  ['cloudflare-dns', 'gateway'],
-  ['cloudflare-cdn', 'gateway'],
-  ['cloudflare-load-balancing', 'gateway'],
-  ['cloudflare-waf', 'egress-gateway'],
-  ['cloudflare-tunnel', 'service'],
-  ['cloudflare-containers', 'service'],
-  ['cloudflare-agents', 'service'],
-  ['cloudflare-vectorize', 'database'],
-  ['cloudflare-hyperdrive', 'service'],
-  ['cloudflare-images', 'service'],
-  ['cloudflare-stream', 'service'],
-  ['cloudflare-access', 'gateway'],
-  ['cloudflare-gateway', 'egress-gateway'],
-  ['cloudflare-ddos-protection', 'egress-gateway'],
-  ['cloudflare-argo-smart-routing', 'gateway'],
-  ['cloudflare-wan', 'service'],
-  ['cloudflare-network-interconnect', 'service'],
-  ['cloudflare-registrar', 'gateway'],
-  ['cloudflare-spectrum', 'gateway'],
-  ['cloudflare-bot-management', 'egress-gateway'],
-  ['cloudflare-api-shield', 'egress-gateway'],
-  ['cloudflare-turnstile', 'egress-gateway'],
-  ['cloudflare-ssl-tls', 'credential-vault'],
-  ['cloudflare-magic-transit', 'service'],
-  ['cloudflare-network-firewall', 'egress-gateway'],
-  ['cloudflare-workflows', 'code-step'],
-  ['cloudflare-workers-ai', 'bedrock'],
-  ['cloudflare-ai-gateway', 'llm-gateway'],
-  ['cloudflare-client-side-security', 'egress-gateway'],
-  ['cloudflare-warp', 'service'],
-  ['cloudflare-browser-isolation', 'egress-gateway'],
-  ['cloudflare-email-security', 'egress-gateway'],
-  ['azure-app-service', 'service'],
-  ['azure-functions', 'function'],
-  ['azure-kubernetes-service', 'service'],
-  ['azure-container-apps', 'service'],
-  ['azure-blob-storage', 'storage'],
-  ['azure-sql-database', 'database'],
-  ['azure-cosmos-db', 'database'],
-  ['azure-service-bus', 'queue'],
-  ['azure-front-door', 'gateway'],
-  ['azure-load-balancer', 'gateway'],
-  ['azure-api-management', 'gateway'],
-  ['azure-key-vault', 'credential-vault'],
-  ['azure-virtual-machines', 'computer'],
-  ['azure-virtual-machine-scale-sets', 'service'],
-  ['azure-static-web-apps', 'client'],
-  ['azure-container-instances', 'computer'],
-  ['azure-container-registry', 'artifact-registry'],
-  ['azure-batch', 'automation'],
-  ['azure-files', 'storage'],
-  ['azure-queue-storage', 'queue'],
-  ['azure-disk-storage', 'storage'],
-  ['azure-database-for-postgresql', 'database'],
-  ['azure-database-for-mysql', 'database'],
-  ['azure-managed-redis', 'cache'],
-  ['azure-event-hubs', 'queue'],
-  ['azure-event-grid', 'event-message'],
-  ['azure-logic-apps', 'code-step'],
-  ['azure-virtual-network', 'service'],
-  ['azure-application-gateway', 'gateway'],
-  ['azure-dns', 'gateway'],
-  ['azure-firewall', 'egress-gateway'],
-  ['azure-vpn-gateway', 'service'],
-  ['azure-expressroute', 'service'],
-  ['azure-private-link', 'service'],
-  ['azure-entra-id', 'access-policy'],
-  ['azure-managed-identities', 'access-policy'],
-  ['azure-monitor', 'monitoring'],
-  ['azure-application-insights', 'traces'],
-  ['azure-log-analytics', 'monitoring'],
-  ['azure-foundry', 'bedrock'],
-  ['azure-machine-learning', 'inference-endpoint'],
-  ['gcp-cloud-run', 'service'],
-  ['gcp-cloud-run-functions', 'function'],
-  ['gcp-kubernetes-engine', 'service'],
-  ['gcp-compute-engine', 'computer'],
-  ['gcp-cloud-storage', 'storage'],
-  ['gcp-cloud-sql', 'database'],
-  ['gcp-firestore', 'database'],
-  ['gcp-bigquery', 'database'],
-  ['gcp-pubsub', 'queue'],
-  ['gcp-cloud-load-balancing', 'gateway'],
-  ['gcp-cloud-cdn', 'gateway'],
-  ['gcp-cloud-dns', 'gateway'],
-  ['gcp-app-engine', 'service'],
-  ['gcp-batch', 'automation'],
-  ['gcp-hyperdisk', 'storage'],
-  ['gcp-filestore', 'storage'],
-  ['gcp-spanner', 'database'],
-  ['gcp-alloydb', 'database'],
-  ['gcp-bigtable', 'database'],
-  ['gcp-memorystore', 'cache'],
-  ['gcp-dataflow', 'service'],
-  ['gcp-dataproc', 'service'],
-  ['gcp-cloud-tasks', 'queue'],
-  ['gcp-cloud-scheduler', 'event-message'],
-  ['gcp-workflows', 'code-step'],
-  ['gcp-apigee', 'gateway'],
-  ['gcp-cloud-armor', 'egress-gateway'],
-  ['gcp-cloud-interconnect', 'service'],
-  ['gcp-cloud-vpn', 'service'],
-  ['gcp-secret-manager', 'credential-vault'],
   ['net-router', 'gateway'],
   ['net-switch', 'gateway'],
   ['net-firewall', 'egress-gateway'],
@@ -233,7 +126,18 @@ const WEARS: ReadonlyMap<string, string> = new Map([
   ['identity-parts-group', 'person'],
 ])
 
-/** The concept whose picture a concept wears in a set that has not drawn it, by id; undefined for any other id. */
+/** See `readLikeFrom`. Until it is called the table alone answers. */
+let likeSaidByFile: (conceptId: string) => string | undefined = () => undefined
+
+/**
+ * Says where the files of the shapes are read: what a shape is like, by its id, where its own file says so and names
+ * a glyph; undefined for any other id. This file imports nothing, so it is told (`setLikeSource` of ./registry.ts).
+ */
+export function readLikeFrom(source: (conceptId: string) => string | undefined): void {
+  likeSaidByFile = source
+}
+
+/** The concept whose picture a concept wears in a set that has not drawn it, by id: its row's, else what its own file says; undefined for any other id. */
 export function wearsPictureOf(conceptId: string): string | undefined {
-  return WEARS.get(conceptId)
+  return WEARS.get(conceptId) ?? likeSaidByFile(conceptId)
 }

@@ -896,6 +896,9 @@ const WAYS: AgentWayTable['ways'] = {
   // The sign that the first line of one shape keeps: style.prompt, and null to take it off; the label follows in the same operation.
   'look.prompt.sign': { op: 'updateShape' },
   'look.prompt.none': { op: 'updateShape' },
+  // The colours of the label of one shape: style.inks, "shell" for commands and answers in two colours, "none" or null for one colour.
+  'look.inks.shell': { op: 'updateShape' },
+  'look.inks.none': { op: 'updateShape' },
   // The look of the whole drawing, and how far the rest steps back while a step is lit, are settings of the drawing: "palette" and "dimLevel".
   'look.drawing.dark': { op: 'setSettings' },
   'look.drawing.neon': { op: 'setSettings' },

@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { cloudMakers } from '../model/cloudMakers'
 import { CONCEPTS, conceptById, conceptLook, createDocument, createNode, KINDS } from '../model/defaults'
 import { applyShapeTheme } from '../model/themes'
 import { CUSTOM_GLYPHS } from '../glyphs/custom'
 import { MAKER_SHAPES } from '../testing/makerPacks'
 import { TILE_NOT_DRAWN_YET } from '../testing/namedServices'
+import { signNodes, signOf } from './grammar'
 import { parseArtwork } from './parse'
 import { CLASSIC_THEME, packArtIds, packArtwork, registerShapeTheme, themeArtId } from './registry'
 import { fallbackTile } from './tile'
@@ -27,7 +29,10 @@ const NAMED_SERVICE_GLYPHS: Record<string, string> = {
   'octopus-deploy': 'layers', datadog: 'chart-line',
 }
 
-/** The sign of each service of a cloud maker: what the service does. No two shapes of one pack carry the same. */
+/**
+ * The sign of each service of a cloud maker that this list names: what the service does. The list is closed: it holds the sign of the shapes
+ * that it names, and a shape that came after them is held by its own file (`LATER`).
+ */
 const MAKER_GLYPHS: Record<string, string> = {
   'cloudflare-workers': 'file-code', 'cloudflare-pages': 'app-window', 'cloudflare-r2': 'archive', 'cloudflare-d1': 'table',
   'cloudflare-kv': 'key-round', 'cloudflare-durable-objects': 'box', 'cloudflare-queues': 'layers-2', 'cloudflare-dns': 'compass',
@@ -89,6 +94,16 @@ const GLYPHS: Record<string, string> = {
   ...NAMED_AGENT_GLYPHS,
 }
 
+/** The shapes of the packs of the cloud makers as their folders hold them, each with its pack. */
+const OF_MAKERS = cloudMakers().flatMap((pack) => pack.shapes.map((shape) => ({ pack: pack.id, id: shape.id })))
+
+/** Those that came after `MAKER_GLYPHS` was closed: the sign of each is the glyph that its own file names. */
+const LATER = OF_MAKERS.filter((shape) => !Object.hasOwn(MAKER_GLYPHS, shape.id))
+
+/** The glyph that the file of a shape names, as the file says it. */
+const glyphInFile = (pack: string, id: string): unknown =>
+  (JSON.parse(readFileSync(fileURLToPath(new URL(`../../builtin/${pack}/shapes/${id}.json`, import.meta.url)), 'utf8')) as { glyph?: unknown }).glyph
+
 /** The six zones among the fifty-one parts of 7.1: the table gives them no glyph, and a zone stays a region. */
 const ZONES = ['agent-runtime', 'app-container', 'durable-workflow', 'shared-filesystem', 'warm-pool', 'tenant']
 
@@ -98,17 +113,34 @@ const WITH_GLYPH = CONCEPTS.filter((concept) => concept.glyph !== undefined)
 const GLYPH_NAMES = JSON.parse(readFileSync(fileURLToPath(new URL('../glyphs/names.json', import.meta.url)), 'utf8')) as string[]
 
 describe('the glyph of a concept', () => {
-  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them, for Identity, for the named services, for the nine named agents and for the thirty-nine services of Cloudflare, the forty-one of Azure and the thirty of Google Cloud, each of those with a sign that no other of its pack has', () => {
-    expect(Object.fromEntries(WITH_GLYPH.map((concept) => [concept.id, concept.glyph]))).toEqual(GLYPHS)
-    expect(WITH_GLYPH).toHaveLength(176)
-    expect(Object.keys(MAKER_GLYPHS)).toEqual(MAKER_SHAPES.map((shape) => shape.id))
-    expect(new Set(Object.values(MAKER_GLYPHS)).size).toBe(MAKER_SHAPES.length)
+  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them, for Identity, for the named services, for the nine named agents and for the services of the cloud makers that the list names', () => {
+    const later = new Set(LATER.map((shape) => shape.id))
+    expect(Object.fromEntries(WITH_GLYPH.filter((concept) => !later.has(concept.id)).map((concept) => [concept.id, concept.glyph]))).toEqual(GLYPHS)
+    expect(WITH_GLYPH).toHaveLength(Object.keys(GLYPHS).length + LATER.length)
+    expect(Object.keys(MAKER_GLYPHS)).toEqual(MAKER_SHAPES.map((shape) => shape.id).filter((id) => !later.has(id)))
+  })
+
+  it('is, for a service of a cloud maker that came after the list, the glyph that its own file names: the app draws that glyph', () => {
+    for (const { pack, id } of LATER) {
+      const named = glyphInFile(pack, id)
+      expect(named, id).toBeTypeOf('string')
+      expect(conceptById(id)?.glyph, id).toBe(named)
+      expect(signOf(conceptById(id)!), id).toBe(named)
+      expect(signNodes(signOf(conceptById(id)!)), id).not.toBeNull()
+    }
+  })
+
+  it('is on every service of a cloud maker a sign that no other shape of the three packs has', () => {
+    const signs = OF_MAKERS.map((shape) => conceptById(shape.id)?.glyph)
+    expect(signs.filter((sign) => sign === undefined)).toEqual([])
+    expect(signs.filter((sign, at) => signs.indexOf(sign) !== at)).toEqual([])
   })
 
   it('names a glyph of the list the app is made with, or a sign that the app draws itself', () => {
     const drawn = [...GLYPH_NAMES, ...Object.keys(CUSTOM_GLYPHS)]
     for (const concept of WITH_GLYPH) expect(drawn, `${concept.id}: ${concept.glyph}`).toContain(concept.glyph)
-    expect(WITH_GLYPH.filter((concept) => !GLYPH_NAMES.includes(concept.glyph ?? '')).map((concept) => concept.id)).toEqual(['gcp-cloud-armor', 'gcp-cloud-interconnect', 'gcp-cloud-vpn', 'gcp-secret-manager'])
+    // Of the shapes that the lists name, those that wear a sign which the app draws itself.
+    expect(WITH_GLYPH.filter((concept) => Object.hasOwn(GLYPHS, concept.id) && !GLYPH_NAMES.includes(concept.glyph ?? '')).map((concept) => concept.id)).toEqual(['gcp-cloud-armor', 'gcp-cloud-interconnect', 'gcp-cloud-vpn', 'gcp-secret-manager'])
   })
 
   it('is on no zone, and on no part of the general vocabularies but "External system" and the services of a cloud maker that stand in Flow or in Architecture by the shape that each is like', () => {

@@ -323,6 +323,16 @@ describe('the icon set of a pack', () => {
     expect(packs.map((pack) => Object.hasOwn(pack, 'iconSet'))).toEqual([true, true, false, false, false])
   })
 
+  it('reads what became of the words of the set from a field of its own, within 200 characters, and not at all where the server says none', async () => {
+    markThePage()
+    const set = { ...HELLO, iconSet: '12 pictures of its own.' }
+    serverAnswers({ folder: '/w/packs', packs: [{ ...set, iconSetWords: '2 words were laid as paths.' }, { ...set, id: 'long', iconSetWords: 'x'.repeat(300) }, { ...set, id: 'none' }, { ...set, id: 'empty', iconSetWords: '' }, { ...set, id: 'strange', iconSetWords: ['a'] }] })
+    const packs = (await askPacks())?.packs ?? []
+    expect(packs.map((pack) => pack.iconSetWords?.length)).toEqual([27, 200, undefined, undefined, undefined])
+    expect(packs.map((pack) => Object.hasOwn(pack, 'iconSetWords'))).toEqual([true, true, false, false, false])
+    expect(packs.map((pack) => pack.iconSet)).toEqual(Array.from({ length: 5 }, () => '12 pictures of its own.'))
+  })
+
   it('is asked for by the folder of its pack and answered as text: the grammar and each picture by its name', async () => {
     const asked = serverAnswers({ iconSet: { grammar: '{"paper":"#ffffff"}', pictures: [{ name: 'agent', svg: '<svg/>' }, { name: 7, svg: '<svg/>' }, { name: 'queue' }, 'no picture'] } })
     expect(await askIconSet('hello pack', 10)).toEqual({ grammar: '{"paper":"#ffffff"}', pictures: [{ name: 'agent', svg: '<svg/>' }] })

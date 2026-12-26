@@ -3868,6 +3868,8 @@ const addShape: Handler = (c, f, scope) => {
     if (style.prompt === undefined) delete node.style.prompt
     if (label === undefined) node.label = labelFollowsPrompt(c, node, ofEntry)
   }
+  // Inks that the operation takes off: the ones of the entry go from the new shape.
+  if (style !== undefined && 'inks' in style && style.inks === undefined) delete node.style.inks
   // A label that is sent keeps the prompt of the new shape before its first line; the label of an entry is as its file says it.
   if (label !== undefined) node.label = labelKept(c, node, label)
   // The mark's colour is laid on the shape as it was made: whether it has a mark is the shape's to say.

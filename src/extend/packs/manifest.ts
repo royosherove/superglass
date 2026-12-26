@@ -163,6 +163,8 @@ export interface PackRow {
   shapes: string[]
   /** What its icon set holds, in a sentence: `GET /api/packs/<id>/iconSet` hands the set. Not there where the pack brings none, or its set was left. */
   iconSet?: string
+  /** What became of the words in the pictures of its icon set, in a sentence. Only where the files of the set hold words: the set that an install writes holds none. */
+  iconSetWords?: string
   /** What was left, and why. */
   left: string[]
   /** Why nothing of it was taken: a pack with a fault brings nothing. */

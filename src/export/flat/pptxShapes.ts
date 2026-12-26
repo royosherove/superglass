@@ -13,7 +13,7 @@ import { containPicture, pictureSize } from './pictureSize'
 import { artPictureKey, signPictureKey } from './pictures'
 import {
   addLinkedShape,
-  addLinkedText,
+  addLabelText,
   DASH_TYPE,
   FIXED_LINES_SPARE,
   footprint,
@@ -70,7 +70,7 @@ function outlineOf(shape: FlatShape, m: Mapping): LineProps | undefined {
 
 /** Adds a shape with its text inside (PowerPoint wraps the text itself), or without text when there is none. */
 function addBody(slide: Slide, name: ShapeName, options: TextOptions, label: FlatLabel | null, m: Mapping, link: SlideLink | null): void {
-  if (label) addLinkedText(slide, label.text, { ...options, ...nameStyle(label, m), shape: name }, link)
+  if (label) addLabelText(slide, label, label.text, { ...options, ...nameStyle(label, m), shape: name }, link)
   else addLinkedShape(slide, name, options as PptxGenJS.ShapeProps, link)
 }
 
@@ -192,7 +192,7 @@ function cutBody(shape: FlatShape): FlatPart | undefined {
 function addCutBody(slide: Slide, shape: FlatShape, body: FlatPart, base: TextOptions, label: FlatLabel | null, m: Mapping, link: SlideLink | null): void {
   const box = tightBox(body.path)
   const options = { ...base, ...frameOf(shape, box, m), points: freeformPoints(body.path, { x: box.minX, y: box.minY }, m) }
-  if (label) addLinkedText(slide, label.text, { ...options, ...nameStyle(label, m), shape: FREEFORM } as TextOptions, link)
+  if (label) addLabelText(slide, label, label.text, { ...options, ...nameStyle(label, m), shape: FREEFORM } as TextOptions, link)
   else addLinkedShape(slide, FREEFORM, options as PptxGenJS.ShapeProps, link)
 }
 
@@ -344,7 +344,7 @@ function addFreeform(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink
       return
     }
     const points = freeformPoints(part.path, { x: box.minX, y: box.minY }, m)
-    if (label) addLinkedText(slide, label.text, { ...options, ...nameStyle(label, m), shape: FREEFORM, points } as TextOptions, link)
+    if (label) addLabelText(slide, label, label.text, { ...options, ...nameStyle(label, m), shape: FREEFORM, points } as TextOptions, link)
     else addLinkedShape(slide, FREEFORM, { ...options, points } as PptxGenJS.ShapeProps, link)
   })
   // A name that no part carries is a text box: the shape itself where nothing is drawn (no fill and no outline), else a level label over the parts.
@@ -369,8 +369,9 @@ function addTextBox(slide: Slide, shape: Seat, label: FlatLabel, m: Mapping, nam
   const box = { minX: left, minY: top, maxX: left + width, maxY: top + height }
   // The box is counted from the middle of the shape and never turned.
   const frame = frameOf({ ...shape, rotation: 0 }, box, m)
-  addLinkedText(
+  addLabelText(
     slide,
+    label,
     label.lines.join('\n'),
     {
       ...frame,
@@ -493,7 +494,7 @@ function addShapeBody(slide: Slide, shape: FlatShape, m: Mapping, pictures: Read
       if (shape.label && shape.rotation) addTextBox(slide, shape, shape.label, m, name, link)
       else if (shape.label) {
         const box = footprint(shape)
-        addLinkedText(slide, shape.label.text, { ...frameOf(shape, box, m), ...nameStyle(shape.label, m), objectName: name, margin: 0, isTextBox: true }, link)
+        addLabelText(slide, shape.label, shape.label.text, { ...frameOf(shape, box, m), ...nameStyle(shape.label, m), objectName: name, margin: 0, isTextBox: true }, link)
       }
       return
     case 'cloud':

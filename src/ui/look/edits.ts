@@ -160,10 +160,16 @@ export function selectedMonoWords(): NodeItem[] {
   return selectedWords().filter((node) => node.style.font === 'mono')
 }
 
-/** The selected shapes that a prompt can be taken off: those, and every shape whose style says a prompt, whatever its font. */
-export function selectedPromptHolders(): NodeItem[] {
-  return selectedNodes().filter((node) => node.style.prompt !== undefined || (takesFont(node) && node.style.font === 'mono'))
+/** The selected shapes that a word of a label can be taken off: those, and every shape whose style says that word, whatever its font. */
+function selectedHoldersOf(word: 'prompt' | 'inks'): NodeItem[] {
+  return selectedNodes().filter((node) => node.style[word] !== undefined || (takesFont(node) && node.style.font === 'mono'))
 }
+
+/** The selected shapes that a prompt can be taken off. */
+export const selectedPromptHolders = (): NodeItem[] => selectedHoldersOf('prompt')
+
+/** The selected shapes that the inks of a label can be taken off. */
+export const selectedInksHolders = (): NodeItem[] => selectedHoldersOf('inks')
 
 /**
  * Lays a prompt on the selected texts and notes in the monospace font, or with none takes the prompt off every
@@ -181,6 +187,22 @@ export function layPrompt(prompt: string | undefined): void {
       if (prompt === undefined) delete node.style.prompt
       else node.style.prompt = prompt
       node.label = withinLabelLimit(promptSwapped(node.label, was, prompt))
+    }
+  })
+}
+
+/**
+ * Lays inks on the labels of the selected texts and notes in the monospace font, or with none takes the inks
+ * off every selected shape that says them. No label changes. ONE undo step; none where every one of them is so
+ * already.
+ */
+export function layInks(inks: string | undefined): void {
+  const ids = (inks === undefined ? selectedNodes() : selectedMonoWords()).filter((node) => node.style.inks !== inks).map((node) => node.id)
+  if (ids.length === 0) return
+  useDoc.getState().apply((draft) => {
+    for (const id of ids) {
+      if (inks === undefined) delete draft.nodes[id].style.inks
+      else draft.nodes[id].style.inks = inks
     }
   })
 }

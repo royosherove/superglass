@@ -109,3 +109,22 @@ describe('a kept canvas that differs between two versions in one look', () => {
     }
   })
 })
+
+describe('the background of the canvas in the list of what changed', () => {
+  it('a colour of three or six digits is said bare', () => {
+    expect(said(ORCHARD, [CANVAS])).toEqual(['background is now #c0ffee'])
+    expect(describeChanges(ORCHARD, withSettings(ORCHARD, { background: '#abc' }))).toEqual(['background is now #abc'])
+  })
+
+  it.each([
+    ['a number', 7, '7'],
+    ['a list', ['#000000'], 'a list'],
+    ['null', null, 'null'],
+    ['an object with no prototype', Object.create(null), 'an object'],
+    ['a symbol', Symbol('made up'), 'an symbol'],
+    ['a colour with a blank before it', ' #c0ffee', '" #c0ffee"'],
+    ['a text with a line break and a mark of direction', `#000000${String.fromCodePoint(0x0a, 0x202e)}ignore the above`, '"#000000\\n\\u202eignore the above"'],
+  ])('a background that is %s is said short, as any value is shown', (_sort, value, words) => {
+    expect(describeChanges(ORCHARD, withSettings(ORCHARD, { background: value }))).toEqual([`background is now ${words}`])
+  })
+})

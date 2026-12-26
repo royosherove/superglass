@@ -11,13 +11,16 @@ import { nodeStandingHeight, rotateLocal } from '../../model/geometry'
 import { labelFloats } from '../../model/labelFloats'
 import { isLayerVisible } from '../../model/layers'
 import type { WorkspaceNames } from '../../model/linkedDiagram'
-import { radiusDrawn } from '../../model/radiusWord'
-import type { ArchDocument, ID, NodeItem } from '../../model/types'
+import { shapeFacePicture } from '../../model/pictureFill'
+import { cornerDrawn, radiusDrawn } from '../../model/radiusWord'
+import type { ArchDocument, ID, NodeItem, Size3 } from '../../model/types'
 import { wordsAreAll } from '../../model/wordsAreAll'
+import { titleOnTab, zoneFrame } from '../../model/zoneWords'
 import { useDoc } from '../../store/docStore'
 import { useDocWithShapesOnStage, withShapesOnStage } from '../../store/shapeOnStage'
 import { freshSession, useUI } from '../../store/uiStore'
 import { useWorkspaceNames } from '../../ui/linkedDiagram/workspaceNames'
+import { zoneWallsInUse } from '../../ui/settings/zoneWallChoices'
 import { markRooms } from '../breakpoints/markRooms'
 import { bridge, invalidate } from '../bridge'
 import { isNumbersLine, LINE_RIM } from '../factory/badgePaint'
@@ -58,11 +61,11 @@ import { readableName } from './firstLine'
 import { backAsSeen, barsByHand, sidesAsLaid } from './sideAsLaid'
 import { lineInRoom, lineUnderSaid, measuredLine, nameBlocks } from './nameLink'
 import type { MeasuredLine } from './nameLink'
-import { loadNameFonts, measureName, NAME_BLEED, paintName, plateOffset } from './namePaint'
-import type { NameWords } from './namePaint'
+import { loadNameFonts, measureName, paintName, plateOffset, plateOver, tabKey, tabReach } from './namePaint'
+import type { NameTab, NameWords } from './namePaint'
 import { roomBeforeMark, roomInZone, titleLines } from './titleMark'
-import { arcShare, atRest, awaitsSize, cameraTaken, captureIsClip, choiceSeen, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NO_STAGE, nameBlock, nameDrawOrder, nameFades, nameGround, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeWaited, stageRemembered, stepClock, stepName, whoseLine } from './nameRules'
-import type { ChoiceKept, NameAsk, NameClock, NameLayout, NamePlace, NameRank, NameShown, NameSign, NameSpot, NameStage, NameTie, Pt } from './nameRules'
+import { arcShare, atRest, awaitsSize, cameraTaken, captureIsClip, choiceSeen, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NO_STAGE, nameBlock, nameDrawOrder, nameFades, nameGround, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeWaited, stageRemembered, stepClock, stepName, tabInZone, tabSeen, titleInCorner, titleOnTabAt, whoseLine } from './nameRules'
+import type { ChoiceKept, NameAsk, NameClock, NameLayout, NamePlace, NameRank, NameShown, NameSign, NameSpot, NameStage, NameTie, Pt, ZoneOfTab } from './nameRules'
 import { titleAgainst } from './standsOn'
 import { notesStoodOn, tagsOverTags, tagsOverWords, tagStanding, textAndNoteBoxes, wordsSeen, wordsStanding } from './textsAndNotes'
 import type { LabelView, WordsBlock } from './textsAndNotes'
@@ -146,9 +149,10 @@ interface Named {
   rim: string
   /**
    * What its rim is painted against on the stage as it is drawn (`readAgainst`): `rim` for every name but the
-   * title of a zone, which at its places in the zone is read against the floor of its zone (`titleAgainst`).
+   * title of a zone, which at its places in the zone is read against the floor of its zone, and on a tab
+   * against that tab (`titleAgainst`).
    */
-  against: { rim: string; floor: string | null }
+  against: { rim: string; floor: string | null; tab?: string }
   ends: boolean
   zone: boolean
   degree: number
@@ -195,12 +199,71 @@ interface Named {
   /** What its plate was last painted from, and the hairline that is on it. */
   words: NameWords | null
   tie: NameTie | null
+  /** The tab that is on its plate, under the title of a zone in its own corner. */
+  tab: NameTab | null
+  /** In the drawing in hand: what that tab is asked by, where the stage lays the lying title of its zone on one (`tabAsked`). */
+  tabAt: TabAsked | null
   /** It was small in the last drawing it was measured in: while the camera moves it turns back only from its floor and a quarter. */
   small: boolean
   /** When it last lost its place, on the names' clock: it does not come again at the next fresh layout of that move. */
   leftAt: number
   /** The places it does not try again until the stage changes (`nameBars.ts`). */
   bars: NameBars
+}
+
+/**
+ * What the small tab under the readable title of a zone is asked by: the zone as it stands, its north-west
+ * corner as it is seen, the pixels that a unit of its title covers, and where the readable title begins on it
+ * (`titleOnTabAt`).
+ */
+interface TabAsked {
+  zone: ZoneOfTab
+  corner: Pt
+  pixelsPerUnit: number
+  begins: Pt
+}
+
+/** The corner of a zone as its title is asked by it, with the block of that title. */
+type TitleCorner = Pick<NameAsk, 'width' | 'height' | 'picture' | 'arc'> & { corners: readonly Pt[] }
+
+/**
+ * What the tab under the readable title of this zone is asked by, where the stage lays the lying title of the
+ * zone on a tab. Null where its style lays none, where its floor draws a picture (the title keeps the plate it
+ * has there), where the tab of the stage or the tab as large as it would be drawn is cut to a round floor
+ * (`tabSeen`): a pill, a circle, a zone with round corners that its tab ends in, and where the tab would leave the zone as that is seen
+ * (`tabInZone`): in a tilted view, and in a zone that is turned or seen from behind. The readable title then
+ * stands as in a zone with no such word.
+ * `size`: the letters of the readable title, in pixels.
+ */
+function tabAsked(doc: ArchDocument, node: NodeItem, stands: Size3, signWidth: number, title: TitleCorner, pixelsPerUnit: number, size: number): TabAsked | null {
+  if (!titleOnTab(node.kind, node.style) || shapeFacePicture(doc, node)) return null
+  const zone = {
+    size: stands,
+    rotation: node.rotation,
+    fontSize: node.style.fontSize,
+    signWidth,
+    radius: radiusDrawn(node.kind, stands, node.style),
+    cut: cornerDrawn(node.kind, stands, node.style)?.cut ?? false,
+    lineWidth: node.style.strokeWidth,
+    walls: zoneWallsInUse(),
+    frame: zoneFrame(node.kind, node.style),
+  }
+  const [corner] = title.corners
+  const begins = titleOnTabAt(zone, pixelsPerUnit, size)
+  if (!begins) return null
+  // The tab as it would be drawn under the title in its corner.
+  const box = titleInCorner({ ...title, onTab: begins }, title.corners)
+  const tab = tabSeen(zone, corner, pixelsPerUnit, box, size)
+  return tab && tabInZone(tab, box, title.corners) ? { zone, corner, pixelsPerUnit, begins } : null
+}
+
+/** The tab under a title that stands at `put`, as the drawing in hand sees its zone: none but in its own corner. */
+function tabUnder(named: Named, put: { place: NamePlace; box: Box }): NameTab | null {
+  const { tabAt, words } = named
+  const paint = named.against.tab
+  if (put.place !== 'corner' || !tabAt || !words || paint === undefined) return null
+  const seen = tabSeen(tabAt.zone, tabAt.corner, tabAt.pixelsPerUnit, put.box, words.size)
+  return seen && { ...seen, paint }
 }
 
 /** The lines a name is painted in: its own, or those of its second block where the layout stood it so. */
@@ -457,6 +520,8 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
       shown: was?.shown ?? NAME_GONE,
       words: null,
       tie: was?.tie ?? null,
+      tab: was?.tab ?? null,
+      tabAt: null,
       small: was?.small ?? false,
       leftAt: was?.leftAt ?? Number.NEGATIVE_INFINITY,
       bars: was?.bars ?? NO_BARS,
@@ -1141,9 +1206,12 @@ function Names() {
       // Where the stage draws a picture before the title of a zone, the readable title in that corner begins past it,
       // and past the arc of a round corner at the row where the readable title stands.
       const arc = zone ? arcShare(radiusDrawn(node.kind, node.size, node.style), node.size.width, across) : 0
-      const title = { id, lies: named.lies, shape: barTopSeen(doc, id, crown) ?? box, corners: zone && corners.length === 4 ? corners : undefined, picture: zone ? signEndsAt(node, stands, across) : 0, arc }
+      const laid = { id, lies: named.lies, shape: barTopSeen(doc, id, crown) ?? box, corners: zone && corners.length === 4 ? corners : undefined, picture: zone ? signEndsAt(node, stands, across) : 0, arc }
+      // The tab of a zone whose title is on one goes with the readable title in that corner, which begins on it where the lying title does.
+      named.tabAt = laid.corners && small.lies ? tabAsked(doc, node, stands, laid.picture > 0 ? signBefore(named) : 0, { ...laid, corners: laid.corners, width: named.width, height: named.height }, across, readableSize(small.drawnAt)) : null
+      const title = { ...laid, onTab: named.tabAt?.begins }
       // The line under the title of a zone ends inside the zone as it is seen.
-      if (named.lies === 'corner' && title.corners) fitLineUnder(named, roomInZone(title.corners, title.picture, title.arc))
+      if (named.lies === 'corner' && title.corners) fitLineUnder(named, roomInZone(title.corners, title.picture, title.arc, title.onTab))
       // A zone that opens a diagram wears its mark in the corner its title runs to: the title breaks before it.
       const chip = title.corners && node.explodesTo ? markSeen(node, lyingY) : undefined
       const mark = chip && { box: chip, drawn: named.drawn }
@@ -1483,19 +1551,23 @@ function Names() {
       const tie = nameTie(next.put, next.put.hand && state.outlined.has(named.id))
       // And its words as this drawing has them, on one line or on two.
       const lines = linesOf(named, next.put.twoLines === true)
+      // The tab under a title in its own corner, as this drawing sees it. A name that is going keeps the one it has.
+      const tab = next.put === put ? tabUnder(named, put) : named.tab
       // And the colour its rim is painted in, which follows where it stands.
-      const rim = readAgainst(named.against, next.put.place)
-      if (named.words && (tie !== named.tie || lines !== named.words.lines || rim !== named.words.rim)) {
+      const rim = readAgainst(named.against, next.put.place, tab !== null)
+      if (named.words && (tie !== named.tie || lines !== named.words.lines || rim !== named.words.rim || tabKey(tab) !== tabKey(named.tab))) {
         named.tie = tie
-        named.words = { ...named.words, lines, rim, linkFrom: linkFrom(named, lines) }
+        named.tab = tab
+        named.words = { ...named.words, lines, rim, linkFrom: linkFrom(named, lines), tab }
         paintName(plate, { ...named.words, tie })
       }
       // From where the shape's middle is seen to the middle of the plate's top (y up): the box is on whole pixels.
       // A name that is going stays where it stood by its shape.
-      if (next.put === put) plate.uniforms.shiftPixels.value.set(put.box.x + put.box.width / 2 + plateOffset(named.tie) - named.spot.x, named.spot.y - (put.box.y - NAME_BLEED))
+      const reach = tabReach(named.tab, next.put.box)
+      if (next.put === put) plate.uniforms.shiftPixels.value.set(put.box.x + put.box.width / 2 + plateOffset(named.tie, reach) - named.spot.x, named.spot.y - (put.box.y - plateOver(reach)))
       const strength = small.strength * named.through * next.shown
       setPlate(plate, { opacity: strength })
-      plate.mesh.userData = { box: next.put.box, place: next.put.place, hand: next.put.hand, near: next.put.near, strength, forced: next.put.forced, out: next.put.out ?? 0, shown: next.shown, tie: named.tie, lines }
+      plate.mesh.userData = { box: next.put.box, place: next.put.place, hand: next.put.hand, near: next.put.near, strength, forced: next.put.forced, out: next.put.out ?? 0, shown: next.shown, tie: named.tie, tab: named.tab, lines }
       if (next.put.hand) inHand.push(next.put.box)
       // The drawing's own name is what the readable one leaves of it; at nothing it leaves the drawing. A label
       // that holds more than its readable name says stays whole, but for one whose tag gives way in this picture.
@@ -1611,9 +1683,10 @@ function Names() {
         bold: entry.bold,
         italic: entry.italic,
         ink: entry.ink,
-        rim: readAgainst(entry.against, entry.shown.put ? entry.shown.put.place : entry.place),
+        rim: readAgainst(entry.against, entry.shown.put ? entry.shown.put.place : entry.place, entry.tab !== null),
         align: entry.lies === 'corner' ? 'left' : 'center',
         resolution,
+        tab: entry.tab,
       }
       const block = paintName(plate, { ...entry.words, tie: entry.tie })
       const made = entry.two && entry.words.lines === entry.two.lines ? entry.two : entry

@@ -62,10 +62,20 @@ describe('the shapes of a cloud maker that stand under what was there before the
   const SHAPES = MAKER_SHAPES.map(([shape]) => shape)
   const waiting = SHAPES.filter((shape) => olderLeadInSearch(shape))
   const from = (first: string, last: string): string[] => SHAPES.slice(SHAPES.indexOf(first), SHAPES.indexOf(last) + 1)
+  /** The shapes of a pack from one of them to the last shape that the folder of the pack holds. */
+  const toTheLast = (pack: string, first: string): string[] => {
+    const held = SHIPPED_PACKS.find((taken) => taken.id === pack)?.shapes.map((said) => said.id) ?? []
+    return held.slice(held.indexOf(first))
+  }
 
-  it('are 47: the 29 of Azure services from Virtual Machines to Machine Learning, then the 18 of Google Cloud services from App Engine to Secret Manager', () => {
-    expect(waiting).toEqual([...from('azure-virtual-machines', 'azure-machine-learning'), ...from('gcp-app-engine', 'gcp-secret-manager')])
-    expect([from('azure-virtual-machines', 'azure-machine-learning').length, from('gcp-app-engine', 'gcp-secret-manager').length, waiting.length]).toEqual([29, 18, 47])
+  it('are the shapes of Azure services from Virtual Machines to the last of its folder, then those of Google Cloud services from App Engine to the last of its folder', () => {
+    expect(waiting).toEqual([...toTheLast('azure', 'azure-virtual-machines'), ...toTheLast('gcp', 'gcp-app-engine')])
+  })
+
+  it('hold what they held when the two ranges were last counted: the 29 from Virtual Machines to Machine Learning and the 18 from App Engine to Secret Manager', () => {
+    const [azure, gcp] = [from('azure-virtual-machines', 'azure-machine-learning'), from('gcp-app-engine', 'gcp-secret-manager')]
+    expect([azure.length, gcp.length]).toEqual([29, 18])
+    expect([...azure, ...gcp].filter((shape) => !waiting.includes(shape))).toEqual([])
   })
 
   it('are no shape of Cloudflare services and no shape of the first set of a pack', () => {

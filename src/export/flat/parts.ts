@@ -10,7 +10,7 @@ import { ownKeyUnder } from './key'
 import { flatten, growBox, pathBox, polygon, unionBox } from './path'
 import type { Box, PathCommand, Pt } from './path'
 import { FREEHAND_ROLE } from './freehand'
-import { BRACKETS_ROLE, cornerLength, DASHES_ROLE, insideMark, roomForMarks, seatedMark, seatedSign, symbolParts, zoneKerb } from './symbols'
+import { BRACKETS_ROLE, cornerLength, DASHES_ROLE, insideMark, roomForMarks, seatedMark, seatedSign, symbolParts, TAB_ROLE, zoneKerb, zoneTabPlate } from './symbols'
 import type { FlatBand, FlatBounds, FlatConnector, FlatDiagram, FlatHomeLoop, FlatLabel, FlatShape } from './types'
 
 /**
@@ -107,9 +107,10 @@ function zoneInPart(zone: FlatShape, content: Box, frame: Box): FlatShape | null
   const line = zone.parts.find((part) => part.role === DASHES_ROLE || part.role === BRACKETS_ROLE)
   const kerb = line && zoneKerb(line.role === BRACKETS_ROLE ? BRACKETS : zone.dash, width, height, line.strokeWidth, zone.radius)
   const outlines = symbolParts('zone', width, height, kerb, zone.radius)
+  // Each part takes the outline of its own role round what is left of the zone: the floor the floor's, the wall the wall's, the kerb the kerb's.
   // The pen drew the line of the whole zone: round what is left of it the line is exact, along the edge of its floor.
-  const edge = outlines.find((outline) => outline.role === 'body') ?? outlines[0]
-  const parts = zone.parts.map((part, index) => ({ ...part, path: (part.role === FREEHAND_ROLE ? edge : (outlines[index] ?? outlines[0])).path, ...(part === line && kerb && { strokeWidth: kerb.wide, dash: kerb.pattern }) }))
+  const floor = outlines.find((outline) => outline.role === 'body') ?? outlines[0]
+  const outlineOf = (role: string): PathCommand[] => (outlines.find((outline) => outline.role === role) ?? floor).path
   // The marks at its corners sit at the corners of what is left of it, and its sign before its title, where that has room for them.
   const { marks: worn, sign: wornSign, ...whole } = zone
   const roomy = roomForMarks(width, height)
@@ -133,6 +134,13 @@ function zoneInPart(zone: FlatShape, content: Box, frame: Box): FlatShape | null
       height: lines.length * label.lineHeight,
     }
   }
+  // The tab under the title is asked anew for what is left of the zone, with the title as it is laid there: a zone that has one draws no cut corner and is not turned.
+  const tabbed = { size: { width, depth: height, height: 0 }, rotation: 0, fontSize: label?.fontSize ?? 0, signWidth: sign ? 2 * sign.radius : 0, radius, cut: false, lineWidth: line?.strokeWidth ?? 0, frame: kerb && (line?.role === BRACKETS_ROLE ? BRACKETS : zone.dash) }
+  const parts = zone.parts.flatMap((part) => {
+    if (part.role !== TAB_ROLE) return [{ ...part, path: outlineOf(part.role === FREEHAND_ROLE ? 'body' : part.role), ...(part === line && kerb && { strokeWidth: kerb.wide, dash: kerb.pattern }) }]
+    const plate = label && zoneTabPlate(tabbed, label)
+    return plate ? [{ ...part, path: plate }] : []
+  })
   let inside = zone.inside
   if (inside) {
     const mark = insideMark('zone', width, height)

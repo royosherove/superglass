@@ -5,13 +5,18 @@ import { beginPaint } from '../factory/plate'
 import type { Plate } from '../factory/plate'
 import { systemFont } from '../nodes/labelText'
 import { NAME_LINE, NAME_PAD, NAME_RIM, NAME_TIE_INK, NAME_TIE_LENGTH, NAME_TIE_WIDE, nameBlock, readHex, tiePaint } from './nameRules'
-import type { NameTie } from './nameRules'
+import type { NameTie, TabSeen } from './nameRules'
 
 /**
  * One readable name painted on a plate: its words at the floor's size in the name's own ink, weight and slant,
  * on a soft rim of the colour they are read against. No box and no tag: the rim alone keeps the words whole
- * where they cross a connector or lie on a shape.
+ * where they cross a connector or lie on a shape. The title of a zone that is on a tab lies on that tab, small.
  */
+
+/** The tab under the readable title of a zone: where it lies by the block of the title, and its paint. */
+export interface NameTab extends TabSeen {
+  paint: string
+}
 
 /** What is painted. */
 export interface NameWords {
@@ -32,6 +37,8 @@ export interface NameWords {
   tie?: NameTie | null
   /** The first of its lines that says what its shape links to, where one does: from it on the words are lighter. */
   linkFrom?: number
+  /** The tab that the title of a zone lies on, where the zone draws one: painted under everything else; null for none. */
+  tab?: NameTab | null
 }
 
 let measurer: CanvasRenderingContext2D | null | undefined
@@ -79,9 +86,50 @@ export const NAME_BLEED = NAME_RIM - NAME_PAD
 /** How much further it reaches on the side its hairline runs to. */
 export const NAME_TIE_REACH = NAME_TIE_LENGTH - NAME_BLEED
 
-/** How far the middle of a painted plate stands right of the middle of its name's block: half of what a hairline to the side adds. */
-export function plateOffset(tie: NameTie | null | undefined): number {
-  return tie === 'left' ? -NAME_TIE_REACH / 2 : tie === 'right' ? NAME_TIE_REACH / 2 : 0
+/** How far a tab reaches past the block of its name and the soft part of the rim, on each side: nothing where they hold it. */
+export interface TabReach {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+const NO_REACH: TabReach = { left: 0, top: 0, right: 0, bottom: 0 }
+
+/** What a tab reaches past the painted plate of its name: the plate is made that much larger, and stands that much off its block. */
+export function tabReach(tab: TabSeen | null | undefined, block: { width: number; height: number }): TabReach {
+  if (!tab) return NO_REACH
+  const past = (side: number): number => Math.max(0, side - NAME_BLEED)
+  return { left: past(-tab.left), top: past(-tab.top), right: past(tab.right - block.width), bottom: past(tab.bottom - block.height) }
+}
+
+/** What says a tab apart from every other: two that say the same are painted the same. */
+export function tabKey(tab: NameTab | null | undefined): string {
+  return tab ? `${tab.left},${tab.top},${tab.right},${tab.bottom},${tab.round.join()},${tab.paint}` : ''
+}
+
+/**
+ * How far the middle of a painted plate stands right of the middle of its name's block: half of what a hairline
+ * to the side adds, and half of what a tab reaches further to the right than to the left.
+ */
+export function plateOffset(tie: NameTie | null | undefined, reach: TabReach = NO_REACH): number {
+  return (tie === 'left' ? -NAME_TIE_REACH / 2 : tie === 'right' ? NAME_TIE_REACH / 2 : 0) + (reach.right - reach.left) / 2
+}
+
+/** How far the top of a painted plate stands over the top of its name's block: the soft part of the rim, and what a tab reaches over it. */
+export function plateOver(reach: TabReach = NO_REACH): number {
+  return NAME_BLEED + reach.top
+}
+
+/** The outline of a tab on a canvas: a corner of no radius is square. */
+function tabOutline(context: CanvasRenderingContext2D, left: number, top: number, right: number, bottom: number, [northWest, northEast, southEast, southWest]: TabSeen['round']): void {
+  context.beginPath()
+  context.moveTo(left + northWest, top)
+  context.arcTo(right, top, right, bottom, northEast)
+  context.arcTo(right, bottom, left, bottom, southEast)
+  context.arcTo(left, bottom, left, top, southWest)
+  context.arcTo(left, top, right, top, northWest)
+  context.closePath()
 }
 
 /**
@@ -91,24 +139,38 @@ export function plateOffset(tie: NameTie | null | undefined): number {
 export function paintName(plate: Plate, words: NameWords): { width: number; height: number } {
   const { lines, size, bold, italic, ink, rim, align, resolution } = words
   const tie = words.tie ?? null
+  const tab = words.tab ?? null
   const linkFrom = words.linkFrom ?? lines.length
   const widths = lines.map((line) => measureName(line, size, bold, italic))
   const block = nameBlock(widths, size)
-  const key = `${lines.join('\n')}|${size}|${bold}|${italic}|${ink}|${rim}|${align}|${resolution}|${block.width}|${tie ?? ''}|${linkFrom}`
+  const key = `${lines.join('\n')}|${size}|${bold}|${italic}|${ink}|${rim}|${align}|${resolution}|${block.width}|${tie ?? ''}|${linkFrom}|${tabKey(tab)}`
   if (plate.painted === key) return block
   const sideways = tie === 'left' || tie === 'right' ? NAME_TIE_REACH : 0
-  const context = beginPaint(plate, block.width + NAME_BLEED * 2 + sideways, block.height + NAME_BLEED * 2 + (tie === 'down' ? NAME_TIE_REACH : 0), resolution)
+  const reach = tabReach(tab, block)
+  const context = beginPaint(
+    plate,
+    block.width + NAME_BLEED * 2 + sideways + reach.left + reach.right,
+    block.height + NAME_BLEED * 2 + (tie === 'down' ? NAME_TIE_REACH : 0) + reach.top + reach.bottom,
+    resolution,
+  )
   if (!context) return block
   plate.painted = key
-  /** Where the name's block begins on the plate: a hairline to the left stands before it. */
-  const left = (tie === 'left' ? NAME_TIE_REACH : 0) + NAME_BLEED
+  /** Where the name's block begins on the plate: a hairline to the left and what a tab reaches to the left stand before it, what a tab reaches up over it. */
+  const left = reach.left + (tie === 'left' ? NAME_TIE_REACH : 0) + NAME_BLEED
+  const top = plateOver(reach)
+  // The tab first, under the words and their rim: whole in its paint, so that it is seen as that colour.
+  if (tab) {
+    context.fillStyle = tab.paint
+    tabOutline(context, left + tab.left, top + tab.top, left + tab.right, top + tab.bottom, tab.round)
+    context.fill()
+  }
   context.font = systemFont(size, bold, italic)
   context.textBaseline = 'alphabetic'
   context.textAlign = align
   context.lineJoin = 'round'
   context.lineCap = 'round'
   const x = left + (align === 'left' ? NAME_PAD : block.width / 2)
-  const baseline = (index: number): number => NAME_RIM + index * size * NAME_LINE + size * 0.93
+  const baseline = (index: number): number => top + NAME_PAD + index * size * NAME_LINE + size * 0.93
   // The hairline first, under the rim: 1 px that is SEEN as the name's ink at seven tenths,
   // from the block's edge across the air to its shape and a little into it. A plate shows a see-through
   // texel of a light colour darker than it is painted (plate.ts), so the line is painted in the colour and at
@@ -120,9 +182,9 @@ export function paintName(plate: Plate, words: NameWords): { width: number; heig
     const part = (value: number): number => Math.round(value * 255)
     context.globalAlpha = paint ? paint.alpha : NAME_TIE_INK
     context.fillStyle = paint ? `rgb(${part(paint.color[0])}, ${part(paint.color[1])}, ${part(paint.color[2])})` : ink
-    const middle = NAME_BLEED + Math.floor(block.height / 2)
-    if (tie === 'down') context.fillRect(left + Math.floor(block.width / 2), NAME_BLEED + block.height, NAME_TIE_WIDE, NAME_TIE_LENGTH)
-    else if (tie === 'left') context.fillRect(0, middle, NAME_TIE_LENGTH, NAME_TIE_WIDE)
+    const middle = top + Math.floor(block.height / 2)
+    if (tie === 'down') context.fillRect(left + Math.floor(block.width / 2), top + block.height, NAME_TIE_WIDE, NAME_TIE_LENGTH)
+    else if (tie === 'left') context.fillRect(left - NAME_BLEED - NAME_TIE_REACH, middle, NAME_TIE_LENGTH, NAME_TIE_WIDE)
     else context.fillRect(left + block.width, middle, NAME_TIE_LENGTH, NAME_TIE_WIDE)
     context.globalAlpha = 1
   }

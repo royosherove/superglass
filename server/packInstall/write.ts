@@ -126,8 +126,8 @@ function whatIs(file: string): 'folder' | 'nothing' | 'other' {
 /** What a person is shown of a pack: `mark` moves with a file's time, and `left` is of the folder that was read. */
 const shown = ({ id, name, about, release, icons, shapes, iconSet, faults }: PackRow): string => JSON.stringify({ id, name, about, release, icons, shapes, iconSet, faults })
 
-/** What a pack's card says to a person, but for what was left out of the folder that was read. */
-const said = (card: LookedPack['card']): string => JSON.stringify({ ...card, left: [] })
+/** What a pack's card says to a person, but for what was left out of the folder that was read, and for what became of the words of its icon set: the set is written without words. */
+const said = (card: LookedPack['card']): string => JSON.stringify({ ...card, left: [], iconSetWords: undefined })
 
 /** The names in `packs/` that a disk may hold as one name with `id`; null where the folder holds more names than are looked at. */
 function namesLike(packs: string, id: string): string[] | null {

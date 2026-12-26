@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased
+
+- A picture in the icon set of a pack can hold a short word. In `iconSet/<concept id>.svg` write a
+  `<text>` element with plain letters on one line, 40 at the most and 200 in a picture. Superglass
+  draws the word as the outlines of its letters in its own monospace font, in the flat view and
+  raised in 3D, and `superglass pack check` says how many words became paths. A word that cannot be
+  kept whole leaves the icon set out, in a line that says why. In the Library, where a picture is
+  small, a word is too small to read. The words are not kept as text, so a search does not find them.
+- The list of what changed between two versions of a drawing, which the agent in the chat reads
+  before each turn, says four things more: that a zone took corner brackets for its wall or a tab
+  for its title, and that a shape took a prompt or the inks of a shell, or gave one of them up.
+- A zone that shows its title on a tab keeps the tab when you save the diagram as SVG, PDF or a
+  3D model file. A PowerPoint deck still shows the title in the corner, with no tab.
+- A new Terminal shows its commands and their answers in two colours: each command in the text
+  colour with a green `$`, each answer in grey. To set this by hand, select a text or a note in
+  the monospace font and open the list of commands: `Colours: By kind` gives it the two colours
+  and `Colours: One` gives it one colour again. The one that holds is ticked, and each is one
+  step of Undo. A Terminal in a drawing that you saved before keeps its one colour until you
+  pick `Colours: By kind`. While you type in a label, its field shows one colour; the two
+  colours are back when you leave the field.
+- Zoomed far out, a zone whose title is on a tab keeps its tab. The small readable title sits on
+  a small plate in the tab's colour, in the place the title has when you zoom in, in the flat
+  view and in 3D seen from above. Before, the tab went away as soon as the letters were too small
+  to read. In a tilted 3D view the plate would stick out of the zone's corner, so the title
+  stands there without one. The same goes for a zone turned by a quarter, for a title that
+  stands above or beside its zone instead of in the corner, and for a pill, a circle and a zone
+  whose round corner cuts into its tab, where the small plate would not fit on the round floor.
+- A note or a text that shows commands and answers in two colours keeps those colours when you
+  save the diagram as a PowerPoint file too. A long line that PowerPoint wraps keeps its colour
+  on every line.
+- A note or a text that shows commands and answers in two colours keeps those colours when you
+  save the diagram as SVG or PDF. A long line that wraps keeps its colour on every line.
+
 ## 0.12.0
 
 - A zone with a picture on its floor can show its title on a tab too. Over the picture the tab is

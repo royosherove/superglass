@@ -5,16 +5,19 @@ import { marksOf } from '../../cornerMark/worn'
 import type { Corner, SignMark, StateMark, Wearer, WornMark } from '../../cornerMark/worn'
 import { cornerRadius, cutDrawn, footprintOutline, hexagonInset, outlineExit, parallelogramSkew, personIcon } from '../../geometry/outline'
 import { bodyOutlines, offsetOutline } from '../../geometry/shapes3d'
+import { zoneTab } from '../../geometry/zoneTab'
+import type { TabbedZone } from '../../geometry/zoneTab'
 import { zoneTitle } from '../../geometry/zoneTitle'
-import { ZONE_LINE_DASH, zoneBrackets, zoneDashThick, zoneLineDashes, zoneWallThick } from '../../geometry/zoneWall'
+import { ZONE_LINE_DASH, ZONE_WALLS_USUAL, zoneBrackets, zoneDashThick, zoneLineDashes, zoneWallThick } from '../../geometry/zoneWall'
 import { INK_DARK, INK_LIGHT } from '../../model/colors'
 import { KINDS } from '../../model/defaults'
 import type { LabelPlacement } from '../../model/defaults'
+import { cornerDrawn, radiusDrawn } from '../../model/radiusWord'
 import type { CornerHanded } from '../../model/radiusWord'
-import type { ShapeDash, ShapeKind, Vec2 } from '../../model/types'
-import { BRACKETS } from '../../model/zoneWords'
+import type { NodeItem, ShapeDash, ShapeKind, Size3, Vec2 } from '../../model/types'
+import { BRACKETS, titleOnTab, zoneFrame } from '../../model/zoneWords'
 import type { ZoneFrame } from '../../model/zoneWords'
-import { arc, ellipse, flatten, polygon, roundedRect } from './path'
+import { arc, ellipse, flatten, polygon, rotatePoint, roundedRect } from './path'
 import type { PathCommand, Pt } from './path'
 import type { FlatMark, FlatPart, FlatZoneSign } from './types'
 
@@ -45,6 +48,9 @@ export const DASHES_ROLE = 'dashes'
 
 /** The frame of a zone that draws corner brackets, seen from above: FOUR open lines in the zone's own colour, one round each corner along the middle of its kerb, over the floor. Nothing is filled. */
 export const BRACKETS_ROLE = 'brackets'
+
+/** The tab under the title of a zone whose style lays the title on one, seen from above: ONE plate in the zone's own colour, as strong as its wall, before the floor. It has no line. */
+export const TAB_ROLE = 'tab'
 
 /** What an export draws in the place of the wall of a zone: the usual frame's, whatever size of walls the person who exports has chosen for their own stage. */
 export interface ZoneKerb {
@@ -111,6 +117,65 @@ export function zoneBracketLines(width: number, depth: number, lineWidth: number
 export function zoneKerb(frame: ZoneFrame | undefined, width: number, depth: number, lineWidth: number, radius?: CornerHanded): ZoneKerb | undefined {
   if (!frame) return undefined
   return frame === BRACKETS ? zoneBracketLines(width, depth, lineWidth, radius) : zoneDashes(width, depth, lineWidth, frame, radius)
+}
+
+/** A zone as a file asks the plate under its title: what the one rule of the plate takes (geometry/zoneTab.ts) but for the size of walls, which a file draws as the usual ones. */
+type TabbedInFile = Omit<TabbedZone, 'walls'>
+
+/** One corner of a plate at x, y whose inside lies toward (`inX`, `inY`): where its side ends, and the quarter that goes round it from the angle `from`. A corner that is not round ends at x, y and has no quarter. */
+function plateCorner(x: number, y: number, radius: number, inX: number, inY: number, from: number): { start: Pt; round: PathCommand[] } {
+  if (!(radius > 0)) return { start: { x, y }, round: [] }
+  const [cx, cy] = [x + inX * radius, y + inY * radius]
+  return { start: { x: cx + radius * Math.cos(from), y: cy + radius * Math.sin(from) }, round: arc(cx, cy, radius, radius, from, from + Math.PI / 2) }
+}
+
+/**
+ * The plate under the title of a zone whose style lays the title on a tab, as a file draws it: the answer of the
+ * one rule of the plate (geometry/zoneTab.ts) for the `block` of the title as that file laid it, as one closed
+ * path from the middle of the zone as it stands, level with its sides. Its four sides with a quarter at each
+ * corner that the rule says round, or the outline that the rule cut to a round floor. Nothing where the rule
+ * answers no plate: the zone then keeps its title with none, as on the stage.
+ */
+export function zoneTabPlate(zone: TabbedInFile, block: { width: number; height: number }): PathCommand[] | null {
+  const tab = zoneTab({ ...zone, walls: ZONE_WALLS_USUAL }, block)
+  if (!tab) return null
+  const [x, y] = [-zone.size.width / 2, -zone.size.depth / 2]
+  if (tab.cut) return polygon(tab.cut.map((p) => ({ x: x + p.x, y: y + p.z })))
+  const [west, north, east, south] = [x + tab.west, y + tab.north, x + tab.east, y + tab.south]
+  const quarter = Math.PI / 2
+  const corners = [
+    plateCorner(east, north, tab.corners.northEast, -1, 1, -quarter),
+    plateCorner(east, south, tab.corners.southEast, -1, -1, 0),
+    plateCorner(west, south, tab.corners.southWest, 1, -1, quarter),
+    plateCorner(west, north, tab.corners.northWest, 1, 1, 2 * quarter),
+  ]
+  return [...corners.flatMap(({ start, round }, at): PathCommand[] => [{ op: at === 0 ? 'M' : 'L', ...start }, ...round]), { op: 'Z' }]
+}
+
+/**
+ * The plate under the title of a shape of a drawing, as a file draws it: `zoneTabPlate` asked with what the style
+ * of the shape says, for the shape at the `size` at which the file lays its title, with a sign `signWidth` wide
+ * before the title and the `block` of the title as the file laid it. Nothing for a shape that draws no tab on
+ * the stage: another kind than a zone, a zone whose style does not lay its title on a tab, and where the rule
+ * answers no plate.
+ */
+export function tabUnderTitle(node: Pick<NodeItem, 'kind' | 'style' | 'rotation'>, size: Size3, signWidth: number, block: { width: number; height: number }): PathCommand[] | null {
+  const { kind, style } = node
+  if (!titleOnTab(kind, style)) return null
+  const zone = { size, rotation: node.rotation || 0, fontSize: style.fontSize, signWidth, radius: radiusDrawn(kind, size, style), cut: cornerDrawn(kind, size, style)?.cut ?? false, lineWidth: style.strokeWidth, frame: zoneFrame(kind, style) }
+  return zoneTabPlate(zone, block)
+}
+
+/** A path turned about the middle of its shape by `degrees`, clockwise on the page: what lies level with the page in a shape that is turned is turned back by its turn. */
+export function turnedPath(path: readonly PathCommand[], degrees: number): PathCommand[] {
+  if (!degrees) return [...path]
+  return path.map((c) => {
+    if (c.op === 'Z') return c
+    const to = rotatePoint(c, degrees)
+    if (c.op !== 'C') return { ...c, ...to }
+    const [first, second] = [rotatePoint({ x: c.x1, y: c.y1 }, degrees), rotatePoint({ x: c.x2, y: c.y2 }, degrees)]
+    return { op: 'C', x1: first.x, y1: first.y, x2: second.x, y2: second.y, ...to }
+  })
 }
 
 /** Straight pieces for each corner of a frame's middle line when its length is measured: the last dash ends within a hundredth of a unit of the first. */

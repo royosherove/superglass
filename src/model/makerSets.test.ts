@@ -7,6 +7,15 @@ type Shapes = typeof MAKER_SHAPES
 
 const SHAPES = MAKER_SHAPES.map(([shape]) => shape)
 
+/** The shapes of a pack as its folder holds them, in the order of the pack. */
+const inFolder = (pack: string): string[] => SHIPPED_PACKS.find((taken) => taken.id === pack)?.shapes.map((said) => said.id) ?? []
+
+/**
+ * How many shapes each set of a pack held when this table was closed. A set that another set of its pack came after holds that many. The last
+ * set of a pack holds the rest of the folder of the pack, and a set that came after these has no number here.
+ */
+const STOOD: Record<string, readonly number[]> = { cloudflare: [12, 12, 8, 3, 4], azure: [12, 11, 11, 7], gcp: [12, 10, 4, 4] }
+
 /** The shapes of one pack by a table of sets, set by set in the order of the sets. */
 function setsOf(pack: string, sets: Sets, shapes: Shapes): string[][] {
   const bySet: string[][] = []
@@ -15,15 +24,17 @@ function setsOf(pack: string, sets: Sets, shapes: Shapes): string[][] {
 }
 
 describe('the sets in which the shapes of the makers’ packs came', () => {
-  it('put each of the 110 shapes in one set of its pack: 12, 12, 8, 3 and 4 of Cloudflare, 12, 11, 11 and 7 of Azure, 12, 10, 4 and 4 of Google Cloud', () => {
-    expect(SHAPES).toHaveLength(110)
+  it('put each shape of the folders of the three packs in one set of its pack', () => {
+    expect(SHAPES).toEqual(MAKER_SETS.flatMap(([pack]) => inFolder(pack)))
     expect(SHAPES.filter((shape) => makerSetOf(shape) === undefined)).toEqual([])
-    const sizes = MAKER_SETS.map(([pack, firsts]) => [pack, ...firsts.map((_first, at) => SHAPES.filter((shape) => makerSetOf(shape)?.pack === pack && makerSetOf(shape)?.set === at + 1).length)])
-    expect(sizes).toEqual([
-      ['cloudflare', 12, 12, 8, 3, 4],
-      ['azure', 12, 11, 11, 7],
-      ['gcp', 12, 10, 4, 4],
-    ])
+  })
+
+  it.each(MAKER_SETS)('hold in each set of the pack %s that another set came after as many shapes as it held, and in the last set the rest of the folder', (pack, firsts) => {
+    const sizes = firsts.map((_first, at) => SHAPES.filter((shape) => makerSetOf(shape)?.pack === pack && makerSetOf(shape)?.set === at + 1).length)
+    const stood = STOOD[pack]
+    expect(sizes.slice(0, -1).slice(0, stood.length)).toEqual(stood.slice(0, sizes.length - 1))
+    expect(sizes[stood.length - 1]).toBeGreaterThanOrEqual(stood[stood.length - 1])
+    expect(sizes.reduce((sum, size) => sum + size, 0)).toBe(inFolder(pack).length)
   })
 
   it.each(MAKER_SETS)('name for the pack %s shapes of that pack, each once, in the order of the table, its first shape first', (pack, firsts) => {

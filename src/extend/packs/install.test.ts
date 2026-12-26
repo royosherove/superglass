@@ -73,6 +73,13 @@ describe('asking what an install would do', () => {
     expect('packs' in plan! && plan.packs.map((pack) => pack.iconSet)).toEqual(['12 pictures of its own, 342 from its grammar.', undefined, undefined, `${'x'.repeat(399)}…`])
   })
 
+  it('says what became of the words of the set first in that sentence, and no word of words where the pack has no set that an install writes', async () => {
+    const words = '2 words were laid as paths.'
+    answer = { status: 200, body: planOf([card('worded', 'install', { iconSet: '12 pictures of its own.', iconSetWords: words }), card('odd', 'install', { iconSet: '12 pictures of its own.', iconSetWords: 7 }), card('alone', 'install', { iconSetWords: words })]) }
+    const plan = await ask()
+    expect('packs' in plan! && plan.packs.map((pack) => pack.iconSet)).toEqual([`${words} 12 pictures of its own.`, '12 pictures of its own.', undefined])
+  })
+
   it('passes over what is no pack of a plan, takes a pack under one id once, reads a count that is no count as none, and cuts a sentence that is too long', async () => {
     const long = 'x'.repeat(2_000)
     const packs = [null, 'text', { id: 7, does: 'install' }, { id: '', does: 'install' }, card('odd', 'delete'), card('one', 'install', { icons: '3', shapes: -1, name: 9 }), card('one', 'replace'), card('out', 'left-out', { why: long })]

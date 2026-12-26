@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { SHIPPED_PACKS } from '../model/defaults'
+import { LABELS_LISTED } from '../testing/shapeOwes'
 import { findConcepts } from './catalogue'
 
 /**
@@ -152,9 +154,13 @@ const LISTED: readonly (readonly [typed: string, ...shapes: string[]])[] = [
 ]
 
 describe('a search of the catalogue for the label of a service of Azure or of Google Cloud', () => {
-  // 142 searches of the whole catalogue: the row counts work, so its bound is its own.
-  it('lists the same shapes first, second and third for each of the 142 typings', () => {
-    expect(LISTED).toHaveLength(142)
+  it('is held for two typings of each shape that the folders of the two packs hold', () => {
+    const shapes = SHIPPED_PACKS.filter((pack) => (LABELS_LISTED.packs as readonly string[]).includes(pack.id)).flatMap((pack) => pack.shapes)
+    expect(LISTED).toHaveLength(2 * shapes.length)
+  })
+
+  // Two searches of the whole catalogue for each shape of the two packs: the row counts work, so its bound is its own.
+  it('lists the same shapes first, second and third for each of the typings', () => {
     expect(LISTED.map(([typed]) => [typed, ...findConcepts(typed).slice(0, 3).map((concept) => concept.id)])).toEqual(LISTED)
   }, 140_000)
 })

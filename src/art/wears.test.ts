@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CONCEPTS, conceptById, conceptLook } from '../model/defaults'
+import { CONCEPTS, conceptById, conceptLook, SHIPPED_PACKS } from '../model/defaults'
 import { TILE_NOT_DRAWN_YET } from '../testing/namedServices'
 import { builtInFolderConcepts } from './check'
 import { drawableConcepts } from './grammar'
@@ -18,14 +18,19 @@ const picture = (fill: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect x="8" y="8" width="80" height="80" fill="${fill}" data-role="body"/></svg>`
 
 const WEARERS = CONCEPTS.filter((concept) => wearsPictureOf(concept.id) !== undefined)
+const wears = (id: string, worn: string | undefined): string => `${id} wears ${worn}`
+
+/** What the files of the shapes say: each shape whose own file says what it is like and names a glyph, with that word. */
+const SAID_BY_FILES = new Map(SHIPPED_PACKS.flatMap((pack) => pack.shapes.flatMap((shape) => (shape.like === undefined || shape.glyph === undefined ? [] : [[shape.id, shape.like] as const]))))
 const SETS = shapeThemes().filter((theme) => theme.id !== CLASSIC_THEME)
 
 // A set that has drawn the picture one of them wears, and nothing else.
 registerShapeTheme({ id: 'wears-few', name: 'Few', description: '' }, { 'kiro-web': picture('#112233') })
 
 describe('a concept that not every set has drawn yet', () => {
-  it('is one of the list by name, each a concept a set can draw that wears the picture of one a set has drawn', () => {
-    expect(WEARERS.map((concept) => `${concept.id} wears ${wearsPictureOf(concept.id)}`)).toEqual([
+  it('is one of the list by name, or a shape after them whose own file says what it is like and names a glyph; each a concept a set can draw that wears the picture of one a set has drawn', () => {
+    // The list is closed: it holds the shapes that it names. Where the file of one of them says what the shape is like and names a glyph, the line is what the file says.
+    const LIST = [
       'openclaw wears always-on-agent',
       'nemoclaw wears always-on-agent',
       'nanoclaw wears always-on-agent',
@@ -248,13 +253,21 @@ describe('a concept that not every set has drawn yet', () => {
       'gcp-cloud-interconnect wears service',
       'gcp-cloud-vpn wears service',
       'gcp-secret-manager wears credential-vault',
-    ])
+    ]
+    const listed = new Set(LIST.map((line) => line.slice(0, line.indexOf(' '))))
+    expect(WEARERS.filter((concept) => listed.has(concept.id)).map((concept) => wears(concept.id, wearsPictureOf(concept.id)))).toEqual(LIST)
+    expect(LIST.filter((line) => SAID_BY_FILES.has(line.slice(0, line.indexOf(' '))))).toEqual(WEARERS.filter((concept) => listed.has(concept.id) && SAID_BY_FILES.has(concept.id)).map((concept) => wears(concept.id, SAID_BY_FILES.get(concept.id))))
+    for (const concept of WEARERS.filter((concept) => !listed.has(concept.id))) expect(wears(concept.id, wearsPictureOf(concept.id)), concept.id).toBe(wears(concept.id, SAID_BY_FILES.get(concept.id)))
     const inFolders = builtInFolderConcepts().map((concept) => concept.id)
     for (const concept of WEARERS) {
       expect(drawableConcepts(), concept.id).toContain(concept)
       expect(inFolders, concept.id).toContain(wearsPictureOf(concept.id))
       expect(inFolders, concept.id).not.toContain(concept.id)
     }
+  })
+
+  it('wears, where its own file says what it is like and names a glyph, what the file says', () => {
+    for (const [id, like] of SAID_BY_FILES) expect(wearsPictureOf(id), id).toBe(like)
   })
 
   it('is no concept that a set has drawn, and nothing that is no concept', () => {

@@ -14,7 +14,7 @@ import { refusal } from './testing/refusal'
 const TERMINAL = 'text-blocks-terminal'
 const SENTENCE = 'must be "shell", "none" or null.'
 
-/** A Terminal `term`, a mono note `inked` that says shell already, and a box. */
+/** A new Terminal `term`, which says shell as its file does, a mono note `inked` that says shell already, and a box that says no inks. */
 function drawing(): ArchDocument {
   const doc = createDocument('Bakery')
   const layerId = doc.layers[0].id
@@ -37,7 +37,7 @@ describe('updateShape lays style.inks and leaves the label', () => {
     ['shell again where it stands', 'inked', 'shell', 'shell'],
     ['none takes the word off', 'inked', 'none', undefined],
     ['null takes the word off', 'inked', null, undefined],
-    ['null where no word stands changes nothing', 'term', null, undefined],
+    ['null where no word stands changes nothing', 'box', null, undefined],
   ])('%s', (_what, shape, inks, kept) => {
     const doc = after({ op: 'updateShape', shape, style: { inks } })
     expect(said(doc, shape)).toEqual([drawing().nodes[shape].label, kept, kept !== undefined])
@@ -76,7 +76,7 @@ describe('the outline says the inks of a label on the line of its shape', () => 
   })
 
   it('says nothing of inks where the style says none', () => {
-    expect(lineOf(drawing(), 'term')).not.toContain('inks')
+    expect(lineOf(drawing(), 'box')).not.toContain('inks')
   })
 
   it('says a word that this build does not draw, and that the label is in one ink', () => {

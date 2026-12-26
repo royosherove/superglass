@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openExtensionShelf } from '../../server/extensions'
+import { WRITE_SAYS } from '../../server/packInstall/write'
 import grammarSet from '../../src/extend/icons/examples/blueprint-grammar.superglass-ext.json'
 import { typedLine } from '../ask'
 import { EXIT } from '../errors'
@@ -48,8 +49,7 @@ function fresh(name: string): string {
 }
 
 /** A pack "mine" with one picture to place and these files in its folder of an icon set; with `set` null it says no set. */
-function pack(set: Record<string, string> | null): string {
-  const folder = path.join(fresh('from'), 'mine')
+function pack(set: Record<string, string> | null, folder = path.join(fresh('from'), 'mine')): string {
   const brings = { icons: { contract: 1 }, ...(set && { iconSet: { contract: 1 } }) }
   fs.mkdirSync(path.join(folder, 'icons'), { recursive: true })
   fs.writeFileSync(path.join(folder, SMALL), JSON.stringify({ format: 'superglass-pack', version: 1, name: 'Mine', brings }))
@@ -224,5 +224,79 @@ describe('superglass pack list of a pack that brings an icon set', () => {
       await ran(['install', pack(set), '--dir', workspace, '--yes'])
       expect((await ran(['list', '--dir', workspace])).out.join('\n')).not.toContain('shape theme')
     }
+  })
+})
+
+describe('superglass pack install of a pack whose icon set holds a word', () => {
+  /** The picture with a short word in it, made up here. */
+  const worded = (word: string): string => AGENT.replace('</svg>', `<text x="52" y="60" font-size="12" fill="#ffffff" text-anchor="middle">${word}</text></svg>`)
+  const WORDS = "1 <text> element was laid as 1 path of the outlines of 7 letters in the app's monospace font; the words are not kept as text."
+  const tagsOf = (svg: string): string[] => [...new Set(svg.match(/<[a-zA-Z][^ >/]*/g))].sort()
+
+  it('installs the pack with exit 0, says first on the card what became of the word, and writes a picture of svg and path alone', async () => {
+    const folder = pack({ 'agent.svg': worded('Made up') })
+    const workspace = fresh('ws')
+    const installed = await ran(['install', folder, '--dir', workspace, '--yes'])
+
+    expect(installed.code).toBe(EXIT.ok)
+    expect(ofTheSet(installed.out)).toEqual([expect.stringMatching(/^Icon set: 1 <text> element was laid as 1 path of the outlines of 7 letters in the app's monospace font; the words are not kept as text\. 1 picture of its own, [0-9]+ from Icon tiles\. /)])
+    expect(installed.out.slice(-2)).toEqual(['Installed "mine".', '1 pack installed. If the app is open, go back to its window: it shows the pack.'])
+    expect(tagsOf(fs.readFileSync(path.join(workspace, 'packs', 'mine', 'iconSet', 'agent.svg'), 'utf8'))).toEqual(['<path', '<svg'])
+    // The pictures that stand hold no word, so the pack that stands says none.
+    expect(ofTheSet((await ran(['check', path.join(workspace, 'packs', 'mine'), '--dir', workspace])).out)).toEqual([expect.stringMatching(/^Icon set: 1 picture of its own, [0-9]+ from Icon tiles\.$/)])
+  })
+
+  it('says of a second install of the same folder that the pack is installed already', async () => {
+    const folder = pack({ 'agent.svg': worded('Made up') })
+    const workspace = fresh('ws')
+    await ran(['install', folder, '--dir', workspace, '--yes'])
+    const again = await ran(['install', folder, '--dir', workspace, '--yes'])
+
+    expect(again.code).toBe(EXIT.ok)
+    expect(again.out).toContain('  Installed already: nothing would change.')
+    expect(again.out.at(-1)).toBe('Nothing to install: every pack is installed already.')
+  })
+
+  it('installs all three packs of a folder whose second pack holds a word', async () => {
+    const several = fresh('from')
+    pack({ 'agent.svg': AGENT }, path.join(several, 'a'))
+    pack({ 'agent.svg': worded('Made up') }, path.join(several, 'b'))
+    pack({ 'agent.svg': AGENT }, path.join(several, 'c'))
+    const workspace = fresh('ws')
+    const installed = await ran(['install', several, '--dir', workspace, '--yes'])
+
+    expect(installed.code).toBe(EXIT.ok)
+    expect(installed.out.slice(-4)).toEqual(['Installed "a".', 'Installed "b".', 'Installed "c".', '3 packs installed. If the app is open, go back to its window: it shows the packs.'])
+    expect(fs.readdirSync(path.join(workspace, 'packs')).sort()).toEqual(['a', 'b', 'c'])
+  })
+
+  it('still refuses a pack whose picture with the word changed after it was shown, and ends 1', async () => {
+    const folder = pack({ 'agent.svg': worded('Made up') })
+    const workspace = fresh('ws')
+    // The question is answered after the picture has changed: what was shown is no longer what lies there.
+    vi.mocked(typedLine).mockImplementationOnce(async () => {
+      fs.writeFileSync(path.join(folder, 'iconSet', 'agent.svg'), worded('Other'))
+      return 'y'
+    })
+    const asked = await ran(['install', folder, '--dir', workspace], 'y')
+
+    expect(asked.code).toBe(EXIT.failed)
+    expect(asked.out.at(-1)).toBe(`"mine" was not installed: ${WRITE_SAYS.changed}`)
+    expect(fs.readdirSync(path.join(workspace, 'packs'))).toEqual([])
+  })
+
+  it('says what became of the words under a key of its own in --json of pack check and pack list, and no such key of a set without a word', async () => {
+    const workspace = fresh('ws')
+    const checked = async (folder: string) => (JSON.parse((await ran(['check', folder, '--dir', workspace, '--json'])).out.join('\n')) as { packs: Record<string, unknown>[] }).packs[0]
+    const withWord = await checked(pack({ 'agent.svg': worded('Made up') }))
+    const without = await checked(pack({ 'agent.svg': AGENT }))
+
+    expect(withWord.iconSetWords).toBe(WORDS)
+    expect(withWord.iconSet).toBe(without.iconSet)
+    expect(Object.hasOwn(without, 'iconSetWords')).toBe(false)
+    // A pack that a person copied into packs/ keeps its files as they came: the list says of it what the check says.
+    fs.cpSync(pack({ 'agent.svg': worded('Made up') }), path.join(workspace, 'packs', 'mine'), { recursive: true })
+    const listed = JSON.parse((await ran(['list', '--dir', workspace, '--json'])).out.join('\n')) as { packs: Record<string, unknown>[] }
+    expect(listed.packs.map((row) => row.iconSetWords)).toEqual([WORDS])
   })
 })

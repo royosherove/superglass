@@ -118,3 +118,12 @@ export const PROMPT_HINTS = {
 
 /** Why the rows of the prompt rest while a shape is selected. */
 export const NO_MONO_WORDS = 'Select a text or a note in the monospace font first'
+
+/** The titles of the two rows of the colours of a label. */
+export const INKS_TITLES = { byKind: 'Colours: By kind', one: 'Colours: One' } as const
+
+/** The second line of the two rows. */
+export const INKS_HINTS = {
+  byKind: 'Commands in the text colour with a green sign, answers in grey',
+  one: 'Every line in the colour of the text',
+} as const

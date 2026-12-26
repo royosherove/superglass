@@ -7,6 +7,7 @@ import grammarSet from '../../src/extend/icons/examples/blueprint-grammar.superg
 import { PACK_FILE, PACK_LIMITS } from '../../src/extend/packs/manifest'
 import type { PackRow } from '../../src/extend/packs/manifest'
 import { setFilesMost } from '../../src/extend/packs/packIconSet'
+import { laidSentence } from '../../src/api/sentArtwork'
 import { readPackSource } from '../../src/extend/packs/source'
 import type { PackSource } from '../../src/extend/packs/source'
 import { COMMIT, repositoryZip } from '../../src/solid/model/testing/repositoryZip'
@@ -235,5 +236,40 @@ describe('an install into a workspace whose shelf of extensions holds the id of 
 
     expect(await write(workspace, pack)).toEqual({ ok: false, said: WRITE_SAYS.changed })
     expect(lies(path.join(workspace, 'packs'))).toEqual([])
+  })
+})
+
+describe('an install of a pack whose icon set holds a word', () => {
+  /** The picture with a short word in it, made up here. */
+  const worded = (word: string): string => agent.replace('</svg>', `<text x="52" y="60" font-size="12" fill="#ffffff" text-anchor="middle">${word}</text></svg>`)
+
+  it('writes the picture as paths alone, and the pack that stands is the pack that was shown but for what became of the words', async () => {
+    const folder = laid({ 'agent.svg': worded('Made up') })
+    const pack = looked(folder)
+    const workspace = fresh()
+
+    expect([pack.row.iconSetWords, pack.card.iconSetWords]).toEqual([laidSentence(1, 1, 7), laidSentence(1, 1, 7)])
+    expect(await write(workspace, pack)).toEqual({ ok: true, moved: null })
+    const picture = fs.readFileSync(path.join(standing(workspace), 'iconSet', 'agent.svg'), 'utf8')
+    expect([...new Set(picture.match(/<[a-zA-Z][^ >/]*/g))].sort()).toEqual(['<path', '<svg'])
+    const stands = readPack(standing(workspace), 'mine').row
+    expect(stands).toMatchObject({ iconSet: pack.row.iconSet, icons: ['crate'], left: [], faults: [] })
+    expect(Object.hasOwn(stands, 'iconSetWords')).toBe(false)
+    expect(planInstall(workspace, [looked(folder)])).toEqual([{ does: 'same' }])
+  })
+
+  it('stops where the picture with the word is another file than the look read, and nothing stands in packs/', async () => {
+    const folder = laid({ 'agent.svg': worded('Made up') })
+    const pack = looked(folder)
+    const workspace = fresh()
+    fs.writeFileSync(path.join(folder, 'iconSet', 'agent.svg'), worded('Other'))
+
+    expect(await write(workspace, pack)).toEqual({ ok: false, said: WRITE_SAYS.changed })
+    expect(lies(path.join(workspace, 'packs'))).toEqual([])
+  })
+
+  it('says no word of words in the row and on the card of a pack whose set holds none', () => {
+    const pack = looked(laid({ 'agent.svg': agent }))
+    expect([Object.hasOwn(pack.row, 'iconSetWords'), Object.hasOwn(pack.card, 'iconSetWords')]).toEqual([false, false])
   })
 })

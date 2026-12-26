@@ -15,7 +15,8 @@ import { exactRoutes } from '../../geometry/routing'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { zoneSignSide } from '../../geometry/zoneTitle'
 import { zoneDashPaint, zoneWallStrength } from '../../geometry/zoneWall'
-import { edgeTextColors, inkFor, isHexColor, luminance, mix, parseHex, resolveEdgeColor, resolveTextColor, toHex } from '../../model/colors'
+import { labelInks } from '../../look/labelInks'
+import { edgeTextColors, inkFor, isHexColor, labelOnBackground, luminance, mix, parseHex, resolveEdgeColor, resolveTextColor, toHex } from '../../model/colors'
 import { KINDS, nodeLabelPlacement } from '../../model/defaults'
 import type { LabelPlacement } from '../../model/defaults'
 import { subDiagramsOf } from '../../model/diagrams'
@@ -24,6 +25,7 @@ import { floorOpacity } from '../../model/floorOpacity'
 import { halfShownEdges } from '../../model/halfShown'
 import { ownWidth, strokeWidth, twoLines } from '../../model/lineAtRest'
 import type { TwoLines } from '../../model/lineAtRest'
+import { readsAsMarkdown } from '../../model/noteDoc'
 import { labelWords } from '../../model/noteDocPlain'
 import { cornerHanded, radiusDrawn } from '../../model/radiusWord'
 import type { CornerHanded } from '../../model/radiusWord'
@@ -35,6 +37,7 @@ import { stillEnds } from '../../scene/edges/layout'
 import { EDGE_LABEL } from '../../scene/edges/look'
 import { homeLoopTextSize } from '../../scene/homeLoops/labelPlace'
 import { nameBlock } from '../../scene/nodes/freehandLine'
+import { displayText, needsSystemFont } from '../../scene/nodes/labelText'
 import { artFaceSpot, nameOnStage, standingFaceSpot, standingSize } from '../../scene/nodes/labelLayout'
 import { lineHeightOf } from '../../scene/nodes/textFit'
 import { lineInMono, measureMono, monoNameWords } from '../monoWords'
@@ -65,7 +68,7 @@ import { pictureBox, pictureSize } from './pictureSize'
 import { canvasRunForAFile, fillRunForAFile } from './runsOff'
 import { sankeyBandsOnPage, sankeyMembers, sankeysOnPage } from './sankey'
 import { soundEdge, soundNode } from './sound'
-import { insideMark, labelBox, marksWritten, seatedMark, seatedSign, symbolParts, symbolSilhouette, WALL_ROLE, zoneKerb } from './symbols'
+import { insideMark, labelBox, marksWritten, seatedMark, seatedSign, symbolParts, symbolSilhouette, TAB_ROLE, tabUnderTitle, turnedPath, WALL_ROLE, zoneKerb } from './symbols'
 import type { LabelBox, Tone } from './symbols'
 import type { FlatBarWords, FlatBounds, FlatConnector, FlatDiagram, FlatImage, FlatInside, FlatLabel, FlatLayer, FlatPart, FlatShape, FlatZoneSign } from './types'
 import { xmlSafe } from './xml'
@@ -260,6 +263,21 @@ function signWritten(node: NodeItem, worn: readonly WornMark[]): FlatZoneSign | 
   return seatedSign(sign, art, stands.width, stands.depth, zoneSignSide(node.style.fontSize * lineOf(nameOf(node))), cornerDrawn(node), node.style.fontSize)
 }
 
+/**
+ * The inks of the words of a shape, where the stage draws them in more than one: asked of the one place for
+ * them with what the stage asks it with, the words as the stage draws them and the colour that they lie on
+ * (the canvas under free text, a caption and a title; the fill of the shape under a name on its face). Nothing
+ * where the stage draws one ink: a note that is a small document, words that the system's fonts paint, and
+ * whatever that place answers with no runs.
+ */
+function inksOf(node: NodeItem, color: Color, inkBackground: Color): Pick<FlatLabel, 'inks'> | null {
+  if (readsAsMarkdown(node)) return null
+  const words = displayText(node.label, node.style.font)
+  if (needsSystemFont(words, node.style.font)) return null
+  const runs = labelInks(words, node.style, color, labelOnBackground(node) ? inkBackground : node.style.fill)
+  return runs?.some((run) => run.colour !== color) ? { inks: { words, runs } } : null
+}
+
 function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null, signWidth: number): FlatLabel | null {
   const name = nameOf(node)
   const { mono, text } = name
@@ -273,6 +291,8 @@ function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null, s
   // A label on a shape shrinks to stay on it, as it does in the app; captions and titles keep their size.
   const wholeWords = keepsWordsWhole(placement, text)
   const { fontSize, lines } = fitText(text, node.style.fontSize, box.width, box.height, bold, { italic, measure, wholeWords })
+  // Ink for whatever the name is drawn on: the page under a caption or a title, the shape's fill on its face.
+  const color = resolveTextColor(node, inkBackground)
   const lineHeight = fontSize * lineOf(name)
   let y = box.y
   let width = blockWidth(lines, fontSize, bold, italic, measure)
@@ -302,8 +322,8 @@ function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null, s
     lineHeight,
     bold,
     italic,
-    // Ink for whatever the name is drawn on: the page under a caption or a title, the shape's fill on its face.
-    color: resolveTextColor(node, inkBackground),
+    color,
+    ...inksOf(node, color, inkBackground),
     width,
     height,
   }
@@ -397,6 +417,20 @@ function buildPicture(node: NodeItem, href: string): FlatImage {
   return { href, x: box.minX, y: box.minY, width: box.maxX - box.minX, height: box.maxY - box.minY, fitted: natural !== null }
 }
 
+/**
+ * The tab under the title of a zone whose style lays the title on one: the plate that the one rule of the tab
+ * answers for the title as this file lays it, on the zone as it stands, painted as the wall of the zone is, in
+ * the colour of the zone at the strength of its wall, with no line. The title lies level with the page while
+ * the parts of a shape turn with it, so the plate is turned back by the turn of the zone. Nothing for a shape
+ * without a name, and for one that draws no tab on the stage.
+ */
+function tabPart(node: NodeItem, title: FlatLabel | null, signWidth: number): FlatPart | null {
+  const plate = title && tabUnderTitle(node, standingSize(node), signWidth, title)
+  if (!plate) return null
+  const { fill, opacity } = node.style
+  return { role: TAB_ROLE, path: turnedPath(plate, -(node.rotation || 0)), fill: toneColor('fill', fill), stroke: null, strokeWidth: 0, dash: null, fillOpacity: zoneWallStrength(opacity) }
+}
+
 function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Record<ID, SubDiagram>>, solid: FlatImage | null, tell: Hears | undefined, plan: FreehandPlan | null, states: boolean, fillRun: RunInSeat | undefined): FlatShape {
   // The size the symbol is drawn at: the shape's own, or the room a turned upright symbol's shape takes.
   const { width, depth } = drawnSize(node)
@@ -429,7 +463,11 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
 
   // A fill that the stage draws running, in the units of the shape: for the part that wears that fill itself.
   const run = fillRun && runInBox(fillRun, { x: -width / 2, y: -depth / 2, width, height: depth })
-  const parts: FlatPart[] = []
+  const signWidth = sign ? 2 * sign.radius : 0
+  const label = shapeLabel(node, inkBackground, art, signWidth)
+  // The tab under the title of a zone lies before its floor: the line of the floor, and of the pen, stays over it.
+  const tab = tabPart(node, label, signWidth)
+  const parts: FlatPart[] = tab ? [tab] : []
   // An image shape keeps its slab under the picture: the card that shows around a fitted picture and through
   // the transparent parts of one.
   for (const part of art || solid ? [] : symbolParts(node.kind, width, depth, kerb, radius)) {
@@ -476,7 +514,7 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
     parts: partsByHand(parts, { id: node.id, kind: node.kind, width, depth, radius, dash, ...(filled && { fill: { block: nameBlock(node) } }) }, plan),
     image: picture ? buildPicture(node, picture) : solid,
     art,
-    label: shapeLabel(node, inkBackground, art, sign ? 2 * sign.radius : 0),
+    label,
     inside: diagram ? buildInside(node, diagram, inkBackground) : null,
     ...(marks.length > 0 && { marks }),
     ...(sign && { sign }),

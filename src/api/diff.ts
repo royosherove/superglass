@@ -2,6 +2,7 @@ import { CONNECTOR_STYLE_TO_THE_LETTER, decisionParts, homeLoopsCompared, sameCa
 import type { DecisionPart } from '../flags/whatChanged'
 import { drawsWord } from '../look/dashesTravel'
 import { inLookOf } from '../look/inLookOf'
+import { INKS_DRAWN } from '../look/labelInks'
 import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { DRAWING_LOOKS } from '../model/choices'
 import { isHexColor, NO_TEXT_PLATE } from '../model/colors'
@@ -29,6 +30,7 @@ import { reversedEdge } from '../model/reverse'
 import { shapeTextSize, withShapeTextSize } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, Layer, NodeItem, NodeStyle, EdgeStyle, Phase, Sankey, Scenario, WhatIf } from '../model/types'
+import { BRACKETS, TAB } from '../model/zoneWords'
 import { markSaid } from '../workMark/words'
 import { decisionOutline } from './decisions'
 import { show } from './fields'
@@ -346,9 +348,9 @@ function lookLine(look: unknown): string {
 export const AS_DRAWN = ' in the drawing as drawn; the look shows its own'
 
 /**
- * A value that a look keeps beside a field, as a line says it: bare where it is a colour of three or six digits,
- * `auto` or a number, and else as any value is shown, short and on one line. `none`: the word that stands for no
- * mark colour.
+ * The background of the canvas, or a value that a look keeps beside a field, as a line says it: bare where it
+ * is a colour of three or six digits, `auto` or a number, and else as any value is shown, short and on one
+ * line. `none`: the word that stands for no mark colour.
  */
 function keptSaid(kept: unknown, none = false): string {
   if (typeof kept === 'number' && Number.isFinite(kept)) return number(kept)
@@ -387,7 +389,7 @@ function settingsLines(before: ArchDocument, after: ArchDocument, lookWas: unkno
   const b = after.settings
   if (shapeThemeOf(before) !== shapeThemeOf(after)) lines.push(`shape theme is now ${shapeThemeOf(after)}`)
   if (lookWas !== b.palette) lines.push(lookLine(b.palette))
-  if (!same(a.background, b.background)) lines.push(`background is now ${b.background}`)
+  if (!same(a.background, b.background)) lines.push(`background is now ${keptSaid(b.background)}`)
   // The canvas that a look keeps for the way back: said where the newer version keeps one that is not the older one's.
   if (b.paletteOver !== undefined && !same(a.paletteOver, b.paletteOver)) lines.push(`background is now ${keptSaid(b.paletteOver)}${AS_DRAWN}`)
   lines.push(...canvasGradientLines(a, b))
@@ -470,10 +472,16 @@ export const SHAPE_STYLE_WORDS: Array<[keyof NodeStyle, string]> = [
 const SHAPE_STYLE_AWAY: Partial<Record<keyof NodeStyle, string>> = { dash: 'to solid' }
 
 /**
- * Whether the corners of a shape are cut straight, said to whoever reads a drawing: the word for cut corners
- * bare, and any other word as any value out of a file is shown.
+ * How a word of a file is said to whoever reads a drawing: bare where it is one of the words that this build
+ * draws, and else as any value out of a file is shown.
  */
-const cornerSaid = (word: unknown): string => (word === CUT_CORNER ? CUT_CORNER : show(word))
+const bareWhereDrawn =
+  (drawn: readonly string[]) =>
+  (word: unknown): string =>
+    drawn.find((known) => known === word) ?? show(word)
+
+/** Whether the corners of a shape are cut straight: the word for cut corners bare. */
+const cornerSaid = bareWhereDrawn([CUT_CORNER])
 
 /** A look of a shape that its file alone says: its word in a line, how its value is said, and what the line of a change ends with where the word went. */
 interface FileLook {
@@ -485,6 +493,18 @@ interface FileLook {
 
 /** The looks of a shape that a drawing file alone says. */
 export const SHAPE_FILE_WORDS: readonly FileLook[] = [{ key: 'corner', word: 'corners', said: cornerSaid, away: 'to round' }]
+
+/**
+ * The looks of a shape that a drawing file alone says and that the outline says in lines of its own: the list
+ * of what changed walks them behind `SHAPE_FILE_WORDS`. Each is read to the letter. A prompt is a text of
+ * whoever wrote the file: never said bare.
+ */
+export const SHAPE_FILE_WORDS_OUTLINED_APART: readonly FileLook[] = [
+  { key: 'frame', word: 'frame', said: bareWhereDrawn([BRACKETS]), away: 'to the whole wall' },
+  { key: 'titleAs', word: 'title place', said: bareWhereDrawn([TAB]), away: 'to the corner' },
+  { key: 'prompt', word: 'prompt', said: show, away: 'to no prompt' },
+  { key: 'inks', word: 'inks', said: bareWhereDrawn(INKS_DRAWN), away: 'to one ink' },
+]
 
 export const CONNECTOR_STYLE_WORDS: Array<[keyof EdgeStyle, string]> = [
   ['color', 'colour'],
@@ -670,10 +690,9 @@ function shapeLines(before: DiagramContent, after: DiagramContent, sankeys: Sank
     lines.push(...styleLines(moved.changed, word, shapeName, 'shape', SHAPE_STYLE_AWAY[key]))
     lines.push(...styleLines(moved.kept, word, shapeName, 'shape', undefined, (to) => keptSaid(to, key === 'markColor'), AS_DRAWN))
   }
-  for (const { key, word, said, away } of SHAPE_FILE_WORDS) {
-    const sameValue = styleSame(SHAPE_STYLE_TO_THE_LETTER, key)
-    lines.push(...styleLines(styleMoved(kept, key, () => undefined, sameValue).changed, word, shapeName, 'shape', away, said, '', sameValue))
-  }
+  const fileLookLines = ({ key, word, said, away }: FileLook, sameValue: typeof same): string[] => styleLines(styleMoved(kept, key, () => undefined, sameValue).changed, word, shapeName, 'shape', away, said, '', sameValue)
+  for (const look of SHAPE_FILE_WORDS) lines.push(...fileLookLines(look, styleSame(SHAPE_STYLE_TO_THE_LETTER, look.key)))
+  for (const look of SHAPE_FILE_WORDS_OUTLINED_APART) lines.push(...fileLookLines(look, sameToTheLetter))
   lines.push(
     ...listed(
       kept.filter((p) => Boolean(p.old.locked) !== Boolean(p.now.locked)),

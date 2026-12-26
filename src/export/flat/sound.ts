@@ -1,10 +1,12 @@
+import { INKS_DRAWN } from '../../look/labelInks'
 import { ARROW_HEADS, DASHES, ICON_MODES, SHAPE_FONTS } from '../../model/choices'
 import { isHexColor, NO_TEXT_PLATE, parseHex, toHex } from '../../model/colors'
 import { DEFAULT_EDGE_STYLE, DEFAULT_NODE_STYLE, KINDS } from '../../model/defaults'
 import { HOME_LOOP_COLORS } from '../../model/homeLoop'
+import { isPrompt } from '../../model/prompt'
 import { CUT_CORNER, readRadiusWord } from '../../model/radiusWord'
 import type { AutoColor, Color, DashStyle, EdgeItem, NodeItem, ShapeKind } from '../../model/types'
-import { BRACKETS, zoneFrame } from '../../model/zoneWords'
+import { BRACKETS, TAB, titleOnTab, zoneFrame } from '../../model/zoneWords'
 
 /**
  * Copies of a shape or connector in which every number is finite and in range and every colour is a colour.
@@ -67,6 +69,10 @@ export function soundNode(node: NodeItem): NodeItem {
       ...(style.corner === CUT_CORNER && { corner: CUT_CORNER }),
       // That a zone draws corner brackets is one word of the drawing: it stays where the frame of the zone is that word (model/zoneWords.ts).
       ...(zoneFrame(kind, style) === BRACKETS && { frame: BRACKETS }),
+      // That a zone lays its title on a tab is one word of the drawing: it stays where the zone says that word (model/zoneWords.ts).
+      ...(titleOnTab(kind, style) && { titleAs: TAB }),
+      // The inks of its label are a word of the drawing: it stays where this build draws such inks, with the sign that they go by where that is a sign.
+      ...(typeof style.inks === 'string' && INKS_DRAWN.includes(style.inks) && { inks: style.inks, ...(isPrompt(style.prompt) && { prompt: style.prompt }) }),
     },
   }
   if (typeof node.imageSrc !== 'string' || !node.imageSrc) delete sound.imageSrc

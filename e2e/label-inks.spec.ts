@@ -113,3 +113,69 @@ test('in a wireframe the answers on a dark box are inked for the white canvas be
   await expect.poll(answer).toBe(onFill)
   expect(errors).toEqual([])
 })
+
+/** The SVG that the app saves of the open drawing. */
+const savedSvg = (page: Page): Promise<string> => page.evaluate(async () => (await window.__app.exportApi.exportDiagram('svg')).blob.text())
+
+/** The stretches of a saved SVG that say a fill of their own: the fill and the words of each, in the order of the file. */
+const stretchesOf = (svg: string): [fill: string, words: string][] => Array.from(svg.matchAll(/<tspan fill="(#[0-9a-f]{6})">([^<]*)<\/tspan>/g), (found) => [found[1], found[2]])
+
+/** How many pixels of each of these colours the browser paints when it draws the SVG at three times its size. */
+const paintedIn = (page: Page, svg: string, colours: string[]): Promise<number[]> =>
+  page.evaluate(
+    async ({ file, inks }) => {
+      const image = new Image()
+      image.src = URL.createObjectURL(new Blob([file], { type: 'image/svg+xml' }))
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = image.naturalWidth * 3
+      canvas.height = image.naturalHeight * 3
+      const context = canvas.getContext('2d')!
+      context.drawImage(image, 0, 0, canvas.width, canvas.height)
+      const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
+      const wanted = inks.map((ink) => [1, 3, 5].map((at) => parseInt(ink.slice(at, at + 2), 16)))
+      const counts = inks.map(() => 0)
+      for (let at = 0; at < data.length; at += 4) {
+        const found = wanted.findIndex(([r, g, b]) => data[at] === r && data[at + 1] === g && data[at + 2] === b)
+        if (found >= 0) counts[found]++
+      }
+      return counts
+    },
+    { file: svg, inks: colours },
+  )
+
+test('a saved SVG wears the inks of the stage: each stretch a span in the text of its line, painted by a browser in its ink', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&mode=2d')
+  await openFile(page, SHOP)
+  await expect.poll(() => inked(page, 3)).toBe(1)
+  const ranges = (await wordsDrawn(page, LINES)).find((one) => one.ranges !== null)?.ranges ?? {}
+
+  const svg = await savedSvg(page)
+  const stretches = stretchesOf(svg)
+  // One note wears inks: the sign, the command and the answer, twice. The note is narrow and its lines wrap: the rest
+  // of a command is a line in the colour of the text alone, and both pieces of the last answer wear its ink.
+  expect(stretches.map(([, words]) => words)).toEqual(['$ ', 'bakery', 'two ovens warm', '$ ', 'bakery bake', '12 loaves by', 'noon'])
+  const [sign, command, answer] = stretches.map(([fill]) => fill)
+  expect(stretches.map(([fill]) => fill)).toEqual([sign, command, answer, sign, command, answer, answer])
+  // They are the inks that the stage was handed at the same letters.
+  const onStage = await page.evaluate(
+    async (runs) => (await import('/src/look/labelInks.ts' as string)).asColorRanges(runs) as Record<string, number>,
+    [sign, command, answer].map((colour, at) => ({ start: [0, 1, 16][at], colour })),
+  )
+  expect(onStage).toEqual({ 0: ranges[0], 1: ranges[1], 16: ranges[16] })
+  // A line keeps its one text element and the width that the app reckoned for it.
+  const lines = svg.match(/<text [^>]*textLength="[^"]*"[^>]*>(?:<tspan fill="#[0-9a-f]{6}">[^<]*<\/tspan>)+<\/text>/g) ?? []
+  expect(lines).toHaveLength(5)
+  // A browser that draws the file paints the sign and the answers in their inks.
+  const [signs, answers] = await paintedIn(page, svg, [sign, answer])
+  expect(signs).toBeGreaterThan(20)
+  expect(answers).toBeGreaterThan(signs)
+
+  // With a word that this build does not draw the file is one ink, as the stage is.
+  await page.evaluate(() => window.__app.useDoc.getState().updateNodes(['inked'], { style: { inks: 'rainbow' } }))
+  await expect.poll(() => inked(page, 3)).toBe(0)
+  const plain = await savedSvg(page)
+  expect(stretchesOf(plain)).toEqual([])
+  expect(await paintedIn(page, plain, [sign, answer])).toEqual([0, 0])
+  expect(errors).toEqual([])
+})

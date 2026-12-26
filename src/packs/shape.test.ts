@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { PACK_LIMITS } from '../extend/packs/manifest'
+import { INKS_DRAWN } from '../look/labelInks'
 import { LABEL_MODES } from '../model/choices'
 import { PROMPT_IS } from '../model/prompt'
 import { PROMPTS_PARTLY_UNSEEN, PROMPTS_SEEN, PROMPTS_UNSEEN } from '../model/testing/promptsUnseen'
@@ -534,6 +535,51 @@ describe('the prompt that the label of a shape keeps, as its file says under its
   it('is a property nobody knows where it stands beside the style and not under it', () => {
     expect(taken({ ...ROUTER, prompt: '$' })).toMatchObject({ shape: { id: 'router' }, left: ['Ignored the unknown property "prompt".'] })
     expect(taken({ ...ROUTER, prompt: '$' }).shape.style).toBeUndefined()
+  })
+})
+
+describe('the inks of the label of a shape, as its file says under its style', () => {
+  const mustBe = (value: string): string => `"style.inks" must be ${INKS_DRAWN.map((word) => `"${word}"`).join(' or ')}; it is ${value}.`
+
+  it.each([...INKS_DRAWN])('is read as %j on every outline, and nothing is left', (inks) => {
+    for (const kind of LISTS.kinds) {
+      expect(readShape('router', textOf({ ...ROUTER, kind, style: { inks, bold: true } }), LISTS), kind).toEqual({
+        ok: true,
+        shape: { id: 'router', ...ROUTER, kind, label: 'Router', style: { inks, bold: true } },
+        order: undefined,
+        left: [],
+      })
+    }
+  })
+
+  it('says the one word that this build draws', () => {
+    expect(mustBe('7')).toBe('"style.inks" must be "shell"; it is 7.')
+  })
+
+  it.each<[string, unknown, string]>([
+    ['a word that no build draws', 'rainbow', '"rainbow"'],
+    ['the word in capital letters', 'SHELL', '"SHELL"'],
+    ['the word that an operation takes inks off by', 'none', '"none"'],
+    ['no character', '', '""'],
+    ['a number', 7, '7'],
+    ['true', true, 'true'],
+    ['a list that holds the word', ['shell'], 'a list'],
+    ['an object', { word: 'shell' }, 'an object'],
+    ['null', null, 'empty (null)'],
+  ])('gives no shape for %s', (_what, inks, value) => {
+    expect(faultsOf({ ...ROUTER, style: { inks } })).toEqual([mustBe(value)])
+  })
+
+  it('says 40 letters at the most of a value of 100,000', () => {
+    const faults = faultsOf({ ...ROUTER, style: { inks: 'q'.repeat(100_000) } })
+    expect(faults).toHaveLength(1)
+    expect(faults[0].split('q').length - 1).toBe(40)
+    expect(faults[0].length).toBeLessThan(160)
+  })
+
+  it('is a property nobody knows where it stands beside the style and not under it', () => {
+    expect(taken({ ...ROUTER, inks: 'shell' })).toMatchObject({ shape: { id: 'router' }, left: ['Ignored the unknown property "inks".'] })
+    expect(taken({ ...ROUTER, inks: 'shell' }).shape.style).toBeUndefined()
   })
 })
 

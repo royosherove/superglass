@@ -7,6 +7,7 @@ import { FILL_DIRECTIONS, FILL_RUN_WORDS, shapeFillRun, withFillChosen, withFill
 import type { FillDirection } from '../model/fillRun'
 import { cornerDrawn, CUT_CORNER, RADIUS_BOUNDS, radiusDrawn, withCorner, withRadius } from '../model/radiusWord'
 import type { SaysCorner, SaysRadius } from '../model/radiusWord'
+import { NO_STYLE_WORDS, saysNoStyleWord } from '../model/noStyleWord'
 import { isPrompt, PROMPT_IS } from '../model/prompt'
 import { readSankeys } from '../model/sankey'
 import type { Color, DiagramContent, DrawingLook, EdgeStyle, ID, IconMode, NodeItem, NodeStyle, ShapeFont } from '../model/types'
@@ -161,9 +162,6 @@ export function readTitleAs(f: WrittenCorner, style: Pick<NodeStyle, 'titleAs'>)
   readZoneWord(f, style, 'titleAs')
 }
 
-/** The words that an agent may send where it means to take a prompt off. None of them is a prompt here, in small or capital letters. */
-const NO_PROMPT_WORDS: readonly string[] = ['none', 'null', 'undefined']
-
 /**
  * The prompt of one shape as an operation writes it: a sign that the model takes is laid as written. null takes
  * the word off, and is written as `undefined` as the corner "round" is. The words "none", "null" and "undefined",
@@ -172,11 +170,11 @@ const NO_PROMPT_WORDS: readonly string[] = ['none', 'null', 'undefined']
  * take: refused by one sentence that names the field and shows nothing of what was sent.
  */
 export function readPrompt(f: WrittenCorner, style: Pick<NodeStyle, 'prompt'>): void {
-  const words = NO_PROMPT_WORDS.map((word) => `"${word}"`)
+  const words = NO_STYLE_WORDS.map((word) => `"${word}"`)
   const refusal = `"${f.path('prompt')}" must be ${PROMPT_IS} and not the word ${words.slice(0, -1).join(', ')} or ${words[words.length - 1]} in small or capital letters, or null, which takes the prompt off.`
   if (f.isNull('prompt')) style.prompt = undefined
   else {
-    const prompt = f.taken('prompt', (sent) => (isPrompt(sent) && !NO_PROMPT_WORDS.includes(sent.toLowerCase()) ? sent : undefined), refusal)
+    const prompt = f.taken('prompt', (sent) => (isPrompt(sent) && !saysNoStyleWord(sent) ? sent : undefined), refusal)
     if (prompt !== undefined) style.prompt = prompt
   }
 }

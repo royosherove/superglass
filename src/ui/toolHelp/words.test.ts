@@ -17,7 +17,7 @@ interface Offered {
 
 const FAMILIES = factoryFamilies()
 
-/** The 183 rows of the 17 groups, each with the outline its concept is drawn with. */
+/** The rows of the 17 groups, one for each shape of a group, each with the outline its concept is drawn with. */
 const FAMILY_ROWS: Offered[] = FAMILIES.flatMap((family) =>
   familyEntries(family).map((entry) => ({
     title: `${family.group}: ${entry.name}`,
@@ -39,8 +39,9 @@ const ROWS = [...FAMILY_ROWS, ...BASIC_ROWS]
 const named = (rows: readonly Offered[]): string[] => rows.map((row) => row.title)
 
 describe('what a button that adds a shape says of it', () => {
-  it('is asked for the 250 rows of 17 groups and for 15 basic shapes', () => {
-    expect([FAMILIES.length, FAMILY_ROWS.length, BASIC_ROWS.length]).toEqual([17, 250, 15])
+  it('is asked for one row for each shape of 17 groups and for 15 basic shapes', () => {
+    expect([FAMILIES.length, BASIC_ROWS.length]).toEqual([17, 15])
+    expect(FAMILY_ROWS).toHaveLength(FAMILIES.reduce((rows, family) => rows + family.concepts.length, 0))
   })
 
   it.each(ROWS)('names $title and says the catalogue\'s line of it as one sentence', ({ made, line }) => {

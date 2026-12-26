@@ -1,4 +1,4 @@
-import { artworkFor, artworkFromText, CLASSIC_THEME, defaultShapeTheme, lookArtwork, packArtwork, packPictureId, registerPackPictures, setTileSource, themeArtId } from '../art/registry'
+import { artworkFor, artworkFromText, CLASSIC_THEME, defaultShapeTheme, lookArtwork, packArtwork, packPictureId, registerPackPictures, setLikeSource, setTileSource, themeArtId } from '../art/registry'
 import type { ShapeParts } from '../solid/parts'
 import { baseOf, solidOf } from '../solid/solid'
 import { fallbackTile } from '../art/tile'
@@ -517,6 +517,11 @@ setTileSource((id) => {
   const concept = conceptById(id)
   return concept === undefined || concept.glyph === undefined || concept.kind === 'zone' ? undefined : fallbackTile(concept)
 })
+
+// A shape that comes with the app, says in its file what it is like and names a glyph is a tile of its own in every set, and no set's folder
+// holds a file for it. The registry cannot read the files of the shapes, so it is told here what each of them is like.
+const LIKE_OF_A_SHAPE_WITH_A_SIGN: ReadonlyMap<string, string> = new Map(SHIPPED_PACKS.flatMap((pack) => pack.shapes.flatMap((shape) => (shape.like === undefined || shape.glyph === undefined ? [] : [[shape.id, shape.like] as const]))))
+setLikeSource((id) => LIKE_OF_A_SHAPE_WITH_A_SIGN.get(id))
 
 /* ---------------------------------------------------------------- defaults */
 

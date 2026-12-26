@@ -1,4 +1,6 @@
-import { cornerArcAt, roundForTitle } from '../../geometry/zoneTitle'
+import { zoneTab } from '../../geometry/zoneTab'
+import type { TabbedZone } from '../../geometry/zoneTab'
+import { cornerArcAt, roundForTitle, zoneTitle } from '../../geometry/zoneTitle'
 import type { ID } from '../../model/types'
 import type { Box } from '../factory/plateLayout'
 import { bundledAdvance, estimatedAdvance, UNITS_PER_EM } from '../nodes/fontMetrics'
@@ -282,6 +284,12 @@ export interface NameAsk {
    */
   arc?: number
   /**
+   * For the title of a zone that draws its tab under it: how far east and south of the north-west corner of the
+   * zone as it is seen the title begins in that corner (`titleOnTabAt`), where that is further in than the title
+   * of every zone begins.
+   */
+  onTab?: Pt
+  /**
    * For the title of a zone that opens a diagram, which wears a mark in its north-east corner: the mark's `box`
    * as it is drawn and seen, which the title keeps the names' air from, and the block of its lines as the
    * document breaks them (`drawn`). In its corner the title is asked by `width` and `height`, which may be of
@@ -398,10 +406,23 @@ export function titleCorners(corners: readonly Pt[], arc = 0): [Pt, Pt] {
 /**
  * Where the title of a zone begins in its own corner, across the screen: `TITLE_IN` east of the corner as it is
  * seen, past a picture that stands before it, and no further west than `TITLE_IN` east of `round`: that corner
- * moved in past the arc of a round corner (`titleCorners`).
+ * moved in past the arc of a round corner (`titleCorners`). On a tab no further west than `onTab` has it
+ * (`NameAsk.onTab`).
  */
-export function titleBeginsAt(northWest: Pt, picture = 0, round: Pt = northWest): number {
-  return Math.max(northWest.x + TITLE_IN + picture, round.x + TITLE_IN)
+export function titleBeginsAt(northWest: Pt, picture = 0, round: Pt = northWest, onTab?: Pt): number {
+  return Math.max(northWest.x + TITLE_IN + picture, round.x + TITLE_IN, northWest.x + (onTab?.x ?? Number.NEGATIVE_INFINITY))
+}
+
+/**
+ * The box of the title of a zone in its own corner, on whole pixels: it begins where `titleBeginsAt` has it,
+ * the names' clearance under the north edge of the zone as that is seen, and on a tab no higher than `onTab`
+ * has it.
+ */
+export function titleInCorner(ask: Pick<NameAsk, 'width' | 'height' | 'picture' | 'arc' | 'onTab'>, corners: readonly Pt[]): Box {
+  const [northWest] = corners
+  const [west] = titleCorners(corners, ask.arc)
+  const top = Math.max(west.y + NAME_CLEAR, northWest.y + (ask.onTab?.y ?? Number.NEGATIVE_INFINITY))
+  return { x: Math.round(titleBeginsAt(northWest, ask.picture, west, ask.onTab)), y: Math.round(top), width: ask.width, height: ask.height }
 }
 
 /** Where the title of a zone ends at the latest in its own row, across the screen: `TITLE_IN` west of the north-east corner as it is seen. */
@@ -431,9 +452,9 @@ export function namePlaces(ask: NameAsk, stack = false, room: Box | null = null,
   const at = (x: number, y: number, block: { width: number; height: number } = ask): Box => ({ x: Math.round(x), y: Math.round(y), width: block.width, height: block.height })
   if (ask.lies === 'corner' && ask.corners && ask.corners.length === 4) {
     const [northWest, , , southWest] = ask.corners
-    const [west, east] = titleCorners(ask.corners, ask.arc)
+    const [, east] = titleCorners(ask.corners, ask.arc)
     const away = ask.mark?.drawn ?? ask
-    const corner = { place: 'corner' as const, box: at(titleBeginsAt(northWest, ask.picture, west), west.y + NAME_CLEAR) }
+    const corner = { place: 'corner' as const, box: titleInCorner(ask, ask.corners) }
     const above = { place: 'above' as const, box: at(northWest.x - away.width / 2, northWest.y - NAME_CLEAR - away.height, away) }
     const south = { place: 'south-west' as const, box: at(southWest.x + TITLE_IN, southWest.y + NAME_CLEAR, away) }
     // The north-east corner of a zone that opens a diagram is its mark's: its title never stands there, nor in
@@ -1398,8 +1419,112 @@ export function nameTie(put: Pick<NamePut, 'place' | 'out'>, outlined = false): 
  * the floor of its zone at two of its places; at the other two it stands outside the zone and keeps the ground
  * of the drawing, also where the zone lies on a sheet or in another zone (`titleAgainst`).
  */
-export function readAgainst(name: { rim: string; floor: string | null }, place: NamePlace | null): string {
+export function readAgainst(name: { rim: string; floor: string | null; tab?: string }, place: NamePlace | null, onTab = false): string {
+  if (onTab && name.tab !== undefined && place === 'corner') return name.tab
   return name.floor !== null && (place === 'corner' || place === 'north-east') ? name.floor : name.rim
+}
+
+/** A zone as far as the small tab under its readable title goes: `fontSize` is the size of the letters that its title lies in. */
+export type ZoneOfTab = TabbedZone
+
+/** The tab under the readable title of a zone, as it is seen. */
+export interface TabSeen {
+  /** Its four sides, in whole pixels from the left and the top of the block of the readable title. */
+  left: number
+  top: number
+  right: number
+  bottom: number
+  /** How round its corners are, in pixels: north-west, north-east, south-east, south-west. */
+  round: readonly [number, number, number, number]
+}
+
+/**
+ * THE TAB UNDER THE READABLE TITLE of a zone whose title is on a tab, where that title stands in its own corner
+ * at `box`: the one rule of the plate (geometry/zoneTab.ts), asked for the readable words as they would lie in
+ * the drawing (`pixelsPerUnit`: the pixels that one unit of the title covers; `size`: the letters in pixels) and
+ * laid from the north-west `corner` of the zone as it is seen. So the plate begins inside the frame of the zone
+ * as that is seen, and where the letters of the title are exactly as large as the readable ones it is the plate
+ * that the stage draws. Far out, where the readable words end past that plate, it goes on to their end and the
+ * names' air, never past the free edge of the floor: the same rule is asked for the plate as large as that, so
+ * its corners are those of the plate that is drawn. West and north it is whole under the words and the soft
+ * part of their rim: a wall is wider than a title stands in, and where the words begin on it the plate goes on
+ * under them, in the paint that the wall has. Null where the zone keeps its title with no plate; where the tab
+ * of the stage is cut to a round floor (the rule asked for the same words in the letters that the title lies
+ * in): at every zoom, so a zone shows a small plate only where it shows a whole tab near; and where the plate as
+ * large as it is drawn would be cut: the small plate has four sides and lies on the floor whole, or is not drawn.
+ */
+export function tabSeen(zone: ZoneOfTab, corner: Pt, pixelsPerUnit: number, box: Box, size: number): TabSeen | null {
+  if (!(pixelsPerUnit > 0)) return null
+  /** The words without the pixel of their rim that the block of a name holds on every side, where a unit covers so many pixels. */
+  const wordsAt = (pixels: number): { width: number; height: number } => ({ width: (box.width - NAME_PAD * 2) / pixels, height: (box.height - NAME_PAD * 2) / pixels })
+  // The tab of the stage: the same words in the letters that the title lies in, whatever the zoom.
+  const onStage = zoneTab(zone, wordsAt(size / zone.fontSize))
+  if (!onStage || onStage.cut) return null
+  const units = (pixels: number): number => pixels / pixelsPerUnit
+  const lettered = { ...zone, fontSize: units(size) }
+  const words = wordsAt(pixelsPerUnit)
+  const lying = zoneTab(lettered, words)
+  if (!lying) return null
+  const seen = (inUnits: number): number => inUnits * pixelsPerUnit
+  const x = box.x - corner.x
+  const y = box.y - corner.y
+  // As much wider and taller as the readable words and their air end past the plate of the lying ones; a sign is as tall on both.
+  const wider = Math.max(0, units(x + box.width + NAME_AIR) - lying.east)
+  const taller = Math.max(0, units(y + box.height + NAME_AIR) - lying.south)
+  const tab = zoneTab(lettered, { width: words.width + wider, height: Math.max(words.height, zone.signWidth) + taller })
+  if (!tab || tab.cut) return null
+  const round = (radius: number): number => Math.round(seen(radius) * 10) / 10
+  /** Where the soft part of the rim of the words begins, from the left and the top of their block. */
+  const rim = NAME_PAD - NAME_RIM
+  return {
+    left: Math.min(Math.round(seen(tab.west) - x), rim),
+    top: Math.min(Math.round(seen(tab.north) - y), rim),
+    right: Math.round(seen(tab.east) - x),
+    bottom: Math.round(seen(tab.south) - y),
+    round: [round(tab.corners.northWest), round(tab.corners.northEast), round(tab.corners.southEast), round(tab.corners.southWest)],
+  }
+}
+
+/**
+ * WHERE THE READABLE TITLE OF A ZONE ON A TAB BEGINS in its own corner, east and south of the north-west corner
+ * of the zone as it is seen: where the lying title begins (geometry/zoneTitle.ts, asked for the readable letters
+ * as `tabSeen` asks the plate), less the pixel of rim that the block of a name holds before its words. So the
+ * readable words sit on the small tab as the lying ones sit on the tab of the stage, and where one takes over
+ * from the other neither the words nor the plate move. Null on a stage that shows no unit.
+ */
+export function titleOnTabAt(zone: ZoneOfTab, pixelsPerUnit: number, size: number): Pt | null {
+  if (!(pixelsPerUnit > 0)) return null
+  const title = zoneTitle({ width: zone.size.width, fontSize: size / pixelsPerUnit, radius: zone.radius }, zone.signWidth)
+  return { x: title.west * pixelsPerUnit - NAME_PAD, y: title.north * pixelsPerUnit - NAME_PAD }
+}
+
+/** A tab may lie this far outside its zone as that is seen, in pixels: what whole pixels and a view that is nearly level leave. */
+export const TAB_OUT = 2
+
+/**
+ * Whether the tab under a title that stands at `box` lies in its zone as that is seen: none of its corners
+ * further than `TAB_OUT` outside the figure of the four `corners` of the zone, whichever way they go round. In
+ * a tilted view the corner of a zone is the point of a diamond, and a plate that is level with the screen lies
+ * across it: there the zone keeps its title with no plate.
+ */
+export function tabInZone(tab: TabSeen, box: Box, corners: readonly Pt[]): boolean {
+  const next = (index: number): Pt => corners[(index + 1) % corners.length]
+  // Twice the area of the figure: its sign says which way the corners go round.
+  const turn = Math.sign(corners.reduce((sum, from, index) => sum + from.x * next(index).y - next(index).x * from.y, 0))
+  if (turn === 0) return false
+  const plate: Pt[] = [
+    { x: box.x + tab.left, y: box.y + tab.top },
+    { x: box.x + tab.right, y: box.y + tab.top },
+    { x: box.x + tab.right, y: box.y + tab.bottom },
+    { x: box.x + tab.left, y: box.y + tab.bottom },
+  ]
+  return corners.every((from, index) => {
+    const to = next(index)
+    const length = Math.hypot(to.x - from.x, to.y - from.y)
+    // How far a corner of the plate lies on the outer side of this edge of the figure.
+    const out = (at: Pt): number => (((to.y - from.y) * (at.x - from.x) - (to.x - from.x) * (at.y - from.y)) * turn) / length
+    return length === 0 || plate.every((at) => out(at) <= TAB_OUT)
+  })
 }
 
 /** How long that hairline is from the name's box: across the air to its shape and a little into it. */

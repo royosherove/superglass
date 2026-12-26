@@ -1,6 +1,7 @@
 import type PptxGenJS from 'pptxgenjs'
 import type { Color, DashStyle } from '../../model/types'
 import { MONO_DECK_FACE } from '../monoWords'
+import { lineStretches } from './labelStretches'
 import { flatten, rotatePoint } from './path'
 import type { PathCommand } from './path'
 import type { FlatLabel, FlatShape } from './types'
@@ -77,8 +78,48 @@ export function addLinkedShape(slide: Slide, name: ShapeName, options: PptxGenJS
  *   slide: the mark of a diagram inside, the arrow of a "Back" link.
  */
 export function addLinkedText(slide: Slide, text: string, options: TextOptions, link: SlideLink | null): void {
-  if (link) Object.defineProperty(options, 'hyperlink', { value: link, enumerable: false, writable: true, configurable: true })
+  linkObject(options, link)
   addText(slide, text, options)
+}
+
+/** Lays a link on an object and keeps it off the text runs of the object (see `addLinkedText`). */
+function linkObject(options: TextOptions, link: SlideLink | null): void {
+  if (link) Object.defineProperty(options, 'hyperlink', { value: link, enumerable: false, writable: true, configurable: true })
+}
+
+/**
+ * The runs of a label that the stage draws in more than one ink, for `text`, its words as the object is handed
+ * them: a run for each stretch of a line in its colour, and each line a paragraph. PowerPoint wraps a long line
+ * of a shape itself, and every piece that it makes of the line stays in the run of its stretch, so it keeps its
+ * colour. Null for a label that is drawn in one ink.
+ *
+ * Every run that is handed over holds a letter, but for a line with nothing to write, which is one run without
+ * text as in a label without inks: pptxgenjs writes the properties of the paragraph before each run that it is
+ * handed and nothing for a run without text, and a paragraph says its properties once before its first run.
+ */
+function inkRuns(label: FlatLabel, text: string): PptxGenJS.TextProps[] | null {
+  if (!label.inks) return null
+  const lines = text.split('\n')
+  const inked = lineStretches(label, lines)
+  if (!inked) return null
+  return lines.flatMap((line, at) => {
+    const written = (inked[at] ?? []).map(({ text, colour }) => ({ text: xmlSafe(text), colour })).filter(({ text }) => text !== '')
+    const runs = written.length > 0 ? written : [{ text: xmlSafe(line), colour: label.color }]
+    const ends = at < lines.length - 1 ? runs.length - 1 : -1
+    return runs.map(({ text, colour }, index) => ({ text, options: { color: hex(colour), ...(index === ends ? { breakLine: true } : {}) } }))
+  })
+}
+
+/**
+ * Adds the words of a label as `addLinkedText` adds a text: `text` is `label.text` where PowerPoint wraps the
+ * words, and the lines of the label where it does not. A label that the stage draws in more than one ink is
+ * written in those inks (`inkRuns`).
+ */
+export function addLabelText(slide: Slide, label: FlatLabel, text: string, options: TextOptions, link: SlideLink | null): void {
+  const runs = inkRuns(label, text)
+  if (!runs) return addLinkedText(slide, text, options, link)
+  linkObject(options, link)
+  slide.addText(runs, options)
 }
 
 /** How thick a line of this many diagram units is on a slide, in points: never so thin that it is not drawn. */

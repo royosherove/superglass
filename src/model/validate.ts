@@ -77,6 +77,7 @@ import { LINE_MEANINGS } from './lineMeaning'
 import { isLoop, LOOP_LOGIC_KINDS } from './loopLogic'
 import { MARK_THENS, MARK_WAYS, MOVIE_LIMITS, MOVIE_MODES, MOVIE_SHAPES, MOVIE_SPEEDS, MOVIE_VIEWPOINTS, movieNameAmong } from './movie'
 import type { CameraMark, MarkAt, MarkFrame, MarkOrbit, MarkView, Movie, MovieAngle, PlaysRun, PlaysStory } from './movie'
+import { saysNoStyleWord } from './noStyleWord'
 import { canBeLater, cleanPhases, readItemPhases, readPhases } from './phases'
 import type { FieldReader } from './phases'
 import { PICTURE_TILE, PICTURE_WORDS } from './pictureFill'
@@ -1246,16 +1247,13 @@ export const cornerWord: Coerce<string> = (value) =>
     ? { ok: true, value }
     : { ok: false, note: `was ${describe(value)}, not a word for the corners of a shape like "cut"` }
 
-/** The words that say no inks where a word for them is meant. None of them is such a word, in small or capital letters. */
-const NO_INKS_WORDS: readonly string[] = ['none', 'null', 'undefined']
-
 /**
  * The word for the inks of the label of a shape: short and plain, kept as written. Whether this build draws such
- * inks is not asked. A word that says no inks is no word: the style then says no inks, and nothing is said of it.
+ * inks is not asked. A word that says no word of a style (./noStyleWord) is none: the style then says no inks, and nothing is said of it.
  */
 export const inksWord: Coerce<string | undefined> = (value) =>
   typeof value === 'string' && isThemeId(value)
-    ? { ok: true, value: NO_INKS_WORDS.includes(value.toLowerCase()) ? undefined : value }
+    ? { ok: true, value: saysNoStyleWord(value) ? undefined : value }
     : { ok: false, note: `was ${describe(value)}, not a word for the inks of a label like "shell"` }
 
 /** The prompt of a shape (./prompt.ts), as written or not at all: nothing is cut or cleaned into one, since half a sign is another sign. */
@@ -5051,7 +5049,7 @@ const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoo
 const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'labelAs', 'pictures', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
 const VEC2_KEYS = keysOf<Vec2>()(['x', 'z'])
 const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
-const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn', 'picture', 'pictureTile', 'fillDirection', 'fillFrom', 'fillTo', 'labelMode', 'radius', 'corner', 'frame', 'titleAs', 'prompt', 'inks'])
+export const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn', 'picture', 'pictureTile', 'fillDirection', 'fillFrom', 'fillTo', 'labelMode', 'radius', 'corner', 'frame', 'titleAs', 'prompt', 'inks'])
 const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
 const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'means', 'style', 'headsSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back', 'bow'])

@@ -47,6 +47,8 @@ export interface Pack {
   shapes: string[]
   /** What its icon set holds, in the server's sentence; left out where the pack brings no set, or its set was left. Only where it is there does the server hand a set (`askIconSet`). */
   iconSet?: string
+  /** What became of the words in the pictures of its icon set, in the server's sentence; left out where they hold none. */
+  iconSetWords?: string
   /** Moves when a file of the pack changes: what was read of a pack holds while its mark does. */
   mark: string
   /** What of it the server left, and why, in the server's sentences. */
@@ -103,8 +105,9 @@ function readPack(value: unknown): Pack | null {
   const mark = typeof value.mark === 'string' ? value.mark : ''
   const about = typeof value.about === 'string' && value.about !== '' ? { about: boundedTo(value.about, SENTENCE_MOST) } : {}
   const iconSet = typeof value.iconSet === 'string' && value.iconSet !== '' ? { iconSet: boundedTo(value.iconSet, SENTENCE_MOST) } : {}
+  const iconSetWords = typeof value.iconSetWords === 'string' && value.iconSetWords !== '' ? { iconSetWords: boundedTo(value.iconSetWords, SENTENCE_MOST) } : {}
   const fromSaid = isRaw(value.from) ? { fromSaid: value.from } : {}
-  return { id: value.id, name: value.name, ...about, ...iconSet, byHand: value.from === null, ...fromSaid, icons: texts(value.icons).slice(0, PACK_LIMITS.icons), shapes: texts(value.shapes).slice(0, PACK_LIMITS.shapes), mark, left: sentences(value.left), faults: sentences(value.faults) }
+  return { id: value.id, name: value.name, ...about, ...iconSet, ...iconSetWords, byHand: value.from === null, ...fromSaid, icons: texts(value.icons).slice(0, PACK_LIMITS.icons), shapes: texts(value.shapes).slice(0, PACK_LIMITS.shapes), mark, left: sentences(value.left), faults: sentences(value.faults) }
 }
 
 /** A folder's path where the server says one; nothing for anything else. */

@@ -17,7 +17,7 @@ import type { PackSetFiles } from './manifest'
 import { packsAreMarked } from './marked'
 import { SAMPLE_LIMITS, SAMPLE_PICTURES_MOST, SET_SHOWN_LIMITS } from './sampleFiles'
 import type { Sample, SamplePicture, SetShown } from './sampleFiles'
-import { boundedTo } from './sentence'
+import { boundedTo, setSaid } from './sentence'
 
 const INSTALL_ADDRESS = '/api/pack-install'
 
@@ -32,7 +32,7 @@ export interface PlannedPack {
   name: string
   icons: number
   shapes: number
-  /** What its icon set holds, in the server's sentence. Not there where it brings no set that an install writes. */
+  /** What its icon set holds, in the server's sentences: what became of the words of its pictures first. Not there where it brings no set that an install writes. */
   iconSet?: string
   /** What of it an install would leave, in the server's sentences. */
   left: string[]
@@ -140,7 +140,8 @@ function readPlanned(value: unknown, pictures: SamplePicture[]): PlannedPack | n
   const id = idOf(value)
   if (id === null || !isRaw(value) || !isDoes(value.does)) return null
   const { does } = value
-  const iconSet = said(value.iconSet)
+  const holds = said(value.iconSet)
+  const iconSet = holds === null ? null : setSaid(holds, said(value.iconSetWords) ?? undefined)
   return {
     id,
     name: typeof value.name === 'string' ? value.name : '',

@@ -19,11 +19,11 @@ import { byNumber, CARD_SAYS, packCard, passedOver, refusedByFolder, refusedByNa
 import { counted, LEFT_SAYS, SET_LEFT, was } from '../src/extend/packs/leftSays'
 import { COPIED_SHAPE_LISTS } from '../src/extend/packs/lists'
 import { nameOf, NO_MANIFEST, PACK_FILES_READ, PACK_LIMITS, PACK_ROWS_MOST, readManifest, seenLine, SERVED_KINDS } from '../src/extend/packs/manifest'
-import type { PackIcons, PackIconSet, PackListing, PackRow, PackSaid, PackSetFiles, PackShapes } from '../src/extend/packs/manifest'
+import type { PackIcons, PackIconSet, PackListing, PackRow, PackSaid, PackShapes } from '../src/extend/packs/manifest'
 import { ORIGIN_FOLDER, ORIGIN_LIMITS, originFile, partsOf, readOrigin } from '../src/extend/packs/origin'
 import type { OriginFile, PackOrigin } from '../src/extend/packs/origin'
 import { packOfSetId, packSetId, setChecked, setFileMost, setLeftSaid, setListed, setNameTaken } from '../src/extend/packs/packIconSet'
-import type { SetLeft } from '../src/extend/packs/packIconSet'
+import type { SetChecked, SetLeft } from '../src/extend/packs/packIconSet'
 import { ICON_SET, ICONS, SHAPES } from '../src/extend/packs/packPath'
 import { namesAnExtensionFile } from '../src/extend/packs/tree'
 import { boundedTo } from '../src/extend/packs/sentence'
@@ -118,10 +118,8 @@ interface PictureFile {
  * an icon set read it, the grammar with every field), what the listing said of each file, and what the set
  * holds, in a sentence. Nothing of a file's own text is kept but numbers, path letters and colours.
  */
-interface SetKept {
-  files: PackSetFiles
+interface SetKept extends SetChecked {
   seen: PictureFile[]
-  says: string
 }
 
 /** A file of a set as its listing saw it. */
@@ -428,6 +426,7 @@ export function packOf(id: string, said: Omit<PackSaid, 'brings'>, small: Stats 
     icons: [...taken.pictures.keys()],
     shapes: [...taken.shapes.files.keys()],
     ...(taken.iconSet && { iconSet: taken.iconSet.says }),
+    ...(taken.iconSet?.words && { iconSetWords: taken.iconSet.words }),
     // The lines of a set that was left have a bound of their own: they stand whole behind the twelve of the rest.
     left: [...capProblems(said.left), ...(read.setLeft ?? [])].map(withAnEnd),
     faults: capProblems(faults).map(withAnEnd),

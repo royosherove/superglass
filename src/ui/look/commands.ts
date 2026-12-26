@@ -4,10 +4,11 @@ import type { IconMode, LabelMode, NodeItem, ShapeFont } from '../../model/types
 // Why a command rests with nothing selected is one sentence of the app: read where a command of the bar's says it.
 import { SELECT_FIRST } from '../moveInto/words'
 import { LOOKS_ASKED } from '../../look/kept'
+import { SHELL_INKS } from '../../look/labelInks'
 import { useDoc } from '../../store/docStore'
 import { drawingLook, layDrawingLook } from './drawingLook'
-import { clearLabelModes, drawingHasIcons, layFont, layIconMode, layLabelMode, layPrompt, selectedIcons, selectedMonoWords, selectedPromptHolders, selectedWords, selectedZones, shapesWithOwnLabel, terminalPrompt, toggleZoneTitleTab, zoneTitlesOnTab } from './edits'
-import { LABEL_HINTS, LABELS_AS_DRAWING, labelTitle, LOOK_HINTS, lookTitle, NO_LABEL_OF_ITS_OWN, NO_MONO_WORDS, NO_ZONE_SELECTED, PROMPT_HINTS, promptTitle, ZONE_TITLE_HINT, ZONE_TITLE_ON_TAB } from './words'
+import { clearLabelModes, drawingHasIcons, layFont, layIconMode, layInks, layLabelMode, layPrompt, selectedIcons, selectedInksHolders, selectedMonoWords, selectedPromptHolders, selectedWords, selectedZones, shapesWithOwnLabel, terminalPrompt, toggleZoneTitleTab, zoneTitlesOnTab } from './edits'
+import { INKS_HINTS, INKS_TITLES, LABEL_HINTS, LABELS_AS_DRAWING, labelTitle, LOOK_HINTS, lookTitle, NO_LABEL_OF_ITS_OWN, NO_MONO_WORDS, NO_ZONE_SELECTED, PROMPT_HINTS, promptTitle, ZONE_TITLE_HINT, ZONE_TITLE_ON_TAB } from './words'
 
 /**
  * "Monospace font" and "Usual font", in the list of commands (Mod+K): the words of the selected text shapes and
@@ -17,6 +18,11 @@ import { LABEL_HINTS, LABELS_AS_DRAWING, labelTitle, LOOK_HINTS, lookTitle, NO_L
  * "Prompt: $" and "Prompt: None", beside them: the first line of each selected text or note in the monospace
  * font always begins with the sign of a Terminal, whatever is typed over it; and no longer, with the sign taken
  * off that line. None is offered for every shape whose style says a prompt, whatever its font. One undo step each.
+ *
+ * "Colours: By kind" and "Colours: One", beside them: the words of each selected text or note in the monospace
+ * font as the lines of a shell, each command in the colour of the text with its sign in an accent ink and each
+ * answer in a softer ink; and in one colour again. One is offered for every shape whose style says inks, whatever
+ * its font. One undo step each.
  *
  * "Icons in one colour" and "Icons as made", beside them: the selected shapes that are drawn as an icon (a tile
  * of a shape theme, a maker's picture, a picture of one's own) with their sign in one ink on the shape's own
@@ -54,16 +60,21 @@ export function fontCommands(): CommandDef[] {
     // Found by the font's own words too, so that the two rows stand together under "mono": one sets, one takes back.
     fontCommand('usual', 'Usual font', 'The font every other shape is written in', 'mono monospace monospaced typewriter off back normal default proportional plain', undefined),
     ...promptRows(),
+    ...inksRows(),
   ]
 }
+
+/** Why a row that waits for a text or a note in the monospace font rests. */
+const monoWordsAwaited = (): string => (selectedNodes().length === 0 ? SELECT_FIRST : NO_MONO_WORDS)
+
+/** True where there are shapes and the style of every one says this value under the word, or with none says no such word. */
+const allSay = (nodes: readonly NodeItem[], word: 'prompt' | 'inks', value: string | undefined): boolean => nodes.length > 0 && nodes.every((node) => node.style[word] === value)
 
 const PROMPT_KEYWORDS = 'sign dollar'
 
 /** The two rows of the prompt: the one that holds for every shape they are for is ticked. */
 function promptRows(): CommandDef[] {
   const sign = terminalPrompt()
-  const unavailable = (): string => (selectedNodes().length === 0 ? SELECT_FIRST : NO_MONO_WORDS)
-  const all = (nodes: readonly NodeItem[], prompt: string | undefined): boolean => nodes.length > 0 && nodes.every((node) => node.style.prompt === prompt)
   return [
     {
       id: 'look.prompt.sign',
@@ -72,8 +83,8 @@ function promptRows(): CommandDef[] {
       keywords: PROMPT_KEYWORDS,
       run: () => layPrompt(sign),
       enabled: () => selectedMonoWords().length > 0,
-      checked: () => all(selectedMonoWords(), sign),
-      meta: { hint: PROMPT_HINTS.sign(sign), unavailable },
+      checked: () => allSay(selectedMonoWords(), 'prompt', sign),
+      meta: { hint: PROMPT_HINTS.sign(sign), unavailable: monoWordsAwaited },
     },
     {
       id: 'look.prompt.none',
@@ -82,8 +93,36 @@ function promptRows(): CommandDef[] {
       keywords: `${PROMPT_KEYWORDS} off remove take`,
       run: () => layPrompt(undefined),
       enabled: () => selectedPromptHolders().length > 0,
-      checked: () => all(selectedPromptHolders(), undefined),
-      meta: { hint: PROMPT_HINTS.none, unavailable },
+      checked: () => allSay(selectedPromptHolders(), 'prompt', undefined),
+      meta: { hint: PROMPT_HINTS.none, unavailable: monoWordsAwaited },
+    },
+  ]
+}
+
+const INKS_KEYWORDS = 'inks ink syntax'
+
+/** The two rows of the colours of a label: the one that holds for every shape they are for is ticked. */
+function inksRows(): CommandDef[] {
+  return [
+    {
+      id: 'look.inks.shell',
+      title: INKS_TITLES.byKind,
+      group: 'Style',
+      keywords: INKS_KEYWORDS,
+      run: () => layInks(SHELL_INKS),
+      enabled: () => selectedMonoWords().length > 0,
+      checked: () => allSay(selectedMonoWords(), 'inks', SHELL_INKS),
+      meta: { hint: INKS_HINTS.byKind, unavailable: monoWordsAwaited },
+    },
+    {
+      id: 'look.inks.none',
+      title: INKS_TITLES.one,
+      group: 'Style',
+      keywords: `${INKS_KEYWORDS} off single`,
+      run: () => layInks(undefined),
+      enabled: () => selectedInksHolders().length > 0,
+      checked: () => allSay(selectedInksHolders(), 'inks', undefined),
+      meta: { hint: INKS_HINTS.one, unavailable: monoWordsAwaited },
     },
   ]
 }
