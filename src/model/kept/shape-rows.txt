@@ -466,6 +466,10 @@ azure-application-insights 0400d89560489ba9
 azure-log-analytics 270fe9b6665a02fa
 azure-foundry 3a40a8407974ca4c
 azure-machine-learning e5ccf3805ce8aefc
+gcp-cloud-tasks 0b1c6faa4f830efe
+gcp-cloud-scheduler 6d7435d3be64e0a7
+gcp-workflows 87987d02a929be86
+gcp-apigee 4b80b868a56c6aa4
 aws-bedrock-agents 6be37801f8d530bd
 aws-bedrock-knowledge-bases ce550ef4728e4cc8
 aws-bedrock-guardrails 5efb342509054851

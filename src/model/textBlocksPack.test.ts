@@ -64,10 +64,10 @@ describe('the first shape of the pack "Text blocks"', () => {
     expect(cloudMakers().map((maker) => maker.id)).not.toContain('text-blocks')
   })
 
-  it('stands with the two behind it last in Architecture but for the packs that came later, under its name, which is its label', () => {
+  it('stands with the two behind it last in Architecture but for the packs that came later, the services of a cloud maker left out, under its name, which is its label', () => {
     expect(concept(ID)).toMatchObject({ name: 'Title', label: 'Title', group: 'Architecture', kind: 'text' })
     const cameLater = ofAPackAfter('text-blocks')
-    expect(CONCEPTS.filter((spec) => spec.group === 'Architecture' && !cameLater(spec.id)).map((spec) => spec.id).slice(-3)).toEqual(ALL)
+    expect(CONCEPTS.filter((spec) => spec.group === 'Architecture' && !cameLater(spec.id) && !cloudMakers().some((maker) => maker.shapes.some((one) => one.id === spec.id))).map((spec) => spec.id).slice(-3)).toEqual(ALL)
   })
 
   it('says in its file the outline of a text, plain, the font mono at 28 in a room of 480 by 60 and a run of the role none; no colour, sign, likeness or label', () => {

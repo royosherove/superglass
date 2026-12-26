@@ -869,7 +869,7 @@ want, such as `2 4`. A repository that is one pack itself is installed under its
 - A folder with extension files and no pack is not installed. The list says how to add each file:
   `superglass extension add <file>`.
 - A repository with extension files at its top and no pack is not installed either. The command says how
-  many there are: download each from GitHub, then add it with `superglass extension add <file>`.
+  many there are and how a person adds each: with File, Extensions or `superglass extension add <file>`.
 - Nothing is written before your yes. With no terminal to ask at, nothing is installed unless you add
   `--yes`: a "y" from a pipe does not count. What was typed before the question is shown is not taken as its
   answer either.

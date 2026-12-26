@@ -224,7 +224,7 @@ describe('superglass extension, on a workspace folder with no server', () => {
     await mkdir(path.join(dir, 'extensions'), { recursive: true })
     await writeFile(path.join(dir, 'extensions', `${name}${TECH.extension.written}`), 'no description')
     const listed = (await onFolder('list')).out.split('\n')
-    expect(listed.slice(listed.indexOf('Added:') + 1)).toEqual(['- x-a\\u202e\\u001b[31m\\nAdded: b\\u0085: its file is not read. This is not an extension: the text is not JSON.'])
+    expect(listed.slice(listed.indexOf('Files that could not be read:') + 1)).toEqual(['- x-a\\u202e\\u001b[31m\\nAdded: b\\u0085: its file is not read. This is not an extension: the text is not JSON.'])
   })
 })
 

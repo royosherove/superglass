@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Apigee",
+  "label": "Apigee",
+  "hint": "APIs on Google Cloud with keys, quotas and rules for every call",
+  "like": "gateway",
+  "glyph": "gavel",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 5330
+}

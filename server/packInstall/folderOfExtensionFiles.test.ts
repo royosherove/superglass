@@ -10,6 +10,7 @@ import type { PackRow } from '../../src/extend/packs/manifest'
 import { leftSaid } from '../../src/extend/packs/tree'
 import { fileEndsRead } from '../../src/model/fileEnds'
 import { repositoryZip } from '../../src/solid/model/testing/repositoryZip'
+import type { Held } from '../../src/solid/model/testing/repositoryZip'
 import { bytesOf, readPack } from '../packs'
 import { lookAt } from './look'
 import { lookAtZip } from './lookZip'
@@ -27,6 +28,9 @@ const VIEW = '{ "format": "made-up", "content": "never read" }'
 const NOT_SVG = (many: number): string => `${many} ${many === 1 ? 'file that is' : 'files that are'} not .svg ${many === 1 ? 'was' : 'were'} passed over: a pack's pictures are SVG.`
 const BREAK = String.fromCharCode(0x0a)
 const UNSEEN = String.fromCharCode(0x200b)
+/** The text of a picture that an install cannot write, and what a look says of a picture with that text. */
+const NO_PICTURE = 'no picture'
+const notWritten = (name: string): string => LEFT_SAYS.notWritten([{ file: `"${name}"`, why: 'text' }])
 
 let root: string
 let made = 0
@@ -196,13 +200,41 @@ describe('the two readers of a folder', () => {
     expect(alone).toBeGreaterThan(10)
   })
 
-  it('say two things of a picture that an install cannot write, with such a file beside it: the reader of a standing pack opens no picture', () => {
-    const folder = folderOf('lamps', { 'lamp.svg': 'no picture', [`costs${END}`]: VIEW })
+  it('differ on a picture that an install cannot write, with such a file beside it: the reader of a standing pack opens no picture, and the look says that the pack brings nothing', () => {
+    const folder = folderOf('lamps', { 'lamp.svg': NO_PICTURE, [`costs${END}`]: VIEW })
     expect(standing(folder)).toMatchObject({ icons: ['lamp'], faults: [] })
-    const install = atInstall(folder)
-    expect(install.faults).toEqual([CARD_SAYS.extensionFiles(1)])
-    expect(install.left).toHaveLength(1)
-    expect(install.left[0]).not.toContain('no part of a pack')
+    expect(atInstall(folder)).toEqual({ icons: [], faults: [CARD_SAYS.nothing], left: [notWritten('lamp.svg'), ...leftSaid({ elsewhere: 1 })] })
+  })
+})
+
+/** The one pack that a look finds in a folder of a zip. */
+async function inZip(holds: Held): Promise<Said> {
+  const look = await lookAtZip(await repositoryZip({ lamps: holds }), ['lamps'], 'top')
+  if ('refused' in look) throw new Error(`refused: ${look.refused}`)
+  const [lamps] = look.folders
+  if ('refused' in lamps) throw new Error(`refused: ${lamps.refused}`)
+  expect(lamps.packs).toHaveLength(1)
+  return said(lamps.packs[0].row)
+}
+
+describe.each<[string, (holds: { [name: string]: string }) => Said | Promise<Said>]>([
+  ['on the disk', (holds) => atInstall(folderOf('lamps', holds))],
+  ['of a zip', inZip],
+])('a look at a folder %s that holds a picture that an install cannot write', (_where, lookOf) => {
+  it('with a file of an extension beside it: the pack brings nothing, the picture is named and the file is counted among what was left', async () => {
+    expect(await lookOf({ 'lamp.svg': NO_PICTURE, [`costs${END}`]: VIEW })).toEqual({ icons: [], faults: [CARD_SAYS.nothing], left: [notWritten('lamp.svg'), ...leftSaid({ elsewhere: 1 })] })
+  })
+
+  it('with a picture that it can write and a file of an extension beside it: the other picture is taken', async () => {
+    expect(await lookOf({ 'lamp.svg': SVG, 'wick.svg': NO_PICTURE, [`costs${END}`]: VIEW })).toEqual({ icons: ['lamp'], faults: [], left: [notWritten('wick.svg'), ...leftSaid({ elsewhere: 1 })] })
+  })
+
+  it('and nothing else: the pack brings nothing', async () => {
+    expect(await lookOf({ 'lamp.svg': NO_PICTURE })).toEqual({ icons: [], faults: [CARD_SAYS.nothing], left: [notWritten('lamp.svg')] })
+  })
+
+  it('says of files of extensions alone where they go', async () => {
+    expect(await lookOf({ [`costs${END}`]: VIEW, [`reviews${EARLIER_END}`]: VIEW })).toEqual({ icons: [], faults: [CARD_SAYS.extensionFiles(2)], left: [] })
   })
 })
 

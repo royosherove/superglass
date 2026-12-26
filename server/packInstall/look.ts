@@ -284,8 +284,10 @@ function* packIn<E extends LookEntry, F extends string | null>(folder: F, id: st
   const left = { ...judged.left, ...(stray > 0 && { stray: (judged.left.stray ?? 0) + stray }) }
   const aboutWith = (counts: TreeCounts): string[] => [...said.left, ...(held.unlisted ? [LEFT_SAYS.unlisted] : []), ...(held.cut ? [LEFT_SAYS.cut] : []), ...notes, ...leftSaid(counts)]
   const extensionFiles = { count: judged.extensionFiles, left: aboutWith(withoutExtensionFiles(left, judged.extensionFiles)) }
+  // A folder with a picture that was left as not written is told that fault and not where its files of extensions go: the reader of a standing pack takes that picture.
+  const forFault = unwritten.length > 0 ? undefined : extensionFiles
   const taking = { folder: lies, pictures, shapes: { folder: lies, files: shapes } }
-  const packWith = (ofSet: Pick<ReadPack, 'iconSet' | 'setLeft'>, files: LookedFile<E>[]): LookedOf<E, F> => made(packOf(id, { ...said, left: aboutWith(left) }, infoOf(small), { ...taking, ...ofSet }, [], extensionFiles), files)
+  const packWith = (ofSet: Pick<ReadPack, 'iconSet' | 'setLeft'>, files: LookedFile<E>[]): LookedOf<E, F> => made(packOf(id, { ...said, left: aboutWith(left) }, infoOf(small), { ...taking, ...ofSet }, [], forFault), files)
   if (set === null) return packWith({}, written)
   if ('left' in set) return packWith({ setLeft: set.left }, written)
   const kept = yield* setReadOf(set.files)

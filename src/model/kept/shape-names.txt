@@ -810,3 +810,7 @@ Azure Application Insights	azure-application-insights
 Azure Log Analytics	azure-log-analytics
 Microsoft Foundry	azure-foundry
 Azure Machine Learning	azure-machine-learning
+Google Cloud Tasks	gcp-cloud-tasks
+Google Cloud Scheduler	gcp-cloud-scheduler
+Google Cloud Workflows	gcp-workflows
+Google Cloud Apigee	gcp-apigee

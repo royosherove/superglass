@@ -108,6 +108,10 @@ export const MAKER_SHAPES: readonly { id: string; name: string; twin: string | n
   { id: 'gcp-memorystore', name: 'Google Cloud Memorystore', twin: 'aws-elasticache' },
   { id: 'gcp-dataflow', name: 'Google Cloud Dataflow', twin: 'aws-glue' },
   { id: 'gcp-dataproc', name: 'Google Cloud Dataproc', twin: 'aws-emr' },
+  { id: 'gcp-cloud-tasks', name: 'Google Cloud Tasks', twin: 'aws-simple-queue-service' },
+  { id: 'gcp-cloud-scheduler', name: 'Google Cloud Scheduler', twin: 'aws-eventbridge' },
+  { id: 'gcp-workflows', name: 'Google Cloud Workflows', twin: 'aws-step-functions' },
+  { id: 'gcp-apigee', name: 'Google Cloud Apigee', twin: 'aws-api-gateway' },
 ]
 
 /**

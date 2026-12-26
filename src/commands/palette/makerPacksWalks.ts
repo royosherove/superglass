@@ -321,6 +321,21 @@ const STILL_LEADS: Record<string, string> = {
   documents: c('context-graph'),
   schedule: c('schedule'),
   queries: c('aws-athena'),
+  scheduler: c('aws-parallel-computing-service'),
+  task: c('task-item'),
+  tasks: c('work-queue'),
+  apis: c('aws-pinpoint-apis'),
+  rules: c('steering'),
+  keys: 'help.shortcuts',
+  quotas: c('llm-gateway'),
+  call: c('api-call'),
+  called: c('aws-bedrock-anthropic-claude'),
+  times: c('schedule'),
+  handles: 'view.gizmo',
+  manages: c('aws-parallel-cluster'),
+  happens: c('decision-model'),
+  try: c('skill-registry'),
+  every: 'edit.mark.sources',
 }
 /**
  * The same for the words that lead with another row in a list of Basic than in the other lists: in the classic UI's list (`fullBasic`) and, where it
@@ -362,6 +377,8 @@ const STILL_LEADS_BY_LIST: Record<string, { fullBasic: string | null; leanBasic?
   flow: { fullBasic: 'flow.toggle', leanBasic: 'flow.toggle', elsewhere: 'flow.liveFeed' },
   openai: { fullBasic: c('codex-cli'), elsewhere: c('aws-bedrock-openai') },
   alerts: { fullBasic: c('aws-chatbot'), elsewhere: c('monitoring') },
+  waits: { fullBasic: 'help.tutorial.bottleneck', leanBasic: 'help.tutorial.bottleneck', elsewhere: 'factory.waits' },
+  again: { fullBasic: 'agent.newChat', leanBasic: 'agent.newChat', elsewhere: 'factory.panel' },
 }
 /** The same for the typings that lead with another row after “/” than by any other door: what leads after “/” in every list, and by any other door in the lists of Basic (`inBasic`) and in the other lists. “data f” is on the way to the commands of the data flow. */
 const STILL_LEADS_BY_DOOR: Record<string, { afterSlash: string; inBasic: string; elsewhere: string }> = {
@@ -393,6 +410,7 @@ export const LATER_SETS: readonly ReadonlySet<string>[] = [
   'azure-managed-redis', // its third set: events and networks
   'gcp-app-engine', // the second set of Google Cloud services
   'azure-entra-id', // the fourth set of Azure services: identity, monitoring and AI
+  'gcp-cloud-tasks', // the third set of Google Cloud services: tasks, schedules, steps and APIs
 ].map((first) => setThatBeginsWith(first))
 /** Whether a shape came after the set at this place: such a shape is left out of what stood before that set came. */
 export const cameAfterSet = (at: number) => (shape: string): boolean => LATER_SETS.slice(at + 1).some((set) => set.has(shape))
@@ -458,7 +476,7 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     'cloudflare-stream': ['cloud app en'],
     'gcp-bigquery': ['google cloud b', 'google cloud data'],
     'gcp-cloud-load-balancing': ['google cloud al', 'google cloud ba', 'google cloud sp'],
-    'gcp-cloud-sql': ['google cloud a', 'google cloud da', 'google cloud dat'],
+    'gcp-cloud-sql': ['google cloud da', 'google cloud dat'],
     'gcp-cloud-storage': ['google cloud fil', 'google cloud file', 'google cloud files'],
     'gcp-compute-engine': ['google cloud m'],
     'gcp-pubsub': ['google cloud me'],
@@ -469,6 +487,17 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     'azure-logic-apps': ['azure log', 'azure log a', 'azure log an'],
     'azure-managed-redis': ['azure m', 'azure managed i'],
     'azure-virtual-machine-scale-sets': ['azure machine', 'azure machine l', 'azure machine le'],
+    // The third set of Google Cloud services: each of these is on the way to the name of one of its shapes. “google cloud a” led to Google Cloud SQL, then to
+    // Google Cloud AlloyDB, and leads to Google Cloud Apigee, as “google cloud ap” does; “google cloud t” is on the way to Google Cloud Tasks, “google cloud sc”
+    // and “cloud sch” to Google Cloud Scheduler, and “google cloud w” and “cloud workf” to Google Cloud Workflows.
+    'cloudflare-api-shield': ['cloud sch', 'cloud sche'],
+    'cloudflare-workflows': ['cloud workf', 'cloud workfl', 'cloud workflo', 'cloud workflow', 'cloud workflows'],
+    'gcp-alloydb': ['google cloud a'],
+    'gcp-app-engine': ['google cloud ap', 'google cloud api'],
+    'gcp-batch': ['google cloud t'],
+    'gcp-cloud-run': ['google cloud sc'],
+    'gcp-dataflow': ['google cloud ta', 'google cloud w', 'google cloud wo', 'google cloud wor'],
+    'gcp-dataproc': ['google cloud work'],
   },
   // In the two lists of Basic alone, on the way to “load balancer”: Azure Load Balancer, a shape of a pack that came later, leads.
   inBasicToo: { 'cloudflare-load-balancing': ['load ba'] },
@@ -503,7 +532,7 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     // The shapes of the fourth set stand in the families Workflows and Models, whose sections come before those of the older shapes of the pack: for
     // the begun maker's word and the begun names above (“cloudf”, “cloudflare wo”, “cloudflare g”) the shape of the earlier section leads among those
     // that are found alike, until a whole name is typed. Cloudflare API Shield led for “cloudflare a” once it had come.
-    'cloudflare-api-shield': ['cloudflare a', 'cloudflare e'],
+    'cloudflare-api-shield': ['cloud sc', 'cloud sch', 'cloud sche', 'cloudflare a', 'cloudflare e'],
     // The fifth set: “cloudflare cl” above and “cloudflare e” are on the way to Cloudflare Client-Side Security and Cloudflare Email Security. Cloudflare Durable
     // Objects, then Cloudflare API Shield, then Cloudflare Workflows led for “cloudflare e” as each came. “cloudflare i” lights Cloudflare Browser Isolation, by
     // the begun second word of its label, until “cloudflare im” is typed.
@@ -521,7 +550,7 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     // whose section comes before that of Azure Container Apps: from “azure conta” to “azure container a” the shape of the earlier section leads among
     // those that are found alike; “azure container ap” leads to Azure Container Apps.
     'azure-container-apps': ['azure conta', 'azure contai', 'azure contain', 'azure containe', 'azure container', 'azure container a', 'azure container r', 'scal', 'scale', 'scale s'],
-    'gcp-compute-engine': ['google cloud a', 'google cloud m', 'virtual m', 'virtual ma', 'virtual mac', 'virtual mach', 'virtual machi', 'virtual machin', 'virtual machine'],
+    'gcp-compute-engine': ['google clo', 'google clou', 'google cloud', 'google cloud a', 'google cloud c', 'google cloud m', 'virtual m', 'virtual ma', 'virtual mac', 'virtual mach', 'virtual machi', 'virtual machin', 'virtual machine'],
     'azure-blob-storage': ['azure container i', 'azure container in', 'azure fi', 'azure fil', 'azure file', 'azure files'],
     'azure-load-balancer': ['azure ba', 'azure lo'],
     'azure-sql-database': ['azure q', 'azure qu', 'azure que'],
@@ -537,10 +566,10 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     // The second set of Google Cloud services: each of these is on the way to the name of one of its shapes, and so are “cloud ap”, “cloud dat” and
     // “google cloud a” above. Google Cloud Batch stands in Flow, whose section comes before that of the older shapes of the pack.
     'cloudflare-ai-gateway': ['cloud app'],
-    'gcp-bigquery': ['google cloud b'],
+    'gcp-bigquery': ['google cloud b', 'google cloud ta'],
     'gcp-cloud-load-balancing': ['google cloud ba', 'google cloud h', 'google cloud sp'],
     'gcp-cloud-sql': ['google cloud da', 'google cloud dat', 'google cloud data'],
-    'gcp-cloud-storage': ['google cloud fil', 'google cloud file', 'google cloud files'],
+    'gcp-cloud-storage': ['google cloud fil', 'google cloud file', 'google cloud files', 'google cloud s'],
     'gcp-pubsub': ['google cloud me'],
     // The fourth set of Azure services: each of these is on the way to a name or a label of one of its shapes, and so is “managed”, a word of the label
     // Managed Identities. Azure Managed Identities stands in Access and safety, Azure Monitor and Azure Log Analytics in CI/CD, Azure Application Insights in
@@ -551,6 +580,11 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     'azure-managed-redis': ['azure managed', 'azure managed i', 'managed', 'managed i'],
     'azure-virtual-machine-scale-sets': ['azure machine l'],
     'azure-virtual-machines': ['azure m', 'azure ma', 'azure mac', 'azure mach', 'azure machi', 'azure machin', 'azure machine'],
+    // The third set of Google Cloud services: each of these is on the way to a name of one of its shapes, where a shape of an earlier set led.
+    'gcp-app-engine': ['google cloud api'],
+    'gcp-batch': ['google cloud t'],
+    'gcp-cloud-run': ['cloud sc', 'google cloud sc', 'google cloud t', 'google cloud w'],
+    'gcp-dataflow': ['google cloud wo', 'google cloud wor', 'google cloud work'],
   },
 }
 /** What led, of a maker's pack alone, with its typings in the order of the letters, each once: what several sets moved is said as one. */

@@ -618,6 +618,16 @@ describe('File, Extensions', () => {
     await act(async () => setKnown(known().filter((entry) => entry.id !== 'x-broken')))
   })
 
+  it('shows the row of a file that was copied into the folder with its sentence whole, and no switch or button', async () => {
+    const copied = 'This file was copied here and is not added. A person can move it out of this folder and add it with "Add from a file".'
+    await open()
+    await act(async () => setKnown([...known(), { id: 'x-ledger', extension: null, fault: copied }]))
+    await drawn()
+    expect(text('[data-extend-faulty] .xt__row')).toBe(`x-ledger${copied}`)
+    expect($('[data-extend-faulty] input, [data-extend-faulty] button')).toBe(null)
+    await act(async () => setKnown(known().filter((entry) => entry.id !== 'x-ledger')))
+  })
+
   it('adds the example by its name as a person\'s own, and shows the faults of a file that fails the door', async () => {
     await open()
     await press('.k-dialog__foot', 'Try an example: Hello')

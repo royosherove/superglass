@@ -22,7 +22,7 @@ stream and turns its events into signals. A monitor watches for one condition an
 - To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
 - A trigger here usually goes with: Agent (`agent`), Guardrail (`guardrail`). An Event stream here usually goes with: Listener (`listener`).
-- Packs with shapes of the same category: [Azure services](../azure/README.md).
+- Packs with shapes of the same category: [Azure services](../azure/README.md), [Google Cloud services](../gcp/README.md).
 - A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 

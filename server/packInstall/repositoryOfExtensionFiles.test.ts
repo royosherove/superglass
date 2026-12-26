@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ARCHIVE_SAYS } from '../../src/extend/packs/archive'
 import { CARD_SAYS } from '../../src/extend/packs/card'
-import { readPackAddresses } from '../../src/extend/packs/source'
+import { SAYS_MOST } from '../../src/extend/packs/install'
+import { readPackAddresses, SOURCE_MOST } from '../../src/extend/packs/source'
+import type { PackDownload } from '../../src/extend/packs/source'
 import { fileEndsRead } from '../../src/model/fileEnds'
 import { NAME } from '../../src/name.mjs'
 import { repositoryZip, TOP, zipOfEntries } from '../../src/solid/model/testing/repositoryZip'
@@ -9,7 +11,7 @@ import type { Held } from '../../src/solid/model/testing/repositoryZip'
 import { ZIP_LIMITS } from '../../src/solid/model/zip'
 import { startStandIn } from '../outsideStandIn'
 import type { StandIn } from '../outsideStandIn'
-import { lookAtAddress } from './lookAddress'
+import { lookAtAddress, noPackSaid } from './lookAddress'
 import type { AddressLook } from './lookAddress'
 import { HELLO } from './testing/laid'
 import { treeOf } from './testing/trees'
@@ -29,6 +31,13 @@ const [END, EARLIER_END] = fileEndsRead('extension')
 const VIEW = '{ "format": "made-up", "content": "never read" }'
 const TODAY = (address: string): string => `The repository harbour/gauges holds no pack at its top, in a folder there or in a folder of its folder "packs": write the pack's folder, ${address}.`
 const never = new AbortController().signal
+/** The address of a repository as the reader of addresses takes it. */
+function addressRead(typed: string): PackDownload {
+  const download = readPackAddresses([typed])
+  if ('refused' in download) throw new Error('not the address of a repository')
+  return download
+}
+const HARBOUR = addressRead('harbour/gauges')
 let standIn: StandIn
 
 beforeAll(async () => {
@@ -49,9 +58,7 @@ async function serveZip(zip: Blob): Promise<void> {
 }
 
 async function look(typed: string): Promise<AddressLook> {
-  const download = readPackAddresses([typed])
-  if ('refused' in download) throw new Error('not the address of a repository')
-  return lookAtAddress(download, never)
+  return lookAtAddress(addressRead(typed), never)
 }
 
 /** What a look says of a repository that holds this, at an address that names no folder. */
@@ -81,7 +88,7 @@ function fromTheMenu(sentence: string): string {
 
 describe('a repository whose top holds files of extensions and no pack', () => {
   it('says how many lie at its top and how each is added, at an address with a branch and at one without', async () => {
-    const two = `The repository harbour/gauges holds 2 extension files at its top and no pack: download each from GitHub, then add it with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>. For a pack in a deeper folder, write owner/repo/<folder>.`
+    const two = `The repository harbour/gauges holds 2 extension files at its top and no pack: a person downloads each from GitHub and adds it with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>. For a pack in a deeper folder, write owner/repo/<folder>.`
     const holds = { 'README.md': 'a page', [`tolls${END}`]: VIEW, [`queues${EARLIER_END}`]: VIEW, views: files(['gates']) }
     expect(await lookOf(holds)).toEqual({ refused: 'no-pack', said: two })
     expect(await lookOf(holds, 'harbour/gauges@main')).toEqual({ refused: 'no-pack', said: two })
@@ -90,8 +97,16 @@ describe('a repository whose top holds files of extensions and no pack', () => {
 
   it('says one file in the singular', async () => {
     expect(await saidOf({ 'README.md': 'a page', ...files(['tolls']) })).toBe(
-      `The repository harbour/gauges holds 1 extension file at its top and no pack: download it from GitHub, then add it with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>. For a pack in a deeper folder, write owner/repo/<folder>.`,
+      `The repository harbour/gauges holds 1 extension file at its top and no pack: a person downloads it from GitHub and adds it with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>. For a pack in a deeper folder, write owner/repo/<folder>.`,
     )
+  })
+
+  it.each([1, 2, 4095])('says who adds a file and how, and begins no clause with a bare verb: %i', (many) => {
+    const said = noPackSaid(HARBOUR, many)
+    expect(said.slice(said.indexOf(': ') + 2)).toMatch(/^a person downloads (it|each) from GitHub and adds it with /)
+    const clauses = said.split(/[:.,] /)
+    expect(clauses.length).toBeGreaterThan(4)
+    expect(clauses.filter((clause) => /^(download|add)\b/i.test(clause))).toEqual([])
   })
 
   it('says after it how a pack in a deeper folder is written, in fixed words that hold no name of the repository', async () => {
@@ -148,6 +163,55 @@ describe('what such files beside a pack do not turn', () => {
     expect(await lookOf(neither)).toEqual({ refused: 'no-pack', said: TODAY('harbour/gauges/<folder>') })
     expect(await lookOf(neither, 'harbour/gauges@main')).toEqual({ refused: 'no-pack', said: TODAY('harbour/gauges/<folder>@main') })
   })
+})
+
+describe('the sentence of a repository that holds neither, at every length of its names', () => {
+  const OWNER = 'o'.repeat(39)
+  const REPO = 'r'.repeat(100)
+  /** The sentence with the address to write said back: the one of every address that fits the page. */
+  const saidBack = (download: PackDownload): string =>
+    `The repository ${download.owner}/${download.repo} holds no pack at its top, in a folder there or in a folder of its folder "packs": write the pack's folder, ${download.owner}/${download.repo}/<folder>${download.ref === null ? '' : `@${download.ref}`}.`
+  /** A branch of one letter that no fixed word of the sentence holds, as long as an address of the most letters leaves room for. */
+  const branchFor = (repository: string): string => 'q'.repeat(SOURCE_MOST - repository.length - 1)
+
+  it('says the address in fixed words at the longest owner and name, with a branch and without one, inside the letters that the page takes', () => {
+    const fixed = (end: string): string => `The repository ${OWNER}/${REPO} holds no pack at its top, in a folder there or in a folder of its folder "packs": write the pack's folder, owner/repo/<folder>${end}.`
+    const bare = noPackSaid(addressRead(`${OWNER}/${REPO}`))
+    const branched = noPackSaid(addressRead(`${OWNER}/${REPO}@${branchFor(`${OWNER}/${REPO}`)}`))
+    expect(bare).toBe(fixed(''))
+    expect(branched).toBe(fixed('@branch'))
+    expect([bare.length, branched.length]).toEqual([283, 290])
+    expect(branched).not.toContain('q')
+    expect(Math.max(bare.length, branched.length)).toBeLessThanOrEqual(SAYS_MOST)
+    expect(SAYS_MOST).toBe(400)
+  })
+
+  it(
+    'never leaves the letters that the page takes, and says the address back wherever that fits',
+    () => {
+      let back = 0
+      let fixed = 0
+      for (let owner = 1; owner <= OWNER.length; owner += 1) {
+        for (let repo = 1; repo <= REPO.length; repo += 1) {
+          const repository = `${OWNER.slice(0, owner)}/${REPO.slice(0, repo)}`
+          for (const typed of [repository, `${repository}@${branchFor(repository)}`]) {
+            const download = addressRead(typed)
+            const said = noPackSaid(download)
+            if (said.length > SAYS_MOST) throw new Error(`${said.length} letters at ${typed}`)
+            if (saidBack(download).length <= SAYS_MOST) {
+              if (said !== saidBack(download)) throw new Error(`not said back at ${typed}`)
+              back += 1
+            } else {
+              if (!said.endsWith(`, owner/repo/<folder>${download.ref === null ? '' : '@branch'}.`) || said.split(repository).length !== 2) throw new Error(`not in fixed words at ${typed}`)
+              fixed += 1
+            }
+          }
+        }
+      }
+      expect([back, fixed]).toEqual([5666, 2134])
+    },
+    120_000,
+  )
 })
 
 describe('the most that a repository can hold', () => {

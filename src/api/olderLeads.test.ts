@@ -102,6 +102,31 @@ const LED_BEFORE_THE_FOURTH_SET_OF_AZURE: readonly (readonly [typed: string, fir
   ['deploys', 'aws-elastic-beanstalk', 'azure-machine-learning'],
 ]
 
+/**
+ * Sixteen typings that find one of the four shapes of the third set of the pack "Google Cloud services", at least one for each, with what the search
+ * listed first before they came and where the shape stands now: right under it, or under the shapes that are found alike.
+ */
+const LED_BEFORE_THE_THIRD_SET_OF_GOOGLE_CLOUD: readonly (readonly string[])[] = [
+  // A general shape or a shape of another pack, found by its name, by an everyday word or by its hint.
+  ['cloud tasks', 'open-factory-foreman', 'gcp-cloud-tasks'],
+  ['tasks', 'task-board', 'gcp-cloud-tasks'],
+  ['task', 'task-item', 'task-board', 'gcp-cloud-tasks'],
+  ['queue task', 'work-queue', 'gcp-cloud-tasks'],
+  ['task waits', 'open-factory-gate', 'gcp-cloud-tasks'],
+  ['schedule', 'schedule', 'gcp-cloud-scheduler'],
+  ['times', 'schedule', 'gcp-cloud-scheduler'],
+  ['calls a service', 'identity', 'gcp-cloud-scheduler'],
+  ['workflow', 'durable-workflow', 'cloudflare-workflows', 'gcp-workflows'],
+  ['call services', 'identity', 'gcp-workflows'],
+  ['quotas', 'llm-gateway', 'gcp-apigee'],
+  ['every call', 'agent-session', 'gcp-apigee'],
+  // A shape of another maker or a service of AWS.
+  ['workflows', 'cloudflare-workflows', 'gcp-workflows'],
+  ['scheduler', 'aws-parallel-computing-service', 'gcp-cloud-scheduler'],
+  ['apis', 'azure-api-management', 'gcp-apigee'],
+  ['api keys', 'azure-api-management', 'gcp-apigee'],
+]
+
 describe('a search of the catalogue that finds a shape of a maker that came later', () => {
   it('lists first what it listed first before the shape came, and the shape right under it', () => {
     expect(LED_BEFORE.map(([typed]) => [typed, ...firstTwo(typed)])).toEqual(LED_BEFORE)
@@ -115,6 +140,17 @@ describe('a search of the catalogue that finds a shape of a maker that came late
 
   it('lists a shape of the fourth set of Azure services right under what it listed first before the shape came', () => {
     expect(LED_BEFORE_THE_FOURTH_SET_OF_AZURE.map(([typed]) => [typed, ...firstTwo(typed)])).toEqual(LED_BEFORE_THE_FOURTH_SET_OF_AZURE)
+  })
+
+  it('lists a shape of the third set of Google Cloud services under what it listed first before the shape came', () => {
+    const listed = LED_BEFORE_THE_THIRD_SET_OF_GOOGLE_CLOUD.map(([typed, ...shapes]) => [typed, ...findConcepts(typed).slice(0, shapes.length).map((concept) => concept.id)])
+    expect(listed).toEqual(LED_BEFORE_THE_THIRD_SET_OF_GOOGLE_CLOUD)
+  })
+
+  it('leads with Google Cloud Workflows where the typing names its maker, and with Cloudflare Workflows where the typing names that maker or none', () => {
+    expect(['google workflows', 'gcp workflows', 'google cloud workflows'].map((typed) => firstTwo(typed))).toEqual(Array(3).fill(['gcp-workflows', 'cloudflare-workflows']))
+    expect([firstTwo('cloudflare workflows')[0], firstTwo('workflows')]).toEqual(['cloudflare-workflows', ['cloudflare-workflows', 'gcp-workflows']])
+    expect([firstTwo('apigee'), firstTwo('cloud scheduler')[0]]).toEqual([['gcp-apigee'], 'gcp-cloud-scheduler'])
   })
 
   it('leads with a shape of that set where the typing names its maker, and with no shape of another maker that bears the same label', () => {

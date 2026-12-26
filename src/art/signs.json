@@ -381,6 +381,10 @@
   "gcp-memorystore": { "glyph": "repeat", "why": "what was asked once is answered again" },
   "gcp-dataflow": { "glyph": "git-branch", "why": "steps that branch and join again" },
   "gcp-dataproc": { "glyph": "drill", "why": "works through very large sets of data" },
+  "gcp-cloud-tasks": { "glyph": "clipboard-check", "why": "a task ticked off when its worker has done it" },
+  "gcp-cloud-scheduler": { "glyph": "alarm-clock", "why": "rings at the time that was set" },
+  "gcp-workflows": { "glyph": "rotate-ccw", "why": "a step that failed is tried again" },
+  "gcp-apigee": { "glyph": "gavel", "why": "a rule laid on every call" },
 
   "net-router": { "glyph": "route", "why": "a way picked from one network to another" },
   "net-switch": { "glyph": "arrow-right-left", "why": "traffic passed both ways between the devices on its cables" },

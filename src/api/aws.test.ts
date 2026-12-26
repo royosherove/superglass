@@ -195,10 +195,10 @@ describe('a search looks through the catalogue and AWS\'s set, and who leads is 
     const bedrock = ids(findConcepts('bedrock'))
     expect(bedrock.slice(0, 3)).toEqual(['bedrock', 'llm-inference', 'inference-endpoint'])
     expect(bedrock.slice(3, 6)).toEqual(['aws-bedrock-agents', 'aws-bedrock-knowledge-bases', 'aws-bedrock-guardrails'])
-    // "queue": the catalogue's four, as before, then the C4 model's, Cloudflare's and Azure's two; AWS SQS follows.
+    // "queue": the catalogue's four, as before, then the C4 model's, Cloudflare's, Azure's two and Google Cloud Tasks; AWS SQS follows.
     const queue = ids(findConcepts('queue'))
-    expect(queue.slice(0, 8)).toEqual(['event-message', 'merge-queue', 'work-queue', 'queue', 'c4-queue', 'cloudflare-queues', 'azure-queue-storage', 'azure-service-bus'])
-    expect(queue.indexOf('aws-simple-queue-service')).toBe(8)
+    expect(queue.slice(0, 9)).toEqual(['event-message', 'merge-queue', 'work-queue', 'queue', 'c4-queue', 'cloudflare-queues', 'azure-queue-storage', 'azure-service-bus', 'gcp-cloud-tasks'])
+    expect(queue.indexOf('aws-simple-queue-service')).toBe(9)
     // "claude": the four Claude concepts, Claude Code and Claude Desktop first, then the two that name a product.
     expect(ids(findConcepts('claude')).slice(0, 4)).toEqual(['claude-code', 'claude-desktop', 'claude-duet', 'claude-platform'])
     expect(ids(findConcepts('kiro')).slice(0, 9)).toEqual(['kiro-ide', 'kiro-cli', 'kiro-web', 'kiro-mobile', 'kiro-crew', 'kiro-vscode', 'kiro-acp', 'kiro-headless', 'kiro-power'])

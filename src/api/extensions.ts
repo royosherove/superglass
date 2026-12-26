@@ -361,15 +361,17 @@ function notMadeByToolsSaid(): string[] {
 }
 
 /**
- * Everything there is, as text: the kinds, what is built in, what is added, what is offered, what was taken out;
- * and, for an agent, what the tools do not make.
+ * Everything there is, as text: the kinds, what is built in, what is added, what is offered, the files of the
+ * folder that are not read (under the heading that the page gives them), what was taken out; and, for an agent,
+ * what the tools do not make.
  */
 function listingText(listing: ExtensionListing, voice: Voice): string {
   const kindLines = listing.kinds.map((kind) => `- ${kind.id}: ${kind.about} A person would say: "${kind.ask}". ${contractWay(kind, voice)}`)
   const builtIn = listing.kinds.map((kind) => `- ${kind.plural}: ${listing.builtIn.filter((member) => member.kind === kind.id).map((member) => `${member.name} (${member.id})`).join(', ')}`)
   const section = (title: string, lines: readonly string[]): string[] => (lines.length > 0 ? ['', title, ...lines] : [])
   const rows = (of: readonly ExtensionRow[]): string[] => of.map((row) => rowSaid(row, listing))
-  const added = listing.extensions.filter((row) => row.accepted || row.fault)
+  const added = listing.extensions.filter((row) => row.accepted)
+  const notRead = listing.extensions.filter((row) => row.fault)
   const offered = listing.extensions.filter((row) => !row.accepted && !row.fault)
   const elsewhere = voice === 'tool' ? notMadeByToolsSaid() : []
   return [
@@ -381,6 +383,7 @@ function listingText(listing: ExtensionListing, voice: Voice): string {
     ...section('Added:', rows(added)),
     ...section('Offered (each waits for the person\'s button on its card, and shows nowhere until then):', rows(offered)),
     ...(listing.extensions.length === 0 ? ['', 'Nothing is added and nothing is offered.'] : []),
+    ...section('Files that could not be read:', rows(notRead)),
     ...section(`Taken out (${THE_WAY_BACK[voice]}):`, listing.takenOut.map((gone) => goneSaid(gone, listing))),
     ...(elsewhere.length > 0 ? ['', ...elsewhere] : []),
   ].join('\n')

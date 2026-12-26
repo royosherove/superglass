@@ -8,7 +8,7 @@ import { isRecord, showBare, showLines } from '../src/api/fields'
 import { registerBuiltInKinds } from '../src/extend/builtInKinds'
 import { takeIconSetsHere } from '../src/extend/icons/here'
 import { iconsKind } from '../src/extend/icons/kind'
-import { isExtensionId, parseExtension, serializeExtension } from '../src/extend/format'
+import { isExtensionId, parseExtension, serializeExtension, textAsJson } from '../src/extend/format'
 import type { Extension } from '../src/extend/format'
 import { kinds, workOf } from '../src/extend/kinds'
 import { lookBeforeKnown, setKnown } from '../src/extend/known'
@@ -65,10 +65,21 @@ function idOfFile(name: string): string | undefined {
   return name.startsWith('.') ? undefined : fileNameParts('extension', name)?.stem
 }
 
+/** The stamps that the shelf writes into a file that it keeps. */
+const STAMPS = ['by', 'made', 'changed', 'accepted', 'on'] as const
+
+/** Whether a text that is not read as a kept file was never added: it holds no stamp of the shelf, and the door takes it as a file that is sent. */
+function neverAdded(text: string): boolean {
+  const held = textAsJson(text)
+  if (!('value' in held) || !isRecord(held.value)) return false
+  const said = held.value
+  return STAMPS.every((stamp) => !Object.hasOwn(said, stamp)) && parseExtension(text).ok
+}
+
 /** What a kept file's text is, under the id its name gives: null for a file whose name is not its id. */
 function entryOf(id: string, text: string): Known | null {
   const read = parseExtension(text, { kept: true })
-  if (!read.ok) return { id, extension: null, fault: read.problems[0] }
+  if (!read.ok) return { id, extension: null, fault: neverAdded(text) ? COPIED_NOT_ADDED : read.problems[0] }
   return read.extension.id === id ? { id, extension: read.extension } : null
 }
 
@@ -80,6 +91,12 @@ function byArrival(a: Known, b: Known): number {
 
 /** What the keeper answers where the folder cannot take a file: the machine's own error and path stay out of it. */
 const CANNOT_WRITE = `This workspace cannot keep extensions: "${EXTENSIONS_FOLDER}" in its folder cannot be written to. Make it a folder that this server may write to, then send this again.`
+
+/**
+ * What is said of a file that a person copied into the folder: the shelf never wrote it, and a put over it is
+ * refused. A tool reads this sentence as the page does, so it says who can move the file out and add it.
+ */
+const COPIED_NOT_ADDED = 'This file was copied here and is not added. A person can move it out of this folder and add it with "Add from a file".'
 
 /**
  * What is said of an id that has more than one file in the folder: its files by their names, each as `showBare`

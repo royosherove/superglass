@@ -134,4 +134,23 @@ describe('a shape of a copied pack that bears the name of a shape of the app', (
       layCopiedConcepts([])
     }
   })
+
+  it('is drawn as its own file says where it bears the name of a service of Google Cloud that the app has a shape for since its third set', () => {
+    const lists = { kinds: Object.keys(KINDS) as ShapeKind[], groups: CONCEPT_GROUPS, hasGlyph: () => false }
+    const own = readCopiedShape('steps', JSON.stringify({ name: 'Google Cloud Workflows', hint: 'The steps of a landing as the harbour team draws them', group: 'Tools', kind: 'hexagon' }), lists)
+    if (!own.ok) throw new Error(`The file was refused: ${own.faults.join(' ')}`)
+    const id = copiedShapeId('harbour', 'steps') ?? ''
+    layCopiedConcepts([{ ...own.shape, id }])
+    try {
+      const doc = createDocument()
+      const node = createNode({ layerId: doc.groundLayerId, concept: id })
+      expect(node).toMatchObject({ kind: 'hexagon', concept: id })
+      doc.nodes[node.id] = node
+      const again = parseDocument(JSON.parse(JSON.stringify(doc)))
+      expect([again.doc.nodes[node.id].concept, again.doc.nodes[node.id].kind, again.warnings]).toEqual([id, 'hexagon', []])
+      expect([conceptById(id)?.group, conceptById('gcp-workflows')?.group]).toEqual(['Tools', 'Workflows'])
+    } finally {
+      layCopiedConcepts([])
+    }
+  })
 })

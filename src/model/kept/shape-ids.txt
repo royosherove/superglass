@@ -466,6 +466,10 @@ azure-application-insights
 azure-log-analytics
 azure-foundry
 azure-machine-learning
+gcp-cloud-tasks
+gcp-cloud-scheduler
+gcp-workflows
+gcp-apigee
 aws-bedrock-agents
 aws-bedrock-knowledge-bases
 aws-bedrock-guardrails

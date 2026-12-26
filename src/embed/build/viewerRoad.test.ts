@@ -111,6 +111,10 @@ describe('the road of the viewer through the sources', () => {
     expect(road).toEqual(expect.arrayContaining(OF_A_RUN.map((file) => SWAPPED_OUT[file])))
     expect(road.filter((file) => OF_A_RUN.includes(file))).toEqual([])
   })
+
+  it('takes no source file of the folder of the monospace font: the table of the outlines of its signs is no part of a viewer', () => {
+    expect(road.filter((file) => file.startsWith('src/assets/fonts/dejavu-sans-mono/'))).toEqual([])
+  })
 })
 
 describe('a text of the stage that names an example', () => {

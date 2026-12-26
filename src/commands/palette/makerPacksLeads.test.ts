@@ -247,6 +247,23 @@ const STILL_LEADS_IN_THE_LIBRARY: Record<string, string> = {
   documents: 'context-graph',
   schedule: 'schedule',
   queries: 'gcp-bigquery',
+  workflows: 'cloudflare-workflows',
+  task: 'task-item',
+  tasks: 'work-queue',
+  apis: 'azure-api-management',
+  rules: 'steering',
+  keys: 'llm-gateway',
+  quotas: 'llm-gateway',
+  waits: 'ask-person',
+  call: 'tool-call',
+  called: 'cloudflare-workers-ai',
+  times: 'schedule',
+  carries: 'azure-event-grid',
+  handles: 'threat-process',
+  manages: 'databricks-managed-table',
+  happens: 'decision-model',
+  again: 'reflection',
+  every: 'agent-session',
 }
 
 describe('the Library with the shapes of a cloud maker’s services', () => {

@@ -68,8 +68,8 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   and custom agents.
 - [Flow](flow/README.md) (`flow`, 8 shapes): Shapes for any process: steps by people, systems, automation or an AI agent, a decision, a result and a linked
   diagram.
-- [Google Cloud services](gcp/README.md) (`gcp`, 22 shapes): Google Cloud's services as shapes drawn by Superglass: code, where it keeps things and what stands
-  in front.
+- [Google Cloud services](gcp/README.md) (`gcp`, 26 shapes): Google Cloud's services as shapes drawn by Superglass: code, data, tasks, schedules, steps and what
+  stands in front.
 - [Harnesses](harnesses/README.md) (`harnesses`, 13 shapes): The programs that an agent runs in: named products for the terminal, the desktop and the editor,
   and general ones.
 - [Identity parts](identity-parts/README.md) (`identity-parts`, 4 shapes): The parts of who may do what as shapes: a role, a token, a permission and a group.

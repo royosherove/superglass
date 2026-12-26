@@ -17,14 +17,53 @@ const BY_LABEL: ReadonlyArray<[icon: string, shape: string]> = [
   ['dataproc', 'gcp-dataproc'],
 ]
 
+/** The four services of the third set, each with the names of icons that say the words of its label and of its name, with and without the word of the maker. */
+const BY_NAME_OF_THE_THIRD_SET: ReadonlyArray<readonly [shape: string, ...icons: string[]]> = [
+  ['gcp-cloud-tasks', 'cloud_tasks', 'google_cloud_tasks'],
+  ['gcp-cloud-scheduler', 'cloud_scheduler', 'google_cloud_scheduler'],
+  ['gcp-workflows', 'workflows', 'cloud_workflows', 'google_workflows', 'google_cloud_workflows'],
+  ['gcp-apigee', 'apigee', 'cloud_apigee', 'google_cloud_apigee'],
+]
+
 const gcp = (name: string): string | undefined => ourShapeOf(`mxgraph.gcp2.${name}`)
 
 describe('an icon of draw.io’s Google Cloud set that is named by a service of the pack Google Cloud services', () => {
-  it('opens as the shape of that service for each of ten labels, written with the words of its name in front too', () => {
+  it('opens as the shape of that service for each of ten labels, written with the words of its name in front too, and for each of the four of the third set by the words of its label and of its name', () => {
     for (const [icon, shape] of BY_LABEL) {
       expect(conceptById(shape)?.id, shape).toBe(shape)
       expect([gcp(icon), gcp(`cloud_${icon}`), gcp(`google_cloud_${icon}`)], icon).toEqual([shape, shape, shape])
     }
+    for (const [shape, ...icons] of BY_NAME_OF_THE_THIRD_SET) {
+      expect(conceptById(shape)?.id, shape).toBe(shape)
+      expect(icons.map(gcp), shape).toEqual(icons.map(() => shape))
+    }
+  })
+
+  it('opens as Cloud Tasks and as Cloud Scheduler whatever the order of the words, their case and the marks between them', () => {
+    expect(['Tasks-Cloud', 'SCHEDULER.cloud'].map(gcp)).toEqual(['gcp-cloud-tasks', 'gcp-cloud-scheduler'])
+  })
+
+  it('finds no shape where an icon says tasks, task, scheduler, schedule or workflow alone, and opens gateway, queue and api_gateway as the general shapes, as before', () => {
+    expect(['tasks', 'task', 'scheduler', 'schedule', 'workflow'].map(gcp).filter((shape) => shape !== undefined)).toEqual([])
+    expect(['gateway', 'queue', 'api_gateway'].map(gcp)).toEqual(['gateway', 'queue', 'gateway'])
+  })
+
+  it('finds no shape, as before, where an icon of another set or of no set says workflows, cloud_tasks, cloud_scheduler or apigee', () => {
+    const icons = ['mxgraph.aws4.workflows', 'mxgraph.azure.workflows', 'workflows', 'mxgraph.aws4.cloud_tasks', 'cloud_tasks', 'mxgraph.azure.cloud_scheduler', 'cloud_scheduler', 'mxgraph.aws4.apigee', 'apigee']
+    expect(icons.map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])
+  })
+
+  it('opens a file whose icons say cloud_tasks, cloud_scheduler, workflows and apigee with as many shapes and lines as it has, each icon as the shape of its service', async () => {
+    const icons = ['cloud_tasks', 'cloud_scheduler', 'workflows', 'apigee']
+    const cells = icons.map((icon, at) => cell(`id="s${at}" value="Quay ${at}" style="shape=mxgraph.gcp2.${icon};" vertex="1" parent="1"`, geometry(200 * at, 0, 78, 78)))
+    const { nodes, edges } = await opened(drawn(...cells, arrow('l0', 's0', 's1'), arrow('l1', 's2', 's3')))
+    expect([nodes.length, edges.length]).toEqual([4, 2])
+    expect(nodes.map((node) => [node.label, node.concept])).toEqual([
+      ['Quay 0', 'gcp-cloud-tasks'],
+      ['Quay 1', 'gcp-cloud-scheduler'],
+      ['Quay 2', 'gcp-workflows'],
+      ['Quay 3', 'gcp-apigee'],
+    ])
   })
 
   it('opens as that shape whatever the order of the words, their case and the marks between them', () => {

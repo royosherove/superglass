@@ -240,6 +240,10 @@ describe('a concept that not every set has drawn yet', () => {
       'azure-log-analytics wears monitoring',
       'azure-foundry wears bedrock',
       'azure-machine-learning wears inference-endpoint',
+      'gcp-cloud-tasks wears queue',
+      'gcp-cloud-scheduler wears event-message',
+      'gcp-workflows wears code-step',
+      'gcp-apigee wears gateway',
     ])
     const inFolders = builtInFolderConcepts().map((concept) => concept.id)
     for (const concept of WEARERS) {

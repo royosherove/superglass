@@ -137,7 +137,7 @@ describe('the two families of the AI factory (the core, section 6)', () => {
   })
 
   it('hold the concepts the design gives them', () => {
-    expect(ids('Workflows').toSorted()).toEqual(['agent-step', 'azure-logic-apps', 'batch', 'cloudflare-workflows', 'code-step', 'durable-workflow', 'join', 'wait'])
+    expect(ids('Workflows').toSorted()).toEqual(['agent-step', 'azure-logic-apps', 'batch', 'cloudflare-workflows', 'code-step', 'durable-workflow', 'gcp-workflows', 'join', 'wait'])
     expect(ids('Access and safety').toSorted()).toEqual([
       'access-policy',
       'audit-log',
@@ -171,7 +171,7 @@ describe('the two families of the AI factory (the core, section 6)', () => {
     expect(signatureConcept(workflows).id).toBe('agent-step')
     expect(signatureConcept(access).id).toBe('access-policy')
     expect(familyTooltip(workflows, signatureConcept(workflows))).toBe(
-      'Workflows. Click to add Agent step. Hold, right-click or press Right for all 8',
+      'Workflows. Click to add Agent step. Hold, right-click or press Right for all 9',
     )
     expect(familyTooltip(access, signatureConcept(access))).toBe(
       'Access and safety. Click to add Access policy. Hold, right-click or press Right for all 23',

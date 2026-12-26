@@ -1,5 +1,6 @@
 import { ARCHIVE_SAYS } from '../../src/extend/packs/archive'
 import type { ArchiveRefusal } from '../../src/extend/packs/archive'
+import { SAYS_MOST } from '../../src/extend/packs/install'
 import { counted } from '../../src/extend/packs/leftSays'
 import { folderOf } from '../../src/extend/packs/source'
 import type { PackDownload } from '../../src/extend/packs/source'
@@ -52,6 +53,24 @@ const WHERE_A_SLASH = 'Where the name of a branch has a slash in it, write owner
 /** Names in one sentence: "a", "b" and "c". */
 const inMarks = (names: readonly string[]): string => [names.slice(0, -1).map((name) => `"${name}"`).join(', '), `"${names.at(-1)}"`].filter((part) => part !== '').join(' and ')
 
+/** How the address of a pack's folder is written, in fixed words that hold no name of a repository. */
+const A_FOLDER = 'owner/repo/<folder>'
+
+/**
+ * What is said of a repository that holds no pack. Where its top holds files of extensions, the sentence says how
+ * many, who adds each and how, and in fixed words how a folder is written. Where it holds none, the address to
+ * write is said back; with names so long that the sentence would leave the letters that the page takes of it
+ * (`SAYS_MOST`), the address is said in fixed words too.
+ */
+export function noPackSaid(download: PackDownload, extensionFiles = 0): string {
+  const holds = `The repository ${repositoryOf(download)} holds`
+  if (extensionFiles > 0)
+    return `${holds} ${counted(extensionFiles, 'extension file')} at its top and no pack: a person downloads ${extensionFiles === 1 ? 'it' : 'each'} from GitHub and adds it with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>. For a pack in a deeper folder, write ${A_FOLDER}.`
+  const toWrite = (address: string): string => `${holds} no pack at its top, in a folder there or in a folder of its folder "packs": write the pack's folder, ${address}.`
+  const saidBack = toWrite(addressOf(download, '<folder>'))
+  return saidBack.length <= SAYS_MOST ? saidBack : toWrite(`${A_FOLDER}${download.ref === null ? '' : '@branch'}`)
+}
+
 /** Each refusal that is not the zip reader's own, in one sentence for the person who asked, with what to do next. */
 const DOWNLOAD_SAYS = {
   'not-reached': `GitHub was not reached, or did not answer whole within ${ZIP_AT_MOST_MS / 1000} seconds. Check your connection and try again.`,
@@ -68,11 +87,7 @@ const DOWNLOAD_SAYS = {
   'too-many-pieces': 'GitHub sent the file in too many small pieces, so the download was stopped. Try again.',
   missing: (download: PackDownload, folders: readonly string[]): string =>
     `The repository ${repositoryOf(download)} has no ${folders.length === 1 ? 'folder' : 'folders'} ${inMarks(folders)}${download.ref === null ? '' : ` at ${download.ref}`}. Check the ${folders.length === 1 ? 'folder\'s name' : 'folders\' names'} on GitHub. ${WHERE_A_SLASH}`,
-  // Where the top holds files of extensions and no pack, the sentence says how many, how each is added, and in fixed words how a folder is written.
-  'no-pack': (download: PackDownload, extensionFiles = 0): string =>
-    extensionFiles > 0
-      ? `The repository ${repositoryOf(download)} holds ${counted(extensionFiles, 'extension file')} at its top and no pack: download ${extensionFiles === 1 ? 'it' : 'each'} from GitHub, then add it with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>. For a pack in a deeper folder, write owner/repo/<folder>.`
-      : `The repository ${repositoryOf(download)} holds no pack at its top, in a folder there or in a folder of its folder "packs": write the pack's folder, ${addressOf(download, '<folder>')}.`,
+  'no-pack': noPackSaid,
   'no-id': (download: PackDownload): string => `The repository ${repositoryOf(download)} is one pack and would be installed under its own name, but the id of a pack begins with a letter or a digit, so nothing was installed.`,
   'other-commit': (sent: string, named: string): string => `GitHub sent the commit ${sent}, not the commit ${named} that the address names, so nothing was installed.`,
 } as const

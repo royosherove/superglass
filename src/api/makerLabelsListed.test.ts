@@ -133,12 +133,20 @@ const LISTED: readonly (readonly [typed: string, ...shapes: string[]])[] = [
   ['gcp dataflow', 'gcp-dataflow', 'gcp-cloud-run', 'gcp-cloud-run-functions'],
   ['dataproc', 'gcp-dataproc'],
   ['gcp dataproc', 'gcp-dataproc', 'gcp-cloud-run', 'gcp-cloud-run-functions'],
+  ['cloud tasks', 'open-factory-foreman', 'gcp-cloud-tasks', 'aws-connect'],
+  ['gcp cloud tasks', 'gcp-cloud-tasks', 'gcp-cloud-run', 'gcp-cloud-run-functions'],
+  ['cloud scheduler', 'gcp-cloud-scheduler', 'cloud-session', 'computer'],
+  ['gcp cloud scheduler', 'gcp-cloud-scheduler', 'gcp-cloud-run', 'gcp-cloud-run-functions'],
+  ['workflows', 'cloudflare-workflows', 'gcp-workflows', 'agent-step'],
+  ['gcp workflows', 'gcp-workflows', 'cloudflare-workflows', 'gcp-cloud-run'],
+  ['apigee', 'gcp-apigee'],
+  ['gcp apigee', 'gcp-apigee', 'gcp-cloud-run', 'gcp-cloud-run-functions'],
 ]
 
 describe('a search of the catalogue for the label of a service of Azure or of Google Cloud', () => {
-  // 126 searches of the whole catalogue: the row counts work, so its bound is its own.
-  it('lists the same shapes first, second and third for each of the 126 typings', () => {
-    expect(LISTED).toHaveLength(126)
+  // 134 searches of the whole catalogue: the row counts work, so its bound is its own.
+  it('lists the same shapes first, second and third for each of the 134 typings', () => {
+    expect(LISTED).toHaveLength(134)
     expect(LISTED.map(([typed]) => [typed, ...findConcepts(typed).slice(0, 3).map((concept) => concept.id)])).toEqual(LISTED)
   }, 140_000)
 })

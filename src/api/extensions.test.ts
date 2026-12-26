@@ -429,7 +429,7 @@ describe('what there is, as text', () => {
     const port: ExtensionsPort = { ...portOn(new MemoryShelf()), list: async () => listingOf([notRead], []) }
     const lines = (await getExtensions(port, {}, 'tool')).text.split('\n')
     const ending = (await getExtensions(portOn(new MemoryShelf()), {}, 'tool')).text.split('\n').slice(-3)
-    expect(lines.slice(lines.indexOf('Added:') + 1)).toEqual([`- ${said}: its file is not read. It does not pass the door.`, ...ending])
+    expect(lines.slice(lines.indexOf('Files that could not be read:') + 1)).toEqual([`- ${said}: its file is not read. It does not pass the door.`, ...ending])
   })
 
   /** A kind that holds half of a pair, a soft hyphen, a word joiner and a tag letter, made from their numbers. */
@@ -446,7 +446,30 @@ describe('what there is, as text', () => {
     expect(listingOf([notRead], []).extensions[0].fault).toBe(fault)
     const port: ExtensionsPort = { ...portOn(new MemoryShelf()), list: async () => listingOf([notRead], []) }
     const lines = (await getExtensions(port, {}, 'tool')).text.split('\n')
-    expect(lines[lines.indexOf('Added:') + 1]).toBe(`- x-costs: its file is not read. ${fault}`)
+    expect(lines[lines.indexOf('Files that could not be read:') + 1]).toBe(`- x-costs: its file is not read. ${fault}`)
+  })
+
+  it('lists a file that was copied into the folder under a heading of its own, after what is added, to a tool and to the terminal', async () => {
+    const copied = 'This file was copied here and is not added. A person can move it out of this folder and add it with "Add from a file".'
+    const shelf = new MemoryShelf()
+    shelf.put(costs, 'person', { accept: true })
+    const port: ExtensionsPort = { ...portOn(shelf), list: async () => listingOf([...shelf.list(), { id: 'x-ledger', extension: null, fault: copied }], []) }
+    for (const voice of ['tool', 'terminal'] as const) {
+      const lines = (await getExtensions(port, {}, voice)).text.split('\n')
+      const from = lines.indexOf('Added:')
+      expect(lines.slice(from, from + 5)).toEqual([
+        'Added:',
+        '- "Costs" (x-costs): a view added by a person, on. "What each shape costs in a run."',
+        '',
+        'Files that could not be read:',
+        `- x-ledger: its file is not read. ${copied}`,
+      ])
+    }
+  })
+
+  it('says nothing of what is added over a folder whose only file is not read', async () => {
+    const port: ExtensionsPort = { ...portOn(new MemoryShelf()), list: async () => listingOf([{ id: 'x-ledger', extension: null, fault: 'It does not pass the door.' }], []) }
+    expect((await getExtensions(port, {}, 'terminal')).text.split('\n')).not.toContain('Added:')
   })
 
   it('lists the fault of a file that holds no such mark to the letter: an id, a Persian word with its joiner and a sign of several parts', () => {

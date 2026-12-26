@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Tasks",
+  "label": "Cloud Tasks",
+  "hint": "A queue on Google Cloud: each task waits until a worker is called with it",
+  "like": "queue",
+  "glyph": "clipboard-check",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 5290
+}

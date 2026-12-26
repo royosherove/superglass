@@ -29,8 +29,8 @@ export const NAMED_SERVICES: ReadonlyArray<readonly [service: string, ownWord: s
  * The shapes of the packs that name one cloud maker's services (builtin/cloudflare, builtin/azure, builtin/gcp), in each pack's own order, each with the words that are its own:
  * its label, where that word typed alone found nothing before the shape came ("pages", "r2", "d1", "queues") or found a row that no word of its
  * own names ("workers", "cdn"). The other shapes have none: a label such as "KV", "DNS", "WAF" or "Tunnel" leads with what it led with, and the shape
- * follows. Eight of builtin/azure have one: "managed redis", "event hubs", "event grid", "logic apps", "expressroute", "entra id", "managed identities" and "foundry" found nothing; "Functions" found AWS Step Functions. Ten of builtin/gcp have one:
- * "firestore", "bigquery", "hyperdisk", "filestore", "spanner", "alloydb", "bigtable", "memorystore", "dataflow" and "dataproc" found nothing.
+ * follows. Eight of builtin/azure have one: "managed redis", "event hubs", "event grid", "logic apps", "expressroute", "entra id", "managed identities" and "foundry" found nothing; "Functions" found AWS Step Functions. Twelve of builtin/gcp have one:
+ * "firestore", "bigquery", "hyperdisk", "filestore", "spanner", "alloydb", "bigtable", "memorystore", "dataflow", "dataproc", "cloud scheduler" and "apigee" found nothing.
  */
 export const MAKER_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
   ['cloudflare-workers', ['workers']],
@@ -135,6 +135,10 @@ export const MAKER_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: read
   ['gcp-memorystore', ['memorystore']],
   ['gcp-dataflow', ['dataflow']],
   ['gcp-dataproc', ['dataproc']],
+  ['gcp-cloud-tasks', []],
+  ['gcp-cloud-scheduler', ['cloud scheduler']],
+  ['gcp-workflows', []],
+  ['gcp-apigee', ['apigee']],
 ]
 
 /**
@@ -146,7 +150,7 @@ export const MAKER_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: read
 export const MAKER_SETS: ReadonlyArray<readonly [pack: string, firstOfEachSet: readonly string[]]> = [
   ['cloudflare', ['cloudflare-workers', 'cloudflare-containers', 'cloudflare-registrar', 'cloudflare-workflows', 'cloudflare-client-side-security']],
   ['azure', ['azure-app-service', 'azure-virtual-machines', 'azure-managed-redis', 'azure-entra-id']],
-  ['gcp', ['gcp-cloud-run', 'gcp-app-engine']],
+  ['gcp', ['gcp-cloud-run', 'gcp-app-engine', 'gcp-cloud-tasks']],
 ]
 
 /** The pack of a maker that brings a shape, and the number of the set of that pack with which the shape came, from 1. */

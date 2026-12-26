@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Workflows",
+  "label": "Workflows",
+  "hint": "Steps on Google Cloud that call services, wait and try again",
+  "like": "code-step",
+  "glyph": "rotate-ccw",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 5310
+}

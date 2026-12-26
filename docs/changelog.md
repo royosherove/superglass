@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- An extension file (a view, a rule and the like) that could be added and that you only copied into the
+  `extensions` folder of a workspace yourself now says what to do.
+  File, Extensions, `superglass extension list` and the `get_extensions` tool list that file under
+  "Files that could not be read" and say that it was copied here and is not added: a person can move it
+  out of the folder and add it with "Add from a file". A copied file that would be refused if you added
+  it shows its own fault there instead. An extension that was added still travels with its folder.
+- Google Cloud services has four more shapes, twenty-six in all: Cloud Tasks, Cloud Scheduler,
+  Workflows and Apigee. Type "/" and a name such as Google Cloud Tasks, or open the Library by pack.
+  add-shape takes a name such as Google Cloud Scheduler, and a draw.io icon of Google Cloud named
+  cloud_tasks, cloud_scheduler, workflows or apigee opens as that shape. The shapes are our own
+  drawings.
 - Settings, Agent, Connections: every pick in the open list of voices of a speech service stops the
   sound of Hear it, also a pick of the voice that is sounding.
 - You can give a zone corner brackets in the Design tab. Select one or several zones and open Look:

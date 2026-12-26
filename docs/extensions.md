@@ -34,6 +34,10 @@ name: the app reads it, changes it and takes it out under that name. If `extensi
 endings, the app reads neither file until one is moved out or renamed: File, Extensions names both under
 "Files that could not be read". An extension is the workspace's: it shows for every diagram of that folder and
 travels with it when the folder is copied or put under version control.
+A file that could be added but that you only copied into `extensions/` yourself (it has none of the five stamps) is
+not added: File, Extensions lists it under "Files that could not be read" and says that a person can move it out
+and add it with "Add from a file". A copied file that would be refused if you added it shows its own fault there
+instead.
 The earlier states of each extension are kept under `extensions/.history/` (the last 10 of a view), so that a
 change can be put back; that folder need not go under version control.
 
@@ -291,7 +295,7 @@ An icon set is the pictures that the shapes are drawn with: `"kind": "icons", "c
                     "frames": { "Agents": "hexagon", "People": "person", "else": "square" }, "sign": "glyph" },
       "pictures": { "inbox": "<svg viewBox=\"0 0 100 100\">...</svg>" } }
 
-**Begin with a grammar.** From it the app draws a picture for every one of the 407 concepts a set can draw, those that come later too, so the set is whole in one look from under 2,000 characters. Add pictures only for the concepts the person names: a few pictures drawn by hand beside the rest are two looks in one drawing.
+**Begin with a grammar.** From it the app draws a picture for every one of the 411 concepts a set can draw, those that come later too, so the set is whole in one look from under 2,000 characters. Add pictures only for the concepts the person names: a few pictures drawn by hand beside the rest are two looks in one drawing.
 
 ### The grammar
 
@@ -312,7 +316,7 @@ Under the id of a concept (get_catalogue lists them), artwork text: a root `<svg
 - No group, text, style, image, gradient, mask or transform, no script and no link: the format has no word for one, and a root says nothing but xmlns, viewBox, data-height and data-label.
 - No picture for a zone (it is drawn as a frame), for a shape that stays plain in every set (the C4 model's), or for a concept that has its maker's own picture: AWS's icon is drawn for an AWS service in every set.
 - No two pictures of a set are the same picture.
-- 407 pictures and 600,000 characters at most in the whole set. Send many pictures in several calls: set_extension with "merge": true lays the sent pictures over the set that is kept.
+- 411 pictures and 600,000 characters at most in the whole set. Send many pictures in several calls: set_extension with "merge": true lays the sent pictures over the set that is kept.
 
 ### What a set is in the app
 

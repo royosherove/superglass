@@ -1003,7 +1003,7 @@ describe('superglass pack install <owner>/<repository>', () => {
 
   it('says of a repository whose top holds files of extensions and no pack how many there are and how each is added, in words and as JSON, and writes nothing', async () => {
     await serveRepository({ 'README.md': 'a page', [`tolls${TECH.extension.written}`]: '{}', [`queues${TECH.extension.written}`]: '{}' })
-    const said = `The repository octo/shapes holds 2 extension files at its top and no pack: download each from GitHub, then add it with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>. For a pack in a deeper folder, write owner/repo/<folder>.`
+    const said = `The repository octo/shapes holds 2 extension files at its top and no pack: a person downloads each from GitHub and adds it with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>. For a pack in a deeper folder, write owner/repo/<folder>.`
     const workspace = fresh('ws')
     const ran = await install(['octo/shapes', '--dir', workspace, '--yes'])
     expect([ran.code, ran.out, ran.err.split('\n').at(-1), lies(workspace)]).toEqual([EXIT.notFound, '', `${NAME.command}: ${said}`, []])

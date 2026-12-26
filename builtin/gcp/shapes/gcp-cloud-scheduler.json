@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Scheduler",
+  "label": "Cloud Scheduler",
+  "hint": "Calls a service on Google Cloud at the times that you set",
+  "like": "event-message",
+  "glyph": "alarm-clock",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 5300
+}

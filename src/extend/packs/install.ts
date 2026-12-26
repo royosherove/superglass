@@ -88,7 +88,7 @@ export interface Refused {
 }
 
 /** How many characters of one sentence of the route the page takes. */
-const SAYS_MOST = 400
+export const SAYS_MOST = 400
 
 const said = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? boundedTo(value, SAYS_MOST) : null)
 const count = (value: unknown): number => (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0)
