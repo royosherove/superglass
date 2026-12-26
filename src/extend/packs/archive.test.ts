@@ -449,12 +449,12 @@ describe('the top of a repository is read by the names of its zip alone', () => 
 
   it('says the folders that hold a pack file at their own top: the folders of the top and those of its folder packs, by name', async () => {
     const top = await readArchiveTop(await repositoryZip({ ...CODE, uml: PACK, '.github': PACK, packs: { aws: PACK, notes: { 'a.txt': 'a note' }, deep: { er: PACK } } }))
-    expect(top).toEqual({ ok: true, commit: COMMIT, own: false, folders: ['.github', 'packs/aws', 'uml'] })
+    expect(top).toEqual({ ok: true, commit: COMMIT, own: false, folders: ['.github', 'packs/aws', 'uml'], extensionFiles: 0 })
   })
 
   it('says that a name of a pack file stands at the top, whatever stands under it', async () => {
     for (const holds of [{ ...CODE, ...PACK }, { ...CODE, [PACK_FILE]: { 'a.txt': 'a folder of that name' } }, { [PACK_FILE]: { link: 'README.md' } }]) expect(await readArchiveTop(await repositoryZip(holds))).toMatchObject({ own: true })
-    expect(await readArchiveTop(await repositoryZip(CODE))).toEqual({ ok: true, commit: COMMIT, own: false, folders: [] })
+    expect(await readArchiveTop(await repositoryZip(CODE))).toEqual({ ok: true, commit: COMMIT, own: false, folders: [], extensionFiles: 0 })
   })
 
   it('unpacks nothing: no byte of a file is asked for', async () => {

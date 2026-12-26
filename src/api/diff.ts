@@ -1,4 +1,4 @@
-import { CONNECTOR_STYLE_TO_THE_LETTER, decisionParts, homeLoopsCompared } from '../flags/whatChanged'
+import { CONNECTOR_STYLE_TO_THE_LETTER, decisionParts, homeLoopsCompared, sameCanvasGradientWords, SHAPE_STYLE_TO_THE_LETTER } from '../flags/whatChanged'
 import type { DecisionPart } from '../flags/whatChanged'
 import { drawsWord } from '../look/dashesTravel'
 import { inLookOf } from '../look/inLookOf'
@@ -16,12 +16,15 @@ import { sheetMark } from '../model/layerSheet'
 import { storeyPlaces } from '../model/storey'
 import { opensTurning, startViewOf } from '../model/startView'
 import { DEFAULT_EDGE_FACTORY, DEFAULT_NODE_FACTORY, factoryOf } from '../model/factory'
+import { canvasRun } from '../model/fillRun'
+import type { CanvasSaid, FillDirection } from '../model/fillRun'
 import { meaningOf } from '../model/lineMeaning'
 import { loopLogicOf } from '../model/loopLogic'
 import { saysNoWork } from '../model/saysNoWork'
 import { isStickyNote, readsAsMarkdown } from '../model/noteDoc'
 import { phasesOf } from '../model/phases'
 import type { Phased } from '../model/phases'
+import { CUT_CORNER } from '../model/radiusWord'
 import { reversedEdge } from '../model/reverse'
 import { shapeTextSize, withShapeTextSize } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
@@ -46,6 +49,8 @@ import type { SankeysSaid } from './sankeyRead'
  *   renamed n3 "Orders DB" to "Billing"
  *   moved 6 shapes
  *   changed the fill of 3 shapes to #2fc5a0
+ *   changed the corners of n3 "Orders DB" to cut
+ *   the canvas now has a gradient: #204060 into #e0c080 downward
  *   the start view is now v2 "Along the line" (it was v1 "Overview")
  *   added decision D3 decided "One queue for every agent", about n20 "Queue" in g1
  *   changed decision D1 replaced by D3 "A queue for each agent", about n4 "Planner": its state, what replaced it
@@ -351,6 +356,30 @@ function keptSaid(kept: unknown, none = false): string {
   return show(kept)
 }
 
+/** The word of each direction of a gradient, as a line says it. */
+const DIRECTION_SAID: Readonly<Record<FillDirection, string>> = { down: 'downward', right: 'rightward', up: 'upward', left: 'leftward' }
+
+/**
+ * The gradient that the canvas draws, as a line says it: its two colours, each # and six digits, and its
+ * direction, as `canvasRun` answers them. Nothing where the canvas draws none.
+ */
+export function canvasGradientSaid(settings: CanvasSaid): string | undefined {
+  const run = canvasRun(settings)
+  return run === undefined ? undefined : `${run.stops[0].color} into ${run.stops[1].color} ${DIRECTION_SAID[run.direction]}`
+}
+
+/**
+ * What became of the gradient of the canvas: one that came, changed or went, by what the canvas draws; and one
+ * line that shows no value where the words of the gradient changed and what they draw did not.
+ */
+function canvasGradientLines(a: CanvasSaid, b: CanvasSaid): string[] {
+  const was = canvasGradientSaid(a)
+  const is = canvasGradientSaid(b)
+  if (was === is) return sameCanvasGradientWords(a, b) ? [] : ['changed the words of the gradient of the canvas, and what they draw is as it was']
+  if (is === undefined) return ['the canvas shows no gradient any more']
+  return [was === undefined ? `the canvas now has a gradient: ${is}` : `the gradient of the canvas is now ${is}`]
+}
+
 /** `before`: the older version in the look of the newer one; `lookWas`: the look that it said as it stood. */
 function settingsLines(before: ArchDocument, after: ArchDocument, lookWas: unknown): string[] {
   const lines: string[] = []
@@ -361,6 +390,7 @@ function settingsLines(before: ArchDocument, after: ArchDocument, lookWas: unkno
   if (!same(a.background, b.background)) lines.push(`background is now ${b.background}`)
   // The canvas that a look keeps for the way back: said where the newer version keeps one that is not the older one's.
   if (b.paletteOver !== undefined && !same(a.paletteOver, b.paletteOver)) lines.push(`background is now ${keptSaid(b.paletteOver)}${AS_DRAWN}`)
+  lines.push(...canvasGradientLines(a, b))
   if (!same(a.layerSpacing, b.layerSpacing)) lines.push(`layer spacing is now ${number(b.layerSpacing)}`)
   if (!same(a.gridSize, b.gridSize)) lines.push(`grid size is now ${number(b.gridSize)}`)
   if (!same(a.connectorFontSize, b.connectorFontSize)) lines.push(b.connectorFontSize === undefined ? 'the text on connectors is at its usual size again' : `the text size on connectors is now ${number(b.connectorFontSize)}`)
@@ -439,6 +469,23 @@ export const SHAPE_STYLE_WORDS: Array<[keyof NodeStyle, string]> = [
 /** What the line of a look of a shape ends with where the look was taken away and "to none" would say it wrongly: an outline with no dash is a solid line. */
 const SHAPE_STYLE_AWAY: Partial<Record<keyof NodeStyle, string>> = { dash: 'to solid' }
 
+/**
+ * Whether the corners of a shape are cut straight, said to whoever reads a drawing: the word for cut corners
+ * bare, and any other word as any value out of a file is shown.
+ */
+const cornerSaid = (word: unknown): string => (word === CUT_CORNER ? CUT_CORNER : show(word))
+
+/** A look of a shape that its file alone says: its word in a line, how its value is said, and what the line of a change ends with where the word went. */
+interface FileLook {
+  key: keyof NodeStyle
+  word: string
+  said: (to: unknown) => string
+  away: string
+}
+
+/** The looks of a shape that a drawing file alone says. */
+export const SHAPE_FILE_WORDS: readonly FileLook[] = [{ key: 'corner', word: 'corners', said: cornerSaid, away: 'to round' }]
+
 export const CONNECTOR_STYLE_WORDS: Array<[keyof EdgeStyle, string]> = [
   ['color', 'colour'],
   ['width', 'width'],
@@ -478,8 +525,8 @@ const CONNECTOR_STYLE_SAID: Partial<Record<keyof EdgeStyle, (to: unknown) => str
 /** Whether two values of a look that is read to the letter are the same: two texts only where they are equal. */
 const sameToTheLetter = (a: unknown, b: unknown): boolean => (typeof a === 'string' && typeof b === 'string' ? a === b : same(a, b))
 
-/** How two values of a look of a connector are held against each other: to the letter for the looks named so, else as any two values. */
-const connectorStyleSame = (key: keyof EdgeStyle): typeof same => (CONNECTOR_STYLE_TO_THE_LETTER.includes(key) ? sameToTheLetter : same)
+/** How two values of a look are held against each other: to the letter for the looks named so, else as any two values. */
+const styleSame = <Style>(toTheLetter: ReadonlyArray<keyof Style>, key: keyof Style): typeof same => (toTheLetter.includes(key) ? sameToTheLetter : same)
 
 /** The colours that the text of a connector may say: its own and that of the plate under it. Each has a usual colour to go back to. */
 export const CONNECTOR_TEXT_COLOURS = ['textColor', 'textBackground'] as const satisfies ReadonlyArray<keyof EdgeStyle>
@@ -622,6 +669,10 @@ function shapeLines(before: DiagramContent, after: DiagramContent, sankeys: Sank
     const moved = styleMoved(kept, key, (node) => drawnOf(node)[key])
     lines.push(...styleLines(moved.changed, word, shapeName, 'shape', SHAPE_STYLE_AWAY[key]))
     lines.push(...styleLines(moved.kept, word, shapeName, 'shape', undefined, (to) => keptSaid(to, key === 'markColor'), AS_DRAWN))
+  }
+  for (const { key, word, said, away } of SHAPE_FILE_WORDS) {
+    const sameValue = styleSame(SHAPE_STYLE_TO_THE_LETTER, key)
+    lines.push(...styleLines(styleMoved(kept, key, () => undefined, sameValue).changed, word, shapeName, 'shape', away, said, '', sameValue))
   }
   lines.push(
     ...listed(
@@ -848,7 +899,7 @@ function connectorLines(before: DiagramContent, after: DiagramContent, sankeys: 
     ),
   )
   for (const [key, word] of CONNECTOR_STYLE_WORDS) {
-    const sameValue = connectorStyleSame(key)
+    const sameValue = styleSame(CONNECTOR_STYLE_TO_THE_LETTER, key)
     const moved = styleMoved(kept, key, () => (CONNECTOR_DRAWN as Readonly<Record<string, string>>)[key], sameValue)
     // A colour of the text that is taken away is not gone: the text and its plate are drawn in their usual colours.
     const away = CONNECTOR_STYLE_AWAY[key] ?? ((CONNECTOR_TEXT_COLOURS as readonly string[]).includes(key) ? 'back to the usual colour' : undefined)

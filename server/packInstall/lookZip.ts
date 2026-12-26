@@ -30,9 +30,10 @@ import type { Turns } from './lookSlices'
 
 /**
  * What one named folder holds for an install; `missing` where the repository has no such folder. Of the top:
- * `no-pack` where it holds no pack, and `no-id` where it is one pack and its repository's name gives no id.
+ * `no-pack` where it holds no pack, with the count of the files of extensions at the top where it holds some,
+ * and `no-id` where it is one pack and its repository's name gives no id.
  */
-export type ZipFolderLook = Looked<MemoryPack> | { refused: 'missing' | 'no-pack' | 'no-id' }
+export type ZipFolderLook = Looked<MemoryPack> | { refused: 'missing' | 'no-id' } | { refused: 'no-pack'; extensionFiles?: number }
 
 export type ZipLook = { commit: string; folders: ZipFolderLook[] } | { refused: ArchiveRefusal }
 
@@ -98,7 +99,7 @@ async function lookAtTop(zip: Blob, id: string | null, turns: Turns | undefined)
   const top = await readArchiveTop(zip)
   if (!top.ok) return { refused: top.why }
   if (top.own) return id === null ? { commit: top.commit, folders: [{ refused: 'no-id' }] } : lookAtFolders(zip, [''], turns, id)
-  if (top.folders.length === 0) return { commit: top.commit, folders: [{ refused: 'no-pack' }] }
+  if (top.folders.length === 0) return { commit: top.commit, folders: [top.extensionFiles > 0 ? { refused: 'no-pack', extensionFiles: top.extensionFiles } : { refused: 'no-pack' }] }
   const named = top.folders.map((folder) => ({ folder, name: nameOf(folder) })).sort(byName)
   const { entered } = enteredOf(named, LOOK_LIMITS.packs)
   const read = entered.length > 0 ? await readArchive(zip, entered.map(({ folder }) => folder)) : null

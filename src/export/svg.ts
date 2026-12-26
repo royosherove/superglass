@@ -2,9 +2,9 @@ import { artElementsMarkup, artFit, artGroup } from '../art'
 import type { Artwork, NamesRun } from '../art'
 import { tellLeftOut, tellNobody } from '../art/drawn'
 import type { Hears } from '../art/drawn'
-import { runKey, runSvgUnder, sixDigits } from '../art/run'
+import { runInBox, runKey, runSvgUnder, sixDigits } from '../art/run'
 import { sha256 } from '../files/sha256'
-import type { ArchDocument, ArrowHead, ID, NodeItem } from '../model/types'
+import type { ArchDocument, ArrowHead, Color, ID, NodeItem } from '../model/types'
 import { wearsBoth } from '../scene/edges/layout'
 import { artBox, buildFlatDiagram } from './flat/build'
 import { drawnOnPages, heldByDiagrams, shapesDrawn } from './flat/drawn'
@@ -101,9 +101,10 @@ export interface SvgOptions {
    */
   bands?: 'one-colour'
   /**
-   * How a fill of a picture that runs from one colour to the next is drawn where this text is the picture of a
-   * file that holds such a fill in one colour (the preview of a PDF and of slides): `'one-colour'`, the colour at
-   * the middle of the run; `tell` hears of each shape. Left out, the fill runs: its gradient lies in the head.
+   * How a fill of a picture, the fill of a shape and the canvas that run from one colour to the next are drawn
+   * where this text is the picture of a file that holds them in one colour (the preview of a PDF and of slides):
+   * `'one-colour'`, the colour at the middle of the run; `tell` hears of each shape and of the canvas. Left out,
+   * each runs: its gradient lies in the head.
    */
   pictures?: 'one-colour'
   /** Asked once with how much the picture draws (`drawnOnPages`, flat/drawn.ts), before a letter of the text is made. What it throws ends the export. */
@@ -275,13 +276,11 @@ export function renderFlatSvg(flat: FlatDiagram, options: FlatSvgOptions = {}): 
   // The picture of a sign lies here once, exactly as its artwork draws it: every zone that wears it points at it.
   if (signs.size > 0) out.push('  <defs>', ...Array.from(signs, ([artwork, art]) => `    <g${attrs({ id: ctx.signs.get(artwork) })}>${artElementsMarkup(art)}</g>`), '  </defs>')
   const afterSigns = out.length
-  if (flat.background !== null) {
-    out.push(`  <rect${attrs({ x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height, fill: flat.background })}/>`)
-  }
+  if (flat.background !== null) out.push(`  ${pageSvg(flat.bounds, flat.background, flat.canvasRun, ctx.fillRun)}`)
   // One line at a time: a layer may hold more lines than a call takes arguments.
   for (const layer of flat.layers) for (const line of indent(layerSvg(layer, ctx), 1)) out.push(line)
   if (flat.states) out.push(...indent(keySvg(flat.states, ctx), 1))
-  // The gradients of the pictures and of the fills of shapes lie in the head, beside the signs: which ones the file holds is known once its shapes are written.
+  // The gradients of the canvas, of the pictures and of the fills of shapes lie in the head, beside the signs: which ones the file holds is known once its shapes are written.
   if (runs.entries.length > 0) out.splice(afterSigns, 0, ['  <defs>', ...indent(runs.entries, 2), '  </defs>'].join('\n'))
   out.push('</svg>')
   return { svg: out.join('\n') + '\n', width, height }
@@ -318,9 +317,10 @@ const MARK_DIGITS = 12
 const markOf = (key: string): string => sha256(UTF8.encode(key)).slice(0, MARK_DIGITS)
 
 /**
- * The gradients of a file, in its head: each different run of a picture once and each different run of the fill
- * of a shape once (`runKey`), in the order in which the shapes that are written name them. A run is said in the
- * units of what wears it, so one entry serves every picture, or every shape of one size, that wears it.
+ * The gradients of a file, in its head: each different run of a picture once and each different run of a fill
+ * once (`runKey`), in the order in which the page and the shapes that are written name them. A fill is the body
+ * of a shape or the page of a canvas that runs. A run is said in the units of what wears it, so one entry serves
+ * every picture, or every shape and page of one size, that wears it.
  *
  * The gradient of a picture lies under a counted id of the file's own maker. The gradient of a fill lies under
  * the mark of the gradient itself; the maker still gives no id twice. Neither id holds anything of a picture, a
@@ -462,11 +462,28 @@ function barWordsSvg(words: FlatBarWords, ctx: Context): string[] {
  * the name of a gradient stands that one colour, as six digits made here: a page in which the name finds no
  * gradient paints the part in it.
  */
-function fillOf({ fill, run }: FlatPart, named?: NamesRun): string {
+function fillOf({ fill, run }: Pick<FlatPart, 'fill' | 'run'>, named?: NamesRun): string {
   const id = fill && run && named ? named(run) : null
   if (!fill || !id) return fill ?? 'none'
   const behind = sixDigits(fill)
   return behind ? `url(#${id}) ${behind}` : `url(#${id})`
+}
+
+/**
+ * The page: one rect in the page colour over the bounds of the drawing. Where the canvas runs from one colour
+ * into another, the rect is written about the middle of the page, as the body of a shape is about the middle of
+ * its shape, and moved to its place: one size of page makes one gradient wherever the drawing lies. It names that
+ * gradient with the page colour behind it. A run with an end out of the reach of a gradient leaves the page in
+ * its one colour.
+ */
+function pageSvg({ x, y, width, height }: FlatDiagram['bounds'], colour: Color, canvasRun: FlatDiagram['canvasRun'], named: NamesRun): string {
+  const about = { x: -width / 2, y: -height / 2, width, height }
+  const run = canvasRun && runInBox(canvasRun, about)
+  if (!run) return `<rect${attrs({ x, y, width, height, fill: colour })}/>`
+  // Moved by what is left of the place once the corner is written to its two decimals: the rect lies where the page in one colour lies.
+  const left = Number(fmt(about.x))
+  const top = Number(fmt(about.y))
+  return `<rect${attrs({ x: left, y: top, width, height, fill: fillOf({ fill: colour, run }, named), transform: `translate(${fmt(x - left)} ${fmt(y - top)})` })}/>`
 }
 
 function partSvg(part: FlatPart, fillOpacity = 1, opacity = 1, named?: NamesRun): string {

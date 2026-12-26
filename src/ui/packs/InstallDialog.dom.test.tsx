@@ -369,6 +369,16 @@ describe('the dialog “Install packs from GitHub”', () => {
     expect([said('alert'), field().value, field().getAttribute('aria-invalid') === 'true', document.activeElement === field(), rows()]).toEqual([[sentence], 'not an address', marked, true, []])
   })
 
+  it('shows a sentence of 400 letters whole under the field, and cuts one of 401 at the sign of a cut; the field is not marked', async () => {
+    const CUT = String.fromCharCode(0x2026)
+    const whole = 'r'.repeat(400)
+    await looked(refusal(502, 'no-pack', whole), 'not an address')
+    expect([said('alert'), field().getAttribute('aria-invalid') === 'true']).toEqual([[whole], false])
+    await looked(refusal(502, 'no-pack', `${whole}s`), 'not an address')
+    const [cut] = said('alert')
+    expect([cut.length, cut.endsWith(CUT), cut.includes('s'), field().getAttribute('aria-invalid') === 'true']).toEqual([400, true, false, false])
+  })
+
   it('can be left while the server looks: the request is ended, what comes later changes nothing, and the dialog opened again is empty', async () => {
     holds = true
     answers.push(planOf(FOUR))

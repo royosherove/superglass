@@ -19,6 +19,7 @@ import { directoryOf, namedInHead, unpack, ZIP_LIMITS } from '../../solid/model/
 import type { ZipListed, ZipRefusal } from '../../solid/model/zip'
 import { PACK_FILES_READ, PACK_LIMITS } from './manifest'
 import { BYTES_MOST, ICON_SET, ICONS, readPackPath, SHAPES } from './packPath'
+import { namesAnExtensionFile } from './tree'
 import type { EntryKind, PackEntry } from './tree'
 
 const MB = 1024 * 1024
@@ -355,14 +356,23 @@ export async function readArchive(zip: Blob, folders: readonly string[]): Promis
 export const PACKS_OF_TOP = 'packs'
 
 export type ArchiveTop =
-  | { ok: true; commit: string; /** True where a name of a pack file stands at the top: the repository is one pack. */ own: boolean; /** The folders that hold one, as `readArchive` is asked for each. */ folders: string[] }
+  | {
+      ok: true
+      commit: string
+      /** True where a name of a pack file stands at the top: the repository is one pack. */
+      own: boolean
+      /** The folders that hold one, as `readArchive` is asked for each. */
+      folders: string[]
+      /** How many plain files at the top bear the name of the file of an extension (`namesAnExtensionFile`). */
+      extensionFiles: number
+    }
   | { ok: false; why: ArchiveRefusal }
 
 /**
  * Reads the top of a repository by the names of its zip alone; nothing is unpacked. It says whether a name of
  * a pack file stands at the top, and which folders have one at their own top: the folders of the top and the
  * folders of its folder `packs`, in the order of their names. What a name stands for is the word of the
- * reading that follows.
+ * reading that follows. The files of extensions at the top are counted by their names and their kind.
  */
 export async function readArchiveTop(zip: Blob): Promise<ArchiveTop> {
   const list = await listed(zip)
@@ -374,5 +384,6 @@ export async function readArchiveTop(zip: Blob): Promise<ArchiveTop> {
     if (isPackFile(second)) folders.add(first)
     if (first === PACKS_OF_TOP && isPackFile(third)) folders.add(`${first}/${second}`)
   }
-  return { ok: true, commit: list.commit, own: names.some(([first]) => isPackFile(first)), folders: [...folders].sort() }
+  const extensionFiles = list.named.filter(({ entry, parts, folder }) => parts.length === 2 && !folder && kindOf(entry) === 'file' && namesAnExtensionFile(parts[1])).length
+  return { ok: true, commit: list.commit, own: names.some(([first]) => isPackFile(first)), folders: [...folders].sort(), extensionFiles }
 }

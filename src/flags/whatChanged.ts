@@ -3,13 +3,15 @@ import { PART_NAMES, aboutReader, decisionsOf, sameItem, tagOf } from '../model/
 import type { AboutNow, Decision, DecisionAbout } from '../model/decisions'
 import { flattenToRoot, subDiagramsOf } from '../model/diagrams'
 import { factoryOf, withoutRefs } from '../model/factory'
+import { CANVAS_RUN_WORDS } from '../model/fillRun'
+import type { CanvasSaid } from '../model/fillRun'
 import { hiddenHomeLoopTrip, HOME_LOOP_TRIPS, homeLoopLabel, homeLoopsOf, homeLoopWide, patchedHomeLoop, putHomeLoop, trueHomeLoop } from '../model/homeLoop'
 import type { HomeLoopTrip } from '../model/homeLoop'
 import { phasesOf } from '../model/phases'
 import { readSankeys } from '../model/sankey'
 import { shapeTextSize, withShapeTextSize } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
-import type { ArchDocument, DiagramContent, EdgeItem, EdgeStyle, Explanation, HomeLoop, ID, Layer, NodeItem, Scenario, ScenarioStep, WhatIf } from '../model/types'
+import type { ArchDocument, DiagramContent, EdgeItem, EdgeStyle, Explanation, HomeLoop, ID, Layer, NodeItem, NodeStyle, Scenario, ScenarioStep, WhatIf } from '../model/types'
 
 /**
  * What differs between two versions of a drawing, ITEM BY ITEM: which shape, connector, loop, layer, scenario,
@@ -96,9 +98,21 @@ function alike(a: unknown, b: unknown, loose = false): boolean {
  */
 export const CONNECTOR_STYLE_TO_THE_LETTER: ReadonlyArray<keyof EdgeStyle> = ['animate', 'textPlate']
 
-/** Whether two styles of a connector are the same: loosely, but for the looks that are read to the letter. */
-function sameConnectorStyle(a: EdgeStyle, b: EdgeStyle): boolean {
-  return alike(a, b, true) && CONNECTOR_STYLE_TO_THE_LETTER.every((look) => alike(a[look], b[look]))
+/** The looks of a shape whose value is a word that is read to the letter, as those of a connector are. */
+export const SHAPE_STYLE_TO_THE_LETTER: ReadonlyArray<keyof NodeStyle> = ['corner']
+
+/** Whether two styles are the same: loosely, but for the looks that are read to the letter. A drawing built in memory may hold no style. */
+function sameStyle<Style extends object>(a: Style | undefined, b: Style | undefined, toTheLetter: ReadonlyArray<keyof Style>): boolean {
+  return alike(a, b, true) && toTheLetter.every((look) => alike(a?.[look], b?.[look]))
+}
+
+/**
+ * Whether two versions say the same words for the gradient of the canvas: its two colours in either case, its
+ * direction to the letter, since a file keeps that word as it is written.
+ */
+export function sameCanvasGradientWords(a: CanvasSaid, b: CanvasSaid): boolean {
+  const { from, to, direction } = CANVAS_RUN_WORDS
+  return alike(a[from], b[from], true) && alike(a[to], b[to], true) && alike(a[direction], b[direction])
 }
 
 /** An item without the fields that are told by name. */
@@ -124,7 +138,7 @@ function shapeWhich(old: NodeItem, now: NodeItem, was: Version, is: Version): Wh
   if (old.layerId !== now.layerId) which.push('layer')
   if (!alike(old.position, now.position)) which.push('moved')
   if (!alike(old.size, now.size)) which.push('resized')
-  if (!alike(old.style, now.style, true)) which.push('restyled')
+  if (!sameStyle(old.style, now.style, SHAPE_STYLE_TO_THE_LETTER)) which.push('restyled')
   if (!alike(old.factory, now.factory)) which.push('run')
   // How a note's label reads, and the pictures its lines name, follow its text where the text was kept anew: told by the text then, and by themselves otherwise.
   const told = ['label', ...(old.label !== now.label ? ['labelAs', 'pictures'] : []), 'layerId', 'position', 'size', 'style', 'factory', 'explainedBy']
@@ -143,7 +157,7 @@ function connectorWhich(old: EdgeItem, now: EdgeItem, was: Version, is: Version,
   const route = (edge: EdgeItem): unknown => (band ? [edge.source.nodeId, edge.target.nodeId, edge.waypoints, edge.labelAlong] : [edge.source, edge.target, edge.routing, edge.waypoints, edge.labelAlong])
   if (!alike(route(old), route(now))) which.push('route')
   if (band && !alike(old.value, now.value)) which.push('amount')
-  if (!sameConnectorStyle(old.style, now.style)) which.push('restyled')
+  if (!sameStyle(old.style, now.style, CONNECTOR_STYLE_TO_THE_LETTER)) which.push('restyled')
   if (!alike(old.factory, now.factory)) which.push('run')
   const told = ['label', 'source', 'target', 'routing', 'waypoints', 'labelAlong', 'style', 'factory', 'explainedBy', ...(band ? ['value'] : [])]
   if (!alike(without(old, told), without(now, told)) || !alike(explained(old, was.explanations), explained(now, is.explanations))) which.push('other')
@@ -497,7 +511,7 @@ function drawingChanged(a: ArchDocument, b: ArchDocument, lookWas: unknown): Cha
   // How the data flow is watched is no edit: no Undo puts it back.
   const settings = (doc: ArchDocument): unknown => [without(doc.settings, [...SETTINGS_LOOK, 'sim']), without(doc.settings.sim, ['speed', 'showCounters'])]
   const diagrams = (doc: ArchDocument, other: ArchDocument): unknown => [restOfDiagram(doc, other), restInside(doc, other)]
-  if (!alike([settings(a), factory(a, b), diagrams(a, b), phasesOf(a)], [settings(b), factory(b, a), diagrams(b, a), phasesOf(b)], true)) which.push('other')
+  if (!alike([settings(a), factory(a, b), diagrams(a, b), phasesOf(a)], [settings(b), factory(b, a), diagrams(b, a), phasesOf(b)], true) || !sameCanvasGradientWords(a.settings, b.settings)) which.push('other')
   return which.length > 0 ? [{ kind: 'drawing', id: b.id, how: 'changed', which, name: b.name, way: [] }] : []
 }
 

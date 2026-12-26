@@ -3572,7 +3572,7 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
 - A shape line: `id "label" [concept, kind] at x,z`, then `label as markdown` for a sticky note that reads as
   Markdown, then only what differs from a fresh shape of its sort:
   `size WxDxH`, `fill #rrggbb`, `outline colour`, `outline width`, `text colour`, `text size`, `bold` or
-  `not bold`, `italic`, `opacity`, `glow` and `corner radius` where one was set, `dashed` or `dotted` for an outline in dashes or in dots, `lift`, `rotated`, `locked`, `state "<word>"` for a shape that has a state, `account id "<id>"` for a shape that keeps an account id, `in group <group id>` (a
+  `not bold`, `italic`, `opacity`, `glow` and `corner radius` where one was set, `corners cut` where the style says that the corners are cut, `dashed` or `dotted` for an outline in dashes or in dots, `lift`, `rotated`, `locked`, `state "<word>"` for a shape that has a state, `account id "<id>"` for a shape that keeps an account id, `in group <group id>` (a
   shape that is in a group says so on its line: `in group u1`), `explodes into <sub-diagram id>`,
   `marks what leaves it (#rrggbb, icon <glyph>, form <form>)` for a shape with a mark,
   `data flow (role source, rate 2)` with the fields of the shape's own data flow that were set and are not the
@@ -3644,6 +3644,7 @@ brackets after it.
 | a saved view | `camera at` (`position`), `looks at` (`target`), `orthographic` (`projection`), `zoom` | `saveView` |
 
 A line that says `dashed` or `dotted`, of a shape or of a connector, has that word as the `dash` of its `style`.
+A line of a shape that says `corners cut` tells that the `corner` of the `style` of the shape says cut in the drawing file: a box, a rounded box or a zone that has a corner radius is drawn with its corners cut straight instead of round, and no other shape draws a cut.
 A line of a connector that says `movement march` has dashes that travel while the drawing is open in the app, and one that says `movement pulse` has a glow that breathes: send `"animate": "march"` in its `style` to make a dashed or dotted line move, `"animate": "pulse"` to make the glow of a glowing line breathe, and `"still"` or `null` to stop it; a solid line that says `march` and a line with no glow that says `pulse` keep the word and stand still.
 
 The settings on the line `Settings:`, and what to send to `setSettings` for each:
@@ -3670,6 +3671,8 @@ The settings on the line `Settings:`, and what to send to `setSettings` for each
 | `packets at most 800` | `"sim": { "maxPackets": 800 }` |
 | `seed 7` | `"sim": { "seed": 7 }` |
 | `packet counters shown` | `"sim": { "showCounters": true }` |
+
+Where the canvas draws a gradient, the line `Settings:` says it right after the background, as in `canvas gradient #204060 into #e0c080 rightward`: the first colour runs into the second `downward`, `rightward`, `upward` or `leftward`, and the background is the middle of the two colours.
 
 A name in the outline (its block of scenarios too) and in the list of what changed stands whole and on one line,
 as JSON writes a text: a quotation mark or a backslash of the name has a backslash before it, and a mark that is
@@ -4228,7 +4231,8 @@ Both requests:
   (`not-reached`, `not-public`, `not-found`, `host-said`, `sends-on`, `wrong-type`, `packed`, `too-large`,
   `too-many-pieces`), where the zip file is not read (`too-many-files`, `long-name`, `too-much`,
   `not-a-zip`, `cut-short`, `not-as-made`, `lies`, `no-commit`), where the repository has no such folder
-  (`missing`), holds no pack (`no-pack`) or is one pack whose name cannot be the id of a pack (`no-id`), and
+  (`missing`), holds no pack (`no-pack`; where its top holds extension files, the sentence says how many
+  and how each is added) or is one pack whose name cannot be the id of a pack (`no-id`), and
   where GitHub sent another commit than the one named or shown (`other-commit`); for the
   second request `409` `not-as-shown` again (what an install would do with a pack named has changed since
   the first answer) and `409` `not-written` (above); `500` `failed`. Every refusal before `not-written` in

@@ -751,6 +751,7 @@ brackets after it.
 | a saved view | `camera at` (`position`), `looks at` (`target`), `orthographic` (`projection`), `zoom` | `saveView` |
 
 A line that says `dashed` or `dotted`, of a shape or of a connector, has that word as the `dash` of its `style`.
+A line of a shape that says `corners cut` tells that the `corner` of the `style` of the shape says cut in the drawing file: a box, a rounded box or a zone that has a corner radius is drawn with its corners cut straight instead of round, and no other shape draws a cut.
 A line of a connector that says `movement march` has dashes that travel while the drawing is open in the app, and one that says `movement pulse` has a glow that breathes: send `"animate": "march"` in its `style` to make a dashed or dotted line move, `"animate": "pulse"` to make the glow of a glowing line breathe, and `"still"` or `null` to stop it; a solid line that says `march` and a line with no glow that says `pulse` keep the word and stand still.
 
 The settings on the line `Settings:`, and what to send to `setSettings` for each:
@@ -777,6 +778,8 @@ The settings on the line `Settings:`, and what to send to `setSettings` for each
 | `packets at most 800` | `"sim": { "maxPackets": 800 }` |
 | `seed 7` | `"sim": { "seed": 7 }` |
 | `packet counters shown` | `"sim": { "showCounters": true }` |
+
+Where the canvas draws a gradient, the line `Settings:` says it right after the background, as in `canvas gradient #204060 into #e0c080 rightward`: the first colour runs into the second `downward`, `rightward`, `upward` or `leftward`, and the background is the middle of the two colours.
 
 A name in quotation marks, in the outline and in the descriptions of a factory and of a scenario, stands whole and
 on one line, as JSON writes a text: read it as JSON and it is the name, except that a line break, a tab or a run of

@@ -87,6 +87,9 @@ export const handed: unknown[] = []
 /** What each context of the stand-in browser was made with: the size of its page among it. */
 export const contexts: unknown[] = []
 
+/** What each start of the stand-in browser was handed: its flags among it. */
+export const launches: unknown[] = []
+
 /**
  * A stand-in of the browser of a server, in place of `playwright-core`: no Chromium is started. It notes what
  * each context is made with; its page notes the script that it is handed and gives back a film of four letters.
@@ -115,7 +118,7 @@ export function standInBrowser(): Record<string, unknown> {
     },
   }
   const context = { newPage: async () => page, close: async () => undefined }
-  return { chromium: { launch: async () => ({ newContext: async (made: unknown) => (contexts.push(made), context), close: async () => undefined }) } }
+  return { chromium: { launch: async (started: unknown) => (launches.push(started), { newContext: async (made: unknown) => (contexts.push(made), context), close: async () => undefined }) } }
 }
 
 /**

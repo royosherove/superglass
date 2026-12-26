@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- An agent that reads a drawing is now told of cut corners and of a gradient of the canvas. The
+  outline says `corners cut` on the line of a shape. On the line of the settings it says the two
+  colours of the gradient and its direction:
+  `canvas gradient #204060 into #e0c080 rightward`. The list of what changed between two
+  versions says a line when the corners of a shape were cut or rounded and when a gradient of
+  the canvas came, changed or went.
+- A repository that holds extension files (a view, a rule and the like) at its top and no pack now
+  says where they go.
+  `superglass pack install owner/repo` and the install dialog say how many extension files lie at the
+  top of the repository and how to add each: download it from GitHub, then File, Extensions, "Add from
+  a file", or `superglass extension add <file>`.
+- A drawing saved as an SVG file now shows the gradient of the canvas: the page of the file runs
+  from the first colour into the second, downward, to the right, upward or to the left, as the
+  drawing says. The pictures of the design document and the small picture of a diagram inside a
+  shape show it too. An SVG saved see-through, or over another page colour, shows none. A PDF,
+  slides and a 3D model file still show the one colour and say so.
 - A zone can have corner brackets as its frame: four low corner pieces in place of the wall, with
   the floor open between them, in the flat view and in 3D. For now you get them from the drawing
   file: write `"frame": "brackets"` in the style of a zone. Copy and paste keep them. An arm is a

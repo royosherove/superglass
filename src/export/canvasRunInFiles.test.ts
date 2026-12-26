@@ -135,7 +135,7 @@ describe('an export that is under way while a 3D model is made', () => {
 })
 
 describe('a saved SVG file of a drawing whose canvas runs', () => {
-  it('says nothing: its page is one colour until it draws the run', async () => {
+  it('says nothing: its page draws the run', async () => {
     const { leftOut } = await hearingWhatADocumentLeavesOut(async (tell) => renderSvg(everythingRuns(29), { tell }))
     expect(leftOut).toBe('')
   })
@@ -166,14 +166,18 @@ describe('what a file says beside the canvas', () => {
   })
 })
 
-describe.each(Object.entries(FILES_AS_MADE))('%s of a drawing whose canvas runs', (_name, asMade) => {
+/** The one file that draws the run of the canvas: what it holds of it stands in ./pageRunsInSvg.test.ts. */
+const DRAWS_THE_RUN = 'a saved SVG'
+
+describe.each(Object.entries(FILES_AS_MADE))('%s of a drawing whose canvas runs', (name, asMade) => {
   withFileReader()
+  const drawsNoRun = name !== DRAWS_THE_RUN
 
   /** Two vats on a canvas in the middle colour, and the same drawing with the words of the run: one drawing but for those words. */
   const ONE_COLOUR = onTheMiddle(vats(2))
   const RUNS = onACanvasThatRuns(ONE_COLOUR)
 
-  it('is the file of the same drawing without the three words', async () => {
+  it.runIf(drawsNoRun)('is the file of the same drawing without the three words', async () => {
     expect(RUNS.settings.background).toBe(ONE_COLOUR.settings.background)
     const file = await asMade(RUNS)
     expect(JSON.stringify(file).length).toBeGreaterThan(1000)
@@ -182,7 +186,8 @@ describe.each(Object.entries(FILES_AS_MADE))('%s of a drawing whose canvas runs'
 
   const LONG = 'a'.repeat(201)
 
-  it.each([
+  /** Words that lay no run on any canvas. */
+  const LAY_NO_RUN: [string, object][] = [
     ['a number', { backgroundFrom: PINE, backgroundTo: 7 }],
     ['a list', { backgroundFrom: [PINE], backgroundTo: CHALK }],
     ['an object', { backgroundFrom: PINE, backgroundTo: { color: CHALK } }],
@@ -190,10 +195,16 @@ describe.each(Object.entries(FILES_AS_MADE))('%s of a drawing whose canvas runs'
     ['the name of a stock colour', { backgroundFrom: PINE, backgroundTo: 'gold' }],
     ['201 letters', { backgroundFrom: PINE, backgroundTo: LONG }],
     ['a name that every object has', { backgroundFrom: PINE, backgroundTo: '__proto__' }],
+    ['a direction with no ends', { backgroundDirection: 'left' }],
+  ]
+
+  /** Two good ends beside a direction that is none of the four: the canvas runs downward, and a file that draws no run is the file without the words. */
+  const RUN_DOWNWARD: [string, object][] = [
     ['a direction word that this build does not know', { backgroundFrom: PINE, backgroundTo: CHALK, backgroundDirection: 'spiral' }],
     ['a direction that is a name of every object', { backgroundFrom: PINE, backgroundTo: CHALK, backgroundDirection: 'constructor' }],
-    ['a direction with no ends', { backgroundDirection: 'left' }],
-  ])('is made of settings built in memory whose words are %s, and is the file without them', async (_what, words) => {
+  ]
+
+  it.each(drawsNoRun ? [...LAY_NO_RUN, ...RUN_DOWNWARD] : LAY_NO_RUN)('is made of settings built in memory whose words are %s, and is the file without them', async (_what, words) => {
     expect(await asMade(withSettings(ONE_COLOUR, words))).toEqual(await asMade(ONE_COLOUR))
   })
 })

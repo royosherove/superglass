@@ -1001,6 +1001,17 @@ describe('superglass pack install <owner>/<repository>', () => {
     expect([ran.code, ran.out, ran.err.split('\n').at(-1), lies(workspace)]).toEqual([EXIT.notFound, '', `${NAME.command}: The repository octo/shapes holds no pack at its top, in a folder there or in a folder of its folder "packs": write the pack's folder, octo/shapes/<folder>.`, []])
   })
 
+  it('says of a repository whose top holds files of extensions and no pack how many there are and how each is added, in words and as JSON, and writes nothing', async () => {
+    await serveRepository({ 'README.md': 'a page', [`tolls${TECH.extension.written}`]: '{}', [`queues${TECH.extension.written}`]: '{}' })
+    const said = `The repository octo/shapes holds 2 extension files at its top and no pack: download each from GitHub, then add it with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>. For a pack in a deeper folder, write owner/repo/<folder>.`
+    const workspace = fresh('ws')
+    const ran = await install(['octo/shapes', '--dir', workspace, '--yes'])
+    expect([ran.code, ran.out, ran.err.split('\n').at(-1), lies(workspace)]).toEqual([EXIT.notFound, '', `${NAME.command}: ${said}`, []])
+    const json = await install(['octo/shapes', '--dir', workspace, '--yes', '--json'])
+    expect([json.code, json.out, JSON.parse(json.err), lies(workspace)]).toEqual([EXIT.notFound, '', { error: said, exit: EXIT.notFound }, []])
+    expect(EXIT.notFound).toBe(3)
+  })
+
   it('lists 12 packs of 14, says how many more there are, and ends 4 after it installed the 12', async () => {
     const names = Array.from({ length: 14 }, (_, at) => `p${String(at).padStart(2, '0')}`)
     await serveRepository(Object.fromEntries(names.map((name) => [name, treeOf(HELLO)])))

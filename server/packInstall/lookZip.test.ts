@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ARCHIVE_SAYS, readArchive, readArchiveTop } from '../../src/extend/packs/archive'
 import { PACK_FILE, PACK_LIMITS } from '../../src/extend/packs/manifest'
+import { fileEndsRead } from '../../src/model/fileEnds'
 import { COMMIT, repositoryZip } from '../../src/solid/model/testing/repositoryZip'
 import type { Held } from '../../src/solid/model/testing/repositoryZip'
 import { lookAt, LOOK_LIMITS } from './look'
@@ -258,6 +259,13 @@ describe('the top of a repository', () => {
     ['a pack file two folders down alone', { more: { deep: pack('Deep') } }],
   ])('holds no pack: %s', async (_, repository) => {
     expect(await zipLook(repository, [])).toEqual([{ refused: 'no-pack' }])
+    expect(readings()).toEqual([1])
+  })
+
+  it('holds no pack and says how many files of extensions lie at its top, after one reading of the top and none of a folder', async () => {
+    const [END, EARLIER_END] = fileEndsRead('extension')
+    const files = { [`tolls${END}`]: '{}', [`queues${EARLIER_END}`]: '{}', views: { [`gates${END}`]: '{}' } }
+    expect(await zipLook({ ...CODE, ...files }, [])).toEqual([{ refused: 'no-pack', extensionFiles: 2 }])
     expect(readings()).toEqual([1])
   })
 

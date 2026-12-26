@@ -31,7 +31,7 @@ import { markSaid } from '../workMark/words'
 import { QUIET_LINE, quietWithShapes } from '../factory/whileQuiet'
 import { readsAsMarkdown } from '../model/noteDoc'
 import { decisionOutline } from './decisions'
-import { CONNECTOR_STYLE_WORDS, movementSaid, SHAPE_STYLE_WORDS, textPlateSaid } from './diff'
+import { canvasGradientSaid, CONNECTOR_STYLE_WORDS, movementSaid, SHAPE_FILE_WORDS, SHAPE_STYLE_WORDS, textPlateSaid } from './diff'
 import { connectorRunNotes, scenarioOutline, shapeRunNotes } from './factoryText'
 import { idToCopy, MOST_IDS_SHOWN, show, showWhole } from './fields'
 import { colourSaid, homeLoopLine } from './homeLoopSaid'
@@ -96,7 +96,9 @@ import { drawnOtherwiseSaid, measureSaid as number, placeSaid, sizeSaid } from '
  * A look that was set is said where it is not the usual one of its sort, in the words of the list of what
  * changed: the outline, the text and the opacity of a shape, the colour, the width, the opacity and the text size
  * of a connector with how many bend points it has and the place of its label, and the colour of a layer and of a
- * loop. Where the bend points lie, and which sides the ends attach to, is read in the drawing itself. A connector
+ * loop. A shape whose file says that its corners are cut straight says `corners cut` after its corner radius;
+ * another word under `corner` stands between quotation marks and draws round corners. Where the bend points lie,
+ * and which sides the ends attach to, is read in the drawing itself. A connector
  * whose style says `animate` says `movement` and that word last of its looks, as in `(e2, dashed, movement march)`:
  * bare where this build draws the word, between quotation marks where it does not:
  *
@@ -113,7 +115,8 @@ import { drawnOtherwiseSaid, measureSaid as number, placeSaid, sizeSaid } from '
  *
  * The line "Settings:" says four settings always, then those that are not the ones of a new drawing, in the
  * words of `SETTING_WORDS`: `…, layer spacing 240, grid hidden, shadows on, data flow speed 1.5`. A drawing that
- * was turned to a look says it there once: `look dark`.
+ * was turned to a look says it there once: `look dark`. A canvas that draws a gradient says it right behind the
+ * background, which is then the middle of its two colours: `canvas gradient #204060 into #e0c080 rightward`.
  *
  * A shape whose own data flow was set says the fields that are not the usual ones, by their names:
  * `data flow (role source, rate 2)`. Under the line "Saved views:" stands one line for the camera of each view,
@@ -252,6 +255,14 @@ function shapeLooks(doc: ArchDocument, style: NodeStyle, usual: NodeStyle): stri
   })
 }
 
+/** The looks that the file of a shape alone says, each after its word: for every shape whose style says one, whatever its kind. */
+function fileLooks(style: NodeStyle): string[] {
+  return SHAPE_FILE_WORDS.flatMap(({ key, word, said }) => {
+    const value: unknown = style[key]
+    return value === undefined || value === null ? [] : [`${word} ${said(value)}`]
+  })
+}
+
 /**
  * The colour, the width, the opacity and the text size of a connector where they are not the usual ones, the
  * colour of its text and of the plate under it where it says them, how its line moves where its file says so
@@ -312,6 +323,12 @@ const numberSet = (value: unknown, usual?: number): string | null => (value === 
 
 /** A number of the data flow as a line says it: in its own digits, null where it is not there or is the one of a new drawing. */
 const ownDigits = (value: unknown, usual: number): string | null => (value === undefined || value === usual ? null : typeof value === 'number' && Number.isFinite(value) ? String(value) : show(value))
+
+/** The gradient that the canvas draws, as the line "Settings:" says it behind the background: no entry where it draws none. */
+function canvasGradient(settings: DocSettings): string[] {
+  const gradient = canvasGradientSaid(settings)
+  return gradient === undefined ? [] : [`canvas gradient ${gradient}`]
+}
 
 /** The settings after the first four that are not those of a new drawing, each in its word. */
 function otherSettings(settings: DocSettings): string[] {
@@ -426,6 +443,7 @@ function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, i
   if (node.style.dash !== undefined) parts.push(node.style.dash)
   // A picture that names no concept is made as its kind is, not as a plain box: its looks are held against that.
   parts.push(...shapeLooks(doc, node.style, node.kind === 'art' && concept === undefined ? createNode({ kind: 'art', layerId: node.layerId }).style : fresh.style))
+  parts.push(...fileLooks(node.style))
   if (node.lift !== 0) parts.push(`lift ${number(node.lift)}`)
   if (node.rotation !== 0) parts.push(`rotated ${number(node.rotation)}`)
   if (node.locked) parts.push('locked')
@@ -630,7 +648,7 @@ export function describeDocument(doc: ArchDocument): string {
   const lines = [
     `Diagram ${quotedWhole(flat.name)} (document ${flat.id})`,
     counts.join(', '),
-    `Settings: ${[`shape theme ${shapeThemeOf(flat)}`, `background ${colour(flat.settings.background)}`, `grid size ${number(flat.settings.gridSize)}`, `layer spacing ${number(flat.settings.layerSpacing)}`, ...otherSettings(flat.settings)].join(', ')}`,
+    `Settings: ${[`shape theme ${shapeThemeOf(flat)}`, `background ${colour(flat.settings.background)}`, ...canvasGradient(flat.settings), `grid size ${number(flat.settings.gridSize)}`, `layer spacing ${number(flat.settings.layerSpacing)}`, ...otherSettings(flat.settings)].join(', ')}`,
     // At the head: whoever reads the outline cut at a bound loses what stands last.
     phases.length > 0 ? `Phases: ${phases.map((phase) => `${phase.id} ${quotedWhole(phase.name)}`).join(', ')}` : `Phases: none. ${ADD_A_PHASE}`,
     ...statesLine([flat, ...subs]),

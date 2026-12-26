@@ -411,6 +411,7 @@ describe('POST /api/pack-install reads the address as the command does', () => {
 
   it.each<[string, Held, string, string, string]>([
     ['holds no pack where one is looked for', { 'README.md': 'a page', src: { deep: TREE } }, 'octo/shapes@main', 'no-pack', 'The repository octo/shapes holds no pack at its top, in a folder there or in a folder of its folder "packs": write the pack\'s folder, octo/shapes/<folder>@main.'],
+    ['holds files of extensions at its top and no pack', { 'README.md': 'a page', [`tolls${fileEndWritten('extension')}`]: '{}', [`queues${fileEndWritten('extension')}`]: '{}' }, 'octo/shapes@main', 'no-pack', `The repository octo/shapes holds 2 extension files at its top and no pack: download each from GitHub, then add it with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>. For a pack in a deeper folder, write owner/repo/<folder>.`],
     ['is one pack and has a name that gives no id', TREE, 'octo/_x', 'no-id', 'The repository octo/_x is one pack and would be installed under its own name, but the id of a pack begins with a letter or a digit, so nothing was installed.'],
   ])('says in the sentence of the command that a repository %s', async (_, repository, address, code, error) => {
     await serveRepository(repository)

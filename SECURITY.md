@@ -68,7 +68,7 @@ no more, and it starts no other program.
 | Each chat message, the questions of `superglass agent bench`, the one message of `superglass describe`, and the one short question of `superglass doctor --try-agent` or of **Try it** in Settings | The agent program you chose: Claude Code, unless you chose another. |
 | While the agent works | The agent program starts the Superglass MCP server (`node`), which talks to the local API. On Windows, `taskkill` ends the agent's processes when a message stops, and is handed the same environment as the opener. |
 | The folder button of the chat ("Choose a folder…") and the button beside a file that waits for its folder ("Choose its folder…") | The folder dialog of your own computer: `osascript` on macOS, `powershell` with one fixed script on Windows, `zenity` or `kdialog` elsewhere. It is handed the same environment as the opener. |
-| An export of a picture, a film or a 3D model | A headless Chromium through `playwright-core`, if you installed it. It opens the app's own page, and is handed the server's environment without the variables that end as a key does or that a built-in agent's recipe lists. |
+| An export of a picture, a film or a 3D model | A headless Chromium through `playwright-core`, if you installed it. It opens the app's own page, and is handed the server's environment without the variables that end as a key does or that a built-in agent's recipe lists. It is started with the flags `--disable-background-networking`, `--disable-domain-reliability`, `--no-pings` and `--no-proxy-server`, and with a `--host-resolver-rules` rule by which it finds the host of this server and no other. |
 
 ### What the agent in the chat may do
 

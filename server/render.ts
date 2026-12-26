@@ -11,6 +11,7 @@ import type { Place } from '../src/api/inTurn'
 import { readScript, SCRIPT_TICKS_A_SECOND } from '../src/api/takeScript'
 import type { TakeScript } from '../src/api/takeScript'
 import { fileTooLong } from '../src/api/tooLongSaid'
+import { drawingBrowserFlags } from '../src/api/drawingBrowserFlags.mjs'
 import { variableValue } from '../src/api/variables.mjs'
 import { NO_LOAD_IN_PICTURE, partWhileMarked } from '../src/factory/whileQuiet'
 import { OFFICIAL_ART_FAILED, officialArtOf } from '../src/art'
@@ -1137,11 +1138,14 @@ function stageSize(viewport: ExportRequestOptions['viewport']): { width: number;
   return { width: side(viewport?.width, STAGE_SIZE.width), height: side(viewport?.height, STAGE_SIZE.height) }
 }
 
-/** Chromium flags that give headless runs hardware WebGL where the platform has it. */
-function chromiumArgs(): string[] {
+/**
+ * Chromium flags that give headless runs hardware WebGL where the platform has it, then the flags that a person
+ * set, then those for the app's own address: of two switches of one name the browser keeps the last.
+ */
+function chromiumArgs(forApp: string[]): string[] {
   const extra = variableValue(process.env, 'CHROMIUM_ARGS')?.split(/\s+/).filter(Boolean) ?? []
   const gpu = process.platform === 'darwin' ? ['--use-angle=metal'] : []
-  return [...gpu, '--enable-gpu', '--ignore-gpu-blocklist', '--hide-scrollbars', ...extra]
+  return [...gpu, '--enable-gpu', '--ignore-gpu-blocklist', '--hide-scrollbars', ...extra, ...forApp]
 }
 
 /**
@@ -1734,9 +1738,15 @@ export class Exporter {
           503,
         )
       }
+      // The browser is started for the host that the app is served on, which the address of this server names.
+      const forApp = drawingBrowserFlags(this.appUrl() ?? '')
+      if ('refused' in forApp) {
+        logNotStarted(this.log, 'the browser was not started', forApp.refused)
+        throw new ExportError(forApp.refused, 503)
+      }
       try {
         // The browser draws the app's own page and needs no key: it is handed the server's environment without them.
-        return await chromium.launch({ headless: true, args: chromiumArgs(), env: withoutKeys(process.env) })
+        return await chromium.launch({ headless: true, args: chromiumArgs(forApp.flags), env: withoutKeys(process.env) })
       } catch (error) {
         logNotStarted(this.log, 'the browser could not be started', error)
         throw new ExportError(

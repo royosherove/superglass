@@ -1,8 +1,10 @@
 import { ARCHIVE_SAYS } from '../../src/extend/packs/archive'
 import type { ArchiveRefusal } from '../../src/extend/packs/archive'
+import { counted } from '../../src/extend/packs/leftSays'
 import { folderOf } from '../../src/extend/packs/source'
 import type { PackDownload } from '../../src/extend/packs/source'
 import { readLinkAddress } from '../../src/model/linkAddress'
+import { NAME } from '../../src/name.mjs'
 import { getOutside, ZIP_AT_MOST_MS } from '../outside'
 import type { Going, OutsideAnswer } from '../outside'
 import type { Looked, MemoryPack } from './look'
@@ -66,7 +68,11 @@ const DOWNLOAD_SAYS = {
   'too-many-pieces': 'GitHub sent the file in too many small pieces, so the download was stopped. Try again.',
   missing: (download: PackDownload, folders: readonly string[]): string =>
     `The repository ${repositoryOf(download)} has no ${folders.length === 1 ? 'folder' : 'folders'} ${inMarks(folders)}${download.ref === null ? '' : ` at ${download.ref}`}. Check the ${folders.length === 1 ? 'folder\'s name' : 'folders\' names'} on GitHub. ${WHERE_A_SLASH}`,
-  'no-pack': (download: PackDownload): string => `The repository ${repositoryOf(download)} holds no pack at its top, in a folder there or in a folder of its folder "packs": write the pack's folder, ${addressOf(download, '<folder>')}.`,
+  // Where the top holds files of extensions and no pack, the sentence says how many, how each is added, and in fixed words how a folder is written.
+  'no-pack': (download: PackDownload, extensionFiles = 0): string =>
+    extensionFiles > 0
+      ? `The repository ${repositoryOf(download)} holds ${counted(extensionFiles, 'extension file')} at its top and no pack: download ${extensionFiles === 1 ? 'it' : 'each'} from GitHub, then add it with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>. For a pack in a deeper folder, write owner/repo/<folder>.`
+      : `The repository ${repositoryOf(download)} holds no pack at its top, in a folder there or in a folder of its folder "packs": write the pack's folder, ${addressOf(download, '<folder>')}.`,
   'no-id': (download: PackDownload): string => `The repository ${repositoryOf(download)} is one pack and would be installed under its own name, but the id of a pack begins with a letter or a digit, so nothing was installed.`,
   'other-commit': (sent: string, named: string): string => `GitHub sent the commit ${sent}, not the commit ${named} that the address names, so nothing was installed.`,
 } as const
@@ -88,7 +94,10 @@ async function lookOf(came: OutsideAnswer, download: PackDownload, host: string)
   if (download.refIs === 'commit' && download.ref !== null && zip.commit !== download.ref) return refused('other-commit', DOWNLOAD_SAYS['other-commit'](zip.commit, download.ref))
   const looks = zip.folders.flatMap((look) => ('refused' in look ? [] : [look]))
   // Only the top is refused in a word of its own: it is the one thing looked at.
-  for (const look of zip.folders) if ('refused' in look && look.refused !== 'missing') return refused(look.refused, DOWNLOAD_SAYS[look.refused](download))
+  for (const look of zip.folders) {
+    if ('refused' in look && look.refused === 'no-pack') return refused('no-pack', DOWNLOAD_SAYS['no-pack'](download, look.extensionFiles))
+    if ('refused' in look && look.refused === 'no-id') return refused('no-id', DOWNLOAD_SAYS['no-id'](download))
+  }
   const missing = download.folders.filter((_folder, at) => 'refused' in zip.folders[at])
   return missing.length > 0 ? refused('missing', DOWNLOAD_SAYS.missing(download, missing)) : { commit: zip.commit, looks }
 }
