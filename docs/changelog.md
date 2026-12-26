@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.0
 
 - A zone with a picture on its floor can show its title on a tab too. Over the picture the tab is
   solid, in the colour of the canvas, so the lines of the picture do not cross the title. It takes
