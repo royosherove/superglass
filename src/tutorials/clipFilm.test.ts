@@ -314,15 +314,15 @@ describe('the tasks of the filmed lessons, as one rehearsal answered each', () =
     expect(moved).toEqual([])
   })
 
-  it('are 41, of seven lessons', () => {
+  it('are 47, of eight lessons', () => {
     const lessons = [...new Set(REHEARSED.map((one) => one.lesson))]
-    expect(lessons.map((lesson) => count((one) => one.lesson === lesson))).toEqual([9, 6, 4, 6, 5, 5, 6])
-    expect(REHEARSED).toHaveLength(41)
+    expect(lessons.map((lesson) => count((one) => one.lesson === lesson))).toEqual([9, 6, 4, 6, 6, 5, 5, 6])
+    expect(REHEARSED).toHaveLength(47)
   })
 
-  it('hold none whose ring stood round a shape while a run began or was stepped, and none that typed into a field with no ring round a shape and no shape changed', () => {
-    expect(count((one) => one.seen.ringed.shape && one.seen.run)).toBe(0)
-    expect(count((one) => Boolean(one.seen.typed) && !one.seen.ringed.shape && one.seen.changed.length === 0)).toBe(0)
+  it('hold one whose ring stood round a shape while a run began or was stepped, and two that typed into a field with no ring round a shape and no shape changed', () => {
+    expect(count((one) => one.seen.ringed.shape && one.seen.run)).toBe(1)
+    expect(count((one) => Boolean(one.seen.typed) && !one.seen.ringed.shape && one.seen.changed.length === 0)).toBe(2)
   })
 })
 

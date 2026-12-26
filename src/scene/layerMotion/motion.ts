@@ -564,7 +564,7 @@ function letSettle(now: number): boolean {
  * that first finds a shape landed, or a sheet whole or gone, lets go of it and tells the listeners: React takes
  * a sheet that has left off the stage before the frame at rest is drawn.
  */
-export function layerMotionFrame(now: number = wallClock(), took: number = 0): boolean {
+export function layerMotionFrame(now: number, took: number = 0): boolean {
   seenAt = now
   uncounted = Math.max(0, took - CAMERA_FRAME_MOST_MS)
   // Where courses run, once their times are this frame's (below): what is noted is what the frame draws.

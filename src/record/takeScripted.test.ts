@@ -6,6 +6,7 @@ import { createDocument } from '../model/defaults'
 import type { ArchDocument, CameraPose } from '../model/types'
 import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
+import { layVersion } from '../remote/layVersion'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { beginTake } from './recorder'
@@ -227,5 +228,124 @@ describe('a script of view steps acted on a count', () => {
     const full: ScriptStage = { ...seen.stage, begin: (now) => ({ ...seen.stage.begin(now), look: () => true }) }
     await takeOfScript({ ticks: 30, steps: [{ tick: 4, actions: [to(1)] }, { tick: 6, actions: [to(2)] }] }, full)
     expect(seen.went).toEqual(['begun', 'acted [{"x":1}]', 'ended'])
+  })
+})
+
+/** A stage as `stageOf` makes it that also lays the drawing of a step, by the one place that a tab lays a sent version with. */
+function layingStage(rests?: (asked: number) => boolean): Seen {
+  const seen = stageOf(rests)
+  const lay: ScriptStage['lay'] = (state) => {
+    seen.went.push(`laid ${state.name}`)
+    return layVersion(state) !== null
+  }
+  return { ...seen, stage: { ...seen.stage, lay } }
+}
+
+/** A later state of the drawing of every row: the same shapes under another name. A new object at every call. */
+const stateNamed = (name: string): ArchDocument => ({ ...DRAWING, name })
+
+/** The salt works with a diagram inside the pan: a `brine` tank and a `fire` under it. */
+const worksWithInside = (ops: readonly unknown[] = []): ArchDocument =>
+  applyOps(DRAWING, [
+    { op: 'createSubDiagram', shape: 'pan', name: 'Inside the pan' },
+    { op: 'addShape', id: 'brine', kind: 'box', label: 'Brine', diagram: 'g1' },
+    { op: 'addShape', id: 'fire', kind: 'box', label: 'Fire', diagram: 'g1' },
+    ...ops,
+  ]).doc
+
+const NO_HAND = 'This page lays no drawing of a step, so no film was made.'
+const ANOTHER_DRAWING = 'the drawing of this step is not the drawing on the stage, so no film was made.'
+
+describe('a script whose steps bear the drawing that they left', () => {
+  it('notes 600 states of 600 ticks in a row that each bring a new state, each a whole gap after the one before, and the same take twice', async () => {
+    const ticks = 600
+    const states = Array.from({ length: ticks }, (_, at) => stateNamed(`Salt works, state ${at + 1}`))
+    const script: TakeScript = { ticks, steps: states.map((document, at) => ({ tick: at + 1, document })) }
+    const first = await acted(script, layingStage())
+    expect(first.states).toHaveLength(ticks)
+    expect(first.states.filter(({ is }, at) => is !== states[at])).toEqual([])
+    expect(first.states.filter(({ ms }, at) => ms < (at + 1) * TAKE_GAP_MS || ms > (at + 1) * TAKE_GAP_MS + 0.01)).toEqual([])
+    laid()
+    const second = await acted(script, layingStage())
+    expect(second.states.map(({ ms }) => ms)).toEqual(first.states.map(({ ms }) => ms))
+    expect(second.states.filter(({ is }, at) => is !== first.states[at].is)).toEqual([])
+    expect(second.poses).toEqual(first.poses)
+  })
+
+  it('lays a state of tick 0 before the take begins: it makes no entry and is the drawing that the take begins with', async () => {
+    const state = stateNamed('Salt works at low water')
+    const seen = layingStage()
+    const take = await acted({ ticks: 30, steps: [{ tick: 0, document: state }] }, seen)
+    expect(seen.went).toEqual(['laid Salt works at low water', 'begun', 'ended'])
+    expect(take.drawing).toBe(state)
+    expect(take.states).toEqual([])
+  })
+
+  it('notes the very object that it laid: on the main diagram the one that the step bore, which the store then holds', async () => {
+    const state = stateNamed('Salt works at high water')
+    const take = await acted({ ticks: 30, steps: [{ tick: 6, document: state }] }, layingStage())
+    expect(take.states).toHaveLength(1)
+    expect(take.states[0].is).toBe(state)
+    expect(useDoc.getState().doc).toBe(state)
+  })
+
+  it('lays a state along the way that the stage has: the inner diagram stays open, with what the state says of it', async () => {
+    useDoc.getState().setDocument(worksWithInside())
+    expect(useDoc.getState().enterDiagram('pan')).toBe(true)
+    const state = worksWithInside([{ op: 'updateShape', shape: 'fire', diagram: 'g1', label: 'Embers' }])
+    expect(state.openDiagramId ?? null).toBeNull()
+    const take = await acted({ ticks: 30, steps: [{ tick: 6, document: state }] }, layingStage())
+    const { doc } = useDoc.getState()
+    expect(doc.openDiagramId).toBe('g1')
+    expect(Object.values(doc.nodes).map((node) => node.label)).toEqual(['Brine', 'Embers'])
+    expect(take.states.map(({ is }) => is)).toEqual([doc])
+    expect(take.states[0].is).toBe(doc)
+  })
+
+  it('stands where the way ends once a state has no shape of the way, and throws nothing', async () => {
+    useDoc.getState().setDocument(worksWithInside())
+    expect(useDoc.getState().enterDiagram('pan')).toBe(true)
+    const state = worksWithInside([{ op: 'removeShape', shape: 'pan' }])
+    const take = await acted({ ticks: 30, steps: [{ tick: 6, document: state }] }, layingStage())
+    expect(useDoc.getState().doc.openDiagramId ?? null).toBeNull()
+    expect(take.states[0].is).toBe(state)
+  })
+
+  it('does a state and the view steps of one tick in the order of the list and looks once', async () => {
+    const seen = layingStage()
+    const take = await acted({ ticks: 20, steps: [{ tick: 10, actions: [to(4)] }, { tick: 10, document: stateNamed('Salt works, raked') }, { tick: 10, actions: [to(7)] }] }, seen)
+    expect(seen.went).toEqual(['begun', 'acted [{"x":4}]', 'laid Salt works, raked', 'acted [{"x":7}]', expect.stringMatching(/^look 333\.333$/), 'ended'])
+    expect([take.states.length, take.poses.map(({ is }) => is)]).toEqual([1, [poseAt(7)]])
+  })
+
+  it('makes no step of Undo and no word of unsaved work by the states that it lays', async () => {
+    const before = [useDoc.getState().past.length, useDoc.getState().future.length, useDoc.getState().dirty]
+    await acted({ ticks: 30, steps: [{ tick: 0, document: stateNamed('One') }, { tick: 5, document: stateNamed('Two') }, { tick: 9, document: stateNamed('Three') }] }, layingStage())
+    expect([useDoc.getState().past.length, useDoc.getState().future.length, useDoc.getState().dirty]).toEqual(before)
+    expect(useDoc.getState().doc.name).toBe('Three')
+  })
+
+  it('ends with its step where the stage never rests after a state: the take is ended and nothing is looked at', async () => {
+    const seen = layingStage((asked) => asked < 2)
+    const ended = await refusal(acted({ ticks: 40, steps: [{ tick: 0, actions: [to(1)] }, { tick: 8, document: stateNamed('Salt works, never still') }] }, seen))
+    expect(ended).toEqual({ message: 'steps[1]: the stage did not come to rest within 8 seconds, so no film was made.', status: 504 })
+    expect(seen.went).toEqual(['acted [{"x":1}]', 'begun', 'laid Salt works, never still', 'ended'])
+  })
+
+  it('never lays a state of another drawing: the script ends with its step in fixed words, as a fault of the page', async () => {
+    const other: ArchDocument = { ...stateNamed('Zq7 herring smokehouse'), id: 'd_zq7_smokehouse' }
+    const stood = useDoc.getState().doc
+    const seen = layingStage()
+    const ended = await refusal(acted({ ticks: 40, steps: [{ tick: 3, actions: [to(1)] }, { tick: 8, document: other }, { tick: 9, actions: [to(2)] }] }, seen))
+    expect(ended).toEqual({ message: `steps[1]: ${ANOTHER_DRAWING}`, status: 500 })
+    expect(seen.went).toEqual(['begun', 'acted [{"x":1}]', expect.stringMatching(/^look /), 'laid Zq7 herring smokehouse', 'ended'])
+    expect(useDoc.getState().doc).toBe(stood)
+  })
+
+  it('acts nothing of a script that bears a state on a stage that lays none: a fault of the page, in fixed words', async () => {
+    const seen = stageOf()
+    const ended = await refusal(acted({ ticks: 40, steps: [{ tick: 0, actions: [to(1)] }, { tick: 8, document: stateNamed('Zq7 salt works') }] }, seen))
+    expect(ended).toEqual({ message: NO_HAND, status: 500 })
+    expect([seen.went, seen.pauses]).toEqual([[], []])
   })
 })

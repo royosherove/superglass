@@ -122,6 +122,16 @@ describe('the film of a script', () => {
     expect(filmed).not.toHaveBeenCalled()
   })
 
+  it('lays the drawing that a step bears, and hands the film maker a take that holds that very drawing', async () => {
+    const state = applyOps(DRAWING, [{ op: 'addShape', id: 'paddle', kind: 'box', label: 'Paddle' }]).doc
+    await made({ ticks: 30, steps: [goes(0, 2), { tick: 12, document: state }] })
+    const take = filmed.mock.calls[0][0]
+    expect(take.drawing).toBe(DRAWING)
+    expect(take.states).toHaveLength(1)
+    expect(take.states[0].is).toBe(state)
+    expect(useDoc.getState().doc).toBe(state)
+  })
+
   it('hands on what the film itself says where it makes none', async () => {
     filmed.mockRejectedValue(new Error('This browser cannot write that kind of film.'))
     await expect(made({ ticks: 30, steps: [] })).rejects.toThrow('This browser cannot write that kind of film.')

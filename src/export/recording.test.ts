@@ -27,7 +27,7 @@ import { NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, SAVING_STOPPED, STAGE_IS_HELD }
 import * as download from './download'
 import { drawLabel, labelAt } from './filmLabel'
 import { STORY_LIMITS, storyLimit } from './filmLimits'
-import { commandSaid, filmTake, frameMs, learnMs, NO_COPY_FOR_LABEL, NO_COPY_FOR_POINTER, planTakeFilm, saveTakeFilm, stageInFilm, TAKE_FILM, TAKE_FILM_FIRST, TAKE_KINDS, takeRefused, takeTooLong } from './recording'
+import { commandSaid, filmTake, filmWasEnded, frameMs, learnMs, NO_COPY_FOR_LABEL, NO_COPY_FOR_POINTER, planTakeFilm, saveTakeFilm, stageInFilm, TAKE_FILM, TAKE_FILM_FIRST, TAKE_KINDS, takeRefused, takeTooLong } from './recording'
 import type { TakeFilmChoice } from './recording'
 import { BOXES_READ_AT_MOST, filmMeasured, headOfFilm, keptHeadAsText, keptHeadOfText, notOfSlideKind } from './testing/filmMeasured'
 import writtenFilmHead from './testing/writtenFilmHead.kept.txt?raw'
@@ -75,6 +75,13 @@ const made = vi.hoisted(() => ({
   cancels: 0,
   /** The drawing on the stage, as its text, and the count of the sinks that were made, each time the letters of the plates were asked for. */
   letters: [] as Array<{ stage: string; sinks: number }>,
+  /** What the table of pictures answers when it is asked whether a picture of the stage is still on its way. */
+  onTheirWay: (): boolean => false,
+}))
+
+vi.mock('../scene/nodes/imageTextures', async (house) => ({
+  ...(await house<typeof import('../scene/nodes/imageTextures')>()),
+  picturesOnTheirWay: () => made.onTheirWay(),
 }))
 
 vi.mock('../scene/factory/plate', async (house) => ({
@@ -148,7 +155,7 @@ vi.mock('./capture', () => ({
 const CANVAS = { width: 1280, height: 720 }
 
 beforeEach(() => {
-  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, toolsShown: [], learntSelected: [], keptSelected: [], learntHover: [], keptHover: [], keptCube: [], keptLoop: [], captureEnds: 0, cancels: 0, letters: [] })
+  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, toolsShown: [], learntSelected: [], keptSelected: [], learntHover: [], keptHover: [], keptCube: [], keptLoop: [], captureEnds: 0, cancels: 0, letters: [], onTheirWay: () => false })
   let pose = HOME
   bridge.camera = {
     getPose: () => pose,
@@ -1102,6 +1109,82 @@ describe('the label in the film of a take', () => {
       await filmTake({ ...unnamed(), commands: [chosen(60, 'tool.cancel'), chosen(80, 'yard.inner')] }, { labels: true })
       expect([made.sources.length, made.sources[0] === stage, asked]).toEqual([1, true, []])
     })
+  })
+})
+
+describe.each(TAKE_KINDS)('the pictures of the shapes in the film of a take, as %s', (kind) => {
+  const asked = { kind, size: 'recorded' } as const
+  const pictures = (take: Take): number => planTakeFilm(take.length, CANVAS, asked).frames
+
+  it('learns from no moment and keeps no picture while a picture of the stage is on its way: it looks again every 30 ms', async () => {
+    const take = personOnStage('changed')
+    /** How many moments the film had learnt from and kept at each look that found a picture on its way. */
+    const found: number[] = []
+    made.onTheirWay = () => found.length < 3 && found.push(made.learnt.length + made.kept.length) > 0
+    const waits = vi.spyOn(globalThis, 'setTimeout')
+    await filmTake(take, asked)
+    expect(found).toEqual([0, 0, 0])
+    expect(waits.mock.calls.map(([, ms]) => ms)).toEqual([30, 30, 30])
+    expect(made.kept).toHaveLength(pictures(take))
+  })
+
+  it('draws the stage once at each look, in which the stage answers a shape, and lets the page take a turn after it, in which the shape is handed its picture', async () => {
+    const take = personOnStage('changed')
+    await filmTake(take, asked)
+    const [turns, draws] = [vi.fn(), made.renders]
+    made.between = turns
+    await filmTake(take, asked)
+    const usual = turns.mock.calls.length
+    turns.mockClear()
+    let looks = 0
+    made.onTheirWay = () => (looks += 1) === 1
+    await filmTake(take, asked)
+    expect(turns.mock.calls.length - usual).toBe(1)
+    expect(made.renders).toBe(3 * draws + 1)
+  })
+
+  it('sets no timer and draws the stage as often as before where no picture is on its way', async () => {
+    const take = personOnStage('changed')
+    const waits = vi.spyOn(globalThis, 'setTimeout')
+    let looks = 0
+    made.onTheirWay = () => ((looks += 1), false)
+    await filmTake(take, asked)
+    expect(waits).not.toHaveBeenCalled()
+    expect(looks).toBeGreaterThan(0)
+    expect(looks).toBeLessThanOrEqual(pictures(take) + (kind === 'gif' ? made.gifLearns : 0))
+  })
+
+  it('is made to its last picture where a picture does not come: after 100 looks, three seconds, it looks for no picture again and says nothing', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    try {
+      const take = personOnStage('changed')
+      const toasts = useUI.getState().toasts
+      let looks = 0
+      made.onTheirWay = () => ((looks += 1), true)
+      let ended: { film: Blob } | { failed: unknown } | null = null
+      void filmTake(take, asked).then(
+        (film) => (ended = { film }),
+        (failed: unknown) => (ended = { failed }),
+      )
+      let passed = 0
+      for (; ended === null && passed < 60_000; passed += 30) await vi.advanceTimersByTimeAsync(30)
+      expect(ended).toEqual({ film: expect.any(Blob) })
+      expect([looks, passed >= 3000, passed < 3600]).toEqual([101, true, true])
+      expect(made.kept).toHaveLength(pictures(take))
+      expect(useUI.getState().toasts).toBe(toasts)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ends as a film that was stopped where it is stopped while it waits for a picture', async () => {
+    const take = personOnStage('changed')
+    const before = person()
+    const cancel = new AbortController()
+    made.onTheirWay = () => (cancel.abort(), true)
+    await expect(filmTake(take, { ...asked, signal: cancel.signal })).rejects.toSatisfy(filmWasEnded)
+    expect(made.kept).toEqual([])
+    expectSame(before, person())
   })
 })
 

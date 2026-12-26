@@ -31,10 +31,11 @@ import { workspaceBehind } from '../ui/docTabs/behind'
 import { useDocTabs } from '../ui/docTabs/store'
 import { listed } from '../ui/wrap/words'
 import { betweenLists } from './betweenLists'
-import { GLIDE_MAX_SHAPES, GLIDE_MS, glideFrame, movedShapes, openAlong, settled } from './glide'
+import { GLIDE_MAX_SHAPES, GLIDE_MS, glideFrame, movedShapes, settled } from './glide'
 import { FREE_HAND, handNow, shapeInHand, stageInHand, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
 import { forgetServer, pageHealth } from './health'
+import { alongStageWay, heldFrozen, setStage } from './layVersion'
 import { liveFromServer } from './live'
 import { decisionsLeft, decisionsRenumbered, rebaseUnsaved } from './rebase'
 import type { Renumbered } from './rebase'
@@ -665,7 +666,7 @@ class Session {
       this.turnedDown = false
       return true
     }
-    const file = openAlong(doc, (live.trail ?? []).map((frame) => frame.viaNodeId))
+    const file = alongStageWay(live, doc)
     // Mid-glide the stage holds an in-between frame of ours; what the person has is the version it was heading for.
     const gliding = this.glide !== null && sameDrawing(this.glide.frame, live)
     const had = gliding ? this.glide!.target : live
@@ -691,15 +692,14 @@ class Session {
     this.synced = file
     this.unanswered = false
     this.turnedDown = false
-    // Frozen like a diagram after its first edit: what asks a layer's height reads its shapes once, not at every ask.
-    const target = freeze(kept ? kept.doc : file, true)
+    const target = heldFrozen(kept ? kept.doc : file)
     const matches = kept === null
 
     const ids = movedShapes(live, target)
     // A button that is already down may be about to become a drag: it must begin on the version itself.
     const still = ids.length === 0 || ids.length > GLIDE_MAX_SHAPES || this.held || reducedMotion() || useUI.getState().exporting || typeof requestAnimationFrame !== 'function' || document.visibilityState !== 'visible'
     const first = still ? target : freeze(glideFrame(live, target, ids, 0), true)
-    this.put(() => useDoc.setState((s) => ({ doc: first, past: nextPast, future: [], revision: s.revision + 1, dirty: !matches })))
+    this.put(() => setStage(first, { past: nextPast, dirty: !matches }))
     // The person's part is sent like any other edit of theirs, once things are quiet.
     if (!matches) this.schedule(SAVE_DELAY_MS)
     if (still) return matches

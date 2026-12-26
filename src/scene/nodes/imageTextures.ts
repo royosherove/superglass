@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { RepeatWrapping, SRGBColorSpace, Texture, TextureLoader } from 'three'
 import { asTheStageShows, isOwnReason, isSvgAddress, notDrawnHere, rasterOf } from '../../art/drawn'
 import type { OwnReason } from '../../art/drawn'
@@ -6,6 +6,7 @@ import { drawnSize, MOST_PIXELS_OF_A_NOTE, MOST_PIXELS_OF_A_SHAPE } from '../../
 import { brokenByRead, brokenFor, photoSaysNoSize } from '../../art/imageText'
 import { NAME } from '../../name.mjs'
 import { invalidate } from '../bridge'
+import { countOfStages } from '../noteDoc/noteDocShares'
 import { notify } from '../overlay/notify'
 
 /**
@@ -272,3 +273,27 @@ export function giveBackSharedTwin(image: LoadedImage): void {
   sharedTwins.delete(image.texture)
   kept.twin.dispose()
 }
+
+/** How many pictures each stage still waits for: a shape of it will draw them and has not drawn them yet. */
+const awaitedOn = countOfStages(() => ({ pictures: 0 }))
+
+/**
+ * Says to `stage`, for as long as `comes` holds, that a shape of it will draw a picture which it has not drawn
+ * yet: the stage has not answered its share, the picture is being read, or it waits for its turn to be drawn.
+ * Said in the commit itself and not after it: whoever asks in the next turn is answered by what the stage shows.
+ */
+export function usePictureComes(stage: object, comes: boolean): void {
+  useLayoutEffect(() => {
+    if (!comes) return
+    const awaited = awaitedOn(stage)
+    awaited.pictures += 1
+    return () => void (awaited.pictures -= 1)
+  }, [stage, comes])
+}
+
+/**
+ * True while a shape of `stage` waits for a picture that it will draw (`usePictureComes`): whoever keeps a
+ * picture of the stage asks this before the picture is kept. A shape that stands without its picture for good,
+ * or until the stage gives it a share of its pixels, waits for none.
+ */
+export const picturesOnTheirWay = (stage: object): boolean => awaitedOn(stage).pictures > 0

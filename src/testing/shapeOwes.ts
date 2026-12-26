@@ -1,0 +1,242 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { findConcepts } from '../api/catalogue'
+import { framedTile } from '../art/frames'
+import { drawableConcepts, frameOf, GRAMMAR_DEFAULTS, makeSet, signNodes, signOf } from '../art/grammar'
+import type { IconGrammar } from '../art/grammar'
+import { glyphIds, hasGlyph } from '../glyphs'
+import GLYPH_NAMES from '../glyphs/names.json'
+import { AWS_CATEGORY_TABLE } from '../model/aws'
+import { cloudMakers } from '../model/cloudMakers'
+import { AWS_CONCEPTS, CONCEPT_GROUPS, CONCEPTS, conceptById, KINDS, runsLike, SHIPPED_PACKS } from '../model/defaults'
+import type { ConceptGroup, ConceptSpec } from '../model/defaults'
+import type { ShapeKind } from '../model/types'
+import type { ShapeLists, ShapeSaid } from '../packs/shape'
+import { shippedPacks } from '../packs/shipped'
+import type { PackFound, PackTaken } from '../packs/take'
+import { FACTORY_SECTIONS } from '../samples/factoryPack'
+import { awsForLibrary, searchWithAws } from '../ui/rail/aws'
+import { libraryEntries } from '../ui/rail/library'
+import { sourcesOf } from './imports'
+import { KEPT_IDS } from './shapeDrafts'
+import type { Draft } from './shapeDrafts'
+
+/**
+ * What a new shape owes, said from its file alone, before any table is laid: one line a finding, each under
+ * the word of its rule (file, sign, name, twin, made, hand). The file goes through the loader of a pack, so
+ * what the reader takes, leaves or refuses is said in the sentences of the pack check; the test that asks calls
+ * the loader, because of the sources the model alone names the road of the packs that come with the app.
+ * Everything else is asked
+ * of the catalogue as it stands WITHOUT the draft: whoever asks leaves the drafts out of the folders that the
+ * model reads (./shapeDrafts), so a draft that lies in its folder and one that a test lays in memory owe the
+ * same lines. Nothing is written.
+ *
+ * It does not say whether a sign says its service: a person looks at the picture.
+ */
+
+type Shape = ShapeSaid<ShapeKind, ConceptGroup>
+
+/** The files that a new shape turns beside its own: what a command writes, and what a hand types. */
+export const TURNED = {
+  kept: [KEPT_IDS, 'src/model/kept/shape-names.txt', 'src/model/kept/shape-rows.txt', 'src/model/kept/shape-runs.txt'],
+  /** The kept texts of the example "Shape pack", which shows every shape of a family of the factory. */
+  examples: ['src/samples/loopsAsTheyWere.txt', 'src/samples/textOnShapesAsItWas.txt', 'src/export/examplesAsTheyWere.txt', 'src/export/glb.examples.txt', 'src/api/document/examplesAsTheyWere.txt'],
+  /** What that example may show and no more, typed by hand: each file with the row of the example. */
+  allowances: [
+    { file: 'e2e/examples-read.spec.ts', row: 'Shape pack' },
+    { file: 'src/model/saysWorkCensus.test.ts', row: 'factory-pack' },
+  ],
+  /** The page that says, twice, how many shapes a set can draw. */
+  counted: 'docs/extensions.md',
+} as const
+
+/** How many services of AWS one line names before it counts the rest. */
+const NAMED_MOST = 8
+/** The longest word that is taken for a twin. */
+const TWIN_MOST = 80
+
+/** A grammar with one frame for every family: there two shapes are told apart by their signs alone. */
+const ONE_FRAME: IconGrammar = { paper: '#ffffff', ink: '#000000', pen: GRAMMAR_DEFAULTS.pen, dash: GRAMMAR_DEFAULTS.dash, corner: GRAMMAR_DEFAULTS.corner, frames: {}, sign: GRAMMAR_DEFAULTS.sign }
+const drawnByOneFrame = makeSet(ONE_FRAME)
+
+const called = (shape: { id: string; name: string }): string => `${shape.name} (${shape.id})`
+
+/** What the loader of a pack is handed for one draft: the small file of its pack with the one shape file, and the lists of the model. */
+export interface Handed {
+  found: PackFound
+  lists: ShapeLists<ShapeKind, ConceptGroup>
+}
+
+/**
+ * What the loader is handed for the draft alone; undefined where builtin/ holds no pack of that folder. The
+ * lists are those that the model hands the reader of a pack that comes with the app (`SHAPE_LISTS` of
+ * ../model/defaults, which keeps them to itself).
+ */
+export function handedFor(draft: Draft): Handed | undefined {
+  const pack = shippedPacks().find((found) => found.id === draft.pack)
+  if (pack === undefined) return undefined
+  const shapes = SHIPPED_PACKS.flatMap((taken) => taken.shapes)
+  return {
+    found: { id: draft.pack, manifest: pack.manifest, shapes: [{ id: draft.id, text: draft.text }] },
+    lists: { kinds: Object.keys(KINDS) as ShapeKind[], groups: CONCEPT_GROUPS, hasGlyph, shipped: (id) => shapes.find((shape) => shape.id === id), awsCategories: AWS_CATEGORY_TABLE.map(([name]) => name), plain: true },
+  }
+}
+
+/** The glyph that the text of a file names, where it names one as a word. */
+function glyphNamed(text: string): string | undefined {
+  const said: unknown = JSON.parse(text)
+  const glyph = typeof said === 'object' && said !== null && 'glyph' in said ? said.glyph : undefined
+  return typeof glyph === 'string' ? glyph : undefined
+}
+
+/** Whether a shape wears a sign: as the glyph of its file, which its tile shows, or as the sign that a set made from a grammar draws. */
+const wears = (shape: ConceptSpec, sign: string): boolean => shape.glyph === sign || signOf(shape) === sign
+
+/** The glyphs that a source of the app names between quotation marks, the folder of the drawings left out: read once. */
+let namedInSources: ReadonlySet<string> | undefined
+function drawnElsewhere(glyph: string): boolean {
+  if (namedInSources === undefined) {
+    const root = fileURLToPath(new URL('../..', import.meta.url))
+    const text = sourcesOf('src')
+      .filter((file) => !file.startsWith('src/glyphs/'))
+      .map((file) => readFileSync(`${root}${file}`, 'utf8'))
+      .join('\n')
+    namedInSources = new Set(glyphIds().filter((name) => text.includes(`'${name}'`) || text.includes(`"${name}"`)))
+  }
+  return namedInSources.has(glyph)
+}
+
+/** How many bars a set made from a grammar draws under the sign of the draft: the shapes before it that carry its sign in its frame. */
+function barsOf(shape: Shape, order: number, sign: string): number {
+  const placeOf = (id: string): number => SHIPPED_PACKS.find((pack) => pack.orders.has(id))?.orders.get(id) ?? Infinity
+  const before = (other: ConceptSpec): boolean => (placeOf(other.id) === order ? other.id < shape.id : placeOf(other.id) < order)
+  return drawableConcepts().filter((other) => signOf(other) === sign && frameOf(ONE_FRAME, other) === frameOf(ONE_FRAME, shape) && before(other)).length
+}
+
+/** The shapes that a set made from a grammar draws as the very picture of the draft: drawings are compared, not the names of signs. */
+function onePictureWith(shape: Shape, order: number, sign: string): ConceptSpec[] {
+  const drawing = signNodes(sign)
+  if (drawing === null || shape.kind === 'zone' || shape.plain) return []
+  const picture = framedTile({ frame: frameOf(ONE_FRAME, shape), paper: ONE_FRAME.paper, ink: ONE_FRAME.ink, pen: ONE_FRAME.pen, dash: ONE_FRAME.dash, corner: ONE_FRAME.corner, bars: barsOf(shape, order, sign) }, drawing)
+  return drawableConcepts().filter((other) => drawnByOneFrame(other.id) === picture)
+}
+
+/** Who wears the sign of the draft, by the rule that each wearer breaks or keeps, and who is drawn as the same picture. */
+function wornLines(shape: Shape, order: number, sign: string): string[] {
+  const makers = new Set(cloudMakers().flatMap((pack) => pack.shapes.map((one) => one.id)))
+  const wearers = CONCEPTS.filter((other) => wears(other, sign))
+  const ofMakers = wearers.filter((other) => makers.has(other.id))
+  const ofFamily = wearers.filter((other) => !makers.has(other.id) && other.group === shape.group)
+  const elsewhere = wearers.filter((other) => !makers.has(other.id) && other.group !== shape.group)
+  const lines: string[] = []
+  if (ofMakers.length > 0) lines.push(`"${sign}" is worn by ${ofMakers.map(called).join(', ')}, of a pack of a cloud maker: no two of their shapes wear one sign.`)
+  if (ofFamily.length > 0) lines.push(`"${sign}" is worn by ${ofFamily.map(called).join(', ')}, of its family ${shape.group}.`)
+  if (elsewhere.length > 0) lines.push(`"${sign}" is worn by ${elsewhere.map(called).join(', ')}, of another family.`)
+  if (wearers.length === 0) lines.push(`"${sign}" is worn by no other shape.`)
+  for (const other of onePictureWith(shape, order, sign)) {
+    if (signOf(other) !== sign) lines.push(`DRAWN AS ONE PICTURE with ${called(other)}, whose sign is "${signOf(other)}": a set made from a grammar tells the two apart by nothing.`)
+  }
+  return lines
+}
+
+/** The signs that no shape wears: those that are free, and those that the app draws elsewhere, as a mark or on a control. */
+function unwornLines(): string[] {
+  const worn = new Set(CONCEPTS.flatMap((other) => [other.glyph, signOf(other)]))
+  const unworn = glyphIds().filter((glyph) => !worn.has(glyph))
+  const free = unworn.filter((glyph) => !drawnElsewhere(glyph))
+  const elsewhere = unworn.filter(drawnElsewhere)
+  return [
+    free.length > 0 ? `no shape wears: ${free.join(', ')}.` : 'every sign that the app draws is worn, or drawn elsewhere.',
+    ...(elsewhere.length > 0 ? [`no shape wears these either, and the app draws them elsewhere: ${elsewhere.join(', ')}.`] : []),
+  ]
+}
+
+/** The sign: none named, a name with no drawing, who wears it, who is drawn as the same picture, and the signs that no shape wears. */
+function signLines(draft: Draft, shape: Shape, order: number): string[] {
+  const lines: string[] = []
+  const named = glyphNamed(draft.text)
+  if (named !== undefined && !hasGlyph(named)) {
+    lines.push(`"${named}" ${(GLYPH_NAMES as string[]).includes(named) ? 'has a name in src/glyphs/names.json and no drawing in src/glyphs/data.ts' : 'is no name of src/glyphs/names.json'}.`)
+  }
+  const sign = signOf(shape)
+  if (sign !== undefined) lines.push(...wornLines(shape, order, sign))
+  else if (named === undefined) lines.push('none named.')
+  return [...lines, ...unwornLines()].map((line) => `sign: ${line}`)
+}
+
+/** What a typing leads to today, by the Library and by the search of an agent. */
+function leadsTo(typed: string): string {
+  const found = searchWithAws(libraryEntries(), awsForLibrary(), typed)
+  const shelf = found.best >= 0 ? found.entries[found.best] : undefined
+  const agent = findConcepts(typed).at(0)
+  if (shelf === undefined && agent === undefined) return 'no shape'
+  return `${shelf ? called(shelf) : 'no shape'} in the Library and to ${agent ? called(agent) : 'no shape'} in the search of an agent`
+}
+
+/** What the name and the label find today, as they are written, in small letters and in capitals: typings that find the same share a line. */
+function nameLines(shape: Shape): string[] {
+  const typings = [...new Set([shape.name, shape.label].flatMap((said) => [said, said.toLowerCase(), said.toUpperCase()]))]
+  const byAnswer = new Map<string, string[]>()
+  for (const typed of typings) {
+    const answer = leadsTo(typed)
+    byAnswer.set(answer, [...(byAnswer.get(answer) ?? []), `"${typed}"`])
+  }
+  return [...byAnswer].map(([answer, typed]) => `name: ${typed.join(', ')} ${typed.length > 1 ? 'lead' : 'leads'} today to ${answer}.`)
+}
+
+/** A name as it is compared: in small letters, without the word "Amazon" or "AWS" in front. */
+const bare = (said: string): string => said.toLowerCase().replace(/^(amazon|aws) (?=\S)/, '')
+
+/** The service of AWS that a word names: by its id, else by its name, its label or its short word, in any case, with "Amazon" or "AWS" in front or without. */
+function awsCalled(word: string): ConceptSpec | undefined {
+  return AWS_CONCEPTS.find((concept) => concept.id === word) ?? AWS_CONCEPTS.find((concept) => [concept.name, concept.label, concept.aws?.short].some((said) => said !== undefined && bare(said) === bare(word)))
+}
+
+/** Which services of AWS run as the shape does, and whether the twin that was given runs the same. */
+function twinLines(shape: Shape, twin: string): string[] {
+  const runsAs = shape.like ?? shape.id
+  const alike = AWS_CONCEPTS.filter((concept) => runsLike(concept.id) === runsAs)
+  const more = alike.length > NAMED_MOST ? ` and ${alike.length - NAMED_MOST} more` : ''
+  const lines = [
+    alike.length === 0
+      ? `no service of AWS runs as ${runsAs}.`
+      : `${alike.length} ${alike.length === 1 ? 'service of AWS runs' : 'services of AWS run'} as ${runsAs}: ${alike.slice(0, NAMED_MOST).map((concept) => concept.id).join(', ')}${more}.`,
+  ]
+  const word = twin.replace(/\s+/g, ' ').trim().slice(0, TWIN_MOST)
+  const given = awsCalled(word)
+  if (word === '') lines.push('none given: with SHAPE_TWIN set to the id or the name of a service of AWS, the command says whether it runs the same.')
+  else if (given === undefined) lines.push(`no service of AWS has the id or the name ${JSON.stringify(word)}.`)
+  else if (runsLike(given.id) === runsAs) lines.push(`${called(given)} runs as ${runsAs}, as this shape does.`)
+  else lines.push(`${called(given)} runs as ${runsLike(given.id)} and this shape as ${runsAs}: NOT THE SAME.`)
+  return lines.map((line) => `twin: ${line}`)
+}
+
+/** What a command makes and what a hand types, and whether the family of the shape is one of the factory. */
+function turnedLines(draft: Draft, shape: Shape): string[] {
+  const [ids, ...lists] = TURNED.kept
+  const made = `made: a command writes builtin/${draft.pack}/README.md, builtin/README.md, the page of each icon set and the kept lists ${ids}, ${lists.map((path) => path.slice(path.lastIndexOf('/') + 1)).join(', ')}.`
+  const sets = drawableConcepts().length
+  const counted = shape.kind === 'zone' || shape.plain ? [] : [`hand: ${TURNED.counted} says twice how many shapes a set can draw: ${sets} today, ${sets + 1} with this shape.`]
+  if (!FACTORY_SECTIONS.includes(shape.group)) return [made, `made: its family ${shape.group} is none of the factory: the example "Shape pack", its kept texts and the two typed allowances stay.`, ...counted]
+  return [
+    made,
+    `made: its family ${shape.group} is one of the factory: the shape joins the example "Shape pack", and a command writes ${TURNED.examples.join(', ')}.`,
+    `hand: two allowances are typed: ${TURNED.allowances.map(({ file, row }) => `the row "${row}" of ${file}`).join(' and ')}.`,
+    ...counted,
+  ]
+}
+
+/**
+ * What the draft owes, one line a finding. `taken` is what the loader of a pack took of what `handedFor` hands
+ * for the draft; undefined where that is nothing. `twin` is the id or the name of the service of AWS that a
+ * person takes for its twin, where they give one.
+ */
+export function owes(draft: Draft, taken: PackTaken<ShapeKind, ConceptGroup> | undefined, twin = ''): string[] {
+  if (taken === undefined) return [`file: builtin/${draft.pack} holds no pack.`]
+  if (conceptById(draft.id) !== undefined) return [`file: a shape of the id ${draft.id} is laid already: a draft is a file whose id ${KEPT_IDS} does not hold.`]
+  const said = [...taken.faults, ...taken.left].map((sentence) => `file: ${sentence}`)
+  const shape = taken.shapes.at(0)
+  if (shape === undefined) return said
+  const file = said.length > 0 ? said : [`file: shapes/${draft.id}.json is taken whole.`]
+  return [...file, ...signLines(draft, shape, taken.orders.get(shape.id) ?? Infinity), ...nameLines(shape), ...twinLines(shape, twin), ...turnedLines(draft, shape)]
+}

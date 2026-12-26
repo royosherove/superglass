@@ -16,7 +16,8 @@ import { useSheetFit } from '../ui/settings/sheetFitChoices'
 import { flatStageSpeaksNow } from '../ui/layerSign/speaks'
 import { standAbout } from './layerMotion/field'
 import { followLayerMotion } from './layerMotion/follow'
-import { layerMotionFrame, onLayerMotion, sheetField, sheetSlide, sheetsOnTheirWay } from './layerMotion/motion'
+import { layerMotionFrameOfTheLoop } from './layerMotion/frameOfTheLoop'
+import { onLayerMotion, sheetField, sheetSlide, sheetsOnTheirWay } from './layerMotion/motion'
 import { sheetGive } from './layerRaise/sheetGive'
 import { TravelMarks } from './layerMotion/TravelMarks'
 import { pageIsFilm } from './stage/cubeShown'
@@ -146,11 +147,12 @@ export function LayerSheets() {
   useEffect(() => keepStepBackFor(activeLayerId), [activeLayerId])
 
   // Every shape reads the step back in its own frame callback: frames come for as long as it runs.
-  useFrame(({ invalidate: again }, delta) => {
+  useFrame((state, delta) => {
+    const again = state.invalidate
     if (isSteppingBack()) again()
     // So does a shape on its way to another layer: frames come until it has been drawn at rest.
-    // It is told how long the frame took, as the camera is: a course that goes with the view keeps the camera's time.
-    if (layerMotionFrame(undefined, delta * 1000)) again()
+    // It is told the loop's one reading of the clock for this frame, as the camera is: a course that goes with the view keeps the camera's time.
+    if (layerMotionFrameOfTheLoop(state, delta)) again()
     // The grid goes with the layer in hand, by the share of 3D: it opens with that layer's field (nothing of it
     // before the field shows), rides its slide and gives with its sheet. In the flat view it is the whiteboard:
     // whole, and where it is.

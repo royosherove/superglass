@@ -1,4 +1,5 @@
 import { Text } from '@react-three/drei'
+import { useThree } from '@react-three/fiber'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { PlaneGeometry } from 'three'
 import type { Group, MeshBasicMaterial, MeshStandardMaterial } from 'three'
@@ -14,7 +15,7 @@ import { invalidate } from '../bridge'
 import { labelFont } from '../fonts'
 import { useLeavesBare } from '../noteDoc/picturesLeftBare'
 import { noRaycast } from './constants'
-import { AN_IMAGE_SHAPE, mayBeHanded, usePicture } from './imageTextures'
+import { AN_IMAGE_SHAPE, mayBeHanded, usePicture, usePictureComes } from './imageTextures'
 import type { LoadedImage } from './imageTextures'
 import { displayText, needsSystemFont } from './labelText'
 import { paintOpacity, usePresencePaint } from './presence'
@@ -246,7 +247,9 @@ function HeldPicture({ src, says, size, fill, opacity, within, onWeighed }: Held
   useEffect(() => {
     if (pixels !== null) onWeighed?.(pixels)
   }, [pixels, onWeighed])
-  const turn = useDrawingTurn(pixels !== null && (within === undefined || pixels <= within) ? pixels : null)
+  const fits = pixels !== null && (within === undefined || pixels <= within)
+  const turn = useDrawingTurn(fits ? pixels : null)
+  usePictureComes(useThree((state) => state.scene), picture.status === 'loading' || (fits && !turn))
   if (picture.status === 'loading' || (pixels !== null && !turn)) return null
   if (picture.status !== 'ready') return <MissingPicture size={size} fill={fill} opacity={opacity} status={picture.status} says={says} />
   const { image } = picture
@@ -277,6 +280,7 @@ export const NodePicture = memo(function NodePicture({ nodeId, ...shown }: NodeP
   const place = useRef<Group>(null)
   const drawable = useMemo(() => (shown.src && mayBeHanded(shown.src, AN_IMAGE_SHAPE) ? shown.src : undefined), [shown.src])
   const { share, weightKnown, weighed } = useShapePictureShare(drawable, nodeId, place)
+  usePictureComes(useThree((state) => state.scene), drawable !== undefined && share === null)
   return (
     <group ref={place}>
       {drawable === undefined ? (

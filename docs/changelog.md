@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Adding a shape to a pack that comes with the app: put its file at
+  `builtin/<pack>/shapes/<id>.json` in a clone and run `npm run shape:owes` before you touch
+  anything else. It says, one finding a line, what the app makes of the file, which shape already
+  wears its sign, what its name finds today, which AWS services run the same way, and which files
+  a command or you will change. It writes nothing.
+- The tutorial "Build a story" shows a small clip of each task being done, beside the words of the
+  task, as seven other tutorials do. To hide the clips, open Tutorials and switch off "Show a clip
+  of each task".
+- A recording in which you add a shape with a picture is saved with that picture in every frame
+  that shows the shape, as MP4, WebM and GIF, and a GIF keeps the colours of the picture.
 - With a slot of a factory drawing selected, the part "What it needs" now ends with a short list,
   "Not in the definition file:", of what "Save the definition as a file" leaves out of that slot,
   in the sentences that the save itself says, such as a need that the slot cannot have. Before,

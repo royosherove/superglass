@@ -9,6 +9,7 @@ import { hoverAt } from '../record/takeHover'
 import { selectedAt } from '../record/takeSelected'
 import { bridge } from '../scene/bridge'
 import { loadPlateFonts } from '../scene/factory/plate'
+import { picturesOnTheirWay } from '../scene/nodes/imageTextures'
 import type { Hover } from '../store/canvasToolsHidden'
 import { useUI } from '../store/uiStore'
 import { MODES, RECORDINGS_COMMAND } from '../ui/modes/words'
@@ -66,6 +67,13 @@ import type { VideoFormat, VideoPlan } from './video'
  * starts the flow of the take from the press anew: the film holds the packets of a film that learnt nothing.
  * In a film that shows labels the last of those moments holds the panel of one, whether the take says one
  * there or not: the colours of the panel are colours of the film.
+ *
+ * A SHAPE STANDS WITH ITS PICTURE. The picture of an image shape comes after the shape: the stage answers the
+ * shape in a frame, the browser reads the picture, and it is drawn at its turn, in a frame again
+ * (../scene/nodes/NodePicture.tsx). A picture of the film in which a drawing came, and a moment that a GIF
+ * learns from, draw the stage again until no shape waits for a picture that it will draw, three seconds at the
+ * most; no time of the flow passes. A film of a drawing without pictures waits for nothing. Where a picture
+ * does not come in that time the film is made without it, as the stage shows it then.
  *
  * The plan is pure. What encodes and what captures is asked for when a film is made, not when this file is read.
  */
@@ -242,6 +250,12 @@ export interface FilmHears extends Partial<TakeFilmChoice> {
 /** Longest a picture waits for the names of the shapes that came in it. */
 const NAMES_PATIENCE = 600
 
+/**
+ * How a picture of a film waits for the pictures of the shapes that came in it: it looks every `step`
+ * milliseconds, `looks` times at the most, which is three seconds.
+ */
+const PICTURES_PATIENCE = { step: 30, looks: 100 } as const
+
 /** What a plan says of a camera that moves, in degrees; the sink of a GIF reads it to know that the first picture does not hold every colour. */
 const CAMERA_MOVES = 1
 
@@ -335,6 +349,27 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
           let lastSelected: Selection | null = null
           /** What the picture before showed as under the pointer and as the picked loop; null in a film that shows none. */
           let lastHover: Hover | null = null
+          /** Whether this film still waits for pictures: no longer once one did not come in its time. */
+          let patient = true
+          /**
+           * Resolves once no shape of the stage waits for a picture that it will draw: at once where none does,
+           * which is nearly always. At each look the stage is drawn, since it answers a shape and gives a picture
+           * its turn in a frame, and the page takes a turn, in which the shape is handed what the frame brought.
+           * A picture that does not come in its time is waited for no longer, by no later picture of this film.
+           */
+          const picturesCome = async (): Promise<void> => {
+            for (let looks = 0; patient && bridge.root && picturesOnTheirWay(bridge.root.scene); looks++) {
+              if (looks === PICTURES_PATIENCE.looks) {
+                patient = false
+                return
+              }
+              await new Promise((resolve) => setTimeout(resolve, PICTURES_PATIENCE.step))
+              over.signal.throwIfAborted()
+              stage.render(0)
+              await video.breathe()
+              over.signal.throwIfAborted()
+            }
+          }
           /**
            * The stage shows the take at `ms` and is drawn, and `seconds` of the data flow pass with the picture;
            * with `anew` the flow starts at the press again first. Nothing is awaited after the drawing: the
@@ -360,8 +395,9 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
             stage.render(seconds)
             if (!came) return
             // A state or a way of looking came with this picture: the camera follows a way of looking a frame
-            // later, and the names of the shapes that came are laid out before the picture is kept.
+            // later, and the pictures and the names of the shapes that came are there before the picture is kept.
             loan.at(ms)
+            await picturesCome()
             const deadline = performance.now() + NAMES_PATIENCE
             while (bridge.root && capture.textBeingLaidOut(bridge.root.scene) && performance.now() < deadline) {
               await new Promise((resolve) => setTimeout(resolve, 30))

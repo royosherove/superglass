@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react'
+import { act, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { Texture, TextureLoader } from 'three'
@@ -14,7 +14,7 @@ import { MAX_IMAGE_SIDE } from '../../commands/images'
 import { FILE_LIMITS } from '../../files/limits'
 import { NAME } from '../../name.mjs'
 import { useUI } from '../../store/uiStore'
-import { A_STICKY_NOTE, AN_IMAGE_SHAPE, usePicture } from './imageTextures'
+import { A_STICKY_NOTE, AN_IMAGE_SHAPE, picturesOnTheirWay, usePicture, usePictureComes } from './imageTextures'
 import type { PictureAsker, PictureState } from './imageTextures'
 
 /**
@@ -376,5 +376,55 @@ describe('an image shape whose picture is an honest SVG picture', () => {
     await notDrawn(why)
     expect(status()).toBe(why)
     expect(useUI.getState().toasts.map((toast) => toast.message)).toEqual([sentence])
+  })
+})
+
+describe('the pictures that a stage still waits for', () => {
+  function Shape({ stage, comes }: { stage: object; comes: boolean }) {
+    usePictureComes(stage, comes)
+    return null
+  }
+
+  it('are counted while a shape of it says that its picture comes, and no longer once each says otherwise or has left; another stage waits for none', () => {
+    const [stage, other] = [{}, {}]
+    expect(picturesOnTheirWay(stage)).toBe(false)
+    act(() =>
+      root.render(
+        <>
+          <Shape key="one" stage={stage} comes />
+          <Shape key="two" stage={stage} comes />
+        </>,
+      ),
+    )
+    expect([picturesOnTheirWay(stage), picturesOnTheirWay(other)]).toEqual([true, false])
+    act(() =>
+      root.render(
+        <>
+          <Shape key="one" stage={stage} comes={false} />
+          <Shape key="two" stage={stage} comes />
+        </>,
+      ),
+    )
+    expect(picturesOnTheirWay(stage)).toBe(true)
+    act(() => root.render(<Shape key="one" stage={stage} comes={false} />))
+    expect(picturesOnTheirWay(stage)).toBe(false)
+  })
+
+  it('are said in the commit in which the shape is drawn, before any effect that runs after it', () => {
+    const stage = {}
+    const seen: boolean[] = []
+    function Asks() {
+      useLayoutEffect(() => void seen.push(picturesOnTheirWay(stage)))
+      return null
+    }
+    act(() =>
+      root.render(
+        <>
+          <Shape stage={stage} comes />
+          <Asks />
+        </>,
+      ),
+    )
+    expect(seen).toEqual([true])
   })
 })

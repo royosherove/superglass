@@ -15,6 +15,13 @@ import { serverIsBehind } from './record-kept.ts'
  * src/record/takeScripted.test.ts: the page hands a case no take. Where the browser of the run has no encoder
  * for MP4, the case holds what the film says of that kind.
  *
+ * A STEP MAY BEAR A DRAWING IN PLACE OF VIEW STEPS: the state that a batch of operations left. The page lays it
+ * as a tab lays a version that it was sent, and the film shows it from that picture on. One case films a
+ * boatyard whose last step, a second after the last pose, bears a state with two shapes more: one filled green
+ * and one that shows a picture. Neither is in the first picture of the GIF, the green one is in the last, and
+ * the camera stands where the last pose put it. The stage, which keeps what the last step laid, draws the
+ * pictured shape in the orange of its picture.
+ *
  * THE LAST CASE NEEDS THE APP'S OWN SERVER BEHIND THE ADDRESS, with a workspace on this computer; against a page
  * with no server it is skipped. It opens no page of the app: a program saves the drawing in the workspace and
  * asks the export of the server for the film of a script, in the words of that door (seconds and view commands).
@@ -27,7 +34,8 @@ import { serverIsBehind } from './record-kept.ts'
  * 60 seconds, the longest that is filmed as a GIF, is answered a GIF of 900 pictures, and one of 61 seconds is
  * refused in the sentence of that bound.
  *
- * RECORD_SCRIPT_LOOK=<a folder> keeps the first and the last picture of the GIF there, with what the case read;
+ * RECORD_SCRIPT_LOOK=<a folder> keeps the first and the last picture of the GIF there, with what the case read
+ * (of the film with a state under names that begin with `state`);
  * of the film that the server made, the MP4 itself with its first, a middle and its last picture; what the
  * films of the three sizes measured; and of the GIF of 60 seconds the file, its first and its last picture.
  */
@@ -68,7 +76,7 @@ const TOUR = {
 }
 
 /** The film of the script as the page makes it: its bytes, how long the page took, or the sentence with which it made none. */
-async function filmed(page: Page, kind: 'gif' | 'mp4'): Promise<{ bytes: Buffer; seconds: number } | { said: string }> {
+async function filmed(page: Page, kind: 'gif' | 'mp4', script: object = TOUR): Promise<{ bytes: Buffer; seconds: number } | { said: string }> {
   const made = await page.evaluate(
     async ([script, format]) => {
       const film = (window.__app.exportApi as unknown as { filmOfScript: (script: unknown, kind: string) => Promise<Blob> }).filmOfScript
@@ -82,7 +90,7 @@ async function filmed(page: Page, kind: 'gif' | 'mp4'): Promise<{ bytes: Buffer;
         return { said: String((refusal as Error).message) }
       }
     },
-    [TOUR, kind] as const,
+    [script, kind] as const,
   )
   if (made.said !== undefined) return { said: made.said }
   return { bytes: Buffer.from(made.base64, 'base64'), seconds: made.seconds }
@@ -233,6 +241,108 @@ test('The same script is filmed by the page as an MP4 of 90 pictures, and twice 
 })
 
 /** The same three seconds in the words of the server's door: seconds from the start, and view commands as a program sends them. */
+/** A picture of eight by eight pixels, all of one orange (240, 130, 20): the bytes of a PNG, by their numbers. */
+const ORANGE = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 8, 0, 0, 0, 8, 8, 2, 0, 0, 0, 75, 109, 41, 220, 0, 0, 0, 17, 73, 68, 65, 84, 120, 218, 99, 248, 208, 36, 130, 21, 49, 12, 45, 9, 0, 80, 2, 97, 129, 15, 140, 99, 76, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]
+
+/** A boatyard: a slip in the middle. */
+const BOATYARD = { ...QUAY, id: 'd_boatyard', name: 'The boatyard', phases: [], nodes: Object.fromEntries([shape('slip', 'Slip', 0, 0)]) }
+
+/**
+ * The boatyard as a batch of operations left it: a green mast to the right of the slip, and to its left a chart
+ * that shows the orange picture, in hand as a server hands a stored picture to its page.
+ */
+const YARD_RIGGED = {
+  ...BOATYARD,
+  nodes: Object.fromEntries([
+    shape('slip', 'Slip', 0, 0),
+    shape('mast', 'Mast', 340, 0, { style: { ...STYLE, fill: '#2fbf5f' } }),
+    shape('chart', 'Chart', -340, 0, { kind: 'image', imageSrc: `data:image/png;base64,${Buffer.from(ORANGE).toString('base64')}` }),
+  ]),
+}
+
+/** Where the last pose of the yard's script puts the camera. */
+const OVER_THE_YARD = { position: [0, 640, 620], target: [0, 0, 0] }
+
+/** Three seconds: the yard from its front, then from above; a second after that pose, and with no pose, the state with the mast and the chart. */
+const RIGGING = {
+  ticks: 90,
+  steps: [
+    { tick: 0, actions: [pose([60, 420, 820], [0, 0, 0])] },
+    { tick: 30, actions: [pose(OVER_THE_YARD.position, OVER_THE_YARD.target)] },
+    { tick: 60, document: YARD_RIGGED },
+  ],
+}
+
+/** Fewer pixels of a colour than this are no shape of that colour: the mast lays about 55,000 green, the picture of the chart several thousand orange. */
+const SHAPE_INK = 600
+
+/** The pixels of a picture that are green and that are orange, each left and right of its middle: the chart stands left, the mast right. */
+function inkOfYard(page: Page, picture: Buffer): Promise<{ green: [left: number, right: number]; orange: [left: number, right: number] }> {
+  return page.evaluate(async (text) => {
+    const drawn = await createImageBitmap(new Blob([Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0))], { type: 'image/png' }))
+    const sheet = new OffscreenCanvas(drawn.width, drawn.height)
+    const pen = sheet.getContext('2d')!
+    pen.drawImage(drawn, 0, 0)
+    const { data, width } = pen.getImageData(0, 0, sheet.width, sheet.height)
+    const green: [number, number] = [0, 0]
+    const orange: [number, number] = [0, 0]
+    for (let at = 0; at < data.length; at += 4) {
+      const [red, mid, blue] = [data[at], data[at + 1], data[at + 2]]
+      const side = (at / 4) % width < width / 2 ? 0 : 1
+      if (mid > red + 40 && mid > blue + 40) green[side] += 1
+      else if (red > mid + 40 && mid > blue + 40) orange[side] += 1
+    }
+    return { green, orange }
+  }, picture.toString('base64'))
+}
+
+async function yardOnAServersPage(page: Page): Promise<void> {
+  await page.evaluate((drawing) => window.__app.useDoc.getState().setDocument(drawing as never), BOATYARD)
+  await page.waitForFunction(() => window.__app.bridge.root!.scene.getObjectByName('node:slip') !== undefined && window.__app.exportApi.stageHasArrived())
+}
+
+test('A step that bears a drawing is filmed from its picture on: a shape that the state added and a shape with a picture are in the last picture of the GIF and not in the first, the camera stands at the last pose, and twice the same count', async ({ page }) => {
+  expect(await openApp(page, SERVERS_PAGE)).toEqual([])
+  type Ink = Awaited<ReturnType<typeof inkOfYard>>
+  const films: Array<{ pictures: number; first: Ink; last: Ink; stage: Ink; opens: Buffer; closes: Buffer; keeps: Buffer; seconds: number }> = []
+  for (let time = 0; time < 2; time += 1) {
+    // The stage keeps what the last step laid: the yard is laid anew before it is filmed again.
+    await yardOnAServersPage(page)
+    const film = await filmed(page, 'gif', RIGGING)
+    if ('said' in film) throw new Error(film.said)
+    const [opens, closes] = [await pictureOfGif(page, film.bytes, 0), await pictureOfGif(page, film.bytes, 44)]
+    // The stage after the film, as the last step left it: the picture of the chart has come.
+    await page.waitForFunction(() => window.__app.exportApi.stageHasArrived())
+    const keeps = await page.screenshot()
+    films.push({ pictures: picturesOfGif(film.bytes), first: await inkOfYard(page, opens), last: await inkOfYard(page, closes), stage: await inkOfYard(page, keeps), opens, closes, keeps, seconds: film.seconds })
+  }
+  // The camera stands where the last pose of the script put it: the state was laid a second later and asked none.
+  const stands = await page.evaluate(() => window.__app.bridge.camera!.getPose())
+  const shapes = await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).sort())
+
+  const look = process.env.RECORD_SCRIPT_LOOK
+  if (look) {
+    writeFileSync(join(look, 'state-first.png'), films[0].opens)
+    writeFileSync(join(look, 'state-last.png'), films[0].closes)
+    writeFileSync(join(look, 'state-stage.png'), films[0].keeps)
+    writeFileSync(join(look, 'state.json'), JSON.stringify({ films: films.map(({ pictures, first, last, stage, seconds }) => ({ pictures, first, last, stage, seconds })), stands, shapes }))
+  }
+
+  for (const { pictures, first, last, stage } of films) {
+    expect(pictures).toBe(45)
+    // Before the state: no green and no orange anywhere.
+    expect(Math.max(...first.green, ...first.orange)).toBeLessThan(SHAPE_INK)
+    // After it: the mast, green, right of the middle and nowhere left of it.
+    expect(last.green[1]).toBeGreaterThan(SHAPE_INK)
+    expect(last.green[0]).toBeLessThan(SHAPE_INK)
+    // The stage holds the state: the mast right, and left the chart in the orange of its picture.
+    expect(stage.green[1]).toBeGreaterThan(SHAPE_INK)
+    expect(stage.orange[0]).toBeGreaterThan(SHAPE_INK)
+  }
+  expect(shapes).toEqual(['chart', 'mast', 'slip'])
+  for (const [stood, asked] of [[stands.position, OVER_THE_YARD.position], [stands.target, OVER_THE_YARD.target]]) for (const axis of [0, 1, 2]) expect(Math.abs(stood[axis] - asked[axis])).toBeLessThan(1)
+})
+
 const TOUR_AS_SENT = TOUR.steps.map(({ tick, actions }) => ({ at: tick / 30, actions }))
 
 /** What the export of the server answers a program that asks for a film of a script: the film, or the kind and the sentence of its refusal; with the seconds that it took. */
