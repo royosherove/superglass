@@ -102,7 +102,7 @@ import { countHomeLoops, createHomeLoop, dropHomeLoops, homeLoopBends, homeLoopB
 import type { HomeLoopCounts, HomeLoopTrip, LeftMember, LostBend } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { reversedInPlace } from '../model/reverse'
-import { SANKEY_LIMITS, asPlainConnector, createSankey, isSankey, isSankeyUnit, lockedBarsOf, patchedSankey, readSankeys, sankeyHandOf, sankeysCarried, sankeysHeld, sankeysMadeTrue, sankeysOf, withSankey, withoutSankeys } from '../model/sankey'
+import { SANKEY_LIMITS, asPlainConnector, createSankey, isBandBow, isSankey, isSankeyUnit, lockedBarsOf, patchedSankey, readSankeys, sankeyHandOf, sankeysCarried, sankeysHeld, sankeysMadeTrue, sankeysOf, withSankey, withoutSankeys } from '../model/sankey'
 import type { Band, SankeyPatch, SankeysRead } from '../model/sankey'
 import { themeDealt } from '../model/sankeyColours'
 import { barKey, sankeyMade, sankeyMerged, withSankeyParts } from '../model/sankeyMade'
@@ -214,6 +214,9 @@ import { farEndSaid, isLoop } from './loopSaid'
 import {
   BACK_NEEDS_VALUE,
   backNeedsBand,
+  bandBendsSaid,
+  bandStraightSaid,
+  bowNeedsBand,
   barCarriedSaid,
   barHeldSaid,
   barWentCarriedSaid,
@@ -373,7 +376,8 @@ export interface ShapeStyleInput {
   font?: WrittenFont
   /**
    * How the shape's icon is drawn, as "Icons in one colour" writes it: "mono" for one colour (the sign in one ink
-   * on the shape's own fill), "none" for the icon as it was made. Left out, with a warning, on a shape that is not
+   * on the shape's own fill), "outline" as "Icons as outlines" writes it (a see-through tile with its edge and
+   * its sign in one ink), "none" for the icon as it was made. Left out, with a warning, on a shape that is not
    * drawn as an icon.
    */
   iconMode?: WrittenIconMode
@@ -726,6 +730,8 @@ export interface UpdateConnectorOp extends Targeted {
   value?: number | null
   /** true marks a band as the one that goes back in its ring; false or null takes the mark off. */
   back?: boolean | null
+  /** The bend of a band of a Sankey, -40,000 to 40,000, written as it is sent: how far its middle is pulled across the flow; 0 or null straightens the band. */
+  bow?: number | null
   /**
    * The shape inside its start's shape that it comes out of, and inside its end's shape that it goes in at, as in
    * connect; null takes what an end says off. An end that is given another shape (`from`, `to`) says what the
@@ -4071,7 +4077,7 @@ function layMark(c: Context, node: NodeItem, change: MarkChange): void {
  */
 export const NULL_TAKES_OFF: Readonly<Record<'updateShape' | 'updateConnector', readonly string[]>> = {
   updateShape: ['concept', 'factory', 'mark', 'state', 'accountId', 'startPoint', 'endPoint', 'labelAs', 'in', 'phase', 'until'],
-  updateConnector: ['fromOffset', 'toOffset', 'factory', 'fromInside', 'toInside', 'labelAlong', 'means', 'waypoints', 'value', 'back', 'phase', 'until'],
+  updateConnector: ['fromOffset', 'toOffset', 'factory', 'fromInside', 'toInside', 'labelAlong', 'means', 'waypoints', 'value', 'back', 'bow', 'phase', 'until'],
 }
 
 /** The fields that change the look or the place of any number of shapes at once (updateShape, updateWhere). */
@@ -5290,7 +5296,7 @@ const updateConnector: Handler = (c, f, scope) => {
   const explain = readExplained(c, f, scope)
   const logic = readLogic(f)
   const ways = readWays(c, f, { source: from ?? scope.content.nodes[edge.source.nodeId], target: to ?? scope.content.nodes[edge.target.nodeId] }, edge)
-  const band: BandAsked = { plain: f.isNull('value'), amount: f.number('value', 0, SANKEY_LIMITS.amount), back: f.isNull('back') ? false : f.boolean('back') }
+  const band: BandAsked = { plain: f.isNull('value'), amount: f.number('value', 0, SANKEY_LIMITS.amount), back: f.isNull('back') ? false : f.boolean('back'), bow: f.isNull('bow') ? 0 : f.number('bow', -SANKEY_LIMITS.frameMost, SANKEY_LIMITS.frameMost) }
   const phases = readPhases(c, f, scope)
   f.finish()
   // What the connector is and says before an end moves: only a loop says a logic.
@@ -5340,7 +5346,7 @@ const updateConnector: Handler = (c, f, scope) => {
     warnBendsNotDrawn(c, scope, edge)
   }
   // What the operation says of a band is laid on the connector between the shapes that it joins now.
-  const ofTheBand = band.plain || band.amount !== undefined || band.back !== undefined ? changeBand(c, scope, edge, band) : []
+  const ofTheBand = asksTheBand(edge, band) ? changeBand(c, scope, edge, band) : []
   explain?.([], [edge.id])
   phases?.([], [edge.id])
   const ofARun = reverse ? turnRound(c, scope, edge) : ''
@@ -6624,11 +6630,19 @@ const updateShapeOrBar: Handler = (c, f, scope) => {
   return sayingToo(result, [...said, ...barsGoBackSaid(stood.length, [...(tooTall ? ['height'] : []), ...asked.goBack])])
 }
 
-/** What an operation of a connector says of a band: its amount, that it is a plain connector again, and whether it goes back. */
+/** What an operation of a connector says of a band: its amount, that it is a plain connector again, whether it goes back, and its bend. */
 interface BandAsked {
   amount?: number
   plain: boolean
   back?: boolean
+  /** The bend to lay; a number that is no bend (`isBandBow`) straightens the band. */
+  bow?: number
+}
+
+/** Whether what an operation says of a band needs the band asked: a number that is no bend does only where the connector says a bend. */
+function asksTheBand(edge: EdgeItem, asked: BandAsked): boolean {
+  const ofTheBend = asked.bow !== undefined && (isBandBow(asked.bow) || edge.bow !== undefined)
+  return asked.plain || asked.amount !== undefined || asked.back !== undefined || ofTheBend
 }
 
 /** Whether a band from one bar to another closes a ring: bands of the Sankey lead from the bar that it reaches back to the bar that it leaves. */
@@ -6672,7 +6686,8 @@ function sankeyForBand(c: Context, read: SankeysRead, from: NodeItem, to: NodeIt
 /**
  * Lays what `updateConnector` says of a band on a connector: null for its amount makes it a plain connector
  * that says no amount; an amount is the amount of a band, and makes a connector between two bars of one Sankey
- * a band of it; `back` marks a band of a ring, or takes the mark off. Answers what it did, a sentence each.
+ * a band of it; `back` marks a band of a ring, or takes the mark off; `bow` bends a band as the connector stands
+ * after those, or straightens it. Answers what it did, a sentence each.
  */
 function changeBand(c: Context, scope: Scope, edge: EdgeItem, asked: BandAsked): string[] {
   tellSankeyWork(c, scope.content, 1)
@@ -6709,6 +6724,14 @@ function changeBand(c: Context, scope: Scope, edge: EdgeItem, asked: BandAsked):
   } else if (asked.back === false && edge.back) {
     delete edge.back
     said.push(goesBackSaid(edge.id, false))
+  }
+  if (asked.bow !== undefined && isBandBow(asked.bow)) {
+    if (!sankey) return c.fail(bowNeedsBand(edge.id))
+    if (edge.bow !== asked.bow) said.push(bandBendsSaid(edge.id, asked.bow, edge.bow))
+    edge.bow = asked.bow
+  } else if (asked.bow !== undefined && edge.bow !== undefined) {
+    said.push(bandStraightSaid(edge.id, edge.bow))
+    delete edge.bow
   }
   return said
 }

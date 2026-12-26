@@ -458,7 +458,7 @@ describe('Google Cloud Secret Manager in the Library, beside the services of AWS
     expect(LIT_BEFORE_SECRET_MANAGER.map(([typed]) => [typed, inLibrary(typed)])).toEqual(LIT_BEFORE_SECRET_MANAGER)
   })
 
-  it('is lit for a typing that finds no other shape', () => {
+  it('is lit for a typing that finds no other shape but one that leads only for its whole name or label and came after it', () => {
     expect(['google cloud sec', 'google cloud secret', 'keeps passwords'].map(inLibrary)).toEqual(Array(3).fill('gcp-secret-manager'))
   })
 })
@@ -511,18 +511,74 @@ describe('Google Cloud KMS in the Library, beside the services of AWS', () => {
   })
 })
 
+/**
+ * Typings on the way to the label and to the name of Google Cloud Security Command Center, and typings that say a word of it or of its hint, each with
+ * the shape that the Library lit before that shape came.
+ */
+const LIT_BEFORE_SECURITY_COMMAND_CENTER: readonly (readonly [typed: string, lit: string])[] = [
+  ['security', 'security-scan'],
+  ['SECURITY', 'security-scan'],
+  ['sec', 'security-scan'],
+  ['secu', 'security-scan'],
+  ['security c', 'security-scan'],
+  ['security co', 'security-scan'],
+  ['security hub', 'aws-security-hub'],
+  ['security scan', 'security-scan'],
+  ['command', 'saved-command'],
+  ['comm', 'saved-command'],
+  ['command c', 'saved-command'],
+  ['center', 'aws-iam-identity-center'],
+  ['cent', 'cloud-availability-zone'],
+  ['cloud', 'cloud-session'],
+  ['cloud security', 'reviewer-agent'],
+  ['google', 'gemini-cli'],
+  ['google cloud s', 'gcp-cloud-scheduler'],
+  ['google cloud se', 'gcp-cloud-scheduler'],
+  ['google cloud sec', 'gcp-secret-manager'],
+  ['findings', 'aws-detective'],
+  ['security findings', 'aws-security-hub'],
+  ['gathers', 'aws-security-hub'],
+  ['checks', 'reviewer-agent'],
+  ['check', 'checkpoint'],
+  ['checks the', 'e2e-tests'],
+  ['security of', 'cloud-security-group'],
+  ['the', 'human-in-the-loop'],
+  ['of', 'chief-of-staff'],
+  ['everything', 'inbox'],
+  ['that', 'chief-of-staff'],
+  ['runs', 'chief-of-staff'],
+  ['on', 'on-call'],
+]
+
+describe('Google Cloud Security Command Center in the Library, beside the services of AWS', () => {
+  it('is lit where its whole label or its whole name is typed, in small letters and in capitals', () => {
+    const typed = ['security command center', 'SECURITY COMMAND CENTER', 'Security Command Center', 'google cloud security command center', 'GOOGLE CLOUD SECURITY COMMAND CENTER']
+    expect(typed.map(inLibrary)).toEqual(typed.map(() => 'gcp-security-command-center'))
+  })
+
+  it('leaves every shorter typing with the shape that was lit before it came: security, command and center typed alone light what they lit', () => {
+    expect(LIT_BEFORE_SECURITY_COMMAND_CENTER.map(([typed]) => [typed, inLibrary(typed)])).toEqual(LIT_BEFORE_SECURITY_COMMAND_CENTER)
+  })
+
+  it('is lit for a typing that found no shape before it came', () => {
+    const typed = ['security com', 'security command', 'security command c', 'command center', 'security center', 'cloud security command center', 'google cloud secu', 'google cloud security', 'gcp security', 'gcp security command center', 'checks the security']
+    expect(typed.map(inLibrary)).toEqual(typed.map(() => 'gcp-security-command-center'))
+  })
+})
+
 /** Every beginning of a text, in small letters and without a blank at its end, each once. */
 const beginningsOf = (text: string): string[] => [...new Set([...text].map((_letter, at) => text.slice(0, at + 1).toLowerCase().trim()))]
 
 describe('a shape that leads only for its whole name or label', () => {
-  it('is Google Cloud Secret Manager or Google Cloud KMS, and is the first neither in the Library nor in the search of the catalogue where the Library finds another shape for what was typed', () => {
+  it('is Google Cloud Secret Manager, Google Cloud KMS or Google Cloud Security Command Center, and is the first neither in the Library nor in the search of the catalogue where the Library finds another shape that is not passed over for what was typed', () => {
     const held = catalogue.filter((entry) => leadsOnlyTypedOut(entry.id))
-    expect(held.map((entry) => entry.id)).toEqual(['gcp-secret-manager', 'gcp-cloud-kms'])
+    expect(held.map((entry) => entry.id)).toEqual(['gcp-secret-manager', 'gcp-cloud-kms', 'gcp-security-command-center'])
     for (const entry of held) {
       const label = conceptById(entry.id)?.label ?? ''
       const whole = [entry.name, label].map((said) => said.toLowerCase())
       const typings = [...beginningsOf(entry.name), ...beginningsOf(label), ...entry.hint.toLowerCase().split(' ')].filter((typed) => !whole.includes(typed))
-      const besideAnother = typings.filter((typed) => searchWithAws(catalogue, forLibrary, typed).entries.length > 1)
+      // Another shape is one that is not passed over itself: two such shapes that alone match leave the lead to the one that came first.
+      const besideAnother = typings.filter((typed) => searchWithAws(catalogue, forLibrary, typed).entries.some((other) => other.id !== entry.id && !isPassedOver(other, typed)))
       expect(besideAnother.length).toBeGreaterThan(10)
       expect(besideAnother.filter((typed) => inLibrary(typed) === entry.id || findConcepts(typed)[0]?.id === entry.id)).toEqual([])
     }

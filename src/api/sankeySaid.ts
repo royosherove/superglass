@@ -1,6 +1,6 @@
 /**
  * What the operations answer and refuse with where they make or change a Sankey or a band (`setSankey`,
- * `removeSankey`, and `value` and `back` of `connect` and `updateConnector` in src/api/ops.ts): every sentence
+ * `removeSankey`, `value` and `back` of `connect` and `updateConnector`, and `bow` of `updateConnector` in src/api/ops.ts): every sentence
  * in one place.
  *
  * A link is a stranger's text. A sentence here says a name, and a unit that is no sign of money, only as
@@ -9,7 +9,7 @@
  * app's own ids, and of a link that is left out its place in the list and the reason that the reader of the
  * operations gave, which shows what was sent cut and in quotes.
  */
-import { BY_HAND } from '../geometry/sankeyLaid'
+import { BY_HAND, hundredth } from '../geometry/sankeyLaid'
 import { LEAST_STEP } from '../geometry/sankeySettle'
 import { SANKEY_LIMITS, amountSaid, isMoneySign } from '../model/sankey'
 import { sankeyStyleDrawn } from '../model/sankeyStyle'
@@ -402,6 +402,9 @@ export const BACK_NEEDS_VALUE = '"back" marks a band of a Sankey: send "value" w
 /** `back` on a connector that is no band. */
 export const backNeedsBand = (connector: ID): string => `"back" marks a band of a Sankey, and ${connector} is none: send "value" with it.`
 
+/** `bow` that would bend a connector that is no band once the operation is done. */
+export const bowNeedsBand = (connector: ID): string => `"bow" bends a band of a Sankey, and ${connector} is none: leave "bow" out, or make it a band with "value".`
+
 /** `back` on a band that closes no ring: the bar that it leaves and the bar that it reaches. */
 export const closesNoRing = (from: Named, to: Named): string => `"back" marks the band that goes back in a ring, and this one closes none: no band leads from ${sayShape(to)} back to ${sayShape(from)}.`
 
@@ -435,3 +438,12 @@ export function columnsLetGoSaid(sankey: ID, columns: number): string[] {
 
 /** `updateConnector` marked a band as the one that goes back, or took the mark off. */
 export const goesBackSaid = (connector: ID, back: boolean): string => `The band ${connector} goes back ${back ? 'now' : 'no more'}.`
+
+/** `updateConnector` bent a band, or gave it another bend: each bend as the outline writes it, to a hundredth, and what it was where that is written otherwise. */
+export function bandBendsSaid(connector: ID, now: number, was: number | undefined): string {
+  const [bends, bent] = [hundredth(now), was === undefined ? undefined : hundredth(was)]
+  return `The band ${connector} bends ${bends} now${bent === undefined || bent === bends ? '' : `, not ${bent}`}.`
+}
+
+/** `updateConnector` took the bend off a band: what it was. */
+export const bandStraightSaid = (connector: ID, was: number): string => `The band ${connector} is straight again: its bend of ${hundredth(was)} is taken off.`

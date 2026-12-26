@@ -132,7 +132,7 @@ import { drawnOtherwiseSaid, measureSaid as number, placeSaid, sizeSaid } from '
  * enters it in all, its style. Its bars are shapes and say `bar of sk1, column 0`, and a bar that the record
  * says by hand says how far it stands from its laid place and how tall it is, as `hand` of `setSankey` takes
  * it (`bar of sk1, column 2, by hand: 40 along, 30 across, 60 tall`); its bands are connectors and stand under
- * the bar that they leave with their amount:
+ * the bar that they leave with their amount, and behind it the bend that a band says (`$80, bend 12.5`):
  *
  *   Sankey sk1: 3 columns, 6 bars, 4 bands, $100 in all, style Ribbons
  *     n1 "Salary" [box] at 8,134.4, bar of sk1, column 0, size 16x228.48x28

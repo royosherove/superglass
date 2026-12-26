@@ -297,7 +297,7 @@ describe('the rest of the commands of a Sankey', () => {
     expect(agentWayOf(SANKEY_SELECT_WHOLE)).toEqual({ view: 'select' })
     expect(agentWayOf(SANKEY_PLAIN)).toEqual({ op: 'updateConnector' })
     expect(agentWayOf(SANKEY_BACK)).toEqual({ op: 'updateConnector' })
-    expect(agentWayOf(SANKEY_STRAIGHTEN)).toEqual({ owed: 'bandBend' })
+    expect(agentWayOf(SANKEY_STRAIGHTEN)).toEqual({ op: 'updateConnector' })
   })
 })
 

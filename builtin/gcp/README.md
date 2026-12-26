@@ -7,7 +7,7 @@ Google Cloud's services as shapes drawn by Superglass: code, data, tasks, schedu
 **How the shapes go together.** A request comes through Cloud DNS, Cloud Load Balancing and Cloud CDN to Cloud Run, Kubernetes Engine or Compute Engine. The
 code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. BigQuery holds data for reports.
 
-- Pack `gcp`: 31 shapes, in the categories Triggers (`superglass catalogue --group Triggers`), Workflows (`--group Workflows`), Environments
+- Pack `gcp`: 32 shapes, in the categories Triggers (`superglass catalogue --group Triggers`), Workflows (`--group Workflows`), Environments
   (`--group Environments`), Access and safety (`--group "Access and safety"`), Flow (`--group Flow`) and Architecture (`--group Architecture`). `--group` lists
   a whole category, from every pack.
 - In the simple UI: the button "Shape…", under Google Cloud services.
@@ -97,6 +97,8 @@ code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. 
   - Outline: cylinder. Category: Access and safety. Label: Secret Manager. Also found by: gcp.
 - **Google Cloud KMS** (`gcp-cloud-kms`): Makes and keeps the keys that encrypt data on Google Cloud.
   - Outline: cylinder. Category: Access and safety. Label: Cloud KMS. Also found by: gcp.
+- **Google Cloud Security Command Center** (`gcp-security-command-center`): Checks the security of everything that runs on Google Cloud.
+  - Outline: box. Category: Access and safety. Label: Security Command Center. Also found by: gcp.
 
 Google Cloud and the names of its services are trademarks of Google. The shapes in this pack are Superglass's own drawings, not Google's icons. Superglass is
 not affiliated with Google or endorsed by it.

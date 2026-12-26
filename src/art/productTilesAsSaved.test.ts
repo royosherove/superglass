@@ -41,6 +41,9 @@ const SAVED_BEFORE: Record<string, string> = {
   openrouter: '{"id":"a-shape","layerId":"a-layer","kind":"art","label":"OpenRouter","position":{"x":0,"z":0},"lift":0,"size":{"width":100,"depth":100,"height":20},"rotation":0,"style":{"fill":"#5865f2","stroke":"auto","strokeWidth":0,"textColor":"auto","fontSize":17,"bold":false,"italic":false,"opacity":1},"concept":"openrouter","sim":{"delay":0.6},"art":"tiles/openrouter"}',
   // OpenCode: the sign says the name by its two letters, o and c, and recalls no logo.
   opencode: '{"id":"a-shape","layerId":"a-layer","kind":"art","label":"OpenCode","position":{"x":0,"z":0},"lift":0,"size":{"width":144,"depth":108,"height":28},"rotation":0,"style":{"fill":"#3b4252","stroke":"auto","strokeWidth":0,"textColor":"auto","fontSize":17,"bold":false,"italic":false,"opacity":1},"concept":"opencode","art":"tiles/opencode"}',
+  // Grok Bot and Meta Muse: until the tile of each was drawn the app made it, a cloud with a general sign; the mark of each recalls the logo of its maker.
+  'grok-bot': '{"id":"a-shape","layerId":"a-layer","kind":"art","label":"Grok Bot","position":{"x":0,"z":0},"lift":0,"size":{"width":116,"depth":84,"height":22},"rotation":0,"style":{"fill":"#646d83","stroke":"auto","strokeWidth":0,"textColor":"auto","fontSize":17,"bold":false,"italic":false,"opacity":1},"concept":"grok-bot","sim":{"delay":0.5},"art":"tiles/grok-bot"}',
+  'meta-muse': '{"id":"a-shape","layerId":"a-layer","kind":"art","label":"Meta Muse","position":{"x":0,"z":0},"lift":0,"size":{"width":116,"depth":84,"height":22},"rotation":0,"style":{"fill":"#0668e1","stroke":"auto","strokeWidth":0,"textColor":"auto","fontSize":17,"bold":false,"italic":false,"opacity":1},"concept":"meta-muse","sim":{"delay":0.5},"art":"tiles/meta-muse"}',
 }
 
 /** A new shape of the product in Icon tiles as a file holds it, under a name of its own that every laying shares. */

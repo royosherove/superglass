@@ -475,6 +475,7 @@ gcp-cloud-interconnect
 gcp-cloud-vpn
 gcp-secret-manager
 gcp-cloud-kms
+gcp-security-command-center
 aws-bedrock-agents
 aws-bedrock-knowledge-bases
 aws-bedrock-guardrails

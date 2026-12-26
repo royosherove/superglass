@@ -819,3 +819,4 @@ Google Cloud Interconnect	gcp-cloud-interconnect
 Google Cloud VPN	gcp-cloud-vpn
 Google Cloud Secret Manager	gcp-secret-manager
 Google Cloud KMS	gcp-cloud-kms
+Google Cloud Security Command Center	gcp-security-command-center

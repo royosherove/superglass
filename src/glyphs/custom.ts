@@ -225,4 +225,9 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['path', { d: 'M10.3 9L6.6 20.5l-2.5-.8M7.6 17.4l-2.5-.8' }],
     ['path', { d: 'M13.7 9L16.3 17.1l2.5-.8M15.3 14l2.5-.8' }],
   ],
+  // A watchtower in one outline, a shaft that stands on a line of ground and widens at its top into a platform with three merlons: the place from which the whole ground is watched.
+  'custom:watchtower': [
+    ['path', { d: 'M8 21v-8H3V3h2v5h6V3h2v5h6V3h2v10h-5v8' }],
+    ['path', { d: 'M4 21h16' }],
+  ],
 }

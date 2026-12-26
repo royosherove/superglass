@@ -1533,6 +1533,15 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: THE_LABEL_OF_A_SHAPE_STEPS_ASIDE,
   },
   {
+    aside: 'look.icons.outline',
+    for: 'look.drawing.neon',
+    when: 'whether or not the other can run',
+    upTo: ['outlines'],
+    from: 'outlines',
+    inBasicToo: true,
+    why: 'The command "Icons as outlines" has a title that ends with "outlines", a word that found one row before it came: the command that turns a drawing neon, which is found by it and stands behind for every word but its own. Both stand on the last shelf, where a title leads, so the new command took the first row. The neon look leads "outlines" again, in Basic too, and the command stands right under it; with a word of an icon typed beside it the command leads.',
+  },
+  {
     aside: 'file.embed',
     for: THE_ROW_UNDER_IT,
     when: 'whether or not the other can run',
@@ -1813,9 +1822,9 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The two commands that draw the words of a text or a note in the monospace font in two colours and in one again have titles that begin with "Colours": they led "col" and "colou", where the commands that colour the text and the fill of a shape lead, and stood among the first rows for "colours" and "colors", where the theme and the colours of the selection lead. They stand behind until "inks" or "syntax" is typed whole. The command that lays the colours stands above the one that takes them off where a typing reads both alike, "colours" as "inks": Enter lays the colours.',
   },
   {
-    commands: ['look.icons.mono', 'look.icons.mono.all', 'look.icons.made', 'look.icons.made.all'],
+    commands: ['look.icons.mono', 'look.icons.mono.all', 'look.icons.outline', 'look.icons.outline.all', 'look.icons.made', 'look.icons.made.all'],
     words: ['icons', 'icon', 'tiles', 'tile', 'monochrome'],
-    why: 'The four commands that draw icons in one colour and as their pictures were made have titles that say "as", "made", "one", "colour", "whole" and "drawing": they led "as draw", where the comparison of a run and "Colours as drawn" lead, and would lead other typings of a colour and of a drawing. They stand where their names put them once a word of an icon is typed whole.',
+    why: 'The six commands that draw icons in one colour, as outlines and as their pictures were made have titles that say "as", "made", "one", "colour", "outlines", "whole" and "drawing": they led "as draw", where the comparison of a run and "Colours as drawn" lead, and would lead other typings of a colour and of a drawing. They stand where their names put them once a word of an icon is typed whole.',
   },
   {
     commands: ['look.label.billboard', 'look.label.flat', 'look.label.drawing', 'look.label.drawing.all'],

@@ -30,7 +30,8 @@ import { INKS_HINTS, INKS_TITLES, LABEL_HINTS, LABELS_AS_DRAWING, labelTitle, LO
  *
  * "Icons in one colour" and "Icons as made", beside them: the selected shapes that are drawn as an icon (a tile
  * of a shape theme, a maker's picture, a picture of one's own) with their sign in one ink on the shape's own
- * fill, and back; and each with ", whole drawing" for every icon of every diagram of the drawing.
+ * fill, and back; and each with ", whole drawing" for every icon of every diagram of the drawing. "Icons as
+ * outlines", with them: the same shapes as a see-through tile with its edge and its sign in one ink.
  *
  * "Drawing look: Dark", "Drawing look: Neon" and "Drawing look: As drawn": every diagram of the drawing in dark
  * colours, in neon colours, and with the look taken off again (every colour that the look turned and nobody
@@ -175,7 +176,8 @@ function iconRows(id: string, title: string, hint: string, keywords: string, mod
 export function iconCommands(): CommandDef[] {
   return [
     ...iconRows('mono', 'Icons in one colour', 'One ink for the sign; each tile keeps its own fill', 'icons icon tiles tile aws mono monochrome single ink color', 'mono'),
-    // Found by the same words, so that the rows stand together under "icons": one sets, one takes back.
+    ...iconRows('outline', 'Icons as outlines', 'A see-through tile with its edge and its sign in one ink', 'icons icon tiles tile aws outline outlines outlined glass see-through', 'outline'),
+    // Found by the same words, so that the rows stand together under "icons": two set, one takes back.
     ...iconRows('made', 'Icons as made', 'The colours each picture was made in', 'icons icon tiles tile aws mono monochrome off back original own colours color', undefined),
   ]
 }

@@ -12,8 +12,8 @@ import { describeDocument } from './outline'
 
 /**
  * `"style": { "iconMode": … }` of an operation: an agent draws icons in one colour by the field that a person's
- * "Icons in one colour" writes (`style.iconMode`): "mono" for one colour, "none" for the icon as it was made, and no
- * other word.
+ * "Icons in one colour" writes (`style.iconMode`): "mono" for one colour, "none" for the icon as it was made, and
+ * "outline" as "Icons as outlines" writes it (src/api/iconOutlineByOperation.test.ts): no other word.
  */
 
 const MONO = { iconMode: 'mono' } as const
@@ -74,14 +74,12 @@ describe('"style": { "iconMode": … }: an icon in one colour, by an operation',
     expect(read.doc.nodes.tile.style.iconMode).toBe('mono')
   })
 
-  it('"outline", which a file may hold and no command offers a person, is refused in words that name the two; a file\'s own stays', () => {
+  it('"outline", which a file may hold and "Icons as outlines" offers a person, is taken as "mono" is; a file\'s own stays', () => {
     expect(ICON_MODES).toContain('outline')
     const held = drawn()
     held.nodes.tile.style.iconMode = 'outline'
-    const said = refusal(held, [{ op: 'updateShape', shape: 'lambda', style: { iconMode: 'outline' } as never }])
-    expect(said).toBe('ops[0] (updateShape): "style.iconMode" must be one of "mono", "none", not "outline".')
-    const { doc, warnings } = applyOps(held, [{ op: 'updateShape', shape: 'tile', style: { bold: true } }])
-    expect(modes(doc, 'tile')).toEqual(['outline'])
+    const { doc, warnings } = applyOps(held, [{ op: 'updateShape', shape: 'lambda', style: { iconMode: 'outline' } }, { op: 'updateShape', shape: 'tile', style: { bold: true } }])
+    expect(modes(doc, 'tile', 'lambda')).toEqual(['outline', 'outline'])
     expect(warnings).toEqual([])
   })
 
@@ -112,12 +110,12 @@ describe('"style": { "iconMode": … }: an icon in one colour, by an operation',
     expect(serializeDocument(applyOps(before, [everywhere(MONO)]).doc)).toBe(serializeDocument(byHand))
   })
 
-  it.each(['white', 'Mono', 'outlined', '', 7, true])('%j is no way to draw an icon: refused in words that name the two, and nothing changes', (wrong) => {
+  it.each(['white', 'Mono', 'outlined', '', 7, true])('%j is no way to draw an icon: refused in words that name the three, and nothing changes', (wrong) => {
     const before = drawn()
     const kept = serializeDocument(before)
-    const hint = wrong === 'Mono' ? ' Did you mean "mono" or "none"?' : ''
+    const hint = wrong === 'Mono' ? ' Did you mean "mono" or "none"?' : wrong === 'outlined' ? ' Did you mean "outline"?' : ''
     const said = refusal(before, [{ op: 'updateShape', shape: 'tile', style: MONO }, everywhere({ iconMode: wrong })])
-    expect(said).toBe(`ops[1] (updateWhere): "set.style.iconMode" must be one of "mono", "none", not ${JSON.stringify(wrong)}.${hint}`)
+    expect(said).toBe(`ops[1] (updateWhere): "set.style.iconMode" must be one of "mono", "outline", "none", not ${JSON.stringify(wrong)}.${hint}`)
     expect(serializeDocument(before)).toBe(kept)
   })
 

@@ -85,4 +85,8 @@ Every shape here but Agent runtime has the same outline: cloud.
   - OpenAI dots is the always-on agent that OpenAI calls a dot: it has its own cloud computer and works toward your goals in the apps you connect. You reach
     your dot in ChatGPT or Slack. Its maker's page: https://openai.com/index/introducing-dots/
 
+Grok Bot, Meta Muse and the other product names and logos belong to their owners. The shapes in this pack are Superglass's own drawings, not the makers' logo
+files; the pictures of Grok Bot and Meta Muse recall the logos of their makers so that you can tell the products. Superglass is not affiliated with the makers
+or endorsed by them. To use a logo that you have the right to use: Insert, From a file.
+
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

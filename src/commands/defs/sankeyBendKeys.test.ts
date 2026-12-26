@@ -145,7 +145,7 @@ describe('the keys of the dot of a band in hand', () => {
     ui().setPresenting(false)
   })
 
-  it('have no way for an agent yet: they wait for the bend of a band by an operation', () => {
-    for (const command of sankeyBendKeyCommands()) expect(agentWayOf(command.id), command.id).toEqual({ owed: 'bandBend' })
+  it('have the operation updateConnector as their way for an agent: its field "bow" bends a band and straightens it', () => {
+    for (const command of sankeyBendKeyCommands()) expect(agentWayOf(command.id), command.id).toEqual({ op: 'updateConnector' })
   })
 })

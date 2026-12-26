@@ -20,7 +20,7 @@ const TRIAL = 'eTrial'
 const PLAIN = 'ePlain'
 const BAND = 'eBand'
 /** The fields that are said of a band, each with the connector that it is tried on and a value that lays what its null takes off. */
-const OF_A_BAND: Record<string, { connector: string; laid: unknown }> = { value: { connector: PLAIN, laid: 7 }, back: { connector: BAND, laid: true } }
+const OF_A_BAND: Record<string, { connector: string; laid: unknown }> = { value: { connector: PLAIN, laid: 7 }, back: { connector: BAND, laid: true }, bow: { connector: BAND, laid: 6 } }
 /** An account zone and a sticky note, and the fields that are said of one such shape alone, each with the shape that it is tried on and a value that lays what its null takes off. */
 const ACCOUNT = 'Billing account'
 const NOTE = 'Shift notes'

@@ -258,8 +258,8 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^Select a text, a note or a connector first$/, () => shapes().length + connectors().length > 0 && !shapes().some((node) => node.kind === 'text' || node.kind === 'note') && connectors().every((edge) => isBand(doc(), edge))],
   // The two commands of the prompt (src/ui/look/commands.ts) wait for a text shape or a note in the monospace font among what is selected.
   [/^Select a text or a note in the monospace font first$/, () => shapes().length > 0 && !shapes().some((node) => (node.kind === 'text' || node.kind === 'note') && node.style.font === 'mono')],
-  // The four commands that draw icons in one colour and as they were made (src/ui/look/commands.ts): the two of the selection wait for a shape
-  // that is drawn as an icon among what is selected, the two of the whole drawing for one in any diagram of the drawing.
+  // The six commands that draw icons in one colour, as outlines and as they were made (src/ui/look/commands.ts): the three of the selection wait for a shape
+  // that is drawn as an icon among what is selected, the three of the whole drawing for one in any diagram of the drawing.
   [/^Select a shape that is drawn as an icon first$/, () => shapes().length > 0 && !shapes().some(drawnAsIcon)],
   // The row that gives every shape back to the setting Labels rests while no shape of any diagram says a way of its own.
   [/^Every shape follows “Labels” already$/, () => ![doc(), ...Object.values(doc().diagrams ?? {}), ...(doc().trail ?? [])].some((diagram) => Object.values(diagram.nodes).some((node) => node.style.labelMode !== undefined))],

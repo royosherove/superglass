@@ -50,7 +50,8 @@ Mill, Feed, 20
 A selected band has a round dot at its middle. Drag the dot across the flow to bend the band: a small
 label says how far. The band stops where it would lose its width. Double-click the dot to straighten it.
 After you let go of the dot, the arrow keys that point across the flow move the bend one grid step, five
-with Shift, and Delete straightens the band.
+with Shift, and Delete straightens the band. An agent bends a band with `bow` of
+[`updateConnector`](api.md#updateconnector): a number bends it, `0` or `null` straightens it.
 
 ## Right-click a bar or a band
 

@@ -2824,14 +2824,23 @@ const READING_THE_ANSWERS_ALOUD: readonly FirstRows[] = (['B0', 'SIM', 'BASIC'] 
  * row enters its state anew.
  */
 /** The three commands of the look of a whole drawing stand behind (./stepsAside.ts) until "neon" or "look" is typed whole: there they lead, the look that was typed first. */
-const THE_DRAWING_LOOKS: FirstRows[] = (['B0', 'BASIC'] as const).flatMap((state) =>
-  each(state, 'the words of the look of a whole drawing lead with its commands, which stand behind for every other typing', {
+const THE_DRAWING_LOOKS: FirstRows[] = (['B0', 'BASIC'] as const).flatMap((state) => [
+  ...each(state, 'the words of the look of a whole drawing lead with its commands, which stand behind for every other typing', {
     neon: 'look.drawing.neon',
     look: 'look.drawing.dark',
     'drawing look': 'look.drawing.dark',
     'dark look': 'look.drawing.dark',
   }),
-)
+  // "outlines" found the neon look alone before the two commands that draw icons as outlines came: it leads still, and they stand right under it (a pair of ./stepsAside.ts).
+  {
+    typed: 'outlines',
+    state,
+    first: ['look.drawing.neon', 'look.icons.outline', 'look.icons.outline.all'],
+    greyed: ['look.icons.outline'],
+    whole: true,
+    rule: 'the neon look of a drawing leads “outlines”, which found it alone before the commands that draw icons as outlines came: they stand right under it',
+  },
+])
 
 /**
  * The four commands that show the name of a shape one way, whatever the drawing says, stand behind (./stepsAside.ts) until "label" or "name" is typed whole, and while they

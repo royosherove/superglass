@@ -40,7 +40,7 @@ describe('the shapes of a cloud maker’s services', () => {
 
   it('one with no twin is named as such in the table and runs as the general shape that its file names', () => {
     const alone = LAID.filter((shape) => shape.twin === null)
-    expect(alone.map((shape) => shape.id)).toEqual(LAID.length === 0 ? [] : ['cloudflare-durable-objects', 'cloudflare-images', 'cloudflare-ai-gateway', 'cloudflare-client-side-security', 'cloudflare-browser-isolation', 'cloudflare-email-security'])
+    expect(alone.map((shape) => shape.id)).toEqual(LAID.length === 0 ? [] : ['cloudflare-durable-objects', 'cloudflare-images', 'cloudflare-ai-gateway', 'cloudflare-client-side-security', 'cloudflare-browser-isolation', 'cloudflare-email-security', 'gcp-security-command-center'])
     for (const { id } of alone) {
       expect(general(runsLike(id)), id).toBe(true)
       expect(runOf(id), id).toEqual(runOf(runsLike(id)))
@@ -130,5 +130,14 @@ describe('the shapes of a cloud maker’s services', () => {
     const again = parseDocument(JSON.parse(JSON.stringify(doc)))
     expect(Object.keys(again.doc.nodes)).toHaveLength(1)
     expect([again.doc.nodes[node.id].concept, again.doc.nodes[node.id].label, again.warnings]).toEqual(['gcp-cloud-kms', 'Lighthouse ring', []])
+  })
+
+  it('a drawing written with the id of Google Cloud Security Command Center as the concept of a shape opens with its one shape, under that concept, with its label', () => {
+    const doc = createDocument()
+    const node = createNode({ concept: 'service', layerId: doc.groundLayerId })
+    doc.nodes[node.id] = { ...node, concept: 'gcp-security-command-center', label: 'Night watch desk' }
+    const again = parseDocument(JSON.parse(JSON.stringify(doc)))
+    expect(Object.keys(again.doc.nodes)).toHaveLength(1)
+    expect([again.doc.nodes[node.id].concept, again.doc.nodes[node.id].label, again.warnings]).toEqual(['gcp-security-command-center', 'Night watch desk', []])
   })
 })

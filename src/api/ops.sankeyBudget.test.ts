@@ -26,6 +26,7 @@ const carried = (readings: number): number => Math.floor(BATCH_LAYOUT_WORK_AT_MO
 
 const batch = (count: number, make: (at: number) => object): object[] => Array.from({ length: count }, (_, at) => make(at))
 const amount = (at: number) => ({ op: 'updateConnector', connector: 'e1', value: 1 + (at % 70) })
+const bend = (at: number) => ({ op: 'updateConnector', connector: 'e1', bow: 1 + (at % 70) })
 const fall = (at: number) => ({ op: 'setSankey', sankey: 'sk1', fall: at % 200 })
 const column = (at: number) => ({ op: 'setSankey', sankey: 'sk1', columns: { A0: 1 + (at % 60) } })
 const tidy = () => ({ op: 'setSankey', sankey: 'sk1', order: 'tidy' })
@@ -61,11 +62,18 @@ describe('what an operation on a Sankey that stands tells the budget of its batc
   it.each([
     ['an amount of a band: the diagram once', 1, amount],
     ['the mark "back" of a band: once', 1, off],
+    ['the bend of a band: once', 1, bend],
     ['a line of the record: twice', 2, fall],
     ['an order found by a search: five times', 5, tidy],
   ] as const)('%s', (_, readings, make) => {
     const most = carried(readings)
     refusedAt(doc, batch(most + 1, make), most)
+  }, 240_000)
+
+  it('null and nought for the bend of a connector that says none tell nothing: one more than the bends that a batch carries is carried out', () => {
+    const straight = (at: number) => ({ op: 'updateConnector', connector: at % 3 === 0 ? 'e1' : 'e2', bow: at % 2 === 0 ? null : 0 })
+    expect(doc.edges.e1.bow ?? doc.edges.e2.bow).toBeUndefined()
+    expect(refused(doc, batch(carried(1) + 1, straight))).toBe('carried out')
   }, 240_000)
 
   it('a column: three times, and the bars are laid for the operation that follows it: the diagram once more, and 85 for each of the ten bands', () => {

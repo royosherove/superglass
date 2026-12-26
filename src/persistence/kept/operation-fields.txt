@@ -771,6 +771,7 @@ unwrapShape diagram: refused
 unwrapShape op: refused
 unwrapShape shape: refused
 updateConnector back: refused
+updateConnector bow: refused
 updateConnector connector: refused
 updateConnector diagram: refused
 updateConnector explanation: kept

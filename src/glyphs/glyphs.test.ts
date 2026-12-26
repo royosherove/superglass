@@ -137,6 +137,31 @@ describe('glyphs', () => {
     expect([longKey[1].d, shortKey[1].d]).toEqual(['M10.3 9L6.6 20.5l-2.5-.8M7.6 17.4l-2.5-.8', 'M13.7 9L16.3 17.1l2.5-.8M15.3 14l2.5-.8'])
   })
 
+  it('draws a sign of its own for the place from which everything is watched: a watchtower in one outline, a shaft that stands on the ground and widens into a platform with three merlons', () => {
+    expect(hasGlyph('custom:watchtower')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:watchtower']
+    const [tower, ground] = nodes
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path'])
+    expect([tower[1].d, ground[1].d]).toEqual(['M8 21v-8H3V3h2v5h6V3h2v5h6V3h2v10h-5v8', 'M4 21h16'])
+    // A merlon is the outline risen to the top line, two units along it and down again: two strokes so near that they draw one block.
+    expect(tower[1].d.match(/V3h2v/g)?.length).toBe(3)
+    // The form fills the grid: what its strokes span, reckoned from the path itself.
+    const xs: number[] = []
+    const ys: number[] = []
+    let [x, y] = [0, 0]
+    for (const [, step, numbers] of `${tower[1].d}${ground[1].d}`.matchAll(/([MHVhv])([-\d. ]+)/g)) {
+      const [a, b] = numbers.trim().split(' ').map(Number)
+      if (step === 'M') [x, y] = [a, b]
+      else if (step === 'H') x = a
+      else if (step === 'V') y = a
+      else if (step === 'h') x += a
+      else y += a
+      xs.push(x)
+      ys.push(y)
+    }
+    expect([Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]).toEqual([18, 18])
+  })
+
   it('copies no drawing of its own from the installed glyph library: no path of an own glyph longer than a short stroke is a path of an icon there', () => {
     const icons = fileURLToPath(new URL('../../node_modules/lucide-react/dist/esm/icons', import.meta.url))
     const theirs = new Set(readdirSync(icons).flatMap((file) => [...readFileSync(`${icons}/${file}`, 'utf8').matchAll(/\bd: "([^"]+)"/g)].map(([, d]) => d)))

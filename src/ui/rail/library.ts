@@ -1,6 +1,6 @@
 import { CLASSIC_THEME } from '../../art'
 import { packPictureId } from '../../art/registry'
-import { arrivalOf, leadsOnlyTypedOut, leadsOnlyTypedWhole, leavesEverydayWords } from '../../model/arrivals'
+import { arrivalOf, cameFirstTypedOut, leadsOnlyTypedOut, leadsOnlyTypedWhole, leavesEverydayWords } from '../../model/arrivals'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS, conceptLook, KINDS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import { aProductGivesWay, aWholeLabelLeads } from '../../model/productShapes'
@@ -226,6 +226,8 @@ function closer(a: Fit, b: Fit): boolean {
 /** A match at its place in the list: how it fits, and how its shape stands to the shapes that came before its pack. */
 interface Match {
   at: number
+  /** The id of its shape. */
+  shape: string
   fit: Fit
   /** When its shape came (`arrivalOf`): 0 for the first catalogue, and for a shape that no pack of the app brings. */
   since: number
@@ -254,11 +256,15 @@ function first(found: readonly Match[], before: (a: Match, b: Match) => boolean,
 /**
  * The match that Enter picks, −1 where nothing matches: the closest, but for a half-typed shape where a shape that came before it matches too. Where
  * each typed word is a whole word of its name, the eldest match that is named so; and where that one leaves everyday words (`leavesEverydayWords`),
- * the eldest shape before it that has each typed word among its own. A match that is passed over (`isPassedOver`) is none of these while another matches.
+ * the eldest shape before it that has each typed word among its own. A match that is passed over (`isPassedOver`) is none of these while another matches;
+ * where every match is passed over, it is the one whose shape came first among such shapes (`cameFirstTypedOut`), wherever it stands in the list.
  */
 function lit(matched: readonly Match[]): number {
-  const others = matched.filter((match) => !match.passedOver)
-  const found = others.length > 0 ? others : matched
+  const found = matched.filter((match) => !match.passedOver)
+  if (found.length === 0) {
+    const eldest = cameFirstTypedOut(matched.map((match) => match.shape))
+    return matched.find((match) => match.shape === eldest)?.at ?? -1
+  }
   const earliest = found.reduce((least, match) => Math.min(least, match.since), Number.POSITIVE_INFINITY)
   const closest = first(found, (a, b) => closer(a.fit, b.fit), (match) => !match.halfTyped || match.since === earliest)
   if (!closest?.inItsName) return closest?.at ?? -1
@@ -318,7 +324,9 @@ export interface LibrarySearch {
  * whole name still lights it.
  *
  * A shape that leads only for its whole name or label (`leadsOnlyTypedOut`) is the closest match where that was typed, and else only where nothing
- * else matches: "secret manager" lights Google Cloud Secret Manager, "secret manage" the shape that it lit before that one came.
+ * else matches: "secret manager" lights Google Cloud Secret Manager, "secret manage" the shape that it lit before that one came. Where two such
+ * shapes alone match, the one that came first is lit: "google cloud sec" is Google Cloud Secret Manager, as before Google Cloud Security Command
+ * Center came.
  *
  * In a list by pack a row found only by its pack's name stands behind every row found without it, and rows
  * that fit alike go by their place by category: so the closest match is the row that the list by category
@@ -352,7 +360,7 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
     const halfTyped = !typedOut && leadsOnlyTypedWhole(since) && !saysWhole(ownWords(entry), terms)
     const everyday = saysWhole(words(everydayWords(entry.id)), terms)
     const passedOver = isPassedOver(entry, typed)
-    found.push({ at: matches.length, fit: { byTitle, score, place: entry.rank ?? matches.length }, since, halfTyped, inItsName, everyday, passedOver })
+    found.push({ at: matches.length, shape: entry.id, fit: { byTitle, score, place: entry.rank ?? matches.length }, since, halfTyped, inItsName, everyday, passedOver })
     matches.push(entry)
   }
   return { entries: matches, best: lit(found) }

@@ -12,7 +12,8 @@ import { productFacts } from './productFacts'
 /**
  * The named always-on agents that have a shape of their own (../testing/namedAgents.ts): each stands at the end
  * of the pack Agents and does in a run what Always-on agent does. Each is our own drawing: the cloud of an agent
- * in a colour of its own with a sign of what the product does.
+ * in a colour of its own with a sign of what the product does, or, for Grok Bot and Meta Muse, with a mark that
+ * recalls the logo of its maker.
  */
 const DRAWING = createDocument()
 const aNew = (id: string) => createNode({ concept: id, layerId: DRAWING.layers[0].id })

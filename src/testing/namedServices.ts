@@ -37,6 +37,9 @@ export const CLAUDE_PLATFORM_DRAWN: readonly { set: string; turns: string; frame
 ]
 
 
+/** The named always-on agents whose tile Icon tiles has drawn: the mark of each recalls the logo of its maker. */
+export const NAMED_AGENTS_DRAWN: readonly string[] = ['grok-bot', 'meta-muse']
+
 /**
  * The named services, the named always-on agents and the shapes of a cloud maker's services that Icon tiles has no file for yet: the app makes the
  * tile of each from its shape's file. A shape leaves this list when its file is drawn.
@@ -48,5 +51,5 @@ export const TILE_NOT_DRAWN_YET: readonly string[] = [
   'octopus-deploy',
   'datadog',
   ...MAKER_SHAPES.map((shape) => shape.id),
-  ...NAMED_AGENTS.map((agent) => agent.id),
+  ...NAMED_AGENTS.map((agent) => agent.id).filter((id) => !NAMED_AGENTS_DRAWN.includes(id)),
 ]

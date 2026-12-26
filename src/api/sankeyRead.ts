@@ -10,7 +10,7 @@
  * is no sign of money stands in quotes that it cannot close (`quoted`), an id that is not of the plain alphabet
  * as JSON writes it (`idToCopy`), and a word of a style or of colours that this build does not know in quotes.
  */
-import { BY_HAND, sankeysLaid } from '../geometry/sankeyLaid'
+import { BY_HAND, hundredth, sankeysLaid } from '../geometry/sankeyLaid'
 import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { amountSaid, barAmounts, isMoneySign, SANKEY_USUAL } from '../model/sankey'
 import type { Band } from '../model/sankey'
@@ -103,9 +103,13 @@ function barNote(of: SankeyLaid, bar: ID): string {
   return hand ? `${note}, by hand: ${byHandSaid(hand, of.hand.get(bar)?.followed !== false)}` : note
 }
 
-/** What a band says of itself among the notes of its connector: its Sankey, that it goes back, its amount. */
+/**
+ * What a band says of itself among the notes of its connector: its Sankey, that it goes back, its amount, and
+ * the bend that its connector says, to a hundredth, whether the band is drawn with it or not.
+ */
 function bandNote(laid: SankeyLaid, band: Band): string {
-  return `band of ${idToCopy(laid.sankey.id)}${laid.layout.bands.get(band.id)?.back ? ' that goes back' : ''}, ${amountWith(band.value, laid.sankey.unit)}`
+  const bend = band.bow === undefined ? '' : `, bend ${hundredth(band.bow)}`
+  return `band of ${idToCopy(laid.sankey.id)}${laid.layout.bands.get(band.id)?.back ? ' that goes back' : ''}, ${amountWith(band.value, laid.sankey.unit)}${bend}`
 }
 
 /** The Sankeys of one diagram as its readers ask them. */

@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Security Command Center",
+  "label": "Security Command Center",
+  "hint": "Checks the security of everything that runs on Google Cloud",
+  "like": "audit-log",
+  "glyph": "custom:watchtower",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 5430
+}

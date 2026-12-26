@@ -69,7 +69,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   and custom agents.
 - [Flow](flow/README.md) (`flow`, 8 shapes): Shapes for any process: steps by people, systems, automation or an AI agent, a decision, a result and a linked
   diagram.
-- [Google Cloud services](gcp/README.md) (`gcp`, 31 shapes): Google Cloud's services as shapes drawn by Superglass: code, data, tasks, schedules, steps and what
+- [Google Cloud services](gcp/README.md) (`gcp`, 32 shapes): Google Cloud's services as shapes drawn by Superglass: code, data, tasks, schedules, steps and what
   stands in front.
 - [Harnesses](harnesses/README.md) (`harnesses`, 13 shapes): The programs that an agent runs in: named products for the terminal, the desktop and the editor,
   and general ones.
@@ -112,6 +112,10 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
 - [Factory floor](factory-floor/README.md) (`factory-floor`, icon set): The concepts as equipment on a factory floor: robots, operators, machines and stations.
 - [Silhouettes](silhouettes/README.md) (`silhouettes`, icon set): Each family has an outline of its own; the name sits on the shape.
 - [Hand-drawn](hand-drawn/README.md) (`hand-drawn`, icon set): Drawn by hand: pictures, shapes and connectors.
+
+Grok Bot, Meta Muse and the other product names and logos belong to their owners. The shapes in this pack are Superglass's own drawings, not the makers' logo
+files; the pictures of Grok Bot and Meta Muse recall the logos of their makers so that you can tell the products. Superglass is not affiliated with the makers
+or endorsed by them. To use a logo that you have the right to use: Insert, From a file.
 
 Microsoft, Azure and the names of the Azure services are trademarks of the Microsoft group of companies. PostgreSQL and MySQL are names of others, trademarks of
 their own owners. The shapes in this pack are Superglass's own drawings, not Microsoft's icons. Superglass is not affiliated with Microsoft or endorsed by it.
@@ -356,7 +360,7 @@ nothing): it draws each picture of `pictograms` again with the app's pen. Its `G
 1. Make `builtin/<id>/` (lower-case letters, digits and hyphens) with a small file, `superglass-pack.json`, like the
    one above, and give `order` the place the set takes in the list.
 2. Draw `builtin/<id>/iconSet/<concept id>.svg`. The sets here each hold the same 196 files: `slate/iconSet/`
-   shows which. `tiles/iconSet/` holds 98 more: for shapes that wear another's picture in a set that has not
+   shows which. `tiles/iconSet/` holds 100 more: for shapes that wear another's picture in a set that has not
    drawn them, and for shapes of a product whose one picture every set takes from that file.
 3. `node scripts/art-check.mjs builtin/<id>/iconSet` holds the files to the artwork format, and
    `node scripts/art-sheet.mjs builtin/<id>/iconSet --out tmp/<id>.png` draws them all on one sheet, as the app

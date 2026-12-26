@@ -186,6 +186,42 @@ const LED_BEFORE_SECRET_MANAGER: readonly (readonly [typed: string, first: strin
   ['google cloud se', 'gcp-cloud-sql'],
 ]
 
+/**
+ * Typings that say a word of Google Cloud Security Command Center or of its hint, or stand on the way to its label or its name, each with the shape that
+ * the search listed first before that shape came.
+ */
+const LED_BEFORE_SECURITY_COMMAND_CENTER: readonly (readonly [typed: string, first: string])[] = [
+  ['security', 'security-scan'],
+  ['SECURITY', 'security-scan'],
+  ['sec', 'security-scan'],
+  ['secu', 'security-scan'],
+  ['security c', 'security-scan'],
+  ['security co', 'threat-control'],
+  ['security com', 'cloudflare-email-security'],
+  ['security hub', 'aws-security-hub'],
+  ['security scan', 'security-scan'],
+  ['security center', 'aws-iam-identity-center'],
+  ['command', 'saved-command'],
+  ['comm', 'saved-command'],
+  ['command c', 'saved-command'],
+  ['center', 'aws-iam-identity-center'],
+  ['cent', 'cloud-availability-zone'],
+  ['cloud', 'cloud-session'],
+  ['cloud security', 'cloud-security-group'],
+  ['google', 'gcp-cloud-run'],
+  ['google cloud s', 'gcp-cloud-run-functions'],
+  ['google cloud se', 'gcp-cloud-sql'],
+  ['google cloud sec', 'gcp-secret-manager'],
+  ['findings', 'aws-detective'],
+  ['security findings', 'aws-security-hub'],
+  ['gathers', 'aws-security-hub'],
+  ['checks', 'reviewer-agent'],
+  ['check', 'checkpoint'],
+  ['checks the', 'reviewer-agent'],
+  ['checks the security', 'reviewer-agent'],
+  ['security of', 'cloud-security-group'],
+]
+
 describe('a search of the catalogue that finds a shape of a maker that came later', () => {
   it('lists first what it listed first before the shape came, and the shape right under it', () => {
     expect(LED_BEFORE.map(([typed]) => [typed, ...firstTwo(typed)])).toEqual(LED_BEFORE)
@@ -255,6 +291,23 @@ describe('a search of the catalogue that finds a shape of a maker that came late
 
   it('leads with Google Cloud KMS for a typing on the way to its label or its name where no other shape holds every word', () => {
     expect(['cloud km', 'google cloud km', 'gcp kms'].map((typed) => firstTwo(typed)[0])).toEqual(Array(3).fill('gcp-cloud-kms'))
+  })
+
+  it('leads with Google Cloud Security Command Center where its whole label or its whole name is typed, in small letters and in capitals', () => {
+    const typed = ['security command center', 'SECURITY COMMAND CENTER', 'Security Command Center', 'google cloud security command center', 'GOOGLE CLOUD SECURITY COMMAND CENTER']
+    expect(typed.map((whole) => firstTwo(whole)[0])).toEqual(typed.map(() => 'gcp-security-command-center'))
+    expect(firstTwo('security command center')).toEqual(['gcp-security-command-center', 'saved-command'])
+  })
+
+  it('leaves every shorter typing where another shape led with the shape that led before Google Cloud Security Command Center came: the older shape of the two that lead only for their whole name', () => {
+    expect(LED_BEFORE_SECURITY_COMMAND_CENTER.map(([typed]) => [typed, firstTwo(typed)[0]])).toEqual(LED_BEFORE_SECURITY_COMMAND_CENTER)
+    expect(firstTwo('google cloud sec')).toEqual(['gcp-secret-manager', 'gcp-security-command-center'])
+    expect(firstTwo('security')).toEqual(['security-scan', 'security-tests'])
+  })
+
+  it('leads with Google Cloud Security Command Center for a typing on the way to its label or its name where no other shape holds every word', () => {
+    const typed = ['security command', 'security command c', 'command center', 'cloud security command center', 'google cloud secu', 'google cloud security', 'gcp security', 'gcp security command center']
+    expect(typed.map((onTheWay) => firstTwo(onTheWay)[0])).toEqual(typed.map(() => 'gcp-security-command-center'))
   })
 
   it('leads with a shape of that set where the typing names its maker, and with no shape of another maker that bears the same label', () => {

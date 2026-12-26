@@ -1463,6 +1463,7 @@ tiles/github
 tiles/github-actions
 tiles/gitlab
 tiles/gitlab-ci
+tiles/grok-bot
 tiles/guardrail
 tiles/handoff
 tiles/holdout-scenarios
@@ -1507,6 +1508,7 @@ tiles/mdf-recording
 tiles/memory-consolidation
 tiles/memory-index
 tiles/merge-queue
+tiles/meta-muse
 tiles/metric
 tiles/model
 tiles/monitor

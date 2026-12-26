@@ -127,6 +127,17 @@ describe('an icon of draw.io’s Google Cloud set that is named by a service of 
     expect(['mxgraph.aws4.cloud_kms', 'mxgraph.azure.cloud_kms', 'cloud_kms'].map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])
   })
 
+  it('opens as Google Cloud Security Command Center by the words of its label and of its name, whatever their order, their case and the marks between them', () => {
+    expect(conceptById('gcp-security-command-center')?.id).toBe('gcp-security-command-center')
+    const named = ['security_command_center', 'cloud_security_command_center', 'google_cloud_security_command_center', 'Center.Command.SECURITY']
+    expect(named.map(gcp)).toEqual(named.map(() => 'gcp-security-command-center'))
+  })
+
+  it('finds no shape where an icon says security alone, command_center, security_center or cloud_security_scanner, and none for security_command_center in the set of another cloud or in no set', () => {
+    expect(['security', 'command_center', 'security_center', 'cloud_security_scanner'].map(gcp).filter((shape) => shape !== undefined)).toEqual([])
+    expect(['mxgraph.aws4.security_command_center', 'mxgraph.azure.security_command_center', 'security_command_center'].map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])
+  })
+
   it('opens as that shape whatever the order of the words, their case and the marks between them', () => {
     expect(['Engine-App', 'SPANNER.Cloud', 'bigtable cloud', 'Cloud-Memorystore'].map(gcp)).toEqual(['gcp-app-engine', 'gcp-spanner', 'gcp-bigtable', 'gcp-memorystore'])
   })

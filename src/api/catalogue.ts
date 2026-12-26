@@ -1,6 +1,6 @@
 import { defaultShapeTheme, isShapeTheme, shapeThemes } from '../art/registry'
 import { lookAtPackSets } from '../extend/icons/packSetsHere'
-import { arrivalOf, leadsOnlyTypedOut, olderLeadInSearch, packLettersCountLeast } from '../model/arrivals'
+import { arrivalOf, cameFirstTypedOut, leadsOnlyTypedOut, olderLeadInSearch, packLettersCountLeast } from '../model/arrivals'
 import { AWS_TODAY } from '../model/aws'
 import { AWS_RESOURCE_ROWS } from '../model/awsResources'
 import { BETWEEN_TYPE_WORDS, cfnTypes } from '../model/cfn'
@@ -544,12 +544,16 @@ function waitsForOlder(shape: string, words: readonly string[], foundWhole: read
 /**
  * What was found, in its order, with the shapes that came later standing right under the first that was there before them, where that one holds
  * every word typed: "machine" lists `computer`, then Azure Virtual Machines. Where no older one holds every word the order stands: "managed disks"
- * and "queue storage" lead with the shape that says them.
+ * and "queue storage" lead with the shape that says them. Where every shape that holds every word leads only for its whole name or label
+ * (`leadsOnlyTypedOut`), the one of them that came first leads: "google cloud sec" lists Google Cloud Secret Manager, then Google Cloud Security
+ * Command Center.
  */
 function olderLeads<Found extends { concept: ConceptInfo; every: boolean }>(found: Found[], words: readonly string[]): Found[] {
   const whole = found.filter((entry) => entry.every).map((entry) => entry.concept.id)
-  const at = found.findIndex((entry) => !waitsForOlder(entry.concept.id, words, whole))
-  return at > 0 && found[at].every ? [found[at], ...found.slice(0, at), ...found.slice(at + 1)] : found
+  const older = found.findIndex((entry) => !waitsForOlder(entry.concept.id, words, whole))
+  const eldest = whole.every(leadsOnlyTypedOut) ? cameFirstTypedOut(whole) : undefined
+  const at = older > 0 && found[older].every ? older : found.findIndex((entry) => entry.concept.id === eldest)
+  return at > 0 ? [found[at], ...found.slice(0, at), ...found.slice(at + 1)] : found
 }
 
 /**

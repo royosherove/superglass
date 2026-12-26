@@ -38,7 +38,7 @@ import type { EndsNamed } from './words'
 
 /**
  * The font of a style as an operation writes it: "mono", or "none" for the usual font; and the way its icon is
- * drawn: "mono" for one colour, or "none" for the icon as it was made. What is taken away is written as
+ * drawn: "mono" for one colour, "outline" for an outline, or "none" for the icon as it was made. What is taken away is written as
  * `undefined`: laid on a style that stands it takes the key off, and `present` leaves it out of the style a new
  * shape is made with. And the gradient of a fill as an operation writes it: `fillFrom`, `fillTo` and
  * `fillDirection`, kept beside the written style until each shape is known (`layFillRun`).
@@ -49,11 +49,11 @@ const NONE = 'none'
 export type WrittenFont = ShapeFont | typeof NONE
 
 /**
- * The ways to draw an icon that an operation writes: the one that a command offers a person ("Icons in one
- * colour"). A file may hold another (`ICON_MODES` has "outline", which no command offers and which is still a
- * slab in 3D): the file's reader keeps it, and no operation gives a drawing a look that a person cannot choose.
+ * The ways to draw an icon that an operation writes: the ones that a command offers a person ("Icons in one
+ * colour" and "Icons as outlines"), in the order in which a refusal names them. No operation gives a drawing a
+ * look that a person cannot choose: a way that a file may hold joins this list with the command that offers it.
  */
-const OFFERED_ICON_MODES = ['mono'] as const satisfies readonly IconMode[]
+const OFFERED_ICON_MODES = ['mono', 'outline'] as const satisfies readonly IconMode[]
 
 export type WrittenIconMode = (typeof OFFERED_ICON_MODES)[number] | typeof NONE
 

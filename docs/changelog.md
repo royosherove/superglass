@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- Google Cloud services has one more shape, thirty-two in all: Security Command Center, which
+  checks the security of everything that runs on Google Cloud, with a sign of its own: a
+  watchtower. In the Library type Security Command Center whole, or type "/" and Google Cloud
+  Security Command Center. Security, command or center typed alone still finds what it found
+  before. add-shape takes the name Google Cloud Security Command Center, and a draw.io icon of
+  Google Cloud named security_command_center opens as that shape.
+- An icon can be drawn as an outline. Select the shapes and pick `Icons as outlines` in the list of
+  commands, or `Icons as outlines, whole drawing` for every icon of every diagram; `Icons as made`
+  takes it back. In the flat view the tile is see-through, with its edge and its sign drawn in one
+  ink. In 3D it is a see-through tile with its edge drawn and its sign lying on top, as it looks
+  from above. An agent says `"iconMode": "outline"` in the `style` of a shape, in `addShape`,
+  `updateShape` and `updateWhere`, and reads it back as `icon outline`. It is made for a dark
+  canvas: on a light one a white sign is faint.
+- An agent can bend a band of a Sankey and straighten it again. `bow` of `updateConnector` takes a
+  number, how far the middle of the band is pulled across the flow, and `0` or `null` takes the
+  bend off. The outline says the bend on the line of the band, and the list of what changed
+  between two drawings says it too. A band that has no room for its bend keeps the number and is
+  drawn straight.
+- Grok Bot and Meta Muse show a drawing of ours that recalls the logo of their maker, in every icon set: a
+  ring cut by one slanted stroke for Grok Bot, a lying eight with a larger left loop for Meta Muse. Your
+  saved drawings are not changed: a drawing saved before opens with the new pictures.
 - When you drag the slider of a playback in Record, the data flow now shows the packets of that
   moment at their places on the connectors, and the line above the flow bar counts them. Press
   `Play` or Space and those same packets travel on. In a text field of the side panel, Space types

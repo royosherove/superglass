@@ -22,7 +22,7 @@ export const PERSON_REASONS = {
 export type PersonReason = keyof typeof PERSON_REASONS
 
 /** What a command with no way for an agent waits for, in one word; `unplanned` where nothing is planned for it. */
-export type OwedWord = 'copy' | 'tidy' | 'picture' | 'bandBend' | 'moveInto' | 'linkTo' | 'noDoor' | 'fromPhase' | 'unplanned'
+export type OwedWord = 'copy' | 'tidy' | 'picture' | 'moveInto' | 'linkTo' | 'noDoor' | 'fromPhase' | 'unplanned'
 
 /**
  * The way of one command: an operation of apply_ops, an action on the person's view, a tool of the MCP server
@@ -138,6 +138,10 @@ const WAYS: AgentWayTable['ways'] = {
   // The value null makes a band a plain connector; "back" says which band of a ring goes back.
   'sankey.plain': { op: 'updateConnector' },
   'sankey.back': { op: 'updateConnector' },
+  // A family: the command and the keys of the dot in hand. The keys move the bend of the band whose dot is in hand by steps and stop
+  // where the band keeps its width; Delete and "Straighten this band" take the bend off. The field "bow" writes the number that it
+  // is sent, and nought or null straightens the band.
+  'sankey.bend.': { op: 'updateConnector' },
   // The amounts that a person types into the options are the links that an agent sends.
   'sankey.amounts': { op: 'setSankey' },
   // The arch and the shadow of a person are a trip of the loop for an agent: "hidden" says which.
@@ -892,6 +896,8 @@ const WAYS: AgentWayTable['ways'] = {
   'look.icons.made': { op: 'updateShape' },
   'look.icons.mono.all': { op: 'updateWhere' },
   'look.icons.made.all': { op: 'updateWhere' },
+  'look.icons.outline': { op: 'updateShape' },
+  'look.icons.outline.all': { op: 'updateWhere' },
   // How the name of one shape is shown, whatever the drawing says: style.labelMode, and null for as the drawing has it; over the whole drawing by updateWhere.
   'look.label.billboard': { op: 'updateShape' },
   'look.label.flat': { op: 'updateShape' },
@@ -1008,8 +1014,6 @@ const OWED: AgentWayTable['owed'] = {
   'arrange.lanes.back': 'unplanned',
   // A picture file of the person's computer on the top of the selected shapes: no operation sets the picture of a shape.
   'style.picture': 'picture',
-  // The bend of a band of a Sankey is of the person's hand and keys, and no operation writes it. A family: the command and the keys of the dot in hand.
-  'sankey.bend.': 'bandBend',
   // No action writes or takes back what a shape says from a later phase on.
   'phase.takeBack': 'fromPhase',
   'phase.same': 'fromPhase',

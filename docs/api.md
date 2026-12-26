@@ -1064,11 +1064,13 @@ mono at size 28, and a block of code or the lines of a shell by `text-blocks-cod
 its label; a text shape never shrinks its words, so where a line is wider than the shape a
 warning names the width that holds it; on any other shape the font is not set and a warning says so;
 `get_diagram` says it back as `font mono`; `iconMode`, how the shape's icon is drawn (a tile of the shape theme,
-a maker's picture, a picture of its own), as the command "Icons in one colour" sets it: `"mono"` for one colour,
-its sign in one ink on the shape's own fill, and `"none"` for the icon as it was made; the ink is `markColor`
+a maker's picture, a picture of its own), as the commands "Icons in one colour" and "Icons as outlines" set it:
+`"mono"` for one colour, its sign in one ink on the shape's own fill, `"outline"` for a see-through tile with
+its edge and its sign drawn in one ink, and `"none"` for the icon as it was made; the ink is `markColor`
 where the shape has one, else the ink that reads on its fill, and one of AWS's icons is then painted in its
 `fill`; on a shape that is not drawn as an icon it is not set, an icon mode that such a shape had (from a file)
-is taken off, and a warning says which; `get_diagram` says it back as `icon mono`; `dash`, `"dashed"` or
+is taken off, and a warning says which; `get_diagram` says it back as `icon mono` or `icon outline`; `dash`,
+`"dashed"` or
 `"dotted"` for the outline in dashes or in dots: a zone is then a frame of dashes with no wall, in 2D and in
 3D, and any other shape keeps the word and draws its solid outline; `"solid"` takes the word off; the command
 "Next zone dashes: solid, dashed, dotted, corner brackets" sets the same on the selected zones and, as its
@@ -1626,10 +1628,13 @@ lets the router place that end again), `style` (as in [`connect`](#connect); `"g
 (the words its card shows, as in [`addShape`](#addshape); `null` takes it off), `phase`, `until` (as in
 [`addShape`](#addshape); `null` takes one off), `logic` (what a connector from a shape to itself says, as in
 [`connect`](#connect): `"while"`, `"recursive"`, or `null` to take it off), `reverse: true`
-(swap the ends), `value`, `back` (a band of a [Sankey](#setsankey): `value` changes its amount, and makes a
+(swap the ends), `value`, `back`, `bow` (a band of a [Sankey](#setsankey): `value` changes its amount, and makes a
 connector between two bars of one Sankey a band; `"value": null` makes a band a plain connector again, and a
 Sankey that is left with no band is removed while its bars stay as shapes; `back: true` marks a band as the one
-that goes back in its ring, and `false` or `null` takes the mark off), and `from` / `to`: **re-attach** that end to another shape. An end that is re-attached lets go of
+that goes back in its ring, and `false` or `null` takes the mark off; `bow` bends a band: a number from -40000 to
+40000 that says how far the middle of the band is pulled across the flow (above 0 toward +z), kept as you send it.
+`0` or `null` straightens the band. A band that has no room for its bend keeps the number and is drawn straight.
+A connector that is no band takes no bend), and `from` / `to`: **re-attach** that end to another shape. An end that is re-attached lets go of
 the side and the place it had on the old shape (unless the same operation names a side for it), and of bend
 points drawn for the old route. Where a later phase draws a shape at an end of the connector elsewhere, the
 bend points you give are not drawn from that phase on, and a warning says from which. An end may be brought onto the shape at the other end, or both ends onto one
@@ -3662,6 +3667,7 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
   they are not the usual ones, and so does `steps down 40 a column in 3D` or `lies flat in 3D` where its step
   is not the 70 of a new Sankey. A bar says `bar of sk1, column 0` on its shape
   line; a band stands under the bar that it leaves, with its amount: `-> n2 "Budget" (e1, band of sk1, $80, curved)`.
+  A band that is bent says the bend behind its amount (`$80, bend 12.5`), also where it is drawn straight.
 - Layers from the top of the stack down. After the name and id: `top`, `ground`, `hidden`, `locked` where they
   apply, then the number of shapes (or `empty`), then `colour #rrggbb` where the layer's colour is not the one
   that a new layer gets at its place in the stack.
