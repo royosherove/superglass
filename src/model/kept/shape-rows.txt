@@ -473,6 +473,7 @@ gcp-apigee 4b80b868a56c6aa4
 gcp-cloud-armor ca793f0b1a0678df
 gcp-cloud-interconnect 80bf781b98b3858f
 gcp-cloud-vpn 313bd0c6affc0202
+gcp-secret-manager 37bba1dcd1c6fb30
 aws-bedrock-agents 6be37801f8d530bd
 aws-bedrock-knowledge-bases ce550ef4728e4cc8
 aws-bedrock-guardrails 5efb342509054851

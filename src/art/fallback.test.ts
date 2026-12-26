@@ -63,6 +63,7 @@ const MAKER_GLYPHS: Record<string, string> = {
   'gcp-cloud-armor': 'custom:barred-gate',
   'gcp-cloud-interconnect': 'custom:site-to-cloud',
   'gcp-cloud-vpn': 'custom:locked-line',
+  'gcp-secret-manager': 'custom:keyhole-sheet',
 }
 
 /** The sign of each named always-on agent that has a shape of its own: what the product does. */
@@ -97,9 +98,9 @@ const WITH_GLYPH = CONCEPTS.filter((concept) => concept.glyph !== undefined)
 const GLYPH_NAMES = JSON.parse(readFileSync(fileURLToPath(new URL('../glyphs/names.json', import.meta.url)), 'utf8')) as string[]
 
 describe('the glyph of a concept', () => {
-  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them, for Identity, for the named services, for the nine named agents and for the thirty-nine services of Cloudflare, the forty-one of Azure and the twenty-nine of Google Cloud, each of those with a sign that no other of its pack has', () => {
+  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them, for Identity, for the named services, for the nine named agents and for the thirty-nine services of Cloudflare, the forty-one of Azure and the thirty of Google Cloud, each of those with a sign that no other of its pack has', () => {
     expect(Object.fromEntries(WITH_GLYPH.map((concept) => [concept.id, concept.glyph]))).toEqual(GLYPHS)
-    expect(WITH_GLYPH).toHaveLength(175)
+    expect(WITH_GLYPH).toHaveLength(176)
     expect(Object.keys(MAKER_GLYPHS)).toEqual(MAKER_SHAPES.map((shape) => shape.id))
     expect(new Set(Object.values(MAKER_GLYPHS)).size).toBe(MAKER_SHAPES.length)
   })
@@ -107,7 +108,7 @@ describe('the glyph of a concept', () => {
   it('names a glyph of the list the app is made with, or a sign that the app draws itself', () => {
     const drawn = [...GLYPH_NAMES, ...Object.keys(CUSTOM_GLYPHS)]
     for (const concept of WITH_GLYPH) expect(drawn, `${concept.id}: ${concept.glyph}`).toContain(concept.glyph)
-    expect(WITH_GLYPH.filter((concept) => !GLYPH_NAMES.includes(concept.glyph ?? '')).map((concept) => concept.id)).toEqual(['gcp-cloud-armor', 'gcp-cloud-interconnect', 'gcp-cloud-vpn'])
+    expect(WITH_GLYPH.filter((concept) => !GLYPH_NAMES.includes(concept.glyph ?? '')).map((concept) => concept.id)).toEqual(['gcp-cloud-armor', 'gcp-cloud-interconnect', 'gcp-cloud-vpn', 'gcp-secret-manager'])
   })
 
   it('is on no zone, and on no part of the general vocabularies but "External system" and the services of a cloud maker that stand in Flow or in Architecture by the shape that each is like', () => {

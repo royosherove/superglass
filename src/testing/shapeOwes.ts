@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { findConcepts } from '../api/catalogue'
 import { framedTile } from '../art/frames'
 import { drawableConcepts, frameOf, GRAMMAR_DEFAULTS, makeSet, signNodes, signOf } from '../art/grammar'
 import type { IconGrammar } from '../art/grammar'
+import { fold } from '../commands/fuzzy'
 import { glyphIds, hasGlyph } from '../glyphs'
 import GLYPH_NAMES from '../glyphs/names.json'
 import { AWS_CATEGORY_TABLE } from '../model/aws'
@@ -15,11 +15,12 @@ import type { ShapeLists, ShapeSaid } from '../packs/shape'
 import { shippedPacks } from '../packs/shipped'
 import type { PackFound, PackTaken } from '../packs/take'
 import { FACTORY_SECTIONS } from '../samples/factoryPack'
-import { awsForLibrary, searchWithAws } from '../ui/rail/aws'
-import { libraryEntries } from '../ui/rail/library'
 import { sourcesOf } from './imports'
+import { askedOf, called } from './shapeAsked'
+import type { Asks } from './shapeAsked'
 import { KEPT_IDS } from './shapeDrafts'
 import type { Draft } from './shapeDrafts'
+import { movedLines, typingsFor, typingsShared } from './shapeMoves'
 
 /**
  * What a new shape owes, said from its file alone, before any table is laid: one line a finding, each under
@@ -29,12 +30,16 @@ import type { Draft } from './shapeDrafts'
  * Everything else is asked
  * of the catalogue as it stands WITHOUT the draft: whoever asks leaves the drafts out of the folders that the
  * model reads (./shapeDrafts), so a draft that lies in its folder and one that a test lays in memory owe the
- * same lines. Nothing is written.
+ * same lines. Which typing the shape moves is asked of a second catalogue, loaded with the draft laid in, where
+ * whoever asks hands one (./shapeMoves). Nothing is written.
  *
  * It does not say whether a sign says its service: a person looks at the picture.
  */
 
 type Shape = ShapeSaid<ShapeKind, ConceptGroup>
+
+/** The table of the shapes that name a product: a search asks it whether a shape gives way. */
+const PRODUCT_TABLE = 'src/model/productShapes.ts'
 
 /** The files that a new shape turns beside its own: what a command writes, and what a hand types. */
 export const TURNED = {
@@ -57,7 +62,7 @@ export const TURNED = {
     'src/art/wears.ts',
     'src/art/wears.test.ts',
     'src/art/fallback.test.ts',
-    'src/model/productShapes.ts',
+    PRODUCT_TABLE,
     'src/testing/makerPacks.ts',
     'src/commands/palette/makerPacksWalks.ts',
     'src/commands/palette/laterSetsStand.test.ts',
@@ -73,6 +78,8 @@ export const TURNED = {
 
 /** What the name of a sign of the app's own begins with. */
 const OWN_SIGN = 'custom:'
+/** The packs whose shapes have rows in the file of the labels that a search lists: the word that the id of such a shape begins with. */
+export const LABELS_LISTED = { file: 'src/api/makerLabelsListed.test.ts', packs: ['azure', 'gcp'] } as const
 /** What marks, in a list of signs that no shape wears, the one that the draft wears. */
 const OF_THE_DRAFT = ' (the sign of this draft)'
 
@@ -84,8 +91,6 @@ const TWIN_MOST = 80
 /** A grammar with one frame for every family: there two shapes are told apart by their signs alone. */
 const ONE_FRAME: IconGrammar = { paper: '#ffffff', ink: '#000000', pen: GRAMMAR_DEFAULTS.pen, dash: GRAMMAR_DEFAULTS.dash, corner: GRAMMAR_DEFAULTS.corner, frames: {}, sign: GRAMMAR_DEFAULTS.sign }
 const drawnByOneFrame = makeSet(ONE_FRAME)
-
-const called = (shape: { id: string; name: string }): string => `${shape.name} (${shape.id})`
 
 /** What the loader of a pack is handed for one draft: the small file of its pack with the one shape file, and the lists of the model. */
 export interface Handed {
@@ -201,11 +206,9 @@ function signLines(draft: Draft, shape: Shape, order: number): string[] {
 
 /** What a typing leads to today, by the Library and by the search of an agent. */
 function leadsTo(typed: string): string {
-  const found = searchWithAws(libraryEntries(), awsForLibrary(), typed)
-  const shelf = found.best >= 0 ? found.entries[found.best] : undefined
-  const agent = findConcepts(typed).at(0)
-  if (shelf === undefined && agent === undefined) return 'no shape'
-  return `${shelf ? called(shelf) : 'no shape'} in the Library and to ${agent ? called(agent) : 'no shape'} in the search of an agent`
+  const { library, search } = askedOf(typed)
+  if (library === undefined && search === undefined) return 'no shape'
+  return `${library ? called(library) : 'no shape'} in the Library and to ${search ? called(search) : 'no shape'} in the search of an agent`
 }
 
 /** What the name and the label find today, as they are written, in small letters and in capitals: typings that find the same share a line. */
@@ -271,17 +274,38 @@ function turnedLines(draft: Draft, shape: Shape): string[] {
   ]
 }
 
+/** The two rows of the labels that a search lists, as it lists them with the draft laid in: the label typed whole, then behind the word of its pack. */
+function listedLines(draft: Draft, shape: Shape, laid: Asks): string[] {
+  if (!(LABELS_LISTED.packs as readonly string[]).includes(draft.pack)) return []
+  const rows = [fold(shape.label), `${draft.pack} ${fold(shape.label)}`].map((typed) => `[${[typed, ...laid.listedFor(typed)].map((word) => `'${word}'`).join(', ')}],`)
+  return [`hand: the two rows of ${LABELS_LISTED.file}, as the search lists them with this shape laid: ${rows.join(' ')}`]
+}
+
+/**
+ * Which typing the draft moves, and the rows of its label: the catalogue as it stands against the one with the
+ * draft laid in. The draft is asked the typings of every other shape too, where it may answer them: a walk
+ * types the names of more shapes than the new one.
+ */
+function movesLines(draft: Draft, shape: Shape, laid: Asks): string[] {
+  const makers = new Set(cloudMakers().flatMap((pack) => pack.shapes.map((one) => one.id)))
+  const asRow = cloudMakers().some((pack) => pack.id === draft.pack) ? [`moves: the draft is laid in as its row of ${PRODUCT_TABLE} will stand: the newest shape of its pack, with no word of its own.`] : []
+  const shared = typingsShared(shape, [...CONCEPTS, ...AWS_CONCEPTS].map((other) => other.name))
+  return [...listedLines(draft, shape, laid), ...asRow, ...movedLines({ id: draft.id, typings: typingsFor(shape), shared, before: askedOf, now: laid.askedOf, ofAMaker: (id) => makers.has(id), clock: () => performance.now() })]
+}
+
 /**
  * What the draft owes, one line a finding. `taken` is what the loader of a pack took of what `handedFor` hands
  * for the draft; undefined where that is nothing. `twin` is the id or the name of the service of AWS that a
- * person takes for its twin, where they give one.
+ * person takes for its twin, where they give one. `laid` is the catalogue loaded with the draft laid in
+ * (./shapeAsked, read anew): with it the lines say which typing the shape moves.
  */
-export function owes(draft: Draft, taken: PackTaken<ShapeKind, ConceptGroup> | undefined, twin = ''): string[] {
+export function owes(draft: Draft, taken: PackTaken<ShapeKind, ConceptGroup> | undefined, twin = '', laid?: Asks): string[] {
   if (taken === undefined) return [`file: builtin/${draft.pack} holds no pack.`]
   if (conceptById(draft.id) !== undefined) return [`file: a shape of the id ${draft.id} is laid already: a draft is a file whose id ${KEPT_IDS} does not hold.`]
   const said = [...taken.faults, ...taken.left].map((sentence) => `file: ${sentence}`)
   const shape = taken.shapes.at(0)
   if (shape === undefined) return said
   const file = said.length > 0 ? said : [`file: shapes/${draft.id}.json is taken whole.`]
-  return [...file, ...signLines(draft, shape, taken.orders.get(shape.id) ?? Infinity), ...nameLines(shape), ...twinLines(shape, twin), ...turnedLines(draft, shape)]
+  const order = taken.orders.get(shape.id) ?? Infinity
+  return [...file, ...signLines(draft, shape, order), ...nameLines(shape), ...twinLines(shape, twin), ...turnedLines(draft, shape), ...(laid ? movesLines(draft, shape, laid) : [])]
 }

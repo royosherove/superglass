@@ -136,6 +136,7 @@ describe('a text that names one maker is suggested no shape of another maker', (
     expect(answerOf('Google Cloud Armor').taken).toBe('gcp-cloud-armor')
     expect(answerOf('Google Cloud Interconnect').taken).toBe('gcp-cloud-interconnect')
     expect(answerOf('Google Cloud VPN').taken).toBe('gcp-cloud-vpn')
+    expect(answerOf('Google Cloud Secret Manager').taken).toBe('gcp-secret-manager')
     expect(answerOf('API gateway').taken).toBe('gateway')
     expect(suggested('Workflows')).toEqual(['aws-express-workflows', 'aws-managed-workflows-for-apache-airflow', 'cloudflare-workflows'])
   })

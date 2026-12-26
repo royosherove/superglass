@@ -82,3 +82,15 @@ export function cameSinceASet(shape: string, since: readonly string[], setOf: (s
 export function olderLeadInSearch(shape: string): boolean {
   return cameSinceASet(shape, OLDER_LEAD_SINCE, makerSetOf)
 }
+
+/**
+ * The shapes that lead only where what was typed is their whole name or their whole label. Such a shape came where the words of its label already
+ * found a neighbour ("Secret Manager" beside the Secrets Manager of AWS): whatever else is typed, the Library and the search of the catalogue pass it
+ * over as the first where another shape holds every typed word. One more such shape joins by its id.
+ */
+const LEADS_ONLY_TYPED_OUT: ReadonlySet<string> = new Set(['gcp-secret-manager'])
+
+/** Whether a shape leads only where what was typed is its whole name or its whole label (`LEADS_ONLY_TYPED_OUT`). */
+export function leadsOnlyTypedOut(shape: string): boolean {
+  return LEADS_ONLY_TYPED_OUT.has(shape)
+}

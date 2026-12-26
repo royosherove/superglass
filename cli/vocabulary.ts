@@ -69,7 +69,27 @@ export const CANVAS_GRADIENT_IS = `backgroundFrom, backgroundTo, backgroundDirec
 /** Where a rule of updateWhere finds a shape that has a gradient: said beside the word fill of a rule. */
 const FOUND_BY_THE_MIDDLE = 'a shape with a gradient is found by the middle of its two colours'
 
-const SHAPE_STYLE = 'style {fill, fillFrom, fillTo, fillDirection: ' + SHAPE_GRADIENT_IS + ', stroke, strokeWidth, textColor, markColor (the colour of the sign on an icon tile or a picture, as the toolbar\'s "Mark colour" sets it: a colour, "auto" for the ink that reads on the fill, null for the picture\'s own colours), fontSize, bold, italic, opacity, glow: ' + GLOW_IS + ', radius: ' + RADIUS_IS + ', corner: ' + CORNER_IS + ', labelMode: ' + LABEL_MODE_IS + ', prompt (' + PROMPT_WORD_IS + '), inks: ' + INKS_WORD_IS + ', font: mono|none (mono: the words of a text shape or a note in a monospace font, so that columns line up; none: the usual font again), iconMode: mono|none (how the shape\'s icon is drawn, as "Icons in one colour" sets it: mono for one colour, its sign in one ink on the shape\'s own fill; none for the icon as it was made; the ink is markColor where the shape has one, else the ink that reads on its fill), dash: dashed|dotted|solid (the outline in dashes or in dots: a zone is then a frame of dashes with no wall, any other shape keeps the word and draws its solid outline; solid takes the word off), frame: ' + FRAME_IS + ', titleAs: ' + TITLE_AS_IS + '}'
+/** What the two values of the word font of a shape's style do; each sentence writes the names of the two its own way. */
+export const FONT_MONO_IS = 'the words of a text shape or a note in a monospace font, so that columns line up'
+export const FONT_NONE_IS = 'the usual font again'
+
+/**
+ * The words that the style of a shape takes, each with what it says, typed once for the help of the command and
+ * for the tool add_shapes of the MCP server. The words up to prompt are one run; the later ones are joined by
+ * `join`, and `fontSaid` is the word font as the sentence writes it.
+ */
+export const shapeStyleWords = (join: string, fontSaid: string): string =>
+  [
+    'fill, fillFrom, fillTo, fillDirection: ' + SHAPE_GRADIENT_IS + ', stroke, strokeWidth, textColor, markColor (the colour of the sign on an icon tile or a picture, as the toolbar\'s "Mark colour" sets it: a colour, "auto" for the ink that reads on the fill, null for the picture\'s own colours), fontSize, bold, italic, opacity, glow: ' + GLOW_IS + ', radius: ' + RADIUS_IS + ', corner: ' + CORNER_IS + ', labelMode: ' + LABEL_MODE_IS + ', prompt (' + PROMPT_WORD_IS + ')',
+    'inks: ' + INKS_WORD_IS,
+    fontSaid,
+    'iconMode: mono|none (how the shape\'s icon is drawn, as "Icons in one colour" sets it: mono for one colour, its sign in one ink on the shape\'s own fill; none for the icon as it was made; the ink is markColor where the shape has one, else the ink that reads on its fill)',
+    'dash: dashed|dotted|solid (the outline in dashes or in dots: a zone is then a frame of dashes with no wall, any other shape keeps the word and draws its solid outline; solid takes the word off)',
+    'frame: ' + FRAME_IS,
+    'titleAs: ' + TITLE_AS_IS,
+  ].join(join)
+
+const SHAPE_STYLE = 'style {' + shapeStyleWords(', ', 'font: mono|none (mono: ' + FONT_MONO_IS + '; none: ' + FONT_NONE_IS + ')') + '}'
 const SHAPE_FLOW = 'flow {role: auto|source|process|sink, rate, delay, routing: random|all|roundRobin}'
 /** What the app does with the state of a shape: the end of what the help and the MCP tool say of `state`. */
 export const STATE_KEPT_AND_DRAWN =

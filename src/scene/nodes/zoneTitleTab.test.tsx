@@ -184,7 +184,6 @@ describe('the title of a zone whose style says a tab', () => {
     ['has an empty name', { label: '', style: { titleAs: 'tab' } }],
     ['is turned by no quarter turn', { rotation: 30, style: { titleAs: 'tab' } }],
     ['has cut corners', { style: { titleAs: 'tab', corner: 'cut', radius: 20 } }],
-    ['is a pill', { style: { titleAs: 'tab', radius: 150 } }],
     ['wears a picture on its floor', { style: { titleAs: 'tab', picture: 'f1' } }],
     ['shows its own name facing the camera', { style: { titleAs: 'tab', labelMode: 'billboard' } }],
   ] as [string, Partial<Laid>][])('a shape that %s has no tab, and mounts what the same shape mounts without the word', (_what, laid) => {
@@ -193,6 +192,29 @@ describe('the title of a zone whose style says a tab', () => {
     mount(['said', 'unsaid'])
     expect(tabsUnder('said')).toEqual([])
     expect(meshesUnder(shape('said')).length).toBe(meshesUnder(shape('unsaid')).length)
+  })
+
+  it.each([
+    ['a radius of 60, in 3D', 60, '3d'],
+    ['a radius of 60, in the flat view', 60, '2d'],
+    ['the round ends of a pill, in 3D', 150, '3d'],
+  ] as const)('on a zone with %s it is one plate cut to the round floor: no corner of its piece leaves the floor inside the brackets', (_what, radius, viewMode) => {
+    lay([{ id: 'round', style: { titleAs: 'tab', frame: 'brackets', radius } }])
+    act(() => useUI.setState({ viewMode }))
+    mount(['round'])
+    const [plate, ...more] = tabsUnder('round')
+    expect(more).toEqual([])
+    const piece = plate.geometry.getAttribute('position')
+    expect(piece.count).toBeGreaterThan(8)
+    const sides = sidesOf(plate)
+    expect(sides.north).toBeCloseTo(-150 + 6, 4)
+    expect(sides.west).toBeGreaterThan(-220 + 6)
+    // The floor inside the brackets is round by the radius less their 6, about a point as far in from both edges as the radius.
+    for (let corner = 0; corner < piece.count; corner++) {
+      const fromWest = piece.getX(corner) + 220
+      const fromNorth = 150 - piece.getY(corner)
+      expect(Math.hypot(Math.max(0, radius - fromWest), Math.max(0, radius - fromNorth))).toBeLessThan(radius - 6 + 1e-3)
+    }
   })
 
   it('comes and goes with the word, and the title does not move by a unit', () => {

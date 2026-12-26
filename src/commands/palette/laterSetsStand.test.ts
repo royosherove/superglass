@@ -18,7 +18,7 @@ const TWELVE: readonly (readonly [first: string, last: string, count: number])[]
   ['gcp-app-engine', 'gcp-dataproc', 10],
   ['azure-entra-id', 'azure-machine-learning', 7],
   ['gcp-cloud-tasks', 'gcp-apigee', 4],
-  ['gcp-cloud-armor', 'gcp-cloud-vpn', 3],
+  ['gcp-cloud-armor', 'gcp-secret-manager', 4],
 ]
 const IDS = MAKER_SHAPES.map((shape) => shape.id)
 const between = ([first, last]: (typeof TWELVE)[number]): string[] => IDS.slice(IDS.indexOf(first), IDS.indexOf(last) + 1)
@@ -29,9 +29,9 @@ describe('the sets in which the shapes of the makers’ packs came', () => {
     expect(LATER_SETS.map((set) => set.size)).toEqual(TWELVE.map(([, , count]) => count))
   })
 
-  it('hold 97 shapes, each once, and none of the first twelve of Cloudflare services', () => {
+  it('hold 98 shapes, each once, and none of the first twelve of Cloudflare services', () => {
     const inASet = LATER_SETS.flatMap((set) => [...set])
-    expect(inASet).toHaveLength(97)
+    expect(inASet).toHaveLength(98)
     expect(IDS.filter((id) => !inASet.includes(id))).toEqual(IDS.slice(0, 12))
   })
 
@@ -39,6 +39,6 @@ describe('the sets in which the shapes of the makers’ packs came', () => {
     const asked = [...IDS, 'database', 'azure-devops', 'aws-lambda']
     const after = (at: number): string[] => TWELVE.slice(at + 1).flatMap(between)
     expect(TWELVE.map((_set, at) => asked.filter(cameAfterSet(at)))).toEqual(TWELVE.map((_set, at) => IDS.filter((id) => after(at).includes(id))))
-    expect(TWELVE.map((_set, at) => after(at).length)).toEqual([85, 73, 61, 53, 50, 46, 35, 24, 14, 7, 3, 0])
+    expect(TWELVE.map((_set, at) => after(at).length)).toEqual([86, 74, 62, 54, 51, 47, 36, 25, 15, 8, 4, 0])
   })
 })

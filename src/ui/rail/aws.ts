@@ -4,7 +4,7 @@ import { cfnType } from '../../model/cfn'
 import { cfnTypesByName, cfnTypesByWords, namesCfnType, soughtCfnTypes } from '../../model/cfnFind'
 import { AWS_CATEGORIES, AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, conceptById, conceptLook } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
-import { everydayWords, searchLibrary } from './library'
+import { everydayWords, isPassedOver, searchLibrary } from './library'
 import type { IndexEntry, LibraryEntry, LibrarySearch } from './library'
 import type { PickEntry } from './pick'
 
@@ -259,6 +259,9 @@ export function typedWhole(entries: readonly LibraryEntry[], query: string): num
  * 3. Else whatever leads the catalogue leads, and AWS's matches follow.
  * 4. Where nothing of the catalogue fits, the best AWS match leads, also for a word still being typed.
  *
+ * A shape of the catalogue that leads only for its whole name or label and was not typed so (`isPassedOver`) keeps no lead where AWS has a match:
+ * "secrets m" is the Secrets Manager of AWS, though Google Cloud Secret Manager is the one shape of the catalogue that fits.
+ *
  * With nothing typed it is the catalogue alone.
  */
 export function searchWithAws(catalogue: readonly LibraryEntry[], aws: readonly LibraryEntry[], query: string): LibrarySearch {
@@ -272,11 +275,12 @@ export function searchWithAws(catalogue: readonly LibraryEntry[], aws: readonly 
     const name = words(entry.name)
     return terms.every((term) => name.some((word) => word.startsWith(term)))
   })
-  if (named) return { entries, best: own.best }
+  const waits = own.best >= 0 && more.best >= 0 && isPassedOver(own.entries[own.best], query.trim().toLowerCase())
+  if (named && !waits) return { entries, best: own.best }
   // A resource icon typed whole takes no lead: the services stand first among AWS's matches, in the same order.
   const typed = typedWhole(more.entries.filter((entry) => !resources.has(entry.id)), query)
   if (typed >= 0) return { entries, best: after + typed }
-  if (own.best >= 0) return { entries, best: own.best }
+  if (own.best >= 0 && !waits) return { entries, best: own.best }
   return { entries, best: more.best >= 0 ? after + more.best : -1 }
 }
 

@@ -509,18 +509,23 @@ const sameTurn = (before: NodeItem, now: NodeItem): boolean => before.rotation =
  * free for how much of the name is left, which the readable names write into every see-through material of a
  * name that is handed over to them (names/ShapeNames.tsx).
  */
-function tabGeometry({ west, north, east, south, corners }: ZoneTab, strength: number): ShapeGeometry {
+function tabGeometry({ west, north, east, south, corners, cut }: ZoneTab, strength: number): ShapeGeometry {
   const outline = new Shape()
   // One corner of the plate, whose inside lies toward (`inX`, `inY`): round by its radius, or square.
   const corner = (x: number, y: number, radius: number, inX: number, inY: number, from: number): void => {
     if (radius > 0) outline.absarc(x + inX * radius, y + inY * radius, radius, from, from + Math.PI / 2, false)
     else outline.lineTo(x, y)
   }
-  outline.moveTo((west + east) / 2, -south)
-  corner(east, -south, corners.southEast, -1, 1, -Math.PI / 2)
-  corner(east, -north, corners.northEast, -1, -1, 0)
-  corner(west, -north, corners.northWest, 1, -1, Math.PI / 2)
-  corner(west, -south, corners.southWest, 1, 1, Math.PI)
+  if (cut) {
+    // A plate cut to a round floor is drawn by its own outline.
+    cut.forEach(({ x, z }, at) => (at === 0 ? outline.moveTo(x, -z) : outline.lineTo(x, -z)))
+  } else {
+    outline.moveTo((west + east) / 2, -south)
+    corner(east, -south, corners.southEast, -1, 1, -Math.PI / 2)
+    corner(east, -north, corners.northEast, -1, -1, 0)
+    corner(west, -north, corners.northWest, 1, -1, Math.PI / 2)
+    corner(west, -south, corners.southWest, 1, 1, Math.PI)
+  }
   const piece = new ShapeGeometry(outline, 5)
   const paint = new Float32Array(piece.getAttribute('position').count * 4)
   for (let at = 0; at < paint.length; at += 4) paint.set([1, 1, 1, strength], at)

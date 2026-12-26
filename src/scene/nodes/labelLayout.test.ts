@@ -211,4 +211,13 @@ describe('the tab under the title of a zone, on the stage', () => {
   it('is nothing where the rule answers none', () => {
     expect(titleTab({ ...zone, rotation: 30 }, block)).toBeNull()
   })
+
+  it('reads the outline of a plate that is cut to a round floor from the middle of the zone too', () => {
+    const pill = { ...zone, radius: 150 }
+    const ruled = zoneTab(pill, block)!
+    const tab = titleTab(pill, block)!
+    expect(ruled.cut!.length).toBeGreaterThan(3)
+    expect(tab.cut).toEqual(ruled.cut!.map(({ x, z }) => ({ x: x - 220, z: z - 150 })))
+    expect([tab.west, tab.north]).toEqual([ruled.west - 220, ruled.north - 150])
+  })
 })

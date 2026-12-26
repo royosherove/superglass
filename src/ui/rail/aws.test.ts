@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
+import { findConcepts } from '../../api/catalogue'
 import { CLASSIC_THEME } from '../../art'
+import { leadsOnlyTypedOut } from '../../model/arrivals'
 import { AWS_NAMED_BEFORE } from '../../model/aws'
 import { AWS_CATEGORIES, AWS_CONCEPTS, CONCEPT_GROUPS, CONCEPTS, conceptById } from '../../model/defaults'
 import { useUI } from '../../store/uiStore'
@@ -420,5 +422,60 @@ describe('the zone AWS account in the library', () => {
 
   it('leaves “account” and “cloud account” in the Library with the zone Cloud account', () => {
     expect([inLibrary('account'), inLibrary('cloud account')]).toEqual(['cloud-account', 'cloud-account'])
+  })
+})
+
+/**
+ * Typings on the way to the label and to the name of Google Cloud Secret Manager, and typings that say a word of it, each with the shape that the
+ * Library lit before that shape came.
+ */
+const LIT_BEFORE_SECRET_MANAGER: readonly (readonly [typed: string, lit: string])[] = [
+  ['sec', 'security-scan'],
+  ['secret', 'secret'],
+  ['secret m', 'azure-managed-identities'],
+  ['secret man', 'azure-managed-identities'],
+  ['secret manage', 'azure-managed-identities'],
+  ['secrets', 'secret'],
+  ['secrets m', 'aws-secrets-manager'],
+  ['secrets ma', 'aws-secrets-manager'],
+  ['secrets manage', 'aws-secrets-manager'],
+  ['secrets manager', 'aws-secrets-manager'],
+  ['manager', 'chief-of-staff'],
+  ['password', 'secret'],
+  ['certificate manager', 'aws-certificate-manager'],
+  ['google cloud s', 'gcp-cloud-scheduler'],
+  ['google cloud se', 'gcp-cloud-scheduler'],
+]
+
+describe('Google Cloud Secret Manager in the Library, beside the services of AWS', () => {
+  it('is lit where its whole label or its whole name is typed, in small letters and in capitals', () => {
+    const typed = ['secret manager', 'SECRET MANAGER', 'Secret Manager', 'google cloud secret manager', 'GOOGLE CLOUD SECRET MANAGER']
+    expect(typed.map(inLibrary)).toEqual(Array(5).fill('gcp-secret-manager'))
+  })
+
+  it('leaves every shorter typing with the shape that was lit before it came', () => {
+    expect(LIT_BEFORE_SECRET_MANAGER.map(([typed]) => [typed, inLibrary(typed)])).toEqual(LIT_BEFORE_SECRET_MANAGER)
+  })
+
+  it('is lit for a typing that finds no other shape', () => {
+    expect(['google cloud sec', 'google cloud secret', 'keeps passwords'].map(inLibrary)).toEqual(Array(3).fill('gcp-secret-manager'))
+  })
+})
+
+/** Every beginning of a text, in small letters and without a blank at its end, each once. */
+const beginningsOf = (text: string): string[] => [...new Set([...text].map((_letter, at) => text.slice(0, at + 1).toLowerCase().trim()))]
+
+describe('a shape that leads only for its whole name or label', () => {
+  it('is Google Cloud Secret Manager alone, and is the first neither in the Library nor in the search of the catalogue where the Library finds another shape for what was typed', () => {
+    const held = catalogue.filter((entry) => leadsOnlyTypedOut(entry.id))
+    expect(held.map((entry) => entry.id)).toEqual(['gcp-secret-manager'])
+    for (const entry of held) {
+      const label = conceptById(entry.id)?.label ?? ''
+      const whole = [entry.name, label].map((said) => said.toLowerCase())
+      const typings = [...beginningsOf(entry.name), ...beginningsOf(label), ...entry.hint.toLowerCase().split(' ')].filter((typed) => !whole.includes(typed))
+      const besideAnother = typings.filter((typed) => searchWithAws(catalogue, forLibrary, typed).entries.length > 1)
+      expect(besideAnother.length).toBeGreaterThan(10)
+      expect(besideAnother.filter((typed) => inLibrary(typed) === entry.id || findConcepts(typed)[0]?.id === entry.id)).toEqual([])
+    }
   })
 })

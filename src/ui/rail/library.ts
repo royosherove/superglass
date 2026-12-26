@@ -1,6 +1,6 @@
 import { CLASSIC_THEME } from '../../art'
 import { packPictureId } from '../../art/registry'
-import { arrivalOf, leadsOnlyTypedWhole, leavesEverydayWords } from '../../model/arrivals'
+import { arrivalOf, leadsOnlyTypedOut, leadsOnlyTypedWhole, leavesEverydayWords } from '../../model/arrivals'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS, conceptLook, KINDS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import { aProductGivesWay, aWholeLabelLeads } from '../../model/productShapes'
@@ -235,6 +235,8 @@ interface Match {
   inItsName: boolean
   /** Each typed word is one of its everyday words, whole: it keeps the lead over a later shape that leaves such words (`leavesEverydayWords`). */
   everyday: boolean
+  /** Its shape leads only for its whole name or label, and what was typed is neither (`isPassedOver`). */
+  passedOver: boolean
 }
 
 /** Whether `a` came before `b`, or with it and is the closer match. */
@@ -252,9 +254,11 @@ function first(found: readonly Match[], before: (a: Match, b: Match) => boolean,
 /**
  * The match that Enter picks, −1 where nothing matches: the closest, but for a half-typed shape where a shape that came before it matches too. Where
  * each typed word is a whole word of its name, the eldest match that is named so; and where that one leaves everyday words (`leavesEverydayWords`),
- * the eldest shape before it that has each typed word among its own.
+ * the eldest shape before it that has each typed word among its own. A match that is passed over (`isPassedOver`) is none of these while another matches.
  */
-function lit(found: readonly Match[]): number {
+function lit(matched: readonly Match[]): number {
+  const others = matched.filter((match) => !match.passedOver)
+  const found = others.length > 0 ? others : matched
   const earliest = found.reduce((least, match) => Math.min(least, match.since), Number.POSITIVE_INFINITY)
   const closest = first(found, (a, b) => closer(a.fit, b.fit), (match) => !match.halfTyped || match.since === earliest)
   if (!closest?.inItsName) return closest?.at ?? -1
@@ -271,6 +275,16 @@ const ownWords = (entry: LibraryEntry): string[] => words([entry.name, conceptBy
 
 /** True where what was typed is the whole label that the entry's shape starts with, for a shape that comes with the app: a copied pack's zone gives way as ever. */
 const isItsLabel = (entry: LibraryEntry, typed: string): boolean => !isCopiedShapeId(entry.id) && conceptById(entry.id)?.label.toLowerCase() === typed
+
+/** True where what was typed is the entry's whole name or the whole label that its shape starts with. */
+const isTypedOut = (entry: LibraryEntry, typed: string): boolean => entry.name.toLowerCase() === typed || isItsLabel(entry, typed)
+
+/**
+ * True where an entry is passed over as the closest match while another entry matches: its shape leads only for its whole name or label
+ * (`leadsOnlyTypedOut`), and what was typed is neither.
+ * @param typed what was typed, in small letters, without the blanks around it
+ */
+export const isPassedOver = (entry: LibraryEntry, typed: string): boolean => leadsOnlyTypedOut(entry.id) && !isTypedOut(entry, typed)
 
 export interface LibrarySearch {
   /** Matching entries, still in catalogue order so rows only ever disappear as the query grows. */
@@ -303,6 +317,9 @@ export interface LibrarySearch {
  * came before it and has each of them among its everyday words: "actor" is User, which people call so, though Threat actor mark says the word. Its
  * whole name still lights it.
  *
+ * A shape that leads only for its whole name or label (`leadsOnlyTypedOut`) is the closest match where that was typed, and else only where nothing
+ * else matches: "secret manager" lights Google Cloud Secret Manager, "secret manage" the shape that it lit before that one came.
+ *
  * In a list by pack a row found only by its pack's name stands behind every row found without it, and rows
  * that fit alike go by their place by category: so the closest match is the row that the list by category
  * lights, wherever that list finds one.
@@ -326,7 +343,7 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
       score += fit
     }
     if (score === NO_MATCH) continue
-    const typedOut = entry.name.toLowerCase() === typed || isItsLabel(entry, typed)
+    const typedOut = isTypedOut(entry, typed)
     // The name typed out in full beats every other match, wherever it stands in the list.
     if (entry.name.toLowerCase() === typed) score = -1
     else if (named && entry.kind === 'zone' && !isItsLabel(entry, typed)) score += REGION_GIVES_WAY
@@ -334,7 +351,8 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
     const inItsName = !typedOut && named && saysWhole(words(entry.name), terms)
     const halfTyped = !typedOut && leadsOnlyTypedWhole(since) && !saysWhole(ownWords(entry), terms)
     const everyday = saysWhole(words(everydayWords(entry.id)), terms)
-    found.push({ at: matches.length, fit: { byTitle, score, place: entry.rank ?? matches.length }, since, halfTyped, inItsName, everyday })
+    const passedOver = isPassedOver(entry, typed)
+    found.push({ at: matches.length, fit: { byTitle, score, place: entry.rank ?? matches.length }, since, halfTyped, inItsName, everyday, passedOver })
     matches.push(entry)
   }
   return { entries: matches, best: lit(found) }

@@ -3,18 +3,23 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import { drawableConcepts, signOf } from '../art/grammar'
 import { CONCEPTS, conceptById } from '../model/defaults'
+import * as PRODUCTS from '../model/productShapes'
 import { shippedPacks } from '../packs/shipped'
 import { takePack } from '../packs/take'
-import { draftsAmong, KEPT_IDS, keptIds, laidAmong } from './shapeDrafts'
+import type { Asked, Asks } from './shapeAsked'
+import { draftsAmong, KEPT_IDS, keptIds, laidAmong, laidWith, withItsRow } from './shapeDrafts'
 import type { Draft } from './shapeDrafts'
-import { handedFor, owes, TURNED } from './shapeOwes'
+import { movedLines, RUN_THE_WALKS, typingsFor, typingsShared } from './shapeMoves'
+import { handedFor, LABELS_LISTED, owes, TURNED } from './shapeOwes'
 
 /**
  * What a new shape owes, said from its file alone: `npm run shape:owes` runs this file. Lay a draft at
  * builtin/<pack>/shapes/<id>.json, touch nothing else, and the last row prints one line a finding: what the
  * reader makes of the file, who wears its sign, what its name finds today, which services of AWS run as it and
- * what a command and a hand will turn. With the variable `SHAPE_TWIN` set to the id or the name of a service
- * of AWS, the command says whether that service runs the same. Nothing is written.
+ * what a command and a hand will turn. Then it says which typing the shape moves: what led and what leads with
+ * the draft laid in, by the Library, by the search of an agent and for a name in an operation. With the
+ * variable `SHAPE_TWIN` set to the id or the name of a service of AWS, the command says whether that service
+ * runs the same. Nothing is written.
  *
  * The rows above the last lay drafts in memory: made-up services of a made-up kind, under ids and names that no
  * shape bears. A shape that lands is no draft from then on, so a row that laid it as one would turn.
@@ -58,9 +63,23 @@ const draftOf = (service: MadeUp, more: Record<string, unknown> = {}): Draft => 
  * What a draft owes, the file read by the loader of a pack on the road of the packs that come with the app. A
  * test names that road here; of the sources, the model alone does.
  */
-function said(draft: Draft, twin?: string): string[] {
+function said(draft: Draft, twin?: string, laid?: Asks): string[] {
   const handed = handedFor(draft)
-  return owes(draft, handed && takePack(handed.found, 'shipped', handed.lists), twin)
+  return owes(draft, handed && takePack(handed.found, 'shipped', handed.lists), twin, laid)
+}
+
+/**
+ * The catalogue with a draft laid in: the modules are read anew, the road of the packs hands the laid shapes
+ * and the draft, and the table of the products holds the row of the draft.
+ */
+async function laidIn(draft: Draft): Promise<Asks> {
+  vi.resetModules()
+  vi.doMock('../packs/shipped', async () => {
+    const actual = await vi.importActual<typeof import('../packs/shipped')>('../packs/shipped')
+    return { ...actual, shippedPacks: () => laidWith(actual.shippedPacks(), keptIds(), draft) }
+  })
+  vi.doMock('../model/productShapes', async () => withItsRow(await vi.importActual<typeof import('../model/productShapes')>('../model/productShapes'), draft))
+  return import('./shapeAsked')
 }
 
 /** The lines of one rule. */
@@ -218,6 +237,121 @@ describe('what a draft of a shape owes', () => {
   })
 })
 
+describe('which typing a draft moves', () => {
+  const NOWHERE: Asked = { library: undefined, search: undefined, operation: undefined }
+  const shape = (id: string): { id: string; name: string } => ({ id, name: id.toUpperCase() })
+  const steady = { id: 'new', shared: [], ofAMaker: (id: string) => id.startsWith('maker-'), clock: () => 0 }
+
+  it('asks every beginning of the name, of the label and of their later words, and every word of the hint whole, each once', () => {
+    expect(typingsFor({ name: 'Ab Cd', label: 'Cd', hint: 'Keeps cd, and more' })).toEqual(['a', 'ab', 'ab c', 'ab cd', 'c', 'cd', 'keeps', 'and', 'more'])
+  })
+
+  it('asks of the typings of other shapes those that the shape may answer: each word begins a word of its name, its label, its hint or its everyday words', () => {
+    const lockedLine = { name: 'Made-up Locked Line', label: 'Locked Line', hint: 'A made-up tunnel', words: 'mul' }
+    expect(typingsShared(lockedLine, ['Line Maker', 'Tunnel Up', 'Other Thing'])).toEqual(['line m', 'line ma', 't', 'tu', 'tun', 'tunn', 'tunne', 'tunnel u', 'tunnel up', 'u'])
+  })
+
+  it('says one line where typings of one door led to one shape and lead now to another: what led, what leads now, and whether a pair is typed or a person rules', () => {
+    const before = (typed: string): Asked => ({ ...NOWHERE, library: typed.startsWith('a') ? shape('maker-one') : undefined, search: shape('old'), operation: typed === 'b' ? shape('other') : undefined })
+    const now = (typed: string): Asked => ({ ...NOWHERE, library: shape('new'), search: shape(typed === 'ab' ? 'new' : 'old'), operation: shape(typed === 'b' ? 'third' : 'new') })
+    expect(movedLines({ ...steady, typings: ['a', 'ab', 'b'], before, now })).toEqual([
+      'moves: in the Library: "a", "ab": MAKER-ONE (maker-one) -> this shape: a shape of a pack of a cloud maker led: a pair to type and to say.',
+      'moves: in the search of an agent: "ab": OLD (old) -> this shape: no shape of a cloud maker led: a ruling of a person.',
+      'moves: for a name in an operation, taken or suggested first: "b": OTHER (other) -> THIRD (third): no shape of a cloud maker led: a ruling of a person.',
+      'moves: 3 typings asked by 3 doors in 0.0 seconds, 3 of this shape and 0 of other shapes that it may answer: 3 lines above; 3 of 9 answers are this shape where no shape led.',
+      'moves: a typed row of a test may pin a typing that moved: the command cannot know which.',
+      RUN_THE_WALKS,
+    ])
+  })
+
+  it('says a shape that no longer leads anywhere, and that nothing moved where each typing leads to what it led to', () => {
+    const before = (): Asked => ({ ...NOWHERE, operation: shape('old') })
+    expect(movedLines({ ...steady, typings: ['a'], before, now: () => NOWHERE })[0]).toBe('moves: for a name in an operation, taken or suggested first: "a": OLD (old) -> no shape: no shape of a cloud maker led: a ruling of a person.')
+    expect(movedLines({ ...steady, typings: ['a'], shared: ['b'], before, now: before })).toEqual(['moves: 2 typings asked by 3 doors in 0.0 seconds, 1 of this shape and 1 of other shapes that it may answer: nothing moved; 0 of 6 answers are this shape where no shape led.', RUN_THE_WALKS])
+  })
+
+  it('stops past its seconds and says how many typings it asked', () => {
+    let at = 0
+    const lines = movedLines({ ...steady, typings: ['a', 'b', 'c'], before: () => NOWHERE, now: () => NOWHERE, clock: () => (at += 25_000) })
+    expect(lines).toEqual(['moves: STOPPED: more than 60 seconds passed after 2 of 3 typings: the rest was not asked.', 'moves: 2 typings asked by 3 doors in 100.0 seconds, 3 of this shape and 0 of other shapes that it may answer: nothing moved; 0 of 6 answers are this shape where no shape led.', RUN_THE_WALKS])
+  })
+
+  it('lays the row of a draft in the table of the products as the newest shape of its pack, with no word of its own, and asks the table itself', () => {
+    const laid = draftOf(TIDE_TABLE)
+    const table = withItsRow(PRODUCTS, laid)
+    const [newest] = PRODUCTS.MAKER_SHAPES.at(-1) ?? []
+    const [newestOfThePack] = PRODUCTS.MAKER_SHAPES.filter(([id]) => id.startsWith('gcp-')).at(-1) ?? []
+    expect(table.MAKER_SHAPES.at(-1)).toEqual([laid.id, []])
+    expect(table.PRODUCT_SHAPES.filter((id) => id !== laid.id)).toEqual(PRODUCTS.PRODUCT_SHAPES)
+    expect(table.PRODUCT_SHAPES[table.PRODUCT_SHAPES.indexOf(laid.id) - 1]).toBe(newest)
+    expect(table.makerSetOf(laid.id)).toEqual(PRODUCTS.makerSetOf(newestOfThePack ?? ''))
+    expect([PRODUCTS.aProductGivesWay(laid.id, 'tide'), table.aProductGivesWay(laid.id, 'tide')]).toEqual([false, true])
+    expect([table.aProductGivesWay('gcp-apigee', 'apigee'), table.aProductGivesWay('gcp-apigee', 'tide')]).toEqual([false, true])
+    // “cdn” is the own word of another product: a label of several words that holds it leads where it is typed whole.
+    const labelOf = (id: string): string | undefined => (id === laid.id ? 'Made-up CDN' : undefined)
+    expect(['made-up cdn', 'made-up cd', 'made-up'].map((typed) => table.aWholeLabelLeads(typed, labelOf)(laid.id))).toEqual([true, false, false])
+    expect(withItsRow(PRODUCTS, { ...laid, pack: 'architecture' })).toBe(PRODUCTS)
+  })
+
+  it('names the file of the labels that a search lists among those of a hand, and the packs whose shapes it lists', () => {
+    const rows = readFileSync(`${ROOT}${LABELS_LISTED.file}`, 'utf8')
+    expect(TURNED.cloud).toContain(LABELS_LISTED.file)
+    for (const pack of LABELS_LISTED.packs) expect(rows, pack).toContain(`['${pack} `)
+    expect(rows).not.toContain("['cloudflare ")
+  })
+
+  it('writes no file: no source of the command calls a function that writes', () => {
+    for (const file of ['shapeOwes.ts', 'shapeMoves.ts', 'shapeAsked.ts', 'shapeDrafts.ts']) {
+      expect(readFileSync(`${ROOT}src/testing/${file}`, 'utf8'), file).not.toMatch(/\b(write|append|mkdir|unlink|rm|rename|copy)\w*\(/i)
+    }
+  })
+})
+
+describe('which typing a draft moves, asked of the catalogue with the draft laid in', () => {
+  const PAIR = 'a shape of a pack of a cloud maker led: a pair to type and to say.'
+  const RULING = 'no shape of a cloud maker led: a ruling of a person.'
+  const AS_ITS_ROW = 'moves: the draft is laid in as its row of src/model/productShapes.ts will stand: the newest shape of its pack, with no word of its own.'
+
+  it('says for a draft of a pack of a cloud maker that it is laid in with its row, each typing that moved under its door, how much it asked, and last that the walks are to be run', async () => {
+    const tideTable = draftOf(TIDE_TABLE)
+    const laid = await laidIn(tideTable)
+    const lines = of(said(tideTable, undefined, laid), 'moves')
+    const moved = lines.slice(1, -3)
+    expect(lines[0]).toBe(AS_ITS_ROW)
+    expect((await import('../model/productShapes')).PRODUCT_SHAPES).toContain(tideTable.id)
+    expect(PRODUCTS.PRODUCT_SHAPES).not.toContain(tideTable.id)
+    for (const line of moved) expect(line).toMatch(/^moves: (in the Library|in the search of an agent|for a name in an operation, taken or suggested first): "[^"]+"(, "[^"]+")*: .+ \(\S+\) -> (this shape|no shape|.+ \(\S+\)): [^:]+: [^:]+\.$/)
+    // The name typed whole found a shape of Google Cloud before, and a typing that begins with “cloud” a shape of no maker.
+    expect(moved.filter((line) => line.startsWith('moves: in the search of an agent: ') && line.includes(`"${TIDE_TABLE.said.name.toLowerCase()}"`) && line.endsWith(` -> this shape: ${PAIR}`))).toHaveLength(1)
+    expect(moved.some((line) => line.endsWith(` -> this shape: ${RULING}`))).toBe(true)
+    const [, asked, own, shared] = /^moves: (\d+) typings asked by 3 doors in \d+\.\d seconds, (\d+) of this shape and (\d+) of other shapes that it may answer: (\d+) lines above; \d+ of (\d+) answers are this shape where no shape led\.$/.exec(lines.at(-3) ?? '') ?? []
+    expect([Number(own), Number(asked) - Number(own), Number(shared) > 0]).toEqual([typingsFor(TIDE_TABLE.said).length, Number(shared), true])
+    expect([lines.at(-3)?.includes(`: ${moved.length} lines above; `), lines.at(-3)?.includes(` of ${Number(asked) * 3} answers `)]).toEqual([true, true])
+    expect(lines.slice(-2)).toEqual(['moves: a typed row of a test may pin a typing that moved: the command cannot know which.', RUN_THE_WALKS])
+    expect(lines.join(' ')).not.toContain('STOPPED')
+  })
+
+  it('says the two rows of the labels that a search lists, as it lists them with the draft laid in: the label, then the label behind the word of its pack', async () => {
+    const keyLedger = draftOf(KEY_LEDGER)
+    const rows = of(said(keyLedger, undefined, await laidIn(keyLedger)), 'hand').at(-1) ?? ''
+    expect(rows.startsWith("hand: the two rows of src/api/makerLabelsListed.test.ts, as the search lists them with this shape laid: ['sqs', 'aws-simple-queue-service', "), rows).toBe(true)
+    expect(rows).toMatch(/\], \['gcp sqs', 'gcp-made-up-key-ledger', '[a-z0-9-]+', '[a-z0-9-]+'\],$/)
+  })
+
+  it('lays a draft of another pack as its file alone, and says no row of a label for it', async () => {
+    const elsewhere = { ...draftOf(TIDE_TABLE), pack: 'architecture' }
+    const lines = said(elsewhere, undefined, await laidIn(elsewhere))
+    expect(of(lines, 'moves')).not.toContain(AS_ITS_ROW)
+    expect(of(lines, 'moves').at(-1)).toBe(RUN_THE_WALKS)
+    expect(of(lines, 'hand').join(' ')).not.toContain(LABELS_LISTED.file)
+    expect((await import('../model/productShapes')).PRODUCT_SHAPES).toEqual(PRODUCTS.PRODUCT_SHAPES)
+  })
+
+  it('says nothing of typings where no second catalogue is handed', () => {
+    expect(of(said(draftOf(TIDE_TABLE)), 'moves')).toEqual([])
+  })
+})
+
 describe('the drafts under builtin', () => {
   const laidAlready = (id: string): string => `file: a shape of the id ${id} is laid already: a draft is a file whose id ${KEPT_IDS} does not hold.`
   const tideTable = draftOf(TIDE_TABLE)
@@ -227,6 +361,8 @@ describe('the drafts under builtin', () => {
   it('are the shape files whose id the kept list of ids does not hold', () => {
     expect(draftsAmong(packs, kept)).toEqual([tideTable])
     expect(laidAmong(packs, kept)).toEqual([{ id: 'gcp', manifest: '{}', shapes: [{ id: 'gcp-cloud-run', text: '{}' }] }])
+    expect(laidWith(packs, kept, tideTable)).toEqual(packs)
+    expect(laidWith(packs, kept, { pack: 'no-such-pack', id: 'x', text: '{}' })).toEqual(laidAmong(packs, kept))
   })
 
   it('are told by the kept list that a command writes, and the model of this file reads none of them', () => {
@@ -250,11 +386,13 @@ describe('the drafts under builtin', () => {
   it('prints what each draft that lies in a folder owes; with none, one line where the command of package.json runs', async () => {
     const lying = await vi.importActual<typeof import('../packs/shipped')>('../packs/shipped')
     const drafts = draftsAmong(lying.shippedPacks(), keptIds())
-    const lines = drafts.flatMap((one) => [`builtin/${one.pack}/shapes/${one.id}.json`, ...said(one, process.env.SHAPE_TWIN).map((line) => `  ${line}`)])
+    const lines: string[] = []
+    for (const one of drafts) lines.push(`builtin/${one.pack}/shapes/${one.id}.json`, ...said(one, process.env.SHAPE_TWIN, await laidIn(one)).map((line) => `  ${line}`))
     // Under `npm run`, npm says which script of package.json runs.
     const asked = process.env.npm_lifecycle_event === 'shape:owes'
     if (lines.length === 0 && asked) lines.push(`No draft: every shape file under builtin stands in ${KEPT_IDS}.`)
     if (lines.length > 0) process.stdout.write(`${lines.join('\n')}\n`)
     for (const line of lines) expect(line).not.toContain('\n')
-  })
+    // Each draft is asked for a minute at the most, and its catalogue is loaded first.
+  }, 300_000)
 })

@@ -43,7 +43,7 @@ interface Allowed {
 const ALLOWED: Record<string, Record<string, Allowed>> = {
   'AI factories': {
     'Agent platform 2027': { names: 13, signs: 0 },
-    'Shape pack': { names: 180, signs: 240 },
+    'Shape pack': { names: 180, signs: 241 },
   },
   'Factory specs': {
     'One station, filled two ways': { names: 0, signs: 6 },

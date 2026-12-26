@@ -388,6 +388,7 @@
   "gcp-cloud-armor": { "glyph": "custom:barred-gate", "why": "a gate with its bars down: a rule lets a request in" },
   "gcp-cloud-interconnect": { "glyph": "custom:site-to-cloud", "why": "a line of your own from your site to the cloud" },
   "gcp-cloud-vpn": { "glyph": "custom:locked-line", "why": "two networks joined by a line that is locked" },
+  "gcp-secret-manager": { "glyph": "custom:keyhole-sheet", "why": "a sheet that only a key opens" },
 
   "net-router": { "glyph": "route", "why": "a way picked from one network to another" },
   "net-switch": { "glyph": "arrow-right-left", "why": "traffic passed both ways between the devices on its cables" },

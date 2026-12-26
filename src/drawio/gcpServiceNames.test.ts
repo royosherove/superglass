@@ -107,6 +107,16 @@ describe('an icon of draw.io’s Google Cloud set that is named by a service of 
     expect(['mxgraph.aws4.cloud_vpn', 'mxgraph.azure.cloud_vpn', 'cloud_vpn'].map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])
   })
 
+  it('opens as Google Cloud Secret Manager by the words of its label and of its name, whatever their order, their case and the marks between them', () => {
+    expect(conceptById('gcp-secret-manager')?.id).toBe('gcp-secret-manager')
+    expect(['secret_manager', 'google_cloud_secret_manager', 'MANAGER.secret'].map(gcp)).toEqual(Array(3).fill('gcp-secret-manager'))
+  })
+
+  it('finds no shape where an icon says secret alone or with another word, and none for secret_manager in the set of another cloud or in no set', () => {
+    expect(['secret', 'secret_store', 'key_manager'].map(gcp).filter((shape) => shape !== undefined)).toEqual([])
+    expect(['mxgraph.aws4.secret_manager', 'mxgraph.azure.secret_manager', 'secret_manager'].map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])
+  })
+
   it('opens as that shape whatever the order of the words, their case and the marks between them', () => {
     expect(['Engine-App', 'SPANNER.Cloud', 'bigtable cloud', 'Cloud-Memorystore'].map(gcp)).toEqual(['gcp-app-engine', 'gcp-spanner', 'gcp-bigtable', 'gcp-memorystore'])
   })

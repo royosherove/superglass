@@ -68,7 +68,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   and custom agents.
 - [Flow](flow/README.md) (`flow`, 8 shapes): Shapes for any process: steps by people, systems, automation or an AI agent, a decision, a result and a linked
   diagram.
-- [Google Cloud services](gcp/README.md) (`gcp`, 29 shapes): Google Cloud's services as shapes drawn by Superglass: code, data, tasks, schedules, steps and what
+- [Google Cloud services](gcp/README.md) (`gcp`, 30 shapes): Google Cloud's services as shapes drawn by Superglass: code, data, tasks, schedules, steps and what
   stands in front.
 - [Harnesses](harnesses/README.md) (`harnesses`, 13 shapes): The programs that an agent runs in: named products for the terminal, the desktop and the editor,
   and general ones.
@@ -224,7 +224,9 @@ Then:
    `--into <folder>` to write them into that folder instead and see which files would change.
 2. `npm run shape:owes` reads the new file and writes nothing. It says what the app takes from the file, which
    shape already wears its sign, what its name finds today, which AWS services run the same way, and which
-   files a command will write and which you still type. Put `SHAPE_TWIN=<an AWS service's id or name>` in
+   files a command will write and which you still type. Then it lists what people type that would find the
+   new shape first where another shape comes first today: in the Library, in an agent's search of the
+   catalogue and for a shape's name in an operation. Put `SHAPE_TWIN=<an AWS service's id or name>` in
    front and it also says whether that twin runs the same way.
 3. `npm run dev`, then "/" and the shape's name: it stands in the list. How it is drawn while no icon set has a
    picture for it is under [What a set does](#what-a-set-does).

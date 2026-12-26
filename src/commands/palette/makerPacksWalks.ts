@@ -411,7 +411,7 @@ export const LATER_SETS: readonly ReadonlySet<string>[] = [
   'gcp-app-engine', // the second set of Google Cloud services
   'azure-entra-id', // the fourth set of Azure services: identity, monitoring and AI
   'gcp-cloud-tasks', // the third set of Google Cloud services: tasks, schedules, steps and APIs
-  'gcp-cloud-armor', // its fourth set: what guards the way in, a line of your own to the cloud and a locked line between networks
+  'gcp-cloud-armor', // its fourth set: what guards the way in, a line of your own to the cloud, a locked line between networks and where secrets are kept
 ].map((first) => setThatBeginsWith(first))
 /** Whether a shape came after the set at this place: such a shape is left out of what stood before that set came. */
 export const cameAfterSet = (at: number) => (shape: string): boolean => LATER_SETS.slice(at + 1).some((set) => set.has(shape))
@@ -480,7 +480,8 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     'gcp-cloud-sql': ['google cloud da', 'google cloud dat'],
     'gcp-cloud-storage': ['google cloud fil', 'google cloud file', 'google cloud files'],
     'gcp-compute-engine': ['google cloud m'],
-    'gcp-pubsub': ['google cloud me'],
+    // “google cloud se” is on the way to the name Google Cloud Secret Manager and leads to that shape, where Google Cloud Pub/Sub led.
+    'gcp-pubsub': ['google cloud me', 'google cloud se'],
     // The fourth set of Azure services: each of these is on the way to the name of one of its shapes. “azure m” led to Azure API Management, then to Azure
     // Managed Redis, and leads to Azure Monitor, as “azure mo” does; “azure mac” is on the way to Azure Machine Learning, “azure managed i” to Azure Managed
     // Identities, “azure application i” to Azure Application Insights and “azure log” to Azure Log Analytics.
@@ -576,7 +577,9 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     'gcp-cloud-load-balancing': ['google cloud ba', 'google cloud h', 'google cloud sp'],
     'gcp-cloud-sql': ['google cloud da', 'google cloud dat', 'google cloud data'],
     'gcp-cloud-storage': ['google cloud fil', 'google cloud file', 'google cloud files', 'google cloud s'],
-    'gcp-pubsub': ['google cloud me'],
+    // “google cloud se” is on the way to the name Google Cloud Secret Manager, which the Library lights only for its whole name or label: the typing
+    // lights Google Cloud Scheduler, a shape of the third set, where Google Cloud Pub/Sub was lit before that set came.
+    'gcp-pubsub': ['google cloud me', 'google cloud se'],
     // The fourth set of Azure services: each of these is on the way to a name or a label of one of its shapes, and so is “managed”, a word of the label
     // Managed Identities. Azure Managed Identities stands in Access and safety, Azure Monitor and Azure Log Analytics in CI/CD, Azure Application Insights in
     // Tools and Azure Machine Learning in Models, whose sections come before those of the older shapes of the pack.

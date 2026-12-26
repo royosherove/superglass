@@ -146,6 +146,27 @@ const UNDER_OLDER_SHAPES_FOR_A_VPN_OF_GOOGLE_CLOUD: readonly (readonly string[])
   ['encrypted tunnel', 'aws-site-to-site-vpn', 'azure-vpn-gateway', 'gcp-cloud-vpn'],
 ]
 
+/**
+ * Typings on the way to the label and to the name of Google Cloud Secret Manager, and typings that say a word of it, each with the shape that the search
+ * listed first before that shape came.
+ */
+const LED_BEFORE_SECRET_MANAGER: readonly (readonly [typed: string, first: string])[] = [
+  ['sec', 'security-scan'],
+  ['secret', 'secret'],
+  ['secret m', 'credential-vault'],
+  ['secret ma', 'open-factory-webhook'],
+  ['secret man', 'aws-secrets-manager'],
+  ['secret manage', 'aws-secrets-manager'],
+  ['secrets', 'secret'],
+  ['secrets m', 'credential-vault'],
+  ['secrets manager', 'aws-secrets-manager'],
+  ['manager', 'aws-systems-manager'],
+  ['password', 'secret'],
+  ['certificate manager', 'aws-certificate-manager'],
+  ['google cloud s', 'gcp-cloud-run-functions'],
+  ['google cloud se', 'gcp-cloud-sql'],
+]
+
 describe('a search of the catalogue that finds a shape of a maker that came later', () => {
   it('lists first what it listed first before the shape came, and the shape right under it', () => {
     expect(LED_BEFORE.map(([typed]) => [typed, ...firstTwo(typed)])).toEqual(LED_BEFORE)
@@ -190,6 +211,16 @@ describe('a search of the catalogue that finds a shape of a maker that came late
   it('leads with Google Cloud VPN where the typing names its maker or is its whole label, and with the older shapes where it says vpn alone', () => {
     expect(['gcp cloud vpn', 'google cloud vpn'].map((typed) => firstTwo(typed))).toEqual(Array(2).fill(['gcp-cloud-vpn', 'gcp-cloud-run']))
     expect([firstTwo('cloud vpn')[0], firstTwo('vpn')]).toEqual(['gcp-cloud-vpn', ['aws-client-vpn', 'azure-vpn-gateway']])
+  })
+
+  it('leads with Google Cloud Secret Manager where its whole label or its whole name is typed, in small letters and in capitals', () => {
+    const typed = ['secret manager', 'SECRET MANAGER', 'Secret Manager', 'google cloud secret manager', 'GOOGLE CLOUD SECRET MANAGER']
+    expect(typed.map((whole) => firstTwo(whole)[0])).toEqual(Array(5).fill('gcp-secret-manager'))
+    expect(firstTwo('secret manager')).toEqual(['gcp-secret-manager', 'aws-secrets-manager'])
+  })
+
+  it('leaves every shorter typing with the shape that led before Google Cloud Secret Manager came', () => {
+    expect(LED_BEFORE_SECRET_MANAGER.map(([typed]) => [typed, firstTwo(typed)[0]])).toEqual(LED_BEFORE_SECRET_MANAGER)
   })
 
   it('leads with a shape of that set where the typing names its maker, and with no shape of another maker that bears the same label', () => {

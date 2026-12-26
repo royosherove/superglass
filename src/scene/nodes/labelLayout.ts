@@ -331,7 +331,8 @@ export function titleTab(zone: TabbedZone, block: { width: number; height: numbe
   if (!tab) return null
   const west = -zone.size.width / 2
   const north = -zone.size.depth / 2
-  return { ...tab, west: west + tab.west, east: west + tab.east, north: north + tab.north, south: north + tab.south }
+  const cut = tab.cut && { cut: tab.cut.map(({ x, z }) => ({ x: west + x, z: north + z })) }
+  return { ...tab, west: west + tab.west, east: west + tab.east, north: north + tab.north, south: north + tab.south, ...cut }
 }
 
 /**

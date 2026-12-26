@@ -23,7 +23,7 @@ import type { Opening } from '../cli/openOnce'
 import { pathSaid } from '../cli/pathSaid'
 import { packageVersion } from '../cli/paths'
 import { isReadAsInstructions } from '../cli/readAsInstructions'
-import { ACCOUNT_ID_IS, CORNER_IS, FRAME_IS, GLOW_IS, INKS_WORD_IS, LABEL_AS_IS, LABEL_MODE_IS, MOVEMENT_IS, OPS_RULES, opsAsked, PROMPT_WORD_IS, RADIUS_IS, SHAPE_GRADIENT_IS, STATE_KEPT_AND_DRAWN, TITLE_AS_IS } from '../cli/vocabulary'
+import { ACCOUNT_ID_IS, FONT_MONO_IS, FONT_NONE_IS, GLOW_IS, LABEL_AS_IS, MOVEMENT_IS, OPS_RULES, opsAsked, shapeStyleWords, STATE_KEPT_AND_DRAWN } from '../cli/vocabulary'
 import { expandHome, forgivingId } from '../cli/where'
 import { diagramsAmong, EXPORT_FORMATS, EXPORT_WHATS, refuseSecondFile } from '../server'
 import { pathUnder } from '../server/agent/file'
@@ -440,7 +440,7 @@ const shapeSchema = z.looseObject({
   style: z
     .looseObject({ fill: z.string().optional().describe('A colour name (white, smoke, slate, ink, red, orange, yellow, green, teal, sky, blue, violet, pink) or #rrggbb.') })
     .optional()
-    .describe('Only to change the concept\'s look: fill, fillFrom, fillTo, fillDirection: ' + SHAPE_GRADIENT_IS + ', stroke, strokeWidth, textColor, markColor (the colour of the sign on an icon tile or a picture, as the toolbar\'s "Mark colour" sets it: a colour, "auto" for the ink that reads on the fill, null for the picture\'s own colours), fontSize, bold, italic, opacity, glow: ' + GLOW_IS + ', radius: ' + RADIUS_IS + ', corner: ' + CORNER_IS + ', labelMode: ' + LABEL_MODE_IS + ', prompt (' + PROMPT_WORD_IS + '); inks: ' + INKS_WORD_IS + '; font ("mono": the words of a text shape or a note in a monospace font, so that columns line up; "none": the usual font again); iconMode: mono|none (how the shape\'s icon is drawn, as "Icons in one colour" sets it: mono for one colour, its sign in one ink on the shape\'s own fill; none for the icon as it was made; the ink is markColor where the shape has one, else the ink that reads on its fill); dash: dashed|dotted|solid (the outline in dashes or in dots: a zone is then a frame of dashes with no wall, any other shape keeps the word and draws its solid outline; solid takes the word off); frame: ' + FRAME_IS + '; titleAs: ' + TITLE_AS_IS + '.'),
+    .describe('Only to change the concept\'s look: ' + shapeStyleWords('; ', 'font ("mono": ' + FONT_MONO_IS + '; "none": ' + FONT_NONE_IS + ')') + '.'),
   factory: z
     .looseObject({})
     .optional()

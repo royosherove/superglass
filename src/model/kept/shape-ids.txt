@@ -473,6 +473,7 @@ gcp-apigee
 gcp-cloud-armor
 gcp-cloud-interconnect
 gcp-cloud-vpn
+gcp-secret-manager
 aws-bedrock-agents
 aws-bedrock-knowledge-bases
 aws-bedrock-guardrails
