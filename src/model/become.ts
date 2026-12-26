@@ -2,7 +2,10 @@ import { hasOfficialArt } from '../art/registry'
 import { bodyParts, namesModel } from '../solid/body'
 import { conceptById, createNode, KINDS } from './defaults'
 import type { ConceptSpec } from './defaults'
+import { cutTo } from './line'
+import { promptSwapped } from './prompt'
 import type { KindChoice, NodeItem, ShapeKind } from './types'
+import { LIMITS } from './validate'
 
 /**
  * How a shape becomes another sort of shape, at every door: a script's and an agent's `updateShape`
@@ -27,6 +30,7 @@ const lookNow = (docTheme: string, node: NodeItem): NodeItem => startingLook(doc
 
 /** Whatever of a shape is still as `from` made it (a dimension, a style value, the label) becomes as `to` makes it; what was changed since is kept. */
 function adopt(node: NodeItem, from: NodeItem, to: NodeItem): void {
+  const promptWas = node.style.prompt
   for (const key of ['width', 'depth', 'height'] as const) {
     if (node.size[key] === from.size[key]) node.size[key] = to.size[key]
   }
@@ -40,6 +44,24 @@ function adopt(node: NodeItem, from: NodeItem, to: NodeItem): void {
     if (!(key in to.style) && style[key] === was[key]) delete style[key]
   }
   if (node.label === from.label) node.label = to.label
+  // A shape that the new sort gives a prompt gets the sign before its first line; a label at its longest gives
+  // way at its end, as a typed one does. A shape that loses its prompt here loses the sign as it was laid.
+  const { prompt } = node.style
+  if (prompt !== promptWas) node.label = cutTo(promptSwapped(node.label, promptWas, prompt), LIMITS.label)
+}
+
+/**
+ * The prompt goes with the ready-made shape whose file says it: where a shape stops being that ready-made shape
+ * and its prompt is the sign of the file, the word is taken off its style, and the sign goes from its label as
+ * it was laid (`promptSwapped`): a box that was made a Terminal and is a box again has its words again. A
+ * prompt that is another sign than the one of the file stays with the shape, and its label as it is.
+ */
+export function promptLeavesWithConcept(node: NodeItem): void {
+  const { prompt } = node.style
+  if (prompt === undefined || node.concept === undefined) return
+  if (createNode({ concept: node.concept, layerId: node.layerId }).style.prompt !== prompt) return
+  delete node.style.prompt
+  node.label = promptSwapped(node.label, prompt, undefined)
 }
 
 /**
@@ -68,6 +90,7 @@ export function changeKind(docTheme: string, node: NodeItem, kind: ShapeKind): v
  * exactly the outline the rail would have dropped, and a name or a colour that was the ready-made shape's stays.
  */
 export function becomeOutline(node: NodeItem, kind: ShapeKind): void {
+  promptLeavesWithConcept(node)
   delete node.concept
   // A shape that is no ready-made one is drawn the same in every shape theme: none has a say here.
   changeKind('', node, kind)

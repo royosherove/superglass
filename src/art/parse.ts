@@ -521,6 +521,10 @@ export function plainMarkup(text: string): string {
   return tags.join('')
 }
 
+/** What is said of a `<text>` element that reaches the reader: the format keeps the outlines of letters, and where they are made. */
+const TEXT_IGNORED =
+  '<text> is not part of the artwork format and was ignored: artwork keeps a word as paths of its letters. A picture sent as "artSvg" with addShape or updateShape has the words of its <text> elements laid out as such paths.'
+
 /** One tag of the text: its name in lower case, what stands in it after the name, whether it ends an element (`</a>`) and whether it ends itself (`<a/>`). */
 interface Tag {
   name: string
@@ -681,7 +685,7 @@ export function readArtwork(text: string): ParsedArtwork {
     if (run) element.run = run
     elements.push(element)
   }
-  for (const tag of refused) problems.push(`<${tag.slice(0, 30)}> is not part of the artwork format and was ignored.`)
+  for (const tag of refused) problems.push(tag === 'text' ? TEXT_IGNORED : `<${tag.slice(0, 30)}> is not part of the artwork format and was ignored.`)
   if (elements.length === 0) return { artwork: null, problems: [...problems, 'There is nothing to draw in the artwork.'] }
 
   // Something has to take the shape's colour: without a marked body, the largest-looking candidate is the first fill.

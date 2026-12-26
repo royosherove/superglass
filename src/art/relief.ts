@@ -1,7 +1,7 @@
 import type { Color, Size3, Vec2 } from '../model/types'
 import { convexHull, flattenElement, pointInRing, ringArea, toRegions } from './flatten'
 import type { Point } from './flatten'
-import type { ArtRole, Artwork } from './parse'
+import type { ArtElement, ArtRole, Artwork } from './parse'
 import { stillTheMiddle } from './run'
 import type { Run } from './run'
 
@@ -178,9 +178,14 @@ export function buildRelief(art: Artwork, size: Size3, bodyFill?: Color): Relief
   return { layers, marks, height }
 }
 
+/** Every filled element in drawing order with its height level: its `data-raise`, or its place among them. */
+export function raisedParts(art: Artwork): Array<{ element: ArtElement; level: number }> {
+  return art.elements.filter((e) => e.fill !== null).map((element, i) => ({ element, level: element.raise ?? i }))
+}
+
 /** The height level of every filled element (in drawing order) and the height of one level, for a base height. */
 function reliefSteps(art: Artwork, base: number): { levels: number[]; step: number } {
-  const levels = art.elements.filter((e) => e.fill !== null).map((e, i) => e.raise ?? i)
+  const levels = raisedParts(art).map((part) => part.level)
   const maxLevel = Math.max(0, ...levels)
   const step = maxLevel > 0 ? Math.min(clamp(base * 0.16, 2.5, 6), (Math.max(base, 8) * 0.9) / maxLevel) : 0
   return { levels, step }

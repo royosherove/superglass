@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- You can now set the sign that a text keeps before its first line, or take it off. Select a text
+  or a note in the monospace font and open the list of commands: `Prompt: $` makes its first line
+  always begin with `$`, and `Prompt: None` takes the sign off again. A shape that you change into
+  a Terminal gets its `$` in the same step, and loses it when you change it into something else,
+  so its name is what it was. A name that begins with the sign and no space, like `$5 fee`, keeps
+  it. An agent or a script says `"prompt"` in the `style` of a shape, by `addShape`, `updateShape`
+  and `updateWhere`; `null` takes it off, and the outline says `prompt "$"` on the line of such a
+  shape. An operation that changes the kind or the concept of a shape and sends a label keeps the
+  label that was sent.
+- An agent can put words in a picture of its own: a `<text>` element in the `artSvg` of `addShape` or
+  `updateShape` becomes the outlines of its letters in the app's monospace font, flat in 2D and raised in
+  3D like the rest of the picture. One line of plain ASCII, 40 letters an element and 200 a picture; `x`,
+  `y`, `font-size`, `fill`, `text-anchor` and `font-weight` are read, and the answer says first what was
+  laid and what was left out. In 3D a word is raised a little by itself: all its letters stand at one
+  height, one step above the highest filled part of the picture drawn before it (an earlier word is no
+  part), and the element may say its own `data-raise`. Not yet: the words are kept as outlines, so nothing finds or edits them and the outline
+  does not say them; to change them, send the picture again. A drawing file whose own artwork holds a
+  `<text>` element still loses it when it is opened. Words in a dropped SVG file and in the picture of a
+  pack are not read yet.
 - An agent or a script can now give a zone corner brackets and take them off:
   `"frame": "brackets"` in the `style` of the zone, by `addShape`, `updateShape` and `updateWhere`;
   `"whole"` or `null` takes them off. Dashes that an agent lays on such a zone take the brackets
@@ -27,9 +46,8 @@
 - A new Terminal from the pack Text blocks keeps its `$`. Type over its words, or have an agent
   send new ones, and the first line that is not empty still begins with `$`. Empty it and the `$`
   alone stays. A Terminal that is already on a drawing does not keep it: its `$` goes when you
-  type over it. Not yet: no command changes the sign or takes it off, a shape that is changed
-  into a Terminal shows no `$` until its words are typed over or sent after the change, and a
-  name that a step of a story gives a Terminal is shown as it is written.
+  type over it. Not yet: a name that a step of a story gives a Terminal is shown as it is
+  written.
 - An agent or a script can now say how the name of one shape is shown, whatever the drawing says
   for the other shapes: `"labelMode": "flat"` or `"billboard"` in the `style` of the shape, by
   `addShape`, `updateShape` and `updateWhere`, and `null` gives the shape back to the drawing. It

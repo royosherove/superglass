@@ -682,7 +682,9 @@ is never passed over.
 
 **Notes.** `notes` (left out where there is none) is what is worth a look and is nothing to fix, each with
 `kind`, `message` and `shapes`: `sankey-uneven`, a Sankey with bars that take in and send on unequal amounts;
-`sankey-not-followed`, a Sankey with bars whose place by hand it does not follow.
+`sankey-not-followed`, a Sankey with bars whose place by hand it does not follow;
+`prompt-missing`, shapes whose `style` says a `prompt` that their first line does not begin with, as a file can
+bring them: send the label again and the sign is laid, or take the prompt off.
 The text says them under `Noted, nothing to fix:`.
 
 A finding in a sub-diagram carries `"diagram": "g1"`. Hidden layers are left out. An empty `findings` means the
@@ -1025,6 +1027,15 @@ kind of shape keeps the word, and the answer says so:
 diagram says for the others: flat lies on the shape, billboard floats above it and faces the reader; `null`
 takes the word off and the shape follows the diagram again:
 `{ "op": "updateShape", "shape": "n1", "style": { "labelMode": "billboard" } }`;
+`prompt`, the sign that the first line of the label of this one shape begins with once the label is typed or
+sent, like `"$"` on a Terminal: one line of 1 to 12 characters that the monospace font draws. The label follows
+in the same operation: the new sign takes the place of the old one at the head of the first line that is not
+empty. `null` takes the prompt off, and the sign with it where the sign stands alone on that line or has a
+space behind it; a line that begins with the sign and no space, like `$5 fee`, stays as it is. The words
+`"none"`, `"null"` and `"undefined"`, in small or capital letters, are refused. A shape that becomes a concept
+whose file says a prompt, like the Terminal, gets that sign before its first line; one that stops being that
+concept loses the prompt and the sign the same way, unless its prompt was set to another sign, which stays:
+`{ "op": "updateShape", "shape": "n1", "style": { "prompt": ">" } }`;
 `markColor`, the colour of the mark drawn on the shape, which is the sign of an icon tile or a picture's own
 drawing, as the toolbar's "Mark colour" sets it: a colour, `"auto"` for the ink that reads on the fill, `null`
 for the picture's own colours; on a shape with no mark it is left out and a warning says so; `get_diagram`
@@ -1117,9 +1128,48 @@ whatever the theme. A concept that the catalogue lists with the kind `zone`, suc
 
 `artSvg` is a picture of your own, as SVG text in the artwork format: a root `<svg>` with a `viewBox` (its size is
 the shape's footprint) and plain shapes with fills (`path`, `rect`, `circle`, `ellipse`, `polygon`, `polyline`,
-`line`); no scripts, images, text or external references (anything else is dropped, and the warnings say what).
+`line`); no scripts, images or external references (anything else is dropped, and the warnings say what).
 The document keeps the picture as it was understood, written out plain, not the text that was sent: what was
 dropped is not in the file either.
+
+A `<text>` element in the picture becomes paths: the outlines of its letters in the app's monospace font, at
+the place of the element. The first warning of the answer says how many were laid. A picture whose comments,
+processing instructions or document type nest inside one another is read as it was sent: no `<text>` of it is
+laid, and a warning says that it was ignored.
+
+```json
+{ "op": "addShape", "label": "Orders", "artSvg": "<svg viewBox='0 0 200 100'><rect width='200' height='100' fill='#223344'/><text x='100' y='60' font-size='20' text-anchor='middle' fill='#ffffff'>Queue</text></svg>" }
+```
+
+- The words: one line of printable ASCII, 40 letters an element and 200 a picture. `&amp;`, `&lt;`, `&gt;`,
+  `&quot;` and `&apos;` are read. An element with any other character, a character reference by number
+  (`&#65;`) or a child such as `<tspan>` is left out, and a warning says why. An answer spells out four
+  sentences about a picture; where texts were left out for more reasons than that, a last warning says how
+  many more elements were left out.
+- What is read of the element: `x` and `y` (where the base line starts, or its middle or its end by
+  `text-anchor`; 0 where unsaid), `font-size` (from 4 to the depth of the picture; 16 where unsaid), `fill`
+  (a hex colour; black where unsaid), `text-anchor` (`start`, `middle`, `end`), `font-weight` (`normal` or
+  `400`, `bold` or `700`), `data-role` and `data-raise`. An element that says `display="none"`, or that
+  stands inside `<defs>` or another element that is not drawn, is left out. Nothing else is read: no
+  `font-family`, `style` or `transform`, and nothing that a `<g>` around the element says. A letter that
+  reaches outside the frame of the picture is left out: the frame runs from 0 0 to the width and the height
+  of the `viewBox`, wherever the `viewBox` starts.
+- What a word costs: a letter is about 300 characters of path in the kept picture, and up to 1 300 for a
+  heavy sign such as `%`, so 100 letters are about 29 000 of the 300 000 characters. An element is one path
+  for every 15 letters (two underscores side by side are two paths as well), and each path is one of the 60
+  elements of a picture. A `<text>` whose paths would pass 60 together with the elements that stand before it
+  is left out whole; an element before it counts even where it is dropped for a reason of its own, and a word
+  that is laid takes the place of a later part. The letters of a `<text>` that is left out so, or because
+  none of them lies inside the frame, are laid out to find that: after 200 such letters no further `<text>`
+  of the picture is laid.
+- In 3D a word is raised a little by itself: all its letters stand one step above the highest filled part of
+  the picture that is drawn before it, so a word lies on what is under it. An earlier word is no part, and
+  neither is a part that has a stroke and no fill. A `<text>` may say its own
+  `data-raise` (0 to 5) instead. No raise is above 5: a word on a part that stands that high is level with
+  it or inside it.
+- The words are not kept as text: nothing finds or edits them. To change them, send the picture again with
+  [`updateShape`](#updateshape).
+
 The shape becomes kind `art`: the picture is fitted, never stretched, and the name goes underneath. At most
 300 000 characters. `data-height="40"` on the root makes it stand taller; `data-label="face"` writes the name on
 the picture instead of under it. To change the picture later, keeping the shape, its connectors and its steps:
@@ -1195,7 +1245,7 @@ Leave the placing to `"auto"` and finish the batch with `layout`: that is the ea
 notes alone; `null` makes the note plain again, and is nothing to any other shape; `label` alone never changes
 it, so a note that reads as Markdown stays one; a note that becomes a shape that is no sticky note does not
 keep the word, and the answer says so), `artSvg`, `kind`, `concept`, `position` (`x` and /
-or `z`), `size`, `style` (as in [`addShape`](#addshape); `"glow": null` or `0` takes a glow off; `"radius": null` or `0` takes a corner radius off; `"corner": "round"` or `null` gives round corners back; `"labelMode": null` gives the name of the shape back to the label mode of the diagram; `"frame": "whole"` or `null` takes corner brackets off;
+or `z`), `size`, `style` (as in [`addShape`](#addshape); `"glow": null` or `0` takes a glow off; `"radius": null` or `0` takes a corner radius off; `"corner": "round"` or `null` gives round corners back; `"labelMode": null` gives the name of the shape back to the label mode of the diagram; `"prompt": null` takes the prompt of the shape off, and the sign at the head of its first line; `"frame": "whole"` or `null` takes corner brackets off;
 on a shape that has a gradient `fillTo` alone keeps
 the first colour, and `fillFrom` or `fillDirection` alone changes where it starts or which way it runs: on a
 shape with no gradient those two are refused; `"fillTo": null` makes the shape one colour again, its first;
@@ -1313,6 +1363,7 @@ connectors: `label`, `means`, `routing`, `fromSide`, `toSide`, `fromOffset`, `to
 `radius` in `style` lays one corner radius on every shape that matches; `null` or `0` takes it off.
 `"corner": "cut"` in `style` cuts the corners of every box, rounded box and zone that matches; `"round"` or `null` rounds them again.
 `labelMode` in `style` says how the name of every shape that matches is shown, `"flat"` or `"billboard"`; `null` takes the word off, and with `"shapes": {}` and `"everywhere": true` every name of the document follows its diagram again.
+`prompt` in `style` lays that sign on every shape that matches, and before the first line of each label; `null` takes the prompt and its sign off.
 
 `"everywhere": true` applies the rule in the main diagram and every sub-diagram at once (a layer or zone named in
 the rule then simply matches nothing where it does not exist); otherwise it works in one diagram, the main one or
@@ -3663,6 +3714,7 @@ brackets after it.
 
 A line that says `dashed` or `dotted`, of a shape or of a connector, has that word as the `dash` of its `style`.
 A line of a shape that says `name floats` or `name lies flat` has `"billboard"` or `"flat"` as the `labelMode` of its `style`, whatever the diagram says for the other shapes: send `"labelMode": null` in its `style` and the name follows the diagram again.
+A line of a shape that says `prompt "$"` has that sign as the `prompt` of its `style`: the first line of its label that is not empty begins with it once the label is typed or sent. Send `"prompt": null` in its `style` to take the prompt off, and the sign with it where it stands alone or has a space behind it.
 A line of a shape that says `corners cut` tells that the `corner` of the `style` of the shape says cut in the drawing file: a box, a rounded box or a zone that has a corner radius is drawn with its corners cut straight instead of round, and no other shape draws a cut.
 A line of a connector that says `movement march` has dashes that travel while the drawing is open in the app, and one that says `movement pulse` has a glow that breathes: send `"animate": "march"` in its `style` to make a dashed or dotted line move, `"animate": "pulse"` to make the glow of a glowing line breathe, and `"still"` or `null` to stop it; a solid line that says `march` and a line with no glow that says `pulse` keep the word and stand still.
 

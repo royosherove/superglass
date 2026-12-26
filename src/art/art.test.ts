@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { itByTheClock, quickestAndLast, quickestOf, steadyMs } from '../testing/time'
 import { convexHull, flattenElement, flattenPath, ringArea, toRegions } from './flatten'
+import { lettersPath } from './lettersPath'
+import type { TextSaid } from './lettersPath'
 import { ART_LIMITS, parseArtwork, plainMarkup, readArtwork, serializeArtwork } from './parse'
 import { artworkFromText, packArtIds, packArtwork } from './registry'
 import { artFit, artFootprint, buildRelief } from './relief'
@@ -274,6 +277,25 @@ describe('the artwork parser, asked directly with text from anywhere', () => {
       if (parsed.artwork) expect(serializeArtwork(parsed.artwork).length, name).toBeLessThan(2000)
     }
     expect(parseArtwork(traps['deep nesting']).artwork?.elements).toHaveLength(1)
+  })
+
+  // The same promise for the letters of a text (./lettersPath.ts), held of how the time GROWS: sixteen times the
+  // text costs sixteen times the time by its length and 256 times by its square, and the bound stands four times
+  // away from each. What is looked at of a text is counted in ./lettersPath.test.ts, which holds no clock.
+  itByTheClock.each<[string, (length: number) => TextSaid]>([
+    ['white space in the place of words', (length) => ({ attrs: {}, inside: ' '.repeat(length) })],
+    ['line breaks between two words', (length) => ({ attrs: { y: '100' }, inside: `two${'\n'.repeat(length)}words` })],
+    ['white space around a number', (length) => ({ attrs: { x: `${' '.repeat(length)}1`, y: '100' }, inside: 'word' })],
+  ])('lays the letters of a text in time that grows with the length of %s, not with its square', (_what, write) => {
+    const frame = { width: 400, depth: 200 }
+    const rounds = (text: TextSaid) => (): void => {
+      for (let round = 0; round < 64; round++) lettersPath(text, frame)
+    }
+    const [few, many] = [write(16_384), write(16 * 16_384)]
+    expect(many.inside.length + (many.attrs.x ?? '').length).toBeLessThan(ART_LIMITS.text)
+    const least = quickestOf(60, rounds(few), steadyMs)
+    const { ms } = quickestAndLast(5, rounds(many), steadyMs)
+    expect(ms / least).toBeLessThan(64)
   })
 
   it('refuses text longer than the one limit, which is also what a document keeps', () => {

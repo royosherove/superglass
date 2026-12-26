@@ -449,6 +449,8 @@ function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, i
   parts.push(...shapeLooks(doc, node.style, node.kind === 'art' && concept === undefined ? createNode({ kind: 'art', layerId: node.layerId }).style : fresh.style))
   // How the name of this one shape is shown where its style says so (style.labelMode): absent, as the drawing has it.
   if (node.style.labelMode !== undefined) parts.push(labelFloats(doc, node) ? 'name floats' : 'name lies flat')
+  // The sign that the first line of the label of this shape keeps (style.prompt): absent, none.
+  if (node.style.prompt !== undefined) parts.push(`prompt ${show(node.style.prompt)}`)
   parts.push(...fileLooks(node.style))
   if (node.lift !== 0) parts.push(`lift ${number(node.lift)}`)
   if (node.rotation !== 0) parts.push(`rotated ${number(node.rotation)}`)

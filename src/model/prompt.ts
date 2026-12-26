@@ -60,3 +60,35 @@ export function withPrompt(label: string, prompt: string | undefined): string {
   if (!lines[first].startsWith(prompt)) lines[first] = `${prompt} ${lines[first]}`
   return lines.join('\n')
 }
+
+/**
+ * The label of a shape whose prompt changes from one sign to another, or is taken off. It turns the first line
+ * that holds more than white space, and no other line.
+ *
+ * To a new sign: the old sign goes from the head of the line with one space behind it, also where no space
+ * stands there, and the new sign and a space are laid before what is left. A line that begins with the new
+ * sign, before or after the old one went, keeps it and gets no second one. What is left empty or of blanks
+ * alone becomes the new sign alone. What it lays is what `withPrompt` keeps.
+ *
+ * To no prompt: the old sign goes only in the form in which it is laid, alone on its line or with a space
+ * behind it, and that one space goes with it. A line that begins with the sign and no space (a price, a word
+ * that a longer sign begins) is as it was typed and stays. So a sign that is laid and taken off again gives
+ * the words back as they were; words that began with the sign and a space by themselves lose it, since the two
+ * look the same.
+ */
+export function promptSwapped(label: string, from: string | undefined, to: string | undefined): string {
+  const lines = label.split('\n')
+  const first = lines.findIndex((line) => line.trim() !== '')
+  if (first < 0) return to ?? label
+  const line = lines[first]
+  if (to === undefined) {
+    if (from !== undefined && (line === from || line.startsWith(`${from} `))) lines[first] = line.slice(from.length + 1)
+    return lines.join('\n')
+  }
+  // A line that begins with a new sign that itself begins with the old one has its sign already.
+  const hasNew = line.startsWith(to) && (from === undefined || to.startsWith(from))
+  const words = from === undefined || hasNew || !line.startsWith(from) ? line : line.slice(from.length).replace(/^ /, '')
+  if (words.startsWith(to)) lines[first] = words
+  else lines[first] = words.trim() === '' ? to : `${to} ${words}`
+  return lines.join('\n')
+}

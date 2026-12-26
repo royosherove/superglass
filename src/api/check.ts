@@ -9,6 +9,7 @@ import { KINDS, nodeLabelPlacement } from '../model/defaults'
 import { linesPass } from '../model/crossed'
 import { allNodes, flattenToRoot } from '../model/diagrams'
 import { homeLoopsOf } from '../model/homeLoop'
+import { withPrompt } from '../model/prompt'
 import { sankeysCarried, sankeysHeld } from '../model/sankey'
 import { footprintBounds, pointInFootprint } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
@@ -79,9 +80,9 @@ export interface Finding {
 
 /** What the check says beside its findings: nothing to fix, and worth a look. */
 export interface CheckNote {
-  /** A Sankey has bars that take in and send on unequal amounts; a Sankey says a place by hand for bars and does not follow it. */
-  kind: 'sankey-uneven' | 'sankey-not-followed'
-  /** One sentence, naming the Sankey by its id and its bars by label and id. */
+  /** A Sankey has bars that take in and send on unequal amounts; a Sankey says a place by hand for bars and does not follow it; shapes say a prompt that their first line does not begin with. */
+  kind: 'sankey-uneven' | 'sankey-not-followed' | 'prompt-missing'
+  /** One sentence, naming the Sankey by its id and its bars by label and id, or the shapes by label and id. */
   message: string
   shapes: ID[]
   /** The sub-diagram it is in; absent for the main diagram. */
@@ -635,10 +636,30 @@ function sankeysCrowded(doc: ArchDocument, diagram: ID | undefined): Finding[] {
 
 /**
  * The notes of one diagram: of each Sankey with bars that take in and send on unequal amounts, one, and one of
- * each that says a place by hand for bars and does not follow it. Nothing is measured for a note, so the
- * diagram is read as it stands.
+ * each that says a place by hand for bars and does not follow it; and one of the shapes whose style says a
+ * prompt and whose first line does not begin with it. Nothing is measured for a note, so the diagram is read as
+ * it stands.
  */
 function notesOf(content: DiagramContent, diagram: ID | undefined): CheckNote[] {
+  return [...sankeyNotes(content, diagram), ...promptNotes(content, diagram)]
+}
+
+/** How many shapes the note of the prompt names; the rest are counted. */
+const PROMPTS_NAMED = 3
+
+/**
+ * The shapes of a diagram that say a prompt and whose first line that is not empty does not begin with it, as
+ * ONE note: a file may bring such a label, and the app lays the sign only when the label is typed or sent again.
+ */
+function promptNotes(content: DiagramContent, diagram: ID | undefined): CheckNote[] {
+  const lost = Object.values(content.nodes).filter((node) => node.style.prompt !== undefined && withPrompt(node.label, node.style.prompt) !== node.label)
+  if (lost.length === 0) return []
+  const more = lost.length > PROMPTS_NAMED ? ` and ${lost.length - PROMPTS_NAMED} more` : ''
+  const message = `The first line of ${lost.slice(0, PROMPTS_NAMED).map(name).join(', ')}${more} does not begin with the prompt that the style of the shape says (style.prompt). Send its label again and the prompt is laid before it, or send "prompt": null in its style to take the prompt off.`
+  return [inDiagram({ kind: 'prompt-missing' as const, message, shapes: lost.map((node) => node.id) }, diagram)]
+}
+
+function sankeyNotes(content: DiagramContent, diagram: ID | undefined): CheckNote[] {
   return sankeysSaid(content).laid.flatMap((laid) => {
     const uneven = unevenBars(content, laid)
     const notFollowed = barsNotFollowed(laid)

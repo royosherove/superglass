@@ -1,6 +1,6 @@
 import { basename } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { FIRST_RUN_SAMPLE } from '../../samples'
 import { fileOf, importsOf } from '../../testing/imports'
 import { refusedIn } from './stageText.ts'
@@ -114,6 +114,21 @@ describe('the road of the viewer through the sources', () => {
 
   it('takes no source file of the folder of the monospace font: the table of the outlines of its signs is no part of a viewer', () => {
     expect(road.filter((file) => file.startsWith('src/assets/fonts/dejavu-sans-mono/'))).toEqual([])
+  })
+
+  it('takes the file that lays the letters of a text out as paths with a stand-in of the table that it reads: a still drawing is sent no picture', async () => {
+    const table = 'src/assets/fonts/dejavu-sans-mono/monoOutlines.ts'
+    expect(importsOf('src/art/lettersPath.ts').map(({ from }) => fileOf(from, 'src/art/lettersPath.ts'))).toContain(table)
+    expect(road).toContain('src/art/lettersPath.ts')
+    expect(road).toContain(SWAPPED_OUT[table])
+    expect(road).not.toContain(table)
+    // Whatever is read of the stand-in says what a still drawing cannot do, to its reader and to the console.
+    const told = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { MONO_OUTLINES } = await import('./noMonoOutlines.ts')
+    const sentence = 'The viewer shows a still drawing: it cannot lay the words of a picture out as paths.'
+    for (const key of ['unitsPerEm', 'regular', 'bold'] as const) expect(() => MONO_OUTLINES[key], key).toThrow(sentence)
+    expect(told.mock.calls).toEqual([[sentence], [sentence], [sentence]])
+    told.mockRestore()
   })
 })
 

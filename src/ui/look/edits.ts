@@ -1,7 +1,10 @@
 import { selectedNodes } from '../../commands/context'
 import { takesFont, takesIconMode } from '../../look/fields'
+import { createNode } from '../../model/defaults'
+import { promptSwapped } from '../../model/prompt'
 import type { ArchDocument, IconMode, LabelMode, NodeItem, ShapeFont } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { withinLabelLimit } from '../inspector/limits'
 
 /** The selected shapes whose words can be set in a font: text shapes and notes. */
 export function selectedWords(): NodeItem[] {
@@ -115,6 +118,41 @@ export function clearLabelModes(): void {
       for (const node of Object.values(diagram.nodes)) {
         if (keepsOwnLabel(node)) delete node.style.labelMode
       }
+    }
+  })
+}
+
+/** The sign of a new Terminal, as the file of that shape says it: the one that the row of the prompt lays. */
+export function terminalPrompt(): string {
+  return createNode({ concept: 'text-blocks-terminal', layerId: '' }).style.prompt ?? '$'
+}
+
+/** The selected texts and notes that are set in the monospace font: the shapes that a prompt is laid on. */
+export function selectedMonoWords(): NodeItem[] {
+  return selectedWords().filter((node) => node.style.font === 'mono')
+}
+
+/** The selected shapes that a prompt can be taken off: those, and every shape whose style says a prompt, whatever its font. */
+export function selectedPromptHolders(): NodeItem[] {
+  return selectedNodes().filter((node) => node.style.prompt !== undefined || (takesFont(node) && node.style.font === 'mono'))
+}
+
+/**
+ * Lays a prompt on the selected texts and notes in the monospace font, or with none takes the prompt off every
+ * selected shape that says one. The label follows in the same step: the old sign goes from the head of its
+ * first line and the new one comes; a label at its longest gives way at its end. ONE undo step; none where
+ * every one of them is so already.
+ */
+export function layPrompt(prompt: string | undefined): void {
+  const ids = (prompt === undefined ? selectedNodes() : selectedMonoWords()).filter((node) => node.style.prompt !== prompt).map((node) => node.id)
+  if (ids.length === 0) return
+  useDoc.getState().apply((draft) => {
+    for (const id of ids) {
+      const node = draft.nodes[id]
+      const was = node.style.prompt
+      if (prompt === undefined) delete node.style.prompt
+      else node.style.prompt = prompt
+      node.label = withinLabelLimit(promptSwapped(node.label, was, prompt))
     }
   })
 }

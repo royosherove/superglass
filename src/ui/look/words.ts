@@ -97,3 +97,15 @@ export function labelsSayWithOwn(says: string, count: number): string {
   if (count === 0) return says
   return says.endsWith('.') ? `${says} ${keepTheirOwn(count)}.` : `${says}; ${keepTheirOwn(count)}`
 }
+
+/** The title of each of the two rows of the prompt: the sign that the row lays, or None. */
+export const promptTitle = (prompt: string | undefined): string => `Prompt: ${prompt ?? 'None'}`
+
+/** The second line of the two rows. */
+export const PROMPT_HINTS = {
+  sign: (prompt: string): string => `The first line always begins with ${prompt}, whatever is typed over it`,
+  none: 'The first line is as it is typed; its sign goes',
+} as const
+
+/** Why the rows of the prompt rest while a shape is selected. */
+export const NO_MONO_WORDS = 'Select a text or a note in the monospace font first'

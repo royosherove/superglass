@@ -370,6 +370,8 @@ describe('the command set', () => {
         ...Object.values(STYLE_NAMES),
         // And so are its colours ("Sankey colours: By meaning").
         ...Object.values(COLOUR_NAMES).flatMap((name) => name.split(/\s+/)),
+        // The row that takes a prompt off is named as its row is ("Prompt: None").
+        'None',
         // The product's own name, word by word.
         ...NAME.display.split(/\s+/),
         // The Open Factory Spec's own name, as the title of "Open a factory folder" writes it: in brackets, before the three dots.

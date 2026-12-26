@@ -1,4 +1,8 @@
-import { parseArtwork, serializeArtwork } from '../art/parse'
+import { LETTERS_LIMITS, LETTERS_SAY, lettersPath, pathElements } from '../art/lettersPath'
+import type { LaidLetters, LettersFrame } from '../art/lettersPath'
+import { ART_LIMITS, parseArtwork, serializeArtwork, without } from '../art/parse'
+import type { ArtTag } from '../art/parse'
+import { raisedParts } from '../art/relief'
 import type { Fields } from './fields'
 
 /**
@@ -7,6 +11,10 @@ import type { Fields } from './fields'
  * `src/art/parse.ts`'s to say; this says what an operation does with it: the limit, the refusal, the warnings,
  * and that the document keeps the picture as it was understood. The limit holds the text that came and the text
  * that is kept: a drawing opens a picture again only within it.
+ *
+ * The artwork format keeps no text. The words of the `<text>` elements of a sent picture are laid out as paths of
+ * their letters (`src/art/lettersPath.ts`) before the parser reads the picture, so what is kept of a word is its
+ * outline, and nothing of a `<text>` element reaches a drawing but through the parser.
  */
 
 /** The same limit the document validator holds a shape's own artwork to. */
@@ -34,12 +42,284 @@ function whyRefused(problems: readonly string[]): string {
   return [...problems.slice(0, PROBLEMS_SAID), `${unlisted} more ${unlisted === 1 ? 'problem is' : 'problems are'} not listed.`, problems[problems.length - 1]].join(' ')
 }
 
+/** What this door says of a `<text>` element, beside the sentences of `lettersPath`. */
+export const SENT_TEXT_SAYS = {
+  unclosed: 'A <text> element was left out: it is never closed.',
+  notDrawn: 'A <text> element was left out: it stands inside an element that is not drawn (defs, a gradient, clipPath, mask, pattern, symbol, switch, foreignObject, title or desc).',
+  hidden: 'A <text> element was left out: it says display none.',
+  elements: `A <text> element was left out: with its paths the picture would have more than ${ART_LIMITS.elements} elements.`,
+  unkept: `A <text> element was left out: the texts before it that lie outside the frame or pass the ${ART_LIMITS.elements} elements hold ${LETTERS_LIMITS.unkept} letters or more, and no letters are laid out after that.`,
+  group: 'A <text> element inside a <g> was laid as if it stood alone: what a group says of place, size or colour is not read.',
+} as const
+
+/** What became of the words of a picture, said before anything else of it. */
+export function laidSentence(texts: number, paths: number, letters: number): string {
+  const many = (count: number, one: string): string => `${count} ${one}${count === 1 ? '' : 's'}`
+  return `${many(texts, '<text> element')} ${texts === 1 ? 'was' : 'were'} laid as ${many(paths, 'path')} of the outlines of ${many(letters, 'letter')} in the app's monospace font; the words are not kept as text.`
+}
+
+/**
+ * Whether a sentence is about an element that was laid: every other sentence of the words says that its element
+ * was left out. A function and no list made when the file loads, so that a build that never judges a picture
+ * carries none of the sentences.
+ */
+function ofLaid(sentence: string): boolean {
+  return sentence === LETTERS_SAY.cut || sentence === LETTERS_SAY.unread || sentence === SENT_TEXT_SAYS.group
+}
+
+/** How many `<text>` elements were left out and are not among the sentences that an answer spells out. */
+export function moreLeftOut(texts: number): string {
+  return `${texts} more <text> ${texts === 1 ? 'element was' : 'elements were'} left out for reasons that are not listed.`
+}
+
+/** A fixed sentence about the `<text>` elements of a picture, and of how many of them it holds. */
+type WordsNote = readonly [sentence: string, times: number]
+
+/** A sent picture after the walk of its words. */
+interface WordsWalked {
+  /** The picture with its words as paths; as it was sent where it holds no `<text>` element or is not walked. */
+  text: string
+  laid: { texts: number; paths: number; letters: number }
+  /** What was left out or not read, a sentence each, in the order of the picture. */
+  notes: WordsNote[]
+}
+
+function noteSaid([sentence, times]: WordsNote): string {
+  return times === 1 ? sentence : `${sentence} (${times} times)`
+}
+
+/** What the walk says of the words: first what was laid, then each of its notes. */
+function saidOf({ laid, notes }: WordsWalked): string[] {
+  const said = notes.map(noteSaid)
+  return laid.texts > 0 ? [laidSentence(laid.texts, laid.paths, laid.letters), ...said] : said
+}
+
+/** Elements that hold nothing that is drawn, by their names in lower case: a `<text>` inside one is left out. */
+const NOT_DRAWN = new Set(['defs', 'lineargradient', 'radialgradient', 'clippath', 'mask', 'pattern', 'symbol', 'switch', 'foreignobject', 'title', 'desc'])
+
+/** The elements that the artwork format keeps: each counts towards `ART_LIMITS.elements`. */
+const KEPT: Readonly<Record<ArtTag, true>> = { path: true, rect: true, circle: true, ellipse: true, polygon: true, polyline: true, line: true }
+
+const TAG_NAME = /[A-Za-z][A-Za-z0-9:-]*/y
+const TAG_REST = /[^<>]*/y
+const TEXT_END = /<\/text\b[^<>]*>/gi
+/** A name, and the quoted value that follows it if one does. */
+const ATTRIBUTE = /([A-Za-z_:][-A-Za-z0-9_:.]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'))?/y
+
+const isWordCharacter = (character: string | undefined): boolean => character !== undefined && /\w/.test(character)
+
+/** The attributes of a tag by their names in lower case, the first of a name; read once from left to right. */
+function attributesOf(inside: string): Record<string, string> {
+  const attrs = Object.create(null) as Record<string, string>
+  let at = 0
+  while (at < inside.length) {
+    ATTRIBUTE.lastIndex = at
+    const found = ATTRIBUTE.exec(inside)
+    if (!found) {
+      at += 1
+      continue
+    }
+    at = ATTRIBUTE.lastIndex
+    const value = found[2] ?? found[3]
+    const name = found[1].toLowerCase()
+    if (value !== undefined && !(name in attrs)) attrs[name] = value
+  }
+  return attrs
+}
+
+/** One tag of a picture: where it ends, its name in lower case and what stands in it after the name. */
+interface Tag {
+  after: number
+  name: string
+  inside: string
+  ends: boolean
+  endsItself: boolean
+}
+
+/** The tag that opens at `open`, as the parser of artwork takes tags; null where the "<" opens none. */
+function tagAt(source: string, open: number): Tag | null {
+  const ends = source[open + 1] === '/'
+  const nameStart = open + (ends ? 2 : 1)
+  TAG_NAME.lastIndex = nameStart
+  if (!TAG_NAME.exec(source)) return null
+  let nameEnd = TAG_NAME.lastIndex
+  while (nameEnd > nameStart && isWordCharacter(source[nameEnd - 1]) === isWordCharacter(source[nameEnd])) nameEnd--
+  if (nameEnd === nameStart) return null
+  TAG_REST.lastIndex = nameEnd
+  TAG_REST.exec(source)
+  const end = TAG_REST.lastIndex
+  if (source[end] !== '>') return null
+  return { after: end + 1, name: source.slice(nameStart, nameEnd).toLowerCase(), inside: source.slice(nameEnd, end), ends, endsItself: source[end - 1] === '/' }
+}
+
+/** The frame of a picture as the parser reads it from its root, asked of the parser itself; null where it takes none. */
+function frameOf(root: string): LettersFrame | null {
+  const { artwork } = parseArtwork(`${root}<rect width="1" height="1"/></svg>`)
+  return artwork && { width: artwork.width, depth: artwork.depth }
+}
+
+/**
+ * For every path of the letters of a picture (`words`, by their path data), the highest raise among the parts
+ * that stand before it, as the parser reads them and the relief raises them; 0 on a bare plate. One reading of
+ * the whole picture answers for all its words: what a part is stays the parser's to say. The answers of a path
+ * stand in the order of the picture, one for each time that the path is in it. The letters are no parts: a word
+ * stands on the picture, never on another word.
+ */
+function highestBeforeWords(picture: string, words: ReadonlySet<string>): Map<string, number[]> {
+  const { artwork } = parseArtwork(picture)
+  const before = new Map<string, number[]>()
+  let highest = 0
+  for (const { element, level } of artwork ? raisedParts(artwork) : []) {
+    const d = element.tag === 'path' ? element.geometry.d : undefined
+    if (d === undefined || !words.has(d)) highest = Math.max(highest, level)
+    else if (before.has(d)) before.get(d)?.push(highest)
+    else before.set(d, [highest])
+  }
+  return before
+}
+
+/** What the parser takes out of a picture before it reads a tag, taken out the same way: comments, processing instructions and the document type. */
+function withoutAsides(text: string): string {
+  return without(without(without(text, /<!--/g, '-->'), /<\?/g, '?>'), /<!doctype/gi, '>')
+}
+
+/**
+ * A sent picture with the words of its `<text>` elements laid out as paths, each at the place of its element,
+ * and what was done to them: first what was laid, then each sentence of what was left out, once, with how often.
+ * A picture without a `<text>` element comes back as it was sent. The picture is walked once, from left to right;
+ * where a word says no raise, the parser then reads the picture with its letters once, for the parts before
+ * every such word.
+ */
+export function wordsAsPaths(sent: string): { text: string; said: string[] } {
+  const walked = walkWords(sent)
+  return { text: walked.text, said: saidOf(walked) }
+}
+
+function walkWords(sent: string): WordsWalked {
+  const asSent: WordsWalked = { text: sent, laid: { texts: 0, paths: 0, letters: 0 }, notes: [] }
+  if (typeof sent !== 'string' || sent.length > ART_LIMITS.text) return asSent
+  // A text inside a comment is no text.
+  const source = withoutAsides(sent)
+  // The parser takes the same out of what it is handed. Where that would change the picture once more (asides
+  // that nest), the walk and the parser would read two pictures: the picture goes on as it was sent, and the
+  // parser says its own sentence of a text.
+  if (withoutAsides(source) !== source) return asSent
+  const root = /<svg\b/i.exec(source)
+  const rootEnd = root ? source.indexOf('>', root.index) : -1
+  if (rootEnd < 0) return asSent
+
+  let frame: LettersFrame | null | undefined
+  /** The picture as it will be written, piece by piece. */
+  const written: string[] = []
+  let copied = 0
+  let laid = { texts: 0, paths: 0, letters: 0 }
+  /** The path data of the letters laid so far. */
+  const words = new Set<string>()
+  /** The most elements that the parser can keep of what stands before the place of the walk. */
+  let elements = 0
+  let notDrawn = 0
+  /** The letters that were laid out and not kept: of texts outside the frame and of texts past the elements of a picture. */
+  let unkept = 0
+  /** The words that say no raise, each with the place of its paths in what is written. */
+  const unraised: Array<{ place: number; letters: LaidLetters }> = []
+  /** For each group that is open, whether it says anything. */
+  const groups: boolean[] = []
+  const times = new Map<string, number>()
+  const say = (sentence: string): void => void times.set(sentence, (times.get(sentence) ?? 0) + 1)
+  let endsFollow = true
+  let met = false
+
+  let at = rootEnd + 1
+  for (let open = source.indexOf('<', at); open >= 0; open = source.indexOf('<', at)) {
+    const tag = tagAt(source, open)
+    if (!tag) {
+      at = open + 1
+      continue
+    }
+    at = tag.after
+    if (tag.name !== 'text') {
+      if (NOT_DRAWN.has(tag.name)) notDrawn = tag.ends ? Math.max(0, notDrawn - 1) : notDrawn + (tag.endsItself ? 0 : 1)
+      else if (tag.name === 'g' && tag.ends) groups.pop()
+      else if (tag.name === 'g' && !tag.endsItself) groups.push(tag.inside.includes('='))
+      else if (!tag.ends && Object.hasOwn(KEPT, tag.name)) elements += 1
+      continue
+    }
+    if (tag.ends) continue
+    met = true
+    frame ??= frameOf(source.slice(0, rootEnd + 1))
+    // A picture that the parser will not take: it says why, and nothing is laid.
+    if (!frame) return asSent
+
+    let inside = ''
+    let closed = tag.endsItself
+    if (!closed && endsFollow) {
+      TEXT_END.lastIndex = at
+      const end = TEXT_END.exec(source)
+      if (end) {
+        inside = source.slice(at, end.index)
+        at = end.index + end[0].length
+        closed = true
+      } else {
+        // No later element is closed either: none is looked for again.
+        endsFollow = false
+      }
+    }
+    written.push(source.slice(copied, open))
+    copied = at
+    const attrs = attributesOf(tag.inside)
+    if (!closed) say(SENT_TEXT_SAYS.unclosed)
+    else if (notDrawn > 0) say(SENT_TEXT_SAYS.notDrawn)
+    else if (attrs.display?.trim().toLowerCase() === 'none') say(SENT_TEXT_SAYS.hidden)
+    // A text is one path at the least: where the picture is full, no letter is laid out to find that.
+    else if (elements >= ART_LIMITS.elements) say(SENT_TEXT_SAYS.elements)
+    else if (unkept >= LETTERS_LIMITS.unkept) say(SENT_TEXT_SAYS.unkept)
+    else {
+      const letters = lettersPath({ attrs, inside }, frame, laid.letters)
+      if ('refused' in letters) {
+        say(letters.refused)
+        unkept += letters.letters ?? 0
+      } else if (elements + letters.paths.length > ART_LIMITS.elements) {
+        say(SENT_TEXT_SAYS.elements)
+        unkept += letters.letters
+      } else {
+        // A word that says no raise is written as on a bare plate until the whole picture can be read.
+        if (letters.raise === null) unraised.push({ place: written.length, letters })
+        written.push(pathElements(letters))
+        letters.paths.forEach((d) => words.add(d))
+        elements += letters.paths.length
+        laid = { texts: laid.texts + 1, paths: laid.paths + letters.paths.length, letters: laid.letters + letters.letters }
+        letters.said.forEach(say)
+        if (groups.some(Boolean)) say(SENT_TEXT_SAYS.group)
+      }
+    }
+  }
+  if (!met) return asSent
+  written.push(source.slice(copied))
+  if (unraised.length > 0) {
+    const before = highestBeforeWords(written.join(''), words)
+    for (const { place, letters } of unraised) written[place] = pathElements(letters, () => before.get(letters.paths[0])?.shift() ?? 0)
+  }
+  return { text: written.join(''), laid, notes: Array.from(times) }
+}
+
 export function judgeSentArtwork(sent: string): JudgedArtwork {
-  const parsed = parseArtwork(sent)
+  const words = walkWords(sent)
+  const said = saidOf(words)
+  // A value that is no text has no length: the parser refuses it in its own words.
+  if (typeof words.text === 'string' && words.text.length > ARTWORK_MAX) {
+    return {
+      refusal:
+        `"artSvg" is too long once the words of its <text> elements are paths (${words.text.length} characters; the limit is ${ARTWORK_MAX}): ` +
+        `a letter is about 300 characters of path, and a picture takes ${LETTERS_LIMITS.picture} letters at the most.`,
+    }
+  }
+  const parsed = parseArtwork(words.text)
+  // What was done to the words is said first: it is what the sender did not write.
+  const problems = [...said, ...parsed.problems]
   if (!parsed.artwork) {
     return {
       refusal:
-        `"artSvg" cannot be used as artwork: ${whyRefused(parsed.problems)} ` +
+        `"artSvg" cannot be used as artwork: ${whyRefused(problems)} ` +
         'Artwork is SVG text with a viewBox and plain shapes (path, rect, circle, ellipse, polygon, polyline, line) with fills; docs/api.md shows one.',
     }
   }
@@ -53,5 +333,11 @@ export function judgeSentArtwork(sent: string): JudgedArtwork {
         'the drawing keeps a picture written out plain, which can be longer than the text that was sent.',
     }
   }
-  return { artSvg, warnings: parsed.problems.slice(0, PROBLEMS_SAID).map((problem) => `"artSvg": ${problem}`) }
+  // The sentences of the words stand first: the elements that those past the ones spelled out leave out are counted.
+  const unlisted = words.notes
+    .slice(Math.max(0, PROBLEMS_SAID - (said.length - words.notes.length)))
+    .filter(([sentence]) => !ofLaid(sentence))
+    .reduce((sum, [, times]) => sum + times, 0)
+  const warnings = unlisted > 0 ? [...problems.slice(0, PROBLEMS_SAID), moreLeftOut(unlisted)] : problems.slice(0, PROBLEMS_SAID)
+  return { artSvg, warnings: warnings.map((problem) => `"artSvg": ${problem}`) }
 }

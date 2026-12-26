@@ -8,7 +8,7 @@ import {
   LINE_COLORS,
   PALETTE,
 } from '../model/defaults'
-import { arriveUpright, becomeConcept, changeKind } from '../model/become'
+import { arriveUpright, becomeConcept, changeKind, promptLeavesWithConcept } from '../model/become'
 import { brokenAddress, notRead } from '../art/imageText'
 import { hasOfficialArt, isOutsideSet, isShapeTheme, shapeThemes } from '../art/registry'
 import { lookAtPackSets } from '../extend/icons/packSetsHere'
@@ -26,7 +26,7 @@ import { goneNewlyNamed, picturesNotNamed } from '../model/noteDocBlocks'
 import { picturesThere } from '../model/noteDocPictures'
 import { endElsewhereFirst, phasesOf, placeSaidFrom } from '../model/phases'
 import { canvasPictureFill, canvasPictureId, PICTURE_TILE, PICTURE_WORDS, withCanvasPicture } from '../model/pictureFill'
-import { withPrompt } from '../model/prompt'
+import { promptSwapped, withPrompt } from '../model/prompt'
 import { markPatch } from '../model/shapeColours'
 import { cutWarnings } from '../factory/story/captionFit'
 import { checkScenario, MEASURES, readFactory } from '../factory/engine'
@@ -47,7 +47,7 @@ import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { sankeyOrder } from '../geometry/sankeyOrder'
 import { withBarsInHand, withSankeysSettled } from '../geometry/sankeySettle'
 import { glyphIds, hasGlyph } from '../glyphs'
-import { keepFont, keepIconMode, layFillRun, layFrame, lookLinesAtEnd, movementLinesAtEnd, noteMovement, present, readCorner, readFillRun, readFont, readFrame, readGlow, readIconMode, readLabelMode, readMovement, readRadius, sayCameInLook, sayCornerKept, sayFontWraps, sayRadiusKept } from '../look/fields'
+import { keepFont, keepIconMode, layFillRun, layFrame, lookLinesAtEnd, movementLinesAtEnd, noteMovement, present, readCorner, readFillRun, readFont, readFrame, readGlow, readIconMode, readLabelMode, readPrompt, readMovement, readRadius, sayCameInLook, sayCornerKept, sayFontWraps, sayRadiusKept } from '../look/fields'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
 import { batchHand, began, beginsAgain, handWins, laidIntoLook } from '../look/hand'
 import type { BatchHand } from '../look/hand'
@@ -2424,6 +2424,7 @@ function readShapeStyle(f: Fields | undefined, fail: Fail): Partial<NodeStyle> |
   readRadius(f, style)
   readCorner(f, style)
   readLabelMode(f, style)
+  readPrompt(f, style)
   f.finish()
   return style
 }
@@ -3771,9 +3772,31 @@ function readPhases(c: Context, f: Fields, scope: Scope): ((nodes: readonly ID[]
  * (../model/prompt). Nothing is cut: a label that the sign makes longer than a label may be is refused.
  */
 function labelKept(c: Context, node: NodeItem, label: string): string {
-  const kept = withPrompt(label, node.style.prompt)
+  return withinLabel(c, withPrompt(label, node.style.prompt))
+}
+
+/** A label that is sent, with its prompt, where it is no longer than a label may be; a longer one is refused. */
+function withinLabel(c: Context, kept: string): string {
   if (kept.length > LABEL_MAX) c.fail(`"label" is too long with the prompt that this shape keeps before its first line (${kept.length} characters; the limit is ${LABEL_MAX}). Send a shorter label, or one whose first line begins with the prompt.`)
   return kept
+}
+
+/**
+ * The label of a shape as a prompt that an operation lays makes it, where it is no longer than a label may be.
+ * A longer one is refused by the name of the shape: the operation may have sent no label, and may name many shapes.
+ */
+function withinLabelOf(c: Context, node: NodeItem, kept: string): string {
+  if (kept.length > LABEL_MAX) c.fail(`the prompt makes the label of ${nameShape(node)} too long (${kept.length} characters; the limit is ${LABEL_MAX}). Shorten that label first, or send a shorter prompt.`)
+  return kept
+}
+
+/**
+ * The label of a shape whose prompt an operation has just changed from `was`: the old sign goes from the head of
+ * its first line and the new one comes, and with no prompt left the line is without a sign (../model/prompt).
+ * Nothing is cut, as for a label that is sent.
+ */
+function labelFollowsPrompt(c: Context, node: NodeItem, was: string | undefined): string {
+  return withinLabelOf(c, node, promptSwapped(node.label, was, node.style.prompt))
 }
 
 /** The first shape of each label of a diagram, in the order of its shapes: the one that a new shape of that label is held against. */
@@ -3833,6 +3856,12 @@ const addShape: Handler = (c, f, scope) => {
 
   // A concept is drawn the way the document's shape theme draws it (a picture, or its basic shape in the classic theme).
   const node = createNode({ kind: artSvg !== undefined || parts !== undefined ? undefined : kind, concept: concept?.id, theme: shapeThemeOf(c.doc), drawing: c.doc.settings, layerId: layer.id, label, size: packArt === undefined ? size : (size ?? concept?.size), style: present(withoutMarkColour(style)), id, lift, rotation, sim, imageSrc: image, artSvg: artSvg ?? packArt, parts })
+  // A prompt that the operation says: null takes the one of the entry off the new shape, and the label of the entry follows where none is sent.
+  if (style !== undefined && 'prompt' in style) {
+    const ofEntry = concept === undefined ? undefined : createNode({ concept: concept.id, theme: shapeThemeOf(c.doc), layerId: layer.id }).style.prompt
+    if (style.prompt === undefined) delete node.style.prompt
+    if (label === undefined) node.label = labelFollowsPrompt(c, node, ofEntry)
+  }
   // A label that is sent keeps the prompt of the new shape before its first line; the label of an entry is as its file says it.
   if (label !== undefined) node.label = labelKept(c, node, label)
   // The mark's colour is laid on the shape as it was made: whether it has a mark is the shape's to say.
@@ -4123,15 +4152,26 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
     // So does a shape that names the ready-made shape already and is of another kind: a database that was made a zone and is made a database again.
     const sort = (concept !== undefined && (concept.id !== node.concept || conceptLook(concept, shapeThemeOf(c.doc)).kind !== node.kind)) || (clearConcept && node.concept !== undefined) || (kind !== undefined && kind !== node.kind)
     if (sort) node.style = shapeOutOfLook(node, c.doc.settings).style
+    const labelWas = node.label
+    const promptBefore = node.style.prompt
     if (concept) becomeConcept(shapeThemeOf(c.doc), node, concept)
-    else if (clearConcept) delete node.concept
+    else if (clearConcept) {
+      // The prompt that the file of the ready-made shape laid goes with it; the label keeps its words.
+      promptLeavesWithConcept(node)
+      delete node.concept
+    }
+    // A shape that becomes one with a prompt got its sign there: a label that the sign makes too long is refused here, not cut.
+    if (concept && node.style.prompt !== undefined && node.style.prompt !== promptBefore && node.label !== labelWas) withinLabelOf(c, node, promptSwapped(labelWas, promptBefore, node.style.prompt))
     if (concept && hadOwnPicture) ownPictureWent(c, node)
     if (kind !== undefined && kind !== node.kind) changeKind(shapeThemeOf(c.doc), node, kind)
     if (!wasZone && node.kind === 'zone') noZoneRoundALoop(c, scope, node, zoneBy)
     if (size) Object.assign(node.size, size)
     // A shape that this operation takes out of the look is as drawn here: no fill of it is the look's.
     layFillRun(c, node, style, nameShape, sort ? undefined : c.doc.settings)
+    const promptWas = node.style.prompt
     if (style) layStyle(node.style, withMarkColour(c, node, style))
+    // Where the style of this operation changes the prompt, the label follows: the old sign goes from its first line and the new one comes.
+    if (node.style.prompt !== promptWas) node.label = labelFollowsPrompt(c, node, promptWas)
     if (lift !== undefined) node.lift = lift
     keepUpright(c, node, rotation, wasOfficial)
     keepColours(c, node, style)
@@ -4291,12 +4331,13 @@ const updateShape: Handler = (c, f, scope) => {
   const searched = spotBudget(c, TOO_MUCH_SEARCHING_TO_LEAVE)
   for (const node of nodes) {
     const labelBefore = node.label
-    // A label that is sent keeps the prompt of the shape before its first line.
-    if (label !== undefined) node.label = labelKept(c, node, label)
+    // A label that is sent is laid as it came before the change, and after it with the prompt that the shape then says.
+    if (label !== undefined) node.label = change ? label : labelKept(c, node, label)
     // Before the rest of the change: a "size" written in the same operation wins over the picture's.
     if (artSvg !== undefined) repaint(c, node, artSvg)
     if (parts !== undefined) takeParts(node, parts)
     change?.(node)
+    if (label !== undefined && change) node.label = labelKept(c, node, label)
     // After the change: a shape that becomes a sticky note in this operation may take the word with it.
     layLabelAs(c, node, labelAs, `${nameShape(node)} is not: leave "labelAs" out, or name sticky notes alone`)
     if (change || labelAs !== undefined) keepPicturesAtHome(c, node)

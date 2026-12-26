@@ -1787,6 +1787,11 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The two commands that set the words of a text shape or a note in the monospace font and give them the usual font back have titles that say "font" and "usual": they led "font" and "font size", where settings.textSize and style.fontSmaller led, and "usual", where build.usual led. A new command takes no leading row from a typing that led before it came: they stand behind until "mono", "monospace", "monospaced" or "typewriter" is typed whole.',
   },
   {
+    commands: ['look.prompt.sign', 'look.prompt.none'],
+    words: ['prompt', 'prompts'],
+    why: 'The two commands that lay a prompt on a text or a note in the monospace font and take it off have titles that begin with "Prompt": they stood third and fifth for "pr", where Product person and Preview environment stand. They stand behind until "prompt" is typed whole.',
+  },
+  {
     commands: ['look.icons.mono', 'look.icons.mono.all', 'look.icons.made', 'look.icons.made.all'],
     words: ['icons', 'icon', 'tiles', 'tile', 'monochrome'],
     why: 'The four commands that draw icons in one colour and as their pictures were made have titles that say "as", "made", "one", "colour", "whole" and "drawing": they led "as draw", where the comparison of a run and "Colours as drawn" lead, and would lead other typings of a colour and of a drawing. They stand where their names put them once a word of an icon is typed whole.',

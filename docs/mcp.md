@@ -557,6 +557,11 @@ Notes on a few of them:
   screen: such a picture shows names both ways. A connector's label always faces the camera in 3D, a layer's name
   always faces the camera, and a camera lower than 20 degrees (`front`, `side`) stands every name up, whatever
   is asked.
+- **`prompt` in the `style` of a shape** is the sign that the first line of its label always begins with, like
+  `"$"` on a Terminal: one line of 1 to 12 characters of the monospace font, in the style of a shape of `add_shapes`,
+  in `set.style` of `update_where`, or by `apply_ops`. The label follows at once: the new sign takes the place of
+  the old one. `null` in `update_where` or `apply_ops` takes the prompt and its sign off. `get_diagram` says
+  `prompt "$"` on the line of such a shape.
 - **A step of a scenario is small in a picture of the whole drawing** (two shapes of about 50 px). With
   `scenario`, add `shapes` to close in on a step: the picture shows those shapes with the step lit. The answer of
   a whole-drawing picture of a step ends with the call: `Step 3 lights "Chief of staff" and "Orchestrator", small in a
@@ -567,6 +572,11 @@ Notes on a few of them:
   connectors and its steps ([api.md](api.md#updateshape)). An id that an earlier operation of the same batch
   removed stays in use until the batch has ended: a new thing under it is refused, and the refusal says the two
   ways on (`updateShape` with `artSvg`, or a second batch).
+- **Words in `artSvg`**: a `<text>` element in the picture of a shape (`add_shapes`, `apply_ops`) becomes paths
+  of its letters in the app's monospace font, and the first warning says how many were laid. In 3D a word
+  is raised a little by itself, one step above the highest filled part that is drawn before it (an earlier
+  word is no part), and a `<text>` may say its own
+  `data-raise`. [api.md](api.md#addshape) says what is read of the element and what a word costs.
 - **While a step of a scenario is lit** in a picture (`screenshot_diagram` with `scenario`) the rest of the drawing
   steps back to a level reckoned from the drawing's background, or to the drawing's own `dimLevel` (`setSettings`).
 - Tools carry MCP annotations: the reading ones are `readOnlyHint`; `apply_ops`, `delete_diagram` and

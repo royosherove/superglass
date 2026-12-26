@@ -6,13 +6,17 @@ import { SELECT_FIRST } from '../moveInto/words'
 import { LOOKS_ASKED } from '../../look/kept'
 import { useDoc } from '../../store/docStore'
 import { drawingLook, layDrawingLook } from './drawingLook'
-import { clearLabelModes, drawingHasIcons, layFont, layIconMode, layLabelMode, selectedIcons, selectedWords, shapesWithOwnLabel } from './edits'
-import { LABEL_HINTS, LABELS_AS_DRAWING, labelTitle, LOOK_HINTS, lookTitle, NO_LABEL_OF_ITS_OWN } from './words'
+import { clearLabelModes, drawingHasIcons, layFont, layIconMode, layLabelMode, layPrompt, selectedIcons, selectedMonoWords, selectedPromptHolders, selectedWords, shapesWithOwnLabel, terminalPrompt } from './edits'
+import { LABEL_HINTS, LABELS_AS_DRAWING, labelTitle, LOOK_HINTS, lookTitle, NO_LABEL_OF_ITS_OWN, NO_MONO_WORDS, PROMPT_HINTS, promptTitle } from './words'
 
 /**
  * "Monospace font" and "Usual font", in the list of commands (Mod+K): the words of the selected text shapes and
  * notes in the app's monospace font, where every character is as wide as the next, for a title, a frame of box
  * characters or a block of code; and back. Each is one undo step, in both interfaces; no key of their own.
+ *
+ * "Prompt: $" and "Prompt: None", beside them: the first line of each selected text or note in the monospace
+ * font always begins with the sign of a Terminal, whatever is typed over it; and no longer, with the sign taken
+ * off that line. None is offered for every shape whose style says a prompt, whatever its font. One undo step each.
  *
  * "Icons in one colour" and "Icons as made", beside them: the selected shapes that are drawn as an icon (a tile
  * of a shape theme, a maker's picture, a picture of one's own) with their sign in one ink on the shape's own
@@ -49,6 +53,38 @@ export function fontCommands(): CommandDef[] {
     fontCommand('mono', 'Monospace font', 'Every character as wide as the next: columns line up', 'mono monospaced typewriter fixed width code box characters ascii', 'mono'),
     // Found by the font's own words too, so that the two rows stand together under "mono": one sets, one takes back.
     fontCommand('usual', 'Usual font', 'The font every other shape is written in', 'mono monospace monospaced typewriter off back normal default proportional plain', undefined),
+    ...promptRows(),
+  ]
+}
+
+const PROMPT_KEYWORDS = 'sign dollar'
+
+/** The two rows of the prompt: the one that holds for every shape they are for is ticked. */
+function promptRows(): CommandDef[] {
+  const sign = terminalPrompt()
+  const unavailable = (): string => (selectedNodes().length === 0 ? SELECT_FIRST : NO_MONO_WORDS)
+  const all = (nodes: readonly NodeItem[], prompt: string | undefined): boolean => nodes.length > 0 && nodes.every((node) => node.style.prompt === prompt)
+  return [
+    {
+      id: 'look.prompt.sign',
+      title: promptTitle(sign),
+      group: 'Style',
+      keywords: PROMPT_KEYWORDS,
+      run: () => layPrompt(sign),
+      enabled: () => selectedMonoWords().length > 0,
+      checked: () => all(selectedMonoWords(), sign),
+      meta: { hint: PROMPT_HINTS.sign(sign), unavailable },
+    },
+    {
+      id: 'look.prompt.none',
+      title: promptTitle(undefined),
+      group: 'Style',
+      keywords: `${PROMPT_KEYWORDS} off remove take`,
+      run: () => layPrompt(undefined),
+      enabled: () => selectedPromptHolders().length > 0,
+      checked: () => all(selectedPromptHolders(), undefined),
+      meta: { hint: PROMPT_HINTS.none, unavailable },
+    },
   ]
 }
 
