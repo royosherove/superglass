@@ -40,4 +40,4 @@ they run. A wait parks the work, a batch passes items on together, and a join wa
 - **Durable workflow** (`durable-workflow`): Steps written as code that survive crashes and long waits.
   - Outline: zone, which holds other shapes. Also found by: temporal saga orchestration.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

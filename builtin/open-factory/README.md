@@ -60,4 +60,4 @@ its runner, from a webhook to its automation, and from an automation to Start or
 - **Factory benchmark** (`open-factory-benchmark`): A suite of tasks that are run again to compare models and setups.
   - Outline: box. Label: Benchmark. Takes no part when a diagram runs. Also found by: suite.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

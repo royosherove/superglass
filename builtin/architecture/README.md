@@ -70,4 +70,4 @@ cache, a queue or storage. A boundary and a tenant are zones: each holds the par
 - **Tenant** (`tenant`): One customer's part of the platform.
   - Outline: zone, which holds other shapes. Also found by: org account.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

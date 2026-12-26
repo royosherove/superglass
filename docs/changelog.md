@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- In the simple UI, what Superglass has to say as a page starts now stands at the right of the
+  place line when the page appears, however long the page took to load: that the diagram kept
+  in this browser was damaged and set aside, that a diagram was restored with repairs, or that an
+  example named in the address does not exist. Its reading time begins when the line shows it.
+- Google Cloud services has one more shape, twenty-nine in all: Cloud VPN, an encrypted tunnel
+  between your own network and Google Cloud, with a sign of its own: a padlock on a line between
+  two ends. Type "/" and Google Cloud VPN, or open the Library by pack. add-shape takes the name
+  Google Cloud VPN, and a draw.io icon of Google Cloud named cloud_vpn opens as that shape.
+- You can now put the title of a zone on a tab yourself. Select one or more zones, open the list
+  of commands and pick `Zone title on a tab`. The row is ticked while every selected zone has the
+  tab; pick it again to take the tab off. One Undo takes it back. A round zone or a pill, a zone
+  with cut corners, with a picture on its floor or turned by anything but quarter turns keeps
+  your choice and shows no tab yet.
+- An agent or a script can now put the title of a zone on a tab and take it off:
+  `"titleAs": "tab"` in the `style` of the zone, by `addShape`, `updateShape` and `updateWhere`;
+  `"corner"` or `null` takes the tab off. It works in a batch of operations, by the tools of the
+  MCP server and by `superglass apply`. The outline of the diagram says `title on a tab` on the
+  line of such a zone.
+- Adding a shape to a pack that comes with the app: `npm run packs:make` now writes, in one run,
+  every file that is made from the shapes' files: the packs' pages, the kept lists and the count
+  of shapes in `docs/extensions.md`. It ends with one sentence that says how many lines it added
+  and names any older shape that it changed. `builtin/README.md` lists the steps and what to
+  decide first.
 - Adding a shape to a pack that comes with the app: put its file at
   `builtin/<pack>/shapes/<id>.json` in a clone and run `npm run shape:owes` before you touch
   anything else. It says, one finding a line, what the app makes of the file, which shape already
@@ -10,8 +33,9 @@
 - The tutorial "Build a story" shows a small clip of each task being done, beside the words of the
   task, as seven other tutorials do. To hide the clips, open Tutorials and switch off "Show a clip
   of each task".
-- A recording in which you add a shape with a picture is saved with that picture in every frame
-  that shows the shape, as MP4, WebM and GIF, and a GIF keeps the colours of the picture.
+- A recording in which you add a picture is saved with that picture in every frame from the moment
+  you added it, as MP4, WebM and GIF, and a GIF keeps the colours of the picture: a shape with a
+  picture, a picture on the top of a shape, the picture of the canvas and a picture on a sticky note.
 - With a slot of a factory drawing selected, the part "What it needs" now ends with a short list,
   "Not in the definition file:", of what "Save the definition as a file" leaves out of that slot,
   in the sentences that the save itself says, such as a need that the slot cannot have. Before,
@@ -30,7 +54,8 @@
   exact lettering of the file, convert its text to outlines in a drawing tool first. The picture of a pack
   still leaves words out.
 - In a narrow window the Export window shows both sizes of a recording, As recorded and Full HD,
-  side by side under the word Size. Tried in Chromium at the usual text size.
+  under the word Size: side by side, or one above the other where your interface text is larger.
+  Tried in Chromium at every text size.
 - Where you save a recording, the Export window now says under the ticks what the video holds: the
   canvas only, with ticks that add the pointer and tools. When a tick is missing for a recording, one
   more sentence says why, for example that no pointer movement was recorded. Tried in Chromium.
@@ -47,8 +72,8 @@
 - A zone can show its title on a tab. A drawing file that says `"titleAs": "tab"` in the `style` of
   a zone opens with the title on a small plate in the zone's top-left corner, in the flat view and
   in 3D, whatever the zone has round it: its wall, dashes, dots or corner brackets. Nothing in the
-  drawing moves, and a copy and paste keeps the tab. Not yet: no command, no row in the Design tab
-  and no way for an agent to set it. Not yet on a round zone or a pill, on a zone with cut corners,
+  drawing moves, and a copy and paste keeps the tab. The command `Zone title on a tab` sets it;
+  the Design tab has no row for it. Not yet on a round zone or a pill, on a zone with cut corners,
   over a picture on the floor, or on a zone turned by anything but quarter turns: these show the
   title in the corner with no tab. So do a saved SVG, PDF, PowerPoint deck and 3D model file. An
   older copy of the app keeps the word in the file and draws the title as it does today. Zoomed

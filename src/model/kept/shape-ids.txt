@@ -472,6 +472,7 @@ gcp-workflows
 gcp-apigee
 gcp-cloud-armor
 gcp-cloud-interconnect
+gcp-cloud-vpn
 aws-bedrock-agents
 aws-bedrock-knowledge-bases
 aws-bedrock-guardrails

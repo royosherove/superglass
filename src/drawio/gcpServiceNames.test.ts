@@ -97,6 +97,16 @@ describe('an icon of draw.io’s Google Cloud set that is named by a service of 
     expect(['mxgraph.aws4.cloud_interconnect', 'mxgraph.azure.cloud_interconnect', 'cloud_interconnect'].map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])
   })
 
+  it('opens as Google Cloud VPN by the words of its label and of its name, whatever their order, their case and the marks between them', () => {
+    expect(conceptById('gcp-cloud-vpn')?.id).toBe('gcp-cloud-vpn')
+    expect(['cloud_vpn', 'google_cloud_vpn', 'VPN.cloud'].map(gcp)).toEqual(Array(3).fill('gcp-cloud-vpn'))
+  })
+
+  it('finds no shape where an icon says vpn alone or with another word, and none for cloud_vpn in the set of another cloud or in no set', () => {
+    expect(['vpn', 'vpn_gateway', 'ha_vpn'].map(gcp).filter((shape) => shape !== undefined)).toEqual([])
+    expect(['mxgraph.aws4.cloud_vpn', 'mxgraph.azure.cloud_vpn', 'cloud_vpn'].map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])
+  })
+
   it('opens as that shape whatever the order of the words, their case and the marks between them', () => {
     expect(['Engine-App', 'SPANNER.Cloud', 'bigtable cloud', 'Cloud-Memorystore'].map(gcp)).toEqual(['gcp-app-engine', 'gcp-spanner', 'gcp-bigtable', 'gcp-memorystore'])
   })

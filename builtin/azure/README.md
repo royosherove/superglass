@@ -122,4 +122,4 @@ Service. The code uses Blob Storage, SQL Database, Cosmos DB and Service Bus and
 Microsoft, Azure and the names of the Azure services are trademarks of the Microsoft group of companies. PostgreSQL and MySQL are names of others, trademarks of
 their own owners. The shapes in this pack are Superglass's own drawings, not Microsoft's icons. Superglass is not affiliated with Microsoft or endorsed by it.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

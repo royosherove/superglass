@@ -301,7 +301,10 @@
 /*
  * The recording's fields, the ones over the words of what the video holds, lay the size out by their own
  * width. Beside its name the switch of the sizes needs 244px at the usual text and 332px at the largest; in
- * a narrower panel it stands under the name, with its hint under both, so every size stays in sight.
+ * a narrower panel it stands under the name, with its hint under both, and where one row has no room for
+ * every size (a larger interface text) the sizes go onto a second row, so every size stays in sight. The
+ * second row is laid as the kit's wrapping switch lays it: the kit wraps by an attribute at every width, and
+ * here the switch keeps its one row wherever the panel is wide.
  */
 .xd__fields:has(+ .xd__video-holds) {
   container: xd-take / inline-size;
@@ -316,6 +319,21 @@
   .k-field:has(.k-seg) > .k-field__hint {
     grid-column: 1;
     margin-top: 0;
+  }
+
+  .k-field .k-seg {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+  }
+
+  .k-field .k-seg > .k-seg__opt {
+    height: calc(var(--control-h) - 1px);
+    margin: -1px 0 0 -1px;
+    border-top: 1px solid var(--line);
+    border-left: 1px solid var(--line);
   }
 }
 

@@ -3,6 +3,7 @@ import { takesFont, takesIconMode } from '../../look/fields'
 import { createNode } from '../../model/defaults'
 import { promptSwapped } from '../../model/prompt'
 import type { ArchDocument, IconMode, LabelMode, NodeItem, ShapeFont } from '../../model/types'
+import { TAB, titleOnTab, withTitleAs } from '../../model/zoneWords'
 import { useDoc } from '../../store/docStore'
 import { withinLabelLimit } from '../inspector/limits'
 
@@ -88,6 +89,33 @@ export function layLabelMode(mode: LabelMode | undefined): void {
       if (mode === undefined) delete style.labelMode
       else style.labelMode = mode
     }
+  })
+}
+
+/** The selected shapes that are zones. */
+export function selectedZones(): NodeItem[] {
+  return selectedNodes().filter((node) => node.kind === 'zone')
+}
+
+/** True while a zone is selected and every selected zone lays its title on a tab. */
+export function zoneTitlesOnTab(): boolean {
+  const zones = selectedZones()
+  return zones.length > 0 && zones.every((zone) => titleOnTab(zone.kind, zone.style))
+}
+
+/**
+ * Lays the title of every selected zone on a tab or, where each of them has it there already, takes the tab off
+ * them all, which leaves no key: by the hand of the model. A selected shape that is no zone is not written.
+ * ONE undo step; none with no zone selected.
+ */
+export function toggleZoneTitleTab(): void {
+  const word = zoneTitlesOnTab() ? undefined : TAB
+  const ids = selectedZones()
+    .filter((zone) => withTitleAs(zone.style, word) !== zone.style)
+    .map((zone) => zone.id)
+  if (ids.length === 0) return
+  useDoc.getState().apply((draft) => {
+    for (const id of ids) draft.nodes[id].style = withTitleAs(draft.nodes[id].style, word)
   })
 }
 

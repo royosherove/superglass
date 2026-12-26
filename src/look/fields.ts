@@ -10,7 +10,7 @@ import type { SaysCorner, SaysRadius } from '../model/radiusWord'
 import { isPrompt, PROMPT_IS } from '../model/prompt'
 import { readSankeys } from '../model/sankey'
 import type { Color, DiagramContent, DrawingLook, EdgeStyle, ID, IconMode, NodeItem, NodeStyle, ShapeFont } from '../model/types'
-import { BRACKETS, withFrameSaid, ZONE_WORDS, zoneFrame } from '../model/zoneWords'
+import { BRACKETS, TAB, titleOnTab, withFrameSaid, withTitleAs, ZONE_WORDS, zoneFrame } from '../model/zoneWords'
 import { DOTS_UP_TO, isLargeDrawing } from '../hoverFlow/large'
 import { standsByDrawing } from './dashesTravel'
 import { GLOW_BOUNDS, HALOS_MOST, glowOf } from './glow'
@@ -138,18 +138,26 @@ export function readLabelMode(f: WrittenCorner, style: Pick<NodeStyle, 'labelMod
   }
 }
 
-/** The word of an operation that takes the brackets off. No style keeps it: a zone with no word is whole. */
-const WHOLE = ZONE_WORDS.frame.off
-
 /**
- * The frame of a zone as an operation writes it: "brackets", laid as written. "whole" and null take the word off
- * whatever it was, and are written as `undefined` as the corner "round" is. Anything else is no value: refused
- * by one sentence that names the field and shows nothing of what was sent.
+ * One word of a zone as an operation writes it: the one value that is drawn, laid as written. The off word of
+ * the table and null take the word off whatever it was, and are written as `undefined` as the corner "round" is.
+ * Anything else is no value: refused by one sentence that names the field and shows nothing of what was sent.
  */
+function readZoneWord(f: WrittenCorner, style: Pick<NodeStyle, keyof typeof ZONE_WORDS>, word: keyof typeof ZONE_WORDS): void {
+  const { drawn, off } = ZONE_WORDS[word]
+  const refusal = `"${f.path(word)}" must be "${drawn}", "${off}" or null.`
+  const sent = f.isNull(word) ? off : f.taken(word, (value) => (value === drawn || value === off ? value : undefined), refusal)
+  if (sent !== undefined) style[word] = sent === drawn ? drawn : undefined
+}
+
+/** The frame of a zone as an operation writes it: "brackets" lays four corner brackets, "whole" and null take them off. */
 export function readFrame(f: WrittenCorner, style: Pick<NodeStyle, 'frame'>): void {
-  const refusal = `"${f.path('frame')}" must be "${BRACKETS}", "${WHOLE}" or null.`
-  const frame = f.isNull('frame') ? WHOLE : f.taken('frame', (sent) => (sent === BRACKETS || sent === WHOLE ? sent : undefined), refusal)
-  if (frame !== undefined) style.frame = frame === BRACKETS ? BRACKETS : undefined
+  readZoneWord(f, style, 'frame')
+}
+
+/** Where a zone lays its title as an operation writes it: "tab" lays it on a tab, "corner" and null take the tab off. */
+export function readTitleAs(f: WrittenCorner, style: Pick<NodeStyle, 'titleAs'>): void {
+  readZoneWord(f, style, 'titleAs')
 }
 
 /** The words that an agent may send where it means to take a prompt off. None of them is a prompt here, in small or capital letters. */
@@ -347,6 +355,21 @@ export function layFrame(to: Answer, node: NodeItem, written: Partial<NodeStyle>
   if (written === undefined) return
   node.style = withFrameSaid(node.style, written)
   if (written.frame === BRACKETS && zoneFrame(node.kind, node.style) !== BRACKETS) sayCounted(to, 'brackets not drawn', node.id, bracketsNotDrawnSays)
+}
+
+/** For shapes that keep the tab that an operation wrote and are no zone. */
+function tabNotDrawnSays(shapes: number): string {
+  return `"titleAs" lays the title of a zone on a tab: ${shapes} other ${shapes === 1 ? 'shape keeps' : 'shapes keep'} the word and ${shapes === 1 ? 'draws' : 'draw'} no tab.`
+}
+
+/**
+ * Lays what an operation wrote of the title of a zone, by the hand of the model: a word taken away leaves no
+ * key. Says where a shape keeps the tab and draws none: it is no zone. Every kind keeps the word, as a file does.
+ */
+export function layTitleAs(to: Answer, node: NodeItem, written: Partial<NodeStyle> | undefined): void {
+  if (written === undefined || !('titleAs' in written)) return
+  node.style = withTitleAs(node.style, written.titleAs)
+  if (written.titleAs === TAB && !titleOnTab(node.kind, node.style)) sayCounted(to, 'tab not drawn', node.id, tabNotDrawnSays)
 }
 
 /** Whether the look of the drawing coloured the fill of this shape: taken out of the look, the shape has another. */

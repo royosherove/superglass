@@ -6,7 +6,7 @@ import { PLACE_SAYS } from '../../factory/words/leanLines'
 import { chooseShell, startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { setClassicBars } from './leanPlace'
-import { asWhereNoFolderCame, folderHasCome, footLineFailed, footLineStands, layDoors, lineSpeaks, lineStandsAgain, onVoiceChange, openSaidEarlier, openShapes, placeLineFailed, shapesDoorStands, placeLineStands, pressedOnLine, pressedWordsFailed, pressedWordsHaveFailed, railAway, takeHeardEarly, toolLineFailed, toolLineHasFailed, toolLineStands, usePressedOnLine, useRailAway } from './leanStands'
+import { asWhereNoFolderCame, folderHasCome, footLineFailed, footLineStands, layDoors, lineSpeaks, lineStandsAgain, onVoiceChange, openSaidEarlier, openShapes, placeLineFailed, shapesDoorStands, placeLineStands, pressedOnLine, pressedWordsFailed, pressedWordsHaveFailed, railAway, startSpeaks, takeHeardEarly, toolLineFailed, toolLineHasFailed, toolLineStands, usePressedOnLine, useRailAway } from './leanStands'
 
 /*
  * Who has the voice in the simple UI (UI-v2): its place line, or the pop-ups. Asked of the stores and the page
@@ -140,6 +140,26 @@ describe('who has the voice in the simple UI', () => {
     folderHasCome()
     useUI.getState().toast('Said to the hearer.')
     expect(takeHeardEarly()).toEqual([])
+  })
+
+  it('keeps what the page’s start says before it has read which interface is in use: for the simple UI it stays in the ear, with what is said after it, each once; for the classic UI it is let go as the interface is read, and nothing is kept from then on', () => {
+    const heard = () => takeHeardEarly().map((one) => one.message)
+    let interfaceIsRead = startSpeaks()
+    useUI.getState().toast('Said by the start.', 'error')
+    useUI.getState().toast('Said by the start too.')
+    startShell('lean')
+    interfaceIsRead()
+    useUI.getState().toast('Said while the folder is on its way.')
+    expect(heard()).toEqual(['Said by the start.', 'Said by the start too.', 'Said while the folder is on its way.'])
+
+    startShell('full')
+    interfaceIsRead = startSpeaks()
+    useUI.getState().toast('Said by the start of a classic page.', 'error')
+    startShell('full')
+    interfaceIsRead()
+    useUI.getState().toast('Said in the classic UI.')
+    expect(heard()).toEqual([])
+    expect(useUI.getState().toasts.map((one) => one.message)).toContain('Said by the start of a classic page.')
   })
 
   it('gives the tool line its place from the instant the simple UI is in use, before the folder has come, and only with the interface shown and no fault of the foot line: not in the classic UI, not with the interface hidden, not while the foot line has failed; in the distraction-free build it has it, where the place line does not stand', () => {

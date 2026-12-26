@@ -6,8 +6,8 @@ import { SELECT_FIRST } from '../moveInto/words'
 import { LOOKS_ASKED } from '../../look/kept'
 import { useDoc } from '../../store/docStore'
 import { drawingLook, layDrawingLook } from './drawingLook'
-import { clearLabelModes, drawingHasIcons, layFont, layIconMode, layLabelMode, layPrompt, selectedIcons, selectedMonoWords, selectedPromptHolders, selectedWords, shapesWithOwnLabel, terminalPrompt } from './edits'
-import { LABEL_HINTS, LABELS_AS_DRAWING, labelTitle, LOOK_HINTS, lookTitle, NO_LABEL_OF_ITS_OWN, NO_MONO_WORDS, PROMPT_HINTS, promptTitle } from './words'
+import { clearLabelModes, drawingHasIcons, layFont, layIconMode, layLabelMode, layPrompt, selectedIcons, selectedMonoWords, selectedPromptHolders, selectedWords, selectedZones, shapesWithOwnLabel, terminalPrompt, toggleZoneTitleTab, zoneTitlesOnTab } from './edits'
+import { LABEL_HINTS, LABELS_AS_DRAWING, labelTitle, LOOK_HINTS, lookTitle, NO_LABEL_OF_ITS_OWN, NO_MONO_WORDS, NO_ZONE_SELECTED, PROMPT_HINTS, promptTitle, ZONE_TITLE_HINT, ZONE_TITLE_ON_TAB } from './words'
 
 /**
  * "Monospace font" and "Usual font", in the list of commands (Mod+K): the words of the selected text shapes and
@@ -141,6 +141,23 @@ function labelRow(id: string, mode: LabelMode | undefined, hint: string): Comman
   }
 }
 
+/**
+ * "Zone title on a tab": the title of each selected zone on a small plate in its corner. Ticked while every
+ * selected zone has it; picked then, it takes the plate off them all. One undo step, in the list alone.
+ */
+function zoneTitleRow(): CommandDef {
+  return {
+    id: 'look.zoneTitle.tab',
+    title: ZONE_TITLE_ON_TAB,
+    group: 'Style',
+    keywords: 'zone title tab name plate corner boundary',
+    run: toggleZoneTitleTab,
+    enabled: () => selectedZones().length > 0,
+    checked: zoneTitlesOnTab,
+    meta: { hint: ZONE_TITLE_HINT, unavailable: () => (selectedNodes().length === 0 ? SELECT_FIRST : NO_ZONE_SELECTED) },
+  }
+}
+
 export function labelCommands(): CommandDef[] {
   return [
     labelRow('billboard', 'billboard', LABEL_HINTS.billboard),
@@ -155,6 +172,7 @@ export function labelCommands(): CommandDef[] {
       enabled: () => shapesWithOwnLabel(useDoc.getState().doc) > 0,
       meta: { hint: LABEL_HINTS.everywhere, unavailable: NO_LABEL_OF_ITS_OWN },
     },
+    zoneTitleRow(),
   ]
 }
 

@@ -876,6 +876,8 @@ const WAYS: AgentWayTable['ways'] = {
   'look.label.flat': { op: 'updateShape' },
   'look.label.drawing': { op: 'updateShape' },
   'look.label.drawing.all': { op: 'updateWhere' },
+  // The title of a zone on a tab: style.titleAs, "tab" to lay it, "corner" or null to take it off.
+  'look.zoneTitle.tab': { op: 'updateShape' },
   // The sign that the first line of one shape keeps: style.prompt, and null to take it off; the label follows in the same operation.
   'look.prompt.sign': { op: 'updateShape' },
   'look.prompt.none': { op: 'updateShape' },

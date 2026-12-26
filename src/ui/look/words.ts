@@ -98,6 +98,15 @@ export function labelsSayWithOwn(says: string, count: number): string {
   return says.endsWith('.') ? `${says} ${keepTheirOwn(count)}.` : `${says}; ${keepTheirOwn(count)}`
 }
 
+/** The title of the row that lays the title of each selected zone on a tab, and takes it off again. */
+export const ZONE_TITLE_ON_TAB = 'Zone title on a tab'
+
+/** The second line of that row. */
+export const ZONE_TITLE_HINT = 'A plate under the title of each selected zone; pick again to take it off'
+
+/** Why that row rests while a shape is selected. */
+export const NO_ZONE_SELECTED = 'Select a zone first'
+
 /** The title of each of the two rows of the prompt: the sign that the row lays, or None. */
 export const promptTitle = (prompt: string | undefined): string => `Prompt: ${prompt ?? 'None'}`
 

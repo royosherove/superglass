@@ -47,4 +47,4 @@ Every shape here but User has the same outline: person.
 - **Factory engineer** (`factory-engineer`): Someone who builds and tunes the factory itself: its skills, prompts, gates and budgets.
   - Also found by: platform harness devex.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

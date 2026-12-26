@@ -72,6 +72,12 @@ describe('the sentence and the exit code at the end of a run', () => {
 })
 
 describe('the files that the command names', () => {
+  /** The part of the public page of the packs that says how a shape is added. */
+  const addingAShape = (): string => {
+    const page = readFileSync(join(ROOT, 'builtin/README.md'), 'utf8')
+    return page.slice(page.indexOf('Adding a shape:'), page.indexOf('### Names and ids'))
+  }
+
   it('are there: each test that makes, each kept list, each text of the examples and each page', () => {
     const named = [...MAKERS, ...madeFiles()]
     expect(named.filter((path) => !existsSync(join(ROOT, path)))).toEqual([])
@@ -92,5 +98,26 @@ describe('the files that the command names', () => {
 
   it('are made by the one word of npm run', () => {
     expect(JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).scripts['packs:make']).toBe('node scripts/packs-make.mjs')
+  })
+
+  it('are made by the command that the page of adding a shape names, with what a run that changed nothing says and each exit code', () => {
+    const steps = addingAShape()
+    const [still, turned] = [whatChanged(WAS, WAS), whatChanged(WAS, { ...WAS, [ROWS]: 'kettle 99\n' })]
+    const codes = [exitCodeOf(still, false), exitCodeOf(turned, false), exitCodeOf(still, true)]
+    expect(steps).toContain('`npm run packs:make`')
+    expect(steps).toContain(sentenceOf(still))
+    expect(codes.filter((code) => !steps.includes(`\`${code}\``))).toEqual([])
+  })
+
+  it('are written by no run of one test with the flag that writes, in the words of a test that makes, of a made file or of the pages\' own source', () => {
+    const says = [...MAKERS, 'src/api/packPage.ts', ...madeFiles()]
+    expect(says.filter((path) => /npx vitest run \S+ -u/.test(readFileSync(join(ROOT, path), 'utf8')))).toEqual([])
+  })
+
+  it('are told apart from the files that a hand still types on that page, and each of those is there', () => {
+    const steps = addingAShape()
+    const typed = [...steps.slice(steps.indexOf('A shape of a cloud pack')).matchAll(/`((?:src|docs)\/[^`]+\.[a-z]+)`/g)].map(([, path]) => path)
+    expect(typed.length).toBeGreaterThan(0)
+    expect(typed.filter((path) => !existsSync(join(ROOT, path)) || madeFiles().includes(path))).toEqual([])
   })
 })

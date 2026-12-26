@@ -137,6 +137,15 @@ const UNDER_OLDER_SHAPES_IN_THE_FOURTH_SET_OF_GOOGLE_CLOUD: readonly (readonly s
   ['direct connect', 'aws-direct-connect', 'cloudflare-network-interconnect', 'gcp-cloud-interconnect'],
 ]
 
+/**
+ * Three typings that find Google Cloud VPN, a shape of the same set, with the older shapes that the search lists first and that shape right under them.
+ */
+const UNDER_OLDER_SHAPES_FOR_A_VPN_OF_GOOGLE_CLOUD: readonly (readonly string[])[] = [
+  ['vpn', 'aws-client-vpn', 'azure-vpn-gateway', 'gcp-cloud-vpn'],
+  ['tunnel', 'cloudflare-tunnel', 'azure-vpn-gateway', 'gcp-cloud-vpn'],
+  ['encrypted tunnel', 'aws-site-to-site-vpn', 'azure-vpn-gateway', 'gcp-cloud-vpn'],
+]
+
 describe('a search of the catalogue that finds a shape of a maker that came later', () => {
   it('lists first what it listed first before the shape came, and the shape right under it', () => {
     expect(LED_BEFORE.map(([typed]) => [typed, ...firstTwo(typed)])).toEqual(LED_BEFORE)
@@ -171,6 +180,16 @@ describe('a search of the catalogue that finds a shape of a maker that came late
   it('leads with Google Cloud Interconnect where the typing names its maker, and with the shape of Cloudflare where it names none', () => {
     expect(['gcp cloud interconnect', 'google cloud interconnect'].map((typed) => firstTwo(typed))).toEqual(Array(2).fill(['gcp-cloud-interconnect', 'cloudflare-network-interconnect']))
     expect(firstTwo('interconnect')[0]).toBe('cloudflare-network-interconnect')
+  })
+
+  it('lists Google Cloud VPN, a shape of the fourth set of Google Cloud services, under the older shapes that the search lists first', () => {
+    const listed = UNDER_OLDER_SHAPES_FOR_A_VPN_OF_GOOGLE_CLOUD.map(([typed, ...shapes]) => [typed, ...findConcepts(typed).slice(0, shapes.length).map((concept) => concept.id)])
+    expect(listed).toEqual(UNDER_OLDER_SHAPES_FOR_A_VPN_OF_GOOGLE_CLOUD)
+  })
+
+  it('leads with Google Cloud VPN where the typing names its maker or is its whole label, and with the older shapes where it says vpn alone', () => {
+    expect(['gcp cloud vpn', 'google cloud vpn'].map((typed) => firstTwo(typed))).toEqual(Array(2).fill(['gcp-cloud-vpn', 'gcp-cloud-run']))
+    expect([firstTwo('cloud vpn')[0], firstTwo('vpn')]).toEqual(['gcp-cloud-vpn', ['aws-client-vpn', 'azure-vpn-gateway']])
   })
 
   it('leads with a shape of that set where the typing names its maker, and with no shape of another maker that bears the same label', () => {

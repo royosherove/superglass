@@ -47,4 +47,4 @@ gateway, and the credential vault adds its secrets to them on the way out. For a
 - **Kill switch** (`kill-switch`): A way for a person to stop an agent, a branch or the whole line at once.
   - Outline: hexagon. Takes no part when a diagram runs. Also found by: halt abort emergency pause off.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

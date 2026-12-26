@@ -109,6 +109,23 @@ describe('glyphs', () => {
     expect([door[1].d, line[1].d]).toEqual(['M5.5 21v-3', 'M9 17h7v-6.2'])
   })
 
+  it('draws a sign of its own for a locked line between two networks: two rings on one level, a padlock ten units wide and ten high midway between them, and a line from each ring to the lock', () => {
+    expect(hasGlyph('custom:locked-line')).toBe(true)
+    const [left, right, body, shackle, lineIn, lineOut] = CUSTOM_GLYPHS['custom:locked-line']
+    expect([left[0], right[0], body[0], shackle[0], lineIn[0], lineOut[0]]).toEqual(['circle', 'circle', 'rect', 'path', 'path', 'path'])
+    expect([left[1].cy, right[1].cy, left[1].r, right[1].r, Number(left[1].cx) + Number(right[1].cx)]).toEqual(['15', '15', '2', '2', 24])
+    expect([Number(body[1].x) + Number(body[1].width) / 2, Number(body[1].y) + Number(body[1].height) / 2, body[1].width, body[1].height]).toEqual([12, 15, '10', '10'])
+    expect([shackle[1].d, lineIn[1].d, lineOut[1].d]).toEqual(['M9 10V7.5a3 3 0 0 1 6 0V10', 'M5 15h2', 'M17 15h2'])
+  })
+
+  it('draws a sign of its own for a secret that is kept: a sheet with a folded corner, and in it a keyhole with a round head over a foot that widens', () => {
+    expect(hasGlyph('custom:keyhole-sheet')).toBe(true)
+    const [sheet, fold, keyhole] = CUSTOM_GLYPHS['custom:keyhole-sheet']
+    expect([sheet[0], fold[0], keyhole[0]]).toEqual(['path', 'path', 'path'])
+    expect([sheet[1].d.startsWith('M14 3H7'), sheet[1].d.endsWith('V8Z'), fold[1].d]).toEqual([true, true, 'M14 3v5h5'])
+    expect([keyhole[1].d.endsWith('Z'), keyhole[1].d.match(/a/g)?.length, keyhole[1].d.includes('l.5 3.2h-3.2')]).toEqual([true, 1, true])
+  })
+
   it('copies no drawing of its own from the installed glyph library: no path of an own glyph longer than a short stroke is a path of an icon there', () => {
     const icons = fileURLToPath(new URL('../../node_modules/lucide-react/dist/esm/icons', import.meta.url))
     const theirs = new Set(readdirSync(icons).flatMap((file) => [...readFileSync(`${icons}/${file}`, 'utf8').matchAll(/\bd: "([^"]+)"/g)].map(([, d]) => d)))

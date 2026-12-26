@@ -785,6 +785,45 @@ test('a load that has something to say: with a kept drawing that cannot be read,
   expect(heldBack).toBeGreaterThan(0)
 })
 
+test('a load that has something to say, the folder’s script held back for longer than any message lives: after twelve seconds the start’s sentence of a kept drawing that cannot be read stands at the right of the place line in the first frame that holds the lines, as an error; no pop-up’s node was ever in the page, and the line’s region was told it once', async ({ page }) => {
+  const SAYS = /^The diagram kept in this browser is damaged and could not be opened, so it was set aside\./
+  await page.addInitScript(watchWhatIsSaid)
+  await page.addInitScript(() => {
+    window.localStorage.setItem('superglass.autosave.v1', '{ this is no drawing')
+    // The first frame that holds the place line: what stands at its right then.
+    const first = { right: null as string | null }
+    ;(window as unknown as { __first: typeof first }).__first = first
+    const look = (): void => {
+      const line = document.querySelector('[data-testid="lean-place"]')
+      if (line) first.right = line.querySelector('.lean-said__words')?.textContent ?? ''
+      else requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+  // Twelve seconds: the longest that the store keeps a message of any length.
+  let heldBack = 0
+  await page.route(/\.(js|ts|tsx)(\?.*)?$/, async (route) => {
+    const url = route.request().url()
+    const response = /\/assets\//.test(url) ? await route.fetch() : null
+    const folder = /\/src\/ui\/lean\/index\.ts/.test(url) || (response !== null && (await response.text()).includes(PLACE_SAYS.observe))
+    if (folder) {
+      heldBack += 1
+      await new Promise((resolve) => setTimeout(resolve, 12000))
+    }
+    return response ? route.fulfill({ response }) : route.continue()
+  })
+  const errors = await openApp(page, 'shell=lean&mode=2d')
+  expect(heldBack).toBeGreaterThan(0)
+  await expect(page.locator(PLACE)).toBeVisible()
+  await expect(page.locator(WORDS)).toHaveText(SAYS)
+  await expect(page.locator(SAID)).toHaveAttribute('data-tone', 'error')
+  expect(await page.evaluate(() => (window as unknown as { __first: { right: string | null } }).__first.right), 'in the first frame').toMatch(SAYS)
+  await expect(page.locator(WORDS)).toHaveText(/Menu, File, Download the diagram that could not be opened\.$/)
+  expect((await whatWasSaid(page)).popups, 'no pop-up’s node was ever in the page').toEqual([])
+  await expect.poll(() => toldOf(page, SAYS)).toEqual(['lean-said-alert'])
+  expect(errors).toEqual([])
+})
+
 test('a saying is new, then quiet: while new it wears a plate, the raised ground, and after its reading time the line’s own; an error keeps its plate; the same refusal said again once the store has let go of it wears the plate again; of two sayings in one turn the second stands and “Said earlier” wears 1', async ({ page }) => {
   const errors = await opened(page, LEAN)
   await expect(page.locator(PLACE)).toBeVisible()

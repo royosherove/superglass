@@ -57,6 +57,7 @@ import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { NAME_PLATE } from './NodeLabel'
+import { picturesOnTheirWay } from './imageTextures'
 import { closeStage, frame, mount, openStage, shape, show, state } from './ringStage.testkit'
 import { SHAPE_FACE, ShapeFace } from './ShapeFace'
 import { faceNotDrawn } from './shapeFaceSays'
@@ -195,6 +196,28 @@ describe('which shape wears its picture on the stage', () => {
     expect(face.raycast(new THREE.Raycaster(), [])).toBeNull()
     expect(face.position.y).toBeGreaterThan(height)
     expect(face.position.y).toBeLessThan(height + 0.05)
+  })
+})
+
+describe('the picture of a top that a stage still waits for', () => {
+  it('is awaited from the commit that lays its shape until the top draws it, once however many shapes wear it', async () => {
+    lay([{ id: 'tiled' }, { id: 'second' }])
+    mount(['tiled', 'second'])
+    expect(picturesOnTheirWay(state().scene)).toBe(true)
+    await frames()
+    expect([facesUnder(state().scene).length, picturesOnTheirWay(state().scene)]).toEqual([2, false])
+    show([])
+    expect(picturesOnTheirWay(state().scene)).toBe(false)
+  })
+
+  it.each([
+    ['is not here', { f1: AWAY }],
+    ['is no picture by its bytes', { f1: claimed('page.png', PAGE) }],
+  ])('is awaited by nobody where the picture %s: the shape shows its colour for good', async (_why, files) => {
+    lay([{ id: 'tiled' }], files)
+    mount(['tiled'])
+    await frames()
+    expect([facesUnder(state().scene).length, picturesOnTheirWay(state().scene)]).toEqual([0, false])
   })
 })
 
@@ -381,6 +404,15 @@ describe('the pictures that no shape draws: one sentence a stage', () => {
     const undrawn = undrawnLarge()
     expect(undrawn.length).toBe(8)
     expect(turns).toEqual([[several('8', LARGE[undrawn[0]].name)]])
+  })
+
+  it('24 large pictures: once the 16 are drawn nobody waits for the 8 that the stage gives no share', async () => {
+    loadLarge()
+    lay(largeShapes, largeFiles)
+    mount(largeShapes.map(({ id }) => id))
+    expect(picturesOnTheirWay(state().scene)).toBe(true)
+    await frames(80)
+    expect([undrawnLarge().length, picturesOnTheirWay(state().scene)]).toEqual([8, false])
   })
 
   it('a share that moves to the picture of a shape in hand: no sentence counts a picture that is then drawn', async () => {

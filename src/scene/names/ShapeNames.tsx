@@ -31,6 +31,7 @@ import { captionIsBare, selectionBarRead, setTextBoxes, stageBars, textBoxesOf }
 import { whichBeats } from '../factory/waitRules'
 import { signPlace } from '../factory/waitSource'
 import { GHOST_THRESHOLD, layerPresence } from '../layerDive'
+import { momentOf } from '../layerMotion/frameOfTheLoop'
 import { badgeDrawn, badgeSpot as chipSpot } from '../nodes/badgeLayout'
 import { signEndsAt, signSide } from '../cornerMarks/zoneSignRules'
 import { captionWidth, cornerTitle, faceLabelBox, nameTop, standingSize } from '../nodes/labelLayout'
@@ -45,7 +46,6 @@ import { framingIsAutomatic, stageBetweenSizes } from '../stage/Rig'
 import { nodeThroughSheets, nodeUnderFloor, pointUnderFloor } from '../stage/sheets/floorView'
 import { surfacesKey } from '../stage/sheets/surface'
 import type { SheetsUI } from '../stage/sheets/surface'
-import { wallClock } from '../stage/sheets/wallClock'
 import { useGraphicsEpoch } from '../stageSurface'
 import { barTopSeen } from './barTop'
 import { nameAsDrawn, nameCounts, namesForEverything, NOTHING_SAID, noteLines, noteNamesUnder, sayNamesArriving, smallName, smallNames, smallNamesEpoch, stackAsked } from './index'
@@ -686,7 +686,7 @@ function Names() {
   /** The choice of "Shapes show" as the last drawing found it, and the places the names had as it left Nothing (`choiceSeen`). */
   const chosen = useRef<ChoiceKept>(NO_CHOICE)
   const meshes = useRef<{ first: Mesh; second: Mesh } | null>(null)
-  /** The wall's clock as the frame callback of the drawing in hand read it: the one moment a shape on its way to another layer is asked of (`drawnBaseY`). */
+  /** The moment of the frame in hand on the wall's clock, as the stage's loop tells it: the one moment a shape on its way to another layer is asked of (`drawnBaseY`). */
   const wallAt = useRef(0)
   /**
    * What the stage stood like when a place was last kept from a name (`Named.bars`): once any of it changes,
@@ -1514,16 +1514,16 @@ function Names() {
     if (again) invalidate()
   }
 
-  useFrame((_state, delta) => {
+  useFrame((frame, delta) => {
     const root = group.current
     const layouts = meshes.current
     if (!root || !layouts) return
     // The seconds the drawing about to be made is handed: the names' clock is stepped by them as it is laid out.
     motion.current.last = Math.max(0, delta)
     motion.current.tick += motion.current.last
-    // One moment for the plates' pins and for both layouts of this drawing: a shape on its way to another layer
-    // stands at one height in all of them, and its name goes with its body.
-    wallAt.current = wallClock()
+    // One moment for the plates' pins and for both layouts of this drawing, the same that the sheets hand the
+    // courses: a shape on its way to another layer stands at one height in all of them, where its body is drawn.
+    wallAt.current = momentOf(frame)
     const ui = useUI.getState()
     const doc = diagramAsDrawn()
     const made = madeFor.current

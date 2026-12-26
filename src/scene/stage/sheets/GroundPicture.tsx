@@ -1,4 +1,4 @@
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { PlaneGeometry } from 'three'
 import type { Group, Mesh } from 'three'
@@ -8,7 +8,7 @@ import type { Rect2 } from '../../../model/geometry'
 import { canvasPictureFill, PICTURE_TILE } from '../../../model/pictureFill'
 import { useCanvasPicture } from '../../../remote/files'
 import { usePartOnStage } from '../../../store/shapeOnStage'
-import { AN_IMAGE_SHAPE, pixelsOnCard, usePicture, useRepeatingTwin } from '../../nodes/imageTextures'
+import { AN_IMAGE_SHAPE, pixelsOnCard, usePicture, usePictureComes, useRepeatingTwin } from '../../nodes/imageTextures'
 import { useCanvasPictureShare, useDrawingTurn } from '../../nodes/shapePictureShare'
 import { notify } from '../../overlay/notify'
 import { GRID_DROP } from './GridPlane'
@@ -62,7 +62,9 @@ function Tiles({ src, name, box, height, tile, within, onWeighed }: TilesProps) 
   useEffect(() => {
     if (unread) notify(fileWords.canvasNotDrawn(name, 'unread'))
   }, [unread, name])
-  const turn = useDrawingTurn(pixels !== null && pixels <= within ? pixels : null)
+  const fits = pixels !== null && pixels <= within
+  const turn = useDrawingTurn(fits ? pixels : null)
+  usePictureComes(useThree((state) => state.scene), picture.status === 'loading' || (fits && !turn))
   const twin = useRepeatingTwin(turn ? image : null)
   const tiles = image === null ? null : tilesOver(box, tile, image.aspect)
   useLayoutEffect(() => {
@@ -96,6 +98,8 @@ function HeldGround({ file, box, height, tile }: { file: DocFile; box: Rect2 | n
     if (says !== undefined) notify(says)
   }, [says])
   const { share, weighed } = useCanvasPictureShare(src, place)
+  // Until the stage has answered the share of a picture that it may draw, the canvas waits for it.
+  usePictureComes(useThree((state) => state.scene), src !== undefined && box !== null && share === null)
   const stands: GroundPicturePlace = { awaited: says === undefined && box !== null }
   return (
     <group ref={place} name={GROUND_PICTURE_PLACE} userData={stands}>

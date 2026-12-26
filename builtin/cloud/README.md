@@ -42,4 +42,4 @@ Every shape here has the same outline: zone, which holds other shapes.
 - **Private subnet** (`cloud-private-subnet`): A part of a virtual network that the internet cannot reach.
 - **Security group** (`cloud-security-group`): The machines and services that share one set of rules for what may connect to them.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

@@ -69,4 +69,4 @@ result in the artifact registry. A deploy pipeline goes on to deploy and release
 - **Datadog** (`datadog`): Metrics, logs and alarms on Datadog.
   - Outline: box.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

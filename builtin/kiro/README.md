@@ -41,4 +41,4 @@ Every shape here but Kiro Power has the same outline: box. Every shape here but 
 - **Kiro Power** (`kiro-power`): A Kiro Power: tools and know-how packaged together and loaded on demand.
   - Outline: rounded box. Category: Extensions.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

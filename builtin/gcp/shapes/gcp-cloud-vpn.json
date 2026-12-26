@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud VPN",
+  "label": "Cloud VPN",
+  "hint": "An encrypted tunnel between your own network and Google Cloud",
+  "like": "service",
+  "glyph": "custom:locked-line",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 5400
+}

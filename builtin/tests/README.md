@@ -49,4 +49,4 @@ Every shape here but Service twin has the same outline: rounded box. Every shape
 - **Service twin** (`service-twin`): A behavioural copy of an outside service, to test against safely.
   - Outline: cloud. Also found by: mock fake stub simulator digital.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

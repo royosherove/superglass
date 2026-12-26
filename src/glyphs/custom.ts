@@ -204,4 +204,19 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['path', { d: 'M5.5 21v-3' }],
     ['path', { d: 'M9 17h7v-6.2' }],
   ],
+  // Two rings, a padlock between them and a line from each ring to the middle of the lock: two networks joined by a line that is locked.
+  'custom:locked-line': [
+    ['circle', { cx: '3', cy: '15', r: '2' }],
+    ['circle', { cx: '21', cy: '15', r: '2' }],
+    ['rect', { x: '7', y: '10', width: '10', height: '10', rx: '2' }],
+    ['path', { d: 'M9 10V7.5a3 3 0 0 1 6 0V10' }],
+    ['path', { d: 'M5 15h2' }],
+    ['path', { d: 'M17 15h2' }],
+  ],
+  // A sheet with a folded corner and a keyhole in it, a round head over a foot that widens: what is written here is read only with a key.
+  'custom:keyhole-sheet': [
+    ['path', { d: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z' }],
+    ['path', { d: 'M14 3v5h5' }],
+    ['path', { d: 'M10.9 14.3a2 2 0 1 1 2.2 0l.5 3.2h-3.2Z' }],
+  ],
 }

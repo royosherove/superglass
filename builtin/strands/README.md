@@ -51,4 +51,4 @@ in a Strands Shell. A Strands Decider routes and scores work. Strands Evals chec
 - **Strands Box** (`strands-box`): A Strands sandbox that limits the files, programs, websites and credentials an agent can reach.
   - Outline: zone, which holds other shapes. Category: Tools.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

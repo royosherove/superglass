@@ -299,8 +299,9 @@ describe('a try keeps nothing', () => {
 
 describe('the contract a tool answers is the document\'s', () => {
   const page = readFileSync(new URL('../../docs/extensions.md', import.meta.url), 'utf8')
+  const marksOf = (kind: string): [start: string, end: string] => [`<!-- contract:${kind}:start -->`, `<!-- contract:${kind}:end -->`]
   const sectionOf = (kind: string): string | null => {
-    const [start, end] = [`<!-- contract:${kind}:start -->`, `<!-- contract:${kind}:end -->`]
+    const [start, end] = marksOf(kind)
     const from = page.indexOf(start)
     const to = page.indexOf(end)
     return from < 0 || to < from ? null : page.slice(from + start.length, to).trim()
@@ -315,12 +316,18 @@ describe('the contract a tool answers is the document\'s', () => {
     }
   })
 
-  it('a section is the text the tool answers', async () => {
+  it('the page holds, between the marks of each kind, the text the tool answers', async () => {
+    let made = page
+    const behind: string[] = []
     for (const kind of kinds()) {
-      const section = sectionOf(kind.id)
-      if (section === null) continue
-      expect(section, `docs/extensions.md is behind the contract of "${kind.id}": lay what "superglass extension contract ${kind.id}" prints between its marks`).toBe(await contractOf(kind.id))
+      const [section, text] = [sectionOf(kind.id), await contractOf(kind.id)]
+      if (section === null || text === null || section === text) continue
+      behind.push(`"${kind.id}"`)
+      const [start, end] = marksOf(kind.id)
+      made = `${made.slice(0, made.indexOf(start) + start.length)}\n${text}\n${made.slice(made.indexOf(end))}`
     }
+    const says = `docs/extensions.md is behind the contract of ${behind.join(', ')}: "npm run packs:make" lays what "superglass extension contract <kind>" prints between its marks. Read the difference before you commit it.`
+    await expect(made, says).toMatchFileSnapshot('../../docs/extensions.md')
   })
 
   it('a section ends with ONE example, the one its kind chooses, and that example passes the kind\'s check', () => {

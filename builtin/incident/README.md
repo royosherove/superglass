@@ -44,4 +44,4 @@ Every shape here but Response phase has the same outline: its own picture.
 - **Evidence** (`incident-evidence`): Something kept as proof of what happened.
   - Takes no part when a diagram runs.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

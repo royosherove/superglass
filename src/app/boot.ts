@@ -27,6 +27,7 @@ import { fetchLeanInUse } from './leanFolder'
 import { FACTORY_LENSES, isAddedView, isBuiltInView, useUI, withView } from '../store/uiStore'
 import type { FactoryLens } from '../store/uiStore'
 import { honourStartViews } from '../ui/canvas/startView'
+import { startSpeaks } from '../ui/chrome/leanStands'
 import { turnOnce } from '../ui/canvas/turnsOnce'
 import { tabForAgent } from '../ui/docTabs/agentTab'
 import { showInTab } from '../ui/docTabs/linked'
@@ -124,6 +125,8 @@ export function boot(): void {
   // is gathered here, before a drawing is chosen: the simple UI is this browser's own where the page would start
   // in it with no word of the address.
   const page = { simpleIsOwn: shellAtStart(null, keptNothing) === 'lean', address: params }
+  // What the start says from here on is kept for the simple UI's line until the interface is read, further down.
+  const interfaceIsRead = startSpeaks()
   initPersistence(page)
   // Automation (ARCHITECTURE §4.11): when the page is served by the local Superglass server, ?doc=<id> opens that
   // workspace diagram and keeps it in step with its file. Does nothing on plain static hosting. A browser that
@@ -169,6 +172,7 @@ export function boot(): void {
   // A practice session answers for the browser's storage and keeps nothing: it is no first run, and in the classic UI.
   const practice = inPractice()
   startShell(practice ? null : params.get('shell'), keptNothing && !practice)
+  interfaceIsRead()
   openLeanInterface({ app, view: params.get('view') })
   layLeanRoom()
   fetchLeanInUse()

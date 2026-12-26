@@ -10,6 +10,7 @@ import { stageFrame } from '../factory/frame'
 import { seenAcross } from '../names/nameRules'
 import type { LabelBox } from '../nodes/labelLayout'
 import { isTurned, labelHeading, textFacing } from '../nodes/labelView'
+import { usePictureComes } from '../nodes/imageTextures'
 import { LabelText } from '../nodes/NodeLabel'
 import type { LaidOutText } from '../nodes/NodeLabel'
 import { fontVariant, lineHeightOf } from '../nodes/textFit'
@@ -279,6 +280,8 @@ export function NoteDocPage({ rows, room, style, color, opacity, turn, nodeId }:
   // out of sight or thin, and until the count has answered: said only by a page that has a picture.
   const [loads, setLoads] = useState<number | null>(null)
   const askedForPictures = useRef(false)
+  // Whether the page, in its last frame, asked for no picture: it was out of sight or thin. Not known before its first frame.
+  const [asksNone, setAsksNone] = useState(false)
 
   // What the drawn rows said of their heights, for these rows set this way: other rows, another width or another
   // cut of the font begin from the tables again.
@@ -310,6 +313,8 @@ export function NoteDocPage({ rows, room, style, color, opacity, turn, nodeId }:
   const pictures = useMemo(() => pictureAt.filter((at) => at >= 0).length, [pictureAt])
   // The pictures that the count left out of a near page are bare plates: a picture taken of the stage is told how many.
   useLeavesBare(nodeId, loads === null ? 0 : pictures - loads)
+  // A page with pictures that has not been drawn yet, or has asked the count and is not answered: its pictures come.
+  usePictureComes(stage, pictures > 0 && loads === null && !asksNone)
   // A page that is gone, or whose rows have other pieces or none, asks for nothing until it is drawn again.
   useEffect(() => () => shares.release(turner), [shares, counts])
   // A page that lays other pictures keeps its share until the count has answered what it asks then: no picture is
@@ -337,6 +342,7 @@ export function NoteDocPage({ rows, room, style, color, opacity, turn, nodeId }:
       // The count answers a page in the frame after it first asked: until then the page loads nothing.
       const answered = stays && askedForPictures.current
       askedForPictures.current = stays
+      if (asksNone === stays) setAsksNone(!stays)
       if (pictureCount.claim(turner, stays ? { ...where, count: pictures, weight: 1 } : null)) invalidate()
       const loadsNow = answered ? pictureCount.shareOf(turner) : stays ? loads : null
       if (loadsNow !== loads) setLoads(loadsNow)

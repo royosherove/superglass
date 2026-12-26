@@ -17,7 +17,7 @@ import { NAME, TECH } from '../name.mjs'
  */
 
 /** The one command that writes every page anew from the packs' files. */
-export const WRITES_THE_PAGES = 'npx vitest run src/api/packPages.test.ts -u'
+export const WRITES_THE_PAGES = 'npm run packs:make'
 
 /** The interface's words that a page says. This folder may not read the interface: a test under src/ui holds each to the place that says it on the screen. */
 export const PAGE_SAYS = { library: 'Library', iconSet: 'Icon set' } as const

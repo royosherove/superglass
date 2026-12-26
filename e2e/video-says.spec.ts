@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { RECORD, RECORD_CORNER, SAVE, STOP, VIDEO_HOLDS } from '../src/ui/record/recordWords.ts'
+import { TEXT_STEPS, USUAL } from '../src/ui/settings/textSizeChoice.ts'
 import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
 
@@ -15,7 +16,8 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * window and under the last tick, no wider than the panel, and the panel does not scroll down. And in that page
  * of 520 px every choice of the size stands whole inside the panel and nothing in the window scrolls sideways:
  * with these takes, and with a take that offers the three ticks of the longest hints, As recorded and Full HD,
- * where the panel may scroll down and its last word is reached by that scroll.
+ * at each size of the interface text, where the panel may scroll down and its last word is reached by that
+ * scroll.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -25,6 +27,9 @@ const corner = (page: Page) => page.getByRole('group', { name: RECORD_CORNER, ex
 const reads = async (page: Page) => (await page.locator('.record-corner button').allTextContents()).map((words) => words.replace(/\d+:\d\d$/, ''))
 const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Interface', exact: true }).getByRole('tab', { name, exact: true })
 const exportWindow = (page: Page) => page.getByRole('dialog', { name: 'Export', exact: true })
+const sizeChoice = (page: Page, name: string) => exportWindow(page).getByRole('radio', { name, exact: true })
+/** The size of the interface text in use, as the page says it. */
+const textStep = (page: Page) => page.evaluate(() => document.documentElement.getAttribute('data-text-size') ?? '100')
 
 /** What the corner reads while a take is held after Stop. */
 let HELD: string[] = []
@@ -147,35 +152,43 @@ for (const theme of ['dark', 'light']) {
     })
   }
 
-  test(`In a page of 520 px both sizes stand whole inside the panel and nothing scrolls sideways with the three ticks of the longest hints, As recorded and Full HD, and a scroll down reaches the last word (${theme})`, async ({ page }) => {
+  test(`In a page of 520 px, at each size of the interface text, both sizes stand whole inside the panel and nothing scrolls sideways with the three ticks of the longest hints, As recorded and Full HD, and a scroll down reaches the last word (${theme})`, async ({ page }) => {
     const errors = await openApp(page, `${PHASED}&theme=${theme}`)
     await viewAtRest(page)
     await page.evaluate(() => window.__app.useDoc.getState().updateSettings({ showGrid: true }))
     await recorded(page, ontoShape)
     await page.setViewportSize({ width: 520, height: 720 })
     await corner(page).getByRole('button', { name: SAVE }).click()
-    await expect(exportWindow(page).getByRole('radio', { name: 'As recorded', exact: true })).toBeChecked()
+    await expect(sizeChoice(page, 'As recorded')).toBeChecked()
 
-    const asRecorded = await measured(page)
-    expect(asRecorded.ticks).toEqual(['Pointer', 'Handles and grid', 'Phase name and commands'])
-    expect([sizesInPanel(asRecorded), asRecorded.sideways]).toEqual([BOTH_SIZES_IN, []])
+    for (const { step } of TEXT_STEPS) {
+      if (step !== USUAL.step) await page.evaluate(() => window.__app.runCommand('settings.textLarger'))
+      expect(await textStep(page)).toBe(step)
 
-    // Full HD is in sight: a real press reaches it, and its hint comes under the switch.
-    await exportWindow(page).getByRole('radio', { name: 'Full HD', exact: true }).click()
-    await expect(exportWindow(page).getByRole('radio', { name: 'Full HD', exact: true })).toBeChecked()
-    const fullHd = await measured(page)
-    expect([sizesInPanel(fullHd), fullHd.sideways, fullHd.words]).toEqual([BOTH_SIZES_IN, [], VIDEO_HOLDS.everyTick])
+      await sizeChoice(page, 'As recorded').click()
+      await expect(sizeChoice(page, 'As recorded')).toBeChecked()
+      const asRecorded = await measured(page)
+      expect(asRecorded.ticks).toEqual(['Pointer', 'Handles and grid', 'Phase name and commands'])
+      expect([sizesInPanel(asRecorded), asRecorded.sideways], `as recorded, text at ${step}`).toEqual([BOTH_SIZES_IN, []])
 
-    const look = process.env.VIDEO_SAYS_LOOK
-    if (look) {
-      await page.screenshot({ path: join(look, `longest-full-hd-${theme}.png`) })
-      writeFileSync(join(look, `longest-full-hd-${theme}.json`), JSON.stringify({ asRecorded, fullHd }, null, 1))
+      // Full HD is in sight: a real press reaches it, and its hint comes under the switch.
+      await sizeChoice(page, 'Full HD').click()
+      await expect(sizeChoice(page, 'Full HD')).toBeChecked()
+      const fullHd = await measured(page)
+      expect([sizesInPanel(fullHd), fullHd.sideways, fullHd.words], `Full HD, text at ${step}`).toEqual([BOTH_SIZES_IN, [], VIDEO_HOLDS.everyTick])
+
+      const look = process.env.VIDEO_SAYS_LOOK
+      if (look) {
+        await exportWindow(page).locator('.xd__options').evaluate((panel) => panel.scrollTo(0, 0))
+        await page.screenshot({ path: join(look, `longest-full-hd-${step}-${theme}.png`) })
+        writeFileSync(join(look, `longest-full-hd-${step}-${theme}.json`), JSON.stringify({ asRecorded, fullHd }, null, 1))
+      }
+
+      // Where the panel has to scroll down, the scroll brings the last word inside it.
+      await exportWindow(page).locator('.xd__options').evaluate((panel) => panel.scrollTo(0, panel.scrollHeight))
+      const atEnd = await measured(page)
+      expect(atEnd.said.bottom, `the last word, text at ${step}`).toBeLessThanOrEqual(atEnd.panel.bottom)
     }
-
-    // Where the panel has to scroll down, the scroll brings the last word inside it.
-    await exportWindow(page).locator('.xd__options').evaluate((panel) => panel.scrollTo(0, panel.scrollHeight))
-    const atEnd = await measured(page)
-    expect(atEnd.said.bottom).toBeLessThanOrEqual(atEnd.panel.bottom)
     expect(errors).toEqual([])
   })
 }

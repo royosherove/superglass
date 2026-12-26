@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { Clock } from 'three'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nodeBaseY } from '../../model/geometry'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { loadSample } from '../../samples/index'
 import { layerChanges } from '../layerMotion/changes'
-import { beginLayerMotion, layerMotionFrame, resetLayerMotion, TRAVEL_MS } from '../layerMotion/motion'
+import { layerMotionFrameOfTheLoop, momentOf } from '../layerMotion/frameOfTheLoop'
+import { beginLayerMotion, layerMotionFrame, nodeRise, resetLayerMotion, TRAVEL_MS } from '../layerMotion/motion'
 import drawing from './ShapeNames.tsx?raw'
 import { drawnBaseY } from './travelling'
 
@@ -75,6 +77,53 @@ describe('the height a readable name is laid out and pinned at', () => {
   })
 })
 
+/** From the head of one frame to the head of the next, in ms, where nothing holds the page's thread longer. */
+const FRAME_MS = 1000 / 60
+
+/**
+ * A send drawn frame by frame as a loop that runs by itself draws it, by one wall's clock that is moved by hand:
+ * the loop reads the clock, the sheets take their turn (there the body's moment is told), `heldFor(frame)` ms
+ * pass, the names take theirs. Answers the farthest the name stood from its body, in units of the diagram.
+ */
+function farthestFromItsBody(heldFor: (frame: number) => number): number {
+  let wall = 1000
+  vi.spyOn(performance, 'now').mockImplementation(() => wall)
+  const { before, after, shape } = sentUp()
+  const clock = new Clock()
+  clock.start()
+  const loop = { clock, frameloop: 'demand' } as const
+  beginLayerMotion(layerChanges(before, after))
+
+  let farthest = 0
+  let travelled = 0
+  for (let frame = 0, drawing = true; drawing; frame++) {
+    wall += FRAME_MS
+    drawing = layerMotionFrameOfTheLoop(loop, clock.getDelta())
+    const body = nodeBaseY(after, shape) + nodeRise(shape.id)
+    wall += heldFor(frame)
+    farthest = Math.max(farthest, Math.abs(drawnBaseY(after, shape, momentOf(loop)) - body))
+    travelled = Math.max(travelled, Math.abs(nodeRise(shape.id)))
+  }
+  if (travelled === 0) throw new Error('the shape was never drawn on its way')
+  return farthest
+}
+
+describe('the name of a shape on its way, in a drawing of a loop that runs by itself', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    resetLayerMotion()
+  })
+
+  it.each([
+    ['nothing', () => 0],
+    ['6 ms in the twelfth frame', (frame: number) => (frame === 11 ? 6 : 0)],
+    ['40 ms in the first frame', (frame: number) => (frame === 0 ? 40 : 0)],
+    ['another while in every frame', (frame: number) => (frame * 7) % 12],
+  ])("stands at its body in every frame, with %s between the sheets' turn and the names'", (_held, heldFor) => {
+    expect(farthestFromItsBody(heldFor)).toBeLessThan(1e-6)
+  })
+})
+
 describe('the drawing reads that height wherever it asks how high a shape stands, each reading held by its text', () => {
   it('lays a name out by it: the shape as it is seen, where its name lies and where its plate is pinned', () => {
     expect(drawing).toMatch(/\n      const base = drawnBaseY\(doc, node, wallAt\.current\)\n      bases\.set\(id, base\)\n/)
@@ -89,8 +138,9 @@ describe('the drawing reads that height wherever it asks how high a shape stands
     expect(drawing).not.toMatch(/nodeBaseY/)
   })
 
-  it('reads the wall’s clock once for a drawing, in the frame callback: the plate and both layouts ask of one moment', () => {
-    expect(drawing).toMatch(/\n    motion\.current\.tick \+= motion\.current\.last\n(?: *\/\/[^\n]*\n)+    wallAt\.current = wallClock\(\)\n/)
-    expect(drawing.match(/wallClock\(\)/g)).toHaveLength(1)
+  it('takes the moment of the frame from the stage’s loop once for a drawing, in the frame callback: the plate and both layouts ask of one moment', () => {
+    expect(drawing).toMatch(/\n    motion\.current\.tick \+= motion\.current\.last\n(?: *\/\/[^\n]*\n)+    wallAt\.current = momentOf\(frame\)\n/)
+    expect(drawing.match(/momentOf\(/g)).toHaveLength(1)
+    expect(drawing).not.toMatch(/wallClock/)
   })
 })

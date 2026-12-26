@@ -85,4 +85,4 @@ Every shape here but Agent runtime has the same outline: cloud.
   - OpenAI dots is the always-on agent that OpenAI calls a dot: it has its own cloud computer and works toward your goals in the apps you connect. You reach
     your dot in ChatGPT or Slack. Its maker's page: https://openai.com/index/introducing-dots/
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

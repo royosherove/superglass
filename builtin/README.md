@@ -68,7 +68,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   and custom agents.
 - [Flow](flow/README.md) (`flow`, 8 shapes): Shapes for any process: steps by people, systems, automation or an AI agent, a decision, a result and a linked
   diagram.
-- [Google Cloud services](gcp/README.md) (`gcp`, 28 shapes): Google Cloud's services as shapes drawn by Superglass: code, data, tasks, schedules, steps and what
+- [Google Cloud services](gcp/README.md) (`gcp`, 29 shapes): Google Cloud's services as shapes drawn by Superglass: code, data, tasks, schedules, steps and what
   stands in front.
 - [Harnesses](harnesses/README.md) (`harnesses`, 13 shapes): The programs that an agent runs in: named products for the terminal, the desktop and the editor,
   and general ones.
@@ -208,20 +208,42 @@ picture. `npx vitest run src/art/check.test.ts` holds each such file to these ru
 
 Adding a shape:
 
+Decide these first. No command decides them for you:
+
+- Its `name`, as its maker writes it today, and an id that nothing else has ([Names and ids](#names-and-ids)).
+- What it is `like`: the shape it runs as. That also sets its family in the Library.
+- Its sign (`glyph`): one that says what the shape is, and that no other shape wears.
+- Its `hint`, `label` and `words`. The search reads every word, so each can change which shape comes first.
+- Its place (`order`) among the shapes that a search finds together.
+- For a cloud service, its twin: the AWS service that does the same job, if there is one.
+
+Then:
+
 1. Write `builtin/<pack>/shapes/<id>.json`, in a folder that is here or in a new one with its own
-   `superglass-pack.json`. The catalogue is these files and nothing else: no shape is written in the code.
-   `node scripts/shape-files.mjs` writes every file in the form the others have. Add `--into <folder>` to
-   write them into that folder instead and see which files would change.
-2. `npm run dev`, then "/" and the shape's name: it stands in the list. How it is drawn while no icon set has a
+   `superglass-pack.json`. `node scripts/shape-files.mjs` writes every file in the form the others have. Add
+   `--into <folder>` to write them into that folder instead and see which files would change.
+2. `npm run shape:owes` reads the new file and writes nothing. It says what the app takes from the file, which
+   shape already wears its sign, what its name finds today, which AWS services run the same way, and which
+   files a command will write and which you still type. Put `SHAPE_TWIN=<an AWS service's id or name>` in
+   front and it also says whether that twin runs the same way.
+3. `npm run dev`, then "/" and the shape's name: it stands in the list. How it is drawn while no icon set has a
    picture for it is under [What a set does](#what-a-set-does).
-3. `npx vitest run src/packs src/model`: the id and the name of every shape are kept as files,
-   `src/model/kept/shape-ids.txt` and `shape-names.txt`. A new shape adds a line to each on purpose, and the
-   failing test names the command that writes it. Read the difference before you commit it.
-4. `npx vitest run src/api/packPages.test.ts -u` writes the pack's `README.md`, the list under
-   [The packs](#the-packs) and the page of each icon set that draws the shape, from the files. Read the
-   difference before you commit it.
+4. `npm run packs:make` writes every file that is made from the shapes' files: the pack's `README.md`, the list
+   under [The packs](#the-packs), the page of each icon set, the kept lists of ids, names and pictures, the
+   kept texts of the examples, and the count of shapes that `docs/extensions.md` says. It ends with one sentence, such as "No made file changed." Its exit code
+   is `0` when nothing changed or lines were only added, `1` when a line of an older shape changed, went or
+   moved, or an example other than `factory-pack` changed (the sentence names each: read the difference before
+   you commit it), and `2` when a test that makes the files failed.
 5. Read the pack's `about`, `use` and `together` again and change what the new shape makes untrue: they are
    written by hand.
+
+A shape of a cloud pack (`azure`, `cloudflare`, `gcp`) also needs a row or a count typed by hand in each of
+these files: `src/art/signs.json`, `src/art/wears.ts`, `src/art/wears.test.ts`, `src/art/fallback.test.ts`,
+`src/model/productShapes.ts`, `src/testing/makerPacks.ts`, `src/commands/palette/makerPacksWalks.ts`,
+`src/commands/palette/laterSetsStand.test.ts`, `src/model/makerSets.test.ts`, `src/model/arrivals.test.ts`,
+`src/api/makerLabelsListed.test.ts` and, where its family is one of the left bar's,
+`src/ui/rail/families.test.ts` and `src/ui/toolHelp/words.test.ts`. In each, find the pack's newest shape and do
+the same for yours.
 
 ### Names and ids
 
@@ -337,8 +359,7 @@ nothing): it draws each picture of `pictograms` again with the app's pen. Its `G
    `node scripts/art-sheet.mjs builtin/<id>/iconSet --out tmp/<id>.png` draws them all on one sheet, as the app
    draws them.
 4. `npx vitest run src/art src/extend/icons`: the tests name the sets the app ships and hold each to the check an
-   added set passes (`src/art/check.test.ts`). The sets in their order and the id of every picture are kept as
-   files in `src/art/kept/`; a new set changes them on purpose, and `npx vitest run src/art/kept.test.ts -u`
-   writes them anew. Read the difference before you commit it.
-5. `npx vitest run src/api/packPages.test.ts -u` writes the set's `README.md` and its line under
-   [The packs](#the-packs). Read the difference before you commit it.
+   added set passes (`src/art/check.test.ts`).
+5. `npm run packs:make` writes the set's `README.md`, its line under [The packs](#the-packs), and the sets in
+   their order and the id of every picture, which are kept as files in `src/art/kept/`. A new set changes
+   them on purpose. Read the difference before you commit it.

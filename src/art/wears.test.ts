@@ -246,6 +246,7 @@ describe('a concept that not every set has drawn yet', () => {
       'gcp-apigee wears gateway',
       'gcp-cloud-armor wears egress-gateway',
       'gcp-cloud-interconnect wears service',
+      'gcp-cloud-vpn wears service',
     ])
     const inFolders = builtInFolderConcepts().map((concept) => concept.id)
     for (const concept of WEARERS) {

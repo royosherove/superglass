@@ -186,11 +186,29 @@ export interface HeardEarly extends Toast {
 const EARLY_KEPT = 20
 let early: HeardEarly[] = []
 
+/** True while the page's start speaks and has not read which interface is in use: the ear cannot know yet whose the words are, and keeps them. */
+let startUnread = false
+
+/**
+ * The page's start calls this before it speaks, and calls what it is handed once it has read which interface is
+ * in use. What the ear kept meanwhile stays for the simple UI's hearer, however long its folder takes and
+ * whatever the store's timer does with the message; in the classic UI it is let go at that instant, where the
+ * pop-ups show it.
+ */
+export function startSpeaks(): () => void {
+  startUnread = true
+  return () => {
+    startUnread = false
+    if (!leanInUse()) early = []
+  }
+}
+
 // A page that loads in the simple UI is not drawn until the folder has come, and the page's start speaks
-// before that: what is said meanwhile is kept for the folder's hearer. At no other time: in a page in the
-// classic UI this returns at its first condition.
+// before that, part of it before it has read which interface is in use: what is said meanwhile is kept for the
+// folder's hearer. At no other time: in a page in the classic UI whose start has read the interface this
+// returns at its first condition.
 useUI.subscribe((state, before) => {
-  if (!leanInUse() || came || state.toasts === before.toasts) return
+  if (!(startUnread || leanInUse()) || came || state.toasts === before.toasts) return
   const now = Date.now()
   const logged = popupsLogStands()
   // Once each: where a listener speaks inside a change of the store, the later listeners are told of its message twice.
@@ -267,6 +285,7 @@ export function asWhereNoFolderCame(): void {
   failed.tool = false
   failed.pressed = false
   early = []
+  startUnread = false
   for (const door of Object.keys(doors) as (keyof Doors)[]) delete doors[door]
   tell()
 }

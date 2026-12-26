@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Makes every file that is made from the files of the packs, in one run, and says what changed.
 //
-//   npm run packs:make                     writes the pages of the packs, the kept lists and the texts of the examples
+//   npm run packs:make                     writes the pages of the packs, the kept lists, the texts of the examples and the contracts of docs/extensions.md
 //   npm run packs:make -- --maxWorkers=4   what stands after `--` goes to vitest
 //
 // The files are made by the tests that hold them (MAKERS), run once with the flag that writes. The command reads
@@ -21,6 +21,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 /** The tests that hold a made file: run with the flag that writes, each writes its files anew. */
 export const MAKERS = [
   'src/api/packPages.test.ts',
+  'src/api/extensions.test.ts',
   'src/model/kept.test.ts',
   'src/art/kept.test.ts',
   'src/extend/packs/shippedSmallFiles.test.ts',
@@ -56,8 +57,8 @@ export const EXAMPLE_TEXTS = [
 /** The example that holds every shape of a family of the factory: a new shape may turn its lines and no others. */
 export const EVERY_SHAPE_EXAMPLE = 'factory-pack'
 
-/** Made files that are neither a list of shapes nor a text of the examples: written and counted. */
-const OTHER_MADE = ['builtin/README.md', 'src/art/kept/icon-sets.json', 'src/extend/packs/shippedSmallFiles.kept.txt']
+/** Made files that are neither a list of shapes nor a text of the examples: written and counted. Of docs/extensions.md the contracts between its marks are made. */
+const OTHER_MADE = ['builtin/README.md', 'docs/extensions.md', 'src/art/kept/icon-sets.json', 'src/extend/packs/shippedSmallFiles.kept.txt']
 
 /** Every made file of a checkout, as paths from its root: the page of each folder of builtin/ among them. */
 export function madeFiles(root = ROOT) {

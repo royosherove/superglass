@@ -131,12 +131,14 @@ export function startHearer(): void {
   // A hearer that starts later, with the first switch to the simple UI, finds the page begun: its server answered and nothing is loading.
   const workspace = useRemote.getState()
   beginsOn = !workspace.connected || workspace.state === 'loading' ? new URLSearchParams(window.location.search).get('doc') : null
-  // What the ear kept, and what the store still holds besides: the page's start speaks before the choice of the
-  // interface is read (a kept drawing that could not be opened), so the ear, which keeps only while the simple
-  // UI is in use, has nothing of that. Each is heard as a pop-up's; the crossing that follows brings the newest
-  // that still stands to the line's right.
-  const kept = takeHeardEarly()
-  const stillHeld = useUI.getState().toasts.filter((toast) => !kept.some((early) => early.id === toast.id)).map((toast) => ({ ...toast, at: Date.now(), logged: popupsLogStands() }))
+  // What the ear kept, and what the store still holds besides. The ear has what the page's start said from its
+  // first word (a kept drawing that could not be opened), also where the store has let go of it by now. One that
+  // no pop-ups' list was in the page to show was never in sight: its reading time begins here, as the line comes
+  // into the page. Each is heard as a pop-up's; the crossing that follows brings the newest that still stands to
+  // the line's right.
+  const startedAt = Date.now()
+  const kept = takeHeardEarly().map((early) => (early.logged ? early : { ...early, at: startedAt }))
+  const stillHeld = useUI.getState().toasts.filter((toast) => !kept.some((early) => early.id === toast.id)).map((toast) => ({ ...toast, at: startedAt, logged: popupsLogStands() }))
   for (const early of [...kept, ...stillHeld].sort((a, b) => a.id - b.id)) hear(early, early.at, false, early.logged)
 
   useUI.subscribe((state, before) => {

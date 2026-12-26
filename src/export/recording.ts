@@ -251,10 +251,12 @@ export interface FilmHears extends Partial<TakeFilmChoice> {
 const NAMES_PATIENCE = 600
 
 /**
- * How a picture of a film waits for the pictures of the shapes that came in it: it looks every `step`
- * milliseconds, `looks` times at the most, which is three seconds.
+ * How a picture of a film waits for the pictures of the stage that came in it: it looks every `step`
+ * milliseconds, `looks` times at the most, which is three seconds. At each look `passes` seconds of the time of
+ * the stage pass: a stage begins to draw few heavy pictures in one moment of its time, and the next has its
+ * turn in a later one. A data flow moves by no pixel in all the looks together.
  */
-const PICTURES_PATIENCE = { step: 30, looks: 100 } as const
+const PICTURES_PATIENCE = { step: 30, looks: 100, passes: 1e-6 } as const
 
 /** What a plan says of a camera that moves, in degrees; the sink of a GIF reads it to know that the first picture does not hold every colour. */
 const CAMERA_MOVES = 1
@@ -365,7 +367,7 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
               }
               await new Promise((resolve) => setTimeout(resolve, PICTURES_PATIENCE.step))
               over.signal.throwIfAborted()
-              stage.render(0)
+              stage.render(PICTURES_PATIENCE.passes)
               await video.breathe()
               over.signal.throwIfAborted()
             }

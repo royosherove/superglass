@@ -57,4 +57,4 @@ gate before accept and the deploy gate before release. Add a slot wherever a pro
 - **Production action gate** (`abstract-gate-production-action`): Decides whether an agent may act on a running system: roll back, restart or flip a flag.
   - Outline: diamond. Label: Ops gate. Also found by: runbook rollback flag incident on-call mitigation operate.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

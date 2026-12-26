@@ -50,4 +50,4 @@ Every shape here but Session has the same outline: ellipse.
 - **Ask a person** (`ask-person`): The agent raises a question or an approval request and waits.
   - Also found by: escalate.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

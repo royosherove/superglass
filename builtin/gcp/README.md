@@ -7,7 +7,7 @@ Google Cloud's services as shapes drawn by Superglass: code, data, tasks, schedu
 **How the shapes go together.** A request comes through Cloud DNS, Cloud Load Balancing and Cloud CDN to Cloud Run, Kubernetes Engine or Compute Engine. The
 code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. BigQuery holds data for reports.
 
-- Pack `gcp`: 28 shapes, in the categories Triggers (`superglass catalogue --group Triggers`), Workflows (`--group Workflows`), Environments
+- Pack `gcp`: 29 shapes, in the categories Triggers (`superglass catalogue --group Triggers`), Workflows (`--group Workflows`), Environments
   (`--group Environments`), Access and safety (`--group "Access and safety"`), Flow (`--group Flow`) and Architecture (`--group Architecture`). `--group` lists
   a whole category, from every pack.
 - In the simple UI: the button "Shape…", under Google Cloud services.
@@ -91,8 +91,10 @@ code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. 
   - Outline: hexagon. Category: Access and safety. Label: Cloud Armor. Ends as allowed or denied when a diagram runs. Also found by: gcp.
 - **Google Cloud Interconnect** (`gcp-cloud-interconnect`): A direct line between your own network and Google Cloud.
   - Outline: rounded box. Category: Architecture. Label: Cloud Interconnect. Also found by: gcp.
+- **Google Cloud VPN** (`gcp-cloud-vpn`): An encrypted tunnel between your own network and Google Cloud.
+  - Outline: rounded box. Category: Architecture. Label: Cloud VPN. Also found by: gcp.
 
 Google Cloud and the names of its services are trademarks of Google. The shapes in this pack are Superglass's own drawings, not Google's icons. Superglass is
 not affiliated with Google or endorsed by it.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

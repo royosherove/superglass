@@ -43,4 +43,4 @@ the work one way or another, and a result ends it. The diagram shape opens anoth
 - **Diagram** (`linked-diagram`): Links to another diagram of this workspace and opens it in a tab.
   - Outline: sticky note.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

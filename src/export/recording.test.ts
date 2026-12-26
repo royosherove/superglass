@@ -60,6 +60,8 @@ const made = vi.hoisted(() => ({
   /** The packets of the data flow on the stage at each frame that was kept. */
   packets: [] as FlowPacket[][],
   renders: 0,
+  /** The seconds that the stage was told to let pass at each drawing. */
+  passed: [] as number[],
   /** Whether the store said, at each picture that the stage drew, that the film shows the tools of the canvas. */
   toolsShown: [] as boolean[],
   /** What the store held as the selection of the film at each moment that a sink learnt from, and at each frame that was kept. */
@@ -139,6 +141,7 @@ vi.mock('./capture', () => ({
       // As the stage of the house: a picture moves its one clock of the flow on by the time that it is asked for.
       render: (seconds = 0) => {
         made.renders += 1
+        made.passed.push(seconds)
         made.toolsShown.push(useUI.getState().filmShowsTools)
         advanceFlow(seconds, true)
       },
@@ -155,7 +158,7 @@ vi.mock('./capture', () => ({
 const CANVAS = { width: 1280, height: 720 }
 
 beforeEach(() => {
-  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, toolsShown: [], learntSelected: [], keptSelected: [], learntHover: [], keptHover: [], keptCube: [], keptLoop: [], captureEnds: 0, cancels: 0, letters: [], onTheirWay: () => false })
+  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, passed: [], toolsShown: [], learntSelected: [], keptSelected: [], learntHover: [], keptHover: [], keptCube: [], keptLoop: [], captureEnds: 0, cancels: 0, letters: [], onTheirWay: () => false })
   let pose = HOME
   bridge.camera = {
     getPose: () => pose,
@@ -1141,6 +1144,17 @@ describe.each(TAKE_KINDS)('the pictures of the shapes in the film of a take, as 
     await filmTake(take, asked)
     expect(turns.mock.calls.length - usual).toBe(1)
     expect(made.renders).toBe(3 * draws + 1)
+  })
+
+  it('lets a moment of the time of the stage pass at each look, in which a picture that waits for its turn is given it: less than the flow shows', async () => {
+    const take = personOnStage('changed')
+    /** Which drawing of the stage follows each look that found a picture on its way. */
+    const looked: number[] = []
+    made.onTheirWay = () => looked.length < 3 && looked.push(made.passed.length) > 0
+    await filmTake(take, asked)
+    const atLooks = looked.map((drawing) => made.passed[drawing])
+    expect(atLooks).toHaveLength(3)
+    expect(atLooks.every((seconds) => seconds > 0 && seconds <= 1e-6)).toBe(true)
   })
 
   it('sets no timer and draws the stage as often as before where no picture is on its way', async () => {

@@ -66,4 +66,4 @@ Every shape here but Event stream and Listener has the same outline: ellipse. Ev
 - **Monitor** (`monitor`): A watch for one condition, often urgent and for a limited time, that wakes an agent when it fires.
   - Also found by: alert poll.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

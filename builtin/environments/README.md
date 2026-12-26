@@ -44,4 +44,4 @@ Every shape here but Checkpoint and Warm pool has the same outline: box.
 - **Local computer** (`local-computer`): A person's own machine that an agent may use. It works only while it is on.
   - Also found by: laptop desktop.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

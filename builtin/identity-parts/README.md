@@ -43,4 +43,4 @@ Every shape here takes no part when a diagram runs.
 - **Group** (`identity-parts-group`): People or programs that share what they may do.
   - Outline: ellipse. Also found by: members.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

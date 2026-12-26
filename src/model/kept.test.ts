@@ -14,7 +14,7 @@ import type { NodeFactory } from './types'
  *
  * A change that adds a shape changes the list on purpose, by the one command `RENEW` names.
  */
-const RENEW = 'npx vitest run src/model/kept.test.ts -u'
+const RENEW = 'npm run packs:make'
 const CHANGED = `The shapes' ids or their order changed. If a shape was added on purpose, write the kept list anew with "${RENEW}" and read the difference before you commit it.`
 
 const shapes = [...CONCEPTS, ...AWS_CONCEPTS, ...AWS_RESOURCE_CONCEPTS]

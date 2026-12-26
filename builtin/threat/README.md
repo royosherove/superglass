@@ -65,4 +65,4 @@ Every shape here takes no part when a diagram runs.
 - **Attack step** (`threat-step`): One concrete thing an attacker does: a leaf of an attack tree.
   - Outline: box. Label: Step. Also found by: leaf.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

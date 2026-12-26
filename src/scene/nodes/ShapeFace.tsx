@@ -11,7 +11,7 @@ import { useSeatPicture } from '../../remote/files'
 import { useUI } from '../../store/uiStore'
 import { invalidate } from '../bridge'
 import { noRaycast, ON_THE_TOP } from './constants'
-import { AN_IMAGE_SHAPE, pixelsOnCard, usePicture } from './imageTextures'
+import { AN_IMAGE_SHAPE, pixelsOnCard, usePicture, usePictureComes } from './imageTextures'
 import { paintOpacity, usePresencePaint } from './presence'
 import { holdFacePiece } from './shapeFacePiece'
 import { faceNotDrawn } from './shapeFaceSays'
@@ -82,6 +82,7 @@ function FaceHolder({ file, faces, place }: { file: DocFile; faces: ShapeFaces; 
   // The same of its sentence: a holder that still asks leaves what the table was told of the picture.
   const undrawn = says ?? (why === null ? null : faceNotDrawn(file.name, why))
   const rests = drawn !== null || src === undefined || why !== null
+  usePictureComes(useThree((state) => state.scene), !rests)
   const byShare = why === 'no-share'
   useEffect(() => faces.tells(file, rests ? { says: undrawn, byShare } : 'asks'), [faces, file, undrawn, rests, byShare])
   return null

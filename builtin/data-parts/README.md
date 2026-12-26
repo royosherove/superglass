@@ -55,4 +55,4 @@ Every shape here takes no part when a diagram runs.
 - **Change stream** (`data-parts-change-stream`): The changes of a table or a store in the order they happened, for whoever follows them.
   - Outline: pipe. Also found by: cdc feed.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

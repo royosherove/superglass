@@ -141,6 +141,7 @@ addShape style.radius: refused
 addShape style.stroke: refused
 addShape style.strokeWidth: refused
 addShape style.textColor: refused
+addShape style.titleAs: refused
 addShape style: refused
 addShape until: refused
 adoptWhatIf diagram: refused
@@ -950,6 +951,7 @@ updateShape style.radius: refused
 updateShape style.stroke: refused
 updateShape style.strokeWidth: refused
 updateShape style.textColor: refused
+updateShape style.titleAs: refused
 updateShape style: refused
 updateShape until: refused
 updateWhere connectors: refused
@@ -1024,6 +1026,7 @@ updateWhere set.style.radius: refused
 updateWhere set.style.stroke: refused
 updateWhere set.style.strokeWidth: refused
 updateWhere set.style.textColor: refused
+updateWhere set.style.titleAs: refused
 updateWhere set.until: refused
 updateWhere shapes (a name): refused
 updateWhere shapes.among[]: refused

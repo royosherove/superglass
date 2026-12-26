@@ -44,4 +44,4 @@ a tool or an MCP server goes through it. A hook runs by itself at set points. Ru
 - **Skill registry** (`skill-registry`): The shared, versioned library of skills, with review and evals.
   - Outline: cylinder. Also found by: catalog marketplace.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

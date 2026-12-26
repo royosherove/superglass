@@ -411,7 +411,7 @@ export const LATER_SETS: readonly ReadonlySet<string>[] = [
   'gcp-app-engine', // the second set of Google Cloud services
   'azure-entra-id', // the fourth set of Azure services: identity, monitoring and AI
   'gcp-cloud-tasks', // the third set of Google Cloud services: tasks, schedules, steps and APIs
-  'gcp-cloud-armor', // its fourth set: what guards the way in, and a line of your own to the cloud
+  'gcp-cloud-armor', // its fourth set: what guards the way in, a line of your own to the cloud and a locked line between networks
 ].map((first) => setThatBeginsWith(first))
 /** Whether a shape came after the set at this place: such a shape is left out of what stood before that set came. */
 export const cameAfterSet = (at: number) => (shape: string): boolean => LATER_SETS.slice(at + 1).some((set) => set.has(shape))
@@ -501,6 +501,8 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     // The fourth set of Google Cloud services: “google cloud a” leads to Google Cloud Armor and “google cloud i” to Google Cloud Interconnect, where Google
     // Cloud Apigee led; “google cloud ar” and “google cloud in” are on the way to the same two names, where Google Cloud Run led.
     'gcp-apigee': ['google cloud a', 'google cloud i'],
+    // “google cloud v” leads to Google Cloud VPN, a shape of the same set, where Google Cloud AlloyDB led.
+    'gcp-alloydb': ['google cloud v'],
   },
   // In the two lists of Basic alone, on the way to “load balancer”: Azure Load Balancer, a shape of a pack that came later, leads.
   inBasicToo: { 'cloudflare-load-balancing': ['load ba'] },
@@ -554,7 +556,7 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     // whose section comes before that of Azure Container Apps: from “azure conta” to “azure container a” the shape of the earlier section leads among
     // those that are found alike; “azure container ap” leads to Azure Container Apps.
     'azure-container-apps': ['azure conta', 'azure contai', 'azure contain', 'azure containe', 'azure container', 'azure container a', 'azure container r', 'scal', 'scale', 'scale s'],
-    'gcp-compute-engine': ['google clo', 'google clou', 'google cloud', 'google cloud a', 'google cloud c', 'google cloud m', 'virtual m', 'virtual ma', 'virtual mac', 'virtual mach', 'virtual machi', 'virtual machin', 'virtual machine'],
+    'gcp-compute-engine': ['google clo', 'google clou', 'google cloud', 'google cloud a', 'google cloud c', 'google cloud m', 'google cloud v', 'virtual m', 'virtual ma', 'virtual mac', 'virtual mach', 'virtual machi', 'virtual machin', 'virtual machine'],
     'azure-blob-storage': ['azure container i', 'azure container in', 'azure fi', 'azure fil', 'azure file', 'azure files'],
     'azure-load-balancer': ['azure ba', 'azure lo'],
     'azure-sql-database': ['azure q', 'azure qu', 'azure que'],
@@ -590,6 +592,9 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     'gcp-app-engine': ['google cloud a', 'google cloud api'],
     'gcp-batch': ['google cloud t'],
     'gcp-cloud-run': ['cloud sc', 'google cloud ar', 'google cloud i', 'google cloud in', 'google cloud sc', 'google cloud t', 'google cloud w'],
+    // “google cloud v”, above, is on the way to the name Google Cloud VPN. “vpn g” leads to that shape too, where Azure VPN Gateway led: the typing
+    // ends on the first letter of Google; from “vpn ga” on Azure VPN Gateway leads as before.
+    'azure-vpn-gateway': ['vpn g'],
     'gcp-dataflow': ['google cloud wo', 'google cloud wor', 'google cloud work'],
   },
 }

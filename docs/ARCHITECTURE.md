@@ -300,7 +300,9 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   selected zone through the hands of `zoneWords.ts` in one undo step, and makes no step where no style changes.
   An operation lays the word by `frame` in the style of a shape: `readFrame` and `layFrame` of `look/fields.ts`,
   through `withFrameSaid` of `model/zoneWords.ts`, the one helper over `withFrame` and `withZoneDash`; the outline
-  says `corner brackets`.
+  says `corner brackets`. The other word of the table, `titleAs`, comes in by the same reader (`readZoneWord`
+  behind `readFrame` and `readTitleAs`) and is laid by `layTitleAs` through `withTitleAs`; it moves no other word
+  of the style, and the outline says `title on a tab`.
   While a selected shape is a box, a rounded box or a zone (`answersRadius`), the Design tab shows the row "Corner
   radius" after "Border", over a zone after "Dashes" (`src/ui/inspector/CornerRadiusRow.tsx`, mounted by
   `ShapeColours`): the number that

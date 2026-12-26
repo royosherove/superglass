@@ -79,4 +79,4 @@ a Query engine reads them in place, using a Data catalog. A Dashboard or a Noteb
 - **Edelbyte lake table** (`edelbyte-lake-table`): A table in Edelbyte over lake data, read where it lies through a catalog entry, not loaded.
   - Outline: rounded box.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

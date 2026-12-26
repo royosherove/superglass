@@ -446,7 +446,7 @@ Two shapes to try a pack with.
 - **Hello room** (\`hello-room\`): Where the planners work.
   - Outline: zone, which holds other shapes. Category: Tools. Label: Room. Ends as kept, dropped or parked when a diagram runs.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then \`npx vitest run src/api/packPages.test.ts -u\` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then \`npm run packs:make\` writes this page. -->
 `)
   })
 
@@ -653,7 +653,7 @@ shape's size can change with its picture: run \`superglass check <diagram>\` aft
 
 What a shape means is on the page of its pack: [The packs](../README.md#the-packs).
 
-<!-- Made from this set's files (superglass-pack.json, iconSet/): change those, then \`npx vitest run src/api/packPages.test.ts -u\` writes this page. -->
+<!-- Made from this set's files (superglass-pack.json, iconSet/): change those, then \`npm run packs:make\` writes this page. -->
 `)
   })
 

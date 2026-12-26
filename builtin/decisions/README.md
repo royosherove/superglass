@@ -44,4 +44,4 @@ Every shape here but Guardrail has the same outline: diamond.
 - **Risk router** (`risk-router`): Classes each change by risk and sends it to merge by itself or to the right gate.
   - Ends as routine or risky when a diagram runs. Also found by: tier classify auto.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

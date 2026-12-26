@@ -63,9 +63,9 @@ describe('the shapes of a cloud maker that stand under what was there before the
   const waiting = SHAPES.filter((shape) => olderLeadInSearch(shape))
   const from = (first: string, last: string): string[] => SHAPES.slice(SHAPES.indexOf(first), SHAPES.indexOf(last) + 1)
 
-  it('are 45: the 29 of Azure services from Virtual Machines to Machine Learning, then the 16 of Google Cloud services from App Engine to Cloud Interconnect', () => {
-    expect(waiting).toEqual([...from('azure-virtual-machines', 'azure-machine-learning'), ...from('gcp-app-engine', 'gcp-cloud-interconnect')])
-    expect([from('azure-virtual-machines', 'azure-machine-learning').length, from('gcp-app-engine', 'gcp-cloud-interconnect').length, waiting.length]).toEqual([29, 16, 45])
+  it('are 46: the 29 of Azure services from Virtual Machines to Machine Learning, then the 17 of Google Cloud services from App Engine to Cloud VPN', () => {
+    expect(waiting).toEqual([...from('azure-virtual-machines', 'azure-machine-learning'), ...from('gcp-app-engine', 'gcp-cloud-vpn')])
+    expect([from('azure-virtual-machines', 'azure-machine-learning').length, from('gcp-app-engine', 'gcp-cloud-vpn').length, waiting.length]).toEqual([29, 17, 46])
   })
 
   it('are no shape of Cloudflare services and no shape of the first set of a pack', () => {

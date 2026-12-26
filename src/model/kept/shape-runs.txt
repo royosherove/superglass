@@ -473,6 +473,7 @@ gcp-workflows {"takes":5,"varies":0.2}
 gcp-apigee {"takes":0.2,"varies":0.3}
 gcp-cloud-armor {"outcomes":{"allowed":0.99,"denied":0.01}}
 gcp-cloud-interconnect {"takes":0.2,"varies":0.3}
+gcp-cloud-vpn {"takes":0.2,"varies":0.3}
 aws-bedrock-agents {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
 aws-bedrock-knowledge-bases {"by":"system","takes":0.3,"varies":0.3}
 aws-bedrock-guardrails {"outcomes":{"allowed":0.98,"denied":0.02},"catches":0.2}

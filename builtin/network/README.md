@@ -52,4 +52,4 @@ Load balancer stands in front of several Servers. A Site holds Racks; a VLAN goe
 - **VLAN** (`net-vlan`): A group of devices kept apart on a shared network.
   - Outline: zone, which holds other shapes.
 
-<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

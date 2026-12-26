@@ -165,6 +165,7 @@ const WEARS: ReadonlyMap<string, string> = new Map([
   ['gcp-apigee', 'gateway'],
   ['gcp-cloud-armor', 'egress-gateway'],
   ['gcp-cloud-interconnect', 'service'],
+  ['gcp-cloud-vpn', 'service'],
   ['net-router', 'gateway'],
   ['net-switch', 'gateway'],
   ['net-firewall', 'egress-gateway'],

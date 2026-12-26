@@ -24,10 +24,10 @@ shape's size can change with its picture: run `superglass check <diagram>` after
 - No set has a picture of a zone: a zone looks the same in every set. A shape that its pack's page calls a plain outline is drawn as that outline, with its
   name, and one that the page calls its own picture as that picture. A shape that stands for an AWS service, or for a part of one, is drawn with AWS's own icon
   of that service: the 4 files that `iconSet/` holds for such shapes are never shown.
-- It draws 126 shapes as a tile in the shape's own colour with its sign: each has a sign of its own and no picture in this set.
+- It draws 127 shapes as a tile in the shape's own colour with its sign: each has a sign of its own and no picture in this set.
 - Every other shape is drawn with the set's picture of the shape most like it. By pack: 18 of Data platforms, 14 of Abstract bindings, 12 of Open Factory Spec,
   10 of Data parts, 10 of Files and programs, 8 of Network, 8 of Strands, 5 of Architecture, 5 of Kiro, 4 of Identity parts, 1 of Flow.
 
 What a shape means is on the page of its pack: [The packs](../README.md#the-packs).
 
-<!-- Made from this set's files (superglass-pack.json, iconSet/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from this set's files (superglass-pack.json, iconSet/): change those, then `npm run packs:make` writes this page. -->

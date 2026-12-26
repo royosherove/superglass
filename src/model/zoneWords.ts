@@ -5,7 +5,8 @@
  * `dash` off, one that lays a dash alone takes the word off, an operation that says both keeps both (as a file
  * may), and a style that says both draws brackets. This file is the one place
  * that reads the word: the table of the words, the frame that a zone draws, and the hands that lay it and take
- * it off. The other is `titleAs`: `tab` lays the title of a zone on a plate in its corner; `titleOnTab` reads it.
+ * it off. The other is `titleAs`: `tab` lays the title of a zone on a plate in its corner; `titleOnTab` reads it
+ * and `withTitleAs` lays it and takes it off. It moves no other word of the style.
  */
 
 import type { ShapeDash, ShapeKind } from './types'
@@ -32,6 +33,22 @@ export const TAB = ZONE_WORDS.titleAs.drawn
  */
 export function titleOnTab(kind: ShapeKind, style: { titleAs?: string } | undefined): boolean {
   return kind === 'zone' && style?.titleAs === TAB
+}
+
+/** A style as far as the title of a zone goes. */
+export interface SaysTitleAs {
+  titleAs?: string
+}
+
+/**
+ * The style with the title on a tab; the style itself where it says that already. Laying the off word, nothing,
+ * or anything but the one word that this build draws takes the word off, whatever it was.
+ */
+export function withTitleAs<Style extends SaysTitleAs>(style: Style, titleAs: string | undefined): Style {
+  if (titleAs === TAB) return style.titleAs === TAB ? style : { ...style, titleAs: TAB }
+  if (!('titleAs' in style)) return style
+  const { titleAs: _taken, ...rest } = style
+  return rest as Style
 }
 
 /** A style as far as the frame of a zone goes. */

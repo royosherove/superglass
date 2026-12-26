@@ -6,8 +6,8 @@ import { packArtIds, shapeThemes } from './registry'
  * choosers list them. Saved drawings name a picture by its id and a set by its id, so neither list may change
  * because the pictures lie in another folder or a set is read another way.
  *
- * A change that adds a shape or a set changes them on purpose. `npx vitest run src/art/kept.test.ts -u` writes
- * both files anew: read the difference before you commit it.
+ * A change that adds a shape or a set changes them on purpose. `npm run packs:make` writes both files anew: read
+ * the difference before you commit it.
  */
 describe('the lists that are kept', () => {
   it('holds the id of every picture a set draws', async () => {

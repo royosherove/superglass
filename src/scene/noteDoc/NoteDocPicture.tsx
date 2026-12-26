@@ -1,3 +1,4 @@
+import { useThree } from '@react-three/fiber'
 import { memo, useMemo, useRef } from 'react'
 import { PlaneGeometry } from 'three'
 import type { MeshBasicMaterial } from 'three'
@@ -6,7 +7,7 @@ import type { Color, NodeStyle } from '../../model/types'
 import { useUI } from '../../store/uiStore'
 import { PICTURE_MISSING, PICTURE_TOO_LARGE, PICTURE_UNSIZED, PICTURES_WAIT } from '../../ui/explain/words'
 import { noRaycast } from '../nodes/constants'
-import { A_STICKY_NOTE, usePicture } from '../nodes/imageTextures'
+import { A_STICKY_NOTE, usePicture, usePictureComes } from '../nodes/imageTextures'
 import type { LoadedImage } from '../nodes/imageTextures'
 import { LabelText } from '../nodes/NodeLabel'
 import { paintOpacity, usePresencePaint } from '../nodes/presence'
@@ -119,6 +120,7 @@ function Plate({ says, ...room }: PictureRoom & { says: string | null }) {
  */
 function LoadedPicture({ picture, ...room }: PictureRoom & { picture: NotePicture }) {
   const state = usePicture(picture.src, A_STICKY_NOTE)
+  usePictureComes(useThree((stage) => stage.scene), state.status === 'loading')
   const { image } = state
   const { width, height, style } = room
   // Looked at once a texture, in the room that the page gave it.

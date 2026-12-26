@@ -26,6 +26,7 @@ import { chooseLayerNames, resetLayerNames } from '../ui/settings/layerNameChoic
 import { resetDive } from './layerDive'
 import { sheetGives } from './layerRaise/sheetGive'
 import { LayerSheets } from './LayerSheets'
+import { picturesOnTheirWay } from './nodes/imageTextures'
 import { GRID_RENDER_ORDER } from './stage/sheets/GridPlane'
 import { GROUND_PICTURE, groundPictureOnItsWay, hideGroundPicture } from './stage/sheets/groundPictureShown'
 import { SHEET_RENDER_ORDER } from './stage/sheets/LayerSheet'
@@ -1139,6 +1140,20 @@ describe('the picture that a drawing names for its canvas', () => {
     expect(groundPictureOnItsWay(scene())).toBe(false)
     await names(NO_PICTURE)
     expect(groundPictureOnItsWay(scene())).toBe(false)
+  })
+
+  it('is awaited by whoever keeps a picture of the stage from the commit in which the drawing names it until it is drawn, and never where it is left out', async () => {
+    stageView.flat = 0
+    const scene = () => store.getState().scene
+    expect(picturesOnTheirWay(scene())).toBe(false)
+    act(() => useDoc.setState((s) => ({ doc: { ...s.doc, files: { f1: WEAVE }, settings: { ...s.doc.settings, backgroundPicture: 'f1' } } })))
+    expect(picturesOnTheirWay(scene())).toBe(true)
+    await frames()
+    expect([picture() !== undefined, picturesOnTheirWay(scene())]).toEqual([true, false])
+    await names(NO_PICTURE)
+    expect(picturesOnTheirWay(scene())).toBe(false)
+    act(() => useDoc.setState((s) => ({ doc: { ...s.doc, files: {}, settings: { ...s.doc.settings, backgroundPicture: undefined } } })))
+    expect(picturesOnTheirWay(scene())).toBe(false)
   })
 
   it('is one of the group of sheets: a picture of chosen shapes alone, which leaves that group out, leaves it out', async () => {

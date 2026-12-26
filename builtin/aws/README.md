@@ -15,4 +15,4 @@ SQS. A part of a service, such as a bucket of S3, stands for one thing that the 
 The names of AWS's services and of their parts are AWS's, and these shapes are drawn with AWS's own icons: AWS Architecture Icons, © Amazon Web Services, Inc.
 or its affiliates. All rights reserved. Superglass is not AWS's and is not endorsed by AWS.
 
-<!-- Made from superglass-pack.json and service-rows.json: change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->
+<!-- Made from superglass-pack.json and service-rows.json: change those, then `npm run packs:make` writes this page. -->

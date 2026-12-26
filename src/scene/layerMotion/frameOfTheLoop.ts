@@ -10,7 +10,7 @@ type Loop = Pick<RootState, 'clock' | 'frameloop'>
  * clock once, at the head of a frame, and keeps that reading. A loop that is stepped by hand (a picture and a
  * film: export/capture.ts) reads none and is told a time of its caller's own: there the moment is read here.
  */
-function momentOf({ clock, frameloop }: Loop): number {
+export function momentOf({ clock, frameloop }: Loop): number {
   return frameloop === 'never' ? wallClock() : clock.oldTime
 }
 

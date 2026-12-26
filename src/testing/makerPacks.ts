@@ -114,6 +114,7 @@ export const MAKER_SHAPES: readonly { id: string; name: string; twin: string | n
   { id: 'gcp-apigee', name: 'Google Cloud Apigee', twin: 'aws-api-gateway' },
   { id: 'gcp-cloud-armor', name: 'Google Cloud Armor', twin: 'aws-waf' },
   { id: 'gcp-cloud-interconnect', name: 'Google Cloud Interconnect', twin: 'aws-direct-connect' },
+  { id: 'gcp-cloud-vpn', name: 'Google Cloud VPN', twin: 'aws-site-to-site-vpn' },
 ]
 
 /**

@@ -18,6 +18,7 @@ import { stageFrame } from '../factory/frame'
 import { labelFont } from '../fonts'
 import { faceLabelBox } from '../nodes/labelLayout'
 import { followLabelView } from '../nodes/labelView'
+import { picturesOnTheirWay } from '../nodes/imageTextures'
 import { closeStage, frame, look, mount, node, openStage, shape, state } from '../nodes/ringStage.testkit'
 import { LINE_HEIGHT } from '../nodes/textFit'
 import { DOTS, pictureRoom } from './noteDocCut'
@@ -595,6 +596,33 @@ describe('the pictures of a sticky note on the stage', () => {
     expect(living()).toBe(2)
     // A texture that was given back is never drawn again: the plates stand until the new ones have loaded.
     expect(pictures('doc').map((one) => one.drawn)).toEqual([false, false])
+  })
+
+  it('are awaited by whoever keeps a picture of the stage from the commit that lays their note until each has loaded', () => {
+    pictured('doc', '![one](picture 1)', [SMALL])
+    mount(['doc'], false)
+    expect(picturesOnTheirWay(state().scene)).toBe(true)
+    near()
+    expect([asked.length, picturesOnTheirWay(state().scene)]).toEqual([1, true])
+    asked[0].read(40, 30)
+    expect([pictures('doc').map((one) => one.drawn), picturesOnTheirWay(state().scene)]).toEqual([[true], false])
+  })
+
+  it('are awaited by nobody once their page was drawn far from the reader, where one cannot be read, and when the note is gone', async () => {
+    const made = pictured('doc', '![one](picture 1)', [SMALL])
+    mount(['doc'])
+    far(made)
+    await turn()
+    expect(picturesOnTheirWay(state().scene)).toBe(false)
+    near()
+    expect(picturesOnTheirWay(state().scene)).toBe(true)
+    asked[0].unread()
+    expect(picturesOnTheirWay(state().scene)).toBe(false)
+    pictured('other', '![two](picture 1)', [WIDE], { x: 400, z: -600 })
+    mount(['doc', 'other'], false)
+    expect(picturesOnTheirWay(state().scene)).toBe(true)
+    mount(['doc'])
+    expect(picturesOnTheirWay(state().scene)).toBe(false)
   })
 
   it('stay while the reader is so near that neither the middle of the note nor a corner of it is in the picture', () => {
