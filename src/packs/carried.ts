@@ -12,8 +12,8 @@ import { TECH } from '../name.mjs'
  */
 const BETWEEN_WORDS = [' ', '\t', '\n', '\r']
 
-/** The files of builtin/ that are carried so, by the id that the bundler asks them under: a pack's small file under every name that it is read under, and each file of its shapes. */
-const CARRIED = new RegExp(`/builtin/[^/]+/(?:${TECH.packFile.read.map((name) => name.replace(/\./g, '\\.')).join('|')}|shapes/[^/]+\\.json)\\?raw$`)
+/** The files of builtin/ that are carried so, by the id that the bundler asks them under: a pack's small file under every name that it is read under, each file of its shapes, and its list of resource types (./resourceTypes.ts names the file). */
+const CARRIED = new RegExp(`/builtin/[^/]+/(?:${TECH.packFile.read.map((name) => name.replace(/\./g, '\\.')).join('|')}|shapes/[^/]+\\.json|resource-types\\.json)\\?raw$`)
 
 /** Whether a build carries the file that the bundler asks under this id without its spaces. */
 export const isCarriedWithoutSpaces = (id: string): boolean => CARRIED.test(id)

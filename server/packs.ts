@@ -18,14 +18,14 @@ import type { InstalledPack } from '../src/api/copiedPackPage'
 import { byNumber, CARD_SAYS, packCard, passedOver, refusedByFolder, refusedByName } from '../src/extend/packs/card'
 import { counted, LEFT_SAYS, SET_LEFT, was } from '../src/extend/packs/leftSays'
 import { COPIED_SHAPE_LISTS } from '../src/extend/packs/lists'
-import { nameOf, NO_MANIFEST, PACK_FILES_READ, PACK_LIMITS, PACK_ROWS_MOST, readManifest, seenLine, SERVED_KINDS } from '../src/extend/packs/manifest'
+import { FOLDER_KINDS, nameOf, NO_MANIFEST, PACK_FILES_READ, PACK_LIMITS, PACK_ROWS_MOST, readManifest, seenLine } from '../src/extend/packs/manifest'
 import type { PackIcons, PackIconSet, PackListing, PackRow, PackSaid, PackShapes } from '../src/extend/packs/manifest'
 import { ORIGIN_FOLDER, ORIGIN_LIMITS, originFile, partsOf, readOrigin } from '../src/extend/packs/origin'
 import type { OriginFile, PackOrigin } from '../src/extend/packs/origin'
 import { packOfSetId, packSetId, setChecked, setFileMost, setLeftSaid, setListed, setNameTaken } from '../src/extend/packs/packIconSet'
 import type { SetChecked, SetLeft } from '../src/extend/packs/packIconSet'
-import { ICON_SET, ICONS, SHAPES } from '../src/extend/packs/packPath'
-import { namesAnExtensionFile } from '../src/extend/packs/tree'
+import { EXTENSIONS, ICON_SET, ICONS, SHAPES } from '../src/extend/packs/packPath'
+import { extensionFilesCounted, leftSaid, namesAnExtensionFile } from '../src/extend/packs/tree'
 import { boundedTo } from '../src/extend/packs/sentence'
 import { formatCount } from '../src/factory/words'
 import { jsonOf } from '../src/model/line'
@@ -254,8 +254,9 @@ const hidden = (name: string): boolean => name.startsWith('.')
 const NOT_READ_AS_TEXT = String.fromCodePoint(0xfffd)
 
 /**
- * The files of extensions that lie at the top of a folder with no small file: how many there are, and what was
- * left of the folder as it reads without them. `packOf` says them where the folder is no pack.
+ * The files of extensions that lie at the top of a folder with no small file, or in the folder of extensions of
+ * a pack that says that it brings them: how many there are, and what was left of the folder as it reads without
+ * them. `packOf` says them where the folder is no pack.
  */
 export interface ExtensionFilesBeside {
   count: number
@@ -642,6 +643,27 @@ function setOf(folder: string, id: string, name: string, bytesAt: BytesAt, works
 }
 
 /**
+ * The files of extensions in the folder `extensions` of a pack that says that it brings them: how many are
+ * counted, and the sentences of their two bounds. The folder is listed and no file of it is opened; the names
+ * that count are asked their size, as many as a pack may have at the most. Nothing where no folder of the
+ * pack's own stands under that name. Where the folder holds more names than are looked at, no count is made.
+ */
+function extensionsIn(folder: string): ExtensionFilesBeside {
+  const inside = path.join(folder, EXTENSIONS)
+  if (!standingAt(inside)?.isDirectory()) return NO_EXTENSION_FILES
+  const { entries, cut } = entriesOf(inside)
+  if (cut) return { count: 0, left: [LEFT_SAYS.cut] }
+  const names = entries.map((entry) => ({ name: entry.name, kind: entry.isFile() ? ('file' as const) : entry.isSymbolicLink() ? ('link' as const) : ('other' as const) }))
+  const sizeOf = ({ name }: { name: string }): number | null => {
+    const info = standingAt(path.join(inside, name))
+    return info?.isFile() ? info.size : null
+  }
+  const { count, left } = extensionFilesCounted(names, sizeOf)
+  const { 'many-extensions': many, 'heavy-extensions': heavy } = left
+  return { count, left: leftSaid({ ...(many !== undefined && { 'many-extensions': many }), ...(heavy !== undefined && { 'heavy-extensions': heavy }) }) }
+}
+
+/**
  * Reads one pack: `folder` is `packs/<id>`, a name this server listed. The small file and the folder of a kind
  * are asked for by their own names, so that they are found whatever else the folder holds. The small file is the
  * first of its names under which something stands in the folder, whatever stands there: no later name is asked.
@@ -667,10 +689,11 @@ export function readPack(folder: string, id: string, bytesAt: BytesAt = bytesOf,
   if (info.size > PACK_LIMITS.manifestBytes) return leftWhole(id, folder, info, LEFT_SAYS.smallHeavy(name, info.size))
   const text = textOf(path.join(folder, name), PACK_LIMITS.manifestBytes, bytesAt)
   if (text === null) return leftWhole(id, folder, info, LEFT_SAYS.unread(name))
-  const read = readManifest(text, SERVED_KINDS, name)
+  const read = readManifest(text, FOLDER_KINDS, name)
   if (!read.ok) return leftWhole(id, folder, info, ...read.faults)
 
   const { said } = read
+  const extensions = said.brings.includes('extensions') ? extensionsIn(folder) : NO_EXTENSION_FILES
   const left = [...said.left]
   const taken = nothingOf(folder)
   if (said.brings.includes('icons')) {
@@ -700,7 +723,10 @@ export function readPack(folder: string, id: string, bytesAt: BytesAt = bytesOf,
     if ('left' in set) taken.setLeft = set.left
     else taken.iconSet = set
   }
-  return packOf(id, { ...said, left }, info, taken)
+  left.push(...extensions.left)
+  // The files of extensions that the pack says it brings stand first in what was left, as a look before an install says them.
+  const notAdded = extensions.count > 0 ? [LEFT_SAYS.extensionsNotAdded(extensions.count)] : []
+  return packOf(id, { ...said, left: [...notAdded, ...left] }, info, taken, [], { count: extensions.count, left })
 }
 
 /** What stands in `packs/` as a pack, by its folder's name, with why it is not read where it is not. */

@@ -67,6 +67,20 @@ export function actAsText(act: Act): string {
   return `press ${chordAsText(act.press)}`
 }
 
+/** How often an act comes one after another before it is said once with its count: twice reads well as it is. */
+const SAID_ONCE_FROM = 3
+
+/** The keys of a task in words, one act after another: an act that comes three times or more in a row is said once, with how often. */
+function keysAsText(keys: readonly Act[]): string {
+  const said: Array<{ act: string; times: number }> = []
+  for (const act of keys.map(actAsText)) {
+    const last = said.at(-1)
+    if (last?.act === act) last.times++
+    else said.push({ act, times: 1 })
+  }
+  return said.flatMap(({ act, times }) => (times < SAID_ONCE_FROM ? Array.from({ length: times }, () => act) : [`${act} ${times} times`])).join(', then ')
+}
+
 /** A sentence that ends as a sentence: a full stop is added where it has no end of its own. */
 function ended(text: string): string {
   const said = text.trim()
@@ -81,7 +95,7 @@ function ended(text: string): string {
  */
 function taskLines(task: Task, number: number, state: 'done' | 'inHand' | 'toCome'): string[] {
   const say = `${number}. ${ended(wordsAsText(task.say))}`
-  const keys = task.keys.map(actAsText).join(', then ')
+  const keys = keysAsText(task.keys)
   const mark = state === 'done' ? ' Done.' : state === 'inHand' ? ` ${TASK_IN_HAND}.` : ''
   if (keys === '') return [`${say}${mark}`]
   const whole = `${say} Keys: ${keys}.${mark}`

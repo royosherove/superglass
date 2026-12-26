@@ -22,7 +22,7 @@ import { wearsPicture } from '../../model/pictureFill'
 import { isNodeEditable, layerById } from '../../model/layers'
 import { roomThatShows } from '../../model/layerRoom'
 import { addressLinkedBy } from '../../model/linkedDiagram'
-import { sankeyOf } from '../../model/sankey'
+import { isBand, sankeyOf } from '../../model/sankey'
 import { withSankeyOf } from '../../model/testing/sankeys'
 import { asDrawn } from '../../model/shapeColours'
 import { LIMITS } from '../../model/validate'
@@ -252,8 +252,8 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^The watch window is not in sight$/, () => !watchInSight()],
   [/^Select a shape that is not locked first$/, () => editable().length === 0],
   [/^Select a shape first$/, () => shapes().length === 0],
-  // The two commands of the monospace font (src/ui/look/commands.ts) wait for a text shape or a note among what is selected.
-  [/^Select a text or a note first$/, () => shapes().length > 0 && !shapes().some((node) => node.kind === 'text' || node.kind === 'note')],
+  // The two commands of the monospace font (src/ui/look/commands.ts) wait for a text shape, a note or a connector that is no band of a Sankey among what is selected.
+  [/^Select a text, a note or a connector first$/, () => shapes().length + connectors().length > 0 && !shapes().some((node) => node.kind === 'text' || node.kind === 'note') && connectors().every((edge) => isBand(doc(), edge))],
   // The two commands of the prompt (src/ui/look/commands.ts) wait for a text shape or a note in the monospace font among what is selected.
   [/^Select a text or a note in the monospace font first$/, () => shapes().length > 0 && !shapes().some((node) => (node.kind === 'text' || node.kind === 'note') && node.style.font === 'mono')],
   // The four commands that draw icons in one colour and as they were made (src/ui/look/commands.ts): the two of the selection wait for a shape

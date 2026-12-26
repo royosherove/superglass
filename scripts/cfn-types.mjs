@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Keeps the app's list of AWS CloudFormation's resource types: reads AWS's documentation pages as a person saved
-// them and writes the two tables the app reads.
+// them and writes the table the app reads, builtin/aws/resource-types.json.
 //
 //   node scripts/cfn-types.mjs                         what the tables hold: the day the list was read, how many
 //                                                      services and resource types, the services with no picture
@@ -8,10 +8,10 @@
 //                                                      own for, with the picture its types wear
 //   node scripts/cfn-types.mjs <saved pages>           what AWS added or took away since the tables were laid;
 //                                                      writes nothing
-//   node scripts/cfn-types.mjs <saved pages> --write   lays src/model/cfnServices.ts and src/model/cfnTypes.ts again
-//   node scripts/cfn-types.mjs --write                 lays them again from the list they hold, after a change of
+//   node scripts/cfn-types.mjs <saved pages> --write   lays builtin/aws/resource-types.json again
+//   node scripts/cfn-types.mjs --write                 lays it again from the list it holds, after a change of
 //                                                      the table beside this script
-//   --out <folder>                                     the tables stand in that folder, not in src/model
+//   --out <folder>                                     the table stands in that folder, not in builtin/aws
 //
 // <saved pages> is a folder that holds AWS's page "AWS resource and property types reference" under its own name,
 // aws-template-resource-type-ref.html (SOURCE below is its address), and under services/ every service page it
@@ -39,10 +39,11 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const TABLE = path.join(ROOT, 'scripts', 'cfn-types.table.json')
-const TABLES = path.join(ROOT, 'src', 'model')
+const TABLES = path.join(ROOT, 'builtin', 'aws')
 const RESOURCE_ICONS = path.join(ROOT, 'builtin', 'aws', 'service-rows.json')
-const SERVICES_FILE = 'cfnServices.ts'
-const TYPES_FILE = 'cfnTypes.ts'
+const TYPES_TABLE = 'resource-types.json'
+/** The four lists of the table, by their keys, in the order they are written. */
+const LISTS = ['services', 'typeConcepts', 'pictures', 'types']
 const MAIN_PAGE = 'aws-template-resource-type-ref.html'
 const SOURCE = `https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/${MAIN_PAGE}`
 const USAGE = 'Usage: node scripts/cfn-types.mjs [<saved pages>] [--write] [--missing] [--out <folder>]'
@@ -61,12 +62,15 @@ const IS = { namespace: whole(NAMESPACE), type: whole(`${NAMESPACE}::${LAST}`), 
 const PICTURED = `${NAMESPACE}(?:::${LAST})?`
 const fits = (pattern, text) => typeof text === 'string' && pattern.test(text)
 
-/** A row of each table as this script lays it, to read the tables back. */
-const READ_ROW = new RegExp(`^export const CFN_READ = '(${DAY})'$`, 'm')
-const SERVICE_ROW = new RegExp(`^  \\['(${NAMESPACE})', '(${SHORT})', '((?:${CONCEPT})?)'\\],$`, 'gm')
-const TYPE_CONCEPT_ROW = new RegExp(`^  \\['(${NAMESPACE}::${LAST})', '(${CONCEPT})'\\],$`, 'gm')
-const PICTURE_ROW = new RegExp(`^  \\['(${PICTURED})', '(${CONCEPT})'\\],$`, 'gm')
-const TYPES_ROW = new RegExp(`^  \\['(${NAMESPACE})', '(${LAST}(?: ${LAST})*)'\\],$`, 'gm')
+/** A row of each list as this script lays it, to read the table back: a line of its own, each cell in quotation marks. */
+const rowOf = (...cells) => new RegExp(`^\\[${cells.map((cell) => `"(${cell})"`).join(',')}\\],?$`, 'gm')
+const READ_ROW = new RegExp(`^"read": "(${DAY})",$`, 'm')
+const ROWS = {
+  services: rowOf(NAMESPACE, SHORT, `(?:${CONCEPT})?`),
+  typeConcepts: rowOf(`${NAMESPACE}::${LAST}`, CONCEPT),
+  pictures: rowOf(PICTURED, CONCEPT),
+  types: rowOf(NAMESPACE, `${LAST}(?: ${LAST})*`),
+}
 
 /** No saved page is near this: the largest of 5 December 2026 is the main page, 33,369 bytes. */
 const MAX_PAGE = 2_000_000
@@ -202,76 +206,35 @@ function rowsOf(list, table) {
   }
 }
 
-const rowText = (fields) => `  [${fields.map((field) => `'${field}'`).join(', ')}],`
-
-/** The two tables' texts: what is written, to the byte. */
-function render(rows) {
-  const services = `/**
- * AWS CloudFormation's services, one row a namespace: the short word its resource types are labelled with ("S3"
- * gives "S3 Bucket") and the app's AWS concept the service belongs to ('' where the app has none).
- *
- * WRITTEN BY scripts/cfn-types.mjs, NEVER BY HAND. The namespaces are the ones AWS's CloudFormation Template
- * Reference listed on the day CFN_READ says, at the address CFN_SOURCE says and on the service pages it links.
- * The short words, the concepts and the pictures are the rows of scripts/cfn-types.table.json, which IS written by
- * hand. The names of the namespaces and of the resource types are AWS's own; nothing else of AWS's pages is kept.
- */
-export const CFN_READ = '${rows.day}'
-export const CFN_SOURCE = '${SOURCE}'
-
-// prettier-ignore
-export const CFN_SERVICES: ReadonlyArray<readonly [namespace: string, short: string, concept: string]> = [
-${rows.services.map(rowText).join('\n')}
-]
-
-/** The resource types the app has a concept for that IS the type: such a type wears and runs as that concept. */
-export const CFN_TYPE_CONCEPTS: ReadonlyArray<readonly [type: string, concept: string]> = [
-${rows.typeConcepts.map(rowText).join('\n')}
-]
+const rowText = (fields) => `[${fields.map((field) => JSON.stringify(field)).join(',')}]`
 
 /**
- * The pictures AWS drew for a resource itself: a resource type, or a namespace for every type of it, with the
- * resource icon (an id of awsResources.ts) its shapes wear in place of the service's picture. A type's own row is
- * read before its namespace's.
+ * The table's text: what is written, to the byte. The day the list was read, the address it was read from, and
+ * four lists, a row a line. "services": a namespace, the short word its resource types are labelled with ("S3"
+ * gives "S3 Bucket") and the app's AWS concept the service belongs to ("" where the app has none). "typeConcepts":
+ * a resource type the app has a concept for that IS the type, with that concept. "pictures": a resource type, or a
+ * namespace for every type of it, with the resource icon AWS drew for the resource itself. "types": a namespace
+ * and the last word of each of its types' names, in the order of their letters' codes, a space between.
  */
-export const CFN_PICTURES: ReadonlyArray<readonly [of: string, picture: string]> = [
-${rows.pictures.map(rowText).join('\n')}
-]
-`
-  const types = `/**
- * AWS CloudFormation's resource types, one row a namespace: the last word of each of its types' names, in the
- * order of their letters' codes, a space between ('AWS::S3' with 'Bucket BucketPolicy' is AWS::S3::Bucket and
- * AWS::S3::BucketPolicy).
- *
- * WRITTEN BY scripts/cfn-types.mjs, NEVER BY HAND, from AWS's CloudFormation Template Reference as it was read on
- * the day and at the address that cfnServices.ts says. The names are AWS's own.
- */
-// prettier-ignore
-export const CFN_TYPES: ReadonlyArray<readonly [namespace: string, lasts: string]> = [
-${rows.types.map(rowText).join('\n')}
-]
-`
-  return { [SERVICES_FILE]: services, [TYPES_FILE]: types }
+function render(rows) {
+  const lists = LISTS.map((name) => `"${name}": [\n${rows[name].map(rowText).join(',\n')}\n]`)
+  return `{\n"read": ${JSON.stringify(rows.day)},\n"source": ${JSON.stringify(SOURCE)},\n${lists.join(',\n')}\n}\n`
 }
 
-/** One table of a text this script laid, from its name to the bracket that closes it: two tables have rows of one form. */
-function tableText(text, name) {
-  const from = text.indexOf(`export const ${name}:`)
-  return from < 0 ? '' : text.slice(from, text.indexOf('\n]\n', from))
+/** One list of a text this script laid, from its key to the bracket that closes it. */
+function listText(text, name) {
+  const from = text.indexOf(`"${name}": [`)
+  return from < 0 ? '' : text.slice(from, text.indexOf('\n]', from))
 }
 
-/** The rows the tables of a folder hold, and whether the tables are as this script lays them: null where none is laid. */
+/** The rows the table of a folder holds, and whether the table is as this script lays it: null where none is laid. */
 function standingIn(folder) {
-  const [services, types] = [SERVICES_FILE, TYPES_FILE].map((name) => (fs.existsSync(path.join(folder, name)) ? fs.readFileSync(path.join(folder, name), 'utf8') : null))
-  if (services === null && types === null) return null
-  const rows = {
-    day: READ_ROW.exec(services ?? '')?.[1] ?? '',
-    services: [...tableText(services ?? '', 'CFN_SERVICES').matchAll(SERVICE_ROW)].map(([, ...row]) => row),
-    typeConcepts: [...tableText(services ?? '', 'CFN_TYPE_CONCEPTS').matchAll(TYPE_CONCEPT_ROW)].map(([, ...row]) => row),
-    pictures: [...tableText(services ?? '', 'CFN_PICTURES').matchAll(PICTURE_ROW)].map(([, ...row]) => row),
-    types: [...(types ?? '').matchAll(TYPES_ROW)].map(([, ...row]) => row),
-  }
-  const laid = render(rows)
-  return { rows, sound: laid[SERVICES_FILE] === services && laid[TYPES_FILE] === types }
+  const file = path.join(folder, TYPES_TABLE)
+  if (!fs.existsSync(file)) return null
+  const text = fs.readFileSync(file, 'utf8')
+  const rows = { day: READ_ROW.exec(text)?.[1] ?? '' }
+  for (const name of LISTS) rows[name] = [...listText(text, name).matchAll(ROWS[name])].map(([, ...row]) => row)
+  return { rows, sound: render(rows) === text }
 }
 
 /** At most NAMED names, then how many more. */
@@ -327,15 +290,16 @@ function main(argv) {
   if (call.pages === null && !standing?.sound) throw new Stop(`the tables in ${rel(call.out)} are not there or not as this script lays them: lay them from saved pages with --write`)
   const list = call.pages === null ? { day: standing.rows.day, types: standing.rows.types.flatMap(typesOfRow) } : readPages(call.pages)
   const rows = rowsOf(list, table)
-  const texts = render(rows)
+  const text = render(rows)
   const said = call.pages === null ? [] : differenceSaid(standing, rows, call.out)
   if (call.write) {
+    const file = path.join(call.out, TYPES_TABLE)
     fs.mkdirSync(call.out, { recursive: true })
-    for (const [name, text] of Object.entries(texts)) fs.writeFileSync(path.join(call.out, name), text)
-    said.push(`Laid ${Object.entries(texts).map(([name, text]) => `${rel(path.join(call.out, name))} (${count(Buffer.byteLength(text), 'byte')})`).join(' and ')}.`)
+    fs.writeFileSync(file, text)
+    said.push(`Laid ${rel(file)} (${count(Buffer.byteLength(text), 'byte')}).`)
   } else if (call.pages !== null) {
     said.push('Nothing written: --write lays the tables again.')
-  } else if (Object.values(render(standing.rows)).join() !== Object.values(texts).join()) {
+  } else if (render(standing.rows) !== text) {
     throw new Stop(`${rel(TABLE)} has changed since the tables in ${rel(call.out)} were laid: lay them again with --write`)
   }
   console.log([...said, ...listSaid(rows, table, call.missing)].join('\n'))

@@ -152,9 +152,19 @@ describe('where clips are not shown', () => {
     expect(browser.fetch).not.toHaveBeenCalled()
   })
 
-  it('draws nothing in a tutorial that is shown without clips', async () => {
-    await draw({ tutorial: { ...MADE, app: 'basic' } })
+  it('draws the clip of a tutorial of Basic that was filmed as of every other, and nothing of one that was not', async () => {
+    const ofBasic: Tutorial = { ...MADE, app: 'basic' }
+    record.filmed = false
+    await draw({ tutorial: ofBasic })
     expect(clip()).toBeNull()
+    expect(browser.fetch).not.toHaveBeenCalled()
+    // The clip asks once, as it is first drawn, whether its tutorial was filmed.
+    act(() => root.render(null))
+    record.filmed = true
+    await draw({ tutorial: ofBasic })
+    expect(video()?.getAttribute('src')).toBe('blob:made')
+    expect(record.asked).toEqual([`made/grow.dark.${clipDigests(ofBasic).get('grow')}`])
+    expect(browser.fetch).toHaveBeenCalledTimes(1)
   })
 
   it('draws nothing in a browser that cannot play the file', async () => {
@@ -200,7 +210,7 @@ describe('a task’s clip', () => {
   it('fetches the one clip of its task in the theme in force, and plays it as a silent film that begins again', async () => {
     useUI.setState({ theme: 'light' })
     await draw()
-    const digest = clipDigests(MADE)!.get('grow')
+    const digest = clipDigests(MADE).get('grow')
     expect(record.asked.at(-1)).toBe(`made/grow.light.${digest}`)
     expect(browser.fetch).toHaveBeenCalledTimes(1)
     expect(browser.fetch.mock.calls[0][0]).toBe('/clips/made.webm')
@@ -244,10 +254,10 @@ describe('a task’s clip', () => {
 
   it('asks by the digest of now when a key changes', async () => {
     await draw()
-    const was = clipDigests(MADE)!.get('grow')
+    const was = clipDigests(MADE).get('grow')
     act(() => registerCommands([command(['Shift+='])]))
     await settle()
-    const now = clipDigests(MADE)!.get('grow')
+    const now = clipDigests(MADE).get('grow')
     expect(now).not.toBe(was)
     expect(record.asked.at(-1)).toBe(`made/grow.dark.${now}`)
   })

@@ -2,7 +2,7 @@ import type { SaysPastFormat } from '../../art/hidesItself'
 import { formatCount } from '../../factory/words'
 import { NAME } from '../../name.mjs'
 import { PACK_FILE, PACK_LIMITS } from './manifest'
-import { ICON_SET, ICONS, SET_BYTES_MOST, SET_GRAMMAR, SHAPES } from './packPath'
+import { EXTENSIONS, ICON_SET, ICONS, SET_BYTES_MOST, SET_GRAMMAR, SHAPES } from './packPath'
 import type { PictureLeft } from './writtenByInstall'
 
 /**
@@ -18,6 +18,9 @@ export function counted(count: number, one: string): string {
 }
 
 export const was = (count: number): string => (count === 1 ? 'was' : 'were')
+
+/** The two ways to add so many files of extensions, as the end of a sentence: the one wording. */
+export const addFromAFile = (count: number): string => `add ${count === 1 ? 'it' : 'each'} with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>.`
 
 /** What a look at a folder of packs says of the folders whose names no pack can have: how many it passed over. */
 export const foldersPassedSaid = (count: number): string => `${formatCount(count)} ${count === 1 ? 'folder was' : 'folders were'} passed over: a name that begins with a dot, or that cannot be said on one line, is not read as a pack.`
@@ -80,6 +83,10 @@ export const LEFT_SAYS = {
   links: (many: number): string => `${counted(many, 'link')} ${was(many)} passed over: ${A_LINK_POINTS_AWAY}`,
   manyPictures: (many: number): string => `${counted(many, 'picture')} more ${was(many)} left: ${formatCount(PACK_LIMITS.icons)} is the most a pack brings.`,
   full: (many: number): string => `${counted(many, 'picture')} ${was(many)} left: the pictures of a pack may be ${PACK_LIMITS.packBytes / MB} MB in all.`,
+  /** Of a pack that says that it brings extensions: how many files of its folder of them were counted, and how each is added. None of them is opened. */
+  extensionsNotAdded: (count: number): string => `${counted(count, 'extension file')} in its folder "${EXTENSIONS}" ${was(count)} not added: ${addFromAFile(count)}`,
+  manyExtensions: (many: number): string => `${counted(many, 'extension file')} more ${was(many)} left: ${PACK_LIMITS.extensionFiles} is the most a pack brings.`,
+  heavyExtensions: (many: number): string => `${counted(many, 'extension file')} ${was(many)} left: an extension file of a pack may be ${formatCount(PACK_LIMITS.extensionBytes)} bytes.`,
   manyShapes: (many: number): string => `${counted(many, 'shape')} more ${was(many)} left: ${PACK_LIMITS.shapes} is the most a pack brings.`,
   stray: (many: number): string => `${counted(many, 'picture')} in "${SHAPES}" ${was(many)} passed over: ${many === 1 ? 'it goes' : 'they go'} with no shape that was taken.`,
   smallFile: (file: string, link: boolean): string => `${file} is ${link ? 'a link' : 'no file'}: a pack's small file is a plain file of its own.`,

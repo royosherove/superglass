@@ -1,19 +1,22 @@
-import { selectedNodes } from '../../commands/context'
+import { selectedEdges, selectedNodes } from '../../commands/context'
 import type { CommandDef } from '../../commands/meta'
 import type { IconMode, LabelMode, NodeItem, ShapeFont } from '../../model/types'
-// Why a command rests with nothing selected is one sentence of the app: read where a command of the bar's says it.
+// Why a command rests with nothing selected is one sentence of the app: read where a command of the bar's says it,
+// and for a command that takes a connector too, where the commands of an explanation say it.
+import { SELECT_FIRST as SELECT_ANY_FIRST } from '../explain/words'
 import { SELECT_FIRST } from '../moveInto/words'
 import { LOOKS_ASKED } from '../../look/kept'
 import { SHELL_INKS } from '../../look/labelInks'
 import { useDoc } from '../../store/docStore'
 import { drawingLook, layDrawingLook } from './drawingLook'
-import { clearLabelModes, drawingHasIcons, layFont, layIconMode, layInks, layLabelMode, layPrompt, selectedIcons, selectedInksHolders, selectedMonoWords, selectedPromptHolders, selectedWords, selectedZones, shapesWithOwnLabel, terminalPrompt, toggleZoneTitleTab, zoneTitlesOnTab } from './edits'
+import { clearLabelModes, drawingHasIcons, layFont, layIconMode, layInks, layLabelMode, layPrompt, selectedFontTakers, selectedIcons, selectedInksHolders, selectedMonoWords, selectedPromptHolders, selectedZones, shapesWithOwnLabel, terminalPrompt, toggleZoneTitleTab, zoneTitlesOnTab } from './edits'
 import { INKS_HINTS, INKS_TITLES, LABEL_HINTS, LABELS_AS_DRAWING, labelTitle, LOOK_HINTS, lookTitle, NO_LABEL_OF_ITS_OWN, NO_MONO_WORDS, NO_ZONE_SELECTED, PROMPT_HINTS, promptTitle, ZONE_TITLE_HINT, ZONE_TITLE_ON_TAB } from './words'
 
 /**
  * "Monospace font" and "Usual font", in the list of commands (Mod+K): the words of the selected text shapes and
- * notes in the app's monospace font, where every character is as wide as the next, for a title, a frame of box
- * characters or a block of code; and back. Each is one undo step, in both interfaces; no key of their own.
+ * notes and the labels of the selected connectors in the app's monospace font, where every character is as wide
+ * as the next, for a title, a frame of box characters or a block of code; and back. Each is one undo step, in
+ * both interfaces; no key of their own.
  *
  * "Prompt: $" and "Prompt: None", beside them: the first line of each selected text or note in the monospace
  * font always begins with the sign of a Terminal, whatever is typed over it; and no longer, with the sign taken
@@ -39,7 +42,7 @@ import { INKS_HINTS, INKS_TITLES, LABEL_HINTS, LABELS_AS_DRAWING, labelTitle, LO
  * every diagram back to the setting. Each is one undo step, in both interfaces; no key of their own.
  */
 
-const NO_WORDS_SELECTED = 'Select a text or a note first'
+const NO_FONT_TAKER_SELECTED = 'Select a text, a note or a connector first'
 
 function fontCommand(id: string, title: string, hint: string, keywords: string, font: ShapeFont | undefined): CommandDef {
   return {
@@ -48,9 +51,12 @@ function fontCommand(id: string, title: string, hint: string, keywords: string, 
     group: 'Style',
     keywords,
     run: () => layFont(font),
-    enabled: () => selectedWords().length > 0,
-    checked: () => selectedWords().length > 0 && selectedWords().every((node) => node.style.font === font),
-    meta: { hint, unavailable: () => (selectedNodes().length === 0 ? SELECT_FIRST : NO_WORDS_SELECTED) },
+    enabled: () => selectedFontTakers().length > 0,
+    checked: () => {
+      const takers = selectedFontTakers()
+      return takers.length > 0 && takers.every((item) => item.style.font === font)
+    },
+    meta: { hint, unavailable: () => (selectedNodes().length + selectedEdges().length === 0 ? SELECT_ANY_FIRST : NO_FONT_TAKER_SELECTED) },
   }
 }
 

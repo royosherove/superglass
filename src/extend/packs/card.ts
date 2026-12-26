@@ -2,7 +2,7 @@ import { formatCount } from '../../factory/words'
 import { NAME } from '../../name.mjs'
 import { breaksALine, describe, inMarks } from '../format'
 import { SET_WAITS } from '../icons/kind'
-import { counted } from './leftSays'
+import { addFromAFile, counted } from './leftSays'
 import { AN_ICON_SET, NO_MANIFEST, PACK_FILE, PACK_LIMITS } from './manifest'
 import type { PackRow, PackSaid } from './manifest'
 import { isDevice, nameLeft, UNWRITABLE } from './packPath'
@@ -76,7 +76,7 @@ export const CARD_SAYS = {
   lookAlike: 'The name or the author has letters that can look like other letters. Check where the pack comes from.',
   noSmallFile: `No ${PACK_FILE} here: read as a folder of pictures.`,
   nothing: 'This pack brings no shape and no picture.',
-  extensionFiles: (count: number): string => `This folder holds ${counted(count, 'extension file')} and no pack: add ${count === 1 ? 'it' : 'each'} with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>.`,
+  extensionFiles: (count: number): string => `This folder holds ${counted(count, 'extension file')} and no pack: ${addFromAFile(count)}`,
   noSuchSample: (count: number): string => `${counted(count, 'id')} under "samples" ${count === 1 ? 'is not a shape' : 'are not shapes'} of this pack.`,
 } as const
 

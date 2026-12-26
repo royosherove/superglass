@@ -53,6 +53,8 @@ export const SHAPES = 'shapes'
 /** The folder of a pack's icon set: a picture `<concept id>.svg` for each concept that the set draws, and its grammar. Which names are concepts is the word of the check of an icon set: a path names a file that can be written. */
 export const ICON_SET = 'iconSet'
 export const SET_GRAMMAR = 'grammar.json'
+/** The folder of a pack that holds the files of its extensions. No path into it is a file that the app writes into a pack. */
+export const EXTENSIONS = 'extensions'
 /** The bytes a file of an icon set has at the most: a picture as any picture of a pack, the grammar as a shape's file. */
 export const SET_BYTES_MOST = { picture: BYTES_MOST.setPicture, grammar: BYTES_MOST.setGrammar } as const
 const SVG = '.svg'

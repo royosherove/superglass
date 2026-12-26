@@ -99,12 +99,10 @@ function asBuiltEachTime(doc: ArchDocument): unknown {
  * task before as written, and of the task itself where it points and its keys as the film shows them (a
  * command's key and title are the registry's at this moment). Not the sentence: the card is not in the picture.
  *
- * Null for a tutorial that is shown without clips. Today that is every tutorial of Basic: its stage does not
- * move the drawing out from under the card, and with a clip the card lay over three of the four shapes of "Build
- * a drawing" at seven tasks. The day Basic frames its drawing clear of the card, this line goes.
+ * Every tutorial is answered a digest for each of its tasks. Whether a clip is drawn is the question of the
+ * folder (`hasClips` of ./clipFiles.ts), which the card's clip asks.
  */
-export function clipDigests(tutorial: Tutorial): Map<string, string> | null {
-  if (tutorial.app === 'basic') return null
+export function clipDigests(tutorial: Tutorial): Map<string, string> {
   const stage = [CLIP_FORM, tutorial.app, tutorial.opens ?? null, asBuiltEachTime(tutorial.drawing())]
   const before: Act[][] = []
   const digests = new Map<string, string>()
@@ -128,9 +126,9 @@ export interface ListedClip {
   files: Record<ClipTheme, string>
 }
 
-/** Every clip a tutorial is due, in the order of its tasks; none for a tutorial that is shown without clips. */
+/** Every clip a tutorial is due, in the order of its tasks. */
 export function clipsOf(tutorial: Tutorial): ListedClip[] {
-  return [...(clipDigests(tutorial) ?? [])].map(([task, digest]) => ({
+  return [...clipDigests(tutorial)].map(([task, digest]) => ({
     tutorial: tutorial.id,
     task,
     digest,

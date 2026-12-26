@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { registerEveryCommand } from '../commands/defs/everyCommand'
 import { fileOf, importsOf, sourcesOf } from '../testing/imports'
 import { clipAddress, hasClips } from './clipFiles'
-import { capsOf, CLIP_THEMES, clipsOf } from './clips'
+import { capsOf, CLIP_THEMES, clipFile, clipsOf } from './clips'
 import type { ListedClip } from './clips'
 import { doors, listedDoors } from './doors'
 import { wholeHandle } from './handle'
@@ -49,13 +49,9 @@ describe('the clips of the tutorials', () => {
     }
   })
 
-  it('have no folder for a tutorial that is shown without clips, and none that is no tutorial’s', () => {
+  it('have no folder that is no tutorial’s', () => {
     const folders = existsSync(CLIPS) ? readdirSync(CLIPS) : []
-    for (const folder of folders) {
-      const lesson = lessons.get(folder)
-      expect(lesson, `src/tutorials/clips/${folder} is no tutorial’s`).toBeDefined()
-      if (lesson) expect(clipsOf(lesson).length, `${folder} is shown without clips: it has no folder`).toBeGreaterThan(0)
-    }
+    for (const folder of folders) expect(lessons.has(folder), `src/tutorials/clips/${folder} is no tutorial’s`).toBe(true)
   })
 
   it('weigh 60 KB a clip at the most, 2 MB in one theme and 4 MB in all', () => {
@@ -71,12 +67,18 @@ describe('the clips of the tutorials', () => {
 })
 
 describe('the page’s handle, which the recorder reads', () => {
-  it('answers the clips of every listed tutorial in the order of the list, as this test makes them, and none for a tutorial that is shown without', async () => {
+  it('answers the clips of every listed tutorial in the order of the list, as this test makes them: one a task, of Basic too, with a file in each theme', async () => {
     const handle = await wholeHandle()
-    const due = listedDoors().flatMap((door) => clipsOf(lessons.get(door.id)!))
+    const listed = listedDoors().map((door) => lessons.get(door.id)!)
+    const due = listed.flatMap((lesson) => clipsOf(lesson))
     expect(handle.clips()).toEqual(due)
     expect(due.length).toBeGreaterThan(0)
-    for (const clip of handle.clips()) expect(lessons.get(clip.tutorial)?.app, clip.tutorial).toBe('factory')
+    for (const lesson of listed) {
+      const clips = handle.clips().filter((clip) => clip.tutorial === lesson.id)
+      expect(clips.map((clip) => clip.task), lesson.id).toEqual(lesson.tasks.map((task) => task.id))
+      for (const clip of clips) for (const theme of CLIP_THEMES) expect(clip.files[theme], lesson.id).toBe(clipFile(lesson.id, clip.task, theme, clip.digest))
+    }
+    expect(listed.some((lesson) => lesson.app === 'basic')).toBe(true)
   })
 
   it('names, for a tutorial that was filmed, exactly the files on the disk', async () => {

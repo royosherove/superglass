@@ -7,13 +7,14 @@ import { factoryOf } from '../model/factory'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { doors } from './doors'
+import { tutorial as factoryByKeys } from './lessons/factoryByKeys'
 import { tutorial as firstSteps } from './lessons/firstSteps'
 import { tutorial as storyBuild } from './lessons/storyBuild'
 import { onRunningChanged } from './running'
 import { NO_TUTORIAL, useTutorial } from './store'
 import type { Phase } from './store'
 import { actAsText, brokenAtWords, told, toldLines } from './told'
-import type { Tutorial } from './types'
+import type { Act, Tutorial } from './types'
 import { wordsAsText } from './words'
 
 /*
@@ -262,6 +263,37 @@ describe('an act in words', () => {
     expect(actAsText({ type: 'Ship' })).toBe('type “Ship”')
     expect(actAsText({ press: 'Enter' })).toBe('press Enter')
     expect(actAsText({ press: 'ArrowUp' })).toBe('press Up arrow')
+  })
+})
+
+describe('the keys of a task in words', () => {
+  const zoom: Act = { run: 'view.zoomIn' }
+  /** The line of the first task of “First steps”, were it done by these keys. */
+  const doneBy = (keys: Act[]): string => lineOf(at({ ...firstSteps, tasks: [{ ...firstSteps.tasks[0], keys }, firstSteps.tasks[1]] }, 0), '1. ')
+
+  it('say an act that comes three times or more one after another once, with how often, and an act that comes twice both times', () => {
+    expect(doneBy([zoom, zoom, zoom])).toContain(' Keys: press = (“Zoom in”) 3 times. ')
+    expect(doneBy([zoom, zoom, { press: 'Enter' }, zoom, zoom, zoom, zoom])).toContain(' Keys: press = (“Zoom in”), then press = (“Zoom in”), then press Enter, then press = (“Zoom in”) 4 times. ')
+  })
+
+  it('say every other task of every lesson as each of its acts in words, one after another: one task has such a row of one act', async () => {
+    const lessons = await Promise.all(
+      doors()
+        .filter((door) => door.load !== null)
+        .map((door) => door.load!()),
+    )
+    const repeating: string[] = []
+    for (const lesson of lessons) {
+      for (const [index, task] of lesson.tasks.entries()) {
+        const acts = task.keys.map(actAsText)
+        if (acts.some((act, i) => i > 1 && act === acts[i - 1] && act === acts[i - 2])) repeating.push(`${lesson.id}/${task.id}`)
+        else if (acts.length > 0) expect(at(lesson, index).join(' '), `${lesson.id}/${task.id}`).toContain(`${acts.join(', then ')}.`)
+      }
+    }
+    // “A factory from the keyboard” walks the mark along its line: the key that marks the next shape, six times.
+    expect(repeating).toEqual(['factoryByKeys/walk'])
+    const walk = factoryByKeys.tasks.findIndex((task) => task.id === 'walk')
+    expect(lineOf(at(factoryByKeys, walk), `${walk + 1}. `)).toContain(` Keys: ${actAsText({ run: 'select.next' })} 6 times. `)
   })
 })
 

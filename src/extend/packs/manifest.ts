@@ -73,10 +73,14 @@ export const PACK_LIMITS = {
   sentence: 1_000,
   /** What a pack that comes with the app owes the owners of the names it uses: one line. */
   notice: 600,
+  /** Files of extensions that are counted in one pack's folder of them. */
+  extensionFiles: 12,
+  /** Bytes of one such file. */
+  extensionBytes: 200_000,
 } as const
 
 /** What a pack may bring, with the contract of each kind that this app reads: one row a kind. */
-const BRINGS = { icons: 1, shapes: 1, iconSet: 1 } as const
+const BRINGS = { icons: 1, shapes: 1, iconSet: 1, extensions: 1 } as const
 export type PackKind = keyof typeof BRINGS
 
 /**
@@ -87,11 +91,18 @@ export type PackKind = keyof typeof BRINGS
 export const COPIED_KINDS: readonly PackKind[] = ['icons']
 
 /**
- * The kinds that an install writes into a workspace, that are read of a pack that stands in a folder (in `packs/`
- * of a workspace, and where a check is pointed at), and that the server hands to the page as text for it to lay.
+ * The kinds that an install writes into a workspace and that the server hands to the page as text for it to lay:
+ * what is read of a pack of a repository.
  * The loader (src/packs/take.ts) takes a kind of a copied pack once the app lays it where it belongs.
  */
 export const SERVED_KINDS: readonly PackKind[] = ['icons', 'shapes', 'iconSet']
+
+/**
+ * The kinds read of a pack that lies in a folder of this computer (in `packs/` of a workspace, where a check is
+ * pointed at, and where an install is handed a folder): what an install writes, and the files of extensions,
+ * which are counted by their names and neither opened nor written.
+ */
+export const FOLDER_KINDS: readonly PackKind[] = [...SERVED_KINDS, 'extensions']
 
 function isPackKind(kind: string, kinds: readonly PackKind[]): kind is PackKind {
   return kinds.some((known) => known === kind)
@@ -220,8 +231,9 @@ const SAID: readonly string[] = ['format', 'version', 'name', 'about', 'release'
 /** What only a pack that comes with the app may say. In a pack that a person copied each is a property that the app does not know. */
 const SAID_HERE_ONLY: readonly string[] = ['bar', 'notice']
 
+/** An example names the kinds whose files an install writes. */
 function bringsLike(kinds: readonly PackKind[]): string {
-  return `{ ${kinds.map((kind) => `"${kind}": { "contract": ${BRINGS[kind]} }`).join(', ')} }`
+  return `{ ${kinds.filter((kind) => SERVED_KINDS.includes(kind)).map((kind) => `"${kind}": { "contract": ${BRINGS[kind]} }`).join(', ')} }`
 }
 
 function looksLike(kinds: readonly PackKind[]): string {
@@ -332,12 +344,14 @@ function bringsOf(raw: unknown, kinds: readonly PackKind[], shipped: boolean, fa
       if (!left.includes(NOT_IN_A_PACK)) left.push(NOT_IN_A_PACK)
       continue
     }
-    if (!isPackKind(kind, kinds)) {
+    const contract = isRecord(said) ? said.contract : undefined
+    const noContract = typeof contract !== 'number' || !Number.isInteger(contract) || contract < 1
+    // A file that said "extensions" before the key was read is taken as it was: what is no contract under it is no fault.
+    if (!isPackKind(kind, kinds) || (kind === 'extensions' && noContract)) {
       left.push(`This pack brings ${describe(kind)}, which this ${NAME.display} does not know: it was left. Update ${NAME.display} to take it.`)
       continue
     }
-    const contract = isRecord(said) ? said.contract : undefined
-    if (typeof contract !== 'number' || !Number.isInteger(contract) || contract < 1) {
+    if (noContract) {
       faults.push(`"brings.${kind}" must name the contract its files were written for, like { "contract": ${BRINGS[kind]} }; it is ${describe(said)}.`)
     } else if (contract > BRINGS[kind]) {
       left.push(`The ${kind} of this pack were written for contract ${contract}; this app reads contract ${BRINGS[kind]} of a pack's ${kind}: they were left. Update ${NAME.display} to take them.`)

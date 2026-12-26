@@ -272,7 +272,7 @@ that names one maker (AWS, Azure, Google Cloud, Cloudflare) is answered with no 
 
 An operation also takes a resource type of AWS CloudFormation by AWS's own name of it, written exactly:
 `"concept": "AWS::S3::Bucket"`. The app carries the list of them (1,843 types of 274 services, as AWS's
-documentation named them on the day `src/model/cfnServices.ts` says). The shape is labelled with the service's
+documentation named them on the day `builtin/aws/resource-types.json` says). The shape is labelled with the service's
 short word and the type's own words ("S3 Bucket"), wears the picture AWS drew for that very resource where there
 is one (`AWS::S3::Bucket` wears the bucket), else its service's picture, and runs as its service runs; a type of a
 service AWS drew no icon for is a plain shape in AWS's dark colour. A type is a concept only by that name: it is
@@ -2465,7 +2465,9 @@ is, to the byte. A step is named by its **number** (1 the first of the stored st
 numbers them) or by its **id**; a number past the last, 0 or less, or an id that is not there is refused
 with the count and the ids, and nothing is written: `This scenario has 6 steps (st1, st2, st3, st4, st5,
 st6): there is no step 15.` In one operation the order is remove, change, add, and every number means the
-story as it was before the operation. The result's `say` tells what was done, in the story's numbers after
+story as it was before the operation. Of the steps that `removeSteps` takes away, `say` describes six at the
+most, in the order in which they were named and within 16,000 characters together, and counts the others.
+The result's `say` tells what was done, in the story's numbers after
 the change, and ends with the ids of all steps in order, which is how a step's id is learned:
 
 ```json

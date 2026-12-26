@@ -7,7 +7,7 @@ import { foldersPassedSaid, LEFT_SAYS, SET_LEFT } from '../../src/extend/packs/l
 import { COPIED_SHAPE_LISTS } from '../../src/extend/packs/lists'
 import { atOnce } from '../../src/extend/packs/inSteps'
 import type { InSteps } from '../../src/extend/packs/inSteps'
-import { nameOf, NO_MANIFEST, PACK_LIMITS, readManifest, SERVED_KINDS } from '../../src/extend/packs/manifest'
+import { FOLDER_KINDS, nameOf, NO_MANIFEST, PACK_LIMITS, readManifest, SERVED_KINDS } from '../../src/extend/packs/manifest'
 import type { PackRow, PackSaid } from '../../src/extend/packs/manifest'
 import { setCheckedInSteps, setLeftSaid, setListed } from '../../src/extend/packs/packIconSet'
 import { BYTES_MOST, ICON_SET, onADisk, readPackPath, SHAPES } from '../../src/extend/packs/packPath'
@@ -20,8 +20,8 @@ import { canNameShapes } from '../../src/packs/id'
 import { sha256Of } from '../linkedCopies'
 import { bytesOf, leftWhole, packOf, setGoesBy, shapeIn, standingAt, textIn } from '../packs'
 import type { ReadPack } from '../packs'
-import { entriesOfFolder } from './folder'
-import type { FolderEntry, FolderHeld } from './folder'
+import { entriesOfFolder, extensionsOfFolder } from './folder'
+import type { ExtensionsHeld, FolderEntry, FolderHeld } from './folder'
 
 /**
  * A look at a folder of this computer: the packs it holds, each with its row as the app's list would say it once
@@ -165,8 +165,15 @@ function within(taken: Taken, more: number): boolean {
   return true
 }
 
-/** What a look is handed of one folder: its names for the judge, and whether its listing was whole. */
-type Handed<E extends LookEntry> = Pick<FolderHeld, 'unlisted' | 'cut' | 'cutAtTop'> & { entries: E[] }
+/**
+ * What a look is handed of one folder: its names for the judge, and whether its listing was whole. `extensions`
+ * lists the folder of extensions of a pack that lies there, where the folder is one of this computer: it is
+ * asked only once the small file says that the pack brings them. Which kinds are read of a pack follows from
+ * the road it came by: a pack of memory hands none, and the key is a kind that is not known there.
+ */
+type Handed<E extends LookEntry> = Pick<FolderHeld, 'unlisted' | 'cut' | 'cutAtTop'> & { entries: E[]; extensions?: () => ExtensionsHeld & { entries: E[] } }
+
+const NO_EXTENSIONS: ExtensionsHeld & { entries: never[] } = { entries: [], cut: false }
 
 /** A folder that a look enters, on a disk or in memory. */
 export interface Entered<E extends LookEntry, F extends string | null> extends Handed<E> {
@@ -225,11 +232,13 @@ function* packIn<E extends LookEntry, F extends string | null>(folder: F, id: st
     const bytes = bytesOfEntry(small, PACK_LIMITS.manifestBytes)
     if (bytes === null) return refused(LEFT_SAYS.unread(small.name))
     smallSha256 = hashOf(bytes)
-    const read = readManifest(textIn(bytes), SERVED_KINDS, small.name)
+    const kinds = held.extensions ? FOLDER_KINDS : SERVED_KINDS
+    const read = readManifest(textIn(bytes), kinds, small.name)
     if (!read.ok) return refused(...read.faults)
     ;({ brings, ...said } = read.said)
   }
-  const judged = judgeEntries(held.entries, brings)
+  const beside = held.extensions && brings.includes('extensions') ? held.extensions() : NO_EXTENSIONS
+  const judged = judgeEntries([...held.entries, ...beside.entries], brings)
   if (!judged.ok) return refused(judged.fault)
   // A drawing keeps a shape under its pack's id: where the id cannot stand in one, no shape is read, as in the app's list.
   const nameless = brings.includes('shapes') && !canNameShapes(id)
@@ -282,12 +291,14 @@ function* packIn<E extends LookEntry, F extends string | null>(folder: F, id: st
   }
   if (unwritten.length > 0) notes.push(LEFT_SAYS.notWritten(unwritten))
   const left = { ...judged.left, ...(stray > 0 && { stray: (judged.left.stray ?? 0) + stray }) }
-  const aboutWith = (counts: TreeCounts): string[] => [...said.left, ...(held.unlisted ? [LEFT_SAYS.unlisted] : []), ...(held.cut ? [LEFT_SAYS.cut] : []), ...notes, ...leftSaid(counts)]
-  const extensionFiles = { count: judged.extensionFiles, left: aboutWith(withoutExtensionFiles(left, judged.extensionFiles)) }
+  const aboutWith = (counts: TreeCounts): string[] => [...said.left, ...(held.unlisted ? [LEFT_SAYS.unlisted] : []), ...(held.cut || beside.cut ? [LEFT_SAYS.cut] : []), ...notes, ...leftSaid(counts)]
+  // The files of extensions that the pack says it brings stand first in what was left, as the reader of a standing pack says them.
+  const notAdded = judged.extensionsOfPack > 0 ? [LEFT_SAYS.extensionsNotAdded(judged.extensionsOfPack)] : []
+  const extensionFiles = small === null ? { count: judged.extensionFiles, left: aboutWith(withoutExtensionFiles(left, judged.extensionFiles)) } : { count: judged.extensionsOfPack, left: aboutWith(left) }
   // A folder with a picture that was left as not written is told that fault and not where its files of extensions go: the reader of a standing pack takes that picture.
   const forFault = unwritten.length > 0 ? undefined : extensionFiles
   const taking = { folder: lies, pictures, shapes: { folder: lies, files: shapes } }
-  const packWith = (ofSet: Pick<ReadPack, 'iconSet' | 'setLeft'>, files: LookedFile<E>[]): LookedOf<E, F> => made(packOf(id, { ...said, left: aboutWith(left) }, infoOf(small), { ...taking, ...ofSet }, [], forFault), files)
+  const packWith = (ofSet: Pick<ReadPack, 'iconSet' | 'setLeft'>, files: LookedFile<E>[]): LookedOf<E, F> => made(packOf(id, { ...said, left: [...notAdded, ...aboutWith(left)] }, infoOf(small), { ...taking, ...ofSet }, [], forFault), files)
   if (set === null) return packWith({}, written)
   if ('left' in set) return packWith({ setLeft: set.left }, written)
   const kept = yield* setReadOf(set.files)
@@ -433,8 +444,13 @@ export function* packsOfTop<E extends LookEntry>(inside: Entered<E, null>['insid
 
 /** A folder of this computer as a look enters it. */
 function onDisk(folder: string): Entered<FolderEntry, string> {
-  const held = entriesOfFolder(folder)
-  return { ...held, folder, inside: held.folders.map(({ name, file }) => ({ name, folder: file, enter: () => entriesOfFolder(file) })) }
+  const held = heldOnDisk(folder)
+  return { ...held, folder, inside: held.folders.map(({ name, file }) => ({ name, folder: file, enter: () => heldOnDisk(file) })) }
+}
+
+/** What a folder of this computer hands a look: its listing, and the way to list its folder of extensions. */
+function heldOnDisk(folder: string): FolderHeld & Required<Pick<Handed<FolderEntry>, 'extensions'>> {
+  return { ...entriesOfFolder(folder), extensions: () => extensionsOfFolder(folder) }
 }
 
 /** What a folder of this computer holds for an install. */

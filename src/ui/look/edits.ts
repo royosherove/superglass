@@ -1,29 +1,38 @@
-import { selectedNodes } from '../../commands/context'
-import { takesFont, takesIconMode } from '../../look/fields'
+import { currentDoc, selectedEdges, selectedNodes } from '../../commands/context'
+import { connectorsTakingFont, takesFont, takesIconMode } from '../../look/fields'
 import { createNode } from '../../model/defaults'
 import { promptSwapped } from '../../model/prompt'
-import type { ArchDocument, IconMode, LabelMode, NodeItem, ShapeFont } from '../../model/types'
+import type { ArchDocument, EdgeItem, IconMode, LabelMode, NodeItem, ShapeFont } from '../../model/types'
 import { TAB, titleOnTab, withTitleAs } from '../../model/zoneWords'
 import { useDoc } from '../../store/docStore'
 import { withinLabelLimit } from '../inspector/limits'
 
 /** The selected shapes whose words can be set in a font: text shapes and notes. */
-export function selectedWords(): NodeItem[] {
+function selectedWords(): NodeItem[] {
   return selectedNodes().filter(takesFont)
 }
 
+/** The selected connectors whose label can be set in a font. */
+function selectedLabelledLines(): EdgeItem[] {
+  return connectorsTakingFont(currentDoc(), selectedEdges())
+}
+
+/** Everything selected that can be set in a font: text shapes, notes and the labels of connectors. */
+export function selectedFontTakers(): Array<NodeItem | EdgeItem> {
+  return [...selectedWords(), ...selectedLabelledLines()]
+}
+
 /**
- * Sets the words of the selected text shapes and notes in a font, or in the usual one, which leaves no key, as
- * ONE undo step; none where every one of them is set so already.
+ * Sets the words of the selected text shapes and notes and the labels of the selected connectors in a font, or
+ * in the usual one, which leaves no key, as ONE undo step; none where every one of them is set so already.
  */
 export function layFont(font: ShapeFont | undefined): void {
-  const ids = selectedWords()
-    .filter((node) => node.style.font !== font)
-    .map((node) => node.id)
-  if (ids.length === 0) return
+  const differs = (item: NodeItem | EdgeItem): boolean => item.style.font !== font
+  const nodeIds = selectedWords().filter(differs).map((node) => node.id)
+  const edgeIds = selectedLabelledLines().filter(differs).map((edge) => edge.id)
+  if (nodeIds.length + edgeIds.length === 0) return
   useDoc.getState().apply((draft) => {
-    for (const id of ids) {
-      const { style } = draft.nodes[id]
+    for (const { style } of [...nodeIds.map((id) => draft.nodes[id]), ...edgeIds.map((id) => draft.edges[id])]) {
       if (font === undefined) delete style.font
       else style.font = font
     }

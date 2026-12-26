@@ -1,0 +1,70 @@
+# Record: make a video of what you do on the canvas
+
+## Turn Record on
+
+Record is part of the Basic interface. In the simple UI, click the tab "Record" after "Basic". In the
+advanced UI, click the third part of the switch in the top bar. Record has no keyboard shortcut, but the
+list of commands finds it by name.
+
+## Make a recording and watch it
+
+With Record on, you see one button at the top right of the canvas: "Record". Press it, and it changes to
+"Stop" while it records. When recording stops, it changes to "Play", with "Save…" and "Discard" beside it,
+and "Close" if the recording is kept.
+
+A recording captures what the drawing, the view and the data flow did, for up to 10 minutes. Press "Play"
+to watch it again on the canvas. Your drawing stays as it was. Press a key or click to end the replay.
+
+## Save it as MP4, GIF or WebM
+
+Press "Save…" to open the Export window with "The recording" selected. You can save as MP4, GIF or WebM,
+and MP4 is selected first. There are two sizes. "As recorded" keeps the shape of the canvas, up to 1920
+pixels on its longest side. "Full HD" is 1920 by 1080 pixels, with the whole canvas inside.
+
+A video has 30 frames per second, and a GIF has 15. A GIF can be up to 1 minute long. A longer recording
+is not cut short: the window points you to MP4 instead. Before you save, the window shows the length, the
+pixels and the frames per second. The video has no sound and shows only the canvas.
+
+## Show the pointer and tools in the video
+
+To show more than the canvas, use the checkboxes under the sizes. The app calls them ticks, and says under
+them: "The video shows the canvas only. Ticks add the pointer and tools." Each one is off until you turn it
+on, and you only see the ones that your recording has something for. The next time the window opens, each
+tick is as you last saved it.
+
+- "Pointer" draws an arrow where the pointer was, with a ring at each press.
+- "Grid", "Handles", "Handles and grid" or "View cube" draws those tools as they looked in the recording.
+- "Phase name", "Commands" or "Phase name and commands" draws the phase you were on and your commands.
+
+## Where recordings are kept
+
+When Superglass runs from its own server on your computer, it keeps each recording when you press "Stop",
+in the folder `.recordings` of the workspace. The folder holds up to 100 recordings and 500 MB, and one
+recording can be up to 50 MB. The app never deletes a recording by itself. If a recording could not be
+kept, the app tells you why, and you can still play and save it from the corner of the canvas.
+
+"Discard" also deletes the kept copy. "Close" leaves it kept, and so does leaving Record. A recording that you
+open from the list has no "Discard". Without that server you can record, play and save, but there is no list.
+
+## Play an earlier recording
+
+With Record on and recordings kept, the command "Recordings…" opens their list. Find it under "More" in
+the simple UI, or in the list of commands. Each row shows the name of the drawing, the day and the length
+of the recording, and three buttons: "Play", "Save again…" and "Forget". "Forget" asks you to confirm
+first. A kept recording plays and saves on the drawing it was recorded on.
+
+## Use Record from an agent or a script
+
+Agents and scripts use Record through the command line or the MCP server. They can:
+
+- Start, stop, play and discard a recording on a tab that you have open in Basic:
+  `superglass view pizza-oven record start`. They cannot discard a recording that you started.
+- List the kept recordings of a drawing: `superglass export pizza-oven --what recording --format md --out -`
+- Save a kept recording as a video. This needs a server running on your computer, with the app built, and
+  Chromium: `superglass export pizza-oven --what recording --out oven-tour.mp4`
+- Make a video from a script of timed steps, with nobody at the screen and no tab open. The video cuts from
+  step to step. The drawing is not changed and nothing is kept. The video can be up to 120 seconds long, or
+  60 as a GIF. The script can be up to 2 MB. The size is 1600 by 1000 pixels unless the command asks for
+  another: `superglass export pizza-oven --what recording --script oven-steps.json --out oven-tour.mp4`
+
+See [cli.md](cli.md) for every command and its options, and [mcp.md](mcp.md) for the tools of the MCP server.

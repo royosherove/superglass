@@ -216,7 +216,7 @@ describe('a story with many looks', () => {
     const fifty = reads(50)
     expect(one.say).toContain('along Name 119 0 to Vat.')
     expect(fifty.say).toContain('along Apple cart to Name 70 0.')
-    expect(fifty.say).toContain('along Name 119 0 to Vat.')
+    expect(fifty.say).toContain('along Name 75 0 to Vat. Names worn at that step, by the id of the shape: n_press “Name 75 0”. 200 looks of shapes went with it. Removed 44 more steps, which held 8,800 looks of shapes, without describing them:')
     expect(fifty.counts.filter((count, at) => count > one.counts[at] + MORE_AT_MOST)).toEqual([])
     expect(Math.max(...one.counts)).toBeGreaterThan(0)
   })

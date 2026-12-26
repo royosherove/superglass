@@ -10,7 +10,7 @@ import type { SaysCorner, SaysRadius } from '../model/radiusWord'
 import { NO_STYLE_WORDS, saysNoStyleWord } from '../model/noStyleWord'
 import { isPrompt, PROMPT_IS } from '../model/prompt'
 import { readSankeys } from '../model/sankey'
-import type { Color, DiagramContent, DrawingLook, EdgeStyle, ID, IconMode, NodeItem, NodeStyle, ShapeFont } from '../model/types'
+import type { Color, DiagramContent, DrawingLook, EdgeItem, EdgeStyle, ID, IconMode, NodeItem, NodeStyle, ShapeFont } from '../model/types'
 import { BRACKETS, TAB, titleOnTab, withFrameSaid, withTitleAs, ZONE_WORDS, zoneFrame } from '../model/zoneWords'
 import { DOTS_UP_TO, isLargeDrawing } from '../hoverFlow/large'
 import { standsByDrawing } from './dashesTravel'
@@ -251,6 +251,16 @@ export function present<S extends object>(written: S | undefined): S | undefined
 /** The font is drawn on a text shape and a note: their words are the shape. */
 export function takesFont(node: Pick<NodeItem, 'kind'>): boolean {
   return node.kind === 'text' || node.kind === 'note'
+}
+
+/**
+ * Those of the connectors of one diagram whose label is drawn in a font: every one that is no band of a Sankey,
+ * which is drawn as no line and bears no label. The Sankeys of the diagram are read once for all of them.
+ */
+export function connectorsTakingFont(content: Pick<DiagramContent, 'nodes' | 'edges' | 'sankeys'>, edges: readonly EdgeItem[]): EdgeItem[] {
+  if (edges.length === 0) return []
+  const sankeys = readSankeys(content)
+  return edges.filter((edge) => !sankeys.isBand(edge))
 }
 
 /** True for a shape that is drawn as an icon: a tile of a shape theme, a maker's picture, a picture of one's own. Only such a shape is given a way to draw its icon. */

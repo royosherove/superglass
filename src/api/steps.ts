@@ -318,8 +318,14 @@ export function startsAgainOf(doc: ArchDocument, steps: readonly ScenarioStep[])
   return new Map(steps.flatMap((step) => (step.startsAgain ? [[step.id, leftBy(doc, step) ?? 'a connector that is not in the diagram'] as const] : [])))
 }
 
-/** How many such steps the answer of an operation names; the rest are counted. */
+/**
+ * How many steps the answer of an operation names one by one where it could name many (where the work starts
+ * again, the steps that it removed, the steps that were told with a removed one); the rest are counted.
+ */
 const MOST_NAMED = 6
+
+/** The room that the sentences of the removed steps keep together in one answer, in units. */
+const ROOM_OF_REMOVED = 16_000
 
 /** For the answer of an operation: where the work starts again now and did not before (`was`: `startsAgainOf` before the operation). */
 export function startsAgainSaid(doc: ArchDocument, steps: readonly ScenarioStep[], was: ReadonlyMap<ID, string>): string {
@@ -604,16 +610,59 @@ function writeSteps(scenario: Scenario, was: readonly ScenarioStep[], named: Nam
   return { steps: (added ?? changed ?? { story: removed }).story.steps, leftByRemoval: removed.steps.length, changed: changed?.changed, addedId: added?.id }
 }
 
-/** What was told with a step that went: on which row it is told now. */
+/**
+ * The steps that an operation removed without describing them, in numbers and fixed words alone: how many, and
+ * how many looks of shapes they held. `described`: how many removed steps the answer describes before them.
+ */
+function removedCountedWords(counted: number, described: number, looks: number): string {
+  const steps = `${counted}${described > 0 ? ' more' : ''} ${counted === 1 ? 'step' : 'steps'}`
+  const held = looks > 0 ? `, which held ${looksCounted(looks)},` : ''
+  return `Removed ${steps}${held} without describing ${counted === 1 ? 'it' : 'them'}: one answer describes ${MOST_NAMED} removed steps at the most, within ${ROOM_OF_REMOVED.toLocaleString('en-US')} characters.`
+}
+
+/**
+ * The steps that went, in the order in which they were named: each in a sentence of its own, with how many
+ * looks of shapes went with it, while they are six at the most and their sentences keep within the room
+ * together. The first step whose sentence does not fit and every step after it are counted in one sentence:
+ * no sentence is cut, and none is made of a step after the first that did not fit.
+ */
+function removedWords(graph: FactoryGraph, storyWas: Scenario, placesWas: readonly Place[], removed: readonly ID[]): string[] {
+  const held = looksOf(storyWas.steps)
+  const said: string[] = []
+  let room = ROOM_OF_REMOVED
+  let counted = 0
+  let looksOfCounted = 0
+  for (const id of removed) {
+    const looks = held.get(id)?.length ?? 0
+    if (counted === 0 && said.length < MOST_NAMED) {
+      const place = placesWas.find((one) => one.id === id) as Place
+      const words = `Removed ${called(place)}: ${stepSaid(graph, storyWas.steps[place.number - 1], namesOnRow(storyWas, placesWas, place))}${looks > 0 ? ` ${looksCounted(looks)} went with it.` : ''}`
+      if (words.length <= room) {
+        said.push(words)
+        room -= words.length
+        continue
+      }
+    }
+    counted += 1
+    looksOfCounted += looks
+  }
+  if (counted > 0) said.push(removedCountedWords(counted, said.length, looksOfCounted))
+  return said
+}
+
+/** What was told with a step that went: on which row it is told now. The first six are said, and one sentence of fixed words counts the others. */
 function retoldWords(placesWas: readonly Place[], places: readonly Place[], removed: readonly ID[]): string[] {
   const said: string[] = []
+  let more = 0
   for (const place of placesWas) {
     if (place.own || removed.includes(place.id)) continue
     const head = [...placesWas].reverse().find((one) => one.own && one.number < place.number)
     const now = places.find((one) => one.id === place.id)
     if (!head || !now || !removed.includes(head.id)) continue
-    said.push(now.own ? `${place.id}, which was told with ${head.id}, has a row of its own now (step ${now.number}).` : `${place.id}, which was told with ${head.id}, is now told with step ${places.filter((one) => one.own && one.number < now.number).pop()?.number}.`)
+    if (said.length < MOST_NAMED) said.push(now.own ? `${place.id}, which was told with ${head.id}, has a row of its own now (step ${now.number}).` : `${place.id}, which was told with ${head.id}, is now told with step ${places.filter((one) => one.own && one.number < now.number).pop()?.number}.`)
+    else more += 1
   }
+  if (more > 0) said.push(`${more.toLocaleString('en-US')} more ${more === 1 ? 'step was' : 'steps were'} told with a removed step: "Steps now" says where ${more === 1 ? 'it' : 'each'} is told.`)
   return said
 }
 
@@ -653,15 +702,9 @@ interface Told {
  * names that the shapes wore at it in the story as it was, a step that was added with those of the story as it is.
  */
 function saySteps(graph: FactoryGraph, { storyWas, placesWas, story, places }: Told, named: Named, written: Written): string[] {
-  const was = storyWas.steps
   const placeWas = (id: ID): Place => placesWas.find((one) => one.id === id) as Place
   const placeNow = (id: ID): Place => places.find((one) => one.id === id) as Place
-  const held = looksOf(was)
-  const wentWith = (looks = 0): string => (looks > 0 ? ` ${looksCounted(looks)} went with it.` : '')
-  const said = named.removed.map((id) => {
-    const place = placeWas(id)
-    return `Removed ${called(place)}: ${stepSaid(graph, was[place.number - 1], namesOnRow(storyWas, placesWas, place))}${wentWith(held.get(id)?.length)}`
-  })
+  const said = removedWords(graph, storyWas, placesWas, named.removed)
   said.push(...retoldWords(placesWas, places, named.removed))
   if (named.removed.length > 0) said.push(written.leftByRemoval === 0 ? 'No steps are left: the work finds its own way by the rules of the shapes.' : `${areLeft(written.leftByRemoval, 'step')}.`)
   if (named.change && written.changed) said.push(changedAndMovedWords(written.changed, named.change, placeWas(written.changed.was.id).number, placeNow(written.changed.now.id)))

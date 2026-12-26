@@ -180,11 +180,14 @@ async function boxesOf(page, names, tables) {
   return boxes
 }
 
-/** In the page: what the open view's card says, each run of words with the box of the element that holds it; nothing where no view's card stands. */
-function cardSays() {
-  const card = document.querySelector('[data-testid="stage-card"]')
+/** The open view's card, where it says what a run came to. */
+const VIEW_CARD = '[data-testid="stage-card"]'
+
+/** In the page: what a part of the window says, each run of words with the box of the element that holds it; nothing where that part is not there. */
+function saysIn(selector) {
+  const part = selector ? document.querySelector(selector) : null
   const words = []
-  const texts = card ? document.createTreeWalker(card, NodeFilter.SHOW_TEXT) : null
+  const texts = part ? document.createTreeWalker(part, NodeFilter.SHOW_TEXT) : null
   for (let text = texts?.nextNode(); text; text = texts.nextNode()) {
     const box = text.parentElement.getBoundingClientRect()
     if (text.textContent.trim() !== '' && box.width > 0 && box.height > 0 && text.parentElement.checkVisibility({ visibilityProperty: true })) words.push({ text: text.textContent.trim(), left: box.left, top: box.top, right: box.right, bottom: box.bottom })
@@ -192,11 +195,24 @@ function cardSays() {
   return words
 }
 
+/** In the page: of these parts of the window, the first that holds the middle of a box; null where none does or there is no box. */
+function partHolding([box, selectors]) {
+  if (!box) return null
+  const middle = { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 }
+  const holds = (at) => at && at.left <= middle.x && middle.x <= at.right && at.top <= middle.y && middle.y <= at.bottom
+  return selectors.find((selector) => holds(document.querySelector(selector)?.getBoundingClientRect())) ?? null
+}
+
 /** In the page: the box of the list of commands as it stands open, its field and its rows together; null where it is not open. */
 function listBox() {
   const boxes = [...document.querySelectorAll('[role="dialog"] [role="combobox"], [role="dialog"] [role="option"]')].map((part) => part.getBoundingClientRect()).filter((box) => box.width > 0 && box.height > 0)
   if (boxes.length === 0) return null
   return { left: Math.min(...boxes.map((box) => box.left)), top: Math.min(...boxes.map((box) => box.top)), right: Math.max(...boxes.map((box) => box.right)), bottom: Math.max(...boxes.map((box) => box.bottom)) }
+}
+
+/** In the page: whether the list of commands stands open (`open`), or has closed. */
+function listStands(open) {
+  return (window.__app.useUI.getState().dialog === 'palette') === open
 }
 
 /** In the page: the box of the field that holds the keyboard, where it takes text and is not the field of the list of commands; else null. */
@@ -225,10 +241,14 @@ function wordsIn(box) {
  * ring stood round, where the shape in hand stood as the task began, which shapes the task changed (they came,
  * moved, were renamed or were marked) with their
  * boxes as the task ends, every shape's box before and after, the words that the open view's card says and did
- * not say as the task began, whether the view or a run changed, whether the words inside what the ring stood
+ * not say as the task began, where the shape in hand stands as the task ends, the words that came to the part of
+ * the window the ring stood in (a part round the stage: on the stage the shapes say what changed), whether the
+ * view or a run changed, for a task whose acts run one command by its key over and over the shapes the mark
+ * stood on after each (none where it did not move to another shape each time), whether the words inside what the ring stood
  * round are others as the task ends, the field that held the keyboard as an act last typed a text into one (a
  * word typed into the list of commands is typed into none), and, where an act went through the list of
- * commands, the list's box as it stood open with the command's title typed. Null where
+ * commands, the list's box as it stood open with the command's title typed, or with the word that an act of the
+ * lesson typed into it. Null where
  * the keys did not do the task: `done()` answers whether the engine then has the next task in hand.
  */
 export async function rehearse(page, task, tables, done) {
@@ -237,17 +257,30 @@ export async function rehearse(page, task, tables, done) {
   const ringed = (await ringRound(page, task.point, tables)).target
   const before = await page.evaluate(stageIn)
   const all = await every()
-  const saidBefore = new Set((await page.evaluate(cardSays)).map((words) => words.text))
+  const saidBefore = new Set((await page.evaluate(saysIn, VIEW_CARD)).map((words) => words.text))
   const inHand = (await boxesOf(page, before.marked.map((id) => before.shapes[id].label), tables))[0] ?? null
   const ringBox = ringed?.boxes[0] ?? null
+  const roundStage = Object.entries(tables.regions ?? {}).filter(([name]) => name !== 'stage').map(([, selector]) => selector)
+  const ringPart = await page.evaluate(partHolding, [ringBox, roundStage])
+  const besideBefore = new Set((await page.evaluate(saysIn, ringPart)).map((words) => words.text))
   const ringSaid = await page.evaluate(wordsIn, ringBox)
   let list = null
   // The walk's helper says when it has typed a title into the list of commands: no act is asked for by its name.
   const watched = { whenTyped: async () => (list = await page.evaluate(listBox)) }
   let typed = null
+  const oneKey = task.keys.length > 1 && task.keys.every((act) => 'run' in act && act.run === task.keys[0].run)
+  const marks = []
   for (const act of task.keys) {
     if ((await carryOut(page, act, watched)) === null) return null
-    if ('type' in act) typed = (await page.evaluate(typedField)) ?? typed
+    if (oneKey) marks.push((await page.evaluate(stageIn)).marked)
+    if (!('type' in act)) continue
+    // A lesson may go through the list by acts of its own: its key, a word, Enter. The word is then typed into the list.
+    if (!(await page.evaluate(listStands, true))) typed = (await page.evaluate(typedField)) ?? typed
+    else {
+      // The list opens with a short glide: it is measured once it has had the rest that a watched hand gives it.
+      await sleep(PACE.opened)
+      await watched.whenTyped()
+    }
   }
   if (!(await done())) return null
   await cameraRests(page, FILM.answer)
@@ -257,14 +290,19 @@ export async function rehearse(page, task, tables, done) {
     .map(([, shape]) => shape.label)
   // A run the task began or stepped: one that played already as the task began moves on by itself.
   const run = !before.run.playing && (after.run.playing || after.run.beat !== before.run.beat)
+  const stillInHand = after.shapes[before.marked[0]]
+  const walked = marks.every((marked, i) => marked.length === 1 && marked[0] !== marks[i - 1]?.[0]) ? marks.map(([id]) => after.shapes[id].label) : []
   return {
     window: page.viewportSize(),
     ringed: { shape: ringed?.shape === true, box: ringBox },
     inHand,
+    inHandAfter: stillInHand ? ((await boxesOf(page, [stillInHand.label], tables))[0] ?? null) : null,
     changed: await boxesOf(page, changed, tables),
     first: run ? await boxesOf(page, after.first, tables) : [],
     all: [...all, ...(await every())],
-    said: (await page.evaluate(cardSays)).filter((words) => !saidBefore.has(words.text)),
+    said: (await page.evaluate(saysIn, VIEW_CARD)).filter((words) => !saidBefore.has(words.text)),
+    beside: (await page.evaluate(saysIn, ringPart)).filter((words) => !besideBefore.has(words.text)),
+    walked: await boxesOf(page, walked, tables),
     list,
     typed,
     view: before.view !== after.view,
@@ -313,7 +351,8 @@ export function showing(page, parts) {
  * One act of a task's `keys` at the film's pace. A command and a key by the walk's helpers, their caps told to
  * the page first; a typed text with no cap. A command that has no key of its own is done by the list of commands:
  * the caps of the list's key are told, they are taken down as the title is typed (a typed letter is no cap), and
- * Enter is a cap. THE RECORDER'S OWN HAND: one shape is selected by the pointer, which
+ * Enter is a cap; a lesson whose own acts open the list, type a word into it and press Enter is shown the same
+ * way. THE RECORDER'S OWN HAND: one shape is selected by the pointer, which
  * glides from the corner of the part to the shape and presses it (the walk's `carryOut` marks it by Tab).
  * Answers what it did; null where it could not.
  */
@@ -336,15 +375,22 @@ async function act(page, one, shown, tables) {
       whenOpened: async () => {
         await page.evaluate(() => window.__clip.clear())
         // The page says the moment the list closes: the press of Enter comes back later, once the app has begun its answer.
-        closed = holds(page, () => window.__app.useUI.getState().dialog !== 'palette', null, LIMITS.task).then(() => shown.listClosed())
+        closed = holds(page, listStands, false, LIMITS.task).then(() => shown.listClosed())
       },
       whenTyped: () => expectCaps(page, 'Enter'),
     })
     await closed
     return did
   }
-  if ('press' in one) await expectCaps(page, one.press)
-  return carryOut(page, one, PACE)
+  // The list that an act of the lesson opened by its key: the cap comes down as a word is typed into it, and the
+  // film cuts to the answer once a key of the lesson has closed it; a key that leaves it open cuts nothing.
+  if ('type' in one && (await page.evaluate(listStands, true))) await page.evaluate(() => window.__clip.clear())
+  if (!('press' in one)) return carryOut(page, one, PACE)
+  await expectCaps(page, one.press)
+  const closes = (await page.evaluate(listStands, true)) ? holds(page, listStands, false, FILM.answer).then((closed) => closed && shown.listClosed()) : null
+  const did = await carryOut(page, one, PACE)
+  await closes
+  return did
 }
 
 /** A task's whole hand, as a film shows it (`shown`: `showing`): a rest, each act, what the app does in answer, a rest. False where an act could not be done. */

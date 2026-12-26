@@ -4,7 +4,7 @@ import { chordTokens, registerCommands, unregisterCommands } from '../commands/r
 import type { Command } from '../commands/registry'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
-import { capsOf, clipDigests, clipFile, clipsOf } from './clips'
+import { capsOf, CLIP_THEMES, clipDigests, clipFile, clipsOf } from './clips'
 import type { Task, Tutorial } from './types'
 
 /*
@@ -39,7 +39,7 @@ function madeUp(change: Partial<Tutorial> = {}): Tutorial {
 }
 
 /** The digests in the order of the tasks. */
-const digests = (tutorial: Tutorial): string[] => [...(clipDigests(tutorial) ?? new Map<string, string>()).values()]
+const digests = (tutorial: Tutorial): string[] => [...clipDigests(tutorial).values()]
 
 /** Which tasks have another digest than in the tutorial as it is made up, by their place. */
 function moved(tutorial: Tutorial): number[] {
@@ -68,6 +68,7 @@ describe('the digest of a clip', () => {
     expect(moved(madeUp({ drawing: () => ({ ...drawing(), name: 'Practice: another' }) }))).toEqual(all)
     expect(moved(madeUp({ opens: { view: 'build', mode: '3d' } }))).toEqual(all)
     expect(moved(madeUp({ opens: { view: 'build', mode: '2d', scenario: 'A busy day' } }))).toEqual(all)
+    expect(moved(madeUp({ app: 'basic' }))).toEqual(all)
   })
 
   it('moves for a task whose keys or point changed, and for every later one where the keys did', () => {
@@ -90,9 +91,12 @@ describe('the digest of a clip', () => {
     expect(movedBy(command('made.turn', 'Turn it the other way', ['Mod+Shift+3']))).toEqual([false, false, false, false])
   })
 
-  it('answers nothing for a tutorial of Basic: it is shown without clips', () => {
-    expect(clipDigests(madeUp({ app: 'basic' }))).toBeNull()
-    expect(clipsOf(madeUp({ app: 'basic' }))).toEqual([])
+  it('answers a tutorial of Basic a digest and a clip for each of its tasks, with a file in each theme', () => {
+    const ofBasic = madeUp({ app: 'basic' })
+    expect(clipDigests(ofBasic).size).toBe(TASKS.length)
+    const listed = clipsOf(ofBasic)
+    expect(listed.map((one) => one.task)).toEqual(TASKS.map((one) => one.id))
+    for (const clip of listed) for (const theme of CLIP_THEMES) expect(clip.files[theme]).toBe(clipFile('madeUp', clip.task, theme, clip.digest))
   })
 })
 

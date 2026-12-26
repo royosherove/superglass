@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- When `removeSteps` of `setScenario` takes more than six steps of a story away at once, the answer
+  describes the first six in the order in which they were named and counts the others, with the
+  looks of shapes that they held. The described steps keep within 16,000 characters together: a
+  step that does not fit is counted too. Of the steps that were told on the row of a removed step,
+  six are said and the others are counted. Where six steps or fewer of an ordinary story go, each
+  is described. Every named step is removed, whichever of them the answer describes.
+- A new page, `docs/record-videos.md`, explains Record and how to use it: the file formats and their
+  sizes, the options that add the pointer and tools to the video, where recordings are kept, how to
+  play an earlier one, and what an agent or a script can do. `docs/README.md` lists the page, and
+  the README links it under Export formats.
+- `Monospace font` and `Usual font` in the list of commands work on connectors too. Select one or
+  more connectors and pick `Monospace font`: each label is set in the monospace font, where every
+  letter is as wide as the next, on the stage and in a diagram saved as SVG, PDF or a PowerPoint
+  deck. `Usual font` gives the usual font back. Each is one step of Undo, also with texts, notes
+  and connectors selected together.
+- The tutorial "A factory from the keyboard" shows a small clip of each task being done, beside the
+  words of the task, as eight other tutorials do. A clip shows the list of commands with the word
+  typed into it, then what the app does. To hide the clips, open Tutorials and switch off "Show a
+  clip of each task".
 - A picture in the icon set of a pack can hold a short word. In `iconSet/<concept id>.svg` write a
   `<text>` element with plain letters on one line, 40 at the most and 200 in a picture. Superglass
   draws the word as the outlines of its letters in its own monospace font, in the flat view and

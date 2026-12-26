@@ -101,6 +101,9 @@ const readsLead = (facts: Pick<Facts, 'run'>): boolean => facts.run.status === '
  */
 const simulateShowsItsRun: Check = (now) => now.ui.factoryView === 'simulate' && (hasLoad(now.scenario) ? readsLoad(now) : readsLead(now))
 
+/** The key that moves the mark to the next shape: with none marked, and from the last shape of the line, the first. */
+const NEXT: Act = { run: 'select.next' }
+
 /** The keys that take a row of the list of commands: the list's key, a word, Enter. */
 const fromList = (word: string): Act[] => [{ run: 'help.palette' }, { type: word }, { press: 'Enter' }]
 
@@ -116,7 +119,7 @@ export const tutorial: Tutorial = {
       id: 'start',
       say: 'Press {select.next} until Customer is marked. The next shape you add will be joined to it.',
       point: ringed('Customer', KIND.customer),
-      keys: [{ select: 'Customer' }],
+      keys: [NEXT],
       done: (now) => marked(now, KIND.customer),
     },
     {
@@ -178,8 +181,8 @@ export const tutorial: Tutorial = {
       id: 'walk',
       say: 'Press {select.next} until the reviewer is marked again: the mark starts at Customer and follows the connectors.',
       point: ringed('Customer', KIND.customer),
-      // Tab until each is marked, as the first task has it: one press to Customer, five more along the line.
-      keys: [{ select: 'Customer' }, { select: 'Reviewer' }],
+      // The key itself, as the first task has it: one press to Customer, five more along the line.
+      keys: [NEXT, NEXT, NEXT, NEXT, NEXT, NEXT],
       // From where the line begins to where it ends: the mark on Reviewer as the task begins is not it.
       done: [(now) => marked(now, KIND.customer), (now) => marked(now, KIND.reviewer)],
     },

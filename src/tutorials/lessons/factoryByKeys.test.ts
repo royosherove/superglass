@@ -18,6 +18,7 @@ import { useUI } from '../../store/uiStore'
 import { paletteKeyLabel } from '../../ui/chrome/usePaletteChord'
 import { verdict } from '../../ui/factory/simulate/model/verdict'
 import { FACTORY_VIEW_INFO } from '../../ui/factory/views'
+import { carryOutOne } from '../acts'
 import { FOOT_WORDS } from '../cardFoot'
 import { shapeInHand } from '../engine'
 import { readFacts, selectionIs } from '../facts'
@@ -98,8 +99,7 @@ function carryOut(task: Task): { reached: number; taken: Taken; pressed: number;
   let offGround = stands(task, began) ? 0 : 1
   const press = (act: Act): void => {
     const ui = useUI.getState()
-    pressed += 'select' in act ? [act.select].flat().reduce((sum, name) => sum + tabTo(name), 0) : 'type' in act ? act.type.length : 1
-    if ('select' in act) return
+    pressed += 'type' in act ? act.type.length : 1
     if ('type' in act) typed = act.type
     else if ('run' in act) expect(runCommand(act.run), `${task.id}: ${act.run} runs`).toBe(true)
     else if (ui.dialog === 'palette') {
@@ -441,5 +441,26 @@ describe('what the lesson says of the run', () => {
 
   it('says at the end whose card is meant: the view’s, not the tutorial’s own, on which the sentence stands', () => {
     expect(wordsAsText(tutorial.end ?? '')).toBe(`Built and run from the keyboard. What ${FACTORY_VIEW_INFO.simulate.name}’s card says of it is where a design session begins.`)
+  })
+})
+
+describe('the two tasks that walk the mark', () => {
+  /** What is written on the marked shapes. */
+  const marked = (): string[] => useUI.getState().selection.nodeIds.map((id) => useDoc.getState().doc.nodes[id]?.label ?? '')
+
+  it('write the key their sentences teach: once at “start”, and at “walk” once to Customer and five times along the line', () => {
+    const next: Act = { run: 'select.next' }
+    expect(taskOf(tutorial, 'start').keys).toEqual([next])
+    expect(taskOf(tutorial, 'walk').keys).toEqual(Array.from({ length: 6 }, () => next))
+  })
+
+  it('leave Customer marked at “start” and the reviewer at “walk” when “Do it for me” carries their keys out, the mark on each shape of the line in turn', () => {
+    resetApp(tutorial.drawing())
+    for (const act of taskOf(tutorial, 'start').keys) expect(carryOutOne(act)).toBe(true)
+    expect(marked()).toEqual(['Customer'])
+    build(BUILT_BY.slice(0, BUILT_BY.indexOf('walk')))
+    expect(marked()).toEqual(['Reviewer'])
+    const walked = taskOf(tutorial, 'walk').keys.map((act) => (carryOutOne(act) ? marked().join() : null))
+    expect(walked).toEqual(['Customer', 'Triage agent', 'Queue', 'Coding agent', 'CI', 'Reviewer'])
   })
 })

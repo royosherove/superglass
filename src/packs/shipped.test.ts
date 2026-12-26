@@ -4,8 +4,9 @@ import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { TECH } from '../name.mjs'
 import { loadedWith, sourcesOf } from '../testing/imports'
+import { RESOURCE_TYPES_FILE } from './resourceTypes'
 import { ROWS_FILE } from './serviceRows'
-import { shippedPacks, shippedTable } from './shipped'
+import { shippedPacks, shippedResourceTypes, shippedTable } from './shipped'
 
 const BUILTIN = resolve(import.meta.dirname, '../../builtin')
 
@@ -38,6 +39,15 @@ describe('the packs that come with the app', () => {
     expect(holding.map(shippedTable)).toEqual(holding.map((id) => readFileSync(resolve(BUILTIN, id, ROWS_FILE), 'utf8')))
     expect(folders.filter((id) => !holding.includes(id)).map(shippedTable).filter((text) => text !== undefined)).toEqual([])
     expect([shippedTable('toString'), shippedTable('../aws'), shippedTable('')]).toEqual([undefined, undefined, undefined])
+  })
+
+  it('hand on the list of resource types of each folder that holds one, to the letter, and none for a folder without one', () => {
+    const folders = readdirSync(BUILTIN)
+    const holding = folders.filter((id) => existsSync(resolve(BUILTIN, id, RESOURCE_TYPES_FILE)))
+    expect(holding).toEqual(['aws'])
+    expect(holding.map(shippedResourceTypes)).toEqual(holding.map((id) => readFileSync(resolve(BUILTIN, id, RESOURCE_TYPES_FILE), 'utf8')))
+    expect(folders.filter((id) => !holding.includes(id)).map(shippedResourceTypes).filter((text) => text !== undefined)).toEqual([])
+    expect([shippedResourceTypes('toString'), shippedResourceTypes('../aws'), shippedResourceTypes('')]).toEqual([undefined, undefined, undefined])
   })
 
   it('every pack of builtin/ and the example pack hold one small file, under the name that is written, and none under another name that is read', () => {

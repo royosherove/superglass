@@ -15,6 +15,7 @@ The repository's [README](../README.md) says what Superglass is and how to run i
 | [linked-diagrams.md](linked-diagrams.md) | Linked diagrams: a Diagram shape that links to a diagram of the workspace or of the web, the question before a download, the check for changes, and the copies that are kept. |
 | [incident-response.md](incident-response.md) | Incident response: draw a playbook with the pack Incident response, walk an example as an exercise, track a real response on a copy, and what the STRIDE mark says. |
 | [layers.md](layers.md) | Layers: how a shape, a zone or a group goes to another layer: a drag onto the sheet beside, Shift for a floor, or the layer by its name. |
+| [record-videos.md](record-videos.md) | Record: make a video of what you do on the canvas: the file formats, the options that add the pointer and tools, where recordings are kept, how to play an earlier one, and what an agent or a script can do. |
 | [phases.md](phases.md) | Phases: a drawing as it is today and as it will be. |
 | [decisions.md](decisions.md) | Decisions kept on the drawing: what was decided, why, and what follows. |
 | [design-document.md](design-document.md) | The design document that is made from a drawing. |

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { TECH } from '../name.mjs'
 import { isCarriedWithoutSpaces, withoutSpaces } from './carried'
-import { shippedPacks } from './shipped'
+import { readResourceTypes, RESOURCE_TYPES_FILE } from './resourceTypes'
+import { shippedPacks, shippedResourceTypes } from './shipped'
 
 describe("the text of a pack's file as a build carries it", () => {
   it('has no line break and no space between its words, and says what the file says', () => {
@@ -48,5 +49,18 @@ describe("the text of a pack's file as a build carries it", () => {
     expect(beside.filter((file) => isCarriedWithoutSpaces(`${PACK}/${file}?raw`))).toEqual([])
     // The same files asked as what they are, and in a folder that is no pack of builtin/.
     expect(carried.flatMap((file) => [`${PACK}/${file}`, `${APP}/packs/kiro/${file}?raw`, `${APP}/builtin/${file}?raw`]).filter(isCarriedWithoutSpaces)).toEqual([])
+  })
+
+  it('a build carries without its spaces the list of resource types of a folder of builtin/, under the name that its reader gives the file, and the reader answers the same', () => {
+    const PACK = '/opt/app/builtin/aws'
+    expect(isCarriedWithoutSpaces(`${PACK}/${RESOURCE_TYPES_FILE}?raw`)).toBe(true)
+    const beside = [`${PACK}/${RESOURCE_TYPES_FILE}`, `${PACK}/my-${RESOURCE_TYPES_FILE}?raw`, `${PACK}/${RESOURCE_TYPES_FILE}5?raw`, `${PACK}/shapes/more/${RESOURCE_TYPES_FILE}?raw`, `/opt/app/packs/aws/${RESOURCE_TYPES_FILE}?raw`]
+    expect(beside.filter(isCarriedWithoutSpaces)).toEqual([])
+    const text = shippedResourceTypes('aws') ?? ''
+    const carried = withoutSpaces(text)
+    expect(carried).not.toMatch(/\n/)
+    expect(carried.length).toBeLessThan(text.length)
+    expect(readResourceTypes(carried)).toEqual(readResourceTypes(text))
+    expect(readResourceTypes(carried).fault).toBeUndefined()
   })
 })

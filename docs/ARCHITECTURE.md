@@ -3584,7 +3584,7 @@ Tutorials get a person who is new to the app started, one feature at a time.
   (`clipDigests`), so no lesson names a clip, there is no list to keep, and a clip that no longer shows what the
   task asks is known by its name alone. `clipFiles.ts` is the one record of the clips in the build and is read by
   `Clip.tsx` and by tests alone, so the first download holds no clip and no address of one; a clip is fetched when
-  its task is shown. Nothing is drawn for a tutorial of Basic (none has clips), for one that has not been filmed, in
+  its task is shown. Nothing is drawn for a tutorial that has not been filmed, in
   a browser that cannot play the file, with single-key shortcuts off, with the person's own switch off
   (`clipsShown`, kept in this browser) or where less motion is asked for. Whether less motion is asked for is
   `useReducedMotion.ts`, which follows the machine's setting while the page is open. **The rule a maintainer keeps:
@@ -3592,7 +3592,8 @@ Tutorials get a person who is new to the app started, one feature at a time.
   `src/tutorials/clipFiles.test.ts` is red until the clips are made again** by `scripts/record-tutorial-clips.mjs`,
   which films the app of the checkout it stands in, is told each task's digest and files by the page's handle
   (`clips()` and `caps(chord)` of `src/tutorials/handle.ts`) and holds no id, sentence or key of any lesson. The
-  tutorials `firstSteps`, `scenarios`, `factory`, `story`, `storyBuild`, `simulate`, `observe` and `bottleneck` are filmed.
+  tutorials `firstSteps`, `scenarios`, `factory`, `story`, `storyBuild`, `simulate`, `observe`, `bottleneck` and
+  `factoryByKeys` are filmed.
 - **Whoever hands a blob to a video empties the element before the blob is revoked** (`empty` in `Clip.tsx`).
   A video that is taken off the page goes on playing, and at its next loop it would ask for a blob that is no
   longer there; the browser then says "Failed to load resource" on the console. So the video is paused and

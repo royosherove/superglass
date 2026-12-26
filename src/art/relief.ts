@@ -1,3 +1,4 @@
+import { carriesWhatIsDrawnOnIt } from '../look/iconMode'
 import type { Color, Size3, Vec2 } from '../model/types'
 import { convexHull, flattenElement, pointInRing, ringArea, toRegions } from './flatten'
 import type { Point } from './flatten'
@@ -31,6 +32,8 @@ export interface ReliefLayer {
   opacity: number
   /** The line that runs along the top edge, when the element is stroked. */
   outline: { color: Color; width: number; join: LineJoin; cap: LineCap } | null
+  /** Glass that an icon drawn as an outline made of a surface: what is drawn wholly on it stands on its top. */
+  carries?: true
 }
 
 export type LineJoin = 'miter' | 'round' | 'bevel'
@@ -122,6 +125,7 @@ export function buildRelief(art: Artwork, size: Size3, bodyFill?: Color): Relief
       role: e.role,
       opacity: e.opacity,
       outline: e.stroke ? { color: e.stroke, width: Math.max(0.5, e.strokeWidth * stroke), join: e.lineJoin, cap: e.lineCap } : null,
+      ...(carriesWhatIsDrawnOnIt(e) ? { carries: true as const } : {}),
     })
     drawnAt.push(art.elements.indexOf(e))
   })

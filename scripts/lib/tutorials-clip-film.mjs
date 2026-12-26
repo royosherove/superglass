@@ -57,6 +57,15 @@ const headOf = (box) => ({ ...box, right: Math.min(box.right, box.left + MOST - 
 /** The part round a box with its margin, within the bound: never narrower than the card shows it, never wider than the file. */
 const partWithin = (box, win) => partRound(box, Math.min(MOST, Math.max(LEAST, widthFor(box))), win)
 
+/** Whether two boxes are one place of the window, to the pixel. */
+const samePlace = (one, other) => ['left', 'top', 'right', 'bottom'].every((side) => Math.abs(one[side] - other[side]) < 1)
+
+/** Whether two boxes lie over each other. */
+const meet = (one, other) => one.left < other.right && other.left < one.right && one.top < other.bottom && other.top < one.bottom
+
+/** The part that holds these boxes whole with their margin, however wide: the bound of the file gives way. */
+const partOfAll = (boxes, win) => partRound(unionOf(boxes), Math.max(LEAST, widthFor(unionOf(boxes))), win)
+
 /** The box of a part of the window. */
 const boxOf = (part) => ({ left: part.x, top: part.y, right: part.x + part.width, bottom: part.y + part.height })
 
@@ -67,20 +76,35 @@ function partOfBoth(one, other, win) {
   return partRound(both, wide, win)
 }
 
+/** What is kept of the stage with the field an act typed into, where a shape is in the film and both fit in the file one to one; else what is kept. */
+function withField(kept, shapes, typed) {
+  const both = typed && shapes.length > 0 ? unionOf([kept, typed]) : null
+  return both && widthFor(both) <= MOST ? both : kept
+}
+
 /**
  * The part of the window a task's film shows, from what its rehearsal saw (`rehearse`); pure, and no list by
- * task. Always 16 to 9; never narrower than the card shows it and never wider than the file, with one case
+ * task. Always 16 to 9; never narrower than the card shows it and never wider than the file, with two cases
  * where that bound gives way.
  *
+ * Before all others, a task whose acts run one command by its key over and over, the mark on another shape after
+ * each (`seen.walked`): every shape the mark stood on, with a margin, however small that makes them: the walk
+ * of the mark is the task.
  * A task that changed the view and nothing else (it zoomed, or went flat or to 3D: no shape changed, no run):
  * the whole drawing with a margin, however small that makes it: that gesture is the whole drawing's.
  * Else, on the stage: the shapes the task changed with the shape the ring stood round; where those are wider
  * than the bound, what the task is about: the shape that was in hand as it began, where it stood then (a task done
  * from a menu has its ring on the menu, and a view that slides for a new shape puts another shape where the first
- * changed one ends); with none in hand the ringed shape, else the first of them. For a run that the task began or
+ * changed one ends); with none in hand the ringed shape, else the first of them. Where the shape in hand still
+ * stands on the place it stood on as the task ends (`seen.inHandAfter` lies over `seen.inHand`: the view slid
+ * less than a shape, or not at all), that place shows nothing of the answer: the other changed shapes. With
+ * the field an act typed a text into (`seen.typed`: the name under a shape that came), where what is kept and
+ * that field fit in the file one to one. For a run that the task began or
  * stepped with its ring round no shape: the two shapes the work goes between first, and where both do not fit, the
  * way between them.
- * A task that changed none of these: what the ring stood round.
+ * A task that changed none of these: what the ring stood round; for a task that went through the list of commands,
+ * with the words that came to the part of the window its ring stood in (`seen.beside`), from their head: its
+ * ring is on the button that does the same, and what the command answers is written beside that button.
  * A task that changed no shape and turned the words inside what its ring stood round (a part of the window that
  * names what is in hand): what the ring stood round, though the task stepped a run or moved the view.
  * A run that the task began or stepped with its ring round a shape: that shape is what the task is done to. The
@@ -94,6 +118,7 @@ function partOfBoth(one, other, win) {
  * its head where it is larger than the file, so that the typed words are seen to come.
  */
 export function partFilmed(seen) {
+  if ((seen.walked ?? []).length > 1) return partOfAll(seen.walked, seen.window)
   const ringedShape = seen.ringed.shape && seen.ringed.box ? seen.ringed.box : null
   const offShapes = !ringedShape && seen.changed.length === 0
   if (offShapes && seen.typed) return partWithin(headOf(seen.typed), seen.window)
@@ -101,11 +126,16 @@ export function partFilmed(seen) {
   const atRing = seen.ringTurned && offShapes
   const betweenFirst = seen.run && !atRing && !ringedShape
   const shapes = betweenFirst ? seen.first : [...seen.changed, ...(ringedShape ? [ringedShape] : [])]
-  if (!atRing && shapes.length === 0 && seen.view && seen.all.length > 0) return partRound(unionOf(seen.all), Math.max(LEAST, widthFor(unionOf(seen.all))), seen.window)
+  if (!atRing && shapes.length === 0 && seen.view && seen.all.length > 0) return partOfAll(seen.all, seen.window)
+  const beside = seen.list && !atRing && shapes.length === 0 && seen.ringed.box ? (seen.beside ?? []) : []
+  if (beside.length > 0) return partWithin(headOf(unionOf([seen.ringed.box, ...beside])), seen.window)
   const about = shapes.length > 0 ? shapes : seen.ringed.box ? [seen.ringed.box] : seen.all
   const whole = unionOf(about)
-  const kept = widthFor(whole) <= MOST || betweenFirst ? whole : ((seen.run ? null : seen.inHand) ?? ringedShape ?? about[0])
-  return partWithin(kept, seen.window)
+  if (widthFor(whole) <= MOST || betweenFirst) return partWithin(withField(whole, shapes, seen.typed), seen.window)
+  const inHand = seen.run ? null : seen.inHand
+  const stayed = inHand && seen.inHandAfter && meet(inHand, seen.inHandAfter)
+  const others = stayed ? about.filter((box) => !samePlace(box, seen.inHandAfter)) : []
+  return partWithin(withField(others.length > 0 ? unionOf(others) : (inHand ?? ringedShape ?? about[0]), shapes, seen.typed), seen.window)
 }
 
 /**
@@ -114,7 +144,7 @@ export function partFilmed(seen) {
  *
  * A task of which no act went through the list of commands: the one part of `partFilmed`.
  * A task that went through the list (`seen.list`: the list's field and its rows as they stood open with the
- * command's title typed): from the first picture until the list has closed, the place of the list's head, from its
+ * command's title typed, or with the word that an act of the lesson typed into it): from the first picture until the list has closed, the place of the list's head, from its
  * top left corner, where its field and the words of its rows begin, one to one; so the cap of the list's key is
  * seen where the list then comes. From the moment the list has closed: the part of `partFilmed`, where the app
  * answers. The film cuts from the one to the other, with no glide and nothing magnified. Where the file shows both

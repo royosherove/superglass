@@ -120,8 +120,8 @@ describe('trust is the road a pack came by, never a word of the pack', () => {
     const root = resolve(import.meta.dirname, '../..')
     const calls = ['src', 'server', 'cli', 'mcp'].flatMap((folder) => sourcesOf(folder)).flatMap((file) => (readFileSync(resolve(root, file), 'utf8').match(/\breadManifest\([^\n]*/g) ?? []).map((call) => `${file}: ${call}`))
     expect(calls.filter((call) => !call.startsWith('src/extend/packs/manifest.ts')).sort()).toEqual([
-      'server/packInstall/look.ts: readManifest(textIn(bytes), SERVED_KINDS, small.name)',
-      'server/packs.ts: readManifest(text, SERVED_KINDS, name)',
+      'server/packInstall/look.ts: readManifest(textIn(bytes), kinds, small.name)',
+      'server/packs.ts: readManifest(text, FOLDER_KINDS, name)',
       "src/packs/take.ts: readManifest(found.manifest, READS[road], PACK_FILE, road === 'shipped')",
     ])
   })

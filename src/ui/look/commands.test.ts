@@ -81,8 +81,8 @@ describe('"Monospace font" and "Usual font"', () => {
   })
 
   it.each([
-    [[], 'Select a shape first'],
-    [['box'], 'Select a text or a note first'],
+    [[], 'Select a shape or a connector first'],
+    [['box'], 'Select a text, a note or a connector first'],
   ])('with %j selected each row is greyed and says why, and nothing is written', (selected, why) => {
     select(selected)
     const before = steps()

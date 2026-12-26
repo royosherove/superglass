@@ -133,7 +133,7 @@ export function commandDefs(): CommandDef[] {
     ...styleCommands(),
     // "Text colour: White": the colour of what is written on the selected shapes, by keys.
     ...shapeColourCommands(),
-    // "Monospace font": the words of the selected texts and notes in a font whose columns line up, by keys.
+    // "Monospace font": the words of the selected texts and notes and the labels of the selected connectors in a font whose columns line up, by keys.
     ...fontCommands(),
     ...iconCommands(),
     ...labelCommands(),

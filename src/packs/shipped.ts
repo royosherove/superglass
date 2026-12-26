@@ -1,3 +1,4 @@
+import { RESOURCE_TYPES_FILE } from './resourceTypes'
 import { ROWS_FILE } from './serviceRows'
 import type { PackFound } from './take'
 
@@ -7,11 +8,13 @@ import type { PackFound } from './take'
  * on as the texts of its files: its small file, the file of each shape, and the picture that stands beside a
  * shape's file where the pack draws that shape itself (shapes/<id>.svg). Nothing is read here: the loader says
  * what each text is worth. The pictures of an icon set are the artwork registry's to find. A folder may hold its
- * shapes as rows of one table (./serviceRows.ts) in place of a file a shape: the table's text is handed on too.
+ * shapes as rows of one table (./serviceRows.ts) in place of a file a shape: the table's text is handed on too,
+ * and so is the text of a folder's list of resource types (./resourceTypes.ts).
  */
 const manifests = import.meta.glob('../../builtin/*/superglass-pack.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 const shapes = import.meta.glob('../../builtin/*/shapes/*.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 const tables = import.meta.glob('../../builtin/*/service-rows.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+const typeLists = import.meta.glob('../../builtin/*/resource-types.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 const pictures = import.meta.glob('../../builtin/*/shapes/*.svg', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 
 /** The files of one folder that end as said, each by its name without the ending, with its text. */
@@ -32,8 +35,18 @@ export function shippedPacks(): PackFound[] {
     })
 }
 
+/** The text of the file of that name in a folder of builtin/, among the files that were found; undefined where the folder holds none. */
+function fileOf(files: Record<string, string>, folder: string, name: string): string | undefined {
+  const path = `../../builtin/${folder}/${name}`
+  return Object.hasOwn(files, path) ? files[path] : undefined
+}
+
 /** The text of the table of rows that a folder of builtin/ holds; undefined for a folder that holds none. */
 export function shippedTable(folder: string): string | undefined {
-  const path = `../../builtin/${folder}/${ROWS_FILE}`
-  return Object.hasOwn(tables, path) ? tables[path] : undefined
+  return fileOf(tables, folder, ROWS_FILE)
+}
+
+/** The text of the list of resource types that a folder of builtin/ holds; undefined for a folder that holds none. */
+export function shippedResourceTypes(folder: string): string | undefined {
+  return fileOf(typeLists, folder, RESOURCE_TYPES_FILE)
 }

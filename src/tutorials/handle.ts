@@ -83,7 +83,7 @@ export async function wholeHandle(): Promise<{
   regions: () => Record<Region, string>
   /** What an agent is told of the tutorial in hand as the app stands now, line by line; null with none in hand. */
   told: () => string[] | null
-  /** Every clip the listed tutorials are due: each task with its digest and its file in each theme. A tutorial that is shown without clips has none. */
+  /** Every clip the listed tutorials are due: each task with its digest and its file in each theme. */
   clips: () => ListedClip[]
   /** The key caps a clip draws for a chord: the same on every machine. */
   caps: (chord: string) => string[]

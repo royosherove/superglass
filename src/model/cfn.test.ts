@@ -4,9 +4,11 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { conceptOfType } from '../aws/kinds'
+import { readResourceTypes } from '../packs/resourceTypes'
+import { shippedResourceTypes } from '../packs/shipped'
 import { AWS_RESOURCE_ROWS } from './awsResources'
-import { cfnType, cfnTypes } from './cfn'
-import { CFN_PICTURES, CFN_READ, CFN_SERVICES, CFN_SOURCE, CFN_TYPE_CONCEPTS } from './cfnServices'
+import { AWS_FOLDER } from './awsRowsRead'
+import { cfnTableFault, cfnType, cfnTypes } from './cfn'
 import { conceptById } from './defaults'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
@@ -17,6 +19,9 @@ interface HandRow {
   is?: string
   of?: string
 }
+/** The list as the pack's file holds it: the day, the address and the rows that the model reads. */
+const { read: CFN_READ, source: CFN_SOURCE, services: CFN_SERVICES, typeConcepts: CFN_TYPE_CONCEPTS, pictures: CFN_PICTURES } = readResourceTypes(shippedResourceTypes(AWS_FOLDER))
+
 const hand = JSON.parse(readFileSync(path.join(root, 'scripts', 'cfn-types.table.json'), 'utf8')) as { services: Record<string, HandRow>; pictures: Record<string, string> }
 
 /** What a label must be, for types a person meets every day and for every turn of the rule. */
@@ -49,9 +54,17 @@ describe("CloudFormation's list", () => {
   const types = cfnTypes()
   const shortOf = new Map(CFN_SERVICES.map(([namespace, short]) => [namespace, short]))
 
-  it('holds 274 services and 1,843 resource types', () => {
+  it('holds 274 services and 1,843 resource types, read whole', () => {
     expect(CFN_SERVICES).toHaveLength(274)
     expect(types).toHaveLength(1843)
+    expect(cfnTableFault()).toBeUndefined()
+  })
+
+  it('answers every type as the list of 5 December 2026 was answered: its name, label, concept and picture, by a count and a sum over the lines', () => {
+    const lines = types.map(({ type, label, concept, picture }) => [type, label, concept ?? '', picture ?? ''].join(' | '))
+    let sum = 0
+    for (const char of lines.join('\n')) sum = (sum * 31 + char.charCodeAt(0)) >>> 0
+    expect([lines.length, sum]).toEqual([1843, 3054351389])
   })
 
   it("says the day it was read and AWS's page it was read from", () => {
@@ -149,22 +162,20 @@ describe("CloudFormation's list", () => {
 })
 
 describe("CloudFormation's list, before anything asked for a type", () => {
-  it('is made at the first name that holds "::", and for no other id', async () => {
+  it('is read at the first name that holds "::", for no other id, and once', async () => {
     let made = 0
     vi.resetModules()
-    vi.doMock('./cfnTypes', async (original) => {
-      const { CFN_TYPES } = await original<typeof import('./cfnTypes')>()
-      // The table as it is, counting each time it is walked: the list is made by one walk of it.
-      const counted = Object.defineProperty([...CFN_TYPES], Symbol.iterator, {
-        value: function* () {
-          made++
-          yield* CFN_TYPES
-        },
-      })
-      return { CFN_TYPES: counted }
+    vi.doMock('../packs/shipped', async (original) => {
+      const shipped = await original<typeof import('../packs/shipped')>()
+      // The door as it is, counting each time the list is asked of it.
+      const counted = (folder: string): string | undefined => {
+        made++
+        return shipped.shippedResourceTypes(folder)
+      }
+      return { ...shipped, shippedResourceTypes: counted }
     })
     const fresh = await import('./cfn')
-    vi.doUnmock('./cfnTypes')
+    vi.doUnmock('../packs/shipped')
     for (const id of ['queue', 'aws-simple-storage-service', 'aws-res-simple-storage-service-bucket', 'tiles/queue', 'AWS:S3:Bucket', '']) expect(fresh.cfnType(id), id).toBeUndefined()
     expect(made).toBe(0)
     expect(fresh.cfnType('AWS::S3::Bucket')?.label).toBe('S3 Bucket')
@@ -177,7 +188,9 @@ describe('scripts/cfn-types.mjs, which keeps the list', () => {
   const script = path.join(root, 'scripts', 'cfn-types.mjs')
   const scratch = path.join(root, 'tmp', `cfn-types-test-${process.pid}`)
   const run = (...args: string[]) => spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: 'utf8' })
-  const tables = (folder: string) => ['cfnServices.ts', 'cfnTypes.ts'].map((name) => readFileSync(path.join(folder, name), 'utf8'))
+  const TABLE = 'resource-types.json'
+  const standing = path.join(root, 'builtin', 'aws', TABLE)
+  const table = (folder: string) => readFileSync(path.join(folder, TABLE), 'utf8')
 
   afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
@@ -225,26 +238,54 @@ describe('scripts/cfn-types.mjs, which keeps the list', () => {
     const first = run(pages, '--write', '--out', out)
     expect(first.stderr).toBe('')
     expect(first.stdout).toContain('No tables stand in ')
-    const laid = tables(out)
+    const laid = table(out)
     const second = run(pages, '--write', '--out', out)
     expect(second.status).toBe(0)
     expect(second.stdout).toContain('read on 2026-12-05: nothing added, nothing taken away.')
-    expect(tables(out)).toEqual(laid)
-    expect(laid[0]).toContain("export const CFN_READ = '2026-12-05'")
-    expect(laid[0]).toContain("  ['AWS::Lambda', 'Lambda', 'aws-lambda'],\n  ['AWS::S3', 'S3', 'aws-simple-storage-service'],\n]")
-    expect(laid[1]).toContain("  ['AWS::Lambda', 'Function'],\n  ['AWS::S3', 'Bucket BucketPolicy'],\n]")
+    expect(table(out)).toBe(laid)
+    expect(laid.startsWith(`{\n"read": "2026-12-05",\n"source": "${CFN_SOURCE}",\n"services": [\n["AWS::Lambda","Lambda","aws-lambda"],\n["AWS::S3","S3","aws-simple-storage-service"]\n],\n`)).toBe(true)
+    expect(laid.endsWith('"types": [\n["AWS::Lambda","Function"],\n["AWS::S3","Bucket BucketPolicy"]\n]\n}\n')).toBe(true)
+    expect(Object.keys(JSON.parse(laid))).toEqual(['read', 'source', 'services', 'typeConcepts', 'pictures', 'types'])
+  })
+
+  it('lays, with --write and no page, the bytes that stand in builtin/aws', () => {
+    const out = path.join(scratch, 'standing-out')
+    mkdirSync(out, { recursive: true })
+    writeFileSync(path.join(out, TABLE), readFileSync(standing))
+    const result = run('--write', '--out', out)
+    expect(result.stderr).toBe('')
+    expect(result.stdout).toMatch(/^Laid .*resource-types\.json \([0-9,]+ bytes\)\.$/m)
+    expect(table(out)).toBe(readFileSync(standing, 'utf8'))
+    expect(/^[\x20-\x7e\n]+$/.test(table(out))).toBe(true)
+  })
+
+  it('says of a folder that holds other tables and not its own that no tables stand there, and leaves what the folder holds', () => {
+    const out = path.join(scratch, 'others-out')
+    const others = ['cfnServices.ts', 'cfnTypes.ts'].map((name) => path.join(out, name))
+    mkdirSync(out, { recursive: true })
+    for (const file of others) writeFileSync(file, `export const MADE = '${path.basename(file)}'\n`)
+    const kept = others.map((file) => readFileSync(file, 'utf8'))
+    const unread = run('--out', out)
+    expect(unread.status).toBe(1)
+    expect(unread.stderr).toContain('are not there or not as this script lays them')
+    expect(existsSync(path.join(out, TABLE))).toBe(false)
+    const result = run(saved('others', { 'AWS_S3.html': ['AWS::S3::Bucket'] }), '--write', '--out', out)
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('No tables stand in ')
+    expect(table(out)).toContain('["AWS::S3","Bucket"]')
+    expect(others.map((file) => readFileSync(file, 'utf8'))).toEqual(kept)
   })
 
   it('says what saved pages add to the tables and take away, and writes nothing unless told to', () => {
     const out = path.join(scratch, 'against-out')
     run(saved('before', { 'AWS_S3.html': ['AWS::S3::Bucket', 'AWS::S3::BucketPolicy'], 'AWS_Lambda.html': ['AWS::Lambda::Function'] }), '--write', '--out', out)
-    const laid = tables(out)
+    const laid = table(out)
     const result = run(saved('after', { 'AWS_S3.html': ['AWS::S3::Bucket', 'AWS::S3::Shiny'], 'AWS_SQS.html': ['AWS::SQS::Queue'] }), '--out', out)
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('  AWS added 1 service and 2 resource types: AWS::S3::Shiny, AWS::SQS::Queue')
     expect(result.stdout).toContain('  AWS took away 1 service and 2 resource types: AWS::Lambda::Function, AWS::S3::BucketPolicy')
     expect(result.stdout).toContain('Nothing written: --write lays the tables again.')
-    expect(tables(out)).toEqual(laid)
+    expect(table(out)).toBe(laid)
   })
 
   it('stops, with nothing written, at a namespace nobody gave a row, a text that does not fit a type’s name and a page that is not saved', () => {

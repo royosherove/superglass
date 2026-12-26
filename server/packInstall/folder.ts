@@ -1,7 +1,7 @@
 import type { Stats } from 'node:fs'
 import path from 'node:path'
 import { PACK_FILES_READ } from '../../src/extend/packs/manifest'
-import { ICON_SET, ICONS, SHAPES } from '../../src/extend/packs/packPath'
+import { EXTENSIONS, ICON_SET, ICONS, SHAPES } from '../../src/extend/packs/packPath'
 import type { PackEntry } from '../../src/extend/packs/tree'
 import { entriesOf, standingAt } from '../packs'
 
@@ -21,6 +21,8 @@ import { entriesOf, standingAt } from '../packs'
  * - ONLY `icons`, `shapes` AND `iconSet` ARE ENTERED, where each is a folder of its own. Every other folder at the top is
  *   handed back by its name: a pack may lie in it. A folder under a name of the small file is no such folder:
  *   it stands where the small file should, and is said as that.
+ * - `extensions` IS LISTED APART (`extensionsOfFolder`), for a pack whose small file says that it brings
+ *   extensions, and by whoever read that file: its names are asked what they are, and none is opened.
  */
 
 /** One name of the folder, with where it lies. */
@@ -53,6 +55,24 @@ function entryOf(folder: string, name: string, inside: string): FolderEntry {
   const info = standingAt(file)
   const kind = info?.isFile() ? 'file' : info?.isSymbolicLink() ? 'link' : 'other'
   return { path: `${inside}${name}`, kind, bytes: info?.isFile() ? info.size : null, name, file, info }
+}
+
+/** The names of a pack's folder of extensions for the judge of a pack, each under `extensions/`; `cut` where the folder holds more names than are looked at. */
+export interface ExtensionsHeld {
+  entries: FolderEntry[]
+  cut: boolean
+}
+
+/**
+ * What the folder `extensions` of a pack's folder holds. Nothing where no folder of the pack's own stands under
+ * that name, or it cannot be listed. Where it holds more names than are looked at, none is handed: a count of a
+ * part of a folder is no count.
+ */
+export function extensionsOfFolder(folder: string): ExtensionsHeld {
+  const file = path.join(folder, EXTENSIONS)
+  if (!standingAt(file)?.isDirectory()) return { entries: [], cut: false }
+  const inside = entriesOf(file)
+  return { entries: inside.cut ? [] : inside.entries.map((listed) => entryOf(file, listed.name, `${EXTENSIONS}/`)), cut: inside.cut }
 }
 
 /** What a folder holds for the judge of a pack, in the order of the names: its top first, then `icons`, `shapes` and `iconSet`. */

@@ -1312,6 +1312,8 @@ interface Slab {
   top: number
   /** Solid enough to hide what is inside it. */
   opaque: boolean
+  /** Glass of an icon drawn as an outline: what stands on it with every side starts at its top, as on an opaque slab. */
+  carries?: boolean
   regions: SlabRegion[]
 }
 
@@ -1356,29 +1358,42 @@ function regionCovers(region: SlabRegion, p: Vec2): boolean {
   return true
 }
 
+/** Whether one region of a slab lies under the whole side from `a` to `b`, or along it: asked at a few points of the side. */
+function underSide(slab: Slab, a: Vec2, b: Vec2): boolean {
+  const samples = Math.max(2, Math.min(8, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 6)))
+  return slab.regions.some((region) => {
+    for (let s = 0; s <= samples; s++) {
+      const t = s / samples
+      if (!regionCovers(region, { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t })) return false
+    }
+    return true
+  })
+}
+
+/**
+ * The glass under a region that carries it: lower glass of an icon drawn as an outline that every side of the
+ * region runs over. A region that reaches beside such glass is not carried: it stays a closed block from the floor.
+ */
+function glassUnder(slabs: readonly Slab[], self: number, region: SlabRegion): ReadonlySet<Slab> {
+  const top = slabs[self].top
+  const rings = [region.outer, ...region.holes]
+  const wholeOn = (glass: Slab): boolean => rings.every((ring) => ring.every((p, n) => underSide(glass, p, ring[(n + 1) % ring.length])))
+  return new Set(slabs.filter((other, j) => j !== self && other.carries && other.top < top - 1e-6 && wholeOn(other)))
+}
+
 /**
  * The height at which the wall along one side of a slab has to start. Where the side runs inside a lower slab,
  * or along its edge, that slab already closes the surface up to its own top: a wall there would be buried, or
- * would lie in the lower slab's wall and fight it for the same pixels.
+ * would lie in the lower slab's wall and fight it for the same pixels. The glass that carries the region of the
+ * side (`glassUnder`) counts as such a slab: what is drawn on it stands on its top and is no block seen through it.
  */
-function wallBase(slabs: readonly Slab[], self: number, a: Vec2, b: Vec2): number {
+function wallBase(slabs: readonly Slab[], self: number, carriedBy: ReadonlySet<Slab>, a: Vec2, b: Vec2): number {
   const top = slabs[self].top
-  const samples = Math.max(2, Math.min(8, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 6)))
   let base = 0
   for (let j = 0; j < slabs.length; j++) {
     const other = slabs[j]
-    if (j === self || !other.opaque || other.top <= base || other.top >= top - 1e-6) continue
-    for (const region of other.regions) {
-      let covered = true
-      for (let s = 0; s <= samples && covered; s++) {
-        const t = s / samples
-        covered = regionCovers(region, { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t })
-      }
-      if (covered) {
-        base = other.top
-        break
-      }
-    }
+    if (j === self || !(other.opaque || carriedBy.has(other)) || other.top <= base || other.top >= top - 1e-6) continue
+    if (underSide(other, a, b)) base = other.top
   }
   return base
 }
@@ -1588,6 +1603,7 @@ function buildArtwork(art: Artwork, size: Size3, fill: Color | undefined): Artwo
   const slabs: Slab[] = relief.layers.map((layer, k) => ({
     top: tops[k],
     opaque: layer.opacity >= 1,
+    carries: layer.carries,
     regions: layer.regions.map(slabRegion).filter((r): r is SlabRegion => r !== null),
   }))
 
@@ -1607,7 +1623,8 @@ function buildArtwork(art: Artwork, size: Size3, fill: Color | undefined): Artwo
     const out = slab.opaque ? solid : glassSlabs
     for (const region of slab.regions) {
       mayRun -= addCaps(out, region, slab.top, color, layer.opacity, slab.opaque ? floor : null, layer.run, mayRun)
-      const baseOf = (a: Vec2, b: Vec2) => wallBase(slabs, k, a, b)
+      const carriedBy = glassUnder(slabs, k, region)
+      const baseOf = (a: Vec2, b: Vec2) => wallBase(slabs, k, carriedBy, a, b)
       addWalls(out, region.outer, true, slab.top, color, layer.opacity, baseOf)
       for (const hole of region.holes) addWalls(out, hole, false, slab.top, color, layer.opacity, baseOf)
     }

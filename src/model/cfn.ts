@@ -1,11 +1,13 @@
 /**
  * AWS CloudFormation's resource types as the app knows them: which names the list holds, what a type is labelled,
- * which AWS concept of the app it runs as and which picture it wears. `scripts/cfn-types.mjs` writes the two tables
- * from AWS's saved documentation; this is the rule that reads them. It imports nothing of the catalogue
- * (`defaults.ts`), and nothing is made from the tables before the first question.
+ * which AWS concept of the app it runs as and which picture it wears. The list is a file of the pack folder of AWS
+ * (builtin/aws/resource-types.json), which `scripts/cfn-types.mjs` writes from AWS's saved documentation; this is
+ * the rule that reads it. It imports nothing of the catalogue (`defaults.ts`), and the file is not read before the
+ * first question. A file that is not there or holds a fault gives no type and one sentence: nothing throws.
  */
-import { CFN_PICTURES, CFN_SERVICES, CFN_TYPE_CONCEPTS } from './cfnServices'
-import { CFN_TYPES } from './cfnTypes'
+import { readResourceTypes } from '../packs/resourceTypes'
+import { shippedResourceTypes } from '../packs/shipped'
+import { AWS_FOLDER } from './awsRowsRead'
 
 /** What stands between the words of every type's name ("AWS::S3::Bucket") and in no other id of the app: how a type's name is told from every other name. */
 export const BETWEEN_TYPE_WORDS = '::'
@@ -39,18 +41,25 @@ function labelOf(short: string, service: string, last: string): string {
   return `${short} ${wordsOf(saysService ? last.slice(service.length) : last)}`
 }
 
-let listed: ReadonlyMap<string, CfnType> | undefined
+/** The list as it was read: every type by its name, and why there is none where the file was refused. */
+interface Listed {
+  readonly types: ReadonlyMap<string, CfnType>
+  readonly fault: string | undefined
+}
 
-/** Every type of the list by its name, made at the first question. */
-function list(): ReadonlyMap<string, CfnType> {
+let listed: Listed | undefined
+
+/** The list, read from the pack's file and made at the first question. */
+function list(): Listed {
   if (listed) return listed
-  const services = new Map(CFN_SERVICES.map(([namespace, short, concept]) => [namespace, { short, concept }]))
-  const typeConcepts = new Map(CFN_TYPE_CONCEPTS)
-  const pictures = new Map(CFN_PICTURES)
+  const read = readResourceTypes(shippedResourceTypes(AWS_FOLDER))
+  const services = new Map(read.services.map(([namespace, short, concept]) => [namespace, { short, concept }]))
+  const typeConcepts = new Map(read.typeConcepts)
+  const pictures = new Map(read.pictures)
   const made = new Map<string, CfnType>()
-  for (const [namespace, lasts] of CFN_TYPES) {
-    const service = services.get(namespace)
-    if (!service) throw new Error(`cfnTypes.ts names ${namespace}, which cfnServices.ts has no row for: lay both again with scripts/cfn-types.mjs`)
+  for (const [namespace, lasts] of read.types) {
+    // The reader takes the types of no namespace that has no row of the services.
+    const service = services.get(namespace) as { short: string; concept: string }
     const word = namespace.slice(namespace.indexOf(BETWEEN_TYPE_WORDS) + BETWEEN_TYPE_WORDS.length)
     for (const last of lasts.split(' ')) {
       const type = `${namespace}${BETWEEN_TYPE_WORDS}${last}`
@@ -58,8 +67,8 @@ function list(): ReadonlyMap<string, CfnType> {
       made.set(type, { type, label: labelOf(service.short, word, last), concept, picture: pictures.get(type) ?? pictures.get(namespace) ?? null })
     }
   }
-  listed = made
-  return made
+  listed = { types: made, fault: read.fault }
+  return listed
 }
 
 /**
@@ -67,10 +76,15 @@ function list(): ReadonlyMap<string, CfnType> {
  * not hold. The list is not made for a name that cannot be in it.
  */
 export function cfnType(name: string): CfnType | undefined {
-  return name.includes(BETWEEN_TYPE_WORDS) ? list().get(name) : undefined
+  return name.includes(BETWEEN_TYPE_WORDS) ? list().types.get(name) : undefined
 }
 
 /** Every resource type of the list, service by service. */
 export function cfnTypes(): readonly CfnType[] {
-  return [...list().values()]
+  return [...list().types.values()]
+}
+
+/** Why the list holds no type, in one sentence; undefined where its file was read whole. Asking reads the file where nothing has read it yet. */
+export function cfnTableFault(): string | undefined {
+  return list().fault
 }
