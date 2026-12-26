@@ -15,8 +15,8 @@ import type { PixelSize } from './capture'
  * The label of a film of a take: for a take and a moment, the words that stand, and the drawing of them on a
  * dark panel at the bottom centre of the film's frame, in the look and the numbers of a story's caption. The
  * words are of the take alone: the name of the phase that held the stage, with its place among the phases, and
- * for a while after a command was chosen the title of that command, with its group. Nothing of it is ever on
- * the stage.
+ * for a while after a command was chosen the title of that command, with its group. A replay draws the same
+ * on a canvas of the page that lies over the stage (../ui/record/LookMarks.tsx); the stage itself never does.
  *
  * Pure: no store, no stage, no page and no table of commands. A title is read through the function that is
  * handed in; the drawing goes to the pen that is handed in.

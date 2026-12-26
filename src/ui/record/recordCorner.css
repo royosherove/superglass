@@ -42,3 +42,44 @@
   font-size: var(--text-sm);
   white-space: nowrap;
 }
+
+/*
+ * The bar of a take that is looked at (./ReviewBar.tsx): Pause or Play and the track, in the row of the corner.
+ * Where the row is short of room the track alone gives way, down to a width that a pointer can still pull.
+ */
+.record-corner[data-phase='playing'] {
+  max-width: calc(100% - 2 * var(--sp-3));
+}
+
+.record-review {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+/* Pause and Play take the same room: the corner keeps its width when the word turns. */
+.record-review__turn {
+  min-width: 4.6em;
+}
+
+.record-review > .k-slider {
+  flex: 0 1 auto;
+  width: 120px;
+  min-width: 72px;
+}
+
+.record-review .k-slider__track {
+  height: var(--control-h-sm);
+}
+
+/*
+ * The marks of a take that is looked at (./LookMarks.tsx): a canvas of the page over the stage's own, which takes
+ * no press. It lies over the bars that float on the stage too: a label stands where the video will show it.
+ */
+.record-look-marks {
+  position: fixed;
+  z-index: var(--z-overlay);
+  pointer-events: none;
+}

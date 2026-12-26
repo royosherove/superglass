@@ -95,6 +95,8 @@ export interface FlowLoan {
    * that are no part of what is played: they may have moved the connectors under the packets.
    */
   lay: (moment: FlowMoment, anew?: boolean) => void
+  /** The replay stands, or goes on: under one that stands the flow of the stage is off, and gone on it is as the take says at the moment last laid. */
+  stand: (stands: boolean) => void
   /** The flow is the person's again. With `theirs` false another drawing has come: its flow is left as it stands. */
   giveBack: (theirs: boolean) => void
 }
@@ -104,9 +106,17 @@ export function lendFlow(flow: TakeFlow): FlowLoan {
   const person = { run: snapshotFlow(), playing: useSim.getState().playing, parked: swapParkedRuns(new Map<ID, FlowSnapshot>()) }
   /** How many controls of the take the flow of the stage was given; below nought before the press was laid. */
   let given = -1
+  /** Whether the flow of the take plays at the moment last laid, and whether the replay stands. */
+  let plays = false
+  let still = false
   const turn = (playing: boolean): void => {
     if (useSim.getState().playing !== playing) useSim.setState({ playing })
     wakeScene()
+  }
+  /** The flow of the take plays or not from here; the stage follows unless the replay stands. */
+  const takeTurns = (playing: boolean): void => {
+    plays = playing
+    turn(playing && !still)
   }
   const fromPress = (): void => {
     forgetParkedRuns()
@@ -116,7 +126,7 @@ export function lendFlow(flow: TakeFlow): FlowLoan {
       flowEngine.reset()
     }
     given = 0
-    turn(flow.playing)
+    takeTurns(flow.playing)
   }
   const give = (control: FlowControl): void => {
     if (control.kind === 'burst') sendBurst(control.from, control.alone)
@@ -126,13 +136,17 @@ export function lendFlow(flow: TakeFlow): FlowLoan {
       forgetParkedRuns()
     } else if (control.kind === 'play' && flowEngine.pristine) flowEngine.reset()
     // The stage is turned at a control alone: a flow that stopped at a shape in between stands until the take plays it on.
-    turn(playsAfter(control))
+    takeTurns(playsAfter(control))
   }
   turn(false)
   return {
     lay: (moment, anew = false) => {
       if (anew || given < 0 || moment.given < given) fromPress()
       for (; given < moment.given; given += 1) give(flow.controls[given].is)
+    },
+    stand: (stands) => {
+      still = stands
+      turn(plays && !stands)
     },
     giveBack: (theirs) => {
       if (!theirs) return

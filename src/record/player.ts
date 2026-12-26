@@ -39,6 +39,14 @@ import type { Looking } from './takeLooking'
  * that is held down presses nothing: its repeats are spent while the replay runs and, after it, until the key
  * is let go.
  *
+ * A REPLAY WITH A CLOCK OF ITS OWN STANDS AND IS PULLED. While it stands no frame lays anything, its time stands
+ * and the data flow of the take stands; gone on, it runs from the moment at which it stood. A pull shows another
+ * moment of the take at the next frame of the page, of several asked in one frame the last, and the replay
+ * stands or runs on from there as it did before. Under a hand that pulls it stands until the hand lets go. One
+ * that stands at the end of the take stays until it is ended. A plain Space makes it stand and go on wherever
+ * the keyboard is, and is spent; on a button of the replay Space is the button's, and on a track of the replay
+ * the keys that move a track go on to it. A replay that its caller steps has none of this: there Space ends it.
+ *
  * THE BRACKET IS CLOSED BY THE REPLAY ALONE. A move between diagrams closes whatever bracket is open, so the
  * replay ends when one begins and does not begin while one runs. Where somebody else closes the bracket all the
  * same, no further state is laid; and where they closed it by a commit, which makes what the stage shows the
@@ -52,6 +60,21 @@ export interface Replay {
   elapsed: () => number
   /** Lays what the take shows `ms` after its press, now. With `anew` the data flow starts again at the press first. False once the replay has ended. */
   at: (ms: number, anew?: boolean) => boolean
+  /** The replay stands at the moment that it shows. Nothing where it stands already, has ended, or is stepped by its caller. */
+  stand: () => void
+  /** The replay runs on from the moment at which it stood: the time that passed meanwhile is not of the take. */
+  goOn: () => void
+  /** Whether it stands by `stand`. */
+  stands: () => boolean
+  /**
+   * Shows the moment `ms` after the press at the next frame of the page; of several asked in one frame, the last.
+   * Before the press is the press, past the end is the end. The replay stands or runs on from there as before.
+   */
+  pull: (ms: number) => void
+  /** A hand begins to pull: the replay stands under it, whatever it did before. */
+  pullBegins: () => void
+  /** The hand lets go: a replay that ran runs on from the moment pulled to, and ends where that is the end of the take. */
+  pullEnds: () => void
 }
 
 export interface ReplayOptions {
@@ -61,6 +84,8 @@ export interface ReplayOptions {
   spares?: (event: Event) => boolean
   /** Told once, when the replay has ended and everything is back. */
   ended?: () => void
+  /** Told whenever the replay stands by `stand` or by Space, and whenever it goes on. */
+  stood?: (stands: boolean) => void
   /** The replay has no clock of its own: it shows what `at` is asked for, and ends as every replay ends or when it is told to. */
   stepped?: boolean
 }
@@ -77,12 +102,30 @@ const PRESS_MOST_MS = 2000
 const HOLDS = new Set(['Shift', 'Control', 'Alt', 'Meta'])
 /** The keys that press a button or walk on from it. */
 const OF_A_BUTTON = new Set(['Enter', ' ', 'Tab'])
+/** The keys that move a track, as the slider of the kit takes them (../ui/kit/Slider.tsx), with Shift or without. */
+const OF_A_TRACK = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'])
 
 /** Whether a button would take it as its own: a press, or a plain key of a button (Tab with Shift walks back). */
 function isOfAButton(event: Event): boolean {
   if (event.type === 'pointerdown') return true
   if (!(event instanceof KeyboardEvent) || !OF_A_BUTTON.has(event.key)) return false
   return !(event.ctrlKey || event.metaKey || event.altKey || (event.shiftKey && event.key !== 'Tab'))
+}
+
+/** Whether the event is on a track: the element that a slider is to a screen reader. */
+function isOnATrack(event: Event): boolean {
+  return event.target instanceof Element && event.target.getAttribute('role') === 'slider'
+}
+
+/** Whether a track would take it as its own: a key that moves it, pressed on it. */
+function isOfATrack(event: Event): boolean {
+  if (!(event instanceof KeyboardEvent) || !OF_A_TRACK.has(event.key) || !isOnATrack(event)) return false
+  return !(event.ctrlKey || event.metaKey || event.altKey)
+}
+
+/** Space with no key held beside it. */
+function isPlainSpace(event: Event): boolean {
+  return event instanceof KeyboardEvent && event.key === ' ' && !(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
 }
 
 /** The event reaches nobody else and the browser does nothing for it. */
@@ -132,15 +175,23 @@ function spendRepeats(): void {
  * chord, a paste, a cut, a press, a dropped file and a step of the browser's history, and what is spent of them
  * is spent with the rest of its press. A key that is held down ends nothing: its repeats are spent, and still
  * are after the hearing until the key is let go. `spares` says of a key or a press that it is of the hearer's
- * own buttons, where only what a button takes goes on: a chord there would run on a state of the take.
+ * own buttons, where only what a button takes goes on: a chord there would run on a state of the take; and of
+ * the hearer's own track, where the keys that move a track go on, held down too. With `space`, a plain Space
+ * ends nothing: it is handed to `space` and spent, wherever the keyboard is but on a button of the hearer's own.
  */
-export function hearEnds(end: () => void, spares?: (event: Event) => boolean): () => void {
+export function hearEnds(end: () => void, spares?: (event: Event) => boolean, space?: () => void): () => void {
   let hears = true
   const onInput = (event: Event): void => {
     const key = event instanceof KeyboardEvent ? event.key : null
     if (key !== null && HOLDS.has(key)) return
+    if (isOfATrack(event) && spares?.(event)) return
     if (event instanceof KeyboardEvent && event.repeat) return spend(event)
-    if (isOfAButton(event) && spares?.(event)) return
+    const turns = space !== undefined && isPlainSpace(event)
+    if (!(turns && isOnATrack(event)) && isOfAButton(event) && spares?.(event)) return
+    if (turns) {
+      space()
+      return spend(event)
+    }
     end()
     if (SPENT.has(event.type)) spend(event)
     if (event.type === 'pointerdown') spendRestOfPress()
@@ -173,7 +224,7 @@ export function onItsDrawing(take: Take): boolean {
  * holds the drawing, while a move between diagrams runs, and where the stage holds another drawing than the
  * one of the take.
  */
-export function play(take: Take, { now = () => performance.now(), spares, ended, stepped = false }: ReplayOptions = {}): Replay | null {
+export function play(take: Take, { now = () => performance.now(), spares, ended, stood, stepped = false }: ReplayOptions = {}): Replay | null {
   const store = useDoc.getState()
   const ui = useUI.getState()
   if (store.inGesture() || ui.exporting || ui.diagramTransition !== null || !onItsDrawing(take)) return null
@@ -187,7 +238,16 @@ export function play(take: Take, { now = () => performance.now(), spares, ended,
   /** The rest of the person's looking, as the very values of before. */
   const looking = lookingOf(ui)
   const home = bridge.camera?.getPose() ?? null
-  const began = now()
+  /** The moment of the take that the replay was at when its clock was last read, and the clock then. */
+  let from = 0
+  let since = now()
+  /** It stands by `stand`, and under a hand that pulls. */
+  let standing = false
+  let pulling = false
+  /** The moment that a pull asked for and no frame has laid yet. */
+  let asked: number | null = null
+  /** The moment last laid: a pull to an earlier one starts the data flow of the take anew. */
+  let laidAt = 0
   /** The state of the take that the stage shows, and the object that stands for it in the store. */
   let shown: ArchDocument = found
   let onStage: ArchDocument = found
@@ -255,8 +315,13 @@ export function play(take: Take, { now = () => performance.now(), spares, ended,
     return stillOnStage(found)
   }
 
+  const runs = (): boolean => !standing && !pulling
+  /** The moment of the take that the replay is at, which may lie past its end. */
+  const reached = (): number => (runs() ? from + now() - since : from)
+
   const show = (ms: number, anew: boolean): void => {
     const moment = stateAt(take, ms)
+    laidAt = ms
     // The rest of looking goes on with a state as with a look: the store's keepers turn it under a new state.
     const turned = moment.state !== shown || moment.look !== looked
     if (moment.state !== shown) {
@@ -323,12 +388,48 @@ export function play(take: Take, { now = () => performance.now(), spares, ended,
     return !over
   }
 
-  const step = (): void => {
-    const ms = now() - began
-    if (!at(ms)) return
-    if (ms >= take.length) end()
-    else frame = requestAnimationFrame(step)
+  /** The next frame of the page is asked for where the replay runs or a pull waits, and none is asked for yet. */
+  const wake = (): void => {
+    if (!over && !stepped && frame === 0 && (asked !== null || runs())) frame = requestAnimationFrame(step)
   }
+
+  /** A frame of the page: the moment that a pull asked for, else the moment that a replay that runs has reached. */
+  function step(): void {
+    frame = 0
+    if (asked !== null) {
+      const ms = asked
+      asked = null
+      if (!at(ms, ms < laidAt)) return
+    } else if (runs()) {
+      const ms = reached()
+      if (!at(ms)) return
+      if (ms >= take.length) return end()
+    }
+    wake()
+  }
+
+  /** Turns whether the replay stands: its clock is read before and set after, and the flow of the take stands with it. */
+  const turn = (change: () => void): void => {
+    if (over || stepped) return
+    from = Math.min(reached(), take.length)
+    change()
+    since = now()
+    flow.stand(!runs())
+    wake()
+  }
+
+  /** Stands or goes on by `stand`, `goOn` and Space; whoever asked is told where that turned it. */
+  const standBy = (stands: boolean): void => {
+    if (over || stepped || standing === stands) return
+    turn(() => void (standing = stands))
+    stood?.(stands)
+  }
+
+  const pull = (ms: number): void =>
+    turn(() => {
+      from = Math.min(Math.max(ms, 0), take.length)
+      asked = from
+    })
 
   // The flag first: what waits to be kept in the browser is kept now, as the person left it.
   useUI.setState({ exporting: true })
@@ -337,7 +438,7 @@ export function play(take: Take, { now = () => performance.now(), spares, ended,
   previewHeld(true)
   bridge.camera?.setInputEnabled(false)
   const flow = lendFlow(take.flow ?? STILL_FLOW)
-  const stopHearing = hearEnds(end, spares)
+  const stopHearing = hearEnds(end, spares, stepped ? undefined : () => standBy(!standing))
   /**
    * Anybody else's change of the drawing ends the replay: a state of a take is no ground for it. So does the
    * bracket closed by anybody else: the store says so in the middle of their commit, before they read the drawing.
@@ -350,5 +451,15 @@ export function play(take: Take, { now = () => performance.now(), spares, ended,
     if (state.diagramTransition !== null) end()
   })
   if (!stepped) step()
-  return { end, elapsed: () => Math.min(now() - began, take.length), at }
+  return {
+    end,
+    elapsed: () => Math.min(reached(), take.length),
+    at,
+    stand: () => standBy(true),
+    goOn: () => standBy(false),
+    stands: () => standing,
+    pull,
+    pullBegins: () => turn(() => void (pulling = true)),
+    pullEnds: () => turn(() => void (pulling = false)),
+  }
 }

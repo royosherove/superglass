@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { NPM_PACKAGE } from '../src/name.mjs'
-import { DISCARD, PLAY, RECORD, RECORD_CORNER, STOP } from '../src/ui/record/recordWords.ts'
+import { DISCARD, PAUSE, PLAY, RECORD, RECORD_CORNER, STOP } from '../src/ui/record/recordWords.ts'
 import { openApp, shapeOnPage, stageCentre, viewAtRest } from './helpers.ts'
 import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
 
@@ -115,7 +115,7 @@ test('Record stands after “Basic”; a take of a dragged shape and a zoom play
   expect(JSON.parse(await person(page))).toMatchObject({ itself: false, steps: 1, held: true, look: ['2d', expect.any(String), true] })
   await expect.poll(() => seen(page, shape)).toEqual(dragged)
   await expect.poll(() => seen(page, shape)).toEqual(zoomed)
-  expect(await reads(page)).toEqual([STOP, DISCARD])
+  expect(await reads(page)).toEqual([STOP, PAUSE, DISCARD])
 
   // The take ends by itself: the drawing, Undo, the mark, the view, the selection and the browser's keys are the person's.
   await expect.poll(() => reads(page), { timeout: 30_000 }).toEqual(HELD)

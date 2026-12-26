@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Four things that were asked for are decided and are not built, and a fifth is already done.
+  The 3D view has no bloom. A shape or a connector glows by a soft halo that is drawn with it, in
+  the flat view, in 3D and in a picture or a film of the stage. A pass over the whole picture is
+  not added, because the stage draws without one, and every picture and the viewer of embedded
+  diagrams would have to carry it too. You cannot add lights, fog, reflections or materials: the
+  3D view has one lighting, balanced so that a colour shows as you picked it. To show a shape that
+  gives light, make it glow. In one batch of operations, an id that an operation removed stays
+  refused until the batch has ended; the next batch can use it. There is no pixel font and no
+  banner shape: a label is set in the usual font or the monospace font, and the Title of the pack
+  Text blocks is one large line in the monospace font. The dark band behind the small title of a
+  zone is gone since 0.5.0: the edge round the letters has the colour of what lies under them,
+  the floor of the zone, its tab or the canvas.
+- While you play a recording back in Record, the corner has `Pause` and a slider beside `Stop`.
+  `Pause` holds the recording at one moment and `Play` runs it on. Drag the slider, or press the
+  arrow keys on it, to go to any moment. Space pauses and plays too, and Esc still ends the
+  playback. After you have saved a video of a recording with the `Pointer` or the `Commands` tick
+  on, the playback also shows the recorded pointer and the name of each command you chose.
 - When `removeSteps` of `setScenario` takes more than six steps of a story away at once, the answer
   describes the first six in the order in which they were named and counts the others, with the
   looks of shapes that they held. The described steps keep within 16,000 characters together: a

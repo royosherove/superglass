@@ -2,7 +2,7 @@
 // tutorial's card stands once a task's ring has come to rest. Beside a ring round a control; on its own row for a
 // ring round a shape; on nothing it must keep off; and its row kept at the top of the stage all the while, so
 // that the stage frames the drawing as it did (src/ui/tutorials/placeByRing.ts, usePlace.ts).
-import { cardIsPlaced, holds, HOOKS, LIMITS, look, overlaps, rests, round, standsStill, within } from './tutorials-page.mjs'
+import { cardIsPlaced, holds, HOOKS, LIMITS, look, overlaps, rests, roomUnder, round, standsStill, within } from './tutorials-page.mjs'
 import { openAt } from './tutorials-task.mjs'
 
 /** The card's own row: the empty box that keeps it for the stage's fit while the card stands beside a ring. */
@@ -10,6 +10,8 @@ const ROW = '[data-tutorial-row]'
 /** A reach is the card's height, this many pixels at the most; this many reaches are one glance from the card to the ring (src/ui/tutorials/placeByRing.ts). */
 const REACH_AT_MOST = 120
 const GLANCE = 2
+/** The picture of the task's film in the card: it has a box only in a card with room for the film (src/ui/tutorials/clip.css). */
+const FILM = `${HOOKS.card} [data-tutorial-clip] .tutorial-clip__picture`
 
 /** What stands in the window beside what a look answers: how far the ring's halo reaches, as its sheet says it, each open menu, and the card's row. Runs in the page. */
 function ringMenusAndRowIn([ringHook, rowHook]) {
@@ -26,6 +28,9 @@ function ringMenusAndRowIn([ringHook, rowHook]) {
   }
 }
 
+/** Whether the card shows the task's film at rest. Runs in the page. */
+const filmShownIn = (film) => [...document.querySelectorAll(film)].some((el) => el.getBoundingClientRect().width > 0)
+
 /** How far apart two boxes are: along the window's width, and as the crow flies; 0 where they share a point. */
 const apartAlong = (a, b) => Math.max(0, b.left - a.right, a.left - b.right)
 const apart = (a, b) => Math.hypot(apartAlong(a, b), Math.max(0, b.top - a.bottom, a.top - b.bottom))
@@ -37,8 +42,10 @@ const apart = (a, b) => Math.hypot(apartAlong(a, b), Math.max(0, b.top - a.botto
  * window. "Beside" is what a person takes in at one glance: no further from the ring than two reaches (a reach is
  * the card's height, 120 px at the most: the card stands on no shape within two
  * reaches before it stands right beside the ring on one); or, for a ring outside the stage, at the end of the
- * stage on the ring's side; or flush beside the menu that is open. The order itself, shapes and all, is held by
- * src/ui/tutorials/placeByRing.test.ts.
+ * stage on the ring's side; or flush beside the menu that is open. A CARD THAT SHOWS ITS FILM keeps the width the
+ * film needs and lies on no shape of the drawing, however far from the ring that is: such a card may stand
+ * further than one glance, with no shape under it. The order itself, shapes and all, with the place of a card that
+ * has a film in it, is held by src/ui/tutorials/placeByRing.test.ts.
  */
 export async function cardBesideRing(walk) {
   const { named, guarded, newContext, closeAll, table, picture, noErrors } = walk
@@ -87,7 +94,13 @@ export async function cardBesideRing(walk) {
     const next = ring !== null && apart(card, ring) <= GLANCE * Math.min(card.bottom - card.top, REACH_AT_MOST)
     const atStageEnd = ring !== null && ((ring.left >= card.right && seen.stage.right - card.right <= 21) || (ring.right <= card.left && card.left - seen.stage.left <= 21))
     const besideMenu = menus.some((menu) => apartAlong(card, menu) <= 13)
-    step.expect(`${label}: the card stands beside the ring: no further from it than two reaches, at the end of the stage on the ring's side, or flush beside the open menu`, { card: round(card), ring: round(ring), menus: menus.map(round) }, next || atStageEnd || besideMenu)
+    // Further out only with its film shown, on no shape: read where the card is not beside the ring already.
+    const film = next || atStageEnd || besideMenu || !(await page.evaluate(filmShownIn, FILM).catch(() => false)) ? null : await roomUnder(page, HOOKS.card)
+    step.expect(
+      `${label}: the card stands beside the ring: no further from it than two reaches, at the end of the stage on the ring's side, or flush beside the open menu; or it shows its film and lies on no shape`,
+      { card: round(card), ring: round(ring), menus: menus.map(round), ...(film ? { film: `shown; ${film.under} of ${film.shapes} shapes under the card` } : {}) },
+      next || atStageEnd || besideMenu || film?.under === 0,
+    )
     return row
   }
   await guarded(step, async () => {

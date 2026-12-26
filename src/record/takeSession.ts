@@ -19,12 +19,17 @@ import type { KeptWhy } from './takesKept'
  * of recordings of the workspace, where one answers: a take is sent nowhere before the folder has answered this
  * page. Discard ends the take and forgets that copy; Close, leaving the tab and a reload end the take in hand,
  * and the copy stays kept. A kept take comes into the hand again from the list of the kept ones.
+ *
+ * A take that is being played is looked at: it runs, or it stands at a moment (`stands`), and a pull shows
+ * another moment of it. The phase is `playing` for as long as it is looked at, running or standing.
  */
 
 export type TakePhase = 'idle' | 'recording' | 'taken' | 'playing' | 'saving'
 
 interface TakeSession {
   phase: TakePhase
+  /** The take is being played and stands at a moment: it is paused. */
+  stands: boolean
   /** The take, from Stop until it leaves the hand. */
   take: Take | null
   /** The name that the server gave the kept copy of the take; null while none is kept. */
@@ -33,7 +38,7 @@ interface TakeSession {
   listed: boolean
 }
 
-const NO_TAKE: TakeSession = { phase: 'idle', take: null, kept: null, listed: false }
+const NO_TAKE: TakeSession = { phase: 'idle', stands: false, take: null, kept: null, listed: false }
 
 export const useTake = create<TakeSession>(() => NO_TAKE)
 
@@ -181,9 +186,10 @@ export function playTake(spares?: (event: Event) => boolean): void {
   useTake.setState({ phase: 'playing' })
   const playing = play(take, {
     spares,
+    stood: (stands) => useTake.setState({ stands }),
     ended: () => {
       replay = null
-      if (useTake.getState().phase === 'playing') useTake.setState({ phase: 'taken' })
+      if (useTake.getState().phase === 'playing') useTake.setState({ phase: 'taken', stands: false })
     },
   })
   // A replay that ended before it was handed over (a take of no length), or that could not begin, is over.
@@ -191,6 +197,29 @@ export function playTake(spares?: (event: Event) => boolean): void {
     if (playing) replay = playing
     else useTake.setState({ phase: 'taken' })
   }
+}
+
+/** Pause, and Play of a take that stands: the take that is looked at stands at its moment, or runs on from it. Nothing while none is played. */
+export function pauseOrPlayTake(): void {
+  if (replay?.stands()) replay.goOn()
+  else replay?.stand()
+}
+
+/**
+ * A pull of the take that is looked at: the stage shows the moment `ms` after its press, and the take stands or
+ * runs on from there as before. Between `pullTakeBegins` and `pullTakeEnds` a hand pulls: the take stands under
+ * it, and `stands` does not turn for that.
+ */
+export function pullTake(ms: number): void {
+  replay?.pull(ms)
+}
+
+export function pullTakeBegins(): void {
+  replay?.pullBegins()
+}
+
+export function pullTakeEnds(): void {
+  replay?.pullEnds()
 }
 
 /** What became of a saving: the file was handed to the browser, the film was ended before its end, nothing began, or why the film could not be made. */
@@ -243,7 +272,7 @@ export function discardTake(): void {
   closeTake()
 }
 
-/** Milliseconds to say beside the button: of the take that is being recorded, of the replay, or the length of the take. */
+/** Milliseconds to say beside the button: of the take that is being recorded, of the moment that the replay is at, or the length of the take. */
 export function takeTime(): number {
   return recording?.elapsed() ?? replay?.elapsed() ?? useTake.getState().take?.length ?? 0
 }

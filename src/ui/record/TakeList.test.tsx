@@ -254,11 +254,11 @@ describe('a kept recording from the list', () => {
   const inHand = () => [useTake.getState().phase, useTake.getState().kept, useTake.getState().listed]
   const said = () => useUI.getState().toasts.map((toast) => toast.message)
   const greyed = (says: string) => button(says).getAttribute('aria-disabled')
-  /** What a button of a row says at a rest of the pointer. */
+  /** What a button of a row says at a rest of the pointer: the tip that came last, after one that the keyboard may hold open. */
   const reason = (says: string) => {
     act(() => void button(says).dispatchEvent(new MouseEvent('pointerover', { bubbles: true })))
     act(() => void vi.advanceTimersByTime(1_000))
-    const reads = document.querySelector('[role="tooltip"]')?.textContent ?? null
+    const reads = [...document.querySelectorAll('[role="tooltip"]')].at(-1)?.textContent ?? null
     act(() => void button(says).dispatchEvent(new MouseEvent('pointerout', { bubbles: true })))
     return reads
   }

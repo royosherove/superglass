@@ -5,7 +5,8 @@ import type { Take } from './take'
  * The mark of the pointer of a take: for a take and a moment, where a drawn arrow stands and whether a ring is
  * shown around its tip, and the drawing of both. The arrow is a shape of the app's own: never the pointer of the
  * system, and no picture file. A film of a take draws it on a copy of each of its pictures
- * (../export/recording.ts); nothing of it is ever on the stage.
+ * (../export/recording.ts), and a replay on a canvas of the page that lies over the stage
+ * (../ui/record/LookMarks.tsx); the stage itself never draws it.
  *
  * Pure: no store, no stage and no page. The drawing goes to the pen that it is handed.
  */

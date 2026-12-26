@@ -9,7 +9,7 @@ import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { NOT_KEPT, SAVING_STOPPED } from '../ui/record/recordWords'
 import { HEAD_MOST_BYTES, RECORDINGS_FOLDER } from './keptTakeBounds'
-import { closeTake, discardTake, heldBy, playTake, saveTake, startTake, stopTake, takeFromList, takeIsShown, takePlays, takeTime, useTake } from './takeSession'
+import { closeTake, discardTake, heldBy, pauseOrPlayTake, playTake, pullTake, pullTakeBegins, pullTakeEnds, saveTake, startTake, stopTake, takeFromList, takeIsShown, takePlays, takeTime, useTake } from './takeSession'
 import { doorRefuses, doorSays, folderStandIn, keepingSettled, listsOneTake, NO_FOLDER } from './takesKeptTestkit'
 import type { DoorAsked } from './takesKeptTestkit'
 import { readTake } from './takeWritten'
@@ -488,5 +488,108 @@ describe('a take from the list of the kept ones', () => {
     takeFromList(stillTake(useDoc.getState().doc), NAME)
     useUI.setState({ record: false })
     expect(inHand()).toEqual(['idle', null, false])
+  })
+})
+
+describe('a take that is looked at stands and is pulled', () => {
+  const stands = () => useTake.getState().stands
+  const esc = (): void => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+
+  /** A take of 800 ms in hand, and Play pressed on it with the clock at 3,000. */
+  function looked(): void {
+    startTake()
+    move()
+    frameAt(800)
+    stopTake()
+    clock = 3_000
+    playTake()
+  }
+
+  it('the word is off at Play, on and off by the door, and the phase is playing all the while', () => {
+    expect(stands()).toBe(false)
+    looked()
+    expect([phase(), stands()]).toEqual(['playing', false])
+    frameAt(3_200)
+    pauseOrPlayTake()
+    frameAt(4_700)
+    expect([phase(), stands(), takeTime(), takeIsShown()]).toEqual(['playing', true, 200, true])
+    pauseOrPlayTake()
+    frameAt(4_800)
+    expect([phase(), stands(), takeTime()]).toEqual(['playing', false, 300])
+  })
+
+  it.each([
+    ['Stop', stopTake],
+    ['Escape', esc],
+    ['the end of the take, once it runs on', () => (pauseOrPlayTake(), frameAt(90_000))],
+  ])('the word is off again when the look ends by %s, and the take is at rest', (_, ends) => {
+    looked()
+    const { take } = useTake.getState()
+    pauseOrPlayTake()
+    expect(stands()).toBe(true)
+    ends()
+    expect([phase(), stands(), useTake.getState().take, takeTime()]).toEqual(['taken', false, take, 800])
+  })
+
+  it.each([
+    ['Discard', discardTake],
+    ['Close', closeTake],
+    ['the tab left', () => useUI.setState({ record: false })],
+  ])('%s ends a look that stands: no take is in hand, and the drawing is the person’s', (_, ends) => {
+    startTake()
+    move()
+    frameAt(800)
+    stopTake()
+    const mine = useDoc.getState().doc
+    playTake()
+    pauseOrPlayTake()
+    ends()
+    expect([phase(), stands(), useTake.getState().take, useDoc.getState().doc]).toEqual(['idle', false, null, mine])
+  })
+
+  it('a pull while it stands moves the time and not the phase, and the look still stands', () => {
+    looked()
+    pauseOrPlayTake()
+    pullTake(650)
+    frameAt(3_100)
+    expect([phase(), stands(), takeTime()]).toEqual(['playing', true, 650])
+    pullTake(-40)
+    frameAt(3_200)
+    expect([phase(), stands(), takeTime()]).toEqual(['playing', true, 0])
+  })
+
+  it('under a hand that pulls a look that ran, the word stays off; let go at the end, the look ends', () => {
+    looked()
+    frameAt(3_100)
+    pullTakeBegins()
+    pullTake(800)
+    for (const ms of [3_200, 3_900, 9_000]) frameAt(ms)
+    expect([phase(), stands(), takeTime()]).toEqual(['playing', false, 800])
+    pullTakeEnds()
+    frameAt(9_100)
+    expect([phase(), stands()]).toEqual(['taken', false])
+  })
+
+  it('a take from the list of the kept ones stands, is pulled and ends as one that was just taken', () => {
+    looked()
+    stopTake()
+    const { take } = useTake.getState()
+    closeTake()
+    if (!take || !takeFromList(take, 'kept-as-any-name')) throw new Error('the take did not come from the list')
+    clock = 20_000
+    playTake()
+    pauseOrPlayTake()
+    pullTake(500)
+    frameAt(20_100)
+    expect([phase(), stands(), takeTime(), useTake.getState().listed]).toEqual(['playing', true, 500, true])
+    esc()
+    expect([phase(), stands(), useTake.getState().kept]).toEqual(['taken', false, 'kept-as-any-name'])
+  })
+
+  it('the doors do nothing where no take is looked at', () => {
+    for (const door of [pauseOrPlayTake, () => pullTake(100), pullTakeBegins, pullTakeEnds]) door()
+    startTake()
+    for (const door of [pauseOrPlayTake, () => pullTake(100), pullTakeBegins, pullTakeEnds]) door()
+    expect([phase(), stands()]).toEqual(['recording', false])
   })
 })

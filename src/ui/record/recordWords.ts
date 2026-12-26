@@ -8,6 +8,15 @@
 export const RECORD = 'Record'
 export const STOP = 'Stop'
 export const PLAY = 'Play'
+/** Beside Stop while a take is looked at and runs: the take stands at its moment. While it stands the button reads Play. */
+export const PAUSE = 'Pause'
+/** What a rest on a button says while a take is looked at: what its press does, in words that the button does not say. */
+export const LOOK_TIPS = { pause: 'Hold this moment', play: 'Run on from here', stop: 'Back to your drawing' }
+/** The keys that do the same as those buttons, each named after the words of its tip. */
+export const LOOK_KEYS = { pauseOrPlay: 'Space', stop: 'Escape' }
+/** The track of a take that is looked at, for a screen reader: its name, and the time it is at of the length of the take. */
+export const MOMENT = 'Moment of the recording'
+export const momentSaid = (at: string, length: string): string => `${at} of ${length}`
 export const DISCARD = 'Discard'
 /** Beside Play: the Export window opens on the take, where it becomes a film that the browser downloads. The dots say that a window follows. */
 export const SAVE = 'Save…'

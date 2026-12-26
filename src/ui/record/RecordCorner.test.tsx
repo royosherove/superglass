@@ -63,7 +63,7 @@ describe('the corner of Record', () => {
     expect(corner()).toBeNull()
   })
 
-  it('reads Stop with the time that runs, then Play, Save with the dots of a window that follows, and Discard, then Stop with the time of the replay, in those words and no other', async () => {
+  it('reads Stop with the time that runs, then Play, Save with the dots of a window that follows, and Discard, then Stop with the time of the replay, Pause and Discard, in those words and no other', async () => {
     act(() => useUI.setState({ record: true }))
     await loaded()
     press('Record')
@@ -75,9 +75,9 @@ describe('the corner of Record', () => {
     expect([reads(), useTake.getState().take?.length]).toEqual([['Play', 'Save…', 'Discard'], 12_400])
     clock = 20_000
     press('Play')
-    expect(reads()).toEqual(['Stop0:00', 'Discard'])
+    expect(reads()).toEqual(['Stop0:00', 'Pause', 'Discard'])
     frameAt(23_000)
-    expect(reads()).toEqual(['Stop0:03', 'Discard'])
+    expect(reads()).toEqual(['Stop0:03', 'Pause', 'Discard'])
     press('Stop')
     expect(reads()).toEqual(['Play', 'Save…', 'Discard'])
     press('Discard')
@@ -196,7 +196,7 @@ describe('the corner of a take that is kept', () => {
     expect(reads()).toEqual(['Play', 'Save…', 'Discard', 'Close'])
     clock = 20_000
     press('Play')
-    expect(reads()).toEqual(['Stop0:00', 'Discard'])
+    expect(reads()).toEqual(['Stop0:00', 'Pause', 'Discard'])
     press('Stop')
     press('Close')
     await settled()

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { DISCARD, PLAY, RECORD, RECORD_CORNER, STOP } from '../src/ui/record/recordWords.ts'
+import { DISCARD, PAUSE, PLAY, RECORD, RECORD_CORNER, STOP } from '../src/ui/record/recordWords.ts'
 import { chordOf, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
 
@@ -103,7 +103,7 @@ test('Escape and a press on Play at once: the diagram is left from the drawing o
 async function inMidReplay(page: Page, shape: string, steps: number): Promise<void> {
   await corner(page).getByRole('button', { name: PLAY }).focus()
   await page.keyboard.press('Enter')
-  await expect.poll(() => reads(page)).toEqual([STOP, DISCARD])
+  await expect.poll(() => reads(page)).toEqual([STOP, PAUSE, DISCARD])
   await page.waitForTimeout(600)
   expect(await stands(page, shape)).toMatchObject({ held: true, capture: true, steps })
 }
@@ -135,10 +135,10 @@ test('Enter held down on Play starts the replay once: its repeats neither stop i
 
   await corner(page).getByRole('button', { name: PLAY }).focus()
   await page.keyboard.down('Enter')
-  await expect.poll(() => reads(page)).toEqual([STOP, DISCARD])
+  await expect.poll(() => reads(page)).toEqual([STOP, PAUSE, DISCARD])
   // A key that is down again without having come up is a repeat of it.
   for (let repeats = 0; repeats < 4; repeats++) await page.keyboard.down('Enter')
-  expect([await reads(page), (await stands(page, shape)).capture]).toEqual([[STOP, DISCARD], true])
+  expect([await reads(page), (await stands(page, shape)).capture]).toEqual([[STOP, PAUSE, DISCARD], true])
   // The take runs out with the key still down.
   await expect.poll(() => reads(page)).toEqual(HELD)
   for (let repeats = 0; repeats < 4; repeats++) await page.keyboard.down('Enter')
