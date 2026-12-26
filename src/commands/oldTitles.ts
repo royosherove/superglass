@@ -120,6 +120,8 @@ export const OLD_TITLES: Readonly<Record<string, readonly string[]>> = {
   'debug.toBreakpoint': ['Go on to the next breakpoint'],
   // The tab of Settings holds packs of shapes as well as icon sets, and is named by the one word.
   'settings.iconPacks': ['Icon packs…'],
+  // The round of the outline of a zone gained a fourth choice, and the title says every choice.
+  'style.zoneDash': ['Next zone dashes: solid, dashed, dotted'],
 }
 
 /** The titles the command had, oldest first; none for a command that was never renamed. */

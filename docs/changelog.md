@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Settings, Agent, Connections: every pick in the open list of voices of a speech service stops the
+  sound of Hear it, also a pick of the voice that is sounding.
+- You can give a zone corner brackets in the Design tab. Select one or several zones and open Look:
+  the row "Dashes" under Border has a fourth picture, Corner brackets. One press lays them on every
+  selected zone and takes its dashes off, and one Undo takes that back. The command "Next zone
+  dashes: solid, dashed, dotted, corner brackets" in the list of commands goes round all four.
+  Not yet by an agent.
+- A drawing with cut corners is saved with them. A box, a rounded box and a zone whose style says
+  `"corner": "cut"` now have all four corners cut straight in a saved SVG, PDF and PowerPoint
+  deck, as in the flat view: the border, the wall and the dashes of a zone, a fill that runs
+  from one colour into another and the ends of connectors follow the cut. In a deck such a shape
+  is a freeform shape, and the title of such a zone is a text box of its own. A drawing without
+  cut corners is saved unchanged, byte for byte.
+- A drawing saved as a 3D model file (.glb) now shows cut corners as the app does: a box, a rounded
+  box and a zone whose style says `"corner": "cut"` are saved with all four corners cut straight,
+  the wall of a zone goes round the cut, and a connector that ends at such a corner ends on the
+  shape.
 - A drawing saved as a 3D model file (.glb) now shows words in the monospace font in that font, as
   the app does: the name of a shape, the lines of a note or a text, and a connector's label. Every
   letter is as wide as the next, so columns line up, and the line stops at a connector's label on
@@ -35,13 +52,12 @@
   shape show it too. An SVG saved see-through, or over another page colour, shows none. A PDF,
   slides and a 3D model file still show the one colour and say so.
 - A zone can have corner brackets as its frame: four low corner pieces in place of the wall, with
-  the floor open between them, in the flat view and in 3D. For now you get them from the drawing
-  file: write `"frame": "brackets"` in the style of a zone. Copy and paste keep them. An arm is a
+  the floor open between them, in the flat view and in 3D. You can also write them in the drawing
+  file: `"frame": "brackets"` in the style of a zone. Copy and paste keep them. An arm is a
   quarter of the zone's short side; along the long side of a long zone it is an eighth of that
   side, up to three times the short arm. A bracket is a low kerb, like the dashes, not a piece of
-  wall. Solid, Dashed and Dotted in the row "Dashes" of the Design tab, and the command "Next zone
-  dashes", take the brackets off; the row shows no choice while a zone has them. Not yet: a choice
-  in the Design tab, brackets by an agent (dashes that an agent lays on such a zone do not take
+  wall. Solid, Dashed and Dotted in the row "Dashes" of the Design tab take the brackets off. Not
+  yet: brackets by an agent (dashes that an agent lays on such a zone do not take
   the brackets off), and brackets in SVG, PDF, slides and the 3D model file, which draw the usual
   wall, or the dashes of a zone that also says a dash. An older copy of the app and the published
   viewer of embedded diagrams keep the word and draw the usual wall. A drawing whose zones already
@@ -87,8 +103,7 @@
   and in the flat view, and in a picture. The outline, the highlight, the glow, a fill
   that runs from one colour into another and the ends of connectors follow the cut, and a click
   beyond it misses the shape. With no radius a rounded box and a zone are cut by the corner they
-  have by themselves, and a plain box stays square. A saved SVG, PDF, PowerPoint deck and 3D
-  model file still draw these corners round. An older
+  have by themselves, and a plain box stays square. An older
   copy of the app keeps the word and draws the corners round.
 - Settings, Agent, Connections lists the speech services, ElevenLabs and Cartesia, where your server
   says which it has. A service says Ready when you started the server with your key for it, and

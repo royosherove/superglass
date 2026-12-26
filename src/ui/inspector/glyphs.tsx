@@ -26,6 +26,23 @@ function Glyph({ children }: { children: ReactNode }) {
   )
 }
 
+/* ------------------------------------------------------------------- zones */
+
+/**
+ * Corner brackets as the frame of a zone: four right angles with the sides open between them, as wide as the
+ * lines of the dashes beside it, each arm long enough to read as a corner at the 16 px of a button.
+ */
+export function BracketsGlyph() {
+  return (
+    <Glyph>
+      <path d="M3 10V5h5" />
+      <path d="M16 5h5v5" />
+      <path d="M21 14v5h-5" />
+      <path d="M8 19H3v-5" />
+    </Glyph>
+  )
+}
+
 /* -------------------------------------------------------------- connectors */
 
 export function DashGlyph({ dash }: { dash: DashStyle }) {

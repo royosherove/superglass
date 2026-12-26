@@ -41,7 +41,7 @@ import { layerElevation, visibleEdges } from '../model/layers'
 import { sheetShapeOf } from '../model/layerSheet'
 import { nodeStandingHeight } from '../model/nodeStanding'
 import { labelWords } from '../model/noteDocPlain'
-import { radiusDrawn } from '../model/radiusWord'
+import { cornerHanded, radiusDrawn } from '../model/radiusWord'
 import { sheetOutline } from '../model/sheetPlace'
 import { connectorTextSize } from '../model/textSize'
 import type { ArchDocument, EdgeItem, ID, Layer, NodeItem, ShapeFont, Vec3 } from '../model/types'
@@ -737,7 +737,9 @@ function hasTriangles(geometry: THREE.BufferGeometry | null): geometry is THREE.
 
 /** The body of a shape: one mesh whose primitives are the fill, the border and the details, as the stage paints them. */
 function buildBody(kit: Kit, node: NodeItem, name: string): THREE.Mesh | null {
-  const parts = nodeParts(node.kind, node.size, Math.max(0, node.style.strokeWidth), ZONE_WALLS_USUAL, node.style.dash, undefined, radiusDrawn(node.kind, node.size, node.style))
+  // The corners as the stage hands them on: a radius where they are round, the kept pair where they are cut.
+  const radius = cornerHanded(node.kind, node.size, node.style)
+  const parts = nodeParts(node.kind, node.size, Math.max(0, node.style.strokeWidth), ZONE_WALLS_USUAL, node.style.dash, undefined, radius)
   const stroke = resolveStroke(node, kit.background)
   // A material of the file is one colour: a fill that runs on the stage is its fill here, and whoever makes the export hears of it.
   if (fillRunForAFile(node)) tellLeftOut('run-one-colour', node.id)

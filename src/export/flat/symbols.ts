@@ -3,13 +3,14 @@ import { FORM_GRID, FORMS, PLATE_RADIUS } from '../../cornerMark/forms'
 import type { Form, FormName } from '../../cornerMark/forms'
 import { marksOf } from '../../cornerMark/worn'
 import type { Corner, SignMark, StateMark, Wearer, WornMark } from '../../cornerMark/worn'
-import { cornerRadius, footprintOutline, hexagonInset, outlineExit, parallelogramSkew, personIcon } from '../../geometry/outline'
-import { bodyOutlines } from '../../geometry/shapes3d'
+import { cornerRadius, cutDrawn, footprintOutline, hexagonInset, outlineExit, parallelogramSkew, personIcon } from '../../geometry/outline'
+import { bodyOutlines, offsetOutline } from '../../geometry/shapes3d'
 import { zoneTitle } from '../../geometry/zoneTitle'
 import { ZONE_LINE_DASH, zoneDashThick, zoneLineDashes, zoneWallThick } from '../../geometry/zoneWall'
 import { INK_DARK, INK_LIGHT } from '../../model/colors'
 import { KINDS } from '../../model/defaults'
 import type { LabelPlacement } from '../../model/defaults'
+import type { CornerHanded } from '../../model/radiusWord'
 import type { ShapeDash, ShapeKind, Vec2 } from '../../model/types'
 import { arc, ellipse, flatten, polygon, roundedRect } from './path'
 import type { PathCommand, Pt } from './path'
@@ -55,11 +56,12 @@ export interface ZoneDashes {
  * The dashes of a zone `width` by `depth` whose own line is `lineWidth` wide. As many as the stage lays round
  * the zone (geometry/zoneWall.ts), as wide, a dash to its gap as there, stretched until they close round the
  * middle line. A stroke with a pattern and not a piece for each dash: a dashed zone is written shorter than a solid one.
- * `radius` is the corner that the zone's own style says (`FlatShape.radius`): the dashes go round it.
+ * `radius` is the corner that the zone's own style says (`FlatShape.radius`): the dashes go round it, or along its chord where it is cut.
  */
-export function zoneDashes(width: number, depth: number, lineWidth: number, dash: ShapeDash, radius?: number): ZoneDashes {
+export function zoneDashes(width: number, depth: number, lineWidth: number, dash: ShapeDash, radius?: CornerHanded): ZoneDashes {
   const wide = zoneDashThick({ width, depth, height: 0 }, lineWidth)
-  const path = roundedRect(Math.max(0.5, width / 2) - wide / 2, Math.max(0.5, depth / 2) - wide / 2, cornerRadius('zone', width, depth, radius) - wide / 2)
+  const cut = cutOutline('zone', width, depth, radius)
+  const path = cut ? insideOutline(cut, wide / 2) : roundedRect(Math.max(0.5, width / 2) - wide / 2, Math.max(0.5, depth / 2) - wide / 2, cornerRadius('zone', width, depth, radius) - wide / 2)
   const { gaps } = zoneLineDashes(bodyOutlines('zone', width, depth, radius)[0], wide, dash)
   const count = gaps.filter((gap, k) => gap && !gaps[(k + 1) % gaps.length]).length
   if (count === 0) return { dash, wide, path, pattern: null }
@@ -74,6 +76,22 @@ export function zoneDashes(width: number, depth: number, lineWidth: number, dash
 const MIDDLE_STEPS = 32
 
 const toPt = (p: Vec2): Pt => ({ x: p.x, y: p.z })
+
+/** The outline of a shape that draws its corners cut straight, as the geometry answers it. Nothing where no cut is drawn. */
+function cutOutline(kind: ShapeKind, width: number, depth: number, radius?: CornerHanded): Vec2[] | undefined {
+  return cutDrawn(kind, width, depth, radius) === undefined ? undefined : footprintOutline(kind, width, depth, radius)
+}
+
+/** An outline moved inward by `by`, parallel to itself, as a closed path: wound `back`, it is a hole in a path of the outline laid before it. */
+function insideOutline(outline: readonly Vec2[], by: number, back = false): PathCommand[] {
+  const inner = offsetOutline(outline, by).map(toPt)
+  return polygon(back ? inner.reverse() : inner)
+}
+
+/** The length that the corners handed in say, round or cut: what the title and the sign of a zone stand clear of. Nothing where they say none. */
+export function cornerLength(radius: CornerHanded | undefined): number | undefined {
+  return typeof radius === 'object' ? radius.size : radius
+}
 
 /** A closed path that is the same from left and right, wound the other way round: laid after an outline round it, it is a hole in that outline by either rule of filling. */
 function woundBack(path: readonly PathCommand[]): PathCommand[] {
@@ -168,26 +186,31 @@ export function actorFigure(width: number, depth: number): Figure {
 /**
  * The outlines a kind is drawn with, back to front. `text` has none; `image` has only its frame. A zone with `dashes` is its floor and that frame.
  * A box, a rounded box and a zone take `radius`, the corner that their own style says (`FlatShape.radius`), in place of the corner of their kind:
- * the floor and the wall of a zone go round it.
+ * the floor and the wall of a zone go round it. Where it says a cut that is drawn, they go along the chords of the outline that the geometry answers.
  */
-export function symbolParts(kind: ShapeKind, width: number, depth: number, dashes?: ZoneDashes, radius?: number): SymbolPart[] {
+export function symbolParts(kind: ShapeKind, width: number, depth: number, dashes?: ZoneDashes, radius?: CornerHanded): SymbolPart[] {
   const hw = Math.max(0.5, width / 2)
   const hd = Math.max(0.5, depth / 2)
   switch (kind) {
     case 'text':
       return []
     case 'box':
-    case 'roundedBox':
-      return [{ role: 'body', path: roundedRect(hw, hd, cornerRadius(kind, width, depth, radius)), tone: 'fill' }]
+    case 'roundedBox': {
+      const cut = cutOutline(kind, width, depth, radius)
+      return [{ role: 'body', path: cut ? polygon(cut.map(toPt)) : roundedRect(hw, hd, cornerRadius(kind, width, depth, radius)), tone: 'fill' }]
+    }
     case 'zone': {
       // Under the floor and its line, the wall seen from above: a band as wide as the USUAL wall, whatever
       // size of walls the person who exports has chosen for their own stage.
       const corner = cornerRadius(kind, width, depth, radius)
-      const body: SymbolPart = { role: 'body', path: roundedRect(hw, hd, corner), tone: 'fill' }
+      const cut = cutOutline(kind, width, depth, radius)
+      const floor = cut ? polygon(cut.map(toPt)) : roundedRect(hw, hd, corner)
+      const body: SymbolPart = { role: 'body', path: floor, tone: 'fill' }
       // A zone that says a dash has no wall: over its floor the dashes alone, as on the stage.
       if (dashes) return [body, { role: DASHES_ROLE, path: dashes.path, tone: 'fill' }]
       const thick = zoneWallThick({ width, depth, height: 0 })
-      return [{ role: WALL_ROLE, path: [...roundedRect(hw, hd, corner), ...woundBack(roundedRect(hw - thick, hd - thick, corner - thick))], tone: 'fill' }, body]
+      const innerEdge = cut ? insideOutline(cut, thick, true) : woundBack(roundedRect(hw - thick, hd - thick, corner - thick))
+      return [{ role: WALL_ROLE, path: [...floor, ...innerEdge], tone: 'fill' }, body]
     }
     case 'image':
       return [{ role: 'frame', path: roundedRect(hw, hd, cornerRadius(kind, width, depth)), tone: 'fill' }]
@@ -245,7 +268,7 @@ export function symbolParts(kind: ShapeKind, width: number, depth: number, dashe
  * them) except for the cans, whose symbol is wider than their round footprint at the corners: a line arriving
  * diagonally would otherwise end underneath the symbol. A box, a rounded box and a zone take `radius` as `symbolParts` does.
  */
-export function symbolSilhouette(kind: ShapeKind, width: number, depth: number, radius?: number): Vec2[] {
+export function symbolSilhouette(kind: ShapeKind, width: number, depth: number, radius?: CornerHanded): Vec2[] {
   if (kind === 'cylinder' || kind === 'pipe') {
     const body = symbolParts(kind, width, depth)[0]
     return flatten(body.path, 8)[0].map((p) => ({ x: p.x, z: p.y }))

@@ -330,10 +330,15 @@ folder is yours alone.
   `SUPERGLASS_CARTESIA_URL` names: that server, or a port of this computer.
   Each service is sent its own key and never the key of the other.
   A line that holds one of these two keys, exactly as the server was started with it and where the key has
-  eight characters or more, is not sent to a speech service.
+  eight characters or more, is not sent to a speech service; a key that is set under a variable's earlier
+  name counts as one of them.
   A line of the text
   that looks like a secret is left out first; that check is a help, not a promise.
-  A voice whose id holds one of the two keys in the same way is refused, and nothing is sent.
+  A voice whose id holds one of these keys is refused, and nothing is sent: the key as the server was
+  started with it, where the key has eight characters or more, or its letters and digits, eight or more,
+  in any capitals, forward or backward, with any other characters between them.
+  The word for the next page of voices is held to the same, and only a word that this server got from that
+  service is sent back to it.
   The app's page sends an answer
   only when you run “Have ElevenLabs read the last answer” or “Have Cartesia read the last answer” from the
   list of commands, for that one answer:

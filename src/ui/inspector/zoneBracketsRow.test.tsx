@@ -11,7 +11,7 @@ import { click, mount, prepare, undoSteps, unmountAll } from '../factory/build/p
 import { Inspector } from '../Inspector'
 import { setZoneDash, zoneDashShown } from './edits'
 import { forgetFolds } from './folds'
-import { ZONE_DASHES } from './options'
+import { CORNER_BRACKETS, ZONE_DASHES } from './options'
 
 const MEADOW = 'z_meadow'
 const MILL = 'z_mill'
@@ -118,20 +118,20 @@ describe('the hand of the row of dashes, on a zone with corner brackets', () => 
     expect(['frame' in node(LATER).style, node(LATER).style.dash]).toEqual([false, 'dotted'])
   })
 
-  it('what the row shows as chosen: none of the three on a zone that draws brackets, the dash of every other zone', () => {
-    expect([MEADOW, MILL, POND, LATER].map((id) => zoneDashShown(node(id)))).toEqual(['', '', 'solid', 'solid'])
+  it('what the row shows as chosen: corner brackets on a zone that draws them, the dash of every other zone', () => {
+    expect([MEADOW, MILL, POND, LATER].map((id) => zoneDashShown(node(id)))).toEqual([BRACKETS, BRACKETS, 'solid', 'solid'])
     expect(zoneFrame(node(MILL).kind, node(MILL).style)).toBe(BRACKETS)
   })
 })
 
 describe('the row of the dashes of a zone, on a zone with corner brackets', () => {
-  it('shows no choice as chosen, and no hint', () => {
+  it('shows corner brackets as chosen, and no hint', () => {
     select([MEADOW])
-    expect(inForce()).toEqual([])
+    expect(inForce()).toEqual([CORNER_BRACKETS.label])
     expect(fieldOf(row()!).querySelector('.k-field__hint')).toBeNull()
     expect(fieldOf(row()!).textContent).not.toContain('Mixed')
     select([MEADOW, MILL])
-    expect(inForce()).toEqual([])
+    expect(inForce()).toEqual([CORNER_BRACKETS.label])
     expect(fieldOf(row()!).textContent).not.toContain('Mixed')
   })
 
@@ -145,7 +145,7 @@ describe('the row of the dashes of a zone, on a zone with corner brackets', () =
     expect(inForce()).toEqual([label])
     act(() => useDoc.getState().undo())
     expect(words(MEADOW)).toEqual([BRACKETS, undefined])
-    expect(inForce()).toEqual([])
+    expect(inForce()).toEqual([CORNER_BRACKETS.label])
   })
 
   it('a zone with brackets beside a solid zone says Mixed', () => {

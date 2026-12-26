@@ -2083,6 +2083,7 @@ const THE_CHIPS_CORNER: FirstRows[] = [
   { typed: 'corner', state: 'PHW_AWAY', first: ['phase.chipCorner'], rule: THE_CHIPS_OWN_WORD_LEADS },
   { typed: 'next corner', state: 'PHW_AWAY', first: ['phase.chipCorner'], rule: THE_CHIPS_OWN_WORD_LEADS },
   { typed: 'next corner', state: 'PHW_IN', first: ['phase.chipCorner'], greyed: ['phase.chipCorner'], rule: THE_CHIPS_CORNER_STANDS_BEHIND },
+  { typed: 'next corner', state: 'PH0', first: ['phase.chipCorner', 'style.zoneDash'], greyed: ['phase.chipCorner', 'style.zoneDash'], rule: 'the dashes of a zone step aside for the words of the command that puts “Show phases” in the next corner' },
   { typed: 'put in', state: 'PHW_AWAY', first: ['shape.putIn'], greyed: ['shape.putIn'], listed: ['phase.chipCorner'], rule: THE_CHIPS_CORNER_STANDS_BEHIND },
   { typed: 'next', state: 'PHW_AWAY', first: ['run.stepForward'], listed: ['phase.chipCorner'], rule: THE_CHIPS_CORNER_STANDS_BEHIND },
 ]

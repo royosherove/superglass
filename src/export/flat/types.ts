@@ -6,6 +6,7 @@ import type { CableOfStrand } from '../../geometry/bundles'
 import type { RunInSeat } from '../../model/fillRun'
 import type { TwoLines } from '../../model/lineAtRest'
 import type { LoopLogic } from '../../model/loopLogic'
+import type { CornerHanded } from '../../model/radiusWord'
 import type { ArrowHead, Color, DashStyle, ID, ShapeDash, ShapeFont, ShapeKind, Vec3 } from '../../model/types'
 import type { PathCommand, Pt } from './path'
 
@@ -320,8 +321,11 @@ export interface FlatShape {
   fillOpacity: number
   /** A zone's frame in dashes (`style.dash`): its part `dashes` is drawn for its line. Absent: a solid line. */
   dash?: ShapeDash
-  /** The corner radius that a box, a rounded box or a zone draws where its style says one, at most half its short side. Absent: the corners of the kind. */
-  radius?: number
+  /**
+   * The corners that a box, a rounded box or a zone draws where its style says them: a radius, at most half its short
+   * side, or the pair that says a cut where the corners are drawn cut straight. Absent: the corners of the kind.
+   */
+  radius?: CornerHanded
   parts: FlatPart[]
   image: FlatImage | null
   /**

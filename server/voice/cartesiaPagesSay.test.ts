@@ -27,7 +27,7 @@ describe('the pages on a line that is read aloud by Cartesia', () => {
       'Without the variable nothing is sent to that service',
       `\`${host}\``,
       `the address \`${URL_NAME}\` names: that server, or a port of this computer`,
-      'Each service is sent its own key and never the key of the other. A line that holds one of these two keys, exactly as the server was started with it and where the key has eight characters or more, is not sent to a speech service. A line of the text that looks like a secret is left out first',
+      'Each service is sent its own key and never the key of the other. A line that holds one of these two keys, exactly as the server was started with it and where the key has eight characters or more, is not sent to a speech service; a key that is set under a variable\'s earlier name counts as one of them. A line of the text that looks like a secret is left out first',
       'a list of services asks every service that has a key, with its own key and no text',
       `${firstKeeps} Its own pages said so in December 2026.`,
       `${keeps} Its own pages said so in November 2026.`,
@@ -37,7 +37,7 @@ describe('the pages on a line that is read aloud by Cartesia', () => {
       'Which voice reads for a service is kept in this browser\'s storage as an id. The app writes it only at a press in Settings: no agent, no drawing and no address of a page sets it, and it does not change which service an answer is sent to.',
       'Listing the voices of a service in Settings asks that service alone, with its own key and no text.',
       '**Hear it**, under that list, sends one fixed sentence of the app and the id of the marked voice to that service alone, with its own key, only at a press. It counts as one of the thirty lines that the server takes in a minute.',
-      'A voice whose id holds one of the two keys in the same way is refused, and nothing is sent.',
+      'A voice whose id holds one of these keys is refused, and nothing is sent: the key as the server was started with it, where the key has eight characters or more, or its letters and digits, eight or more, in any capitals, forward or backward, with any other characters between them. The word for the next page of voices is held to the same, and only a word that this server got from that service is sent back to it.',
       'When the page loads it asks its own server which services it was handed; the server answers from what it was started with and asks no service, so nothing is sent to a speech service before a press.',
     ])
       expect(point, words).toContain(words)

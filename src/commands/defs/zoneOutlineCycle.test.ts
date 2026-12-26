@@ -2,8 +2,9 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createNode } from '../../model/defaults'
 import { parseDocument, serializeDocument } from '../../model/validate'
+import { BRACKETS } from '../../model/zoneWords'
 import { useDoc } from '../../store/docStore'
-import { DASH_STYLES, DASHES, ZONE_DASHES } from '../../ui/inspector/options'
+import { CONNECTOR_DASHES, CORNER_BRACKETS, DASH_STYLES, DASHES, ZONE_DASHES, ZONE_OUTLINES } from '../../ui/inspector/options'
 import { commandUnavailable } from '../meta'
 import { getCommand, installHotkeys, isEnabled, runCommand } from '../registry'
 import { registerAllCommands } from './index'
@@ -16,6 +17,7 @@ vi.mock('../../scene/interaction', async () => (await import('./standIns')).inte
 const ZONE_DASH = 'style.zoneDash'
 const HARBOUR = 'z_harbour'
 const ORCHARD = 'z_orchard'
+const ROUND = [1, 2, 3, 4]
 const KILN = 'bx_kiln'
 
 beforeAll(() => {
@@ -37,25 +39,48 @@ beforeEach(() => {
 })
 
 const dashOf = (id: string) => node(id).style.dash
+const frameOf = (id: string) => [node(id).style.frame, node(id).style.dash]
 const styleKeys = (id: string) => Object.keys(node(id).style).length
 const saved = () => serializeDocument(doc())
 
 describe('the command that goes round the dashes of a zone', () => {
-  it('goes from solid to dashed to dotted and back to a style with no dash, each a step of Undo', () => {
+  it('goes from solid to dashed to dotted to corner brackets and back to a style with neither word, each a step of Undo', () => {
     select([HARBOUR])
     const keys = styleKeys(HARBOUR)
-    const seen = [1, 2, 3].map(() => {
+    const seen = ROUND.map(() => {
       runCommand(ZONE_DASH)
-      return dashOf(HARBOUR)
+      return frameOf(HARBOUR)
     })
-    expect(seen).toEqual(['dashed', 'dotted', undefined])
-    expect('dash' in node(HARBOUR).style).toBe(false)
+    expect(seen).toEqual([
+      [undefined, 'dashed'],
+      [undefined, 'dotted'],
+      [BRACKETS, undefined],
+      [undefined, undefined],
+    ])
+    expect(['frame' in node(HARBOUR).style, 'dash' in node(HARBOUR).style]).toEqual([false, false])
     expect(styleKeys(HARBOUR)).toBe(keys)
-    const back = [1, 2, 3].map(() => {
+    const back = ROUND.map(() => {
       useDoc.getState().undo()
-      return dashOf(HARBOUR)
+      return frameOf(HARBOUR)
     })
-    expect(back).toEqual(['dotted', 'dashed', undefined])
+    expect(back).toEqual([
+      [BRACKETS, undefined],
+      [undefined, 'dotted'],
+      [undefined, 'dashed'],
+      [undefined, undefined],
+    ])
+  })
+
+  it('goes from a zone that says brackets and a dash to a style with neither word, in one step of Undo', () => {
+    useDoc.getState().apply((draft) => {
+      draft.nodes[ORCHARD].style.frame = BRACKETS
+    })
+    const before = structuredClone(node(ORCHARD).style)
+    select([ORCHARD])
+    runCommand(ZONE_DASH)
+    expect(['frame' in node(ORCHARD).style, 'dash' in node(ORCHARD).style]).toEqual([false, false])
+    useDoc.getState().undo()
+    expect(node(ORCHARD).style).toEqual(before)
   })
 
   it('reads the first selected zone, writes every selected zone and leaves a box as it is, in one step of Undo', () => {
@@ -93,14 +118,20 @@ describe('the command that goes round the dashes of a zone', () => {
 
   it('is titled from the words of the row and of its choices', () => {
     expect(ZONE_DASHES.endsWith(DASHES.toLowerCase())).toBe(true)
-    expect(getCommand(ZONE_DASH)?.title).toBe(`Next ${ZONE_DASHES.toLowerCase()}: ${DASH_STYLES.map((choice) => choice.label.toLowerCase()).join(', ')}`)
-    expect(getCommand(ZONE_DASH)?.title).toBe('Next zone dashes: solid, dashed, dotted')
+    expect(getCommand(ZONE_DASH)?.title).toBe(`Next ${ZONE_DASHES.toLowerCase()}: ${ZONE_OUTLINES.map((choice) => choice.label.toLowerCase()).join(', ')}`)
+    expect(getCommand(ZONE_DASH)?.title).toBe('Next zone dashes: solid, dashed, dotted, corner brackets')
+    expect(getCommand(ZONE_DASH)?.title).toHaveLength(56)
+  })
+
+  it('leaves the title of the command of the connectors with its three choices', () => {
+    expect(getCommand('style.cycleDash')?.title).toBe(`Next ${CONNECTOR_DASHES.toLowerCase()}: ${DASH_STYLES.map((choice) => choice.label.toLowerCase()).join(', ')}`)
+    expect(getCommand('style.cycleDash')?.title).not.toContain(CORNER_BRACKETS.label.toLowerCase())
   })
 
   it('leaves the saved drawing as it was after a whole round', () => {
     select([HARBOUR])
     const before = saved()
-    for (let run = 0; run < 3; run++) runCommand(ZONE_DASH)
+    for (const _run of ROUND) runCommand(ZONE_DASH)
     expect(saved()).toBe(before)
     expect(serializeDocument(parseDocument(JSON.parse(saved())).doc)).toBe(before)
   })

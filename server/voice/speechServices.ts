@@ -1,4 +1,4 @@
-import { variableValue } from '../../src/api/variables.mjs'
+import { variableNames, variableValue } from '../../src/api/variables.mjs'
 import type { Variable } from '../../src/api/variables.mjs'
 import { LEFT_OUT } from '../../src/voice/aloud/withoutSecrets'
 import { ANSWER_MS, askOnly } from './aloud/ask'
@@ -7,14 +7,16 @@ import { cartesia, CARTESIA_SERVER } from './aloud/cartesia'
 import { ELEVENLABS_SERVERS, elevenLabs } from './aloud/elevenlabs'
 import { isFault } from './aloud/provider'
 import type { SpeechProvider } from './aloud/provider'
+import { MOST_AFTER } from './aloud/routes'
 
 /**
  * The speech services that a server is handed by its environment: ElevenLabs and Cartesia, each where the person
  * who starts the server set a key of their own for it, and none without. This is the one place that reads a key
  * and the one place that makes an address of a service. A key is read once, when its service is made; it is
  * written to no file and no log, stands in no answer and is sent to the place of its own service alone. A line
- * that holds a key which stands under one of the variables is sent to no service, and no service is asked for a
- * voice that holds one.
+ * that holds a key which stands under a name of one of the variables is sent to no service. No service is asked
+ * for a voice, or for the page of voices after a word, that holds one: `keyLook` is the one look for a key, and
+ * a word for the next page is taken only where its service named it to this server.
  */
 
 /** The longest key that is taken: a key is printable ASCII with no blank in it. */
@@ -50,10 +52,20 @@ function placeOf(address: string, servers: readonly string[]): Address | null {
   return port >= 1 && port <= 65535 ? { host: '127.0.0.1', port } : null
 }
 
-/** The key that stands under this variable, without the blanks at both its ends; null where none is set and where the value is not a key. */
-function keyUnder(env: NodeJS.ProcessEnv, keyName: Variable): string | null {
-  const key = variableValue(env, keyName)?.trim() ?? ''
+/** This value without the blanks at both its ends, where that is a key; null where nothing is set and where it is none. */
+function keyOf(value: string | undefined): string | null {
+  const key = value?.trim() ?? ''
   return KEY.test(key) ? key : null
+}
+
+/** The key that stands under this variable; null where none is set and where the value is not a key. */
+function keyUnder(env: NodeJS.ProcessEnv, keyName: Variable): string | null {
+  return keyOf(variableValue(env, keyName))
+}
+
+/** Every key that stands under a name of this variable: the one that is taken, and one under another name that is passed over. */
+function keysUnder(env: NodeJS.ProcessEnv, keyName: Variable): string[] {
+  return variableNames(keyName).flatMap((name) => keyOf(env[name]) ?? [])
 }
 
 /**
@@ -109,21 +121,82 @@ export function withoutOwnKey(provider: SpeechProvider, key: string): SpeechProv
   }
 }
 
+/** The letters a to z and the digits of a text, in lower case: its compatibility forms are taken apart first, so a mark that joins a letter stands apart from it and falls away. */
+const lettersAndDigits = (text: string): string => text.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '')
+const backward = (text: string): string => [...text].reverse().join('')
+
+/** The look for the speech keys of a server in a text. */
+export interface KeyLook {
+  /** Whether the text holds a key as it was handed: the look for a key in the text of a line. */
+  whole(text: string): boolean
+  /**
+   * Whether the text holds a key as it was handed, or the letters and digits of one in any capitals, forward or
+   * backward, whatever other signs stand between them: the look for a key in a voice and in a word for the next
+   * page of voices.
+   */
+  written(text: string): boolean
+}
+
 /**
- * This service, handed no line and no voice that holds one of these keys. Where a line holds one, nothing of the
- * line is sent: the service is handed the sentence that something was left out in its place, as it is for a line
- * that the check of a spoken line leaves out. Where the voice holds one, the service is not asked: the answer is
- * that of a voice which the service does not have. A key is looked for whole, as `withoutOwnKey` looks for it,
- * and one of fewer than `FEWEST_KEY_SIGNS` signs is not looked for. Every other line and voice is handed on as
- * it came.
+ * The one look for these keys, made once for a server. A key of `FEWEST_KEY_SIGNS` signs or more is looked for
+ * as it was handed; where its letters and digits are as many, they are looked for too.
  */
-export function withoutHandedKeys(provider: SpeechProvider, keys: readonly string[]): SpeechProvider {
-  const looked = keys.filter((key) => key.length >= FEWEST_KEY_SIGNS)
-  if (looked.length === 0) return provider
-  const holdsKey = (said: string): boolean => looked.some((key) => said.includes(key))
+export function keyLook(keys: readonly string[]): KeyLook {
+  const handed = [...new Set(keys)].filter((key) => key.length >= FEWEST_KEY_SIGNS)
+  const folded = handed.map(lettersAndDigits).filter((key) => key.length >= FEWEST_KEY_SIGNS)
+  const eitherWay = [...new Set(folded.flatMap((key) => [key, backward(key)]))]
+  const whole = (text: string): boolean => handed.some((key) => text.includes(key))
+  return {
+    whole,
+    written(text) {
+      if (whole(text)) return true
+      const signs = lettersAndDigits(text)
+      return eitherWay.some((key) => signs.includes(key))
+    },
+  }
+}
+
+/** The words for a next page that a service keeps: the newest that it named. */
+export const MOST_KEPT_WORDS = 64
+
+/**
+ * This service, handed no line, no voice and no word for the next page that holds a key of this look, and no
+ * word that it did not name. Where a line holds a key, nothing of the line is sent: the service is handed the
+ * sentence that something was left out in its place, as it is for a line that the check of a spoken line leaves
+ * out. Where the voice holds one, the service is not asked: the answer is that of a voice which the service does
+ * not have. A word for the next page is taken where the service named it as the next of a page: it keeps the
+ * newest `MOST_KEPT_WORDS` of them in memory alone, each once, and a next that holds a key is neither kept nor
+ * told to the page. For any other word the service is not asked: the answer is that of a list that failed.
+ * `refuses` answers both without asking anything. Every other line, voice and word is handed on as it came.
+ */
+export function withoutHandedKeys(provider: SpeechProvider, look: KeyLook): SpeechProvider {
+  /** The words that the service named, the newest last. */
+  const named = new Set<string>()
+  const keep = (word: string): void => {
+    named.delete(word)
+    named.add(word)
+    const [oldest] = named
+    if (named.size > MOST_KEPT_WORDS) named.delete(oldest)
+  }
+  const refuses: NonNullable<SpeechProvider['refuses']> = (what, word) => {
+    if (what === 'voice') return look.written(word) ? 'no-such-voice' : null
+    return look.written(word) || !named.has(word) ? 'failed' : null
+  }
   return {
     ...provider,
-    speak: async (text, voice, signal) => (holdsKey(voice) ? 'no-such-voice' : provider.speak(holdsKey(text) ? LEFT_OUT : text, voice, signal)),
+    refuses,
+    async voices(after, signal) {
+      if (after !== undefined && refuses('after', after) !== null) return 'failed'
+      const page = await provider.voices(after, signal)
+      if (isFault(page) || typeof page !== 'object' || page === null) return page
+      const { next } = page
+      // What a route tells a page as its next: text of one sign to the longest word.
+      if (typeof next !== 'string' || next === '' || next.length > MOST_AFTER) return page
+      if (look.written(next)) return { voices: page.voices }
+      keep(next)
+      return page
+    },
+    speak: async (text, voice, signal) => refuses('voice', voice) ?? provider.speak(look.whole(text) ? LEFT_OUT : text, voice, signal),
   }
 }
 
@@ -131,13 +204,14 @@ export function withoutHandedKeys(provider: SpeechProvider, keys: readonly strin
  * The speech services of a server with this environment, ElevenLabs first. Each is judged alone and asks its one
  * place through an asker of its own, so the key of one never reaches the place of the other; each gives up
  * where no answer begins in time, and each hands on no voice whose text holds its own key. None is handed a
- * line or a voice that holds a key of this environment: its own, the key of the other service, or the key of a
- * service that was not made because its address was not taken.
+ * line, a voice or a word for the next page that holds a key of this environment: its own, the key of the other
+ * service, the key of a service that was not made because its address was not taken, or a key that stands under
+ * another name of a key variable and is passed over.
  */
 export function speechServices(env: NodeJS.ProcessEnv): SpeechProvider[] {
-  const keys = SERVICES.flatMap(({ keyName }) => keyUnder(env, keyName) ?? [])
+  const look = keyLook(SERVICES.flatMap(({ keyName }) => keysUnder(env, keyName)))
   return SERVICES.flatMap((service) => {
     const told = toldBy(env, service)
-    return told === null ? [] : [withoutHandedKeys(withoutOwnKey(service.make(askOnly([told.place], ANSWER_MS), told.key, told.address), told.key), keys)]
+    return told === null ? [] : [withoutHandedKeys(withoutOwnKey(service.make(askOnly([told.place], ANSWER_MS), told.key, told.address), told.key), look)]
   })
 }

@@ -9,6 +9,7 @@ import type {
   NodeStyle,
 } from '../model/types'
 import { knownEdgeStyle, knownNodeStyle } from '../model/validate'
+import { BRACKETS } from '../model/zoneWords'
 
 /** The maths behind the `style.*` commands: steps, cycles and conversions, with no store access. */
 
@@ -39,6 +40,12 @@ export function steppedConnectorTextSize(
 }
 
 export const DASH_CYCLE: readonly DashStyle[] = ['solid', 'dashed', 'dotted']
+
+/** What a person chooses for the outline of a zone: one of the dashes of a line, or corner brackets as its frame. */
+export type ZoneOutline = DashStyle | typeof BRACKETS
+
+/** The round of the outline of a zone: the round of a line, then corner brackets. */
+export const ZONE_DASH_CYCLE: readonly ZoneOutline[] = [...DASH_CYCLE, BRACKETS]
 export const ROUTING_CYCLE: readonly EdgeRouting[] = ['orthogonal', 'straight', 'curved']
 
 /** Arrowheads as a pair [start, end], in the order "change arrowheads" steps through them. */

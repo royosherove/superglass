@@ -280,9 +280,11 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   ask it, and `cornerRadius`, `footprintOutline` and
   the builders of `geometry/shapes3d.ts` (`nodeParts`, `bodyOutlines`, `outlineLoops`, `flatTop`) take the answer as
   their last argument. With nothing handed in each answers the corners of the kind. The saved SVG, PDF and deck
-  and the 3D model file still hand the radius alone (`radiusDrawn`) and draw every corner round:
+  hand what `cornerHanded` answers and draw a cut where one is drawn:
   `export/flat/build.ts` asks once for each shape, and the
   flat shape carries the answer (`FlatShape.radius`) to its symbol, its pen line and its slide.
+  The 3D model file hands what `cornerHanded` answers to `nodeParts`, and the small model of a diagram inside
+  a shape is made with it.
   A zone whose style says `frame: "brackets"` draws four corner brackets in the place of its wall: `zoneFrame` of
   `model/zoneWords.ts`, the one place that reads the word, answers what a zone draws there (its dashes, its dots
   or its brackets), the stage hands that answer down as the one argument where the dash went (`nodeParts`,
@@ -290,6 +292,12 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   say where each bracket begins and ends and how far in from the outline the floor is free of the frame. An arm
   of a bracket is measured along the outline from the middle of its corner: on a corner cut straight that is the
   middle of the chord, so the bracket goes round the cut along it.
+  A person lays the word by the fourth picture, "Corner brackets", of the row "Dashes" of the Design tab or by
+  `style.zoneDash`, which goes round four. The zone has lists of its own, each the three entries of a connector
+  and the brackets behind them (`ZONE_OUTLINES` of `ui/inspector/options.ts`, `ZONE_DASH_OPTIONS` of
+  `dashChoices.tsx`, `ZONE_DASH_CYCLE` of `commands/styleOps.ts`), so the row, the bar and the command of a
+  connector keep three. One writer, `setZoneDash` of `ui/inspector/edits.ts`, lays brackets or a dash on every
+  selected zone through the hands of `zoneWords.ts` in one undo step, and makes no step where no style changes.
   While a selected shape is a box, a rounded box or a zone (`answersRadius`), the Design tab shows the row "Corner
   radius" after "Border", over a zone after "Dashes" (`src/ui/inspector/CornerRadiusRow.tsx`, mounted by
   `ShapeColours`): the number that
@@ -5038,7 +5046,7 @@ list of every shape, open on what the selected shapes are; in both interfaces, �
 a menu beside the selected shapes with "None", the ready states, the other states that the drawing uses and a field
 for a word of one's own; it writes what the row "State" of the properties panel writes; no key; in both interfaces,
 `src/ui/setState`) · `style.cycleDash` Shift+D ·
-`style.zoneDash` ("Next zone dashes: solid, dashed, dotted": the outline of every selected zone; no key) ·
+`style.zoneDash` ("Next zone dashes: solid, dashed, dotted, corner brackets": the outline of every selected zone; no key) ·
 `style.cycleRouting` Shift+E ("Next connector path: right-angled, straight, curved"; round to right-angled it
 gives back the bend points that would make the line loop, as the bar's picker does) · `style.cycleArrows` ·
 `style.reverse` Shift+X (swap a connector's direction) ·

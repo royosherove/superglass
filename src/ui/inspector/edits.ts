@@ -3,6 +3,7 @@ import { artworkFor } from '../../art'
 import { clampHeight } from '../../commands/arrange'
 import { transact } from '../../commands/context'
 import { named } from '../../commands/layerSend'
+import type { ZoneOutline } from '../../commands/styleOps'
 import { getRoutes } from '../../geometry/routing'
 import { accountIdOf, isAccountId, isAccountZone } from '../../model/accountId'
 import { kindHasBody } from '../../geometry/shapes3d'
@@ -13,7 +14,7 @@ import { movableIds as movableIn } from '../../model/lineUp'
 import { ownEntry } from '../../model/ownEntry'
 import { reversedInPlace } from '../../model/reverse'
 import { sameName } from '../../model/shapeFilter'
-import { BRACKETS, withZoneDash, zoneFrame } from '../../model/zoneWords'
+import { BRACKETS, withFrame, withZoneDash, zoneFrame } from '../../model/zoneWords'
 import { isState, stateOf } from '../../model/shapeState'
 import type {
   AnchorSide,
@@ -37,7 +38,6 @@ import type { SettingsPatch } from '../../store/docStore'
 import { hiddenByPerson, useUI } from '../../store/uiStore'
 import { showsBends } from '../connectors/handling/shownBends'
 import { bendsKeptRightAngled } from '../connectors/look/kindOfLine'
-import { NO_DASH_CHOSEN } from './dashChoices'
 import { clampTo, EXTENT_LIMIT, POSITION_LIMIT } from './limits'
 import { NO_STATE } from './stateWords'
 
@@ -113,26 +113,37 @@ function setOwnWord(ids: readonly ID[], key: 'state' | 'accountId', word: string
 export const takesDashes = (node: Pick<NodeItem, 'kind'>): boolean => node.kind === 'zone'
 
 /** The dashes of the outline of a shape as one of the three choices: a solid outline is said by no word. */
-export const outlineDash = (node: Pick<NodeItem, 'style'>): DashStyle => node.style.dash ?? 'solid'
+const outlineDash = (node: Pick<NodeItem, 'style'>): DashStyle => node.style.dash ?? 'solid'
 
-/** What the row of the dashes of a zone shows as chosen: its dashes, and none of the choices where the zone draws corner brackets in their place. */
-export const zoneDashShown = (node: Pick<NodeItem, 'kind' | 'style'>): DashStyle | typeof NO_DASH_CHOSEN => (zoneFrame(node.kind, node.style) === BRACKETS ? NO_DASH_CHOSEN : outlineDash(node))
+/** What the row of the dashes of a zone shows as chosen: corner brackets where the zone draws them, whatever dash its style says beside them, else its dashes. */
+export const zoneDashShown = (node: Pick<NodeItem, 'kind' | 'style'>): ZoneOutline => (zoneFrame(node.kind, node.style) === BRACKETS ? BRACKETS : outlineDash(node))
 
 /**
- * Gives the outline of the zones among these shapes the dashes, in one undo step. A solid outline takes the word
- * off, and such a zone keeps no property of it. Corner brackets go with either: the zone keeps one word for its
- * frame at the most. A shape that is no zone and a zone that draws this outline already are left alone.
+ * The style of a zone with that outline, by the hands that lay the words of a zone; the style itself where nothing
+ * is to change. Brackets are laid on every style that does not say them alone, so a zone that says a dash beside
+ * them loses it. A dash is laid where the zone draws another outline, and a solid outline takes the word off.
  */
-export function setZoneDash(ids: readonly ID[], dash: DashStyle): void {
+function withOutline(node: Pick<NodeItem, 'kind' | 'style'>, outline: ZoneOutline): NodeItem['style'] {
+  if (outline === BRACKETS) return withFrame(node.style, BRACKETS)
+  const asked = outline === 'solid' ? undefined : outline
+  return zoneFrame(node.kind, node.style) === asked ? node.style : withZoneDash(node.style, asked)
+}
+
+/**
+ * Gives the zones among these shapes that outline, the dashes or corner brackets, in one undo step. A solid
+ * outline takes the word off, and such a zone keeps no property of it. The zone keeps one word for its frame at
+ * the most: brackets take the dashes off and the dashes take the brackets off. A shape that is no zone and a
+ * zone whose style would not change are left alone, and where nothing changes there is no undo step.
+ */
+export function setZoneDash(ids: readonly ID[], outline: ZoneOutline): void {
   const store = useDoc.getState()
-  const asked = dash === 'solid' ? undefined : dash
   const changing = ids.filter((id) => {
     const node = ownEntry(store.doc.nodes, id)
-    return node !== undefined && takesDashes(node) && zoneFrame(node.kind, node.style) !== asked
+    return node !== undefined && takesDashes(node) && withOutline(node, outline) !== node.style
   })
   if (changing.length === 0) return
   store.apply((draft) => {
-    for (const id of changing) draft.nodes[id].style = withZoneDash(draft.nodes[id].style, asked)
+    for (const id of changing) draft.nodes[id].style = withOutline(draft.nodes[id], outline)
   })
 }
 

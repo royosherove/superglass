@@ -1,5 +1,5 @@
 import type PptxGenJS from 'pptxgenjs'
-import { cornerRadius, hexagonInset, parallelogramSkew } from '../../geometry/outline'
+import { cornerRadius, cutDrawn, hexagonInset, parallelogramSkew } from '../../geometry/outline'
 import { cornerArcAt, rounderThanOwn, roundForTitle, zoneTitle } from '../../geometry/zoneTitle'
 import { radiusDrawn } from '../../model/radiusWord'
 import type { Color, ID } from '../../model/types'
@@ -31,7 +31,7 @@ import {
   tightBox,
 } from './pptxSlide'
 import type { LineProps, Mapping, Seat, ShapeName, Slide, SlideLink, TextOptions } from './pptxSlide'
-import { canCapRadius, DASHES_ROLE, LABEL_PAD, WALL_ROLE } from './symbols'
+import { canCapRadius, cornerLength, DASHES_ROLE, LABEL_PAD, WALL_ROLE } from './symbols'
 import type { FlatImage, FlatKey, FlatLabel, FlatPart, FlatShape, FlatZoneSign } from './types'
 
 /**
@@ -87,7 +87,8 @@ function adjustment(units: number, m: Mapping): number {
  * whose own text would turn with it: there the name is a level text box over the shape.
  */
 function addPreset(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink | null): void {
-  const own = shape.rotation ? null : shape.label
+  // A freeform holds its own text by its box and not clear of its corners: the title of a zone whose corners are cut is a level text box too.
+  const own = shape.rotation || (shape.kind === 'zone' && cutBody(shape)) ? null : shape.label
   addPresetBody(slide, shape, own, m, link)
   if (shape.label && !own) addTextBox(slide, shape, shape.kind === 'zone' ? levelTitle(shape, shape.label) : shape.label, m, `${singleLine(shape.name)} (label)`, link)
 }
@@ -98,8 +99,10 @@ function addPreset(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink |
  * again: there both stand as in a zone that says no radius, where the text of its rounded rectangle begins.
  */
 function arcTaken(zone: FlatShape): number {
+  // A zone whose corners are cut is no rounded rectangle on a slide: its sign and its title stay where the flat shapes laid them.
+  if (cutBody(zone)) return 0
   // The corner that the flat shapes laid by: at most half the short side of what a part of a large drawing keeps of the zone.
-  const radius = radiusDrawn('zone', { width: zone.width, depth: zone.height }, { radius: zone.radius })
+  const radius = radiusDrawn('zone', { width: zone.width, depth: zone.height }, { radius: cornerLength(zone.radius) })
   const plain = zoneTitle({ width: 0, fontSize: 0 })
   const whole = cornerArcAt(roundForTitle(radius), plain.north)
   // The first thing of the row, as it was laid: the sign, or the title where no sign stands before it.
@@ -126,7 +129,8 @@ const ROUND_RECT_TEXT_INSET = 1 - Math.SQRT1_2
  * where the text of the rectangle begins, inside its wall.
  */
 function heldIn(zone: FlatShape): number {
-  return ROUND_RECT_TEXT_INSET * rounderThanOwn(radiusDrawn('zone', { width: zone.width, depth: zone.height }, { radius: zone.radius }))
+  if (cutBody(zone)) return 0
+  return ROUND_RECT_TEXT_INSET * rounderThanOwn(radiusDrawn('zone', { width: zone.width, depth: zone.height }, { radius: cornerLength(zone.radius) }))
 }
 
 /** `held`, or the `room` where that is less, and never under nothing. A room that is no number keeps what is held. */
@@ -175,8 +179,25 @@ function levelTitle(zone: FlatShape, label: FlatLabel): FlatLabel {
   return { ...label, x: x + held, y: label.y + down, maxWidth, lines, width: blockWidth(lines, label.fontSize, label.bold, label.italic, measure), height: lines.length * label.lineHeight }
 }
 
+/**
+ * The body of a shape that draws its corners cut straight, as the flat shape draws it: a slide lays that outline
+ * as one freeform, since no preset has those corners. Nothing where no cut is drawn, and where the shape draws no body.
+ */
+function cutBody(shape: FlatShape): FlatPart | undefined {
+  return cutDrawn(shape.kind, shape.width, shape.height, shape.radius) === undefined ? undefined : shape.parts.find((part) => part.role === 'body')
+}
+
+/** A body whose corners are cut, as one freeform with what the preset of the shape would bear: its name, its fill, its line and, as its own text, `label`. */
+function addCutBody(slide: Slide, shape: FlatShape, body: FlatPart, base: TextOptions, label: FlatLabel | null, m: Mapping, link: SlideLink | null): void {
+  const box = tightBox(body.path)
+  const options = { ...base, ...frameOf(shape, box, m), points: freeformPoints(body.path, { x: box.minX, y: box.minY }, m) }
+  if (label) addLinkedText(slide, label.text, { ...options, ...nameStyle(label, m), shape: FREEFORM } as TextOptions, link)
+  else addLinkedShape(slide, FREEFORM, options as PptxGenJS.ShapeProps, link)
+}
+
 function addPresetBody(slide: Slide, shape: FlatShape, label: FlatLabel | null, m: Mapping, link: SlideLink | null): void {
   const { kind, width, height } = shape
+  const cut = cutBody(shape)
   const base: TextOptions = {
     ...frameOf(shape, footprint(shape), m),
     objectName: singleLine(shape.name),
@@ -188,6 +209,7 @@ function addPresetBody(slide: Slide, shape: FlatShape, label: FlatLabel | null, 
   switch (kind) {
     case 'box':
     case 'roundedBox':
+      if (cut) return addCutBody(slide, shape, cut, base, label, m, link)
       // A box is a plain rectangle until its style says a corner radius: then it is the rounded rectangle of that corner.
       if (kind === 'box' && shape.radius === undefined) return addBody(slide, 'rect', base, label, m, link)
       return addBody(slide, 'roundRect', { ...base, rectRadius: adjust(cornerRadius(kind, width, height, shape.radius)) }, label, m, link)
@@ -196,14 +218,16 @@ function addPresetBody(slide: Slide, shape: FlatShape, label: FlatLabel | null, 
       // of a slide holds its own text clear of its corners.
       const title = zoneTitle({ width, fontSize: label?.fontSize ?? 0 }, shape.sign ? 2 * shape.sign.radius : 0)
       addZoneWall(slide, shape, m, link)
-      addBody(
-        slide,
-        'roundRect',
-        { ...base, rectRadius: adjust(cornerRadius(kind, width, height, shape.radius)), margin: insets(title.west, title.north * 0.75, title.east, 0, m) },
-        label,
-        m,
-        link,
-      )
+      if (cut) addCutBody(slide, shape, cut, base, null, m, link)
+      else
+        addBody(
+          slide,
+          'roundRect',
+          { ...base, rectRadius: adjust(cornerRadius(kind, width, height, shape.radius)), margin: insets(title.west, title.north * 0.75, title.east, 0, m) },
+          label,
+          m,
+          link,
+        )
       return addZoneDashes(slide, shape, m, link)
     }
     case 'diamond':

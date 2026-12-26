@@ -4,7 +4,7 @@ import { openApp, viewAtRest } from './helpers.ts'
 import { pressChord } from './keys.ts'
 
 /**
- * A person makes the outline of a zone dashed, dotted and solid again: by the command of the list of commands,
+ * A person makes the outline of a zone dashed, dotted, corner brackets and solid again: by the command of the list of commands,
  * found by its typed words, and by the row under Border in the right bar. On a made-up drawing of one zone and one
  * box, with real keys and a real pointer; the outline is read from the drawing each time.
  */
@@ -32,10 +32,11 @@ const layDrawing = (page: Page) =>
 
 const select = (page: Page, id: string) => page.evaluate((nodeId) => window.__app.useUI.getState().select({ nodeIds: [nodeId], edgeIds: [] }), id)
 
-/** What the drawing says of the outline of the zone: its dashes, or that its style keeps no word of them. */
+/** What the drawing says of the outline of the zone: its corner brackets, its dashes, or that its style keeps no word of either. */
 const outline = (page: Page): Promise<string> =>
   page.evaluate((id) => {
     const { style } = window.__app.useDoc.getState().doc.nodes[id]
+    if ('frame' in style) return String(style.frame)
     return 'dash' in style ? String(style.dash) : 'no word'
   }, POND)
 
@@ -56,14 +57,14 @@ const border = (page: Page) => rightBar(page).getByRole('button', { name: /^Bord
 const rowUnderBorder = (page: Page) => rightBar(page).getByRole('radiogroup', { name: 'Zone dashes', exact: true })
 const choice = (page: Page, name: string) => rowUnderBorder(page).getByRole('radio', { name, exact: true })
 
-test('the outline of a selected zone goes dashed, dotted and solid by the list of commands and by the row under Border', async ({ page }) => {
+test('the outline of a selected zone goes dashed, dotted, corner brackets and solid by the list of commands and by the row under Border', async ({ page }) => {
   const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
   await layDrawing(page)
   await viewAtRest(page)
   await select(page, POND)
   const title = await titleOf(page)
 
-  for (const then of ['dashed', 'dotted', 'no word']) {
+  for (const then of ['dashed', 'dotted', 'brackets', 'no word']) {
     const row = await rowOfTheCommand(page)
     await expect(row.locator('.palette__title')).toHaveText(title)
     await expect(row).not.toHaveAttribute('aria-disabled', 'true')

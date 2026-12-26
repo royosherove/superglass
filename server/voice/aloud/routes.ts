@@ -38,7 +38,7 @@ export const LINE_MS = 300_000
 export const MOST_VOICES = 200
 const MOST_TEXT = 100
 /** The longest word that begins the next page of voices. */
-const MOST_AFTER = 200
+export const MOST_AFTER = 200
 /** The types of sound that are passed on to the page. */
 const SOUND_TYPES = ['audio/mpeg', 'audio/wav']
 const VOICE_ID = /^[A-Za-z0-9_-]{1,100}$/
@@ -218,8 +218,9 @@ export function aloudRoutes({ providers, after = byTheClock, now, send, wait, pa
 
   /**
    * Counts one asking of a service into its minute; false where the minute is full, and the request is then told
-   * in this sentence how long until the oldest asking is a minute old. Asked last of the checks of the route: a
-   * request that they refuse spends nothing of the minute; what the services refuse behind it is counted.
+   * in this sentence how long until the oldest asking is a minute old. Asked last of the checks of the route,
+   * behind what a service refuses without being asked: a request that is refused there spends nothing of the
+   * minute; what a service answers once it is asked is counted.
    */
   const counted = (res: ServerResponse, rate: ReturnType<typeof pageRate>, full: string): boolean => {
     const at = now()
@@ -228,8 +229,24 @@ export function aloudRoutes({ providers, after = byTheClock, now, send, wait, pa
     return false
   }
 
+  /**
+   * Answers a minute that is full in this sentence, as `counted` does, and counts nothing; false where the minute
+   * has room. Asked before what a service refuses without being asked: a full minute answers every request alike.
+   */
+  const fullNow = (res: ServerResponse, rate: ReturnType<typeof pageRate>, full: string): boolean => {
+    const left = rate.wait(EVERY_PAGE, now())
+    if (left > 0) wait(res, full, left)
+    return left > 0
+  }
+
   const refuse = (res: ServerResponse, { status, error }: Refusal): void => send(res, status, { error })
   const fault = (res: ServerResponse, word: Fault): void => (word === 'busy' ? wait(res, FAULTS.busy.error) : refuse(res, FAULTS[word]))
+  /** Answers the fault that this service gives a voice or a word after without being asked; false where it gives none. */
+  const refusedUnasked = (res: ServerResponse, provider: SpeechProvider, what: 'voice' | 'after', word: string): boolean => {
+    const refused = provider.refuses?.(what, word) ?? null
+    if (refused !== null) fault(res, refused)
+    return refused !== null
+  }
 
   /** A signal that fires when the page ends its request. */
   const goneWith = (res: ServerResponse): AbortController => {
@@ -326,6 +343,8 @@ export function aloudRoutes({ providers, after = byTheClock, now, send, wait, pa
       if (provider === undefined) return refuse(res, NO_SUCH_SERVICE)
       const word = query.get('after') ?? undefined
       if (word !== undefined && word.length > MOST_AFTER) return refuse(res, { status: 400, error: `The word after is at most ${MOST_AFTER} characters.` })
+      if (fullNow(res, lists, MOST_LISTS)) return
+      if (word !== undefined && refusedUnasked(res, provider, 'after', word)) return
       if (!counted(res, lists, MOST_LISTS)) return
       const ready = await within(gone, (signal) => provider.ready(signal), saidReady)
       if (ready !== true) return fault(res, ready)
@@ -351,6 +370,8 @@ export function aloudRoutes({ providers, after = byTheClock, now, send, wait, pa
       const page = pageOf(req)
       if (reading.has(page)) return wait(res, 'One line at a time: the last one is still being read.')
       if (reading.size >= LINES_AT_ONCE) return wait(res, 'This server is reading as many lines as it can. Try again in a moment.')
+      if (fullNow(res, lines, MOST_LINES)) return
+      if (refusedUnasked(res, provider, 'voice', line.voice)) return
       if (!counted(res, lines, MOST_LINES)) return
       reading.add(page)
       // The request to the service ends with the page's: the person cut in, or the sound was handed on whole.

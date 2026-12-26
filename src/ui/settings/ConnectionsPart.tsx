@@ -179,7 +179,7 @@ function voiceToHear(page: Exclude<VoicesPage, string>, chosen: string | null): 
  * list is open and its marked row is a voice of the list. A press says one sentence of the app with that voice
  * through the page's one player: ONE LINE to that service, with the id of the voice as the list of this visit
  * told it and never a value that the browser kept. While the line is asked or sounds the button says a word of
- * stopping, and a second press ends the request and the sound. Both end too when another row is marked, when
+ * stopping, and a second press ends the request and the sound. Both end too at every pick in the list, when
  * the button leaves the page (the list closes, Settings closes), when the row goes out of sight and when the
  * page is hidden. A press that failed tells one sentence, never a word of the server.
  */
@@ -284,6 +284,8 @@ function SpeechServices() {
   }
   const pick = (service: SpeechService, voice: string | null): void => {
     setSaid('')
+    // The first row and the row of the first voice are one voice to hear: a pick ends the sound there too.
+    hushHeard()
     keepVoice(service.id, voice)
     setChosen(keptNow())
   }

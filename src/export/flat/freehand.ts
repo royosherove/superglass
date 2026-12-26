@@ -12,6 +12,7 @@ import { freehandRun } from '../../freehand/run'
 import { measurePath } from '../../geometry/path'
 import { bodyOutlines } from '../../geometry/shapes3d'
 import { zoneDashLengths } from '../../geometry/zoneWall'
+import type { CornerHanded } from '../../model/radiusWord'
 import type { Color, ID, ShapeDash, ShapeKind, Vec3 } from '../../model/types'
 import { arrowPlace, liesLevel, wearsBoth } from '../../scene/edges/layout'
 import { planPolyline } from './connectors'
@@ -100,8 +101,8 @@ export interface DrawnShape {
   kind: ShapeKind
   width: number
   depth: number
-  /** The corner radius that a box, a rounded box or a zone draws (`FlatShape.radius`): its ring goes round that corner. */
-  radius?: number
+  /** The corners that a box, a rounded box or a zone draws (`FlatShape.radius`): its ring goes round that corner, or along its chord where it is cut. */
+  radius?: CornerHanded
   /** The dash that a zone says: its frame of dashes is then ONE pass of the pen in the pattern of that frame. */
   dash?: ShapeDash
   /** For a shape whose fill gets lines (`fillLinesInFlat`): the room that they leave free for its name, where it has one on its face. */

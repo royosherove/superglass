@@ -53,4 +53,10 @@ export interface SpeechProvider {
   voices(after?: string, signal?: AbortSignal): Promise<VoicePage | Fault>
   /** One line spoken with a voice. Each request to the service ends when the signal that it was handed fires. */
   speak(text: string, voice: string, signal: AbortSignal): Promise<Sound | Fault>
+  /**
+   * The fault that this voice, or this word for the next page of voices, is answered with before the service is
+   * asked anything; null where the service is asked. It asks nothing itself. A service without it is asked for
+   * every voice and every word.
+   */
+  refuses?(what: 'voice' | 'after', word: string): Fault | null
 }

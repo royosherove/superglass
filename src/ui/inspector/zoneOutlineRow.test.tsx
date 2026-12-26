@@ -9,7 +9,7 @@ import { useUI } from '../../store/uiStore'
 import { click, mount, prepare, undoSteps, unmountAll } from '../factory/build/panel/testkit'
 import { Inspector } from '../Inspector'
 import { forgetFolds } from './folds'
-import { DASH_STYLES, DASHES, ZONE_DASHES } from './options'
+import { DASHES, ZONE_DASHES, ZONE_OUTLINES } from './options'
 
 const HARBOUR = 'z_harbour'
 const ORCHARD = 'z_orchard'
@@ -68,10 +68,10 @@ describe('the row of the dashes of a zone, among its colours', () => {
   it.each([
     ['one zone', [HARBOUR]],
     ['three zones', ZONES],
-  ])('stands for %s, under the stem of the dashes, with the three choices in their order', (_what, ids) => {
+  ])('stands for %s, under the stem of the dashes, with the four choices in their order', (_what, ids) => {
     select(ids)
     expect(fieldOf(row()!).querySelector('.k-field__label')?.textContent).toBe(DASHES)
-    expect([...row()!.querySelectorAll('[role="radio"]')].map((el) => el.getAttribute('aria-label'))).toEqual(DASH_STYLES.map((each) => each.label))
+    expect([...row()!.querySelectorAll('[role="radio"]')].map((el) => el.getAttribute('aria-label'))).toEqual(ZONE_OUTLINES.map((each) => each.label))
   })
 
   it.each([

@@ -46,7 +46,7 @@ import { ACCOUNT_ID_ROW, accountIdFull, AWS_ACCOUNT_ID_FORM, NO_ACCOUNT_ID } fro
 import { BAR_LENGTH, barLengthHint, barLengthSaid } from './barWords'
 import { chordOf, colorProps, oneUndoStep } from './bind'
 import { CornerRadiusRow } from './CornerRadiusRow'
-import { DASH_OPTIONS, NO_DASH_CHOSEN } from './dashChoices'
+import { NO_DASH_CHOSEN, ZONE_DASH_OPTIONS } from './dashChoices'
 import { FillRunRow } from './FillRunRow'
 import { FractionSlider, LABEL_KEYS_CLOSING, LabelField, Tip, WordField } from './fields'
 import { describeFlowPart, flowPart } from './flowHints'
@@ -292,7 +292,7 @@ export function ShapeColours({ nodes, ids }: GroupProps) {
             // Beside a connector the right bar has two rows of this label: the control says whose dashes it sets.
             aria-label={ZONE_DASHES}
             value={unmix(dash, NO_DASH_CHOSEN)}
-            options={DASH_OPTIONS}
+            options={ZONE_DASH_OPTIONS}
             onChange={(next) => {
               if (next !== NO_DASH_CHOSEN) setZoneDash(ids, next)
             }}

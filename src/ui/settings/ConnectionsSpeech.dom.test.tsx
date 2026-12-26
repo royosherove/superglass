@@ -398,6 +398,20 @@ describe('"Hear it" under the open list of the voices of a speech service', () =
     expect([line.ended(), sent().length]).toEqual([true, 1])
   })
 
+  it.each<[string, number | null, number]>([
+    ['the row of the first voice while the first row is marked', null, 1],
+    ['the first row while the row of the first voice is marked', 1, 0],
+    ['the row that is marked', 2, 2],
+  ])('ends its request at a pick of %s, sends nothing more and says its first word again', async (_what, marked, picked) => {
+    told(['cartesia'])
+    await listed('cartesia')
+    if (marked !== null) press(options()[marked])
+    press(hearer('cartesia')!)
+    expect([line.ended(), hearer('cartesia')?.textContent]).toEqual([false, HEAR_STOP])
+    press(options()[picked])
+    expect([line.ended(), sent().length, hearer('cartesia')?.textContent]).toEqual([true, 1, HEAR_IT])
+  })
+
   it.each<[string, () => Response | Promise<Response>, string]>([
     ['429', () => json({ error: WORD_OF_SERVER }, 429), LISTED_TOO_OFTEN],
     ['404', () => json({ error: WORD_OF_SERVER }, 404), NOT_HEARD],

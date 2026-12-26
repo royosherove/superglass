@@ -4,9 +4,9 @@ import type { AutoColor, EdgeItem, ID, NodeItem, ShapeKind } from '../../model/t
 import { knownEdgeStyle, knownNodeStyle } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { outlineDash, setEdgeRouting, setZoneDash, takesDashes } from '../../ui/inspector/edits'
+import { setEdgeRouting, setZoneDash, takesDashes, zoneDashShown } from '../../ui/inspector/edits'
 import { NO_TEXT_BACKGROUND, noTextBackgroundIsOn, pressNoTextBackground } from '../../ui/inspector/lineTextColours'
-import { CONNECTOR_DASHES, CONNECTOR_PATH, DASH_STYLES, EDGE_ROUTINGS, ZONE_DASHES } from '../../ui/inspector/options'
+import { CONNECTOR_DASHES, CONNECTOR_PATH, DASH_STYLES, EDGE_ROUTINGS, ZONE_DASHES, ZONE_OUTLINES } from '../../ui/inspector/options'
 import type { Choice } from '../../ui/inspector/options'
 import { patchByRule } from '../../ui/shapeColours/write'
 import { applyBurst } from '../burst'
@@ -24,6 +24,7 @@ import {
   ROUTING_CYCLE,
   stepFontSize,
   steppedConnectorTextSize,
+  ZONE_DASH_CYCLE,
 } from '../styleOps'
 import { gradientAgain, gradientTitle, turnGradient, whyNoGradient } from './gradientCommand'
 import { GRADIENT_COMMAND, GRADIENT_KEYWORDS } from './gradientWords'
@@ -230,11 +231,11 @@ function selectedZones(): NodeItem[] {
   return selectedNodes().filter(takesDashes)
 }
 
-/** The next dashes of the first selected zone on every selected zone, through the writer of the row under Border. */
+/** The next outline of the first selected zone, its dashes or its corner brackets, on every selected zone, through the writer of the row under Border. */
 function cycleZoneDash(): void {
   const zones = selectedZones()
   if (zones.length === 0) return
-  setZoneDash(ids(zones), nextInCycle(DASH_CYCLE, outlineDash(zones[0])))
+  setZoneDash(ids(zones), nextInCycle(ZONE_DASH_CYCLE, zoneDashShown(zones[0])))
 }
 
 /**
@@ -360,7 +361,7 @@ export function styleCommands(): CommandDef[] {
     },
     {
       id: 'style.zoneDash',
-      title: nextOf(ZONE_DASHES, DASH_STYLES),
+      title: nextOf(ZONE_DASHES, ZONE_OUTLINES),
       group: 'Style',
       keywords: 'dotted outline border boundary stroke',
       run: cycleZoneDash,

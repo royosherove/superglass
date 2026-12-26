@@ -192,12 +192,12 @@ const READS_SHELL_WORDS = /from '[^']*\/shellWords'/
 /**
  * The commands whose title a function puts together from a word (`doerTitle` of Build, `lookTitle` of Observe,
  * `backgroundCommand` of the view's commands for the canvas's five colours, `nextOf` of the style commands for a
- * connector's path and its dashes, `newScenarioTitle` of the shell's words for the two scenarios that keep work
+ * connector's path and its dashes and for the dashes of a zone, `newScenarioTitle` of the shell's words for the two scenarios that keep work
  * arriving, whose rows of the scenario picker hold the words), makes of the product's name as its declaration
  * gives it (the export of the drawing's own file), or makes of the name of the tab of Settings that it opens:
  * no file spells such a title whole, so its first spelled copy is already a second writing.
  */
-const PUT_TOGETHER: readonly string[] = ['build.by.agent', 'build.by.code', 'build.by.person', 'observe.look.memory', 'observe.look.people', 'observe.look.blind', 'view.background.blueprint', 'view.background.paper', 'view.background.graphite', 'view.background.white', 'view.background.black', 'style.cycleRouting', 'style.cycleDash', 'scenario.new.day', 'scenario.new.week', 'file.export.json', 'view.shell.lean', 'view.shell.full', 'settings.iconPacks']
+const PUT_TOGETHER: readonly string[] = ['build.by.agent', 'build.by.code', 'build.by.person', 'observe.look.memory', 'observe.look.people', 'observe.look.blind', 'view.background.blueprint', 'view.background.paper', 'view.background.graphite', 'view.background.white', 'view.background.black', 'style.cycleRouting', 'style.cycleDash', 'style.zoneDash', 'scenario.new.day', 'scenario.new.week', 'file.export.json', 'view.shell.lean', 'view.shell.full', 'settings.iconPacks']
 
 /**
  * The commands whose title of today is one plain word that the window says of other things too: "Rename" is the
@@ -337,6 +337,7 @@ const LEARNED: ReadonlyArray<readonly [id: string, title: string]> = [
   ['insert.concept.aws-security-agent', 'AWS Security Agent'],
   ['debug.toBreakpoint', 'Go on to the next breakpoint'],
   ['settings.iconPacks', 'Icon packs…'],
+  ['style.zoneDash', 'Next zone dashes: solid, dashed, dotted'],
 ]
 
 /** Every row of the table as a pair: the command, one title it had. */

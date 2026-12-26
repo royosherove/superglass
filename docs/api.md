@@ -1040,7 +1040,8 @@ where the shape has one, else the ink that reads on its fill, and one of AWS's i
 is taken off, and a warning says which; `get_diagram` says it back as `icon mono`; `dash`, `"dashed"` or
 `"dotted"` for the outline in dashes or in dots: a zone is then a frame of dashes with no wall, in 2D and in
 3D, and any other shape keeps the word and draws its solid outline; `"solid"` takes the word off; the command
-"Next zone dashes: solid, dashed, dotted" sets the same on the selected zones; an exported SVG, PDF, PPTX or
+"Next zone dashes: solid, dashed, dotted, corner brackets" sets the same on the selected zones and, as its
+fourth choice, corner brackets, which no operation sets yet; an exported SVG, PDF, PPTX or
 3D model keeps the dashes, a PPTX in PowerPoint's own dash pattern; `get_diagram` says it back as `dashed`
 or `dotted`; `fillFrom` and `fillTo`, a gradient: the fill runs from the first colour into the second, each a
 colour as `fill` takes it, downward, or with `fillDirection` `"right"`, `"up"` or `"left"` (`"down"` is the
@@ -4393,7 +4394,8 @@ With a key:
 - `GET /api/voice/voices`: `{ providers: [{ id, name, keeps, ready, missing? }] }`, where `id` is
   `elevenlabs` or `cartesia` and a server with both keys lists ElevenLabs first; with
   `provider=elevenlabs` or `provider=cartesia`, one page of its voices, `{ voices: [{ id, name, language }], next? }`, and with
-  `after` set to that `next`, the page that follows.
+  `after` set to that `next`, the page that follows; an `after` that this server did not answer as the
+  `next` of that service is refused, and no service is asked.
 - `POST /api/voice/aloud`: one line as JSON, `{ provider, voice, text }`, a text of at most 1,000 characters;
   answers the sound of either service as `audio/mpeg`. A line of the text that looks like a secret is left out, and one
   sentence is spoken in its place.

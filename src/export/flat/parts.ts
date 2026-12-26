@@ -9,7 +9,7 @@ import { ownKeyUnder } from './key'
 import { flatten, growBox, pathBox, polygon, unionBox } from './path'
 import type { Box, PathCommand, Pt } from './path'
 import { FREEHAND_ROLE } from './freehand'
-import { DASHES_ROLE, insideMark, roomForMarks, seatedMark, seatedSign, symbolParts, zoneDashes } from './symbols'
+import { cornerLength, DASHES_ROLE, insideMark, roomForMarks, seatedMark, seatedSign, symbolParts, zoneDashes } from './symbols'
 import type { FlatBand, FlatBounds, FlatConnector, FlatDiagram, FlatHomeLoop, FlatLabel, FlatShape } from './types'
 
 /**
@@ -101,7 +101,7 @@ function zoneInPart(zone: FlatShape, content: Box, frame: Box): FlatShape | null
   if (width < MIN_ZONE || height < MIN_ZONE) return null
 
   // The dashes of a zone go round what is left of it: as wide as they were, where the cut zone has room, and closing anew.
-  // The corner is the one that the whole zone says, at most half the short side of what is left.
+  // The corner is the one that the whole zone says, round or cut, at most half the short side of what is left.
   const line = zone.parts.find((part) => part.role === DASHES_ROLE)
   const dashes = zone.dash && line ? zoneDashes(width, height, line.strokeWidth, zone.dash, zone.radius) : undefined
   const outlines = symbolParts('zone', width, height, dashes, zone.radius)
@@ -113,7 +113,7 @@ function zoneInPart(zone: FlatShape, content: Box, frame: Box): FlatShape | null
   const roomy = roomForMarks(width, height)
   const marks = worn && roomy ? worn.map((mark) => seatedMark(mark, 'zone', width, height)) : undefined
   // The sign and the title begin past the arc of that corner, the sign by the letters that seated it in the whole zone.
-  const radius = radiusDrawn('zone', { width, depth: height }, { radius: zone.radius })
+  const radius = radiusDrawn('zone', { width, depth: height }, { radius: cornerLength(zone.radius) })
   const sign = wornSign && roomy ? seatedSign(wornSign, wornSign.art, width, height, 2 * wornSign.radius, radius, wornSign.letters) : undefined
   let label = zone.label
   if (label) {

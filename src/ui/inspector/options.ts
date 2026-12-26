@@ -1,4 +1,5 @@
 import { ROUTING_CYCLE } from '../../commands/styleOps'
+import type { ZoneOutline } from '../../commands/styleOps'
 import { PALETTE } from '../../model/defaults'
 import type { Swatch } from '../../model/defaults'
 import type {
@@ -10,6 +11,7 @@ import type {
   NodeRole,
   NodeRouting,
 } from '../../model/types'
+import { BRACKETS } from '../../model/zoneWords'
 
 /** The words the panel and the toolbar use for every choice in the model, in the order they are offered. */
 
@@ -71,6 +73,12 @@ export const DASH_STYLES: Choice<DashStyle>[] = [
   { value: 'dashed', label: 'Dashed' },
   { value: 'dotted', label: 'Dotted' },
 ]
+
+/** The frame of four corner brackets, as the row of the dashes of a zone offers it. */
+export const CORNER_BRACKETS: Choice<typeof BRACKETS> = { value: BRACKETS, label: 'Corner brackets' }
+
+/** What the outline of a zone is chosen from: the dashes of a line, the same entries, then corner brackets. A line keeps the three. */
+export const ZONE_OUTLINES: Choice<ZoneOutline>[] = [...DASH_STYLES, CORNER_BRACKETS]
 
 /** The widths of a line the bar offers as pictures; the second is a new connector's. Any other is typed beside them. */
 export const LINE_WIDTHS: readonly number[] = [1.5, 2.5, 4, 6]

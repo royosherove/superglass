@@ -9,7 +9,7 @@ import { byHand, freehandLoad, freehandPlan, mostPieces } from '../../freehand/o
 import type { FreehandPlan } from '../../freehand/on'
 import type { WornMark } from '../../cornerMark/worn'
 import { cableOf } from '../../geometry/bundles'
-import { nodeFootprint, pointInOutline } from '../../geometry/outline'
+import { cutDrawn, nodeFootprint, pointInOutline } from '../../geometry/outline'
 import { measurePath } from '../../geometry/path'
 import { exactRoutes } from '../../geometry/routing'
 import type { RoutedEdge } from '../../geometry/routeTypes'
@@ -25,7 +25,8 @@ import { halfShownEdges } from '../../model/halfShown'
 import { ownWidth, strokeWidth, twoLines } from '../../model/lineAtRest'
 import type { TwoLines } from '../../model/lineAtRest'
 import { labelWords } from '../../model/noteDocPlain'
-import { radiusDrawn } from '../../model/radiusWord'
+import { cornerHanded, radiusDrawn } from '../../model/radiusWord'
+import type { CornerHanded } from '../../model/radiusWord'
 import { CONNECTOR_TEXT_SIZE, connectorTextSize } from '../../model/textSize'
 import { unrotateLocal } from '../../model/geometry'
 import type { ArchDocument, Color, EdgeItem, ID, Layer, NodeItem, ShapeKind, SubDiagram, Vec2 } from '../../model/types'
@@ -339,6 +340,16 @@ function cornerDrawn(node: NodeItem): number | undefined {
 }
 
 /**
+ * The corners that the outline of a shape is built with: the pair that says a cut where the shape draws its
+ * corners cut, else the radius that it draws. Nothing: the corners of the kind.
+ */
+function outlineCorner(node: NodeItem): CornerHanded | undefined {
+  const size = drawnSize(node)
+  const handed = cornerHanded(node.kind, size, node.style)
+  return cutDrawn(node.kind, size.width, size.depth, handed) === undefined ? cornerDrawn(node) : handed
+}
+
+/**
  * The outline a shape is drawn with, which is where connectors stop and where the mark of a diagram inside
  * hangs: the kind's symbol at the size and with the corner it is drawn at, or the artwork's own outline for a
  * shape made of artwork.
@@ -346,12 +357,12 @@ function cornerDrawn(node: NodeItem): number | undefined {
 function drawnOutline(node: NodeItem) {
   if (node.kind === 'art') return nodeFootprint(node)
   const { width, depth } = drawnSize(node)
-  return symbolSilhouette(node.kind, width, depth, cornerDrawn(node))
+  return symbolSilhouette(node.kind, width, depth, outlineCorner(node))
 }
 
-/** The drawn outline of a shape whose kind and size alone do not say it: artwork has its own, and a box that says a corner radius has that corner. */
+/** The drawn outline of a shape whose kind and size alone do not say it: artwork has its own, and a box that says a corner radius or draws its corners cut has those corners. */
 function outlineOfItsOwn(node: NodeItem): readonly Vec2[] | undefined {
-  return node.kind === 'art' || cornerDrawn(node) !== undefined ? drawnOutline(node) : undefined
+  return node.kind === 'art' || outlineCorner(node) !== undefined ? drawnOutline(node) : undefined
 }
 
 /**
@@ -389,7 +400,7 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   // The size the symbol is drawn at: the shape's own, or the room a turned upright symbol's shape takes.
   const { width, depth } = drawnSize(node)
   const style = node.style
-  const radius = cornerDrawn(node)
+  const radius = outlineCorner(node)
   const isZone = node.kind === 'zone'
   // A picture that is not handed to a browser (src/art/imageText.ts), or that a room of this page gave up (src/art/drawn.ts), is left out: its slab stands at the shape's size.
   const picture = node.kind === 'image' ? drawnHere(node.imageSrc, tell) : undefined
