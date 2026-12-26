@@ -9,7 +9,7 @@ built-the-old-way/file 64860 a19c294ad0f85d99
 built-the-fast-lane/file 77974 54b3043ac6653137
 workflow-3d/file 88178 14978219f0c0166d
 dev-workflow/file 87283 4169633c18506774
-factory-pack/file 149938 8cd70c976f494562
+factory-pack/file 154274 69f0e35f80960c5a
 ai-software-factory/file 120905 a92e714b44321648
 abstract-one-station/file 24373 56a8e16ca75e9210
 abstract-factory/file 93768 1455923ea106b58c

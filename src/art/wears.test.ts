@@ -233,6 +233,13 @@ describe('a concept that not every set has drawn yet', () => {
       'identity-parts-token wears secret',
       'identity-parts-permission wears access-policy',
       'identity-parts-group wears person',
+      'azure-entra-id wears access-policy',
+      'azure-managed-identities wears access-policy',
+      'azure-monitor wears monitoring',
+      'azure-application-insights wears traces',
+      'azure-log-analytics wears monitoring',
+      'azure-foundry wears bedrock',
+      'azure-machine-learning wears inference-endpoint',
     ])
     const inFolders = builtInFolderConcepts().map((concept) => concept.id)
     for (const concept of WEARERS) {

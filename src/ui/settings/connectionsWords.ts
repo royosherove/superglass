@@ -82,12 +82,16 @@ export const SPEECH_READY = 'Ready'
 export const LIST_VOICES = 'List voices'
 export const LIST_STOP = 'Stop listing'
 export const LIST_AGAIN = 'List again'
-/** What a screen reader hears of the button of one service, and of its list. */
+/** What a screen reader hears of a button of one service, and of its list. */
 export const listVoicesOf = (name: string, says: string): string => `${says}: ${name}`
 export const voicesOf = (name: string): string => `Voices of ${name}`
 
 /** Under the rows wherever such a button stands: what a press does, and what it uses. */
 export const LIST_WHAT = 'A press asks that service for its voices, with the key of your server and no text.'
+
+/** Under the open list of a service, beside "Hear it": what a press sends, and the word of the button while its sentence is asked or sounds. */
+export const HEAR_WHAT = 'Hear it sends that service one sentence of the app, the marked voice and your key.'
+export const HEAR_STOP = 'Stop'
 
 /** Which voice reads for a service that is ready: with none chosen, with one chosen before its name is known, and before the name of the chosen voice. */
 export const READS_FIRST = 'Reads with the first voice.'

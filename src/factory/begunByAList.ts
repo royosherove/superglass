@@ -49,8 +49,17 @@ export function listBegins(): ListCount {
   }
 }
 
+/** Every try of a run since the page was loaded, in a turn of a list and outside one alike: it only grows. */
+let triedInAll = 0
+
+/** That total: whoever reads it before a piece of work and behind it learns whether a run was tried meanwhile, by whatever way. */
+export function runsTriedInAll(): number {
+  return triedInAll
+}
+
 /** The door of the store says so for every try of a run, also one that the engine cannot take. */
 export function runTried(): void {
+  triedInAll++
   if (inTurn !== null) inTurn.tried++
 }
 

@@ -1,0 +1,9 @@
+{
+  "name": "Azure Application Insights",
+  "label": "Application Insights",
+  "hint": "Follows each request through an app on Azure to where it is slow or fails",
+  "like": "traces",
+  "glyph": "microscope",
+  "style": { "fill": "#0078ae" },
+  "order": 5200
+}

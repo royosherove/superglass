@@ -218,8 +218,8 @@ export function aloudRoutes({ providers, after = byTheClock, now, send, wait, pa
 
   /**
    * Counts one asking of a service into its minute; false where the minute is full, and the request is then told
-   * in this sentence how long until the oldest asking is a minute old. Asked last, when nothing else refuses a
-   * request: one that is refused spends nothing of the minute.
+   * in this sentence how long until the oldest asking is a minute old. Asked last of the checks of the route: a
+   * request that they refuse spends nothing of the minute; what the services refuse behind it is counted.
    */
   const counted = (res: ServerResponse, rate: ReturnType<typeof pageRate>, full: string): boolean => {
     const at = now()

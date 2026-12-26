@@ -2,7 +2,7 @@
   "format": "superglass-pack",
   "version": 1,
   "name": "Azure services",
-  "about": "Azure's services as shapes drawn by Superglass: code, where it keeps things and what stands in front.",
+  "about": "Azure's services as shapes drawn by Superglass: code, data, networks, identity, monitoring and AI.",
   "use": "When a system runs on Azure. For the frames round it, see Cloud; for the general shapes, see Architecture.",
   "together": "A request comes through Front Door, API Management or a Load Balancer to App Service, Functions, Container Apps or Kubernetes Service. The code uses Blob Storage, SQL Database, Cosmos DB and Service Bus and takes its secrets from Key Vault.",
   "bar": false,

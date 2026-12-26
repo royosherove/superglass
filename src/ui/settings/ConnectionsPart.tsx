@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
@@ -17,11 +17,12 @@ import { answeredBy, cannotAnswerWords, WAITING_SAYS } from '../agent/words'
 import { Button, Field, Select } from '../kit'
 import { CopyLine } from '../kit/CopyLine'
 import { TRY_AGAIN, TRY_CANCEL, TRY_IT } from '../voice/hearing/words'
-import type { VoicesPage } from '../voice/serviceDoor'
+import type { VoiceListed, VoicesPage } from '../voice/serviceDoor'
 import { keepVoice, keptVoice } from '../voice/serviceVoiceKept'
-import { servicesHanded, voicesPage } from '../voice/voice'
+import { previewPlayer, servicesHanded, voiceHeard, voicesPage } from '../voice/voice'
 import { notHanded, SPEECH_SERVICES } from '../voice/words'
 import type { SpeechService, SpeechServiceId } from '../voice/words'
+import { HEAR_IT, HEARD_SENTENCE, NOT_HEARD } from './agentVoiceWords'
 import {
   CHOSEN_NOT_LISTED,
   CONNECTIONS_PART_ID,
@@ -29,6 +30,8 @@ import {
   CONNECTIONS_WHOSE,
   copyLineName,
   FIRST_VOICE,
+  HEAR_STOP,
+  HEAR_WHAT,
   LIST_AGAIN,
   LIST_STOP,
   LIST_VOICES,
@@ -55,6 +58,7 @@ import {
   TRY_WHAT,
   voicesOf,
 } from './connectionsWords'
+import { useInSight } from './inSight'
 import type { SettingsPart } from './part'
 import { VoiceListBox, VoiceName } from './voiceListBox'
 
@@ -151,19 +155,97 @@ export const voicesListed = createStore<{ pages: Partial<Record<SpeechServiceId,
 /** The voice that is kept for each service, as the browser holds it now. */
 const keptNow = (): Record<SpeechServiceId, string | null> => Object.fromEntries(SPEECH_SERVICES.map((service) => [service.id, keptVoice(service.id)])) as Record<SpeechServiceId, string | null>
 
+/** The sentence of "Hear it" of a service while it is asked or sounds: the part silences that line alone, never another line of the page's player. */
+let heardLine: object | null = null
+
+const hushHeard = (): void => {
+  if (heardLine !== null) previewPlayer.stop()
+}
+
+/** Whether a name that a service wrote draws anything: a letter, a digit, a mark of punctuation or a symbol. */
+const DRAWS = /[\p{L}\p{N}\p{P}\p{S}]/u
+
+/** What a voice is shown by: its name as the service wrote it, and its id where that name draws nothing. */
+const shownName = ({ id, name }: VoiceListed): string => (DRAWS.test(name) ? name : id)
+
+/** The voice that "Hear it" reads with under this list: the marked row as the page listed it, the first voice of the page for the first row; null where the list holds no such voice. */
+function voiceToHear(page: Exclude<VoicesPage, string>, chosen: string | null): string | null {
+  if (chosen === null) return page.first === '' ? null : (page.voices[0]?.id ?? null)
+  return page.voices.some((one) => one.id === chosen) ? chosen : null
+}
+
+/**
+ * "Hear it" under the open list of a service, with the sentence of what a press sends: drawn only while the
+ * list is open and its marked row is a voice of the list. A press says one sentence of the app with that voice
+ * through the page's one player: ONE LINE to that service, with the id of the voice as the list of this visit
+ * told it and never a value that the browser kept. While the line is asked or sounds the button says a word of
+ * stopping, and a second press ends the request and the sound. Both end too when another row is marked, when
+ * the button leaves the page (the list closes, Settings closes), when the row goes out of sight and when the
+ * page is hidden. A press that failed tells one sentence, never a word of the server.
+ */
+function HearVoice({ service, voice, onSaid }: { service: SpeechService; voice: string; onSaid: (said: string) => void }) {
+  const [sounding, setSounding] = useState(false)
+  const line = useRef<HTMLDivElement>(null)
+  const seen = useInSight(line)
+
+  useEffect(() => hushHeard, [service.id, voice])
+  useEffect(() => {
+    if (!seen) hushHeard()
+  }, [seen])
+  useEffect(() => {
+    const hidden = (): void => {
+      if (document.visibilityState === 'hidden') hushHeard()
+    }
+    document.addEventListener('visibilitychange', hidden)
+    return () => document.removeEventListener('visibilitychange', hidden)
+  }, [])
+
+  const press = (): void => {
+    onSaid('')
+    if (sounding) return hushHeard()
+    const heard = voiceHeard(service.id, voice)
+    if (heard === 'failed') return onSaid(NOT_HEARD)
+    const mine = {}
+    heardLine = mine
+    setSounding(true)
+    previewPlayer.say(
+      HEARD_SENTENCE,
+      (news) => {
+        if (news === 'began' || heardLine !== mine) return
+        heardLine = null
+        setSounding(false)
+        if (news !== 'ended') onSaid(heard.often() ? LISTED_TOO_OFTEN : NOT_HEARD)
+      },
+      heard.speaker,
+    )
+  }
+
+  const says = sounding ? HEAR_STOP : HEAR_IT
+  return (
+    <div ref={line} className="settings__part-end settings__speech-hear">
+      <p className="settings__flag-whose">{HEAR_WHAT}</p>
+      <Button size="sm" aria-label={listVoicesOf(service.name, says)} onClick={press} onKeyDown={onceAKey}>
+        {says}
+      </Button>
+    </div>
+  )
+}
+
 /**
  * The speech services of the app, as the last lines of the part: DRAWN ONLY WHERE THE SERVER OF THE PAGE SAID
  * WHICH SERVICES IT WAS HANDED, and read from what the page learned as it loaded: drawing them asks nothing.
  * Each service is a row with its state: "Ready" where the server was started with a key for it (no service is
- * asked to say so), else the sentence that names the variable to set, on a line of its own that breaks.
+ * asked to say so), else the sentence that names the variable to set, on a line of its own that breaks. For a
+ * screen reader the row is a group that the name of its service names and its state describes.
  *
  * A SERVICE THAT IS READY HAS ONE BUTTON, AND IT ASKS ONLY AT A PRESS: one page of the voices of that service
  * through the door of the page, with no text. A press while the server is asked ends the request and sends
  * nothing. What comes back is drawn as text, in one list box that is open for one service at a time. Its first
  * row is the way back: it keeps nothing, and the first voice of the service reads. A choice holds at once and
- * is kept in this browser as the id of the voice: the command of that service then reads with it. NOTHING
- * HERE SENDS A LINE OF TEXT TO A SERVICE. A press that fails says one sentence where a screen reader hears it,
- * never a word of the server, and nothing is asked again by itself.
+ * is kept in this browser as the id of the voice: the command of that service then reads with it. THE ONE LINE
+ * OF TEXT THAT IS SENT FROM HERE IS THE SENTENCE OF "HEAR IT" (`HearVoice`), at a press of that button under an
+ * open list. A press that fails says one sentence where a screen reader hears it, never a word of the server,
+ * and nothing is asked again by itself.
  */
 function SpeechServices() {
   const answered = useStore(servicesHanded.store, (handed) => handed.listed)
@@ -172,6 +254,7 @@ function SpeechServices() {
   const [chosen, setChosen] = useState(keptNow)
   const [asking, setAsking] = useState<SpeechServiceId | null>(null)
   const [said, setSaid] = useState('')
+  const ids = useId()
   /** The request of a page of voices that runs: ended by a press and with the part. */
   const asked = useRef<AbortController | null>(null)
   const end = (): void => {
@@ -183,6 +266,7 @@ function SpeechServices() {
 
   const list = (service: SpeechService): void => {
     const running = asking
+    hushHeard()
     end()
     setAsking(null)
     setSaid('')
@@ -199,20 +283,23 @@ function SpeechServices() {
     })
   }
   const pick = (service: SpeechService, voice: string | null): void => {
+    setSaid('')
     keepVoice(service.id, voice)
     setChosen(keptNow())
   }
-  /** Which voice reads for a service that is ready: by its name once a list is in, never by its id. */
+  /** Which voice reads for a service that is ready: by its name once a list is in, and by its id only where that name draws nothing. */
   const reads = (service: SpeechService) => {
     const voice = chosen[service.id]
     if (voice === null) return READS_FIRST
     const page = pages[service.id]
     if (page === undefined) return READS_CHOSEN
-    const name = page.voices.find((one) => one.id === voice)?.name
-    if (name === undefined) return CHOSEN_NOT_LISTED
+    const listed = page.voices.find((one) => one.id === voice)
+    if (listed === undefined) return CHOSEN_NOT_LISTED
     return (
       <>
-        {READS_WITH} <VoiceName className="settings__voice-name">{name}</VoiceName>.
+        {READS_WITH} <VoiceName className="settings__voice-name">{shownName(listed)}</VoiceName>
+        {/* Read on the page, and left out of what describes the row to a screen reader: behind the box of a name it would be said after a blank. */}
+        <span aria-hidden="true">.</span>
       </>
     )
   }
@@ -225,17 +312,20 @@ function SpeechServices() {
         const ready = told.includes(service.id)
         const page = ready && open === service.id ? pages[service.id] : undefined
         const button = asking === service.id ? LIST_STOP : pages[service.id] === undefined ? LIST_VOICES : LIST_AGAIN
+        const toHear = page === undefined ? null : voiceToHear(page, chosen[service.id])
         return (
-          <div key={service.id} className="settings__speech-row" data-speech={service.id}>
+          <div key={service.id} className="settings__speech-row" data-speech={service.id} role="group" aria-labelledby={`${ids}${service.id}-name`} aria-describedby={`${ids}${service.id}-state`}>
             <div className="settings__speech-line">
-              <span className="settings__speech-name">{service.name}</span>
+              <span id={`${ids}${service.id}-name`} className="settings__speech-name">
+                {service.name}
+              </span>
               {ready && (
                 <Button size="sm" aria-label={listVoicesOf(service.name, button)} onClick={() => list(service)} onKeyDown={onceAKey}>
                   {button}
                 </Button>
               )}
             </div>
-            <p className="settings__flag-whose settings__speech-state">
+            <p id={`${ids}${service.id}-state`} className="settings__flag-whose settings__speech-state">
               {ready ? (
                 <>
                   {SPEECH_READY}. {reads(service)}
@@ -246,7 +336,7 @@ function SpeechServices() {
             </p>
             {page !== undefined && (
               <VoiceListBox
-                rows={[{ key: null, name: FIRST_VOICE, hint: page.first }, ...page.voices.map(({ id, name, language }) => ({ key: id, name, hint: language }))]}
+                rows={[{ key: null, name: FIRST_VOICE, hint: page.first === '' ? '' : shownName(page.voices[0]) }, ...page.voices.map((voice) => ({ key: voice.id, name: shownName(voice), hint: voice.language }))]}
                 marked={chosen[service.id] === null || page.voices.some((one) => one.id === chosen[service.id]) ? chosen[service.id] : undefined}
                 label={voicesOf(service.name)}
                 strangersHints
@@ -254,6 +344,7 @@ function SpeechServices() {
               />
             )}
             {page?.more && <p className="settings__flag-whose">{NOT_ALL_VOICES}</p>}
+            {toHear !== null && <HearVoice service={service} voice={toHear} onSaid={setSaid} />}
           </div>
         )
       })}

@@ -1,0 +1,9 @@
+{
+  "name": "Azure Log Analytics",
+  "label": "Log Analytics",
+  "hint": "A workspace on Azure that keeps logs and answers questions about them",
+  "like": "monitoring",
+  "glyph": "chart-bar",
+  "style": { "fill": "#0078ae" },
+  "order": 5210
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canAskForARun, listBegins, MOST_RUNS_OF_A_LIST, RUN_NOT_BEGUN_SAID, runRefused, runTried } from './begunByAList'
+import { canAskForARun, listBegins, MOST_RUNS_OF_A_LIST, RUN_NOT_BEGUN_SAID, runRefused, runsTriedInAll, runTried } from './begunByAList'
 
 /** One run asked at the door: true where it was let in and tried. */
 function asked(): boolean {
@@ -9,6 +9,18 @@ function asked(): boolean {
 }
 
 describe('the count of the runs that one list begins', () => {
+  it('keeps one total of every try that only grows: a try in a turn, a try outside one and a try behind a refusal each add one, and a refusal adds none', () => {
+    const list = listBegins()
+    const before = runsTriedInAll()
+    runTried()
+    list.ownTurn(runTried)
+    expect(runsTriedInAll() - before).toBe(2)
+    for (let at = 0; at < MOST_RUNS_OF_A_LIST + 4; at++) list.ownTurn(asked)
+    expect([runsTriedInAll() - before, list.refusedSinceAsked()]).toEqual([MOST_RUNS_OF_A_LIST + 1, true])
+    asked()
+    expect(runsTriedInAll() - before).toBe(MOST_RUNS_OF_A_LIST + 2)
+  })
+
   it('lets every run in where no list is in turn', () => {
     const list = listBegins()
     expect(Array.from({ length: 1_000 }, asked).every(Boolean)).toBe(true)

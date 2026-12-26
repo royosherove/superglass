@@ -351,6 +351,13 @@
   "azure-vpn-gateway": { "glyph": "handshake", "why": "two ends agree before a tunnel stands" },
   "azure-expressroute": { "glyph": "git-commit-horizontal", "why": "one line, straight through" },
   "azure-private-link": { "glyph": "target", "why": "one service, reached directly" },
+  "azure-entra-id": { "glyph": "user-check", "why": "a person, checked at sign-in" },
+  "azure-managed-identities": { "glyph": "hand-helping", "why": "an identity handed to a service" },
+  "azure-monitor": { "glyph": "thermometer", "why": "a reading that is taken" },
+  "azure-application-insights": { "glyph": "microscope", "why": "an app looked at closely" },
+  "azure-log-analytics": { "glyph": "chart-bar", "why": "logs counted and drawn" },
+  "azure-foundry": { "glyph": "brain", "why": "the thinking part that an app is built round" },
+  "azure-machine-learning": { "glyph": "test-tubes", "why": "training is a row of trials" },
 
   "gcp-cloud-run": { "glyph": "package", "why": "what you packed runs when a request comes" },
   "gcp-cloud-run-functions": { "glyph": "code", "why": "code that runs when something calls it" },

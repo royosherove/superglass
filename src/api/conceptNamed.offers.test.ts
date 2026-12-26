@@ -131,6 +131,7 @@ describe('a text that names one maker is suggested no shape of another maker', (
   it('a shape of no maker is suggested whatever maker the text names', () => {
     expect(suggested('aws SQL Database')).toEqual(['database'])
     expect(suggested('gcp API Gateway')).toEqual(['gateway'])
+    expect(answerOf('Azure DevOps').taken).toBe('azure-devops')
   })
 
   it('a text that names two makers is suggested shapes of both', () => {

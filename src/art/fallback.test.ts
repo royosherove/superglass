@@ -49,6 +49,8 @@ const MAKER_GLYPHS: Record<string, string> = {
   'azure-logic-apps': 'workflow', 'azure-virtual-network': 'group', 'azure-application-gateway': 'panels-top-left',
   'azure-dns': 'search', 'azure-firewall': 'construction', 'azure-vpn-gateway': 'handshake',
   'azure-expressroute': 'git-commit-horizontal', 'azure-private-link': 'target',
+  'azure-entra-id': 'user-check', 'azure-managed-identities': 'hand-helping', 'azure-monitor': 'thermometer', 'azure-application-insights': 'microscope',
+  'azure-log-analytics': 'chart-bar', 'azure-foundry': 'brain', 'azure-machine-learning': 'test-tubes',
   'gcp-cloud-run': 'package', 'gcp-cloud-run-functions': 'code', 'gcp-kubernetes-engine': 'network', 'gcp-compute-engine': 'cpu',
   'gcp-cloud-storage': 'folder-open', 'gcp-cloud-sql': 'square-kanban', 'gcp-firestore': 'scroll-text', 'gcp-bigquery': 'sigma',
   'gcp-pubsub': 'rss', 'gcp-cloud-load-balancing': 'waypoints', 'gcp-cloud-cdn': 'truck', 'gcp-cloud-dns': 'book',
@@ -89,9 +91,9 @@ const WITH_GLYPH = CONCEPTS.filter((concept) => concept.glyph !== undefined)
 const GLYPH_NAMES = JSON.parse(readFileSync(fileURLToPath(new URL('../glyphs/names.json', import.meta.url)), 'utf8')) as string[]
 
 describe('the glyph of a concept', () => {
-  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them, for Identity, for the named services, for the nine named agents and for the thirty-nine services of Cloudflare, the thirty-four of Azure and the twenty-two of Google Cloud, each of those with a sign that no other of its pack has', () => {
+  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them, for Identity, for the named services, for the nine named agents and for the thirty-nine services of Cloudflare, the forty-one of Azure and the twenty-two of Google Cloud, each of those with a sign that no other of its pack has', () => {
     expect(Object.fromEntries(WITH_GLYPH.map((concept) => [concept.id, concept.glyph]))).toEqual(GLYPHS)
-    expect(WITH_GLYPH).toHaveLength(161)
+    expect(WITH_GLYPH).toHaveLength(168)
     expect(Object.keys(MAKER_GLYPHS)).toEqual(MAKER_SHAPES.map((shape) => shape.id))
     expect(new Set(Object.values(MAKER_GLYPHS)).size).toBe(MAKER_SHAPES.length)
   })

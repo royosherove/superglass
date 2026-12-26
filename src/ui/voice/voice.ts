@@ -132,6 +132,9 @@ const door = serviceDoor({ fetch: ofPage, sounder: pageSounder(globalThis), kept
 /** For Settings, inside a press there: one page of the voices of a speech service of the server of this page. No text is sent. */
 export const voicesPage: ServiceDoor['voicesPage'] = (service, signal) => door.voicesPage(service, signal)
 
+/** For Settings, inside a press of "Hear it" there: a voice of a speech service, to say one sentence of the app with through `previewPlayer`. */
+export const voiceHeard: ServiceDoor['heard'] = (service, voice) => door.heard(service, voice)
+
 export const voice = createVoice({
   recogniser: whisperHere('voice'),
   about: aboutHearing,

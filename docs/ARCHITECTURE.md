@@ -2339,7 +2339,11 @@ stage ◀── the diagram's own event stream: document changes (they animate i
   settings between them the last, where the page ends the same without the earlier ones,
   `src/remote/laterOfKind.ts`; the `playback` actions of one list and the slides that its `factory` actions
   turn have the page begin 16 runs at the most, counted where they ask the store of the run for one,
-  `src/factory/begunByAList.ts`), and what they opened is said once, after
+  `src/factory/begunByAList.ts`; behind a list during which a run was tried the page lets the thread go
+  once and, where it is seen, waits for one frame, 100 thousandths of a second at the most, and lets the
+  thread go once more before it takes the next thing of the stream, and a list, a live event or a change
+  that arrives meanwhile is heard in its order, `src/remote/betweenLists.ts`, laid in `listen` of
+  `src/remote/sync.ts`), and what they opened is said once, after
   the last of them
   (`applyUiActions`): a list that goes to a view and then takes a scenario in hand says one toast, and one
   that ends where it began says none. While a tab presents, a pick (`pickShape`) puts the camera's hold down

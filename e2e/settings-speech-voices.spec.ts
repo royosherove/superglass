@@ -1,7 +1,8 @@
 import { writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { CONNECTIONS_PART_ID, FIRST_VOICE, LIST_AGAIN, LIST_VOICES, LIST_WHAT, READS_CHOSEN, READS_FIRST, READS_WITH, SPEECH_HEADING, SPEECH_READY, SPEECH_WHAT, voicesOf } from '../src/ui/settings/connectionsWords.ts'
+import { HEAR_IT, HEARD_SENTENCE } from '../src/ui/settings/agentVoiceWords.ts'
+import { CONNECTIONS_PART_ID, FIRST_VOICE, HEAR_STOP, HEAR_WHAT, LIST_AGAIN, LIST_STOP, LIST_VOICES, LIST_WHAT, listVoicesOf, READS_CHOSEN, READS_FIRST, READS_WITH, SPEECH_HEADING, SPEECH_READY, SPEECH_WHAT, voicesOf } from '../src/ui/settings/connectionsWords.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { sideTab, toSettingsTab } from './helpers.ts'
 import { madeService, madeSound, noRealSound } from './voice/madeService.ts'
@@ -35,7 +36,11 @@ const settings = (page: Page): Locator => page.locator('.k-dialog.settings')
 const part = (page: Page): Locator => settings(page).locator(`[data-settings-part="${CONNECTIONS_PART_ID}"]`)
 const row = (page: Page, service: string): Locator => part(page).locator(`.settings__speech-row[data-speech="${service}"]`)
 const state = (page: Page, service: string): Locator => row(page, service).locator('.settings__speech-state')
-const lister = (page: Page, service: string): Locator => row(page, service).getByRole('button')
+/** The button that lists the voices of a service, by its words: under an open list its row has a second button. */
+const lister = (page: Page, service: string): Locator => row(page, service).getByRole('button', { name: new RegExp(`^(${LIST_VOICES}|${LIST_AGAIN}|${LIST_STOP}): `) })
+/** "Hear it" under the open list of Cartesia, by either of its words, and the sentence beside it. */
+const hearer = (page: Page): Locator => row(page, 'cartesia').getByRole('button', { name: new RegExp(`^(${HEAR_IT}|${HEAR_STOP}): Cartesia$`) })
+const hearSays = (page: Page): Locator => row(page, 'cartesia').locator('.settings__speech-hear > p')
 const list = (page: Page): Locator => part(page).getByRole('listbox', { name: voicesOf('Cartesia') })
 const sign = (page: Page): Locator => page.locator('[data-voice-sign]')
 const kept = (page: Page): Promise<string[][]> => page.evaluate(() => Object.entries(window.localStorage).filter(([key]) => key.includes('.voice.')))
@@ -122,7 +127,7 @@ async function runCommand(page: Page): Promise<void> {
 const measured = (page: Page): Promise<{ lines: { says: string; has: number; takes: number }[]; dialog: { has: number; takes: number }; window: { has: number; takes: number } }> =>
   part(page).evaluate((element) => {
     const dialog = element.closest('.k-dialog')!
-    const lines = [...element.querySelectorAll<HTMLElement>('.settings__speech-head, .settings__speech-head + p, .settings__speech-name, .settings__speech-state')]
+    const lines = [...element.querySelectorAll<HTMLElement>('.settings__speech-head, .settings__speech-head + p, .settings__speech-name, .settings__speech-state, .settings__speech-hear > p, .settings__speech-hear > button')]
     return {
       lines: lines.map((line) => ({ says: line.textContent ?? '', has: line.clientWidth, takes: line.scrollWidth })),
       dialog: { has: dialog.clientWidth, takes: dialog.scrollWidth },
@@ -230,6 +235,86 @@ for (const theme of ['dark', 'light'] as const)
     await page.screenshot({ path: test.info().outputPath(`gone-${theme}.png`) })
     await expect(sign(page)).toHaveCount(0)
     expect([made.pages, made.refused, await page.evaluate((key) => window.localStorage.getItem(key), KEPT)]).toEqual([[], 1, 'made_gone_44'])
+  })
+
+/** The list of Cartesia opened by keys and its row at this place marked: the keyboard is on the list. */
+async function listedAndMarked(page: Page, key: 'ArrowDown' | 'End', presses: number): Promise<void> {
+  await tabTo(page, lister(page, 'cartesia'))
+  await page.keyboard.press('Enter')
+  await expect(list(page).getByRole('option')).toHaveCount(VOICES.length + 1)
+  await tabTo(page, list(page))
+  for (let press = 0; press < presses; press++) await page.keyboard.press(key)
+}
+
+test('Hear it under the open list, by keys alone: Enter held is one line with the id of the marked voice and the one sentence, a second Enter ends the request, and Escape closes Settings with nothing on its way', async ({ page }) => {
+  const { service, made, errors } = await opened(page, ['cartesia'])
+  await toAgentTab(page)
+  await expect(hearer(page)).toHaveCount(0)
+  await listedAndMarked(page, 'ArrowDown', 2)
+  await expect(state(page, 'cartesia')).toHaveText(`${SPEECH_READY}. ${READS_WITH} ${VOICES[1].name}.`)
+  // For a screen reader the row is a group: its service names it and its state describes it, with no blank before a full stop.
+  const group = part(page).getByRole('group', { name: 'Cartesia', exact: true })
+  await expect(group).toHaveAccessibleDescription(`${SPEECH_READY}. ${READS_WITH} ${VOICES[1].name}`)
+  await expect(part(page).getByRole('group', { name: 'ElevenLabs', exact: true })).toHaveAccessibleDescription((await words(page)).rests[0])
+  await expect(hearSays(page)).toHaveText(HEAR_WHAT)
+  await page.keyboard.press('Tab')
+  await expect(hearer(page)).toBeFocused()
+  await expect(hearer(page)).toHaveText(HEAR_IT)
+  await hearer(page).scrollIntoViewIfNeeded()
+  const fits = await measured(page)
+  keep('hear-it.json', { letters: { [HEAR_WHAT]: HEAR_WHAT.length, [HEAR_STOP]: HEAR_STOP.length }, fits })
+  expect(fits.lines.every((line) => line.takes <= line.has) && fits.dialog.takes <= fits.dialog.has && fits.window.takes <= fits.window.has, JSON.stringify(fits)).toBe(true)
+  await page.screenshot({ path: test.info().outputPath('hear-it-dark.png') })
+  expect(service!.lines).toEqual([])
+
+  // Thirteen key downs of one Enter: the repeats of a held key press nothing.
+  for (let down = 0; down < 13; down++) await page.keyboard.down('Enter')
+  await page.keyboard.up('Enter')
+  await expect(hearer(page)).toHaveText(HEAR_STOP)
+  await expect(hearer(page)).toHaveAccessibleName(listVoicesOf('Cartesia', HEAR_STOP))
+  expect([service!.lines, made.pages, service!.ended]).toEqual([[{ keys: ['provider', 'text', 'voice'], provider: 'cartesia', voice: VOICES[1].id, text: HEARD_SENTENCE }], ['cartesia'], 0])
+  await page.screenshot({ path: test.info().outputPath('hear-it-sounding-dark.png') })
+
+  await page.keyboard.press('Enter')
+  await expect(hearer(page)).toHaveText(HEAR_IT)
+  await expect.poll(() => service!.ended).toBe(1)
+  expect(service!.lines).toHaveLength(1)
+
+  // A press again is a second line; Escape closes Settings as it does, and the request ends with it.
+  await page.keyboard.press('Enter')
+  await expect(hearer(page)).toHaveText(HEAR_STOP)
+  await expect.poll(() => service!.lines.length).toBe(2)
+  await page.keyboard.press('Escape')
+  await expect(settings(page)).toHaveCount(0)
+  await expect.poll(() => service!.ended).toBe(2)
+  expect([service!.lines.map((line) => line.voice), made.pages, service!.lists, errors]).toEqual([[VOICES[1].id, VOICES[1].id], ['cartesia'], 0, []])
+})
+
+for (const shell of ['full', 'lean'] as const)
+  test(`Hear it and its sentence under the open list stand whole on their lines at the usual and at the largest text size, dark and light, in the ${shell} interface`, async ({ page }) => {
+    test.slow()
+    const all: Record<string, unknown> = {}
+    for (const [size, step] of [['usual', null], ['largest', TEXT_STEPS.at(-1)!.step]] as const)
+      for (const theme of ['dark', 'light'] as const) {
+        if (step !== null) await page.addInitScript((kept) => window.localStorage.setItem('superglass.textSize', JSON.stringify({ step: kept })), step)
+        const first = size === 'usual' && theme === 'dark' ? await opened(page, ['cartesia'], { theme, opensIn: { app: 'factory', shell } }) : null
+        if (first === null) {
+          await page.goto(page.url().replace(/theme=(dark|light)/, `theme=${theme}`))
+          await page.waitForFunction(() => '__app' in window)
+        }
+        await toAgentTab(page)
+        await listedAndMarked(page, 'End', 1)
+        await expect(hearer(page)).toHaveText(HEAR_IT)
+        await expect(hearSays(page)).toHaveText(HEAR_WHAT)
+        await hearer(page).scrollIntoViewIfNeeded()
+        const fits = await measured(page)
+        all[`${size} ${theme}`] = fits
+        expect(fits.lines.every((line) => line.takes <= line.has) && fits.dialog.takes <= fits.dialog.has && fits.window.takes <= fits.window.has, JSON.stringify(fits)).toBe(true)
+        await page.screenshot({ path: test.info().outputPath(`hear-${shell}-${size}-${theme}.png`) })
+        await page.keyboard.press('Escape')
+        await expect(settings(page)).toHaveCount(0)
+      }
+    keep(`hear-${shell}.json`, all)
   })
 
 for (const shell of ['full', 'lean'] as const)

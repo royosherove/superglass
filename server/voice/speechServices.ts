@@ -13,7 +13,8 @@ import type { SpeechProvider } from './aloud/provider'
  * who starts the server set a key of their own for it, and none without. This is the one place that reads a key
  * and the one place that makes an address of a service. A key is read once, when its service is made; it is
  * written to no file and no log, stands in no answer and is sent to the place of its own service alone. A line
- * that holds a key which stands under one of the variables is sent to no service.
+ * that holds a key which stands under one of the variables is sent to no service, and no service is asked for a
+ * voice that holds one.
  */
 
 /** The longest key that is taken: a key is printable ASCII with no blank in it. */
@@ -109,23 +110,29 @@ export function withoutOwnKey(provider: SpeechProvider, key: string): SpeechProv
 }
 
 /**
- * This service, handed no line that holds one of these keys. Where a line holds one, nothing of the line is
- * sent: the service is handed the sentence that something was left out in its place, as it is for a line that
- * the check of a spoken line leaves out. A key is looked for whole, as `withoutOwnKey` looks for it, and one of
- * fewer than `FEWEST_KEY_SIGNS` signs is not looked for. Every other line is handed on as it came.
+ * This service, handed no line and no voice that holds one of these keys. Where a line holds one, nothing of the
+ * line is sent: the service is handed the sentence that something was left out in its place, as it is for a line
+ * that the check of a spoken line leaves out. Where the voice holds one, the service is not asked: the answer is
+ * that of a voice which the service does not have. A key is looked for whole, as `withoutOwnKey` looks for it,
+ * and one of fewer than `FEWEST_KEY_SIGNS` signs is not looked for. Every other line and voice is handed on as
+ * it came.
  */
 export function withoutHandedKeys(provider: SpeechProvider, keys: readonly string[]): SpeechProvider {
   const looked = keys.filter((key) => key.length >= FEWEST_KEY_SIGNS)
   if (looked.length === 0) return provider
-  return { ...provider, speak: (text, voice, signal) => provider.speak(looked.some((key) => text.includes(key)) ? LEFT_OUT : text, voice, signal) }
+  const holdsKey = (said: string): boolean => looked.some((key) => said.includes(key))
+  return {
+    ...provider,
+    speak: async (text, voice, signal) => (holdsKey(voice) ? 'no-such-voice' : provider.speak(holdsKey(text) ? LEFT_OUT : text, voice, signal)),
+  }
 }
 
 /**
  * The speech services of a server with this environment, ElevenLabs first. Each is judged alone and asks its one
  * place through an asker of its own, so the key of one never reaches the place of the other; each gives up
  * where no answer begins in time, and each hands on no voice whose text holds its own key. None is handed a
- * line that holds a key of this environment: its own, the key of the other service, or the key of a service
- * that was not made because its address was not taken.
+ * line or a voice that holds a key of this environment: its own, the key of the other service, or the key of a
+ * service that was not made because its address was not taken.
  */
 export function speechServices(env: NodeJS.ProcessEnv): SpeechProvider[] {
   const keys = SERVICES.flatMap(({ keyName }) => keyUnder(env, keyName) ?? [])

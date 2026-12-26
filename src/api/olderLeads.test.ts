@@ -81,6 +81,27 @@ const LED_BEFORE_THE_SECOND_SET_OF_GOOGLE_CLOUD: readonly (readonly string[])[] 
   ['relational', 'azure-sql-database', 'gcp-cloud-sql', 'gcp-spanner', 'gcp-alloydb'],
 ]
 
+/**
+ * Twelve typings that find one of the seven shapes of the fourth set of the pack "Azure services", at least one for each, with what the search
+ * listed first before they came and the shape that now stands right under it.
+ */
+const LED_BEFORE_THE_FOURTH_SET_OF_AZURE: readonly (readonly [typed: string, first: string, under: string])[] = [
+  // A general shape or a shape of another pack, found by its name, by an everyday word or by its hint.
+  ['directory', 'folder', 'azure-entra-id'],
+  ['sign-in', 'domain-owner', 'azure-entra-id'],
+  ['analytics', 'data-warehouse', 'azure-log-analytics'],
+  ['agents built', 'strands-factory', 'azure-foundry'],
+  ['learning', 'self-learning-loop', 'azure-machine-learning'],
+  // A service of AWS.
+  ['identity secret', 'aws-secrets-manager', 'azure-managed-identities'],
+  ['alerts', 'aws-chatbot', 'azure-monitor'],
+  ['insights', 'aws-supply-chain', 'azure-application-insights'],
+  ['log analytics', 'aws-opensearch-service', 'azure-log-analytics'],
+  ['machine learning', 'aws-deep-learning-amis', 'azure-machine-learning'],
+  ['trains', 'aws-sagemaker-ai-training-job', 'azure-machine-learning'],
+  ['deploys', 'aws-elastic-beanstalk', 'azure-machine-learning'],
+]
+
 describe('a search of the catalogue that finds a shape of a maker that came later', () => {
   it('lists first what it listed first before the shape came, and the shape right under it', () => {
     expect(LED_BEFORE.map(([typed]) => [typed, ...firstTwo(typed)])).toEqual(LED_BEFORE)
@@ -90,6 +111,10 @@ describe('a search of the catalogue that finds a shape of a maker that came late
   it('lists a shape of the second set of Google Cloud services under what it listed first before the shape came', () => {
     const listed = LED_BEFORE_THE_SECOND_SET_OF_GOOGLE_CLOUD.map(([typed, ...shapes]) => [typed, ...findConcepts(typed).slice(0, shapes.length).map((concept) => concept.id)])
     expect(listed).toEqual(LED_BEFORE_THE_SECOND_SET_OF_GOOGLE_CLOUD)
+  })
+
+  it('lists a shape of the fourth set of Azure services right under what it listed first before the shape came', () => {
+    expect(LED_BEFORE_THE_FOURTH_SET_OF_AZURE.map(([typed]) => [typed, ...firstTwo(typed)])).toEqual(LED_BEFORE_THE_FOURTH_SET_OF_AZURE)
   })
 
   it('leads with a shape of that set where the typing names its maker, and with no shape of another maker that bears the same label', () => {

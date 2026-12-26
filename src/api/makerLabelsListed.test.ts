@@ -53,8 +53,8 @@ const LISTED: readonly (readonly [typed: string, ...shapes: string[]])[] = [
   ['azure database for postgresql', 'azure-database-for-postgresql', 'azure-database-for-mysql', 'azure-data-explorer'],
   ['database for mysql', 'azure-database-for-mysql', 'azure-database-for-postgresql', 'table'],
   ['azure database for mysql', 'azure-database-for-mysql', 'azure-database-for-postgresql', 'azure-data-explorer'],
-  ['managed redis', 'azure-managed-redis', 'databricks-managed-table', 'cache'],
-  ['azure managed redis', 'azure-managed-redis', 'azure-disk-storage', 'azure-firewall'],
+  ['managed redis', 'azure-managed-redis', 'databricks-managed-table', 'azure-managed-identities'],
+  ['azure managed redis', 'azure-managed-redis', 'azure-managed-identities', 'azure-disk-storage'],
   ['event hubs', 'azure-event-hubs', 'pr-event', 'event-message'],
   ['azure event hubs', 'azure-event-hubs', 'azure-event-grid', 'azure-functions'],
   ['event grid', 'azure-event-grid', 'pr-event', 'event-message'],
@@ -64,7 +64,7 @@ const LISTED: readonly (readonly [typed: string, ...shapes: string[]])[] = [
   ['virtual network', 'cloud-virtual-network', 'azure-virtual-network', 'cloud-public-subnet'],
   ['azure virtual network', 'azure-virtual-network', 'azure-firewall', 'cloud-virtual-network'],
   ['application gateway', 'aws-storage-gateway', 'azure-application-gateway', 'llm-gateway'],
-  ['azure application gateway', 'azure-application-gateway', 'azure-vpn-gateway', 'azure-api-management'],
+  ['azure application gateway', 'azure-application-gateway', 'azure-vpn-gateway', 'azure-application-insights'],
   ['dns', 'cloudflare-dns', 'gcp-cloud-dns', 'azure-dns'],
   ['azure dns', 'azure-dns', 'azure-devops', 'azure-pipelines'],
   ['firewall', 'net-firewall', 'cloudflare-network-firewall', 'azure-firewall'],
@@ -75,6 +75,20 @@ const LISTED: readonly (readonly [typed: string, ...shapes: string[]])[] = [
   ['azure expressroute', 'azure-expressroute', 'azure-devops', 'azure-pipelines'],
   ['private link', 'azure-private-link', 'linked-diagram', 'cloud-private-subnet'],
   ['azure private link', 'azure-private-link', 'azure-virtual-network', 'azure-expressroute'],
+  ['entra id', 'azure-entra-id', 'memory-consolidation', 'kiro-ide'],
+  ['azure entra id', 'azure-entra-id', 'azure-event-grid', 'azure-managed-identities'],
+  ['managed identities', 'azure-managed-identities', 'databricks-managed-table', 'azure-managed-redis'],
+  ['azure managed identities', 'azure-managed-identities', 'azure-managed-redis', 'azure-disk-storage'],
+  ['monitor', 'monitor', 'monitoring', 'azure-monitor'],
+  ['azure monitor', 'azure-monitor', 'monitor', 'azure-devops'],
+  ['application insights', 'azure-application-insights', 'azure-application-gateway', 'c4-software-system'],
+  ['azure application insights', 'azure-application-insights', 'azure-application-gateway', 'azure-devops'],
+  ['log analytics', 'aws-opensearch-service', 'azure-log-analytics', 'audit-log'],
+  ['azure log analytics', 'azure-log-analytics', 'azure-logic-apps', 'azure-data-explorer'],
+  ['foundry', 'azure-foundry'],
+  ['azure foundry', 'azure-foundry', 'azure-devops', 'azure-pipelines'],
+  ['machine learning', 'aws-deep-learning-amis', 'azure-machine-learning', 'aws-sagemaker-ai'],
+  ['azure machine learning', 'azure-machine-learning', 'azure-virtual-machines', 'azure-virtual-machine-scale-sets'],
   ['cloud run', 'gcp-cloud-run', 'gcp-cloud-run-functions', 'cloud-account'],
   ['gcp cloud run', 'gcp-cloud-run', 'gcp-cloud-run-functions', 'gcp-app-engine'],
   ['cloud run functions', 'gcp-cloud-run-functions', 'gcp-cloud-run', 'cloud-account'],
@@ -122,9 +136,9 @@ const LISTED: readonly (readonly [typed: string, ...shapes: string[]])[] = [
 ]
 
 describe('a search of the catalogue for the label of a service of Azure or of Google Cloud', () => {
-  // 112 searches of the whole catalogue: the row counts work, so its bound is its own.
-  it('lists the same shapes first, second and third for each of the 112 typings', () => {
-    expect(LISTED).toHaveLength(112)
+  // 126 searches of the whole catalogue: the row counts work, so its bound is its own.
+  it('lists the same shapes first, second and third for each of the 126 typings', () => {
+    expect(LISTED).toHaveLength(126)
     expect(LISTED.map(([typed]) => [typed, ...findConcepts(typed).slice(0, 3).map((concept) => concept.id)])).toEqual(LISTED)
   }, 140_000)
 })

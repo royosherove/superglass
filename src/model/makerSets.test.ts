@@ -15,13 +15,13 @@ function setsOf(pack: string, sets: Sets, shapes: Shapes): string[][] {
 }
 
 describe('the sets in which the shapes of the makers’ packs came', () => {
-  it('put each of the 95 shapes in one set of its pack: 12, 12, 8, 3 and 4 of Cloudflare, 12, 11 and 11 of Azure, 12 and 10 of Google Cloud', () => {
-    expect(SHAPES).toHaveLength(95)
+  it('put each of the 102 shapes in one set of its pack: 12, 12, 8, 3 and 4 of Cloudflare, 12, 11, 11 and 7 of Azure, 12 and 10 of Google Cloud', () => {
+    expect(SHAPES).toHaveLength(102)
     expect(SHAPES.filter((shape) => makerSetOf(shape) === undefined)).toEqual([])
     const sizes = MAKER_SETS.map(([pack, firsts]) => [pack, ...firsts.map((_first, at) => SHAPES.filter((shape) => makerSetOf(shape)?.pack === pack && makerSetOf(shape)?.set === at + 1).length)])
     expect(sizes).toEqual([
       ['cloudflare', 12, 12, 8, 3, 4],
-      ['azure', 12, 11, 11],
+      ['azure', 12, 11, 11, 7],
       ['gcp', 12, 10],
     ])
   })

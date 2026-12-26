@@ -1,0 +1,9 @@
+{
+  "name": "Microsoft Entra ID",
+  "label": "Entra ID",
+  "hint": "Sign-in and a directory for people and apps: who someone is and what they may reach",
+  "like": "access-policy",
+  "glyph": "user-check",
+  "style": { "fill": "#0078ae" },
+  "order": 5170
+}

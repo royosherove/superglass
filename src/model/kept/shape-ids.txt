@@ -459,6 +459,13 @@ identity-parts-group
 text-blocks-title
 text-blocks-code-block
 text-blocks-terminal
+azure-entra-id
+azure-managed-identities
+azure-monitor
+azure-application-insights
+azure-log-analytics
+azure-foundry
+azure-machine-learning
 aws-bedrock-agents
 aws-bedrock-knowledge-bases
 aws-bedrock-guardrails

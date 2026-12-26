@@ -1,0 +1,9 @@
+{
+  "name": "Microsoft Foundry",
+  "label": "Foundry",
+  "hint": "Where AI apps and agents are built on Azure, with models, tools and a record of each run",
+  "like": "bedrock",
+  "glyph": "brain",
+  "style": { "fill": "#0078ae" },
+  "order": 5230
+}

@@ -1,15 +1,15 @@
 # Azure services
 
-Azure's services as shapes drawn by Superglass: code, where it keeps things and what stands in front.
+Azure's services as shapes drawn by Superglass: code, data, networks, identity, monitoring and AI.
 
 **When to use it.** When a system runs on Azure. For the frames round it, see Cloud; for the general shapes, see Architecture.
 
 **How the shapes go together.** A request comes through Front Door, API Management or a Load Balancer to App Service, Functions, Container Apps or Kubernetes
 Service. The code uses Blob Storage, SQL Database, Cosmos DB and Service Bus and takes its secrets from Key Vault.
 
-- Pack `azure`: 34 shapes, in the categories Triggers (`superglass catalogue --group Triggers`), Workflows (`--group Workflows`), CI/CD (`--group CI/CD`),
-  Environments (`--group Environments`), Access and safety (`--group "Access and safety"`), Flow (`--group Flow`) and Architecture (`--group Architecture`).
-  `--group` lists a whole category, from every pack.
+- Pack `azure`: 41 shapes, in the categories Triggers (`superglass catalogue --group Triggers`), Workflows (`--group Workflows`), Models (`--group Models`),
+  Tools (`--group Tools`), CI/CD (`--group CI/CD`), Environments (`--group Environments`), Access and safety (`--group "Access and safety"`), Flow
+  (`--group Flow`) and Architecture (`--group Architecture`). `--group` lists a whole category, from every pack.
 - In the simple UI: the button "Shape…", under Azure services.
 - In the advanced UI: the Library, under Azure services.
 - From a terminal: `superglass catalogue --pack azure` prints this page.
@@ -22,14 +22,15 @@ Service. The code uses Blob Storage, SQL Database, Cosmos DB and Service Bus and
   [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
 - To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
-- A trigger here usually goes with: Agent (`agent`), Guardrail (`guardrail`).
+- A model here usually goes with: Gateway in front (`llm-gateway`). A trigger here usually goes with: Agent (`agent`), Guardrail (`guardrail`).
 - Packs with shapes of the same categories: [Abstract bindings](../abstract/README.md), [Access and safety](../access-and-safety/README.md),
   [Architecture](../architecture/README.md), [C4 model](../c4/README.md), [CI/CD](../ci-cd/README.md), [Cloud](../cloud/README.md),
   [Cloudflare services](../cloudflare/README.md), [Data parts](../data-parts/README.md), [Data platforms](../data-platforms/README.md),
   [Environments](../environments/README.md), [Flow](../flow/README.md), [Google Cloud services](../gcp/README.md),
-  [Identity parts](../identity-parts/README.md), [Incident response](../incident/README.md), [Network](../network/README.md),
-  [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md), [Text blocks](../text-blocks/README.md),
-  [Threat modelling](../threat/README.md), [Triggers](../triggers/README.md), [Workflows](../workflows/README.md).
+  [Identity parts](../identity-parts/README.md), [Incident response](../incident/README.md), [Models](../models/README.md), [Network](../network/README.md),
+  [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md), [Strands](../strands/README.md),
+  [Text blocks](../text-blocks/README.md), [Threat modelling](../threat/README.md), [Tools](../tools/README.md), [Triggers](../triggers/README.md),
+  [Workflows](../workflows/README.md).
 - A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 
@@ -103,6 +104,20 @@ Service. The code uses Blob Storage, SQL Database, Cosmos DB and Service Bus and
   - Outline: rounded box. Category: Architecture. Label: ExpressRoute.
 - **Azure Private Link** (`azure-private-link`): Reaches a service on Azure from inside your network, not over the internet.
   - Outline: rounded box. Category: Architecture. Label: Private Link.
+- **Microsoft Entra ID** (`azure-entra-id`): Sign-in and a directory for people and apps: who someone is and what they may reach.
+  - Outline: hexagon. Category: Access and safety. Label: Entra ID. Ends as allowed or denied when a diagram runs.
+- **Azure Managed Identities** (`azure-managed-identities`): An identity for a service on Azure, so that it needs no secret to reach another.
+  - Outline: hexagon. Category: Access and safety. Label: Managed Identities. Ends as allowed or denied when a diagram runs.
+- **Azure Monitor** (`azure-monitor`): Metrics, logs and alerts gathered from everything that runs on Azure.
+  - Outline: box. Category: CI/CD. Label: Monitor.
+- **Azure Application Insights** (`azure-application-insights`): Follows each request through an app on Azure to where it is slow or fails.
+  - Outline: box. Category: Tools. Label: Application Insights.
+- **Azure Log Analytics** (`azure-log-analytics`): A workspace on Azure that keeps logs and answers questions about them.
+  - Outline: box. Category: CI/CD. Label: Log Analytics.
+- **Microsoft Foundry** (`azure-foundry`): Where AI apps and agents are built on Azure, with models, tools and a record of each run.
+  - Outline: rounded box. Category: Models. Label: Foundry.
+- **Azure Machine Learning** (`azure-machine-learning`): Trains machine-learning models on Azure and deploys them.
+  - Outline: rounded box. Category: Models. Label: Machine Learning.
 
 Microsoft, Azure and the names of the Azure services are trademarks of the Microsoft group of companies. PostgreSQL and MySQL are names of others, trademarks of
 their own owners. The shapes in this pack are Superglass's own drawings, not Microsoft's icons. Superglass is not affiliated with Microsoft or endorsed by it.

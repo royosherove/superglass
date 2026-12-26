@@ -803,3 +803,10 @@ Group	identity-parts-group
 Title	text-blocks-title
 Code block	text-blocks-code-block
 Terminal	text-blocks-terminal
+Microsoft Entra ID	azure-entra-id
+Azure Managed Identities	azure-managed-identities
+Azure Monitor	azure-monitor
+Azure Application Insights	azure-application-insights
+Azure Log Analytics	azure-log-analytics
+Microsoft Foundry	azure-foundry
+Azure Machine Learning	azure-machine-learning

@@ -33,11 +33,22 @@ const BY_LABEL_OF_THE_LATER_SET: ReadonlyArray<[icon: string, shape: string]> = 
   ['private_link', 'azure-private-link'],
 ]
 
+/** The seven services of the fourth set, each with the name of an icon that says the words of its label. */
+const BY_LABEL_OF_THE_FOURTH_SET: ReadonlyArray<[icon: string, shape: string]> = [
+  ['entra_id', 'azure-entra-id'],
+  ['managed_identities', 'azure-managed-identities'],
+  ['monitor', 'azure-monitor'],
+  ['application_insights', 'azure-application-insights'],
+  ['log_analytics', 'azure-log-analytics'],
+  ['foundry', 'azure-foundry'],
+  ['machine_learning', 'azure-machine-learning'],
+]
+
 const azure = (name: string): string | undefined => ourShapeOf(`mxgraph.azure.${name}`)
 
 describe('an icon of draw.io’s Azure set that is named by a service of the pack Azure services', () => {
-  it('opens as the shape of that service for each of twenty-two labels, eleven of each set, written with the maker’s word in front too', () => {
-    for (const [icon, shape] of [...BY_LABEL, ...BY_LABEL_OF_THE_LATER_SET]) {
+  it('opens as the shape of that service for each of twenty-nine labels, eleven of each of two sets and seven of the fourth, written with the maker’s word in front too', () => {
+    for (const [icon, shape] of [...BY_LABEL, ...BY_LABEL_OF_THE_LATER_SET, ...BY_LABEL_OF_THE_FOURTH_SET]) {
       expect(conceptById(shape)?.id, shape).toBe(shape)
       expect([azure(icon), azure(`azure_${icon}`)], icon).toEqual([shape, shape])
     }
@@ -87,6 +98,27 @@ describe('an icon of draw.io’s Azure set that is named by a service of the pac
       ['Part 1', 'azure-firewall'],
       ['Part 2', 'azure-virtual-network'],
       ['Part 3', 'azure-vpn-gateway'],
+    ])
+  })
+
+  it('opens as Entra ID and as Foundry where an icon writes the word Microsoft in front', () => {
+    expect(['microsoft_entra_id', 'microsoft_foundry'].map(azure)).toEqual(['azure-entra-id', 'azure-foundry'])
+  })
+
+  it('finds no shape, as before, where an icon of another set or of no set says monitor, foundry or machine_learning', () => {
+    const icons = ['mxgraph.aws4.monitor', 'mxgraph.gcp2.monitor', 'monitor', 'mxgraph.aws4.foundry', 'mxgraph.gcp2.machine_learning', 'machine_learning']
+    expect(icons.map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])
+  })
+
+  it('opens a file whose icons say monitor, log_analytics and machine_learning with as many shapes and lines as it has, each icon as the shape of its service', async () => {
+    const icons = ['monitor', 'log_analytics', 'machine_learning']
+    const cells = icons.map((icon, at) => cell(`id="s${at}" value="Harbour ${at}" style="shape=mxgraph.azure.${icon};" vertex="1" parent="1"`, geometry(200 * at, 0, 78, 78)))
+    const { nodes, edges } = await opened(drawn(...cells, arrow('l0', 's0', 's1'), arrow('l1', 's1', 's2')))
+    expect([nodes.length, edges.length]).toEqual([3, 2])
+    expect(nodes.map((node) => [node.label, node.concept])).toEqual([
+      ['Harbour 0', 'azure-monitor'],
+      ['Harbour 1', 'azure-log-analytics'],
+      ['Harbour 2', 'azure-machine-learning'],
     ])
   })
 

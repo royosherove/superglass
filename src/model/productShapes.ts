@@ -29,7 +29,7 @@ export const NAMED_SERVICES: ReadonlyArray<readonly [service: string, ownWord: s
  * The shapes of the packs that name one cloud maker's services (builtin/cloudflare, builtin/azure, builtin/gcp), in each pack's own order, each with the words that are its own:
  * its label, where that word typed alone found nothing before the shape came ("pages", "r2", "d1", "queues") or found a row that no word of its
  * own names ("workers", "cdn"). The other shapes have none: a label such as "KV", "DNS", "WAF" or "Tunnel" leads with what it led with, and the shape
- * follows. Five of builtin/azure have one: "managed redis", "event hubs", "event grid", "logic apps" and "expressroute" found nothing; "Functions" found AWS Step Functions. Ten of builtin/gcp have one:
+ * follows. Eight of builtin/azure have one: "managed redis", "event hubs", "event grid", "logic apps", "expressroute", "entra id", "managed identities" and "foundry" found nothing; "Functions" found AWS Step Functions. Ten of builtin/gcp have one:
  * "firestore", "bigquery", "hyperdisk", "filestore", "spanner", "alloydb", "bigtable", "memorystore", "dataflow" and "dataproc" found nothing.
  */
 export const MAKER_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
@@ -106,6 +106,13 @@ export const MAKER_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: read
   ['azure-vpn-gateway', []],
   ['azure-expressroute', ['expressroute']],
   ['azure-private-link', []],
+  ['azure-entra-id', ['entra id']],
+  ['azure-managed-identities', ['managed identities']],
+  ['azure-monitor', []],
+  ['azure-application-insights', []],
+  ['azure-log-analytics', []],
+  ['azure-foundry', ['foundry']],
+  ['azure-machine-learning', []],
   ['gcp-cloud-run', []],
   ['gcp-cloud-run-functions', []],
   ['gcp-kubernetes-engine', []],
@@ -138,7 +145,7 @@ export const MAKER_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: read
  */
 export const MAKER_SETS: ReadonlyArray<readonly [pack: string, firstOfEachSet: readonly string[]]> = [
   ['cloudflare', ['cloudflare-workers', 'cloudflare-containers', 'cloudflare-registrar', 'cloudflare-workflows', 'cloudflare-client-side-security']],
-  ['azure', ['azure-app-service', 'azure-virtual-machines', 'azure-managed-redis']],
+  ['azure', ['azure-app-service', 'azure-virtual-machines', 'azure-managed-redis', 'azure-entra-id']],
   ['gcp', ['gcp-cloud-run', 'gcp-app-engine']],
 ]
 

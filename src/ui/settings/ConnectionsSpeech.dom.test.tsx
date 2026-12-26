@@ -6,11 +6,12 @@ import { memoryStorage } from '../../store/testkit'
 import { useUI } from '../../store/uiStore'
 import { agent } from '../agent/agent'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
-import { servicesHanded } from '../voice/voice'
+import { previewPlayer, servicesHanded } from '../voice/voice'
 import { notHanded, SPEECH_SERVICES } from '../voice/words'
 import type { SpeechServiceId } from '../voice/words'
+import { HEAR_IT, HEARD_SENTENCE, NOT_HEARD } from './agentVoiceWords'
 import { voicesListed } from './ConnectionsPart'
-import { CHOSEN_NOT_LISTED, CONNECTIONS_TITLE, FIRST_VOICE, LIST_AGAIN, LIST_STOP, LIST_VOICES, LIST_WHAT, LISTED_TOO_OFTEN, LOOK, NOT_ALL_VOICES, notListed, READS_CHOSEN, READS_FIRST, READS_WITH, SPEECH_HEADING, SPEECH_READY, SPEECH_WHAT } from './connectionsWords'
+import { CHOSEN_NOT_LISTED, CONNECTIONS_TITLE, FIRST_VOICE, HEAR_STOP, HEAR_WHAT, LIST_AGAIN, LIST_STOP, LIST_VOICES, LIST_WHAT, LISTED_TOO_OFTEN, LOOK, NOT_ALL_VOICES, notListed, READS_CHOSEN, READS_FIRST, READS_WITH, SPEECH_HEADING, SPEECH_READY, SPEECH_WHAT } from './connectionsWords'
 import { SettingsDialog } from './SettingsDialog'
 
 /**
@@ -275,5 +276,224 @@ describe('the speech services in the part "Connections" of Settings', () => {
     press(lister('cartesia')!)
     await until(() => asked.length === 2 && lister('cartesia')?.textContent === LIST_AGAIN)
     expect(pages()).toEqual(['?provider=cartesia', '?provider=cartesia'])
+  })
+})
+
+/**
+ * "Hear it" under the open list of a service: when it is drawn, what a press sends, what ends its request and
+ * what a press that failed says. A line gets no answer until the page ends its request, unless a row says so.
+ */
+describe('"Hear it" under the open list of the voices of a speech service', () => {
+  const ALOUD = '/api/voice/aloud'
+  const WORD_OF_SERVER = 'A word of the server that is never drawn.'
+  let line: ReturnType<typeof held>
+  let aloud: () => Response | Promise<Response>
+  const hearer = (service: SpeechServiceId) => row(service).querySelector<HTMLButtonElement>('.settings__speech-hear button')
+  const hearers = () => buttons().filter((one) => one.closest('.settings__speech-hear') !== null)
+  const sent = () => asked.filter((one) => one.path === ALOUD).map((one) => JSON.parse(String(one.init?.body)) as unknown)
+  const lineOf = (service: SpeechServiceId, id: string) => ({ provider: service, voice: id, text: HEARD_SENTENCE })
+
+  beforeEach(() => {
+    const others = globalThis.fetch
+    line = held()
+    aloud = line.answer
+    vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+      if (path !== ALOUD) return others(path, init)
+      asked.push({ path, init })
+      return aloud()
+    })
+  })
+
+  afterEach(() => act(() => previewPlayer.stop()))
+
+  it('is not drawn before a list is open; under the open list it is one button, named for a screen reader by its service, with one sentence of what a press sends', async () => {
+    told(['elevenlabs', 'cartesia'])
+    expect(hearers()).toEqual([])
+    await listed('cartesia')
+    expect([hearers().length, hearer('cartesia')?.textContent, hearer('cartesia')?.getAttribute('aria-label'), row('cartesia').querySelector('.settings__speech-hear p')?.textContent]).toEqual([1, HEAR_IT, 'Hear it: Cartesia', HEAR_WHAT])
+    await listed('elevenlabs')
+    expect([hearers().length, hearer('cartesia'), hearer('elevenlabs')?.getAttribute('aria-label'), sent()]).toEqual([1, null, 'Hear it: ElevenLabs', []])
+    const attributes = [...part().querySelectorAll('.settings__speech-hear, .settings__speech-hear *')].flatMap((one) => [...one.attributes].map(({ value }) => value))
+    expect(attributes.filter((value) => /Alto|Bass|Cantor|made_/.test(value))).toEqual([])
+  })
+
+  it('sends at a press one line with the service of its row, the id of the marked row and the one sentence of the app, and says a word of stopping while the line is on its way', async () => {
+    told(['elevenlabs', 'cartesia'])
+    await listed('cartesia')
+    press(options()[2])
+    press(hearer('cartesia')!)
+    expect(sent()).toEqual([lineOf('cartesia', 'made_bass')])
+    expect([hearer('cartesia')?.textContent, hearer('cartesia')?.getAttribute('aria-label'), pages().length, said()]).toEqual([HEAR_STOP, 'Stop: Cartesia', 1, ''])
+  })
+
+  it('with the first row marked reads with the first voice of the page', async () => {
+    told(['elevenlabs'])
+    await listed('elevenlabs')
+    press(hearer('elevenlabs')!)
+    expect(sent()).toEqual([lineOf('elevenlabs', 'made_alto')])
+  })
+
+  it.each([
+    ['begins with an entry whose id is none', { voices: [{ id: 12, name: 'No id of a voice' }, voice('made_bass', 'Bass of Wick')] }],
+    ['names its first voice by an empty name', { voices: [voice('made_alto', ''), voice('made_bass', 'Bass of Wick')] }],
+  ])('is not drawn while the first row is marked where the page %s: nothing is sent until a voice is marked', async (_what, voices) => {
+    told(['cartesia'])
+    answers.cartesia = () => json(voices)
+    await listed('cartesia')
+    expect([hearers().length, row('cartesia').textContent?.includes(HEAR_WHAT), sent()]).toEqual([0, false, []])
+    press(options().at(-1)!)
+    press(hearer('cartesia')!)
+    expect(sent()).toEqual([lineOf('cartesia', 'made_bass')])
+  })
+
+  it('is not drawn while the voice that is kept is not among the voices listed: the kept value is never sent', async () => {
+    kept.items.set(KEY('cartesia'), 'made_elsewhere')
+    takeOutOfPage(page)
+    page = placeInPage()
+    show()
+    told(['cartesia'])
+    await listed('cartesia')
+    expect([hearers().length, row('cartesia').textContent?.includes(HEAR_WHAT), sent()]).toEqual([0, false, []])
+  })
+
+  it('leaves the repeats of a held key unanswered', async () => {
+    told(['cartesia'])
+    await listed('cartesia')
+    const down = (repeat: boolean): boolean => {
+      const event = new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true })
+      act(() => void hearer('cartesia')!.dispatchEvent(event))
+      return event.defaultPrevented
+    }
+    expect([down(false), down(true)]).toEqual([false, true])
+  })
+
+  it('ends its request at a second press and sends nothing more', async () => {
+    told(['cartesia'])
+    await listed('cartesia')
+    press(hearer('cartesia')!)
+    expect(line.ended()).toBe(false)
+    press(hearer('cartesia')!)
+    expect([line.ended(), sent().length, hearer('cartesia')?.textContent, said()]).toEqual([true, 1, HEAR_IT, ''])
+  })
+
+  it.each<[string, () => void | Promise<void>]>([
+    ['a pick of another row', () => press(options()[1])],
+    ['a press of List again', () => press(lister('cartesia')!)],
+    ['the list of the other service opening', () => listed('elevenlabs')],
+    ['Settings closing', () => act(() => useUI.getState().openDialog(null))],
+    [
+      'the page being hidden',
+      () => {
+        vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+        act(() => void document.dispatchEvent(new Event('visibilitychange')))
+      },
+    ],
+  ])('ends its request at %s, and sends nothing more', async (_what, does) => {
+    told(['elevenlabs', 'cartesia'])
+    await listed('cartesia')
+    press(options()[2])
+    press(hearer('cartesia')!)
+    expect(line.ended()).toBe(false)
+    await does()
+    expect([line.ended(), sent().length]).toEqual([true, 1])
+  })
+
+  it.each<[string, () => Response | Promise<Response>, string]>([
+    ['429', () => json({ error: WORD_OF_SERVER }, 429), LISTED_TOO_OFTEN],
+    ['404', () => json({ error: WORD_OF_SERVER }, 404), NOT_HEARD],
+    ['502', () => json({ error: WORD_OF_SERVER }, 502), NOT_HEARD],
+    ['200 with no sound', () => json({ error: WORD_OF_SERVER }), NOT_HEARD],
+    ['nothing: the answer breaks off', () => Promise.reject(new TypeError(WORD_OF_SERVER)), NOT_HEARD],
+  ])('says one sentence for a press that is answered %s, where a screen reader hears it and until the next pick, never a word of the server, and asks nothing again', async (_what, answer, sentence) => {
+    told(['cartesia'])
+    await listed('cartesia')
+    aloud = answer
+    press(hearer('cartesia')!)
+    await until(() => Boolean(said()))
+    expect([said(), hearer('cartesia')?.textContent, sent().length, pages().length]).toEqual([sentence, HEAR_IT, 1, 1])
+    expect(part().textContent).not.toContain(WORD_OF_SERVER)
+    press(options()[2])
+    expect([said(), sent().length]).toEqual(['', 1])
+  })
+
+  it('never sounds with the sentence of the voices of this computer: a line of either through the one player silences the other', async () => {
+    told(['cartesia'])
+    await listed('cartesia')
+    // What the other part says, through a stand-in of a voice of this computer.
+    const other: string[] = []
+    const ofThisComputer = { hasVoice: () => true, speak: (_line: string, tell: (news: 'began') => void) => (tell('began'), true), silence: () => void other.push('silenced') }
+    act(() => void previewPlayer.say(HEARD_SENTENCE, (news) => other.push(news), ofThisComputer))
+    press(hearer('cartesia')!)
+    expect([other, sent().length, line.ended()]).toEqual([['began', 'ended', 'silenced'], 1, false])
+    act(() => void previewPlayer.say(HEARD_SENTENCE, () => {}, ofThisComputer))
+    expect([line.ended(), hearer('cartesia')?.textContent, said(), sent().length]).toEqual([true, HEAR_IT, '', 1])
+  })
+
+  it('says nothing where the voice is heard: the button is Hear it again when the sound ends', async () => {
+    /** A sound of the page that ends the moment it starts. */
+    class Sounds {
+      state = 'running'
+      destination = {}
+      decodeAudioData = () => Promise.resolve({ duration: 1 })
+      createBufferSource() {
+        const source = { buffer: null, onended: null as (() => void) | null, connect() {}, disconnect() {}, stop() {}, start: () => queueMicrotask(() => source.onended?.()) }
+        return source
+      }
+    }
+    vi.stubGlobal('AudioContext', Sounds)
+    told(['cartesia'])
+    await listed('cartesia')
+    aloud = () => new Response(Uint8Array.from([1, 2]), { headers: { 'content-type': 'audio/mpeg' } })
+    press(hearer('cartesia')!)
+    await until(() => hearer('cartesia')?.textContent === HEAR_IT)
+    expect([said(), sent()]).toEqual(['', [lineOf('cartesia', 'made_alto')]])
+  })
+})
+
+describe('the row of a speech service, for a screen reader', () => {
+  it('is a group that the name of its service names and its state describes, to the letter', async () => {
+    told(['cartesia'])
+    await listed('cartesia')
+    press(options()[2])
+    const tied = SPEECH_SERVICES.map(({ id }) => [row(id).getAttribute('role'), ...['aria-labelledby', 'aria-describedby'].map((tie) => document.getElementById(row(id).getAttribute(tie) ?? '')?.textContent)])
+    expect(tied).toEqual([
+      ['group', ELEVEN.name, notHanded(ELEVEN)],
+      ['group', CARTESIA.name, `${SPEECH_READY}. ${READS_WITH} Bass of Wick.`],
+    ])
+  })
+})
+
+describe('a voice whose name draws nothing', () => {
+  const signs = (...points: number[]): string => String.fromCodePoint(...points)
+  /** Names that draw nothing: empty, blanks, signs of no width, marks of direction, a control sign. */
+  const NOTHING = ['', '   ', signs(0x200b, 0x200d), signs(0x202e, 0x200f), signs(0x7)]
+
+  it.each(NOTHING.map((name, at) => [at, name] as const))('is shown by its id in its row of the list and in the sentence of the voice that reads: name %i', async (_at, name) => {
+    told(['cartesia'])
+    answers.cartesia = () => json({ voices: [voice('made_alto', 'Alto of Tarn'), voice('made_mute', name, 'fr-FR')] })
+    await listed('cartesia')
+    expect(options().map((one) => one.textContent)).toEqual([`${FIRST_VOICE}Alto of Tarn`, 'Alto of Tarnen-GB', 'made_mutefr-FR'])
+    press(options()[2])
+    expect([state('cartesia'), kept.items.get(KEY('cartesia'))]).toEqual([`${SPEECH_READY}. ${READS_WITH} made_mute.`, 'made_mute'])
+  })
+
+  it('is shown by its id after the first row where it is the first voice of the page, and the first row says nothing after it where the page names no first voice', async () => {
+    told(['cartesia'])
+    answers.cartesia = () => json({ voices: [voice('made_mute', signs(0x200b)), voice('made_bass', 'Bass of Wick')] })
+    await listed('cartesia')
+    expect(options()[0].textContent).toBe(`${FIRST_VOICE}made_mute`)
+    answers.cartesia = () => json({ voices: [voice('made_mute', ''), voice('made_bass', 'Bass of Wick')] })
+    press(lister('cartesia')!)
+    await until(() => options()[0]?.textContent === FIRST_VOICE)
+    expect(options().map((one) => one.textContent)).toEqual([FIRST_VOICE, 'made_muteen-GB', 'Bass of Wicken-GB'])
+  })
+
+  it('stays to its letter where it draws: a name of symbols alone is no id', async () => {
+    const symbols = signs(0x266a, 0x2605)
+    told(['cartesia'])
+    answers.cartesia = () => json({ voices: [voice('made_note', symbols)] })
+    await listed('cartesia')
+    press(options()[1])
+    expect([options().map((one) => one.textContent), state('cartesia')]).toEqual([[`${FIRST_VOICE}${symbols}`, `${symbols}en-GB`], `${SPEECH_READY}. ${READS_WITH} ${symbols}.`])
   })
 })

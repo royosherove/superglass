@@ -16,11 +16,13 @@ import type { SpeechService, SpeechServiceId } from './words'
  * of the row asks no page. The list of the services is never asked. A line is one request that holds the
  * service, the voice and the text, and nothing else, under a hand of its own name (./server.ts): the server
  * reads one line at a time under a name. Settings asks one page of the voices of a service at a press of its
- * own, and sends no line. No word that the server answers for a line is shown or kept: the page is told a
- * voice, that the server has no such service (its 404 for a page of voices), that the service does not have
- * the chosen voice (its 404 for a line that bore one), or that it failed. Of a page of voices the ids, names
- * and languages are read, bounded. No request follows a redirect: an answer that sends the page elsewhere is
- * a fault. A page of voices is read under the bound of bytes of a sound: a longer one is ended and is a fault.
+ * own, and at a press of "Hear it" sends one line: a sentence of the app with the voice that it names. No word
+ * that the server answers for a line is shown or kept: the page is told a voice, that the server has no such
+ * service (its 404 for a page of voices), that the service does not have the chosen voice (its 404 for a line
+ * that bore one), that it was asked too often (its 429 for a line of Settings), or that it failed. Of a page
+ * of voices the ids, names and languages are read, bounded. No request follows a redirect: an answer that
+ * sends the page elsewhere is a fault. A page of voices is read under the bound of bytes of a sound: a longer
+ * one is ended and is a fault.
  */
 
 const VOICES = '/api/voice/voices'
@@ -87,6 +89,12 @@ async function firstVoice(fetch: Fetch, provider: SpeechServiceId): Promise<{ vo
   }
 }
 
+/** A voice that Settings hears: what speaks with it, and whether the server answered its last line that it was asked too often. */
+export interface VoiceHeard {
+  speaker: Speaker
+  often(): boolean
+}
+
 export interface ServiceDoor {
   /** Inside a press of the row of this service (the first, where none is named): has the sound of the page ready, and resolves to the voice that reads. */
   speaker(provider?: SpeechServiceId): Promise<Speaker | 'none' | 'failed'>
@@ -94,6 +102,8 @@ export interface ServiceDoor {
   voiceGone(): SpeechService | null
   /** For Settings, inside a press there: one page of the voices of this service. It sends no text. */
   voicesPage(provider: SpeechServiceId, signal?: AbortSignal): Promise<VoicesPage>
+  /** For Settings, inside a press there: has the sound of the page ready and answers this voice of this service, made at the press and kept nowhere; `failed` where the id is none. It asks no page of voices and reads no kept choice. */
+  heard(provider: SpeechServiceId, voice: unknown): VoiceHeard | 'failed'
 }
 
 /** `kept`: the voice that a person chose for a service, read at each press; a door that is handed none reads with the first voice always. */
@@ -102,11 +112,11 @@ export function serviceDoor({ fetch, sounder, kept }: { fetch: Fetch; sounder: P
   const firsts = new Map<SpeechServiceId, Speaker>()
   let gone: SpeechServiceId | null = null
 
-  /** A voice of a service: each line is one request. Of the answer to a line with a chosen voice the door reads the status, and no word. */
-  const voiceOf = (provider: SpeechServiceId, voice: string, chosen: boolean): Speaker => {
+  /** A voice of a service: each line is one request. Of the answer to a line the door reads the status, where it is handed what reads it, and no word. */
+  const voiceOf = (provider: SpeechServiceId, voice: string, answered?: (status: number) => void): Speaker => {
     const ask = async (text: string, signal: AbortSignal): Promise<Response> => {
       const answer = await fetch(ALOUD, { ...ASKED, method: 'POST', signal, headers: { 'Content-Type': 'application/json', ...sayingHand('aloud') }, body: JSON.stringify({ provider, voice, text }) })
-      if (chosen && answer.status === 404) gone = provider
+      answered?.(answer.status)
       return answer
     }
     return fetchedVoice({ ask, sounder })
@@ -118,12 +128,16 @@ export function serviceDoor({ fetch, sounder, kept }: { fetch: Fetch; sounder: P
       gone = null
       const chosen = kept?.(provider)
       // Made at the press and kept nowhere: the next press reads the choice anew.
-      if (isVoiceId(chosen)) return voiceOf(provider, chosen, true)
+      if (isVoiceId(chosen)) {
+        return voiceOf(provider, chosen, (status) => {
+          if (status === 404) gone = provider
+        })
+      }
       const before = firsts.get(provider)
       if (before !== undefined) return before
       const first = await firstVoice(fetch, provider)
       if (typeof first === 'string') return first
-      const voice = voiceOf(provider, first.voice, false)
+      const voice = voiceOf(provider, first.voice)
       firsts.set(provider, voice)
       return voice
     },
@@ -142,6 +156,15 @@ export function serviceDoor({ fetch, sounder, kept }: { fetch: Fetch; sounder: P
       } catch {
         return 'failed'
       }
+    },
+    heard(provider, voice) {
+      if (!isVoiceId(voice)) return 'failed'
+      sounder.ready()
+      let often = false
+      const speaker = voiceOf(provider, voice, (status) => {
+        often = status === 429
+      })
+      return { speaker, often: () => often }
     },
   }
 }

@@ -329,9 +329,12 @@ folder is yours alone.
   With the key for Cartesia the same goes to `api.cartesia.ai`, or to the address
   `SUPERGLASS_CARTESIA_URL` names: that server, or a port of this computer.
   Each service is sent its own key and never the key of the other.
-  A line that holds one of these two keys, exactly as the server was started with it, is not sent to a speech service.
+  A line that holds one of these two keys, exactly as the server was started with it and where the key has
+  eight characters or more, is not sent to a speech service.
   A line of the text
-  that looks like a secret is left out first; that check is a help, not a promise. The app's page sends an answer
+  that looks like a secret is left out first; that check is a help, not a promise.
+  A voice whose id holds one of the two keys in the same way is refused, and nothing is sent.
+  The app's page sends an answer
   only when you run “Have ElevenLabs read the last answer” or “Have Cartesia read the last answer” from the
   list of commands, for that one answer:
   its first two sentences, never by itself, only for an answer that you asked for yourself in this browser
@@ -349,6 +352,9 @@ folder is yours alone.
   in Settings: no agent, no drawing and no address of a page sets it, and it does not change which service an
   answer is sent to.
   Listing the voices of a service in Settings asks that service alone, with its own key and no text.
+  **Hear it**, under that list, sends one fixed sentence of the app and the id of the marked voice to that
+  service alone, with its own key, only at a press. It counts as one of the thirty lines that the server
+  takes in a minute.
   When the page loads it asks its own server which services it was handed; the server answers from what it
   was started with and asks no service, so nothing is sent to a speech service before a press.
   Cartesia may keep the text and the sound unless your organisation has switched on Zero Data Retention.

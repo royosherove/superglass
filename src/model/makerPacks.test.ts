@@ -3,6 +3,7 @@ import { MAKER_SHAPES } from '../testing/makerPacks'
 import { contrast, inkFor } from './colors'
 import { BACKGROUNDS, conceptById, CONCEPTS, createDocument, createNode, runsLike, SHIPPED_PACKS } from './defaults'
 import { resolveNodeFactory } from './factory'
+import { parseDocument } from './validate'
 
 /** How a new shape of a concept runs on a new drawing. */
 function runOf(concept: string) {
@@ -66,5 +67,14 @@ describe('the shapes of a cloud maker’s services', () => {
     const colours = packs.map((pack) => [...new Set(pack.shapes.map((shape) => conceptById(shape.id)!.style!.fill!))])
     for (const [at, own] of colours.entries()) expect(own, packs[at].id).toHaveLength(1)
     expect(new Set(colours.flat()).size).toBe(packs.length)
+  })
+
+  it('a drawing written with the id of a service of the fourth set of Azure as the concept of a shape opens with its one shape, under that concept, with its label', () => {
+    const doc = createDocument()
+    const node = createNode({ concept: 'service', layerId: doc.groundLayerId })
+    doc.nodes[node.id] = { ...node, concept: 'azure-monitor', label: 'Harbour watch' }
+    const again = parseDocument(JSON.parse(JSON.stringify(doc)))
+    expect(Object.keys(again.doc.nodes)).toHaveLength(1)
+    expect([again.doc.nodes[node.id].concept, again.doc.nodes[node.id].label, again.warnings]).toEqual(['azure-monitor', 'Harbour watch', []])
   })
 })

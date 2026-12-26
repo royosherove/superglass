@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Azure services has seven more shapes, forty-one in all: Entra ID, Managed Identities, Monitor,
+  Application Insights, Log Analytics, Foundry and Machine Learning. Type "/" and a name such as Azure
+  Monitor, or open the Library by pack. Typing fou, foun or found now leads to Microsoft Foundry, and
+  in the Library analytics leads to Azure Log Analytics. add-shape takes a name such as Azure Log
+  Analytics. The shapes are our own drawings.
+- Settings, Agent, Connections: under an open list of voices of a speech service, Hear it lets you
+  hear the voice that is marked. A press sends that service one fixed sentence of the app with that
+  voice, and a second press stops it.
 - An agent or a script can give the canvas a gradient: `setSettings` takes two colours and a direction
   (`backgroundFrom`, `backgroundTo`, `backgroundDirection`), and `"backgroundTo": null` takes the gradient
   off again. It works through the API, the MCP tool `apply_ops` and `superglass apply`. Under the looks Dark

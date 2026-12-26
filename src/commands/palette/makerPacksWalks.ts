@@ -97,15 +97,21 @@ const VPN_GATEWAY = ['vpn g', 'vpn ga', 'vpn gat', 'vpn gate', 'vpn gatew', 'vpn
 const PRIVATE_L = `private l: ${c('cloud-virtual-network')} -> ${c('azure-private-link')}`
 /** ON THE WAY TO “private link”, where AWS PrivateLink led, found by its begun name and letters inside it; the whole label leads to AWS PrivateLink as before. */
 const PRIVATE_LI = `private li: ${c('aws-privatelink')} -> ${c('azure-private-link')}`
+/** ON THE WAY TO “entra id”, where AWS Partner Central led, found by letters inside a word. */
+const ENTRA = ['entra', 'entra i'].map((typed) => `${typed}: ${c('aws-partner-central')} -> ${c('azure-entra-id')}`)
+/** ON THE WAY TO “foundry”, where Amazon Nova led, found by a begun word of its hint; “fo” leads as it did. */
+const FOU = ['fou', 'foun'].map((typed) => `${typed}: ${c('aws-nova')} -> ${c('azure-foundry')}`)
+/** ON THE WAY TO “foundry”, where AWS Continuum web app led, found by a word of its hint. */
+const FOUND = `found: ${c('aws-continuum-web-app')} -> ${c('azure-foundry')}`
 /** ON THE WAY TO “application gateway”, where AWS Application Auto Scaling led, found by its begun name; “app” and every typing from “appli” on lead as they did. */
 const APPL = `appl: ${c('aws-application-auto-scaling')} -> ${c('azure-application-gateway')}`
 
 /** What is said of each list, opened by “/” or by any other door: the typings that lead to a shape of a maker's pack where another row led, each with what led. */
 const SAID_OF: Record<string, readonly string[]> = {
-  'full B0': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DATABASE_FOR_P, DDO, DN, KU, KUBERNETES_EN, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN, WORKERS, WORKERS_A],
-  'full BASIC': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DATABASE_FOR_P_IN_BASIC, DDO, DN, LOAD_BA, ...LOAD_BALANCER, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN],
-  'lean B0': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DATABASE_FOR_P, DDO, DN, KU, KUBERNETES_EN, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN, WORKERS, WORKERS_A],
-  'lean BASIC': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DATABASE_FOR_P, DDO, DN, KUBERNETES_EN, LOAD_BA, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN, WORKERS, WORKERS_A],
+  'full B0': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DATABASE_FOR_P, DDO, DN, ...ENTRA, ...FOU, FOUND, KU, KUBERNETES_EN, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN, WORKERS, WORKERS_A],
+  'full BASIC': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DATABASE_FOR_P_IN_BASIC, DDO, DN, ...ENTRA, ...FOU, FOUND, LOAD_BA, ...LOAD_BALANCER, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN],
+  'lean B0': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DATABASE_FOR_P, DDO, DN, ...ENTRA, ...FOU, FOUND, KU, KUBERNETES_EN, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN, WORKERS, WORKERS_A],
+  'lean BASIC': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DATABASE_FOR_P, DDO, DN, ...ENTRA, ...FOU, FOUND, KUBERNETES_EN, LOAD_BA, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN, WORKERS, WORKERS_A],
 }
 
 /** The command that each of these words leads to, typed whole, in every list, opened by “/” and by any other door. */
@@ -277,7 +283,6 @@ const STILL_LEADS: Record<string, string> = {
   analytics: c('aws-opensearch-service'),
   wide: c('aws-keyspaces'),
   row: 'file.examples',
-  found: c('aws-continuum-web-app'),
   its: 'select.byName',
   any: 'select.byName',
   size: 'settings.drawingTextSizes',
@@ -296,6 +301,26 @@ const STILL_LEADS: Record<string, string> = {
   'file shares': c('aws-fsx-for-wfs'),
   'relational database': c('aws-aurora'),
   'wide-column': c('aws-keyspaces'),
+  monitor: c('monitor'),
+  monitoring: c('monitoring'),
+  search: 'select.byName',
+  identity: c('identity'),
+  role: c('identity-parts-role'),
+  permission: c('identity-parts-permission'),
+  factory: 'factory.interface.factory',
+  pipelines: c('azure-pipelines'),
+  learning: c('self-learning-loop'),
+  insights: c('aws-supply-chain'),
+  log: c('audit-log'),
+  logs: c('monitoring'),
+  workspace: c('sandbox'),
+  metrics: c('monitoring'),
+  directory: c('folder'),
+  agents: 'agent.chat',
+  tools: 'layer.sheetOutline',
+  documents: c('context-graph'),
+  schedule: c('schedule'),
+  queries: c('aws-athena'),
 }
 /**
  * The same for the words that lead with another row in a list of Basic than in the other lists: in the classic UI's list (`fullBasic`) and, where it
@@ -335,6 +360,8 @@ const STILL_LEADS_BY_LIST: Record<string, { fullBasic: string | null; leanBasic?
   'data flow': { fullBasic: 'flow.toggle', leanBasic: 'flow.toggle', elsewhere: 'flow.liveFeed' },
   'data fl': { fullBasic: 'flow.toggle', leanBasic: 'flow.toggle', elsewhere: 'flow.liveFeed' },
   flow: { fullBasic: 'flow.toggle', leanBasic: 'flow.toggle', elsewhere: 'flow.liveFeed' },
+  openai: { fullBasic: c('codex-cli'), elsewhere: c('aws-bedrock-openai') },
+  alerts: { fullBasic: c('aws-chatbot'), elsewhere: c('monitoring') },
 }
 /** The same for the typings that lead with another row after “/” than by any other door: what leads after “/” in every list, and by any other door in the lists of Basic (`inBasic`) and in the other lists. “data f” is on the way to the commands of the data flow. */
 const STILL_LEADS_BY_DOOR: Record<string, { afterSlash: string; inBasic: string; elsewhere: string }> = {
@@ -343,6 +370,7 @@ const STILL_LEADS_BY_DOOR: Record<string, { afterSlash: string; inBasic: string;
   key: { afterSlash: c('data-parts-key'), inBasic: 'help.singleKeys', elsewhere: 'help.singleKeys' },
   group: { afterSlash: c('identity-parts-group'), inBasic: 'view.bundles', elsewhere: 'view.bundles' },
   column: { afterSlash: c('data-parts-column'), inBasic: 'arrange.shapes.right', elsewhere: 'arrange.shapes.right' },
+  token: { afterSlash: c('identity-parts-token'), inBasic: 'insert.artwork', elsewhere: 'insert.artwork' },
 }
 
 /*
@@ -364,6 +392,7 @@ export const LATER_SETS: readonly ReadonlySet<string>[] = [
   'azure-virtual-machines', // the second set of Azure services
   'azure-managed-redis', // its third set: events and networks
   'gcp-app-engine', // the second set of Google Cloud services
+  'azure-entra-id', // the fourth set of Azure services: identity, monitoring and AI
 ].map((first) => setThatBeginsWith(first))
 /** Whether a shape came after the set at this place: such a shape is left out of what stood before that set came. */
 export const cameAfterSet = (at: number) => (shape: string): boolean => LATER_SETS.slice(at + 1).some((set) => set.has(shape))
@@ -412,15 +441,15 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     // The third set of Azure services: each of these is on the way to the name of one of its shapes. “azure lo” above is on the way to Azure Logic Apps and
     // “azure eve” to Azure Event Hubs. “azure vi” led to Azure Service Bus, then to Azure Virtual Machines: from there to “azure virtual ne” Azure Virtual
     // Network leads, and “azure virtual m” leads to Azure Virtual Machines as before. Azure Disk Storage led for “azure managed” by a word of its hint.
-    'azure-api-management': ['azure m', 'azure ma', 'azure man', 'azure mana', 'azure manag', 'azure manage'],
+    'azure-api-management': ['azure ma', 'azure man', 'azure mana', 'azure manag', 'azure manage'],
     'azure-disk-storage': ['azure managed', 'azure managed r', 'azure managed re'],
-    'azure-virtual-machines': ['azure vi', 'azure vir', 'azure virt', 'azure virtu', 'azure virtua', 'azure virtual', 'azure virtual n', 'azure virtual ne'],
+    'azure-virtual-machines': ['azure mac', 'azure mach', 'azure machi', 'azure machin', 'azure vi', 'azure vir', 'azure virt', 'azure virtu', 'azure virtua', 'azure virtual', 'azure virtual n', 'azure virtual ne'],
     // On the way to “event grid”, where Google Cloud Run functions led, found by two begun words of its hint.
     'gcp-cloud-run-functions': ['event gr'],
     // “azure database” begins the names of the two databases of the second set, where Azure SQL Database led by two words of its name. The walk makes its
     // list without the shapes of Data platforms: with them, Azure SQL Database keeps “azure da”, “azure dat” and “azure data” (./stepsAside.ts).
     'azure-sql-database': ['azure da', 'azure dat', 'azure data', 'azure datab', 'azure databa', 'azure databas', 'azure database', 'azure database for', 'azure q'],
-    'azure-cosmos-db': ['azure database for m'],
+    'azure-cosmos-db': ['azure database for m', 'azure mo'],
     // On the way to “database for postgresql”, where Cloudflare Hyperdrive led once it had come; from “cloud hy” on it is on the way to “cloud hyperdisk”.
     'cloudflare-hyperdrive': ['cloud hy', 'cloud hyp', 'cloud hype', 'cloud hyper', 'cloud hyperd', 'database for p'],
     // The second set of Google Cloud services: each of these is on the way to the name of one of its shapes. “cloud all” is on the way to “cloud alloydb” and
@@ -433,6 +462,13 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     'gcp-cloud-storage': ['google cloud fil', 'google cloud file', 'google cloud files'],
     'gcp-compute-engine': ['google cloud m'],
     'gcp-pubsub': ['google cloud me'],
+    // The fourth set of Azure services: each of these is on the way to the name of one of its shapes. “azure m” led to Azure API Management, then to Azure
+    // Managed Redis, and leads to Azure Monitor, as “azure mo” does; “azure mac” is on the way to Azure Machine Learning, “azure managed i” to Azure Managed
+    // Identities, “azure application i” to Azure Application Insights and “azure log” to Azure Log Analytics.
+    'azure-application-gateway': ['azure application i', 'azure application in', 'azure application ins'],
+    'azure-logic-apps': ['azure log', 'azure log a', 'azure log an'],
+    'azure-managed-redis': ['azure m', 'azure managed i'],
+    'azure-virtual-machine-scale-sets': ['azure machine', 'azure machine l', 'azure machine le'],
   },
   // In the two lists of Basic alone, on the way to “load balancer”: Azure Load Balancer, a shape of a pack that came later, leads.
   inBasicToo: { 'cloudflare-load-balancing': ['load ba'] },
@@ -475,7 +511,7 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     'cloudflare-workflows': ['cloudflare e'],
     'cloudflare-images': ['cloudflare i'],
     // On the way to “management”, a word of the label Bot Management: the shape of the earlier section leads among those that are found alike.
-    'azure-api-management': ['azure m', 'azure ma', 'managem', 'manageme', 'managemen', 'management'],
+    'azure-api-management': ['azure m', 'azure ma', 'azure man', 'azure mana', 'azure manag', 'azure manage', 'managem', 'manageme', 'managemen', 'management'],
     // On the way to “cloud firestore”: Cloudflare Network Firewall, of the earlier section, is found by the same two begun words.
     'gcp-firestore': ['cloud fir', 'cloud fire'],
     // Cloudflare DDoS Protection led for “cloud sto” once it had come, and Azure Functions for “run functions”.
@@ -496,7 +532,7 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     // those that are found alike.
     'azure-app-service': ['azure ap', 'azure app'],
     'azure-disk-storage': ['azure managed', 'managed'],
-    'azure-files': ['azure fi'],
+    'azure-files': ['azure fi', 'azure mo'],
     'gcp-cloud-run-functions': ['event g'],
     // The second set of Google Cloud services: each of these is on the way to the name of one of its shapes, and so are “cloud ap”, “cloud dat” and
     // “google cloud a” above. Google Cloud Batch stands in Flow, whose section comes before that of the older shapes of the pack.
@@ -506,6 +542,15 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     'gcp-cloud-sql': ['google cloud da', 'google cloud dat', 'google cloud data'],
     'gcp-cloud-storage': ['google cloud fil', 'google cloud file', 'google cloud files'],
     'gcp-pubsub': ['google cloud me'],
+    // The fourth set of Azure services: each of these is on the way to a name or a label of one of its shapes, and so is “managed”, a word of the label
+    // Managed Identities. Azure Managed Identities stands in Access and safety, Azure Monitor and Azure Log Analytics in CI/CD, Azure Application Insights in
+    // Tools and Azure Machine Learning in Models, whose sections come before those of the older shapes of the pack.
+    'azure-application-gateway': ['azure appl', 'azure appli', 'azure applic', 'azure applica', 'azure applicat', 'azure applicati', 'azure applicatio', 'azure application', 'azure application i'],
+    'azure-kubernetes-service': ['azure mac', 'azure mach', 'azure machi', 'azure machin', 'azure machine'],
+    'azure-logic-apps': ['azure log an'],
+    'azure-managed-redis': ['azure managed', 'azure managed i', 'managed', 'managed i'],
+    'azure-virtual-machine-scale-sets': ['azure machine l'],
+    'azure-virtual-machines': ['azure m', 'azure ma', 'azure mac', 'azure mach', 'azure machi', 'azure machin', 'azure machine'],
   },
 }
 /** What led, of a maker's pack alone, with its typings in the order of the letters, each once: what several sets moved is said as one. */

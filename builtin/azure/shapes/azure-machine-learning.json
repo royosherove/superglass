@@ -1,0 +1,9 @@
+{
+  "name": "Azure Machine Learning",
+  "label": "Machine Learning",
+  "hint": "Trains machine-learning models on Azure and deploys them",
+  "like": "inference-endpoint",
+  "glyph": "test-tubes",
+  "style": { "fill": "#0078ae" },
+  "order": 5250
+}

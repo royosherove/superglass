@@ -201,7 +201,8 @@ const STILL_LEADS_IN_THE_LIBRARY: Record<string, string> = {
   spreads: 'net-load-balancer',
   regions: 'azure-cosmos-db',
   stays: 'cloudflare-hyperdrive',
-  analytics: 'data-warehouse',
+  // “analytics” is a whole word of the label of Azure Log Analytics; Data warehouse, which led, says the word in its hint alone.
+  analytics: 'azure-log-analytics',
   // “column” is the whole name of the shape Column of the pack "Data parts", which came later: no service of a maker leads for it.
   column: 'data-parts-column',
   row: 'table',
@@ -224,6 +225,28 @@ const STILL_LEADS_IN_THE_LIBRARY: Record<string, string> = {
   'in-memory cache': 'cache',
   'file shares': 'azure-files',
   'relational database': 'azure-sql-database',
+  monitor: 'monitor',
+  monitoring: 'monitoring',
+  search: 'rag-db',
+  identity: 'identity',
+  role: 'identity-parts-role',
+  token: 'identity-parts-token',
+  permission: 'identity-parts-permission',
+  openai: 'chatgpt-desktop',
+  factory: 'factory-engineer',
+  pipelines: 'azure-pipelines',
+  learning: 'self-learning-loop',
+  log: 'audit-log',
+  logs: 'traces',
+  workspace: 'sandbox',
+  metrics: 'monitoring',
+  alerts: 'monitoring',
+  directory: 'folder',
+  agents: 'spawn-sub-agents',
+  tools: 'strands-harness-sdk',
+  documents: 'context-graph',
+  schedule: 'schedule',
+  queries: 'gcp-bigquery',
 }
 
 describe('the Library with the shapes of a cloud maker’s services', () => {

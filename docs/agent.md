@@ -193,8 +193,9 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   With your own key for Cartesia, the row “Have Cartesia read the last answer” does the same with Cartesia.
   Settings, under **Agent**, the part **Connections** lists both services where your server says which it
   was started with: each is Ready or names the variable to set, and **List voices** shows the voices of one
-  that is ready. A voice that you choose there is kept in this browser, and the command of that service
-  reads with it in place of the first voice.
+  that is ready. Under the open list, **Hear it** has that service say one sentence of the app in the voice
+  that is marked, and a second press stops it. A voice that you choose there is kept in this browser, and
+  the command of that service reads with it in place of the first voice.
 - **A sign over the diagram while the agent works.** At the bottom right of the diagram a small sign says
   “Agent at work” and counts the time, even when the Agent tab is hidden or the side panel is closed. When
   the agent is done, the sign says “Agent is done” for four seconds, then goes away. If the agent fails,

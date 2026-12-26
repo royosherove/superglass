@@ -1,0 +1,9 @@
+{
+  "name": "Azure Monitor",
+  "label": "Monitor",
+  "hint": "Metrics, logs and alerts gathered from everything that runs on Azure",
+  "like": "monitoring",
+  "glyph": "thermometer",
+  "style": { "fill": "#0078ae" },
+  "order": 5190
+}

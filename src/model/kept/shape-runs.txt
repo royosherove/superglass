@@ -460,6 +460,13 @@ identity-parts-group {"role":"none","takes":0.2,"varies":0.3}
 text-blocks-title {"role":"none","takes":0.2,"varies":0.3}
 text-blocks-code-block {"role":"none","takes":0.2,"varies":0.3}
 text-blocks-terminal {"role":"none","takes":0.2,"varies":0.3}
+azure-entra-id {"outcomes":{"allowed":0.97,"denied":0.03}}
+azure-managed-identities {"outcomes":{"allowed":0.97,"denied":0.03}}
+azure-monitor {"workers":4,"takes":120,"varies":0.4}
+azure-application-insights {"by":"system"}
+azure-log-analytics {"workers":4,"takes":120,"varies":0.4}
+azure-foundry {"by":"system","workers":8,"takes":6,"varies":0.5,"cost":0.03,"tokens":4000}
+azure-machine-learning {"by":"system","workers":8,"takes":6,"varies":0.5,"cost":0.03,"tokens":4000}
 aws-bedrock-agents {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
 aws-bedrock-knowledge-bases {"by":"system","takes":0.3,"varies":0.3}
 aws-bedrock-guardrails {"outcomes":{"allowed":0.98,"denied":0.02},"catches":0.2}

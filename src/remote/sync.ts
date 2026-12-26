@@ -17,6 +17,7 @@ import { placeInWorkspace } from '../persistence/documents'
 import { repairNote } from '../persistence/notify'
 import { forgetWorkspaceDiagram, listWorkspaceDiagram, noteWorkspaceDiagram } from '../persistence/opened'
 import { isHeldByWorkspace, workspaceHolds } from '../persistence/replace'
+import { runsTriedInAll } from '../factory/begunByAList'
 import { useRun } from '../factory/runStore'
 import { takeIsShown } from '../record/takeSession'
 import { playbackIsAnimating } from '../factory/stage'
@@ -28,6 +29,7 @@ import { agentsNews, agentsNewsLost } from '../ui/agentSign/news'
 import { workspaceBehind } from '../ui/docTabs/behind'
 import { useDocTabs } from '../ui/docTabs/store'
 import { listed } from '../ui/wrap/words'
+import { betweenLists } from './betweenLists'
 import { GLIDE_MAX_SHAPES, GLIDE_MS, glideFrame, movedShapes, openAlong, settled } from './glide'
 import { FREE_HAND, handNow, shapeInHand, stageInHand, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
@@ -515,6 +517,8 @@ class Session {
   private handAwaited = false
   /** How many lists of view actions arrived and are not applied to their end yet. */
   private listsInWork = 0
+  /** The rest behind a list during which a run was tried, with what the stream brought meanwhile (./betweenLists.ts). */
+  private readonly between = betweenLists()
 
   /** Leave the stage as it is when it already shows this document (a tab attached to a diagram it just saved). */
   private readonly keep: boolean
@@ -979,7 +983,9 @@ class Session {
       this.reportView()
       sayTabsBehind(events)
     })
-    events.addEventListener('ui', (event) => {
+    /** A list, a live event and a change are heard in their turn: what arrives during a rest between two lists is laid aside and heard behind it, in its order. */
+    const inItsTurn = (type: string, hears: (event: Event) => void): void => events.addEventListener(type, (event) => this.between.arrives(() => hears(event)))
+    inItsTurn('ui', (event) => {
       let actions: unknown
       let diagram: unknown
       let request: number | undefined
@@ -1004,6 +1010,8 @@ class Session {
       if (dropped !== null) return this.answer(request, { did: list.map(() => dropped) })
       const behind = this.handAwaited ? ' (waited behind an earlier request)' : ''
       this.listsInWork++
+      /** The tries of a run when the list was carried out; null where it was not. */
+      let triedBefore: number | null = null
       // One after another, and after any change that was announced before them: they may be about shapes it adds.
       this.actions = this.actions
         .then(async () => {
@@ -1015,6 +1023,7 @@ class Session {
           // Actions sent for a diagram this tab does not have on its stage: go there first, or they mean nothing.
           if (hand.free && (typeof diagram === 'string' || diagram === null) && !(await showDiagram(diagram))) return this.answer(request, { did: list.map(() => 'dropped: that diagram cannot be shown here') })
           // As one request: what the list opened is said once, after its last action (5.6).
+          triedBefore = runsTriedInAll()
           const applied = await applyAndTell(list, hand)
           void this.answerDone(request, applied.map((one) => one.did + behind))
           // A list that asked for no report may have moved the camera all the same: what the tab shows is told when it rests.
@@ -1023,15 +1032,18 @@ class Session {
         .catch((error: unknown) => {
           console.error('A view action from the server could not be applied', error)
         })
+        // Behind a list during which a run was tried the page draws before it takes the next thing of its stream. The answer of the list is on its way and is not held by it.
+        .then(() => (triedBefore !== null && runsTriedInAll() !== triedBefore ? this.between.rest() : undefined))
         .finally(() => {
           this.listsInWork--
+          this.between.hearOn()
         })
     })
     // Live events an agent or a script sent through the server (./live.ts): in their turn on the same chain.
-    events.addEventListener('live', (event) => {
+    inItsTurn('live', (event) => {
       this.actions = liveFromServer((event as MessageEvent<string>).data, this.actions, () => this.reloading)
     })
-    events.addEventListener('change', (event) => {
+    inItsTurn('change', (event) => {
       const change = JSON.parse((event as MessageEvent<string>).data) as { kind: string; revision: number; by: string }
       if (change.kind === 'deleted') {
         this.detach(`"${this.id}" was deleted from the workspace. It stays open here.`)
@@ -1358,6 +1370,7 @@ class Session {
     this.retry = null
     this.events?.close()
     this.events = null
+    this.between.end()
     agentsNewsLost()
     for (const stop of this.stops.splice(0)) stop()
   }

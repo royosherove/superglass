@@ -1,0 +1,9 @@
+{
+  "name": "Azure Managed Identities",
+  "label": "Managed Identities",
+  "hint": "An identity for a service on Azure, so that it needs no secret to reach another",
+  "like": "access-policy",
+  "glyph": "hand-helping",
+  "style": { "fill": "#0078ae" },
+  "order": 5180
+}

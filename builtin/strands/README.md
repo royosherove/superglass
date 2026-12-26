@@ -24,8 +24,9 @@ in a Strands Shell. A Strands Decider routes and scores work. Strands Evals chec
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)). No shape of this pack starts work: add one that does, such as Trigger (`trigger`) of
   the pack [Triggers](../triggers/README.md), and connect it to the shape that works first.
 - An agent here usually goes with: Memory (`long-term-memory`), Sandbox (`sandbox`), a trigger (`trigger`), Model (`model`), Tools (`mcp-server`).
-- Packs with shapes of the same categories: [Context](../context/README.md), [Decisions](../decisions/README.md), [Extensions](../extensions/README.md),
-  [Harnesses](../harnesses/README.md), [Kiro](../kiro/README.md), [Tests](../tests/README.md), [Tools](../tools/README.md).
+- Packs with shapes of the same categories: [Azure services](../azure/README.md), [Context](../context/README.md), [Decisions](../decisions/README.md),
+  [Extensions](../extensions/README.md), [Harnesses](../harnesses/README.md), [Kiro](../kiro/README.md), [Tests](../tests/README.md),
+  [Tools](../tools/README.md).
 - A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 
