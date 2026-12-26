@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- An agent or a script can now say how the name of one shape is shown, whatever the drawing says
+  for the other shapes: `"labelMode": "flat"` or `"billboard"` in the `style` of the shape, by
+  `addShape`, `updateShape` and `updateWhere`, and `null` gives the shape back to the drawing. It
+  works in a batch of operations, by the tools of the MCP server and by `superglass apply`. The
+  outline of the diagram says `name floats` or `name lies flat` on the line of such a shape.
+- A new Title from the pack Text blocks stands up and faces you in 3D, so its words read from
+  every side. A Title that is already on a drawing stays flat. To lay a Title down, select it
+  and run "Label: Lie flat" from the list of commands; "Label: Face the camera" stands one up.
+  Not yet: a Title is as small on the screen as the camera is far away, and a 3D model file
+  draws every Title lying flat.
 - An agent can read whether the moving lines on your page are held, without turning anything:
   `get_view`, `superglass view <diagram>` and the view of a diagram over the API say it last in the
   line `Switches of the page:`, again after every turn. The API and `superglass view <diagram> --json`

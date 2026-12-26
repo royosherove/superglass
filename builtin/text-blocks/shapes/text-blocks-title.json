@@ -4,7 +4,7 @@
   "group": "Architecture",
   "kind": "text",
   "plain": true,
-  "style": { "font": "mono", "fontSize": 28 },
+  "style": { "font": "mono", "fontSize": 28, "labelMode": "billboard" },
   "size": { "width": 480, "depth": 60 },
   "words": "heading headline blocks",
   "run": { "role": "none" },

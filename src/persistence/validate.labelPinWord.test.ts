@@ -218,12 +218,11 @@ describe('the word for the name of a shape and the look of a drawing', () => {
 })
 
 describe('the word for the name of a shape and the shapes of a pack', () => {
-  it('is no word of the file of a shape of a pack: the file is read, the word is said and left out', () => {
+  it('is a word of the file of a shape of a pack: the file is read, the word is kept and nothing is left out', () => {
     const file = { name: 'Sorter', hint: 'Sends each parcel to its gate', group: 'Gates', kind: 'box', style: { fill: '#8e47ff', [WORD]: 'billboard' } }
     const taken = readShape('sorter', JSON.stringify(file), { kinds: ['box'], groups: ['Gates'], hasGlyph: () => false })
     if (!taken.ok) throw new Error(`The file was refused: ${taken.faults.join(' ')}`)
-    expect(taken.shape.style).toEqual({ fill: '#8e47ff' })
-    expect(taken.left).toHaveLength(1)
-    expect(taken.left[0]).toContain(`style.${WORD}`)
+    expect(taken.shape.style).toEqual({ fill: '#8e47ff', [WORD]: 'billboard' })
+    expect(taken.left).toEqual([])
   })
 })

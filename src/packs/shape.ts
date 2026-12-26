@@ -4,7 +4,7 @@ import { cutTo, jsonOf, oneLine } from '../model/line'
 import { RUN_FIELDS } from '../model/runRow'
 import type { OutcomesRule, RunSaid } from '../model/runRow'
 import { SIM_FIELDS } from '../model/simRow'
-import type { Color, NodeSim, ShapeDash, ShapeFont, Size3 } from '../model/types'
+import type { Color, LabelMode, NodeSim, ShapeDash, ShapeFont, Size3 } from '../model/types'
 import { NAME } from '../name.mjs'
 
 /**
@@ -65,7 +65,7 @@ export interface ShapeSaid<Kind extends string, Group extends string> {
   /** The name under a new shape: the file's `label`, or its name where it gives none. */
   label: string
   hint: string
-  style?: { fill?: Color; stroke?: Color; dash?: ShapeDash; font?: ShapeFont; opacity?: number; strokeWidth?: number; fontSize?: number; bold?: boolean }
+  style?: { fill?: Color; stroke?: Color; dash?: ShapeDash; font?: ShapeFont; opacity?: number; strokeWidth?: number; fontSize?: number; bold?: boolean; labelMode?: LabelMode }
   size?: Partial<Size3>
   /** The settings of its data flow in which it differs from any other shape. */
   sim?: Partial<NodeSim>
@@ -113,7 +113,14 @@ const STYLE_FONTS: readonly ShapeFont[] = ['mono']
  * here a second time because this reader loads nothing of the model. A case holds the two equal.
  */
 const FONT_OUTLINES: readonly string[] = ['text', 'note']
-const STYLE: readonly string[] = [...STYLE_COLOURS, 'dash', 'font', ...Object.keys(STYLE_NUMBERS), 'bold']
+/**
+ * How a style can say that the name of its shape is shown: lying on the shape, or standing over it and facing
+ * the reader in 3D. Left out, the name is shown as the drawing shows its names. The list is `LABEL_MODES` of
+ * ../model/choices, written here a second time because this reader loads nothing of the model. A case holds the
+ * two equal.
+ */
+const STYLE_LABEL_MODES: readonly LabelMode[] = ['flat', 'billboard']
+const STYLE: readonly string[] = [...STYLE_COLOURS, 'dash', 'font', ...Object.keys(STYLE_NUMBERS), 'bold', 'labelMode']
 const AWS: readonly string[] = ['category', 'short']
 const SIDES = ['width', 'depth', 'height'] as const
 const COLOUR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
@@ -190,6 +197,13 @@ function fontOf(value: unknown, kind: string | undefined, faults: string[], left
   return undefined
 }
 
+/** How the name of the shape is shown, where the style says it: a word of the list, on every outline. */
+function labelModeOf(value: unknown, faults: string[]): LabelMode | undefined {
+  const mode = STYLE_LABEL_MODES.find((one) => one === value)
+  if (mode === undefined && value !== undefined) faults.push(`"style.labelMode" must be ${STYLE_LABEL_MODES.map((one) => `"${one}"`).join(' or ')}; it is ${describe(value)}.`)
+  return mode
+}
+
 /** The style the file says, for a shape of the outline `kind`. */
 function styleOf(raw: Raw, kind: string | undefined, faults: string[], left: string[]): ShapeSaid<string, string>['style'] {
   const value = objectOf(raw, 'style', '{ "fill": "#8e47ff" }', faults)
@@ -215,6 +229,8 @@ function styleOf(raw: Raw, kind: string | undefined, faults: string[], left: str
   }
   if (typeof bold === 'boolean') style.bold = bold
   else if (bold !== undefined) faults.push(`"style.bold" must be true or false; it is ${describe(bold)}.`)
+  const labelMode = labelModeOf(own(value, 'labelMode'), faults)
+  if (labelMode !== undefined) style.labelMode = labelMode
   left.push(...unknownIn(value, STYLE, 'style.'))
   return style
 }

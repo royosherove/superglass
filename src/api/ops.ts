@@ -46,7 +46,7 @@ import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { sankeyOrder } from '../geometry/sankeyOrder'
 import { withBarsInHand, withSankeysSettled } from '../geometry/sankeySettle'
 import { glyphIds, hasGlyph } from '../glyphs'
-import { keepFont, keepIconMode, layFillRun, lookLinesAtEnd, movementLinesAtEnd, noteMovement, present, readCorner, readFillRun, readFont, readGlow, readIconMode, readMovement, readRadius, sayCameInLook, sayCornerKept, sayFontWraps, sayRadiusKept } from '../look/fields'
+import { keepFont, keepIconMode, layFillRun, lookLinesAtEnd, movementLinesAtEnd, noteMovement, present, readCorner, readFillRun, readFont, readGlow, readIconMode, readLabelMode, readMovement, readRadius, sayCameInLook, sayCornerKept, sayFontWraps, sayRadiusKept } from '../look/fields'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
 import { batchHand, began, beginsAgain, handWins, laidIntoLook } from '../look/hand'
 import type { BatchHand } from '../look/hand'
@@ -372,6 +372,8 @@ export interface ShapeStyleInput {
   opacity?: number
   /** "cut" cuts the corners of a box, a rounded box or a zone straight, as wide as its radius; "round" or null gives round corners back. Any other shape keeps the word. */
   corner?: 'cut' | 'round' | null
+  /** How the name of this one shape is shown, whatever the drawing says for the others: "flat" lies on the shape, "billboard" floats and faces the reader; null gives the shape back to the label mode of the drawing. */
+  labelMode?: LabelMode | null
 }
 
 export interface ConnectorStyleInput {
@@ -2417,6 +2419,7 @@ function readShapeStyle(f: Fields | undefined, fail: Fail): Partial<NodeStyle> |
   readGlow(f, style)
   readRadius(f, style)
   readCorner(f, style)
+  readLabelMode(f, style)
   f.finish()
   return style
 }

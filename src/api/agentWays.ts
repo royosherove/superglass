@@ -22,7 +22,7 @@ export const PERSON_REASONS = {
 export type PersonReason = keyof typeof PERSON_REASONS
 
 /** What a command with no way for an agent waits for, in one word; `unplanned` where nothing is planned for it. */
-export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'open' | 'fromPhase' | 'labelMode' | 'unplanned'
+export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'open' | 'fromPhase' | 'unplanned'
 
 /**
  * The way of one command: an operation of apply_ops, an action on the person's view, a tool of the MCP server
@@ -870,6 +870,11 @@ const WAYS: AgentWayTable['ways'] = {
   'look.icons.made': { op: 'updateShape' },
   'look.icons.mono.all': { op: 'updateWhere' },
   'look.icons.made.all': { op: 'updateWhere' },
+  // How the name of one shape is shown, whatever the drawing says: style.labelMode, and null for as the drawing has it; over the whole drawing by updateWhere.
+  'look.label.billboard': { op: 'updateShape' },
+  'look.label.flat': { op: 'updateShape' },
+  'look.label.drawing': { op: 'updateShape' },
+  'look.label.drawing.all': { op: 'updateWhere' },
   // The look of the whole drawing, and how far the rest steps back while a step is lit, are settings of the drawing: "palette" and "dimLevel".
   'look.drawing.dark': { op: 'setSettings' },
   'look.drawing.neon': { op: 'setSettings' },
@@ -993,11 +998,6 @@ const OWED: AgentWayTable['owed'] = {
   'deliver.case': 'open',
   // Plays a recorded request on the stage: no action plays one.
   'aws.playRecorded': 'unplanned',
-  // How the name of one shape is shown, whatever the drawing says, is written by hand alone: no operation writes it.
-  'look.label.billboard': 'labelMode',
-  'look.label.flat': 'labelMode',
-  'look.label.drawing': 'labelMode',
-  'look.label.drawing.all': 'labelMode',
 }
 
 const FAMILIES: AgentWayTable['families'] = ['insert.concept.', 'theme.', 'help.tutorial.', 'factory.view.', 'sankey.bend.']

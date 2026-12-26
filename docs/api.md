@@ -1021,6 +1021,10 @@ or `0` takes it off;
 `radius`; `"round"` or `null` gives round corners back; a plain box with no `radius` stays square and any other
 kind of shape keeps the word, and the answer says so:
 `{ "op": "updateShape", "shape": "n1", "style": { "radius": 24, "corner": "cut" } }`;
+`labelMode`, `"flat"` or `"billboard"`: how the name of this one shape is shown, whatever the `labelMode` of the
+diagram says for the others: flat lies on the shape, billboard floats above it and faces the reader; `null`
+takes the word off and the shape follows the diagram again:
+`{ "op": "updateShape", "shape": "n1", "style": { "labelMode": "billboard" } }`;
 `markColor`, the colour of the mark drawn on the shape, which is the sign of an icon tile or a picture's own
 drawing, as the toolbar's "Mark colour" sets it: a colour, `"auto"` for the ink that reads on the fill, `null`
 for the picture's own colours; on a shape with no mark it is left out and a warning says so; `get_diagram`
@@ -1186,7 +1190,7 @@ Leave the placing to `"auto"` and finish the batch with `layout`: that is the ea
 notes alone; `null` makes the note plain again, and is nothing to any other shape; `label` alone never changes
 it, so a note that reads as Markdown stays one; a note that becomes a shape that is no sticky note does not
 keep the word, and the answer says so), `artSvg`, `kind`, `concept`, `position` (`x` and /
-or `z`), `size`, `style` (as in [`addShape`](#addshape); `"glow": null` or `0` takes a glow off; `"radius": null` or `0` takes a corner radius off; `"corner": "round"` or `null` gives round corners back;
+or `z`), `size`, `style` (as in [`addShape`](#addshape); `"glow": null` or `0` takes a glow off; `"radius": null` or `0` takes a corner radius off; `"corner": "round"` or `null` gives round corners back; `"labelMode": null` gives the name of the shape back to the label mode of the diagram;
 on a shape that has a gradient `fillTo` alone keeps
 the first colour, and `fillFrom` or `fillDirection` alone changes where it starts or which way it runs: on a
 shape with no gradient those two are refused; `"fillTo": null` makes the shape one colour again, its first;
@@ -1303,6 +1307,7 @@ connectors: `label`, `means`, `routing`, `fromSide`, `toSide`, `fromOffset`, `to
 `animate` in `style` makes the line of every connector that matches move or stand, as [`connect`](#connect) takes it.
 `radius` in `style` lays one corner radius on every shape that matches; `null` or `0` takes it off.
 `"corner": "cut"` in `style` cuts the corners of every box, rounded box and zone that matches; `"round"` or `null` rounds them again.
+`labelMode` in `style` says how the name of every shape that matches is shown, `"flat"` or `"billboard"`; `null` takes the word off, and with `"shapes": {}` and `"everywhere": true` every name of the document follows its diagram again.
 
 `"everywhere": true` applies the rule in the main diagram and every sub-diagram at once (a layer or zone named in
 the rule then simply matches nothing where it does not exist); otherwise it works in one diagram, the main one or
@@ -3580,7 +3585,7 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
 - A shape line: `id "label" [concept, kind] at x,z`, then `label as markdown` for a sticky note that reads as
   Markdown, then only what differs from a fresh shape of its sort:
   `size WxDxH`, `fill #rrggbb`, `outline colour`, `outline width`, `text colour`, `text size`, `bold` or
-  `not bold`, `italic`, `opacity`, `glow` and `corner radius` where one was set, `corners cut` where the style says that the corners are cut, `dashed` or `dotted` for an outline in dashes or in dots, `lift`, `rotated`, `locked`, `state "<word>"` for a shape that has a state, `account id "<id>"` for a shape that keeps an account id, `in group <group id>` (a
+  `not bold`, `italic`, `opacity`, `glow` and `corner radius` where one was set, `name floats` or `name lies flat` where the shape says how its own name is shown, `corners cut` where the style says that the corners are cut, `dashed` or `dotted` for an outline in dashes or in dots, `lift`, `rotated`, `locked`, `state "<word>"` for a shape that has a state, `account id "<id>"` for a shape that keeps an account id, `in group <group id>` (a
   shape that is in a group says so on its line: `in group u1`), `explodes into <sub-diagram id>`,
   `marks what leaves it (#rrggbb, icon <glyph>, form <form>)` for a shape with a mark,
   `data flow (role source, rate 2)` with the fields of the shape's own data flow that were set and are not the
@@ -3652,6 +3657,7 @@ brackets after it.
 | a saved view | `camera at` (`position`), `looks at` (`target`), `orthographic` (`projection`), `zoom` | `saveView` |
 
 A line that says `dashed` or `dotted`, of a shape or of a connector, has that word as the `dash` of its `style`.
+A line of a shape that says `name floats` or `name lies flat` has `"billboard"` or `"flat"` as the `labelMode` of its `style`, whatever the diagram says for the other shapes: send `"labelMode": null` in its `style` and the name follows the diagram again.
 A line of a shape that says `corners cut` tells that the `corner` of the `style` of the shape says cut in the drawing file: a box, a rounded box or a zone that has a corner radius is drawn with its corners cut straight instead of round, and no other shape draws a cut.
 A line of a connector that says `movement march` has dashes that travel while the drawing is open in the app, and one that says `movement pulse` has a glow that breathes: send `"animate": "march"` in its `style` to make a dashed or dotted line move, `"animate": "pulse"` to make the glow of a glowing line breathe, and `"still"` or `null` to stop it; a solid line that says `march` and a line with no glow that says `pulse` keep the word and stand still.
 

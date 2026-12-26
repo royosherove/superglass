@@ -1,6 +1,6 @@
 import { artworkFor } from '../art/registry'
 import { cornerRadius } from '../geometry/outline'
-import { DRAWING_LOOKS, SHAPE_FONTS } from '../model/choices'
+import { DRAWING_LOOKS, LABEL_MODES, SHAPE_FONTS } from '../model/choices'
 import { PALETTE } from '../model/defaults'
 import type { Swatch } from '../model/defaults'
 import { FILL_DIRECTIONS, FILL_RUN_WORDS, shapeFillRun, withFillChosen, withFillRun, withoutFillRun } from '../model/fillRun'
@@ -119,6 +119,21 @@ export function readCorner(f: WrittenCorner, style: SaysCorner): void {
   const refusal = `"${f.path('corner')}" must be "${CUT_CORNER}", "${ROUND}" or null.`
   const corner = f.isNull('corner') ? ROUND : f.taken('corner', (sent) => (sent === CUT_CORNER || sent === ROUND ? sent : undefined), refusal)
   if (corner !== undefined) style.corner = withCorner<SaysCorner>({}, corner).corner
+}
+
+/**
+ * How the name of one shape is shown as an operation writes it, whatever the drawing says for the others: one of
+ * the two words of the model, laid as it is written, also where the drawing says the same. null gives the shape
+ * back to the setting of the drawing, and is written as `undefined` as the corner "round" is. Anything else is
+ * no value: refused by one sentence that names the field and shows nothing of what was sent.
+ */
+export function readLabelMode(f: WrittenCorner, style: Pick<NodeStyle, 'labelMode'>): void {
+  const refusal = `"${f.path('labelMode')}" must be ${LABEL_MODES.map((mode) => `"${mode}"`).join(', ')} or null.`
+  if (f.isNull('labelMode')) style.labelMode = undefined
+  else {
+    const mode = f.taken('labelMode', (sent) => LABEL_MODES.find((one) => one === sent), refusal)
+    if (mode !== undefined) style.labelMode = mode
+  }
 }
 
 /** The word of an operation that takes the movement of a line away. No style keeps it: a line with no word stands. */

@@ -538,6 +538,9 @@ Notes on a few of them:
   says to stop that server and start it again. The same holds for `phase`.
 - **`labels` of `screenshot_diagram`** says how shape names and zone titles are drawn in 3D. `"flat"` lays every
   one on the drawing as the diagram has it, also the name of a shape whose `style` sets its own `labelMode`.
+  A shape gets its own by `"style": { "labelMode": "flat" }` or `"billboard"`: in the style of a shape of
+  `add_shapes`, in `set.style` of `update_where`, or by `apply_ops`; `null` in `update_where` or `apply_ops`
+  takes it off.
   `"document"` on a diagram whose labels are flat does the same, unless a shape that is shown sets
   `"labelMode": "billboard"` for itself: that name stands on a tag, and the readable copies stay. Where every
   name lies there is no

@@ -15,6 +15,7 @@ import { groupWordByShape } from '../model/group'
 import { HOME_LOOP_COLORS, homeLoopsOf } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { meaningOf } from '../model/lineMeaning'
+import { labelFloats } from '../model/labelFloats'
 import { sheetMark } from '../model/layerSheet'
 import { storeyPlaces } from '../model/storey'
 import { shapeIn } from '../model/neighbours'
@@ -443,6 +444,8 @@ function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, i
   if (node.style.dash !== undefined) parts.push(node.style.dash)
   // A picture that names no concept is made as its kind is, not as a plain box: its looks are held against that.
   parts.push(...shapeLooks(doc, node.style, node.kind === 'art' && concept === undefined ? createNode({ kind: 'art', layerId: node.layerId }).style : fresh.style))
+  // How the name of this one shape is shown where its style says so (style.labelMode): absent, as the drawing has it.
+  if (node.style.labelMode !== undefined) parts.push(labelFloats(doc, node) ? 'name floats' : 'name lies flat')
   parts.push(...fileLooks(node.style))
   if (node.lift !== 0) parts.push(`lift ${number(node.lift)}`)
   if (node.rotation !== 0) parts.push(`rotated ${number(node.rotation)}`)

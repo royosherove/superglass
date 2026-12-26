@@ -23,7 +23,7 @@ describe('the table of ways: a burst, one piece of work and the route of a story
     expect(Object.keys(AGENT_WAYS.owed).filter((id) => id.startsWith('run.luck.'))).toEqual([])
   })
 
-  it('leaves 23 rows owed', () => {
-    expect(Object.keys(AGENT_WAYS.owed)).toHaveLength(23)
+  it('leaves 19 rows owed', () => {
+    expect(Object.keys(AGENT_WAYS.owed)).toHaveLength(19)
   })
 })

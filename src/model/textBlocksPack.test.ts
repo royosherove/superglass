@@ -19,6 +19,7 @@ import { cloudMakers } from './cloudMakers'
 import { conceptById, conceptLook, CONCEPTS, createDocument, createNode, KINDS, SHIPPED_PACKS } from './defaults'
 import type { ConceptSpec } from './defaults'
 import { resolveNodeFactory } from './factory'
+import { labelFloats } from './labelFloats'
 import { newShapeTextSize } from './textSize'
 import { restyleNode } from './themes'
 import { parseDocument, serializeDocument } from './validate'
@@ -33,8 +34,8 @@ import { parseDocument, serializeDocument } from './validate'
 const ID = 'text-blocks-title'
 /** The pack in its own order. */
 const ALL = [ID, 'text-blocks-code-block', 'text-blocks-terminal']
-/** What a new Title is on a drawing, whatever the icon set: a text, with the font, the size of its letters and its room. */
-const LAID = { kind: 'text', label: 'Title', size: { width: 480, depth: 60 }, style: { font: 'mono', fontSize: 28 } }
+/** What a new Title is on a drawing, whatever the icon set: a text, with the font, the size of its letters and its room, whose words stand and face the reader in 3D. */
+const LAID = { kind: 'text', label: 'Title', size: { width: 480, depth: 60 }, style: { font: 'mono', fontSize: 28, labelMode: 'billboard' } }
 const concept = (id: string): ConceptSpec => conceptById(id)!
 const pack = () => SHIPPED_PACKS.find((taken) => taken.id === 'text-blocks')
 const files = () => shippedPacks().find((taken) => taken.id === 'text-blocks')?.shapes ?? []
@@ -70,11 +71,11 @@ describe('the first shape of the pack "Text blocks"', () => {
     expect(CONCEPTS.filter((spec) => spec.group === 'Architecture' && !cameLater(spec.id) && !cloudMakers().some((maker) => maker.shapes.some((one) => one.id === spec.id))).map((spec) => spec.id).slice(-3)).toEqual(ALL)
   })
 
-  it('says in its file the outline of a text, plain, the font mono at 28 in a room of 480 by 60 and a run of the role none; no colour, sign, likeness or label', () => {
+  it('says in its file the outline of a text, plain, the font mono at 28 in a room of 480 by 60, words that stand and a run of the role none; no colour, sign, likeness or label', () => {
     const said = JSON.parse(files().find((file) => file.id === ID)!.text) as Record<string, unknown>
-    expect(said).toMatchObject({ name: 'Title', kind: 'text', plain: true, style: { font: 'mono', fontSize: 28 }, size: { width: 480, depth: 60 }, run: { role: 'none' }, order: 5140 })
+    expect(said).toMatchObject({ name: 'Title', kind: 'text', plain: true, style: { font: 'mono', fontSize: 28, labelMode: 'billboard' }, size: { width: 480, depth: 60 }, run: { role: 'none' }, order: 5140 })
     expect(Object.keys(said).filter((key) => ['like', 'glyph', 'label', 'sim', 'aws'].includes(key))).toEqual([])
-    expect(Object.keys(said.style as object).sort()).toEqual(['font', 'fontSize'])
+    expect(Object.keys(said.style as object).sort()).toEqual(['font', 'fontSize', 'labelMode'])
   })
 
   it('says a hint of one sentence that fits with its name under a lit tile of the Library, and no word of the hint a second time in its words', () => {
@@ -105,6 +106,32 @@ describe('a new Title on a drawing', () => {
       expect(node, theme).toMatchObject({ ...LAID, concept: ID })
       expect(node.artSvg ?? node.art, theme).toBeUndefined()
     }
+  })
+
+  it('stands and faces the reader in 3D on a drawing whose names lie, and keeps the word through its file', () => {
+    const drawn = applyOps(createDocument('The quay of a made-up boat hire'), [{ op: 'addShape', concept: ID } as never]).doc
+    const [title] = Object.values(drawn.nodes)
+    expect([drawn.settings.labelMode, title.style.labelMode, labelFloats(drawn, title)]).toEqual(['flat', 'billboard', true])
+    const opened = parseDocument(JSON.parse(serializeDocument(drawn)))
+    expect([opened.repairs, opened.doc.nodes[title.id].style.labelMode]).toEqual([0, 'billboard'])
+  })
+
+  it('lies where its shape says flat, as the row that lays a name down writes it', () => {
+    const drawing = createDocument()
+    const title = createNode({ concept: ID, layerId: drawing.layers[0].id })
+    expect(labelFloats(drawing, { style: { ...title.style, labelMode: 'flat' } })).toBe(false)
+  })
+
+  it('lies as before where the file of a drawing says no word for it: nothing is filled in from its entry, and the file is written back letter for letter', () => {
+    const drawn = applyOps(createDocument('The quay of a made-up boat hire'), [{ op: 'addShape', concept: ID } as never]).doc
+    const [title] = Object.values(drawn.nodes)
+    const { labelMode: _stands, ...lying } = title.style
+    const ofToday = serializeDocument({ ...drawn, nodes: { [title.id]: { ...title, style: lying } } })
+    expect(ofToday).not.toContain('labelMode": "billboard')
+    const opened = parseDocument(JSON.parse(ofToday))
+    const again = opened.doc.nodes[title.id]
+    expect([opened.repairs, again.concept, again.style.labelMode, labelFloats(opened.doc, again)]).toEqual([0, ID, undefined, false])
+    expect(serializeDocument(opened.doc)).toBe(ofToday)
   })
 
   it('wears the colours of a plain Text: its file says none, so its ink follows the canvas', () => {
@@ -225,7 +252,8 @@ describe('what was there before the pack "Text blocks"', () => {
     const opened = parseDocument(JSON.parse(serializeDocument(drawn.doc)))
     expect(opened.repairs).toBe(0)
     expect(opened.doc.nodes.title).toEqual(drawn.doc.nodes.title)
-    expect(opened.doc.nodes.title).toMatchObject({ ...LAID, id: 'title' })
+    expect(opened.doc.nodes.title).toMatchObject({ ...LAID, style: { font: 'mono', fontSize: 28 }, id: 'title' })
+    expect(opened.doc.nodes.title.style.labelMode).toBeUndefined()
     expect(opened.doc.nodes.title.concept).toBeUndefined()
   })
 

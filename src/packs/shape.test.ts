@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { PACK_LIMITS } from '../extend/packs/manifest'
+import { LABEL_MODES } from '../model/choices'
 import { isShapeId, readShape, shapeOfSaid } from './shape'
 import type { ShapeLists } from './shape'
 
@@ -409,6 +410,57 @@ describe('the font that a shape\'s file says under its style', () => {
       order: undefined,
       left: ['Ignored the unknown property "font".'],
     })
+  })
+})
+
+describe('how the name of a shape is shown, as its file says under its style', () => {
+  const mustBe = (value: string): string => `"style.labelMode" must be "flat" or "billboard"; it is ${value}.`
+
+  it.each([...LABEL_MODES])('is read as %s on every outline, and nothing is left', (labelMode) => {
+    for (const kind of LISTS.kinds) {
+      expect(readShape('router', textOf({ ...ROUTER, kind, style: { labelMode, bold: true } }), LISTS), kind).toEqual({
+        ok: true,
+        shape: { id: 'router', ...ROUTER, kind, label: 'Router', style: { labelMode, bold: true } },
+        order: undefined,
+        left: [],
+      })
+    }
+  })
+
+  it('is no word of a shape whose file says none', () => {
+    expect(taken({ ...ROUTER, style: { bold: true } }).shape.style).toEqual({ bold: true })
+  })
+
+  it('names in its refusal the words that a drawing can say, each once and in their order', () => {
+    expect(faultsOf({ ...ROUTER, style: { labelMode: 'upright' } })).toEqual([`"style.labelMode" must be ${LABEL_MODES.map((mode) => `"${mode}"`).join(' or ')}; it is "upright".`])
+  })
+
+  it.each<[string, unknown, string]>([
+    ['another word', 'upright', '"upright"'],
+    ['the word with a capital', 'Billboard', '"Billboard"'],
+    ['a space after the word', 'flat ', '"flat "'],
+    ['the empty text', '', '""'],
+    ['a number', 7, '7'],
+    ['true', true, 'true'],
+    ['a list that holds the word', ['billboard'], 'a list'],
+    ['an object', { billboard: true }, 'an object'],
+    ['null', null, 'empty (null)'],
+    ['a word that every object has: constructor', 'constructor', '"constructor"'],
+    ['a word that every object has: __proto__', '__proto__', '"__proto__"'],
+  ])('gives no shape for %s', (_what, labelMode, value) => {
+    expect(faultsOf({ ...ROUTER, style: { labelMode } })).toEqual([mustBe(value)])
+  })
+
+  it('says 40 letters at the most of a value of 100,000', () => {
+    const faults = faultsOf({ ...ROUTER, style: { labelMode: 'q'.repeat(100_000) } })
+    expect(faults).toHaveLength(1)
+    expect(faults[0].split('q').length - 1).toBe(40)
+    expect(faults[0].length).toBeLessThan(120)
+  })
+
+  it('is a property nobody knows where it stands beside the style and not under it', () => {
+    expect(taken({ ...ROUTER, labelMode: 'billboard' })).toMatchObject({ shape: { id: 'router' }, left: ['Ignored the unknown property "labelMode".'] })
+    expect(taken({ ...ROUTER, labelMode: 'billboard' }).shape.style).toBeUndefined()
   })
 })
 

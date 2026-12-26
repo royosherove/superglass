@@ -15,8 +15,8 @@ const SHELLS = [
   { name: 'the classic UI', shell: 'full' },
 ]
 const CONCEPT = 'text-blocks-title'
-/** A new Title as it lands, whatever the icon set of the drawing. */
-const LANDED = { concept: CONCEPT, label: 'Title', kind: 'text', art: undefined, font: 'mono', fontSize: 28, width: 480, depth: 60 }
+/** A new Title as it lands, whatever the icon set of the drawing: its words stand and face the reader in 3D. */
+const LANDED = { concept: CONCEPT, label: 'Title', kind: 'text', art: undefined, font: 'mono', fontSize: 28, labelMode: 'billboard', width: 480, depth: 60 }
 const SETS = ['classic', 'tiles', 'schematic']
 /** The two blocks of several lines: what is typed after "/", the row that is lit, the row under it where an older shape stands there, and the note that lands. */
 const BLOCKS = [
@@ -74,7 +74,7 @@ async function landed(page: Page, place: number) {
   await page.keyboard.press('Escape')
   return page.evaluate((nodeId) => {
     const node = window.__app.useDoc.getState().doc.nodes[nodeId]
-    return { concept: node.concept, label: node.label, kind: node.kind, art: node.art, font: node.style.font, fontSize: node.style.fontSize, width: node.size.width, depth: node.size.depth }
+    return { concept: node.concept, label: node.label, kind: node.kind, art: node.art, font: node.style.font, fontSize: node.style.fontSize, labelMode: node.style.labelMode, width: node.size.width, depth: node.size.depth }
   }, id)
 }
 
@@ -117,6 +117,27 @@ for (const { name, shell } of SHELLS) {
     })
   }
 }
+
+test('AI factory, the simple UI: the row that faces the camera is ticked for a new Title, and "Label: Lie flat" of the list of commands lays its words down in one step', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&mode=2d&shell=lean')
+  await takeByTyping(page)
+  const id = await landedId(page, 0)
+  await page.keyboard.press('Escape')
+  const said = () => page.evaluate((nodeId) => window.__app.useDoc.getState().doc.nodes[nodeId].style.labelMode ?? null, id)
+  const ticked = (command: string) => page.evaluate((asked) => window.__app.allCommands().find((one: { id: string }) => one.id === asked).checked() as boolean, command)
+  const steps = () => page.evaluate(() => window.__app.useDoc.getState().past.length)
+  await page.evaluate((nodeId) => window.__app.useUI.getState().select({ nodeIds: [nodeId], edgeIds: [] }), id)
+  expect([await said(), await ticked('look.label.billboard'), await ticked('look.label.flat')]).toEqual(['billboard', true, false])
+  const before = await steps()
+  await page.keyboard.press('ControlOrMeta+K')
+  await expect(page.getByRole('combobox', { name: 'Find a command' })).toBeFocused()
+  await page.keyboard.type('label lie flat')
+  await expect(page.locator('.palette__row[aria-selected="true"]')).toContainText('Label: Lie flat')
+  await page.keyboard.press('Enter')
+  await expect.poll(said).toBe('flat')
+  expect([await steps(), await ticked('look.label.billboard'), await ticked('look.label.flat')]).toEqual([before + 1, false, true])
+  expect(errors).toEqual([])
+})
 
 test('AI factory, the simple UI: three lines typed into a new Code block, the second begun with four blanks, are kept to the letter', async ({ page }) => {
   const errors = await openApp(page, 'sample=tiny&mode=2d&shell=lean')
