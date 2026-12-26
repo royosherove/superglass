@@ -3,6 +3,7 @@ import { sentHeader } from '../api/wire.mjs'
 import type { ArchDocument } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { recentRows } from '../persistence/recentList'
+import { BETWEEN_READS } from './betweenLists'
 import { useRemote } from './status'
 
 /** What the tests of the page's link to the workspace (sync.ts) are written with. Nothing of the app reads it. */
@@ -103,6 +104,8 @@ export function workspace(diagrams: Record<string, ArchDocument> = {}) {
   }
   const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status })
   Stream.open = []
+  // The clock of the rest between two lists stands still: a row that wants it to move hands its own behind this.
+  BETWEEN_READS.now = () => 0
   vi.stubGlobal('EventSource', Stream)
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     if (server.silent) throw new TypeError('Failed to fetch')

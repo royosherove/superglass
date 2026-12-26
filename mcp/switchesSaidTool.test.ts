@@ -80,19 +80,19 @@ describe('get_view', () => {
 
   it('names what it says of the page in one sentence of 110 letters at the most, the last before its use, in a description of 1,101 at the most', async () => {
     const { description = '' } = await tool('get_view')
-    const sentence = ' It also says how their page stands: dark or light, the signs for waiting work, the spotlight of a talk.'
+    const sentence = ' It also says how their page stands: dark or light, the signs for waiting work, the spotlight, moving lines.'
     expect(description).toContain(`${sentence} Use it when the request says`)
     expect(sentence.length).toBeLessThanOrEqual(110)
     expect(description.length).toBeLessThanOrEqual(1101)
   })
 })
 
-describe('the three arguments of set_view that turn a switch of the page', () => {
+describe('the four arguments of set_view that turn a switch of the page', () => {
   it('each end with one clause of 30 letters at the most that names the tool which says how the switch stands', async () => {
     const properties = (await tool('set_view')).inputSchema.properties as Record<string, { description?: string }>
     const clause = ' get_view says how it stands.'
     expect(clause.length).toBeLessThanOrEqual(30)
-    for (const name of ['theme', 'waits', 'spotlight']) {
+    for (const name of ['theme', 'waits', 'spotlight', 'moving']) {
       expect(properties[name].description?.endsWith(clause), name).toBe(true)
       expect((properties[name].description ?? '').length, name).toBeLessThanOrEqual(300)
     }

@@ -36,7 +36,7 @@ const seen = vi.hoisted(() => ({ restOff: false, tried: (): number => 0, happene
 vi.mock('../factory/begunByAList', async (original) => {
   const real = await original<typeof import('../factory/begunByAList')>()
   seen.tried = real.runsTriedInAll
-  // A page that reads no try owes no rest: the page that a row holds a page with the rest against.
+  // A page that reads no try owes no rest while its clock stands still (./testkit.ts): the page that a row holds a page with the rest against.
   return { ...real, runsTriedInAll: () => (seen.restOff ? 0 : real.runsTriedInAll()) }
 })
 vi.mock('../sim/liveFeed', async (original) => ({
@@ -351,7 +351,7 @@ describe('a list during which no run was tried', () => {
     ['a what-if and a toast by turns', (at) => (at % 2 === 0 ? whatIf(at % 4 === 0 ? THIRD : SLOW) : toast(at))],
   ]
   it.each(FLOODS)(
-    'owes no rest: 200 lists of %s ask for no turn, no frame and no timer of the rest, and the stores are written as on a page with no rest',
+    'owes no rest while the clock of the row stands still: 200 lists of %s ask for no turn, no frame and no timer of the rest, and the stores are written as on a page with no rest',
     async (_, action) => {
       const flood = async (rest: boolean) => {
         const p = await page('at rest', rest)

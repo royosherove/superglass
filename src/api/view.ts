@@ -25,7 +25,7 @@ import { readShapeFilter } from './filterRead'
 import { homeLoopListed, homeLoopPicked, LOOPS_TAKES_ONE, MOST_LOOPS_LISTED, noHomeLoopCalled, noLoopsList } from './homeLoopSaid'
 import { quoted, textSaid } from './labelSaid'
 import { phaseAsked, phaseInHandSaid } from './phases'
-import { SWITCH_STANDS } from './switchStands'
+import { movingReported, SWITCH_STANDS } from './switchStands'
 import type { PhaseStep } from './phases'
 
 /**
@@ -379,9 +379,11 @@ export interface ViewSwitches {
   theme?: UiTheme
   waits?: boolean
   spotlight?: boolean
+  /** The switch as the page says it: true where it lets what moves on the page move, whatever else holds a line of the moment. */
+  moving?: boolean
+  /** No switch: laid by a page that holds every line of it still whatever `moving` says, as it stands when the page reports. It says no cause. Never false. */
+  still?: true
 }
-/** The words of `SWITCH_WORDS` whose switch a page reports, in the order in which a report says them. */
-const SWITCHES_REPORTED = ['theme', 'waits', 'spotlight'] as const satisfies ReadonlyArray<UiSwitch & keyof ViewSwitches>
 /** Whether an action, as it came over the network, asks for a switch of the page: a `view` that carries one of `SWITCH_WORDS`, whatever its value and whatever stands beside it. Every place that treats a switch apart asks here. */
 export function asksSwitch(action: unknown): boolean {
   return isRecord(action) && action.type === 'view' && SWITCH_WORDS.some((word) => action[word] !== undefined)
@@ -695,7 +697,7 @@ export interface ViewState {
   phase?: ID
   /** Beside `phase` alone: the stage shows every phase whatever is in hand, as Bottleneck and Movie do. Absent where the stage shows the drawing as of that phase. */
   everyPhaseDrawn?: true
-  /** How the three switches that a page reports stand (`SWITCHES_REPORTED`): read here, turned by a `view` action. All three also in Basic. Absent from a tab of a build before it. */
+  /** How the four switches of a page stand (`SWITCH_WORDS`), and whether every line of it stands whatever they say: read here, turned by a `view` action. All also in Basic. Absent from a tab of a build before it; a tab of a build before the fourth says three. */
   switches?: ViewSwitches
 }
 
@@ -1688,6 +1690,8 @@ function readSwitches(input: unknown): ViewSwitches | undefined {
     ...(theme === undefined ? {} : { theme }),
     ...(typeof input.waits === 'boolean' ? { waits: input.waits } : {}),
     ...(typeof input.spotlight === 'boolean' ? { spotlight: input.spotlight } : {}),
+    ...(typeof input.moving === 'boolean' ? { moving: input.moving } : {}),
+    ...(input.still === true ? { still: true } : {}),
   }
   return Object.keys(said).length === 0 ? undefined : said
 }
@@ -2063,9 +2067,13 @@ export function describeView(view: ViewState | null, document?: ArchDocument): s
 
 /**
  * How the switches of the page stand, in one line and in the words of the app alone (`SWITCH_STANDS`). The signs
- * for waiting work are of AI factory: a page in Basic says the other two. Undefined where the page said none.
+ * for waiting work are of AI factory: a page in Basic says the others. Undefined where the page said none.
  */
 function switchesLine(view: ViewState): string | undefined {
-  const said = SWITCHES_REPORTED.filter((word) => view.switches?.[word] !== undefined && (word !== 'waits' || view.appMode === 'factory')).map((word) => SWITCH_STANDS[word](view.switches?.[word]))
+  const stand = view.switches ?? {}
+  const said = SWITCH_WORDS.flatMap((word) => {
+    if (word === 'moving') return movingReported(stand) ?? []
+    return stand[word] === undefined || (word === 'waits' && view.appMode !== 'factory') ? [] : SWITCH_STANDS[word](stand[word])
+  })
   return said.length === 0 ? undefined : `Switches of the page: ${said.join('; ')}`
 }

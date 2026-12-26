@@ -2708,7 +2708,9 @@ usual: only the facts are kept.
 A batch may hold several `markIntended`: each counts the shapes and the connectors of the whole document and the
 steps of its scenarios, a step once for each connector that it travels; the first of a batch always runs, and one
 that would take the count of its batch past 40,000 refuses the whole batch, changes nothing and says to send the
-operations before it as one batch, and the rest after it.
+operations before it as one batch, and the rest after it. What a marking reads also counts toward the work of
+one batch: a later marking, or an operation behind a marking, that takes that count past its number is refused
+with the same advice.
 
 It refuses `"diagram"` and every other field.
 
@@ -4630,7 +4632,7 @@ A tab also says what is being watched in the AI factory interface. `view` has:
 | `breakpoints` | only while a shape of the drawing has a breakpoint on that page: `count`, how many shapes have one, and `shapes`, their ids (24 at most), in whichever of its diagrams they are. `text` says them in a line `Breakpoints: on 2 shapes: …`, each id with its label, the first twelve and how many more. Absent with none |
 | `phase` | only while a phase is in hand on that page: its id. `text` says it in a line of its own after `Shown:`, as in `The phase in hand is “Pilot”, phase 2 of 3`, with the name and the place from the drawing; an id that no phase of the drawing has is said in no line, and while the page presents with a phase as its slide in hand the slide says it instead. |
 | `everyPhaseDrawn` | `true`, only beside `phase`, where the stage shows every phase whatever is in hand (Bottleneck, Movie, a view that was added, Basic while it presents); the line of the phase then ends `; the stage shows every phase, not this one alone`. |
-| `switches` | how the three switches of that page stand, read only: `theme` (`"dark"` or `"light"`), `waits` (`true` where the signs for waiting work are drawn) and `spotlight` (`true` where the spotlight while presenting is on). `text` says them in the line that begins `Switches of the page:`, as in `Switches of the page: the page is dark; the signs for waiting work are drawn; the spotlight while presenting is on`. A page in Basic reports all three, and its line leaves the signs out. Absent from a tab of an older build. |
+| `switches` | how the four switches of that page stand, read only: `theme` (`"dark"` or `"light"`), `waits` (`true` where the signs for waiting work are drawn), `spotlight` (`true` where the spotlight while presenting is on) and `moving` (`true` where the page lets its travelling dashes and pulsing glows move, `false` where it holds them still). Beside them `still` is `true`, and never `false`, where the page holds every line still whatever `moving` says: the report says that they stand and not why. A film or a picture that is being made and a movie that plays in the Movie view move the lines, and a report sent then has no `still`; the page reports again when a film or a picture begins and when it ends, and after a movie with its next change. `text` says them in the line that begins `Switches of the page:`, as in `Switches of the page: the page is dark; the signs for waiting work are drawn; the spotlight while presenting is on; the page lets dashes and glows move`; where every line stands the line ends as in `every moving dash and pulsing glow of the page holds still now, and without that the page lets dashes and glows move`. A page in Basic reports all four, and its line leaves the signs out. Absent from a tab of an older build; a tab of a build before `moving` says three. |
 | `toFix` | how many findings will not run or are worth fixing: what the strip counts (ideas are not counted) |
 
 `text` then ends with a line for each. A tab on the example of [Factories and scenarios](#factories-and-scenarios),
@@ -4765,6 +4767,9 @@ A list that holds anything but a `toast` waits, whole and in order, while the pe
 or in any text field, turns or pans the view, or has a dialog or the list of commands open. Nothing of it
 happens until the hand is free: neither the view nor the diagram on the stage changes under it. A list that has
 waited three seconds is dropped whole, never half. What is sent behind a waiting list waits its turn.
+While a page draws between two lists, and while it works through the lists that wait, it keeps 64 lists
+waiting at the most: a list that arrives while 64 wait is dropped whole, and where it asked for a report
+every action of it says `dropped: an earlier request was in work. …`.
 
 A list that holds a `playback` with `speed`, `allWork`, `sendOne`, `route`, `stepOnly` or `luck`, a `raiseLayer`, or a
 `flow` with `burst`, never waits. It is done at once or not at all: where it arrives while the hand is busy or
@@ -4807,7 +4812,7 @@ action that turns a slide to the next, to the one before or to a number: it begi
 An action whose run would be one more is not given it: it answers
 `refused: One list of view actions has the page begin 16 runs at the most, …` where nothing of it was done
 and `done; …` with the same sentence where something else of it was. Send it in a next request.
-To learn how a switch stands, read the view: its report says the three in `switches`
+To learn how a switch stands, read the view: its report says all four in `switches`
 and in the line of its text that begins `Switches of the page:`, for that same page, and reading turns nothing
 and counts as no turn.
 
@@ -4820,7 +4825,8 @@ loaded again, and no diagram is changed. The answer says how the switch stands, 
 or `nothing to do; the page lets dashes and glows move already.` Where the person's system asks for less motion
 every line stands already: both values are refused with that reason, and nothing is changed. This is a switch of
 the page and not the `animate` of a connector, which the operation `updateConnector` sets for good. The report of
-a page (`switches`) says the three and not this one.
+a page (`switches`) says this switch too, as `moving`, and says with `still` where every line stands whatever
+the switch says, with no reason.
 
 The body also takes `"chat"`, a text: the id of the chat whose agent asks. The tool that the server starts for the
 agent of a chat names it. With it, a list that holds `"present": true` is answered 403 with one sentence unless that

@@ -112,11 +112,11 @@ export const NO_PAGE_FOR_WINDOW = 'No page has said what it shows of this diagra
 /** Why a list that opens a window of the app goes to one page, for `onePageSaid`. */
 export const WINDOW_ON_ONE_PAGE = 'a window of the app is opened on one page'
 
-/** What a list that turns a switch of the page of the person is refused with there: one browser keeps the switch. */
+/** What a list that turns a switch of the page of the person is refused with there: the switch is turned on the page that said what it shows. */
 export const NO_PAGE_FOR_SWITCH = 'No page has said what it shows of this diagram, or that page has closed. A switch of the page is turned on one page: read the view first, then send the action again.'
 
 /** Why a list that turns a switch of the page goes to one page, for `onePageSaid`. */
-export const SWITCH_ON_ONE_PAGE = 'a switch of the page is kept by one browser'
+export const SWITCH_ON_ONE_PAGE = 'a switch of the page is turned on one page'
 
 /** What a list that goes to one page is refused with where that page is not there (`none`), and `why` it goes to one for `onePageSaid` (undefined: its own words for a breakpoint). */
 export interface OnePageWords {

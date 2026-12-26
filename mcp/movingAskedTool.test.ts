@@ -106,7 +106,7 @@ describe('set_view that holds what moves on the page of the person, or lets it m
       expect(said.length).toBeGreaterThan(0)
       expect(said.length).toBeLessThanOrEqual(300)
       for (const words of ['Alone in its call', 'true', 'false', 'No drawing is changed', 'no browser keeps it', '"animate"']) expect(said, words).toContain(words)
-      expect(said).not.toContain('get_view')
+      expect(said.endsWith(' get_view says how it stands.')).toBe(true)
     }
   })
 

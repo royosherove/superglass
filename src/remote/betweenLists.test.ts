@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { betweenLists, FRAME_BOUND_MS } from './betweenLists'
+import { BETWEEN_READS, betweenLists, FRAME_BOUND_MS, HELD_BOUND_MS, MOST_LISTS_ASIDE } from './betweenLists'
+import type { BetweenLists } from './betweenLists'
 import { drained, frames, MadeChannel, madeTurnsAndFrames, pageSeen, toTheEnd, turn } from './betweenListsTestkit'
 
 /*
@@ -147,5 +148,125 @@ describe('the end of the session during a rest', () => {
     await toTheEnd()
     await vi.advanceTimersByTimeAsync(10 * FRAME_BOUND_MS)
     expect([heard, MadeChannel.open, frames.waiting.size]).toEqual([[], 0, 0])
+  })
+})
+
+describe('the time that lists take to be carried out', () => {
+  /** The made clock of these rows: it moves by the hand of the row alone, and counts its reads. */
+  const clock = { at: 0, reads: 0 }
+  const pageReads = BETWEEN_READS.now
+  beforeEach(() => {
+    Object.assign(clock, { at: 0, reads: 0 })
+    BETWEEN_READS.now = () => {
+      clock.reads++
+      return clock.at
+    }
+  })
+  afterEach(() => {
+    BETWEEN_READS.now = pageReads
+  })
+  /** A list is carried out and takes `ms`; true where a rest is owed behind it. */
+  const carriedIn = (between: BetweenLists, ms: number, triedARun = false): boolean => {
+    between.begins()
+    clock.at += ms
+    return between.owesRest(triedARun)
+  }
+
+  it('owes a rest behind the list with which the sum passes the bound, and none at the bound itself', () => {
+    const between = betweenLists()
+    expect([carriedIn(between, HELD_BOUND_MS * 0.4), carriedIn(between, HELD_BOUND_MS * 0.6), carriedIn(between, 1)]).toEqual([false, false, true])
+  })
+
+  it('is summed anew behind a rest, whoever owed it', async () => {
+    const between = betweenLists()
+    expect(carriedIn(between, HELD_BOUND_MS, true)).toBe(true)
+    void between.rest()
+    await toTheEnd()
+    expect([carriedIn(between, HELD_BOUND_MS), carriedIn(between, 1)]).toEqual([false, true])
+  })
+
+  it('is summed anew where a list begins later than the bound behind the list before it, and not where it begins at the bound', () => {
+    const between = betweenLists()
+    expect(carriedIn(between, HELD_BOUND_MS)).toBe(false)
+    clock.at += HELD_BOUND_MS + 1
+    expect(carriedIn(between, HELD_BOUND_MS)).toBe(false)
+    clock.at += HELD_BOUND_MS
+    expect(carriedIn(between, 1)).toBe(true)
+  })
+
+  it('owes a rest behind a list during which a run was tried, however short the list', () => {
+    expect(carriedIn(betweenLists(), 0, true)).toBe(true)
+  })
+
+  it('is not counted for a list that never began: the clock is not read and no rest is owed', () => {
+    const between = betweenLists()
+    expect(carriedIn(between, HELD_BOUND_MS)).toBe(false)
+    expect([between.owesRest(false), clock.reads]).toEqual([false, 2])
+    expect(carriedIn(between, 1)).toBe(true)
+  })
+})
+
+describe('the lists that stand aside during a rest', () => {
+  const dropped = (list: number): string => `list ${list} is told that it was dropped`
+  /** A list arrives: what hears it, and what tells its program that it was dropped. */
+  const listArrives = (between: BetweenLists, list: number): void => between.arrives(brings(`list ${list}`), brings(dropped(list)))
+  const lists = (from: number, to: number): string[] => Array.from({ length: to - from + 1 }, (_, at) => `list ${from + at}`)
+
+  it('are the most at the most: a list that arrives while as many stand aside is told at once that it was dropped and is never heard, and the others are heard in their order', async () => {
+    const between = betweenLists()
+    void between.rest()
+    for (let list = 1; list <= MOST_LISTS_ASIDE; list++) listArrives(between, list)
+    expect(heard).toEqual([])
+    listArrives(between, MOST_LISTS_ASIDE + 1)
+    listArrives(between, MOST_LISTS_ASIDE + 2)
+    expect(heard).toEqual([dropped(MOST_LISTS_ASIDE + 1), dropped(MOST_LISTS_ASIDE + 2)])
+    await toTheEnd()
+    between.hearOn()
+    await toTheEnd()
+    expect([heard.slice(2), MadeChannel.open]).toEqual([lists(1, MOST_LISTS_ASIDE), 0])
+  })
+
+  it('are counted alone: a live event and a change that arrive beside them are laid aside and heard in their place', async () => {
+    const between = betweenLists()
+    void between.rest()
+    between.arrives(brings('a live event'))
+    for (let list = 1; list <= MOST_LISTS_ASIDE; list++) listArrives(between, list)
+    between.arrives(brings('a change'))
+    listArrives(between, MOST_LISTS_ASIDE + 1)
+    expect(heard).toEqual([dropped(MOST_LISTS_ASIDE + 1)])
+    await toTheEnd()
+    between.hearOn()
+    await toTheEnd()
+    expect(heard.slice(1)).toEqual(['a live event', ...lists(1, MOST_LISTS_ASIDE), 'a change'])
+  })
+
+  it('leave their place when they are heard: as many lists as were heard find room again, and the next is dropped', async () => {
+    const between = betweenLists()
+    void between.rest()
+    for (let list = 1; list <= MOST_LISTS_ASIDE; list++) listArrives(between, list)
+    await toTheEnd()
+    between.hearOn()
+    await turn()
+    await turn()
+    expect(heard).toEqual(lists(1, 2))
+    void between.rest()
+    listArrives(between, MOST_LISTS_ASIDE + 1)
+    listArrives(between, MOST_LISTS_ASIDE + 2)
+    listArrives(between, MOST_LISTS_ASIDE + 3)
+    expect(heard).toEqual([...lists(1, 2), dropped(MOST_LISTS_ASIDE + 3)])
+    await toTheEnd()
+    between.hearOn()
+    await toTheEnd()
+    expect(heard.slice(3)).toEqual(lists(3, MOST_LISTS_ASIDE + 2))
+  })
+
+  it('end with the session where the most stand aside: none is heard and none is told, and a list that arrives behind the end is heard at once', async () => {
+    const between = betweenLists()
+    void between.rest()
+    for (let list = 1; list <= MOST_LISTS_ASIDE; list++) listArrives(between, list)
+    between.end()
+    listArrives(between, MOST_LISTS_ASIDE + 1)
+    await toTheEnd()
+    expect([heard, MadeChannel.open, frames.waiting.size]).toEqual([[`list ${MOST_LISTS_ASIDE + 1}`], 0, 0])
   })
 })

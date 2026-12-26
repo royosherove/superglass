@@ -10,7 +10,7 @@ import { follow } from './testing/follow'
 import { NO_PAGE_FOR_SWITCH, onePageSaid, onePageWords, SWITCH_ON_ONE_PAGE } from './viewReach'
 
 /**
- * A switch of the page of the person is kept by one browser. A list of view actions that is one switch goes to
+ * A switch of the page of the person is turned on one page. A list of view actions that is one switch goes to
  * the one page whose view the server holds, and is refused in one sentence where the server holds the view of
  * none, beside another action, and beside a named other diagram.
  */
@@ -52,7 +52,7 @@ describe('a list of view actions that turns a switch of the page', () => {
   it('is worded by a branch of its own: the sentence where no page is there, and why the list went to one', () => {
     for (const action of [LIGHT, NO_SIGNS, NO_SPOTLIGHT]) expect(onePageWords(false, [action])).toEqual({ none: NO_PAGE_FOR_SWITCH, why: SWITCH_ON_ONE_PAGE })
     expect(NO_PAGE_FOR_SWITCH).toBe('No page has said what it shows of this diagram, or that page has closed. A switch of the page is turned on one page: read the view first, then send the action again.')
-    expect(onePageSaid(2, SWITCH_ON_ONE_PAGE)).toBe(' 2 pages have it open; a switch of the page is kept by one browser, so this list went to this one alone.')
+    expect(onePageSaid(2, SWITCH_ON_ONE_PAGE)).toBe(' 2 pages have it open; a switch of the page is turned on one page, so this list went to this one alone.')
     expect(onePageWords(false, [IN_3D, { type: 'openDiagram' }]).none).not.toBe(NO_PAGE_FOR_SWITCH)
   })
 

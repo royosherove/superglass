@@ -1,7 +1,7 @@
-import { SWITCH_STANDS } from '../api/switchStands'
+import { LESS_MOTION_STANDS, SWITCH_STANDS } from '../api/switchStands'
 import { DID, refusedBecause, SWITCH_WORDS } from '../api/view'
 import type { UiSwitch, ViewSwitches } from '../api/view'
-import { MOTION_HELD_COMMAND, SYSTEM_REDUCES_MOTION } from '../commands/defs/motionHeldWords'
+import { MOTION_HELD_COMMAND } from '../commands/defs/motionHeldWords'
 import { getCommand } from '../commands/registry'
 import { lessMotionHolds } from '../sim/loopsPlay'
 import { motionIsHeld, useMotionHeld } from '../store/motionHeld'
@@ -21,24 +21,28 @@ import { press } from './speedAsked'
  * (./doneAtOnce.ts): it is done at once or not at all, and the answer says what the page did.
  */
 
-/** How each switch stands, by its word: the three that a page reports, and `moving`, true where what moves on the page may move. */
-type Stands = Required<ViewSwitches> & { moving: boolean }
-
 /**
  * A switch by its word: the command of the person that turns it, how it stands (read from the store of the page
  * that it is handed, or from the store of its own), and whether the browser keeps it. How a sentence says a way
  * that it stands: `SWITCH_STANDS`.
  */
-const SWITCHES: { [Word in UiSwitch]: { command: string; of: (ui: UIState) => Stands[Word]; kept: boolean } } = {
+const SWITCHES: { [Word in UiSwitch]: { command: string; of: (ui: UIState) => NonNullable<ViewSwitches[Word]>; kept: boolean } } = {
   theme: { command: 'view.theme', of: (ui) => ui.theme, kept: true },
   waits: { command: 'factory.waits', of: (ui) => ui.waits, kept: true },
   spotlight: { command: 'factory.present.spotlight', of: (ui) => ui.roomLight, kept: true },
   moving: { command: MOTION_HELD_COMMAND, of: () => !motionIsHeld(), kept: false },
 }
 
-/** How the three switches stand on this page, for its report. It reads the store alone: nothing is pressed, no turn of a program is counted and no rest of a switch begins. */
-export function switchesStand(ui: UIState): Required<ViewSwitches> {
-  return { theme: SWITCHES.theme.of(ui), waits: SWITCHES.waits.of(ui), spotlight: SWITCHES.spotlight.of(ui) }
+/**
+ * How the four switches stand on this page, for its report, and beside them `still` where every line of the
+ * page stands now whatever `moving` says. The report says that standing and no cause: why is said to a program
+ * whose turn of `moving` is refused (`SWITCH_SAID.lessMotion`). The lines move while a film or a picture is made
+ * and while a movie drives: no `still` is laid then. It reads the stores alone: nothing is pressed, no turn of a
+ * program is counted and no rest of a switch begins.
+ */
+export function switchesStand(ui: UIState): ViewSwitches {
+  const stand: ViewSwitches = { theme: SWITCHES.theme.of(ui), waits: SWITCHES.waits.of(ui), spotlight: SWITCHES.spotlight.of(ui), moving: SWITCHES.moving.of(ui) }
+  return lessMotionHolds() ? { ...stand, still: true } : stand
 }
 
 /** Most turns of one switch that a program does on a page until the person presses a key or a button of it: a switch that is turned again and again is a page that flashes. */
@@ -67,7 +71,7 @@ export const SWITCH_SAID = {
   soon: refusedBecause(`This switch was turned a moment ago, and a program turns one switch once in ${SWITCH_REST_MS / 1000} seconds at the most: nothing was changed. Tell the person so; do not try again at once.`),
   most: (title: string): string => refusedBecause(`${MOST_SWITCH_TURNS} turns by a program are the most for one page. Tell the person: their command "${title}" turns it. Do nothing else: no reload, no change to what they made.`),
   /** Of `moving` where the system of the person asks for less motion: the reason that greys their command, whatever is asked. */
-  lessMotion: refusedBecause(`The page of the person says "${SYSTEM_REDUCES_MOTION}": every moving dash and pulsing glow holds still there already, and nothing was changed.`),
+  lessMotion: refusedBecause(`${LESS_MOTION_STANDS} already, and nothing was changed.`),
 } as const
 
 /** How often a program turned each switch since the person last pressed a key or a button of the page, or since the page was loaded. */
@@ -80,9 +84,9 @@ let countsFromPress = false
 useUI.subscribe((ui, was) => {
   for (const word of SWITCH_WORDS) if (SWITCHES[word].of(ui) !== SWITCHES[word].of(was)) turnedAt[word] = SWITCH_READS.now()
 })
-/* The fourth switch has a store of its own, which is written only where the switch turns. */
-useMotionHeld.subscribe(() => {
-  turnedAt.moving = SWITCH_READS.now()
+/* The fourth switch has a store of its own: a write that lays the value that stood is no turn and starts no rest. */
+useMotionHeld.subscribe((now, was) => {
+  if (now.held !== was.held) turnedAt.moving = SWITCH_READS.now()
 })
 
 /** A press of the person puts every count back to nought: the page that they work at is theirs to have turned again. A key or a press that a script made is none of theirs. */

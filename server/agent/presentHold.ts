@@ -70,9 +70,10 @@ export function workRefused(message: string | null, suggested: readonly string[]
 
 /**
  * A SWITCH OF THE PAGE FROM THE AGENT OF A CHAT is held to the same rule: dark or light, the signs for waiting
- * work and the spotlight while presenting are the person's own, and their browser keeps each, so the agent
- * turns one only while it answers a message that the person typed themselves, in the drawing that its chat is
- * about. Each sentence is under 200 letters.
+ * work and the spotlight while presenting are the person's own, and their browser keeps each (what moves on
+ * their page is theirs too, and no browser keeps that one), so the agent turns one only while it answers a
+ * message that the person typed themselves, in the drawing that its chat is about. Each sentence is under 200
+ * letters.
  */
 export const SWITCH_NOT_TYPED = 'Not turned: the agent turns a switch of the page only while it answers a message that the person typed themselves. Do not try again in this turn. Tell the person to ask in a message of their own.'
 

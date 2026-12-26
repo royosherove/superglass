@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- An agent can read whether the moving lines on your page are held, without turning anything:
+  `get_view`, `superglass view <diagram>` and the view of a diagram over the API say it last in the
+  line `Switches of the page:`, again after every turn. The API and `superglass view <diagram> --json`
+  also say it as `moving` in `switches`. Where your page holds every line still whatever the switch
+  says, they say that the lines stand and not why. Nothing new shows in the app.
 - An extension file (a view, a rule and the like) that could be added and that you only copied into the
   `extensions` folder of a workspace yourself now says what to do.
   File, Extensions, `superglass extension list` and the `get_extensions` tool list that file under

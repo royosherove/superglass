@@ -9,7 +9,7 @@ import { MOST_SWITCH_TURNS, SWITCH_READS, SWITCH_REST_MS, SWITCH_SAID } from './
 import { applyAndTell, currentViewState } from './uiActions'
 
 /*
- * How the three switches of the page stand, as the report of the page says them: read from the store of the
+ * How the four switches of the page stand, as the report of the page says them: read from the store of the
  * page, said again after a turn, and read without a turn: reading presses nothing, counts as no turn of a
  * program and starts no clock. Counts, and a clock that a row hands and moves: none waits.
  */
@@ -50,26 +50,26 @@ afterEach(() => {
 })
 
 describe('the report of a page', () => {
-  it('says the three switches as the store of the page holds them', () => {
-    expect(reported()).toEqual({ theme: 'dark', waits: true, spotlight: true })
+  it('says the four switches as the store of the page holds them', () => {
+    expect(reported()).toEqual({ theme: 'dark', waits: true, spotlight: true, moving: true })
     ui().setTheme('light')
     ui().setWaits(false)
     ui().setRoomLight(false)
-    expect(reported()).toEqual({ theme: 'light', waits: false, spotlight: false })
+    expect(reported()).toEqual({ theme: 'light', waits: false, spotlight: false, moving: true })
     expect(describeView(currentViewState())).toContain('Switches of the page: the page is light; the signs for waiting work are hidden; the spotlight while presenting is off')
   })
 
-  it('says all three on a page in Basic, where its line leaves the signs out', () => {
+  it('says all four on a page in Basic, where its line leaves the signs out', () => {
     useUI.setState({ appMode: 'basic' })
-    expect(reported()).toEqual({ theme: 'dark', waits: true, spotlight: true })
+    expect(reported()).toEqual({ theme: 'dark', waits: true, spotlight: true, moving: true })
     expect(describeView(currentViewState())).toContain('Switches of the page: the page is dark; the spotlight while presenting is on')
   })
 
   it('says a switch as it stands after a turn by an action, in the words of the answer of that turn', async () => {
     for (const [action, stands, now] of [
-      [{ type: 'view', theme: 'light' }, 'the page is light', { theme: 'light', waits: true, spotlight: true }],
-      [{ type: 'view', waits: false }, 'the signs for waiting work are hidden', { theme: 'light', waits: false, spotlight: true }],
-      [{ type: 'view', spotlight: false }, 'the spotlight while presenting is off', { theme: 'light', waits: false, spotlight: false }],
+      [{ type: 'view', theme: 'light' }, 'the page is light', { theme: 'light', waits: true, spotlight: true, moving: true }],
+      [{ type: 'view', waits: false }, 'the signs for waiting work are hidden', { theme: 'light', waits: false, spotlight: true, moving: true }],
+      [{ type: 'view', spotlight: false }, 'the spotlight while presenting is off', { theme: 'light', waits: false, spotlight: false, moving: true }],
     ] as const) {
       expect(await ask(action)).toBe(SWITCH_SAID.done(stands))
       expect(reported()).toEqual(now)

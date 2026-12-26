@@ -23,6 +23,7 @@ import { takeIsShown } from '../record/takeSession'
 import { playbackIsAnimating } from '../factory/stage'
 import { beforeGesture, HISTORY_LIMIT, historyStep, keptNow, useDoc } from '../store/docStore'
 import { noteOutsideChange } from '../store/flags'
+import { useMotionHeld } from '../store/motionHeld'
 import { useRunDebug } from '../store/runDebug'
 import { useUI } from '../store/uiStore'
 import { agentsNews, agentsNewsLost } from '../ui/agentSign/news'
@@ -40,7 +41,7 @@ import type { Renumbered } from './rebase'
 import { useRemote } from './status'
 import { applyAndTell, currentViewState, showDiagram, stageHeldForTalk } from './uiActions'
 import { onViewRest, viewMayMove, viewSettled } from './viewReach'
-import { asksAtOnce, droppedAtOnceSaid } from './doneAtOnce'
+import { asksAtOnce, BEHIND_EARLIER_SAID, droppedAtOnceSaid } from './doneAtOnce'
 import { asksWindow, droppedAsItArrives, namesAnotherDiagram, notAtOnceSaid } from './windowDoors'
 
 /**
@@ -517,7 +518,7 @@ class Session {
   private handAwaited = false
   /** How many lists of view actions arrived and are not applied to their end yet. */
   private listsInWork = 0
-  /** The rest behind a list during which a run was tried, with what the stream brought meanwhile (./betweenLists.ts). */
+  /** The rest behind a list of view actions, with what the stream brought meanwhile (./betweenLists.ts). */
   private readonly between = betweenLists()
 
   /** Leave the stage as it is when it already shows this document (a tab attached to a diagram it just saved). */
@@ -850,11 +851,25 @@ class Session {
           state.waits !== previous.waits ||
           // The other two switches whose way the report says: dark or light, and the spotlight while presenting.
           state.theme !== previous.theme ||
-          state.roomLight !== previous.roomLight
+          state.roomLight !== previous.roomLight ||
+          // A film or a picture begins or ends to be made: its lines move whatever holds them at other times, and the report says whether every line stands.
+          state.exporting !== previous.exporting
         ) {
           this.reportView()
         }
       }),
+      // The fourth switch has a store of its own: a turn of it, by the person or by a program, is told like the other three.
+      useMotionHeld.subscribe((state, previous) => {
+        if (state.held !== previous.held) this.reportView()
+      }),
+      // The system began or ended to ask for less motion: the report says whether every line stands. A browser too old to tell the change is not asked to.
+      (() => {
+        const asked = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
+        const told = (): void => this.reportView()
+        if (typeof asked?.addEventListener !== 'function') return () => {}
+        asked.addEventListener('change', told)
+        return () => asked.removeEventListener('change', told)
+      })(),
       useDoc.subscribe((state, previous) => {
         // The diagram on the stage; and the names the report says things by (a what-if's, a kind of work's)
         // are the document's: a report is sent only when what it says differs from the last one.
@@ -983,22 +998,27 @@ class Session {
       this.reportView()
       sayTabsBehind(events)
     })
-    /** A list, a live event and a change are heard in their turn: what arrives during a rest between two lists is laid aside and heard behind it, in its order. */
-    const inItsTurn = (type: string, hears: (event: Event) => void): void => events.addEventListener(type, (event) => this.between.arrives(() => hears(event)))
-    inItsTurn('ui', (event) => {
-      let actions: unknown
-      let diagram: unknown
-      let request: number | undefined
+    /** A list, a live event and a change are heard in their turn: what arrives during a rest between two lists is laid aside and heard behind it, in its order. `dropped`, of a list alone: what tells its program where the list finds no room aside. */
+    const inItsTurn = (type: string, hears: (event: Event) => void, dropped?: (event: Event) => void): void =>
+      events.addEventListener(type, (event) => this.between.arrives(() => hears(event), dropped === undefined ? undefined : () => dropped(event)))
+    /** The list that an event of the stream holds, with its diagram and the number of its request; null where it does not parse or holds no list. */
+    const listSent = (event: Event): { list: unknown[]; diagram: unknown; request: number | undefined } | null => {
       try {
         const sent = JSON.parse((event as MessageEvent<string>).data) as { actions?: unknown; diagram?: unknown; request?: unknown }
-        actions = sent.actions
-        diagram = sent.diagram
-        if (typeof sent.request === 'number') request = sent.request
+        return Array.isArray(sent.actions) ? { list: sent.actions, diagram: sent.diagram, request: typeof sent.request === 'number' ? sent.request : undefined } : null
       } catch {
-        return
+        return null
       }
-      if (!Array.isArray(actions)) return
-      const list: unknown[] = actions
+    }
+    /** A list that finds no room aside is dropped whole: every action of it says that an earlier request was in work, and nothing of it is done. */
+    const toldDropped = (event: Event): void => {
+      const sent = listSent(event)
+      if (sent !== null) this.answer(sent.request, { did: sent.list.map(() => BEHIND_EARLIER_SAID) })
+    }
+    inItsTurn('ui', (event) => {
+      const sent = listSent(event)
+      if (sent === null) return
+      const { list, diagram, request } = sent
       // A list that asks for a window is judged as it arrives: where another action stands beside the open, its event names another diagram than the stage shows, the hand is busy or an earlier list is still in work it is dropped whole, and never taken up later.
       // A change of another that is being fetched is in work too: a list waits behind it.
       const arrivesAt = handNow()
@@ -1024,6 +1044,7 @@ class Session {
           if (hand.free && (typeof diagram === 'string' || diagram === null) && !(await showDiagram(diagram))) return this.answer(request, { did: list.map(() => 'dropped: that diagram cannot be shown here') })
           // As one request: what the list opened is said once, after its last action (5.6).
           triedBefore = runsTriedInAll()
+          if (hand.free) this.between.begins()
           const applied = await applyAndTell(list, hand)
           void this.answerDone(request, applied.map((one) => one.did + behind))
           // A list that asked for no report may have moved the camera all the same: what the tab shows is told when it rests.
@@ -1032,13 +1053,13 @@ class Session {
         .catch((error: unknown) => {
           console.error('A view action from the server could not be applied', error)
         })
-        // Behind a list during which a run was tried the page draws before it takes the next thing of its stream. The answer of the list is on its way and is not held by it.
-        .then(() => (triedBefore !== null && runsTriedInAll() !== triedBefore ? this.between.rest() : undefined))
+        // Behind a list during which a run was tried, or with which the lists since the last rest have taken long together, the page draws before it takes the next thing of its stream. The answer of the list is on its way and is not held by it.
+        .then(() => (triedBefore !== null && this.between.owesRest(runsTriedInAll() !== triedBefore) ? this.between.rest() : undefined))
         .finally(() => {
           this.listsInWork--
           this.between.hearOn()
         })
-    })
+    }, toldDropped)
     // Live events an agent or a script sent through the server (./live.ts): in their turn on the same chain.
     inItsTurn('live', (event) => {
       this.actions = liveFromServer((event as MessageEvent<string>).data, this.actions, () => this.reloading)

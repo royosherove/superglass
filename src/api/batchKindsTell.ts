@@ -12,7 +12,10 @@ export interface KindTells {
   readonly connectors: number
   /** Units for each shape and each connector of every diagram of the document: told and asked before the operation is carried out. */
   readonly document: number
-  /** True where the operation tells more itself, at the door of a walk whose length it alone knows: asked after it. */
+  /**
+   * True where the operation tells more itself, at the door of a walk whose length it alone knows: asked after it,
+   * and a later marking of a batch at that door.
+   */
   readonly inside: boolean
 }
 
@@ -32,6 +35,13 @@ export const LEGEND_THING_WORK = 8
 
 /** A rule over many reads each thing that it is held against and writes each that it finds: so many units a thing. */
 export const RULE_THING_WORK = 2
+
+/**
+ * A marking reads the factory and the list of findings of the whole document: by measure each shape and connector
+ * of every diagram and each step of every scenario, a step once for each connector that it travels, stands for so
+ * many units.
+ */
+export const MARKING_THING_WORK = 466
 
 /**
  * Every kind of operation with what it tells: a kind that is added says here what it walks. The weights are laid by
@@ -88,7 +98,8 @@ export const BATCH_KINDS_TELL: Readonly<Record<OpName, KindTells>> = {
   setWorkKind: NOTHING_MORE,
   removeWorkKind: NOTHING_MORE,
   setFactory: NOTHING_MORE,
-  markIntended: NOTHING_MORE,
+  // Each thing that its reading of the factory and of the findings walks, as `MARKING_THING_WORK`: told behind the bound of marking.
+  markIntended: tells(0, 0, true),
   setDecision: NOTHING_MORE,
   removeDecision: NOTHING_MORE,
   setPhase: NOTHING_MORE,

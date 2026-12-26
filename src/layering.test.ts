@@ -116,6 +116,8 @@ const ROWS: Row[] = [
       'src/api/pictureNames.ts -> src/scene/nodes/labelText.ts',
       'src/api/pictureNames.ts -> src/scene/nodes/textFit.ts',
       'src/api/ops.ts -> src/commands/navigate.ts',
+      // Why every line stands under less motion is the sentence of the command of the person: a file of plain words that reads nothing.
+      'src/api/switchStands.ts -> src/commands/defs/motionHeldWords.ts',
     ],
   },
   { who: 'src/factory/advice', rule: PURE, never: EITHER_SIDE },

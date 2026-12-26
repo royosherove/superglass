@@ -9,7 +9,7 @@ import { disconnectFromWorkspace, openWorkspaceDiagram } from './sync'
 import { Stream, workspace } from './testkit'
 
 /*
- * The page tells the server how its three switches stand: again after the person pressed their own command for
+ * The page tells the server how its four switches stand: again after the person pressed their own command for
  * one, and in the answer of the numbered request that turned one. Each is read from what the page sends to the
  * address of its view, over the real registry of commands and the made clock of the runner: none is timed.
  */
@@ -39,7 +39,7 @@ async function page() {
   return { told, send }
 }
 
-const AS_LAID = { theme: 'dark', waits: true, spotlight: true }
+const AS_LAID = { theme: 'dark', waits: true, spotlight: true, moving: true }
 const pageNow = SWITCH_READS.now
 let thousandths = 0
 

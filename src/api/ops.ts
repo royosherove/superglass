@@ -178,7 +178,7 @@ import type {
   WorkKindId,
 } from '../model/types'
 import { arrangedLeaves, leftToFixIn } from './arrangedLeaves'
-import { BATCH_KINDS_TELL, RULE_THING_WORK, toldBeforehand, toldOfDocument } from './batchKindsTell'
+import { BATCH_KINDS_TELL, MARKING_THING_WORK, RULE_THING_WORK, toldBeforehand, toldOfDocument } from './batchKindsTell'
 import { NOT_BUNDLED } from './bundlesSaid'
 import { copiesLaidSaid } from './copiesLaidSaid'
 import { arrangingCures, checkContent, checkWork, columnsWidth, loopsLeft, summarizeFindings } from './check'
@@ -1729,11 +1729,13 @@ export const TOO_MUCH_ARRANGING = 'this batch asks for more arranging than one b
  * The most work the operations of one batch do between them by walking the drawing: the operation that takes the
  * count past it is refused, unless it is the first of its batch. One unit is one shape or connector looked at, and
  * each kind of operation tells what it walks. `BATCH_KINDS_TELL` (./batchKindsTell) says the units of each kind for
- * each shape and each connector of its diagram, and of an unwrap for each of the whole document, and a shape is counted on its layer before and after an operation
- * that may take the last thing off one: both are told and asked before the operation is carried out. A copyShapes
+ * each shape and each connector of its diagram, and of an unwrap for each of the whole document, and a shape is
+ * counted on its layer before and after an operation that may take the last thing off one: both are told and asked
+ * before the operation is carried out. A copyShapes
  * tells each shape and connector of its diagram and of the document and, as 16 units (`ROOM_HELD_WORK`), each room
  * that its search for a place past what stands holds against a place, and an updateWhere each thing that its rule
- * is held against: at the door of the walk, asked after the operation.
+ * is held against: at the door of the walk, asked after the operation. A markIntended tells each thing that it
+ * reads, behind the bound of marking (`INTENDED_WORK_AT_MOST`).
  * By measure a unit takes about 200 nanoseconds where the layers and the copies are told (160 to 460 on a busy
  * machine of 2026). The dearest
  * batch found that somebody would send, 1,700 shapes with no place on a drawing of 2,000, a shape that stood
@@ -1756,6 +1758,7 @@ export const TOO_MUCH_WORK = 'this batch asks for more work than one batch may d
  * findings, so it tells what that reading walks as it stands when it begins (`intendedWork`). The first of a batch
  * always runs, and a later one while the sum with its own count is no more than this: twice the shapes that a
  * document holds, so sixteen on 2,500 shapes that nothing joins and a hundred on 150 shapes with 250 connectors.
+ * What a marking reads also counts toward the work of one batch, which can refuse a later one sooner.
  */
 export const INTENDED_WORK_AT_MOST = 2 * LIMITS.nodes
 
@@ -2020,6 +2023,11 @@ interface Context {
   searching: { work: number; first?: number }
   /** What the operations of this batch have told of their walks of the drawing so far, in the units of `BATCH_WORK_AT_MOST`: asked after each operation. */
   walking: { work: number }
+  /**
+   * Refuses the operation in hand where what its batch has told is past `BATCH_WORK_AT_MOST`, never the first of a
+   * batch: for a kind that is asked at a door of its own.
+   */
+  askTheCount: () => void
   /** How much the `markIntended` of this batch have read so far, each by `intendedWork`: one more begins only where the sum with its own is no more than `INTENDED_WORK_AT_MOST`. */
   intended: { work: number }
   /** What the answers of this batch have spent so far on counting the shapes that stand in a named zone and are not taken: past `ZONE_COUNT_WORK_AT_MOST` an answer says no such count. */
@@ -9109,13 +9117,21 @@ function intendedWork(doc: ArchDocument): number {
   return scenarios.reduce((sum, scenario) => sum + (scenario.steps ?? []).reduce((told, step) => told + Math.max(1, (step.hops ?? []).length), 0), drawn)
 }
 
-/** The marks are laid by ./markEveryIntended.ts. An unknown field, and a marking past what one batch may do, is refused before the factory is read. */
+/**
+ * The marks are laid by ./markEveryIntended.ts. A marking tells the count of the work of its batch each thing that
+ * it reads. An unknown field, and a later marking of a batch that takes the marking or the work past what one
+ * batch may do, is refused before the factory is read: the bound of marking speaks first.
+ */
 const markIntended: Handler = (c, f, scope) => {
   wholeDocument(c, scope, 'marks as intended')
   f.finish()
   const work = intendedWork(c.doc)
-  if (c.intended.work > 0 && c.intended.work + work > INTENDED_WORK_AT_MOST) c.fail(TOO_MUCH_MARKING)
+  const later = c.intended.work > 0
+  if (later && c.intended.work + work > INTENDED_WORK_AT_MOST) c.fail(TOO_MUCH_MARKING)
   c.intended.work += work
+  c.walking.work += MARKING_THING_WORK * work
+  // The first marking of a batch always runs: what it told is asked of the operation behind it.
+  if (later) c.askTheCount()
   const doc = documentAsItStands(c.doc)
   return { op: 'markIntended', ...markEveryIntended({ doc, graph: readFactory(doc) }) }
 }
@@ -9521,7 +9537,13 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
       // a meaning, a data flow, a turn, a logic, a way through, a rule over many, a layout).
       const restyle = restylesAConnector(name, raw as Record<string, unknown>)
       if (!restyle) headsRead.clear()
-      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, searching, walking, intended, zonesCounted, loopsFound, laidOnOriginals, hand, loopCounts, labelled, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+      // What is in hand before an operation is asked before it: the one that takes the count past is not carried
+      // out. Never the first operation: the rest of a batch that is cut here always gets on by one.
+      const askTheCount = (): void => {
+        if (walking.work > BATCH_WORK_AT_MOST && index > 0) fail(TOO_MUCH_WORK)
+      }
+      const firstMarking = name === 'markIntended' && intended.work === 0
+      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, searching, walking, askTheCount, intended, zonesCounted, loopsFound, laidOnOriginals, hand, loopCounts, labelled, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
       // Where the operation before said a bar by hand or gave one a column, the bars follow now: this operation meets
       // the drawing that one operation a batch leaves. A diagram that the batch holds no more is left.
       for (const content of barsBehind) if (diagramIdIn(work, content) !== undefined) laySankeysNow(c, content)
@@ -9537,12 +9559,8 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
       const scope = scopeOf(c, f)
       const kind = BATCH_KINDS_TELL[name as OpName]
       walking.work += toldBeforehand(kind, scope.content) + toldOfDocument(kind, () => everyStack(work))
-      // What is in hand before an operation is asked before it: the one that takes the count past is not carried
-      // out. Never the first operation: the rest of a batch that is cut here always gets on by one.
-      const askTheCount = (): void => {
-        if (walking.work > BATCH_WORK_AT_MOST && index > 0) fail(TOO_MUCH_WORK)
-      }
-      askTheCount()
+      // A later marking of its batch is asked at its own door, behind the bound of marking.
+      if (name !== 'markIntended' || firstMarking) askTheCount()
       const answer = HANDLERS[name as OpName](c, f, scope)
       const said = stood ? withoutLayersLeft(c, stood, answer) : answer
       results.push(said)
@@ -9550,8 +9568,9 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
       answered += JSON.stringify(said).length
       for (; warned < warnings.length; warned++) answered += JSON.stringify(warnings[warned]).length
       if (answered > MAX_ANSWERS) fail(ANSWERS_TOO_LONG)
-      // Asked again for what the operation told at the door of a walk of its own.
-      askTheCount()
+      // Asked again for what the operation told at the door of a walk of its own. What the first marking of a batch
+      // told is asked of the operation behind it.
+      if (!firstMarking) askTheCount()
       // A decision follows its shape into the diagram of a wrap and out of one that was unwrapped, as it does on the
       // page. At once: the batch's end cannot tell where a shape went that the batch itself added.
       if (before) work.decisions = followDecisions(before, work).decisions

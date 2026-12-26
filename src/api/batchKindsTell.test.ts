@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { BATCH_KINDS_TELL, LEGEND_THING_WORK, toldBeforehand, toldOfDocument } from './batchKindsTell'
-import { OP_NAMES } from './ops'
+import { LIMITS } from '../model/validate'
+import { BATCH_KINDS_TELL, LEGEND_THING_WORK, MARKING_THING_WORK, toldBeforehand, toldOfDocument } from './batchKindsTell'
+import { BATCH_WORK_AT_MOST, INTENDED_WORK_AT_MOST, OP_NAMES } from './ops'
 
 describe('what each kind of operation tells the count of the work of its batch', () => {
   it('every operation has its line, and the table holds no other name', () => {
@@ -12,6 +13,13 @@ describe('what each kind of operation tells the count of the work of its batch',
     for (const [name, { shapes, connectors, document }] of Object.entries(BATCH_KINDS_TELL)) {
       expect([name, whole(shapes), whole(connectors), whole(document)]).toEqual([name, true, true, true])
     }
+  })
+
+  it('the weight of a marking is a whole number over nought; one marking of a file full of shapes and connectors, and the most that the markings of one batch read, stay under the number', () => {
+    expect([Number.isInteger(MARKING_THING_WORK), MARKING_THING_WORK > 0]).toEqual([true, true])
+    expect(MARKING_THING_WORK * (LIMITS.nodes + LIMITS.edges)).toBeLessThanOrEqual(BATCH_WORK_AT_MOST)
+    expect(MARKING_THING_WORK * INTENDED_WORK_AT_MOST).toBeLessThanOrEqual(BATCH_WORK_AT_MOST)
+    expect(BATCH_KINDS_TELL.markIntended).toEqual({ shapes: 0, connectors: 0, document: 0, inside: true })
   })
 
   it('a kind that tells nothing reads no size of its diagram', () => {

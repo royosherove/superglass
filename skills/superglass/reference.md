@@ -139,7 +139,7 @@ A failure prints `{ "error": "…", "exit": 4, "opIndex": 1 }` on standard error
 | `screenshot_diagram` | `id`, `view?` (`3d`, `2d`), `camera?`, `width?`, `height?` (1600 x 1000 unless given), `diagram?` | the picture, as an image you can see |
 | `delete_diagram` | `id` | deletes it for good (no undo): only when the user asked |
 | `open_in_browser` | `id`, `view?`, `launch?` | the address of the app showing it (and opens the browser unless `launch: false` or the open app already has the diagram) |
-| `get_view` | `id` | what the person has on screen: 2D / 3D, the open inner diagram, the selection, what is shown, the phase in hand and its place, layers in focus; in Basic, whether the data flow is playing, paused or stopped and which shapes' data is shown alone; with the tab Record on, how its take stands (`recording`, `held`, `playing`) and how long it is; at a breakpoint, where the run paused, which breakpoint it is of how many, and the rows of the watch window, with the id of the shape where it paused; which shapes have a breakpoint; how their page stands (dark or light, the signs for waiting work, the spotlight while presenting) |
+| `get_view` | `id` | what the person has on screen: 2D / 3D, the open inner diagram, the selection, what is shown, the phase in hand and its place, layers in focus; in Basic, whether the data flow is playing, paused or stopped and which shapes' data is shown alone; with the tab Record on, how its take stands (`recording`, `held`, `playing`) and how long it is; at a breakpoint, where the run paused, which breakpoint it is of how many, and the rows of the watch window, with the id of the shape where it paused; which shapes have a breakpoint; how their page stands (dark or light, the signs for waiting work, the spotlight while presenting, whether dashes and glows may move) |
 | `select` | `id`, `shapes?`, `connectors?`, `frame?`, `diagram?` | selects them in the app (nothing: clears) |
 | `show_only` | `id`, `shapes` or `where` (`concept`, `kind`, `family`, `does`, `state`), `frame?`, `diagram?` | only these shapes are shown, until `show_all`; `where: { "family": "Agents" }` shows the agents |
 | `show_all` | `id`, `layers?`, `frame?` | everything shown again |
@@ -466,7 +466,7 @@ change their VIEW and leave the diagram alone:
 
 | | MCP tool | Command line |
 | --- | --- | --- |
-| what they are looking at and have selected ("this", "these"), which phase they have in hand (`The phase in hand is “Pilot”, phase 2 of 3`), and while they present the slide in hand (`slide in hand: view 2 of 5, "Detail"`), and at a breakpoint where the run paused, and how their page stands (dark or light, the signs for waiting work, the spotlight) | `get_view` | `superglass view <diagram>` |
+| what they are looking at and have selected ("this", "these"), which phase they have in hand (`The phase in hand is “Pilot”, phase 2 of 3`), and while they present the slide in hand (`slide in hand: view 2 of 5, "Detail"`), and at a breakpoint where the run paused, and how their page stands (dark or light, the signs for waiting work, the spotlight, moving lines) | `get_view` | `superglass view <diagram>` |
 | select shapes | `select` | `superglass view <diagram> select <shape>…` |
 | show only some shapes; everything again | `show_only`, `show_all` | `… show-only <shape>…`, `… show-all` |
 | dim all layers but some; hide layers on their screen; bring one back | `focus_layers` | `… focus <layer>…`, `… hide <layer>…`, `… show <layer>…` |
