@@ -89,8 +89,8 @@ describe.each(PLACES)('the glow of %s, in a file', (_what, path, before) => {
     const keys = Object.keys(written(path, 0.4))
     const place = keys.indexOf('glow')
     expect(keys[place - 1]).toBe(before)
-    // After it stand only what a drawing look kept, the word of a shape for its own name, the prompt that its label keeps, the radius of its corners and the word for them, the two words of a zone, the font of the text of a connector, the word for its moving line and the word for the plate under its text.
-    expect(keys.slice(place + 1).every((key) => key.endsWith('Drawn') || key === 'labelMode' || key === 'prompt' || key === 'radius' || key === 'corner' || key === 'frame' || key === 'titleAs' || key === 'font' || key === 'animate' || key === 'textPlate')).toBe(true)
+    // After it stand only what a drawing look kept, the word of a shape for its own name, the prompt that its label keeps and the inks of that label, the radius of its corners and the word for them, the two words of a zone, the font of the text of a connector, the word for its moving line and the word for the plate under its text.
+    expect(keys.slice(place + 1).every((key) => key.endsWith('Drawn') || key === 'labelMode' || key === 'prompt' || key === 'inks' || key === 'radius' || key === 'corner' || key === 'frame' || key === 'titleAs' || key === 'font' || key === 'animate' || key === 'textPlate')).toBe(true)
   })
 
   it('the judge of a kept document refuses a glow that is 0, under 0, over 1, a text or nothing', () => {

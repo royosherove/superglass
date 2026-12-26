@@ -1246,6 +1246,18 @@ export const cornerWord: Coerce<string> = (value) =>
     ? { ok: true, value }
     : { ok: false, note: `was ${describe(value)}, not a word for the corners of a shape like "cut"` }
 
+/** The words that say no inks where a word for them is meant. None of them is such a word, in small or capital letters. */
+const NO_INKS_WORDS: readonly string[] = ['none', 'null', 'undefined']
+
+/**
+ * The word for the inks of the label of a shape: short and plain, kept as written. Whether this build draws such
+ * inks is not asked. A word that says no inks is no word: the style then says no inks, and nothing is said of it.
+ */
+export const inksWord: Coerce<string | undefined> = (value) =>
+  typeof value === 'string' && isThemeId(value)
+    ? { ok: true, value: NO_INKS_WORDS.includes(value.toLowerCase()) ? undefined : value }
+    : { ok: false, note: `was ${describe(value)}, not a word for the inks of a label like "shell"` }
+
 /** The prompt of a shape (./prompt.ts), as written or not at all: nothing is cut or cleaned into one, since half a sign is another sign. */
 const promptWord: Coerce<string> = (value) => (isPrompt(value) ? { ok: true, value } : { ok: false, note: `was ${describe(value)}, not a prompt of ${PROMPT_IS}, like "$"` })
 
@@ -1729,6 +1741,8 @@ function buildNode(
   put(node.style, 'labelMode', wears?.optional('labelMode', choice(LABEL_MODES)))
   // The prompt is the word of the shape as well. The label is read as the file has it: no sign is laid here.
   put(node.style, 'prompt', wears?.optional('prompt', promptWord))
+  // So is the word for the inks of its label: the words of the label are of that shape.
+  put(node.style, 'inks', wears?.optional('inks', inksWord))
   // A fill that runs is of the style as it was drawn: a settled style reads none of its words, as it reads no fill.
   if (style) Object.assign(node.style, readFillRun(style))
   if (conceptId !== undefined) node.concept = conceptId
@@ -5037,7 +5051,7 @@ const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoo
 const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'labelAs', 'pictures', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
 const VEC2_KEYS = keysOf<Vec2>()(['x', 'z'])
 const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
-const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn', 'picture', 'pictureTile', 'fillDirection', 'fillFrom', 'fillTo', 'labelMode', 'radius', 'corner', 'frame', 'titleAs', 'prompt'])
+const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn', 'picture', 'pictureTile', 'fillDirection', 'fillFrom', 'fillTo', 'labelMode', 'radius', 'corner', 'frame', 'titleAs', 'prompt', 'inks'])
 const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
 const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'means', 'style', 'headsSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back', 'bow'])
@@ -5144,8 +5158,8 @@ function orderedKeeping<T>(source: T, keys: readonly (keyof NonNullable<T>)[], n
   return Object.assign(out as object, Object.fromEntries(kept.slice(0, LIMITS.keptProperties))) as T
 }
 
-/** The words of a shape's style that are of the shape and of no look: the two of a picture, how its own name is shown, and the prompt that its label keeps. */
-const STAYS_WITH_SHAPE: readonly (keyof NodeStyle)[] = [PICTURE_WORDS.shape.picture, PICTURE_WORDS.shape.tile, 'labelMode', 'prompt']
+/** The words of a shape's style that are of the shape and of no look: the two of a picture, how its own name is shown, the prompt that its label keeps and the inks of that label. */
+const STAYS_WITH_SHAPE: readonly (keyof NodeStyle)[] = [PICTURE_WORDS.shape.picture, PICTURE_WORDS.shape.tile, 'labelMode', 'prompt', 'inks']
 
 /** What of a shape's style travels with a look: every property that this build knows but those. */
 const NODE_LOOK_KEYS = NODE_STYLE_KEYS.filter((name) => !STAYS_WITH_SHAPE.includes(name))
@@ -5157,7 +5171,8 @@ const NODE_LOOK_KEYS = NODE_STYLE_KEYS.filter((name) => !STAYS_WITH_SHAPE.includ
  * is laid over, stay. So do the two words of a picture: the id names a file of one drawing's table, so the
  * colour travels and the shape that takes the look keeps the picture it wears, or none. And so does the word
  * for its own name (`labelMode`): how a name is shown is said of one shape, not of a look. And so does its
- * `prompt`: the label that keeps the sign is of that shape, and a look brings no label.
+ * `prompt`: the label that keeps the sign is of that shape, and a look brings no label. Nor does a look bring
+ * `inks`: they colour the words of that label.
  */
 export function knownNodeStyle(from: NodeStyle, own?: NodeStyle): NodeStyle {
   return knownLook(from, own, NODE_LOOK_KEYS)

@@ -425,6 +425,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             tagColor={style.textColor === 'auto' ? inkFor(style.fill) : style.textColor}
             fill={style.fill}
             stroke={stroke}
+            faceGround={faced.style.fill}
             standing={standing}
             in3d={in3d}
             billboard={billboardLabels}

@@ -589,12 +589,20 @@ function isHeldOff(pair: StepsAside, found: readonly Found<Listed>[]): boolean {
 }
 
 /**
- * Where in the table a command stands that steps aside for the row under it, in a pair that holds for what was typed (in this interface, up to its
- * wordings, from its beginning, not held off); -1 for every other command. The table's order is the order in which such commands came.
+ * True while a pair holds for what was typed: in this interface, not held off, up to its wordings and from its beginning. A pair with a
+ * beginning holds once the typing has gone as far as that: on the way to it the pair is not asked.
+ * @param meant true where the list reads what is meant (`readsWhatIsMeant`): elsewhere a pair holds only where it says so (`inBasicToo`)
+ */
+export function pairHolds(pair: StepsAside, typed: string, meant: boolean, found: readonly Found<Listed>[]): boolean {
+  return (meant || pair.inBasicToo === true) && !isHeldOff(pair, found) && (pair.upTo === undefined || pair.upTo.some((words) => isOnTheWayTo(words, typed))) && (pair.from === undefined || isOnTheWayTo(typed, pair.from))
+}
+
+/**
+ * Where in the table a command stands that steps aside for the row under it, in a pair that holds for what was typed (`pairHolds`); -1 for
+ * every other command. The table's order is the order in which such commands came.
  */
 function cameLater(command: string, typed: string, meant: boolean, found: readonly Found<Listed>[]): number {
-  const holds = (pair: StepsAside) => (meant || pair.inBasicToo === true) && !isHeldOff(pair, found) && (pair.upTo === undefined || pair.upTo.some((words) => isOnTheWayTo(words, typed))) && (pair.from === undefined || isOnTheWayTo(typed, pair.from))
-  return STEPS_ASIDE.findIndex((pair) => pair.for === THE_ROW_UNDER_IT && pair.aside === command && holds(pair))
+  return STEPS_ASIDE.findIndex((pair) => pair.for === THE_ROW_UNDER_IT && pair.aside === command && pairHolds(pair, typed, meant, found))
 }
 
 /**
@@ -610,11 +618,8 @@ export function steppedAside<Row extends Listed>(found: Found<Row>[], typed: str
   if (!first) return found
   const meant = readsWhatIsMeant()
   for (const pair of STEPS_ASIDE) {
-    if ((!meant && !pair.inBasicToo) || pair.aside !== first.row.command.id || isHeldOff(pair, found)) continue
+    if (pair.aside !== first.row.command.id || !pairHolds(pair, typed, meant, found)) continue
     const wording = pair.upTo?.find((words) => isOnTheWayTo(words, typed))
-    if (pair.upTo && wording === undefined) continue
-    // A pair with a beginning holds once the typing has gone as far as that: on the way to it the pair is not asked.
-    if (pair.from !== undefined && !isOnTheWayTo(typed, pair.from)) continue
     // A pair for the row under it names no command: what stands under it is what led before the command came, and leads again as it was. SEVERAL such
     // commands may have come one after another and stand at the head together: they all step aside for the first row that is none of them, and stand
     // under it in the order they came (the table's), one that stood right under that row already among them.
@@ -649,8 +654,8 @@ function underRowsThatWait<Row extends Listed>(found: Found<Row>[], typed: strin
   const top = found.findIndex((f) => f.row.enabled)
   if (top < 1) return found
   const aside = found[top]
-  const holds = (pair: StepsAside) => pair.underRowsThatWait === true && pair.for === THE_ROW_UNDER_IT && pair.aside === aside.row.command.id && (meant || pair.inBasicToo === true) && !isHeldOff(pair, found) && pair.upTo?.some((words) => isOnTheWayTo(words, typed)) === true
-  const at = STEPS_ASIDE.some(holds) ? found.findIndex((f, place) => place > top && f.row.enabled) : -1
+  const steps = STEPS_ASIDE.some((pair) => pair.underRowsThatWait === true && pair.for === THE_ROW_UNDER_IT && pair.aside === aside.row.command.id && pair.upTo !== undefined && pairHolds(pair, typed, meant, found))
+  const at = steps ? found.findIndex((f, place) => place > top && f.row.enabled) : -1
   return at < 0 ? found : [...found.slice(0, top), found[at], ...found.slice(top, at), ...found.slice(at + 1)]
 }
 

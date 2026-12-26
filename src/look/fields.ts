@@ -15,6 +15,7 @@ import { DOTS_UP_TO, isLargeDrawing } from '../hoverFlow/large'
 import { standsByDrawing } from './dashesTravel'
 import { GLOW_BOUNDS, HALOS_MOST, glowOf } from './glow'
 import type { SaysGlow } from './glow'
+import { INKS_DRAWN } from './labelInks'
 import { LOOKS, shapeOutOfLook } from './palette'
 import type { LookOf } from './palette'
 import {
@@ -178,6 +179,21 @@ export function readPrompt(f: WrittenCorner, style: Pick<NodeStyle, 'prompt'>): 
     const prompt = f.taken('prompt', (sent) => (isPrompt(sent) && !NO_PROMPT_WORDS.includes(sent.toLowerCase()) ? sent : undefined), refusal)
     if (prompt !== undefined) style.prompt = prompt
   }
+}
+
+/** The word of an operation that takes the inks of a label off. No style keeps it: a label with no word is one ink. */
+const NO_INKS = 'none'
+
+/**
+ * The inks of the label of one shape as an operation writes them: a word that this build draws, laid as written.
+ * "none" and null take the word off whatever it was, and are written as `undefined` as the corner "round" is.
+ * Anything else is no value, a word that only a file of a later build says too: refused by one sentence that
+ * names the field and shows nothing of what was sent.
+ */
+export function readInks(f: WrittenCorner, style: Pick<NodeStyle, 'inks'>): void {
+  const refusal = `"${f.path('inks')}" must be ${INKS_DRAWN.map((word) => `"${word}"`).join(', ')}, "${NO_INKS}" or null.`
+  const inks = f.isNull('inks') ? NO_INKS : f.taken('inks', (sent) => (sent === NO_INKS ? NO_INKS : INKS_DRAWN.find((word) => word === sent)), refusal)
+  if (inks !== undefined) style.inks = inks === NO_INKS ? undefined : inks
 }
 
 /** The word of an operation that takes the movement of a line away. No style keeps it: a line with no word stands. */

@@ -1036,6 +1036,15 @@ space behind it; a line that begins with the sign and no space, like `$5 fee`, s
 whose file says a prompt, like the Terminal, gets that sign before its first line; one that stops being that
 concept loses the prompt and the sign the same way, unless its prompt was set to another sign, which stays:
 `{ "op": "updateShape", "shape": "n1", "style": { "prompt": ">" } }`;
+`inks`, `"shell"`: the label of this one shape is coloured like the lines of a shell. The first line, and every
+line that begins with the `prompt` of the shape, is a command: it is drawn in the text colour, with its prompt
+in green. Every other line is an answer, drawn in grey. With no prompt, the first line alone is a command.
+`"none"` or `null` gives one colour back. Only the word is kept in the file: the two colours are picked to read
+on the fill of the shape, or on the canvas for free text, a caption and a title. A label with a tab, or with
+letters that the label font does not have, stays one colour. So does a label that would change colour too
+often: more than 400 stretches of one colour, such as 201 lines that begin with the prompt. So does a sticky
+note whose label is a small document, and so does every label in an SVG, PDF or PowerPoint file:
+`{ "op": "updateShape", "shape": "n1", "style": { "inks": "shell" } }`;
 `markColor`, the colour of the mark drawn on the shape, which is the sign of an icon tile or a picture's own
 drawing, as the toolbar's "Mark colour" sets it: a colour, `"auto"` for the ink that reads on the fill, `null`
 for the picture's own colours; on a shape with no mark it is left out and a warning says so; `get_diagram`
@@ -3719,7 +3728,7 @@ brackets after it.
 
 A line that says `dashed` or `dotted`, of a shape or of a connector, has that word as the `dash` of its `style`.
 A line of a shape that says `name floats` or `name lies flat` has `"billboard"` or `"flat"` as the `labelMode` of its `style`, whatever the diagram says for the other shapes: send `"labelMode": null` in its `style` and the name follows the diagram again.
-A line of a shape that says `prompt "$"` has that sign as the `prompt` of its `style`: the first line of its label that is not empty begins with it once the label is typed or sent. Send `"prompt": null` in its `style` to take the prompt off, and the sign with it where it stands alone or has a space behind it.
+A line of a shape that says `prompt "$"` has that sign as the `prompt` of its `style`: the first line of its label that is not empty begins with it once the label is typed or sent. Send `"prompt": null` in its `style` to take the prompt off, and the sign with it where it stands alone or has a space behind it. A line that says `inks "shell"` has that word as the `inks` of its `style`: its label is coloured like the lines of a shell. Send `"inks": null` to draw it in one colour again.
 A line of a shape that says `corners cut` tells that the `corner` of the `style` of the shape says cut in the drawing file: a box, a rounded box or a zone that has a corner radius is drawn with its corners cut straight instead of round, and no other shape draws a cut.
 A line of a connector that says `movement march` has dashes that travel while the drawing is open in the app, and one that says `movement pulse` has a glow that breathes: send `"animate": "march"` in its `style` to make a dashed or dotted line move, `"animate": "pulse"` to make the glow of a glowing line breathe, and `"still"` or `null` to stop it; a solid line that says `march` and a line with no glow that says `pulse` keep the word and stand still.
 

@@ -159,6 +159,9 @@ function redClauses(change) {
   return kinds.filter(([, lines]) => lines.length > 0).map(([word, lines]) => `${word}: ${byId(lines)}`)
 }
 
+/** Whether a made file is a text of the examples. */
+const isExampleText = (path) => EXAMPLE_TEXTS.includes(path)
+
 /** The one sentence at the end of a run. `inRed` marks the clauses that name a turned line. */
 export function sentenceOf(change, { failed = false, inRed = (words) => words } = {}) {
   const red = redClauses(change).map(inRed)
@@ -167,7 +170,7 @@ export function sentenceOf(change, { failed = false, inRed = (words) => words } 
     ...(change.written.length === 0 ? ['no made file changed'] : [`wrote ${count(change.written.length, 'made file')} again`, `${count(change.added, 'line')} added to the kept lists`]),
     ...red,
     ...(red.length > 0 ? ['read the difference before you commit it'] : []),
-    ...(red.length === 0 && change.written.length > 0 ? ['no kept line of an older shape changed, went or moved', `no example changed but "${EVERY_SHAPE_EXAMPLE}"`] : []),
+    ...(red.length === 0 && change.written.length > 0 ? ['no kept line of an older shape changed, went or moved', `no example changed${change.written.some(isExampleText) ? ` but "${EVERY_SHAPE_EXAMPLE}"` : ''}`] : []),
   ]
   const said = clauses.join('; ')
   return `${said.charAt(0).toUpperCase()}${said.slice(1)}.`

@@ -9,6 +9,7 @@ import { sankeyLaid } from '../../geometry/sankeyLaid'
 import { ZONE_TAB } from '../../geometry/zoneTab'
 import type { ZoneTab } from '../../geometry/zoneTab'
 import { zoneWallStrength } from '../../geometry/zoneWall'
+import { asColorRanges, labelInks } from '../../look/labelInks'
 import type { LabelPlacement } from '../../model/defaults'
 import { cornerDrawn, radiusDrawn } from '../../model/radiusWord'
 import type { Color, ID, NodeItem, NodeStyle, ShapeKind, Size3 } from '../../model/types'
@@ -66,6 +67,8 @@ export interface NodeLabelProps {
   /** Colours of the shape, for the tag a floating label sits on. */
   fill: Color
   stroke: Color
+  /** The colour behind a name on the face of the shape: its fill, or the canvas where that fill is the wash of a wireframe. */
+  faceGround: Color
   /** How tall the shape stands (`nodeStandingHeight`): a floating label hovers above all of it. */
   standing: number
   /** Where a name under the shape begins, south of the middle of the shape (`nameTop`). */
@@ -131,6 +134,8 @@ interface LabelTextProps {
   /** Whether pointing at the text counts as pointing at the shape. Text lying on a body leaves that to the body. */
   pickable: boolean
   onSync?: (text: LaidOutText) => void
+  /** The colour that the words lie on. With it a label wears the inks that its style says (src/look/labelInks.ts); a text with none is one ink. */
+  ground?: Color
 }
 
 /** What the text renderer's object exposes that a label sets directly. */
@@ -140,9 +145,15 @@ interface TextObject extends LaidOutText {
 }
 
 /** Text in the label font. Suspends while its font loads. */
-function TextBody({ text, style, fontSize, color, opacity, maxWidth, anchorX, anchorY, pickable, onSync }: LabelTextProps) {
+function TextBody({ text, style, fontSize, color, opacity, maxWidth, anchorX, anchorY, pickable, onSync, ground }: LabelTextProps) {
   const object = useRef<TextObject>(null)
   const frames = drawsFrames(text, style.font)
+  const { inks, prompt } = style
+  // One object while nothing of it changes: the renderer lays the text out again for a new one. null is its own word for one ink.
+  const colorRanges = useMemo(() => {
+    const runs = ground === undefined ? undefined : labelInks(text, { inks, prompt }, color, ground)
+    return runs ? asColorRanges(runs) : null
+  }, [text, inks, prompt, color, ground])
   usePresencePaint((presence) => {
     const shown = opacity * presence
     const mesh = object.current
@@ -172,6 +183,8 @@ function TextBody({ text, style, fontSize, color, opacity, maxWidth, anchorX, an
       // Text lies a hair above a surface; this keeps it in front of that surface at any viewing distance.
       depthOffset={-1}
       onSync={onSync}
+      // A property of the renderer that the component does not name: it hands it on to the text object.
+      {...{ colorRanges }}
       {...(pickable ? null : { raycast: noRaycast })}
     >
       {text}
@@ -314,6 +327,11 @@ function handedOver(props: NodeLabelProps, drawnAt: number, lies: boolean, body:
 }
 
 /** The turn of flat text as it lies: level on the stage, and only the 3D view turns text toward the reader. */
+/** The colour that a name lies on: the sheet for free text, a caption and a title, what stands behind the face of the shape for a name on it. */
+function liesOn({ kind, placement, faceGround, canvas }: NodeLabelProps): Color | undefined {
+  return kind === 'text' || placement !== 'face' ? canvas : faceGround
+}
+
 function turnOf({ in3d }: NodeLabelProps): number | null {
   return in3d ? 0 : null
 }
@@ -345,6 +363,7 @@ function FaceLabel(props: NodeLabelProps) {
       style={style}
       fontSize={style.fontSize * scale}
       color={color}
+      ground={liesOn(props)}
       opacity={opacity}
       maxWidth={maxWidth}
       anchorX="center"
@@ -591,6 +610,8 @@ function FloatingLabel(props: NodeLabelProps) {
         style={style}
         fontSize={style.fontSize}
         color={tagColor}
+        // Standing on a tag in the colour of the shape.
+        ground={fill}
         opacity={opacity}
         maxWidth={maxWidth}
         anchorX="center"
@@ -664,6 +685,7 @@ function Caption(props: NodeLabelProps) {
       style={style}
       fontSize={style.fontSize}
       color={color}
+      ground={liesOn(props)}
       opacity={opacity}
       maxWidth={captionWidth(size)}
       anchorX="center"
@@ -702,6 +724,7 @@ function CornerTitle(props: NodeLabelProps) {
       style={style}
       fontSize={style.fontSize}
       color={color}
+      ground={liesOn(props)}
       opacity={opacity}
       maxWidth={corner.width}
       anchorX="left"
@@ -749,6 +772,7 @@ function StandingText(props: NodeLabelProps) {
         style={style}
         fontSize={style.fontSize}
         color={color}
+        ground={liesOn(props)}
         opacity={opacity}
         maxWidth={corner ? corner.width : faceLabelBox(kind, size, style.fontSize).maxWidth}
         anchorX={corner ? 'left' : 'center'}

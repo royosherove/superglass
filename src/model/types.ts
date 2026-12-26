@@ -111,6 +111,8 @@ export interface NodeStyle {
   labelMode?: LabelMode
   /** The sign that the first line of this shape's label begins with, whatever is typed or sent (./prompt.ts): one line of 1 to 12 characters that the monospace font draws. Absent: the label is kept as it comes. The sign is part of the label: no painter adds it, and nothing lays it when a file opens. */
   prompt?: string
+  /** How the words of this shape's label are coloured: `shell` draws them as the lines of a shell, each command in the colour of the text and each answer in a softer ink (../look/labelInks.ts). No colour is stored. Absent: one ink. Another short word is kept as written and drawn in one ink. */
+  inks?: string
   /** How round the corners are, in world units: over 0 up to 50,000 (./radiusWord.ts). Absent: as the kind has them. Never stored as 0. Answered for a box, a rounded box and a zone; any other shape keeps the word. */
   radius?: number
   /** Whether the corners are cut straight (./radiusWord.ts). `cut`: cut where they would be round, all four, by the size that `radius` says. Absent: round. Another word is kept as written and drawn round. Answered for a box, a rounded box and a zone; any other shape keeps the word. */

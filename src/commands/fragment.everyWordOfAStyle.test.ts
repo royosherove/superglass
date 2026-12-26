@@ -37,6 +37,7 @@ const SHAPE_SAYS: Required<NodeStyle> = {
   frame: 'brackets',
   titleAs: 'tab',
   prompt: '$',
+  inks: 'shell',
 }
 
 const CONNECTOR_SAYS: Required<EdgeStyle> = {
@@ -88,5 +89,13 @@ describe('every word of a style, copied and pasted', () => {
     const others: Partial<EdgeStyle> = { ...CONNECTOR_SAYS }
     delete others.animate
     expect(parseFragment(JSON.stringify(text))!.edges[0].style).toStrictEqual(others)
+  })
+
+  it.each(['none', 'NULL', 'undefined'])('a pasted text whose word for the inks of a label is %j brings the shape without the word', (word) => {
+    const text = JSON.parse(serializeFragment(buildFragment(drawing(), ['crate', 'shelf'], 'base')!))
+    text.nodes.find((shape: { id: string }) => shape.id === 'crate').style.inks = word
+    const others: Partial<NodeStyle> = { ...SHAPE_SAYS }
+    delete others.inks
+    expect(parseFragment(JSON.stringify(text))!.nodes.find((shape) => shape.id === 'crate')!.style).toStrictEqual(others)
   })
 })

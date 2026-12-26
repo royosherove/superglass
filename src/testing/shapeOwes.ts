@@ -46,9 +46,35 @@ export const TURNED = {
     { file: 'e2e/examples-read.spec.ts', row: 'Shape pack' },
     { file: 'src/model/saysWorkCensus.test.ts', row: 'factory-pack' },
   ],
-  /** The page that says, twice, how many shapes a set can draw. */
+  /** The page that says, twice, how many shapes a set can draw: a command writes the count. */
   counted: 'docs/extensions.md',
+  /**
+   * Where a shape of a pack of a cloud maker needs a row or a count typed by hand. The one list: the command
+   * names it, and the sentence under the steps of builtin/README.md is held to it.
+   */
+  cloud: [
+    'src/art/signs.json',
+    'src/art/wears.ts',
+    'src/art/wears.test.ts',
+    'src/art/fallback.test.ts',
+    'src/model/productShapes.ts',
+    'src/testing/makerPacks.ts',
+    'src/commands/palette/makerPacksWalks.ts',
+    'src/commands/palette/laterSetsStand.test.ts',
+    'src/model/makerSets.test.ts',
+    'src/model/arrivals.test.ts',
+    'src/api/makerLabelsListed.test.ts',
+  ],
+  /** And where its family is one of the left bar's, which shows the families of the factory. */
+  bar: ['src/ui/rail/families.test.ts', 'src/ui/toolHelp/words.test.ts'],
+  /** Where a sign of the app's own is drawn. */
+  drawn: 'src/glyphs/custom.ts',
 } as const
+
+/** What the name of a sign of the app's own begins with. */
+const OWN_SIGN = 'custom:'
+/** What marks, in a list of signs that no shape wears, the one that the draft wears. */
+const OF_THE_DRAFT = ' (the sign of this draft)'
 
 /** How many services of AWS one line names before it counts the rest. */
 const NAMED_MOST = 8
@@ -139,29 +165,38 @@ function wornLines(shape: Shape, order: number, sign: string): string[] {
   return lines
 }
 
-/** The signs that no shape wears: those that are free, and those that the app draws elsewhere, as a mark or on a control. */
-function unwornLines(): string[] {
+/**
+ * The signs that no shape wears: those that are free, and those that the app draws elsewhere, as a mark or on a
+ * control. The catalogue is asked without the draft, so the sign that the draft wears may stand among them: it
+ * is marked as its own.
+ */
+function unwornLines(ofDraft: string | undefined): string[] {
   const worn = new Set(CONCEPTS.flatMap((other) => [other.glyph, signOf(other)]))
   const unworn = glyphIds().filter((glyph) => !worn.has(glyph))
+  const listed = (signs: string[]): string => signs.map((glyph) => (glyph === ofDraft ? `${glyph}${OF_THE_DRAFT}` : glyph)).join(', ')
   const free = unworn.filter((glyph) => !drawnElsewhere(glyph))
   const elsewhere = unworn.filter(drawnElsewhere)
   return [
-    free.length > 0 ? `no shape wears: ${free.join(', ')}.` : 'every sign that the app draws is worn, or drawn elsewhere.',
-    ...(elsewhere.length > 0 ? [`no shape wears these either, and the app draws them elsewhere: ${elsewhere.join(', ')}.`] : []),
+    free.length > 0 ? `no shape wears: ${listed(free)}.` : 'every sign that the app draws is worn, or drawn elsewhere.',
+    ...(elsewhere.length > 0 ? [`no shape wears these either, and the app draws them elsewhere: ${listed(elsewhere)}.`] : []),
   ]
+}
+
+/** Why a sign that a file names has no drawing: it is one of the app's own, its name is known, or it is no name at all. */
+function undrawn(named: string): string {
+  if (named.startsWith(OWN_SIGN)) return `is a sign of the app's own that is not drawn yet: a sign whose name begins with ${OWN_SIGN} is drawn in ${TURNED.drawn}`
+  return (GLYPH_NAMES as string[]).includes(named) ? 'has a name in src/glyphs/names.json and no drawing in src/glyphs/data.ts' : 'is no name of src/glyphs/names.json'
 }
 
 /** The sign: none named, a name with no drawing, who wears it, who is drawn as the same picture, and the signs that no shape wears. */
 function signLines(draft: Draft, shape: Shape, order: number): string[] {
   const lines: string[] = []
   const named = glyphNamed(draft.text)
-  if (named !== undefined && !hasGlyph(named)) {
-    lines.push(`"${named}" ${(GLYPH_NAMES as string[]).includes(named) ? 'has a name in src/glyphs/names.json and no drawing in src/glyphs/data.ts' : 'is no name of src/glyphs/names.json'}.`)
-  }
+  if (named !== undefined && !hasGlyph(named)) lines.push(`"${named}" ${undrawn(named)}.`)
   const sign = signOf(shape)
   if (sign !== undefined) lines.push(...wornLines(shape, order, sign))
   else if (named === undefined) lines.push('none named.')
-  return [...lines, ...unwornLines()].map((line) => `sign: ${line}`)
+  return [...lines, ...unwornLines(sign)].map((line) => `sign: ${line}`)
 }
 
 /** What a typing leads to today, by the Library and by the search of an agent. */
@@ -211,18 +246,28 @@ function twinLines(shape: Shape, twin: string): string[] {
   return lines.map((line) => `twin: ${line}`)
 }
 
+/** The files in which a hand types for a shape of a pack of a cloud maker; none for a shape of another pack. */
+function cloudLines(draft: Draft, shape: Shape): string[] {
+  if (!cloudMakers().some((pack) => pack.id === draft.pack)) return []
+  const always = `hand: a shape of a pack of a cloud maker needs a row or a count typed in each of ${TURNED.cloud.length} files: ${TURNED.cloud.join(', ')}: in each, find the newest shape of the pack and do the same.`
+  return FACTORY_SECTIONS.includes(shape.group) ? [always, `hand: its family ${shape.group} is one of the left bar's: a count is typed in ${TURNED.bar.join(' and ')} too.`] : [always]
+}
+
 /** What a command makes and what a hand types, and whether the family of the shape is one of the factory. */
 function turnedLines(draft: Draft, shape: Shape): string[] {
   const [ids, ...lists] = TURNED.kept
   const made = `made: a command writes builtin/${draft.pack}/README.md, builtin/README.md, the page of each icon set and the kept lists ${ids}, ${lists.map((path) => path.slice(path.lastIndexOf('/') + 1)).join(', ')}.`
   const sets = drawableConcepts().length
-  const counted = shape.kind === 'zone' || shape.plain ? [] : [`hand: ${TURNED.counted} says twice how many shapes a set can draw: ${sets} today, ${sets + 1} with this shape.`]
-  if (!FACTORY_SECTIONS.includes(shape.group)) return [made, `made: its family ${shape.group} is none of the factory: the example "Shape pack", its kept texts and the two typed allowances stay.`, ...counted]
+  const counted = shape.kind === 'zone' || shape.plain ? [] : [`made: a command writes in ${TURNED.counted} how many shapes a set can draw: ${sets} today, ${sets + 1} with this shape.`]
+  if (!FACTORY_SECTIONS.includes(shape.group)) {
+    return [made, `made: its family ${shape.group} is none of the factory: the example "Shape pack", its kept texts and the two typed allowances stay.`, ...counted, ...cloudLines(draft, shape)]
+  }
   return [
     made,
     `made: its family ${shape.group} is one of the factory: the shape joins the example "Shape pack", and a command writes ${TURNED.examples.join(', ')}.`,
-    `hand: two allowances are typed: ${TURNED.allowances.map(({ file, row }) => `the row "${row}" of ${file}`).join(' and ')}.`,
     ...counted,
+    `hand: two allowances are typed: ${TURNED.allowances.map(({ file, row }) => `the row "${row}" of ${file}`).join(' and ')}.`,
+    ...cloudLines(draft, shape),
   ]
 }
 

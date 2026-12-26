@@ -56,7 +56,7 @@ import { isLoop, isLoopLogic } from '../model/loopLogic'
 import { readShapePictureWords, shapePictureLanded } from '../model/pictureFill'
 import { isPrompt } from '../model/prompt'
 import { readRadiusWord } from '../model/radiusWord'
-import { animateWord, cornerWord, DOCUMENT_FORMAT, isEmbeddedImage, parseDocument, readAccountId, readLater, readState, textPlateWord, zoneFrameWord, zoneTitleWord } from '../model/validate'
+import { animateWord, cornerWord, DOCUMENT_FORMAT, inksWord, isEmbeddedImage, parseDocument, readAccountId, readLater, readState, textPlateWord, zoneFrameWord, zoneTitleWord } from '../model/validate'
 import type { Fragment } from '../store/docStore'
 
 /**
@@ -304,6 +304,7 @@ function outlineDash(value: unknown): ShapeDash | undefined {
 
 function nodeStyle(raw: unknown): Partial<NodeStyle> {
   if (!isRecord(raw)) return {}
+  const inks = inksWord(raw.inks)
   return defined<Partial<NodeStyle>>({
     fill: color(raw.fill),
     stroke: autoColor(raw.stroke),
@@ -339,6 +340,8 @@ function nodeStyle(raw: unknown): Partial<NodeStyle> {
     titleAs: zoneTitleWord(raw.titleAs).ok ? String(raw.titleAs) : undefined,
     // The prompt that the label keeps: the word goes with the copy where a file would take it.
     prompt: isPrompt(raw.prompt) ? raw.prompt : undefined,
+    // The inks of that label: the word goes with the copy where a file would take it, and as a file would read it.
+    inks: inks.ok ? inks.value : undefined,
   })
 }
 

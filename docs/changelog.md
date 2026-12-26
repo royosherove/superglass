@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A note or a text can show commands and their answers in two colours, like a terminal. An agent
+  or a script says `"inks": "shell"` in the `style` of a shape, by `addShape`, `updateShape` and
+  `updateWhere`. The first line, and every line that begins with the prompt of the shape, is
+  drawn in the text colour with its prompt in green; the other lines are grey. `"none"` or `null`
+  gives one colour back, and the outline says `inks "shell"` on the line of such a shape. Not yet:
+  there is no command for it in the app, a new Terminal still comes in one colour, and SVG, PDF
+  and PowerPoint files draw the label in one colour.
 - In the simple UI, what Superglass has to say as a page starts now stands at the right of the
   place line when the page appears, however long the page took to load: that the diagram kept
   in this browser was damaged and set aside, that a diagram was restored with repairs, or that an

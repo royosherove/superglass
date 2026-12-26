@@ -132,6 +132,7 @@ addShape style.fontSize: refused
 addShape style.frame: refused
 addShape style.glow: refused
 addShape style.iconMode: refused
+addShape style.inks: refused
 addShape style.italic: refused
 addShape style.labelMode: refused
 addShape style.markColor: refused
@@ -942,6 +943,7 @@ updateShape style.fontSize: refused
 updateShape style.frame: refused
 updateShape style.glow: refused
 updateShape style.iconMode: refused
+updateShape style.inks: refused
 updateShape style.italic: refused
 updateShape style.labelMode: refused
 updateShape style.markColor: refused
@@ -1017,6 +1019,7 @@ updateWhere set.style.fontSize: refused
 updateWhere set.style.frame: refused
 updateWhere set.style.glow: refused
 updateWhere set.style.iconMode: refused
+updateWhere set.style.inks: refused
 updateWhere set.style.italic: refused
 updateWhere set.style.labelMode: refused
 updateWhere set.style.markColor: refused

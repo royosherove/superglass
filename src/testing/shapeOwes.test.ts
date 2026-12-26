@@ -99,6 +99,12 @@ describe('what a draft of a shape owes', () => {
     expect(of(lines, 'sign')[0]).toBe('sign: "fingerprint" has a name in src/glyphs/names.json and no drawing in src/glyphs/data.ts.')
   })
 
+  it('says of a sign of the app\'s own that is not drawn yet where such a sign is drawn', () => {
+    const lines = said(draftOf(KEY_LEDGER, { glyph: 'custom:made-up-key-ring' }))
+    expect(of(lines, 'file')).toEqual([`file: shapes/${KEY_LEDGER.id}.json: Superglass has no glyph named "custom:made-up-key-ring": the shape was taken without a sign.`])
+    expect(of(lines, 'sign')[0]).toBe(`sign: "custom:made-up-key-ring" is a sign of the app's own that is not drawn yet: a sign whose name begins with custom: is drawn in ${TURNED.drawn}.`)
+  })
+
   it('says what the reader refuses, and nothing more of a file that gives no shape', () => {
     const lines = said(draftOf(KEY_LEDGER, { like: 'no-such-shape' }))
     expect(lines).toEqual([`file: shapes/${KEY_LEDGER.id}.json was left: "like" must be the id of a shape that comes with Superglass; it is "no-such-shape".`])
@@ -139,6 +145,20 @@ describe('what a draft of a shape owes', () => {
     expect(elsewhere).toMatch(/^sign: no shape wears these either, and the app draws them elsewhere: .*\btriangle-alert\b/)
   })
 
+  it('marks the sign that the draft wears in the lists of the signs that no shape wears, and no other', () => {
+    const [freeHead, elsewhereHead, mark] = ['sign: no shape wears: ', 'sign: no shape wears these either, and the app draws them elsewhere: ', ' (the sign of this draft)']
+    const listOf = (lines: readonly string[], head: string): string => lines.find((line) => line.startsWith(head)) ?? ''
+    const [free, next] = freeSigns()
+    const wearsFree = said(draftOf(TIDE_TABLE, { glyph: free }))
+    expect(listOf(wearsFree, freeHead).startsWith(`${freeHead}${free}${mark}, ${next},`), listOf(wearsFree, freeHead)).toBe(true)
+    expect(wearsFree.join('\n').split(mark)).toHaveLength(2)
+    const wearsElsewhere = said(draftOf(TIDE_TABLE, { glyph: 'triangle-alert' }))
+    expect(of(wearsElsewhere, 'sign')[0]).toBe('sign: "triangle-alert" is worn by no other shape.')
+    expect(listOf(wearsElsewhere, elsewhereHead)).toContain(`triangle-alert${mark}`)
+    expect(wearsElsewhere.join('\n').split(mark)).toHaveLength(2)
+    expect(said(draftOf(TIDE_TABLE)).join('\n')).not.toContain(mark)
+  })
+
   it('says what the name and the label find today, as written, in small letters and in capitals, by the Library and by the search of an agent', () => {
     const lines = of(said(draftOf(KEY_LEDGER)), 'name')
     expect(lines).toContain('name: "SQS", "sqs" lead today to SQS (aws-simple-queue-service) in the Library and to AWS Simple Queue Service (aws-simple-queue-service) in the search of an agent.')
@@ -156,24 +176,45 @@ describe('what a draft of a shape owes', () => {
     expect(of(said(crystalBall, 'no such service'), 'twin')[1]).toBe('twin: no service of AWS has the id or the name "no such service".')
   })
 
-  it('says what a command makes and, for a family of the factory, the kept texts of the example and the two allowances that a hand turns', () => {
-    const counted = `hand: docs/extensions.md says twice how many shapes a set can draw: ${drawableConcepts().length} today, ${drawableConcepts().length + 1} with this shape.`
+  it('says what a command makes, the count of the page of the contracts among it, and for a family of the factory the kept texts of the example and the two allowances that a hand turns', () => {
+    const counted = `made: a command writes in docs/extensions.md how many shapes a set can draw: ${drawableConcepts().length} today, ${drawableConcepts().length + 1} with this shape.`
     const inFactory = said(draftOf(MOAT, { glyph: 'tornado' }))
     expect(of(inFactory, 'made')).toEqual([
       'made: a command writes builtin/gcp/README.md, builtin/README.md, the page of each icon set and the kept lists src/model/kept/shape-ids.txt, shape-names.txt, shape-rows.txt, shape-runs.txt.',
       `made: its family Access and safety is one of the factory: the shape joins the example "Shape pack", and a command writes ${TURNED.examples.join(', ')}.`,
+      counted,
     ])
-    expect(of(inFactory, 'hand')).toEqual(['hand: two allowances are typed: the row "Shape pack" of e2e/examples-read.spec.ts and the row "factory-pack" of src/model/saysWorkCensus.test.ts.', counted])
+    expect(of(inFactory, 'hand')[0]).toBe('hand: two allowances are typed: the row "Shape pack" of e2e/examples-read.spec.ts and the row "factory-pack" of src/model/saysWorkCensus.test.ts.')
     const outside = said(draftOf(TIDE_TABLE))
-    expect(of(outside, 'made')[1]).toBe('made: its family Architecture is none of the factory: the example "Shape pack", its kept texts and the two typed allowances stay.')
-    expect(of(outside, 'hand')).toEqual([counted])
+    expect(of(outside, 'made').slice(1)).toEqual(['made: its family Architecture is none of the factory: the example "Shape pack", its kept texts and the two typed allowances stay.', counted])
+    expect(of(outside, 'hand').join(' ')).not.toContain('docs/extensions.md')
   })
 
-  it('names files that are on the disk, the two allowances by the rows that they hold and the page by its count', () => {
-    const paths = [...TURNED.kept, ...TURNED.examples, ...TURNED.allowances.map(({ file }) => file), TURNED.counted, 'builtin/README.md', 'builtin/gcp/README.md']
+  it('names for a shape of a pack of a cloud maker every file in which a hand types a row or a count, and two more where its family is one of the left bar\'s', () => {
+    const cloud = `hand: a shape of a pack of a cloud maker needs a row or a count typed in each of ${TURNED.cloud.length} files: ${TURNED.cloud.join(', ')}: in each, find the newest shape of the pack and do the same.`
+    expect(of(said(draftOf(TIDE_TABLE)), 'hand')).toEqual([cloud])
+    expect(of(said(draftOf(MOAT, { glyph: 'tornado' })), 'hand').slice(1)).toEqual([cloud, `hand: its family Access and safety is one of the left bar's: a count is typed in ${TURNED.bar.join(' and ')} too.`])
+    const elsewhere = said({ ...draftOf(TIDE_TABLE), pack: 'architecture' })
+    expect(of(elsewhere, 'made')[0]).toContain('builtin/architecture/README.md')
+    expect(of(elsewhere, 'hand')).toEqual([])
+  })
+
+  it('names those files as the page of the packs names them under its steps: the same paths in the same order, the two of the left bar after the words that say so', () => {
+    const page = readFileSync(`${ROOT}builtin/README.md`, 'utf8')
+    const sentence = page.slice(page.indexOf('A shape of a cloud pack'), page.indexOf('### Names and ids'))
+    const [always, bar, ...more] = sentence.split('where its family is one of the left bar')
+    const pathsOf = (words: string): string[] => [...words.matchAll(/`([a-z0-9]+\/[^`]+)`/g)].map(([, path]) => path)
+    expect(more).toEqual([])
+    expect([pathsOf(always), pathsOf(bar)]).toEqual([TURNED.cloud, TURNED.bar])
+    expect(pathsOf(always).length).toBeGreaterThan(0)
+  })
+
+  it('names files that are on the disk, the two allowances by the rows that they hold, the page by its count and no file twice', () => {
+    const paths = [...TURNED.kept, ...TURNED.examples, ...TURNED.allowances.map(({ file }) => file), ...TURNED.cloud, ...TURNED.bar, TURNED.counted, TURNED.drawn, 'builtin/README.md', 'builtin/gcp/README.md']
     for (const path of paths) expect(existsSync(`${ROOT}${path}`), path).toBe(true)
     for (const { file, row } of TURNED.allowances) expect(readFileSync(`${ROOT}${file}`, 'utf8'), file).toContain(`'${row}': `)
     expect(readFileSync(`${ROOT}${TURNED.counted}`, 'utf8').split(`${drawableConcepts().length} `).length - 1).toBeGreaterThanOrEqual(2)
+    expect(new Set(paths).size).toBe(paths.length)
   })
 })
 

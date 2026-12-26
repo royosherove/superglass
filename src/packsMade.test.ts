@@ -57,6 +57,12 @@ describe('the sentence and the exit code at the end of a run', () => {
     expect(exitCodeOf(change, false)).toBe(0)
   })
 
+  it('says that no example changed, and names no example, where it wrote no text of the examples', () => {
+    const change = whatChanged(WAS, { ...WAS, [ROWS]: `${WAS[ROWS]}whisk 44\n`, [NAMES]: `${WAS[NAMES]}Whisk\twhisk\n` })
+    expect(sentenceOf(change)).toBe('Wrote 2 made files again; 2 lines added to the kept lists; no kept line of an older shape changed, went or moved; no example changed.')
+    expect(exitCodeOf(change, false)).toBe(0)
+  })
+
   it('names each turned line of an older shape by its id and its file, marked as the caller asks, with the code 1', () => {
     const change = whatChanged(WAS, { [ROWS]: 'tongs 55\nkettle 11\nladle 99\nwhisk 44\n', [NAMES]: WAS[NAMES], [GLB]: `tea-round/model 6 dd\n${EVERY_SHAPE_EXAMPLE}/model 9 bb\n` })
     expect(sentenceOf(change, { inRed: (words) => `[${words}]` })).toBe(

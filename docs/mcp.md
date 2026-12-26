@@ -562,6 +562,10 @@ Notes on a few of them:
   in `set.style` of `update_where`, or by `apply_ops`. The label follows at once: the new sign takes the place of
   the old one. `null` in `update_where` or `apply_ops` takes the prompt and its sign off. `get_diagram` says
   `prompt "$"` on the line of such a shape.
+- **`inks` in the `style` of a shape** colours its label like the lines of a shell: `"shell"` draws each command
+  in the text colour with its prompt in green, and each answer in grey. The first line, and every line that
+  begins with the `prompt` of the shape, is a command. `"none"` or `null` gives one colour back. `get_diagram`
+  says `inks "shell"` on the line of such a shape.
 - **A step of a scenario is small in a picture of the whole drawing** (two shapes of about 50 px). With
   `scenario`, add `shapes` to close in on a step: the picture shows those shapes with the step lit. The answer of
   a whole-drawing picture of a step ends with the call: `Step 3 lights "Chief of staff" and "Orchestrator", small in a

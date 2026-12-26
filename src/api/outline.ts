@@ -1,6 +1,7 @@
 import { CLASSIC_THEME } from '../art/registry'
 import { glowOf } from '../look/glow'
 import type { SaysGlow } from '../look/glow'
+import { INKS_DRAWN } from '../look/labelInks'
 import { DRAWING_LOOKS, GRID_STYLES, NODE_ROLES, NODE_ROUTINGS, PROJECTIONS } from '../model/choices'
 import { isHexColor } from '../model/colors'
 import { readRadiusWord } from '../model/radiusWord'
@@ -453,6 +454,8 @@ function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, i
   if (node.style.labelMode !== undefined) parts.push(labelFloats(doc, node) ? 'name floats' : 'name lies flat')
   // The sign that the first line of the label of this shape keeps (style.prompt): absent, none.
   if (node.style.prompt !== undefined) parts.push(`prompt ${show(node.style.prompt)}`)
+  // The inks of the label of this shape (style.inks): absent, one ink. A word that this build does not draw is said as kept.
+  if (node.style.inks !== undefined) parts.push(`inks ${show(node.style.inks)}${INKS_DRAWN.includes(node.style.inks) ? '' : ' (not drawn by this build: one ink)'}`)
   parts.push(...fileLooks(node.style))
   if (node.lift !== 0) parts.push(`lift ${number(node.lift)}`)
   if (node.rotation !== 0) parts.push(`rotated ${number(node.rotation)}`)

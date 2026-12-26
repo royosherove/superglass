@@ -22,7 +22,7 @@ export const PERSON_REASONS = {
 export type PersonReason = keyof typeof PERSON_REASONS
 
 /** What a command with no way for an agent waits for, in one word; `unplanned` where nothing is planned for it. */
-export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'open' | 'fromPhase' | 'unplanned'
+export type OwedWord = 'copy' | 'tidy' | 'picture' | 'points' | 'bandBend' | 'moveInto' | 'linkTo' | 'noDoor' | 'fromPhase' | 'unplanned'
 
 /**
  * The way of one command: an operation of apply_ops, an action on the person's view, a tool of the MCP server
@@ -510,7 +510,12 @@ const WAYS: AgentWayTable['ways'] = {
   'file.recent.all': { tool: 'list_diagrams', chat: true },
   // Forgets what this browser opened lately, with no way back.
   'file.recent.clear': { person: 'destroys' },
-  // An agent exports by a tool, which the chat of the app does not have.
+  // Opens the Export window for the person, and no action opens that window on their page; an agent exports by a
+  // tool, which the chat of the app does not have. The tool makes every format that the window lists, of the
+  // diagram and of each other entry of its switch ("what"). The entry of a take that the page holds is the
+  // window's own: the tool exports the recordings that the server keeps.
+  'file.export': { tool: 'export_diagram', chat: false },
+  // A command for each format of the diagram: the same tool.
   'file.export.png': { tool: 'export_diagram', chat: false },
   'file.export.jpeg': { tool: 'export_diagram', chat: false },
   'file.export.webp': { tool: 'export_diagram', chat: false },
@@ -784,6 +789,9 @@ const WAYS: AgentWayTable['ways'] = {
   'story.lights': { op: 'setScenario' },
   // Recording turns the presses of the person into steps: an agent adds each step by the operation.
   'story.record': { op: 'setScenario' },
+  // Opens the Export window on the story; an agent exports the story by a tool ("what"), in each of the six
+  // formats of the window. The chat of the app does not have the tool.
+  'story.export': { tool: 'export_diagram', chat: false },
   // Goes to a step by the playback, and to another scenario by the action that sets the scenario in hand.
   'story.problem.next': { view: 'playback' },
   'story.end': { view: 'playback' },
@@ -836,6 +844,9 @@ const WAYS: AgentWayTable['ways'] = {
   // Back and forward go through the places that the person visited: their page alone knows them.
   'visited.back': { person: 'hand' },
   'visited.forward': { person: 'hand' },
+  // The flags on what somebody else changed are kept by the page alone: going to the next one and clearing them are of that page.
+  'flags.next': { person: 'hand' },
+  'flags.clear': { person: 'hand' },
   // The team of a shape is a fact written on it: "factory".
   'teams.set': { op: 'updateShape' },
   // Opens the list of every decision of the drawing for the person; an agent reads the same list by the tool: its outline says each decision by its tag, its state, what was decided and what it is about, and its JSON holds each record whole. No action opens the window on the page of the person.
@@ -848,6 +859,10 @@ const WAYS: AgentWayTable['ways'] = {
   'deliver.document.save': { person: 'browser' },
   'deliver.case.save': { person: 'browser' },
   'definition.save': { person: 'browser' },
+  // Opens the design document for the person; an agent takes its text by the tool that exports ("document" as
+  // "md"), which the chat of the app does not have. The tool does less than the window: it makes the text alone.
+  // The file with its pictures, what a person types into the window and the sections they choose are the window's.
+  'deliver.document': { tool: 'export_diagram', chat: false },
   // What a shape stands for in AWS is a fact written on it: "factory".
   'aws.standsFor': { op: 'updateShape' },
   // The explanation of a shape is a field of the shape; an agent names the shapes that are alike.
@@ -986,22 +1001,14 @@ const OWED: AgentWayTable['owed'] = {
   'style.picture': 'picture',
   // The bend of a band of a Sankey is of the person's hand and keys, and no operation writes it. A family: the command and the keys of the dot in hand.
   'sankey.bend.': 'bandBend',
-  // The action that opens a window of the app does not open the Export window.
-  'file.export': 'open',
-  // Opens the Export window.
-  'story.export': 'open',
   // No action writes or takes back what a shape says from a later phase on.
   'phase.takeBack': 'fromPhase',
   'phase.same': 'fromPhase',
-  // The flags on what somebody else changed are kept by the page alone: no action goes to one or clears them.
-  'flags.next': 'unplanned',
-  'flags.clear': 'unplanned',
   // No operation sets the start point or the end point of a shape.
   'startEnd.start': 'points',
   'startEnd.end': 'points',
-  // The action that opens a window of the app opens neither the design document nor the business case.
-  'deliver.document': 'open',
-  'deliver.case': 'open',
+  // The business case is made on the page of the person: no tool, no route of the server and no command of the command line makes it.
+  'deliver.case': 'noDoor',
   // Plays a recorded request on the stage: no action plays one.
   'aws.playRecorded': 'unplanned',
 }

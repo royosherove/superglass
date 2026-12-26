@@ -47,7 +47,7 @@ import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { sankeyOrder } from '../geometry/sankeyOrder'
 import { withBarsInHand, withSankeysSettled } from '../geometry/sankeySettle'
 import { glyphIds, hasGlyph } from '../glyphs'
-import { keepFont, keepIconMode, layFillRun, layFrame, layTitleAs, lookLinesAtEnd, movementLinesAtEnd, noteMovement, present, readCorner, readFillRun, readFont, readFrame, readGlow, readIconMode, readLabelMode, readPrompt, readMovement, readRadius, readTitleAs, sayCameInLook, sayCornerKept, sayFontWraps, sayRadiusKept } from '../look/fields'
+import { keepFont, keepIconMode, layFillRun, layFrame, layTitleAs, lookLinesAtEnd, movementLinesAtEnd, noteMovement, present, readCorner, readFillRun, readFont, readFrame, readGlow, readIconMode, readInks, readLabelMode, readPrompt, readMovement, readRadius, readTitleAs, sayCameInLook, sayCornerKept, sayFontWraps, sayRadiusKept } from '../look/fields'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
 import { batchHand, began, beginsAgain, handWins, laidIntoLook } from '../look/hand'
 import type { BatchHand } from '../look/hand'
@@ -379,6 +379,8 @@ export interface ShapeStyleInput {
   corner?: 'cut' | 'round' | null
   /** How the name of this one shape is shown, whatever the drawing says for the others: "flat" lies on the shape, "billboard" floats and faces the reader; null gives the shape back to the label mode of the drawing. */
   labelMode?: LabelMode | null
+  /** How the words of the label of this one shape are coloured: "shell" draws them as the lines of a shell, each command in the colour of the text with its sign in an accent ink and each answer in a softer ink; "none" or null gives one ink back. */
+  inks?: 'shell' | 'none' | null
 }
 
 export interface ConnectorStyleInput {
@@ -2428,6 +2430,7 @@ function readShapeStyle(f: Fields | undefined, fail: Fail): Partial<NodeStyle> |
   readCorner(f, style)
   readLabelMode(f, style)
   readPrompt(f, style)
+  readInks(f, style)
   f.finish()
   return style
 }
