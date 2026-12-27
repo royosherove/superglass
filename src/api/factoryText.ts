@@ -50,6 +50,7 @@ import { quoted as quotedCut, quotedWhole, saidBare, textSaid } from './labelSai
 import type { ReadDown } from './readDown'
 import { notChecked, notCompared, notTried } from './runCut'
 import { statesOfLooks } from './lookStates'
+import { lookWritten } from '../model/shapeDiffers'
 import { logicNoted } from './loopSaid'
 import { LIGHTS_BESIDE, SHOWS_ADDS, STARTS_AGAIN_FOR_AGENT } from './stepWords'
 import { workToFollow } from './view'
@@ -697,21 +698,40 @@ function litIds(doc: ArchDocument, lights: unknown): string[] {
 /**
  * What a step holds beside its line, each part by the name of its field as an operation takes it: the shapes it
  * brings onto the stage, the shapes that it gives another look (each once, with the state that the step gives
- * it, and no name or colour of a look),
+ * it, and no name or colour of a look; after them, in round brackets, how many of its looks hold at that step
+ * alone, where one does: `atStepAloneCounted`),
  * the shapes and connectors that take part in it beside the work,
  * the beginning of its notes and its camera in words. Empty for a step that has none. The whole of each stays
  * in the document.
  */
+/** The most looks that a clause counts in digits. A file holds 200 looks a step; a document made in memory may hold more, and the clause then says `MORE_COUNTED`. */
+const MOST_COUNTED = 9_999
+const MORE_COUNTED = 'many'
+
+/**
+ * How many looks of a step hold at that step alone (`forThisStep`), for the clause of a text or of an answer: the
+ * count, and the count as the clause says it ("1", "1,200", and fixed words past `MOST_COUNTED`, so that the
+ * clause keeps its length whatever the looks hold). Of each look only what a file can hold is read
+ * (`lookWritten`: own keys alone). Undefined where no look says it or `looks` is no list.
+ */
+export function atStepAloneCounted(looks: unknown): { count: number; said: string } | undefined {
+  let count = 0
+  for (const held of Array.isArray(looks) ? looks : []) if (lookWritten(held)?.forThisStep === true) count += 1
+  if (count === 0) return undefined
+  return { count, said: count > MOST_COUNTED ? MORE_COUNTED : count.toLocaleString('en-US') }
+}
+
 function besideStep(doc: ArchDocument, step: ScenarioStep): string {
   // A document made in memory may hold anything here: what is no list, no reference to a shape or no text is not said.
   const shows = Array.isArray(step.shows) ? step.shows.filter((ref) => typeof ref?.node === 'string') : []
   const looks = statesOfLooks(step.looks)
+  const alone = atStepAloneCounted(step.looks)
   const lights = litIds(doc, step.lights)
   const notes = typeof step.notes === 'string' ? step.notes.trim() : ''
   const shot = step.shot === 'whole' ? 'whole' : step.shot && typeof step.shot === 'object' ? 'a camera of its own' : ''
   return [
     shows.length > 0 ? `shows: ${showSome(shows, (ref) => broughtId(doc, ref), MOST_IDS_SHOWN)}` : '',
-    looks.length > 0 ? `looks: ${showSome(looks, ({ ref, state }) => `${broughtId(doc, ref)}${state === undefined ? '' : ` ${quotedWhole(state)}`}`, MOST_IDS_SHOWN)}` : '',
+    looks.length > 0 ? `looks: ${showSome(looks, ({ ref, state }) => `${broughtId(doc, ref)}${state === undefined ? '' : ` ${quotedWhole(state)}`}`, MOST_IDS_SHOWN)}${alone ? ` (${alone.said} at this step alone)` : ''}` : '',
     lights.length > 0 ? `lights: ${showSome(lights, (id) => id, MOST_IDS_SHOWN)}` : '',
     notes ? `notes: ${quotedCut(notes)}` : '',
     shot ? `shot: ${shot}` : '',

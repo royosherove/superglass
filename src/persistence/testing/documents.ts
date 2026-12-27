@@ -69,12 +69,17 @@ type CompleteFactory = CompleteFields<Omit<FactoryDoc, 'today'>> & { today: Requ
 /**
  * A step that leaves nothing out but `startsAgain`: every hop of the fixture names the diagram inside the first
  * shape, and only a step of one hop in the main diagram says that the work starts again.
- * validate.startsAgain.test.ts holds that field. Its looks are of both forms: one that says a name, a state and a
- * colour, and one that says the shape as drawn. Its lights are of both kinds: a shape and a connector.
+ * validate.startsAgain.test.ts holds that field. Its looks are of three forms: one that says a name, a state and a
+ * colour, one that says the shape as drawn, and one that says a name and a state for its step alone. Its lights
+ * are of both kinds: a shape and a connector.
  */
 type CompleteStep = CompleteFields<Omit<ScenarioStep, 'startsAgain' | 'looks'>> & {
   startsAgain?: never
-  looks: [Required<NodeRef> & { label: string; state: string; style: { fill: string } }, Required<NodeRef> & { asDrawn: true }]
+  looks: [
+    Required<NodeRef> & { label: string; state: string; style: { fill: string } },
+    Required<NodeRef> & { asDrawn: true },
+    Required<NodeRef> & { label: string; state: string; forThisStep: true },
+  ]
 }
 
 /**
@@ -269,6 +274,7 @@ const FACTORY_DOC = {
           looks: [
             { node: 'n_a', diagram: 'g_inside', label: 'A: closed', state: 'closed', style: { fill: '#8a8f98' } },
             { node: 'n_a', diagram: 'g_inside', asDrawn: true },
+            { node: 'n_a', diagram: 'g_inside', label: 'A: waiting', state: 'waiting', forThisStep: true },
           ],
           lights: [
             { node: 'n_a', diagram: 'g_inside' },

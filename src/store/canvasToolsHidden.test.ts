@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Selection } from '../model/types'
-import { canvasToolsFilmed, canvasToolsHidden, connectorDrawnHovered, connectorDrawnSelected, loopDrawnPicked, selectionDrawn, shapeDrawnHovered, shapeDrawnSelected } from './canvasToolsHidden'
+import { canvasToolsFilmed, canvasToolsHidden, connectorDrawnHovered, connectorDrawnSelected, loopDrawnPicked, selectionDrawn, shapeDrawnHovered, shapeDrawnSelected, shapeHoveredDrawn } from './canvasToolsHidden'
 import type { Hover } from './canvasToolsHidden'
 import { useUI } from './uiStore'
 
@@ -126,6 +126,11 @@ describe('what the canvas draws as under the pointer and as the picked loop', ()
     ['in the film that laid a shape alone is that shape, no connector and no loop', { ...film, filmHover: { nodeId: 'oven', edgeId: null, loopId: null } }, { ...nothing, oven: true }],
   ])('%s', (_, ui, answer) => {
     expect(drawn(ui)).toEqual(answer)
+  })
+
+  it('names the shape that is drawn as under the pointer: that of the person at work, the laid one in the film that asked, and none in any other capture', () => {
+    const asked = [work, film, { ...work, exporting: true }, { ...film, filmHover: null }].map((ui) => shapeHoveredDrawn(ui))
+    expect(asked).toEqual(['vat', 'oven', null, null])
   })
 
   it('never takes a connector or a loop for a shape of the same id, nor a shape for either', () => {

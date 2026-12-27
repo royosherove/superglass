@@ -6,7 +6,7 @@ import { HOME_LOOP_COLORS } from '../../model/homeLoop'
 import { isPrompt } from '../../model/prompt'
 import { CUT_CORNER, readRadiusWord } from '../../model/radiusWord'
 import type { AutoColor, Color, DashStyle, EdgeItem, NodeItem, NodeStyle, ShapeKind } from '../../model/types'
-import { ZONE_STRENGTH_BOUNDS } from '../../model/zoneStrengths'
+import { ZONE_STRENGTH_BOUNDS, ZONE_STRENGTH_WORDS } from '../../model/zoneStrengths'
 import { BRACKETS, TAB, titleOnTab, zoneFrame } from '../../model/zoneWords'
 
 /**
@@ -34,13 +34,10 @@ function autoColor(value: unknown): AutoColor {
   return colorIfAny(value) ?? 'auto'
 }
 
-/** The strengths of a zone that a file draws: of its floor and of its frame. The share of its title is drawn by no file. */
-const STRENGTHS_DRAWN = ['fillOpacity', 'strokeOpacity'] as const
-
-/** The strengths that a style says, each where it is a number, within the bounds of the word (model/zoneStrengths.ts): a nought is a word. */
-function strengthsSaid(style: Partial<NodeStyle>): Pick<NodeStyle, (typeof STRENGTHS_DRAWN)[number]> {
-  const said: Pick<NodeStyle, (typeof STRENGTHS_DRAWN)[number]> = {}
-  for (const word of STRENGTHS_DRAWN) {
+/** The strengths that a style says, of the floor, the title and the frame of a zone, each where it is a number, within the bounds of the word (model/zoneStrengths.ts): a nought is a word. */
+function strengthsSaid(style: Partial<NodeStyle>): Pick<NodeStyle, (typeof ZONE_STRENGTH_WORDS)[number]> {
+  const said: Pick<NodeStyle, (typeof ZONE_STRENGTH_WORDS)[number]> = {}
+  for (const word of ZONE_STRENGTH_WORDS) {
     if (typeof style[word] === 'number' && Number.isFinite(style[word])) said[word] = number(style[word], ZONE_STRENGTH_BOUNDS.least, ZONE_STRENGTH_BOUNDS.least, ZONE_STRENGTH_BOUNDS.most)
   }
   return said
@@ -84,7 +81,7 @@ export function soundNode(node: NodeItem): NodeItem {
       ...(zoneFrame(kind, style) === BRACKETS && { frame: BRACKETS }),
       // That a zone lays its title on a tab is one word of the drawing: it stays where the zone says that word (model/zoneWords.ts).
       ...(titleOnTab(kind, style) && { titleAs: TAB }),
-      // How strong a zone draws its floor and its frame are words of the drawing: each stays where it is a number.
+      // How strong a zone draws its floor, its frame and its title are words of the drawing: each stays where it is a number.
       ...strengthsSaid(style),
       // The inks of its label are a word of the drawing: it stays where this build draws such inks, with the sign that they go by where that is a sign.
       ...(typeof style.inks === 'string' && INKS_DRAWN.includes(style.inks) && { inks: style.inks, ...(isPrompt(style.prompt) && { prompt: style.prompt }) }),

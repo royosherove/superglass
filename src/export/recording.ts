@@ -39,6 +39,9 @@ import type { VideoFormat, VideoPlan } from './video'
  * and the handles read: the selection of the person is never written by a film and is in no picture of it.
  * The handles of the loop that the film laid as picked read the same store at rest, and the view cube reads it
  * for the pictures of the 3D view (../scene/stage/cubeShown.ts): the film lays nothing more for either.
+ * The connection dots stand at rest round the one shape that the film laid as selected and round the shape that
+ * it laid as under the pointer (../scene/interaction/view/ConnectionDots.tsx): they read those two fields and
+ * place themselves as each picture is drawn, so the stage is drawn no more often for them.
  * In a picture of the 3D view a laid shape wears what stands beside it, the move arrows and the handle of its
  * height, at the corner that the camera of that picture gives: where the camera comes to another corner than at
  * the picture before, the page takes a turn and the stage is drawn once more for that picture (`besideStands`).

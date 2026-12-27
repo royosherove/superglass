@@ -21,7 +21,8 @@ import { DragCard } from './layerRaise/DragCard'
 /**
  * In-scene editor visuals owned by the interaction module (alignment guides, placement ghost, connection dots,
  * connection preview with its drop-target ring, the ring on a connector's end that can be grabbed), plus the
- * selection handles, which belong to the handles module.
+ * selection handles, which belong to the handles module. A capture has none of the editor's visuals, but for
+ * the film of a recording that asked for the tools of the canvas: it has the two that draw what the film laid.
  *
  * Mounting this is also what switches pointer interaction on: it connects the interaction controller to the
  * stage element the canvas lives in.
@@ -59,8 +60,13 @@ export function InteractionLayer() {
           <DropIntoPlate />
         </>
       )}
-      {/* The film of a recording that asked for the tools of the canvas shows the ring of the loop that it laid as picked, and no other of these. */}
-      {filmed && <HomeRings />}
+      {/* The film of a recording that asked for the tools of the canvas shows the ring of the loop that it laid as picked and the connection dots of the shapes that it laid, and no other of these. */}
+      {filmed && (
+        <>
+          <HomeRings />
+          <ConnectionDots />
+        </>
+      )}
     </>
   )
 }

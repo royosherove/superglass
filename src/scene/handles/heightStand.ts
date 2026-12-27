@@ -5,7 +5,9 @@ import type { NodeItem, Vec2, Vec3 } from '../../model/types'
 import { gizmoStand, screenRight } from './crowding'
 import { faceRoom } from './faceRoom'
 import {
+  ARROW_HEAD,
   AXIS_BLIND_COSINE,
+  AXIS_TO,
   HEIGHT_NEAR,
   HEIGHT_OUTSET,
   HEIGHT_REACH,
@@ -30,6 +32,11 @@ import type { ViewInfo } from './screenSpace'
  * crowding.ts holds for it as for them (a press on a selected shape moves it; no 3D control stands on the
  * shape), the arrow that lifts and the handle that makes taller never meet, and the two change corners at the
  * same moment.
+ *
+ * Several selected shapes have their move arrows at the middle of them all and one handle of their heights at
+ * the shape selected last. That handle stands at the same corner wherever what it draws keeps `SEVERAL_GAP`
+ * from what those arrows draw, and outside the corner furthest left on screen where it would not
+ * (`heightOfSeveralAt`).
  */
 
 const UPRIGHT: Vec3 = { x: 0, y: 1, z: 0 }
@@ -39,6 +46,29 @@ interface OnPage {
   x: number
   y: number
 }
+
+/** A box on the page, in pixels. */
+interface Box {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+/** How a handle of a height stands for a view: its capsule's foot in the world and the world units of a pixel there. */
+interface Standing {
+  foot: Vec3
+  scale: number
+  roomy: boolean
+  /** Said of the one handle of several shapes: whether it stands at the left of its bearer. */
+  left?: boolean
+}
+
+/**
+ * The clear room, in pixels on the page, between the handle of the heights of several shapes and the middle
+ * lines of their move arrows: the head of an arrow is drawn a few pixels to each side of its line.
+ */
+export const SEVERAL_GAP = 16
 
 /**
  * The corner the height's handle stands outside of, and how far out, in screen pixels along the world axes.
@@ -105,10 +135,100 @@ export function heightHandleAt(
   top: number,
   view: ViewInfo,
   right: Vec2 = screenRight(),
-): { foot: Vec3; scale: number; roomy: boolean } | null {
+): Standing | null {
   const roomy = faceRoom(node, top, view).corners
   const at = heightFoot(footprintBounds(node), top, roomy, view, right)
   return at && { ...at, roomy }
+}
+
+/**
+ * Where a world point is drawn, in pixels right of and below the middle of the view; null at or behind the
+ * camera. Read from the camera's turn and place, as `screenRight` of crowding.ts reads it, not from its matrices.
+ */
+function drawnAt(view: ViewInfo, point: Vec3): OnPage | null {
+  const perPixel = worldPerPixel(view.camera, view.viewportHeight, point)
+  if (perPixel <= 0) return null
+  const { x, y, z, w } = view.camera.quaternion
+  const eye = view.camera.position
+  const to = { x: point.x - eye.x, y: point.y - eye.y, z: point.z - eye.z }
+  const across = to.x * (1 - 2 * (y * y + z * z)) + to.y * 2 * (x * y + w * z) + to.z * 2 * (x * z - w * y)
+  const upward = to.x * 2 * (x * y - w * z) + to.y * (1 - 2 * (x * x + z * z)) + to.z * 2 * (y * z + w * x)
+  return { x: across / perPixel, y: -upward / perPixel }
+}
+
+/** The clear strip between two boxes of the page: the wider of the two, across or down; below nought where they meet. */
+function apart(a: Box, b: Box): number {
+  return Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom)
+}
+
+/** The room on the page that a capsule takes, for a foot drawn at `foot`. */
+function capsuleDraws(foot: OnPage): Box {
+  return { left: foot.x - HEIGHT_SIZE / 2, right: foot.x + HEIGHT_SIZE / 2, top: foot.y - 2 * HEIGHT_SIZE, bottom: foot.y }
+}
+
+/** The box on the page of a capsule on its post, the post reaching down to the world height `base`; null where a view does not draw it. */
+function onItsPost(foot: Vec3, base: number, view: ViewInfo): Box | null {
+  const high = drawnAt(view, foot)
+  const low = drawnAt(view, { x: foot.x, y: base, z: foot.z })
+  if (!high || !low) return null
+  const capsule = capsuleDraws(high)
+  return { ...capsule, left: Math.min(capsule.left, low.x), right: Math.max(capsule.right, low.x), bottom: Math.max(capsule.bottom, low.y) }
+}
+
+/**
+ * The box on the page of the move arrows that several shapes wear at `middle` (MoveGizmo.tsx): from there to
+ * the heads of the three arrows, which holds the small square between two of them. Null where a view does not
+ * draw them.
+ */
+function arrowsDraw(middle: Vec3, view: ViewInfo): Box | null {
+  const reach = (AXIS_TO + ARROW_HEAD) * worldPerPixel(view.camera, view.viewportHeight, middle)
+  const ends = [middle, { ...middle, x: middle.x + reach }, { ...middle, y: middle.y + reach }, { ...middle, z: middle.z + reach }]
+  const drawn = ends.flatMap((end) => drawnAt(view, end) ?? [])
+  if (drawn.length < ends.length) return null
+  const across = drawn.map((end) => end.x)
+  const down = drawn.map((end) => end.y)
+  return { left: Math.min(...across), right: Math.max(...across), top: Math.min(...down), bottom: Math.max(...down) }
+}
+
+/**
+ * Where the ONE handle of the heights of several selected shapes stands for a view, and whether that is on the
+ * left of its bearer: THE ONE PLACE that reckons it, for the handle (SeveralHandles.tsx) and for what keeps
+ * clear of it. `bearer` is the shape selected last that has a height, from `base` to `top` in the world, and
+ * `middle` is where the move arrows of the selection stand (`centreOfSeveral` of moveSet.ts).
+ *
+ * It stands where the handle of one shape stands wherever its capsule and its post keep `SEVERAL_GAP` on the page
+ * from those arrows. Where they would not, it stands outside the corner of its bearer that is furthest LEFT on
+ * screen, as far out to the left; and where neither place keeps the gap, at the one of the two that is drawn
+ * further from the middle.
+ */
+export function heightOfSeveralAt(
+  bearer: NodeItem,
+  base: number,
+  top: number,
+  middle: Vec3,
+  view: ViewInfo,
+  right: Vec2 = screenRight(),
+): Standing | null {
+  const usual = heightHandleAt(bearer, top, view, right)
+  if (!usual) return null
+  const arrows = arrowsDraw(middle, view)
+  const centre = drawnAt(view, middle)
+  const other = heightHandleAt(bearer, top, view, { x: -right.x, z: -right.z })
+  if (!arrows || !centre || !other) return { ...usual, left: false }
+  const places = [
+    { ...usual, left: false },
+    { ...other, left: true },
+  ].map((place) => {
+    const draws = onItsPost(place.foot, base, view)
+    const foot = drawnAt(view, place.foot)
+    return {
+      place,
+      clear: draws ? apart(draws, arrows) : -Infinity,
+      away: foot ? Math.hypot(foot.x - centre.x, foot.y - centre.y) : -Infinity,
+    }
+  })
+  const kept = places.find((each) => each.clear >= SEVERAL_GAP) ?? (places[1].away > places[0].away ? places[1] : places[0])
+  return kept.place
 }
 
 /**
@@ -152,6 +272,14 @@ export function plateSide(x: number, stageWidth: number): ReadoutPlace {
 }
 
 /**
+ * On which side its plate stands for a handle as `heightHandleAt` or `heightOfSeveralAt` answers it: a handle
+ * that stands on the left of its bearer has its plate on its left, so that no word lies on the bearer.
+ */
+export function plateSideAt(at: Pick<Standing, 'left'>, x: number, stageWidth: number): ReadoutPlace {
+  return at.left ? 'aboveLeft' : plateSide(x, stageWidth)
+}
+
+/**
  * How far up the screen from the capsule's foot the point its plate hangs on stands (Readout.tsx puts a plate
  * up and to one side of its point). On the right the plate has the stage to itself: it begins one line under
  * the capsule's middle, beside it, so that its three lines under a resting pointer reach no higher than two
@@ -173,8 +301,8 @@ export function heightReach(side: ReadoutPlace): number {
  * pointer, down to the foot's level. For what asks whether it would lie on them: the bar over several selected
  * shapes.
  */
-export function heightDraws(foot: OnPage, side: ReadoutPlace): Array<{ left: number; right: number; top: number; bottom: number }> {
-  const capsule = { left: foot.x - HEIGHT_SIZE / 2, right: foot.x + HEIGHT_SIZE / 2, top: foot.y - 2 * HEIGHT_SIZE, bottom: foot.y }
+export function heightDraws(foot: OnPage, side: ReadoutPlace): Box[] {
+  const capsule = capsuleDraws(foot)
   const near = foot.x + (side === 'above' ? PLATE_ASIDE : -PLATE_ASIDE - PLATE_WRAP)
   return [capsule, { left: near, right: near + PLATE_WRAP, top: foot.y - heightReach(side), bottom: foot.y }]
 }

@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useEffect } from 'react'
 import type { NodeItem } from '../../model/types'
-import { withZoneStrength, ZONE_STRENGTHS_SET, zoneStrengths } from '../../model/zoneStrengths'
+import { withZoneStrength, ZONE_STRENGTH_BOUNDS, ZONE_STRENGTHS_SET, zoneStrengths } from '../../model/zoneStrengths'
 import { Button, Field, IconButton, Tooltip } from '../kit'
 import { restyle } from '../shapeColours/write'
 import { endGesture } from './edits'
@@ -13,13 +13,14 @@ import type { ZoneStrengthsFold } from './zoneStrengthsFold'
 
 type Row = (typeof ZONE_STRENGTHS_SET)[number]
 
-/** What a row shows of one zone: the strength that the zone draws that part with; as without the word where the style holds what is no number. */
+/** What a row shows of one zone: the strength that the zone draws that part with, held to the bounds of the word; as without the word where the style holds what is no number. */
 function shown(zone: NodeItem, { word, part }: Row): number {
   const drawn = zoneStrengths(zone.kind, zone.style)[part]
-  return Number.isFinite(drawn) ? drawn : zoneStrengths(zone.kind, withZoneStrength(zone.style, word, undefined))[part]
+  if (!Number.isFinite(drawn)) return zoneStrengths(zone.kind, withZoneStrength(zone.style, word, undefined))[part]
+  return Math.min(Math.max(drawn, ZONE_STRENGTH_BOUNDS.least), ZONE_STRENGTH_BOUNDS.most)
 }
 
-/** The small button at the end of the row "Opacity" that unfolds the two rows and folds them away. It names the rows only while they stand. */
+/** The small button at the end of the row "Opacity" that unfolds the three rows and folds them away. It names the rows only while they stand. */
 export function ZoneStrengthsButton({ fold }: { fold: ZoneStrengthsFold }) {
   return (
     <IconButton
@@ -39,12 +40,12 @@ export function ZoneStrengthsButton({ fold }: { fold: ZoneStrengthsFold }) {
 }
 
 /**
- * THE TWO ROWS: Floor, how strong the floor of the zones is drawn, and Frame, at which share of its strength
- * everything round them is drawn. Each slider shows what the zones draw, "Mixed" where they differ, and lays the
- * number that it says on every one of them through the hand of the model: a whole drag is one step of Undo, and
- * there is no step where no style changes. "Remove" stands under them while one of the zones says a word and
- * takes both words off all of them in one step; pressed by a key, it hands the keyboard to the button of the
- * fold, since it goes with its press. It has a line of its own: both sliders keep their width.
+ * THE THREE ROWS: Floor, how strong the floor of the zones is drawn, Frame, at which share of its strength
+ * everything round them is drawn, and Title, at which share of its strength their title is drawn. Each slider
+ * shows what the zones draw, "Mixed" where they differ, and lays the number that it says on every one of them
+ * through the hand of the model: a whole drag is one step of Undo, and there is no step where no style changes. "Remove" stands under them while one of the zones says a word and
+ * takes all three words off all of them in one step; pressed by a key, it hands the keyboard to the button of the
+ * fold, since it goes with its press. It has a line of its own: the sliders keep their width.
  */
 export function ZoneStrengthRows({ fold, zones }: { fold: ZoneStrengthsFold; zones: readonly NodeItem[] }) {
   const ids = zones.map((zone) => zone.id)

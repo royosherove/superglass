@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createNode } from './defaults'
 import type { NodeStyle, ShapeKind } from './types'
 import { knownNodeStyle } from './validate'
-import { ZONE_STRENGTH_BOUNDS, ZONE_STRENGTH_WORDS, ZONE_STRENGTHS_SET, ZONE_STRENGTHS_TAKEN, withZoneStrength, zoneStrengths } from './zoneStrengths'
+import { ZONE_STRENGTH_BOUNDS, ZONE_STRENGTH_WORDS, ZONE_STRENGTHS_SET, ZONE_STRENGTHS_TAKEN, titleShareDrawn, withZoneStrength, zoneStrengths } from './zoneStrengths'
 
 /** The style of a shape of a kind that says `words` beside what its kind says. */
 const styleOf = (kind: ShapeKind, words: Partial<NodeStyle> = {}): NodeStyle => createNode({ layerId: 'base', kind, style: words }).style
@@ -35,6 +35,13 @@ describe('the strengths that a shape draws', () => {
   it.each(['box', 'cylinder', 'note'] as const)('a %s that says all three answers as one that says none: its opacity, and the whole twice', (kind) => {
     expect(zoneStrengths(kind, styleOf(kind, { opacity: 0.45, ...ALL }))).toEqual({ floor: 0.45, frame: 1, title: 1 })
     expect(zoneStrengths(kind, styleOf(kind, { opacity: 0.45, ...NOUGHTS }))).toEqual(zoneStrengths(kind, styleOf(kind, { opacity: 0.45 })))
+  })
+
+  it('the share of the title for a writer that reads a style in memory: held to the bounds, and the whole for what is no finite number and for a shape that is no zone', () => {
+    expect(titleShareDrawn('zone', styleOf('zone'))).toBe(1)
+    expect([0.4, 0, 1, 7, -3].map((share) => titleShareDrawn('zone', styleOf('zone', { labelOpacity: share })))).toEqual([0.4, 0, 1, 1, 0])
+    for (const share of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, '0.4', null]) expect(titleShareDrawn('zone', { ...styleOf('zone'), labelOpacity: share as never })).toBe(1)
+    expect(titleShareDrawn('roundedBox', styleOf('roundedBox', { labelOpacity: 0.4 }))).toBe(1)
   })
 
   it('the words stand in the order of their names, and each says a number from 0 to 1', () => {
@@ -129,19 +136,19 @@ describe('the hand that lays a strength of a zone, or takes it off', () => {
     }
   })
 
-  it('an operation takes every word of a file, each with the part that the zone draws by it: those of the hand first, then the title', () => {
-    expect(ZONE_STRENGTHS_TAKEN.map(({ word }) => word)).toEqual([...SET, 'labelOpacity'])
+  it('the hand lays three words, and an operation takes the same three in that order, each with the part that the zone draws by it', () => {
+    expect(SET).toEqual(['fillOpacity', 'strokeOpacity', 'labelOpacity'])
+    expect(ZONE_STRENGTHS_TAKEN.map(({ word }) => word)).toEqual(SET)
     expect(ZONE_STRENGTHS_TAKEN.map(({ word }) => word).sort()).toEqual([...ZONE_STRENGTH_WORDS].sort())
     const drawn = zoneStrengths('zone', styleOf('zone', { fillOpacity: 0.1, strokeOpacity: 0.2, labelOpacity: 0.3 }))
     expect(ZONE_STRENGTHS_TAKEN.map(({ part }) => drawn[part])).toEqual([0.1, 0.2, 0.3])
   })
 
-  it('the share of the title is never touched, and it is no word of the hand', () => {
-    expect(SET).toEqual(['fillOpacity', 'strokeOpacity'])
-    let style = styleOf('zone', { labelOpacity: 0.4 })
-    for (const word of SET) style = withZoneStrength(style, word, 0.2)
-    for (const word of SET) style = withZoneStrength(style, word, undefined)
-    expect(style).toEqual(styleOf('zone', { labelOpacity: 0.4 }))
+  it.each(SET)('%s is laid and taken off alone: the two other words stay as they were', (word) => {
+    const said = styleOf('zone', { fillOpacity: 0.6, strokeOpacity: 0.3, labelOpacity: 0.4 })
+    expect(withZoneStrength(said, word, 0.2)).toEqual({ ...said, [word]: 0.2 })
+    const { [word]: _taken, ...others } = said
+    expect(withZoneStrength(said, word, undefined)).toEqual(others)
   })
 
   it('a style in the hand of the store (frozen) is answered and not written in', () => {

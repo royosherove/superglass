@@ -241,6 +241,11 @@ export interface FlatLabel {
   font?: ShapeFont
   color: Color
   /**
+   * Set on the title of a zone that draws it fainter than whole: the share of their strength, from 0 to under 1,
+   * at which a writer draws the words. At nought it writes none of them; the label keeps its measure.
+   */
+  strength?: number
+  /**
    * Set where the stage draws the words in more than one ink. A writer cuts them to the lines that it draws
    * (`lineStretches` of labelStretches.ts); one that does not draws the words in `color` alone.
    */

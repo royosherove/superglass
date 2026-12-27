@@ -53,10 +53,7 @@ export const PRODUCTS_WITH_A_MARK: readonly string[] = [
 
 /** The products of that table whose row keeps its chip by name, each with why its mark does not read in 12 px. */
 export const KEEPS_THE_CHIP: Readonly<Record<string, string>> = {
-  slack: 'a pinwheel of four pills and four dots in one ink: eight small forms in 12 px',
-  'iceberg-table': 'an iceberg at its water line: its line is under a pixel wide',
-  clickhouse: 'four upright bars and one short bar: five lines side by side in 12 px',
-  'claude-code': 'a burst of ten rays: in 12 px the rays run together and cannot be counted',
+  'claude-code': 'a burst of six rays from one middle, long and short in turn: six strokes that meet in 12 px',
   'claude-platform': 'the burst of Claude Code on the same body: the two chips differ, the two drawings would not',
 }
 

@@ -166,8 +166,8 @@ describe('a saved picture of a zone that says the three', () => {
     return copy
   }
 
-  /** Words that say what the zone of a file draws without them, and a share of its title. */
-  const asWithout = (file: Raw) => ({ fillOpacity: at(file, ...PADDOCK).opacity, labelOpacity: 0.4, strokeOpacity: 1 })
+  /** Words that say what the zone of a file draws without them. */
+  const asWithout = (file: Raw) => ({ fillOpacity: at(file, ...PADDOCK).opacity, labelOpacity: 1, strokeOpacity: 1 })
 
   it.each([
     ['a share and a strength', ALL],
@@ -178,9 +178,10 @@ describe('a saved picture of a zone that says the three', () => {
     expect(renderSvg(parseDocument(saying(plain, words)).doc).svg).not.toBe(renderSvg(parseDocument(plain).doc).svg)
   })
 
-  it('the share of the title alone, and words that say what the zone draws without them, leave the SVG byte for byte', () => {
+  it('the share of the title alone moves the SVG, a nought too; words that say what the zone draws without them leave it byte for byte', () => {
     const plain = farm(look)
-    for (const words of [{ labelOpacity: 0.4 }, { labelOpacity: 0 }, asWithout(plain)]) expect(renderSvg(parseDocument(saying(plain, words)).doc).svg).toBe(renderSvg(parseDocument(plain).doc).svg)
+    for (const words of [{ labelOpacity: 0.4 }, { labelOpacity: 0 }]) expect(renderSvg(parseDocument(saying(plain, words)).doc).svg).not.toBe(renderSvg(parseDocument(plain).doc).svg)
+    expect(renderSvg(parseDocument(saying(plain, asWithout(plain))).doc).svg).toBe(renderSvg(parseDocument(plain).doc).svg)
   })
 
   /** What the 3D model of a drawing is painted with: each mesh by its name, the kind of each of its materials and how strong and how see-through that is. */
@@ -201,10 +202,11 @@ describe('a saved picture of a zone that says the three', () => {
       expect(buildFlatDiagram(parseDocument(saying(plain, words)).doc)).not.toEqual(buildFlatDiagram(parseDocument(plain).doc))
       expect(modelPaints(saying(plain, words))).not.toEqual(modelPaints(plain))
     }
-    for (const words of [{ labelOpacity: 0.4 }, asWithout(plain)]) {
-      expect(buildFlatDiagram(parseDocument(saying(plain, words)).doc)).toEqual(buildFlatDiagram(parseDocument(plain).doc))
-      expect(modelPaints(saying(plain, words))).toEqual(modelPaints(plain))
-    }
+    // The share of the title moves the flat diagram. The model of this row is built with no painter and bears no label: none of its paints moves by that share.
+    expect(buildFlatDiagram(parseDocument(saying(plain, { labelOpacity: 0.4 })).doc)).not.toEqual(buildFlatDiagram(parseDocument(plain).doc))
+    expect(modelPaints(saying(plain, { labelOpacity: 0.4 }))).toEqual(modelPaints(plain))
+    expect(buildFlatDiagram(parseDocument(saying(plain, asWithout(plain))).doc)).toEqual(buildFlatDiagram(parseDocument(plain).doc))
+    expect(modelPaints(saying(plain, asWithout(plain)))).toEqual(modelPaints(plain))
     expect(modelPaints(plain).length).toBeGreaterThan(1)
   })
 })

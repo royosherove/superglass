@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+- Iceberg table is drawn anew in the Icon tiles set: a peak, the water line and the larger mass
+  under it, apart and solid, so that you can tell it as an iceberg where its tile is small, down
+  to 24 pixels across. A mark colour that you gave the shape now colours the whole peak and the
+  whole mass. In the list of commands the rows that add Slack, ClickHouse and Iceberg table now
+  show the small drawing that recalls their logo, where they showed a square of colour. The
+  other icon sets keep their own pictures. Your saved drawings are not changed: a drawing saved
+  before opens with the new picture.
+- With several shapes selected in the 3D view, the handle that changes the height of them all no
+  longer lies on the move arrows in the middle of the shapes. It stays at the right of the shape
+  you selected last where it has room, and stands at the left of that shape, with its label on
+  its left, where it would come too near the arrows. A saved recording with Handles turned on in
+  the Export window draws it there too, and now draws the four connection dots round the shape
+  that the pointer rested on and round the one shape that you had selected. A video still does
+  not show the loop that lights up while the pointer rests on its line, the heavier frame of the
+  layer that you work on, the card with the name of a shape, or the bars and menus of the app.
+- An agent that gives a story step a look for that one step reads it back. The answers of
+  `setStep` and `addStep` say how many looks of the step hold at that step alone, and so does the
+  line under the step in the text of a scenario and in the outline. A look that is sent again with
+  only `forThisStep` changed is no longer said to have gone.
+- A saved file draws the title of a zone as faint as the drawing says. A zone whose style says
+  `labelOpacity` is saved with its title at that share in an SVG, a PDF and the 3D model file, and
+  with no title where it says 0. In a PowerPoint deck the file says the text of the title that
+  see-through: this is read from the file of the deck and is not checked in PowerPoint or Keynote.
+  A PNG is a picture of what is on screen and shows the title as the screen does. To set it by
+  hand, select a zone, open Look in the Design tab and press the small arrow at the end of the row
+  Opacity: a third slider, Title, stands under Floor and Frame, and Remove takes all three
+  settings off. A drawing that does not say the word is saved to the same bytes.
 - `superglass export <diagram> --what definition` needs no `--format`: a definition file is always
   yaml. And where the command line refuses an option of an export, it names the flag that you typed,
   such as `--width` or `--in`, in place of the key of the API.
@@ -11,8 +38,7 @@
   is no title. The tab under a title keeps its strength. An agent sets it with `addShape`,
   `updateShape` and `updateWhere`, or you type it into the file. A zone drawn with no floor, no frame
   and no title is still there: point at its border and press, draw a box over it, or select all.
-  Not yet: a saved SVG, PDF, slide or 3D model draws the title whole, and the Design tab has no
-  slider for the title. A saved PNG is a picture of the stage and shows the title as the stage
+  A saved PNG is a picture of the stage and shows the title as the stage
   does. An older copy of the app keeps the word and draws the title whole.
 - An agent can get the definition file of a drawing through the MCP tool `export_diagram`: ask with
   `"format": "yaml"` and `"what": "definition"`. It is the same file that "Save the definition as a
@@ -50,8 +76,8 @@
   `null` gives the usual font back. The flat diagram that a saved SVG, PDF and deck are written
   from lays such a name in the font, and a 3D model file asks for it in the font.
 - In the list of commands the row that adds a product such as Jira, Linear or Telegram now shows the
-  small drawing that recalls its logo, where it showed a square of colour. Slack, ClickHouse, Iceberg
-  table, Claude Code and Claude Platform keep the square: their drawing is too fine for so small a
+  small drawing that recalls its logo, where it showed a square of colour. Claude Code and Claude
+  Platform keep the square: their drawing is too fine for so small a
   picture. Every row keeps the square in the Classic shapes set, and so does a product in an icon set
   that draws it its own way.
 - If you make a pack and give a shape a picture of its own, you are now told when that shape's file
@@ -89,9 +115,9 @@
   that it is cleared; otherwise the answer says that the bend stays and that nothing was written.
   This works through the server, the MCP tools and `superglass apply`.
 - You can set by hand how strong the floor and the frame of a zone are drawn. Select a zone and
-  open Look in the Design tab: the row Opacity has a small arrow at its end. Press it and two
-  sliders unfold, Floor and Frame. Remove takes both settings off again, and Undo takes back each
-  change. While the floor follows Floor, a line under Opacity says so. With any other shape
+  open Look in the Design tab: the row Opacity has a small arrow at its end. Press it and three
+  sliders unfold, Floor, Frame and Title. Remove takes all three settings off again, and Undo takes
+  back each change. While the floor follows Floor, a line under Opacity says so. With any other shape
   selected nothing new is shown.
 - The definition file of a drawing can be had without opening the app. `superglass export <drawing>
   --what definition --out factory.definition.yaml` writes the file that "Save the definition as a

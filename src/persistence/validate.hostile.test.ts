@@ -223,7 +223,8 @@ describe('parseDocument survives a wrong value in any place', () => {
     //
     // The first revision (ai-factory-spec.md 3.1). In a scenario: what a start's work is called, a step's notes,
     // the shapes it brings onto the stage (and the diagram of one of them), the looks of its shapes (and of one
-    // look the diagram of its shape, its name, its state and its colour, while it still says one of them), what takes part
+    // look the diagram of its shape, its name, its state, its colour and that it is for its step alone, while it still
+    // says a name, a state or a colour), what takes part
     // in it beside the work (and the diagram of one of those) and its camera. In a kept run: the
     // what-if it was made with, how many starts a person sent while watching and what it had outgrown, and
     // nothing else of what the revision added: a kept run of version 2 says its
@@ -233,7 +234,7 @@ describe('parseDocument survives a wrong value in any place', () => {
     const run = '(diagrams\\.\\w+\\.)?(nodes|edges)\\.\\w+\\.factory(\\.\\w+)*'
     const scenario =
       'starts\\.\\d+\\.(count|kind|label|at\\.diagram)' +
-      '|steps\\.\\d+\\.(title|notes|shows(\\.\\d+\\.diagram)?|looks(\\.\\d+\\.(diagram|label|state|style(\\.fill)?))?|lights(\\.\\d+\\.diagram)?|shot|at|hops\\.\\d+\\.(diagram|back|label))' +
+      '|steps\\.\\d+\\.(title|notes|shows(\\.\\d+\\.diagram)?|looks(\\.\\d+\\.(diagram|label|state|style(\\.fill)?|forThisStep))?|lights(\\.\\d+\\.diagram)?|shot|at|hops\\.\\d+\\.(diagram|back|label))' +
       '|changes\\.\\d+\\.(from|until|say|target\\.diagram|set\\.\\w+(\\.\\w+)?)' +
       '|expects\\.\\d+\\.(say|at(\\.diagram)?)' +
       // What-ifs are optional as a whole, and inside one: its sentence, the thing to try that made it and who did,

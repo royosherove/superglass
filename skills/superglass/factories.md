@@ -184,6 +184,8 @@ shapes to the stage: a shape comes on at the step that names it and stays, and n
 to the end, or until a later step gives it another look or puts it back as the drawing has it:
 `[{ "node": "Account A", "asDrawn": true }]`. For a look that holds at one step alone, add
 `"forThisStep": true` beside the name, state or colour: from the next step on the shape is as it was before.
+The answers of `setStep` and `addStep` and the text of a scenario say how many looks of a step hold at that
+step alone.
 The drawing itself is not changed. The answer of `addStep` or
 `removeSteps` names such a shape by the name it wears at that step and says its id after it.
 `lights` names the shapes and connectors that are lit in Story at a step, with what the work touches, while

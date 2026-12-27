@@ -9,15 +9,19 @@ import {
   heightHandleAt,
   heightCorner,
   heightDraws,
+  heightOfSeveralAt,
   heightReach,
   knobSaysSide,
   liftSaysSide,
   looksDownTheUpright,
   plateRise,
   plateSide,
+  plateSideAt,
+  SEVERAL_GAP,
   underOneHandle,
 } from './heightStand'
-import { HEIGHT_NEAR, HEIGHT_OUTSET, HEIGHT_REACH, HEIGHT_SIZE, KNOB_EAST, KNOB_NORTH, KNOB_SIZE, PLATE_ASIDE, PLATE_LINE, PLATE_WRAP } from './metrics'
+import { ARROW_HEAD, AXIS_TO, HEIGHT_NEAR, HEIGHT_OUTSET, HEIGHT_REACH, HEIGHT_SIZE, KNOB_EAST, KNOB_NORTH, KNOB_SIZE, PLATE_ASIDE, PLATE_LINE, PLATE_WRAP } from './metrics'
+import { worldPerPixel } from './screenSpace'
 
 const box = (rotation = 0) => createNode({ layerId: 'l', kind: 'box', x: 100, z: 50, size: { width: 160, depth: 80 }, rotation })
 
@@ -283,5 +287,120 @@ describe('on which side of the handle its plate stands', () => {
     // Straight down, north at the top of the screen: the corner furthest right, and of those the one furthest up.
     expect(heightCorner(node, 34, { x: 1, z: 0 })).toEqual({ x: bounds.maxX, y: 34, z: bounds.minZ })
     expect(heightCorner(node, 34, { x: -0.7, z: 0.7 })).toEqual({ x: bounds.minX, y: 34, z: bounds.maxZ })
+  })
+})
+
+describe('where the one handle of the heights of several selected shapes stands', () => {
+  /** Two things of a pottery on one floor: the wheel was selected last and bears the handle, the kiln stands east of it. */
+  const WHEEL = createNode({ id: 'wheel', layerId: 'l', kind: 'box', x: 100, z: 50, size: { width: 160, depth: 80 } })
+  const KILN = createNode({ id: 'kiln', layerId: 'l', kind: 'box', x: 420, z: 50, size: { width: 160, depth: 80 } })
+  /** Where their move arrows stand: the middle of the box round both. */
+  const MIDDLE = { x: 260, y: TOP / 2, z: 50 }
+  type Box = { left: number; right: number; top: number; bottom: number }
+
+  /** Picture `i` of sixty of one whole round of a camera that looks at the middle of the two from a slant, `times` as far away. */
+  function roundAt(i: number, times = 1): THREE.PerspectiveCamera {
+    const camera = new THREE.PerspectiveCamera(40, STAGE.width / STAGE.height, 1, 20000)
+    const a = (i * 6 * Math.PI) / 180
+    camera.position.set(MIDDLE.x + 780 * times * Math.sin(a), MIDDLE.y + 450 * times, MIDDLE.z + 780 * times * Math.cos(a))
+    camera.lookAt(MIDDLE.x, MIDDLE.y, MIDDLE.z)
+    camera.updateMatrixWorld()
+    return camera
+  }
+  const ROUND = Array.from({ length: 60 }, (_, i) => roundAt(i))
+  const viewOf = (camera: THREE.Camera) => ({ camera, viewportHeight: STAGE.height })
+  const around = (points: Array<{ x: number; y: number }>): Box => ({
+    left: Math.min(...points.map((p) => p.x)),
+    right: Math.max(...points.map((p) => p.x)),
+    top: Math.min(...points.map((p) => p.y)),
+    bottom: Math.max(...points.map((p) => p.y)),
+  })
+  /** The clear strip between two boxes of the stage, below nought where they lie on each other. */
+  const between = (a: Box, b: Box): number => Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom)
+  /** The box of the three move arrows as a camera draws them, from the middle to their heads. */
+  function arrowsOn(camera: THREE.Camera): Box {
+    const reach = (AXIS_TO + ARROW_HEAD) * worldPerPixel(camera, STAGE.height, MIDDLE)
+    const ends = [MIDDLE, { ...MIDDLE, x: MIDDLE.x + reach }, { ...MIDDLE, y: MIDDLE.y + reach }, { ...MIDDLE, z: MIDDLE.z + reach }]
+    return around(ends.map((end) => onStage(camera, end)))
+  }
+  /** The box of a capsule as a camera draws it, and the box of the capsule with its post down to the floor. */
+  function capsuleOn(camera: THREE.Camera, foot: Vec3): Box {
+    return heightDraws(onStage(camera, foot), 'above')[0]
+  }
+  function handleOn(camera: THREE.Camera, foot: Vec3): Box {
+    const capsule = capsuleOn(camera, foot)
+    return around([{ x: capsule.left, y: capsule.top }, { x: capsule.right, y: capsule.bottom }, onStage(camera, { ...foot, y: 0 })])
+  }
+  /** The box of a whole shape as a camera draws it. */
+  const faceOf = (camera: THREE.Camera, shape: typeof WHEEL): Box =>
+    around(footprintCorners(shape).flatMap((c) => [0, TOP].map((y) => onStage(camera, { x: c.x, y, z: c.z }))))
+  const ofOne = (camera: THREE.Camera) => heightHandleAt(WHEEL, TOP, viewOf(camera), rightOf(camera))!
+  const atItsLeft = (camera: THREE.Camera) => heightHandleAt(WHEEL, TOP, viewOf(camera), { x: -rightOf(camera).x, z: -rightOf(camera).z })!
+  const ofSeveral = (camera: THREE.Camera) => heightOfSeveralAt(WHEEL, 0, TOP, MIDDLE, viewOf(camera), rightOf(camera))!
+  const count = (holds: (camera: THREE.Camera) => boolean): number => ROUND.filter(holds).length
+
+  it('keeps its gap from the move arrows in every one of sixty pictures of a round of the camera, where the place of the handle of one shape came nearer in 19', () => {
+    expect(count((camera) => between(handleOn(camera, ofOne(camera).foot), arrowsOn(camera)) < SEVERAL_GAP)).toBe(19)
+    expect(count((camera) => between(handleOn(camera, ofSeveral(camera).foot), arrowsOn(camera)) < SEVERAL_GAP - 0.5)).toBe(0)
+  })
+
+  it('stands exactly where the handle of one shape stands, at the right of its bearer, in every picture in which that place keeps the gap', () => {
+    const clear = ROUND.filter((camera) => between(handleOn(camera, ofOne(camera).foot), arrowsOn(camera)) >= SEVERAL_GAP + 0.5)
+    expect(clear.length).toBe(41)
+    expect(clear.filter((camera) => ofSeveral(camera).left).length).toBe(0)
+    for (const camera of clear) expect(ofSeveral(camera)).toEqual({ ...ofOne(camera), left: false })
+  })
+
+  it('stands outside the corner of its bearer that is drawn furthest left, as far out to the left, in the pictures in which it steps over', () => {
+    const over = ROUND.filter((camera) => ofSeveral(camera).left)
+    expect(over.length).toBe(19)
+    for (const camera of over) {
+      const foot = onStage(camera, ofSeveral(camera).foot)
+      const corners = topCorners(camera, WHEEL)
+      expect(Math.min(...corners.map((c) => c.x)) - foot.x).toBeGreaterThan(HEIGHT_OUTSET - 0.5)
+      expect(Math.min(...corners.map((c) => c.x)) - foot.x).toBeLessThan(HEIGHT_OUTSET + 12)
+    }
+  })
+
+  it('goes from one side of its bearer to the other four times in that round', () => {
+    const sides = ROUND.map((camera) => ofSeveral(camera).left)
+    expect(sides.filter((left, i) => left !== sides[(i + 1) % sides.length]).length).toBe(4)
+  })
+
+  it('lies on the other selected shape as the camera draws it in no more pictures than the place of the handle of one shape did', () => {
+    const before = count((camera) => between(capsuleOn(camera, ofOne(camera).foot), faceOf(camera, KILN)) < 0)
+    const now = count((camera) => between(capsuleOn(camera, ofSeveral(camera).foot), faceOf(camera, KILN)) < 0)
+    expect([before, now]).toEqual([0, 0])
+  })
+
+  it('has its plate on its left where it stands on the left of its bearer, and neither its capsule nor its plate lies on the bearer', () => {
+    const over = ROUND.filter((camera) => ofSeveral(camera).left)
+    for (const camera of over) {
+      const at = ofSeveral(camera)
+      const foot = onStage(camera, at.foot)
+      expect(plateSideAt(at, foot.x, STAGE.width)).toBe('aboveLeft')
+      const bearer = faceOf(camera, WHEEL)
+      expect(heightDraws(foot, 'aboveLeft').filter((box) => between(box, bearer) < 0)).toEqual([])
+    }
+    expect(plateSideAt({ left: false }, 300, STAGE.width)).toBe(plateSide(300, STAGE.width))
+    expect(plateSideAt({}, 1200, STAGE.width)).toBe(plateSide(1200, STAGE.width))
+  })
+
+  it('where neither side keeps the gap, the shapes small on screen, it stands at the side that is drawn further from the middle of the arrows', () => {
+    const near = (camera: THREE.Camera, foot: Vec3) => between(handleOn(camera, foot), arrowsOn(camera)) < SEVERAL_GAP - 0.5
+    const tight = Array.from({ length: 60 }, (_, i) => roundAt(i, 9)).filter((camera) => near(camera, ofOne(camera).foot) && near(camera, atItsLeft(camera).foot))
+    expect(tight.length).toBe(13)
+    for (const camera of tight) {
+      const middle = onStage(camera, MIDDLE)
+      const away = (foot: Vec3) => Math.hypot(onStage(camera, foot).x - middle.x, onStage(camera, foot).y - middle.y)
+      const at = ofSeveral(camera)
+      expect(at.left).toBe(away(atItsLeft(camera).foot) > away(ofOne(camera).foot))
+      expect(at.foot).toEqual(at.left ? atItsLeft(camera).foot : ofOne(camera).foot)
+    }
+  })
+
+  it('is not offered where the camera looks along the upright, as the handle of one shape', () => {
+    const camera = cameraFrom(35, 89.9, 900)
+    expect(heightOfSeveralAt(WHEEL, 0, TOP, MIDDLE, viewOf(camera), rightOf(camera))).toBeNull()
   })
 })

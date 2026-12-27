@@ -779,6 +779,8 @@ function lineWords(line: string, stretches: readonly InkStretch[] | null | undef
 }
 
 function labelSvg(label: FlatLabel, ctx: Context, layout: LabelLayout = layoutLabel(label, ctx)): string[] {
+  // A title at a share of nought has no words in the file: a text that nobody sees would still be found there.
+  if (label.strength === 0) return []
   if (label.raster) {
     const { x, y, width, height, href } = label.raster
     return [`<image${attrs({ x, y, width, height, 'xlink:href': href })}/>`]
@@ -794,6 +796,7 @@ function labelSvg(label: FlatLabel, ctx: Context, layout: LabelLayout = layoutLa
       'font-weight': styled ? (label.bold ? 'bold' : 'normal') : null,
       'font-style': styled ? (label.italic ? 'italic' : 'normal') : null,
       fill: label.color,
+      'fill-opacity': label.strength,
     }
     const out: string[] = []
     layout.lines.forEach((line, i) => {
@@ -811,6 +814,7 @@ function labelSvg(label: FlatLabel, ctx: Context, layout: LabelLayout = layoutLa
     'font-weight': label.bold ? LABEL_WEIGHT_BOLD : LABEL_WEIGHT_REGULAR,
     'font-style': label.italic ? 'italic' : null,
     fill: label.color,
+    'fill-opacity': label.strength,
   }
   const anchor = label.align === 'middle' ? 'middle' : null
   const spans = layout.lines
@@ -827,7 +831,7 @@ function labelSvg(label: FlatLabel, ctx: Context, layout: LabelLayout = layoutLa
  * its stretches are spans inside it.
  */
 function monoLabelSvg(label: FlatLabel, lines: readonly string[], baseline: (i: number) => number, inked: ReturnType<typeof lineStretches>): string[] {
-  const font = { 'font-family': MONO_FONT_FAMILY, 'font-size': label.fontSize, 'font-weight': label.bold ? LABEL_WEIGHT_BOLD : null, fill: label.color }
+  const font = { 'font-family': MONO_FONT_FAMILY, 'font-size': label.fontSize, 'font-weight': label.bold ? LABEL_WEIGHT_BOLD : null, fill: label.color, 'fill-opacity': label.strength }
   return lines.flatMap((line, i) => {
     if (!line) return []
     const textLength = measureMono(line, label.fontSize, label.bold, label.italic)

@@ -20,7 +20,8 @@ export interface SeveralHandlesProps {
 
 /**
  * Several shapes selected, 3D view, gizmo on: one gizmo at the centre of the selection that moves them
- * together, and one handle for their heights, at the shape selected last that has a height: its drag makes
+ * together, and one handle for their heights, at the shape selected last that has a height, beside those arrows
+ * and never on them (heightStand.ts `heightOfSeveralAt`): its drag makes
  * every one of them that has a height taller or shorter by as much (free text lies flat and is left out).
  *
  * The centre of a selection is often on one of its shapes. Where the pointer is over a selected shape the
@@ -29,7 +30,7 @@ export interface SeveralHandlesProps {
  *
  * In the film of a recording that asked to show the tools of the canvas both stand at rest (handsDrawn.ts):
  * the handle of the heights at the shape that the recording selected last among those that have a height, at
- * the corner that the camera of each picture gives, with no plate.
+ * the place that the camera of each picture gives, with no plate.
  */
 export function SeveralHandles({ nodeIds }: SeveralHandlesProps) {
   // The drawing as the stage draws it: the handles stand of the shapes as the phase shown has them.
@@ -55,7 +56,7 @@ export function SeveralHandles({ nodeIds }: SeveralHandlesProps) {
   return (
     <>
       {bearer && (dragging === null || dragging === 'height') && (
-        <HeightHandle key={bearer.id} nodeIds={tall.map((node) => node.id)} node={bearer} dragged={dragging === 'height'} />
+        <HeightHandle key={bearer.id} nodeIds={tall.map((node) => node.id)} node={bearer} dragged={dragging === 'height'} middle={origin} />
       )}
       <MoveGizmo nodeIds={nodeIds} anchor={origin} offset={NO_OFFSET} axes overBody={overBody} dragging={dragging} />
     </>

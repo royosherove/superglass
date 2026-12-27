@@ -416,6 +416,11 @@ function tabPart(node: NodeItem, title: FlatLabel | null, signWidth: number): Fl
   return { role: TAB_ROLE, path: turnedPath(plate, -(node.rotation || 0)), fill: toneColor('fill', node.style.fill), stroke: null, strokeWidth: 0, dash: null, fillOpacity: strength }
 }
 
+/** The title with the share of its strength that its zone says, where that is under the whole: a title at the whole is the label as it is. */
+function atItsShare(title: FlatLabel | null, share: number): FlatLabel | null {
+  return title && share < 1 ? { ...title, strength: share } : title
+}
+
 function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Record<ID, SubDiagram>>, solid: FlatImage | null, tell: Hears | undefined, plan: FreehandPlan | null, states: boolean, fillRun: RunInSeat | undefined): FlatShape {
   // The size the symbol is drawn at: the shape's own, or the room a turned upright symbol's shape takes.
   const { width, depth } = drawnSize(node)
@@ -430,7 +435,7 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   const framed = zoneFrame(node.kind, style)
   const kerb = zoneKerb(framed, width, depth, style.strokeWidth, radius)
   const dash = framed === BRACKETS ? undefined : framed
-  // How strong a zone draws its floor, and the share at which it draws what stands round it: as the stage reads them (model/zoneStrengths.ts).
+  // How strong a zone draws its floor, and the shares at which it draws what stands round it and its title: as the stage reads them (model/zoneStrengths.ts).
   const strengths = zoneStrengths(node.kind, style)
   const noFrame = strengths.frame === 0
   // A shape with a body of its own brings `solid`, the picture of its front (flat/solid.ts): no block is drawn under it.
@@ -453,7 +458,7 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   // A fill that the stage draws running, in the units of the shape: for the part that wears that fill itself.
   const run = fillRun && runInBox(fillRun, { x: -width / 2, y: -depth / 2, width, height: depth })
   const signWidth = sign ? 2 * sign.radius : 0
-  const label = shapeLabel(node, inkBackground, art, signWidth)
+  const label = atItsShare(shapeLabel(node, inkBackground, art, signWidth), strengths.title)
   // The tab under the title of a zone lies before its floor: the line of the floor, and of the pen, stays over it.
   const tab = tabPart(node, label, signWidth)
   const parts: FlatPart[] = tab ? [tab] : []

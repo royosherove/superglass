@@ -7,14 +7,14 @@ import type { WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import { group } from '../../model/group'
-import { nodeTopY } from '../../model/geometry'
+import { nodeBaseY, nodeTopY } from '../../model/geometry'
 import type { ArchDocument, NodeItem, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { bridge } from '../bridge'
 import { Handles } from './Handles'
 import { FRAME, IDLE, useHandleState } from './handleStore'
-import { heightHandleAt } from './heightStand'
+import { heightOfSeveralAt } from './heightStand'
 import { HEIGHT_SIZE, ORDER, SHAFT_RADIUS } from './metrics'
 import { centreOfSeveral } from './moveSet'
 import { registerHandle, visibleHandles } from './registry'
@@ -123,11 +123,17 @@ function lies(id: string): { a: Vec3; b?: Vec3 } {
 }
 /** Where the move arrows stand: the arrow along x starts on the line through that place, and so does the one along z. */
 const arrowsStand = (): Vec3 => ({ x: lies('axis:z').a.x, y: lies('axis:x').a.y, z: lies('axis:x').a.z })
-/** Where the camera that stands now gives the lower end of the handle of the heights beside this shape: half its height up the screen from its foot. */
-function heightsBeside(id: string): Vec3 {
+/** How the camera that stands now gives the handle of the heights of these shapes, borne by this one of them. */
+function heightsOf(id: string, among: string[]) {
   const { camera, size } = state()
   const doc = useDoc.getState().doc
-  const at = heightHandleAt(doc.nodes[id], nodeTopY(doc, doc.nodes[id]), { camera, viewportHeight: size.height })!
+  const bearer = doc.nodes[id]
+  return heightOfSeveralAt(bearer, nodeBaseY(doc, bearer), nodeTopY(doc, bearer), middleOf(...among), { camera, viewportHeight: size.height })!
+}
+/** Where that gives the lower end of the handle beside its bearer: half its height up the screen from its foot. */
+function heightsBeside(id: string, among: string[]): Vec3 {
+  const { camera } = state()
+  const at = heightsOf(id, among)
   return new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).multiplyScalar((HEIGHT_SIZE / 2) * at.scale).add(new THREE.Vector3(at.foot.x, at.foot.y, at.foot.z))
 }
 function expectAt(at: Vec3, place: Vec3): void {
@@ -232,9 +238,28 @@ describe('the move arrows of several shapes in the film of a recording that aske
   it('the handle of the heights stands at the shape laid last that has a height, and at the other one when the order of the laid ids is turned', () => {
     show(quay())
     laid(['crane-1', 'crane-2', 'mark-1'])
-    expectAt(lies('height').a, heightsBeside('crane-2'))
+    expectAt(lies('height').a, heightsBeside('crane-2', ['crane-1', 'crane-2', 'mark-1']))
     laid(['crane-2', 'crane-1', 'mark-1'])
-    expectAt(lies('height').a, heightsBeside('crane-1'))
+    expectAt(lies('height').a, heightsBeside('crane-1', ['crane-2', 'crane-1', 'mark-1']))
+  })
+
+  it('the handle of the heights stands clear of the move arrows, on the left of a bearer that has them at its right, at the same place at work and in the film', () => {
+    show(quay())
+    const turned = ['crane-2', 'crane-1']
+    // From far enough for the middle of the two to lie within the reach of the handle at the right of the first.
+    state().camera.zoom = 0.5
+    state().camera.updateProjectionMatrix()
+    view('3d', true)
+    person(turned)
+    const atWork = lies('height').a
+    expect(heightsOf('crane-1', turned).left).toBe(true)
+    expectAt(atWork, heightsBeside('crane-1', turned))
+    laid(turned)
+    expectAt(lies('height').a, atWork)
+    // Borne by the other one the arrows stand at its left: the handle stays at its right.
+    laid(PAIR)
+    expect(heightsOf('crane-2', PAIR).left).toBe(false)
+    expectAt(lies('height').a, heightsBeside('crane-2', PAIR))
   })
 
   it('two laid free texts have the four move arrows alone', () => {

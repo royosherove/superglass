@@ -11,7 +11,13 @@ import { openApp } from './helpers.ts'
 
 /** A product whose row shows its drawing, and one whose row keeps its chip: the words a person types and the shape each row adds. */
 const DRAWN = { typed: 'telegram', command: 'insert.concept.telegram' }
-const KEPT = { typed: 'iceberg table', command: 'insert.concept.iceberg-table' }
+const KEPT = { typed: 'claude code', command: 'insert.concept.claude-code' }
+/** Three more products whose rows show their drawing, each typed by its whole name. */
+const ALSO_DRAWN = [
+  { typed: 'slack', command: 'insert.concept.slack' },
+  { typed: 'clickhouse', command: 'insert.concept.clickhouse' },
+  { typed: 'iceberg table', command: 'insert.concept.iceberg-table' },
+]
 
 /** The address of a set of pictures that comes later: the chunk of a build, or the module of src/art/official served as it is. */
 const LATER_SET = /\/(?:(?:rest|resources)[-.][^/]*\.js|art\/official\/(?:rest|resources)\.ts)(\?|$)/
@@ -77,6 +83,29 @@ test('the row that adds a product shows the drawing that recalls its logo, in th
   await expect(plain.locator('.palette__lead .palette__swatch')).toHaveCount(1)
   await expect(plain.locator('.palette__lead .palette__mark')).toHaveCount(0)
   expect(await roomOf(plain)).toEqual(roomOfDrawn)
+  expect(asked()).toBe(0)
+  expect(errors).toEqual([])
+})
+
+test('the rows that add Slack, ClickHouse and Iceberg table show their drawing in the room that the row of Telegram takes, and typing fetches no pictures', async ({ page }) => {
+  const asked = laterSetsAsked(page)
+  const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
+  await setIconSet(page, 'tiles')
+  const roomOfDrawn = await roomOf(await rowFor(page, DRAWN))
+  await page.keyboard.press('Escape')
+
+  for (const product of ALSO_DRAWN) {
+    const row = await rowFor(page, product)
+    const lead = row.locator('.palette__lead')
+    await expect(lead.locator('.palette__swatch')).toHaveCount(0)
+    const square = lead.locator('.palette__mark')
+    expect(await square.boundingBox()).toMatchObject({ width: 16, height: 16 })
+    expect(await square.locator('svg').boundingBox()).toMatchObject({ width: 16, height: 16 })
+    expect(await square.locator('svg > *').count()).toBeGreaterThan(0)
+    expect(await roomOf(row)).toEqual(roomOfDrawn)
+    await page.keyboard.press('Escape')
+  }
+  // From before the page loaded to the last typed letter, no set of pictures was sent for.
   expect(asked()).toBe(0)
   expect(errors).toEqual([])
 })

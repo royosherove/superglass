@@ -37,6 +37,8 @@ export function rasteriseLabel(label: FlatLabel, pixelsPerUnit = 4): FlatRaster 
   context.scale(ratio, ratio)
   context.font = font
   context.fillStyle = label.color
+  // The title of a zone at a share of its strength is painted that faint: the picture carries the share wherever it goes.
+  context.globalAlpha = label.strength ?? 1
   context.textBaseline = 'alphabetic'
   context.textAlign = label.align === 'middle' ? 'center' : 'left'
   const x = label.align === 'middle' ? width / 2 : pad

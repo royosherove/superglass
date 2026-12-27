@@ -310,13 +310,17 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   words of the title at the share that the third says (`titleWords` of `scene/nodes/NodeLabel.tsx`, handed to
   the readable names as `SmallName.words`, beside the strength and never in it, so the tab keeps its own). A
   saved file asks the same leaf: the flat diagram of
-  `export/flat/build.ts`, which an SVG, a PNG, a PDF and a slide of a deck are drawn from, and the 3D model of
+  `export/flat/build.ts`, which an SVG, a PDF and a slide of a deck are drawn from, and the 3D model of
   `export/glb.ts` paint the floor and what stands round it at those strengths, leave out a frame whose share is
-  0, still draw the title whole, and write a drawing that says none of the words as if the leaf were not there.
-  A person lays `fillOpacity` and `strokeOpacity` by the rows "Floor" and "Frame" that unfold under the row
+  0, and write a drawing that says none of the words as if the leaf were not there. The flat diagram says the
+  share of the title on its label (`FlatLabel.strength`, set only under 1): the SVG writes it as the
+  `fill-opacity` of the text and the PDF follows, a slide says it as the transparency of the text, the model
+  paints the label with a material of that opacity (`titleShareDrawn` of the leaf), and at 0 none of them
+  writes the words of the title. A saved PNG is the picture of the stage.
+  A person lays the three words by the rows "Floor", "Frame" and "Title" that unfold under the row
   "Opacity" of the Design tab while every selected shape is a zone (`ui/inspector/ZoneStrengthRows.tsx`, folded
   and unfolded by `zoneStrengthsFold.ts`): each slider writes through `withZoneStrength` of the leaf and `restyle`
-  of `ui/shapeColours/write.ts`, a whole drag in one undo step, and "Remove" takes both words off.
+  of `ui/shapeColours/write.ts`, a whole drag in one undo step, and "Remove" takes all three words off.
   While a selected shape is a box, a rounded box or a zone (`answersRadius`), the Design tab shows the row "Corner
   radius" after "Border", over a zone after "Dashes" (`src/ui/inspector/CornerRadiusRow.tsx`, mounted by
   `ShapeColours`): the number that

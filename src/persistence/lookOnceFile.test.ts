@@ -39,10 +39,20 @@ describe('a look for one step in a file', () => {
     // Wherever the word stood in the look that a hand wrote, a file writes it last.
     const first = serializeDocument(parseDocument(fileWith([{ forThisStep: true, label: 'Press: jammed', ...PRESS }])).doc)
     expect(Object.keys(at(stepOf(JSON.parse(first)), 'looks', 0))).toEqual(['node', 'diagram', 'label', 'forThisStep'])
+    // The fixture as it stands says the word on its third look alone, last in it.
+    const { doc, warnings, repairs } = expectSound(full())
+    expect({ warnings, repairs }).toEqual({ warnings: [], repairs: 0 })
+    const whole = serializeDocument(doc)
+    expect(serializeDocument(parseDocument(whole).doc)).toBe(whole)
+    const written = stepOf(JSON.parse(whole)).looks as Raw[]
+    expect(written.map(look => Object.keys(look).indexOf('forThisStep'))).toEqual([-1, -1, 4])
+    expect(Object.keys(written[2])).toEqual(['node', 'diagram', 'label', 'state', 'forThisStep'])
   })
 
   it('a file whose looks say no word is read without a sentence and written to the same bytes, with no word in it', () => {
-    const { doc, warnings } = expectSound(full())
+    const looks = (stepOf(full()).looks as Raw[]).filter(look => !('forThisStep' in look))
+    expect(looks).toHaveLength(2)
+    const { doc, warnings } = expectSound(fileWith(looks))
     expect(warnings).toEqual([])
     const text = serializeDocument(doc)
     expect(serializeDocument(parseDocument(text).doc)).toBe(text)

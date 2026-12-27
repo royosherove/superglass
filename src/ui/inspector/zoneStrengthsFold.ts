@@ -25,7 +25,7 @@ export interface ZoneStrengthsFold {
 
 /**
  * THE FOLD UNDER THE ROW "Opacity", there only while every selected shape is a zone. It stands open by itself
- * where one of the zones says a word, so that a state is shown. A press opens it and that is kept for the
+ * where one of the zones says a word, of its floor, its frame or its title, so that a state is shown. A press opens it and that is kept for the
  * session, as every fold of the panel; a press folds it away, over zones that say a word too, and there it stays
  * folded until other shapes are selected. Opened by itself, it folds away when the last word is taken off.
  */

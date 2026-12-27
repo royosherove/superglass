@@ -36,6 +36,12 @@ export async function paintedInPdf(doc: ArchDocument): Promise<{ filled: number;
   return { filled: count(/^(f|f\*|B|B\*)$/gm), stroked: count(/^(S|B|B\*)$/gm), roundEnds: count(/^1 J$/gm) }
 }
 
+/** The strengths at which the PDF of a drawing fills what it paints, as its graphics states say them: each once, the least first. A text is filled. */
+export async function fillStrengthsInPdf(doc: ArchDocument): Promise<number[]> {
+  const raw = Buffer.from(await bytesOf(await buildPdf(doc))).toString('latin1')
+  return [...new Set([...raw.matchAll(/\/ca ([\d.]+)/g)].map((found) => Number(found[1])))].sort((a, b) => a - b)
+}
+
 /** An object of a slide: its name, and its box in the slide's own units. */
 export interface SlideObject {
   name: string

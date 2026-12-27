@@ -48,7 +48,7 @@ import { cornerHanded, radiusDrawn } from '../model/radiusWord'
 import { sheetOutline } from '../model/sheetPlace'
 import { connectorTextSize } from '../model/textSize'
 import type { ArchDocument, EdgeItem, ID, Layer, NodeItem, ShapeFont, Vec3 } from '../model/types'
-import { zoneStrengths } from '../model/zoneStrengths'
+import { titleShareDrawn, zoneStrengths } from '../model/zoneStrengths'
 import { zoneFrame } from '../model/zoneWords'
 import { CELL_PIXELS, paintMark, PLATE_SHARE } from '../scene/cornerMarks/markPaint'
 import { seatOnStage } from '../scene/cornerMarks/markRules'
@@ -585,6 +585,8 @@ function pathLength(points: readonly THREE.Vector3[]): number {
 interface SharedLabel {
   geometry: THREE.BufferGeometry
   material: THREE.Material
+  /** The materials of the same picture at a share of its strength, by the share: a title that its zone draws fainter. */
+  fainter: Map<number, THREE.Material>
   width: number
   depth: number
   padX: number
@@ -696,9 +698,9 @@ interface BuiltLabel {
 
 /**
  * An unlit quad carrying a painted label, centred on the origin: lying flat and facing up, or standing and
- * facing south. Null when there is nothing to show (no text, or nowhere to paint).
+ * facing south, painted at `share` of its strength. Null when there is nothing to show (no text, or nowhere to paint).
  */
-function labelMesh(kit: Kit, spec: LabelSpec, name: string, standing = false): BuiltLabel | null {
+function labelMesh(kit: Kit, spec: LabelSpec, name: string, standing = false, share = 1): BuiltLabel | null {
   if (!kit.paint) return null
   // Labels with the same words and the same look are one picture in the file, however many shapes carry them.
   const key = JSON.stringify([spec.text, spec.fontSize, spec.bold, spec.italic, spec.color, String(spec.maxWidth), spec.align, spec.plate, spec.plateEdge, spec.plateShape, standing, spec.font, spec.inks])
@@ -714,14 +716,27 @@ function labelMesh(kit: Kit, spec: LabelSpec, name: string, standing = false): B
       material.name = name
       const geometry = scaled(standing ? new THREE.PlaneGeometry(painted.width, painted.height) : flatQuad(painted.width, painted.height))
       kit.owned.push(texture, material, geometry)
-      shared = { geometry, material, width: painted.width, depth: painted.height, padX: painted.padX, padY: painted.padY, textHeight: painted.textHeight }
+      shared = { geometry, material, fainter: new Map(), width: painted.width, depth: painted.height, padX: painted.padX, padY: painted.padY, textHeight: painted.textHeight }
     }
     kit.labels.set(key, shared)
   }
   if (!shared) return null
-  const mesh = new THREE.Mesh(shared.geometry, shared.material)
+  const mesh = new THREE.Mesh(shared.geometry, labelPaint(kit, shared, share))
   mesh.name = name
   return { mesh, width: shared.width, depth: shared.depth, padX: shared.padX, padY: shared.padY, textHeight: shared.textHeight }
+}
+
+/** The paint of a label at a share of its strength: its one material at the whole, and for each other share one material more on the same picture. */
+function labelPaint(kit: Kit, label: SharedLabel, share: number): THREE.Material {
+  if (share === 1) return label.material
+  let faint = label.fainter.get(share)
+  if (!faint) {
+    faint = label.material.clone()
+    faint.opacity = share
+    kit.owned.push(faint)
+    label.fainter.set(share, faint)
+  }
+  return faint
 }
 
 function plainName(text: string, fallback: string): string {
@@ -978,7 +993,9 @@ function buildLabel(
   }
   if (placement === 'corner') {
     const title = zoneTitle({ width, fontSize, radius: radiusDrawn(kind, size, style) }, signSide)
-    const label = labelMesh(kit, { ...text, ...inksOn(kit.background), fontSize, maxWidth: title.width, align: 'left' }, labelName)
+    // The title of a zone is painted at the share that the zone says for it; at nought the file has no label of the zone, and the tab is measured from the words all the same.
+    const share = titleShareDrawn(kind, style)
+    const label = labelMesh(kit, { ...text, ...inksOn(kit.background), fontSize, maxWidth: title.width, align: 'left' }, labelName, false, share)
     if (!label) return []
     at(
       label.mesh,
@@ -987,7 +1004,8 @@ function buildLabel(
       -depth / 2 + title.north - label.padY + label.depth / 2,
     )
     const tab = tabPiece(kit, node, name, signSide, { width: label.width - 2 * label.padX, height: label.textHeight })
-    return tab ? [tab, label.mesh] : [label.mesh]
+    const drawn = share > 0 ? [label.mesh] : []
+    return tab ? [tab, ...drawn] : drawn
   }
   if (labelFloats(kit.doc, node) && kind !== 'text') {
     // "Face the camera" has no camera here: the tag stands above the shape and can be read from front and back.

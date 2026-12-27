@@ -591,6 +591,11 @@ export function addShape(
   const target = shape.inside ? links.get(shape.inside.diagramId) : undefined
   // One link object for every piece of the shape: its mark is what registers the link on the slide.
   const link = shape.inside && target ? slideLink(target, insideTitle(shape.inside.diagramName)) : null
-  addShapeBody(slide, shape, m, pictures, link)
+  addShapeBody(slide, withWrittenTitle(shape), m, pictures, link)
   addMarks(slide, shape, m, pictures, link)
+}
+
+/** The shape with the title that a slide writes: none where the title is drawn at a share of nought, so the slide holds no text and no text box of it. */
+function withWrittenTitle(shape: FlatShape): FlatShape {
+  return shape.label?.strength === 0 ? { ...shape, label: null } : shape
 }

@@ -2,15 +2,16 @@ import { Vector3 } from 'three'
 import type { Camera } from 'three'
 import { getRoutes } from '../../geometry/routing'
 import { HOP_PX, TIP_FARTHEST } from '../../hereMarker/place'
-import { footprintBounds, nodeStandingTopY, nodeTopY } from '../../model/geometry'
+import { footprintBounds, nodeBaseY, nodeStandingTopY, nodeTopY } from '../../model/geometry'
 import { isNodeEditable } from '../../model/layers'
 import type { ArchDocument, NodeItem, Selection, Vec3 } from '../../model/types'
 import { shapeIsDrawn } from '../../scene/breakpoints/BreakMarks'
 import { bridge } from '../../scene/bridge'
 import { textBoxesOf } from '../../scene/factory/stageText'
 import { gizmoStand } from '../../scene/handles/crowding'
-import { heightCorner, heightDraws, heightHandleAt, plateSide, underOneHandle } from '../../scene/handles/heightStand'
+import { heightCorner, heightDraws, heightOfSeveralAt, plateSideAt, underOneHandle } from '../../scene/handles/heightStand'
 import { ARROW_HEAD, AXIS_TO, HEIGHT_REACH } from '../../scene/handles/metrics'
+import { centreOfSeveral } from '../../scene/handles/moveSet'
 import { shapeCorners } from '../../scene/hereMarker/corners'
 import { nodeRise } from '../../scene/layerMotion/motion'
 import { room } from '../../scene/stageRoom/room'
@@ -263,8 +264,9 @@ export function selectionSays(): () => RoomScene {
     }
     // The handle for a height stands outside the far corner of the shape that carries it, level with its top
     // face, and its capsule and its plate reach up the screen from there. One selected shape carries it, and
-    // of several the one selected last, while their move arrows show (scene/handles/heightStand.ts; targets.ts
-    // says which shapes have handles: those that may be edited).
+    // of several the one selected last, while their move arrows show, on the side of it that keeps the handle
+    // clear of those arrows (scene/handles/heightStand.ts; targets.ts says which shapes have handles: those
+    // that may be edited).
     if (spatial && (selection.nodeIds.length === 1 || gizmo)) {
       const editable = selection.nodeIds.flatMap((id) => (doc.nodes[id] && isNodeEditable(doc, doc.nodes[id]) ? [doc.nodes[id]] : []))
       const [bearer] = underOneHandle(editable)
@@ -275,11 +277,14 @@ export function selectionSays(): () => RoomScene {
         const corner = project(heightCorner(bearer, nodeTopY(doc, bearer)))
         if (corner && !corner.behind) bounds.top = Math.min(bounds.top, corner.y - HEIGHT_REACH - UPRIGHT_CLEARANCE + TOOLBAR_GAP)
       } else if (bearer) {
-        // Over SEVERAL the bar stands where it stood before they had a handle, unless the handle or its words
-        // reach up past the bar's lower edge there: then as little higher as clears them.
-        const handle = heightHandleAt(bearer, nodeTopY(doc, bearer), { camera: root.camera, viewportHeight: stage.height })
+        // Over SEVERAL the bar stands where it stood before they had a handle, unless the handle or its words,
+        // on whichever side of its bearer they stand, reach up past the bar's lower edge there: then as little
+        // higher as clears them.
+        const middle = centreOfSeveral(doc, editable)
+        const view = { camera: root.camera, viewportHeight: stage.height }
+        const handle = middle && heightOfSeveralAt(bearer, nodeBaseY(doc, bearer), nodeTopY(doc, bearer), middle, view)
         const foot = handle && project(handle.foot)
-        const draws = foot && !foot.behind ? heightDraws(foot, plateSide(foot.x, stage.width)).map(boxOf) : NO_BOXES
+        const draws = handle && foot && !foot.behind ? heightDraws(foot, plateSideAt(handle, foot.x, stage.width)).map(boxOf) : NO_BOXES
         own.push(...draws)
         const reach = Math.floor(Math.min(...draws.map((box) => box.y)))
         if (reach < bounds.top - TOOLBAR_GAP) bounds.top = reach + TOOLBAR_GAP

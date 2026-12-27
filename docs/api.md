@@ -1107,7 +1107,8 @@ a number on any other shape is refused, and so is anything that is no number fro
 word off, on any shape; `get_diagram` says them back as `floor opacity 0.6` and `frame opacity 0.3`;
 `labelOpacity`, a number from 0 to 1, on a zone alone: the share of its strength at which the title of the
 zone is drawn on the stage (0: no title), taken, refused and taken off as the two are; `get_diagram` says it
-back as `title opacity 0.4`; a saved SVG, PDF, slide or 3D model still draws the title whole, and a saved
+back as `title opacity 0.4`; a saved SVG, PDF and 3D model draw the title at that share, the file of a slide
+says the text of the title that see-through, and at 0 none of them has the words of the title; a saved
 PNG, a picture of the stage, shows it as the stage does;
 `fillFrom` and `fillTo`, a gradient: the fill runs from the first colour into the second, each a
 colour as `fill` takes it, downward, or with `fillDirection` `"right"`, `"up"` or `"left"` (`"down"` is the
@@ -2480,7 +2481,9 @@ was typed stays as typed. The answers of `addStep` and `removeSteps` say that na
 each shape so named; the text of a scenario
 and the sentence that the work starts again still name a shape as it is drawn. Given `steps` whole, or `looks` in `setStep`, a
 step holds the looks it is given and no others: a look that it held and is not given again goes, and the answer
-says how many went.
+says how many went. A look that is given again with only `forThisStep` changed has not gone. The answers of
+`setStep` and `addStep`, and the line under a step in the text of a scenario, say how many looks of the step
+hold at that step alone.
 
 A shape or a connector that a step names under `lights` is lit in Story at that step, with what the work
 touches, and in every picture, slide and film of that step; the work stays where it is: the list is of that

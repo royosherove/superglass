@@ -5,6 +5,7 @@ import { backgroundOf } from '../../../model/backgroundOf'
 import { selectionColor } from '../../../model/colors'
 import { isNodeEditable } from '../../../model/layers'
 import type { ID } from '../../../model/types'
+import { canvasToolsFilmed, selectionDrawn, shapeHoveredDrawn } from '../../../store/canvasToolsHidden'
 import { getDoc, useDoc } from '../../../store/docStore'
 import { withShapesOnStage } from '../../../store/shapeOnStage'
 import { useNodeShown, useShapeInert } from '../../../store/selectors'
@@ -42,6 +43,63 @@ interface DotProps {
   halo: string
 }
 
+/**
+ * Places the group of a dot for a camera, from the drawing as the stage draws it: the dot keeps its size on
+ * screen and its distance from the shape however the view is zoomed or turned. Answers whether the dot is held
+ * back there, and null where the drawing does not hold its shape.
+ *
+ * A dot is held back where it would lie on the middle of a connector's text: the text is what is seen there
+ * (dotText.ts; the text of one of this shape's own connectors keeps it away from as far as the dot reaches). A
+ * dot that only touches a text's plate, or lies on its rim, is drawn as ever. And, `atRest`, where anything
+ * drawn of it would be seen on the face of another shape: a press there is that shape's (`dotOnAnotherShape`).
+ */
+function standFor(g: THREE.Group, nodeId: ID, side: DotSide, camera: THREE.Camera, size: { width: number; height: number }, atRest: boolean): boolean | null {
+  const doc = withShapesOnStage(getDoc())
+  const node = doc.nodes[nodeId]
+  if (!node) return null
+  const scale = placeDot(doc, node, side, camera, size, g.position)
+  g.scale.setScalar(scale)
+  g.quaternion.copy(camera.quaternion)
+  return (
+    dotOnText(doc, g.position, (DOT_RADIUS_PX + DOT_HALO_PX) * scale, camera, { nodeId, reach: GRAB_PX * scale }) ||
+    (atRest && dotOnAnotherShape(doc, node, g.position, scale, camera))
+  )
+}
+
+/** What is drawn of a dot: its disc on its halo, `grow` times its size. */
+function Disc({ grow, color, halo }: { grow: number; color: string; halo: string }) {
+  return (
+    <>
+      <mesh raycast={noRaycast} renderOrder={RENDER_ORDER.dotHalo} scale={grow}>
+        <circleGeometry args={[DOT_RADIUS_PX + DOT_HALO_PX, 28]} />
+        <meshBasicMaterial color={halo} transparent depthTest={false} depthWrite={false} />
+      </mesh>
+      <mesh raycast={noRaycast} renderOrder={RENDER_ORDER.dot} scale={grow}>
+        <circleGeometry args={[DOT_RADIUS_PX, 28]} />
+        <meshBasicMaterial color={color} transparent depthTest={false} depthWrite={false} />
+      </mesh>
+    </>
+  )
+}
+
+/**
+ * A dot in the film of a recording that asked to show the tools of the canvas: at rest, placed for the camera
+ * of each picture as that picture is drawn. It takes no pointer and writes nothing.
+ */
+function FilmedDot({ nodeId, side, color, halo }: Omit<DotProps, 'hot'>) {
+  const group = useRef<THREE.Group>(null)
+  useFrame(({ camera, size }) => {
+    const g = group.current
+    const heldBack = g && standFor(g, nodeId, side, camera, size, true)
+    if (g && heldBack !== null) g.visible = !heldBack
+  })
+  return (
+    <group ref={group}>
+      <Disc grow={1} color={color} halo={halo} />
+    </group>
+  )
+}
+
 function Dot({ nodeId, side, hot, color, halo }: DotProps) {
   const group = useRef<THREE.Group>(null)
   const get = useThree((s) => s.get)
@@ -52,24 +110,12 @@ function Dot({ nodeId, side, hot, color, halo }: DotProps) {
   const aside = useVisuals(dotsStepAside)
   useEffect(() => get().invalidate(), [get, aside])
 
-  // Placed every frame from the document and the camera: the dot keeps its size on screen and its distance
-  // from the shape, as the stage draws it, however the view is zoomed or turned.
+  // Placed every frame (`standFor`). The dots of a carried end say where it lands and stay on the face of
+  // another shape as they are.
   useFrame(({ camera, size }) => {
     const g = group.current
-    const doc = withShapesOnStage(getDoc())
-    const node = doc.nodes[nodeId]
-    if (!g || !node) return
-    const scale = placeDot(doc, node, side, camera, size, g.position)
-    g.scale.setScalar(scale)
-    g.quaternion.copy(camera.quaternion)
-    // Nor is it drawn where it would lie on the middle of a connector's text: the text is what is seen there
-    // (dotText.ts; the text of one of this shape's own connectors keeps it away from as far as the dot reaches).
-    // A dot that only touches a text's plate, or lies on its rim, is drawn as ever.
-    // Nor, at rest, where anything drawn of it would be seen on the face of another shape: a press there is that
-    // shape's (`dotOnAnotherShape`). The dots of a carried end say where it lands and stay as they are.
-    const heldBack =
-      dotOnText(doc, g.position, (DOT_RADIUS_PX + DOT_HALO_PX) * scale, camera, { nodeId, reach: GRAB_PX * scale }) ||
-      (useVisuals.getState().carriedTo === null && dotOnAnotherShape(doc, node, g.position, scale, camera))
+    const heldBack = g && standFor(g, nodeId, side, camera, size, useVisuals.getState().carriedTo === null)
+    if (!g || heldBack === null) return
     g.visible = !heldBack && !(inReach.current && dotsStepAside(useVisuals.getState()))
     // A nearer view brings a dot that either rule holds back: said where the status line reads it (dotsHeldBack.ts).
     sayHeldBack(nodeId, side, heldBack)
@@ -122,20 +168,14 @@ function Dot({ nodeId, side, hot, color, halo }: DotProps) {
         onPointerOut={() => dotHover(nodeId, null)}
       />
       <group ref={group}>
-        <mesh raycast={noRaycast} renderOrder={RENDER_ORDER.dotHalo} scale={grow}>
-          <circleGeometry args={[DOT_RADIUS_PX + DOT_HALO_PX, 28]} />
-          <meshBasicMaterial color={halo} transparent depthTest={false} depthWrite={false} />
-        </mesh>
-        <mesh raycast={noRaycast} renderOrder={RENDER_ORDER.dot} scale={grow}>
-          <circleGeometry args={[DOT_RADIUS_PX, 28]} />
-          <meshBasicMaterial color={color} transparent depthTest={false} depthWrite={false} />
-        </mesh>
+        <Disc grow={grow} color={color} halo={halo} />
       </group>
     </>
   )
 }
 
-function ShapeDots({ nodeId }: { nodeId: ID }) {
+/** The four dots of a shape that takes connections; `filmed`: those of a film, at rest, with no wall under them. */
+function ShapeDots({ nodeId, filmed = false }: { nodeId: ID; filmed?: boolean }) {
   const layerId = useDoc((s) => s.doc.nodes[nodeId]?.layerId)
   // Dots invite a connection, and a shape that is faint or on a layer ghosted by the dive takes none:
   // a selected shape loses its dots the moment it steps back.
@@ -154,6 +194,15 @@ function ShapeDots({ nodeId }: { nodeId: ID }) {
   })
   if (!editable || inert || !shown) return null
   const color = selectionColor(background)
+  if (filmed) {
+    return (
+      <>
+        {DOT_SIDES.map((side) => (
+          <FilmedDot key={side} nodeId={nodeId} side={side} color={color} halo={background} />
+        ))}
+      </>
+    )
+  }
   return (
     <>
       {DOT_SIDES.map((side) => (
@@ -198,8 +247,31 @@ function ShapeDots({ nodeId }: { nodeId: ID }) {
  *
  * A dot that either of those two rules holds back says so (dotsHeldBack.ts): while the pointer rests on its
  * shape the status line tells the person that zooming in brings it.
+ *
+ * In the film of a recording that asked to show the tools of the canvas the dots stand at rest round the shape
+ * that the film laid as selected alone and round the shape that it laid as under the pointer, whatever the
+ * person has in hand: no dot is lit or larger, no wall shows its places, none takes the pointer and nothing is
+ * written. They give way to a text and to the face of another shape as at work.
  */
 export function ConnectionDots() {
+  const filmed = useUI(canvasToolsFilmed)
+  return filmed ? <DotsOfFilm /> : <DotsAtWork />
+}
+
+function DotsOfFilm() {
+  const selectedId = useUI((s) => (selectionDrawn(s).nodeIds.length === 1 ? selectionDrawn(s).nodeIds[0] : null))
+  const hoveredId = useUI(shapeHoveredDrawn)
+  const ids = [...new Set([hoveredId, selectedId].filter((id): id is ID => id !== null))]
+  return (
+    <>
+      {ids.map((id) => (
+        <ShapeDots key={id} nodeId={id} filmed />
+      ))}
+    </>
+  )
+}
+
+function DotsAtWork() {
   const hostId = useVisuals((s) => s.dotHostId)
   const carriedId = useVisuals((s) => s.carriedTo?.nodeId ?? null)
   const selectedId = useUI((s) => (s.selection.nodeIds.length === 1 ? s.selection.nodeIds[0] : null))

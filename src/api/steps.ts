@@ -10,7 +10,7 @@ import { lookWritten } from '../model/shapeDiffers'
 import { STEP_REF_LISTS, type StepRefList } from '../model/stepFields'
 import type { ArchDocument, ID, Scenario, ScenarioStep, WhatIf } from '../model/types'
 import { FACTORY_LIMITS } from '../model/validate'
-import { describeScenario, leftBy } from './factoryText'
+import { atStepAloneCounted, describeScenario, leftBy } from './factoryText'
 import { didYouMean, insideCurlyMarks, isRecord, LONGEST_SHOWN, MOST_IDS_SHOWN, show, showLines, showSome } from './fields'
 import type { Fail, Fields } from './fields'
 import { statesOfLooks } from './lookStates'
@@ -344,13 +344,17 @@ export function looksOf(steps: readonly ScenarioStep[]): Map<ID, readonly unknow
 /**
  * A look as an operation reads one, as a text that two looks share only where they are the same look: the shape,
  * its diagram, the name and the state to the letter, and the fill without regard to capitals or the spaces
- * around it. A file keeps "#8A8F98" and an operation writes "#8a8f98": the same look.
+ * around it. A file keeps "#8A8F98" and an operation writes "#8a8f98": the same look. Whether the look holds at
+ * its step alone (`forThisStep`) is left out: a look that is given again with that word alone turned is the
+ * same look.
  */
 function lookRead(look: unknown): string {
   const written = lookWritten(look)
   if (!written) return JSON.stringify(look) ?? ''
-  const fill = written.style?.fill
-  return JSON.stringify(typeof fill === 'string' ? { ...written, style: { fill: fill.trim().toLowerCase() } } : written)
+  const said = { ...written }
+  delete said.forThisStep
+  const fill = said.style?.fill
+  return JSON.stringify(typeof fill === 'string' ? { ...said, style: { fill: fill.trim().toLowerCase() } } : said)
 }
 
 /** How many of the looks that a step held it holds no longer: each look that stood is looked for among the looks now, one for one, in any order. */
@@ -409,6 +413,17 @@ function statesGiven(step: ScenarioStep): string {
 function statesGivenSaid(step: ScenarioStep): string {
   const given = statesGiven(step)
   return given ? ` Its looks give ${given}.` : ''
+}
+
+/**
+ * For the answer of an operation that laid the looks of a step: how many of them hold at that step alone, a
+ * count and never a name, a state or a colour. Where the step held such a look before the operation (`was`) and
+ * holds none now, that none does. Nothing where no look says it.
+ */
+export function atStepAloneSaid(now: ScenarioStep, was?: ScenarioStep): string {
+  const alone = atStepAloneCounted(now.looks)
+  if (alone) return ` ${sentence(alone.said)} of its looks ${alone.count === 1 ? 'holds' : 'hold'} at this step alone.`
+  return was && atStepAloneCounted(was.looks) ? ' None of its looks holds at this step alone now.' : ''
 }
 
 /** The most steps whose states the answer of an operation that was given "steps" whole names one by one. */
@@ -478,7 +493,7 @@ function changedWords(was: ScenarioStep, now: ScenarioStep, fields: Record<strin
   if (given.has('id') && was.id !== now.id) parts.push(`was ${was.id} before`)
   const kept = keptWords(was, now).filter(([key]) => !given.has(key)).map(([, words]) => words)
   const said = sentence(parts.length > 0 ? `${called(place)} ${listed(parts)}.` : `${called(place)} is as it was: the fields given change nothing of it.`)
-  return `${kept.length > 0 ? `${said} Its ${listed(kept)} are unchanged.` : said}${given.has('looks') ? `${statesGivenSaid(now)}${looksOfStepWentSaid(was, now)}` : ''}`
+  return `${kept.length > 0 ? `${said} Its ${listed(kept)} are unchanged.` : said}${given.has('looks') ? `${statesGivenSaid(now)}${atStepAloneSaid(now, was)}${looksOfStepWentSaid(was, now)}` : ''}`
 }
 
 /** The next free id of the form st<number>: one past the highest the story has. */
@@ -677,7 +692,7 @@ function addedWords(graph: FactoryGraph, story: Scenario, places: readonly Place
   const { steps } = story
   const before = place.number > 1 ? steps[place.number - 2] : undefined
   const where = before ? `after ${before.say.trim() ? quoted(before.say) : `step ${place.number - 1} (${before.id})`}` : steps.length === 1 ? 'as the first step' : 'first'
-  return `Step ${place.number} of ${steps.length} (${place.id}${rowWords(place)}) added ${where}: ${stepSaid(graph, steps[place.number - 1], namesOnRow(story, places, place))}${statesGivenSaid(steps[place.number - 1])}`
+  return `Step ${place.number} of ${steps.length} (${place.id}${rowWords(place)}) added ${where}: ${stepSaid(graph, steps[place.number - 1], namesOnRow(story, places, place))}${statesGivenSaid(steps[place.number - 1])}${atStepAloneSaid(steps[place.number - 1])}`
 }
 
 /** The ids of all steps in order, which is how an agent learns them, and what a row is where one step has none of its own. */

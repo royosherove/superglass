@@ -25,7 +25,9 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * pointer and the picked loop in the ink of a selection, in the pictures of those moments. For a take in the 3D
  * view in which several shapes were selected a film with the tick Handles holds the move arrows at the middle of
  * those shapes, turned as the view turned, and the one handle of their heights; one selected shape wears its move
- * arrows and the handle of its height beside it, at the corner that the view of each picture gives.
+ * arrows and the handle of its height beside it, at the corner that the view of each picture gives. And a film
+ * with that tick holds the four connection dots round the shape that the pointer rested on and round the one
+ * shape that was selected, in the pictures of those moments.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -1441,6 +1443,21 @@ test('Handles shows the move arrows and the handle of the height beside one sele
       const on = camera.position.clone().set(at.x, at.y, at.z).project(camera)
       return { x: ((on.x + 1) / 2) * rect.width, y: ((1 - on.y) / 2) * rect.height }
     })
+  /** Where the camera of the page gives the foot of the one upright handle of the two shapes now, borne by this one of them, and whether that is at its left. */
+  const footOfTwo = (id: string): Promise<{ foot: OnPicture; left: boolean }> =>
+    page.evaluate(async (shape) => {
+      const { heightOfSeveralAt } = await import('/src/scene/handles/heightStand.ts' as string)
+      const { centreOfSeveral } = await import('/src/scene/handles/moveSet.ts' as string)
+      const { nodeBaseY, nodeTopY } = await import('/src/model/geometry.ts' as string)
+      const { doc } = window.__app.useDoc.getState()
+      const node = doc.nodes[shape]
+      const { camera, gl, size } = window.__app.bridge.root!
+      camera.updateMatrixWorld()
+      const rect = gl.domElement.getBoundingClientRect()
+      const upright = heightOfSeveralAt(node, nodeBaseY(doc, node), nodeTopY(doc, node), centreOfSeveral(doc, Object.values(doc.nodes)), { camera, viewportHeight: size.height })
+      const on = camera.position.clone().set(upright.foot.x, upright.foot.y, upright.foot.z).project(camera)
+      return { foot: { x: ((on.x + 1) / 2) * rect.width, y: ((1 - on.y) / 2) * rect.height }, left: upright.left }
+    }, id)
   const plotter = await shapeOnPage(page, 'plotter')
   const before = await beside('plotter')
   let after = before
@@ -1473,7 +1490,7 @@ test('Handles shows the move arrows and the handle of the height beside one sele
   })
   expect(held.selected.map((entry) => entry.shapes)).toEqual([['plotter'], ['plotter', 'cutter']])
   // The view rests where the take ended: what stands beside the cutter and the middle of the two on the page are those of the last picture.
-  const [pair, last] = [await middle(), await beside('cutter')]
+  const [pair, last] = [await middle(), await footOfTwo('cutter')]
 
   const tick = exportWindow(page).getByRole('switch', { name: 'Handles', exact: true })
   await openOnTake(page)
@@ -1501,7 +1518,8 @@ test('Handles shows the move arrows and the handle of the height beside one sele
   /** What a picture holds of the tools: the green arrow near where the arrows stand, the red one, and the ink of the upright handle in its box. */
   const tools = (picture: Picture, at: { arrows: OnPicture; foot: OnPicture }) => {
     const green = inkMiddle(picture, ink.green, at.arrows, 64)
-    return { green: green.pixels, red: inkNear(picture, ink.red, at.arrows, 64), upright: inkNear(picture, ink.line, upright(at.foot), 16), greenStandsUp: green.pixels > 0 && Math.abs(green.x - at.arrows.x) < 12 && at.arrows.y - green.y > 15 && at.arrows.y - green.y < 56 }
+    const arrowsOnUpright = inkNear(picture, ink.green, upright(at.foot), 16) + inkNear(picture, ink.red, upright(at.foot), 16)
+    return { green: green.pixels, red: inkNear(picture, ink.red, at.arrows, 64), upright: inkNear(picture, ink.line, upright(at.foot), 16), arrowsOnUpright, greenStandsUp: green.pixels > 0 && Math.abs(green.x - at.arrows.x) < 12 && at.arrows.y - green.y > 15 && at.arrows.y - green.y < 56 }
   }
   const twoAt = { arrows: pair, foot: last.foot }
   const read: Array<{ index: number; stretch: string; on: ReturnType<typeof tools>; off: ReturnType<typeof tools> }> = []
@@ -1530,7 +1548,122 @@ test('Handles shows the move arrows and the handle of the height beside one sele
     expect(Math.min(...of(stretch).map(({ on }) => on.upright))).toBeGreaterThan(20)
     expect(of(stretch).filter(({ on }) => !on.greenStandsUp)).toEqual([])
   }
+  // The upright handle of the two stands clear of their arrows: its box holds no green and no red.
+  expect(Math.max(...of('two selected').map(({ on }) => on.arrowsOnUpright))).toBe(0)
   // While the view turns the green arrow stands in every picture.
   expect(Math.min(...whileItTurns)).toBeGreaterThan(30)
+  expect(errors).toEqual([])
+})
+
+/** A dairy: a churn and a vat on one pale floor that shows no grid, in no group and with no connector. */
+const dairy = () => ({
+  format: 'superglass',
+  version: 1,
+  id: 'd_dairy',
+  name: 'The dairy',
+  settings: { background: '#eef1f5', layerSpacing: 240, showLayerPlanes: true, showGrid: false, showShadows: false, gridSize: 20, snapToGrid: true, labelMode: 'flat', shapeTheme: 'tiles', sim: { speed: 1, maxPackets: 400, seed: 1, showCounters: false } },
+  layers: [{ id: 'l_floor', name: 'Floor', visible: true, locked: false, color: '#8a8f98' }],
+  groundLayerId: 'l_floor',
+  views: [],
+  nodes: Object.fromEntries(
+    (
+      [
+        ['churn', 'Churn', -210, 50],
+        ['vat', 'Vat', 230, -40],
+      ] as const
+    ).map(([id, label, x, z]) => [
+      id,
+      { id, layerId: 'l_floor', kind: 'box', label, position: { x, z }, lift: 0, size: { width: 140, depth: 90, height: 60 }, rotation: 0, style: { fill: '#8a8f98', stroke: 'auto', strokeWidth: 2, textColor: 'auto', fontSize: 15, bold: true, italic: false, opacity: 1 } },
+    ]),
+  ),
+  edges: {},
+})
+
+test('Handles shows the four connection dots round the shape that the pointer rested on and round the one shape that was selected: a GIF saved with the tick holds the ink of a selection at each of the four places of the dots of the first shape in the pictures of that rest and of the second from its selection on, and none before; a GIF saved without the tick holds none (the case reads the take, the colour of a selection and the placing of a dot from the sources in the page)', async ({ page }) => {
+  const errors = await openApp(page, 'app=basic&sample=tiny&mode=2d&shell=lean')
+  await page.evaluate((drawing) => window.__app.useDoc.getState().setDocument(drawing as never), dairy())
+  await expect.poll(() => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes))).toEqual(['churn', 'vat'])
+  await page.evaluate(() => window.__app.bridge.camera.fit('all'))
+  await viewAtRest(page)
+  const ink: string = await page.evaluate(async () => {
+    const { selectionColor } = await import('/src/model/colors.ts' as string)
+    return selectionColor(window.__app.useDoc.getState().doc.settings.background)
+  })
+  /** Where the placing of a dot gives the four dots of a shape for the camera of the page, in a picture of a film as recorded. */
+  const dotsOf = (id: string): Promise<Array<{ x: number; y: number }>> =>
+    page.evaluate(async (shape) => {
+      const { placeDot } = await import('/src/scene/interaction/view/dotPlacement.ts' as string)
+      const { DOT_SIDES } = await import('/src/scene/interaction/dots.ts' as string)
+      const { doc } = window.__app.useDoc.getState()
+      const { camera, gl, size } = window.__app.bridge.root!
+      camera.updateMatrixWorld()
+      const rect = gl.domElement.getBoundingClientRect()
+      return (DOT_SIDES as string[]).map((side) => {
+        const at = camera.position.clone()
+        placeDot(doc, doc.nodes[shape], side, camera, size, at)
+        const on = at.project(camera)
+        return { x: ((on.x + 1) / 2) * rect.width, y: ((1 - on.y) / 2) * rect.height }
+      })
+    }, id)
+  const [churn, vat] = [await shapeOnPage(page, 'churn'), await shapeOnPage(page, 'vat')]
+  const places = { churn: await dotsOf('churn'), vat: await dotsOf('vat') }
+
+  // The take: the pointer rests on the churn, then goes to the vat and a click selects it alone.
+  await recorded(page, async () => {
+    await page.waitForTimeout(500)
+    await page.mouse.move(churn.x, churn.y, { steps: 4 })
+    await page.waitForTimeout(700)
+    await page.mouse.move(vat.x, vat.y, { steps: 4 })
+    await page.mouse.click(vat.x, vat.y)
+    await page.waitForTimeout(700)
+  })
+  const held: { rested: Array<{ ms: number; shape: string | null }>; selected: Array<{ ms: number; shapes: string[] }> } = await page.evaluate(async () => {
+    const { useTake } = await import('/src/record/takeSession.ts' as string)
+    const take = useTake.getState().take as { hover?: Array<{ ms: number; is: { nodeId: string | null } }>; selection?: Array<{ ms: number; is: { nodeIds: string[] } }> } | null
+    return { rested: (take?.hover ?? []).map((entry) => ({ ms: entry.ms, shape: entry.is.nodeId })), selected: (take?.selection ?? []).map((entry) => ({ ms: entry.ms, shapes: entry.is.nodeIds })) }
+  })
+  expect(held.selected.map((entry) => entry.shapes)).toEqual([['vat']])
+  const came = held.rested.findIndex((entry) => entry.shape === 'churn')
+  expect(came).toBeGreaterThanOrEqual(0)
+  const left = held.rested.findIndex((entry, at) => at > came && entry.shape !== 'churn')
+  expect(left).toBeGreaterThan(came)
+
+  const tick = exportWindow(page).getByRole('switch', { name: 'Handles', exact: true })
+  await openOnTake(page)
+  await kind(page, 'gif').click()
+  await expect(tick).not.toBeChecked()
+  const without = await savedFilm(page)
+  await openOnTake(page)
+  await tick.focus()
+  await page.keyboard.press('Space')
+  await expect(tick).toBeChecked()
+  const shown = await savedFilm(page)
+  const said = gifSaid(shown.bytes)
+  expect(gifSaid(without.bytes)).toEqual(said)
+
+  // Fifteen pictures a second: the pictures before the pointer came onto any shape (on its way to the churn it may cross the vat), those well inside the rest, and those after the selection.
+  const [beforeTo, restFrom, restTo, selectedFrom] = [Math.floor((held.rested[0].ms * 15) / 1000), Math.ceil((held.rested[came].ms * 15) / 1000) + 1, Math.floor((held.rested[left].ms * 15) / 1000) - 1, Math.ceil((held.selected[0].ms * 15) / 1000) + 1]
+  expect([beforeTo > 2, restFrom > beforeTo, restTo > restFrom, selectedFrom > restTo, selectedFrom < said.pictures - 1]).toEqual([true, true, true, true, true])
+  /** The pixels in the ink of a selection in a small box at each of the four dots of a shape, fewest first. */
+  const dots = (picture: Picture, shape: 'churn' | 'vat'): number[] => places[shape].map((at) => inkNear(picture, ink, at, 6)).sort((a, b) => a - b)
+  const read: Array<{ index: number; stretch: string; on: { churn: number[]; vat: number[] }; off: { churn: number[]; vat: number[] } }> = []
+  for (let index = 0; index < said.pictures; index += 1) {
+    const stretch = index < beforeTo ? 'before' : index >= restFrom && index <= restTo ? 'the rest' : index >= selectedFrom ? 'selected' : 'between'
+    if (stretch === 'between') continue
+    const [on, off] = [await pictureOf(page, shown.bytes, index), await pictureOf(page, without.bytes, index)]
+    read.push({ index, stretch, on: { churn: dots(on, 'churn'), vat: dots(on, 'vat') }, off: { churn: dots(off, 'churn'), vat: dots(off, 'vat') } })
+  }
+  keepForALook(without.path, 'dots-off.gif', { ...said, held, ink, places, beforeTo, restFrom, restTo, selectedFrom, read })
+  keepForALook(shown.path, 'dots-on.gif', { ...said, held, ink, places, beforeTo, restFrom, restTo, selectedFrom, read })
+  const of = (stretch: string) => read.filter((picture) => picture.stretch === stretch)
+  for (const stretch of ['before', 'the rest', 'selected']) expect(of(stretch).length).toBeGreaterThan(1)
+  // The film without the tick holds no dot in any picture, and the film with it none before the pointer came onto a shape.
+  expect(Math.max(...read.flatMap(({ off }) => [...off.churn, ...off.vat]))).toBe(0)
+  expect(Math.max(...of('before').flatMap(({ on }) => [...on.churn, ...on.vat]))).toBe(0)
+  // While the pointer rests on the churn its four dots stand, and the vat has none; from the selection on the vat has its four, and the churn none.
+  expect(Math.min(...of('the rest').map(({ on }) => on.churn[0]))).toBeGreaterThan(20)
+  expect(Math.max(...of('the rest').flatMap(({ on }) => on.vat))).toBe(0)
+  expect(Math.min(...of('selected').map(({ on }) => on.vat[0]))).toBeGreaterThan(20)
+  expect(Math.max(...of('selected').flatMap(({ on }) => on.churn))).toBe(0)
   expect(errors).toEqual([])
 })

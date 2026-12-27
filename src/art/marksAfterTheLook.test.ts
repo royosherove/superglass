@@ -5,6 +5,7 @@ import { flattenElement, type Point, type Ring } from './flatten'
 import { paintedArtwork } from './painted'
 import { parseArtwork, type ArtElement, type Artwork } from './parse'
 import { CLASSIC_THEME, packArtwork, shapeThemes } from './registry'
+import { buildRelief } from './relief'
 import { fallbackTile, tileLine } from './tile'
 
 /**
@@ -13,7 +14,8 @@ import { fallbackTile, tileLine } from './tile'
  * Under them, in a table of its own, a tile that was drawn with its shape and bore a general sign: the tile is what
  * it was and its last element alone, the sign, gave way to the mark. Last, in a third table, the marks that were drawn
  * bolder so that each is told where its tile is small: the same drawing in a heavier line and a wider room, each
- * with a room and floors of its own.
+ * with a room and floors of its own. Under those, in a table of its own, the iceberg of Iceberg table, drawn anew
+ * as solid forms: a peak, the water line and a larger mass under it, the three apart, its line and its fill one ink.
  */
 interface DrawnMark {
   id: string
@@ -412,6 +414,92 @@ describe('a mark of Icon tiles drawn bolder so that it is told where its tile is
   })
 })
 
+/** A mark drawn anew as solid forms: every form of its one element is filled and lined in one ink. */
+const SOLID_AND_APART: readonly BolderMark[] = [
+  // An iceberg at its water line: a peak over a level stroke and, under the stroke, a wider and higher mass.
+  { id: 'iceberg-table', body: '#8fd3f4', like: 'delta-table', room: { left: 16, top: 16, right: 80, bottom: 80 }, thinnest: 6, gap: 5, was: { width: 60, height: 61 } },
+]
+
+/** A fill and a mark colour that no tile of the app has. */
+const SLATE = '#2f4858'
+const CORAL = '#ff8a65'
+
+describe('a mark of Icon tiles drawn anew as solid forms that stand apart', () => {
+  it.each(SOLID_AND_APART)('$id: the file is read with nothing wrong, and before its one mark stands the tile that it was, with the body in its fill', ({ id, body, like }) => {
+    const { artwork, problems } = parseArtwork(fileOf(id))
+    expect(problems).toEqual([])
+    const tile = artwork as Artwork
+    const before = beforeMark(tile)
+    expect(marksOf(tile)).toHaveLength(1)
+    expect(tile.elements.slice(0, before.length)).toEqual(before)
+    expect(before.map((element) => [element.tag, element.geometry])).toEqual(beforeMark(tileOf(like)).map((element) => [element.tag, element.geometry]))
+    expect(before[0]).toMatchObject({ role: 'body', fill: body })
+    expect(tile.bodyFill).toBe(body)
+  })
+
+  it.each(SOLID_AND_APART)('$id: the mark is filled and lined in one ink, in a line of $thinnest units or more with round ends and joins', ({ id, thinnest }) => {
+    const [mark] = marksOf(tileOf(id))
+    expect(mark.stroke).not.toBeNull()
+    expect(mark).toMatchObject({ opacity: 1, fill: mark.stroke, lineCap: 'round', lineJoin: 'round' })
+    expect(mark.strokeWidth).toBeGreaterThanOrEqual(thinnest)
+  })
+
+  it.each(SOLID_AND_APART)('$id: every form of the mark is closed, so that in 3D each one stands on the tile, in the one slab of the mark with its line', ({ id }) => {
+    const tile = tileOf(id)
+    const forms = formsOf(tile)
+    expect(forms.map(({ ring }) => ring.closed)).toEqual(forms.map(() => true))
+    const slabs = buildRelief(tile, createNode({ concept: id, theme: ICON_TILES, layerId: 'a-layer' }).size).layers.filter((layer) => layer.role === 'mark')
+    expect(slabs).toHaveLength(1)
+    expect(slabs[0].regions).toHaveLength(forms.length)
+    expect(slabs[0].outline).not.toBeNull()
+  })
+
+  it.each(SOLID_AND_APART)('$id: between any two forms of the mark stand $gap clear units or more', ({ id, gap }) => {
+    const forms = formsOf(tileOf(id))
+    expect(forms.length).toBeGreaterThan(1)
+    forms.forEach((form, at) => {
+      for (const other of forms.slice(at + 1)) expect(clearBetween(form, other)).toBeGreaterThanOrEqual(gap as number)
+    })
+  })
+
+  it.each(SOLID_AND_APART)('$id: every point of the mark with half its line lies inside its room, and the mark is no smaller across or down than it was', ({ id, room, was }) => {
+    const reached = formsOf(tileOf(id)).flatMap(({ ring, reach }) => ring.points.flatMap((point) => [{ x: point.x - reach, y: point.y - reach }, { x: point.x + reach, y: point.y + reach }]))
+    const whole = boxOf(reached)
+    expect(whole.left).toBeGreaterThanOrEqual(room.left)
+    expect(whole.top).toBeGreaterThanOrEqual(room.top)
+    expect(whole.right).toBeLessThanOrEqual(room.right)
+    expect(whole.bottom).toBeLessThanOrEqual(room.bottom)
+    expect(whole.width).toBeGreaterThanOrEqual(was.width)
+    expect(whole.height).toBeGreaterThanOrEqual(was.height)
+  })
+
+  it.each(SOLID_AND_APART)('$id: with a fill and a mark colour of a person the body is painted in the fill, and the line and the fill of the mark both in the mark colour', ({ id }) => {
+    const painted = paintedArtwork(createNode({ concept: id, theme: ICON_TILES, layerId: 'a-layer', style: { fill: SLATE, markColor: CORAL } })) as Artwork
+    expect(painted.bodyFill).toBe(SLATE)
+    expect(painted.elements.find((element) => element.role === 'body')).toMatchObject({ fill: SLATE })
+    expect(marksOf(painted).map((mark) => [mark.fill, mark.stroke])).toEqual([[CORAL, CORAL]])
+    expect(marksOf(painted).map((mark) => mark.geometry)).toEqual(marksOf(tileOf(id)).map((mark) => mark.geometry))
+  })
+
+  it.each(SOLID_AND_APART)('$id: the tile has the size of a new shape of its product, so a laid shape keeps its size', ({ id }) => {
+    const drawn = tileOf(id)
+    expect(createNode({ concept: id, theme: ICON_TILES, layerId: 'a-layer' }).size).toEqual({ width: drawn.width, depth: drawn.depth, height: drawn.height })
+  })
+
+  it.each(SOLID_AND_APART)('$id: every icon set but Icon tiles and Classic shapes shows a picture that holds no form of the mark', ({ id }) => {
+    const sets = shapeThemes().filter((set) => set.id !== CLASSIC_THEME && set.id !== ICON_TILES)
+    expect(sets.length).toBeGreaterThan(1)
+    const ofIconTiles = marksOf(tileOf(id)).map((mark) => mark.geometry)
+    expect(ofIconTiles.length).toBeGreaterThan(0)
+    for (const set of sets) {
+      const look = conceptLook(conceptById(id)!, set.id)
+      const picture = look.kind === 'art' ? packArtwork(look.art) : null
+      expect(picture, set.id).not.toBeNull()
+      for (const element of (picture as Artwork).elements) expect(ofIconTiles, set.id).not.toContainEqual(element.geometry)
+    }
+  })
+})
+
 describe('what makes each bolder mark the drawing that it is', () => {
   it.each([
     { id: 'claude-code', rays: 6 },
@@ -471,5 +559,25 @@ describe('what makes each bolder mark the drawing that it is', () => {
     bars.slice(1).forEach((bar, at) => expect(bar.x - bars[at].x).toBeCloseTo(pitch, 6))
     expect(short.foot - short.top).toBeLessThanOrEqual((first.foot - first.top) / 3)
     expect((short.top + short.foot) / 2).toBeCloseTo((first.top + first.foot) / 2, 6)
+  })
+
+  it('Iceberg table: three closed forms one over the other: a form with one point at its top, a level bar that reaches past both others on both sides, and under it a form wider and higher than the upper', () => {
+    const [{ gap }] = SOLID_AND_APART
+    const [peak, water, mass] = formsOf(tileOf('iceberg-table')).sort((a, b) => boxOf(a.ring.points).top - boxOf(b.ring.points).top)
+    const [upper, stroke, lower] = [peak, water, mass].map(({ ring }) => boxOf(ring.points))
+    expect(peak.ring.points.filter((point) => point.y === upper.top)).toHaveLength(1)
+    // The water line is a bar of four corners, thinner than its own line and far wider than high.
+    expect(water.ring.points).toHaveLength(4)
+    expect(stroke.height).toBeLessThan(water.reach)
+    expect(stroke.width).toBeGreaterThan(8 * (stroke.height + 2 * water.reach))
+    // The peak ends over the bar and the mass begins under it, each with half its line: neither touches the water.
+    expect(stroke.top - water.reach - (upper.bottom + peak.reach)).toBeGreaterThanOrEqual(gap as number)
+    expect(lower.top - mass.reach - (stroke.bottom + water.reach)).toBeGreaterThanOrEqual(gap as number)
+    expect(lower.width).toBeGreaterThan(upper.width)
+    expect(lower.height).toBeGreaterThan(upper.height)
+    for (const form of [upper, lower]) {
+      expect(stroke.left).toBeLessThan(form.left)
+      expect(stroke.right).toBeGreaterThan(form.right)
+    }
   })
 })

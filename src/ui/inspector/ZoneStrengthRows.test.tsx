@@ -12,7 +12,7 @@ import { Inspector } from '../Inspector'
 import { forgetFolds } from './folds'
 import { OPACITY_LEAVES_FLOOR, REMOVE_ZONE_STRENGTHS, ZONE_STRENGTH_ROWS, ZONE_STRENGTHS_FOLD } from './zoneStrengthRowWords'
 
-/** The two rows Floor and Frame that unfold under the row Opacity of the Design tab, there only for zones. */
+/** The three rows Floor, Frame and Title that unfold under the row Opacity of the Design tab, there only for zones. */
 
 const PANS = 'z_pans'
 const BRINE = 'z_brine'
@@ -25,6 +25,7 @@ type Part = keyof typeof ZONE_STRENGTH_ROWS
 const PARTS = [
   ['floor', 'fillOpacity'],
   ['frame', 'strokeOpacity'],
+  ['title', 'labelOpacity'],
 ] as const
 /** The strengths that a file may say at the edges of what a number holds. */
 const EDGES = [0, 1, 0.004, 0.9999999, 5e-324]
@@ -104,9 +105,8 @@ describe('the button of the row Opacity that unfolds the strengths of a zone', (
     expect(folds()[0].getAttribute('aria-expanded')).toBe('false')
     expect(folds()[0].hasAttribute('aria-controls')).toBe(false)
     expect(folds()[0].closest('.k-field')!.querySelector('.k-field__label')?.textContent).toBe('Opacity')
-    expect(afterOpacity().filter((label) => label === 'Floor' || label === 'Frame')).toEqual([])
-    expect(slider('floor')).toBeNull()
-    expect(slider('frame')).toBeNull()
+    expect(afterOpacity().filter((label) => label === 'Floor' || label === 'Frame' || label === 'Title')).toEqual([])
+    for (const [part] of PARTS) expect(slider(part)).toBeNull()
     expect(removeButton()).toBeNull()
   })
 
@@ -134,7 +134,7 @@ describe('the button of the row Opacity that unfolds the strengths of a zone', (
     select([BRINE], [PIPE])
     expect(folds()).toHaveLength(1)
     expect(labels().filter((label) => label === 'Opacity')).toHaveLength(2)
-    const names = [ZONE_STRENGTHS_FOLD, ZONE_STRENGTH_ROWS.floor.heard, ZONE_STRENGTH_ROWS.frame.heard, REMOVE_ZONE_STRENGTHS]
+    const names = [ZONE_STRENGTHS_FOLD, ...PARTS.map(([part]) => ZONE_STRENGTH_ROWS[part].heard), REMOVE_ZONE_STRENGTHS]
     expect(new Set(names).size).toBe(names.length)
     for (const name of names) {
       expect(panel.querySelectorAll(`[aria-label="${name}"]`)).toHaveLength(1)
@@ -146,14 +146,13 @@ describe('the button of the row Opacity that unfolds the strengths of a zone', (
     expect(useDoc.getState().doc.edges[PIPE]).toEqual(saltworks().edges[PIPE])
   })
 
-  it('a press unfolds Floor and Frame right after Opacity, in that order, and a second press folds them away', () => {
+  it('a press unfolds Floor, Frame and Title right after Opacity, in that order, and a second press folds them away', () => {
     select([PANS])
     click(folds()[0])
-    expect(afterOpacity().slice(0, 2)).toEqual(['Floor', 'Frame'])
+    expect(afterOpacity().slice(0, 3)).toEqual(['Floor', 'Frame', 'Title'])
     expect(folds()[0].getAttribute('aria-expanded')).toBe('true')
     const rows = document.getElementById(folds()[0].getAttribute('aria-controls')!)!
-    expect(rows.contains(slider('floor'))).toBe(true)
-    expect(rows.contains(slider('frame'))).toBe(true)
+    for (const [part] of PARTS) expect(rows.contains(slider(part))).toBe(true)
     click(folds()[0])
     expect(folds()[0].getAttribute('aria-expanded')).toBe('false')
     expect(folds()[0].hasAttribute('aria-controls')).toBe(false)
@@ -164,12 +163,19 @@ describe('the button of the row Opacity that unfolds the strengths of a zone', (
   it('stands open by itself over a zone that says a word, and a press folds it away there too', () => {
     select([BRINE])
     expect(folds()[0].getAttribute('aria-expanded')).toBe('true')
-    expect(afterOpacity().slice(0, 2)).toEqual(['Floor', 'Frame'])
+    expect(afterOpacity().slice(0, 3)).toEqual(['Floor', 'Frame', 'Title'])
     click(folds()[0])
     expect(folds()[0].getAttribute('aria-expanded')).toBe('false')
     expect(slider('floor')).toBeNull()
     click(folds()[0])
     expect(slider('floor')).not.toBeNull()
+  })
+
+  it('stands open by itself over a zone whose file says the share of its title alone, with Remove', () => {
+    select([STACK])
+    expect(folds()[0].getAttribute('aria-expanded')).toBe('true')
+    expect([readout('floor'), readout('frame'), readout('title')]).toEqual([`${Math.round(style(STACK).opacity * 100)}%`, '100%', '40%'])
+    expect(removeButton()).not.toBeNull()
   })
 
   it('folded away over a zone that says a word, it opens by itself again over another one that says one', () => {
@@ -183,6 +189,7 @@ describe('the button of the row Opacity that unfolds the strengths of a zone', (
   })
 
   it('opened by a person, it stays open over the next zone that says no word, for the session', () => {
+    open(saltworks({ [STACK]: {} }))
     select([PANS])
     click(folds()[0])
     select([STACK])
@@ -193,19 +200,33 @@ describe('the button of the row Opacity that unfolds the strengths of a zone', (
   })
 })
 
-describe('what Floor and Frame show', () => {
-  it('over a zone with no word: the opacity of the zone, and the whole', () => {
+describe('what Floor, Frame and Title show', () => {
+  it('over a zone with no word: the opacity of the zone, and the whole twice', () => {
     open(saltworks({ [PANS]: { opacity: 0.45 } }))
     select([PANS])
     click(folds()[0])
-    expect([readout('floor'), readout('frame')]).toEqual(['45%', '100%'])
+    expect([readout('floor'), readout('frame'), readout('title')]).toEqual(['45%', '100%', '100%'])
     expect(removeButton()).toBeNull()
   })
 
-  it('over a zone with words: those words, and the button Remove', () => {
+  it('over a zone with words: those words, the whole for the word that it does not say, and the button Remove', () => {
     select([BRINE])
-    expect([readout('floor'), readout('frame')]).toEqual(['60%', '30%'])
+    expect([readout('floor'), readout('frame'), readout('title')]).toEqual(['60%', '30%', '100%'])
     expect(removeButton()).not.toBeNull()
+  })
+
+  it.each(PARTS)('a number in memory outside the bounds under %s (%s) is shown held to them', (part, word) => {
+    for (const [value, shows] of [
+      [7, '100%'],
+      [-3, '0%'],
+    ] as const) {
+      const outside = saltworks()
+      ;(outside.nodes[PANS].style as unknown as Record<string, unknown>)[word] = value
+      open(outside)
+      select([])
+      select([PANS])
+      expect(readout(part)).toBe(shows)
+    }
   })
 
   it('Mixed over two zones that differ, each row by itself', () => {
@@ -229,13 +250,13 @@ describe('what Floor and Frame show', () => {
   })
 })
 
-describe('a move of Floor or of Frame', () => {
+describe('a move of Floor, of Frame or of Title', () => {
   it.each(PARTS)('%s lays %s on each selected zone and leaves the other words as they were', (part, word) => {
     select([PANS, BRINE, STACK])
     const before = [PANS, BRINE, STACK].map((id) => ({ ...style(id) }))
+    expect(before.map((said) => PARTS.filter(([, other]) => other in said).length)).toEqual([0, 2, 1])
     bring(part, 42)
     ;[PANS, BRINE, STACK].forEach((id, at) => expect(style(id)).toEqual({ ...before[at], [word]: 0.42 }))
-    expect(style(STACK).labelOpacity).toBe(0.4)
   })
 
   it.each(PARTS)('a hold of %s through several values is ONE step: Undo gives the drawing of before to the letter and Redo that of after', (part) => {
@@ -261,6 +282,14 @@ describe('a move of Floor or of Frame', () => {
     expect(undoSteps()).toBe(steps)
   })
 
+  it('a hold of Title that ends where the zone stood adds no step', () => {
+    select([STACK])
+    const [steps, before] = [undoSteps(), written()]
+    hold('title', [['ArrowRight'], ['ArrowLeft']])
+    expect(written()).toBe(before)
+    expect(undoSteps()).toBe(steps)
+  })
+
   it('a slider lays the number that it says: nothing as a nought that is kept as a key, the whole as 1', () => {
     select([PANS])
     click(folds()[0])
@@ -274,11 +303,11 @@ describe('a move of Floor or of Frame', () => {
     expect([style(PANS).fillOpacity, style(PANS).strokeOpacity]).toEqual([1, 1])
   })
 
-  it('both at nought by the hand: the zone keeps its name, stays selected, and the rows stand', () => {
+  it('all three at nought by the hand: the zone keeps its name, stays selected, and the rows stand', () => {
     select([PANS])
     click(folds()[0])
-    hold('floor', [['Home']])
-    hold('frame', [['Home']])
+    for (const [part] of PARTS) hold(part, [['Home']])
+    expect(PARTS.map(([, word]) => style(PANS)[word])).toEqual([0, 0, 0])
     expect(useDoc.getState().doc.nodes[PANS].label).toBe('Pans')
     expect(useUI.getState().selection.nodeIds).toEqual([PANS])
     expect(folds()[0].getAttribute('aria-expanded')).toBe('true')
@@ -326,14 +355,13 @@ describe('a move that is cut short', () => {
 })
 
 describe('Remove', () => {
-  it('leaves neither key behind on any selected zone, in one step, keeps the share of a title, and is gone after it', () => {
+  it('leaves none of the three keys behind on any selected zone, in one step, and is gone after it', () => {
     open(saltworks({ [STACK]: { labelOpacity: 0.4, strokeOpacity: 0 } }))
     select([PANS, BRINE, STACK])
     const [steps, before] = [undoSteps(), written()]
     click(removeButton()!)
-    for (const id of [PANS, BRINE, STACK]) expect(Object.keys(style(id)).filter((key) => key === 'fillOpacity' || key === 'strokeOpacity')).toEqual([])
-    expect(style(STACK).labelOpacity).toBe(0.4)
-    expect(style(BRINE)).toEqual(style(PANS))
+    for (const id of [PANS, BRINE, STACK]) expect(PARTS.filter(([, word]) => word in style(id))).toEqual([])
+    expect([style(BRINE), style(STACK)]).toEqual([style(PANS), style(PANS)])
     expect(undoSteps()).toBe(steps + 1)
     expect(removeButton()).toBeNull()
     // The fold stood open by itself: with the last word gone it folds away, and Undo brings the words and the rows back.
@@ -349,8 +377,9 @@ describe('Remove', () => {
     click(folds()[0])
     bring('floor', 60)
     bring('frame', 30)
+    bring('title', 40)
     click(removeButton()!)
-    expect([readout('floor'), readout('frame')]).toEqual(['45%', '100%'])
+    expect([readout('floor'), readout('frame'), readout('title')]).toEqual(['45%', '100%', '100%'])
     expect(removeButton()).toBeNull()
   })
 
@@ -367,7 +396,7 @@ describe('what a file says is left as it is', () => {
   it.each(PARTS)('selecting and unfolding writes nothing over a zone whose file says an edge under %s (%s)', (_part, word) => {
     for (const edge of EDGES) {
       for (const beside of [{}, { labelOpacity: 0.4 }]) {
-        open(saltworks({ [PANS]: { [word]: edge, ...beside } }))
+        open(saltworks({ [PANS]: { ...beside, [word]: edge } }))
         const [steps, before] = [undoSteps(), written()]
         select([])
         select([PANS])
@@ -399,14 +428,16 @@ describe('what a file says is left as it is', () => {
     click(folds()[0])
     bring('floor', 60)
     bring('frame', 30)
+    bring('title', 40)
     select([STACK])
     bring('floor', 29)
     bring('frame', 0)
+    bring('title', 7)
     const text = serializeDocument(useDoc.getState().doc)
     const read = parseDocument(JSON.parse(text))
     expect(read.warnings).toEqual([])
-    expect(read.doc.nodes[PANS].style).toMatchObject({ fillOpacity: 0.6, strokeOpacity: 0.3 })
-    expect(read.doc.nodes[STACK].style).toMatchObject({ fillOpacity: 0.29, strokeOpacity: 0, labelOpacity: 0.4 })
+    expect(read.doc.nodes[PANS].style).toMatchObject({ fillOpacity: 0.6, strokeOpacity: 0.3, labelOpacity: 0.4 })
+    expect(read.doc.nodes[STACK].style).toMatchObject({ fillOpacity: 0.29, strokeOpacity: 0, labelOpacity: 0.07 })
     expect(JSON.parse(text).nodes[STACK].style.fillOpacity).toBe(0.29)
     expect(serializeDocument(read.doc)).toBe(text)
   })

@@ -97,4 +97,20 @@ describe('a look for one step, by the MCP tools', () => {
     expect(answer.text).toContain('With "forThisStep": true beside them the shape wears the look at that step alone')
     expect(answer.text.length).toBeLessThanOrEqual(ANSWER_MOST)
   })
+
+  it('the answer of apply_ops says how many looks of the step hold at that step alone, and get_factory told one scenario and get_diagram say it under the step', async () => {
+    const looks = [{ node: 'press', label: 'Press: jammed', forThisStep: true }, { node: 'cutter', label: 'Cutter: sharp', forThisStep: true }]
+    const laid = await call('apply_ops', { id: 'print-shop', ops: [{ op: 'setScenario', scenario: 'A print run', setStep: { step: 'st2', looks } }] })
+    expect(laid.isError).toBeFalsy()
+    expect(laid.text).toContain(' 2 of its looks hold at this step alone.')
+    expect(laid.text).not.toContain('went')
+    for (const [tool, asked] of [
+      ['get_factory', { scenario: 'A print run' }],
+      ['get_diagram', {}],
+    ] as const) {
+      const read = await call(tool, { id: 'print-shop', ...asked })
+      expect(read.isError, tool).toBeFalsy()
+      expect(read.text, tool).toContain('looks: press, cutter (2 at this step alone)')
+    }
+  })
 })

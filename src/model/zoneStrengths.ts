@@ -6,7 +6,7 @@
  * title): 1 is that frame, 0 is no frame. `labelOpacity` is a share of the strength of its title. A share and
  * never a second strength: no word draws a part stronger than a zone without the word draws it. A nought is a
  * word: it is kept and written. This file is the one place that reads the three, and its hand the one that a
- * person lays the floor and the frame with.
+ * person lays each of them with.
  */
 
 import type { NodeStyle, ShapeKind } from './types'
@@ -17,14 +17,15 @@ export const ZONE_STRENGTH_BOUNDS = { least: 0, most: 1 } as const
 /** The three words, in the order in which a file writes them: the order of their names. */
 export const ZONE_STRENGTH_WORDS = ['fillOpacity', 'labelOpacity', 'strokeOpacity'] as const satisfies readonly (keyof NodeStyle)[]
 
-/** The words that a person sets by hand, each with the part of a zone that it draws. */
+/** The words that a person sets by hand, each with the part of a zone that it draws: the floor, the frame, then the title. */
 export const ZONE_STRENGTHS_SET = [
   { word: 'fillOpacity', part: 'floor' },
   { word: 'strokeOpacity', part: 'frame' },
-] as const satisfies ReadonlyArray<{ word: (typeof ZONE_STRENGTH_WORDS)[number]; part: string }>
+  { word: 'labelOpacity', part: 'title' },
+] as const satisfies ReadonlyArray<{ word: (typeof ZONE_STRENGTH_WORDS)[number]; part: keyof ZoneStrengths }>
 
-/** The words that an operation takes, each with the part of a zone that it draws: those of the hand, and the share of the title. */
-export const ZONE_STRENGTHS_TAKEN = [...ZONE_STRENGTHS_SET, { word: 'labelOpacity', part: 'title' }] as const satisfies ReadonlyArray<{ word: (typeof ZONE_STRENGTH_WORDS)[number]; part: keyof ZoneStrengths }>
+/** The words that an operation takes, each with the part of a zone that it draws: the list of the hand, under the name that the operations read. */
+export const ZONE_STRENGTHS_TAKEN = ZONE_STRENGTHS_SET
 
 /** A strength as an operation writes it: a number inside the bounds, a minus nought as the nought that a file gives back. Anything else is none. */
 export function zoneStrengthSent(sent: unknown): number | undefined {
@@ -37,8 +38,7 @@ export type ZoneStrengthSet = (typeof ZONE_STRENGTHS_SET)[number]['word']
 /**
  * THE HAND THAT LAYS A STRENGTH, OR TAKES IT OFF: the style with that word at the number that was handed, held
  * to the bounds, a minus nought as the nought. A nought is a word and is kept. Nothing handed takes the word off
- * and leaves no key behind. What is no finite number lays nothing. The style itself where nothing changes. The
- * share of the title is no word of this hand.
+ * and leaves no key behind. What is no finite number lays nothing. The style itself where nothing changes.
  */
 export function withZoneStrength<Style extends Pick<NodeStyle, ZoneStrengthSet>>(style: Style, word: ZoneStrengthSet, strength: number | undefined): Style {
   if (strength === undefined) {
@@ -72,4 +72,13 @@ export interface ZoneStrengths {
 export function zoneStrengths(kind: ShapeKind, style: SaysZoneStrengths): ZoneStrengths {
   if (kind !== 'zone') return { floor: style.opacity, frame: 1, title: 1 }
   return { floor: style.fillOpacity ?? style.opacity, frame: style.strokeOpacity ?? 1, title: style.labelOpacity ?? 1 }
+}
+
+/**
+ * THE SHARE AT WHICH A SHAPE DRAWS ITS TITLE, for a writer that reads the style as memory holds it: the share of
+ * `zoneStrengths` held to the bounds, and the whole where the style holds what is no finite number.
+ */
+export function titleShareDrawn(kind: ShapeKind, style: SaysZoneStrengths): number {
+  const { title } = zoneStrengths(kind, style)
+  return Number.isFinite(title) ? Math.min(Math.max(title, ZONE_STRENGTH_BOUNDS.least), ZONE_STRENGTH_BOUNDS.most) : 1
 }

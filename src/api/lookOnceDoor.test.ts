@@ -93,12 +93,14 @@ describe('a look for one step through setScenario', () => {
     expect(refusal(printShop(), { setStep: { step: 'st2', looks: [{ node: 'press', label: 'Press: jammed', untilNoon: true }] } })).toContain('unknown field "setStep.looks[0].untilNoon". Fields here: "node", "diagram", "label", "state", "style", "asDrawn", "forThisStep".')
   })
 
-  it('setStep given looks whole counts a look that changes by the word alone as gone, either way', () => {
+  it('setStep given looks whole does not count a look that changes by the word alone as gone, either way', () => {
     const stays = said(printShop(), { setStep: { step: 'st2', looks: [{ node: 'press', label: 'Press: jammed' }] } }).doc
     const once = said(stays, { setStep: { step: 'st2', looks: [JAMMED] } })
-    expect(once.say).toContain('1 look of a shape that the step held went')
+    expect(once.say).not.toContain('went')
     expect(steps(once.doc)[1].looks).toEqual([JAMMED])
-    expect(said(once.doc, { setStep: { step: 'st2', looks: [{ node: 'press', label: 'Press: jammed' }] } }).say).toContain('1 look of a shape that the step held went')
+    const back = said(once.doc, { setStep: { step: 'st2', looks: [{ node: 'press', label: 'Press: jammed' }] } })
+    expect(back.say).not.toContain('went')
+    expect(steps(back.doc)[1].looks).toEqual([{ node: 'press', label: 'Press: jammed' }])
     expect(said(once.doc, { setStep: { step: 'st2', looks: [JAMMED] } }).say).not.toContain('went')
   })
 

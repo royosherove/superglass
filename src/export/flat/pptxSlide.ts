@@ -138,6 +138,8 @@ export function insets(left: number, top: number, right: number, bottom: number,
 }
 
 export function textStyle(label: FlatLabel, m: Mapping): TextOptions {
+  // The title of a zone at a share of its strength: its words are that see-through, in every ink that they wear.
+  const transparency = percent(1 - (label.strength ?? 1))
   return {
     fontFace: label.font === 'mono' ? MONO_DECK_FACE : m.fontFace,
     fontSize: fontPoints(label.fontSize, m),
@@ -147,6 +149,7 @@ export function textStyle(label: FlatLabel, m: Mapping): TextOptions {
     align: label.align === 'start' ? 'left' : 'center',
     valign: label.valign === 'top' ? 'top' : 'middle',
     fit: 'none',
+    ...(transparency ? { transparency } : {}),
   }
 }
 

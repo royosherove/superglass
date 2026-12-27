@@ -83,9 +83,14 @@ function hoverFilmed(ui: HoverFlags): Hover {
   return (ui.filmShowsTools && ui.filmHover) || NOTHING_HOVERED
 }
 
-/** Whether the canvas draws this shape as under the pointer now: at work where the person points at it, in a capture as `hoverFilmed` says. */
+/** The shape that the canvas draws as under the pointer now, or none: at work the one that the person points at, in a capture as `hoverFilmed` says. */
+export function shapeHoveredDrawn(ui: HoverFlags): ID | null {
+  return ui.exporting ? hoverFilmed(ui).nodeId : ui.hoveredNodeId
+}
+
+/** Whether the canvas draws this shape as under the pointer now: the same reader, asked of one shape. */
 export function shapeDrawnHovered(ui: HoverFlags, id: ID): boolean {
-  return (ui.exporting ? hoverFilmed(ui).nodeId : ui.hoveredNodeId) === id
+  return shapeHoveredDrawn(ui) === id
 }
 
 /** Whether the canvas draws this connector as under the pointer now: the same reader, asked for a connector. */

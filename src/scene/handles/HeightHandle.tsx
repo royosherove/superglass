@@ -15,7 +15,7 @@ import { pickDropTarget } from './dropTarget'
 import { HandleLine } from './HandleLine'
 import { hotHandle } from './handleStore'
 import { useHandsDrawn } from './handsDrawn'
-import { heightHandleAt, plateRise, plateSide } from './heightStand'
+import { heightHandleAt, heightOfSeveralAt, plateRise, plateSideAt } from './heightStand'
 import { HitArea } from './HitArea'
 import { BORDER, HEIGHT_SIZE, ORDER, PRIORITY } from './metrics'
 import { axisCursor, startHeight } from './nodeDrags'
@@ -42,9 +42,11 @@ export interface HeightHandleProps {
   node: NodeItem
   /** True while this handle is the one being dragged. */
   dragged: boolean
+  /** Where the move arrows of several selected shapes stand: their one handle keeps clear of them. Left out for one shape. */
+  middle?: Vec3
 }
 
-/** How the handle stands for a view (heightStand.ts `heightHandleAt`); null where it is not offered. */
+/** How the handle stands for a view (heightStand.ts `heightHandleAt`, and `heightOfSeveralAt` for several shapes); null where it is not offered. */
 type Standing = ReturnType<typeof heightHandleAt>
 
 /** What of that the plate is drawn from: a word at rest only on a shape with room, and the side it stands on. */
@@ -79,7 +81,8 @@ function upTheScreen(camera: THREE.Camera, pixels: number, scale: number): THREE
  * that on screen. Over any shape it grabs only on what is drawn of it, so a press beside it is that shape's.
  * Where the camera looks along the upright (from the top, at the middle of the view) it is not offered.
  *
- * Several selected shapes follow one handle, at the shape selected last (SeveralHandles.tsx): its plate says that
+ * Several selected shapes follow one handle, at the shape selected last (SeveralHandles.tsx), on the side of it
+ * that keeps the handle clear of their move arrows (heightStand.ts `heightOfSeveralAt`): its plate says that
  * shape's height, and while it is dragged by how much each of them has changed. A double click on it is its
  * own too, never the shape's or the connector's that lies under it: it brings the Design tab's field "Height"
  * into sight with the keyboard in it, for a number that is typed.
@@ -87,7 +90,7 @@ function upTheScreen(camera: THREE.Camera, pixels: number, scale: number): THREE
  * In the film of a recording that asked to show the tools of the canvas it stands at rest (handsDrawn.ts), with
  * its post and without its plate: a plate is of the page and in no picture of the stage.
  */
-export function HeightHandle({ nodeIds, node, dragged }: HeightHandleProps) {
+export function HeightHandle({ nodeIds, node, dragged, middle }: HeightHandleProps) {
   // The drawing as the stage draws it: the handles stand at the shape as the phase shown has them.
   const doc = useDocWithShapesOnStage()
   const palette = useHandlePalette()
@@ -108,10 +111,11 @@ export function HeightHandle({ nodeIds, node, dragged }: HeightHandleProps) {
   const base = nodeBaseY(doc, node)
   const top = nodeTopY(doc, node)
 
-  const standing = (view: ViewInfo): Standing => heightHandleAt(node, top, view)
+  const standing = (view: ViewInfo): Standing =>
+    middle ? heightOfSeveralAt(node, base, top, middle, view) : heightHandleAt(node, top, view)
   const viewNow = (): ViewInfo => ({ camera: get().camera, viewportHeight: get().size.height })
   const stanceOf = (at: Standing, camera: THREE.Camera, stageWidth: number): PlateStance =>
-    at && { roomy: at.roomy, side: plateSide(acrossStage(at.foot, camera, stageWidth), stageWidth) }
+    at && { roomy: at.roomy, side: plateSideAt(at, acrossStage(at.foot, camera, stageWidth), stageWidth) }
 
   // How the plate stands follows the camera: looked at every frame, drawn again when it changes.
   const [stance, setStance] = useState(() => stanceOf(standing(viewNow()), get().camera, get().size.width))

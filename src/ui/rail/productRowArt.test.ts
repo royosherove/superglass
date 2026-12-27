@@ -183,6 +183,25 @@ describe('in which icon sets a row shows the drawing', () => {
     expect(productRowArt('aws-context', ICON_TILES)).toBeNull()
     expect(productRowArt('bedrock', ICON_TILES)).toBeNull()
   })
+
+  it.each(['slack', 'clickhouse', 'iceberg-table'])(
+    '%s: in Icon tiles the row shows the mark of its tile alone on the body of the tile, 12 of its 16 px on the longer side; in every other icon set it keeps the chip',
+    (id) => {
+      const tile = tileOf(id)
+      const row = productRowArt(id, ICON_TILES)
+      expect(row).not.toBeNull()
+      expect(row?.ground).toBe(tile.bodyFill)
+      expect(formsIn(row?.markup ?? '')).toBe(marksOf(tile).length)
+      expect(formsIn(row?.markup ?? '')).toBeLessThan(tile.elements.length)
+      const box = paintedBox(marksOf(tile))
+      expect(((row?.square.side ?? 0) * MARK_ON_ROW) / ROW_PICTURE).toBeCloseTo(Math.max(box.right - box.left, box.bottom - box.top), 6)
+      const others = shapeThemes().filter((set) => set.id !== ICON_TILES)
+      expect(others.map((set) => set.id)).toContain(CLASSIC_THEME)
+      expect(others.length).toBeGreaterThan(1)
+      for (const set of others) expect(productRowArt(id, set.id), set.id).toBeNull()
+    },
+    roomFor(8),
+  )
 })
 
 describe('a picture is made once', () => {

@@ -6,9 +6,10 @@ import { openApp, viewAtRest } from './helpers.ts'
 import { pressChord } from './keys.ts'
 
 /**
- * A person sets how strong the floor and the frame of a zone are drawn: the row Opacity of the Design tab bears
- * one small button over a selected zone, which unfolds the rows Floor and Frame. On a made-up drawing of one zone
- * and one box, with real keys and a real pointer; the two words are read from the drawing each time.
+ * A person sets how strong the floor, the frame and the title of a zone are drawn: the row Opacity of the Design
+ * tab bears one small button over a selected zone, which unfolds the rows Floor, Frame and Title. On a made-up
+ * drawing of one zone and one box, with real keys and a real pointer; the three words are read from the drawing
+ * each time.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -34,17 +35,17 @@ const layDrawing = (page: Page) =>
 
 const select = (page: Page, id: string) => page.evaluate((nodeId) => window.__app.useUI.getState().select({ nodeIds: [nodeId], edgeIds: [] }), id)
 
-/** What the drawing keeps under the two words of the zone (null: no word), and how many steps Undo holds. */
-const kept = (page: Page): Promise<{ floor: number | null; frame: number | null; steps: number }> =>
+/** What the drawing keeps under the three words of the zone (null: no word), and how many steps Undo holds. */
+const kept = (page: Page): Promise<{ floor: number | null; frame: number | null; title: number | null; steps: number }> =>
   page.evaluate((id) => {
     const { useDoc } = window.__app
     const { style } = useDoc.getState().doc.nodes[id]
-    return { floor: style.fillOpacity ?? null, frame: style.strokeOpacity ?? null, steps: useDoc.getState().past.length }
+    return { floor: style.fillOpacity ?? null, frame: style.strokeOpacity ?? null, title: style.labelOpacity ?? null, steps: useDoc.getState().past.length }
   }, MOAT)
 
 const words = async (page: Page) => {
-  const { floor, frame } = await kept(page)
-  return [floor, frame]
+  const { floor, frame, title } = await kept(page)
+  return [floor, frame, title]
 }
 const steps = async (page: Page) => (await kept(page)).steps
 
@@ -88,7 +89,7 @@ async function lookOfTheZone(page: Page): Promise<Locator> {
   return bar
 }
 
-test('by the keyboard: Tab reaches the button of the row Opacity, Enter unfolds Floor and Frame, the arrow keys move them, one line under Opacity says that the floor follows Floor, Undo and Redo hold each act, Remove takes both off; a box has no button', async ({ page }) => {
+test('by the keyboard: Tab reaches the button of the row Opacity, Enter unfolds the three sliders Floor, Frame and Title, the arrow keys move them, one line under Opacity says that the floor follows Floor, Undo and Redo hold each act, Remove takes all three off; a box has no button', async ({ page }) => {
   const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
   const bar = await lookOfTheZone(page)
   await expect(fold(bar)).toHaveCount(1)
@@ -107,7 +108,7 @@ test('by the keyboard: Tab reaches the button of the row Opacity, Enter unfolds 
   await page.keyboard.press('Enter')
   await expect(fold(bar)).toHaveAttribute('aria-expanded', 'true')
   await expect(fold(bar)).toBeFocused()
-  expect(await words(page)).toEqual([null, null])
+  expect(await words(page)).toEqual([null, null, null])
 
   await page.keyboard.press('Tab')
   await expect(slider(bar, 'floor')).toBeFocused()
@@ -116,7 +117,7 @@ test('by the keyboard: Tab reaches the button of the row Opacity, Enter unfolds 
   expect((await steps(page)) - atFloor).toBe(ofOpacity)
   await page.keyboard.press('Home')
   for (let press = 0; press < 6; press++) await page.keyboard.press('Shift+ArrowRight')
-  expect(await words(page)).toEqual([0.6, null])
+  expect(await words(page)).toEqual([0.6, null, null])
   await expect(slider(bar, 'floor')).toHaveAttribute('aria-valuetext', '60%')
   // The row Opacity moves no floor now, and one line under it says so.
   await expect(lineUnder(bar)).toHaveText(OPACITY_LEAVES_FLOOR)
@@ -126,29 +127,41 @@ test('by the keyboard: Tab reaches the button of the row Opacity, Enter unfolds 
   await expect(slider(bar, 'frame')).toBeFocused()
   await page.keyboard.press('Home')
   for (let press = 0; press < 3; press++) await page.keyboard.press('Shift+ArrowRight')
-  expect(await words(page)).toEqual([0.6, 0.3])
+  expect(await words(page)).toEqual([0.6, 0.3, null])
 
   await pressChord(page, 'Mod+Z', 'windows')
-  expect(await words(page)).toEqual([0.6, 0.2])
+  expect(await words(page)).toEqual([0.6, 0.2, null])
   await expect(slider(bar, 'frame')).toHaveAttribute('aria-valuetext', '20%')
   await pressChord(page, 'Shift+Mod+Z', 'windows')
-  expect(await words(page)).toEqual([0.6, 0.3])
-
-  // The open fold stands whole inside the right bar: no control and no number is cut off at its edge.
-  await standsInside(bar, [fold(bar), slider(bar, 'floor'), slider(bar, 'frame'), remove(bar), ...(await bar.locator('.insp-zone-strengths .k-slider__value').all())])
-  await expect(bar.locator('.insp-zone-strengths .k-slider__value')).toHaveText(['60%', '30%'])
+  expect(await words(page)).toEqual([0.6, 0.3, null])
 
   await slider(bar, 'frame').focus()
+  await page.keyboard.press('Tab')
+  await expect(slider(bar, 'title')).toBeFocused()
+  await expect(slider(bar, 'title')).toHaveAttribute('aria-valuetext', '100%')
+  await page.keyboard.press('Home')
+  for (let press = 0; press < 4; press++) await page.keyboard.press('Shift+ArrowRight')
+  expect(await words(page)).toEqual([0.6, 0.3, 0.4])
+  await pressChord(page, 'Mod+Z', 'windows')
+  expect(await words(page)).toEqual([0.6, 0.3, 0.3])
+  await pressChord(page, 'Shift+Mod+Z', 'windows')
+  expect(await words(page)).toEqual([0.6, 0.3, 0.4])
+
+  // The open fold stands whole inside the right bar: no control and no number is cut off at its edge.
+  await standsInside(bar, [fold(bar), slider(bar, 'floor'), slider(bar, 'frame'), slider(bar, 'title'), remove(bar), ...(await bar.locator('.insp-zone-strengths .k-slider__value').all())])
+  await expect(bar.locator('.insp-zone-strengths .k-slider__value')).toHaveText(['60%', '30%', '40%'])
+
+  await slider(bar, 'title').focus()
   await page.keyboard.press('Tab')
   await expect(remove(bar)).toBeFocused()
   const atRemove = await steps(page)
   await page.keyboard.press('Enter')
-  expect(await kept(page)).toEqual({ floor: null, frame: null, steps: atRemove + 1 })
+  expect(await kept(page)).toEqual({ floor: null, frame: null, title: null, steps: atRemove + 1 })
   await expect(remove(bar)).toHaveCount(0)
   await expect(lineUnder(bar)).toHaveCount(0)
   await expect(fold(bar)).toBeFocused()
   await pressChord(page, 'Mod+Z', 'windows')
-  expect(await words(page)).toEqual([0.6, 0.3])
+  expect(await words(page)).toEqual([0.6, 0.3, 0.4])
   await expect(remove(bar)).toBeVisible()
 
   await select(page, KEEP)
@@ -158,11 +171,12 @@ test('by the keyboard: Tab reaches the button of the row Opacity, Enter unfolds 
   expect(errors).toEqual([])
 })
 
-test('by the pointer: a press unfolds the rows, a whole drag of Floor is one step of Undo, and a second press folds them away', async ({ page }) => {
+test('by the pointer: a press unfolds the three rows, a whole drag of Floor and one of Title are each one step of Undo, and a second press folds them away', async ({ page }) => {
   const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
   const bar = await lookOfTheZone(page)
   await fold(bar).click()
   await expect(slider(bar, 'frame')).toBeVisible()
+  await expect(slider(bar, 'title')).toBeVisible()
 
   const track = (await slider(bar, 'floor').boundingBox())!
   const before = await steps(page)
@@ -175,7 +189,20 @@ test('by the pointer: a press unfolds the rows, a whole drag of Floor is one ste
   expect(floor).toBeGreaterThan(0.6)
   expect(floor).toBeLessThan(1)
   await pressChord(page, 'Mod+Z', 'windows')
-  expect(await words(page)).toEqual([null, null])
+  expect(await words(page)).toEqual([null, null, null])
+
+  const titleTrack = (await slider(bar, 'title').boundingBox())!
+  await page.mouse.move(titleTrack.x + titleTrack.width * 0.8, titleTrack.y + titleTrack.height / 2)
+  await page.mouse.down()
+  for (const share of [0.6, 0.4, 0.2]) await page.mouse.move(titleTrack.x + titleTrack.width * share, titleTrack.y + titleTrack.height / 2)
+  await page.mouse.up()
+  const faint = await kept(page)
+  expect(faint.steps).toBe(before + 1)
+  expect(faint.title).toBeGreaterThan(0)
+  expect(faint.title).toBeLessThan(0.4)
+  expect([faint.floor, faint.frame]).toEqual([null, null])
+  await pressChord(page, 'Mod+Z', 'windows')
+  expect(await words(page)).toEqual([null, null, null])
 
   await fold(bar).click()
   await expect(fold(bar)).toHaveAttribute('aria-expanded', 'false')
@@ -197,8 +224,9 @@ test('in the simple interface the word Look of a selected zone opens the same bu
   // The frame shows the whole while the zone says no word: brought to nothing and back, the whole is laid as 1.
   await slider(panel, 'frame').press('Home')
   await slider(panel, 'frame').press('End')
-  expect(await words(page)).toEqual([0, 1])
-  await standsInside(panel, [fold(panel), slider(panel, 'floor'), slider(panel, 'frame'), remove(panel), lineUnder(panel)])
+  await slider(panel, 'title').press('Home')
+  expect(await words(page)).toEqual([0, 1, 0])
+  await standsInside(panel, [fold(panel), slider(panel, 'floor'), slider(panel, 'frame'), slider(panel, 'title'), remove(panel), lineUnder(panel)])
   await expect(lineUnder(panel)).toHaveText(OPACITY_LEAVES_FLOOR)
   expect(await linesOf(lineUnder(panel))).toBe(1)
   expect(errors).toEqual([])
