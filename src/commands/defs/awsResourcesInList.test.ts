@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { shapesPastFirstSets } from '../../model/arrivals'
 import { paletteRows } from '../palette/model'
 import type { PaletteItem } from '../palette/model'
 import { allCommands } from '../registry'
@@ -17,6 +18,8 @@ beforeAll(() => {
 
 const isResource = (id: string) => id.startsWith('insert.concept.aws-res-')
 const idsOf = (rows: ReturnType<typeof paletteRows>) => rows.filter((row): row is PaletteItem => row.type === 'command').map((row) => row.command.id)
+/** A shape that came to a growing pack after the resource icons: it is listed low, over or under them. */
+const cameAfterThem = (id: string) => shapesPastFirstSets().has(id.replace('insert.concept.', ''))
 /** The ids of the commands the list has for a typing, best first. */
 const found = (typed: string) => idsOf(paletteRows(allCommands(), typed))
 /** The same list as it was before the resource icons came. */
@@ -37,12 +40,14 @@ describe("AWS's resource icons in the list after \"/\"", () => {
 
   it('stand under every row the list had before they came, also where their own word is typed whole', () => {
     for (const typed of ['bucket', 'a bucket', 'template', 'classic', 'instance', 'snapshot', 'postgres', 'redis', 's3', 'lambda', 'queue']) {
-      const before = foundBefore(typed)
-      const now = found(typed)
+      const before = foundBefore(typed).filter((id) => !cameAfterThem(id))
+      const now = found(typed).filter((id) => !cameAfterThem(id))
       expect(now.slice(0, before.length), typed).toEqual(before)
       expect(now.slice(before.length).every(isResource), typed).toBe(true)
     }
     expect(found('bucket').some(isResource)).toBe(true)
+    expect(found('queue').some(cameAfterThem)).toBe(true)
+    expect(cameAfterThem(found('queue')[0])).toBe(false)
   })
 
   it('are found by the beginning of a word of theirs and no other way: not by letters inside a word, scattered letters or initials', () => {

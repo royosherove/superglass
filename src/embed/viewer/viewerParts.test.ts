@@ -39,6 +39,16 @@ describe('the parts of the stage, each said once for the viewer', () => {
   })
 })
 
+describe('what is laid once on the stage', () => {
+  it.each([
+    ['the app', APP_STAGE],
+    ['the still stage', STILL_STAGE],
+  ])('the canvas of %s asks for a stencil buffer: without one what is laid once on the stage marks nothing', (_, stage) => {
+    const options = stage.split('\n').find((text) => text.startsWith('const GL_OPTIONS = '))
+    expect(options).toMatch(/[{ ]stencil: true[, ]/)
+  })
+})
+
 describe('the names on the still stage', () => {
   // The stage paints a name with the faces of the label font that the page has: a page that has the slanted ones alone paints every name slanted.
   const facesOf = (file: string) => importsOf(file).map((line) => line.from).filter((from) => from.startsWith('@fontsource/barlow-semi-condensed/'))

@@ -8,7 +8,7 @@ import type { ZoneFrame } from '../model/zoneWords'
 import { DASHES_MOST } from './dashes'
 import { FILL } from './fillLines'
 import { FREEHAND } from './line'
-import { penInked, penSteps } from './penSigns'
+import { PEN_LETTERS, penInked, penSteps } from './penSigns'
 import { MOST_PIECES } from './run'
 
 /**
@@ -295,19 +295,45 @@ export const FREEHAND_NAMES = 100_000
 /** The least size that a text is drawn at by the pen, in units of the drawing: a smaller text keeps the usual letters. */
 export const FREEHAND_NAME_SIZE = 10
 
-/** The lines of the words of a text: a line feed ends a line. */
+/** The most lines that a name has by the pen: a name of more keeps the usual letters. */
+export const FREEHAND_NAME_LINES = 40
+
+const LINE_FEED = 10
+
+/**
+ * Whether the words of a text are too long for the pen: more signs than the pen lays in one name, counted with
+ * their spaces and line feeds, or more lines than a name has by the pen. It reads no sign past the most. Who
+ * lays the words asks it before they are split, and counts the lines again once a room has broken them.
+ */
+export function nameLong(words: string): boolean {
+  if (words.length > PEN_LETTERS.signs) return true
+  let lines = 1
+  for (let at = 0; at < words.length; at++) if (words.charCodeAt(at) === LINE_FEED && ++lines > FREEHAND_NAME_LINES) return true
+  return false
+}
+
+/** The lines of the words of a text that is not too long: a line feed ends a line. */
 function nameLines(words: string): string[] {
   return words.split('\n')
 }
 
 /**
- * What one label weighs by the pen: the cubics of its signs. Nought for a label that is no text and for one that
- * the pen does not lay, which stays in the usual letters whole.
+ * What one label weighs by the pen: the cubics of every sign of it that the pen writes, in one walk that splits
+ * nothing. The words are drawn without the white space round them and without signs that are not seen, and
+ * none of those is a sign of the pen: so the weight is never under what the pen lays for the words as they are
+ * drawn. Nought for a label that is no text and for one of more such signs than the pen lays in one name, which
+ * stays in the usual letters; it reads no sign past the one that is too many.
  */
 function nameWeight(label: unknown): number {
-  if (typeof label !== 'string' || penInked(nameLines(label)) === null) return 0
+  if (typeof label !== 'string') return 0
   let cubics = 0
-  for (let at = 0; at < label.length; at++) cubics += penSteps(label.charCodeAt(at))
+  let inked = 0
+  for (let at = 0; at < label.length; at++) {
+    const steps = penSteps(label.charCodeAt(at))
+    if (steps === 0) continue
+    if (++inked > PEN_LETTERS.signs) return 0
+    cubics += steps
+  }
   return cubics
 }
 
@@ -316,7 +342,7 @@ const namesReckoned = new WeakMap<object, { edges: object; names: number }>()
 
 /**
  * What the names of a diagram weigh by the pen: the sum over the labels of its shapes and connectors, hidden or
- * shown, of the cubics that the pen lays for them; a note, which is never written by the pen, weighs nought. It
+ * shown, of the cubics of the signs that the pen writes; a note, which is never written by the pen, weighs nought. It
  * stands aside from the load of the lines: no plan reads it. Counted on the file in one walk, so it is the same
  * at every zoom and in every view, and remembered for the very tables it was asked with.
  */
@@ -346,10 +372,11 @@ export interface NameText {
 
 /**
  * Why a text keeps the usual letters: its part is not by hand, the drawing has no plan, the names of the drawing
- * weigh too much, its style says the monospace font, it is a note, its words wear several inks, they hold a
- * sign that the pen does not write or more signs than it lays in one name, or it is drawn too small.
+ * weigh too much, its style says the monospace font, it is a note, its words wear several inks, they are too
+ * long (more signs than the pen lays in one name, counted with their spaces and line feeds, or more lines than
+ * a name has by the pen), they hold a sign that the pen does not write, or it is drawn too small.
  */
-export type UsualLetters = 'part' | 'plan' | 'weight' | 'mono' | 'note' | 'inks' | 'signs' | 'small'
+export type UsualLetters = 'part' | 'plan' | 'weight' | 'mono' | 'note' | 'inks' | 'long' | 'signs' | 'small'
 
 /**
  * The first reason, in that rank, for which a text keeps the usual letters; null where the pen writes it.
@@ -362,6 +389,7 @@ export function usualLetters(part: boolean, plan: FreehandPlan | null, names: nu
   if (text.font === 'mono') return 'mono'
   if (text.kind === 'note') return 'note'
   if (text.inks) return 'inks'
+  if (nameLong(text.words)) return 'long'
   if (penInked(nameLines(text.words)) === null) return 'signs'
   if (!(text.size >= FREEHAND_NAME_SIZE)) return 'small'
   return null

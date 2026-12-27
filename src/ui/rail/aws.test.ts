@@ -674,14 +674,72 @@ describe('Google Cloud Logging in the Library, beside the services of AWS', () =
   })
 })
 
+/**
+ * Typings on the way to the label and to the name of Google Cloud Gemini platform, and typings that say a word of it or of its hint, each with the
+ * shape that the Library lit before that shape came.
+ */
+const LIT_BEFORE_GEMINI_PLATFORM: readonly (readonly [typed: string, lit: string])[] = [
+  ['gemini', 'gemini-cli'],
+  ['GEMINI', 'gemini-cli'],
+  ['g', 'gemini-cli'],
+  ['ge', 'gemini-cli'],
+  ['gem', 'gemini-cli'],
+  ['gemi', 'gemini-cli'],
+  ['gemin', 'gemini-cli'],
+  ['platform', 'claude-platform'],
+  ['google ge', 'gemini-cli'],
+  ['google gemini', 'gemini-cli'],
+  ['google cloud g', 'gcp-cloud-scheduler'],
+  ['gcp g', 'gcp-cloud-scheduler'],
+  ['gcp v', 'gcp-cloud-vpn'],
+  ['ai', 'agent'],
+  ['ai g', 'cloudflare-ai-gateway'],
+  ['ai platform', 'edelbyte'],
+  ['agent platform', 'abstract-platform-context-memory'],
+  ['ai agent', 'agent'],
+  ['model', 'embedding-model'],
+  ['models', 'deepseek-harness'],
+  ['agents', 'spawn-sub-agents'],
+  ['tune', 'factory-engineer'],
+  ['tunes', 'factory-engineer'],
+  ['bedrock', 'bedrock'],
+  ['foundry', 'azure-foundry'],
+  ['machine learning', 'azure-machine-learning'],
+  ['gemini cli', 'gemini-cli'],
+  ['claude platform', 'claude-platform'],
+  ['runs', 'chief-of-staff'],
+  ['and', 'threat-and'],
+  ['on', 'on-call'],
+  ['google', 'gemini-cli'],
+  ['cloud', 'cloud-session'],
+  ['before', 'planning'],
+  ['as', 'ask-person'],
+]
+
+describe('Google Cloud Gemini platform in the Library, beside the services of AWS', () => {
+  it('is lit where its whole label or its whole name is typed, in small letters and in capitals', () => {
+    const typed = ['gemini platform', 'GEMINI PLATFORM', 'Gemini platform', 'google cloud gemini platform', 'GOOGLE CLOUD GEMINI PLATFORM']
+    expect(typed.map(inLibrary)).toEqual(typed.map(() => 'gcp-vertex-ai'))
+  })
+
+  it('leaves every shorter typing with the shape that was lit before it came: gemini and every beginning of it light Gemini CLI, and platform, ai, models and agents typed alone light what they lit', () => {
+    expect(LIT_BEFORE_GEMINI_PLATFORM.map(([typed]) => [typed, inLibrary(typed)])).toEqual(LIT_BEFORE_GEMINI_PLATFORM)
+  })
+
+  it('is lit for a typing that found no shape before it came: the words of its id, vertex and vertex ai, among them', () => {
+    const typed = ['gemini p', 'gemini pl', 'google cloud ge', 'google cloud gemini', 'google cloud gemini p', 'gcp ge', 'gcp gemini', 'gcp gemini platform', 'vertex', 'VERTEX', 'vertex a', 'vertex ai', 'VERTEX AI', 'google vertex ai', 'google cloud vertex ai', 'gcp vertex', 'gcp vertex ai', 'known']
+    expect(typed.map(inLibrary)).toEqual(typed.map(() => 'gcp-vertex-ai'))
+  })
+})
+
 /** Every beginning of a text, in small letters and without a blank at its end, each once. */
 const beginningsOf = (text: string): string[] => [...new Set([...text].map((_letter, at) => text.slice(0, at + 1).toLowerCase().trim()))]
 
 describe('a shape that leads only for its whole name or label', () => {
-  it('is Google Cloud Secret Manager, Google Cloud KMS, Google Cloud Security Command Center, Google Cloud Monitoring or Google Cloud Logging, and is the first neither in the Library nor in the search of the catalogue where the Library finds another shape that is not passed over for what was typed', () => {
+  it('is Google Cloud Secret Manager, Google Cloud KMS, Google Cloud Security Command Center, Google Cloud Monitoring, Google Cloud Logging or Google Cloud Gemini platform, and is the first neither in the Library nor in the search of the catalogue where the Library finds another shape that is not passed over for what was typed', () => {
     const held = catalogue.filter((entry) => leadsOnlyTypedOut(entry.id))
-    // In the order of the Library: the family CI/CD, which holds Google Cloud Monitoring and Google Cloud Logging, is listed before Access and safety, which holds the other three.
-    expect(held.map((entry) => entry.id)).toEqual(['gcp-cloud-monitoring', 'gcp-cloud-logging', 'gcp-secret-manager', 'gcp-cloud-kms', 'gcp-security-command-center'])
+    // In the order of the Library: the family Models, which holds Google Cloud Gemini platform, is listed before CI/CD, which holds Google Cloud Monitoring and Google Cloud Logging, and CI/CD before Access and safety, which holds the other three.
+    expect(held.map((entry) => entry.id)).toEqual(['gcp-vertex-ai', 'gcp-cloud-monitoring', 'gcp-cloud-logging', 'gcp-secret-manager', 'gcp-cloud-kms', 'gcp-security-command-center'])
     for (const entry of held) {
       const label = conceptById(entry.id)?.label ?? ''
       const whole = [entry.name, label].map((said) => said.toLowerCase())

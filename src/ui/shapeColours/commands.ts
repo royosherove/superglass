@@ -1,6 +1,7 @@
 import { selectedNodes } from '../../commands/context'
 import { whyNoShapeChanges } from '../../commands/defs/style'
 import type { CommandDef } from '../../commands/meta'
+import { backgroundOf } from '../../model/backgroundOf'
 import { PALETTE } from '../../model/defaults'
 import { useDoc } from '../../store/docStore'
 // Why a command rests with nothing selected is one sentence of the app: read where a command of the bar's says it.
@@ -21,7 +22,7 @@ import { paintAsDrawn, patchByRule } from './write'
  */
 
 /** The pair of what is selected, as the chip on the bar shows it. */
-const pairNow = (): Pair => pairOf(selectedNodes(), useDoc.getState().doc.settings.background, useDoc.getState().doc.settings.palette)
+const pairNow = (): Pair => pairOf(selectedNodes(), backgroundOf(useDoc.getState().doc), useDoc.getState().doc.settings.palette)
 
 /** The row "Text" of what is selected; undefined where nothing is written or drawn on a selected shape. */
 function textRow(): RowState | undefined {

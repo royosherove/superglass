@@ -4,6 +4,7 @@ import { ICON_SET } from '../../commands/defs/themeWords'
 import { madeAutomatic, turned } from '../../look/palette'
 import type { LookAsked } from '../../look/palette'
 import { leftToTheme, SUITS_A_DARK_CANVAS } from '../../look/words'
+import { backgroundOf } from '../../model/backgroundOf'
 import { shapeThemeOf } from '../../model/themes'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -41,7 +42,7 @@ export function layDrawingLook(look: LookAsked): void {
       look,
       colours: turned(count),
       automatic: look === 'none' ? 0 : madeAutomatic(count),
-      canvas: after.settings.background !== before.settings.background,
+      canvas: backgroundOf(after) !== backgroundOf(before),
       leftToIconSet: suiting ? leftToTheme(count, shapeThemeOf(after)) : 0,
       suitingRow: `${ICON_SET}: ${suiting?.name}`,
       undoKey: keyHint('edit.undo'),

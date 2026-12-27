@@ -76,19 +76,14 @@ describe('what the names by the pen may cost a saved SVG', () => {
     expect(textElements(svg)).toBe(20_000)
   }, 240_000)
 
-  it('20,000 names that weigh nought as the file says them and are drawn without their tab: the file holds no more cubics of names than a drawing may weigh', () => {
+  it('20,000 names that end in a tab weigh what is drawn of them, which is without the tab: no name of the file is by the pen, and the pen is never asked', () => {
     const doc = texts(20_000, () => TWELVE + TAB)
-    expect(freehandNames(doc)).toBe(0)
-    const twelve = weighs(TWELVE)
+    expect(freehandNames(doc)).toBe(20_000 * weighs(TWELVE))
     vi.mocked(penWords).mockClear()
     const { svg } = renderSvg(doc)
-    const byPen = penPaths(svg).length
-    expect(byPen).toBe(Math.floor(FREEHAND_NAMES / twelve))
-    expect(penCurves(svg)).toBe(byPen * twelve)
-    expect(penCurves(svg)).toBeLessThanOrEqual(FREEHAND_NAMES)
-    // The name that did not fit and every name after it are in the usual letters, and the pen was asked for one name more than it wrote.
-    expect(textElements(svg)).toBe(20_000 - byPen)
-    expect(vi.mocked(penWords)).toHaveBeenCalledTimes(byPen + 1)
+    expect(penPaths(svg)).toHaveLength(0)
+    expect(textElements(svg)).toBe(20_000)
+    expect(vi.mocked(penWords)).toHaveBeenCalledTimes(0)
   }, 240_000)
 
   it('a drawing whose names weigh the most to the cubic is by the pen whole, and with one cubic more no name of it is', () => {

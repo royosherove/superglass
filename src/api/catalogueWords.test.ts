@@ -70,6 +70,7 @@ const AWS_LEADS: Record<string, string> = {
   runbook: 'aws-systems-manager',
   s3: 'aws-simple-storage-service',
   saas: 'aws-appflow',
+  scheduler: 'aws-parallel-computing-service',
   speech: 'aws-nova-sonic',
   sqs: 'aws-simple-queue-service',
   third: 'aws-data-exchange',

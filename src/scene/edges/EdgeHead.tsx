@@ -6,7 +6,7 @@ import type { Color, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { barSeat } from '../../ui/connectors/look/barFacing'
 import type { BarSeat } from '../../ui/connectors/look/barFacing'
-import { FADED_ORDER, fadedOut, fadeMaterial, fadeNow, layOnce, STEPPED_BACK_BIAS, steppedBack } from './fade'
+import { FADED_ORDER, fadedOut, fadeMaterial, fadeNow, laidOrder, layOnce, laysOnce, STEPPED_BACK_BIAS, steppedBack } from './fade'
 import type { EdgeFade } from './fade'
 import { glowPaint, paintGlow } from './glow'
 import type { HeadPlacement } from './layout'
@@ -171,13 +171,14 @@ export function EdgeHead({ head, color, depthBias, fade, glow, glowColor, tint, 
     // A see-through head keeps writing depth and is drawn before its line, which runs a little way into it:
     // under the head the line then fails the depth test instead of showing through as a darker core.
     const faded = fadeMaterial(target.material, alpha, true)
-    target.renderOrder = faded ? FADED_ORDER.head : 0
     // Stepped back, it lies under the head of every connector that is not, where two end at one point (fade.ts),
-    // and is laid down once: two stepped-back heads at one point are no stronger than one.
-    const back = steppedBack(fade)
-    const bias = back ? STEPPED_BACK_BIAS : depthBias
+    // and is laid down once, in the turn of its depth: two stepped-back heads at one point are no stronger than
+    // one, and the one that shows is the one that lies on top when nothing is stepped back.
+    const bias = steppedBack(fade) ? STEPPED_BACK_BIAS : depthBias
     if (target.material.polygonOffsetUnits !== bias) target.material.polygonOffsetUnits = bias
-    layOnce(target.material, back && faded)
+    const once = faded && laysOnce(fade)
+    target.renderOrder = faded ? laidOrder(FADED_ORDER.head, depthBias, once) : 0
+    layOnce(target.material, once)
     // The head takes the colour of its line, in a lens and as work lights it up, and keeps its size.
     if (!paintTint(target.material, paint.base, tint())) paintGlow(target.material, paint, glow())
     const leastPx = leastSeenPx ?? MIN_HEAD_PX

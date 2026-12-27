@@ -89,9 +89,9 @@ describe('what a button that adds a shape says of it', () => {
 describe('what a shape usually goes with', () => {
   const saysWith = ROWS.filter(({ made }) => helpWords(made).with !== undefined)
 
-  it('is said for exactly the kinds that something is offered beside: 92 rows, all in Agents, Harnesses, Workflows, Models, Extensions, Channels, Triggers and Decisions', () => {
+  it('is said for exactly the kinds that something is offered beside: 93 rows, all in Agents, Harnesses, Workflows, Models, Extensions, Channels, Triggers and Decisions', () => {
     expect(named(saysWith)).toEqual(named(ROWS.filter(({ made }) => goesWithKind(made).some((row) => row.first))))
-    expect(saysWith).toHaveLength(92)
+    expect(saysWith).toHaveLength(93)
     expect(new Set(saysWith.map((row) => row.group.name))).toEqual(new Set(['Agents', 'Workflows', 'Harnesses', 'Models', 'Extensions', 'Channels', 'Triggers', 'Decisions']))
   })
 

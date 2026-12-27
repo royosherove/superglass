@@ -834,3 +834,6 @@ Agent handoff intake	abstract-intake-agent-handoff
 Context and memory	abstract-platform-context-memory
 Access and identity	abstract-platform-models-tools-identity
 Observability and spend	abstract-platform-observability-cost
+Orchestration	abstract-platform-orchestration
+Isolated runtime	abstract-platform-isolated-runtime
+Google Cloud Gemini platform	gcp-vertex-ai

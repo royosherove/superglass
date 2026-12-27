@@ -4,6 +4,7 @@ import type { CSSProperties, FocusEvent, MouseEvent, ReactNode, RefObject } from
 import { FIND_A_COMMAND } from '../../commands/defs/help'
 import { getCommand, liveChord } from '../../commands/registry'
 import type { FlowWay } from '../../hoverFlow/rule'
+import { backgroundOf } from '../../model/backgroundOf'
 import { isInsideSubDiagram, openDiagramName } from '../../model/diagrams'
 import { explanationOf } from '../../model/explanation'
 import { layerById } from '../../model/layers'
@@ -188,8 +189,8 @@ export function TileOf({ tile, doc, home, press, says }: { tile: Tile; doc: Arch
       data-layer={elsewhere ? '' : undefined}
       style={elsewhere ? ({ '--neighbours-layer': elsewhere.color } as CSSProperties) : undefined}
     >
-      <span className="neighbours__picture" style={{ background: doc.settings.background }}>
-        <ShapePicture node={tile.other} background={doc.settings.background} size={16} />
+      <span className="neighbours__picture" style={{ background: backgroundOf(doc) }}>
+        <ShapePicture node={tile.other} background={backgroundOf(doc)} size={16} />
       </span>
       <Name name={name} />
       {tile.barred === null ? <Says said={said} /> : <Where kept={tile.barred} layer={layerName} />}
@@ -268,7 +269,7 @@ function SideOf({ side, tiles, rows, outside, hands }: { side: Side; tiles: read
           {above &&
             beyond.rows.map((one) => (
               <li key={`outside ${one.other.id}`} data-slim={beyond.slim ? '' : undefined}>
-                <OutsideTile row={one} above={above.frame} aboveName={above.name} background={doc.settings.background} slim={beyond.slim} press={leave(one)} read={read} />
+                <OutsideTile row={one} above={above.frame} aboveName={above.name} background={backgroundOf(doc)} slim={beyond.slim} press={leave(one)} read={read} />
                 <Stroke drawn={one.ways[0].connector.style} />
               </li>
             ))}
@@ -282,8 +283,8 @@ function SideOf({ side, tiles, rows, outside, hands }: { side: Side; tiles: read
 function Self({ shape, doc }: { shape: NodeItem; doc: ArchDocument }) {
   return (
     <div className="neighbours__self">
-      <span className="neighbours__self-picture" style={{ background: doc.settings.background }}>
-        <ShapePicture node={shape} background={doc.settings.background} size={28} />
+      <span className="neighbours__self-picture" style={{ background: backgroundOf(doc) }}>
+        <ShapePicture node={shape} background={backgroundOf(doc)} size={28} />
       </span>
       <span className="neighbours__self-name">{shapeName(shape)}</span>
     </div>

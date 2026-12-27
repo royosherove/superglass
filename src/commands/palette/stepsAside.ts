@@ -1397,6 +1397,22 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: '"google cloud lo" and "gcp lo" begin a word of the name of Google Cloud Load Balancing, which led for those letters before the shape Cloud Logging of Google Cloud came, in Basic too, and they begin a word of the name of that shape. The older shape keeps its row while the letters fit both names and the new one stands right under it; from "google cloud log" and "gcp log" on, Cloud Logging leads.',
   },
   {
+    aside: 'insert.concept.gcp-vertex-ai',
+    for: 'insert.concept.gcp-cloud-run',
+    when: 'whether or not the other can run',
+    upTo: ['google cloud g'],
+    inBasicToo: true,
+    why: '"google cloud g" led to Google Cloud Run, the first shape of its pack, before the shape Gemini platform of Google Cloud came, in Basic too, and it begins a word of the name of that shape. The older shape keeps its row while the letters fit the names of the whole pack, and the new one stands right under it; from "google cloud ge" on, Gemini platform leads.',
+  },
+  {
+    aside: 'insert.concept.gcp-vertex-ai',
+    for: 'insert.concept.edelbyte',
+    when: 'whether or not the other can run',
+    upTo: ['ai platform'],
+    inBasicToo: true,
+    why: '"ai platform" says two words of the hint of Edelbyte, a data platform for AI, which led for them before the shape Gemini platform of Google Cloud came, in Basic too; that shape holds "ai" in its hint and "platform" in its label. The older shape keeps its row while the two words are typed and for them whole, and the new one stands right under it; "gemini platform" and "vertex ai" lead to Gemini platform.',
+  },
+  {
     aside: 'insert.concept.ingestion-job',
     for: 'insert.concept.aws-res-redshift-streaming-ingestion',
     when: 'whether or not the other can run',

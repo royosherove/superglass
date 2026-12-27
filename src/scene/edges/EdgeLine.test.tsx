@@ -7,7 +7,7 @@ import type { WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Color } from '../../model/types'
 import { EdgeLine } from './EdgeLine'
-import { FADED_ORDER, LAID_DOWN, STEPPED_BACK_BIAS } from './fade'
+import { FADED_ORDER, LAID_DOWN, laidOrder, STEPPED_BACK_BIAS } from './fade'
 import type { EdgeFade } from './fade'
 import { GLOW_WIDEN, HALO_OPACITY, haloWidth } from './glow'
 import type { LineRamp } from './layout'
@@ -92,10 +92,12 @@ interface Given {
   dashOffset?: number
   /** The route the line follows: the one every other row draws unless told. */
   segments?: typeof SEGMENTS
+  /** What else makes the connector faint: its style, or being out of focus. */
+  faint?: Partial<Pick<EdgeFade, 'faintByStyle' | 'opacity'>>
 }
 
 function mount(halo: Color | null, color: Color = INK, glowColor: Color | null = null, given: Given = {}): void {
-  const fade: EdgeFade = { layers: { source: 'l', target: 'l' }, opacity: 1, emphasis: () => emphasis }
+  const fade: EdgeFade = { layers: { source: 'l', target: 'l' }, opacity: 1, emphasis: () => emphasis, ...given.faint }
   act(() => {
     store = root.render(
       <EdgeLine
@@ -315,6 +317,34 @@ describe('a line that has stepped back', () => {
     emphasis = 1
     frame()
     expect(line.material.stencilWrite).toBe(false)
+  })
+
+  it('takes its turn among the lines that are laid once by its depth: after every line that is blended by itself, before every plate', () => {
+    mount(null)
+    const [line] = lines()
+    emphasis = 0.25
+    frame()
+    expect(line.renderOrder).toBe(laidOrder(FADED_ORDER.line, -2, true))
+    expect(line.renderOrder).toBeGreaterThan(FADED_ORDER.line)
+    expect(line.renderOrder).toBeLessThan(FADED_ORDER.plate)
+    emphasis = 1
+    frame()
+    expect(line.renderOrder).toBe(0)
+  })
+
+  it.each<[string, Given['faint']]>([
+    ['its style draws it under its full strength', { faintByStyle: true }],
+    ['it is out of focus as well', { opacity: 0.22 }],
+  ])('is blended by itself, at the turn of every see-through line, where %s', (_why, faint) => {
+    mount(null, INK, null, { faint })
+    emphasis = 0.25
+    frame()
+    const [line] = lines()
+    expect(line.material.transparent).toBe(true)
+    expect(line.material.stencilWrite).toBe(false)
+    expect(line.renderOrder).toBe(FADED_ORDER.line)
+    // And it still lies under every line that has not stepped back.
+    expect(line.material.polygonOffsetUnits).toBe(STEPPED_BACK_BIAS)
   })
 
   it('glowing while stepped back, has a halo that is laid down as ever: the mark is the line\'s alone', () => {
@@ -601,6 +631,15 @@ describe('a line that fades along its length (a connector of which one end is sh
     emphasis = 1
     frame()
     expect(line.material.opacity).toBe(1)
+  })
+
+  it('stepped back, is blended by itself: it leaves no mark where it shows nothing', () => {
+    mount(null, INK, null, { ramp: RAMP })
+    emphasis = 0.25
+    frame()
+    const [line] = lines()
+    expect(line.material.stencilWrite).toBe(false)
+    expect(line.renderOrder).toBe(FADED_ORDER.line)
   })
 
   it('is a line as every other again once its ramp goes', () => {

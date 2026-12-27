@@ -293,7 +293,9 @@ abstract-intake-schedule 810ded483cac2154
 abstract-intake-review-comment 216b9da1a237d99d
 abstract-intake-dependency-feed d1406bc502245201
 abstract-intake-agent-handoff df70f8a7b3bcd503
+abstract-platform-orchestration 45715c67ee955da3
 abstract-platform-context-memory 281180e2d625eede
+abstract-platform-isolated-runtime 51d95acd502d0609
 abstract-platform-models-tools-identity 7b84297c7ba1a030
 abstract-platform-observability-cost 19dcfeff2a832b5b
 cloudflare-workers 5f48ddc3d6f29bef
@@ -490,6 +492,7 @@ gcp-cloud-kms d6894548e4b28594
 gcp-security-command-center 91e9189600f4ada2
 gcp-cloud-monitoring 7f48bc214e10c095
 gcp-cloud-logging 6cadb44519f2b249
+gcp-vertex-ai 0498c8fac079eb96
 aws-bedrock-agents 6be37801f8d530bd
 aws-bedrock-knowledge-bases ce550ef4728e4cc8
 aws-bedrock-guardrails 5efb342509054851

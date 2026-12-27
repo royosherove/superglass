@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Color as ThreeColor, Vector3 } from 'three'
 import type { Color, ID, Vec3 } from '../../model/types'
 import { GHOST_THRESHOLD, layerPresence } from '../layerDive'
-import { FADED_ORDER, fadedOut, fadeMaterial, fadeNow, fadeRamp, layOnce, STEPPED_BACK_BIAS, steppedBack } from './fade'
+import { FADED_ORDER, fadedOut, fadeMaterial, fadeNow, fadeRamp, laidOrder, layOnce, laysOnce, STEPPED_BACK_BIAS, steppedBack } from './fade'
 import type { EdgeFade } from './fade'
 import { glowPaint, glowWidth, haloPaint, haloStrength, haloWidth, paintGlow, paintHalo, tuneHaloMaterial } from './glow'
 import type { LineRamp } from './layout'
@@ -723,13 +723,15 @@ export function EdgeLine({
     // line that fades along its length, always: it is blended by the alpha its shader writes (fade.ts).
     const faded = fadeRamp(object.material, ramp ? alpha : null) || fadeMaterial(object.material, alpha)
     setSquareJoints(object.material, faded)
-    object.renderOrder = faded ? FADED_ORDER.line : 0
     // Stepped back, it lies under every connector that is not: it lays nothing over a line that is lit (fade.ts).
-    const back = steppedBack(fade)
-    const bias = back ? STEPPED_BACK_BIAS : depthBias
+    const bias = steppedBack(fade) ? STEPPED_BACK_BIAS : depthBias
     if (object.material.polygonOffsetUnits !== bias) object.material.polygonOffsetUnits = bias
-    // And it is laid down once: where another stepped-back connector has drawn, on a trunk they share, it adds nothing.
-    layOnce(object.material, back && faded)
+    // And it is laid down once, in the turn of its depth: a trunk that stepped-back connectors share is drawn by
+    // the one that lies on top of it when nothing is stepped back, and the others add nothing there. Not a line
+    // that fades along its length: it would leave its mark where it shows nothing.
+    const once = faded && !ramp && laysOnce(fade)
+    object.renderOrder = faded ? laidOrder(FADED_ORDER.line, depthBias, once) : 0
+    layOnce(object.material, once)
     const lit = glow()
     if (!paintTint(object.material, paint.base, tint())) paintGlow(object.material, paint, lit)
     const pixel = worldPerPixel(camera, size.height, anchor)

@@ -1,6 +1,7 @@
 import { awsNameBefore, awsOwnWords } from '../model/aws'
 import { cfnTypes } from '../model/cfn'
 import { namesCfnType } from '../model/cfnFind'
+import { offeredLateShapesLast } from '../model/arrivals'
 import { cloudMakers } from '../model/cloudMakers'
 import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, conceptById, CONCEPTS } from '../model/defaults'
 import type { ConceptSpec } from '../model/defaults'
@@ -142,13 +143,13 @@ const textsOf = (spec: ConceptSpec): string[] => (spec.aws ? [spec.id, spec.name
 /**
  * The words that a text is read by behind the vendor's word: the plural of a name of `PART_OF_ANOTHER_THING`
  * ("functions") is read as the name and so answered as the name is, not with the part of another thing that bears
- * the plural. A plural that a concept is called by is read as it is written.
+ * the plural. A plural that one of these concepts is called by is read as it is written.
  */
-function pluralOfPartAsItsName(words: string[]): string[] {
+function pluralOfPartAsItsName(words: string[], concepts: readonly ConceptSpec[]): string[] {
   const plain = words.join(' ')
   const name = plain.slice(0, -1)
   if (!plain.endsWith('s') || !PART_OF_ANOTHER_THING.has(name)) return words
-  const calledSo = [...CONCEPTS, ...AWS_CONCEPTS].some((spec) => textsOf(spec).some((text) => wordsOf(text).join(' ') === plain))
+  const calledSo = concepts.some((spec) => textsOf(spec).some((text) => wordsOf(text).join(' ') === plain))
   return calledSo ? words : wordsOf(name)
 }
 
@@ -174,12 +175,37 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
   // A name written as AWS writes a resource type's can mean nothing else: the types nearest to it are named.
   const types = namesCfnType(written) ? nearestCfnTypes(written) : []
   if (types.length > 0) return fail(notInCatalogue(written, types))
+  return fail(`${notInCatalogue(written, offeredFor(written))}${batchKeepsAPackShape() ? ` ${PLACED_BY_ID} ${PACKS_LISTED}` : ''}`)
+}
+
+/** How many concepts a refusal offers at the most. */
+const MOST_OFFERED = 3
+
+/**
+ * The ids of the concepts that a refusal offers for a text which names none, the likeliest first: a shape that came
+ * to a growing pack is offered as `offeredLateShapesLast` (src/model/arrivals.ts) says.
+ * @param catalogue the shapes of the catalogue: the app's, unless a row lays its own
+ * @param past the shapes that stand past the first set of their pack: those of the app, unless a row lays its own
+ */
+export function offeredFor(written: string, catalogue: readonly ConceptSpec[] = CONCEPTS, past?: ReadonlyMap<string, string>): readonly string[] {
+  const words = wordsOf(written)
+  const plain = words.join(' ')
+  const names = (spec: ConceptSpec): boolean => textsOf(spec).some((text) => wordsOf(text).join(' ') === plain)
+  return offeredLateShapesLast(catalogue, (among) => likelyMeant(written, among), { words, names }, past).slice(0, MOST_OFFERED)
+}
+
+/**
+ * The ids of the concepts that a text which names none most likely meant, the likeliest first: among these shapes
+ * of the catalogue and AWS's set. A refusal asks through `offeredFor`.
+ */
+function likelyMeant(written: string, catalogue: readonly ConceptSpec[]): string[] {
+  const concepts = [...catalogue, ...AWS_CONCEPTS]
   // One suggestion per concept: its id, which is what an op takes (the name differs only in case and spaces).
   // One of AWS's is also compared by what people call it ("S3") and by its label ("AWS S3"), which no op takes.
   // A text is read by its words, without the vendor's ("aws-s3", "amazon-sqs" and "Amazon S3" all say "s3").
   // Where the vendor's word was written the list that is asked for is AWS's, else the catalogue's.
   const vendor = /^\s*(?:aws|amazon)(?![a-z0-9])/i.test(written)
-  const said = vendor ? pluralOfPartAsItsName(wordsOf(written)) : wordsOf(written)
+  const said = vendor ? pluralOfPartAsItsName(wordsOf(written), concepts) : wordsOf(written)
   const plain = said.join(' ')
   // A text that names exactly one maker is answered with no shape of another: the steps read the rest. AWS is named
   // by the vendor's word, and a pack of one cloud maker's services by a word that is its folder or the first word
@@ -190,7 +216,7 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
   const oneMaker = makersNamed.length + Number(vendor) === 1
   const ofNamedMaker = (spec: ConceptSpec): boolean => (vendor ? spec.aws !== undefined : makerOf.get(spec.id) === makersNamed[0])
   const mayBeNamed = (spec: ConceptSpec): boolean => !oneMaker || ofNamedMaker(spec) || (spec.aws === undefined && !makerOf.has(spec.id))
-  const all = [...CONCEPTS, ...AWS_CONCEPTS].filter(mayBeNamed)
+  const all = concepts.filter(mayBeNamed)
   const specOf = new Map<string, ConceptSpec>()
   for (const spec of all) {
     for (const text of textsOf(spec)) {
@@ -199,7 +225,7 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
   }
   const texts = [...specOf.keys()]
   const specsOf = (found: readonly string[]): ConceptSpec[] => found.flatMap((text) => specOf.get(text) ?? [])
-  const ofCatalogue = (spec: ConceptSpec): boolean => CONCEPTS.includes(spec)
+  const ofCatalogue = (spec: ConceptSpec): boolean => catalogue.includes(spec)
   const asked = (spec: ConceptSpec): boolean => (vendor ? spec.aws !== undefined : ofCatalogue(spec))
   const askedFirst = (specs: ConceptSpec[]): ConceptSpec[] => [...specs.filter(asked), ...specs.filter((spec) => !asked(spec))]
   // 1. What was written is exactly what a concept is called: that one is meant, and nothing that only looks like it.
@@ -318,6 +344,5 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
   // A product of the one maker that the text names gives way to none.
   const givesWay = new Set(all.filter((spec) => !ofTheMakerNamed(spec) && said.every((word) => aProductGivesWay(spec.id, word))))
   const generalFirst = (step: ConceptSpec[]): ConceptSpec[] => [...step.filter((spec) => !givesWay.has(spec)), ...step.filter((spec) => givesWay.has(spec))]
-  const ids = [...new Set(steps.flatMap(generalFirst).map((spec) => spec.id))].slice(0, 3)
-  return fail(`${notInCatalogue(written, ids)}${batchKeepsAPackShape() ? ` ${PLACED_BY_ID} ${PACKS_LISTED}` : ''}`)
+  return [...new Set(steps.flatMap(generalFirst).map((spec) => spec.id))]
 }

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- While a step of a story, a spotlight or a presented slide dims the rest of a drawing, connectors
+  that share a stretch of line are as strong there as one connector, in the colour of the one that
+  lies on top when nothing is dimmed, on the stage and in a saved picture. Before, the stretch was
+  darker (on a dark drawing: brighter) than the lines around it.
+- Google Cloud services has one more shape, thirty-five in all: Gemini platform, which runs and
+  tunes AI models on Google Cloud and was known before as Vertex AI, with a sign of its own: a head
+  in profile with a ring inside it. In the Library type Gemini platform or vertex ai, or type "/"
+  and Google Cloud Gemini platform. Gemini typed alone still finds Gemini CLI. add-shape takes the
+  name Google Cloud Gemini platform, and a draw.io icon of Google Cloud named vertex_ai or
+  gemini_platform opens as that shape.
 - A copy of the app built without the AWS pack folder keeps the AWS shapes of a drawing as plain
   shapes with their names, says so once when the drawing opens, offers no AWS door, and saves the
   file unchanged. With the pack nothing changes.
@@ -15,11 +25,11 @@
   was given, where it handed back the line of the system with the whole path. An export that is
   refused no longer leaves the new folders that it made on the way to its file, with
   `superglass export --out` too.
-- The built-in pack Abstract bindings has nine more shapes, 26 in all. Six are forms of intake,
+- The built-in pack Abstract bindings has eleven more shapes, 28 in all. Six are forms of intake,
   orange circles: Issue tracker intake, Production alarm intake, Customer feedback intake, Scheduled
-  intake, Package update intake and Agent handoff intake. Three are parts of the platform that a
-  factory runs on, orange squares: Context and memory, Access and identity, and Observability and
-  spend. Each has a sign of its own in Icon tiles. Press the slash key and type abstract, or the
+  intake, Package update intake and Agent handoff intake. Five are parts of the platform that a
+  factory runs on, orange squares: Orchestration, Context and memory, Isolated runtime, Access and
+  identity, and Observability and spend. Each has a sign of its own in Icon tiles. Press the slash key and type abstract, or the
   whole name of one, to place it. A definition file that names one of the six forms now opens with
   its shape where it opened with a plain Slot.
 - An agent can fill shapes and zones with a picture that repeats, as Fill with a picture does in the

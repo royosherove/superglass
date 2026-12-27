@@ -2969,6 +2969,8 @@ const DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE: readonly FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'google cloud m', [c('gcp-memorystore'), c('gcp-cloud-monitoring')], DATA_PLATFORM_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'google cloud lo', [c('gcp-cloud-load-balancing'), c('gcp-cloud-logging')], DATA_PLATFORM_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'gcp lo', [c('gcp-cloud-load-balancing'), c('gcp-cloud-logging')], DATA_PLATFORM_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'google cloud g', [c('gcp-cloud-run'), c('gcp-vertex-ai')], DATA_PLATFORM_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'ai platform', [c('edelbyte'), c('gcp-vertex-ai')], DATA_PLATFORM_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'ingestio', [c('aws-res-redshift-streaming-ingestion'), c('ingestion-job')], DATA_PLATFORM_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'ingestion', [c('ingestion-job'), c('edelbyte-table')], 'leads for the word that names it, typed whole, and the table that such jobs fill stands right under it'),
   ...inStates(['B0', 'BASIC'], 'data catalog', [c('data-catalog'), c('aws-datazone')], DATA_PLATFORM_LEADS_WHOLE),

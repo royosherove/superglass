@@ -12,7 +12,7 @@ import {
 import { afterEach, describe, expect, it } from 'vitest'
 import { createDocument, createLayer } from '../../model/defaults'
 import { GHOST_OPACITY, resetDive, stepDive } from '../layerDive'
-import { FADED_ORDER, fadedOut, fadeMaterial, fadeNow, fadeRamp, LAID_DOWN, layOnce, STEPPED_BACK_BIAS, steppedBack } from './fade'
+import { FADED_ORDER, fadedOut, fadeMaterial, fadeNow, fadeRamp, LAID_DOWN, laidOrder, layOnce, laysOnce, STEPPED_BACK_BIAS, steppedBack } from './fade'
 import { DIMMED_OPACITY } from './look'
 
 describe('fadeNow', () => {
@@ -286,6 +286,59 @@ describe('fadeRamp: a line that fades along its length', () => {
     expect(fadeRamp(material, null)).toBe(false)
     expect(material.opacity).toBe(0.5)
     expect(material.transparent).toBe(true)
+  })
+})
+
+describe('laysOnce', () => {
+  const layers = { source: 'a', target: 'b' }
+  const back = () => 0.6
+
+  it('is true for a connector that stepping back alone makes see-through', () => {
+    expect(laysOnce({ layers, opacity: 1, emphasis: back })).toBe(true)
+    expect(laysOnce({ layers, opacity: 1, emphasis: back, presence: () => 1 })).toBe(true)
+  })
+
+  it('is false while the connector is drawn as usual: Basic, a part that is the mark of a selection, nothing lit', () => {
+    expect(laysOnce({ layers, opacity: 1 })).toBe(false)
+    expect(laysOnce({ layers, opacity: 1, emphasis: () => 1 })).toBe(false)
+  })
+
+  it('is false for a connector that is fainter than stepping back makes it: a stretch it shares is not drawn that faint', () => {
+    // Its style draws it under its full strength.
+    expect(laysOnce({ layers, opacity: 1, emphasis: back, faintByStyle: true })).toBe(false)
+    // Out of focus, or a ghost.
+    expect(laysOnce({ layers, opacity: DIMMED_OPACITY, emphasis: back })).toBe(false)
+    // An end in flight, and a connector on its way out.
+    expect(laysOnce({ layers, opacity: 1, emphasis: back, presence: () => 0.3 })).toBe(false)
+  })
+})
+
+describe('laidOrder', () => {
+  const kinds = [FADED_ORDER.head, FADED_ORDER.line]
+  // From the farthest to the nearest.
+  const biases = [0, -1, -2, -4, -24, -26]
+
+  it('leaves a part that is blended by itself at the turn of its kind, before every part that is laid once', () => {
+    for (const kind of kinds) {
+      for (const bias of biases) {
+        expect(laidOrder(kind, bias, false)).toBe(kind)
+        expect(laidOrder(kind, bias, true)).toBeGreaterThan(kind)
+      }
+    }
+  })
+
+  it('gives the first turn to the part that lies on top while nothing is stepped back: the nearer, the earlier', () => {
+    for (const kind of kinds) {
+      const turns = biases.map((bias) => laidOrder(kind, bias, true))
+      for (let i = 1; i < turns.length; i++) expect(turns[i]).toBeLessThan(turns[i - 1])
+    }
+  })
+
+  it('keeps every turn inside its kind: a head before every line, a line before every plate', () => {
+    for (const bias of [...biases, -1000]) {
+      expect(laidOrder(FADED_ORDER.head, bias, true)).toBeLessThan(FADED_ORDER.line)
+      expect(laidOrder(FADED_ORDER.line, bias, true)).toBeLessThan(FADED_ORDER.plate)
+    }
   })
 })
 

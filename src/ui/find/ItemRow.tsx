@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { isItemRow, listsThemHere } from '../../commands/palette/onDrawing'
 import type { DrawingRow } from '../../commands/palette/onDrawing'
 import { EXPLANATION, GO_TO, namedAloud } from '../../find/words'
+import { backgroundOf } from '../../model/backgroundOf'
 import { useDoc } from '../../store/docStore'
 import { ShapePicture } from '../inspector/pictures'
 import { cx } from '../kit'
@@ -32,7 +33,7 @@ interface ItemRowProps {
  * gone to as usual where it cannot (`namedAloud`).
  */
 export function ItemRow({ id, row, active, describedBy, style, onPoint, onChoose }: ItemRowProps) {
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   const shared = { id, role: 'option', 'aria-selected': active, style, onMouseMove: onPoint, onClick: onChoose } as const
   if (!isItemRow(row)) {
     return (

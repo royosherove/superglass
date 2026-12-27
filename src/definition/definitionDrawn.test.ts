@@ -78,7 +78,7 @@ describe('a definition file as the operations that draw it', () => {
       'gates.merge abstract-gate-merge "Merge gate" Line 600,0',
       'line.build abstract-station-build "Build" Line 900,0',
       'line.intake.intake-schedule abstract-intake-schedule "Intake schedule" Line 0,300',
-      'platform.runtime abstract-slot "Runtime" Platform 0,900',
+      'platform.runtime abstract-platform-isolated-runtime "Runtime" Platform 0,900',
       'product.rentals-db abstract-slot "Rentals db" Product 0,1200',
     ])
     expect(connectors(made)).toEqual(['line.intake > line.specify', 'line.specify > gates.merge', 'gates.merge > line.build', 'line.intake.intake-schedule > line.intake', 'line.intake > platform.runtime uses'])

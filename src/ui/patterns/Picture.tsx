@@ -1,6 +1,7 @@
 import { Workflow } from 'lucide-react'
 import { useEffect, useId, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
+import { backgroundOf } from '../../model/backgroundOf'
 import { inkFor } from '../../model/colors'
 import type { ArchDocument } from '../../model/types'
 import { thumbnailMarkup } from '../../samples/browser/thumbnail'
@@ -54,7 +55,7 @@ export function Picture({ doc, className, behind = false, whenNone }: PicturePro
   const render = useRenderer()
   const scope = `pt${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const markup = useMemo(() => (doc && render ? thumbnailMarkup(doc, render, scope) : null), [doc, render, scope])
-  const paper = doc?.settings.background
+  const paper = doc ? backgroundOf(doc) : undefined
   const style = paper ? ({ '--ex-thumb-bg': paper, '--ex-thumb-ink': inkFor(paper) } as CSSProperties) : undefined
   if (markup) {
     // The markup comes from the app's own SVG exporter drawing what the app's own maker made (thumbnail.ts).

@@ -19,6 +19,7 @@ const ASK_THE_READER = [
   'src/scene/interaction',
   'src/scene/factory',
   'src/scene/sankey',
+  'src/ui',
 ]
 
 /** A name declared as what stands after it, to the end of its line. */
@@ -89,6 +90,9 @@ describe('a reading of the background of the settings is found however it is spe
     'const said = doc.settings\nconst { background } = said',
     'const { settings: said } = doc\nreturn said.background',
     'if (settings.background === other) return',
+    'const ground = useDoc.getState().doc.settings.background',
+    'const paper = sheet?.settings.background',
+    'const moved = after.settings.background !== before.settings.background',
   ])('%s', (text) => {
     expect(readingsIn(text)).not.toEqual([])
   })
@@ -100,6 +104,9 @@ describe('a reading of the background of the settings is found however it is spe
   it.each([
     'const ground = backgroundOf(doc)',
     'const ground = useDoc((s) => backgroundOf(s.doc))',
+    'const ground = backgroundOf(useDoc.getState().doc)',
+    'const paper = sheet ? backgroundOf(sheet) : undefined',
+    'const moved = backgroundOf(after) !== backgroundOf(before)',
     'const ink = lookOf(doc.settings)',
     'const from = doc.settings.backgroundFrom',
     'const { backgroundPicture } = doc.settings',

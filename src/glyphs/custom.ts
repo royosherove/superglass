@@ -241,4 +241,9 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['path', { d: 'M8 13h8' }],
     ['path', { d: 'M8 18h4' }],
   ],
+  // A model that thinks: a head in profile that looks to the right, drawn as one outline that stays open at the neck, with one ring inside the skull: a mind that is made.
+  'custom:head-ring': [
+    ['path', { d: 'M8 21v-3.6A8 8 0 1 1 20 10l1.5 3.5h-2V16a2 2 0 0 1-2 2H15v3' }],
+    ['circle', { cx: '12.5', cy: '10', r: '2.5' }],
+  ],
 }

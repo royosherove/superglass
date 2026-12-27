@@ -444,7 +444,8 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             titleShare={strengths.title}
             face={face && standingFaceSpot(node, face)}
             nodeId={leaving ? undefined : id}
-            penId={id}
+            // The pen writes the label of the file: a name that is drawn with a line of a link or of an id keeps the usual letters.
+            penId={drawnLabel === node.label ? id : undefined}
             lit={factory ? named : undefined}
             signWidth={sign?.side}
           />

@@ -8,6 +8,8 @@ import { conditionSays } from '../src/ui/definition/conditionWords.ts'
 import { SAVE_HINT, SAVE_TITLE } from '../src/ui/definition/saveWords.ts'
 import { ADD, ADD_A_CONDITION, ADD_A_NEED, ANOTHER_NEED, HOW_MANY, KEY, KEY_NAME, MORE_NEEDS, NO, REMOVE_CONDITION, TIME_WORDS, YES, removeNeed, removeWord } from '../src/ui/definition/words.ts'
 import { PART, PART_TITLE } from '../src/ui/inspector/partNames.ts'
+import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
+import { openByKeys, said as message, tabs } from './fileKit.ts'
 import { openApp, shapeOnPage, ui } from './helpers.ts'
 
 /*
@@ -17,8 +19,10 @@ import { openApp, shapeOnPage, ui } from './helpers.ts'
  * who decides; "Add a need" lists what that kind of slot can be asked for, by name; what is picked or typed is
  * kept as a fact of the shape, and the factory as text says it. The dialog of the slot's options opens on a tab
  * of that name. In the simple UI the pressed slot has the word on its tool line. A shape that is no slot shows
- * none of it. By a real pointer and real keys, at 1280 x 720. Words of the app are read from their file; the
- * names of the needs are the map's.
+ * none of it. A need that is a list with no words of the map takes a word that no list offers, typed into its
+ * field: the word stays through the saved definition file and back, at the usual and at the largest text. By a
+ * real pointer and real keys, at 1280 x 720. Words of the app are read from their file; the names of the needs
+ * are the map's.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -482,3 +486,81 @@ test('on a drawing that holds no slot the command writes no file and says which 
   await expect(page.locator('.chrome-toast__text').last()).toHaveText('This drawing holds no slot. The shapes of "Abstract bindings" are slots.')
   expect(errors).toEqual([])
 })
+
+/*
+ * A WORD THAT NO LIST OFFERS. "Region" is a need of every slot, under "More needs": a list for which the map
+ * closes no words, so its row has a short field in the place of the list of "Add". A made-up word is typed
+ * there; the definition file that is saved says it, and the file opened again holds it. At the usual text of the
+ * interface and at the largest; the row is counted in px against the right bar.
+ */
+const OWN_WORD = 'larch-basin'
+const TEXT_SIZE = 'superglass.textSize'
+/** The saved file is opened again under a name of its own: the message of the download says the name it was saved under. */
+const AGAIN = 'uploads-again.definition.yaml'
+const opened = (file: string): string => `Opened “${file}” as a new diagram, in Superglass's own colours. The factory definition file stays as it is.`
+/** The shape of that name in the drawing in front. */
+const shapeNamed = (page: Page, label: string) => page.evaluate((name) => Object.entries(window.__app.useDoc.getState().doc.nodes).find(([, shape]) => (shape as { label?: string }).label === name)?.[0], label)
+const rightEdge = (thing: Locator) => thing.evaluate((box) => box.getBoundingClientRect().right)
+/** Where the right bar stops showing what stands in it: the least right edge of the bar and of every box, from this one up to it, that cuts what is wider than itself. */
+const shownTo = (from: Locator) =>
+  from.evaluate((first) => {
+    const panel = first.closest('[data-testid="inspector"]')!
+    let edge = panel.getBoundingClientRect().right
+    for (let box = first.parentElement!; box !== panel; box = box.parentElement!) if (getComputedStyle(box).overflowX !== 'visible') edge = Math.min(edge, box.getBoundingClientRect().left + box.clientLeft + box.clientWidth)
+    return edge
+  })
+/** How wide what stands in each box is, from this one up to the right bar, and how far those boxes are scrolled sideways, added up. */
+const sideways = (from: Locator) =>
+  from.evaluate((first) => {
+    const panel = first.closest('[data-testid="inspector"]')
+    const wide: number[] = []
+    let scrolled = 0
+    for (let box: Element | null = first; box !== null; box = box === panel ? null : box.parentElement) {
+      wide.push(box.scrollWidth)
+      scrolled += box.scrollLeft
+    }
+    return { wide, scrolled }
+  })
+
+for (const { step } of [TEXT_STEPS[0], TEXT_STEPS.at(-1)!]) {
+  test(`AI factory, interface text ${step}%: a durable store gains "Region" from "${MORE_NEEDS}"; a word that no list offers is typed into its field and Enter says it: a chip, a fact of the shape, a line of the factory as text and of the saved definition file; the file opened again holds the fact and shows the chip; the field, "${ADD}" and the chip stand inside the right bar, which scrolls nothing sideways`, async ({ page }) => {
+    await page.addInitScript(([key, kept]) => window.localStorage.setItem(key, JSON.stringify({ step: kept })), [TEXT_SIZE, step] as const)
+    await openWithSlots(page, 'app=factory')
+    await pressOn(page, STORE)
+    const region = row(bar(page), 'Region')
+    const field = region.getByRole('textbox')
+    const chips = region.locator('.bf-chip > span')
+    const before = await sideways(part(bar(page)))
+    await part(bar(page)).getByRole('button', { name: ADD_A_NEED }).click()
+    await page.getByRole('menuitem', { name: MORE_NEEDS }).hover()
+    // By its whole name: the words of another need end in "region".
+    await page.getByRole('menuitem', { name: /^Region( |$)/ }).click()
+    // The keyboard is in the row's field, and the row has no list to open.
+    await expect(field).toBeFocused()
+    await expect(region.locator('[aria-haspopup]')).toHaveCount(0)
+    await page.keyboard.type(OWN_WORD)
+    await page.keyboard.press('Enter')
+    await expect(chips).toHaveText([OWN_WORD])
+    await expect(field).toHaveValue('')
+    await expect.poll(() => facts(page, STORE)).toEqual({ is: 'durable-store', 'needs.region': `[${OWN_WORD}]` })
+    expect(await outline(page)).toContain(`needs.region: [${OWN_WORD}]`)
+    const edge = await shownTo(region)
+    for (const thing of [field, region.getByRole('button', { name: ADD, exact: true }), region.locator('.bf-chip')]) expect(await rightEdge(thing)).toBeLessThanOrEqual(edge)
+    // Nothing round the part is wider for the row, and nothing is scrolled sideways.
+    expect(await sideways(part(bar(page)))).toEqual({ wide: before.wide, scrolled: 0 })
+
+    const drawing = await page.evaluate(() => window.__app.useDoc.getState().doc.name as string)
+    const saved = await saveDefinitionByKeys(page)
+    expect(saved.text.split('\n')).toContain(`product: { uploads: { is: durable-store, needs: { region: [${OWN_WORD}] } } }`)
+
+    // File, Open diagram: the saved file stands in a tab of its own, in front.
+    await openByKeys(page, AGAIN, saved.text)
+    await expect(message(page, 'full', AGAIN)).toContainText(opened(AGAIN), { timeout: 60_000 })
+    expect(await tabs(page)).toEqual([drawing, `${drawing} 2*`])
+    const again = await shapeNamed(page, 'Uploads')
+    expect(again).not.toBe(STORE)
+    await expect.poll(async () => (await facts(page, again!))?.['needs.region']).toBe(`[${OWN_WORD}]`)
+    await pressOn(page, again!)
+    await expect(chips).toHaveText([OWN_WORD])
+  })
+}

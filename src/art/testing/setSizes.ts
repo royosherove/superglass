@@ -29,7 +29,7 @@ export const MORE_IN_ICON_TILES: readonly string[] = [
   'abstract-definition', 'abstract-gate-binding-change', 'abstract-gate-deploy', 'abstract-gate-merge',
   'abstract-gate-production-action', 'abstract-gate-spec',
   'abstract-intake-agent-handoff', 'abstract-intake-customer-voice', 'abstract-intake-dependency-feed', 'abstract-intake-issue-tracker', 'abstract-intake-product-owner', 'abstract-intake-production-signal', 'abstract-intake-review-comment', 'abstract-intake-schedule', 'abstract-intake-test-finding',
-  'abstract-platform-context-memory', 'abstract-platform-models-tools-identity', 'abstract-platform-observability-cost',
+  'abstract-platform-context-memory', 'abstract-platform-isolated-runtime', 'abstract-platform-models-tools-identity', 'abstract-platform-observability-cost', 'abstract-platform-orchestration',
   'abstract-slot', 'abstract-station-accept',
   'abstract-station-build', 'abstract-station-intake', 'abstract-station-learn', 'abstract-station-release',
   'abstract-station-specify', 'abstract-station-verify', 'azure-data-explorer', 'clickhouse', 'counter', 'dashboard', 'data-catalog', 'data-parts-change-stream', 'data-parts-column', 'data-parts-expiry', 'data-parts-index', 'data-parts-key', 'data-parts-ledger', 'data-parts-pointer', 'data-parts-query', 'data-parts-record', 'data-parts-schema', 'data-warehouse',

@@ -151,6 +151,12 @@ describe('a text that names one maker is suggested no shape of another maker', (
     // A name of a shape that keeps or reads logs and is not that whole name is taken as the shape that took it before Google Cloud Logging came.
     expect(['Audit log', 'Log file', 'Azure Log Analytics', 'Monitoring', 'AWS CloudWatch'].map((written) => answerOf(written).taken)).toEqual(['audit-log', 'programs-log-file', 'azure-log-analytics', 'monitoring', 'aws-cloudwatch'])
     expect([suggested('Log')[0], suggested('CloudWatch Logs')[0]]).toEqual(['audit-log', 'aws-res-cloudwatch-logs'])
+    expect(answerOf('Google Cloud Gemini platform').taken).toBe('gcp-vertex-ai')
+    // A name of an older shape that says gemini, platform, bedrock, foundry or model is answered as before Google Cloud Gemini platform came.
+    expect(['Gemini CLI', 'Claude Platform', 'AWS Bedrock', 'Microsoft Foundry'].map((written) => answerOf(written).taken)).toEqual(['gemini-cli', 'claude-platform', 'bedrock', 'azure-foundry'])
+    expect(['Model', 'Gemini', 'Platform'].map((written) => suggested(written)[0])).toEqual(['model', 'gemini-cli', 'claude-platform'])
+    // Vertex AI, the words of the id, is no name of the shape: it is not taken, and the shape is suggested first.
+    expect([answerOf('Vertex AI').taken, suggested('Vertex AI')[0]]).toEqual([undefined, 'gcp-vertex-ai'])
     expect(answerOf('API gateway').taken).toBe('gateway')
     expect(suggested('Workflows')).toEqual(['aws-express-workflows', 'aws-managed-workflows-for-apache-airflow', 'cloudflare-workflows'])
   })

@@ -1,0 +1,9 @@
+{
+  "name": "Orchestration",
+  "hint": "Takes each task from station to station as one run that outlasts crashes and long waits",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings platform workflow engine durable scheduler queue",
+  "order": 3350
+}

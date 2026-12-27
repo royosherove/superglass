@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { EDIT_LABEL } from '../../../commands/renameWords'
 import { REVERSE_TITLE } from '../../../commands/reverseConnectors'
+import { backgroundOf } from '../../../model/backgroundOf'
 import { resolveEdgeColor } from '../../../model/colors'
 import { LINE_COLORS } from '../../../model/defaults'
 import { isLoop, LOOP_LOGIC_KINDS, LOOP_LOGICS, LOOP_WORD, loopLogicOf, NOTHING_SAID } from '../../../model/loopLogic'
@@ -42,7 +43,7 @@ export interface ConnectorToolProps {
 }
 
 export function LineColorField({ edges, ids, away, label = 'Line colour' }: ConnectorToolProps & { label?: string }) {
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   const color = common(edges, (e) => e.style.color.toLowerCase())
   return (
     <ColorField

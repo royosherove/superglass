@@ -1,3 +1,4 @@
+import { backgroundOf } from '../../model/backgroundOf'
 import { GRID_STYLES } from '../../model/choices'
 import { isHexColor } from '../../model/colors'
 import { PALETTE } from '../../model/defaults'
@@ -21,7 +22,7 @@ const STYLES: Array<SegmentedOption<GridStyle>> = GRID_STYLES.map((value) => ({ 
  * The three styles fill the width of the panel, so the colour stands under them.
  */
 export function GridLookRow() {
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   // Settings laid by a step of the store pass no reader of a file: only a hex colour is the colour of the grid, as on the stage.
   const gridColor = useDoc((s) => (isHexColor(s.doc.settings.gridColor) ? s.doc.settings.gridColor : undefined))
   const style = useDoc((s) => gridStyleOf(s.doc.settings.gridStyle))

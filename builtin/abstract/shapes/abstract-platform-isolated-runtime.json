@@ -1,0 +1,9 @@
+{
+  "name": "Isolated runtime",
+  "hint": "Throwaway computers that agent work runs in, each a code workspace or a browser of its own",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings platform sandbox container isolation egress microvm",
+  "order": 3352
+}

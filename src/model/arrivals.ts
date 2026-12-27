@@ -88,12 +88,13 @@ export function olderLeadInSearch(shape: string): boolean {
  * the words of its label already found a neighbour ("Secret Manager" beside the Secrets Manager of AWS), or its label holds the short word of a
  * service of AWS ("Cloud KMS" beside KMS), or its name is made of everyday words that older shapes are found by ("Security Command Center"), or
  * its label ends in the name of a general shape ("Cloud Monitoring" beside Monitoring), or the last word of its label begins with a word that
- * older shapes are named by ("Cloud Logging" beside Audit log and Log file):
+ * older shapes are named by ("Cloud Logging" beside Audit log and Log file), or the first word of its label names an older shape and its second
+ * is an everyday word that older shapes are found by ("Gemini platform" beside Gemini CLI and Claude Platform):
  * whatever else is typed, the Library and the search of the catalogue pass it over as the first where another shape holds every typed word. Where
  * every shape that holds the typed words is one of these, the one that came first leads (`cameFirstTypedOut`). One more such shape joins by its
  * id, after the others.
  */
-const LEADS_ONLY_TYPED_OUT: readonly string[] = ['gcp-secret-manager', 'gcp-cloud-kms', 'gcp-security-command-center', 'gcp-cloud-monitoring', 'gcp-cloud-logging']
+const LEADS_ONLY_TYPED_OUT: readonly string[] = ['gcp-secret-manager', 'gcp-cloud-kms', 'gcp-security-command-center', 'gcp-cloud-monitoring', 'gcp-cloud-logging', 'gcp-vertex-ai']
 
 /** Whether a shape leads only where what was typed is its whole name or its whole label (`LEADS_ONLY_TYPED_OUT`). */
 export function leadsOnlyTypedOut(shape: string): boolean {
@@ -165,4 +166,37 @@ export function standsBackFor(shape: string, typed: Iterable<string>): boolean {
 /** Of these shapes, the one that came first among those that lead only where they are named: the eldest typed out (`cameFirstTypedOut`), else the earliest in the order of its pack. */
 export function cameFirstNamed(shapes: readonly string[]): string | undefined {
   return cameFirstTypedOut(shapes) ?? [...shapesPastFirstSets().keys()].find((shape) => shapes.includes(shape))
+}
+
+/** What was written where a refusal makes its offers, as the refusal reads it. */
+export interface WrittenToOffer<Shape> {
+  /** The written words, in small letters: the folder of a pack among them asks for the pack, and no shape of that pack stands back. */
+  words: readonly string[]
+  /** Whether what was written is the whole name of this shape, as the refusal reads names: a shape that is named stands back for nothing. */
+  names: (shape: Shape) => boolean
+}
+
+/**
+ * What a refusal offers for a text that names no shape: the ids that `offers` finds among these shapes. Where one of them stands past the first
+ * set of its pack (`FIRST_SETS`) and is neither named whole nor asked for by the word of its pack, it is what `offers` finds among the shapes
+ * without those that stand so, unless that is nothing: a shape that comes to a growing pack turns no list of offers that stood before it, and is
+ * offered where nothing else is. A text that finds no such shape is asked once.
+ * @param offers the ids of the shapes that are offered among those that it is handed, in its own order
+ * @param past the shapes that stand past the first set of their pack: those of the app, unless a row lays its own
+ */
+export function offeredLateShapesLast<Shape extends Readonly<{ id: string }>>(
+  shapes: readonly Shape[],
+  offers: (among: readonly Shape[]) => readonly string[],
+  written: WrittenToOffer<Shape>,
+  past: ReadonlyMap<string, string> = shapesPastFirstSets(),
+): readonly string[] {
+  const standsBack = (shape: Shape): boolean => {
+    const pack = past.get(shape.id)
+    return pack !== undefined && !written.words.includes(pack) && !written.names(shape)
+  }
+  const late = new Set(shapes.filter(standsBack).map((shape) => shape.id))
+  const found = offers(shapes)
+  if (!found.some((id) => late.has(id))) return found
+  const before = offers(shapes.filter((shape) => !late.has(shape.id)))
+  return before.length > 0 ? before : found
 }

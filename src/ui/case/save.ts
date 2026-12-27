@@ -3,6 +3,7 @@ import { downloadBlob, safeFileName } from '../../export/download'
 import { openScenario } from '../../factory'
 import { caseText } from '../../factory/case'
 import type { CasePage } from '../../factory/case'
+import { backgroundOf } from '../../model/backgroundOf'
 import type { ArchDocument } from '../../model/types'
 import { copyText } from '../agent/copy'
 import { caseOf, ranFor } from './make'
@@ -17,7 +18,7 @@ export function caseFileName(drawing: string): string {
 export async function savePage(doc: ArchDocument, page: CasePage): Promise<void> {
   const file = caseFileName(doc.name)
   const { buildCasePdf } = await import('../../export/case/pdf')
-  downloadBlob(await buildCasePdf(page, doc.settings.background), file)
+  downloadBlob(await buildCasePdf(page, backgroundOf(doc)), file)
   toast(savedSays(file), 'success')
 }
 

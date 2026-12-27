@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { FactoryGraph } from '../../../factory/engine'
 import type { PlacingRow, SpanWhat } from '../../../factory/traces'
 import { formatCount } from '../../../factory'
+import { backgroundOf } from '../../../model/backgroundOf'
 import type { StationId } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { ShapePicture } from '../../inspector/pictures'
@@ -48,7 +49,7 @@ interface Offered {
 function Picture({ id }: { id: StationId }) {
   // A shape of the open diagram has its picture; one inside another shape is named by its text alone.
   const node = useDoc((s) => s.doc.nodes[id])
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   return node ? <ShapePicture node={node} background={background} size={16} /> : null
 }
 

@@ -67,8 +67,8 @@ function laidOfTable(): { asked: PenTextAsked; laid: PenTextLaid }[] {
 describe('the name of a shape as the pen lays it', () => {
   const TABLE = laidOfTable()
 
-  it('lays 491 texts of the table, each at three anchors', () => {
-    expect(TABLE.length).toBe(491 * ANCHORS.length)
+  it('lays 487 texts of the table, each at three anchors', () => {
+    expect(TABLE.length).toBe(487 * ANCHORS.length)
   })
 
   it('reports the block that the layout of the text reckons, to a millionth, by its two anchors', () => {

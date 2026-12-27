@@ -206,6 +206,36 @@ describe('glyphs', () => {
     expect(lines.map(([fromX, , long]) => left + width - (fromX + long))).toEqual([4, 4, 8])
   })
 
+  it('draws a sign of its own for a model that thinks: a head in profile that looks to the right, one outline open at the neck, and one ring inside the skull', () => {
+    expect(hasGlyph('custom:head-ring')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:head-ring']
+    const [head, ring] = nodes
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'circle'])
+    expect([head[1], ring[1]]).toEqual([{ d: 'M8 21v-3.6A8 8 0 1 1 20 10l1.5 3.5h-2V16a2 2 0 0 1-2 2H15v3' }, { cx: '12.5', cy: '10', r: '2.5' }])
+    // Each drawer sets one stroke for every sign: no element of this one says a stroke, a stroke width or a fill.
+    expect(nodes.flatMap(([, attrs]) => Object.keys(attrs)).filter((key) => ['stroke', 'stroke-width', 'fill'].includes(key))).toEqual([])
+    // Two elements, one of them a ring, and an outline that is never closed: the neck stays open.
+    expect([nodes.length, nodes.filter(([tag]) => tag === 'circle').length, /z/i.test(head[1].d)]).toEqual([2, 1, false])
+    // The outline is one stroke: up the back of the neck, the skull as one arc round to the brow, the nose, the chin and down the throat to the line on which it began.
+    const [neck, foot, up, skull, browX, browY, noseOut, , , jaw, chin, throat, down] = head[1].d
+      .match(/^M(\d+) (\d+)v-([\d.]+)A(\d+) \4 0 1 1 (\d+) (\d+)l([\d.]+) ([\d.]+)h-(\d+)V(\d+)a(\d+) \11 0 0 1-\11 \11H(\d+)v(\d+)$/)!
+      .slice(1)
+      .map(Number)
+    expect([jaw + chin + down, throat - neck]).toEqual([foot, 7])
+    // The middle of the skull, reckoned from the two ends of its arc and its radius: the arc is the larger part of the circle, so the middle lies above the line between its ends.
+    const [alongX, alongY] = [browX - neck, browY - (foot - up)]
+    const apart = Math.hypot(alongX, alongY)
+    const rise = Math.sqrt(skull ** 2 - (apart / 2) ** 2)
+    const [midX, midY] = [(neck + browX) / 2 + (rise * alongY) / apart, (foot - up + browY) / 2 - (rise * alongX) / apart]
+    // The form fills the grid: from the back of the skull to the tip of the nose and from the crown to the foot of the neck.
+    const [width, height] = [browX + noseOut - (midX - skull), foot - (midY - skull)]
+    expect([width, height].map((span) => Math.round(span * 2) / 2)).toEqual([17.5, 18.5])
+    expect(Math.max(width, height)).toBeGreaterThanOrEqual(18)
+    // The ring stands inside the skull with four units and more between its stroke and the stroke of the skull all the way round.
+    const [ringX, ringY, ringR] = [ring[1].cx, ring[1].cy, ring[1].r].map(Number)
+    expect(skull - Math.hypot(ringX - midX, ringY - midY) - ringR).toBeGreaterThanOrEqual(4)
+  })
+
   it('copies no drawing of its own from the installed glyph library: no path of an own glyph longer than a short stroke is a path of an icon there', () => {
     const icons = fileURLToPath(new URL('../../node_modules/lucide-react/dist/esm/icons', import.meta.url))
     const theirs = new Set(readdirSync(icons).flatMap((file) => [...readFileSync(`${icons}/${file}`, 'utf8').matchAll(/\bd: "([^"]+)"/g)].map(([, d]) => d)))

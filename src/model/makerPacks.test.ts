@@ -158,4 +158,13 @@ describe('the shapes of a cloud maker’s services', () => {
     expect(Object.keys(again.doc.nodes)).toHaveLength(1)
     expect([again.doc.nodes[node.id].concept, again.doc.nodes[node.id].label, again.warnings]).toEqual(['gcp-cloud-logging', 'Mill race journal', []])
   })
+
+  it('a drawing written with the id of Google Cloud Gemini platform as the concept of a shape opens with its one shape, under that concept, with its label', () => {
+    const doc = createDocument()
+    const node = createNode({ concept: 'service', layerId: doc.groundLayerId })
+    doc.nodes[node.id] = { ...node, concept: 'gcp-vertex-ai', label: 'Quarry bell rota' }
+    const again = parseDocument(JSON.parse(JSON.stringify(doc)))
+    expect(Object.keys(again.doc.nodes)).toHaveLength(1)
+    expect([again.doc.nodes[node.id].concept, again.doc.nodes[node.id].label, again.warnings]).toEqual(['gcp-vertex-ai', 'Quarry bell rota', []])
+  })
 })

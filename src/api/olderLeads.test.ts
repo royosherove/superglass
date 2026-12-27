@@ -224,6 +224,48 @@ const LED_BEFORE_CLOUD_MONITORING: readonly (readonly [typed: string, first: str
 ]
 
 /**
+ * Typings that say a word of Google Cloud Gemini platform or of its hint, or stand on the way to its label or its name, each with the shape that the
+ * search listed first before that shape came.
+ */
+const LED_BEFORE_GEMINI_PLATFORM: readonly (readonly [typed: string, first: string])[] = [
+  ['gemini', 'gemini-cli'],
+  ['GEMINI', 'gemini-cli'],
+  ['g', 'ephemeral-agent'],
+  ['ge', 'ephemeral-agent'],
+  ['gem', 'gemini-cli'],
+  ['gemi', 'gemini-cli'],
+  ['gemin', 'gemini-cli'],
+  ['platform', 'claude-platform'],
+  ['google ge', 'gcp-cloud-storage'],
+  ['google gemini', 'gemini-cli'],
+  ['google cloud g', 'gcp-cloud-run'],
+  ['gcp g', 'gcp-cloud-run'],
+  ['gcp v', 'gcp-cloud-vpn'],
+  ['ai', 'domain-owner'],
+  ['ai g', 'incoming-email'],
+  ['ai platform', 'edelbyte'],
+  ['agent platform', 'abstract-platform-context-memory'],
+  ['ai agent', 'agent'],
+  ['model', 'embedding-model'],
+  ['models', 'deepseek-harness'],
+  ['agents', 'spawn-sub-agents'],
+  ['tune', 'factory-engineer'],
+  ['tunes', 'factory-engineer'],
+  ['bedrock', 'bedrock'],
+  ['foundry', 'azure-foundry'],
+  ['machine learning', 'aws-deep-learning-amis'],
+  ['gemini cli', 'gemini-cli'],
+  ['claude platform', 'claude-platform'],
+  ['runs', 'always-on-agent'],
+  ['and', 'handoff'],
+  ['on', 'always-on-agent'],
+  ['google', 'gcp-cloud-run'],
+  ['cloud', 'cloud-session'],
+  ['before', 'planning'],
+  ['as', 'ask-person'],
+]
+
+/**
  * Typings that say a word of Google Cloud Logging or of its hint, or stand on the way to its label or its name, each with the shape that the search
  * listed first before that shape came.
  */
@@ -419,6 +461,23 @@ describe('a search of the catalogue that finds a shape of a maker that came late
   it('leads with Google Cloud Logging for a typing on the way to its label or its name where no other shape holds every word', () => {
     const typed = ['cloud logg', 'google cloud log', 'google cloud logg', 'gcp log', 'gcp logging', 'gcp cloud logging']
     expect(typed.map((onTheWay) => firstTwo(onTheWay)[0])).toEqual(typed.map(() => 'gcp-cloud-logging'))
+  })
+
+  it('leads with Google Cloud Gemini platform where its whole label or its whole name is typed, in small letters and in capitals, and for vertex ai, the words of its id', () => {
+    const typed = ['gemini platform', 'GEMINI PLATFORM', 'Gemini platform', 'google cloud gemini platform', 'GOOGLE CLOUD GEMINI PLATFORM', 'vertex ai', 'VERTEX AI']
+    expect(typed.map((whole) => firstTwo(whole)[0])).toEqual(typed.map(() => 'gcp-vertex-ai'))
+    expect(firstTwo('gemini platform')).toEqual(['gcp-vertex-ai', 'gemini-cli'])
+  })
+
+  it('leaves every shorter typing where another shape holds every word with the shape that led before Google Cloud Gemini platform came: gemini typed alone lists Gemini CLI first and the new shape under it', () => {
+    expect(LED_BEFORE_GEMINI_PLATFORM.map(([typed]) => [typed, firstTwo(typed)[0]])).toEqual(LED_BEFORE_GEMINI_PLATFORM)
+    expect(firstTwo('gemini')).toEqual(['gemini-cli', 'gcp-vertex-ai'])
+    expect(firstTwo('platform')).toEqual(['claude-platform', 'gcp-vertex-ai'])
+  })
+
+  it('leads with Google Cloud Gemini platform for a typing on the way to its label, its name or the words of its id where no other shape holds every word', () => {
+    const typed = ['gemini p', 'gemini pl', 'google cloud gemini', 'google cloud gemini p', 'gcp gemini', 'gcp gemini platform', 'vertex', 'VERTEX', 'vertex a', 'google vertex ai', 'google cloud vertex ai', 'gcp vertex', 'gcp vertex ai', 'known']
+    expect(typed.map((onTheWay) => firstTwo(onTheWay)[0])).toEqual(typed.map(() => 'gcp-vertex-ai'))
   })
 
   it('leads with a shape of that set where the typing names its maker, and with no shape of another maker that bears the same label', () => {

@@ -159,23 +159,27 @@ export function renderSvg(doc: ArchDocument, opts: SvgOptions = {}): SvgResult {
   const banded = opts.bands === 'one-colour' ? bandsInOneColour(laid, tell) : laid
   const flat = opts.pictures === 'one-colour' ? picturesInOneColour(banded, tell) : banded
   opts.beforeDrawing?.(drawnOnPages([flat]))
-  let fontCss = ''
+  let fontCss: FlatSvgOptions['fontCss']
   if (opts.embedFont) {
     const fonts = loadedLabelFonts()
     if (!fonts) throw new Error('The label font is not loaded yet. Call "await loadSvgFonts()" before renderSvg with embedFont.')
-    fontCss = fontFaceCss(fonts, usedFontCuts(flat))
+    fontCss = (byPen) => fontFaceCss(fonts, usedFontCuts(flat, byPen))
   }
   const pictures = opts.drawnPictures ? new Map([...(opts.solidPictures ?? []), ...opts.drawnPictures]) : opts.solidPictures
   return renderFlatSvg(flat, { scale: opts.scale, fontCss, artPictures: pictures, tell, whileWorking: opts.whileWorking })
 }
 
-/** The font cuts a diagram's labels use. */
-export function usedFontCuts(flat: FlatDiagram): Set<FontCut> {
+/**
+ * The font cuts that the labels of a diagram are printed in. `byPen`: the labels that a writer wrote by the pen
+ * (`FlatSvgOptions.fontCss`): such a label is strokes in the file and asks for no cut.
+ */
+export function usedFontCuts(flat: FlatDiagram, byPen: ReadonlySet<FlatLabel> = new Set()): Set<FontCut> {
   const cuts = new Set<FontCut>()
+  // Words in the monospace font ask for no cut of the label font.
+  const printed = (label: FlatLabel | null | undefined): label is FlatLabel => !!label && label.font !== 'mono' && !byPen.has(label)
   for (const layer of flat.layers) {
-    // Words in the monospace font ask for no cut of the label font.
-    for (const shape of layer.shapes) if (shape.label && shape.label.font !== 'mono') cuts.add(cutOf(shape.label.bold, shape.label.italic))
-    for (const connector of layer.connectors) if (connector.label && connector.label.font !== 'mono') cuts.add(cutOf(connector.label.bold, connector.label.italic))
+    for (const { label } of layer.shapes) if (printed(label)) cuts.add(cutOf(label.bold, label.italic))
+    for (const { label } of layer.connectors) if (printed(label)) cuts.add(cutOf(label.bold, label.italic))
     for (const words of layer.barWords ?? []) for (const line of words.lines) cuts.add(cutOf(line.bold, line.italic))
   }
   if (flat.states) for (const label of keyLabels(flat.states)) cuts.add(cutOf(label.bold, label.italic))
@@ -197,12 +201,21 @@ export interface MeasuredText {
    * every cut has a family name of its own, which already says both.
    */
   styled: boolean
+  /**
+   * The cut in which the converter writes words of its own into its file (the titles of the pages of a PDF).
+   * Words that are written and not painted (the words of a name by the pen) stand in it, so they bring no cut
+   * into the file that its titles do not bring. Absent: such words stand in the cut of their name.
+   */
+  carried?: { bold: boolean; italic: boolean }
 }
 
 export interface FlatSvgOptions {
   scale?: number
-  /** `@font-face` rules to embed. */
-  fontCss?: string
+  /**
+   * The `@font-face` rules to embed, asked once the layers are written, with the labels that the pen wrote: which
+   * name is strokes and which is printed is known only then.
+   */
+  fontCss?: (byPen: ReadonlySet<FlatLabel>) => string
   measuredText?: MeasuredText
   /**
    * Writes the opacity of a see-through artwork shape onto each element of the artwork instead of onto the
@@ -226,6 +239,12 @@ export interface FlatSvgOptions {
   tell?: Hears
   /** Asked again and again while the text is written: at every `WRITTEN_BETWEEN_ASKINGS`th thing of the layers. What it throws ends the writing. */
   whileWorking?: () => void
+  /**
+   * The room that the names by the pen have left in the file that this text becomes a part of (flat/penNames.ts).
+   * Who writes several texts into one file hands the one room of that file to each of them. Without it the text
+   * is a file by itself and has a room of its own.
+   */
+  penRoom?: PenRoom
 }
 
 /** How many things of the layers (a shape, a band, a line, a label) the text is written of between two askings of `whileWorking`. */
@@ -255,7 +274,8 @@ export function renderFlatSvg(flat: FlatDiagram, options: FlatSvgOptions = {}): 
     signs: new Map(),
     run: (run) => runs.ofPicture(run),
     fillRun: (run) => runs.ofFill(run),
-    penRoom: penRoom(),
+    penRoom: options.penRoom ?? penRoom(),
+    byPen: new Set(),
   }
   const runs = runEntries(ctx.id)
   const signs = zoneSignsOf(flat)
@@ -277,7 +297,7 @@ export function renderFlatSvg(flat: FlatDiagram, options: FlatSvgOptions = {}): 
     })}>`,
   )
   out.push(`  <title>${escapeText(flat.name)}</title>`)
-  if (options.fontCss) out.push(`  <defs><style>${escapeText(options.fontCss)}</style></defs>`)
+  const afterTitle = out.length
   // The picture of a sign lies here once, exactly as its artwork draws it: every zone that wears it points at it.
   if (signs.size > 0) out.push('  <defs>', ...Array.from(signs, ([artwork, art]) => `    <g${attrs({ id: ctx.signs.get(artwork) })}>${artElementsMarkup(art)}</g>`), '  </defs>')
   const afterSigns = out.length
@@ -287,6 +307,9 @@ export function renderFlatSvg(flat: FlatDiagram, options: FlatSvgOptions = {}): 
   if (flat.states) out.push(...indent(keySvg(flat.states, ctx), 1))
   // The gradients of the canvas, of the pictures and of the fills of shapes lie in the head, beside the signs: which ones the file holds is known once its shapes are written.
   if (runs.entries.length > 0) out.splice(afterSigns, 0, ['  <defs>', ...indent(runs.entries, 2), '  </defs>'].join('\n'))
+  // The rules of the fonts lie first in the head: which cuts the file needs is known once its names are written.
+  const fontCss = options.fontCss?.(ctx.byPen)
+  if (fontCss) out.splice(afterTitle, 0, `  <defs><style>${escapeText(fontCss)}</style></defs>`)
   out.push('</svg>')
   return { svg: out.join('\n') + '\n', width, height }
 }
@@ -310,6 +333,8 @@ interface Context {
   fillRun: NamesRun
   /** The room that the names by the pen have left in this file (flat/penNames.ts). */
   penRoom: PenRoom
+  /** The labels that the pen wrote in this file. */
+  byPen: Set<FlatLabel>
 }
 
 const UTF8 = new TextEncoder()
@@ -791,8 +816,11 @@ function labelSvg(label: FlatLabel, ctx: Context, layout: LabelLayout = layoutLa
     return [`<image${attrs({ x, y, width, height, 'xlink:href': href })}/>`]
   }
   const pen = penNamePath(label, layout.lines, layout.top, ctx.penRoom)
-  if (pen) return penNameSvg(label, layout.lines, pen, ctx)
   const baseline = (i: number) => baselineOf(i, layout.top, label.fontSize, label.lineHeight)
+  if (pen) {
+    ctx.byPen.add(label)
+    return penNameSvg(label, layout.lines, baseline, pen, ctx)
+  }
   const inked = lineStretches(label, layout.lines)
 
   if (ctx.text) {
@@ -832,14 +860,45 @@ function labelSvg(label: FlatLabel, ctx: Context, layout: LabelLayout = layoutLa
 
 /**
  * A name that the pen writes: one group, read as a picture that its title names. The title keeps the words of the
- * name, its lines a space apart, for a reader that does not see the strokes; the one path draws all its lines as
- * round strokes in the colour of the label, at the share of a title that is fainter than whole. One path: where
- * strokes cross, a fainter title is not drawn twice. No text element is written.
+ * name as the label says them, each break of its lines one space, for a reader that does not see the strokes: a
+ * word that the fit broke over two lines is one word there. The one path draws all its lines as round strokes in
+ * the colour of the label, at the share of a title that is fainter than whole. One path: where strokes cross, a
+ * fainter title is not drawn twice. A saved SVG holds no text element for the name; a converter is handed the
+ * words once more (`unpaintedWords`).
  */
-function penNameSvg(label: FlatLabel, lines: readonly string[], pen: PenNamePath, ctx: Context): string[] {
-  const words = lines.filter(Boolean).join(' ')
+function penNameSvg(label: FlatLabel, lines: readonly string[], baseline: (i: number) => number, pen: PenNamePath, ctx: Context): string[] {
+  const words = label.text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join(' ')
   const strokes = { d: toSvgPath(pen.path), fill: 'none', stroke: label.color, 'stroke-width': pen.width, 'stroke-opacity': label.strength, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }
-  return [`<g${attrs({ id: ctx.id('name', words, 'name'), role: 'img' })}>`, `  <title>${escapeText(words)}</title>`, `  <path${attrs(strokes)}/>`, '</g>']
+  return [`<g${attrs({ id: ctx.id('name', words, 'name'), role: 'img' })}>`, `  <title>${escapeText(words)}</title>`, `  <path${attrs(strokes)}/>`, ...indent(unpaintedWords(label, lines, baseline, ctx), 1), '</g>']
+}
+
+/**
+ * The words of a pen name for a converter, which keeps no title: a text element a line, in the order of the
+ * lines, where the line stands and in its size, with no fill and no stroke, in the cut that the converter's file
+ * carries. The converter writes such a text as every other and paints nothing of it, so the words are found,
+ * copied and read aloud where the strokes are seen. None without a converter: a saved SVG says the words in the
+ * title.
+ */
+function unpaintedWords(label: FlatLabel, lines: readonly string[], baseline: (i: number) => number, ctx: Context): string[] {
+  if (!ctx.text) return []
+  const { measure, fontFamily, styled, carried } = ctx.text
+  const { bold, italic } = carried ?? label
+  const font = {
+    'font-family': fontFamily(bold, italic),
+    'font-size': label.fontSize,
+    'font-weight': styled ? (bold ? 'bold' : 'normal') : null,
+    'font-style': styled ? (italic ? 'italic' : 'normal') : null,
+    fill: 'none',
+  }
+  return lines.flatMap((line, i) => {
+    if (!line) return []
+    const x = label.align === 'middle' ? label.x - measure(line, label.fontSize, bold, italic) / 2 : label.x
+    return [`<text${attrs({ x, y: baseline(i), ...font })}>${escapeText(line)}</text>`]
+  })
 }
 
 /**

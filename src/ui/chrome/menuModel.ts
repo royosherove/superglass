@@ -3,6 +3,7 @@ import { commandHint, commandUnavailable, keysRest } from '../../commands/meta'
 import { HELD_BACK } from '../../commands/palette/model'
 import { allCommands, chordStartsName, getCommand, isEnabled, isHeldBack, shownChord } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
+import { backgroundOf } from '../../model/backgroundOf'
 import { BACKGROUNDS, BASIC_KINDS, CONCEPT_GROUPS, CONCEPTS, KINDS } from '../../model/defaults'
 import { shapeThemeOf } from '../../model/themes'
 import type { ArchDocument } from '../../model/types'
@@ -297,7 +298,7 @@ function listRows(ctx: MenuContext, source: ListSource): MenuRow[] {
     case 'backgrounds':
       return BACKGROUNDS.map((preset) =>
         commandRow(ctx, `view.background.${preset.id}`, preset.name, () =>
-          sameColor(ctx.doc.settings.background, preset.color),
+          sameColor(backgroundOf(ctx.doc), preset.color),
         ),
       )
     case 'exportFormats': {

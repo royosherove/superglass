@@ -31,3 +31,16 @@ it('says in the picture’s place that the picture could not be drawn, where a s
   expect([host.querySelector('.card')?.textContent, host.querySelector('.card')?.getAttribute('aria-hidden')]).toEqual(['', 'true'])
   act(() => root.unmount())
 })
+
+it('lays no style on the place of a picture where no drawing was handed in', async () => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  await act(async () => {
+    root.render(<Picture doc={undefined} className="waits" />)
+    await new Promise<void>((done) => setTimeout(done, 20))
+  })
+  expect([host.querySelectorAll('.waits').length, host.querySelector('.waits')?.getAttribute('style')]).toEqual([1, null])
+  act(() => root.unmount())
+})

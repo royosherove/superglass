@@ -383,7 +383,7 @@ function handedOver(props: NodeLabelProps, drawnAt: number, lies: boolean, body:
   )
 }
 
-/** The shape whose name a lying text is, for the pen; none where no id was handed for it. */
+/** The shape whose name a text is, for the pen; none where no id was handed for it. */
 function penName({ penId, kind }: NodeLabelProps): LabelTextProps['name'] {
   return penId === undefined ? undefined : { id: penId, kind }
 }
@@ -727,6 +727,7 @@ function FloatingLabel(props: NodeLabelProps) {
         color={tagColor}
         // Standing on a tag in the colour of the shape.
         ground={fill}
+        name={penName(props)}
         opacity={opacity}
         maxWidth={maxWidth}
         anchorX="center"
@@ -907,6 +908,7 @@ function StandingText(props: NodeLabelProps) {
         fontSize={style.fontSize}
         color={color}
         ground={liesOn(props)}
+        name={penName(props)}
         opacity={opacity * words}
         maxWidth={corner ? corner.width : faceLabelBox(kind, size, style.fontSize).maxWidth}
         anchorX={corner ? 'left' : 'center'}

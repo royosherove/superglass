@@ -206,8 +206,9 @@ function ShownEdge({
       opacity: faint ? DIMMED_OPACITY : ghost ? (flat ? DIMMED_OPACITY : GHOST_IN_3D) : 1,
       presence: departing ? () => departingPresence(id) : undefined,
       emphasis: departing ? () => edgeAsItLeft(id)?.emphasis ?? edgeEmphasis(id) : () => edgeEmphasis(id),
+      faintByStyle: edge.style.opacity < 1,
     }),
-    [layers, faint, ghost, flat, departing, id],
+    [layers, faint, ghost, flat, departing, id, edge.style.opacity],
   )
   // A connector of which one end is shown is never the selection's mark: what is selected is not read for it.
   const picked = selected && half === undefined

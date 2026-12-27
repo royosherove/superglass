@@ -233,7 +233,8 @@ function GraphicsNotice({ graphics }: { graphics: Graphics }) {
   )
 }
 
-const GL_OPTIONS = { antialias: true, alpha: true, powerPreference: 'high-performance' } as const
+// With a stencil buffer: what is laid once on the stage marks it (edges/fade.ts), and the renderer asks for none unless told.
+const GL_OPTIONS = { antialias: true, alpha: true, stencil: true, powerPreference: 'high-performance' } as const
 const CAMERA = { position: [520, 640, 860] as [number, number, number], fov: 35, near: 1, far: 100000 }
 
 export function SceneCanvas() {

@@ -1,4 +1,5 @@
 import { AArrowDown, AArrowUp, Bold, Italic } from 'lucide-react'
+import { backgroundOf } from '../../../model/backgroundOf'
 import { resolveStroke } from '../../../model/colors'
 import { PALETTE } from '../../../model/defaults'
 import { useDoc } from '../../../store/docStore'
@@ -46,7 +47,7 @@ export function ShapeTools(props: ShapeToolProps) {
 }
 
 function OneShape({ nodes, ids, away }: ShapeToolProps) {
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   const node = nodes[0]
   // Free text has no body to fill or outline.
   const hasBody = node.kind !== 'text'

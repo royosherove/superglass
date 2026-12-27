@@ -6,6 +6,7 @@ import { HEIGHT_ROW, layerReached, standsThrough, TEXT_HAS_NO_HEIGHT } from '../
 import { barLength, isSankeyBar } from '../../geometry/sankeyBar'
 import { kindHasBody } from '../../geometry/shapes3d'
 import { ACCOUNT_ID_MAX_LENGTH, isAccountZone } from '../../model/accountId'
+import { backgroundOf } from '../../model/backgroundOf'
 import { resolveStroke, resolveTextColor } from '../../model/colors'
 import { conceptById, nodeLabelPlacement, PALETTE, resolveNodeSim } from '../../model/defaults'
 import { shapeFillRun } from '../../model/fillRun'
@@ -195,7 +196,7 @@ function AccountId({ nodes, ids }: GroupProps) {
 
 /** The first rows of "Look": what the shapes are, their name ("Text" for a text and a note: their words are all they are) and, in the right bar, their state and, of account zones, the id of their account. In the dialog Enter also closes, and the field of the name says so. */
 export function ShapeIdentity({ nodes, ids, view }: GroupProps & { view: PartView }) {
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   // The name as the phase in hand draws it, asked anew at every change of the store: what the field writes counts from that phase on.
   const name = useDoc(() => common(nodes, (n) => nameInHand(n.id) ?? n.label))
   // The name of artwork is a caption under it, unless the picture asks for it on its face: only the shape knows.
@@ -222,7 +223,7 @@ export function ShapeIdentity({ nodes, ids, view }: GroupProps & { view: PartVie
 /** The rest of "Look": the colours, the size of the name, how see-through. Alone, it is what the right bar offers for shapes selected with connectors. */
 export function ShapeColours({ nodes, ids }: GroupProps) {
   useCloseUndoStepOnUnmount()
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   const look = useDoc((s) => s.doc.settings.palette)
   const first = nodes[0]
 

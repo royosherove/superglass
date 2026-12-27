@@ -159,6 +159,8 @@ const LISTED: readonly (readonly [typed: string, ...shapes: string[]])[] = [
   ['gcp cloud monitoring', 'gcp-cloud-monitoring', 'gcp-cloud-run', 'gcp-cloud-run-functions'],
   ['cloud logging', 'gcp-cloud-logging', 'cloud-session', 'computer'],
   ['gcp cloud logging', 'gcp-cloud-logging', 'gcp-cloud-run', 'gcp-cloud-run-functions'],
+  ['gemini platform', 'gcp-vertex-ai', 'gemini-cli', 'claude-platform'],
+  ['gcp gemini platform', 'gcp-vertex-ai', 'gemini-cli', 'claude-platform'],
 ]
 
 describe('a search of the catalogue for the label of a service of Azure or of Google Cloud', () => {

@@ -121,6 +121,7 @@ export const MAKER_SHAPES: readonly { id: string; name: string; twin: string | n
   { id: 'gcp-security-command-center', name: 'Google Cloud Security Command Center', twin: null },
   { id: 'gcp-cloud-monitoring', name: 'Google Cloud Monitoring', twin: 'aws-cloudwatch' },
   { id: 'gcp-cloud-logging', name: 'Google Cloud Logging', twin: 'aws-cloudwatch' },
+  { id: 'gcp-vertex-ai', name: 'Google Cloud Gemini platform', twin: 'bedrock' },
 ]
 
 /** The pack and the set of each shape of the table above, read once from the table of sets when a row first asks. */

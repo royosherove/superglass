@@ -151,6 +151,18 @@ describe('an icon of draw.io’s Google Cloud set that is named by a service of 
     expect(['mxgraph.aws4.cloud_logging', 'mxgraph.azure.cloud_logging', 'cloud_logging'].map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])
   })
 
+  it('opens as Google Cloud Gemini platform by the words of its id, of its label and of its name, whatever their order, their case and the marks between them, and as no shape in the set of another cloud or in no set', () => {
+    expect(conceptById('gcp-vertex-ai')?.id).toBe('gcp-vertex-ai')
+    const named = ['vertex_ai', 'google_vertex_ai', 'ai_vertex', 'VERTEX.ai', 'gemini_platform', 'google_cloud_gemini_platform', 'platform_gemini', 'PLATFORM.gemini']
+    expect(named.map(gcp)).toEqual(named.map(() => 'gcp-vertex-ai'))
+    const elsewhere = ['mxgraph.aws4.vertex_ai', 'mxgraph.azure.vertex_ai', 'vertex_ai', 'mxgraph.aws4.gemini_platform', 'mxgraph.azure.gemini_platform', 'gemini_platform']
+    expect(elsewhere.map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])
+  })
+
+  it('finds no shape where an icon says gemini alone, platform alone, vertex alone, ai_platform or ai_platform_unified', () => {
+    expect(['gemini', 'platform', 'vertex', 'ai_platform', 'ai_platform_unified'].map(gcp).filter((shape) => shape !== undefined)).toEqual([])
+  })
+
   it('finds no shape where an icon says monitoring alone, logging alone, stackdriver or operations, and none for cloud_monitoring in the set of another cloud or in no set', () => {
     expect(['monitoring', 'logging', 'stackdriver', 'operations'].map(gcp).filter((shape) => shape !== undefined)).toEqual([])
     expect(['mxgraph.aws4.cloud_monitoring', 'mxgraph.azure.cloud_monitoring', 'cloud_monitoring'].map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])

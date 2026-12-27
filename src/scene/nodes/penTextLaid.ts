@@ -1,3 +1,4 @@
+import { FREEHAND_NAME_LINES, nameLong } from '../../freehand/on'
 import { penWidth, penWords } from '../../freehand/penWords'
 import { strokesOf } from '../../freehand/pieces'
 import { strokeRibbon } from '../../geometry/strokeRibbon'
@@ -47,11 +48,16 @@ export interface PenTextLaid {
 
 /**
  * The words of a name as the pen lays them, or null where it does not lay them whole: the usual letters then
- * draw the words (the pen for words says which words it leaves; a ribbon that cannot be made is one more).
+ * draw the words. Words that are too long for the pen are asked first, before a line is made of them, and
+ * again by the lines that the room breaks them into; the pen for words says which other words it leaves, and
+ * a ribbon that cannot be made is one more.
  */
 export function penTextLaid({ text, fontSize, bold, italic, maxWidth, anchorX, anchorY, shapeId }: PenTextAsked): PenTextLaid | null {
+  if (nameLong(text)) return null
   const cut = fontVariant(bold, italic)
-  const lines = penWords(textLines(text, fontSize, maxWidth, cut), fontSize, cut, `${shapeId}|name`, bundledAdvance)
+  const broken = textLines(text, fontSize, maxWidth, cut)
+  if (broken.length > FREEHAND_NAME_LINES) return null
+  const lines = penWords(broken, fontSize, cut, `${shapeId}|name`, bundledAdvance)
   if (!lines) return null
   let width = 0
   let numbers = 0

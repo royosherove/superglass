@@ -44,10 +44,14 @@ interface Written {
   pens: Element[]
 }
 
-/** The drawing as a file, read again; with `measured`, as the text that a PDF is made from: a measurer is handed in, which here says twice the width of the table. */
-function written(doc: ArchDocument, measured = false): Written {
+/**
+ * The drawing as a file, read again; with `measured`, as the text that a PDF is made from: a measurer is handed in,
+ * which here says twice the width of the table, and the bold cut as the one that its file carries; without
+ * `carriesBold` the converter names no cut of its own.
+ */
+function written(doc: ArchDocument, measured = false, carriesBold = true): Written {
   const flat = buildFlatDiagram(doc)
-  const { svg } = renderFlatSvg(flat, measured ? { measuredText: { measure: (...line) => 2 * measureTextFromTable(...line), fontFamily: () => 'Helvetica', styled: true } } : {})
+  const { svg } = renderFlatSvg(flat, measured ? { measuredText: { measure: (...line) => 2 * measureTextFromTable(...line), fontFamily: () => 'Helvetica', styled: true, ...(carriesBold && { carried: { bold: true, italic: false } }) } } : {})
   const dom = new DOMParser().parseFromString(svg, 'image/svg+xml')
   expect(dom.querySelector('parsererror')).toBeNull()
   return { flat, svg, dom, pens: [...dom.querySelectorAll('g[role="img"]')] }
@@ -164,7 +168,38 @@ describe('a name by the pen in a saved SVG', () => {
     expect(labelOf(written(doc).flat, 'hands').lines.length).toBeGreaterThan(1)
     expect(written(doc).pens.map(said)).toEqual(paths)
     expect(written(doc, true).pens.map(said)).toEqual(paths)
-    expect(texts(written(doc, true).dom)).toEqual([])
+  })
+
+  it('the text that a PDF is made from holds each line of a name once more as a text with no fill and no stroke, on the base line of its line, centred on its place in the cut that the PDF carries; a saved file holds none', () => {
+    const doc = penDrawing([text('sort', 'Sort by door\nthen by van', { bold: false, italic: true }), { id: 'on-face', kind: 'box', label: 'Weigh the trays' }])
+    expect(texts(written(doc).dom)).toEqual([])
+    const { flat, dom, pens } = written(doc, true)
+    expect(texts(dom)).toEqual(['Sort by door', 'then by van', 'Weigh the trays'])
+    expect([...dom.querySelectorAll('text')].every((element) => element.parentElement?.getAttribute('role') === 'img')).toBe(true)
+    expect(pens.map((pen) => [...pen.children].map((child) => child.tagName))).toEqual([['title', 'path', 'text', 'text'], ['title', 'path', 'text']])
+    const label = labelOf(flat, 'sort')
+    pens[0].querySelectorAll('text').forEach((element, at) => {
+      const said = Object.fromEntries([...element.attributes].map((attribute) => [attribute.name, attribute.value]))
+      expect(Object.keys(said).sort()).toEqual(['fill', 'font-family', 'font-size', 'font-style', 'font-weight', 'x', 'y'])
+      expect([said.fill, said['font-weight'], said['font-style'], Number(said['font-size'])]).toEqual(['none', 'bold', 'normal', label.fontSize])
+      expect(Number(said.y)).toBeCloseTo(baselineOf(at, top(label), label.fontSize, label.lineHeight), 2)
+      // The measurer of the row says twice the width of the table, for the bold cut that it is asked for.
+      expect(Number(said.x)).toBeCloseTo(label.x - measureTextFromTable(label.lines[at], label.fontSize, true, false), 2)
+    })
+    // A converter that names no cut of its own is handed the words in the cut of the name.
+    const own = written(doc, true, false).pens[0].querySelector('text')
+    expect([own?.getAttribute('font-weight'), own?.getAttribute('font-style')]).toEqual(['normal', 'italic'])
+  })
+
+  it('a word that the fit broke over two lines is one word in the title, and the breaks that the name says are one space each', () => {
+    const long = 'weighbridge'.repeat(12)
+    const doc = penDrawing([text('broken', `${long} of\nthe yard\n\nat dawn`)])
+    const { flat, pens } = written(doc)
+    const label = labelOf(flat, 'broken')
+    expect(label.lines.length).toBeGreaterThan(4)
+    expect(label.lines.some((line) => line.length < long.length && long.startsWith(line))).toBe(true)
+    expect(pens).toHaveLength(1)
+    expect(pens[0].querySelector('title')?.textContent).toBe(`${long} of the yard at dawn`)
   })
 
   it.each([

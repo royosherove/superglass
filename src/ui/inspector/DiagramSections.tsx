@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useReducer } from 'react'
 import { ICON_SET, NEXT_ICON_SET } from '../../commands/defs/themeWords'
 import { DRAWS_BY_HAND, drawsByHand } from '../../freehand/words'
+import { backgroundOf } from '../../model/backgroundOf'
 import { BACKGROUNDS, conceptById } from '../../model/defaults'
 import { isInsideSubDiagram } from '../../model/diagrams'
 import { canvasRun } from '../../model/fillRun'
@@ -107,7 +108,7 @@ export function WholeDocumentNote() {
 function ShapeTheme() {
   const themeId = useDoc((s) => shapeThemeOf(s.doc))
   const byHand = useDoc((s) => drawsByHand(s.doc.settings.shapeTheme))
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   // Themes can be added while the app runs (`registerShapeTheme`), and the registry has no way to say so. They
   // are few, so the list is simply read on every render, and once more whenever the field is about to be used.
   const [, readAgain] = useReducer((count: number) => count + 1, 0)
@@ -154,7 +155,7 @@ function Canvas() {
   useEffect(() => endGesture, [])
   // The keys in the tips of the grid's two switches follow what a typed letter does: drawn again when that changes.
   useRegistryVersion()
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   const gridSize = useDoc((s) => s.doc.settings.gridSize)
   const showGrid = useDoc((s) => s.doc.settings.showGrid)
   const snapToGrid = useDoc((s) => s.doc.settings.snapToGrid)

@@ -7,7 +7,7 @@ The parts of a software factory with no product named: stations, gates and slots
 **How the shapes go together.** Start with the factory definition. Put the stations in a line from intake to learn, with the spec gate before build, the merge
 gate before accept and the deploy gate before release. Add a slot wherever a product will be chosen later.
 
-- Pack `abstract`: 26 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every pack.
+- Pack `abstract`: 28 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every pack.
 - In the simple UI: the button "Shape…", under Abstract bindings.
 - In the advanced UI: the Library, under Abstract bindings.
 - From a terminal: `superglass catalogue --pack abstract` prints this page.
@@ -75,8 +75,12 @@ gate before accept and the deploy gate before release. Add a slot wherever a pro
   - Outline: ellipse. Label: Package update. Also found by: feed upgrade bump vulnerability patch.
 - **Agent handoff intake** (`abstract-intake-agent-handoff`): Takes work that another agent or assistant hands over through a tool or an agent protocol.
   - Outline: ellipse. Also found by: hand-off delegate transfer request.
+- **Orchestration** (`abstract-platform-orchestration`): Takes each task from station to station as one run that outlasts crashes and long waits.
+  - Outline: box. Also found by: platform workflow engine durable scheduler queue.
 - **Context and memory** (`abstract-platform-context-memory`): Hands an agent what its task needs to know and keeps what earlier runs learned.
   - Outline: box. Also found by: platform knowledge wiki index retrieval instructions.
+- **Isolated runtime** (`abstract-platform-isolated-runtime`): Throwaway computers that agent work runs in, each a code workspace or a browser of its own.
+  - Outline: box. Also found by: platform sandbox container isolation egress microvm.
 - **Access and identity** (`abstract-platform-models-tools-identity`): Each agent reaches its model and each tool it may use with a short-lived identity of its
   own.
   - Outline: box. Also found by: platform gateway llm credentials tokens roles secrets.

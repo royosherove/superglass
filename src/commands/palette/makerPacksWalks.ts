@@ -411,7 +411,7 @@ export const LATER_SETS: readonly ReadonlySet<string>[] = [
   'gcp-app-engine', // the second set of Google Cloud services
   'azure-entra-id', // the fourth set of Azure services: identity, monitoring and AI
   'gcp-cloud-tasks', // the third set of Google Cloud services: tasks, schedules, steps and APIs
-  'gcp-cloud-armor', // its fourth set: what guards the way in, a line of your own to the cloud, a locked line between networks, where secrets are kept, where keys are made and kept, where the security findings of a cloud are gathered, where its metrics and alerts are shown and where its logs are kept
+  'gcp-cloud-armor', // its fourth set: what guards the way in, a line of your own to the cloud, a locked line between networks, where secrets are kept, where keys are made and kept, where the security findings of a cloud are gathered, where its metrics and alerts are shown, where its logs are kept and where its AI models and agents are run and tuned
 ].map((first) => setThatBeginsWith(first))
 /** Whether a shape came after the set at this place: such a shape is left out of what stood before that set came. */
 export const cameAfterSet = (at: number) => (shape: string): boolean => LATER_SETS.slice(at + 1).some((set) => set.has(shape))
@@ -444,7 +444,8 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     // On the way to “cloudflare ai gateway”, a name of the fourth set.
     'cloudflare-containers': ['cloudflare ai'],
     // On the way to “cloudflare email security”, a name of the fifth set, where Cloudflare Bot Management led, found by scattered letters.
-    'cloudflare-bot-management': ['cloudflare em'],
+    // “cloud gem” is on the way to “google cloud gemini platform”, a name of the fourth set of Google Cloud services, where Cloudflare Bot Management led, found by letters inside a word.
+    'cloudflare-bot-management': ['cloud gem', 'cloudflare em'],
     // Cloudflare Network Interconnect led for these once it had come, where Cloudflare DNS and Cloudflare Tunnel led before it: Cloudflare Network Firewall leads.
     'cloudflare-network-interconnect': [
       ...['cloudflare n', 'cloudflare ne', 'cloudflare net', 'cloudflare netw', 'cloudflare netwo', 'cloudflare networ', 'cloudflare network'],
@@ -498,7 +499,8 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     // and “cloud sch” to Google Cloud Scheduler, and “google cloud w” and “cloud workf” to Google Cloud Workflows.
     'cloudflare-api-shield': ['cloud sch', 'cloud sche'],
     'cloudflare-workflows': ['cloud workf', 'cloud workfl', 'cloud workflo', 'cloud workflow', 'cloud workflows'],
-    'gcp-app-engine': ['google cloud ap', 'google cloud api'],
+    // “google cloud ge” is on the way to “google cloud gemini platform”, a name of the fourth set, where Google App Engine led, found by scattered letters.
+    'gcp-app-engine': ['google cloud ap', 'google cloud api', 'google cloud ge'],
     'gcp-batch': ['google cloud t'],
     'gcp-cloud-run': ['google cloud ar', 'google cloud in', 'google cloud sc'],
     'gcp-dataflow': ['google cloud ta', 'google cloud w', 'google cloud wo', 'google cloud wor'],
@@ -561,7 +563,7 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     // whose section comes before that of Azure Container Apps: from “azure conta” to “azure container a” the shape of the earlier section leads among
     // those that are found alike; “azure container ap” leads to Azure Container Apps.
     'azure-container-apps': ['azure conta', 'azure contai', 'azure contain', 'azure containe', 'azure container', 'azure container a', 'azure container r', 'scal', 'scale', 'scale s'],
-    'gcp-compute-engine': ['google clo', 'google clou', 'google cloud', 'google cloud a', 'google cloud c', 'google cloud m', 'google cloud v', 'virtual m', 'virtual ma', 'virtual mac', 'virtual mach', 'virtual machi', 'virtual machin', 'virtual machine'],
+    'gcp-compute-engine': ['google clo', 'google clou', 'google cloud', 'google cloud a', 'google cloud c', 'google cloud g', 'google cloud m', 'google cloud v', 'virtual m', 'virtual ma', 'virtual mac', 'virtual mach', 'virtual machi', 'virtual machin', 'virtual machine'],
     'azure-blob-storage': ['azure container i', 'azure container in', 'azure fi', 'azure fil', 'azure file', 'azure files'],
     'azure-load-balancer': ['azure ba', 'azure lo'],
     'azure-sql-database': ['azure q', 'azure qu', 'azure que'],

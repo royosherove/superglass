@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { ReactElement } from 'react'
-import { BufferAttribute, BufferGeometry, DoubleSide, PlaneGeometry } from 'three'
-import type { MeshBasicMaterial } from 'three'
+import { BufferAttribute, BufferGeometry, DoubleSide, NotEqualStencilFunc, PlaneGeometry, ReplaceStencilOp } from 'three'
+import type { Mesh, MeshBasicMaterial } from 'three'
 import type { StrokeRibbon } from '../../geometry/strokeRibbon'
 import type { ID } from '../../model/types'
 import { invalidate } from '../bridge'
@@ -13,12 +13,21 @@ import type { SystemTextProps } from './systemText'
 /**
  * The name of a shape in the letters of the pen: one ribbon of pen strokes in one flat colour, in the place, the
  * width and the lines of the usual letters (penTextLaid.ts). It stands in its own XY plane like the scene's
- * other text, tells the block that it takes, fades with its shape, and is pointed at by its block, never by its
- * strokes. Words that the pen does not lay are drawn by its children, whole.
+ * other text, tells the block that it takes, fades with its shape and is not drawn at no strength, and is
+ * pointed at by its block, never by its strokes. Words that the pen does not lay are drawn by its children, whole.
  */
 
 /** The name of the mesh of a name in the letters of the pen, for whoever reads the stage. */
 export const PEN_TEXT = 'pen-text'
+
+/**
+ * What the strokes of a name leave in the stencil where they have drawn, and draw nothing over: where two strokes
+ * of a ribbon meet or cross, a see-through name is blended once, so a faint name is as faint there as on the rest
+ * of its strokes. The mark is the pen's own: a name and a connector that has stepped back (edges/fade.ts) each
+ * draw where the other has. It takes a stencil buffer behind the picture; where there is none every piece is
+ * drawn, as without the mark.
+ */
+export const PEN_LAID = 2
 
 const UNIT_PLANE = new PlaneGeometry(1, 1)
 
@@ -42,7 +51,14 @@ function ribbonGeometry(ribbon: StrokeRibbon): BufferGeometry {
 }
 
 export function PenText({ text, fontSize, bold, italic, color, opacity, maxWidth, anchorX, anchorY, pickable, onSync, shapeId, children }: PenTextProps) {
-  const laid = useMemo(() => penTextLaid({ text, fontSize, bold, italic, maxWidth, anchorX, anchorY, shapeId }), [text, fontSize, bold, italic, maxWidth, anchorX, anchorY, shapeId])
+  const laid = useMemo(() => {
+    try {
+      return penTextLaid({ text, fontSize, bold, italic, maxWidth, anchorX, anchorY, shapeId })
+    } catch {
+      // Words that the pen fails on are drawn by the usual letters: the name alone goes without the pen.
+      return null
+    }
+  }, [text, fontSize, bold, italic, maxWidth, anchorX, anchorY, shapeId])
   const ribbon = laid?.ribbon ?? null
   const geometry = useMemo(() => (ribbon ? ribbonGeometry(ribbon) : null), [ribbon])
   useEffect(() => {
@@ -51,10 +67,13 @@ export function PenText({ text, fontSize, bold, italic, color, opacity, maxWidth
     return () => geometry?.dispose()
   }, [geometry])
 
+  const strokes = useRef<Mesh>(null)
   const material = useRef<MeshBasicMaterial>(null)
   usePresencePaint((presence) => {
     const shown = opacity * presence
     if (material.current && material.current.opacity !== shown) material.current.opacity = shown
+    // At no strength the strokes leave the drawing: a blended mesh would cost a draw that shows nothing.
+    if (strokes.current && strokes.current.visible !== shown > 0) strokes.current.visible = shown > 0
   })
 
   const block = laid?.block
@@ -67,9 +86,26 @@ export function PenText({ text, fontSize, bold, italic, color, opacity, maxWidth
   return (
     <>
       {geometry && (
-        <mesh name={PEN_TEXT} geometry={geometry} rotation={INTO_THE_TEXT} raycast={noRaycast}>
-          {/* Blended, so it never writes depth; the offset keeps it in front of the surface it lies a hair above. */}
-          <meshBasicMaterial ref={material} color={color} transparent depthWrite={false} side={DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
+        <mesh ref={strokes} name={PEN_TEXT} geometry={geometry} rotation={INTO_THE_TEXT} raycast={noRaycast}>
+          {/*
+            Blended, so it never writes depth; the offset keeps it in front of the surface it lies a hair above. Its
+            two sides are drawn in one draw: the ribbon is flat, so no piece of it lies behind another.
+          */}
+          <meshBasicMaterial
+            ref={material}
+            color={color}
+            transparent
+            depthWrite={false}
+            side={DoubleSide}
+            forceSinglePass
+            polygonOffset
+            polygonOffsetFactor={-2}
+            polygonOffsetUnits={-2}
+            stencilWrite
+            stencilFunc={NotEqualStencilFunc}
+            stencilRef={PEN_LAID}
+            stencilZPass={ReplaceStencilOp}
+          />
         </mesh>
       )}
       {/* Pointing between two strokes is pointing at the words: an unseen piece as large as their block takes the ray. */}

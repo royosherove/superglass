@@ -294,7 +294,9 @@ abstract-intake-schedule {"takes":0.2,"varies":0.3}
 abstract-intake-review-comment {"takes":0.2,"varies":0.3}
 abstract-intake-dependency-feed {"takes":0.2,"varies":0.3}
 abstract-intake-agent-handoff {"takes":0.2,"varies":0.3}
+abstract-platform-orchestration {"takes":0.2,"varies":0.3}
 abstract-platform-context-memory {"takes":0.2,"varies":0.3}
+abstract-platform-isolated-runtime {"takes":0.2,"varies":0.3}
 abstract-platform-models-tools-identity {"takes":0.2,"varies":0.3}
 abstract-platform-observability-cost {"takes":0.2,"varies":0.3}
 cloudflare-workers {"takes":0.2,"varies":0.3}
@@ -491,6 +493,7 @@ gcp-cloud-kms {"by":"system"}
 gcp-security-command-center {"by":"system"}
 gcp-cloud-monitoring {"workers":4,"takes":120,"varies":0.4}
 gcp-cloud-logging {"workers":4,"takes":120,"varies":0.4}
+gcp-vertex-ai {"by":"system","workers":8,"takes":6,"varies":0.5,"cost":0.03,"tokens":4000}
 aws-bedrock-agents {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
 aws-bedrock-knowledge-bases {"by":"system","takes":0.3,"varies":0.3}
 aws-bedrock-guardrails {"outcomes":{"allowed":0.98,"denied":0.02},"catches":0.2}

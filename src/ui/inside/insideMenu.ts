@@ -1,4 +1,5 @@
 import { createElement } from 'react'
+import { backgroundOf } from '../../model/backgroundOf'
 import type { ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -48,7 +49,7 @@ export function endRows(reading: EndReading): MenuItem[] {
       (row): MenuActionItem => ({
         id: `${reading.end}.${row.id}`,
         label: row.name,
-        icon: createElement(ShapePicture, { node: row.node, background: doc.settings.background, size: PICTURE_PX }),
+        icon: createElement(ShapePicture, { node: row.node, background: backgroundOf(doc), size: PICTURE_PX }),
         checked: row.chosen,
         disabled: row.greyed,
         ...(row.reason ? { description: row.reason } : {}),
@@ -75,7 +76,7 @@ function outsideRow(reading: EndReading): MenuItem[] {
     {
       id: `${reading.end}.outside`,
       label: goToWords(nameOf(outside)),
-      icon: createElement(ShapePicture, { node: outside, background: useDoc.getState().doc.settings.background, size: PICTURE_PX }),
+      icon: createElement(ShapePicture, { node: outside, background: backgroundOf(useDoc.getState().doc), size: PICTURE_PX }),
       onSelect: (click) => {
         leaveByRow({ edgeId: reading.edge.id, end: reading.end }, click)
       },

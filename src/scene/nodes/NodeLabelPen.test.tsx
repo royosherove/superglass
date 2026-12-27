@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, createElement } from 'react'
-import type { Mesh, MeshBasicMaterial } from 'three'
+import { OrthographicCamera } from 'three'
+import type { Mesh, MeshBasicMaterial, Object3D } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
@@ -13,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 /** The words that each painter was asked with, how often the weight of the names of a drawing was asked, and how often the one place was asked about a name. */
 const asked = vi.hoisted(() => ({ pen: [] as string[], renderer: [] as string[], system: [] as string[], weights: 0, onePlace: 0 }))
 /** What a row takes in the place of the one place: the part as yes, and a weight of the names of every drawing. */
-const taken = vi.hoisted(() => ({ part: false, weight: null as number | null }))
+const taken = vi.hoisted(() => ({ part: false, weight: null as number | null, line: null as string | null }))
 
 vi.mock('../../factory/stage', async () => (await import('./ringLooks.testkit')).stage)
 vi.mock('../../sim/pulse', async () => (await import('./ringLooks.testkit')).pulse)
@@ -25,6 +26,15 @@ vi.mock('@react-three/drei', async () => {
     return createElement(drei.Text, props)
   }
   return { ...drei, Text }
+})
+vi.mock('../../ui/linkedDiagram/workspaceNames', async (original) => {
+  const real = await original<typeof import('../../ui/linkedDiagram/workspaceNames')>()
+  // A shape of a row says a line under its name, or in its place where it has no name, as a Diagram shape says its link.
+  const useLabelWithLink: typeof real.useLabelWithLink = (node) => {
+    const drawn = real.useLabelWithLink(node)
+    return taken.line === null ? drawn : node.label.trim() === '' ? taken.line : `${node.label}\n${taken.line}`
+  }
+  return { ...real, useLabelWithLink }
 })
 vi.mock('./systemText', async (original) => {
   const real = await original<typeof import('./systemText')>()
@@ -53,7 +63,7 @@ vi.mock('../../freehand/on', async (original) => {
 })
 
 import { FREEHAND_SETS, SHIPPED_SETS } from '../../art/shippedSets'
-import { FREEHAND_NAMES, freehandSet } from '../../freehand/on'
+import { FREEHAND_NAME_LINES, FREEHAND_NAMES, freehandSet } from '../../freehand/on'
 import { CODE_INKS } from '../../look/labelInks'
 import { createDocument, createNode, nodeLabelPlacement } from '../../model/defaults'
 import type { ArchDocument, NodeItem } from '../../model/types'
@@ -61,8 +71,11 @@ import { loadSample, SAMPLES } from '../../samples'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { LeavingNodeMesh } from './NodeMesh'
+import { TAG_PAD_X, TAG_PAD_Y } from './labelLayout'
+import { followLabelView } from './labelView'
+import { NAME_PLATE } from './NodeLabel'
 import { PEN_TEXT } from './penText'
-import { closeStage, frame, mount, openStage, shape, show } from './ringStage.testkit'
+import { closeStage, frame, mount, openStage, shape, show, state } from './ringStage.testkit'
 
 const sign = (code: number): string => String.fromCharCode(code)
 const byHand = freehandSet()!
@@ -116,6 +129,27 @@ function forget(): void {
   asked.onePlace = 0
 }
 
+/** The stage in 3D through a parallel camera that stands 50 degrees above the ground, to the south of the drawing or to its north. */
+function seenFrom(side: 'south' | 'north'): void {
+  const camera = new OrthographicCamera(-400, 400, 300, -300, 0.1, 10_000)
+  camera.position.set(0, 1500, side === 'south' ? 1260 : -1260)
+  camera.lookAt(0, 0, 0)
+  camera.updateProjectionMatrix()
+  camera.updateMatrixWorld(true)
+  act(() => state().set({ camera }))
+  // The stage tells the names where the reader stands before its shapes draw (NodesView.tsx); every name settles in the frame after.
+  followLabelView(camera)
+  frame()
+  frame()
+}
+
+/** The strokes of the pen name of a shape with the block that its painter told, as the unseen piece for the pointer stands in it. */
+function penName(id: string): { strokes: Object3D; middle: { x: number; y: number }; width: number; height: number } {
+  const [strokes] = shape(id).getObjectsByProperty('name', PEN_TEXT)
+  const piece = strokes.parent!.children.find((child) => child !== strokes && !child.visible)!
+  return { strokes, middle: { x: piece.position.x, y: piece.position.y }, width: piece.scale.x, height: piece.scale.y }
+}
+
 const labels = (shapes: Readonly<Record<string, Partial<NodeItem>>>): string[] => Object.values(shapes).map(({ label }) => label!)
 const sorted = (words: readonly string[]): string[] => [...new Set(words)].sort()
 const usualLetters = (): string[] => sorted([...asked.renderer, ...asked.system])
@@ -124,6 +158,7 @@ beforeEach(openStage)
 afterEach(() => {
   taken.part = false
   taken.weight = null
+  taken.line = null
   closeStage()
 })
 
@@ -176,11 +211,74 @@ describe('with names taken as a part by hand', () => {
     expect(usualLetters().length).toBeGreaterThan(Object.keys(names).length)
   })
 
-  it('the tag and the standing text keep the painters of today: names that face the camera in 3D', () => {
-    const facing = Object.fromEntries(Object.entries(BY_PEN).map(([id, given]) => [id, { ...given, style: { ...given.style, labelMode: 'billboard' } as NodeItem['style'] }]))
-    staged(facing, byHand, '3d')
-    expect(asked.pen).toEqual(['Night baker'])
-    expect(usualLetters()).toEqual(sorted(['Proof box', 'Bakery', 'Weigh and pack']))
+  it('a label of 100,000 line feeds and a label of 41 short lines keep the painters of today, whole: the pen painter is asked 0 times', () => {
+    const long = { feeds: { kind: 'text' as const, label: `a${'\n'.repeat(100_000)}b` }, lines: { kind: 'box' as const, label: Array.from({ length: FREEHAND_NAME_LINES + 1 }, () => 'ab').join('\n') } }
+    staged(long, byHand)
+    expect(asked.pen).toEqual([])
+    for (const id of Object.keys(long)) expect(shape(id).getObjectsByProperty('name', PEN_TEXT)).toHaveLength(0)
+    expect(usualLetters()).toHaveLength(2)
+  })
+
+  it('in 3D a pen name that lies flat turns half round about the middle of its block while the reader stands on its far side, and lies as it is drawn from the near side', () => {
+    staged({ title: BY_PEN.title, under: BY_PEN.under }, byHand, '3d')
+    for (const id of ['title', 'under']) {
+      seenFrom('south')
+      const { strokes, middle } = penName(id)
+      const turner = strokes.parent!
+      expect([id, turner.rotation.z, turner.position.x, turner.position.y]).toEqual([id, 0, 0, 0])
+      seenFrom('north')
+      expect([id, turner.rotation.z]).toEqual([id, Math.PI])
+      expect([turner.position.x, turner.position.y]).toEqual([2 * middle.x, 2 * middle.y])
+      expect(Math.abs(middle.y)).toBeGreaterThan(1)
+      seenFrom('south')
+      expect([id, turner.rotation.z, turner.position.x, turner.position.y]).toEqual([id, 0, 0, 0])
+    }
+    expect(usualLetters()).toEqual([])
+  })
+
+  /** The names of the rows as shapes whose names face the camera in 3D. */
+  const FACING = Object.fromEntries(Object.entries(BY_PEN).map(([id, given]) => [id, { ...given, style: { ...given.style, labelMode: 'billboard' } as NodeItem['style'] }]))
+
+  it('a name that faces the camera in 3D stands on its tag in the letters of the pen, and the tag is as large as the block of the pen with its padding', () => {
+    staged(FACING, byHand, '3d')
+    expect(asked.pen).toContain('Proof box')
+    const { strokes, middle, width, height } = penName('face')
+    const [plate] = shape('face').getObjectsByProperty('name', NAME_PLATE) as Mesh[]
+    plate.geometry.computeBoundingBox()
+    const box = plate.geometry.boundingBox!
+    const { fontSize } = useDoc.getState().doc.nodes.face.style
+    // The corners of the plate are kept as single floats: to a thousandth of a unit.
+    expect(box.max.x - box.min.x).toBeCloseTo(width + fontSize * TAG_PAD_X * 2, 3)
+    expect(box.max.y - box.min.y).toBeCloseTo(height + fontSize * TAG_PAD_Y * 2, 3)
+    // The words stand on the foot of the block, centred, and the plate is behind them in the same group.
+    expect(middle.x).toBe(0)
+    expect(middle.y).toBeCloseTo(height / 2, 9)
+    expect([plate.parent === strokes.parent, plate.position.z < 0]).toEqual([true, true])
+    expect(plate.position.y).toBeCloseTo(height / 2, 9)
+  })
+
+  it('standing text is in the letters of the pen: a title that faces the camera in 3D stands on its foot from its left, a text shape on its foot about its middle', () => {
+    staged(FACING, byHand, '3d')
+    expect(sorted(asked.pen)).toEqual(sorted(labels(BY_PEN)))
+    expect(usualLetters()).toEqual([])
+    const title = penName('title')
+    const text = penName('text')
+    expect([title.middle.x, title.middle.y]).toEqual([title.width / 2, title.height / 2])
+    expect([text.middle.x, text.middle.y]).toEqual([0, text.height / 2])
+    expect(Math.min(title.width, text.width)).toBeGreaterThan(20)
+  })
+
+  it('the standing title of a zone in the letters of the pen stands at its opacity times the share of its words', () => {
+    staged({ title: { ...FACING.title, style: { ...FACING.title.style, labelOpacity: 0.4 } as NodeItem['style'] } }, byHand, '3d')
+    frame()
+    const { strokes } = penName('title')
+    expect(((strokes as Mesh).material as MeshBasicMaterial).opacity).toBeCloseTo(0.4, 6)
+  })
+
+  it('a tag whose words the pen does not write keeps the painters of today, whole: a plain note that faces the camera in 3D', () => {
+    staged({ note: { ...USUAL.note, style: { labelMode: 'billboard' } as NodeItem['style'] }, past: { ...USUAL.past, style: { labelMode: 'billboard' } as NodeItem['style'] } }, byHand, '3d')
+    expect(asked.pen).toEqual([])
+    expect(usualLetters()).toEqual(sorted([USUAL.note.label!, USUAL.past.label!]))
   })
 
   it('under two sets with exact lines the pen painter is asked 0 times', () => {
@@ -218,6 +316,16 @@ describe('with names taken as a part by hand', () => {
     frame()
     expect(asked.pen).toEqual(['Proof box'])
     expect(usualLetters()).toEqual([])
+  })
+
+  it('a shape that is drawn with a line under its name, or named by that line alone, keeps the painters of today and asks the one place nothing', () => {
+    taken.line = 'w'.repeat(200)
+    staged({ named: { kind: 'box', label: 'Mixer' }, bare: { kind: 'box', label: '' } }, byHand)
+    expect([asked.pen, asked.onePlace, asked.weights]).toEqual([[], 0, 0])
+    expect(usualLetters()).toEqual(sorted([taken.line, `Mixer\n${taken.line}`]))
+    taken.line = null
+    staged({ named: { kind: 'box', label: 'Mixer' } }, byHand)
+    expect(asked.pen).toEqual(['Mixer'])
   })
 
   it('a text that hands no id asks the one place nothing: a note of fifty blocks, under the part and without it; a name asks it', () => {

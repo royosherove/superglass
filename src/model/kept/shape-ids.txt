@@ -293,7 +293,9 @@ abstract-intake-schedule
 abstract-intake-review-comment
 abstract-intake-dependency-feed
 abstract-intake-agent-handoff
+abstract-platform-orchestration
 abstract-platform-context-memory
+abstract-platform-isolated-runtime
 abstract-platform-models-tools-identity
 abstract-platform-observability-cost
 cloudflare-workers
@@ -490,6 +492,7 @@ gcp-cloud-kms
 gcp-security-command-center
 gcp-cloud-monitoring
 gcp-cloud-logging
+gcp-vertex-ai
 aws-bedrock-agents
 aws-bedrock-knowledge-bases
 aws-bedrock-guardrails

@@ -40,7 +40,9 @@ const FORMS = [
 const platformPart = (part: string, name: string, wears: string) => ({ id: `abstract-platform-${part}`, name, label: name, kind: 'box', fill: ORANGE, wears })
 /** The parts of a platform, in the order of their files. */
 const PLATFORM_PARTS = [
+  platformPart('orchestration', 'Orchestration', 'code-step'),
   platformPart('context-memory', 'Context and memory', 'long-term-memory'),
+  platformPart('isolated-runtime', 'Isolated runtime', 'computer'),
   platformPart('models-tools-identity', 'Access and identity', 'llm-gateway'),
   platformPart('observability-cost', 'Observability and spend', 'monitoring'),
 ]

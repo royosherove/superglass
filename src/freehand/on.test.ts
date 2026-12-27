@@ -9,6 +9,7 @@ import {
   FREEHAND_FULL,
   FREEHAND_MOST,
   FREEHAND_NAMES,
+  FREEHAND_NAME_LINES,
   FREEHAND_NAME_SIZE,
   byHand,
   fillByHand,
@@ -587,6 +588,7 @@ describe('the names of a drawing by the pen', () => {
     ['mono', { text: { font: 'mono' } }],
     ['note', { text: { kind: 'note' } }],
     ['inks', { text: { inks: true } }],
+    ['long', { text: { words: 'ab\n'.repeat(FREEHAND_NAME_LINES) } }],
     ['signs', { text: { words: `Caf${sign(233)}` } }],
     ['small', { text: { size: FREEHAND_NAME_SIZE - 0.01 } }],
   ]
@@ -632,7 +634,10 @@ describe('the names of a drawing by the pen', () => {
     expect(REASONS.map(([, given]) => reasonOf(given))).toEqual(REASONS.map(([reason]) => reason))
     for (let first = 0; first < REASONS.length; first++) {
       for (let second = first + 1; second < REASONS.length; second++) {
-        const both: Given = { ...REASONS[first][1], ...REASONS[second][1], text: { ...REASONS[first][1].text, ...REASONS[second][1].text } }
+        const [one, other] = [REASONS[first][1], REASONS[second][1]]
+        // Two reasons that are both in the words meet in one name: the words of the one, then those of the other.
+        const words = one.text?.words !== undefined && other.text?.words !== undefined ? { words: one.text.words + other.text.words } : null
+        const both: Given = { ...one, ...other, text: { ...one.text, ...other.text, ...words } }
         expect(reasonOf(both), `${REASONS[first][0]} and ${REASONS[second][0]}`).toBe(REASONS[first][0])
       }
     }
@@ -664,11 +669,66 @@ describe('the names of a drawing by the pen', () => {
     expect(reasonOf({ text: { words: `Oven${sign(code)}3` } })).toBe('signs')
   })
 
-  it('reads a line feed as the end of a line, and keeps the usual letters for one inked sign more than the pen lays in a name', () => {
+  it('reads a line feed as the end of a line, and lets the pen write a name of as many inked signs as it lays in a name', () => {
     expect(reasonOf({ text: { words: 'Weigh and label\nevery tray\n' } })).toBeNull()
-    const most = 'a'.repeat(PEN_LETTERS.signs / 2)
-    expect(reasonOf({ text: { words: `${most}\n ${most}` } })).toBeNull()
-    expect(reasonOf({ text: { words: `${most}\n${most}a` } })).toBe('signs')
+    expect(reasonOf({ text: { words: 'a'.repeat(PEN_LETTERS.signs) } })).toBeNull()
+    expect(reasonOf({ text: { words: 'a'.repeat(PEN_LETTERS.signs + 1) } })).toBe('long')
+  })
+
+  it('keeps the usual letters for a name of one sign more than the pen lays in a name, counted with its spaces and line feeds', () => {
+    const most = `${'ab cd ef \n'.repeat(PEN_LETTERS.signs / 10 - 1)}ab cd efgh`
+    expect(most).toHaveLength(PEN_LETTERS.signs)
+    expect(reasonOf({ text: { words: most } })).toBeNull()
+    expect([' ', '\n', 'a'].map((one) => reasonOf({ text: { words: most + one } }))).toEqual(['long', 'long', 'long'])
+  })
+
+  it('lets the pen write a name of the most lines, and keeps the usual letters for a name of one line more, its last line empty or not', () => {
+    const lines = (count: number): string => Array.from({ length: count }, () => 'ab').join('\n')
+    expect(reasonOf({ text: { words: lines(FREEHAND_NAME_LINES) } })).toBeNull()
+    expect([lines(FREEHAND_NAME_LINES + 1), `${lines(FREEHAND_NAME_LINES)}\n`].map((words) => reasonOf({ text: { words } }))).toEqual(['long', 'long'])
+  })
+
+  it('splits a name that is too long nowhere: a label of 100,000 line feeds and one of 41 short lines make 0 lists of lines, for the reasons and for the weight', () => {
+    const feeds = '\n'.repeat(100_000)
+    const short = 'ab\n'.repeat(FREEHAND_NAME_LINES)
+    // The signs of the rows are read from the table of the pen before anything is counted.
+    const signs = cubicsOf('ab')
+    const split = vi.spyOn(String.prototype, 'split')
+    const reasons = [feeds, short].map((words) => reasonOf({ text: { words } }))
+    const weight = freehandNames({ nodes: named([feeds, short]), edges: labelled([feeds, short]) })
+    const lists = split.mock.calls.length
+    reasonOf({})
+    const listsOfAName = split.mock.calls.length - lists
+    split.mockRestore()
+    expect([reasons, weight, lists, listsOfAName]).toEqual([['long', 'long'], 2 * FREEHAND_NAME_LINES * signs, 0, 1])
+  })
+
+  /** Signs that are drawn as nothing or taken off the ends of a name: white space of every width, marks of direction and of joining. */
+  const UNSEEN = [9, 10, 11, 12, 13, 32, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8202, 8203, 8204, 8205, 8206, 8232, 8233, 8239, 8287, 8288, 12288, 65038, 65039, 65279, 6158]
+
+  it('weighs a name of the most signs the same with one unseen sign before it, after it or inside it: 87 such names, 2,000 of each, are over the most that names weigh', () => {
+    const most = 'w'.repeat(PEN_LETTERS.signs)
+    const whole = cubicsOf(most)
+    const labels = UNSEEN.flatMap((code) => [sign(code) + most, most + sign(code), most.slice(0, 80) + sign(code) + most.slice(80)])
+    expect(labels).toHaveLength(87)
+    expect(labels.filter((label) => freehandNames({ nodes: named([label]), edges: {} }) !== whole)).toEqual([])
+    const drawing = labels.map((label) => freehandNames({ nodes: named(Array.from({ length: 2000 }, () => label)), edges: {} }))
+    expect(drawing.filter((names) => reasonOf({ names }) !== 'weight')).toEqual([])
+  })
+
+  it('weighs every sign that the pen writes and no other, in one walk: 6,000 seeded labels with strangers among their signs never weigh under what the pen lays for their signs', () => {
+    let seed = 20261227
+    const next = (): number => (seed = (seed * 1103515245 + 12345) % 2147483648)
+    const strangers = [...UNSEEN, 233, 1488, 8594]
+    let under = 0
+    for (let k = 0; k < 6000; k++) {
+      let label = ''
+      const length = 1 + (next() % 24)
+      for (let at = 0; at < length; at++) label += next() % 5 === 0 ? sign(strangers[next() % strangers.length]) : sign(33 + (next() % 94))
+      const written = [...label].filter((one) => one.charCodeAt(0) >= 33 && one.charCodeAt(0) <= 126).join('')
+      if (freehandNames({ nodes: named([label]), edges: {} }) < cubicsOf(written)) under++
+    }
+    expect(under).toBe(0)
   })
 
   it('weighs the labels of shapes and of connectors by the cubics of their signs, whether or not they are shown', () => {
@@ -682,7 +742,9 @@ describe('the names of a drawing by the pen', () => {
   it('weighs nought for a label that is no text, for a note and for a name that the pen does not lay, and counts a shape whose id is a name of every object', () => {
     expect(freehandNames({ nodes: named([undefined, null, 7, ['Oven'], { length: 4 }]), edges: labelled([undefined, 7]) })).toBe(0)
     expect(freehandNames({ nodes: named(['Oven 3'], 'note'), edges: {} })).toBe(0)
-    expect(freehandNames({ nodes: named([`Caf${sign(233)}`, 'a'.repeat(PEN_LETTERS.signs + 1)]), edges: {} })).toBe(0)
+    expect(freehandNames({ nodes: named(['a'.repeat(PEN_LETTERS.signs + 1)]), edges: {} })).toBe(0)
+    // A name with a sign that the pen does not write stays printed and weighs the signs that it does write: never under what is laid.
+    expect(freehandNames({ nodes: named([`Caf${sign(233)}`]), edges: {} })).toBe(cubicsOf('Caf'))
     const odd = { ['__proto__']: { id: '__proto__', kind: 'box', label: 'hot' }, constructor: { id: 'constructor', kind: 'box', label: 'hot' } } as unknown as Record<ID, NodeItem>
     expect(Object.keys(odd)).toHaveLength(2)
     expect(freehandNames({ nodes: odd, edges: {} })).toBe(2 * cubicsOf('hot'))

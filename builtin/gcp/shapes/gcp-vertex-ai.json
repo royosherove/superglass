@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Gemini platform",
+  "label": "Gemini platform",
+  "hint": "Runs and tunes AI models on Google Cloud, known before as Vertex AI",
+  "like": "bedrock",
+  "glyph": "custom:head-ring",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 5460
+}

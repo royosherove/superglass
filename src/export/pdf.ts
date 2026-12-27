@@ -14,6 +14,8 @@ import { bytesToBase64, cutOf, dataUrlBytes, FONT_CUTS, loadLabelFonts, woffToSf
 import type { FontCut } from './flat/fonts'
 import { withKeyLabels } from './flat/key'
 import { withLayoutStandIns } from './flat/layoutless'
+import { penRoom } from './flat/penNames'
+import type { PenRoom } from './flat/penNames'
 import { collectFadedArtPictures, pdfPictures } from './flat/pictures'
 import { loadCanvasFonts, rasteriseLabel } from './flat/raster'
 import { backPage, planSection } from './flat/pages'
@@ -95,7 +97,8 @@ const PAGE_SIZES: Record<NonNullable<PdfOptions['pageSize']>, [number, number]> 
   letter: [792, 612],
 }
 const MARGIN = 30
-const TITLE = { fontSize: 15, baseline: MARGIN + 13, band: 34 }
+/** The title of a page, in the bold cut: the file has that cut for its titles, whatever cuts the names of the drawing are in. */
+const TITLE = { fontSize: 15, baseline: MARGIN + 13, band: 34, bold: true }
 /** "Back to <parent>", in the margin below the diagram: text size, baseline above the page's foot, arrow size. */
 const BACK = { fontSize: 9.5, rise: 11, arrow: 3 }
 
@@ -234,6 +237,8 @@ interface Page extends TextPage {
   artPictures: ReadonlyMap<string, string | null>
   /** The addresses from which this making's converter loads an image (`loadedBeside`). */
   loaded: RegExp
+  /** The room that the names by the pen have left in this file: one for all its pages, so a page that finds it spent prints its names. */
+  penRoom: PenRoom
   /** False until the file's first page, which is there from the start, has been taken. */
   begun: boolean
 }
@@ -350,7 +355,7 @@ function drawTitle(page: Page, text: string, chip?: Color): void {
     x += size + 7
   }
   const title = xmlSafe(text).replace(/\s+/g, ' ').trim()
-  if (title) drawLine(page, title, x, TITLE.baseline, TITLE.fontSize, true, page.ink)
+  if (title) drawLine(page, title, x, TITLE.baseline, TITLE.fontSize, TITLE.bold, page.ink)
 }
 
 /** Makes an area of the current page a link to another page of the file, shown whole. */
@@ -653,7 +658,7 @@ async function drawDiagram(page: Page, flat: FlatDiagram, scale: number, svg2pdf
   const states = flat.states && withKeyLabels(flat.states, (label) => fitLabel(label, page.font))
   const { svg } = renderFlatSvg(
     { ...flat, ...(states && { states }), background: null },
-    { measuredText: { measure: page.measure, fontFamily: page.font.family, styled: !page.font.familyPerCut }, ungroupedOpacity: true, artPictures: page.artPictures },
+    { measuredText: { measure: page.measure, fontFamily: page.font.family, styled: !page.font.familyPerCut, carried: { bold: TITLE.bold, italic: false } }, ungroupedOpacity: true, artPictures: page.artPictures, penRoom: page.penRoom },
   )
   const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml')
   const root = parsed.documentElement
@@ -792,7 +797,7 @@ async function pdfOf(doc: ArchDocument, opts: PdfOptions, allAsPixels: boolean, 
   const flats = sections.map((section) => section.flat)
   const artPictures = new Map(await collectFadedArtPictures(flats))
   const read = new Set<string>()
-  const page: Page = { pdf, width, height, background, ink, muted: mix(ink, background ?? '#ffffff', 0.38), font, measure, artPictures, loaded: loadedBeside(read), begun: false }
+  const page: Page = { pdf, width, height, background, ink, muted: mix(ink, background ?? '#ffffff', 0.38), font, measure, artPictures, loaded: loadedBeside(read), penRoom: penRoom(), begun: false }
 
   // Text the PDF's font cannot draw, and words in the monospace font, go in as pictures drawn by the browser:
   // give it their fonts first.

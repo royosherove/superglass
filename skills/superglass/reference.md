@@ -620,8 +620,9 @@ You draw it with the shapes of the pack Abstract bindings: the card `abstract-de
 `abstract-gate-binding-change`), nine forms of intake (`abstract-intake-issue-tracker`,
 `abstract-intake-production-signal`, `abstract-intake-customer-voice`, `abstract-intake-product-owner`,
 `abstract-intake-test-finding`, `abstract-intake-schedule`, `abstract-intake-review-comment`,
-`abstract-intake-dependency-feed`, `abstract-intake-agent-handoff`), three parts of a platform
-(`abstract-platform-context-memory`, `abstract-platform-models-tools-identity`,
+`abstract-intake-dependency-feed`, `abstract-intake-agent-handoff`), five parts of a platform
+(`abstract-platform-orchestration`, `abstract-platform-context-memory`,
+`abstract-platform-isolated-runtime`, `abstract-platform-models-tools-identity`,
 `abstract-platform-observability-cost`) and `abstract-slot` for every other slot.
 
 **What is what.** The card is the shape `abstract-definition`, and its label names the factory. A slot is any

@@ -3,6 +3,7 @@ import { currentDoc } from '../../commands/context'
 import { commandUnavailable } from '../../commands/meta'
 import type { CommandDef } from '../../commands/meta'
 import { OUT_OF_DIAGRAM } from '../../commands/presentIds'
+import { backgroundOf } from '../../model/backgroundOf'
 import { isInsideSubDiagram, trailOf } from '../../model/diagrams'
 import type { ID } from '../../model/types'
 import { useDiagramTransition, whenDiagramSteady } from '../../scene/diagramTransition'
@@ -69,7 +70,7 @@ function rows(shapes: readonly Outside[], from: ID | undefined): MenuItem[] {
     id: `outside.${id}`,
     label: name,
     note: arrow.words.slice(0, arrow.words.indexOf(name)).trim(),
-    icon: above?.nodes[id] ? createElement(ShapePicture, { node: above.nodes[id], background: doc.settings.background, size: PICTURE_PX }) : undefined,
+    icon: above?.nodes[id] ? createElement(ShapePicture, { node: above.nodes[id], background: backgroundOf(doc), size: PICTURE_PX }) : undefined,
     onSelect: (click) => {
       goOutside({ edgeId: arrow.edgeId, end: arrow.end }, from, pressOf(click))
     },

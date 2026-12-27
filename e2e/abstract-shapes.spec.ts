@@ -42,7 +42,9 @@ const SHAPES = [
   { concept: 'abstract-intake-review-comment', title: 'Review comment intake' },
   { concept: 'abstract-intake-dependency-feed', title: 'Package update intake' },
   { concept: 'abstract-intake-agent-handoff', title: 'Agent handoff intake' },
+  { concept: 'abstract-platform-orchestration', title: 'Orchestration' },
   { concept: 'abstract-platform-context-memory', title: 'Context and memory' },
+  { concept: 'abstract-platform-isolated-runtime', title: 'Isolated runtime' },
   { concept: 'abstract-platform-models-tools-identity', title: 'Access and identity' },
   { concept: 'abstract-platform-observability-cost', title: 'Observability and spend' },
 ]

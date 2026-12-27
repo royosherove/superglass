@@ -13,6 +13,8 @@ import { loadSample } from '../../samples'
 import { useDoc } from '../../store/docStore'
 import { EdgeHead, leastLengthSeen } from './EdgeHead'
 import { layoutEdge } from './layout'
+import { FADED_ORDER, laidOrder } from './fade'
+import type { EdgeFade } from './fade'
 import type { HeadPlacement } from './layout'
 import { arrowSize, MIN_HEAD_PX, MIN_LINE_PX, OPEN_HEAD_PX } from './look'
 import { worldPerPixel } from './screen'
@@ -56,14 +58,16 @@ const BAR: HeadPlacement = { kind: 'bar', at: AT, direction: { x: 1, y: 0, z: 0 
 const ARROW: HeadPlacement = { kind: 'arrow', at: AT, direction: { x: 1, y: 0, z: 0 }, length: arrowSize(WIDTH).length, width: arrowSize(WIDTH).width, thickness: arrowSize(WIDTH).thickness }
 const DOT: HeadPlacement = { kind: 'dot', at: { x: 196, y: 12, z: 0 }, direction: { x: 1, y: 0, z: 0 }, length: 8, width: 8, thickness: 8 }
 
-function mount(head: HeadPlacement, leastSeenPx?: number): void {
+const PLAIN: EdgeFade = { layers: { source: 'l', target: 'l' }, opacity: 1 }
+
+function mount(head: HeadPlacement, leastSeenPx?: number, fade: EdgeFade = PLAIN): void {
   act(() => {
     store = root.render(
       <EdgeHead
         head={head}
         color="#f5f7fb"
         depthBias={-1}
-        fade={{ layers: { source: 'l', target: 'l' }, opacity: 1 }}
+        fade={fade}
         glow={() => 0}
         glowColor={null}
         tint={() => null}
@@ -175,6 +179,28 @@ describe('a bar as an end, on the stage', () => {
     expect(drawn().scale.toArray()).toEqual([8, 8, 8])
     const { min, max } = box()
     expect([min.x, max.x].map((v) => Math.round(v * 1e6) / 1e6)).toEqual([192, 200])
+  })
+})
+
+describe('a head whose connector has stepped back', () => {
+  const back: EdgeFade = { ...PLAIN, emphasis: () => 0.25 }
+
+  it('is laid down once in the turn of its depth: after every head that is blended by itself, before every line', () => {
+    mount(ARROW, undefined, back)
+    expect(drawn().material.stencilWrite).toBe(true)
+    expect(drawn().renderOrder).toBe(laidOrder(FADED_ORDER.head, -1, true))
+    expect(drawn().renderOrder).toBeGreaterThan(FADED_ORDER.head)
+    expect(drawn().renderOrder).toBeLessThan(FADED_ORDER.line)
+  })
+
+  it.each<[string, Partial<EdgeFade>]>([
+    ['the style of its connector draws it under its full strength', { faintByStyle: true }],
+    ['it stands at an end in flight', { presence: () => 0.5 }],
+  ])('is blended by itself, at the turn of every see-through head, where %s', (_why, faint) => {
+    mount(ARROW, undefined, { ...back, ...faint })
+    expect(drawn().material.transparent).toBe(true)
+    expect(drawn().material.stencilWrite).toBe(false)
+    expect(drawn().renderOrder).toBe(FADED_ORDER.head)
   })
 })
 

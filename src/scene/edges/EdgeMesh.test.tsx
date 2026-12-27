@@ -499,6 +499,16 @@ describe('a connector that has stepped back', () => {
     for (const head of parts().heads) expect(head.material.stencilWrite).toBe(false)
   })
 
+  it('whose style draws it under its full strength is blended by itself, line and arrowheads: no stretch it shares is drawn that faint', () => {
+    mount({ style: { opacity: 0.2 } })
+    lens(null, 0.25)
+    const { line, heads } = parts()
+    expect(line.material.blendAlpha).toBe(0.25)
+    expect(line.material.stencilWrite).toBe(false)
+    expect(heads).toHaveLength(2)
+    for (const head of heads) expect(head.material.stencilWrite).toBe(false)
+  })
+
   it('selected, is the mark, whole: its line and arrowheads are drawn over whatever has stepped back', () => {
     mount()
     lens(null, 0.25)

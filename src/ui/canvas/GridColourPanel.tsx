@@ -1,3 +1,4 @@
+import { backgroundOf } from '../../model/backgroundOf'
 import { isHexColor } from '../../model/colors'
 import { PALETTE } from '../../model/defaults'
 import { gridColors, gridColourReads } from '../../model/gridLook'
@@ -28,7 +29,7 @@ function drawGridIn(colour: string): void {
 
 export default function GridColourPanel() {
   const at = useGridColour((s) => s.at)
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   // Settings laid by a step of the store pass no reader of a file: only a hex colour is the colour of the grid, as on the stage.
   const gridColor = useDoc((s) => (isHexColor(s.doc.settings.gridColor) ? s.doc.settings.gridColor : undefined))
   const drawn = gridColor === undefined || gridColourReads(background, gridColor)

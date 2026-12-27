@@ -416,3 +416,68 @@ test.describe('the wire drawn by hand in the 3D view', () => {
     expect(errors).toEqual([])
   })
 })
+
+/** Four names of a drawing: on the face of a box, under a figure, in the corner of a zone, and a text shape. */
+const NAMED = [
+  { id: 'n_zone', kind: 'zone', x: 160, z: 60, label: 'Bakery line 2' },
+  { id: 'n_box', kind: 'box', x: 60, z: 60, label: 'Proof box' },
+  { id: 'n_person', kind: 'person', x: 260, z: 60, label: 'Night baker' },
+  { id: 'n_text', kind: 'text', x: 160, z: 260, label: 'Weigh and pack' },
+]
+
+/** How one name stands on the stage: what paints it and how its words are turned. */
+interface NamePainted {
+  /** The meshes of the pen and the texts in the usual letters under its shape. */
+  painters: number
+  /** The turn of the words about their own middle, in half turns; null where no painter stands. */
+  halfTurns: number | null
+  /** Whether a plate stands behind the words. */
+  plate: boolean
+}
+
+/** The names of the shapes of `NAMED` as they stand on the stage. */
+const namesPainted = (page: Page): Promise<Record<string, NamePainted>> =>
+  page.evaluate((ids) => {
+    type Drawn = { name: string; textRenderInfo?: unknown; parent: { rotation: { z: number } }; traverse(each: (object: Drawn) => void): void }
+    const painted: Record<string, NamePainted> = {}
+    for (const id of ids) {
+      const shape = window.__app.bridge.root.scene.getObjectByName(`node:${id}`) as Drawn | undefined
+      const words: Drawn[] = []
+      let plate = false
+      shape?.traverse((object) => {
+        if (object.name === 'pen-text' || object.textRenderInfo !== undefined) words.push(object)
+        if (object.name === 'name-plate') plate = true
+      })
+      painted[id] = { painters: words.length, halfTurns: words.length ? Math.round(words[0].parent.rotation.z / Math.PI) : null, plate }
+    }
+    return painted
+  }, NAMED.map(({ id }) => id))
+
+test.describe('the names of a drawing by hand in the 3D view', () => {
+  test('every name has one painter: it lies as it is drawn from the front, half round from behind, and stands where names face the camera', async ({ page }) => {
+    const errors = await openApp(page, 'sample=tiny&mode=3d')
+    await drawShapes(page, NAMED)
+    await page.keyboard.press('Shift+T')
+    expect(await setNow(page)).toBe(SET)
+    const ids = NAMED.map(({ id }) => id)
+    const lying = (halfTurns: number): Record<string, NamePainted> => Object.fromEntries(ids.map((id) => [id, { painters: 1, halfTurns, plate: false }]))
+    await expect.poll(() => namesPainted(page)).toEqual(lying(0))
+
+    await page.evaluate(() => window.__app.bridge.camera.orbitBy(180, 0, { animate: false }))
+    await expect.poll(() => namesPainted(page)).toEqual(lying(1))
+    await page.evaluate(() => window.__app.bridge.camera.orbitBy(180, 0, { animate: false }))
+    await expect.poll(() => namesPainted(page)).toEqual(lying(0))
+
+    // Names that face the camera: the name of the box stands on a tag, the title and the text stand on their spots, the name under the figure stays under it.
+    await page.evaluate(() => window.__app.useDoc.getState().updateSettings({ labelMode: 'billboard' }))
+    await expect.poll(() => namesPainted(page)).toEqual({
+      n_zone: { painters: 1, halfTurns: 0, plate: false },
+      n_box: { painters: 1, halfTurns: 0, plate: true },
+      n_person: { painters: 1, halfTurns: 0, plate: false },
+      n_text: { painters: 1, halfTurns: 0, plate: false },
+    })
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => namesPainted(page)).toEqual(lying(0))
+    expect(errors).toEqual([])
+  })
+})

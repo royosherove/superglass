@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { openScenario } from '../../factory'
 import { CASE_TITLE } from '../../factory/case'
+import { backgroundOf } from '../../model/backgroundOf'
 import { DEFAULT_FACTORY_DOC, factoryOf } from '../../model/factory'
 import { setToday, tidyToday, TODAY_LIMITS, TODAY_NAMES, TODAY_NUMBERS, todayOf } from '../../model/today'
 import type { Today } from '../../model/today'
@@ -196,7 +197,7 @@ function CaseForm() {
         </div>
         <div className="case__page" role="status" aria-label={PAGE_LABEL} data-case="page">
           {page !== null ? (
-            <CasePicture page={page} background={doc.settings.background} />
+            <CasePicture page={page} background={backgroundOf(doc)} />
           ) : (
             <p className="case__missing" data-case="missing">
               {missing}

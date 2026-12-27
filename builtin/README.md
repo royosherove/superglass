@@ -39,7 +39,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
 [The way to draw a diagram](../skills/superglass/SKILL.md#the-way-to-draw-a-diagram) for an agent.
 
 <!-- packs:start -->
-- [Abstract bindings](abstract/README.md) (`abstract`, 26 shapes): The parts of a software factory with no product named: stations, gates and slots to bind to
+- [Abstract bindings](abstract/README.md) (`abstract`, 28 shapes): The parts of a software factory with no product named: stations, gates and slots to bind to
   products later.
 - [Access and safety](access-and-safety/README.md) (`access-and-safety`, 8 shapes): What keeps agents in bounds: an identity, access rules, secrets, a network
   exit, an audit log, a budget, a kill switch.
@@ -72,7 +72,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   and custom agents.
 - [Flow](flow/README.md) (`flow`, 8 shapes): Shapes for any process: steps by people, systems, automation or an AI agent, a decision, a result and a linked
   diagram.
-- [Google Cloud services](gcp/README.md) (`gcp`, 34 shapes): Google Cloud's services as shapes drawn by Superglass: code, data, tasks, schedules, steps and what
+- [Google Cloud services](gcp/README.md) (`gcp`, 35 shapes): Google Cloud's services as shapes drawn by Superglass: code, data, tasks, schedules, steps and what
   stands in front.
 - [Harnesses](harnesses/README.md) (`harnesses`, 13 shapes): The programs that an agent runs in: named products for the terminal, the desktop and the editor,
   and general ones.
@@ -234,8 +234,9 @@ Then:
    shape already wears its sign, what its name finds today, which AWS services run the same way, and which
    files a command will write and which you still type. Then it lists what people type that would find the
    new shape first where another shape comes first today: in the Library, in an agent's search of the
-   catalogue and for a shape's name in an operation. Put `SHAPE_TWIN=<an AWS service's id or name>` in
-   front and it also says whether that twin runs the same way.
+   catalogue, for a shape's name in an operation, and in the four lists of commands, with the line that keeps
+   the older one first. Put `SHAPE_TWIN=<an AWS service's id or name>` in front and it also says whether that
+   twin runs the same way.
 3. `npm run dev`, then "/" and the shape's name: it stands in the list. How it is drawn while no icon set has a
    picture for it is under [What a set does](#what-a-set-does).
 4. `npm run packs:make` writes every file that is made from the shapes' files: the pack's `README.md`, the list
@@ -376,7 +377,7 @@ nothing): it draws each picture of `pictograms` again with the app's pen. Its `G
 1. Make `builtin/<id>/` (lower-case letters, digits and hyphens) with a small file, `superglass-pack.json`, like the
    one above, and give `order` the place the set takes in the list.
 2. Draw `builtin/<id>/iconSet/<concept id>.svg`. The sets here each hold the same 196 files: `slate/iconSet/`
-   shows which. `tiles/iconSet/` holds 112 more: for shapes that wear another's picture in a set that has not
+   shows which. `tiles/iconSet/` holds 114 more: for shapes that wear another's picture in a set that has not
    drawn them, and for shapes of a product whose one picture every set takes from that file.
 3. `node scripts/art-check.mjs builtin/<id>/iconSet` holds the files to the artwork format, and
    `node scripts/art-sheet.mjs builtin/<id>/iconSet --out tmp/<id>.png` draws them all on one sheet, as the app

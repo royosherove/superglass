@@ -7,9 +7,9 @@ Google Cloud's services as shapes drawn by Superglass: code, data, tasks, schedu
 **How the shapes go together.** A request comes through Cloud DNS, Cloud Load Balancing and Cloud CDN to Cloud Run, Kubernetes Engine or Compute Engine. The
 code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. BigQuery holds data for reports.
 
-- Pack `gcp`: 34 shapes, in the categories Triggers (`superglass catalogue --group Triggers`), Workflows (`--group Workflows`), CI/CD (`--group CI/CD`),
-  Environments (`--group Environments`), Access and safety (`--group "Access and safety"`), Flow (`--group Flow`) and Architecture (`--group Architecture`).
-  `--group` lists a whole category, from every pack.
+- Pack `gcp`: 35 shapes, in the categories Triggers (`superglass catalogue --group Triggers`), Workflows (`--group Workflows`), Models (`--group Models`), CI/CD
+  (`--group CI/CD`), Environments (`--group Environments`), Access and safety (`--group "Access and safety"`), Flow (`--group Flow`) and Architecture
+  (`--group Architecture`). `--group` lists a whole category, from every pack.
 - In the simple UI: the button "Shape…", under Google Cloud services.
 - In the advanced UI: the Library, under Google Cloud services.
 - From a terminal: `superglass catalogue --pack gcp` prints this page.
@@ -22,12 +22,12 @@ code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. 
   [connect](../../docs/api.md#connect) and [addShape](../../docs/api.md#addshape) for an operation.
 - To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
-- A trigger here usually goes with: Agent (`agent`), Guardrail (`guardrail`).
+- A model here usually goes with: Gateway in front (`llm-gateway`). A trigger here usually goes with: Agent (`agent`), Guardrail (`guardrail`).
 - Packs with shapes of the same categories: [Abstract bindings](../abstract/README.md), [Access and safety](../access-and-safety/README.md),
   [Architecture](../architecture/README.md), [Azure services](../azure/README.md), [C4 model](../c4/README.md), [CI/CD](../ci-cd/README.md),
   [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md), [Data parts](../data-parts/README.md),
   [Data platforms](../data-platforms/README.md), [Environments](../environments/README.md), [Flow](../flow/README.md),
-  [Identity parts](../identity-parts/README.md), [Incident response](../incident/README.md), [Network](../network/README.md),
+  [Identity parts](../identity-parts/README.md), [Incident response](../incident/README.md), [Models](../models/README.md), [Network](../network/README.md),
   [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md), [Text blocks](../text-blocks/README.md),
   [Threat modelling](../threat/README.md), [Triggers](../triggers/README.md), [Workflows](../workflows/README.md).
 - A pack of your own: [Packs](../../docs/api.md#packs).
@@ -103,6 +103,8 @@ code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. 
   - Outline: box. Category: CI/CD. Label: Cloud Monitoring. Also found by: gcp.
 - **Google Cloud Logging** (`gcp-cloud-logging`): Keeps the logs of everything that runs on Google Cloud.
   - Outline: box. Category: CI/CD. Label: Cloud Logging. Also found by: gcp.
+- **Google Cloud Gemini platform** (`gcp-vertex-ai`): Runs and tunes AI models on Google Cloud, known before as Vertex AI.
+  - Outline: rounded box. Category: Models. Label: Gemini platform. Also found by: gcp.
 
 Google Cloud and the names of its services are trademarks of Google. The shapes in this pack are Superglass's own drawings, not Google's icons. Superglass is
 not affiliated with Google or endorsed by it.

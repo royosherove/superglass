@@ -46,14 +46,23 @@ export interface EdgeFade {
    * the connector is drawn as usual: Basic, and a part that is the mark of a selection.
    */
   emphasis?: () => number
+  /**
+   * True for a connector whose style draws it under its full strength. That is mixed into its colour (look.ts)
+   * and fades nothing here: it says that the connector is never laid down once (`laysOnce`).
+   */
+  faintByStyle?: boolean
+}
+
+/** What is left of a connector whatever is lit, 1 … 0: out of focus, the dive, on its way out. */
+function standing(fade: EdgeFade): number {
+  return fade.opacity * edgePresence(fade.layers) * (fade.presence ? fade.presence() : 1)
 }
 
 /** The opacity a connector is drawn at right now, 0..1. */
 export function fadeNow(fade: EdgeFade): number {
-  const left = fade.presence ? fade.presence() : 1
   const lit = fade.emphasis ? fade.emphasis() : 1
   // `!(x > 0)` also catches a presence that is not a number: nothing is drawn rather than something wrong.
-  const alpha = fade.opacity * edgePresence(fade.layers) * left * lit
+  const alpha = standing(fade) * lit
   return alpha > 0 ? Math.min(1, alpha) : 0
 }
 
@@ -63,6 +72,18 @@ export function fadeNow(fade: EdgeFade): number {
  */
 export function steppedBack(fade: EdgeFade): boolean {
   return fade.emphasis !== undefined && fade.emphasis() < 1
+}
+
+/**
+ * True while a stepped-back connector is laid down once (`layOnce`): stepping back is all that makes it faint.
+ *
+ * Where connectors that are laid once share a stretch, one of them draws it. A fainter one would draw it as
+ * faint as itself, and the others would seem to begin in the air. So a connector that is fainter than stepping
+ * back makes it is blended by itself, as every see-through line is: one whose style draws it under its full
+ * strength, one that is out of focus, a ghost of the dive, an end in flight and a connector on its way out.
+ */
+export function laysOnce(fade: EdgeFade): boolean {
+  return steppedBack(fade) && !fade.faintByStyle && !(standing(fade) < SOLID)
 }
 
 /**
@@ -90,6 +111,7 @@ export const LAID_DOWN = 1
  * (docs/design/ai-factory-core.md 5.3). So a part that has stepped back marks the stencil where it draws and
  * draws nothing where another has: a shared trunk, a crossing and two arrowheads at one point are a quarter,
  * as each connector is by itself, over whatever lies behind them. Nothing else on the stage reads the mark.
+ * Which of them draws a stretch they share is said by the turn they take (`laidOrder`).
  *
  * It takes a stencil buffer behind the picture. Where there is none the test always passes and nothing is
  * marked, so the picture is exactly what it is without this. Never in Basic: nothing steps back there.
@@ -118,6 +140,19 @@ export function fadedOut(alpha: number): boolean {
  * text.
  */
 export const FADED_ORDER = { halo: 9, head: 10, line: 11, plate: 12, text: 13 } as const
+
+/**
+ * The turn of a see-through line or arrowhead among those of its kind (`kind` is its number in `FADED_ORDER`).
+ *
+ * One that is blended by itself has the number of its kind. Those that are laid down once (`layOnce`) come
+ * after it and before the next kind, the nearest depth bias first: the first to draw a stretch that several
+ * share is the only one that draws it, so the stretch belongs to the connector that lies on top when nothing
+ * is stepped back, in its colour. One that is blended by itself is under them all: over it a stretch is still
+ * as strong as the line that is laid there. Two of one depth bias take the turns the renderer gives them.
+ */
+export function laidOrder(kind: number, depthBias: number, once: boolean): number {
+  return once ? kind + 1 / (2 + Math.max(0, -depthBias)) : kind
+}
 
 const FADED = 'arch3dEdgeFaded'
 

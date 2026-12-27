@@ -1,6 +1,7 @@
 import { APPEARS, areDefaults, PULSES, SHAPES, SIZES } from '../../hereMarker/choice'
 import { colourOn, READY_COLOURS } from '../../hereMarker/colours'
 import { AFTER_GOING, APPEARS_NAMES, APPEARS_ROW, COLOUR_ROW, COLOUR_SAYS, MARKER_TITLE, MARKER_WHOSE, PULSES_NAMES, PULSES_ROW, RESET_MARKER, SHAPE_NAMES, SHAPE_ROW, SIZE_NAMES, SIZE_ROW, STANDS_STILL } from '../../hereMarker/words'
+import { backgroundOf } from '../../model/backgroundOf'
 import { useDoc } from '../../store/docStore'
 import { Button, ColorField, Field, Select } from '../kit'
 import { useLessMotionAsked } from './lessMotion'
@@ -33,7 +34,7 @@ function MarkerShown() {
  */
 export function MarkerPart() {
   const marker = useMarker()
-  const canvas = useDoc((s) => s.doc.settings.background)
+  const canvas = useDoc((s) => backgroundOf(s.doc))
   const lessMotion = useLessMotionAsked()
   const { inHand, hears } = useRowInHand<Element | null>(null, rowOf)
   const atDefaults = areDefaults(marker)

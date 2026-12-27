@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { backgroundOf } from '../../model/backgroundOf'
 import { BACKGROUNDS } from '../../model/defaults'
 import { CANVAS_COLOUR } from '../../scene/overlay/showProperties'
 import { useDoc } from '../../store/docStore'
@@ -33,7 +34,7 @@ function coloursOnOffer(own: string | null): ColorSwatch[] {
 
 export default function CanvasColourPanel() {
   const at = useCanvasColour((s) => s.at)
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   // The colour of the person's own that the canvas had last, also one made in this panel: it is the colour in
   // force until a ready-made one is tried, and stays on offer then.
   const [own, setOwn] = useState<string | null>(null)

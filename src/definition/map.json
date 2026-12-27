@@ -9215,7 +9215,9 @@
    ]
   },
   "platform-isolated-runtime": {
-   "name": "Platform: isolated runtime",
+   "shape": "abstract-platform-isolated-runtime",
+   "name": "Isolated runtime",
+   "label": "Isolated runtime",
    "part": "platform-part",
    "block": "platform",
    "arity": "one",
@@ -9456,7 +9458,9 @@
    ]
   },
   "platform-orchestration": {
-   "name": "Platform: orchestration",
+   "shape": "abstract-platform-orchestration",
+   "name": "Orchestration",
+   "label": "Orchestration",
    "part": "platform-part",
    "block": "platform",
    "arity": "one",

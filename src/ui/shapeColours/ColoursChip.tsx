@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
+import { backgroundOf } from '../../model/backgroundOf'
 import type { NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { isMixed } from '../inspector/mixed'
@@ -55,7 +56,7 @@ function standingFor(chip: HTMLElement, nodes: readonly NodeItem[], away: Side, 
 const half = (value: Pair['sample']) => (value === null ? undefined : isMixed(value) ? 'mixed' : 'one')
 
 export function ColoursChip({ nodes, away, amongFills = false }: ColoursChipProps) {
-  const canvas = useDoc((s) => s.doc.settings.background)
+  const canvas = useDoc((s) => backgroundOf(s.doc))
   const look = useDoc((s) => s.doc.settings.palette)
   const pair = pairOf(nodes, canvas, look)
   /** Where the open chooser stands and in which form; null while it is closed. */

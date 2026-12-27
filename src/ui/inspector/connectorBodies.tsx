@@ -2,6 +2,7 @@ import { ArrowLeftRight, Eraser, Route, SquareSlash } from 'lucide-react'
 import { useEffect } from 'react'
 import { BEND_ROW, SEVERAL_BARS, THICKNESS, THICKNESS_HINT, thicknessSaid } from '../../commands/defs/sankeyWords'
 import { REVERSE_TITLE } from '../../commands/reverseConnectors'
+import { backgroundOf } from '../../model/backgroundOf'
 import { edgeTextColors, resolveEdgeColor } from '../../model/colors'
 import { LINE_COLORS, PALETTE, resolveEdgeFlow } from '../../model/defaults'
 import { LINE_MEANINGS } from '../../model/lineMeaning'
@@ -216,7 +217,7 @@ function BandLook({ edges, essentials }: Pick<GroupProps, 'edges'> & { essential
 export function LineLook({ edges, ids, factory = false, essentials = false }: GroupProps & { factory?: boolean; essentials?: boolean }) {
   useEffect(() => endGesture, [])
   const settings = useDoc((s) => s.doc.settings)
-  const { background } = settings
+  const background = useDoc((s) => backgroundOf(s.doc))
   const first = edges[0]
 
   const routing = common(edges, (e) => e.routing)
@@ -455,7 +456,7 @@ function End({ end, edges, ids, bands }: GroupProps & { end: EndName; bands: boo
 export function Flow({ edges, ids }: GroupProps) {
   useEffect(() => endGesture, [])
   const bands = useAllBands(edges)
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   const first = edges[0]
 
   const enabled = common(edges, (e) => resolveEdgeFlow(e).enabled)
