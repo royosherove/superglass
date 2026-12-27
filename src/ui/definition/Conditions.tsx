@@ -5,12 +5,12 @@ import { FACTORY_LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import { IconButton, MenuButton, NumberField, Select, TextField } from '../kit'
 import { AS_WRITTEN, conditionSays } from './conditionWords'
-import { LEVELS, conditionWritten, saidOnce, wordsEntry } from './gateConditions'
+import { LEVELS, conditionWritten, wordsEntry } from './gateConditions'
 import type { Choice, ConditionRow, ConditionsShown } from './gateConditions'
 import { ListField } from './ListField'
 import { MOST_COUNT } from './needs'
 import { noFraction, pasteCount, useLeft } from './rowKeyboard'
-import { sayToSlots } from './say'
+import { sayAllToSlots } from './say'
 import { ADD_A_CONDITION, NOT_A_LIST, REMOVE_CONDITION, fullSays, tooLongSays, unitWord } from './words'
 
 /**
@@ -188,14 +188,7 @@ export function Conditions({ shown, shapes, map }: ConditionsProps) {
       return false
     }
     setRefused(undefined)
-    const store = useDoc.getState()
-    const opened = !store.inGesture()
-    if (opened) store.begin()
-    try {
-      for (const { nodes, fact, text } of saidOnce(change.says)) sayToSlots(nodes, map, fact, text)
-    } finally {
-      if (opened) useDoc.getState().commit()
-    }
+    sayAllToSlots(change.says, map)
     return true
   }
   /** The row at this place reads `text`; the row of a condition that was just added becomes a fact. */

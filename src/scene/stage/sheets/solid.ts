@@ -1,11 +1,11 @@
-import { layerElevation } from '../../../model/layers'
+import { layerHeights } from '../../../model/layerRoom'
 import { onSheet } from '../../../model/sheetPlace'
 import type { SheetReach } from '../../../model/sheetPlace'
-import type { ArchDocument, ID, Vec3 } from '../../../model/types'
+import type { ArchDocument, ID, Layer, Vec3 } from '../../../model/types'
 import { isLayerCutAway, layerPresence } from '../../layerDive'
 import { stageView } from '../viewState'
 import { solidity } from './palette'
-import { layerRim, layerSheet } from './sheetBox'
+import { layerRimOf, layerSheet } from './sheetBox'
 
 /**
  * Solid sheets, for whoever has to know what one hides (a layer can be made opaque).
@@ -71,10 +71,31 @@ export function hasFloor(doc: ArchDocument): boolean {
  * lets the eye through).
  */
 export function hidingSheets(doc: ArchDocument, stage: SheetStage = STAGE): ID[] {
+  return hidingLayers(doc, stage).map((layer) => layer.id)
+}
+
+/** Those layers themselves, for whoever goes on to ask more of each than its id. */
+function hidingLayers(doc: ArchDocument, stage: SheetStage): Layer[] {
   if (!hasFloor(doc) || stage.flat > 1 - HIDES_FROM) return []
-  return doc.layers
-    .filter((layer) => layer.visible && solidity(layer.solid) >= HIDES_FROM && !stage.cutAway(layer.id) && stage.presence(layer.id) >= HIDES_FROM)
-    .map((layer) => layer.id)
+  return doc.layers.filter((layer) => layer.visible && solidity(layer.solid) >= HIDES_FROM && !stage.cutAway(layer.id) && stage.presence(layer.id) >= HIDES_FROM)
+}
+
+/**
+ * The heights of the layers of a drawing, for one walk over its sheets: asked once and read for each sheet, because
+ * each asking sees first that the stack is still the one its table was made for, layer by layer.
+ */
+function heightsOf(doc: ArchDocument): ReadonlyMap<ID, number> {
+  return layerHeights(doc, doc.settings.layerSpacing)
+}
+
+/** How high the sheet of a layer lies among those heights; a layer that is not there stands at 0. */
+function sheetY(heights: ReadonlyMap<ID, number>, layer: Layer): number {
+  return (heights.get(layer.id) ?? 0) - SHEET_DROP
+}
+
+/** Where the sheet of a layer of `doc` lies: its box and its rim. */
+function reachOf(doc: ArchDocument, layer: Layer): SheetReach {
+  return { rect: layerSheet(doc, layer.id), rim: layerRimOf(doc, layer) }
 }
 
 /** A sheet that is a floor right now, as a ray meets it: how high the sheet lies and where. */
@@ -87,7 +108,10 @@ export interface Floor extends SheetReach {
  * its sheet. Whoever asks many points in one walk reads them once and holds each point against them (`behindFloors`).
  */
 export function floorsNow(doc: ArchDocument, stage: SheetStage = STAGE): Floor[] {
-  return hidingSheets(doc, stage).map((id) => ({ y: layerElevation(doc, id) - SHEET_DROP, rect: layerSheet(doc, id), rim: layerRim(doc, id) }))
+  const layers = hidingLayers(doc, stage)
+  if (layers.length === 0) return []
+  const heights = heightsOf(doc)
+  return layers.map((layer) => ({ y: sheetY(heights, layer), ...reachOf(doc, layer) }))
 }
 
 /** How far along the ray it first meets one of those floors, or null when it meets none. */
@@ -121,14 +145,15 @@ export function shownThrough(doc: ArchDocument, eye: Vec3, point: Vec3, stage: S
   const rise = point.y - eye.y
   if (Math.abs(rise) < 1e-9) return 1
   let through = 1
+  let heights: ReadonlyMap<ID, number> | undefined
   for (const layer of doc.layers) {
     const cover = layer.visible && !stage.cutAway(layer.id) ? solidity(layer.solid) * stage.presence(layer.id) : 0
     if (!(cover > 0)) continue
-    const t = (layerElevation(doc, layer.id) - SHEET_DROP - eye.y) / rise
+    heights ??= heightsOf(doc)
+    const t = (sheetY(heights, layer) - eye.y) / rise
     // A hair short of the point itself, as for a floor: what stands on a sheet is not under it.
     if (!(t > 0) || t >= 1 - 1e-6) continue
-    const sheet = { rect: layerSheet(doc, layer.id), rim: layerRim(doc, layer.id) }
-    if (onSheet(sheet, eye.x + (point.x - eye.x) * t, eye.z + (point.z - eye.z) * t)) through *= 1 - Math.min(1, cover)
+    if (onSheet(reachOf(doc, layer), eye.x + (point.x - eye.x) * t, eye.z + (point.z - eye.z) * t)) through *= 1 - Math.min(1, cover)
   }
   return through
 }

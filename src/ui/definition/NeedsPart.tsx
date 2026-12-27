@@ -13,12 +13,11 @@ import { Button, Field, IconButton, MenuButton, NumberField, Segmented, Select, 
 import type { MenuItem, SelectOption } from '../kit'
 import { HOW_MANY_ANSWERS, WHO_DECIDES_ANSWERS } from './answers'
 import { Conditions } from './Conditions'
-import { saidOnce } from './gateConditions'
 import { ListField } from './ListField'
 import { FLAG, MOST_COUNT, countSaid, needsShown } from './needs'
 import type { AmountEntry, NeedRow } from './needs'
 import { inOpenListOf, noFraction, pasteCount, useLeft } from './rowKeyboard'
-import { isToSay, sayToSlots } from './say'
+import { isToSay, sayAllToSlots, sayToSlots } from './say'
 import { useMap } from './useMap'
 import { ADD, ADD_A_NEED, ANOTHER_NEED, DO_NOT_ADD, HOW_MANY, KEY, KEY_NAME, MORE_NEEDS, NO, VALUE, VALUE_NAME, WHO_DECIDES_MEANS, YES, fullSays, removeNeed, unitWord } from './words'
 
@@ -390,15 +389,7 @@ export function NeedsBody({ nodes }: { nodes: NodeItem[] }) {
       const text = next(node.factory?.facts?.[fact] ?? '')
       return text === undefined ? [] : [{ node, fact, text }]
     })
-    if (says.length === 0) return
-    const store = useDoc.getState()
-    const opened = !store.inGesture()
-    if (opened) store.begin()
-    try {
-      for (const once of saidOnce(says)) sayToSlots(once.nodes, map, once.fact, once.text)
-    } finally {
-      if (opened) useDoc.getState().commit()
-    }
+    sayAllToSlots(says, map)
   }
   /** The need that was picked from the list and has no value yet. */
   const [picked, setPicked] = useState<string>()

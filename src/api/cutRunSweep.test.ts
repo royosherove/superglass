@@ -3,6 +3,7 @@ import { simulate } from '../factory/engine'
 import type { SimulateOptions } from '../factory/engine'
 import { factoryDoc, scenario } from '../factory/engine/testkit'
 import type { ArchDocument, FactoryRun } from '../model/types'
+import { roomFor } from '../testing/time'
 import { asWanted, runAnswering, runScenario, withKeptRun } from './factory'
 import type { RunReport, RunRequest } from './factory'
 import { runScenarioInSlices } from './runInSlices'
@@ -164,11 +165,15 @@ describe('a request of which one run meets a bound of its size', () => {
       const asking = Math.floor(next() * ASKED.length)
       const key = `${drawing}/${asking}`
       if (!known.has(key)) {
-        const whole = runScenario(drawings[drawing], ASKED[asking], NOW)
-        let runs = 0
+        // One walk of the request, every run worked out whole: its end is the whole answer, its steps are the runs.
         const asked = runAnswering(drawings[drawing], ASKED[asking], NOW)
-        for (let step = asked.next(); !step.done; step = asked.next(asWanted(step.value, simulate(step.value.graph, step.value.scenario, step.value.options)))) runs += 1
-        known.set(key, { whole, runs })
+        let runs = 0
+        let step = asked.next()
+        while (!step.done) {
+          runs += 1
+          step = asked.next(asWanted(step.value, simulate(step.value.graph, step.value.scenario, step.value.options)))
+        }
+        known.set(key, { whole: step.value, runs })
       }
       const { whole, runs } = known.get(key)!
       // One bound of the engine, small or out of reach, at one run of the request.
@@ -217,5 +222,6 @@ describe('a request of which one run meets a bound of its size', () => {
     // The sweep met every way a request ends, and more than one bound.
     for (const [way, times] of Object.entries(met)) expect(times, way).toBeGreaterThan(0)
     expect(outgrown.size).toBeGreaterThanOrEqual(3)
-  }, 120_000)
+    // Measured: 40.8 s alone on 27 December 2026; 125 s beside other runs at a load of 116 on 26 December 2026.
+  }, roomFor(125))
 })

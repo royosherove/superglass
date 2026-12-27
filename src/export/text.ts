@@ -210,12 +210,16 @@ interface Piece {
   starts?: number[]
 }
 
+/** Where each letter of a text begins in it, and where the last one ends. */
+export function startsOfLetters(text: string): number[] {
+  const starts = [0]
+  for (const letter of text) starts.push(starts[starts.length - 1] + letter.length)
+  return starts
+}
+
 /** Where each letter of a piece begins in its text, and where the last one ends: found once, whatever the sizes it is cut at. */
 function letterStarts(piece: Piece): readonly number[] {
-  if (!piece.starts) {
-    piece.starts = [0]
-    for (const letter of piece.text) piece.starts.push(piece.starts[piece.starts.length - 1] + letter.length)
-  }
+  piece.starts ??= startsOfLetters(piece.text)
   return piece.starts
 }
 
@@ -246,7 +250,7 @@ const WALKED_LETTERS = 200
 /**
  * How many letters of a word that is too wide for a line stand on its next line, counted from the letter at
  * `from`: all that are left where they fit together, else those before the first beginning that does not fit,
- * and one at the least. `starts` says where each letter of `word` begins (`letterStarts`).
+ * and one at the least. `starts` says where each letter of `word` begins (`startsOfLetters`).
  *
  * A word of up to `WALKED_LETTERS` letters is walked: the whole rest is measured, then a beginning for every
  * letter more. A longer word is searched: beginnings of two, four, eight letters until one does not fit, then
@@ -254,7 +258,7 @@ const WALKED_LETTERS = 200
  * line and never the whole rest, and it finds the line of the walk wherever no text is narrower than its
  * beginning.
  */
-function lettersOnNextLine(word: string, starts: readonly number[], from: number, fits: (text: string) => boolean): number {
+export function lettersOnNextLine(word: string, starts: readonly number[], from: number, fits: (text: string) => boolean): number {
   const count = starts.length - 1
   const left = count - from
   const beginning = (length: number) => word.slice(starts[from], starts[from + length])

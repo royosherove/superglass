@@ -49,6 +49,14 @@ interface ViewAsked {
   phase?: string
 }
 
+/**
+ * The first argument of a call that has a value and is not one of `together`: what was given beside an argument
+ * that goes alone. A tool is handed its arguments in the order of its own list, and that is the order here.
+ */
+export function givenBeside(asked: Readonly<Record<string, unknown>>, together: readonly string[]): string | undefined {
+  return Object.keys(asked).find((name) => asked[name] !== undefined && !together.includes(name))
+}
+
 /** The two words that step the phase in hand, as a description of the tool names them. */
 const STEPS_SAID = PHASE_STEPS.map((step) => `"${step}"`).join(' and ')
 
@@ -376,13 +384,13 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
       const { id, mode, viewpoint, frame, layers, keepZoom, saved, pose, zoom, pan, orbit, projection, phase, flow, flowOnly, record, diagram, drawing, window, windowAt } = asked
       const turned = SWITCH_WORDS.find((word) => asked[word] !== undefined)
       if (turned !== undefined) {
-        const beside = Object.entries(asked).find(([name, value]) => name !== 'id' && name !== turned && value !== undefined)
-        if (beside !== undefined) throw new Error(`"${turned}" goes alone in its call, beside "id": "${beside[0]}" was given too, so nothing was sent.`)
+        const beside = givenBeside(asked, ['id', turned])
+        if (beside !== undefined) throw new Error(`"${turned}" goes alone in its call, beside "id": "${beside}" was given too, so nothing was sent.`)
         // What became of it is the page's to say. Under its chat the server holds the switch to a turn that the person typed.
         return sendView(id, [{ type: 'view', [turned]: asked[turned] }], undefined, `Asked for the switch "${turned}" of the page of the person.`, ownChat)
       }
       if (window !== undefined || windowAt !== undefined) {
-        if ([mode, viewpoint, frame, layers, keepZoom, saved, pose, zoom, pan, orbit, projection, phase, flow, flowOnly, record, diagram, drawing].some((other) => other !== undefined)) {
+        if (givenBeside(asked, ['id', 'window', 'windowAt']) !== undefined) {
           throw new Error('"window" goes alone, or with "windowAt": it opens a window of the app, and every other argument is about the view of the diagram. Send them in a call of their own.')
         }
         if (window === undefined) throw new Error('"windowAt" says where a window opens: send "window" with it.')
@@ -391,7 +399,7 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
         return sendView(id, [{ type: 'open', what: window, ...(windowAt === undefined ? {} : { at: windowAt }) }], undefined, `Asked for the window "${window}".`, ownChat)
       }
       if (record !== undefined) {
-        if ([mode, viewpoint, frame, layers, keepZoom, saved, pose, zoom, pan, orbit, projection, phase, flow, flowOnly, diagram, drawing].some((other) => other !== undefined)) {
+        if (givenBeside(asked, ['id', 'record']) !== undefined) {
           throw new Error('"record" goes alone: it starts, stops, plays or discards a take. Send what changes the view in a call of its own.')
         }
         return onDiagram(id, async (client, name) => {
@@ -402,15 +410,15 @@ export function registerViewTools(server: McpServer, given: ViewToolsGiven): voi
         })
       }
       if (drawing !== undefined) {
-        if ([mode, viewpoint, frame, layers, keepZoom, saved, pose, zoom, pan, orbit, projection, phase, flow, flowOnly, diagram].some((other) => other !== undefined)) {
+        if (givenBeside(asked, ['id', 'drawing']) !== undefined) {
           throw new Error('"drawing" goes alone: it brings another diagram of the workspace to the stage, and every other argument is about the diagram that is there. Send them in a call of their own.')
         }
         // What became of it is the page's to say: the tab that came to the front, a new tab, or why none.
         return sendView(id, [{ type: 'openDrawing', drawing }], undefined, `Asked for the diagram ${showBare(drawing)}.`)
       }
       if (flow === 'burst') {
-        const beside = Object.entries({ mode, viewpoint, frame, layers, keepZoom, saved, pose, zoom, pan, orbit, projection, phase, flowOnly }).find(([, value]) => value !== undefined)
-        if (beside !== undefined) throw new Error(`"flow": "burst" goes alone in its call, beside "id" and "diagram": "${beside[0]}" was given too, so nothing was sent.`)
+        const beside = givenBeside(asked, ['id', 'diagram', 'flow'])
+        if (beside !== undefined) throw new Error(`"flow": "burst" goes alone in its call, beside "id" and "diagram": "${beside}" was given too, so nothing was sent.`)
         // What became of it is the page's to say: how many packets went, or why none did.
         return sendView(id, [{ type: 'flow', do: flow }], diagram, 'Asked for one burst of the data flow, with nothing saved.')
       }

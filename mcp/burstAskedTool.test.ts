@@ -127,6 +127,13 @@ describe('set_view that sends a burst', () => {
     await nothingSentBefore(`after ${name}`)
   })
 
+  it('names the argument that the tool lists first, whichever the call typed first', async () => {
+    const refused = await asked({ flow: 'burst', zoom: 'in', mode: '3d' })
+    expect(refused.isError).toBe(true)
+    expect(refused.text).toContain('"mode" was given too, so nothing was sent.')
+    await nothingSentBefore('after the two')
+  })
+
   it('refuses the burst beside a window, a take or another drawing by the sentences that stood, and sends nothing', async () => {
     for (const more of [{ window: 'settings' }, { record: 'start' }, { drawing: 'quay' }]) expect((await asked({ flow: 'burst', ...more })).isError).toBe(true)
     await nothingSentBefore('after the three')

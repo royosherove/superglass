@@ -1,12 +1,33 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createDocument, createLayer, createNode } from '../../../model/defaults'
 import { layerElevation } from '../../../model/layers'
 import type { ArchDocument } from '../../../model/types'
 import { layerSheet } from './sheetBox'
 import { ACTIVE, floorTone, INACTIVE, sheetColors, solidFill, solidity } from './palette'
-import { floorAlong, hasFloor, hiddenByFloor, HIDES_FROM, hidingSheets, keepsOut, SHEET_DROP, shownThrough } from './solid'
+import { floorAlong, floorsNow, hasFloor, hiddenByFloor, HIDES_FROM, hidingSheets, keepsOut, SHEET_DROP, shownThrough } from './solid'
 import type { SheetStage } from './solid'
 import { mix } from '../../../model/colors'
+
+/** Since they were last set to nought: how often the heights of the layers were asked, and how often one layer was looked up in the list of layers. */
+const asked = vi.hoisted(() => ({ heights: 0, lookups: 0 }))
+
+vi.mock('../../../model/layerRoom', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../../model/layerRoom')>()
+  const layerHeights: typeof real.layerHeights = (stack, spread) => {
+    asked.heights++
+    return real.layerHeights(stack, spread)
+  }
+  return { ...real, layerHeights }
+})
+
+vi.mock('../../../model/layers', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../../model/layers')>()
+  const layerById: typeof real.layerById = (doc, id) => {
+    asked.lookups++
+    return real.layerById(doc, id)
+  }
+  return { ...real, layerById }
+})
 
 const DARK = '#0b1220'
 const LIGHT = '#f3f5f9'
@@ -250,5 +271,21 @@ describe('what a floor hides', () => {
     expect(floorAlong(doc, { origin, direction: { x: 1, y: 0, z: 0 } }, STAGE)).toBeNull()
     expect(floorAlong(doc, { origin, direction: { x: 0, y: 1, z: 0 } }, STAGE)).toBeNull()
     expect(floorAlong(sample(), { origin, direction: down }, STAGE)).toBeNull()
+  })
+
+  it('asks the heights of the layers once for all the sheets of a stack, and looks no layer up in the list', () => {
+    const doc = createDocument('Test')
+    doc.layers = Array.from({ length: 200 }, (_, at) => ({ ...createLayer(`Layer ${at}`, at, `l${at}`), solid: 1 }))
+    doc.groundLayerId = 'l0'
+    const eye = { x: 0, y: layerElevation(doc, 'l199') + 1000, z: 0 }
+    const foot = { x: 0, y: layerElevation(doc, 'l0') + 1, z: 0 }
+    const askedBy = (work: () => unknown) => {
+      asked.heights = asked.lookups = 0
+      work()
+      return { ...asked }
+    }
+    expect(floorsNow(doc, STAGE)).toHaveLength(200)
+    expect(askedBy(() => shownThrough(doc, eye, foot, STAGE))).toEqual({ heights: 1, lookups: 0 })
+    expect(askedBy(() => floorsNow(doc, STAGE))).toEqual({ heights: 1, lookups: 0 })
   })
 })

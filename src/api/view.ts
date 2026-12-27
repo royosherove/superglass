@@ -149,6 +149,10 @@ const PLAYS_NOTHING: Partial<Record<UiPlayback, string>> = {
   stepOnly: 'lights only the step of the story again',
   luck: 'shows one of the 40 runs of the load',
 }
+/** True for a verb of a `playback` action that plays nothing. */
+export const verbPlaysNothing = (verb: unknown): boolean => typeof verb === 'string' && Object.hasOwn(PLAYS_NOTHING, verb)
+/** The fields of a `playback` action that go with playing: none of them stands beside a verb that plays nothing. */
+export const GOES_WITH_PLAYING = ['beat', 'time', 'follow', 'pick'] as const
 /**
  * What a `breakpoint` action does, each as the person's own command does it: sets a breakpoint on a shape or
  * clears it, clears every breakpoint of the drawing, puts back what that cleared, puts the run at the next
@@ -1469,7 +1473,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         if (!verb) return fail(`"do" must be one of ${PLAYBACK_VERBS.map((id) => `"${id}"`).join(', ')}, not ${show(raw.do)}.`)
         const action: Extract<UiAction, { type: 'playback' }> = { type: 'playback', do: verb }
         const alone = PLAYS_NOTHING[verb]
-        const beside = alone === undefined ? undefined : (['beat', 'time', 'follow', 'pick'] as const).find((field) => raw[field] !== undefined)
+        const beside = alone === undefined ? undefined : GOES_WITH_PLAYING.find((field) => raw[field] !== undefined)
         if (alone !== undefined && beside !== undefined) return fail(`"${beside}" does not go with "${verb}", which ${alone} and nothing else.`)
         if (raw.speed !== undefined) {
           if (verb !== 'speed') return fail(`"speed" goes with "do": "speed" alone: "${verb}" takes no speed.`)

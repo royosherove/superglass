@@ -6,9 +6,10 @@ import { NOT_FOUND_HERE, guardRows, testFiles } from '../../scripts/guard-rows.m
 import { importsOf } from './imports'
 
 /**
- * `npm run guards` runs the tests that read the source files of the whole repository as text and those that
- * hold a file made from other files. No import leads from a new file to such a test, so the command finds them
- * by the walker that they name. These rows hold that it finds them, and that it says which tests it cannot find.
+ * `npm run guards` runs the tests that read the source files of the whole repository as text, those that hold
+ * a file made from other files and those that hold a text that grows with every new operation or shape under a
+ * bound. No import leads from a new file to such a test, so the command finds them by the walker that they
+ * name. These rows hold that it finds them, and that it says which tests it cannot find.
  */
 const found = guardRows()
 const everyFound = [...found.unit, ...found.server]
@@ -33,8 +34,14 @@ describe('the tests that npm run guards runs', () => {
     // By a made file.
     'src/api/packPages.test.ts',
     'src/model/kept.test.ts',
+    // By a text that grows, held under a bound.
+    'src/fromFile/draft/guide.test.ts',
   ])('%s is one of them', (file) => {
     expect(found.unit).toContain(file)
+  })
+
+  it('the list of the operations, a text that grows under a bound, is one of those of cli, server and mcp', () => {
+    expect(found.server).toContain('mcp/whole.test.ts')
   })
 
   it.each(['sourcesOf', 'loadedWith'])('every test that imports %s is one of them', (walker) => {

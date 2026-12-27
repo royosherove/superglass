@@ -85,7 +85,11 @@ export function underFloorOf(doc: ArchDocument): (node: NodeItem) => boolean {
  * number, every piece of it, and so is what is drawn over everything and belongs to it (its readable name).
  */
 export function nodeThroughSheets(doc: ArchDocument, node: NodeItem): number {
-  return pointThroughSheets(bridge.root?.camera, node.position.x, nodeBaseY(doc, node) + 1, node.position.z, doc)
+  const camera = bridge.root?.camera
+  // Before the foot is asked: it costs the heights of the layers, and with no solid sheet nothing reads it.
+  if (!camera || !hasSolidSheet(doc)) return 1
+  const foot = { x: node.position.x, y: nodeBaseY(doc, node) + 1, z: node.position.z }
+  return shownThrough(doc, eyeOf(camera, foot.x, foot.y, foot.z), foot)
 }
 
 /**

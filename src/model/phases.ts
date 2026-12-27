@@ -4,7 +4,7 @@ import { conceptById, KINDS } from './defaults'
 import type { ConceptSpec } from './defaults'
 import { adoptChanges, everyContent, withoutRefs } from './factory'
 import { newId } from './ids'
-import { cutTo, insideCurlyMarks } from './line'
+import { cutTo, insideCurlyMarks, insidePlainMarks } from './line'
 import { asOne, choiceOf, differing, isZone, laterEntry, laterWritten, laysOn, lostToFirst, saysPlace, withDiffers } from './shapeDiffers'
 import { nameKey } from './shapeFilter'
 import { shapeThemeOf } from './themes'
@@ -781,7 +781,7 @@ export function readPhases(found: ReadonlyArray<{ id: ID; raw: Raw }>, readerOf:
     const own = typeof written === 'string' ? cutTo(nameRead(written), LIMITS.phaseName).trim() : ''
     const name = nameAmong(own || `Phase ${index + 1}`, names)
     // What was written is not said again: it may be anything. The name it got is one clean line.
-    if (name !== written) r.warn(`"name" was not a name of 1 to ${LIMITS.phaseName} characters that no earlier phase has; named it "${name}".`)
+    if (name !== written) r.warn(`"name" was not a name of 1 to ${LIMITS.phaseName} characters that no earlier phase has; named it "${insidePlainMarks(name)}".`)
     names.push(name)
     const said = r.peek('about')
     const about = typeof said === 'string' ? aboutRead(said).slice(0, LIMITS.phaseAbout) : undefined

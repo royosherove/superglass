@@ -56,6 +56,8 @@ const ask = async (action: object): Promise<string> => (await applyAndTell([acti
 const sendOne = (): Promise<string> => ask({ type: 'playback', do: 'sendOne' })
 const route = (): Promise<string> => ask({ type: 'playback', do: 'route' })
 const stepOnly = (): Promise<string> => ask({ type: 'playback', do: 'stepOnly' })
+/** What the page answers for an action that it did not understand. */
+const NOT_UNDERSTOOD = { understood: false, did: 'not understood' }
 
 /** The run on the stage is worked out whole, with whatever was sent into it. */
 async function ready(): Promise<void> {
@@ -174,6 +176,13 @@ describe('one piece of work sent by an action', () => {
     await made()
     expect((await ask({ type: 'playback', do: 'sendOne', beat: 1 })).startsWith(DID.done)).toBe(false)
     expect(run().status).toBe('ready')
+  })
+
+  it('is not understood beside a piece of work to follow: nothing is sent and nothing is followed', async () => {
+    await made()
+    const before = pieces()
+    expect(await applyAndTell([{ type: 'playback', do: 'sendOne', follow: 'lead' }])).toEqual([NOT_UNDERSTOOD])
+    expect([run().status, run().followCase, pieces()]).toEqual(['ready', null, before])
   })
 })
 
@@ -329,6 +338,15 @@ describe('the route of a story lit by an action', () => {
     expect(useStory.getState().route).toBe(true)
     expect(await stepOnly()).toBe(SEND_SAID.stepLit)
     expect([useStory.getState().route, story.turns()]).toEqual([false, 2])
+  })
+
+  it('is not understood beside a step or a shape: the switch is not turned and the step stays', async () => {
+    const story = await told()
+    const beat = run().beat
+    expect(await applyAndTell([{ type: 'playback', do: 'route', beat: 1 }])).toEqual([NOT_UNDERSTOOD])
+    useStory.setState({ route: true })
+    expect(await applyAndTell([{ type: 'playback', do: 'stepOnly', pick: 'press' }])).toEqual([NOT_UNDERSTOOD])
+    expect([useStory.getState().route, story.turns(), run().beat, useUI.getState().selection.nodeIds]).toEqual([true, 1, beat, []])
   })
 
   it('has nothing to do where the switch stands as asked, and does not turn it', async () => {

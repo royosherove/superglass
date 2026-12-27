@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { itByTheClock, quickestOf, steadyMs } from '../testing/time'
-import { cleanerOf, cleanText, cutTo, cutToBytes, nameTyped, oneLine, withLineBreaks, withoutTagMarks, withSingleSpaces } from './line'
+import { cleanerOf, cleanText, cutTo, cutToBytes, insidePlainMarks, nameTyped, oneLine, withLineBreaks, withoutTagMarks, withSingleSpaces } from './line'
 import { MARKS_ALONE, PAYMENTS_WITH_MARKS } from './testing/namesTyped'
 import { regionFlag as flagOf, tagLetters as tags } from './testing/tagBlock'
 
@@ -491,5 +491,21 @@ describe('a name as it was typed', () => {
     ['a name of blanks is no name', '   ', ''],
   ])('%s', (_, typed, kept) => {
     expect(nameTyped(typed)).toBe(kept)
+  })
+})
+
+describe('words for a place between plain quotation marks', () => {
+  const mark = (code: number): string => String.fromCodePoint(code)
+
+  it('stay to the letter where no mark of quotation is among them but the apostrophe of a name', () => {
+    for (const words of ['', 'north of the river', "O'Hara", 'a (b) [c] <d> {e}', '\u05d0\u05f4\u05d1']) expect(insidePlainMarks(words), words).toBe(words)
+  })
+
+  it.each([0x22, 0x60, 0xab, 0xbb, 0x2018, 0x201c, 0x201d, 0x201e, 0x2033, 0x2039, 0x301d, 0xff02, 0xff07, 0x1f676])('hold the mark of quotation U+%s as an apostrophe', (code) => {
+    expect(insidePlainMarks(`north${mark(code)} south`)).toBe("north' south")
+  })
+
+  it('hold a run of marks of quotation as one apostrophe', () => {
+    expect(insidePlainMarks(`north${mark(0x27)}${mark(0x27)}${mark(0x60)}${mark(0x201d)} south${mark(0x22)}`)).toBe("north' south'")
   })
 })

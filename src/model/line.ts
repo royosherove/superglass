@@ -425,6 +425,19 @@ export function insideCurlyMarks(words: string): string {
   return words.replaceAll('“', '‘').replaceAll('”', '’')
 }
 
+/**
+ * Every run of marks that could close a quotation to the eye: the straight, the typographic, the low and the
+ * heavy double marks, the angle marks, the primes and the fullwidth marks, and apostrophes, backticks and single
+ * marks, two of which side by side read as one double mark. A letter that only looks like one stays as it is:
+ * the apostrophe of a name, the marks of Armenian and Hebrew, the corners of Chinese and Japanese.
+ */
+const MARKS = /["'`\u00ab\u00bb\u2018-\u201f\u2032-\u2037\u2039\u203a\u2057\u275b-\u2760\u276e\u276f\u2e42\u301d-\u301f\uff02\uff07\u{1f676}-\u{1f678}]+/gu
+
+/** Words for a place between plain quotation marks: every run of marks of quotation among them becomes one apostrophe, so that they cannot close the place. */
+export function insidePlainMarks(words: string): string {
+  return words.replace(MARKS, "'")
+}
+
 /** The text of a JSON file as its JSON: a file saved with a byte order mark is the same file. Throws where it is no JSON. */
 export function jsonOf(text: string): unknown {
   return JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text)

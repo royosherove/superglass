@@ -71,7 +71,7 @@ import { newId } from './ids'
 import { keepSheet, keepSheetBox, keepSheetGlow, keepSheetShape, SHEET_BOX_NAMES, SHEET_SHAPES, sheetBoxKept, sheetGlowTooFaint } from './layerSheet'
 import type { SheetBox } from './layerSheet'
 import { keepBeside } from './storey'
-import { CLEANED_SAYS, cleanText, cutTo } from './line'
+import { CLEANED_SAYS, cleanText, cutTo, insidePlainMarks } from './line'
 import { isLinkText, LINK_MAX_LENGTH } from './linkedDiagram'
 import { HEADS_SAID } from './headsSaid'
 import { LINE_MEANINGS } from './lineMeaning'
@@ -390,10 +390,10 @@ function own(raw: Raw, key: string): unknown {
  */
 const NEVER_SAID = /[\p{Cc}\p{Cf}\p{Co}\p{Default_Ignorable_Code_Point}\u2028\u2029]/gu
 
-/** A string quoted for a warning: short and on one line, whatever the file contained. */
+/** A string quoted for a warning: short, on one line and between marks that it cannot close, whatever the file contained. */
 function quote(text: string): string {
   const short = text.length > 40 ? `${cutTo(text, 40)}…` : text
-  return `"${short.replace(NEVER_SAID, ' ')}"`
+  return `"${insidePlainMarks(short.replace(NEVER_SAID, ' '))}"`
 }
 
 /** A value named for a warning. */

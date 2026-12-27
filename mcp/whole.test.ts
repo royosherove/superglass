@@ -25,6 +25,9 @@ const DESCRIPTION_MOST = 4096
 const APPLY_OPS_MOST = 2048
 /** The longest answer about the operations, in letters: a small part of what an agent program takes of one answer. */
 const ANSWER_MOST = 10_000
+/** What makes that answer longer, said by the row that holds it under its bound. */
+const GROWS_WITH =
+  'The list of the operations grows with every operation and every rule: the lines "does" of OPS and the rules of OPS_RULES in cli/vocabulary.ts share the bound with the tail of get_catalogue in mcp/server.ts. A word about a field goes into "signature", which the list does not carry'
 
 /** A name with a mark that turns the writing of what follows it, written by its number. */
 const TURNED_WRITING = `${String.fromCharCode(0x202e)}addShape`
@@ -153,7 +156,7 @@ describe('get_catalogue answers what apply_ops takes', () => {
     for (const doc of OPS) expect(text).toContain(`\n${doc.op}: ${doc.does}.\n`)
     for (const doc of OPS) expect(text).not.toContain(doc.signature)
     expect(text.endsWith('\n\nThe fields of one operation: get_catalogue with "operation": "<its name>" gives what it does, its fields ("!" marks a required one) and an example.')).toBe(true)
-    expect(text.length).toBeLessThanOrEqual(ANSWER_MOST)
+    expect(text.length, GROWS_WITH).toBeLessThanOrEqual(ANSWER_MOST)
   })
 
   it.each(OPS.map((doc) => [doc.op, doc] as const))('"operation": "%s" gives that operation whole: what it does, its fields and its example', async (_name, doc) => {

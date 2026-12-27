@@ -1,7 +1,7 @@
 import { show } from '../api/fields'
 import { phaseStepHanded, phaseStepped } from '../api/phases'
 import { quoted } from '../api/labelSaid'
-import { asksSwitch, BREAKPOINT_VERBS, DID, FACTORY_VIEW_NAMES, flatViewSaid, fliesCamera, FLOW_VERBS, goesToOnePage, HELD_PRESENTING, HELD_WHILE_PRESENTING, idSaid, MAX_CAMERA_FLIGHTS, MAX_TOAST, named, OF_3D_VIEW, ORBIT_END_SAID, orbitNoneSaid, PAN_WAYS, poseAsked, projectionNoneSaid, readFollow, readSlide, readSlides, refusedBecause, slideInHandSaid, TOO_MANY_CAMERA_FLIGHTS, wayToDiagram, workToFollow } from '../api/view'
+import { asksSwitch, BREAKPOINT_VERBS, DID, FACTORY_VIEW_NAMES, flatViewSaid, fliesCamera, FLOW_VERBS, GOES_WITH_PLAYING, goesToOnePage, HELD_PRESENTING, HELD_WHILE_PRESENTING, idSaid, MAX_CAMERA_FLIGHTS, MAX_TOAST, named, OF_3D_VIEW, ORBIT_END_SAID, orbitNoneSaid, PAN_WAYS, poseAsked, projectionNoneSaid, readFollow, readSlide, readSlides, refusedBecause, slideInHandSaid, TOO_MANY_CAMERA_FLIGHTS, verbPlaysNothing, wayToDiagram, workToFollow } from '../api/view'
 import type { SlidesSaid, UiFactoryLens, UiFactoryView, UiFollow, UiSlide, UiViewMode, UiViewpoint, ViewState } from '../api/view'
 import { commandUnavailable } from '../commands/meta'
 import { duringAScriptsPick } from '../commands/presentPointer'
@@ -1095,15 +1095,8 @@ function seekAndDo(verb: unknown, beat: number | null, time: number | null, bare
  * store for a run is asked in the own turn of the action, for the count of its list (`begun`), never across a wait.
  */
 async function applyPlayback(a: Record<string, unknown>, begun: ListCount): Promise<boolean | string> {
-  // The verbs that play nothing stand alone, here as at the reader: beside anything else nothing is done.
-  const playsNothing = a.do === 'speed' || a.do === 'allWork' || a.do === 'sendOne' || a.do === 'route' || a.do === 'stepOnly' || a.do === 'luck'
-  const wordsFit = (a.do === 'speed') === (a.speed !== undefined) && (a.do === 'luck') === (a.luck !== undefined)
-  if (!wordsFit || (playsNothing && ['beat', 'time', 'follow', 'pick'].some((field) => a[field] !== undefined))) return false
-  if (a.do === 'speed') return applySpeed(a.speed)
-  if (a.do === 'allWork') return letWorkGo()
-  if (a.do === 'sendOne') return begun.ownTurn(applySendOne)
-  if (a.do === 'route' || a.do === 'stepOnly') return applyRoute(a.do === 'route')
-  if (a.do === 'luck') return begun.ownTurn(() => applyLuck(a.luck))
+  const nothingPlayed = nothingPlayedDone(a, begun)
+  if (nothingPlayed !== undefined) return nothingPlayed
   // Playback belongs to the AI factory interface: in Basic there is no run to play.
   if (useUI.getState().appMode !== 'factory') return true
   const pick = typeof a.pick === 'string' && a.pick.trim() !== '' ? a.pick : null
@@ -1129,6 +1122,25 @@ async function applyPlayback(a: Record<string, unknown>, begun: ListCount): Prom
   // Last, so that the row Observe picks for the shape is what stays in hand.
   const more = [...(alone === null ? [] : [alone]), ...(pick === null ? [] : backSaid(await pickShape(pick)))]
   return more.length === 0 ? understood : [understood ? DID.done : NOT_UNDERSTOOD, ...more].join('; ')
+}
+
+/**
+ * What a `playback` action came to without playing: false (not understood) where its words do not fit or a
+ * verb that plays nothing stands beside a field that goes with playing, here as at the reader; the answer of
+ * such a verb alone, done by its own function; undefined for a verb that plays. It waits for nothing.
+ */
+function nothingPlayedDone(a: Record<string, unknown>, begun: ListCount): boolean | string | undefined {
+  const playsNothing = verbPlaysNothing(a.do)
+  const wordsFit = (a.do === 'speed') === (a.speed !== undefined) && (a.do === 'luck') === (a.luck !== undefined)
+  if (!wordsFit || (playsNothing && GOES_WITH_PLAYING.some((field) => a[field] !== undefined))) return false
+  if (!playsNothing) return undefined
+  if (a.do === 'speed') return applySpeed(a.speed)
+  if (a.do === 'allWork') return letWorkGo()
+  if (a.do === 'sendOne') return begun.ownTurn(applySendOne)
+  if (a.do === 'route' || a.do === 'stepOnly') return applyRoute(a.do === 'route')
+  if (a.do === 'luck') return begun.ownTurn(() => applyLuck(a.luck))
+  // A verb that plays nothing and has no line here is not understood: it never goes on to the verbs that play.
+  return false
 }
 
 /**

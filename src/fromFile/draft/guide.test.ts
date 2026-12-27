@@ -9,6 +9,8 @@ import { WORKFLOW_STARTS } from './workflowWords'
 
 const text = guide().join('\n')
 const ids = new Set(CONCEPTS.map((concept) => concept.id))
+/** What makes the guide longer, said by the row that holds it under its bound. */
+const GROWS_WITH = `The guide grows with every shape of the groups ${GUIDE_GROUPS.join(', ')}, by its id and its hint, and with every paragraph of a form in FORMS of guide.ts`
 /** The ids the guide hands over: each stands before its hint in brackets, in a group's line. */
 const handedIds = guide()
   .filter((line) => GUIDE_GROUPS.some((group) => line.startsWith(`  ${group}: `)))
@@ -24,7 +26,7 @@ describe('the guide an agent is handed with a file', () => {
 
   it('stays under 13,000 characters', () => {
     expect(GUIDE_UNDER).toBe(13_000)
-    expect(text.length).toBeLessThan(GUIDE_UNDER)
+    expect(text.length, GROWS_WITH).toBeLessThan(GUIDE_UNDER)
   })
 
   it('gives the paragraph of each form 2,400 characters at the most', () => {

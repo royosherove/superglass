@@ -1,5 +1,5 @@
 import { isRecord } from '../api/fields'
-import { asksSwitch, DID, refusedBecause, SWITCH_STANDS_ALONE } from '../api/view'
+import { asksSwitch, DID, refusedBecause, SWITCH_STANDS_ALONE, verbPlaysNothing } from '../api/view'
 import type { HandSaid } from '../api/view'
 import { useTake } from '../record/takeSession'
 import { useUI } from '../store/uiStore'
@@ -17,16 +17,13 @@ import { WINDOW_STANDS_SAID, windowStands } from './windowDoors'
  * `view` that turns a switch of the page of the person (./switchAsked.ts), which stands alone in its list.
  */
 
-/** The verbs of a `playback` that play nothing: each is done at once or not at all. */
-const AT_ONCE_PLAYBACK = ['speed', 'allWork', 'sendOne', 'route', 'stepOnly', 'luck']
-
-/** Of them, the verbs that send one piece of work, light the route of a story or show another run: each puts something on the stage. */
+/** Of the verbs of a `playback` that play nothing (each is done at once or not at all), the verbs that send one piece of work, light the route of a story or show another run: each puts something on the stage. */
 const SENDS_PLAYBACK = ['sendOne', 'route', 'stepOnly', 'luck']
 
 /** True for an action that sends a burst or a piece of work, or lights the route of a story. */
 const sends = (action: unknown): boolean => isRecord(action) && ((action.type === 'playback' && SENDS_PLAYBACK.some((verb) => verb === action.do)) || (action.type === 'flow' && action.do === 'burst'))
 
-const doneAtOnce = (action: unknown): boolean => asksSwitch(action) || (isRecord(action) && (action.type === 'raiseLayer' || (action.type === 'playback' && AT_ONCE_PLAYBACK.some((verb) => verb === action.do)) || sends(action)))
+const doneAtOnce = (action: unknown): boolean => asksSwitch(action) || (isRecord(action) && (action.type === 'raiseLayer' || (action.type === 'playback' && verbPlaysNothing(action.do)) || sends(action)))
 
 /** True for a list that holds such an action. */
 export const asksAtOnce = (actions: readonly unknown[]): boolean => actions.some(doneAtOnce)

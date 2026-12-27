@@ -70,8 +70,14 @@ const rims = new WeakMap<Rect2, Map<SheetShape, readonly Vec2[]>>()
  */
 export function layerRim(doc: ArchDocument, layerId: ID): readonly Vec2[] | null {
   const layer = layerById(doc, layerId)
-  const shape = layer ? sheetShapeOf(layer) : 'square'
-  const rect = layerSheet(doc, layerId)
+  return layer ? layerRimOf(doc, layer) : null
+}
+
+/** `layerRim` for whoever has the layer in hand: a walk over the layers of `doc` looks none of them up again. */
+export function layerRimOf(doc: ArchDocument, layer: Layer): readonly Vec2[] | null {
+  const shape = sheetShapeOf(layer)
+  if (shape === 'square') return null
+  const rect = layerSheet(doc, layer.id)
   const known = rims.get(rect)?.get(shape)
   if (known) return known
   const rim = sheetOutline(shape, rect)

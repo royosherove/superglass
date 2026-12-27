@@ -24,6 +24,7 @@ import { pairInSpace, pairReach, pulledBack } from './pairInSpace'
 import type { PairEnd } from './pairInSpace'
 import { paneCutBy } from './sheetGlass'
 import { inksOf, writeStretches } from './savedInks'
+import { lettersOnNextLine, startsOfLetters } from './text'
 import type { Artwork } from '../art'
 import type { LoopTrip } from '../geometry/homeLoopArch'
 import { layoutHomeLoops } from '../geometry/homeLoopLayout'
@@ -253,8 +254,8 @@ function labelFont(spec: LabelSpec, pixels: number): string {
   return `${spec.italic ? 'italic ' : ''}${spec.bold ? 700 : 500} ${pixels}px "${LABEL_FAMILY}", "Arial Narrow", Arial, sans-serif`
 }
 
-/** Greedy word wrap; explicit line breaks are kept and a word wider than the line is split between characters. */
-function wrapLines(text: string, fits: (line: string) => boolean): string[] {
+/** Greedy word wrap; explicit line breaks are kept and a word wider than the line is split between characters, by the rule of the saved pictures. */
+export function wrapLines(text: string, fits: (line: string) => boolean): string[] {
   const lines: string[] = []
   for (const paragraph of text.replace(/\r\n?/g, '\n').split('\n')) {
     let line = ''
@@ -265,14 +266,14 @@ function wrapLines(text: string, fits: (line: string) => boolean): string[] {
         continue
       }
       if (line) lines.push(line)
-      let rest = Array.from(word)
-      while (rest.length > 1 && !fits(rest.join(''))) {
-        let count = 1
-        while (count < rest.length - 1 && fits(rest.slice(0, count + 1).join(''))) count++
-        lines.push(rest.slice(0, count).join(''))
-        rest = rest.slice(count)
+      const starts = startsOfLetters(word)
+      const count = starts.length - 1
+      let from = 0
+      for (let next = lettersOnNextLine(word, starts, from, fits); next < count - from; next = lettersOnNextLine(word, starts, from, fits)) {
+        lines.push(word.slice(starts[from], starts[from + next]))
+        from += next
       }
-      line = rest.join('')
+      line = word.slice(starts[from])
     }
     lines.push(line)
   }

@@ -1,6 +1,6 @@
 import { fileEndWritten } from '../model/fileEnds'
 import { isMark, markWritten } from '../model/formatMarks'
-import { cutTo } from '../model/line'
+import { cutTo, insidePlainMarks } from '../model/line'
 import { NAME } from '../name.mjs'
 import { isExtensionId } from './id'
 import { kindOf, kinds, workAtHand } from './kinds'
@@ -155,16 +155,9 @@ export function describe(value: unknown): string {
  * breaks a line becomes a blank.
  */
 export function inMarks(words: string): string {
-  return `"${words.replace(MARKS, "'")}"`.replace(BREAKS_ALL, ' ')
+  return `"${insidePlainMarks(words)}"`.replace(BREAKS_ALL, ' ')
 }
 const BREAKS_ALL = new RegExp(BREAKS.source, 'g')
-/**
- * Every run of marks that could close a quotation to the eye: the straight, the typographic, the low and the
- * heavy double marks, the angle marks, the primes and the fullwidth marks, and apostrophes, backticks and single
- * marks, two of which side by side read as one double mark. A letter that only looks like one stays as it is:
- * the apostrophe of a name, the marks of Armenian and Hebrew, the corners of Chinese and Japanese.
- */
-const MARKS = /["'`\u00ab\u00bb\u2018-\u201f\u2032-\u2037\u2039\u203a\u2057\u275b-\u2760\u276e\u276f\u2e42\u301d-\u301f\uff02\uff07\u{1f676}-\u{1f678}]+/gu
 
 const number = (n: number): string => n.toLocaleString('en-US')
 

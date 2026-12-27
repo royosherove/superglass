@@ -53,6 +53,15 @@ async function through(args: Record<string, unknown>, did: string): Promise<{ ac
 
 const descriptionOf = async (client: Client): Promise<string> => (await client.listTools()).tools.find((tool) => tool.name === 'set_view')?.description ?? ''
 
+/** An argument as the list of tools describes it: the words that it takes, the forms that it may have, or its kind. */
+type Listed = { type?: string; enum?: unknown[]; anyOf?: Listed[] }
+
+/** One value for each kind of argument that has no list of words. */
+const OF_KIND: Record<string, unknown> = { string: 'bakery', boolean: true, array: ['Oven'], object: {} }
+
+/** A value that the tool lets through for an argument: the first of its words, else one of its kind. */
+const valueOf = (listed: Listed): unknown => listed.enum?.[0] ?? (listed.anyOf ? valueOf(listed.anyOf[0]) : OF_KIND[listed.type ?? ''])
+
 const OPENED = 'done; the window “Settings” is open on the page of the person.'
 const SENTENCE = ' For "show me the shortcuts" or "open the tutorials", "window" opens a window of the app on the person\'s page, and "windowAt" says where in it ("packs" in Settings).'
 
@@ -124,6 +133,20 @@ describe('set_view with "window", for an agent outside', () => {
     expect((await through({ record: 'start' }, 'Recording. Send "stop" to end the take.')).actions).toEqual([{ type: 'record', do: 'start' }])
     expect((await asked(outside, { record: 'start', mode: '3d' })).text).toContain('"record" goes alone')
     expect((await asked(outside, { drawing: 'bakery', mode: '3d' })).text).toContain('"drawing" goes alone')
+  })
+
+  it('refuses "record" and "drawing" beside every other argument that the tool lists, and sends nothing', async () => {
+    const listed = (await outside.listTools()).tools.find((tool) => tool.name === 'set_view')?.inputSchema.properties as Record<string, Listed>
+    for (const [alone, value] of [['record', 'start'], ['drawing', 'bakery']]) {
+      for (const other of Object.keys(listed).filter((name) => name !== 'id' && name !== alone)) {
+        const beside = valueOf(listed[other])
+        expect(beside, other).toBeDefined()
+        expect(await asked(outside, { [alone]: value, [other]: beside }), `"${alone}" beside "${other}"`).toEqual({ isError: true, text: expect.stringContaining('goes alone') })
+      }
+    }
+    // Nothing of these reached the page: the next list is the first that it hears.
+    const { actions } = await through({ window: 'shortcuts' }, 'done')
+    expect(actions).toEqual([{ type: 'open', what: 'shortcuts' }])
   })
 })
 
