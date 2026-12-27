@@ -33,7 +33,7 @@ import type { RoutedEdge } from '../geometry/routeTypes'
 import { artworkParts, kindHasBody, nodeParts, topFaceInset } from '../geometry/shapes3d'
 import type { ArtworkParts, NodeParts } from '../geometry/shapes3d'
 import { zoneSignSide, zoneTitle } from '../geometry/zoneTitle'
-import { ZONE_WALL, ZONE_WALLS_USUAL, zoneDashPaint, zoneWallStrength } from '../geometry/zoneWall'
+import { ZONE_WALL, ZONE_WALLS_USUAL, zoneDashPaint, zoneTabStrength, zoneWallStrength } from '../geometry/zoneWall'
 import { edgeTextColors, INK_DARK, INK_LIGHT, inkFor, isDark, mix, parseHex, resolveStroke, resolveTextColor } from '../model/colors'
 import { KINDS } from '../model/defaults'
 import { openDiagramName } from '../model/diagrams'
@@ -47,6 +47,7 @@ import { cornerHanded, radiusDrawn } from '../model/radiusWord'
 import { sheetOutline } from '../model/sheetPlace'
 import { connectorTextSize } from '../model/textSize'
 import type { ArchDocument, EdgeItem, ID, Layer, NodeItem, ShapeFont, Vec3 } from '../model/types'
+import { zoneStrengths } from '../model/zoneStrengths'
 import { zoneFrame } from '../model/zoneWords'
 import { CELL_PIXELS, paintMark, PLATE_SHARE } from '../scene/cornerMarks/markPaint'
 import { seatOnStage } from '../scene/cornerMarks/markRules'
@@ -769,20 +770,27 @@ function buildBody(kit: Kit, node: NodeItem, name: string): THREE.Mesh | null {
   // from both sides as on the stage (a viewer that leaves out back faces would show a wall seen from within as gone).
   // A zone that says a dash has its dashes where the wall is, in the stage's paint, and no line; one that says
   // corner brackets has four low kerbs there, in the paint of the dashes, and the floor open between them.
+  // The floor is as strong as the zone says it, and what stands round it is drawn at the share that the zone says
+  // for its frame (model/zoneStrengths.ts): at a share of nought the zone is its floor alone.
   const zone = node.kind === 'zone'
-  const dashes = frame ? zoneDashPaint(node.style.fill, node.style.opacity, kit.background) : null
-  const painted: Array<[THREE.BufferGeometry | null, THREE.Material]> = [
-    [parts.fill, kit.solid(node.style.fill, node.style.opacity)],
-    [parts.rim, kit.solid(stroke, zone ? ZONE_WALL.line : 1)],
-    [parts.trim, dashes ? kit.solid(dashes.color, dashes.strength, true) : zone ? kit.solid(node.style.fill, zoneWallStrength(node.style.opacity), true) : kit.solid(stroke)],
-  ]
+  const { floor, frame: share } = zoneStrengths(node.kind, node.style)
+  const dashes = frame ? zoneDashPaint(node.style.fill, floor, kit.background) : null
+  const painted: Array<[THREE.BufferGeometry | null, THREE.Material]> = [[parts.fill, kit.solid(node.style.fill, floor)]]
+  if (share > 0) {
+    painted.push(
+      [parts.rim, kit.solid(stroke, (zone ? ZONE_WALL.line : 1) * share)],
+      [parts.trim, dashes ? kit.solid(dashes.color, dashes.strength * share, true) : zone ? kit.solid(node.style.fill, zoneWallStrength(node.style.opacity) * share, true) : kit.solid(stroke)],
+    )
+  }
   const present = painted.filter(([geometry]) => hasTriangles(geometry))
-  let body = kit.bodies.get(parts)
+  // The bodies that shapes of the same parts share hold every piece: a floor alone is a body of its own.
+  const shared = share > 0
+  let body = shared ? kit.bodies.get(parts) : undefined
   if (body === undefined) {
     // Cached geometry belongs to the scene: the model is made from a copy. No material here has a texture, so
     // the copy leaves the texture coordinates behind.
     body = mergeBody(kit, present.map(([geometry]) => withoutUv((geometry as THREE.BufferGeometry).clone())))
-    kit.bodies.set(parts, body)
+    if (shared) kit.bodies.set(parts, body)
   }
   return body ? bodyMesh(body, present.map(([, material]) => material), name) : null
 }
@@ -908,18 +916,20 @@ function buildPicture(kit: Kit, node: NodeItem, name: string): THREE.Mesh | null
 /**
  * The tab under the title of a zone whose style lays the title on one: the plate that the one rule of the tab
  * answers (geometry/zoneTab.ts) for the `block` of the words as they were painted, a flat piece between the floor
- * and the words in the colour of the zone, as strong as its wall. In a file the title turns with its zone, and so
- * does the plate: it is asked for the zone as it is sized. Null where the stage draws no tab.
+ * and the words in the colour of the zone, as strong as its wall at the share of its frame. In a file the title
+ * turns with its zone, and so does the plate: it is asked for the zone as it is sized. Null where the stage draws
+ * no tab, and for a frame of nought.
  */
 function tabPiece(kit: Kit, node: NodeItem, name: string, signSide: number, block: { width: number; height: number }): THREE.Mesh | null {
   const { size, style } = node
-  const plate = tabUnderTitle(node, size, signSide, block)
+  const strength = zoneTabStrength(node.kind, style)
+  const plate = strength > 0 && tabUnderTitle(node, size, signSide, block)
   if (!plate) return null
   const [outline] = flatten(plate)
   // Drawn standing and laid down, as a quad of a label is: up on the piece looks north.
   const piece = withoutUv(scaled(new THREE.ShapeGeometry(new THREE.Shape(outline.map((p) => new THREE.Vector2(p.x, -p.y)))).rotateX(-Math.PI / 2)))
   kit.owned.push(piece)
-  const tab = new THREE.Mesh(piece, kit.solid(style.fill, zoneWallStrength(style.opacity)))
+  const tab = new THREE.Mesh(piece, kit.solid(style.fill, strength))
   tab.name = `${name} tab`
   at(tab, 0, size.height + LIFT / 2, 0)
   return tab

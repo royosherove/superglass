@@ -101,7 +101,7 @@ const LETTER_OR_ITS_MARK = /\p{L}|(?!\p{Variation_Selector})\p{M}/u
  * for another. A letter with a mark laid on it is such a letter however it is written: the text is asked in its
  * one form (NFC), and a mark that has no form together with its letter counts as a letter itself.
  */
-function looksAlike(text: string): boolean {
+export function looksAlike(text: string): boolean {
   return ASCII_LETTER_OR_DIGIT.test(text) && [...text.normalize('NFC')].some((letter) => PAST_ASCII.test(letter) && LETTER_OR_ITS_MARK.test(letter))
 }
 

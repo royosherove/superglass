@@ -488,14 +488,15 @@ function pageSvg({ x, y, width, height }: FlatDiagram['bounds'], colour: Color, 
   return `<rect${attrs({ x: left, y: top, width, height, fill: fillOf({ fill: colour, run }, named), transform: `translate(${fmt(x - left)} ${fmt(y - top)})` })}/>`
 }
 
-function partSvg(part: FlatPart, fillOpacity = 1, opacity = 1, named?: NamesRun): string {
+function partSvg(part: FlatPart, fillOpacity = 1, opacity = 1, named?: NamesRun, lineOpacity = 1): string {
+  const strokeOpacity = part.strokeOpacity ?? lineOpacity
   return `<path${attrs({
     d: toSvgPath(part.path),
     fill: fillOf(part, named),
     'fill-opacity': part.fill && fillOpacity < 1 ? fillOpacity : null,
     stroke: part.stroke,
     'stroke-width': part.stroke ? part.strokeWidth : null,
-    'stroke-opacity': part.stroke && (part.strokeOpacity ?? 1) < 1 ? part.strokeOpacity : null,
+    'stroke-opacity': part.stroke && strokeOpacity < 1 ? strokeOpacity : null,
     'stroke-linejoin': part.stroke ? 'round' : null,
     // The strokes of a line drawn by hand end round, as a pen leaves them.
     'stroke-linecap': part.stroke && penStrokes(part) ? 'round' : null,
@@ -521,7 +522,7 @@ function shapeSvg(shape: FlatShape, ctx: Context): string[] {
   // deck do: the card shows through the picture. Faded together in a group, the picture would hide the card.
   const apart = shape.image && shape.opacity < 1 ? shape.opacity : 1
   const body: string[] = []
-  for (const part of shape.parts) body.push(partSvg(part, part.fillOpacity ?? shape.fillOpacity, apart, ctx.fillRun))
+  for (const part of shape.parts) body.push(partSvg(part, part.fillOpacity ?? shape.fillOpacity, apart, ctx.fillRun, shape.strokeOpacity))
   if (shape.image) {
     const { x, y, width, height } = shape.image
     const href = shownPicture(shape.image.href, ctx.artPictures)

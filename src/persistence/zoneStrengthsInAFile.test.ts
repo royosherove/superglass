@@ -157,34 +157,54 @@ describe('the three strengths of a zone, in a file', () => {
 })
 
 describe('a saved picture of a zone that says the three', () => {
+  const look = { fill: '#557799', dash: 'dashed', titleAs: 'tab' }
+
+  /** The same file with these words more on the style of the shape. */
+  const saying = (file: Raw, words: Record<string, unknown>): Raw => {
+    const copy = structuredClone(file)
+    Object.assign(at(copy, ...PADDOCK), words)
+    return copy
+  }
+
+  /** Words that say what the zone of a file draws without them, and a share of its title. */
+  const asWithout = (file: Raw) => ({ fillOpacity: at(file, ...PADDOCK).opacity, labelOpacity: 0.4, strokeOpacity: 1 })
+
   it.each([
     ['a share and a strength', ALL],
     ['a nought three times', thrice(0)],
-  ])('%s: the SVG is the SVG of the same zone without the words, byte for byte', (_what, words) => {
-    const look = { fill: '#557799', dash: 'dashed', titleAs: 'tab' }
-    const plain = renderSvg(parseDocument(farm(look)).doc).svg
-    expect(plain).toContain('#557799')
-    expect(renderSvg(parseDocument(farm({ ...look, ...words })).doc).svg).toBe(plain)
+  ])('%s: the SVG draws them: it is no longer the SVG of the same zone without the words', (_what, words) => {
+    const plain = farm(look)
+    expect(renderSvg(parseDocument(plain).doc).svg).toContain('#557799')
+    expect(renderSvg(parseDocument(saying(plain, words)).doc).svg).not.toBe(renderSvg(parseDocument(plain).doc).svg)
   })
 
-  /** What the 3D model of a drawing is painted with: each mesh by its name, the kind of its material and how strong and how see-through that is. */
+  it('the share of the title alone, and words that say what the zone draws without them, leave the SVG byte for byte', () => {
+    const plain = farm(look)
+    for (const words of [{ labelOpacity: 0.4 }, { labelOpacity: 0 }, asWithout(plain)]) expect(renderSvg(parseDocument(saying(plain, words)).doc).svg).toBe(renderSvg(parseDocument(plain).doc).svg)
+  })
+
+  /** What the 3D model of a drawing is painted with: each mesh by its name, the kind of each of its materials and how strong and how see-through that is. */
   function modelPaints(file: Raw): unknown[] {
     const { root, dispose } = buildModel(parseDocument(file).doc)
     const found: unknown[] = []
     root.traverse((object) => {
-      const material = (object as Mesh).material as Material | undefined
-      if (material) found.push([object.name, material.type, material.opacity, material.transparent])
+      const materials = (object as Mesh).material as Material | Material[] | undefined
+      for (const material of materials ? [materials].flat() : []) found.push([object.name, material.type, material.opacity, material.transparent])
     })
     dispose()
     return found
   }
 
-  it('what a PDF and a deck are drawn from, and the paints of the 3D model, are those of the same zone without the words', () => {
-    const look = { fill: '#557799', dash: 'dashed', titleAs: 'tab' }
+  it('what a PDF and a deck are drawn from, and the paints of the 3D model, draw a share and a strength, and are those of the same zone without the words where the words say what it draws without them', () => {
+    const plain = farm(look)
     for (const words of [ALL, thrice(0)]) {
-      expect(buildFlatDiagram(parseDocument(farm({ ...look, ...words })).doc)).toEqual(buildFlatDiagram(parseDocument(farm(look)).doc))
-      expect(modelPaints(farm({ ...look, ...words }))).toEqual(modelPaints(farm(look)))
+      expect(buildFlatDiagram(parseDocument(saying(plain, words)).doc)).not.toEqual(buildFlatDiagram(parseDocument(plain).doc))
+      expect(modelPaints(saying(plain, words))).not.toEqual(modelPaints(plain))
     }
-    expect(modelPaints(farm(look)).length).toBeGreaterThan(1)
+    for (const words of [{ labelOpacity: 0.4 }, asWithout(plain)]) {
+      expect(buildFlatDiagram(parseDocument(saying(plain, words)).doc)).toEqual(buildFlatDiagram(parseDocument(plain).doc))
+      expect(modelPaints(saying(plain, words))).toEqual(modelPaints(plain))
+    }
+    expect(modelPaints(plain).length).toBeGreaterThan(1)
   })
 })

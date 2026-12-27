@@ -14,13 +14,14 @@ import { measurePath } from '../../geometry/path'
 import { exactRoutes } from '../../geometry/routing'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { zoneSignSide } from '../../geometry/zoneTitle'
-import { zoneDashPaint, zoneWallStrength } from '../../geometry/zoneWall'
+import { zoneDashPaint, zoneTabStrength, zoneWallStrength } from '../../geometry/zoneWall'
 import { edgeTextColors, inkFor, isHexColor, labelOnBackground, luminance, mix, parseHex, resolveEdgeColor, resolveTextColor, toHex } from '../../model/colors'
 import { KINDS, nodeLabelPlacement } from '../../model/defaults'
 import type { LabelPlacement } from '../../model/defaults'
 import { subDiagramsOf } from '../../model/diagrams'
 import type { RunInSeat } from '../../model/fillRun'
 import { floorOpacity } from '../../model/floorOpacity'
+import { zoneStrengths } from '../../model/zoneStrengths'
 import { halfShownEdges } from '../../model/halfShown'
 import { ownWidth, strokeWidth, twoLines } from '../../model/lineAtRest'
 import type { TwoLines } from '../../model/lineAtRest'
@@ -404,15 +405,15 @@ function buildPicture(node: NodeItem, href: string): FlatImage {
 /**
  * The tab under the title of a zone whose style lays the title on one: the plate that the one rule of the tab
  * answers for the title as this file lays it, on the zone as it stands, painted as the wall of the zone is, in
- * the colour of the zone at the strength of its wall, with no line. The title lies level with the page while
- * the parts of a shape turn with it, so the plate is turned back by the turn of the zone. Nothing for a shape
- * without a name, and for one that draws no tab on the stage.
+ * the colour of the zone at the strength of its wall and the share of its frame, with no line. The title lies
+ * level with the page while the parts of a shape turn with it, so the plate is turned back by the turn of the
+ * zone. Nothing for a shape without a name, for one that draws no tab on the stage, and for a frame of nought.
  */
 function tabPart(node: NodeItem, title: FlatLabel | null, signWidth: number): FlatPart | null {
-  const plate = title && tabUnderTitle(node, standingSize(node), signWidth, title)
+  const strength = zoneTabStrength(node.kind, node.style)
+  const plate = strength > 0 && title && tabUnderTitle(node, standingSize(node), signWidth, title)
   if (!plate) return null
-  const { fill, opacity } = node.style
-  return { role: TAB_ROLE, path: turnedPath(plate, -(node.rotation || 0)), fill: toneColor('fill', fill), stroke: null, strokeWidth: 0, dash: null, fillOpacity: zoneWallStrength(opacity) }
+  return { role: TAB_ROLE, path: turnedPath(plate, -(node.rotation || 0)), fill: toneColor('fill', node.style.fill), stroke: null, strokeWidth: 0, dash: null, fillOpacity: strength }
 }
 
 function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Record<ID, SubDiagram>>, solid: FlatImage | null, tell: Hears | undefined, plan: FreehandPlan | null, states: boolean, fillRun: RunInSeat | undefined): FlatShape {
@@ -429,8 +430,12 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   const framed = zoneFrame(node.kind, style)
   const kerb = zoneKerb(framed, width, depth, style.strokeWidth, radius)
   const dash = framed === BRACKETS ? undefined : framed
+  // How strong a zone draws its floor, and the share at which it draws what stands round it: as the stage reads them (model/zoneStrengths.ts).
+  const strengths = zoneStrengths(node.kind, style)
+  const noFrame = strengths.frame === 0
   // A shape with a body of its own brings `solid`, the picture of its front (flat/solid.ts): no block is drawn under it.
-  const strokeWidth = node.kind === 'text' || art || solid || kerb ? 0 : style.strokeWidth
+  // A zone whose frame is drawn at a share of nought has no line.
+  const strokeWidth = node.kind === 'text' || art || solid || kerb || noFrame ? 0 : style.strokeWidth
   const stroke = strokeWidth > 0 ? lineColor(node, inkBackground, lineByHandInFlat(plan, node.kind)) : null
   // The fill of a plain shape gets the lines that the stage lays over it, weighed in the colour of the line on this page.
   const filled = fillLinesInFlat(plan, node.kind, strokeWidth, stroke, style.fill)
@@ -461,7 +466,9 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
     const wall = part.role === WALL_ROLE
     // A zone's dashes are one line and its brackets four, as wide as the stage paints them and in the stage's paint.
     const frame = part.role === kerb?.role ? kerb : undefined
-    const paint = frame && zoneDashPaint(style.fill, opacity, inkBackground)
+    // A frame at a share of nought is not there: no wall, no dashes and no brackets.
+    if (noFrame && (wall || frame)) continue
+    const paint = frame && zoneDashPaint(style.fill, strengths.floor, inkBackground)
     parts.push({
       role: part.role,
       path: part.path,
@@ -470,10 +477,10 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
       strokeWidth: frame ? frame.wide : wall ? 0 : strokeWidth,
       // Every outline is a solid line, as the stage draws them.
       dash: frame ? frame.pattern : null,
-      ...(wall && { fillOpacity: zoneWallStrength(opacity) }),
-      ...(paint && { strokeOpacity: paint.strength }),
+      ...(wall && { fillOpacity: zoneWallStrength(opacity) * strengths.frame }),
+      ...(paint && { strokeOpacity: paint.strength * strengths.frame }),
       // The floor of a zone that runs is as strong as the stage draws it: said with the run, and taken off with it (./runsOff.ts).
-      ...(run && part.tone === 'fill' && !wall && !frame && { run, ...(isZone && { fillOpacity: floorOpacity(node, true) }) }),
+      ...(run && part.tone === 'fill' && !wall && !frame && { run, ...(isZone && { fillOpacity: floorOpacity({ kind: node.kind, style: { opacity: strengths.floor } }, true) }) }),
     })
   }
 
@@ -491,7 +498,8 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
     stroke,
     strokeWidth,
     opacity: isZone ? 1 : opacity,
-    fillOpacity: isZone ? opacity : 1,
+    fillOpacity: isZone ? strengths.floor : 1,
+    ...(stroke && strengths.frame < 1 && { strokeOpacity: strengths.frame }),
     ...(dash && { dash }),
     ...(radius !== undefined && { radius }),
     // Under a set that draws lines by hand, the outline is the pen's, and so are the lines of the fill (flat/freehand.ts).

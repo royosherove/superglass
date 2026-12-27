@@ -63,7 +63,7 @@ function fillOf(shape: FlatShape, color: Color | null, fillOpacity = shape.fillO
 function outlineOf(shape: FlatShape, m: Mapping): LineProps | undefined {
   if (!shape.stroke) return undefined
   const line: LineProps = { color: hex(shape.stroke), width: linePoints(shape.strokeWidth, m) }
-  const transparency = percent(1 - shape.opacity)
+  const transparency = percent(1 - shape.opacity * (shape.strokeOpacity ?? 1))
   if (transparency) line.transparency = transparency
   return line
 }

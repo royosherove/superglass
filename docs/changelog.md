@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A zone that says how strong its floor and its frame are is saved the way you see it. A saved
+  SVG, PNG, PDF, PowerPoint deck and 3D model file draw the floor as strong as `fillOpacity`
+  says and the frame at the share that `strokeOpacity` says; a frame of 0 is left out of the
+  file.
 - An agent can set how strong the floor and the frame of a zone are drawn. `addShape`, `updateShape`
   and `updateWhere` take `fillOpacity` and `strokeOpacity` in the style of a zone, each a number from
   0 to 1; `null` takes the word off. A number on a shape that is no zone is refused, and so is
@@ -47,7 +51,7 @@
   that runs from one colour into another stays at half strength at the least. A third word,
   `labelOpacity`, is kept and written and not drawn yet. A copy, a paste and a copied style bring
   the three words. No command and no row of the Design tab sets them yet: an agent does, or they
-  are typed into the file. A saved SVG, PDF, deck and 3D model file draw the zone as without the words. An
+  are typed into the file. A saved file draws the zone by them too. An
   older copy of the app keeps the words and draws the zone by its one opacity. A shape that is no
   zone keeps the words and draws nothing by them. A number outside 0 to 1 is held to that bound
   when the file opens.
