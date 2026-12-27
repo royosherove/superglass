@@ -5,7 +5,8 @@
  * of the zone has without the word (its wall, its line, its dashes, dots or brackets, and the tab under its
  * title): 1 is that frame, 0 is no frame. `labelOpacity` is a share of the strength of its title. A share and
  * never a second strength: no word draws a part stronger than a zone without the word draws it. A nought is a
- * word: it is kept and written. This file is the one place that reads the three.
+ * word: it is kept and written. This file is the one place that reads the three, and its hand the one that a
+ * person lays the floor and the frame with.
  */
 
 import type { NodeStyle, ShapeKind } from './types'
@@ -25,6 +26,26 @@ export const ZONE_STRENGTHS_SET = [
 /** A strength as an operation writes it: a number inside the bounds, a minus nought as the nought that a file gives back. Anything else is none. */
 export function zoneStrengthSent(sent: unknown): number | undefined {
   return typeof sent === 'number' && sent >= ZONE_STRENGTH_BOUNDS.least && sent <= ZONE_STRENGTH_BOUNDS.most ? sent + 0 : undefined
+}
+
+/** A word that a hand or an operation sets. */
+export type ZoneStrengthSet = (typeof ZONE_STRENGTHS_SET)[number]['word']
+
+/**
+ * THE HAND THAT LAYS A STRENGTH, OR TAKES IT OFF: the style with that word at the number that was handed, held
+ * to the bounds, a minus nought as the nought. A nought is a word and is kept. Nothing handed takes the word off
+ * and leaves no key behind. What is no finite number lays nothing. The style itself where nothing changes. The
+ * share of the title is no word of this hand.
+ */
+export function withZoneStrength<Style extends Pick<NodeStyle, ZoneStrengthSet>>(style: Style, word: ZoneStrengthSet, strength: number | undefined): Style {
+  if (strength === undefined) {
+    if (!(word in style)) return style
+    const { [word]: _taken, ...rest } = style
+    return rest as Style
+  }
+  if (typeof strength !== 'number' || !Number.isFinite(strength)) return style
+  const held = Math.min(Math.max(strength, ZONE_STRENGTH_BOUNDS.least), ZONE_STRENGTH_BOUNDS.most) + 0
+  return Object.is(style[word], held) ? style : { ...style, [word]: held }
 }
 
 /** A style as far as the strengths of a zone go. */

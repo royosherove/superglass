@@ -557,3 +557,13 @@
   flex: 1 1 0;
   min-width: 0;
 }
+
+/* The two rows that unfold under "Opacity" over zones stand among the rows of their group, with no box of their own. */
+.insp-zone-strengths {
+  display: contents;
+}
+
+.insp-zone-strengths__remove {
+  display: flex;
+  justify-content: flex-end;
+}

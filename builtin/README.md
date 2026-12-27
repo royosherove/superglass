@@ -245,13 +245,19 @@ Then:
    written by hand.
 
 A shape of a cloud pack (`azure`, `cloudflare`, `gcp`) also needs a row or a count typed by hand in each of
-these files: `src/art/signs.json`, `src/art/wears.ts`, `src/art/wears.test.ts`, `src/art/fallback.test.ts`,
-`src/testing/makerPacks.ts`, `src/commands/palette/makerPacksWalks.ts`,
-`src/commands/palette/laterSetsStand.test.ts`, `src/model/makerSets.test.ts`, `src/model/arrivals.test.ts`,
+these files: `src/testing/makerPacks.ts`, `src/commands/palette/makerPacksWalks.ts`,
 `src/api/makerLabelsListed.test.ts` and, where its family is one of the left bar's,
-`src/ui/rail/families.test.ts` and `src/ui/toolHelp/words.test.ts`. In each, find the pack's newest shape and do
-the same for yours. If the shape should come first for a word of its own, add a row with its id and that word
-to `own-words.json` in the pack's folder.
+`src/ui/rail/families.test.ts`. In each, find the pack's newest shape and do the same for yours.
+
+The newest shapes of these packs also added rows to a few more files. Look at what they added and do the same
+where it fits your shape. Three tests keep what people found before the shape came: `src/api/olderLeads.test.ts`
+for an agent's search of the catalogue, `src/ui/rail/aws.test.ts` for the Library and
+`src/api/conceptNamed.offers.test.ts` for a shape's name in an operation. Two check that the shape opens:
+`src/model/makerPacks.test.ts` for a diagram saved with its id, and `src/drawio/azureServiceNames.test.ts` or
+`src/drawio/gcpServiceNames.test.ts` for a draw.io icon of Azure or Google Cloud. If the shape should come
+first only when its whole name or its whole label is typed, add its id to `LEADS_ONLY_TYPED_OUT` in
+`src/model/arrivals.ts`. If the shape should come first for a word of its own, add a row with its id and that
+word to `own-words.json` in the pack's folder.
 
 ### Names and ids
 

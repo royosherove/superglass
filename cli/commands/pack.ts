@@ -1,5 +1,6 @@
 import { lstatSync, statSync } from 'node:fs'
 import path from 'node:path'
+import { heldForPlan } from '../../server/packInstall/heldForPlan'
 import { cardOf, inWorkspace, lookAt } from '../../server/packInstall/look'
 import type { Looked } from '../../server/packInstall/look'
 import { NOT_TRIED, TOP, addressOf, lookAtAddress, namedIn } from '../../server/packInstall/lookAddress'
@@ -26,6 +27,8 @@ import { PACK_FILE, PACK_LIMITS, PACK_ROWS_MOST } from '../../src/extend/packs/m
 import type { PackRow } from '../../src/extend/packs/manifest'
 import { cardMember } from '../../src/extend/packs/memberOnCard'
 import { originSaid } from '../../src/extend/packs/origin'
+import { planMembers } from '../../src/extend/packs/planMembers'
+import type { MemberPlanned } from '../../src/extend/packs/planMembers'
 import { readPackAddresses, sourceSaid } from '../../src/extend/packs/source'
 import type { AddressRule } from '../../src/extend/packs/source'
 import { kindsWithRow } from '../../src/extend/ways'
@@ -186,8 +189,23 @@ function notFilesSaid({ links, others }: NonNullable<MembersOfPack['notFiles']> 
   return [...(links > 0 ? [MEMBER_LEFT.links(links)] : []), ...(others > 0 ? [MEMBER_LEFT.notPlain(others)] : [])]
 }
 
-/** The card of a pack as an install shows it: with the views and rules that the look read of its folder of extensions, where it read them. */
-const cardShown = ({ card, members }: Pick<ShownPack, 'card' | 'members'>): PackCard => (members ? { ...card, extensions: members.map(({ member }) => cardMember(member)) } : card)
+/**
+ * The card of a pack as an install shows it: with the views and rules that the look read of its folder of
+ * extensions, where it read them, each with what the workspace keeps under its id where the plan was asked.
+ */
+const cardShown = ({ card, members }: Pick<ShownPack, 'card' | 'members'>, planned?: readonly MemberPlanned[]): PackCard => (members ? { ...card, extensions: members.map(({ member }, at) => cardMember(member, planned?.[at])) } : card)
+
+/**
+ * What an install would do with the views and rules of each pack that has one, by what the workspace holds
+ * today. The shelf of the workspace is asked once, and not at all where no pack has a member. Nothing is
+ * added, so the plan is asked with no replace, whatever the line says.
+ */
+async function membersPlanned(workspace: string, packs: readonly ShownPack[]): Promise<Map<ShownPack, MemberPlanned[]>> {
+  const withMembers = packs.flatMap((pack) => (pack.members && pack.members.length > 0 ? [{ pack, members: pack.members.map(({ member }) => member) }] : []))
+  if (withMembers.length === 0) return new Map()
+  const { listing, read } = await heldForPlan(workspace, withMembers.flatMap(({ members }) => members.map((member) => member.extension.id)))
+  return new Map(withMembers.map(({ pack, members }) => [pack, planMembers(members, listing, read, false)]))
+}
 
 /** How many lines of these cards say that something was left out. */
 const leftOutIn = (cards: readonly PackCard[]): number => cards.reduce((sum, card) => sum + card.left.length, 0)
@@ -466,6 +484,7 @@ async function install(ctx: Context, args: Parsed, words: readonly string[]): Pr
   const parts = source.parts.map((part) => ({ ...part, look: { ...part.look, packs: part.look.packs.map((pack) => landing.get(pack) ?? pack) } }))
   const packs = [...landing.values()]
   const into = path.join(workspace, PACKS_FOLDER)
+  const membersDo = await membersPlanned(workspace, packs)
   const plan = planInstall(workspace, packs)
   if ('refused' in plan) throw new CliError(plan.refused, EXIT.refused)
 
@@ -483,7 +502,7 @@ async function install(ctx: Context, args: Parsed, words: readonly string[]): Pr
   // The files that an install of a pack writes are those that the writer is handed; none of a pack that is not written.
   const written = new Map(offered.map(({ pack }) => [pack, pack.files.length]))
   const answer = (asked: 'yes' | 'no' | 'no-terminal' | 'dry-run', last: readonly string[], exit: Outcome['exit']): Outcome => ({
-    json: { ...source.from, folder: into, asked, said, packs: packs.map((pack, at) => ({ ...cardShown(pack), ...does[at], files: written.get(pack) ?? 0 })), installed, replaced, notInstalled, originNotKept },
+    json: { ...source.from, folder: into, asked, said, packs: packs.map((pack, at) => ({ ...cardShown(pack, membersDo.get(pack)), ...does[at], files: written.get(pack) ?? 0 })), installed, replaced, notInstalled, originNotKept },
     text: last.join('\n'),
     exit,
   })
@@ -493,7 +512,7 @@ async function install(ctx: Context, args: Parsed, words: readonly string[]): Pr
     const files = written.get(pack)
     // The packs that come with the app are read only where a pack is written.
     const own = files === undefined ? undefined : packOfTheApp(pack.row.id)
-    const [head, ...under] = cardLinesToInstall(cardShown(pack))
+    const [head, ...under] = cardLinesToInstall(cardShown(pack, membersDo.get(pack)))
     const number = numbered && files !== undefined ? `${numberSaid(offered.findIndex((offer) => offer.pack === pack))}. ` : ''
     return [`${number}${head}`, ...under, ...planned.map((line) => `  ${line}`), ...(files === undefined ? [] : [`  ${INSTALL_SAYS.writes(files, pack.row.id)}`]), ...(own === undefined ? [] : [`  ${INSTALL_SAYS.besideOwn(own)}`])]
   }

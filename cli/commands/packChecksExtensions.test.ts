@@ -7,7 +7,7 @@ import type { Laid } from '../../server/packInstall/testing/laid'
 import { listPacks } from '../../server/packs'
 import { LEFT_SAYS, MEMBER_LEFT } from '../../src/extend/packs/leftSays'
 import { PACK_FILE, PACK_LIMITS } from '../../src/extend/packs/manifest'
-import { checkedFirst, firings, NOT_ADDED_FIRST, RULE_ALSO, RULE_SAYS, VIEW_SAYS } from '../../src/extend/packs/testing/potteryMembers'
+import { checkedFirst, firings, IN_WORKSPACE_FIRST, NOT_ADDED_FIRST, NOTHING_KEPT, RULE_ALSO, RULE_SAYS, VIEW_SAYS } from '../../src/extend/packs/testing/potteryMembers'
 import { fileEndsRead } from '../../src/model/fileEnds'
 import { markWritten } from '../../src/model/formatMarks'
 import { NAME } from '../../src/name.mjs'
@@ -225,14 +225,15 @@ describe('the doors that open no file of a pack\'s extensions', () => {
     expect((await ranCounting(['check', path.join(workspace, 'packs', 'pottery')])).openedOfExtensions).toHaveLength(3)
   })
 
-  it('the list before an install says the lines of the check, opens one file for each that counts, and the install writes no file of the folder into the workspace', async () => {
+  it('the list before an install says the lines of the check with what the workspace keeps, opens one file for each that counts, and the install writes no file of the folder into the workspace', async () => {
     const workspace = fresh('ws')
+    const kept = `${IN_WORKSPACE_FIRST} ${NOTHING_KEPT}`
     const from = pack(path.join(fresh('from'), 'pottery'))
     const dry = await ranCounting(['install', from, '--dir', workspace, '--dry-run'])
-    expect(dry.out.filter((line) => line.includes('extension') || line.includes('x-'))).toEqual([RULE_LINE, VIEW_LINE, REFUSED_LINE, COUNT_LINE])
+    expect(dry.out.filter((line) => line.includes('extension') || line.includes('x-'))).toEqual([`${RULE_LINE} ${kept}`, `${VIEW_LINE} ${kept}`, REFUSED_LINE, COUNT_LINE])
     expect(fs.readdirSync(workspace)).toEqual([])
     const installed = await ranCounting(['install', from, '--dir', workspace, '--yes'])
-    expect(installed.out.filter((line) => line.includes('extension') || line.includes('x-'))).toEqual([RULE_LINE, VIEW_LINE, REFUSED_LINE, COUNT_LINE])
+    expect(installed.out.filter((line) => line.includes('extension') || line.includes('x-'))).toEqual([`${RULE_LINE} ${kept}`, `${VIEW_LINE} ${kept}`, REFUSED_LINE, COUNT_LINE])
     // A file that the door refuses never refuses the pack and never turns the exit code of an install.
     expect([dry.openedOfExtensions.length, installed.openedOfExtensions.length, dry.code, installed.code]).toEqual([3, 3, EXIT.ok, EXIT.ok])
     const [listed] = jsonOf(await ran(['install', from, '--dir', workspace, '--dry-run', '--json'])).packs

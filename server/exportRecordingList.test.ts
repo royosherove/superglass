@@ -178,6 +178,7 @@ describe('every export of before is answered as before', () => {
     'movie gif': '400: This movie is longer than a GIF can be (1 minute). Steps 1 to 7 fit. Export it as MP4 or WebM, or make a shorter movie.',
     'movie png': '503: A png export is rendered by the web app, which has not been built yet. Run "npm run build" and try again.',
     'document md': 'AI software factory - design document.md (text/markdown, node)',
+    'definition yaml': '400: This drawing holds no slot. The shapes of "Abstract bindings" are slots.',
   }
 
   const outcome = async (made: ExporterOptions, what: ExportWhat, format: ExportFormat): Promise<string> => {

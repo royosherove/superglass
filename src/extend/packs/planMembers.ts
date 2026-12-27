@@ -1,8 +1,10 @@
 import { EXTENSION_LIMITS, isExtensionId, isRecord } from '../format'
 import type { Extension } from '../format'
 import { CARD_SAYS, lettersAlone, looksAlike } from './card'
+import { drawnAsLatin } from './drawnAsLatin'
 import { PACK_LIMITS } from './manifest'
 import type { PackMember } from './packExtensions'
+import { onADisk } from './packPath'
 
 /**
  * What an install of a pack does with each view and rule that the pack brings: added, changed, nothing because
@@ -33,12 +35,13 @@ export interface MemberPlanned {
 /** Why a member is left. Fixed words: no sentence says a name, an id or a word of a pack or of what stands. */
 export const PLAN_SAYS = {
   shipsName: 'The app ships one under this name, and a pack adds nothing under a name that ships.',
+  shipsNameDrawn: 'Its name reads as the name of one that the app ships, written in other letters, and a pack adds nothing under such a name.',
   shipsId: 'The app ships one under this id, and a pack adds nothing under an id that ships.',
-  unread: 'A file that the app does not read is kept under this id: mend that file or move it away, then install again.',
+  unread: 'A file that the app does not read is kept under this id.',
   otherKind: 'An extension of another kind is kept under this id, and an extension keeps its kind: take that one out first.',
   takenOut: 'One of this id was taken out and can still be put back: adding this one would end that.',
-  added: 'One of this id is added already: it is changed only where the install is told to replace.',
-  offered: 'One of this id is offered already and not added: it is changed only where the install is told to replace.',
+  added: 'One of this id is added already and differs from this one.',
+  offered: 'One of this id is offered and not added.',
   full: `The workspace would hold more than ${EXTENSION_LIMITS.extensions} extensions, the most there can be: take one out first.`,
   second: 'A member before it in this pack has the same id.',
   pastTheMost: `A pack brings ${PACK_LIMITS.extensionFiles} extensions at the most, and this one comes after them.`,
@@ -49,13 +52,42 @@ export const PLAN_SAYS = {
 /** What stands under an id: null for a file that the door does not read, else its kind and whether a person added it. */
 type Stands = { kind: string; accepted: boolean } | null
 
+/**
+ * Ids as they are written, and each beside it in the form in which a disk compares names (`onADisk`): a disk
+ * may hold two names as one file, so an id that differs from a kept one by its capitals alone is no free id.
+ */
+class IdsKept {
+  private readonly written = new Set<string>()
+  /** How many of the written ids have each form. */
+  private readonly forms = new Map<string, number>()
+
+  keep(id: string): void {
+    if (this.written.has(id)) return
+    this.written.add(id)
+    const form = onADisk(id)
+    this.forms.set(form, (this.forms.get(form) ?? 0) + 1)
+  }
+
+  /** Whether an id is kept, as it is written or as a disk compares names. */
+  meets(id: string): boolean {
+    return this.forms.has(onADisk(id))
+  }
+
+  /** Whether an id is kept that a disk compares as this one and that is written otherwise. */
+  meetsWrittenOtherwise(id: string): boolean {
+    return (this.forms.get(onADisk(id)) ?? 0) > (this.written.has(id) ? 1 : 0)
+  }
+}
+
 /** What the workspace holds, as the plan asks it: each list of the listing walked once. */
 interface Workspace {
   /** The names of what ships, in their one form (`lettersAlone`). */
   shippedNames: ReadonlySet<string>
-  shippedIds: ReadonlySet<string>
+  shippedIds: IdsKept
   stands: ReadonlyMap<string, Stands>
-  takenOut: ReadonlySet<string>
+  /** The ids of every row of what stands. */
+  rows: IdsKept
+  takenOut: IdsKept
   /** How many of what stands passed the door: what the shelf counts against its most. */
   passed: number
 }
@@ -64,16 +96,18 @@ interface Workspace {
 function workspaceOf(listing: unknown): Workspace | null {
   if (!isRecord(listing) || !Array.isArray(listing.builtIn) || !Array.isArray(listing.extensions) || !Array.isArray(listing.takenOut)) return null
   const shippedNames = new Set<string>()
-  const shippedIds = new Set<string>()
+  const shippedIds = new IdsKept()
   for (const member of listing.builtIn as unknown[]) {
     if (!isRecord(member) || typeof member.id !== 'string' || typeof member.name !== 'string') return null
-    shippedIds.add(member.id)
+    shippedIds.keep(member.id)
     shippedNames.add(lettersAlone(member.name))
   }
   const stands = new Map<string, Stands>()
+  const rows = new IdsKept()
   let passed = 0
   for (const row of listing.extensions as unknown[]) {
     if (!isRecord(row) || typeof row.id !== 'string' || stands.has(row.id)) return null
+    rows.keep(row.id)
     if (row.kind === null) {
       stands.set(row.id, null)
       continue
@@ -83,12 +117,12 @@ function workspaceOf(listing: unknown): Workspace | null {
     // A row that says a fault beside its kind is no row of a listing: the file is not written over on that doubt.
     stands.set(row.id, row.fault === undefined ? { kind: row.kind, accepted: row.accepted } : null)
   }
-  const takenOut = new Set<string>()
+  const takenOut = new IdsKept()
   for (const gone of listing.takenOut as unknown[]) {
     if (!isRecord(gone) || typeof gone.id !== 'string') return null
-    takenOut.add(gone.id)
+    takenOut.keep(gone.id)
   }
-  return { shippedNames, shippedIds, stands, takenOut, passed }
+  return { shippedNames, shippedIds, stands, rows, takenOut, passed }
 }
 
 /** What the port read, by the id that each says of itself. What says no id is passed over, and an id that was read twice has no read. */
@@ -154,6 +188,14 @@ function madeByTheDoor(member: unknown): Extension | null {
  * the id of something that ships; an id kept as a file that the door does not read; as another kind; an id that
  * was taken out. Then: the same as what stands added: `same`; an id that stands: `change` with `replace`, else
  * left; a new id past the most of a workspace, with what this plan adds before it: left; else `add`.
+ *
+ * A name is that of something that ships by its letters and digits alone (`lettersAlone`), and also where it
+ * only draws as one: with each letter of another script turned to the Latin letter that it draws as
+ * (`drawnAsLatin`), under a sentence of its own.
+ *
+ * An id is met as it is written and as a disk compares names (`onADisk`): one that ships or was taken out under
+ * other capitals is that id, and a row under other capitals is a file that is not read, whatever the row says,
+ * since what lies under that name is not written over on a doubt.
  */
 export function planMembers(members: readonly PackMember[], listing: unknown, read: unknown, replace: boolean): MemberPlanned[] {
   const workspace = workspaceOf(listing)
@@ -173,11 +215,12 @@ export function planMembers(members: readonly PackMember[], listing: unknown, re
     if (planned.has(id)) return left(PLAN_SAYS.second)
     planned.add(id)
     if (workspace.shippedNames.has(lettersAlone(name))) return left(PLAN_SAYS.shipsName)
-    if (workspace.shippedIds.has(id)) return left(PLAN_SAYS.shipsId)
+    if (workspace.shippedNames.has(lettersAlone(drawnAsLatin(name)))) return left(PLAN_SAYS.shipsNameDrawn)
+    if (workspace.shippedIds.meets(id)) return left(PLAN_SAYS.shipsId)
     const stands = workspace.stands.get(id)
-    if (stands === null) return left(PLAN_SAYS.unread)
+    if (stands === null || workspace.rows.meetsWrittenOtherwise(id)) return left(PLAN_SAYS.unread)
     if (stands && stands.kind !== kind) return left(PLAN_SAYS.otherKind)
-    if (workspace.takenOut.has(id)) return left(PLAN_SAYS.takenOut)
+    if (workspace.takenOut.meets(id)) return left(PLAN_SAYS.takenOut)
     if (stands) {
       if (stands.accepted && sameAsRead(made, reads.get(id))) return { id, does: 'same', ...note }
       return replace === true ? { id, does: 'change', ...note } : left(stands.accepted ? PLAN_SAYS.added : PLAN_SAYS.offered)

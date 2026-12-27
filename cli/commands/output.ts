@@ -40,10 +40,17 @@ import { isNone, WORK_WORDS, workNamed } from './view'
 const FORMATS = Object.keys(EXPORT_FORMATS) as ExportFormat[]
 const WHATS = Object.keys(EXPORT_WHATS) as ExportWhat[]
 
-/** `.jpg` and `.jpeg` both mean JPEG; `.superglass.json` and `.json` both mean the document. */
+/** The last two words as one, "a or b": a list of the help then reads "x, y, a or b". */
+const lastTwoJoined = (words: readonly string[]): string[] => [...words.slice(0, -2), words.slice(-2).join(' or ')]
+
+/** The keys of a table in a row of the help, on lines under the column of the row's words. */
+const listedInRow = (words: readonly string[]): string => wrapped(lastTwoJoined(words), 25, 100).trimStart()
+
+/** `.jpg` and `.jpeg` both mean JPEG; `.yml` and `.yaml` both mean the definition file; `.superglass.json` and `.json` both mean the document. */
 export function formatFromFile(file: string): ExportFormat | undefined {
   const extension = path.extname(file).slice(1).toLowerCase()
   if (extension === 'jpg') return 'jpeg'
+  if (extension === 'yml') return 'yaml'
   return isExportFormat(extension) ? extension : undefined
 }
 
@@ -129,6 +136,9 @@ export function exportOptions(args: Parsed, command: string): ExportRequestOptio
  * it takes the titles of a deck, the name of a recording and what its film shows. A script has a flag in `export`
  * alone.
  */
+/** The formats that are of no diagram, each with what a person types in its place. */
+const NOT_OF_THE_DIAGRAM: Partial<Record<ExportFormat, string>> = { md: '--what story --format md', yaml: '--what definition --format yaml' }
+
 /** What the film of a kept recording shows where it is asked: three options of an export, typed by their keys. */
 const SHOWN_IN_THE_FILM = ['pointer', 'canvasTools', 'labels']
 
@@ -319,8 +329,8 @@ const SCRIPT_ROW = optionRow(
 const exportCommand: Command = {
   name: 'export',
   group: 'Output',
-  summary: 'export to svg, pptx, pdf, png, jpeg, webp, gif, mp4, webm, glb, json or md',
-  usage: `${NAME.command} export <diagram> --format <format> --out <file> [--what diagram|story|results|trace|factory|bottleneck|movie|document|recording|open-factory] [--scenario <name>] [options]`,
+  summary: `export to ${lastTwoJoined(FORMATS).join(', ')}`,
+  usage: `${NAME.command} export <diagram> --format <format> --out <file> [--what ${[...WHATS, KEPT_FOLDER.what].join('|')}] [--scenario <name>] [options]`,
   help: `Renders the diagram to a file; or, with --what, the story of a scenario, the results of its run, the trace
 of a piece of work, the factory as text, the bottleneck of its load, the design document as text, the
 list of the recordings that the server keeps of the drawing, or one of those recordings as a film.
@@ -328,12 +338,13 @@ list of the recordings that the server keeps of the drawing, or one of those rec
   json, svg, pptx                  made directly, in Node: no browser needed
   md                               Markdown, with --what story, results, trace, factory, bottleneck,
                                    document or recording: written directly, no browser needed
+  yaml                             the definition file, with --what definition: written directly
   pdf, png, jpeg, webp             rendered by the web app in headless Chromium: what the export dialog gives.
   gif, mp4, webm, glb              Needs the app built ("npm run build") and Chromium
                                    ("${NAME.command} doctor" gives the line that adds it). A PowerPoint
                                    with --include-view and the slides of a story are rendered this way too.
 
-  --what diagram                   the diagram (the default): every format but md
+  --what diagram                   the diagram (the default): every format but md and yaml
   --what story                     the scenario told step by step: mp4, webm, gif, pptx, pdf, md
   --what results                   the run of its load: png, mp4, md
   --what trace                     what happened to one piece of work (--work), or one line for each: md
@@ -360,15 +371,16 @@ list of the recordings that the server keeps of the drawing, or one of those rec
   --what document                  the design document of the whole drawing, its text alone: every scenario
                                    (eight at the most), each run as the document runs it; no other
                                    option goes with it: md
+  --what definition                the drawing as a definition file: what each slot needs, and no
+                                   product; no other option goes with it: yaml
 
 Arguments
 ${DIAGRAM_ARGUMENT}
 
 Options
-  --format <format>      json, svg, pptx, pdf, png, jpeg, webp, gif, mp4, webm, glb or md
+  --format <format>      ${listedInRow(FORMATS)}
                          (default: from the extension of --out)
-  --what <what>          diagram (default), story, results, trace, factory, bottleneck, movie, document
-                         or recording
+  --what <what>          ${listedInRow(WHATS.map((what) => (what === 'diagram' ? 'diagram (default)' : what)))}
 ${RUN_HELP}
   -o, --out <file>       where to write it, replacing a file that is there (default: a new file
                          with the diagram's name in the current folder);
@@ -423,6 +435,7 @@ Examples
   ${NAME.command} export review-bottleneck --what bottleneck --scenario "One pull request in a busy week" --format md --out bottleneck.md
   ${NAME.command} export ticket-line --what movie --movie "Launch film" --out launch.mp4
   ${NAME.command} export ticket-line --what document --format md --out design.md
+  ${NAME.command} export one-station --what definition --out one-station.definition.yaml
   ${NAME.command} export ticket-line --what recording --format md --out -
   ${NAME.command} export ticket-line --what recording --option take=3f9a1c07b2d84e65a0c1f7d29e4b8a36 --out film.mp4
   ${NAME.command} export ticket-line --what recording --script tour.json --out tour.mp4`,
@@ -455,7 +468,8 @@ Examples
     // What is exported, and whether it has that format (the table of the export dialog): a usage error lists the formats there are.
     const what = oneOf(text(args, 'what'), '--what', WHATS) ?? (typeof options.what === 'string' && WHATS.includes(options.what) ? options.what : 'diagram')
     if (!EXPORT_WHATS[what].formats.includes(format)) {
-      throw new UsageError(what === 'diagram' && format === 'md' ? `${notExportedAs(what, format)} As in: --what story --format md.` : `--what ${what}: ${notExportedAs(what, format)}`, 'export')
+      const typedInstead = what === 'diagram' ? NOT_OF_THE_DIAGRAM[format] : undefined
+      throw new UsageError(typedInstead === undefined ? `--what ${what}: ${notExportedAs(what, format)}` : `${notExportedAs(what, format)} As in: ${typedInstead}.`, 'export')
     }
     if (what !== 'diagram') options.what = what
     const [script, ...again] = list(args, 'script')

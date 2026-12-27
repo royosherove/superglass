@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { EXTENSION_FORMAT, EXTENSION_LIMITS, EXTENSION_VERSION } from '../format'
 import type { Extension } from '../format'
+import { registerBuiltInKinds } from '../builtInKinds'
+import { kinds } from '../kinds'
 import { CARD_SAYS } from './card'
+import { LETTERS_DRAWN_AS_LATIN } from './drawnAsLatin'
 import { PACK_LIMITS } from './manifest'
 import type { PackMember } from './packExtensions'
 import { PLAN_SAYS, planMembers } from './planMembers'
@@ -311,5 +314,85 @@ describe('the plan of what an install does with each view and rule of a pack', (
       for (const one of plan) expect(one.why === undefined || reasons.includes(one.why)).toBe(true)
       expect(new Set(does(plan))).toEqual(new Set(replace ? ['add', 'change', 'left'] : ['add', 'left']))
     }
+  })
+})
+
+describe('the plan, where the workspace holds the id of a member as a disk compares names', () => {
+  const KILN = 'x-kiln'
+  const CAPITALS = 'X-KILN'
+  const ships = (id: string): Row => ({ builtIn: [...SHIPS, { kind: 'view', id, name: 'Glaze times' }] })
+
+  it.each<[string, Row, string]>([
+    ['a file that is not read', { extensions: [faultRow(CAPITALS)] }, PLAN_SAYS.unread],
+    ['one of its own kind that stands added', { extensions: [row(CAPITALS)] }, PLAN_SAYS.unread],
+    ['one of another kind', { extensions: [row(CAPITALS, { kind: 'rule' })] }, PLAN_SAYS.unread],
+    ['one that was taken out', { takenOut: [gone(CAPITALS)] }, PLAN_SAYS.takenOut],
+    ['one that ships', ships(CAPITALS), PLAN_SAYS.shipsId],
+  ])('leaves a member whose id is that of %s written in capitals, with replace and without', (_what, over, why) => {
+    for (const replace of EITHER) expect(planMembers([member(KILN)], listing(over), [kept(CAPITALS)], replace)).toStrictEqual([left(KILN, why)])
+  })
+
+  it('reads a listing that holds one id in capitals and in small letters, and leaves the member of that id', () => {
+    const both = listing({ extensions: [row(KILN), faultRow(CAPITALS)] })
+    for (const replace of EITHER) expect(planMembers([member(KILN), member('x-new')], both, [kept(KILN)], replace)).toStrictEqual([left(KILN, PLAN_SAYS.unread), { id: 'x-new', does: 'add' }])
+  })
+
+  it('holds a letter that a disk writes another way as the same letter', () => {
+    const longS = `x-${mark(0x17f)}till`
+    expect(planMembers([member('x-still')], listing({ extensions: [faultRow(longS)] }), [], false)).toStrictEqual([left('x-still', PLAN_SAYS.unread)])
+    expect(planMembers([member('x-still')], listing({ takenOut: [gone(longS)] }), [], true)).toStrictEqual([left('x-still', PLAN_SAYS.takenOut)])
+  })
+
+  it('says the first rule that holds: an id that ships, then a row, then what was taken out', () => {
+    expect(planMembers([member(KILN)], listing({ ...ships(CAPITALS), extensions: [faultRow(CAPITALS)], takenOut: [gone(CAPITALS)] }), [], false)).toStrictEqual([left(KILN, PLAN_SAYS.shipsId)])
+    expect(planMembers([member(KILN)], listing({ extensions: [faultRow(CAPITALS)], takenOut: [gone(CAPITALS)] }), [], false)).toStrictEqual([left(KILN, PLAN_SAYS.unread)])
+    expect(planMembers([member(KILN)], listing({ extensions: [row(KILN)], takenOut: [gone(CAPITALS)] }), [kept(KILN)], false)).toStrictEqual([left(KILN, PLAN_SAYS.takenOut)])
+  })
+
+  it('takes an id that is written the same as the member alone as today: the same one stands', () => {
+    expect(planMembers([member(KILN)], listing({ extensions: [row(KILN), row('x-kilns')] }), [kept(KILN)], false)).toStrictEqual([{ id: KILN, does: 'same' }])
+  })
+})
+
+describe('the plan, where the name of a member only draws as a name that ships', () => {
+  const written = (numbers: readonly number[]): string => numbers.map(mark).join('')
+  /** "Story" in letters of Cyrillic alone, "Build" in letters of Cyrillic and of Armenian, and "Build" in capitals of both. */
+  const STORY = written([0x405, 0x442, 0x43e, 0x433, 0x443])
+  const BUILD = written([0x412, 0x57d, 0x456, 0x4cf, 0x501])
+  const BUILD_IN_CAPITALS = written([0x412, 0x54d, 0x406, 0x53c, 0x500])
+  const drawn = (id: string): MemberPlanned => left(id, PLAN_SAYS.shipsNameDrawn)
+
+  it.each<[string, string]>([
+    ['letters of Cyrillic alone', STORY],
+    ['letters of two other scripts', BUILD],
+    ['capitals of two other scripts', BUILD_IN_CAPITALS],
+  ])('leaves a member whose name is written in %s, with a sentence of its own and no note, with replace and without', (_what, name) => {
+    for (const replace of EITHER) expect(planMembers([member('x-a', { name })], listing(), [], replace)).toStrictEqual([drawn('x-a')])
+  })
+
+  it('leaves a name that mixes one Latin letter with them, and says the note of the card too', () => {
+    const mixed = `B${written([0x57d, 0x456, 0x4cf, 0x501])}`
+    for (const replace of EITHER) expect(planMembers([member('x-a', { name: mixed })], listing(), [], replace)).toStrictEqual([{ ...drawn('x-a'), note: CARD_SAYS.lookAlike }])
+  })
+
+  it('leaves every name that the app ships, written in the letters of the table', () => {
+    registerBuiltInKinds()
+    const builtIn = kinds().flatMap((kind) => kind.builtIn().map(({ id, name }) => ({ kind: kind.id, id, name })))
+    const inOtherLetters = new Map(LETTERS_DRAWN_AS_LATIN.map(([number, latin]) => [latin, mark(number)]))
+    const names = builtIn.map(({ name }) => [...name.toLowerCase()].map((letter) => inOtherLetters.get(letter) ?? letter).join(''))
+    expect(names.length).toBeGreaterThan(3)
+    for (const name of names) expect(planMembers([member('x-a', { name })], listing({ builtIn }), [], false)).toMatchObject([drawn('x-a')])
+  })
+
+  it('keeps the sentence of today for a name that meets one that ships by the letters of today', () => {
+    expect(planMembers([member('x-a', { name: wide('Build') }), member('x-b', { name: 'b-u-i-l-d' })], listing(), [], false)).toMatchObject([left('x-a', PLAN_SAYS.shipsName), left('x-b', PLAN_SAYS.shipsName)])
+  })
+
+  it.each<[string, readonly number[]]>([
+    ['Cyrillic', [0x420, 0x430, 0x441, 0x445, 0x43e, 0x434, 0x44b]],
+    ['Greek', [0x39a, 0x3cc, 0x3c3, 0x3c4, 0x3bf, 0x3c2]],
+    ['Armenian', [0x53e, 0x561, 0x56d, 0x57d, 0x565, 0x580]],
+  ])('adds a member under a true word of %s that draws as no name that ships, with no note', (_script, numbers) => {
+    expect(planMembers([member('x-a', { name: written(numbers) })], listing(), [], false)).toStrictEqual([{ id: 'x-a', does: 'add' }])
   })
 })

@@ -35,3 +35,7 @@ export const RULE_SAYS = 'It adds a rule to Build\'s list "To fix", under "Worth
 export const RULE_ALSO = 'It checks every drawing of the workspace.'
 /** The first words of what a card says of a member of a pack: that it is not added, before what it does once it is. */
 export const NOT_ADDED_FIRST = 'In this pack, not added. Once you add it:'
+/** What a card says of a member where the plan of an install was asked: the first words, then what the workspace keeps under its id. */
+export const IN_WORKSPACE_FIRST = 'In this workspace today:'
+export const NOTHING_KEPT = 'Nothing is kept under this id.'
+export const SAME_ADDED = 'The same one is added.'

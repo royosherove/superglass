@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import { drawableConcepts, signOf } from '../art/grammar'
+import { cloudMakers } from '../model/cloudMakers'
 import { CONCEPTS, conceptById } from '../model/defaults'
 import * as PRODUCTS from '../model/productShapes'
 import { shippedPacks } from '../packs/shipped'
@@ -91,6 +92,15 @@ async function tableWith(draft: Draft): Promise<typeof PRODUCTS> {
   layIn(draft)
   return import('../model/productShapes')
 }
+
+/** The line of the rule hand that names the files in which the newest shapes of a cloud pack typed rows: those of every cloud pack and that of the pack. */
+function newestLine(pack: string): string {
+  const files = TURNED.newest.filter((row) => !('pack' in row) || row.pack === pack).map(({ file, holds }) => `${file} (${holds})`)
+  return `hand: the newest shapes of the pack typed rows in ${files.length} more files, and none of these rows is asked of every shape: ${files.join(', ')}: in each, see what the newest shape of the pack typed.`
+}
+
+/** The line of the rule sign for a draft of a cloud pack whose file names no sign that the app draws. */
+const CLOUD_SIGN = 'sign: a shape of a pack of a cloud maker names in its own file a sign that the app draws and that no other shape of the three packs wears.'
 
 /** The lines of one rule. */
 const of = (lines: readonly string[], rule: string): string[] => lines.filter((line) => line.startsWith(`${rule}: `))
@@ -219,27 +229,75 @@ describe('what a draft of a shape owes', () => {
     expect(of(outside, 'hand').join(' ')).not.toContain('docs/extensions.md')
   })
 
-  it('names for a shape of a pack of a cloud maker every file in which a hand types a row or a count, and two more where its family is one of the left bar\'s', () => {
+  it('names for a shape of a pack of a cloud maker every file in which a hand types a row or a count, one more where its family is one of the left bar\'s, and last the files in which the newest shapes of the pack typed rows', () => {
     const cloud = `hand: a shape of a pack of a cloud maker needs a row or a count typed in each of ${TURNED.cloud.length} files: ${TURNED.cloud.join(', ')}: in each, find the newest shape of the pack and do the same.`
-    expect(of(said(draftOf(TIDE_TABLE)), 'hand')).toEqual([cloud])
-    expect(of(said(draftOf(MOAT, { glyph: 'tornado' })), 'hand').slice(1)).toEqual([cloud, `hand: its family Access and safety is one of the left bar's: a count is typed in ${TURNED.bar.join(' and ')} too.`])
+    expect(of(said(draftOf(TIDE_TABLE)), 'hand')).toEqual([cloud, newestLine('gcp')])
+    expect(of(said(draftOf(MOAT, { glyph: 'tornado' })), 'hand').slice(1)).toEqual([cloud, `hand: its family Access and safety is one of the left bar's: a count is typed in ${TURNED.bar.join(' and ')} too.`, newestLine('gcp')])
     const elsewhere = said({ ...draftOf(TIDE_TABLE), pack: 'architecture' })
     expect(of(elsewhere, 'made')[0]).toContain('builtin/architecture/README.md')
     expect(of(elsewhere, 'hand')).toEqual([])
   })
 
-  it('names those files as the page of the packs names them under its steps: the same paths in the same order, the two of the left bar after the words that say so', () => {
+  it('names three files for every shape of a cloud pack and one more where its family is one of the left bar\'s: a file that counts the shapes of a pack from its folder is none of them', () => {
+    const pathsIn = (line: string): string[] => [...line.matchAll(/src\/\S+?\.(?:ts|json)/g)].map(([path]) => path)
+    const [, cloud, bar] = of(said(draftOf(MOAT, { glyph: 'tornado' })), 'hand')
+    expect([pathsIn(cloud), pathsIn(bar)]).toEqual([TURNED.cloud, TURNED.bar])
+    expect([pathsIn(cloud).length, pathsIn(bar).length]).toEqual([3, 1])
+    expect(bar).toBe(`hand: its family Access and safety is one of the left bar's: a count is typed in ${TURNED.bar[0]} too.`)
+  })
+
+  it('names no file of the art for a shape of a cloud pack that names a sign which the app draws', () => {
+    const [free] = freeSigns()
+    const hand = of(said(draftOf(TIDE_TABLE, { glyph: free })), 'hand')
+    expect(hand).toHaveLength(2)
+    expect(hand.join(' ')).not.toContain('src/art/')
+  })
+
+  it('names the files of the newest shapes in one line, each once, with the file of draw.io of the pack of the draft: one for Azure, one for Google Cloud, none for Cloudflare', () => {
+    const drawio = (line: string): string[] => [...line.matchAll(/src\/drawio\/\S+\.ts/g)].map(([path]) => path)
+    const lineOf = (pack: string): string => of(said({ ...draftOf(TIDE_TABLE), pack }), 'hand').at(-1) ?? ''
+    for (const pack of ['gcp', 'azure', 'cloudflare']) expect(lineOf(pack), pack).toBe(newestLine(pack))
+    expect(['gcp', 'azure', 'cloudflare'].map((pack) => drawio(lineOf(pack)))).toEqual([['src/drawio/gcpServiceNames.test.ts'], ['src/drawio/azureServiceNames.test.ts'], []])
+    const paths = [...lineOf('gcp').matchAll(/src\/\S+\.ts/g)].map(([path]) => path)
+    expect(paths).toHaveLength(6)
+    expect(new Set(paths).size).toBe(paths.length)
+    // One file is for a ruling of a person: the line says for which shape.
+    expect(lineOf('gcp')).toContain('src/model/arrivals.ts (its id, only for a shape that is to lead only where its whole name or its whole label is typed: a ruling of a person)')
+  })
+
+  it('names as files of the newest shapes files that each name a shape of a cloud pack by its id, the file of draw.io one of its own pack', () => {
+    for (const row of TURNED.newest) {
+      const text = readFileSync(`${ROOT}${row.file}`, 'utf8')
+      const ids = cloudMakers().filter((pack) => !('pack' in row) || pack.id === row.pack).flatMap((pack) => pack.shapes.map((shape) => shape.id))
+      expect(ids.length, row.file).toBeGreaterThan(0)
+      expect(ids.some((id) => text.includes(`'${id}'`)), row.file).toBe(true)
+    }
+  })
+
+  it('says last of the sign, for a shape of a cloud pack whose file names no sign that the app draws, what such a shape names in its file; nothing more for a sign that the app draws or for another pack', () => {
+    const signs = (draft: Draft): string[] => of(said(draft), 'sign')
+    for (const lines of [signs(draftOf(ROPE_BRIDGE)), signs(draftOf(KEY_LEDGER, { glyph: 'fingerprint' })), signs(draftOf(KEY_LEDGER, { glyph: 'custom:made-up-key-ring' }))]) {
+      expect(lines.at(-1)).toBe(CLOUD_SIGN)
+      expect(lines.filter((line) => line === CLOUD_SIGN)).toHaveLength(1)
+    }
+    const [free] = freeSigns()
+    expect(signs(draftOf(ROPE_BRIDGE, { glyph: free }))).not.toContain(CLOUD_SIGN)
+    expect(signs({ ...draftOf(ROPE_BRIDGE), pack: 'architecture' })).not.toContain(CLOUD_SIGN)
+  })
+
+  it('names those files as the page of the packs names them under its steps: list by list and in the order of each list, those of the left bar after the words that say so, and no file of the art', () => {
     const page = readFileSync(`${ROOT}builtin/README.md`, 'utf8')
     const sentence = page.slice(page.indexOf('A shape of a cloud pack'), page.indexOf('### Names and ids'))
-    const [always, bar, ...more] = sentence.split('where its family is one of the left bar')
+    const [always, rest, ...more] = sentence.split('where its family is one of the left bar')
     const pathsOf = (words: string): string[] => [...words.matchAll(/`([a-z0-9]+\/[^`]+)`/g)].map(([, path]) => path)
     expect(more).toEqual([])
-    expect([pathsOf(always), pathsOf(bar)]).toEqual([TURNED.cloud, TURNED.bar])
+    expect([pathsOf(always), pathsOf(rest)]).toEqual([TURNED.cloud, [...TURNED.bar, ...TURNED.newest.map(({ file }) => file)]])
     expect(pathsOf(always).length).toBeGreaterThan(0)
+    expect(pathsOf(sentence).filter((path) => path.startsWith('src/art/'))).toEqual([])
   })
 
   it('names files that are on the disk, the two allowances by the rows that they hold, the page by its count and no file twice', () => {
-    const paths = [...TURNED.kept, ...TURNED.examples, ...TURNED.allowances.map(({ file }) => file), ...TURNED.cloud, ...TURNED.bar, TURNED.counted, TURNED.drawn, 'builtin/README.md', 'builtin/gcp/README.md']
+    const paths = [...TURNED.kept, ...TURNED.examples, ...TURNED.allowances.map(({ file }) => file), ...TURNED.cloud, ...TURNED.bar, ...TURNED.newest.map(({ file }) => file), TURNED.counted, TURNED.drawn, 'builtin/README.md', 'builtin/gcp/README.md']
     for (const path of paths) expect(existsSync(`${ROOT}${path}`), path).toBe(true)
     for (const { file, row } of TURNED.allowances) expect(readFileSync(`${ROOT}${file}`, 'utf8'), file).toContain(`'${row}': `)
     expect(readFileSync(`${ROOT}${TURNED.counted}`, 'utf8').split(`${drawableConcepts().length} `).length - 1).toBeGreaterThanOrEqual(2)

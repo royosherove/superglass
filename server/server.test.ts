@@ -492,7 +492,7 @@ describe('POST /api/diagrams/:id/export', () => {
   it('refuses a format it does not know, with the list of those it does', async () => {
     const response = await call('POST', '/api/diagrams/agent-flow/export', { format: 'bmp' })
     expect(response.status).toBe(400)
-    expect(response.body.error).toMatch(/"format" must be one of json, svg, pptx, pdf, png, jpeg, webp, mp4, webm, gif, glb, md; got "bmp"\./)
+    expect(response.body.error).toMatch(/"format" must be one of json, svg, pptx, pdf, png, jpeg, webp, mp4, webm, gif, glb, md, yaml; got "bmp"\./)
     expect((await call('POST', '/api/diagrams/nope/export', { format: 'svg' })).status).toBe(404)
     expect((await call('POST', '/api/diagrams/agent-flow/export', { format: 'svg', options: { diagram: 'g9' } })).body.error).toMatch(/is not a sub-diagram/)
   })

@@ -17,7 +17,7 @@ const nowhere = async () => null
 
 const SAYING = ['svg', 'pdf', 'pptx', 'glb']
 const OF_THE_STAGE = ['png', 'jpeg', 'webp', 'mp4', 'webm', 'gif']
-const AS_IT_IS = ['json', 'md']
+const AS_IT_IS = ['json', 'md', 'yaml']
 
 const canvasAlone = drawing({ settings: { backgroundPicture: 'moss' } })
 const leftOut = async (doc: ArchDocument, format: string) => (await forExport(doc, format, nowhere)).leftOut
@@ -87,7 +87,7 @@ describe('forExport: a picture that fills the canvas or a shape, in a file that 
 })
 
 describe('the table of formats', () => {
-  it('has a line for each of the twelve formats', () => {
+  it('has a line for each of the thirteen formats', () => {
     expect(Object.keys(FORMAT_TABLE).sort()).toEqual([...AS_IT_IS, ...SAYING, ...OF_THE_STAGE].sort())
   })
 

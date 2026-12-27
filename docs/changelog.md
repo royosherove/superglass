@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- You can set by hand how strong the floor and the frame of a zone are drawn. Select a zone and
+  open Look in the Design tab: the row Opacity has a small arrow at its end. Press it and two
+  sliders unfold, Floor and Frame. Remove takes both settings off again, and Undo takes back each
+  change. While the floor follows Floor, a line under Opacity says so. With any other shape
+  selected nothing new is shown.
+- The definition file of a drawing can be had without opening the app. `superglass export <drawing>
+  --what definition --out factory.definition.yaml` writes the file that "Save the definition as a
+  file" saves, and so does the export of the server with the format `yaml` and `"what":
+  "definition"`. Each says how much the file holds and what of the drawing is not in it.
+- Before `superglass pack install <folder>` asks, the line of each view and rule of a pack now ends with
+  what your workspace keeps under that id today: `In this workspace today: Nothing is kept under this id.`,
+  `The same one is added.`, `One of this id is added already and differs from this one.`, or
+  `A file that the app does not read is kept under this id.` A view whose name only looks like the name of
+  one that ships, written in letters of another alphabet, is said too. `--json` has the sentence in `says`.
+  The install adds no view and no rule, and `superglass pack check` prints no such sentence.
+- When you add a shape to a cloud pack that comes with the app, `npm run shape:owes` and
+  `builtin/README.md` name the files that are still typed by hand, and the files where the newest
+  shapes of the pack added rows of their own.
 - When an agent is told how to draw a file, the list of shapes names the services of Azure and
   of Google Cloud in one line for each pack, by id alone, under the lines of the other shapes.
   `superglass draw-from <path>` prints the same list.
@@ -62,8 +80,8 @@
   3D. 0 is no floor, or no frame; a selected zone with no frame still shows its outline. A floor
   that runs from one colour into another stays at half strength at the least. A third word,
   `labelOpacity`, is kept and written and not drawn yet. A copy, a paste and a copied style bring
-  the three words. No command and no row of the Design tab sets them yet: an agent does, or they
-  are typed into the file. A saved file draws the zone by them too. An
+  the three words. The rows Floor and Frame of the Design tab set the first two, an agent sets
+  them, or they are typed into the file. A saved file draws the zone by them too. An
   older copy of the app keeps the words and draws the zone by its one opacity. A shape that is no
   zone keeps the words and draws nothing by them. A number outside 0 to 1 is held to that bound
   when the file opens.
@@ -82,7 +100,7 @@
   `<id>.superglass-ext.json`, and add `"extensions": { "contract": 1 }` to `brings` in
   `superglass-pack.json`. `superglass pack check` reads up to 12 such files and prints a line for each
   view and rule, or says why a file was left out. `superglass pack install` prints the same lines
-  before it asks. Neither adds them yet: each of those lines begins `In this pack, not added.`, and one
+  before it asks, each with what the workspace keeps under that id. Neither adds them yet: each of those lines begins `In this pack, not added.`, and one
   more line counts the files and says how to add each, with File, Extensions, "Add from a file", or
   with `superglass extension add <file>`. `pack check` also counts the links, folders and pipes that
   it passed over in that folder. This is for a pack in a folder of this computer.

@@ -647,8 +647,10 @@ what it is, else to the product.
 `automated`. A gate that does not say it is left out of the file. Each condition for asking a person is a fact
 by its number, from 1: `needs.exception-rule.1` with a value such as `{ when: change-size, above: 400 lines }`.
 
-**The file.** No command and no tool writes the file: a person saves it in the app with the command "Save the
-definition as a file", and its name ends `.definition.yaml`. What the file leaves out is said to that person
+**The file.** A person saves it in the app with the command "Save the definition as a file", and its name ends
+`.definition.yaml`. `export <drawing> --what definition --out <file.yaml|.yml>` writes the same file, and so
+does `POST /api/diagrams/<id>/export` with the format `yaml` and `"what": "definition"` in the options; no MCP
+tool writes it yet. Each says how much the file holds and what of the drawing is not in it; the app says it
 under the rows of the slot that it is about. A saved file opens as a drawing again: see `new --from <file>` in
 the row of `new` under "The command line" and `fromFile` in the row of `create_diagram` under "The MCP tools".
 Two examples come with the app, `abstract-one-station` and `abstract-factory`: `create_diagram` takes each as
@@ -713,6 +715,7 @@ saves it as a file of 6 slots and 1 form with nothing left out.
 | `mp4`, `webm`, `gif` | in the app | a clip: camera move and / or data flow; with `--what recording --script <file>` / `what: "recording"` and `script` in the options, a video made by a script (below) |
 | `glb` | in the app | the 3D model |
 | `md` | in Node | text of an AI factory, with `--what` / `what`: `story`, `results`, `trace`, `factory`, `bottleneck` or `document` (see `factories.md`), or `recording` for the list of the recordings that the server keeps of the drawing |
+| `yaml` | in Node | the definition file of the drawing, with `--what definition` / `"what": "definition"` in the options of the route; no MCP tool writes it yet |
 
 "In the app" means headless Chromium runs the built web app: it needs Chromium and, in a checkout from source,
 `npm run build`; `superglass doctor` says what is missing and the line that adds it. The first such export takes a couple of seconds.

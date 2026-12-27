@@ -65,6 +65,9 @@ import { artworkSource } from './shapeThemes'
 import { NO_STATE, STATE_ROW, stateFull, STATES_DIFFER } from './stateWords'
 import { shapeName } from './summary'
 import { TEXT_SIZE, TextSizeField } from './TextSizeField'
+import { OPACITY_LEAVES_FLOOR } from './zoneStrengthRowWords'
+import { ZoneStrengthRows, ZoneStrengthsButton } from './ZoneStrengthRows'
+import { useZoneStrengthsFold } from './zoneStrengthsFold'
 import { changeShapeDoor } from '../turnInto/door'
 
 /** The fields of the selected shapes, group by group, with no frame round them: the list of parts (shapeParts.tsx) names each once, and two views draw from it. */
@@ -241,6 +244,7 @@ export function ShapeColours({ nodes, ids }: GroupProps) {
   const bold = common(nodes, (n) => n.style.bold)
   const italic = common(nodes, (n) => n.style.italic)
   const opacity = commonNumber(nodes, (n) => n.style.opacity)
+  const strengths = useZoneStrengthsFold(nodes)
 
   return (
     <>
@@ -330,13 +334,15 @@ export function ShapeColours({ nodes, ids }: GroupProps) {
           onClick={() => patchNodes(ids, { style: { italic: italic !== true } })}
         />
       </Field>
-      <Field label="Opacity">
+      <Field label="Opacity" hint={strengths?.floorSaid ? OPACITY_LEAVES_FLOOR : undefined}>
         <FractionSlider
           value={opacity}
           mixedAt={first.style.opacity}
           onChange={(value) => patchNodes(ids, { style: { opacity: value } })}
         />
+        {strengths && <ZoneStrengthsButton fold={strengths} />}
       </Field>
+      {strengths?.open && <ZoneStrengthRows fold={strengths} zones={nodes} />}
     </>
   )
 }

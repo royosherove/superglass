@@ -116,8 +116,8 @@ export { viewWords } from './viewTools'
 
 /** Straight from the model, so a kind added there is offered here without anyone remembering to. */
 const SHAPE_KINDS = listKinds().map((kind) => kind.kind) as [string, ...string[]]
-const FORMATS = Object.keys(EXPORT_FORMATS) as [ExportFormat, ...ExportFormat[]]
-const WHATS = Object.keys(EXPORT_WHATS) as [ExportWhat, ...ExportWhat[]]
+const FORMATS = Object.keys(EXPORT_FORMATS).filter((format) => format !== 'yaml') as [ExportFormat, ...ExportFormat[]]
+const WHATS = Object.keys(EXPORT_WHATS).filter((what) => what !== 'definition') as [ExportWhat, ...ExportWhat[]]
 const PROJECTIONS_ASKED = [...PROJECTIONS] as [Projection, ...Projection[]]
 /** The lenses of the AI factory, from the API's own list: one added there is offered here. */
 const FACTORY_LENSES = [...FACTORY_LENS_IDS] as [UiFactoryLens, ...UiFactoryLens[]]

@@ -92,6 +92,7 @@ export interface FormatLine {
 export const FORMAT_TABLE: Readonly<Record<string, FormatLine>> = {
   json: { asItIs: true, canvas: 'carries', shape: 'carries' },
   md: { asItIs: true, canvas: 'silent', shape: 'silent' },
+  yaml: { asItIs: true, canvas: 'silent', shape: 'silent' },
   svg: { asItIs: false, canvas: 'says', shape: 'says' },
   pdf: { asItIs: false, canvas: 'says', shape: 'says' },
   pptx: { asItIs: false, canvas: 'says', shape: 'says' },

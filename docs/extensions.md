@@ -380,10 +380,11 @@ key there, and `superglass pack check` says so in one line when it finds one.
 
 `superglass pack check <folder>` reads each file and prints a line for each view and rule, or says why a file
 was left out. Each line says first that the view or rule is in the pack and not added, then what it does once
-you add it. `superglass pack install <folder>` lists them the same way and counts them. It adds none of them
-yet: add each with File, Extensions, "Add from a file", or with `superglass extension add <file>`. All of this
-is for a pack in a folder of this computer. An install from a GitHub address leaves the files of `extensions/`
-out.
+you add it. `superglass pack install <folder>` lists them the same way and counts them, and each of its lines
+ends with what the workspace keeps under that id today: nothing, the same one, or what is kept there
+instead. It adds none of them yet: add each with File, Extensions, "Add from a file", or with
+`superglass extension add <file>`. All of this is for a pack in a folder of this computer. An install from a
+GitHub address leaves the files of `extensions/` out.
 
 <!-- contract:rule:start -->
 ## A rule

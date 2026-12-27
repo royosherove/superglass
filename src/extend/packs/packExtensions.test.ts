@@ -6,13 +6,15 @@ import { kinds, workAtHand, workOf } from '../kinds'
 import { RULE_LEVELS } from '../rule/vocabulary'
 import { note, registerNoteKind } from '../testKind'
 import { kindsWithRow } from '../ways'
-import { cardLines, memberLine, packCard } from './card'
+import { CARD_SAYS, cardLines, memberLine, packCard } from './card'
 import { MEMBER_LEFT } from './leftSays'
 import { PACK_LIMITS } from './manifest'
 import { cardMember } from './memberOnCard'
 import { packExtensions } from './packExtensions'
 import type { ExtensionFileJudged, PackMember } from './packExtensions'
-import { checkedFirst, firings, NOT_ADDED_FIRST, RULE_ALSO, RULE_SAYS, VIEW_SAYS } from './testing/potteryMembers'
+import { PLAN_SAYS } from './planMembers'
+import type { MemberPlanned } from './planMembers'
+import { checkedFirst, firings, IN_WORKSPACE_FIRST, NOT_ADDED_FIRST, NOTHING_KEPT, RULE_ALSO, RULE_SAYS, SAME_ADDED, VIEW_SAYS } from './testing/potteryMembers'
 
 /**
  * The files of the folder "extensions" of a pack, as the one door of an extension reads them: which is a view
@@ -21,6 +23,8 @@ import { checkedFirst, firings, NOT_ADDED_FIRST, RULE_ALSO, RULE_SAYS, VIEW_SAYS
 
 const [END, EARLIER_END] = fileEndsRead('extension')
 const ROOM = PACK_LIMITS.sentence
+/** The longest line of a member with the plan of an install: counted, then pinned. */
+const PLANNED_LONGEST = 513
 
 const fileOf = (extension: Record<string, unknown>, end = END): { name: string; text: string } => ({ name: `${String(extension.id)}${end}`, text: JSON.stringify(extension) })
 const one = (name: string, text: string | null): ExtensionFileJudged => packExtensions([{ name, text }])[0]
@@ -169,6 +173,30 @@ describe('the views and rules of a pack, as the door reads their files', () => {
   })
 })
 
+describe('what a card says of a member where the plan of an install is handed', () => {
+  const view = (): PackMember => memberOf(one(fileOf(firings()).name, fileOf(firings()).text))
+  const said = (planned: MemberPlanned): string => memberLine(cardMember(view(), planned))
+  const TODAY = `View "Firings" (x-firings): ${NOT_ADDED_FIRST} ${VIEW_SAYS}`
+
+  it('says the line of a check where no plan is handed', () => {
+    expect(memberLine(cardMember(view()))).toBe(TODAY)
+  })
+
+  it.each<[string, MemberPlanned, string]>([
+    ['one that would be added: nothing is kept under its id', { id: 'x-firings', does: 'add' }, NOTHING_KEPT],
+    ['one that stands the same', { id: 'x-firings', does: 'same' }, SAME_ADDED],
+    ['one that is left: the sentence of the plan', { id: 'x-firings', does: 'left', why: PLAN_SAYS.takenOut }, PLAN_SAYS.takenOut],
+    ['one with a note: the note comes last', { id: 'x-firings', does: 'add', note: CARD_SAYS.lookAlike }, `${NOTHING_KEPT} ${CARD_SAYS.lookAlike}`],
+    ['an answer with no sentence of this day: a workspace that could not be read', { id: 'x-firings', does: 'change' }, PLAN_SAYS.unknown],
+  ])('%s', (_what, planned, after) => {
+    expect(said(planned)).toBe(`${TODAY} ${IN_WORKSPACE_FIRST} ${after}`)
+  })
+
+  it('says no word of adding, changing or installing again in a sentence of what the workspace keeps', () => {
+    for (const sentence of [NOTHING_KEPT, SAME_ADDED, PLAN_SAYS.unread, PLAN_SAYS.added, PLAN_SAYS.offered]) expect(sentence).not.toMatch(/install|replace|will|chang/i)
+  })
+})
+
 describe('the room of a line', () => {
   const longestName = 'N'.repeat(EXTENSION_LIMITS.name)
   const longestId = `x-${'i'.repeat(30)}`
@@ -178,6 +206,14 @@ describe('the room of a line', () => {
     const members = [firings(longestId, longestName), ...RULE_LEVELS.map((level) => ({ ...checkedFirst(longestId, level), name: longestName }))].map((extension) => memberOf(one(fileOf(extension).name, fileOf(extension).text)))
     const longest = Math.max(...members.map((member) => memberLine(cardMember(member)).length))
     expect(longest).toBe(263)
+    expect(longest).toBeLessThanOrEqual(ROOM)
+  })
+
+  it('the longest line with what the workspace keeps, the longest sentence of the plan and the note of the card, is inside a sentence of a pack', () => {
+    const members = [firings(longestId, longestName), ...RULE_LEVELS.map((level) => ({ ...checkedFirst(longestId, level), name: longestName }))].map((extension) => memberOf(one(fileOf(extension).name, fileOf(extension).text)))
+    const plans = Object.values(PLAN_SAYS).map((why): MemberPlanned => ({ id: longestId, does: 'left', why, note: CARD_SAYS.lookAlike }))
+    const longest = Math.max(...members.flatMap((member) => plans.map((planned) => memberLine(cardMember(member, planned)).length)))
+    expect(longest).toBe(PLANNED_LONGEST)
     expect(longest).toBeLessThanOrEqual(ROOM)
   })
 

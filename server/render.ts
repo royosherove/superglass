@@ -3,6 +3,7 @@ import { describeFactory, FACTORY_LENS_IDS, FactoryRequestError, readFollow, sce
 import type { RunWanted, UiAction, UiFactoryLens, UiFactoryView, UiFollow } from '../src/api'
 import { withUnreached } from '../src/api/factoryText'
 import { placeInLine, REQUEST_SECONDS } from '../src/api/inTurn'
+import { definitionFileOf, saidWithFile } from '../src/api/definitionFile'
 import { asPlainBlock } from '../src/api/plainBlock'
 import { NOTHING_ASKED, readDown, readOf, recordOf } from '../src/api/readDown'
 import type { AskedOfRecord, ReadDown, RunWorked } from '../src/api/readDown'
@@ -13,6 +14,9 @@ import type { TakeScript } from '../src/api/takeScript'
 import { fileTooLong } from '../src/api/tooLongSaid'
 import { drawingBrowserFlags } from '../src/api/drawingBrowserFlags.mjs'
 import { variableValue } from '../src/api/variables.mjs'
+import { loadMap } from '../src/definition/map'
+import type { DefinitionMap } from '../src/definition/map'
+import { DEFINITION_FILE_END } from '../src/definition/write'
 import { NO_LOAD_IN_PICTURE, partWhileMarked } from '../src/factory/whileQuiet'
 import { OFFICIAL_ART_FAILED, officialArtOf } from '../src/art'
 import { documentFileName, exportFileName, nameAsOf } from '../src/export/download'
@@ -74,7 +78,7 @@ import { addChromiumLine, isRelease, PICTURES_IN_A_RELEASE } from '../cli/host/i
  *   whole first and hands the page what it read. One browser is kept for all requests and closed with the server.
  */
 
-export type ExportFormat = 'json' | 'svg' | 'pptx' | 'pdf' | 'png' | 'jpeg' | 'webp' | 'mp4' | 'webm' | 'gif' | 'glb' | 'md'
+export type ExportFormat = 'json' | 'svg' | 'pptx' | 'pdf' | 'png' | 'jpeg' | 'webp' | 'mp4' | 'webm' | 'gif' | 'glb' | 'md' | 'yaml'
 
 interface FormatInfo {
   extension: string
@@ -95,20 +99,22 @@ export const EXPORT_FORMATS: Record<ExportFormat, FormatInfo> = {
   gif: { extension: 'gif', mime: 'image/gif' },
   glb: { extension: 'glb', mime: 'model/gltf-binary' },
   md: { extension: 'md', mime: 'text/markdown' },
+  // A definition file's ending as it is written, without its first dot.
+  yaml: { extension: DEFINITION_FILE_END.slice(1), mime: 'application/yaml' },
 }
 
 export function isExportFormat(value: unknown): value is ExportFormat {
   return typeof value === 'string' && Object.hasOwn(EXPORT_FORMATS, value)
 }
 
-/** What an export is of: the diagram, one of the things an AI factory is taken away as, the design document, or a kept recording (the list of them as text, one of them as a film). */
-export type ExportWhat = 'diagram' | 'story' | 'results' | 'trace' | 'factory' | 'bottleneck' | 'movie' | 'document' | 'recording'
+/** What an export is of: the diagram, one of the things an AI factory is taken away as, the design document, a kept recording (the list of them as text, one of them as a film), or the definition file. */
+export type ExportWhat = 'diagram' | 'story' | 'results' | 'trace' | 'factory' | 'bottleneck' | 'movie' | 'document' | 'recording' | 'definition'
 
 /**
  * What can be exported, with the formats each has (docs/design/ai-factory-spec.md, 13, the table): the same
  * entries, by the same names, as the switch at the top of the app's export dialog, and the sixth of the chapter
  * "What work waits for, and the view Bottleneck" (ai-factory-toc.md, T8.2). Markdown is not a format of the
- * diagram. The design document and the kept recordings are entries of the doors alone: the dialog has neither.
+ * diagram. The design document, the kept recordings and the definition are entries of the doors alone: the dialog has none of them.
  */
 export const EXPORT_WHATS: Record<ExportWhat, { name: string; formats: readonly ExportFormat[] }> = {
   diagram: { name: 'The diagram', formats: ['json', 'svg', 'pptx', 'pdf', 'png', 'jpeg', 'webp', 'mp4', 'webm', 'gif', 'glb'] },
@@ -123,6 +129,8 @@ export const EXPORT_WHATS: Record<ExportWhat, { name: string; formats: readonly 
   document: { name: 'The design document', formats: ['md'] },
   // The kept recordings of the drawing: as md the list of them, a line each (./recordingsOfDrawing.ts: the server's own text, of its folder of recordings); as a film ONE of them, played and drawn again by the page.
   recording: { name: 'A kept recording', formats: ['md', 'mp4', 'gif', 'webm'] },
+  // The definition file of the drawing, the same file that the app saves (../src/api/definitionFile.ts): yaml is its format alone.
+  definition: { name: 'The definition', formats: ['yaml'] },
 }
 
 /** The list of the kept recordings, as its own refusals name it. */
@@ -143,6 +151,9 @@ export function notExportedAs(what: ExportWhat, format: ExportFormat): string {
     // The texts that tell the drawing: the list of recordings is as text too, and tells nothing of the drawing.
     const others = (Object.keys(EXPORT_WHATS) as ExportWhat[]).filter((one) => one !== 'diagram' && one !== 'recording' && EXPORT_WHATS[one].formats.includes('md'))
     return `Markdown (md) is text of an AI factory, not of the diagram: say what to export, one of ${orList(others)}. The diagram itself is exported as ${has}.`
+  }
+  if (what === 'diagram' && format === 'yaml') {
+    return `YAML (yaml) is the definition file of a drawing, not the diagram: say what to export, definition. The diagram itself is exported as ${has}.`
   }
   return `${isOrAre(what)} exported as ${has}, not as ${format}.`
 }
@@ -659,6 +670,8 @@ interface Readied<What extends ExportWhat = ExportWhat> {
   given: (typeof RUN_OPTIONS)[number] | undefined
   only: ReturnType<typeof onlyAsked>
   filmed: Film | null
+  /** The map that the definition file is written by: asked where the definition is, null for every other export. */
+  definitionMap: DefinitionMap | null
 }
 
 /** A drawing made ready for an export that is drawn. */
@@ -677,11 +690,13 @@ type TextOfRun = () => Generator<RunWanted, ExportedFile, RunWorked>
  * @throws ExportError for an option that a text does not take
  */
 function textOrDrawing(ready: Readied, format: ExportFormat, options: ExportRequestOptions, kept: KeptBy): ExportedFile | TextOfRun | ToDraw {
-  const { doc, what, given } = ready
+  const { doc, what, given, definitionMap } = ready
   // Every text of the table is written here, with no browser.
   const asText = (words: string, filename: string): ExportedFile => ({ bytes: new TextEncoder().encode(words), mime: EXPORT_FORMATS.md.mime, filename, renderer: 'node' })
   // Named as the app names the file that it saves. Its own sentence refuses a diagram inside, with every other option.
   if (what === 'document') return asText(documentText(doc, besideDocument(options, given)), documentFileName(doc.name, 'md'))
+  // The file that the app saves, to the byte and by its name. Its own sentence refuses every option.
+  if (definitionMap !== null) return definitionFile(doc, besideDefinition(options, given), definitionMap)
   // The file is named after the drawing, as every export names its file; the text itself holds no letter of that name.
   if (what === 'recording' && format === 'md') return asText(recordingsText(doc.name, besideRecordings(options, given), kept), exportFileName(`${doc.name} - recordings`, 'md'))
   if (what === 'recording') return { ...ready, what, recording: recordingFilmed(doc, format, options, given, kept) }
@@ -981,6 +996,38 @@ function besideDocument(options: ExportRequestOptions, ofARun: (typeof RUN_OPTIO
   if (ofARun !== undefined) return `The design document tells every scenario of the drawing, each as the document runs it: leave "options.${ofARun}" out.`
   const other = optionBesideWhat(options)
   return other === undefined ? null : `The design document tells the whole drawing as text, every layer and every diagram inside it, and takes no option: leave ${other} out.`
+}
+
+/**
+ * Why an option has no place beside the definition, in one sentence; null where none was given. The file is of the
+ * main diagram and of the whole drawing whichever is asked. A tick that is false asks nothing, and one that is
+ * true was answered before (`noTickBeside`).
+ */
+function besideDefinition(options: ExportRequestOptions, ofARun: (typeof RUN_OPTIONS)[number] | undefined): string | null {
+  if (ofARun !== undefined) return `The definition is of the drawing and of no run: leave "options.${ofARun}" out.`
+  const other = optionBesideWhat(options, FILM_TICK_NAMES)
+  return other === undefined ? null : `The definition is written from the main diagram of the whole drawing and takes no option: leave ${other} out.`
+}
+
+/** What this door says where the writer fails on a drawing: nothing of the fault and nothing of the drawing. */
+const DEFINITION_NOT_WRITTEN = 'The definition of this drawing could not be written.'
+
+/**
+ * The definition file of the drawing as the app saves it: the same bytes under the same name, and with it how
+ * much it holds and what of the drawing is not in it.
+ * @throws ExportError for an option beside it, and in the sentence of the writer where it writes no file
+ */
+function definitionFile(doc: ArchDocument, beside: string | null, map: DefinitionMap): ExportedFile {
+  if (beside !== null) throw new ExportError(beside)
+  let written: ReturnType<typeof definitionFileOf>
+  try {
+    written = definitionFileOf(doc, map)
+  } catch {
+    throw new ExportError(DEFINITION_NOT_WRITTEN)
+  }
+  if ('refused' in written) throw new ExportError(written.refused)
+  const { extension, mime } = EXPORT_FORMATS.yaml
+  return { bytes: new TextEncoder().encode(written.text), mime, filename: exportFileName(written.factory, extension), renderer: 'node', said: saidWithFile(written).join('\n') }
 }
 
 /** The first key beside `what` and those that are `taken` that holds a value, as a refusal says an option; undefined where there is none. */
@@ -1311,7 +1358,7 @@ function onlyAsked(doc: ArchDocument, format: ExportFormat, options: ExportReque
 function phaseAsked(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions): Phase | null {
   const { phase } = options
   const what = options.what ?? 'diagram'
-  if (phase === undefined || what === 'document' || what === 'recording' || !isExportWhat(what) || !EXPORT_WHATS[what].formats.includes(format)) return null
+  if (phase === undefined || what === 'document' || what === 'recording' || what === 'definition' || !isExportWhat(what) || !EXPORT_WHATS[what].formats.includes(format)) return null
   if (typeof phase !== 'string' || phase.trim() === '') throw new ExportError('"options.phase" must be the id or the name of a phase.')
   if (format === 'json') throw new ExportError('The JSON file is the drawing itself, with every phase: leave "options.phase" out.')
   const notAsDrawn = RUN_OPTIONS.find((key) => options[key] !== undefined) ?? (options.movie !== undefined ? 'movie' : options.second !== undefined ? 'second' : what !== 'diagram' ? 'what' : undefined)
@@ -1603,7 +1650,7 @@ export class Exporter {
 
   /** True when this format is (or, with these options, has to be) rendered in the browser. */
   static needsBrowser(format: ExportFormat, options: ExportRequestOptions = {}): boolean {
-    if (format === 'json' || format === 'svg' || format === 'md') return false
+    if (format === 'json' || format === 'svg' || format === 'md' || format === 'yaml') return false
     // A story's slides are pictures of the stage under words: the app makes them, as it makes a deck that opens with one.
     if (format === 'pptx') return options.includeView === true || (options.what !== undefined && options.what !== 'diagram')
     return true
@@ -1617,7 +1664,7 @@ export class Exporter {
   static worksRun(format: unknown, options: unknown): boolean {
     if (typeof options !== 'object' || options === null) return false
     const { what = 'diagram', beat, work } = options as ExportRequestOptions
-    if (what === 'document' || what === 'factory' || what === 'recording') return false
+    if (what === 'document' || what === 'factory' || what === 'recording' || what === 'definition') return false
     return (format === 'md' && what !== 'diagram') || (typeof beat === 'number' && beat > 0) || work !== undefined
   }
 
@@ -1696,7 +1743,9 @@ export class Exporter {
     const given = RUN_OPTIONS.find((key) => options[key] !== undefined)
     const only = onlyAsked(doc, format, options, what, given, phase)
     const filmed = what === 'movie' ? filmAsked(doc, format, options) : null
-    return { doc, phase, inHand, focus, what, given, only, filmed }
+    // The map's file is large: it comes when a definition is first asked.
+    const definitionMap = what === 'definition' ? await loadMap() : null
+    return { doc, phase, inHand, focus, what, given, only, filmed, definitionMap }
   }
 
   /** The file of an export that is drawn, of a drawing made ready: by the app in a browser, or here where the format needs none. */
