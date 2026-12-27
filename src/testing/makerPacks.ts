@@ -1,4 +1,5 @@
-import { makerSetOf } from '../model/productShapes.ts'
+import { MAKER_SETS, setsOfMakers } from '../model/makerSets.ts'
+import type { MakerSet } from '../model/makerSets.ts'
 
 /**
  * The shapes of the packs that name one cloud maker's services (builtin/cloudflare, builtin/azure, builtin/gcp), each by its id with the name
@@ -121,9 +122,14 @@ export const MAKER_SHAPES: readonly { id: string; name: string; twin: string | n
   { id: 'gcp-cloud-monitoring', name: 'Google Cloud Monitoring', twin: 'aws-cloudwatch' },
 ]
 
+/** The pack and the set of each shape of the table above, read once from the table of sets when a row first asks. */
+let sets: ReadonlyMap<string, MakerSet> | undefined
+const makerSetOf = (shape: string): MakerSet | undefined => (sets ??= setsOfMakers(MAKER_SETS, MAKER_SHAPES.map(({ id }) => [id, []]))).get(shape)
+
 /**
  * The shapes of the set of a maker's pack that begins with this shape, in the order of the table. The sets are read from the table of sets of
- * src/model/productShapes.ts and stand in no second table; a shape that begins no set is refused.
+ * src/model/makerSets.ts against the ids typed above and stand in no second table; a shape that begins no set is refused. This file loads that
+ * table and nothing else, so a browser test can read it without the catalogue.
  */
 export function setThatBeginsWith(first: string): ReadonlySet<string> {
   const begun = makerSetOf(first)

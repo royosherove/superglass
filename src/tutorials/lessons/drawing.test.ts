@@ -123,10 +123,11 @@ describe('the table of “Build a drawing”', () => {
     expect(taskOf(tutorial, 'drop').keys).toEqual([{ run: 'edit.drop' }, { type: 'Check' }, { press: 'Enter' }])
     expect(taskOf(tutorial, 'both').keys).toEqual([{ select: ['Client', 'Check'] }])
     expect(taskOf(tutorial, 'export').keys).toEqual([{ run: 'file.export' }, { press: 'Escape' }])
-    // "Select the connectors of the selected shapes" has no key: its sentence sends the person to its row in the Edit menu.
+    // "Select the connectors of the selected shapes" has no key: its sentence names its row in the Edit menu and the list of commands, which is the way its keys take.
     expect(getCommand('select.connectors')?.keys ?? []).toEqual([])
     expect(taskOf(tutorial, 'lines').point).toEqual({ menu: 'edit', row: 'select.connectors' })
-    expect(taskOf(tutorial, 'lines').say).not.toContain('{help.palette}')
+    expect(taskOf(tutorial, 'lines').say).toContain('{help.palette}')
+    expect(taskOf(tutorial, 'lines').say).toContain('In the Edit menu, choose')
     for (const task of tutorial.tasks) expect(task.keys.length, task.id).toBeGreaterThan(0)
   })
 

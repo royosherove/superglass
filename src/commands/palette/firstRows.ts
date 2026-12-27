@@ -2843,6 +2843,19 @@ const THE_DRAWING_LOOKS: FirstRows[] = (['B0', 'BASIC'] as const).flatMap((state
 ])
 
 /**
+ * The two commands of the glowing edge of a layer's sheet stand behind (./stepsAside.ts) until "glowing" is typed whole: there the one that gives a sheet the
+ * edge leads, and the way back for every sheet, greyed while no sheet glows, stands right under it (a pair of ./stepsAside.ts).
+ */
+const THE_GLOWING_EDGE: FirstRows[] = (['B0', 'BASIC'] as const).map((state) => ({
+  typed: 'glowing edge',
+  state,
+  first: ['layer.sheetGlow', 'layer.sheetsNoGlow'],
+  greyed: ['layer.sheetsNoGlow'],
+  whole: true,
+  rule: 'the command that gives a sheet a glowing edge leads “glowing edge”, and the way back for every sheet stands right under it',
+}))
+
+/**
  * The four commands that show the name of a shape one way, whatever the drawing says, stand behind (./stepsAside.ts) until "label" or "name" is typed whole, and while they
  * cannot run. "label" and "labels" lead with the switch of the whole drawing as they did before the four came: with a shape selected the three of the selection
  * stand right under it (the pairs of ./stepsAside.ts), with none selected they stand behind, greyed. Words typed after "label" are a row's own: "label flat" leads
@@ -3155,6 +3168,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...WHAT_A_PERSON_ASKS_FOR,
   ...WHAT_IS_CONNECTED,
   ...THE_DRAWING_LOOKS,
+  ...THE_GLOWING_EDGE,
   ...THE_LABELS_OF_SHAPES,
   ...WHAT_SCROLLING_DOES,
   ...WITHOUT_ARTICLE,

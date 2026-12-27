@@ -1,0 +1,12 @@
+{
+  "ownWords": [
+    ["azure-managed-redis", ["managed redis"]],
+    ["azure-event-hubs", ["event hubs"]],
+    ["azure-event-grid", ["event grid"]],
+    ["azure-logic-apps", ["logic apps"]],
+    ["azure-expressroute", ["expressroute"]],
+    ["azure-entra-id", ["entra id"]],
+    ["azure-managed-identities", ["managed identities"]],
+    ["azure-foundry", ["foundry"]]
+  ]
+}

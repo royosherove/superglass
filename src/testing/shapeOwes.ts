@@ -38,9 +38,6 @@ import { movedLines, typingsFor, typingsShared } from './shapeMoves'
 
 type Shape = ShapeSaid<ShapeKind, ConceptGroup>
 
-/** The table of the shapes that name a product: a search asks it whether a shape gives way. */
-const PRODUCT_TABLE = 'src/model/productShapes.ts'
-
 /** The files that a new shape turns beside its own: what a command writes, and what a hand types. */
 export const TURNED = {
   kept: [KEPT_IDS, 'src/model/kept/shape-names.txt', 'src/model/kept/shape-rows.txt', 'src/model/kept/shape-runs.txt'],
@@ -62,7 +59,6 @@ export const TURNED = {
     'src/art/wears.ts',
     'src/art/wears.test.ts',
     'src/art/fallback.test.ts',
-    PRODUCT_TABLE,
     'src/testing/makerPacks.ts',
     'src/commands/palette/makerPacksWalks.ts',
     'src/commands/palette/laterSetsStand.test.ts',
@@ -288,7 +284,7 @@ function listedLines(draft: Draft, shape: Shape, laid: Asks): string[] {
  */
 function movesLines(draft: Draft, shape: Shape, laid: Asks): string[] {
   const makers = new Set(cloudMakers().flatMap((pack) => pack.shapes.map((one) => one.id)))
-  const asRow = cloudMakers().some((pack) => pack.id === draft.pack) ? [`moves: the draft is laid in as its row of ${PRODUCT_TABLE} will stand: the newest shape of its pack, with no word of its own.`] : []
+  const asRow = cloudMakers().some((pack) => pack.id === draft.pack) ? ['moves: the draft is laid in as the table of the products reads it from its folder: at the place of its order in its pack, with no word of its own.'] : []
   const shared = typingsShared(shape, [...CONCEPTS, ...AWS_CONCEPTS].map((other) => other.name))
   return [...listedLines(draft, shape, laid), ...asRow, ...movedLines({ id: draft.id, typings: typingsFor(shape), shared, before: askedOf, now: laid.askedOf, ofAMaker: (id) => makers.has(id), clock: () => performance.now() })]
 }

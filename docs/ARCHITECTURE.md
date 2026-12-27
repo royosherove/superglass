@@ -1426,10 +1426,16 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   a sheet's slider, one notch left of 0%, and the command `layer.sheetOutline` (section 6). Beside those two a
   layer may keep how strongly the edge of its sheet glows (`Layer.sheetGlow`, above 0 up to 1, the last key of
   a layer in a file): `keepSheetGlow` is its one writer and `sheetGlowOf` its one reader, both through `glowOf`
-  of `src/look/glow.ts`, so the bounds of a glow stand in one place. The reader of a file writes through it;
-  no operation and no control sets it yet. Tests: `src/model/layerSheet.test.ts`,
-  `src/persistence/sheetGlowWord.test.ts`, `src/ui/layers/sheetOutline.test.ts`, `e2e/layer-outline.spec.ts`,
-  `e2e/sheet-edge-glow.spec.ts`.
+  of `src/look/glow.ts`, so the bounds of a glow stand in one place. The reader of a file, the operation
+  `updateLayer` (`sheetGlow`) and the commands `layer.sheetGlow` and `layer.sheetsNoGlow`
+  (`src/ui/layers/sheetGlowTurn.ts`) write through it. It keeps no number that is not over the least strength
+  at which a halo is drawn (`HALO_GONE` of `src/look/glow.ts`), and the reader answers 0 for one.
+  `src/api/sheetSaid.ts` says the edge in the outline and in the comparison of two drawings. Tests:
+  `src/model/layerSheet.test.ts`, `src/model/sheetGlowLeast.test.ts`, `src/persistence/sheetGlowWord.test.ts`,
+  `src/scene/sheetEdgeTooFaint.test.tsx`, `src/api/sheetGlowByOperation.test.ts`,
+  `src/api/sheetGlowSaid.test.ts`, `mcp/sheetGlowDoors.test.ts`, `src/commands/defs/layerSheetGlow.test.ts`,
+  `src/commands/palette/sheetGlowRows.test.ts`, `src/ui/layers/sheetOutline.test.ts`,
+  `e2e/layer-outline.spec.ts`, `e2e/sheet-edge-glow.spec.ts`, `e2e/sheet-glow-doors.spec.ts`.
 - **The two keys that send shapes to another layer and the carry share one rule**
   (`src/commands/layerSend.ts`): `layer.sendUp` Shift+] and `layer.sendDown` Shift+[, and the carry with the
   pointer in the 3D view (Shift and a drag of a shape up or down the screen, §4.4). A step of them is a floor:
@@ -2807,7 +2813,8 @@ of its tool line shows the same families (4.28), and "Advanced bars here" brings
   shapes unless a word of the query is the product's own, or the query is its whole label of several words of
   which one is another product's own (`aWholeLabelLeads`, which the list of commands asks in
   `src/commands/palette/order.ts`): `src/model/productShapes.ts` holds each product with
-  its own words, and `findConcepts`, the Library (`src/ui/rail/library.ts`) and the list of commands
+  its own words (those of a cloud maker's service are rows of `own-words.json` in the folder of its pack),
+  and `findConcepts`, the Library (`src/ui/rail/library.ts`) and the list of commands
   (`src/commands/palette/stepsAside.ts`) all read it, and so does `findConcept` (`src/api/conceptNamed.ts`) for
   the shapes it suggests where it refuses a name; where that name names one cloud maker it suggests no shape of
   another, and `cloudMakers` (`src/model/cloudMakers.ts`) says which packs are a maker's; behind `aws` or `Amazon` it
@@ -3607,8 +3614,17 @@ Tutorials get a person who is new to the app started, one feature at a time.
   `src/tutorials/clipFiles.test.ts` is red until the clips are made again** by `scripts/record-tutorial-clips.mjs`,
   which films the app of the checkout it stands in, is told each task's digest and files by the page's handle
   (`clips()` and `caps(chord)` of `src/tutorials/handle.ts`) and holds no id, sentence or key of any lesson. The
-  tutorials `firstSteps`, `scenarios`, `factory`, `story`, `storyBuild`, `simulate`, `observe`, `bottleneck` and
-  `factoryByKeys` are filmed.
+  tutorials `firstSteps`, `drawing`, `scenarios`, `factory`, `story`, `storyBuild`, `simulate`, `observe`,
+  `bottleneck`, `layers` and `factoryByKeys` are filmed: all eleven. **Which part of the window a film shows is
+  one pure rule** (`partFilmed` and `filmShows` of `scripts/lib/tutorials-clip-film.mjs`), read from what one
+  rehearsal of the task saw (`rehearse` of `scripts/lib/tutorials-clip.mjs`); `src/tutorials/clipFilm.rehearsed.json`
+  keeps what each filmed task answered and the part its film was made at, and `clipFilm.test.ts` is red where a
+  change of the rule would move one. Among its cases: the words that came beside the ring, for a task done by a
+  key as for one done through the list of commands; the shapes at the ends of the connectors that a task joins,
+  marks or turns; a window that a task opens and closes, from its head; for shapes lifted to another layer on a
+  flat stage, the rows of the list that turn; the list of commands alone where nothing else is seen to change;
+  and every shape, where a task takes layers off the stage for a while. The hand that does a task marks several
+  shapes by the pointer with Shift held.
 - **Whoever hands a blob to a video empties the element before the blob is revoked** (`empty` in `Clip.tsx`).
   A video that is taken off the page goes on playing, and at its next loop it would ask for a blob that is no
   longer there; the browser then says "Failed to load resource" on the console. So the video is paused and

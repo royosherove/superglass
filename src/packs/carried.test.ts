@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { TECH } from '../name.mjs'
 import { isCarriedWithoutSpaces, withoutSpaces } from './carried'
+import { OWN_WORDS_FILE, readOwnWords } from './ownWords'
 import { readResourceTypes, RESOURCE_TYPES_FILE } from './resourceTypes'
-import { shippedPacks, shippedResourceTypes } from './shipped'
+import { shippedOwnWords, shippedPacks, shippedResourceTypes } from './shipped'
 
 describe("the text of a pack's file as a build carries it", () => {
   it('has no line break and no space between its words, and says what the file says', () => {
@@ -62,5 +63,20 @@ describe("the text of a pack's file as a build carries it", () => {
     expect(carried.length).toBeLessThan(text.length)
     expect(readResourceTypes(carried)).toEqual(readResourceTypes(text))
     expect(readResourceTypes(carried).fault).toBeUndefined()
+  })
+
+  it('a build carries without its spaces the own words of a folder of builtin/, under the name that their reader gives the file, and the reader answers the same', () => {
+    const PACK = '/opt/app/builtin/gcp'
+    expect(isCarriedWithoutSpaces(`${PACK}/${OWN_WORDS_FILE}?raw`)).toBe(true)
+    const beside = [`${PACK}/${OWN_WORDS_FILE}`, `${PACK}/my-${OWN_WORDS_FILE}?raw`, `${PACK}/${OWN_WORDS_FILE}5?raw`, `${PACK}/shapes/more/${OWN_WORDS_FILE}?raw`, `/opt/app/packs/gcp/${OWN_WORDS_FILE}?raw`]
+    expect(beside.filter(isCarriedWithoutSpaces)).toEqual([])
+    for (const folder of ['cloudflare', 'azure', 'gcp']) {
+      const text = shippedOwnWords(folder) ?? ''
+      const carried = withoutSpaces(text)
+      expect(carried, folder).not.toMatch(/\n/)
+      expect(carried.length, folder).toBeLessThan(text.length)
+      expect(readOwnWords(carried, folder), folder).toEqual(readOwnWords(text, folder))
+      expect(readOwnWords(carried, folder).fault, folder).toBeUndefined()
+    }
   })
 })

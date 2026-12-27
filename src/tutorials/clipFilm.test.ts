@@ -40,6 +40,14 @@ interface Seen {
   beside?: Box[]
   /** For a task whose acts run one command by its key over and over: the shapes the mark stood on, one after each. */
   walked?: Box[]
+  /** For a task that named, moved or made no shape: the shapes at the ends of every connector that came or that is another in its ends, its kind of line or its mark. */
+  joined?: Box[]
+  /** A window that an act of the task opened over the app, not the list of commands, and that is gone as the task ends: where it stood. */
+  opened?: Box | null
+  /** For shapes that are others in their layer alone, on a flat stage: the words that turned in a part of the window round the stage, far from the ring, with the words on their lines. */
+  turned?: Box[]
+  /** Between two acts of the task the stage was cut at another layer than as the task began (layers were off it), and the cut is as it began as the task ends. */
+  away?: boolean
 }
 
 interface FilmFile {
@@ -147,6 +155,67 @@ describe('the part of the window a film shows', () => {
     const part = partFilmed(seen({ ringed: { shape: false, box: button } }))
     expect(holds(part, button)).toBe(true)
     expect(part.width).toBe(FILM.shown)
+  })
+
+  it('is the ring with the words that came beside it, from their head, for a task that changed nothing else', () => {
+    // A key that adds a row to a list: the ring is on the button that does the same, the new row comes under it.
+    const button = { shape: false, box: box(1222, 116, 24, 24) }
+    const rows = [box(1016, 150, 54, 16), box(1037, 172, 143, 28)]
+    const part = partFilmed(seen({ ringed: button, beside: rows }))
+    expect(holds(part, button.box) && rows.every((row) => holds(part, row))).toBe(true)
+    expect(part.width).toBeGreaterThan(FILM.shown)
+    // A ring whose own words turned keeps to the ring.
+    expect(partFilmed(seen({ ringed: button, beside: rows, ringTurned: true }))).toEqual(partFilmed(seen({ ringed: button, ringTurned: true })))
+  })
+
+  it('is what holds the end shapes of every connector the task made, marked or turned, however wide, where it changed no other shape', () => {
+    const menu = { shape: false, box: box(200, 8, 49, 28) }
+    const part = partFilmed(seen({ ringed: menu, joined: [ORDER, PACK] }))
+    expect(holds(part, ORDER) && holds(part, PACK)).toBe(true)
+    expect(part.width / part.height).toBe(FILM.width / FILM.height)
+    expect(part.width).toBeGreaterThan(FILM.width)
+    // The shapes that lost the mark as their connectors took it stand at those ends: the same part.
+    expect(partFilmed(seen({ ringed: menu, joined: [ORDER, PACK], changed: [ORDER] }))).toEqual(part)
+    // A changed shape at no such end, a ring round a shape, a ring whose words turned and the card of the view come first.
+    for (const first of [{ changed: [SHIP] }, { ringed: { shape: true, box: PACK } }, { ringTurned: true }, { said: [box(64, 121, 342, 428)] }]) {
+      const other = seen({ ringed: menu, ...first })
+      expect(partFilmed({ ...other, joined: [ORDER, PACK] })).toEqual(partFilmed(other))
+    }
+  })
+
+  it('is, for a task that opened a window and closed it and changed nothing, that window from its head, one to one', () => {
+    const button = { shape: false, box: box(1144, 8, 28, 28) }
+    const opened = box(268, 37, 745, 646)
+    const part = partFilmed(seen({ ringed: button, opened }))
+    expect(part).toEqual({ x: opened.left - 16, y: opened.top - 16, width: FILM.width, height: FILM.height })
+    expect(meets(part, button.box)).toBe(false)
+    // A changed shape, the whole drawing of a changed view and a ring whose words turned come first.
+    for (const first of [{ changed: [SHIP] }, { view: true }, { ringTurned: true }]) {
+      const other = seen({ ringed: button, ...first })
+      expect(partFilmed({ ...other, opened })).toEqual(partFilmed(other))
+    }
+  })
+
+  it('is, for shapes that went to another layer on a flat stage, the words that turned far from the ring, with their lines', () => {
+    const menu = { shape: false, box: box(313, 8, 54, 28) }
+    const rows = [box(1037, 172, 143, 28), box(1189, 180, 6, 12), box(1037, 201, 143, 28), box(1189, 209, 6, 12)]
+    const part = partFilmed(seen({ ringed: menu, changed: [ORDER, PACK], inHand: ORDER, turned: rows }))
+    expect(rows.every((row) => holds(part, row))).toBe(true)
+    expect(meets(part, ORDER) || meets(part, PACK) || meets(part, menu.box)).toBe(false)
+    expect(part.width).toBe(FILM.shown)
+    // A ring round a shape keeps the film with the shapes.
+    const round = seen({ ringed: { shape: true, box: PACK }, changed: [ORDER, PACK] })
+    expect(partFilmed({ ...round, turned: rows })).toEqual(partFilmed(round))
+  })
+
+  it('is every shape, however wide, for a task that took layers off the stage for a while, so that what stayed is seen beside what went', () => {
+    const menu = { shape: false, box: box(313, 8, 54, 28) }
+    const part = partFilmed(seen({ ringed: menu, changed: [SHIP], inHand: SHIP, away: true }))
+    expect(holds(part, ORDER) && holds(part, PACK) && holds(part, SHIP)).toBe(true)
+    expect(part.width).toBeGreaterThan(FILM.width)
+    // A ring round a shape keeps the film with the shapes.
+    const round = seen({ ringed: { shape: true, box: PACK }, changed: [SHIP] })
+    expect(partFilmed({ ...round, away: true })).toEqual(partFilmed(round))
   })
 
   it('is the whole drawing, however wide, for a task that changed the view and nothing else', () => {
@@ -333,7 +402,8 @@ describe('what the film of a task done through the list of commands shows', () =
 
   it('is one part and no cut where the list and the answer fit in the file together', () => {
     const small = box(560, 300, 200, 80)
-    const near = seen({ ringed: { shape: false, box: box(600, 400, 80, 28) } })
+    // Answered beside its ring: a task that the rehearsal saw nothing of has the list alone.
+    const near = seen({ ringed: { shape: false, box: box(600, 400, 80, 28) }, beside: [box(690, 404, 60, 16)] })
     const parts = filmShows({ ...near, list: small })
     expect(parts).toHaveLength(1)
     expect(holds(parts[0], small) && holds(parts[0], boxOf(partFilmed(near)))).toBe(true)
@@ -348,13 +418,21 @@ describe('what the film of a task done through the list of commands shows', () =
     const [, answer] = filmShows(seen({ ...onButton, beside: rows }))
     expect(holds(answer, button) && rows.every((row) => holds(answer, row))).toBe(true)
     expect(inForm(answer)).toBe(true)
-    // The ring alone where no words came, and for a task that did not go through the list.
-    expect(filmShows(seen(onButton))[1]).toEqual(partFilmed(seen({ ringed: onButton.ringed })))
-    expect(partFilmed(seen({ ringed: onButton.ringed, beside: rows }))).toEqual(partFilmed(seen({ ringed: onButton.ringed })))
+    // No second part where no words came; the same answer for a task that pressed a key and did not go through the list.
+    expect(filmShows(seen(onButton))).toHaveLength(1)
+    expect(partFilmed(seen({ ringed: onButton.ringed, beside: rows }))).toEqual(answer)
     // What the open view’s card says, a changed shape and the whole drawing of a changed view come first.
     for (const first of [{ said: [box(64, 121, 342, 428)] }, { changed: [SHIP] }, { view: true }]) {
       expect(filmShows(seen({ ...onButton, ...first, beside: rows }))[1]).toEqual(partFilmed(seen({ ringed: onButton.ringed, ...first })))
     }
+  })
+
+  it('is the list alone, with no cut, where the rehearsal saw nothing change once it had closed', () => {
+    const onButton = { ringed: { shape: false, box: box(8, 612, 36, 36) }, list: LIST }
+    expect(filmShows(seen(onButton))).toEqual([filmShows(seen({ ...onButton, changed: [SHIP] }))[0]])
+    // Anything that the rehearsal saw gives the film its second part.
+    const somethings: Partial<Seen>[] = [{ changed: [SHIP] }, { view: true }, { run: true, first: [ORDER, PACK] }, { said: [box(64, 121, 342, 428)] }, { beside: [box(60, 600, 70, 16)] }, { ringTurned: true }, { joined: [ORDER, PACK] }, { opened: box(268, 37, 745, 646) }, { away: true }]
+    for (const some of somethings) expect(filmShows(seen({ ...onButton, ...some }))).toHaveLength(2)
   })
 
   it('is the one part of every other film where no act went through the list', () => {
@@ -369,6 +447,38 @@ describe('what the film of a task done through the list of commands shows', () =
 
   it('answers the list for a word that an act of the lesson types into it, as for a title that the recorder types, and no typed field', () => {
     expect(HAND).toMatch(/if \(!\(await page\.evaluate\(listStands, true\)\)\) typed = \(await page\.evaluate\(typedField\)\) \?\? typed\n\s+else \{\n[^}]*await sleep\(PACE\.opened\)\n\s+await watched\.whenTyped\(\)/)
+  })
+
+  it('answers the end shapes of the connectors that came or are others, where the task named, moved or made no shape', () => {
+    expect(HAND).toMatch(/lines: Object\.fromEntries\(Object\.values\(doc\.edges\)\.map\(\(edge\) => \[edge\.id, \[doc\.nodes\[edge\.source\.nodeId\]\?\.label, doc\.nodes\[edge\.target\.nodeId\]\?\.label, edge\.routing, ui\.selection\.edgeIds\.includes\(edge\.id\)\]\]\)\)/)
+    expect(HAND).toMatch(/const ends = sameShapes \? Object\.entries\(after\.lines\)\.filter\(\(\[id, line\]\) => JSON\.stringify\(before\.lines\[id\]\) !== JSON\.stringify\(line\)\)\.flatMap\(\(\[, \[from, to\]\]\) => \[from, to\]\) : \[\]/)
+    expect(HAND).toMatch(/joined: await boxesOf\(page, \[\.\.\.new Set\(ends\)\], tables\),/)
+  })
+
+  it('marks each further shape of an act that selects several by the pointer with Shift held, its cap told first, and leaves a marked one alone', () => {
+    // One name is pressed as it always was, whatever is marked.
+    expect(HAND).toMatch(/const adds = several && marked\.length > 0 && marked\.every\(\(other\) => names\.includes\(other\)\)\n\s+if \(adds && marked\.includes\(name\)\) continue/)
+    expect(HAND).toMatch(/if \(adds\) \{\n\s+await expectCaps\(page, 'Shift'\)\n\s+await page\.keyboard\.down\('Shift'\)\n\s+\}\n\s+await page\.mouse\.down\(\)\n\s+await sleep\(FILM\.press\)\n\s+await page\.mouse\.up\(\)\n\s+if \(adds\) await page\.keyboard\.up\('Shift'\)/)
+  })
+
+  it('answers a window that an act opened, measured once it has rested, where it is gone as the task ends', () => {
+    expect(HAND).toMatch(/if \(await page\.evaluate\(windowBox\)\) \{\n\s+await sleep\(PACE\.opened\)\n\s+opened = await page\.evaluate\(windowBox\)\n\s+\}/)
+    expect(HAND).toMatch(/opened: \(await page\.evaluate\(windowBox\)\) === null \? opened : null,/)
+    // The list of commands is no such window.
+    expect(HAND).toMatch(/const box = open !== null && open !== 'palette' \? document\.querySelector\('\[role="dialog"\]'\)\?\.getBoundingClientRect\(\) : null/)
+  })
+
+  it('answers the words that turned far from the ring, with their lines, for shapes that are others in their layer alone on a flat stage', () => {
+    expect(HAND).toMatch(/const lifted = after\.view\.startsWith\('2d'\) && shapesNow\.some\(\(\[id, shape\]\) => before\.shapes\[id\]\?\.at !== shape\.at\) && shapesNow\.every\(\(\[id, shape\]\) => before\.shapes\[id\]\?\.label === shape\.label && before\.shapes\[id\]\?\.place === shape\.place && before\.marked\.includes\(id\) === after\.marked\.includes\(id\)\)/)
+    expect(HAND).toMatch(/for \(const selector of lifted \? far : \[\]\) \{\n\s+const says = await page\.evaluate\(saysIn, selector\)\n\s+const fresh = says\.filter\(\(words\) => !farBefore\.has\(wordAt\(words\)\) && inWindow\(words\)\)\n\s+if \(fresh\.length === 0\) continue\n[^}]*turned = says\.filter\(\(words\) => fresh\.some\(\(one\) => onOneLine\(one, words\)\)\)\n\s+break/)
+    // A part of the window may be scrolled: words that turned under the window's foot are in no picture.
+    expect(HAND).toMatch(/const inWindow = \(words\) => words\.left >= 0 && words\.top >= 0 && words\.right <= view\.width && words\.bottom <= view\.height/)
+  })
+
+  it('answers whether the stage was cut at another layer between two acts than as the task began, where the cut is as it began as the task ends', () => {
+    expect(HAND).toMatch(/cut: ui\.layerCutHeldId \?\? ui\.layerCutId \?\? null,/)
+    expect(HAND).toMatch(/if \(at < task\.keys\.length - 1\) away \|\|= \(await page\.evaluate\(stageIn\)\)\.cut !== before\.cut/)
+    expect(HAND).toMatch(/away: away && after\.cut === before\.cut,/)
   })
 
   it('takes the caps down as an act of the lesson types into the list, and cuts to the answer once a key of the lesson has closed it', () => {
@@ -393,10 +503,10 @@ describe('the tasks of the filmed lessons, as one rehearsal answered each', () =
     expect(moved).toEqual([])
   })
 
-  it('are 58, of nine lessons', () => {
+  it('are 76, of eleven lessons', () => {
     const lessons = [...new Set(REHEARSED.map((one) => one.lesson))]
-    expect(lessons.map((lesson) => count((one) => one.lesson === lesson))).toEqual([9, 6, 4, 6, 6, 5, 5, 6, 11])
-    expect(REHEARSED).toHaveLength(58)
+    expect(lessons.map((lesson) => count((one) => one.lesson === lesson))).toEqual([9, 11, 6, 4, 6, 6, 5, 5, 6, 11, 7])
+    expect(REHEARSED).toHaveLength(76)
   })
 
   it('hold one whose ring stood round a shape while a run began or was stepped, and two that typed into a field with no ring round a shape and no shape changed', () => {

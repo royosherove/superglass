@@ -140,3 +140,4 @@ look.label.drawing for the row under it
 look.icons.outline for look.drawing.neon
 file.embed for the row under it
 file.embed for deliver.document.save
+layer.sheetsNoGlow for layer.sheetGlow

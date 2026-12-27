@@ -68,7 +68,7 @@ import { dropLooseWords } from './group'
 import { HOME_LOOP_BENDS, HOME_LOOP_TRIPS, HOME_LOOP_WIDE, homeLoopBends, homeLoopBendsKey, homeLoopsOf, isHomeLoopWide, tallyHomeLoops, trueHomeLoop, trueHomeLoopBends } from './homeLoop'
 import type { HomeLoopTrip, LostMember, NoHomeLoop } from './homeLoop'
 import { newId } from './ids'
-import { keepSheet, keepSheetBox, keepSheetGlow, keepSheetShape, SHEET_BOX_NAMES, SHEET_SHAPES, sheetBoxKept } from './layerSheet'
+import { keepSheet, keepSheetBox, keepSheetGlow, keepSheetShape, SHEET_BOX_NAMES, SHEET_SHAPES, sheetBoxKept, sheetGlowTooFaint } from './layerSheet'
 import type { SheetBox } from './layerSheet'
 import { keepBeside } from './storey'
 import { CLEANED_SAYS, cleanText, cutTo } from './line'
@@ -1536,8 +1536,11 @@ function buildLayer(report: Report, raw: Raw, id: ID, index: number): Layer {
   const beside = r.optional('beside', boolean)
   if (beside && index === 0) r.warn('"beside" is for a layer that has a layer under it; ignored.')
   keepBeside(layer, beside && index > 0)
-  // The glowing edge of its sheet: a glow as a style says one. A layer with no number, or with 0, keeps none.
-  keepSheetGlow(layer, r.optional('sheetGlow', number(GLOW_BOUNDS.least, GLOW_BOUNDS.most)))
+  // The glowing edge of its sheet: a glow as a style says one. A layer with no number, or with 0, keeps none, and
+  // neither does one whose number is too faint to show: that one is told.
+  const sheetGlow = r.optional('sheetGlow', number(GLOW_BOUNDS.least, GLOW_BOUNDS.most))
+  if (sheetGlow !== undefined && sheetGlowTooFaint(sheetGlow)) r.warn(`"sheetGlow" was ${sheetGlow}, too faint to show; ignored.`)
+  keepSheetGlow(layer, sheetGlow)
   r.finish(layer)
   return layer
 }

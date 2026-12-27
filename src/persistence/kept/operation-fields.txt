@@ -849,6 +849,7 @@ updateLayer sheet.width: refused
 updateLayer sheet.x: refused
 updateLayer sheet.z: refused
 updateLayer sheet: refused
+updateLayer sheetGlow: refused
 updateLayer sheetShape: refused
 updateLayer solid: refused
 updateLayer visible: refused

@@ -53,6 +53,7 @@ import { connectorsTakingFont, sayFontLeftOnBand, sayFontOffBand } from '../look
 import { takesPoint } from '../startEnd/points'
 import { POINT_WORDS } from './pointWords'
 import type { PointKey } from './pointWords'
+import { GLOW_BOUNDS, HALO_GONE } from '../look/glow'
 import { batchHand, began, beginsAgain, handWins, laidIntoLook } from '../look/hand'
 import type { BatchHand } from '../look/hand'
 import { joinsLook } from '../look/joins'
@@ -86,7 +87,7 @@ import type { AlignEdge, Axis } from '../model/lineUp'
 import { dropEmptyLayers, layersLeftEmpty, leftEmptySentence, thingsOnLayers, type Stack } from '../model/layersLeft'
 import { layerHeldBy, layerMoveReach, layerMoveSet, layerStep, moveLayer, stayedSays } from '../model/layerMove'
 import { applyLayerSplit, letGoOfSplitBox, planLayerSplit } from '../model/layerSplit'
-import { keepSheet, keepSheetBox, keepSheetShape, SHEET_SHAPES, sheetBoxKept, sheetShapeOf } from '../model/layerSheet'
+import { keepSheet, keepSheetBox, keepSheetGlow, keepSheetShape, SHEET_SHAPES, sheetBoxKept, sheetGlowTooFaint, sheetShapeOf } from '../model/layerSheet'
 import type { SheetBox, SheetShape } from '../model/layerSheet'
 import { keptSheetMargin, rectSheetBox, sheetBoxRect } from '../model/sheetPlace'
 import { dropWhatItsKindHad } from '../model/wentWithKind'
@@ -488,6 +489,12 @@ export interface UpdateLayerOp extends Targeted {
    * takes the word off the layer, which then has that sheet again.
    */
   sheetShape?: SheetShape | null
+  /**
+   * How strongly the edge of the layer's sheet glows in the 3D view, over 0 up to 1: a soft light along its border
+   * in the layer's colour. The sheet of the layer in hand keeps its own look. Refused where the number is too
+   * small to show; 0 or null takes the glowing edge off.
+   */
+  sheetGlow?: number | null
 }
 
 export interface RemoveLayerOp extends Targeted {
@@ -3500,7 +3507,9 @@ const updateLayer: Handler = (c, f, scope) => {
   const sheetShape = f.oneOf('sheetShape', SHEET_SHAPES)
   const sheetOff = f.isNull('sheet')
   const sheet = sheetAsked(c, f.object('sheet'))
+  const sheetGlow = f.isNull('sheetGlow') ? 0 : f.number('sheetGlow', GLOW_BOUNDS.least, GLOW_BOUNDS.most)
   f.finish()
+  if (sheetGlow !== undefined && sheetGlowTooFaint(sheetGlow)) c.fail(`"sheetGlow" is too faint to show: a glowing edge shows from over ${HALO_GONE}. Send a larger number, or 0 to take it off.`)
   if (by && by.x === undefined && by.z === undefined) c.fail(`"moveBy" needs "x" or "z": how far the layer goes across its plane, in units of the drawing, like ${MOVE_BY_EXAMPLE}.`)
   if (ground === false) c.fail('"ground" can only be true: to move the ground, make another layer the ground layer.')
   if (outlineOnly && solid) c.fail('"outlineOnly" and "solid" cannot both be set: a sheet that is outline only has no surface, so it keeps no number. Send one of the two.')
@@ -3524,6 +3533,7 @@ const updateLayer: Handler = (c, f, scope) => {
   const inList = layers.find((one) => one.id === layer.id) ?? layer
   if (sheetShape !== undefined || sheetShapeOff) keepSheetShape(inList, sheetShape)
   if (sheet || sheetOff) sheetSized(c, scope.content, inList, sheet ?? null)
+  if (sheetGlow !== undefined) keepSheetGlow(inList, sheetGlow)
   const result: OpResult = { op: 'updateLayer', id: layer.id }
   return by ? { ...result, ...layerMovedBy(c, scope.content, inList, { x: by.x ?? 0, z: by.z ?? 0 }, stood) } : result
 }

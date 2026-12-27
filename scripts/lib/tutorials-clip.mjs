@@ -131,14 +131,18 @@ function stageIn() {
   const doc = useDoc.getState().doc
   const ui = useUI.getState()
   const run = factory?.useRun ? factory.useRun.getState() : null
-  const shapes = Object.fromEntries(Object.values(doc.nodes).map((node) => [node.id, { label: node.label, at: [node.position.x, node.position.z, node.layerId].join(' ') }]))
+  const shapes = Object.fromEntries(Object.values(doc.nodes).map((node) => [node.id, { label: node.label, at: [node.position.x, node.position.z, node.layerId].join(' '), place: [node.position.x, node.position.z].join(' ') }]))
   const reached = new Set(Object.values(doc.edges).map((edge) => edge.target.nodeId))
   const start = Object.values(doc.nodes).find((node) => !reached.has(node.id))
   const way = start ? Object.values(doc.edges).find((edge) => edge.source.nodeId === start.id) : undefined
   return {
     shapes,
     marked: [...ui.selection.nodeIds],
+    /** Each connector: the names of the shapes at its ends, its kind of line, whether it is marked. */
+    lines: Object.fromEntries(Object.values(doc.edges).map((edge) => [edge.id, [doc.nodes[edge.source.nodeId]?.label, doc.nodes[edge.target.nodeId]?.label, edge.routing, ui.selection.edgeIds.includes(edge.id)]])),
     view: `${ui.viewMode} ${ui.zoomPercent}`,
+    /** The layer the stage is cut at, held or pinned: the layers above it are off the stage. Null with no cut. */
+    cut: ui.layerCutHeldId ?? ui.layerCutId ?? null,
     run: { playing: run?.playing === true, beat: run?.beat ?? null },
     /** Where work goes first: the first shape nothing leads to, and the shape its first connector leads to. */
     first: [start, way ? doc.nodes[way.target.nodeId] : undefined].filter(Boolean).map((node) => node.label),
@@ -180,6 +184,12 @@ async function boxesOf(page, names, tables) {
   return boxes
 }
 
+/** A run of words by what it says and where it stands: the same words at another place are others. */
+const wordAt = (words) => [words.text, Math.round(words.left), Math.round(words.top)].join(' ')
+
+/** Whether a run of words stands on the line of another: its middle lies within the other's height. */
+const onOneLine = (one, other) => one.top <= (other.top + other.bottom) / 2 && (other.top + other.bottom) / 2 <= one.bottom
+
 /** The open view's card, where it says what a run came to. */
 const VIEW_CARD = '[data-testid="stage-card"]'
 
@@ -215,6 +225,13 @@ function listStands(open) {
   return (window.__app.useUI.getState().dialog === 'palette') === open
 }
 
+/** In the page: the box of a window that stands open over the app and is not the list of commands; null where none does. */
+function windowBox() {
+  const open = window.__app.useUI.getState().dialog
+  const box = open !== null && open !== 'palette' ? document.querySelector('[role="dialog"]')?.getBoundingClientRect() : null
+  return box && box.width > 0 && box.height > 0 ? { left: box.left, top: box.top, right: box.right, bottom: box.bottom } : null
+}
+
 /** In the page: the box of the field that holds the keyboard, where it takes text and is not the field of the list of commands; else null. */
 function typedField() {
   const field = document.activeElement
@@ -244,7 +261,13 @@ function wordsIn(box) {
  * not say as the task began, where the shape in hand stands as the task ends, the words that came to the part of
  * the window the ring stood in (a part round the stage: on the stage the shapes say what changed), whether the
  * view or a run changed, for a task whose acts run one command by its key over and over the shapes the mark
- * stood on after each (none where it did not move to another shape each time), whether the words inside what the ring stood
+ * stood on after each (none where it did not move to another shape each time), for a task that named, moved or
+ * made no shape the shapes at the ends of every connector that came or that is another in its ends, its kind of
+ * line or its mark, where a window that an act opened over the app stood if it is gone as the task ends (the list
+ * of commands is no such window), for shapes that are others in their layer alone on a flat stage the words that
+ * turned in the first part round the stage, other than the ring's, in which words turned, with the words on
+ * their lines, whether the stage was cut at another layer between two acts than as the task began (layers were
+ * off it for a while) where the cut is as it began as the task ends, whether the words inside what the ring stood
  * round are others as the task ends, the field that held the keyboard as an act last typed a text into one (a
  * word typed into the list of commands is typed into none), and, where an act went through the list of
  * commands, the list's box as it stood open with the command's title typed, or with the word that an act of the
@@ -264,15 +287,28 @@ export async function rehearse(page, task, tables, done) {
   const ringPart = await page.evaluate(partHolding, [ringBox, roundStage])
   const besideBefore = new Set((await page.evaluate(saysIn, ringPart)).map((words) => words.text))
   const ringSaid = await page.evaluate(wordsIn, ringBox)
+  // What the other parts round the stage say as the task begins: a task may be answered there alone.
+  const far = roundStage.filter((selector) => selector !== ringPart)
+  const farBefore = new Set()
+  for (const selector of far) for (const words of await page.evaluate(saysIn, selector)) farBefore.add(wordAt(words))
   let list = null
   // The walk's helper says when it has typed a title into the list of commands: no act is asked for by its name.
   const watched = { whenTyped: async () => (list = await page.evaluate(listBox)) }
   let typed = null
+  let opened = null
   const oneKey = task.keys.length > 1 && task.keys.every((act) => 'run' in act && act.run === task.keys[0].run)
   const marks = []
-  for (const act of task.keys) {
+  let away = false
+  for (const [at, act] of task.keys.entries()) {
     if ((await carryOut(page, act, watched)) === null) return null
     if (oneKey) marks.push((await page.evaluate(stageIn)).marked)
+    // Between two acts the stage may be cut at a layer: the layers above it are off it until the task takes the cut away.
+    if (at < task.keys.length - 1) away ||= (await page.evaluate(stageIn)).cut !== before.cut
+    // A window that the act opened comes with a short glide: it is measured once it has had the rest that a watched hand gives it.
+    if (await page.evaluate(windowBox)) {
+      await sleep(PACE.opened)
+      opened = await page.evaluate(windowBox)
+    }
     if (!('type' in act)) continue
     // A lesson may go through the list by acts of its own: its key, a word, Enter. The word is then typed into the list.
     if (!(await page.evaluate(listStands, true))) typed = (await page.evaluate(typedField)) ?? typed
@@ -291,6 +327,24 @@ export async function rehearse(page, task, tables, done) {
   // A run the task began or stepped: one that played already as the task began moves on by itself.
   const run = !before.run.playing && (after.run.playing || after.run.beat !== before.run.beat)
   const stillInHand = after.shapes[before.marked[0]]
+  // The connectors that came or are others, where every shape kept its name and its place: on such a stage they are what the task did.
+  const sameShapes = Object.entries(after.shapes).every(([id, shape]) => before.shapes[id]?.label === shape.label && before.shapes[id]?.at === shape.at)
+  const ends = sameShapes ? Object.entries(after.lines).filter(([id, line]) => JSON.stringify(before.lines[id]) !== JSON.stringify(line)).flatMap(([, [from, to]]) => [from, to]) : []
+  // Shapes that are others in their layer alone look the same on a flat stage: the first part round the stage in which words turned says it.
+  const shapesNow = Object.entries(after.shapes)
+  const lifted = after.view.startsWith('2d') && shapesNow.some(([id, shape]) => before.shapes[id]?.at !== shape.at) && shapesNow.every(([id, shape]) => before.shapes[id]?.label === shape.label && before.shapes[id]?.place === shape.place && before.marked.includes(id) === after.marked.includes(id))
+  let turned = []
+  // A part of the window may be scrolled: words under the window's foot are in no picture.
+  const view = page.viewportSize()
+  const inWindow = (words) => words.left >= 0 && words.top >= 0 && words.right <= view.width && words.bottom <= view.height
+  for (const selector of lifted ? far : []) {
+    const says = await page.evaluate(saysIn, selector)
+    const fresh = says.filter((words) => !farBefore.has(wordAt(words)) && inWindow(words))
+    if (fresh.length === 0) continue
+    // With the words on their lines, so that a figure that turned is read with its row.
+    turned = says.filter((words) => fresh.some((one) => onOneLine(one, words)))
+    break
+  }
   const walked = marks.every((marked, i) => marked.length === 1 && marked[0] !== marks[i - 1]?.[0]) ? marks.map(([id]) => after.shapes[id].label) : []
   return {
     window: page.viewportSize(),
@@ -303,6 +357,10 @@ export async function rehearse(page, task, tables, done) {
     said: (await page.evaluate(saysIn, VIEW_CARD)).filter((words) => !saidBefore.has(words.text)),
     beside: (await page.evaluate(saysIn, ringPart)).filter((words) => !besideBefore.has(words.text)),
     walked: await boxesOf(page, walked, tables),
+    joined: await boxesOf(page, [...new Set(ends)], tables),
+    opened: (await page.evaluate(windowBox)) === null ? opened : null,
+    turned,
+    away: away && after.cut === before.cut,
     list,
     typed,
     view: before.view !== after.view,
@@ -347,25 +405,48 @@ export function showing(page, parts) {
   }
 }
 
+/** In the page: the names of the shapes that are marked. */
+function namesMarked() {
+  const nodes = window.__app.useDoc.getState().doc.nodes
+  return window.__app.useUI.getState().selection.nodeIds.map((id) => nodes[id]?.label)
+}
+
 /**
  * One act of a task's `keys` at the film's pace. A command and a key by the walk's helpers, their caps told to
  * the page first; a typed text with no cap. A command that has no key of its own is done by the list of commands:
  * the caps of the list's key are told, they are taken down as the title is typed (a typed letter is no cap), and
  * Enter is a cap; a lesson whose own acts open the list, type a word into it and press Enter is shown the same
  * way. THE RECORDER'S OWN HAND: one shape is selected by the pointer, which
- * glides from the corner of the part to the shape and presses it (the walk's `carryOut` marks it by Tab).
+ * glides from the corner of the part to the shape and presses it (the walk's `carryOut` marks it by Tab). Of
+ * several shapes that an act selects, each that is not marked yet is pressed in turn, with Shift held and its
+ * cap shown once one of them is marked.
  * Answers what it did; null where it could not.
  */
 async function act(page, one, shown, tables) {
-  if ('select' in one && typeof one.select === 'string') {
-    const box = (await ringRound(page, { shape: one.select }, tables)).target?.boxes[0]
-    if (!box) return null
-    const to = { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 }
-    await glide(page, cornerOf(shown.part()), to)
-    await page.mouse.down()
-    await sleep(FILM.press)
-    await page.mouse.up()
-    return `the pointer on ${one.select}`
+  if ('select' in one) {
+    const names = [one.select].flat()
+    const several = names.length > 1
+    let from = cornerOf(shown.part())
+    for (const name of names) {
+      // Of several, a shape that is marked already is left alone and each further one is pressed with Shift held, so that the others keep their mark.
+      const marked = await page.evaluate(namesMarked)
+      const adds = several && marked.length > 0 && marked.every((other) => names.includes(other))
+      if (adds && marked.includes(name)) continue
+      const box = (await ringRound(page, { shape: name }, tables)).target?.boxes[0]
+      if (!box) return null
+      const to = { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 }
+      await glide(page, from, to)
+      if (adds) {
+        await expectCaps(page, 'Shift')
+        await page.keyboard.down('Shift')
+      }
+      await page.mouse.down()
+      await sleep(FILM.press)
+      await page.mouse.up()
+      if (adds) await page.keyboard.up('Shift')
+      from = to
+    }
+    return `the pointer on ${names.join(', then with Shift on ')}`
   }
   if ('run' in one) {
     await expectCaps(page, (await keysFor(page, one.run))[0] ?? (await keysFor(page, COMMANDS.palette))[0] ?? null)

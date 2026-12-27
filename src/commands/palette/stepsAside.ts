@@ -93,6 +93,16 @@ const CONTINUUM_PARTS: ReadonlyArray<readonly [part: string, words: readonly str
   ['aws-continuum-threats', ['threats', 'for threats']],
 ]
 
+/** Every order of the three words that the titles of the two commands of the glowing edge of a sheet share. */
+const GLOWING_EDGE_SHEET = ['glowing edge sheet', 'glowing sheet edge', 'edge glowing sheet', 'edge sheet glowing', 'sheet glowing edge', 'sheet edge glowing']
+
+/**
+ * The wordings that name the glowing edge of a sheet and nothing else: those three words in every order, bare or after "the", the plural of the edge, and the
+ * edge beside "layers", the group of both commands. A typing on the way to one of them ("sheet glo", "glow sheet", "edge glow") asks for the edge, not for
+ * taking it off every sheet.
+ */
+const THE_GLOWING_EDGE_OF_A_SHEET = [...GLOWING_EDGE_SHEET, ...GLOWING_EDGE_SHEET.map((words) => `the ${words}`), 'glowing edges', 'edges glowing', 'layers glowing', 'glowing layers']
+
 export const STEPS_ASIDE: readonly StepsAside[] = [
   {
     aside: 'view.background.gradient',
@@ -1565,6 +1575,14 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     inBasicToo: true,
     why: 'The command that saves the document of a design is found by "html" and led that word, standing behind for every word but its own, before the command with HTML in its title came: no row under the new command is one that led, so the pair names it. While it can run it leads "html" again and the new command stands right under it. In Basic too: the command is new there as well.',
   },
+  {
+    aside: 'layer.sheetsNoGlow',
+    for: 'layer.sheetGlow',
+    when: 'whether or not the other can run',
+    upTo: THE_GLOWING_EDGE_OF_A_SHEET,
+    inBasicToo: true,
+    why: 'The command that takes the glowing edge off every sheet has the words "glowing edge" earlier in its title than the command that gives a sheet the edge: it led those words, and "edge glow", "sheet glow" and "glow sheet" while a sheet glows, where Enter would take away what the typing asks for. The pair holds for every order of the words that both titles say (glowing, edge, sheet), begun or whole, also after "the", in the plural and beside "layers": a typing made of them names the edge and does not say take off or every. It stands under the command that gives the edge, in Basic too, because at Enter it changes what the drawing keeps.',
+  },
 ]
 
 /**
@@ -2199,6 +2217,13 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     commands: ['view.gridColour'],
     words: [],
     why: 'The command that opens the panel of the colour of the grid has a title that begins with "Grid" and ends with "colour", a search word "color" and a second line that says "usual": it led "gri" and "grid", where Show grid led, "grid c", where the canvas properties led, "col" to "colour", where the colour of a layer led, and "usual", where another command led. A new command takes no leading row from a typing that led before it came. It has no word of its own, so it stands behind whatever is typed and leads where it is the one row found: from "grid co" on.',
+  },
+  {
+    commands: ['layer.sheetGlow', 'layer.sheetsNoGlow'],
+    words: ['glowing'],
+    alsoWhileItCannotRun: true,
+    inThisOrder: true,
+    why: 'The two commands that give the sheet of a layer a glowing edge and take it off every sheet have titles that say "glowing", "edge", "sheet", "layer" and "take … off" and search words such as "light": they led "glow", where the command that holds still what moves leads, "edge", where the commands that align lead, and "take off", and stood second for "light". They stand where their names put them once "glowing" is typed whole, the one that gives the edge first; the way back, while no sheet glows, passes no row that was found before it came.',
   },
   {
     commands: ['view.stopMoving'],

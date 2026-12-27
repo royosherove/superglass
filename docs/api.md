@@ -906,7 +906,10 @@ but a striped outer edge and its name tag, the far left of the pane's slider; it
 one of the two left out is 0), `sheet` (`{ "x": 0, "z": 0, "width": 800, "depth": 600 }`: the middle and the size
 of the layer's sheet in the 3D view, the four together; `null` gives the sheet the size that fits its shapes
 again), `sheetShape` (the outline of the sheet: `square`, `rounded`, `circle`, `diamond` or `hexagon`; `null`
-takes the outline off, as `square` does).
+takes the outline off, as `square` does), `sheetGlow` (a glowing edge of the sheet in the 3D view, a soft light
+along its border in the layer's colour: a number over 0.004 up to 1, a higher number a stronger light; `null`
+or 0 takes it off, and a number too small to show is refused; the outline says `sheet with a glowing edge of
+0.6` of such a layer).
 
 ```json
 { "op": "updateLayer", "layer": "Layer 1", "name": "Clients", "color": "teal" }
@@ -953,6 +956,12 @@ that the layer keeps is drawn larger where the new outline needs it. A locked la
 `"sheetShape": null` takes the word off, as `square` does: the layer has the square sheet again. The operation
 takes these five words in small letters and refuses any other. A file is read differently: a short word that
 this version does not know stays in the file and its sheet is drawn square.
+
+A layer may say a glowing edge of its sheet as well: `sheetGlow`, the last key of a layer in the file. The
+sheet of the layer in hand keeps its own look, so the edge shows once another layer is in hand, and in a saved
+picture; a locked layer takes it too. In the app the commands **Give this layer’s sheet a glowing edge** and
+**Take the glowing edge off every sheet** write the same word. A file whose layer says a number too small to
+show still opens whole: the word is left out, with one sentence that names the layer.
 
 The outline says `circle sheet`, `sheet of 800 x 600 around 0,0`, or both in one, on the line of a layer that
 keeps them, and `sheet with an outline this version does not draw` for a word of a file that it does not know.

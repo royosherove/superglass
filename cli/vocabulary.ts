@@ -3,7 +3,7 @@ import { EXPLANATION_MOST } from '../src/api/explanationField'
 import { didYouMean, LONGEST_SHOWN, MOST_IDS_SHOWN, show } from '../src/api/fields'
 import { DEFAULT_LAYOUT_STRATEGY, LAYOUT_DIRECTIONS, LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } from '../src/api/layoutStrategies'
 import { LIGHTS_BESIDE, LOOKS_WORN, SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
-import { GLOW_BOUNDS } from '../src/look/glow'
+import { GLOW_BOUNDS, HALO_GONE } from '../src/look/glow'
 import { LINE_MEANINGS, meaningReads } from '../src/model/lineMeaning'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
 import { RADIUS_BOUNDS } from '../src/model/radiusWord'
@@ -145,9 +145,10 @@ export const OPS: readonly OpDoc[] = [
   {
     op: 'updateLayer',
     does: 'rename, recolour, hide, lock or move a layer, or set how solid, how large and of which outline its sheet is',
-    fields: ['layer', 'name', 'color', 'visible', 'locked', 'index', 'ground', 'solid', 'outlineOnly', 'moveBy', 'sheet', 'sheetShape'],
+    fields: ['layer', 'name', 'color', 'visible', 'locked', 'index', 'ground', 'solid', 'outlineOnly', 'moveBy', 'sheet', 'sheetShape', 'sheetGlow'],
     signature:
-      'layer!, name, color, visible, locked, index (place in the stack, 0 = bottom), ground: true, solid (its sheet in the 3D view: 0 see-through … 1 solid), outlineOnly: true (nothing of its sheet but a striped outer edge and its name; false, or a number for solid, brings the sheet back), moveBy: { x, z } (moves the layer across its plane with its shapes, as a drag of its name does), sheet: { x, z, width, depth } (the middle and the size of its sheet; refused where a shape of the layer would be left out, with a box that holds them and is taken when it is sent; refused on a locked layer; null: the size that fits its shapes again), sheetShape: square|rounded|circle|diamond|hexagon (the outline of its sheet; a locked layer takes it too; null: the square again)',
+      'layer!, name, color, visible, locked, index (place in the stack, 0 = bottom), ground: true, solid (its sheet in the 3D view: 0 see-through … 1 solid), outlineOnly: true (nothing of its sheet but a striped outer edge and its name; false, or a number for solid, brings the sheet back), moveBy: { x, z } (moves the layer across its plane with its shapes, as a drag of its name does), sheet: { x, z, width, depth } (the middle and the size of its sheet; refused where a shape of the layer would be left out, with a box that holds them and is taken when it is sent; refused on a locked layer; null: the size that fits its shapes again), sheetShape: square|rounded|circle|diamond|hexagon (the outline of its sheet; a locked layer takes it too; null: the square again), ' +
+      `sheetGlow (a soft light along the border of its sheet in the 3D view: over ${HALO_GONE} up to ${GLOW_BOUNDS.most}; null or 0 takes it off; the sheet of the layer in hand keeps its own look)`,
     example: { op: 'updateLayer', layer: 'Layer 1', name: 'Clients', color: 'teal' },
   },
   {

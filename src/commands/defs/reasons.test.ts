@@ -421,6 +421,8 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^Stop presenting( \(.+\))? first$/, () => ui().presenting],
   // layer.sheetsSeeThrough: no layer's sheet is solid in any measure (`Layer.solid`).
   [/^Every sheet is see-through already$/, () => doc().layers.every((l) => !((l.solid ?? 0) > 0))],
+  // layer.sheetsNoGlow: no layer's sheet has a glowing edge (`Layer.sheetGlow`).
+  [/^No sheet has a glowing edge$/, () => doc().layers.every((l) => !((l.sheetGlow ?? 0) > 0))],
   [/^No diagram inside a shape is open$/, () => (doc().trail?.length ?? 0) === 0],
   // diagram.openInTab: at the top of the drawing it wants the one shape whose diagram gets the tab.
   [/^Select one shape: the diagram inside it gets the tab$/, () => (doc().trail?.length ?? 0) === 0 && !(shapes().length === 1 && connectors().length === 0)],

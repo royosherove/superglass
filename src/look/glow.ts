@@ -25,8 +25,11 @@ export function glowOf(style: SaysGlow | undefined): number {
  */
 export const HALO_SHARE_WHILE_LIT = 0.35
 
-/** A halo fainter than this is not drawn at all: nobody could see it. */
-const HALO_GONE = 0.004
+/**
+ * A halo that is not stronger than this is not drawn at all: nobody could see it. The edge of a layer's sheet keeps
+ * no glow that is not over it (src/model/layerSheet.ts).
+ */
+export const HALO_GONE = 0.004
 
 /**
  * How strongly a standing halo is drawn, 0 … 1: by the glow of its style, by how faint its thing is drawn

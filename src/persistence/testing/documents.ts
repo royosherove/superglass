@@ -2,6 +2,7 @@ import { expect } from 'vitest'
 import { parseArtwork, serializeArtwork } from '../../art/parse'
 import { packArtwork } from '../../art/registry'
 import { readParts } from '../../solid/parts'
+import { HALO_GONE } from '../../look/glow'
 import { DRAWING_LOOKS, RUN_OUTGREW } from '../../model/choices'
 import { CONNECTOR_DRAWN, NO_MARK_COLOUR, SHAPE_DRAWN } from '../../model/drawn'
 import { conceptById, createDocument, createEdge, createLayer, createNode, DEFAULT_SETTINGS, KINDS } from '../../model/defaults'
@@ -1493,8 +1494,8 @@ export function problems(doc: ArchDocument): string[] {
       if ('beside' in layer) check(layer.beside === true && layer !== d.layers[0], `${of}layer ${layer.id} beside`)
       // How solid its sheet is: above 0 and up to 1. A see-through sheet keeps no number.
       if ('solid' in layer) check(num(layer.solid, 0, 1) && layer.solid !== 0, `${of}layer ${layer.id} solid`)
-      // How strongly the edge of its sheet glows: above 0 and up to 1. A sheet with no glowing edge keeps no number.
-      if ('sheetGlow' in layer) check(num(layer.sheetGlow, 0, 1) && layer.sheetGlow !== 0, `${of}layer ${layer.id} sheetGlow`)
+      // How strongly the edge of its sheet glows: a number that shows, up to 1. A sheet with no glowing edge keeps no number.
+      if ('sheetGlow' in layer) check(num(layer.sheetGlow, HALO_GONE, 1) && layer.sheetGlow !== HALO_GONE, `${of}layer ${layer.id} sheetGlow`)
       // Outline only: kept only when true, and never beside a number.
       if ('outlineOnly' in layer) check(layer.outlineOnly === true && !('solid' in layer), `${of}layer ${layer.id} outlineOnly`)
       check(id(layer.id) && !layerIds.has(layer.id), `${of}layer id ${layer.id}`)

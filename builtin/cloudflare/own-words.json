@@ -1,0 +1,23 @@
+{
+  "ownWords": [
+    ["cloudflare-workers", ["workers"]],
+    ["cloudflare-pages", ["pages"]],
+    ["cloudflare-r2", ["r2"]],
+    ["cloudflare-d1", ["d1"]],
+    ["cloudflare-queues", ["queues"]],
+    ["cloudflare-cdn", ["cdn"]],
+    ["cloudflare-vectorize", ["vectorize"]],
+    ["cloudflare-hyperdrive", ["hyperdrive"]],
+    ["cloudflare-argo-smart-routing", ["argo smart routing"]],
+    ["cloudflare-registrar", ["registrar"]],
+    ["cloudflare-spectrum", ["spectrum"]],
+    ["cloudflare-api-shield", ["api shield"]],
+    ["cloudflare-turnstile", ["turnstile"]],
+    ["cloudflare-ssl-tls", ["ssl/tls"]],
+    ["cloudflare-magic-transit", ["magic transit"]],
+    ["cloudflare-client-side-security", ["client-side security"]],
+    ["cloudflare-warp", ["warp"]],
+    ["cloudflare-browser-isolation", ["browser isolation"]],
+    ["cloudflare-email-security", ["email security"]]
+  ]
+}

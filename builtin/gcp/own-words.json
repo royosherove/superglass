@@ -1,0 +1,16 @@
+{
+  "ownWords": [
+    ["gcp-firestore", ["firestore"]],
+    ["gcp-bigquery", ["bigquery"]],
+    ["gcp-hyperdisk", ["hyperdisk"]],
+    ["gcp-filestore", ["filestore"]],
+    ["gcp-spanner", ["spanner"]],
+    ["gcp-alloydb", ["alloydb"]],
+    ["gcp-bigtable", ["bigtable"]],
+    ["gcp-memorystore", ["memorystore"]],
+    ["gcp-dataflow", ["dataflow"]],
+    ["gcp-dataproc", ["dataproc"]],
+    ["gcp-cloud-scheduler", ["cloud scheduler"]],
+    ["gcp-apigee", ["apigee"]]
+  ]
+}

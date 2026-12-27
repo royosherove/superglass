@@ -102,9 +102,22 @@ function withField(kept, shapes, typed) {
  * that field fit in the file one to one. For a run that the task began or
  * stepped with its ring round no shape: the two shapes the work goes between first, and where both do not fit, the
  * way between them.
- * A task that changed none of these: what the ring stood round; for a task that went through the list of commands,
- * with the words that came to the part of the window its ring stood in (`seen.beside`), from their head: its
- * ring is on the button that does the same, and what the command answers is written beside that button.
+ * A task that made, marked or turned a connector and named, moved or made no shape (`seen.joined`: the shapes at
+ * the ends of those connectors), with its ring round no shape: those shapes whole, however wide, so that the
+ * connector between them is in the picture; the shapes that lost the mark as their connectors took it stand at
+ * those ends. A changed shape that stands at no such end keeps the film with the shapes.
+ * A task whose shapes are others in their layer alone, on a flat stage, where nothing of them looks any other
+ * (`seen.turned`: the words that turned in a part of the window round the stage, far from the ring, with the
+ * words on their lines), its ring round no shape: those words, from their head: the rows of a list say it.
+ * A task that took layers off the stage for a while (`seen.away`: between two of its acts the stage was cut at
+ * another layer than as the task began, and the cut is as it began as the task ends), its ring round no shape:
+ * every shape with a margin, however small that makes them, so that what stayed is seen beside what went.
+ * A task that changed no shape and opened a window over the app that is gone as the task ends (`seen.opened`):
+ * that window from its head, one to one, so that its words read; the window is what the task shows, wherever
+ * the ring stands.
+ * A task that changed none of these: what the ring stood round, with the words that came to the part of the
+ * window its ring stood in (`seen.beside`), from their head: where its ring is on a button that does the same as
+ * its key or its row of the list of commands, what the command answers is written beside that button.
  * A task that changed no shape and turned the words inside what its ring stood round (a part of the window that
  * names what is in hand): what the ring stood round, though the task stepped a run or moved the view.
  * A run that the task began or stepped with its ring round a shape: that shape is what the task is done to. The
@@ -123,11 +136,16 @@ export function partFilmed(seen) {
   const offShapes = !ringedShape && seen.changed.length === 0
   if (offShapes && seen.typed) return partWithin(headOf(seen.typed), seen.window)
   if (offShapes && seen.said.length > 0) return partWithin(headOf(unionOf(seen.said)), seen.window)
+  if (!ringedShape && (seen.turned ?? []).length > 0) return partWithin(headOf(unionOf(seen.turned)), seen.window)
+  if (!ringedShape && seen.away && seen.all.length > 0) return partOfAll(seen.all, seen.window)
   const atRing = seen.ringTurned && offShapes
   const betweenFirst = seen.run && !atRing && !ringedShape
   const shapes = betweenFirst ? seen.first : [...seen.changed, ...(ringedShape ? [ringedShape] : [])]
   if (!atRing && shapes.length === 0 && seen.view && seen.all.length > 0) return partOfAll(seen.all, seen.window)
-  const beside = seen.list && !atRing && shapes.length === 0 && seen.ringed.box ? (seen.beside ?? []) : []
+  const ends = !atRing && !ringedShape && !betweenFirst ? (seen.joined ?? []) : []
+  if (ends.length > 0 && seen.changed.every((one) => ends.some((end) => samePlace(end, one)))) return partOfAll(ends, seen.window)
+  if (seen.opened && !atRing && shapes.length === 0) return partWithin(headOf(seen.opened), seen.window)
+  const beside = !atRing && shapes.length === 0 && seen.ringed.box ? (seen.beside ?? []) : []
   if (beside.length > 0) return partWithin(headOf(unionOf([seen.ringed.box, ...beside])), seen.window)
   const about = shapes.length > 0 ? shapes : seen.ringed.box ? [seen.ringed.box] : seen.all
   const whole = unionOf(about)
@@ -137,6 +155,10 @@ export function partFilmed(seen) {
   const others = stayed ? about.filter((box) => !samePlace(box, seen.inHandAfter)) : []
   return partWithin(withField(others.length > 0 ? unionOf(others) : (inHand ?? ringedShape ?? about[0]), shapes, seen.typed), seen.window)
 }
+
+/** Whether a rehearsal saw nothing that a picture of the window could show once the list of commands had closed. */
+const stillAfter = (seen) =>
+  seen.changed.length === 0 && seen.said.length === 0 && [seen.beside, seen.joined, seen.walked, seen.turned].every((some) => (some ?? []).length === 0) && !seen.view && !seen.run && !seen.ringTurned && !seen.typed && !seen.opened && !seen.away
 
 /**
  * What a task's film shows, in turn: the parts of the window, from what its rehearsal saw. Pure, and no list by
@@ -148,12 +170,15 @@ export function partFilmed(seen) {
  * top left corner, where its field and the words of its rows begin, one to one; so the cap of the list's key is
  * seen where the list then comes. From the moment the list has closed: the part of `partFilmed`, where the app
  * answers. The film cuts from the one to the other, with no glide and nothing magnified. Where the file shows both
- * one to one, the film is that one part and has no cut.
+ * one to one, the film is that one part and has no cut. Where the rehearsal saw nothing change once the list had
+ * closed (the command is answered where no picture of the window shows it), the film is the list alone: the word
+ * typed and the row that it finds.
  */
 export function filmShows(seen) {
   const answer = partFilmed(seen)
   if (!seen.list) return [answer]
   const list = partWithin(headOf(seen.list), seen.window)
+  if (stillAfter(seen)) return [list]
   const both = partOfBoth(list, answer, seen.window)
   return both.width <= MOST ? [both] : [list, answer]
 }

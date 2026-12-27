@@ -42,6 +42,21 @@ import { CUT_TITLE, cutSentence } from '../../ui/layers/layerMath'
 import { toggleLayerVisible } from '../../ui/layers/layerOps'
 import { SPLIT_LAYER, splitLayerNow, splitRefusalFor } from '../../ui/layers/layerSplitDeed'
 import {
+  allGlow,
+  anySheetGlows,
+  COMMAND_GLOWING_EDGE,
+  COMMAND_NO_GLOWING_EDGES,
+  GLOWING_EDGE_HINT,
+  GLOWING_EDGE_HINT_TICKED,
+  HAS_GLOWING_EDGE,
+  HAS_NO_GLOWING_EDGE,
+  NO_GLOWING_EDGES_HINT,
+  NO_GLOWING_EDGES_REASON,
+  noSheetGlows,
+  SHOWS_OUT_OF_HAND,
+  turnGlows,
+} from '../../ui/layers/sheetGlowTurn'
+import {
   allOutline,
   allSheetsSeeThrough,
   allSolid,
@@ -97,11 +112,41 @@ function shapeSheet(shape: SheetShape): void {
   saySheets(ids, sheetShapeSaid(shape, ids.length))
 }
 
+/**
+ * Gives the active layer's sheet (or the ticked layers' sheets) a glowing edge, and takes it off again. One undo
+ * step. The sheet of the layer in hand that has a surface is drawn with its own look, so where it alone was given
+ * the edge and the stage would show the change of any other sheet, a toast says where this one shows.
+ */
+function turnGlow(): void {
+  const ids = turnTargets()
+  if (ids.length === 0) return
+  const off = allGlow(ids)
+  turnGlows(ids)
+  const message = `${whoseSheets(ids, 'has', 'have')} ${off ? HAS_NO_GLOWING_EDGE : HAS_GLOWING_EDGE}`
+  if (!off && !sheetsNote() && keepsItsLookInHand(ids)) toast(`${message}. ${SHOWS_OUT_OF_HAND}`)
+  else announceSheets(`${message}${sheetsNote()}`)
+}
+
+/** True when these layers are the layer in hand alone and its sheet has a surface: the stage draws that sheet with its own light. */
+function keepsItsLookInHand(ids: readonly ID[]): boolean {
+  const inHand = activeLayer()
+  return ids.length === 1 && inHand?.id === ids[0] && !inHand.outlineOnly
+}
+
+function everyEdgePlain(): void {
+  noSheetGlows()
+  announceSheets(`${NO_GLOWING_EDGES_REASON}${sheetsNote()}`)
+}
+
+/** The sheets of these layers as a sentence begins with them: "The sheet of “Agents” is", "The sheets of 3 layers are". */
+function whoseSheets(ids: readonly ID[], one: string, several: string): string {
+  const first = currentDoc().layers.find((layer) => layer.id === ids[0])
+  return ids.length === 1 && first ? `The sheet of ${named(first)} ${one}` : `The sheets of ${plural(ids.length, 'layer')} ${several}`
+}
+
 /** Says what the sheets of these layers are now: "The sheet of “Agents” is solid", "The sheets of 3 layers are outline only". */
 function saySheets(ids: readonly ID[], now: string): void {
-  const first = currentDoc().layers.find((layer) => layer.id === ids[0])
-  const whose = ids.length === 1 && first ? `The sheet of ${named(first)} is` : `The sheets of ${plural(ids.length, 'layer')} are`
-  announceSheets(`${whose} ${now}${sheetsNote()}`)
+  announceSheets(`${whoseSheets(ids, 'is', 'are')} ${now}${sheetsNote()}`)
 }
 
 function everySheetSeeThrough(): void {
@@ -710,6 +755,27 @@ export function layerCommands(): CommandDef[] {
       run: everySheetSeeThrough,
       enabled: anySheetSolid,
       meta: { hint: 'Puts every layer’s sheet back to see-through in one step', unavailable: 'Every sheet is see-through already' },
+    },
+    {
+      // The glowing edge of a sheet in the 3D view (ui/layers/sheetGlowTurn.ts): this one gives it to the active
+      // layer's sheet, or to the ticked layers' sheets, and takes it off again.
+      id: 'layer.sheetGlow',
+      title: COMMAND_GLOWING_EDGE,
+      group: 'Layers',
+      keywords: 'light lit neon border edge edges sheet plane ticked',
+      run: turnGlow,
+      checked: () => allGlow(turnTargets()),
+      meta: { hint: () => (tickedIds().length > 0 ? GLOWING_EDGE_HINT_TICKED : GLOWING_EDGE_HINT) },
+    },
+    {
+      // Its search words say taking off or every sheet, and nothing else: a typing that only names the edge finds the command above.
+      id: 'layer.sheetsNoGlow',
+      title: COMMAND_NO_GLOWING_EDGES,
+      group: 'Layers',
+      keywords: 'remove clear reset plain all',
+      run: everyEdgePlain,
+      enabled: anySheetGlows,
+      meta: { hint: NO_GLOWING_EDGES_HINT, unavailable: NO_GLOWING_EDGES_REASON },
     },
     {
       id: 'layer.spreadMore',

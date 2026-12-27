@@ -1,16 +1,17 @@
 import type { Rect2 } from '../model/geometry'
-import { sheetBoxKept, sheetShapeOf } from '../model/layerSheet'
+import { sheetBoxKept, sheetGlowOf, sheetGlowTooFaint, sheetShapeOf } from '../model/layerSheet'
 import type { SheetBox, SheetShape } from '../model/layerSheet'
 import { tidy } from '../model/lineUp'
 import { rectSheetBox, sheetBoxRect, sheetPlaces } from '../model/sheetPlace'
 import type { ArchDocument, Layer } from '../model/types'
 
 /**
- * What a layer keeps of the size and the outline of its sheet (model/layerSheet.ts), as the outline of a drawing,
- * the list of its changes and a refusal of an operation say it. A word of an outline is said only where this
+ * What a layer keeps of the size, the outline and the glowing edge of its sheet (model/layerSheet.ts), as the
+ * outline of a drawing, the list of its changes and a refusal of an operation say it. A word of an outline is said only where this
  * build draws it: a file may keep any short word, and such a word is never said by its letters. The size of a
  * sheet is said as the 3D view draws it, which is larger than the box that the layer keeps where a shape or the
  * outline needs the room, in three decimals at the most; a box that is to be sent is written with every digit.
+ * A glowing edge is said by its strength as the 3D view draws it, in three decimals at the most.
  */
 
 /** What of a diagram says how the sheets of its layers are drawn: its shapes and the grid of its drawing. */
@@ -45,21 +46,50 @@ function sizeSaid(layer: Layer, box: SheetBox, drawing: SheetDrawnIn): string {
   return `${tidy(drawn.width)} x ${tidy(drawn.depth)} around ${tidy(drawn.x)},${tidy(drawn.z)}`
 }
 
+/** The most decimals that the number of a glowing edge is said with before it is said as it is kept. */
+const MOST_DECIMALS = 17
+
+/**
+ * The number of a glowing edge as it is said: three decimals, as every measure of a sheet. Where three decimals would say a number that is too faint to
+ * show, which updateLayer refuses, one decimal more until the number said shows: 0.0041 is said whole, so that it can be sent back as it is read.
+ */
+function glowSaid(glow: number): number {
+  let said = tidy(glow)
+  for (let decimals = 4; sheetGlowTooFaint(said) && decimals <= MOST_DECIMALS; decimals++) said = Number(glow.toFixed(decimals))
+  return sheetGlowTooFaint(said) ? glow : said
+}
+
+/** The glowing edge of the sheet of a layer: "a glowing edge of 0.6". Null where the edge does not glow. */
+function edgeSaid(layer: Layer): string | null {
+  const glow = sheetGlowOf(layer)
+  return glow > 0 ? `a glowing edge of ${glowSaid(glow)}` : null
+}
+
 /**
  * The part of a layer's line in the outline of a drawing that says its sheet: "circle sheet", "sheet of 400 x 300
- * around 20,-40", or both in one. Null for a layer that keeps neither a box nor a word. `drawing`: the diagram
- * of the layer.
+ * around 20,-40", "sheet with a glowing edge of 0.6", or all in one. Null for a layer that keeps neither a box
+ * nor a word nor a glowing edge. `drawing`: the diagram of the layer.
  */
 export function sheetKeptSaid(layer: Layer, drawing: SheetDrawnIn): string | null {
   const box = sheetBoxKept(layer)
   const outline = outlineKept(layer)
-  if (!box && outline === null) return null
+  const edge = edgeSaid(layer)
+  if (!box && outline === null && edge === null) return null
   const word = outline === null || outline === NOT_DRAWN ? '' : `${outline} `
-  return `${word}sheet${box ? ` of ${sizeSaid(layer, box, drawing)}` : ''}${outline === NOT_DRAWN ? ' with an outline this version does not draw' : ''}`
+  const notDrawn = outline === NOT_DRAWN ? ' with an outline this version does not draw' : ''
+  return `${word}sheet${box ? ` of ${sizeSaid(layer, box, drawing)}` : ''}${notDrawn}${edge ? ` ${notDrawn ? 'and' : 'with'} ${edge}` : ''}`
+}
+
+/** The one line that says how the glowing edge of the sheet of a layer changed; none where its strength stands. */
+function edgeChange(old: Layer, layer: Layer, name: string): string[] {
+  const [was, glow] = [sheetGlowOf(old), sheetGlowOf(layer)]
+  if (was === glow) return []
+  if (glow === 0) return [`took the glowing edge off the sheet of layer ${name}`]
+  return [was === 0 ? `gave the sheet of layer ${name} a glowing edge of ${glowSaid(glow)}` : `changed the glowing edge of the sheet of layer ${name} to ${glowSaid(glow)}`]
 }
 
 /**
- * What changed of the sheet that a layer keeps, one line for its outline and one for its box. `name`: the layer as
+ * What changed of the sheet that a layer keeps, one line for its outline, one for its box and one for its glowing edge. `name`: the layer as
  * the lines around these say it. `drawing`: the diagram of the layer as it is now. A box is said where the layer
  * keeps another than before; a sheet that is drawn larger because a shape moved is said by the outline of the
  * drawing, as the sheet of a layer that keeps no box is.
@@ -74,5 +104,5 @@ export function sheetKeptChanges(old: Layer, layer: Layer, name: string, drawing
   const [was, box] = [sheetBoxKept(old), sheetBoxKept(layer)]
   if (box && (!was || sheetBoxWritten(was) !== sheetBoxWritten(box))) lines.push(`set the sheet of layer ${name} to ${sizeSaid(layer, box, drawing)}`)
   if (was && !box) lines.push(`let the sheet of layer ${name} fit its shapes again`)
-  return lines
+  return [...lines, ...edgeChange(old, layer, name)]
 }

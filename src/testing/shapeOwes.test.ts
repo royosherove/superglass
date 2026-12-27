@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import { drawableConcepts, signOf } from '../art/grammar'
@@ -7,7 +7,7 @@ import * as PRODUCTS from '../model/productShapes'
 import { shippedPacks } from '../packs/shipped'
 import { takePack } from '../packs/take'
 import type { Asked, Asks } from './shapeAsked'
-import { draftsAmong, KEPT_IDS, keptIds, laidAmong, laidWith, withItsRow } from './shapeDrafts'
+import { draftsAmong, KEPT_IDS, keptIds, laidAmong, laidWith } from './shapeDrafts'
 import type { Draft } from './shapeDrafts'
 import { movedLines, RUN_THE_WALKS, typingsFor, typingsShared } from './shapeMoves'
 import { handedFor, LABELS_LISTED, owes, TURNED } from './shapeOwes'
@@ -69,17 +69,27 @@ function said(draft: Draft, twin?: string, laid?: Asks): string[] {
 }
 
 /**
- * The catalogue with a draft laid in: the modules are read anew, the road of the packs hands the laid shapes
- * and the draft, and the table of the products holds the row of the draft.
+ * The modules read anew with a draft laid in: the road of the packs hands the laid shapes and the draft, and the
+ * table of the products reads the draft from the folder of its pack.
  */
-async function laidIn(draft: Draft): Promise<Asks> {
+function layIn(draft: Draft): void {
   vi.resetModules()
   vi.doMock('../packs/shipped', async () => {
     const actual = await vi.importActual<typeof import('../packs/shipped')>('../packs/shipped')
     return { ...actual, shippedPacks: () => laidWith(actual.shippedPacks(), keptIds(), draft) }
   })
-  vi.doMock('../model/productShapes', async () => withItsRow(await vi.importActual<typeof import('../model/productShapes')>('../model/productShapes'), draft))
+}
+
+/** The catalogue with a draft laid in. */
+async function laidIn(draft: Draft): Promise<Asks> {
+  layIn(draft)
   return import('./shapeAsked')
+}
+
+/** The table of the products with a draft laid in. */
+async function tableWith(draft: Draft): Promise<typeof PRODUCTS> {
+  layIn(draft)
+  return import('../model/productShapes')
 }
 
 /** The lines of one rule. */
@@ -276,21 +286,36 @@ describe('which typing a draft moves', () => {
     expect(lines).toEqual(['moves: STOPPED: more than 60 seconds passed after 2 of 3 typings: the rest was not asked.', 'moves: 2 typings asked by 3 doors in 100.0 seconds, 3 of this shape and 0 of other shapes that it may answer: nothing moved; 0 of 6 answers are this shape where no shape led.', RUN_THE_WALKS])
   })
 
-  it('lays the row of a draft in the table of the products as the newest shape of its pack, with no word of its own, and asks the table itself', () => {
+  it('holds a draft that is laid into the folder of a cloud pack once in the table of the products, with no word of its own, in the set that its order gives; a draft of another folder stands in no table', async () => {
     const laid = draftOf(TIDE_TABLE)
-    const table = withItsRow(PRODUCTS, laid)
-    const [newest] = PRODUCTS.MAKER_SHAPES.at(-1) ?? []
-    const [newestOfThePack] = PRODUCTS.MAKER_SHAPES.filter(([id]) => id.startsWith('gcp-')).at(-1) ?? []
-    expect(table.MAKER_SHAPES.at(-1)).toEqual([laid.id, []])
+    const table = await tableWith(laid)
+    const ofThePack = table.MAKER_SHAPES.map(([id]) => id).filter((id) => id.startsWith('gcp-'))
+    expect(table.MAKER_SHAPES.filter(([id]) => id === laid.id)).toEqual([[laid.id, []]])
     expect(table.PRODUCT_SHAPES.filter((id) => id !== laid.id)).toEqual(PRODUCTS.PRODUCT_SHAPES)
-    expect(table.PRODUCT_SHAPES[table.PRODUCT_SHAPES.indexOf(laid.id) - 1]).toBe(newest)
-    expect(table.makerSetOf(laid.id)).toEqual(PRODUCTS.makerSetOf(newestOfThePack ?? ''))
+    expect(table.PRODUCT_SHAPES.filter((id) => id === laid.id)).toHaveLength(1)
+    expect(table.makerTableFaults()).toEqual([])
+    // It begins no set, so it is of the set of the shape that its order puts it behind.
+    expect(table.makerSetOf(laid.id)).toEqual(PRODUCTS.makerSetOf(ofThePack[ofThePack.indexOf(laid.id) - 1] ?? ''))
+    expect(table.makerSetOf(laid.id)).not.toBeUndefined()
     expect([PRODUCTS.aProductGivesWay(laid.id, 'tide'), table.aProductGivesWay(laid.id, 'tide')]).toEqual([false, true])
     expect([table.aProductGivesWay('gcp-apigee', 'apigee'), table.aProductGivesWay('gcp-apigee', 'tide')]).toEqual([false, true])
     // “cdn” is the own word of another product: a label of several words that holds it leads where it is typed whole.
     const labelOf = (id: string): string | undefined => (id === laid.id ? 'Made-up CDN' : undefined)
     expect(['made-up cdn', 'made-up cd', 'made-up'].map((typed) => table.aWholeLabelLeads(typed, labelOf)(laid.id))).toEqual([true, false, false])
-    expect(withItsRow(PRODUCTS, { ...laid, pack: 'architecture' })).toBe(PRODUCTS)
+    const elsewhere = await tableWith({ ...laid, pack: 'architecture' })
+    expect(elsewhere.PRODUCT_SHAPES).toEqual(PRODUCTS.PRODUCT_SHAPES)
+    expect(elsewhere.makerSetOf(laid.id)).toBeUndefined()
+  })
+
+  it('holds a draft whose order stands behind the last shape of its folder as the newest shape of its pack, in the last set of the pack', async () => {
+    const folder = `${ROOT}builtin/gcp/shapes/`
+    const orders = readdirSync(folder).filter((file) => file.endsWith('.json')).map((file) => (JSON.parse(readFileSync(`${folder}${file}`, 'utf8')) as { order: number }).order)
+    const newest = draftOf(TIDE_TABLE, { order: Math.max(...orders) + 10 })
+    const table = await tableWith(newest)
+    const sets = table.MAKER_SETS.find(([pack]) => pack === 'gcp')?.[1] ?? []
+    expect(table.MAKER_SHAPES.at(-1)).toEqual([newest.id, []])
+    expect(table.makerSetOf(newest.id)).toEqual({ pack: 'gcp', set: sets.length })
+    expect(table.PRODUCT_SHAPES[table.PRODUCT_SHAPES.indexOf(newest.id) - 1]).toBe(PRODUCTS.MAKER_SHAPES.at(-1)?.[0])
   })
 
   it('names the file of the labels that a search lists among those of a hand, and the packs whose shapes it lists', () => {
@@ -310,7 +335,7 @@ describe('which typing a draft moves', () => {
 describe('which typing a draft moves, asked of the catalogue with the draft laid in', () => {
   const PAIR = 'a shape of a pack of a cloud maker led: a pair to type and to say.'
   const RULING = 'no shape of a cloud maker led: a ruling of a person.'
-  const AS_ITS_ROW = 'moves: the draft is laid in as its row of src/model/productShapes.ts will stand: the newest shape of its pack, with no word of its own.'
+  const AS_ITS_ROW = 'moves: the draft is laid in as the table of the products reads it from its folder: at the place of its order in its pack, with no word of its own.'
 
   it('says for a draft of a pack of a cloud maker that it is laid in with its row, each typing that moved under its door, how much it asked, and last that the walks are to be run', async () => {
     const tideTable = draftOf(TIDE_TABLE)

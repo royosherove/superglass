@@ -90,10 +90,10 @@ export const tutorial: Tutorial = {
     {
       id: 'lines',
       // The row by the words on it (src/ui/chrome/menuSpec.ts): the lessons' test holds them against that file.
-      say: 'In the Edit menu, choose Select, then: “The connectors of the selected shapes”.',
+      say: 'In the Edit menu, choose Select: “The connectors of the selected shapes”, or find it with {help.palette}.',
       then: 'The connectors of the two shapes are marked.',
       point: { menu: 'edit', row: 'select.connectors' },
-      // No key of its own: its row in the Edit menu, as the sentence says.
+      // No key of its own: its row in the Edit menu or the list of commands, as the sentence says.
       keys: [{ run: 'select.connectors' }],
       done: (now) => now.ui.selection.edgeIds.length > 0 && now.ui.selection.nodeIds.length === 0,
     },

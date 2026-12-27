@@ -246,11 +246,12 @@ Then:
 
 A shape of a cloud pack (`azure`, `cloudflare`, `gcp`) also needs a row or a count typed by hand in each of
 these files: `src/art/signs.json`, `src/art/wears.ts`, `src/art/wears.test.ts`, `src/art/fallback.test.ts`,
-`src/model/productShapes.ts`, `src/testing/makerPacks.ts`, `src/commands/palette/makerPacksWalks.ts`,
+`src/testing/makerPacks.ts`, `src/commands/palette/makerPacksWalks.ts`,
 `src/commands/palette/laterSetsStand.test.ts`, `src/model/makerSets.test.ts`, `src/model/arrivals.test.ts`,
 `src/api/makerLabelsListed.test.ts` and, where its family is one of the left bar's,
 `src/ui/rail/families.test.ts` and `src/ui/toolHelp/words.test.ts`. In each, find the pack's newest shape and do
-the same for yours.
+the same for yours. If the shape should come first for a word of its own, add a row with its id and that word
+to `own-words.json` in the pack's folder.
 
 ### Names and ids
 
@@ -271,7 +272,7 @@ A saved diagram keeps a shape's id, and a script or an agent may ask for a shape
   or of its label, or one of its `words`. A word that is only begun stays with the shape that came first
   before (`cat` stays with Context graph, `catalog` finds Data catalog). Add the folder of a new pack at the
   end of `CAME_LATER` in `src/model/arrivals.ts`. For a new set of shapes in a cloud maker's pack, add its
-  first shape to the row of the pack in `MAKER_SETS` in `src/model/productShapes.ts`. The pack's rows name
+  first shape to the row of the pack in `MAKER_SETS` in `src/model/makerSets.ts`. The pack's rows name
   each whole word that moved, with the older shape, as `MOVED_IN_THE_LIBRARY` of
   `src/commands/palette/dataPlatformsLeads.test.ts` does.
 

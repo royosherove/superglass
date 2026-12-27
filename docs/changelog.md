@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- You can give the sheet of a layer a glowing edge yourself. Open the list of commands, type
+  glowing edge and pick **Give this layer’s sheet a glowing edge**: the layer you work on gets
+  it, or the ticked layers where some are ticked, and picking it again takes it off. The layer
+  you work on keeps its wide border, so its glowing edge shows once you work on another layer;
+  a message says so. **Take the glowing edge off every sheet** clears them all in one step.
+  Your agent sets it with `sheetGlow` of `updateLayer`, a number up to 1 (`null` or 0 takes it
+  off), and reads it back in the outline and in the comparison of two drawings. A number too
+  small to show is not kept: a file that says one still opens whole, without the word.
+- The tutorial "Layers and 3D" shows a small clip of each task being done, beside the words of the
+  task. Every tutorial has its clips now. To hide them, open Tutorials and switch off "Show a clip
+  of each task".
+- The tutorial "Build a drawing" shows a small clip of each task being done, beside the words of the
+  task, as nine other tutorials do. To hide the clips, open Tutorials and switch off "Show a clip of
+  each task".
 - `superglass pack check`, `superglass pack install` and `superglass pack list` say two more things about
   a pack that brings views and rules. A pack that says another key beside `contract` under `extensions`
   in `superglass-pack.json` is still taken, and one `Left out:` line names the first such key and counts
@@ -99,10 +113,10 @@
   line of the shape, and so does the list of what changed between two drawings. A text and a note
   take neither.
 - The sheet of a layer can have a glowing edge in the 3D view: a soft line of light along its
-  border, on the stage and in pictures saved from that view. For now a drawing file says it: give a
+  border, on the stage and in pictures saved from that view. A drawing file says it: give a
   layer `"sheetGlow": 0.6`, a number above 0 up to 1, and a higher number is a stronger light. On a
   sheet that is outline only the light follows the stripes. The layer you work on keeps its wide
-  border and its own light, so you still see which one it is. No command and no agent sets it yet.
+  border and its own light, so you still see which one it is.
   A 3D model file does not carry it, and the flat view has no sheets. An older copy of Superglass
   keeps the line in the file and draws no glow.
 - At a gate where a person is asked on exception, **When a person is asked** under **What it

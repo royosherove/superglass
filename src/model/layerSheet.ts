@@ -1,4 +1,4 @@
-import { glowOf } from '../look/glow'
+import { glowOf, HALO_GONE } from '../look/glow'
 import type { ID, Layer } from './types'
 
 /**
@@ -96,17 +96,31 @@ export function keepSheetShape(layer: Layer, shape: string | undefined): void {
   else layer.sheetShape = shape
 }
 
-/**
- * How strongly the edge of a layer's sheet glows, 0 … 1: the number that the layer keeps, inside the bounds of
- * every glow (src/look/glow.ts), and 0 where it keeps none. Whoever draws the edge asks here.
- */
-export function sheetGlowOf(layer: Pick<Layer, 'sheetGlow'>): number {
-  return glowOf({ glow: layer.sheetGlow })
+/** True for a glow that the edge of a sheet could not show: a number over 0 that is not over the least of a halo. */
+export function sheetGlowTooFaint(glow: number): boolean {
+  return glow > 0 && !(glow > HALO_GONE)
 }
 
-/** Makes a layer keep that glow of the edge of its sheet, or none (nothing, 0, or what is no finite number): the one writer of the number. */
+/** A number as the glow of an edge: inside the bounds of every glow (src/look/glow.ts), and 0 for what is too faint to show. */
+function edgeGlow(glow: number | undefined): number {
+  const within = glowOf({ glow })
+  return sheetGlowTooFaint(within) ? 0 : within
+}
+
+/**
+ * How strongly the edge of a layer's sheet glows, 0 … 1: the number that the layer keeps, inside the bounds of
+ * every glow, and 0 where it keeps none or one that is too faint to show. Whoever draws the edge asks here.
+ */
+export function sheetGlowOf(layer: Pick<Layer, 'sheetGlow'>): number {
+  return edgeGlow(layer.sheetGlow)
+}
+
+/**
+ * Makes a layer keep that glow of the edge of its sheet, or none (nothing, 0, a number too faint to show, or what
+ * is no finite number): the one writer of the number.
+ */
 export function keepSheetGlow(layer: Layer, glow: number | undefined): void {
-  const kept = glowOf({ glow })
+  const kept = edgeGlow(glow)
   if (kept > 0) layer.sheetGlow = kept
   else delete layer.sheetGlow
 }

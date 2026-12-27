@@ -367,6 +367,8 @@ const WAYS: AgentWayTable['ways'] = {
   'layer.sheetShape.circle': { op: 'updateLayer' },
   'layer.sheetShape.diamond': { op: 'updateLayer' },
   'layer.sheetShape.hexagon': { op: 'updateLayer' },
+  'layer.sheetGlow': { op: 'updateLayer' },
+  'layer.sheetsNoGlow': { op: 'updateLayer' },
   'layer.spreadMore': { op: 'setSettings' },
   'layer.spreadLess': { op: 'setSettings' },
   // A family: one command for each icon set. The icon set is a setting of the drawing: "shapeTheme".
