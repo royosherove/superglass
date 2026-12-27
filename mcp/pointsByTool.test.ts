@@ -1,12 +1,5 @@
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { Backend } from './backend'
-import { createMcpServer } from './server'
+import { type McpSession, mcpSession } from './testing/mcpSession'
 
 /**
  * The start point and the end point of a shape (`startPoint`, `endPoint`), by the MCP server's tools: add_shapes
@@ -14,39 +7,20 @@ import { createMcpServer } from './server'
  * the SDK's own client against a real Superglass server on a throwaway workspace.
  */
 
-let dir: string
-let backend: Backend
-let server: McpServer
-let client: Client
-
-interface Answer {
-  isError?: boolean
-  content: Array<{ type: string; text?: string }>
-}
-
-async function call(name: string, args: Record<string, unknown> = {}): Promise<Answer & { text: string }> {
-  const result = (await client.callTool({ name, arguments: args })) as Answer
-  return { ...result, text: result.content.filter((block) => block.type === 'text').map((block) => block.text).join('\n') }
-}
+let client: McpSession['client']
+let call: McpSession['call']
+let close: McpSession['close']
 
 const lineOf = async (label: string): Promise<string> => (await call('get_diagram', { id: 'ferry' })).text.split('\n').find((line) => line.includes(`"${label}"`)) ?? 'no line'
 
 beforeAll(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), 'arch3d-mcp-points-'))
-  backend = new Backend({ dir, port: 0, env: {} })
-  server = createMcpServer(backend, { launch: () => true })
-  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-  client = new Client({ name: 'arch3d-test', version: '1.0.0' })
-  await Promise.all([server.connect(serverSide), client.connect(clientSide)])
+  ;({ client, call, close } = await mcpSession('arch3d-mcp-points-'))
   const made = await call('create_diagram', { name: 'Ferry', ops: [{ op: 'addShape', label: 'Ramp' }, { op: 'addShape', kind: 'note', label: 'Timetable' }] })
   expect(made.isError).toBeFalsy()
 })
 
 afterAll(async () => {
-  await client.close()
-  await server.close()
-  await backend.close()
-  await rm(dir, { recursive: true, force: true })
+  await close()
 })
 
 describe('the two points of a shape, by the MCP tools', () => {

@@ -1,14 +1,7 @@
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { MOVEMENT_IS } from '../cli/vocabulary'
 import { PIER, ROPE_MARCHES, ROPE_STANDS, ropeAnswer, roped, ropeRefusal } from '../src/api/testing/movementAtTheDoors'
-import { Backend } from './backend'
-import { createMcpServer } from './server'
+import { type McpSession, mcpSession } from './testing/mcpSession'
 
 /**
  * How the line of a connector moves through the MCP server, driven by the SDK's own client against a real
@@ -16,20 +9,10 @@ import { createMcpServer } from './server'
  * `get_diagram` says it, and a word that is none of the three is refused in the sentence of the operation.
  */
 
-let dir: string
-let backend: Backend
-let server: McpServer
-let client: Client
-
-interface Answer {
-  isError?: boolean
-  content: Array<{ type: string; text?: string }>
-}
-
-async function call(name: string, args: Record<string, unknown> = {}): Promise<Answer & { text: string }> {
-  const result = (await client.callTool({ name, arguments: args })) as Answer
-  return { ...result, text: result.content.filter((block) => block.type === 'text').map((block) => block.text).join('\n') }
-}
+let backend: McpSession['backend']
+let client: McpSession['client']
+let call: McpSession['call']
+let close: McpSession['close']
 
 /** The drawing as the server holds it. */
 async function pier(): Promise<any> {
@@ -40,20 +23,12 @@ const outline = async (): Promise<string> => (await call('get_diagram', { id: 'p
 const tool = async (name: string): Promise<any> => (await client.listTools()).tools.find((one) => one.name === name)
 
 beforeAll(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), 'arch3d-mcp-movement-'))
-  backend = new Backend({ dir, port: 0, env: {} })
-  server = createMcpServer(backend, { launch: () => true })
-  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-  client = new Client({ name: 'arch3d-test', version: '1.0.0' })
-  await Promise.all([server.connect(serverSide), client.connect(clientSide)])
+  ;({ backend, client, call, close } = await mcpSession('arch3d-mcp-movement-'))
   expect((await call('create_diagram', { name: 'Pier', ops: PIER })).isError).toBeFalsy()
 })
 
 afterAll(async () => {
-  await client.close()
-  await server.close()
-  await backend.close()
-  await rm(dir, { recursive: true, force: true })
+  await close()
 })
 
 describe('how the line of a connector moves, through the MCP server', () => {

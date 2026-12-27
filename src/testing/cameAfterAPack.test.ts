@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { CAME_LATER } from '../model/arrivals'
+import { CAME_LATER, FIRST_SETS } from '../model/arrivals'
 import { CONCEPTS, SHIPPED_PACKS } from '../model/defaults'
-import { ofAPackAfter } from './cameAfterAPack'
+import { cameAfterEveryPack, ofAPackAfter } from './cameAfterAPack'
 
 describe('ofAPackAfter: whether a shape came with a pack that came after this one', () => {
   it('says yes of each shape of a pack exactly where the pack stands after the folder in the order of arrival, and no of every shape of the first catalogue', () => {
@@ -37,5 +37,32 @@ describe('ofAPackAfter: whether a shape came with a pack that came after this on
     for (const folder of [`${CAME_LATER[0]}s-and-more`, '', ...ofTheFirstCatalogue]) {
       expect(() => ofAPackAfter(folder), folder).toThrow(`"${folder}" is no pack that came later`)
     }
+  })
+})
+
+describe('cameAfterEveryPack: whether a shape came to a pack after the first set of that pack', () => {
+  it('says yes of each shape that stands in its pack after the last shape of the first set, and no of every other shape of a pack and of an id that no pack brings', () => {
+    const later: string[] = []
+    for (const pack of SHIPPED_PACKS) {
+      const ends = FIRST_SETS.find((set) => set.pack === pack.id)?.ends
+      const end = pack.shapes.findIndex((shape) => shape.id === ends)
+      for (const [at, shape] of pack.shapes.entries()) {
+        const past = end >= 0 && at > end
+        expect(cameAfterEveryPack(shape.id), shape.id).toBe(past)
+        if (past) later.push(shape.id)
+      }
+    }
+    expect(later.length).toBeGreaterThan(0)
+    expect(['aws-lambda', '', ...later.map((shape) => `${shape}-of-no-pack-at-all`)].filter(cameAfterEveryPack)).toEqual([])
+  })
+
+  it('is asked beside the order of arrival, which reads such a shape with its pack: for the folder of a pack that came after that pack, ofAPackAfter says no of it', () => {
+    const asked = FIRST_SETS.flatMap((set) => {
+      const pack = SHIPPED_PACKS.find((taken) => taken.id === set.pack)!
+      const after = CAME_LATER.slice(CAME_LATER.indexOf(set.pack) + 1)
+      return after.flatMap((folder) => pack.shapes.filter((shape) => cameAfterEveryPack(shape.id)).map((shape) => ofAPackAfter(folder)(shape.id)))
+    })
+    expect(asked.length).toBeGreaterThan(0)
+    expect(asked.filter(Boolean)).toEqual([])
   })
 })

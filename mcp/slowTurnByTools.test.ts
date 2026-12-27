@@ -1,12 +1,5 @@
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { Backend } from './backend'
-import { createMcpServer } from './server'
+import { type Answer, type McpSession, mcpSession } from './testing/mcpSession'
 
 /**
  * The slow turn that a drawing may open with, through the MCP server, driven by the SDK's own client against a
@@ -14,20 +7,9 @@ import { createMcpServer } from './server'
  * where the turn went, and `get_diagram` says it.
  */
 
-let dir: string
-let backend: Backend
-let server: McpServer
-let client: Client
-
-interface Answer {
-  isError?: boolean
-  content: Array<{ type: string; text?: string }>
-}
-
-async function call(name: string, args: Record<string, unknown> = {}): Promise<Answer & { text: string }> {
-  const result = (await client.callTool({ name, arguments: args })) as Answer
-  return { ...result, text: result.content.filter((block) => block.type === 'text').map((block) => block.text).join('\n') }
-}
+let backend: McpSession['backend']
+let call: McpSession['call']
+let close: McpSession['close']
 
 /** The drawing as the server holds it. */
 async function park(): Promise<any> {
@@ -37,21 +19,13 @@ async function park(): Promise<any> {
 const outline = async (): Promise<string> => (await call('get_diagram', { id: 'park' })).text
 
 beforeAll(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), 'arch3d-mcp-slowturn-'))
-  backend = new Backend({ dir, port: 0, env: {} })
-  server = createMcpServer(backend, { launch: () => true })
-  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-  client = new Client({ name: 'arch3d-test', version: '1.0.0' })
-  await Promise.all([server.connect(serverSide), client.connect(clientSide)])
+  ;({ backend, call, close } = await mcpSession('arch3d-mcp-slowturn-'))
   const ops = [{ op: 'addShape', id: 'bench', label: 'Bench' }, { op: 'saveView', name: 'Path' }, { op: 'saveView', name: 'Pond', look: 'side' }]
   expect((await call('create_diagram', { name: 'Park', ops })).isError).toBeFalsy()
 })
 
 afterAll(async () => {
-  await client.close()
-  await server.close()
-  await backend.close()
-  await rm(dir, { recursive: true, force: true })
+  await close()
 })
 
 const apply = (ops: unknown[]): Promise<Answer & { text: string }> => call('apply_ops', { id: 'park', ops })

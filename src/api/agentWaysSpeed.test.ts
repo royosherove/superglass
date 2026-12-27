@@ -19,7 +19,7 @@ describe('the table of ways: the speed of a scenario and a piece of work let go'
     expect(Object.values(AGENT_WAYS.owed).filter((word) => (word as string) === 'playback')).toEqual([])
   })
 
-  it('leaves 11 rows owed', () => {
-    expect(Object.keys(AGENT_WAYS.owed)).toHaveLength(11)
+  it('leaves 10 rows owed', () => {
+    expect(Object.keys(AGENT_WAYS.owed)).toHaveLength(10)
   })
 })

@@ -1,13 +1,6 @@
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PROMPT_WORD_IS } from '../cli/vocabulary'
-import { Backend } from './backend'
-import { createMcpServer } from './server'
+import { type McpSession, mcpSession } from './testing/mcpSession'
 
 /**
  * The prompt of one shape through the MCP server, driven by the SDK's own client against a real Superglass
@@ -16,20 +9,10 @@ import { createMcpServer } from './server'
  * Every word is of a made-up orchard.
  */
 
-let dir: string
-let backend: Backend
-let server: McpServer
-let client: Client
-
-interface Answer {
-  isError?: boolean
-  content: Array<{ type: string; text?: string }>
-}
-
-async function call(name: string, args: Record<string, unknown> = {}): Promise<Answer & { text: string }> {
-  const result = (await client.callTool({ name, arguments: args })) as Answer
-  return { ...result, text: result.content.filter((block) => block.type === 'text').map((block) => block.text).join('\n') }
-}
+let backend: McpSession['backend']
+let client: McpSession['client']
+let call: McpSession['call']
+let close: McpSession['close']
 
 /** The label and the prompt of each of these shapes as the server holds the drawing; the text `no key` where its style holds no prompt. */
 async function words(ids: string[]): Promise<unknown[]> {
@@ -46,21 +29,13 @@ const SENT = `${String.fromCodePoint(27)}[31msideways`
 const ANSWER_MOST = 10_000
 
 beforeAll(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), 'arch3d-mcp-prompt-set-'))
-  backend = new Backend({ dir, port: 0, env: {} })
-  server = createMcpServer(backend, { launch: () => true })
-  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-  client = new Client({ name: 'arch3d-test', version: '1.0.0' })
-  await Promise.all([server.connect(serverSide), client.connect(clientSide)])
+  ;({ backend, client, call, close } = await mcpSession('arch3d-mcp-prompt-set-'))
   const ops = [{ op: 'addShape', id: 'press', kind: 'box', label: 'Press' }, { op: 'addShape', id: 'ladder', kind: 'note', label: 'pick apples', style: { font: 'mono' } }]
   expect((await call('create_diagram', { name: 'Orchard', ops })).isError).toBeFalsy()
 })
 
 afterAll(async () => {
-  await client.close()
-  await server.close()
-  await backend.close()
-  await rm(dir, { recursive: true, force: true })
+  await close()
 })
 
 describe('the prompt of one shape through the MCP server', () => {

@@ -245,6 +245,8 @@ const WAYS: AgentWayTable['ways'] = {
   'arrange.shapes.down': { op: 'layout' },
   'arrange.layer.right': { op: 'layout' },
   'arrange.layer.down': { op: 'layout' },
+  // "connectorsOnly" tidies every connector of the diagram: a selection of a person is not carried.
+  'arrange.tidyConnectors': { op: 'layout' },
   'style.bold': { op: 'updateShape' },
   'style.italic': { op: 'updateShape' },
   'style.fontLarger': { op: 'updateShape' },
@@ -1011,7 +1013,6 @@ const OWED: AgentWayTable['owed'] = {
   'diagram.moveInto': 'moveInto',
   'insert.block': 'unplanned',
   'edit.redo': 'unplanned',
-  'arrange.tidyConnectors': 'tidy',
   'arrange.lanes.team': 'unplanned',
   'arrange.lanes.back': 'unplanned',
   // A picture file of the person's computer on the top of the selected shapes: no operation sets the picture of a shape.

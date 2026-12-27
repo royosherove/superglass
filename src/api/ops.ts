@@ -213,6 +213,8 @@ import { LEGEND_TEXT_SIZE, legendPlaces, legendRowIds, legendTextRoom, legendZon
 import { legendsStanding } from './legendStanding'
 import { LEGEND_SAMPLE, lineLegendRows } from './lineLegendRows'
 import type { Count } from './layoutShapes'
+import { tidyConnectorsAlone } from './connectorsAlone'
+import { writeRoute } from './connectorTidy'
 import { DEFAULT_LAYOUT_STRATEGY, LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } from './layoutStrategies'
 import { farEndSaid, isLoop } from './loopSaid'
 import {
@@ -1142,6 +1144,12 @@ export interface LayoutOp extends Targeted {
    * that an arrangement someone made by hand is not thrown away by a layout that has nothing to fix.
    */
   force?: boolean
+  /**
+   * True: the connectors of the diagram are tidied alone, as "Tidy the connectors" does in the app with nothing
+   * selected, and no shape moves (api/connectorsAlone.ts). Not with `layer`, `shapes`, `direction`, `strategy`,
+   * `spacing` or `force`: each of them says how shapes are arranged. False is as left out.
+   */
+  connectorsOnly?: boolean
 }
 
 /** The ways of `alignShapes`: a side or the middles on one line, or equal gaps. The sides are those of the drawing, as the flat view has them. */
@@ -1567,7 +1575,7 @@ export interface OpResult {
   kept?: boolean
   /** layout: how many things the check still finds in the diagram afterwards; absent where a search for room ended at its bound, which no check follows. */
   findings?: number
-  /** layout: connectors that were given sides to keep them clear of shapes and of each other. */
+  /** layout: connectors that were given sides to keep them clear of shapes and of each other; with "connectorsOnly" the connectors that the tidy changed. */
   rerouted?: ID[]
   /** layout: the first connectors of moved shapes of which a side went back to automatic; absent where none did. */
   sidesReset?: ID[]
@@ -1612,7 +1620,8 @@ export interface OpResult {
    * the first of their new ids, and how many found no room. moveToLayer: only where something stands in a
    * named zone: how many shapes came with it ("contents") and which stayed, or how many stayed on their layer. setPhase and removePhase: always,
    * the phase by its id and its name, and what came of the things that named a removed one (src/api/phases.ts).
-   * layout: only with "shapes": how many shapes were arranged, or that they were left where they are.
+   * layout: with "shapes": how many shapes were arranged, or that they were left where they are; with
+   * "connectorsOnly": always, how many connectors were tidied of how many, in counts alone (src/api/connectorsAlone.ts).
    * setSankey and removeSankey: always, the Sankey by its id and how much it holds (src/api/sankeySaid.ts; `id` is
    * the Sankey; `ids` the bars that setSankey made or that removeSankey took away).
    * addLegend: always, each row as a reader who sees no picture reads it, how many styles are not listed, what
@@ -7882,6 +7891,20 @@ function pastWhatAFileHolds(content: DiagramContent, moved: readonly ID[]): stri
   return `this arrangement would ${would.join(' and would ')}, so nothing is arranged. ${wayOut}`
 }
 
+/** The fields of `layout` that say how shapes are arranged: none of them goes with "connectorsOnly". */
+const SHAPES_ARE_ARRANGED_BY = ['layer', 'shapes', 'direction', 'strategy', 'spacing', 'force'] as const
+
+/**
+ * `layout` with "connectorsOnly": writes the plan of a tidy into the connectors of the scope and nothing else.
+ * The plan ends at the bound that a choosing of sides has, and tells the budget of the batch its work; where
+ * the connectors alone reach that bound there is no plan and nothing is written.
+ */
+function connectorsTidiedAlone(c: Context, scope: Scope): OpResult {
+  const { plan, changed, say } = tidyConnectorsAlone(drawnAsItStands(c, scope), SIDES_WORK_AT_MOST, budgetOf(c))
+  if (plan) for (const id of changed) writeRoute(scope.content.edges[id], plan.edges[id])
+  return { op: 'layout', ids: [], rerouted: changed, say }
+}
+
 const layout: Handler = (c, f, scope) => {
   if (c.arranging.work >= BATCH_LAYOUT_WORK_AT_MOST) c.fail(TOO_MUCH_ARRANGING)
   const reference = f.peek('layer')
@@ -7893,7 +7916,15 @@ const layout: Handler = (c, f, scope) => {
   const nodeGap = spacing?.number('node', 0, 10_000)
   spacing?.finish()
   const force = f.boolean('force')
+  // A null is as left out for every field: here that would arrange the shapes, so it is refused as every value that is not true or false.
+  if (f.isNull('connectorsOnly')) c.fail('"connectorsOnly" must be true or false, not null.')
+  const connectorsOnly = f.boolean('connectorsOnly')
   f.finish()
+  if (connectorsOnly) {
+    const beside = SHAPES_ARE_ARRANGED_BY.find((field) => f.wrote(field))
+    if (beside) c.fail(`"connectorsOnly" moves no shape and "${beside}" says how shapes are arranged: send one of the two.`)
+    return connectorsTidiedAlone(c, scope)
+  }
   if (written !== undefined && reference !== undefined) {
     c.fail('"shapes" and "layer" both say what to arrange: give one of them ("layer" for a whole layer, "shapes" for those shapes alone).')
   }

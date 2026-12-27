@@ -1,13 +1,6 @@
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { FRAME_IS } from '../cli/vocabulary'
-import { Backend } from './backend'
-import { createMcpServer } from './server'
+import { type McpSession, mcpSession } from './testing/mcpSession'
 
 /**
  * The corner brackets of a zone, through the MCP server, driven by the SDK's own client against a real
@@ -16,20 +9,10 @@ import { createMcpServer } from './server'
  * catalogue names the word.
  */
 
-let dir: string
-let backend: Backend
-let server: McpServer
-let client: Client
-
-interface Answer {
-  isError?: boolean
-  content: Array<{ type: string; text?: string }>
-}
-
-async function call(name: string, args: Record<string, unknown> = {}): Promise<Answer & { text: string }> {
-  const result = (await client.callTool({ name, arguments: args })) as Answer
-  return { ...result, text: result.content.filter((block) => block.type === 'text').map((block) => block.text).join('\n') }
-}
+let backend: McpSession['backend']
+let client: McpSession['client']
+let call: McpSession['call']
+let close: McpSession['close']
 
 /** What the style of each of these shapes says of its frame and its dash as the server holds the drawing: `no key` where it holds none. */
 async function words(ids: string[]): Promise<string[]> {
@@ -46,21 +29,13 @@ const SENT = `${String.fromCodePoint(27)}[31msideways`
 const ANSWER_MOST = 10_000
 
 beforeAll(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), 'arch3d-mcp-zone-frame-'))
-  backend = new Backend({ dir, port: 0, env: {} })
-  server = createMcpServer(backend, { launch: () => true })
-  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-  client = new Client({ name: 'arch3d-test', version: '1.0.0' })
-  await Promise.all([server.connect(serverSide), client.connect(clientSide)])
+  ;({ backend, client, call, close } = await mcpSession('arch3d-mcp-zone-frame-'))
   const ops = [{ op: 'addShape', id: 'slope', kind: 'zone', label: 'Slope' }, { op: 'addShape', id: 'cask', kind: 'cylinder', label: 'Cask' }]
   expect((await call('create_diagram', { name: 'Vineyard', ops })).isError).toBeFalsy()
 })
 
 afterAll(async () => {
-  await client.close()
-  await server.close()
-  await backend.close()
-  await rm(dir, { recursive: true, force: true })
+  await close()
 })
 
 describe('the corner brackets of a zone through the MCP server', () => {

@@ -65,7 +65,7 @@ export const FIELD_EXAMPLES: Record<OpName, Example[]> = {
   ungroupShapes: [{ shape: 'g' }],
   saveView: [{ name: 'Second' }],
   removeView: [{ view: 'Front door' }],
-  layout: [{ spacing: {} }, { shapes: ['a', 'b'] }],
+  layout: [{ spacing: {} }, { shapes: ['a', 'b'] }, { connectorsOnly: true }],
   alignShapes: [{ shapes: ['a', 'b'], how: 'left' }],
   setScenario: [
     {

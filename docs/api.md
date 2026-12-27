@@ -2261,6 +2261,16 @@ of the drawing, for shapes that no connector orders. Another name is refused.
 - One batch can only do so much arranging. A layout past that refuses the whole batch ("this batch asks for more
   arranging than one batch may do. Send the operations before this one as one batch, and the rest after it."). A
   batch whose only arranging is one layout is never refused for that.
+- `"connectorsOnly": true` tidies the connectors alone, as Tidy the connectors does in the app with nothing
+  selected: no shape moves. A connector between locked layers or locked shapes is tidied too, as
+  `updateConnector` changes it, where Tidy the connectors in the app leaves it as it is. It is not sent with
+  `layer`, `shapes`, `direction`, `strategy`, `spacing` or `force`.
+  The answer has an empty `ids`, `rerouted` (the connectors that changed) and `say`: how many connectors were
+  tidied of how many, in counts. A tidy that changes nothing is no new revision. A very large drawing ends at a
+  fixed amount of work: `say` then says that the tidy ended early, and the same operation again may change
+  connectors once more; where it did not end early, the same operation again changes nothing. A drawing whose
+  connectors alone are more than that amount of work is answered at once: nothing changes, and `say` says that
+  the tidy ended early. For one connector use `updateConnector` with `fromSide`, `toSide` or `waypoints`.
 - A layout that would set a shape outside what a position may be (-1000000 to 1000000), or make a zone larger
   than a side may be, is refused and changes nothing; so is a layout of zones more than 100 deep inside one
   another.
@@ -2304,13 +2314,14 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   layer connect to its steps. A zone with nothing in it is set past the far end of its layer.
 - The same diagram always gives the same result, and laying out twice changes nothing more.
 
-Result: `ids` (the shapes that moved), `layers`, `strategy` (where the operation named one), `findings` (left out when a layout with `shapes` gave up finding room), `rerouted`, `sidesReset` with `sidesResetCount`, `kept`; with `shapes` also `say`: how many shapes were arranged, or that they were left where they are.
+Result: `ids` (the shapes that moved), `layers`, `strategy` (where the operation named one), `findings` (left out when a layout with `shapes` gave up finding room), `rerouted`, `sidesReset` with `sidesResetCount`, `kept`; with `shapes` also `say`: how many shapes were arranged, or that they were left where they are; with `connectorsOnly` only `ids` (empty), `rerouted` and `say`.
 
 ```json
 { "op": "layout" }
 { "op": "layout", "layer": "Services", "direction": "down", "spacing": { "rank": 80 } }
 { "op": "layout", "shapes": ["Lint", "Unit tests", "Build"] }
 { "op": "layout", "strategy": "grid" }
+{ "op": "layout", "connectorsOnly": true }
 ```
 
 ### alignShapes

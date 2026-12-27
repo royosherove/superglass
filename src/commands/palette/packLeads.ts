@@ -1,7 +1,7 @@
 import { conceptById } from '../../model/defaults'
 import { chooseShell } from '../../store/shellChoice'
 import type { Shell } from '../../store/shellChoice'
-import { ofAPackAfter } from '../../testing/cameAfterAPack'
+import { cameAfterEveryPack, ofAPackAfter } from '../../testing/cameAfterAPack'
 import { MAKER_SHAPES } from '../../testing/makerPacks'
 import { libraryEntries, searchLibrary } from '../../ui/rail/library'
 import { fold } from '../fuzzy'
@@ -26,11 +26,12 @@ const MAKERS_SHAPES: ReadonlySet<string> = new Set(MAKER_SHAPES.map((shape) => s
 const MEASURES: ReadonlySet<string> = new Set(['gauge', 'metric', 'counter', 'rate', 'threshold'])
 const ofAPackAfterTheMakers = ofAPackAfter('gcp')
 /**
- * Whether a shape came after the services of the cloud makers: a measure, or a shape of a pack that the order of arrival (`CAME_LATER` of
- * src/model/arrivals.ts) names after the last pack of a maker. A walk of an older pack reads no shape of them, in the list as it is now either: what
- * that walk says is what its pack moved. A pack that is new is named in that order and needs no line here.
+ * Whether a shape came after the services of the cloud makers: a measure, a shape of a pack that the order of arrival (`CAME_LATER` of
+ * src/model/arrivals.ts) names after the last pack of a maker, or a shape that came to a pack after the first set of that pack, which is after
+ * every pack. A walk of an older pack reads no shape of them, in the list as it is now either: what that walk says is what its pack moved. A pack
+ * that is new is named in that order, a shape that is added to a pack with a first set is past that set: neither needs a line here.
  */
-const ofThePackThatCameLast = (shape: string): boolean => MEASURES.has(shape) || ofAPackAfterTheMakers(shape)
+const ofThePackThatCameLast = (shape: string): boolean => MEASURES.has(shape) || ofAPackAfterTheMakers(shape) || cameAfterEveryPack(shape)
 const shapeCameLater = (shape: string): boolean => MAKERS_SHAPES.has(shape) || ofThePackThatCameLast(shape)
 const shapeOf = (command: Command): string => command.id.replace('insert.concept.', '')
 const cameLater = (command: Command): boolean => shapeCameLater(shapeOf(command))

@@ -1,13 +1,6 @@
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { CORNER_IS } from '../cli/vocabulary'
-import { Backend } from './backend'
-import { createMcpServer } from './server'
+import { type McpSession, mcpSession } from './testing/mcpSession'
 
 /**
  * Cut corners through the MCP server, driven by the SDK's own client against a real Superglass server on a
@@ -15,20 +8,10 @@ import { createMcpServer } from './server'
  * no value is refused without being shown.
  */
 
-let dir: string
-let backend: Backend
-let server: McpServer
-let client: Client
-
-interface Answer {
-  isError?: boolean
-  content: Array<{ type: string; text?: string }>
-}
-
-async function call(name: string, args: Record<string, unknown> = {}): Promise<Answer & { text: string }> {
-  const result = (await client.callTool({ name, arguments: args })) as Answer
-  return { ...result, text: result.content.filter((block) => block.type === 'text').map((block) => block.text).join('\n') }
-}
+let backend: McpSession['backend']
+let client: McpSession['client']
+let call: McpSession['call']
+let close: McpSession['close']
 
 /** The drawing as the server holds it. */
 async function weavery(): Promise<any> {
@@ -41,21 +24,13 @@ const described = async (name: string): Promise<any> => (await client.listTools(
 const SENT = `${String.fromCodePoint(0x1b)}[31mzigzag`
 
 beforeAll(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), 'arch3d-mcp-corner-'))
-  backend = new Backend({ dir, port: 0, env: {} })
-  server = createMcpServer(backend, { launch: () => true })
-  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-  client = new Client({ name: 'arch3d-test', version: '1.0.0' })
-  await Promise.all([server.connect(serverSide), client.connect(clientSide)])
+  ;({ backend, client, call, close } = await mcpSession('arch3d-mcp-corner-'))
   const ops = [{ op: 'addShape', id: 'loom', kind: 'box', label: 'Loom', style: { radius: 16 } }, { op: 'addShape', id: 'spool', kind: 'ellipse', label: 'Spool' }]
   expect((await call('create_diagram', { name: 'Weavery', ops })).isError).toBeFalsy()
 })
 
 afterAll(async () => {
-  await client.close()
-  await server.close()
-  await backend.close()
-  await rm(dir, { recursive: true, force: true })
+  await close()
 })
 
 describe('cut corners through the MCP server', () => {

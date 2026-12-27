@@ -6,6 +6,7 @@ import { paletteRows } from '../../commands/palette/model'
 import type { PaletteItem } from '../../commands/palette/model'
 import { commandUnavailable } from '../../commands/meta'
 import { allCommands, getCommand, isEnabled, runCommand } from '../../commands/registry'
+import { shapesPastFirstSets } from '../../model/arrivals'
 import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS } from '../../model/defaults'
 import { useUI } from '../../store/uiStore'
 import { AWS_SECTION } from './aws'
@@ -153,15 +154,15 @@ describe('AWS’s services in the palette', () => {
     expect(firstConcept('codepipeline')).toBe('insert.concept.codepipeline')
   })
 
-  it('lets a service of AWS typed by its own name lead, unless a row is named with the word or a command of the app holds it; every other service gives way to every command that is none', () => {
+  it('lets a service of AWS typed by its own name lead, unless a row is named with the word or a command of the app holds it; every other service gives way to every command that is none, but for a shape that leads only where it is named', () => {
     expect(rows('s3')[0]?.command.id).toBe('insert.concept.aws-simple-storage-service')
     expect(rows('inspector')[0]?.command.id).toBe('view.panel.inspector')
     for (const query of ['connect', 'sms', 'interface', 'queue', 'storage', 'agent', 'ai', 'a']) {
       const found = rows(query)
       const first = found.findIndex((row) => AWS_COMMAND.test(row.command.id))
       if (first < 0) continue
-      // After the first service of AWS comes nothing that is none of AWS's and could run here.
-      const after = found.slice(first).filter((row) => !AWS_COMMAND.test(row.command.id) && row.enabled)
+      // After the first service of AWS comes nothing that is none of AWS's and could run here, but for a shape past the first set of its pack: unnamed, it stands behind every row.
+      const after = found.slice(first).filter((row) => !AWS_COMMAND.test(row.command.id) && row.enabled && !shapesPastFirstSets().has(row.command.id.replace('insert.concept.', '')))
       expect(after.map((row) => row.command.id), query).toEqual([])
     }
     expect(rows('connect')[0]?.command.id).toBe('tool.connect')

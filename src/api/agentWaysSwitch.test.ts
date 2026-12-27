@@ -18,7 +18,7 @@ describe('the table of ways: the three switches of the page', () => {
     expect(Object.values(AGENT_WAYS.owed).filter((word) => (word as string) === 'page')).toEqual([])
   })
 
-  it('leaves 11 rows owed', () => {
-    expect(Object.keys(AGENT_WAYS.owed)).toHaveLength(11)
+  it('leaves 10 rows owed', () => {
+    expect(Object.keys(AGENT_WAYS.owed)).toHaveLength(10)
   })
 })

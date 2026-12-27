@@ -1,14 +1,7 @@
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { BAND_TAKES_NO_FONT, FONT_NONE_IS, LABEL_FONT_MONO_IS } from '../cli/vocabulary'
 import { BAND_IN_MONO, bandRefusal, CABLE_AS_USUAL, CABLE_IN_MONO, cabled, cableRefusal, FERRY } from '../src/api/testing/labelFontAtTheDoors'
-import { Backend } from './backend'
-import { createMcpServer } from './server'
+import { type McpSession, mcpSession } from './testing/mcpSession'
 
 /**
  * The font of the label of a connector through the MCP server, driven by the SDK's own client against a real
@@ -16,20 +9,10 @@ import { createMcpServer } from './server'
  * `get_diagram` says it, and a wrong word and a band of a Sankey are refused in the sentence of the operation.
  */
 
-let dir: string
-let backend: Backend
-let server: McpServer
-let client: Client
-
-interface Answer {
-  isError?: boolean
-  content: Array<{ type: string; text?: string }>
-}
-
-async function call(name: string, args: Record<string, unknown> = {}): Promise<Answer & { text: string }> {
-  const result = (await client.callTool({ name, arguments: args })) as Answer
-  return { ...result, text: result.content.filter((block) => block.type === 'text').map((block) => block.text).join('\n') }
-}
+let backend: McpSession['backend']
+let client: McpSession['client']
+let call: McpSession['call']
+let close: McpSession['close']
 
 /** The drawing as the server holds it. */
 async function ferry(): Promise<any> {
@@ -45,20 +28,12 @@ const FONT_BY_A_RULE = 'font (mono, or none or null for the usual font; a band o
 const DESCRIPTION_MOST = 4096
 
 beforeAll(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), 'arch3d-mcp-label-font-'))
-  backend = new Backend({ dir, port: 0, env: {} })
-  server = createMcpServer(backend, { launch: () => true })
-  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-  client = new Client({ name: 'arch3d-test', version: '1.0.0' })
-  await Promise.all([server.connect(serverSide), client.connect(clientSide)])
+  ;({ backend, client, call, close } = await mcpSession('arch3d-mcp-label-font-'))
   expect((await call('create_diagram', { name: 'Ferry', ops: FERRY })).isError).toBeFalsy()
 })
 
 afterAll(async () => {
-  await client.close()
-  await server.close()
-  await backend.close()
-  await rm(dir, { recursive: true, force: true })
+  await close()
 })
 
 describe('the font of the label of a connector, through the MCP server', () => {

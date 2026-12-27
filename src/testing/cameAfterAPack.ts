@@ -1,4 +1,4 @@
-import { CAME_LATER } from '../model/arrivals'
+import { CAME_LATER, shapesPastFirstSets } from '../model/arrivals'
 import { SHIPPED_PACKS } from '../model/defaults'
 
 /**
@@ -14,3 +14,11 @@ export function ofAPackAfter(folder: string): (shape: string) => boolean {
   const shapes = new Set(SHIPPED_PACKS.filter((pack) => later.has(pack.id)).flatMap((pack) => pack.shapes.map((shape) => shape.id)))
   return (shape) => shapes.has(shape)
 }
+
+/**
+ * Says of a shape whether it came after every pack: one that stands past the first set of its pack (`shapesPastFirstSets`). The order of arrival
+ * names its pack once, where the first set came, and `ofAPackAfter` reads the shape with that set. A walk of what an older pack moved asks this
+ * beside it and leaves such a shape out of its lists: with the walk's own shapes taken out, the shape would be found alone and read as what led
+ * before them.
+ */
+export const cameAfterEveryPack = (shape: string): boolean => shapesPastFirstSets().has(shape)

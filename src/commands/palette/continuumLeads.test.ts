@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AWS_CONCEPTS } from '../../model/defaults'
 import { chooseShell } from '../../store/shellChoice'
 import type { Shell } from '../../store/shellChoice'
+import { cameAfterEveryPack } from '../../testing/cameAfterAPack'
 import { awsForLibrary, awsSearched, searchAws, searchWithAws } from '../../ui/rail/aws'
 import type { AwsEntry } from '../../ui/rail/aws'
 import { libraryEntries } from '../../ui/rail/library'
@@ -144,7 +145,8 @@ describe('“security agent” in AWS services and in the Library', () => {
 
 /** The six parts: five came new, and the service that had another name is one of them. */
 const PARTS: ReadonlySet<string> = new Set(['aws-continuum-code-vulnerabilities', THE_SHAPE, 'aws-continuum-software-supply-chain', 'aws-continuum-agents', 'aws-continuum-threats', 'aws-continuum-web-app'])
-const isPart = (command: Command): boolean => PARTS.has(command.id.replace('insert.concept.', ''))
+const shapeOf = (command: Command): string => command.id.replace('insert.concept.', '')
+const isPart = (command: Command): boolean => PARTS.has(shapeOf(command))
 /** A name whole, and each of its later words alone: “continuum web app”, “web app” and “app”. */
 const fromEachWord = (said: string): string[] => fold(said).split(' ').map((_, at, words) => words.slice(at).join(' '))
 const NAMES = AWS_CONCEPTS.filter((concept) => PARTS.has(concept.id)).map((concept) => concept.name)
@@ -154,7 +156,8 @@ const TYPED_NAMES = [...new Set(NAMES.flatMap(fromEachWord).flatMap(beginningsOf
 function ledElsewhere(shell: Shell, state: ListState, toAddAShape: boolean): string[] {
   chooseShell(shell)
   enter(state)
-  const now = offered()
+  // A shape that came to a pack after the first set of that pack came after the six names: without them it would be found alone and read as what led.
+  const now = offered().filter((command) => !cameAfterEveryPack(shapeOf(command)))
   const before = now.filter((command) => !isPart(command))
   return TYPED_NAMES.flatMap((typed) => {
     const leads = leadsTo(now, typed, toAddAShape).to
@@ -246,7 +249,8 @@ describe('AWS services and the Library with the parts of AWS Continuum', () => {
   })
 
   it('lights a part in the Library only where nothing was lit before and for the typings said, each with the shape that was lit', () => {
-    const catalogue = libraryEntries()
+    // As in the list of commands: the Library of before such a shape came.
+    const catalogue = libraryEntries().filter((entry) => !cameAfterEveryPack(entry.id))
     const lit = (entries: readonly AwsEntry[], typed: string): string | undefined => {
       const found = searchWithAws(catalogue, entries, typed)
       return found.entries[found.best]?.id

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- An agent can tidy the connectors of a drawing and move no shape. It sends the operation `layout`
+  with `"connectorsOnly": true` through `apply_ops`, `superglass apply` or the API, and the connectors
+  are tidied as Tidy the connectors does in the app with nothing selected. The answer names the
+  connectors that changed and says how many were tidied, how many lost bend points made by hand and
+  the crossings now and before. Connectors between locked layers and locked shapes are tidied too.
+  On a very large drawing the tidy stops at a fixed amount of work and the answer says that it ended
+  early; a drawing with more connectors than that work allows is answered at once with nothing
+  changed. Not yet: `superglass layout` and the tool `layout_diagram` do not take the word, and an
+  agent cannot name the connectors to tidy.
 - `superglass pack install` of a folder of this computer opens the folder of each pack once and reads
   its list and its files through it, from the list that it shows to the files that it writes: the pack
   that it showed is the pack that it installs. A pack whose folder changed while it was read, or
