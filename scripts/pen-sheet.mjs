@@ -11,6 +11,10 @@
 //
 // It writes the SVG files, the pictures (PNG, one device pixel a pixel), the page sheet.html that shows them
 // all, and a folder "enlarged" with every pixel of each picture repeated three times.
+//
+// A second page, hand.html, shows the pen for words (src/freehand/penWords.ts), which draws each sign a little
+// off its place as a hand does, beside the pen side of the first page: the same pictures, each with its SVG
+// file, its picture and its enlarged copies under a name that begins with "hand-".
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -45,6 +49,8 @@ const server = await createServer({
 })
 const load = (file) => server.ssrLoadModule(file)
 const { PEN_LETTERS, PEN_SIGNS, penStretch, penStrokes, penWidth } = await load('/src/freehand/penSigns.ts')
+const { penWords } = await load('/src/freehand/penWords.ts')
+const { CUBIC } = await load('/src/freehand/line.ts')
 const { bundledAdvance } = await load('/src/scene/nodes/fontMetrics.ts')
 const { createDocument, createEdge, createNode } = await load('/src/model/defaults.ts')
 const { parseDocument, serializeDocument } = await load('/src/model/validate.ts')
@@ -130,8 +136,30 @@ function linePath(words, x, y, size, cut, centred) {
   return parts.join('')
 }
 
-/** The flat picture with pen paths where its text elements stood, and how many were turned. */
-function penSide(usual) {
+/** The lines of a name with its signs as the table has them: a path a line. */
+const byTheTable = (lines, { size, cut, centred }) => lines.map(({ words, x, y }) => linePath(words, x, y, size, cut, centred))
+
+/**
+ * The same lines by the pen for words: a path a line. The seed text of a name is the number of its text element
+ * in the file, which says no id beside a name: the same at every run.
+ */
+function byTheHand(lines, { size, cut, centred, number }) {
+  const words = lines.map((line) => line.words)
+  const laid = penWords(words, size, cut, `${number}|name`, bundledAdvance) ?? stop(`The pen for words refuses the name "${words.join(' / ')}": it would stay unseen on its side.`)
+  return laid.map(({ cubics, width }, row) => {
+    const left = centred ? lines[row].x - width / 2 : lines[row].x
+    const at = (k) => `${rounded(left + cubics[k])} ${rounded(lines[row].y - cubics[k + 1])}`
+    const parts = []
+    for (let k = 0; k < cubics.length; k += CUBIC) {
+      const goesOn = k > 0 && cubics[k] === cubics[k - 2] && cubics[k + 1] === cubics[k - 1]
+      parts.push(`${goesOn ? '' : `M${at(k)}`}C${at(k + 2)} ${at(k + 4)} ${at(k + 6)}`)
+    }
+    return parts.join('')
+  })
+}
+
+/** The flat picture with pen paths where its text elements stood, laid by `pathsOf`, and how many were turned. */
+function penSide(usual, pathsOf) {
   let turned = 0
   const pen = usual.replace(TEXT, (whole, head, inner) => {
     const attributes = attributesOf(head)
@@ -142,13 +170,14 @@ function penSide(usual) {
     const bold = Number(attributes['font-weight']) === LABEL_WEIGHT_BOLD
     const italic = attributes['font-style'] === 'italic'
     const cut = bold ? (italic ? 'boldItalic' : 'bold') : italic ? 'italic' : 'regular'
-    const paths = [...inner.matchAll(SPAN)].map(([, spanHead, words]) => {
+    const lines = [...inner.matchAll(SPAN)].map(([, spanHead, words]) => {
       const place = attributesOf(spanHead)
       const more = Object.keys(place).filter((name) => name !== 'x' && name !== 'y')
       if (more.length) stop(`A line of a name says ${more.join(', ')}, which this script does not turn: ${whole.slice(0, 160)}`)
-      return `<path d="${linePath(unescaped(words), Number(place.x), Number(place.y), size, cut, attributes['text-anchor'] === 'middle')}"/>`
+      return { words: unescaped(words), x: Number(place.x), y: Number(place.y) }
     })
-    if (!paths.length) stop(`A text element has no line: ${whole.slice(0, 120)}`)
+    if (!lines.length) stop(`A text element has no line: ${whole.slice(0, 120)}`)
+    const paths = pathsOf(lines, { size, cut, centred: attributes['text-anchor'] === 'middle', number: turned }).map((d) => `<path d="${d}"/>`)
     turned += 1
     return `<g class="pen-name" fill="none" stroke="${escaped(attributes.fill)}" stroke-width="${rounded(penWidth(size, bold))}" stroke-linecap="round" stroke-linejoin="round">${paths.join('')}</g>`
   })
@@ -206,13 +235,19 @@ const GROUNDS = [
   { key: 'dark', background: 'dark', words: 'dark canvas' },
 ]
 const pictures = []
+const hands = []
 const said = []
+/** One picture of the first page, and one of the second: the same names by the pen for words beside its pen side. */
 const pair = (name, title, usual, sizes, canvas) => {
-  const { pen, texts } = penSide(usual)
+  const { pen, texts } = penSide(usual, byTheTable)
+  const hand = penSide(usual, byTheHand).pen
   write(`${name}-usual.svg`, usual)
   write(`${name}-pen.svg`, pen)
-  said.push(`${name}: ${texts} text elements, ${texts} pen groups, the two texts equal beside them`)
-  pictures.push({ name, title, pen, usual, sizes, canvas })
+  write(`hand-${name}.svg`, hand)
+  said.push(`${name}: ${texts} text elements, ${texts} pen groups, the two texts equal beside them, on both pages`)
+  const side = (letters, svg) => ({ words: `${letters}: ${sizes}; ${canvas}`, svg })
+  pictures.push({ name, title, sides: [side('Pen letters', pen), side('Usual letters', usual)] })
+  hands.push({ name: `hand-${name}`, title, sides: [side('Pen letters as a hand writes them', hand), side('Pen letters as the table has them', pen)] })
 }
 const drawn = (ground, scale) => renderSvg(doc, { background: ground.background, scale, embedFont: true }).svg
 const first = (text, pattern, what) => text.match(pattern)?.[1] ?? stop(`The flat picture has no ${what}.`)
@@ -237,9 +272,9 @@ for (const ground of GROUNDS) {
 await server.close()
 
 const inline = (svg) => svg.replace(/^<\?xml[^>]*\?>\s*/, '')
-const caption = (side, picture) => `<p>${side} letters: ${picture.sizes}; ${picture.canvas}</p>`
-const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Pen letters beside the usual letters</title>
+/** One page that shows pictures, each with its two sides. */
+const pageOf = (heading, shown) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>${heading}</title>
 <style>
   body { margin: 0; background: #d9dce2; font: 13px/1.4 system-ui, sans-serif; color: #1c2230; }
   section { width: ${WIDEST}px; box-sizing: border-box; padding: 10px 8px 14px; background: #f3f4f6; margin: 0 0 12px; }
@@ -250,31 +285,37 @@ const html = `<!doctype html>
   .side svg { display: block; }
   .note { margin: 8px 0 0; }
 </style></head><body>
-${pictures
+${shown
   .map(
     (picture) => `<section id="${picture.name}"><h2>${picture.title}</h2><div class="sides">
-<div class="side">${caption('Pen', picture)}${inline(picture.pen)}</div>
-<div class="side">${caption('Usual', picture)}${inline(picture.usual)}</div></div>
+${picture.sides.map((side) => `<div class="side"><p>${side.words}</p>${inline(side.svg)}</div>`).join('\n')}</div>
 <p class="note">One device pixel a pixel. The sheet flatters the stage a little: a browser smooths a path better than the ribbon of the stage does.</p></section>`,
   )
   .join('\n')}
 </body></html>
 `
-write('sheet.html', html)
+const PAGES = [
+  { file: 'sheet.html', heading: 'Pen letters beside the usual letters', shown: pictures },
+  { file: 'hand.html', heading: 'Pen letters as a hand writes them beside the letters of the table', shown: hands },
+]
+for (const { file, heading, shown } of PAGES) write(file, pageOf(heading, shown))
 
 const browser = await chromium.launch()
 try {
-  const page = await browser.newPage({ viewport: { width: WIDEST, height: 900 }, deviceScaleFactor: 1 })
-  await page.goto(pathToFileURL(path.join(out, 'sheet.html')).href)
-  await page.evaluate(() => document.fonts.ready)
-  for (const picture of pictures) {
-    const section = page.locator(`#${picture.name}`)
-    const box = await section.boundingBox()
-    if (!box || box.width > WIDEST) stop(`The picture ${picture.name} is wider than ${WIDEST} pixels.`)
-    await section.screenshot({ path: path.join(out, `${picture.name}.png`) })
+  for (const { file, shown } of PAGES) {
+    const page = await browser.newPage({ viewport: { width: WIDEST, height: 900 }, deviceScaleFactor: 1 })
+    await page.goto(pathToFileURL(path.join(out, file)).href)
+    await page.evaluate(() => document.fonts.ready)
+    for (const picture of shown) {
+      const section = page.locator(`#${picture.name}`)
+      const box = await section.boundingBox()
+      if (!box || box.width > WIDEST) stop(`The picture ${picture.name} is wider than ${WIDEST} pixels.`)
+      await section.screenshot({ path: path.join(out, `${picture.name}.png`) })
+    }
+    await page.close()
   }
   const times = ENLARGED.times
-  for (const { name } of pictures) {
+  for (const { name } of [...pictures, ...hands]) {
     const file = path.join(enlarged, `${name}.html`)
     fs.writeFileSync(file, `<!doctype html><body style="margin:0"><img src="../${name}.png" style="display:block;image-rendering:pixelated">`)
     const large = await browser.newPage({ viewport: { width: ENLARGED.across * times, height: 900 }, deviceScaleFactor: 1 })
@@ -297,4 +338,4 @@ try {
   await browser.close()
 }
 for (const line of said) console.log(line)
-console.log(`drew ${held.length} of the ${ALL_INKED} signs and ${pictures.length} pictures into ${out}`)
+console.log(`drew ${held.length} of the ${ALL_INKED} signs and ${pictures.length + hands.length} pictures into ${out}`)

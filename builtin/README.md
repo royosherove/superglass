@@ -245,10 +245,13 @@ Then:
 5. Read the pack's `about`, `use` and `together` again and change what the new shape makes untrue: they are
    written by hand.
 
-A shape of a cloud pack (`azure`, `cloudflare`, `gcp`) also needs a row or a count typed by hand in each of
-these files: `src/testing/makerPacks.ts`, `src/commands/palette/makerPacksWalks.ts`,
-`src/api/makerLabelsListed.test.ts` and, where its family is one of the left bar's,
-`src/ui/rail/families.test.ts`. In each, find the pack's newest shape and do the same for yours.
+A shape of a cloud pack (`azure`, `cloudflare`, `gcp`) also needs a row typed by hand in
+`src/testing/makerPacks.ts`. A shape of `azure` or `gcp` needs two more rows, in
+`src/api/makerLabelsListed.test.ts`. A shape that joins the family Workflows or Access and safety needs its id
+and the family's new count in `src/ui/rail/families.test.ts`. In each file, find the pack's newest shape and
+do the same for yours. Only a shape that opens a new batch of shapes of its pack, or that people now find
+first where an older cloud shape came first, adds a line to `src/commands/palette/makerPacksWalks.ts`. Step 2
+lists what people type that finds the new shape first.
 
 The newest shapes of these packs also added rows to a few more files. Look at what they added and do the same
 where it fits your shape. Three tests keep what people found before the shape came: `src/api/olderLeads.test.ts`

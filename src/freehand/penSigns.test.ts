@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ASCII_ADVANCES, bundledAdvance, type FontVariant } from '../scene/nodes/fontMetrics'
-import { fileOf, importsOf, sourcesOf } from '../testing/imports'
 import { FREEHAND } from './line'
-import { PEN_LETTERS, PEN_SIGNS, type PenCut, type PenStroke, penStretch, penStrokes, penStrokesRead, penWidth } from './penSigns'
-
-const TABLE = 'src/freehand/penSigns.ts'
+import { PEN_LETTERS, PEN_SIGNS, type PenCut, type PenStroke, penInked, penSteps, penStretch, penStrokes, penStrokesRead, penWidth } from './penSigns'
 
 /** The cuts of the table of widths: the letters of the pen name the same four. */
 const CUTS: readonly PenCut[] = Object.keys(ASCII_ADVANCES) as FontVariant[]
@@ -119,8 +116,17 @@ describe('the letters of the pen', () => {
     }).toEqual({ signs: 94, strokes: 152, lines: 169, curves: 175, pieces: 1219, mostPieces: 55, piecesAsCurves: 2064, mostPiecesAsCurves: 60 })
   })
 
-  it('is read by no source file of the app, of the server, of the command line and of the tool server', () => {
-    const readers = ['src', 'server', 'cli', 'mcp'].flatMap(sourcesOf).filter((file) => importsOf(file).some(({ from }) => fileOf(from, file) === TABLE))
-    expect(readers).toEqual([])
+  it('says how many steps the strokes of a sign have: 344 in the 94 signs, and none for a sign that the table lacks', () => {
+    expect(sum(DRAWN.map(penSteps))).toBe(344)
+    expect(DRAWN.filter((code) => penSteps(code) !== weightOf(code).lines + weightOf(code).curves)).toEqual([])
+    expect([32, 10, 127, 233, -1, 0.5, Number.NaN].map(penSteps)).toEqual([0, 0, 0, 0, 0, 0, 0])
+  })
+
+  it('counts the inked signs of a name, and none for a name with a sign that the table lacks or with more signs than a name may have', () => {
+    expect(penInked(['Oven 3', '', ' no. 4 '])).toBe(9)
+    expect(penInked([])).toBe(0)
+    expect(penInked(['a'.repeat(PEN_LETTERS.signs)])).toBe(PEN_LETTERS.signs)
+    expect(penInked(['a'.repeat(PEN_LETTERS.signs - 1), ' a', 'a'])).toBeNull()
+    for (const code of [9, 10, 127, 160, 233, 1488]) expect(penInked([`Oven${String.fromCharCode(code)}`]), String(code)).toBeNull()
   })
 })

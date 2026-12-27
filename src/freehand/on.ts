@@ -2,12 +2,13 @@ import { FREEHAND_SETS, SHIPPED_SETS } from '../art/shippedSets'
 import { zoneDashLengths } from '../geometry/zoneWall'
 import { READS } from '../look/palette'
 import { contrast } from '../model/colors'
-import type { Color, DocSettings, EdgeItem, ID, NodeItem, ShapeDash, ShapeKind, Vec2 } from '../model/types'
+import type { Color, DocSettings, EdgeItem, ID, NodeItem, ShapeDash, ShapeFont, ShapeKind, Vec2 } from '../model/types'
 import { BRACKETS } from '../model/zoneWords'
 import type { ZoneFrame } from '../model/zoneWords'
 import { DASHES_MOST } from './dashes'
 import { FILL } from './fillLines'
 import { FREEHAND } from './line'
+import { penInked, penSteps } from './penSigns'
 import { MOST_PIECES } from './run'
 
 /**
@@ -20,6 +21,9 @@ import { MOST_PIECES } from './run'
  *
  * Every painter asks here and compares no id itself (on.sources.test.ts holds that). A painter draws exactly the
  * plan: never less by the zoom, by what is shown or by how a person came there.
+ *
+ * The same place says whether the words of a text are written in the letters of the pen (`nameByHand`): by the
+ * part `names`, by what the names of the drawing weigh together, and by what the pen can write.
  */
 
 export type Lines = 'exact' | 'freehand'
@@ -222,8 +226,8 @@ export function freehandPlan(settings: Pick<DocSettings, 'shapeTheme'>, load: Fr
   return { passes: load.all <= FREEHAND_FULL ? 2 : 1, every: load.all <= FREEHAND_MOST, hatch: load.all + load.fills <= FREEHAND_FULL }
 }
 
-/** What a painter may draw by hand: the border of a plain shape, the solid line of a zone, the dashes of a zone that says a dash, the line of a connector, an arrowhead that lies level, the foot and the uprights of a shape in 3D, the lines of a fill. */
-export type Part = 'outline' | 'zone' | 'dashes' | 'connector' | 'head' | 'edges' | 'hatch'
+/** What a painter may draw by hand: the border of a plain shape, the solid line of a zone, the dashes of a zone that says a dash, the line of a connector, an arrowhead that lies level, the foot and the uprights of a shape in 3D, the lines of a fill, the names in the letters of the pen. */
+export type Part = 'outline' | 'zone' | 'dashes' | 'connector' | 'head' | 'edges' | 'hatch' | 'names'
 
 /**
  * The kinds of plain shape whose border is drawn by hand, as seen from above. A pipe is not one of them: its
@@ -239,6 +243,7 @@ const FREEHAND_KINDS: ReadonlySet<ShapeKind | undefined> = new Set<ShapeKind>(['
 const WIRE_KINDS: ReadonlySet<ShapeKind | undefined> = new Set<ShapeKind>(['box', 'roundedBox', 'diamond', 'ellipse', 'hexagon', 'parallelogram', 'cloud', 'cylinder'])
 
 const YES = (): boolean => true
+const NO = (): boolean => false
 
 /** Each part with whether it is drawn by hand under a plan: one line a part, and a part is "no" until its painter is there. */
 const BY_HAND: Readonly<Record<Part, (kind: ShapeKind | undefined) => boolean>> = {
@@ -249,6 +254,7 @@ const BY_HAND: Readonly<Record<Part, (kind: ShapeKind | undefined) => boolean>> 
   head: YES,
   edges: (kind) => WIRE_KINDS.has(kind),
   hatch: (kind) => FILL_KINDS.has(kind),
+  names: NO,
 }
 
 /**
@@ -281,6 +287,89 @@ export function lineByHand(plan: FreehandPlan | null, kind: ShapeKind, frame?: Z
  */
 export function fillByHand(plan: FreehandPlan | null, kind: ShapeKind, strokeWidth: number, line: Color, fill: Color): boolean {
   return byHand(plan, 'hatch', kind) && lineByHand(plan, kind) && isLength(strokeWidth) && contrast(line, fill) >= READS.wash
+}
+
+/** The most that the names of a drawing weigh by the pen: over it every name of the drawing keeps the usual letters. */
+export const FREEHAND_NAMES = 100_000
+
+/** The least size that a text is drawn at by the pen, in units of the drawing: a smaller text keeps the usual letters. */
+export const FREEHAND_NAME_SIZE = 10
+
+/** The lines of the words of a text: a line feed ends a line. */
+function nameLines(words: string): string[] {
+  return words.split('\n')
+}
+
+/**
+ * What one label weighs by the pen: the cubics of its signs. Nought for a label that is no text and for one that
+ * the pen does not lay, which stays in the usual letters whole.
+ */
+function nameWeight(label: unknown): number {
+  if (typeof label !== 'string' || penInked(nameLines(label)) === null) return 0
+  let cubics = 0
+  for (let at = 0; at < label.length; at++) cubics += penSteps(label.charCodeAt(at))
+  return cubics
+}
+
+/** The weights of names that were reckoned, by the table of shapes: for which table of connectors, and the sum. */
+const namesReckoned = new WeakMap<object, { edges: object; names: number }>()
+
+/**
+ * What the names of a diagram weigh by the pen: the sum over the labels of its shapes and connectors, hidden or
+ * shown, of the cubics that the pen lays for them; a note, which is never written by the pen, weighs nought. It
+ * stands aside from the load of the lines: no plan reads it. Counted on the file in one walk, so it is the same
+ * at every zoom and in every view, and remembered for the very tables it was asked with.
+ */
+export function freehandNames(content: { nodes: Record<ID, NodeItem>; edges: Record<ID, EdgeItem> }): number {
+  const kept = namesReckoned.get(content.nodes)
+  if (kept?.edges === content.edges) return kept.names
+  let names = 0
+  for (const shape of Object.values(content.nodes)) if (shape.kind !== 'note') names += nameWeight(shape.label)
+  for (const connector of Object.values(content.edges)) names += nameWeight(connector.label)
+  namesReckoned.set(content.nodes, { edges: content.edges, names })
+  return names
+}
+
+/** What a painter or a writer knows of one text that it is about to draw. */
+export interface NameText {
+  /** Its words as they are drawn; a line feed ends a line. */
+  words: string
+  /** The font that its style says; none for the usual font. */
+  font?: ShapeFont
+  /** The kind of its shape; none for the label of a connector. */
+  kind?: ShapeKind
+  /** Whether its words wear more than one ink. */
+  inks: boolean
+  /** The size that it is drawn at, by the file: its size times its fit, whatever the zoom. */
+  size: number
+}
+
+/**
+ * Why a text keeps the usual letters: its part is not by hand, the drawing has no plan, the names of the drawing
+ * weigh too much, its style says the monospace font, it is a note, its words wear several inks, they hold a
+ * sign that the pen does not write or more signs than it lays in one name, or it is drawn too small.
+ */
+export type UsualLetters = 'part' | 'plan' | 'weight' | 'mono' | 'note' | 'inks' | 'signs' | 'small'
+
+/**
+ * The first reason, in that rank, for which a text keeps the usual letters; null where the pen writes it.
+ * `part` is whether names are a part by hand, `names` what the names of the drawing weigh (`freehandNames`).
+ */
+export function usualLetters(part: boolean, plan: FreehandPlan | null, names: number, text: NameText): UsualLetters | null {
+  if (!part) return 'part'
+  if (plan === null) return 'plan'
+  if (!(names <= FREEHAND_NAMES)) return 'weight'
+  if (text.font === 'mono') return 'mono'
+  if (text.kind === 'note') return 'note'
+  if (text.inks) return 'inks'
+  if (penInked(nameLines(text.words)) === null) return 'signs'
+  if (!(text.size >= FREEHAND_NAME_SIZE)) return 'small'
+  return null
+}
+
+/** Whether the words of a text are written by the pen, whole; else they keep the usual letters, whole. */
+export function nameByHand(plan: FreehandPlan | null, names: number, text: NameText): boolean {
+  return usualLetters(byHand(plan, 'names', text.kind), plan, names, text) === null
 }
 
 /** The set to choose for lines by hand: the first shipped set that says so, in the order of the choosers; null while none does. */

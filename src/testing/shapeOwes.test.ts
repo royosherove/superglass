@@ -7,11 +7,12 @@ import { CONCEPTS, conceptById } from '../model/defaults'
 import * as PRODUCTS from '../model/productShapes'
 import { shippedPacks } from '../packs/shipped'
 import { takePack } from '../packs/take'
+import { FACTORY_SECTIONS } from '../samples/factoryPack'
 import type { Asked, Asks } from './shapeAsked'
 import { draftsAmong, KEPT_IDS, keptIds, laidAmong, laidWith } from './shapeDrafts'
 import type { Draft } from './shapeDrafts'
 import { movedLines, RUN_THE_WALKS, typingsFor, typingsShared } from './shapeMoves'
-import { handedFor, LABELS_LISTED, owes, TURNED } from './shapeOwes'
+import { BAR_LISTED, handedFor, LABELS_LISTED, owes, TURNED } from './shapeOwes'
 
 /**
  * What a new shape owes, said from its file alone: `npm run shape:owes` runs this file. Lay a draft at
@@ -56,6 +57,8 @@ const KEY_LEDGER = madeUp('Key Ledger', { label: 'SQS', hint: 'Keeps who holds w
 const MOAT = madeUp('Moat', { label: 'Moat', hint: 'Keeps strangers off the walls of a made-up castle', like: 'egress-gateway', order: 0 })
 const ROPE_BRIDGE = madeUp('Rope Bridge', { label: 'Rope Bridge', hint: 'A made-up crossing between two networks', like: 'service', order: 5390 })
 const CRYSTAL_BALL = madeUp('Crystal Ball', { label: 'Crystal Ball', hint: 'Shows a made-up business what comes next', like: 'service', order: 5380 })
+// It runs as a shape of a family of the left bar whose shapes the test of the bar does not list.
+const WEATHER_VANE = madeUp('Weather Vane', { label: 'Weather Vane', hint: 'Shows which way the wind of a made-up hill blows', like: 'monitoring', order: 5410 })
 
 /** The draft of a made-up service, with the words that a row adds to its file. */
 const draftOf = (service: MadeUp, more: Record<string, unknown> = {}): Draft => draft(service.id, { ...service.said, ...more })
@@ -93,11 +96,26 @@ async function tableWith(draft: Draft): Promise<typeof PRODUCTS> {
   return import('../model/productShapes')
 }
 
-/** The line of the rule hand that names the files in which the newest shapes of a cloud pack typed rows: those of every cloud pack and that of the pack. */
+/** Whether a file names, between quotation marks, the id of a shape of a cloud pack. */
+function namesAShapeOf(file: string, pack: string): boolean {
+  const text = readFileSync(`${ROOT}${file}`, 'utf8')
+  return cloudMakers().filter((one) => one.id === pack).flatMap((one) => one.shapes).some((shape) => text.includes(`'${shape.id}'`))
+}
+
+/** The line of the rule hand that names the files in which the newest shapes of a cloud pack typed rows: those that name a shape of the pack. */
 function newestLine(pack: string): string {
-  const files = TURNED.newest.filter((row) => !('pack' in row) || row.pack === pack).map(({ file, holds }) => `${file} (${holds})`)
+  const files = TURNED.newest.filter(({ file }) => namesAShapeOf(file, pack)).map(({ file, holds }) => `${file} (${holds})`)
   return `hand: the newest shapes of the pack typed rows in ${files.length} more files, and none of these rows is asked of every shape: ${files.join(', ')}: in each, see what the newest shape of the pack typed.`
 }
+
+/** The files in which every shape of a cloud pack types, with the file of the labels for a shape of its packs. */
+const typedBy = (pack: string): string[] => [...TURNED.cloud, ...((LABELS_LISTED.packs as readonly string[]).includes(pack) ? [LABELS_LISTED.file] : [])]
+
+/** The line of the rule hand for a draft of the family Access and safety, whose shapes the test of the left bar lists. */
+const BAR_LINE = 'hand: its family Access and safety is one whose shapes src/ui/rail/families.test.ts lists for the left bar: its id is typed in that list, and the count of the family in the sentence of its tooltip.'
+
+/** The line of the rule hand that names the file of the walks, with when a shape types there. */
+const WALKS_LINE = 'hand: src/commands/palette/makerPacksWalks.ts is typed in only where the shape begins a new set of its pack (its id, a line of LATER_SETS) or takes a typing from an earlier shape of a cloud pack (that typing, under the shape that led, in WITHIN_THE_PACK): the lines of the rule moves say which typings it takes.'
 
 /** The line of the rule sign for a draft of a cloud pack whose file names no sign that the app draws. */
 const CLOUD_SIGN = 'sign: a shape of a pack of a cloud maker names in its own file a sign that the app draws and that no other shape of the three packs wears.'
@@ -125,7 +143,7 @@ describe('what a draft of a shape owes', () => {
   })
 
   it('lays drafts of made-up services: no shape bears their ids or their names', () => {
-    for (const { id, said: { name } } of [TIDE_TABLE, KEY_LEDGER, MOAT, ROPE_BRIDGE, CRYSTAL_BALL]) {
+    for (const { id, said: { name } } of [TIDE_TABLE, KEY_LEDGER, MOAT, ROPE_BRIDGE, CRYSTAL_BALL, WEATHER_VANE]) {
       expect(keptIds().has(id), id).toBe(false)
       expect(conceptById(id), id).toBeUndefined()
       expect(CONCEPTS.filter((shape) => shape.name === name), name).toEqual([])
@@ -223,37 +241,51 @@ describe('what a draft of a shape owes', () => {
       `made: its family Access and safety is one of the factory: the shape joins the example "Shape pack", and a command writes ${TURNED.examples.join(', ')}.`,
       counted,
     ])
-    expect(of(inFactory, 'hand')[0]).toBe('hand: two allowances are typed: the row "Shape pack" of e2e/examples-read.spec.ts and the row "factory-pack" of src/model/saysWorkCensus.test.ts.')
+    expect(of(inFactory, 'hand')[0]).toBe('hand: two allowances are typed, each only where the example "Shape pack" then shows more than its row allows (the test that fails says the number): the row "Shape pack" of e2e/examples-read.spec.ts and the row "factory-pack" of src/model/saysWorkCensus.test.ts.')
     const outside = said(draftOf(TIDE_TABLE))
     expect(of(outside, 'made').slice(1)).toEqual(['made: its family Architecture is none of the factory: the example "Shape pack", its kept texts and the two typed allowances stay.', counted])
     expect(of(outside, 'hand').join(' ')).not.toContain('docs/extensions.md')
   })
 
-  it('names for a shape of a pack of a cloud maker every file in which a hand types a row or a count, one more where its family is one of the left bar\'s, and last the files in which the newest shapes of the pack typed rows', () => {
-    const cloud = `hand: a shape of a pack of a cloud maker needs a row or a count typed in each of ${TURNED.cloud.length} files: ${TURNED.cloud.join(', ')}: in each, find the newest shape of the pack and do the same.`
-    expect(of(said(draftOf(TIDE_TABLE)), 'hand')).toEqual([cloud, newestLine('gcp')])
-    expect(of(said(draftOf(MOAT, { glyph: 'tornado' })), 'hand').slice(1)).toEqual([cloud, `hand: its family Access and safety is one of the left bar's: a count is typed in ${TURNED.bar.join(' and ')} too.`, newestLine('gcp')])
+  it('names for a shape of a pack of a cloud maker every file in which a hand types a row or a count, in a line more the test of the left bar where it lists the shapes of its family, then the file of the walks with when a shape types there, and last the files in which the newest shapes of the pack typed rows', () => {
+    const cloud = `hand: a shape of a pack of a cloud maker needs a row or a count typed in each of ${typedBy('gcp').length} files: ${typedBy('gcp').join(', ')}: in each, find the newest shape of the pack and do the same.`
+    expect(of(said(draftOf(TIDE_TABLE)), 'hand')).toEqual([cloud, WALKS_LINE, newestLine('gcp')])
+    expect(of(said(draftOf(MOAT, { glyph: 'tornado' })), 'hand').slice(1)).toEqual([cloud, BAR_LINE, WALKS_LINE, newestLine('gcp')])
     const elsewhere = said({ ...draftOf(TIDE_TABLE), pack: 'architecture' })
     expect(of(elsewhere, 'made')[0]).toContain('builtin/architecture/README.md')
     expect(of(elsewhere, 'hand')).toEqual([])
   })
 
-  it('names three files for every shape of a cloud pack and one more where its family is one of the left bar\'s: a file that counts the shapes of a pack from its folder is none of them', () => {
+  it('names two files for a shape of Google Cloud, one more where the test of the left bar lists the shapes of its family, with what is typed there, and the file of the walks in a line of its own: a file that counts the shapes of a pack from its folder is none of them', () => {
     const pathsIn = (line: string): string[] => [...line.matchAll(/src\/\S+?\.(?:ts|json)/g)].map(([path]) => path)
-    const [, cloud, bar] = of(said(draftOf(MOAT, { glyph: 'tornado' })), 'hand')
-    expect([pathsIn(cloud), pathsIn(bar)]).toEqual([TURNED.cloud, TURNED.bar])
-    expect([pathsIn(cloud).length, pathsIn(bar).length]).toEqual([3, 1])
-    expect(bar).toBe(`hand: its family Access and safety is one of the left bar's: a count is typed in ${TURNED.bar[0]} too.`)
+    const [, cloud, bar, walks] = of(said(draftOf(MOAT, { glyph: 'tornado' })), 'hand')
+    expect([pathsIn(cloud), pathsIn(bar), pathsIn(walks)]).toEqual([[...TURNED.cloud, LABELS_LISTED.file], [BAR_LISTED.file], [TURNED.walks]])
+    expect([pathsIn(cloud).length, pathsIn(bar).length, pathsIn(walks).length]).toEqual([2, 1, 1])
+    expect(bar).toBe(BAR_LINE)
+    expect(walks).toBe(WALKS_LINE)
+  })
+
+  it('names the test of the left bar for no shape of a family whose shapes that test does not list', () => {
+    const family = conceptById(WEATHER_VANE.said.like)?.group
+    expect(FACTORY_SECTIONS.filter((one) => one === family && !(BAR_LISTED.families as readonly string[]).includes(one))).toEqual([family])
+    const hand = of(said(draftOf(WEATHER_VANE)), 'hand')
+    expect(hand.filter((line) => line.includes(BAR_LISTED.file))).toEqual([])
+    expect(hand).toHaveLength(4)
+  })
+
+  it('names as the families of the test of the left bar those whose shapes its text asks by the name of the family, and no other family of the left bar', () => {
+    const text = readFileSync(`${ROOT}${BAR_LISTED.file}`, 'utf8')
+    expect([...BAR_LISTED.families].toSorted()).toEqual(FACTORY_SECTIONS.filter((family) => text.includes(`ids('${family}')`)).toSorted())
   })
 
   it('names no file of the art for a shape of a cloud pack that names a sign which the app draws', () => {
     const [free] = freeSigns()
     const hand = of(said(draftOf(TIDE_TABLE, { glyph: free })), 'hand')
-    expect(hand).toHaveLength(2)
+    expect(hand).toHaveLength(3)
     expect(hand.join(' ')).not.toContain('src/art/')
   })
 
-  it('names the files of the newest shapes in one line, each once, with the file of draw.io of the pack of the draft: one for Azure, one for Google Cloud, none for Cloudflare', () => {
+  it('names the files of the newest shapes in one line, each once and only where the file names a shape of the pack of the draft: of the files of draw.io one for Azure, one for Google Cloud, none for Cloudflare', () => {
     const drawio = (line: string): string[] => [...line.matchAll(/src\/drawio\/\S+\.ts/g)].map(([path]) => path)
     const lineOf = (pack: string): string => of(said({ ...draftOf(TIDE_TABLE), pack }), 'hand').at(-1) ?? ''
     for (const pack of ['gcp', 'azure', 'cloudflare']) expect(lineOf(pack), pack).toBe(newestLine(pack))
@@ -265,13 +297,8 @@ describe('what a draft of a shape owes', () => {
     expect(lineOf('gcp')).toContain('src/model/arrivals.ts (its id, only for a shape that is to lead only where its whole name or its whole label is typed: a ruling of a person)')
   })
 
-  it('names as files of the newest shapes files that each name a shape of a cloud pack by its id, the file of draw.io one of its own pack', () => {
-    for (const row of TURNED.newest) {
-      const text = readFileSync(`${ROOT}${row.file}`, 'utf8')
-      const ids = cloudMakers().filter((pack) => !('pack' in row) || pack.id === row.pack).flatMap((pack) => pack.shapes.map((shape) => shape.id))
-      expect(ids.length, row.file).toBeGreaterThan(0)
-      expect(ids.some((id) => text.includes(`'${id}'`)), row.file).toBe(true)
-    }
+  it('names as files of the newest shapes files that each name a shape of a cloud pack by its id', () => {
+    for (const { file } of TURNED.newest) expect(cloudMakers().filter((pack) => namesAShapeOf(file, pack.id)).length, file).toBeGreaterThan(0)
   })
 
   it('says last of the sign, for a shape of a cloud pack whose file names no sign that the app draws, what such a shape names in its file; nothing more for a sign that the app draws or for another pack', () => {
@@ -285,19 +312,25 @@ describe('what a draft of a shape owes', () => {
     expect(signs({ ...draftOf(ROPE_BRIDGE), pack: 'architecture' })).not.toContain(CLOUD_SIGN)
   })
 
-  it('names those files as the page of the packs names them under its steps: list by list and in the order of each list, those of the left bar after the words that say so, and no file of the art', () => {
+  it('names those files as the page of the packs names them under its steps: in the order of each list, the file of the labels in a sentence that says its packs and no other cloud pack, the test of the left bar in a sentence that says its families and no other family of the left bar, and no file of the art', () => {
     const page = readFileSync(`${ROOT}builtin/README.md`, 'utf8')
-    const sentence = page.slice(page.indexOf('A shape of a cloud pack'), page.indexOf('### Names and ids'))
-    const [always, rest, ...more] = sentence.split('where its family is one of the left bar')
+    const part = page.slice(page.indexOf('A shape of a cloud pack'), page.indexOf('### Names and ids')).replace(/\s+/g, ' ')
     const pathsOf = (words: string): string[] => [...words.matchAll(/`([a-z0-9]+\/[^`]+)`/g)].map(([, path]) => path)
-    expect(more).toEqual([])
-    expect([pathsOf(always), pathsOf(rest)]).toEqual([TURNED.cloud, [...TURNED.bar, ...TURNED.newest.map(({ file }) => file)]])
-    expect(pathsOf(always).length).toBeGreaterThan(0)
-    expect(pathsOf(sentence).filter((path) => path.startsWith('src/art/'))).toEqual([])
+    const sentencesOf = (file: string): string[] => part.split(/(?<=\.) (?=[A-Z])/).filter((sentence) => pathsOf(sentence).includes(file))
+    expect(pathsOf(part)).toEqual([...TURNED.cloud, LABELS_LISTED.file, BAR_LISTED.file, TURNED.walks, ...TURNED.newest.map(({ file }) => file)])
+    expect(sentencesOf(TURNED.walks).filter((sentence) => pathsOf(sentence).length === 1)).toHaveLength(1)
+    const [labels, ...moreOfLabels] = sentencesOf(LABELS_LISTED.file)
+    expect(moreOfLabels).toEqual([])
+    expect(cloudMakers().map((pack) => pack.id).filter((id) => labels.includes(`\`${id}\``)).toSorted()).toEqual([...LABELS_LISTED.packs].toSorted())
+    const [bar, ...moreOfBar] = sentencesOf(BAR_LISTED.file)
+    const says = (family: string): boolean => new RegExp(`(^|[^A-Za-z])${family.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}($|[^A-Za-z])`).test(bar)
+    expect(moreOfBar).toEqual([])
+    expect(FACTORY_SECTIONS.filter(says).toSorted()).toEqual([...BAR_LISTED.families].toSorted())
+    expect(pathsOf(part).filter((path) => path.startsWith('src/art/'))).toEqual([])
   })
 
   it('names files that are on the disk, the two allowances by the rows that they hold, the page by its count and no file twice', () => {
-    const paths = [...TURNED.kept, ...TURNED.examples, ...TURNED.allowances.map(({ file }) => file), ...TURNED.cloud, ...TURNED.bar, ...TURNED.newest.map(({ file }) => file), TURNED.counted, TURNED.drawn, 'builtin/README.md', 'builtin/gcp/README.md']
+    const paths = [...TURNED.kept, ...TURNED.examples, ...TURNED.allowances.map(({ file }) => file), ...TURNED.cloud, LABELS_LISTED.file, BAR_LISTED.file, TURNED.walks, ...TURNED.newest.map(({ file }) => file), TURNED.counted, TURNED.drawn, 'builtin/README.md', 'builtin/gcp/README.md']
     for (const path of paths) expect(existsSync(`${ROOT}${path}`), path).toBe(true)
     for (const { file, row } of TURNED.allowances) expect(readFileSync(`${ROOT}${file}`, 'utf8'), file).toContain(`'${row}': `)
     expect(readFileSync(`${ROOT}${TURNED.counted}`, 'utf8').split(`${drawableConcepts().length} `).length - 1).toBeGreaterThanOrEqual(2)
@@ -376,11 +409,19 @@ describe('which typing a draft moves', () => {
     expect(table.PRODUCT_SHAPES[table.PRODUCT_SHAPES.indexOf(newest.id) - 1]).toBe(PRODUCTS.MAKER_SHAPES.at(-1)?.[0])
   })
 
-  it('names the file of the labels that a search lists among those of a hand, and the packs whose shapes it lists', () => {
+  it('names the file of the labels that a search lists among those of a hand for a shape of the packs whose shapes it lists, and for a shape of no other cloud pack: the line says the count of the files that it names', () => {
     const rows = readFileSync(`${ROOT}${LABELS_LISTED.file}`, 'utf8')
-    expect(TURNED.cloud).toContain(LABELS_LISTED.file)
-    for (const pack of LABELS_LISTED.packs) expect(rows, pack).toContain(`['${pack} `)
-    expect(rows).not.toContain("['cloudflare ")
+    const pathsIn = (line: string): string[] => [...line.matchAll(/src\/\S+?\.(?:ts|json)/g)].map(([path]) => path)
+    for (const { id: pack } of cloudMakers()) {
+      const hand = of(said({ ...draftOf(TIDE_TABLE), pack }), 'hand')
+      const listed = (LABELS_LISTED.packs as readonly string[]).includes(pack)
+      expect(pathsIn(hand[0]), pack).toEqual(listed ? [...TURNED.cloud, LABELS_LISTED.file] : TURNED.cloud)
+      expect(hand[0].includes(` typed in each of ${pathsIn(hand[0]).length} files: `), pack).toBe(pathsIn(hand[0]).length > 1)
+      expect(hand[0].includes(` typed in ${TURNED.cloud[0]}: `), pack).toBe(pathsIn(hand[0]).length === 1)
+      expect(hand.filter((line) => line.includes(LABELS_LISTED.file)), pack).toHaveLength(listed ? 1 : 0)
+      expect(rows.includes(`['${pack} `), pack).toBe(listed)
+    }
+    expect(LABELS_LISTED.packs.filter((pack) => rows.includes(`['${pack} `))).toHaveLength(LABELS_LISTED.packs.length)
   })
 
   it('writes no file: no source of the command calls a function that writes', () => {

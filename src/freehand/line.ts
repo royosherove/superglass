@@ -54,6 +54,12 @@ export const FREEHAND = {
   headCalm: 0.5,
   /** The straight pieces that a cubic is cut into. */
   pieces: 6,
+  /** A sign of a name stands off its base line, up or down, by this share of the size of its text at the most. */
+  penOff: 0.014,
+  /** A sign of a name leans to either side: at one size over its base line it stands this share of the size aside at the most. */
+  penLean: 0.02,
+  /** A point of a stroke of a sign is pushed by this share of the size of its text at the most, across and up together. */
+  penPush: 0.012,
 } as const
 
 /** How a line is drawn. */

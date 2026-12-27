@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { sourcesOf } from '../testing/imports'
+import { fileOf, importsOf, sourcesOf } from '../testing/imports'
 
 /*
  * One place says whether the lines of a drawing are drawn by hand (on.ts). Held by the sources: a file that read
@@ -21,6 +21,13 @@ const SOURCES = ['src', 'server', 'cli', 'mcp']
 /** Who draws: the stage, the exports, the geometry and the interface. */
 const PAINTERS = ['src/scene', 'src/export', 'src/geometry', 'src/ui']
 
+/** The table of the letters of the pen, and the pen for words that lays them. */
+const THE_TABLE = 'src/freehand/penSigns.ts'
+const THE_PEN = 'src/freehand/penWords.ts'
+
+/** The source files that import a file. */
+const importersOf = (target: string): string[] => SOURCES.flatMap(sourcesOf).filter((file) => importsOf(file).some(({ from }) => fileOf(from, file) === target))
+
 const NAMES_THE_LIST = /\bFREEHAND_SETS\b/
 
 const TEXT = String.raw`['"\`]`
@@ -38,6 +45,11 @@ describe('the one place that says whether lines are drawn by hand, held by the s
   it('no source file but the one place reads the list of the sets that are drawn by hand', () => {
     const naming = SOURCES.flatMap(sourcesOf).filter((file) => NAMES_THE_LIST.test(textOf(file)))
     expect(naming.sort()).toEqual([MAKES_THE_LIST, THE_ONE_PLACE])
+  })
+
+  it('no source file but the one place and the pen for words reads the table of the letters of the pen, and none reads the pen for words', () => {
+    expect(importersOf(THE_TABLE)).toEqual([THE_ONE_PLACE, THE_PEN])
+    expect(importersOf(THE_PEN)).toEqual([])
   })
 
   it('no painter compares the id of the set of a drawing with a text', () => {

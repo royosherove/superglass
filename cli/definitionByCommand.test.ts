@@ -147,14 +147,87 @@ describe('export --what definition', () => {
     expect(await readdir(cwd)).toEqual([LANTERNS_FILE])
   })
 
+  it('needs no format: the kind alone, by its flag or by its key, writes the file of the app under its name, and typed again it leaves the folder as it stood', async () => {
+    for (const kind of [['--what', 'definition'], ['--option', 'what=definition']]) {
+      const cwd = await standingIn(`kind-alone-by-${kind[0].slice(2)}`)
+      const first = await typed(['export', 'lantern-works', ...kind, '--dir', dir], cwd)
+      expect([kind[0], first.code, await readdir(cwd)]).toEqual([kind[0], EXIT.ok, [LANTERNS_FILE]])
+      const written = await readFile(path.join(cwd, LANTERNS_FILE), 'utf8')
+      expect(written).toBe(app)
+      expect(await openedAndWrittenAgain(written, LANTERNS_FILE)).toBe(written)
+      const again = await typed(['export', 'lantern-works', ...kind, '--dir', dir], cwd)
+      expect([kind[0], again.code, again.out, (await readdir(cwd)).length]).toEqual([kind[0], EXIT.refused, '', 1])
+      expect(await readFile(path.join(cwd, LANTERNS_FILE), 'utf8')).toBe(app)
+    }
+  })
+
+  it('needs no format beside --out either: - prints the bytes and writes no file, and a name with no ending or with an ending of no format is written under that name', async () => {
+    const cwd = await standingIn('kind-and-out')
+    const printed = await typed(['export', 'lantern-works', '--what', 'definition', '--out', '-', '--dir', dir], cwd)
+    expect([printed.code, printed.out, await readdir(cwd)]).toEqual([EXIT.ok, app, []])
+    for (const name of ['wick-ledger', 'wick-ledger.tallow']) {
+      expect([name, (await typed(['export', 'lantern-works', '--what', 'definition', '--out', name, '--dir', dir], cwd)).code]).toEqual([name, EXIT.ok])
+      expect(await readFile(path.join(cwd, name), 'utf8')).toBe(app)
+    }
+    expect((await readdir(cwd)).sort()).toEqual(['wick-ledger', 'wick-ledger.tallow'])
+  })
+
+  it('stays a usage error where the format of another kind is typed beside it, and where nothing says a kind or a format', async () => {
+    const cwd = await standingIn('still-usage')
+    for (const [flag, value, format] of [['--out', 'wick.json', 'json'], ['--out', 'wick.md', 'md'], ['--format', 'md', 'md']] as const) {
+      const refused = await typed(['export', 'lantern-works', '--what', 'definition', flag, value, '--dir', dir], cwd)
+      expect([value, refused.code, refused.out]).toEqual([value, EXIT.usage, ''])
+      expect(refused.err).toContain(`--what definition: ${notExportedAs('definition', format)}`)
+    }
+    const bare = await typed(['export', 'lantern-works', '--dir', dir], cwd)
+    expect([bare.code, bare.out]).toEqual([EXIT.usage, ''])
+    expect(bare.err).toContain('Say which format: --format ')
+    expect(await readdir(cwd)).toEqual([])
+  })
+
+  it('writes the kind of the flag where --option names another kind beside it', async () => {
+    const printed = await typed(['export', 'lantern-works', '--what', 'definition', '--option', 'what=story', '--out', '-', '--dir', dir])
+    expect([printed.code, printed.out]).toEqual([EXIT.ok, app])
+  })
+
+  it('says in the row of --format of its help that the kind needs none', async () => {
+    const lines = (await typed(['export', '--help'])).out.split('\n')
+    const from = lines.findIndex((line) => line.startsWith('  --format <format>'))
+    const row = lines.slice(from, lines.findIndex((line, at) => at > from && line.startsWith('  -')))
+    expect(row.join(' ')).toContain('yaml with --what definition')
+    expect(Math.max(...row.map((line) => line.length))).toBeLessThanOrEqual(100)
+  })
+
   it('refuses an option beside it by its flag where the command line has one', async () => {
     const byFlag = await typed(['export', 'lantern-works', '--what', 'definition', '--scenario', 'Market day', '--format', 'yaml', '--out', '-', '--dir', dir])
     expect([byFlag.code, byFlag.out]).toEqual([EXIT.refused, ''])
     expect(byFlag.err).toContain('The definition is of the drawing and of no run: leave --scenario out.')
     const byKey = await typed(['export', 'lantern-works', '--what', 'definition', '--width', '1810', '--format', 'yaml', '--out', '-', '--dir', dir])
     expect(byKey.code).toBe(EXIT.refused)
-    expect(byKey.err).toContain('The definition is written from the main diagram of the whole drawing and takes no option: leave "options.width" out.')
+    expect(byKey.err).toContain('The definition is written from the main diagram of the whole drawing and takes no option: leave --width out.')
     expect(byKey.err).not.toContain('1810')
+  })
+
+  it('refuses a layer and shapes beside it in the sentence of the definition, by what was typed, and says nothing of the value', async () => {
+    const cwd = await standingIn('no-layer-no-shapes')
+    for (const [option, typedAs] of [[['--layer', 'zinc-thimble'], '--layer'], [['--option', 'shapes=zinc-thimble'], '--option shapes']] as const) {
+      const refused = await typed(['export', 'lantern-works', '--what', 'definition', ...option, '--dir', dir], cwd)
+      expect([typedAs, refused.code, refused.out]).toEqual([typedAs, EXIT.refused, ''])
+      expect(refused.err).toContain(`The definition is written from the main diagram of the whole drawing and takes no option: leave ${typedAs} out.`)
+      expect(refused.err).not.toContain('zinc-thimble')
+    }
+    expect(await readdir(cwd)).toEqual([])
+  })
+
+  it('names the flag that was typed where an option of a picture or of a video stands beside it, and no key of the API', async () => {
+    const cwd = await standingIn('flag-as-typed')
+    for (const [flag, value] of [['--camera', 'top'], ['--view', '2d'], ['--in', 'zinc-thimble'], ['--fps', '12']] as const) {
+      const refused = await typed(['export', 'lantern-works', '--what', 'definition', flag, value, '--dir', dir], cwd)
+      expect([flag, refused.code, refused.out]).toEqual([flag, EXIT.refused, ''])
+      expect(refused.err).toContain(`takes no option: leave ${flag} out.`)
+      expect(refused.err).not.toContain('"options.')
+    }
+    expect(await readdir(cwd)).toEqual([])
   })
 
   it('is a usage error that leads to --what definition where a name ends .yaml or .yml and nothing says what to export; a screenshot under such a name is refused as before', async () => {
@@ -168,6 +241,14 @@ describe('export --what definition', () => {
     expect(picture.code).toBe(EXIT.usage)
     expect(picture.err).toContain('A screenshot is a .png, .jpg or .webp file; got')
     expect(await readdir(cwd)).toEqual([])
+  })
+
+  it('says in the row of the kind of its help what the file holds: the card, the stations, the gates and the slots with what they need', async () => {
+    const lines = (await typed(['export', '--help'])).out.split('\n')
+    const from = lines.findIndex((line) => line.startsWith('  --what definition'))
+    const row = lines.slice(from, lines.indexOf('', from)).join(' ').replace(/\s+/g, ' ')
+    for (const held of ['the card', 'the stations', 'the gates', 'the slots with what they need', 'no other option goes with it']) expect(row, held).toContain(held)
+    expect(row).not.toMatch(/product/i)
   })
 
   it('names the kind and every key of the two tables in its help, within the room of the tables of the help', async () => {
@@ -214,5 +295,12 @@ describe('export --what definition through a server', () => {
     const refused = await typed(['export', 'bare-bench', '--what', 'definition', '--format', 'yaml', '--out', '-', '--server', server.url], cwd)
     expect(refused.code).toBe(EXIT.refused)
     expect(refused.err).toContain(REFUSED.noSlot)
+  })
+
+  it('needs no format through a server either: one new file under the name of the app, with the same bytes', async () => {
+    const cwd = await standingIn('kind-alone-through-a-server')
+    const unnamed = await typed(['export', 'lantern-works', '--what', 'definition', '--server', server.url], cwd)
+    expect([unnamed.code, await readdir(cwd)]).toEqual([EXIT.ok, [LANTERNS_FILE]])
+    expect(await readFile(path.join(cwd, LANTERNS_FILE), 'utf8')).toBe(app)
   })
 })

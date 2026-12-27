@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `superglass export <diagram> --what definition` needs no `--format`: a definition file is always
+  yaml. And where the command line refuses an option of an export, it names the flag that you typed,
+  such as `--width` or `--in`, in place of the key of the API.
 - The title of a zone can be drawn fainter, or not at all. `labelOpacity` in the style of a zone, a
   number from 0 to 1, is the share of its strength at which the title is drawn on the stage, in the
   flat view and in 3D, and so is the readable name that stands in its place when you zoom far out. 0

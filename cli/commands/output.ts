@@ -134,22 +134,45 @@ export function exportOptions(args: Parsed, command: string): ExportRequestOptio
  * the film of a kept recording shows, as a refusal names them, by the flags they are typed as in `command`. The
  * shapes to close in on and the way of the labels have a flag in `screenshot`; `export` takes them by their key, as
  * it takes the titles of a deck, the name of a recording and what its film shows. A script has a flag in `export`
- * alone.
+ * alone. The size, the look and the camera of a picture and the diagram inside a shape are named by their flags
+ * too; so are the pages of a file and the length of a video in `export`, which alone has flags for them.
  */
 /** The formats that are of no diagram, each with what a person types in its place. */
 const NOT_OF_THE_DIAGRAM: Partial<Record<ExportFormat, string>> = { md: '--what story --format md', yaml: '--what definition --format yaml' }
 
+/** The one format of the definition file. */
+const [FORMAT_OF_THE_DEFINITION] = EXPORT_WHATS.definition.formats
+
+/**
+ * Whether the command line asks for the definition: by the flag --what, else by the key what of the last --option
+ * that names it, read as the options are read. Nothing is refused here: a word that names no kind is said later.
+ */
+function definitionTyped(args: Parsed): boolean {
+  const flagged = text(args, 'what')
+  if (flagged !== undefined) return flagged.trim().toLowerCase() === 'definition'
+  const pair = list(args, 'option').findLast((typed) => typed.slice(0, typed.indexOf('=')).trim() === 'what')
+  return pair !== undefined && keyValues([pair]).what === 'definition'
+}
+
 /** What the film of a kept recording shows where it is asked: three options of an export, typed by their keys. */
 const SHOWN_IN_THE_FILM = ['pointer', 'canvasTools', 'labels']
 
+/** The options that `export` has a flag for and `screenshot` has none: a script, the pages of a file and the length of a video. */
+const FLAGS_OF_EXPORT_ALONE = ['script', 'includeSubDiagrams', 'perLayer', 'duration', 'fps']
+
 /** Whether `command` takes an option of an export by its key alone, with no flag of its own. */
 const byKeyAlone = (field: string, command: string): boolean =>
-  field === 'slideTitles' || field === 'take' || SHOWN_IN_THE_FILM.includes(field) || ((field === 'shapes' || field === 'labelMode') && command !== 'screenshot') || (field === 'script' && command !== 'export')
+  field === 'slideTitles' || field === 'take' || SHOWN_IN_THE_FILM.includes(field) || ((field === 'shapes' || field === 'labelMode') && command !== 'screenshot') || (FLAGS_OF_EXPORT_ALONE.includes(field) && command !== 'export')
+
+/** The keys of an export that a refusal names and the command line has a way to type: a flag, or --option. */
+const KEYS_SAID = 'scenario|part|whatIf|lens|work|beat|time|what|movie|second|layer|shapes|only|phase|slideTitles|includeView|take|script|pointer|canvasTools|labels|labelMode|view|mode|width|height|scale|background|theme|diagram|includeSubDiagrams|perLayer|duration|fps'
+const SAID_BY_KEY = new RegExp(`"options\\.(${KEYS_SAID})"`, 'g')
+
+/** The flag of a key where the two are not one word. Two cross: the key view is --camera and the key mode is --view. */
+const FLAG_OF_KEY: Readonly<Record<string, string>> = { whatIf: 'what-if', includeView: 'include-view', labelMode: 'labels', view: 'camera', mode: 'view', diagram: 'in', includeSubDiagrams: 'include-inside', perLayer: 'per-layer' }
 
 export function optionsInFlags(message: string, command: string): string {
-  return message.replace(/"options\.(scenario|part|whatIf|lens|work|beat|time|what|movie|second|layer|shapes|only|phase|slideTitles|includeView|take|script|pointer|canvasTools|labels|labelMode)"/g, (_all, field: string) =>
-    field === 'whatIf' ? '--what-if' : field === 'includeView' ? '--include-view' : byKeyAlone(field, command) ? `--option ${field}` : field === 'labelMode' ? '--labels' : `--${field}`,
-  )
+  return message.replace(SAID_BY_KEY, (_all, field: string) => (byKeyAlone(field, command) ? `--option ${field}` : `--${FLAG_OF_KEY[field] ?? field}`))
 }
 
 /** The endings of a file of a kind of export, each with its dot: the ones that the MCP server holds a file to. */
@@ -371,15 +394,15 @@ list of the recordings that the server keeps of the drawing, or one of those rec
   --what document                  the design document of the whole drawing, its text alone: every scenario
                                    (eight at the most), each run as the document runs it; no other
                                    option goes with it: md
-  --what definition                the drawing as a definition file: what each slot needs, and no
-                                   product; no other option goes with it: yaml
+  --what definition                the drawing as a definition file: the card, the stations, the gates and
+                                   the slots with what they need; no other option goes with it: yaml
 
 Arguments
 ${DIAGRAM_ARGUMENT}
 
 Options
   --format <format>      ${listedInRow(FORMATS)}
-                         (default: from the extension of --out)
+                         (default: from the extension of --out; yaml with --what definition)
   --what <what>          ${listedInRow(WHATS.map((what) => (what === 'diagram' ? 'diagram (default)' : what)))}
 ${RUN_HELP}
   -o, --out <file>       where to write it, replacing a file that is there (default: a new file
@@ -459,7 +482,9 @@ Examples
     if (flag(args, 'replace') !== undefined) throw new UsageError(KEPT_FOLDER.replaceAlone, 'export')
     const out = text(args, 'out')
     const written = text(args, 'format')?.toLowerCase()
-    const format = written === 'jpg' ? 'jpeg' : (written ?? (out === undefined || out === '-' ? undefined : formatFromFile(out)))
+    const said = written === 'jpg' ? 'jpeg' : (written ?? (out === undefined || out === '-' ? undefined : formatFromFile(out)))
+    // The definition has one format, so the kind alone says it.
+    const format = said ?? (definitionTyped(args) ? FORMAT_OF_THE_DEFINITION : undefined)
     if (format === undefined) {
       throw new UsageError(`Say which format: --format ${FORMATS.join('|')}, or give --out a file name with one of those extensions.`, 'export')
     }

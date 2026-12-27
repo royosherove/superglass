@@ -1,15 +1,40 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SHIPPED_SETS } from '../art/shippedSets'
-import type { EdgeItem, ID, NodeItem, ShapeDash, ShapeKind, Vec2 } from '../model/types'
+import type { EdgeItem, ID, NodeItem, ShapeDash, ShapeFont, ShapeKind, Vec2 } from '../model/types'
 import { BRACKETS } from '../model/zoneWords'
+import { bundledAdvance } from '../scene/nodes/fontMetrics'
 import { FILL } from './fillLines'
-import { FREEHAND_FULL, FREEHAND_MOST, byHand, fillByHand, freehandLoad, freehandPlan, freehandSet, linesOf, mostPieces, type FreehandLoad, type FreehandPlan, type Part } from './on'
+import { CUBIC } from './line'
+import {
+  FREEHAND_FULL,
+  FREEHAND_MOST,
+  FREEHAND_NAMES,
+  FREEHAND_NAME_SIZE,
+  byHand,
+  fillByHand,
+  freehandLoad,
+  freehandNames,
+  freehandPlan,
+  freehandSet,
+  linesOf,
+  mostPieces,
+  nameByHand,
+  usualLetters,
+  type FreehandLoad,
+  type FreehandPlan,
+  type NameText,
+  type Part,
+  type UsualLetters,
+} from './on'
+import { PEN_LETTERS } from './penSigns'
+import { penWords } from './penWords'
+import { chance, seedOf } from './seed'
 
 /*
  * The one place that says whether the lines of a drawing are drawn by hand, and how many passes its size allows.
  */
 
-const PARTS: readonly Part[] = ['outline', 'zone', 'dashes', 'connector', 'head', 'edges', 'hatch']
+const PARTS: readonly Part[] = ['outline', 'zone', 'dashes', 'connector', 'head', 'edges', 'hatch', 'names']
 
 /** Every kind of shape with what it weighs in the budget. */
 const WEIGHS: ReadonlyArray<readonly [ShapeKind, number]> = [
@@ -485,7 +510,7 @@ describe('with shipped sets that say that their lines are drawn by hand', () => 
     expect(on.byHand(plan, 'edges')).toBe(false)
     expect(on.byHand(plan, 'edges', 'constructor' as ShapeKind)).toBe(false)
     const others = PARTS.filter((part) => part !== 'outline' && part !== 'zone' && part !== 'dashes' && part !== 'connector' && part !== 'head' && part !== 'edges').flatMap((part) => [undefined, ...KINDS].map((kind) => on.byHand(plan, part, kind)))
-    expect(others).toHaveLength(KINDS.length + 1)
+    expect(others).toHaveLength(2 * (KINDS.length + 1))
     expect(others.filter(Boolean)).toEqual([])
   })
 
@@ -536,5 +561,176 @@ describe('with shipped sets that say that their lines are drawn by hand', () => 
     const plan: FreehandPlan = { passes: 2, every: true, hatch: false }
     expect(KINDS.filter((kind) => on.lineByHand(plan, kind))).toEqual(KINDS.filter((kind) => OUTLINED.includes(kind) || kind === 'zone'))
     expect(KINDS.filter((kind) => on.lineByHand(null, kind))).toEqual([])
+  })
+})
+
+describe('the names of a drawing by the pen', () => {
+  const PLAN: FreehandPlan = { passes: 2, every: true, hatch: true }
+  const TEXT: NameText = { words: 'Proof box', kind: 'roundedBox', inks: false, size: 15 }
+  const sign = (code: number): string => String.fromCharCode(code)
+
+  /** What is asked of the reasons: the part taken as yes, a plan, no weight and a plain name, but for what is given. */
+  interface Given {
+    part?: boolean
+    plan?: FreehandPlan | null
+    names?: number
+    text?: Partial<NameText>
+  }
+  const reasonOf = (given: Given): UsualLetters | null => usualLetters(given.part ?? true, given.plan === undefined ? PLAN : given.plan, given.names ?? 0, { ...TEXT, ...given.text })
+
+  /** Each reason with what makes it alone, in the rank of the one place. */
+  const REASONS: ReadonlyArray<readonly [UsualLetters, Given]> = [
+    ['part', { part: false }],
+    ['plan', { plan: null }],
+    ['weight', { names: FREEHAND_NAMES + 1 }],
+    ['mono', { text: { font: 'mono' } }],
+    ['note', { text: { kind: 'note' } }],
+    ['inks', { text: { inks: true } }],
+    ['signs', { text: { words: `Caf${sign(233)}` } }],
+    ['small', { text: { size: FREEHAND_NAME_SIZE - 0.01 } }],
+  ]
+
+  /** The cubics that the pen lays for words, a line feed ending a line. */
+  function cubicsOf(words: string): number {
+    const laid = penWords(words.split('\n'), 15, 'regular', 'shape-1|name', bundledAdvance) ?? []
+    return laid.reduce((sum, line) => sum + line.cubics.length / CUBIC, 0)
+  }
+
+  const named = (labels: readonly unknown[], kind: ShapeKind = 'box'): Record<ID, NodeItem> => Object.fromEntries(labels.map((label, k) => [`shape-${k}`, { id: `shape-${k}`, kind, label } as NodeItem]))
+  const labelled = (labels: readonly unknown[]): Record<ID, EdgeItem> => Object.fromEntries(labels.map((label, k) => [`line-${k}`, { id: `line-${k}`, label } as EdgeItem]))
+
+  it('answers no for every name today: under every shipped set and load, for every kind, font, ink, size and name', () => {
+    const loads = [weighing(0), weighing(FREEHAND_FULL), weighing(FREEHAND_FULL + 1), weighing(FREEHAND_MOST), weighing(FREEHAND_MOST + 1), weighing(FREEHAND_MOST + 1, FREEHAND_MOST + 1)]
+    const plans = SHIPPED_SETS.flatMap((set) => loads.map((load) => freehandPlan({ shapeTheme: set.id }, load)))
+    expect(plans.filter((plan) => plan !== null).length).toBeGreaterThanOrEqual(loads.length - 1)
+    const weights = [0, FREEHAND_NAMES, FREEHAND_NAMES + 1]
+    const fonts: (ShapeFont | undefined)[] = [undefined, 'mono']
+    const sizes = [6, 9, 10, 11, 13, 15, 22, 40]
+    const words = ['Mixer', 'Proof box', 'Oven 3', 'Cooling tunnel no. 4', 'Weigh and label\nevery tray', 'Pack & ship', 'Night baker', 'Timer: 45 min', 'dough', 'by 6 am', '', `Caf${sign(233)}`]
+    let asked = 0
+    let byThePen = 0
+    for (const plan of plans) for (const names of weights) for (const kind of [undefined, ...KINDS]) for (const font of fonts) for (const inks of [false, true]) for (const size of sizes) for (const name of words) {
+      asked++
+      if (nameByHand(plan, names, { words: name, kind, font, inks, size })) byThePen++
+    }
+    expect(asked).toBe(plans.length * weights.length * (KINDS.length + 1) * fonts.length * 2 * sizes.length * words.length)
+    expect(byThePen).toBe(0)
+    const every: (FreehandPlan | null)[] = [null, PLAN, { passes: 2, every: true, hatch: false }, { passes: 1, every: true, hatch: false }, { passes: 1, every: false, hatch: false }]
+    expect(every.flatMap((plan) => [undefined, ...KINDS].map((kind) => byHand(plan, 'names', kind))).filter(Boolean)).toEqual([])
+  })
+
+  it('names each reason for the usual letters alone, the first in the rank where two meet, and none where the pen writes', () => {
+    expect(reasonOf({})).toBeNull()
+    expect(REASONS.map(([, given]) => reasonOf(given))).toEqual(REASONS.map(([reason]) => reason))
+    for (let first = 0; first < REASONS.length; first++) {
+      for (let second = first + 1; second < REASONS.length; second++) {
+        const both: Given = { ...REASONS[first][1], ...REASONS[second][1], text: { ...REASONS[first][1].text, ...REASONS[second][1].text } }
+        expect(reasonOf(both), `${REASONS[first][0]} and ${REASONS[second][0]}`).toBe(REASONS[first][0])
+      }
+    }
+  })
+
+  it('takes the monospace font as a reason on every kind of shape and on a connector', () => {
+    expect([undefined, ...KINDS].filter((kind) => kind !== 'note').map((kind) => reasonOf({ text: { kind, font: 'mono' } }))).toEqual(KINDS.map(() => 'mono'))
+  })
+
+  it('lets the pen write at the most that names weigh, and keeps the usual letters for every name of the drawing one cubic over it', () => {
+    expect(reasonOf({ names: FREEHAND_NAMES })).toBeNull()
+    expect(['Mixer', 'Oven 3', 'a', ''].map((words) => reasonOf({ names: FREEHAND_NAMES + 1, text: { words } }))).toEqual(['weight', 'weight', 'weight', 'weight'])
+    expect(reasonOf({ names: Number.NaN })).toBe('weight')
+  })
+
+  it('lets the pen write at the least size, and not just under it', () => {
+    expect(reasonOf({ text: { size: FREEHAND_NAME_SIZE } })).toBeNull()
+    expect(reasonOf({ text: { size: FREEHAND_NAME_SIZE - 0.001 } })).toBe('small')
+    expect(reasonOf({ text: { size: Number.NaN } })).toBe('small')
+  })
+
+  it.each([
+    ['a letter past ASCII', 233],
+    ['a tab', 9],
+    ['a no-break space', 160],
+    ['a letter of another writing', 1488],
+    ['half of a pair', 55357],
+  ])('keeps the usual letters for a name with %s', (_, code) => {
+    expect(reasonOf({ text: { words: `Oven${sign(code)}3` } })).toBe('signs')
+  })
+
+  it('reads a line feed as the end of a line, and keeps the usual letters for one inked sign more than the pen lays in a name', () => {
+    expect(reasonOf({ text: { words: 'Weigh and label\nevery tray\n' } })).toBeNull()
+    const most = 'a'.repeat(PEN_LETTERS.signs / 2)
+    expect(reasonOf({ text: { words: `${most}\n ${most}` } })).toBeNull()
+    expect(reasonOf({ text: { words: `${most}\n${most}a` } })).toBe('signs')
+  })
+
+  it('weighs the labels of shapes and of connectors by the cubics of their signs, whether or not they are shown', () => {
+    const weight = cubicsOf('Oven 3') + cubicsOf('Proof\nbox') + cubicsOf('hot')
+    expect(cubicsOf('hot')).toBeGreaterThan(0)
+    expect(freehandNames({ nodes: named(['Oven 3', 'Proof\nbox']), edges: labelled(['hot']) })).toBe(weight)
+    const hidden = Object.fromEntries(Object.entries(named(['Oven 3', 'Proof\nbox'])).map(([id, shape]) => [id, { ...shape, hidden: true } as NodeItem]))
+    expect(freehandNames({ nodes: hidden, edges: labelled(['hot']) })).toBe(weight)
+  })
+
+  it('weighs nought for a label that is no text, for a note and for a name that the pen does not lay, and counts a shape whose id is a name of every object', () => {
+    expect(freehandNames({ nodes: named([undefined, null, 7, ['Oven'], { length: 4 }]), edges: labelled([undefined, 7]) })).toBe(0)
+    expect(freehandNames({ nodes: named(['Oven 3'], 'note'), edges: {} })).toBe(0)
+    expect(freehandNames({ nodes: named([`Caf${sign(233)}`, 'a'.repeat(PEN_LETTERS.signs + 1)]), edges: {} })).toBe(0)
+    const odd = { ['__proto__']: { id: '__proto__', kind: 'box', label: 'hot' }, constructor: { id: 'constructor', kind: 'box', label: 'hot' } } as unknown as Record<ID, NodeItem>
+    expect(Object.keys(odd)).toHaveLength(2)
+    expect(freehandNames({ nodes: odd, edges: {} })).toBe(2 * cubicsOf('hot'))
+  })
+
+  it('weighs 20,000 shapes in one walk, and walks nothing when it is asked again with the same tables', () => {
+    const boxes = counted(named(Array.from({ length: 20_000 }, () => 'Weigh and label')))
+    const lines = counted(labelled(['hot']))
+    const first = freehandNames({ nodes: boxes.table, edges: lines.table })
+    expect(first).toBe(20_000 * cubicsOf('Weigh and label') + cubicsOf('hot'))
+    expect([boxes.walks(), lines.walks()]).toEqual([1, 1])
+    expect(freehandNames({ nodes: boxes.table, edges: lines.table })).toBe(first)
+    expect([boxes.walks(), lines.walks()]).toEqual([1, 1])
+    expect(freehandNames({ nodes: boxes.table, edges: {} })).toBe(first - cubicsOf('hot'))
+    expect(boxes.walks()).toBe(2)
+  })
+
+  it('keeps 2,000 names of twelve letters of the mean weight under the most that names weigh, and not 20,000', () => {
+    // Twelve small letters of the mean weight: four cubics a letter.
+    const twelve = 'proofcabinet'
+    expect([twelve.length, freehandNames({ nodes: named([twelve]), edges: {} })]).toEqual([12, 48])
+    expect(freehandNames({ nodes: named(Array.from({ length: 2_000 }, () => twelve)), edges: {} })).toBeLessThanOrEqual(FREEHAND_NAMES)
+    expect(freehandNames({ nodes: named(Array.from({ length: 20_000 }, () => twelve)), edges: {} })).toBeGreaterThan(FREEHAND_NAMES)
+  })
+
+  it('leaves the load and the plan of a drawing with 20,000 long names as they are without a name', () => {
+    const long = 'Weigh and label every tray of the night shift'
+    const bare = shapes(20_000, 'box')
+    const lines = connectors(100)
+    const withNames = {
+      nodes: Object.fromEntries(Object.entries(bare).map(([id, shape]) => [id, { ...shape, label: long }])),
+      edges: Object.fromEntries(Object.entries(lines).map(([id, line]) => [id, { ...line, label: long }])),
+    }
+    expect(freehandNames(withNames)).toBeGreaterThan(FREEHAND_NAMES)
+    const loads = [freehandLoad({ nodes: bare, edges: lines }), freehandLoad(withNames)]
+    expect(loads[1]).toEqual(loads[0])
+    expect(loads[0].all).toBeGreaterThan(0)
+    for (const set of SHIPPED_SETS) expect(freehandPlan({ shapeTheme: set.id }, loads[1])).toEqual(freehandPlan({ shapeTheme: set.id }, loads[0]))
+  })
+
+  it('never gives the pen a name that the pen refuses: a thousand seeded names', () => {
+    const next = chance(seedOf('a thousand names for the pen and the one place'))
+    const held = [...Array.from({ length: 95 }, (_, k) => 32 + k), 32, 32, 32, 10, 10]
+    const pools = [held, [...held, 9, 160, 233, 1488]]
+    let given = 0
+    let refused = 0
+    for (let name = 0; name < 1000; name++) {
+      const pool = pools[name % 2]
+      const length = Math.floor(next() * (name % 5 === 0 ? 2 * PEN_LETTERS.signs : 30))
+      const words = Array.from({ length }, () => sign(pool[Math.floor(next() * pool.length)])).join('')
+      if (reasonOf({ text: { words, kind: undefined } }) !== null) continue
+      given++
+      if (penWords(words.split('\n'), 15, 'regular', `shape-${name}|name`, bundledAdvance) === null) refused++
+    }
+    expect(given).toBeGreaterThan(300)
+    expect(given).toBeLessThan(1000)
+    expect(refused).toBe(0)
   })
 })

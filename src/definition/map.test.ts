@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { SHIPPED_PACKS } from '../model/defaults'
 import { fileOf, importsOf, sourcesOf } from '../testing/imports'
 import { AMOUNT, CARD_SHAPE, NEED_TYPE, PACK_PREFIX, PART, allowedNeeds, entryOf, formsOf, isOfShape, loadMap, needsOf, sharedNeeds } from './map'
 import type { DefinitionMap, MapEntry, Need, Part } from './map'
@@ -26,6 +27,18 @@ describe('the map’s file is in no first download', () => {
     expect(text.split('map.json')).toHaveLength(2)
   })
 })
+
+/** The ids of the entries that name a shape and do not say the name and the label of that shape of the pack. */
+function unlikeTheirShape(is: Readonly<Record<string, MapEntry>>): string[] {
+  const shapes = SHIPPED_PACKS.find((pack) => pack.id === 'abstract')?.shapes ?? []
+  return Object.entries(is)
+    .filter(([, entry]) => {
+      if (entry.shape === undefined) return false
+      const shape = shapes.find((each) => each.id === entry.shape)
+      return shape?.name !== entry.name || shape?.label !== entry.label
+    })
+    .map(([id]) => id)
+}
 
 describe('the map as it ships', () => {
   let map: DefinitionMap
@@ -165,6 +178,13 @@ describe('the map as it ships', () => {
     expect(shapes.length).toBeGreaterThan(0)
     expect(PACK_PREFIX).toBe('abstract-')
     expect(shapes.filter((shape) => !shape.startsWith(PACK_PREFIX))).toEqual([])
+  })
+
+  it('an entry that names a shape says the name and the label that the shape says', () => {
+    expect(unlikeTheirShape(map.is)).toEqual([])
+    const [named, labelled, drawn] = entries.filter(([, entry]) => entry.shape !== undefined).map(([id]) => id)
+    const changed = { ...map.is, [named]: { ...map.is[named], name: 'Morning ferry' }, [labelled]: { ...map.is[labelled], label: 'Tide desk' }, [drawn]: { ...map.is[drawn], shape: `${PACK_PREFIX}saddle-room` } }
+    expect(unlikeTheirShape(changed)).toEqual([named, labelled, drawn])
   })
 
   it('every gate can be asked who decides, by the three words of the file in their order, and when a person is asked, as a list of conditions', () => {

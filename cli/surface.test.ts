@@ -377,6 +377,30 @@ describe('superglass export --what', () => {
     expect(optionsInFlags(refused, 'export')).toBe('A deck without its title slide has no place for the picture of the view: leave --include-view out, or --option slideTitles.')
   })
 
+  it('says an option of a picture, of a file of pages or of a video by its flag, and by its key where the command has no such flag', () => {
+    const BY_KEY = (key: string): string => `--option ${key}`
+    const flags: ReadonlyArray<readonly [key: string, inExport: string, inScreenshot: string]> = [
+      ['view', '--camera', '--camera'],
+      ['mode', '--view', '--view'],
+      ['width', '--width', '--width'],
+      ['height', '--height', '--height'],
+      ['scale', '--scale', '--scale'],
+      ['background', '--background', '--background'],
+      ['theme', '--theme', '--theme'],
+      ['diagram', '--in', '--in'],
+      ['includeSubDiagrams', '--include-inside', BY_KEY('includeSubDiagrams')],
+      ['perLayer', '--per-layer', BY_KEY('perLayer')],
+      ['duration', '--duration', BY_KEY('duration')],
+      ['fps', '--fps', BY_KEY('fps')],
+    ]
+    expect(flags).toHaveLength(12)
+    for (const [key, inExport, inScreenshot] of flags) {
+      const refused = `A tin whistle takes no "options.${key}": leave "options.${key}" out.`
+      const typedAs = (flag: string): string => `A tin whistle takes no ${flag}: leave ${flag} out.`
+      expect([key, optionsInFlags(refused, 'export'), optionsInFlags(refused, 'screenshot')]).toEqual([key, typedAs(inExport), typedAs(inScreenshot)])
+    }
+  })
+
   it('writes the design document as text with no browser and no server: to a file named as the app names it, or to standard output; an option of a run is refused by its flag', async () => {
     const named = await arch3d(['export', 'ticket-line', '--what', 'document', '--format', 'md', '--dir', dir, '--json'])
     expect(named.code).toBe(EXIT.ok)
@@ -404,7 +428,7 @@ describe('superglass export --what', () => {
     expect(withAMovie.err).toContain('The design document tells the whole drawing as text, every layer and every diagram inside it, and takes no option: leave --movie out.')
     const withAView = await arch3d(['export', 'ticket-line', '--what', 'document', '--view', '2d', '--format', 'md', '--out', '-', '--dir', dir])
     expect(withAView.code).toBe(EXIT.refused)
-    expect(withAView.err).toContain('and takes no option: leave "options.mode" out.')
+    expect(withAView.err).toContain('and takes no option: leave --view out.')
   })
 
   it('a format that entry does not have, Markdown of the diagram and a word that is not one are usage errors that say what there is', async () => {

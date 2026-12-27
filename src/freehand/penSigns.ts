@@ -20,6 +20,8 @@ export const PEN_LETTERS = {
   grid: 10,
   /** The most strokes of one sign. */
   strokes: 4,
+  /** The most inked signs of one name that the pen lays: four full lines of fifty letters. */
+  signs: 200,
   /** The width of the pen as a share of the size of the text, for a regular and for a bold name. */
   width: 0.09,
   widthBold: 0.13,
@@ -179,9 +181,49 @@ export function penStrokesRead(text: string): PenStroke[] | null {
   return whole ? strokes : null
 }
 
+/** The strokes of every sign as numbers, by the number of the sign: read from the table at the first asking. */
+let read: ReadonlyMap<number, PenStroke[]> | undefined
+
+function signsRead(): ReadonlyMap<number, PenStroke[]> {
+  read ??= new Map(
+    Object.entries(PEN_SIGNS).flatMap(([code, text]) => {
+      const strokes = penStrokesRead(text)
+      return strokes ? [[Number(code), strokes] as const] : []
+    }),
+  )
+  return read
+}
+
 /** The strokes of a sign by its number; null for a sign that the table lacks. */
 export function penStrokes(code: number): PenStroke[] | null {
-  return Object.hasOwn(PEN_SIGNS, code) ? penStrokesRead(PEN_SIGNS[code]) : null
+  return signsRead().get(code) ?? null
+}
+
+/** How many steps the strokes of a sign have, which is the cubics that the pen lays for it; none for a sign that the table lacks. */
+export function penSteps(code: number): number {
+  let steps = 0
+  for (const stroke of penStrokes(code) ?? []) steps += stroke.steps.length
+  return steps
+}
+
+/** The number of the space: it is its advance and no ink. */
+const SPACE = 32
+
+/**
+ * How many inked signs the lines of a name hold; null for a name that the pen does not lay: one with a sign that
+ * is neither a space nor a sign of the table, or with more inked signs than a name may have. It reads no sign
+ * past the one that is too many.
+ */
+export function penInked(lines: readonly string[]): number | null {
+  let inked = 0
+  for (const line of lines) {
+    for (let at = 0; at < line.length; at++) {
+      const code = line.charCodeAt(at)
+      if (code === SPACE) continue
+      if (!Object.hasOwn(PEN_SIGNS, code) || ++inked > PEN_LETTERS.signs) return null
+    }
+  }
+  return inked
 }
 
 /**

@@ -1,10 +1,15 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import official from '../../builtin/aws/official/index.json'
+import type { OfficialIndex } from '../art/official/loader'
 import { isAccountZone } from '../model/accountId'
 import { conceptById } from '../model/defaults'
 import { signedConcepts, signOf } from './signs'
 
 /** The row that says which zone wears which picture: each concept of it is a shipped zone, each picture a shipped picture. */
+
+/** The index of the official pictures as it is committed, read from the disk: a pack folder is named by no import line. */
+const official = JSON.parse(readFileSync(fileURLToPath(new URL('../../builtin/aws/official/index.json', import.meta.url)), 'utf8')) as OfficialIndex
 
 describe('signOf: the picture a zone wears before its title', () => {
   const zone = (concept?: string) => ({ kind: 'zone' as const, concept })

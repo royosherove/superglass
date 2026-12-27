@@ -1000,8 +1000,9 @@ function besideDocument(options: ExportRequestOptions, ofARun: (typeof RUN_OPTIO
 
 /**
  * Why an option has no place beside the definition, in one sentence; null where none was given. The file is of the
- * main diagram and of the whole drawing whichever is asked. A tick that is false asks nothing, and one that is
- * true was answered before (`noTickBeside`).
+ * main diagram and of the whole drawing whichever is asked. A tick is not answered here: one that is false asks
+ * nothing, and one that is true is refused in its own sentence (`noTickBeside`), after an option that is read
+ * against the drawing and before any other.
  */
 function besideDefinition(options: ExportRequestOptions, ofARun: (typeof RUN_OPTIONS)[number] | undefined): string | null {
   if (ofARun !== undefined) return `The definition is of the drawing and of no run: leave "options.${ofARun}" out.`
@@ -1695,6 +1696,10 @@ export class Exporter {
 
   /** The drawing of an export made ready: what the options ask of it, each read against it. @throws ExportError for an option that is not one */
   private async readied(source: ArchDocument, format: ExportFormat, options: ExportRequestOptions): Promise<Readied> {
+    // Five options are read below before the kind is, each in a sentence of its own. The definition takes no option: beside it, its sentence answers first.
+    const readFirst = options.what === 'definition' && format === 'yaml' && (['diagram', 'layer', 'shapes', 'only', 'script'] as const).some((key) => options[key] !== undefined)
+    const besideIt = readFirst ? besideDefinition(options, RUN_OPTIONS.find((key) => options[key] !== undefined)) : null
+    if (besideIt !== null) throw new ExportError(besideIt)
     // An exporter reads a picture where it builds, without waiting: a stored picture is put in its hand here.
     const root = flattenToRoot(source)
     const phase = phaseAsked(root, format, options)

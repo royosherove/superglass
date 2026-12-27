@@ -215,6 +215,44 @@ describe('the definition file by the route of the export', () => {
   })
 })
 
+describe('the definition file beside an option that another export reads against the drawing', () => {
+  const TAKES_NONE = (key: string): string => `The definition is written from the main diagram of the whole drawing and takes no option: leave "options.${key}" out.`
+  const sign = (code: number): string => String.fromCodePoint(code)
+
+  it('refuses a diagram inside, a layer, shapes, a set of shapes and a script in its own sentence, whatever the value: no letter of the value and no layer of the drawing is said back', async () => {
+    const doc = await kept('with-everything')
+    const values: readonly unknown[] = ['zinc-thimble', 48213, ['pewter-ladle', 'copper-trivet'], 'zq'.repeat(5000), `brass${sign(10)}${sign(8238)}snuffer`]
+    const neverSaid = ['zinc-thimble', '48213', 'pewter-ladle', 'copper-trivet', 'zqzq', 'brass', 'snuffer', sign(8238), ...doc.layers.map((layer) => layer.name)]
+    const statuses: number[] = []
+    for (const key of ['diagram', 'layer', 'shapes', 'only', 'script']) {
+      for (const value of values) {
+        const answer = await ask('with-everything', { what: 'definition', [key]: value })
+        const { status, says } = refusal(answer)
+        statuses.push(status)
+        expect([key, says]).toEqual([key, TAKES_NONE(key)])
+        expect([key, neverSaid.filter((word) => says.includes(word))]).toEqual([key, []])
+        expect(answer.headers.get('content-disposition'), key).toBeNull()
+      }
+    }
+    expect(statuses).toEqual(Array.from({ length: 25 }, () => 400))
+  })
+
+  it('refuses a tick that is true beside another option in the sentence of the definition, for the other option', async () => {
+    for (const tick of ['pointer', 'canvasTools', 'labels']) {
+      expect(refusal(await ask('with-everything', { what: 'definition', [tick]: true, layer: 'zinc-thimble' })), tick).toEqual({ status: 400, says: TAKES_NONE('layer') })
+    }
+  })
+
+  it('leaves the other kinds as they are: the diagram as svg is made of a layer that the drawing has, and one that it has not is refused in the sentence of the layer', async () => {
+    const doc = await kept('with-everything')
+    const made = await ask('with-everything', { layer: doc.layers[0].name }, 'svg')
+    expect([made.status, made.headers.get('content-type')]).toEqual([200, expect.stringMatching(/^image\/svg\+xml/)])
+    const refused = refusal(await ask('with-everything', { layer: 'zinc-thimble' }, 'svg'))
+    expect(refused.status).toBe(400)
+    expect(refused.says).toMatch(/^"options\.layer" "zinc-thimble" is not a layer of this diagram\. Its layers, top first: /)
+  })
+})
+
 describe('the definition file by the exporter itself', () => {
   it('says the first sentences of 600 slots that each leave something out, within what a header carries, and ends with the count of the rest', async () => {
     const doc = slots(600, { is: 'relational-db', 'needs.lamp-oil': 'clear' })

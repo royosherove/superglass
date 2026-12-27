@@ -38,6 +38,9 @@ import { movedLines, typingsFor, typingsShared } from './shapeMoves'
 
 type Shape = ShapeSaid<ShapeKind, ConceptGroup>
 
+/** The folder that holds src: the sources and the files that a line names are read from it. */
+const ROOT = fileURLToPath(new URL('../..', import.meta.url))
+
 /** The files that a new shape turns beside its own: what a command writes, and what a hand types. */
 export const TURNED = {
   kept: [KEPT_IDS, 'src/model/kept/shape-names.txt', 'src/model/kept/shape-rows.txt', 'src/model/kept/shape-runs.txt'],
@@ -51,26 +54,27 @@ export const TURNED = {
   /** The page that says, twice, how many shapes a set can draw: a command writes the count. */
   counted: 'docs/extensions.md',
   /**
-   * Where a shape of a pack of a cloud maker needs a row or a count typed by hand. Its sign and what it wears
-   * are read from its own file, so no file of the art stands here; neither does a test that counts the shapes
-   * of a pack from its folder. The command names this list, `bar` and `newest`, and the sentences under the
-   * steps of builtin/README.md are held to the three.
+   * Where every shape of a pack of a cloud maker needs a row or a count typed by hand. Its sign and what it
+   * wears are read from its own file, so no file of the art stands here; neither does a test that counts the
+   * shapes of a pack from its folder. The command names this list, the file of `LABELS_LISTED` for a shape of
+   * its packs, the file of `BAR_LISTED` for a shape of its families, `walks` and `newest`; the sentences under
+   * the steps of builtin/README.md are held to the five.
    */
-  cloud: ['src/testing/makerPacks.ts', 'src/commands/palette/makerPacksWalks.ts', 'src/api/makerLabelsListed.test.ts'],
-  /** And where its family is one of the left bar's, which shows the families of the factory. */
-  bar: ['src/ui/rail/families.test.ts'],
+  cloud: ['src/testing/makerPacks.ts'],
+  /** Where such a shape types only when it begins a new set of its pack or takes a typing from an earlier shape. */
+  walks: 'src/commands/palette/makerPacksWalks.ts',
   /**
    * Where the newest shapes of the packs of the cloud makers typed rows of their own, each file with what it
-   * holds of such a shape. No row of them is asked of every shape. A file that bears a pack holds shapes of
-   * that pack alone: a pack with no such file has none.
+   * holds of such a shape. No row of them is asked of every shape. The command names a file for a draft only
+   * where the file names a shape of the pack of the draft.
    */
   newest: [
     { file: 'src/api/olderLeads.test.ts', holds: 'what the search of the catalogue listed first before the shape came' },
     { file: 'src/ui/rail/aws.test.ts', holds: 'what the Library found first before the shape came' },
     { file: 'src/api/conceptNamed.offers.test.ts', holds: 'that its whole name in an operation is taken as the shape' },
     { file: 'src/model/makerPacks.test.ts', holds: 'that a drawing written with its id opens' },
-    { file: 'src/drawio/azureServiceNames.test.ts', holds: 'that an icon of draw.io opens as the shape', pack: 'azure' },
-    { file: 'src/drawio/gcpServiceNames.test.ts', holds: 'that an icon of draw.io opens as the shape', pack: 'gcp' },
+    { file: 'src/drawio/azureServiceNames.test.ts', holds: 'that an icon of draw.io opens as the shape' },
+    { file: 'src/drawio/gcpServiceNames.test.ts', holds: 'that an icon of draw.io opens as the shape' },
     { file: 'src/model/arrivals.ts', holds: 'its id, only for a shape that is to lead only where its whole name or its whole label is typed: a ruling of a person' },
   ],
   /** Where a sign of the app's own is drawn. */
@@ -81,6 +85,11 @@ export const TURNED = {
 const OWN_SIGN = 'custom:'
 /** The packs whose shapes have rows in the file of the labels that a search lists: the word that the id of such a shape begins with. */
 export const LABELS_LISTED = { file: 'src/api/makerLabelsListed.test.ts', packs: ['azure', 'gcp'] } as const
+/**
+ * The families of the left bar whose shapes the test of the bar lists by their ids, each with its count in the
+ * sentence of its tooltip. The other families of the bar have no list there.
+ */
+export const BAR_LISTED = { file: 'src/ui/rail/families.test.ts', families: ['Workflows', 'Access and safety'] } as const satisfies { file: string; families: readonly ConceptGroup[] }
 /** What marks, in a list of signs that no shape wears, the one that the draft wears. */
 const OF_THE_DRAFT = ' (the sign of this draft)'
 
@@ -128,10 +137,9 @@ const wears = (shape: ConceptSpec, sign: string): boolean => shape.glyph === sig
 let namedInSources: ReadonlySet<string> | undefined
 function drawnElsewhere(glyph: string): boolean {
   if (namedInSources === undefined) {
-    const root = fileURLToPath(new URL('../..', import.meta.url))
     const text = sourcesOf('src')
       .filter((file) => !file.startsWith('src/glyphs/'))
-      .map((file) => readFileSync(`${root}${file}`, 'utf8'))
+      .map((file) => readFileSync(`${ROOT}${file}`, 'utf8'))
       .join('\n')
     namedInSources = new Set(glyphIds().filter((name) => text.includes(`'${name}'`) || text.includes(`"${name}"`)))
   }
@@ -197,6 +205,15 @@ function undrawn(named: string): string {
 /** Whether the folder of a draft is a pack of a cloud maker. */
 const ofACloudMaker = (draft: Draft): boolean => cloudMakers().some((pack) => pack.id === draft.pack)
 
+/** Whether a file names, between quotation marks, the id of a shape of the pack of a draft. */
+function namesAShapeOfThePack(file: string, draft: Draft): boolean {
+  const text = readFileSync(`${ROOT}${file}`, 'utf8')
+  return cloudMakers().filter((pack) => pack.id === draft.pack).flatMap((pack) => pack.shapes).some((shape) => text.includes(`'${shape.id}'`))
+}
+
+/** Whether the shapes of the pack of a draft have rows in the file of the labels that a search lists. */
+const labelsListed = (draft: Draft): boolean => (LABELS_LISTED.packs as readonly string[]).includes(draft.pack)
+
 /**
  * The sign: none named, a name with no drawing, who wears it, who is drawn as the same picture, and the signs
  * that no shape wears. Last, for a draft of a pack of a cloud maker whose file names no sign that the app
@@ -259,15 +276,20 @@ function twinLines(shape: Shape, twin: string): string[] {
 }
 
 /**
- * The files in which a hand types for a shape of a pack of a cloud maker, and last those in which the newest
- * shapes of the pack typed rows of their own; none for a shape of another pack.
+ * The files in which a hand types for a shape of a pack of a cloud maker: those of every such shape, with the
+ * file of the labels where the shapes of its pack have rows there; the test of the left bar where it lists the
+ * shapes of its family; the file of the walks with when a shape types there; and last those in which the
+ * newest shapes of the pack typed rows of their own. None for a shape of another pack.
  */
 function cloudLines(draft: Draft, shape: Shape): string[] {
   if (!ofACloudMaker(draft)) return []
-  const always = `hand: a shape of a pack of a cloud maker needs a row or a count typed in each of ${TURNED.cloud.length} files: ${TURNED.cloud.join(', ')}: in each, find the newest shape of the pack and do the same.`
-  const bar = FACTORY_SECTIONS.includes(shape.group) ? [`hand: its family ${shape.group} is one of the left bar's: a count is typed in ${TURNED.bar.join(' and ')} too.`] : []
-  const files = TURNED.newest.filter((row) => !('pack' in row) || row.pack === draft.pack).map(({ file, holds }) => `${file} (${holds})`)
-  return [always, ...bar, `hand: the newest shapes of the pack typed rows in ${files.length} more files, and none of these rows is asked of every shape: ${files.join(', ')}: in each, see what the newest shape of the pack typed.`]
+  const typed = [...TURNED.cloud, ...(labelsListed(draft) ? [LABELS_LISTED.file] : [])]
+  const where = typed.length === 1 ? `in ${typed[0]}: find the newest shape of the pack there and do the same.` : `in each of ${typed.length} files: ${typed.join(', ')}: in each, find the newest shape of the pack and do the same.`
+  const always = `hand: a shape of a pack of a cloud maker needs a row or a count typed ${where}`
+  const walks = `hand: ${TURNED.walks} is typed in only where the shape begins a new set of its pack (its id, a line of LATER_SETS) or takes a typing from an earlier shape of a cloud pack (that typing, under the shape that led, in WITHIN_THE_PACK): the lines of the rule moves say which typings it takes.`
+  const bar = (BAR_LISTED.families as readonly ConceptGroup[]).includes(shape.group) ? [`hand: its family ${shape.group} is one whose shapes ${BAR_LISTED.file} lists for the left bar: its id is typed in that list, and the count of the family in the sentence of its tooltip.`] : []
+  const files = TURNED.newest.filter(({ file }) => namesAShapeOfThePack(file, draft)).map(({ file, holds }) => `${file} (${holds})`)
+  return [always, ...bar, walks, `hand: the newest shapes of the pack typed rows in ${files.length} more files, and none of these rows is asked of every shape: ${files.join(', ')}: in each, see what the newest shape of the pack typed.`]
 }
 
 /** What a command makes and what a hand types, and whether the family of the shape is one of the factory. */
@@ -283,14 +305,14 @@ function turnedLines(draft: Draft, shape: Shape): string[] {
     made,
     `made: its family ${shape.group} is one of the factory: the shape joins the example "Shape pack", and a command writes ${TURNED.examples.join(', ')}.`,
     ...counted,
-    `hand: two allowances are typed: ${TURNED.allowances.map(({ file, row }) => `the row "${row}" of ${file}`).join(' and ')}.`,
+    `hand: two allowances are typed, each only where the example "Shape pack" then shows more than its row allows (the test that fails says the number): ${TURNED.allowances.map(({ file, row }) => `the row "${row}" of ${file}`).join(' and ')}.`,
     ...cloudLines(draft, shape),
   ]
 }
 
 /** The two rows of the labels that a search lists, as it lists them with the draft laid in: the label typed whole, then behind the word of its pack. */
 function listedLines(draft: Draft, shape: Shape, laid: Asks): string[] {
-  if (!(LABELS_LISTED.packs as readonly string[]).includes(draft.pack)) return []
+  if (!labelsListed(draft)) return []
   const rows = [fold(shape.label), `${draft.pack} ${fold(shape.label)}`].map((typed) => `[${[typed, ...laid.listedFor(typed)].map((word) => `'${word}'`).join(', ')}],`)
   return [`hand: the two rows of ${LABELS_LISTED.file}, as the search lists them with this shape laid: ${rows.join(' ')}`]
 }
