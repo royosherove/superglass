@@ -3,6 +3,7 @@ import { passesOverEnter } from '../../commands/palette/enterPassed'
 import { chordFromEvent, commandsForChord, isEnabled, typedWithAltGr } from '../../commands/registry'
 import { getRoutes } from '../../geometry/routing'
 import { connectorTextSize } from '../../model/textSize'
+import type { Color, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { EditingTarget } from '../../store/uiStore'
@@ -24,6 +25,8 @@ import type { LabelFrame } from './labelFrame'
 import { editorMetrics, placeLabel } from './labelPlacement'
 import type { EditorBox, Projector } from './labelPlacement'
 import { findCanvasHost, isPressHeld } from './stageDom'
+import { INKED, INKS_LAYER, sameInks, typedInks } from './typedInks'
+import type { TypedSpan } from './typedInks'
 
 /**
  * Everything the inline label editor does once its field is on the page: keep it on the label, take the keys,
@@ -60,6 +63,10 @@ import { findCanvasHost, isPressHeld } from './stageDom'
  *
  * WHILE IT IS OPEN the text typed so far is kept in the document (without an undo step) whenever the typing
  * pauses and when the page is hidden or left, so the autosave has it: a reload or a closed tab costs nothing.
+ *
+ * THE NAME OF A SHAPE THAT THE STAGE DRAWS IN MORE THAN ONE INK shows those inks while it is typed: a layer in the
+ * box, over the field, holds the words of the field as stretches in their colours (typedInks.ts), and the box
+ * says so, which makes the letters of the field itself clear. The field stays the one thing that is typed in.
  */
 
 /** How long the typing must pause before the text typed so far is kept in the document. */
@@ -99,6 +106,14 @@ function frameOf(target: EditingTarget, text: string, low: boolean): LabelFrame 
   }
   const route = getRoutes(doc).get(target.id)
   return route ? edgeLabelFrame(route, connectorTextSize(doc.edges[target.id], doc.settings)) : null
+}
+
+/** A stretch of the layer of the inks: its letters as text, in its colour. */
+function spanOf({ text, colour }: TypedSpan): HTMLSpanElement {
+  const span = document.createElement('span')
+  span.textContent = text
+  span.style.color = colour
+  return span
 }
 
 function px(value: number): string {
@@ -400,10 +415,40 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
     write('pointer-events', at.inView && !opening ? 'auto' : 'none')
   }
 
+  /* -------------------------------------------------------------------- inks */
+
+  // Only the name of a shape wears inks, and only in a box that has the layer for them.
+  const inksLayer = target.type === 'node' ? box.querySelector<HTMLElement>(`.${INKS_LAYER}`) : null
+  /** What the inks were last asked with: they are asked anew only when one of these is another. */
+  let asked: { node: NodeItem | undefined; words: string; canvas: Color; onTag: boolean } | undefined
+  /** The stretches that the layer holds; null while it is empty and the field shows its own letters. */
+  let shown: readonly TypedSpan[] | null = null
+  /** Writes the layer, and says on the box whether it holds the words, where it would hold something else than it does. */
+  const layInks = (spans: readonly TypedSpan[] | null) => {
+    if (!inksLayer || sameInks(spans, shown)) return
+    shown = spans
+    inksLayer.replaceChildren(...(spans ?? []).map(spanOf))
+    box.toggleAttribute(INKED, spans !== null)
+  }
+  /** Lays the words of the field in their inks where the words, the shape, the canvas or the tag have changed. */
+  const showInks = () => {
+    if (!inksLayer) return
+    const { doc } = useDoc.getState()
+    const now = { node: doc.nodes[target.id], words: input.value, canvas: doc.settings.background, onTag: box.hasAttribute('data-tag') }
+    if (asked && asked.node === now.node && asked.words === now.words && asked.canvas === now.canvas && asked.onTag === now.onTag) return
+    asked = now
+    layInks(now.node ? typedInks(now.node, now.words, now.canvas, now.onTag) : null)
+  }
+  /** The field on its label, its words in their inks. */
+  const settle = () => {
+    place()
+    showInks()
+  }
+
   // Every frame for as long as the field is open: the camera or the shape may move under it at any time.
   let frameRequest = 0
   const loop = () => {
-    place()
+    settle()
     frameRequest = requestAnimationFrame(loop)
   }
   loop()
@@ -421,8 +466,9 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
     // The box is sized by an invisible copy of the text (see overlay.css).
     box.dataset.value = input.value
     // Its size, and for a label that shrinks to fit its font too, have just changed. Settle them before
-    // the next paint rather than on the next frame, or the field would twitch with every keystroke.
-    place()
+    // the next paint rather than on the next frame, or the field would twitch with every keystroke. The inks
+    // are laid in this same call: no frame shows a letter clear and not yet written, or twice.
+    settle()
     window.clearTimeout(keepTimer)
     keepTimer = window.setTimeout(keep, KEEP_AFTER_MS)
   }
@@ -444,6 +490,7 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
 
   return () => {
     alive = false
+    layInks(null)
     if (target.type === 'node') useNameTyped.setState(NOTHING_TYPED)
     cancelAnimationFrame(frameRequest)
     window.clearTimeout(keepTimer)

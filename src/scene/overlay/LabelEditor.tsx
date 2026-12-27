@@ -7,7 +7,7 @@ import '../../assets/fonts/dejavu-sans-mono/mono.css'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { TEXT_FIELD } from '../../commands/defs/homeLoopWords'
-import { edgeTextColors, inkFor, labelOnBackground, resolveTextColor } from '../../model/colors'
+import { edgeTextColors, inkFor } from '../../model/colors'
 import { homeLoopsOf } from '../../model/homeLoop'
 import { isMoneySign } from '../../model/sankey'
 import { useDoc } from '../../store/docStore'
@@ -22,6 +22,7 @@ import { amountUnit } from './amountField'
 import { runEditorSession, sameTarget, targetKey } from './editorSession'
 import { currentLabel } from './labelCommit'
 import { typedFont } from './typedFont'
+import { fieldColours, INKS_LAYER } from './typedInks'
 
 /**
  * The inline label editor: a text field laid exactly over the label of the shape or connector named by
@@ -81,7 +82,9 @@ function OpenEditor({ target: asked }: { target: EditingTarget }) {
 
   // The ink and what it is read against are asked of the shape itself, as the scene does: a name lies on its
   // shape's colour or on the sheet, and artwork decides which for itself (a caption underneath, or on its face).
-  const nodeInk = node ? resolveTextColor(node, background) : undefined
+  // The layer of the inks asks the same place, so the field and its layer never read two grounds.
+  const lying = node && fieldColours(node, background, false)
+  const onTag = node && fieldColours(node, background, true)
 
   // Size, position and alignment are written straight to the element every frame by the session; React only
   // sets what follows from the item's style, and leaves the properties it does not name alone.
@@ -93,13 +96,13 @@ function OpenEditor({ target: asked }: { target: EditingTarget }) {
     fontStyle: node?.style.italic && node.style.font !== 'mono' ? 'italic' : 'normal',
     // A frame in the monospace font stands at that font's own line distance on the stage, and so in the field.
     lineHeight: lineHeightOf(initial, node?.style.font),
-    color: nodeInk ?? (amount ? inkFor(background) : edge ? edgeLook(edge, background, PLAIN).label : homeLoop ? tintOn(homeLoop.color, background) : undefined),
+    color: lying?.ink ?? (amount ? inkFor(background) : edge ? edgeLook(edge, background, PLAIN).label : homeLoop ? tintOn(homeLoop.color, background) : undefined),
     // What the text is read against, for when the field needs a backing of its own.
-    '--so-backing': node && !labelOnBackground(node) ? node.style.fill : edge && !amount ? edgeTextColors(edge, background).plate : background,
+    '--so-backing': lying ? lying.ground : edge && !amount ? edgeTextColors(edge, background).plate : background,
     // Standing up, a shape's name is on a tag in the shape's colour, in the ink for that (as NodeMesh hands
     // them to the label), also when lying down it is a caption read against the sheet.
-    '--so-tag': node?.style.fill,
-    '--so-tag-ink': node ? (node.style.textColor === 'auto' ? inkFor(node.style.fill) : node.style.textColor) : undefined,
+    '--so-tag': onTag?.ground,
+    '--so-tag-ink': onTag?.ink,
   }
 
   return (
@@ -126,6 +129,8 @@ function OpenEditor({ target: asked }: { target: EditingTarget }) {
         aria-label={trip ? TEXT_FIELD[trip] : amount ? 'Amount' : type === 'edge' ? 'Connector text' : 'Shape text'}
         aria-describedby={amount ? AMOUNT_SAYS : undefined}
       />
+      {/* The words of a shape in their inks while they are typed: written by the session, read by nobody. */}
+      {node && <div className={INKS_LAYER} aria-hidden="true" />}
       {amount && unit !== undefined && (
         <span className="so-editor__unit" data-before={isMoneySign(unit) ? '' : undefined}>
           {unit}

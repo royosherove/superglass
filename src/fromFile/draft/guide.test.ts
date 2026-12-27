@@ -3,6 +3,7 @@ import { CONCEPTS } from '../../model/defaults'
 import { question } from '../question'
 import { JUDGED, MADE_FROM, NOT_KNOWN, NOT_KNOWN_WORDS } from './facts'
 import { BRACES_MOST, FORMS, guide, GUIDE_GROUPS, GUIDE_UNDER, PARAGRAPH_MOST } from './guide'
+import { PACK_HEAD } from './idLines'
 import { NO_GUIDE_YET, tailOps } from './tail'
 import { DEPLOY, recording } from './testing'
 import { WORKFLOW_STARTS } from './workflowWords'
@@ -10,17 +11,18 @@ import { WORKFLOW_STARTS } from './workflowWords'
 const text = guide().join('\n')
 const ids = new Set(CONCEPTS.map((concept) => concept.id))
 /** What makes the guide longer, said by the row that holds it under its bound. */
-const GROWS_WITH = `The guide grows with every shape of the groups ${GUIDE_GROUPS.join(', ')}, by its id and its hint, and with every paragraph of a form in FORMS of guide.ts`
-/** The ids the guide hands over: each stands before its hint in brackets, in a group's line. */
-const handedIds = guide()
-  .filter((line) => GUIDE_GROUPS.some((group) => line.startsWith(`  ${group}: `)))
-  .flatMap((line) => [...line.slice(line.indexOf(': ') + 2).matchAll(/(?:^|; )([a-z0-9-]+) \(/g)].map((match) => match[1]))
+const GROWS_WITH = `The guide grows with every shape of the groups ${GUIDE_GROUPS.join(', ')}, by its id and its hint (a shape of a maker's pack by its id alone, in the line of its pack), and with every paragraph of a form in FORMS of guide.ts`
+/** The ids the guide hands over: in a group's line each stands before its hint in brackets, in a pack's line they stand alone behind the head. */
+const handedIds = guide().flatMap((line) => {
+  if (GUIDE_GROUPS.some((group) => line.startsWith(`  ${group}: `))) return [...line.slice(line.indexOf(': ') + 2).matchAll(/(?:^|; )([a-z0-9-]+) \(/g)].map((match) => match[1])
+  return line.includes(PACK_HEAD) ? line.slice(line.indexOf(PACK_HEAD) + PACK_HEAD.length).split('; ') : []
+})
 
 describe('the guide an agent is handed with a file', () => {
-  it('hands only ids of the catalogue, and every id of the five groups', () => {
+  it('hands only ids of the catalogue, and every id of the five groups, each once', () => {
     expect(handedIds.filter((id) => !ids.has(id))).toEqual([])
-    // Group by group, as the guide hands them: a group need not stand together in the catalogue.
-    expect(handedIds).toEqual(GUIDE_GROUPS.flatMap((group) => CONCEPTS.filter((concept) => concept.group === group).map((concept) => concept.id)))
+    // Whichever line hands an id, of its group or of its pack: the lists are held side by side, sorted.
+    expect(handedIds.toSorted()).toEqual(GUIDE_GROUPS.flatMap((group) => CONCEPTS.filter((concept) => concept.group === group).map((concept) => concept.id)).toSorted())
     expect(handedIds.length).toBeGreaterThan(60)
   })
 

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- When an agent is told how to draw a file, the list of shapes names the services of Azure and
+  of Google Cloud in one line for each pack, by id alone, under the lines of the other shapes.
+  `superglass draw-from <path>` prints the same list.
+- A Code block and a Terminal show their colours while you type in them. In a Code block each
+  comment is grey, each quoted text green and each number amber as you type, on its pale fill and
+  on a dark one. A Terminal shows its green `$`, its commands and its grey answers. The colours
+  are the ones the block has when you leave the field, and no letter moves. A block that shows
+  one colour in the app is typed in one colour.
 - An agent that asks `get_catalogue` for one operation reads the rules of that operation under its
   example: `updateWhere`, `layout`, `setFactory`, `setScenario` and `adoptWhatIf` have rules of their
   own. The list of all operations keeps the rules that every batch needs and names in one line each
@@ -223,8 +231,7 @@
   the monospace font and open the list of commands: `Colours: By kind` gives it the two colours
   and `Colours: One` gives it one colour again. The one that holds is ticked, and each is one
   step of Undo. A Terminal in a drawing that you saved before keeps its one colour until you
-  pick `Colours: By kind`. While you type in a label, its field shows one colour; the two
-  colours are back when you leave the field.
+  pick `Colours: By kind`.
 - Zoomed far out, a zone whose title is on a tab keeps its tab. The small readable title sits on
   a small plate in the tab's colour, in the place the title has when you zoom in, in the flat
   view and in 3D seen from above. Before, the tab went away as soon as the letters were too small

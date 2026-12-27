@@ -1,9 +1,13 @@
-import { CONCEPTS } from '../../model/defaults'
+import { CONCEPTS, SHIPPED_PACKS } from '../../model/defaults'
 import type { ConceptGroup } from '../../model/defaults'
+import { MAKER_SETS } from '../../model/makerSets'
+import { makerSetOf } from '../../model/productShapes'
 import { JUDGED, MADE_FROM, NOT_KNOWN, NOT_KNOWN_WORDS } from './facts'
 import { CLOUDFORMATION } from './forms/cloudformation'
 import { TERRAFORM } from './forms/terraform'
 import { WORKFLOW } from './forms/workflow'
+import { idLines } from './idLines'
+import type { NamedPack } from './idLines'
 import { NO_GUIDE_YET } from './tail'
 
 /**
@@ -25,8 +29,8 @@ export const FORMS: ReadonlyArray<readonly string[]> = [WORKFLOW, CLOUDFORMATION
 export const PARAGRAPH_MOST = 2400
 export const GUIDE_UNDER = 13_000
 
-/** The ids of a group, each with what the catalogue says it is: read from the catalogue at the call, never typed. */
-const idsOf = (group: ConceptGroup): string => `  ${group}: ${CONCEPTS.filter((concept) => concept.group === group).map((concept) => `${concept.id} (${concept.hint})`).join('; ')}`
+/** The packs of the cloud makers that came with the app, in the order of their table, each with the name that its own file says: read at the call, never typed. */
+const makerPacks = (): NamedPack[] => MAKER_SETS.flatMap(([pack]) => SHIPPED_PACKS.filter((taken) => taken.id === pack).map((taken): NamedPack => [pack, taken.name]))
 
 /** The guide's lines. None begins as an operation does: the operations under it are the tail's alone. */
 export function guide(): string[] {
@@ -39,7 +43,7 @@ export function guide(): string[] {
     `- Set no other field of "factory" on a shape or a connector: no time, cost, rate, count of people or load, unless the file states the figure and "${MADE_FROM}" names its line.`,
     '- Copy no value of a secret, a key or an address into a label.',
     '- Take every "concept" from this list by its id; where nothing fits, draw a plain shape with "kind": "roundedBox" and no concept:',
-    ...GUIDE_GROUPS.map(idsOf),
+    ...idLines(GUIDE_GROUPS, CONCEPTS, makerPacks(), (shape) => makerSetOf(shape)?.pack),
     ...FORMS.flat(),
     `If it is another kind of file: the points before the first "If it is" alone apply, and "Left out" begins "${NO_GUIDE_YET}".`,
     `THE TAIL. End your ops with these, to the letter but for the words in braces. Fill the note's three braces with at most ${BRACES_MOST} characters together: your one sentence, then "Left out" and "Could not tell", written there ONCE and nowhere else.`,

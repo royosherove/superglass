@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { openApp } from './helpers.ts'
+import { CODE_ON_DARK, CODE_ON_PALE, SHELL_ON_DARK } from './inkColours.ts'
 
 /*
  * A Code block on its pale fill, one on a dark fill, a Terminal, and a twin of the pale Code block that says no
@@ -21,15 +22,6 @@ const BLOCKS = [
 ]
 
 const nameInFile = (words: string): string => `${words.replace(/\s+/g, ' ').trim().slice(0, 60)} label`
-
-/**
- * The colours that each picture is counted in, as the stage draws them on that fill: the colour of the text
- * first, then the grey of a comment or of an answer, the green of a quoted text or of the sign, and the amber
- * of a number.
- */
-const CODE_ON_PALE = ['#16181d', '#566170', '#12703f', '#8a4a06']
-const CODE_ON_DARK = ['#f5f7fb', '#a4aebb', '#6ee7a0', '#f2b56b']
-const SHELL_ON_DARK = ['#f5f7fb', '#a4aebb', '#6ee7a0']
 
 /** The least pixels of a colour that count as letters in it: the smallest ink of a label here is one digit or one sign. */
 const LETTERS = 12

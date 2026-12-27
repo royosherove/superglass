@@ -43,9 +43,11 @@
 }
 
 /* The field and an invisible copy of its text share one grid cell, so the box is always exactly as big as
-   the text needs: no scrollbars, no measuring. */
+   the text needs: no scrollbars, no measuring. The layer of the inks is laid in that cell by the same rule, so
+   each of its letters stands on the letter of the field. */
 .so-editor::after,
-.so-editor__input {
+.so-editor__input,
+.so-editor__inks {
   grid-area: 1 / 1;
   margin: 0;
   padding: var(--so-pad-y, 0) var(--so-pad-x, 0);
@@ -77,14 +79,18 @@
   width: 3.5em;
 }
 
-.so-editor__input {
+.so-editor__input,
+.so-editor__inks {
   /* No size of its own (a textarea would insist on 20 columns): it fills the cell the copy has sized. */
   width: 0;
   min-width: 100%;
   height: 0;
   min-height: 100%;
-  resize: none;
   overflow: hidden;
+}
+
+.so-editor__input {
+  resize: none;
   background: transparent;
   color: inherit;
   caret-color: currentColor;
@@ -100,6 +106,21 @@
 .so-editor__input::selection {
   background: color-mix(in srgb, currentColor 30%, transparent);
   color: inherit;
+}
+
+/* The words in their inks while they are typed (typedInks.ts): over the field, so a selected letter keeps its
+   ink above the tint of the selection. It takes no press and nothing of it is selected: the field under it is
+   what is typed in. */
+.so-editor__inks {
+  pointer-events: none;
+  user-select: none;
+}
+
+/* While the layer holds the words, the letters of the field are clear, the selected ones too. Its colour stays:
+   the caret, the tint of the selection and the line under letters that are being composed are drawn in it. */
+.so-editor[data-inked] .so-editor__input,
+.so-editor[data-inked] .so-editor__input::selection {
+  -webkit-text-fill-color: transparent;
 }
 
 .so-editor__input::placeholder {
