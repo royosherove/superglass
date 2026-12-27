@@ -7,7 +7,7 @@ The parts of a software factory with no product named: stations, gates and slots
 **How the shapes go together.** Start with the factory definition. Put the stations in a line from intake to learn, with the spec gate before build, the merge
 gate before accept and the deploy gate before release. Add a slot wherever a product will be chosen later.
 
-- Pack `abstract`: 14 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every pack.
+- Pack `abstract`: 17 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every pack.
 - In the simple UI: the button "Shape…", under Abstract bindings.
 - In the advanced UI: the Library, under Abstract bindings.
 - From a terminal: `superglass catalogue --pack abstract` prints this page.
@@ -56,5 +56,11 @@ gate before accept and the deploy gate before release. Add a slot wherever a pro
   - Outline: diamond. Label: Binding gate. Also found by: rebind provider vendor approval cut-over swap.
 - **Production action gate** (`abstract-gate-production-action`): Decides whether an agent may act on a running system: roll back, restart or flip a flag.
   - Outline: diamond. Label: Ops gate. Also found by: runbook rollback flag incident on-call mitigation operate.
+- **Human request intake** (`abstract-intake-product-owner`): Takes what someone wrote in chat or in a document, if that person may ask for work here.
+  - Outline: ellipse. Label: Human request. Also found by: mention idea message team.
+- **Failing check intake** (`abstract-intake-test-finding`): Raises a task for a fault that the factory's own checks find: a red main branch, a flaky test.
+  - Outline: ellipse. Label: Failing check. Also found by: regression broken build scan.
+- **Review comment intake** (`abstract-intake-review-comment`): Takes in a reviewer's comments on a change that the factory opened, up to a limit of rounds.
+  - Outline: ellipse. Label: Review comment. Also found by: feedback pull request rework revision.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

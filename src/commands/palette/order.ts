@@ -395,7 +395,8 @@ const FIRST_SHELF = 0
 /**
  * Right behind the first shelf: a command of a family that stands behind and CAN RUN, where a row of the first shelf is found. A family takes
  * no row from a typing that led before it came, and a service of AWS gives way to every command that could run here: both hold where the
- * family stands behind what leads and before the services. Where nothing of the first shelf is found it stays behind everything.
+ * family stands behind what leads and before the services. Where nothing of the first shelf is found it stays behind everything. A shape that
+ * leads only where it is named has a shelf of its own (`NAMED_ONLY_SHELF`) and is never lifted.
  */
 const BEHIND_WHAT_LEADS = 0.5
 const AWS_SHELF = 1
@@ -405,6 +406,11 @@ const LAST_SHELF = 2
  * typing leads with the row it led with before they came, whatever it is, and lists them under everything else.
  */
 const RESOURCE_SHELF = 3
+/**
+ * Behind every row, the resource icons too: a shape that leads only where it is named (`onlyNamed` of ./stepsAside.ts), while it is not named. A
+ * typing lists first what it listed before the shape came, row for row, and the shape under all of it.
+ */
+const NAMED_ONLY_SHELF = 4
 
 /** True when every word typed stands whole in a field of the match that `counts`. */
 function saidWhole(match: QueryMatch, counts: (field: number) => boolean): boolean {
@@ -424,11 +430,13 @@ const NAME_LETTERS = 2
 
 /** What was typed, read once for a list: its words, folded, and whether it is the whole label by which a product leads (`aWholeLabelLeads`). */
 interface Said {
+  /** What was typed as one text, its words folded and a blank apart (`asSaid`): the whole label of a shape is held against it. */
+  whole: string
   words: ReadonlySet<string>
   itsLabelLeads: (shape: string) => boolean
 }
 
-const saidOf = (typed: string): Said => ({ words: new Set(typedWords(fold(typed))), itsLabelLeads: aWholeLabelLeads(typed, (shape) => conceptById(shape)?.label) })
+const saidOf = (typed: string): Said => ({ whole: asSaid(typed), words: new Set(typedWords(fold(typed))), itsLabelLeads: aWholeLabelLeads(typed, (shape) => conceptById(shape)?.label) })
 
 /**
  * A service of AWS typed by its own name leads, unless a row is named with the word or a command of the app holds
@@ -448,6 +456,9 @@ function awsNameLeads(found: readonly Found<Listed>[], typed: string, said: Said
   })
 }
 
+/** The family that stands behind of a command (`STANDS_BEHIND` of ./stepsAside.ts), if it is of one. */
+const familyOf = (found: Found<Listed>): (typeof STANDS_BEHIND)[number] | undefined => STANDS_BEHIND.find((one) => one.commands.includes(found.row.command.id))
+
 /**
  * True for a command of a family that stands behind (`STANDS_BEHIND` of ./stepsAside.ts) while none of the
  * family's own words is typed whole: it stands on the last shelf, after everything else that was found, so that a
@@ -459,12 +470,14 @@ function awsNameLeads(found: readonly Found<Listed>[], typed: string, said: Said
  * @param said what was typed (`saidOf`)
  */
 function standsBehind(found: Found<Listed>, said: Said): boolean {
-  const family = STANDS_BEHIND.find((one) => one.commands.includes(found.row.command.id))
+  const family = familyOf(found)
   // A family that waits only while it cannot run (a selection it needs) stands where its name puts it once it can.
   if (family === undefined || (family.whileItCannotRun && found.row.enabled)) return false
   // A family that waits for its own word and also while it cannot run: greyed, a command of it stands behind even with that word typed.
   if (family.alsoWhileItCannotRun && !found.row.enabled) return true
   if (family.words.some((word) => said.words.has(word))) return false
+  // A shape that leads only where it is named: by its whole title, or by the whole label of the shape that the command adds.
+  if (family.onlyNamed && (found.typedWhole || (found.is.concept !== undefined && said.whole === asSaid(conceptById(found.is.concept)?.label ?? found.is.concept)))) return false
   return found.is.concept === undefined || !said.itsLabelLeads(found.is.concept)
 }
 
@@ -480,8 +493,12 @@ function vendorWordAlone(found: Found<Listed>, said: ReadonlySet<string>): boole
   return said.size > 0 && [...said].every((word) => VENDOR_WORDS.has(word)) && conceptById(found.is.concept)?.aws !== undefined
 }
 
+/** True for a shape that leads only where it is named (`onlyNamed` of ./stepsAside.ts) and that what was typed does not name: no rule gives it a row. */
+const waitsToBeNamed = (found: Found<Listed>, said: Said): boolean => familyOf(found)?.onlyNamed === true && standsBehind(found, said)
+
 function shelfOf(found: Found<Listed>, awsLeads: boolean, said: Said): number {
   if (found.is.resource) return RESOURCE_SHELF
+  if (waitsToBeNamed(found, said)) return NAMED_ONLY_SHELF
   if (waitsElsewhere(found) || standsBehind(found, said)) return LAST_SHELF
   if (found.everyday || vendorWordAlone(found, said.words)) return AWS_SHELF
   return found.is.kind === 'aws' && !(awsLeads && found.typedWhole) ? AWS_SHELF : FIRST_SHELF
@@ -543,7 +560,7 @@ export function inOrder<Row extends Listed>(found: readonly Found<Row>[], typed:
   const awsLeads = awsNameLeads(found, typed, said)
   const shelved = found.map((f) => ({ found: f, shelf: shelfOf(f, awsLeads, said), score: f.match.score - penaltyOf(f) }))
   const led = shelved.some((place) => place.shelf === FIRST_SHELF)
-  const placed = shelved.map((place) => (led && place.found.row.enabled && standsBehind(place.found, said) ? { ...place, shelf: BEHIND_WHAT_LEADS } : place))
+  const placed = shelved.map((place) => (led && place.found.row.enabled && place.shelf !== NAMED_ONLY_SHELF && standsBehind(place.found, said) ? { ...place, shelf: BEHIND_WHAT_LEADS } : place))
   const sorted = placed.sort((a, b) => a.shelf - b.shelf || b.score - a.score || factoryShapeFirst(a.found, b.found) || shapeWhileBuilding(a.found, b.found))
   return inTheirOwnOrder(sorted.map((place) => place.found))
 }
@@ -1025,7 +1042,9 @@ export function aShapeBegunLeads<Row extends Listed>(found: Found<Row>[], typed:
   const title = titleSaid(first.row.command)
   const isSaidToAWordsEnd = first.typedWhole || (title.startsWith(said) && !A_LETTER.test(title.charAt(said.length)))
   const isBegun = (name: string) => (isSaidToAWordsEnd ? name === said : name.startsWith(said))
-  const begun = (f: Found<Row>): boolean => f.is.kind !== 'command' && f.row.enabled && isBegun(asTyped(f.row.command.title))
+  const heard = saidOf(typed)
+  // A shape that leads only where it is named takes the row from no command by a name that is only begun.
+  const begun = (f: Found<Row>): boolean => f.is.kind !== 'command' && f.row.enabled && !waitsToBeNamed(f, heard) && isBegun(asTyped(f.row.command.title))
   const at = found.findIndex(begun)
   return at > 0 ? withFirst(found, firstOfItsTable(found, at, begun)) : whatAddsLeadsWhatIsAsked(found)
 }

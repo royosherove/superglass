@@ -1,6 +1,6 @@
 import { CLASSIC_THEME } from '../../art'
 import { packPictureId } from '../../art/registry'
-import { arrivalOf, cameFirstTypedOut, leadsOnlyTypedOut, leadsOnlyTypedWhole, leavesEverydayWords } from '../../model/arrivals'
+import { arrivalOf, cameFirstNamed, leadsOnlyNamed, leadsOnlyTypedWhole, leavesEverydayWords, standsBackFor } from '../../model/arrivals'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS, conceptLook, KINDS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import { aProductGivesWay, aWholeLabelLeads } from '../../model/productShapes'
@@ -257,12 +257,12 @@ function first(found: readonly Match[], before: (a: Match, b: Match) => boolean,
  * The match that Enter picks, −1 where nothing matches: the closest, but for a half-typed shape where a shape that came before it matches too. Where
  * each typed word is a whole word of its name, the eldest match that is named so; and where that one leaves everyday words (`leavesEverydayWords`),
  * the eldest shape before it that has each typed word among its own. A match that is passed over (`isPassedOver`) is none of these while another matches;
- * where every match is passed over, it is the one whose shape came first among such shapes (`cameFirstTypedOut`), wherever it stands in the list.
+ * where every match is passed over, it is the one whose shape came first among such shapes (`cameFirstNamed`), wherever it stands in the list.
  */
 function lit(matched: readonly Match[]): number {
   const found = matched.filter((match) => !match.passedOver)
   if (found.length === 0) {
-    const eldest = cameFirstTypedOut(matched.map((match) => match.shape))
+    const eldest = cameFirstNamed(matched.map((match) => match.shape))
     return matched.find((match) => match.shape === eldest)?.at ?? -1
   }
   const earliest = found.reduce((least, match) => Math.min(least, match.since), Number.POSITIVE_INFINITY)
@@ -286,11 +286,12 @@ const isItsLabel = (entry: LibraryEntry, typed: string): boolean => !isCopiedSha
 const isTypedOut = (entry: LibraryEntry, typed: string): boolean => entry.name.toLowerCase() === typed || isItsLabel(entry, typed)
 
 /**
- * True where an entry is passed over as the closest match while another entry matches: its shape leads only for its whole name or label
- * (`leadsOnlyTypedOut`), and what was typed is neither.
+ * True where an entry is passed over as the closest match while another entry matches: its shape leads only where it is named (`standsBackFor`:
+ * one that leads only typed out, or one that came to a pack after the first set of that pack and whose pack no typed word says), and what was
+ * typed is neither its whole name nor its whole label.
  * @param typed what was typed, in small letters, without the blanks around it
  */
-export const isPassedOver = (entry: LibraryEntry, typed: string): boolean => leadsOnlyTypedOut(entry.id) && !isTypedOut(entry, typed)
+export const isPassedOver = (entry: LibraryEntry, typed: string): boolean => leadsOnlyNamed(entry.id) && !isTypedOut(entry, typed) && standsBackFor(entry.id, words(typed))
 
 export interface LibrarySearch {
   /** Matching entries, still in catalogue order so rows only ever disappear as the query grows. */
@@ -323,7 +324,7 @@ export interface LibrarySearch {
  * came before it and has each of them among its everyday words: "actor" is User, which people call so, though Threat actor mark says the word. Its
  * whole name still lights it.
  *
- * A shape that leads only for its whole name or label (`leadsOnlyTypedOut`) is the closest match where that was typed, and else only where nothing
+ * A shape that leads only where it is named (`leadsOnlyNamed` of ../../model/arrivals.ts) is the closest match where its whole name or label was typed, and else only where nothing
  * else matches: "secret manager" lights Google Cloud Secret Manager, "secret manage" the shape that it lit before that one came. Where two such
  * shapes alone match, the one that came first is lit: "google cloud sec" is Google Cloud Secret Manager, as before Google Cloud Security Command
  * Center came.

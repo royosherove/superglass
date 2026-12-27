@@ -1,0 +1,10 @@
+{
+  "name": "Failing check intake",
+  "label": "Failing check",
+  "hint": "Raises a task for a fault that the factory's own checks find: a red main branch, a flaky test",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings regression broken build scan",
+  "order": 3345
+}

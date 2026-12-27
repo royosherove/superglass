@@ -616,7 +616,8 @@ You draw it with the shapes of the pack Abstract bindings: the card `abstract-de
 (`abstract-station-intake`, `abstract-station-specify`, `abstract-station-build`, `abstract-station-verify`,
 `abstract-station-accept`, `abstract-station-release`, `abstract-station-learn`), five gates
 (`abstract-gate-spec`, `abstract-gate-merge`, `abstract-gate-deploy`, `abstract-gate-production-action`,
-`abstract-gate-binding-change`) and `abstract-slot` for every other slot.
+`abstract-gate-binding-change`), three forms of intake (`abstract-intake-product-owner`,
+`abstract-intake-test-finding`, `abstract-intake-review-comment`) and `abstract-slot` for every other slot.
 
 **What is what.** The card is the shape `abstract-definition`, and its label names the factory. A slot is any
 other shape of the pack, or any shape that says `is`. A shape that says `check` is a standing check and no slot.
@@ -624,7 +625,8 @@ other shape of the pack, or any shape that says `is`. A shape that says `check` 
 **What a shape says.** A shape says things as facts: `"factory": { "facts": { "is": "file-storage" } }` in
 `addShape` and `updateShape`, each value a text. A slot's facts go by these names: `is`, `kind`, `about`,
 `arity`, `per`, `prefer`, `holds`, `without`, `admit`, `key`. `is` says what the slot stands for by an id of
-the app's map of slots, as `file-storage`; a station or a gate of the pack says it by its shape. A need is a
+the app's map of slots, as `file-storage`; a station, a gate or a form of intake of the pack says it by its
+shape. A need is a
 fact named `needs.` and the key of the need: `needs.max-wait`. On the card the facts are `factory`, `revision`,
 `prefer` and, for a need that holds for every slot, `constraints.` and its key: `constraints.max-duration`.
 `facts` in `updateShape` replaces the whole map of the shape: send the facts that stay with the one that you

@@ -6793,7 +6793,9 @@
    "admit": "The author is known and may propose changes here; the change says what it is for; text from outside the company passes Untrusted-input screen."
   },
   "intake-product-owner": {
-   "name": "Intake: a person's request",
+   "shape": "abstract-intake-product-owner",
+   "name": "Human request intake",
+   "label": "Human request",
    "part": "form",
    "of": "station-intake",
    "admit": "The requester may ask for work in this repository; the work fits a lane; anything customers will see goes through the spec gate."
@@ -6805,7 +6807,9 @@
    "admit": "Firing longer than a set time; no open task with the same fault signature; severity mapped to a priority; under the form's daily cap."
   },
   "intake-review-comment": {
-   "name": "Intake: review comment",
+   "shape": "abstract-intake-review-comment",
+   "name": "Review comment intake",
+   "label": "Review comment",
    "part": "form",
    "of": "station-intake",
    "admit": "On a change the factory opened; from a reviewer with write access or an approved reviewing agent; under the limit of rounds."
@@ -6817,7 +6821,9 @@
    "admit": "The last run of the same schedule has ended; the schedule has an owner and a budget for each run."
   },
   "intake-test-finding": {
-   "name": "Intake: test finding",
+   "shape": "abstract-intake-test-finding",
+   "name": "Failing check intake",
+   "label": "Failing check",
    "part": "form",
    "of": "station-intake",
    "admit": "Reproduced on the main branch; not caused by a change still open; one task for each failing check, not for each run."

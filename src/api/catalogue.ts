@@ -1,6 +1,6 @@
 import { defaultShapeTheme, isShapeTheme, shapeThemes } from '../art/registry'
 import { lookAtPackSets } from '../extend/icons/packSetsHere'
-import { arrivalOf, cameFirstTypedOut, leadsOnlyTypedOut, olderLeadInSearch, packLettersCountLeast } from '../model/arrivals'
+import { arrivalOf, cameFirstNamed, leadsOnlyNamed, olderLeadInSearch, packLettersCountLeast, shapesPastFirstSets, standsBackFor } from '../model/arrivals'
 import { AWS_TODAY } from '../model/aws'
 import { AWS_RESOURCE_ROWS } from '../model/awsResources'
 import { BETWEEN_TYPE_WORDS, cfnTypes } from '../model/cfn'
@@ -508,10 +508,10 @@ function typedWhole(query: string): string | undefined {
   return (all.find((entry) => entry.short === typed) ?? all.find((entry) => entry.names.includes(typed)))?.id
 }
 
-/** The id of the shape that leads only for its whole name or label (`leadsOnlyTypedOut`) and whose name or label was typed whole, if any. */
+/** The id of the shape that leads only where it is named (`leadsOnlyNamed`) and whose name or label was typed whole, if any. */
 function typedOut(query: string, all: readonly ConceptInfo[]): string | undefined {
   const typed = wholeText(query)
-  return all.find((concept) => leadsOnlyTypedOut(concept.id) && [concept.label, concept.name].some((said) => wholeText(said) === typed))?.id
+  return all.find((concept) => leadsOnlyNamed(concept.id) && [concept.label, concept.name].some((said) => wholeText(said) === typed))?.id
 }
 
 const OF_A_MAKER = MAKER_SHAPES.map(([shape]) => shape)
@@ -527,12 +527,13 @@ const CAME_LATER: ReadonlySet<string> = new Set(OF_A_MAKER.filter(olderLeadInSea
 /**
  * True where a shape that came later waits for what was there before it: whatever is typed, but a typing that begins with the name of its maker
  * ("azure files", "azure-files"). For such a typing it waits too where an older shape of that maker is found by every word and the words do not
- * name the later one: "azure api gateway" is Azure API Management, as it was before two gateways of Azure came. A shape that leads only for its
- * whole name or label (`leadsOnlyTypedOut`) waits whatever is typed, the name of its maker too.
+ * name the later one: "azure api gateway" is Azure API Management, as it was before two gateways of Azure came. A shape that leads only where it
+ * is named (`standsBackFor`) waits whatever is typed, the name of its maker too, but for a shape past the first set of its pack where a typed
+ * word is the folder of that pack: "abstract" lists the pack as it stands.
  * @param foundWhole the ids of what the typing finds by every word
  */
 function waitsForOlder(shape: string, words: readonly string[], foundWhole: readonly string[] = []): boolean {
-  if (leadsOnlyTypedOut(shape)) return true
+  if (standsBackFor(shape, words)) return true
   if (!CAME_LATER.has(shape)) return false
   const maker = `${words[0].split('-')[0]}-`
   if (!shape.startsWith(maker)) return true
@@ -542,16 +543,32 @@ function waitsForOlder(shape: string, words: readonly string[], foundWhole: read
 }
 
 /**
+ * What was found, with the shapes past the first set of their pack (`shapesPastFirstSets`) that stand back for these words listed behind every
+ * other shape that holds as much: those that hold every word behind the others that hold every word, those that hold some behind everything.
+ * The order among the others, and among those that stand back, is as it was.
+ */
+function pastFirstSetsLast<Found extends { concept: ConceptInfo; every: boolean }>(found: Found[], words: readonly string[]): Found[] {
+  const past = shapesPastFirstSets()
+  const back = (entry: Found): boolean => past.has(entry.concept.id) && standsBackFor(entry.concept.id, words)
+  if (!found.some(back)) return found
+  const band = (every: boolean): Found[] => {
+    const held = found.filter((entry) => entry.every === every)
+    return [...held.filter((entry) => !back(entry)), ...held.filter(back)]
+  }
+  return [...band(true), ...band(false)]
+}
+
+/**
  * What was found, in its order, with the shapes that came later standing right under the first that was there before them, where that one holds
  * every word typed: "machine" lists `computer`, then Azure Virtual Machines. Where no older one holds every word the order stands: "managed disks"
- * and "queue storage" lead with the shape that says them. Where every shape that holds every word leads only for its whole name or label
- * (`leadsOnlyTypedOut`), the one of them that came first leads: "google cloud sec" lists Google Cloud Secret Manager, then Google Cloud Security
+ * and "queue storage" lead with the shape that says them. Where every shape that holds every word leads only where it is named
+ * (`standsBackFor`), the one of them that came first leads: "google cloud sec" lists Google Cloud Secret Manager, then Google Cloud Security
  * Command Center.
  */
 function olderLeads<Found extends { concept: ConceptInfo; every: boolean }>(found: Found[], words: readonly string[]): Found[] {
   const whole = found.filter((entry) => entry.every).map((entry) => entry.concept.id)
   const older = found.findIndex((entry) => !waitsForOlder(entry.concept.id, words, whole))
-  const eldest = whole.every(leadsOnlyTypedOut) ? cameFirstTypedOut(whole) : undefined
+  const eldest = whole.every((shape) => standsBackFor(shape, words)) ? cameFirstNamed(whole) : undefined
   const at = older > 0 && found[older].every ? older : found.findIndex((entry) => entry.concept.id === eldest)
   return at > 0 ? [found[at], ...found.slice(0, at), ...found.slice(at + 1)] : found
 }
@@ -579,9 +596,11 @@ function olderLeads<Found extends { concept: ConceptInfo; every: boolean }>(foun
  *    (`aWholeLabelLeads`: "cloud cdn" lists `gcp-cloud-cdn`, then `cloudflare-cdn`); else the order is the
  *    catalogue's. Among AWS's of one score the order is the library's.
  * 4. A shape of a maker's pack that came later takes the first place from none of these (`olderLeads`): it leads where the query begins with the
- *    name of its maker ("azure disk") or where nothing older holds every word. A shape that leads only for its whole name or label
- *    (`leadsOnlyTypedOut`) leads where that was typed, before all of these, and else only where no other shape holds every word: "secret manager" lists
- *    `gcp-secret-manager`, then `aws-secrets-manager`; "secret manage" lists them the other way round.
+ *    name of its maker ("azure disk") or where nothing older holds every word. A shape that leads only where it is named (`leadsOnlyNamed` of
+ *    src/model/arrivals.ts) leads where its whole name or label was typed, before all of these, and else only where no other shape holds every
+ *    word: "secret manager" lists `gcp-secret-manager`, then `aws-secrets-manager`; "secret manage" lists them the other way round. Such a shape
+ *    that came to a pack after the first set of that pack is listed behind every other shape that holds as many of the words (`pastFirstSetsLast`),
+ *    unless a typed word is the folder of its pack: "abstract" lists the pack in its order.
  * 5. A shape of the pack Text blocks or of a pack that came after it is listed under the shapes that bear a typed word themselves where it holds the
  *    word only in the letters of the id of its pack (`wordFound`, `packLettersCountLeast`): "blocks" lists `human-in-the-loop`, then
  *    `text-blocks-title`. The id of the pack typed whole finds its shapes first as before, and the older packs keep the typings that they took.
@@ -639,7 +658,7 @@ export function findConcepts(query: string, theme?: string): ConceptInfo[] {
     ...own.filter((entry) => !entry.every),
     ...aws.filter((entry) => !entry.every),
   ]
-  const found = olderLeads(inBands, words).map((entry) => entry.concept)
+  const found = olderLeads(pastFirstSetsLast(inBands, words), words).map((entry) => entry.concept)
   const lead = typedOut(query, all) ?? (named ? undefined : typedWhole(query))
   if (lead === undefined) return found
   const leader = all.find((concept) => concept.id === lead) ?? infos.get(lead)

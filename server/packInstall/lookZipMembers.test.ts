@@ -1,19 +1,21 @@
 import fs from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { registerBuiltInKinds } from '../../src/extend/builtInKinds'
 import { EXTENSION_FORMAT } from '../../src/extend/format'
 import { workOf } from '../../src/extend/kinds'
 import { readArchive } from '../../src/extend/packs/archive'
 import { LEFT_SAYS, MEMBER_LEFT } from '../../src/extend/packs/leftSays'
-import { PACK_FILE, PACK_LIMITS } from '../../src/extend/packs/manifest'
+import { PACK_FILE, PACK_FILES_READ, PACK_LIMITS } from '../../src/extend/packs/manifest'
+import { countAnew, unpackCalls } from '../../src/extend/packs/testing/roomOfReading'
 import { judgeEntries } from '../../src/extend/packs/tree'
 import { kindsWithRow } from '../../src/extend/ways'
 import { fileEndsRead } from '../../src/model/fileEnds'
 import { NAME } from '../../src/name.mjs'
-import { repositoryZip } from '../../src/solid/model/testing/repositoryZip'
-import type { Held } from '../../src/solid/model/testing/repositoryZip'
+import { entriesOf, repositoryZip, TOP, zipOfEntries } from '../../src/solid/model/testing/repositoryZip'
+import type { Held, Kept } from '../../src/solid/model/testing/repositoryZip'
+import type { Packed } from '../../src/solid/model/testing/zipFile'
 import { sha256Of } from '../linkedCopies'
 import { lookAt, LOOK_LIMITS } from './look'
 import type { Looked, LookedPack, MemoryPack } from './look'
@@ -24,6 +26,8 @@ import { lay, smallFile, SVG } from './testing/laid'
  * The views and rules of a pack in the zip of a repository, as the look before an install reads them: what the
  * look of a folder of this computer answers of the same files, each file through the one door, nothing written.
  */
+
+vi.mock('../../src/solid/model/zip', async (original) => (await import('../../src/extend/packs/testing/roomOfReading')).countedZip(await original<typeof import('../../src/solid/model/zip')>()))
 
 const [END, EARLIER_END] = fileEndsRead('extension')
 const BOUND = PACK_LIMITS.extensionBytes
@@ -85,20 +89,30 @@ const said = (look: Looked<LookedPack | MemoryPack>): { notLookedAt: number; sai
   packs: look.packs.map(({ row, card, files, members }) => ({ row: { ...row, mark: '' }, card, files: files.map(({ as, kind, sha256 }) => [as, kind, sha256]), members })),
 })
 
-async function ofZip(repository: Held, named: string): Promise<ReturnType<typeof said>> {
-  const look = await lookAtZip(await repositoryZip(repository), [named], 'top')
+async function ofBlob(zip: Blob, named: string): Promise<ReturnType<typeof said>> {
+  const look = await lookAtZip(zip, [named], 'top')
   if ('refused' in look) throw new Error(`refused: ${look.refused}`)
   const [folder] = look.folders
   if ('refused' in folder) throw new Error(`refused: ${folder.refused}`)
   return said(folder)
 }
 
-function onDisk(repository: Held, named: string): ReturnType<typeof said> {
+const ofZip = async (repository: Held, named: string): Promise<ReturnType<typeof said>> => ofBlob(await repositoryZip(repository), named)
+
+/** Bytes that a row lays in the place of a file, where a text cannot say them: by the path of the file under the top. */
+type Raw = Record<string, Uint8Array>
+
+function onDisk(repository: Held, named: string, raw: Raw = {}): ReturnType<typeof said> {
   made += 1
-  const look = lookAt(path.join(lay(path.join(root, `case-${made}`, 'top'), repository), named))
+  const top = lay(path.join(root, `case-${made}`, 'top'), repository)
+  for (const [file, bytes] of Object.entries(raw)) fs.writeFileSync(path.join(top, file), bytes)
+  const look = lookAt(path.join(top, named))
   if ('refused' in look) throw new Error(`refused: ${look.refused}`)
   return said(look)
 }
+
+/** The zip of a repository that holds this, each of its entries as `turned` hands it on. */
+const zipWith = async (repository: Held, turned: (entry: Packed, file: string) => Packed): Promise<Blob> => zipOfEntries((await entriesOf(TOP, repository)).slice(1).map((entry) => turned(entry, entry.name.slice(TOP.length + 1))))
 
 const thirteen = Object.fromEntries(Array.from({ length: PACK_LIMITS.extensionFiles + 1 }, (_, n) => [`x-view-${String(n).padStart(2, '0')}${END}`, JSON.stringify(bobbins(`x-view-${String(n).padStart(2, '0')}`))]))
 
@@ -153,6 +167,86 @@ describe('a pack of a zip that does not say extensions, or says them in a form t
   it('a folder of packs in which one pack lies in a folder named "extensions" is found as a pack', async () => {
     const { packs } = await ofZip({ shelf: { extensions: mill(null), reeds: mill(null) } }, 'shelf')
     expect(packs.map(({ row }) => [row.id, row.icons, row.faults, row.left])).toEqual([['extensions', ['loom'], [], []], ['reeds', ['loom'], [], []]])
+  })
+})
+
+describe('a pack of a zip whose small file does not say extensions: the reader of the zip unpacks no file of its folder "extensions"', () => {
+  it.each([[2], [40]])('with %d files there, the unpacker is called for the two files of the pack, and the answer is the answer of before, to the byte', async (files) => {
+    const extensions = Object.fromEntries(Array.from({ length: files }, (_, n) => [`x-${n}${END}`, VIEW]))
+    countAnew()
+    const answer = await ofZip({ mill: mill(extensions) }, 'mill')
+    expect([unpackCalls.length, sha256Of(JSON.stringify(answer))]).toEqual([2, BEFORE])
+  })
+
+  it.each<[string, Partial<Packed>]>([
+    ['says one byte more than it holds', { says: VIEW.length + 1 }],
+    ['says one byte fewer than it holds', { says: VIEW.length - 1 }],
+    ['bears another name in its own head', { headName: `${TOP}/mill/extensions/${RULE_FILE}` }],
+  ])('where a file of that folder %s, the zip is read, and the answer is the answer of before, to the byte', async (_, other) => {
+    const zip = await zipWith({ mill: mill({ [VIEW_FILE]: VIEW }) }, (entry, file) => (file === `mill/extensions/${VIEW_FILE}` ? { ...entry, ...other } : entry))
+    expect(sha256Of(JSON.stringify(await ofBlob(zip, 'mill')))).toBe(BEFORE)
+  })
+})
+
+describe('the reader of a zip and the look read the small file of a pack as one', () => {
+  const [, EARLIER] = PACK_FILES_READ
+  const SAYS = smallFile('Mill', 'icons', 'extensions')
+  const SILENT = smallFile('Mill', 'icons')
+  const ICONS = '"icons":{"contract":1}'
+  const KEY = '"extensions":{"contract":1}'
+  /** A small file that says this under "brings", as the text that it is: a key may stand twice in it. */
+  const brings = (...words: string[]): string => SILENT.replace(`"brings":{${ICONS}}`, words.map((word) => `"brings":{${word}}`).join(','))
+  const keyAs = (under: unknown): string => brings(`${ICONS},"extensions":${JSON.stringify(under)}`)
+  /** The bytes of a small file with two bytes that are no UTF-8 laid in it at `at`. */
+  const notUtf8 = (text: string, at: number): Uint8Array => Buffer.concat([Buffer.from(text.slice(0, at)), Buffer.from([0xff, 0xfe]), Buffer.from(text.slice(at))])
+
+  /** A pack "mill" with these small files and one view in its folder "extensions", as a zip and laid in a folder: whether the reader of the zip handed the view with bytes, whether the look of the zip names it, and both looks. */
+  async function readByBoth(smalls: Record<string, Kept | Uint8Array>): Promise<{ handed: boolean; named: boolean; ofZip: ReturnType<typeof said>; ofFolder: ReturnType<typeof said> }> {
+    const raw: Raw = Object.fromEntries(Object.entries(smalls).flatMap(([name, kept]) => (kept instanceof Uint8Array ? [[`mill/${name}`, kept]] : [])))
+    const texts = Object.fromEntries(Object.entries(smalls).map(([name, kept]): [string, Kept] => [name, kept instanceof Uint8Array ? '' : kept]))
+    const tree = { mill: { ...texts, icons: { 'loom.svg': SVG }, extensions: { [VIEW_FILE]: VIEW } } }
+    const zip = await zipWith(tree, (entry, file) => (file in raw ? { name: entry.name, bytes: raw[file], says: raw[file].length } : entry))
+    const read = await readArchive(zip, ['mill'])
+    const look = await ofBlob(zip, 'mill')
+    const named = look.packs.some(({ members, card }) => (members?.length ?? 0) > 0 || card.left.includes(LEFT_SAYS.extensionsNotAdded(1)))
+    return { handed: read.ok && read.folders[0].extensions.some(({ data }) => data !== null), named, ofZip: look, ofFolder: onDisk(tree, 'mill', raw) }
+  }
+
+  it.each<[string, Record<string, Kept | Uint8Array>, boolean]>([
+    ['says the key plainly', { [PACK_FILE]: SAYS }, true],
+    ['begins with a mark of byte order', { [PACK_FILE]: `${String.fromCharCode(65279)}${SAYS}` }, true],
+    ['begins with two marks of byte order', { [PACK_FILE]: `${String.fromCharCode(65279, 65279)}${SAYS}` }, true],
+    ['begins with three marks of byte order', { [PACK_FILE]: `${String.fromCharCode(65279, 65279, 65279)}${SAYS}` }, false],
+    ['bears the earlier name', { [EARLIER]: SAYS }, true],
+    ['says the key and stands beside one of the earlier name that does not', { [PACK_FILE]: SAYS, [EARLIER]: SILENT }, true],
+    ['does not say the key and stands beside one of the earlier name that does', { [PACK_FILE]: SILENT, [EARLIER]: SAYS }, false],
+    ['holds bytes that are no UTF-8 in its name', { [PACK_FILE]: notUtf8(SAYS, SAYS.indexOf('Mill') + 1) }, true],
+    ['holds bytes that are no UTF-8 before its first letter', { [PACK_FILE]: notUtf8(SAYS, 0) }, false],
+    ['says the key twice, the contract last', { [PACK_FILE]: brings(`${ICONS},"extensions":7,${KEY}`) }, true],
+    ['says the key twice, the contract first', { [PACK_FILE]: brings(`${ICONS},${KEY},"extensions":7`) }, false],
+    ['says "brings" twice, the key in the last', { [PACK_FILE]: brings(ICONS, `${ICONS},${KEY}`) }, true],
+    ['says "brings" twice, the key in the first', { [PACK_FILE]: brings(`${ICONS},${KEY}`, ICONS) }, false],
+    ['is a folder', { [PACK_FILE]: { 'inside.txt': 'no small file' } }, false],
+    ['is a link', { [PACK_FILE]: { link: 'elsewhere' } }, false],
+    ['is no JSON', { [PACK_FILE]: `${SAYS} and more` }, false],
+    ['is of a later version', { [PACK_FILE]: SAYS.replace('"version":1', '"version":2') }, false],
+    ['says 7 under the key', { [PACK_FILE]: keyAs(7) }, false],
+    ['says a text under the key', { [PACK_FILE]: keyAs('one') }, false],
+    ['says null under the key', { [PACK_FILE]: keyAs(null) }, false],
+    ['says a list under the key', { [PACK_FILE]: keyAs([{ contract: 1 }]) }, false],
+    ['says an empty object under the key', { [PACK_FILE]: keyAs({}) }, false],
+    ['says the contract 0', { [PACK_FILE]: keyAs({ contract: 0 }) }, false],
+    ['says the contract 1.5', { [PACK_FILE]: keyAs({ contract: 1.5 }) }, false],
+    ['says the contract 2', { [PACK_FILE]: keyAs({ contract: 2 }) }, false],
+  ])('a small file that %s: the reader hands a file of "extensions" with bytes exactly where the look names its view, and the zip is looked at as the folder is', async (_, smalls, hands) => {
+    const { handed, named, ofZip: zip, ofFolder } = await readByBoth(smalls)
+    expect(zip).toEqual(ofFolder)
+    expect([handed, named]).toEqual([hands, hands])
+  })
+
+  it('a small file that says the key and holds 20,001 bytes: the reader hands no file of "extensions" with bytes, and the look names none', async () => {
+    const { handed, named } = await readByBoth({ [PACK_FILE]: SAYS.padEnd(PACK_LIMITS.manifestBytes + 1) })
+    expect([handed, named]).toEqual([false, false])
   })
 })
 

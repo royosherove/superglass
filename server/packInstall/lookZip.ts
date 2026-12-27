@@ -20,10 +20,11 @@ import type { Turns } from './lookSlices'
  *   folders inside them that a look enters; for the top, once for its names alone and once for its packs. So
  *   one install unpacks no more than twice what one reading of a zip unpacks. Where a reading refuses the zip,
  *   its word is the whole answer.
- * - THE FOLDER `extensions` OF A PACK COMES WITH ITS READING: the names that the reader of the zip handed beside
- *   the entries, with the bytes of the files that count, are held as the folder of a pack of this computer is
- *   (./extensionsInHand.ts). They are asked only once the small file says that the pack brings extensions;
- *   then its views and rules are read through the one door, and nothing of them is written or added.
+ * - THE FOLDER `extensions` OF A PACK COMES WITH ITS READING: the reader of the zip hands its names beside the
+ *   entries, with the bytes of the files that count, of a pack whose small file says that it brings extensions
+ *   and of no other. They are held as the folder of a pack of this computer is (./extensionsInHand.ts) and
+ *   asked only once the look has read in that small file that the pack brings extensions; then its views and
+ *   rules are read through the one door, and nothing of them is written or added.
  * - THE BOUNDS OF ONE INSTALL ARE ONE, however many folders were named: its packs and its bytes are counted
  *   over all of them, in the order they were named. An install has as many places as it takes packs. A named
  *   folder with a small file takes one; one without takes one for each folder inside it that is asked of the

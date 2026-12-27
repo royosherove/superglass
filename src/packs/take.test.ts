@@ -122,6 +122,7 @@ describe('trust is the road a pack came by, never a word of the pack', () => {
     expect(calls.filter((call) => !call.startsWith('src/extend/packs/manifest.ts')).sort()).toEqual([
       'server/packInstall/look.ts: readManifest(textIn(bytes), kinds, small.name)',
       'server/packs.ts: readManifest(text, FOLDER_KINDS, name)',
+      'src/extend/packs/archive.ts: readManifest(smallFileText(small.data), FOLDER_KINDS, small.name)',
       "src/packs/take.ts: readManifest(found.manifest, READS[road], PACK_FILE, road === 'shipped')",
     ])
   })

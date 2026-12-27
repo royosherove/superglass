@@ -423,7 +423,9 @@ folder is yours alone.
   takes 10 MB at the most and waits 60 seconds at the most. The zip file stays in memory and nothing of it is
   run: its packs are read as the packs of a folder are, and written only after your yes. Of a pack that says
   it brings views and rules, up to 12 files of its folder `extensions/`, each up to 200,000 bytes, are read to
-  say what they are, and none is written or added. A name that is also
+  say what they are, and none is written or added. They count toward the 16 MB that one reading of the zip
+  unpacks; an install reads the zip twice at the most.
+  A name that is also
   a folder or a file where you run the command is never asked of GitHub. The server asks the same host in
   the same way, within the same bounds, for two requests of the app's own page (`POST /api/pack-install`).
   The first hands it such an address: the server answers what an install would do, with a

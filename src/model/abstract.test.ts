@@ -6,22 +6,31 @@ import signs from '../art/signs.json'
 import { fallbackTile } from '../art/tile'
 import { wearsPictureOf } from '../art/wears'
 import { shippedPacks } from '../packs/shipped'
+import { guide } from '../fromFile/draft/guide'
 import { ofAPackAfter } from '../testing/cameAfterAPack'
 import { libraryEntries, searchLibrary } from '../ui/rail/library'
 import { conceptById, conceptLook, CONCEPTS, SHIPPED_PACKS } from './defaults'
 import type { ConceptSpec } from './defaults'
 
 /**
- * The first shapes of the pack "Abstract bindings" (builtin/abstract): the parts of a software factory with no
- * product named. A card "Definition", a plain "Slot", seven stations and five gates. Orange is the line, where
- * work moves: a rounded square is a station, a diamond a gate. Icon tiles draws each with a tile of its own;
- * the other sets show the picture of the built-in shape it is most like.
+ * The shapes of the pack "Abstract bindings" (builtin/abstract): the parts of a software factory with no
+ * product named. A card "Definition", a plain "Slot", seven stations, five gates and forms of intake. Orange is
+ * the line, where work moves: a rounded square is a station, a diamond a gate, a circle a form of intake, drawn
+ * beside the others and joined into the Intake station. Icon tiles draws each with a tile of its own; the other
+ * sets show the picture of the built-in shape it is most like.
  */
 const YELLOW = '#ffd23f'
 const SMOKE = '#dfe5ee'
 const ORANGE = '#ff9a3d'
 const station = (part: string, wears: string) => ({ id: `abstract-station-${part}`, name: `${part[0].toUpperCase()}${part.slice(1)} station`, label: `${part[0].toUpperCase()}${part.slice(1)}`, kind: 'roundedBox', fill: ORANGE, wears })
 const gate = (part: string, name: string, label: string) => ({ id: `abstract-gate-${part}`, name, label, kind: 'diamond', fill: ORANGE, wears: 'approval-gate' })
+const form = (part: string, name: string, label: string, wears: string) => ({ id: `abstract-intake-${part}`, name, label, kind: 'ellipse', fill: ORANGE, wears })
+/** The forms of intake, in the order of their files. */
+const FORMS = [
+  form('product-owner', 'Human request intake', 'Human request', 'chat-message'),
+  form('test-finding', 'Failing check intake', 'Failing check', 'failed-build'),
+  form('review-comment', 'Review comment intake', 'Review comment', 'pr-event'),
+]
 const SHAPES = [
   { id: 'abstract-definition', name: 'Factory definition', label: 'Definition', kind: 'note', fill: YELLOW, wears: 'spec' },
   { id: 'abstract-slot', name: 'Slot', label: 'Slot', kind: 'hexagon', fill: SMOKE, wears: 'external' },
@@ -37,6 +46,7 @@ const SHAPES = [
   gate('deploy', 'Deploy gate', 'Deploy gate'),
   gate('binding-change', 'Binding-change gate', 'Binding gate'),
   gate('production-action', 'Production action gate', 'Ops gate'),
+  ...FORMS,
 ]
 const IDS: readonly string[] = SHAPES.map((shape) => shape.id)
 const concept = (id: string): ConceptSpec => conceptById(id)!
@@ -51,7 +61,7 @@ function vendorsIn(...texts: string[]): string[] {
 }
 
 describe('the shapes of the pack "Abstract bindings"', () => {
-  it('are the files of the pack, in the order of a factory\'s line: the card and the slot, the stations from intake to learn, then the gates', () => {
+  it('are the files of the pack, in the order of a factory\'s line: the card and the slot, the stations from intake to learn, the gates, then the forms of intake', () => {
     const pack = SHIPPED_PACKS.find((taken) => taken.id === 'abstract')
     expect(pack?.name).toBe('Abstract bindings')
     expect(pack?.about).toBe('The parts of a software factory with no product named: stations, gates and slots to bind to products later.')
@@ -75,6 +85,14 @@ describe('the shapes of the pack "Abstract bindings"', () => {
     }
   })
 
+  it('begin the words they are found by with the name of the pack, and keep to the room of a row of the Library', () => {
+    for (const id of IDS) {
+      const { name, hint, words } = concept(id)
+      expect(words?.split(' ').slice(0, 2), id).toEqual(['abstract', 'bindings'])
+      expect([name.length <= 40, hint.length <= 120, `${name} ${hint}`.length <= 117, (words ?? '').length <= 120], id).toEqual([true, true, true, true])
+    }
+  })
+
   it('says what it is, when to use it and how its shapes go together, and names none of the twenty in the three', () => {
     const pack = SHIPPED_PACKS.find((taken) => taken.id === 'abstract')
     const texts = [pack?.about, pack?.use, pack?.together].map((text) => text ?? '')
@@ -95,7 +113,7 @@ describe('the shapes of the pack "Abstract bindings"', () => {
 describe('how an abstract binding is drawn', () => {
   const others = shapeThemes().map((set) => set.id).filter((set) => set !== 'classic' && set !== 'tiles')
 
-  it('is a tile of its own in Icon tiles, in its own colour, and no two of the fourteen are alike', () => {
+  it('is a tile of its own in Icon tiles, in its own colour, and no two of the pack are alike', () => {
     for (const { id, fill } of SHAPES) {
       expect(conceptLook(concept(id), 'tiles'), id).toMatchObject({ kind: 'art', art: `tiles/${id}` })
       expect(packArtwork(`tiles/${id}`)?.bodyFill, id).toBe(fill)
@@ -136,7 +154,7 @@ describe('how an abstract binding is drawn', () => {
     }
   })
 
-  it('has a sign that no other of the fourteen has, and no other shape of Architecture or of Flow', () => {
+  it('has a sign that no other shape of the pack has, and no other shape of Architecture or of Flow', () => {
     const mine = IDS.map((id) => SIGNS[id]?.glyph)
     expect(mine.filter((sign) => typeof sign !== 'string')).toEqual([])
     expect(new Set(mine).size).toBe(IDS.length)
@@ -152,12 +170,12 @@ describe('finding the abstract bindings', () => {
     return found.entries[found.best]?.id
   }
 
-  it.each(['abstract', 'abstract bindings'])('"%s" lists the fourteen in the Library, the card first', (typed) => {
+  it.each(['abstract', 'abstract bindings'])('"%s" lists every shape of the pack in the Library, the card first', (typed) => {
     expect(searchLibrary(entries, typed).entries.map((entry) => entry.id)).toEqual(IDS)
     expect(leads(typed)).toBe('abstract-definition')
   })
 
-  it('"abstract" lists the fourteen to an agent that asks the catalogue', () => {
+  it('"abstract" lists every shape of the pack to an agent that asks the catalogue', () => {
     expect(findConcepts('abstract').map((found) => found.id)).toEqual(IDS)
   })
 
@@ -172,6 +190,10 @@ describe('finding the abstract bindings', () => {
     ['ops gate', 'abstract-gate-production-action'],
   ])('"%s", the whole name or the whole label of a shape of the pack, leads to it in the Library', (typed, id) => {
     expect(leads(typed)).toBe(id)
+  })
+
+  it('the whole name of a form of intake leads to it in the Library', () => {
+    expect(FORMS.map((shape) => leads(shape.name.toLowerCase()))).toEqual(FORMS.map((shape) => shape.id))
   })
 
   it.each([
@@ -235,5 +257,13 @@ describe('finding the abstract bindings', () => {
     const words = concept(id).words?.split(' ') ?? []
     expect(words.slice(0, 2)).toEqual(['abstract', 'bindings'])
     expect(words.filter((word) => typedForOthers.split(' ').includes(word))).toEqual([])
+  })
+})
+
+describe('the guide of a drawing from a file', () => {
+  it('names no shape of the pack and is as long as it was: it lists the ids of five families, and the pack stands in Architecture', () => {
+    const lines = guide()
+    expect(lines.filter((line) => line.includes('abstract-'))).toEqual([])
+    expect(lines.join('').length).toBe(12511)
   })
 })

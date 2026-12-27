@@ -25,6 +25,7 @@ import { DRAWIO_LIMITS } from './drawio/limits'
 import { WRITTEN_IN } from './drawio/inPicture'
 import { TELL_BYTES } from './drop/tell'
 import { TABLE_HOLDS, TABLE_PIXELS } from './export/flat/pictures'
+import { ARCHIVE_LIMITS } from './extend/packs/archive'
 import { PACK_LIMITS } from './extend/packs/manifest'
 import { readPackAddresses } from './extend/packs/source'
 import { FILE_LIMITS } from './files/limits'
@@ -277,6 +278,11 @@ describe('what SECURITY.md says of a pack from GitHub', () => {
     expect(said).toContain(`asks \`${'refused' in download ? '' : new URL(download.zipAddress).host}\` once, for one zip file`)
     expect(said).toContain(`takes ${MOST_BYTES / (1024 * 1024)} MB at the most`)
     expect(said).toContain(`waits ${ZIP_AT_MOST_MS / 1000} seconds at the most`)
+  })
+
+  it('says how many files of the folder "extensions" of a pack are read, how long each may be and that they count toward the bytes of one install, each by what the code holds', () => {
+    expect(said).toContain(`up to ${PACK_LIMITS.extensionFiles} files of its folder \`extensions/\`, each up to ${counted(PACK_LIMITS.extensionBytes)} bytes, are read to say what they are, and none is written or added.`)
+    expect(said).toContain(`They count toward the ${ARCHIVE_LIMITS.unpackedBytes / (1024 * 1024)} MB that one reading of the zip unpacks; an install reads the zip twice at the most.`)
   })
 
   it('says when the command calls outside, what it sends, and that nothing of what comes is run', () => {

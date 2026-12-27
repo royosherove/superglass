@@ -30,6 +30,7 @@ import { agentsNews, agentsNewsLost } from '../ui/agentSign/news'
 import { workspaceBehind } from '../ui/docTabs/behind'
 import { useDocTabs } from '../ui/docTabs/store'
 import { listed } from '../ui/wrap/words'
+import { arrivesEqual } from './arrivesEqual'
 import { betweenLists } from './betweenLists'
 import { GLIDE_MAX_SHAPES, GLIDE_MS, glideFrame, movedShapes, settled } from './glide'
 import { FREE_HAND, handNow, shapeInHand, stageInHand, waitsForHand, whenHandFree } from './hand'
@@ -677,7 +678,7 @@ class Session {
     // has not been sent yet. It goes on top of the newer version, which takes its own place in the history
     // before it: one Undo takes back their last step, and only undoing past all of theirs takes back the agent's.
     const kept = rebaseUnsaved(past, this.synced, had, file)
-    let nextPast: ArchDocument[]
+    let nextPast: ArchDocument[] | undefined
     if (kept) {
       nextPast = kept.past.slice(-HISTORY_LIMIT)
       this.remoteStep = this.synced
@@ -685,8 +686,12 @@ class Session {
     } else {
       // History: the document as the person last had it becomes one undo step for the whole run of remote changes.
       const sameRun = this.remoteStep !== null && past[past.length - 1] === this.remoteStep && sameDrawing(had, this.synced)
-      nextPast = sameRun ? past : [...past, had].slice(-HISTORY_LIMIT)
-      if (!sameRun) this.remoteStep = had
+      if (sameRun) nextPast = past
+      // A version that says what the person already has lays no step: the history stands as it is, and so does Redo.
+      else if (!arrivesEqual(had, file)) {
+        nextPast = [...past, had].slice(-HISTORY_LIMIT)
+        this.remoteStep = had
+      }
     }
     if (outside) noteOutsideChange(this.synced, file, outside)
     this.synced = file
@@ -706,7 +711,7 @@ class Session {
 
     const started = performance.now()
     let handle = 0
-    const glide: Glide = { target, frame: first, ids, older: new Set(nextPast), cancel: () => cancelAnimationFrame(handle) }
+    const glide: Glide = { target, frame: first, ids, older: new Set(nextPast ?? past), cancel: () => cancelAnimationFrame(handle) }
     this.glide = glide
     const step = (): void => {
       if (this.glide !== glide) return

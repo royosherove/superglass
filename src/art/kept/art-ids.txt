@@ -1348,6 +1348,9 @@ tiles/abstract-gate-deploy
 tiles/abstract-gate-merge
 tiles/abstract-gate-production-action
 tiles/abstract-gate-spec
+tiles/abstract-intake-product-owner
+tiles/abstract-intake-review-comment
+tiles/abstract-intake-test-finding
 tiles/abstract-slot
 tiles/abstract-station-accept
 tiles/abstract-station-build

@@ -2,22 +2,21 @@ import { describe, expect, it } from 'vitest'
 import { fileEndsRead } from '../../model/fileEnds'
 import { AS_FOLDER, AS_LINK, fileEntry, repositoryZip, TOP, zipOfEntries } from '../../solid/model/testing/repositoryZip'
 import type { Held } from '../../solid/model/testing/repositoryZip'
-import { textBytes, watched } from '../../solid/model/testing/zipFile'
+import { textBytes } from '../../solid/model/testing/zipFile'
 import type { Packed } from '../../solid/model/testing/zipFile'
-import { directoryOf } from '../../solid/model/zip'
 import { ARCHIVE_LIMITS, readArchive } from './archive'
 import type { ArchiveEntry, ArchiveFolder } from './archive'
 import { PACK_FILE, PACK_LIMITS } from './manifest'
+import { askedOf as askedWhile, SAYS_EXTENSIONS as SMALL } from './testing/roomOfReading'
 
 /**
- * The folder "extensions" of a pack in the zip of a repository, as its reader hands it: the names beside the
- * entries of the pack, and bytes for the files that count alone. Every bound is held by a count of the bytes
- * that the zip was asked for, never by a clock.
+ * The folder "extensions" of a pack that says that it brings its files, in the zip of a repository, as its
+ * reader hands it: the names beside the entries of the pack, and bytes for the files that count alone. Every
+ * bound is held by a count of the bytes that the zip was asked for, never by a clock.
  */
 
 const [END] = fileEndsRead('extension')
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3"/></svg>'
-const SMALL = '{ "name": "Looms" }'
 const WEFT = '{ "made-up": "weft" }'
 const WARP = '{ "made-up": "warp" }'
 const BOUND = PACK_LIMITS.extensionBytes
@@ -53,28 +52,15 @@ async function asBefore(folders: readonly ArchiveFolder[]): Promise<string> {
   return sha256(textBytes(JSON.stringify(said)))
 }
 
-const bytesAsked = (asked: Array<[number, number]>): number => asked.reduce((sum, [from, to]) => sum + to - from, 0)
-
 /** The names under the top folder of which a byte was asked while the folders were read, and how many bytes of the zip were asked for in all. */
-async function askedOf(zip: Blob, folders: string[]): Promise<{ names: string[]; bytes: number; times: number }> {
-  const directory = await directoryOf(zip)
-  if (!directory.ok) throw new Error(directory.why)
-  const { file, asked } = watched(zip)
-  await readArchive(file, folders)
-  const names = new Set<string>()
-  for (const [from] of asked.filter(([at]) => at < directory.at && at > 0)) {
-    const entry = directory.entries.findLast((listed) => listed.at <= from)
-    if (entry) names.add(new TextDecoder().decode(entry.name).slice(TOP.length + 1))
-  }
-  return { names: [...names].sort(), bytes: bytesAsked(asked), times: asked.length }
-}
+const askedOf = (zip: Blob, folders: string[]): ReturnType<typeof askedWhile> => askedWhile(zip, (file) => readArchive(file, folders))
 
 const LOOMS: Held = { [PACK_FILE]: SMALL, icons: { 'shuttle.svg': SVG }, extensions: { [`x-weft${END}`]: WEFT, [`x-warp${END}`]: WARP } }
 
 describe('the folder "extensions" of a pack in the zip of a repository', () => {
   it('hands a file of a view and a file of a rule with their bytes, in the order of the names; the entries are those of before and "extensions" is still among the folders', async () => {
     const [looms] = await foldersOf(await repositoryZip({ looms: LOOMS }), ['looms'])
-    expect(await asBefore([looms])).toBe('8b2c009e5644ccfd7ca6296dd16cf740baa8dbfb77832a58d717c0f8c4aa730c')
+    expect(await asBefore([looms])).toBe('a4dd29724475ec6e0056e92efee9ec1361a4604d15d2cc1d738fe08faf6fcf47')
     expect(handed(looms.extensions)).toEqual([
       [`extensions/x-warp${END}`, 'file', WARP.length, WARP],
       [`extensions/x-weft${END}`, 'file', WEFT.length, WEFT],
@@ -188,7 +174,7 @@ describe('the folder "extensions" of a pack in the zip of a repository', () => {
     })
     const zip = await repositoryZip(Object.fromEntries(names.map((name, n) => [name, pack(n)])))
     const read = await foldersOf(zip, names)
-    expect(await asBefore(read)).toBe('41e59b36c989d35aca0ca1b5f3427d9ab790684ed701138ba1eaedefda4feaad')
+    expect(await asBefore(read)).toBe('9f550ea3bd10eb003d3a925a33f88942cdbaa8b652c855f84db69430a45acb69')
     const ofPictures = pictures * PACK_LIMITS.svgBytes + names.length * SMALL.length
     const room = Math.floor((ARCHIVE_LIMITS.unpackedBytes - ofPictures) / BOUND)
     expect([ofPictures > 15.6 * 1024 * 1024, room]).toEqual([true, 1])

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- When an agent or another program writes a drawing that you have open in a tab and leaves the
+  drawing as it was, no step is added to Undo, unless a change of yours was still on its way to
+  the file. A change that moves the drawing is one step of Undo.
+- A new shape of the built-in pack Abstract bindings now comes first only for its whole name, its whole
+  label or the word abstract, so a word that you typed before finds first what it found. This holds in
+  the Library, after the slash key and in a search of the catalogue by an agent.
+- The built-in pack Abstract bindings has three more shapes, seventeen in all: Human request intake,
+  Failing check intake and Review comment intake. Each is a form of intake, an orange circle with a
+  sign of its own in Icon tiles. Press the slash key and type abstract, or the name of one, to place
+  it. A definition file that names one of these three forms now opens with its shape where it opened
+  with a plain Slot. After the slash, the word intake lists the Intake station first and the Triage
+  agent second, with the three forms lower in the list.
 - Iceberg table is drawn anew in the Icon tiles set: a peak, the water line and the larger mass
   under it, apart and solid, so that you can tell it as an iceberg where its tile is small, down
   to 24 pixels across. A mark colour that you gave the shape now colours the whole peak and the

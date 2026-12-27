@@ -284,6 +284,9 @@ abstract-gate-merge
 abstract-gate-deploy
 abstract-gate-binding-change
 abstract-gate-production-action
+abstract-intake-product-owner
+abstract-intake-test-finding
+abstract-intake-review-comment
 cloudflare-workers
 cloudflare-pages
 cloudflare-r2

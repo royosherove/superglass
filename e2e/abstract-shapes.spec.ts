@@ -17,7 +17,7 @@ const SHELLS = [
   { name: 'the classic UI', shell: 'full' },
 ]
 const ORANGE = '#ff9a3d'
-/** The fourteen in the catalogue's order, each with the title of its row. */
+/** The shapes of the pack in the catalogue's order, each with the title of its row. */
 const SHAPES = [
   { concept: 'abstract-definition', title: 'Factory definition' },
   { concept: 'abstract-slot', title: 'Slot' },
@@ -33,6 +33,9 @@ const SHAPES = [
   { concept: 'abstract-gate-deploy', title: 'Deploy gate' },
   { concept: 'abstract-gate-binding-change', title: 'Binding-change gate' },
   { concept: 'abstract-gate-production-action', title: 'Production action gate' },
+  { concept: 'abstract-intake-product-owner', title: 'Human request intake' },
+  { concept: 'abstract-intake-test-finding', title: 'Failing check intake' },
+  { concept: 'abstract-intake-review-comment', title: 'Review comment intake' },
 ]
 const INTAKE = { concept: 'abstract-station-intake', label: 'Intake', kind: 'art', art: 'tiles/abstract-station-intake', fill: ORANGE }
 const MERGE_GATE = { concept: 'abstract-gate-merge', label: 'Merge gate', kind: 'art', art: 'tiles/abstract-gate-merge', fill: ORANGE }
@@ -89,7 +92,7 @@ async function takeByTyping(page: Page, typed: string, title: string, concept: s
 
 for (const { name, query } of INTERFACES) {
   for (const { name: ui, shell } of SHELLS) {
-    test(`${name}, ${ui}: "abstract" after "/" lists the fourteen shapes of the pack, and "intake" and Enter lays the Intake station as its own tile in Icon tiles`, async ({ page }) => {
+    test(`${name}, ${ui}: "abstract" after "/" lists every shape of the pack, and "intake" and Enter lays the Intake station as its own tile in Icon tiles`, async ({ page }) => {
       const errors = await openApp(page, `${query}&shell=${shell}`)
       await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
 
@@ -106,7 +109,7 @@ for (const { name, query } of INTERFACES) {
     })
   }
 
-  test(`${name}: the Library of the classic UI finds the fourteen by "abstract", the card "Factory definition" first, and the Merge gate picked there lands as its own tile`, async ({ page }) => {
+  test(`${name}: the Library of the classic UI finds every shape of the pack by "abstract", the card "Factory definition" first, and the Merge gate picked there lands as its own tile`, async ({ page }) => {
     const errors = await openApp(page, `${query}&shell=full`)
     await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
     await page.locator('[data-rail="library"]').click()

@@ -27,7 +27,9 @@ export const KEPT: readonly string[] = folder.filter((concept) => !drawable.incl
  */
 export const MORE_IN_ICON_TILES: readonly string[] = [
   'abstract-definition', 'abstract-gate-binding-change', 'abstract-gate-deploy', 'abstract-gate-merge',
-  'abstract-gate-production-action', 'abstract-gate-spec', 'abstract-slot', 'abstract-station-accept',
+  'abstract-gate-production-action', 'abstract-gate-spec',
+  'abstract-intake-product-owner', 'abstract-intake-review-comment', 'abstract-intake-test-finding',
+  'abstract-slot', 'abstract-station-accept',
   'abstract-station-build', 'abstract-station-intake', 'abstract-station-learn', 'abstract-station-release',
   'abstract-station-specify', 'abstract-station-verify', 'azure-data-explorer', 'clickhouse', 'counter', 'dashboard', 'data-catalog', 'data-parts-change-stream', 'data-parts-column', 'data-parts-expiry', 'data-parts-index', 'data-parts-key', 'data-parts-ledger', 'data-parts-pointer', 'data-parts-query', 'data-parts-record', 'data-parts-schema', 'data-warehouse',
   'databricks', 'databricks-foreign-catalog', 'dataset', 'delta-table', 'e2b', 'edelbyte', 'gauge', 'grok-bot', 'iceberg-table', 'identity-parts-group', 'identity-parts-permission', 'identity-parts-role', 'identity-parts-token', 'ingestion-job', 'jira', 'kiro-acp', 'kiro-crew', 'kiro-headless', 'kiro-mobile',

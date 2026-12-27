@@ -1,0 +1,10 @@
+{
+  "name": "Human request intake",
+  "label": "Human request",
+  "hint": "Takes what someone wrote in chat or in a document, if that person may ask for work here",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings mention idea message team",
+  "order": 3344
+}

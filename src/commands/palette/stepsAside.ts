@@ -1,3 +1,4 @@
+import { shapesPastFirstSets } from '../../model/arrivals'
 import { MAKER_SHAPES, NAMED_AGENTS, NAMED_SERVICES } from '../../model/productShapes'
 
 /**
@@ -5,7 +6,7 @@ import { MAKER_SHAPES, NAMED_AGENTS, NAMED_SERVICES } from '../../model/productS
  * them: where the first row of the list is the `aside` of a pair that holds, and the command the pair names is in
  * the list and takes the place, the named one goes first and the row is second; no other row moves. The first
  * pair that holds decides. By id, so a rename turns no row, and a pair whose command is not registered does
- * nothing. ./firstRows.ts holds what each must bring first. One import, the shapes that name a product: the rest is words.
+ * nothing. ./firstRows.ts holds what each must bring first. Two imports, the shapes that name a product and the shapes that came to a pack after its first set: the rest is words.
  *
  * A pair for WORDS has an end (`upTo`): it holds while those words are being typed and for them whole, and no
  * further. A word typed after them, or other words that list both rows, are on their way elsewhere, and a longer
@@ -1623,6 +1624,12 @@ export interface StandsBehind {
    * other letters of it, and leads with it.
    */
   inThisOrder?: true
+  /**
+   * True where the family is one shape that leads only where it is named: its command stands where its name puts it once what was typed is its whole title or
+   * the whole label of the shape, and else stays behind EVERYTHING that was found, the services of AWS and the shapes that an everyday word found too, though it
+   * can run: such a typing lists what it listed before the shape came, row for row, and the shape under it.
+   */
+  onlyNamed?: true
   why: string
 }
 
@@ -2238,6 +2245,14 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     words: ['moving', 'pulsing', 'glow', 'glows'],
     why: 'The command that holds the moving dashes and the pulsing glows of the page still has a title that begins with "Stop": by it the command stood second for "stop", above the two rows that stood under the command that stops the agent, in Basic above the command that stops the data flow, and third for "sto". A new command takes no row from a typing that led before it came: it stands behind until "moving", "pulsing", "glow" or "glows" is typed whole, so "stop moving", "moving" and its title lead with it.',
   },
+  ...[...shapesPastFirstSets()].map(
+    ([shape, pack]): StandsBehind => ({
+      commands: [`insert.concept.${shape}`],
+      words: [pack],
+      onlyNamed: true,
+      why: 'A shape that comes to a pack after the first set of that pack takes no leading row from a typing that led before it came. It stands behind until the word of its pack is typed whole, or what was typed is its whole name or its whole label.',
+    }),
+  ),
   {
     commands: ['view.record.take'],
     words: ['record', 'recording'],

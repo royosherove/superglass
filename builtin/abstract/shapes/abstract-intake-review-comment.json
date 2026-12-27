@@ -1,0 +1,10 @@
+{
+  "name": "Review comment intake",
+  "label": "Review comment",
+  "hint": "Takes in a reviewer's comments on a change that the factory opened, up to a limit of rounds",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings feedback pull request rework revision",
+  "order": 3347
+}

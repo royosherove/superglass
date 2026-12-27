@@ -104,3 +104,65 @@ export function leadsOnlyTypedOut(shape: string): boolean {
 export function cameFirstTypedOut(shapes: readonly string[]): string | undefined {
   return LEADS_ONLY_TYPED_OUT.find((shape) => shapes.includes(shape))
 }
+
+/** A pack whose first set of shapes ends at one shape: every shape that stands after that one, in the order of the pack, came to the pack later. */
+export interface FirstSet {
+  /** The folder of the pack. It is the word of the pack too: typed whole, it asks for the pack, and no shape of the pack stands back. */
+  pack: string
+  /** The last shape of the first set. */
+  ends: string
+}
+
+/**
+ * The packs that keep growing, each with the last shape of its first set. A shape that stands after that one in the order of its pack leads only
+ * where what was typed is its whole name or its whole label, or says the folder of the pack as a word; whatever else is typed, the Library, the
+ * list of commands and the search of the catalogue lead with what they led with before the shape came, and list the shape lower. A shape that is
+ * added to such a pack tomorrow is held with no line more. The shapes of the first set keep the typings that they took: the rows of each name them.
+ */
+export const FIRST_SETS: readonly FirstSet[] = [{ pack: 'abstract', ends: 'abstract-gate-production-action' }]
+
+/** The shapes of a pack as a rule reads them: its folder and the ids of its shapes in the order of the pack. */
+type PackOfShapes = Readonly<{ id: string; shapes: ReadonlyArray<Readonly<{ id: string }>> }>
+
+/**
+ * The shapes that stand after the first set of their pack, each with the folder of its pack, in the order of `sets` and then of each pack. A
+ * folder that is no pack and a first set that ends at no shape of its pack hold nothing.
+ */
+export function pastFirstSets(packs: readonly PackOfShapes[], sets: readonly FirstSet[]): ReadonlyMap<string, string> {
+  const past = new Map<string, string>()
+  for (const { pack, ends } of sets) {
+    const shapes = packs.find((taken) => taken.id === pack)?.shapes ?? []
+    const end = shapes.findIndex((shape) => shape.id === ends)
+    if (end >= 0) for (const shape of shapes.slice(end + 1)) past.set(shape.id, pack)
+  }
+  return past
+}
+
+let pastOfTheApp: ReadonlyMap<string, string> | undefined
+
+/** The shapes of the app that stand after the first set of their pack (`FIRST_SETS`), each with the folder of its pack, in the order of the pack. */
+export function shapesPastFirstSets(): ReadonlyMap<string, string> {
+  pastOfTheApp ??= pastFirstSets(SHIPPED_PACKS, FIRST_SETS)
+  return pastOfTheApp
+}
+
+/** Whether a shape leads only where it is named: one that leads only typed out (`leadsOnlyTypedOut`) or one past the first set of its pack (`FIRST_SETS`). */
+export function leadsOnlyNamed(shape: string): boolean {
+  return leadsOnlyTypedOut(shape) || shapesPastFirstSets().has(shape)
+}
+
+/**
+ * Whether a shape stands back for what was typed, as far as the words say: it leads only where it is named (`leadsOnlyNamed`) and no typed word is
+ * the folder of its pack. Whether what was typed is its whole name or label is the caller's to say: each place reads names its own way.
+ * @param typed the words that were typed, in small letters
+ */
+export function standsBackFor(shape: string, typed: Iterable<string>): boolean {
+  if (leadsOnlyTypedOut(shape)) return true
+  const pack = shapesPastFirstSets().get(shape)
+  return pack !== undefined && ![...typed].includes(pack)
+}
+
+/** Of these shapes, the one that came first among those that lead only where they are named: the eldest typed out (`cameFirstTypedOut`), else the earliest in the order of its pack. */
+export function cameFirstNamed(shapes: readonly string[]): string | undefined {
+  return cameFirstTypedOut(shapes) ?? [...shapesPastFirstSets().keys()].find((shape) => shapes.includes(shape))
+}

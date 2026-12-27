@@ -57,6 +57,8 @@ export function workspace(diagrams: Record<string, ArchDocument> = {}) {
   const held = new Map(Object.entries(diagrams))
   const revisions = new Map(Object.keys(diagrams).map((place) => [place, 1]))
   const waits = new Map<string, { until: Promise<void>; comes: () => void }>()
+  /** What a hand wrote, word for word, by the drawing that the reader made of it: asked for as long as the file holds that drawing. */
+  const byHand = new WeakMap<ArchDocument, unknown>()
   /** The file at `place` holds `doc` from here on, and whoever follows the diagram hears of it. */
   const write = (place: string, doc: ArchDocument, by: string | undefined): number => {
     const revision = (revisions.get(place) ?? 0) + 1
@@ -81,6 +83,12 @@ export function workspace(diagrams: Record<string, ArchDocument> = {}) {
     holds: (place: string): ArchDocument | undefined => held.get(place),
     /** Another hand (an agent) writes into a diagram of the workspace. */
     change: (place: string, next: ArchDocument): void => void write(place, next, 'mcp'),
+    /** A hand writes the file at `place` word for word as `file` says it, also what the reader then leaves out of it. */
+    wroteByHand: (place: string, file: unknown): void => {
+      const { doc } = parseDocument(JSON.stringify(file))
+      byHand.set(doc, file)
+      write(place, doc, undefined)
+    },
     /** An agent (`by`) makes the diagram `doc` at `place`, and every open stream says so once, as the server does. */
     make: (place: string, doc: ArchDocument, by = 'mcp'): void => {
       held.set(place, doc)
@@ -126,7 +134,7 @@ export function workspace(diagrams: Record<string, ArchDocument> = {}) {
     const doc = place === undefined ? undefined : held.get(place)
     if (place === undefined || !doc) return answer({ error: 'Not here.' }, 404)
     if (view) return answer({})
-    if (method === 'GET') return answer({ document: JSON.parse(serializeDocument(doc)) as unknown, revision: revisions.get(place) })
+    if (method === 'GET') return answer({ document: byHand.get(doc) ?? (JSON.parse(serializeDocument(doc)) as unknown), revision: revisions.get(place) })
     const headers = (init?.headers ?? {}) as Record<string, string>
     if (headers['If-Match'] !== `"${revisions.get(place)}"`) {
       server.refused.push(place)

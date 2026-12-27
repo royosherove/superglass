@@ -2,7 +2,8 @@
  * A REPOSITORY AS GITHUB PACKS ONE INTO A ZIP, READ FOR THE FOLDERS THAT WERE NAMED: the commit it was made of
  * and, for each folder, what the judge of a pack (`judgeEntries`) is handed of a folder of this computer: its own
  * names and the names of its folders `icons`, `shapes` and `iconSet`, in the order of the names. Beside them,
- * of a folder whose top holds a name of the small file: the names of its folder `extensions`, one deep.
+ * of a pack whose small file says that it brings files of extensions: the names of its folder `extensions`,
+ * one deep.
  *
  * The zip is a stranger's, so:
  * - EVERY BOUND IS ASKED BEFORE THE WORK IT BOUNDS: the bytes of the zip before one of them is read, its entries
@@ -10,9 +11,12 @@
  * - ONLY A FILE THAT A PACK CAN HOLD IS UNPACKED, and no further than one such file may be long. A link, a
  *   folder, a file of another kind and everything deeper are handed by their names or not at all: nothing of
  *   them is opened, and no entry is ever read as a zip.
- * - OF THE FOLDER `extensions` ONLY THE FILES THAT COUNT ARE UNPACKED (`extensionFilesCounted`, asked with the
- *   size that the directory says), each to the bytes of one such file. They are unpacked last, while the
- *   reading has room: one that it has no room for is handed without its bytes, and the zip is read all the same.
+ * - THE FOLDER `extensions` IS READ ONLY OF A PACK THAT SAYS THAT IT BRINGS ITS FILES (`saysExtensions`): of
+ *   every other pack none of its names is handed and no byte of it is asked for. Of such a pack only the files that
+ *   count are unpacked (`extensionFilesCounted`, asked with the size that the directory says), each to the
+ *   bytes of one such file. They are unpacked last, while the
+ *   reading has room for that size: one that it has no room for is handed without its bytes, and the zip is
+ *   read all the same. One that holds more than the reading has left ends the reading, as every file does.
  * - A ZIP THAT GITHUB WOULD NOT WRITE IS REFUSED WHOLE, and so is one whose directory says another thing of a
  *   file than the file's own bytes do.
  * - NO NAME OF THE ZIP IS JOINED TO A PATH. A folder is found by comparing its parts with the parts that were
@@ -21,9 +25,9 @@
 import { formatCount } from '../../factory/words'
 import { directoryOf, namedInHead, unpack, ZIP_LIMITS } from '../../solid/model/zip'
 import type { ZipListed, ZipRefusal } from '../../solid/model/zip'
-import { PACK_FILES_READ, PACK_LIMITS } from './manifest'
+import { FOLDER_KINDS, PACK_FILES_READ, PACK_LIMITS, readManifest } from './manifest'
 import { BYTES_MOST, EXTENSIONS, ICON_SET, ICONS, readPackPath, SHAPES } from './packPath'
-import { extensionFilesCounted, namesAnExtensionFile } from './tree'
+import { extensionFilesCounted, namesAnExtensionFile, smallFileOf } from './tree'
 import type { EntryKind, PackEntry } from './tree'
 
 const MB = 1024 * 1024
@@ -79,7 +83,8 @@ export interface ArchiveFolder {
   folders: string[]
   /**
    * The names of its folder `extensions`, one deep and in their order, each under `extensions/`: beside the
-   * entries and never among them. None where the top of the folder holds no name of the small file. A file that
+   * entries and never among them. None where the small file of the folder does not say that the pack brings
+   * files of extensions (`saysExtensions`). A file that
    * counts (`extensionFilesCounted`) holds its bytes where the reading had room for them, and says its size
    * without them where it had none; a file past the bytes of one such file is one byte over without them; every
    * other name is handed by its name and its kind.
@@ -194,7 +199,7 @@ type Names = Map<string, ZipListed | null>
 
 const inOrder = (names: Names): [string, ZipListed | null][] => [...names].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
 
-/** What a zip holds of one folder: the names at its top, the names of its folders that are entered, and the names of its folder `extensions` where its top holds a name of the small file. */
+/** What a zip holds of one folder: the names at its top, the names of its folders that are entered, and the names of its folder `extensions`. */
 interface Found {
   held: boolean
   top: Names
@@ -223,7 +228,6 @@ function foundIn(named: readonly Named[], folder: string): Found {
     const inside = found.inside.get(first) ?? new Map<string, ZipListed | null>()
     found.inside.set(first, inside.set(second, below))
   }
-  if (!PACK_FILES_READ.some((name) => found.top.has(name))) found.extensions.clear()
   return found
 }
 
@@ -369,7 +373,7 @@ function besideOf(found: Found): Beside[] {
 /**
  * One name of a folder `extensions` as it is handed. A counted file is unpacked once a reading, to the bytes of
  * one such file, where the reading has room for the size that the directory says; without room it is handed
- * with that size and no bytes. Its weight never refuses the zip.
+ * with that size and no bytes. Where it holds more than the reading has left, the reading ends in its bound.
  */
 async function extensionOf(reading: Reading, { name, kind, entry, as }: Beside): Promise<ArchiveEntry | ArchiveRefusal> {
   const named = { path: `${EXTENSIONS}/${name}`, kind, name }
@@ -377,12 +381,31 @@ async function extensionOf(reading: Reading, { name, kind, entry, as }: Beside):
   if (as === 'heavy') return { ...named, bytes: PACK_LIMITS.extensionBytes + 1, data: null }
   const before = reading.beside.get(entry)
   if (before) return { ...named, ...before }
-  const unread: Unpacked = { bytes: entry.says, data: null }
-  const unpacked = reading.unpacked + entry.says > ARCHIVE_LIMITS.unpackedBytes ? unread : await unpackedOf(reading, entry, PACK_LIMITS.extensionBytes)
-  if (typeof unpacked === 'string' && unpacked !== 'too-much') return unpacked
-  const kept = typeof unpacked === 'string' ? unread : unpacked
-  reading.beside.set(entry, kept)
-  return { ...named, ...kept }
+  const unpacked = reading.unpacked + entry.says > ARCHIVE_LIMITS.unpackedBytes ? { bytes: entry.says, data: null } : await unpackedOf(reading, entry, PACK_LIMITS.extensionBytes)
+  if (typeof unpacked === 'string') return unpacked
+  reading.beside.set(entry, unpacked)
+  return { ...named, ...unpacked }
+}
+
+const ANY_BYTES = new TextDecoder('utf-8', { ignoreBOM: true })
+const BYTE_ORDER_MARK = 0xfeff
+
+/** The text of the bytes of a small file, as the reader of a pack's folder makes it: UTF-8 that refuses nothing, and a mark of byte order at its head taken off. */
+function smallFileText(bytes: Uint8Array): string {
+  const text = ANY_BYTES.decode(bytes)
+  return text.charCodeAt(0) === BYTE_ORDER_MARK ? text.slice(1) : text
+}
+
+/**
+ * Whether the pack of these entries says that it brings files of extensions, as the look before an install
+ * reads it: its small file (`smallFileOf`) is a plain file that was unpacked within the bytes of one, and reads
+ * as a small file that brings them (`readManifest` with `FOLDER_KINDS`).
+ */
+function saysExtensions(entries: readonly ArchiveEntry[]): boolean {
+  const small = smallFileOf(entries)
+  if (small === null || small.kind !== 'file' || small.data === null) return false
+  const read = readManifest(smallFileText(small.data), FOLDER_KINDS, small.name)
+  return read.ok && read.said.brings.includes('extensions')
 }
 
 /** A zip that can be read: its names as GitHub writes them, the commit it was made of, and where its directory begins. */
@@ -400,7 +423,8 @@ async function listed(zip: Blob): Promise<{ named: Named[]; commit: string; dire
 /**
  * Reads the zip of a repository for the folders named (`''` is the top of the repository). Each folder is a
  * list of parts that the reader of an address passed; a folder that the zip does not hold is said for that
- * folder alone. The counted files of the folders `extensions` are unpacked after every folder was read, in the
+ * folder alone. The folder `extensions` is read of a pack whose small file says that it brings its files
+ * (`saysExtensions`); the counted files of those folders are unpacked after every folder was read, in the
  * order of the folders.
  */
 export async function readArchive(zip: Blob, folders: readonly string[]): Promise<ArchiveRead> {
@@ -414,7 +438,7 @@ export async function readArchive(zip: Blob, folders: readonly string[]): Promis
     const held = await folderOf(reading, found, folder)
     if (typeof held === 'string') return { ok: false, why: held }
     read.push(held)
-    beside.push(besideOf(found))
+    beside.push(saysExtensions(held.entries) ? besideOf(found) : [])
   }
   for (const [at, names] of beside.entries()) {
     for (const one of names) {

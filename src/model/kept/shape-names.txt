@@ -822,3 +822,6 @@ Google Cloud KMS	gcp-cloud-kms
 Google Cloud Security Command Center	gcp-security-command-center
 Google Cloud Monitoring	gcp-cloud-monitoring
 Google Cloud Logging	gcp-cloud-logging
+Human request intake	abstract-intake-product-owner
+Failing check intake	abstract-intake-test-finding
+Review comment intake	abstract-intake-review-comment
