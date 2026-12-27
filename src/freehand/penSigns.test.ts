@@ -24,16 +24,26 @@ function pointsOf(stroke: PenStroke): [number, number][] {
 /** The room of a text over and under its base line, so that two lines of a name never touch. */
 const HEIGHTS = { under: -250, over: 800 } as const
 
-/** The points of strokes that stand less than half a pen inside the cell of a sign in a cut, or outside the heights. */
+/** How far a point of a sign may stand beside its cell and past the heights of a line once the hand has moved it, as shares of the size. */
+const BEYOND = { aside: 0.12, heights: 0.06 } as const
+
+/** The most that the hand moves a point of the table across: by its lean at the height of the point, and by its push. */
+const handAcross = (y: number): number => FREEHAND.penLean * Math.abs(y) + FREEHAND.penPush * PEN_LETTERS.units
+
+/** The most that the hand moves a point of the table up or down: by the offset of its sign, and by its push. */
+const HAND_UP = (FREEHAND.penOff + FREEHAND.penPush) * PEN_LETTERS.units
+
+/** The points of strokes that the hand can move further beside the cell of a sign in a cut, or further past the heights of a line, than a point may stand. */
 function outsideCell(strokes: readonly PenStroke[], code: number, cut: PenCut): string[] {
   const regular = bundledAdvance(code, 'regular') ?? 0
   const advance = bundledAdvance(code, cut) ?? 0
-  const half = penWidth(PEN_LETTERS.units, cut === 'bold' || cut === 'boldItalic') / 2
+  const past = BEYOND.heights * PEN_LETTERS.units
   return strokes
     .flatMap(pointsOf)
     .filter(([x, y]) => {
       const stretched = penStretch(x, regular, advance)
-      return stretched < half || stretched > advance - half || y < HEIGHTS.under || y > HEIGHTS.over
+      const room = BEYOND.aside * PEN_LETTERS.units - handAcross(y)
+      return stretched < -room || stretched > advance + room || y - HAND_UP < HEIGHTS.under - past || y + HAND_UP > HEIGHTS.over + past
     })
     .map(([x, y]) => `${String.fromCharCode(code)} ${cut} ${x} ${y}`)
 }
@@ -83,23 +93,25 @@ describe('the letters of the pen', () => {
     expect(CUTS).toEqual(['regular', 'bold', 'italic', 'boldItalic'])
   })
 
-  it('keeps every point of every sign half a pen inside its cell in all four cuts, and inside the heights of a line', () => {
+  it('keeps every point of every sign, in all four cuts and however the hand moves it, within 0.12 of the size beside its cell and 0.06 past the heights of a line', () => {
+    expect(BEYOND).toEqual({ aside: 0.12, heights: 0.06 })
     expect(CUTS.flatMap((cut) => DRAWN.flatMap((code) => outsideCell(strokesOf(code), code, cut)))).toEqual([])
   })
 
   it('finds a point that stands out of its cell or out of the heights', () => {
     const small = 'l'.charCodeAt(0)
     expect(outsideCell(penStrokesRead('M 60 0 L 60 500') ?? [], small, 'regular')).toEqual([])
-    expect(outsideCell(penStrokesRead('M 60 0 L 60 500') ?? [], small, 'bold')).toEqual(['l bold 60 0', 'l bold 60 500'])
-    expect(outsideCell(penStrokesRead('M 100 0 Q 180 300 100 500') ?? [], small, 'regular')).toEqual(['l regular 180 300'])
-    expect(outsideCell(penStrokesRead('M 100 -260 L 100 810') ?? [], small, 'italic')).toEqual(['l italic 100 -260', 'l italic 100 810'])
+    expect(outsideCell(penStrokesRead('M -100 0 L -50 500') ?? [], small, 'regular')).toEqual(['l regular -100 0'])
+    expect(outsideCell(penStrokesRead('M 100 0 Q 280 500 100 500') ?? [], small, 'regular')).toEqual(['l regular 280 500'])
+    expect(outsideCell(penStrokesRead('M 100 -240 L 100 790') ?? [], small, 'italic')).toEqual([])
+    expect(outsideCell(penStrokesRead('M 100 -250 L 100 800') ?? [], small, 'italic')).toEqual(['l italic 100 -250', 'l italic 100 800'])
   })
 
   it('stretches an x by the advance of its cut over the regular one, and draws a bold name with a wider pen', () => {
     expect(penStretch(100, 500, 550)).toBe(110)
     expect(penStretch(100, 500, 500)).toBe(100)
-    expect(penWidth(100, false)).toBe(9)
-    expect(penWidth(100, true)).toBe(13)
+    expect(penWidth(100, false)).toBeCloseTo(9.5, 9)
+    expect(penWidth(100, true)).toBeCloseTo(13.8, 9)
   })
 
   it('weighs what its signs weigh: the strokes, the lines, the curves and the straight pieces in both reckonings', () => {
@@ -113,7 +125,7 @@ describe('the letters of the pen', () => {
       mostPieces: Math.max(...weights.map((weight) => weight.pieces)),
       piecesAsCurves: sum(weights.map((weight) => weight.piecesAsCurves)),
       mostPiecesAsCurves: Math.max(...weights.map((weight) => weight.piecesAsCurves)),
-    }).toEqual({ signs: 94, strokes: 152, lines: 169, curves: 175, pieces: 1219, mostPieces: 55, piecesAsCurves: 2064, mostPiecesAsCurves: 60 })
+    }).toEqual({ signs: 94, strokes: 152, lines: 166, curves: 178, pieces: 1234, mostPieces: 55, piecesAsCurves: 2064, mostPiecesAsCurves: 60 })
   })
 
   it('says how many steps the strokes of a sign have: 344 in the 94 signs, and none for a sign that the table lacks', () => {

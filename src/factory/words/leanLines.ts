@@ -424,8 +424,8 @@ export const landsWhereThePointerIs = (enter: string): string => `${enter} lands
 export const landsConnected = (name: string, chord: string, enter: string): string => `${enter} connects it at the right of ${name}. ${chord} lands it on its own.`
 /** That line where the layer in hand takes no shape: `layer` is its name, and the foot's button of the layers is named as it reads. */
 export const layerTakesNone = (layer: string, why: 'hidden' | 'locked'): string => `${layer} is ${why}: nothing can land on it. ${why === 'hidden' ? SHOW : UNLOCK} it under “${LAYER} ${layer}”, at the foot.`
-/** Where no kind fits what was typed; `door`: the name of AWS's door, the list's last name, as the registry says it. */
-export const noShapeFound = (typed: string, door: string): string => `No shape is found by “${typed}”. Try “database”, “queue” or “agent”, or look in “${door}”.`
+/** Where no kind fits what was typed; `door`: the name of AWS's door, the list's last name, as the registry says it, and nothing where the list has no such door. */
+export const noShapeFound = (typed: string, door: string | undefined): string => `No shape is found by “${typed}”. Try “database”, “queue” or “agent”${door === undefined ? '' : `, or look in “${door}”`}.`
 /** Said after it where a typed letter starts the name of a shape, and the word may have been meant for the list of commands; `key`: the key of the foot's button of that list, left out with its brackets where it has none. */
 export const underFind = (key: string | undefined): string => `A command, or a shape that is on the drawing, is under “${FIND}”${key ? ` (${key})` : ''}.`
 /** Said last there: where typing is made to find a shape of the drawing instead. `settings`: the name of the dialog; `key`: the key that opens it, left out with its brackets where it has none; `part`: the heading of its part, as the dialog draws it. */

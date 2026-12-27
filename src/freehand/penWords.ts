@@ -1,6 +1,9 @@
 import { FREEHAND } from './line'
-import { PEN_LETTERS, type PenCut, type PenStroke, penInked, penStretch, penStrokes } from './penSigns'
+import { PEN_LETTERS, type PenCut, type PenStroke, penInked, penStretch, penStrokes, penWidth } from './penSigns'
 import { chance, seedOf, within, type Next } from './seed'
+
+/** The width of the pen for a name of a size, for whoever strokes the lines that this pen lays. */
+export { penWidth }
 
 /*
  * The pen for words: the lines of a name as strokes of the letters of the pen (penSigns.ts). Each sign stands in

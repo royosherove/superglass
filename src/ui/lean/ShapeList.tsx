@@ -183,7 +183,7 @@ function Door({ door, typed, close }: { door: CommandState; typed: string; close
  * may have been meant for a shape that is on the drawing, so it goes on with where one is found, and ends with
  * where typing is made to find one: the dialog by its name and its key, and the part by its heading.
  */
-function noneSays(typed: string, door: string, typing: boolean): string {
+function noneSays(typed: string, door: string | undefined, typing: boolean): string {
   const none = noShapeFound(typed, door)
   if (!typing) return none
   return [none, underFind(shortcutLabel(FIND_A_COMMAND)), typingCanFind(SETTINGS, shortcutLabel(OPEN_SETTINGS), TYPED_LETTERS_PART.title)].join(' ')
@@ -351,15 +351,15 @@ function List({ close, first }: { close: () => void; first: string }) {
             ))}
           </ul>
           {ofMakers.length === 0 ? (
-            // Where no pack of a cloud maker comes with the app, the door alone stands under the names.
-            <Door door={door} typed={typed} close={close} />
+            // Where no pack of a cloud maker comes with the app, the door alone stands under the names: where the registry has its command.
+            door.registered && <Door door={door} typed={typed} close={close} />
           ) : (
             <div className="lean-shapes__cloud" role="group" aria-labelledby={areaId}>
               {/* The words are paint: no row of the list and no stop of the keys. */}
               <p id={areaId} className="lean-shapes__area">
                 {CLOUD_AREA}
               </p>
-              <Door door={door} typed={typed} close={close} />
+              {door.registered && <Door door={door} typed={typed} close={close} />}
               <ul className="lean-shapes__makers">
                 {ofMakers.map((family) => (
                   <li key={family.name}>{nameOf(family, true)}</li>
@@ -373,7 +373,7 @@ function List({ close, first }: { close: () => void; first: string }) {
             {kinds.map((row, index) => (
               <Row key={row.command.id} row={row} entry={entryOf(row, families)} family={searching ? familyOf(row) : undefined} id={rowId(index)} lit={index === at} says={stripId} onLight={() => setLit(index)} onPress={(e) => follow(e, row)} onLand={(keep) => land(row, { keep })} />
             ))}
-            {noneFits && <p className="lean-shapes__none">{noneSays(typed.trim(), door.title ?? '', typing)}</p>}
+            {noneFits && <p className="lean-shapes__none">{noneSays(typed.trim(), door.title, typing)}</p>}
           </div>
           {/* Where no kind fits there is no lit kind to say: in the strip's place stands the way to shapes of one's own. */}
           {noneFits ? <OwnShapesDoor leave={close} className="lean-shapes__own" /> : <Strip id={stripId} row={kinds[at]} />}

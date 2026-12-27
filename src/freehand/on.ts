@@ -367,6 +367,14 @@ export function usualLetters(part: boolean, plan: FreehandPlan | null, names: nu
   return null
 }
 
+/**
+ * Whether names are a part that is drawn by hand for a kind of shape, under any plan. A painter asks this first:
+ * where they are not, it reads nothing of the drawing for a name.
+ */
+export function namesByHand(kind?: ShapeKind): boolean {
+  return BY_HAND.names(kind)
+}
+
 /** Whether the words of a text are written by the pen, whole; else they keep the usual letters, whole. */
 export function nameByHand(plan: FreehandPlan | null, names: number, text: NameText): boolean {
   return usualLetters(byHand(plan, 'names', text.kind), plan, names, text) === null

@@ -21,7 +21,9 @@ A pack here brings one of two kinds:
   One folder holds no file a shape: `aws/` holds AWS's services and the parts of those services as the rows of one
   table, `service-rows.json`, and its page says how many. It also holds the list of CloudFormation's resource
   types, `resource-types.json`, which `scripts/cfn-types.mjs` writes, and AWS's own icons under `official/`, with
-  the notice of whose they are.
+  the notice of whose they are. A drawing keeps the AWS shapes it names: without the folder `aws/` each is a
+  plain shape with its name, the app says so once and offers no AWS door, and each comes back as it was once
+  the folder is there.
 - **An icon set** (the other folders): [An icon set](#an-icon-set), [What a set does](#what-a-set-does),
   [A picture](#a-picture), [The sets that a script writes](#the-sets-that-a-script-writes) and
   [Adding a set](#adding-a-set).

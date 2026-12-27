@@ -1,7 +1,8 @@
 import { addArtworkFromFile } from '../../art/importSvg'
 import { ADD_ARTWORK } from '../../drop/words'
 import { awsOwnWords } from '../../model/aws'
-import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, CONCEPTS, KINDS } from '../../model/defaults'
+import { AWS_PACK_NAME } from '../../model/awsPackAwaySays'
+import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, awsPackLaysShapes, CONCEPTS, KINDS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import type { ID, NodeItem, ShapeKind, Vec2 } from '../../model/types'
 import { connectToItself, takesLoop } from '../../scene/interaction/create'
@@ -15,6 +16,20 @@ import { releaseSelection } from '../hold'
 import { addImageFromFile, pickFiles, pickImageFiles } from '../images'
 import { inFactory } from '../interface'
 import type { CommandDef } from '../meta'
+
+/** The door of the pack of AWS: the rail's panel of its shapes, under the pack's name. */
+const awsDoor = (): CommandDef => ({
+  id: 'insert.aws',
+  title: AWS_PACK_NAME,
+  group: 'Insert',
+  // A for AWS, with Alt: A alone is the cloud shape, and no command of either interface or of a view stands here.
+  keys: ['Alt+A'],
+  keywords: 'amazon cloud bedrock agentcore icons shapes library door open',
+  run: openAwsDoor,
+  // The door is the rail's, and presenting hides the rail (the specification's 2.8): Esc ends that first.
+  enabled: () => !useUI.getState().presenting,
+  meta: { hint: "Shapes with AWS's own icons, category by category", unavailable: () => `Stop presenting${keyHint('factory.present.end')} first` },
+})
 
 /**
  * The shape hotkeys of ARCHITECTURE.md section 6. `image` and `art` are not armed: a picture and a piece of
@@ -276,18 +291,8 @@ export function insertCommands(): CommandDef[] {
       meta: { hint: 'For work that repeats or calls itself', unavailable: whyNoLoop },
     },
     ...CONCEPTS.map(insertConcept),
-    {
-      id: 'insert.aws',
-      title: 'AWS services',
-      group: 'Insert',
-      // A for AWS, with Alt: A alone is the cloud shape, and no command of either interface or of a view stands here.
-      keys: ['Alt+A'],
-      keywords: 'amazon cloud bedrock agentcore icons shapes library door open',
-      run: openAwsDoor,
-      // The door is the rail's, and presenting hides the rail (the specification's 2.8): Esc ends that first.
-      enabled: () => !useUI.getState().presenting,
-      meta: { hint: "Shapes with AWS's own icons, category by category", unavailable: () => `Stop presenting${keyHint('factory.present.end')} first` },
-    },
+    // The door is the pack's: where the pack of AWS brought no shape there is no command of it, and its chord runs nothing.
+    ...(awsPackLaysShapes() ? [awsDoor()] : []),
     ...AWS_CONCEPTS.map(insertAwsConcept),
     ...AWS_RESOURCE_CONCEPTS.map(insertAwsConcept),
   ]

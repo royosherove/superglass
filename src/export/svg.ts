@@ -21,6 +21,8 @@ import { lineStretches } from './flat/labelStretches'
 import type { InkStretch } from './flat/labelStretches'
 import { fmt, polygon, toSvgPath } from './flat/path'
 import type { PathCommand, Pt } from './flat/path'
+import { penNamePath, penRoom } from './flat/penNames'
+import type { PenNamePath, PenRoom } from './flat/penNames'
 import { artPictureKey } from './flat/pictures'
 import { picturesInOneColour } from './flat/runsOff'
 import { bandsInOneColour } from './flat/sankey'
@@ -253,6 +255,7 @@ export function renderFlatSvg(flat: FlatDiagram, options: FlatSvgOptions = {}): 
     signs: new Map(),
     run: (run) => runs.ofPicture(run),
     fillRun: (run) => runs.ofFill(run),
+    penRoom: penRoom(),
   }
   const runs = runEntries(ctx.id)
   const signs = zoneSignsOf(flat)
@@ -305,6 +308,8 @@ interface Context {
   run: NamesRun
   /** The id under which the gradient of a run of the fill of a shape lies in the head of the file. */
   fillRun: NamesRun
+  /** The room that the names by the pen have left in this file (flat/penNames.ts). */
+  penRoom: PenRoom
 }
 
 const UTF8 = new TextEncoder()
@@ -746,8 +751,8 @@ interface LabelLayout {
 function layoutLabel(label: FlatLabel, ctx: Context): LabelLayout {
   let lines = label.lines
   let width = label.width
-  // A label that goes in as a picture keeps the layout it was drawn with.
-  if (ctx.text && !label.raster) {
+  // A label that goes in as a picture keeps the layout it was drawn with; so does a name by the pen, which the pen measured.
+  if (ctx.text && !label.raster && label.penSeed === undefined) {
     lines = wrapText(label.text, label.maxWidth, label.fontSize, label.bold, { italic: label.italic, measure: ctx.text.measure, wholeWords: label.wholeWords })
     width = blockWidth(lines, label.fontSize, label.bold, label.italic, ctx.text.measure)
   }
@@ -785,6 +790,8 @@ function labelSvg(label: FlatLabel, ctx: Context, layout: LabelLayout = layoutLa
     const { x, y, width, height, href } = label.raster
     return [`<image${attrs({ x, y, width, height, 'xlink:href': href })}/>`]
   }
+  const pen = penNamePath(label, layout.lines, layout.top, ctx.penRoom)
+  if (pen) return penNameSvg(label, layout.lines, pen, ctx)
   const baseline = (i: number) => baselineOf(i, layout.top, label.fontSize, label.lineHeight)
   const inked = lineStretches(label, layout.lines)
 
@@ -821,6 +828,18 @@ function labelSvg(label: FlatLabel, ctx: Context, layout: LabelLayout = layoutLa
     .map((line, i) => (line ? `<tspan${attrs({ x: label.x, y: baseline(i) })}>${lineWords(line, inked?.[i])}</tspan>` : ''))
     .join('')
   return spans ? [`<text${attrs({ 'text-anchor': anchor, ...font })}>${spans}</text>`] : []
+}
+
+/**
+ * A name that the pen writes: one group, read as a picture that its title names. The title keeps the words of the
+ * name, its lines a space apart, for a reader that does not see the strokes; the one path draws all its lines as
+ * round strokes in the colour of the label, at the share of a title that is fainter than whole. One path: where
+ * strokes cross, a fainter title is not drawn twice. No text element is written.
+ */
+function penNameSvg(label: FlatLabel, lines: readonly string[], pen: PenNamePath, ctx: Context): string[] {
+  const words = lines.filter(Boolean).join(' ')
+  const strokes = { d: toSvgPath(pen.path), fill: 'none', stroke: label.color, 'stroke-width': pen.width, 'stroke-opacity': label.strength, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }
+  return [`<g${attrs({ id: ctx.id('name', words, 'name'), role: 'img' })}>`, `  <title>${escapeText(words)}</title>`, `  <path${attrs(strokes)}/>`, '</g>']
 }
 
 /**

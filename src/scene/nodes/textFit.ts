@@ -71,8 +71,32 @@ export function layoutText(text: string, fontSize: number, maxWidth: number, var
   return laidOut(text, fontSize, maxWidth, variant, font, wordsStayWhole(text))
 }
 
-/** `layoutText` for a caller that knows already whether the words of the text stay `whole`. */
-function laidOut(text: string, fontSize: number, maxWidth: number, variant: FontVariant, font: ShapeFont | undefined, whole: boolean): TextBlock {
+/**
+ * The lines of a text as `layoutText` breaks them at `maxWidth`, as texts: as many as its block counts. A line
+ * comes without the white space that ends it, so the widths of its characters add up to its inked width.
+ */
+export function textLines(text: string, fontSize: number, maxWidth: number, variant: FontVariant, font?: ShapeFont): string[] {
+  const lines: string[] = []
+  laidOut(text, fontSize, maxWidth, variant, font, wordsStayWhole(text), lines)
+  return lines
+}
+
+/**
+ * Ends a line that is collected: its first `count` characters go `into` the list, without the white space at
+ * their end. Answers the characters after them, which the next line begins with.
+ */
+function closed(into: string[], line: string[], count: number): string[] {
+  let end = count
+  while (end > 0 && WHITE_SPACE.test(line[end - 1])) end--
+  into.push(line.slice(0, end).join(''))
+  return line.slice(count)
+}
+
+/**
+ * `layoutText` for a caller that knows already whether the words of the text stay `whole`. Where a list is
+ * handed, the lines are collected `into` it as the walk breaks them.
+ */
+function laidOut(text: string, fontSize: number, maxWidth: number, variant: FontVariant, font: ShapeFont | undefined, whole: boolean, into?: string[]): TextBlock {
   // In the monospace font every character is that font's one advance wide, unless the system's fonts paint the text.
   const mono = font === 'mono' && !needsSystemFont(text, font)
   let lines = 1
@@ -86,8 +110,10 @@ function laidOut(text: string, fontSize: number, maxWidth: number, variant: Font
   let inkedAtBreak = 0
   let countAtBreak = 0
   let previousBreaks = false
+  let line: string[] = [] // the characters of the current line, kept only where the lines are collected
 
   const newLine = () => {
+    if (into) line = closed(into, line, line.length)
     widest = Math.max(widest, inked)
     lines++
     pen = 0
@@ -110,6 +136,7 @@ function laidOut(text: string, fontSize: number, maxWidth: number, variant: Font
         newLine()
       } else if (breakAt >= 0) {
         // carry the unfinished word over to the next line
+        if (into) line = closed(into, line, countAtBreak)
         widest = Math.max(widest, inkedAtBreak)
         lines++
         pen -= breakAt
@@ -126,6 +153,7 @@ function laidOut(text: string, fontSize: number, maxWidth: number, variant: Font
     }
     pen += width
     count++
+    if (into) line.push(char)
     if (!isSpace) inked = pen
     previousBreaks = BREAK_AFTER.test(char)
     if (previousBreaks) {
@@ -138,6 +166,7 @@ function laidOut(text: string, fontSize: number, maxWidth: number, variant: Font
   widest = Math.max(widest, inked)
   // A trailing line break does not open a line of its own.
   if (count === 0 && lines > 1 && text.endsWith('\n')) lines--
+  else if (into) closed(into, line, line.length)
   return { lines, width: widest, height: lines * lineHeightOf(text, font) * fontSize, wideWords }
 }
 

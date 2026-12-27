@@ -4,7 +4,9 @@ import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, use
 import type { ReactElement, ReactNode, RefObject } from 'react'
 import { BufferAttribute, Shape, ShapeGeometry, Vector3 } from 'three'
 import type { Camera, Group, Material, MeshBasicMaterial, MeshStandardMaterial, Object3D } from 'three'
+import { useShallow } from 'zustand/react/shallow'
 import type { DocFile } from '../../files/table'
+import { freehandLoad, freehandNames, freehandPlan, nameByHand, namesByHand } from '../../freehand/on'
 import { sankeyLaid } from '../../geometry/sankeyLaid'
 import { ZONE_TAB } from '../../geometry/zoneTab'
 import type { ZoneTab } from '../../geometry/zoneTab'
@@ -46,6 +48,7 @@ import type { FaceSpot } from './labelLayout'
 import { displayText, needsSystemFont, wordsStayWhole } from './labelText'
 import { isTurned, labelHeading, standsUp, textFacing, useLowView } from './labelView'
 import { setNameStep } from './nameStep'
+import { PenText } from './penText'
 import { paintOpacity, PresenceContext, usePresencePaint } from './presence'
 import { litNameClear } from './ring'
 import { SystemText } from './systemText'
@@ -90,6 +93,11 @@ export interface NodeLabelProps {
    * and steps back while its readable name shows.
    */
   nodeId?: ID
+  /**
+   * The shape whose name this is, for the letters of the pen: the same shape writes the same strokes. Handed
+   * for a shape that leaves too, so that a name keeps its letters while its shape fades.
+   */
+  penId?: ID
   /**
    * Filled in with the function the shape tells how far it is lit while someone presents (`stationLook(id).lit`),
    * frame by frame: a name that lies under its shape then begins outside the ring round the shape. Left out where
@@ -138,6 +146,8 @@ interface LabelTextProps {
   onSync?: (text: LaidOutText) => void
   /** The colour that the words lie on. With it a label wears the inks that its style says (src/look/labelInks.ts); a text with none is one ink. */
   ground?: Color
+  /** The shape whose name the text is, with its kind: its words are written by the pen where the drawing writes its names so (src/freehand/on.ts). */
+  name?: { id: ID; kind: ShapeKind }
 }
 
 /** What the text renderer's object exposes that a label sets directly. */
@@ -199,8 +209,42 @@ function TextBody({ text, style, fontSize, color, opacity, maxWidth, anchorX, an
  *
  * Text the label font covers is vector text. Anything else is painted with the system's fonts (systemText.tsx):
  * the text renderer would fetch fonts for it from a public CDN, and Superglass never asks the network for a font.
+ *
+ * The name of a shape is written by the pen where names are a part that is drawn by hand (penText.tsx). That is
+ * asked first and of the kind alone: where they are not, a name reads nothing of its drawing.
  */
 export function LabelText(props: LabelTextProps) {
+  const { name } = props
+  if (name && namesByHand(name.kind)) return <NameText {...props} name={name} />
+  return usualText(props)
+}
+
+/**
+ * The name of a shape: in the letters of the pen where the one place says so for these words in this drawing,
+ * else in the usual letters. The plan and the weight of the names are read from the drawing; the words are
+ * asked about once for words as they are.
+ */
+function NameText(props: LabelTextProps & { name: NonNullable<LabelTextProps['name']> }) {
+  const { text, style, fontSize, color, opacity, maxWidth, anchorX, anchorY, pickable, onSync, ground, name } = props
+  const plan = useDoc(useShallow((s) => freehandPlan(s.doc.settings, freehandLoad(s.doc))))
+  const names = useDoc((s) => (plan ? freehandNames(s.doc) : 0))
+  const { font, inks, prompt, bold, italic } = style
+  const { id, kind } = name
+  const byPen = useMemo(
+    () => nameByHand(plan, names, { words: text, font, kind, inks: ground !== undefined && labelInks(text, { inks, prompt }, color, ground) !== undefined, size: fontSize }),
+    [plan, names, text, font, kind, inks, prompt, color, ground, fontSize],
+  )
+  const usual = usualText(props)
+  if (!byPen) return usual
+  return (
+    <PenText text={text} fontSize={fontSize} bold={bold} italic={italic} color={color} opacity={opacity} maxWidth={maxWidth} anchorX={anchorX} anchorY={anchorY} pickable={pickable} onSync={onSync} shapeId={id}>
+      {usual}
+    </PenText>
+  )
+}
+
+/** A text in the usual letters: vector text, or text painted with the system's fonts. */
+function usualText(props: LabelTextProps): ReactElement {
   const { text, style, fontSize, color, opacity, maxWidth, anchorX, anchorY, pickable, onSync } = props
   if (needsSystemFont(text, style.font)) {
     return (
@@ -339,6 +383,11 @@ function handedOver(props: NodeLabelProps, drawnAt: number, lies: boolean, body:
   )
 }
 
+/** The shape whose name a lying text is, for the pen; none where no id was handed for it. */
+function penName({ penId, kind }: NodeLabelProps): LabelTextProps['name'] {
+  return penId === undefined ? undefined : { id: penId, kind }
+}
+
 /** The turn of flat text as it lies: level on the stage, and only the 3D view turns text toward the reader. */
 /** The colour that a name lies on: the sheet for free text, a caption and a title, what stands behind the face of the shape for a name on it. */
 function liesOn({ kind, placement, faceGround, canvas }: NodeLabelProps): Color | undefined {
@@ -377,6 +426,7 @@ function FaceLabel(props: NodeLabelProps) {
       fontSize={style.fontSize * scale}
       color={color}
       ground={liesOn(props)}
+      name={penName(props)}
       opacity={opacity}
       maxWidth={maxWidth}
       anchorX="center"
@@ -751,6 +801,7 @@ function Caption(props: NodeLabelProps) {
       fontSize={style.fontSize}
       color={color}
       ground={liesOn(props)}
+      name={penName(props)}
       opacity={opacity}
       maxWidth={captionWidth(size)}
       anchorX="center"
@@ -811,6 +862,7 @@ function CornerTitle(props: NodeLabelProps) {
       fontSize={style.fontSize}
       color={color}
       ground={liesOn(props)}
+      name={penName(props)}
       opacity={opacity * words}
       maxWidth={corner.width}
       anchorX="left"

@@ -444,6 +444,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             titleShare={strengths.title}
             face={face && standingFaceSpot(node, face)}
             nodeId={leaving ? undefined : id}
+            penId={id}
             lit={factory ? named : undefined}
             signWidth={sign?.side}
           />

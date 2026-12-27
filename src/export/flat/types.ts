@@ -250,6 +250,12 @@ export interface FlatLabel {
    * (`lineStretches` of labelStretches.ts); one that does not draws the words in `color` alone.
    */
   inks?: FlatInks
+  /**
+   * Set where the words are written by the pen (./penNames.ts): the seed text of the name, by which the pen gives
+   * it the same strokes in every file. Its lines and its width are measured by the advances of the pen. The label
+   * holds no stroke: a writer asks the pen for them.
+   */
+  penSeed?: string
   /** Width of the widest line and height of all lines, as measured when the label was wrapped. */
   width: number
   height: number

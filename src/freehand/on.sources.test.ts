@@ -24,6 +24,8 @@ const PAINTERS = ['src/scene', 'src/export', 'src/geometry', 'src/ui']
 /** The table of the letters of the pen, and the pen for words that lays them. */
 const THE_TABLE = 'src/freehand/penSigns.ts'
 const THE_PEN = 'src/freehand/penWords.ts'
+/** The files that read the pen for words, in the order of their paths: each lays the names of one painter or writer. */
+const READ_THE_PEN = ['src/export/flat/penNames.ts', 'src/scene/nodes/penTextLaid.ts']
 
 /** The source files that import a file. */
 const importersOf = (target: string): string[] => SOURCES.flatMap(sourcesOf).filter((file) => importsOf(file).some(({ from }) => fileOf(from, file) === target))
@@ -47,9 +49,9 @@ describe('the one place that says whether lines are drawn by hand, held by the s
     expect(naming.sort()).toEqual([MAKES_THE_LIST, THE_ONE_PLACE])
   })
 
-  it('no source file but the one place and the pen for words reads the table of the letters of the pen, and none reads the pen for words', () => {
+  it('no source file but the one place and the pen for words reads the table of the letters of the pen, and the pen for words is read by the files that lay the names of a painter or a writer alone', () => {
     expect(importersOf(THE_TABLE)).toEqual([THE_ONE_PLACE, THE_PEN])
-    expect(importersOf(THE_PEN)).toEqual([])
+    expect(importersOf(THE_PEN).sort()).toEqual(READ_THE_PEN)
   })
 
   it('no painter compares the id of the set of a drawing with a text', () => {

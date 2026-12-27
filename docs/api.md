@@ -254,6 +254,11 @@ they were. `aws` is about 110,000 characters of JSON: it is there for a program;
 [`get_catalogue`](mcp.md#tools) or `superglass catalogue`, which name the set in one line and list it only when
 asked.
 
+A copy built without the AWS pack keeps the id of every AWS shape in a drawing and writes the file back unchanged;
+such a shape is a plain shape there. When such a drawing opens, the app says once how many of its shapes come from
+the pack. That copy has no AWS door: no AWS button on the rail, no AWS row in the Library's index and no command
+AWS services. AWS Bedrock, AWS CodePipeline and the SageMaker endpoint stay under their own families.
+
 An operation takes an AWS concept by its id or by its name (`"concept": "aws-lambda"`, `"concept": "AWS Simple
 Storage Service"`; the name as AWS itself writes it, `"Amazon Simple Storage Service"`, is taken as well), the
 catalogue's concept first where both lists have the name. What people call it is not

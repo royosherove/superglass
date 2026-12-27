@@ -19,6 +19,7 @@ import {
   linesOf,
   mostPieces,
   nameByHand,
+  namesByHand,
   usualLetters,
   type FreehandLoad,
   type FreehandPlan,
@@ -598,6 +599,13 @@ describe('the names of a drawing by the pen', () => {
 
   const named = (labels: readonly unknown[], kind: ShapeKind = 'box'): Record<ID, NodeItem> => Object.fromEntries(labels.map((label, k) => [`shape-${k}`, { id: `shape-${k}`, kind, label } as NodeItem]))
   const labelled = (labels: readonly unknown[]): Record<ID, EdgeItem> => Object.fromEntries(labels.map((label, k) => [`line-${k}`, { id: `line-${k}`, label } as EdgeItem]))
+
+  it('names are a part by hand for no kind today, asked before any plan, and for a kind no plan says otherwise', () => {
+    const kinds = [undefined, ...KINDS]
+    expect(kinds.filter((kind) => namesByHand(kind))).toEqual([])
+    expect(kinds.filter((kind) => byHand(PLAN, 'names', kind) !== namesByHand(kind))).toEqual([])
+    expect(kinds.filter((kind) => nameByHand(PLAN, 0, { ...TEXT, kind }))).toEqual([])
+  })
 
   it('answers no for every name today: under every shipped set and load, for every kind, font, ink, size and name', () => {
     const loads = [weighing(0), weighing(FREEHAND_FULL), weighing(FREEHAND_FULL + 1), weighing(FREEHAND_MOST), weighing(FREEHAND_MOST + 1), weighing(FREEHAND_MOST + 1, FREEHAND_MOST + 1)]

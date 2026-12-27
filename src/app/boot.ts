@@ -31,6 +31,7 @@ import { startSpeaks } from '../ui/chrome/leanStands'
 import { turnOnce } from '../ui/canvas/turnsOnce'
 import { tabForAgent } from '../ui/docTabs/agentTab'
 import { showInTab } from '../ui/docTabs/linked'
+import { watchAwsShapesAway } from '../ui/myShapes/awsAwayWatch'
 import { layCopiedPacksAtStart } from '../ui/myShapes/start'
 import { chooseLayerNames } from '../ui/settings/layerNameChoices'
 import { factoryViewParts, onFactoryViewsChanged } from '../ui/factory/slots'
@@ -139,6 +140,7 @@ export function boot(): void {
   openDrawingsBy(showInTab)
   innerTabsBy(tabForAgent)
   layCopiedPacksAtStart()
+  watchAwsShapesAway()
   startExtensions()
   startStoreSync()
   startLiveChanges()

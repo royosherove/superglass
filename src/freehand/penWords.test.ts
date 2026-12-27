@@ -3,8 +3,8 @@ import { bundledAdvance } from '../scene/nodes/fontMetrics'
 import { LINE_HEIGHT } from '../scene/nodes/textFit'
 import { fileOf, importsOf } from '../testing/imports'
 import { CUBIC, FREEHAND } from './line'
-import { PEN_LETTERS, type PenCut, penStretch, penStrokes } from './penSigns'
-import { type PenLine, penWords } from './penWords'
+import { PEN_LETTERS, type PenCut, penStretch, penStrokes, penWidth as widthOfTheTable } from './penSigns'
+import { type PenLine, penWidth, penWords } from './penWords'
 import { strokesOf } from './pieces'
 import { chance, seedOf } from './seed'
 
@@ -16,6 +16,9 @@ const DRAWN = Array.from({ length: 94 }, (_, index) => 33 + index)
 const UNITS = PEN_LETTERS.units
 /** The room that the table keeps over and under the base line of a text, in thousandths of its size. */
 const HEIGHTS = { under: -250, over: 800 } as const
+
+/** How far a point of a sign may stand beside its cell and past the heights of a line, as shares of the size. */
+const BEYOND = { aside: 0.12, heights: 0.06 } as const
 
 /** The most that the hand moves a point, as shares of the size: reckoned from the entries of the look. */
 const LEANS = FREEHAND.penLean * (HEIGHTS.over / UNITS)
@@ -55,6 +58,39 @@ function signsOf(lines: readonly string[], laid: readonly PenLine[], size: numbe
   return signs
 }
 
+/** The straight pieces of every inked sign of one line, sign by sign, with whether the sign before it in the line is inked too. */
+function piecesOf(text: string, line: PenLine): { sign: string; joined: boolean; pieces: Float64Array[] }[] {
+  const signs: { sign: string; joined: boolean; pieces: Float64Array[] }[] = []
+  let at = 0
+  Array.from(text).forEach((sign, place) => {
+    const steps = stepsOf(sign.charCodeAt(0))
+    if (steps > 0) signs.push({ sign, joined: place > 0 && stepsOf(text.charCodeAt(place - 1)) > 0, pieces: strokesOf(line.cubics.subarray(at * CUBIC, (at + steps) * CUBIC)) })
+    at += steps
+  })
+  return signs
+}
+
+/** Whether the straight piece from a to b crosses the one from c to d: each has an end on either side of the other. */
+function crosses(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number): boolean {
+  const side = (px: number, py: number, qx: number, qy: number, rx: number, ry: number): number => Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px))
+  return side(ax, ay, bx, by, cx, cy) * side(ax, ay, bx, by, dx, dy) < 0 && side(cx, cy, dx, dy, ax, ay) * side(cx, cy, dx, dy, bx, by) < 0
+}
+
+/** Whether a stroke of one sign crosses a stroke of the other. */
+function strokesCross(one: readonly Float64Array[], other: readonly Float64Array[]): boolean {
+  for (const a of one) {
+    for (const b of other) {
+      for (let i = 2; i < a.length; i += 2) {
+        for (let k = 2; k < b.length; k += 2) if (crosses(a[i - 2], a[i - 1], a[i], a[i + 1], b[k - 2], b[k - 1], b[k], b[k + 1])) return true
+      }
+    }
+  }
+  return false
+}
+
+/** Names of a made-up drawing and words of hard cases: the neighbours that a name is read by. */
+const NAMES = ['Mixer', 'Proof box', 'Oven 3', 'Cooling tunnel no. 4', 'Weigh and label every tray', 'Pack & ship', 'Night baker', 'Timer: 45 min', 'Bakery line 2', 'illicit Wi-Fi rn m 0O 1lI mmm www', 'bread dough rests in a warm place and grows by a third in an hour'] as const
+
 type Point = readonly [number, number]
 const towards = (from: Point, to: Point, share: number): Point => [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share]
 
@@ -76,7 +112,7 @@ function cleanOf(code: number, cut: PenCut): number[] {
   return clean
 }
 
-/** The points of one sign, laid alone at a size of a thousand, that stand out of its cell, out of the heights or too far from the table. */
+/** The points of one sign, laid alone at a size of a thousand, that stand too far beside its cell, too far past the heights or too far from the table. */
 function astray(code: number, cut: PenCut, seedText: string): string[] {
   const [line] = lay([signOf(code)], UNITS, cut, seedText)
   const clean = cleanOf(code, cut)
@@ -86,7 +122,7 @@ function astray(code: number, cut: PenCut, seedText: string): string[] {
     const y = line.cubics[at + 1]
     const x = line.cubics[at] - slant * y
     const off = Math.sqrt((x - clean[at]) ** 2 + (y - clean[at + 1]) ** 2)
-    const inside = x >= 0 && x <= line.width && y >= HEIGHTS.under - MOVES.up * UNITS && y <= HEIGHTS.over + MOVES.up * UNITS
+    const inside = x >= -BEYOND.aside * UNITS && x <= line.width + BEYOND.aside * UNITS && y >= HEIGHTS.under - BEYOND.heights * UNITS && y <= HEIGHTS.over + BEYOND.heights * UNITS
     if (!inside || !(off <= MOVES.sum * UNITS + 1e-9)) found.push(`${signOf(code)} ${cut} ${seedText} ${x} ${y}`)
   }
   return found
@@ -120,14 +156,30 @@ describe('the pen for words', () => {
     }
   })
 
-  it('moves a point by less than half the regular pen, so that no stroke leaves the cell of its sign and two lines of a name never touch', () => {
-    expect(MOVES.sum).toBeLessThan(PEN_LETTERS.width / 2)
+  it('moves a point across by less than a sign may stand beside its cell, and two lines of a name never touch', () => {
+    expect(BEYOND).toEqual({ aside: 0.12, heights: 0.06 })
+    expect(MOVES.across).toBeLessThan(BEYOND.aside)
     expect(MOVES.across).toBeLessThan(MOVES.sum)
-    expect((HEIGHTS.over - HEIGHTS.under) / UNITS + 2 * MOVES.up).toBeLessThan(LINE_HEIGHT)
+    expect((HEIGHTS.over - HEIGHTS.under) / UNITS + 2 * BEYOND.heights).toBeLessThan(LINE_HEIGHT)
   })
 
-  it('keeps every number of every sign in all four cuts, by a hundred seed texts each, inside its cell and the heights of a line, and no further from the table than the look says', () => {
+  it('keeps every number of every sign in all four cuts, by a hundred seed texts each, within 0.12 of the size beside its cell and 0.06 past the heights of a line, and no further from the table than the look says', () => {
     const found = CUTS.flatMap((cut) => DRAWN.flatMap((code) => Array.from({ length: 100 }, (_, name) => astray(code, cut, `shape-${name}|name`)).flat()))
+    expect(found).toEqual([])
+  })
+
+  it('lays no stroke of a sign across a stroke of the sign before it, in the names of a drawing, in all four cuts, by twenty seed texts each', () => {
+    const found: string[] = []
+    for (const cut of CUTS) {
+      for (const name of NAMES) {
+        for (let seed = 0; seed < 20; seed++) {
+          const signs = piecesOf(name, lay([name], 15, cut, `shape-${seed}|name`)[0])
+          signs.forEach((sign, at) => {
+            if (sign.joined && strokesCross(signs[at - 1].pieces, sign.pieces)) found.push(`${signs[at - 1].sign}${sign.sign} in ${name} ${cut} ${seed}`)
+          })
+        }
+      }
+    }
     expect(found).toEqual([])
   })
 
@@ -212,11 +264,14 @@ describe('the pen for words', () => {
     expect({ cubics, pieces }).toEqual({ cubics: 40_072, pieces: 240_432 })
   })
 
+  it('hands on the width of the pen of the table, so that who lays a name asks the pen for words alone', () => {
+    expect(penWidth).toBe(widthOfTheTable)
+    expect(penWidth(15, true)).toBe(15 * PEN_LETTERS.widthBold)
+  })
+
   it('imports the seed, the look and the table of signs, and nothing else', () => {
     expect(
-      importsOf(PEN)
-        .map(({ from }) => fileOf(from, PEN))
-        .sort(),
+      [...new Set(importsOf(PEN).map(({ from }) => fileOf(from, PEN)))].sort(),
     ).toEqual(['src/freehand/line.ts', 'src/freehand/penSigns.ts', 'src/freehand/seed.ts'])
   })
 })

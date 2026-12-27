@@ -438,6 +438,7 @@ function ShownEdge({
           noPlate={textColours.noPlate}
           fontSize={fontSize}
           font={edge.style.font}
+          penId={edge.id}
           flat={flat}
           halfWidth={halfWidth}
           halfHeight={halfHeight}

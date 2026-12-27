@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A copy of the app built without the AWS pack folder keeps the AWS shapes of a drawing as plain
+  shapes with their names, says so once when the drawing opens, offers no AWS door, and saves the
+  file unchanged. With the pack nothing changes.
 - An agent that asks the MCP tool `export_diagram` for a file at a path through a folder that is a
   link to a place outside the workspace folder, or to nothing, now gets one sentence back, and
   nothing is written. To write there, give the whole path of the real folder. Before, such an

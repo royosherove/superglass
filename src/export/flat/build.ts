@@ -63,6 +63,8 @@ import { loopSign, signBox } from './loopSign'
 import { ownKeyInPlace, withStatesKey } from './key'
 import { growBox, pathBox, rotatePoint, unionBox } from './path'
 import type { Box, Pt } from './path'
+import { fitName, measurePenName, penNamesOf, penSeedOf } from './penNames'
+import type { PenNames } from './penNames'
 import { pictureBox, pictureSize } from './pictureSize'
 import { canvasRunForAFile, fillRunForAFile } from './runsOff'
 import { sankeyBandsOnPage, sankeyMembers, sankeysOnPage } from './sankey'
@@ -262,22 +264,26 @@ function signWritten(node: NodeItem, worn: readonly WornMark[]): FlatZoneSign | 
   return seatedSign(sign, art, stands.width, stands.depth, zoneSignSide(node.style.fontSize * lineOf(nameOf(node))), cornerDrawn(node), node.style.fontSize)
 }
 
-function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null, signWidth: number): FlatLabel | null {
+function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null, signWidth: number, names: PenNames | null): FlatLabel | null {
   const name = nameOf(node)
   const { mono, text } = name
   if (!text) return null
   const bold = node.style.bold
   // The monospace font has no slanted cut: such words stand upright, as on the stage.
   const italic = mono === null && node.style.italic
-  const measure = mono === null ? measureText : measureMono
+  const usual = mono === null ? measureText : measureMono
   const placement = placementOf(node)
   const box = nameBox(node, placement, art, signWidth)
-  // A label on a shape shrinks to stay on it, as it does in the app; captions and titles keep their size.
   const wholeWords = keepsWordsWhole(placement, text)
-  const { fontSize, lines } = fitText(text, node.style.fontSize, box.width, box.height, bold, { italic, measure, wholeWords })
   // Ink for whatever the name is drawn on: the page under a caption or a title, the shape's fill on its face.
   const color = resolveTextColor(node, inkBackground)
   const inks = inksOf(node, color, labelOnBackground(node) ? inkBackground : node.style.fill)
+  // A label on a shape shrinks to stay on it, as it does in the app; captions and titles keep their size. A name
+  // that the pen writes is fitted by the measure of the pen.
+  const asked = { words: text, font: node.style.font, kind: node.kind, inks: inks !== null, size: node.style.fontSize }
+  const fit = (measure: typeof usual) => fitText(text, node.style.fontSize, box.width, box.height, bold, { italic, measure, wholeWords })
+  const { fitted, measure, penSeed } = fitName(names, node.id, asked, usual, fit)
+  const { fontSize, lines } = fitted
   const lineHeight = fontSize * lineOf(name)
   let y = box.y
   let width = blockWidth(lines, fontSize, bold, italic, measure)
@@ -309,6 +315,7 @@ function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null, s
     italic,
     color,
     ...(inks ? { inks } : null),
+    ...(penSeed !== undefined && { penSeed }),
     width,
     height,
   }
@@ -421,7 +428,7 @@ function atItsShare(title: FlatLabel | null, share: number): FlatLabel | null {
   return title && share < 1 ? { ...title, strength: share } : title
 }
 
-function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Record<ID, SubDiagram>>, solid: FlatImage | null, tell: Hears | undefined, plan: FreehandPlan | null, states: boolean, fillRun: RunInSeat | undefined): FlatShape {
+function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Record<ID, SubDiagram>>, solid: FlatImage | null, tell: Hears | undefined, plan: FreehandPlan | null, states: boolean, fillRun: RunInSeat | undefined, names: PenNames | null): FlatShape {
   // The size the symbol is drawn at: the shape's own, or the room a turned upright symbol's shape takes.
   const { width, depth } = drawnSize(node)
   const style = node.style
@@ -458,7 +465,7 @@ function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Rec
   // A fill that the stage draws running, in the units of the shape: for the part that wears that fill itself.
   const run = fillRun && runInBox(fillRun, { x: -width / 2, y: -depth / 2, width, height: depth })
   const signWidth = sign ? 2 * sign.radius : 0
-  const label = atItsShare(shapeLabel(node, inkBackground, art, signWidth), strengths.title)
+  const label = atItsShare(shapeLabel(node, inkBackground, art, signWidth, names), strengths.title)
   // The tab under the title of a zone lies before its floor: the line of the floor, and of the pen, stays over it.
   const tab = tabPart(node, label, signWidth)
   const parts: FlatPart[] = tab ? [tab] : []
@@ -582,13 +589,14 @@ function betweenOutlines(points: Pt[], source: NodeItem, target: NodeItem): Pt[]
 /**
  * The label of a line: small text on a plate, centred on a place. Of a connector, and of a trip of a loop, whose
  * plate is in the colour of the page. `mono`: the words stand in the monospace font, each line as wide as its
- * letters and centred on the place, as the stage draws them.
+ * letters and centred on the place, as the stage draws them. `penSeed`: the pen writes the words, which are then
+ * measured as the pen lays them.
  */
-function lineLabel(text: string, anchor: Pt, color: Color, plate: Color, fontSize: number, mono = false): FlatLabel {
+function lineLabel(text: string, anchor: Pt, color: Color, plate: Color, fontSize: number, mono = false, penSeed?: string): FlatLabel {
   const lineHeight = fontSize * EDGE_LABEL.lineHeight
   const maxWidth = LINE_LABEL_MAX_WIDTH * (fontSize / CONNECTOR_TEXT_SIZE)
   const wholeWords = keepsWordsWhole('line', text)
-  const measure = mono ? measureMono : undefined
+  const measure = mono ? measureMono : penSeed === undefined ? undefined : measurePenName
   const lines = wrapText(text, maxWidth, fontSize, false, { wholeWords, measure })
   return {
     text,
@@ -604,6 +612,7 @@ function lineLabel(text: string, anchor: Pt, color: Color, plate: Color, fontSiz
     bold: false,
     italic: false,
     ...(mono && { font: 'mono' as const }),
+    ...(penSeed !== undefined && { penSeed }),
     color,
     width: blockWidth(lines, fontSize, false, false, measure),
     height: lines.length * lineHeight,
@@ -636,12 +645,14 @@ function connectorLook(edge: EdgeItem, source: NodeItem, target: NodeItem, inkBa
  * its connector's colour unless the connector says another for its text or for the plate under it, and a
  * see-through connector's mixed toward the page. Where the connector says that no plate is drawn, the plate
  * keeps its room and says that it is not drawn. In the monospace font only where the stage draws it so: the
- * connector says the font and the font holds every letter of these words.
+ * connector says the font and the font holds every letter of these words. By the pen where the one place for
+ * the names of the drawing says so.
  */
-function connectorLabel(text: string, anchor: Pt, edge: EdgeItem, inkBackground: Color, fontSize: number): FlatLabel {
+function connectorLabel(text: string, anchor: Pt, edge: EdgeItem, inkBackground: Color, fontSize: number, names: PenNames | null): FlatLabel {
   const { text: color, plate, noPlate } = edgeTextColors(edge, inkBackground)
   const mono = lineInMono(edge, text)
-  const label = lineLabel(text, anchor, color, plate, fontSize, mono)
+  const penSeed = penSeedOf(names, edge.id, { words: text, font: edge.style.font, inks: false, size: fontSize })
+  const label = lineLabel(text, anchor, color, plate, fontSize, mono, penSeed)
   return noPlate && label.plate ? { ...label, plate: { ...label.plate, notDrawn: true } } : label
 }
 
@@ -657,7 +668,7 @@ function pairIsWritten(points: Pt[], look: Pick<FlatConnector, 'startHead' | 'en
   return lineAroundLabel(line, { points, label }, plate).length > 0
 }
 
-function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, route: RoutedEdge, inkBackground: Color, fontSize: number, plan: FreehandPlan | null): FlatConnector | null {
+function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, route: RoutedEdge, inkBackground: Color, fontSize: number, plan: FreehandPlan | null, names: PenNames | null): FlatConnector | null {
   const drawn = planPolyline(route.samples)
   if (drawn.length < 2 || polylineLength(drawn) < MIN_VISIBLE_LENGTH) return null
   const visible = betweenOutlines(drawn, source, target)
@@ -670,7 +681,7 @@ function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, rout
     const at = { x: route.labelAt.x, y: route.labelAt.z }
     // The router's label spot can fall on a stretch that is hidden inside a shape; then use the visible middle.
     const anchor = distanceToPolyline(at, points) <= 2 ? at : pointAlong(points, polylineLength(points) / 2).point
-    label = connectorLabel(text, anchor, edge, inkBackground, fontSize)
+    label = connectorLabel(text, anchor, edge, inkBackground, fontSize, names)
   }
 
   // The sign stands where the stage shows it: on the line as the router drew it, measured from the shape's middle.
@@ -714,6 +725,7 @@ function uprightMark(
   inTheWay: (box: Box) => boolean,
   inkBackground: Color,
   fontSize: number,
+  names: PenNames | null,
 ): FlatConnector | null {
   const middle = { x: upper.position.x, y: upper.position.z }
   const reach = 2 * (upper.size.width + upper.size.depth)
@@ -726,7 +738,7 @@ function uprightMark(
     const points = upper === source ? [out, free] : [free, out]
     const { startFacing, endFacing } = barFacings(edge.style, source, target, points)
     const atShape = upper === source ? startFacing && { startFacing } : endFacing && { endFacing }
-    const label = connectorLabel([cleanLabel(edge.label), layerName].filter(Boolean).join('\n'), free, edge, inkBackground, fontSize)
+    const label = connectorLabel([cleanLabel(edge.label), layerName].filter(Boolean).join('\n'), free, edge, inkBackground, fontSize, names)
     // The block of the label stands beside the free end, clear of the line end.
     label.x += way.x * (UPRIGHT.labelGap + EDGE_LABEL.padX + label.width / 2)
     label.y += way.y * (UPRIGHT.labelGap + EDGE_LABEL.padY + label.height / 2)
@@ -805,6 +817,8 @@ export function buildFlatDiagram(asHanded: ArchDocument, options: FlatOptions = 
   const shown = shownSet(options.shownNodeIds)
   // One plan a drawing, counted on the whole file: what is shown or asked for here does not change how a line is drawn.
   const plan = options.lines === 'exact' ? null : freehandPlan(doc.settings, freehandLoad(doc))
+  // And its names are weighed once, for every name that asks whether the pen writes it.
+  const names = penNamesOf(plan, doc)
   let box: Box | null = null
 
   /**
@@ -827,7 +841,7 @@ export function buildFlatDiagram(asHanded: ArchDocument, options: FlatOptions = 
     nodes.set(node.id, node)
     // The sound copy keeps the style that a file draws: the run is asked of that copy with the words that the drawing itself says.
     const fillRun = fillRunForAFile({ kind: node.kind, style: { ...raw.style, ...node.style } })
-    const shape = buildShape(node, inkBackground, diagrams, bodyPicture(node, doc.files, options.modelPictures), options.tell, plan, options.states === true, fillRun)
+    const shape = buildShape(node, inkBackground, diagrams, bodyPicture(node, doc.files, options.modelPictures), options.tell, plan, options.states === true, fillRun, names)
     // A bar is too slim to carry its name: its words lie beside it.
     if (sankeys?.bars.has(node.id)) shape.label = null
     layer.shapes.push(shape)
@@ -860,7 +874,7 @@ export function buildFlatDiagram(asHanded: ArchDocument, options: FlatOptions = 
     if (!source || !target || !route) continue
     const sound = soundEdge(edge)
     const fontSize = connectorTextSize(edge, doc.settings)
-    const connector = buildConnector(sound, source, target, route, inkBackground, fontSize, plan)
+    const connector = buildConnector(sound, source, target, route, inkBackground, fontSize, plan, names)
     if (shownEnd) {
       // It lies with the layer of the shape that is drawn. The page grows for it, where the stage's fit does not:
       // a page that is printed or sent shows the fade whole, not a stub that runs into its edge.
@@ -886,7 +900,7 @@ export function buildFlatDiagram(asHanded: ArchDocument, options: FlatOptions = 
       box = unionBox(box, connectorBox(drawn))
     }
     if (connector) lay(connector)
-    else if (over !== under) marks.push(() => lay(uprightMark(sound, ends, rooms.get((sourceOver ? target : source).id), nameOfLayer(under), inTheWay, inkBackground, fontSize)))
+    else if (over !== under) marks.push(() => lay(uprightMark(sound, ends, rooms.get((sourceOver ? target : source).id), nameOfLayer(under), inTheWay, inkBackground, fontSize, names)))
   }
   if (marks.length > 0) for (const layer of layers) for (const lined of layer.connectors) taken.push(...stretchBoxes(lined).map((stretch) => ({ box: stretch })))
   for (const mark of marks) mark()

@@ -506,6 +506,11 @@ export function isAwsIdAway(id: unknown): boolean {
   return isOfAwsPackAway(id, (asked) => conceptById(asked) !== undefined)
 }
 
+/** Whether the pack of AWS brought a shape to this copy of the app: its door stands, and nothing is said of a drawing, only where it did. */
+export function awsPackLaysShapes(): boolean {
+  return AWS_CONCEPTS.length > 0 || AWS_RESOURCE_CONCEPTS.length > 0
+}
+
 /**
  * The concept a concept runs as, by id: what an AWS concept is like (AWS Simple Queue Service runs as `queue`),
  * what a shape's own file says it is like, else the concept itself. For every rule of a run that is decided by

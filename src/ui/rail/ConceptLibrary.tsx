@@ -2,7 +2,7 @@ import { History, Library, Search } from 'lucide-react'
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { shapeThemes } from '../../art'
-import { conceptById, CONCEPT_GROUPS, CONCEPTS } from '../../model/defaults'
+import { awsPackLaysShapes, conceptById, CONCEPT_GROUPS, CONCEPTS } from '../../model/defaults'
 import { packFacts } from '../../model/packFacts'
 import { isCopiedShapeId } from '../../packs/id'
 import { chooseShapeGrouping, useShapeGrouping } from '../../store/shapeGrouping'
@@ -213,14 +213,17 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
   /**
    * The index ends with one area: "AWS", with the door's count until something is typed (the row opens the door) and
    * then AWS's matches, and under it each cloud maker's pack. Where packs are installed a second area follows: their names.
+   * The row of the door stands where the door does: where the pack of AWS brought a shape.
    */
   const index = useMemo(
     () =>
       searching
         ? sectionIndex([...groups, AWS_SECTION, ...makers, ...theirSections], shown, recent.length > 0)
-        : [...sectionIndex(groups, shown, recent.length > 0), { group: AWS_SECTION, count: awsListed().length }, ...sectionIndex([...makers, ...theirSections], shown, false)],
+        : [...sectionIndex(groups, shown, recent.length > 0), ...(awsPackLaysShapes() ? [{ group: AWS_SECTION, count: awsListed().length }] : []), ...sectionIndex([...makers, ...theirSections], shown, false)],
     [groups, makers, theirSections, shown, recent, searching],
   )
+  /** The name that the area of cloud services begins with: “AWS” where its row stands, else the first pack of a cloud maker. */
+  const cloudAreaFrom = index.find((entry) => entry.group === AWS_SECTION || makers.includes(entry.group))?.group
 
   // Open on the armed concept when there is one (as a rule the latest pick, so the first row), else at the top.
   const [active, setActive] = useState(() => Math.max(0, rows.findIndex((entry) => entry.id === armed)))
@@ -453,7 +456,7 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
         >
           {index.map((entry) => (
             <Fragment key={entry.group}>
-              {entry.group === AWS_SECTION && <div className="rail-library__area">{CLOUD_AREA}</div>}
+              {entry.group === cloudAreaFrom && <div className="rail-library__area">{CLOUD_AREA}</div>}
               {entry.group === theirSections[0] && <div className="rail-library__area">{YOUR_PACKS}</div>}
               <Tooltip content={says.get(entry.group)} side="right">
                 <Button

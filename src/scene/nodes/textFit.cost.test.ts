@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { wrapLines } from './labelText'
-import { layoutText } from './textFit'
+import { layoutText, textLines } from './textFit'
 
 /** How often the prediction asked the font for the width of a letter. */
 const asked = vi.hoisted(() => ({ widths: 0 }))
@@ -57,5 +57,14 @@ describe('what a long word costs to lay out', () => {
     }
     for (const [name, text] of Object.entries(cut)) expect(widthsAsked(text).width, name).toBeLessThanOrEqual(140)
     expect(widthsAsked(many).lines).toBe(2000)
+  })
+
+  it('the lines of a text are handed out in one walk: 2,000 words of 60 letters as 2,000 lines, the width of every letter asked once', () => {
+    const many = Array.from({ length: 2000 }, () => letters(60)).join(' ')
+    asked.widths = 0
+    const lines = textLines(many, 36, 140, 'regular')
+    expect(asked.widths).toBe(codePoints(many))
+    expect(lines).toHaveLength(2000)
+    expect(new Set(lines)).toEqual(new Set([letters(60)]))
   })
 })

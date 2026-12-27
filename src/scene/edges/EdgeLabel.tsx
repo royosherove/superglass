@@ -1,11 +1,16 @@
 import { Text } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useCallback, useMemo, useRef, useState } from 'react'
+import type { ReactElement } from 'react'
 import { Color as ThreeColor, Quaternion, Shape, Vector3 } from 'three'
 import type { BufferGeometry, Group, Mesh, MeshBasicMaterial } from 'three'
-import type { Color, ShapeFont, Vec3 } from '../../model/types'
+import { useShallow } from 'zustand/react/shallow'
+import { freehandLoad, freehandNames, freehandPlan, nameByHand, namesByHand } from '../../freehand/on'
+import type { Color, ID, ShapeFont, Vec3 } from '../../model/types'
+import { useDoc } from '../../store/docStore'
 import { labelFont } from '../fonts'
 import { needsSystemFont } from '../nodes/labelText'
+import { PEN_TEXT, PenText } from '../nodes/penText'
 import { SystemText } from '../nodes/systemText'
 import { WordsWhenRead } from '../nodes/WordsWhenRead'
 import { FADED_ORDER, fadedOut, fadeMaterial, fadeNow } from './fade'
@@ -18,9 +23,9 @@ const FLAT_LABEL = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math
 /** The text floats this far in front of its plate, and the plate sits on the label's own plane. */
 const TEXT_GAP = 0.5
 
-/** A label painted with the system's fonts is pulled this much further forward in depth than its plate. */
+/** Words that are a surface of their own (painted with the system's fonts, written by the pen) are pulled this much further forward in depth than their plate. */
 const PAINTED_BIAS = 2
-/** Such a label is one line unless it has line breaks of its own, like every connector label. */
+/** Such words are one line unless they have line breaks of their own, like every connector label. */
 const PAINTED_MAX_WIDTH = 4000
 
 /** What the text renderer reports once it has laid a text out. */
@@ -51,6 +56,44 @@ function noRaycast(): null {
   return null
 }
 
+type WordsSurface = Mesh<BufferGeometry, MeshBasicMaterial>
+
+/** A surface that draws the words of a label fades with the label and stays in front of the plate. */
+function fadeWords(surface: WordsSurface, alpha: number, faded: boolean, depthBias: number): void {
+  surface.material.opacity = alpha
+  surface.material.polygonOffsetUnits = depthBias - PAINTED_BIAS
+  surface.renderOrder = faded ? FADED_ORDER.text : 0
+}
+
+interface PenLabelProps {
+  /** The id of the connector: the same connector is written in the same strokes at every drawing, as in a saved picture. */
+  id: ID
+  text: string
+  fontSize: number
+  font?: ShapeFont
+  color: Color
+  onSync: (laidOut: LaidOutText) => void
+  /** The words in the usual letters: drawn where the pen does not write them. */
+  children: ReactElement
+}
+
+/**
+ * The words of a label: in the letters of the pen where the one place says so for these words in this drawing
+ * (freehand/on.ts), else in the usual letters, whole. The plan and the weight of the names are read from the
+ * drawing; the pen tells the block that it takes as the usual letters tell theirs.
+ */
+function PenLabel({ id, text, fontSize, font, color, onSync, children }: PenLabelProps) {
+  const plan = useDoc(useShallow((s) => freehandPlan(s.doc.settings, freehandLoad(s.doc))))
+  const names = useDoc((s) => (plan ? freehandNames(s.doc) : 0))
+  const byPen = useMemo(() => nameByHand(plan, names, { words: text, font, inks: false, size: fontSize }), [plan, names, text, font, fontSize])
+  if (!byPen) return children
+  return (
+    <PenText text={text} fontSize={fontSize} bold={false} italic={false} color={color} opacity={1} maxWidth={PAINTED_MAX_WIDTH} anchorX="center" anchorY="middle" pickable={false} onSync={onSync} shapeId={id}>
+      {children}
+    </PenText>
+  )
+}
+
 export interface EdgeLabelProps {
   text: string
   /** Centre of the label. */
@@ -66,6 +109,8 @@ export interface EdgeLabelProps {
   fontSize: number
   /** The font that the connector says for its text. Absent: the usual one. */
   font?: ShapeFont
+  /** The id of the connector whose label this is: the label may then be written in the letters of the pen. Absent: the usual letters. */
+  penId?: ID
   /** Lie flat on the layer (the 2D view) rather than face the camera. */
   flat: boolean
   /** Half the size of the plate. */
@@ -92,6 +137,11 @@ export interface EdgeLabelProps {
  * the connector's own. A connector may say that no plate is drawn: its label is the text alone, in every state.
  * The text renderer takes the colour as it draws. A painted text is a picture, and is painted again, once,
  * when the lens gives it another colour.
+ *
+ * Where names are a part that is drawn by hand, the label of a connector that hands its id is written by the pen
+ * (`PenLabel`). That is asked first and of the part alone: where they are not, a label reads nothing of its
+ * drawing. Pen strokes fade and take their place in depth every frame, and take the colour of a lens as a
+ * painted text does: once, when it changes.
  */
 export function EdgeLabel({
   text,
@@ -102,6 +152,7 @@ export function EdgeLabel({
   noPlate,
   fontSize,
   font,
+  penId,
   flat,
   halfWidth,
   halfHeight,
@@ -115,8 +166,10 @@ export function EdgeLabel({
   const plate = useRef<MeshBasicMaterial>(null)
   const glyphs = useRef<FadingText>(null)
   const painted = useRef<Group>(null)
+  const penned = useRef<Group>(null)
   const system = needsSystemFont(text, font)
-  // The colour of the lens a painted text was last painted in: the one thing here a lens renders anything for.
+  const pen = penId !== undefined && namesByHand() ? penId : undefined
+  // The colour of the lens a painted or a pen text was last drawn in: the one thing here a lens renders anything for.
   const [paintedTint, setPaintedTint] = useState<Color | null>(null)
   const sync = useCallback(
     (laidOut: LaidOutText) => {
@@ -150,15 +203,14 @@ export function EdgeLabel({
       const ink = lens ?? color
       if (written.color !== ink) written.color = ink
     }
-    const wanted = system ? lens : null
+    const wanted = system || pen !== undefined ? lens : null
     if (wanted !== paintedTint) setPaintedTint(wanted)
-    // Painted text is a picture on a surface of its own: it fades with the label and stays in front of the plate.
+    // Painted text is a picture on a surface of its own, and so are the strokes of the pen.
     painted.current?.traverse((object) => {
-      const surface = object as Mesh<BufferGeometry, MeshBasicMaterial>
-      if (!surface.isMesh) return
-      surface.material.opacity = alpha
-      surface.material.polygonOffsetUnits = depthBias - PAINTED_BIAS
-      surface.renderOrder = faded ? FADED_ORDER.text : 0
+      if ((object as WordsSurface).isMesh) fadeWords(object as WordsSurface, alpha, faded, depthBias)
+    })
+    penned.current?.traverse((object) => {
+      if (object.name === PEN_TEXT) fadeWords(object as WordsSurface, alpha, faded, depthBias)
     })
     if (!material) return
     // The plate takes the colour actually behind the scene, which an export may have replaced. With no
@@ -169,6 +221,47 @@ export function EdgeLabel({
     material.visible = ownPlate !== undefined || behind !== null
     material.color.copy(follows ? behind : fallback)
   })
+
+  /** The words in the usual letters, `gap` in front of where they are put. */
+  const usual = (gap: number): ReactElement =>
+    system ? (
+      <group ref={painted} position={[0, 0, gap]}>
+        <SystemText
+          text={text}
+          fontSize={fontSize}
+          bold={false}
+          italic={false}
+          color={paintedTint ?? color}
+          opacity={1}
+          maxWidth={PAINTED_MAX_WIDTH}
+          anchorX="center"
+          anchorY="middle"
+          pickable={false}
+          onSync={sync}
+        />
+      </group>
+    ) : (
+      // The text renderer suspends while its font loads; the rest of the connector must not wait for it.
+      <WordsWhenRead font={labelFont(false, false, font)} asksAtOnce>
+        <Text
+          ref={glyphs}
+          font={labelFont(false, false, font)}
+          fontSize={fontSize}
+          lineHeight={EDGE_LABEL.lineHeight}
+          color={color}
+          textAlign="center"
+          anchorX="center"
+          anchorY="middle"
+          position={[0, 0, gap]}
+          // Keeps the text in front of its plate at any viewing distance.
+          depthOffset={-1}
+          raycast={noRaycast}
+          onSync={sync}
+        >
+          {text}
+        </Text>
+      </WordsWhenRead>
+    )
 
   return (
     <group ref={group} position={[at.x, at.y, at.z]}>
@@ -185,44 +278,14 @@ export function EdgeLabel({
           />
         </mesh>
       )}
-      {system && (
-        <group ref={painted} position={[0, 0, TEXT_GAP]}>
-          <SystemText
-            text={text}
-            fontSize={fontSize}
-            bold={false}
-            italic={false}
-            color={paintedTint ?? color}
-            opacity={1}
-            maxWidth={PAINTED_MAX_WIDTH}
-            anchorX="center"
-            anchorY="middle"
-            pickable={false}
-            onSync={sync}
-          />
+      {pen === undefined ? (
+        usual(TEXT_GAP)
+      ) : (
+        <group ref={penned} position={[0, 0, TEXT_GAP]}>
+          <PenLabel id={pen} text={text} fontSize={fontSize} font={font} color={paintedTint ?? color} onSync={sync}>
+            {usual(0)}
+          </PenLabel>
         </group>
-      )}
-      {/* The text renderer suspends while its font loads; the rest of the connector must not wait for it. */}
-      {!system && (
-        <WordsWhenRead font={labelFont(false, false, font)} asksAtOnce>
-          <Text
-            ref={glyphs}
-            font={labelFont(false, false, font)}
-            fontSize={fontSize}
-            lineHeight={EDGE_LABEL.lineHeight}
-            color={color}
-            textAlign="center"
-            anchorX="center"
-            anchorY="middle"
-            position={[0, 0, TEXT_GAP]}
-            // Keeps the text in front of its plate at any viewing distance.
-            depthOffset={-1}
-            raycast={noRaycast}
-            onSync={sync}
-          >
-            {text}
-          </Text>
-        </WordsWhenRead>
       )}
     </group>
   )

@@ -1,6 +1,7 @@
 import { Command, Hand, Keyboard, MousePointer2, MoveUpRight } from 'lucide-react'
 import { useEffect, useMemo, useRef } from 'react'
 import { useOfficialArt } from '../art/official/useOfficialArt'
+import { awsPackLaysShapes } from '../model/defaults'
 import { useShapeGrouping } from '../store/shapeGrouping'
 import { useUI } from '../store/uiStore'
 import { IconButton, Toolbar, ToolbarGroup } from './kit'
@@ -139,7 +140,8 @@ export function ToolRail() {
         <ToolbarGroup className="rail__shapes" aria-label="Basic shapes and the library">
           <BasicShapesButton lastUsedKind={used[BASIC_SHAPES]} armedKind={armedKind} placingImage={placingImage} />
           <ConceptLibrary armed={concept} onBar={onBar} />
-          <AwsDoor armed={concept} lastUsedId={used[AWS_SECTION]} />
+          {/* The door is the pack's: it stands where the pack of AWS brought a shape. */}
+          {awsPackLaysShapes() && <AwsDoor armed={concept} lastUsedId={used[AWS_SECTION]} />}
         </ToolbarGroup>
 
         <ToolbarGroup className="rail__help" aria-label="Help">
