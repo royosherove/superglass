@@ -31,7 +31,7 @@ dev-workflow/inside/g_inside_agent 43999 676b6fd2ec9cf6d4
 dev-workflow/inside/g_inside_ci 17916 36974d533f30c041
 dev-workflow/inside/g_inside_pipeline 21528 eb43cd5f4b4366d6
 dev-workflow/slides 9 280929 0ce9ed614fada5cd
-factory-pack/drawing 330800 a2dda17eeab25e6f
+factory-pack/drawing 330742 ef831c7f365243f3
 factory-pack/slides 12 733289 81c2c89f6433512e
 ai-software-factory/drawing 116907 ec1e94a27b215c15
 ai-software-factory/inside/g_inside_agent 43999 902c2d8e3545aa7b

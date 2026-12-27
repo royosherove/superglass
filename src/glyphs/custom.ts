@@ -219,11 +219,10 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['path', { d: 'M14 3v5h5' }],
     ['path', { d: 'M10.9 14.3a2 2 0 1 1 2.2 0l.5 3.2h-3.2Z' }],
   ],
-  // A ring, and two keys that hang from it and fan apart, a long one and a short one, each a shaft with two teeth that point away from the other key: keys that are kept together.
+  // One key that stands upright: a large ring at its top, a shaft down from it and two teeth to the right, at the foot and half way up: the keys that a service makes and keeps. The key that lies level is custom:key.
   'custom:key-ring': [
-    ['circle', { cx: '12', cy: '6', r: '3.5' }],
-    ['path', { d: 'M10.3 9L6.6 20.5l-2.5-.8M7.6 17.4l-2.5-.8' }],
-    ['path', { d: 'M13.7 9L16.3 17.1l2.5-.8M15.3 14l2.5-.8' }],
+    ['circle', { cx: '12', cy: '7', r: '5' }],
+    ['path', { d: 'M12 12v10h5M12 17h5' }],
   ],
   // A watchtower in one outline, a shaft that stands on a line of ground and widens at its top into a platform with three merlons: the place from which the whole ground is watched.
   'custom:watchtower': [

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Cloud KMS of Google Cloud services wears a new sign: one key that stands upright, with a ring at
+  its top and two teeth to the right, which reads as a key on a small tile. A drawing saved before
+  opens with the new sign, and its file stays as it is.
 - You can give the sheet of a layer a glowing edge yourself. Open the list of commands, type
   glowing edge and pick **Give this layer’s sheet a glowing edge**: the layer you work on gets
   it, or the ticked layers where some are ticked, and picking it again takes it off. The layer
@@ -135,7 +138,7 @@
   of a shape, in `addShape`, `updateShape` and `updateWhere`, and a pack says it in the file of a
   shape.
 - Google Cloud services has one more shape, thirty-one in all: Cloud KMS, which makes and keeps
-  the keys that encrypt data on Google Cloud, with a sign of its own: a ring with two keys. In the
+  the keys that encrypt data on Google Cloud, with a sign of its own: an upright key. In the
   Library type Cloud KMS whole, or type "/" and Google Cloud KMS. KMS typed alone still finds the
   Key Management Service of AWS, and Cloud KMS stands under it. add-shape takes the name Google
   Cloud KMS, and a draw.io icon of Google Cloud named cloud_kms opens as that shape.

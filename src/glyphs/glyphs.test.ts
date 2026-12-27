@@ -126,15 +126,21 @@ describe('glyphs', () => {
     expect([keyhole[1].d.endsWith('Z'), keyhole[1].d.match(/a/g)?.length, keyhole[1].d.includes('l.5 3.2h-3.2')]).toEqual([true, 1, true])
   })
 
-  it('draws a sign of its own for keys that are kept together: one ring, and two keys that hang from it and fan apart, each a shaft with two teeth that point away from the other key', () => {
+  it('draws a sign of its own for the keys that a service keeps: one key that stands upright, a ring at its top, a shaft down from it and two teeth to the right', () => {
     expect(hasGlyph('custom:key-ring')).toBe(true)
     const nodes = CUSTOM_GLYPHS['custom:key-ring']
-    const [ring, longKey, shortKey] = nodes
-    expect(nodes.map(([tag]) => tag)).toEqual(['circle', 'path', 'path'])
-    expect([ring[1].cx, ring[1].cy, ring[1].r]).toEqual(['12', '6', '3.5'])
-    // A key is three strokes in one path: its shaft, a tooth at its end and a tooth a little way up.
-    expect([longKey[1].d, shortKey[1].d].map((d) => [d.match(/L/g)?.length, d.match(/l/g)?.length])).toEqual([[1, 2], [1, 2]])
-    expect([longKey[1].d, shortKey[1].d]).toEqual(['M10.3 9L6.6 20.5l-2.5-.8M7.6 17.4l-2.5-.8', 'M13.7 9L16.3 17.1l2.5-.8M15.3 14l2.5-.8'])
+    const [ring, shaftAndTeeth] = nodes
+    expect(nodes.map(([tag]) => tag)).toEqual(['circle', 'path'])
+    expect([ring[1].cx, ring[1].cy, ring[1].r]).toEqual(['12', '7', '5'])
+    // The shaft runs down from the ring to the foot, where the first tooth turns right; the second tooth leaves it half way up.
+    expect(shaftAndTeeth[1].d).toBe('M12 12v10h5M12 17h5')
+  })
+
+  it('tells the upright key from the key that lies level: its ring is larger and its shaft runs down, where the other shaft runs to the right', () => {
+    const [ring, shaftAndTeeth] = CUSTOM_GLYPHS['custom:key-ring']
+    const [bow, levelShaft] = CUSTOM_GLYPHS['custom:key']
+    expect(Number(ring[1].r)).toBeGreaterThan(Number(bow[1].r))
+    expect([shaftAndTeeth[1].d?.startsWith('M12 12v'), levelShaft[1].d]).toEqual([true, 'M11 12h10'])
   })
 
   it('draws a sign of its own for the place from which everything is watched: a watchtower in one outline, a shaft that stands on the ground and widens into a platform with three merlons', () => {
