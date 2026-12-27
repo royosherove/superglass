@@ -5,11 +5,13 @@ import { flattenElement, type Point } from './flatten'
 import { paintedArtwork } from './painted'
 import { parseArtwork, type ArtElement, type Artwork } from './parse'
 import { CLASSIC_THEME, packArtwork, shapeThemes } from './registry'
-import { fallbackTile } from './tile'
+import { fallbackTile, tileLine } from './tile'
 
 /**
  * The tiles of Icon tiles whose mark is a drawing of our own that recalls a logo and that stand on the tile the app
  * made for their shape: everything but the mark is that tile, and the mark is a few plain strokes in its one ink.
+ * Under them, in a table of its own, a tile that was drawn with its shape and bore a general sign: the tile is what
+ * it was and its last element alone, the sign, gave way to the mark.
  */
 interface DrawnMark {
   id: string
@@ -141,5 +143,132 @@ describe('what makes each mark the drawing that it is', () => {
     expect(rightBox.left).toBeCloseTo(shared.x, 5)
     expect(leftBox.width).toBeGreaterThanOrEqual((rightBox.width * 4) / 3)
     expect(leftBox.height).toBeGreaterThanOrEqual((rightBox.height * 4) / 3)
+  })
+})
+
+/** A tile drawn with its shape whose sign alone gave way to a mark: everything before the mark is the tile as it was. */
+interface TurnedSign {
+  id: string
+  /** The fill of the body, from the file of the shape. */
+  body: string
+  /** A tile of the same outline: the two share every element before the mark but for its colours. */
+  like: string
+  /** Where the mark stands, in the units of the tile. */
+  room: { left: number; top: number; right: number; bottom: number }
+  /** How many plain forms the mark is. */
+  forms: number
+}
+
+const SIGNS_TURNED: readonly TurnedSign[] = [
+  // A block seen from a corner: a six-sided outline, and its right face filled so that it stands as a wedge.
+  { id: 'cursor', body: '#2b313c', like: 'chatgpt-desktop', room: { left: 48, top: 28.5, right: 102, bottom: 76.5 }, forms: 2 },
+]
+
+/** A fill and a mark colour that no tile of the app has. */
+const BARK = '#5b3a1e'
+const FROST = '#bfe8ff'
+
+const ICON_TILES = 'tiles'
+const tileOf = (id: string): Artwork => packArtwork(`${ICON_TILES}/${id}`) as Artwork
+const beforeMark = (artwork: Artwork): ArtElement[] => artwork.elements.filter((element) => element.role !== 'mark')
+const same = (a: Point, b: Point): boolean => far(a, b) < 1e-6
+/** The corners of a closed form, its first point said once. */
+const cornersOf = (element: ArtElement): Point[] => {
+  const [ring] = flattenElement(element.tag, element.geometry)
+  return ring.points.filter((point, at) => at === 0 || !same(point, ring.points[0]))
+}
+
+describe('a tile drawn with its shape whose sign gave way to a mark that recalls a logo', () => {
+  it.each(SIGNS_TURNED)('$id: the file is read with nothing wrong, and before its mark stands the window that $like has, with the body in its own fill', ({ id, body, like }) => {
+    const { artwork, problems } = parseArtwork(fileOf(id))
+    expect(problems).toEqual([])
+    const before = beforeMark(artwork as Artwork)
+    expect((artwork as Artwork).elements.slice(0, before.length)).toEqual(before)
+    expect(before.map((element) => element.role)).toEqual(['body', 'detail', 'detail'])
+    expect(before.map((element) => [element.tag, element.geometry])).toEqual(beforeMark(tileOf(like)).map((element) => [element.tag, element.geometry]))
+    expect(before[0].fill).toBe(body)
+    expect((artwork as Artwork).bodyFill).toBe(body)
+  })
+
+  it.each(SIGNS_TURNED)('$id: the mark is $forms plain forms in the ink of the lines of its window, a line none thinner than 4 units and a filled form with no line, inside a room of half the tile at the most', ({ id, room, forms }) => {
+    const tile = tileOf(id)
+    const marks = marksOf(tile)
+    const ink = beforeMark(tile)[1].stroke
+    expect(marks).toHaveLength(forms)
+    expect(forms).toBeGreaterThanOrEqual(1)
+    expect(forms).toBeLessThanOrEqual(6)
+    expect(tile.elements.slice(-forms)).toEqual(marks)
+    expect(room.right - room.left).toBeLessThanOrEqual(tile.width / 2)
+    expect(room.bottom - room.top).toBeLessThanOrEqual(tile.depth / 2)
+    for (const mark of marks) {
+      expect(mark.opacity).toBe(1)
+      if (mark.stroke === null) expect(mark.fill).toBe(ink)
+      else {
+        expect(mark).toMatchObject({ fill: null, stroke: ink, lineCap: 'round', lineJoin: 'round' })
+        expect(mark.strokeWidth).toBeGreaterThanOrEqual(THINNEST)
+      }
+      const box = boxOf(pointsOf(mark))
+      const reach = mark.stroke === null ? 0 : mark.strokeWidth / 2
+      expect(box.left - reach).toBeGreaterThanOrEqual(room.left)
+      expect(box.top - reach).toBeGreaterThanOrEqual(room.top)
+      expect(box.right + reach).toBeLessThanOrEqual(room.right)
+      expect(box.bottom + reach).toBeLessThanOrEqual(room.bottom)
+    }
+  })
+
+  it.each(SIGNS_TURNED)('$id: the tile has the size of $like and of a new shape, so a laid shape keeps its size', ({ id, like }) => {
+    const [drawn, alike] = [tileOf(id), tileOf(like)]
+    expect([drawn.width, drawn.depth, drawn.height]).toEqual([alike.width, alike.depth, alike.height])
+    expect(createNode({ concept: id, theme: ICON_TILES, layerId: 'a-layer' }).size).toEqual({ width: drawn.width, depth: drawn.depth, height: drawn.height })
+  })
+
+  it.each(SIGNS_TURNED)('$id: with a fill and a mark colour of a person the body is painted in the fill, every form of the mark in the mark colour, and the lines of the window in the line of the fill', ({ id, forms }) => {
+    const painted = paintedArtwork(createNode({ concept: id, theme: ICON_TILES, layerId: 'a-layer', style: { fill: BARK, markColor: FROST } })) as Artwork
+    expect(painted.bodyFill).toBe(BARK)
+    expect(beforeMark(painted).map((element) => [element.role, element.fill, element.stroke])).toEqual([
+      ['body', BARK, tileLine(BARK)],
+      ['detail', null, tileLine(BARK)],
+      ['detail', null, tileLine(BARK)],
+    ])
+    const source = marksOf(tileOf(id))
+    expect(marksOf(painted).map((mark) => [mark.fill, mark.stroke])).toEqual(source.map((mark) => (mark.stroke === null ? [FROST, null] : [null, FROST])))
+    expect(marksOf(painted)).toHaveLength(forms)
+  })
+
+  it.each(SIGNS_TURNED)('$id: every icon set but Icon tiles and Classic shapes shows a picture of its own that holds no form of the mark', ({ id }) => {
+    const sets = shapeThemes().filter((set) => set.id !== CLASSIC_THEME && set.id !== ICON_TILES)
+    expect(sets.length).toBeGreaterThan(1)
+    const ofIconTiles = marksOf(tileOf(id)).map((mark) => mark.geometry)
+    expect(ofIconTiles.length).toBeGreaterThan(0)
+    for (const set of sets) {
+      const picture = packArtwork(`${set.id}/${id}`)
+      expect(picture, set.id).not.toBeNull()
+      for (const element of (picture as Artwork).elements) expect(ofIconTiles, set.id).not.toContainEqual(element.geometry)
+    }
+  })
+})
+
+describe('what makes the mark of a turned sign the drawing that it is', () => {
+  it('Cursor: a closed outline of six corners with a point at its top and at its foot, and one filled face of four corners: the middle of the outline and its three corners to the right', () => {
+    const [outline, face] = marksOf(tileOf('cursor'))
+    expect([outline.stroke === null, face.stroke === null]).toEqual([false, true])
+    expect(flattenElement(outline.tag, outline.geometry).map((ring) => ring.closed)).toEqual([true])
+    expect(flattenElement(face.tag, face.geometry).map((ring) => ring.closed)).toEqual([true])
+    const corners = cornersOf(outline)
+    expect(corners).toHaveLength(6)
+    const box = boxOf(corners)
+    const middle = { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 }
+    // One corner alone at the top and one alone at the foot, both over the middle: the block is seen from a corner.
+    expect(corners.filter((corner) => corner.y === box.top)).toEqual([{ x: middle.x, y: box.top }])
+    expect(corners.filter((corner) => corner.y === box.bottom)).toEqual([{ x: middle.x, y: box.bottom }])
+    const toTheRight = corners.filter((corner) => corner.x > middle.x)
+    expect(toTheRight).toHaveLength(2)
+    const faceCorners = cornersOf(face)
+    expect(faceCorners).toHaveLength(4)
+    const wanted = [...toTheRight, { x: middle.x, y: box.bottom }, middle]
+    for (const corner of wanted) expect(faceCorners.some((point) => same(point, corner)), JSON.stringify(corner)).toBe(true)
+    // The two other faces stay open: nothing of the mark is filled left of the middle or above the upper right corner.
+    expect(Math.min(...faceCorners.map((corner) => corner.x))).toBe(middle.x)
+    expect(Math.min(...faceCorners.map((corner) => corner.y))).toBe(Math.min(...toTheRight.map((corner) => corner.y)))
   })
 })

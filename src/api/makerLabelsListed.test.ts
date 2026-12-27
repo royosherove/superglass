@@ -155,6 +155,8 @@ const LISTED: readonly (readonly [typed: string, ...shapes: string[]])[] = [
   ['gcp cloud kms', 'gcp-cloud-kms', 'gcp-cloud-run', 'gcp-cloud-run-functions'],
   ['security command center', 'gcp-security-command-center', 'saved-command', 'security-scan'],
   ['gcp security command center', 'gcp-security-command-center', 'saved-command', 'security-scan'],
+  ['cloud monitoring', 'gcp-cloud-monitoring', 'cloud-session', 'monitoring'],
+  ['gcp cloud monitoring', 'gcp-cloud-monitoring', 'gcp-cloud-run', 'gcp-cloud-run-functions'],
 ]
 
 describe('a search of the catalogue for the label of a service of Azure or of Google Cloud', () => {

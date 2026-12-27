@@ -138,6 +138,17 @@ describe('an icon of draw.io’s Google Cloud set that is named by a service of 
     expect(['mxgraph.aws4.security_command_center', 'mxgraph.azure.security_command_center', 'security_command_center'].map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])
   })
 
+  it('opens as Google Cloud Monitoring by the words of its label and of its name, whatever their order, their case and the marks between them', () => {
+    expect(conceptById('gcp-cloud-monitoring')?.id).toBe('gcp-cloud-monitoring')
+    const named = ['cloud_monitoring', 'google_cloud_monitoring', 'MONITORING.cloud']
+    expect(named.map(gcp)).toEqual(named.map(() => 'gcp-cloud-monitoring'))
+  })
+
+  it('finds no shape where an icon says monitoring alone, stackdriver, cloud_logging or operations, and none for cloud_monitoring in the set of another cloud or in no set', () => {
+    expect(['monitoring', 'stackdriver', 'cloud_logging', 'operations'].map(gcp).filter((shape) => shape !== undefined)).toEqual([])
+    expect(['mxgraph.aws4.cloud_monitoring', 'mxgraph.azure.cloud_monitoring', 'cloud_monitoring'].map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])
+  })
+
   it('opens as that shape whatever the order of the words, their case and the marks between them', () => {
     expect(['Engine-App', 'SPANNER.Cloud', 'bigtable cloud', 'Cloud-Memorystore'].map(gcp)).toEqual(['gcp-app-engine', 'gcp-spanner', 'gcp-bigtable', 'gcp-memorystore'])
   })

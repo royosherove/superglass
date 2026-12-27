@@ -1,6 +1,7 @@
-import { zoneWallStrength } from '../../geometry/zoneWall'
+import { zoneTabStrength } from '../../geometry/zoneWall'
 import { mix } from '../../model/colors'
 import type { ArchDocument, Color, NodeItem } from '../../model/types'
+import { zoneStrengths } from '../../model/zoneStrengths'
 import { titleOnTab } from '../../model/zoneWords'
 import { layerOutOfFocus } from '../../store/selectors'
 import { zonesRound } from '../handles/underPointer'
@@ -29,14 +30,14 @@ function zoneOver(under: Color, zone: NodeItem, strength: number, ui: Pick<Sheet
   return mix(under, zone.style.fill, strength * (layerOutOfFocus(ui, zone.layerId) ? DIMMED_OPACITY : 1))
 }
 
-/** The floor of a zone over what lies under it: its fill at the opacity its body is drawn with, fainter while its layer is out of focus. */
+/** The floor of a zone over what lies under it: its fill as strong as its style says the floor (zoneStrengths.ts), fainter while its layer is out of focus. */
 export function floorOver(under: Color, zone: NodeItem, ui: Pick<SheetsUI, 'focusLayerIds'>): Color {
-  return zoneOver(under, zone, zone.style.opacity, ui)
+  return zoneOver(under, zone, zoneStrengths(zone.kind, zone.style).floor, ui)
 }
 
-/** The tab under the title of a zone over the floor of that zone: the zone's own colour at the strength of its wall. */
+/** The tab under the title of a zone over the floor of that zone: the zone's own colour at the strength of the plate. */
 export function tabOver(floor: Color, zone: NodeItem, ui: Pick<SheetsUI, 'focusLayerIds'>): Color {
-  return zoneOver(floor, zone, zoneWallStrength(zone.style.opacity), ui)
+  return zoneOver(floor, zone, zoneTabStrength(zone.kind, zone.style), ui)
 }
 
 /**

@@ -303,6 +303,11 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   says `corner brackets`. The other word of the table, `titleAs`, comes in by the same reader (`readZoneWord`
   behind `readFrame` and `readTitleAs`) and is laid by `layTitleAs` through `withTitleAs`; it moves no other word
   of the style, and the outline says `title on a tab`.
+  A zone whose style says `fillOpacity`, `strokeOpacity` or `labelOpacity`, each a number from 0 to 1, is answered
+  by `zoneStrengths` of `model/zoneStrengths.ts`, the one place that reads the three: the stage paints the floor as
+  strong as the first says, in the place of `opacity`, and the wall, the line, the dashes, dots or brackets and the
+  tab under the title (`zoneTabStrength` of `geometry/zoneWall.ts`) at the share that the second says, while the
+  third is kept and read by no painter yet, and a saved file draws the zone by its one opacity.
   While a selected shape is a box, a rounded box or a zone (`answersRadius`), the Design tab shows the row "Corner
   radius" after "Border", over a zone after "Dashes" (`src/ui/inspector/CornerRadiusRow.tsx`, mounted by
   `ShapeColours`): the number that

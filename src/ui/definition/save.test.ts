@@ -6,6 +6,7 @@ import { FIRST_DRAWING } from '../../definition/kept/firstDrawing'
 import { SECOND_DRAWING } from '../../definition/kept/secondDrawing'
 import { UNSEEN_LETTER, UNSEEN_PAIRS, UNSEEN_PAIRS_SAID } from '../../definition/testing'
 import { DEFINITION_FILE_END } from '../../definition/write'
+import { exportFileName } from '../../export/download'
 import { createDocument } from '../../model/defaults'
 import { catchDownloads, diskFile, installPickers, recordToasts, removePickers } from '../../persistence/testing/app'
 import type { Download } from '../../persistence/testing/app'
@@ -216,6 +217,10 @@ describe('the name of the file', () => {
 
   it('is made safe by the rule for every file the app saves where a system keeps the id for a device', () => {
     expect(definitionFileName('con')).toBe('con diagram.definition.yaml')
+  })
+
+  it('is the name that the rule of every export gives the id with the ending of a definition file', () => {
+    for (const id of ['kite-workshop', 'loft-2', 'k9', 'factory', 'con', 'k'.repeat(80)]) expect(definitionFileName(id), id).toBe(exportFileName(id, DEFINITION_FILE_END.slice(1)))
   })
 })
 

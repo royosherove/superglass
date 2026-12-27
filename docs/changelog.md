@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- A zone can say how strong its floor and its frame are, each on its own. In the file of a drawing,
+  on the style of a zone, `fillOpacity` (0 to 1) is how strong the floor is drawn, in the place of
+  `opacity`, and `strokeOpacity` (0 to 1) is the share of their strength at which the wall, the line,
+  the dashes, dots or corner brackets and the tab under the title are drawn, in the flat view and in
+  3D. 0 is no floor, or no frame; a selected zone with no frame still shows its outline. A floor
+  that runs from one colour into another stays at half strength at the least. A third word,
+  `labelOpacity`, is kept and written and not drawn yet. A copy, a paste and a copied style bring
+  the three words. No command, no row of the Design tab and no agent sets them yet: they are typed
+  into the file. A saved SVG, PDF, deck and 3D model file draw the zone as without the words. An
+  older copy of the app keeps the words and draws the zone by its one opacity. A shape that is no
+  zone keeps the words and draws nothing by them. A number outside 0 to 1 is held to that bound
+  when the file opens.
+- Google Cloud services has one more shape, thirty-three in all: Cloud Monitoring, which shows
+  metrics and alerts for everything that runs on Google Cloud, with a sign of its own: a dial.
+  In the Library type Cloud Monitoring whole, or type "/" and Google Cloud Monitoring.
+  Monitoring, monitor, metrics or alerts typed alone still finds what it found before. add-shape
+  takes the name Google Cloud Monitoring, and a draw.io icon of Google Cloud named
+  cloud_monitoring opens as that shape.
+- Cursor shows a drawing of ours that recalls its logo in the Icon tiles set: a white block seen from a
+  corner, with its right face filled. Until now it showed a pointer. The other icon sets keep their
+  own pictures. Your saved drawings are not changed: a drawing saved before opens with the new
+  picture. Where you gave Cursor a mark colour, the drawing takes it, and the line and dots at the
+  top of the window now follow the fill and no longer take the mark colour.
 - A pack can say that it brings views and rules. Put each in the pack's folder `extensions/` as
   `<id>.superglass-ext.json`, and add `"extensions": { "contract": 1 }` to `brings` in
   `superglass-pack.json`. `superglass pack check` reads up to 12 such files and prints a line for each

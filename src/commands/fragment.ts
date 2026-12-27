@@ -57,6 +57,7 @@ import { readShapePictureWords, shapePictureLanded } from '../model/pictureFill'
 import { isPrompt } from '../model/prompt'
 import { readRadiusWord } from '../model/radiusWord'
 import { animateWord, cornerWord, DOCUMENT_FORMAT, inksWord, isEmbeddedImage, parseDocument, readAccountId, readLater, readState, textPlateWord, zoneFrameWord, zoneTitleWord } from '../model/validate'
+import { ZONE_STRENGTH_BOUNDS } from '../model/zoneStrengths'
 import type { Fragment } from '../store/docStore'
 
 /**
@@ -342,6 +343,10 @@ function nodeStyle(raw: unknown): Partial<NodeStyle> {
     prompt: isPrompt(raw.prompt) ? raw.prompt : undefined,
     // The inks of that label: the word goes with the copy where a file would take it, and as a file would read it.
     inks: inks.ok ? inks.value : undefined,
+    // The strengths of a zone: each goes with the copy within the bounds that a file holds it to, a nought too.
+    fillOpacity: finite(raw.fillOpacity, ZONE_STRENGTH_BOUNDS.least, ZONE_STRENGTH_BOUNDS.most),
+    labelOpacity: finite(raw.labelOpacity, ZONE_STRENGTH_BOUNDS.least, ZONE_STRENGTH_BOUNDS.most),
+    strokeOpacity: finite(raw.strokeOpacity, ZONE_STRENGTH_BOUNDS.least, ZONE_STRENGTH_BOUNDS.most),
   })
 }
 

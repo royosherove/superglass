@@ -230,4 +230,9 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['path', { d: 'M8 21v-8H3V3h2v5h6V3h2v5h6V3h2v10h-5v8' }],
     ['path', { d: 'M4 21h16' }],
   ],
+  // A dial: half a circle that stands closed on its flat foot, and one needle from the middle of the foot that leans to the upper right: one reading, taken at a glance.
+  'custom:dial': [
+    ['path', { d: 'M2 17a10 10 0 0 1 20 0Z' }],
+    ['path', { d: 'M12 17l3.4-4.9' }],
+  ],
 }

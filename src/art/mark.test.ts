@@ -40,8 +40,8 @@ describe('which pictures have a mark', () => {
     const byBeginning = CONCEPTS.filter((concept) => concept.id.startsWith('abstract-') || concept.id.startsWith('open-factory-') || (concept.id.startsWith('net-') && concept.kind !== 'zone') || concept.id.startsWith('programs-') || concept.id.startsWith('data-parts-') || concept.id.startsWith('identity-parts-') || (ofDataPlatforms.has(concept.id) && !concept.plain && concept.kind !== 'zone')).map((concept) => concept.id)
     const made = [...byBeginning, 'gauge', 'metric', 'counter', 'rate', 'threshold', 'jira', 'linear', 'notion', 'e2b', 'grok-bot', 'meta-muse'].map((id) => `${id}: 1`)
     // Claude Code's sign says it is the mark (Claude Platform is that picture): the keys under the screen stay the tile's.
-    // So do the signs of Gemini CLI, ChatGPT Desktop and VS Code with Copilot: the keys, and the line and the three dots at the head of a window, stay the tile's.
-    expect([...linesApart].sort()).toEqual([...made, 'chatgpt-desktop: 2', 'claude-code: 1', 'claude-platform: 1', 'ephemeral-agent: 2', 'gemini-cli: 1', 'preview-environment: 2', 'service-twin: 1', 'vscode-copilot: 2'].sort())
+    // So do the signs of Gemini CLI, ChatGPT Desktop, VS Code with Copilot and Cursor: the keys, and the line and the three dots at the head of a window, stay the tile's.
+    expect([...linesApart].sort()).toEqual([...made, 'chatgpt-desktop: 2', 'claude-code: 1', 'claude-platform: 1', 'cursor: 2', 'ephemeral-agent: 2', 'gemini-cli: 1', 'preview-environment: 2', 'service-twin: 1', 'vscode-copilot: 2'].sort())
   })
 
   it('the Ephemeral agent, first on the rail of AI factory: its hourglass is the mark, on the dark plate', () => {
@@ -217,6 +217,7 @@ describe('the plates under a mark', () => {
     // The sign says it is the mark and stands on the window itself, which has no plate.
     'chatgpt-desktop': ['#ffffff', 1, 0, 0],
     'vscode-copilot': ['#ffffff', 1, 0, 0],
+    cursor: ['#ffffff', 2, 0, 0],
     // The head is beside the mark, not under it.
     developer: ['#ffffff', 1, 0, 0],
     user: ['#ffffff', 1, 0, 0],

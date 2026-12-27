@@ -1370,6 +1370,14 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: '"kms" is the last word of the label of the shape Cloud KMS of Google Cloud and the whole label of the Key Management Service of AWS, which was the first row that could run for that word before the shape came, in Basic too under a command that waits for a selection: that row is the first that can run again and the shape stands right under it, and "cloud kms" leads with Cloud KMS.',
   },
   {
+    aside: 'insert.concept.gcp-cloud-monitoring',
+    for: 'insert.concept.gcp-memorystore',
+    when: 'whether or not the other can run',
+    upTo: ['google cloud m'],
+    inBasicToo: true,
+    why: '"google cloud m" begins a word of the name of Google Cloud Memorystore, which led for those letters before the shape Cloud Monitoring of Google Cloud came, in Basic too, and it begins a word of the name of that shape. The older shape keeps its row while the letters fit both names and the new one stands right under it; from "google cloud mo" on, Cloud Monitoring leads.',
+  },
+  {
     aside: 'insert.concept.ingestion-job',
     for: 'insert.concept.aws-res-redshift-streaming-ingestion',
     when: 'whether or not the other can run',

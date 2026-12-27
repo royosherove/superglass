@@ -1,20 +1,14 @@
-import { quoted } from '../../api/labelSaid'
+import { definitionFileOf } from '../../api/definitionFile'
 import type { DefinitionMap } from '../../definition/map'
-import { writeDefinition } from '../../definition/write'
-import { inReadingOrder } from '../../factory/engine/readingOrder'
 import { flattenToRoot } from '../../model/diagrams'
 import type { ArchDocument, ID } from '../../model/types'
 
 /**
- * THE ONE ASKING of the writer of a definition file by the app. The save and the panel both come here, so the
- * sentences under the rows of a slot are those that a save of the same drawing says.
+ * The asking of the writer of a definition file by the app: the one that every way out of the app reads. The
+ * save and the panel both come here, so the sentences under the rows of a slot are those that a save of the same
+ * drawing says.
  */
-
-/**
- * The definition file of the drawing as it stands: written from its main diagram, whichever diagram is open. A
- * word of the drawing is said in quotes, and the shapes are read in reading order.
- */
-export const writtenNow = (doc: ArchDocument, map: DefinitionMap): ReturnType<typeof writeDefinition> => writeDefinition(flattenToRoot(doc), map, { say: quoted, inReadingOrder })
+export const writtenNow = definitionFileOf
 
 /** The sentences of what the file leaves out, each with the slot that it is about. */
 type LeftOut = readonly (readonly [about: ID | null, sentence: string])[]

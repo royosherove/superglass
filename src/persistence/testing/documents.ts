@@ -398,6 +398,9 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         corner: 'cut',
         frame: 'brackets',
         titleAs: 'tab',
+        fillOpacity: 0.25,
+        labelOpacity: 0.75,
+        strokeOpacity: 0,
       },
       concept: 'service',
       sim: { role: 'source', rate: 2, delay: 0, routing: 'roundRobin' },
@@ -445,6 +448,9 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         corner: 'cut',
         frame: 'brackets',
         titleAs: 'tab',
+        fillOpacity: 0.6,
+        labelOpacity: 0.4,
+        strokeOpacity: 1,
       },
       concept: 'database',
       sim: { role: 'sink', rate: 0, delay: 1.5, routing: 'all' },
@@ -493,6 +499,9 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
         corner: 'cut',
         frame: 'brackets',
         titleAs: 'tab',
+        fillOpacity: 1,
+        labelOpacity: 0,
+        strokeOpacity: 0.5,
       },
       concept: 'always-on-agent',
       sim: { role: 'process', rate: 3, delay: 0.1, routing: 'random' },
@@ -630,6 +639,9 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             corner: 'cut',
             frame: 'brackets',
             titleAs: 'tab',
+            fillOpacity: 0,
+            labelOpacity: 1,
+            strokeOpacity: 0.3,
           },
           concept: 'queue',
           sim: { role: 'process', rate: 4, delay: 0.25, routing: 'random' },
@@ -678,6 +690,9 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             corner: 'Snip-3a',
             frame: 'Posts-2b',
             titleAs: 'Flag-2b',
+            fillOpacity: 0.05,
+            labelOpacity: 0.9,
+            strokeOpacity: 0.75,
           },
           concept: 'cache',
           sim: { role: 'auto', rate: 1.5, delay: 2, routing: 'all' },
@@ -726,6 +741,9 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             corner: 'cut',
             frame: 'brackets',
             titleAs: 'tab',
+            fillOpacity: 0.5,
+            labelOpacity: 0.5,
+            strokeOpacity: 0.5,
           },
           concept: 'unit-tests',
           sim: { role: 'sink', rate: 0.5, delay: 4, routing: 'all' },
@@ -814,6 +832,9 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             corner: 'cut',
             frame: 'brackets',
             titleAs: 'tab',
+            fillOpacity: 0.8,
+            labelOpacity: 0.2,
+            strokeOpacity: 0.1,
           },
           concept: 'user',
           sim: { role: 'source', rate: 0.2, delay: 5, routing: 'roundRobin' },
@@ -1524,7 +1545,7 @@ export function problems(doc: ArchDocument): string[] {
           check(num(node.size.width, 1, 1e5) && num(node.size.depth, 1, 1e5) && num(node.size.height, 0, 1e5), `${w} size values`)
         }
         check(num(node.rotation, -1e6, 1e6), `${w} rotation`)
-        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['dash', 'markColor', 'font', 'iconMode', 'glow', ...Object.values(SHAPE_DRAWN), 'picture', 'pictureTile', 'fillFrom', 'fillTo', 'fillDirection', 'labelMode', 'radius', 'corner', 'frame', 'titleAs', 'prompt', 'inks'], true)) {
+        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['dash', 'markColor', 'font', 'iconMode', 'glow', ...Object.values(SHAPE_DRAWN), 'picture', 'pictureTile', 'fillFrom', 'fillTo', 'fillDirection', 'labelMode', 'radius', 'corner', 'frame', 'titleAs', 'prompt', 'inks', 'fillOpacity', 'labelOpacity', 'strokeOpacity'], true)) {
           const s = node.style
           if ('fillFrom' in s || 'fillTo' in s) check(hex(s.fillFrom) && hex(s.fillTo), `${w} two colours of a fill that runs`)
           if ('fillDirection' in s) check('fillFrom' in s && typeof s.fillDirection === 'string' && s.fillDirection !== 'down' && THEME_ID.test(s.fillDirection) && !(s.fillDirection in Object.prototype), `${w} direction of a fill that runs`)
@@ -1544,6 +1565,7 @@ export function problems(doc: ArchDocument): string[] {
           if ('titleAs' in s) check(typeof s.titleAs === 'string' && THEME_ID.test(s.titleAs) && !(s.titleAs in Object.prototype), `${w} word for the title of a zone`)
           if ('prompt' in s) check(typeof s.prompt === 'string' && PROMPT.test(s.prompt), `${w} prompt`)
           if ('inks' in s) check(typeof s.inks === 'string' && THEME_ID.test(s.inks) && !(s.inks in Object.prototype), `${w} word for the inks of its label`)
+          for (const word of ['fillOpacity', 'labelOpacity', 'strokeOpacity'] as const) if (word in s) check(num(s[word], 0, 1), `${w} ${word}`)
           const kept = s as Record<string, unknown>
           // A shape that a shape theme draws holds no colour from before the look, and only a zone holds a wash.
           const colours = !('concept' in node) && node.kind !== 'art'

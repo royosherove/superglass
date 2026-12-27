@@ -121,6 +121,12 @@ export interface NodeStyle {
   frame?: string
   /** How a zone lays its title (./zoneWords.ts). `tab`: on a plate in its north-west corner. Absent: in the corner, with no plate. Another word is kept as written and lays the title in the corner. Answered for a zone; any other shape keeps the word. */
   titleAs?: string
+  /** How strong the floor of a zone is drawn, from 0 to 1, in the place of `opacity` (./zoneStrengths.ts). 0: no floor. Absent: as strong as `opacity` says. Answered for a zone; any other shape keeps the word. */
+  fillOpacity?: number
+  /** The share, from 0 to 1, of its strength at which the frame of a zone is drawn: its wall, its line, its dashes, dots or brackets and the tab under its title (./zoneStrengths.ts). 0: no frame. Absent: the whole. Answered for a zone; any other shape keeps the word. */
+  strokeOpacity?: number
+  /** The share, from 0 to 1, of its strength at which the title of a zone is drawn (./zoneStrengths.ts). Absent: the whole. Kept by every shape; no painter reads it yet. */
+  labelOpacity?: number
 }
 
 /**

@@ -24,6 +24,10 @@ export interface NodeBodyProps {
   fillOpacity: number
   /** The shape's own opacity, undimmed: a zone's wash, which the strength of its wall follows (zoneWall.ts). */
   wash: number
+  /** How strong the floor of a zone is as its style says it, undimmed (zoneStrengths.ts): what its dashes are read against. */
+  floor: number
+  /** The share of its strength at which the frame of a zone is drawn (zoneStrengths.ts): its wall, its line and its dashes, dots or brackets. The whole for every other shape. */
+  frameShare: number
   /** The shape's border colour: used for the border and for details such as a database's bands. */
   stroke: Color
   /** Border width in world units, as seen from above. 0 means no border. */
@@ -73,7 +77,7 @@ const AS_THE_CORNERS: Color = '#ffffff'
  * the run, and are as faint as the zone.
  */
 export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
-  const { kind, size, radius, fill, run, fillOpacity, wash, stroke, strokeWidth, frame, canvas, highlight, floorOnly = false, bandAsFill = false, inkOpacity, shadow, pulse, rank = 0 } = props
+  const { kind, size, radius, fill, run, fillOpacity, wash, floor, frameShare, stroke, strokeWidth, frame, canvas, highlight, floorOnly = false, bandAsFill = false, inkOpacity, shadow, pulse, rank = 0 } = props
   const { width, depth, height } = size
   const walls = useZoneWallsInUse()
   const built = floorOnly ? NO_ZONE_WALLS : walls
@@ -110,13 +114,13 @@ export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
   // With walls not shown the line of a zone in dashes or brackets lies ON its slab, where a solid one's is a part of the slab's surface: it is drawn a step nearer.
   const lineLaidOn = kind === 'zone' && !wall && frame !== undefined
   // A walled zone that draws dashes or brackets has them where the wall would be: painted as its line, not as a wall.
-  const dashes = useMemo(() => (isWalled(kind, walls) && frame ? zoneDashPaint(fill, wash, canvas) : null), [kind, walls, frame, fill, wash, canvas])
-  const trimStrength = dashes?.strength ?? wall?.strength ?? 1
+  const dashes = useMemo(() => (isWalled(kind, walls) && frame ? zoneDashPaint(fill, floor, canvas) : null), [kind, walls, frame, fill, floor, canvas])
+  const trimStrength = (dashes?.strength ?? wall?.strength ?? 1) * frameShare
   usePresencePaint((shown, marks) => {
     paintOpacity(fillMaterial.current, fillOpacity * shown)
     // A border in the hover or the selection colour is one of the shape's marks: it stays as strong as it is
-    // on any shape, also on one that has stepped back for what is lit.
-    paintOpacity(rimMaterial.current, bandAsFill ? fillOpacity * shown : line.strength * inkOpacity * (highlight ? marks : shown))
+    // on any shape, also on one that has stepped back for what is lit, and on a zone whose frame is drawn at a share.
+    paintOpacity(rimMaterial.current, bandAsFill ? fillOpacity * shown : line.strength * inkOpacity * (highlight ? marks : shown * frameShare))
     paintOpacity(trimMaterial.current, trimStrength * inkOpacity * shown)
     // A shape that has stepped back is faint for the moment like any other: its shadow goes with it.
     const casts = castsShadow && shown > SHADOW_PRESENCE

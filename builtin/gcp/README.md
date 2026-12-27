@@ -7,9 +7,9 @@ Google Cloud's services as shapes drawn by Superglass: code, data, tasks, schedu
 **How the shapes go together.** A request comes through Cloud DNS, Cloud Load Balancing and Cloud CDN to Cloud Run, Kubernetes Engine or Compute Engine. The
 code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. BigQuery holds data for reports.
 
-- Pack `gcp`: 32 shapes, in the categories Triggers (`superglass catalogue --group Triggers`), Workflows (`--group Workflows`), Environments
-  (`--group Environments`), Access and safety (`--group "Access and safety"`), Flow (`--group Flow`) and Architecture (`--group Architecture`). `--group` lists
-  a whole category, from every pack.
+- Pack `gcp`: 33 shapes, in the categories Triggers (`superglass catalogue --group Triggers`), Workflows (`--group Workflows`), CI/CD (`--group CI/CD`),
+  Environments (`--group Environments`), Access and safety (`--group "Access and safety"`), Flow (`--group Flow`) and Architecture (`--group Architecture`).
+  `--group` lists a whole category, from every pack.
 - In the simple UI: the button "Shape…", under Google Cloud services.
 - In the advanced UI: the Library, under Google Cloud services.
 - From a terminal: `superglass catalogue --pack gcp` prints this page.
@@ -24,12 +24,12 @@ code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. 
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
 - A trigger here usually goes with: Agent (`agent`), Guardrail (`guardrail`).
 - Packs with shapes of the same categories: [Abstract bindings](../abstract/README.md), [Access and safety](../access-and-safety/README.md),
-  [Architecture](../architecture/README.md), [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md),
-  [Cloudflare services](../cloudflare/README.md), [Data parts](../data-parts/README.md), [Data platforms](../data-platforms/README.md),
-  [Environments](../environments/README.md), [Flow](../flow/README.md), [Identity parts](../identity-parts/README.md),
-  [Incident response](../incident/README.md), [Network](../network/README.md), [Open Factory Spec](../open-factory/README.md),
-  [Files and programs](../programs/README.md), [Text blocks](../text-blocks/README.md), [Threat modelling](../threat/README.md),
-  [Triggers](../triggers/README.md), [Workflows](../workflows/README.md).
+  [Architecture](../architecture/README.md), [Azure services](../azure/README.md), [C4 model](../c4/README.md), [CI/CD](../ci-cd/README.md),
+  [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md), [Data parts](../data-parts/README.md),
+  [Data platforms](../data-platforms/README.md), [Environments](../environments/README.md), [Flow](../flow/README.md),
+  [Identity parts](../identity-parts/README.md), [Incident response](../incident/README.md), [Network](../network/README.md),
+  [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md), [Text blocks](../text-blocks/README.md),
+  [Threat modelling](../threat/README.md), [Triggers](../triggers/README.md), [Workflows](../workflows/README.md).
 - A pack of your own: [Packs](../../docs/api.md#packs).
 - All packs: [The packs](../README.md#the-packs).
 
@@ -99,6 +99,8 @@ code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. 
   - Outline: cylinder. Category: Access and safety. Label: Cloud KMS. Also found by: gcp.
 - **Google Cloud Security Command Center** (`gcp-security-command-center`): Checks the security of everything that runs on Google Cloud.
   - Outline: box. Category: Access and safety. Label: Security Command Center. Also found by: gcp.
+- **Google Cloud Monitoring** (`gcp-cloud-monitoring`): Metrics and alerts for everything that runs on Google Cloud.
+  - Outline: box. Category: CI/CD. Label: Cloud Monitoring. Also found by: gcp.
 
 Google Cloud and the names of its services are trademarks of Google. The shapes in this pack are Superglass's own drawings, not Google's icons. Superglass is
 not affiliated with Google or endorsed by it.

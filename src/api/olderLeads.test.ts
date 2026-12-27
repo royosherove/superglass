@@ -187,6 +187,43 @@ const LED_BEFORE_SECRET_MANAGER: readonly (readonly [typed: string, first: strin
 ]
 
 /**
+ * Typings that say a word of Google Cloud Monitoring or of its hint, or stand on the way to its label or its name, each with the shape that the search
+ * listed first before that shape came.
+ */
+const LED_BEFORE_CLOUD_MONITORING: readonly (readonly [typed: string, first: string])[] = [
+  ['monitoring', 'monitoring'],
+  ['MONITORING', 'monitoring'],
+  ['monitor', 'monitor'],
+  ['mon', 'monitor'],
+  ['moni', 'monitor'],
+  ['monit', 'monitor'],
+  ['monitori', 'monitoring'],
+  ['cloud m', 'computer'],
+  ['cloud mo', 'kiro-mobile'],
+  ['google cloud m', 'gcp-compute-engine'],
+  ['google cloud mo', 'gcp-memorystore'],
+  ['gcp m', 'gcp-compute-engine'],
+  ['metrics', 'monitoring'],
+  ['dashboards', 'aws-quick'],
+  ['alerts', 'aws-chatbot'],
+  ['observability', 'monitoring'],
+  ['logs', 'monitoring'],
+  ['cloudwatch', 'aws-cloudwatch'],
+  ['azure monitor', 'azure-monitor'],
+  ['metric', 'metric'],
+  ['dashboard', 'dashboard'],
+  ['alert', 'aws-chatbot'],
+  ['and', 'handoff'],
+  ['for', 'kiro-vscode'],
+  ['everything', 'inbox'],
+  ['that', 'chief-of-staff'],
+  ['runs', 'always-on-agent'],
+  ['on', 'always-on-agent'],
+  ['google', 'gcp-cloud-run'],
+  ['cloud', 'cloud-session'],
+]
+
+/**
  * Typings that say a word of Google Cloud Security Command Center or of its hint, or stand on the way to its label or its name, each with the shape that
  * the search listed first before that shape came.
  */
@@ -308,6 +345,23 @@ describe('a search of the catalogue that finds a shape of a maker that came late
   it('leads with Google Cloud Security Command Center for a typing on the way to its label or its name where no other shape holds every word', () => {
     const typed = ['security command', 'security command c', 'command center', 'cloud security command center', 'google cloud secu', 'google cloud security', 'gcp security', 'gcp security command center']
     expect(typed.map((onTheWay) => firstTwo(onTheWay)[0])).toEqual(typed.map(() => 'gcp-security-command-center'))
+  })
+
+  it('leads with Google Cloud Monitoring where its whole label or its whole name is typed, in small letters and in capitals', () => {
+    const typed = ['cloud monitoring', 'CLOUD MONITORING', 'Cloud Monitoring', 'google cloud monitoring', 'GOOGLE CLOUD MONITORING']
+    expect(typed.map((whole) => firstTwo(whole)[0])).toEqual(typed.map(() => 'gcp-cloud-monitoring'))
+    expect(firstTwo('cloud monitoring')).toEqual(['gcp-cloud-monitoring', 'cloud-session'])
+  })
+
+  it('leaves every shorter typing where another shape led with the shape that led before Google Cloud Monitoring came: monitoring typed alone lists Monitoring first and the new shape under it', () => {
+    expect(LED_BEFORE_CLOUD_MONITORING.map(([typed]) => [typed, firstTwo(typed)[0]])).toEqual(LED_BEFORE_CLOUD_MONITORING)
+    expect(firstTwo('monitoring')).toEqual(['monitoring', 'gcp-cloud-monitoring'])
+    expect(firstTwo('monitor')).toEqual(['monitor', 'monitoring'])
+  })
+
+  it('leads with Google Cloud Monitoring for a typing on the way to its label or its name where no other shape holds every word', () => {
+    const typed = ['cloud mon', 'cloud monitor', 'google cloud mon', 'google cloud monitor', 'gcp monitoring', 'gcp cloud monitoring']
+    expect(typed.map((onTheWay) => firstTwo(onTheWay)[0])).toEqual(typed.map(() => 'gcp-cloud-monitoring'))
   })
 
   it('leads with a shape of that set where the typing names its maker, and with no shape of another maker that bears the same label', () => {

@@ -411,7 +411,7 @@ export const LATER_SETS: readonly ReadonlySet<string>[] = [
   'gcp-app-engine', // the second set of Google Cloud services
   'azure-entra-id', // the fourth set of Azure services: identity, monitoring and AI
   'gcp-cloud-tasks', // the third set of Google Cloud services: tasks, schedules, steps and APIs
-  'gcp-cloud-armor', // its fourth set: what guards the way in, a line of your own to the cloud, a locked line between networks, where secrets are kept, where keys are made and kept and where the security findings of a cloud are gathered
+  'gcp-cloud-armor', // its fourth set: what guards the way in, a line of your own to the cloud, a locked line between networks, where secrets are kept, where keys are made and kept, where the security findings of a cloud are gathered and where its metrics and alerts are shown
 ].map((first) => setThatBeginsWith(first))
 /** Whether a shape came after the set at this place: such a shape is left out of what stood before that set came. */
 export const cameAfterSet = (at: number) => (shape: string): boolean => LATER_SETS.slice(at + 1).some((set) => set.has(shape))
@@ -482,6 +482,8 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     // “google cloud k” is on the way to the name Google Cloud KMS and leads to that shape, where Google Cloud Tasks led.
     'gcp-cloud-tasks': ['google cloud k'],
     'gcp-compute-engine': ['google cloud m'],
+    // “google cloud mo” is on the way to the name Google Cloud Monitoring and leads to that shape, where Google Cloud Memorystore led.
+    'gcp-memorystore': ['google cloud mo'],
     // “google cloud se” is on the way to the name Google Cloud Secret Manager and leads to that shape, where Google Cloud Pub/Sub led.
     'gcp-pubsub': ['google cloud me', 'google cloud se'],
     // The fourth set of Azure services: each of these is on the way to the name of one of its shapes. “azure m” led to Azure API Management, then to Azure

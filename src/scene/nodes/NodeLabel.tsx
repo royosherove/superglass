@@ -8,7 +8,7 @@ import type { DocFile } from '../../files/table'
 import { sankeyLaid } from '../../geometry/sankeyLaid'
 import { ZONE_TAB } from '../../geometry/zoneTab'
 import type { ZoneTab } from '../../geometry/zoneTab'
-import { zoneWallStrength } from '../../geometry/zoneWall'
+import { zoneTabStrength } from '../../geometry/zoneWall'
 import { asColorRanges, labelInks } from '../../look/labelInks'
 import type { LabelPlacement } from '../../model/defaults'
 import { cornerDrawn, radiusDrawn } from '../../model/radiusWord'
@@ -560,13 +560,13 @@ const tabPlace = (size: Size3): [number, number, number] => [0, size.height + LA
 
 /**
  * The tab that the lying title of a zone lies on: a flat plate in the corner of the floor, in the zone's own
- * colour at the strength of its wall, see-through and never writing depth as the wall is. It lies between the
+ * colour at the strength of its wall and at the share of its frame, see-through and never writing depth as the wall is. It lies between the
  * floor and the words, leaves the pointer to the zone, and fades with the name where the name is handed over.
  * Where the one rule of the plate answers none nothing is drawn, and the title is as it is with no word.
  */
 function TabUnderTitle(props: NodeLabelProps & { maxWidth: number }) {
-  const { size, style, fill, opacity, maxWidth } = props
-  const geometry = useTabPiece(props, maxWidth, zoneWallStrength(style.opacity))
+  const { kind, size, style, fill, opacity, maxWidth } = props
+  const geometry = useTabPiece(props, maxWidth, zoneTabStrength(kind, style))
   const material = useRef<MeshStandardMaterial>(null)
   // As much as the name: blended at every strength, so the material is see-through and writes no depth for good.
   usePresencePaint((presence) => {

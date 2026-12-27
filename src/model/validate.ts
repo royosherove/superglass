@@ -84,6 +84,7 @@ import type { FieldReader } from './phases'
 import { PICTURE_TILE, PICTURE_WORDS } from './pictureFill'
 import { isPrompt, PROMPT_IS } from './prompt'
 import { RADIUS_BOUNDS } from './radiusWord'
+import { ZONE_STRENGTH_BOUNDS, ZONE_STRENGTH_WORDS } from './zoneStrengths'
 import { BRACKETS, TAB } from './zoneWords'
 import { framesNamed, isAmount, isBandBow, isSankeyUnit, isSankeyWord, readSankeys, SANKEY_LIMITS, sankeyHandOf, sankeysMadeTrue, shapesNamed } from './sankey'
 import type { SankeyRepair } from './sankey'
@@ -1729,6 +1730,11 @@ function buildNode(
   if (frame !== undefined) node.style.frame = frame
   const titleAs = style?.optional('titleAs', zoneTitleWord)
   if (titleAs !== undefined) node.style.titleAs = titleAs
+  // A strength of 0 is a word, no floor or no frame: the style keeps it.
+  for (const word of ZONE_STRENGTH_WORDS) {
+    const strength = style?.optional(word, number(ZONE_STRENGTH_BOUNDS.least, ZONE_STRENGTH_BOUNDS.most))
+    if (strength !== undefined) node.style[word] = strength
+  }
   // A solid outline is no dash: the style then has no such property.
   const dash = style?.optional('dash', choice(DASHES))
   if (dash !== undefined && dash !== 'solid') node.style.dash = dash
@@ -5053,7 +5059,7 @@ const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoo
 const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'labelAs', 'pictures', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
 const VEC2_KEYS = keysOf<Vec2>()(['x', 'z'])
 const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
-export const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn', 'picture', 'pictureTile', 'fillDirection', 'fillFrom', 'fillTo', 'labelMode', 'radius', 'corner', 'frame', 'titleAs', 'prompt', 'inks'])
+export const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn', 'picture', 'pictureTile', 'fillDirection', 'fillFrom', 'fillTo', 'labelMode', 'radius', 'corner', 'frame', 'titleAs', 'prompt', 'inks', 'fillOpacity', 'labelOpacity', 'strokeOpacity'])
 const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
 const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'means', 'style', 'headsSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back', 'bow'])

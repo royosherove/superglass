@@ -69,7 +69,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   and custom agents.
 - [Flow](flow/README.md) (`flow`, 8 shapes): Shapes for any process: steps by people, systems, automation or an AI agent, a decision, a result and a linked
   diagram.
-- [Google Cloud services](gcp/README.md) (`gcp`, 32 shapes): Google Cloud's services as shapes drawn by Superglass: code, data, tasks, schedules, steps and what
+- [Google Cloud services](gcp/README.md) (`gcp`, 33 shapes): Google Cloud's services as shapes drawn by Superglass: code, data, tasks, schedules, steps and what
   stands in front.
 - [Harnesses](harnesses/README.md) (`harnesses`, 13 shapes): The programs that an agent runs in: named products for the terminal, the desktop and the editor,
   and general ones.
@@ -137,8 +137,8 @@ Google Cloud and the names of its services are trademarks of Google. The shapes 
 not affiliated with Google or endorsed by it.
 
 Claude Code and the other product names and logos belong to their owners. The shapes in this pack are Superglass's own drawings, not the makers' logo files; the
-pictures of Claude Code, Gemini CLI, ChatGPT Desktop and VS Code with Copilot recall the logos so that you can tell the products. Superglass is not affiliated
-with the makers or endorsed by them. To use a logo that you have the right to use: Insert, From a file.
+pictures of Claude Code, Gemini CLI, ChatGPT Desktop, VS Code with Copilot and Cursor recall the logos so that you can tell the products. Superglass is not
+affiliated with the makers or endorsed by them. To use a logo that you have the right to use: Insert, From a file.
 
 Claude Platform and the other product names and logos belong to their owners. The picture of Claude Platform is Superglass's own drawing, not the maker's logo
 file; it recalls the logo so that you can tell the product. Superglass is not affiliated with the makers or endorsed by them. To use a logo that you have the

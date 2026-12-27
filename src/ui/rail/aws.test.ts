@@ -566,13 +566,67 @@ describe('Google Cloud Security Command Center in the Library, beside the servic
   })
 })
 
+/**
+ * Typings on the way to the label and to the name of Google Cloud Monitoring, and typings that say a word of it or of its hint, each with the shape
+ * that the Library lit before that shape came.
+ */
+const LIT_BEFORE_CLOUD_MONITORING: readonly (readonly [typed: string, lit: string])[] = [
+  ['monitoring', 'monitoring'],
+  ['MONITORING', 'monitoring'],
+  ['monitor', 'monitor'],
+  ['mon', 'monitor'],
+  ['moni', 'monitor'],
+  ['monit', 'monitor'],
+  ['monitori', 'monitoring'],
+  ['cloud m', 'computer'],
+  ['cloud mo', 'model'],
+  ['google cloud m', 'gcp-memorystore'],
+  ['google cloud mo', 'gcp-filestore'],
+  ['gcp m', 'gcp-memorystore'],
+  ['metrics', 'monitoring'],
+  ['dashboards', 'monitoring'],
+  ['alerts', 'monitoring'],
+  ['observability', 'traces'],
+  ['logs', 'traces'],
+  ['cloudwatch', 'aws-cloudwatch'],
+  ['azure monitor', 'azure-monitor'],
+  ['metric', 'metric'],
+  ['dashboard', 'dashboard'],
+  ['alert', 'alarm'],
+  ['and', 'threat-and'],
+  ['for', 'open-factory-foreman'],
+  ['everything', 'inbox'],
+  ['that', 'chief-of-staff'],
+  ['runs', 'chief-of-staff'],
+  ['on', 'on-call'],
+  ['google', 'gemini-cli'],
+  ['cloud', 'cloud-session'],
+]
+
+describe('Google Cloud Monitoring in the Library, beside the services of AWS', () => {
+  it('is lit where its whole label or its whole name is typed, in small letters and in capitals', () => {
+    const typed = ['cloud monitoring', 'CLOUD MONITORING', 'Cloud Monitoring', 'google cloud monitoring', 'GOOGLE CLOUD MONITORING']
+    expect(typed.map(inLibrary)).toEqual(typed.map(() => 'gcp-cloud-monitoring'))
+  })
+
+  it('leaves every shorter typing with the shape that was lit before it came: monitoring, monitor, metrics, dashboards and alerts typed alone light what they lit', () => {
+    expect(LIT_BEFORE_CLOUD_MONITORING.map(([typed]) => [typed, inLibrary(typed)])).toEqual(LIT_BEFORE_CLOUD_MONITORING)
+  })
+
+  it('is lit for a typing that found no shape before it came', () => {
+    const typed = ['cloud mon', 'cloud monitor', 'google cloud mon', 'google cloud monitor', 'gcp monitoring', 'gcp cloud monitoring']
+    expect(typed.map(inLibrary)).toEqual(typed.map(() => 'gcp-cloud-monitoring'))
+  })
+})
+
 /** Every beginning of a text, in small letters and without a blank at its end, each once. */
 const beginningsOf = (text: string): string[] => [...new Set([...text].map((_letter, at) => text.slice(0, at + 1).toLowerCase().trim()))]
 
 describe('a shape that leads only for its whole name or label', () => {
-  it('is Google Cloud Secret Manager, Google Cloud KMS or Google Cloud Security Command Center, and is the first neither in the Library nor in the search of the catalogue where the Library finds another shape that is not passed over for what was typed', () => {
+  it('is Google Cloud Secret Manager, Google Cloud KMS, Google Cloud Security Command Center or Google Cloud Monitoring, and is the first neither in the Library nor in the search of the catalogue where the Library finds another shape that is not passed over for what was typed', () => {
     const held = catalogue.filter((entry) => leadsOnlyTypedOut(entry.id))
-    expect(held.map((entry) => entry.id)).toEqual(['gcp-secret-manager', 'gcp-cloud-kms', 'gcp-security-command-center'])
+    // In the order of the Library: the family CI/CD, which holds Google Cloud Monitoring, is listed before Access and safety, which holds the other three.
+    expect(held.map((entry) => entry.id)).toEqual(['gcp-cloud-monitoring', 'gcp-secret-manager', 'gcp-cloud-kms', 'gcp-security-command-center'])
     for (const entry of held) {
       const label = conceptById(entry.id)?.label ?? ''
       const whole = [entry.name, label].map((said) => said.toLowerCase())

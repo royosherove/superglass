@@ -3,6 +3,8 @@ import { contrast, inkFor, mix } from '../model/colors'
 import { DEFAULT_NODE_STYLE, KINDS } from '../model/defaults'
 import { pushed } from '../model/sankeyColours'
 import type { Color, ShapeDash, ShapeKind, Size3, Vec2 } from '../model/types'
+import { zoneStrengths } from '../model/zoneStrengths'
+import type { SaysZoneStrengths } from '../model/zoneStrengths'
 import type { ZoneFrame } from '../model/zoneWords'
 import { pointInOutline } from './outline'
 import type { BodyPart } from './shapes3d'
@@ -320,6 +322,14 @@ export function zoneFrameDrawn(size: Size3, lineWidth: number, walls = ZONE_WALL
 export function zoneWallStrength(wash: number): number {
   const kindsWash = KINDS.zone.style.opacity ?? DEFAULT_NODE_STYLE.opacity
   return Math.min(ZONE_WALL.faceMost, ZONE_WALL.face + Math.max(0, wash - kindsWash))
+}
+
+/**
+ * The strength of the tab under the title of a zone: the plate follows what the wall follows, so it is as strong
+ * as the wall of the zone's wash, at the share that its style says for its frame (zoneStrengths.ts).
+ */
+export function zoneTabStrength(kind: ShapeKind, style: SaysZoneStrengths): number {
+  return zoneWallStrength(style.opacity) * zoneStrengths(kind, style).frame
 }
 
 /** What the dashes of a walled zone are painted with. */

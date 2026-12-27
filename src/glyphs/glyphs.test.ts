@@ -162,6 +162,25 @@ describe('glyphs', () => {
     expect([Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]).toEqual([18, 18])
   })
 
+  it('draws a sign of its own for one reading taken at a glance: a dial, half a circle that stands closed on its flat foot, with one needle from the middle of the foot that leans to the upper right', () => {
+    expect(hasGlyph('custom:dial')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:dial']
+    const [face, needle] = nodes
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path'])
+    expect([face[1].d, needle[1].d]).toEqual(['M2 17a10 10 0 0 1 20 0Z', 'M12 17l3.4-4.9'])
+    // Each drawer sets one stroke for every sign: no element of this one says a stroke, a stroke width or a fill.
+    expect(nodes.flatMap(([, attrs]) => Object.keys(attrs)).filter((key) => ['stroke', 'stroke-width', 'fill'].includes(key))).toEqual([])
+    // The face is half a circle: an arc as wide as twice its radius, closed by the straight foot. It fills the grid, 20 units wide and 10 high.
+    const [left, foot, radius, rise, across] = face[1].d.match(/^M([\d.]+) ([\d.]+)a([\d.]+) ([\d.]+) 0 0 1 ([\d.]+) 0Z$/)!.slice(1).map(Number)
+    expect([across, rise]).toEqual([2 * radius, radius])
+    expect([across, rise]).toEqual([20, 10])
+    // One needle: a single stroke from the middle of the foot, up and to the right, whose tip stays four units inside the arc.
+    const [fromX, fromY, right, up] = needle[1].d.match(/^M([\d.]+) ([\d.]+)l([\d.]+)-([\d.]+)$/)!.slice(1).map(Number)
+    expect([fromX, fromY]).toEqual([left + across / 2, foot])
+    expect([right > 0, up > right]).toEqual([true, true])
+    expect(radius - Math.hypot(right, up)).toBeGreaterThanOrEqual(4)
+  })
+
   it('copies no drawing of its own from the installed glyph library: no path of an own glyph longer than a short stroke is a path of an icon there', () => {
     const icons = fileURLToPath(new URL('../../node_modules/lucide-react/dist/esm/icons', import.meta.url))
     const theirs = new Set(readdirSync(icons).flatMap((file) => [...readFileSync(`${icons}/${file}`, 'utf8').matchAll(/\bd: "([^"]+)"/g)].map(([, d]) => d)))

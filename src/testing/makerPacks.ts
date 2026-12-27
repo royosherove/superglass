@@ -118,6 +118,7 @@ export const MAKER_SHAPES: readonly { id: string; name: string; twin: string | n
   { id: 'gcp-secret-manager', name: 'Google Cloud Secret Manager', twin: 'aws-secrets-manager' },
   { id: 'gcp-cloud-kms', name: 'Google Cloud KMS', twin: 'aws-key-management-service' },
   { id: 'gcp-security-command-center', name: 'Google Cloud Security Command Center', twin: null },
+  { id: 'gcp-cloud-monitoring', name: 'Google Cloud Monitoring', twin: 'aws-cloudwatch' },
 ]
 
 /**

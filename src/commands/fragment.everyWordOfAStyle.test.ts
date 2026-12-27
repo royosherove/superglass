@@ -38,6 +38,9 @@ const SHAPE_SAYS: Required<NodeStyle> = {
   titleAs: 'tab',
   prompt: '$',
   inks: 'shell',
+  fillOpacity: 0.35,
+  labelOpacity: 0.85,
+  strokeOpacity: 0.15,
 }
 
 const CONNECTOR_SAYS: Required<EdgeStyle> = {

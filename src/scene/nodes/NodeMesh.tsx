@@ -22,6 +22,7 @@ import { labelFloats } from '../../model/labelFloats'
 import { isLayerLocked, layerElevation } from '../../model/layers'
 import { readsAsMarkdown } from '../../model/noteDoc'
 import { cornerHanded } from '../../model/radiusWord'
+import { zoneStrengths } from '../../model/zoneStrengths'
 import { zoneFrame } from '../../model/zoneWords'
 import type { ArchDocument, Color, ID, NodeItem } from '../../model/types'
 import { nodePulse, nodeWorking } from '../../sim/pulse'
@@ -206,6 +207,8 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   const dashByHand = kind === 'zone' && plain && passes > 0 ? style.dash : undefined
   // What the zone draws in the place of its wall: its dashes, or corner brackets, which the pen never draws.
   const frame = zoneFrame(kind, style)
+  // How strong the floor is and at which share the frame is drawn: the words of a zone, the opacity and the whole of every other shape.
+  const strengths = zoneStrengths(kind, style)
   const outlined = useMemo(() => (kind === 'zone' && !dashByHand ? zoneWalled(size, walls, frame) : size), [kind, dashByHand, size, walls, frame])
   const { height } = outlined
   // Where its fill gets lines they are pieces of the same ribbon, with the room of its name left free. That room
@@ -226,7 +229,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   const lined = line !== null
   const wire = useMemo(() => (lined && passes && in3d && wired ? wireByHand(id, kind, { width, depth, height }, passes, radius) : null), [lined, passes, in3d, wired, id, kind, width, depth, height, radius])
   // The dashes of a walled zone are flat in the colour that reads on the canvas, as its exact dashes are.
-  const dashPaint = useMemo(() => (dashByHand && isWalled(kind, walls) ? zoneDashPaint(style.fill, style.opacity, background) : null), [dashByHand, kind, walls, style.fill, style.opacity, background])
+  const dashPaint = useMemo(() => (dashByHand && isWalled(kind, walls) ? zoneDashPaint(style.fill, strengths.floor, background) : null), [dashByHand, kind, walls, style.fill, strengths.floor, background])
   const linePaint = useMemo(() => ({ ...zoneLinePaint(kind, walls, rank), ...(dashPaint && { strength: dashPaint.strength, flat: true }) }), [kind, walls, rank, dashPaint])
 
   const group = useRef<Group>(null)
@@ -347,6 +350,8 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   // The shape that a view starts at is outlined as a selected one is, in the colour of the start; a selection of a person's own comes first.
   const outlinedWhole = selected || flags.start
   const highlight = selected ? selectionColor(background) : flags.start ? START_COLOR : hovered ? hoverColor(background) : null
+  // The line of the pen is of the frame, at its share; in the colour of a mark it is the mark of a hand, and whole.
+  const penPaint = useMemo(() => (highlight ? linePaint : { ...linePaint, strength: linePaint.strength * strengths.frame }), [highlight, linePaint, strengths.frame])
   const strokeWidth = outlinedWhole
     ? Math.max(style.strokeWidth + SELECTED_EXTRA_STROKE, SELECTED_MIN_STROKE)
     : hovered
@@ -384,8 +389,10 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             fill={style.fill}
             run={run}
             // In a wireframe the fill of a shape that wears a wire is a wash: the edges behind it show through.
-            fillOpacity={wireframeFill(wireframe, in3d, wire !== null, floorOpacity({ kind, style }, run !== undefined) * dim)}
+            fillOpacity={wireframeFill(wireframe, in3d, wire !== null, floorOpacity({ kind, style: { opacity: strengths.floor } }, run !== undefined) * dim)}
             wash={style.opacity}
+            floor={strengths.floor}
+            frameShare={strengths.frame}
             stroke={stroke}
             // Under a line by hand the body has no border of its own: its fill takes the whole top edge, or the
             // band of its border is painted as its fill where its details are built with the border.
@@ -401,10 +408,10 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             rank={rank}
           />
         ) : null}
-        {line && <NodeFreehand ribbon={line} color={dashPaint?.color ?? stroke} fill={style.fill} highlight={highlight} opacity={dim} paint={linePaint} pulse={lineFlash} />}
+        {line && <NodeFreehand ribbon={line} color={dashPaint?.color ?? stroke} fill={style.fill} highlight={highlight} opacity={dim} paint={penPaint} pulse={lineFlash} />}
         {wire && <NodeWire wire={wire} color={stroke} width={style.strokeWidth} opacity={dim} />}
         {kind === 'image' && <PictureOf node={node}>{(shown) => <NodePicture nodeId={node.id} src={shown.src} says={shown.says} size={size} fill={style.fill} opacity={style.opacity * dim} />}</PictureOf>}
-        {worn && <ShapeFace nodeId={id} kind={kind} size={size} radius={radius} file={worn.file} tile={worn.tile} opacity={style.opacity * dim} rank={rank} />}
+        {worn && <ShapeFace nodeId={id} kind={kind} size={size} radius={radius} file={worn.file} tile={worn.tile} opacity={strengths.floor * dim} rank={rank} />}
         {pickable && <NodePickTarget kind={kind} size={size} radius={radius} footprint={footprint} top={standing} />}
         {/*
           Out of sight and out of the pointer's way while its field is open: nothing is made anew when it closes.

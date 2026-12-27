@@ -145,6 +145,7 @@ export const MAKER_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: read
   ['gcp-secret-manager', []],
   ['gcp-cloud-kms', []],
   ['gcp-security-command-center', []],
+  ['gcp-cloud-monitoring', []],
 ]
 
 /**

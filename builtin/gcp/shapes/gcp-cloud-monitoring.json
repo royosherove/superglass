@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Monitoring",
+  "label": "Cloud Monitoring",
+  "hint": "Metrics and alerts for everything that runs on Google Cloud",
+  "like": "monitoring",
+  "glyph": "custom:dial",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 5440
+}
