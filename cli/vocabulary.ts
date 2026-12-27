@@ -20,14 +20,20 @@ import { PARTS_MARK } from '../src/solid/words'
 /**
  * The operation vocabulary, written out once for readers: `superglass apply --help` prints it whole, and the MCP
  * server's `get_catalogue` answers it a piece at a time (`opsAsked`), since an agent program cuts a long tool
- * description off. docs/api.md is the full reference; `applyOps` in src/api is what actually reads an operation.
+ * description off: the list of all operations with the rules of every batch, or one operation whole with the
+ * rules that are about it (`RULES_WITH`). docs/api.md is the full reference; `applyOps` in src/api is what
+ * actually reads an operation.
  *
  * vocabulary.test.ts holds this table to the implementation: every operation is here, every field listed is
  * one the operation reads and none is missing, and every example applies.
  */
 export interface OpDoc {
   op: OpName
-  /** What it does, in a few words. */
+  /**
+   * What it does, in a few words. The lines `does` of all operations and the rules of the list share 10,000
+   * letters with the tail of the tool, and mcp/whole.test.ts holds it. A word about a field belongs in
+   * `signature`, which the list does not carry.
+   */
   does: string
   /** The fields the operation reads (besides `op` and `diagram`), by name. */
   fields: readonly string[]
@@ -561,6 +567,24 @@ export const OPS_RULES = [
   'To try a change without changing the drawing, add a what-if to the scenario (setScenario "addWhatIf": a name and changes, or a ready-made one by "preset") and run the scenario with it; adoptWhatIf writes a what-if into the drawing. "whatIfs" replaces the whole list: use it only to give the list anew, with the ones it has.',
 ] as const
 
+/**
+ * The rules of `OPS_RULES` that are about one operation, by the operation that says them. `listed` is the line
+ * of the list of all operations that says what those rules are about and ends with the operation to ask for.
+ */
+const RULES_WITH: ReadonlyArray<{ op: OpName; rules: readonly string[]; listed?: string }> = [
+  { op: 'updateWhere', rules: [OPS_RULES[7]], listed: 'Many changes by one rule: ask for updateWhere.' },
+  { op: 'layout', rules: [OPS_RULES[8]], listed: 'What layout leaves to you: ask for layout.' },
+  { op: 'setFactory', rules: [OPS_RULES[9]], listed: 'The "factory" field of a shape or connector in a run: ask for setFactory.' },
+  { op: 'setScenario', rules: [OPS_RULES[10], OPS_RULES[11], OPS_RULES[12]], listed: 'Paths, stories inside a shape, what-ifs: ask for setScenario.' },
+  { op: 'adoptWhatIf', rules: [OPS_RULES[12]] },
+]
+
+/** The rules of the list of all operations: those that no single operation says, then the lines that name where the others are. */
+const rulesListed = (): string[] => [
+  ...OPS_RULES.filter((rule) => !RULES_WITH.some((one) => one.rules.includes(rule))),
+  ...RULES_WITH.flatMap((one) => (one.listed === undefined ? [] : [one.listed])),
+]
+
 /** One operation as text: what it does, its fields and one example. */
 const opEntry = (doc: OpDoc, indent: string): string[] => [`${indent}${doc.op}: ${doc.does}.`, `${indent}  ${doc.signature}`, `${indent}  ${JSON.stringify(doc.example)}`]
 
@@ -570,14 +594,16 @@ export function opsReference(indent = ''): string {
 }
 
 /**
- * The vocabulary a piece at a time. With no name: the rules, then every operation in one line. With the name of
- * an operation: that operation whole, as `opsReference` writes it. A name that is no operation is refused as
+ * The vocabulary a piece at a time. With no name: the rules of every batch, a line for each operation that has
+ * rules of its own, then every operation in one line. With the name of an operation: that operation whole, as
+ * `opsReference` writes it, and under it the rules that are about it. A name that is no operation is refused as
  * `applyOps` refuses it, with the nearest name and the names there are; the name is shown cut and in quotes.
  */
 export function opsAsked(name?: string): string {
-  if (name === undefined) return `Rules\n${OPS_RULES.map((rule) => `- ${rule}`).join('\n')}\n\nOperations\n${OPS.map((doc) => `${doc.op}: ${doc.does}.`).join('\n')}`
+  if (name === undefined) return `Rules\n${rulesListed().map((rule) => `- ${rule}`).join('\n')}\n\nOperations\n${OPS.map((doc) => `${doc.op}: ${doc.does}.`).join('\n')}`
   const doc = OPS.find((one) => one.op === name)
   const names = OPS.map((one) => one.op)
   if (doc === undefined) throw new Error(`There is no operation called ${show(name)}.${name.length > LONGEST_SHOWN ? '' : didYouMean(name, names)} Operations: ${names.join(', ')}.`)
-  return opEntry(doc, '').join('\n')
+  const own = RULES_WITH.find((one) => one.op === name)?.rules ?? []
+  return [...opEntry(doc, ''), ...(own.length === 0 ? [] : ['Rules', ...own.map((rule) => `- ${rule}`)])].join('\n')
 }

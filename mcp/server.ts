@@ -810,7 +810,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         packs: z.boolean().optional().describe('true lists the packs of shapes that come with the app, its icon sets and, under "Your packs", the packs installed in this workspace: each folder with its name, its count of shapes and what it is in one sentence. Give nothing else with it.'),
         pack: z.string().optional().describe('One pack: what it is, when to use it and what each of its shapes means; its folder (c4, kiro, ci-cd) or its name, or the id of an installed pack as "packs" lists it. Give nothing else with it.'),
         operations: z.boolean().optional().describe('true lists the operations of apply_ops: the rules that hold for all of them, then each operation in one line. Give nothing else with it.'),
-        operation: z.string().optional().describe('One operation of apply_ops by its name (addShape, setScenario): what it does, its fields with "!" at a required one, and an example. Give nothing else with it.'),
+        operation: z.string().optional().describe('One operation of apply_ops by its name (addShape, setScenario): what it does, its fields with "!" at a required one, and an example, then the rules of that operation where it has any. Give nothing else with it.'),
         patterns: z.boolean().optional().describe(PATTERN.list),
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
@@ -852,7 +852,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       description:
         'Change a diagram with a batch of operations: the general tool, for everything add_shapes and connect_shapes do not cover (updating, moving, removing, layers, settings, sub-diagrams, saved views, movies) and for doing many things in one step. Returns what each operation did, with the ids it made, and any warnings.\n\n' +
         `Operations: ${OP_NAMES.join(', ')}.\n` +
-        `Their fields are one call away: ${FIELDS_OF_ONE}; "operations": true lists every operation in one line, after all the rules.\n\n` +
+        `Their fields are one call away: ${FIELDS_OF_ONE}; "operations": true lists every operation in one line, after the rules of every batch.\n\n` +
         `Rules to know before a first batch\n${RULES_FIRST.map((rule) => `- ${rule}`).join('\n')}\n\n` +
         'When an operation is refused the answer says which one, which field and what would have been accepted, and nothing is changed: correct it and send the batch again. "dryRun": true tries a batch and changes nothing.',
       inputSchema: z.strictObject({

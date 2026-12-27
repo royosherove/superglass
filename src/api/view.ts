@@ -1069,6 +1069,9 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
       const extra = Object.keys(raw).find((key) => key !== 'type' && !allowed.includes(key))
       if (extra !== undefined) fail(`unknown field ${show(extra)}. Fields here: ${allowed.map((key) => `"${key}"`).join(', ') || 'none'}.`)
     }
+    /** The word of a field, which is one of its list. */
+    const oneOf = <T extends string>(field: string, list: readonly T[]): T =>
+      list.find((word) => word === raw[field]) ?? fail(`"${field}" must be one of ${list.map((word) => `"${word}"`).join(', ')}, not ${show(raw[field])}.`)
     /** `evenPresenting` as it was written: true is passed on, false is the same as leaving it out. */
     const even = (): EvenPresenting => {
       if (raw.evenPresenting !== undefined && typeof raw.evenPresenting !== 'boolean') fail(`"evenPresenting" must be true (do it although the person is presenting) or false, not ${show(raw.evenPresenting)}.`)
@@ -1225,8 +1228,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
       }
       case 'raiseLayer': {
         known(['do', 'layer', 'evenPresenting'])
-        const verb = RAISE_VERBS.find((id) => id === raw.do)
-        if (!verb) return fail(`"do" must be one of ${RAISE_VERBS.map((id) => `"${id}"`).join(', ')}, not ${show(raw.do)}.`)
+        const verb = oneOf('do', RAISE_VERBS)
         const { layer } = raw
         if (verb === 'putAllBack') {
           if (layer !== undefined) return fail(`"layer" goes with "raise" and "letDown": "putAllBack" puts every layer back and names none, so ${show(layer)} was not taken.`)
@@ -1354,8 +1356,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
       }
       case 'open': {
         known(['what', 'at'])
-        const what = WINDOW_WORDS.find((word) => word === raw.what)
-        if (what === undefined) return fail(`"what" must be one of ${WINDOW_WORDS.map((word) => `"${word}"`).join(', ')}, not ${show(raw.what)}.`)
+        const what = oneOf('what', WINDOW_WORDS)
         if (list.length > 1) return fail(OPEN_STANDS_ALONE)
         if (raw.at === undefined) return { type: 'open', what }
         if (what === 'settings') {
@@ -1469,8 +1470,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
       }
       case 'playback': {
         known(['do', 'beat', 'time', 'follow', 'pick', 'speed', 'luck'])
-        const verb = PLAYBACK_VERBS.find((id) => id === raw.do)
-        if (!verb) return fail(`"do" must be one of ${PLAYBACK_VERBS.map((id) => `"${id}"`).join(', ')}, not ${show(raw.do)}.`)
+        const verb = oneOf('do', PLAYBACK_VERBS)
         const action: Extract<UiAction, { type: 'playback' }> = { type: 'playback', do: verb }
         const alone = PLAYS_NOTHING[verb]
         const beside = alone === undefined ? undefined : GOES_WITH_PLAYING.find((field) => raw[field] !== undefined)
@@ -1516,8 +1516,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
       }
       case 'breakpoint': {
         known(['do', 'shape'])
-        const verb = BREAKPOINT_VERBS.find((id) => id === raw.do)
-        if (!verb) return fail(`"do" must be one of ${BREAKPOINT_VERBS.map((id) => `"${id}"`).join(', ')}, not ${show(raw.do)}.`)
+        const verb = oneOf('do', BREAKPOINT_VERBS)
         if (verb !== 'set' && verb !== 'clear') {
           if (raw.shape !== undefined) return fail(`"shape" goes with "set" and "clear": "${verb}" names no shape.`)
           return { type: 'breakpoint', do: verb }
@@ -1531,8 +1530,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         if (raw.do === undefined && raw.only === undefined) return fail(`give at least one of "do" (${FLOW_VERBS.map((id) => `"${id}"`).join(', ').replace(/, (?=[^,]*$)/, ' or ')}) and "only" (the shapes whose data to show alone; an empty list shows every colour).`)
         const action: Extract<UiAction, { type: 'flow' }> = { type: 'flow' }
         if (raw.do !== undefined) {
-          const verb = FLOW_VERBS.find((id) => id === raw.do)
-          if (!verb) return fail(`"do" must be one of ${FLOW_VERBS.map((id) => `"${id}"`).join(', ')}, not ${show(raw.do)}.`)
+          const verb = oneOf('do', FLOW_VERBS)
           action.do = verb
         }
         if (action.do === 'burst' && raw.only !== undefined) return fail('"burst" sends from the selected shapes or from every source, as the command of the person does, and "only" shows colours alone: send "only" in an action of its own.')
@@ -1553,8 +1551,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
       }
       case 'record': {
         known(['do'])
-        const verb = RECORD_VERBS.find((id) => id === raw.do)
-        if (!verb) return fail(`"do" must be one of ${RECORD_VERBS.map((id) => `"${id}"`).join(', ')}, not ${show(raw.do)}.`)
+        const verb = oneOf('do', RECORD_VERBS)
         return { type: 'record', do: verb }
       }
       default: {

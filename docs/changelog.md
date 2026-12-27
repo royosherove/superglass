@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- An agent that asks `get_catalogue` for one operation reads the rules of that operation under its
+  example: `updateWhere`, `layout`, `setFactory`, `setScenario` and `adoptWhatIf` have rules of their
+  own. The list of all operations keeps the rules that every batch needs and names in one line each
+  the operation to ask for the others.
 - A zone that says how strong its floor and its frame are is saved the way you see it. A saved
   SVG, PNG, PDF, PowerPoint deck and 3D model file draw the floor as strong as `fillOpacity`
   says and the frame at the share that `strokeOpacity` says; a frame of 0 is left out of the

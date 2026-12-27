@@ -27,7 +27,7 @@ const APPLY_OPS_MOST = 2048
 const ANSWER_MOST = 10_000
 /** What makes that answer longer, said by the row that holds it under its bound. */
 const GROWS_WITH =
-  'The list of the operations grows with every operation and every rule: the lines "does" of OPS and the rules of OPS_RULES in cli/vocabulary.ts share the bound with the tail of get_catalogue in mcp/server.ts. A word about a field goes into "signature", which the list does not carry'
+  'The list of the operations grows with every operation and every rule that it keeps: the lines "does" of OPS, the rules of OPS_RULES that every batch needs and the short lines of RULES_WITH in cli/vocabulary.ts share the bound with the tail of get_catalogue in mcp/server.ts; a rule of one operation goes with its operation. A word about a field goes into "signature", which the list does not carry'
 
 /** A name with a mark that turns the writing of what follows it, written by its number. */
 const TURNED_WRITING = `${String.fromCharCode(0x202e)}addShape`
@@ -116,7 +116,7 @@ describe.each(['an agent outside', 'the chat'] as const)('the description of a t
   it('says for apply_ops where the fields of an operation are read, the rules to know first, what a refusal names and what "dryRun" does', () => {
     const description = descriptionOf(handed[who], 'apply_ops')
     expect(description).toContain('get_catalogue with "operation": "<its name>" gives what it does, its fields ("!" marks a required one) and an example')
-    expect(description).toContain('"operations": true lists every operation in one line, after all the rules.')
+    expect(description).toContain('"operations": true lists every operation in one line, after the rules of every batch.')
     const [namedBy, , wholeOrNot, inside] = OPS_RULES
     for (const rule of [namedBy, wholeOrNot, inside]) expect(description).toContain(`\n- ${rule}\n`)
     expect(namedBy.startsWith('A shape is named by its id (n4) or its label')).toBe(true)
@@ -149,20 +149,27 @@ describe('the page of the MCP server', () => {
 })
 
 describe('get_catalogue answers what apply_ops takes', () => {
-  it('"operations": true gives every rule, then each operation in one line, and says where the fields of one are read', async () => {
+  /** The operations that have rules of their own; the list names all but the last in a short line each. */
+  const WITH_RULES: readonly string[] = ['updateWhere', 'layout', 'setFactory', 'setScenario', 'adoptWhatIf']
+
+  it('"operations": true gives the rules of every batch and a line for each operation that has rules of its own, then each operation in one line, and says where the fields of one are read', async () => {
     const { refused, text } = await asked(outside, 'get_catalogue', { operations: true })
     expect(refused).toBe(false)
-    expect(text.startsWith(`Rules\n${OPS_RULES.map((rule) => `- ${rule}`).join('\n')}\n\nOperations\n`)).toBe(true)
+    const rules = text.slice(0, text.indexOf('\n\nOperations\n')).split('\n')
+    expect(rules.slice(0, 8)).toEqual(['Rules', ...OPS_RULES.slice(0, 7).map((rule) => `- ${rule}`)])
+    expect(rules.slice(8).map((line) => line.split(' ').at(-1))).toEqual(WITH_RULES.slice(0, -1).map((name) => `${name}.`))
     for (const doc of OPS) expect(text).toContain(`\n${doc.op}: ${doc.does}.\n`)
     for (const doc of OPS) expect(text).not.toContain(doc.signature)
     expect(text.endsWith('\n\nThe fields of one operation: get_catalogue with "operation": "<its name>" gives what it does, its fields ("!" marks a required one) and an example.')).toBe(true)
     expect(text.length, GROWS_WITH).toBeLessThanOrEqual(ANSWER_MOST)
   })
 
-  it.each(OPS.map((doc) => [doc.op, doc] as const))('"operation": "%s" gives that operation whole: what it does, its fields and its example', async (_name, doc) => {
+  it.each(OPS.map((doc) => [doc.op, doc] as const))('"operation": "%s" gives that operation whole: what it does, its fields and its example, then its rules where it has rules of its own', async (_name, doc) => {
     const { refused, text } = await asked(outside, 'get_catalogue', { operation: doc.op })
     expect(refused).toBe(false)
-    expect(text).toBe(`${doc.op}: ${doc.does}.\n  ${doc.signature}\n  ${JSON.stringify(doc.example)}`)
+    const own = OPS_RULES.filter((rule) => text.includes(`\n- ${rule}`))
+    expect(text).toBe([`${doc.op}: ${doc.does}.\n  ${doc.signature}\n  ${JSON.stringify(doc.example)}`, ...(own.length === 0 ? [] : ['Rules', ...own.map((rule) => `- ${rule}`)])].join('\n'))
+    expect(own.length > 0).toBe(WITH_RULES.includes(doc.op))
     expect(text.length).toBeLessThanOrEqual(ANSWER_MOST)
   })
 

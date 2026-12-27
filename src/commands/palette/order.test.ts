@@ -1705,13 +1705,36 @@ describe('a command that takes something away leads only where what was typed as
     expect(found([takesOut, shows], itHad.split(' ').slice(-2).join(' '))).toEqual(['marks.drawn', 'simulate.here.reset'])
   })
 
-  it('reads what takes away off the row: a title that begins Clear, Remove, Delete or Reset, or takes a thing out or away', () => {
+  it('reads what takes away off the row: a title that begins Clear, Remove, Delete or Reset, or takes a thing out, away or off', () => {
     const other = command('marks.other', 'Another thing', { keywords: 'one more row for the same word zap' })
     const leads = (title: string, more: Partial<CommandDef> = {}) => found([command('marks.one', title, { keywords: 'zap', ...more }), other], 'zap')[0]
-    for (const title of ['Clear flags', 'Remove the start view', 'Delete layer', 'Reset the numbers', 'Take every mark away', 'Take out of my shapes', 'Take the changes out of the plan']) expect(leads(title), title).toBe('marks.other')
+    for (const title of ['Clear flags', 'Remove the start view', 'Delete layer', 'Reset the numbers', 'Take every mark away', 'Take out of my shapes', 'Take the changes out of the plan', 'Take the shade off every lamp']) expect(leads(title), title).toBe('marks.other')
     // None: what takes nothing, what is put in or put away, what asks first (its title ends in “…”), and what a second press writes back (its second line says “Again:”).
-    for (const title of ['Take a picture', 'Put in…', 'Put the watch window away', 'Remove this phase…', 'Clearance of the gate']) expect(leads(title), title).toBe('marks.one')
+    for (const title of ['Take a picture', 'Take the offer up', 'Take the shade off every lamp…', 'Put in…', 'Put the watch window away', 'Remove this phase…', 'Clearance of the gate']) expect(leads(title), title).toBe('marks.one')
     expect(leads('Remove this step’s caption and tell it with the step before', { meta: { hint: 'Again: writes a caption back' } })).toBe('marks.one')
+  })
+
+  it('“off” typed whole asks for a command whose own title says off: “of” and “o” ask for nothing', () => {
+    const bares = command('lamps.bare', 'Take the shade off every lamp', { keywords: 'zap', enabled: () => canClear })
+    const shades = command('lamps.shade', 'Give this lamp a shade', { keywords: 'one more row for the same words: zap off of' })
+    expect(found([bares, shades], 'zap')).toEqual(['lamps.shade', 'lamps.bare'])
+    for (const typed of ['zap off', 'off zap']) expect(found([bares, shades], typed), typed).toEqual(['lamps.bare', 'lamps.shade'])
+    for (const typed of ['zap of', 'zap o']) expect(found([bares, shades], typed), typed).toEqual(['lamps.shade', 'lamps.bare'])
+    // Greyed, it stays where its name puts it.
+    canClear = false
+    expect(found([bares, shades], 'zap')).toEqual(['lamps.bare', 'lamps.shade'])
+  })
+
+  it('“off” asks for no command whose title does not say it: a title that begins Clear still gives the first row away', () => {
+    const empties = command('lamps.empty', 'Clear the shelf', { keywords: 'zap off' })
+    const shades = command('lamps.shade', 'Give this lamp a shade', { keywords: 'one more row for the same words: zap off of' })
+    expect(found([empties, shades], 'zap off')).toEqual(['lamps.shade', 'lamps.empty'])
+  })
+
+  it('a title that takes a thing off leads where every command found takes away', () => {
+    const bares = command('lamps.bare', 'Take the shade off every lamp', { keywords: 'zap' })
+    const drops = command('lamps.drop', 'Remove this lamp', { keywords: 'one more row for the same word zap' })
+    expect(found([bares, drops], 'zap')).toEqual(['lamps.bare', 'lamps.drop'])
   })
 
   it('found by scattered letters alone the list is what it was: a slip of the verb still finds it', () => {

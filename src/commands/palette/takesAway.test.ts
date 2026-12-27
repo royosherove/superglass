@@ -38,8 +38,8 @@ const ids = (typed: string, rows = 3): string[] => listed(offered(), typed).slic
 /** The first row of the list for what was typed. */
 const first = (typed: string): PaletteItem => listed(offered(), typed)[0]
 
-/** A title that takes something away: it begins Clear, Remove, Delete or Reset, or takes a thing out or away. */
-const TAKES_AWAY = /^(?:clear|remove|delete|reset)\s|^(?:clear|remove|delete|reset)$|^take\s.*\b(?:out|away)\b/i
+/** A title that takes something away: it begins Clear, Remove, Delete or Reset, or takes a thing out, away or off. */
+const TAKES_AWAY = /^(?:clear|remove|delete|reset)\s|^(?:clear|remove|delete|reset)$|^take\s.*\b(?:out|away|off)\b/i
 /** The words of taking away, with the three verbs of a command's own the lead ruled in: typed whole or begun, one of them asks for a command that takes away. */
 const ASKS = ['clear', 'remove', 'delete', 'reset', 'take', 'erase', 'discard', 'trash', 'forget', 'empty', 'unset', 'unlink', 'detach', 'unmark', 'mend', 'clean', 'rewrite']
 
@@ -48,7 +48,8 @@ function takesAway(command: Command, title = command.title): boolean {
   return TAKES_AWAY.test(title) && !title.endsWith('…') && !(commandHint(command.id) ?? '').includes('Again:')
 }
 
-const asks = (word: string): boolean => ASKS.some((verb) => verb.startsWith(word))
+/** True where a word asks for a command of that title: it is or begins a word of taking away, or it is “off” and the title says “off”. */
+const asks = (word: string, title: string): boolean => ASKS.some((verb) => verb.startsWith(word)) || (word === 'off' && /\boff\b/i.test(title))
 
 /** The words of a text as a person types one: in small letters, the marks round each left out. */
 const wordsOf = (text: string | undefined): string[] =>
@@ -122,7 +123,7 @@ describe('every listed command whose title takes away, handed to the list able t
         const found = listed(handed, word)
         const leads = found[0]?.command.id === removal.id
         // The lone row: where every command found takes away there is none to go first.
-        return leads && !asks(word) && found.some((row) => !takesAway(row.command)) ? [`“${word}”: ${removal.id}`] : []
+        return leads && !asks(word, removal.title) && found.some((row) => !takesAway(row.command)) ? [`“${word}”: ${removal.id}`] : []
       })
     })
   }
@@ -157,7 +158,7 @@ describe('the table of a debugger’s words', () => {
       const found = listed(commands, typed)
       const takes = found.length > 0 && found[0].enabled && takesAway(found[0].command)
       // The lone row: where every command found takes away there is none to go first.
-      return takes && !typed.split(' ').some(asks) && found.some((row) => !takesAway(row.command)) ? [`“${typed}”: ${found[0].command.id}`] : []
+      return takes && !typed.split(' ').some((word) => asks(word, found[0].command.title)) && found.some((row) => !takesAway(row.command)) ? [`“${typed}”: ${found[0].command.id}`] : []
     })
     expect(ledUnasked).toEqual([])
   }, 240_000)

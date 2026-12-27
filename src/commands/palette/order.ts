@@ -712,14 +712,17 @@ export function aDebuggersWordLeads<Row extends Listed>(found: Found<Row>[], typ
 
 /** The verbs a title that takes something away begins with. */
 const BEGINS_A_REMOVAL = ['clear', 'remove', 'delete', 'reset']
-/** The verb of a title that takes a thing out or away: “Take every mark away”, “Take out of my shapes”. */
+/** The verb of a title that takes a thing out, away or off: “Take every mark away”, “Take out of my shapes”. */
 const TAKES = 'take'
-const OUT_OR_AWAY = ['out', 'away']
+/** The word of such a title that also asks for its command where it is typed whole. */
+const OFF = 'off'
+const OUT_AWAY_OR_OFF = ['out', 'away', OFF]
 
 /**
  * THE WORDS OF TAKING AWAY, in their one place: the verbs such titles begin with, the verbs of taking away that stand among those commands' own keywords, and
  * three verbs that are a command's own word for its deed: “mend” and “clean” (up) of the command that removes the steps that cannot
- * happen, “rewrite” of the one that deletes the steps after this one. One of them typed, whole or begun, asks for a command that takes away. A command's own
+ * happen, “rewrite” of the one that deletes the steps after this one. One of them typed, whole or begun, asks for a command that takes away. “off” is none of
+ * them: it asks only typed whole, and only for a command whose title says it (`asksToTakeAway`). A command's own
  * verb that is not here (“straighten”, “explode”) joins the list here, by the lead's ruling, and nowhere else.
  */
 const TAKING_AWAY = [...BEGINS_A_REMOVAL, TAKES, 'erase', 'discard', 'trash', 'forget', 'empty', 'unset', 'unlink', 'detach', 'unmark', 'mend', 'clean', 'rewrite']
@@ -730,23 +733,26 @@ const ASKS_FIRST = '…'
 const A_SECOND_PRESS = 'Again:'
 
 /**
- * True for a command that takes something away, AS ITS ROW SAYS IT: its title begins “Clear”, “Remove”, “Delete” or “Reset”, or takes a thing out or away. Not one
+ * True for a command that takes something away, AS ITS ROW SAYS IT: its title begins “Clear”, “Remove”, “Delete” or “Reset”, or takes a thing out, away or off. Not one
  * that asks first, not one that a second press writes back, and not what is only put away (“Put the watch window away”). The row and nothing else: a command
  * carries no such mark, and one command may set or clear by what is selected, where only its title tells which (“Clear the breakpoint”).
  */
 function takesAway(command: Command): boolean {
   if (command.title.endsWith(ASKS_FIRST) || commandHint(command.id)?.includes(A_SECOND_PRESS)) return false
   const [verb, ...rest] = typedWords(fold(command.title))
-  return BEGINS_A_REMOVAL.includes(verb) || (verb === TAKES && rest.some((word) => OUT_OR_AWAY.includes(word)))
+  return BEGINS_A_REMOVAL.includes(verb) || (verb === TAKES && rest.some((word) => OUT_AWAY_OR_OFF.includes(word)))
 }
 
 /**
  * True where what was typed asks for a command that takes away: a word of it is, or begins, a word of taking away (“clear”, “cle”, “remove start view”), or it is,
- * whole, the command's title or a title it had (a person who learned an old title still gets the command). THE THING'S NAME DOES NOT ASK: “flags”, “start view”
+ * whole, the command's title or a title it had (a person who learned an old title still gets the command), or it says “off”, whole, and the command's own
+ * title says “off” too (“of” and “o” ask for nothing, and “off” asks for no command whose title does not say it). THE THING'S NAME DOES NOT ASK: “flags”, “start view”
  * and “the breakpoint” name what the command would take, as “breakpoint” names what another press would set.
  */
 function asksToTakeAway(command: Command, typed: string): boolean {
-  if (typedWords(fold(typed)).some((word) => TAKING_AWAY.some((verb) => verb.startsWith(word)))) return true
+  const words = typedWords(fold(typed))
+  if (words.some((word) => TAKING_AWAY.some((verb) => verb.startsWith(word)))) return true
+  if (words.includes(OFF) && typedWords(fold(command.title)).includes(OFF)) return true
   const said = asSaid(typed)
   return [command.title, ...oldTitlesOf(command.id)].some((title) => fold(title) === said)
 }
