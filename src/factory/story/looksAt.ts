@@ -37,7 +37,8 @@ export function lookLaid(worn: ShapeDiffers | undefined, look: StepLook): ShapeD
  * order of its list: a name stays until a later look says another name, a state until a later look says another
  * state, a fill colour until a later look says another colour, and `asDrawn` takes off whatever earlier looks
  * laid, so that the shape is not in the answer. Before the first step nothing is worn, and a step that no beat
- * has told yet lays nothing.
+ * has told yet lays nothing. A look that says `forThisStep` is laid only at a beat that tells its step, and is
+ * passed over at every other beat: from the next beat on the shape wears what the other looks give it.
  *
  * The answer depends on the beat alone, never on the way there. Of a look only its name, its state and its fill
  * colour are read, each as a file can hold it (`lookWritten`), whatever else memory holds beside them.
@@ -46,12 +47,14 @@ export function looksAt(scenario: Scenario, beats: readonly Beat[], beat: number
   const steps = Array.isArray(scenario.steps) ? scenario.steps : []
   if (!Number.isFinite(beat) || beat < 0 || !steps.some((step) => Array.isArray(step.looks) && step.looks.length > 0)) return NOTHING_WORN
   const told = toldBy(beats, beat)
+  const here = beats[Math.floor(beat)]
+  const toldHere = new Set(here ? stepsToldIn(here) : [])
   const worn = new Map<ID, ShapeDiffers>()
   for (const step of steps) {
     if (!told.has(step.id) || !Array.isArray(step.looks)) continue
     for (const held of step.looks) {
       const look = lookWritten(held)
-      if (!look || (look.diagram ?? null) !== open) continue
+      if (!look || (look.diagram ?? null) !== open || (look.forThisStep && !toldHere.has(step.id))) continue
       const laid = lookLaid(worn.get(look.node), look)
       if (laid) worn.set(look.node, laid)
       else worn.delete(look.node)

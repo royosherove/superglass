@@ -3,8 +3,9 @@ import '@fontsource/barlow-semi-condensed/500-italic.css'
 import '@fontsource/barlow-semi-condensed/700-italic.css'
 import { beginPaint } from '../factory/plate'
 import type { Plate } from '../factory/plate'
+import { labelFontFamily } from '../fonts'
 import { systemFont } from '../nodes/labelText'
-import { NAME_LINE, NAME_PAD, NAME_RIM, NAME_TIE_INK, NAME_TIE_LENGTH, NAME_TIE_WIDE, nameBlock, readHex, tiePaint } from './nameRules'
+import { monoLineWidth, NAME_LINE, NAME_PAD, NAME_RIM, NAME_TIE_INK, NAME_TIE_LENGTH, NAME_TIE_WIDE, nameBlock, readHex, tiePaint } from './nameRules'
 import type { NameTie, TabSeen } from './nameRules'
 
 /**
@@ -39,12 +40,23 @@ export interface NameWords {
   linkFrom?: number
   /** The tab that the title of a zone lies on, where the zone draws one: painted under everything else; null for none. */
   tab?: NameTab | null
+  /** The name is painted in the monospace font (`nameInMono`): its lines begin at one left edge, each as wide as its letters. */
+  mono?: boolean
+}
+
+/** The font a canvas is given for a name: the monospace face in its regular or its bold cut, never slanted, or the label font. */
+export function nameFont(size: number, bold: boolean, italic: boolean, mono = false): string {
+  return mono ? `${bold ? 700 : 400} ${size}px ${labelFontFamily('mono')}` : systemFont(size, bold, italic)
 }
 
 let measurer: CanvasRenderingContext2D | null | undefined
 
-/** The width of one line of a name at `size` px, as the browser sets it; 0 where there is no canvas to ask. */
-export function measureName(text: string, size: number, bold: boolean, italic: boolean): number {
+/**
+ * The width of one line of a name at `size` px, as the browser sets it; 0 where there is no canvas to ask. A line
+ * in the monospace font is as wide as its letters by the font's one advance, and no canvas is asked.
+ */
+export function measureName(text: string, size: number, bold: boolean, italic: boolean, mono = false): number {
+  if (mono) return monoLineWidth(text, size)
   if (measurer === undefined) measurer = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d')
   if (!measurer) return 0
   measurer.font = systemFont(size, bold, italic)
@@ -79,6 +91,44 @@ export function loadNameFonts(): Promise<void> {
     },
   )
   return fontsLoading
+}
+
+/** Whether the page has the two cuts of the monospace font: not asked yet, being asked, there, or not declared by the page. */
+let monoFaces: 'unasked' | 'asked' | 'there' | 'none' = 'unasked'
+let monoLoading: Promise<void> | null = null
+
+/** True once the page has answered that it has the face of the monospace font: a readable name is painted in it only then. */
+export function pageHasMonoFace(): boolean {
+  return monoFaces === 'there'
+}
+
+/**
+ * Asks the page for the regular and the bold cut of the monospace font, once. A page that declares no such face
+ * answers with none, and every name stays in the usual font. Resolves either way; names are made again afterwards.
+ */
+export function loadMonoNameFonts(): Promise<void> {
+  if (monoLoading) return monoLoading
+  if (typeof document === 'undefined' || !document.fonts) {
+    monoFaces = 'none'
+    return (monoLoading = Promise.resolve())
+  }
+  monoFaces = 'asked'
+  monoLoading = Promise.all([false, true].map((bold) => document.fonts.load(nameFont(16, bold, false, true), 'Name 0123456789'))).then(
+    (cuts) => {
+      monoFaces = cuts.every((faces) => faces.length > 0) ? 'there' : 'none'
+    },
+    () => {
+      monoFaces = 'none'
+    },
+  )
+  return monoLoading
+}
+
+/** Asks for those cuts where a name of the drawing says the font and they are not asked yet: null where none says it, and once they are asked. */
+export function monoFontsFor(names: Iterable<{ saysMono: boolean }>): Promise<void> | null {
+  if (monoFaces !== 'unasked') return null
+  for (const name of names) if (name.saysMono) return loadMonoNameFonts()
+  return null
 }
 
 /** How far the painted plate reaches past the name's block on every side: the soft part of its rim. */
@@ -137,13 +187,16 @@ function tabOutline(context: CanvasRenderingContext2D, left: number, top: number
  * (`nameBlock`); the plate is that and the soft part of the rim all round.
  */
 export function paintName(plate: Plate, words: NameWords): { width: number; height: number } {
-  const { lines, size, bold, italic, ink, rim, align, resolution } = words
+  const { lines, size, bold, italic, ink, rim, resolution } = words
+  const mono = words.mono === true
+  // Words in the monospace font are set from the left, so that their columns line up, as the shape's own name sets them.
+  const align = mono ? 'left' : words.align
   const tie = words.tie ?? null
   const tab = words.tab ?? null
   const linkFrom = words.linkFrom ?? lines.length
-  const widths = lines.map((line) => measureName(line, size, bold, italic))
+  const widths = lines.map((line) => measureName(line, size, bold, italic, mono))
   const block = nameBlock(widths, size)
-  const key = `${lines.join('\n')}|${size}|${bold}|${italic}|${ink}|${rim}|${align}|${resolution}|${block.width}|${tie ?? ''}|${linkFrom}|${tabKey(tab)}`
+  const key = `${lines.join('\n')}|${size}|${bold}|${italic}|${ink}|${rim}|${align}|${resolution}|${block.width}|${tie ?? ''}|${linkFrom}|${tabKey(tab)}${mono ? '|mono' : ''}`
   if (plate.painted === key) return block
   const sideways = tie === 'left' || tie === 'right' ? NAME_TIE_REACH : 0
   const reach = tabReach(tab, block)
@@ -164,7 +217,7 @@ export function paintName(plate: Plate, words: NameWords): { width: number; heig
     tabOutline(context, left + tab.left, top + tab.top, left + tab.right, top + tab.bottom, tab.round)
     context.fill()
   }
-  context.font = systemFont(size, bold, italic)
+  context.font = nameFont(size, bold, italic, mono)
   context.textBaseline = 'alphabetic'
   context.textAlign = align
   context.lineJoin = 'round'

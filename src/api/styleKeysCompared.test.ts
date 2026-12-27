@@ -22,7 +22,6 @@ const NOT_COMPARED: Partial<Record<keyof NodeStyle, { why: string; value: unknow
   fillTo: { why: 'no line yet: said with fillFrom', value: '#e0c080' },
   fillDirection: { why: 'no line yet: said with fillFrom', value: 'right' },
   labelMode: { why: 'no line yet: the outline says how the name of one shape is shown', value: 'billboard' },
-  labelOpacity: { why: 'no line yet: no operation says the share of the title of a zone', value: 0.7 },
 }
 
 describe('the keys of the style of a shape in the list of what changed', () => {

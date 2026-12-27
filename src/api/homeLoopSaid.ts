@@ -1,4 +1,4 @@
-import { HOME_LOOP_BENDS, HOME_LOOP_COLORS, HOME_LOOP_TRIPS, HOME_LOOP_WIDE, hiddenHomeLoopTrip, homeLoopBends, homeLoopBendsKey, homeLoopLabel, homeLoopWide, trueHomeLoopBends } from '../model/homeLoop'
+import { HOME_LOOP_BEND_BY_MOST, HOME_LOOP_BENDS, HOME_LOOP_COLORS, HOME_LOOP_TRIPS, HOME_LOOP_WIDE, hiddenHomeLoopTrip, homeLoopBends, homeLoopBendsKey, homeLoopLabel, homeLoopWide, trueHomeLoopBends } from '../model/homeLoop'
 import type { HomeLoopParts } from '../flags/whatChanged'
 import type { HomeLoopTrip, LostBend, LostMember, NoHomeLoop, NoMember } from '../model/homeLoop'
 import type { HomeLoop, HomeLoopBendPoint, ID } from '../model/types'
@@ -175,6 +175,9 @@ export function homeLoopBendRefused(field: BendsField, list: readonly unknown[],
       return noPointSaid(name, list[place])
   }
 }
+
+/** A point that stands by the model's rule lies further out than an operation lays one: `written` is its `by`, as a sentence shows it. */
+export const bendByAboveMost = (field: BendsField, place: number, written: string): string => `"${field}[${place}].by" must be at most ${counted(HOME_LOOP_BEND_BY_MOST)}, not ${written}.`
 
 /** A point says more than its two numbers: `property` is the name of what it says more, as a sentence shows it. */
 export const bendSaysMore = (field: BendsField, place: number, property: string): string => `"${field}[${place}]" has the property ${property}: a point holds "at" and "by" alone.`

@@ -6,10 +6,10 @@ import { zoneStrengths } from '../model/zoneStrengths'
 import { applyOps } from './ops'
 
 /**
- * An operation says how strong the floor and the frame of a zone are drawn by two words of the style of the
- * shape, `fillOpacity` and `strokeOpacity`: a number from 0 to 1 is laid on a zone, a nought too, and null takes
- * the word off any shape. Anything else under a word, and a number on a shape that is no zone, is refused by one
- * fixed sentence that names the field and shows nothing of what was sent. `labelOpacity` is not taken yet.
+ * An operation says how strong the floor, the frame and the title of a zone are drawn by three words of the
+ * style of the shape, `fillOpacity`, `strokeOpacity` and `labelOpacity`: a number from 0 to 1 is laid on a zone,
+ * a nought too, and null takes the word off any shape. Anything else under a word, and a number on a shape that
+ * is no zone, is refused by one fixed sentence that names the field and shows nothing of what was sent.
  */
 
 type Op = Record<string, unknown>
@@ -56,6 +56,7 @@ function withWordOfAFile(id: string, word: string, value: number): ArchDocument 
 const WORDS = [
   { word: 'fillOpacity', part: 'floor' },
   { word: 'strokeOpacity', part: 'frame' },
+  { word: 'labelOpacity', part: 'title' },
 ] as const
 
 /** The three doors, each with the path that its refusal names and the operation that carries a style to a shape there. */
@@ -186,15 +187,43 @@ describe('the two strengths of a zone in one operation', () => {
 })
 
 describe('the share of the title of a zone by an operation (labelOpacity)', () => {
-  const notYet = (path: string): string => `"${path}" is not taken yet: the title of a zone is not drawn by it. "fillOpacity" and "strokeOpacity" set the floor and the frame of a zone.`
+  /** The least number above nought: a file writes it and reads it back. */
+  const LEAST = 5e-324
 
-  it.each(DOORS)('$door refuses a number and null by the sentence that says it is not drawn yet, and nothing is laid', ({ path, op }) => {
-    for (const value of [0.5, 0, null, 'faint']) {
-      const doc = mill()
-      const before = bytes(doc)
-      expect(refusal(doc, op({ labelOpacity: value }))).toContain(notYet(`${path}labelOpacity`))
-      expect(bytes(doc)).toBe(before)
-    }
+  it.each(DOORS)('$door lays 0.4, 1, a nought, a minus nought as the nought, and the least number above nought', ({ op, on }) => {
+    for (const [sent, laid] of [[0.4, 0.4], [1, 1], [0, 0], [-0, 0], [LEAST, LEAST]]) expect(Object.is(said(run(mill(), op({ labelOpacity: sent })), on(), 'labelOpacity'), laid)).toBe(true)
+  })
+
+  it('all three words are laid together and each keeps its number', () => {
+    const doc = run(mill(), { op: 'updateShape', shape: 'yard', style: { labelOpacity: 0.4, fillOpacity: 0.6, strokeOpacity: 0.3 } })
+    expect(zoneStrengths('zone', shape(doc, 'yard').style)).toEqual({ floor: 0.6, frame: 0.3, title: 0.4 })
+  })
+
+  it('what the three doors laid is written, opened again with no sentence of the reader, and written again to the same text', () => {
+    const doc = run(
+      mill(),
+      { op: 'addShape', id: 'shed', kind: 'zone', label: 'Shed', position: { x: 1800, z: 0 }, style: { labelOpacity: 0.4 } },
+      { op: 'updateShape', shape: 'yard', style: { labelOpacity: 0 } },
+      { op: 'updateWhere', shapes: { labelMatches: '^Loft$' }, set: { style: { labelOpacity: LEAST } } },
+      { op: 'addShape', id: 'barn', kind: 'zone', label: 'Barn', position: { x: 2700, z: 0 }, style: { labelOpacity: 1 } },
+    )
+    const opened = parseDocument(bytes(doc))
+    expect(opened.warnings).toEqual([])
+    expect(['shed', 'yard', 'loft', 'barn'].map((id) => said(opened.doc, id, 'labelOpacity'))).toEqual([0.4, 0, LEAST, 1])
+    expect(bytes(opened.doc)).toBe(bytes(doc))
+  })
+
+  it('a file whose zones say the word at its edges, and a box that keeps it, opens with no sentence and is written back to the letter', () => {
+    const SAID = { yard: 0, loft: 1, shed: 0.004, barn: 0.9999999, byre: LEAST, hopper: 0.4 }
+    const more = ['shed', 'barn', 'byre'].map((id, order) => ({ op: 'addShape', id, kind: 'zone', label: id, position: { x: 1800 + order * 900, z: 0 } }))
+    const file = JSON.parse(bytes(run(mill(), ...more))) as { nodes: Record<string, { style: Record<string, unknown> }> }
+    for (const [id, value] of Object.entries(SAID)) file.nodes[id].style.labelOpacity = value
+    const opened = parseDocument(JSON.stringify(file))
+    expect(opened.warnings).toEqual([])
+    expect(Object.fromEntries(Object.keys(SAID).map((id) => [id, said(opened.doc, id, 'labelOpacity')]))).toEqual(SAID)
+    const written = bytes(opened.doc)
+    for (const value of Object.values(SAID)) expect(written).toContain(`"labelOpacity": ${JSON.stringify(value)}`)
+    expect(bytes(parseDocument(written).doc)).toBe(written)
   })
 
   it('a word that a file laid stays where an operation sets the other two', () => {

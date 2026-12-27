@@ -114,6 +114,9 @@ export const HOME_LOOP_BENDS = (() => {
   return { ease, apart: Math.PI / 12, least, last: 1 - least } as const
 })()
 
+/** The most that `by` of such a point is where an operation sends it or a file says it: as far out as a coordinate goes. */
+export const HOME_LOOP_BEND_BY_MOST = 1_000_000
+
 /** The angle that the line of a loop has turned through, from the tip where a trip begins, where a point of that trip stands. */
 export const homeLoopBendAngle = (at: number): number => Math.acos(1 - 2 * at)
 

@@ -80,8 +80,8 @@ describe('export_diagram with a script in options', () => {
     const description = (await client.listTools()).tools.find(({ name }) => name === 'export_diagram')?.description ?? ''
     expect(description.split(CLAUSE)).toHaveLength(2)
     expect(description).toContain(`the one made last or the one that "take" in "options" names${CLAUSE}; it needs a server on this computer)`)
-    // With the clause of the three options of the film of a kept recording, which stands behind this run of letters.
-    expect(description.length).toBe(DESCRIPTION_BEFORE + CLAUSE.length + 118)
+    // With the clause of the three options of the film of a kept recording and the clauses of the definition file, which stand behind this run of letters.
+    expect(description.length).toBe(DESCRIPTION_BEFORE + CLAUSE.length + 118 + 435)
     expect(description.length).toBeLessThanOrEqual(DESCRIPTION_MOST)
   })
 

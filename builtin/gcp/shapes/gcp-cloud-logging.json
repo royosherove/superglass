@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Logging",
+  "label": "Cloud Logging",
+  "hint": "Keeps the logs of everything that runs on Google Cloud",
+  "like": "monitoring",
+  "glyph": "custom:log-sheet",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 5450
+}

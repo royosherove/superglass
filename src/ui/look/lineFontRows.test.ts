@@ -73,16 +73,16 @@ describe('"Monospace font" and "Usual font" with connectors selected', () => {
     expect(steps()).toBe(before + 1)
   })
 
-  it('one step writes a text, a note and a connector selected together, and a box and a band keep their styles key for key', () => {
+  it('one step writes a text, a note, a box and a connector selected together, and a band keeps its style key for key', () => {
     expect(isBand(doc(), doc().edges.milled)).toBe(true)
     select(['sign', 'recipe', 'oven'], ['belt', 'milled'])
-    const [before, others] = [steps(), stylesBut('sign', 'recipe', 'belt')]
+    const [before, others] = [steps(), stylesBut('sign', 'recipe', 'oven', 'belt')]
     expect(runCommand(MONO)).toBe(true)
-    expect([shapeStyle('sign').font, shapeStyle('recipe').font, lineStyle('belt').font]).toEqual(['mono', 'mono', 'mono'])
-    expect(stylesBut('sign', 'recipe', 'belt')).toBe(others)
+    expect([shapeStyle('sign').font, shapeStyle('recipe').font, shapeStyle('oven').font, lineStyle('belt').font]).toEqual(['mono', 'mono', 'mono', 'mono'])
+    expect(stylesBut('sign', 'recipe', 'oven', 'belt')).toBe(others)
     expect(steps()).toBe(before + 1)
     useDoc.getState().undo()
-    expect([shapeStyle('sign'), shapeStyle('recipe'), lineStyle('belt')].map((style) => 'font' in style)).toEqual([false, false, false])
+    expect([shapeStyle('sign'), shapeStyle('recipe'), shapeStyle('oven'), lineStyle('belt')].map((style) => 'font' in style)).toEqual([false, false, false, false])
   })
 
   it('each is ticked while every selected text, note and connector that takes a font is set so', () => {
@@ -149,9 +149,7 @@ describe('"Monospace font" and "Usual font" with connectors selected', () => {
 
   it.each([
     [[], [], 'Select a shape or a connector first'],
-    [['oven'], [], 'Select a text, a note or a connector first'],
-    [[], ['milled'], 'Select a text, a note or a connector first'],
-    [['oven', 'grain'], ['milled'], 'Select a text, a note or a connector first'],
+    [[], ['milled'], 'A band of a Sankey bears no label'],
   ])('with shapes %j and connectors %j selected each row is greyed and says why in the room of its row, and nothing is written', (shapes, connectors, why) => {
     select(shapes, connectors)
     const before = steps()

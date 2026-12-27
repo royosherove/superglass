@@ -44,7 +44,7 @@ describe('the key "extensions" of a pack\'s small file', () => {
 
   it.each([
     ['the reader of a copied pack in the page', COPIED_KINDS],
-    ['the reader of a pack of a repository', SERVED_KINDS],
+    ['a reader that is handed no folder of extensions', SERVED_KINDS],
   ])('is a kind that is not known to %s', (_reader, kinds) => {
     expect(said(small({ icons: CONTRACT, extensions: CONTRACT }), kinds)).toEqual({ brings: ['icons'], left: [notKnown('extensions')] })
   })

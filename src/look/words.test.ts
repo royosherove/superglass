@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { LookCount } from './palette'
-import { cameInLookSays, FONT_NOT_ON_A_BAND, FONT_WENT_WITH_THE_BAND, fontNotOnBandsSays, fontNotSetSays, fontOffBandsSays, fontWrapsSays, iconModeNotSetSays, iconModeTakenOffSays, leftToTheme, lookLaidSays, SUITS_A_DARK_CANVAS } from './words'
+import { cameInLookSays, FONT_NOT_ON_A_BAND, FONT_WENT_WITH_THE_BAND, fontNotOnBandsSays, fontOffBandsSays, fontWrapsSays, iconModeNotSetSays, iconModeTakenOffSays, leftToTheme, lookLaidSays, SUITS_A_DARK_CANVAS } from './words'
 
 describe('a font given to a shape that is no text and no note', () => {
-  it('is counted in one sentence', () => {
-    expect(fontNotSetSays(1)).toBe('"font" is drawn on a text shape and a note: it was not set on 1 other shape.')
-    expect(fontNotSetSays(3)).toContain('3 other shapes')
+  it('is said by no sentence: the font stays on every shape', async () => {
+    const said = await import('./words')
+    expect(Object.keys(said).filter((name) => /fontNotSet/i.test(name))).toEqual([])
+    expect(fontWrapsSays).toBeTypeOf('function')
   })
 })
 

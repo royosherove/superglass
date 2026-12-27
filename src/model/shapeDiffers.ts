@@ -323,8 +323,9 @@ export function laysOn(shape: Pick<NodeItem, 'kind' | 'concept'>, entry: LaterSh
 
 /**
  * A look of a story step as a file holds it: the shape that it names, then what a look lets in or `asDrawn`,
- * each only as a value that a file can hold, by its keys in one order and by nothing else that is held there.
- * Undefined where it names no shape, says nothing, or says `asDrawn` beside a name, a state or a colour.
+ * each only as a value that a file can hold, by its keys in one order and by nothing else that is held there,
+ * and last `forThisStep` where an own key says true beside a name, a state or a colour. Undefined where it
+ * names no shape, says nothing, or says `asDrawn` beside a name, a state or a colour.
  */
 export function lookWritten(held: unknown): StepLook | undefined {
   const [node, diagram] = [own(held, 'node'), own(held, 'diagram')]
@@ -332,5 +333,6 @@ export function lookWritten(held: unknown): StepLook | undefined {
   const ref: NodeRef = diagram === undefined ? { node } : { node, diagram }
   const { differs } = readDiffers(held, LOOK_LETS_IN, LOOK_HELD)
   if (own(held, 'asDrawn') === true) return saysNothing(differs) ? { ...ref, asDrawn: true } : undefined
-  return saysNothing(differs) ? undefined : { ...ref, ...differs }
+  if (saysNothing(differs)) return undefined
+  return own(held, 'forThisStep') === true ? { ...ref, ...differs, forThisStep: true } : { ...ref, ...differs }
 }

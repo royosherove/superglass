@@ -421,7 +421,9 @@ folder is yours alone.
   repository on GitHub, or of a folder in one. It then asks `codeload.github.com` once, for one zip file of that repository. It sends the
   address and that Superglass asks, and nothing else: no login, no token, no cookie. It follows no redirect,
   takes 10 MB at the most and waits 60 seconds at the most. The zip file stays in memory and nothing of it is
-  run: its packs are read as the packs of a folder are, and written only after your yes. A name that is also
+  run: its packs are read as the packs of a folder are, and written only after your yes. Of a pack that says
+  it brings views and rules, up to 12 files of its folder `extensions/`, each up to 200,000 bytes, are read to
+  say what they are, and none is written or added. A name that is also
   a folder or a file where you run the command is never asked of GitHub. The server asks the same host in
   the same way, within the same bounds, for two requests of the app's own page (`POST /api/pack-install`).
   The first hands it such an address: the server answers what an install would do, with a

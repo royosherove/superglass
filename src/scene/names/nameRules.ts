@@ -1,10 +1,12 @@
 import { zoneTab } from '../../geometry/zoneTab'
 import type { TabbedZone } from '../../geometry/zoneTab'
 import { cornerArcAt, roundForTitle, zoneTitle } from '../../geometry/zoneTitle'
-import type { ID } from '../../model/types'
+import { MONO_ADVANCE } from '../../look/mono'
+import type { ID, ShapeFont } from '../../model/types'
 import type { Box } from '../factory/plateLayout'
 import { bundledAdvance, estimatedAdvance, UNITS_PER_EM } from '../nodes/fontMetrics'
 import type { FontVariant } from '../nodes/fontMetrics'
+import { needsSystemFont } from '../nodes/labelText'
 
 /**
  * The rule of a shape's readable name: which names are too
@@ -144,6 +146,27 @@ export function lineWidth(text: string, fontSize: number, variant: FontVariant):
     width += ((bundledAdvance(code, variant) ?? estimatedAdvance(code)) / UNITS_PER_EM) * fontSize
   }
   return width
+}
+
+/** The width of a line of words in the monospace font at `fontSize`: every letter is the font's one advance wide, in its regular and in its bold cut. */
+export function monoLineWidth(text: string, fontSize: number): number {
+  let letters = 0
+  for (const _ of text) letters++
+  return letters * MONO_ADVANCE * fontSize
+}
+
+/** What measures a line of a name where the document breaks it: the one advance in the monospace font, else the label font's table. */
+export function breakMeasure(mono: boolean, fontSize: number, variant: FontVariant): (text: string) => number {
+  return mono ? (text) => monoLineWidth(text, fontSize) : (text) => lineWidth(text, fontSize, variant)
+}
+
+/**
+ * True where a readable name is painted in the monospace font: its shape says the font, the page has the face
+ * of the font, and the font draws every letter of the name and of the line under it. A plate is painted in one
+ * font: a letter that the font lacks keeps the whole name in the usual one, as the shape's own name stays.
+ */
+export function nameInMono(font: ShapeFont | undefined, pageHasFace: boolean, name: string, under: string | null): boolean {
+  return font === 'mono' && pageHasFace && !needsSystemFont(name, font) && (under === null || !needsSystemFont(under, font))
 }
 
 /** The block a readable name takes on the stage: its lines at `size` px and 1 px of its rim all round, on whole pixels. */

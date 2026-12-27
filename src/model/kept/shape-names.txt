@@ -821,3 +821,4 @@ Google Cloud Secret Manager	gcp-secret-manager
 Google Cloud KMS	gcp-cloud-kms
 Google Cloud Security Command Center	gcp-security-command-center
 Google Cloud Monitoring	gcp-cloud-monitoring
+Google Cloud Logging	gcp-cloud-logging

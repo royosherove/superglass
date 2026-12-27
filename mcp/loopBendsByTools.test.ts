@@ -72,6 +72,7 @@ describe('the points of a loop through the tools of the chat', () => {
   it('get_catalogue says the two fields of updateLoop with their bounds', async () => {
     const { text } = await call('get_catalogue', { operation: 'updateLoop' })
     expect(text).toContain('outBends, backBends (the points that bend the way out and the way back')
-    expect(text).toHaveLength(1125)
+    expect(text).toContain('by, above 0 and at most 1,000,000, is how far out the line lies there')
+    expect(text).toHaveLength(1147)
   })
 })

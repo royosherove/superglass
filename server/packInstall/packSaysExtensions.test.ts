@@ -191,18 +191,20 @@ describe('a pack that was taken before the key was read is taken as it was', () 
     expect({ several: look.several, packs: look.packs.map(({ row }) => [row.id, row.shapes, row.faults, row.left]) }).toEqual({ several: true, packs: [['extensions', ['kiln'], [], []], ['glazes', ['kiln'], [], []]] })
   })
 
-  it('a pack of a repository that says extensions: the key is a kind that is not known there, and its row is the row of any such key', async () => {
-    const inZip = async (key: string): Promise<PackRow> => {
+  it('a pack of a repository that says extensions: the count line and the sentence of the heavy file stand in its row, the file that the door refuses is said on its card, and a made-up key is a kind that is not known', async () => {
+    const inZip = async (key: string): Promise<PackRow & { card: string[] }> => {
       const holds: Held = { [PACK_FILE]: smallFile('Pottery', 'shapes', key), shapes: { 'kiln.json': KILN }, extensions: { [`glaze${END}`]: NEVER_READ, [`wide${END}`]: PACK_LIMITS.extensionBytes + 1 } }
       const look = await lookAtZip(await repositoryZip({ pottery: holds }), ['pottery'], 'top')
       if ('refused' in look) throw new Error(`refused: ${look.refused}`)
       const [pottery] = look.folders
       if ('refused' in pottery) throw new Error(`refused: ${pottery.refused}`)
-      return butItsMark(pottery.packs[0].row)
+      return { ...butItsMark(pottery.packs[0].row), card: pottery.packs[0].card.left }
     }
     const row = await inZip('extensions')
-    expect(row.left[0]).toBe(notKnown('extensions'))
-    expect(ofExtensions(row.left)).toEqual([notKnown('extensions')])
-    expect(JSON.stringify(row)).toBe(JSON.stringify(await inZip('exhibitions')).replaceAll('exhibitions', 'extensions'))
+    expect(row.left).toEqual([notAdded(1), LEFT_SAYS.heavyExtensions(1)])
+    expect(row.card.slice(1)).toEqual(row.left)
+    expect([row.card[0].startsWith(`"extensions/glaze${END}" was left: `), row.card[0].length <= PACK_LIMITS.sentence]).toEqual([true, true])
+    const madeUp = await inZip('exhibitions')
+    expect([madeUp.left, madeUp.card]).toEqual([[notKnown('exhibitions')], [notKnown('exhibitions')]])
   })
 })

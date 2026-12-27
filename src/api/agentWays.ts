@@ -891,7 +891,7 @@ const WAYS: AgentWayTable['ways'] = {
   // The list ends with what no tool makes and where its steps are: what the window of Help says.
   'help.extend': { tool: 'get_extensions', chat: true },
   'extend.addFile': { person: 'browser' },
-  // The font is the word "font" of a style: of updateShape for a text or a note, of updateConnector for the label of a connector, of updateWhere for many. The way of the icons is "iconMode" of the style of a shape. For the whole drawing an agent changes every shape that matches, in every diagram.
+  // The font is the word "font" of a style: of updateShape for the name or the words of a shape, of updateConnector for the label of a connector, of updateWhere for many. The way of the icons is "iconMode" of the style of a shape. For the whole drawing an agent changes every shape that matches, in every diagram.
   'look.font.mono': { op: 'updateShape' },
   'look.font.usual': { op: 'updateShape' },
   'look.icons.mono': { op: 'updateShape' },

@@ -477,6 +477,7 @@ gcp-secret-manager
 gcp-cloud-kms
 gcp-security-command-center
 gcp-cloud-monitoring
+gcp-cloud-logging
 aws-bedrock-agents
 aws-bedrock-knowledge-bases
 aws-bedrock-guardrails

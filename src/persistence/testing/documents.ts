@@ -1288,15 +1288,17 @@ export function problems(doc: ArchDocument): string[] {
           for (const shown of Array.isArray(step.shows) ? step.shows : []) pointsAt(shown, `${w} step shows`, 'node')
         }
         // How shapes look from the step on: one look at least; each points at a shape that is there and holds a
-        // name, a state, a fill colour or several of them, or says the shape as drawn and nothing else.
+        // name, a state, a fill colour or several of them, with true under forThisStep or without it, or says the
+        // shape as drawn and nothing else.
         if ('looks' in step) {
           check(Array.isArray(step.looks) && step.looks.length >= 1 && step.looks.length <= 200, `${w} step looks count`)
           for (const look of Array.isArray(step.looks) ? step.looks : []) {
-            pointsAt(look, `${w} step look`, 'node', ['label', 'state', 'style', 'asDrawn'])
+            pointsAt(look, `${w} step look`, 'node', ['label', 'state', 'style', 'asDrawn', 'forThisStep'])
             if (typeof look !== 'object' || look === null) continue
             const said = look as Raw
-            if ('asDrawn' in said) check(said.asDrawn === true && !('label' in said) && !('state' in said) && !('style' in said), `${w} step look as drawn alone`)
+            if ('asDrawn' in said) check(said.asDrawn === true && !('label' in said) && !('state' in said) && !('style' in said) && !('forThisStep' in said), `${w} step look as drawn alone`)
             else check('label' in said || 'state' in said || 'style' in said, `${w} step look says something`)
+            if ('forThisStep' in said) check(said.forThisStep === true, `${w} step look for this step`)
             if ('label' in said) check(label(said.label), `${w} step look name`)
             if ('state' in said) check(isState(said.state), `${w} step look state`)
             if ('style' in said && plain(said.style, `${w} step look style`, ['fill'])) check(hex(said.style.fill), `${w} step look fill`)

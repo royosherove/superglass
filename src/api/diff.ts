@@ -506,13 +506,14 @@ interface FileLook {
 export const SHAPE_FILE_WORDS: readonly FileLook[] = [{ key: 'corner', word: 'corners', said: cornerSaid, away: 'to round' }]
 
 /**
- * How strong the floor and the frame of a zone are drawn, where the style of a shape says so: the words of the
- * outline and of the list of what changed, each with a number that an operation takes back. A word that went
- * leaves the floor to the opacity of the shape, and the frame whole.
+ * How strong the floor, the frame and the title of a zone are drawn, where the style of a shape says so: the
+ * words of the outline and of the list of what changed, each with a number that an operation takes back. A word
+ * that went leaves the floor to the opacity of the shape, and the frame and the title whole.
  */
 export const ZONE_STRENGTHS_SAID: readonly FileLook[] = [
   { key: 'fillOpacity', word: 'floor opacity', said: value, away: 'back to its opacity' },
   { key: 'strokeOpacity', word: 'frame opacity', said: value, away: 'back to the whole frame' },
+  { key: 'labelOpacity', word: 'title opacity', said: value, away: 'back to the whole title' },
 ]
 
 /**

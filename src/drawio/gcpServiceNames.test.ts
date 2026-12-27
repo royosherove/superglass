@@ -144,8 +144,15 @@ describe('an icon of draw.io’s Google Cloud set that is named by a service of 
     expect(named.map(gcp)).toEqual(named.map(() => 'gcp-cloud-monitoring'))
   })
 
-  it('finds no shape where an icon says monitoring alone, stackdriver, cloud_logging or operations, and none for cloud_monitoring in the set of another cloud or in no set', () => {
-    expect(['monitoring', 'stackdriver', 'cloud_logging', 'operations'].map(gcp).filter((shape) => shape !== undefined)).toEqual([])
+  it('opens as Google Cloud Logging by the words of its label and of its name, whatever their order, their case and the marks between them, and as no shape in the set of another cloud or in no set', () => {
+    expect(conceptById('gcp-cloud-logging')?.id).toBe('gcp-cloud-logging')
+    const named = ['cloud_logging', 'google_cloud_logging', 'LOGGING.cloud']
+    expect(named.map(gcp)).toEqual(named.map(() => 'gcp-cloud-logging'))
+    expect(['mxgraph.aws4.cloud_logging', 'mxgraph.azure.cloud_logging', 'cloud_logging'].map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])
+  })
+
+  it('finds no shape where an icon says monitoring alone, logging alone, stackdriver or operations, and none for cloud_monitoring in the set of another cloud or in no set', () => {
+    expect(['monitoring', 'logging', 'stackdriver', 'operations'].map(gcp).filter((shape) => shape !== undefined)).toEqual([])
     expect(['mxgraph.aws4.cloud_monitoring', 'mxgraph.azure.cloud_monitoring', 'cloud_monitoring'].map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])
   })
 

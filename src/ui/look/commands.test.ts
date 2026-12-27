@@ -46,15 +46,14 @@ describe('"Monospace font" and "Usual font"', () => {
     expect(BOTH.map(commandHint)).toEqual(['Every character as wide as the next: columns line up', 'The font every other shape is written in'])
   })
 
-  it('"Monospace font" sets the selected text and note in the font and leaves a box as it is, in one undo step', () => {
+  it('"Monospace font" sets the selected text, note and box in the font, in one undo step', () => {
     select(['title', 'note', 'box'])
     const before = steps()
     expect(runCommand(MONO)).toBe(true)
-    expect([style('title').font, style('note').font]).toEqual(['mono', 'mono'])
-    expect('font' in style('box')).toBe(false)
+    expect([style('title').font, style('note').font, style('box').font]).toEqual(['mono', 'mono', 'mono'])
     expect(steps()).toBe(before + 1)
     useDoc.getState().undo()
-    expect(['title', 'note'].map((id) => 'font' in style(id))).toEqual([false, false])
+    expect(['title', 'note', 'box'].map((id) => 'font' in style(id))).toEqual([false, false, false])
   })
 
   it('"Usual font" takes it back and leaves no key, in one undo step', () => {
@@ -80,10 +79,7 @@ describe('"Monospace font" and "Usual font"', () => {
     expect(ticked()).toEqual([false, false])
   })
 
-  it.each([
-    [[], 'Select a shape or a connector first'],
-    [['box'], 'Select a text, a note or a connector first'],
-  ])('with %j selected each row is greyed and says why, and nothing is written', (selected, why) => {
+  it.each([[[], 'Select a shape or a connector first']])('with %j selected each row is greyed and says why, and nothing is written', (selected, why) => {
     select(selected)
     const before = steps()
     for (const id of BOTH) {

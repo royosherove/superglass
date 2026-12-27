@@ -257,7 +257,7 @@ describe('setScenario and the looks of a step', () => {
     for (const state of ['', ' ', String.fromCodePoint(0x200b)]) expect(refused([{ node, label: 'A', state }])).toBe('"setStep.looks[0].state" must not be empty: give a short word such as "planned", or leave "state" out to keep the state that the shape has.')
     expect(refused([{ node, state: 's'.repeat(25) }])).toBe('"setStep.looks[0].state" is too long (25 characters; the limit is 24).')
     for (const nothing of [{ node }, { node, style: {} }, { node, label: null }]) expect(refused([nothing])).toBe(`"setStep.looks[0]" says nothing: give ${SAYS}.`)
-    expect(refused([{ node, label: 'A', position: { x: 1, z: 1 } }])).toContain('unknown field "setStep.looks[0].position". Fields here: "node", "diagram", "label", "state", "style", "asDrawn".')
+    expect(refused([{ node, label: 'A', position: { x: 1, z: 1 } }])).toContain('unknown field "setStep.looks[0].position". Fields here: "node", "diagram", "label", "state", "style", "asDrawn", "forThisStep".')
     expect(refused([{ node, style: { fill: GREY, stroke: GREY } }])).toContain('unknown field "setStep.looks[0].style.stroke". Fields here: "fill".')
     expect(refusal(doc, { steps: [{ say: 'One.' }, { say: 'Two.', looks: [{ node }] }] })).toContain('"steps[1].looks[0]" says nothing')
     expect(refusal(doc, { addStep: { say: 'Done.', looks: [{ node }] } })).toContain('"addStep.looks[0]" says nothing')

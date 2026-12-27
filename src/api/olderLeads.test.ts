@@ -224,6 +224,45 @@ const LED_BEFORE_CLOUD_MONITORING: readonly (readonly [typed: string, first: str
 ]
 
 /**
+ * Typings that say a word of Google Cloud Logging or of its hint, or stand on the way to its label or its name, each with the shape that the search
+ * listed first before that shape came.
+ */
+const LED_BEFORE_CLOUD_LOGGING: readonly (readonly [typed: string, first: string])[] = [
+  ['logging', 'llm-gateway'],
+  ['LOGGING', 'llm-gateway'],
+  ['log', 'audit-log'],
+  ['logs', 'monitoring'],
+  ['logg', 'llm-gateway'],
+  ['loggi', 'llm-gateway'],
+  ['loggin', 'llm-gateway'],
+  ['cloud l', 'cloud-session'],
+  ['cloud lo', 'cloud-session'],
+  ['cloud log', 'aws-cloudwatch'],
+  ['google cloud l', 'gcp-cloud-run'],
+  ['google cloud lo', 'gcp-cloud-run'],
+  ['gcp l', 'gcp-cloud-run'],
+  ['gcp lo', 'gcp-cloud-run'],
+  ['audit log', 'audit-log'],
+  ['log file', 'programs-log-file'],
+  ['log analytics', 'aws-opensearch-service'],
+  ['azure log', 'azure-logic-apps'],
+  ['cloudwatch', 'aws-cloudwatch'],
+  ['cloudwatch logs', 'aws-cloudwatch'],
+  ['operations', 'aws-appfabric'],
+  ['observability', 'monitoring'],
+  ['monitoring', 'monitoring'],
+  ['keeps', 'chief-of-staff'],
+  ['the', 'human-in-the-loop'],
+  ['of', 'chief-of-staff'],
+  ['everything', 'inbox'],
+  ['that', 'chief-of-staff'],
+  ['runs', 'always-on-agent'],
+  ['on', 'always-on-agent'],
+  ['google', 'gcp-cloud-run'],
+  ['cloud', 'cloud-session'],
+]
+
+/**
  * Typings that say a word of Google Cloud Security Command Center or of its hint, or stand on the way to its label or its name, each with the shape that
  * the search listed first before that shape came.
  */
@@ -362,6 +401,24 @@ describe('a search of the catalogue that finds a shape of a maker that came late
   it('leads with Google Cloud Monitoring for a typing on the way to its label or its name where no other shape holds every word', () => {
     const typed = ['cloud mon', 'cloud monitor', 'google cloud mon', 'google cloud monitor', 'gcp monitoring', 'gcp cloud monitoring']
     expect(typed.map((onTheWay) => firstTwo(onTheWay)[0])).toEqual(typed.map(() => 'gcp-cloud-monitoring'))
+  })
+
+  it('leads with Google Cloud Logging where its whole label or its whole name is typed, in small letters and in capitals', () => {
+    const typed = ['cloud logging', 'CLOUD LOGGING', 'Cloud Logging', 'google cloud logging', 'GOOGLE CLOUD LOGGING']
+    expect(typed.map((whole) => firstTwo(whole)[0])).toEqual(typed.map(() => 'gcp-cloud-logging'))
+    expect(firstTwo('cloud logging')).toEqual(['gcp-cloud-logging', 'cloud-session'])
+  })
+
+  it('leaves every shorter typing where another shape holds every word with the shape that led before Google Cloud Logging came: logging typed alone lists LLM gateway first and the new shape under it', () => {
+    expect(LED_BEFORE_CLOUD_LOGGING.map(([typed]) => [typed, firstTwo(typed)[0]])).toEqual(LED_BEFORE_CLOUD_LOGGING)
+    expect(firstTwo('logging')).toEqual(['llm-gateway', 'gcp-cloud-logging'])
+    expect(firstTwo('log')).toEqual(['audit-log', 'programs-log-file'])
+    expect(firstTwo('logs')).toEqual(['monitoring', 'traces'])
+  })
+
+  it('leads with Google Cloud Logging for a typing on the way to its label or its name where no other shape holds every word', () => {
+    const typed = ['cloud logg', 'google cloud log', 'google cloud logg', 'gcp log', 'gcp logging', 'gcp cloud logging']
+    expect(typed.map((onTheWay) => firstTwo(onTheWay)[0])).toEqual(typed.map(() => 'gcp-cloud-logging'))
   })
 
   it('leads with a shape of that set where the typing names its maker, and with no shape of another maker that bears the same label', () => {

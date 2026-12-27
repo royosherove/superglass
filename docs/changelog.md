@@ -2,6 +2,50 @@
 
 ## Unreleased
 
+- The title of a zone can be drawn fainter, or not at all. `labelOpacity` in the style of a zone, a
+  number from 0 to 1, is the share of its strength at which the title is drawn on the stage, in the
+  flat view and in 3D, and so is the readable name that stands in its place when you zoom far out. 0
+  is no title. The tab under a title keeps its strength. An agent sets it with `addShape`,
+  `updateShape` and `updateWhere`, or you type it into the file. A zone drawn with no floor, no frame
+  and no title is still there: point at its border and press, draw a box over it, or select all.
+  Not yet: a saved SVG, PDF, slide or 3D model draws the title whole, and the Design tab has no
+  slider for the title. A saved PNG is a picture of the stage and shows the title as the stage
+  does. An older copy of the app keeps the word and draws the title whole.
+- An agent can get the definition file of a drawing through the MCP tool `export_diagram`: ask with
+  `"format": "yaml"` and `"what": "definition"`. It is the same file that "Save the definition as a
+  file" saves. The answer says how much the file holds and what of the drawing is not in it, and a
+  small file comes back as text too. With a `path`, the tool never replaces a file or a folder that
+  is already there.
+- A look that a story step gives a shape can hold for that one step. In Story, select a shape at
+  a step that gives it another name, state or fill colour and tick **This step only**: the shape
+  wears the look at that step, and from the next step on it is as it was before. An agent says
+  the same with `"forThisStep": true` on a look of `setScenario`. A look without it still stays
+  from its step on, and no saved drawing changes its meaning. An older copy of the app opens
+  such a drawing, says once that it ignored an unknown property, shows the look as one that
+  stays, and saves the file without the word.
+- A point that bends a side of a loop lies as far out as its `by` says, and `by` goes up to
+  1,000,000. `addLoop` and `updateLoop` refuse a larger one and name the point. A file that says a
+  larger one opens with the point at 1,000,000 and says so.
+- Google Cloud services has one more shape, thirty-four in all: Cloud Logging, which keeps the
+  logs of everything that runs on Google Cloud, with a sign of its own: a long sheet of paper with
+  written lines, open at its foot. In the Library type Cloud Logging whole, or type "/" and
+  Google Cloud Logging. Log, logs or logging typed alone still finds what it found before.
+  add-shape takes the name Google Cloud Logging, and a draw.io icon of Google Cloud named
+  cloud_logging opens as that shape.
+- `superglass pack install` with a GitHub address lists the views and rules that a pack brings, as
+  it does for a folder of this computer: a line for each, with what the workspace keeps under that
+  id today, and one line that counts their files and says how to add each. `--json` has them under
+  `extensions`. The install adds none of them and writes none of their files.
+- The name of any shape can stand in the monospace font, where every letter is as wide as the
+  next. Select shapes, open the list of commands and pick `Monospace font`: the name of each box,
+  zone, person or icon is set in the font, and so is the small readable name that takes its place
+  when you zoom out. `Usual font` gives the usual font back, and each is one step of Undo. Select
+  all first to set every name of the diagram you are in. Your agent writes `"font": "mono"` in the
+  style of `addShape`, `updateShape` and `updateWhere` on any shape, and the word now stays where
+  it used to be taken off every shape but a text and a note; one `updateWhere` with
+  `"shapes": {}` and `"everywhere": true` sets every name of a whole drawing, and `"none"` or
+  `null` gives the usual font back. The flat diagram that a saved SVG, PDF and deck are written
+  from lays such a name in the font, and a 3D model file asks for it in the font.
 - In the list of commands the row that adds a product such as Jira, Linear or Telegram now shows the
   small drawing that recalls its logo, where it showed a square of colour. Slack, ClickHouse, Iceberg
   table, Claude Code and Claude Platform keep the square: their drawing is too fine for so small a
@@ -77,8 +121,8 @@
   file.
 - An agent can set how strong the floor and the frame of a zone are drawn. `addShape`, `updateShape`
   and `updateWhere` take `fillOpacity` and `strokeOpacity` in the style of a zone, each a number from
-  0 to 1; `null` takes the word off. A number on a shape that is no zone is refused, and so is
-  `labelOpacity`, which is not drawn yet. The outline says `floor opacity 0.6` and `frame opacity 0.3`
+  0 to 1; `null` takes the word off. A number on a shape that is no zone is refused, and
+  `labelOpacity` is taken as the two are. The outline says `floor opacity 0.6` and `frame opacity 0.3`
   on the line of the zone, and the list of what changed between two drawings names them. A pasted
   zone whose copy says a strength as a text, such as "0.4", now keeps it, as an opened file does. A
   copied style from a shape that says no strength takes the words off the zone it is pasted on.
@@ -118,7 +162,7 @@
   the dashes, dots or corner brackets and the tab under the title are drawn, in the flat view and in
   3D. 0 is no floor, or no frame; a selected zone with no frame still shows its outline. A floor
   that runs from one colour into another stays at half strength at the least. A third word,
-  `labelOpacity`, is kept and written and not drawn yet. A copy, a paste and a copied style bring
+  `labelOpacity`, is the share of the strength of the title. A copy, a paste and a copied style bring
   the three words. The rows Floor and Frame of the Design tab set the first two, an agent sets
   them, or they are typed into the file. A saved file draws the zone by them too. An
   older copy of the app keeps the words and draws the zone by its one opacity. A shape that is no
@@ -142,7 +186,7 @@
   before it asks, each with what the workspace keeps under that id. Neither adds them yet: each of those lines begins `In this pack, not added.`, and one
   more line counts the files and says how to add each, with File, Extensions, "Add from a file", or
   with `superglass extension add <file>`. `pack check` also counts the links, folders and pipes that
-  it passed over in that folder. This is for a pack in a folder of this computer.
+  it passed over in that folder. This is for a pack in a folder of this computer and for a pack at a GitHub address.
 - The three options of the video of a kept recording, `pointer`, `canvasTools` and `labels`, are named
   where an agent looks: in the tool `export_diagram`, in `superglass export --help`, in `docs/mcp.md`,
   `docs/cli.md` and the skill. An export that cannot show one of them says so by its name where it

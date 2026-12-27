@@ -5,7 +5,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { ZONE_STRENGTHS_ARE } from '../cli/vocabulary'
+import { ZONE_STRENGTHS_ARE, ZONE_TITLE_SHARE_IS } from '../cli/vocabulary'
 import { Backend } from './backend'
 import { createMcpServer } from './server'
 
@@ -67,7 +67,8 @@ describe('the strengths of a zone through the MCP server', () => {
   it('add_shapes says what the words are, and update_where names them among the words of a style', async () => {
     const style = (await described('add_shapes')).inputSchema.properties.shapes.items.properties.style
     expect(style.description).toContain(`fillOpacity, strokeOpacity: ${ZONE_STRENGTHS_ARE}`)
-    expect((await described('update_where')).inputSchema.properties.set.description).toContain('fillOpacity, strokeOpacity (how strong the floor and the frame of a zone are drawn, as add_shapes lays them: name zones alone)')
+    expect(style.description).toContain(`labelOpacity: ${ZONE_TITLE_SHARE_IS}`)
+    expect((await described('update_where')).inputSchema.properties.set.description).toContain('fillOpacity, strokeOpacity, labelOpacity (how strong the floor, the frame and the title of a zone are drawn, as add_shapes lays them: name zones alone)')
   })
 
   it('add_shapes lays the words on a new zone', async () => {
@@ -96,7 +97,7 @@ describe('the strengths of a zone through the MCP server', () => {
     expect(line('ladder')).not.toMatch(/floor opacity|frame opacity/)
   })
 
-  it('apply_ops takes the words off by null, and refuses what is no number and the share of the title by sentences that show nothing of what was sent', async () => {
+  it('apply_ops takes the words off by null, and refuses what is no number by a sentence that shows nothing of what was sent', async () => {
     const batch = (ops: unknown[]) => call('apply_ops', { id: 'orchard', ops })
     expect((await batch([{ op: 'updateShape', shape: 'grove', style: { fillOpacity: null, strokeOpacity: null } }])).isError).toBeFalsy()
     expect(await words('fillOpacity', ['grove'])).toEqual(['no key'])
@@ -106,16 +107,30 @@ describe('the strengths of a zone through the MCP server', () => {
     expect(refused.text).toContain('"style.fillOpacity" must be a number from 0 to 1, or null to take it off.')
     expect(refused.text).not.toContain('sideways')
     expect(refused.text).not.toContain(String.fromCodePoint(27))
-    const notYet = await batch([{ op: 'updateShape', shape: 'meadow', style: { labelOpacity: 0.5 } }])
-    expect(notYet.isError).toBe(true)
-    expect(notYet.text).toContain('"style.labelOpacity" is not taken yet: the title of a zone is not drawn by it.')
     expect(await words('fillOpacity', ['meadow'])).toEqual(['no key'])
+  })
+
+  it('the share of the title is laid by add_shapes, update_where and apply_ops, get_diagram says it, and null takes it off', async () => {
+    const batch = (ops: unknown[]) => call('apply_ops', { id: 'orchard', ops })
+    expect((await call('add_shapes', { id: 'orchard', shapes: [{ id: 'hedge', kind: 'zone', label: 'Hedge', position: { x: 1800, z: 0 }, style: { labelOpacity: 0 } }] })).isError).toBeFalsy()
+    expect((await call('update_where', { id: 'orchard', shapes: { labelMatches: '^Grove$' }, set: { style: { labelOpacity: 1 } } })).isError).toBeFalsy()
+    expect((await batch([{ op: 'updateShape', shape: 'meadow', style: { labelOpacity: 0.4 } }])).isError).toBeFalsy()
+    expect(await words('labelOpacity', ['hedge', 'grove', 'meadow', 'ladder'])).toEqual([0, 1, 0.4, 'no key'])
+    const lines = (await call('get_diagram', { id: 'orchard' })).text.split('\n')
+    expect(lines.find((one) => one.trimStart().startsWith('meadow "'))).toContain('title opacity 0.4')
+    const refused = await batch([{ op: 'updateShape', shape: 'ladder', style: { labelOpacity: 0.4 } }, { op: 'updateShape', shape: 'meadow', style: { labelOpacity: SENT } }])
+    expect(refused.isError).toBe(true)
+    expect(refused.text).not.toContain('sideways')
+    expect(await words('labelOpacity', ['meadow', 'ladder'])).toEqual([0.4, 'no key'])
+    expect((await batch([{ op: 'updateWhere', shapes: {}, set: { style: { labelOpacity: null } } }])).isError).toBeFalsy()
+    expect(await words('labelOpacity', ['hedge', 'grove', 'meadow'])).toEqual(['no key', 'no key', 'no key'])
   })
 
   it.each(['addShape', 'updateShape'])('get_catalogue about %s names the words with their clause in an answer of 10,000 letters at the most', async (operation) => {
     const answered = await call('get_catalogue', { operation })
     expect(answered.isError).toBeFalsy()
     expect(answered.text).toContain(`fillOpacity, strokeOpacity: ${ZONE_STRENGTHS_ARE}`)
+    expect(answered.text).toContain(`labelOpacity: ${ZONE_TITLE_SHARE_IS}`)
     expect(answered.text.length).toBeLessThanOrEqual(ANSWER_MOST)
   })
 })

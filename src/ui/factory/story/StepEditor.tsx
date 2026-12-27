@@ -11,7 +11,6 @@ import type { StepFacts, StepRow } from '../../../factory/story/facts'
 import { formatMoney, formatSpan, kindName, outcomeWords, readingSeconds } from '../../../factory/words'
 import { stopOf, stopWords } from '../../../factory/words/stops'
 import { factoryOf, TONE_COLORS, workKind } from '../../../model/factory'
-import { lookWritten } from '../../../model/shapeDiffers'
 import { namesShape } from '../../../model/stepFields'
 import type { ArchDocument, Doer, ID, LinkRole, NodeRef, Scenario, ScenarioStep, StepLight, WorkKindId } from '../../../model/types'
 import { FACTORY_LIMITS, LIMITS } from '../../../model/validate'
@@ -19,7 +18,7 @@ import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { Button, Field, IconButton, Kbd, Row, Section } from '../../kit'
 import { runOr, useShellCommand } from '../useShellCommand'
-import { addNote, branch, commitDraft, deleteStep, editCaption, fold, looksAtStep, setShows, setStory, showSelection } from './actions'
+import { addNote, branch, commitDraft, deleteStep, editCaption, fold, looksAtStep, looksStayAtStep, setShows, setStory, showSelection } from './actions'
 import { BRANCH_TITLE, FOLD_TITLE, NOTE_TITLE } from './commands'
 import { onStage, useStory } from './store'
 import type { StoryState } from './store'
@@ -247,15 +246,6 @@ function looksWords(graph: FactoryGraph, { fromThis, fromEarlier }: ReturnType<t
   const here = namesOf(graph, fromThis, NAMES_SHOWN)
   const earlier = namesOf(graph, fromEarlier, Math.max(0, NAMES_SHOWN - fromThis.length))
   return andMore([here && `from this step: ${here}`, earlier && `from earlier steps: ${earlier}`].filter(Boolean).join('; '), all - NAMES_SHOWN)
-}
-
-/**
- * Whether a shape of that line wears a look at the step: the look of an earlier step, or one that the step
- * itself gives it. Of several looks that a step holds of one shape the last one says, and `asDrawn` gives none.
- */
-function looksWorn(step: ScenarioStep, { fromThis, fromEarlier }: ReturnType<typeof looksAtStep>): boolean {
-  const held = Array.isArray(step.looks) ? step.looks.flatMap((one) => lookWritten(one) ?? []) : []
-  return fromEarlier.length > 0 || fromThis.some((ref) => held.findLast((look) => look.node === ref.node && look.diagram === ref.diagram)?.asDrawn !== true)
 }
 
 /* --------------------------------------------------------------------------- facts */
@@ -599,7 +589,7 @@ export const StepEditor = memo(function StepEditor({ doc, graph, scenario, beat,
         </div>
       )}
 
-      {step !== null && <StepLooks stepId={step.id} line={looksWords(graph, looks)} worn={looksWorn(step, looks)} />}
+      {step !== null && <StepLooks stepId={step.id} line={looksWords(graph, looks)} stays={looksStayAtStep()} />}
 
       {step !== null && <StepLights line={lightsWords(graph, lights)} lit={lights.length > 0} />}
 

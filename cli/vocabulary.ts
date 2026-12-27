@@ -69,6 +69,9 @@ export const INKS_WORD_IS = 'shell|code|none (shell: the label is coloured like 
 /** What the two strengths of a zone do in the style of a shape, said after their names. */
 export const ZONE_STRENGTHS_ARE = '0 to 1 each, on a zone alone (how strong its floor is drawn, in place of opacity, and the share of its frame; null takes a word off; a number on another kind is refused)'
 
+/** What the share of the title of a zone does in the style of a shape, said after its name. */
+export const ZONE_TITLE_SHARE_IS = '0 to 1, on a zone alone (the share at which the stage draws its title, 0: no title; null takes the word off; a number on another kind is refused)'
+
 /** What the three words of a gradient do in the style of a shape, said after their names: the directions and what each word lays. */
 export const SHAPE_GRADIENT_IS = `${FILL_DIRECTIONS.join('|')} (a gradient from fillFrom into fillTo, each a colour as fill takes it; fillTo alone starts at the colour the shape has, fillTo: null makes one colour again; ${FILL_OF_A_GRADIENT})`
 
@@ -79,7 +82,7 @@ export const CANVAS_GRADIENT_IS = `backgroundFrom, backgroundTo, backgroundDirec
 const FOUND_BY_THE_MIDDLE = 'a shape with a gradient is found by the middle of its two colours'
 
 /** What the two values of the word font of a shape's style do; each sentence writes the names of the two its own way. */
-export const FONT_MONO_IS = 'the words of a text shape or a note in a monospace font, so that columns line up'
+export const FONT_MONO_IS = 'the name or the words of the shape in a monospace font, so that columns line up'
 export const FONT_NONE_IS = 'the usual font again'
 /** What "mono" does where the word font stands in the style of a connector, and which connector takes no font. */
 export const LABEL_FONT_MONO_IS = 'the label of the connector in a monospace font, where every letter is as wide as the next'
@@ -102,6 +105,7 @@ export const shapeStyleWords = (join: string, fontSaid: string): string =>
     'frame: ' + FRAME_IS,
     'titleAs: ' + TITLE_AS_IS,
     'fillOpacity, strokeOpacity: ' + ZONE_STRENGTHS_ARE,
+    'labelOpacity: ' + ZONE_TITLE_SHARE_IS,
   ].join(join)
 
 const SHAPE_STYLE = 'style {' + shapeStyleWords(', ', 'font: mono|none (mono: ' + FONT_MONO_IS + '; none: ' + FONT_NONE_IS + ')') + '}'
@@ -259,7 +263,7 @@ export const OPS: readonly OpDoc[] = [
     op: 'updateLoop',
     does: 'change a loop: its home, its end, the shapes that it passes or its colour, or swap the two shapes',
     fields: ['loop', 'home', 'end', 'out', 'back', 'color', 'outLabel', 'backLabel', 'wide', 'hidden', 'reverse', 'outBends', 'backBends'],
-    signature: 'loop! (id or {home, end}), home, end (another shape), out, back (a list replaces that list, an empty one empties it), color, outLabel, backLabel (the text on the way out and on the way back; null takes it away), wide (as in addLoop; null gives the usual width again), hidden: "out", "back" or "none" (the trip that is not drawn; "none" draws both again), reverse: true (swaps home with end and out with back; not together with any of the four), outBends, backBends (the points that bend the way out and the way back: a list of {at, by} replaces the points of that side, null or [] makes it plain again; at, from 0.1465 to 0.8535, is how far along the straight way between the two tips of the loop the point stands; by, above 0, is how far out the line lies there: 1 where the plain side lies, 2 twice as far; 6 a side at the most, and points whose at differ by 0.131 or more always fit; not together with another home or end)',
+    signature: 'loop! (id or {home, end}), home, end (another shape), out, back (a list replaces that list, an empty one empties it), color, outLabel, backLabel (the text on the way out and on the way back; null takes it away), wide (as in addLoop; null gives the usual width again), hidden: "out", "back" or "none" (the trip that is not drawn; "none" draws both again), reverse: true (swaps home with end and out with back; not together with any of the four), outBends, backBends (the points that bend the way out and the way back: a list of {at, by} replaces the points of that side, null or [] makes it plain again; at, from 0.1465 to 0.8535, is how far along the straight way between the two tips of the loop the point stands; by, above 0 and at most 1,000,000, is how far out the line lies there: 1 where the plain side lies, 2 twice as far; 6 a side at the most, and points whose at differ by 0.131 or more always fit; not together with another home or end)',
     example: { op: 'updateLoop', loop: { home: 'API gateway', end: 'Payments' }, color: '#ff8fb1' },
   },
   {

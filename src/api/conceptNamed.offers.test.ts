@@ -147,6 +147,10 @@ describe('a text that names one maker is suggested no shape of another maker', (
     // A name of a shape that watches what runs and is not that whole name is taken as the shape that took it before Google Cloud Monitoring came.
     expect(['Monitoring', 'Monitor', 'Azure Monitor', 'AWS CloudWatch'].map((written) => answerOf(written).taken)).toEqual(['monitoring', 'monitor', 'azure-monitor', 'aws-cloudwatch'])
     expect(suggested('CloudWatch')[0]).toBe('aws-cloudwatch')
+    expect(answerOf('Google Cloud Logging').taken).toBe('gcp-cloud-logging')
+    // A name of a shape that keeps or reads logs and is not that whole name is taken as the shape that took it before Google Cloud Logging came.
+    expect(['Audit log', 'Log file', 'Azure Log Analytics', 'Monitoring', 'AWS CloudWatch'].map((written) => answerOf(written).taken)).toEqual(['audit-log', 'programs-log-file', 'azure-log-analytics', 'monitoring', 'aws-cloudwatch'])
+    expect([suggested('Log')[0], suggested('CloudWatch Logs')[0]]).toEqual(['audit-log', 'aws-res-cloudwatch-logs'])
     expect(answerOf('API gateway').taken).toBe('gateway')
     expect(suggested('Workflows')).toEqual(['aws-express-workflows', 'aws-managed-workflows-for-apache-airflow', 'cloudflare-workflows'])
   })

@@ -13,16 +13,22 @@ export type NamesWorn = (shape: Pick<Station, 'nodeId' | 'diagram' | 'label'>) =
 /** Every shape under its name as drawn. Always this one function, so whoever asks sees by it that no name is worn. */
 export const NAMES_AS_DRAWN: NamesWorn = (shape) => shape.label
 
-/** From a place of the walk on a shape wears `name`; undefined: its name as drawn again. */
+/** From a place of the walk on a shape wears `name`; undefined: its name as drawn again. `walked`: the look's number in the walk. */
 interface Turn {
   from: number
   name: string | undefined
+  walked: number
 }
 
-/** The turns of one shape's name in the order of the walk; `ascending` while no turn came from an earlier place than the one before it. */
+/**
+ * The turns of one shape's name in the order of the walk; `ascending` while no turn came from an earlier place
+ * than the one before it. `once`: the turns of its looks for one step (`forThisStep`), each under every place
+ * that wears it, of several at one place the last of the walk.
+ */
 interface Turns {
   turns: Turn[]
   ascending: boolean
+  once?: Map<number, Turn>
 }
 
 /** The looks of a list of steps, laid once: the turns of each shape's name by its diagram (null: the main one) and its node. */
@@ -44,24 +50,32 @@ function nameAfter(look: StepLook): { name: string | undefined } | null {
 }
 
 /**
- * Walks the steps once, in the order of the story, and keeps every turn of a name. `placeOf`: the place of the
- * story from which the looks of a step are worn; undefined for a step that is never worn.
+ * Walks the steps once, in the order of the story, and keeps every turn of a name. `placesOf`: the places of
+ * the story that tell a step, in their order: its looks are worn from the first of them on, and a look for one
+ * step at each of them and nowhere else; none for a step that is never worn.
  */
-function lay(steps: readonly ScenarioStep[], placeOf: (step: ScenarioStep, at: number) => number | undefined): Laying {
+function lay(steps: readonly ScenarioStep[], placesOf: (step: ScenarioStep, at: number) => readonly number[]): Laying {
   const shapes: Laying['shapes'] = new Map()
+  let walked = 0
   steps.forEach((step, at) => {
-    const from = placeOf(step, at)
-    if (from === undefined || !Array.isArray(step.looks)) return
+    const places = placesOf(step, at)
+    if (places.length === 0 || !Array.isArray(step.looks)) return
     for (const held of step.looks) {
       const look = lookWritten(held)
       const turn = look ? nameAfter(look) : null
       if (!look || !turn) continue
       const diagram = look.diagram ?? null
       const inDiagram = shapes.get(diagram) ?? new Map<ID, Turns>()
-      const own = inDiagram.get(look.node) ?? { turns: [], ascending: true }
-      const last = own.turns[own.turns.length - 1]
-      if (last && last.from > from) own.ascending = false
-      own.turns.push({ from, name: turn.name })
+      const own: Turns = inDiagram.get(look.node) ?? { turns: [], ascending: true }
+      const mine: Turn = { from: places[0], name: turn.name, walked: walked++ }
+      if (look.forThisStep) {
+        own.once ??= new Map()
+        for (const place of places) own.once.set(place, mine)
+      } else {
+        const last = own.turns[own.turns.length - 1]
+        if (last && last.from > mine.from) own.ascending = false
+        own.turns.push(mine)
+      }
       inDiagram.set(look.node, own)
       shapes.set(diagram, inDiagram)
     }
@@ -87,11 +101,21 @@ function turnAt({ turns, ascending }: Turns, place: number): Turn | undefined {
   return turns[low - 1]
 }
 
-function namesAt(laying: Laying, place: number): NamesWorn {
+/**
+ * The names at a place of the walk: of each shape the last turn of the walk among those that came from the
+ * place or before it and those of its looks for one step that the places `toldHere` wear.
+ */
+function namesAt(laying: Laying, place: number, toldHere: readonly number[] = [place]): NamesWorn {
   if (laying.shapes.size === 0) return NAMES_AS_DRAWN
   return (shape) => {
     const own = laying.shapes.get(shape.diagram ?? null)?.get(shape.nodeId)
-    return (own && turnAt(own, place)?.name) ?? shape.label
+    if (!own) return shape.label
+    let turn = turnAt(own, place)
+    for (const here of own.once ? toldHere : []) {
+      const once = own.once?.get(here)
+      if (once && (!turn || once.walked > turn.walked)) turn = once
+    }
+    return turn?.name ?? shape.label
   }
 }
 
@@ -109,8 +133,9 @@ function stepsIn(scenario: Scenario): readonly ScenarioStep[] {
 
 /**
  * The names that the shapes of a story wear at a beat of it: for each shape what `looksAt` answers for its
- * diagram at that beat (the looks of the steps told up to and with the beat, in the order of the steps), for
- * all diagrams at once. Before the first step no name is worn.
+ * diagram at that beat (the looks of the steps told up to and with the beat, in the order of the steps, a look
+ * for one step only at a beat that tells its step), for all diagrams at once. Before the first step no name is
+ * worn.
  *
  * The looks are laid once for a list of steps and a list of beats, not once a beat.
  */
@@ -121,11 +146,11 @@ export function namesWornAt(scenario: Scenario, beats: readonly Beat[], beat: nu
   byBeat.set(steps, kept)
   let laying = kept.get(beats)
   if (!laying || !holds(laying, steps)) {
-    const firstTold = new Map<ID, number>()
+    const toldAt = new Map<ID, number[]>()
     beats.forEach((one, at) => {
-      for (const id of stepsToldIn(one)) if (!firstTold.has(id)) firstTold.set(id, at)
+      for (const id of stepsToldIn(one)) toldAt.set(id, [...(toldAt.get(id) ?? []), at])
     })
-    laying = lay(steps, (step) => firstTold.get(step.id))
+    laying = lay(steps, (step) => toldAt.get(step.id) ?? [])
     kept.set(beats, laying)
   }
   return namesAt(laying, beat)
@@ -134,16 +159,18 @@ export function namesWornAt(scenario: Scenario, beats: readonly Beat[], beat: nu
 /**
  * The names that the shapes of a story wear at a step that no beat tells: the looks of the steps count in the
  * order of the story up to and with that step. `told`: the step, or several that are told together: the last
- * of them in the story decides. A step that the story does not have wears nothing.
+ * of them in the story decides, and the looks for one step of each of them count, and of no other step. A step
+ * that the story does not have wears nothing.
  */
 export function namesWornAtStep(scenario: Scenario, told: readonly ID[]): NamesWorn {
   const steps = stepsIn(scenario)
-  const place = steps.findLastIndex((step) => told.includes(step.id))
-  if (place < 0) return NAMES_AS_DRAWN
+  const toldHere = steps.flatMap((step, at) => (told.includes(step.id) ? [at] : []))
+  const place = toldHere[toldHere.length - 1]
+  if (place === undefined) return NAMES_AS_DRAWN
   let laying = byStep.get(steps)
   if (!laying || !holds(laying, steps)) {
-    laying = lay(steps, (_, at) => at)
+    laying = lay(steps, (_, at) => [at])
     byStep.set(steps, laying)
   }
-  return namesAt(laying, place)
+  return namesAt(laying, place, toldHere)
 }

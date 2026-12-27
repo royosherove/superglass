@@ -234,4 +234,11 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['path', { d: 'M2 17a10 10 0 0 1 20 0Z' }],
     ['path', { d: 'M12 17l3.4-4.9' }],
   ],
+  // A log: a long sheet with no foot, its head and two sides round at the upper corners, and three lines written on it one under the other, the last only begun: what is written down as it happens.
+  'custom:log-sheet': [
+    ['path', { d: 'M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16' }],
+    ['path', { d: 'M8 8h8' }],
+    ['path', { d: 'M8 13h8' }],
+    ['path', { d: 'M8 18h4' }],
+  ],
 }

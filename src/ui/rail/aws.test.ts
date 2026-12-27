@@ -619,14 +619,69 @@ describe('Google Cloud Monitoring in the Library, beside the services of AWS', (
   })
 })
 
+/**
+ * Typings on the way to the label and to the name of Google Cloud Logging, and typings that say a word of it or of its hint, each with the shape
+ * that the Library lit before that shape came.
+ */
+const LIT_BEFORE_CLOUD_LOGGING: readonly (readonly [typed: string, lit: string])[] = [
+  ['logging', 'llm-gateway'],
+  ['LOGGING', 'llm-gateway'],
+  ['log', 'audit-log'],
+  ['logs', 'traces'],
+  ['logg', 'llm-gateway'],
+  ['loggi', 'llm-gateway'],
+  ['loggin', 'llm-gateway'],
+  ['cloud l', 'cloud-session'],
+  ['cloud lo', 'shared-filesystem'],
+  ['cloud log', 'aws-cloudwatch'],
+  ['google cloud l', 'gcp-cloud-load-balancing'],
+  ['google cloud lo', 'gcp-cloud-load-balancing'],
+  ['gcp l', 'gcp-cloud-load-balancing'],
+  ['gcp lo', 'gcp-cloud-load-balancing'],
+  ['audit log', 'audit-log'],
+  ['log file', 'programs-log-file'],
+  ['log analytics', 'azure-log-analytics'],
+  ['azure log', 'azure-logic-apps'],
+  ['cloudwatch', 'aws-cloudwatch'],
+  ['cloudwatch logs', 'aws-cloudwatch'],
+  ['operations', 'aws-appfabric'],
+  ['observability', 'traces'],
+  ['monitoring', 'monitoring'],
+  ['keeps', 'chief-of-staff'],
+  ['the', 'human-in-the-loop'],
+  ['of', 'chief-of-staff'],
+  ['everything', 'inbox'],
+  ['that', 'chief-of-staff'],
+  ['runs', 'chief-of-staff'],
+  ['on', 'on-call'],
+  ['google', 'gemini-cli'],
+  ['cloud', 'cloud-session'],
+]
+
+describe('Google Cloud Logging in the Library, beside the services of AWS', () => {
+  it('is lit where its whole label or its whole name is typed, in small letters and in capitals', () => {
+    const typed = ['cloud logging', 'CLOUD LOGGING', 'Cloud Logging', 'google cloud logging', 'GOOGLE CLOUD LOGGING']
+    expect(typed.map(inLibrary)).toEqual(typed.map(() => 'gcp-cloud-logging'))
+  })
+
+  it('leaves every shorter typing with the shape that was lit before it came: log, logs, logging, audit log, log file and monitoring typed alone light what they lit', () => {
+    expect(LIT_BEFORE_CLOUD_LOGGING.map(([typed]) => [typed, inLibrary(typed)])).toEqual(LIT_BEFORE_CLOUD_LOGGING)
+  })
+
+  it('is lit for a typing that found no shape before it came', () => {
+    const typed = ['cloud logg', 'google cloud log', 'google cloud logg', 'gcp log', 'gcp logging', 'gcp cloud logging']
+    expect(typed.map(inLibrary)).toEqual(typed.map(() => 'gcp-cloud-logging'))
+  })
+})
+
 /** Every beginning of a text, in small letters and without a blank at its end, each once. */
 const beginningsOf = (text: string): string[] => [...new Set([...text].map((_letter, at) => text.slice(0, at + 1).toLowerCase().trim()))]
 
 describe('a shape that leads only for its whole name or label', () => {
-  it('is Google Cloud Secret Manager, Google Cloud KMS, Google Cloud Security Command Center or Google Cloud Monitoring, and is the first neither in the Library nor in the search of the catalogue where the Library finds another shape that is not passed over for what was typed', () => {
+  it('is Google Cloud Secret Manager, Google Cloud KMS, Google Cloud Security Command Center, Google Cloud Monitoring or Google Cloud Logging, and is the first neither in the Library nor in the search of the catalogue where the Library finds another shape that is not passed over for what was typed', () => {
     const held = catalogue.filter((entry) => leadsOnlyTypedOut(entry.id))
-    // In the order of the Library: the family CI/CD, which holds Google Cloud Monitoring, is listed before Access and safety, which holds the other three.
-    expect(held.map((entry) => entry.id)).toEqual(['gcp-cloud-monitoring', 'gcp-secret-manager', 'gcp-cloud-kms', 'gcp-security-command-center'])
+    // In the order of the Library: the family CI/CD, which holds Google Cloud Monitoring and Google Cloud Logging, is listed before Access and safety, which holds the other three.
+    expect(held.map((entry) => entry.id)).toEqual(['gcp-cloud-monitoring', 'gcp-cloud-logging', 'gcp-secret-manager', 'gcp-cloud-kms', 'gcp-security-command-center'])
     for (const entry of held) {
       const label = conceptById(entry.id)?.label ?? ''
       const whole = [entry.name, label].map((said) => said.toLowerCase())

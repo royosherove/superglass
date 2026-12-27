@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { layoutHomeLoops } from '../geometry/homeLoopLayout'
-import { HOME_LOOP_COLORS, homeLoopBends, homeLoopsOf } from '../model/homeLoop'
-import { LIMITS, parseDocument, serializeDocument } from '../model/validate'
+import { HOME_LOOP_BEND_BY_MOST, HOME_LOOP_COLORS, homeLoopBends, homeLoopsOf, putHomeLoop } from '../model/homeLoop'
+import { LIMITS, parseDocument, serializeDocument, WORLD } from '../model/validate'
 import { expectSound, handwritten } from './testing/documents'
 import type { Raw } from './testing/documents'
 
@@ -157,26 +157,78 @@ describe('the points of a loop, in a file', () => {
     expect(layoutHomeLoops(doc).get('h1')).toEqual(layoutHomeLoops(expectSound(ring({})).doc).get('h1'))
   })
 
-  it.each<[string, Raw, number]>([
-    ['a loop of the least width', { wide: 0.000001 }, 500],
-    ['a loop 100,000 long', {}, 100_000],
-  ])('`by` at the largest number on %s: every number of the laid loop is finite', (_, says, far) => {
-    const raw = handwritten({ layers: LAYERS, nodes: { a: shape('a'), b: shape('b', far) }, loops: { h1: { home: 'a', end: 'b', color: HOME_LOOP_COLORS[0], ...says, outBends: [{ at: 0.5, by: Number.MAX_VALUE }], backBends: [{ at: 0.3, by: Number.MAX_VALUE }] } } })
+  /** The reader's sentence of a `by` that it limited: the point of this place, from 1, of this list. */
+  const limited = (place: number, list: string, was: string) => `Loop "h1": "by" of point ${place} of "${list}" was ${was}, limited to 1000000.`
+  const LARGEST = '1.7976931348623157e+308'
+
+  it.each<[string, unknown, string]>([
+    ['the next number above the bound', 1000000.0000000001, '1000000.0000000001'],
+    ['a number of 308 digits', JSON.parse('7'.repeat(308)), '7.777777777777778e+307'],
+    ['the largest number', Number.MAX_VALUE, LARGEST],
+    ['a text of 308 digits', '7'.repeat(308), `the text "${'7'.repeat(40)}…"`],
+  ])('`by` at %s: the point stays at the bound with one sentence of one line, and the file written and opened again says nothing', (_, by, was) => {
+    const { doc, warnings } = expectSound(file({ outBends: [{ at: 0.3, by: 2 }, { at: 0.6, by }] }))
+    expect(said(warnings)).toEqual([limited(2, 'outBends', was)])
+    expect(said(warnings)[0].length).toBeLessThanOrEqual(120)
+    expect(said(warnings)[0]).not.toMatch(/[\r\n]/)
+    const text = serializeDocument(doc)
+    expect(bendsIn(text, 'out')).toEqual([{ at: 0.3, by: 2 }, { at: 0.6, by: HOME_LOOP_BEND_BY_MOST }])
+    const again = parseDocument(text)
+    expect([again.repairs, again.warnings, serializeDocument(again.doc)]).toEqual([0, [], text])
+  })
+
+  it('`by` at the bound is read with nothing to say', () => {
+    expect(read([{ at: 0.5, by: 1_000_000 }])).toEqual({ says: [], kept: [{ at: 0.5, by: 1_000_000 }] })
+  })
+
+  it('twelve points above the bound on one loop: twelve sentences and no more, each point at the bound', () => {
+    const six = SIX.map((at) => ({ at, by: Number.MAX_VALUE }))
+    const { doc, warnings } = expectSound(file({ outBends: six, backBends: six }))
+    expect(said(warnings)).toEqual(['outBends', 'backBends'].flatMap((list) => SIX.map((_, place) => limited(place + 1, list, LARGEST))))
+    expect(homeLoopsOf(doc).flatMap((loop) => [...homeLoopBends(loop, 'out'), ...homeLoopBends(loop, 'back')].map((point) => point.by))).toEqual(Array.from({ length: 12 }, () => HOME_LOOP_BEND_BY_MOST))
+  })
+
+  it.each<[string, Raw, Raw, Raw]>([
+    ['a loop of the least width', { wide: 0.000001 }, shape('a'), shape('b', 500)],
+    ['a loop 100,000 long', {}, shape('a'), shape('b', 100_000)],
+    ['a loop of the least width between the far corners of the world', { wide: 0.000001 }, { ...shape('a'), position: { x: -WORLD, z: -WORLD } }, { ...shape('b'), position: { x: WORLD, z: WORLD } }],
+  ])('`by` at the largest number on %s: one sentence for each point, each point at the bound, and the loop lies as the one that holds the largest number, by finite numbers', (_, says, a, b) => {
+    const raw = handwritten({ layers: LAYERS, nodes: { a, b }, loops: { h1: { home: 'a', end: 'b', color: HOME_LOOP_COLORS[0], ...says, outBends: [{ at: 0.5, by: Number.MAX_VALUE }], backBends: [{ at: 0.3, by: Number.MAX_VALUE }] } } })
     const { doc, warnings } = expectSound(raw)
-    expect(said(warnings)).toEqual([])
+    expect(said(warnings)).toEqual([limited(1, 'outBends', LARGEST), limited(1, 'backBends', LARGEST)])
+    expect(homeLoopsOf(doc).map((loop) => [loop.outBends, loop.backBends])).toEqual([[[{ at: 0.5, by: HOME_LOOP_BEND_BY_MOST }], [{ at: 0.3, by: HOME_LOOP_BEND_BY_MOST }]]])
     const laid = layoutHomeLoops(doc).get('h1')
+    const unlimited = { ...doc }
+    putHomeLoop(unlimited, { ...homeLoopsOf(doc)[0], outBends: [{ at: 0.5, by: Number.MAX_VALUE }], backBends: [{ at: 0.3, by: Number.MAX_VALUE }] })
+    expect(layoutHomeLoops(unlimited).get('h1')).toEqual(laid)
     const numbers = [laid?.rx, laid?.ry, laid?.bend?.longer, ...(laid?.bend?.knots ?? []).flatMap((knot) => [knot.a, knot.width])]
     expect(numbers.length).toBeGreaterThan(8)
     expect(numbers.every((one) => Number.isFinite(one))).toBe(true)
   })
 
-  it(`${LIMITS.loops} loops with six points on each side are read with nothing to say and written the same again`, () => {
-    const six = SIX.map((at, place) => ({ at, by: 0.5 + place }))
+  /** A file of as many loops as a document keeps, between 64 shapes in a row, each loop with these points on both of its sides. */
+  function fullOfLoops(six: Raw[]): Raw {
     const count = 64
     const nodes = Object.fromEntries(Array.from({ length: count }, (_, at) => [`s${at}`, shape(`s${at}`, at * 200)]))
     const pairs = Array.from({ length: count }, (_, home) => Array.from({ length: count }, (_, end) => [home, end])).flat().filter(([home, end]) => home !== end).slice(0, LIMITS.loops)
     const loops = Object.fromEntries(pairs.map(([home, end], at) => [`m${at}`, { home: `s${home}`, end: `s${end}`, color: HOME_LOOP_COLORS[0], outBends: six, backBends: six }]))
-    const { doc, warnings } = parseDocument(handwritten({ layers: LAYERS, nodes, loops }))
+    return handwritten({ layers: LAYERS, nodes, loops })
+  }
+
+  it(`${LIMITS.loops} loops whose twelve points all lie above the bound: each point stays at the bound, the list of sentences keeps its bound, and the file written and opened again says nothing`, () => {
+    const { doc, warnings, repairs } = parseDocument(fullOfLoops(SIX.map((at) => ({ at, by: Number.MAX_VALUE }))))
+    // Each of the 64 shapes of a file written by hand is one repair of its own.
+    expect([warnings.length, repairs]).toEqual([LIMITS.warnings, 12 * LIMITS.loops + 64])
+    expect(said(warnings).every((sentence) => sentence.endsWith(`was ${LARGEST}, limited to 1000000.`))).toBe(true)
+    const points = homeLoopsOf(doc).flatMap((loop) => [...homeLoopBends(loop, 'out'), ...homeLoopBends(loop, 'back')])
+    expect([points.length, points.every((point) => point.by === HOME_LOOP_BEND_BY_MOST)]).toEqual([12 * LIMITS.loops, true])
+    const text = serializeDocument(doc)
+    const again = parseDocument(JSON.parse(text))
+    expect([again.warnings, again.repairs, serializeDocument(again.doc) === text]).toEqual([[], 0, true])
+  })
+
+  it(`${LIMITS.loops} loops with six points on each side are read with nothing to say and written the same again`, () => {
+    const { doc, warnings } = parseDocument(fullOfLoops(SIX.map((at, place) => ({ at, by: 0.5 + place }))))
     expect([said(warnings), homeLoopsOf(doc).length]).toEqual([[], LIMITS.loops])
     const text = serializeDocument(doc)
     expect(homeLoopsOf(doc).every((loop) => homeLoopBends(loop, 'out').length === 6 && homeLoopBends(loop, 'back').length === 6)).toBe(true)

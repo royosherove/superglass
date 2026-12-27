@@ -15,6 +15,7 @@ import { alone, AT_A_TERMINAL, cardSaid, isModel, openedLiesUnder } from '../cli
 import { headOf } from '../cli/commands/newFromFile'
 import { isNone } from '../cli/commands/view'
 import { readModelInThread } from '../cli/modelThread'
+import { CliError } from '../cli/errors'
 import { NotAPlainFile, openPlain, writeOutput } from '../cli/files'
 import { bytes as sizeOf, counts, keptSaid, noSuchStep } from '../cli/format'
 import { ADDED_AS_TAB, toldATab } from '../cli/newDiagram'
@@ -116,8 +117,8 @@ export { viewWords } from './viewTools'
 
 /** Straight from the model, so a kind added there is offered here without anyone remembering to. */
 const SHAPE_KINDS = listKinds().map((kind) => kind.kind) as [string, ...string[]]
-const FORMATS = Object.keys(EXPORT_FORMATS).filter((format) => format !== 'yaml') as [ExportFormat, ...ExportFormat[]]
-const WHATS = Object.keys(EXPORT_WHATS).filter((what) => what !== 'definition') as [ExportWhat, ...ExportWhat[]]
+const FORMATS = Object.keys(EXPORT_FORMATS) as [ExportFormat, ...ExportFormat[]]
+const WHATS = Object.keys(EXPORT_WHATS) as [ExportWhat, ...ExportWhat[]]
 const PROJECTIONS_ASKED = [...PROJECTIONS] as [Projection, ...Projection[]]
 /** The lenses of the AI factory, from the API's own list: one added there is offered here. */
 const FACTORY_LENSES = [...FACTORY_LENS_IDS] as [UiFactoryLens, ...UiFactoryLens[]]
@@ -501,6 +502,9 @@ const connectionSchema = z.looseObject({
 /** What the answer says before a design document's text. */
 const DRAWINGS_OWN_WORDS = "The text that follows is made from the drawing: its paragraphs are the drawing's own words."
 
+/** What the answer says before the text of a definition file. */
+const DEFINITIONS_OWN_WORDS = "The text that follows is the definition file, made from the drawing: its keys and its texts are the drawing's own words."
+
 /** The one sentence of the part that was worked out of a drawing in which nothing says how work runs (src/factory/whileQuiet.ts): the lead where "part" was left out, a load on the usual numbers; nothing otherwise. */
 function partSaid(document: ArchDocument, part: 'lead' | 'load' | undefined): string[] {
   const unsaid = partWhileMarked(document, part)
@@ -610,6 +614,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     // The name is written only where no path was given, and is then joined to a folder as it comes: asked before anything is judged or made.
     if ((wanted ?? '').trim() === '' && !isOneFileName(filename)) throw new Error(EXPORT_NAME_NOT_ONE_FILE)
     const pathIn = (folder: string): string => (asked === undefined ? inExports(folder, filename) : exportPath(folder, asked.path, filename, asked.format))
+    // A file that a person keeps and edits by hand is only ever made new at a path that was given.
+    const neverOver = asked?.neverOver === true && (wanted ?? '').trim() !== ''
     const standsIn = !isHere(connection.workspace) && !isWhole(wanted ?? '')
     const judged = async (): Promise<{ own: string | undefined; where: string }> => {
       if (!standsIn) {
@@ -624,7 +630,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     if (standsIn) ownExportPath(judgedIn, pathIn(judgedIn))
     if (asked !== undefined) refuseAgentInstructions(judgedIn, asked.path, asked.format)
     // With no path the file is written to `exports` in the workspace folder: a link is asked for on the way to that file.
-    // With a path the file itself is asked, for every format. A file in the folder of this server's own is made new, whatever stood at its name.
+    // With a path the file itself is asked, for every format. A file in the folder of this server's own is not asked here: the writing makes
+    // it new, whatever stood at its name, or, where the file is never written over what stands, in one step that fails where a name stands.
     const refuseWhatStands = async (): Promise<void> => {
       if (asked !== undefined) await refuseThroughALink(judgedIn, asked.path, asked.format)
       if (standsIn) return
@@ -636,6 +643,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       // A file that is there is replaced, but never a diagram of the workspace.
       const diagram = await diagramAt(connection.workspace, where)
       if (diagram !== undefined) throw new Error(exportNotOverADiagram(diagram))
+      if (neverOver && (await standsAt(where))) throw new Error(DEFINITION_NOT_OVER_WHAT_STANDS)
     }
     await refuseWhatStands()
     const first = await judged()
@@ -646,7 +654,9 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     await refuseWhatStands()
     // Asked before anything is written: a file that would be a diagram's second one in the workspace's folder.
     refuseSecondFile(connection.workspace, where, 'agentExport')
-    if (own !== undefined) return { target: await writeAnew(own, where, made.bytes), made }
+    // Never over what stands: made in one step that fails where a name stands, so a file that came to the name after the last look keeps what it holds.
+    if (own !== undefined) return { target: await writeAnew(own, where, made.bytes, { neverOver }), made }
+    if (neverOver) return { target: await writeOutput(where, made.bytes, { replace: false }).catch((error: unknown) => Promise.reject(error instanceof CliError ? new Error(DEFINITION_NOT_OVER_WHAT_STANDS) : error)), made }
     // A file that another name shares is not written into: the other name keeps what it held.
     return { target: (await hasASecondName(where)) ? await madeNew(path.resolve(where), made.bytes) : await writeOutput(where, made.bytes), made }
   }
@@ -974,7 +984,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .describe('The rule for connectors.'),
         set: z
           .looseObject({})
-          .describe('What to change on everything that matches. Shapes: style {fill, fillFrom, fillTo, fillDirection (a gradient, as add_shapes lays it), stroke, strokeWidth, dash, frame (corner brackets on a zone, as add_shapes lays them), textColor, markColor, fontSize, bold, italic, opacity, font, iconMode, titleAs (the title of a zone on a tab, as add_shapes lays it), fillOpacity, strokeOpacity (how strong the floor and the frame of a zone are drawn, as add_shapes lays them: name zones alone), prompt (the sign that each first line begins with, as add_shapes lays it; null takes it off), inks (two colours for commands and their answers, or colours for the comments, quoted text and numbers of code, as add_shapes lays them; none or null takes them off), glow (a halo, as add_shapes lays it), radius (round corners, as add_shapes lays them), corner (cut corners, as add_shapes lays them), labelMode (how each name is shown)}, size {width, depth, height}, concept (becomes that concept, as the shape theme draws it), kind, layer, lift, rotation, flow, locked, state (a short word on where the shape stands; null takes it off), accountId (the id of an account zone, as text in quotes; null takes it off), startPoint and endPoint (true: a run starts, or ends, at the shape; false: none does, whatever the drawing reads; null takes the word off; a text or a note is left), factory (run properties: { "workers": 6 }; null for a field goes back to the default), mark ({ color, glyph, form }: how what leaves the shape is drawn from there on; null takes the mark away). Connectors: style {color, width, dash, arrowStart, arrowEnd (null gives that arrowhead back to the app), opacity, fontSize, textColor, textBackground, glow (a halo, as connect_shapes lays it), animate (how the lines move, as connect_shapes lays it), textPlate, font (mono, or none or null for the usual font; a band of a Sankey keeps the font it had, but one that bears a font loses it at none or null)}, routing, label, means (what the connector says of its two shapes, such as "trusts"; null takes it off), fromSide, toSide, fromOffset, toOffset, flow, factory (what it is in a run: { "role": "call", "times": 8 }).'),
+          .describe('What to change on everything that matches. Shapes: style {fill, fillFrom, fillTo, fillDirection (a gradient, as add_shapes lays it), stroke, strokeWidth, dash, frame (corner brackets on a zone, as add_shapes lays them), textColor, markColor, fontSize, bold, italic, opacity, font, iconMode, titleAs (the title of a zone on a tab, as add_shapes lays it), fillOpacity, strokeOpacity, labelOpacity (how strong the floor, the frame and the title of a zone are drawn, as add_shapes lays them: name zones alone), prompt (the sign that each first line begins with, as add_shapes lays it; null takes it off), inks (two colours for commands and their answers, or colours for the comments, quoted text and numbers of code, as add_shapes lays them; none or null takes them off), glow (a halo, as add_shapes lays it), radius (round corners, as add_shapes lays them), corner (cut corners, as add_shapes lays them), labelMode (how each name is shown)}, size {width, depth, height}, concept (becomes that concept, as the shape theme draws it), kind, layer, lift, rotation, flow, locked, state (a short word on where the shape stands; null takes it off), accountId (the id of an account zone, as text in quotes; null takes it off), startPoint and endPoint (true: a run starts, or ends, at the shape; false: none does, whatever the drawing reads; null takes the word off; a text or a note is left), factory (run properties: { "workers": 6 }; null for a field goes back to the default), mark ({ color, glyph, form }: how what leaves the shape is drawn from there on; null takes the mark away). Connectors: style {color, width, dash, arrowStart, arrowEnd (null gives that arrowhead back to the app), opacity, fontSize, textColor, textBackground, glow (a halo, as connect_shapes lays it), animate (how the lines move, as connect_shapes lays it), textPlate, font (mono, or none or null for the usual font; a band of a Sankey keeps the font it had, but one that bears a font loses it at none or null)}, routing, label, means (what the connector says of its two shapes, such as "trusts"; null takes it off), fromSide, toSide, fromOffset, toOffset, flow, factory (what it is in a run: { "role": "call", "times": 8 }).'),
         everywhere: z.boolean().optional().describe('true: in the main diagram and every diagram inside a shape, not just one. Default false.'),
         dryRun: z.boolean().optional().describe('true: say what would match, without changing anything. Default false.'),
         diagram: insideOf,
@@ -1326,13 +1336,15 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Export to a file',
       description:
-        `Export a diagram to a file and return its path. Formats: svg (vector, the flat view from above), pptx (an editable PowerPoint: the whole diagram, then a slide per layer), pdf, png / jpeg / webp (a picture of the 3D or 2D view), gif / mp4 / webm (a clip of the data flow), glb (the 3D model), json (the ${NAME.display} document), md (Markdown: text). ` +
-        '"what" chooses what of an AI factory is exported instead of the diagram: the "story" of a scenario (mp4, webm, gif, pptx, pdf, md), the "results" of a run (png, mp4, md), the "trace" of a piece of work (md), a "movie" (its film as mp4, webm or gif, as the Movie view plays it; as png with "second" in "options", ONE picture of the film), the "factory" as text (md), the "bottleneck" of its load with the things to try and what was tried (md, as text for a person), the "document" (md: the design document of the whole drawing as text, with every scenario run as the document runs it, eight at the most; no option goes with it) or "recording" (md: the list of the recordings that the server keeps of the drawing, the one made last first, with no option; mp4, gif or webm: the film of ONE as it was recorded, the one made last or the one that "take" in "options" names, or in its place the film of the timed view steps that "script" in "options" lists; it needs a server on this computer); the film of a kept recording shows the canvas alone unless "pointer", "canvasTools" or "labels" in "options" is true; "scenario", "part" and "whatIf" in "options" say which run. Every "what" that is exported as md is written by the server with no browser. ' +
-        'The file goes into the "exports" folder of the workspace unless "path" says otherwise. For svg, json and md the text is returned too when it is small. To look at the diagram yourself, use screenshot_diagram.',
+        `Export a diagram to a file and return its path. Formats: svg (vector, the flat view from above), pptx (an editable PowerPoint: the whole diagram, then a slide per layer), pdf, png / jpeg / webp (a picture of the 3D or 2D view), gif / mp4 / webm (a clip of the data flow), glb (the 3D model), json (the ${NAME.display} document), md (Markdown: text), yaml (the definition file of a drawing). ` +
+        '"what" chooses what of an AI factory is exported instead of the diagram: the "story" of a scenario (mp4, webm, gif, pptx, pdf, md), the "results" of a run (png, mp4, md), the "trace" of a piece of work (md), a "movie" (its film as mp4, webm or gif, as the Movie view plays it; as png with "second" in "options", ONE picture of the film), the "factory" as text (md), the "bottleneck" of its load with the things to try and what was tried (md, as text for a person), the "document" (md: the design document of the whole drawing as text, with every scenario run as the document runs it, eight at the most; no option goes with it), "definition" (yaml: the definition file of the whole drawing, the file that the app saves, with what each slot needs; no option goes with it; ' +
+        `a "path" is given the ending .${EXPORT_FORMATS.yaml.extension} unless it ends so already, in small letters or capitals, and is never written over a file or a folder that stands there; ` +
+        'the answer says how much the file holds and what of the drawing is not in it) or "recording" (md: the list of the recordings that the server keeps of the drawing, the one made last first, with no option; mp4, gif or webm: the film of ONE as it was recorded, the one made last or the one that "take" in "options" names, or in its place the film of the timed view steps that "script" in "options" lists; it needs a server on this computer); the film of a kept recording shows the canvas alone unless "pointer", "canvasTools" or "labels" in "options" is true; "scenario", "part" and "whatIf" in "options" say which run. Every "what" that is exported as md is written by the server with no browser. ' +
+        'The file goes into the "exports" folder of the workspace unless "path" says otherwise. For svg, json, md and yaml the text is returned too when it is small. To look at the diagram yourself, use screenshot_diagram.',
       inputSchema: z.strictObject({
         id: diagramId,
-        format: z.enum(FORMATS).describe('The file format. "md" goes only with a "what" other than the diagram.'),
-        what: z.enum(WHATS).optional().describe('What to export: "diagram" (default), "story", "results", "trace", "factory" (the factory as text) "bottleneck" (what limits how much the load gets done, and what to try), "movie" (the film of a movie: "movie" in "options" says which), "document" (the design document as text) or "recording" (the list of the recordings that the server keeps of the drawing as md, or the film of one of them as mp4, gif or webm).'),
+        format: z.enum(FORMATS).describe('The file format. "md" goes only with a "what" other than the diagram, "yaml" only with "what": "definition".'),
+        what: z.enum(WHATS).optional().describe('What to export: "diagram" (default), "story", "results", "trace", "factory" (the factory as text) "bottleneck" (what limits how much the load gets done, and what to try), "movie" (the film of a movie: "movie" in "options" says which), "document" (the design document as text), "definition" (the definition file of the drawing as yaml) or "recording" (the list of the recordings that the server keeps of the drawing as md, or the film of one of them as mp4, gif or webm).'),
         path: z.string().max(4000).optional().describe('Where to write the file: an absolute path, or one relative to the workspace folder. Default: exports/<diagram id>.<extension> in the workspace.'),
         options: z
           .looseObject({
@@ -1376,30 +1388,35 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .optional()
           .describe('Options of the export. Everything is optional.'),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      // Not the same again: a definition at a path is written once, and the second asking is refused.
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     },
     async ({ id, format, what, path: wanted, options: exportOptions }) =>
       onDiagram(id, async (client, name, connection) => {
         // Named after the diagram's id (and the sub-diagram's, or what of the factory, when one was asked for): no spaces or brackets to quote.
-        const inner = exportOptions?.diagram !== undefined ? `-${folded(exportOptions.diagram)}` : what !== undefined && what !== 'diagram' ? `-${what}` : ''
+        // The definition is asked by the field or, where the field is left out, by the key of the options, which go to the server as they came: the name of the file and the answer are the same either way.
+        const kind = what ?? (exportOptions?.what === 'definition' ? 'definition' : undefined)
+        const inner = exportOptions?.diagram !== undefined ? `-${folded(exportOptions.diagram)}` : kind !== undefined && kind !== 'diagram' ? `-${kind}` : ''
         const { extension } = EXPORT_FORMATS[format]
         // Of one phase: named by the id of the phase, which the drawing says. A word that names none is refused by the server; until then it stands in the id's place.
         const word = exportOptions?.phase
         const filename = word === undefined ? `${name}${inner}.${extension}` : fileNameAsOf(name, inner, phaseNamed((await client.get(name)).document, word)?.id ?? word, extension)
-        const { target, made: file } = await exportWritten(connection, { filename, asked: { path: wanted, format } }, () => client.export(name, format, { ...exportOptions, ...(what === undefined ? {} : { what }) } as ExportRequestOptions))
+        const { target, made: file } = await exportWritten(connection, { filename, asked: { path: wanted, format, neverOver: kind === 'definition' && EXPORT_WHATS.definition.formats.includes(format) } }, () => client.export(name, format, { ...exportOptions, ...(what === undefined ? {} : { what }) } as ExportRequestOptions))
         const summary = `Wrote ${pathSaid(target)} (${format}, ${sizeOf(file.bytes.byteLength)}, rendered ${file.renderer === 'browser' ? 'by the app in headless Chromium' : 'in Node'}).`
-        const isText = format === 'svg' || format === 'json' || format === 'md'
+        const isText = format === 'svg' || format === 'json' || format === 'md' || format === 'yaml'
         const written = isText && file.bytes.byteLength <= INLINE_TEXT_LIMIT ? Buffer.from(file.bytes).toString('utf8') : undefined
         // The file of a drawing that keeps the files of a factory folder holds what they say: the answer names where it was written and hands none of it back.
         const text = format === 'json' && written !== undefined && writtenWithKeptFiles(written) ? undefined : written
         // An export of a run of a drawing in which nothing says how work runs: the answer says which part was worked out, and on what.
-        const ofRun = (what !== undefined && what !== 'diagram' && what !== 'factory' && what !== 'story' && what !== 'document' && what !== 'recording') || exportOptions?.scenario !== undefined
+        const ofRun = (kind !== undefined && kind !== 'diagram' && kind !== 'factory' && kind !== 'story' && kind !== 'document' && kind !== 'recording' && kind !== 'definition') || exportOptions?.scenario !== undefined
         // A document's text holds a person's paragraphs: where it is handed back, the answer says first whose words they are.
-        const whose = what === 'document' && text !== undefined ? [DRAWINGS_OWN_WORDS] : []
+        const whose = text === undefined ? [] : what === 'document' ? [DRAWINGS_OWN_WORDS] : kind === 'definition' ? [DEFINITIONS_OWN_WORDS] : []
         // The film of a kept recording says which recording it is of: whoever named none reads which one it got.
         const filmed = what === 'recording' && file.said !== undefined ? [file.said] : []
+        // A definition says how much its file holds and what of the drawing is not in it: the lines of the server, as they came.
+        const held = kind === 'definition' && file.said !== undefined ? [file.said] : []
         // The phase is said where one was asked, as under a picture.
-        const said = [summary, ...filmed, ...(word === undefined || file.phase === undefined ? [] : [fileOfPhaseSaid(file.phase)]), ...(ofRun ? partSaid((await client.get(name)).document, exportOptions?.part) : []), ...whose].join('\n')
+        const said = [summary, ...filmed, ...held, ...(word === undefined || file.phase === undefined ? [] : [fileOfPhaseSaid(file.phase)]), ...(ofRun ? partSaid((await client.get(name)).document, exportOptions?.part) : []), ...whose].join('\n')
         return text === undefined ? say(said) : say(said, text)
       }),
   )
@@ -1725,7 +1742,8 @@ const inExports = (folder: string, filename: string): string => path.join(folder
  */
 interface ExportPlace {
   filename: string
-  asked?: { path: string | undefined; format: ExportFormat }
+  /** `neverOver`: the file is one that a person keeps and edits by hand, so at a path that was given it is never written over what stands. */
+  asked?: { path: string | undefined; format: ExportFormat; neverOver?: boolean }
 }
 
 /**
@@ -1812,6 +1830,13 @@ export const EXPORT_NAME_NOT_ONE_FILE =
 /** Said of an export to a path that is the file of a diagram of the workspace. */
 export const exportNotOverADiagram = (id: string): string =>
   `An export never replaces a diagram, and this path is the file of ${showId(id)} in the workspace: give another name, or no path, which writes the export into the exports folder.`
+
+/** Said of a definition file to a path at whose name a file or a folder stands. */
+export const DEFINITION_NOT_OVER_WHAT_STANDS =
+  'A definition is never written over a file that stands, and a file or a folder stands at the name that this path would be written under: give a path with another name, or no path, which writes the file into the exports folder of the workspace.'
+
+/** True where anything stands under this name. The look opens nothing. */
+const standsAt = (at: string): Promise<boolean> => lstat(at).then(() => true, () => false)
 
 /** The longest name of one file, in bytes, that the disks of the systems the app runs on take. */
 const LONGEST_FILE_NAME = 255
@@ -1936,9 +1961,10 @@ async function refuseTooLong(own: string, file: string): Promise<void> {
  * Writes exported bytes to a file inside a folder of this user's alone (`own`), and returns the path. The
  * folders between the two are made one by one and `own` itself never: where it is gone, the writing fails and
  * nothing is made at its name. The file is made new (`madeNew`): an earlier export of the same name gives way.
+ * With `neverOver` nothing gives way: the file is made only where nothing stands at its name (`madeWhereNothingStands`).
  * It asks the disk nothing before it makes the first folder: it is called right after the look at `own`.
  */
-export async function writeAnew(own: string, file: string, bytes: Uint8Array): Promise<string> {
+export async function writeAnew(own: string, file: string, bytes: Uint8Array, { neverOver }: { neverOver: boolean } = { neverOver: false }): Promise<string> {
   let folder = own
   for (const name of path.relative(own, path.dirname(file)).split(path.sep).filter((part) => part !== '')) {
     folder = path.join(folder, name)
@@ -1946,7 +1972,18 @@ export async function writeAnew(own: string, file: string, bytes: Uint8Array): P
       if (error.code !== 'EEXIST') throw error
     })
   }
-  return madeNew(file, bytes)
+  return neverOver ? madeWhereNothingStands(file, bytes) : madeNew(file, bytes)
+}
+
+/**
+ * Makes a file at a name where nothing stands and returns its path, in one step: nothing is taken away first,
+ * and nothing is written into what stands there, be it a file, a folder, a link or a pipe.
+ *
+ * @throws Error `DEFINITION_NOT_OVER_WHAT_STANDS` where anything stands at the name
+ */
+async function madeWhereNothingStands(file: string, bytes: Uint8Array): Promise<string> {
+  await writeFile(file, bytes, { flag: 'wx' }).catch((error: NodeJS.ErrnoException) => Promise.reject(error.code === 'EEXIST' ? new Error(DEFINITION_NOT_OVER_WHAT_STANDS) : error))
+  return file
 }
 
 /**

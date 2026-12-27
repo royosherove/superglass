@@ -1,16 +1,17 @@
 import { currentDoc, selectedEdges, selectedNodes } from '../../commands/context'
-import { connectorsTakingFont, takesFont, takesIconMode } from '../../look/fields'
+import { connectorsTakingFont, takesIconMode } from '../../look/fields'
 import { INKS_DRAWN, SHELL_INKS } from '../../look/labelInks'
 import { createNode } from '../../model/defaults'
 import { promptSwapped } from '../../model/prompt'
 import type { ArchDocument, EdgeItem, IconMode, LabelMode, NodeItem, ShapeFont } from '../../model/types'
+import { wordsAreAll } from '../../model/wordsAreAll'
 import { TAB, titleOnTab, withTitleAs } from '../../model/zoneWords'
 import { useDoc } from '../../store/docStore'
 import { withinLabelLimit } from '../inspector/limits'
 
-/** The selected shapes whose words can be set in a font: text shapes and notes. */
+/** The selected shapes whose words are the shape: text shapes and notes. A prompt and the inks of a kind are laid on these alone. */
 function selectedWords(): NodeItem[] {
-  return selectedNodes().filter(takesFont)
+  return selectedNodes().filter(wordsAreAll)
 }
 
 /** The selected connectors whose label can be set in a font. */
@@ -18,18 +19,18 @@ function selectedLabelledLines(): EdgeItem[] {
   return connectorsTakingFont(currentDoc(), selectedEdges())
 }
 
-/** Everything selected that can be set in a font: text shapes, notes and the labels of connectors. */
+/** Everything selected that can be set in a font: the name or the words of every shape, and the labels of connectors. */
 export function selectedFontTakers(): Array<NodeItem | EdgeItem> {
-  return [...selectedWords(), ...selectedLabelledLines()]
+  return [...selectedNodes(), ...selectedLabelledLines()]
 }
 
 /**
- * Sets the words of the selected text shapes and notes and the labels of the selected connectors in a font, or
+ * Sets the name or the words of every selected shape and the labels of the selected connectors in a font, or
  * in the usual one, which leaves no key, as ONE undo step; none where every one of them is set so already.
  */
 export function layFont(font: ShapeFont | undefined): void {
   const differs = (item: NodeItem | EdgeItem): boolean => item.style.font !== font
-  const nodeIds = selectedWords().filter(differs).map((node) => node.id)
+  const nodeIds = selectedNodes().filter(differs).map((node) => node.id)
   const edgeIds = selectedLabelledLines().filter(differs).map((edge) => edge.id)
   if (nodeIds.length + edgeIds.length === 0) return
   useDoc.getState().apply((draft) => {
@@ -172,7 +173,7 @@ export function selectedMonoWords(): NodeItem[] {
 
 /** The selected shapes that a word of a label can be taken off: those, and every shape whose style says that word, whatever its font. */
 function selectedHoldersOf(word: 'prompt' | 'inks'): NodeItem[] {
-  return selectedNodes().filter((node) => node.style[word] !== undefined || (takesFont(node) && node.style.font === 'mono'))
+  return selectedNodes().filter((node) => node.style[word] !== undefined || (wordsAreAll(node) && node.style.font === 'mono'))
 }
 
 /** The selected shapes that a prompt can be taken off. */

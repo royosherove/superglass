@@ -229,6 +229,7 @@ export function foundHow(one: Known, typed: string): How | null {
  * SOMETHING AWAY (`takesAway`): “debug” is no word for clearing a breakpoint, though it is one for setting it.
  */
 function askedWhole({ command, is, by }: Known, typed: string): How | undefined {
+  if (by.asked.length === 0 && by.debuggers.length === 0) return undefined
   const said = asSaid(typed)
   const isSaid = (words: string) => fold(words) === said
   const asked = by.asked.find(isSaid)
@@ -238,8 +239,27 @@ function askedWhole({ command, is, by }: Known, typed: string): How | undefined 
   return { match, everyday: false, typedWhole: true, alsoSaid: asked !== undefined, is, also: titleShows(command.title, wording) ? undefined : wording }
 }
 
-/** The words of a text as a resource icon is found by them, cut at every mark: “AWS IoT: Sensor” and “aws iot: sen” are cut alike. */
-const cutAtMarks = (text: string): string[] => fold(text).split(/[^a-z0-9]+/).filter(Boolean)
+/** How many texts `cutAtMarks` keeps the words of: where it holds so many it is emptied, and begins anew. */
+export const MOST_TEXTS_KEPT = 5000
+/** The longest text whose words are kept, in letters: about twice the longest text a resource icon is found by. A longer one is cut each time. */
+export const LONGEST_TEXT_KEPT = 1000
+/** The words of each text that was cut, by the text. Every caller is handed the one list, so it is frozen. */
+const CUT_AT_MARKS = new Map<string, readonly string[]>()
+
+/**
+ * The words of a text as a resource icon is found by them, cut at every mark: “AWS IoT: Sensor” and “aws iot: sen” are cut alike.
+ * The text alone says its words, so a text is cut once and its words are kept: the list asks at every key, for every resource icon, and what was typed is the same
+ * text for each of them.
+ */
+function cutAtMarks(text: string): readonly string[] {
+  const kept = CUT_AT_MARKS.get(text)
+  if (kept !== undefined) return kept
+  const words = Object.freeze(fold(text).split(/[^a-z0-9]+/).filter(Boolean))
+  if (text.length > LONGEST_TEXT_KEPT) return words
+  if (CUT_AT_MARKS.size >= MOST_TEXTS_KEPT) CUT_AT_MARKS.clear()
+  CUT_AT_MARKS.set(text, words)
+  return words
+}
 
 /**
  * True when every word typed begins a word of the row's title, second line or keywords. A resource icon of AWS is

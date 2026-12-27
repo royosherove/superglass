@@ -65,4 +65,19 @@ describe('a loop made bent by the route of the server', () => {
     expect(refused.text).toContain('(addLoop): \\"outBends[0]\\" has the property \\"colour\\": a point holds \\"at\\" and \\"by\\" alone.')
     expect((await fileOf('printer')).equals(before)).toBe(true)
   })
+
+  it('a point as far out as 1,000,000 stands in the file by addLoop and by updateLoop; the next number above it is refused by both in one line with 400, and the file stays the same bytes', async () => {
+    const taken = await post('/api/diagrams/printer/ops', { ops: [{ op: 'addLoop', id: 'h_far', home: 'p1', end: 'p3', outBends: [{ at: 0.5, by: 1_000_000 }] }, { op: 'updateLoop', loop: 'h_run', backBends: [{ at: 0.5, by: 1_000_000 }] }] })
+    expect(taken.status, taken.text).toBe(200)
+    const loops = await loopsOf('printer')
+    expect([loops.h_far.outBends, loops.h_run.backBends]).toEqual([[{ at: 0.5, by: 1_000_000 }], [{ at: 0.5, by: 1_000_000 }]])
+    const before = await fileOf('printer')
+    for (const op of [{ op: 'addLoop', home: 'p3', end: 'p1' }, { op: 'updateLoop', loop: 'h_run' }]) {
+      const refused = await post('/api/diagrams/printer/ops', { ops: [{ ...op, outBends: [{ at: 0.5, by: 1000000.0000000001 }] }] })
+      expect(refused.status).toBe(400)
+      expect(refused.text).toContain(`(${op.op}): \\"outBends[0].by\\" must be at most 1,000,000, not 1000000.0000000001.`)
+      expect(refused.text).not.toContain('\\n')
+    }
+    expect((await fileOf('printer')).equals(before)).toBe(true)
+  })
 })

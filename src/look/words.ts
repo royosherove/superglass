@@ -12,11 +12,6 @@ export const SUITS_A_DARK_CANVAS = 'slate'
 
 const noun = (shapes: number): string => (shapes === 1 ? 'shape' : 'shapes')
 
-/** For shapes that are no text and no note and were given a font. */
-export function fontNotSetSays(shapes: number): string {
-  return `"font" is drawn on a text shape and a note: it was not set on ${shapes} other ${noun(shapes)}.`
-}
-
 /** What the sentences of a font and a band of a Sankey begin with: a band is drawn as no line and bears no label. */
 const FONT_IS_FOR_A_LABEL = '"font" is for the label of a connector, and a band of a Sankey bears no label'
 

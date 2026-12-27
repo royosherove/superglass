@@ -914,10 +914,11 @@ export interface ScenarioStart {
 /**
  * How a shape looks from a step of a story on: its name, its state, its fill colour or several of them, under
  * the shape's own keys, or `asDrawn` alone, which shows the shape as the drawing has it again. A look says a
- * state or says none. A look never writes the shape.
+ * state or says none. A look that says a name, a state or a colour may say `forThisStep`: it then holds at its
+ * step alone, and from the next step on the shape is as it was before. A look never writes the shape.
  */
 export type StepLook = NodeRef &
-  ((Pick<ShapeDiffers, 'label' | 'state'> & { style?: Pick<NonNullable<ShapeDiffers['style']>, 'fill'>; asDrawn?: undefined }) | { asDrawn: true; label?: undefined; state?: undefined; style?: undefined })
+  ((Pick<ShapeDiffers, 'label' | 'state'> & { style?: Pick<NonNullable<ShapeDiffers['style']>, 'fill'>; forThisStep?: true; asDrawn?: undefined }) | { asDrawn: true; label?: undefined; state?: undefined; style?: undefined; forThisStep?: undefined })
 
 /** A shape or a connector that takes part in a step of a story beside the work, of that step alone: the work is not moved and no run reads it. */
 export type StepLight = NodeRef | EdgeRef
@@ -950,7 +951,7 @@ export interface ScenarioStep {
    * step is on the stage only from that step on; shapes no step names are on the stage throughout.
    */
   shows?: NodeRef[]
-  /** How shapes look from this step on, each look laid in its order. Absent where the step changes no look. */
+  /** How shapes look from this step on, or at this step alone where a look says `forThisStep`, each look laid in its order. Absent where the step changes no look. */
   looks?: StepLook[]
   /** The shapes and connectors that take part in this step beside the work, of this step alone. Absent where the step names none. */
   lights?: StepLight[]

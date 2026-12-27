@@ -87,12 +87,13 @@ export function olderLeadInSearch(shape: string): boolean {
  * The shapes that lead only where what was typed is their whole name or their whole label, in the order in which they came. Such a shape came where
  * the words of its label already found a neighbour ("Secret Manager" beside the Secrets Manager of AWS), or its label holds the short word of a
  * service of AWS ("Cloud KMS" beside KMS), or its name is made of everyday words that older shapes are found by ("Security Command Center"), or
- * its label ends in the name of a general shape ("Cloud Monitoring" beside Monitoring):
+ * its label ends in the name of a general shape ("Cloud Monitoring" beside Monitoring), or the last word of its label begins with a word that
+ * older shapes are named by ("Cloud Logging" beside Audit log and Log file):
  * whatever else is typed, the Library and the search of the catalogue pass it over as the first where another shape holds every typed word. Where
  * every shape that holds the typed words is one of these, the one that came first leads (`cameFirstTypedOut`). One more such shape joins by its
  * id, after the others.
  */
-const LEADS_ONLY_TYPED_OUT: readonly string[] = ['gcp-secret-manager', 'gcp-cloud-kms', 'gcp-security-command-center', 'gcp-cloud-monitoring']
+const LEADS_ONLY_TYPED_OUT: readonly string[] = ['gcp-secret-manager', 'gcp-cloud-kms', 'gcp-security-command-center', 'gcp-cloud-monitoring', 'gcp-cloud-logging']
 
 /** Whether a shape leads only where what was typed is its whole name or its whole label (`LEADS_ONLY_TYPED_OUT`). */
 export function leadsOnlyTypedOut(shape: string): boolean {

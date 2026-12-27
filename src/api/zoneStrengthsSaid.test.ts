@@ -7,9 +7,10 @@ import { applyOps } from './ops'
 import { describeDocument } from './outline'
 
 /**
- * The outline says how strong the floor and the frame of a zone are drawn on the line of that zone, where its
- * style says so (`fillOpacity`, `strokeOpacity`): the words `floor opacity` and `frame opacity`, each with its
- * number, behind the place where the brackets and the tab of a shape are said. The list of what changed between
+ * The outline says how strong the floor, the frame and the title of a zone are drawn on the line of that zone,
+ * where its style says so (`fillOpacity`, `strokeOpacity`, `labelOpacity`): the words `floor opacity`, `frame
+ * opacity` and `title opacity`, each with its number, behind the place where the brackets and the tab of a shape
+ * are said. The list of what changed between
  * two drawings names the same words. Each number is one that an operation takes back.
  */
 
@@ -44,6 +45,7 @@ function withWordOfAFile(base: ArchDocument, id: string, word: string, value: nu
 const WORDS = [
   { word: 'fillOpacity', said: 'floor opacity', away: 'back to its opacity' },
   { word: 'strokeOpacity', said: 'frame opacity', away: 'back to the whole frame' },
+  { word: 'labelOpacity', said: 'title opacity', away: 'back to the whole title' },
 ] as const
 
 describe('the strengths of a zone in the outline', () => {
@@ -92,9 +94,10 @@ describe('the strengths of a zone in the outline', () => {
     expect(outlined(set(kept, 'hopper', { [word]: null }), 'hopper')).toBe(outlined(parseDocument(serializeDocument(base)).doc, 'hopper'))
   })
 
-  it('the share of the title that a file says adds no word to the line', () => {
+  it('a zone that says all three says them on its line: the floor, the frame, then the title', () => {
     const base = mill()
-    expect(outlined(withWordOfAFile(base, 'yard', 'labelOpacity', 0.7), 'yard')).toBe(outlined(parseDocument(serializeDocument(base)).doc, 'yard'))
+    expect(outlined(set(base, 'yard', { labelOpacity: 0.4, strokeOpacity: 0.3, fillOpacity: 0.6 }), 'yard')).toBe(`${outlined(base, 'yard')}, floor opacity 0.6, frame opacity 0.3, title opacity 0.4`)
+    expect(outlined(withWordOfAFile(base, 'yard', 'labelOpacity', 0.7), 'yard')).toBe(`${outlined(parseDocument(serializeDocument(base)).doc, 'yard')}, title opacity 0.7`)
   })
 })
 
@@ -113,6 +116,11 @@ describe('the strengths of a zone in the list of what changed', () => {
     const laid = set(base, 'yard', { fillOpacity: 0.6, strokeOpacity: 0.3 })
     expect(describeChanges(base, laid)).toEqual(['changed the floor opacity of yard "Yard" to 0.6', 'changed the frame opacity of yard "Yard" to 0.3'])
     expect(describeChanges(laid, set(base, 'yard', { fillOpacity: 0.6, strokeOpacity: 0.3 }))).toEqual([])
+  })
+
+  it.each(WORDS)('$word moved by less than the comparison tells apart is no line', ({ word }) => {
+    const base = mill()
+    expect(describeChanges(set(base, 'yard', { [word]: 0.4 }), set(base, 'yard', { [word]: 0.4000001 }))).toEqual([])
   })
 
   it('the number of a line, sent back by the operation, gives a drawing that differs by no line', () => {

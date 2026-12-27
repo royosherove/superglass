@@ -110,8 +110,8 @@ const STYLE_DASHES: readonly ShapeDash[] = ['dashed', 'dotted']
 /** The fonts a style can say for the words of a text and of a note. The usual font is said by leaving the word out. */
 const STYLE_FONTS: readonly ShapeFont[] = ['mono']
 /**
- * The outlines a font is drawn on: their words are the shape. The rule is `takesFont` of ../look/fields, written
- * here a second time because this reader loads nothing of the model. A case holds the two equal.
+ * The outlines a pack lays a font on: their words are the shape. The rule is `wordsAreAll` of ../model/wordsAreAll,
+ * written here a second time because this reader loads nothing of the model. A case holds the two equal.
  */
 const FONT_OUTLINES: readonly string[] = ['text', 'note']
 /**

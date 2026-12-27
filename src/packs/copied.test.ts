@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { takesFont } from '../look/fields'
 import { SHAPE_FONTS } from '../model/choices'
 import { conceptById, CONCEPT_GROUPS, createDocument, createNode, KINDS, layCopiedConcepts } from '../model/defaults'
 import type { ShapeKind } from '../model/types'
 import { EXTENT, parseDocument } from '../model/validate'
+import { wordsAreAll } from '../model/wordsAreAll'
 import { readCopiedShape } from './copied'
 import { copiedShapeId } from './id'
 
@@ -66,8 +66,8 @@ describe('the font that a shape\'s file of a copied pack says', () => {
   it('is taken on the outlines on which the app draws a font, and left with one sentence on every other', () => {
     for (const kind of OUTLINES.kinds) {
       const file = read({ kind, style: { font: 'mono' } })
-      expect(file.ok && file.shape.style?.font === 'mono', kind).toBe(takesFont({ kind }))
-      expect(file.ok && file.left, kind).toHaveLength(takesFont({ kind }) ? 0 : 1)
+      expect(file.ok && file.shape.style?.font === 'mono', kind).toBe(wordsAreAll({ kind }))
+      expect(file.ok && file.left, kind).toHaveLength(wordsAreAll({ kind }) ? 0 : 1)
     }
   })
 

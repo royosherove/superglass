@@ -1065,14 +1065,14 @@ colours as the diagram does:
 `markColor`, the colour of the mark drawn on the shape, which is the sign of an icon tile or a picture's own
 drawing, as the toolbar's "Mark colour" sets it: a colour, `"auto"` for the ink that reads on the fill, `null`
 for the picture's own colours; on a shape with no mark it is left out and a warning says so; `get_diagram`
-says it back as `mark colour #ffffff`; `font`, `"mono"` for the words of a text shape or a note in a monospace
+says it back as `mark colour #ffffff`; `font`, `"mono"` for the name or the words of a shape in a monospace
 font, DejaVu Sans Mono, which the app carries: every character is as wide as the next, the spaces inside a line
 are kept and lines start at the left, so a frame of box characters or a block of code keeps its columns; `"none"`
-gives the usual font back; a title is laid in one step by the concept `text-blocks-title`, a text in the font
+or `null` gives the usual font back; a title is laid in one step by the concept `text-blocks-title`, a text in the font
 mono at size 28, and a block of code or the lines of a shell by `text-blocks-code-block` or
 `text-blocks-terminal`, a note in the font mono on a ground of its own, with a line break between two lines of
 its label; a text shape never shrinks its words, so where a line is wider than the shape a
-warning names the width that holds it; on any other shape the font is not set and a warning says so;
+warning names the width that holds it; on any other shape the font sets the name, and no warning is said of its width;
 `get_diagram` says it back as `font mono`; `iconMode`, how the shape's icon is drawn (a tile of the shape theme,
 a maker's picture, a picture of its own), as the commands "Icons in one colour" and "Icons as outlines" set it:
 `"mono"` for one colour, its sign in one ink on the shape's own fill, `"outline"` for a see-through tile with
@@ -1105,7 +1105,10 @@ zone is drawn, in the place of `opacity` (0: no floor), and the share of its str
 drawn (0: no frame): `{ "op": "updateShape", "shape": "n1", "style": { "fillOpacity": 0.6, "strokeOpacity": 0.3 } }`;
 a number on any other shape is refused, and so is anything that is no number from 0 to 1; `null` takes a
 word off, on any shape; `get_diagram` says them back as `floor opacity 0.6` and `frame opacity 0.3`;
-`labelOpacity`, the share of the title that a file may say, is not drawn yet and no operation takes it;
+`labelOpacity`, a number from 0 to 1, on a zone alone: the share of its strength at which the title of the
+zone is drawn on the stage (0: no title), taken, refused and taken off as the two are; `get_diagram` says it
+back as `title opacity 0.4`; a saved SVG, PDF, slide or 3D model still draws the title whole, and a saved
+PNG, a picture of the stage, shows it as the stage does;
 `fillFrom` and `fillTo`, a gradient: the fill runs from the first colour into the second, each a
 colour as `fill` takes it, downward, or with `fillDirection` `"right"`, `"up"` or `"left"` (`"down"` is the
 usual way); `fillTo` alone starts at the colour the shape has; the fill of a gradient is the middle of its two
@@ -1288,7 +1291,7 @@ Leave the placing to `"auto"` and finish the batch with `layout`: that is the ea
 notes alone; `null` makes the note plain again, and is nothing to any other shape; `label` alone never changes
 it, so a note that reads as Markdown stays one; a note that becomes a shape that is no sticky note does not
 keep the word, and the answer says so), `artSvg`, `kind`, `concept`, `position` (`x` and /
-or `z`), `size`, `style` (as in [`addShape`](#addshape); `"glow": null` or `0` takes a glow off; `"radius": null` or `0` takes a corner radius off; `"corner": "round"` or `null` gives round corners back; `"labelMode": null` gives the name of the shape back to the label mode of the diagram; `"prompt": null` takes the prompt of the shape off, and the sign at the head of its first line; `"frame": "whole"` or `null` takes corner brackets off; `"titleAs": "corner"` or `null` takes the title of a zone off its tab; `"fillOpacity": null` or `"strokeOpacity": null` takes that strength of a zone off, and the floor is drawn by `opacity` again, the frame whole;
+or `z`), `size`, `style` (as in [`addShape`](#addshape); `"glow": null` or `0` takes a glow off; `"radius": null` or `0` takes a corner radius off; `"corner": "round"` or `null` gives round corners back; `"labelMode": null` gives the name of the shape back to the label mode of the diagram; `"prompt": null` takes the prompt of the shape off, and the sign at the head of its first line; `"frame": "whole"` or `null` takes corner brackets off; `"titleAs": "corner"` or `null` takes the title of a zone off its tab; `"fillOpacity": null`, `"strokeOpacity": null` or `"labelOpacity": null` takes that strength of a zone off, and the floor is drawn by `opacity` again, the frame whole;
 on a shape that has a gradient `fillTo` alone keeps
 the first colour, and `fillFrom` or `fillDirection` alone changes where it starts or which way it runs: on a
 shape with no gradient those two are refused; `"fillTo": null` makes the shape one colour again, its first;
@@ -1789,7 +1792,8 @@ same operation. Where a shape, a list or `reverse` was sent, the result says the
 
 `outBends` and `backBends` are the points that bend the way out and the way back. Each is a list of up to six
 points `{ "at": …, "by": … }`. `at`, from 0.1465 to 0.8535, is how far along the straight way from one tip to
-the other the point stands. `by`, above 0, is how far out the line lies there: 1 where the plain side lies, 2
+the other the point stands. `by`, above 0 and at most 1,000,000 (a larger one is refused by its place), is how
+far out the line lies there: 1 where the plain side lies, 2
 twice as far. A list replaces the points of that side, `null` or an empty list makes the side plain again, and
 a side that is left out stays. Points whose `at` differ by 0.131 or more always fit. To add a point, move one
 or take one off, send the whole list of that side. An entry that cannot stand is refused by its place
@@ -2447,7 +2451,7 @@ A step with `say` alone is a caption with nothing moving (`"at"`: the shape it p
 hop with no caption. A step also takes `title` (a short name for lists and slides), `notes` (for whoever
 presents, 2,000 characters at most), `shows` (shapes that come onto the stage with this step, by id or by
 what is written on them, 200 at most: a story can bring a drawing in part by part), `looks` (how shapes look
-from this step on:
+from this step on, or at this step alone with `"forThisStep": true`:
 `[{ "node": "Account A", "label": "A: closed", "state": "closed", "style": { "fill": "#8a8f98" } }]`, or
 `{ "node": "Account A", "asDrawn": true }`, 200 at most), `lights` (the shapes and connectors that take part in
 this step while the work stays where it is: `[{ "node": "Controller" }, { "connector": "Controller -> Account A" }]`,
@@ -2460,14 +2464,18 @@ A shape that a step names under `shows` comes onto the stage at that step and st
 no step names is on the stage throughout; no step takes a shape off.
 
 A shape that a step names under `looks` is drawn in Story with that name, state or fill colour from that step
-to the end, or until a later step gives it another; `"asDrawn": true` puts it back as the drawing has it. A
+to the end, or until a later step gives it another; `"asDrawn": true` puts it back as the drawing has it.
+With `"forThisStep": true` beside a name, a state or a colour the look holds at that step alone: from the next
+step on the shape is as it was before, with whatever earlier looks gave it. `false` and `null` there are
+taken as left out, any other value is refused, and so is `forThisStep` beside `asDrawn`. A
 look says a name, a colour, a state or several of them, and a later step changes only what it says. A name has
 at least one letter: an empty `label` is refused. A state is a short word, as the `state` of a shape, 24
 characters at most: the shape wears its mark from that step on and the card States counts it.
 `"state": null` takes the state off a look, as it takes the state off a shape: the look then says nothing of
 the state. The drawing itself is not changed: in
 every other view, and in the file, the shape is as it was drawn. The sentences that Story writes for a step
-say that name from that step on, in the app, on a slide, in a film and in the story as text; a caption that
+say that name from that step on, or at that step alone for a look with `forThisStep`, in the app, on a slide,
+in a film and in the story as text; a caption that
 was typed stays as typed. The answers of `addStep` and `removeSteps` say that name too, and after it the id of
 each shape so named; the text of a scenario
 and the sentence that the work starts again still name a shape as it is drawn. Given `steps` whole, or `looks` in `setStep`, a
@@ -3703,7 +3711,7 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
 - A shape line: `id "label" [concept, kind] at x,z`, then `label as markdown` for a sticky note that reads as
   Markdown, then only what differs from a fresh shape of its sort:
   `size WxDxH`, `fill #rrggbb`, `outline colour`, `outline width`, `text colour`, `text size`, `bold` or
-  `not bold`, `italic`, `opacity`, `glow` and `corner radius` where one was set, `name floats` or `name lies flat` where the shape says how its own name is shown, `corners cut` where the style says that the corners are cut, `dashed` or `dotted` for an outline in dashes or in dots, `corner brackets` where the style says them, `title on a tab` where the style says so, `floor opacity` and `frame opacity` with their numbers where the style says how strong the floor and the frame of a zone are drawn, `lift`, `rotated`, `locked`, `state "<word>"` for a shape that has a state, `start point` or `no start point` and `end point` or `no end point` for a shape whose file says so (the word of `startPoint` and `endPoint`, not what the drawing reads by itself), `account id "<id>"` for a shape that keeps an account id, `in group <group id>` (a
+  `not bold`, `italic`, `opacity`, `glow` and `corner radius` where one was set, `name floats` or `name lies flat` where the shape says how its own name is shown, `corners cut` where the style says that the corners are cut, `dashed` or `dotted` for an outline in dashes or in dots, `corner brackets` where the style says them, `title on a tab` where the style says so, `floor opacity`, `frame opacity` and `title opacity` with their numbers where the style says how strong the floor, the frame and the title of a zone are drawn, `lift`, `rotated`, `locked`, `state "<word>"` for a shape that has a state, `start point` or `no start point` and `end point` or `no end point` for a shape whose file says so (the word of `startPoint` and `endPoint`, not what the drawing reads by itself), `account id "<id>"` for a shape that keeps an account id, `in group <group id>` (a
   shape that is in a group says so on its line: `in group u1`), `explodes into <sub-diagram id>`,
   `marks what leaves it (#rrggbb, icon <glyph>, form <form>)` for a shape with a mark,
   `data flow (role source, rate 2)` with the fields of the shape's own data flow that were set and are not the
@@ -4464,9 +4472,10 @@ data: {"id":"checkout","kind":"deleted","revision":5,"by":"api","modified":"2026
   title place of z1 "Core" to tab`, `changed the prompt of n7 "Deploy" to "$"`, `changed the inks of n7
   "Deploy" to shell`; taken off again, the lines end `to the whole wall`, `to the corner`, `to no prompt` and
   `to one ink`. A word that this version does not draw stands in quotation marks, cut after 60 characters.
-  A zone whose floor or frame is drawn at another strength says `changed the floor opacity of z1 "Core" to
-  0.6` or `changed the frame opacity of z1 "Core" to 0.3`; taken off again, the lines end `back to its
-  opacity` and `back to the whole frame`.
+  A zone whose floor, frame or title is drawn at another strength says `changed the floor opacity of z1
+  "Core" to 0.6`, `changed the frame opacity of z1 "Core" to 0.3` or `changed the title opacity of z1 "Core"
+  to 0.4`; taken off again, the lines end `back to its opacity`, `back to the whole frame` and `back to the
+  whole title`.
 - A tab of the app follows the stream as `?client=browser-…`, which is how the server knows that someone is
   looking.
 

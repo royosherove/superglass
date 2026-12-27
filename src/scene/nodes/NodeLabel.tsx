@@ -79,6 +79,8 @@ export interface NodeLabelProps {
   billboard: boolean
   /** 1, or less when the shape is dimmed. The layer's presence is applied on top of it, frame by frame. */
   opacity: number
+  /** The share of that strength at which the words of the title of a zone are painted (`zoneStrengths`). Absent: the whole. */
+  titleShare?: number
   /**
    * For a shape made of artwork that carries its name on its face: where the name lies and the room it has.
    */
@@ -266,12 +268,21 @@ export function FlatText({ position, turn, onSync, ...text }: FlatTextProps) {
   )
 }
 
+/** What a name hands over to the readable names: where it is drawn, and how strong its painters draw it and its words. */
+interface HandsOver {
+  nodeId: ID
+  drawnAt: number
+  lies: boolean
+  opacity: number
+  words: number
+}
+
 /**
  * A shape's name as the drawing has it, handed over to the readable names: under the least size of read words
  * the name is drawn once more at that size (`ShapeNames.tsx`), and while that one shows this one steps back.
  * The names' layout writes its strength in the drawing; here it learns the strength its painters give it.
  */
-function HandedOver({ nodeId, drawnAt, lies, opacity, children }: { nodeId: ID; drawnAt: number; lies: boolean; opacity: number; children: ReactNode }) {
+function HandedOver({ nodeId, drawnAt, lies, opacity, words, children }: HandsOver & { children: ReactNode }) {
   const group = useRef<Group>(null)
   const presence = useContext(PresenceContext)
   const name = useRef<SmallName | null>(null)
@@ -280,7 +291,8 @@ function HandedOver({ nodeId, drawnAt, lies, opacity, children }: { nodeId: ID; 
   useLayoutEffect(() => {
     const object = group.current
     if (!object || typing) return
-    const entry: SmallName = { object, drawnAt, lies, strength: opacity * presence.value * presence.emphasis }
+    // The share goes beside the strength, never into it: what lies under the words is painted by the strength alone.
+    const entry: SmallName = { object, drawnAt, lies, strength: opacity * presence.value * presence.emphasis, ...(words === 1 ? null : { words }) }
     name.current = entry
     const takeBack = registerSmallName(nodeId, entry)
     return () => {
@@ -289,7 +301,7 @@ function HandedOver({ nodeId, drawnAt, lies, opacity, children }: { nodeId: ID; 
       object.visible = true
       takeBack()
     }
-  }, [nodeId, drawnAt, lies, opacity, presence, typing])
+  }, [nodeId, drawnAt, lies, opacity, words, presence, typing])
   usePresencePaint((shown) => {
     if (name.current) name.current.strength = opacity * shown
   })
@@ -301,11 +313,11 @@ function HandedOver({ nodeId, drawnAt, lies, opacity, children }: { nodeId: ID; 
  * handed over. Switched off, the name is in the scene by itself, with nothing of the names around it, as it was
  * before there were readable names; the switch is followed while the page is open.
  */
-function WhileNamesAreOn({ nodeId, drawnAt, lies, opacity, children }: { nodeId: ID; drawnAt: number; lies: boolean; opacity: number; children: ReactElement }) {
+function WhileNamesAreOn({ children, ...name }: HandsOver & { children: ReactElement }) {
   const on = useUI((s) => s.names)
   if (!on) return children
   return (
-    <HandedOver nodeId={nodeId} drawnAt={drawnAt} lies={lies} opacity={opacity}>
+    <HandedOver {...name}>
       {children}
     </HandedOver>
   )
@@ -315,12 +327,13 @@ function WhileNamesAreOn({ nodeId, drawnAt, lies, opacity, children }: { nodeId:
  * Hands a shape's name over where it is one: free text and notes are their own words, not names, and with the
  * readable names switched off in this browser nothing is handed over and the scene is what it was.
  * `drawnAt`: the size the name is drawn at in the drawing's units. `lies`: it lies flat; false: it faces the camera.
+ * `words`: the share of its strength at which its words are painted, which only the title of a zone says.
  */
-function handedOver(props: NodeLabelProps, drawnAt: number, lies: boolean, body: ReactElement): ReactElement {
+function handedOver(props: NodeLabelProps, drawnAt: number, lies: boolean, body: ReactElement, words = 1): ReactElement {
   const { nodeId, kind, opacity } = props
   if (!nodeId || kind === 'text' || kind === 'note') return body
   return (
-    <WhileNamesAreOn nodeId={nodeId} drawnAt={drawnAt} lies={lies} opacity={opacity}>
+    <WhileNamesAreOn nodeId={nodeId} drawnAt={drawnAt} lies={lies} opacity={opacity} words={words}>
       {body}
     </WhileNamesAreOn>
   )
@@ -772,12 +785,23 @@ function titlePlate(props: NodeLabelProps, at: [number, number, number], maxWidt
   if (picture === undefined) return onTab && <TabUnderTitle {...props} maxWidth={maxWidth} />
   if (canvas === undefined) return false
   const plate = <PlateOnPicture {...props} picture={picture} at={at} fromCorner edge={0} fill={canvas} fontSize={style.fontSize} maxWidth={maxWidth} />
-  return onTab ? <TabOnPicture {...props} picture={picture} canvas={canvas} maxWidth={maxWidth} plate={plate} /> : plate
+  if (onTab) return <TabOnPicture {...props} picture={picture} canvas={canvas} maxWidth={maxWidth} plate={plate} />
+  // No plate without words: it is the ground of the title, and no part of the frame.
+  return titleWords(props) > 0 && plate
+}
+
+/**
+ * The share of its strength at which the words of a title are painted: what the style of a zone says, held to
+ * 0 and 1. The whole where nothing is said, and where what is said is no finite number.
+ */
+function titleWords({ titleShare }: NodeLabelProps): number {
+  return typeof titleShare === 'number' && Number.isFinite(titleShare) ? Math.min(Math.max(titleShare, 0), 1) : 1
 }
 
 /** A zone's title, inside its north-west corner, on the one plate that it has where it has one (`titlePlate`). */
 function CornerTitle(props: NodeLabelProps) {
   const { kind, label, size, style, color, opacity } = props
+  const words = titleWords(props)
   const corner = cornerTitle(size, style.fontSize, props.signWidth, radiusDrawn(kind, size, style))
   const at: [number, number, number] = [corner.x, size.height + LABEL_LIFT, corner.z]
   const title = (
@@ -787,7 +811,7 @@ function CornerTitle(props: NodeLabelProps) {
       fontSize={style.fontSize}
       color={color}
       ground={liesOn(props)}
-      opacity={opacity}
+      opacity={opacity * words}
       maxWidth={corner.width}
       anchorX="left"
       anchorY="top"
@@ -809,6 +833,7 @@ function CornerTitle(props: NodeLabelProps) {
     ) : (
       title
     ),
+    words,
   )
 }
 
@@ -820,6 +845,7 @@ function CornerTitle(props: NodeLabelProps) {
  */
 function StandingText(props: NodeLabelProps) {
   const { kind, label, size, style, placement, color, opacity } = props
+  const words = titleWords(props)
   const corner = placement === 'corner' ? cornerTitle(size, style.fontSize, props.signWidth, radiusDrawn(kind, size, style)) : null
   const pastSign = corner ? corner.x - corner.sign : 0
   const text = (
@@ -829,7 +855,7 @@ function StandingText(props: NodeLabelProps) {
         fontSize={style.fontSize}
         color={color}
         ground={liesOn(props)}
-        opacity={opacity}
+        opacity={opacity * words}
         maxWidth={corner ? corner.width : faceLabelBox(kind, size, style.fontSize).maxWidth}
         anchorX={corner ? 'left' : 'center'}
         anchorY="bottom"
@@ -843,6 +869,7 @@ function StandingText(props: NodeLabelProps) {
     <Billboard position={corner ? [corner.sign, size.height + LABEL_LIFT, corner.z] : [0, LABEL_LIFT, 0]}>
       {pastSign > 0 ? <group position={[pastSign, 0, 0]}>{text}</group> : text}
     </Billboard>,
+    words,
   )
 }
 

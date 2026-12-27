@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { EXIT } from './errors'
 import type { Io } from './io'
 import { run } from './run'
-import { OPS, ZONE_STRENGTHS_ARE } from './vocabulary'
+import { OPS, ZONE_STRENGTHS_ARE, ZONE_TITLE_SHARE_IS } from './vocabulary'
 
 /**
  * The strengths of the floor and of the frame of a zone, on the command line: `superglass apply` takes the words
@@ -120,10 +120,25 @@ describe('the strengths of a zone on the command line', () => {
         expect(stream).not.toContain(String.fromCodePoint(27))
       }
     }
-    const notYet = await apply([op({ labelOpacity: 0.5 })])
-    expect(notYet.code).not.toBe(EXIT.ok)
-    expect(notYet.err).toContain(`"${field}.labelOpacity" is not taken yet: the title of a zone is not drawn by it.`)
+    const refused = await apply([op({ labelOpacity: SENT })])
+    expect(refused.code).not.toBe(EXIT.ok)
+    expect(refused.err).toContain(`"${field}.labelOpacity" must be a number from 0 to 1, or null to take it off.`)
+    expect(refused.err).not.toContain('sideways')
     expect(await readFile(file, 'utf8')).toBe(before)
+  })
+
+  it('superglass apply lays the share of the title through each of the three, the outline says it back, and null takes it off', async () => {
+    const before = lineOf((await superglass(['outline', file])).out, 'meadow')
+    expect((await apply([{ op: 'updateShape', shape: 'meadow', style: { labelOpacity: 0.4 } }])).code).toBe(EXIT.ok)
+    expect((await apply([{ op: 'updateWhere', shapes: { labelMatches: '^Nursery$' }, set: { style: { labelOpacity: 0 } } }])).code).toBe(EXIT.ok)
+    expect((await apply([{ op: 'addShape', id: 'hedge', kind: 'zone', label: 'Hedge', position: { x: 2700, z: 0 }, style: { labelOpacity: 1 } }])).code).toBe(EXIT.ok)
+    expect(await words('labelOpacity', ['meadow', 'nursery', 'hedge', 'ladder'])).toEqual([0.4, 0, 1, 'no key'])
+    const outline = (await superglass(['outline', file])).out
+    expect(lineOf(outline, 'meadow')).toBe(`${before}, title opacity 0.4`)
+    expect(lineOf(outline, 'nursery')).toContain('title opacity 0')
+    expect((await apply([{ op: 'updateWhere', shapes: {}, set: { style: { labelOpacity: null } } }])).code).toBe(EXIT.ok)
+    expect(await words('labelOpacity', ['meadow', 'nursery', 'hedge', 'ladder'])).toEqual(['no key', 'no key', 'no key', 'no key'])
+    expect(lineOf((await superglass(['outline', file])).out, 'meadow')).toBe(before)
   })
 
   it('superglass apply refuses a number on a shape that is no zone by the sentence that says a zone takes it, and the file stays', async () => {
@@ -137,9 +152,14 @@ describe('the strengths of a zone on the command line', () => {
   it.each(['addShape', 'updateShape'])('the help of %s names the two fields with their clause', (name) => {
     const fields = OPS.find((doc) => doc.op === name)?.signature ?? ''
     expect(fields).toContain(`fillOpacity, strokeOpacity: ${ZONE_STRENGTHS_ARE}`)
+    expect(fields).toContain(`labelOpacity: ${ZONE_TITLE_SHARE_IS}`)
   })
 
   it('the clause is short: 200 letters at the most with the names of the fields', () => {
     expect(`fillOpacity, strokeOpacity: ${ZONE_STRENGTHS_ARE}`.length).toBeLessThanOrEqual(200)
+  })
+
+  it('the clause of the title is short: 200 letters at the most with the name of the field', () => {
+    expect(`labelOpacity: ${ZONE_TITLE_SHARE_IS}`.length).toBeLessThanOrEqual(200)
   })
 })

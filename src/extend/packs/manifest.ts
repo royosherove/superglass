@@ -92,15 +92,16 @@ export const COPIED_KINDS: readonly PackKind[] = ['icons']
 
 /**
  * The kinds that an install writes into a workspace and that the server hands to the page as text for it to lay:
- * what is read of a pack of a repository.
+ * what is read of a pack by a road that hands no folder of extensions.
  * The loader (src/packs/take.ts) takes a kind of a copied pack once the app lays it where it belongs.
  */
 export const SERVED_KINDS: readonly PackKind[] = ['icons', 'shapes', 'iconSet']
 
 /**
- * The kinds read of a pack that lies in a folder of this computer (in `packs/` of a workspace, where a check is
- * pointed at, and where an install is handed a folder): what an install writes, and the files of extensions,
- * which are counted by their names and neither opened nor written.
+ * The kinds read of a pack whose folder of extensions is at hand: one that lies in a folder of this computer
+ * (in `packs/` of a workspace, where a check is pointed at, and where an install is handed a folder), and one
+ * of the zip of a repository. They are what an install writes, and the files of extensions, which are counted
+ * by their names and never written.
  */
 export const FOLDER_KINDS: readonly PackKind[] = [...SERVED_KINDS, 'extensions']
 

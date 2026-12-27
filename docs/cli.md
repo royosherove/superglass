@@ -784,6 +784,7 @@ two counts: its list counts links and such names in lines of its own. There each
 one sentence more, which says what the workspace keeps under that id today:
 `In this workspace today: Nothing is kept under this id.`, or that the same one is added, that one of this id
 is added and differs, or what else is kept under that id or that name. `--json` has the sentence in `says`.
+An install from a GitHub address prints the same lines as an install from a folder.
 `pack check` knows no workspace and says no such sentence.
 Under `extensions` in `brings` the app reads `contract` and nothing else. A pack that says another key there
 is still taken, and one `Left out:` line names the first such key and counts the others. In the folder

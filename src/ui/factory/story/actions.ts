@@ -1230,6 +1230,24 @@ export function looksAtStep(): { fromThis: NodeRef[]; fromEarlier: NodeRef[] } {
   return { fromThis, fromEarlier }
 }
 
+/**
+ * Whether a shape that looks different at the step in hand wears a look that stays there: one that an earlier
+ * step gave it, or one that the step itself gives it, and not only looks for one step (`forThisStep`), which
+ * go with their step.
+ */
+export function looksStayAtStep(): boolean {
+  const here = stepOnStage()
+  const { fromThis, fromEarlier } = looksAtStep()
+  if (!here || fromThis.length + fromEarlier.length === 0) return false
+  const staying = here.scenario.steps.map((one) => (Array.isArray(one.looks) ? { ...one, looks: looksOf(one).filter((look) => !look.forThisStep) } : one))
+  const worn = new Map<ID | null, ReturnType<typeof looksAt>>()
+  return [...fromThis, ...fromEarlier].some(({ node, diagram = null }) => {
+    const inDiagram = worn.get(diagram) ?? wornBy(staying, diagram)
+    worn.set(diagram, inDiagram)
+    return inDiagram.has(node)
+  })
+}
+
 /** What a shape of the diagram on the stage would wear at the step in hand if that step gave it no look. */
 function wornWithout({ scenario, step }: { scenario: Scenario; step: ScenarioStep }, ref: NodeRef): ReturnType<ReturnType<typeof looksAt>['get']> {
   const others = looksOf(step).filter((look) => !sameShape(look, ref))
@@ -1260,13 +1278,26 @@ export function lookAtStep(node: ID): { name: string; fill: string; state: strin
   }
 }
 
+/**
+ * Whether the look that the step in hand itself gives a shape of the diagram on the stage holds at this step
+ * alone (`forThisStep`); of several looks of the shape in the step the last one says. Undefined where the
+ * step gives the shape no look that says a name, a state or a colour, and where no step is in hand.
+ */
+export function lookForThisStep(node: ID): boolean | undefined {
+  const here = stepOnStage()
+  if (!here || !shapeIn(useDoc.getState().doc.nodes, node)) return undefined
+  const ref = shapeOnStage(node)
+  const last = looksOf(here.step).findLast((look) => sameShape(look, ref))
+  return last === undefined || last.asDrawn ? undefined : last.forThisStep === true
+}
+
 /** How many looks the steps of the document's own scenarios hold. */
 function looksInAll(): number {
   return scenariosOf(useDoc.getState().doc).reduce((sum, scenario) => sum + scenario.steps.reduce((held, step) => held + (Array.isArray(step.looks) ? step.looks.length : 0), 0), 0)
 }
 
-/** What a person changes of how a shape looks from the step in hand on. */
-export type LookChange = { name: string } | { state: string } | { fill: string } | { asDrawn: true }
+/** What a person changes of how a shape looks from the step in hand on; `once`: whether the look holds at that step alone. */
+export type LookChange = { name: string } | { state: string } | { fill: string } | { once: boolean } | { asDrawn: true }
 
 /**
  * How one shape of the diagram on the stage looks from the step in hand on (`ScenarioStep.looks`): a name, a
@@ -1278,8 +1309,10 @@ export type LookChange = { name: string } | { state: string } | { fill: string }
  * longer one is not written). A name, a state or a colour that the shape would wear without this step, an
  * empty name, and a state typed as nothing or as the word "None", are not said: a look left saying nothing
  * goes. A state that this step gives the shape stays as it is beside a name or a colour that changes, and
- * alone. As drawn takes the looks of this step off the shape, its state too, and says `asDrawn` where an
- * earlier step still dresses it.
+ * alone. A look that holds at this step alone (`once`, written `forThisStep`) stays so through every other
+ * change, until `once` says otherwise; where the step gives the shape no look there is nothing to hold. As
+ * drawn takes the looks of this step off the shape, its state too, and says `asDrawn` where an earlier step
+ * still dresses it.
  */
 export function setLook(node: ID, change: LookChange): void {
   if (refused('look')) return
@@ -1306,7 +1339,8 @@ export function setLook(node: ID, change: LookChange): void {
     const state = typed === undefined ? mine?.state : typed.state !== undefined && before !== undefined && sameName(typed.state, before) ? undefined : typed.state
     const label = name === undefined || emptyName(name) || name === (without?.label ?? shape.label) ? undefined : name
     const style = fill === undefined || fill === (without?.style?.fill ?? shape.style.fill).toLowerCase() ? undefined : { fill }
-    look = lookWritten({ ...ref, ...(label === undefined ? {} : { label }), ...(state === undefined ? {} : { state }), ...(style === undefined ? {} : { style }) })
+    const once = 'once' in change ? change.once : lookForThisStep(node) === true
+    look = lookWritten({ ...ref, ...(label === undefined ? {} : { label }), ...(state === undefined ? {} : { state }), ...(style === undefined ? {} : { style }), ...(once ? { forThisStep: true } : {}) })
   }
 
   const first = held.findIndex((one) => sameShape(one, ref))

@@ -15,7 +15,7 @@ import { footprintBounds, pointInFootprint } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { CONNECTOR_TEXT_SIZE, connectorTextSize } from '../model/textSize'
 import type { AnchorSide, ArchDocument, DiagramContent, EdgeItem, ID, NodeItem, Vec3 } from '../model/types'
-import { takesFont } from '../look/fields'
+import { wordsAreAll } from '../model/wordsAreAll'
 import { monoCovers, monoText } from '../look/mono'
 import { FACE_INSET, faceLabelBox } from '../scene/nodes/labelLayout'
 import { fitScale, fontVariant, layoutText, MIN_FIT } from '../scene/nodes/textFit'
@@ -260,7 +260,7 @@ function tightLabelWords(node: NodeItem, tight: TightLabel): string {
  */
 export function columnsWidth(node: NodeItem): number | null {
   const { style } = node
-  if (style.font !== 'mono' || !takesFont(node)) return null
+  if (style.font !== 'mono' || !wordsAreAll(node)) return null
   const words = monoText(node.label)
   if (!monoCovers(words)) return null
   const variant = fontVariant(style.bold, style.italic)

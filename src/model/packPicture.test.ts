@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { drawableConcepts } from '../art/grammar'
 import { packArtIds, packArtwork, packPictureId, registerPackPictures, shapeThemes } from '../art/registry'
-import { takesFont } from '../look/fields'
 import { takePack } from '../packs/take'
 import type { PackFound } from '../packs/take'
 import { CONCEPT_GROUPS, conceptById, conceptLook, createDocument, createNode, KINDS, layCopiedConcepts, SHIPPED_PACKS } from './defaults'
@@ -10,6 +9,7 @@ import { outlineWord } from './packFacts'
 import { applyShapeTheme, restyleNode } from './themes'
 import { parseDocument } from './validate'
 import type { ShapeKind } from './types'
+import { wordsAreAll } from './wordsAreAll'
 
 /**
  * A picture that a pack of the app brings beside a shape (builtin/<pack>/shapes/<id>.svg): the look of that
@@ -174,7 +174,7 @@ describe('the font in the style of a concept whose own outline is a text', () =>
 
   it('comes with every outline on which an operation leaves a font, and with no other', () => {
     withTally(() => {
-      for (const kind of LISTS.kinds) expect(createNode({ layerId: LAYER, concept: TALLY.id, kind }).style.font, kind).toBe(takesFont({ kind }) ? 'mono' : undefined)
+      for (const kind of LISTS.kinds) expect(createNode({ layerId: LAYER, concept: TALLY.id, kind }).style.font, kind).toBe(wordsAreAll({ kind }) ? 'mono' : undefined)
     })
   })
 

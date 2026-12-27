@@ -13,8 +13,8 @@ import { clearLabelModes, drawingHasIcons, inksByKind, layFont, layIconMode, lay
 import { INKS_HINTS, INKS_TITLES, LABEL_HINTS, LABELS_AS_DRAWING, labelTitle, LOOK_HINTS, lookTitle, NO_LABEL_OF_ITS_OWN, NO_MONO_WORDS, NO_ZONE_SELECTED, PROMPT_HINTS, promptTitle, ZONE_TITLE_HINT, ZONE_TITLE_ON_TAB } from './words'
 
 /**
- * "Monospace font" and "Usual font", in the list of commands (Mod+K): the words of the selected text shapes and
- * notes and the labels of the selected connectors in the app's monospace font, where every character is as wide
+ * "Monospace font" and "Usual font", in the list of commands (Mod+K): the name or the words of every selected
+ * shape and the labels of the selected connectors in the app's monospace font, where every character is as wide
  * as the next, for a title, a frame of box characters or a block of code; and back. Each is one undo step, in
  * both interfaces; no key of their own.
  *
@@ -44,7 +44,8 @@ import { INKS_HINTS, INKS_TITLES, LABEL_HINTS, LABELS_AS_DRAWING, labelTitle, LO
  * every diagram back to the setting. Each is one undo step, in both interfaces; no key of their own.
  */
 
-const NO_FONT_TAKER_SELECTED = 'Select a text, a note or a connector first'
+/** Why the two rows of the font rest where bands of a Sankey alone are selected: a band is drawn as no line. */
+const NO_FONT_TAKER_SELECTED = 'A band of a Sankey bears no label'
 
 function fontCommand(id: string, title: string, hint: string, keywords: string, font: ShapeFont | undefined): CommandDef {
   return {

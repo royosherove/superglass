@@ -65,7 +65,7 @@ import { CANVAS_RUN_WORDS, FILL_DIRECTION_USUAL, FILL_DIRECTIONS, FILL_RUN_WORDS
 import { isMark, marksPattern, markWritten } from './formatMarks'
 import { END_RISE_BOUNDS } from './geometry'
 import { dropLooseWords } from './group'
-import { HOME_LOOP_BENDS, HOME_LOOP_TRIPS, HOME_LOOP_WIDE, homeLoopBends, homeLoopBendsKey, homeLoopsOf, isHomeLoopWide, tallyHomeLoops, trueHomeLoop, trueHomeLoopBends } from './homeLoop'
+import { HOME_LOOP_BEND_BY_MOST, HOME_LOOP_BENDS, HOME_LOOP_TRIPS, HOME_LOOP_WIDE, homeLoopBends, homeLoopBendsKey, homeLoopsOf, isHomeLoopWide, tallyHomeLoops, trueHomeLoop, trueHomeLoopBends } from './homeLoop'
 import type { HomeLoopTrip, LostMember, NoHomeLoop } from './homeLoop'
 import { newId } from './ids'
 import { keepSheet, keepSheetBox, keepSheetGlow, keepSheetShape, SHEET_BOX_NAMES, SHEET_SHAPES, sheetBoxKept, sheetGlowTooFaint } from './layerSheet'
@@ -2327,6 +2327,9 @@ const loopWide: Coerce<number> = (value) => {
 /** A number of a point as a file says it: any finite number, and one written as a text is read as the number. */
 const bendNumber = number(Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY)
 
+/** How far out a point lies, as a file says it: a number above the most is limited to it, and the point stays. */
+const bendBy: Coerce<number> = (value) => number(Number.NEGATIVE_INFINITY, HOME_LOOP_BEND_BY_MOST)(value)
+
 /** A bound of `at` as a sentence says it: to four places, which is the bound to the letter of what a file may say. */
 const atSaid = (bound: number): string => bound.toFixed(4)
 
@@ -2353,7 +2356,7 @@ function bendsOf(r: Reader, trip: HomeLoopTrip): HomeLoopBendPoint[] | undefined
   const written = Array.from({ length: Math.min(value.length, most) }, (_, index) => {
     const entry: unknown = value[index]
     if (!isRecord(entry)) return gone(index, `it was ${describe(entry)}, not a point`)
-    const [at, by] = [bendNumber(own(entry, 'at')), bendNumber(own(entry, 'by'))]
+    const [at, by] = [bendNumber(own(entry, 'at')), bendBy(own(entry, 'by'))]
     // Of an entry with two faults the first is said: one sentence for each point that is left out.
     if (!at.ok) return gone(index, `its "at" ${at.note}`)
     if (!by.ok) return gone(index, `its "by" ${by.note}`)
@@ -2953,6 +2956,10 @@ const LOOK_HOLDS = 'a look says a name ("label"), a state ("state"), a fill colo
 const LOOK_FAULTS = {
   object: [(at: number) => `look ${at} of "looks" was not written as an object; removed it`, (fell: readonly number[]) => `${severalLooks(fell)} were not written as objects; removed them`],
   asDrawn: [(at: number) => `look ${at} of "looks" wrote "asDrawn" as something other than true; ignored that`, (fell: readonly number[]) => `${severalLooks(fell)} wrote "asDrawn" as something other than true; ignored that`],
+  forThisStep: [
+    (at: number) => `look ${at} of "looks" wrote "forThisStep" where it is not true beside a name, a state or a colour; ignored that`,
+    (fell: readonly number[]) => `${severalLooks(fell)} wrote "forThisStep" where it is not true beside a name, a state or a colour; ignored that`,
+  ],
   both: [
     (at: number) => `look ${at} of "looks" said "asDrawn" and a name, a state or a colour beside it, where "asDrawn" stands alone; removed it`,
     (fell: readonly number[]) => `${severalLooks(fell)} said "asDrawn" and a name, a state or a colour beside it, where "asDrawn" stands alone; removed them`,
@@ -2986,8 +2993,10 @@ const LOOK_UNMENDED = LOOK_LETS_IN.filter((thing) => thing !== 'state')
  * One look as written, checked key by key: the look that stands, why each thing of it that does not stand
  * cannot, or why it points at no shape. Only true says `asDrawn`, and it stands alone; a name, a state or a
  * colour that falls leaves the others standing. The name and the colour stand only as they are written; the
- * state is read as the state of a shape is, cleaned and cut, and `stateSaid` is what its reader says of it. A
- * look is never held against its shape. Each key that nobody knows is said.
+ * state is read as the state of a shape is, cleaned and cut, and `stateSaid` is what its reader says of it.
+ * Only true says `forThisStep`, beside a name, a state or a colour: in another value, and beside `asDrawn`, it
+ * is left out, and the look stands as one that stays. A look is never held against its shape. Each key that
+ * nobody knows is said.
  */
 function lookRead(report: Report, where: string, written: unknown, to: Pointing): { look?: StepLook; faults: LookFault[]; stateSaid?: string; pointsNowhere?: string } {
   if (!isRecord(written)) return { faults: ['object'] }
@@ -2995,7 +3004,7 @@ function lookRead(report: Report, where: string, written: unknown, to: Pointing)
   const wrote = (key: string): unknown => (Object.hasOwn(written, key) ? written[key] : undefined)
   const r = new Reader(report, where, LOOK_NOUN, written)
   const found = pointed(r, 'node', to)
-  for (const key of ['label', 'state', 'style', 'asDrawn']) r.peek(key)
+  for (const key of ['label', 'state', 'style', 'asDrawn', 'forThisStep']) r.peek(key)
   r.finish()
   const style = wrote('style')
   if (isRecord(style)) {
@@ -3005,14 +3014,16 @@ function lookRead(report: Report, where: string, written: unknown, to: Pointing)
   }
   if (!found.ok) return { faults: [], pointsNowhere: found.why }
   const drawn = wrote('asDrawn')
-  if (drawn === true) return wrote('label') === undefined && wrote('state') === undefined && style === undefined ? { look: { ...found.ref, asDrawn: true }, faults: [] } : { faults: ['both'] }
+  const once = wrote('forThisStep')
+  if (drawn === true) return wrote('label') === undefined && wrote('state') === undefined && style === undefined ? { look: { ...found.ref, asDrawn: true }, faults: once === undefined ? [] : ['forThisStep'] } : { faults: ['both'] }
   const { differs, fell } = readDiffers(written, LOOK_UNMENDED, LOOK_FIELDS)
   const state = wrote('state') === undefined ? undefined : stateText(wrote('state'))
   const faults: LookFault[] = drawn === undefined ? [] : ['asDrawn']
+  if (once !== undefined && once !== true) faults.push('forThisStep')
   for (const thing of fell) if (thing === 'label' || thing === 'fill') faults.push(thing)
   // A style that is no object holds no colour: the reader passes over it, so it is said here.
   if (style !== undefined && !isRecord(style)) faults.push('fill')
-  const look = lookWritten({ ...found.ref, ...differs, ...(state?.ok ? { state: state.value } : {}) })
+  const look = lookWritten({ ...found.ref, ...differs, ...(state?.ok ? { state: state.value } : {}), ...(once === true ? { forThisStep: true } : {}) })
   const stateSaid = state === undefined || state.ok ? state?.note : `${state.note}; ignored`
   return look ? { look, faults, stateSaid } : { faults: [...faults, 'nothing'], stateSaid }
 }

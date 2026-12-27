@@ -2,6 +2,7 @@ import { readArchive, readArchiveTop } from '../../src/extend/packs/archive'
 import type { ArchiveEntry, ArchiveFolder, ArchiveRefusal } from '../../src/extend/packs/archive'
 import type { InSteps } from '../../src/extend/packs/inSteps'
 import { smallFileOf } from '../../src/extend/packs/tree'
+import { extensionsInHand } from './extensionsInHand'
 import { enteredOf, lookIn, LOOK_LIMITS, nothingTaken, notRead, packsOfTop } from './look'
 import type { Entered, Looked, MemoryPack } from './look'
 import { inSlices } from './lookSlices'
@@ -19,6 +20,10 @@ import type { Turns } from './lookSlices'
  *   folders inside them that a look enters; for the top, once for its names alone and once for its packs. So
  *   one install unpacks no more than twice what one reading of a zip unpacks. Where a reading refuses the zip,
  *   its word is the whole answer.
+ * - THE FOLDER `extensions` OF A PACK COMES WITH ITS READING: the names that the reader of the zip handed beside
+ *   the entries, with the bytes of the files that count, are held as the folder of a pack of this computer is
+ *   (./extensionsInHand.ts). They are asked only once the small file says that the pack brings extensions;
+ *   then its views and rules are read through the one door, and nothing of them is written or added.
  * - THE BOUNDS OF ONE INSTALL ARE ONE, however many folders were named: its packs and its bytes are counted
  *   over all of them, in the order they were named. An install has as many places as it takes packs. A named
  *   folder with a small file takes one; one without takes one for each folder inside it that is asked of the
@@ -43,12 +48,18 @@ const insideOf = (folder: string, name: string): string => (folder === '' ? name
 /** The id of the pack that a named folder is: its last name, as the last part of a typed path; `top` for the top of the repository. */
 const idOf = (folder: string, top: string): string => (folder === '' ? top : folder.slice(folder.lastIndexOf('/') + 1))
 
-/** What a look is handed of a folder of a zip, which lists every name of a folder. */
-const handed = (entries: ArchiveEntry[]): Pick<Entered<ArchiveEntry, null>, 'entries' | 'unlisted' | 'cut' | 'cutAtTop'> => ({ entries, unlisted: false, cut: false, cutAtTop: false })
+/** What a look is handed of a folder of a zip, which lists every name of a folder: its entries, and the way to its folder of extensions as it was read of the zip. Nothing of a folder that was not read. */
+const handed = (held: Pick<ArchiveFolder, 'entries' | 'extensions'> | undefined): Pick<Entered<ArchiveEntry, null>, 'entries' | 'unlisted' | 'cut' | 'cutAtTop' | 'extensions'> => ({
+  entries: held?.entries ?? [],
+  unlisted: false,
+  cut: false,
+  cutAtTop: false,
+  extensions: () => extensionsInHand(held?.extensions ?? []),
+})
 
 /** A named folder of a zip as a look enters it, with the folders inside it that were read of the zip, by their names. */
 function inMemory(held: ArchiveFolder, read: ReadonlyMap<string, ArchiveFolder>): Entered<ArchiveEntry, null> {
-  return { ...handed(held.entries), folder: null, inside: held.folders.map((name) => ({ name, folder: null, enter: () => handed(read.get(name)?.entries ?? []) })) }
+  return { ...handed(held), folder: null, inside: held.folders.map((name) => ({ name, folder: null, enter: () => handed(read.get(name)) })) }
 }
 
 /** Looks at the zip of a repository for the folders named (`''` is the top of the repository, whose pack gets the id `topId`). The answers stand in the order of the folders. */
@@ -105,7 +116,7 @@ async function lookAtTop(zip: Blob, id: string | null, turns: Turns | undefined)
   const read = entered.length > 0 ? await readArchive(zip, entered.map(({ folder }) => folder)) : null
   if (read && !read.ok) return { refused: read.why }
   const held = new Map(entered.map((pack, at) => [pack, read?.folders[at]]))
-  const packs = packsOfTop(named.map((pack) => ({ name: pack.name, folder: null, enter: () => handed(held.get(pack)?.entries ?? []) })), nothingTaken())
+  const packs = packsOfTop(named.map((pack) => ({ name: pack.name, folder: null, enter: () => handed(held.get(pack)) })), nothingTaken())
   return { commit: top.commit, folders: [await inSlices(packs, turns)] }
 }
 

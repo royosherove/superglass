@@ -306,11 +306,13 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   A zone whose style says `fillOpacity`, `strokeOpacity` or `labelOpacity`, each a number from 0 to 1, is answered
   by `zoneStrengths` of `model/zoneStrengths.ts`, the one place that reads the three: the stage paints the floor as
   strong as the first says, in the place of `opacity`, and the wall, the line, the dashes, dots or brackets and the
-  tab under the title (`zoneTabStrength` of `geometry/zoneWall.ts`) at the share that the second says, while the
-  third is kept and read by no painter yet. A saved file asks the same leaf: the flat diagram of
+  tab under the title (`zoneTabStrength` of `geometry/zoneWall.ts`) at the share that the second says, and the
+  words of the title at the share that the third says (`titleWords` of `scene/nodes/NodeLabel.tsx`, handed to
+  the readable names as `SmallName.words`, beside the strength and never in it, so the tab keeps its own). A
+  saved file asks the same leaf: the flat diagram of
   `export/flat/build.ts`, which an SVG, a PNG, a PDF and a slide of a deck are drawn from, and the 3D model of
   `export/glb.ts` paint the floor and what stands round it at those strengths, leave out a frame whose share is
-  0, and write a drawing that says none of the words as if the leaf were not there.
+  0, still draw the title whole, and write a drawing that says none of the words as if the leaf were not there.
   A person lays `fillOpacity` and `strokeOpacity` by the rows "Floor" and "Frame" that unfold under the row
   "Opacity" of the Design tab while every selected shape is a zone (`ui/inspector/ZoneStrengthRows.tsx`, folded
   and unfolded by `zoneStrengthsFold.ts`): each slider writes through `withZoneStrength` of the leaf and `restyle`
@@ -1367,7 +1369,9 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   far along the straight way between the two tips of the loop the point stands, on the trip of its list: 0 at
   the tip where that trip begins and 1 at the other, from 0.1464 to 0.8536 (`HOME_LOOP_BENDS`). Its angle of
   `ringPoint` is the angle of that tip plus the one whose cosine is 1 - 2 `at`. `by` is how many times as far
-  from that straight way the line lies there as the plain side does: any number above 0, and 1 leaves the line
+  from that straight way the line lies there as the plain side does: above 0 and, at the operations and in a
+  file, at most 1,000,000 (`HOME_LOOP_BEND_BY_MOST`: `bendsSent` refuses a larger one by its place and the
+  reader of a file limits it; the rule in memory, `isHomeLoopBend`, takes any number above 0), and 1 leaves the line
   where it is. No two points of a side stand nearer to each other than a twelfth of a half turn, and a list is
   held in the order of `at`: `trueHomeLoopBends` is the one rule, asked by the reader of a file, by
   `withMembers` and by the operation `updateLoop`, which writes a list through it and refuses by its place an
@@ -3681,7 +3685,10 @@ and connectors' labels are not names.
   with no three.js and no DOM: which names are too small, which of them show, in what order and where each
   stands. `ShapeNames.tsx` measures the stage with the camera of the very drawing and lays the names out as
   the frame is drawn. `nameBars.ts` holds the places a name does not try again (how the stage comes to rest,
-  below), pure as `nameRules.ts` is. `index.ts` is what other modules of the scene import.
+  below), pure as `nameRules.ts` is. `index.ts` is what other modules of the scene import. `namePaint.ts`
+  paints a name on its plate: in the label font, or, for a shape whose style says the monospace font, in
+  that font where the page has its face and the font draws every letter of the name (`nameInMono`), each
+  line as wide as its letters by `MONO_ADVANCE` and set from the left.
 - **Who shows.** A name is small when its own size on screen is under the floor, `NAME_FLOOR` (11 px, or the
   size it is drawn at when that is smaller), measured as a person sees it (`NAME_MEASURE`). The small names
   come in one order (`nameOrder`). The names in hand always show (`namesInHand`): the shape pointed at, the
@@ -4618,7 +4625,8 @@ and a pull on the frame of several shapes with a bar of a Sankey among them writ
 it (`otherPlaceAmong`, src/scene/handles/laterShape.ts).
 
 While a story is told (the view Story, somebody presenting, a clip that plays in steps) a shape also wears what
-the steps told so far say of its name and its fill colour (`looksAt`, src/factory/story/looksAt.ts): the
+the steps told so far say of its name and its fill colour (`looksAt`, src/factory/story/looksAt.ts); a look
+that says `forThisStep` counts only at the stop that tells its step. The
 playback hands it to src/store/shapeOnStage.ts with the story's set of shapes, and it is laid there over the
 shape as the phase draws it. The order is the file, then the phase, then the step. Nothing of it is written:
 the document of the store, an export as of a phase and a run read the file.

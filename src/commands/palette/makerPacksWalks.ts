@@ -411,7 +411,7 @@ export const LATER_SETS: readonly ReadonlySet<string>[] = [
   'gcp-app-engine', // the second set of Google Cloud services
   'azure-entra-id', // the fourth set of Azure services: identity, monitoring and AI
   'gcp-cloud-tasks', // the third set of Google Cloud services: tasks, schedules, steps and APIs
-  'gcp-cloud-armor', // its fourth set: what guards the way in, a line of your own to the cloud, a locked line between networks, where secrets are kept, where keys are made and kept, where the security findings of a cloud are gathered and where its metrics and alerts are shown
+  'gcp-cloud-armor', // its fourth set: what guards the way in, a line of your own to the cloud, a locked line between networks, where secrets are kept, where keys are made and kept, where the security findings of a cloud are gathered, where its metrics and alerts are shown and where its logs are kept
 ].map((first) => setThatBeginsWith(first))
 /** Whether a shape came after the set at this place: such a shape is left out of what stood before that set came. */
 export const cameAfterSet = (at: number) => (shape: string): boolean => LATER_SETS.slice(at + 1).some((set) => set.has(shape))

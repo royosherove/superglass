@@ -477,6 +477,7 @@ gcp-secret-manager 37bba1dcd1c6fb30
 gcp-cloud-kms d6894548e4b28594
 gcp-security-command-center 91e9189600f4ada2
 gcp-cloud-monitoring 7f48bc214e10c095
+gcp-cloud-logging 6cadb44519f2b249
 aws-bedrock-agents 6be37801f8d530bd
 aws-bedrock-knowledge-bases ce550ef4728e4cc8
 aws-bedrock-guardrails 5efb342509054851

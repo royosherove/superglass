@@ -23,7 +23,6 @@ import {
   cameInLookSays,
   fillBesideGradientSays,
   fontNotOnBandsSays,
-  fontNotSetSays,
   fontOffBandsSays,
   fontWrapsSays,
   gradientFromLookSays,
@@ -62,16 +61,21 @@ export type WrittenIconMode = (typeof OFFERED_ICON_MODES)[number] | typeof NONE
 /** What reads an operation's fields (`Fields` of src/api/fields.ts): the readings that the font and the gradient need. */
 interface Written {
   oneOf<T extends string>(key: string, allowed: readonly T[]): T | undefined
+  isNull(key: string): boolean
 }
 
 /** What the gradient needs of that reader besides: a colour by its name or as hex, a null that was written, and a field as the operation names it. */
 interface WrittenColours extends Written {
   color(key: string, choice: { names: readonly Swatch[] }): Color | undefined
-  isNull(key: string): boolean
   path(key: string): string
 }
 
+/** Reads the word "font" of a style: "mono" is laid, and "none" or null gives the usual font back, which leaves no key. */
 export function readFont(f: Written, style: Partial<Pick<NodeStyle, 'font'>>): void {
+  if (f.isNull('font')) {
+    style.font = undefined
+    return
+  }
   const font = f.oneOf<WrittenFont>('font', [...SHAPE_FONTS, NONE])
   if (font !== undefined) style.font = font === NONE ? undefined : font
 }
@@ -250,11 +254,6 @@ export function present<S extends object>(written: S | undefined): S | undefined
   return written && (Object.fromEntries(Object.entries(written).filter(([, value]) => value !== undefined)) as S)
 }
 
-/** The font is drawn on a text shape and a note: their words are the shape. */
-export function takesFont(node: Pick<NodeItem, 'kind'>): boolean {
-  return node.kind === 'text' || node.kind === 'note'
-}
-
 /**
  * Those of the connectors of one diagram whose label is drawn in a font: every one that is no band of a Sankey,
  * which is drawn as no line and bears no label. The Sankeys of the diagram are read once for all of them.
@@ -326,13 +325,6 @@ export function sayFontOffBand(to: Answer, diagram: ID | null, band: ID): void {
 /** Counts a band of a Sankey that a rule matched and whose font was left as it was, in ONE line of the batch: a band that several operations left is counted once. */
 export function sayFontLeftOnBand(to: Answer, diagram: ID | null, band: ID): void {
   sayCounted(to, 'font left on bands', bandOf(diagram, band), fontNotOnBandsSays)
-}
-
-/** Takes a font that an operation wrote off a shape that is no text and no note, and says so. */
-export function keepFont(to: Answer, node: NodeItem, written: Partial<NodeStyle> | undefined): void {
-  if (written?.font === undefined || takesFont(node)) return
-  delete node.style.font
-  sayCounted(to, 'not set', node.id, fontNotSetSays)
 }
 
 /**

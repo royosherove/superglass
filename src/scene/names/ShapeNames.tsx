@@ -13,7 +13,7 @@ import { isLayerVisible } from '../../model/layers'
 import type { WorkspaceNames } from '../../model/linkedDiagram'
 import { shapeFacePicture } from '../../model/pictureFill'
 import { cornerDrawn, radiusDrawn } from '../../model/radiusWord'
-import type { ArchDocument, ID, NodeItem, Size3 } from '../../model/types'
+import type { ArchDocument, ID, NodeItem, ShapeFont, Size3 } from '../../model/types'
 import { wordsAreAll } from '../../model/wordsAreAll'
 import { titleOnTab, zoneFrame } from '../../model/zoneWords'
 import { useDoc } from '../../store/docStore'
@@ -61,10 +61,10 @@ import { readableName } from './firstLine'
 import { backAsSeen, barsByHand, sidesAsLaid } from './sideAsLaid'
 import { lineInRoom, lineUnderSaid, measuredLine, nameBlocks } from './nameLink'
 import type { MeasuredLine } from './nameLink'
-import { loadNameFonts, measureName, paintName, plateOffset, plateOver, tabKey, tabReach } from './namePaint'
+import { loadNameFonts, measureName, monoFontsFor, pageHasMonoFace, paintName, plateOffset, plateOver, tabKey, tabReach } from './namePaint'
 import type { NameTab, NameWords } from './namePaint'
 import { roomBeforeMark, roomInZone, titleLines } from './titleMark'
-import { arcShare, atRest, awaitsSize, cameraTaken, captureIsClip, choiceSeen, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NO_STAGE, nameBlock, nameDrawOrder, nameFades, nameGround, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeWaited, stageRemembered, stepClock, stepName, tabInZone, tabSeen, titleInCorner, titleOnTabAt, whoseLine } from './nameRules'
+import { arcShare, atRest, awaitsSize, breakMeasure, cameraTaken, captureIsClip, choiceSeen, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NO_STAGE, nameBlock, nameDrawOrder, nameFades, nameGround, nameInMono, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeWaited, stageRemembered, stepClock, stepName, tabInZone, tabSeen, titleInCorner, titleOnTabAt, whoseLine } from './nameRules'
 import type { ChoiceKept, NameAsk, NameClock, NameLayout, NamePlace, NameRank, NameShown, NameSign, NameSpot, NameStage, NameTie, Pt, ZoneOfTab } from './nameRules'
 import { titleAgainst } from './standsOn'
 import { notesStoodOn, tagsOverTags, tagsOverWords, tagStanding, textAndNoteBoxes, wordsSeen, wordsStanding } from './textsAndNotes'
@@ -145,6 +145,10 @@ interface Named {
   lies: 'under' | 'face' | 'corner'
   bold: boolean
   italic: boolean
+  /** Its shape says the monospace font: the page is asked for the face of the font. */
+  saysMono: boolean
+  /** It is broken, measured and painted in the monospace font (`nameInMono`). */
+  mono: boolean
   ink: string
   rim: string
   /**
@@ -409,13 +413,14 @@ function layoutMesh(name: string, order: number): { mesh: Mesh; dispose: () => v
 /** Writes how much of a small name is left to everything it is drawn from: 1 puts it back whole. */
 function paintSmall(name: SmallName, left: number): void {
   const strength = name.strength * left
+  const words = strength * (name.words ?? 1)
   name.object.traverse((object) => {
     const text = object as Object3D & { fillOpacity?: number; material?: Material | Material[] }
     if (typeof text.fillOpacity === 'number') {
       // The text renderer reads this in its own `onBeforeRender`, after the names' layouts.
-      text.fillOpacity = strength
+      text.fillOpacity = words
       for (const material of Array.isArray(text.material) ? text.material : text.material ? [text.material] : []) {
-        if (material.depthWrite !== strength >= 1) material.depthWrite = strength >= 1
+        if (material.depthWrite !== words >= 1) material.depthWrite = words >= 1
       }
       return
     }
@@ -459,16 +464,22 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
     const at = index++
     // Free text and notes are their own words, not names: the shapes that no name lies on either (`textAndNoteBoxes`).
     if (wordsAreAll(node)) continue
-    const label = displayText(node.label)
-    // The title of a zone is whole in its own corner; any other label of many lines is named by its first.
-    const { text: own, whole } = node.kind === 'zone' ? { text: label, whole: true } : readableName(label)
     const said = lineUnderSaid(node, links)
+    // The title of a zone is whole in its own corner; any other label of many lines is named by its first.
     // A Diagram shape with no name of its own is named by its link, as under the shape.
-    const text = own === '' ? (said ?? '') : own
+    const read = (font?: ShapeFont): { text: string; link: string | null; whole: boolean } => {
+      const label = displayText(node.label, font)
+      const { text: own, whole } = node.kind === 'zone' ? { text: label, whole: true } : readableName(label)
+      return { text: own === '' ? (said ?? '') : own, link: own === '' ? null : said, whole }
+    }
+    // A shape that says the monospace font is named in it, every blank of its name kept, where the page has the face and the font draws every letter.
+    const saysMono = node.style.font === 'mono'
+    const inFont = saysMono && pageHasMonoFace() ? read('mono') : null
+    const mono = inFont !== null && nameInMono(node.style.font, true, inFont.text, inFont.link)
+    const { text, link, whole } = inFont !== null && mono ? inFont : read()
     if (text === '') continue
-    const link = own === '' ? null : said
     const was = before.get(node.id)
-    if (was && was.node === node && was.index === at && was.link === link && was.rim === (was.lies === 'face' ? node.style.fill : background)) {
+    if (was && was.node === node && was.index === at && was.link === link && was.mono === mono && was.rim === (was.lies === 'face' ? node.style.fill : background)) {
       was.degree = degree.get(node.id) ?? 0
       was.ends = endsWork(doc, node, starts)
       named.set(node.id, was)
@@ -490,6 +501,8 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
       lies,
       bold: node.style.bold,
       italic: node.style.italic,
+      saysMono,
+      mono,
       ink: resolveTextColor(node, background),
       rim,
       // The title of a zone has a floor, laid over what the stage draws under its zone: said in each drawing in which that turns (`readTitles`).
@@ -564,7 +577,7 @@ function makeBlock(named: Named, drawnAt: number): void {
   const room = standingSize(node)
   const wrapAt = named.lies === 'under' ? captionWidth(room) : named.lies === 'corner' ? cornerTitle(room, fontSize, signBefore(named), radiusDrawn(node.kind, room, node.style)).width : faceLabelBox(node.kind, room, fontSize).maxWidth
   const variant = fontVariant(named.bold, named.italic)
-  const own = wrapLines(named.text, wrapAt, (text) => lineWidth(text, drawnAt, variant))
+  const own = wrapLines(named.text, wrapAt, breakMeasure(named.mono, drawnAt, variant))
   named.madeFor = drawnAt
   named.madeSign = signBefore(named)
   named.under.measured = null
@@ -579,7 +592,7 @@ function makeBlock(named: Named, drawnAt: number): void {
 function floorWidth(named: Named): (line: string) => number {
   const size = readableSize(named.madeFor)
   const variant = fontVariant(named.bold, named.italic)
-  return (line) => measureName(line, size, named.bold, named.italic) || lineWidth(line, size, variant)
+  return (line) => measureName(line, size, named.bold, named.italic, named.mono) || lineWidth(line, size, variant)
 }
 
 /** The two blocks a name is asked by at the floor's size, for its own words on these lines. */
@@ -1565,9 +1578,9 @@ function Names() {
       // A name that is going stays where it stood by its shape.
       const reach = tabReach(named.tab, next.put.box)
       if (next.put === put) plate.uniforms.shiftPixels.value.set(put.box.x + put.box.width / 2 + plateOffset(named.tie, reach) - named.spot.x, named.spot.y - (put.box.y - plateOver(reach)))
-      const strength = small.strength * named.through * next.shown
+      const strength = small.strength * (small.words ?? 1) * named.through * next.shown
       setPlate(plate, { opacity: strength })
-      plate.mesh.userData = { box: next.put.box, place: next.put.place, hand: next.put.hand, near: next.put.near, strength, forced: next.put.forced, out: next.put.out ?? 0, shown: next.shown, tie: named.tie, tab: named.tab, lines }
+      plate.mesh.userData = { box: next.put.box, place: next.put.place, hand: next.put.hand, near: next.put.near, strength, forced: next.put.forced, out: next.put.out ?? 0, shown: next.shown, tie: named.tie, tab: named.tab, lines, font: named.mono ? 'mono' : undefined }
       if (next.put.hand) inHand.push(next.put.box)
       // The drawing's own name is what the readable one leaves of it; at nothing it leaves the drawing. A label
       // that holds more than its readable name says stays whole, but for one whose tag gives way in this picture.
@@ -1619,6 +1632,14 @@ function Names() {
         }
       }
       namedRef.current = after
+      // The two cuts of the monospace font are asked of the page only where a name of the drawing says the font; every name is made again when they come.
+      const cuts = monoFontsFor(after.values())
+      if (cuts) {
+        void cuts.then(() => {
+          fonts.current++
+          invalidate()
+        })
+      }
       // What lies under a title may have turned with the document: it is asked anew below.
       madeFor.current = { doc, links, handed: smallNamesEpoch(), fonts: fonts.current, under: '' }
     }
@@ -1682,6 +1703,7 @@ function Names() {
         size: readableSize(small.drawnAt),
         bold: entry.bold,
         italic: entry.italic,
+        mono: entry.mono,
         ink: entry.ink,
         rim: readAgainst(entry.against, entry.shown.put ? entry.shown.put.place : entry.place, entry.tab !== null),
         align: entry.lies === 'corner' ? 'left' : 'center',

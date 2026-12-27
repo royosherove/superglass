@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { MONO_ADVANCE } from '../look/mono'
 import { createDocument } from '../model/defaults'
+import { flattenToRoot, subDiagramsOf } from '../model/diagrams'
 import type { ArchDocument, NodeStyle } from '../model/types'
+import { parseDocument, serializeDocument } from '../model/validate'
 import { FACE_INSET } from '../scene/nodes/labelLayout'
 import { describeChanges } from './diff'
 import { OpError } from './fields'
@@ -77,17 +79,176 @@ describe('"style": { "font": "mono" }: a text or a note in the monospace font', 
   })
 })
 
+/** A box, a zone, a person and an icon tile: shapes with a name, none of them a text or a note. */
+const NAMED: Op[] = [
+  { op: 'addShape', id: 'crate', label: 'Crate' },
+  { op: 'addShape', id: 'yard', kind: 'zone', label: 'Yard' },
+  { op: 'addShape', id: 'pilot', kind: 'person', label: 'Pilot' },
+  { op: 'addShape', id: 'tile', concept: 'database', label: 'Ledger' },
+]
+const FOUR = ['crate', 'yard', 'pilot', 'tile']
+
+/** True where a text holds a hidden mark: a control, a mark that turns or hides letters, half a pair. */
+const HIDDEN_RANGES: ReadonlyArray<readonly [number, number]> = [
+  [0x00, 0x1f],
+  [0x7f, 0x9f],
+  [0x200b, 0x200f],
+  [0x2028, 0x202e],
+  [0x2060, 0x206f],
+  [0xfeff, 0xfeff],
+  [0xd800, 0xdfff],
+]
+const holdsHidden = (text: string): boolean => [...text].some((char) => HIDDEN_RANGES.some(([from, to]) => (char.codePointAt(0) as number) >= from && (char.codePointAt(0) as number) <= to))
+const marks = (...codes: number[]): string => String.fromCodePoint(...codes)
+/** A text of hidden marks made from their numbers: a turn of the letters, a blank of no width, an escape, a bell, a line of its own kind, half a pair, a byte order mark, nought, two line ends, a delete, a control. */
+const HOSTILE = `mono${marks(0x202e, 0x200b, 0x1b)}[31m${marks(0x07, 0x2028, 0xd800, 0xfeff, 0x00, 0x0d, 0x0a, 0x7f, 0x9b)}, font mono)`
+/** What is no font: numbers, lists, objects, yes and no, capitals, blanks beside the word, other words, long and hostile texts. */
+const WRONG: unknown[] = [
+  1,
+  0,
+  -0,
+  Number.NaN,
+  [],
+  ['mono'],
+  {},
+  { font: 'mono' },
+  { valueOf: () => 'mono', toString: () => 'mono' },
+  Object.create({ font: 'mono' }),
+  true,
+  false,
+  'MONO',
+  'Mono',
+  'None',
+  'NONE',
+  'mono ',
+  ' mono',
+  '',
+  'serif',
+  'null',
+  `mono${marks(0x200b)}`,
+  HOSTILE,
+  `${'m'.repeat(5000)}${marks(0x202e, 0x200b)}${'o'.repeat(5000)}`,
+]
+
 describe('a font given to a shape that is no text and no note', () => {
-  it('is not set, and the batch says so in one line that counts the shapes', () => {
-    const { doc, warnings } = after(
-      { op: 'updateShape', shape: 'box', style: MONO },
-      { op: 'addShape', id: 'box2', label: 'Second box', style: { ...MONO, bold: true } },
-      { op: 'updateShape', shapes: 'all', style: MONO },
-    )
-    expect(['box', 'box2'].map((shape) => 'font' in styleOf(doc, shape))).toEqual([false, false])
-    expect(styleOf(doc, 'box2').bold).toBe(true)
-    expect([fontOf(doc, 'title'), fontOf(doc, 'note')]).toEqual(['mono', 'mono'])
-    expect(warnings).toEqual(['ops[3] (updateShape): "font" is drawn on a text shape and a note: it was not set on 2 other shapes.'])
+  it('stays on a box, a zone, a person and an icon tile at addShape, updateShape and updateWhere, and no line is said of it', () => {
+    const made = after(...NAMED.map((op) => ({ ...op, style: MONO }) as Op))
+    const one = after(...NAMED, ...FOUR.map((shape): Op => ({ op: 'updateShape', shape, style: MONO })))
+    const all = after(...NAMED, { op: 'updateShape', shapes: 'all', style: { ...MONO, bold: true } })
+    const where = after(...NAMED, { op: 'updateWhere', shapes: {}, set: { style: MONO } })
+    for (const { doc, warnings } of [made, one, all, where]) {
+      expect(FOUR.map((shape) => fontOf(doc, shape))).toEqual(['mono', 'mono', 'mono', 'mono'])
+      expect(warnings).toEqual([])
+    }
+    expect(styleOf(all.doc, 'crate').bold).toBe(true)
+    expect([fontOf(where.doc, 'title'), fontOf(where.doc, 'note'), fontOf(where.doc, 'box')]).toEqual(['mono', 'mono', 'mono'])
+  })
+
+  it('"none" takes it off each again and leaves no key', () => {
+    const set = after(...NAMED, { op: 'updateWhere', shapes: {}, set: { style: MONO } }).doc
+    const one = applyOps(set, FOUR.map((shape): Op => ({ op: 'updateShape', shape, style: USUAL })))
+    const where = applyOps(set, [{ op: 'updateWhere', shapes: {}, set: { style: USUAL } }])
+    for (const { doc, warnings } of [one, where]) {
+      expect(FOUR.map((shape) => 'font' in styleOf(doc, shape))).toEqual([false, false, false, false])
+      expect(warnings).toEqual([])
+    }
+    const made = after(...NAMED.map((op) => ({ ...op, style: USUAL }) as Op)).doc
+    expect(FOUR.map((shape) => 'font' in styleOf(made, shape))).toEqual([false, false, false, false])
+  })
+
+  it('ONE updateWhere over every shape with "everywhere" lays it on every shape of every diagram, and counts them', () => {
+    const drawing = after(
+      ...NAMED,
+      { op: 'createSubDiagram', shape: 'crate', name: 'Inside the crate' },
+      { op: 'addShape', id: 'bolt', label: 'Bolt', diagram: 'g1' },
+      { op: 'addShape', id: 'strap', kind: 'person', label: 'Strap', diagram: 'g1' },
+      { op: 'createSubDiagram', shape: 'tile', name: 'Inside the ledger' },
+      { op: 'addShape', id: 'page', kind: 'zone', label: 'Page', diagram: 'g2' },
+      { op: 'addShape', id: 'line', kind: 'text', label: 'Line', diagram: 'g2' },
+    ).doc
+    const { doc, results, warnings } = applyOps(drawing, [{ op: 'updateWhere', shapes: {}, everywhere: true, set: { style: MONO } }])
+    const root = flattenToRoot(doc)
+    const inside = subDiagramsOf(root)
+    const every = [...Object.values(root.nodes), ...Object.values(inside.g1.nodes), ...Object.values(inside.g2.nodes)]
+    expect(every).toHaveLength(11)
+    expect(every.map((node) => node.style.font)).toEqual(Array.from({ length: 11 }, () => 'mono'))
+    expect(results[0]).toMatchObject({ op: 'updateWhere', matched: 11 })
+    expect(warnings).toEqual([])
+    // And one more takes it off every shape again.
+    const off = flattenToRoot(applyOps(doc, [{ op: 'updateWhere', shapes: {}, everywhere: true, set: { style: USUAL } }]).doc)
+    expect([...Object.values(off.nodes), ...Object.values(subDiagramsOf(off).g1.nodes), ...Object.values(subDiagramsOf(off).g2.nodes)].filter((node) => 'font' in node.style)).toEqual([])
+  })
+
+  it('null gives a box and a text that stand in the font the usual font back and leaves no key', () => {
+    const set = after(...NAMED, { op: 'updateWhere', shapes: {}, set: { style: MONO } }).doc
+    const one = applyOps(set, ['crate', 'title'].map((shape): Op => ({ op: 'updateShape', shape, style: { font: null } as never })))
+    expect(['crate', 'title'].map((shape) => 'font' in styleOf(one.doc, shape))).toEqual([false, false])
+    expect(fontOf(one.doc, 'yard')).toBe('mono')
+    const where = applyOps(set, [{ op: 'updateWhere', shapes: {}, set: { style: { font: null } as never } }])
+    expect(Object.values(where.doc.nodes).filter((node) => 'font' in node.style)).toEqual([])
+    expect([...one.warnings, ...where.warnings]).toEqual([])
+    // null beside another word of the style: both are done.
+    const both = applyOps(set, [{ op: 'updateShape', shape: 'crate', style: { font: null, bold: true } as never }]).doc
+    expect(['font' in styleOf(both, 'crate'), styleOf(both, 'crate').bold]).toEqual([false, true])
+  })
+
+  it('null at addShape does what "none" does there', () => {
+    const plain = (font: unknown): ArchDocument => after({ op: 'addShape', id: 'fresh', label: 'Fresh', style: { font } as never }).doc
+    expect('font' in styleOf(plain(null), 'fresh')).toBe(false)
+    expect(JSON.stringify(styleOf(plain(null), 'fresh'))).toBe(JSON.stringify(styleOf(plain('none'), 'fresh')))
+    // An entry of the library that comes in the font: both leave it as the entry lays it.
+    const entry = (font: unknown): ArchDocument => after({ op: 'addShape', id: 'shell', concept: 'text-blocks-terminal', style: { font } as never }).doc
+    expect([fontOf(entry(null), 'shell'), fontOf(entry('none'), 'shell'), fontOf(after({ op: 'addShape', id: 'shell', concept: 'text-blocks-terminal' }).doc, 'shell')]).toEqual(['mono', 'mono', 'mono'])
+  })
+
+  it.each(WRONG.map((wrong, index) => [index, wrong] as const))('wrong value %i of the word is refused on a box by the one sentence, with no hidden mark, and the drawing is as it was', (_index, wrong) => {
+    const drawing = after(...NAMED).doc
+    const before = serializeDocument(drawing)
+    for (const op of [
+      { op: 'updateShape', shape: 'crate', style: { font: wrong } },
+      { op: 'updateWhere', shapes: {}, set: { style: { font: wrong } } },
+      { op: 'addShape', id: 'fresh', label: 'Fresh', style: { font: wrong } },
+    ]) {
+      let said = ''
+      try {
+        applyOps(drawing, [op])
+      } catch (error) {
+        expect(error).toBeInstanceOf(OpError)
+        said = (error as OpError).message
+      }
+      const field = op.op === 'updateWhere' ? 'set.style.font' : 'style.font'
+      expect(said.startsWith(`ops[0] (${op.op}): "${field}" must be one of "mono", "none", not `), `${op.op}: ${said.slice(0, 80)}`).toBe(true)
+      expect(holdsHidden(said), op.op).toBe(false)
+      expect(said.length, op.op).toBeLessThan(400)
+    }
+    expect(serializeDocument(drawing)).toBe(before)
+  })
+
+  it('a box whose name wraps in the font is not said, where a text whose line wraps is', () => {
+    const long = 'runs today and every day after: 1'
+    expect(after({ op: 'addShape', id: 'long', label: long, style: MONO }).warnings).toEqual([])
+    expect(after({ op: 'addShape', id: 'long', kind: 'text', label: long, style: { ...MONO, fontSize: 25.5 } }, { op: 'updateShape', shape: 'long', size: { width: 60 } }).warnings).toEqual([
+      expect.stringContaining(`The monospace words of "${long}" (long) are wider than the shape`),
+    ])
+  })
+
+  it('the outline says the font on the line of such a box, and the comparison says the change', () => {
+    const plain = after(...NAMED).doc
+    const mono = applyOps(plain, [{ op: 'updateShape', shape: 'crate', style: MONO }]).doc
+    const line = describeDocument(mono).split('\n').find((one) => one.includes('crate "')) ?? ''
+    expect(line).toContain('font mono')
+    expect(describeChanges(plain, mono)).toContain('changed the font of crate "Crate" to mono')
+    expect(describeChanges(mono, plain)).toContain('changed the font of crate "Crate" to none')
+  })
+
+  it('what an operation laid is written as a file and opened again with no sentence of the reader, and written again is the same text', () => {
+    const laid = after(...NAMED, ...['crate', 'yard', 'pilot'].map((shape): Op => ({ op: 'updateShape', shape, style: MONO }))).doc
+    const text = serializeDocument(laid)
+    const read = parseDocument(JSON.parse(text))
+    expect(['crate', 'yard', 'pilot', 'tile'].map((shape) => read.doc.nodes[shape].style.font)).toEqual(['mono', 'mono', 'mono', undefined])
+    expect(read.warnings).toEqual([])
+    expect(read.repairs).toBe(0)
+    expect(serializeDocument(read.doc)).toBe(text)
   })
 
   it('a font that a file gave such a shape stays when an operation writes something else of it', () => {

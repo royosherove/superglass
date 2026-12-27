@@ -110,8 +110,9 @@ interface LookedOf<E extends LookEntry, F extends string | null> {
   files: LookedFile<E>[]
   /**
    * The views and rules of its folder of extensions, each with the SHA-256 of the bytes that were read: beside
-   * the files, never among them, since nothing of them is written. Only of a pack of a folder of this computer
-   * that is taken and says that it brings extensions; what was left of them stands first in what its card left out.
+   * the files, never among them, since nothing of them is written. Only of a pack that is taken and says that
+   * it brings extensions, in a folder of this computer or in memory; what was left of them stands first in what
+   * its card left out.
    */
   members?: MemberRead[]
   /**
@@ -174,11 +175,11 @@ function within(taken: Taken, more: number): boolean {
 
 /**
  * What a look is handed of one folder: its names for the judge, and whether its listing was whole. `extensions`
- * lists the folder of extensions of a pack that lies there, where the folder is one of this computer: it is
+ * lists the folder of extensions of a pack that lies there, of a folder of this computer or of memory: it is
  * asked only once the small file says that the pack brings them. Which kinds are read of a pack follows from
- * the road it came by: a pack of memory hands none, and the key is a kind that is not known there.
+ * the road it came by: where a road hands none, the key is a kind that is not known there.
  */
-type Handed<E extends LookEntry> = Pick<FolderHeld, 'unlisted' | 'cut' | 'cutAtTop'> & { entries: E[]; extensions?: () => ExtensionsHeld & { entries: E[] } }
+type Handed<E extends LookEntry> = Pick<FolderHeld, 'unlisted' | 'cut' | 'cutAtTop'> & { entries: E[]; extensions?: () => Omit<ExtensionsHeld, 'entries'> & { entries: E[] } }
 
 const NO_EXTENSIONS: ExtensionsHeld & { entries: never[] } = { entries: [], cut: false }
 

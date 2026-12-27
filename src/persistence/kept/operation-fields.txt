@@ -144,6 +144,7 @@ addShape style.iconMode: refused
 addShape style.inks: refused
 addShape style.italic: refused
 addShape style.labelMode: refused
+addShape style.labelOpacity: refused
 addShape style.markColor: refused
 addShape style.opacity: refused
 addShape style.prompt: refused
@@ -456,6 +457,7 @@ setScenario addStep.lights[].to: refused
 setScenario addStep.looks[] (a name): refused
 setScenario addStep.looks[].asDrawn: refused
 setScenario addStep.looks[].diagram: refused
+setScenario addStep.looks[].forThisStep: refused
 setScenario addStep.looks[].label: refused
 setScenario addStep.looks[].node: refused
 setScenario addStep.looks[].state: kept
@@ -608,6 +610,7 @@ setScenario setStep.lights[].to: refused
 setScenario setStep.looks[] (a name): refused
 setScenario setStep.looks[].asDrawn: refused
 setScenario setStep.looks[].diagram: refused
+setScenario setStep.looks[].forThisStep: refused
 setScenario setStep.looks[].label: refused
 setScenario setStep.looks[].node: refused
 setScenario setStep.looks[].state: kept
@@ -673,6 +676,7 @@ setScenario steps[].looks: refused
 setScenario steps[].looks[] (a name): refused
 setScenario steps[].looks[].asDrawn: refused
 setScenario steps[].looks[].diagram: refused
+setScenario steps[].looks[].forThisStep: refused
 setScenario steps[].looks[].label: refused
 setScenario steps[].looks[].node: refused
 setScenario steps[].looks[].state: kept
@@ -963,6 +967,7 @@ updateShape style.iconMode: refused
 updateShape style.inks: refused
 updateShape style.italic: refused
 updateShape style.labelMode: refused
+updateShape style.labelOpacity: refused
 updateShape style.markColor: refused
 updateShape style.opacity: refused
 updateShape style.prompt: refused
@@ -1043,6 +1048,7 @@ updateWhere set.style.iconMode: refused
 updateWhere set.style.inks: refused
 updateWhere set.style.italic: refused
 updateWhere set.style.labelMode: refused
+updateWhere set.style.labelOpacity: refused
 updateWhere set.style.markColor: refused
 updateWhere set.style.opacity: refused
 updateWhere set.style.prompt: refused

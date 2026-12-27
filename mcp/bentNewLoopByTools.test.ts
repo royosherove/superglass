@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -86,6 +86,21 @@ describe('a loop made bent through the tools of the chat', () => {
     expect(refused.refused).toBe(true)
     expect(refused.text).toContain('(addLoop): "outBends[0].at" must be from 0.1465 to 0.8535, not 0.95.')
     expect((await call('get_diagram', { id: 'printer' })).text).toBe(before)
+  })
+
+  it('a point as far out as 1,000,000 is taken by addLoop and by updateLoop and said whole; the next number above it is refused by both in one line, and the file stays the same bytes', async () => {
+    const taken = await call('apply_ops', { id: 'printer', ops: [{ op: 'addLoop', id: 'h_far', home: 'Press', end: 'Store', outBends: [{ at: 0.5, by: 1_000_000 }] }, { op: 'updateLoop', loop: 'h_run', backBends: [{ at: 0.5, by: 1_000_000 }] }] })
+    expect(taken.refused, taken.text).toBe(false)
+    const outline = (await call('get_diagram', { id: 'printer' })).text
+    expect([lineOf(outline, 'h_far'), lineOf(outline, 'h_run')].map((line) => line.includes('Bends [{"at":0.5,"by":1000000}]'))).toEqual([true, true])
+    const file = path.join(dir, 'ws', 'printer.superglass.json')
+    const before = await readFile(file)
+    for (const op of [{ op: 'addLoop', home: 'Store', end: 'Press' }, { op: 'updateLoop', loop: 'h_run' }]) {
+      const refused = await call('apply_ops', { id: 'printer', ops: [{ ...op, outBends: [{ at: 0.5, by: 1000000.0000000001 }] }] })
+      expect(refused.refused).toBe(true)
+      expect(refused.text.split('\n').filter((line) => line.includes('must be at most'))).toEqual([expect.stringContaining(`(${op.op}): "outBends[0].by" must be at most 1,000,000, not 1000000.0000000001.`)])
+    }
+    expect((await readFile(file)).equals(before)).toBe(true)
   })
 
   it('get_catalogue names the two fields of addLoop and sends its reader to updateLoop', async () => {

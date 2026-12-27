@@ -118,6 +118,7 @@ insert.concept.azure-data-explorer for insert.concept.azure-sql-database
 insert.concept.azure-expressroute for insert.concept.azure-data-explorer
 insert.concept.gcp-cloud-kms for the row under it
 insert.concept.gcp-cloud-monitoring for insert.concept.gcp-memorystore
+insert.concept.gcp-cloud-logging for insert.concept.gcp-cloud-load-balancing
 insert.concept.ingestion-job for insert.concept.aws-res-redshift-streaming-ingestion
 insert.concept.dataset for insert.concept.aws-res-file-cache-s3-linked-datasets
 insert.concept.aws-datazone for insert.concept.data-catalog

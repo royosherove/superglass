@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createNode } from './defaults'
 import type { NodeStyle, ShapeKind } from './types'
 import { knownNodeStyle } from './validate'
-import { ZONE_STRENGTH_BOUNDS, ZONE_STRENGTH_WORDS, ZONE_STRENGTHS_SET, withZoneStrength, zoneStrengths } from './zoneStrengths'
+import { ZONE_STRENGTH_BOUNDS, ZONE_STRENGTH_WORDS, ZONE_STRENGTHS_SET, ZONE_STRENGTHS_TAKEN, withZoneStrength, zoneStrengths } from './zoneStrengths'
 
 /** The style of a shape of a kind that says `words` beside what its kind says. */
 const styleOf = (kind: ShapeKind, words: Partial<NodeStyle> = {}): NodeStyle => createNode({ layerId: 'base', kind, style: words }).style
@@ -127,6 +127,13 @@ describe('the hand that lays a strength of a zone, or takes it off', () => {
       const nought = styleOf('zone', { [word]: 0 })
       expect(withZoneStrength(nought, word, -0)).toBe(nought)
     }
+  })
+
+  it('an operation takes every word of a file, each with the part that the zone draws by it: those of the hand first, then the title', () => {
+    expect(ZONE_STRENGTHS_TAKEN.map(({ word }) => word)).toEqual([...SET, 'labelOpacity'])
+    expect(ZONE_STRENGTHS_TAKEN.map(({ word }) => word).sort()).toEqual([...ZONE_STRENGTH_WORDS].sort())
+    const drawn = zoneStrengths('zone', styleOf('zone', { fillOpacity: 0.1, strokeOpacity: 0.2, labelOpacity: 0.3 }))
+    expect(ZONE_STRENGTHS_TAKEN.map(({ part }) => drawn[part])).toEqual([0.1, 0.2, 0.3])
   })
 
   it('the share of the title is never touched, and it is no word of the hand', () => {

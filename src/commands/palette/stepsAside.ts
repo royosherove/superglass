@@ -1388,6 +1388,14 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: '"google cloud m" begins a word of the name of Google Cloud Memorystore, which led for those letters before the shape Cloud Monitoring of Google Cloud came, in Basic too, and it begins a word of the name of that shape. The older shape keeps its row while the letters fit both names and the new one stands right under it; from "google cloud mo" on, Cloud Monitoring leads.',
   },
   {
+    aside: 'insert.concept.gcp-cloud-logging',
+    for: 'insert.concept.gcp-cloud-load-balancing',
+    when: 'whether or not the other can run',
+    upTo: ['google cloud lo', 'gcp lo'],
+    inBasicToo: true,
+    why: '"google cloud lo" and "gcp lo" begin a word of the name of Google Cloud Load Balancing, which led for those letters before the shape Cloud Logging of Google Cloud came, in Basic too, and they begin a word of the name of that shape. The older shape keeps its row while the letters fit both names and the new one stands right under it; from "google cloud log" and "gcp log" on, Cloud Logging leads.',
+  },
+  {
     aside: 'insert.concept.ingestion-job',
     for: 'insert.concept.aws-res-redshift-streaming-ingestion',
     when: 'whether or not the other can run',
@@ -1834,7 +1842,7 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
   {
     commands: ['look.font.mono', 'look.font.usual'],
     words: ['mono', 'monospace', 'monospaced', 'typewriter'],
-    why: 'The two commands that set the words of a text shape or a note in the monospace font and give them the usual font back have titles that say "font" and "usual": they led "font" and "font size", where settings.textSize and style.fontSmaller led, and "usual", where build.usual led. A new command takes no leading row from a typing that led before it came: they stand behind until "mono", "monospace", "monospaced" or "typewriter" is typed whole.',
+    why: 'The two commands that set the name or the words of a shape in the monospace font and give them the usual font back have titles that say "font" and "usual": they led "font" and "font size", where settings.textSize and style.fontSmaller led, and "usual", where build.usual led. A new command takes no leading row from a typing that led before it came: they stand behind until "mono", "monospace", "monospaced" or "typewriter" is typed whole.',
   },
   {
     commands: ['look.prompt.sign', 'look.prompt.none'],

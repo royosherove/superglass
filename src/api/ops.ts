@@ -47,7 +47,7 @@ import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { sankeyOrder } from '../geometry/sankeyOrder'
 import { withBarsInHand, withSankeysSettled } from '../geometry/sankeySettle'
 import { glyphIds, hasGlyph } from '../glyphs'
-import { keepFont, keepIconMode, layFillRun, layFrame, layTitleAs, lookLinesAtEnd, movementLinesAtEnd, noteMovement, present, readCorner, readFillRun, readFont, readFrame, readGlow, readIconMode, readInks, readLabelMode, readPrompt, readMovement, readRadius, readTitleAs, sayCameInLook, sayCornerKept, sayCounted, sayFontWraps, sayRadiusKept } from '../look/fields'
+import { keepIconMode, layFillRun, layFrame, layTitleAs, lookLinesAtEnd, movementLinesAtEnd, noteMovement, present, readCorner, readFillRun, readFont, readFrame, readGlow, readIconMode, readInks, readLabelMode, readPrompt, readMovement, readRadius, readTitleAs, sayCameInLook, sayCornerKept, sayCounted, sayFontWraps, sayRadiusKept } from '../look/fields'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
 import { connectorsTakingFont, sayFontLeftOnBand, sayFontOffBand } from '../look/fields'
 import { takesPoint } from '../startEnd/points'
@@ -92,7 +92,7 @@ import type { SheetBox, SheetShape } from '../model/layerSheet'
 import { keptSheetMargin, rectSheetBox, sheetBoxRect } from '../model/sheetPlace'
 import { dropWhatItsKindHad } from '../model/wentWithKind'
 import { applyWrap, planWrap, wrapShape } from '../model/wrap'
-import { ZONE_STRENGTH_BOUNDS, ZONE_STRENGTHS_SET, zoneStrengthSent } from '../model/zoneStrengths'
+import { ZONE_STRENGTH_BOUNDS, ZONE_STRENGTHS_TAKEN, zoneStrengthSent } from '../model/zoneStrengths'
 import { homeLoopsLetGoSentence, homeLoopsUnwrappedSentence } from '../model/homeLoopTravel'
 import { homeLoopsCopied, layCopies, sankeysCopied, shiftOnto, storeysLacking } from '../model/copy'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
@@ -102,7 +102,7 @@ import type { FillDirection } from '../model/fillRun'
 import { gridColourReads } from '../model/gridLook'
 import { blocksOf, group, groupsOf, groupWordByShape, groupWordsOf, settleGroups, ungroup, whyNoGroup } from '../model/group'
 import { grewPastInAll, grewPastSankeys, heldInAll, holdsNoMore } from '../model/held'
-import { countHomeLoops, createHomeLoop, dropHomeLoops, homeLoopBends, homeLoopBendsKey, homeLoopsOf, isHomeLoopWide, patchedHomeLoop, putHomeLoop, trueHomeLoopBends, whyNoHomeLoop, whyNoMember, withMember, withoutLostHomeLoops, withoutMember } from '../model/homeLoop'
+import { countHomeLoops, createHomeLoop, dropHomeLoops, HOME_LOOP_BEND_BY_MOST, homeLoopBends, homeLoopBendsKey, homeLoopsOf, isHomeLoopWide, patchedHomeLoop, putHomeLoop, trueHomeLoopBends, whyNoHomeLoop, whyNoMember, withMember, withoutLostHomeLoops, withoutMember } from '../model/homeLoop'
 import type { HomeLoopCounts, HomeLoopTrip, LeftMember, LostBend } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { reversedInPlace } from '../model/reverse'
@@ -197,7 +197,7 @@ import { CONNECTOR_TEXT_COLOURS } from './diff'
 import type { DecisionDoor } from './decisions'
 import { explanationField, heldByHandAlone } from './explanationField'
 import { didYouMean, distance, Fields, insideCurlyMarks, isRecord, isUsableId, LONGEST_SHOWN, MOST_IDS_SHOWN, OpError, show, showLines, showSome, showWhole } from './fields'
-import { bendSaysMore, bendsBesideAnotherEnd, HIDDEN_WORDS, homeLoopAdded, homeLoopBendRefused, homeLoopListed, homeLoopPassesNoMore, homeLoopPassRefused, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, moreLeftHomeLoops, MOST_LEFT_SAID, noBendsList, noHomeLoopBetween, noLoopWide, noHomeLoopCalled, noHiddenTrip, noHomeLoopRef, noPassedList, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END, stillPassed, tooManyPassed } from './homeLoopSaid'
+import { bendByAboveMost, bendSaysMore, bendsBesideAnotherEnd, HIDDEN_WORDS, homeLoopAdded, homeLoopBendRefused, homeLoopListed, homeLoopPassesNoMore, homeLoopPassRefused, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, moreLeftHomeLoops, MOST_LEFT_SAID, noBendsList, noHomeLoopBetween, noLoopWide, noHomeLoopCalled, noHiddenTrip, noHomeLoopRef, noPassedList, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END, stillPassed, tooManyPassed } from './homeLoopSaid'
 import type { LoopShapesSaid, NoPassed, ShapeSaid } from './homeLoopSaid'
 import { behindSays, readBy, sayAsRead } from './connectorRead'
 import type { ConnectorNoted } from './connectorRead'
@@ -371,6 +371,8 @@ export interface ShapeStyleInput {
   fillOpacity?: number | null
   /** The share of its strength at which the frame of a zone is drawn, from 0 (no frame) to 1; null takes the word off. A number is refused on a shape that is no zone. */
   strokeOpacity?: number | null
+  /** The share of its strength at which the title of a zone is drawn on the stage, from 0 (no title) to 1; null takes the word off. A number is refused on a shape that is no zone. */
+  labelOpacity?: number | null
   textColor?: ColorInput | 'auto'
   /**
    * The colour of the mark drawn on the shape (the sign of an icon tile, a picture's own drawing): a colour, "auto"
@@ -381,8 +383,8 @@ export interface ShapeStyleInput {
   fontSize?: number
   bold?: boolean
   italic?: boolean
-  /** "mono" sets the words of a text shape or a note in the monospace font; "none" gives them the usual font back. */
-  font?: WrittenFont
+  /** "mono" sets the name or the words of a shape in the monospace font; "none" or null gives them the usual font back. */
+  font?: WrittenFont | null
   /**
    * How the shape's icon is drawn, as "Icons in one colour" writes it: "mono" for one colour (the sign in one ink
    * on the shape's own fill), "outline" as "Icons as outlines" writes it (a see-through tile with its edge and
@@ -1200,8 +1202,8 @@ export type StepInput =
       startsAgain?: boolean
       /** Shapes that come onto the stage with this step (ids, or what is written on them). */
       shows?: ScenarioShapeRef[]
-      /** How shapes look from this step on while the story is told: each names its shape and says a name, a fill colour or both, or `asDrawn` alone, which puts the shape back as the drawing has it. */
-      looks?: Array<{ node: string; diagram?: string; label?: string; style?: { fill?: string }; asDrawn?: true }>
+      /** How shapes look from this step on while the story is told: each names its shape and says a name, a fill colour or both, or `asDrawn` alone, which puts the shape back as the drawing has it. With `forThisStep` true beside a name or a colour the look holds at this step alone. */
+      looks?: Array<{ node: string; diagram?: string; label?: string; style?: { fill?: string }; asDrawn?: true; forThisStep?: boolean | null }>
       /** The shapes and connectors that take part in this step beside the work, which stays where it is: each entry names ONE, a shape under "node" (its id or what is written on it), or a connector under "connector" (its id, its label, "A -> B" or its two ends) or under "edge" (its id). */
       lights?: Array<{ node: string; diagram?: string } | { connector: string | { from: string; to: string }; diagram?: string } | { edge: string; diagram?: string }>
       /** The camera of the step, as a file keeps it: "whole", or a pose. Taken back as it was written. */
@@ -2462,7 +2464,7 @@ function readShapeStyle(f: Fields | undefined, fail: Fail): Partial<NodeStyle> |
   readIconMode(f, style)
   const opacity = f.number('opacity', 0, 1)
   if (opacity !== undefined) style.opacity = opacity
-  readZoneStrengths(f, style, fail)
+  readZoneStrengths(f, style)
   readGlow(f, style)
   readRadius(f, style)
   readCorner(f, style)
@@ -2476,20 +2478,15 @@ function readShapeStyle(f: Fields | undefined, fail: Fail): Partial<NodeStyle> |
 /**
  * The strengths of a zone as an operation writes them: a number inside the bounds is laid, a nought too, and null
  * takes the word off. Anything else is refused by one sentence that names the field and shows nothing of what
- * was sent. The share of the title is drawn by no build yet: whatever stands under it is refused.
+ * was sent.
  */
-function readZoneStrengths(f: Fields, style: Partial<NodeStyle>, fail: Fail): void {
-  for (const { word } of ZONE_STRENGTHS_SET) {
+function readZoneStrengths(f: Fields, style: Partial<NodeStyle>): void {
+  for (const { word } of ZONE_STRENGTHS_TAKEN) {
     if (f.isNull(word)) style[word] = undefined
     else {
       const strength = f.taken(word, zoneStrengthSent, `"${f.path(word)}" must be a number from ${ZONE_STRENGTH_BOUNDS.least} to ${ZONE_STRENGTH_BOUNDS.most}, or null to take it off.`)
       if (strength !== undefined) style[word] = strength
     }
-  }
-  // Read past the list of the fields of a style: the word is no field that an operation takes, and no answer offers it.
-  const sent = f.source()
-  if (Object.hasOwn(sent, 'labelOpacity') && sent.labelOpacity !== undefined) {
-    fail(`"${f.path('labelOpacity')}" is not taken yet: the title of a zone is not drawn by it. ${ZONE_STRENGTHS_SET.map(({ word }) => `"${word}"`).join(' and ')} set the ${ZONE_STRENGTHS_SET.map(({ part }) => part).join(' and the ')} of a zone.`)
   }
 }
 
@@ -2499,7 +2496,7 @@ function readZoneStrengths(f: Fields, style: Partial<NodeStyle>, fail: Fail): vo
  */
 function strengthsOnAZoneAlone(c: Context, node: NodeItem, style: Partial<NodeStyle> | undefined, path: string): void {
   if (style === undefined || node.kind === 'zone') return
-  for (const { word, part } of ZONE_STRENGTHS_SET) {
+  for (const { word, part } of ZONE_STRENGTHS_TAKEN) {
     if (style[word] !== undefined) {
       c.fail(`"${path}.${word}" is for a zone (a shape of kind "zone"): it says how strong the ${part} of a zone is drawn, and would draw nothing on another shape. Leave it out, or name zones alone; null takes it off any shape.`)
     }
@@ -3958,7 +3955,6 @@ const addShape: Handler = (c, f, scope) => {
   }
   layFillRun(c, node, style, nameShape)
   keepColours(c, node, style)
-  keepFont(c, node, style)
   keepIconMode(c, node, style)
   sayRadiusKept(c, node, style)
   sayCornerKept(c, node, style)
@@ -4314,7 +4310,6 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
     if (lift !== undefined) node.lift = lift
     keepUpright(c, node, rotation, wasOfficial)
     keepColours(c, node, style)
-    keepFont(c, node, style)
     keepIconMode(c, node, style, hadIconMode)
     sayRadiusKept(c, node, style)
     sayCornerKept(c, node, style)
@@ -5594,6 +5589,9 @@ function bendsSent(c: Context, f: Fields, trip: HomeLoopTrip): HomeLoopBendPoint
   const refuse = (place: number, lost: LostBend): never => c.fail(homeLoopBendRefused(field, sent, place, lost))
   if (sent.length > LIMITS.loopBends) refuse(LIMITS.loopBends, { why: 'full' })
   const points = trueHomeLoopBends(sent, refuse)
+  sent.forEach(({ by }: HomeLoopBendPoint, place) => {
+    if (by > HOME_LOOP_BEND_BY_MOST) c.fail(bendByAboveMost(field, place, show(by)))
+  })
   sent.forEach((entry: object, place) => {
     const more = Object.keys(entry).find((key) => key !== 'at' && key !== 'by')
     if (more !== undefined) c.fail(bendSaysMore(field, place, show(more)))
@@ -8375,7 +8373,8 @@ const LOOK_SAYS = 'a name ("label"), a state ("state": "closed"), a fill colour 
  * mended: a name that the cleaning of a label would change is refused, so that the drawing holds at once what
  * its file keeps. The state is read as the state of a shape is (`readState`): kept on one line, and said where
  * it is kept as another text than the one sent. Null takes the state off the look: the look then says nothing
- * of the state.
+ * of the state. "forThisStep" is a flag beside a name, a state or a colour: true says it, false and null are
+ * taken as left out.
  */
 function readLook(c: Context, written: unknown, field: string, where: Places, inside: Inside): StepLook {
   if (!isRecord(written)) return c.fail(`"${field}" must be a look: an object that names its shape under "node" and says ${LOOK_SAYS}, not ${show(written)}.`)
@@ -8391,10 +8390,12 @@ function readLook(c: Context, written: unknown, field: string, where: Places, in
   const fill = style?.color('fill', { names: PALETTE })
   style?.finish()
   const drawn = f.wrote('asDrawn')
+  const once = f.isNull('forThisStep') ? false : f.boolean('forThisStep') === true
   f.finish()
   if (drawn && written.asDrawn !== true) c.fail(`"${field}.asDrawn" must be true (the shape is drawn as the drawing has it again from this step on), not ${show(written.asDrawn)}. Leave it out of a look that says a name, a state or a colour.`)
   if (drawn && (f.wrote('label') || f.wrote('state') || f.wrote('style'))) c.fail(`"${field}" says "asDrawn" and a name, a state or a colour: "asDrawn": true stands alone. Send one or the other.`)
-  const look = lookWritten({ ...ref, ...(label === undefined ? {} : { label }), ...(state === undefined ? {} : { state }), ...(fill === undefined ? {} : { style: { fill } }), ...(drawn ? { asDrawn: true } : {}) })
+  if (drawn && once) c.fail(`"${field}" says "asDrawn" and "forThisStep": "asDrawn": true stands alone. Leave "forThisStep" out.`)
+  const look = lookWritten({ ...ref, ...(label === undefined ? {} : { label }), ...(state === undefined ? {} : { state }), ...(fill === undefined ? {} : { style: { fill } }), ...(drawn ? { asDrawn: true } : {}), ...(once ? { forThisStep: true } : {}) })
   if (look === undefined && noState) c.fail(`"${field}" says nothing: "state": null takes the state off this look, and the look says nothing else. Leave the look out of the list, or send "asDrawn": true alone to show the shape as drawn again from this step on.`)
   return look ?? c.fail(`"${field}" says nothing: give ${LOOK_SAYS}.`)
 }

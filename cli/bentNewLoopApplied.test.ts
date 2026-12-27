@@ -85,6 +85,19 @@ describe('a loop made bent by superglass apply', () => {
     expect((await readFile(file)).equals(before)).toBe(true)
   })
 
+  it('a point as far out as 1,000,000 is written by addLoop and by updateLoop; the next number above it is refused by both in one line, and the file stays the same bytes', async () => {
+    const { file, ran } = await fileAfter('far', [{ op: 'addLoop', id: 'h_run', home: 'Press', end: 'Bindery', outBends: [{ at: 0.5, by: 1_000_000 }] }, { op: 'updateLoop', loop: 'h_run', backBends: [{ at: 0.5, by: 1_000_000 }] }])
+    expect(ran[0].code, ran[0].err).toBe(EXIT.ok)
+    expect(await loopIn(file)).toContain('"outBends":[{"at":0.5,"by":1000000}],"backBends":[{"at":0.5,"by":1000000}]')
+    const before = await readFile(file)
+    for (const op of [{ op: 'addLoop', home: 'Bindery', end: 'Press' }, { op: 'updateLoop', loop: 'h_run' }]) {
+      const refused = await superglass(['apply', file, '-'], JSON.stringify([{ ...op, outBends: [{ at: 0.5, by: 1000000.0000000001 }] }]))
+      expect(refused.code).toBe(EXIT.refused)
+      expect(refused.err.split('\n').filter((line) => line.includes('must be at most'))).toEqual([expect.stringContaining(`ops[0] (${op.op}): "outBends[0].by" must be at most 1,000,000, not 1000000.0000000001.`)])
+    }
+    expect((await readFile(file)).equals(before)).toBe(true)
+  })
+
   it('the help of the operation names the two fields', async () => {
     const help = (await superglass(['apply', '--help'])).out
     expect(help).toContain('outBends, backBends (the points that bend the way out and the way back: a list of {at, by} for each side, as updateLoop takes it')

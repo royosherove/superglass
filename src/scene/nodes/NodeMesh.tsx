@@ -441,6 +441,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             asDocument={readsAsMarkdown(node)}
             pictures={node.pictures}
             opacity={dim}
+            titleShare={strengths.title}
             face={face && standingFaceSpot(node, face)}
             nodeId={leaving ? undefined : id}
             lit={factory ? named : undefined}

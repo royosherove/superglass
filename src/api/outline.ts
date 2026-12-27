@@ -442,7 +442,7 @@ function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, i
   if (fill !== null) parts.push(`fill ${fill}`)
   // The colour a person or an agent chose for the shape's mark (style.markColor): absent, the picture's own.
   if (node.style.markColor !== undefined) parts.push(`mark colour ${colour(node.style.markColor)}`)
-  // The font a text shape's or a note's words are set in (style.font): absent, the usual one.
+  // The font the name or the words of a shape are set in (style.font): absent, the usual one.
   if (node.style.font !== undefined) parts.push(`font ${node.style.font}`)
   // The way a person or an agent has the shape's icon drawn (style.iconMode): absent, as it was made.
   if (node.style.iconMode !== undefined) parts.push(`icon ${node.style.iconMode}`)
@@ -452,7 +452,7 @@ function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, i
   if (zoneFrame('zone', node.style) === BRACKETS) parts.push('corner brackets')
   // The title on a tab (style.titleAs), behind the frame, asked as the brackets are: a shape that is no zone keeps the word and says it too.
   if (titleOnTab('zone', node.style)) parts.push('title on a tab')
-  // How strong the floor and the frame of a zone are drawn (style.fillOpacity, style.strokeOpacity), behind the tab: a shape that is no zone keeps a word and says it too.
+  // How strong the floor, the frame and the title of a zone are drawn (style.fillOpacity, style.strokeOpacity, style.labelOpacity), behind the tab: a shape that is no zone keeps a word and says it too.
   parts.push(...fileLooks(node.style, ZONE_STRENGTHS_SAID))
   // A picture that names no concept is made as its kind is, not as a plain box: its looks are held against that.
   parts.push(...shapeLooks(doc, node.style, node.kind === 'art' && concept === undefined ? createNode({ kind: 'art', layerId: node.layerId }).style : fresh.style))

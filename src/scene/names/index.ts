@@ -23,6 +23,8 @@ export interface SmallName {
   lies: boolean
   /** The strength its painter last gave it: its shape's presence and emphasis and the dimming of its layer. */
   strength: number
+  /** The share of that strength at which its words are painted, where its style says one (the title of a zone). Absent: the whole. */
+  words?: number
 }
 
 const small = new Map<ID, SmallName>()

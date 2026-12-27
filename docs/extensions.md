@@ -295,7 +295,7 @@ An icon set is the pictures that the shapes are drawn with: `"kind": "icons", "c
                     "frames": { "Agents": "hexagon", "People": "person", "else": "square" }, "sign": "glyph" },
       "pictures": { "inbox": "<svg viewBox=\"0 0 100 100\">...</svg>" } }
 
-**Begin with a grammar.** From it the app draws a picture for every one of the 418 concepts a set can draw, those that come later too, so the set is whole in one look from under 2,000 characters. Add pictures only for the concepts the person names: a few pictures drawn by hand beside the rest are two looks in one drawing.
+**Begin with a grammar.** From it the app draws a picture for every one of the 419 concepts a set can draw, those that come later too, so the set is whole in one look from under 2,000 characters. Add pictures only for the concepts the person names: a few pictures drawn by hand beside the rest are two looks in one drawing.
 
 ### The grammar
 
@@ -316,7 +316,7 @@ Under the id of a concept (get_catalogue lists them), artwork text: a root `<svg
 - No group, text, style, image, gradient, mask or transform, no script and no link: the format has no word for one, and a root says nothing but xmlns, viewBox, data-height and data-label.
 - No picture for a zone (it is drawn as a frame), for a shape that stays plain in every set (the C4 model's), or for a concept that has its maker's own picture: AWS's icon is drawn for an AWS service in every set.
 - No two pictures of a set are the same picture.
-- 418 pictures and 600,000 characters at most in the whole set. Send many pictures in several calls: set_extension with "merge": true lays the sent pictures over the set that is kept.
+- 419 pictures and 600,000 characters at most in the whole set. Send many pictures in several calls: set_extension with "merge": true lays the sent pictures over the set that is kept.
 
 ### What a set is in the app
 
@@ -383,8 +383,8 @@ was left out. Each line says first that the view or rule is in the pack and not 
 you add it. `superglass pack install <folder>` lists them the same way and counts them, and each of its lines
 ends with what the workspace keeps under that id today: nothing, the same one, or what is kept there
 instead. It adds none of them yet: add each with File, Extensions, "Add from a file", or with
-`superglass extension add <file>`. All of this is for a pack in a folder of this computer. An install from a
-GitHub address leaves the files of `extensions/` out.
+`superglass extension add <file>`. An install from a GitHub address lists them the same way. From a folder
+or from an address, an install writes none of the files in `extensions/`.
 
 <!-- contract:rule:start -->
 ## A rule

@@ -187,6 +187,25 @@ describe('glyphs', () => {
     expect(radius - Math.hypot(right, up)).toBeGreaterThanOrEqual(4)
   })
 
+  it('draws a sign of its own for what is written down as it happens: a long sheet with no foot, round at its two upper corners, and three written lines of which the last is only begun', () => {
+    expect(hasGlyph('custom:log-sheet')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:log-sheet']
+    const [sheet, ...written] = nodes
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'path', 'path'])
+    expect(nodes.map(([, attrs]) => attrs.d)).toEqual(['M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16', 'M8 8h8', 'M8 13h8', 'M8 18h4'])
+    // Each drawer sets one stroke for every sign: no element of this one says a stroke, a stroke width or a fill.
+    expect(nodes.flatMap(([, attrs]) => Object.keys(attrs)).filter((key) => ['stroke', 'stroke-width', 'fill'].includes(key))).toEqual([])
+    // The sheet is one stroke: up its left side, round the two upper corners and down its right side to where it began. It is never closed: the paper runs on. 16 units wide and 18 high.
+    const [left, foot, sideEnd, corner, head, side] = sheet[1].d.match(/^M(\d+) (\d+)V(\d+)a(\d+) \4 0 0 1 \4-\4h(\d+)a\4 \4 0 0 1 \4 \4v(\d+)$/)!.slice(1).map(Number)
+    const [width, height] = [corner + head + corner, foot - (sideEnd - corner)]
+    expect([width, height, sideEnd + side]).toEqual([16, 18, foot])
+    // Three lines one under the other, five units apart and four units inside the left side; the first two end four units before the right side and the last is half as long.
+    const lines = written.map(([, attrs]) => attrs.d.match(/^M(\d+) (\d+)h(\d+)$/)!.slice(1).map(Number))
+    expect(lines.map(([fromX]) => fromX - left)).toEqual([4, 4, 4])
+    expect(lines.map(([, y]) => y - (foot - height))).toEqual([5, 10, 15])
+    expect(lines.map(([fromX, , long]) => left + width - (fromX + long))).toEqual([4, 4, 8])
+  })
+
   it('copies no drawing of its own from the installed glyph library: no path of an own glyph longer than a short stroke is a path of an icon there', () => {
     const icons = fileURLToPath(new URL('../../node_modules/lucide-react/dist/esm/icons', import.meta.url))
     const theirs = new Set(readdirSync(icons).flatMap((file) => [...readFileSync(`${icons}/${file}`, 'utf8').matchAll(/\bd: "([^"]+)"/g)].map(([, d]) => d)))
